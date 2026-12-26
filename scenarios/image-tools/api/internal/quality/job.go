@@ -65,7 +65,7 @@ func (r *Runner) Run(ctx context.Context, job jobs.Job, emit func(int, string)) 
 	if err = r.Store.Put(ctx, report.ResultRef, bytes.NewReader(b), "application/json"); err != nil {
 		return jobs.Result{}, err
 	}
-	meta := map[string]string{"quality_passed": strconv.FormatBool(report.Passed), "quality_complete": strconv.FormatBool(report.Complete), "quality_suite_sha256": report.SuiteSha256, "quality_report_sha256": report.ReportSha256, "evaluated_model": m.CandidateModel}
+	meta := map[string]string{"quality_passed": strconv.FormatBool(report.Passed), "quality_complete": strconv.FormatBool(report.Complete), "quality_suite_sha256": report.SuiteSha256, "quality_report_sha256": report.ReportSha256, "evaluated_model": m.CandidateModel, "evaluated_operation": m.Operation, "quality_promotion_eligible": strconv.FormatBool(report.PromotionEligible)}
 	if m.Judge != "disabled" {
 		meta["model_id"], meta["judge_model"] = report.JudgeModel, report.JudgeModel
 		if chain, err := ParseJudgeChain(report.JudgeModel); err == nil {

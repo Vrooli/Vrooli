@@ -1,88 +1,70 @@
 package library
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 
-	internalai "image-tools/internal/ai"
-	internaljobs "image-tools/internal/jobs"
-	internallibrary "image-tools/internal/library"
+	"image-tools/internal/ai"
+	"image-tools/internal/jobs"
+	"image-tools/internal/library"
+	"image-tools/internal/opid"
 )
 
-type categoryJobVerifier struct{ jobs *internaljobs.Manager }
+// Use the manager's owner-scoped read. A client-supplied job id, input or
+// model cannot act as evidence without a matching successful local job.
+type categoryJobVerifier func(context.Context, string) (jobs.Job, error)
 
-func NewCategoryJobVerifier(jobs *internaljobs.Manager) internallibrary.DerivedJobVerifier {
-	return categoryJobVerifier{jobs: jobs}
+func NewCategoryJobVerifier(manager *jobs.Manager) library.DerivedJobVerifier {
+	if manager == nil {
+		return categoryJobVerifier(nil)
+	}
+	return categoryJobVerifier(manager.Get)
 }
 
-func (v categoryJobVerifier) VerifyCategoryJob(ctx context.Context, jobID, inputBlobRef, modelID string) (internallibrary.CategoryJobProvenance, error) {
-	if v.jobs == nil || jobID == "" || inputBlobRef == "" || modelID == "" {
-		return internallibrary.CategoryJobProvenance{}, internallibrary.ErrInvalid
+func (get categoryJobVerifier) completed(ctx context.Context, operation, id, input, model string) (jobs.Job, error) {
+	if get == nil || id == "" || input == "" || model == "" {
+		return jobs.Job{}, library.ErrInvalid
 	}
-	job, err := v.jobs.Get(ctx, jobID)
+	job, err := get(ctx, id)
 	if err != nil {
-		return internallibrary.CategoryJobProvenance{}, internallibrary.ErrNotFound
+		return jobs.Job{}, library.ErrNotFound
 	}
-	if job.Operation != "tagging" || job.State != internaljobs.StateSucceeded || job.ResultRef == "" {
-		return internallibrary.CategoryJobProvenance{}, internallibrary.ErrInvalid
+	if job.Operation != operation || job.State != jobs.StateSucceeded || job.ResultRef == "" || !matchesLocalInput(job, input, model) {
+		return jobs.Job{}, library.ErrInvalid
 	}
-	var payload internalai.Payload
-	if err := json.Unmarshal(job.Payload, &payload); err != nil {
-		return internallibrary.CategoryJobProvenance{}, internallibrary.ErrInvalid
-	}
-	if payload.Operation != "tagging" || payload.InputKey != inputBlobRef || payload.ModelID != modelID || payload.AllowBYOK || payload.AutoAcquire ||
-		payload.Route == nil || payload.Route.Choice != "local" || payload.Route.Fallback {
-		return internallibrary.CategoryJobProvenance{}, internallibrary.ErrInvalid
-	}
-	modelVersion := job.Meta["model"]
-	if modelVersion == "" {
-		modelVersion = payload.ModelID
-	}
-	provenance := internallibrary.CategoryJobProvenance{
-		ModelVersion: modelVersion, ResultRef: job.ResultRef,
-		ArtifactIdentityStatus: "unavailable",
-		ArtifactID:             job.Meta["gateway_artifact_id"],
-		ArtifactRevision:       job.Meta["gateway_artifact_revision"],
-		ArtifactDigestKind:     job.Meta["gateway_artifact_digest_kind"],
-		ArtifactDigest:         job.Meta["gateway_artifact_digest"],
-	}
-	if provenance.ArtifactID != "" && provenance.ArtifactRevision != "" && provenance.ArtifactDigestKind != "" && provenance.ArtifactDigest != "" {
-		provenance.ArtifactIdentityStatus = "verified"
-		// The existing suggestion uniqueness contract keys by model_version.
-		// Bind that version to the verified runtime content digest so a refreshed
-		// tag creates a distinct suggestion instead of overwriting prior review.
-		provenance.ModelVersion = modelVersion + "@" + provenance.ArtifactDigestKind + ":" + provenance.ArtifactDigest
-	} else {
-		provenance.ArtifactID = ""
-		provenance.ArtifactRevision = ""
-		provenance.ArtifactDigestKind = ""
-		provenance.ArtifactDigest = ""
-	}
-	return provenance, nil
+	return job, nil
 }
 
-func (v categoryJobVerifier) VerifyObjectDetectionJob(ctx context.Context, jobID, inputBlobRef, modelID string) (string, string, error) {
-	if v.jobs == nil || jobID == "" || inputBlobRef == "" || modelID == "" {
-		return "", "", internallibrary.ErrInvalid
-	}
-	job, err := v.jobs.Get(ctx, jobID)
+func matchesLocalInput(job jobs.Job, input, model string) bool {
+	var p ai.Payload
+	return json.Unmarshal(job.Payload, &p) == nil && p.Operation == job.Operation && p.InputKey == input && p.ModelID == model &&
+		!p.AllowBYOK && !p.AutoAcquire && p.Route != nil && p.Route.Choice == "local" && !p.Route.Fallback
+}
+
+func (v categoryJobVerifier) VerifyCategoryJob(ctx context.Context, id, input, model string) (library.CategoryJobProvenance, error) {
+	job, err := v.completed(ctx, opid.Tagging, id, input, model)
 	if err != nil {
-		return "", "", internallibrary.ErrNotFound
+		return library.CategoryJobProvenance{}, err
 	}
-	if job.Operation != "object_detection" || job.State != internaljobs.StateSucceeded || job.ResultRef == "" {
-		return "", "", internallibrary.ErrInvalid
+	record := library.CategoryJobProvenance{ModelVersion: cmp.Or(job.Meta["model"], model), ResultRef: job.ResultRef, ArtifactIdentityStatus: "unavailable"}
+	artifact, revision := job.Meta["gateway_artifact_id"], job.Meta["gateway_artifact_revision"]
+	kind, digest := job.Meta["gateway_artifact_digest_kind"], job.Meta["gateway_artifact_digest"]
+	if artifact != "" && revision != "" && kind != "" && digest != "" {
+		// A refreshed runtime artifact gets a distinct version so a new
+		// suggestion cannot overwrite the user's earlier review.
+		record.ArtifactIdentityStatus = "verified"
+		record.ArtifactID, record.ArtifactRevision = artifact, revision
+		record.ArtifactDigestKind, record.ArtifactDigest = kind, digest
+		record.ModelVersion += "@" + kind + ":" + digest
 	}
-	var payload internalai.Payload
-	if err := json.Unmarshal(job.Payload, &payload); err != nil {
-		return "", "", internallibrary.ErrInvalid
+	return record, nil
+}
+
+func (v categoryJobVerifier) VerifyObjectDetectionJob(ctx context.Context, id, input, model string) (string, string, error) {
+	job, err := v.completed(ctx, opid.ObjectDetection, id, input, model)
+	if err != nil {
+		return "", "", err
 	}
-	if payload.Operation != "object_detection" || payload.InputKey != inputBlobRef || payload.ModelID != modelID || payload.AllowBYOK || payload.AutoAcquire ||
-		payload.Route == nil || payload.Route.Choice != "local" || payload.Route.Fallback {
-		return "", "", internallibrary.ErrInvalid
-	}
-	modelVersion := job.Meta["model"]
-	if modelVersion == "" {
-		modelVersion = payload.ModelID
-	}
-	return modelVersion, job.ResultRef, nil
+	return cmp.Or(job.Meta["model"], model), job.ResultRef, nil
 }

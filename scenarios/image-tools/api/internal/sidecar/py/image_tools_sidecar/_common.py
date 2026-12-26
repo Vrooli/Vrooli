@@ -191,6 +191,21 @@ def model_input_hw(session, default_hw: Tuple[int, int] = (320, 320)) -> Tuple[i
         return default_hw
 
 
+# Decode and inference have different budgets. A camera original can be
+# 48 MP, while a model sees only a fitted copy or a contextual crop.
+CAMERA_PIXELS = 64_000_000
+
+
+def fit_for_model(image, edge=1024):
+    """Fit without enlarging. The caller retains the oriented coordinate map."""
+    from PIL import Image
+    if max(image.size) <= edge:
+        return image
+    scale = edge / max(image.size)
+    size = tuple(max(1, round(n * scale)) for n in image.size)
+    return image.resize(size, Image.Resampling.LANCZOS, reducing_gap=2.0)
+
+
 def load_oriented_image(path: str, max_pixels: int, mode: str = "RGB"):
     """Decode only a bounded raster and retain its exact EXIF coordinate map.
 
@@ -218,7 +233,7 @@ def load_oriented_image(path: str, max_pixels: int, mode: str = "RGB"):
             7: [[0, -1, height], [-1, 0, width], [0, 0, 1]],
             8: [[0, 1, 0], [-1, 0, width], [0, 0, 1]],
         }
-        oriented = ImageOps.exif_transpose(source).convert(mode)
+        oriented = source.convert(mode) if orientation == 1 else ImageOps.exif_transpose(source).convert(mode)
         oriented.load()
     return oriented, {
         "width": oriented.width,

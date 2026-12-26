@@ -63,6 +63,11 @@ func TestRemoteImagePublicIPPolicy(t *testing.T) {
 		{ip: "100.64.0.1", wantOK: false},
 		{ip: "198.18.0.1", wantOK: false},
 		{ip: "2001:db8::1", wantOK: false},
+		{ip: "::", wantOK: false},
+		{ip: "::ffff:127.0.0.1", wantOK: false},
+		{ip: "::ffff:192.168.20.9", wantOK: false},
+		{ip: "ff02::1", wantOK: false},
+		{ip: "224.0.0.1", wantOK: false},
 	} {
 		ip := netip.MustParseAddr(tc.ip)
 		if got := isPublicIP(ip); got != tc.wantOK {
@@ -110,7 +115,10 @@ func TestRemoteImageDoesNotFollowRedirects(t *testing.T) {
 }
 
 func TestRemoteImageEnforcesExactResponseByteLimit(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/stream" {
+			w.(http.Flusher).Flush()
+		}
 		_, _ = w.Write([]byte("123"))
 	}))
 	defer server.Close()
@@ -129,8 +137,10 @@ func TestRemoteImageEnforcesExactResponseByteLimit(t *testing.T) {
 		t.Fatalf("exact limit result=%q err=%v", body, err)
 	}
 	fetcher.MaxBytes = 2
-	_, _, err = fetcher.Fetch(context.Background(), "http://images.example/image.png")
-	if !errors.Is(err, ErrRemoteImageTooLarge) {
-		t.Fatalf("over-limit error=%v, want ErrRemoteImageTooLarge", err)
+	for _, path := range []string{"image.png", "stream"} {
+		_, _, err = fetcher.Fetch(t.Context(), "http://images.example/"+path)
+		if !errors.Is(err, ErrRemoteImageTooLarge) {
+			t.Fatalf("over-limit %s error=%v, want ErrRemoteImageTooLarge", path, err)
+		}
 	}
 }

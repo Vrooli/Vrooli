@@ -1,15 +1,12 @@
 package quality
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
-	"mime/multipart"
 	"net/http"
 	"os"
 	"os/signal"
@@ -21,20 +18,24 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/cli-core/cliapp"
-	aiv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/ai"
 	jobsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/jobs"
 	jobsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/jobs/jobs_v1connect"
 	modelsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/models"
 	modelsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/models/models_v1connect"
 	qualityv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/quality"
+	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/shared"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
+
+	"image-tools/cli/internal/jobstate"
+	"image-tools/cli/internal/media"
+	"image-tools/cli/internal/opid"
 )
 
 const (
 	captionDatasetID = "image-tools-caption-v1"
 	captionJudge     = "qwen3-vl:4b"
-	captionCorpusSHA = "a514bbcbd4c0ca5e38519cb249772ce6ce40bd0374a09e28e56dc64aaec4a6a5"
+	captionCorpusSHA = "11de170addf6853724c0fae7066d468dde4a5bc2595e744a4d2b7e65211da071"
 )
 
 var captionModelIDPattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]{0,100}$`)
@@ -101,7 +102,7 @@ type captionOutput struct {
 // a fake so no validation test can submit work to the host job service.
 type captionRuntime interface {
 	preflight(context.Context, string) (captionModelReady, error)
-	submit(context.Context, string, string, string) (*aiv1.SubmitAIResponse, error)
+	submit(context.Context, string, string, string) (*sharedv1.SubmitAIResponse, error)
 	wait(context.Context, string) (*jobsv1.Job, error)
 	cancelAndWait(context.Context, string) (*jobsv1.Job, error)
 	fetch(context.Context, string) ([]byte, error)
@@ -113,7 +114,7 @@ type coreCaptionRuntime struct{ core *cliapp.ScenarioApp }
 func (r coreCaptionRuntime) preflight(ctx context.Context, id string) (captionModelReady, error) {
 	return preflightCaptionModel(ctx, r.core, id)
 }
-func (r coreCaptionRuntime) submit(ctx context.Context, input, prompt, model string) (*aiv1.SubmitAIResponse, error) {
+func (r coreCaptionRuntime) submit(ctx context.Context, input, prompt, model string) (*sharedv1.SubmitAIResponse, error) {
 	return submitCaptionCPU(ctx, r.core, input, prompt, model)
 }
 func (r coreCaptionRuntime) wait(ctx context.Context, id string) (*jobsv1.Job, error) {
@@ -132,18 +133,9 @@ func (r coreCaptionRuntime) evaluate(ctx context.Context, manifest, baseline str
 func captionCompareCommand(core *cliapp.ScenarioApp, ctx cliapp.RunContext) error {
 	commandCtx, stopOnSignal := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stopOnSignal()
-	models := strings.Split(strings.TrimSpace(ctx.Flag("models")), ",")
-	if len(models) != 2 {
-		return fmt.Errorf("--models requires exactly two comma-separated model ids ordered baseline,candidate")
-	}
-	for i := range models {
-		models[i] = strings.TrimSpace(models[i])
-		if !captionModelIDPattern.MatchString(models[i]) {
-			return fmt.Errorf("invalid model id %q", models[i])
-		}
-	}
-	if models[0] == models[1] {
-		return fmt.Errorf("baseline and candidate model ids must differ")
+	models, err := captionModels(ctx.Flag("models"))
+	if err != nil {
+		return err
 	}
 	corpusPath := ctx.Positional("corpus")
 	outDir := ctx.Flag("out-dir")
@@ -169,70 +161,93 @@ func captionCompareCommand(core *cliapp.ScenarioApp, ctx cliapp.RunContext) erro
 	}
 	corpusSum := sha256.Sum256(corpusBytes)
 	corpusHash := hex.EncodeToString(corpusSum[:])
-	manifests := make([]map[string]string, len(models))
-	for i, model := range ready {
-		run := captionModelRun{
-			SchemaVersion: 1, DatasetID: captionDatasetID, CorpusSHA256: corpusHash,
-			ModelID: model.ID, ModelRevision: model.Revision, ResolvedTier: "local-cpu",
-			RevisionScope: "Verified Image Tools installed artifact tree, including the projector when present.",
-			Support:       model.Support, StartedAt: time.Now().UTC().Format(time.RFC3339Nano), State: "running",
-			Tasks: []captionTaskReceipt{}, Limits: []string{"Only the frozen five-image synthetic corpus is covered; it contains no client uploads, private media, or real-person likenesses.", "Caption jobs are forced to local CPU, local-only, serialized and non-reclaiming; each still requires a fresh successful whole-job admission.", "The local judge is a model opinion, not calibrated human preference; promotion applies only to this corpus and evaluator version."},
-		}
-		runPath := filepath.Join(outDir, model.ID+"-run.json")
-		if err := writeJSONExclusive(runPath, &run); err != nil {
-			return err
-		}
-		manifests[i] = map[string]string{}
-		for _, task := range []string{"caption", "visual-question-answering"} {
-			manifest, failure := runCaptionTaskSet(commandCtx, runtime, corpus, corpusDir, model, task, &run, runPath)
-			if failure != nil {
-				run.State = "failed"
-				run.Failure = failure.Error()
-				run.FinishedAt = time.Now().UTC().Format(time.RFC3339Nano)
-				_ = replaceJSON(runPath, &run)
-				return fmt.Errorf("caption comparison stopped at %s/%s; no retry was submitted; receipt %s: %w", model.ID, task, runPath, failure)
-			}
-			path := filepath.Join(outDir, model.ID+"-"+task+".manifest.json")
-			if err := writeProtoExclusive(path, manifest); err != nil {
-				run.State = "failed"
-				run.Failure = err.Error()
-				run.FinishedAt = time.Now().UTC().Format(time.RFC3339Nano)
-				_ = replaceJSON(runPath, &run)
-				return err
-			}
-			manifests[i][task] = path
-		}
-		run.State = "outputs-complete"
-		run.FinishedAt = time.Now().UTC().Format(time.RFC3339Nano)
-		if err := replaceJSON(runPath, &run); err != nil {
+	for _, model := range ready {
+		if err := runCaptionModel(commandCtx, runtime, corpus, corpusDir, outDir, corpusHash, model); err != nil {
 			return err
 		}
 	}
+	reports, err := scorePair(commandCtx, runtime, models, outDir)
+	if err != nil {
+		return err
+	}
+	return renderPair(ctx, reports, models, outDir)
+}
 
+var captionTasks = []string{"caption", "visual-question-answering"}
+
+func captionModels(raw string) ([]string, error) {
+	models := strings.Split(strings.TrimSpace(raw), ",")
+	if len(models) != 2 {
+		return nil, fmt.Errorf("--models requires exactly two comma-separated model ids ordered baseline,candidate")
+	}
+	for i := range models {
+		models[i] = strings.TrimSpace(models[i])
+		if !captionModelIDPattern.MatchString(models[i]) {
+			return nil, fmt.Errorf("invalid model id %q", models[i])
+		}
+	}
+	if models[0] == models[1] {
+		return nil, fmt.Errorf("baseline and candidate model ids must differ")
+	}
+	return models, nil
+}
+
+func runCaptionModel(commandCtx context.Context, runtime captionRuntime, corpus *captionCorpusFile, corpusDir, outDir, corpusHash string, model captionModelReady) error {
+	run := captionModelRun{
+		SchemaVersion: 1, DatasetID: captionDatasetID, CorpusSHA256: corpusHash,
+		ModelID: model.ID, ModelRevision: model.Revision, ResolvedTier: "local-cpu",
+		RevisionScope: "Verified Image Tools installed artifact tree, including the projector when present.",
+		Support:       model.Support, StartedAt: time.Now().UTC().Format(time.RFC3339Nano), State: "running",
+		Tasks: []captionTaskReceipt{}, Limits: []string{"Only the frozen five-image synthetic corpus is covered; it contains no client uploads, private media, or real-person likenesses.", "Caption jobs are forced to local CPU, local-only, serialized and non-reclaiming; each still requires a fresh successful whole-job admission.", "The local judge is a model opinion, not calibrated human preference; promotion applies only to this corpus and evaluator version."},
+	}
+	runPath := filepath.Join(outDir, model.ID+"-run.json")
+	if err := writeJSONExclusive(runPath, &run); err != nil {
+		return err
+	}
+
+	for _, task := range captionTasks {
+		manifest, err := runCaptionTaskSet(commandCtx, runtime, corpus, corpusDir, model, task, &run, runPath)
+		if err == nil {
+			err = writeProtoExclusive(filepath.Join(outDir, model.ID+"-"+task+".manifest.json"), manifest)
+		}
+		if err != nil {
+			run.State, run.Failure, run.FinishedAt = "failed", err.Error(), time.Now().UTC().Format(time.RFC3339Nano)
+			return fmt.Errorf("caption comparison stopped at %s/%s; no retry was submitted; receipt %s: %w", model.ID, task, runPath, errors.Join(err, replaceJSON(runPath, &run)))
+		}
+	}
+	run.State, run.FinishedAt = "outputs-complete", time.Now().UTC().Format(time.RFC3339Nano)
+	return replaceJSON(runPath, &run)
+}
+
+func scorePair(ctx context.Context, runtime captionRuntime, models []string, outDir string) ([]map[string]*qualityv1.EvaluationReport, error) {
 	// The first model's immutable reports establish the paired baselines. The
 	// second model's reports are scored against those exact report files.
 	reports := make([]map[string]*qualityv1.EvaluationReport, len(models))
 	for i := range models {
 		reports[i] = map[string]*qualityv1.EvaluationReport{}
-		for _, task := range []string{"caption", "visual-question-answering"} {
+		for _, task := range captionTasks {
 			baselinePath := ""
 			if i == 1 {
 				baselinePath = filepath.Join(outDir, models[0]+"-"+task+".report.json")
 			}
-			report, err := runtime.evaluate(commandCtx, manifests[i][task], baselinePath)
+			report, err := runtime.evaluate(ctx, filepath.Join(outDir, models[i]+"-"+task+".manifest.json"), baselinePath)
 			if err != nil {
-				return fmt.Errorf("evaluate %s/%s: %w", models[i], task, err)
+				return nil, fmt.Errorf("evaluate %s/%s: %w", models[i], task, err)
 			}
 			reports[i][task] = report
 			reportPath := filepath.Join(outDir, models[i]+"-"+task+".report.json")
 			if err := writeProtoExclusive(reportPath, report); err != nil {
-				return err
+				return nil, err
 			}
 		}
 	}
+	return reports, nil
+}
+
+func renderPair(ctx cliapp.RunContext, reports []map[string]*qualityv1.EvaluationReport, models []string, outDir string) error {
 	rows := []string{}
 	eligible := true
-	for _, task := range []string{"caption", "visual-question-answering"} {
+	for _, task := range captionTasks {
 		base, challenger := reports[0][task], reports[1][task]
 		rows = append(rows, fmt.Sprintf("%s: baseline passed=%t complete=%t; candidate passed=%t promotion_eligible=%t", task, base.GetPassed(), base.GetComplete(), challenger.GetPassed(), challenger.GetPromotionEligible()))
 		eligible = eligible && challenger.GetPromotionEligible()
@@ -269,31 +284,33 @@ func loadCaptionCorpus(path string) (*captionCorpusFile, []byte, string, error) 
 	if err != nil {
 		return nil, nil, "", err
 	}
+	if err := verifyCaptionImages(corpus.Images, dir); err != nil {
+		return nil, nil, "", err
+	}
+	return &corpus, raw, dir, nil
+}
+
+func verifyCaptionImages(images []captionCorpusImage, dir string) error {
 	seen := map[string]bool{}
-	for _, item := range corpus.Images {
+	for _, item := range images {
 		if item.ID == "" || seen[item.ID] || item.Caption == "" || item.Question == "" || item.Answer == "" || len(item.SHA256) != 64 {
-			return nil, nil, "", fmt.Errorf("C07 corpus has an incomplete or duplicate case %q", item.ID)
+			return fmt.Errorf("C07 corpus has an incomplete or duplicate case %q", item.ID)
 		}
 		seen[item.ID] = true
 		input := item.Input
 		if !filepath.IsAbs(input) {
 			input = filepath.Join(dir, input)
 		}
-		input, err = filepath.Abs(filepath.Clean(input))
-		if err != nil {
-			return nil, nil, "", err
-		}
 		data, err := os.ReadFile(input)
 		if err != nil {
-			return nil, nil, "", fmt.Errorf("case %s input %q: %w", item.ID, input, err)
+			return fmt.Errorf("case %s input %q: %w", item.ID, input, err)
 		}
 		sum := sha256.Sum256(data)
 		if !strings.EqualFold(hex.EncodeToString(sum[:]), item.SHA256) {
-			return nil, nil, "", fmt.Errorf("case %s input SHA-256 mismatch", item.ID)
+			return fmt.Errorf("case %s input SHA-256 mismatch", item.ID)
 		}
-		item.Input = input
 	}
-	return &corpus, raw, dir, nil
+	return nil
 }
 
 func preflightCaptionModel(ctx context.Context, core *cliapp.ScenarioApp, modelID string) (captionModelReady, error) {
@@ -304,7 +321,7 @@ func preflightCaptionModel(ctx context.Context, core *cliapp.ScenarioApp, modelI
 		return captionModelReady{}, cliapp.WrapAPIError("get caption model", err, nil)
 	}
 	model := got.Msg.GetModel()
-	if model == nil || model.GetId() != modelID || !model.GetInstall().GetInstalled() {
+	if model.GetId() != modelID || !model.GetInstall().GetInstalled() {
 		return captionModelReady{}, fmt.Errorf("model is not installed; this evaluator never installs or downloads models")
 	}
 	revision := strings.TrimSpace(got.Msg.GetVerifiedCompositionSha256())
@@ -314,12 +331,12 @@ func preflightCaptionModel(ctx context.Context, core *cliapp.ScenarioApp, modelI
 	if _, err := hex.DecodeString(revision); err != nil {
 		return captionModelReady{}, fmt.Errorf("installed model checksum is not hexadecimal: %w", err)
 	}
-	response, err := models.ExplainResolution(ctx, connect.NewRequest(&modelsv1.ExplainResolutionRequest{Operation: "caption", ModelId: modelID, FallbackPolicy: "local_only", ForceCpu: true}))
+	response, err := models.ExplainResolution(ctx, connect.NewRequest(&modelsv1.ExplainResolutionRequest{Operation: opid.Caption, ModelId: modelID, FallbackPolicy: "local_only", ForceCpu: true}))
 	if err != nil {
 		return captionModelReady{}, cliapp.WrapAPIError("preflight forced-CPU caption resolution", err, nil)
 	}
 	resolution := response.Msg.GetResolution()
-	if resolution == nil || resolution.GetModelId() != modelID || resolution.GetTier() != "local-cpu" {
+	if resolution.GetModelId() != modelID || resolution.GetTier() != "local-cpu" {
 		return captionModelReady{}, fmt.Errorf("forced-CPU resolution did not select %s/local-cpu", modelID)
 	}
 	return captionModelReady{ID: modelID, Name: model.GetName(), Revision: "sha256:" + strings.ToLower(revision), Support: resolution.GetSupport(), Resolution: resolution}, nil
@@ -357,85 +374,85 @@ func runCaptionTaskSet(ctx context.Context, runtime captionRuntime, corpus *capt
 		if !filepath.IsAbs(input) {
 			input = filepath.Join(corpusDir, input)
 		}
-		input, _ = filepath.Abs(input)
-		started := time.Now()
-		receipt := captionTaskReceipt{CaseID: item.ID, Task: task, State: "submitting"}
+		run.Tasks = append(run.Tasks, captionTaskReceipt{CaseID: item.ID, Task: task, State: "submitting"})
+		receipt := &run.Tasks[len(run.Tasks)-1]
 		response, err := runtime.submit(ctx, input, prompt, model.ID)
 		if err != nil {
 			receipt.State, receipt.Error = "submit-failed", err.Error()
-			run.Tasks = append(run.Tasks, receipt)
-			_ = replaceJSON(runPath, run)
-			return nil, fmt.Errorf("%s/%s submit after %s: %w", task, item.ID, time.Since(started).Round(time.Millisecond), err)
+			return nil, fmt.Errorf("%s/%s submit: %w", task, item.ID, errors.Join(err, replaceJSON(runPath, run)))
 		}
-		receipt.JobID, receipt.State, receipt.ResultRef = response.GetJobId(), "accepted", ""
-		_ = replaceJSON(runPath, run)
-		job, err := runtime.wait(ctx, response.GetJobId())
+		// Retain the job identity before blocking. If the server accepted a job
+		// and the local write fails, finish the wait before returning that error.
+		receipt.JobID, receipt.State = response.GetJobId(), "accepted"
+		saveErr := replaceJSON(runPath, run)
+		caption, err := receipt.complete(ctx, runtime, model.ID)
 		if err != nil {
-			if ctx.Err() != nil {
-				cleanupCtx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
-				canceled, cancelErr := runtime.cancelAndWait(cleanupCtx, response.GetJobId())
-				cancel()
-				receipt.JobID = response.GetJobId()
-				receipt.State = "cancel-cleanup-failed"
-				if cancelErr == nil && canceled != nil && canceled.GetState() == jobsv1.JobState_JOB_STATE_CANCELED {
-					receipt.State = "canceled-cleaned"
-				} else if cancelErr == nil && jobTerminal(canceled) {
-					receipt.State = "cancel-terminal-" + strings.ToLower(canceled.GetState().String())
-				}
-				receipt.Error = errors.Join(err, cancelErr).Error()
-				run.Tasks = append(run.Tasks, receipt)
-				_ = replaceJSON(runPath, run)
-				return nil, fmt.Errorf("%s/%s job %s interrupted; cancellation cleanup %s: %w", task, item.ID, response.GetJobId(), receipt.State, errors.Join(err, cancelErr))
-			}
-			receipt.State, receipt.Error = "wait-failed", err.Error()
-			run.Tasks = append(run.Tasks, receipt)
-			_ = replaceJSON(runPath, run)
-			return nil, fmt.Errorf("%s/%s job %s failed without retry: %w", task, item.ID, response.GetJobId(), err)
+			receipt.Error = err.Error()
 		}
-		receipt.JobID, receipt.ResultRef = job.GetId(), job.GetResultRef()
-		receipt.Model, receipt.Backend, receipt.Tier = job.GetResultMeta()["model"], job.GetResultMeta()["backend"], job.GetResultMeta()["tier"]
-		if receipt.Tier != "local-cpu" || receipt.Model != model.ID {
-			receipt.State, receipt.Error = "execution-mismatch", fmt.Sprintf("result metadata model=%q tier=%q; required %q/local-cpu", receipt.Model, receipt.Tier, model.ID)
-			run.Tasks = append(run.Tasks, receipt)
-			_ = replaceJSON(runPath, run)
-			return nil, fmt.Errorf("%s/%s: %s", task, item.ID, receipt.Error)
+		if err = errors.Join(err, saveErr, replaceJSON(runPath, run)); err != nil {
+			return nil, fmt.Errorf("%s/%s job %s (%s): %w", task, item.ID, receipt.JobID, receipt.State, err)
 		}
-		out, err := runtime.fetch(ctx, job.GetResultRef())
-		if err != nil {
-			receipt.State, receipt.Error = "result-fetch-failed", err.Error()
-			run.Tasks = append(run.Tasks, receipt)
-			_ = replaceJSON(runPath, run)
-			return nil, fmt.Errorf("%s/%s: %w", task, item.ID, err)
-		}
-		var decoded captionOutput
-		if err := json.Unmarshal(out, &decoded); err != nil {
-			receipt.State, receipt.Error = "result-decode-failed", err.Error()
-			run.Tasks = append(run.Tasks, receipt)
-			_ = replaceJSON(runPath, run)
-			return nil, fmt.Errorf("%s/%s: decode caption result: %w", task, item.ID, err)
-		}
-		if strings.TrimSpace(decoded.Caption) == "" || decoded.Model != model.ID || decoded.Backend == "" {
-			receipt.State, receipt.Error = "result-identity-failed", "caption result text/backend/model identity is incomplete or mismatched"
-			run.Tasks = append(run.Tasks, receipt)
-			_ = replaceJSON(runPath, run)
-			return nil, fmt.Errorf("%s/%s: %s", task, item.ID, receipt.Error)
-		}
-		decoded.Caption = strings.TrimSpace(decoded.Caption)
-		sum := sha256.Sum256([]byte(decoded.Caption))
-		receipt.OutputSHA256, receipt.State = hex.EncodeToString(sum[:]), "succeeded"
-		receipt.Backend = decoded.Backend
-		run.Tasks = append(run.Tasks, receipt)
-		manifest.Cases = append(manifest.Cases, &qualityv1.EvaluationCase{Id: item.ID, Input: input, InputSha256: item.SHA256, ReferenceText: reference, OutputText: decoded.Caption, Instruction: prompt, Cohort: item.Difficulty})
-		if err := replaceJSON(runPath, run); err != nil {
-			return nil, fmt.Errorf("persist task receipt: %w", err)
-		}
+		manifest.Cases = append(manifest.Cases, &qualityv1.EvaluationCase{Id: item.ID, Input: input, InputSha256: item.SHA256, ReferenceText: reference, OutputText: caption, Instruction: prompt, Cohort: item.Difficulty})
 	}
 	return manifest, nil
 }
 
+func (r *captionTaskReceipt) complete(ctx context.Context, runtime captionRuntime, model string) (string, error) {
+	job, err := runtime.wait(ctx, r.JobID)
+	if err != nil {
+		if ctx.Err() != nil {
+			return "", r.interrupted(runtime, err)
+		}
+		r.State = "wait-failed"
+		return "", fmt.Errorf("failed without retry: %w", err)
+	}
+	r.ResultRef = job.GetResultRef()
+	meta := job.GetResultMeta()
+	r.Model, r.Backend, r.Tier = meta["model"], meta["backend"], meta["tier"]
+	if r.Tier != "local-cpu" || r.Model != model {
+		r.State = "execution-mismatch"
+		return "", fmt.Errorf("result metadata model=%q tier=%q; required %q/local-cpu", r.Model, r.Tier, model)
+	}
+	out, err := runtime.fetch(ctx, r.ResultRef)
+	if err != nil {
+		r.State = "result-fetch-failed"
+		return "", err
+	}
+	return r.acceptOutput(out)
+}
+
+func (r *captionTaskReceipt) interrupted(runtime captionRuntime, cause error) error {
+	cleanup, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	job, err := runtime.cancelAndWait(cleanup, r.JobID)
+	r.State = "cancel-cleanup-failed"
+	if err == nil && job.GetState() == jobsv1.JobState_JOB_STATE_CANCELED {
+		r.State = "canceled-cleaned"
+	} else if err == nil && jobstate.Terminal(job) {
+		r.State = "cancel-terminal-" + strings.ToLower(job.GetState().String())
+	}
+	return fmt.Errorf("interrupted; cancellation cleanup %s: %w", r.State, errors.Join(cause, err))
+}
+
+func (r *captionTaskReceipt) acceptOutput(out []byte) (string, error) {
+	var decoded captionOutput
+	if err := json.Unmarshal(out, &decoded); err != nil {
+		r.State = "result-decode-failed"
+		return "", fmt.Errorf("decode caption result: %w", err)
+	}
+	text := strings.TrimSpace(decoded.Caption)
+	if text == "" || decoded.Model != r.Model || decoded.Backend == "" {
+		r.State = "result-identity-failed"
+		return "", errors.New("caption result text/backend/model identity is incomplete or mismatched")
+	}
+	sum := sha256.Sum256([]byte(text))
+	r.OutputSHA256, r.State, r.Backend = hex.EncodeToString(sum[:]), "succeeded", decoded.Backend
+	return text, nil
+}
+
 func newCaptionManifest(model captionModelReady, task string) *qualityv1.EvaluationManifest {
 	return &qualityv1.EvaluationManifest{
-		SchemaVersion: 1, Name: "caption-v1-" + task, Operation: "caption", Profile: "text", DatasetId: captionDatasetID,
+		SchemaVersion: 1, Name: "caption-v1-" + task, Operation: opid.Caption, Profile: "text", DatasetId: captionDatasetID,
 		CandidateModel: model.ID, CandidateRevision: model.Revision, Judge: "required", JudgeModel: captionJudge,
 		Budgets: []*qualityv1.MetricBudget{
 			{Metric: "text.similarity", Scope: "case", Minimum: captionFloat64(.35)},
@@ -450,55 +467,11 @@ func newCaptionManifest(model captionModelReady, task string) *qualityv1.Evaluat
 	}
 }
 
-func submitCaptionCPU(ctx context.Context, core *cliapp.ScenarioApp, input, prompt, modelID string) (*aiv1.SubmitAIResponse, error) {
-	params := &aiv1.AIParams{Prompt: prompt, ModelOverride: modelID, ForceCpu: true, FallbackPolicy: "local_only", Priority: "batch", AllowReclaim: boolPointer(false)}
-	encoded, err := protojson.Marshal(params)
-	if err != nil {
-		return nil, err
-	}
-	var body bytes.Buffer
-	mw := multipart.NewWriter(&body)
-	f, err := os.Open(input)
-	if err != nil {
-		return nil, err
-	}
-	part, err := mw.CreateFormFile("file", filepath.Base(input))
-	if err == nil {
-		_, err = io.Copy(part, io.LimitReader(f, (32<<20)+1))
-	}
-	f.Close()
-	if err != nil {
-		return nil, err
-	}
-	if err := mw.WriteField("params", string(encoded)); err != nil {
-		return nil, err
-	}
-	if err := mw.Close(); err != nil {
-		return nil, err
-	}
-	hc, base := cliapp.NewConnectHTTPClient(core)
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(base, "/")+"/api/v1/ai/caption", &body)
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Content-Type", mw.FormDataContentType())
-	resp, err := hc.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-	raw, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20+1))
-	if err != nil {
-		return nil, err
-	}
-	if len(raw) > 4<<20 {
-		return nil, fmt.Errorf("caption submit response exceeds 4 MiB")
-	}
-	if resp.StatusCode != http.StatusAccepted {
-		return nil, fmt.Errorf("caption submit returned HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(raw)))
-	}
-	var submitted aiv1.SubmitAIResponse
-	if err := protojson.Unmarshal(raw, &submitted); err != nil {
+func submitCaptionCPU(ctx context.Context, core *cliapp.ScenarioApp, input, prompt, modelID string) (*sharedv1.SubmitAIResponse, error) {
+	params := &sharedv1.AIParams{Prompt: prompt, ModelOverride: modelID, ForceCpu: true, FallbackPolicy: "local_only", Priority: "batch", AllowReclaim: boolPointer(false)}
+	upload := media.Upload{Files: []media.File{{Field: "file", Path: input}}, MaxFileBytes: 32 << 20, MaxResponseBytes: 4 << 20}
+	var submitted sharedv1.SubmitAIResponse
+	if err := upload.Call(ctx, core, "/api/v1/ai/caption", params, &submitted, http.StatusAccepted); err != nil {
 		return nil, err
 	}
 	if submitted.GetJobId() == "" || submitted.GetModelId() != modelID || submitted.GetTier() != "local-cpu" {
@@ -508,17 +481,9 @@ func submitCaptionCPU(ctx context.Context, core *cliapp.ScenarioApp, input, prom
 }
 
 func waitCaptionJob(ctx context.Context, core *cliapp.ScenarioApp, id string) (*jobsv1.Job, error) {
-	hc, base := cliapp.NewConnectHTTPClientWithTimeout(core, 0)
-	resp, err := jobsconnect.NewJobsServiceClient(hc, base).WaitJob(ctx, connect.NewRequest(&jobsv1.WaitJobRequest{Id: id}))
+	job, err := jobstate.WaitSuccess(ctx, core, id)
 	if err != nil {
-		return nil, fmt.Errorf("wait once for job %s: %w", id, err)
-	}
-	job := resp.Msg.GetJob()
-	if job == nil || job.GetState() != jobsv1.JobState_JOB_STATE_SUCCEEDED {
-		if job == nil {
-			return nil, fmt.Errorf("job %s wait returned no job", id)
-		}
-		return job, fmt.Errorf("job %s %s: %s", id, job.GetState().String(), job.GetError())
+		return job, err
 	}
 	if job.GetResultRef() == "" {
 		return job, fmt.Errorf("job %s succeeded without result_ref", id)
@@ -537,46 +502,18 @@ func cancelCaptionJob(ctx context.Context, core *cliapp.ScenarioApp, id string) 
 	if job == nil {
 		return nil, fmt.Errorf("cancel job %s returned no job", id)
 	}
-	if jobTerminal(job) {
+	if jobstate.Terminal(job) {
 		return job, nil
 	}
-	return waitCaptionJob(ctx, core, id)
-}
-
-func jobTerminal(job *jobsv1.Job) bool {
-	if job == nil {
-		return false
+	result, err := jobstate.Wait(ctx, core, id)
+	if err != nil {
+		return nil, err
 	}
-	switch job.GetState() {
-	case jobsv1.JobState_JOB_STATE_SUCCEEDED, jobsv1.JobState_JOB_STATE_FAILED, jobsv1.JobState_JOB_STATE_CANCELED:
-		return true
-	default:
-		return false
-	}
+	return result.Job, nil
 }
 
 func fetchCaptionResult(ctx context.Context, core *cliapp.ScenarioApp, ref string) ([]byte, error) {
-	hc, base := cliapp.NewConnectHTTPClient(core)
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(base, "/")+"/api/v1/blobs/"+ref, nil)
-	if err != nil {
-		return nil, err
-	}
-	resp, err := hc.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("caption result fetch returned HTTP %d", resp.StatusCode)
-	}
-	data, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20+1))
-	if err != nil {
-		return nil, err
-	}
-	if len(data) == 0 || len(data) > 1<<20 {
-		return nil, fmt.Errorf("caption result is empty or exceeds 1 MiB")
-	}
-	return data, nil
+	return media.Blob(ctx, core, ref, 1<<20)
 }
 
 func writeJSONExclusive(path string, value any) error {

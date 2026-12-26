@@ -6,6 +6,8 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"errors"
+	"image-tools/internal/jobs"
+	"image-tools/internal/steps"
 	"testing"
 	"time"
 
@@ -19,6 +21,9 @@ func newLibraryRepository(t *testing.T) (*SQLRepository, *sql.DB) {
 		t.Fatalf("open sqlite: %v", err)
 	}
 	db.SetMaxOpenConns(1)
+	if _, err = db.Exec(jobs.Schema() + steps.Schema()); err != nil {
+		t.Fatal(err)
+	}
 	t.Cleanup(func() { _ = db.Close() })
 	if _, err := db.ExecContext(context.Background(), Schema()); err != nil {
 		t.Fatalf("apply library schema: %v", err)

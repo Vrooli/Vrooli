@@ -5,15 +5,19 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os/exec"
 	"sort"
 	"strconv"
 	"strings"
 
+	"image-tools/internal/capability"
+
+	corestorage "github.com/vrooli/api-core/storage"
+
 	"image-tools/internal/backends"
 	internaljobs "image-tools/internal/jobs"
 	"image-tools/internal/technique"
-	corestorage "github.com/vrooli/api-core/storage"
 )
 
 // execProvider binds technique dispatch to an independent backend process.
@@ -59,6 +63,7 @@ func (p *execProvider) GPUCapableFor(op string) bool {
 	}
 	return p.GPUCapable()
 }
+
 func (p *execProvider) Operations() []string {
 	ops := make([]string, 0, len(p.techniques))
 	for op := range p.techniques {
@@ -68,6 +73,8 @@ func (p *execProvider) Operations() []string {
 	return ops
 }
 
+// A warm model owns a resident GPU lease. Re-queue it for CPU admission.
+// Only an ordinary worker can replace its process within this admission.
 func (p *execProvider) Execute(ctx context.Context, req backends.Request) (backends.Result, error) {
 	if p.pythonInterpreter != "" {
 		ctx = withPythonRuntime(ctx, p.pythonInterpreter)
@@ -83,84 +90,81 @@ func (p *execProvider) Execute(ctx context.Context, req backends.Request) (backe
 	if !ok || !tech.Ready || tech.Build == nil {
 		return backends.Result{}, fmt.Errorf("ai: backend %q does not serve operation %q", p.name, req.Operation)
 	}
-	modelDir := req.ModelDir
-	if modelDir == "" {
-		modelDir = modelDirFor(req.Model.ID)
+	result, err := p.attempt(ctx, req, program, tech.Build)
+	if err == nil || !req.GPU {
+		return result, err
 	}
-	attempt := func(req backends.Request) (string, int64, bool, error) {
-		args, err := tech.Build(req, modelDir)
-		if err != nil {
-			return "", 0, false, fmt.Errorf("ai: backend %q build args: %w", p.name, err)
-		}
-		runCtx := ctx
-		if p.name == "realesrgan-ncnn-vulkan" {
-			runCtx = context.WithValue(runCtx, headlessVulkanKey{}, true)
-		}
-		if req.GPU && req.GPUUUID != "" && p.SupportsGPUUUID() {
-			runCtx = context.WithValue(runCtx, gpuDeviceContextKey{}, req.GPUUUID)
-		}
-		if p.name == "diffusers" || p.name == "onnxruntime" {
-			device := "cpu"
-			if req.GPU {
-				device = "cuda"
-			}
-			args = append(args, "--device", device)
-		}
-		runner, peak, measured, err := p.execute(runCtx, program, args, req.Progress)
-		if err != nil {
-			return runner, peak, measured, classifySidecarFailure(fmt.Errorf("ai: backend %q execution failed: %w", p.name, err))
-		}
-		return runner, peak, measured, nil
+	return p.afterGPUError(ctx, req, program, tech.Build, err)
+}
+
+func (p *execProvider) attempt(ctx context.Context, req backends.Request, program string, build technique.ArgBuilder) (backends.Result, error) {
+	dir := req.ModelDir
+	if dir == "" {
+		dir = modelDirFor(req.Model.ID)
 	}
-	runner, peakRSSBytes, peakRSSMeasured, err := attempt(req)
-	fallback := map[string]string{}
-	// A reserved warm worker releases its residency after any worker error.
-	// The scheduler must re-admit it; an in-place CPU attempt would have no RAM
-	// lease and can race the resident context's cancellation.
-	reservedWarm, _ := ctx.Value(warmReservationKey{}).(*warmSidecarRunner)
-	canRetryInPlace := reservedWarm == nil && !errors.Is(err, internaljobs.ErrReleaseLeaksWork)
-	if err != nil && canRetryInPlace && p.cpuRetry && req.GPU && !req.GPURequired && req.Model.Hardware.CPUCapable && isGPUOutOfMemory(err) {
-		// The lease promised GPU memory another service has since taken. The job is
-		// still wanted and the CPU can do it: say so and run it once there.
-		gpuErr := err
-		req.GPU, req.GPUUUID = false, ""
-		runner, peakRSSBytes, peakRSSMeasured, err = attempt(req)
-		if err != nil {
-			return backends.Result{}, fmt.Errorf("%w (after the GPU run failed for lack of GPU memory: %v)", err, firstLine(gpuErr.Error()))
-		}
-		fallback = map[string]string{
-			"capacity_fallback":        "cpu_after_oom",
-			"capacity_fallback_reason": firstLine(gpuErr.Error()),
-			MetaExecutionDevice:        "cpu",
-			MetaExecutionTier:          backends.TierLocalCPU.String(),
-		}
-	}
+	args, err := build(req, dir)
 	if err != nil {
-		if reservedWarm != nil && p.cpuRetry && req.GPU && !req.GPURequired && req.Model.Hardware.CPUCapable && isAttributedClipGPUOOM(err) && !errors.Is(err, internaljobs.ErrReleaseLeaksWork) {
-			err = errors.Join(err, internaljobs.ErrRetryOnCPU)
-		}
-		if isGPUOutOfMemory(err) && req.GPU && !errors.Is(err, internaljobs.ErrReleaseLeaksWork) {
-			// No fallback recovered it: the memory the lease promised was taken by
-			// another service, which says nothing about the model.
-			if held := describeGPUHolders(p.holders(ctx)); held != "" {
-				err = fmt.Errorf("%w; %s", err, held)
-			}
-			err = internaljobs.Kinded(internaljobs.FailureCapacity, err)
-		}
-		return backends.Result{}, err
+		return backends.Result{}, fmt.Errorf("ai: backend %q build args: %w", p.name, err)
+	}
+	ctx, args = p.place(ctx, req, args)
+	runner, peak, measured, err := p.execute(ctx, program, args, req.Progress)
+	if err != nil {
+		return backends.Result{}, classifySidecarFailure(fmt.Errorf("ai: backend %q execution failed: %w", p.name, err))
 	}
 	meta := map[string]string{"backend": p.name}
-	for key, value := range fallback {
-		meta[key] = value
-	}
-	for key, value := range workerInferenceMetadata(ctx) {
-		meta[key] = value
-	}
+	maps.Copy(meta, workerInferenceMetadata(ctx))
 	if runner != "" {
 		meta["runner"] = runner
 	}
-	addProcessPeakRSSMetadata(meta, runner, peakRSSBytes, peakRSSMeasured)
+	addProcessPeakRSSMetadata(meta, runner, peak, measured)
 	return backends.Result{OutputRef: req.Output.LocalPath, Meta: meta}, nil
+}
+
+func (p *execProvider) place(ctx context.Context, req backends.Request, args []string) (context.Context, []string) {
+	if p.name == "realesrgan-ncnn-vulkan" {
+		ctx = context.WithValue(ctx, headlessVulkanKey{}, true)
+	}
+	if req.GPU && req.GPUUUID != "" && p.SupportsGPUUUID() {
+		ctx = context.WithValue(ctx, gpuDeviceContextKey{}, req.GPUUUID)
+	}
+	if p.name == "diffusers" || p.name == "onnxruntime" {
+		device := "cpu"
+		if req.GPU {
+			device = "cuda"
+		}
+		args = append(args, "--device", device)
+	}
+	return ctx, args
+}
+
+func (p *execProvider) afterGPUError(ctx context.Context, req backends.Request, program string, build technique.ArgBuilder, err error) (backends.Result, error) {
+	if errors.Is(err, internaljobs.ErrReleaseLeaksWork) || !isGPUOutOfMemory(err) {
+		return backends.Result{}, err
+	}
+	if p.cpuRetry && !req.GPURequired && req.Model.Hardware.CPUCapable {
+		if warm, _ := ctx.Value(warmReservationKey{}).(*warmSidecarRunner); warm == nil {
+			if ctx.Err() != nil {
+				return backends.Result{}, err
+			}
+			req.GPU, req.GPUUUID = false, ""
+			result, retryErr := p.attempt(ctx, req, program, build)
+			if retryErr != nil {
+				return result, fmt.Errorf("%w (after the GPU run failed for lack of GPU memory: %v)", retryErr, firstLine(err.Error()))
+			}
+			result.Meta["capacity_fallback"] = "cpu_after_oom"
+			result.Meta["capacity_fallback_reason"] = firstLine(err.Error())
+			result.Meta[MetaExecutionDevice] = "cpu"
+			result.Meta[MetaExecutionTier] = backends.TierLocalCPU.String()
+			return result, nil
+		}
+		if isAttributedClipGPUOOM(err) {
+			err = errors.Join(err, internaljobs.ErrRetryOnCPU)
+		}
+	}
+	if held := describeGPUHolders(p.holders(ctx)); held != "" {
+		err = fmt.Errorf("%w; %s", err, held)
+	}
+	return backends.Result{}, internaljobs.Kinded(internaljobs.FailureCapacity, err)
 }
 
 // gpuOutOfMemoryMarkers are the lower-cased fragments ONNX Runtime and CUDA put in
@@ -218,10 +222,12 @@ type llamaCppProvider struct {
 	run      outputRunner
 }
 
-func (p *llamaCppProvider) Name() string         { return "llama.cpp" }
-func (p *llamaCppProvider) Operations() []string { return []string{"caption"} }
-func (p *llamaCppProvider) Standalone() bool     { return true }
-func (p *llamaCppProvider) IsCloud() bool        { return false }
+func (p *llamaCppProvider) Name() string { return "llama.cpp" }
+func (p *llamaCppProvider) Operations() []string {
+	return capability.OperationsForBackend(capability.EngineAI, "llama.cpp")
+}
+func (p *llamaCppProvider) Standalone() bool { return true }
+func (p *llamaCppProvider) IsCloud() bool    { return false }
 
 // The governed llama-cpp host tool currently installs the official CPU bundle.
 // Keep caption on an explicit CPU fallback until a GPU build is installed and

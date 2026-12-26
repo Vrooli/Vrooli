@@ -95,77 +95,100 @@ type BundleReceipt struct {
 
 // LoadBundle verifies a Model Forge handoff and its referenced artifact. It
 // fails closed on schema, identity, rights, readiness, size, or digest drift.
-func LoadBundle(path string, now time.Time) (Bundle, string, error) {
-	canonical, err := canonicalFile(path)
-	if err != nil {
-		return Bundle{}, "", err
-	}
-	// #nosec G304 -- canonical was validated as an absolute regular non-symlink file.
-	body, err := os.ReadFile(canonical)
-	if err != nil {
-		return Bundle{}, "", err
-	}
+func LoadBundle(path string, _ time.Time) (Bundle, string, error) {
 	var bundle Bundle
-	if err := json.Unmarshal(body, &bundle); err != nil {
-		return Bundle{}, "", fmt.Errorf("decode adapter bundle: %w", err)
+	digest, err := readDocument(path, "adapter bundle", &bundle)
+	if err != nil {
+		return Bundle{}, "", err
 	}
+	if err := bundle.validate(); err != nil {
+		return Bundle{}, "", err
+	}
+	return bundle, digest, nil
+}
+
+func (bundle Bundle) validate() error {
 	if bundle.Schema != BundleSchema {
-		return Bundle{}, "", fmt.Errorf("adapter bundle schema must be %q", BundleSchema)
+		return fmt.Errorf("adapter bundle schema must be %q", BundleSchema)
 	}
 	if strings.TrimSpace(bundle.VariantID) == "" || strings.TrimSpace(bundle.JobID) == "" {
-		return Bundle{}, "", fmt.Errorf("adapter bundle needs variant_id and job_id")
+		return fmt.Errorf("adapter bundle needs variant_id and job_id")
 	}
-	if !bundleIDPattern.MatchString(bundle.Adapter.ID) {
-		return Bundle{}, "", fmt.Errorf("adapter id %q is invalid", bundle.Adapter.ID)
-	}
-	if strings.TrimSpace(bundle.Adapter.Name) == "" {
-		return Bundle{}, "", fmt.Errorf("adapter name is required")
-	}
-	if bundle.Adapter.Kind != "lora" {
-		return Bundle{}, "", fmt.Errorf("adapter kind must be lora, got %q", bundle.Adapter.Kind)
-	}
-	if !bundleArchitectures[bundle.Adapter.Architecture] {
-		return Bundle{}, "", fmt.Errorf("unsupported image architecture %q", bundle.Adapter.Architecture)
-	}
-	if bundle.Adapter.Ready {
-		return Bundle{}, "", fmt.Errorf("adapter %s claims ready=true; import must not bypass the attended execution proof", bundle.Adapter.ID)
-	}
-	scale := bundle.Adapter.ScaleRange
-	if scale.Min < 0 || scale.Max < scale.Min || scale.Default < scale.Min || scale.Default > scale.Max {
-		return Bundle{}, "", fmt.Errorf("adapter scale range must satisfy min <= default <= max and min >= 0")
+	if err := bundle.Adapter.validate(); err != nil {
+		return err
 	}
 	if strings.TrimSpace(bundle.Rights.License) == "" || strings.TrimSpace(bundle.Rights.Classification) == "" {
-		return Bundle{}, "", fmt.Errorf("adapter bundle needs a rights license and classification")
+		return fmt.Errorf("adapter bundle needs a rights license and classification")
 	}
 	if bundle.Import.Bytes <= 0 || !strings.EqualFold(filepath.Ext(bundle.Import.Path), ".safetensors") {
-		return Bundle{}, "", fmt.Errorf("adapter bundle import must reference a non-empty .safetensors file")
+		return fmt.Errorf("adapter bundle import must reference a non-empty .safetensors file")
 	}
-	if !filepath.IsAbs(bundle.Import.Path) || filepath.Clean(bundle.Import.Path) != bundle.Import.Path {
-		return Bundle{}, "", fmt.Errorf("adapter artifact path must be canonical and absolute")
+	return verifyArtifact("adapter artifact", bundle.Import.Path, bundle.Import.Bytes, bundle.Import.SHA256)
+}
+
+func (adapter BundleAdapter) validate() error {
+	if !bundleIDPattern.MatchString(adapter.ID) {
+		return fmt.Errorf("adapter id %q is invalid", adapter.ID)
 	}
-	info, err := os.Lstat(bundle.Import.Path)
+	if strings.TrimSpace(adapter.Name) == "" {
+		return fmt.Errorf("adapter name is required")
+	}
+	if adapter.Kind != "lora" {
+		return fmt.Errorf("adapter kind must be lora, got %q", adapter.Kind)
+	}
+	if !bundleArchitectures[adapter.Architecture] {
+		return fmt.Errorf("unsupported image architecture %q", adapter.Architecture)
+	}
+	if adapter.Ready {
+		return fmt.Errorf("adapter %s claims ready=true; import must not bypass the attended execution proof", adapter.ID)
+	}
+	scale := adapter.ScaleRange
+	if scale.Min < 0 || scale.Default < scale.Min || scale.Default > scale.Max {
+		return fmt.Errorf("adapter scale range must satisfy min <= default <= max and min >= 0")
+	}
+	return nil
+}
+
+// Hash the exact bytes we decoded. Reading the file a second time could
+// associate a changed document with a validation performed on the first.
+func readDocument(path, label string, target any) (string, error) {
+	canonical, err := canonicalFile(path)
 	if err != nil {
-		return Bundle{}, "", fmt.Errorf("inspect adapter artifact: %w", err)
+		return "", err
 	}
-	if !info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 {
-		return Bundle{}, "", fmt.Errorf("adapter artifact must be a regular non-symlink file")
-	}
-	if info.Size() != bundle.Import.Bytes {
-		return Bundle{}, "", fmt.Errorf("adapter artifact is %d bytes, expected %d", info.Size(), bundle.Import.Bytes)
-	}
-	digest, err := fileDigest(bundle.Import.Path)
+	body, err := os.ReadFile(canonical)
 	if err != nil {
-		return Bundle{}, "", err
+		return "", err
 	}
-	if digest != bundle.Import.SHA256 {
-		return Bundle{}, "", fmt.Errorf("adapter artifact digest mismatch (got %s)", digest)
+	if err := json.Unmarshal(body, target); err != nil {
+		return "", fmt.Errorf("decode %s: %w", label, err)
 	}
-	handoffDigest, err := fileDigest(canonical)
+	sum := sha256.Sum256(body)
+	return hex.EncodeToString(sum[:]), nil
+}
+
+func verifyArtifact(label, path string, size int64, digest string) error {
+	if !filepath.IsAbs(path) || filepath.Clean(path) != path {
+		return fmt.Errorf("%s path must be canonical and absolute", label)
+	}
+	info, err := os.Lstat(path)
 	if err != nil {
-		return Bundle{}, "", err
+		return fmt.Errorf("inspect %s: %w", label, err)
 	}
-	_ = now
-	return bundle, handoffDigest, nil
+	if !info.Mode().IsRegular() {
+		return fmt.Errorf("%s must be a regular non-symlink file", label)
+	}
+	if size <= 0 || size != info.Size() {
+		return fmt.Errorf("%s is %d bytes, expected %d", label, info.Size(), size)
+	}
+	got, err := fileDigest(path)
+	if err != nil {
+		return err
+	}
+	if got != digest {
+		return fmt.Errorf("%s digest mismatch (got %s)", label, got)
+	}
+	return nil
 }
 
 // WriteReceipt writes an immutable import receipt next to the bundle.

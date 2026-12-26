@@ -1,27 +1,27 @@
 {
-  "description": "Animated GIF/APNG, recolor/replace-color, channel/alpha ops, collage, content-aware heal, sketch->image, style transfer, interrogate, document scan, prompt enhancement, QR/barcode generation, texture/avatar/logo generation remain deferred until validated demand.",
-  "module_id": "MOD-P2-005",
-  "prd_ref": "OT-P2-005",
-  "priority": "P2",
+  "_metadata": {
+    "schema_version": "1.0.0",
+    "module": "deferred-ops"
+  },
   "requirements": [
     {
       "category": "feature",
       "dependencies": [],
-      "description": "Animated GIF/APNG, recolor/replace-color, channel/alpha ops, collage, content-aware heal, sketch->image, style transfer, interrogate, document scan, prompt enhancement, QR/barcode generation, texture/avatar/logo generation remain deferred until validated demand.",
+      "description": "Compare pet training against reference-only generation on the same inputs before enabling it.",
       "id": "IMG-P2-005",
       "prd_ref": "OT-P2-005",
       "status": "planned",
-      "title": "Deferred Ops (Demand-Gated)",
+      "title": "Learning a subject",
       "validation": [
         {
-          "notes": "Deferred ops added only on validated user/partner demand",
-          "phase": "manual",
-          "ref": "docs/internal/DECISIONS.md",
+          "type": "manual",
+          "ref": "docs/internal/PROGRESS.md",
+          "phase": "business",
           "status": "planned",
-          "type": "manual"
+          "notes": "Compare pet training against reference-only generation on the same inputs before enabling it."
         }
-      ]
+      ],
+      "criticality": "P2"
     }
-  ],
-  "title": "Deferred Ops (Demand-Gated)"
+  ]
 }

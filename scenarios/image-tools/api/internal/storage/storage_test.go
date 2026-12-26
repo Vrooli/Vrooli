@@ -254,3 +254,16 @@ func TestLegacyOutputsRequireQuiescedMigration(t *testing.T) {
 		t.Fatalf("source altered: %q %v", got, err)
 	}
 }
+
+func TestPublicArtifactsExcludeStagedClipsAndMetadata(t *testing.T) {
+	for _, key := range []string{"input/video-raw", "inputs/video-raw", "input/video-reference-mask", "inputs/video-reference-mask", "quarantine/held", "inputs/a.png.meta"} {
+		if CanReadArtifact(key) {
+			t.Errorf("allowed %q", key)
+		}
+	}
+	for _, key := range []string{"input/a.png", "inputs/a.png", "inputs/steps/b", "mask/c.png"} {
+		if !CanReadArtifact(key) {
+			t.Errorf("lost %q", key)
+		}
+	}
+}

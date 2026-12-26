@@ -1,6 +1,6 @@
 {
   "_metadata": {
-    "description": "Parent registry linking operational targets to technical requirements",
+    "description": "Image Tools outcomes and evidence by operational target",
     "auto_sync_enabled": true,
     "schema_version": "1.0.0"
   },
@@ -43,6 +43,15 @@
     "36-byo-import/module.json",
     "37-vector-bridge/module.json",
     "38-object-removal-fallback/module.json",
-    "39-job-ergonomics/module.json"
+    "39-job-ergonomics/module.json",
+    "40-photos/module.json",
+    "41-import/module.json",
+    "42-access/module.json",
+    "43-studio/module.json",
+    "44-send/module.json",
+    "45-accessibility/module.json",
+    "46-trials/module.json",
+    "47-household/module.json",
+    "48-usability/module.json"
   ]
 }

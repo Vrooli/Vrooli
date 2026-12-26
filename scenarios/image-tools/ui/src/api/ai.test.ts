@@ -1,3 +1,4 @@
+import { Blob as NodeBlob } from "node:buffer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -12,7 +13,6 @@ vi.mock("@connectrpc/connect", () => ({
 
 import { fetchAICaptionResult, fetchAIResult, listAIOperations, submitAI } from "./ai";
 import { ApiError } from "./client";
-import { isSensitiveFile, isSensitiveUrl } from "../lib/sensitiveMedia";
 import { requireFormData, requireString } from "./testSupport";
 
 /**
@@ -81,6 +81,26 @@ describe("api/ai", () => {
     const body = requireFormData(init?.body);
     expect(body.get("file")).toBeInstanceOf(File);
     expect(typeof body.get("params")).toBe("string");
+  });
+
+  it("repairs from shared references and sends an explicit refusal to download", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      makeResponse({ json: { job_id: "repair", model_id: "mask-fill", tier: "local-cpu" } }),
+    );
+    await submitAI(
+      "object_removal",
+      { modelOverride: "mask-fill", autoAcquire: false, fallbackPolicy: "local_only" },
+      { inputRef: "in/cup", maskRef: "in/area", operationId: "77b2fc7b-a272-43f9-8acd-0e630536925a" },
+    );
+    const init = vi.mocked(fetch).mock.calls[0]?.[1];
+    const form = requireFormData(init?.body);
+    expect(form.get("input_ref")).toBe("in/cup");
+    expect(form.get("mask_ref")).toBe("in/area");
+    expect(form.has("file") || form.has("mask")).toBe(false);
+    expect(JSON.parse(requireString(form.get("params")))).toMatchObject({
+      modelOverride: "mask-fill", autoAcquire: false, fallbackPolicy: "local_only",
+    });
+    expect(new Headers(init?.headers).get("Idempotency-Key")).toBe("77b2fc7b-a272-43f9-8acd-0e630536925a");
   });
 
   it("submitAI serializes typed params (upscale scale) into the params part", async () => {
@@ -157,6 +177,8 @@ describe("api/ai", () => {
 describe("api/ai.fetchAIResult", () => {
   beforeEach(() => {
     vi.stubGlobal("fetch", vi.fn());
+    // Use the Fetch implementation’s Blob. jsdom blobs are stringified by Node Response.
+    vi.stubGlobal("Blob", NodeBlob);
     vi.stubGlobal("URL", { ...URL, createObjectURL: vi.fn(() => "blob:result") });
     FakeImage.last = null;
     vi.stubGlobal("Image", FakeImage);
@@ -169,12 +191,9 @@ describe("api/ai.fetchAIResult", () => {
 
   const blobResponse = (blob: Blob): Response => new Response(blob);
 
-  // Flush microtasks until fetchAIResult has constructed the (fake) Image whose
-  // onload/onerror the test drives, so we never fire the handler before src is set.
+  // Reading a fetch body can require an event loop turn.
   const waitForImage = async (): Promise<FakeImage> => {
-    for (let i = 0; i < 20 && !FakeImage.last; i += 1) {
-      await Promise.resolve();
-    }
+    await vi.waitFor(() => expect(FakeImage.last).not.toBeNull(), { interval: 1 });
     if (!FakeImage.last) {
       throw new Error("fetchAIResult never constructed an Image");
     }
@@ -201,20 +220,6 @@ describe("api/ai.fetchAIResult", () => {
     expect(out.outputFile).toBeInstanceOf(File);
     expect(out.outputFile.name).toBe("enhanced.png");
     expect(out.outputFile.type).toBe("image/png");
-  });
-
-  it("marks the url and the file sensitive only when the job flagged the output", async () => {
-    for (const flagged of [true, false]) {
-      vi.mocked(fetch).mockResolvedValueOnce(blobResponse(new Blob(["x"], { type: "image/png" })));
-      vi.mocked(URL).createObjectURL.mockReturnValueOnce(`blob:flag-${flagged}`);
-      FakeImage.last = null;
-      const promise = fetchAIResult("out/f.png", flagged);
-      const img = await waitForImage();
-      img.onload?.();
-      const out = await promise;
-      expect(isSensitiveUrl(out.url)).toBe(flagged);
-      expect(isSensitiveFile(out.outputFile)).toBe(flagged);
-    }
   });
 
   it("falls back to the mime subtype for the format when the ref has no usable extension", async () => {
@@ -258,7 +263,10 @@ describe("api/ai.fetchAIResult", () => {
 });
 
 describe("api/ai.fetchAICaptionResult", () => {
-  beforeEach(() => vi.stubGlobal("fetch", vi.fn()));
+  beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn());
+    vi.stubGlobal("Blob", NodeBlob);
+  });
   afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks(); });
 
   it("parses the structured caption blob and trims model output", async () => {

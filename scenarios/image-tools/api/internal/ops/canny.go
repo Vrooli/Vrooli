@@ -18,7 +18,7 @@ import (
 // are the hysteresis bounds on the 0..255-normalized gradient magnitude (defaults
 // 50 / 150). A pixel at/above HighThreshold is a strong edge; one at/above
 // LowThreshold becomes an edge only if 8-connected to a strong edge.
-func Canny(img image.Image, p *Params) (image.Image, error) {
+func Canny(img image.Image, p *Settings) (image.Image, error) {
 	gray := imaging.Grayscale(img)
 	sigma := p.Amount
 	if sigma > 0 {

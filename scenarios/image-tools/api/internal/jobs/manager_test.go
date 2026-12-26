@@ -158,7 +158,7 @@ func TestRepeatedProgressDoesNotFloodSubscribersOrStorage(t *testing.T) {
 		t.Fatal(err)
 	}
 	<-started
-	events, unsubscribe, err := m.Subscribe(job.ID)
+	events, unsubscribe, err := m.Subscribe(t.Context(), job.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -232,7 +232,10 @@ func TestTestModeSubmissionKeepsAsyncWorkAndJobWritesRouted(t *testing.T) {
 	if !job.TestMode {
 		t.Fatal("submitted job did not persist test-mode intent")
 	}
-	done, err := m.Wait(context.Background(), job.ID)
+	if _, err := m.Wait(context.Background(), job.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("primary route exposed a test job: %v", err)
+	}
+	done, err := m.Wait(database.WithTestMode(context.Background()), job.ID)
 	if err != nil || done.State != StateSucceeded {
 		t.Fatalf("wait job=%+v err=%v", done, err)
 	}
@@ -438,7 +441,7 @@ func TestHeavyJobSnapshotTracksLiveWaitAndWatchConsumers(t *testing.T) {
 	waitCtx, cancelWait := context.WithCancel(context.Background())
 	waitDone := make(chan struct{})
 	go func() { defer close(waitDone); _, _ = m.Wait(waitCtx, job.ID) }()
-	watch, unsubscribe, err := m.Subscribe(job.ID)
+	watch, unsubscribe, err := m.Subscribe(t.Context(), job.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -578,7 +581,7 @@ func TestCanceledRunnerPersistsGatewayEvidence(t *testing.T) {
 		t.Fatal(err)
 	}
 	<-started
-	if err := m.Cancel(job.ID); err != nil {
+	if err := m.Cancel(t.Context(), job.ID); err != nil {
 		t.Fatal(err)
 	}
 	final, err := m.Wait(context.Background(), job.ID)
@@ -637,7 +640,7 @@ func TestCancelRunningJob(t *testing.T) {
 	})
 	job, _ := m.Submit(context.Background(), Spec{Operation: "generate", Lane: LaneGPU})
 	<-started
-	if err := m.Cancel(job.ID); err != nil {
+	if err := m.Cancel(t.Context(), job.ID); err != nil {
 		t.Fatal(err)
 	}
 	done, err := m.Wait(context.Background(), job.ID)
@@ -665,7 +668,7 @@ func TestCancelQueuedJob(t *testing.T) {
 	blocker, _ := m.Submit(context.Background(), Spec{Operation: "blocker", Lane: LaneGPU})
 	queued, _ := m.Submit(context.Background(), Spec{Operation: "queued", Lane: LaneGPU})
 
-	if err := m.Cancel(queued.ID); err != nil {
+	if err := m.Cancel(t.Context(), queued.ID); err != nil {
 		t.Fatal(err)
 	}
 	done, err := m.Wait(context.Background(), queued.ID)
@@ -796,7 +799,7 @@ func TestProgressSubscribe(t *testing.T) {
 		},
 	})
 	job, _ := m.Submit(context.Background(), Spec{Operation: "x", Lane: LaneCPU})
-	ch, unsub, err := m.Subscribe(job.ID)
+	ch, unsub, err := m.Subscribe(t.Context(), job.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -971,7 +974,7 @@ func TestListManagedOutputsReturnsOnlySucceededManagedResultsOldestFirst(t *test
 	}})
 	mustRecord := func(ref string, runErr error) {
 		t.Helper()
-		if _, err := m.Record(Spec{Operation: "resize", Lane: LaneCPU}, ref, runErr); err != nil {
+		if _, err := m.RecordContext(t.Context(), Spec{Operation: "resize", Lane: LaneCPU}, ref, runErr); err != nil {
 			t.Fatal(err)
 		}
 		time.Sleep(2 * time.Millisecond)

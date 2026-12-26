@@ -2,13 +2,21 @@ package library
 
 import (
 	"archive/zip"
+	"context"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"path"
+	"strconv"
 	"strings"
 	"time"
+
+	corestorage "github.com/vrooli/api-core/storage"
 )
 
 const (
@@ -18,6 +26,7 @@ const (
 )
 
 type photoExportAsset struct {
+	blobRef             string
 	ID                  string               `json:"id"`
 	ArchivePath         string               `json:"archive_path"`
 	SidecarPath         string               `json:"sidecar_path"`
@@ -55,6 +64,8 @@ type photoExportManifest struct {
 	Assets        []photoExportAsset `json:"assets"`
 }
 
+var errExportLimit = errors.New("photo selection exceeds the export limit")
+
 func (h *HTTPHandler) exportAssets(w http.ResponseWriter, r *http.Request, libraryID string) {
 	owner, ok := h.owner(w, r, ReadCapability)
 	if !ok {
@@ -63,183 +74,218 @@ func (h *HTTPHandler) exportAssets(w http.ResponseWriter, r *http.Request, libra
 	var input struct {
 		AssetIDs []string `json:"asset_ids"`
 	}
-	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&input) != nil {
-		http.Error(w, "invalid photo export request", http.StatusBadRequest)
+	if !singleCatalogValue(json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)), &input) || validateBatchAssetIDs(owner, libraryID, input.AssetIDs) != nil {
+		writeLibraryError(w, ErrInvalid)
 		return
 	}
-	if err := validateBatchAssetIDs(owner, libraryID, input.AssetIDs); err != nil {
-		writeLibraryError(w, err)
+	ctx := r.Context()
+	manifest, err := withLibraryTx(ctx, h.repository, owner, libraryID, func(tx *sql.Tx) (photoExportManifest, error) {
+		return NewSQLRepository(tx).selectionManifest(ctx, owner, libraryID, input.AssetIDs)
+	})
+	if err == nil {
+		err = h.downloadSelection(ctx, w, owner, manifest)
+	}
+	if errors.Is(err, errExportLimit) {
+		http.Error(w, err.Error(), http.StatusRequestEntityTooLarge)
 		return
 	}
-	library, err := h.repository.GetLibrary(r.Context(), owner, libraryID)
 	if err != nil {
 		writeLibraryError(w, err)
-		return
 	}
+}
 
-	manifest := photoExportManifest{
-		FormatVersion: 1,
-		LibraryID:     libraryID,
-		LibraryName:   library.Name,
-		Timezone:      library.Timezone,
-		ExportedAt:    time.Now().UTC(),
-		Assets:        make([]photoExportAsset, 0, len(input.AssetIDs)),
-	}
-	var totalBytes int64
-	totalLocations := 0
-	blobRefs := make([]string, 0, len(input.AssetIDs))
-	for _, assetID := range input.AssetIDs {
-		asset, err := h.repository.GetAsset(r.Context(), owner, libraryID, assetID)
-		if err != nil {
-			writeLibraryError(w, err)
-			return
-		}
-		blobRefs = append(blobRefs, asset.BlobRef)
-		totalBytes += asset.SizeBytes
-		if totalBytes > maxPhotoExportBytes {
-			http.Error(w, "photo export exceeds the 128 MiB limit", http.StatusRequestEntityTooLarge)
-			return
-		}
-		filename := path.Base(strings.ReplaceAll(asset.RelativePath, "\\", "/"))
-		if filename == "." || filename == "/" || filename == "" {
-			filename = asset.ID + "." + asset.Format
-		}
-		record := photoExportAsset{
-			ID: asset.ID, ArchivePath: "photos/" + asset.ID + "/" + filename,
-			SidecarPath: "metadata/" + asset.ID + ".json", SHA256: asset.SHA256,
-			MediaKind: asset.MediaKind, MediaType: asset.MediaType, Format: asset.Format,
-			Width: asset.Width, Height: asset.Height, Orientation: asset.Orientation, SizeBytes: asset.SizeBytes,
-			RelativePath: asset.RelativePath, LocationCount: asset.LocationCount,
-			MetadataJSON: json.RawMessage(asset.MetadataJSON), CaptureTimeUTC: asset.CaptureTimeUTC, ImportedAt: asset.ImportedAt,
-		}
-		record.Locations = make([]AssetLocation, 0, min(asset.LocationCount, maxPageSize))
-		cursor := ""
-		for {
-			page, next, err := h.repository.ListAssetLocations(r.Context(), owner, libraryID, asset.ID, maxPageSize, cursor)
-			if err != nil {
-				writeLibraryError(w, err)
-				return
-			}
-			record.Locations = append(record.Locations, page...)
-			totalLocations += len(page)
-			if totalLocations > maxPhotoExportLocations {
-				http.Error(w, "photo export has too many source locations", http.StatusRequestEntityTooLarge)
-				return
-			}
-			if next == "" {
-				break
-			}
-			cursor = next
-		}
-		record.Tags, err = h.repository.ListAssetTags(r.Context(), owner, libraryID, asset.ID)
-		if err != nil {
-			writeLibraryError(w, err)
-			return
-		}
-		record.Review, err = h.repository.GetAssetReview(r.Context(), owner, libraryID, asset.ID)
-		if err != nil {
-			writeLibraryError(w, err)
-			return
-		}
-		record.Categories, err = h.repository.ListCategorySuggestions(r.Context(), owner, libraryID, asset.ID)
-		if err != nil {
-			writeLibraryError(w, err)
-			return
-		}
-		record.CategoryOverride, err = h.repository.GetCategoryOverride(r.Context(), owner, libraryID, asset.ID)
-		if err != nil {
-			writeLibraryError(w, err)
-			return
-		}
-		if record.CategoryOverride.OverrideSet {
-			record.EffectiveCategories = record.CategoryOverride.Categories
-		} else {
-			record.EffectiveCategories = make([]string, 0, len(record.Categories))
-			for _, suggestion := range record.Categories {
-				if suggestion.ReviewState != "rejected" {
-					record.EffectiveCategories = append(record.EffectiveCategories, suggestion.Category)
-				}
-			}
-		}
-		record.Subjects, err = h.repository.ListAssetSubjects(r.Context(), owner, libraryID, asset.ID)
-		if err != nil {
-			writeLibraryError(w, err)
-			return
-		}
-		record.Faces, err = h.repository.ListFaceDetections(r.Context(), owner, libraryID, asset.ID)
-		if err != nil {
-			writeLibraryError(w, err)
-			return
-		}
-		record.PetDetections, err = h.repository.ListPetDetections(r.Context(), owner, libraryID, asset.ID)
-		if err != nil {
-			writeLibraryError(w, err)
-			return
-		}
-		manifest.Assets = append(manifest.Assets, record)
-	}
-	manifest.AssetCount = len(manifest.Assets)
-	manifestJSON, err := json.MarshalIndent(manifest, "", "  ")
+// Read metadata and the exact original references on a single snapshot.
+// Release SQLite before opening files or waiting for a slow client.
+func (r *SQLRepository) selectionManifest(ctx context.Context, owner, lib string, ids []string) (photoExportManifest, error) {
+	library, err := r.GetLibrary(ctx, owner, lib)
 	if err != nil {
-		http.Error(w, "could not build photo export manifest", http.StatusInternalServerError)
-		return
+		return photoExportManifest{}, err
 	}
-	if len(manifestJSON) > maxPhotoExportIndexSize {
-		http.Error(w, "photo export manifest exceeds the 8 MiB limit", http.StatusRequestEntityTooLarge)
-		return
-	}
-	for _, blobRef := range blobRefs {
-		reader, _, err := h.blobs.Get(r.Context(), blobRef)
+	m := photoExportManifest{FormatVersion: 1, LibraryID: lib, LibraryName: library.Name, Timezone: library.Timezone, ExportedAt: time.Now().UTC(), AssetCount: len(ids)}
+	var size int64
+	locations := 0
+	for _, id := range ids {
+		a, err := r.GetAsset(ctx, owner, lib, id)
 		if err != nil {
-			http.Error(w, "one or more photo originals are unavailable", http.StatusNotFound)
-			return
+			return m, err
 		}
-		_ = reader.Close()
+		if a.SizeBytes < 1 || a.SizeBytes > maxPhotoExportBytes-size || a.LocationCount > maxPhotoExportLocations-locations {
+			return m, errExportLimit
+		}
+		record, err := r.exportRecord(ctx, owner, a)
+		if err != nil {
+			return m, err
+		}
+		size += a.SizeBytes
+		locations += len(record.Locations)
+		m.Assets = append(m.Assets, record)
 	}
-	// The archive streams directly to the response, so completion cannot be
-	// committed atomically with its bytes. Record the accepted export request
-	// before streaming, rather than claiming that the client received it.
-	if err := h.repository.RecordExportRequest(r.Context(), owner, libraryID, len(manifest.Assets)); err != nil {
-		writeLibraryError(w, err)
-		return
-	}
+	return m, nil
+}
 
+func (r *SQLRepository) exportRecord(ctx context.Context, owner string, asset Asset) (photoExportAsset, error) {
+	var record photoExportAsset
+	if !safeExportName(asset.ID) {
+		return record, ErrInvalid
+	}
+	filename := path.Base(strings.ReplaceAll(asset.RelativePath, "\\", "/"))
+	if !safeExportName(filename) {
+		filename = asset.ID + ".original"
+	}
+	record = photoExportAsset{
+		ID: asset.ID, blobRef: asset.BlobRef, ArchivePath: "photos/" + asset.ID + "/" + filename, SidecarPath: "metadata/" + asset.ID + ".json", SHA256: asset.SHA256,
+		MediaKind: asset.MediaKind, MediaType: asset.MediaType, Format: asset.Format,
+		Width: asset.Width, Height: asset.Height, Orientation: asset.Orientation, SizeBytes: asset.SizeBytes,
+		RelativePath: asset.RelativePath, LocationCount: asset.LocationCount,
+		MetadataJSON: json.RawMessage(asset.MetadataJSON), CaptureTimeUTC: asset.CaptureTimeUTC, ImportedAt: asset.ImportedAt,
+	}
+	lib, id := asset.LibraryID, asset.ID
+	var err error
+	record.Locations, err = r.exportLocations(ctx, owner, lib, id)
+	if err != nil {
+		return record, err
+	}
+	record.Tags, err = r.ListAssetTags(ctx, owner, lib, id)
+	if err != nil {
+		return record, err
+	}
+	record.Review, err = r.GetAssetReview(ctx, owner, lib, id)
+	if err != nil {
+		return record, err
+	}
+	record.Subjects, err = r.ListAssetSubjects(ctx, owner, lib, id)
+	if err != nil {
+		return record, err
+	}
+	record.Faces, err = r.ListFaceDetections(ctx, owner, lib, id)
+	if err != nil {
+		return record, err
+	}
+	record.PetDetections, err = r.ListPetDetections(ctx, owner, lib, id)
+	if err != nil {
+		return record, err
+	}
+	err = record.addCategories(ctx, r, owner, lib)
+	return record, err
+}
+
+func safeExportName(s string) bool {
+	return s != "" && s != "." && s != ".." && !strings.ContainsAny(s, "/\\:\x00")
+}
+
+func (r *SQLRepository) exportLocations(ctx context.Context, owner, lib, id string) ([]AssetLocation, error) {
+	locations := []AssetLocation{}
+	cursor := ""
+	for {
+		page, next, err := r.ListAssetLocations(ctx, owner, lib, id, maxPageSize, cursor)
+		if err != nil {
+			return nil, err
+		}
+		locations = append(locations, page...)
+		if next == "" {
+			return locations, nil
+		}
+		cursor = next
+	}
+}
+
+func (a *photoExportAsset) addCategories(ctx context.Context, r *SQLRepository, owner, lib string) error {
+	var err error
+	a.Categories, err = r.ListCategorySuggestions(ctx, owner, lib, a.ID)
+	if err != nil {
+		return err
+	}
+	a.CategoryOverride, err = r.GetCategoryOverride(ctx, owner, lib, a.ID)
+	if err != nil {
+		return err
+	}
+	if a.CategoryOverride.OverrideSet {
+		a.EffectiveCategories = a.CategoryOverride.Categories
+		return nil
+	}
+	a.EffectiveCategories = []string{}
+	for _, s := range a.Categories {
+		if s.ReviewState != "rejected" {
+			a.EffectiveCategories = append(a.EffectiveCategories, s.Category)
+		}
+	}
+	return nil
+}
+
+// A selected export is bounded. Verify the entire ZIP in private scratch
+// space before sending success or auditing an accepted download.
+func (h *HTTPHandler) downloadSelection(ctx context.Context, w http.ResponseWriter, owner string, m photoExportManifest) error {
+	spool, err := corestorage.CreateScratchFile("image-tools-export-")
+	if err != nil {
+		return err
+	}
+	defer spool.Close()
+	if err := m.write(ctx, h, zip.NewWriter(spool)); err != nil {
+		return err
+	}
+	length, err := spool.Seek(0, io.SeekCurrent)
+	if err != nil {
+		return err
+	}
+	if err := h.repository.RecordExportRequest(ctx, owner, m.LibraryID, m.AssetCount); err != nil {
+		return err
+	}
 	w.Header().Set("Content-Type", "application/zip")
-	w.Header().Set("Content-Disposition", `attachment; filename="photo-export-`+time.Now().UTC().Format("20060102T150405Z")+`.zip"`)
+	w.Header().Set("Content-Length", strconv.FormatInt(length, 10))
+	w.Header().Set("Content-Disposition", `attachment; filename="photo-export-`+m.ExportedAt.Format("20060102T150405Z")+`.zip"`)
 	w.Header().Set("Cache-Control", "private, no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	archive := zip.NewWriter(w)
-	if err := writeExportEntry(archive, "manifest.json", manifestJSON, zip.Deflate); err != nil {
-		return
+	if n, err := io.Copy(w, io.NewSectionReader(spool, 0, length)); err != nil || n != length {
+		panic(http.ErrAbortHandler)
 	}
-	for _, record := range manifest.Assets {
-		asset, err := h.repository.GetAsset(r.Context(), owner, libraryID, record.ID)
+	return nil
+}
+
+func (m photoExportManifest) write(ctx context.Context, h *HTTPHandler, archive *zip.Writer) error {
+	index, err := json.MarshalIndent(m, "", "  ")
+	if err != nil {
+		return err
+	}
+	if len(index) > maxPhotoExportIndexSize {
+		return errExportLimit
+	}
+	if err = writeExportEntry(archive, "manifest.json", index, zip.Deflate); err != nil {
+		return err
+	}
+	for _, a := range m.Assets {
+		if err = a.writeOriginal(ctx, h, archive); err != nil {
+			return err
+		}
+		metadata, err := json.MarshalIndent(a, "", "  ")
 		if err != nil {
-			_ = archive.Close()
-			return
+			return err
 		}
-		reader, _, err := h.blobs.Get(r.Context(), asset.BlobRef)
-		if err != nil {
-			_ = archive.Close()
-			return
-		}
-		header := &zip.FileHeader{Name: record.ArchivePath, Method: zip.Store}
-		entry, err := archive.CreateHeader(header)
-		if err == nil {
-			_, err = io.CopyN(entry, reader, record.SizeBytes)
-		}
-		_ = reader.Close()
-		if err != nil {
-			_ = archive.Close()
-			return
-		}
-		sidecar, err := json.MarshalIndent(record, "", "  ")
-		if err != nil || writeExportEntry(archive, record.SidecarPath, sidecar, zip.Deflate) != nil {
-			_ = archive.Close()
-			return
+		if err = writeExportEntry(archive, a.SidecarPath, metadata, zip.Deflate); err != nil {
+			return err
 		}
 	}
-	_ = archive.Close()
+	return archive.Close()
+}
+
+func (a photoExportAsset) writeOriginal(ctx context.Context, h *HTTPHandler, archive *zip.Writer) error {
+	src, _, err := h.blobs.Get(ctx, a.blobRef)
+	if err != nil {
+		return ErrNotFound
+	}
+	defer src.Close()
+	entry, err := archive.CreateHeader(&zip.FileHeader{Name: a.ArchivePath, Method: zip.Store})
+	if err != nil {
+		return err
+	}
+	hash := sha256.New()
+	n, err := io.Copy(io.MultiWriter(entry, hash), io.LimitReader(src, a.SizeBytes+1))
+	if err != nil {
+		return err
+	}
+	if n != a.SizeBytes || hex.EncodeToString(hash.Sum(nil)) != a.SHA256 {
+		return ErrNotFound
+	}
+	return nil
 }
 
 func writeExportEntry(archive *zip.Writer, name string, data []byte, method uint16) error {

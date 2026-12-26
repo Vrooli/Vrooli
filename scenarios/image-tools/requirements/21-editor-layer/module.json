@@ -1,31 +1,31 @@
 {
   "_metadata": {
-    "last_validated_at": "2026-08-17T20:39:34-04:00"
+    "schema_version": "1.0.0",
+    "module": "editor-layer"
   },
   "requirements": [
     {
       "id": "IMG-P1-008",
-      "title": "Light Non-Destructive Editor Layer",
+      "title": "Reversible editing",
       "status": "complete",
       "prd_ref": "OT-P1-008",
       "category": "feature",
-      "description": "UI op-stack with undo/redo over the headless core; interactive widgets (mask-paint, drag-box crop, brush touch-up) only where the op benefits; all ops remain headless via mask file/coords/text.",
+      "description": "Enable, undo, reorder or restore a step and compare versions without changing an original.",
       "validation": [
         {
           "type": "test",
-          "ref": "ui/src/features/workspace/Workspace.test.tsx",
-          "phase": "integration",
-          "status": "implemented",
-          "notes": "Op-stack applies/undoes ops non-destructively"
+          "ref": "ui/src/studio/editing.test.ts",
+          "phase": "unit",
+          "status": "implemented"
         },
         {
-          "type": "manual",
-          "ref": "docs/internal/SECURITY.md",
-          "phase": "business",
-          "status": "implemented",
-          "notes": "Interactive ops have accessible non-pointer fallbacks"
+          "type": "test",
+          "ref": "api/internal/steps/engine_test.go",
+          "phase": "unit",
+          "status": "implemented"
         }
-      ]
+      ],
+      "criticality": "P1"
     }
   ]
 }

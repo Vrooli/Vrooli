@@ -2,28 +2,21 @@ package jobs
 
 import (
 	"fmt"
+	"slices"
 	"time"
 )
 
-// CanTransition is the sole job-lifecycle transition table. A cancellation is
-// not completion: active jobs pass through canceling until their leases have
-// been released. Admission may requeue a contended job without executing it,
-// and a running job whose route was refused before it did any work (see
-// RouteBackError) goes back to the queue on its previous route.
-func (s State) CanTransition(next State) bool {
-	switch s {
-	case StateQueued:
-		return next == StateAdmitting || next == StateCanceled || next == StateFailed
-	case StateAdmitting:
-		return next == StateQueued || next == StateRunning || next == StateCanceling || next == StateFailed || next == StateCanceled
-	case StateRunning:
-		return next == StateSucceeded || next == StateFailed || next == StateCanceling || next == StateCanceled || next == StateQueued
-	case StateCanceling:
-		return next == StateCanceled || next == StateFailed
-	default:
-		return false
-	}
+// Admission can return a job to the queue before work starts. A running
+// job can return only under its retry, route refusal or restart contract.
+// Canceling holds the job until its claims have been released.
+var transitions = map[State][]State{
+	StateQueued:    {StateAdmitting, StateCanceled, StateFailed},
+	StateAdmitting: {StateQueued, StateRunning, StateCanceling, StateFailed, StateCanceled},
+	StateRunning:   {StateSucceeded, StateFailed, StateCanceling, StateCanceled, StateQueued},
+	StateCanceling: {StateCanceled, StateFailed},
 }
+
+func (s State) CanTransition(next State) bool { return slices.Contains(transitions[s], next) }
 
 func (j *Job) transition(next State, at time.Time, message string) error {
 	if !j.State.CanTransition(next) {

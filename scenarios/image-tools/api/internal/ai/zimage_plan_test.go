@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/vrooli/api-core/blobstore"
+
 	"image-tools/internal/backends"
 	"image-tools/internal/capabilities"
 	"image-tools/internal/models"
@@ -38,7 +39,7 @@ func TestZImageCandidatePlansOnlyWithExplicitInstalledGPURoute(t *testing.T) {
 	}
 	installed := false
 	engine, err := NewEngine(Deps{
-		Registry: registry, Backends: providers,
+		Registry: registry, Backends: providers, Capacity: &fakeBroker{},
 		Probe:           capabilities.FakeProbe{Host: capabilities.Host{OS: "linux", Arch: "amd64", GPUs: []capabilities.GPU{{VRAMBytes: 16 << 30}}}},
 		Store:           storage.NewWithBlobStore(blobstore.NewMemoryBlobStore(), t.TempDir()),
 		RightsEvaluator: allowRightsForTest,

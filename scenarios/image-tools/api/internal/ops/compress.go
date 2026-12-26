@@ -24,7 +24,7 @@ func resolveOutputFormat(requested, source string) string {
 // quality trade-off. Returns the best-fitting bytes, or the smallest achievable
 // output (lowest quality) when even q=1 exceeds the target, with the chosen
 // quality reported to the caller via the result.
-func compressToTarget(img image.Image, p *Params) (data []byte, format string, quality int, err error) {
+func compressToTarget(img image.Image, p *Settings) (data []byte, format string, quality int, err error) {
 	format = resolveOutputFormat(p.Format, FormatJPEG)
 	if !isLossy(format) {
 		// No quality knob; fall back to JPEG for target-size compression.
@@ -73,7 +73,7 @@ func isLossy(format string) bool {
 
 // convertImage returns the decoded source unchanged; Encode reads it without
 // mutating it, so conversion needs no full-size pixel clone.
-func convertImage(img image.Image, p *Params) (image.Image, error) {
+func convertImage(img image.Image, p *Settings) (image.Image, error) {
 	if p.Format == "" {
 		return nil, fmt.Errorf("ops: convert requires a target format")
 	}

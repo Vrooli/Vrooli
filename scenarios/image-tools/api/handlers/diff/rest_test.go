@@ -2,6 +2,7 @@ package diff
 
 import (
 	"bytes"
+	"context"
 	"image"
 	"image/color"
 	"image/png"
@@ -22,7 +23,7 @@ import (
 
 type fakeRecorder struct{ jobs []internaljobs.Job }
 
-func (f *fakeRecorder) Record(spec internaljobs.Spec, ref string, runErr error) (internaljobs.Job, error) {
+func (f *fakeRecorder) RecordContext(_ context.Context, spec internaljobs.Spec, ref string, runErr error) (internaljobs.Job, error) {
 	state := internaljobs.StateSucceeded
 	if runErr != nil {
 		state = internaljobs.StateFailed

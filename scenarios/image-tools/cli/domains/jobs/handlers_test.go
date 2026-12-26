@@ -1,6 +1,10 @@
 package jobs
 
 import (
+	"context"
+
+	"connectrpc.com/connect"
+	jobsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/jobs/jobs_v1connect"
 	"testing"
 
 	jobsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/jobs"
@@ -25,5 +29,37 @@ func TestJobQueueLabel(t *testing.T) {
 				t.Fatalf("jobQueueLabel(%v, %v) = %q, want %q", tt.queue, tt.legacyLane, got, tt.want)
 			}
 		})
+	}
+}
+
+type collectingClient struct {
+	jobsconnect.JobsServiceClient
+	requests []*jobsv1.ListJobsRequest
+}
+
+func (c *collectingClient) ListJobs(_ context.Context, req *connect.Request[jobsv1.ListJobsRequest]) (*connect.Response[jobsv1.ListJobsResponse], error) {
+	c.requests = append(c.requests, req.Msg)
+	out := &jobsv1.ListJobsResponse{Jobs: []*jobsv1.Job{{Id: "newer"}}, NextCursor: "next"}
+	if req.Msg.Cursor == "next" {
+		out.Jobs = []*jobsv1.Job{{Id: "older"}}
+		out.NextCursor = ""
+	}
+	return connect.NewResponse(out), nil
+}
+
+func TestJobsListFollowsCursorsToRequestedLimit(t *testing.T) {
+	for _, tc := range []struct {
+		limit int32
+		count int
+	}{{0, 1}, {1, 1}, {2, 2}, {1000000, 2}} {
+		client := &collectingClient{}
+		h := &handlers{client: client}
+		response, err := h.listJobs(t.Context(), tc.limit)
+		if err != nil || len(response.Jobs) != tc.count || len(client.requests) != tc.count {
+			t.Fatalf("limit %d: %+v %v (%d requests)", tc.limit, response, err, len(client.requests))
+		}
+		if tc.count == 2 && (client.requests[1].Limit != tc.limit-1 || response.Jobs[1].Id != "older" || response.NextCursor != "") {
+			t.Errorf("lost older job or ignored remaining limit: %+v %+v", response, client.requests)
+		}
 	}
 }

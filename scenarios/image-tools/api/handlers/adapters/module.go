@@ -21,7 +21,7 @@ import (
 // enabled-state overlay is persisted in SQLite via the adapter store.
 func Module(db *database.RoutedDB, reg *internaladapters.Registry, models *internalmodels.Registry, installer *internaladapters.Installer, jobs JobSubmitter, estimateInstallSeconds EstimateInstallSecondsFunc, logger *log.Logger) module.Module {
 	store := internaladapters.NewStore(db)
-	connectPath, connectHandler := adaptersconnect.NewAdaptersServiceHandler(NewConnectHandler(Deps{
+	handler := NewConnectHandler(Deps{
 		Registry:               reg,
 		Store:                  store,
 		Installer:              installer,
@@ -29,11 +29,13 @@ func Module(db *database.RoutedDB, reg *internaladapters.Registry, models *inter
 		Jobs:                   jobs,
 		EstimateInstallSeconds: estimateInstallSeconds,
 		Logger:                 logger,
-	}))
+	})
+	connectPath, connectHandler := adaptersconnect.NewAdaptersServiceHandler(handler)
 	return module.Module{
 		Name: "adapters",
 		Mount: func(r *mux.Router) {
 			connectx.RegisterServices(r, connectx.ServiceMount{Path: connectPath, Handler: connectHandler})
+			r.HandleFunc(foldersURL, handler.folders(internaladapters.Folders{DB: db})).Methods(http.MethodGet, http.MethodPut)
 			r.HandleFunc("/api/v1/adapters/{id}/license-terms", licenseTermsHandler(reg)).Methods(http.MethodGet)
 		},
 		Endpoints: Endpoints,
@@ -49,6 +51,8 @@ func Schema() string { return internaladapters.Schema() }
 // RPC in adapters.proto breaks this file at compile time. The global parity test
 // (TestProtoConnectParity) asserts every rpc has exactly one entry here.
 var Endpoints = []module.EndpointDescriptor{
+	{ID: "adapter_folders", Path: foldersURL, Method: "GET", Summary: "Open style folders", Description: "Returns this owner's folder names by adapter ID.", Category: "adapters", RESTException: module.BrowserRESTException("Toolkit filters styles by folder.")},
+	{ID: "adapter_move", Path: foldersURL, Method: "PUT", Summary: "Move a style to a folder", Description: "Send id and folder. An empty folder removes the assignment without changing the installed files.", Category: "adapters", RESTException: module.BrowserRESTException("Toolkit organizes an owner's styles.")},
 	{
 		ID:          "adapters_list",
 		Path:        adaptersconnect.AdaptersServiceListAdaptersProcedure,

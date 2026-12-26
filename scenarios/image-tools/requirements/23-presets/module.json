@@ -1,24 +1,31 @@
 {
   "_metadata": {
-    "last_validated_at": "2026-12-05T14:27:13-05:00"
+    "schema_version": "1.0.0",
+    "module": "presets"
   },
   "requirements": [
     {
       "id": "IMG-P1-010",
-      "title": "Meme \u0026 Preset Templates",
+      "title": "Presets and print",
       "status": "complete",
       "prd_ref": "OT-P1-010",
       "category": "feature",
-      "description": "Small set of compositing presets and meme-style text-overlay templates from UI and CLI.",
+      "description": "Validate preset bindings and calculate print dimensions from the real result.",
       "validation": [
         {
-          "type": "manual",
-          "ref": "api/internal/looks/store_test.go",
-          "phase": "integration",
-          "status": "implemented",
-          "notes": "Planned (not yet implemented; automated test pending): Preset renders deterministic composite output"
+          "type": "test",
+          "ref": "api/internal/capability/preset_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/ops/print_prep_test.go",
+          "phase": "unit",
+          "status": "implemented"
         }
-      ]
+      ],
+      "criticality": "P1"
     },
     {
       "id": "IMG-P1-040",
@@ -29,13 +36,13 @@
       "description": "Five deterministic book-art presets declare prompt and negative blocks, canvas size, steps, seed defaults, and ordered post-steps; the deterministic print_prep op resamples a trim box, tags DPI and reports binary ink coverage. A saved multi-op recipe remains pending.",
       "validation": [
         {
-          "type": "manual",
-          "ref": "docs/guides/book-art.md",
-          "phase": "integration",
-          "status": "implemented",
-          "notes": "Contract implemented in the capability manifest and print_prep compute operation; automatic preset→upscale→print_prep replay remains unimplemented."
+          "type": "test",
+          "ref": "api/internal/ops/print_prep_test.go",
+          "phase": "unit",
+          "status": "implemented"
         }
-      ]
+      ],
+      "criticality": "P1"
     }
   ]
 }

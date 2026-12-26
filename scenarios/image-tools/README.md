@@ -1,135 +1,44 @@
-# Image Tools
+# Tarazed · Image Tools
 
-Local-first image toolbox: deterministic editing, on-demand AI generation/enhancement, and image analysis via CLI, UI, and API.
+Tarazed is a local photo library with an editor. Find a picture by date, name, subject or text. Try a change, keep the version you like, then choose what leaves your computer. The original file stays intact.
 
-This scenario provides
-the standard full-stack Vrooli scenario shape:
+The scenario, command, URL scheme and service IDs stay `image-tools`. Other applications can run the same tools without opening a browser.
 
-- Go API (`api/`)
-- React + TypeScript + Vite UI (`ui/`)
-- CLI wrapper (`cli/`)
-- Lifecycle + health wiring (`.vrooli/service.json`)
-- Requirements registry + progress log (`requirements/`, `docs/internal/PROGRESS.md`)
+## Start here
 
-> **Start here:** open [`docs/START-HERE.md`](docs/START-HERE.md). It
-> owns the first-session initialization protocol — charter, requirements,
-> domain map, design language, placeholder replacement, and first real
-> vertical slice. Run `make orient` for a machine-readable gate status.
-
-Local video editing is available through the durable job API. See the [video editing reference](docs/reference/video.md).
-
-## What You Get
-
-- Go API (`api/`), Go CLI (`cli/`), and React/Vite UI (`ui/`)
-  coordinated through generated proto contracts.
-- Lifecycle metadata, Makefile entrypoints, health checks, endpoint
-  metadata, testing config, and CLI install wiring.
-- Domain-first API shape with per-domain service, repository, schema,
-  handler module, mocks, and tests.
-- SQLite by default. Add external resources to `.vrooli/service.json`
-  only when this scenario actually needs them.
-- UI/CLI guardrails for i18n, accessibility, API base resolution,
-  declarative command args, generated Connect clients, and report-shaped
-  output.
-- Baseline PWA branding metadata: web app manifest, standalone-mode
-  mobile tags, and generic placeholder icons ready for scenario-specific
-  replacement.
-- Root-level `DESIGN.md` plus generated UI token assets from the
-  selected design kit.
-- A documentation contract in `docs/manifest.json`, with stubs for
-  domains, flows, data, integrations, monetization, deployment,
-  runbooks, observability, security, performance, and durable
-  decisions.
-
-## Customize Safely
-
-The generated scaffold is intentionally not the product. When you build
-the real UX, treat these as **placeholders** to replace:
-
-- The `notes` domain (proto, API, CLI, UI feature) — a worked vertical
-  slice meant to be copied once and then deleted.
-- The `AppShell` and the centered single-panel home page in `ui/src/`.
-- The bare-minimum settings surface (currently just locale switching).
-
-Treat these as **durable seams** to preserve, even as you rewrite the
-visual layout:
-
-- i18n wiring (`SUPPORTED_LOCALES`, `useTranslation`, `setLocale`).
-- Accessibility primitives (`role`, `aria-*`, `data-testid` selectors).
-- Design tokens (`bg-app-background`, `rounded-panel`, etc.).
-- The feature-folder pattern under `ui/src/features/<name>/`.
-- The proto → API → CLI → UI vertical-slice shape.
-
-**Connect-RPC is the default transport.** Every domain endpoint goes
-through a proto service and generated Connect handlers/clients. If
-you find yourself writing `Path: "/api/v1/..."` as a literal string in
-an `EndpointDescriptor`, stop — use a proto service method instead.
-Codegen rejects literal Paths that lack an explicit `RESTException`
-tag; the four allowed REST reasons (multipart upload, webhook
-receiver, third-party shape, ops probe) are enumerated in
-`api/internal/module/module.go`. The notes attachments endpoint is
-the worked REST example.
-
-[`docs/START-HERE.md`](docs/START-HERE.md) describes the replacement
-workflow in full.
-
-## Running The Scenario
-
-```bash
-# Build API + UI, install pnpm deps, install scenario CLI
-make setup   # wraps `vrooli scenario setup`
-
-# Start API + UI in the background
-make start   # wraps `vrooli scenario start`
+```sh
+make -C scenarios/image-tools setup
+vrooli scenario start image-tools
+vrooli scenario wait image-tools
 ```
 
-See [`docs/QUICKSTART.md`](docs/QUICKSTART.md) for the full clone-to-running flow.
+Open [Tarazed on this computer](http://127.0.0.1:20005). A home installation trusts people with access to this computer. The app listens on loopback. Use a protected tunnel to reach it from a phone. For a multi-user server, read the [access contract](docs/reference/api-endpoints.md#access-and-guest-view) before exposing any port.
 
-Run tests with `make test` (which runs `vrooli scenario test`) or invoke
-`test-genie execute image-tools --preset comprehensive` directly for
-finer-grained presets.
+Choose **A folder on this computer**, **My phone**, **A Google Photos download** or **An Immich library**. For a quick try, choose a file you own. Open it, select **Edit**, try **Fix the light**, and adjust a slider. **Done** keeps your work. **Send out** creates a separate file. Photos, ordinary edits and local exports work before you install any models.
 
-## Documentation Map
+## Build on it
 
-| Need | Start Here |
+| Goal | Start here |
 |---|---|
-| Initialize after generation | [`docs/START-HERE.md`](docs/START-HERE.md) |
-| Establish UI design language | `DESIGN.md` at this scenario's root |
-| Run the scenario | [`docs/QUICKSTART.md`](docs/QUICKSTART.md) |
-| Understand the architecture | [`docs/concepts/ARCHITECTURE.md`](docs/concepts/ARCHITECTURE.md) |
-| Classify a new capability | [`docs/concepts/CAPABILITY-MODEL.md`](docs/concepts/CAPABILITY-MODEL.md) |
-| Add an operation (today vs target) | [`docs/internal/CAPABILITY-MANIFEST.md`](docs/internal/CAPABILITY-MANIFEST.md) |
-| Compose operations or reach other media scenarios | [`docs/concepts/COMPOSITION.md`](docs/concepts/COMPOSITION.md) |
-| Reduce debt / understand the roadmap | [`docs/internal/MATURATION-PLAN.md`](docs/internal/MATURATION-PLAN.md) |
-| Map product domains | [`docs/concepts/DOMAINS.md`](docs/concepts/DOMAINS.md) |
-| Track workflows, data, and integrations | [`docs/concepts/FLOWS.md`](docs/concepts/FLOWS.md), [`docs/concepts/DATA.md`](docs/concepts/DATA.md), [`docs/concepts/INTEGRATIONS.md`](docs/concepts/INTEGRATIONS.md) |
-| Capture monetization and launch strategy | [`docs/business/MONETIZATION.md`](docs/business/MONETIZATION.md), [`docs/business/GO-TO-MARKET.md`](docs/business/GO-TO-MARKET.md) |
-| Prepare deployment and operations | [`docs/operations/DEPLOYMENT.md`](docs/operations/DEPLOYMENT.md), [`docs/operations/RUNBOOK.md`](docs/operations/RUNBOOK.md), [`docs/operations/OBSERVABILITY.md`](docs/operations/OBSERVABILITY.md) |
-| Write tests | [`docs/internal/TESTING.md`](docs/internal/TESTING.md) |
-| Add or update seams/fakes | [`docs/internal/SEAMS.md`](docs/internal/SEAMS.md) |
-| Configure env vars, ports, CLI config | [`docs/reference/configuration.md`](docs/reference/configuration.md) |
-| Add API endpoints | [`docs/reference/api-endpoints.md`](docs/reference/api-endpoints.md) |
-| Add CLI commands | [`docs/reference/cli-commands.md`](docs/reference/cli-commands.md) |
+| Import or move a library | [Quickstart](docs/QUICKSTART.md) · [Sources, backup and restore](docs/reference/library.md) |
+| Make a picture with reusable steps | [Studio](docs/guides/studio.md) · [Revision and playback contract](docs/reference/steps.md) |
+| Pick a tool or model | [Tools](docs/reference/tools.md) · [Toolkit and This computer](docs/reference/house.md) |
+| Understand an export decision | [Permissions and review](docs/reference/permissions.md) |
+| Call the service | [CLI](docs/reference/cli-commands.md) · [HTTP](docs/reference/api-endpoints.md) |
+| Change the product | [Requirements](PRD.md) · [Design](DESIGN.md) · [Architecture](docs/concepts/ARCHITECTURE.md) |
+| Reproduce the checks | [Testing](docs/internal/TESTING.md) · [Outstanding evidence](docs/internal/PROGRESS.md) |
 
-## Working Rules
+## Query before adding a tool
 
-1. **Read [`docs/START-HERE.md`](docs/START-HERE.md) first.** It owns the first implementation workflow.
-2. **Run `make orient`** as a progress check — it reports initialization gates from `.vrooli/orientation.json`.
-3. **Update `PRD.md` and `requirements/`** before feature work. Operational targets drive code + tests.
-4. **Read root `DESIGN.md` before UI work.** Tokens, motion, and status semantics are binding; specific component lists in the design are illustrative — implement everything your scenario actually needs.
-5. **Update `docs/concepts/DOMAINS.md`** before adding product code.
-6. **Keep `docs/manifest.json` accurate.** Durable docs should be registered there with a truthful maturity value.
-7. **Append progress entries** to `docs/internal/PROGRESS.md` whenever you land work.
-8. **Add resources** to `.vrooli/service.json` only when needed; this scenario ships with no resource dependencies (SQLite is in-process).
-9. **Keep boundaries**: only edit within this scenario's directory.
+```sh
+image-tools tools list --json
+cd scenarios/image-tools
+make capability-check
+python3 core/check.py
+```
 
-## pnpm Everywhere
+[The tool list](api/internal/capability/manifests.seed.json) describes inputs, settings, makers and output. The CLI, typed calls, cards and [tool reference](docs/reference/tools.md) derive from it. A caller must also check model availability and the decision for the proposed use. Being listed carries no permission to send, train, spend or sell.
 
-This scenario assumes pnpm. If you run another package manager, convert
-lockfiles yourself before committing. Scripts use `pnpm` directly (no
-`npm` fallbacks) to reduce drift.
+## Data and recovery
 
-## Need Inspiration?
-
-Open `scenarios/browser-automation-studio/` to see the same template
-shape taken to completion.
+Stop the service before a filesystem-level copy. An exported file by itself does not contain your editable history. Use a library backup for migration, keep it outside the working library, and restore into an empty installation to test it. Linked folders still need their original files. [Storage and recovery](docs/concepts/DATA.md) explains ownership and deletion.

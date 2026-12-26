@@ -29,7 +29,7 @@ func TestQuarantineRetainsOpensAndPurges(t *testing.T) {
 	ctx := context.Background()
 	store, blobs, setNow := newStore(t, 7*24*time.Hour)
 	key, err := store.Quarantine(ctx, Item{
-		JobID: "job-1", OriginalRef: "out/a.png", ReasonCode: "sexual_unassessable",
+		JobID: "job-1", OriginalRef: "out/a.png", ReasonCode: "adult-off",
 		SafetyReview: "refused", Score: 0.93, Evidence: `{"reviewer_version":"rev"}`,
 		Finding: `{"refuse":true}`, MIME: "image/png",
 	}, []byte("pixels"))
@@ -49,7 +49,7 @@ func TestQuarantineRetainsOpensAndPurges(t *testing.T) {
 	}
 	data, _ := io.ReadAll(rc)
 	_ = rc.Close()
-	if string(data) != "pixels" || item.ReasonCode != "sexual_unassessable" {
+	if string(data) != "pixels" || item.ReasonCode != "adult-off" {
 		t.Fatalf("opened = %q/%+v", data, item)
 	}
 

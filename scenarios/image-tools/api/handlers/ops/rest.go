@@ -1,7 +1,6 @@
 package ops
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -15,16 +14,14 @@ import (
 
 	"image-tools/internal/httpx"
 	internaljobs "image-tools/internal/jobs"
+	"image-tools/internal/opid"
 	internalops "image-tools/internal/ops"
-	internalquarantine "image-tools/internal/quarantine"
 	"image-tools/internal/storage"
-	"image-tools/internal/wireops"
 
-	"github.com/google/uuid"
 	"github.com/gorilla/mux"
+	"image-tools/internal/steps"
 
-	opsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/ops"
-	"google.golang.org/protobuf/encoding/protojson"
+	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/shared"
 )
 
 // BlobStore is the storage surface the REST edge needs (satisfied by
@@ -38,7 +35,7 @@ type BlobStore interface {
 // *internal/jobs.Manager). Deterministic ops are instant, so they execute
 // inline and are recorded for uniform observability rather than queued.
 type Recorder interface {
-	Record(spec internaljobs.Spec, resultRef string, runErr error) (internaljobs.Job, error)
+	RecordContext(ctx context.Context, spec internaljobs.Spec, resultRef string, runErr error) (internaljobs.Job, error)
 }
 
 // Deps wires the REST edge's seams.
@@ -92,7 +89,7 @@ func (h *Deps) runHandler(w http.ResponseWriter, r *http.Request) {
 	// derives them from the --out extension) without bloating every op's typed
 	// params. An op that owns these in its params (convert/compress) wins.
 	applyOutputOverrides(params, r.URL.Query())
-	if operation == "overlay" {
+	if operation == opid.Overlay {
 		if overlay, present := h.readOptionalImagePart(w, r, "overlay"); present {
 			if overlay == nil {
 				return // a read error was already written
@@ -100,8 +97,8 @@ func (h *Deps) runHandler(w http.ResponseWriter, r *http.Request) {
 			params.OverlayImage = overlay
 		}
 	}
-	if operation == "composite" || operation == "parallax" {
-		if (operation == "parallax" || params.Camera != nil) && len(params.Plates) > 8 {
+	if operation == opid.Composite || operation == opid.Parallax {
+		if (operation == opid.Parallax || params.Camera != nil) && len(params.Plates) > 8 {
 			httpx.WriteError(w, 422, httpx.CodeInvalidRequest, "Layered views permit at most eight prepared plates")
 			return
 		}
@@ -125,34 +122,23 @@ func (h *Deps) runHandler(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if operation == "parallax" {
+	if operation == opid.Parallax {
 		h.submitParallax(w, r, inputBytes, params)
 		return
 	}
-	res, runErr := internalops.ExecuteContext(r.Context(), operation, inputBytes, params)
-	if runErr != nil {
-		// Record the failure for observability, then surface it as a 422 — these
-		// are client-side bad params / undecodable images, not server faults.
-		_, _ = h.Jobs.Record(internaljobs.Spec{Operation: operation, Lane: internaljobs.LaneCPU}, "", runErr)
-		httpx.WriteError(w, http.StatusUnprocessableEntity, httpx.CodeInvalidRequest, runErr.Error())
-		return
-	}
-
-	ref, err := h.writeResult(r.Context(), r.URL.Query().Get("path"), res)
+	res, job, err := (steps.Instant{
+		Operation: operation, Input: inputBytes, Params: params, OutputPath: r.URL.Query().Get("path"),
+	}).Run(r.Context(), h.Store, h.Jobs)
 	if err != nil {
-		h.logf("ops.run write result: %v", err)
-		httpx.WriteError(w, http.StatusInternalServerError, httpx.CodeInternal, "failed to write result")
+		if errors.Is(err, steps.ErrPersistence) {
+			h.logf("ops.run: %v", err)
+			httpx.WriteError(w, http.StatusInternalServerError, httpx.CodeInternal, steps.ErrPersistence.Error())
+		} else {
+			httpx.WriteError(w, http.StatusUnprocessableEntity, httpx.CodeInvalidRequest, err.Error())
+		}
 		return
 	}
-
-	job, err := h.Jobs.Record(internaljobs.Spec{Operation: operation, Lane: internaljobs.LaneCPU}, ref, nil)
-	if err != nil {
-		h.logf("ops.run record job: %v", err)
-		httpx.WriteError(w, http.StatusInternalServerError, httpx.CodeInternal, "failed to record job")
-		return
-	}
-
-	h.writeRunResponse(w, r.URL.Query().Get("output"), job, res, ref)
+	h.writeRunResponse(w, r.URL.Query().Get("output"), job, res, job.ResultRef)
 }
 
 // blobHandler is GET /api/v1/blobs/{key}: serves a managed result blob's bytes.
@@ -161,7 +147,7 @@ func (h *Deps) blobHandler(w http.ResponseWriter, r *http.Request) {
 	key := mux.Vars(r)["key"]
 	// Quarantined refusals have a separate admin route. Retained video
 	// sources are internal job inputs.
-	if internalquarantine.IsKey(key) || strings.HasPrefix(key, videoInputPrefix) {
+	if !storage.CanReadArtifact(key) {
 		httpx.WriteError(w, http.StatusNotFound, httpx.CodeNotFound, "blob not found")
 		return
 	}
@@ -171,10 +157,17 @@ func (h *Deps) blobHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer func() { _ = rc.Close() }()
+	if tracker, ok := h.Jobs.(interface {
+		TouchOutput(context.Context, string) error
+	}); ok {
+		if err := tracker.TouchOutput(r.Context(), key); err != nil {
+			h.logf("ops.blob update access: %v", err)
+		}
+	}
 	if mime != "" {
 		w.Header().Set("Content-Type", mime)
 	}
-	w.Header().Set("Cache-Control", "private, max-age=300")
+	w.Header().Set("Cache-Control", "private, no-store")
 	if content, ok := rc.(io.ReadSeeker); ok && mime == "video/mp4" {
 		http.ServeContent(w, r, "video.mp4", time.Time{}, content)
 		return
@@ -220,29 +213,13 @@ func (h *Deps) readOptionalImagePart(w http.ResponseWriter, r *http.Request, fie
 	return b, true
 }
 
-func (h *Deps) parseParams(w http.ResponseWriter, operation, raw string) (*internalops.Params, bool) {
-	var pb *opsv1.OpParams
-	if raw != "" {
-		pb = &opsv1.OpParams{}
-		if err := protojson.Unmarshal([]byte(raw), pb); err != nil {
-			httpx.WriteError(w, http.StatusBadRequest, httpx.CodeInvalidRequest, "invalid params: "+err.Error())
-			return nil, false
-		}
-	}
-	params, err := wireops.Translate(operation, pb)
+func (h *Deps) parseParams(w http.ResponseWriter, operation, raw string) (*internalops.Settings, bool) {
+	params, err := internalops.ParseSettings(operation, []byte(raw))
 	if err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, httpx.CodeInvalidRequest, err.Error())
 		return nil, false
 	}
 	return params, true
-}
-
-func (h *Deps) writeResult(ctx context.Context, outputPath string, res internalops.RunResult) (string, error) {
-	if outputPath != "" {
-		return h.Store.Write(ctx, storage.OutputTarget{LocalPath: outputPath}, bytes.NewReader(res.Bytes), res.Mime)
-	}
-	key := "out/" + uuid.NewString() + "." + extFor(res.Format)
-	return h.Store.Write(ctx, storage.OutputTarget{BlobKey: key}, bytes.NewReader(res.Bytes), res.Mime)
 }
 
 func (h *Deps) writeRunResponse(w http.ResponseWriter, output string, job internaljobs.Job, res internalops.RunResult, ref string) {
@@ -265,9 +242,9 @@ func (h *Deps) writeRunResponse(w http.ResponseWriter, output string, job intern
 		_, _ = w.Write(res.Bytes)
 		return
 	}
-	httpx.WriteProto(w, http.StatusOK, &opsv1.RunOpResponse{
+	httpx.WriteProto(w, http.StatusOK, &sharedv1.RunOpResponse{
 		JobId: job.ID,
-		Result: &opsv1.OpResult{
+		Result: &sharedv1.OpResult{
 			Ref:            ref,
 			Format:         res.Format,
 			Mime:           res.Mime,
@@ -281,7 +258,7 @@ func (h *Deps) writeRunResponse(w http.ResponseWriter, output string, job intern
 
 // applyOutputOverrides fills params.Format/Quality from the query when the op
 // did not set them itself, so `--out result.webp` yields WebP for any op.
-func applyOutputOverrides(params *internalops.Params, q url.Values) {
+func applyOutputOverrides(params *internalops.Settings, q url.Values) {
 	if params.Format == "" {
 		if f := q.Get("format"); f != "" {
 			params.Format = f
@@ -297,16 +274,5 @@ func applyOutputOverrides(params *internalops.Params, q url.Values) {
 func (h *Deps) logf(format string, args ...any) {
 	if h.Logger != nil {
 		h.Logger.Printf(format, args...)
-	}
-}
-
-func extFor(format string) string {
-	switch format {
-	case internalops.FormatJPEG:
-		return "jpg"
-	case "json":
-		return "json"
-	default:
-		return format
 	}
 }

@@ -13,6 +13,7 @@ import (
 	"connectrpc.com/connect"
 
 	aiv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/ai"
+	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/shared"
 )
 
 // connectHandler serves discovery and durable admission for owned blob refs.
@@ -84,7 +85,7 @@ func (h *connectHandler) ListAIOperations(ctx context.Context, _ *connect.Reques
 	return connect.NewResponse(resp), nil
 }
 
-func (h *connectHandler) SubmitStoredAI(ctx context.Context, req *connect.Request[aiv1.SubmitStoredAIRequest]) (*connect.Response[aiv1.SubmitAIResponse], error) {
+func (h *connectHandler) SubmitStoredAI(ctx context.Context, req *connect.Request[aiv1.SubmitStoredAIRequest]) (*connect.Response[sharedv1.SubmitAIResponse], error) {
 	if h.admission == nil {
 		return nil, connect.NewError(connect.CodeUnavailable, errors.New("AI admission is unavailable"))
 	}

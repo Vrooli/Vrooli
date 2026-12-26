@@ -1,6 +1,9 @@
 package main
 
 import (
+	"os"
+	"strings"
+
 	"image-tools/cli/domains"
 
 	"github.com/vrooli/cli-core/cliapp"
@@ -52,6 +55,11 @@ func NewApp() (*App, error) {
 	})
 	if err != nil {
 		return nil, err
+	}
+	// Attribution for local app policies. A shared server derives the
+	// caller from the verified service role regardless of this declaration.
+	if source := strings.TrimSpace(os.Getenv("IMAGE_TOOLS_APP")); source != "" {
+		core.HTTPClient.SetHeaderSource(func() map[string]string { return map[string]string{"X-Image-Tools-App": source} })
 	}
 	app.core = core
 	return app, nil

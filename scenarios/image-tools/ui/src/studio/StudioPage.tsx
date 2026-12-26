@@ -1,0 +1,131 @@
+import { useId, useState, useEffect } from "react";
+import { useLocation, useParams } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { Clock3, ChevronDown, ChevronLeft, Ellipsis, MessageSquare, ChevronRight, Redo2, Undo2, Upload } from "lucide-react";
+import { stepsApi } from "../api/steps";
+import { toolById } from "../api/tools.generated";
+import { useWorkspace } from "../app/workspace";
+import { IconButton, Problem } from "../app/controls";
+import { getPhoto } from "../photos/data";
+import { planWords, wordTool } from "./model";
+import { useEditor, type Editor, type Opening } from "./useEditor";
+import { useWords } from "../app/words";
+import { useTranslation } from "../i18n";
+import { ToolIcon } from "./ToolIcon";
+import { Stage } from "./Stage";
+import { Frames } from "./Frames";
+import { StudioPanel } from "./StudioPanel";
+import { StudioSheets } from "./StudioSheets";
+
+export function StudioPage() {
+  const {id="new"} = useParams<{id:string}>();
+  return <OpenPicture key={id} id={id}/>;
+}
+
+function OpenPicture({id}:{id:string}) {
+  const {libraryId} = useWorkspace();
+  const tr = useWords();
+  const location = useLocation();
+  const [params] = useState(()=>new URLSearchParams(location.search));
+  const pictureId = params.get("picture");
+  const savedId = params.get("saved");
+  const input = params.get("input") || undefined;
+  const loaded = useQuery({
+    queryKey:["studio",libraryId,id,params.toString()],
+    queryFn:async ():Promise<Opening>=>{
+      const [photo,picture,saved] = await Promise.all([
+        id !== "new" ? getPhoto(libraryId,id) : undefined,
+        pictureId ? stepsApi.load(pictureId) : id !== "new" ? stepsApi.list({photo_id:id,kind:"picture"}).then(items=>items[0]) : undefined,
+        savedId ? stepsApi.load(savedId) : undefined,
+      ]);
+      const tool = toolById[params.get("tool")??""] ?? (!photo && !picture && !saved && !input ? wordTool : undefined);
+      return {photo,picture,saved,tool,input};
+    }, retry:false, gcTime:0, refetchOnWindowFocus:false,
+  });
+  if (loaded.error) return <Problem error={loaded.error} retry={()=>void loaded.refetch()}/>;
+  if (!loaded.data) return <p role="status">{tr("Loading…")}</p>;
+  return <Studio opening={loaded.data}/>;
+}
+
+function Bar({editor:e}: {editor:Editor}) {
+  const {tr,phone,picture}=e;
+  const versions=picture?.versions.length || 1;
+  const countId=useId();
+  const {t}=useTranslation();
+  return <header className="ts-bar">
+    <IconButton label={tr("Back")} onClick={()=>void e.leave(e.source.photo_id?"/photo/"+e.source.photo_id:"/make")}><ChevronLeft size={20}/></IconButton>
+    <button className="ts-title" onClick={()=>e.setSheet("versions")} aria-label={[e.source.title,tr("Versions")].filter(Boolean).join(" · ")}
+      aria-describedby={e.blank?undefined:countId} aria-haspopup="dialog">
+      <span dir="auto">{e.source.title}</span>
+      {!e.blank && <small>
+        <bdi id={countId}>{t("studio.versionCount",{count:versions})}</bdi>
+        <bdi aria-hidden="true">{versions}</bdi>
+        <ChevronDown size={12} aria-hidden="true"/>
+      </small>}
+    </button>
+    <span className="gap"/>
+    <IconButton label={tr("Undo")} disabled={!e.canUndo || e.saving} onClick={()=>void e.undo()}><Undo2 size={19}/></IconButton>
+    <IconButton label={tr("Redo")} disabled={!e.canRedo || e.saving} onClick={()=>void e.undo(true)}><Redo2 size={19}/></IconButton>
+    {!phone && <button className="line soft" onClick={()=>void e.leave("/activity")}><Clock3 size={16}/>{tr("Jobs")}</button>}
+    <IconButton label={tr("More")} onClick={()=>e.setSheet("more")}><Ellipsis size={20}/></IconButton>
+    {!phone && !e.video && <button className="plain" disabled={e.blank || e.busy || !!e.old.length} onClick={()=>void e.send()}><Upload size={16}/>{tr("Send out")}</button>}
+    <button className="solid" onClick={()=>void e.leave()}>{tr("Done")}</button>
+  </header>;
+}
+
+const groups=[["light","Light"],["cut","Crop"],["fix","Fix"],["change","Change"],["add","Add"],["effect","Effects"],["all","All"]] as const;
+
+function Studio({opening}:{opening:Opening}) {
+  const e=useEditor(opening);
+  const {tr} = e;
+  const [shown,reveal]=useState<string[]>([]);
+  const covered=[
+    opening.photo?.cover && e.original,
+    e.picture?.input_cover && (e.original || e.picture.id),
+    e.saved?.input_cover && e.saved.id,
+    e.picture?.cover && e.picture.result_ref,
+    ...e.steps.flatMap(s=>[s.cover && s.result_ref,...(s.results??[]).map(r=>r.cover && r.ref)]),
+    ...(e.picture?.versions??[]).map(v=>v.cover && v.result_ref),
+  ].filter((ref):ref is string=>typeof ref==="string" && !!ref);
+  const hidden=covered.some(ref=>e.guest || !shown.includes(ref));
+  useEffect(()=>{
+    function key(event:KeyboardEvent) {
+      if (hidden || e.sheet || !(event.target instanceof HTMLElement) || event.target.closest("input,textarea,select,dialog")) return;
+      if (event.key==="Escape") return e.home();
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase()==="z") {
+        event.preventDefault();
+        void e.undo(event.shiftKey);
+      }
+    }
+    document.addEventListener("keydown",key);
+    return ()=>document.removeEventListener("keydown",key);
+  },[e,hidden]);
+  if (hidden) return <main className="ts-covered">
+    <button className="line" onClick={()=>void e.leave()}>{tr("Back")}</button>
+    {e.guest ? <p>{tr("Unavailable")}</p> : <button className="solid" onClick={()=>reveal(covered)}>{tr("Show this photo")}</button>}
+  </main>;
+  return <main className="ts-studio" data-panel={e.panel} data-blank={e.blank} data-board={e.board} data-tall={e.expanded}>
+    <Bar editor={e}/>
+    {!e.blank && <nav className="ts-dock" aria-label={tr("Tools")}>
+      {(e.video?[["video","Video"],["light","Light"]] as const:groups).map(([id,name])=><button key={id} onClick={()=>e.dock(id)} aria-pressed={e.group===id || e.card?.group===id}>
+        <ToolIcon icon={id==="cut"?"crop":id==="video"?"film":id} size={20}/>{tr(name)}
+      </button>)}
+    </nav>}
+    {e.board ? <Frames editor={e} board/> : <Stage editor={e}/>}
+    {!e.blank && !e.board && <Frames editor={e}/>}
+    {!e.blank && <form className="ts-command" onSubmit={event=>{
+      event.preventDefault();
+      if (!e.query.trim()) {e.shelf("all");return;}
+      e.setPlan(planWords(e.query));e.setPanel("plan");
+    }}>
+      <label className="find">
+        <MessageSquare size={16}/>
+        <input value={e.query} aria-label={tr("Say what to change, or find a tool")} onFocus={()=>e.setPanel("search")}
+          onChange={event=>{e.setQuery(event.target.value);e.setPanel("search");}} placeholder={tr(e.phone?"Say it, or find a tool":"Say what to change, or find a tool")}/>
+        <button aria-label={tr("Show the plan")} type="submit"><ChevronRight size={18}/></button>
+      </label>
+    </form>}
+    <StudioPanel editor={e}/>
+    <StudioSheets editor={e}/>
+  </main>;
+}

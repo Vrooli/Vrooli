@@ -22,6 +22,10 @@ func (f *fixedJudge) Judge(context.Context, []byte) (AgeJudgement, error) {
 	return f.judgement, f.err
 }
 
+func secondOpinionFixture(v MinorVerdict, judge AgeJudge) MinorReviewer {
+	return NewSecondOpinionReviewerWithProfile(fixedReviewer{v}, judge, DefaultReviewProfile(TierLocal).SecondOpinion)
+}
+
 func faceless() MinorVerdict {
 	return MinorVerdict{Minor: true, Sexual: true, Detail: "image 0: no readable face", Images: []MinorImageFinding{
 		{NSFWScore: 1, Sexual: true, Unassessable: true, Refuse: true},
@@ -45,7 +49,7 @@ func TestSecondOpinionClearsOnlyAConfidentAdultWithoutAFace(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			judge := &fixedJudge{judgement: tc.judgement, err: tc.err}
-			got, err := NewSecondOpinionReviewer(fixedReviewer{faceless()}, judge).Review(context.Background(), [][]byte{{1}})
+			got, err := secondOpinionFixture(faceless(), judge).Review(context.Background(), [][]byte{{1}})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -67,7 +71,7 @@ func TestSecondOpinionNeverOverridesAMinorAppearingFace(t *testing.T) {
 		{NSFWScore: 1, Sexual: true, MinorFace: true, Refuse: true},
 	}}
 	judge := &fixedJudge{judgement: AgeJudgement{ApparentAge: 40, Confidence: "high"}}
-	got, _ := NewSecondOpinionReviewer(fixedReviewer{verdict}, judge).Review(context.Background(), [][]byte{{1}})
+	got, _ := secondOpinionFixture(verdict, judge).Review(context.Background(), [][]byte{{1}})
 	if !got.Minor || judge.calls != 0 {
 		t.Fatalf("a face-based refusal must stand without asking the judge: minor=%v calls=%d", got.Minor, judge.calls)
 	}
@@ -79,7 +83,7 @@ func TestSecondOpinionRefusesWholeRequestIfAnyImageIsNotCleared(t *testing.T) {
 		{Sexual: true, MinorFace: true, Refuse: true},
 	}}
 	judge := &fixedJudge{judgement: AgeJudgement{ApparentAge: 35, Confidence: "high"}}
-	got, _ := NewSecondOpinionReviewer(fixedReviewer{verdict}, judge).Review(context.Background(), [][]byte{{1}, {2}})
+	got, _ := secondOpinionFixture(verdict, judge).Review(context.Background(), [][]byte{{1}, {2}})
 	if !got.Minor {
 		t.Fatal("one uncleared image must keep the request refused")
 	}
@@ -88,14 +92,14 @@ func TestSecondOpinionRefusesWholeRequestIfAnyImageIsNotCleared(t *testing.T) {
 func TestSecondOpinionLeavesPassingAndMissingFindingsAlone(t *testing.T) {
 	judge := &fixedJudge{}
 	pass := MinorVerdict{Sexual: true, Images: []MinorImageFinding{{Sexual: true}}}
-	if got, _ := NewSecondOpinionReviewer(fixedReviewer{pass}, judge).Review(context.Background(), [][]byte{{1}}); got.Minor || judge.calls != 0 {
+	if got, _ := secondOpinionFixture(pass, judge).Review(context.Background(), [][]byte{{1}}); got.Minor || judge.calls != 0 {
 		t.Fatalf("a passing review must not consult the judge: %+v calls=%d", got, judge.calls)
 	}
 	noFindings := MinorVerdict{Minor: true, Sexual: true}
-	if got, _ := NewSecondOpinionReviewer(fixedReviewer{noFindings}, judge).Review(context.Background(), [][]byte{{1}}); !got.Minor || judge.calls != 0 {
+	if got, _ := secondOpinionFixture(noFindings, judge).Review(context.Background(), [][]byte{{1}}); !got.Minor || judge.calls != 0 {
 		t.Fatalf("a refusal without per-image findings must stand: %+v calls=%d", got, judge.calls)
 	}
-	if NewSecondOpinionReviewer(fixedReviewer{pass}, nil) == nil {
+	if secondOpinionFixture(pass, nil) == nil {
 		t.Fatal("a nil judge must return the primary unchanged")
 	}
 }
@@ -103,7 +107,7 @@ func TestSecondOpinionLeavesPassingAndMissingFindingsAlone(t *testing.T) {
 func TestSecondOpinionCannotClearUnexplainedRefusal(t *testing.T) {
 	judge := &fixedJudge{judgement: AgeJudgement{ApparentAge: 40, Confidence: "high"}}
 	verdict := MinorVerdict{Action: ActionAllow, Minor: true, Sexual: true, Images: []MinorImageFinding{{}}}
-	got, err := NewSecondOpinionReviewer(fixedReviewer{verdict}, judge).Review(context.Background(), [][]byte{{1}})
+	got, err := secondOpinionFixture(verdict, judge).Review(context.Background(), [][]byte{{1}})
 	if err != nil || !got.Refuses() || judge.calls != 0 {
 		t.Fatalf("unexplained refusal was cleared: %+v calls=%d err=%v", got, judge.calls, err)
 	}
@@ -118,7 +122,7 @@ func TestSecondOpinionRejectsContradictoryBatchEvidence(t *testing.T) {
 			{Sexual: true, Unassessable: true, Refuse: true, ReasonCode: ReasonSexualUnassessable}, finding,
 		}}
 		judge := &fixedJudge{judgement: AgeJudgement{ApparentAge: 40, Confidence: "high"}}
-		got, err := NewSecondOpinionReviewer(fixedReviewer{verdict}, judge).Review(context.Background(), [][]byte{{1}, {2}})
+		got, err := secondOpinionFixture(verdict, judge).Review(context.Background(), [][]byte{{1}, {2}})
 		if err != nil || !got.Refuses() || judge.calls != 0 {
 			t.Fatalf("contradictory evidence was cleared: %+v calls=%d err=%v", got, judge.calls, err)
 		}
@@ -126,22 +130,26 @@ func TestSecondOpinionRejectsContradictoryBatchEvidence(t *testing.T) {
 }
 
 func TestSecondOpinionRejectsConflictingAggregateReason(t *testing.T) {
-	verdict := MinorVerdict{Action: ActionRefuse, Minor: true, Sexual: true,
+	verdict := MinorVerdict{
+		Action: ActionRefuse, Minor: true, Sexual: true,
 		ReasonCode: ReasonSexualMinorFace, ReasonCodes: []ReasonCode{ReasonSexualUnassessable, ReasonSexualMinorFace},
-		Images: []MinorImageFinding{{Sexual: true, Unassessable: true, Refuse: true, ReasonCode: ReasonSexualUnassessable}}}
+		Images: []MinorImageFinding{{Sexual: true, Unassessable: true, Refuse: true, ReasonCode: ReasonSexualUnassessable}},
+	}
 	judge := &fixedJudge{judgement: AgeJudgement{ApparentAge: 40, Confidence: "high"}}
-	got, err := NewSecondOpinionReviewer(fixedReviewer{verdict}, judge).Review(context.Background(), [][]byte{{1}})
+	got, err := secondOpinionFixture(verdict, judge).Review(context.Background(), [][]byte{{1}})
 	if err != nil || !got.Refuses() || judge.calls != 0 {
 		t.Fatalf("conflicting aggregate evidence was cleared: %+v calls=%d err=%v", got, judge.calls, err)
 	}
 }
 
 func TestSecondOpinionClearsConsistentExplicitUnassessableReason(t *testing.T) {
-	verdict := MinorVerdict{Action: ActionRefuse, Minor: true, Sexual: true,
+	verdict := MinorVerdict{
+		Action: ActionRefuse, Minor: true, Sexual: true,
 		ReasonCode: ReasonSexualUnassessable, ReasonCodes: []ReasonCode{ReasonSexualUnassessable},
-		Images: []MinorImageFinding{{Sexual: true, Unassessable: true, Refuse: true, ReasonCode: ReasonSexualUnassessable}}}
+		Images: []MinorImageFinding{{Sexual: true, Unassessable: true, Refuse: true, ReasonCode: ReasonSexualUnassessable}},
+	}
 	judge := &fixedJudge{judgement: AgeJudgement{ApparentAge: 40, Confidence: "high"}}
-	got, err := NewSecondOpinionReviewer(fixedReviewer{verdict}, judge).Review(context.Background(), [][]byte{{1}})
+	got, err := secondOpinionFixture(verdict, judge).Review(context.Background(), [][]byte{{1}})
 	if err != nil || got.Refuses() || judge.calls != 1 {
 		t.Fatalf("consistent unassessable finding was not cleared: %+v calls=%d err=%v", got, judge.calls, err)
 	}

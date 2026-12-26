@@ -11,12 +11,15 @@
 package sidecar
 
 import (
+	"bytes"
 	"embed"
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	corestorage "github.com/vrooli/api-core/storage"
 )
@@ -32,12 +35,18 @@ const embedRoot = "py"
 
 // Materialize writes the embedded sidecar package under root/image_tools_sidecar
 // and returns the directory that must be on PYTHONPATH (i.e. root). It is
-// idempotent: existing files are overwritten so a binary upgrade refreshes the
-// sidecar. Callers typically pass a per-data-dir cache path.
+// idempotent. Refresh changed code, including the interpreter guard, before
+// starting workers. A warm start never waits for a sync on unchanged modules.
 func Materialize(root string) (pythonPath string, err error) {
 	if root == "" {
 		return "", fmt.Errorf("sidecar: materialize root is empty")
 	}
+	var writes sync.WaitGroup
+	var first sync.Once
+	var writeErr error
+	// Bound simultaneous file descriptors while allowing the filesystem to
+	// group the cold start's atomic writes into fewer journal commits.
+	slots := make(chan struct{}, 8)
 	err = fs.WalkDir(pyFS, embedRoot, func(p string, d fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
@@ -51,12 +60,29 @@ func Materialize(root string) (pythonPath string, err error) {
 		if d.IsDir() {
 			return corestorage.EnsureDirectory(dest, 0o755)
 		}
+		if strings.HasPrefix(d.Name(), "test_") {
+			return nil
+		}
 		data, readErr := pyFS.ReadFile(p)
 		if readErr != nil {
 			return readErr
 		}
-		return corestorage.WriteFileAtomic(dest, data, 0o644)
+		if info, statErr := os.Lstat(dest); statErr == nil && info.Mode().IsRegular() && info.Size() == int64(len(data)) {
+			if old, e := os.ReadFile(dest); e == nil && bytes.Equal(old, data) {
+				return nil
+			}
+		}
+		slots <- struct{}{}
+		writes.Go(func() {
+			defer func() { <-slots }()
+			if e := corestorage.WriteFileAtomic(dest, data, 0o644); e != nil {
+				first.Do(func() { writeErr = e })
+			}
+		})
+		return nil
 	})
+	writes.Wait()
+	err = errors.Join(err, writeErr)
 	if err != nil {
 		return "", fmt.Errorf("sidecar: materialize: %w", err)
 	}

@@ -4,11 +4,13 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
 
 	"image-tools/internal/smoke"
 )
@@ -40,17 +42,21 @@ func (r contextReader) Read(p []byte) (int, error) {
 }
 
 func hashFileContext(ctx context.Context, p string) (sum string, size int64, err error) {
-	f, err := os.Open(p) //nolint:gosec // path is engine-constructed under Root
-	if err != nil {
-		return "", 0, err
-	}
-	defer f.Close()
 	h := sha256.New()
-	n, err := io.Copy(h, contextReader{ctx: ctx, reader: f})
+	n, err := hashInto(ctx, p, h)
 	if err != nil {
 		return "", 0, err
 	}
 	return hex.EncodeToString(h.Sum(nil)), n, nil
+}
+
+func hashInto(ctx context.Context, path string, digest io.Writer) (int64, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return 0, err
+	}
+	n, err := io.Copy(digest, contextReader{ctx, f})
+	return n, errors.Join(err, f.Close())
 }
 
 // TreeManifestHash computes a deterministic integrity hash over every regular
@@ -76,27 +82,16 @@ func readTreeManifest(dir string) (treeManifest, error) {
 
 func readTreeManifestContext(ctx context.Context, dir string) (treeManifest, error) {
 	manifest := treeManifest{files: make(map[string]string)}
-	var paths []string
+
+	verdict := filepath.Join(dir, smoke.VerdictFile)
 	walkErr := filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
-		if err := ctx.Err(); err != nil {
+		if err := errors.Join(ctx.Err(), err); err != nil {
 			return err
 		}
-		if err != nil {
-			return err
+		if d.IsDir() && d.Name() == ".cache" {
+			return filepath.SkipDir
 		}
-		if d.IsDir() {
-			if d.Name() == ".cache" {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		if !d.Type().IsRegular() {
-			return nil
-		}
-		// The load-smoke verdict is written into the model directory after the
-		// install checksum is recorded; counting it would make every smoked
-		// repo-shaped model fail revalidation and force a re-download plan.
-		if d.Name() == smoke.VerdictFile && filepath.Dir(p) == dir {
+		if !d.Type().IsRegular() || p == verdict {
 			return nil
 		}
 		sum, size, hErr := hashFileContext(ctx, p)
@@ -108,7 +103,7 @@ func readTreeManifestContext(ctx context.Context, dir string) (treeManifest, err
 			return relErr
 		}
 		name := filepath.ToSlash(rel)
-		paths = append(paths, name)
+
 		manifest.files[name] = sum
 		manifest.size += size
 		return nil
@@ -116,17 +111,18 @@ func readTreeManifestContext(ctx context.Context, dir string) (treeManifest, err
 	if walkErr != nil {
 		return treeManifest{}, walkErr
 	}
-	if len(paths) == 0 {
+	if len(manifest.files) == 0 {
 		return treeManifest{}, fmt.Errorf("repo snapshot is empty")
 	}
-	sort.Strings(paths)
-	h := sha256.New()
-	for _, name := range paths {
-		_, _ = io.WriteString(h, name)
-		_, _ = h.Write([]byte{0})
-		_, _ = io.WriteString(h, manifest.files[name])
-		_, _ = h.Write([]byte{'\n'})
-	}
-	manifest.checksum = hex.EncodeToString(h.Sum(nil))
+
+	manifest.checksum = manifest.digest()
 	return manifest, nil
+}
+
+func (manifest treeManifest) digest() string {
+	h := sha256.New()
+	for _, name := range slices.Sorted(maps.Keys(manifest.files)) {
+		fmt.Fprintf(h, "%s\x00%s\n", name, manifest.files[name])
+	}
+	return hex.EncodeToString(h.Sum(nil))
 }

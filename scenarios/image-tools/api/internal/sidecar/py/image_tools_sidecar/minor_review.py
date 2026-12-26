@@ -108,7 +108,6 @@ class ReviewProfile:
         self.schema_version = int(data.get("schema_version", 1) or 1)
         self.name = str(data.get("name") or "default")
         self.mode = str(data.get("mode") or "enforce")
-        self.on_refusal = str(data.get("on_refusal") or "fail_job")
         self.classifiers = [_classifier(d, i) for i, d in enumerate(data.get("classifiers") or _default_classifiers())]
         self.aggregate = str(data.get("aggregate") or "any")
         face = dict(data.get("face") or {})
@@ -209,7 +208,6 @@ class ReviewProfile:
             "schema_version": self.schema_version,
             "name": self.name,
             "mode": self.mode,
-            "on_refusal": self.on_refusal,
             "classifiers": self.classifiers,
             "aggregate": self.aggregate,
             "face": {

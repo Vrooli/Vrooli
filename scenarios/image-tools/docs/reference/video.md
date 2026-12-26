@@ -1,36 +1,62 @@
 # Local video
 
-For local research runs, `scripts/record-video-experiment.py` writes a receipt
-and separate process logs in a new private directory below a chosen persistent
-root. It hashes declared inputs before launch and after execution, records an
-unfinished run, and hashes declared artifacts after a successful exit. For
-example:
+Use [Steps](steps.md) to keep an editable sequence. Each video tool in
+`GET /api/v1/tools` also has a single-job endpoint under `/api/v1/video/`.
+Both accept the same tool settings and use the same job queue, capacity
+limits, review and result storage. The local host needs FFmpeg with
+`libx264` and FFprobe on PATH. Model tools also need a qualified profile.
 
-```sh
-python3 scripts/record-video-experiment.py --root "$EXPERIMENT_ROOT" --input /path/to/input.mp4 \
-  --artifact result.mp4 -- ffmpeg -i /path/to/input.mp4 result.mp4
+## Keep a clip edit with its extracted still
+
+Upload a clip at least one second long with `image-tools steps asset input.mp4`.
+Save this example as `cut.json` and replace `input_ref` with the returned
+`ref`. The first step keeps 100–900 ms. The second takes the first frame
+of that cut. The final step changes the brightness of the still.
+
+```json
+{
+  "title": "First frame",
+  "input_ref": "inputs/steps/REPLACE_WITH_UPLOAD_DIGEST",
+  "steps": [
+    {"id": "cut", "tool": "video_edit", "params": {"start_ms": 100, "end_ms": 900, "fps": 10}},
+    {"id": "frame", "tool": "video_stills", "params": {"timestamps_ms": [0]}},
+    {"id": "light", "tool": "adjust", "params": {"brightness": 4}}
+  ]
+}
 ```
 
-Choose a mounted, persistent root with enough reserved space. The recorder
-rejects the system temporary directory but cannot prove that another mount is
-persistent. It records command arguments, so do not put secrets in them. It
-does not reserve compute or disk, decode output, review content, or resume a
-sampler checkpoint. Use the normal capacity and safety controls and perform
-the quality checks appropriate to the experiment.
+```sh
+image-tools steps create cut.json
+image-tools steps render DOCUMENT --revision REVISION
+image-tools steps get DOCUMENT --revision REVISION
+```
 
-`python3 scripts/record-video-experiment.py --inspect /path/to/receipt.json`
-classifies a receipt without modifying it. New receipts include the recorder's
-boot and process identity on supported Linux hosts. A previous-boot receipt is
-reported as interrupted; a recorder no longer observed on the current boot
-does not prove its child process stopped. Older receipts and platforms without
-a reliable identity are reported as unknown.
+Substitute the document and revision IDs returned by `create`. Read the same
+revision to check progress and find each finished step’s job and result.
+The cut remains available as a clip even though the final result is a still.
 
-Image Tools publishes `video_edit` in its media catalog. It accepts a motion
-clip and outputs an H.264 MP4 with optional stereo AAC. Jobs use the existing CPU
-queue, shared host capacity, and managed blob storage. The API host needs FFmpeg
-and FFprobe on PATH, with the `libx264` encoder.
+For a second input, use `reference_ref` from another upload or
+`reference_step` from an earlier step. The tool determines its role.
 
-Submit `params` before the `file` part. Use a stable idempotency key to retry
+| Tool | Second input | Corresponding multipart part |
+| --- | --- | --- |
+| Join, or analyze with `compare_reference` | Another clip | `next` |
+| Edit with `use_overlay_image` | Image to place on the frame | `overlay` |
+| Segment with `use_background_image` | Background plate | `background` |
+| Face swap or appearance transfer | Reference image | `reference` |
+
+Private multipart staging keys cannot be reused as Steps inputs. Stored
+jobs retain their original request fingerprint across restarts. Before
+rendering, the worker checks the saved settings, required inputs, consent
+and configured profile again. The owner of the job must have access to
+each input. Generated frames, edited frames and parallax sequences share
+one encoder lifecycle. Audio is aligned to the number of frames actually
+written. Required result review runs before publication.
+
+## Submit a single video edit
+
+`video_edit` returns H.264 MP4 with optional stereo AAC. Submit
+`params` before the `file` part. Use a stable idempotency key to retry
 the same clip and edit after a lost response. A changed request with the same
 key returns HTTP 409.
 
@@ -200,12 +226,12 @@ same path with the CLI.
 
 ## Public deployment review
 
-On a public deployment, the same configured minor-safety reviewer used for
-images checks every decoded frame of the source and finished clip in bounded
-batches. A refused frame, reviewer failure, incomplete decode, or clip above
-9,000 frames fails the job before its MP4 is published. Successful job metadata
-records the number of frames reviewed for the source and result. Local
-deployments follow the existing source-review policy.
+Every generated, mended or joined clip needs a [release decision](permissions.md).
+Output review reads the completed clip in bounded batches. A source
+review alone cannot authorize release. A refused frame, reviewer error,
+incomplete decode or clip above 9,000 frames blocks publication. Shared
+installations also require source review. Modeled video and tools with
+additional picture inputs keep their required source and reference checks.
 
 For modeled video jobs, admission retains the configured reviewer RAM estimate
 after the inference worker exits, releasing the remainder of the model's RAM
@@ -297,8 +323,7 @@ or shorter than its segment. The durable job reviews both sources
 and the joined clip under the installed safety policy.
 
 ```bash
-image-tools video join first.mp4 --next second.webm \
-  --params '{"width":1280,"height":720,"fps":24}'
+image-tools video join first.mp4 --next second.webm --params '{"width":1280,"height":720,"fps":24}'
 ```
 
 ## Analyze a local clip
@@ -358,8 +383,7 @@ A larger value can reflect a desired edit as well as an artifact. Evaluate
 it alongside a known reference and the intended change.
 
 ```bash
-image-tools video analyze edited.mp4 --next reference.mp4 \
-  --params '{"all_frames":true,"compare_reference":true}'
+image-tools video analyze edited.mp4 --next reference.mp4 --params '{"all_frames":true,"compare_reference":true}'
 ```
 
 ## Read on-screen text
@@ -503,7 +527,8 @@ a dark garment closer to a light reference color. The default
 `preserve_shadows` keeps deeper shadows and highlights.
 
 Cutout and recolor retain source audio. All modes accept up to 96 frames at
-the selected rate and a canvas up to 720p by area.
+the selected rate and a canvas up to 720p by area. The decoder enforces the
+frame limit even when container metadata understates the duration.
 
 ```sh
 image-tools video segment boat.mp4 --params '{"fps":8,"mode":"cutout","background":"#07111c","points":[{"x":0.32,"y":0.60},{"x":0.495,"y":0.69,"negative":true}]}'
@@ -569,9 +594,7 @@ Set `IMAGE_TOOLS_VIDEO_APPEARANCE_PROFILE` to
 `{"model_id":"segformer-b2-clothes","minimum_iou":0.3,"appearance_method":"vace","appearance_generator_id":"wan21-vace-13b"}`.
 
 ```sh
-image-tools video appearance target.mp4 --reference reference.png \
-  --parts hair,upper-clothes --consent-affirmed --fps 8 \
-  --prompt 'Short side-parted auburn hair and an ivory ribbed knit sweater'
+image-tools video appearance target.mp4 --reference reference.png --parts hair,upper-clothes --consent-affirmed --fps 8 --prompt 'Short side-parted auburn hair and an ivory ribbed knit sweater'
 ```
 
 This profile accepts up to 25 processed frames. It runs the text encoder and
@@ -646,8 +669,36 @@ registry evaluates the LTX Community License and records the Gemma terms.
 image-tools video generate --params '{"prompt":"Steady side-on shot of a cyclist passing a brick wall from left to right","width":640,"height":384,"frames":49,"fps":24,"steps":8,"seed":56103}'
 ```
 
-Video jobs stage temporary media in private, attempt-named directories under the output reservation root. Normal completion removes the directory before settling its disk receipt. On Linux hosts where both machine and boot IDs are available, new jobs mark their scratch before staging media and, before the next video job reserves space, remove marked video scratch from a previous boot on the same machine. Current-boot, unmarked, malformed and other-machine directories are retained; same-boot crashes and legacy scratch require separate inspection. This recovery does not settle disk receipts and does not run until another video job starts. On platforms without those IDs, only normal-exit cleanup is automatic.
+## Temporary media and capacity
 
-When a modeled video sidecar receives a GPU lease, the granted byte budget travels with its device-bound execution context. Sidecars that use the shared Diffusers placement helper use this budget as a planning ceiling in addition to observed free VRAM; the native streamed video runtime independently validates its graph budget against its declared lease. Neither mechanism proves actual peak allocations stay within estimates. GPU validation and per-operation CPU fallback must be qualified on the target runtime.
+Video jobs stage temporary media in private, attempt-named directories under the output reservation root. Normal completion removes the directory before settling its disk receipt. On Linux hosts where both machine and boot IDs are available, new jobs mark their scratch before staging media and, before the next video job reserves space, remove marked video scratch from a previous boot on the same machine. Current-boot, unmarked, malformed and other-machine directories are retained. Same-boot crashes and legacy scratch require separate inspection. This recovery does not settle disk receipts and does not run until another video job starts. On platforms without those IDs, only normal-exit cleanup is automatic.
 
-For CPU-capable face/appearance and segmentation profiles, a GPU allocation error after admission can trigger one CPU retry. The worker and encoder must have stopped, partial output and frame scratch cleanup must be verified, and the GPU lease must be released before retrying under the existing CPU/RAM admission. Source review and consent are not repeated. GPU-required generation and VACE profiles do not take this fallback. The job reports `modeled_cpu_retry=gpu_out_of_memory`; live accelerator fault-injection remains necessary to qualify this path on a given platform.
+When a modeled video sidecar receives a GPU lease, the granted byte budget travels with its device-bound execution context. Sidecars that use the shared Diffusers placement helper use this budget as a planning ceiling in addition to observed free VRAM. The native streamed video runtime independently validates its graph budget against its declared lease. Neither mechanism proves actual peak allocations stay within estimates. GPU validation and per-operation CPU fallback must be qualified on the target runtime.
+
+For CPU-capable face/appearance and segmentation profiles, a GPU allocation error after admission can trigger one CPU retry. The worker and encoder must have stopped, partial output and frame scratch cleanup must be verified, and the GPU lease must be released before retrying under the existing CPU/RAM admission. Source review and consent are not repeated. GPU-required generation and VACE profiles do not take this fallback. The job reports `modeled_cpu_retry=gpu_out_of_memory`. Live accelerator fault-injection remains necessary to qualify this path on a given platform.
+
+## Record a local research run
+
+For local research runs, `scripts/record-video-experiment.py` writes a receipt
+and separate process logs in a new private directory below a chosen persistent
+root. It hashes declared inputs before launch and after execution, records an
+unfinished run, and hashes declared artifacts after a successful exit. Here is a local run with an explicit output path.
+
+```sh
+python3 scripts/record-video-experiment.py --root "$EXPERIMENT_ROOT" --input /path/to/input.mp4 \
+  --artifact result.mp4 -- ffmpeg -i /path/to/input.mp4 result.mp4
+```
+
+Choose a mounted, persistent root with enough reserved space. The recorder
+rejects the system temporary directory but cannot prove that another mount is
+persistent. It records command arguments, so do not put secrets in them. It
+does not reserve compute or disk, decode output, review content, or resume a
+sampler checkpoint. Use the normal capacity and safety controls and perform
+the quality checks appropriate to the experiment.
+
+`python3 scripts/record-video-experiment.py --inspect /path/to/receipt.json`
+classifies a receipt without modifying it. New receipts include the recorder's
+boot and process identity on supported Linux hosts. A previous-boot receipt is
+reported as interrupted. A recorder no longer observed on the current boot
+does not prove its child process stopped. Older receipts and platforms without
+a reliable identity are reported as unknown.

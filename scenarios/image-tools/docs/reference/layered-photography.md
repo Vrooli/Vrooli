@@ -278,9 +278,7 @@ or a pixel outside the ROI. Plane distances and offsets are in MoGe's estimated
 metric scale and do not establish physical measurements. For example:
 
 ```bash
-image-tools ai geometry device-on-table.png \
-  --support-roi '{"supportRoi":{"x":0,"y":0.868,"width":1,"height":0.132}}' \
-  --wait --out device-geometry.zip
+image-tools ai geometry device-on-table.png --support-roi '{"supportRoi":{"x":0,"y":0.868,"width":1,"height":0.132}}' --wait --out device-geometry.zip
 ```
 
 The known-camera analytic fixture validates focal/shift recovery and projection
@@ -300,9 +298,7 @@ distinct from heuristic `select segment`. Submit typed
 JobsService. The CLI exposes the same path:
 
 ```bash
-image-tools ai segment source.png --model mobilesam \
-  --selection '{"box":{"x":0.06,"y":0.02,"width":0.8,"height":0.96}}' \
-  --wait --out device-mask.png
+image-tools ai segment source.png --model mobilesam --selection '{"box":{"x":0.06,"y":0.02,"width":0.8,"height":0.96}}' --wait --out device-mask.png
 ```
 
 Prompts use normalized source-image coordinates. `points` supports positive and
@@ -512,10 +508,8 @@ outputs alone would not deliver its full geometry contract. See
    background color is permitted but does not prove reconstructed scenery.
 
 ```bash
-image-tools ops composite source.png --params-file view.json \
-  --plate filled-room.png --plate foreground.png --out view.png
-image-tools ops parallax source.png --params-file movement.json \
-  --plate filled-room.png --plate foreground.png --operation-id my-parallax-v1 --out movement.zip
+image-tools ops composite source.png --params-file view.json --plate filled-room.png --plate foreground.png --out view.png
+image-tools ops parallax source.png --params-file movement.json --plate filled-room.png --plate foreground.png --operation-id my-parallax-v1 --out movement.zip
 ```
 
 ```json

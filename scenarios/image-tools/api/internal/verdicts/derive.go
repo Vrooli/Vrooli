@@ -107,7 +107,7 @@ func Derive(claims []Claim, sig Signals, p Policy) Verdict {
 
 	ratings := sig.Ratings
 	if ratings.Count > 0 {
-		summary := fmt.Sprintf("operator rated %.1f of 5 over %d output(s)", ratings.Mean, ratings.Count)
+		summary := fmt.Sprintf("outputs rated %.1f of 5 over %d output(s)", ratings.Mean, ratings.Count)
 		if ratings.Count >= p.MinRatings && v.Grade != Broken {
 			switch {
 			case ratings.Mean <= p.DropMean:

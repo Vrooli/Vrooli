@@ -13,7 +13,7 @@ import (
 // brightness → contrast → gamma → saturation → hue. Each is a no-op at its
 // identity value (0 for percent deltas, 0 for gamma meaning "unchanged", 0 for
 // hue degrees).
-func Adjust(img image.Image, p *Params) (image.Image, error) {
+func Adjust(img image.Image, p *Settings) (image.Image, error) {
 	out := imaging.Clone(img)
 	if p.Brightness != 0 {
 		out = imaging.AdjustBrightness(out, p.Brightness)
@@ -35,7 +35,7 @@ func Adjust(img image.Image, p *Params) (image.Image, error) {
 
 // Filter applies a single named effect: grayscale, sepia, invert, blur, or
 // sharpen. blur/sharpen use p.Amount as the gaussian sigma (default 1.0).
-func Filter(img image.Image, p *Params) (image.Image, error) {
+func Filter(img image.Image, p *Settings) (image.Image, error) {
 	switch p.Filter {
 	case "grayscale", "greyscale":
 		return imaging.Grayscale(img), nil

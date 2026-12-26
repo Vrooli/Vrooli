@@ -1,22 +1,9 @@
 package ai
 
-import "strings"
-
-// colourGuardOps are the image-producing operations whose prompt can silently
-// turn monochrome. A fine-art photograph prompt with a "medium format film look"
-// produced a black-and-white generation (mean saturation 0.13) while the same
-// seed and model with ", colour photograph, not monochrome" produced colour
-// (0.27). The guard is a wording default, not a model setting; it is recorded on
-// the job so it is never hidden.
-var colourGuardOps = map[string]bool{
-	"text_to_image":      true,
-	"image_to_image":     true,
-	"inpaint":            true,
-	"outpaint":           true,
-	"background_replace": true,
-	"garment_replace":    true,
-	"edit_instruct":      true,
-}
+import (
+	"image-tools/internal/capability"
+	"strings"
+)
 
 const colourGuardPrompt = ", colour photograph, not monochrome"
 
@@ -25,7 +12,7 @@ const colourGuardPrompt = ", colour photograph, not monochrome"
 // (black and white, sepia, noir) or an illustration/anime/sketch prompt is left
 // exactly as written. The effective prompt is the caller's with the suffix.
 func colourPromptParams(op string, params map[string]string) (map[string]string, map[string]string) {
-	if !colourGuardOps[op] {
+	if m, ok := capability.Get(op); !ok || !m.ColourGuard {
 		return params, nil
 	}
 	prompt := strings.TrimSpace(params["prompt"])

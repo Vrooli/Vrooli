@@ -8,7 +8,7 @@
     "Policy: licenses gate only monetized, hosted and redistributed use; the shared rights evaluator (ai-provider-go/policy) applies them from each row's rights record. blocklist[] entries are either gate=license (gated_uses lists the refused uses; a seeded row with that id must carry rights that keep those uses refused) or gate=exclusion (exclusion_kind safety | technical | hardware_fit; never seeded).",
     "Sizes and VRAM are APPROXIMATE (size_mb_approx, min_vram_gb) from public sources; verify at ingest.",
     "New weight entries start with no checksum; after an acquired artifact is independently verified, pin its digest. Do NOT fabricate hashes.",
-    "Library-backed ops (Tesseract, goimagehash, gozxing, OpenCV) have no downloadable weights; checksum.status = 'n/a-library'."
+    "Library-backed ops (Tesseract, goimagehash, OpenCV) have no downloadable weights; checksum.status = 'n/a-library'."
   ],
   "checksum_policy": "On first download of a model artifact, compute sha256, store it as source.checksum.value, and flip source.checksum.status to 'pinned'. Subsequent downloads must match the pinned hash or fail. Until then status is 'unverified-capture-on-download'.",
   "field_reference": {
@@ -24,7 +24,7 @@
     "hardware": "cpu_capable, gpu_required, min_vram_gb, min_ram_gb, os_arch, speed_note",
     "runtime": "diffusers rows: family, pipeline_class, dtype, variant, min_runtime. Gateway-served vision rows (backend gateway-vision, or openrouter with a vision op): gateway_role names the AI Gateway role the model runs through (the gateway policy maps it to a concrete model); an object_detection row also sets box_order (xyxy or yxyx) and box_scale (the grid the model writes boxes on: 1000 for 0..1000, 0 for pixels)",
     "io": "supported/native input-output dimensions and constraints",
-    "capability_labels": "nsfw_capable, license, commercial_use(yes|no|conditional), commercial_use_notes, base_model_lineage, known_risks",
+    "capability_labels": "nsfw_capable, license, commercial_use_notes, base_model_lineage, known_risks",
     "source": "download_url, source_repo, docs_url, update_source, checksum{algo,value,status}",
     "enabled": "whether seeded enabled by default (a row seeded disabled must carry \"disabled\")",
     "disabled": "required on every enabled=false row, forbidden on enabled rows: {kind: runtime|needs_install|hardware|superseded|candidate, reason: one line}. Licensing is never a kind: it gates monetized, hosted or redistributed use through the rights record, not normal local use. Verdicts show the reason"
@@ -59,7 +59,6 @@
       "capability_labels": {
         "nsfw_capable": true,
         "license": "LTX-2 Community License Agreement and Gemma Terms of Use",
-        "commercial_use": "conditional",
         "commercial_use_notes": "LTX requires a paid license at USD 10 million in annual revenue across the operator group. The Gemma text encoder carries separate use and redistribution terms.",
         "base_model_lineage": "Lightricks/LTX-2.3 via pinned Unsloth GGUF conversion.",
         "known_risks": "Generated audio and video can diverge from the prompt. Local qualified profile covers short Vulkan clips."
@@ -207,7 +206,6 @@
       "capability_labels": {
         "nsfw_capable": true,
         "license": "Apache-2.0",
-        "commercial_use": "yes",
         "base_model_lineage": "Wan-AI/Wan2.1-T2V-1.3B via off-grid-ai Stable Diffusion.cpp GGUF conversion"
       },
       "source": {
@@ -279,7 +277,6 @@
         "nsfw_capable": true,
         "explicit_use_only": true,
         "license": "Apache-2.0",
-        "commercial_use": "conditional",
         "commercial_use_notes": "Conversion and companion license lineage require verification before hosted or commercial use.",
         "base_model_lineage": "Wan-AI/Wan2.2-TI2V-5B via QuantStack GGUF conversion"
       },
@@ -340,7 +337,6 @@
       "capability_labels": {
         "nsfw_capable": true,
         "license": "Apache-2.0",
-        "commercial_use": "yes",
         "base_model_lineage": "Wan-AI/Wan2.1-T2V-1.3B via off-grid-ai Stable Diffusion.cpp GGUF conversion"
       },
       "source": {
@@ -423,7 +419,6 @@
         "nsfw_capable": true,
         "explicit_use_only": true,
         "license": "Apache-2.0",
-        "commercial_use": "yes",
         "base_model_lineage": "Wan-AI/Wan2.1-VACE-1.3B-diffusers"
       },
       "source": {
@@ -547,7 +542,6 @@
       "capability_labels": {
         "nsfw_capable": true,
         "license": "CreativeML OpenRAIL-M",
-        "commercial_use": "yes",
         "commercial_use_notes": "No revenue cap. OpenRAIL use-based restrictions apply: ship a license copy and propagate restrictions to end users.",
         "base_model_lineage": "Stable Diffusion 1.5 (RunwayML/CompVis, LAION-trained)",
         "known_risks": "Can generate NSFW; inherent copyright/likeness risk from LAION training data; finetunes are tagged 'license: other' \u2014 verify each."
@@ -653,7 +647,6 @@
       "capability_labels": {
         "nsfw_capable": true,
         "license": "CreativeML OpenRAIL-M",
-        "commercial_use": "yes",
         "commercial_use_notes": "No revenue cap. OpenRAIL use-based restrictions apply (same posture as sd-1.5): ship a license copy and propagate restrictions.",
         "base_model_lineage": "InstructPix2Pix (Brooks et al.) fine-tuned from Stable Diffusion 1.5",
         "known_risks": "Can generate NSFW; LAION-derived copyright/likeness risk; instruction edits of real people carry the deployment-gate consent weight (SECURITY.md)."
@@ -732,7 +725,6 @@
       "capability_labels": {
         "nsfw_capable": true,
         "license": "Apache-2.0",
-        "commercial_use": "yes",
         "commercial_use_notes": "Apache-2.0 weights \u2014 clean commercial use, no revenue cap.",
         "base_model_lineage": "Qwen-Image-Edit-2509 (Alibaba Qwen team; Sept 2025 iteration of Qwen-Image-Edit)",
         "known_risks": "Can generate NSFW; powerful identity-altering edits carry the deployment-gate consent weight (SECURITY.md)."
@@ -831,7 +823,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "Apache-2.0",
-        "commercial_use": "yes",
         "commercial_use_notes": "ONLY the FLUX.2 [klein] 4B weights are Apache-2.0 (clean commercial use). The FLUX.2 [klein] 9B and FLUX.2 [dev] weights are FLUX.2 Non-Commercial \u2014 do NOT substitute them. Heavy GPU tier: opt-in (disabled) until the operator confirms the hardware fit.",
         "base_model_lineage": "FLUX.2 [klein] 4B (Black Forest Labs, size-distilled; released 2026-01-15)",
         "known_risks": "Sibling 9B/dev weights are a non-commercial trap \u2014 verify the exact repo at ingest; brand-new architecture needs current diffusers; NSFW unlikely but not guaranteed-safe. size_mb_approx is approximate (VLM text encoder adds to disk/VRAM) \u2014 verify at ingest."
@@ -958,7 +949,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "FLUX Non-Commercial License v2.1",
-        "commercial_use": "no",
         "commercial_use_notes": "FLUX Non-Commercial License v2.1: weights and derivatives are for Non-Commercial Purposes only; use for revenue-generating activity, in direct interactions with end users, or to train other models for commercial use is not permitted without a BFL commercial license (https://bfl.ai/licensing). Operator stance 2026-11-21: normal local use ignores the license class; monetized, hosted-for-others and redistributed use stay refused by the rights owner. Outputs are not Derivatives and may be used for any purpose, subject to the Content Filters / AI-disclosure terms.",
         "base_model_lineage": "FLUX.2 [klein] 9B distilled (Black Forest Labs; Qwen3-8B text encoder)",
         "known_risks": "Non-commercial license (see commercial_use_notes); the license requires content filtering or output review and AI-generated-content disclosure where law requires; installed from an unmodified, ungated Hub mirror (the official repo needs a license-accepting token); ~35GB disk and ~20GB host RAM per staged component."
@@ -1095,7 +1085,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "FLUX.1 [dev] Non-Commercial License v1.1.1",
-        "commercial_use": "no",
         "commercial_use_notes": "FLUX.1 [dev] Non-Commercial License: weights and derivatives are for non-commercial purposes only; a commercial license from Black Forest Labs is required for commercial use. Operator stance 2026-11-21: normal local use ignores the license class; monetized, hosted-for-others and redistributed use stay refused by the rights owner. Outputs may be used commercially under the license's output terms, subject to its filter and notice conditions.",
         "base_model_lineage": "FLUX.1 [dev] -> FLUX.1 Kontext [dev] (Black Forest Labs, June 2025)",
         "known_risks": "Non-commercial license (see commercial_use_notes); installed from an unmodified, ungated Hub mirror (the official repo needs a license-accepting token); ~34GB disk and ~26GB host RAM for the staged transformer; 28-step sampling is much slower than the 4-step klein models on a shared 16GB GPU."
@@ -1246,7 +1235,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "Apache-2.0",
-        "commercial_use": "yes",
         "commercial_use_notes": "Apache-2.0 weights \u2014 clean commercial use. Heavy GPU tier: opt-in (disabled) until the operator confirms the hardware fit.",
         "base_model_lineage": "LongCat-Image-Edit-Turbo (Meituan LongCat; distilled from LongCat-Image-Edit, released 2026-02-03)",
         "known_risks": "On-disk size + param count not published upstream \u2014 VERIFY size_mb_approx / min_vram at ingest; brand-new architecture needs current diffusers."
@@ -1328,7 +1316,6 @@
       "capability_labels": {
         "nsfw_capable": true,
         "license": "OpenRAIL++-M",
-        "commercial_use": "yes",
         "commercial_use_notes": "No revenue cap. Best license/quality/portability balance for the GPU tier.",
         "base_model_lineage": "Stable Diffusion XL 1.0 (Stability AI)",
         "known_risks": "Can generate NSFW; OpenRAIL use-restrictions; LAION-derived copyright/likeness risk."
@@ -1410,7 +1397,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "Apache-2.0",
-        "commercial_use": "yes",
         "commercial_use_notes": "Fully free, no cap, no use-restrictions \u2014 the cleanest generative license available.",
         "base_model_lineage": "FLUX.1 schnell (Black Forest Labs, distilled)",
         "known_risks": "Distilled/timestep-guided; fewer steps. NSFW unlikely but not guaranteed-safe."
@@ -1488,7 +1474,6 @@
         "explicit_use_only": true,
         "nsfw_capable": true,
         "license": "Apache-2.0",
-        "commercial_use": "conditional",
         "commercial_use_notes": "All three source cards declare Apache-2.0. Review the pinned conversions and their source terms before commercial, hosted or redistributed use.",
         "base_model_lineage": "Tongyi-MAI Z-Image-Turbo"
       },
@@ -1588,7 +1573,6 @@
       "capability_labels": {
         "nsfw_capable": true,
         "license": "CreativeML OpenRAIL-M",
-        "commercial_use": "yes",
         "commercial_use_notes": "No revenue cap; OpenRAIL restrictions apply.",
         "base_model_lineage": "SD 1.5 inpainting (use stable-diffusion-v1-5 mirror; runwayml repo was deleted in 2024)",
         "known_risks": "Can generate NSFW. stable-diffusion.cpp issue #1309 (Mar 2026): dedicated-inpaint checkpoints can misbehave on some builds \u2014 pin a known-good build or use diffusers where reliability matters."
@@ -1665,7 +1649,6 @@
       "capability_labels": {
         "nsfw_capable": true,
         "license": "OpenRAIL++-M",
-        "commercial_use": "yes",
         "commercial_use_notes": "No revenue cap.",
         "base_model_lineage": "SDXL 1.0 inpainting (diffusers)",
         "known_risks": "Can generate NSFW; GPU-only in practice."
@@ -1765,7 +1748,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "MIT",
-        "commercial_use": "yes",
         "commercial_use_notes": "Upstream author states all released weights are under MIT and added LICENSE-WEIGHTS. The author did not assess whether the training-teacher terms affect that grant; see upstream issue #25. Catalog records the author's explicit grant, not an independent rights-chain opinion.",
         "base_model_lineage": "Picsart AI Research MI-GAN",
         "known_risks": "Weak on faces/text regions (general inpainting limitation)."
@@ -1844,7 +1826,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "Apache-2.0 for repository code; pretrained-weight grant unverified",
-        "commercial_use": "conditional",
         "commercial_use_notes": "The upstream advimman/lama repository has open unanswered requests about whether the separately distributed pretrained Big-LaMa weights are covered by Apache-2.0. Third-party ONNX mirror metadata is not authoritative for the original weights. https://github.com/advimman/lama/issues/366 and https://github.com/advimman/lama/issues/368. Enabled 2026-11-21 under the operator stance that normal local use ignores the license class; monetized, hosted-for-others and redistributed use stay refused until the upstream weight grant is explicit.",
         "base_model_lineage": "LaMa / Big-LaMa (Samsung AI / advimman)",
         "known_risks": "Weak on faces/text regions."
@@ -1917,7 +1898,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "Apache-2.0 for repository code; pretrained-weight grant unverified",
-        "commercial_use": "conditional",
         "commercial_use_notes": "The upstream advimman/lama repository has open unanswered requests about whether the separately distributed pretrained Big-LaMa weights are covered by Apache-2.0. Third-party ONNX and safetensors mirror metadata is not authoritative for the original weights. Verify the upstream weight grant before any monetized, hosted or redistributed use; normal local use is allowed: https://github.com/advimman/lama/issues/366 and https://github.com/advimman/lama/issues/368.",
         "base_model_lineage": "LaMa / Big-LaMa (Samsung AI / advimman)",
         "known_risks": "1024 fixed-shape export is experimental; hidden-background reconstruction requires visual review."
@@ -2014,7 +1994,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "Apache-2.0",
-        "commercial_use": "yes",
         "commercial_use_notes": "V1 only. Do NOT use IC-Light V2 (non-commercial).",
         "base_model_lineage": "IC-Light V1 (lllyasviel), SD1.5 base",
         "known_risks": "GPU-only; V2 weights are a non-commercial trap."
@@ -2093,7 +2072,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "BSD-3-Clause (repository code); pretrained-weight grant unverified",
-        "commercial_use": "conditional",
         "commercial_use_notes": "The upstream repository license covers code, but does not state terms for the pretrained weights. Its model-zoo page lists the official weights, while issue #1016 asks whether realesr-general-x4v3 weights permit commercial use and whether training-data restrictions apply; no maintainer response is present. Enabled for local use under the operator's licensing rule (best quality for normal use); monetized, hosted or redistributed use stays gated until the weight grant is explicit: https://github.com/xinntao/Real-ESRGAN/issues/1016.",
         "base_model_lineage": "Real-ESRGAN (Tencent ARC / xinntao)",
         "known_risks": "Beware community model zoo: most popular ESRGAN .pth are non-commercial despite 'mit' mislabels."
@@ -2176,7 +2154,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "MIT for repository code; pretrained-weight grant unverified",
-        "commercial_use": "conditional",
         "commercial_use_notes": "Official source and ncnn wrapper repositories use MIT for code, but neither reviewed source establishes terms for the pretrained weight files. The seed has no exact release archive or pinned weight inventory. Verify that an upstream grant covers the chosen artifacts before any monetized, hosted or redistributed use.",
         "base_model_lineage": "Real-CUGAN (bilibili AI Lab)",
         "known_risks": "Anime/illustration domain; underperforms on natural photos."
@@ -2247,7 +2224,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "Apache-2.0 (repository code); pretrained-weight grant and training-data terms unverified",
-        "commercial_use": "conditional",
         "commercial_use_notes": "The official repository states Apache-2.0 for the project and links separate pretrained weights, but does not state a model-weight grant in the reviewed README. Its listed classical SR training data includes DIV2K, whose dataset card says academic-research-only and that image copyrights remain with original owners. This does not establish the weight license; clarify the exact weight and training-data rights before any monetized, hosted or redistributed use. https://github.com/JingyunLiang/SwinIR https://huggingface.co/datasets/eugenesiow/Div2k",
         "base_model_lineage": "SwinIR (ETH Zurich)",
         "known_risks": "PyTorch-only; no first-party ONNX/ncnn; GPU-bound."
@@ -2320,7 +2296,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "BSD-3-Clause (DnCNN) / MIT (KAIR)",
-        "commercial_use": "yes",
         "commercial_use_notes": "Permissive.",
         "base_model_lineage": "DnCNN (cszn)",
         "known_risks": "Less effective on blind/real noise than SCUNet."
@@ -2399,7 +2374,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "Apache-2.0 (upstream SCUNet code and weights per the cszn/SCUNet repository; the ONNX is a third-party re-export)",
-        "commercial_use": "conditional",
         "commercial_use_notes": "Upstream SCUNet is Apache-2.0 but this ONNX is a third-party re-export (Heliosoph/scunet-onnx, torch.onnx.export per checkpoint) whose weight lineage is not independently pinned, so rights stay unverified. Normal local use is allowed (operator stance 2026-11-21); monetized, hosted and redistributed use stay refused until the artifact is verified.",
         "base_model_lineage": "SCUNet color_real_psnr (cszn / Kai Zhang et al., 2022) -> ONNX export by Heliosoph at 6d11417e",
         "known_risks": "CPU is slow for large images (Swin blocks); a third-party ONNX conversion."
@@ -2482,7 +2456,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "MIT",
-        "commercial_use": "yes",
         "commercial_use_notes": "Verified MIT (+ Apache for BasicSR). Pin repo state in a NOTICE file.",
         "base_model_lineage": "NAFNet (Megvii)",
         "known_risks": "Reputation lag (often wrongly called non-commercial)."
@@ -2558,7 +2531,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "MIT",
-        "commercial_use": "yes",
         "commercial_use_notes": "Current LICENSE.md is MIT (verified).",
         "base_model_lineage": "Restormer (swz30)",
         "known_risks": "Heaviest CPU cost in this group."
@@ -2634,7 +2606,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "Apache-2.0",
-        "commercial_use": "yes",
         "commercial_use_notes": "Upstream DDColor code and piddnad/ddcolor_paper_tiny weights are Apache-2.0 per their cards; this artifact is a third-party ONNX conversion whose license and weight lineage are not independently pinned, so rights stay unverified: normal local use is allowed (operator stance 2026-11-21), monetized, hosted and redistributed use stay refused until verified.",
         "base_model_lineage": "DDColor paper-tiny (DAMO Academy / piddnad) -> ONNX fp16 conversion by ipsilondev at 25624f3d",
         "known_risks": "None notable."
@@ -2712,7 +2683,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "Apache-2.0",
-        "commercial_use": "yes",
         "commercial_use_notes": "Upstream DDColor code and weights are Apache-2.0 per their cards; this artifact is a third-party ONNX export (mindhash/ddcolor, Apache-2.0 card) whose weight lineage is not independently pinned, so rights stay unverified: normal local use is allowed (operator stance 2026-11-21), monetized, hosted and redistributed use stay refused until verified.",
         "base_model_lineage": "DDColor large (DAMO Academy / piddnad) -> ONNX fp32 export by mindhash at 0ba15e89",
         "known_risks": "None notable."
@@ -2791,7 +2761,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "Apache-2.0",
-        "commercial_use": "conditional",
         "commercial_use_notes": "The repository code is Apache-2.0, but its README says the released model was trained on FFHQ, whose image licenses include CC-BY-NC and whose dataset is CC-BY-NC-SA 4.0. No reviewed source explicitly grants commercial use for this checkpoint. Operator stance 2026-11-21: normal local use ignores the license class; monetized, hosted-for-others and redistributed use stay refused by the shared rights evaluator until an explicit weight/provenance grant exists: https://github.com/wzhouxiff/RestoreFormerPlusPlus https://github.com/NVlabs/ffhq-dataset",
         "base_model_lineage": "RestoreFormer++ (wzhouxiff)",
         "known_risks": "Unresolved checkpoint/training-data commercial rights. Chosen as the face_restore default on 2026-11-21 real-photo comparisons over CodeFormer: it kept wrinkles, eye shape and expression (identity) where CodeFormer smoothed them; it leaves slightly more texture/noise."
@@ -2895,7 +2864,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "S-Lab License 1.0",
-        "commercial_use": "no",
         "commercial_use_notes": "S-Lab License 1.0 permits non-commercial use only; commercial use needs permission from the authors. Operator stance 2026-11-21: normal local use ignores the license class; monetized, hosted-for-others and redistributed use stay refused by the shared rights evaluator.",
         "base_model_lineage": "CodeFormer (sczhou, NTU S-Lab), VQGAN codebook + transformer",
         "known_risks": "Non-commercial weights. On 2026-11-21 real-photo comparisons it smoothed age lines and changed eye shape more than RestoreFormer++ (weaker identity preservation); on monochrome photos it invents iris and lip colour unless the luminance-only paste-back is applied (the sidecar does this)."
@@ -3001,7 +2969,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "MIT",
-        "commercial_use": "yes",
         "commercial_use_notes": "Code + pretrained weights MIT (verified). README 'academic only' line is non-binding intent, not a license clause. Weight provenance is cleaner than GFPGAN (own FFHQ face model + dlib, no StyleGAN2 weights).",
         "base_model_lineage": "Microsoft Research",
         "known_risks": "Unmaintained; heavy; no ONNX; slow CPU."
@@ -3073,7 +3040,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "Apache-2.0",
-        "commercial_use": "yes",
         "commercial_use_notes": "rembg lib is MIT; model is Apache. Do NOT enable rembg's bria-rmbg (RMBG-1.4/2.0) entry \u2014 those are CC-BY-NC.",
         "base_model_lineage": "IS-Net / DIS (xuebinqin)",
         "known_risks": "rembg model zoo also contains the non-commercial RMBG models \u2014 block them explicitly."
@@ -3147,7 +3113,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "Apache-2.0",
-        "commercial_use": "yes",
         "commercial_use_notes": "Permissive.",
         "base_model_lineage": "U^2-Net (xuebinqin)",
         "known_risks": "Lower edge/hair quality vs isnet/birefnet."
@@ -3248,7 +3213,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "MIT",
-        "commercial_use": "yes",
         "commercial_use_notes": "Permissive (verified). The commercial-safe alternative to bria RMBG.",
         "base_model_lineage": "BiRefNet (ZhengPeng7)",
         "known_risks": "Full model is GPU-heavy on CPU; prefer lite variant on CPU."
@@ -3324,7 +3288,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "Apache-2.0",
-        "commercial_use": "yes",
         "commercial_use_notes": "Permissive. (Avoid FastSAM \u2014 AGPL via Ultralytics.)",
         "base_model_lineage": "MobileSAM (ChaoningZhang), distilled from SAM",
         "known_risks": "Lower mask quality than full SAM2/HQ-SAM."
@@ -3403,7 +3366,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "Apache-2.0",
-        "commercial_use": "yes",
         "commercial_use_notes": "SAM 2.1 code and checkpoints are Apache-2.0 per Meta's upstream README.",
         "base_model_lineage": "Segment Anything 2.1 Hiera Tiny (Meta)",
         "known_risks": "Segmentation boundaries vary with image content and prompt placement; thin structures require fixture-specific review."
@@ -3488,7 +3450,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "Apache-2.0",
-        "commercial_use": "yes",
         "commercial_use_notes": "SAM 2.1 code and checkpoints are Apache-2.0 per Meta's upstream README.",
         "base_model_lineage": "Segment Anything 2.1 Hiera Base+ (Meta)",
         "known_risks": "Larger and slower than Hiera Tiny. Boundary quality must be compared on the same prompt/image before promotion."
@@ -3571,7 +3532,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "Apache-2.0",
-        "commercial_use": "yes",
         "commercial_use_notes": "Verified Apache-2.0 (SAM2 is NOT non-commercial, unlike some Meta releases).",
         "base_model_lineage": "Segment Anything 2.1 (Meta)",
         "known_risks": "Large size is GPU-bound."
@@ -3643,7 +3603,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "Apache-2.0",
-        "commercial_use": "yes",
         "commercial_use_notes": "Grounding DINO (IDEA-Research) and SAM 2.1 (Meta) weights are Apache-2.0.",
         "base_model_lineage": "Grounding DINO base + Segment Anything 2.1 Hiera Base+",
         "known_risks": "Open-vocabulary boxes can pick the wrong instance or a group for ambiguous phrases: a garment worn under another (\"top\" under a jacket) returns the whole torso; use a SegFormer parser for it. Thin structures need review."
@@ -3767,8 +3726,7 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "other (model card)",
-        "commercial_use": "conditional",
-        "commercial_use_notes": "Model card declares licence 'other'; trained on a research-use parsing dataset. Normal local use only; monetized or hosted use stays refused until the terms are verified.",
+        "commercial_use_notes": "Research-only backbone. Do not offer monetized or hosted processing without a verified grant.",
         "base_model_lineage": "SegFormer (NVIDIA mit-b*) fine-tuned for human/clothes parsing",
         "known_risks": "Closed label set; classes it was not trained on cannot be selected."
       },
@@ -3853,8 +3811,7 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "other (model card)",
-        "commercial_use": "conditional",
-        "commercial_use_notes": "Model card declares licence 'other'; trained on a research-use parsing dataset. Normal local use only; monetized or hosted use stays refused until the terms are verified.",
+        "commercial_use_notes": "Research-only backbone. Do not offer monetized or hosted processing without a verified grant.",
         "base_model_lineage": "SegFormer (NVIDIA mit-b*) fine-tuned for human/clothes parsing",
         "known_risks": "Closed label set; classes it was not trained on cannot be selected."
       },
@@ -3939,7 +3896,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "Apache-2.0",
-        "commercial_use": "yes",
         "commercial_use_notes": "Permissive.",
         "base_model_lineage": "HQ-SAM (SysCV)",
         "known_risks": "None notable."
@@ -4005,7 +3961,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "MIT",
-        "commercial_use": "yes",
         "commercial_use_notes": "The stabilityai/TripoSR checkpoint repository declares MIT; source code is separately pinned to the VAST-AI-Research/TripoSR MIT repository.",
         "base_model_lineage": "TripoSR single-image reconstruction model",
         "known_risks": "One view cannot establish occluded surfaces or physical scale; generated hidden faces, shape, color and dimensions are model estimates. Review the exported mesh before use."
@@ -4088,9 +4043,8 @@
       },
       "capability_labels": {
         "nsfw_capable": false,
-        "license": "MIT",
-        "commercial_use": "yes",
-        "commercial_use_notes": "MoGe-2 ViT-S checkpoint is MIT; MoGe source code is MIT. MoGe's DINOv2 backbone code is Apache-2.0.",
+        "license": "CC BY-NC-SA 4.0 (current card, installed revision unverified)",
+        "commercial_use_notes": "The upstream card now lists CC BY-NC-SA 4.0 for weights. The older copy lacks a pinned grant. Keep paid use off pending verification.",
         "base_model_lineage": "MoGe-2 ViT-S normal head; DINOv2 ViT-S/14 backbone",
         "known_risks": "Monocular camera, geometry and metric scale are estimates. They are not measured calibration or ground truth."
       },
@@ -4118,7 +4072,7 @@
         "artifact_id": "moge-2-vits-normal",
         "revision": "",
         "sha256": "24eacb5dc7a2c54c7bc98f7de085ffbed79ad006ea5b664c2c2cdc02ff3a52f0",
-        "license_id": "MIT",
+        "license_id": "CC BY-NC-SA 4.0 (current card, installed revision unverified)",
         "classification": "unknown",
         "unverified_reason": "exact_license_source_revision_and_weight_digest_not_verified",
         "review_triggers": [
@@ -4162,7 +4116,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "Apache-2.0",
-        "commercial_use": "yes",
         "commercial_use_notes": "Only the Small (vits) checkpoint is Apache-2.0; Base/Large/Giant are CC-BY-NC-4.0. Small stays the license-clean depth model for monetized, hosted or redistributed use.",
         "base_model_lineage": "Depth Anything V2 (TikTok/HKU)",
         "known_risks": "Per-size license split: the depth_map default is now depth-anything-v2-large (CC-BY-NC-4.0, normal use only); select this row for any monetized use."
@@ -4240,7 +4193,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "CC-BY-NC-4.0",
-        "commercial_use": "no",
         "commercial_use_notes": "Depth Anything V2 Base/Large/Giant weights are CC-BY-NC-4.0 (only Small is Apache-2.0). Operator stance 2026-11-21: normal local use ignores the license class; monetized, hosted-for-others and redistributed use stay refused by the shared rights evaluator. For a monetized large tier use depth-anything-v1-large (Apache-2.0) or depth-anything-v2-small.",
         "base_model_lineage": "Depth Anything V2 (TikTok/HKU), ViT-L encoder",
         "known_risks": "Non-commercial weights (see commercial_use_notes); 13x the Small model's size and ~7x its GPU latency."
@@ -4339,7 +4291,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "Apache-2.0",
-        "commercial_use": "yes",
         "commercial_use_notes": "V1 is Apache-2.0 at all sizes, so it is the large tier for monetized, hosted or redistributed use; V2 Large is CC-BY-NC-4.0 and serves normal use only.",
         "base_model_lineage": "Depth Anything V1 (TikTok/HKU)",
         "known_risks": "Behind V2 Large in quality; license-clean at large size."
@@ -4427,7 +4378,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "n/a (own code)",
-        "commercial_use": "yes",
         "commercial_use_notes": "Inherits the depth model's license (use depth-anything-v2-small -> Apache).",
         "base_model_lineage": "n/a",
         "known_risks": "Not a learned normal estimator; lower fidelity than Marigold-Normals."
@@ -4488,7 +4438,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "Apache-2.0",
-        "commercial_use": "conditional",
         "commercial_use_notes": "VERIFY the exact weight card at bundle time \u2014 prs-eth has migrated cards between RAIL++-M and Apache-2.0. Avoid DSINE (custom non-commercial).",
         "base_model_lineage": "Marigold (prs-eth / ETH Zurich), SD2 base",
         "known_risks": "No ONNX; GPU-only; confirm weight license string before shipping."
@@ -4563,7 +4512,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "Apache-2.0 (Tesseract) / MIT (gosseract)",
-        "commercial_use": "yes",
         "commercial_use_notes": "Permissive. Uses the governed tesseract host tool and English language data.",
         "base_model_lineage": "Tesseract OCR (Google)",
         "known_risks": "Lower accuracy than PaddleOCR on complex layouts."
@@ -4639,7 +4587,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "Apache-2.0",
-        "commercial_use": "yes",
         "commercial_use_notes": "Permissive.",
         "base_model_lineage": "PaddleOCR (Baidu)",
         "known_risks": "Default backend is Python/Paddle; use ONNX export for Go-native."
@@ -4744,7 +4691,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "Apache-2.0",
-        "commercial_use": "yes",
         "commercial_use_notes": "Permissive.",
         "base_model_lineage": "ViT-base fine-tune (AdamCodd)",
         "known_risks": "Over-blocks skin/cleavage (expose threshold); weaker on AI-generated images."
@@ -4819,7 +4765,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "Apache-2.0",
-        "commercial_use": "yes",
         "commercial_use_notes": "Permissive.",
         "base_model_lineage": "ViT-base fine-tune (Falconsai), ONNX export by onnx-community",
         "known_risks": "Over-blocks some clothed skin or cleavage; weaker on synthetic images. Qualify on a diverse SFW/NSFW set before trusting its threshold."
@@ -4893,7 +4838,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "Apache-2.0",
-        "commercial_use": "yes",
         "commercial_use_notes": "Permissive.",
         "base_model_lineage": "moondream2 (vikhyatk)",
         "known_risks": "None notable."
@@ -4993,7 +4937,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "Apache-2.0",
-        "commercial_use": "yes",
         "commercial_use_notes": "Permissive.",
         "base_model_lineage": "SmolVLM (HuggingFaceTB)",
         "known_risks": "Comparative caption quality requires paired evaluation."
@@ -5098,7 +5041,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "MIT",
-        "commercial_use": "yes",
         "commercial_use_notes": "Permissive (verified).",
         "base_model_lineage": "Florence-2 large (Microsoft), community Transformers port by florence-community",
         "known_risks": "Loads through the community Transformers port (no remote code); a prompt does not steer it."
@@ -5243,7 +5185,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "Apache-2.0",
-        "commercial_use": "yes",
         "commercial_use_notes": "Permissive. CRITICAL: do NOT use Ultralytics YOLOv8/v11 (AGPL-3.0) or YOLO-NAS (Deci non-commercial weights).",
         "base_model_lineage": "YOLOX (Megvii)",
         "known_risks": "Lower accuracy than the newest (AGPL/NC) detectors \u2014 acceptable tradeoff for license cleanliness."
@@ -5315,7 +5256,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "Apache-2.0",
-        "commercial_use": "yes",
         "commercial_use_notes": "Permissive.",
         "base_model_lineage": "NanoDet (RangiLyu)",
         "known_risks": "Accuracy below YOLOX-Tiny."
@@ -5384,7 +5324,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "Apache-2.0",
-        "commercial_use": "yes",
         "commercial_use_notes": "Official repo is Apache. D-FINE (Apache) is a strong 2024/25 alternative.",
         "base_model_lineage": "RT-DETR (Baidu / lyuwenyu)",
         "known_risks": "Ultralytics' RT-DETR wrapper is AGPL \u2014 use the official repo."
@@ -5451,7 +5390,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "Apache-2.0",
-        "commercial_use": "yes",
         "commercial_use_notes": "Permissive.",
         "base_model_lineage": "WD14 tagger (SmilingWolf)",
         "known_risks": "Booru tag vocabulary; weaker on natural photos."
@@ -5520,7 +5458,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "Apache-2.0",
-        "commercial_use": "yes",
         "commercial_use_notes": "Permissive.",
         "base_model_lineage": "Recognize Anything (xinyu1205)",
         "known_risks": "Python sidecar; no first-class ONNX."
@@ -5596,7 +5533,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "MIT (code AND weights)",
-        "commercial_use": "yes",
         "commercial_use_notes": "Fully permissive. The commercial-safe face detector (InsightFace weights are non-commercial).",
         "base_model_lineage": "YuNet (OpenCV Zoo / ShiqiYu)",
         "known_risks": "Detection only \u2014 never extend to recognition (project non-goal)."
@@ -5674,7 +5610,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "Apache-2.0 (OpenCV) / own code",
-        "commercial_use": "yes",
         "commercial_use_notes": "Permissive.",
         "base_model_lineage": "n/a (classical algorithms)",
         "known_risks": "Heuristic, not a learned IQA model."
@@ -5738,7 +5673,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "OpenCV Apache + LIVE academic (attribution)",
-        "commercial_use": "yes",
         "commercial_use_notes": "Likely yes with attribution. AVOID pyiqa MUSIQ/CLIP-IQA (PolyForm/NTU non-commercial).",
         "base_model_lineage": "BRISQUE (UT Austin LIVE)",
         "known_risks": "Attribution requirement; needs contrib build."
@@ -5805,7 +5739,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "MIT (predictor + CLIP)",
-        "commercial_use": "yes",
         "commercial_use_notes": "Permissive.",
         "base_model_lineage": "LAION improved-aesthetic-predictor + OpenAI CLIP",
         "known_risks": "Carries CLIP weight cost; only needed if aesthetic scoring is wanted."
@@ -5872,7 +5805,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "BSD-3-Clause (torchvision code); ImageNet-trained weights",
-        "commercial_use": "conditional",
         "commercial_use_notes": "Used only to compute an evaluation metric, never to generate or transform user images. The ImageNet dataset terms apply to the weights; reviewed for evaluation use only.",
         "base_model_lineage": "AlexNet (Krizhevsky) trained on ImageNet-1k by torchvision; LPIPS (Zhang et al., CVPR 2018)",
         "known_risks": "LPIPS measures learned perceptual distance, not fidelity to the scene; it can reward plausible but invented texture."
@@ -5947,7 +5879,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "BSD-2-Clause",
-        "commercial_use": "yes",
         "commercial_use_notes": "Permissive. AVOID libpHash (GPL-3.0).",
         "base_model_lineage": "n/a (algorithmic)",
         "known_risks": "No wavelet (wHash); use Python ImageHash only if wHash is required."
@@ -6012,7 +5943,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "Apache-2.0",
-        "commercial_use": "yes",
         "commercial_use_notes": "Permissive.",
         "base_model_lineage": "Nomic AI",
         "known_risks": "None notable."
@@ -6087,7 +6017,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "Apache-2.0",
-        "commercial_use": "yes",
         "commercial_use_notes": "Permissive. (DINOv2 is also Apache for image-only; DINOv3 has a custom non-standard license.)",
         "base_model_lineage": "SigLIP2 (Google) base patch16-224 -> ONNX export by onnx-community (Transformers.js)",
         "known_risks": "Larger footprint."
@@ -6142,72 +6071,6 @@
       }
     },
     {
-      "id": "gozxing",
-      "name": "gozxing (QR / barcode reader, pure Go)",
-      "operations": [
-        "qr_barcode_read"
-      ],
-      "default_for": [
-        "qr_barcode_read"
-      ],
-      "tier": "default",
-      "backend": "library-go",
-      "alt_backends": [],
-      "requires_comfyui": false,
-      "size_mb_approx": 0,
-      "quant_variants": [],
-      "hardware": {
-        "cpu_capable": true,
-        "gpu_required": false,
-        "min_vram_gb": 0,
-        "min_ram_gb": 1,
-        "os_arch": [
-          "linux/amd64",
-          "linux/arm64",
-          "darwin/amd64",
-          "darwin/arm64",
-          "windows/amd64"
-        ],
-        "speed_note": "Pure Go, no CGo. Reads QR, Data Matrix, Aztec, PDF417, UPC/EAN, Code 39/93/128, Codabar, ITF."
-      },
-      "io": {
-        "notes": "Read-focused. Add boombuler/barcode (MIT) only if generation is later needed. AVOID tuotoo/qrcode (GPL) and zbar/pyzbar (LGPL)."
-      },
-      "capability_labels": {
-        "nsfw_capable": false,
-        "license": "MIT",
-        "commercial_use": "yes",
-        "commercial_use_notes": "Permissive; pure-Go port of ZXing.",
-        "base_model_lineage": "n/a (ZXing port)",
-        "known_risks": "None notable."
-      },
-      "source": {
-        "download_url": "https://github.com/makiuchi-d/gozxing",
-        "source_repo": "https://github.com/makiuchi-d/gozxing",
-        "docs_url": "https://github.com/makiuchi-d/gozxing",
-        "update_source": "https://github.com/makiuchi-d/gozxing",
-        "checksum": {
-          "algo": "sha256",
-          "value": "",
-          "status": "n/a-library"
-        }
-      },
-      "enabled": true,
-      "rights": {
-        "artifact_id": "gozxing",
-        "revision": "",
-        "sha256": "",
-        "license_id": "MIT",
-        "classification": "unknown",
-        "unverified_reason": "exact_license_source_revision_and_weight_digest_not_verified",
-        "review_triggers": [
-          "artifact_changed",
-          "license_source_changed",
-          "review_due"
-        ]
-      }
-    },
-    {
       "id": "naturalize-detail-v1",
       "name": "Naturalize Detail Compositor (built-in)",
       "operations": [
@@ -6242,7 +6105,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "N/A (deterministic, no model weights)",
-        "commercial_use": "yes",
         "commercial_use_notes": "Pure deterministic image processing shipped in-repo; no third-party weights.",
         "base_model_lineage": "n/a (deterministic image processing)",
         "known_risks": "Not a generative restorer \u2014 adds texture/grain; cannot invent lost structure."
@@ -6310,7 +6172,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "Apache-2.0",
-        "commercial_use": "conditional",
         "commercial_use_notes": "The model card tags Apache-2.0; the estimator was trained on COCO-WholeBody and UBody, whose dataset terms were not reviewed. Local use is unrestricted; check the datasets before hosting or selling.",
         "base_model_lineage": "DWPose (IDEA-Research) RTMPose-l whole-body distilled with COCO-WholeBody + UBody; YOLOX-l (Megvii, Apache-2.0)",
         "known_risks": "Trained on photographs: a stylised or foreshortened drawing can lose limbs or flip left and right, and a back view has no face cues to say which way the body faces."
@@ -6392,7 +6253,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "N/A (deterministic, no model weights)",
-        "commercial_use": "yes",
         "commercial_use_notes": "Pure deterministic image analysis shipped in-repo; no third-party weights.",
         "base_model_lineage": "n/a (deterministic image processing)",
         "known_risks": "A figure whose limbs reach into the next figure's space joins it into one cell; lower gap or pin the grid with ROWSxCOLS. Drawings fainter than the page's border colour by less than a sixth of the range are not seen."
@@ -6458,7 +6318,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "N/A (deterministic, no model weights)",
-        "commercial_use": "yes",
         "commercial_use_notes": "Pure deterministic image processing shipped in-repo; no third-party weights.",
         "base_model_lineage": "n/a (deterministic image processing)",
         "known_risks": "Changes colour only; it cannot invent detail, and a mask that misses part of the region (an ear, a strand of hair) leaves that part unchanged. Lighting differences between the two photos are not modelled."
@@ -6524,7 +6383,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "N/A (deterministic, no model weights)",
-        "commercial_use": "yes",
         "commercial_use_notes": "Pure deterministic image processing shipped in-repo; no third-party weights.",
         "base_model_lineage": "n/a (deterministic image processing)",
         "known_risks": "Takes pixels from the reference wherever the mask is set, so a mask that is too generous pulls in unwanted detail; the two images must show the same scene for the seam to be invisible."
@@ -6593,7 +6451,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "Provider terms (OpenRouter + upstream model)",
-        "commercial_use": "yes",
         "commercial_use_notes": "Billed per OpenRouter pricing with your own key; commercial use governed by OpenRouter and the upstream model's terms.",
         "base_model_lineage": "OpenRouter-hosted image model resolved by role policy (resource-openrouter)",
         "known_risks": "Sends prompts (and any input image) to a third-party cloud \u2014 not for private/local-only data. Each call costs real money. Availability depends on the upstream model staying listed on OpenRouter."
@@ -6657,7 +6514,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "n/a (own code)",
-        "commercial_use": "yes",
         "commercial_use_notes": "Own Go code.",
         "base_model_lineage": "n/a",
         "known_risks": "Smears on textured backgrounds."
@@ -6725,7 +6581,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "ResearchRAIL",
-        "commercial_use": "no",
         "commercial_use_notes": "FaceFusion HyperSwap is labelled ResearchRAIL; the ArcFace embedder (InsightFace buffalo_l w600k_r50) is non-commercial research only, XSeg is DeepFaceLab-derived. Operator stance 2026-11-21: normal local use ignores the license class; monetized, hosted-for-others and redistributed use stay refused by the shared rights evaluator until explicit grants exist.",
         "base_model_lineage": "FaceFusion HyperSwap via facefusion/facefusion-assets models-3.3.0",
         "known_risks": "Identity substitution of real people: face swap is SFW-only in this tool's policy and non-local routes need a consent affirmation. Weights are non-commercial."
@@ -6831,7 +6686,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "ResearchRAIL",
-        "commercial_use": "no",
         "commercial_use_notes": "FaceFusion HyperSwap is labelled ResearchRAIL; the ArcFace embedder (InsightFace buffalo_l w600k_r50) is non-commercial research only, XSeg is DeepFaceLab-derived. Operator stance 2026-11-21: normal local use ignores the license class; monetized, hosted-for-others and redistributed use stay refused by the shared rights evaluator until explicit grants exist.",
         "base_model_lineage": "FaceFusion HyperSwap via facefusion/facefusion-assets models-3.3.0",
         "known_risks": "Identity substitution of real people: face swap is SFW-only in this tool's policy and non-local routes need a consent affirmation. Weights are non-commercial."
@@ -6937,7 +6791,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "ResearchRAIL",
-        "commercial_use": "no",
         "commercial_use_notes": "FaceFusion HyperSwap is labelled ResearchRAIL; the ArcFace embedder (InsightFace buffalo_l w600k_r50) is non-commercial research only, XSeg is DeepFaceLab-derived. Operator stance 2026-11-21: normal local use ignores the license class; monetized, hosted-for-others and redistributed use stay refused by the shared rights evaluator until explicit grants exist.",
         "base_model_lineage": "FaceFusion HyperSwap via facefusion/facefusion-assets models-3.3.0",
         "known_risks": "Identity substitution of real people: face swap is SFW-only in this tool's policy and non-local routes need a consent affirmation. Weights are non-commercial."
@@ -7043,7 +6896,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "InsightFace non-commercial research terms",
-        "commercial_use": "no",
         "commercial_use_notes": "InsightFace inswapper_128 is labelled InsightFace non-commercial research terms; the ArcFace embedder (InsightFace buffalo_l w600k_r50) is non-commercial research only, XSeg is DeepFaceLab-derived. Operator stance 2026-11-21: normal local use ignores the license class; monetized, hosted-for-others and redistributed use stay refused by the shared rights evaluator until explicit grants exist.",
         "base_model_lineage": "InsightFace inswapper_128 via facefusion/facefusion-assets models-3.0.0",
         "known_risks": "Identity substitution of real people: face swap is SFW-only in this tool's policy and non-local routes need a consent affirmation. Weights are non-commercial."
@@ -7149,7 +7001,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "Non-commercial (FaceFusion model metadata)",
-        "commercial_use": "no",
         "commercial_use_notes": "AlphaFace is labelled Non-commercial (FaceFusion model metadata); the ArcFace embedder (InsightFace buffalo_l w600k_r50) is non-commercial research only, XSeg is DeepFaceLab-derived. Operator stance 2026-11-21: normal local use ignores the license class; monetized, hosted-for-others and redistributed use stay refused by the shared rights evaluator until explicit grants exist.",
         "base_model_lineage": "AlphaFace via facefusion/facefusion-assets models-3.9.0",
         "known_risks": "Identity substitution of real people: face swap is SFW-only in this tool's policy and non-local routes need a consent affirmation. Weights are non-commercial."
@@ -7257,7 +7108,6 @@
         "nsfw_capable": true,
         "explicit_use_only": true,
         "license": "CreativeML OpenRAIL++-M (SDXL derivative; the community mirror carries no licence file)",
-        "commercial_use": "conditional",
         "commercial_use_notes": "Community checkpoint; licence not reviewed. Local use is unrestricted; hosting or selling outputs needs a review.",
         "base_model_lineage": "SDXL 1.0 fine-tune (LUSTIFY by coyotte508, CivitAI zenithV9); diffusers mirror kkkkk26/lustify_v9",
         "known_risks": "Uncensored: generates explicit adult content when asked. Fictional adults only; the scenario's bundled minor-safety reviewer refuses sexual output with a minor-appearing subject on every tier. Runs only when named (explicit_use_only)."
@@ -7346,7 +7196,6 @@
         "nsfw_capable": true,
         "explicit_use_only": true,
         "license": "CreativeML OpenRAIL-M",
-        "commercial_use": "conditional",
         "commercial_use_notes": "Community merge; licence not reviewed (the conversion repo declares CreativeML OpenRAIL-M).",
         "base_model_lineage": "SDXL 1.0 merge (BigLust v1.6 by lustlord, CivitAI); diffusers conversion John6666/big-lust-v16-sdxl",
         "known_risks": "Uncensored: generates explicit adult content when asked. Fictional adults only; the scenario's bundled minor-safety reviewer refuses sexual output with a minor-appearing subject on every tier. Runs only when named (explicit_use_only)."
@@ -7435,8 +7284,7 @@
         "nsfw_capable": true,
         "explicit_use_only": true,
         "license": "CreativeML OpenRAIL-M",
-        "commercial_use": "conditional",
-        "commercial_use_notes": "RunDiffusion publishes the repo under CreativeML OpenRAIL-M; commercial terms for the checkpoint itself are on the RunDiffusion page.",
+        "commercial_use_notes": "Paid services require a separate license. This checkpoint has no verified grant for a paid service.",
         "base_model_lineage": "SDXL 1.0 fine-tune (Juggernaut XL v9 by KandooAI, RunDiffusion)",
         "known_risks": "Uncensored: generates explicit adult content when asked. Fictional adults only; the scenario's bundled minor-safety reviewer refuses sexual output with a minor-appearing subject on every tier. Runs only when named (explicit_use_only)."
       },
@@ -7531,8 +7379,7 @@
         "nsfw_capable": true,
         "explicit_use_only": true,
         "license": "Illustrious TERM_OF_USE (Fair AI Public License 1.0-SD derivative)",
-        "commercial_use": "conditional",
-        "commercial_use_notes": "Illustrious TERM_OF_USE restricts some commercial use; not reviewed. Local use is unrestricted.",
+        "commercial_use_notes": "Do not offer monetized use. The checkpoint terms limit monetization and no exception is recorded.",
         "base_model_lineage": "SDXL 1.0 continued-training on Danbooru-style data (Onoma AI Illustrious XL v0.1)",
         "known_risks": "Uncensored: generates explicit adult content when asked. Fictional adults only; the scenario's bundled minor-safety reviewer refuses sexual output with a minor-appearing subject on every tier. Runs only when named (explicit_use_only)."
       },
@@ -7624,7 +7471,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "Apache-2.0",
-        "commercial_use": "yes",
         "commercial_use_notes": "Apache-2.0 per the dima806/fairface_age_image_detection card (ViT-base-in21k fine-tuned on FairFace, CC BY 4.0).",
         "base_model_lineage": "google/vit-base-patch16-224-in21k fine-tuned on FairFace (dima806/fairface_age_image_detection); ONNX export by onnx-community",
         "known_risks": "About 59% nine-bin accuracy on FairFace; weaker on adults 20-29 vs the 10-19 bin and on faces unlike its training data. The reviewer ensembles it with face-size and unassessable-image rules and measured recall/false-positive numbers are in docs/internal/SECURITY.md."
@@ -7709,7 +7555,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "Apache-2.0",
-        "commercial_use": "yes",
         "commercial_use_notes": "Permissive.",
         "base_model_lineage": "Qwen3-VL (Alibaba Qwen), served through Ollama",
         "known_risks": "Thinks before it answers, so a call takes 10 to 130 s and a cold load shares the GPU with other services. Box accuracy is below a hosted model's. The model that runs is the gateway role's choice."
@@ -7781,7 +7626,6 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "Provider terms (OpenRouter + upstream model)",
-        "commercial_use": "yes",
         "commercial_use_notes": "Billed per OpenRouter pricing with your own key; commercial use governed by OpenRouter and the upstream model's terms.",
         "base_model_lineage": "OpenRouter-hosted vision model resolved by gateway role policy",
         "known_risks": "Sends the image to a third-party cloud: not for private or local-only data. Each call costs a small amount of real money."
@@ -7819,6 +7663,102 @@
     }
   ],
   "blocklist": [
+    {
+      "id": "ddcolor-tiny",
+      "operations": [
+        "colorize"
+      ],
+      "license": "Apache-2.0",
+      "gate": "license",
+      "gated_uses": [
+        "monetized_use",
+        "hosted_inference"
+      ],
+      "reason": "No verified grant for this conversion. Commercial and hosted use wait for weight lineage verification."
+    },
+    {
+      "id": "ddcolor-large",
+      "operations": [
+        "colorize"
+      ],
+      "license": "Apache-2.0",
+      "gate": "license",
+      "gated_uses": [
+        "monetized_use",
+        "hosted_inference"
+      ],
+      "reason": "No verified grant for this conversion. Commercial and hosted use wait for weight lineage verification."
+    },
+    {
+      "id": "segformer-b2-clothes",
+      "operations": [
+        "segment",
+        "video_appearance_transfer"
+      ],
+      "license": "other (model card)",
+      "gate": "license",
+      "gated_uses": [
+        "monetized_use",
+        "hosted_inference"
+      ],
+      "reason": "The NVIDIA backbone is limited to research and evaluation. No independent commercial grant is recorded."
+    },
+    {
+      "id": "segformer-b3-fashion",
+      "operations": [
+        "segment"
+      ],
+      "license": "other (model card)",
+      "gate": "license",
+      "gated_uses": [
+        "monetized_use",
+        "hosted_inference"
+      ],
+      "reason": "The NVIDIA backbone is limited to research and evaluation. No independent commercial grant is recorded."
+    },
+    {
+      "id": "moge-2-vits-normal",
+      "operations": [
+        "scene_geometry"
+      ],
+      "license": "CC BY-NC-SA 4.0 (current card, installed revision unverified)",
+      "gate": "license",
+      "gated_uses": [
+        "monetized_use",
+        "hosted_inference"
+      ],
+      "reason": "The upstream card now lists CC BY-NC-SA 4.0 for weights. The older copy lacks a pinned grant. Keep paid use off pending verification."
+    },
+    {
+      "id": "juggernaut-xl-v9",
+      "operations": [
+        "text_to_image",
+        "image_to_image",
+        "inpaint"
+      ],
+      "license": "CreativeML OpenRAIL-M",
+      "gate": "license",
+      "gated_uses": [
+        "monetized_use",
+        "hosted_inference"
+      ],
+      "reason": "Paid services require a separate license. This checkpoint has no verified grant for a paid service."
+    },
+    {
+      "id": "illustrious-xl-v0.1",
+      "operations": [
+        "text_to_image",
+        "image_to_image",
+        "inpaint"
+      ],
+      "license": "Illustrious TERM_OF_USE (Fair AI Public License 1.0-SD derivative)",
+      "gate": "license",
+      "gated_uses": [
+        "monetized_use",
+        "hosted_inference"
+      ],
+      "reason": "Do not offer monetized use. The checkpoint terms limit monetization and no exception is recorded."
+    },
     {
       "id": "codeformer",
       "operations": [

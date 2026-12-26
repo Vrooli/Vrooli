@@ -3,12 +3,10 @@ package looks
 import (
 	"log"
 
-	internallooks "image-tools/internal/looks"
 	"image-tools/internal/module"
 
 	"github.com/gorilla/mux"
 	"github.com/vrooli/api-core/connectx"
-	"github.com/vrooli/api-core/database"
 
 	looksconnect "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/looks/looks_v1connect"
 )
@@ -16,8 +14,7 @@ import (
 // Module returns the looks domain's contribution: the generated Connect-RPC
 // LooksService handler over the Look library (built-in seed + SQLite-persisted
 // custom Looks). The blob store backs RenderPreview's rendered thumbnails.
-func Module(db *database.RoutedDB, blobs BlobStore, logger *log.Logger) module.Module {
-	store := internallooks.NewStore(db)
+func Module(store *Store, blobs BlobStore, logger *log.Logger) module.Module {
 	connectPath, connectHandler := looksconnect.NewLooksServiceHandler(NewConnectHandler(Deps{
 		Store:  store,
 		Blobs:  blobs,
@@ -31,10 +28,6 @@ func Module(db *database.RoutedDB, blobs BlobStore, logger *log.Logger) module.M
 		Endpoints: Endpoints,
 	}
 }
-
-// Schema re-exports internallooks.Schema so the modules registry collects the
-// looks domain's table from one symbol per handler package.
-func Schema() string { return internallooks.Schema() }
 
 // Endpoints describes the looks module's public surface. Connect-RPC method
 // paths reference the generated *Procedure constants, so renaming an RPC in

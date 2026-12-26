@@ -10,8 +10,8 @@ import (
 	apidb "github.com/vrooli/api-core/database"
 	dbtest "github.com/vrooli/api-core/databasetest"
 
+	"image-tools/internal/evidence"
 	internaljobs "image-tools/internal/jobs"
-	internalmeasures "image-tools/internal/measures"
 	"image-tools/internal/verdicts"
 
 	jobsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/jobs"
@@ -20,7 +20,7 @@ import (
 func newRatingHandler(t *testing.T, jobs ...internaljobs.Job) *connectHandler {
 	t.Helper()
 	d := dbtest.NewSQLite(t)
-	if err := apidb.EnsureSchemas(context.Background(), d, apidb.SchemaProviderFunc(internalmeasures.Schema), apidb.SchemaProviderFunc(verdicts.Schema)); err != nil {
+	if err := apidb.EnsureSchemas(context.Background(), d, apidb.SchemaProviderFunc(evidence.Schema)); err != nil {
 		t.Fatal(err)
 	}
 	for _, j := range jobs {
@@ -28,7 +28,7 @@ func newRatingHandler(t *testing.T, jobs ...internaljobs.Job) *connectHandler {
 		if j.State == internaljobs.StateFailed {
 			state = "failed"
 		}
-		if _, err := d.ExecContext(context.Background(), `INSERT INTO job_trace (job_id, operation, model_id, state, recorded_at) VALUES (?,?,?,?,?)`,
+		if _, err := d.ExecContext(context.Background(), `INSERT INTO model_evidence (job_id, operation, model_id, state, recorded_at) VALUES (?,?,?,?,?)`,
 			j.ID, j.Operation, j.Meta["model"], state, time.Now().UTC().Format(time.RFC3339)); err != nil {
 			t.Fatal(err)
 		}

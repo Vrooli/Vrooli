@@ -4,21 +4,14 @@ import (
 	"context"
 	"fmt"
 	"image"
+	"image-tools/internal/opparams"
 	"image/color"
 	"math"
 )
 
 // LayeredCamera is a bounded pinhole view of prepared RGBA planes. Relative
 // distances are authored, not measured. Hidden scenery must already be filled.
-type LayeredCamera struct {
-	X                 float64 `json:"x"`
-	Y                 float64 `json:"y"`
-	Z                 float64 `json:"z"`
-	YawDegrees        float64 `json:"yaw_degrees"`
-	PitchDegrees      float64 `json:"pitch_degrees"`
-	FocalLengthPixels float64 `json:"focal_length_pixels"`
-	RequireOpaque     bool    `json:"require_opaque"`
-}
+type LayeredCamera = opparams.LayeredCamera
 
 func validateLayeredCamera(c LayeredCamera, width, height int, plates []PlateSpec) error {
 	if width <= 0 || height <= 0 || width > 8192 || height > 8192 || int64(width)*int64(height) > 32_000_000 {

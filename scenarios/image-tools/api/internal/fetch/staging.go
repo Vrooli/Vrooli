@@ -17,27 +17,9 @@ import (
 	corestorage "github.com/vrooli/api-core/storage"
 )
 
-// Acquisition staging.
-//
-// Every download lands in a staging directory and is published by rename only
-// after verification. Staging lives in its own top-level directory of the data
-// root (<root>/staging/<models|adapters>/), a sibling of the weights it
-// publishes into so the rename stays on one filesystem. It is deliberately not
-// inside models/ or adapters/: those are declared durable, and a deny above a
-// path governs everything beneath it, so staging there could never be declared
-// reclaimable. A staging directory is named
-// from the destination and the fetch identity (repository revision or asset
-// URLs and checksums), so a later acquisition of the same capability resumes a
-// partial snapshot that a crash or restart left behind instead of starting
-// over: huggingface_hub continues its `.incomplete` files in a local_dir, and
-// the verification that gates publication hashes the finished tree either way.
-// A different revision or source hashes to a different directory, so leftovers
-// are never mixed across identities.
-//
-// Ownership combines the in-process registry with a cross-process lock. A
-// process crash releases its lock; internal/modelstorage decides when an
-// unlocked leftover is old enough to reclaim.
-
+// Staging is a sibling of the durable model and adapter directories. A
+// destination and source share one resumable directory, protected against
+// concurrent acquisition and sweeps by both process and file locks.
 // StagingDirName is the data-root directory holding all acquisition staging.
 const StagingDirName = "staging"
 
@@ -163,48 +145,60 @@ func IsPreviousName(name string) bool { return strings.HasSuffix(name, PreviousS
 // claimStage takes ownership of the staging directory for destination,
 // waiting for a concurrent sweep to finish with it, and returns it ready for
 // writing together with whether leftovers from an earlier attempt were found.
-func claimStage(ctx context.Context, root, destination string, source Source) (stage string, resumed bool, err error) {
-	stage = StageDir(root, destination, source)
+func claimStage(ctx context.Context, root, destination string, source Source) (string, bool, error) {
+	stage := StageDir(root, destination, source)
+	if err := EnsureInsideRoot(root, stage); err != nil {
+		return "", false, err
+	}
+	if err := lockStage(ctx, stage); err != nil {
+		return "", false, err
+	}
+	resumed, err := prepareStage(stage, destination)
+	if err != nil {
+		ReleaseStage(stage)
+		return "", false, err
+	}
+	return stage, resumed, nil
+}
+
+func lockStage(ctx context.Context, stage string) error {
 	for {
 		held, lockErr := tryHoldStage(stage)
 		if lockErr != nil {
-			return "", false, fmt.Errorf("fetch: lock staging %s: %w", stage, lockErr)
+			return fmt.Errorf("fetch: lock staging %s: %w", stage, lockErr)
 		}
 		if held {
-			break
+			return nil
 		}
 		select {
 		case <-ctx.Done():
-			return "", false, fmt.Errorf("%w: %s: %w", ErrStageBusy, stage, ctx.Err())
+			return fmt.Errorf("%w: %s: %w", ErrStageBusy, stage, ctx.Err())
 		case <-time.After(100 * time.Millisecond):
 		}
 	}
-	defer func() {
-		if err != nil {
-			ReleaseStage(stage)
-		}
-	}()
+}
+
+func prepareStage(stage, destination string) (bool, error) {
 	if err := recoverPrevious(destination, stage+PreviousSuffix); err != nil {
-		return "", false, err
+		return false, err
 	}
 	info, statErr := os.Lstat(stage)
+	resumed := statErr == nil && info.IsDir()
 	switch {
-	case statErr == nil && info.IsDir():
-		resumed = true
-	case statErr == nil:
+	case statErr == nil && !resumed:
 		if err := corestorage.RemoveTree(stage); err != nil {
-			return "", false, err
+			return false, err
 		}
-	case !os.IsNotExist(statErr):
-		return "", false, statErr
+	case statErr != nil && !os.IsNotExist(statErr):
+		return false, statErr
 	}
 	if err := corestorage.EnsureDirectory(stage, 0o755); err != nil {
-		return "", false, err
+		return false, err
 	}
 	// Resuming must not leave the directory looking untouched to a sweep.
 	now := time.Now()
 	_ = os.Chtimes(stage, now, now)
-	return stage, resumed, nil
+	return resumed, nil
 }
 
 // recoverPrevious settles a set-aside left by a crash between publication

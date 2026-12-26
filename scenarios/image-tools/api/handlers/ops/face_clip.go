@@ -2,10 +2,8 @@ package ops
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -57,18 +55,14 @@ type referenceClipParams struct {
 	Prompt     string   `json:"prompt,omitempty"`
 }
 
-func hasClipReference(operation string) bool {
-	return operation == faceClipOperation || operation == video.AppearanceOperation
-}
-
 func (p referenceClipParams) valid(operation string) bool {
-	if p.FPS < 1 || p.FPS > 60 || p.SourceFace < 0 || p.TargetFace < 0 {
+	if p.FPS < 1 || p.FPS > 60 || min(p.SourceFace, p.TargetFace) < 0 {
 		return false
 	}
 	if operation != video.AppearanceOperation {
 		return len(p.Parts) == 0 && p.Prompt == ""
 	}
-	if len(p.Prompt) > 1024 || len(p.Parts) == 0 || len(p.Parts) > 2 || p.SourceFace != 0 || p.TargetFace != 0 {
+	if len(p.Prompt) > 1024 || len(p.Parts) == 0 || len(p.Parts) > 2 || max(p.SourceFace, p.TargetFace) > 0 {
 		return false
 	}
 	for i, part := range p.Parts {
@@ -87,118 +81,90 @@ func (f *ModeledClips) enabled(operation string) bool {
 	return ok
 }
 
+func (f *ModeledClips) profile(p *clipCommand) (ai.ClipModelProfile, error) {
+	if !f.enabled(p.operation) {
+		return ai.ClipModelProfile{}, modelUnavailable
+	}
+	profile := f.Profiles[p.operation]
+	if p.Face != nil && p.Face.Prompt != "" && profile.AppearanceMethod != "vace" {
+		return profile, rejectClip(422, "the appearance prompt requires a VACE profile")
+	}
+	if p.Generate != nil {
+		if p.GeneratorID != "" {
+			profile.ModelID = p.GeneratorID
+		} else if p.Generate.ModelID != "" {
+			profile.ModelID = p.Generate.ModelID
+		}
+	}
+	return profile, nil
+}
+
+// Admission rechecks the same job settings after a restart. An explicit
+// generation model is pinned before submission and never silently rerouted.
+func (f *ModeledClips) requirements(ctx context.Context, p *clipCommand) (ai.ClipModelProfile, bool, error) {
+	profile, err := f.profile(p)
+	if err != nil {
+		return profile, false, err
+	}
+	var gpu bool
+	switch {
+	case p.Generate != nil:
+		gpu, err = f.Engine.VideoGenerationRequirements(ctx, profile.ModelID, *p.Generate)
+	case p.Conditioned != nil:
+		gpu, err = f.Engine.ConditionedVideoRequirements(ctx, profile.ModelID, p.operation, *p.Conditioned)
+	}
+	if err != nil {
+		return profile, false, &clipError{422, err}
+	}
+	if gpu && profile.ForceCPU {
+		return profile, false, rejectClip(422, "this video generation request requires a GPU-enabled profile")
+	}
+	return profile, gpu, nil
+}
+
 func (f *ModeledClips) admit(ctx context.Context, job jobs.Job) (jobs.Admission, error) {
 	if reason := schedule.MaintenanceReasonFor(f.MaintenanceFile, time.Now(), job.Priority == jobs.PriorityInteractive); reason != "" {
 		return jobs.Admission{}, fmt.Errorf("%w: %s", jobs.ErrCapacityBusy, reason)
 	}
-	var payload videoPayload
-	if err := json.Unmarshal(job.Payload, &payload); err != nil {
+	p, err := decodeClip(ctx, job.Operation, job.Payload, true)
+	if err != nil {
 		return jobs.Admission{}, err
 	}
-	options := ai.ClipModelOptions{Hosted: f.Gate.Policy().Tier == safety.TierPublic}
-	if f.Gate.Policy().RequiresMinorReview(job.Operation) {
+	profile, gpu, err := f.requirements(ctx, p)
+	if err != nil {
+		return jobs.Admission{}, err
+	}
+	policy := f.Gate.Policy()
+	options := ai.ClipModelOptions{Hosted: policy.Tier == safety.TierPublic, RequireGPU: gpu}
+	if policy.RequiresMinorReview(job.Operation) {
 		options.ReviewRAMBytes = f.ReviewRAMBytes
-	}
-	if job.Operation == video.GenerateOperation {
-		if payload.Generate == nil {
-			return jobs.Admission{}, errors.New("missing video generation parameters")
-		}
-		profile := f.Profiles[job.Operation]
-		if payload.GeneratorID != "" {
-			profile.ModelID = payload.GeneratorID
-		}
-		requireGPU, err := f.Engine.VideoGenerationRequirements(ctx, profile.ModelID, *payload.Generate)
-		if err != nil {
-			return jobs.Admission{}, err
-		}
-		options.RequireGPU = requireGPU
-		return f.Engine.AdmitClipModel(ctx, job, profile, options)
-	}
-	if video.ConditionedGeneration(job.Operation) {
-		if payload.Conditioned == nil || !payload.Conditioned.Consent {
-			return jobs.Admission{}, errors.New("conditioned video generation requires parameters and consent")
-		}
-		if err := payload.Conditioned.Validate(); err != nil {
-			return jobs.Admission{}, err
-		}
-		profile := f.Profiles[job.Operation]
-		requireGPU, err := f.Engine.ConditionedVideoRequirements(ctx, profile.ModelID, job.Operation, *payload.Conditioned)
-		if err != nil {
-			return jobs.Admission{}, err
-		}
-		options.RequireGPU = requireGPU
-		return f.Engine.AdmitClipModel(ctx, job, profile, options)
-	}
-
-	if job.Operation == video.DeblurOperation {
-		if payload.Deblur == nil {
-			return jobs.Admission{}, errors.New("clip deblur requires parameters")
-		}
-		if err := payload.Deblur.Validate(); err != nil {
-			return jobs.Admission{}, err
-		}
-		return f.Engine.AdmitClipModel(ctx, job, f.Profiles[job.Operation], options)
-	}
-	if job.Operation == video.SegmentOperation {
-		if payload.Segment == nil {
-			return jobs.Admission{}, errors.New("clip segmentation requires point prompts")
-		}
-		if err := payload.Segment.Validate(); err != nil {
-			return jobs.Admission{}, err
-		}
-		return f.Engine.AdmitClipModel(ctx, job, f.Profiles[job.Operation], options)
-	}
-
-	if payload.Face == nil || !payload.Face.Consent || !payload.Face.valid(job.Operation) {
-		return jobs.Admission{}, errors.New("clip face swap requires valid parameters and consent")
-	}
-	profile := f.Profiles[job.Operation]
-	if payload.Face.Prompt != "" && profile.AppearanceMethod != "vace" {
-		return jobs.Admission{}, errors.New("the appearance prompt requires a VACE profile")
 	}
 	return f.Engine.AdmitClipModel(ctx, job, profile, options)
 }
 
-func (h videoJobs) transformReferenceClip(ctx context.Context, tools video.Tools, operation, work, input, output string, payload videoPayload, prepare func() (context.Context, error)) (video.Info, bool, error) {
-	source, _, err := h.store.Get(ctx, payload.Reference)
+func (r *clipRun) reference(p referenceClipParams) (video.Info, error) {
+	source, err := r.attachment(r.ctx, r.Reference, false)
 	if err != nil {
-		return video.Info{}, false, err
+		return video.Info{}, err
 	}
-	defer source.Close()
-	data, err := io.ReadAll(io.LimitReader(source, maxClipReferenceBytes+1))
-	if err != nil || len(data) == 0 || len(data) > maxClipReferenceBytes {
-		return video.Info{}, false, errors.New("retained reference could not be read")
+	data := source.Bytes
+	if decision := r.gate.ReviewMinor(r.review, r.operation, [][]byte{data}); !decision.Allowed {
+		return video.Info{}, fmt.Errorf("reference review: %s", decision.Reason)
 	}
-	decision := h.gate.ReviewMinor(ctx, operation, [][]byte{data})
-	if !decision.Allowed {
-		return video.Info{}, false, fmt.Errorf("reference review: %s", decision.Reason)
-	}
-	reference := filepath.Join(work, "reference")
+	reference := filepath.Join(r.dir, "reference")
 	if err := corestorage.WriteFileAtomic(reference, data, corestorage.SecretFilePerm); err != nil {
-		return video.Info{}, false, err
+		return video.Info{}, err
 	}
-	ctx, err = prepare()
-	if err != nil {
-		return video.Info{}, false, err
-	}
-	if err := h.gate.RecordConsent(ctx, operation, safety.OpWeight(operation), "local clip inference"); err != nil {
-		return video.Info{}, false, err
-	}
-	profile := h.modeled.Profiles[operation]
-	return renderModeledClipWithFallback(ctx, output, func(runCtx context.Context) (video.Info, error) {
-		worker, err := h.modeled.Engine.ClipModelWorker(runCtx, h.modeled.Python, reference, ai.ClipWorkerParams{
-			SourceFace: payload.Face.SourceFace, TargetFace: payload.Face.TargetFace, Parts: payload.Face.Parts, Prompt: payload.Face.Prompt,
-		})
-		if err != nil {
-			return video.Info{}, err
+	params := ai.ClipWorkerParams{SourceFace: p.SourceFace, TargetFace: p.TargetFace, Parts: p.Parts, Prompt: p.Prompt}
+	return r.transform(reference, params, func(ctx context.Context, worker func(context.Context) *exec.Cmd) (video.Info, error) {
+		profile := r.modeled.Profiles[r.operation]
+		if r.operation == video.AppearanceOperation && profile.AppearanceMethod == "vace" {
+			return r.tools.TransformClipBatch(ctx, r.input, r.output, p.FPS, 25, worker)
 		}
-		if operation == video.AppearanceOperation && profile.AppearanceMethod == "vace" {
-			return tools.TransformClipBatch(runCtx, input, output, payload.Face.FPS, 25, worker)
+		if r.operation == video.FaceSwapOperation && profile.MotionCompensation {
+			return r.tools.TransformFramesWithLookahead(ctx, r.input, r.output, p.FPS, worker)
 		}
-		if operation == video.FaceSwapOperation && profile.MotionCompensation {
-			return tools.TransformFramesWithLookahead(runCtx, input, output, payload.Face.FPS, worker)
-		}
-		return tools.TransformFrames(runCtx, input, output, payload.Face.FPS, worker)
+		return r.tools.TransformFrames(ctx, r.input, r.output, p.FPS, worker)
 	})
 }
 

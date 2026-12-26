@@ -31,7 +31,7 @@ func TestRenderStabilizationWithFrameOperations(t *testing.T) {
 	}
 	result, err := tools.Render(ctx, input, output, Edit{
 		StartMS: 250, EndMS: 1250, Stabilize: true, FPS: 24,
-		FrameOperations: []FrameOperation{{Operation: "flip", Params: ops.Params{Axis: "horizontal"}}},
+		FrameOperations: []FrameOperation{{Operation: "flip", Params: ops.Settings{Axis: "horizontal"}}},
 	}, source)
 	if err != nil {
 		t.Fatal(err)

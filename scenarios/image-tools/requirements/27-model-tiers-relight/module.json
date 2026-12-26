@@ -1,27 +1,27 @@
 {
-  "description": "Additional quantization tiers/variants added to the registry as they mature; relight added as a first-class op if a production-quality model surfaces.",
-  "module_id": "MOD-P2-004",
-  "prd_ref": "OT-P2-004",
-  "priority": "P2",
+  "_metadata": {
+    "schema_version": "1.0.0",
+    "module": "model-tiers-relight"
+  },
   "requirements": [
     {
       "category": "feature",
       "dependencies": [],
-      "description": "Additional quantization tiers/variants added to the registry as they mature; relight added as a first-class op if a production-quality model surfaces.",
+      "description": "Qualify additional providers for speed, quality, rights and resource fit.",
       "id": "IMG-P2-004",
       "prd_ref": "OT-P2-004",
       "status": "planned",
-      "title": "Additional Model Tiers & Relight",
+      "title": "More makers",
       "validation": [
         {
-          "notes": "New model tiers added to registry as available",
-          "phase": "manual",
-          "ref": "docs/internal/DECISIONS.md",
+          "type": "manual",
+          "ref": "docs/internal/PROGRESS.md",
+          "phase": "business",
           "status": "planned",
-          "type": "manual"
+          "notes": "Qualify additional providers for speed, quality, rights and resource fit."
         }
-      ]
+      ],
+      "criticality": "P2"
     }
-  ],
-  "title": "Additional Model Tiers & Relight"
+  ]
 }

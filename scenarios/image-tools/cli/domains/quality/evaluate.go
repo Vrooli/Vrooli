@@ -18,10 +18,11 @@ import (
 	"connectrpc.com/connect"
 	"github.com/vrooli/cli-core/cliapp"
 	jobsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/jobs"
-	jobsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/jobs/jobs_v1connect"
 	qualityv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/quality"
 	qualityconnect "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/quality/quality_v1connect"
 	"google.golang.org/protobuf/encoding/protojson"
+
+	"image-tools/cli/internal/jobstate"
 )
 
 func evaluateCommand(core *cliapp.ScenarioApp, ctx cliapp.RunContext) error {
@@ -86,23 +87,34 @@ func evaluate(ctx context.Context, core *cliapp.ScenarioApp, manifestPath, basel
 	if sub.JobId == "" {
 		return nil, fmt.Errorf("quality submission omitted job identity")
 	}
-	finished, err := jobsconnect.NewJobsServiceClient(hc, base).WaitJob(ctx, connect.NewRequest(&jobsv1.WaitJobRequest{Id: sub.JobId}))
+	return waitReport(ctx, core, sub.JobId, qualityconnect.NewQualityServiceClient(hc, base))
+}
+
+func waitReport(ctx context.Context, core *cliapp.ScenarioApp, id string, client qualityconnect.QualityServiceClient) (*qualityv1.EvaluationReport, error) {
+	finished, err := jobstate.Wait(ctx, core, id)
 	if err != nil {
 		if ctx.Err() != nil {
 			cleanupCtx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
-			job, cancelErr := cancelCaptionJob(cleanupCtx, core, sub.JobId)
+			job, cancelErr := cancelCaptionJob(cleanupCtx, core, id)
 			cancel()
-			return nil, fmt.Errorf("quality job %s interrupted; cancellation cleanup state=%s: %w", sub.JobId, jobState(job), errors.Join(err, cancelErr))
+			return nil, fmt.Errorf("quality job %s interrupted; cancellation cleanup state=%s: %w", id, jobState(job), errors.Join(err, cancelErr))
 		}
-		return nil, fmt.Errorf("wait quality job %s: %w (resume with image-tools jobs wait %s)", sub.JobId, err, sub.JobId)
+		return nil, fmt.Errorf("wait quality job %s: %w (resume with image-tools jobs wait %s)", id, err, id)
 	}
-	job := finished.Msg.GetJob()
+	job := finished.GetJob()
 	if job.GetState() != jobsv1.JobState_JOB_STATE_SUCCEEDED {
-		return nil, fmt.Errorf("quality job %s: %s", sub.JobId, job.GetError())
+		return nil, fmt.Errorf("quality job %s: %s", id, job.GetError())
 	}
-	report, err := qualityconnect.NewQualityServiceClient(hc, base).GetEvaluationReport(ctx, connect.NewRequest(&qualityv1.GetEvaluationReportRequest{JobId: job.GetId()}))
+	return readReport(ctx, client, id)
+}
+
+func readReport(ctx context.Context, client qualityconnect.QualityServiceClient, id string) (*qualityv1.EvaluationReport, error) {
+	report, err := client.GetEvaluationReport(ctx, connect.NewRequest(&qualityv1.GetEvaluationReportRequest{JobId: id}))
 	if err != nil {
 		return nil, fmt.Errorf("read quality report: %w", err)
+	}
+	if report.Msg.GetJobId() != id {
+		return nil, fmt.Errorf("quality report identity %q does not match job %q", report.Msg.GetJobId(), id)
 	}
 	return report.Msg, nil
 }
@@ -117,17 +129,6 @@ func jobState(job *jobsv1.Job) string {
 // Use a bounded temporary upload spool rather than retaining a 64-image set
 // twice in memory. Paths exist only on the client; API fields are opaque IDs.
 func buildUpload(manifestPath, baselinePath string) (*os.File, string, error) {
-	raw, err := os.ReadFile(manifestPath)
-	if err != nil {
-		return nil, "", err
-	}
-	if len(raw) > 2<<20 {
-		return nil, "", fmt.Errorf("manifest exceeds 2 MiB")
-	}
-	m := &qualityv1.EvaluationManifest{}
-	if err = protojson.Unmarshal(raw, m); err != nil {
-		return nil, "", err
-	}
 	spool, err := os.CreateTemp("", "image-quality-*.multipart")
 	if err != nil {
 		return nil, "", err
@@ -139,76 +140,118 @@ func buildUpload(manifestPath, baselinePath string) (*os.File, string, error) {
 			os.Remove(spool.Name())
 		}
 	}()
-	mw := multipart.NewWriter(spool)
-	parts := map[string]string{}
-	for _, c := range m.Cases {
-		for _, field := range []*string{&c.Input, &c.Reference, &c.Output} {
-			if *field == "" {
-				continue
-			}
-			path := *field
-			if !filepath.IsAbs(path) {
-				path = filepath.Join(filepath.Dir(manifestPath), path)
-			}
-			path = filepath.Clean(path)
-			if key, ok := parts[path]; ok {
-				*field = key
-				continue
-			}
-			f, err := os.Open(path)
-			if err != nil {
-				return nil, "", err
-			}
-			key := fmt.Sprintf("asset_%d", len(parts))
-			part, err := mw.CreateFormFile(key, filepath.Base(path))
-			if err != nil {
-				f.Close()
-				return nil, "", err
-			}
-			n, err := io.Copy(part, io.LimitReader(f, (32<<20)+1))
-			f.Close()
-			if err != nil {
-				return nil, "", err
-			}
-			if n == 0 || n > 32<<20 {
-				return nil, "", fmt.Errorf("image %s is empty or exceeds 32 MiB", path)
-			}
-			parts[path] = key
-			*field = key
-		}
-	}
-	encoded, err := protojson.Marshal(m)
-	if err != nil {
+	mw := multipart.NewWriter(&spoolWriter{file: spool, left: 256 << 20})
+	if err = writeEvaluation(mw, manifestPath, baselinePath); err != nil {
 		return nil, "", err
-	}
-	if err = mw.WriteField("manifest", string(encoded)); err != nil {
-		return nil, "", err
-	}
-	if baselinePath != "" {
-		b, err := os.ReadFile(baselinePath)
-		if err != nil {
-			return nil, "", err
-		}
-		if len(b) > 4<<20 {
-			return nil, "", fmt.Errorf("baseline exceeds 4 MiB")
-		}
-		if err = mw.WriteField("baseline", string(bytes.TrimSpace(b))); err != nil {
-			return nil, "", err
-		}
 	}
 	if err = mw.Close(); err != nil {
 		return nil, "", err
-	}
-	size, err := spool.Seek(0, io.SeekCurrent)
-	if err != nil {
-		return nil, "", err
-	}
-	if size > 256<<20 {
-		return nil, "", fmt.Errorf("output set exceeds 256 MiB; split the corpus")
 	}
 	if _, err = spool.Seek(0, io.SeekStart); err != nil {
 		return nil, "", err
 	}
 	failed = false
 	return spool, mw.FormDataContentType(), nil
+}
+
+// Stop as soon as the corpus exceeds the submission limit, before filling
+// the temporary filesystem with an upload that the server cannot accept.
+type spoolWriter struct {
+	file *os.File
+	left int
+}
+
+func (s *spoolWriter) Write(p []byte) (int, error) {
+	if len(p) > s.left {
+		return 0, fmt.Errorf("output set exceeds 256 MiB; split the corpus")
+	}
+	n, err := s.file.Write(p)
+	s.left -= n
+	return n, err
+}
+
+func readJSONFile(path, kind string, limit int64) ([]byte, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	b, err := io.ReadAll(io.LimitReader(f, (limit<<20)+1))
+	if int64(len(b)) > limit<<20 {
+		return nil, fmt.Errorf("%s exceeds %d MiB", kind, limit)
+	}
+	return b, err
+}
+
+func writeEvaluation(mw *multipart.Writer, manifestPath, baselinePath string) error {
+	raw, err := readJSONFile(manifestPath, "manifest", 2)
+	if err != nil {
+		return err
+	}
+	m := &qualityv1.EvaluationManifest{}
+	if err = protojson.Unmarshal(raw, m); err != nil {
+		return err
+	}
+	if err = uploadAssets(mw, m, filepath.Dir(manifestPath)); err != nil {
+		return err
+	}
+	encoded, err := protojson.Marshal(m)
+	if err != nil {
+		return err
+	}
+	if err = mw.WriteField("manifest", string(encoded)); err != nil {
+		return err
+	}
+	if baselinePath == "" {
+		return nil
+	}
+	b, err := readJSONFile(baselinePath, "baseline", 4)
+	if err != nil {
+		return err
+	}
+	return mw.WriteField("baseline", string(bytes.TrimSpace(b)))
+}
+
+func uploadAssets(mw *multipart.Writer, m *qualityv1.EvaluationManifest, dir string) error {
+	parts := map[string]string{}
+	for _, c := range m.Cases {
+		for _, field := range []*string{&c.Input, &c.Reference, &c.Output} {
+			if *field == "" {
+				continue
+			}
+			path := filepath.Clean(*field)
+			if !filepath.IsAbs(path) {
+				path = filepath.Join(dir, path)
+			}
+			if _, ok := parts[path]; !ok {
+				key := fmt.Sprintf("asset_%d", len(parts))
+				if err := writeAsset(mw, key, path); err != nil {
+					return err
+				}
+				parts[path] = key
+			}
+			*field = parts[path]
+		}
+	}
+	return nil
+}
+
+func writeAsset(mw *multipart.Writer, key, path string) error {
+	f, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	part, err := mw.CreateFormFile(key, filepath.Base(path))
+	if err != nil {
+		return err
+	}
+	n, err := io.Copy(part, io.LimitReader(f, (32<<20)+1))
+	if err != nil {
+		return err
+	}
+	if n == 0 || n > 32<<20 {
+		return fmt.Errorf("image %s is empty or exceeds 32 MiB", path)
+	}
+	return nil
 }

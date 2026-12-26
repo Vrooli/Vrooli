@@ -1,0 +1,26 @@
+{
+  "_metadata": {
+    "schema_version": "1.0.0",
+    "module": "household"
+  },
+  "requirements": [
+    {
+      "id": "IMG-P2-006",
+      "prd_ref": "OT-P2-006",
+      "title": "Commercial release",
+      "description": "Verify purchase, transfer, disconnected restore, metered render and refund on a rights-cleared distribution.",
+      "status": "planned",
+      "criticality": "P2",
+      "category": "household",
+      "validation": [
+        {
+          "type": "manual",
+          "ref": "docs/internal/PROGRESS.md",
+          "phase": "business",
+          "status": "planned",
+          "notes": "Verify purchase, transfer, disconnected restore, metered render and refund on a rights-cleared distribution."
+        }
+      ]
+    }
+  ]
+}

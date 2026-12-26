@@ -1,0 +1,21 @@
+.ts-controls {min-width:0}
+.ts-controls summary {cursor:pointer;color:var(--soft);line-height:44px;font-weight:540}
+.ts-controls small {display:block;color:var(--soft);font-size:.85em;overflow-wrap:anywhere}
+.ts-range,.ts-control {display:flex;gap:10px;align-items:center;justify-content:space-between;min-height:44px}
+.ts-range label {display:grid;flex:1;align-items:center;grid-template-columns:1fr auto;min-width:0;padding-top:4px}
+.ts-range output {color:var(--soft);font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+.ts-range input[type=range] {appearance:none;display:block;grid-column:span 2;cursor:pointer;width:100%;margin:0;height:20px;accent-color:var(--ink);background:linear-gradient(var(--line),var(--line)) center / 100% 3px no-repeat}
+.ts-range input[type=range]::-webkit-slider-thumb {appearance:none;background:var(--ink);border-radius:50%;width:15px;height:15px;box-shadow:0 0 0 4px var(--card)}
+.ts-range input[type=range]::-moz-range-thumb {appearance:none;background:var(--ink);border-radius:50%;border:0;width:15px;height:15px}
+.app .ts-range button {display:grid;place-items:center;color:var(--soft);width:30px;height:44px;margin-inline:-1px -6px}
+.ts-control :is(input:not([type=checkbox]),select) {border:0;background:var(--field);color:var(--ink);font:inherit;padding:6px 8px;min-width:0;max-width:56%;border-radius:8px;min-height:34px}
+.ts-control input[type=number] {width:6.6em;max-width:100%;font-variant-numeric:tabular-nums}
+.ts-control>span:has(input) {max-width:55%;text-align:end}
+.ts-control input[type=color] {padding:0;overflow:hidden;cursor:pointer}
+.ts-control input[type=checkbox] {accent-color:var(--ruby);width:21px;height:21px}
+@media(pointer:coarse),(max-width:699px){
+  .ts-range input[type=range] {height:36px}
+  .ts-range input[type=range]::-webkit-slider-thumb {width:28px;height:28px}
+  .app .ts-range button {width:44px}
+  .ts-control :is(input:not([type=checkbox]),select) {min-height:44px}
+}

@@ -10,31 +10,28 @@ import (
 
 // Environment switches. Every value is optional; unset keeps the default.
 const (
-	EnvAutoAcquire = "IMAGE_TOOLS_MODEL_AUTO_ACQUIRE"
-	EnvAutoOffload = "IMAGE_TOOLS_MODEL_AUTO_OFFLOAD"
-	EnvReserve     = "IMAGE_TOOLS_MODEL_OFFLOAD_RESERVE"
-	EnvAmple       = "IMAGE_TOOLS_MODEL_OFFLOAD_AMPLE"
-	EnvMinIdle     = "IMAGE_TOOLS_MODEL_OFFLOAD_MIN_IDLE"
-	EnvMaxIdle     = "IMAGE_TOOLS_MODEL_OFFLOAD_MAX_IDLE"
-	EnvInterval    = "IMAGE_TOOLS_MODEL_OFFLOAD_INTERVAL"
+	EnvAutoAcquire    = "IMAGE_TOOLS_MODEL_AUTO_ACQUIRE"
+	EnvSweepAbandoned = "IMAGE_TOOLS_MODEL_SWEEP_ABANDONED"
+	EnvReserve        = "IMAGE_TOOLS_MODEL_OFFLOAD_RESERVE"
+	EnvAmple          = "IMAGE_TOOLS_MODEL_OFFLOAD_AMPLE"
+	EnvMinIdle        = "IMAGE_TOOLS_MODEL_OFFLOAD_MIN_IDLE"
+	EnvMaxIdle        = "IMAGE_TOOLS_MODEL_OFFLOAD_MAX_IDLE"
+	EnvInterval       = "IMAGE_TOOLS_MODEL_OFFLOAD_INTERVAL"
 	// EnvStagingGrace is how long an unowned acquisition staging directory must
 	// go without a write before it is reclaimed as abandoned.
 	EnvStagingGrace = "IMAGE_TOOLS_MODEL_STAGING_GRACE"
 	defaultInterval = 30 * time.Minute
-	// DefaultStartupDelay leaves time to review `image-tools models storage`
-	// after a restart before the first automatic pass can remove anything.
-	DefaultStartupDelay = 20 * time.Minute
 )
 
 // ConfigFromEnv builds the service configuration. The host disk floor is not
 // configuration: the service reads it from the shared ledger when it plans.
 func ConfigFromEnv(getenv func(string) string) (Config, error) {
-	cfg := Config{Policy: DefaultPolicy(), AutoAcquire: true, AutoOffload: true, Interval: defaultInterval, StartupDelay: DefaultStartupDelay, StagingGrace: DefaultStagingGrace, StagingBootDelay: DefaultStagingBootDelay}
+	cfg := Config{Policy: DefaultPolicy(), AutoAcquire: true, SweepAbandoned: true, Interval: defaultInterval, StagingGrace: DefaultStagingGrace, StagingBootDelay: DefaultStagingBootDelay}
 	var err error
 	if cfg.AutoAcquire, err = envBool(getenv, EnvAutoAcquire, true); err != nil {
 		return cfg, err
 	}
-	if cfg.AutoOffload, err = envBool(getenv, EnvAutoOffload, true); err != nil {
+	if cfg.SweepAbandoned, err = envBool(getenv, EnvSweepAbandoned, true); err != nil {
 		return cfg, err
 	}
 	for _, item := range []struct {

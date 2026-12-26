@@ -21,21 +21,15 @@ func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup
 	c := pc.NewPreparationServiceClient(httpClient, url)
 	bindings := map[string]func(cliapp.RunContext) error{
 		"PreparationService.AssessRepair": func(ctx cliapp.RunContext) error {
-			contextPixels, maxEdge := uint64(0), uint64(0)
-			var err error
-			if value := ctx.Flag("context-pixels"); value != "" {
-				contextPixels, err = strconv.ParseUint(value, 10, 32)
-				if err != nil {
-					return fmt.Errorf("invalid --context-pixels: %w", err)
-				}
+			contextPixels, err := number(ctx, "context-pixels", 0)
+			if err != nil {
+				return err
 			}
-			if value := ctx.Flag("max-edge-px"); value != "" {
-				maxEdge, err = strconv.ParseUint(value, 10, 32)
-				if err != nil {
-					return fmt.Errorf("invalid --max-edge-px: %w", err)
-				}
+			maxEdge, err := number(ctx, "max-edge-px", 0)
+			if err != nil {
+				return err
 			}
-			resp, err := c.AssessRepair(context.Background(), connect.NewRequest(&v1.AssessRepairRequest{MaskRef: ctx.Positional("mask_ref"), Inpaint: &shared.InpaintParams{CropToMask: ctx.BoolFlag("crop-to-mask"), ContextPixels: uint32(contextPixels), MaxEdgePx: uint32(maxEdge)}}))
+			resp, err := c.AssessRepair(context.Background(), connect.NewRequest(&v1.AssessRepairRequest{MaskRef: ctx.Positional("mask_ref"), Inpaint: &shared.InpaintParams{CropToMask: ctx.BoolFlag("crop-to-mask"), ContextPixels: contextPixels, MaxEdgePx: maxEdge}}))
 			if err != nil {
 				return cliapp.WrapAPIError("assess repair context", err, nil)
 			}
@@ -61,15 +55,11 @@ func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup
 			return render(ctx, resp.Msg)
 		},
 		"PreparationService.ListPhotographs": func(ctx cliapp.RunContext) error {
-			limit := uint64(30)
-			var err error
-			if ctx.Flag("limit") != "" {
-				limit, err = strconv.ParseUint(ctx.Flag("limit"), 10, 32)
-				if err != nil {
-					return fmt.Errorf("invalid --limit: %w", err)
-				}
+			limit, err := number(ctx, "limit", 30)
+			if err != nil {
+				return err
 			}
-			resp, err := c.ListPhotographs(context.Background(), connect.NewRequest(&v1.ListPhotographsRequest{Limit: uint32(limit)}))
+			resp, err := c.ListPhotographs(context.Background(), connect.NewRequest(&v1.ListPhotographsRequest{Limit: limit}))
 			if err != nil {
 				return cliapp.WrapAPIError("list photograph preparations", err, nil)
 			}
@@ -98,35 +88,36 @@ func render(ctx cliapp.RunContext, resp *v1.PhotographResponse) error {
 	p := resp.GetPhotograph()
 	return cliapp.RenderProtoList(ctx, resp, cliapp.ListReport{Summary: []string{p.GetLabel() + " [" + p.GetManifest().GetReview().GetDecision() + "]"}, ResultsHeading: "Immutable preparation", Results: []string{"id: " + p.GetId(), "bundle: " + p.GetBundleRef(), "parent: " + p.GetParentId()}})
 }
-func readInput(ctx cliapp.RunContext, m proto.Message) error {
-	raw := ctx.Flag("request")
+
+func number(ctx cliapp.RunContext, flag string, fallback uint32) (uint32, error) {
+	raw := ctx.Flag(flag)
 	if raw == "" {
-		return readRequest(ctx.Flag("file"), m)
+		return fallback, nil
 	}
-	if ctx.Flag("file") != "" {
-		return fmt.Errorf("use exactly one of --file or --request")
+	n, err := strconv.ParseUint(raw, 10, 32)
+	if err != nil {
+		return 0, fmt.Errorf("invalid --%s: %w", flag, err)
 	}
-	if len(raw) > 256<<10 {
-		return fmt.Errorf("preparation request exceeds 256 KiB")
-	}
-	if err := protojson.Unmarshal([]byte(raw), m); err != nil {
-		return fmt.Errorf("preparation request: %w", err)
-	}
-	return nil
+	return uint32(n), nil
 }
 
-func readRequest(path string, m proto.Message) error {
-	if path == "" {
-		return fmt.Errorf("--file is required")
-	}
-	f, err := os.Open(path)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-	raw, err := io.ReadAll(io.LimitReader(f, (256<<10)+1))
-	if err != nil {
-		return err
+func readInput(ctx cliapp.RunContext, m proto.Message) error {
+	raw, path := []byte(ctx.Flag("request")), ctx.Flag("file")
+	if path != "" {
+		if len(raw) > 0 {
+			return fmt.Errorf("use exactly one of --file or --request")
+		}
+		f, err := os.Open(path)
+		if err != nil {
+			return err
+		}
+		defer f.Close()
+		raw, err = io.ReadAll(io.LimitReader(f, (256<<10)+1))
+		if err != nil {
+			return err
+		}
+	} else if len(raw) == 0 {
+		return fmt.Errorf("provide a preparation request with --file or --request")
 	}
 	if len(raw) > 256<<10 {
 		return fmt.Errorf("preparation request exceeds 256 KiB")

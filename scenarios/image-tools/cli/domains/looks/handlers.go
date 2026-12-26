@@ -1,17 +1,16 @@
 package looks
 
 import (
-	"context"
 	"fmt"
 	"os"
 	"strings"
 
-	"connectrpc.com/connect"
 	"github.com/vrooli/cli-core/cliapp"
-	"google.golang.org/protobuf/encoding/protojson"
-
 	looksv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/looks"
 	looksconnect "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/looks/looks_v1connect"
+	"google.golang.org/protobuf/encoding/protojson"
+
+	"image-tools/cli/internal/rpc"
 )
 
 type handlers struct {
@@ -28,16 +27,16 @@ func newHandlers(core *cliapp.ScenarioApp) *handlers {
 }
 
 func (h *handlers) list(ctx cliapp.RunContext) error {
-	resp, err := h.client.ListLooks(context.Background(), connect.NewRequest(&looksv1.ListLooksRequest{Kind: parseKind(ctx.Flag("kind"))}))
+	resp, err := rpc.Call("list looks", h.client.ListLooks, &looksv1.ListLooksRequest{Kind: parseKind(ctx.Flag("kind"))})
 	if err != nil {
-		return cliapp.WrapAPIError("list looks", err, nil)
+		return err
 	}
-	results := make([]string, 0, len(resp.Msg.GetLooks()))
-	for _, l := range resp.Msg.GetLooks() {
+	results := make([]string, 0, len(resp.GetLooks()))
+	for _, l := range resp.GetLooks() {
 		results = append(results, formatLook(l))
 	}
-	return cliapp.RenderProtoList(ctx, resp.Msg, cliapp.ListReport{
-		Summary:        []string{fmt.Sprintf("%d Look(s).", len(resp.Msg.GetLooks()))},
+	return cliapp.RenderProtoList(ctx, resp, cliapp.ListReport{
+		Summary:        []string{fmt.Sprintf("%d Look(s).", len(resp.GetLooks()))},
 		ResultsHeading: "Looks",
 		Results:        results,
 		RetrievalHints: []string{
@@ -50,14 +49,14 @@ func (h *handlers) list(ctx cliapp.RunContext) error {
 
 func (h *handlers) get(ctx cliapp.RunContext) error {
 	id := ctx.Positional("id")
-	resp, err := h.client.GetLook(context.Background(), connect.NewRequest(&looksv1.GetLookRequest{Id: id}))
+	resp, err := rpc.Call(fmt.Sprintf("get look %q", id), h.client.GetLook, &looksv1.GetLookRequest{Id: id})
 	if err != nil {
-		return cliapp.WrapAPIError(fmt.Sprintf("get look %q", id), err, nil)
+		return err
 	}
-	return cliapp.RenderProtoList(ctx, resp.Msg, cliapp.ListReport{
-		Summary:        []string{fmt.Sprintf("Look %s.", resp.Msg.GetLook().GetId())},
+	return cliapp.RenderProtoList(ctx, resp, cliapp.ListReport{
+		Summary:        []string{fmt.Sprintf("Look %s.", resp.GetLook().GetId())},
 		ResultsHeading: "Look",
-		Results:        []string{formatLookDetail(resp.Msg.GetLook())},
+		Results:        []string{formatLookDetail(resp.GetLook())},
 	})
 }
 
@@ -66,13 +65,13 @@ func (h *handlers) create(ctx cliapp.RunContext) error {
 	if err != nil {
 		return err
 	}
-	resp, err := h.client.CreateLook(context.Background(), connect.NewRequest(&looksv1.CreateLookRequest{Look: look}))
+	resp, err := rpc.Call("create look", h.client.CreateLook, &looksv1.CreateLookRequest{Look: look})
 	if err != nil {
-		return cliapp.WrapAPIError("create look", err, nil)
+		return err
 	}
 	return ctx.RenderMutation(cliapp.MutationReport{
-		Result:  []string{fmt.Sprintf("Created Look %s", resp.Msg.GetLook().GetId())},
-		Changes: []string{formatLookDetail(resp.Msg.GetLook())},
+		Result:  []string{fmt.Sprintf("Created Look %s", resp.GetLook().GetId())},
+		Changes: []string{formatLookDetail(resp.GetLook())},
 	})
 }
 
@@ -84,49 +83,49 @@ func (h *handlers) update(ctx cliapp.RunContext) error {
 	if look.GetId() == "" {
 		return fmt.Errorf("the Look file must include an \"id\" to update")
 	}
-	resp, err := h.client.UpdateLook(context.Background(), connect.NewRequest(&looksv1.UpdateLookRequest{Look: look}))
+	resp, err := rpc.Call("update look", h.client.UpdateLook, &looksv1.UpdateLookRequest{Look: look})
 	if err != nil {
-		return cliapp.WrapAPIError("update look", err, nil)
+		return err
 	}
 	return ctx.RenderMutation(cliapp.MutationReport{
-		Result:  []string{fmt.Sprintf("Updated Look %s", resp.Msg.GetLook().GetId())},
-		Changes: []string{formatLookDetail(resp.Msg.GetLook())},
+		Result:  []string{fmt.Sprintf("Updated Look %s", resp.GetLook().GetId())},
+		Changes: []string{formatLookDetail(resp.GetLook())},
 	})
 }
 
 func (h *handlers) del(ctx cliapp.RunContext) error {
 	id := ctx.Positional("id")
-	_, err := h.client.DeleteLook(context.Background(), connect.NewRequest(&looksv1.DeleteLookRequest{Id: id}))
+	_, err := rpc.Call(fmt.Sprintf("delete look %q", id), h.client.DeleteLook, &looksv1.DeleteLookRequest{Id: id})
 	if err != nil {
-		return cliapp.WrapAPIError(fmt.Sprintf("delete look %q", id), err, nil)
+		return err
 	}
 	return ctx.RenderMutation(cliapp.MutationReport{Result: []string{fmt.Sprintf("Deleted Look %s", id)}})
 }
 
 func (h *handlers) compile(ctx cliapp.RunContext) error {
-	resp, err := h.client.CompileLook(context.Background(), connect.NewRequest(&looksv1.CompileLookRequest{
+	resp, err := rpc.Call("compile look", h.client.CompileLook, &looksv1.CompileLookRequest{
 		LookId:   ctx.Positional("look_id"),
 		Subject:  ctx.Flag("subject"),
 		Prompt:   ctx.Flag("prompt"),
 		HasInput: ctx.BoolFlag("has-input"),
-	}))
+	})
 	if err != nil {
-		return cliapp.WrapAPIError("compile look", err, nil)
+		return err
 	}
-	results := make([]string, 0, len(resp.Msg.GetSteps()))
-	for i, s := range resp.Msg.GetSteps() {
+	results := make([]string, 0, len(resp.GetSteps()))
+	for i, s := range resp.GetSteps() {
 		results = append(results, fmt.Sprintf("%d. %-14s [%s] %s", i+1, s.GetOperation(), stepKindName(s.GetKind()), formatParams(s.GetParams())))
 	}
 	summary := []string{
-		fmt.Sprintf("%d step(s); requires_image=%t requires_mask=%t", len(resp.Msg.GetSteps()), resp.Msg.GetRequiresImage(), resp.Msg.GetRequiresMask()),
+		fmt.Sprintf("%d step(s); requires_image=%t requires_mask=%t", len(resp.GetSteps()), resp.GetRequiresImage(), resp.GetRequiresMask()),
 	}
-	if p := resp.Msg.GetPrimaryPrompt(); p != "" {
+	if p := resp.GetPrimaryPrompt(); p != "" {
 		summary = append(summary, "prompt: "+p)
 	}
-	for _, w := range resp.Msg.GetWarnings() {
+	for _, w := range resp.GetWarnings() {
 		summary = append(summary, "warning: "+w)
 	}
-	return cliapp.RenderProtoList(ctx, resp.Msg, cliapp.ListReport{
+	return cliapp.RenderProtoList(ctx, resp, cliapp.ListReport{
 		Summary:        summary,
 		ResultsHeading: "Compiled steps",
 		Results:        results,
@@ -135,12 +134,12 @@ func (h *handlers) compile(ctx cliapp.RunContext) error {
 
 func (h *handlers) renderPreview(ctx cliapp.RunContext) error {
 	id := ctx.Positional("look_id")
-	resp, err := h.client.RenderPreview(context.Background(), connect.NewRequest(&looksv1.RenderPreviewRequest{LookId: id}))
+	resp, err := rpc.Call(fmt.Sprintf("render preview %q", id), h.client.RenderPreview, &looksv1.RenderPreviewRequest{LookId: id})
 	if err != nil {
-		return cliapp.WrapAPIError(fmt.Sprintf("render preview %q", id), err, nil)
+		return err
 	}
-	changes := []string{fmt.Sprintf("thumbnail: %s", resp.Msg.GetThumbnailRef())}
-	if d := resp.Msg.GetDeferredSteps(); len(d) > 0 {
+	changes := []string{fmt.Sprintf("thumbnail: %s", resp.GetThumbnailRef())}
+	if d := resp.GetDeferredSteps(); len(d) > 0 {
 		changes = append(changes, "deferred (need a backend): "+strings.Join(d, ", "))
 	}
 	return ctx.RenderMutation(cliapp.MutationReport{

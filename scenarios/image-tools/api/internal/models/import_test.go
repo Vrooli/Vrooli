@@ -67,7 +67,7 @@ func TestBuildImportEntry_SingleFileURL(t *testing.T) {
 	if err := RequireLocalUsePermitted(context.Background(), nil, unattested); err != nil {
 		t.Fatalf("local use of an unattested import: %v", err)
 	}
-	if err := RequireUsePermitted(context.Background(), nil, unattested, RightsUseMonetizedUse); err == nil {
+	if err := requireUse(context.Background(), nil, unattested, RightsUseMonetizedUse); err == nil {
 		t.Fatal("monetized use of an unattested import must stay refused")
 	}
 	entry, err := BuildImportEntry(meta, ImportConfirm{ID: "imported-spicy", Name: "Spicy", Architecture: ArchSDXL, AttestCommercialRights: true})

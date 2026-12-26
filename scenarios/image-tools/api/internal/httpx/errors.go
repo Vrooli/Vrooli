@@ -13,7 +13,7 @@
 package httpx
 
 import (
-	"log"
+	"log/slog"
 	"net/http"
 
 	"google.golang.org/protobuf/encoding/protojson"
@@ -29,6 +29,12 @@ const (
 	// CodeInvalidRequest covers all client-side parse / validation
 	// failures (malformed JSON, missing required field, unknown field).
 	CodeInvalidRequest = "invalid_request"
+
+	// CodeUnauthenticated covers requests lacking an accepted identity.
+	CodeUnauthenticated = "unauthenticated"
+
+	// CodeConflict means the requested change disagrees with current state.
+	CodeConflict = "conflict"
 
 	// CodeNotFound is the canonical 404 code. Use when a resource
 	// identifier resolves to nothing rather than for "endpoint missing".
@@ -88,7 +94,7 @@ func WriteError(w http.ResponseWriter, status int, code, message string) {
 		// comment). If a future shape change makes this firable, the
 		// scenario MUST thread a logger through WriteError instead of
 		// keeping this global-log fallback.
-		log.Printf("httpx.WriteError: protojson marshal failed: %v", err)
+		slog.Warn("httpx.WriteError: protojson marshal failed", "error", err)
 		body = []byte(`{"code":"internal","message":"error envelope marshal failed"}`)
 		status = http.StatusInternalServerError
 	}
@@ -102,7 +108,7 @@ func WriteError(w http.ResponseWriter, status int, code, message string) {
 func WriteProto(w http.ResponseWriter, status int, msg proto.Message) {
 	body, err := (protojson.MarshalOptions{UseProtoNames: true}).Marshal(msg)
 	if err != nil {
-		log.Printf("httpx.WriteProto: protojson marshal failed: %v", err)
+		slog.Warn("httpx.WriteProto: protojson marshal failed", "error", err)
 		WriteError(w, http.StatusInternalServerError, CodeInternal, "response marshal failed")
 		return
 	}

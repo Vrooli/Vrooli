@@ -1,13 +1,15 @@
 package video
 
 import (
+	"image-tools/internal/opid"
+
 	"context"
 	"fmt"
 	"strconv"
 	"strings"
 )
 
-const JoinOperation = "video_join"
+const JoinOperation = opid.VideoJoin
 
 // Join defines the square-pixel canvas and constant frame rate of two
 // consecutive source clips. Content is fitted inside the canvas.

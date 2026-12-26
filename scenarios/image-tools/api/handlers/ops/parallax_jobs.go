@@ -16,20 +16,21 @@ import (
 	"image-tools/internal/httpx"
 	"image-tools/internal/jobrunner"
 	internaljobs "image-tools/internal/jobs"
+	"image-tools/internal/opid"
 	internalops "image-tools/internal/ops"
 	"image-tools/internal/storage"
 )
 
-const parallaxJobOperation = "parallax"
+const parallaxJobOperation = opid.Parallax
 
 type retainedJobQueue interface {
 	Submit(context.Context, internaljobs.Spec) (internaljobs.Job, error)
 	GetByClientOperation(context.Context, string) (internaljobs.Job, error)
 }
 type parallaxPayload struct {
-	Params *internalops.Params `json:"params"`
-	Input  string              `json:"input"`
-	Plates []string            `json:"plates"`
+	Params *internalops.Settings `json:"params"`
+	Input  string                `json:"input"`
+	Plates []string              `json:"plates"`
 }
 
 // RegisterParallaxRunner reuses the existing CPU lane, job cancellation and blob
@@ -67,13 +68,13 @@ func RegisterParallaxRunner(dispatcher *jobrunner.Dispatcher, store BlobStore) {
 			payload.Params.Plates[i].Image = data
 		}
 		emit(5, "Rendering prepared depth layers")
-		result, err := internalops.ExecuteContext(ctx, "parallax", source, payload.Params)
+		result, err := internalops.ExecuteContext(ctx, opid.Parallax, source, payload.Params)
 		if err != nil {
 			return internaljobs.Result{}, err
 		}
 		emit(95, "Publishing lossless frames and provenance")
 		sum := sha256.Sum256(result.Bytes)
-		key := "out/parallax-" + hex.EncodeToString(sum[:]) + ".zip"
+		key := "out/parallax-" + job.ID + ".zip"
 		ref, err := store.Write(ctx, storage.OutputTarget{BlobKey: key}, bytes.NewReader(result.Bytes), result.Mime)
 		if err != nil {
 			return internaljobs.Result{}, err
@@ -82,7 +83,7 @@ func RegisterParallaxRunner(dispatcher *jobrunner.Dispatcher, store BlobStore) {
 	})
 }
 
-func (h *Deps) submitParallax(w http.ResponseWriter, r *http.Request, input []byte, p *internalops.Params) {
+func (h *Deps) submitParallax(w http.ResponseWriter, r *http.Request, input []byte, p *internalops.Settings) {
 	queue, ok := h.Jobs.(retainedJobQueue)
 	if !ok {
 		httpx.WriteError(w, 503, httpx.CodeInternal, "Parallax job runner is unavailable")

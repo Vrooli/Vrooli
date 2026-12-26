@@ -3,6 +3,7 @@ package ai
 import (
 	"context"
 	"fmt"
+	"image-tools/internal/capability"
 	"sync"
 	"time"
 
@@ -145,111 +146,29 @@ func HostToolBindings() []HostToolBinding {
 // providerSpec. They are data here rather than appends inside the projection so
 // that adding one is a row, and so the conformance test cannot miss it.
 var hostToolOnlyBindings = []HostToolBinding{
-	{Provider: "llama.cpp", HostTool: llamaCppHostTool, Ops: []string{"caption"}},
-	{Provider: "tesseract", HostTool: "tesseract", Ops: []string{"ocr"}},
-}
-
-// nativeTechnique is a thin constructor for a proven, native technique row: a
-// stable name, the op it yields, and the pure arg-builder. PipelineClass/Caveat
-// stay empty (no derived-op quality note); a later phase populates those for
-// architecture-derived techniques.
-func nativeTechnique(name, op string, build technique.ArgBuilder) technique.Technique {
-	return technique.Technique{Name: name, Op: op, Ready: true, Build: build}
-}
-
-// conditioningTechnique is a native technique whose builder consumes the
-// conditioning adapter stack (LoRA/ControlNet/IP-Adapter). Marking it Adapters
-// lets backend selection route a conditioned request to this backend (the
-// diffusers sidecar) rather than the model's default non-conditioning backend.
-func conditioningTechnique(name, op string, build technique.ArgBuilder) technique.Technique {
-	t := nativeTechnique(name, op, build)
-	t.Adapters = true
-	return t
+	{Provider: "llama.cpp", HostTool: llamaCppHostTool, Ops: capability.OperationsForBackend(capability.EngineAI, "llama.cpp")},
+	{Provider: "tesseract", HostTool: "tesseract", Ops: capability.OperationsForBackend(capability.EngineAnalysis, "tesseract")},
 }
 
 func providerSpecs() []providerSpec {
-	return []providerSpec{
+	specs := []providerSpec{
 		{
 			name: "stable-diffusion.cpp", program: "sd", programAliases: []string{"sd-gpu"}, gpuCapable: true, hostTool: "sd", gpuProbe: "sd", progressScan: "sd",
-			techniques: []technique.Technique{
-				nativeTechnique("sd-txt2img", "text_to_image", technique.StableDiffusionCpp),
-				nativeTechnique("sd-img2img", "image_to_image", technique.StableDiffusionCpp),
-			},
 		},
 		{
 			name: "diffusers", program: pythonProgram, gpuCapable: true, hostTool: "uv", gpuProbe: "torch", imports: []string{"diffusers", "torch", "PIL"},
-			techniques: []technique.Technique{
-				conditioningTechnique("diffusers-txt2img", "text_to_image", technique.DiffusersText2Image),
-				conditioningTechnique("diffusers-img2img", "image_to_image", technique.DiffusersImg2Img),
-				conditioningTechnique("diffusers-inpaint", "inpaint", technique.DiffusersInpaint),
-				conditioningTechnique("diffusers-outpaint", "outpaint", technique.DiffusersInpaint),
-				conditioningTechnique("diffusers-background-replace", "background_replace", technique.DiffusersInpaint),
-				nativeTechnique("diffusers-edit-instruct", "edit_instruct", technique.DiffusersEditInstruct),
-				// Garment replace is a masked inpaint driven by a prompt; the model
-				// row declares which weights back it. See DECISIONS.md 2026-07-04 for
-				// the capability policy. The dedicated face swappers are onnxruntime
-				// models; a reference-editing family (FLUX.2 [klein]) also serves
-				// face_swap as a general-model route, picked only by naming it.
-				nativeTechnique("diffusers-face-swap", "face_swap", technique.DiffusersFaceSwapInstruct),
-				conditioningTechnique("diffusers-garment-replace", "garment_replace", technique.DiffusersInpaint),
-			},
 		},
 		{
 			name: "iopaint", program: "iopaint", gpuCapable: true, hostTool: "iopaint",
-			techniques: []technique.Technique{
-				nativeTechnique("iopaint-object-removal", "object_removal", technique.Iopaint),
-			},
 		},
 		{
 			name: "realesrgan-ncnn-vulkan", program: "realesrgan-ncnn-vulkan", gpuCapable: true, hostTool: "realesrgan-ncnn-vulkan",
-			techniques: []technique.Technique{
-				nativeTechnique("realesrgan-upscale", "upscale", technique.Realesrgan),
-				nativeTechnique("realesrgan-denoise", "denoise", technique.Realesrgan),
-			},
 		},
 		{
 			name: "rembg", program: "rembg", gpuCapable: false, hostTool: "rembg",
-			techniques: []technique.Technique{
-				nativeTechnique("rembg-background-removal", "background_removal", technique.Rembg),
-				nativeTechnique("rembg-background-replace", "background_replace", technique.Rembg),
-			},
 		},
 		{
 			name: "onnxruntime", program: pythonProgram, gpuCapable: true, hostTool: "uv", gpuProbe: "onnx", warmSidecar: true, cpuRetryAfterOOM: true, imports: []string{"onnxruntime", "PIL", "numpy"},
-			// CUDA qualified per op: background_removal and segment by the speedup
-			// e2e; depth_map (Depth Anything V2 Small/Large) and face_restore
-			// (RestoreFormer++/CodeFormer) by the 2026-11-21 licence-gated model
-			// evaluation (same sidecar modules on CUDAExecutionProvider, 2.3GB VRAM).
-			// colorize and denoise join them on the 2026-11-23 warm-session measurement
-			// (same sidecar module, CPU 4 threads vs CUDA, steady state): ddcolor-large
-			// 2.4-2.9 s vs 0.95-1.2 s, ddcolor-tiny 1.9-2.8 s vs 1.35-1.6 s, SCUNet on a
-			// 768x1024 photo 18-20 s vs 1.0 s (it needs about 6 GB; a GPU run that runs
-			// out of memory repeats on the CPU, cpuRetryAfterOOM). The small classifiers
-			// (nsfw_classify, age_estimate, embedding, object_detection) gain 0.02-0.2 s,
-			// less than a GPU lease and a held warm residency cost, so they stay on the
-			// CPU. ocr stays on the CPU too: its detector pyramid needs 1.8 GB buffers and
-			// failed on CUDA with 3-7 GB free. deblur stays: the NAFNet export is int8 and
-			// ONNX Runtime's CUDA provider has no DequantizeLinear kernel for it.
-			gpuQualifiedOps: []string{"background_removal", "segment", "depth_map", "face_restore", "face_swap", "colorize", "denoise"},
-			techniques: []technique.Technique{
-				nativeTechnique("onnx-denoise", "denoise", technique.OnnxSidecar),
-				nativeTechnique("onnx-deblur", "deblur", technique.OnnxSidecar),
-				nativeTechnique("onnx-background-removal", "background_removal", technique.OnnxSidecar),
-				nativeTechnique("onnx-object-removal", "object_removal", technique.OnnxSidecar),
-				nativeTechnique("onnx-colorize", "colorize", technique.OnnxSidecar),
-				nativeTechnique("onnx-depth-map", "depth_map", technique.OnnxSidecar),
-				nativeTechnique("onnx-face-restore", "face_restore", technique.OnnxSidecar),
-				nativeTechnique("onnx-face-swap", "face_swap", technique.OnnxSidecar),
-				nativeTechnique("onnx-pose-extract", "pose_extract", technique.OnnxSidecar),
-				nativeTechnique("moge-scene-geometry", "scene_geometry", technique.OnnxSidecar),
-				nativeTechnique("onnx-object-detection", "object_detection", technique.OnnxSidecar),
-				nativeTechnique("onnx-segment", "segment", technique.OnnxSidecar),
-				nativeTechnique("onnx-tagging", "tagging", technique.OnnxSidecar),
-				nativeTechnique("onnx-nsfw-classify", "nsfw_classify", technique.OnnxSidecar),
-				nativeTechnique("onnx-ocr", "ocr", technique.OnnxSidecar),
-				nativeTechnique("onnx-age-estimate", "age_estimate", technique.OnnxSidecar),
-				nativeTechnique("onnx-embedding", "embedding", technique.OnnxSidecar),
-			},
 		},
 		{
 			// One provider row for the python-sidecar backend. It previously appeared
@@ -258,43 +177,33 @@ func providerSpecs() []providerSpec {
 			// two registrations.
 			name: "python-sidecar", program: pythonProgram, gpuCapable: false, hostTool: "uv",
 			imports: []string{"onnxruntime", "torch", "basicsr", "facexlib", "PIL", "numpy"},
-			techniques: []technique.Technique{
-				nativeTechnique("python-sidecar-colorize", "colorize", technique.PythonSidecar),
-				nativeTechnique("python-sidecar-old-photo-restore", "old_photo_restore", technique.PythonSidecar),
-			},
 		},
 		{
 			name: "sam2-transformers", program: pythonProgram, gpuCapable: true, hostTool: "uv", gpuProbe: "torch", warmSidecar: true, imports: []string{"torch", "transformers", "PIL"},
-			techniques: []technique.Technique{
-				nativeTechnique("sam2-transformers-segment", "segment", technique.SAM2Sidecar),
-			},
 		},
 		{
 			// SegFormer human/clothes parsers: a phrase ("hair", "the jacket") or a point
 			// becomes the pixels of a parser label. Same torch + transformers runtime and
 			// warm worker as SAM 2; a separate backend because the technique differs.
 			name: "segformer-transformers", program: pythonProgram, gpuCapable: true, hostTool: "uv", gpuProbe: "torch", warmSidecar: true, imports: []string{"torch", "transformers", "PIL", "scipy"},
-			techniques: []technique.Technique{
-				nativeTechnique("segformer-semantic-segment", "segment", technique.SemanticSegmentSidecar),
-			},
 		},
 		{
 			// Florence-2: one pass yields a short caption, a paragraph caption and
 			// labelled boxes. Transformers checkpoint (no remote code), warm worker like
 			// SAM 2; the caption and detection techniques share the florence module.
 			name: "florence-transformers", program: pythonProgram, gpuCapable: true, hostTool: "uv", gpuProbe: "torch", warmSidecar: true, imports: []string{"torch", "transformers", "PIL"},
-			techniques: []technique.Technique{
-				nativeTechnique("florence-caption", "caption", technique.FlorenceSidecar),
-				nativeTechnique("florence-object-detection", "object_detection", technique.FlorenceSidecar),
-			},
 		},
 		{
 			name: "triposr", program: pythonProgram, gpuCapable: true, hostTool: "uv", gpuProbe: "torch", imports: []string{"torch", "einops", "trimesh", "skimage", "yaml"},
-			techniques: []technique.Technique{
-				nativeTechnique("triposr-image-to-object", "image_to_object", technique.TripoSRSidecar),
-			},
 		},
 	}
+	techniques, gpu := declaredTechniques(), qualifiedGPUOps()
+	for i := range specs {
+		name := specs[i].name
+		specs[i].techniques = techniques[name]
+		specs[i].gpuQualifiedOps = gpu[name]
+	}
+	return specs
 }
 
 // RegisterProviders registers the standalone AI backends on reg. Pass nil

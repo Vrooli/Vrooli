@@ -36,13 +36,13 @@ func TestDoctorCatalogProjectsModelLifecycle(t *testing.T) {
 
 	var readyModel internalmodels.Model
 	for _, model := range reg.Models() {
-		if model.Backend == internalmodels.BackendBuiltin && model.Enabled && model.CapabilityLabels.CommercialUse == internalmodels.CommercialUseYes {
+		if model.Backend == internalmodels.BackendBuiltin && model.Enabled {
 			readyModel = model
 			break
 		}
 	}
 	if readyModel.ID == "" {
-		t.Fatal("registry has no enabled commercial-clean builtin model fixture")
+		t.Fatal("registry has no enabled builtin model fixture")
 	}
 	if _, err := installer.Install(ctx, readyModel.ID, nil); err != nil {
 		t.Fatalf("install weightless fixture: %v", err)

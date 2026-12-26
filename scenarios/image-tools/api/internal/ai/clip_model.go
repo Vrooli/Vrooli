@@ -2,20 +2,16 @@ package ai
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"os/exec"
 	"runtime"
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 
 	sharedcapacity "github.com/vrooli/vrooli/packages/capacity"
 
 	"image-tools/internal/backends"
-	"image-tools/internal/capabilities"
 	"image-tools/internal/capability"
 	"image-tools/internal/capacity"
 	"image-tools/internal/jobs"
@@ -42,39 +38,52 @@ func (p ClipModelProfile) Validate(operation string) error {
 	if strings.TrimSpace(p.ModelID) == "" {
 		return errors.New("clip profile requires model_id")
 	}
-	if p.LandmarkTracking && (operation != video.FaceSwapOperation || p.MinimumPoseSimilarity == 0) {
-		return errors.New("landmark tracking requires a face swap profile with calibrated pose coverage")
-	}
-	if p.MotionCompensation && operation != video.FaceSwapOperation {
-		return errors.New("motion compensation requires a face swap profile")
+	if operation != video.FaceSwapOperation && (p.MotionCompensation || p.LandmarkTracking) {
+		return errors.New("motion compensation and landmark tracking require a face swap profile")
 	}
 	switch operation {
 	case video.FaceSwapOperation:
-		if !(p.MinimumSimilarity > 0 && p.MinimumSimilarity <= 1) ||
-			!(p.MinimumMargin > 0 && p.MinimumMargin <= 2) {
-			return errors.New("face swap profile requires valid identity tracking bounds")
-		}
-		if p.MinimumPoseSimilarity != 0 &&
-			!(p.MinimumPoseSimilarity >= p.MinimumSimilarity && p.MinimumPoseSimilarity <= 1 && p.MinimumIOU > 0 && p.MinimumIOU <= 1) {
-			return errors.New("face pose coverage requires minimum_pose_similarity at least minimum_similarity and minimum_iou in (0, 1]")
-		}
+		return p.validateTracking()
 	case video.GenerateOperation, video.SegmentOperation, video.DeblurOperation:
 	case video.ContinueOperation, video.AnimateOperation:
 		if p.ForceCPU {
 			return errors.New("conditioned VACE generation requires GPU execution")
 		}
 	case video.AppearanceOperation:
-		if !(p.MinimumIOU > 0 && p.MinimumIOU <= 1) {
-			return errors.New("appearance profile requires minimum_iou in (0, 1]")
-		}
-		if p.AppearanceMethod != "" && p.AppearanceMethod != "texture" && p.AppearanceMethod != "color" && p.AppearanceMethod != "vace" {
-			return errors.New("appearance_method must be texture, color or vace")
-		}
-		if p.AppearanceMethod == "vace" && (strings.TrimSpace(p.AppearanceGeneratorID) == "" || p.ForceCPU) {
+		return p.validateAppearance()
+	default:
+		return fmt.Errorf("unsupported clip model operation %q", operation)
+	}
+	return nil
+}
+
+func (p ClipModelProfile) validateTracking() error {
+	if p.LandmarkTracking && p.MinimumPoseSimilarity == 0 {
+		return errors.New("landmark tracking requires a face swap profile with calibrated pose coverage")
+	}
+	if !validThreshold(p.MinimumSimilarity, 1) || !validThreshold(p.MinimumMargin, 2) {
+		return errors.New("face swap profile requires valid identity tracking bounds")
+	}
+	if p.MinimumPoseSimilarity != 0 && !(p.MinimumPoseSimilarity >= p.MinimumSimilarity && p.MinimumPoseSimilarity <= 1 && validThreshold(p.MinimumIOU, 1)) {
+		return errors.New("face pose coverage requires minimum_pose_similarity at least minimum_similarity and minimum_iou in (0, 1]")
+	}
+	return nil
+}
+
+func validThreshold(v, bound float64) bool { return v > 0 && v <= bound }
+
+func (p ClipModelProfile) validateAppearance() error {
+	if !validThreshold(p.MinimumIOU, 1) {
+		return errors.New("appearance profile requires minimum_iou in (0, 1]")
+	}
+	switch p.AppearanceMethod {
+	case "", "texture", "color":
+	case "vace":
+		if strings.TrimSpace(p.AppearanceGeneratorID) == "" || p.ForceCPU {
 			return errors.New("vace appearance requires an appearance_generator_id and GPU execution")
 		}
 	default:
-		return fmt.Errorf("unsupported clip model operation %q", operation)
+		return errors.New("appearance_method must be texture, color or vace")
 	}
 	return nil
 }
@@ -89,10 +98,12 @@ type ClipWorkerParams struct {
 	Segment        *video.SegmentRequest `json:"-"`
 }
 
-type clipModelKey struct{}
-type clipGPUReleaseKey struct{}
-type clipInferenceReleaseKey struct{}
-type clipInferenceKey struct{}
+type (
+	clipModelKey            struct{}
+	clipGPUReleaseKey       struct{}
+	clipInferenceReleaseKey struct{}
+	clipInferenceKey        struct{}
+)
 
 type prepareClipInference func(context.Context) (context.Context, error)
 
@@ -146,333 +157,243 @@ type ClipModelOptions struct {
 	ReviewRAMBytes int64
 }
 
-// AdmitClipModel reuses the image model resolver and capacity lease handling.
-// Video staging and output publication remain under the video job's disk lease.
+// A clip keeps CPU and staging buffers through review. The device is
+// acquired only after media preparation. Model memory can then shrink
+// to the requested review floor.
+type clipAdmission struct {
+	admittedClipModel
+	engine                            *Engine
+	job                               jobs.Job
+	model                             models.Model
+	options                           ClipModelOptions
+	group, weights, auxiliary, device *leaseGroup
+	shrink                            sharedcapacity.RAMShrinker
+	cpuRuntimeErr                     error
+}
+
 func (e *Engine) AdmitClipModel(ctx context.Context, job jobs.Job, profile ClipModelProfile, options ClipModelOptions) (jobs.Admission, error) {
 	if err := profile.Validate(job.Operation); err != nil {
 		return jobs.Admission{}, err
 	}
+	if floor := options.ReviewRAMBytes; floor < 0 || floor > 64<<30 {
+		return jobs.Admission{}, errors.New("video review RAM estimate must be between zero and 64 GiB")
+	}
+	if profile.ForceCPU && options.RequireGPU {
+		return jobs.Admission{}, errors.New("this video request needs an accelerator, but the model profile forces CPU")
+	}
 	ctx = capacity.WithPriority(ctx, string(job.Priority))
-	group := newLeaseGroup(ctx)
-	admission := jobs.Admission{
-		Context: ctx, Release: group.release, ReleaseRetryable: true,
-		Meta: map[string]string{"model_id": profile.ModelID},
-	}
-	var native video.NativeVideoRuntime
-	var cpuRuntimeErr error
-	requireGPU := options.RequireGPU
-	use := models.RightsUseLocalInference
-	if options.Hosted {
-		use = models.RightsUseHostedInference
-	}
-	var model models.Model
-	var err error
+	meta := map[string]string{"model_id": profile.ModelID}
 	if profile.MotionCompensation {
-		admission.Meta["motion_compensation"] = "true"
+		meta["motion_compensation"] = "true"
 	}
-	nativeStill := false
-	if job.Operation == video.AnimateOperation {
-		candidate, found := e.effectiveRegistry(ctx).ByID(profile.ModelID)
-		nativeStill = found && candidate.Backend == "stable-diffusion.cpp" && candidate.Architecture == models.ArchWan22 && candidate.ServesOperation(job.Operation)
+	a := clipAdmission{
+		engine: e, job: job, options: options, group: newLeaseGroup(ctx),
+		admittedClipModel: admittedClipModel{profile: profile, operation: job.Operation, use: models.RightsUseLocalInference, meta: meta},
 	}
-	if video.ConditionedGeneration(job.Operation) && !nativeStill {
-		model, err = e.prepareClipVACE(ctx, job, profile.ModelID, use)
-		if err != nil {
-			return admission, err
-		}
-	} else {
-		var autoAcquire bool
-		model, autoAcquire, err = e.planClipModel(ctx, job, profile.ModelID)
-		if err != nil {
-			return admission, err
-		}
-		if err := e.requireClipRights(ctx, model, use); err != nil {
-			return admission, err
-		}
-		if job.Operation == video.GenerateOperation || nativeStill {
-			requireGPU = requireGPU || model.Hardware.GPURequired
-			if requireGPU && profile.ForceCPU {
-				return admission, errors.New("this video request needs an accelerator, but the model profile forces CPU")
-			}
-			if !requireGPU {
-				native, cpuRuntimeErr = video.DiscoverWan(ctx, model)
-				if profile.ForceCPU && cpuRuntimeErr != nil {
-					return admission, cpuRuntimeErr
-				}
-			}
-		}
-		if err := e.ensureRuntimeModel(ctx, model, job.ID, autoAcquire); err != nil {
-			return admission, err
-		}
-		if e.deps.ModelRuntimeReadiness != nil {
-			if ready, state := e.deps.ModelRuntimeReadiness(ctx, model.ID); !ready {
-				return admission, fmt.Errorf("%w: %q (%s)", ErrModelNotRuntimeReady, model.ID, state)
-			}
-		}
+	if options.Hosted {
+		a.use = models.RightsUseHostedInference
+	}
+	out := jobs.Admission{Context: ctx, Release: a.group.release, ReleaseRetryable: true, Meta: meta}
+	if err := a.prepare(ctx); err != nil {
+		return out, err
+	}
+	if err := a.reserve(); err != nil {
+		return out, err
+	}
+	a.device = a.child()
+	out.Context = context.WithValue(a.group.ctx, clipInferenceKey{}, prepareClipInference(a.bind))
+	out.Context = context.WithValue(out.Context, clipInferenceReleaseKey{}, a.release)
+	return out, nil
+}
 
-	}
+func nativeClip(op string, m models.Model) bool {
+	return op == video.GenerateOperation || op == video.AnimateOperation && m.Backend == "stable-diffusion.cpp" && m.Architecture == models.ArchWan22 && m.ServesOperation(op)
+}
 
-	var generator models.Model
-	if job.Operation == video.AppearanceOperation && profile.AppearanceMethod == "vace" {
-		generator, err = e.prepareClipVACE(ctx, job, profile.AppearanceGeneratorID, use)
+func (a *clipAdmission) prepare(ctx context.Context) error {
+	e := a.engine
+	model, acquire, err := e.planClipModel(ctx, a.job, a.profile.ModelID)
+	if err != nil {
+		return err
+	}
+	a.model = model
+	if err := a.load(ctx, model, acquire); err != nil {
+		return err
+	}
+	if a.operation == video.AppearanceOperation && a.profile.AppearanceMethod == "vace" {
+		candidate, _ := e.effectiveRegistry(ctx).ByID(a.profile.AppearanceGeneratorID)
+		a.generator, acquire, err = e.planClipVACE(ctx, a.job, candidate)
 		if err != nil {
-			return admission, err
-		}
-		admission.Meta["appearance_generator_id"] = generator.ID
-	}
-	// A clip may contain sensitive input even when its processing model is not
-	// marked NSFW-capable. A generated clip can also trigger escalation despite
-	// that label. ReviewClip cannot acquire a missing escalation model mid-stream,
-	// so hold every configured review stage before staging or rendering.
-	releaseReview, err := e.holdReviewModels(ctx, job.ID, e.reviewModelIDs(true), jobs.AdmissionProgress(ctx))
-	if err != nil {
-		return admission, err
-	}
-	group.releases = append(group.releases, func(context.Context) error { releaseReview(); return nil })
-	threads := min(4, runtime.NumCPU())
-	if job.Operation == video.GenerateOperation || video.ConditionedGeneration(job.Operation) || generator.ID != "" {
-		threads = min(8, runtime.NumCPU())
-	}
-	if e.deps.CPU == nil || e.deps.Memory == nil || e.deps.AcquireModelUse == nil {
-		return admission, errors.New("modeled clip requires CPU, RAM and model-use admission")
-	}
-	owner := "image-tools:" + job.ID
-	cpu, err := e.deps.CPU(ctx, owner+":cpu", int64(threads+2)*1000)
-	if err != nil {
-		return admission, busyIfTransient(err)
-	}
-	if cpu == nil {
-		return admission, errors.New("modeled clip CPU admission returned no lease")
-	}
-	group.renew("CPU", cpu)
-	buffers, err := e.deps.Memory(group.ctx, owner+":video", 1<<30)
-	if err != nil {
-		return admission, busyIfTransient(err)
-	}
-	if buffers == nil {
-		return admission, errors.New("modeled clip video RAM admission returned no lease")
-	}
-	group.renew("video RAM", buffers)
-	group.ctx = context.WithValue(group.ctx, cpuThreadsContextKey{}, threads)
-	// Model memory has a shorter lifetime than the job's decode/review buffers.
-	// Register the subgroup before acquiring anything so partial admission is
-	// still cleaned up by the scheduler.
-	modelMemory := newLeaseGroup(group.ctx)
-	group.releases = append(group.releases, modelMemory.release)
-	if options.ReviewRAMBytes < 0 || options.ReviewRAMBytes > 64<<30 {
-		return admission, errors.New("video review RAM estimate must be between zero and 64 GiB")
-	}
-	modelLease, err := e.admitModelMemoryFloor(modelMemory, model, owner+":model", true, options.ReviewRAMBytes)
-	if err != nil {
-		return admission, err
-	}
-	var reviewShrink sharedcapacity.RAMShrinker
-	if options.ReviewRAMBytes > 0 {
-		var ok bool
-		reviewShrink, ok = modelLease.(sharedcapacity.RAMShrinker)
-		if !ok {
-			return admission, errors.New("video review requires a shrinkable RAM lease")
-		}
-	}
-	var generatorMemory *leaseGroup
-	if generator.ID != "" {
-		generatorMemory = newLeaseGroup(modelMemory.ctx)
-		group.releases = append(group.releases, generatorMemory.release)
-		if err := e.admitModelMemory(generatorMemory, generator, owner+":appearance-generator", true); err != nil {
-			return admission, err
-		}
-		group.ctx = generatorMemory.ctx
-	} else {
-		group.ctx = modelMemory.ctx
-	}
-	gpu := newLeaseGroup(group.ctx)
-	group.releases = append(group.releases, gpu.release)
-	prepare := prepareClipInference(func(runCtx context.Context) (context.Context, error) {
-		gpu.ctx = runCtx
-		selected, err := e.prepareClipDevice(gpu, job, model, generator, native, profile.ForceCPU, requireGPU, cpuRuntimeErr, admission.Meta)
-		if err != nil {
-			return nil, err
-		}
-		if err := gpu.setActivity(gpu.ctx, true); err != nil {
-			admission.Meta["capacity_activity"] = "unreported: " + err.Error()
-		}
-		admitted := admittedClipModel{profile: profile, operation: job.Operation, use: use, native: selected, generator: generator,
-			cpuCapable: model.Hardware.CPUCapable && generator.ID == "" && !requireGPU && !video.ConditionedGeneration(job.Operation) && job.Operation != video.GenerateOperation,
-			meta:       admission.Meta}
-		return context.WithValue(gpu.ctx, clipModelKey{}, admitted), nil
-	})
-	admission.Context = context.WithValue(group.ctx, clipInferenceKey{}, prepare)
-	admission.Context = context.WithValue(admission.Context, clipInferenceReleaseKey{}, func(cleanup context.Context) error {
-		if err := gpu.release(cleanup); err != nil {
 			return err
 		}
-		if generatorMemory != nil {
-			if err := generatorMemory.release(cleanup); err != nil {
-				return err
-			}
+		if err := a.load(ctx, a.generator, acquire); err != nil {
+			return err
 		}
-		if reviewShrink != nil {
-			return reviewShrink.ShrinkRAM(cleanup, options.ReviewRAMBytes)
-		}
-		return modelMemory.release(cleanup)
-	})
-	admission.Meta["cpu_capacity_milli"] = strconv.Itoa((threads + 2) * 1000)
-	if err := group.setActivity(admission.Context, true); err != nil {
-		admission.Meta["capacity_activity"] = "unreported: " + err.Error()
+		a.meta["appearance_generator_id"] = a.generator.ID
 	}
-	if err := modelMemory.setActivity(admission.Context, true); err != nil {
-		admission.Meta["capacity_activity"] = "unreported: " + err.Error()
+	release, err := e.holdReviewModels(ctx, a.job.ID, e.reviewModelIDs(true), jobs.AdmissionProgress(ctx))
+	if err != nil {
+		return err
 	}
-	if generatorMemory != nil {
-		if err := generatorMemory.setActivity(admission.Context, true); err != nil {
-			admission.Meta["capacity_activity"] = "unreported: " + err.Error()
-		}
-	}
-	if options.ReviewRAMBytes > 0 {
-		admission.Meta["video_review_ram_estimate_bytes"] = strconv.FormatInt(options.ReviewRAMBytes, 10)
-	}
-	return admission, nil
+	a.group.onRelease(release)
+	return nil
 }
 
-func (e *Engine) prepareClipDevice(group *leaseGroup, job jobs.Job, model, generator models.Model, native video.NativeVideoRuntime, forceCPU, requireGPU bool, cpuRuntimeErr error, meta map[string]string) (video.NativeVideoRuntime, error) {
-	meta["execution_device"] = "cpu"
-	if forceCPU {
-		meta["capacity_fallback"] = "forced_cpu"
-	} else if job.Operation == video.GenerateOperation || (job.Operation == video.AnimateOperation && model.Backend == "stable-diffusion.cpp") {
-		selected, err := e.admitNativeVideoGPU(group, job, model, meta)
-		if err != nil {
-			return native, err
-		}
-		if selected.Device() != "" {
-			native = selected
-		}
-	} else if video.ConditionedGeneration(job.Operation) || generator.ID != "" {
-		vaceModel := generator
-		if video.ConditionedGeneration(job.Operation) {
-			vaceModel = model
-		}
-		if err := e.admitClipVACEGPU(group, job, vaceModel, meta); err != nil {
-			return native, err
-		}
-	} else if err := e.admitSidecarClipGPU(group, job, model, meta); err != nil {
-		return native, err
+func (a *clipAdmission) load(ctx context.Context, model models.Model, acquire bool) error {
+	if err := a.engine.requireClipRights(ctx, model, a.use); err != nil {
+		return err
 	}
-	if (job.Operation == video.GenerateOperation || (job.Operation == video.AnimateOperation && model.Backend == "stable-diffusion.cpp")) && (requireGPU || cpuRuntimeErr != nil) && meta["execution_device"] == "cpu" {
-		reason := meta["capacity_fallback"]
-		if reason == "gpu_capacity_unavailable" {
-			return native, fmt.Errorf("%w: video generation is waiting for GPU capacity", jobs.ErrCapacityBusy)
+	if nativeClip(a.operation, a.model) {
+		if err := a.nativeRuntime(ctx); err != nil {
+			return err
 		}
-		return native, errors.Join(fmt.Errorf("video generation needs a compatible GPU and sd-gpu runtime (%s)", reason), cpuRuntimeErr)
 	}
-	return native, nil
+	return a.engine.ensureRuntimeModel(ctx, model, a.job.ID, acquire)
 }
 
-// ClipModelWorker builds the same isolated inference command used for image
-// models, bound to the profile and model lease acquired by AdmitClipModel.
-func (e *Engine) ClipModelWorker(ctx context.Context, python, reference string, params ClipWorkerParams) (func(context.Context) *exec.Cmd, error) {
-	admitted, ok := ctx.Value(clipModelKey{}).(admittedClipModel)
-	profile := admitted.profile
-	if !ok {
-		return nil, errors.New("clip worker has no admitted model")
+func (a *clipAdmission) nativeRuntime(ctx context.Context) error {
+	a.options.RequireGPU = a.options.RequireGPU || a.model.Hardware.GPURequired
+	if a.options.RequireGPU {
+		if a.profile.ForceCPU {
+			return errors.New("this video request needs an accelerator, but the model profile forces CPU")
+		}
+		return nil
 	}
-	model, ok := e.effectiveRegistry(ctx).ByID(profile.ModelID)
-	if !ok {
-		return nil, errors.New("admitted clip model has been removed")
+	a.native, a.cpuRuntimeErr = video.DiscoverWan(ctx, a.model)
+	if a.profile.ForceCPU {
+		return a.cpuRuntimeErr
 	}
-	if err := e.requireClipRights(ctx, model, admitted.use); err != nil {
+	return nil
+}
+
+func (a *clipAdmission) child() *leaseGroup {
+	child := newLeaseGroup(a.group.ctx)
+	a.group.releases = append(a.group.releases, child.release)
+	return child
+}
+
+func (a *clipAdmission) report(group *leaseGroup) {
+	if err := group.setActivity(group.ctx, true); err != nil {
+		a.meta[capacityActivityMetadataKey] = "unreported: " + err.Error()
+	}
+}
+
+func (a *clipAdmission) reserve() error {
+	d := a.engine.deps
+	if d.CPU == nil || d.Memory == nil || d.AcquireModelUse == nil {
+		return errors.New("modeled clip requires CPU, RAM and model-use admission")
+	}
+
+	threads := 4
+	if a.operation == video.GenerateOperation || video.ConditionedGeneration(a.operation) || a.generator.ID != "" {
+		threads = 8
+	}
+	threads = min(threads, runtime.NumCPU())
+	milli := int64(threads+2) * 1000
+	owner := "image-tools:" + a.job.ID
+	if _, err := a.group.claim("CPU", d.CPU, owner+":cpu", milli); err != nil {
+		return err
+	}
+	if _, err := a.group.claim("video RAM", d.Memory, owner+":video", 1<<30); err != nil {
+		return err
+	}
+	a.group.ctx = context.WithValue(a.group.ctx, cpuThreadsContextKey{}, threads)
+	a.meta["cpu_capacity_milli"] = strconv.FormatInt(milli, 10)
+	a.report(a.group)
+	return a.reserveWeights(owner)
+}
+
+func (a *clipAdmission) reserveWeights(owner string) error {
+	floor := a.options.ReviewRAMBytes
+	a.weights = a.child()
+	lease, err := a.engine.admitModelMemoryFloor(a.weights, a.model, owner+":model", true, floor)
+	if err != nil {
+		return err
+	}
+	if floor > 0 {
+		var ok bool
+		a.shrink, ok = lease.(sharedcapacity.RAMShrinker)
+		if !ok {
+			return errors.New("video review requires a shrinkable RAM lease")
+		}
+		a.meta["video_review_ram_estimate_bytes"] = strconv.FormatInt(floor, 10)
+	}
+	a.report(a.weights)
+	a.group.ctx = a.weights.ctx
+	if a.generator.ID != "" {
+		a.auxiliary = a.child()
+		if err := a.engine.admitModelMemory(a.auxiliary, a.generator, owner+":appearance-generator", true); err != nil {
+			return err
+		}
+		a.group.ctx = a.auxiliary.ctx
+		a.report(a.auxiliary)
+	}
+	return nil
+}
+
+func (a *clipAdmission) release(ctx context.Context) error {
+	if err := a.device.release(ctx); err != nil {
+		return err
+	}
+	if a.auxiliary != nil {
+		if err := a.auxiliary.release(ctx); err != nil {
+			return err
+		}
+	}
+	if a.shrink != nil {
+		return a.shrink.ShrinkRAM(ctx, a.options.ReviewRAMBytes)
+	}
+	return a.weights.release(ctx)
+}
+
+func (a *clipAdmission) bind(ctx context.Context) (context.Context, error) {
+	a.device.ctx = ctx
+	a.meta["execution_device"] = "cpu"
+	if err := a.selectDevice(); err != nil {
 		return nil, err
 	}
-	device := "cpu"
-	if uuid, _ := ctx.Value(gpuDeviceContextKey{}).(string); uuid != "" {
-		device = "cuda"
-	}
-	var args []string
-	switch admitted.operation {
-	case video.DeblurOperation:
-		args = []string{"-m", "image_tools_sidecar.deblur", "--clip-stream", "--device", device}
-	case video.ContinueOperation, video.AnimateOperation:
-		if device != "cuda" {
-			return nil, errors.New("conditioned video worker requires an admitted CUDA device")
-		}
-		args = []string{"-m", "image_tools_sidecar.clip_continue",
-			"--vram-gb", strconv.Itoa(model.Hardware.MinVRAMGB),
-			"--prompt=" + params.Prompt, "--negative-prompt=" + params.NegativePrompt,
-			"--seed", strconv.FormatUint(uint64(params.Seed), 10)}
-		if admitted.operation == video.AnimateOperation {
-			if reference == "" {
-				return nil, errors.New("still animation worker requires an input image")
-			}
-			args = append(args, "--image", reference)
-			reference = ""
-		}
-	case video.SegmentOperation:
-		if params.Segment == nil {
-			return nil, errors.New("clip segmentation requires its point prompts")
-		}
-		if err := params.Segment.Validate(); err != nil {
-			return nil, err
-		}
-		raw, err := json.Marshal(params.Segment)
-		if err != nil {
-			return nil, err
-		}
-		args = []string{"-m", "image_tools_sidecar.clip_segment", "--device", device, "--params=" + string(raw)}
-		if params.Segment.UseBackgroundImage != (reference != "") {
-			return nil, errors.New("clip cutout requires its staged background image")
-		}
-		if reference != "" {
-			args = append(args, "--background-image", reference)
-			reference = ""
-		}
+	a.report(a.device)
+	return context.WithValue(a.device.ctx, clipModelKey{}, a.admittedClipModel), nil
+}
 
-	case video.FaceSwapOperation:
-		raw, err := json.Marshal(params)
-		if err != nil {
-			return nil, err
-		}
-		args = []string{"-m", "image_tools_sidecar.face_swap", "--clip-stream", "--device", device,
-			"--track-similarity", strconv.FormatFloat(profile.MinimumSimilarity, 'g', -1, 64),
-			"--track-margin", strconv.FormatFloat(profile.MinimumMargin, 'g', -1, 64), "--params", string(raw)}
-		if profile.LandmarkTracking {
-			args = append(args, "--landmark-tracking")
-		}
-		if profile.MotionCompensation {
-			args = append(args, "--motion-compensation")
-		}
-		if profile.MinimumPoseSimilarity > 0 {
-			args = append(args, "--track-pose-similarity", strconv.FormatFloat(profile.MinimumPoseSimilarity, 'g', -1, 64),
-				"--track-iou", strconv.FormatFloat(profile.MinimumIOU, 'g', -1, 64))
-		}
-	case video.AppearanceOperation:
-		args = []string{"-m", "image_tools_sidecar.clip_appearance", "--device", device,
-			"--minimum-iou", strconv.FormatFloat(profile.MinimumIOU, 'g', -1, 64)}
-		if profile.AppearanceMethod != "" {
-			args = append(args, "--method", profile.AppearanceMethod)
-		}
-		if admitted.generator.ID != "" {
-			generator, ok := e.effectiveRegistry(ctx).ByID(admitted.generator.ID)
-			if !ok {
-				return nil, errors.New("admitted appearance generator has been removed")
-			}
-			if err := e.requireClipRights(ctx, generator, admitted.use); err != nil {
-				return nil, err
-			}
-			args = append(args, "--generator-model", e.absModelDir(generator.ID), "--prompt", params.Prompt,
-				"--vram-gb", strconv.Itoa(admitted.generator.Hardware.MinVRAMGB))
-		}
-		for _, part := range params.Parts {
-			args = append(args, "--part", part)
-		}
+func (a *clipAdmission) selectDevice() error {
+	switch {
+	case a.profile.ForceCPU:
+		a.meta["capacity_fallback"] = "forced_cpu"
+	case nativeClip(a.operation, a.model):
+		return a.nativeDevice()
+	case video.ConditionedGeneration(a.operation):
+		return a.engine.admitClipVACEGPU(a.device, a.job, a.model, a.meta)
+	case a.generator.ID != "":
+		return a.engine.admitClipVACEGPU(a.device, a.job, a.generator, a.meta)
 	default:
-		return nil, fmt.Errorf("unsupported admitted clip operation %q", admitted.operation)
+		a.cpuCapable = a.model.Hardware.CPUCapable && !a.options.RequireGPU
+		if err := a.engine.admitSidecarClipGPU(a.device, a.job, a.model, a.meta); err != nil {
+			return err
+		}
+		if a.options.RequireGPU && ClipGPUUUID(a.device.ctx) == "" {
+			return fmt.Errorf("%w: %s", ErrGPURequired, a.meta["capacity_fallback"])
+		}
 	}
-	args = append(args, "--model", e.absModelDir(model.ID))
-	if reference != "" {
-		args = append(args, "--reference", reference)
+	return nil
+}
+
+func (a *clipAdmission) nativeDevice() error {
+	selected, err := a.engine.admitNativeVideoGPU(a.device, a.job, a.model, a.meta)
+	if err != nil {
+		return err
 	}
-	return func(runCtx context.Context) *exec.Cmd {
-		return inferenceCommand(withPythonRuntime(runCtx, python), python, args...)
-	}, nil
+	if selected.Device() != "" {
+		a.native = selected
+	}
+	if a.meta["execution_device"] != "cpu" || !a.options.RequireGPU && a.cpuRuntimeErr == nil {
+		return nil
+	}
+	reason := a.meta["capacity_fallback"]
+	if reason == "gpu_capacity_unavailable" {
+		return fmt.Errorf("%w: video generation is waiting for GPU capacity", jobs.ErrCapacityBusy)
+	}
+	return errors.Join(fmt.Errorf("video generation needs a compatible GPU and sd-gpu runtime (%s)", reason), a.cpuRuntimeErr)
 }
 
 func (e *Engine) requireClipRights(ctx context.Context, model models.Model, use string) error {
@@ -483,278 +404,81 @@ func (e *Engine) requireClipRights(ctx context.Context, model models.Model, use 
 	return nil
 }
 
-func (e *Engine) planClipModel(ctx context.Context, job jobs.Job, modelID string) (models.Model, bool, error) {
-	manifest, ok := capability.Get(job.Operation)
+func (e *Engine) planClipModel(ctx context.Context, job jobs.Job, id string) (models.Model, bool, error) {
+	op := job.Operation
+	manifest, ok := capability.Get(op)
 	if !ok {
 		return models.Model{}, false, errors.New("clip operation has no capability declaration")
 	}
-	req := PlanRequest{Operation: manifest.ModelOperation, ModelOverride: modelID, ForceCPU: true,
-		FallbackPolicy: "local_only", Priority: string(job.Priority)}
-	model, nativeModelFound := e.effectiveRegistry(ctx).ByID(modelID)
-	nativeStill := job.Operation == video.AnimateOperation && nativeModelFound && model.Backend == "stable-diffusion.cpp" && model.Architecture == models.ArchWan22
-	if job.Operation == video.GenerateOperation || nativeStill {
-		req.Operation, req.ForceCPU = job.Operation, false
-		if !nativeModelFound || !model.ServesOperation(job.Operation) || !slices.Contains(manifest.Backends, model.Backend) ||
-			(model.Architecture != models.ArchWan21 && model.Architecture != models.ArchWan22 && model.Architecture != models.ArchLTX23) {
-			return models.Model{}, false, errors.New("generation requires a registered local video model")
+	if op == video.GenerateOperation || video.ConditionedGeneration(op) {
+		model, _ := e.effectiveRegistry(ctx).ByID(id)
+		if nativeClip(op, model) {
+			return e.planNativeClip(ctx, job, model, manifest.Backends)
 		}
-		directory := e.absModelDir(model.ID)
-		var weightsErr error
-		if model.Architecture == models.ArchLTX23 {
-			_, weightsErr = ltxModelWeights(model, directory)
-		} else {
-			_, weightsErr = wanModelWeights(model, directory)
-		}
-		if weightsErr != nil {
-			return models.Model{}, false, weightsErr
-		}
-
-		host, err := e.deps.Probe.Inventory(ctx)
-		if err != nil {
-			return models.Model{}, false, err
-		}
-		if !model.SupportsHost(host) {
-			return models.Model{}, false, ErrModelUnsupportedHost
-		}
-		var overrides map[string]bool
-		if e.deps.Enabled != nil {
-			overrides, err = e.deps.Enabled(ctx)
-			if err != nil {
-				return models.Model{}, false, err
-			}
-		}
-		if !models.EffectiveEnabled(model, overrides) {
-			return models.Model{}, false, errors.New("generation model is disabled")
-		}
-		if !e.deps.ModelInstalled(model.ID) {
-			return model, true, e.autoAcquireDecision(ctx, req, model)
-		}
-		return model, false, nil
+		return e.planClipVACE(ctx, job, model)
 	}
 	if manifest.ModelOperation == "" {
 		return models.Model{}, false, errors.New("clip operation has no model capability declaration")
 	}
-	plan, err := e.Plan(ctx, req)
+	req := PlanRequest{Operation: manifest.ModelOperation, ModelOverride: id, ForceCPU: true, FallbackPolicy: "local_only", Priority: string(job.Priority)}
+	routed, err := e.planRoute(ctx, req)
 	if err != nil {
 		return models.Model{}, false, err
 	}
-	model, ok = e.effectiveRegistry(ctx).ByID(plan.ModelID)
-	if !ok || plan.Provider != model.Backend || plan.Tier != backends.TierLocalCPU.String() || !slices.Contains(manifest.Backends, plan.Provider) {
+	res := routed.res
+	if res.Provider != res.Model.Backend || res.Tier != backends.TierLocalCPU.String() || !slices.Contains(manifest.Backends, res.Provider) {
 		return models.Model{}, false, errors.New("clip operation requires a supported local CPU model")
 	}
-	return model, plan.AutoAcquire, nil
+	var plan Plan
+	err = e.planWeights(ctx, req, res.Model, &plan)
+	return res.Model, plan.AutoAcquire, err
 }
 
-// Sidecar workers share the image backend's CUDA readiness probe and exact
-// physical UUID binding. No GPU command is built without a granted lease.
-func (e *Engine) admitSidecarClipGPU(group *leaseGroup, job jobs.Job, model models.Model, meta map[string]string) error {
-	ctx := group.ctx
-	if e.deps.Capacity == nil || modelVRAMClaimBytes(model) <= 0 {
-		meta["capacity_fallback"] = "gpu_admission_unavailable"
-		return nil
+func (e *Engine) planNativeClip(ctx context.Context, job jobs.Job, m models.Model, providers []string) (models.Model, bool, error) {
+	if !m.ServesOperation(job.Operation) || !slices.Contains(providers, m.Backend) {
+		return models.Model{}, false, errors.New("generation requires a registered local video model")
 	}
-	manifest, _ := capability.Get(job.Operation)
-	host, err := e.deps.Probe.Inventory(ctx)
-	if err != nil {
-		return err
-	}
-	if len(host.GPUs) == 0 {
-		meta["capacity_fallback"] = "gpu_not_observed"
-		return nil
-	}
-	selected, err := e.deps.Backends.RevalidateProvider(ctx, backends.SelectRequest{
-		Operation: manifest.ModelOperation, GPUViable: true,
-	}, model.Backend)
-	if err != nil {
-		return err
-	}
-	if selected.Tier != backends.TierLocalGPU {
-		meta["capacity_fallback"] = "gpu_runtime_unavailable"
-		return nil
-	}
-	_, err = e.admitClipCUDA(group, job, host, modelVRAMClaimBytes(model), meta)
-	return err
-}
-
-// ClipGPUUUID identifies the accelerator accounted for by this clip's lease.
-func ClipGPUUUID(ctx context.Context) string {
-	uuid, _ := ctx.Value(gpuDeviceContextKey{}).(string)
-	return uuid
-}
-
-// RetryClipOnCPU releases the device on a confirmed allocation failure. The
-// caller keeps its original CPU and RAM admission and may repeat inference.
-func RetryClipOnCPU(ctx context.Context, runErr error) (bool, error) {
-	if runErr == nil || ctx.Err() != nil || ClipGPUUUID(ctx) == "" || !isGPUOutOfMemory(runErr) {
-		return false, runErr
-	}
-	if err := ReleaseClipGPU(ctx); err != nil {
-		return false, errors.Join(runErr, err)
-	}
-	return true, nil
-}
-
-// A generic "out of memory" may come from the encoder or host RAM. Do not
-// repeat a potentially memory-starved job on CPU without device attribution.
-func isAttributedClipGPUOOM(err error) bool {
-	if err == nil || !isGPUOutOfMemory(err) {
-		return false
-	}
-	text := strings.ToLower(err.Error())
-	for _, device := range []string{"cuda", "cudnn", "cublas", "gpu", "vulkan"} {
-		if strings.Contains(text, device) {
-			return true
-		}
-	}
-	return false
-}
-
-// RetryModeledClipOnCPU drops the GPU lease only for a CPU-capable admitted
-// model and a confirmed allocation failure. The returned context binds any
-// replacement sidecar to CPU while preserving the job's RAM/CPU admissions.
-func RetryModeledClipOnCPU(ctx context.Context, runErr error) (context.Context, bool, error) {
-	admitted, ok := ctx.Value(clipModelKey{}).(admittedClipModel)
-	if !ok || !admitted.cpuCapable || !isAttributedClipGPUOOM(runErr) {
-		return ctx, false, runErr
-	}
-	retry, err := RetryClipOnCPU(ctx, runErr)
-	if !retry {
-		return ctx, false, err
-	}
-	if admitted.meta != nil {
-		admitted.meta["execution_device"] = "cpu"
-		admitted.meta["capacity_fallback"] = "cpu_after_oom"
-	}
-	ctx = context.WithValue(ctx, gpuDeviceContextKey{}, "")
-	ctx = context.WithValue(ctx, gpuBudgetContextKey{}, int64(0))
-	return ctx, true, nil
-}
-
-func (e *Engine) admitClipCUDA(group *leaseGroup, job jobs.Job, host capabilities.Host, bytes int64, meta map[string]string) (bool, error) {
-	candidates := capacity.GPUCandidates(host, bytes, func(gpu capabilities.GPU) bool {
-		return strings.HasPrefix(gpu.UUID, "GPU-")
-	})
-	uuid, err := e.claimClipDevices(group, job, candidates, bytes, func(string) string { return "cuda" }, meta)
-	if err != nil || uuid == "" {
-		return false, err
-	}
-	group.ctx = context.WithValue(group.ctx, gpuDeviceContextKey{}, uuid)
-	return true, nil
-}
-
-// Try each compatible device before giving back this service's idle weights.
-// Both native and sidecar clips use the same warm-worker yield as image jobs.
-func (e *Engine) claimClipDevices(group *leaseGroup, job jobs.Job, candidates []capabilities.GPU, bytes int64, device func(string) string, meta map[string]string) (string, error) {
-	if len(candidates) == 0 {
-		meta["capacity_fallback"] = "gpu_device_unavailable"
-		return "", nil
-	}
-	for _, yieldIdle := range []bool{false, true} {
-		for _, gpu := range candidates {
-			if yieldIdle && len(e.idleGPUResidents(gpu.UUID)) == 0 {
-				continue
-			}
-			granted, err := e.claimClipGPU(group, job, gpu.UUID, bytes, device(gpu.UUID), yieldIdle, meta)
-			if err != nil {
-				return "", err
-			}
-			if granted {
-				return gpu.UUID, nil
-			}
-		}
-	}
-	return "", nil
-}
-
-// AdmitClipOCRGPU borrows the clip CUDA admission path for a qualified OCR
-// workload. The OCR service separately owns the model, CPU and RAM leases.
-func (e *Engine) AdmitClipOCRGPU(ctx context.Context, job jobs.Job, bytes int64) (jobs.Admission, error) {
-	meta := map[string]string{"execution_device": "cpu"}
-	admission := jobs.Admission{Context: ctx, Meta: meta}
-	if e.deps.Capacity == nil || bytes <= 0 {
-		meta["capacity_fallback"] = "gpu_admission_unavailable"
-		return admission, nil
-	}
-	host, err := e.deps.Probe.Inventory(ctx)
-	if err != nil {
-		return admission, err
-	}
-	if len(host.GPUs) == 0 {
-		meta["capacity_fallback"] = "gpu_not_observed"
-		return admission, nil
-	}
-	var ready bool
-	for _, provider := range e.deps.Backends.Providers("ocr") {
-		if provider.Name() == "onnxruntime" && backends.ProviderGPUCapable(provider) {
-			ready = true
-			break
-		}
-	}
-	if !ready {
-		meta["capacity_fallback"] = "gpu_runtime_unavailable"
-		return admission, nil
-	}
-	group := newLeaseGroup(ctx)
-	admission.Release, admission.ReleaseRetryable = group.release, true
-	granted, err := e.admitClipCUDA(group, job, host, bytes, meta)
-	if err != nil || !granted {
-		return admission, err
-	}
-	admission.Context = group.ctx
-	if err := group.setActivity(admission.Context, true); err != nil {
-		meta["capacity_activity"] = "unreported: " + err.Error()
-	}
-	return admission, nil
-}
-
-func (e *Engine) claimClipGPU(group *leaseGroup, job jobs.Job, uuid string, bytes int64, device string, yieldIdle bool, meta map[string]string) (bool, error) {
-	ctx := group.ctx
-	owner := "image-tools:" + job.ID
-	options := capacity.ClaimOptions{Priority: string(job.Priority), GPUUUID: uuid}
-	var lease capacity.Lease
 	var err error
-	if yieldIdle {
-		lease, err = e.claimGPU(ctx, owner, bytes, options, meta)
-	} else {
-		lease, err = e.deps.Capacity.Claim(ctx, owner, bytes, options)
+	dir := e.absModelDir(m.ID)
+	switch m.Architecture {
+	case models.ArchLTX23:
+		_, err = ltxModelWeights(m, dir)
+	case models.ArchWan21, models.ArchWan22:
+		_, err = wanModelWeights(m, dir)
+	default:
+		err = errors.New("generation requires a registered local video model")
 	}
 	if err != nil {
-		return false, busyIfTransient(err)
+		return models.Model{}, false, err
 	}
-	if lease.DegradeToCPU {
-		if err := e.deps.Capacity.Release(context.WithoutCancel(ctx), lease); err != nil {
-			return false, err
-		}
-		meta["capacity_fallback"] = "gpu_capacity_unavailable"
-		return false, nil
+	if err = e.checkClipHost(ctx, m, false); err != nil {
+		return models.Model{}, false, err
 	}
-	if lease.ClaimID == "" {
-		return false, errors.New("video GPU admission returned no claim")
+	if !e.deps.ModelInstalled(m.ID) {
+		return m, true, e.autoAcquireDecision(ctx, PlanRequest{Operation: job.Operation, ModelOverride: m.ID}, m)
 	}
-	memory := capacity.NewMemoryLease(e.deps.Capacity, lease)
-	scope := sharedcapacity.MaintainWithInterval(ctx, memory, sharedcapacity.RecommendedLeaseHeartbeatInterval())
-	group.ctx = context.WithValue(scope.Context(), clipGPUReleaseKey{}, scope.Release)
-	group.ctx = context.WithValue(group.ctx, gpuBudgetContextKey{}, bytes)
-	group.releases = append(group.releases, scope.Release)
-	if reporter, ok := memory.(capacity.ActivityLease); ok {
-		group.activity = append(group.activity, reporter)
-	}
-	delete(meta, "capacity_fallback")
-	meta["execution_device"] = device
-	meta["gpu_uuid"] = uuid
-	meta["gpu_capacity_claim_id"] = lease.ClaimID
-	meta["gpu_claim_bytes"] = strconv.FormatInt(bytes, 10)
-	return true, nil
+	return m, false, nil
 }
 
-// AdmitVideoReview obtains and holds all locally configured review weights for
-// arbitrary input clips, which may need the face and age escalation stages.
-// The operation's ordinary CPU/OCR admission remains a separate composed step.
-func (e *Engine) AdmitVideoReview(ctx context.Context, job jobs.Job) (jobs.Admission, error) {
-	release, err := e.holdReviewModels(ctx, job.ID, e.reviewModelIDs(true), jobs.AdmissionProgress(ctx))
+func (e *Engine) checkClipHost(ctx context.Context, m models.Model, requireVRAM bool) error {
+	host, err := e.deps.Probe.Inventory(ctx)
 	if err != nil {
-		return jobs.Admission{}, err
+		return err
 	}
-	var once sync.Once
-	return jobs.Admission{Context: ctx, ReleaseRetryable: true, Release: func(context.Context) error { once.Do(release); return nil }}, nil
+	if !m.SupportsHost(host) {
+		return ErrModelUnsupportedHost
+	}
+	if requireVRAM {
+		if total, known := host.MaxVRAMBytes(); !known || total < uint64(modelVRAMClaimBytes(m)) {
+			return errors.New("Wan VACE requires a supported GPU with at least its model's VRAM budget")
+		}
+	}
+	overlay, err := e.enabledOverlay(ctx)
+	if err != nil {
+		return err
+	}
+	if !models.EffectiveEnabled(m, overlay) {
+		return fmt.Errorf("generation model %q is disabled", m.ID)
+	}
+	return nil
 }

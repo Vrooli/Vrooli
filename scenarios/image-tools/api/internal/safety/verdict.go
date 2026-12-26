@@ -1,7 +1,6 @@
 package safety
 
 import (
-	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -56,12 +55,6 @@ func (e *ReviewError) Error() string {
 
 func (e *ReviewError) Unwrap() error { return e.Cause }
 
-// IsReviewUnavailable reports whether err is a technical reviewer failure.
-func IsReviewUnavailable(err error) bool {
-	var reviewErr *ReviewError
-	return errors.As(err, &reviewErr)
-}
-
 // ReviewHealth is the runtime state of the configured reviewer. It is reported
 // by discovery so a deployment cannot claim a boundary that is not running.
 type ReviewHealth struct {
@@ -96,65 +89,38 @@ func lastReviewSuffix(t time.Time) string {
 	return ", last " + t.UTC().Format(time.RFC3339)
 }
 
-// healthTracker is the shared, concurrency-safe health/counter state used by the
-// command reviewer and the second-opinion wrapper.
+// ReviewHealth is a value. Keep the counters and snapshots under one lock.
 type healthTracker struct {
-	mu           sync.Mutex
-	configured   bool
-	available    bool
-	detail       string
-	reviews      int64
-	refusals     int64
-	errors       int64
-	lastReviewAt time.Time
+	mu    sync.Mutex
+	state ReviewHealth
 }
 
 func (t *healthTracker) setConfigured(detail string) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	t.configured = true
-	t.available = true
-	t.detail = detail
-}
-
-func (t *healthTracker) setUnavailable(detail string) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	t.configured = true
-	t.available = false
-	t.detail = detail
+	t.state = ReviewHealth{Configured: true, Available: true, Detail: detail}
 }
 
 func (t *healthTracker) record(err error, refused bool, at time.Time) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	t.reviews++
+	h := &t.state
+	h.Reviews++
+	h.Available, h.Detail, h.LastReviewAt = err == nil, "", at
 	if err != nil {
-		t.errors++
-		t.available = false
-		t.detail = firstLine(err.Error())
-	} else {
-		t.available = true
-		t.detail = ""
+		h.Errors++
+		h.Detail = firstLine(err.Error())
 	}
 	if refused {
-		t.refusals++
+		h.Refusals++
 	}
-	t.lastReviewAt = at
 }
 
 func (t *healthTracker) snapshot() ReviewHealth {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	return ReviewHealth{
-		Configured: t.configured, Available: t.available, Detail: t.detail,
-		Reviews: t.reviews, Refusals: t.refusals, Errors: t.errors, LastReviewAt: t.lastReviewAt,
-	}
+	return t.state
 }
 
 func firstLine(s string) string {
-	if i := strings.IndexByte(s, '\n'); i >= 0 {
-		return s[:i]
-	}
-	return s
+	line, _, _ := strings.Cut(s, "\n")
+	return line
 }

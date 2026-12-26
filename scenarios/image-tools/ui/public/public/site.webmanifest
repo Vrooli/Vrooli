@@ -1,12 +1,12 @@
 {
-  "background_color": "#0b1020",
-  "description": "Lume — a local-first image studio: deterministic editing, on-demand AI generation/enhancement, and image analysis via CLI, UI, and API.",
+  "background_color": "#17181a",
+  "description": "Browse your photos at home, edit a copy and keep the original.",
   "display": "standalone",
   "icons": [
     {
       "purpose": "any",
       "sizes": "any",
-      "src": "lume-mark.svg",
+      "src": "tarazed.svg",
       "type": "image/svg+xml"
     },
     {
@@ -22,9 +22,9 @@
       "type": "image/png"
     }
   ],
-  "name": "Lume — Image Tools",
+  "name": "Tarazed",
   "scope": "../",
-  "short_name": "Lume",
+  "short_name": "Tarazed",
   "start_url": "../",
-  "theme_color": "#0b1020"
+  "theme_color": "#17181a"
 }

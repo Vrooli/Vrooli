@@ -101,15 +101,12 @@ func TestInstallReusesCompletedInstallRecordDuringFinalLifecycle(t *testing.T) {
 
 func TestInstallLifecyclePersistsSmokeAndInvalidatesChangedRuntime(t *testing.T) {
 	ctx := context.Background()
-	f := newInstallFixture(t)
+	f := newInstallFixture(t, func(m *Model) { m.Backend, m.Runtime.Family = BackendDiffusers, "instruct-pix2pix" })
 	m, err := f.in.Resolve(ctx, installTestModelID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	m.Backend, m.Runtime.Family = BackendDiffusers, "instruct-pix2pix"
-	if err := f.in.Custom.Add(ctx, m); err != nil {
-		t.Fatal(err)
-	}
+
 	probes := 0
 	f.in.Smoke = &SmokeConfig{Python: fakeInterp(t), LockHash: "runtime-1", Run: func(ctx context.Context, _ string, _, _ []string) ([]byte, error) {
 		probes++
@@ -178,16 +175,13 @@ func TestCanceledInstallPersistsFailureAfterContextCancellation(t *testing.T) {
 }
 
 func TestLifecycleRefusesPythonSidecarWithoutApplicableSmoke(t *testing.T) {
-	f := newInstallFixture(t)
+	f := newInstallFixture(t, func(m *Model) { m.Backend = "python-sidecar" })
 	ctx := context.Background()
 	m, err := f.in.Resolve(ctx, installTestModelID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	m.Backend = "python-sidecar"
-	if err := f.in.Custom.Add(ctx, m); err != nil {
-		t.Fatal(err)
-	}
+
 	if _, err := f.in.Install(ctx, m.ID, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -198,16 +192,13 @@ func TestLifecycleRefusesPythonSidecarWithoutApplicableSmoke(t *testing.T) {
 }
 
 func TestLifecycleReadsBackendEvidenceWithoutLaunchingProbes(t *testing.T) {
-	f := newInstallFixture(t)
+	f := newInstallFixture(t, func(m *Model) { m.Backend = "stable-diffusion.cpp" })
 	ctx := context.Background()
 	m, err := f.in.Resolve(ctx, installTestModelID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	m.Backend = "stable-diffusion.cpp" // this test exercises native backend evidence, not Python smoke
-	if err := f.in.Custom.Add(ctx, m); err != nil {
-		t.Fatal(err)
-	}
+
 	probes := 0
 	prepared := false
 	f.in.BackendReadiness = func(context.Context, Model) error {
@@ -246,5 +237,43 @@ func TestLifecycleReadsBackendEvidenceWithoutLaunchingProbes(t *testing.T) {
 	state, err := f.in.Lifecycle(ctx, installTestModelID)
 	if err != nil || !state.Ready() || probes != 2 {
 		t.Fatalf("repaired state = %+v, probes=%d, %v", state, probes, err)
+	}
+}
+
+func TestPickerAndExecutionAgreeWithoutWeightFiles(t *testing.T) {
+	reg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := Installer{Reg: reg, Root: t.TempDir()}
+	m, found := reg.ByID("mask-fill")
+	if !found {
+		t.Fatal("missing built-in repair provider")
+	}
+	ctx := context.Background()
+	single, err := in.Lifecycle(ctx, m.ID)
+	if err != nil || !single.Ready() {
+		t.Fatalf("direct lifecycle: %+v, %v", single, err)
+	}
+	for _, found := range []bool{false, true} {
+		picker, err := in.LifecycleFromInstallList(ctx, m, InstallRecord{ID: m.ID, Installed: false}, found)
+		if err != nil || !picker.Ready() {
+			t.Fatalf("picker %v: %+v, %v", found, picker, err)
+		}
+	}
+}
+
+func TestPickerRejectsEvidenceForDifferentModel(t *testing.T) {
+	in := Installer{Root: t.TempDir()}
+	m := Model{ID: "selected", Backend: "ncnn-vulkan"}
+	rec := InstallRecord{ID: "different", Installed: true, Path: t.TempDir()}
+	state, err := in.LifecycleFromInstallList(t.Context(), m, rec, true)
+	if err != nil || state.State != ModelAbsent || state.Reason != "needs_model_install" {
+		t.Fatalf("accepted another model's installation as readiness evidence: %+v, %v", state, err)
+	}
+	rec.ID = m.ID
+	state, err = in.LifecycleFromInstallList(t.Context(), m, rec, true)
+	if err != nil || !state.Ready() {
+		t.Fatalf("ignored the selected model's own installation: %+v, %v", state, err)
 	}
 }

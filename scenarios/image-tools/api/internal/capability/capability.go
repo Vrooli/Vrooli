@@ -1,23 +1,12 @@
-// Package capability owns the declarative capability manifest set: one record
-// per operation, plus the loader, validator, and accessors. The manifests are
-// the source for runtime engine membership and generated CLI/UI surfaces.
-//
-// A manifest answers, as data: what family the operation belongs to, which
-// mechanism runs it (compute / infer / fetch), its I/O ports, its environment
-// requirements, its ordered backend preference, and its consent weight. It does
-// NOT own model facts (weights, checksums, licences) — those stay in
-// internal/models — and it does not contain pixel or inference code.
-//
-// The consent weight is load-bearing today: internal/safety reads it from here,
-// so the manifest set is the single source for that table. The remaining fields
-// are consumed by runtime projections and conformance checks. CLI and UI
-// catalogs are generated from the manifests. See docs/internal/CAPABILITY-MANIFEST.md.
+// Package capability reads the one tool list. Every caller projects the same
+// ports, controls, runner and decisions from manifests.seed.json.
 package capability
 
 import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -99,9 +88,10 @@ const ReferencePort = "reference"
 // PortSpec is one typed input or output. Kind is one of image / mask / text /
 // data / audio / video / mesh (see docs/concepts/COMPOSITION.md).
 type PortSpec struct {
-	Name     string `json:"name,omitempty"`
-	Kind     string `json:"kind"`
-	Required bool   `json:"required,omitempty"`
+	Description string `json:"description,omitempty"`
+	Name        string `json:"name,omitempty"`
+	Kind        string `json:"kind"`
+	Required    bool   `json:"required"`
 }
 
 // IO declares the operation's ports for composition and validation.
@@ -119,16 +109,7 @@ type Requires struct {
 	Network bool `json:"network"`
 }
 
-// Engine names the runtime that executes an operation. It is the single
-// membership fact: the AI job lane, the structured analysis service, the
-// in-process compute table, and forward-declared operations each read it, so no
-// consumer keeps a second list of which operations it serves.
-//
-// It replaces the earlier `registry` discriminator, which named the Go table an
-// operation lived in rather than the runtime that runs it — the two differed for
-// `segment` and `caption` (declared in the vocabulary, executed by the AI engine)
-// and for the analysis operations (declared in the vocabulary, executed by the
-// analysis service).
+// Engine selects a runnable owner. Retired tools live outside the public list.
 type Engine string
 
 const (
@@ -140,15 +121,11 @@ const (
 	EngineCompute Engine = "compute"
 	// EngineVideo is the local temporal media job lane.
 	EngineVideo Engine = "video"
-	// EngineUnwired is declared (models may serve it) but has no runner yet. An
-	// operation in this state is a promise, not a capability: discovery reports it
-	// and any attempt to run it fails with an actionable error.
-	EngineUnwired Engine = "unwired"
 )
 
 func (e Engine) valid() bool {
 	switch e {
-	case EngineAI, EngineAnalysis, EngineCompute, EngineVideo, EngineUnwired:
+	case EngineAI, EngineAnalysis, EngineCompute, EngineVideo:
 		return true
 	default:
 		return false
@@ -156,90 +133,26 @@ func (e Engine) valid() bool {
 }
 
 // Runs reports whether the engine has a runner for the operation.
-func (e Engine) Runs() bool { return e.valid() && e != EngineUnwired }
+func (e Engine) Runs() bool { return e.valid() }
 
-// CLISpec declares how an operation appears as a headless CLI subcommand. The
-// generated command table is produced from this, so adding an AI operation no
-// longer requires editing the CLI by hand.
+// CLISpec preserves existing names. Compute commands default to hyphenated
+// verbs. Model flags resolve to controls or shared arguments.
 type CLISpec struct {
-	// Group is the CLI command group ("ai").
-	Group string `json:"group"`
-	// Verb is the subcommand name (e.g. "img2img", "bg-removal").
-	Verb string `json:"verb"`
-	// Flags are the operation-specific flag names; common flags are appended by
-	// the CLI. Names are resolved through the CLI's flag-definition table.
-	Flags []string `json:"flags"`
-}
-
-// Presentation is the UI-facing metadata for an operation. Labels stay in i18n;
-// the manifest carries the keys (and an icon name) so the UI catalog is
-// generated rather than hand-maintained per operation.
-type Presentation struct {
-	Icon     string `json:"icon"`
-	LabelKey string `json:"label_key"`
-	DescKey  string `json:"desc_key"`
-	// Fields declares the parameter form for an in-process operation. The
-	// TypeScript spec is generated from this declaration and cross-checked
-	// against the OpParams descriptor, so the form cannot name a field the wire
-	// does not carry. Model-backed operations leave it empty: their knobs are
-	// declared by params_schema.
-	Fields []UIField `json:"fields,omitempty"`
-	// AcceptsOverlay marks the one operation that consumes a second image part.
-	AcceptsOverlay bool `json:"accepts_overlay,omitempty"`
-}
-
-// UIField is one control in a deterministic operation's parameter form. It is
-// presentation data, not an execution contract: the wire field is still the
-// proto message, and the generator fails if Name does not exist there.
-type UIField struct {
-	Name    string `json:"name"`
-	Control string `json:"control"`
-	// LabelKey is the i18n path below `workspace.field.` (e.g. `width`).
-	LabelKey string `json:"label_key"`
-	// Default is the raw JSON literal the control starts at, so an integer stays
-	// `0` and a small float stays `0.04` through generation.
-	Default json.RawMessage `json:"default"`
-	// Options is a closed set of wire tokens for segmented/format/filter controls.
-	Options []string `json:"options,omitempty"`
-	// OptionsFrom names a shared generated list (`encode_formats`) instead of
-	// repeating it in every manifest.
-	OptionsFrom string   `json:"options_from,omitempty"`
-	Min         *float64 `json:"min,omitempty"`
-	Max         *float64 `json:"max,omitempty"`
-	Step        *float64 `json:"step,omitempty"`
-	Unit        string   `json:"unit,omitempty"`
-	Advanced    bool     `json:"advanced,omitempty"`
-}
-
-// UIFieldControls is the closed set of controls the Inspector can render.
-var UIFieldControls = []string{
-	"number", "text", "toggle", "segmented", "slider",
-	"position", "color", "format", "targetSize", "filterGrid",
-}
-
-func validUIFieldControl(c string) bool {
-	for _, known := range UIFieldControls {
-		if c == known {
-			return true
-		}
-	}
-	return false
-}
-
-// Panels are the workspace surfaces a manifest may name.
-var Panels = []string{"create", "enhance", "analyze"}
-
-func validPanel(p string) bool {
-	switch p {
-	case "", "create", "enhance", "analyze":
-		return true
-	default:
-		return false
-	}
+	Group   string    `json:"group"`
+	Verb    string    `json:"verb"`
+	Flags   []string  `json:"flags,omitempty"`
+	Options []flagArg `json:"options,omitempty"`
 }
 
 // Manifest is one capability record.
 type Manifest struct {
+	ColourGuard bool `json:"colour_guard,omitempty"`
+	KeepFrame   bool `json:"keep_frame,omitempty"`
+	CardFields
+	Cloud       string       `json:"cloud,omitempty"`
+	Layered     bool         `json:"layered,omitempty"`
+	Techniques  []Technique  `json:"techniques,omitempty"`
+	Suggestions []Suggestion `json:"suggestions,omitempty"`
 	// ModelOperation names a raster capability whose installed models this operation reuses.
 	ModelOperation string        `json:"model_operation,omitempty"`
 	ID             string        `json:"id"`
@@ -256,16 +169,6 @@ type Manifest struct {
 	// for every new operation.
 	ParamsSchema json.RawMessage `json:"params_schema,omitempty"`
 	CLI          *CLISpec        `json:"cli,omitempty"`
-	Presentation *Presentation   `json:"presentation,omitempty"`
-	// Panel is the workspace surface this operation appears on: create, enhance,
-	// or analyze. Empty means "not surfaced in a workspace panel" (it is reached
-	// through a dedicated editor, another service's list, or the CLI).
-	//
-	// It is deliberately separate from Family. The family is what the operation
-	// does; the panel is where a person finds it. Conflating the two is what made
-	// the old single `category` field lie — `background_removal` is an extraction
-	// but was filed as an enhancement because that is where it appears.
-	Panel string `json:"panel,omitempty"`
 	// Extent declares how much of a person the operation can transfer, as an
 	// ordered set of independent stages and the presets composed from them. See
 	// ExtentSpec.
@@ -277,8 +180,15 @@ type Manifest struct {
 
 // seedDoc is the on-disk shape of manifests.seed.json.
 type seedDoc struct {
-	SchemaVersion string     `json:"schema_version"`
-	Manifests     []Manifest `json:"manifests"`
+	AICommon          []flagArg              `json:"ai_common"`
+	AIArguments       map[string]flagArg     `json:"ai_arguments"`
+	LayerArguments    []flagArg              `json:"layer_arguments"`
+	Groups            map[string]string      `json:"groups"`
+	Retired           map[string]string      `json:"retired"`
+	JoinsNothing      map[string]string      `json:"joins_nothing"`
+	RetiredTechniques map[string][]Technique `json:"retired_techniques"`
+	SchemaVersion     string                 `json:"schema_version"`
+	Manifests         []Manifest             `json:"manifests"`
 }
 
 //go:embed manifests.seed.json
@@ -286,34 +196,49 @@ var seedBytes []byte
 
 // Registry is the validated manifest set.
 type Registry struct {
-	schemaVersion string
-	manifests     []Manifest
-	byID          map[string]Manifest
-	cliVerbs      map[string]string
-	schemas       map[string]*paramschema.Schema
+	doc       seedDoc
+	compute   map[string]string
+	providers map[string][]binding
+	byID      map[string]Manifest
+	schemas   map[string]*paramschema.Schema
+	settings  map[string]*paramschema.Schema
 }
 
 // Load parses and validates the embedded manifest seed. It never reads the
 // filesystem at runtime; the seed ships in the binary.
-func Load() (*Registry, error) {
+func Load() (*Registry, error) { return load(seedBytes) }
+
+func load(raw []byte) (*Registry, error) {
 	var doc seedDoc
-	if err := json.Unmarshal(seedBytes, &doc); err != nil {
+	if err := json.Unmarshal(raw, &doc); err != nil {
 		return nil, fmt.Errorf("capability: parse manifests: %w", err)
 	}
 	if doc.SchemaVersion == "" {
 		return nil, fmt.Errorf("capability: manifests.seed.json has no schema_version")
 	}
-	r := &Registry{
-		schemaVersion: doc.SchemaVersion,
-		manifests:     doc.Manifests,
-		byID:          make(map[string]Manifest, len(doc.Manifests)),
-		cliVerbs:      make(map[string]string, len(doc.Manifests)),
-		schemas:       make(map[string]*paramschema.Schema, len(doc.Manifests)),
+	r := &Registry{doc: doc, compute: attachmentFields(),
+		byID:     make(map[string]Manifest, len(doc.Manifests)),
+		schemas:  make(map[string]*paramschema.Schema, len(doc.Manifests)),
+		settings: make(map[string]*paramschema.Schema, len(doc.Manifests)),
 	}
-	for i := range r.manifests {
-		r.manifests[i].applyDefaults()
+	if len(doc.Manifests) == 0 {
+		return nil, fmt.Errorf("capability: manifest set is empty")
 	}
-	if err := r.validate(); err != nil {
+	verbs := map[string]bool{}
+	for i := range r.doc.Manifests {
+		m := &r.doc.Manifests[i]
+		m.applyDefaults()
+		if err := r.register(*m, verbs); err != nil {
+			return nil, fmt.Errorf("capability: %q: %w", m.ID, err)
+		}
+	}
+	// Resolve cross-operation references only after every target is registered.
+	for _, m := range r.doc.Manifests {
+		if err := r.checkReferences(m); err != nil {
+			return nil, fmt.Errorf("capability: %q: %w", m.ID, err)
+		}
+	}
+	if err := r.bindTechniques(); err != nil {
 		return nil, err
 	}
 	return r, nil
@@ -330,17 +255,29 @@ func Load() (*Registry, error) {
 // every one of them, and the consent weight is the input to a host-policy
 // decision that must never be guessed.
 func (m *Manifest) applyDefaults() {
+	if m.CLI == nil {
+		group := string(m.Engine)
+		if m.Engine == EngineCompute {
+			group = "ops"
+		}
+		if m.Engine == EngineAnalysis {
+			group = "analyze"
+		}
+		m.CLI = &CLISpec{Group: group, Verb: strings.ReplaceAll(m.ID, "_", "-")}
+	}
+
 	if m.Engine != EngineCompute {
 		return
 	}
-	m.Mechanism = MechanismCompute
+	if m.Mechanism == "" {
+		m.Mechanism = MechanismCompute
+	}
 	if m.ConsentWeight == "" {
 		m.ConsentWeight = ConsentWeightNone
 	}
 	// An in-process operation edits one image and produces one image. That is what
-	// 34 of the 38 compute operations declare, so an omitted io block means exactly
-	// that; the four that differ (a metadata read, an SVG trace, an SVG rasterise,
-	// and the screenshot trim) declare their ports explicitly.
+	// most tools need. Descriptions that read metadata, transform vectors, or
+	// take other images declare their ports explicitly.
 	if len(m.IO.Inputs) == 0 && m.IO.Output.Kind == "" {
 		m.IO = IO{
 			Inputs: []PortSpec{{Name: "image", Kind: "image", Required: true}},
@@ -349,205 +286,91 @@ func (m *Manifest) applyDefaults() {
 	}
 }
 
-// validate enforces structural integrity and vocabulary membership. Model-backend
-// agreement is a conformance test (it would couple this package to internal/models,
-// which the runtime does not need).
-func (r *Registry) validate() error {
-	if len(r.manifests) == 0 {
-		return fmt.Errorf("capability: manifest set is empty")
+func (r *Registry) register(m Manifest, verbs map[string]bool) error {
+	if r.Has(m.ID) {
+		return fmt.Errorf("duplicate manifest")
 	}
-	for _, m := range r.manifests {
-		if m.ID == "" {
-			return fmt.Errorf("capability: manifest with empty id")
-		}
-		if _, dup := r.byID[m.ID]; dup {
-			return fmt.Errorf("capability: duplicate manifest %q", m.ID)
-		}
-		if !m.Engine.valid() {
-			return fmt.Errorf("capability: manifest %q has invalid engine %q", m.ID, m.Engine)
-		}
-		// Membership is the manifest set itself: this package is the vocabulary
-		// of record. The conformance tests prove the runners agree with it (every
-		// engine=compute manifest has a compute function, every engine=ai manifest
-		// is in the AI catalog, and so on), which is the direction that cannot
-		// drift — a runner cannot exist for an undeclared operation.
-		if m.Engine == EngineCompute && m.Mechanism != MechanismCompute {
-			return fmt.Errorf("capability: deterministic manifest %q must have mechanism compute", m.ID)
-		}
-		// A deterministic record must not declare an environment requirement or a
-		// backend: it runs in this process.
-		if m.Engine == EngineCompute && (len(m.Backends) > 0 || m.Requires.Process || m.Requires.Weights || m.Requires.Network) {
-			return fmt.Errorf("capability: deterministic manifest %q declares a backend or an external requirement", m.ID)
-		}
-		if m.Summary == "" {
-			return fmt.Errorf("capability: manifest %q has no summary", m.ID)
-		}
-		if !m.Family.valid() {
-			return fmt.Errorf("capability: manifest %q has invalid family %q", m.ID, m.Family)
-		}
-		if !m.Mechanism.valid() {
-			return fmt.Errorf("capability: manifest %q has invalid mechanism %q", m.ID, m.Mechanism)
-		}
-		if m.Engine != EngineCompute && m.ConsentWeight == "" {
-			// Never default this for a model-backed op: a host that enables consent
-			// enforcement must not inherit "none" from an omission.
-			return fmt.Errorf("capability: model-backed manifest %q must declare consent_weight", m.ID)
-		}
-		if !m.ConsentWeight.valid() {
-			return fmt.Errorf("capability: manifest %q has invalid consent_weight %q", m.ID, m.ConsentWeight)
-		}
-		// A model-backed manifest must name at least one backend. In-process
-		// deterministic ops run in the API binary and have no backend, so an
-		// empty list is valid for the deterministic registry.
-		if m.Requires.Weights && len(m.Backends) == 0 {
-			return fmt.Errorf("capability: manifest %q declares no backends", m.ID)
-		}
-		if m.IO.Output.Kind == "" {
-			return fmt.Errorf("capability: manifest %q has no output kind", m.ID)
-		}
-		for _, in := range m.IO.Inputs {
-			if in.Kind == "" {
-				return fmt.Errorf("capability: manifest %q has an input with no kind", m.ID)
-			}
-		}
-		if len(m.ParamsSchema) > 0 {
-			sch, err := paramschema.Compile(m.ParamsSchema)
-			if err != nil {
-				return fmt.Errorf("capability: manifest %q params_schema: %w", m.ID, err)
-			}
-			r.schemas[m.ID] = sch
-		}
-		if m.Presentation != nil {
-			if m.Presentation.Icon == "" || m.Presentation.LabelKey == "" || m.Presentation.DescKey == "" {
-				return fmt.Errorf("capability: manifest %q has an incomplete presentation block", m.ID)
-			}
-			if err := validateUIFields(m); err != nil {
-				return err
-			}
-		}
-		if err := validateExtent(m.ID, m.ParamsSchema, m.Extent); err != nil {
-			return fmt.Errorf("capability: %w", err)
-		}
-		if !validPanel(m.Panel) {
-			return fmt.Errorf("capability: manifest %q has unknown panel %q", m.ID, m.Panel)
-		}
-		if m.CLI != nil {
-			if m.CLI.Group == "" || m.CLI.Verb == "" {
-				return fmt.Errorf("capability: manifest %q has an incomplete cli spec", m.ID)
-			}
-			if err := validateVerb(m.CLI.Verb); err != nil {
-				return fmt.Errorf("capability: manifest %q: %w", m.ID, err)
-			}
-			seen := make(map[string]struct{}, len(m.CLI.Flags))
-			for _, f := range m.CLI.Flags {
-				if f == "" {
-					return fmt.Errorf("capability: manifest %q has an empty cli flag", m.ID)
-				}
-				if _, dup := seen[f]; dup {
-					return fmt.Errorf("capability: manifest %q repeats cli flag %q", m.ID, f)
-				}
-				seen[f] = struct{}{}
-			}
-			key := m.CLI.Group + " " + m.CLI.Verb
-			if _, dup := r.cliVerbs[key]; dup {
-				return fmt.Errorf("capability: duplicate cli verb %q in group %q", m.CLI.Verb, m.CLI.Group)
-			}
-			r.cliVerbs[key] = m.ID
-		}
-		r.byID[m.ID] = m
+	if err := r.checkExecution(m); err != nil {
+		return err
 	}
-	// Presets name other operations, so they are checked once all are known.
-	for _, m := range r.manifests {
-		if m.ModelOperation != "" {
-			source, ok := r.byID[m.ModelOperation]
-			if m.Engine != EngineVideo || !ok || source.Mechanism != MechanismInfer ||
-				(source.Engine != EngineAI && source.Engine != EngineAnalysis) {
-				return fmt.Errorf("capability: manifest %q must reference a raster inference operation", m.ID)
-			}
+	if err := m.IO.checkPorts(); err != nil {
+		return err
+	}
+	if err := m.CLI.register(verbs); err != nil {
+		return err
+	}
+	if len(m.ParamsSchema) > 0 {
+		schema, err := paramschema.Compile(m.ParamsSchema)
+		if err != nil {
+			return fmt.Errorf("params_schema: %w", err)
 		}
-		if err := validatePreset(r, m); err != nil {
-			return err
-		}
+		r.schemas[m.ID] = schema
+	}
+	if err := r.validateCard(m); err != nil {
+		return err
+	}
+	if err := validateExtent(m.ID, r.schemas[m.ID], m.Extent); err != nil {
+		return err
+	}
+	r.byID[m.ID] = m
+	return nil
+}
+
+func (r *Registry) checkExecution(m Manifest) error {
+	if !m.Engine.valid() {
+		return fmt.Errorf("invalid engine %q", m.Engine)
+	}
+	if !m.Family.valid() {
+		return fmt.Errorf("invalid family %q", m.Family)
+	}
+	if !m.Mechanism.valid() {
+		return fmt.Errorf("invalid mechanism %q", m.Mechanism)
+	}
+	// Consent defaults only for in-process tools. Model operations must
+	// declare the weight explicitly, including when it is none.
+	if !m.ConsentWeight.valid() {
+		return fmt.Errorf("missing or invalid consent_weight %q", m.ConsentWeight)
+	}
+	if m.Engine == EngineCompute {
+		return r.bindCompute(m)
+	}
+	if m.Requires.Weights && len(m.Backends) == 0 {
+		return fmt.Errorf("weights require a backend")
 	}
 	return nil
 }
 
-// validateUIFields keeps the generated form honest: a control the Inspector
-// cannot render, a default of the wrong shape, options on a free-text control, or
-// a form on a model-backed op is a declaration bug, not a runtime surprise.
-func validateUIFields(m Manifest) error {
-	p := m.Presentation
-	if p == nil {
-		return nil
+func (c CLISpec) register(verbs map[string]bool) error {
+	if missing(c.Group, c.Verb) {
+		return fmt.Errorf("incomplete cli spec")
 	}
-	if len(p.Fields) == 0 {
-		if p.AcceptsOverlay {
-			return fmt.Errorf("capability: manifest %q declares an overlay without a form", m.ID)
-		}
-		return nil
+	if err := validateVerb(c.Verb); err != nil {
+		return err
 	}
-	if m.Engine != EngineCompute {
-		return fmt.Errorf("capability: model-backed manifest %q must not declare presentation.fields", m.ID)
+	key := c.Group + " " + c.Verb
+	if verbs[key] {
+		return fmt.Errorf("duplicate cli command %q", key)
 	}
-	seen := make(map[string]struct{}, len(p.Fields))
-	for _, f := range p.Fields {
-		if f.Name == "" {
-			return fmt.Errorf("capability: manifest %q has a field with no name", m.ID)
+	verbs[key] = true
+	seen := map[string]bool{}
+	for _, f := range c.Flags {
+		if f == "" || seen[f] {
+			return fmt.Errorf("empty or repeated cli flag %q", f)
 		}
-		if _, dup := seen[f.Name]; dup {
-			return fmt.Errorf("capability: manifest %q repeats field %q", m.ID, f.Name)
+		seen[f] = true
+	}
+	return nil
+}
+
+func (r *Registry) checkReferences(m Manifest) error {
+	if m.ModelOperation != "" {
+		source := r.byID[m.ModelOperation]
+		if m.Engine != EngineVideo || source.Mechanism != MechanismInfer || !slices.Contains([]Engine{EngineAI, EngineAnalysis}, source.Engine) {
+			return fmt.Errorf("must reference a raster inference operation")
 		}
-		seen[f.Name] = struct{}{}
-		if !validUIFieldControl(f.Control) {
-			return fmt.Errorf("capability: manifest %q field %q has unknown control %q", m.ID, f.Name, f.Control)
-		}
-		if !strings.HasPrefix(f.LabelKey, "workspace.field.") || strings.ContainsAny(f.LabelKey, " \t") {
-			return fmt.Errorf("capability: manifest %q field %q has invalid label_key %q", m.ID, f.Name, f.LabelKey)
-		}
-		if len(f.Default) == 0 || !json.Valid(f.Default) {
-			return fmt.Errorf("capability: manifest %q field %q has no JSON default", m.ID, f.Name)
-		}
-		numeric := f.Control == "number" || f.Control == "slider" || f.Control == "targetSize"
-		switch {
-		case f.Control == "toggle":
-			var v bool
-			if json.Unmarshal(f.Default, &v) != nil {
-				return fmt.Errorf("capability: manifest %q field %q default must be a boolean", m.ID, f.Name)
-			}
-		case numeric:
-			var v float64
-			if json.Unmarshal(f.Default, &v) != nil {
-				return fmt.Errorf("capability: manifest %q field %q default must be a number", m.ID, f.Name)
-			}
-		default:
-			var v string
-			if json.Unmarshal(f.Default, &v) != nil {
-				return fmt.Errorf("capability: manifest %q field %q default must be a string", m.ID, f.Name)
-			}
-		}
-		needsOptions := f.Control == "segmented" || f.Control == "format" || f.Control == "filterGrid"
-		hasOptions := len(f.Options) > 0 || f.OptionsFrom != ""
-		if needsOptions && !hasOptions {
-			return fmt.Errorf("capability: manifest %q field %q needs options", m.ID, f.Name)
-		}
-		if !needsOptions && hasOptions {
-			return fmt.Errorf("capability: manifest %q field %q declares options for a free-form control", m.ID, f.Name)
-		}
-		if len(f.Options) > 0 && f.OptionsFrom != "" {
-			return fmt.Errorf("capability: manifest %q field %q declares both options and options_from", m.ID, f.Name)
-		}
-		if f.OptionsFrom != "" && f.OptionsFrom != "encode_formats" {
-			return fmt.Errorf("capability: manifest %q field %q names unknown options_from %q", m.ID, f.Name, f.OptionsFrom)
-		}
-		if !numeric && (f.Min != nil || f.Max != nil || f.Step != nil) {
-			return fmt.Errorf("capability: manifest %q field %q has numeric bounds on a non-numeric control", m.ID, f.Name)
-		}
-		if f.Min != nil && f.Max != nil && *f.Min > *f.Max {
-			return fmt.Errorf("capability: manifest %q field %q has min > max", m.ID, f.Name)
-		}
-		if f.Step != nil && *f.Step <= 0 {
-			return fmt.Errorf("capability: manifest %q field %q has non-positive step", m.ID, f.Name)
-		}
+	}
+	if m.Preset != nil {
+		return r.validatePreset(m)
 	}
 	return nil
 }
@@ -555,8 +378,8 @@ func validateUIFields(m Manifest) error {
 // Vocabulary returns the non-compute operations in seed order. It is a view of
 // the manifest set for consumers that need this subset.
 func (r *Registry) Vocabulary() []Manifest {
-	out := make([]Manifest, 0, len(r.manifests))
-	for _, m := range r.manifests {
+	out := make([]Manifest, 0, len(r.doc.Manifests))
+	for _, m := range r.doc.Manifests {
 		if m.Engine != EngineCompute {
 			out = append(out, m)
 		}
@@ -566,8 +389,8 @@ func (r *Registry) Vocabulary() []Manifest {
 
 // VocabularyNames returns the non-compute operation ids in seed order.
 func (r *Registry) VocabularyNames() []string {
-	out := make([]string, 0, len(r.manifests))
-	for _, m := range r.manifests {
+	out := make([]string, 0, len(r.doc.Manifests))
+	for _, m := range r.doc.Manifests {
 		if m.Engine != EngineCompute {
 			out = append(out, m.ID)
 		}
@@ -577,8 +400,8 @@ func (r *Registry) VocabularyNames() []string {
 
 // ByEngine returns the manifests an engine serves, in seed order.
 func (r *Registry) ByEngine(engine Engine) []Manifest {
-	out := make([]Manifest, 0, len(r.manifests))
-	for _, m := range r.manifests {
+	out := make([]Manifest, 0, len(r.doc.Manifests))
+	for _, m := range r.doc.Manifests {
 		if m.Engine == engine {
 			out = append(out, m)
 		}
@@ -610,12 +433,12 @@ func ByEngine(engine Engine) []Manifest { return registry.ByEngine(engine) }
 // Has reports whether the default registry declares the operation.
 func Has(id string) bool { return registry.Has(id) }
 
-func (r *Registry) All() []Manifest { return append([]Manifest(nil), r.manifests...) }
+func (r *Registry) All() []Manifest { return append([]Manifest(nil), r.doc.Manifests...) }
 
 // Names returns every manifest id in seed order.
 func (r *Registry) Names() []string {
-	out := make([]string, len(r.manifests))
-	for i, m := range r.manifests {
+	out := make([]string, len(r.doc.Manifests))
+	for i, m := range r.doc.Manifests {
 		out[i] = m.ID
 	}
 	return out
@@ -637,15 +460,15 @@ func (r *Registry) ConsentWeight(id string) ConsentWeight {
 
 // Weights returns a fresh copy of the id→weight map.
 func (r *Registry) Weights() map[string]ConsentWeight {
-	out := make(map[string]ConsentWeight, len(r.manifests))
-	for _, m := range r.manifests {
+	out := make(map[string]ConsentWeight, len(r.doc.Manifests))
+	for _, m := range r.doc.Manifests {
 		out[m.ID] = m.ConsentWeight
 	}
 	return out
 }
 
 // SchemaVersion returns the seed schema version.
-func (r *Registry) SchemaVersion() string { return r.schemaVersion }
+func (r *Registry) SchemaVersion() string { return r.doc.SchemaVersion }
 
 // SortedNames returns the manifest ids sorted, for deterministic reporting.
 func (r *Registry) SortedNames() []string {
@@ -697,20 +520,6 @@ func validateVerb(verb string) error {
 	return nil
 }
 
-// CLICommands returns the manifests that declare a CLI surface, in seed order.
-func (r *Registry) CLICommands() []Manifest {
-	var out []Manifest
-	for _, m := range r.manifests {
-		if m.CLI != nil {
-			out = append(out, m)
-		}
-	}
-	return out
-}
-
-// CLICommands returns the default registry's CLI-surface manifests.
-func CLICommands() []Manifest { return registry.CLICommands() }
-
 // ParamsSchema returns the compiled parameter schema for an operation, if any.
 func (r *Registry) ParamsSchema(id string) (*paramschema.Schema, bool) {
 	s, ok := r.schemas[id]
@@ -742,3 +551,14 @@ func ValidateOpParams(id string, values map[string]any) error {
 
 // ParamsSchemaFor returns the compiled schema from the default registry.
 func ParamsSchemaFor(id string) (*paramschema.Schema, bool) { return registry.ParamsSchema(id) }
+
+// ValidateSettings checks the published JSON schema before an agent call can
+// ingest any files. Inference backends still validate model options and
+// cross-field constraints after the request has been bound.
+func (r *Registry) ValidateSettings(id string, values map[string]any) error {
+	schema, ok := r.settings[id]
+	if !ok {
+		return fmt.Errorf("unknown tool %q", id)
+	}
+	return schema.Validate(values)
+}

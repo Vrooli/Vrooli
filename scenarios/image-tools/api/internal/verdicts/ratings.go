@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"image-tools/internal/access"
 )
 
 // SQLExecutor is the narrow DB surface the stores need. Both *sql.DB (tests) and
@@ -63,7 +65,7 @@ func (r *Ratings) Rate(ctx context.Context, jobID string, score int, note, rated
 		return Rating{}, ErrNoteTooLong
 	}
 	var state, model, op string
-	err := r.db.QueryRowContext(ctx, `SELECT state, model_id, operation FROM job_trace WHERE job_id = ?`, jobID).Scan(&state, &model, &op)
+	err := r.db.QueryRowContext(ctx, `SELECT state, model_id, operation FROM model_evidence WHERE kind='run' AND owner_key=? AND job_id = ?`, access.Owner(ctx), jobID).Scan(&state, &model, &op)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Rating{}, ErrJobUnknown
 	}
@@ -78,9 +80,9 @@ func (r *Ratings) Rate(ctx context.Context, jobID string, score int, note, rated
 		RatedAt: r.now().UTC(), ModelID: model, Operation: op,
 	}
 	if _, err := r.db.ExecContext(ctx, `
-INSERT INTO job_rating (job_id, score, note, rated_by, rated_at, model_id, operation) VALUES (?,?,?,?,?,?,?)
-ON CONFLICT(job_id) DO UPDATE SET score=excluded.score, note=excluded.note, rated_by=excluded.rated_by,
-  rated_at=excluded.rated_at, model_id=excluded.model_id, operation=excluded.operation`,
+INSERT INTO model_evidence (kind,owner_key,job_id,score,note,actor,recorded_at,model_id,operation) VALUES ('rating',?,?,?,?,?,?,?,?)
+ON CONFLICT(owner_key,kind,job_id) DO UPDATE SET score=excluded.score,note=excluded.note,actor=excluded.actor,
+ recorded_at=excluded.recorded_at, model_id=excluded.model_id, operation=excluded.operation`, access.Owner(ctx),
 		rating.JobID, rating.Score, rating.Note, rating.RatedBy, rating.RatedAt.Format(time.RFC3339), rating.ModelID, rating.Operation); err != nil {
 		return Rating{}, fmt.Errorf("verdicts: save rating: %w", err)
 	}
@@ -89,7 +91,7 @@ ON CONFLICT(job_id) DO UPDATE SET score=excluded.score, note=excluded.note, rate
 
 // Clear removes a job's rating.
 func (r *Ratings) Clear(ctx context.Context, jobID string) error {
-	res, err := r.db.ExecContext(ctx, `DELETE FROM job_rating WHERE job_id = ?`, strings.TrimSpace(jobID))
+	res, err := r.db.ExecContext(ctx, `DELETE FROM model_evidence WHERE kind='rating' AND owner_key=? AND job_id = ?`, access.Owner(ctx), strings.TrimSpace(jobID))
 	if err != nil {
 		return fmt.Errorf("verdicts: clear rating: %w", err)
 	}
@@ -99,7 +101,7 @@ func (r *Ratings) Clear(ctx context.Context, jobID string) error {
 	return nil
 }
 
-const ratingColumns = `job_id, score, note, rated_by, rated_at, model_id, operation`
+const ratingColumns = `job_id, score, note, actor, recorded_at, model_id, operation`
 
 func scanRating(scan func(...any) error) (Rating, error) {
 	var out Rating
@@ -113,7 +115,7 @@ func scanRating(scan func(...any) error) (Rating, error) {
 
 // Get returns one job's rating.
 func (r *Ratings) Get(ctx context.Context, jobID string) (Rating, bool, error) {
-	out, err := scanRating(r.db.QueryRowContext(ctx, `SELECT `+ratingColumns+` FROM job_rating WHERE job_id = ?`, jobID).Scan)
+	out, err := scanRating(r.db.QueryRowContext(ctx, `SELECT `+ratingColumns+` FROM model_evidence WHERE kind='rating' AND owner_key=? AND job_id = ?`, access.Owner(ctx), jobID).Scan)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Rating{}, false, nil
 	}
@@ -127,13 +129,13 @@ func (r *Ratings) ForJobs(ctx context.Context, jobIDs []string) (map[string]Rati
 	const batch = 400
 	for start := 0; start < len(jobIDs); start += batch {
 		end := min(start+batch, len(jobIDs))
-		args := make([]any, 0, end-start)
+		args := []any{access.Owner(ctx)}
 		marks := make([]string, 0, end-start)
 		for _, id := range jobIDs[start:end] {
 			args = append(args, id)
 			marks = append(marks, "?")
 		}
-		rows, err := r.db.QueryContext(ctx, `SELECT `+ratingColumns+` FROM job_rating WHERE job_id IN (`+strings.Join(marks, ",")+`)`, args...)
+		rows, err := r.db.QueryContext(ctx, `SELECT `+ratingColumns+` FROM model_evidence WHERE kind='rating' AND owner_key=? AND job_id IN (`+strings.Join(marks, ",")+`)`, args...)
 		if err != nil {
 			return nil, fmt.Errorf("verdicts: read ratings: %w", err)
 		}
@@ -160,9 +162,9 @@ func (r *Ratings) List(ctx context.Context, modelID, operation string, limit int
 	if limit <= 0 {
 		limit = 50
 	}
-	query := `SELECT ` + ratingColumns + ` FROM job_rating`
-	var where []string
-	var args []any
+	query := `SELECT ` + ratingColumns + ` FROM model_evidence`
+	where := []string{"kind='rating'", "owner_key=?"}
+	args := []any{access.Owner(ctx)}
 	if modelID != "" {
 		where = append(where, "model_id = ?")
 		args = append(args, modelID)
@@ -174,7 +176,7 @@ func (r *Ratings) List(ctx context.Context, modelID, operation string, limit int
 	if len(where) > 0 {
 		query += " WHERE " + strings.Join(where, " AND ")
 	}
-	query += ` ORDER BY rated_at DESC, job_id LIMIT ?`
+	query += ` ORDER BY recorded_at DESC, job_id LIMIT ?`
 	args = append(args, limit)
 	rows, err := r.db.QueryContext(ctx, query, args...)
 	if err != nil {

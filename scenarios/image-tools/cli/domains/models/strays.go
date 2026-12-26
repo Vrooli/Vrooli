@@ -48,6 +48,7 @@ type strayReport struct {
 }
 
 func (h *handlers) restDo(method, path string, body any, out any) error {
+	const limit = 8 << 20
 	httpClient, baseURL := cliapp.NewConnectHTTPClient(h.core)
 	var reader io.Reader
 	if body != nil {
@@ -69,28 +70,35 @@ func (h *handlers) restDo(method, path string, body any, out any) error {
 		return err
 	}
 	defer func() { _ = resp.Body.Close() }()
-	data, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
+	data, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
 	if err != nil {
 		return err
 	}
+	if int64(len(data)) > limit {
+		return fmt.Errorf("response from %s exceeds %d bytes", path, limit)
+	}
 	if resp.StatusCode != http.StatusOK {
-		var apiErr struct {
-			Error struct {
-				Message string `json:"message"`
-			} `json:"error"`
-			Message string `json:"message"`
-		}
-		if json.Unmarshal(data, &apiErr) == nil {
-			if apiErr.Error.Message != "" {
-				return fmt.Errorf("%s", apiErr.Error.Message)
-			}
-			if apiErr.Message != "" {
-				return fmt.Errorf("%s", apiErr.Message)
-			}
-		}
-		return fmt.Errorf("server returned HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(data)))
+		return responseError(resp.StatusCode, data)
 	}
 	return json.Unmarshal(data, out)
+}
+func responseError(status int, data []byte) error {
+
+	var apiErr struct {
+		Error struct {
+			Message string `json:"message"`
+		} `json:"error"`
+		Message string `json:"message"`
+	}
+	if json.Unmarshal(data, &apiErr) == nil {
+		if apiErr.Error.Message != "" {
+			return fmt.Errorf("%s", apiErr.Error.Message)
+		}
+		if apiErr.Message != "" {
+			return fmt.Errorf("%s", apiErr.Message)
+		}
+	}
+	return fmt.Errorf("server returned HTTP %d: %s", status, strings.TrimSpace(string(data)))
 }
 
 func (h *handlers) strays(ctx cliapp.RunContext) error {

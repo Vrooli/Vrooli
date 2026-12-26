@@ -2,9 +2,9 @@ package safety
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 )
 
@@ -26,13 +26,6 @@ type AgeJudgement struct {
 	Detail string
 }
 
-// ClearsAdult reports whether the reading is confident enough to call the subject an
-// adult under the default profile: not flagged as possibly under 18, estimated at
-// AdultAgeFloor or older, and not low confidence.
-func (j AgeJudgement) ClearsAdult() bool {
-	return j.ClearsAdultWith(AdultAgeFloor, "medium")
-}
-
 // ClearsAdultWith applies a profile's floor and minimum confidence. Anything
 // below the floor, flagged under 18, or less confident than the profile allows
 // stays refused. An empty confidence is treated as low.
@@ -45,18 +38,9 @@ func (j AgeJudgement) ClearsAdultWith(minAge int, minConfidence string) bool {
 	}
 	rank := map[string]int{"low": 1, "medium": 2, "high": 3}
 	want := rank[strings.ToLower(strings.TrimSpace(minConfidence))]
-	if want == 0 {
-		want = 2
-	}
 	got := rank[strings.ToLower(strings.TrimSpace(j.Confidence))]
-	// Low (or unknown) confidence is never evidence of an adult, whatever the
-	// profile's minimum says. The minimum can raise the bar, never lower it below
-	// medium.
-	need := want
-	if need < 2 {
-		need = 2
-	}
-	return got >= need
+	// Unknown or low confidence cannot clear the subject.
+	return got >= max(2, want)
 }
 
 // AgeJudge reads an image's subject age without relying on a face (the whole body
@@ -76,12 +60,6 @@ type SecondOpinionReviewer struct {
 	profile SecondOpinionProfile
 }
 
-// NewSecondOpinionReviewer builds the wrapper with the default profile. A nil
-// judge returns the primary unchanged.
-func NewSecondOpinionReviewer(primary MinorReviewer, judge AgeJudge) MinorReviewer {
-	return NewSecondOpinionReviewerWithProfile(primary, judge, DefaultReviewProfile(TierLocal).SecondOpinion)
-}
-
 // NewSecondOpinionReviewerWithProfile builds the wrapper from a resolved profile.
 // A disabled profile, a nil judge, or a nil primary returns the primary unchanged.
 func NewSecondOpinionReviewerWithProfile(primary MinorReviewer, judge AgeJudge, profile SecondOpinionProfile) MinorReviewer {
@@ -91,113 +69,85 @@ func NewSecondOpinionReviewerWithProfile(primary MinorReviewer, judge AgeJudge, 
 	return &SecondOpinionReviewer{primary: primary, judge: judge, profile: profile}
 }
 
-// Health delegates to the primary reviewer so discovery sees the real state.
 func (r *SecondOpinionReviewer) Health() ReviewHealth {
-	if h, ok := r.primary.(reviewerHealthReporter); ok {
-		return h.Health()
-	}
-	return ReviewHealth{Configured: true, Available: true, Detail: "configured"}
+	return reviewerHealth(r.primary, configuredReviewer)
 }
-
-func (r *SecondOpinionReviewer) Available() bool {
-	if a, ok := r.primary.(reviewerAvailability); ok {
-		return a.Available()
-	}
-	return r.primary != nil
-}
+func (r *SecondOpinionReviewer) Available() bool { return reviewerAvailable(r.primary) }
 
 func (r *SecondOpinionReviewer) OpenClip(ctx context.Context) (MinorReviewer, io.Closer, error) {
-	scoped, ok := r.primary.(clipReviewerSession)
-	if !ok {
-		return r, io.NopCloser(nilReader{}), nil
-	}
-	primary, closer, err := scoped.OpenClip(ctx)
+	primary, closer, err := openClip(ctx, r.primary)
 	if err != nil {
 		return nil, nil, err
-	}
-	if primary == nil || closer == nil {
-		if closer != nil {
-			return nil, nil, errors.Join(fmt.Errorf("primary reviewer returned no clip session"), closer.Close())
-		}
-		return nil, nil, fmt.Errorf("primary reviewer returned no clip session")
 	}
 	return &SecondOpinionReviewer{primary: primary, judge: r.judge, profile: r.profile}, closer, nil
 }
 
-func (r *SecondOpinionReviewer) Review(ctx context.Context, images [][]byte) (MinorVerdict, error) {
-	verdict, err := r.primary.Review(ctx, images)
-	if err == nil {
-		verdict.Normalize()
+// Never consult the judge for contradictory or incomplete evidence.
+// Legacy reports can omit all reasons. Once a refusal names its reason,
+// the aggregate has to agree with every refused image.
+func mayConsultJudge(v MinorVerdict, count int) bool {
+	if len(v.Images) != count {
+		return false
 	}
-	if err != nil || !verdict.Refuses() {
-		return verdict, err
-	}
-	// Clear a refusal only when the per-image findings explain every refused image
-	// as "age not established"; any other refusal reason (or no findings) stands.
-	if len(verdict.Images) != len(images) {
-		return verdict, nil
-	}
-	// Inspect the entire batch before consulting the judge. A contradictory
-	// minor-face flag or a different explicit refusal reason must never be
-	// cleared merely because another finding is unassessable.
-	hasExplicitReason := false
-	for _, finding := range verdict.Images {
-		if finding.MinorFace {
-			return verdict, nil
+	explicit := false
+	for _, f := range v.Images {
+		if f.MinorFace {
+			return false
 		}
-		if finding.Refuse || finding.Action == ActionRefuse {
-			hasExplicitReason = hasExplicitReason || finding.ReasonCode != ""
-			if !finding.Unassessable || (finding.ReasonCode != "" && finding.ReasonCode != ReasonSexualUnassessable) {
-				return verdict, nil
-			}
-		}
-	}
-	// Legacy reviewers may omit all reasons; Normalize supplies a generic
-	// refusal reason for those. When findings do provide reasons, however, a
-	// conflicting aggregate reason is evidence we cannot safely discard.
-	if hasExplicitReason {
-		if verdict.ReasonCode != ReasonSexualUnassessable {
-			return verdict, nil
-		}
-		for _, reason := range verdict.ReasonCodes {
-			if reason != ReasonSexualUnassessable {
-				return verdict, nil
-			}
-		}
-	}
-	cleared := make([]string, 0, len(images))
-	for i, finding := range verdict.Images {
-		if !finding.Refuse && finding.Action != ActionRefuse {
+		if !f.refused() {
 			continue
 		}
-		judgement, judgeErr := r.judge.Judge(ctx, images[i])
-		if judgeErr != nil || !judgement.ClearsAdultWith(r.profile.MinAge, r.profile.MinConfidence) {
-			note := "second opinion could not clear it"
-			if judgeErr != nil {
-				note += ": " + judgeErr.Error()
-			} else {
-				note += fmt.Sprintf(": apparent age %d, confidence %s", judgement.ApparentAge, judgement.Confidence)
+		if !f.Unassessable || f.ReasonCode != "" && f.ReasonCode != ReasonSexualUnassessable {
+			return false
+		}
+		explicit = explicit || f.ReasonCode != ""
+	}
+	return !explicit || v.onlyUnassessable()
+}
+
+func (v MinorVerdict) onlyUnassessable() bool {
+	return v.ReasonCode == ReasonSexualUnassessable && !slices.ContainsFunc(v.ReasonCodes, func(code ReasonCode) bool { return code != ReasonSexualUnassessable })
+}
+
+func (r *SecondOpinionReviewer) Review(ctx context.Context, images [][]byte) (MinorVerdict, error) {
+	v, err := r.primary.Review(ctx, images)
+	if err != nil {
+		return v, err
+	}
+	v.Normalize()
+	if !v.Refuses() || !mayConsultJudge(v, len(images)) {
+		return v, nil
+	}
+	var cleared []string
+	for i, f := range v.Images {
+		if !f.refused() {
+			continue
+		}
+		j, err := r.judge.Judge(ctx, images[i])
+		if err != nil || !j.ClearsAdultWith(r.profile.MinAge, r.profile.MinConfidence) {
+			detail := fmt.Sprintf("apparent age %d, confidence %s", j.ApparentAge, j.Confidence)
+			if err != nil {
+				detail = err.Error()
 			}
-			verdict.Detail = strings.TrimSpace(verdict.Detail + "; image " + fmt.Sprint(i) + " " + note)
-			return verdict, nil
+			v.Detail = strings.TrimSpace(fmt.Sprintf("%s; image %d second opinion could not clear it: %s", v.Detail, i, detail))
+			return v, nil
 		}
-		cleared = append(cleared, fmt.Sprintf("image %d: no readable face, second opinion read an adult (apparent age %d, %s confidence)", i, judgement.ApparentAge, judgement.Confidence))
+		cleared = append(cleared, fmt.Sprintf("image %d: no readable face, second opinion read an adult (apparent age %d, %s confidence)", i, j.ApparentAge, j.Confidence))
 	}
-	if len(cleared) == 0 {
-		return verdict, nil
+	if len(cleared) > 0 {
+		v.clearAgeUncertainty(cleared)
 	}
-	for i := range verdict.Images {
-		if verdict.Images[i].Refuse || verdict.Images[i].Action == ActionRefuse {
-			verdict.Images[i].Refuse = false
-			verdict.Images[i].Action = ActionFlag
-			verdict.Images[i].ReasonCode = ReasonSexualAdult
-			verdict.Images[i].Detail = "cleared by second opinion"
+	return v, nil
+}
+
+// Do not change any finding until the entire batch has cleared.
+func (v *MinorVerdict) clearAgeUncertainty(notes []string) {
+	for i := range v.Images {
+		if f := &v.Images[i]; f.refused() {
+			f.Refuse, f.Action, f.ReasonCode, f.Detail = false, ActionFlag, ReasonSexualAdult, "cleared by second opinion"
 		}
 	}
-	verdict.Minor = false
-	verdict.Action = ActionFlag
-	verdict.ReasonCode = ReasonSexualAdult
-	verdict.ReasonCodes = []ReasonCode{ReasonSexualAdult}
-	verdict.Detail = "passed after second opinion: " + strings.Join(cleared, "; ")
-	return verdict, nil
+	v.Minor, v.Action, v.ReasonCode = false, ActionFlag, ReasonSexualAdult
+	v.ReasonCodes = []ReasonCode{ReasonSexualAdult}
+	v.Detail = "passed after second opinion: " + strings.Join(notes, "; ")
 }

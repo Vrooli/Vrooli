@@ -7,8 +7,6 @@ import (
 	"io"
 	"log"
 
-	internallooks "image-tools/internal/looks"
-
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
 
@@ -24,7 +22,7 @@ type BlobStore interface {
 // Deps wires the seams the Connect looks handler needs.
 type Deps struct {
 	// Store is the Look library (built-ins + custom persistence).
-	Store *internallooks.Store
+	Store *Store
 	// Blobs persists rendered preview thumbnails. May be nil (RenderPreview then
 	// refuses with an actionable error).
 	Blobs  BlobStore
@@ -90,10 +88,10 @@ func (h *connectHandler) CompileLook(ctx context.Context, req *connect.Request[l
 	// A stored Look is validated on write, but built-ins ship with the binary and
 	// a future seed could drift; validate again before compiling so an invalid
 	// chain fails as InvalidArgument rather than producing a broken run.
-	if err := internallooks.Validate(look); err != nil {
+	if err := Validate(look); err != nil {
 		return nil, mapErr(err)
 	}
-	out := internallooks.Compile(look, req.Msg.GetSubject(), req.Msg.GetPrompt(), req.Msg.GetHasInput())
+	out := Compile(look, req.Msg.GetSubject(), req.Msg.GetPrompt(), req.Msg.GetHasInput())
 	return connect.NewResponse(out), nil
 }
 
@@ -106,7 +104,7 @@ func (h *connectHandler) RenderPreview(ctx context.Context, req *connect.Request
 	if h.deps.Blobs == nil {
 		return nil, connect.NewError(connect.CodeUnavailable, errors.New("preview storage is not configured"))
 	}
-	pngBytes, deferred, err := internallooks.RenderPreview(look)
+	pngBytes, deferred, err := RenderPreview(ctx, look)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -128,13 +126,13 @@ func (h *connectHandler) RenderPreview(ctx context.Context, req *connect.Request
 // mapErr translates store errors into Connect codes with actionable messages.
 func mapErr(err error) error {
 	switch {
-	case errors.Is(err, internallooks.ErrNotFound):
+	case errors.Is(err, ErrNotFound):
 		return connect.NewError(connect.CodeNotFound, err)
-	case errors.Is(err, internallooks.ErrBuiltinReadOnly):
+	case errors.Is(err, ErrBuiltinReadOnly):
 		return connect.NewError(connect.CodeFailedPrecondition, err)
-	case errors.Is(err, internallooks.ErrIDCollision):
+	case errors.Is(err, ErrIDCollision):
 		return connect.NewError(connect.CodeAlreadyExists, err)
-	case errors.Is(err, internallooks.ErrInvalid):
+	case errors.Is(err, ErrInvalid):
 		return connect.NewError(connect.CodeInvalidArgument, err)
 	default:
 		return connect.NewError(connect.CodeInternal, err)

@@ -49,11 +49,11 @@ def test_inpaint_composite_preserves_outside_binary_mask():
 
 def test_inpaint_png_embeds_provenance():
     output = io.BytesIO()
-    receipt = {"seed": 42, "model_id": "sd-1.5-inpainting"}
+    receipt = {"seed": 42, "model_id": "private name", "prompt": "secret", "call": {"prompt": "secret"}}
     _diffusers._save_provenance_png(Image.new("RGB", (2, 2)), output, receipt)
     decoded = Image.open(io.BytesIO(output.getvalue()))
     actual = json.loads(decoded.info["vrooli_inpaint_provenance"])
-    _eq(actual, receipt, "inpaint provenance PNG text")
+    _eq(actual, {"seed": 42}, "inpaint PNG omits private fields")
 
 
 def test_inpaint_repository_selects_pinned_weight_variant():

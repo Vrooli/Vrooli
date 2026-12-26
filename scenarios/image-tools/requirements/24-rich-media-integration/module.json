@@ -1,27 +1,27 @@
 {
-  "description": "Embeddable UI component (audio-tools voice-button pattern) and a stable internal API contract so rich-media-studio composes image ops without reimplementing them.",
-  "module_id": "MOD-P2-001",
-  "prd_ref": "OT-P2-001",
-  "priority": "P2",
+  "_metadata": {
+    "schema_version": "1.0.0",
+    "module": "rich-media-integration"
+  },
   "requirements": [
     {
       "category": "integration",
       "dependencies": [],
-      "description": "Embeddable UI component (audio-tools voice-button pattern) and a stable internal API contract so rich-media-studio composes image ops without reimplementing them.",
+      "description": "Verify each new consuming application through its own client and the isolated service before claiming integration.",
       "id": "IMG-P2-001",
       "prd_ref": "OT-P2-001",
       "status": "planned",
-      "title": "rich-media-studio Consumption Integration",
+      "title": "Additional consumers",
       "validation": [
         {
-          "notes": "Embeddable component and stable contract documented for consumers",
-          "phase": "manual",
-          "ref": "docs/concepts/INTEGRATIONS.md",
+          "type": "manual",
+          "ref": "docs/internal/PROGRESS.md",
+          "phase": "business",
           "status": "planned",
-          "type": "manual"
+          "notes": "Verify each new consuming application through its own client and the isolated service before claiming integration."
         }
-      ]
+      ],
+      "criticality": "P2"
     }
-  ],
-  "title": "rich-media-studio Consumption Integration"
+  ]
 }

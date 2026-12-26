@@ -1,277 +1,140 @@
 package library
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
 	"strconv"
 )
 
-func (h *HTTPHandler) photoDataImportRunRoute(w http.ResponseWriter, r *http.Request, libraryID string, parts []string) {
-	if len(parts) == 4 && parts[1] == "assets" && parts[3] == "link" {
-		if r.Method != http.MethodPost {
-			w.Header().Set("Allow", http.MethodPost)
-			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-			return
-		}
-		owner, ok := h.owner(w, r, WriteCapability)
-		if !ok {
-			return
-		}
-		sequence, err := strconv.Atoi(parts[2])
-		if err != nil || sequence < 1 {
-			writeLibraryError(w, ErrInvalid)
-			return
-		}
-		var input PhotoDataImportAssetLinkRequest
-		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10))
-		decoder.DisallowUnknownFields()
-		if decoder.Decode(&input) != nil || !validImportRunLease(input.LeaseToken) || !validDataImportFingerprint(input.PackageFingerprint) {
-			writeLibraryError(w, ErrInvalid)
-			return
-		}
-		var trailing any
-		if decoder.Decode(&trailing) != io.EOF {
-			writeLibraryError(w, ErrInvalid)
-			return
-		}
-		item, err := h.repository.LinkExistingPhotoDataImportAsset(r.Context(), owner, libraryID, parts[0], sequence, input)
-		if err != nil {
-			writeLibraryError(w, err)
-			return
-		}
-		writeJSON(w, http.StatusOK, map[string]any{"item": item})
-		return
-	}
-	if len(parts) == 2 && parts[1] == "assets" {
-		switch r.Method {
-		case http.MethodGet:
-			owner, ok := h.owner(w, r, ReadCapability)
-			if !ok {
-				return
-			}
-			limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
-			after, parseErr := strconv.Atoi(r.URL.Query().Get("after_sequence"))
-			if parseErr != nil && r.URL.Query().Get("after_sequence") != "" || after < 0 {
-				writeLibraryError(w, ErrInvalidCursor)
-				return
-			}
-			items, err := h.repository.ListPhotoDataImportAssets(r.Context(), owner, libraryID, parts[0], limit, after)
-			if err != nil {
-				writeLibraryError(w, err)
-				return
-			}
-			writeJSON(w, http.StatusOK, map[string]any{"items": items})
-			return
-		case http.MethodPost:
-			owner, ok := h.owner(w, r, WriteCapability)
-			if !ok {
-				return
-			}
-			var input PhotoDataImportAssetManifestBatch
-			decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
-			decoder.DisallowUnknownFields()
-			if decoder.Decode(&input) != nil || !validImportRunLease(input.LeaseToken) || !validDataImportFingerprint(input.PackageFingerprint) || len(input.Items) == 0 || len(input.Items) > maxPhotoDataImportRecordsPerBatch {
-				writeLibraryError(w, ErrInvalid)
-				return
-			}
-			var trailing any
-			if decoder.Decode(&trailing) != io.EOF {
-				writeLibraryError(w, ErrInvalid)
-				return
-			}
-			items, err := h.repository.RegisterPhotoDataImportAssets(r.Context(), owner, libraryID, parts[0], input)
-			if err != nil {
-				writeLibraryError(w, err)
-				return
-			}
-			writeJSON(w, http.StatusOK, map[string]any{"items": items})
-			return
-		default:
-			w.Header().Set("Allow", "GET, POST")
-			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-			return
-		}
-	}
-	if len(parts) == 0 {
-		switch r.Method {
-		case http.MethodGet:
-			owner, ok := h.owner(w, r, ReadCapability)
-			if !ok {
-				return
-			}
-			limit := 50
-			if raw := r.URL.Query().Get("limit"); raw != "" {
-				parsed, err := strconv.Atoi(raw)
-				if err != nil || parsed < 1 || parsed > maxPageSize {
-					writeLibraryError(w, ErrInvalid)
-					return
-				}
-				limit = parsed
-			}
-			runs, next, err := h.repository.ListPhotoDataImportRuns(r.Context(), owner, libraryID, limit, r.URL.Query().Get("cursor"))
-			if err != nil {
-				writeLibraryError(w, err)
-				return
-			}
-			writeJSON(w, http.StatusOK, map[string]any{"runs": runs, "next_cursor": next})
-			return
-		case http.MethodPost:
-			owner, ok := h.owner(w, r, WriteCapability)
-			if !ok {
-				return
-			}
-			var input PhotoDataImportRunCreateRequest
-			decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
-			decoder.DisallowUnknownFields()
-			if decoder.Decode(&input) != nil || !photoDataImportRunCreateValid(input) {
-				writeLibraryError(w, ErrInvalid)
-				return
-			}
-			var trailing any
-			if decoder.Decode(&trailing) != io.EOF {
-				writeLibraryError(w, ErrInvalid)
-				return
-			}
-			lease, err := h.repository.CreatePhotoDataImportRun(r.Context(), owner, libraryID, input)
-			if err != nil {
-				writeLibraryError(w, err)
-				return
-			}
-			writeJSON(w, http.StatusCreated, lease)
-			return
-		default:
-			w.Header().Set("Allow", "GET, POST")
-			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-			return
-		}
-	}
-	if len(parts) == 2 && parts[1] == "records" && r.Method == http.MethodGet {
-		owner, ok := h.owner(w, r, ReadCapability)
-		if !ok {
-			return
-		}
-		limit := 200
-		if raw := r.URL.Query().Get("limit"); raw != "" {
-			parsed, err := strconv.Atoi(raw)
-			if err != nil || parsed < 1 || parsed > maxPageSize {
-				writeLibraryError(w, ErrInvalid)
-				return
-			}
-			limit = parsed
-		}
-		after, err := strconv.Atoi(r.URL.Query().Get("after_sequence"))
-		if err != nil && r.URL.Query().Get("after_sequence") != "" || after < 0 {
-			writeLibraryError(w, ErrInvalidCursor)
-			return
-		}
-		items, err := h.repository.ListPhotoDataImportRecords(r.Context(), owner, libraryID, parts[0], limit, after)
-		if err != nil {
-			writeLibraryError(w, err)
-			return
-		}
-		writeJSON(w, http.StatusOK, map[string]any{"items": items})
-		return
-	}
-	if len(parts) == 1 && r.Method == http.MethodGet {
-		owner, ok := h.owner(w, r, ReadCapability)
-		if !ok {
-			return
-		}
-		run, err := h.repository.GetPhotoDataImportRun(r.Context(), owner, libraryID, parts[0])
-		if err != nil {
-			writeLibraryError(w, err)
-			return
-		}
-		writeJSON(w, http.StatusOK, map[string]any{"run": run})
-		return
-	}
-	if len(parts) == 2 {
-		owner, ok := h.owner(w, r, WriteCapability)
-		if !ok {
-			return
-		}
-		switch parts[1] {
-		case "cancel":
-			if r.Method != http.MethodPost {
-				break
-			}
-			if err := h.repository.CancelPhotoDataImportRun(r.Context(), owner, libraryID, parts[0]); err != nil {
-				writeLibraryError(w, err)
-				return
-			}
-			run, err := h.repository.GetPhotoDataImportRun(r.Context(), owner, libraryID, parts[0])
-			if err != nil {
-				writeLibraryError(w, err)
-				return
-			}
-			writeJSON(w, http.StatusOK, map[string]any{"run": run})
-			return
-		case "resume":
-			if r.Method != http.MethodPost {
-				break
-			}
-			lease, err := h.repository.ResumePhotoDataImportRun(r.Context(), owner, libraryID, parts[0])
-			if err != nil {
-				writeLibraryError(w, err)
-				return
-			}
-			writeJSON(w, http.StatusOK, lease)
-			return
-		case "records":
-			if r.Method != http.MethodPost {
-				break
-			}
-			var input PhotoDataImportRecordBatch
-			decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<20))
-			decoder.DisallowUnknownFields()
-			if decoder.Decode(&input) != nil || !validImportRunLease(input.LeaseToken) || !validDataImportFingerprint(input.PackageFingerprint) || len(input.Records) == 0 || len(input.Records) > maxPhotoDataImportRecordsPerBatch {
-				writeLibraryError(w, ErrInvalid)
-				return
-			}
-			var trailing any
-			if decoder.Decode(&trailing) != io.EOF {
-				writeLibraryError(w, ErrInvalid)
-				return
-			}
-			results, err := h.repository.ApplyPhotoDataImportRecords(r.Context(), owner, libraryID, parts[0], input)
-			if err != nil {
-				writeLibraryError(w, err)
-				return
-			}
-			writeJSON(w, http.StatusOK, map[string]any{"results": results})
-			return
-		case "finish":
-			if r.Method != http.MethodPost {
-				break
-			}
-			var input ImportRunLeaseRequest
-			decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10))
-			decoder.DisallowUnknownFields()
-			if decoder.Decode(&input) != nil || !validImportRunLease(input.LeaseToken) {
-				writeLibraryError(w, ErrInvalid)
-				return
-			}
-			var trailing any
-			if decoder.Decode(&trailing) != io.EOF {
-				writeLibraryError(w, ErrInvalid)
-				return
-			}
-			if err := h.repository.FinishPhotoDataImportRun(r.Context(), owner, libraryID, parts[0], input.LeaseToken); err != nil {
-				writeLibraryError(w, err)
-				return
-			}
-			w.WriteHeader(http.StatusNoContent)
-			return
-		}
-	}
-	w.Header().Set("Allow", "GET, POST")
-	http.NotFound(w, r)
+type transferRequest struct {
+	req                 *http.Request
+	w                   http.ResponseWriter
+	repo                *SQLRepository
+	owner, library, run string
 }
 
-func photoDataImportRunCreateValid(input PhotoDataImportRunCreateRequest) bool {
-	if input.FormatVersion != 2 || input.ExpectedAssetCount < 0 || input.ExpectedAssetCount > maxPhotoDataImportRecordCount || input.ExpectedRecordCount < 0 || input.ExpectedRecordCount > maxPhotoDataImportRecordCount || input.DestinationFolderID == "" || (input.ReviewConflictPolicy != "preserve" && input.ReviewConflictPolicy != "replace") || (input.OverrideConflictPolicy != "preserve" && input.OverrideConflictPolicy != "replace") || !validPhotoDataImportFolderMappings(input.FolderMappings) {
-		return false
+type transferAction func(context.Context, transferRequest) (any, error)
+
+func (h *HTTPHandler) registerTransfers(mux *http.ServeMux, library string) {
+	bind := func(method, path string, status int, action transferAction) {
+		capability := WriteCapability
+		if method == http.MethodGet {
+			capability = ReadCapability
+		}
+		mux.HandleFunc(method+" "+library+path, func(w http.ResponseWriter, r *http.Request) {
+			owner, ok := h.owner(w, r, capability)
+			if !ok {
+				return
+			}
+			value, err := action(r.Context(), transferRequest{r, w, h.repository, owner, r.PathValue("library"), r.PathValue("id")})
+			if err != nil {
+				writeLibraryError(w, err)
+				return
+			}
+			if status == http.StatusNoContent {
+				w.WriteHeader(status)
+				return
+			}
+			writeJSON(w, status, value)
+		})
 	}
-	return len(input.PackageFingerprint) == 64
+	const imports = "/data-import-runs"
+	const run = imports + "/{id}"
+	bind("POST", imports, 201, func(ctx context.Context, q transferRequest) (any, error) {
+		var input PhotoDataImportRunCreateRequest
+		if !q.decode(1<<20, &input) {
+			return nil, ErrInvalid
+		}
+		return q.repo.CreatePhotoDataImportRun(ctx, q.owner, q.library, input)
+	})
+	bind("GET", imports, 200, func(ctx context.Context, q transferRequest) (any, error) {
+		limit, cursor := q.page()
+		runs, next, err := q.repo.ListPhotoDataImportRuns(ctx, q.owner, q.library, limit, cursor)
+		return map[string]any{"runs": runs, "next_cursor": next}, err
+	})
+	get := func(ctx context.Context, q transferRequest) (any, error) {
+		run, err := q.repo.GetPhotoDataImportRun(ctx, q.owner, q.library, q.run)
+		return map[string]any{"run": run}, err
+	}
+	bind("GET", run, 200, get)
+	bind("POST", run+"/cancel", 200, func(ctx context.Context, q transferRequest) (any, error) {
+		if err := q.repo.CancelPhotoDataImportRun(ctx, q.owner, q.library, q.run); err != nil {
+			return nil, err
+		}
+		return get(ctx, q)
+	})
+	bind("POST", run+"/resume", 200, func(ctx context.Context, q transferRequest) (any, error) {
+		return q.repo.ResumePhotoDataImportRun(ctx, q.owner, q.library, q.run)
+	})
+	bind("POST", run+"/finish", 204, func(ctx context.Context, q transferRequest) (any, error) {
+		var input ImportRunLeaseRequest
+		if !q.decode(4<<10, &input) {
+			return nil, ErrInvalid
+		}
+		return nil, q.repo.FinishPhotoDataImportRun(ctx, q.owner, q.library, q.run, input.LeaseToken)
+	})
+	bind("POST", run+"/assets", 200, func(ctx context.Context, q transferRequest) (any, error) {
+		var input PhotoDataImportAssetManifestBatch
+		if !q.decode(1<<20, &input) {
+			return nil, ErrInvalid
+		}
+		items, err := q.repo.RegisterPhotoDataImportAssets(ctx, q.owner, q.library, q.run, input)
+		return map[string]any{"items": items}, err
+	})
+	bind("POST", run+"/assets/{sequence}/link", 200, func(ctx context.Context, q transferRequest) (any, error) {
+		var input PhotoDataImportAssetLinkRequest
+		seq, err := strconv.Atoi(q.req.PathValue("sequence"))
+		if err != nil || !q.decode(4<<10, &input) {
+			return nil, ErrInvalid
+		}
+		item, err := q.repo.LinkExistingPhotoDataImportAsset(ctx, q.owner, q.library, q.run, seq, input)
+		return map[string]any{"item": item}, err
+	})
+	bind("POST", run+"/records", 200, func(ctx context.Context, q transferRequest) (any, error) {
+		var input PhotoDataImportRecordBatch
+		if !q.decode(4<<20, &input) {
+			return nil, ErrInvalid
+		}
+		results, err := q.repo.ApplyPhotoDataImportRecords(ctx, q.owner, q.library, q.run, input)
+		return map[string]any{"results": results}, err
+	})
+	bind("GET", run+"/assets", 200, checkpoints(h.repository.ListPhotoDataImportAssets))
+	bind("GET", run+"/records", 200, checkpoints(h.repository.ListPhotoDataImportRecords))
+	h.registerExports(mux, library, bind)
+}
+
+func (q transferRequest) decode(limit int64, dest any) bool {
+	decoder := json.NewDecoder(http.MaxBytesReader(q.w, q.req.Body, limit))
+	decoder.DisallowUnknownFields()
+	return decoder.Decode(dest) == nil && decoder.Decode(new(any)) == io.EOF
+}
+
+func (q transferRequest) page() (int, string) {
+	query := q.req.URL.Query()
+	limit := 50
+	if raw := query.Get("limit"); raw != "" {
+		limit, _ = strconv.Atoi(raw)
+	}
+	return limit, query.Get("cursor")
+}
+
+func checkpoints[T any](fetch func(context.Context, string, string, string, int, int) ([]T, error)) transferAction {
+	return func(ctx context.Context, q transferRequest) (any, error) {
+		query := q.req.URL.Query()
+		limit := maxPageSize
+		if raw := query.Get("limit"); raw != "" {
+			limit, _ = strconv.Atoi(raw)
+		}
+		if limit < 1 || limit > maxPageSize {
+			return nil, ErrInvalid
+		}
+		after, err := strconv.Atoi(query.Get("after_sequence"))
+		if err != nil && query.Get("after_sequence") != "" || after < 0 {
+			return nil, ErrInvalidCursor
+		}
+		items, err := fetch(ctx, q.owner, q.library, q.run, limit, after)
+		return map[string]any{"items": items}, err
+	}
 }

@@ -1,0 +1,37 @@
+{
+  "_metadata": {
+    "schema_version": "1.0.0",
+    "module": "photos"
+  },
+  "requirements": [
+    {
+      "id": "IMG-P0-019",
+      "prd_ref": "OT-P0-019",
+      "title": "Photos and Collections",
+      "description": "On the 200,000-photo fixture decode the first thumbnail within one second. Scroll without a blank window. Find a person and place during import.",
+      "status": "complete",
+      "criticality": "P0",
+      "category": "photos",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/library/scale_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/library/gallery_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "scripts/browser/scale.py",
+          "phase": "integration",
+          "status": "implemented"
+        }
+      ]
+    }
+  ]
+}

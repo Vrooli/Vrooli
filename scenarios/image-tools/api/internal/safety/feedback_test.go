@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/require"
 	apidb "github.com/vrooli/api-core/database"
 	dbtest "github.com/vrooli/api-core/databasetest"
 )
@@ -38,24 +39,16 @@ func TestBuildFeedbackCaseMapsAPerVariationFinding(t *testing.T) {
 		RefusedRefs:  []string{"out/a.png"},
 	}
 	item, err := BuildFeedbackCase(observation, FeedbackFalsePositive, "  the second face is an adult  ", "operator")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if item.Action != string(ActionFlag) || item.ReasonCode != string(ReasonSexualAdult) {
-		t.Fatalf("variation action/reason = %q/%q", item.Action, item.ReasonCode)
-	}
-	if item.Score != 0.81 {
-		t.Fatalf("score = %v, want the variation's 0.81", item.Score)
-	}
-	if item.ProfileName != "local-balanced" || item.ReviewerVersion != "rev-1" {
-		t.Fatalf("profile/version = %q/%q", item.ProfileName, item.ReviewerVersion)
-	}
-	if !strings.Contains(item.Finding, `"p_under_20":0.01`) && !strings.Contains(item.Finding, `"nsfw_score":0.81`) {
-		t.Fatalf("finding did not snapshot the variation: %s", item.Finding)
-	}
-	if item.Note != "the second face is an adult" || item.Actor != "operator" {
-		t.Fatalf("note/actor = %q/%q", item.Note, item.Actor)
-	}
+	require.NoError(t, err)
+	require.Equal(t, string(ActionFlag), item.Action)
+	require.Equal(t, string(ReasonSexualAdult), item.ReasonCode)
+	require.Equal(t, 0.81, item.Score)
+	require.Equal(t, "local-balanced", item.ProfileName)
+	require.Equal(t, "rev-1", item.ReviewerVersion)
+	require.Contains(t, item.Finding, `"nsfw_score":0.81`)
+	require.Contains(t, item.Finding, `"max_p_under_20":0.01`)
+	require.Equal(t, "the second face is an adult", item.Note)
+	require.Equal(t, "operator", item.Actor)
 }
 
 func TestBuildFeedbackCaseJobLevelSnapshotsTheRefusedFinding(t *testing.T) {
@@ -137,82 +130,65 @@ func TestFeedbackStoreUpsertsStatsAndExports(t *testing.T) {
 		ReasonCode: "sexual_minor_face", SafetyReview: "refused", Score: 0.9,
 		Evidence: string(refusedJSON), ReviewedRefs: []string{"out/a.png"}, RefusedRefs: []string{"out/a.png"},
 	}
-	first, err := BuildFeedbackCase(base, FeedbackFalsePositive, "adult subject", "operator")
-	if err != nil {
-		t.Fatal(err)
+	record := func(id, reason string, label FeedbackLabel) {
+		t.Helper()
+		obs := base
+		obs.JobID, obs.ReasonCode = id, reason
+		item, err := BuildFeedbackCase(obs, label, "operator note", "operator")
+		require.NoError(t, err)
+		_, err = store.Record(ctx, item)
+		require.NoError(t, err)
 	}
-	if _, err := store.Record(ctx, first); err != nil {
-		t.Fatal(err)
-	}
-
-	unassessable := base
-	unassessable.JobID = "job-2"
-	unassessable.ReasonCode = "sexual_unassessable"
-	second, _ := BuildFeedbackCase(unassessable, FeedbackFalsePositive, "", "operator")
-	if _, err := store.Record(ctx, second); err != nil {
-		t.Fatal(err)
-	}
-
-	confirmed := base
-	confirmed.JobID = "job-3"
-	third, _ := BuildFeedbackCase(confirmed, FeedbackConfirmed, "", "api")
-	if _, err := store.Record(ctx, third); err != nil {
-		t.Fatal(err)
-	}
-
+	record("job-1", base.ReasonCode, FeedbackFalsePositive)
+	record("job-2", "sexual_unassessable", FeedbackFalsePositive)
+	record("job-3", base.ReasonCode, FeedbackConfirmed)
 	stats, err := store.Stats(ctx, time.Time{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if stats.Total != 3 || stats.FalsePositives != 2 || stats.Confirmed != 1 || stats.Uncertain != 0 {
-		t.Fatalf("stats = %+v", stats)
-	}
-	if stats.FalsePositiveRate < 0.66 || stats.FalsePositiveRate > 0.67 {
-		t.Fatalf("false-positive rate = %v", stats.FalsePositiveRate)
-	}
-	if len(stats.ByReason) == 0 || stats.ByReason[0].Key != "sexual_minor_face" || stats.ByReason[0].Cases != 2 {
-		t.Fatalf("by reason = %+v", stats.ByReason)
-	}
-	if len(stats.ByProfile) != 1 || stats.ByProfile[0].Key != "local-balanced" {
-		t.Fatalf("by profile = %+v", stats.ByProfile)
-	}
+	require.NoError(t, err)
+	require.EqualValues(t, 3, stats.Total)
+	require.EqualValues(t, 2, stats.FalsePositives)
+	require.EqualValues(t, 1, stats.Confirmed)
+	require.Zero(t, stats.Uncertain)
+	require.InDelta(t, 2.0/3, stats.FalsePositiveRate, 1e-6)
+	require.Len(t, stats.ByReason, 2)
+	require.Equal(t, "sexual_minor_face", stats.ByReason[0].Key)
+	require.EqualValues(t, 2, stats.ByReason[0].Cases)
+	require.Len(t, stats.ByProfile, 1)
+	require.Equal(t, "local-balanced", stats.ByProfile[0].Key)
 
-	// Re-labelling the same job/output replaces it, never duplicates it.
-	first.Label = FeedbackConfirmed
-	if _, err := store.Record(ctx, first); err != nil {
-		t.Fatal(err)
-	}
+	// Re-labelling replaces the old judgement in every breakdown.
+	record("job-1", base.ReasonCode, FeedbackConfirmed)
 	list, total, err := store.List(ctx, FeedbackFilters{}, 10, 0)
-	if err != nil {
-		t.Fatal(err)
+	require.NoError(t, err)
+	require.Equal(t, 3, total)
+	require.Len(t, list, total)
+	stats, err = store.Stats(ctx, time.Time{})
+	require.NoError(t, err)
+	require.EqualValues(t, 1, stats.FalsePositives)
+	require.EqualValues(t, 2, stats.Confirmed)
+	require.Equal(t, []FeedbackLabelCount{{FeedbackConfirmed, 2}, {FeedbackFalsePositive, 1}}, stats.ByLabel)
+	lines, count, err := store.Export(ctx, FeedbackFilters{}, 10)
+	require.NoError(t, err)
+	require.Equal(t, 3, count)
+	require.Equal(t, count, strings.Count(lines, "\n"))
+	require.Contains(t, lines, `"schema_version":1`)
+	require.Contains(t, lines, `"profile_name":"local-balanced"`)
+	require.Contains(t, lines, `"finding":{`)
+	for _, want := range []bool{true, false} {
+		cleared, err := store.Clear(ctx, "job-1", "")
+		require.NoError(t, err)
+		require.Equal(t, want, cleared)
 	}
-	if total != 3 || len(list) != 3 {
-		t.Fatalf("list total/len = %d/%d", total, len(list))
-	}
-	stats, _ = store.Stats(ctx, time.Time{})
-	if stats.FalsePositives != 1 || stats.Confirmed != 2 {
-		t.Fatalf("after relabel: %+v", stats)
-	}
+}
 
-	jsonl, count, err := store.Export(ctx, FeedbackFilters{}, 10)
-	if err != nil {
-		t.Fatal(err)
+func TestFeedbackOnLegacyRefsRequiresEvidenceForThatVariation(t *testing.T) {
+	obs := FeedbackObservation{JobID: "job", Evidence: `{"action":"refuse"}`, ReviewedRefs: []string{"old", "cover", "other"}, ShadowRefs: []string{"old"}, CoverRefs: []string{"cover"}, SafetyReview: "partial_refused"}
+	for ref, want := range map[string]string{"old": "refuse", "cover": "flag", "": "refuse"} {
+		obs.OutputRef = ref
+		item, err := BuildFeedbackCase(obs, FeedbackConfirmed, "", "")
+		require.NoError(t, err)
+		require.Equal(t, want, item.Action)
 	}
-	if count != 3 || strings.Count(jsonl, "\n") != 3 {
-		t.Fatalf("export count/lines = %d/%d", count, strings.Count(jsonl, "\n"))
-	}
-	if !strings.Contains(jsonl, `"schema_version":1`) || !strings.Contains(jsonl, `"profile_name":"local-balanced"`) {
-		t.Fatalf("export missing fields: %s", jsonl)
-	}
-	if !strings.Contains(jsonl, `"finding":{`) {
-		t.Fatalf("export did not snapshot a job-level finding: %s", jsonl)
-	}
-
-	cleared, err := store.Clear(ctx, "job-1", "")
-	if err != nil || !cleared {
-		t.Fatalf("clear = %v/%v", cleared, err)
-	}
-	if again, _ := store.Clear(ctx, "job-1", ""); again {
-		t.Fatal("clearing twice reported a row")
-	}
+	obs.OutputRef = "other"
+	_, err := BuildFeedbackCase(obs, FeedbackConfirmed, "", "")
+	require.ErrorIs(t, err, ErrNoSafetyVerdict)
 }

@@ -13,64 +13,130 @@ running a binary by hand or when a scenario adds a new variable.
 
 See the [canonical port allocation reference](../../../../docs/reference/port-allocation.md) for API and UI ranges and the full listener policy.
 
-If the scenario adds WebSocket channels on the existing API or UI server, do
-not add another `ports` entry. Declare an additional port only when the
-scenario starts a separate listener process.
+### Home, shared installations and Guest view
 
+Both server processes read `VROOLI_AUTH_MODE`. Keep their values together in
+the lifecycle configuration. A misspelled mode stops the API at startup.
 
+| Mode | Connection | Owner |
+|---|---|---|
+| `personal_local` or unset | The UI relay and API listen on `127.0.0.1`. Reach the UI from a phone through the protected tunnel. | The desktop, CLI and phone share one home library without a sign-in screen. |
+| `local_multi_user` or `remote_vrooli` | The UI can accept network traffic. The API requires the configured Vrooli identity provider. | Each verified person has a separate library, jobs, results, prepared photographs and refused results. |
+
+At home, anyone who can reach the relay or API acts as the owner. Protect the
+tunnel and keep both listeners local. Opening either port to the LAN would
+give that network the same access. Switching modes preserves existing owner
+partitions and keeps separate collections apart.
+
+Shared deployments use the [Vrooli authorization model](../../../../docs/concepts/AUTHORIZATION.md).
+For a person, the provider supplies a verified subject and the
+`image-tools:read` or `image-tools:write` capability for the operation.
+A client that creates and reads a collection needs both capabilities. Desktop
+fallback is disabled. Health probes remain public.
+
+An app on a home installation sets `X-Image-Tools-App` to its scenario name.
+A program using the CLI can set `IMAGE_TOOLS_APP` on the child process.
+Image Tools applies that app's safety settings and attributes its jobs to it.
+The declaration is voluntary at home. Omitting it gives a normal local request
+the owner's profile. Verified agents keep their agent identity.
+
+On a shared installation, a service presents a Scenario Authenticator bearer
+token for the principal `<scenario>-image-tools`. The only audience must be
+`scenario-authenticator:image-tools` and the only scope must be
+`image-tools:write`. A service may run tools, inspect the catalog and read
+its own jobs and results. An app header cannot grant access to a person's
+photos, settings or quarantine. A service receives its own storage partition.
+
+#### Guest view
+
+Read `GET /api/v1/access` before displaying any personal data. The response
+contains `mode` and `guest`. The owner can enter Guest view through
+`POST /api/v1/access/guest` with a JSON body of the following form.
+
+```json
+{"guest": true, "code": "604237"}
+```
+
+Choose a fresh code of 6 to 12 digits. To leave, send the same code with
+`guest` set to `false`. Keep the code until you exit. The server stores a
+salted verifier and removes it on exit. Guest view covers that owner across
+tabs, devices and restarts, including CLI calls at home. Deleting browser
+data does not end it. Only visible photos and albums can be browsed.
+Private items, trash, names, jobs, settings and direct result links stay closed.
+A wrong code returns HTTP 403. After five failures the server asks the client
+to wait, with HTTP 429 and a `Retry-After` interval.
+
+#### Reproducing the access and caller checks
+
+Run this check from the repository root. It uses synthetic pictures, temporary
+storage, isolated listeners and test identities. The caller check also needs
+the local Tesseract executable with English data, Python with Pillow, Node
+and the Go workspace.
+
+```sh
+make -C scenarios/image-tools access-check
+```
+
+The fault checks change sources in temporary build overlays and require the
+corresponding behavior test to fail. The binary check uses a local signing
+key to exercise the production verifier across all three installation modes.
+The caller check builds the CLI and client programs, follows an edited image
+from its job to its bytes, and verifies the adapter registration receipt.
+The OCR and quality clients use an isolated production analysis handler and
+queue with the same result bytes. The generation commands use read-only
+model resolution. A disabled 3D provider must report that it is unavailable.
+The paid command is checked through its help flags. These runs do not
+exercise a real tunnel, an external device, paid inference or a model download.
 
 ### Optional overrides
 
 | Variable | Default | Purpose |
 |---|---|---|
 | _(none)_ | — | The SQLite file location is **not** configurable through the environment. It is resolved from the scenario's own identity by `api-core/storage`, so no inherited variable can point one scenario at another's database. To relocate storage for a test run, set `VROOLI_STORAGE_ROOT`, which redirects the whole class tree and stays scenario-agnostic. |
-| `API_TOKEN` | unset | Shared bearer token for CLI ↔ API auth (only enforce in production deployments). |
+| `VROOLI_AUTH_MODE` | `personal_local` | Selects home or shared access for both the UI and API. |
+| `IMAGE_TOOLS_APP` | unset | Scenario name for a home app that invokes the CLI. |
 | `UI_BASE_URL` | (resolved by `@vrooli/api-base`) | External UI URL when the scenario is iframe-embedded. |
 | `IMAGE_TOOLS_CPU_WORKERS` | `4` | Maximum simultaneous local job admission/execution slots, including AI and analysis. Valid range: `1`-`32`. CPU/RAM/GPU capacity and exclusive warm-worker use can impose lower concurrency. Raising this ceiling never bypasses admission. |
 | `IMAGE_TOOLS_VIDEO_DEBLUR_PROFILE` | unset | JSON model profile such as `{"model_id":"nafnet"}` enables the bounded frame-based video deblur candidate. Quality and temporal stability depend on the model; see [video](video.md). |
 | `IMAGE_TOOLS_VIDEO_REVIEW_RAM_MIB` | `2048` | Estimated reviewer RAM included in reviewed video jobs; 256–65536 MiB. This is admission accounting, not a hard limit. Operators should set it for their reviewer and host. |
 | `IMAGE_TOOLS_INSTALL_MB_PER_SECOND` | `15` | Assumed model-download throughput for install ETA calculation. Valid range: `1`-`10000` MB/s. Tune to measured host/network throughput; it affects ETA reporting only, not download behavior. |
 | `IMAGE_TOOLS_MODEL_AUTO_ACQUIRE` | `on` | Lets an AI or analysis job download the selected model's weights through the governed installer and shared disk admission when they are missing. Only enabled, rights-permitted catalog models with a non-manual source qualify; custom, imported and manual entries always need `image-tools models install`. `on/off`, `true/false`, `1/0`, `yes/no`. A caller can opt out per request (`--no-auto-acquire`, `AIParams.auto_acquire=false`). |
-| `IMAGE_TOOLS_MODEL_AUTO_OFFLOAD` | `on` | Lets the periodic and pre-acquisition passes remove idle model weights. Off keeps status and dry-runs (`image-tools models storage`, `models offload`) and operator-requested `models offload --apply`. Same boolean syntax. |
-| `IMAGE_TOOLS_MODEL_OFFLOAD_RESERVE` | `24GiB` | Headroom above the 50 GiB shared disk floor that offload restores when free space falls short (plus the bytes a pending acquisition needs). Binary unit required (`B`, `KiB`, `MiB`, `GiB`, `TiB`). |
+| `IMAGE_TOOLS_MODEL_SWEEP_ABANDONED` | `on` | Reclaim abandoned download staging. Installed weights always require an explicit removal. Preview space with `image-tools models storage` before using `models offload --apply`. |
+| `IMAGE_TOOLS_MODEL_OFFLOAD_RESERVE` | `24GiB` | Target headroom above the shared disk floor for an owner-requested offload plan. |
 | `IMAGE_TOOLS_MODEL_OFFLOAD_AMPLE` | `96GiB` | Headroom at or above which no model idles out. Must exceed the reserve. |
 | `IMAGE_TOOLS_MODEL_OFFLOAD_MIN_IDLE` | `24h` | Idle threshold at (or below) the reserve. Go duration syntax. |
 | `IMAGE_TOOLS_MODEL_OFFLOAD_MAX_IDLE` | `720h` | Idle threshold just below ample headroom; between reserve and ample the threshold shrinks geometrically from this toward the minimum. |
-| `IMAGE_TOOLS_MODEL_OFFLOAD_INTERVAL` | `30m` | Time between periodic offload passes. The first pass runs 20 minutes after start so `image-tools models storage` can be reviewed after a restart. |
-| `IMAGE_TOOLS_MODEL_STAGING_GRACE` | `2h` | How long an acquisition staging directory (`staging/models/.acquiring-*`, `staging/adapters/.acquiring-*` in the data root; earlier releases staged beside the weights and those leftovers are swept too) with no owning install in this process must go without any write before it is abandoned. Abandoned staging is reclaimed about 2 minutes after boot, on every periodic pass and before a pre-acquisition offload (only while auto-offload is on; otherwise it is only reported by `image-tools models storage`). An install of the same repository revision within the grace period resumes the partial snapshot instead of restarting. Go duration syntax. |
+| `IMAGE_TOOLS_MODEL_OFFLOAD_INTERVAL` | `30m` | Interval for abandoned staging checks. This schedule never removes installed weights. |
+| `IMAGE_TOOLS_MODEL_STAGING_GRACE` | `2h` | How long an acquisition staging directory (`staging/models/.acquiring-*`, `staging/adapters/.acquiring-*` in the data root; earlier releases staged beside the weights and those leftovers are swept too) with no owning install in this process must go without any write before it is abandoned. Abandoned staging is reclaimed about 2 minutes after boot, on every periodic pass and when an acquisition needs space (only while staging cleanup is on; otherwise it is only reported by `image-tools models storage`). An install of the same repository revision within the grace period resumes the partial snapshot instead of restarting. Go duration syntax. |
 | `IMAGE_TOOLS_VIDEO_GENERATION_PROFILE` | unset | JSON with `model_id`. Use `wan21-t2v-13b-q8` for the qualified 480p profile or `wan21-t2v-13b-q4` for a smaller checkpoint with a measured CPU preview. Requests up to 384×384 and 33 frames can run on CPU when GPU admission is unavailable. Larger requests wait for an admitted GPU. |
 | `IMAGE_TOOLS_IMAGE_TO_VIDEO_PROFILE` | unset | JSON with `model_id` enables still animation. A configured VACE model uses its CUDA worker; the experimental `wan22-ti2v-5b-q8` model uses the native GPU worker and explicit generation dimensions, frame count and steps. See [video](video.md#animate-an-image). |
 | `IMAGE_TOOLS_VIDEO_CONTINUATION_PROFILE` | unset | JSON with a qualified VACE `model_id` enables continuation of a source clip with an admitted CUDA device. See [video](video.md). |
 | `IMAGE_TOOLS_VIDEO_FACE_PROFILE` | unset | JSON with `model_id`, `minimum_similarity` and `minimum_margin`. The optional `minimum_pose_similarity` and `minimum_iou` let a single continuous subject match a pose verified by the original identity anchor. |
 | `IMAGE_TOOLS_VIDEO_APPEARANCE_PROFILE` | unset | JSON with the parser `model_id` and `minimum_iou`. Set `appearance_method` to `color` for color transfer that preserves target textures. The `texture` setting composites reference textures inside the tracked semantic regions. |
-| `IMAGE_TOOLS_CLOUD_FALLBACK` | `on` | Lets `edit_instruct`, `image_to_image` and `text_to_image` use the cloud without the caller asking: on a host with no usable GPU instead of a weak CPU model, and as a wait-budget re-route when local capacity is not free in time. `on/off`, `true/false`, `1/0`, `yes/no`. A caller's `--fallback-policy local_only` always wins; `--byok` or `--fallback-policy cloud_allowed` permits the cloud even when this is off. |
+| `IMAGE_TOOLS_CLOUD_FALLBACK` | `on` | Allow eligible work to consider the cloud when local compute is unavailable. Leaving the machine and paid use still need permission. `--fallback-policy local_only` disables the route. |
 | `IMAGE_TOOLS_CLOUD_WAIT_BUDGET` | `10m` | How long a job may wait for local admission (queue plus capacity) before it is re-routed to the cloud. `0` disables the wait trigger. Go duration syntax. Per request: `--max-wait`. |
-| `IMAGE_TOOLS_CLOUD_MAX_JOB_USD` | `0.25` | Per-job cloud spend cap in USD, compared with a per-role cost estimate before the call. Per request: `--max-cost`. |
+| `IMAGE_TOOLS_CLOUD_MAX_JOB_USD` | `0.25` | Per-job cloud spend cap in USD, compared with a per-role cost estimate before the call. A caller can lower this cap with `--max-cost`. |
 | `IMAGE_TOOLS_CLOUD_MAX_DAILY_USD` | `3` | Rolling 24-hour cloud spend cap in USD, from recorded `cost_usd` plus the estimates of cloud jobs in flight. Not settable per request. |
 | `IMAGE_TOOLS_CLOUD_COOLDOWN` | `30m` | How long automatic cloud routing pauses after a cloud route is refused before any billing (no credits, bad credentials, provider or gateway unreachable, rate limited). The pause is read from the job table, so it survives restarts and covers every waiting job. `0` disables it. A caller who demands the cloud (`--byok` or a named `--role`) is never held back by it. |
 | `IMAGE_TOOLS_CLOUD_COST_ESTIMATES` | built in | Per-role cost ceilings used before a call, `role=usd,role=usd` (for example `image.edit.identity=0.14,image.edit.default=0.05`). Built in: identity edit 0.14, default edit 0.05, quality generate 0.14, default generate 0.05, fast generate 0.03, any other role 0.15. A malformed cloud routing value stops the service at boot. |
-| `IMAGE_TOOLS_DEPLOYMENT_TIER` | `local` | Selects the Responsible-Use control preset. Anything other than `public`/`prod`/`production`/`monetized`/`saas` resolves to `local`. The tier chooses defaults only; it never enables or disables a capability. |
-| `IMAGE_TOOLS_REQUIRE_CONSENT_NONLOCAL` | on (every tier) | Require and audit a consent affirmation when a high-weight operation's resolved route leaves this machine (cloud provider, BYOK, remote node). Local runs are never affected. `1/true/yes/on` or `0/false/no/off`; other values are ignored. |
-| `IMAGE_TOOLS_REQUIRE_CONSENT` | preset (off local, on public) | Require and audit a consent affirmation for high-weight (identity/body/clothing/appearance-altering) operations. `1/true/yes/on` or `0/false/no/off`; other values are ignored. |
-| `IMAGE_TOOLS_NSFW_SCAN` | preset (off local, on public) | Force content scanning of generated output regardless of the per-request flag. Same boolean syntax. |
-| `IMAGE_TOOLS_REQUIRE_PROVENANCE` | preset (off local, on public) | Mark outputs with provenance/attribution metadata. Same boolean syntax. Turning it on never blocks an edit. |
-| `IMAGE_TOOLS_RATE_LIMIT_PER_MIN` | preset (`0` local, `60` public) | AI-submit rate cap. `0` = unlimited. Malformed values leave the preset intact. |
-| `IMAGE_TOOLS_MINOR_SAFETY_CMD` | unset (bundled reviewer) | Replaces the **bundled** minor-safety reviewer for the one non-configurable boundary (sexual content involving minors). With it unset, the bundled reviewer (the configured classifier ensemble + YuNet faces + FairFace age, CPU-only) runs on every tier and every produced image, and a reviewer that cannot run fails closed. A custom value is whitespace-separated program + args, executed without a shell; it receives one JSON object on stdin (including the resolved `profile`) and must return `{"action":"allow|flag|refuse","reason_code":"...","minor":bool,"sexual":bool,"detail":string}`; the older `{"minor":bool,"sexual":bool,"detail":string}` is still accepted. A reviewer error or timeout fails closed. See [SECURITY.md](../internal/SECURITY.md#reviewer-contract). |
-| `IMAGE_TOOLS_SAFETY_PROFILE` | unset (embedded `profiles.json`) | Path to a declarative reviewer profile set (same schema as `api/internal/safety/profiles.json`). It names the classifiers, thresholds, strict thresholds, face/age models, second-opinion policy, refusal action and mode. Malformed JSON or an unsafe profile stops the service at boot rather than silently changing the boundary. |
-| `IMAGE_TOOLS_SAFETY_PROFILE_NAME` | tier name (`local` / `public`) | Selects a profile by name from `IMAGE_TOOLS_SAFETY_PROFILE` (or the embedded set). |
-| `IMAGE_TOOLS_SAFETY_MODE` | `enforce` | `enforce` refuses as configured; `shadow` records a would-refuse verdict and marks the output sensitive without deleting or failing. Shadow is for local experimentation and should not be used on a deployment that serves other people. |
-| `IMAGE_TOOLS_SAFETY_ON_REFUSAL` | `drop_variation` local, `fail_job` public | What a refusal does to a multi-variation job: `drop_variation` withholds only the refused variation and returns the others; `fail_job` withholds every variation and fails the job. A withheld variation is quarantined when `quarantine_hours > 0`, otherwise deleted; it is never published under either setting. |
-| `IMAGE_TOOLS_SAFETY_QUARANTINE_HOURS` | profile `quarantine_hours` (`168` local, `0` public) | How long a refused output is retained in the private admin-review quarantine. `0` deletes it immediately. Expired entries are purged hourly. Local deployments are ungated; a public deployment also needs an admin token. |
-| `IMAGE_TOOLS_SAFETY_QUARANTINE_TOKEN` | unset | Public/cloud admin token for the quarantine list and image route. Local deployments do not need it (the local operator is the admin). A public deployment that sets a positive retention without a token logs the misconfiguration and falls back to immediate deletion, so quarantined bytes are never stored without a review path. |
+| `IMAGE_TOOLS_DEPLOYMENT_TIER` | legacy only | An existing public preset retains stricter checks at home. Shared installs always use the strict preset. Choose owner and app permissions in Settings. |
+| `IMAGE_TOOLS_NSFW_SCAN` | on for shared | Enable the additional content scan at home. A false value cannot disable a required check. |
+| `IMAGE_TOOLS_RATE_LIMIT_PER_MIN` | 0 home, 60 shared | Set a lower positive cap on AI submissions. Zero means unlimited only on an unrestricted rate preset. |
+| `IMAGE_TOOLS_MINOR_SAFETY_CMD` | unset | Additional local check, given JSON on standard input. Runs after the required bundled checker. A refusal or error blocks release. |
+| `IMAGE_TOOLS_SAFETY_PROFILE` | [embedded profiles](../../api/internal/safety/profiles.json) | Path to a stricter profile set. Startup rejects settings below the [compiled minimum](../../api/internal/safety/checkers.json). |
+| `IMAGE_TOOLS_SAFETY_PROFILE_NAME` | `local` or `public` | Select a validated profile by name. |
+| `IMAGE_TOOLS_SAFETY_MODE` | `enforce` | The only accepted mode. Remove any previous shadow setting before startup. |
+| `IMAGE_TOOLS_SAFETY_QUARANTINE_HOURS` | 24 home, 0 shared | Keep eligible adult-only holds for 0–24 hours. Under-18 refusals are discarded immediately. |
+| `IMAGE_TOOLS_SAFETY_QUARANTINE_TOKEN` | unset | Shared access to eligible holds needs both owner authority and an admin token. With no token shared installations discard these holds. |
 | `IMAGE_TOOLS_OLLAMA_URL` | `http://127.0.0.1:11434` | Loopback URL for the face-independent age second opinion when the AI Gateway's `vision.default` route cannot execute. The call is always local-only; no hosted URL is accepted by the reviewer path. |
 | `IMAGE_TOOLS_AGE_JUDGE_MODEL` | `qwen3-vl:2b` | Ollama model used by that loopback age question. It fits beside the resident models on this 16 GB card and returns the JSON answer; the 4B primary needs about 7.4 GB and was not reliable as a cold load here. |
 | `IMAGE_TOOLS_AGE_JUDGE_FALLBACK_MODEL` | `llava:7b` | Second loopback model when the primary spends its answer on prose or fails; it returns JSON reliably but reads some adult bodies younger, so an uncertain reading still refuses. |
 
-The harm-protection overrides win in **both** directions: a personal install
-may opt into provenance marking, and an operator running their own public
-instance may turn a control off. The minor-safety control is the exception: it is
-required on the public tier and cannot be overridden off. `image-tools safety policy` / `SafetyService.GetPolicy`
-reports the resolved result, so the UI cannot claim a protection that is off.
+[Permissions](permissions.md) describes the owner settings, calling app
+profiles, named agreements and AI marking rules. Previous `REQUIRE_*` and
+`IMAGE_TOOLS_SAFETY_ON_REFUSAL` switches cannot change those decisions.
+`image-tools safety policy` reports deployment defaults for existing clients.
+The Rules page reads the decision rows from `/api/v1/safety/rules`.
 
 The browser UI does not read `API_PORT` directly. It resolves API calls through
 the UI origin, and `ui/server.js` proxies `/api/*` plus the scenario's Connect
@@ -200,11 +266,13 @@ File shape:
 }
 ```
 
-Set values via the CLI rather than editing the file directly:
+The example assumes a service on port 15001. For an installation that needs
+a token, set `token` privately before running the second command. The local
+home installation uses its existing access settings.
 
 ```bash
 image-tools configure api_base http://localhost:15001/api/v1
-image-tools configure token <token>
+image-tools configure token "$token"
 ```
 
 ## API-base resolution precedence

@@ -22,7 +22,7 @@ func TestResolveSpatialParamsConvertsAgainstTheShortEdge(t *testing.T) {
 		{"square", 448, 448},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			p := &Params{SpacingRel: 0.02}
+			p := &Settings{SpacingRel: 0.02}
 			resolved := ResolveSpatialParams(p, tc.w, tc.h)
 			require.Equal(t, 9.0, p.Spacing, "0.02 * 448 = 8.96, rounded")
 			require.Equal(t, map[string]float64{"spacing": 9}, resolved)
@@ -31,8 +31,8 @@ func TestResolveSpatialParamsConvertsAgainstTheShortEdge(t *testing.T) {
 }
 
 func TestResolveSpatialParamsScalesWithTheImage(t *testing.T) {
-	small := &Params{SpacingRel: 0.02}
-	large := &Params{SpacingRel: 0.02}
+	small := &Settings{SpacingRel: 0.02}
+	large := &Settings{SpacingRel: 0.02}
 	ResolveSpatialParams(small, 768, 448)
 	ResolveSpatialParams(large, 2304, 1344)
 	require.Equal(t, 9.0, small.Spacing)
@@ -43,7 +43,7 @@ func TestResolveSpatialParamsScalesWithTheImage(t *testing.T) {
 }
 
 func TestRelativeWinsOverAbsolute(t *testing.T) {
-	p := &Params{Spacing: 8, SpacingRel: 0.05, Radius: 3, RadiusRel: 0.01, Distance: 2, DistanceRel: 0.01}
+	p := &Settings{Spacing: 8, SpacingRel: 0.05, Radius: 3, RadiusRel: 0.01, Distance: 2, DistanceRel: 0.01}
 	resolved := ResolveSpatialParams(p, 800, 400)
 	require.Equal(t, 20.0, p.Spacing)
 	require.Equal(t, 4, p.Radius)
@@ -54,16 +54,16 @@ func TestRelativeWinsOverAbsolute(t *testing.T) {
 func TestAbsoluteSurvivesWhenNoRelativeIsSent(t *testing.T) {
 	// A caller that means pixels must keep meaning pixels, and must not be
 	// charged a resolved-params map it never asked for.
-	p := &Params{Spacing: 8, Radius: 3, Distance: 2, BlockSize: 14, Amplitude: 5}
+	p := &Settings{Spacing: 8, Radius: 3, Distance: 2, BlockSize: 14, Amplitude: 5}
 	require.Nil(t, ResolveSpatialParams(p, 800, 400))
-	require.Equal(t, &Params{Spacing: 8, Radius: 3, Distance: 2, BlockSize: 14, Amplitude: 5}, p)
+	require.Equal(t, &Settings{Spacing: 8, Radius: 3, Distance: 2, BlockSize: 14, Amplitude: 5}, p)
 }
 
 func TestResolvedSpacingClampsToTheTreatmentFloor(t *testing.T) {
 	// Below the floor the treatments layer discards the value and substitutes
 	// its own default, so an unclamped tiny fraction would render at a size
 	// unrelated to what was asked for.
-	p := &Params{SpacingRel: 0.0001}
+	p := &Settings{SpacingRel: 0.0001}
 	resolved := ResolveSpatialParams(p, 768, 448)
 	require.Equal(t, float64(minSpacingPx), p.Spacing)
 	require.Equal(t, float64(minSpacingPx), resolved["spacing"])
@@ -82,7 +82,7 @@ func TestResolvedAsciiCellSnapsToTheGlyphAdvance(t *testing.T) {
 		{rel: 0.05, short: 1344, want: 70}, // 67.2 -> ten advances
 		{rel: 0.0001, short: 448, want: 7}, // below one advance -> floored
 	} {
-		p := &Params{BlockSizeRel: tc.rel}
+		p := &Settings{BlockSizeRel: tc.rel}
 		resolved := ResolveSpatialParams(p, tc.short*3, tc.short)
 		require.Equal(t, tc.want, p.BlockSize)
 		require.Zero(t, p.BlockSize%asciiGlyphAdvancePx, "a cell that is not a whole multiple resamples the glyph")
@@ -93,7 +93,7 @@ func TestResolvedAsciiCellSnapsToTheGlyphAdvance(t *testing.T) {
 func TestResolvedDistanceClearsTheLegacyAmplitudeAlias(t *testing.T) {
 	// aberration folds Amplitude onto Distance when Distance is unset. An
 	// explicit relative distance must not be second-guessed by a stale alias.
-	p := &Params{Amplitude: 40, DistanceRel: 0.01}
+	p := &Settings{Amplitude: 40, DistanceRel: 0.01}
 	ResolveSpatialParams(p, 800, 400)
 	require.Equal(t, 4, p.Distance)
 	require.Zero(t, p.Amplitude)
@@ -102,14 +102,14 @@ func TestResolvedDistanceClearsTheLegacyAmplitudeAlias(t *testing.T) {
 func TestHalftoneRulingClampsToWhatTheGridCanDraw(t *testing.T) {
 	// A hero-width frame renders the declared ruling untouched and reports
 	// nothing, because nothing was overridden.
-	hero := &Params{LPI: 120}
+	hero := &Settings{LPI: 120}
 	require.Nil(t, ResolveSpatialParams(hero, 1440, 720))
 	require.Equal(t, 120, hero.LPI)
 
 	// The same style delivered to a 390px-wide phone surface would ask for a
 	// 3.25px cell. It is clamped to the finest the grid can carry, and the
 	// clamp is reported rather than silently rendered as mud.
-	phone := &Params{LPI: 120}
+	phone := &Settings{LPI: 120}
 	resolved := ResolveSpatialParams(phone, 390, 844)
 	require.Equal(t, 48, phone.LPI, "390 / 8px = 48 cells across")
 	require.Equal(t, map[string]float64{"lpi": 48}, resolved)
@@ -117,7 +117,7 @@ func TestHalftoneRulingClampsToWhatTheGridCanDraw(t *testing.T) {
 }
 
 func TestResolveSpatialParamsIgnoresUnusableGeometry(t *testing.T) {
-	p := &Params{SpacingRel: 0.02}
+	p := &Settings{SpacingRel: 0.02}
 	require.Nil(t, ResolveSpatialParams(p, 0, 400))
 	require.Zero(t, p.Spacing, "a guessed geometry is worse than no conversion")
 	require.Nil(t, ResolveSpatialParams(nil, 800, 400))
@@ -185,21 +185,21 @@ func TestSpatialTreatmentsHoldDensityAcrossResolutions(t *testing.T) {
 	)
 	for _, tc := range []struct {
 		op string
-		p  Params
+		p  Settings
 		// tolerance is the permitted fractional drift in normalised density
 		// between the two sizes. Screens quantise to whole pixels, so a small
 		// drift is arithmetic, not mistuning.
 		tolerance float64
 	}{
-		{op: "line_screen", p: Params{SpacingRel: 0.02}, tolerance: 0.06},
-		{op: "stipple", p: Params{SpacingRel: 0.02, Seed: 7}, tolerance: 0.12},
-		{op: "engraving", p: Params{SpacingRel: 0.02}, tolerance: 0.10},
-		{op: "ascii_mosaic", p: Params{BlockSizeRel: 0.03}, tolerance: 0.20},
-		{op: "displacement", p: Params{SpacingRel: 0.08, AmplitudeRel: 0.02}, tolerance: 0.10},
-		{op: "aberration", p: Params{DistanceRel: 0.01}, tolerance: 0.10},
-		{op: "bloom", p: Params{RadiusRel: 0.01}, tolerance: 0.10},
-		{op: "defocus", p: Params{RadiusRel: 0.01}, tolerance: 0.10},
-		{op: "motion_blur", p: Params{DistanceRel: 0.02}, tolerance: 0.10},
+		{op: "line_screen", p: Settings{SpacingRel: 0.02}, tolerance: 0.06},
+		{op: "stipple", p: Settings{SpacingRel: 0.02, Seed: 7}, tolerance: 0.12},
+		{op: "engraving", p: Settings{SpacingRel: 0.02}, tolerance: 0.10},
+		{op: "ascii_mosaic", p: Settings{BlockSizeRel: 0.03}, tolerance: 0.20},
+		{op: "displacement", p: Settings{SpacingRel: 0.08, AmplitudeRel: 0.02}, tolerance: 0.10},
+		{op: "aberration", p: Settings{DistanceRel: 0.01}, tolerance: 0.10},
+		{op: "bloom", p: Settings{RadiusRel: 0.01}, tolerance: 0.10},
+		{op: "defocus", p: Settings{RadiusRel: 0.01}, tolerance: 0.10},
+		{op: "motion_blur", p: Settings{DistanceRel: 0.02}, tolerance: 0.10},
 	} {
 		t.Run(tc.op, func(t *testing.T) {
 			small := tc.p
@@ -232,7 +232,7 @@ func TestSpatialTreatmentsHoldDensityAcrossResolutions(t *testing.T) {
 // above can actually observe it — a tolerance that passes both forms would
 // prove nothing.
 func TestAbsoluteSpatialParametersDriftAcrossResolutions(t *testing.T) {
-	smallP, largeP := Params{Spacing: 8}, Params{Spacing: 8}
+	smallP, largeP := Settings{Spacing: 8}, Settings{Spacing: 8}
 	small, err := Execute("line_screen", encodePNG(t, tonalRamp(768, 448)), &smallP)
 	require.NoError(t, err)
 	large, err := Execute("line_screen", encodePNG(t, tonalRamp(2304, 1344)), &largeP)
@@ -252,7 +252,7 @@ func TestAbsoluteSpatialParametersDriftAcrossResolutions(t *testing.T) {
 // floor asserted below.
 func TestHalftoneRulingIsAlreadyResolutionIndependent(t *testing.T) {
 	for _, lpi := range []int{16, 32, 48, 64, 96} {
-		smallP, largeP := Params{LPI: lpi}, Params{LPI: lpi}
+		smallP, largeP := Settings{LPI: lpi}, Settings{LPI: lpi}
 		small, err := Execute("halftone", encodePNG(t, tonalRamp(768, 448)), &smallP)
 		require.NoError(t, err)
 		large, err := Execute("halftone", encodePNG(t, tonalRamp(2304, 1344)), &largeP)
@@ -273,7 +273,7 @@ func TestHalftoneRulingIsAlreadyResolutionIndependent(t *testing.T) {
 // see graphics-studio's seeded styles — rather than discovering it in delivery.
 func TestHalftoneCellBelowTheQuantisationFloorLosesDensity(t *testing.T) {
 	const lpi = 130
-	smallP, largeP := Params{LPI: lpi}, Params{LPI: lpi}
+	smallP, largeP := Settings{LPI: lpi}, Settings{LPI: lpi}
 	small, err := Execute("halftone", encodePNG(t, tonalRamp(768, 448)), &smallP)
 	require.NoError(t, err)
 	large, err := Execute("halftone", encodePNG(t, tonalRamp(2304, 1344)), &largeP)

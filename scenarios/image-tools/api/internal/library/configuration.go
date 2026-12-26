@@ -8,122 +8,127 @@ import (
 	"golang.org/x/text/unicode/norm"
 )
 
-func normalizePortableConfiguration(config PortableConfiguration) (PortableConfiguration, error) {
-	if config.Format != "image-tools-photo-library-configuration" || config.SchemaVersion != 1 {
+const configurationFormat = "image-tools-photo-library-configuration"
+
+func validCollection(c PortableCollectionSettings) bool {
+	if !validTransferLabel(c.Name, 120) || !validPhotoMetadataPolicy(c.DefaultMetadataPolicy) {
+		return false
+	}
+	_, err := time.LoadLocation(c.Timezone)
+	return err == nil
+}
+
+// Distinct labels are checked in the same Unicode form as the lookup keys.
+// A pet and a person can share a name. Two people with that name cannot.
+type configNames map[string]bool
+
+func (names configNames) add(label *string, kind string, limit int) bool {
+	*label = norm.NFC.String(strings.TrimSpace(*label))
+	key := kind + "\x00" + transferLabelKey(*label)
+	if names[key] || !validTransferLabel(*label, limit) {
+		return false
+	}
+	names[key] = true
+	return true
+}
+
+func normalizeLabels(labels []string, max int) bool {
+	if len(labels) > max {
+		return false
+	}
+	seen := configNames{}
+	for i := range labels {
+		if !seen.add(&labels[i], "", 64) {
+			return false
+		}
+	}
+	return true
+}
+
+func normalizeFolders(folders []PortableFolderConfiguration) bool {
+	if len(folders) > 1000 {
+		return false
+	}
+	seen := configNames{}
+	for i := range folders {
+		folder := &folders[i]
+		if !seen.add(&folder.Label, "", maxFolderLabel) {
+			return false
+		}
+		var ok bool
+		folder.Settings, ok = normalizeFolderSettings(folder.Settings)
+		if !ok {
+			return false
+		}
+	}
+	return true
+}
+
+func normalizeSavedView(view *PortableSavedView) error {
+	name, err := parseCatalogLabel(view.Label)
+	if err != nil {
+		return err
+	}
+	view.Label = name.text
+	view.Query = norm.NFC.String(strings.TrimSpace(view.Query))
+	if !utf8.ValidString(view.Query) || strings.ContainsRune(view.Query, 0) || utf8.RuneCountInString(view.Query) > maxSearchQueryRunes {
+		return ErrInvalid
+	}
+	view.Sort, err = normalizeAssetSort(view.Sort)
+	if err != nil || validateAssetReviewFilter(view.ReviewFilters) != nil {
+		return ErrInvalid
+	}
+	view.StructuralFilters, err = normalizeStructuralAssetFilter(view.StructuralFilters)
+	return err
+}
+
+func (names configNames) subject(s *PortableSubjectReference) bool {
+	s.Kind = strings.TrimSpace(s.Kind)
+	return (s.Kind == "person" || s.Kind == "pet") && names.add(&s.Label, s.Kind, 64)
+}
+
+func normalizeViews(c *PortableConfiguration) bool {
+	if len(c.Subjects) > 1000 || len(c.SavedViews) > 1000 {
+		return false
+	}
+	people, views := configNames{}, configNames{}
+	for i := range c.Subjects {
+		if !people.subject(&c.Subjects[i]) {
+			return false
+		}
+	}
+	for i := range c.SavedViews {
+		v := &c.SavedViews[i]
+		if normalizeSavedView(v) != nil || !views.add(&v.Label, "", 64) {
+			return false
+		}
+		if v.Subject != nil && !resolveViewSubject(c, v, people) {
+			return false
+		}
+	}
+	return true
+}
+
+func resolveViewSubject(c *PortableConfiguration, v *PortableSavedView, people configNames) bool {
+	subject := *v.Subject
+	subject.Kind = strings.TrimSpace(subject.Kind)
+	subject.Label = norm.NFC.String(strings.TrimSpace(subject.Label))
+	if !people[subject.Kind+"\x00"+transferLabelKey(subject.Label)] {
+		if len(c.Subjects) >= 1000 || !people.subject(&subject) {
+			return false
+		}
+		c.Subjects = append(c.Subjects, subject)
+	}
+	v.Subject = &subject
+	return true
+}
+
+func normalizePortableConfiguration(c PortableConfiguration) (PortableConfiguration, error) {
+	c.Collection.Name = norm.NFC.String(strings.TrimSpace(c.Collection.Name))
+	c.Collection.Timezone = strings.TrimSpace(c.Collection.Timezone)
+	if c.Format != configurationFormat || c.SchemaVersion != 1 || !validCollection(c.Collection) ||
+		!normalizeFolders(c.Folders) || !normalizeLabels(c.Tags, 5000) || !normalizeLabels(c.Albums, 1000) || !normalizeViews(&c) {
 		return PortableConfiguration{}, ErrInvalid
 	}
-	config.Collection.Name = norm.NFC.String(strings.TrimSpace(config.Collection.Name))
-	config.Collection.Timezone = strings.TrimSpace(config.Collection.Timezone)
-	if config.Collection.Name == "" || strings.ContainsRune(config.Collection.Name, 0) || !utf8.ValidString(config.Collection.Name) || utf8.RuneCountInString(config.Collection.Name) > 120 || !validPhotoMetadataPolicy(config.Collection.DefaultMetadataPolicy) {
-		return PortableConfiguration{}, ErrInvalid
-	}
-	if _, err := time.LoadLocation(config.Collection.Timezone); err != nil {
-		return PortableConfiguration{}, ErrInvalid
-	}
-	if len(config.Folders) > 1000 || len(config.Tags) > 5000 || len(config.Albums) > 1000 || len(config.Subjects) > 1000 || len(config.SavedViews) > 1000 {
-		return PortableConfiguration{}, ErrInvalid
-	}
-	folderLabels := make(map[string]struct{}, len(config.Folders))
-	for i := range config.Folders {
-		folder := &config.Folders[i]
-		folder.Label = norm.NFC.String(strings.TrimSpace(folder.Label))
-		key := norm.NFC.String(strings.ToLower(folder.Label))
-		if folder.Label == "" || strings.ContainsRune(folder.Label, 0) || !utf8.ValidString(folder.Label) || utf8.RuneCountInString(folder.Label) > maxFolderLabel {
-			return PortableConfiguration{}, ErrInvalid
-		}
-		if _, exists := folderLabels[key]; exists {
-			return PortableConfiguration{}, ErrInvalid
-		}
-		folderLabels[key] = struct{}{}
-		var valid bool
-		folder.Settings, valid = normalizeFolderSettings(folder.Settings)
-		if !valid {
-			return PortableConfiguration{}, ErrInvalid
-		}
-	}
-	tagLabels := make(map[string]struct{}, len(config.Tags))
-	for i, label := range config.Tags {
-		label = norm.NFC.String(strings.TrimSpace(label))
-		if label == "" || strings.ContainsRune(label, 0) || !utf8.ValidString(label) || utf8.RuneCountInString(label) > 64 {
-			return PortableConfiguration{}, ErrInvalid
-		}
-		key := norm.NFC.String(strings.ToLower(label))
-		if _, exists := tagLabels[key]; exists {
-			return PortableConfiguration{}, ErrInvalid
-		}
-		tagLabels[key] = struct{}{}
-		config.Tags[i] = label
-	}
-	albumLabels := make(map[string]struct{}, len(config.Albums))
-	for i, label := range config.Albums {
-		label = norm.NFC.String(strings.TrimSpace(label))
-		if label == "" || strings.ContainsRune(label, 0) || !utf8.ValidString(label) || utf8.RuneCountInString(label) > 64 {
-			return PortableConfiguration{}, ErrInvalid
-		}
-		key := norm.NFC.String(strings.ToLower(label))
-		if _, exists := albumLabels[key]; exists {
-			return PortableConfiguration{}, ErrInvalid
-		}
-		albumLabels[key] = struct{}{}
-		config.Albums[i] = label
-	}
-	viewLabels := make(map[string]struct{}, len(config.SavedViews))
-	subjectLabels := make(map[string]struct{}, len(config.Subjects))
-	normalizeSubject := func(subject *PortableSubjectReference) error {
-		subject.Kind = strings.TrimSpace(subject.Kind)
-		subject.Label = norm.NFC.String(strings.TrimSpace(subject.Label))
-		if (subject.Kind != "person" && subject.Kind != "pet") || subject.Label == "" || strings.ContainsRune(subject.Label, 0) || !utf8.ValidString(subject.Label) || utf8.RuneCountInString(subject.Label) > 64 {
-			return ErrInvalid
-		}
-		key := subject.Kind + "\x00" + norm.NFC.String(strings.ToLower(subject.Label))
-		if _, exists := subjectLabels[key]; exists {
-			return ErrInvalid
-		}
-		subjectLabels[key] = struct{}{}
-		return nil
-	}
-	for i := range config.Subjects {
-		if err := normalizeSubject(&config.Subjects[i]); err != nil {
-			return PortableConfiguration{}, err
-		}
-	}
-	for i := range config.SavedViews {
-		view := &config.SavedViews[i]
-		view.Label = norm.NFC.String(strings.TrimSpace(view.Label))
-		view.Query = norm.NFC.String(strings.TrimSpace(view.Query))
-		if view.Label == "" || strings.ContainsRune(view.Label, 0) || !utf8.ValidString(view.Label) || !utf8.ValidString(view.Query) || strings.ContainsRune(view.Query, 0) || utf8.RuneCountInString(view.Label) > 64 || utf8.RuneCountInString(view.Query) > maxSearchQueryRunes {
-			return PortableConfiguration{}, ErrInvalid
-		}
-		key := norm.NFC.String(strings.ToLower(view.Label))
-		if _, exists := viewLabels[key]; exists {
-			return PortableConfiguration{}, ErrInvalid
-		}
-		viewLabels[key] = struct{}{}
-		var err error
-		view.Sort, err = normalizeAssetSort(view.Sort)
-		if err != nil || validateAssetReviewFilter(view.ReviewFilters) != nil {
-			return PortableConfiguration{}, ErrInvalid
-		}
-		view.StructuralFilters, err = normalizeStructuralAssetFilter(view.StructuralFilters)
-		if err != nil {
-			return PortableConfiguration{}, ErrInvalid
-		}
-		if view.Subject != nil {
-			subject := *view.Subject
-			subject.Kind = strings.TrimSpace(subject.Kind)
-			subject.Label = norm.NFC.String(strings.TrimSpace(subject.Label))
-			subjectKey := subject.Kind + "\x00" + norm.NFC.String(strings.ToLower(subject.Label))
-			if _, exists := subjectLabels[subjectKey]; !exists {
-				if err := normalizeSubject(&subject); err != nil {
-					return PortableConfiguration{}, err
-				}
-				config.Subjects = append(config.Subjects, subject)
-			}
-			view.Subject = &subject
-		}
-	}
-	if len(config.Subjects) > 1000 {
-		return PortableConfiguration{}, ErrInvalid
-	}
-	return config, nil
+	return c, nil
 }

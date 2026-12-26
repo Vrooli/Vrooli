@@ -8,10 +8,11 @@ import (
 	"math/bits"
 
 	"image-tools/internal/analysis"
+	"image-tools/internal/opid"
 	"image-tools/internal/percepthash"
 )
 
-const AnalyzeOperation = "video_analyze"
+const AnalyzeOperation = opid.VideoAnalyze
 
 type AnalyzeRequest struct {
 	TimestampsMS     []int64 `json:"timestamps_ms,omitempty"`

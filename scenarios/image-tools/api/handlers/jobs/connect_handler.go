@@ -25,8 +25,8 @@ type JobManager interface {
 	Wait(ctx context.Context, id string) (internaljobs.Job, error)
 	List(ctx context.Context, limit int) ([]internaljobs.Job, error)
 	ListPage(ctx context.Context, limit int, cursor string) ([]internaljobs.Job, string, error)
-	Cancel(id string) error
-	Subscribe(id string) (<-chan internaljobs.ProgressEvent, func(), error)
+	Cancel(ctx context.Context, id string) error
+	Subscribe(ctx context.Context, id string) (<-chan internaljobs.ProgressEvent, func(), error)
 }
 
 // Deps wires the seams the Connect jobs handler needs.
@@ -92,22 +92,22 @@ func (h *connectHandler) ListJobs(ctx context.Context, req *connect.Request[jobs
 	return connect.NewResponse(resp), nil
 }
 
-func (h *connectHandler) CancelJob(_ context.Context, req *connect.Request[jobsv1.CancelJobRequest]) (*connect.Response[jobsv1.CancelJobResponse], error) {
+func (h *connectHandler) CancelJob(ctx context.Context, req *connect.Request[jobsv1.CancelJobRequest]) (*connect.Response[jobsv1.CancelJobResponse], error) {
 	id := req.Msg.GetId()
-	if err := h.deps.Manager.Cancel(id); err != nil {
+	if err := h.deps.Manager.Cancel(ctx, id); err != nil {
 		return nil, jobError(err, h.deps.Logger, "CancelJob")
 	}
 	// Cancel is best-effort + asynchronous for a running job; return the current
 	// record so the caller sees the post-cancel state (or canceling-in-flight).
-	j, err := h.deps.Manager.Get(context.Background(), id)
+	j, err := h.deps.Manager.Get(ctx, id)
 	if err != nil {
 		return nil, jobError(err, h.deps.Logger, "CancelJob")
 	}
-	return connect.NewResponse(&jobsv1.CancelJobResponse{Job: h.withRating(context.Background(), domainToProto(j))}), nil
+	return connect.NewResponse(&jobsv1.CancelJobResponse{Job: h.withRating(ctx, domainToProto(j))}), nil
 }
 
 func (h *connectHandler) WatchJob(ctx context.Context, req *connect.Request[jobsv1.WatchJobRequest], stream *connect.ServerStream[jobsv1.ProgressEvent]) error {
-	ch, unsub, err := h.deps.Manager.Subscribe(req.Msg.GetId())
+	ch, unsub, err := h.deps.Manager.Subscribe(ctx, req.Msg.GetId())
 	if err != nil {
 		return jobError(err, h.deps.Logger, "WatchJob")
 	}

@@ -75,18 +75,10 @@ type ReadinessCheck struct {
 
 // LoadExecutionProof reads and verifies one proof and the output it names.
 func LoadExecutionProof(path string) (ExecutionProof, string, error) {
-	canonical, err := canonicalFile(path)
-	if err != nil {
-		return ExecutionProof{}, "", err
-	}
-	// #nosec G304 -- canonical was validated as an absolute regular non-symlink file.
-	body, err := os.ReadFile(canonical)
-	if err != nil {
-		return ExecutionProof{}, "", err
-	}
 	var proof ExecutionProof
-	if err := json.Unmarshal(body, &proof); err != nil {
-		return ExecutionProof{}, "", fmt.Errorf("decode execution proof: %w", err)
+	digest, err := readDocument(path, "execution proof", &proof)
+	if err != nil {
+		return ExecutionProof{}, "", err
 	}
 	if proof.Schema != ProofSchema {
 		return ExecutionProof{}, "", fmt.Errorf("execution proof schema must be %q", ProofSchema)
@@ -106,46 +98,25 @@ func LoadExecutionProof(path string) (ExecutionProof, string, error) {
 	if proof.GeneratedAt.IsZero() {
 		return ExecutionProof{}, "", errors.New("proof needs a generated_at timestamp")
 	}
-	if err := verifyProofOutput(proof); err != nil {
-		return ExecutionProof{}, "", err
-	}
-	digest, err := fileDigest(canonical)
-	if err != nil {
+	if err := verifyArtifact("proof output", proof.OutputPath, proof.OutputBytes, proof.OutputSHA256); err != nil {
 		return ExecutionProof{}, "", err
 	}
 	return proof, digest, nil
 }
 
-func verifyProofOutput(proof ExecutionProof) error {
-	if !filepath.IsAbs(proof.OutputPath) || filepath.Clean(proof.OutputPath) != proof.OutputPath {
-		return errors.New("proof output path must be canonical and absolute")
-	}
-	info, err := os.Lstat(proof.OutputPath)
-	if err != nil {
-		return fmt.Errorf("proof output is unavailable: %w", err)
-	}
-	if !info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 {
-		return errors.New("proof output must be a regular non-symlink file")
-	}
-	if proof.OutputBytes <= 0 || info.Size() != proof.OutputBytes {
-		return fmt.Errorf("proof output is %d bytes, expected %d", info.Size(), proof.OutputBytes)
-	}
-	digest, err := fileDigest(proof.OutputPath)
-	if err != nil {
-		return err
-	}
-	if digest != proof.OutputSHA256 {
-		return fmt.Errorf("proof output digest mismatch (got %s)", digest)
-	}
-	return nil
-}
-
 // AttestReadiness writes an attestation for a verified proof. It never edits the
 // seed and never flips `ready`.
 func AttestReadiness(proofPath, operator, outPath string, now time.Time) (ReadinessAttestation, error) {
+	return attestReadinessFor("", proofPath, operator, outPath, now)
+}
+
+func attestReadinessFor(expected, proofPath, operator, outPath string, now time.Time) (ReadinessAttestation, error) {
 	proof, proofDigest, err := LoadExecutionProof(proofPath)
 	if err != nil {
 		return ReadinessAttestation{}, err
+	}
+	if expected != "" && expected != proof.AdapterID {
+		return ReadinessAttestation{}, fmt.Errorf("proof is for adapter %q, not %q", proof.AdapterID, expected)
 	}
 	operator = strings.TrimSpace(operator)
 	if operator == "" {
@@ -183,72 +154,68 @@ func VerifyReadiness(seedPath, adapterID, attestationPath string, now time.Time)
 	check := ReadinessCheck{
 		Schema: "image-tools.adapter-readiness-check/v1", AdapterID: adapterID, SeedPath: seedPath, CheckedAt: now.UTC(),
 	}
-	canonicalAttestation, err := canonicalFile(attestationPath)
-	if err != nil {
-		check.Errors = append(check.Errors, err.Error())
-		return check, nil
-	}
-	// #nosec G304 -- canonicalFile validated an absolute regular non-symlink path.
-	body, err := os.ReadFile(canonicalAttestation)
-	if err != nil {
-		return check, err
-	}
 	var attestation ReadinessAttestation
-	if err := json.Unmarshal(body, &attestation); err != nil {
-		check.Errors = append(check.Errors, "attestation is not valid JSON")
-		return check, nil
+	if _, err := readDocument(attestationPath, "attestation", &attestation); err != nil {
+		return check.invalid(err.Error()), nil
 	}
-	if attestation.Schema != AttestationSchema || attestation.Decision != "ready" {
-		check.Errors = append(check.Errors, "attestation is not a ready decision")
-		return check, nil
+	if err := check.verifyProof(attestation); err != nil {
+		return check.invalid(err.Error()), nil
 	}
-	if attestation.AdapterID != adapterID {
-		check.Errors = append(check.Errors, fmt.Sprintf("attestation is for %q, not %q", attestation.AdapterID, adapterID))
-		return check, nil
-	}
-	check.Architecture = attestation.Architecture
-	proof, proofDigest, err := LoadExecutionProof(attestation.ProofPath)
-	if err != nil {
-		check.Errors = append(check.Errors, "proof is invalid: "+err.Error())
-		return check, nil
-	}
-	if proofDigest != attestation.ProofSHA256 {
-		check.Errors = append(check.Errors, "proof bytes changed since the attestation")
-		return check, nil
-	}
-	check.ProofValid = true
-	if proof.AdapterID != adapterID || proof.Architecture != attestation.Architecture {
-		check.Errors = append(check.Errors, "proof identity does not match the attestation")
-		return check, nil
-	}
-	if proof.OutputSHA256 != attestation.OutputSHA256 {
-		check.Errors = append(check.Errors, "proof output digest does not match the attestation")
-		return check, nil
-	}
-	check.OutputValid = true
-
 	seed, err := loadAdapterSeed(seedPath)
 	if err != nil {
-		check.Errors = append(check.Errors, err.Error())
-		return check, nil
+		return check.invalid(err.Error()), nil
 	}
-	adapter, ok := seed[adapterID]
+	entry, ok := seed[adapterID]
 	if !ok {
-		check.Errors = append(check.Errors, fmt.Sprintf("seed has no adapter %q", adapterID))
-		return check, nil
+		return check.invalid(fmt.Sprintf("seed has no adapter %q", adapterID)), nil
 	}
-	if arch := strings.TrimSpace(fmt.Sprint(adapter["architecture"])); arch != attestation.Architecture {
-		check.Errors = append(check.Errors, fmt.Sprintf("seed architecture %q does not match the attested %q", arch, attestation.Architecture))
-		return check, nil
+	return check.verifySeed(entry), nil
+}
+
+func (check ReadinessCheck) invalid(reason string) ReadinessCheck {
+	check.Errors = append(check.Errors, reason)
+	return check
+}
+
+func (check *ReadinessCheck) verifyProof(attestation ReadinessAttestation) error {
+	if attestation.Schema != AttestationSchema || attestation.Decision != "ready" {
+		return errors.New("attestation is not a ready decision")
 	}
-	ready, _ := adapter["ready"].(bool)
-	check.SeedReady = ready
-	if !ready {
-		check.Errors = append(check.Errors, "seed adapter is still ready=false; the operator must make the flip")
-		return check, nil
+	if attestation.AdapterID != check.AdapterID {
+		return fmt.Errorf("attestation is for %q, not %q", attestation.AdapterID, check.AdapterID)
+	}
+	if strings.TrimSpace(attestation.Operator) == "" {
+		return errors.New("attestation requires the operator's identity")
+	}
+	check.Architecture = attestation.Architecture
+	proof, digest, err := LoadExecutionProof(attestation.ProofPath)
+	if err != nil {
+		return fmt.Errorf("proof is invalid: %w", err)
+	}
+	if digest != attestation.ProofSHA256 {
+		return errors.New("proof bytes changed since the attestation")
+	}
+	if proof.AdapterID != check.AdapterID || proof.Architecture != check.Architecture {
+		return errors.New("proof identity does not match the attestation")
+	}
+	check.ProofValid = true
+	if proof.OutputSHA256 != attestation.OutputSHA256 {
+		return errors.New("proof output digest does not match the attestation")
+	}
+	check.OutputValid = true
+	return nil
+}
+
+func (check ReadinessCheck) verifySeed(entry seedEntry) ReadinessCheck {
+	if entry.Architecture != check.Architecture {
+		return check.invalid(fmt.Sprintf("seed architecture %q does not match the attested %q", entry.Architecture, check.Architecture))
+	}
+	check.SeedReady = entry.Ready
+	if !entry.Ready {
+		return check.invalid("seed adapter is still ready=false; the operator must make the flip")
 	}
 	check.Ready = true
-	return check, nil
+	return check
 }
 
 // ReadinessReport verifies every ready adapter against an attestation directory.
@@ -258,36 +225,18 @@ func ReadinessReport(seedPath, attestationDir string, now time.Time) (map[string
 	if err != nil {
 		return nil, err
 	}
-	attestations := map[string]string{}
-	entries, err := os.ReadDir(attestationDir)
-	if err != nil && !os.IsNotExist(err) {
+	attestations, err := readAttestations(attestationDir)
+	if err != nil {
 		return nil, err
-	}
-	for _, entry := range entries {
-		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".json") {
-			continue
-		}
-		path := filepath.Join(attestationDir, entry.Name())
-		// #nosec G304 -- entry.Name comes from ReadDir and cannot contain a separator.
-		body, err := os.ReadFile(path)
-		if err != nil {
-			continue
-		}
-		var attestation ReadinessAttestation
-		if err := json.Unmarshal(body, &attestation); err != nil || attestation.Schema != AttestationSchema {
-			continue
-		}
-		attestations[attestation.AdapterID] = path
 	}
 	var readyAdapters, verified []string
 	var missing, invalid []string
 	for id, adapter := range seed {
-		ready, _ := adapter["ready"].(bool)
-		if !ready {
+		if !adapter.Ready {
 			continue
 		}
 		readyAdapters = append(readyAdapters, id)
-		attestationPath, ok := attestations[id]
+		attestation, ok := attestations[id]
 		if !ok {
 			// Curated adapters predate the model-forge proof pipeline and keep
 			// their existing validation story. Model-forge-derived adapters
@@ -297,8 +246,8 @@ func ReadinessReport(seedPath, attestationDir string, now time.Time) (map[string
 			}
 			continue
 		}
-		check, err := VerifyReadiness(seedPath, id, attestationPath, now)
-		if err != nil || !check.Ready {
+		check := ReadinessCheck{AdapterID: id}
+		if check.verifyProof(attestation) != nil || !check.verifySeed(adapter).Ready {
 			invalid = append(invalid, id)
 			continue
 		}
@@ -317,28 +266,42 @@ func ReadinessReport(seedPath, attestationDir string, now time.Time) (map[string
 	}, nil
 }
 
-func loadAdapterSeed(path string) (map[string]map[string]any, error) {
-	canonical, err := canonicalFile(path)
-	if err != nil {
+func readAttestations(dir string) (map[string]ReadinessAttestation, error) {
+	out := map[string]ReadinessAttestation{}
+	entries, err := os.ReadDir(dir)
+	if err != nil && !os.IsNotExist(err) {
 		return nil, err
 	}
-	// #nosec G304 -- canonical was validated as an absolute regular non-symlink file.
-	body, err := os.ReadFile(canonical)
-	if err != nil {
-		return nil, err
-	}
-	var document struct {
-		Adapters []map[string]any `json:"adapters"`
-	}
-	if err := json.Unmarshal(body, &document); err != nil {
-		return nil, fmt.Errorf("decode adapter seed: %w", err)
-	}
-	out := make(map[string]map[string]any, len(document.Adapters))
-	for _, adapter := range document.Adapters {
-		id := strings.TrimSpace(fmt.Sprint(adapter["id"]))
-		if id != "" {
-			out[id] = adapter
+	for _, entry := range entries {
+		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".json") {
+			continue
+		}
+		var att ReadinessAttestation
+		if _, err := readDocument(filepath.Join(dir, entry.Name()), "attestation", &att); err == nil && att.Schema == AttestationSchema {
+			out[att.AdapterID] = att
 		}
 	}
 	return out, nil
+}
+
+type seedEntry struct {
+	ID           string `json:"id"`
+	Architecture string `json:"architecture"`
+	Ready        bool   `json:"ready"`
+}
+
+func loadAdapterSeed(path string) (map[string]seedEntry, error) {
+	var document struct {
+		Adapters []seedEntry `json:"adapters"`
+	}
+	if _, err := readDocument(path, "adapter seed", &document); err != nil {
+		return nil, err
+	}
+	seed := make(map[string]seedEntry, len(document.Adapters))
+	for _, entry := range document.Adapters {
+		if id := strings.TrimSpace(entry.ID); id != "" {
+			seed[id] = entry
+		}
+	}
+	return seed, nil
 }

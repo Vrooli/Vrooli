@@ -3,6 +3,7 @@ package treatments
 import (
 	"bytes"
 	"image"
+	"image-tools/internal/opparams"
 	"image/color"
 	"image/draw"
 	"image/png"
@@ -113,53 +114,59 @@ func fixture() image.Image { return sceneFixture(goldenW, goldenH) }
 
 var goldenCases = map[string]func(image.Image) (image.Image, error){
 	"duotone": func(img image.Image) (image.Image, error) {
-		return Duotone(img, Params{Dark: "#15152b", Light: "#f6d58a", Mid: "#bb426b", MidLow: .38, MidHigh: .62})
+		return Duotone(img, opparams.Settings{Dark: "#15152b", Light: "#f6d58a", Mid: "#bb426b", MidLow: .38, MidHigh: .62})
 	},
 	"posterize": func(img image.Image) (image.Image, error) {
-		return Posterize(img, Params{Levels: 5, Dark: "#111827", Light: "#fef3c7"})
+		return Posterize(img, opparams.Settings{Levels: 5, Dark: "#111827", Light: "#fef3c7"})
 	},
 	"halftone": func(img image.Image) (image.Image, error) {
-		return Halftone(img, Params{LPI: 48, Angle: 22, Dot: "circle", Dark: "#111827", Light: "#fef3c7"})
+		return Halftone(img, opparams.Settings{LPI: 48, Angle: 22, Dot: "circle", Dark: "#111827", Light: "#fef3c7"})
 	},
 	"dither_ordered": func(img image.Image) (image.Image, error) {
-		return DitherOrdered(img, Params{Dark: "#111827", Light: "#fef3c7"})
+		return DitherOrdered(img, opparams.Settings{Dark: "#111827", Light: "#fef3c7"})
 	},
 	"dither_diffusion": func(img image.Image) (image.Image, error) {
-		return DitherDiffusion(img, Params{Dark: "#111827", Light: "#fef3c7"})
+		return DitherDiffusion(img, opparams.Settings{Dark: "#111827", Light: "#fef3c7"})
 	},
 	"grain": func(img image.Image) (image.Image, error) {
-		return Grain(img, Params{Seed: 42, Amount: .12, Contrast: 1.08})
+		return Grain(img, opparams.Settings{Seed: 42, Amount: .12, ContrastMultiplier: 1.08})
 	},
 	"scrim": func(img image.Image) (image.Image, error) {
-		return Scrim(img, Params{ScrimColor: "#13294b", Opacity: .65, Direction: "left"})
+		return Scrim(img, opparams.Settings{Color: "#13294b", Opacity: .65, Direction: "left"})
 	},
 	"line_screen": func(img image.Image) (image.Image, error) {
-		return Tier2(img, "line_screen", Params{Spacing: 7, Angle: 18, Dark: "#111827", Light: "#fef3c7"})
+		return Tier2(img, "line_screen", opparams.Settings{Spacing: 7, Angle: 18, Dark: "#111827", Light: "#fef3c7"})
 	},
 	"stipple": func(img image.Image) (image.Image, error) {
-		return Tier2(img, "stipple", Params{Spacing: 6, Seed: 19, Dark: "#111827", Light: "#fef3c7"})
+		return Tier2(img, "stipple", opparams.Settings{Spacing: 6, Seed: 19, Dark: "#111827", Light: "#fef3c7"})
 	},
 	"engraving": func(img image.Image) (image.Image, error) {
-		return Tier2(img, "engraving", Params{Spacing: 8, Dark: "#111827", Light: "#fef3c7"})
+		return Tier2(img, "engraving", opparams.Settings{Spacing: 8, Dark: "#111827", Light: "#fef3c7"})
 	},
-	"aberration": func(img image.Image) (image.Image, error) { return Tier2(img, "aberration", Params{Amplitude: 3}) },
+	"aberration": func(img image.Image) (image.Image, error) {
+		return Tier2(img, "aberration", opparams.Settings{Amplitude: 3})
+	},
 	"bloom": func(img image.Image) (image.Image, error) {
-		return Tier2(img, "bloom", Params{Radius: 3, Threshold: .68})
+		return Tier2(img, "bloom", opparams.Settings{Radius: 3, Threshold: .68})
 	},
-	"curve": func(img image.Image) (image.Image, error) { return Tier2(img, "curve", Params{Curve: .78}) },
+	"curve": func(img image.Image) (image.Image, error) {
+		return Tier2(img, "curve", opparams.Settings{Exponent: .78})
+	},
 	"defocus": func(img image.Image) (image.Image, error) {
-		return Tier2(img, "defocus", Params{Radius: 2, BladeCount: 6})
+		return Tier2(img, "defocus", opparams.Settings{Radius: 2, BladeCount: 6})
 	},
 	"motion_blur": func(img image.Image) (image.Image, error) {
-		return Tier2(img, "motion_blur", Params{Distance: 5, Angle: 24})
+		return Tier2(img, "motion_blur", opparams.Settings{Distance: 5, Angle: 24})
 	},
 	"ascii_mosaic": func(img image.Image) (image.Image, error) {
-		return Tier2(img, "ascii_mosaic", Params{BlockSize: 7, Dark: "#111827", Light: "#fef3c7"})
+		return Tier2(img, "ascii_mosaic", opparams.Settings{BlockSize: 7, Dark: "#111827", Light: "#fef3c7"})
 	},
 	"pixel_sort": func(img image.Image) (image.Image, error) {
-		return Tier2(img, "pixel_sort", Params{Threshold: .64, Axis: "horizontal"})
+		return Tier2(img, "pixel_sort", opparams.Settings{Threshold: .64, Axis: "horizontal"})
 	},
-	"displacement": func(img image.Image) (image.Image, error) { return Tier2(img, "displacement", Params{Amplitude: 4}) },
+	"displacement": func(img image.Image) (image.Image, error) {
+		return Tier2(img, "displacement", opparams.Settings{Amplitude: 4})
+	},
 }
 
 func encode(t *testing.T, img image.Image) []byte {
@@ -228,13 +235,13 @@ func runTreatment(t *testing.T, fn func(image.Image) (image.Image, error)) image
 }
 
 func TestTreatmentsRejectInvalidParameters(t *testing.T) {
-	if _, err := Posterize(fixture(), Params{Levels: 1}); err == nil {
+	if _, err := Posterize(fixture(), opparams.Settings{Levels: 1}); err == nil {
 		t.Fatal("posterize accepted invalid levels")
 	}
-	if _, err := Halftone(fixture(), Params{LPI: 1}); err == nil {
+	if _, err := Halftone(fixture(), opparams.Settings{LPI: 1}); err == nil {
 		t.Fatal("halftone accepted invalid lpi")
 	}
-	if _, err := Duotone(fixture(), Params{Dark: "not-a-color"}); err == nil {
+	if _, err := Duotone(fixture(), opparams.Settings{Dark: "not-a-color"}); err == nil {
 		t.Fatal("duotone accepted invalid color")
 	}
 }
@@ -254,8 +261,8 @@ func TestARegionScopedScrimShadesTheRegionAndSparesTheRest(t *testing.T) {
 			src.SetNRGBA(x, y, color.NRGBA{R: 240, G: 236, B: 220, A: 255})
 		}
 	}
-	out, err := Scrim(src, Params{
-		ScrimColor: "#000000", Opacity: 0.6,
+	out, err := Scrim(src, opparams.Settings{
+		Color: "#000000", Opacity: 0.6,
 		RegionX: 0.05, RegionY: 0.05, RegionWidth: 0.35, RegionHeight: 0.25, RegionFeather: 0.06,
 	})
 	if err != nil {
@@ -294,7 +301,7 @@ func TestAScrimWithNoRegionIsStillTheWholeFrameGradient(t *testing.T) {
 			src.SetNRGBA(x, y, color.NRGBA{R: 240, G: 240, B: 240, A: 255})
 		}
 	}
-	out, err := Scrim(src, Params{ScrimColor: "#000000", Opacity: 0.8, Direction: "left"})
+	out, err := Scrim(src, opparams.Settings{Color: "#000000", Opacity: 0.8, Direction: "left"})
 	if err != nil {
 		t.Fatalf("scrim: %v", err)
 	}
@@ -315,11 +322,11 @@ func TestAScrimWithNoRegionIsStillTheWholeFrameGradient(t *testing.T) {
 // space is a compile-time gap a reader will notice, not a silent omission.
 var knockoutOps = []struct {
 	name string
-	run  func(image.Image, Params) (image.Image, error)
+	run  func(image.Image, opparams.Settings) (image.Image, error)
 }{
 	{"duotone", Duotone},
-	{"posterize", func(i image.Image, p Params) (image.Image, error) { p.Levels = 5; return Posterize(i, p) }},
-	{"halftone", func(i image.Image, p Params) (image.Image, error) { p.LPI = 40; return Halftone(i, p) }},
+	{"posterize", func(i image.Image, p opparams.Settings) (image.Image, error) { p.Levels = 5; return Posterize(i, p) }},
+	{"halftone", func(i image.Image, p opparams.Settings) (image.Image, error) { p.LPI = 40; return Halftone(i, p) }},
 	{"dither_ordered", DitherOrdered},
 	{"dither_diffusion", DitherDiffusion},
 	{"grain", Grain},
@@ -336,8 +343,8 @@ var knockoutOps = []struct {
 	{"displacement", tier2Op("displacement")},
 }
 
-func tier2Op(name string) func(image.Image, Params) (image.Image, error) {
-	return func(i image.Image, p Params) (image.Image, error) { return Tier2(i, name, p) }
+func tier2Op(name string) func(image.Image, opparams.Settings) (image.Image, error) {
+	return func(i image.Image, p opparams.Settings) (image.Image, error) { return Tier2(i, name, p) }
 }
 
 // TestNoTreatmentPrintsIntoAKnockout is the contract that makes reserved space
@@ -354,10 +361,10 @@ func tier2Op(name string) func(image.Image, Params) (image.Image, error) {
 // looks correct on it, and an operation that fetches from a neighbour has
 // nothing dark nearby to fetch.
 func TestNoTreatmentPrintsIntoAKnockout(t *testing.T) {
-	reserve := Params{KnockoutX: 0.10, KnockoutY: 0.16, KnockoutWidth: 0.40, KnockoutHeight: 0.50, KnockoutFeather: 0.10}
+	reserve := opparams.Settings{KnockoutX: 0.10, KnockoutY: 0.16, KnockoutWidth: 0.40, KnockoutHeight: 0.50, KnockoutFeather: 0.10}
 	for _, op := range knockoutOps {
 		t.Run(op.name, func(t *testing.T) {
-			bare, err := op.run(knockoutSource(), Params{})
+			bare, err := op.run(knockoutSource(), opparams.Settings{})
 			if err != nil {
 				t.Fatalf("without a knockout: %v", err)
 			}
@@ -394,7 +401,7 @@ func knockoutSource() image.Image {
 	return img
 }
 
-func worstInReserve(img image.Image, p Params) float64 {
+func worstInReserve(img image.Image, p opparams.Settings) float64 {
 	b := img.Bounds()
 	fw, fh := float64(b.Dx()), float64(b.Dy())
 	x0, y0 := int(p.KnockoutX*fw), int(p.KnockoutY*fh)
@@ -421,11 +428,11 @@ func worstInReserve(img image.Image, p Params) float64 {
 // the area an author reserves for their copy, the worse the distortion, so the
 // failure would be at its worst on precisely the layouts that need this most.
 func TestAKnockoutDoesNotRescaleTheRestOfThePicture(t *testing.T) {
-	reserve := Params{
+	reserve := opparams.Settings{
 		Normalize: true, Levels: 6,
 		KnockoutX: 0.05, KnockoutY: 0.05, KnockoutWidth: 0.45, KnockoutHeight: 0.85, KnockoutFeather: 0.04,
 	}
-	plain, err := Posterize(knockoutSource(), Params{Normalize: true, Levels: 6})
+	plain, err := Posterize(knockoutSource(), opparams.Settings{Normalize: true, Levels: 6})
 	if err != nil {
 		t.Fatalf("posterize: %v", err)
 	}
@@ -461,7 +468,7 @@ func TestAKnockoutDoesNotRescaleTheRestOfThePicture(t *testing.T) {
 func TestAStippleLeavesPaperAlone(t *testing.T) {
 	white := image.NewNRGBA(image.Rect(0, 0, 60, 60))
 	draw.Draw(white, white.Bounds(), &image.Uniform{C: color.NRGBA{R: 255, G: 255, B: 255, A: 255}}, image.Point{}, draw.Src)
-	out, err := Tier2(white, "stipple", Params{})
+	out, err := Tier2(white, "stipple", opparams.Settings{})
 	if err != nil {
 		t.Fatalf("stipple: %v", err)
 	}
@@ -496,7 +503,7 @@ func TestAStippleLeavesPaperAlone(t *testing.T) {
 // whose copy is light has to change one of the two.
 func TestASolidReservesGroundForLightCopy(t *testing.T) {
 	screens := map[string]bool{"halftone": true, "line_screen": true, "stipple": true, "engraving": true, "ascii_mosaic": true}
-	reserve := Params{
+	reserve := opparams.Settings{
 		KnockoutX: 0.10, KnockoutY: 0.16, KnockoutWidth: 0.40, KnockoutHeight: 0.50,
 		KnockoutFeather: 0.10, KnockoutSolid: true, Dark: "#101828",
 	}
@@ -525,7 +532,7 @@ func TestASolidReservesGroundForLightCopy(t *testing.T) {
 // corners, while a dither's mark is the pixel, so at full tone every pixel turns
 // and the area goes genuinely solid. Sub-cell marks cap; per-pixel marks do not.
 func TestADiscreteScreenCannotLayASolid(t *testing.T) {
-	reserve := Params{
+	reserve := opparams.Settings{
 		KnockoutX: 0.10, KnockoutY: 0.16, KnockoutWidth: 0.40, KnockoutHeight: 0.50,
 		KnockoutFeather: 0.10, KnockoutSolid: true, Dark: "#101828", LPI: 40,
 	}
@@ -554,7 +561,7 @@ func TestADiscreteScreenCannotLayASolid(t *testing.T) {
 
 // brightestInReserve is worstInReserve for light copy: the lightest pixel is the
 // one a white headline has least to work with.
-func brightestInReserve(img image.Image, p Params) float64 {
+func brightestInReserve(img image.Image, p opparams.Settings) float64 {
 	b := img.Bounds()
 	fw, fh := float64(b.Dx()), float64(b.Dy())
 	x0, y0 := int(p.KnockoutX*fw), int(p.KnockoutY*fh)

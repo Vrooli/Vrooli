@@ -12,13 +12,8 @@ import (
 	safetyconnect "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/safety/safety_v1connect"
 )
 
-// Module returns the safety domain's contribution: the SafetyService discovery
-// handler (Connect-RPC, GetPolicy) reporting the RESOLVED Responsible-Use policy
-// (preset + per-control overrides) for the running deployment. Enforcement
-// itself lives on the AI submit edge (handlers/ai), which holds the same policy
-// through its gate; this surface is pure discovery so the UI/CLI can show exactly
-// what is enforced. The policy-only constructor leaves the feedback verbs
-// unimplemented; production uses ModuleWithDeps.
+// Module provides compatibility discovery without any write surfaces.
+// Production wires the full service and its owner-scoped records below.
 func Module(policy internalsafety.Policy, health ...func() internalsafety.ReviewHealth) module.Module {
 	return ModuleWithDeps(Deps{Policy: policy, Health: firstHealth(health)})
 }
@@ -31,6 +26,9 @@ func ModuleWithDeps(d Deps) module.Module {
 	return module.Module{
 		Name: "safety",
 		Mount: func(r *mux.Router) {
+			if d.Decisions != nil {
+				mountDecisions(r, d.Decisions)
+			}
 			connectx.RegisterServices(r, connectx.ServiceMount{Path: connectPath, Handler: serviceHandler})
 			r.HandleFunc("/api/v1/safety/quarantine/{id}", handler.quarantineImage).Methods(http.MethodGet)
 		},
@@ -45,5 +43,5 @@ func firstHealth(health []func() internalsafety.ReviewHealth) func() internalsaf
 	return health[0]
 }
 
-// Schema returns the consent-log and reviewer-feedback SQL contribution.
+// Schema contributes decision receipts, origins, profiles, agreements and reviewer feedback.
 func Schema() string { return internalsafety.Schema() }

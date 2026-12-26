@@ -1,5 +1,5 @@
 {
-  "$schema": "../../../../scripts/scenarios/schemas/endpoints.schema.json",
+  "$schema": "../../test-genie/schemas/endpoints.schema.json",
   "version": "1.0.0",
   "endpoints": [
     {
@@ -39,6 +39,131 @@
           "error": {
             "transport": "none",
             "conformance": "none"
+          }
+        }
+      }
+    },
+    {
+      "id": "access_view",
+      "path": "/api/v1/access",
+      "method": "GET",
+      "summary": "Check Guest view",
+      "description": "Read the installation mode and whether the current library is limited to Guest view.",
+      "category": "access",
+      "response": {
+        "type": "object",
+        "properties": {
+          "guest": "boolean",
+          "mode": "string"
+        }
+      },
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Used before the browser loads personal information.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "access_guest",
+      "path": "/api/v1/access/guest",
+      "method": "POST",
+      "summary": "Change Guest view",
+      "description": "Set a temporary code to enter Guest view, or present the same code to leave it.",
+      "category": "access",
+      "request": {
+        "type": "object",
+        "properties": {
+          "code": "string",
+          "guest": "boolean"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "guest": "boolean",
+          "mode": "string"
+        }
+      },
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "The owner controls Guest view from the browser.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "adapter_folders",
+      "path": "/api/v1/adapters/folders",
+      "method": "GET",
+      "summary": "Open style folders",
+      "description": "Returns this owner's folder names by adapter ID.",
+      "category": "adapters",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Toolkit filters styles by folder.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "adapter_move",
+      "path": "/api/v1/adapters/folders",
+      "method": "PUT",
+      "summary": "Move a style to a folder",
+      "description": "Send id and folder. An empty folder removes the assignment without changing the installed files.",
+      "category": "adapters",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Toolkit organizes an owner's styles.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
           }
         }
       }
@@ -446,6 +571,48 @@
       }
     },
     {
+      "id": "tools",
+      "path": "/api/v1/tools",
+      "method": "GET",
+      "summary": "List tool cards",
+      "description": "Returns tool names, groups, settings, ports, and decision facts.",
+      "category": "catalog",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "The Studio card schema is shared by the offline and connected renderers.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "catalog_get_tool_run",
+      "path": "/vrooli.image_tools.v1.catalog.ToolService/GetToolRun",
+      "method": "POST",
+      "summary": "Read saved tool progress",
+      "description": "Return the requested revision, stage count, status and any released result.",
+      "category": "catalog"
+    },
+    {
+      "id": "catalog_run_tool",
+      "path": "/vrooli.image_tools.v1.catalog.ToolService/RunTool",
+      "method": "POST",
+      "summary": "Run a tool",
+      "description": "Apply the tool settings to managed artifacts and return the job, analysis or result.",
+      "category": "catalog"
+    },
+    {
       "id": "catalog_get_operation_catalog",
       "path": "/vrooli.image_tools.v1.catalog.CatalogService/GetOperationCatalog",
       "method": "POST",
@@ -602,12 +769,12 @@
         "note": "Image/mask bytes cannot ride a proto field; the request is multipart (file + mask + protojson params). Parameters stay proto-typed (AIParams) and the submit result is proto-typed (SubmitAIResponse).",
         "proto_payloads": {
           "request": {
-            "proto_full_name": "vrooli.image_tools.v1.ai.AIParams",
+            "proto_full_name": "vrooli.image_tools.v1.shared.AIParams",
             "transport": "multipart/form-data",
             "conformance": "transport_only"
           },
           "response": {
-            "proto_full_name": "vrooli.image_tools.v1.ai.SubmitAIResponse",
+            "proto_full_name": "vrooli.image_tools.v1.shared.SubmitAIResponse",
             "transport": "json",
             "conformance": "protojson"
           },
@@ -692,7 +859,7 @@
             "conformance": "transport_only"
           },
           "response": {
-            "proto_full_name": "vrooli.image_tools.v1.analysis.AnalyzeResponse",
+            "proto_full_name": "vrooli.image_tools.v1.shared.AnalyzeResponse",
             "transport": "json",
             "conformance": "protojson"
           },
@@ -1149,6 +1316,612 @@
       }
     },
     {
+      "id": "photo_summary",
+      "path": "/api/v1/library/libraries/{library_id}/summary",
+      "method": "GET",
+      "summary": "Read library totals",
+      "description": "Counts active photos, private items, trash, videos and favorites with the total original bytes.",
+      "category": "library",
+      "response": {
+        "type": "object",
+        "properties": {
+          "active": "integer",
+          "bytes": "integer",
+          "favorites": "integer",
+          "private": "integer",
+          "trash": "integer",
+          "videos": "integer"
+        }
+      },
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Access is scoped to the current library owner and the active guest policy.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "photo_analysis",
+      "path": "/api/v1/library/libraries/{library_id}/analysis",
+      "method": "GET",
+      "summary": "Inspect background work",
+      "description": "Counts each version of the local analyzers by state and failure reason.",
+      "category": "library",
+      "response": {
+        "type": "object",
+        "properties": {
+          "breakdown": "array<AnalysisCount>",
+          "done": "integer",
+          "failed": "integer",
+          "off": "integer",
+          "paused": "boolean",
+          "pending": "integer",
+          "running": "integer"
+        }
+      },
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Access is scoped to the current library owner and the active guest policy.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "photo_analysis_control",
+      "path": "/api/v1/library/libraries/{library_id}/analysis",
+      "method": "POST",
+      "summary": "Control background work",
+      "description": "Pause new claims, resume them or retry failed observations.",
+      "category": "library",
+      "request": {
+        "type": "object",
+        "properties": {
+          "action": "pause|resume|retry"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "breakdown": "array<AnalysisCount>",
+          "done": "integer",
+          "failed": "integer",
+          "off": "integer",
+          "paused": "boolean",
+          "pending": "integer",
+          "running": "integer"
+        }
+      },
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Access is scoped to the current library owner and the active guest policy.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "photo_tidy",
+      "path": "/api/v1/library/libraries/{library_id}/tidy",
+      "method": "GET",
+      "summary": "Review similar or blurry pictures",
+      "description": "Returns owner-visible groups of active pictures for a manual cleanup decision.",
+      "category": "library",
+      "request": {
+        "type": "query",
+        "properties": {
+          "cursor": "string",
+          "limit": "integer"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "groups": "array<PhotoTidyGroup>",
+          "next_cursor": "string"
+        }
+      },
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Access is scoped to the current library owner and the active guest policy.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "photo_empty_trash",
+      "path": "/api/v1/library/libraries/{library_id}/trash",
+      "method": "DELETE",
+      "summary": "Empty trash",
+      "description": "Removes catalog records and durably queues erasure of unreferenced originals and derivatives.",
+      "category": "library",
+      "response": {
+        "type": "object",
+        "properties": {
+          "deleted_count": "integer"
+        }
+      },
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Access is scoped to the current library owner and the active guest policy.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "photo_asset_details",
+      "path": "/api/v1/library/libraries/{library_id}/assets/{asset_id}/details",
+      "method": "GET",
+      "summary": "Inspect a picture",
+      "description": "Reads the capture date, state and current completed revision when available. Guest responses omit names, notes, paths and references.",
+      "category": "library",
+      "response": {
+        "type": "object",
+        "properties": {
+          "capture_time_utc": "string",
+          "cover": "boolean",
+          "id": "string",
+          "lifecycle_state": "string",
+          "media_kind": "string",
+          "origin": "string",
+          "private": "boolean",
+          "result_ref": "string"
+        }
+      },
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Access is scoped to the current library owner and the active guest policy.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "photo_asset_private",
+      "path": "/api/v1/library/libraries/{library_id}/assets/{asset_id}/private",
+      "method": "PUT",
+      "summary": "Change visibility",
+      "description": "Moves a picture into or out of Private subject to any required restriction.",
+      "category": "library",
+      "request": {
+        "type": "object",
+        "properties": {
+          "private": "boolean"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "id": "string",
+          "private": "boolean"
+        }
+      },
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Access is scoped to the current library owner and the active guest policy.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "photo_subject_cover",
+      "path": "/api/v1/library/libraries/{library_id}/subjects/{subject_id}/cover",
+      "method": "PUT",
+      "summary": "Choose a portrait",
+      "description": "Use a visible photo assigned to this person or pet. Send an optional crop in normalized coordinates, or an empty asset_id to use the first eligible photo.",
+      "category": "library",
+      "request": {
+        "type": "object",
+        "properties": {
+          "asset_id": "string",
+          "region": "optional normalized x, y, width, height"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "subject": "PhotoSubject with cover_asset_id and optional cover_region"
+        }
+      },
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Only the library owner can select a portrait.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "photo_subject_rename",
+      "path": "/api/v1/library/libraries/{library_id}/subjects/{subject_id}",
+      "method": "PUT",
+      "summary": "Rename a person or pet",
+      "description": "Changes a name without replacing the subject or its existing photo assignments.",
+      "category": "library",
+      "request": {
+        "type": "object",
+        "properties": {
+          "label": "string"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "id": "string",
+          "kind": "string",
+          "label": "string"
+        }
+      },
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Access is scoped to the current library owner and the active guest policy.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "photo_sources",
+      "path": "/api/v1/library/libraries/{library_id}/sources",
+      "method": "GET",
+      "summary": "List folders available here",
+      "description": "Lists labels and opaque identifiers for explicitly configured read-only roots.",
+      "category": "library",
+      "response": {
+        "type": "object",
+        "properties": {
+          "sources": "array<PhotoSource>"
+        }
+      },
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Access is scoped to the current library owner and the active guest policy.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "photo_source_import",
+      "path": "/api/v1/library/libraries/{library_id}/sources",
+      "method": "POST",
+      "summary": "Import a configured folder",
+      "description": "Queues resumable discovery and import. Linked originals are rechecked by digest on every read.",
+      "category": "library",
+      "request": {
+        "type": "object",
+        "properties": {
+          "id": "string",
+          "keep_copy": "boolean",
+          "kind": "folder|immich|takeout"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "failed": "integer",
+          "id": "string",
+          "imported": "integer",
+          "pending": "integer",
+          "skipped": "integer",
+          "status": "string"
+        }
+      },
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Access is scoped to the current library owner and the active guest policy.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "photo_source_progress",
+      "path": "/api/v1/library/libraries/{library_id}/sources/{job_id}",
+      "method": "GET",
+      "summary": "Check a folder import",
+      "description": "Returns durable progress and errors for one folder import.",
+      "category": "library",
+      "response": {
+        "type": "object",
+        "properties": {
+          "failed": "integer",
+          "id": "string",
+          "imported": "integer",
+          "pending": "integer",
+          "skipped": "integer",
+          "status": "string"
+        }
+      },
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Access is scoped to the current library owner and the active guest policy.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "photo_pair",
+      "path": "/api/v1/library/libraries/{library_id}/pair",
+      "method": "POST",
+      "summary": "Pair a phone",
+      "description": "Creates a single-use token for one upload within ten minutes.",
+      "category": "library",
+      "response": {
+        "type": "object",
+        "properties": {
+          "expires_at": "string",
+          "token": "string"
+        }
+      },
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Access is scoped to the current library owner and the active guest policy.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "photo_pair_import",
+      "path": "/api/v1/library/libraries/{library_id}/pair/import",
+      "method": "POST",
+      "summary": "Receive phone pictures",
+      "description": "Redeems a token for one multipart batch of files.",
+      "category": "library",
+      "request": {
+        "type": "multipart/form-data",
+        "properties": {
+          "file": "multipart",
+          "token": "string"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "failed": "integer",
+          "imported": "integer"
+        }
+      },
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Access is scoped to the current library owner and the active guest policy.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "photo_backup",
+      "path": "/api/v1/library/libraries/{library_id}/backup",
+      "method": "GET",
+      "summary": "Back up a library",
+      "description": "Downloads a ZIP containing originals, authored catalog data and saved edits without permissions or grants.",
+      "category": "library",
+      "response": {
+        "type": "binary"
+      },
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Access is scoped to the current library owner and the active guest policy.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "photo_backup_restore",
+      "path": "/api/v1/library/libraries/{library_id}/restore",
+      "method": "POST",
+      "summary": "Restore a library",
+      "description": "Verifies a ZIP and restores its catalog and picture history into an empty library.",
+      "category": "library",
+      "request": {
+        "type": "binary",
+        "properties": {
+          "archive": "application/zip"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "albums": "integer",
+          "assets": "integer",
+          "library_id": "string",
+          "steps": "integer",
+          "subjects": "integer"
+        }
+      },
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Access is scoped to the current library owner and the active guest policy.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
       "id": "photo_category_review_aggregates",
       "path": "/api/v1/library/libraries/{library_id}/category-review-aggregates",
       "method": "GET",
@@ -1166,305 +1939,6 @@
       "rest_exception": {
         "reason": "browser_surface",
         "note": "Reads are limited to the authenticated library owner.",
-        "proto_payloads": {
-          "request": {
-            "transport": "json",
-            "conformance": "external_shape"
-          },
-          "response": {
-            "transport": "json",
-            "conformance": "external_shape"
-          },
-          "error": {
-            "transport": "json",
-            "conformance": "external_shape"
-          }
-        }
-      }
-    },
-    {
-      "id": "photo_metadata_reindex_create",
-      "path": "/api/v1/library/libraries/{library_id}/metadata-reindex",
-      "method": "POST",
-      "summary": "Start Photo Metadata Backfill",
-      "description": "Starts an owner-triggered library-wide run using an explicit basic or descriptive policy. The server snapshots every retained catalog asset (including trash) and digest once per deduplicated asset, plus the collection timezone for capture-time normalization; folder settings do not select the policy. No paths or bytes are accepted.",
-      "category": "library",
-      "request": {
-        "type": "object",
-        "properties": {
-          "policy": "basic|descriptive; required"
-        }
-      },
-      "response": {
-        "type": "object",
-        "properties": {
-          "run": "PhotoMetadataReindexRun"
-        }
-      },
-      "rest_exception": {
-        "reason": "browser_surface",
-        "note": "Requires the authenticated library owner and write capability.",
-        "proto_payloads": {
-          "request": {
-            "transport": "json",
-            "conformance": "external_shape"
-          },
-          "response": {
-            "transport": "json",
-            "conformance": "external_shape"
-          },
-          "error": {
-            "transport": "json",
-            "conformance": "external_shape"
-          }
-        }
-      }
-    },
-    {
-      "id": "photo_metadata_reindex_list",
-      "path": "/api/v1/library/libraries/{library_id}/metadata-reindex",
-      "method": "GET",
-      "summary": "List Photo Metadata Backfills",
-      "description": "Returns owner-scoped cursor-paged run summaries with policy snapshot and state counts; responses contain no blob references, source paths, or image data.",
-      "category": "library",
-      "request": {
-        "type": "query",
-        "properties": {
-          "cursor": "opaque cursor",
-          "limit": "integer, maximum 200"
-        }
-      },
-      "response": {
-        "type": "object",
-        "properties": {
-          "next_cursor": "string",
-          "runs": "array<PhotoMetadataReindexRun>"
-        }
-      },
-      "rest_exception": {
-        "reason": "browser_surface",
-        "note": "Reads are limited to the authenticated library owner.",
-        "proto_payloads": {
-          "request": {
-            "transport": "json",
-            "conformance": "external_shape"
-          },
-          "response": {
-            "transport": "json",
-            "conformance": "external_shape"
-          },
-          "error": {
-            "transport": "json",
-            "conformance": "external_shape"
-          }
-        }
-      }
-    },
-    {
-      "id": "photo_metadata_reindex_process",
-      "path": "/api/v1/library/libraries/{library_id}/metadata-reindex/{run_id}/process",
-      "method": "POST",
-      "summary": "Process a Bounded Photo Metadata Backfill Page",
-      "description": "Claims a bounded page, reads originals only through owner-scoped catalog blob references, applies the image guard and SHA-256 verification, then additively merges allowlisted metadata if the catalog digest still matches.",
-      "category": "library",
-      "request": {
-        "type": "object",
-        "properties": {
-          "cursor": "opaque run-scoped cursor",
-          "limit": "integer, default 50, maximum 200"
-        }
-      },
-      "response": {
-        "type": "object",
-        "properties": {
-          "failed": "integer",
-          "next_cursor": "string",
-          "processed": "integer",
-          "run": "PhotoMetadataReindexRun"
-        }
-      },
-      "rest_exception": {
-        "reason": "browser_surface",
-        "note": "Requires the authenticated library owner and write capability.",
-        "proto_payloads": {
-          "request": {
-            "transport": "json",
-            "conformance": "external_shape"
-          },
-          "response": {
-            "transport": "json",
-            "conformance": "external_shape"
-          },
-          "error": {
-            "transport": "json",
-            "conformance": "external_shape"
-          }
-        }
-      }
-    },
-    {
-      "id": "photo_metadata_reindex_get",
-      "path": "/api/v1/library/libraries/{library_id}/metadata-reindex/{run_id}",
-      "method": "GET",
-      "summary": "Inspect Photo Metadata Backfill",
-      "description": "Returns an owner-scoped run summary and status counts without blob references, paths, or image data.",
-      "category": "library",
-      "response": {
-        "type": "object",
-        "properties": {
-          "run": "PhotoMetadataReindexRun"
-        }
-      },
-      "rest_exception": {
-        "reason": "browser_surface",
-        "note": "Reads are limited to the authenticated library owner.",
-        "proto_payloads": {
-          "request": {
-            "transport": "json",
-            "conformance": "external_shape"
-          },
-          "response": {
-            "transport": "json",
-            "conformance": "external_shape"
-          },
-          "error": {
-            "transport": "json",
-            "conformance": "external_shape"
-          }
-        }
-      }
-    },
-    {
-      "id": "photo_metadata_reindex_items",
-      "path": "/api/v1/library/libraries/{library_id}/metadata-reindex/{run_id}/items",
-      "method": "GET",
-      "summary": "Page Photo Metadata Backfill Items",
-      "description": "Returns bounded asset IDs, status, and stable failure codes for an owned run.",
-      "category": "library",
-      "request": {
-        "type": "query",
-        "properties": {
-          "cursor": "opaque asset-ID cursor bound to optional state",
-          "limit": "integer, maximum 200",
-          "state": "optional pending|processing|complete|failed filter"
-        }
-      },
-      "response": {
-        "type": "object",
-        "properties": {
-          "items": "array<PhotoMetadataReindexItem>",
-          "next_cursor": "string"
-        }
-      },
-      "rest_exception": {
-        "reason": "browser_surface",
-        "note": "Reads are limited to the authenticated library owner.",
-        "proto_payloads": {
-          "request": {
-            "transport": "json",
-            "conformance": "external_shape"
-          },
-          "response": {
-            "transport": "json",
-            "conformance": "external_shape"
-          },
-          "error": {
-            "transport": "json",
-            "conformance": "external_shape"
-          }
-        }
-      }
-    },
-    {
-      "id": "photo_metadata_reindex_retry",
-      "path": "/api/v1/library/libraries/{library_id}/metadata-reindex/{run_id}/retry",
-      "method": "POST",
-      "summary": "Retry Failed Photo Metadata Items",
-      "description": "Returns failed items to pending under the immutable original run policy and versions.",
-      "category": "library",
-      "response": {
-        "type": "object",
-        "properties": {
-          "run": "PhotoMetadataReindexRun"
-        }
-      },
-      "rest_exception": {
-        "reason": "browser_surface",
-        "note": "Requires the authenticated library owner and write capability.",
-        "proto_payloads": {
-          "request": {
-            "transport": "json",
-            "conformance": "external_shape"
-          },
-          "response": {
-            "transport": "json",
-            "conformance": "external_shape"
-          },
-          "error": {
-            "transport": "json",
-            "conformance": "external_shape"
-          }
-        }
-      }
-    },
-    {
-      "id": "photo_metadata_reindex_cancel",
-      "path": "/api/v1/library/libraries/{library_id}/metadata-reindex/{run_id}/cancel",
-      "method": "POST",
-      "summary": "Cancel Photo Metadata Backfill",
-      "description": "Stops future item claims while preserving completed and pending item history.",
-      "category": "library",
-      "response": {
-        "type": "object",
-        "properties": {
-          "run": "PhotoMetadataReindexRun"
-        }
-      },
-      "rest_exception": {
-        "reason": "browser_surface",
-        "note": "Requires the authenticated library owner and write capability.",
-        "proto_payloads": {
-          "request": {
-            "transport": "json",
-            "conformance": "external_shape"
-          },
-          "response": {
-            "transport": "json",
-            "conformance": "external_shape"
-          },
-          "error": {
-            "transport": "json",
-            "conformance": "external_shape"
-          }
-        }
-      }
-    },
-    {
-      "id": "photo_asset_orientation_reindex",
-      "path": "/api/v1/library/libraries/{library_id}/orientation-reindex",
-      "method": "POST",
-      "summary": "Reindex Unknown Photo Orientation",
-      "description": "Processes a bounded cursor page of owner-scoped assets whose structural EXIF orientation is unknown. Reads immutable bytes through the storage owner, verifies the stored digest and safe encoded dimensions, and updates only display dimensions and orientation. Failed items remain unknown and can be retried from the first page.",
-      "category": "library",
-      "request": {
-        "type": "object",
-        "properties": {
-          "cursor": "opaque cursor from the previous page",
-          "limit": "integer, default 50, maximum 200"
-        }
-      },
-      "response": {
-        "type": "object",
-        "properties": {
-          "failed": "integer",
-          "next_cursor": "string",
-          "processed": "integer",
-          "updated": "integer"
-        }
-      },
-      "rest_exception": {
-        "reason": "browser_surface",
-        "note": "Requires the authenticated collection owner and write capability; callers cannot supply an owner ID.",
         "proto_payloads": {
           "request": {
             "transport": "json",
@@ -2754,21 +3228,27 @@
       "request": {
         "type": "query",
         "properties": {
+          "album_id": "optional album ID",
           "cursor": "album-bound opaque cursor bound to all filters",
           "favorite": "optional true|false",
           "format": "optional exact format token or unknown",
           "limit": "integer, maximum 200",
           "max_height": "optional integer 1–30000 pixels",
           "max_width": "optional integer 1–30000 pixels",
+          "media_kind": "image|video",
           "media_type": "optional exact MIME type or unknown",
           "min_height": "optional integer 1–30000 pixels",
           "min_rating": "optional integer 1–5",
           "min_width": "optional integer 1–30000 pixels",
+          "month": "integer 1–12",
           "orientation_state": "known|unknown",
+          "preview": "true includes indexed miniature JPEGs for visible originals",
           "q": "optional bounded search text",
           "review_state": "optional unreviewed|keep|reject",
           "sort": "supported photo sort order",
-          "state": "active|trash; defaults to active"
+          "state": "active|private|trash",
+          "subject_id": "optional subject ID",
+          "year": "integer"
         }
       },
       "response": {
@@ -3807,26 +4287,32 @@
       "path": "/api/v1/library/libraries/{library_id}/assets",
       "method": "GET",
       "summary": "Browse Photo Assets",
-      "description": "Returns a bounded, stable cursor page of image assets in an owned collection.",
+      "description": "Reads a stable cursor page ordered by capture time, including photos and video clips.",
       "category": "library",
       "request": {
         "type": "query",
         "properties": {
+          "album_id": "optional album ID",
           "cursor": "opaque cursor bound to search, sort, lifecycle state, and all filters",
           "favorite": "optional true|false",
           "format": "optional exact format token or unknown",
           "limit": "integer, maximum 200",
           "max_height": "optional integer 1–30000 pixels",
           "max_width": "optional integer 1–30000 pixels",
+          "media_kind": "image|video",
           "media_type": "optional exact MIME type or unknown",
           "min_height": "optional integer 1–30000 pixels",
           "min_rating": "optional integer 1–5",
           "min_width": "optional integer 1–30000 pixels",
+          "month": "integer 1–12",
           "orientation_state": "known|unknown",
+          "preview": "true includes indexed miniature JPEGs for visible originals",
           "q": "optional bounded search text",
           "review_state": "optional unreviewed|keep|reject",
           "sort": "newest|oldest|largest|smallest|path_asc|path_desc|capture_asc|capture_desc",
-          "state": "active|trash; defaults to active"
+          "state": "active|private|trash",
+          "subject_id": "optional subject ID",
+          "year": "integer"
         }
       },
       "response": {
@@ -4040,14 +4526,16 @@
       "path": "/api/v1/library/libraries/{library_id}/data-import-preview",
       "method": "POST",
       "summary": "Preview Photo Data Import",
-      "description": "Read-only, owner-scoped comparison of up to 200 package SHA-256 identities with a destination collection. The client reports whether each local original was verified; the API does not inspect host files. Results are best-effort observations and do not apply assets or relationships.",
+      "description": "Read-only, owner-scoped comparison of up to 200 package SHA-256 identities and up to 200 package-v2 relationships with a destination collection. The client reports whether each local original was verified; the API does not inspect host files. Results are best-effort observations and do not apply assets or relationships.",
       "category": "library",
       "request": {
         "type": "object",
         "properties": {
           "authored_values": "array of up to 200 source review or explicit category-override values; notes are compared in memory and are not stored",
           "configuration": "optional format-1 portable collection configuration, validated by the same normalizer used by apply",
+          "folder_mappings": "optional array of up to 500 source_folder_label and destination_folder_id pairs",
           "items": "array of up to 200 {asset_key: sha256:<digest>, sha256: lowercase digest, size_bytes: positive, local_status: verified|missing|unavailable|size_conflict|digest_conflict|duplicate reported by client}",
+          "records": "optional array of package-v2 {record_sequence, asset_key, kind, payload} envelopes. The same decoder checks each relationship during preview and apply",
           "references": "array of up to 200 {record_sequence, asset_key, record_kind, reference_kind: folder|tag|album|subject|category, label, optional subject_kind, source_archived}; references are client-extracted from validated portable records"
         }
       },
@@ -4060,7 +4548,8 @@
           "destination_observation": "best_effort_during_preview",
           "items": "asset identity outcomes",
           "local_verification": "client_reported",
-          "references": "resolved, missing_reference, unsupported_reference, or destination_conflict label outcomes"
+          "references": "resolved, missing_reference, unsupported_reference, or destination_conflict label outcomes",
+          "relationships": "one outcome per input record in order, with failure codes, reference and conflict choices when applicable"
         }
       },
       "errors": [
@@ -4407,7 +4896,7 @@
       "request": {
         "type": "object",
         "properties": {
-          "items": "array<asset sequence, sha256:<digest>, digest, size up to 64 MiB, and format>, 1–200",
+          "items": "array<asset sequence, sha256:<digest>, digest, size up to 64 MiB, format, optional private flag>, 1–200. Private can only increase the restriction on matching originals",
           "lease_token": "current package-import lease",
           "package_fingerprint": "run-bound SHA-256"
         }
@@ -5105,20 +5594,23 @@
       "path": "/api/v1/library/libraries/{library_id}/import",
       "method": "POST",
       "summary": "Import a Photo",
-      "description": "Accepts one decoder-verified JPEG, PNG, GIF, WebP, AVIF, HEIC, TIFF, or BMP image, enforces byte and pixel limits, validates the active folder-import or package-import lease and registered digest, deduplicates bytes, and associates it with a normalized folder-relative path.",
+      "description": "Accepts one decoder-verified JPEG, PNG, GIF, WebP, AVIF, HEIC, TIFF, or BMP image or a locally probed video clip, enforces byte and pixel limits, validates the active folder-import or package-import lease and registered digest, deduplicates bytes, and associates it with a normalized folder-relative path.",
       "category": "library",
       "request": {
         "type": "multipart/form-data",
         "properties": {
+          "album": "optional album title",
           "asset_key": "sha256:<digest>",
           "asset_sequence": "registered package manifest sequence",
+          "capture_time_utc": "optional RFC3339 capture date",
           "data_import_run_id": "optional package-import run UUID",
-          "file": "image bytes, max 64 MiB",
+          "file": "media bytes, max 64 MiB",
           "import_run_id": "optional folder-import run UUID",
           "lease_token": "required with either run ID",
           "package_fingerprint": "package-import run fingerprint",
           "relative_path": "normalized source-folder path; package run derives photos/<digest>.<extension>",
-          "source_folder_id": "string for folder import; package run uses its stored destination folder"
+          "source_folder_id": "string for folder import; package run uses its stored destination folder",
+          "source_modified_at": "RFC3339 date"
         }
       },
       "response": {
@@ -5170,7 +5662,7 @@
       "path": "/api/v1/library/libraries/{library_id}/assets/{asset_id}",
       "method": "GET",
       "summary": "Read Photo Asset Bytes",
-      "description": "Streams an image blob only after checking the owner against the asset's collection.",
+      "description": "Streams a verified original with range support. Guests receive a rendered JPEG without identifying metadata.",
       "category": "library",
       "response": {
         "type": "binary",
@@ -5249,7 +5741,7 @@
       "path": "/api/v1/library/libraries/{library_id}/assets/{asset_id}/thumbnail",
       "method": "GET",
       "summary": "Read Photo Thumbnail",
-      "description": "Returns a cached, versioned JPEG derivative no larger than 320x320 and 1 MiB, or HTTP 202 with Retry-After while a durable background index run prepares it. The original photo bytes remain available from the asset content route.",
+      "description": "Returns a cached JPEG preview up to 320 pixels on each side, rendering it from the original on the first request.",
       "category": "library",
       "response": {
         "type": "binary",
@@ -5259,11 +5751,6 @@
         }
       },
       "errors": [
-        {
-          "status": 202,
-          "code": "pending",
-          "description": "A durable thumbnail run is preparing this preview"
-        },
         {
           "status": 404,
           "code": "not_found",
@@ -5278,279 +5765,6 @@
       "rest_exception": {
         "reason": "browser_surface",
         "note": "Thumbnail reads are owner-checked before cache access; cache data is regenerable and stored in the cache placement.",
-        "proto_payloads": {
-          "request": {
-            "transport": "json",
-            "conformance": "external_shape"
-          },
-          "response": {
-            "transport": "json",
-            "conformance": "external_shape"
-          },
-          "error": {
-            "transport": "json",
-            "conformance": "external_shape"
-          }
-        }
-      }
-    },
-    {
-      "id": "photo_thumbnail_index_start",
-      "path": "/api/v1/library/libraries/{library_id}/thumbnail-index",
-      "method": "POST",
-      "summary": "Start Thumbnail Indexing",
-      "description": "Creates or returns the active owner-scoped run for the library; only the opaque run ID crosses into the existing durable jobs manager.",
-      "category": "library",
-      "response": {
-        "type": "object",
-        "properties": {
-          "run": "PhotoThumbnailIndexRun"
-        }
-      },
-      "rest_exception": {
-        "reason": "browser_surface",
-        "note": "Requires the authenticated library owner and write capability.",
-        "proto_payloads": {
-          "request": {
-            "transport": "json",
-            "conformance": "external_shape"
-          },
-          "response": {
-            "transport": "json",
-            "conformance": "external_shape"
-          },
-          "error": {
-            "transport": "json",
-            "conformance": "external_shape"
-          }
-        }
-      }
-    },
-    {
-      "id": "photo_thumbnail_index_list",
-      "path": "/api/v1/library/libraries/{library_id}/thumbnail-index",
-      "method": "GET",
-      "summary": "List Thumbnail Index Runs",
-      "description": "Returns owner-scoped cursor pages of durable run summaries and item counts.",
-      "category": "library",
-      "request": {
-        "type": "query",
-        "properties": {
-          "cursor": "opaque cursor",
-          "limit": "integer, maximum 200"
-        }
-      },
-      "response": {
-        "type": "object",
-        "properties": {
-          "next_cursor": "string",
-          "runs": "array<PhotoThumbnailIndexRun>"
-        }
-      },
-      "rest_exception": {
-        "reason": "browser_surface",
-        "note": "Reads are limited to the authenticated owner.",
-        "proto_payloads": {
-          "request": {
-            "transport": "json",
-            "conformance": "external_shape"
-          },
-          "response": {
-            "transport": "json",
-            "conformance": "external_shape"
-          },
-          "error": {
-            "transport": "json",
-            "conformance": "external_shape"
-          }
-        }
-      }
-    },
-    {
-      "id": "photo_thumbnail_index_get",
-      "path": "/api/v1/library/libraries/{library_id}/thumbnail-index/{run_id}",
-      "method": "GET",
-      "summary": "Inspect Thumbnail Index Run",
-      "description": "Returns an owner-scoped summary with pending, processing, ready, failed, and cancelled counts.",
-      "category": "library",
-      "response": {
-        "type": "object",
-        "properties": {
-          "run": "PhotoThumbnailIndexRun"
-        }
-      },
-      "rest_exception": {
-        "reason": "browser_surface",
-        "note": "Reads are limited to the authenticated owner.",
-        "proto_payloads": {
-          "request": {
-            "transport": "json",
-            "conformance": "external_shape"
-          },
-          "response": {
-            "transport": "json",
-            "conformance": "external_shape"
-          },
-          "error": {
-            "transport": "json",
-            "conformance": "external_shape"
-          }
-        }
-      }
-    },
-    {
-      "id": "photo_thumbnail_index_items",
-      "path": "/api/v1/library/libraries/{library_id}/thumbnail-index/{run_id}/items",
-      "method": "GET",
-      "summary": "Page Thumbnail Index Items",
-      "description": "Returns bounded asset IDs, states, and stable failure codes for an owned run.",
-      "category": "library",
-      "request": {
-        "type": "query",
-        "properties": {
-          "cursor": "opaque cursor",
-          "limit": "integer, maximum 200",
-          "state": "optional pending|processing|ready|failed|cancelled"
-        }
-      },
-      "response": {
-        "type": "object",
-        "properties": {
-          "items": "array<PhotoThumbnailIndexItem>",
-          "next_cursor": "string"
-        }
-      },
-      "rest_exception": {
-        "reason": "browser_surface",
-        "note": "Reads are limited to the authenticated owner.",
-        "proto_payloads": {
-          "request": {
-            "transport": "json",
-            "conformance": "external_shape"
-          },
-          "response": {
-            "transport": "json",
-            "conformance": "external_shape"
-          },
-          "error": {
-            "transport": "json",
-            "conformance": "external_shape"
-          }
-        }
-      }
-    },
-    {
-      "id": "photo_thumbnail_index_retry",
-      "path": "/api/v1/library/libraries/{library_id}/thumbnail-index/{run_id}/retry",
-      "method": "POST",
-      "summary": "Retry Failed Thumbnail Items",
-      "description": "Returns failed thumbnails to pending while preserving the original run and its audit history.",
-      "category": "library",
-      "response": {
-        "type": "object",
-        "properties": {
-          "run": "PhotoThumbnailIndexRun"
-        }
-      },
-      "rest_exception": {
-        "reason": "browser_surface",
-        "note": "Requires the authenticated owner and write capability.",
-        "proto_payloads": {
-          "request": {
-            "transport": "json",
-            "conformance": "external_shape"
-          },
-          "response": {
-            "transport": "json",
-            "conformance": "external_shape"
-          },
-          "error": {
-            "transport": "json",
-            "conformance": "external_shape"
-          }
-        }
-      }
-    },
-    {
-      "id": "photo_thumbnail_index_pause",
-      "path": "/api/v1/library/libraries/{library_id}/thumbnail-index/{run_id}/pause",
-      "method": "POST",
-      "summary": "Pause Thumbnail Index Run",
-      "description": "Stops new item claims, cancels the current jobs-manager execution, and preserves pending items and the run ID for later resume.",
-      "category": "library",
-      "response": {
-        "type": "object",
-        "properties": {
-          "run": "PhotoThumbnailIndexRun"
-        }
-      },
-      "rest_exception": {
-        "reason": "browser_surface",
-        "note": "Requires the authenticated owner and write capability.",
-        "proto_payloads": {
-          "request": {
-            "transport": "json",
-            "conformance": "external_shape"
-          },
-          "response": {
-            "transport": "json",
-            "conformance": "external_shape"
-          },
-          "error": {
-            "transport": "json",
-            "conformance": "external_shape"
-          }
-        }
-      }
-    },
-    {
-      "id": "photo_thumbnail_index_resume",
-      "path": "/api/v1/library/libraries/{library_id}/thumbnail-index/{run_id}/resume",
-      "method": "POST",
-      "summary": "Resume Thumbnail Index Run",
-      "description": "Reclaims expired item leases and submits a new idempotent job attempt against the same durable pending items.",
-      "category": "library",
-      "response": {
-        "type": "object",
-        "properties": {
-          "run": "PhotoThumbnailIndexRun"
-        }
-      },
-      "rest_exception": {
-        "reason": "browser_surface",
-        "note": "Requires the authenticated owner and write capability.",
-        "proto_payloads": {
-          "request": {
-            "transport": "json",
-            "conformance": "external_shape"
-          },
-          "response": {
-            "transport": "json",
-            "conformance": "external_shape"
-          },
-          "error": {
-            "transport": "json",
-            "conformance": "external_shape"
-          }
-        }
-      }
-    },
-    {
-      "id": "photo_thumbnail_index_cancel",
-      "path": "/api/v1/library/libraries/{library_id}/thumbnail-index/{run_id}/cancel",
-      "method": "POST",
-      "summary": "Cancel Thumbnail Index Run",
-      "description": "Stops future item claims and records cancellation in durable item state.",
-      "category": "library",
-      "response": {
-        "type": "object",
-        "properties": {
-          "run": "PhotoThumbnailIndexRun"
-        }
-      },
-      "rest_exception": {
-        "reason": "browser_surface",
-        "note": "Requires the authenticated owner and write capability.",
         "proto_payloads": {
           "request": {
             "transport": "json",
@@ -6757,21 +6971,27 @@
       "request": {
         "type": "query",
         "properties": {
+          "album_id": "optional album ID",
           "cursor": "opaque cursor bound to all filters",
           "favorite": "optional true|false",
           "format": "optional exact format token or unknown",
           "limit": "integer, maximum 200",
           "max_height": "optional integer 1–30000 pixels",
           "max_width": "optional integer 1–30000 pixels",
+          "media_kind": "image|video",
           "media_type": "optional exact MIME type or unknown",
           "min_height": "optional integer 1–30000 pixels",
           "min_rating": "optional integer 1–5",
           "min_width": "optional integer 1–30000 pixels",
+          "month": "integer 1–12",
           "orientation_state": "known|unknown",
+          "preview": "true includes indexed miniature JPEGs for visible originals",
           "review_state": "optional unreviewed|keep|reject",
           "search": "optional path, metadata, tag, category, or subject text",
           "sort": "newest|oldest|largest|smallest|path_asc|path_desc|capture_asc|capture_desc",
-          "state": "active|trash; defaults to active"
+          "state": "active|private|trash",
+          "subject_id": "optional subject ID",
+          "year": "integer"
         }
       },
       "response": {
@@ -8179,6 +8399,84 @@
       }
     },
     {
+      "id": "model_evidence",
+      "path": "/api/v1/evidence/{operation}",
+      "method": "GET",
+      "summary": "Explain the next model choice",
+      "description": "Uses the same operation and hardware fit as the selector, with measured waits and blind picks.",
+      "category": "models",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "The Studio card displays the selector evidence.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "blind_pick",
+      "path": "/api/v1/evidence/pick",
+      "method": "POST",
+      "summary": "Record a preferred result",
+      "description": "Saves a selected take or a blind comparison of two released local results made from the same input and seed.",
+      "category": "models",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "The Toolkit compares two job identifiers without sending pictures.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "schedule_job",
+      "path": "/api/v1/jobs/{id}/schedule",
+      "method": "POST",
+      "summary": "Pause, defer until tonight or resume work",
+      "description": "Acts on an owned job in the durable queue.",
+      "category": "jobs",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Activity controls the start of one pending job.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
       "id": "ops_video_generate",
       "path": "/api/v1/video/generate",
       "method": "POST",
@@ -8194,7 +8492,7 @@
             "conformance": "transport_only"
           },
           "response": {
-            "proto_full_name": "vrooli.image_tools.v1.ops.RunOpResponse",
+            "proto_full_name": "vrooli.image_tools.v1.shared.RunOpResponse",
             "transport": "json",
             "conformance": "protojson"
           },
@@ -8222,7 +8520,7 @@
             "conformance": "transport_only"
           },
           "response": {
-            "proto_full_name": "vrooli.image_tools.v1.ops.RunOpResponse",
+            "proto_full_name": "vrooli.image_tools.v1.shared.RunOpResponse",
             "transport": "json",
             "conformance": "protojson"
           },
@@ -8250,7 +8548,7 @@
             "conformance": "transport_only"
           },
           "response": {
-            "proto_full_name": "vrooli.image_tools.v1.ops.RunOpResponse",
+            "proto_full_name": "vrooli.image_tools.v1.shared.RunOpResponse",
             "transport": "json",
             "conformance": "protojson"
           },
@@ -8278,7 +8576,7 @@
             "conformance": "transport_only"
           },
           "response": {
-            "proto_full_name": "vrooli.image_tools.v1.ops.RunOpResponse",
+            "proto_full_name": "vrooli.image_tools.v1.shared.RunOpResponse",
             "transport": "json",
             "conformance": "protojson"
           },
@@ -8306,7 +8604,7 @@
             "conformance": "transport_only"
           },
           "response": {
-            "proto_full_name": "vrooli.image_tools.v1.ops.RunOpResponse",
+            "proto_full_name": "vrooli.image_tools.v1.shared.RunOpResponse",
             "transport": "json",
             "conformance": "protojson"
           },
@@ -8334,7 +8632,7 @@
             "conformance": "transport_only"
           },
           "response": {
-            "proto_full_name": "vrooli.image_tools.v1.ops.RunOpResponse",
+            "proto_full_name": "vrooli.image_tools.v1.shared.RunOpResponse",
             "transport": "json",
             "conformance": "protojson"
           },
@@ -8362,7 +8660,7 @@
             "conformance": "transport_only"
           },
           "response": {
-            "proto_full_name": "vrooli.image_tools.v1.ops.RunOpResponse",
+            "proto_full_name": "vrooli.image_tools.v1.shared.RunOpResponse",
             "transport": "json",
             "conformance": "protojson"
           },
@@ -8390,7 +8688,7 @@
             "conformance": "transport_only"
           },
           "response": {
-            "proto_full_name": "vrooli.image_tools.v1.ops.RunOpResponse",
+            "proto_full_name": "vrooli.image_tools.v1.shared.RunOpResponse",
             "transport": "json",
             "conformance": "protojson"
           },
@@ -8418,7 +8716,7 @@
             "conformance": "transport_only"
           },
           "response": {
-            "proto_full_name": "vrooli.image_tools.v1.ops.RunOpResponse",
+            "proto_full_name": "vrooli.image_tools.v1.shared.RunOpResponse",
             "transport": "json",
             "conformance": "protojson"
           },
@@ -8446,7 +8744,7 @@
             "conformance": "transport_only"
           },
           "response": {
-            "proto_full_name": "vrooli.image_tools.v1.ops.RunOpResponse",
+            "proto_full_name": "vrooli.image_tools.v1.shared.RunOpResponse",
             "transport": "json",
             "conformance": "protojson"
           },
@@ -8474,7 +8772,7 @@
             "conformance": "transport_only"
           },
           "response": {
-            "proto_full_name": "vrooli.image_tools.v1.ops.RunOpResponse",
+            "proto_full_name": "vrooli.image_tools.v1.shared.RunOpResponse",
             "transport": "json",
             "conformance": "protojson"
           },
@@ -8502,7 +8800,7 @@
             "conformance": "transport_only"
           },
           "response": {
-            "proto_full_name": "vrooli.image_tools.v1.ops.RunOpResponse",
+            "proto_full_name": "vrooli.image_tools.v1.shared.RunOpResponse",
             "transport": "json",
             "conformance": "protojson"
           },
@@ -8530,7 +8828,7 @@
             "conformance": "transport_only"
           },
           "response": {
-            "proto_full_name": "vrooli.image_tools.v1.ops.RunOpResponse",
+            "proto_full_name": "vrooli.image_tools.v1.shared.RunOpResponse",
             "transport": "json",
             "conformance": "protojson"
           },
@@ -8558,7 +8856,7 @@
             "conformance": "transport_only"
           },
           "response": {
-            "proto_full_name": "vrooli.image_tools.v1.ops.RunOpResponse",
+            "proto_full_name": "vrooli.image_tools.v1.shared.RunOpResponse",
             "transport": "json",
             "conformance": "protojson"
           },
@@ -8687,7 +8985,7 @@
             "conformance": "transport_only"
           },
           "response": {
-            "proto_full_name": "vrooli.image_tools.v1.ops.RunOpResponse",
+            "proto_full_name": "vrooli.image_tools.v1.shared.RunOpResponse",
             "transport": "json",
             "conformance": "protojson"
           },
@@ -8767,7 +9065,7 @@
             "conformance": "transport_only"
           },
           "response": {
-            "proto_full_name": "vrooli.image_tools.v1.ops.RunOpResponse",
+            "proto_full_name": "vrooli.image_tools.v1.shared.RunOpResponse",
             "transport": "json",
             "conformance": "protojson"
           },
@@ -9017,11 +9315,245 @@
       }
     },
     {
+      "id": "safety_rules",
+      "path": "/api/v1/safety/rules",
+      "method": "GET",
+      "summary": "List the installed rules",
+      "description": "The Rules page lists decision facts, rows, duties and who can answer questions.",
+      "category": "safety",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "The Rules page lists decision facts, rows, duties and who can answer questions.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "safety_decide",
+      "path": "/api/v1/safety/decide",
+      "method": "POST",
+      "summary": "Explore a hypothetical decision",
+      "description": "The Rules page tests a facts object without authorizing jobs or files.",
+      "category": "safety",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "The Rules page tests a facts object without authorizing jobs or files.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "safety_settings",
+      "path": "/api/v1/safety/settings",
+      "method": "GET",
+      "summary": "Read permission settings",
+      "description": "Settings displays the owner and app profiles and the spending limit.",
+      "category": "safety",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Settings displays the owner and app profiles and the spending limit.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "safety_change_settings",
+      "path": "/api/v1/safety/settings",
+      "method": "PUT",
+      "summary": "Change permission settings",
+      "description": "The owner can adjust profiles and spending in Settings.",
+      "category": "safety",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "The owner can adjust profiles and spending in Settings.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "safety_agreements",
+      "path": "/api/v1/safety/agreements",
+      "method": "GET",
+      "summary": "Read agreements",
+      "description": "Photo details lists current agreements by named person for the asset_id query parameter.",
+      "category": "safety",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Photo details lists current agreements by named person for the asset_id query parameter.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "safety_agree",
+      "path": "/api/v1/safety/agreements",
+      "method": "POST",
+      "summary": "Record an agreement",
+      "description": "The owner confirms one scope for one named person in a photo.",
+      "category": "safety",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "The owner confirms one scope for one named person in a photo.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "safety_revoke",
+      "path": "/api/v1/safety/agreements",
+      "method": "DELETE",
+      "summary": "Remove an agreement",
+      "description": "The owner can withdraw one agreement in photo details.",
+      "category": "safety",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "The owner can withdraw one agreement in photo details.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "safety_send_check",
+      "path": "/api/v1/safety/send/check",
+      "method": "POST",
+      "summary": "Check a retained picture",
+      "description": "Send out displays the decision for the stored observations, rights and requested use.",
+      "category": "safety",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Send out displays the decision for the stored observations, rights and requested use.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "safety_send",
+      "path": "/api/v1/safety/send",
+      "method": "POST",
+      "summary": "Send a picture",
+      "description": "Send out rechecks permission before downloading a clean PNG, JPEG or WebP with any required AI mark.",
+      "category": "safety",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Send out rechecks permission before downloading a clean PNG, JPEG or WebP with any required AI mark.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "binary",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
       "id": "safety_get_policy",
       "path": "/vrooli.image_tools.v1.safety.SafetyService/GetPolicy",
       "method": "POST",
       "summary": "Get the resolved Responsible-Use deployment policy",
-      "description": "Returns the resolved Responsible-Use policy for the running deployment tier (local = unrestricted; public = consent-gated + NSFW auto-scan + provenance + rate-limit), plus the per-operation consent-weight table. Pure discovery; enforcement happens server-side on the AI submit edge.",
+      "description": "Returns deployment settings and confirmation weights for existing Connect clients. Use the rules endpoint to inspect the full decision.",
       "category": "safety",
       "response": {
         "type": "object",
@@ -9151,7 +9683,7 @@
       "path": "/api/v1/safety/quarantine/{id}",
       "method": "GET",
       "summary": "Fetch one quarantined refusal for admin review",
-      "description": "Streams the retained bytes of a pending quarantine entry. The ordinary /api/v1/blobs/ route refuses the quarantine namespace. Local deployments are ungated; a public deployment requires the admin token. Add ?download=1 for an attachment.",
+      "description": "Streams the retained bytes of a pending quarantine entry. The ordinary /api/v1/blobs/ route refuses the quarantine namespace. The owner can view a retained case. Shared installs also require the admin token. Add ?download=1 for an attachment.",
       "category": "safety",
       "response": {
         "type": "binary"
@@ -9292,6 +9824,320 @@
             "proto_full_name": "vrooli.image_tools.v1.shared.ErrorEnvelope",
             "transport": "json",
             "conformance": "protojson"
+          }
+        }
+      }
+    },
+    {
+      "id": "steps_list",
+      "path": "/api/v1/steps",
+      "method": "GET",
+      "summary": "Find pictures, drafts and saved tools",
+      "description": "Find pictures, drafts and saved tools.",
+      "category": "steps",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Studio revisions describe an ordered, manifest-defined graph of typed tool settings.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "steps_batch",
+      "path": "/api/v1/steps/batch",
+      "method": "POST",
+      "summary": "Apply a batch to one selected photo",
+      "description": "Apply a batch to one selected photo.",
+      "category": "steps",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Studio revisions describe an ordered, manifest-defined graph of typed tool settings.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "steps_create",
+      "path": "/api/v1/steps",
+      "method": "POST",
+      "summary": "Start a picture or save a tool",
+      "description": "Start a picture or save a tool.",
+      "category": "steps",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Studio revisions describe an ordered, manifest-defined graph of typed tool settings.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "steps_asset",
+      "path": "/api/v1/steps/assets",
+      "method": "POST",
+      "summary": "Attach an image, clip or mask",
+      "description": "Attach an image, clip or mask.",
+      "category": "steps",
+      "rest_exception": {
+        "reason": "multipart_upload",
+        "note": "Binary image, clip or mask transfer.",
+        "proto_payloads": {
+          "request": {
+            "transport": "multipart/form-data",
+            "conformance": "transport_only"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "proto_full_name": "vrooli.image_tools.v1.shared.ErrorEnvelope",
+            "transport": "json",
+            "conformance": "protojson"
+          }
+        }
+      }
+    },
+    {
+      "id": "steps_preview",
+      "path": "/api/v1/steps/preview",
+      "method": "POST",
+      "summary": "Preview an instant edit on the selected picture",
+      "description": "Preview an instant edit on the selected picture.",
+      "category": "steps",
+      "rest_exception": {
+        "reason": "ops_probe",
+        "note": "Binary image, clip or mask transfer.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "error": {
+            "proto_full_name": "vrooli.image_tools.v1.shared.ErrorEnvelope",
+            "transport": "json",
+            "conformance": "protojson"
+          }
+        }
+      }
+    },
+    {
+      "id": "steps_keep",
+      "path": "/api/v1/steps/keep",
+      "method": "POST",
+      "summary": "Keep a result beyond cache expiry",
+      "description": "Keep a result beyond cache expiry.",
+      "category": "steps",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Studio revisions describe an ordered, manifest-defined graph of typed tool settings.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "steps_read",
+      "path": "/api/v1/steps/{id}",
+      "method": "GET",
+      "summary": "Read a picture, its versions and its results",
+      "description": "Read a picture, its versions and its results.",
+      "category": "steps",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Studio revisions describe an ordered, manifest-defined graph of typed tool settings.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "steps_edit",
+      "path": "/api/v1/steps/{id}",
+      "method": "PUT",
+      "summary": "Add an immutable revision",
+      "description": "Add an immutable revision.",
+      "category": "steps",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Studio revisions describe an ordered, manifest-defined graph of typed tool settings.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "steps_restore",
+      "path": "/api/v1/steps/{id}/restore",
+      "method": "POST",
+      "summary": "Select an earlier revision",
+      "description": "Select an earlier revision.",
+      "category": "steps",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Studio revisions describe an ordered, manifest-defined graph of typed tool settings.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "steps_render",
+      "path": "/api/v1/steps/{id}/render",
+      "method": "POST",
+      "summary": "Play a saved revision",
+      "description": "Play a saved revision.",
+      "category": "steps",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Studio revisions describe an ordered, manifest-defined graph of typed tool settings.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "license_status",
+      "path": "/api/v1/license",
+      "method": "GET",
+      "summary": "Read desktop license status",
+      "description": "Report eligibility on this release without exposing the receipt.",
+      "category": "license",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Desktop Settings reads local eligibility for the packaged release.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "license_import",
+      "path": "/api/v1/license",
+      "method": "POST",
+      "summary": "Import a signed household license",
+      "description": "Check the shop's signed file offline and keep it in private application state.",
+      "category": "license",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Desktop Settings imports the signed file from the owner's computer.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
           }
         }
       }

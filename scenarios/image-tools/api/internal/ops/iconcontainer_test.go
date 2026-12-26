@@ -7,7 +7,7 @@ import (
 
 func TestIconContainerICO(t *testing.T) {
 	sizes := []int{16, 32, 48, 256}
-	res, err := IconContainer(RunInput{Bytes: []byte(rasterizeFixtureSVG), Params: &Params{ContainerFormat: FormatICO, Sizes: sizes}})
+	res, err := IconContainer(RunInput{Bytes: []byte(rasterizeFixtureSVG), Params: &Settings{Format: FormatICO, Sizes: sizes}})
 	if err != nil {
 		t.Fatalf("icon_container ico: %v", err)
 	}
@@ -43,7 +43,7 @@ func TestIconContainerICO(t *testing.T) {
 
 func TestIconContainerICNS(t *testing.T) {
 	sizes := []int{32, 64, 128, 256, 512, 1024}
-	res, err := IconContainer(RunInput{Bytes: []byte(rasterizeFixtureSVG), Params: &Params{ContainerFormat: FormatICNS, Sizes: sizes}})
+	res, err := IconContainer(RunInput{Bytes: []byte(rasterizeFixtureSVG), Params: &Settings{Format: FormatICNS, Sizes: sizes}})
 	if err != nil {
 		t.Fatalf("icon_container icns: %v", err)
 	}
@@ -84,7 +84,7 @@ func TestIconContainerICNS(t *testing.T) {
 }
 
 func TestIconContainerRejectsUnknownFormat(t *testing.T) {
-	if _, err := IconContainer(RunInput{Bytes: []byte(rasterizeFixtureSVG), Params: &Params{ContainerFormat: "bmp", Sizes: []int{16}}}); err == nil {
+	if _, err := IconContainer(RunInput{Bytes: []byte(rasterizeFixtureSVG), Params: &Settings{Format: "bmp", Sizes: []int{16}}}); err == nil {
 		t.Fatal("expected an unknown-format error")
 	}
 }

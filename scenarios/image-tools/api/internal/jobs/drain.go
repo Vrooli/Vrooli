@@ -34,10 +34,10 @@ func (m *Manager) entryResumable(entry *jobEntry) bool {
 	return entry.runner == nil && !entry.job.TestMode && m.canResume(entry.job.Operation)
 }
 
-// entryRestartable reports whether the entry may be stopped mid-run and started
-// again with no loss. The caller holds entry.mu.
-func (m *Manager) entryRestartable(entry *jobEntry) bool {
-	return m.entryResumable(entry) && m.canRestart(entry.job.Operation)
+// canPauseActive matches the restart contract. Inline closures only
+// exist in this process and cannot return to the queue.
+func (m *Manager) canPauseActive(entry *jobEntry) bool {
+	return entry.runner == nil && entry.job.State.CanTransition(StateQueued) && m.recoverable(entry.job)
 }
 
 // Quiesce stops the scheduler from starting work and puts every resumable job
@@ -53,9 +53,7 @@ func (m *Manager) Quiesce(context.Context) error {
 	var cancels []context.CancelFunc
 	for _, entry := range m.entries {
 		entry.mu.Lock()
-		pausable := (entry.job.State == StateAdmitting && m.entryResumable(entry)) ||
-			(entry.job.State == StateRunning && m.entryRestartable(entry))
-		if pausable && entry.cancel != nil && entry.move == nil && !entry.pause {
+		if m.canPauseActive(entry) && entry.cancel != nil && entry.move == nil && !entry.pause {
 			entry.pause = true
 			cancels = append(cancels, entry.cancel)
 		}
@@ -73,34 +71,6 @@ func (m *Manager) Resume(context.Context) error {
 	m.draining.Store(false)
 	m.signal()
 	return nil
-}
-
-// pauseForDrain puts an admitting job whose admission was cancelled for the
-// drain back on the queue. It reports false when the job is no longer
-// admitting (it was canceled meanwhile) or the new state cannot be recorded.
-func (m *Manager) pauseForDrain(entry *jobEntry) bool {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	entry.mu.Lock()
-	defer entry.mu.Unlock()
-	entry.pause = false
-	if entry.job.State != StateAdmitting && entry.job.State != StateRunning {
-		return false
-	}
-	previous := entry.job
-	if err := entry.job.transition(StateQueued, m.clock.Now(), "paused for a restart; it resumes automatically afterwards"); err != nil {
-		return false
-	}
-	entry.job.Progress, entry.job.StartedAt = 0, nil
-	if err := m.persistLocked(entry); err != nil {
-		entry.job = previous
-		return false
-	}
-	entry.cancel = nil
-	entry.retryAt = time.Time{}
-	entry.capacityRefusals = 0
-	m.pending = append(m.pending, entry)
-	return true
 }
 
 // Active lists the jobs that hold the drain, longest running first. A job that

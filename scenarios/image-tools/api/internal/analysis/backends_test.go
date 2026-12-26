@@ -27,7 +27,6 @@ func TestRegisterBackendProviders_PromotesStructuredBackendFamilies(t *testing.T
 	report := reg.DoctorForModels(context.Background(), []models.Model{
 		{ID: "laplacian-blur", Backend: models.BackendComputed, Enabled: true, Operations: []string{OpQuality}},
 		{ID: "goimagehash", Backend: models.BackendLibraryGo, Enabled: true, Operations: []string{OpDuplicate}},
-		{ID: "gozxing", Backend: models.BackendLibraryGo, Enabled: true, Operations: []string{"qr_barcode_read"}},
 		{ID: "tesseract", Backend: "tesseract", Enabled: true, Operations: []string{OpOCR}},
 	})
 	for _, name := range []string{models.BackendComputed, models.BackendLibraryGo} {
@@ -88,10 +87,10 @@ func TestTesseractProvider_AvailabilityAndExecute(t *testing.T) {
 			if name != "tesseract" {
 				t.Fatalf("program = %q", name)
 			}
-			if len(args) != 4 || args[1] != "stdout" || args[2] != "-l" || args[3] != "eng" {
+			if len(args) != 6 || args[5] != "tessedit_create_tsv=1" || args[1] != "stdout" || args[2] != "-l" || args[3] != "eng" {
 				t.Fatalf("bad tesseract argv: %v", args)
 			}
-			return []byte("hello from OCR\n"), nil
+			return []byte(sampleTSV), nil
 		},
 	}
 	if !provider.Available(context.Background()) {
@@ -117,7 +116,7 @@ func TestTesseractProvider_AvailabilityAndExecute(t *testing.T) {
 	if err := json.Unmarshal(data, &got); err != nil {
 		t.Fatalf("decode output: %v", err)
 	}
-	if got.FullText != "hello from OCR" || got.Language != "eng" {
+	if got.FullText != "hello world" || len(got.Blocks) != 2 || got.Language != "eng" {
 		t.Fatalf("bad OCR payload: %+v", got)
 	}
 }

@@ -5,11 +5,11 @@ import (
 	"fmt"
 
 	"connectrpc.com/connect"
-	"image-tools/cli/internal/cmdmerge"
-
 	"github.com/vrooli/cli-core/cliapp"
 	qualityv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/quality"
 	qualityconnect "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/quality/quality_v1connect"
+
+	"image-tools/cli/internal/cmdmerge"
 )
 
 func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup, error) {
@@ -27,11 +27,11 @@ func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup
 	}
 	report := func(ctx cliapp.RunContext) error {
 		hc, base := cliapp.NewConnectHTTPClient(core)
-		resp, err := qualityconnect.NewQualityServiceClient(hc, base).GetEvaluationReport(context.Background(), connect.NewRequest(&qualityv1.GetEvaluationReportRequest{JobId: ctx.Positional("job_id")}))
+		resp, err := readReport(context.Background(), qualityconnect.NewQualityServiceClient(hc, base), ctx.Positional("job_id"))
 		if err != nil {
 			return err
 		}
-		return cliapp.RenderProtoList(ctx, resp.Msg, cliapp.ListReport{Summary: []string{fmt.Sprintf("Quality report for %s; passed=%t", resp.Msg.JobId, resp.Msg.Passed)}})
+		return cliapp.RenderProtoList(ctx, resp, cliapp.ListReport{Summary: []string{fmt.Sprintf("Quality report for %s; passed=%t", resp.JobId, resp.Passed)}})
 	}
 	group, err := cliapp.LoadFromManifest(manifest, "quality", map[string]func(cliapp.RunContext) error{
 		"QualityService.ListQualityProfiles": profiles,

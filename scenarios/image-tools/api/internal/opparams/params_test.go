@@ -2,6 +2,9 @@ package opparams
 
 import (
 	"encoding/json"
+	"slices"
+	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -108,5 +111,65 @@ func TestDecodeImageToObjectParamsDefault(t *testing.T) {
 	got, err = DecodeImageToObjectParams(map[string]string{"mesh_resolution": "128"})
 	if err != nil || got.MeshResolution == nil || *got.MeshResolution != 128 {
 		t.Fatalf("mesh_resolution = %+v, err = %v, want 128", got.MeshResolution, err)
+	}
+}
+
+func TestPersistedParametersPreserveZeroAndListOrder(t *testing.T) {
+	swap, err := DecodeFaceSwapParams(map[string]string{
+		"all_faces": "false", "color_match": "0", "seed": "0", "prompt": "keep edges",
+		"match": `["skin","hair_colour"]`, "extent": "", "unused": "ignored",
+	})
+	if err != nil || swap.AllFaces == nil || *swap.AllFaces || swap.ColorMatch == nil || *swap.ColorMatch != 0 || swap.Seed == nil || *swap.Seed != 0 || swap.Prompt == nil || *swap.Prompt != "keep edges" || swap.Extent != nil || !slices.Equal(swap.Match, []string{"skin", "hair_colour"}) {
+		t.Fatalf("decode face controls = %#v, %v", swap, err)
+	}
+	pose, err := DecodePoseExtractParams(map[string]string{"box": "[0,0.4,1,0.9]", "max_people": "2", "prepare": "auto"})
+	if err != nil || !slices.Equal(pose.Box, []float64{0, 0.4, 1, 0.9}) || *pose.MaxPeople != 2 || *pose.Prepare != "auto" {
+		t.Fatalf("pose controls = %#v, %v", pose, err)
+	}
+}
+
+func TestPersistedParametersRejectCorruptValuesWithContext(t *testing.T) {
+	for key, raw := range map[string]string{"color_match": "NaN", "face_strength": "+Inf", "all_faces": "maybe", "match": "one", "seed": "1.5"} {
+		if _, err := DecodeFaceSwapParams(map[string]string{key: raw}); err == nil || !strings.Contains(err.Error(), "face_swap: "+key+":") {
+			t.Errorf("wanted field error for %s=%q, got %v", key, raw, err)
+		}
+	}
+	if _, err := DecodeSegmentParams(map[string]string{"segmentation": "{"}); err == nil || !strings.Contains(err.Error(), "segment: segmentation:") {
+		t.Errorf("got %v", err)
+	}
+}
+
+func TestGeneratedParameterViewsRoundTrip(t *testing.T) {
+	assertView(t, DecodeGarmentReplaceParams, map[string]string{"inpaint_feather_px": "2", "inpaint_grow_px": "0"}, `{"inpaint_feather_px":2,"inpaint_grow_px":0}`)
+	assertView(t, DecodeColorTransferParams, map[string]string{"feather_px": "0.75", "flatten": "0", "luminance": "0.7", "strength": "0.5"}, `{"feather_px":0.75,"flatten":0,"luminance":0.7,"strength":0.5}`)
+	assertView(t, DecodePoseChartSplitParams, map[string]string{"grid": "2x2", "gap": "0", "padding": "0.1"}, `{"gap":0,"grid":"2x2","padding":0.1}`)
+	assertView(t, DecodePoseGenerateParams, map[string]string{"pose_cell": "3", "pose_grid": "2x2", "pose_strength": "0.25", "pose_prepare": "auto", "character_strength": "0.6"}, `{"character_strength":0.6,"pose_cell":3,"pose_grid":"2x2","pose_prepare":"auto","pose_strength":0.25}`)
+	assertView(t, DecodeMaskCompositeParams, map[string]string{"feather_px": "0.5", "grow_px": "1"}, `{"feather_px":0.5,"grow_px":1}`)
+	assertView(t, DecodeFaceRestoreParams, map[string]string{"fidelity": "0.6", "score_threshold": "0"}, `{"fidelity":0.6,"score_threshold":0}`)
+	assertView(t, DecodeSceneGeometryParams, map[string]string{"support_roi": `{"x":0.1,"y":0.2,"width":0.4,"height":0.5}`}, `{"support_roi":{"height":0.5,"width":0.4,"x":0.1,"y":0.2}}`)
+}
+
+func assertView[T any](t *testing.T, decode func(map[string]string) (T, error), persisted map[string]string, want string) {
+	t.Helper()
+	view, err := decode(persisted)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(view)
+	if err != nil || string(raw) != want {
+		t.Errorf("%T round trip = %s, %v, want %s", view, raw, err, want)
+	}
+}
+
+func TestRequiredFieldsUseValueAndStopOnError(t *testing.T) {
+	d := decoder{op: "synthetic", values: map[string]string{"count": "7", "points": "[1,2.5]", "bad": "bad", "after": "4"}}
+	var count, after int
+	var points []float64
+	read(&d, "count", &count, strconv.Atoi)
+	read(&d, "points", &points, parseJSON)
+	read(&d, "bad", &after, strconv.Atoi)
+	read(&d, "after", &after, strconv.Atoi)
+	if count != 7 || !slices.Equal(points, []float64{1, 2.5}) || after != 0 || d.err == nil || !strings.Contains(d.err.Error(), "synthetic: bad:") {
+		t.Fatalf("values %d, %v, %d, error %v", count, points, after, d.err)
 	}
 }

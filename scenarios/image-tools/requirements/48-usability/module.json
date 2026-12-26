@@ -1,0 +1,26 @@
+{
+  "_metadata": {
+    "schema_version": "1.0.0",
+    "module": "usability"
+  },
+  "requirements": [
+    {
+      "id": "IMG-P2-007",
+      "prd_ref": "OT-P2-007",
+      "title": "Device and usability acceptance",
+      "description": "Verify the twelve journeys on a real phone and desktop. Observe at least five first-time editors and correct repeated blockers.",
+      "status": "planned",
+      "criticality": "P2",
+      "category": "usability",
+      "validation": [
+        {
+          "type": "manual",
+          "ref": "docs/internal/PROGRESS.md",
+          "phase": "business",
+          "status": "planned",
+          "notes": "Verify the twelve journeys on a real phone and desktop. Observe at least five first-time editors and correct repeated blockers."
+        }
+      ]
+    }
+  ]
+}

@@ -25,7 +25,7 @@ func printPrepRun(in RunInput) (RunResult, error) {
 		return RunResult{}, err
 	}
 	if p == nil {
-		p = &Params{}
+		p = &Settings{}
 	}
 	dpi := p.DPI
 	if dpi == 0 {
@@ -37,7 +37,7 @@ func printPrepRun(in RunInput) (RunResult, error) {
 	if mode == "" {
 		mode = "1bit"
 	}
-	threshold := p.InkThreshold
+	threshold := p.Threshold
 	if threshold == 0 {
 		threshold = 0.5
 	}
@@ -114,9 +114,9 @@ func printPrepRun(in RunInput) (RunResult, error) {
 
 // ValidatePrintPrepParams validates every input-independent print constraint
 // before an operation is admitted as a durable job.
-func ValidatePrintPrepParams(p *Params) error {
+func ValidatePrintPrepParams(p *Settings) error {
 	if p == nil {
-		p = &Params{}
+		p = &Settings{}
 	}
 	if p.WidthIn <= 0 || p.HeightIn <= 0 {
 		return fmt.Errorf("print_prep: width_in and height_in must be greater than zero")
@@ -141,7 +141,7 @@ func ValidatePrintPrepParams(p *Params) error {
 	if mode != "1bit" && mode != "colour" && mode != "color" {
 		return fmt.Errorf("print_prep: ink_mode must be 1bit or colour")
 	}
-	if math.IsNaN(p.InkThreshold) || math.IsInf(p.InkThreshold, 0) || p.InkThreshold < 0 || p.InkThreshold > 1 {
+	if math.IsNaN(p.Threshold) || math.IsInf(p.Threshold, 0) || p.Threshold < 0 || p.Threshold > 1 {
 		return fmt.Errorf("print_prep: threshold must be in 0..1")
 	}
 	return nil

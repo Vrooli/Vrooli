@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/require"
 )
 
 type fakeFaces struct {
@@ -29,7 +31,7 @@ func countOf(n int, err error) FaceCountFunc {
 // provider is asked for consent only when the image shows people. The rest of the
 // table is what the job records as consent_basis.
 func TestLowWeightConsentFollowsThePeopleInTheImage(t *testing.T) {
-	gate := NewGate(TierLocal, nil)
+	gate := NewGate(TierLocal)
 	cases := []struct {
 		name     string
 		tier     string
@@ -46,7 +48,7 @@ func TestLowWeightConsentFollowsThePeopleInTheImage(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got := gate.ConsentForInput(context.Background(), WeightLow, "caption", tc.tier, tc.faces)
+			got := gate.Confirmation(context.Background(), WeightLow, "caption", tc.tier, tc.faces)
 			if got.Required != tc.required || got.Detail != tc.detail {
 				t.Fatalf("required %v detail %q, want %v %q (%+v)", got.Required, got.Detail, tc.required, tc.detail, got)
 			}
@@ -59,11 +61,11 @@ func TestLowWeightConsentFollowsThePeopleInTheImage(t *testing.T) {
 
 func TestLocalRouteDoesNotRunThePeopleCheck(t *testing.T) {
 	counter := &fakeFaces{n: 2}
-	gate := NewGate(TierLocal, nil)
+	gate := NewGate(TierLocal)
 	gate.SetFaceCounter(counter)
 	called := false
 	look := func(ctx context.Context) (int, error) { called = true; return gate.CountFaces(ctx, nil) }
-	gate.ConsentForInput(context.Background(), WeightLow, "caption", "local-cpu", look)
+	gate.Confirmation(context.Background(), WeightLow, "caption", "local-cpu", look)
 	if called || counter.calls != 0 {
 		t.Fatal("a route that stays on this machine must not pay for a face check")
 	}
@@ -71,8 +73,8 @@ func TestLocalRouteDoesNotRunThePeopleCheck(t *testing.T) {
 
 // Faces never loosen identity-altering work, whatever the check finds.
 func TestHighWeightConsentIgnoresThePeopleCheck(t *testing.T) {
-	gate := NewGate(TierLocal, nil)
-	got := gate.ConsentForInput(context.Background(), WeightHigh, "face_swap", "byok-cloud", countOf(0, nil))
+	gate := NewGate(TierLocal)
+	got := gate.Confirmation(context.Background(), WeightHigh, "face_swap", "byok-cloud", countOf(0, nil))
 	if !got.Required || got.Basis != ConsentBasisRoute {
 		t.Fatalf("a high-weight cloud route asks for consent with no face found: %+v", got)
 	}
@@ -81,44 +83,40 @@ func TestHighWeightConsentIgnoresThePeopleCheck(t *testing.T) {
 	}
 }
 
-func TestEvaluateRouteInputRecordsWhyConsentWasOrWasNotNeeded(t *testing.T) {
-	gate := NewGate(TierLocal, nil)
-	ctx := context.Background()
-
-	d := gate.EvaluateRouteInput(ctx, WeightLow, "caption", "byok-cloud", false, countOf(0, nil))
-	if !d.Allowed || d.RecordConsent || d.ConsentBasis != "faces_detected=0" {
-		t.Errorf("no people: allowed with no affirmation, basis recorded: %+v", d)
+func TestRouteConfirmationRecordsItsBasis(t *testing.T) {
+	gate := NewGate(TierLocal)
+	ctx := t.Context()
+	for _, tc := range []struct {
+		route             string
+		count             FaceCountFunc
+		affirmed, allowed bool
+		basis             string
+	}{
+		{"byok-cloud", countOf(0, nil), false, true, "faces_detected=0"},
+		{"byok-cloud", countOf(1, nil), false, false, "faces_detected=1"},
+		{"byok-cloud", countOf(1, nil), true, true, "faces_detected=1"},
+		{"byok-cloud", countOf(0, errors.New("down")), false, false, ConsentDetailDetectorUnavailable},
+		{"local-gpu", nil, false, true, ConsentDetailLocal},
+	} {
+		d := gate.Confirmation(ctx, WeightLow, "caption", tc.route, tc.count).Preview(ctx, tc.affirmed)
+		require.Equal(t, tc.allowed, d.Allowed, tc.basis)
+		require.Equal(t, tc.basis, d.ConsentBasis)
+		if !tc.allowed {
+			require.Contains(t, d.Reason, "people")
+		}
 	}
-	d = gate.EvaluateRouteInput(ctx, WeightLow, "caption", "byok-cloud", false, countOf(1, nil))
-	if d.Allowed || !strings.Contains(d.Reason, "people") || d.ConsentBasis != "faces_detected=1" {
-		t.Errorf("a person without consent is refused: %+v", d)
-	}
-	d = gate.EvaluateRouteInput(ctx, WeightLow, "caption", "byok-cloud", true, countOf(1, nil))
-	if !d.Allowed || !d.RecordConsent {
-		t.Errorf("an affirmed person is admitted and the affirmation is logged: %+v", d)
-	}
-	d = gate.EvaluateRouteInput(ctx, WeightLow, "caption", "byok-cloud", false, countOf(0, errors.New("down")))
-	if d.Allowed || d.ConsentBasis != ConsentDetailDetectorUnavailable {
-		t.Errorf("an unavailable detector fails closed: %+v", d)
-	}
-	d = gate.EvaluateRouteInput(ctx, WeightLow, "caption", "local-gpu", false, nil)
-	if !d.Allowed || d.ConsentBasis != ConsentDetailLocal {
-		t.Errorf("a local run is admitted with its basis recorded: %+v", d)
-	}
-	d = gate.EvaluateRouteInput(ctx, WeightHigh, "face_swap", "byok-cloud", true, nil)
-	if !d.Allowed || d.ConsentBasis != ConsentBasisRoute {
-		t.Errorf("a high-weight route names the rule that asked: %+v", d)
-	}
+	high := gate.Confirmation(ctx, WeightHigh, "face_swap", "byok-cloud", nil).Preview(ctx, true)
+	require.True(t, high.Allowed)
+	require.Equal(t, ConsentBasisRoute, high.ConsentBasis)
 }
 
-// Without a detector "nobody is shown" cannot be established: the request keeps the
-// requirement, and so does a caller that never looked (the plain EvaluateRoute).
+// Without a working detector the requirement stands.
 func TestNoFaceCounterFailsClosed(t *testing.T) {
-	gate := NewGate(TierLocal, nil)
+	gate := NewGate(TierLocal)
 	if _, err := gate.CountFaces(context.Background(), [][]byte{{1}}); !errors.Is(err, ErrNoFaceCounter) {
 		t.Fatalf("CountFaces without a counter = %v, want ErrNoFaceCounter", err)
 	}
-	if d := gate.EvaluateRoute(WeightLow, "caption", "byok-cloud", false); d.Allowed {
+	if d := gate.Confirmation(t.Context(), WeightLow, "caption", "byok-cloud", nil).Preview(t.Context(), false); d.Allowed {
 		t.Errorf("EvaluateRoute never looks at an image, so a cloud route still asks: %+v", d)
 	}
 }
@@ -176,7 +174,7 @@ func TestCommandFaceCounterNamesMissingWeightsAndTimeouts(t *testing.T) {
 }
 
 func TestBundledFaceCounterNeedsItsLocations(t *testing.T) {
-	if _, err := NewBundledFaceCounter(BundledReviewerConfig{}); err == nil {
+	if _, err := NewBundledFaceCounterWithProfile(BundledReviewerConfig{}, DefaultReviewProfile(TierLocal)); err == nil {
 		t.Fatal("a counter without python, sidecar or models root must not build")
 	}
 }

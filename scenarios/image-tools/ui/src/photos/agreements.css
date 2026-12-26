@@ -1,0 +1,7 @@
+.tz-agreement { font-size: .9rem; }
+.tz-agreement summary { padding: 12px 0; cursor: pointer; }
+.tz-agreement > summary { font-weight: 560; }
+.tz-agreement label { display: flex; align-items: center; min-height: 44px; gap: 8px; }
+.tz-agreement input { flex: none; width: 17px; height: 17px; accent-color: var(--ruby); }
+.tz-agreement .line { width: 100%; background: var(--field); }
+.tz-agreement p.soft { padding-block: 6px; }

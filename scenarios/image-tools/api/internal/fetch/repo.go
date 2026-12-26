@@ -2,6 +2,7 @@ package fetch
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"fmt"
 	"io/fs"
@@ -18,13 +19,7 @@ import (
 	"image-tools/internal/modelenv"
 )
 
-// RepoSpec is a HuggingFace-style multi-file model repository — the install shape
-// diffusers models (and many adapters) use (a directory of model_index.json +
-// sharded safetensors across subdirs), which cannot be expressed as a handful of
-// discrete Asset URLs without drifting every upstream revision. The installer
-// fetches the whole snapshot, pinned to an immutable Revision, and integrity is a
-// tree-manifest hash over the fetched files. internal/models re-exports this as
-// RepoSource (its catalog vocabulary) so the seed schema is unchanged.
+// RepoSpec describes one pinned, multi-file Hugging Face repository.
 type RepoSpec struct {
 	// RepoID is the HuggingFace repo (e.g. "Qwen/Qwen-Image-Edit-2509").
 	RepoID string `json:"repo_id"`
@@ -50,11 +45,7 @@ func (r RepoSpec) ValidateSnapshotSize() error {
 	return nil
 }
 
-// RepoFetcher fetches a whole multi-file model repository (a HuggingFace
-// snapshot) at a pinned revision into destDir. It is a seam (like Downloader) so
-// a catalog installer is testable without network/python; the production
-// implementation (HFSnapshotFetcher) shells huggingface_hub.snapshot_download.
-// emit reports byte progress (total may be -1 if unknown).
+// RepoFetcher downloads one pinned snapshot into the staging tree.
 type RepoFetcher interface {
 	Snapshot(ctx context.Context, repo RepoSpec, destDir string, emit func(done, total int64)) error
 }
@@ -63,11 +54,7 @@ type ObservedRepoFetcher interface {
 	SnapshotObserved(ctx context.Context, repo RepoSpec, destDir string, observe func(done, total int64) error) error
 }
 
-// HFSnapshotFetcher is the production RepoFetcher: it fetches a HuggingFace repo
-// snapshot at a pinned revision via huggingface_hub.snapshot_download (the
-// maintained, resumable, LFS-aware fetcher — we do NOT reimplement repo/LFS
-// fetch in Go). huggingface_hub is a governed scenario dependency (see
-// docs/package-governance.md); Python is the same interpreter the sidecar uses.
+// HFSnapshotFetcher runs the scenario's resumable huggingface_hub client.
 type HFSnapshotFetcher struct {
 	// Python is the interpreter to invoke (defaults to "python3").
 	Python string
@@ -76,52 +63,19 @@ type HFSnapshotFetcher struct {
 	Env []string
 }
 
-// snapshotScript downloads repo@revision into dest using snapshot_download. It is
-// kept tiny and argument-free (all inputs via argv) so there is no shell-quoting
-// surface. local_dir gives a real file tree (not a symlinked cache) under dest.
+// A model goes in a local staging tree. A companion uses the layout that
+// from_pretrained resolves by repo id in the managed Hub cache.
 const snapshotScript = `import sys
 from huggingface_hub import snapshot_download
-repo, revision, dest = sys.argv[1], sys.argv[2], sys.argv[3]
-allow = sys.argv[4:] or None
-snapshot_download(repo_id=repo, revision=revision, local_dir=dest, allow_patterns=allow)
+repo, revision, dest, layout = sys.argv[1:5]
+snapshot_download(repo_id=repo, revision=revision, allow_patterns=sys.argv[5:] or None, **{layout: dest})
 `
 
-// companionScript places a pinned repo in the Hub cache (cache_dir) with the
-// snapshot layout from_pretrained(repo_id) resolves offline.
-const companionScript = `import sys
-from huggingface_hub import snapshot_download
-repo, revision, cache = sys.argv[1], sys.argv[2], sys.argv[3]
-snapshot_download(repo_id=repo, revision=revision, cache_dir=cache, allow_patterns=sys.argv[4:] or None)
-`
-
-// Companion fetches repo into the managed Hub cache (see CompanionFetcher).
 func (f *HFSnapshotFetcher) Companion(ctx context.Context, repo RepoSpec, hubCache string) error {
-	if strings.TrimSpace(repo.RepoID) == "" || strings.TrimSpace(repo.Revision) == "" {
-		return fmt.Errorf("hf companion: repo_id and a pinned revision are required")
-	}
-	python := f.Python
-	if python == "" {
-		python = "python3"
-	}
-	args := append([]string{"-c", companionScript, repo.RepoID, repo.Revision, hubCache}, repo.AllowPatterns...)
-	cmd := exec.CommandContext(ctx, python, args...)
-	if f.Env != nil {
-		cmd.Env = modelenv.Overlay(f.Env, modelenv.ModeAcquisition)
-	} else {
-		cmd.Env = modelenv.Apply(envkit.WithOverlay(envkit.Env(os.Environ()), envkit.SameScenario, nil), modelenv.ModeAcquisition)
-	}
-	output := &boundedCommandOutput{limit: 1 << 20}
-	cmd.Stdout, cmd.Stderr = output, output
-	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("hf companion %s@%s: %w: %s", repo.RepoID, ShortRev(repo.Revision), err, strings.TrimSpace(output.String()))
-	}
-	return nil
+	return f.run(ctx, repo, hubCache, "cache_dir", nil)
 }
 
-// Snapshot fetches repo into destDir. Progress is reported coarsely (huggingface
-// streams its own progress to stderr); emit is called once at completion so the
-// job layer advances. A non-zero exit surfaces the captured stderr.
-func (f *HFSnapshotFetcher) Snapshot(ctx context.Context, repo RepoSpec, destDir string, emit func(done, total int64)) error {
+func (f *HFSnapshotFetcher) Snapshot(ctx context.Context, repo RepoSpec, destDir string, emit func(int64, int64)) error {
 	return f.SnapshotObserved(ctx, repo, destDir, func(done, total int64) error {
 		if emit != nil {
 			emit(done, total)
@@ -130,85 +84,70 @@ func (f *HFSnapshotFetcher) Snapshot(ctx context.Context, repo RepoSpec, destDir
 	})
 }
 
-func (f *HFSnapshotFetcher) SnapshotObserved(ctx context.Context, repo RepoSpec, destDir string, observe func(done, total int64) error) error {
-	if strings.TrimSpace(repo.RepoID) == "" {
-		return fmt.Errorf("hf snapshot: empty repo_id")
+func (f *HFSnapshotFetcher) SnapshotObserved(ctx context.Context, repo RepoSpec, destDir string, observe func(int64, int64) error) error {
+	return f.run(ctx, repo, destDir, "local_dir", observe)
+}
+
+func (f *HFSnapshotFetcher) run(ctx context.Context, repo RepoSpec, dest, layout string, observe func(int64, int64) error) error {
+	if strings.TrimSpace(repo.RepoID) == "" || strings.TrimSpace(repo.Revision) == "" {
+		return ErrRepoRevisionUnpinned
 	}
-	if strings.TrimSpace(repo.Revision) == "" {
-		return fmt.Errorf("hf snapshot: empty revision (must pin a commit SHA)")
-	}
-	python := f.Python
-	if python == "" {
-		python = "python3"
-	}
-	args := append([]string{"-c", snapshotScript, repo.RepoID, repo.Revision, destDir}, repo.AllowPatterns...)
-	workCtx, cancel := context.WithCancel(ctx)
+	work, cancel := context.WithCancel(ctx)
 	defer cancel()
-	cmd := exec.CommandContext(workCtx, python, args...)
-	// The governed acquisition step may reach the network, but every cache and
-	// home variable is pinned under the managed root regardless of what the
-	// caller or the operator's shell exported.
-	if f.Env != nil {
-		cmd.Env = modelenv.Overlay(f.Env, modelenv.ModeAcquisition)
-	} else {
-		cmd.Env = modelenv.Apply(envkit.WithOverlay(envkit.Env(os.Environ()), envkit.SameScenario, nil), modelenv.ModeAcquisition)
+	args := append([]string{"-c", snapshotScript, repo.RepoID, repo.Revision, dest, layout}, repo.AllowPatterns...)
+	cmd := exec.CommandContext(work, cmp.Or(f.Python, "python3"), args...)
+	env := f.Env
+	if env == nil {
+		env = envkit.WithOverlay(envkit.Env(os.Environ()), envkit.SameScenario, nil)
 	}
-	modelenv.EnsureDirs()
+	cmd.Env = modelenv.Apply(env, modelenv.ModeAcquisition)
 	output := &boundedCommandOutput{limit: 1 << 20}
 	cmd.Stdout, cmd.Stderr = output, output
 	if err := cmd.Start(); err != nil {
 		return err
 	}
-	watchErr := make(chan error, 1)
-	watchDone := make(chan struct{})
-	go func() {
-		defer close(watchDone)
-		ticker := time.NewTicker(100 * time.Millisecond)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-workCtx.Done():
-				watchErr <- nil
-				return
-			case <-ticker.C:
-				size, sizeErr := directoryBytes(destDir)
-				if sizeErr != nil {
-					watchErr <- sizeErr
-					cancel()
-					return
-				}
-				if observe != nil {
-					if err := observe(size, -1); err != nil {
-						watchErr <- err
-						cancel()
-						return
-					}
-				}
-			}
-		}
-	}()
-	waitErr := cmd.Wait()
-	cancel()
-	<-watchDone
-	observedErr := <-watchErr
-	if observedErr != nil {
-		return fmt.Errorf("disk progress observer: %w", observedErr)
-	}
-	if waitErr != nil {
-		return fmt.Errorf("hf snapshot_download %s@%s: %w: %s", repo.RepoID, ShortRev(repo.Revision), waitErr, strings.TrimSpace(output.String()))
-	}
-	if observe != nil {
-		// The child may finish between polling ticks. Account for the final tree
-		// before publication instead of reporting a synthetic one-byte completion.
-		size, err := directoryBytes(destDir)
-		if err != nil {
-			return fmt.Errorf("hf snapshot final size: %w", err)
-		}
-		if err := observe(size, size); err != nil {
-			return err
-		}
+	if err := waitForSnapshot(cmd, cancel, dest, observe); err != nil {
+		return fmt.Errorf("hf snapshot_download %s@%s: %w: %s", repo.RepoID, ShortRev(repo.Revision), err, strings.TrimSpace(output.String()))
 	}
 	return nil
+}
+
+// Always reap the interpreter, including on a refused lease extension.
+// A short-lived process can finish between ticks, so measure again on exit.
+func waitForSnapshot(cmd *exec.Cmd, cancel context.CancelFunc, dir string, observe func(int64, int64) error) error {
+	if observe == nil {
+		return cmd.Wait()
+	}
+	done := make(chan error, 1)
+	go func() { done <- cmd.Wait() }()
+	ticker := time.NewTicker(100 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		select {
+		case err := <-done:
+			if err != nil {
+				return err
+			}
+			return reportDirectory(dir, true, observe)
+		case <-ticker.C:
+			if err := reportDirectory(dir, false, observe); err != nil {
+				cancel()
+				<-done
+				return fmt.Errorf("disk progress observer: %w", err)
+			}
+		}
+	}
+}
+
+func reportDirectory(dir string, final bool, observe func(int64, int64) error) error {
+	size, err := directoryBytes(dir)
+	if err != nil {
+		return err
+	}
+	if final {
+		return observe(size, size)
+	}
+	return observe(size, -1)
 }
 
 type boundedCommandOutput struct {

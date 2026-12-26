@@ -6,6 +6,10 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"image-tools/internal/disktest"
+
+	"github.com/stretchr/testify/require"
 )
 
 const companionSHA = "451f4fe16113bff5a5d2269ed5ad43b0592e9a14"
@@ -88,4 +92,33 @@ func TestCompanionFailureBlocksPublication(t *testing.T) {
 	if _, err := os.Stat(dest); !os.IsNotExist(err) {
 		t.Fatalf("model published without its companion: %v", err)
 	}
+}
+
+func TestCompanionAndSnapshotShareManagedEnvironment(t *testing.T) {
+	root := useManagedRoot(t)
+	exe := filepath.Join(root, "fake")
+	require.NoError(t, os.WriteFile(exe, []byte("#!/bin/sh\n[ \"$5\" = \"$HF_HUB_CACHE\" ] && [ \"$6\" = cache_dir ] && [ \"$7\" = '*.json' ]\n"), 0o755))
+	f := HFSnapshotFetcher{Python: exe, Env: []string{"HF_HUB_CACHE=unmanaged"}}
+	spec := RepoSpec{RepoID: "org/config", Revision: companionSHA, AllowPatterns: []string{"*.json"}}
+	require.NoError(t, f.Companion(t.Context(), spec, HubCacheDir()))
+	require.Error(t, publishCompanion(HubCacheDir(), spec), "a successful command with no snapshot must not publish a ref")
+	spec.Revision = ""
+	require.ErrorIs(t, f.Companion(t.Context(), spec, HubCacheDir()), ErrRepoRevisionUnpinned)
+}
+
+func TestRepairCompanionsReestablishesOfflineRevisionUnderALease(t *testing.T) {
+	useManagedRoot(t)
+	spec := RepoSpec{RepoID: "org/config", Revision: companionSHA, AllowPatterns: []string{"*.json"}}
+	s := Source{HubCompanions: []RepoSpec{spec}}
+	dir := companionSnapshotDir(HubCacheDir(), spec)
+	require.NoError(t, os.MkdirAll(dir, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "config.json"), []byte("{}"), 0o600))
+	a := Acquirer{RepoFetch: &companionRecorder{}}
+	require.Error(t, RepairCompanions(t.Context(), nil, "owner", "job", a, s, nil))
+	var ledger disktest.Ledger
+	require.NoError(t, RepairCompanions(t.Context(), &ledger, "owner", "job", a, s, nil))
+	require.Len(t, ledger.Rows(), 1)
+	require.Equal(t, "completed", ledger.Rows()[0].Status)
+	require.Empty(t, MissingCompanions(s))
+	require.NoError(t, RepairCompanions(t.Context(), nil, "owner", "job", a, s, nil))
 }

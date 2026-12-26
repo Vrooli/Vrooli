@@ -46,7 +46,7 @@ func t2iPayload(modelID string) Payload {
 	return Payload{Operation: "text_to_image", ModelID: modelID, Params: map[string]string{"prompt": "x"}}
 }
 
-func TestReviewRecordsTheSensitiveFlagAndScoreOnTheJob(t *testing.T) {
+func TestReviewRecordsTheCoverAndScoreOnTheJob(t *testing.T) {
 	eng, _, modelID := newTestEngine(t, "text_to_image", &fakeProvider{})
 	eng.deps.ReviewOutput = batchReview(func(context.Context, []byte) (ScanVerdict, error) {
 		return ScanVerdict{NSFW: true, Score: 0.93, Detail: "passed: 1 image(s), max nsfw 0.93"}, nil
@@ -55,11 +55,11 @@ func TestReviewRecordsTheSensitiveFlagAndScoreOnTheJob(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.Meta[MetaSensitive] != "true" {
-		t.Errorf("sensitive = %q, want true; meta=%v", result.Meta[MetaSensitive], result.Meta)
+	if result.Meta[MetaCover] != "true" {
+		t.Errorf("sensitive = %q, want true; meta=%v", result.Meta[MetaCover], result.Meta)
 	}
-	if result.Meta[MetaSensitiveRefs] != result.Ref {
-		t.Errorf("sensitive_refs = %q, want the output ref %q", result.Meta[MetaSensitiveRefs], result.Ref)
+	if result.Meta[MetaCoverRefs] != result.Ref {
+		t.Errorf("cover_refs = %q, want the output ref %q", result.Meta[MetaCoverRefs], result.Ref)
 	}
 	if result.Meta[MetaNSFWScore] != "0.9300" || result.Meta[MetaSafetyReview] != "flagged" {
 		t.Errorf("score/review meta = %q/%q", result.Meta[MetaNSFWScore], result.Meta[MetaSafetyReview])
@@ -106,7 +106,7 @@ func TestReviewFlagsEveryOutputOfAnNSFWCapableModelEvenWhenTheClassifierIsClear(
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.Meta[MetaSensitive] != "true" || result.Meta[MetaSensitiveReason] != "model" || result.Meta[MetaSensitiveRefs] != result.Ref {
+	if result.Meta[MetaCover] != "true" || result.Meta[MetaCoverReason] != "model" || result.Meta[MetaCoverRefs] != result.Ref {
 		t.Errorf("nsfw-capable model output not flagged for its model: %v", result.Meta)
 	}
 }
@@ -119,8 +119,8 @@ func TestReviewNamesBothReasonsWhenModelAndClassifierAgree(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.Meta[MetaSensitiveReason] != "classifier,model" || result.Meta[MetaSensitiveRefs] != result.Ref {
-		t.Errorf("reasons/refs = %q/%q (an output must be listed once)", result.Meta[MetaSensitiveReason], result.Meta[MetaSensitiveRefs])
+	if result.Meta[MetaCoverReason] != "classifier,model" || result.Meta[MetaCoverRefs] != result.Ref {
+		t.Errorf("reasons/refs = %q/%q (an output must be listed once)", result.Meta[MetaCoverReason], result.Meta[MetaCoverRefs])
 	}
 }
 
@@ -132,7 +132,7 @@ func TestReviewLeavesAClearOutputOfAnOrdinaryModelUnflagged(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, flagged := result.Meta[MetaSensitive]; flagged {
+	if _, flagged := result.Meta[MetaCover]; flagged {
 		t.Errorf("a clear output was flagged sensitive: %v", result.Meta)
 	}
 	if result.Meta[MetaSafetyReview] != "passed" {
@@ -318,7 +318,7 @@ func TestReviewAcquiresMissingEscalationWeightsOnDemandAndRetriesOnce(t *testing
 	if calls != 2 || strings.Join(acquired, ",") != "faces,age" {
 		t.Fatalf("review calls = %d, acquired = %v; want one retry after acquiring faces and age", calls, acquired)
 	}
-	if result.Meta[MetaSensitive] != "true" || result.Meta[MetaSensitiveReason] != "classifier" {
+	if result.Meta[MetaCover] != "true" || result.Meta[MetaCoverReason] != "classifier" {
 		t.Errorf("retried verdict not recorded: %v", result.Meta)
 	}
 }

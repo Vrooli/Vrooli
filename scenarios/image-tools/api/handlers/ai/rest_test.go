@@ -16,6 +16,7 @@ import (
 	"image-tools/internal/capabilities"
 	internaljobs "image-tools/internal/jobs"
 	"image-tools/internal/models"
+	"image-tools/internal/opid"
 	"image-tools/internal/storage"
 
 	"github.com/google/uuid"
@@ -23,8 +24,8 @@ import (
 	"github.com/vrooli/api-core/blobstore"
 	"google.golang.org/protobuf/encoding/protojson"
 
-	aiv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/ai"
 	aiconnect "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/ai/ai_v1connect"
+	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/shared"
 )
 
 // fakeProvider is a standalone provider that writes a fixed output.
@@ -182,7 +183,7 @@ func newTestServerWithStore(t *testing.T, installed bool) (*mux.Router, *fakeSub
 			t.Fatalf("register edit provider: %v", err)
 		}
 	}
-	if err := backendReg.Register(&fakeProvider{name: "onnxruntime", ops: []string{"segment"}}); err != nil {
+	if err := backendReg.Register(&fakeProvider{name: "onnxruntime", ops: []string{"segment", opid.ObjectRemoval}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := backendReg.Register(&fakeProvider{name: "llama.cpp", ops: []string{"caption"}}); err != nil {
@@ -313,6 +314,43 @@ func TestSubmit_InvalidSegmentationDoesNotQueue(t *testing.T) {
 	}
 }
 
+func TestSharedRepairSelection(t *testing.T) {
+	r, sub, store := newTestServerWithStore(t, true)
+	for _, key := range []string{"input/source", "input/area", "quarantine/held", "input/video-raw", "inputs/video-raw"} {
+		if err := store.Put(context.Background(), key, bytes.NewReader([]byte(key)), "image/png"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tt := range []struct {
+		key       string
+		duplicate bool
+		status    int
+	}{{"quarantine/held", false, 404}, {"input/video-raw", false, 404}, {"inputs/video-raw", false, 404}, {"input/absent", false, 404}, {"input/area", true, 400}, {"input/area", false, 202}} {
+		var body bytes.Buffer
+		mw := multipart.NewWriter(&body)
+		_ = mw.WriteField("params", `{"autoAcquire":false}`)
+		_ = mw.WriteField("input_ref", "input/source")
+		_ = mw.WriteField("mask_ref", tt.key)
+		if tt.duplicate {
+			_, _ = mw.CreateFormFile("mask", "mask.png")
+		}
+		if err := mw.Close(); err != nil {
+			t.Fatal(err)
+		}
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/ai/"+opid.ObjectRemoval, &body)
+		req.Header.Set("Content-Type", mw.FormDataContentType())
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		if w.Code != tt.status {
+			t.Fatalf("want %d got %d: %s", tt.status, w.Code, w.Body.String())
+		}
+	}
+	var p internalai.Payload
+	if err := json.Unmarshal(sub.last.Payload, &p); err != nil || !p.InstalledOnly || p.MaskKey != "input/area" || p.InputKey != "input/source" {
+		t.Fatalf("selection lost: %v %+v", err, p)
+	}
+}
+
 func TestSubmit_EditUsesExistingInputReferenceWithoutUploadingBytes(t *testing.T) {
 	r, sub, store := newTestServerWithStore(t, true)
 	if err := store.Put(context.Background(), "outputs/parent.png", bytes.NewReader([]byte("png")), "image/png"); err != nil {
@@ -356,7 +394,7 @@ func TestSubmit_TextToImage_Accepted(t *testing.T) {
 	if w.Code != http.StatusAccepted {
 		t.Fatalf("status = %d, want 202; body=%s", w.Code, w.Body.String())
 	}
-	var resp aiv1.SubmitAIResponse
+	var resp sharedv1.SubmitAIResponse
 	if err := protojson.Unmarshal(w.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("decode response: %v", err)
 	}

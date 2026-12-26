@@ -31,7 +31,7 @@ var icnsTypes = []struct {
 // Input may be SVG (rendered at each size) or a raster (resized). The sizes are
 // the requested pixel sizes; for ICNS they are matched to the OSType table.
 func IconContainer(in RunInput) (RunResult, error) {
-	format := normalizeFormat(in.Params.ContainerFormat)
+	format := normalizeFormat(in.Params.Format)
 	sizes := in.Params.Sizes
 	if len(sizes) == 0 {
 		return RunResult{}, fmt.Errorf("ops: icon_container requires at least one size")
@@ -79,7 +79,7 @@ func IconContainer(in RunInput) (RunResult, error) {
 		}
 		return RunResult{Bytes: data, Format: FormatICNS, Mime: MIMEFor(FormatICNS)}, nil
 	default:
-		return RunResult{}, fmt.Errorf("ops: icon_container format must be ico or icns, got %q", in.Params.ContainerFormat)
+		return RunResult{}, fmt.Errorf("ops: icon_container format must be ico or icns, got %q", in.Params.Format)
 	}
 }
 

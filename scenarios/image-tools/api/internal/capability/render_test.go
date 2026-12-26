@@ -17,7 +17,7 @@ func TestGeneratedUICatalogIsUpToDate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RenderTS: %v", err)
 	}
-	path := filepath.Join("..", "..", "..", "ui", "src", "features", "workspace", "capabilityCatalog.generated.ts")
+	path := filepath.Join("..", "..", "..", "ui", "src", "api", "tools.generated.ts")
 	got, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatalf("read generated catalog %s: %v (run `make capability-gen`)", path, err)
@@ -46,4 +46,33 @@ func TestGeneratedCLICommandsUpToDate(t *testing.T) {
 	if string(got) != want {
 		t.Fatalf("generated CLI command table is stale; run `make capability-gen` from the scenario root")
 	}
+}
+
+func TestGeneratedContracts(t *testing.T) {
+	r := Default()
+	check := func(want string, err error, files ...string) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, file := range files {
+			got, err := os.ReadFile(filepath.Join("../../..", file))
+			if err != nil || string(got) != want {
+				t.Errorf("%s is missing or stale, run make capability-gen", file)
+			}
+		}
+	}
+	ids, err := r.RenderIDs()
+	check(ids, err, "api/internal/opid/ids.generated.go", "cli/internal/opid/ids.generated.go")
+	bindings, err := r.RenderTechniques()
+	check(bindings, err, "api/internal/ai/techniques.generated.go")
+	compute, err := r.RenderCompute()
+	check(compute, err, "api/internal/opparams/compute.generated.go")
+	base, err := os.ReadFile("../../../cli/commands.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	commands, err := r.CLIManifest(base)
+	check(commands, err, "cli/manifest.json")
+	check(r.Reference(), nil, "docs/reference/tools.md")
 }

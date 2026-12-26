@@ -9,6 +9,7 @@ import (
 
 	apidb "github.com/vrooli/api-core/database"
 
+	"image-tools/internal/access"
 	"image-tools/internal/disktest"
 	"image-tools/internal/fetch"
 
@@ -187,5 +188,13 @@ func TestInstallResumesWithItsInterruptedLeaseRowsStillInTheLedger(t *testing.T)
 				t.Fatalf("%d leases still hold a reservation: %+v", got, ledger.Rows())
 			}
 		})
+	}
+}
+
+func TestSharedAdapterCannotNameServerPath(t *testing.T) {
+	in, _ := newInstaller(t)
+	entry := Adapter{ID: "test-local", Source: Source{LocalPath: t.TempDir()}}
+	if err := in.AddCustom(access.WithOwner(t.Context(), "other"), entry); !errors.Is(err, access.ErrPermissionDenied) {
+		t.Fatalf("registered local adapter: %v", err)
 	}
 }

@@ -1,38 +1,43 @@
 {
   "_metadata": {
-    "last_validated_at": "2026-12-05T14:27:13-05:00"
+    "schema_version": "1.0.0",
+    "module": "async-jobs"
   },
   "requirements": [
     {
       "id": "IMG-P0-009",
-      "title": "Durable Async Job Queue",
+      "title": "Durable jobs",
       "status": "complete",
       "prd_ref": "OT-P0-009",
       "category": "core",
-      "description": "Server-owned jobs survive client disconnect; submit returns job-id + ETA; CLI block-once wait verb; UI SSE progress; GPU jobs serialized; cheap CPU ops concurrent; no client polling.",
+      "description": "Expose progress, cancellation, retries and terminal outputs. A restart must preserve acknowledged work.",
       "validation": [
         {
           "type": "test",
           "ref": "api/internal/jobs/manager_test.go",
           "phase": "unit",
-          "status": "implemented",
-          "notes": "Job state machine survives simulated client disconnect"
+          "status": "implemented"
         },
         {
           "type": "test",
-          "ref": "api/internal/jobs/manager_test.go",
+          "ref": "api/job_drain_test.go",
           "phase": "unit",
-          "status": "implemented",
-          "notes": "GPU jobs serialize while CPU ops run concurrently"
+          "status": "implemented"
         },
         {
           "type": "test",
-          "ref": "cli/domains/jobs/jobs_manifest_test.go",
-          "phase": "integration",
-          "status": "implemented",
-          "notes": "CLI submit-\u003ewait returns terminal verdict + exit code"
+          "ref": "api/internal/jobs/ownership_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/jobs/shutdown_test.go",
+          "phase": "unit",
+          "status": "implemented"
         }
-      ]
+      ],
+      "criticality": "P0"
     }
   ]
 }

@@ -2,6 +2,8 @@
 package meshbundle
 
 import (
+	"image-tools/internal/opid"
+
 	"archive/zip"
 	"bytes"
 	"crypto/sha256"
@@ -116,7 +118,7 @@ func Validate(data []byte) error {
 	if err := json.Unmarshal(manifestBytes, &record); err != nil {
 		return fmt.Errorf("decode image_to_object manifest: %w", err)
 	}
-	if record.SchemaVersion != 1 || record.Operation != "image_to_object" {
+	if record.SchemaVersion != 1 || record.Operation != opid.ImageToObject {
 		return fmt.Errorf("image_to_object manifest has unsupported schema or operation")
 	}
 	if record.Model.ID != "triposr-vision-to-mesh" || !isSHA256(record.Model.CheckpointSHA256) || record.Model.Revision == "" || strings.TrimSpace(record.Model.Revision) != record.Model.Revision {

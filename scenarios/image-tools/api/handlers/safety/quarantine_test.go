@@ -43,7 +43,7 @@ func quarantineHandler(t *testing.T, store *internalquarantine.Store, requireAdm
 func quarantined(t *testing.T, store *internalquarantine.Store) int64 {
 	t.Helper()
 	if _, err := store.Quarantine(context.Background(), internalquarantine.Item{
-		JobID: "job-1", OriginalRef: "out/a.png", ReasonCode: "sexual_unassessable",
+		JobID: "job-1", OriginalRef: "out/a.png", ReasonCode: "adult-off",
 		SafetyReview: "refused", Score: 0.95, Evidence: `{"profile_name":"local-balanced"}`,
 		Finding: `{"refuse":true}`, MIME: "image/png",
 	}, []byte("refused pixels")); err != nil {

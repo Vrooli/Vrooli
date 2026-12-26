@@ -20,6 +20,7 @@ import (
 type payloadEcho struct {
 	Operation  string            `json:"operation"`
 	ModelID    string            `json:"model_id"`
+	AdapterID  string            `json:"adapter_id"`
 	Backend    string            `json:"backend"`
 	Tier       string            `json:"tier"`
 	Variations int               `json:"variations"`
@@ -88,6 +89,9 @@ func payloadToRequest(raw []byte) *jobsv1.JobRequest {
 	}
 	if v, err := strconv.Atoi(p.Params["height"]); err == nil && v >= 0 && v <= math.MaxInt32 {
 		req.Height = int32(v) // #nosec G109 -- bounds checked above.
+	}
+	if p.AdapterID != "" {
+		req.Adapters = append(req.Adapters, p.AdapterID)
 	}
 	for _, a := range p.Adapters {
 		if a.ID != "" {

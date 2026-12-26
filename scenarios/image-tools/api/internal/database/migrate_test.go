@@ -143,3 +143,32 @@ func TestMigrateCarriesOverridesAcrossWithUnknownProvenance(t *testing.T) {
 		}
 	}
 }
+
+func TestMigratePreservesLegacyPreparationRecords(t *testing.T) {
+	dbc := db.NewSQLite(t)
+	ctx := t.Context()
+	for _, stmt := range []string{
+		"CREATE TABLE prepared_photograph (id PRIMARY KEY,json,created_at_unix_ms)",
+		"CREATE TABLE photograph_review_operation (operation_id PRIMARY KEY,request_sha256,photograph_id)",
+		"INSERT INTO prepared_photograph VALUES('p','{}',1)",
+		"INSERT INTO photograph_review_operation VALUES('review','hash','p')",
+	} {
+		if _, err := dbc.ExecContext(ctx, stmt); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for range 2 {
+		if err := database.Migrate(ctx, dbc); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, stmt := range []string{
+		"SELECT owner_key FROM prepared_photograph WHERE id='p' AND created_at_unix_ms=1",
+		"SELECT owner_key FROM photograph_review_operation WHERE operation_id='review' AND photograph_id='p'",
+	} {
+		var key string
+		if err := dbc.QueryRowContext(ctx, stmt).Scan(&key); err != nil || key != "personal-local-owner" {
+			t.Fatalf("%s got %q %v", stmt, key, err)
+		}
+	}
+}

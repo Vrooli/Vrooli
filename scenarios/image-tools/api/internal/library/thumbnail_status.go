@@ -2,6 +2,7 @@ package library
 
 import (
 	"context"
+	"net/http"
 	"time"
 )
 
@@ -23,4 +24,25 @@ type ThumbnailRetentionStatus struct {
 
 type ThumbnailRetentionStatusProvider interface {
 	ThumbnailRetentionStatus(context.Context) (ThumbnailRetentionStatus, error)
+}
+
+func (h *HTTPHandler) thumbnailRetentionStatus(w http.ResponseWriter, r *http.Request, libraryID string) {
+	owner, ok := h.owner(w, r, ReadCapability)
+	if !ok {
+		return
+	}
+	if _, err := h.repository.GetLibrary(r.Context(), owner, libraryID); err != nil {
+		writeLibraryError(w, err)
+		return
+	}
+	if h.thumbnailStatus == nil {
+		http.Error(w, "thumbnail cache status unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	status, err := h.thumbnailStatus.ThumbnailRetentionStatus(r.Context())
+	if err != nil {
+		http.Error(w, "thumbnail cache status unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"status": status})
 }

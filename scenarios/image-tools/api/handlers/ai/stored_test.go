@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	aiv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/ai"
 	aiconnect "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/ai/ai_v1connect"
+	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/shared"
 	"image-tools/internal/safety"
 )
 
@@ -31,13 +32,13 @@ func TestStoredAdmissionSharesRESTIdentityAndRecoversWithoutModel(t *testing.T) 
 	server := httptest.NewServer(router)
 	defer server.Close()
 	client := aiconnect.NewAIServiceClient(server.Client(), server.URL)
-	request := &aiv1.SubmitStoredAIRequest{Operation: "text_to_image", OperationId: id, Params: &aiv1.AIParams{Prompt: "a landscape", FallbackPolicy: "local_only"}}
+	request := &aiv1.SubmitStoredAIRequest{Operation: "text_to_image", OperationId: id, Params: &sharedv1.AIParams{Prompt: "a landscape", FallbackPolicy: "local_only"}}
 	response, err := client.SubmitStoredAI(context.Background(), connect.NewRequest(request))
 	if err != nil || response.Msg.JobId != "job-1" || jobs.calls != 1 {
 		t.Fatalf("cross-transport retry: %v %+v calls=%d", err, response, jobs.calls)
 	}
 	// A source-bearing admission uses content identity, not a storage key.
-	request = &aiv1.SubmitStoredAIRequest{Operation: "segment", InputRef: "input/a", OperationId: uuid.NewString(), Params: &aiv1.AIParams{ModelOverride: "mobilesam", OpParams: opParamsStruct(t, map[string]any{"segmentation": map[string]any{"points": []any{map[string]any{"x": 0.5, "y": 0.4}}}})}}
+	request = &aiv1.SubmitStoredAIRequest{Operation: "segment", InputRef: "input/a", OperationId: uuid.NewString(), Params: &sharedv1.AIParams{ModelOverride: "mobilesam", OpParams: opParamsStruct(t, map[string]any{"segmentation": map[string]any{"points": []any{map[string]any{"x": 0.5, "y": 0.4}}}})}}
 	if _, err = client.SubmitStoredAI(context.Background(), connect.NewRequest(request)); err != nil {
 		t.Fatal(err)
 	}

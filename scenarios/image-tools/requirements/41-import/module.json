@@ -1,0 +1,37 @@
+{
+  "_metadata": {
+    "schema_version": "1.0.0",
+    "module": "import"
+  },
+  "requirements": [
+    {
+      "id": "IMG-P0-020",
+      "prd_ref": "OT-P0-020",
+      "title": "Import and recovery",
+      "description": "Read folders, paired uploads, Takeout dates and read-only Immich sources. Resume an interrupted source import. Verify a full restore on a new installation.",
+      "status": "complete",
+      "criticality": "P0",
+      "category": "import",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/library/ingest_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/library/recovery_scale_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/library/backup_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    }
+  ]
+}

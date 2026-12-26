@@ -23,7 +23,7 @@ func TestExplainResolutionReportsConsentByRoute(t *testing.T) {
 	h, _ := newTestHandler(t, busyGPUHost)
 	policy := safety.PolicyFor(safety.TierLocal)
 	h.deps.Consent = func(op, weight, tier string) (bool, string, string) {
-		need := policy.ConsentFor(safety.Weight(weight), op, tier)
+		need := policy.Requirement(safety.Weight(weight), op, tier)
 		return need.Required, need.Basis, need.Reason
 	}
 	h.deps.Backends = internalbackends.New()

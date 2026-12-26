@@ -82,7 +82,7 @@ func encodeMetadataImage(in RunInput, img image.Image) (RunResult, error) {
 	return pixel(identityImage)(in)
 }
 
-func identityImage(img image.Image, _ *Params) (image.Image, error) {
+func identityImage(img image.Image, _ *Settings) (image.Image, error) {
 	return img, nil
 }
 

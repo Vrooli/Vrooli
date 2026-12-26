@@ -1,106 +1,61 @@
-# Runbook — Image Tools
+# Tarazed operations
 
-This document records operator procedures for running, diagnosing,
-recovering, and maintaining the local-first image toolbox.
-
-
-Use this document to answer:
-
-- How do I start, stop, and inspect the scenario?
-- What checks should I run during an incident?
-- How do I back up or restore state?
-- Where should operational issues be recorded?
+Run commands from `scenarios/image-tools`. The lifecycle name is `image-tools`. For a packaged app use the [desktop guide](DEPLOYMENT.md).
 
 ## Start / Stop / Status
 
-Use lifecycle-managed commands from the scenario directory:
+Use `make setup` on first install or after a dependency change. The lifecycle owns the API, UI, ports, and logs.
 
-```bash
-make setup     # build API/CLI/UI, install scenario CLI (run once / on dep changes)
-make start     # start API + UI; opt-in resources stay down until a job needs them
-make status    # running surfaces and their ports
-make logs      # tail API + UI logs
-make stop      # clean shutdown
-make restart   # stop then start
-make test      # run the scenario test lifecycle
+```sh
+make start
+vrooli scenario wait image-tools
 ```
 
-Equivalently `vrooli scenario start image-tools` (and `stop`/`status`/
-`logs`/`test`). Do **not** start API/UI binaries directly or exec the
-standalone backends yourself — the lifecycle owns process naming,
-ports, health checks, logs, and `/ready` gating for on-demand resources.
+Trust the exit code from `wait`. Use `make status` for a snapshot and `make logs` for recent startup messages. After a planned `make restart`, run `vrooli scenario wait image-tools` once. Use `make stop` for shutdown. Keep home listeners on loopback. A phone uses the authorized tunnel.
+
+Check the restart command's result as well. The lifecycle can decline a replacement build while the previous installation stays healthy. After a successful restart, run `make verify-running` to check the build identity, served files and browser layouts. The [testing guide](../internal/TESTING.md#browser-evidence) explains how to check a specific release.
 
 ## Common Incidents
 
-| Symptom | Check | Fix |
+| Symptom | First check | Action |
 |---|---|---|
-| Scenario does not start | `make status`, `make logs` | `make restart`; if stale build, `make setup` then start. |
-| API unhealthy | `/health`, `/ready`, data dir writable, API logs | `make setup`, verify writable data dir, then `make restart`. |
-| UI blank or stale | UI port, browser console, `ui/dist` freshness | `make setup` then `make restart`. |
-| Model download fails / disk full | `image-tools model list`, free disk on the storage volume, API logs | Free disk or change storage location; re-run `image-tools model install <id>` (downloads are checksummed and resumable/opt-in). |
-| GPU not detected | `vrooli host inventory --json` output (the `capabilities` seam / `internal/hostinventory` collector), API logs for fallback messages | Expected to fall back to the CPU-capable default with a visible warning; verify NVIDIA drivers if GPU is expected. Op still completes on CPU (slower). |
-| Job queue backed up | `image-tools jobs list`, `scheduling_queue`, queue-depth and wait-time metrics | Read each queued job message for its admission refusal. Local AI and analysis share a priority scheduler; remote work has a separate ceiling. Cancel eligible jobs through `jobs cancel` and wait once for cleanup. Warm residency holds RAM and artifact readers for up to 30 seconds of idle time. Increasing `IMAGE_TOOLS_CPU_WORKERS` does not override capacity. |
-| BYOK provider error / over-budget | API logs, BYOK provider config, pre-op cost estimate | Verify the API key/quota; the mandatory pre-op cost estimate should have surfaced cost — re-run with a local tier or top up the provider. |
-| ComfyUI configured but down | `/ready` for the ComfyUI resource, API logs | No action required for correctness — ops automatically use the standalone backend; restart/disable ComfyUI if its `/ready` flaps. |
-| Oversized / decompression-bomb upload rejected | API logs, the request's reported limits | Expected guard at the ingestion boundary. Resize/down-scale the source or raise the configured limit deliberately if legitimate. |
-
-Record recurring failures in [`../internal/PROBLEMS.md`](../internal/PROBLEMS.md).
+| Startup or browser failure | Check the assigned ports, logs, and [health response](OBSERVABILITY.md#health). | Resolve a missing dependency, invalid mode, or unwritable storage before restarting. Leave process and port repair to the lifecycle. |
+| Wrong or missing library | Check `GET /api/v1/access`, the installation and current owner. | Exit Guest view with the owner's code if appropriate. Reconnect a linked disk. Avoid importing into a different owner by mistake. |
+| Work does not start | In Activity check the schedule and admission message. In This computer check machine capacity. | Resume paused work, wait for the scheduled time, or resolve the named capacity or model requirement. Increasing worker counts cannot create memory. |
+| Model unavailable | Run `image-tools models doctor` and `image-tools backends doctor`. | Check enabled state, weight integrity, backend support and disk headroom. Install an approved model with `image-tools models install MODEL_ID`. A CPU route depends on the selected operation and model. |
+| Send out blocked | Inspect the decision and any missing agreement or review. | Follow [permissions](../reference/permissions.md). Restore a failed checker before trying again. Never distribute a pending file directly. |
+| Paid work stopped | Inspect the job, its Gateway evidence, the owner's permissions and spending limits. | Reconcile an uncertain charge before another submission. A spending limit does not authorize a purchase. |
 
 ## Restarting with jobs in flight
 
-A restart drains the API first, and the drain waits only for work that is
-computing. What happens to each kind of job:
+Record the job IDs and caller before a restart. The drain waits for computing work. A waiter or watcher may receive `unavailable` while the actual job continues. Read the same ID with `image-tools jobs get JOB_ID` after startup.
 
-| Job is | At drain | After the restart |
-|---|---|---|
-| Computing (`running`) | Given the drain time; reported with its progress in the lifecycle standing (`image_tools_job`). | Finished, or `failed: interrupted by server restart` if the drain ran out. Never resumed mid-run: it may already have billed or written output. |
-| A model or adapter download (`running`) | Stopped and returned to `queued`: the transfer resumes from its staging directory, so a restart does not wait for it. | Continues from the staged bytes (same repo revision within the 2 h staging grace). |
-| Waiting inside admission (`admitting`: capacity, model weights, safety-review weights, smoke capacity) | Its admission is cancelled, its leases released, and it returns to `queued` with "paused for a restart". | Resumes by itself from its stored payload. |
-| `queued` | Untouched. | Resumes by itself. |
-| An inline task (analysis scans) or a test-mode job | Not resumable. | `failed: interrupted by server restart`. |
+| Work at shutdown | Recovery |
+|---|---|
+| Queued or admitting | [Recovery](../../api/internal/jobs/manager.go) restores registered resumable operations from their stored payload and caller. A pause or future start still applies. Admission releases its leases before requeueing. |
+| Restartable model or adapter download | Returns to the queue. The same revision can reuse staged bytes within the staging grace period, two hours by default. |
+| Running computation | May finish during drain. Interrupted work fails with `interrupted by server restart`. An automatic replay could repeat a charge or write. |
+| Inline task or test-mode job | Cannot resume. An unfinished task fails as interrupted. |
 
-A client blocked in `jobs wait` or `jobs watch` is released at the start of the
-drain with an `unavailable` error that says the wait ended, not the job; read the
-job with `image-tools jobs get <id>`. Which operations resume is decided by
-whether a handler is registered for them (`jobrunner.Dispatcher.Handles`). A wait
-for model weights, including the safety review's, is part of admission, so it
-never keeps a restart waiting.
+Use `image-tools jobs cancel JOB_ID` for eligible work, then `image-tools jobs wait JOB_ID` to observe its terminal state. A cancelled request can still have billed work.
 
 ## Backup / Restore
 
-Two data classes back this scenario; both are covered by the standard
-Vrooli scenario backup substrate (data-backup-manager).
+For a move to another computer, use the library backup in **Settings**. Connect disks containing linked originals before backup. The private ZIP includes active, private and trashed media. It preserves edits and turns linked originals into managed copies on restore.
 
-| Data | Backup Procedure | Restore Procedure |
-|---|---|---|
-| SQLite metadata (jobs, recipes, model registry state, measures) | Snapshot the scenario database via data-backup-manager scenario backup. | Restore the snapshot, then `make restart`. |
-| Image binaries (api-core storage / blobstore) | Backed up as the scenario's storage namespace via data-backup-manager. | Restore the storage namespace, then `make restart`. |
-| Opt-in model weights and adapters | Not backed up (reproducible via the model registry/catalog). | Re-install on demand with the governed model/adapter install command. |
+1. Identify the source with `image-tools library list`. Download `GET /api/v1/library/libraries/{id}/backup` as the owner.
+2. On the destination choose an empty collection. Submit the raw ZIP to `POST /api/v1/library/libraries/{id}/restore` with `Content-Type: application/zip`. HTTP 409 protects populated collections.
+3. Compare asset, album, subject and step counts. Open an original and its edited version. Keep the source until the [restore checks](../reference/library.md#move-to-another-disk-or-computer) pass.
+
+Access codes, grants, model installs, running jobs and biometric observations are outside that archive. Retain separately owned custom models, adapters, licenses and other irreplaceable files. For full installation recovery, preserve the complete declared data root, including `image-tools.db`, its SQLite side files and `blobs/library`, in one consistent snapshot. Quiesce writers before a filesystem copy. A lone database file can omit committed WAL changes. Protect legacy copies and backups as carefully as originals.
 
 ## Maintenance Tasks
 
-| Task | Frequency | Command / Procedure |
-|---|---|---|
-| Validate tests | before handoff | `make test` |
-| Inspect logs | as needed | `make logs` |
-| Inspect storage ownership | during disk-pressure triage | `storage-manager storage inventory --json` and `storage-manager cleanup providers --json`; image-tools exposes separate model, adapter, input, output, runtime, and database entries. |
-| Preview old job outputs | per retention policy | Storage-manager invokes image-tools' owner contract: preview `image-tools-job-blobs` with the recovery-only header. The provider is disabled by default and never scans models, adapters, inputs, or caller-owned paths. |
-| Apply old job-output cleanup | after operator approval | Apply only the exact owner preview through storage-manager's governed cleanup plan. Do not delete files directly from the image-tools data directory. |
-| Update / garbage-collect model weights or adapters | as models mature / when disk-pressured | Use the image-tools model/adapter catalog commands to inspect and remove explicitly selected assets; blob-output retention never removes them. |
-| Refresh BYOK provider rates | when provider pricing changes | Update the configured per-provider rate table so pre-op cost estimates stay accurate. |
-| Regenerate endpoints | after API endpoint changes | `make endpoints` |
-| Regenerate UI strings | after i18n changes | `cd ui && pnpm strings:gen` |
+- Inspect `image-tools models storage --json` and `image-tools models offload` before choosing any removal. The latter previews candidates by default. Inspect `storage-manager storage inventory --json` and `storage-manager cleanup providers --json` for broader disk pressure.
+- Treat the `image-tools-job-blobs` cleanup provider as a separate governed operation. Review its exact preview before an approved apply. Output cleanup excludes models, adapters, source inputs and caller-managed files. Preserve needed results before expiry.
+- Use `make test` for the scenario suite. `make library-recovery` exercises interrupted import and restoration on synthetic data. Check available storage first. See [performance](../internal/PERFORMANCE.md).
+- After changing the tool declarations, run `make capability-gen`. Refresh route descriptions with `make endpoints`. Use `(cd ui && pnpm strings:gen)` after locale changes.
 
 ## Escalation
 
-Capture defects outside your current scope with `vrooli-memory remember`. Record known
-operational issues in [`../internal/PROBLEMS.md`](../internal/PROBLEMS.md)
-and append meaningful completed work to
-[`../internal/PROGRESS.md`](../internal/PROGRESS.md).
-
-## Cross-References
-
-- [`DEPLOYMENT.md`](DEPLOYMENT.md) — deployment tiers and release checklist
-- [`OBSERVABILITY.md`](OBSERVABILITY.md) — logs, metrics, and health signals
-- [`../guides/troubleshooting.md`](../guides/troubleshooting.md) — common fixes
-- [`../reference/configuration.md`](../reference/configuration.md) — runtime configuration
+Record the version, observed time, installation mode, operation, state, failure kind and sanitized diagnostics. Omit private images, prompts, full paths, tokens and license files. Check the [troubleshooting guide](../guides/troubleshooting.md) and [known issues](../internal/PROBLEMS.md) for the owning component.

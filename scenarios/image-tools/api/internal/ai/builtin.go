@@ -4,16 +4,18 @@ import (
 	"context"
 	"fmt"
 	"image"
+	"image-tools/internal/capability"
+	"image-tools/internal/opid"
 	"image/color"
 	"math"
 	"os"
 	"strconv"
 
+	corestorage "github.com/vrooli/api-core/storage"
 	"image-tools/internal/backends"
 	"image-tools/internal/models"
 	"image-tools/internal/opparams"
 	"image-tools/internal/technique"
-	corestorage "github.com/vrooli/api-core/storage"
 )
 
 // normalMapParams controls gradient strength. Larger values produce stronger
@@ -72,9 +74,9 @@ func normalByte(v float64) uint8 {
 // weightless seed models that name these backend families.
 func builtinProviderSpecs() []*backends.BuiltinProvider {
 	return []*backends.BuiltinProvider{
-		backends.NewBuiltinProvider(models.BackendBuiltin, "ai", []string{"naturalize", "color_transfer", "mask_composite", "pose_chart_split"}, runBuiltin),
-		backends.NewBuiltinProvider(models.BackendComputed, "ai", []string{"normal_map"}, runBuiltin),
-		backends.NewBuiltinProvider(models.BackendMaskFill, "ai", []string{"object_removal"}, runBuiltin),
+		backends.NewBuiltinProvider(models.BackendBuiltin, "ai", capability.OperationsForBackend(capability.EngineAI, models.BackendBuiltin), runBuiltin),
+		backends.NewBuiltinProvider(models.BackendComputed, "ai", capability.OperationsForBackend(capability.EngineAI, models.BackendComputed), runBuiltin),
+		backends.NewBuiltinProvider(models.BackendMaskFill, "ai", capability.OperationsForBackend(capability.EngineAI, models.BackendMaskFill), runBuiltin),
 	}
 }
 
@@ -93,7 +95,7 @@ func runBuiltin(ctx context.Context, req backends.Request) error {
 	}
 	var out image.Image
 	switch req.Operation {
-	case "pose_chart_split":
+	case opid.PoseChartSplit:
 		// The one builtin whose result is a document, not a picture.
 		split, err := opparams.DecodePoseChartSplitParams(req.Params)
 		if err != nil {
@@ -108,11 +110,11 @@ func runBuiltin(ctx context.Context, req backends.Request) error {
 			return err
 		}
 		return corestorage.WriteFileAtomic(req.Output.LocalPath, append(doc, '\n'), 0o644)
-	case "naturalize":
+	case opid.Naturalize:
 		out = Naturalize(src, parseNaturalizeParams(req.Params))
-	case "normal_map":
+	case opid.NormalMap:
 		out = NormalMapFromDepth(src, parseNormalMapParams(req.Params))
-	case "object_removal":
+	case opid.ObjectRemoval:
 		path, err := technique.MaskPath(req)
 		if err != nil {
 			return err
@@ -133,7 +135,7 @@ func runBuiltin(ctx context.Context, req backends.Request) error {
 			p.HaloThreshold = *removal.HaloThreshold
 		}
 		out = MaskFill(src, mask, p)
-	case "color_transfer":
+	case opid.ColorTransfer:
 		maskPath, err := technique.MaskPath(req)
 		if err != nil {
 			return err
@@ -158,7 +160,7 @@ func runBuiltin(ctx context.Context, req backends.Request) error {
 		if err != nil {
 			return err
 		}
-	case "mask_composite":
+	case opid.MaskComposite:
 		maskPath, err := technique.MaskPath(req)
 		if err != nil {
 			return err

@@ -2,6 +2,7 @@ package treatments
 
 import (
 	"image"
+	"image-tools/internal/opparams"
 	"image/color"
 	"math"
 	"sort"
@@ -129,13 +130,13 @@ func TestInkRampIsTraversed(t *testing.T) {
 		run  func() (image.Image, error)
 	}{
 		{"duotone", 0.55, func() (image.Image, error) {
-			return Duotone(src, Params{Dark: dark, Light: light})
+			return Duotone(src, opparams.Settings{Dark: dark, Light: light})
 		}},
 		{"duotone_normalized", 0.60, func() (image.Image, error) {
-			return Duotone(src, Params{Dark: dark, Light: light, Normalize: true})
+			return Duotone(src, opparams.Settings{Dark: dark, Light: light, Normalize: true})
 		}},
 		{"posterize", 0.65, func() (image.Image, error) {
-			return Posterize(src, Params{Levels: 5, Dark: dark, Light: light})
+			return Posterize(src, opparams.Settings{Levels: 5, Dark: dark, Light: light})
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -156,7 +157,7 @@ func TestPosterizeReachesEveryLevel(t *testing.T) {
 	m := must(t)
 	src := sceneFixture(assertW, assertH)
 	for _, levels := range []int{3, 5, 8} {
-		out := m(Posterize(src, Params{
+		out := m(Posterize(src, opparams.Settings{
 			Levels: levels, Dark: "#111827", Light: "#fef3c7", Normalize: true,
 		}))
 		if got := len(uniqueColors(out)); got != levels {
@@ -179,22 +180,22 @@ func TestScreenedTreatmentsModulate(t *testing.T) {
 
 	cases := map[string]func() (image.Image, error){
 		"halftone": func() (image.Image, error) {
-			return Halftone(src, Params{LPI: 48, Angle: 15, Dot: "circle", Dark: dark, Light: light})
+			return Halftone(src, opparams.Settings{LPI: 48, Angle: 15, Dot: "circle", Dark: dark, Light: light})
 		},
 		"line_screen": func() (image.Image, error) {
-			return Tier2(src, "line_screen", Params{Spacing: 8, Angle: 45, Dark: dark, Light: light})
+			return Tier2(src, "line_screen", opparams.Settings{Spacing: 8, Angle: 45, Dark: dark, Light: light})
 		},
 		"stipple": func() (image.Image, error) {
-			return Tier2(src, "stipple", Params{Spacing: 7, Seed: 19, Dark: dark, Light: light})
+			return Tier2(src, "stipple", opparams.Settings{Spacing: 7, Seed: 19, Dark: dark, Light: light})
 		},
 		"engraving": func() (image.Image, error) {
-			return Tier2(src, "engraving", Params{Spacing: 8, Dark: dark, Light: light})
+			return Tier2(src, "engraving", opparams.Settings{Spacing: 8, Dark: dark, Light: light})
 		},
 		"dither_ordered": func() (image.Image, error) {
-			return DitherOrdered(src, Params{Dark: dark, Light: light})
+			return DitherOrdered(src, opparams.Settings{Dark: dark, Light: light})
 		},
 		"dither_diffusion": func() (image.Image, error) {
-			return DitherDiffusion(src, Params{Dark: dark, Light: light})
+			return DitherDiffusion(src, opparams.Settings{Dark: dark, Light: light})
 		},
 	}
 
@@ -242,10 +243,10 @@ func TestQuantizingTreatmentsAreBinary(t *testing.T) {
 	src := sceneFixture(assertW, assertH)
 	const dark, light = "#111827", "#fef3c7"
 	cases := map[string]func() (image.Image, error){
-		"dither_ordered":   func() (image.Image, error) { return DitherOrdered(src, Params{Dark: dark, Light: light}) },
-		"dither_diffusion": func() (image.Image, error) { return DitherDiffusion(src, Params{Dark: dark, Light: light}) },
+		"dither_ordered":   func() (image.Image, error) { return DitherOrdered(src, opparams.Settings{Dark: dark, Light: light}) },
+		"dither_diffusion": func() (image.Image, error) { return DitherDiffusion(src, opparams.Settings{Dark: dark, Light: light}) },
 		"halftone": func() (image.Image, error) {
-			return Halftone(src, Params{LPI: 48, Angle: 15, Dark: dark, Light: light})
+			return Halftone(src, opparams.Settings{LPI: 48, Angle: 15, Dark: dark, Light: light})
 		},
 	}
 	for name, run := range cases {
@@ -298,7 +299,7 @@ func TestEveryTreatmentChangesItsInput(t *testing.T) {
 func TestHalftoneIsResolutionIndependent(t *testing.T) {
 	coverage := func(w, h int) float64 {
 		m := must(t)
-		out := m(Halftone(sceneFixture(w, h), Params{
+		out := m(Halftone(sceneFixture(w, h), opparams.Settings{
 			LPI: 40, Angle: 15, Dark: "#111827", Light: "#fef3c7",
 		}))
 		darkC, _ := parseColor("#111827", color.NRGBA{})
@@ -322,7 +323,7 @@ func TestHalftoneIsResolutionIndependent(t *testing.T) {
 
 func TestHalftonePreservesFullyTransparentSource(t *testing.T) {
 	src := image.NewNRGBA(image.Rect(0, 0, 64, 48))
-	got, err := Halftone(src, Params{LPI: 8})
+	got, err := Halftone(src, opparams.Settings{LPI: 8})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -383,8 +384,8 @@ func TestNormalizeStretchesLowContrastSources(t *testing.T) {
 	}
 	darkC, _ := parseColor("#000000", color.NRGBA{})
 	lightC, _ := parseColor("#ffffff", color.NRGBA{})
-	plain := m(Duotone(low, Params{Dark: "#000000", Light: "#ffffff"}))
-	norm := m(Duotone(low, Params{Dark: "#000000", Light: "#ffffff", Normalize: true}))
+	plain := m(Duotone(low, opparams.Settings{Dark: "#000000", Light: "#ffffff"}))
+	norm := m(Duotone(low, opparams.Settings{Dark: "#000000", Light: "#ffffff", Normalize: true}))
 	pc, nc := rampCoverage(plain, darkC, lightC), rampCoverage(norm, darkC, lightC)
 	if nc <= pc*2 {
 		t.Fatalf("normalize did not stretch a low-contrast source: coverage %.3f -> %.3f", pc, nc)
@@ -398,7 +399,7 @@ func TestNormalizeStretchesLowContrastSources(t *testing.T) {
 			flat.SetNRGBA(x, y, color.NRGBA{R: 90, G: 90, B: 90, A: 255})
 		}
 	}
-	out := m(Duotone(flat, Params{Dark: "#000000", Light: "#ffffff", Normalize: true}))
+	out := m(Duotone(flat, opparams.Settings{Dark: "#000000", Light: "#ffffff", Normalize: true}))
 	if got := len(uniqueColors(out)); got != 1 {
 		t.Fatalf("normalize on a flat source produced %d colours, want 1", got)
 	}
@@ -417,7 +418,7 @@ func TestAsciiMosaicRendersGlyphs(t *testing.T) {
 	const dark, light = "#111827", "#fef3c7"
 	darkC, _ := parseColor(dark, color.NRGBA{})
 	const cell = 8
-	out := m(Tier2(sceneFixture(assertW, assertH), "ascii_mosaic", Params{
+	out := m(Tier2(sceneFixture(assertW, assertH), "ascii_mosaic", opparams.Settings{
 		BlockSize: cell, Dark: dark, Light: light,
 	}))
 
@@ -457,7 +458,7 @@ func TestAsciiMosaicRendersGlyphs(t *testing.T) {
 func TestPixelSortReordersPixels(t *testing.T) {
 	m := must(t)
 	src := toNRGBA(t, sceneFixture(assertW, assertH))
-	out := m(Tier2(src, "pixel_sort", Params{Threshold: .55, Axis: "horizontal"}))
+	out := m(Tier2(src, "pixel_sort", opparams.Settings{Threshold: .55, Axis: "horizontal"}))
 
 	moved := 0
 	for y := 0; y < assertH; y++ {

@@ -20,6 +20,7 @@ import (
 	internalhosttool "image-tools/internal/hosttool"
 	"image-tools/internal/jobs"
 	internalmodels "image-tools/internal/models"
+	"image-tools/internal/opid"
 	"image-tools/internal/provision"
 
 	db "github.com/vrooli/api-core/databasetest"
@@ -248,7 +249,7 @@ func TestListModelsAllAndFiltered(t *testing.T) {
 		t.Fatalf("list all returned %d, want %d", len(all.Msg.Models), len(reg.Models()))
 	}
 
-	op := reg.SortedOperations()[0]
+	op := opid.BackgroundRemoval
 	filtered, err := h.ListModels(ctx, connect.NewRequest(&modelsv1.ListModelsRequest{Operation: op}))
 	if err != nil {
 		t.Fatalf("list filtered: %v", err)
@@ -414,8 +415,8 @@ func TestListAndGetReportWeightlessModelsInstalled(t *testing.T) {
 }
 
 func TestSelectModelCPUDefault(t *testing.T) {
-	h, reg := newTestHandler(t, cpuOnlyHost)
-	op := reg.SortedOperations()[0]
+	h, _ := newTestHandler(t, cpuOnlyHost)
+	op := opid.BackgroundRemoval
 	resp, err := h.SelectModel(context.Background(), connect.NewRequest(&modelsv1.SelectModelRequest{Operation: op}))
 	if err != nil {
 		t.Fatalf("select %q: %v", op, err)
@@ -455,7 +456,7 @@ func TestSelectModelUnknownOperationInvalidArgument(t *testing.T) {
 func TestSelectModelDisabledOverlayFailsPrecondition(t *testing.T) {
 	h, reg := newTestHandler(t, cpuOnlyHost)
 	ctx := context.Background()
-	op := reg.SortedOperations()[0]
+	op := opid.BackgroundRemoval
 
 	// Disable every model serving the op; selection must then fail precondition.
 	for _, m := range reg.ForOperation(op) {

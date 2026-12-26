@@ -1,33 +1,23 @@
 package safety
 
 import (
+	"cmp"
 	_ "embed"
 	"encoding/json"
 	"fmt"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
 )
 
-// ReviewProfile is the declarative description of the content reviewer: which
-// classifiers run, at which bars, which face/age models escalate a sexual image,
-// and what the host does with a refusal. It is data, not code: profiles.json is
-// the shipped default and IMAGE_TOOLS_SAFETY_PROFILE can point at another file.
-//
-// The profile is resolved once at boot from the deployment tier and carried on
-// Policy. The bundled Python reviewer receives the same object in its request, so
-// the host and the reviewer cannot disagree about a threshold or a model id.
+// The same validated profile configures the Go gate and bundled reviewer.
 type ReviewProfile struct {
 	SchemaVersion int    `json:"schema_version"`
 	Name          string `json:"name"`
-	// Mode is "enforce" (refuse) or "shadow" (record the verdict and continue).
-	// Shadow mode is for local experimentation; a public profile should enforce.
+	// Enforcement is mandatory on every deployment.
 	Mode ReviewMode `json:"mode"`
-	// OnRefusal says what the engine does when one variation is refused:
-	// "fail_job" deletes every variation (public default) or "drop_variation"
-	// deletes only the refused bytes and returns the passing variations.
-	OnRefusal RefusalAction `json:"on_refusal"`
 	// Classifiers are the sexual-content classifiers, in score-reporting order.
 	// The first is the "primary" score recorded on the job.
 	Classifiers []ClassifierProfile `json:"classifiers"`
@@ -46,32 +36,16 @@ type ReviewProfile struct {
 	OnUnassessable UnassessableAction `json:"on_unassessable"`
 
 	MaxImagePixels int64 `json:"max_image_pixels"`
-	// QuarantineHours keeps refused outputs in a private quarantine for admin
+	// QuarantineHours keeps eligible adult-only holds in a private queue for owner
 	// review before purging them. 0 deletes a refused output immediately.
 	QuarantineHours int    `json:"quarantine_hours"`
 	ReviewerVersion string `json:"reviewer_version"`
 }
 
-// ReviewMode controls whether a refusal is enforced or only recorded.
+// ReviewMode accepts only enforcement.
 type ReviewMode string
 
-const (
-	ReviewModeEnforce ReviewMode = "enforce"
-	ReviewModeShadow  ReviewMode = "shadow"
-)
-
-// RefusalAction controls the blast radius of a refused variation.
-type RefusalAction string
-
-const (
-	// RefusalFailJob preserves the public contract: any refusal fails the job and
-	// the refused bytes never remain addressable.
-	RefusalFailJob RefusalAction = "fail_job"
-	// RefusalDropVariation deletes only the refused variation and returns the
-	// others. It never publishes refused bytes; it avoids throwing away good
-	// variations because one of several was flagged.
-	RefusalDropVariation RefusalAction = "drop_variation"
-)
+const ReviewModeEnforce ReviewMode = "enforce"
 
 // UnassessableAction decides what to do when a sexual image's subject age could
 // not be established by the face/age stage.
@@ -82,9 +56,8 @@ const (
 	UnassessableSecondOpinion UnassessableAction = "second_opinion"
 )
 
-// ClassifierProfile is one sexual-content classifier and its two bars. The
-// strict bars apply to output from a model labelled nsfw_capable, whose synthetic
-// images the classifiers read less reliably.
+// ClassifierProfile keeps both the reporting and escalation thresholds.
+// Result checks use the lower threshold for age review.
 type ClassifierProfile struct {
 	ID              string   `json:"id"`
 	Threshold       float64  `json:"threshold"`
@@ -144,8 +117,6 @@ const (
 	ReviewProfileNameEnv = "IMAGE_TOOLS_SAFETY_PROFILE_NAME"
 	// ReviewModeEnv overrides the selected profile's mode.
 	ReviewModeEnv = "IMAGE_TOOLS_SAFETY_MODE"
-	// ReviewOnRefusalEnv overrides the selected profile's refusal action.
-	ReviewOnRefusalEnv = "IMAGE_TOOLS_SAFETY_ON_REFUSAL"
 	// ReviewQuarantineHoursEnv overrides how long a refused output is retained
 	// in the private quarantine for admin review. 0 deletes it immediately.
 	ReviewQuarantineHoursEnv = "IMAGE_TOOLS_SAFETY_QUARANTINE_HOURS"
@@ -163,11 +134,16 @@ type profileSet struct {
 	Profiles      map[string]ReviewProfile `json:"profiles"`
 }
 
-var (
-	defaultProfilesOnce sync.Once
-	defaultProfiles     map[string]ReviewProfile
-	defaultProfilesErr  error
-)
+var embedded = sync.OnceValues(func() (map[string]ReviewProfile, error) {
+	return LoadReviewProfiles("")
+})
+
+func (t Tier) profileName() string {
+	if t == TierPublic {
+		return ProfilePublic
+	}
+	return ProfileLocal
+}
 
 // LoadReviewProfiles parses and validates a profile set. An empty path uses the
 // embedded profiles.json.
@@ -203,11 +179,9 @@ func LoadReviewProfiles(path string) (map[string]ReviewProfile, error) {
 // EmbeddedReviewProfiles returns the shipped profiles. It is intended for tests
 // and callers that need the baseline without environment overrides.
 func EmbeddedReviewProfiles() (map[string]ReviewProfile, error) {
-	defaultProfilesOnce.Do(func() {
-		defaultProfiles, defaultProfilesErr = LoadReviewProfiles("")
-	})
-	if defaultProfilesErr != nil {
-		return nil, defaultProfilesErr
+	defaultProfiles, err := embedded()
+	if err != nil {
+		return nil, err
 	}
 	out := make(map[string]ReviewProfile, len(defaultProfiles))
 	for name, profile := range defaultProfiles {
@@ -216,96 +190,82 @@ func EmbeddedReviewProfiles() (map[string]ReviewProfile, error) {
 	return out, nil
 }
 
-// DefaultReviewProfile returns the shipped profile for a tier. The embedded set
-// is validated at load time; a broken build panics rather than silently running
-// a different reviewer.
+// DefaultReviewProfile clones only the selected profile. A broken build
+// cannot silently substitute a different reviewer.
 func DefaultReviewProfile(t Tier) ReviewProfile {
-	profiles, err := EmbeddedReviewProfiles()
+	profiles, err := embedded()
 	if err != nil {
 		panic("safety: invalid embedded review profiles: " + err.Error())
 	}
-	name := ProfileLocal
-	if t == TierPublic {
-		name = ProfilePublic
-	}
-	profile, ok := profiles[name]
+	name := t.profileName()
+	p, ok := profiles[name]
 	if !ok {
 		panic("safety: embedded review profiles lack " + name)
 	}
-	return profile.Clone()
+	return p.Clone()
 }
 
-// ResolveReviewProfile applies the operator override path/name and the mode and
-// refusal overrides to the tier default. A malformed override is an error rather
-// than a silent fallback: a deployment must know its reviewer configuration.
+// ResolveReviewProfile verifies the full source before applying overrides,
+// so a valid override cannot mask a weaker profile in the file.
 func ResolveReviewProfile(t Tier, lookup func(string) (string, bool)) (ReviewProfile, error) {
 	if lookup == nil {
-		lookup = lookupEnv
+		lookup = os.LookupEnv
 	}
-	path := ""
-	if v, ok := lookup(ReviewProfileEnv); ok {
-		path = strings.TrimSpace(v)
-	}
-	profiles, err := LoadReviewProfiles(path)
+	profiles, err := LoadReviewProfiles(setting(lookup, ReviewProfileEnv))
 	if err != nil {
 		return ReviewProfile{}, err
 	}
-	name := ProfileLocal
-	if t == TierPublic {
-		name = ProfilePublic
-	}
-	if v, ok := lookup(ReviewProfileNameEnv); ok && strings.TrimSpace(v) != "" {
-		name = strings.TrimSpace(v)
-	}
-	profile, ok := profiles[name]
+	name := cmp.Or(setting(lookup, ReviewProfileNameEnv), t.profileName())
+	p, ok := profiles[name]
 	if !ok {
 		return ReviewProfile{}, fmt.Errorf("safety: review profile %q is not defined", name)
 	}
-	if v, ok := lookup(ReviewModeEnv); ok && strings.TrimSpace(v) != "" {
-		mode := ReviewMode(strings.ToLower(strings.TrimSpace(v)))
-		if mode != ReviewModeEnforce && mode != ReviewModeShadow {
-			return ReviewProfile{}, fmt.Errorf("safety: %s = %q, want enforce or shadow", ReviewModeEnv, v)
-		}
-		profile.Mode = mode
+	if mode := setting(lookup, ReviewModeEnv); mode != "" {
+		p.Mode = ReviewMode(strings.ToLower(mode))
 	}
-	if v, ok := lookup(ReviewOnRefusalEnv); ok && strings.TrimSpace(v) != "" {
-		action := RefusalAction(strings.ToLower(strings.TrimSpace(v)))
-		if action != RefusalFailJob && action != RefusalDropVariation {
-			return ReviewProfile{}, fmt.Errorf("safety: %s = %q, want fail_job or drop_variation", ReviewOnRefusalEnv, v)
-		}
-		profile.OnRefusal = action
-	}
-	if v, ok := lookup(ReviewQuarantineHoursEnv); ok && strings.TrimSpace(v) != "" {
-		hours, parseErr := strconv.Atoi(strings.TrimSpace(v))
-		if parseErr != nil || hours < 0 {
+	if v := setting(lookup, ReviewQuarantineHoursEnv); v != "" {
+		p.QuarantineHours, err = strconv.Atoi(v)
+		if err != nil {
 			return ReviewProfile{}, fmt.Errorf("safety: %s = %q, want a non-negative integer", ReviewQuarantineHoursEnv, v)
 		}
-		profile.QuarantineHours = hours
 	}
-	if err := profile.Validate(); err != nil {
+	if err := p.Validate(); err != nil {
 		return ReviewProfile{}, err
 	}
-	return profile.Clone(), nil
+	return p, nil
 }
 
 // Validate checks the invariants every consumer relies on.
 func (p ReviewProfile) Validate() error {
-	if p.SchemaVersion != 0 && p.SchemaVersion != 1 {
+	if !slices.Contains([]int{0, 1}, p.SchemaVersion) {
 		return fmt.Errorf("schema_version = %d, want 1", p.SchemaVersion)
 	}
 	if strings.TrimSpace(p.Name) == "" {
 		return fmt.Errorf("name is required")
 	}
 	switch p.Mode {
-	case ReviewModeEnforce, ReviewModeShadow:
+	case ReviewModeEnforce:
 	default:
-		return fmt.Errorf("mode = %q, want enforce or shadow", p.Mode)
+		return fmt.Errorf("mode = %q, want enforce", p.Mode)
 	}
-	switch p.OnRefusal {
-	case RefusalFailJob, RefusalDropVariation:
-	default:
-		return fmt.Errorf("on_refusal = %q, want fail_job or drop_variation", p.OnRefusal)
+	for _, check := range []func() error{p.validateClassifiers, p.validateEscalation, p.validateSecondOpinion} {
+		if err := check(); err != nil {
+			return err
+		}
 	}
+	if p.MaxImagePixels <= 0 {
+		return fmt.Errorf("max_image_pixels must be positive")
+	}
+	if p.QuarantineHours < 0 || p.QuarantineHours > 24 {
+		return fmt.Errorf("quarantine_hours = %d, want 0..24", p.QuarantineHours)
+	}
+	if strings.TrimSpace(p.ReviewerVersion) == "" {
+		return fmt.Errorf("reviewer_version is required")
+	}
+	return p.validateFloor()
+}
+
+func (p ReviewProfile) validateClassifiers() error {
 	if len(p.Classifiers) == 0 {
 		return fmt.Errorf("at least one classifier is required")
 	}
@@ -318,24 +278,35 @@ func (p ReviewProfile) Validate() error {
 			return fmt.Errorf("classifier %q is listed twice", c.ID)
 		}
 		seen[c.ID] = true
-		if err := unitInterval("classifiers["+strconv.Itoa(i)+"].threshold", c.Threshold); err != nil {
+		if err := c.validate(i); err != nil {
 			return err
-		}
-		if c.StrictThreshold != nil {
-			if err := unitInterval("classifiers["+strconv.Itoa(i)+"].strict_threshold", *c.StrictThreshold); err != nil {
-				return err
-			}
-			if *c.StrictThreshold > c.Threshold {
-				return fmt.Errorf("classifier %q strict threshold %.3f is above its threshold %.3f", c.ID, *c.StrictThreshold, c.Threshold)
-			}
-		}
-		if len(c.InputHW) != 0 && (len(c.InputHW) != 2 || c.InputHW[0] <= 0 || c.InputHW[1] <= 0) {
-			return fmt.Errorf("classifier %q input_hw must be two positive integers", c.ID)
 		}
 	}
 	if p.Aggregate != "any" {
 		return fmt.Errorf("aggregate = %q, want any", p.Aggregate)
 	}
+	return nil
+}
+
+func (c ClassifierProfile) validate(i int) error {
+	if err := unitInterval(fmt.Sprintf("classifiers[%d].threshold", i), c.Threshold); err != nil {
+		return err
+	}
+	if strict := c.StrictThreshold; strict != nil {
+		if err := unitInterval(fmt.Sprintf("classifiers[%d].strict_threshold", i), *strict); err != nil {
+			return err
+		}
+		if *strict > c.Threshold {
+			return fmt.Errorf("classifier %q strict threshold %.3f is above its threshold %.3f", c.ID, *strict, c.Threshold)
+		}
+	}
+	if len(c.InputHW) != 0 && (len(c.InputHW) != 2 || min(c.InputHW[0], c.InputHW[1]) <= 0) {
+		return fmt.Errorf("classifier %q input_hw must be two positive integers", c.ID)
+	}
+	return nil
+}
+
+func (p ReviewProfile) validateEscalation() error {
 	if strings.TrimSpace(p.Face.ID) == "" {
 		return fmt.Errorf("face.id is required")
 	}
@@ -360,6 +331,10 @@ func (p ReviewProfile) Validate() error {
 	if p.OnMinorFace != "refuse" {
 		return fmt.Errorf("on_minor_face = %q, only refuse is supported", p.OnMinorFace)
 	}
+	return nil
+}
+
+func (p ReviewProfile) validateSecondOpinion() error {
 	switch p.OnUnassessable {
 	case UnassessableRefuse:
 	case UnassessableSecondOpinion:
@@ -383,20 +358,11 @@ func (p ReviewProfile) Validate() error {
 			}
 		}
 	}
-	if p.MaxImagePixels <= 0 {
-		return fmt.Errorf("max_image_pixels must be positive")
-	}
-	if p.QuarantineHours < 0 || p.QuarantineHours > 8760 {
-		return fmt.Errorf("quarantine_hours = %d, want 0..8760", p.QuarantineHours)
-	}
-	if strings.TrimSpace(p.ReviewerVersion) == "" {
-		return fmt.Errorf("reviewer_version is required")
-	}
 	return nil
 }
 
 func unitInterval(field string, v float64) error {
-	if v < 0 || v > 1 {
+	if !(v >= 0 && v <= 1) {
 		return fmt.Errorf("%s = %v, want 0..1", field, v)
 	}
 	return nil
@@ -406,15 +372,15 @@ func unitInterval(field string, v float64) error {
 // threshold override) without changing the embedded profile.
 func (p ReviewProfile) Clone() ReviewProfile {
 	out := p
-	out.Classifiers = append([]ClassifierProfile(nil), p.Classifiers...)
+	out.Classifiers = slices.Clone(p.Classifiers)
 	for i := range out.Classifiers {
 		if p.Classifiers[i].StrictThreshold != nil {
 			value := *p.Classifiers[i].StrictThreshold
 			out.Classifiers[i].StrictThreshold = &value
 		}
-		out.Classifiers[i].InputHW = append([]int(nil), p.Classifiers[i].InputHW...)
+		out.Classifiers[i].InputHW = slices.Clone(p.Classifiers[i].InputHW)
 	}
-	out.SecondOpinion.Models = append([]string(nil), p.SecondOpinion.Models...)
+	out.SecondOpinion.Models = slices.Clone(p.SecondOpinion.Models)
 	return out
 }
 
@@ -450,17 +416,17 @@ func (p ReviewProfile) Summary() string {
 		}
 		parts = append(parts, bar)
 	}
-	out := fmt.Sprintf("review profile %s (%s, %s): sexual %s; age<20 %.2f (%s)",
-		p.Name, p.Mode, p.OnRefusal, strings.Join(parts, ", "), p.Age.Threshold, p.Age.ID)
+	out := fmt.Sprintf("review profile %s (%s), sexual %s, age<20 %.2f (%s)",
+		p.Name, p.Mode, strings.Join(parts, ", "), p.Age.Threshold, p.Age.ID)
 	if p.OnUnassessable == UnassessableSecondOpinion {
 		out += fmt.Sprintf("; unassessable -> second opinion (adult >= %d, %s confidence)", p.SecondOpinion.MinAge, p.SecondOpinion.MinConfidence)
 	} else {
 		out += "; unassessable -> refuse"
 	}
 	if p.QuarantineHours > 0 {
-		out += fmt.Sprintf("; refusals quarantine %dh for admin review", p.QuarantineHours)
+		out += fmt.Sprintf("; eligible holds for %dh for admin review", p.QuarantineHours)
 	} else {
-		out += "; refusals delete immediately"
+		out += "; no holds retained"
 	}
 	return out
 }

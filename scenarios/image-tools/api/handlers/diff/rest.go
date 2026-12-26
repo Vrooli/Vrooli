@@ -29,7 +29,7 @@ type BlobStore interface {
 // Recorder records the comparison as a terminal durable job (uniform
 // observability), satisfied by *internal/jobs.Manager.
 type Recorder interface {
-	Record(spec internaljobs.Spec, resultRef string, runErr error) (internaljobs.Job, error)
+	RecordContext(ctx context.Context, spec internaljobs.Spec, resultRef string, runErr error) (internaljobs.Job, error)
 }
 
 // Deps wires the compare edge's seams.
@@ -73,7 +73,7 @@ func (h *Deps) compareHandler(w http.ResponseWriter, r *http.Request) {
 
 	res, runErr := internaldiff.Compare(baseImg, cmpImg, internalParams)
 	if runErr != nil {
-		_, _ = h.Jobs.Record(internaljobs.Spec{Operation: compareOp, Lane: internaljobs.LaneCPU}, "", runErr)
+		_, _ = h.Jobs.RecordContext(r.Context(), internaljobs.Spec{Operation: compareOp, Lane: internaljobs.LaneCPU}, "", runErr)
 		httpx.WriteError(w, http.StatusUnprocessableEntity, httpx.CodeInvalidRequest, fmt.Sprintf("comparison failed: %v", runErr))
 		return
 	}
@@ -83,13 +83,13 @@ func (h *Deps) compareHandler(w http.ResponseWriter, r *http.Request) {
 		heatmapRef = "diff/" + uuid.NewString() + ".png"
 		if err := h.Store.Put(r.Context(), heatmapRef, bytes.NewReader(res.HeatmapPNG), "image/png"); err != nil {
 			h.logf("diff.compare store heatmap: %v", err)
-			_, _ = h.Jobs.Record(internaljobs.Spec{Operation: compareOp, Lane: internaljobs.LaneCPU}, "", err)
+			_, _ = h.Jobs.RecordContext(r.Context(), internaljobs.Spec{Operation: compareOp, Lane: internaljobs.LaneCPU}, "", err)
 			httpx.WriteError(w, http.StatusInternalServerError, httpx.CodeInternal, "failed to store heat-map")
 			return
 		}
 	}
 
-	job, err := h.Jobs.Record(internaljobs.Spec{Operation: compareOp, Lane: internaljobs.LaneCPU}, heatmapRef, nil)
+	job, err := h.Jobs.RecordContext(r.Context(), internaljobs.Spec{Operation: compareOp, Lane: internaljobs.LaneCPU}, heatmapRef, nil)
 	if err != nil {
 		h.logf("diff.compare record job: %v", err)
 		httpx.WriteError(w, http.StatusInternalServerError, httpx.CodeInternal, "failed to record job")

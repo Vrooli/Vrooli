@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"hash"
 	"io"
 	"net/http"
 	"os"
@@ -52,41 +53,62 @@ func (d HTTPDownloader) DownloadObserved(ctx context.Context, rawURL, destPath s
 
 // downloadWithDigest hashes the exact bytes written after each disk observation.
 func (d HTTPDownloader) downloadWithDigest(ctx context.Context, rawURL, destPath string, observe func(done, total int64) error) (string, int64, error) {
-	client := d.Client
-	if client == nil {
-		client = http.DefaultClient
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
-	if err != nil {
-		return "", 0, err
-	}
-	resp, err := client.Do(req)
-	if err != nil {
-		return "", 0, err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return "", 0, fmt.Errorf("download %s: unexpected status %s", rawURL, resp.Status)
-	}
+	return d.transfer(ctx, rawURL, destPath, sha256.New(), 0, observe)
+}
 
-	f, err := corestorage.OpenFile(destPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+// Full transfers and valid resumed ranges share the same observed write.
+// When a server ignores Range, its 200 already contains a full replacement.
+func (d HTTPDownloader) transfer(ctx context.Context, url, dest string, digest hash.Hash, offset int64, observe func(int64, int64) error) (string, int64, error) {
+	var requested string
+	if offset > 0 {
+		requested = fmt.Sprintf("bytes=%d-", offset)
+	}
+	response, err := requestBytes(ctx, d.Client, url, requested)
 	if err != nil {
 		return "", 0, err
 	}
-	hash := sha256.New()
-	source := &progressReader{r: resp.Body, total: resp.ContentLength, observe: observe}
-	written, err := io.Copy(io.MultiWriter(f, hash), source)
+	if response.StatusCode == http.StatusRequestedRangeNotSatisfiable && offset > 0 {
+		response.Body.Close()
+		return d.downloadWithDigest(ctx, url, dest, observe)
+	}
+	defer response.Body.Close()
+	mode, total := os.O_CREATE|os.O_WRONLY|os.O_TRUNC, response.ContentLength
+	switch {
+	case response.StatusCode == http.StatusOK:
+		offset = 0
+		digest.Reset()
+	case response.StatusCode == http.StatusPartialContent && offset > 0:
+		end, length, err := contentRange(response, offset)
+		if err != nil || end != length-1 {
+			return "", 0, errors.New("resume response has invalid Content-Range")
+		}
+		mode, total = os.O_WRONLY|os.O_APPEND, length
+	default:
+		return "", 0, fmt.Errorf("download %s: unexpected status %s", url, response.Status)
+	}
+	source := progressReader{r: response.Body, done: offset, total: total, observe: observe}
+	return source.writeFile(dest, mode, digest)
+}
+
+func (pr *progressReader) writeFile(path string, mode int, digest hash.Hash) (string, int64, error) {
+	f, err := corestorage.OpenFile(path, mode, 0o600)
+	if err != nil {
+		return "", 0, err
+	}
+	_, err = io.Copy(io.MultiWriter(f, digest), pr)
 	if err = errors.Join(err, f.Close()); err != nil {
 		return "", 0, err
 	}
-	return hex.EncodeToString(hash.Sum(nil)), written, nil
+	if pr.total >= 0 && pr.done != pr.total {
+		return "", 0, errors.New("download response did not complete asset")
+	}
+	return hex.EncodeToString(digest.Sum(nil)), pr.done, nil
 }
 
 type progressReader struct {
 	r       io.Reader
 	done    int64
 	total   int64
-	emit    func(done, total int64)
 	observe func(done, total int64) error
 }
 
@@ -99,13 +121,52 @@ func (e *observationError) Unwrap() error { return e.err }
 
 func (pr *progressReader) Read(p []byte) (int, error) {
 	n, err := pr.r.Read(p)
+	if pr.total >= 0 && int64(n) > pr.total-pr.done {
+		return 0, errors.New("download response exceeds declared length")
+	}
 	pr.done += int64(n)
 	if pr.observe != nil {
 		if observeErr := pr.observe(pr.done, pr.total); observeErr != nil {
 			return 0, &observationError{err: observeErr}
 		}
-	} else if pr.emit != nil {
-		pr.emit(pr.done, pr.total)
 	}
 	return n, err
+}
+
+// requestBytes is used by metadata probes and artifact transfers.
+func requestBytes(ctx context.Context, client *http.Client, url, byteRange string) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return nil, err
+	}
+	if byteRange != "" {
+		req.Header.Set("Range", byteRange)
+	}
+	if client == nil {
+		client = http.DefaultClient
+	}
+	return client.Do(req)
+}
+
+func contentRange(resp *http.Response, offset int64) (int64, int64, error) {
+	value := resp.Header.Get("Content-Range")
+	var start, end, total int64
+	_, err := fmt.Sscanf(value, "bytes %d-%d/%d", &start, &end, &total)
+	if err != nil || value != fmt.Sprintf("bytes %d-%d/%d", start, end, total) || start != offset || end < start || total <= end || (resp.ContentLength >= 0 && resp.ContentLength != end-start+1) {
+		return 0, 0, errors.New("invalid Content-Range")
+	}
+	return end, total, nil
+}
+
+// An absent, compressed or inaccurate Content-Length cannot bypass the
+// streaming limit. One extra byte distinguishes a full buffer from overflow.
+func readBounded(resp *http.Response, limit int64, tooLarge error) ([]byte, error) {
+	if resp.ContentLength > limit {
+		return nil, tooLarge
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
+	if int64(len(body)) > limit {
+		return nil, tooLarge
+	}
+	return body, err
 }

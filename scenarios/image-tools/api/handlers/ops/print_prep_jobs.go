@@ -21,19 +21,19 @@ import (
 	"image-tools/internal/httpx"
 	"image-tools/internal/jobrunner"
 	internaljobs "image-tools/internal/jobs"
+	"image-tools/internal/opid"
 	internalops "image-tools/internal/ops"
 	"image-tools/internal/quarantine"
 	"image-tools/internal/storage"
-	"image-tools/internal/wireops"
 )
 
 const storedPrintPrepJob = "ops/stored_print_prep"
 const maxStoredPrintPrepRequest = 64 << 10
 
 type storedPrintPrepPayload struct {
-	InputRef    string              `json:"input_ref"`
-	InputSHA256 string              `json:"input_sha256"`
-	Params      *internalops.Params `json:"params"`
+	InputRef    string                `json:"input_ref"`
+	InputSHA256 string                `json:"input_sha256"`
+	Params      *internalops.Settings `json:"params"`
 }
 
 type storedPrintPrepRequest struct {
@@ -46,7 +46,7 @@ type storedPrintPrepRequest struct {
 // shared durable job manager. The payload binds the stable input reference to
 // its content digest so restart recovery cannot silently consume changed bytes.
 func RegisterPrintPrepRunner(dispatcher *jobrunner.Dispatcher, store BlobStore, guard storage.Guard) {
-	dispatcher.Register(storedPrintPrepJob, func(ctx context.Context, job internaljobs.Job, emit func(int, string)) (internaljobs.Result, error) {
+	dispatcher.Register(opid.PrintPrep, func(ctx context.Context, job internaljobs.Job, emit func(int, string)) (internaljobs.Result, error) {
 		var payload storedPrintPrepPayload
 		if err := json.Unmarshal(job.Payload, &payload); err != nil {
 			return internaljobs.Result{}, fmt.Errorf("decode stored print preparation payload: %w", err)
@@ -74,13 +74,12 @@ func RegisterPrintPrepRunner(dispatcher *jobrunner.Dispatcher, store BlobStore, 
 			return internaljobs.Result{}, fmt.Errorf("stored print preparation input changed after admission")
 		}
 		emit(5, "Preparing print-ready image")
-		result, err := internalops.ExecuteContext(ctx, "print_prep", inspected.Bytes, payload.Params)
+		result, err := internalops.ExecuteContext(ctx, opid.PrintPrep, inspected.Bytes, payload.Params)
 		if err != nil {
 			return internaljobs.Result{}, err
 		}
 		emit(95, "Publishing print-prepared image")
-		outputHash := sha256.Sum256(result.Bytes)
-		outputRef, err := store.Write(ctx, storage.OutputTarget{BlobKey: "out/print-prep-" + hex.EncodeToString(outputHash[:]) + ".png"}, bytes.NewReader(result.Bytes), result.Mime)
+		outputRef, err := store.Write(ctx, storage.OutputTarget{BlobKey: "out/print-prep-" + job.ID + ".png"}, bytes.NewReader(result.Bytes), result.Mime)
 		if err != nil {
 			return internaljobs.Result{}, fmt.Errorf("publish print-prepared image: %w", err)
 		}
@@ -94,6 +93,12 @@ func RegisterPrintPrepRunner(dispatcher *jobrunner.Dispatcher, store BlobStore, 
 			meta["resolved_"+name] = strconv.FormatFloat(value, 'f', -1, 64)
 		}
 		return internaljobs.Result{Ref: outputRef, Meta: meta}, nil
+	})
+	// Old persisted work had a transport-specific operation name. Resume
+	// through the canonical runner so its admissions and releases also apply.
+	dispatcher.Register(storedPrintPrepJob, func(ctx context.Context, job internaljobs.Job, emit func(int, string)) (internaljobs.Result, error) {
+		job.Operation = opid.PrintPrep
+		return dispatcher.Run(ctx, job, emit)
 	})
 }
 
@@ -179,7 +184,7 @@ func SubmitStoredPrintPrep(ctx context.Context, queue retainedJobQueue, store Bl
 	if wireParams == nil || wireParams.GetPrintPrep() == nil {
 		return internaljobs.Job{}, &printPrepSubmissionError{status: http.StatusBadRequest, code: httpx.CodeInvalidRequest, publicMessage: "params.print_prep is required"}
 	}
-	params, err := wireops.Translate("print_prep", wireParams)
+	params, err := internalops.FromProto(opid.PrintPrep, wireParams)
 	if err != nil {
 		return internaljobs.Job{}, &printPrepSubmissionError{status: http.StatusBadRequest, code: httpx.CodeInvalidRequest, publicMessage: err.Error(), err: err}
 	}
@@ -228,7 +233,7 @@ func SubmitStoredPrintPrep(ctx context.Context, queue retainedJobQueue, store Bl
 		return internaljobs.Job{}, &printPrepSubmissionError{status: http.StatusInternalServerError, code: httpx.CodeInternal, publicMessage: "could not prepare stored print preparation job", err: err}
 	}
 	job, err := queue.Submit(ctx, internaljobs.Spec{
-		Operation: storedPrintPrepJob, Lane: internaljobs.LaneCPU, Payload: payload,
+		Operation: opid.PrintPrep, Lane: internaljobs.LaneCPU, Payload: payload,
 		ClientOperationID: operationID, RequestFingerprint: fingerprint, ExecutionTimeoutSeconds: 180,
 	})
 	if errors.Is(err, internaljobs.ErrIdempotencyConflict) {

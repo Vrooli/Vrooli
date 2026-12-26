@@ -117,7 +117,7 @@ func TestStagingNewestWriteAnywhereInTreeKeepsItFresh(t *testing.T) {
 }
 
 func TestSweepStagingReclaimsOnlyAbandonedAndCountsBytes(t *testing.T) {
-	h, root := stagingHarness(t, Config{StagingGrace: time.Hour, AutoOffload: true})
+	h, root := stagingHarness(t, Config{StagingGrace: time.Hour, SweepAbandoned: true})
 	models := filepath.Join(root, "staging", "models")
 	owned := stageDir(t, models, ".acquiring-owned-aaaaaaaaaaaa", 1<<20, 48*time.Hour)
 	stale := stageDir(t, filepath.Join(root, "models"), ".acquiring-858204562", 2<<20, 6*time.Hour)
@@ -166,7 +166,7 @@ func TestSweepStagingReclaimsOnlyAbandonedAndCountsBytes(t *testing.T) {
 }
 
 func TestSweepRechecksOwnershipUnderTheHold(t *testing.T) {
-	h, root := stagingHarness(t, Config{StagingGrace: time.Hour, AutoOffload: true})
+	h, root := stagingHarness(t, Config{StagingGrace: time.Hour, SweepAbandoned: true})
 	stale := stageDir(t, filepath.Join(root, "staging", "models"), ".acquiring-race-aaaaaaaaaaaa", 1<<20, 6*time.Hour)
 	// An acquisition claims and writes between the listing and the removal.
 	h.svc.deps.Now = func() time.Time { return testNow }
@@ -189,21 +189,21 @@ func TestSweepRechecksOwnershipUnderTheHold(t *testing.T) {
 	}
 }
 
-func TestSweepPassOnlyReportsWhenAutoOffloadIsOff(t *testing.T) {
-	h, root := stagingHarness(t, Config{StagingGrace: time.Hour, AutoOffload: false})
+func TestSweepPassOnlyReportsWhenSweepAbandonedIsOff(t *testing.T) {
+	h, root := stagingHarness(t, Config{StagingGrace: time.Hour, SweepAbandoned: false})
 	stale := stageDir(t, filepath.Join(root, "models"), ".acquiring-858204562", 1<<20, 6*time.Hour)
 	if err := h.svc.sweepPass(context.Background(), TriggerBoot); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(stale); err != nil {
-		t.Fatalf("auto-offload off must not delete: %v", err)
+		t.Fatalf("staging cleanup off must not delete: %v", err)
 	}
-	h.svc.cfg.AutoOffload = true
+	h.svc.cfg.SweepAbandoned = true
 	if err := h.svc.sweepPass(context.Background(), TriggerBoot); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Lstat(stale); !os.IsNotExist(err) {
-		t.Fatalf("auto-offload on must reclaim: %v", err)
+		t.Fatalf("staging cleanup on must reclaim: %v", err)
 	}
 }
 

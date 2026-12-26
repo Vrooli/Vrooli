@@ -22,7 +22,7 @@ type fakeModelStorage struct {
 }
 
 func (f *fakeModelStorage) Config() modelstorage.Config {
-	return modelstorage.Config{Policy: modelstorage.DefaultPolicy(), AutoAcquire: true, AutoOffload: true, Interval: 30 * time.Minute}
+	return modelstorage.Config{Policy: modelstorage.DefaultPolicy(), AutoAcquire: true, Interval: 30 * time.Minute}
 }
 
 // report is evaluated with the host floor the ledger reported (50 GiB); the
@@ -71,7 +71,7 @@ func TestStorageRPCsReportPlanAndHonourDryRun(t *testing.T) {
 	if report.GetMode() != modelstorage.ModeAdaptive || report.GetIdleThresholdSeconds() <= 0 || len(report.GetCandidates()) != 1 || !report.GetCandidates()[0].GetSelected() {
 		t.Fatalf("status report=%v", report)
 	}
-	if report.GetPolicy().GetFloorBytes() != 50<<30 || !report.GetPolicy().GetAutoOffload() {
+	if report.GetPolicy().GetFloorBytes() != 50<<30 || report.GetPolicy().GetAutoOffload() {
 		t.Fatalf("policy=%v", report.GetPolicy())
 	}
 

@@ -1,17 +1,16 @@
 package models
 
 import (
-	"context"
 	"fmt"
 	"math"
 	"strconv"
 	"strings"
 	"time"
 
-	"connectrpc.com/connect"
+	"github.com/vrooli/cli-core/cliapp"
 	modelsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/models"
 
-	"github.com/vrooli/cli-core/cliapp"
+	"image-tools/cli/internal/rpc"
 )
 
 // storage renders GetModelStorage: headroom, the adaptive idle threshold, the
@@ -25,19 +24,19 @@ func (h *handlers) storage(ctx cliapp.RunContext) error {
 		}
 		limit = int32(n) // #nosec G109 -- n is bounded to MaxInt32 above.
 	}
-	resp, err := h.client.GetModelStorage(context.Background(), connect.NewRequest(&modelsv1.GetModelStorageRequest{ReceiptLimit: limit}))
+	resp, err := rpc.Call("read model storage", h.client.GetModelStorage, &modelsv1.GetModelStorageRequest{ReceiptLimit: limit})
 	if err != nil {
-		return cliapp.WrapAPIError("read model storage", err, nil)
+		return err
 	}
-	if resp == nil || resp.Msg == nil || resp.Msg.Report == nil {
+	if resp.Report == nil {
 		return fmt.Errorf("server returned no model storage report")
 	}
-	results := formatStorageReport(resp.Msg.Report)
-	for _, r := range resp.Msg.Receipts {
+	results := formatStorageReport(resp.Report)
+	for _, r := range resp.Receipts {
 		results = append(results, formatReceipt(r))
 	}
-	return cliapp.RenderProtoList(ctx, resp.Msg, cliapp.ListReport{
-		Summary:        storageSummary(resp.Msg.Report, "Model storage"),
+	return cliapp.RenderProtoList(ctx, resp, cliapp.ListReport{
+		Summary:        storageSummary(resp.Report, "Model storage"),
 		ResultsHeading: "Candidates (offload order) and recent receipts",
 		Results:        results,
 		RetrievalHints: []string{
@@ -57,15 +56,15 @@ func (h *handlers) offload(ctx cliapp.RunContext) error {
 		}
 		req.NeedBytes = n
 	}
-	resp, err := h.client.OffloadModels(context.Background(), connect.NewRequest(req))
+	resp, err := rpc.Call("offload models", h.client.OffloadModels, req)
 	if err != nil {
-		return cliapp.WrapAPIError("offload models", err, nil)
+		return err
 	}
-	if resp == nil || resp.Msg == nil || resp.Msg.Report == nil {
+	if resp.Report == nil {
 		return fmt.Errorf("server returned no offload report")
 	}
-	report := resp.Msg.Report
-	if !resp.Msg.Applied {
+	report := resp.Report
+	if !resp.Applied {
 		results := []string{}
 		for _, c := range report.Candidates {
 			if c.Selected {
@@ -75,7 +74,7 @@ func (h *handlers) offload(ctx cliapp.RunContext) error {
 		if len(results) == 0 {
 			results = append(results, "nothing would be offloaded now")
 		}
-		return cliapp.RenderProtoList(ctx, resp.Msg, cliapp.ListReport{
+		return cliapp.RenderProtoList(ctx, resp, cliapp.ListReport{
 			Summary:        storageSummary(report, "Dry-run (nothing removed)"),
 			ResultsHeading: "Would offload",
 			Results:        results,
@@ -84,14 +83,14 @@ func (h *handlers) offload(ctx cliapp.RunContext) error {
 	}
 	changes := []string{}
 	removed := uint64(0)
-	for _, r := range resp.Msg.Receipts {
+	for _, r := range resp.Receipts {
 		changes = append(changes, formatReceipt(r))
 		if r.Outcome == "removed" {
 			removed += r.Bytes
 		}
 	}
-	return cliapp.RenderProtoMutation(ctx, resp.Msg, cliapp.MutationReport{
-		Result:      []string{fmt.Sprintf("Offloaded %s across %d attempt(s).", humanBytes(int64(removed)), len(resp.Msg.Receipts))},
+	return cliapp.RenderProtoMutation(ctx, resp, cliapp.MutationReport{
+		Result:      []string{fmt.Sprintf("Offloaded %s across %d attempt(s).", humanBytes(int64(removed)), len(resp.Receipts))},
 		Changes:     changes,
 		NextCommand: []string{"`models storage` — confirm headroom and receipts"},
 	})
@@ -107,18 +106,15 @@ func (h *handlers) unkeep(ctx cliapp.RunContext) error { return h.setKeep(ctx, f
 
 func (h *handlers) setKeep(ctx cliapp.RunContext, keep bool, reason string) error {
 	id := ctx.Positional("id")
-	resp, err := h.client.SetModelKeep(context.Background(), connect.NewRequest(&modelsv1.SetModelKeepRequest{Id: id, Keep: keep, Reason: reason}))
+	resp, err := rpc.Call(fmt.Sprintf("set keep pin for %q", id), h.client.SetModelKeep, &modelsv1.SetModelKeepRequest{Id: id, Keep: keep, Reason: reason})
 	if err != nil {
-		return cliapp.WrapAPIError(fmt.Sprintf("set keep pin for %q", id), err, nil)
-	}
-	if resp == nil || resp.Msg == nil {
-		return fmt.Errorf("server returned no keep response")
+		return err
 	}
 	result := fmt.Sprintf("Kept %s: offload will never remove its weights.", id)
 	if !keep {
 		result = fmt.Sprintf("Unkept %s: the adaptive policy may offload it when idle.", id)
 	}
-	return cliapp.RenderProtoMutation(ctx, resp.Msg, cliapp.MutationReport{
+	return cliapp.RenderProtoMutation(ctx, resp, cliapp.MutationReport{
 		Result:      []string{result},
 		NextCommand: []string{"`models storage` — see the candidate's protections"},
 	})
@@ -142,13 +138,17 @@ func storageSummary(r *modelsv1.ModelStorageReport, title string) []string {
 	if r.GetIdleThresholdSeconds() >= 0 {
 		threshold = humanDuration(r.GetIdleThresholdSeconds())
 	}
+	removal := "Removal requires --apply. Installed weights stay in place until explicitly removed."
+	if p.GetAutoOffload() {
+		removal = "The connected service removes idle models automatically every " + humanDuration(p.GetIntervalSeconds()) + "."
+	}
 	lines := []string{
 		fmt.Sprintf("%s: mode %s, %s free, %s headroom above the %s floor (reserve %s, ample %s).",
 			title, r.GetMode(), humanBytes(int64(r.GetFreeBytes())), humanBytes(r.GetHeadroomBytes()), humanBytes(int64(p.GetFloorBytes())),
 			humanBytes(int64(p.GetReserveBytes())), humanBytes(int64(p.GetAmpleBytes()))),
 		fmt.Sprintf("Idle threshold: %s. Installed weights: %s across %d model(s).", threshold, humanBytes(int64(r.GetInstalledBytes())), len(r.GetCandidates())),
 		fmt.Sprintf("Selected: %s; projected headroom %s (target %s).", humanBytes(int64(r.GetSelectedBytes())), humanBytes(r.GetProjectedHeadroomBytes()), humanBytes(r.GetTargetHeadroomBytes())),
-		fmt.Sprintf("Auto-acquire %s; auto-offload %s (every %s).", onOff(p.GetAutoAcquire()), onOff(p.GetAutoOffload()), humanDuration(p.GetIntervalSeconds())),
+		fmt.Sprintf("Auto-acquire %s. %s", onOff(p.GetAutoAcquire()), removal),
 		fmt.Sprintf("Staging: %s held by acquisitions; abandoned staging %s across %d dir(s), reclaimed after %s without writes.",
 			humanBytes(int64(r.GetStagingBytes())), humanBytes(int64(r.GetAbandonedStagingBytes())), r.GetAbandonedStagingCount(), humanDuration(p.GetStagingGraceSeconds())),
 	}

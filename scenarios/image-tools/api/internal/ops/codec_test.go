@@ -26,7 +26,7 @@ func testImage() *image.RGBA {
 // clone; the current row returns the immutable decoded source for the encoder.
 func BenchmarkConvertImageTransform(b *testing.B) {
 	src := image.NewRGBA(image.Rect(0, 0, 4000, 3000))
-	params := &Params{Format: FormatPNG}
+	params := &Settings{Format: FormatPNG}
 	b.Run("legacy_clone", func(b *testing.B) {
 		b.ReportAllocs()
 		for i := 0; i < b.N; i++ {
@@ -50,7 +50,7 @@ var convertImageAllocationSink image.Image
 
 func TestConvertImageTransformAllocationBudget(t *testing.T) {
 	src := image.NewRGBA(image.Rect(0, 0, 4000, 3000))
-	params := &Params{Format: FormatPNG}
+	params := &Settings{Format: FormatPNG}
 	allocs := testing.AllocsPerRun(100, func() {
 		out, err := convertImage(src, params)
 		if err != nil {

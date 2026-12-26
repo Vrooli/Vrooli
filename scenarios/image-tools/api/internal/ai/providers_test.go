@@ -978,3 +978,18 @@ func TestWarmGPUOOMDoesNotRequestCPUWhenIneligible(t *testing.T) {
 		})
 	}
 }
+
+// Every generated technique needs a host provider. In the other direction,
+// listing an executable without a technique makes it impossible to use.
+func TestDeclaredProviderBindings(t *testing.T) {
+	pending := declaredTechniques()
+	for _, p := range providerSpecs() {
+		if len(p.techniques) == 0 {
+			t.Errorf("%s has no runner", p.name)
+		}
+		delete(pending, p.name)
+	}
+	for name := range pending {
+		t.Errorf("undeclared local provider %q", name)
+	}
+}

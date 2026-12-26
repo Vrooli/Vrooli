@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"image-tools/internal/evidence"
+
 	apidb "github.com/vrooli/api-core/database"
 
 	db "github.com/vrooli/api-core/databasetest"
@@ -14,7 +16,7 @@ import (
 func newRecorder(t *testing.T) *Recorder {
 	t.Helper()
 	d := db.NewSQLite(t)
-	if err := apidb.EnsureSchemas(context.Background(), d, apidb.SchemaProviderFunc(Schema)); err != nil {
+	if err := apidb.EnsureSchemas(context.Background(), d, apidb.SchemaProviderFunc(evidence.Schema)); err != nil {
 		t.Fatalf("ensure schemas: %v", err)
 	}
 	return NewRecorder(d)

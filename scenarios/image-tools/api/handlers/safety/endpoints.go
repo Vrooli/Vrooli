@@ -6,16 +6,43 @@ import (
 	safetyconnect "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/safety/safety_v1connect"
 )
 
-// Endpoints describes the safety module's surface. GetPolicy is a generated
-// Connect procedure (pure policy discovery); enforcement lives on the AI submit
-// edge, so the safety domain exposes no execution endpoint of its own.
+// The Rules page reads the same evolving vocabulary used in decisions.
+// Settings, agreements and send-out are owner-facing controls.
+func browserEndpoint(id, method, path, summary, description string) module.EndpointDescriptor {
+	rule := module.BrowserRESTException(description)
+	empty := module.RESTPayload{Transport: "none", Conformance: "none"}
+	if method == "GET" {
+		rule.ProtoPayloads.Request = empty
+	}
+	if path == "agreements" && method != "GET" {
+		rule.ProtoPayloads.Response = empty
+	}
+	if path == "send" {
+		rule.ProtoPayloads.Response.Transport = "binary"
+	}
+	return module.EndpointDescriptor{
+		ID: "safety_" + id, Path: "/api/v1/safety/" + path, Method: method, Summary: summary,
+		Description: description, Category: "safety", RESTException: rule,
+	}
+}
+
+// Endpoints describes rule discovery, owner settings and guarded send-out.
 var Endpoints = []module.EndpointDescriptor{
+	browserEndpoint("rules", "GET", "rules", "List the installed rules", "The Rules page lists decision facts, rows, duties and who can answer questions."),
+	browserEndpoint("decide", "POST", "decide", "Explore a hypothetical decision", "The Rules page tests a facts object without authorizing jobs or files."),
+	browserEndpoint("settings", "GET", "settings", "Read permission settings", "Settings displays the owner and app profiles and the spending limit."),
+	browserEndpoint("change_settings", "PUT", "settings", "Change permission settings", "The owner can adjust profiles and spending in Settings."),
+	browserEndpoint("agreements", "GET", "agreements", "Read agreements", "Photo details lists current agreements by named person for the asset_id query parameter."),
+	browserEndpoint("agree", "POST", "agreements", "Record an agreement", "The owner confirms one scope for one named person in a photo."),
+	browserEndpoint("revoke", "DELETE", "agreements", "Remove an agreement", "The owner can withdraw one agreement in photo details."),
+	browserEndpoint("send_check", "POST", "send/check", "Check a retained picture", "Send out displays the decision for the stored observations, rights and requested use."),
+	browserEndpoint("send", "POST", "send", "Send a picture", "Send out rechecks permission before downloading a clean PNG, JPEG or WebP with any required AI mark."),
 	{
 		ID:          "safety_get_policy",
 		Path:        safetyconnect.SafetyServiceGetPolicyProcedure,
 		Method:      "POST",
 		Summary:     "Get the resolved Responsible-Use deployment policy",
-		Description: "Returns the resolved Responsible-Use policy for the running deployment tier (local = unrestricted; public = consent-gated + NSFW auto-scan + provenance + rate-limit), plus the per-operation consent-weight table. Pure discovery; enforcement happens server-side on the AI submit edge.",
+		Description: "Returns deployment settings and confirmation weights for existing Connect clients. Use the rules endpoint to inspect the full decision.",
 		Category:    "safety",
 		Response: &module.Schema{
 			Type: "object",
@@ -137,7 +164,7 @@ var Endpoints = []module.EndpointDescriptor{
 		Path:        "/api/v1/safety/quarantine/{id}",
 		Method:      "GET",
 		Summary:     "Fetch one quarantined refusal for admin review",
-		Description: "Streams the retained bytes of a pending quarantine entry. The ordinary /api/v1/blobs/ route refuses the quarantine namespace. Local deployments are ungated; a public deployment requires the admin token. Add ?download=1 for an attachment.",
+		Description: "Streams the retained bytes of a pending quarantine entry. The ordinary /api/v1/blobs/ route refuses the quarantine namespace. The owner can view a retained case. Shared installs also require the admin token. Add ?download=1 for an attachment.",
 		Category:    "safety",
 		Response:    &module.Schema{Type: "binary"},
 		Errors: []module.ErrorDesc{

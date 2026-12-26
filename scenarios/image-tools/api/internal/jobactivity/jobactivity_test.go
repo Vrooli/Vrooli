@@ -155,3 +155,18 @@ func TestBusOutageNeverAffectsJobs(t *testing.T) {
 	}
 	publisher.Wait()
 }
+
+func TestPlannerLinksToActivityAndNeverReceivesSharedJobs(t *testing.T) {
+	r, sent := reporterAt(&created)
+	work := job(jobs.StateRunning, 300)
+	work.Owner = "shared-person"
+	r.Observe(work)
+	if len(sent.sent) != 0 {
+		t.Fatal("shared job leaked to machine activity")
+	}
+	work.Owner = "personal-local-owner"
+	r.Observe(work)
+	if len(sent.sent) != 1 || sent.sent[0].OwnerRoute != "/activity" {
+		t.Fatalf("planner link missing: %#v", sent.sent)
+	}
+}

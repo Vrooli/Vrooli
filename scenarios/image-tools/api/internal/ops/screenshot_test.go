@@ -24,7 +24,7 @@ func framed(frameCol, contentCol color.NRGBA, band int) image.Image {
 
 func TestScreenshotCleanupTrimsUniformFrame(t *testing.T) {
 	img := framed(color.NRGBA{240, 240, 240, 255}, color.NRGBA{10, 120, 200, 255}, 10)
-	out, err := ScreenshotCleanup(img, &Params{})
+	out, err := ScreenshotCleanup(img, &Settings{})
 	if err != nil {
 		t.Fatalf("ScreenshotCleanup: %v", err)
 	}
@@ -52,7 +52,7 @@ func TestScreenshotCleanupTrimsAsymmetricChromeOnly(t *testing.T) {
 			img.SetNRGBA(x, y, c)
 		}
 	}
-	out, err := ScreenshotCleanup(img, &Params{})
+	out, err := ScreenshotCleanup(img, &Settings{})
 	if err != nil {
 		t.Fatalf("ScreenshotCleanup: %v", err)
 	}
@@ -69,7 +69,7 @@ func TestScreenshotCleanupKeepsUnframedImage(t *testing.T) {
 			img.SetNRGBA(x, y, color.NRGBA{uint8(x * 6), uint8(y * 6), uint8((x + y) * 3), 255})
 		}
 	}
-	out, err := ScreenshotCleanup(img, &Params{})
+	out, err := ScreenshotCleanup(img, &Settings{})
 	if err != nil {
 		t.Fatalf("ScreenshotCleanup: %v", err)
 	}
@@ -82,7 +82,7 @@ func TestScreenshotCleanupHonorsSafetyCeiling(t *testing.T) {
 	// A frame wider than the default ceiling stops at the ceiling rather than
 	// eating the content, and a fully uniform image is returned unchanged.
 	img := framed(color.NRGBA{255, 255, 255, 255}, color.NRGBA{0, 0, 0, 255}, 30)
-	out, err := ScreenshotCleanup(img, &Params{})
+	out, err := ScreenshotCleanup(img, &Settings{})
 	if err != nil {
 		t.Fatalf("ScreenshotCleanup: %v", err)
 	}
@@ -93,7 +93,7 @@ func TestScreenshotCleanupHonorsSafetyCeiling(t *testing.T) {
 
 func TestScreenshotCleanupPaddingRestoresMargin(t *testing.T) {
 	img := framed(color.NRGBA{0, 0, 0, 255}, color.NRGBA{200, 40, 40, 255}, 10)
-	out, err := ScreenshotCleanup(img, &Params{PaddingPx: 4})
+	out, err := ScreenshotCleanup(img, &Settings{PaddingPx: 4})
 	if err != nil {
 		t.Fatalf("ScreenshotCleanup: %v", err)
 	}

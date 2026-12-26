@@ -10,6 +10,8 @@ package treatments
 import (
 	"fmt"
 	"image"
+	"image-tools/internal/opid"
+	"image-tools/internal/opparams"
 	"image/color"
 	"image/draw"
 	"math"
@@ -36,74 +38,6 @@ const (
 	// as an aliased dotted trail, which is noise wearing the costume of detail.
 	minInkWidth = 1.0
 )
-
-// Params is the transport-independent parameter set for treatment operations.
-type Params struct {
-	Dark, Light, Mid string
-	MidLow, MidHigh  float64
-	Levels           int
-	LPI              int
-	Angle            float64
-	Dot              string
-	Seed             int64
-	Amount           float64
-	Contrast         float64
-	ScrimColor       string
-	Direction        string
-	Opacity          float64
-	// RegionX/Y/Width/Height scope a scrim to the area copy actually occupies,
-	// as fractions of the frame. Zero width or height means the whole-frame
-	// directional gradient, which is what a scrim was before this.
-	RegionX, RegionY          float64
-	RegionWidth, RegionHeight float64
-	// RegionFeather is how far the pool eases out past the region, as a
-	// fraction of the SHORT edge so its softness is the same shape on a hero
-	// and on a phone. Zero takes a default rather than a hard rectangle: a
-	// visible box is worse than no scrim, because a reader sees the box before
-	// they read the headline.
-	RegionFeather float64
-	// KnockoutX/Y/Width/Height reserve an area the screen must not print, as
-	// fractions of the frame — the printer's term for the hole left in an ink
-	// layer so something else can sit there. Zero width or height means no
-	// knockout, which is what every treatment was before this.
-	//
-	// It is honoured by lifting the area to the top of the tonal ramp BEFORE
-	// the operation runs, not by repairing the result afterwards. A screen
-	// reads tone: fed white it lays no ink and returns its own paper colour, so
-	// the area comes out as the same cream or blue the rest of the picture is
-	// printed on. Repairing afterwards would put the untreated source back
-	// instead, and an area of raw grey in the middle of a duotone reads as a
-	// fault rather than as paper.
-	KnockoutX, KnockoutY          float64
-	KnockoutWidth, KnockoutHeight float64
-	// KnockoutFeather is how far the reserve eases back into the picture, as a
-	// fraction of the SHORT edge, for the same reason RegionFeather is. It also
-	// does load-bearing work a scrim's feather does not: operations that read
-	// neighbouring pixels (defocus, motion blur, displacement) drag ink inward
-	// from beyond the edge, and the feather is the margin that absorbs it
-	// before it reaches the copy.
-	KnockoutFeather float64
-	// KnockoutSolid cuts the reserve the other way: full ink instead of none.
-	// See the proto's Knockout.solid for why both directions exist.
-	KnockoutSolid bool
-	Spacing       float64
-	Radius        int
-	BladeCount    int
-	Distance      int
-	Amplitude     float64
-	Threshold     float64
-	Curve         float64
-	BlockSize     int
-	Axis          string
-	// Normalize stretches the source's tonal range onto the full ink ramp
-	// before mapping (a p1–p99 auto-level). It makes a low-contrast source use
-	// the whole ramp instead of a sliver of it. It is off by default because it
-	// makes the result depend on whole-image statistics: the same crop rendered
-	// alone and rendered as part of a larger frame will differ. Styles that
-	// render whole frames should turn it on; tiled or incremental renders
-	// should leave it off.
-	Normalize bool
-}
 
 func parseColor(value string, fallback color.NRGBA) (color.NRGBA, error) {
 	if strings.TrimSpace(value) == "" {
@@ -180,7 +114,7 @@ func colorOr(value string, fallback color.NRGBA) color.NRGBA {
 // given source. With Normalize set it first measures the source's p1–p99
 // lightness span and stretches that onto 0..1, so a low-contrast source still
 // uses the whole ink ramp. The returned function is pure and allocation-free.
-func toneMapper(src *image.NRGBA, p Params) func(color.NRGBA) float64 {
+func toneMapper(src *image.NRGBA, p opparams.Settings) func(color.NRGBA) float64 {
 	if !p.Normalize {
 		return lightness
 	}
@@ -248,7 +182,7 @@ func mix(a, b color.NRGBA, t float64) color.NRGBA {
 
 // Duotone maps perceptual lightness onto a two-ink ramp. When Mid is set, the
 // third ink is used only in the declared normalized lightness band.
-func Duotone(src image.Image, p Params) (image.Image, error) {
+func Duotone(src image.Image, p opparams.Settings) (image.Image, error) {
 	dark, err := parseColor(p.Dark, color.NRGBA{R: 20, G: 24, B: 40, A: 255})
 	if err != nil {
 		return nil, err
@@ -284,7 +218,7 @@ func Duotone(src image.Image, p Params) (image.Image, error) {
 
 // Posterize quantizes perceptual lightness to a fixed number of levels and
 // remaps the result through a deterministic ink ramp.
-func Posterize(src image.Image, p Params) (image.Image, error) {
+func Posterize(src image.Image, p opparams.Settings) (image.Image, error) {
 	if p.Levels < 2 || p.Levels > 256 {
 		return nil, fmt.Errorf("treatments: posterize levels must be 2..256")
 	}
@@ -311,7 +245,7 @@ func Posterize(src image.Image, p Params) (image.Image, error) {
 }
 
 // Halftone renders luminance as a rotated, resolution-independent dot screen.
-func Halftone(src image.Image, p Params) (image.Image, error) {
+func Halftone(src image.Image, p opparams.Settings) (image.Image, error) {
 	if p.LPI < 2 || p.LPI > 512 {
 		return nil, fmt.Errorf("treatments: halftone lpi must be 2..512")
 	}
@@ -377,7 +311,7 @@ func Halftone(src image.Image, p Params) (image.Image, error) {
 
 var bayer4 = [4][4]int{{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}}
 
-func ditherInk(src image.Image, p Params, diffusion bool) (image.Image, error) {
+func ditherInk(src image.Image, p opparams.Settings, diffusion bool) (image.Image, error) {
 	dark, err := parseColor(p.Dark, color.NRGBA{A: 255})
 	if err != nil {
 		return nil, err
@@ -443,17 +377,21 @@ func ditherInk(src image.Image, p Params, diffusion bool) (image.Image, error) {
 	return out, nil
 }
 
-func DitherOrdered(src image.Image, p Params) (image.Image, error)   { return ditherInk(src, p, false) }
-func DitherDiffusion(src image.Image, p Params) (image.Image, error) { return ditherInk(src, p, true) }
+func DitherOrdered(src image.Image, p opparams.Settings) (image.Image, error) {
+	return ditherInk(src, p, false)
+}
+func DitherDiffusion(src image.Image, p opparams.Settings) (image.Image, error) {
+	return ditherInk(src, p, true)
+}
 
 // Grain adds deterministic zero-mean noise. xorshift is used instead of the
 // package-global PRNG so the output is stable across processes and platforms.
-func Grain(src image.Image, p Params) (image.Image, error) {
+func Grain(src image.Image, p opparams.Settings) (image.Image, error) {
 	amount := p.Amount
 	if amount <= 0 {
 		amount = 0.08
 	}
-	contrast := p.Contrast
+	contrast := p.ContrastMultiplier
 	if contrast == 0 {
 		contrast = 1
 	}
@@ -490,8 +428,8 @@ func Grain(src image.Image, p Params) (image.Image, error) {
 
 // Scrim composites a deterministic directional wash, useful for preserving
 // foreground text contrast without changing the source image's geometry.
-func Scrim(src image.Image, p Params) (image.Image, error) {
-	c, err := parseColor(p.ScrimColor, color.NRGBA{A: 255})
+func Scrim(src image.Image, p opparams.Settings) (image.Image, error) {
+	c, err := parseColor(p.Color, color.NRGBA{A: 255})
 	if err != nil {
 		return nil, err
 	}
@@ -566,7 +504,7 @@ func Scrim(src image.Image, p Params) (image.Image, error) {
 // Distance is measured to the rectangle rather than to its centre, so a wide
 // region gets a wide pool rather than an ellipse — copy fills its box, and a
 // scrim shaped like something else leaves a corner of the headline unshaded.
-func regionFalloff(x, y, w, h float64, p Params, feather float64) float64 {
+func regionFalloff(x, y, w, h float64, p opparams.Settings, feather float64) float64 {
 	x0, y0 := p.RegionX*w, p.RegionY*h
 	x1, y1 := (p.RegionX+p.RegionWidth)*w, (p.RegionY+p.RegionHeight)*h
 	dx := math.Max(0, math.Max(x0-x, x-x1))
@@ -592,7 +530,7 @@ func regionFalloff(x, y, w, h float64, p Params, feather float64) float64 {
 // that disagreed would be reserving different areas of the same picture — a
 // difference invisible in anything except a contrast measurement taken at the
 // exact spot where they diverged.
-func knockoutFalloff(src *image.NRGBA, p Params) func(x, y int) float64 {
+func knockoutFalloff(src *image.NRGBA, p opparams.Settings) func(x, y int) float64 {
 	if p.KnockoutWidth <= 0 || p.KnockoutHeight <= 0 {
 		return nil
 	}
@@ -604,10 +542,10 @@ func knockoutFalloff(src *image.NRGBA, p Params) func(x, y int) float64 {
 	}
 	reach := feather * math.Min(fw, fh)
 	// regionFalloff reads the Region fields, so the knockout borrows them here.
-	// Copied by value — the caller's Params are not touched, and a style may
+	// Copied by value — the caller's opparams.Settings are not touched, and a style may
 	// legitimately declare both a scrim region and a knockout that do not
 	// coincide.
-	shape := Params{
+	shape := opparams.Settings{
 		RegionX: p.KnockoutX, RegionY: p.KnockoutY,
 		RegionWidth: p.KnockoutWidth, RegionHeight: p.KnockoutHeight,
 	}
@@ -623,7 +561,7 @@ func knockoutFalloff(src *image.NRGBA, p Params) func(x, y int) float64 {
 // is still mostly the picture and belongs in the histogram; a pixel past
 // halfway is mostly white this package added, and a tone mapper that believes
 // it is measuring a real highlight there will act on that belief.
-func knockoutMask(src *image.NRGBA, p Params) func(x, y int) bool {
+func knockoutMask(src *image.NRGBA, p opparams.Settings) func(x, y int) bool {
 	falloff := knockoutFalloff(src, p)
 	if falloff == nil {
 		return nil
@@ -676,7 +614,7 @@ func cellIsReserved(bx, by, cw, ch, w, h int, reserved func(x, y int) bool) bool
 // output: the operation maps it to whatever its own paper is. It would not be
 // safe as a final pixel, which is why this runs before the operation and has no
 // counterpart that runs after.
-func ReserveBefore(src image.Image, p Params) image.Image {
+func ReserveBefore(src image.Image, p opparams.Settings) image.Image {
 	if p.KnockoutWidth <= 0 || p.KnockoutHeight <= 0 {
 		return src
 	}
@@ -724,30 +662,30 @@ func ReserveBefore(src image.Image, p Params) image.Image {
 // owns registration while this package owns pixel semantics. The implementations
 // intentionally operate from a frozen source image so a treatment is stable
 // regardless of traversal order and can be used for golden-image evidence.
-func Tier2(src image.Image, name string, p Params) (image.Image, error) {
+func Tier2(src image.Image, name string, p opparams.Settings) (image.Image, error) {
 	in := clone(src)
 	switch name {
-	case "line_screen":
+	case opid.LineScreen:
 		return lineScreen(in, p), nil
-	case "stipple":
+	case opid.Stipple:
 		return stipple(in, p), nil
-	case "engraving":
+	case opid.Engraving:
 		return engraving(in, p), nil
-	case "aberration":
+	case opid.Aberration:
 		return aberration(in, p), nil
-	case "bloom":
+	case opid.Bloom:
 		return bloom(in, p), nil
-	case "curve":
+	case opid.Curve:
 		return curve(in, p), nil
-	case "defocus":
+	case opid.Defocus:
 		return defocus(in, p), nil
-	case "motion_blur":
+	case opid.MotionBlur:
 		return motionBlur(in, p), nil
-	case "ascii_mosaic":
+	case opid.AsciiMosaic:
 		return asciiMosaic(in, p), nil
-	case "pixel_sort":
+	case opid.PixelSort:
 		return pixelSort(in, p), nil
-	case "displacement":
+	case opid.Displacement:
 		return displacement(in, p), nil
 	default:
 		return nil, fmt.Errorf("treatments: unknown tier-2 operation %q", name)
@@ -762,7 +700,7 @@ func screenPoint(x, y, w, h int, angle float64) (float64, float64) {
 	return dx*cs - dy*sn + cx, dx*sn + dy*cs + cy
 }
 
-func lineScreen(in *image.NRGBA, p Params) *image.NRGBA {
+func lineScreen(in *image.NRGBA, p opparams.Settings) *image.NRGBA {
 	spacing := p.Spacing
 	if spacing < 3 {
 		spacing = 8
@@ -794,7 +732,7 @@ func lineScreen(in *image.NRGBA, p Params) *image.NRGBA {
 	return out
 }
 
-func stipple(in *image.NRGBA, p Params) *image.NRGBA {
+func stipple(in *image.NRGBA, p opparams.Settings) *image.NRGBA {
 	spacing := p.Spacing
 	if spacing < 3 {
 		spacing = 7
@@ -847,7 +785,7 @@ func stipple(in *image.NRGBA, p Params) *image.NRGBA {
 	return out
 }
 
-func engraving(in *image.NRGBA, p Params) *image.NRGBA {
+func engraving(in *image.NRGBA, p opparams.Settings) *image.NRGBA {
 	dark := colorOr(p.Dark, color.NRGBA{R: 31, G: 35, B: 45, A: 255})
 	light := colorOr(p.Light, color.NRGBA{R: 244, G: 238, B: 220, A: 255})
 	tone := toneMapper(in, p)
@@ -914,7 +852,7 @@ func sample(in *image.NRGBA, x, y int) color.NRGBA {
 	return in.NRGBAAt(x, y)
 }
 
-func aberration(in *image.NRGBA, p Params) *image.NRGBA {
+func aberration(in *image.NRGBA, p opparams.Settings) *image.NRGBA {
 	amount := p.Amplitude
 	if amount <= 0 {
 		amount = 3
@@ -938,7 +876,7 @@ func aberration(in *image.NRGBA, p Params) *image.NRGBA {
 	return out
 }
 
-func bloom(in *image.NRGBA, p Params) *image.NRGBA {
+func bloom(in *image.NRGBA, p opparams.Settings) *image.NRGBA {
 	radius := p.Radius
 	if radius < 1 {
 		radius = 4
@@ -983,8 +921,8 @@ func boxBlur(in *image.NRGBA, radius int) *image.NRGBA {
 	return out
 }
 
-func curve(in *image.NRGBA, p Params) *image.NRGBA {
-	exponent := p.Curve
+func curve(in *image.NRGBA, p opparams.Settings) *image.NRGBA {
+	exponent := p.Exponent
 	if exponent <= 0 {
 		exponent = .72
 	}
@@ -1000,7 +938,7 @@ func curve(in *image.NRGBA, p Params) *image.NRGBA {
 	return out
 }
 
-func defocus(in *image.NRGBA, p Params) *image.NRGBA {
+func defocus(in *image.NRGBA, p opparams.Settings) *image.NRGBA {
 	radius := p.Radius
 	if radius < 1 {
 		radius = 2
@@ -1008,7 +946,7 @@ func defocus(in *image.NRGBA, p Params) *image.NRGBA {
 	return boxBlur(in, radius)
 }
 
-func motionBlur(in *image.NRGBA, p Params) *image.NRGBA {
+func motionBlur(in *image.NRGBA, p opparams.Settings) *image.NRGBA {
 	distance := p.Distance
 	if distance < 1 {
 		distance = 6
@@ -1066,7 +1004,7 @@ func asciiGlyphMasks() [][]bool {
 // cell. The previous implementation averaged each block to a colour from a
 // five-entry ramp and filled the block with it — a pixelate, with no glyph
 // anywhere in the output, which is not what the operation is named for.
-func asciiMosaic(in *image.NRGBA, p Params) *image.NRGBA {
+func asciiMosaic(in *image.NRGBA, p opparams.Settings) *image.NRGBA {
 	const gw, gh = 7, 13
 	cell := p.BlockSize
 	if cell < 3 {
@@ -1144,7 +1082,7 @@ func asciiMosaic(in *image.NRGBA, p Params) *image.NRGBA {
 	return out
 }
 
-func pixelSort(in *image.NRGBA, p Params) *image.NRGBA {
+func pixelSort(in *image.NRGBA, p opparams.Settings) *image.NRGBA {
 	out := clone(in)
 	threshold := p.Threshold
 	if threshold <= 0 {
@@ -1224,7 +1162,7 @@ func sortColumn(img *image.NRGBA, x int, threshold float64) {
 // before spacing was honoured at all — the parameter was declared on the wire,
 // mapped through the handler, and then dropped on the floor here, so every
 // caller that set it got the same picture.
-func displacement(in *image.NRGBA, p Params) *image.NRGBA {
+func displacement(in *image.NRGBA, p opparams.Settings) *image.NRGBA {
 	amp := p.Amplitude
 	if amp <= 0 {
 		amp = 5

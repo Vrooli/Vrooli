@@ -39,6 +39,9 @@ help: ## Show the supported scenario entrypoints
 	@printf "  make status                     Show scenario runtime status\n"
 	@printf "  make logs                       Show scenario logs\n"
 	@printf "  make test                       Run scenario tests\n"
+	@printf "  make desktop-check              Build and check a private desktop package (DESKTOP_PLATFORM=linux, win or mac)\n"
+	@printf "  make library-recovery            Resume 30,000 photos after a process kill and verify a restored backup\n"
+	@printf "  make library-benchmark           Measure 200,000-item photo catalog paging and search\n"
 	@printf "  make gpu-capability-check       Fail unless the installed SD and ONNX paths expose their qualified GPU operations\n"
 	@printf "  make gpu-capability-test-genie  Run Test Genie's unit phase, including the live GPU doctor regression on NVIDIA hosts\n"
 	@printf "  make gpu-backend-check          Fail if text_to_image has no GPU-capable backend\n"
@@ -48,6 +51,7 @@ help: ## Show the supported scenario entrypoints
 	@printf "  make sam2-segment-gpu-e2e        Run SAM2 segmentation with a required admitted GPU claim\n"
 	@printf "  make temporal-models            Check formal temporal-model artifacts\n"
 	@printf "  make open                       Open the scenario in a browser\n"
+	@printf "  make verify-running             Compare the live API and UI with the built client\n"
 	@printf "  make orient                     Show generated-scenario orientation progress\n"
 	@printf "  make endpoints                  Regenerate .vrooli/endpoints.json from API modules\n"
 	@printf "  make run                        Alias for make start\n"
@@ -72,6 +76,11 @@ logs: ## Show scenario logs
 
 test: ## Run scenario tests
 	@vrooli scenario test "$(SCENARIO_NAME)"
+
+DESKTOP_PLATFORM ?= linux
+.PHONY: desktop-check
+desktop-check: ## Build in a fresh directory without signing or publishing
+	@python3 scripts/desktop.py "$(DESKTOP_PLATFORM)"
 
 clean: ## Clean build artifacts
 	@rm -rf ui/dist 2>/dev/null || true
@@ -109,7 +118,7 @@ coverage-floors: ## Check enforced package coverage floors (ratcheted to measure
 		"./handlers/preparation 70.0"; do \
 		pkg=$$(printf "%s" "$$spec" | awk '{print $$1}'); \
 		threshold=$$(printf "%s" "$$spec" | awk '{print $$2}'); \
-		out=$$(go test -cover -count=1 "$$pkg"); \
+		out=$$(go test -cover -count=1 "$$pkg") || { printf '%s\n' "$$out" >&2; exit 1; }; \
 		printf "%s\n" "$$out"; \
 		pct=$$(printf "%s\n" "$$out" | awk -F'coverage: |% of statements' '/coverage:/ {print $$2}'); \
 		awk -v p="$$pct" -v t="$$threshold" 'BEGIN { exit (p+0 >= t+0) ? 0 : 1 }' \
@@ -436,16 +445,58 @@ endpoints: ## Regenerate .vrooli/endpoints.json from API modules (validated agai
 backends-doc: ## Regenerate the generated host-tool matrix in docs/reference/backends.md from providerSpecs()
 	@cd api && UPDATE_BACKENDS_DOC=1 go test ./internal/ai/ -run TestBackendsDocHostToolMatrixUpToDate -count=1 >/dev/null && echo "backends.md host-tool matrix regenerated"
 
-capability-gen: ## Regenerate the UI catalog, CLI tables, parameter forms, and typed params from the manifests + proto
-	@cd api && go run ./cmd/gen-capability \
-		-out ../ui/src/features/workspace/capabilityCatalog.generated.ts \
-		-cli-out ../cli/domains/ai/commands.generated.go \
-		-ops-out ../cli/domains/ops/commands.generated.go \
-		-opspecs-out ../ui/src/features/workspace/opSpecs.generated.ts \
-		-paramtypes-out internal/opparams/params.generated.go \
-		-paramtypes-ts-out ../ui/src/features/workspace/opParams.generated.ts \
-		-wire-out internal/wireops/bindings.generated.go
+.PHONY: capability-check capability-e2e
+capability-gen: ## Publish the tool list to Go, TypeScript, the CLI, and the reference
+	@cd api && go run ./cmd/gen-capability
+
+build check: capability-check
+capability-check: ## Reject discovery, execution, and generated files that disagree
+	@node core/ask.mjs gaps api/internal/capability/manifests.seed.json
+	@node ui/scripts/check-tool-ids.mjs
+	@cd api && go test -count=1 ./internal/capability
+	@cd api && go test -count=1 ./internal/ai -run '^Test(EnginesAgreeWithManifests|EveryReferenceResolves|DeclaredProviderBindings)$$'
+
+capability-e2e: ## Compile a temporary tool and run its CLI and agent calls against a test router
+	@python3 core/new-tool.py
 
 run: start
 
 dev: start
+
+.PHONY: browser-test browser-suite verify-running
+verify-running: ## Check both running services, client files and rendered home layouts
+	@python3 scripts/check_running.py
+
+browser-suite: ## Run the browser tests linked by the requirements registry
+	@python3 scripts/browser_suite.py
+
+browser-test: ## Exercise an isolated home install on desktop and mobile viewports
+	cd api && go test -tags=image_tools_browser -run '^TestImageToolsBrowser$$' -count=1 -timeout=5m -v .
+
+.PHONY: library-benchmark library-scale-fixture library-recovery
+library-benchmark: ## Measure gallery queries on 200,000 synthetic records in a temporary catalog
+	cd api && go test ./internal/library -run '^$$' -bench '^BenchmarkGalleryTwoHundredThousand$$' -benchtime=1x
+
+library-recovery: ## Kill a 30,000-file importer, resume, back up and verify every restored original
+	cd api && IMAGE_TOOLS_SCALE=1 go test -tags=image_tools_browser ./internal/library -run '^Test(LibraryFolderRecovery|InterruptedRestore)$$' -count=1 -timeout=25m -v
+
+library-scale-fixture: ## Verify the browser fixture with 200,000 disposable on-disk JPEG originals
+	cd api && IMAGE_TOOLS_SCALE=1 go test -tags=image_tools_browser ./internal/library -run '^TestScaleBrowserCatalog$$' -count=1 -timeout=5m -v
+
+.PHONY: browser-scale
+browser-scale: ## Time a fresh browser and 200,000 pictures in an isolated library
+	IMAGE_TOOLS_SCALE=1 IMAGE_TOOLS_TEST_SCRIPT=../scripts/browser/scale.py $(MAKE) browser-test
+
+.PHONY: access-check
+access-check: ## Exercise account isolation, Guest view and the external caller contracts on synthetic data
+	cd ../../packages/api-base && pnpm build && pnpm exec vitest run src/__tests__/server/template.test.ts -t startScenarioServer
+	python3 scripts/check_access_faults.py
+	cd api && go test -tags=image_tools_contract -count=1 -timeout=15m -run '^Test(AccessContract|OutsideCallers)$$' -v .
+
+.PHONY: requirements-check browser-routes
+requirements-check: ## Verify PRD links, evidence paths and browser selectors
+	python3 scripts/check_requirements.py
+	cd ui && pnpm selector:check
+
+browser-routes: ## Run the observer routes and WCAG checks at both sizes
+	IMAGE_TOOLS_TEST_SCRIPT=../scripts/browser/routes.py $(MAKE) browser-test

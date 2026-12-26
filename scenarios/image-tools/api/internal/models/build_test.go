@@ -11,6 +11,7 @@ import (
 
 	platform "github.com/vrooli/platform-go"
 	"github.com/vrooli/vrooli/packages/capacity"
+
 	"image-tools/internal/fetch"
 )
 
@@ -51,6 +52,7 @@ func (b *buildOperationStub) NewIntent(owner, attempt string, spec platform.Oper
 	b.spec = spec
 	return platform.NewOperationIntent(owner, attempt, spec)
 }
+
 func (b *buildOperationStub) Start(_ context.Context, intent platform.OperationIntent, spec platform.OperationSpec) (*platform.OwnedOperation, error) {
 	if b.startErr != nil {
 		return nil, b.startErr
@@ -59,6 +61,7 @@ func (b *buildOperationStub) Start(_ context.Context, intent platform.OperationI
 	b.ref = platform.OperationRef{Intent: intent, Unit: "unit", NativeInvocationID: intent.InvocationID}
 	return &platform.OwnedOperation{Ref: b.ref}, nil
 }
+
 func (b *buildOperationStub) Lookup(_ context.Context, intent platform.OperationIntent) (platform.OperationRef, error) {
 	b.lookupCalls++
 	if !b.started {
@@ -69,6 +72,7 @@ func (b *buildOperationStub) Lookup(_ context.Context, intent platform.Operation
 	}
 	return b.ref, nil
 }
+
 func (b *buildOperationStub) Inspect(_ context.Context, ref platform.OperationRef) (platform.OperationObservation, error) {
 	b.inspectCalls++
 	if b.inspectFn != nil {
@@ -76,10 +80,12 @@ func (b *buildOperationStub) Inspect(_ context.Context, ref platform.OperationRe
 	}
 	return platform.OperationObservation{Ref: ref, State: platform.OperationStoppedOutcomeKnown, Result: "success", ExitKnown: true, ExecMainStatus: 0}, nil
 }
+
 func (b *buildOperationStub) Stop(context.Context, platform.OperationRef) (platform.OperationStopReceipt, error) {
 	b.stopCalled = true
 	return platform.OperationStopReceipt{NativeQuiescent: true}, nil
 }
+
 func (b *buildOperationStub) Release(context.Context, platform.OperationRef) error {
 	b.released = true
 	return nil
@@ -269,6 +275,35 @@ func TestBuildDoesNotStartWithoutSharedBrokerGrant(t *testing.T) {
 	}
 }
 
+func validBuildReceipt(profile *BuildProfile, sum string, size int64) buildReceipt {
+	return buildReceipt{
+		Schema: "vrooli.image-tools.lama-onnx-build/v2", SourceArchiveSHA256: profile.SourceSHA256,
+		CheckpointSHA256: profile.CheckpointSHA256, CheckpointBytes: 204348820, OutputSHA256: sum, OutputBytes: size,
+		CheckpointKeyPrefix: lamaCheckpointKeyPrefix,
+		CapacityClaimBytes:  lamaBuildRAMBytes, ProcessPeakRSSBytes: 14 << 30,
+		CPUClaimMillicores: lamaBuildCPUMillicores, TorchThreadLimit: 2,
+		OperationCPUWeight: 100, CPUQuotaMillicores: 0,
+		ProcessPeakRSSScope:     "single exporter process kernel high-water mark; excludes other cgroup processes",
+		ProcessPeakRSSAfterLoad: 3 << 30, ProcessPeakRSSAfter512: 7 << 30,
+		ProcessPeakRSSAfterExport: 13 << 30, ProcessPeakRSSAfterParity: 14 << 30,
+		Resolution: []int{1024, 1024}, Opset: 17, OutputFinite: true, ParityMaxAbs: 0.01,
+		UpstreamUtilsSourceSHA256: lamaUtilsSourceSHA256, UpstreamUtilsPreparedSHA256: lamaUtilsPreparedSHA256,
+		SourcePreparation: lamaSourcePreparation, ReferenceONNXSHA256: lamaReferenceONNXSHA256,
+		ReferenceProbeResolution: []int{512, 512}, ReferenceProbeMaxAbs: 0.1, ReferenceProbeTolerance: lamaReferenceTolerance,
+	}
+}
+
+func (r buildReceipt) write(t *testing.T, path string) {
+	t.Helper()
+	data, err := json.Marshal(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestBuildOutputReadyRequiresMatchingOutputAndReceipt(t *testing.T) {
 	dir := t.TempDir()
 	output := []byte("validated onnx artifact")
@@ -285,28 +320,10 @@ func TestBuildOutputReadyRequiresMatchingOutputAndReceipt(t *testing.T) {
 		SourceSHA256: "source-hash", CheckpointSHA256: "checkpoint-hash",
 		OutputFilename: "lama_1024.onnx", OutputSHA256: sum, Resolution: 1024, Opset: 17,
 	}
-	receipt := buildReceipt{
-		Schema: "vrooli.image-tools.lama-onnx-build/v2", SourceArchiveSHA256: profile.SourceSHA256,
-		CheckpointSHA256: profile.CheckpointSHA256, CheckpointBytes: 204348820, OutputSHA256: sum, OutputBytes: size,
-		CheckpointKeyPrefix: lamaCheckpointKeyPrefix,
-		CapacityClaimBytes:  lamaBuildRAMBytes, ProcessPeakRSSBytes: 14 << 30,
-		CPUClaimMillicores: lamaBuildCPUMillicores, TorchThreadLimit: 2,
-		OperationCPUWeight: 100, CPUQuotaMillicores: 0,
-		ProcessPeakRSSScope:     "single exporter process kernel high-water mark; excludes other cgroup processes",
-		ProcessPeakRSSAfterLoad: 3 << 30, ProcessPeakRSSAfter512: 7 << 30,
-		ProcessPeakRSSAfterExport: 13 << 30, ProcessPeakRSSAfterParity: 14 << 30,
-		Resolution: []int{1024, 1024}, Opset: 17, OutputFinite: true, ParityMaxAbs: 0.01,
-		UpstreamUtilsSourceSHA256: lamaUtilsSourceSHA256, UpstreamUtilsPreparedSHA256: lamaUtilsPreparedSHA256,
-		SourcePreparation: lamaSourcePreparation, ReferenceONNXSHA256: lamaReferenceONNXSHA256,
-		ReferenceProbeResolution: []int{512, 512}, ReferenceProbeMaxAbs: 0.1, ReferenceProbeTolerance: lamaReferenceTolerance,
-	}
-	data, err := json.Marshal(receipt)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "build-provenance.json"), data, 0o600); err != nil {
-		t.Fatal(err)
-	}
+
+	receipt := validBuildReceipt(profile, sum, size)
+	path := filepath.Join(dir, "build-provenance.json")
+	receipt.write(t, path)
 	if got, ready := buildOutputReady(profile, dir); !ready || got != sum {
 		t.Fatalf("valid receipt should make output ready: hash=%q ready=%v", got, ready)
 	}
@@ -328,46 +345,151 @@ func TestBuildOutputReadyRequiresMatchingOutputAndReceipt(t *testing.T) {
 	if installer.BuildReadyForRecord(model, record) {
 		t.Fatal("missing install path must not be projected ready")
 	}
-	receipt.CapacityClaimBytes = int64(7 << 30)
-	data, err = json.Marshal(receipt)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "build-provenance.json"), data, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if _, ready := buildOutputReady(profile, dir); ready {
-		t.Fatal("prior under-budget build receipt must not make the model ready")
-	}
-	receipt.CapacityClaimBytes = lamaBuildRAMBytes
-	receipt.ProcessPeakRSSBytes = lamaBuildRAMBytes + 1
-	data, err = json.Marshal(receipt)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "build-provenance.json"), data, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if _, ready := buildOutputReady(profile, dir); ready {
-		t.Fatal("receipt with process peak above native limit must not make the model ready")
-	}
-	receipt.ProcessPeakRSSBytes = 14 << 30
-	data, err = json.Marshal(receipt)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "build-provenance.json"), data, 0o600); err != nil {
-		t.Fatal(err)
-	}
 
+	for reason, alter := range map[string]func(*buildReceipt){
+		"schema":                   func(r *buildReceipt) { r.Schema = "earlier" },
+		"different source":         func(r *buildReceipt) { r.SourceArchiveSHA256 = "other" },
+		"different checkpoint":     func(r *buildReceipt) { r.CheckpointSHA256 = "other" },
+		"training code":            func(r *buildReceipt) { r.UpstreamUtilsPreparedSHA256 = "other" },
+		"insufficient reservation": func(r *buildReceipt) { r.CapacityClaimBytes = 7 << 30 },
+		"peak above capacity":      func(r *buildReceipt) { r.ProcessPeakRSSBytes = lamaBuildRAMBytes + 1 },
+		"no peak sample":           func(r *buildReceipt) { r.ProcessPeakRSSAfterExport = 0 },
+		"extra threads":            func(r *buildReceipt) { r.TorchThreadLimit++ },
+		"changed shape":            func(r *buildReceipt) { r.Resolution = []int{1024, 512} },
+		"wrong opset":              func(r *buildReceipt) { r.Opset++ },
+		"nonfinite":                func(r *buildReceipt) { r.OutputFinite = false },
+		"parity failed":            func(r *buildReceipt) { r.ParityMaxAbs = .051 },
+		"reference differs":        func(r *buildReceipt) { r.ReferenceONNXSHA256 = "other" },
+		"reference shape":          func(r *buildReceipt) { r.ReferenceProbeResolution = []int{512} },
+		"reference failed":         func(r *buildReceipt) { r.ReferenceProbeMaxAbs = lamaReferenceTolerance + 0.1 },
+		"reference tolerance":      func(r *buildReceipt) { r.ReferenceProbeTolerance++ },
+	} {
+		t.Run(reason, func(t *testing.T) {
+			changed := receipt
+			alter(&changed)
+			changed.write(t, path)
+			if _, ready := buildOutputReady(profile, dir); ready {
+				t.Fatal("accepted altered receipt")
+			}
+		})
+	}
+	receipt.write(t, path)
+	profile.OutputSHA256 = "another-output-digest"
+	if _, ready := buildOutputReady(profile, dir); ready {
+		t.Fatal("accepted wrong digest for intact output")
+	}
+	profile.OutputSHA256 = sum
 	if err := os.WriteFile(outputPath, []byte("tampered"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if _, ready := buildOutputReady(profile, dir); ready {
-		t.Fatal("tampered ONNX bytes must invalidate the build receipt")
+		t.Fatal("accepted tampered output for intact receipt")
 	}
-	profile.OutputSHA256 = "another-output-digest"
-	if _, ready := buildOutputReady(profile, dir); ready {
-		t.Fatal("a profile-pinned digest mismatch must keep the model unbuilt")
+}
+
+// The operation owner is a stub. The installer, persistence, staging, receipt
+// checks and promotion are real, with temporary text files standing in for weights.
+func TestBuildPublicationAndReadinessRequireSameProof(t *testing.T) {
+	for _, bad := range []bool{false, true} {
+		t.Run(map[bool]string{false: "publish", true: "reject"}[bad], func(t *testing.T) {
+			dir := t.TempDir()
+			p := &BuildProfile{SourceAsset: "source.zip", CheckpointAsset: "checkpoint", OutputFilename: "export.onnx", Resolution: 1024, Opset: 17}
+			write := func(name string) (string, int64) {
+				path := filepath.Join(dir, name)
+				if err := os.WriteFile(path, []byte(name), 0o600); err != nil {
+					t.Fatal(err)
+				}
+				sum, n, err := hashFile(path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return sum, n
+			}
+			p.SourceSHA256, _ = write(p.SourceAsset)
+			p.CheckpointSHA256, _ = write(p.CheckpointAsset)
+			owner := &buildOperationStub{}
+			owner.inspectFn = func(_ context.Context, ref platform.OperationRef, _ int) (platform.OperationObservation, error) {
+				sum, n := write(".lama-export-in-progress.onnx")
+				r := validBuildReceipt(p, sum, n)
+				if bad {
+					r.ProcessPeakRSSAfterLoad = 0
+				}
+				r.write(t, filepath.Join(dir, ".lama-export-in-progress.json"))
+				return platform.OperationObservation{Ref: ref, State: platform.OperationStoppedOutcomeKnown, Result: "success", ExitKnown: true}, nil
+			}
+			lease := &buildLeaseStub{}
+			broker := &buildCapacityStub{lease: lease}
+			in := Installer{State: NewInstallStore(newStateDB(t)), Build: &BuildConfig{
+				Python: "/usr/bin/python3", ReferenceONNX: "reference.onnx", Operations: owner,
+				Capacity: func(context.Context) (BuildCapacityBroker, error) { return broker, nil },
+			}}
+			m := Model{ID: "test-export", BuildProfile: p}
+			got, err := in.ensureBuild(t.Context(), m, dir, "publish-job", noEmit)
+			if !owner.released || !lease.released || !broker.closed {
+				t.Error("exporter or capacity lease leaked")
+			}
+			seen, ready := buildOutputReady(p, dir)
+			if bad {
+				if err == nil || ready || pathExists(filepath.Join(dir, p.OutputFilename)) {
+					t.Fatalf("published export with missing memory evidence %v", err)
+				}
+				return
+			}
+			if err != nil || !ready || seen != got {
+				t.Fatalf("digest %s, observed %s ready=%t err=%v", got, seen, ready, err)
+			}
+			reused, err := in.ensureBuild(t.Context(), m, dir, "later-job", noEmit)
+			if err != nil || reused != got || owner.inspectCalls != 1 {
+				t.Fatalf("did not reuse published export: %s %v", reused, err)
+			}
+		})
+	}
+}
+
+func TestBuildRefusesToDispatchExistingIntentAfterOutcomeLost(t *testing.T) {
+	ctx := t.Context()
+	owner := &buildOperationStub{}
+	in := Installer{State: NewInstallStore(newStateDB(t)), Build: &BuildConfig{Operations: owner}}
+	dir := t.TempDir()
+	run := func(job, model string) error {
+		_, err, _ := in.runOwnedBuild(ctx, job, model, dir, "/usr/bin/python3", []string{"-m", lamaBuildModule}, nil)
+		return err
+	}
+	if err := run("initial", "test-export"); err != nil {
+		t.Fatal(err)
+	}
+	owner.started = false // lookup lost the operation
+	if err := run("initial", "test-export"); !errors.Is(err, platform.ErrOperationOutcomeLost) || owner.started {
+		t.Fatalf("redispatched after losing prior outcome: %v", err)
+	}
+	if err := run("initial", "other"); err == nil || owner.started {
+		t.Fatalf("rebound prior job identity: %v", err)
+	}
+}
+
+func TestBuildCleanupRetainsClaimUntilExitAndEmptyTreeAreProven(t *testing.T) {
+	for _, state := range []platform.OperationObservation{
+		{ExitKnown: false, Populated: false},
+		{ExitKnown: true, Populated: true},
+	} {
+		owner := &buildOperationStub{}
+		owner.inspectFn = func(_ context.Context, _ platform.OperationRef, n int) (platform.OperationObservation, error) {
+			if n == 1 {
+				return platform.OperationObservation{}, errors.New("lost contact with exporter")
+			}
+			return state, nil
+		}
+		in := Installer{State: NewInstallStore(newStateDB(t)), Build: &BuildConfig{Operations: owner}}
+		_, err, retain := in.runOwnedBuild(t.Context(), "unconfirmed", "test-export", t.TempDir(), "/usr/bin/python3", []string{"-m", lamaBuildModule}, nil)
+		if !errors.Is(err, platform.ErrOperationNotQuiescent) || !retain || !owner.stopCalled || owner.released {
+			t.Fatalf("unconfirmed exit released its reservation: state=%+v retain=%v err=%v", state, retain, err)
+		}
+		pending, ok, err := in.State.pendingBuildOperation(t.Context(), "test-export")
+		if err != nil || !ok || pending.State != "outcome_unknown" {
+			t.Fatalf("lost pending operation: %+v, err %v", pending, err)
+		}
+		if err := in.recoverPendingBuild(t.Context(), "test-export"); !errors.Is(err, platform.ErrOperationNotQuiescent) || owner.released {
+			t.Fatalf("recovery accepted an unconfirmed exit: %v", err)
+		}
 	}
 }

@@ -48,3 +48,37 @@ func TestBuiltinProviderPreservesScopedErrors(t *testing.T) {
 		t.Fatalf("execution error = %v", err)
 	}
 }
+
+// Callers may reorder their discovery results. Neither a read nor the presence
+// of a graphics card changes the registration order or type of a CPU route.
+func TestBuiltinRegistryKeepsCPUChoiceAfterDiscovery(t *testing.T) {
+	r := New()
+	first := NewBuiltinProvider("first", "local", []string{"tone", "crop"}, nil)
+	second := NewBuiltinProvider("second", "local", []string{"tone"}, nil)
+	for _, p := range []Provider{first, second} {
+		if err := r.Register(p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := r.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	names, all, candidates := r.Operations(), r.All(), r.Providers("tone")
+	if len(names) != 2 || names[0] != "crop" || names[1] != "tone" || len(all) != 2 || len(candidates) != 2 {
+		t.Fatalf("%v %v %v", names, all, candidates)
+	}
+	all[0], candidates[0], names[0] = second, second, "bad"
+	if r.Operations()[0] != "crop" || r.All()[0] != first || r.Providers("tone")[0] != first {
+		t.Fatal("caller changed discovery order")
+	}
+	for _, name := range []string{"first", "second"} {
+		s, err := r.SelectProvider(t.Context(), SelectRequest{Operation: "tone", ModelBackend: name, GPUViable: true})
+		if err != nil || s.Provider.Name() != name || s.Tier != TierLocalCPU {
+			t.Fatalf("selected %v: %v", s, err)
+		}
+	}
+	a := first.Availability(t.Context())
+	if !a.Available || !strings.Contains(a.Detail, first.Name()) || a.Provision == "" || !first.Available(t.Context()) || first.GPUCapable() || first.IsCloud() {
+		t.Fatalf("inconsistent CPU provisioning %v", a)
+	}
+}

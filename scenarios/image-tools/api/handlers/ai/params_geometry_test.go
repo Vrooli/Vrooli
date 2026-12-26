@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	aiv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/ai"
+	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/shared"
 )
 
 // The operation-specific parameter contracts now live in the capability
@@ -15,12 +15,12 @@ import (
 
 func TestImageToObjectResolutionSchema(t *testing.T) {
 	for _, resolution := range []float64{128, 256} {
-		params := &aiv1.AIParams{OpParams: opParamsStruct(t, map[string]any{"mesh_resolution": resolution})}
+		params := &sharedv1.AIParams{OpParams: opParamsStruct(t, map[string]any{"mesh_resolution": resolution})}
 		if err := validateOpParams("image_to_object", params); err != nil {
 			t.Errorf("resolution %v rejected: %v", resolution, err)
 		}
 	}
-	bad := &aiv1.AIParams{OpParams: opParamsStruct(t, map[string]any{"mesh_resolution": float64(512)})}
+	bad := &sharedv1.AIParams{OpParams: opParamsStruct(t, map[string]any{"mesh_resolution": float64(512)})}
 	if err := validateOpParams("image_to_object", bad); err == nil {
 		t.Fatal("unbounded mesh resolution accepted")
 	}
@@ -30,7 +30,7 @@ func TestImageToObjectResolutionSchema(t *testing.T) {
 }
 
 func TestInpaintCropSchema(t *testing.T) {
-	valid := &aiv1.AIParams{OpParams: opParamsStruct(t, map[string]any{
+	valid := &sharedv1.AIParams{OpParams: opParamsStruct(t, map[string]any{
 		"inpaint_crop_to_mask":             true,
 		"inpaint_context_pixels":           float64(96),
 		"inpaint_max_edge_px":              float64(1024),
@@ -51,11 +51,11 @@ func TestInpaintCropSchema(t *testing.T) {
 			t.Fatalf("%s = %q, want %q; map=%#v", key, got[key], value, got)
 		}
 	}
-	missing := &aiv1.AIParams{OpParams: opParamsStruct(t, map[string]any{"inpaint_context_pixels": float64(96)})}
+	missing := &sharedv1.AIParams{OpParams: opParamsStruct(t, map[string]any{"inpaint_context_pixels": float64(96)})}
 	if err := validateOpParams("inpaint", missing); err == nil {
 		t.Fatal("crop control without crop_to_mask accepted")
 	}
-	tooMuch := &aiv1.AIParams{OpParams: opParamsStruct(t, map[string]any{
+	tooMuch := &sharedv1.AIParams{OpParams: opParamsStruct(t, map[string]any{
 		"inpaint_crop_to_mask":   true,
 		"inpaint_context_pixels": float64(600),
 	})}
@@ -65,8 +65,8 @@ func TestInpaintCropSchema(t *testing.T) {
 }
 
 func TestSegmentationTextPhrase(t *testing.T) {
-	text := func(prompt map[string]any) *aiv1.AIParams {
-		return &aiv1.AIParams{OpParams: opParamsStruct(t, map[string]any{"segmentation": prompt})}
+	text := func(prompt map[string]any) *sharedv1.AIParams {
+		return &sharedv1.AIParams{OpParams: opParamsStruct(t, map[string]any{"segmentation": prompt})}
 	}
 	phrase := text(map[string]any{"text": "the tan suede jacket"})
 	if err := validateOpParams("segment", phrase); err != nil {
@@ -93,7 +93,7 @@ func TestSegmentationTextPhrase(t *testing.T) {
 }
 
 func TestSegmentationSchemaAndSemantics(t *testing.T) {
-	valid := &aiv1.AIParams{OpParams: opParamsStruct(t, map[string]any{
+	valid := &sharedv1.AIParams{OpParams: opParamsStruct(t, map[string]any{
 		"segmentation": map[string]any{
 			"points": []any{
 				map[string]any{"x": 0.4, "y": 0.4},
@@ -121,7 +121,7 @@ func TestSegmentationSchemaAndSemantics(t *testing.T) {
 	}
 
 	// Relational rule: only negative points, no box → rejected.
-	negativeOnly := &aiv1.AIParams{OpParams: opParamsStruct(t, map[string]any{
+	negativeOnly := &sharedv1.AIParams{OpParams: opParamsStruct(t, map[string]any{
 		"segmentation": map[string]any{
 			"points": []any{map[string]any{"x": 0.4, "y": 0.4, "negative": true}},
 		},
@@ -131,7 +131,7 @@ func TestSegmentationSchemaAndSemantics(t *testing.T) {
 	}
 
 	// Range rule (schema).
-	outOfRange := &aiv1.AIParams{OpParams: opParamsStruct(t, map[string]any{
+	outOfRange := &sharedv1.AIParams{OpParams: opParamsStruct(t, map[string]any{
 		"segmentation": map[string]any{"points": []any{map[string]any{"x": 1.4, "y": 0.4}}},
 	})}
 	if err := validateOpParams("segment", outOfRange); err == nil {
@@ -139,7 +139,7 @@ func TestSegmentationSchemaAndSemantics(t *testing.T) {
 	}
 
 	// Unknown key (schema: additionalProperties=false).
-	unknown := &aiv1.AIParams{OpParams: opParamsStruct(t, map[string]any{
+	unknown := &sharedv1.AIParams{OpParams: opParamsStruct(t, map[string]any{
 		"segmentation": map[string]any{"mask": "nope"},
 	})}
 	if err := validateOpParams("segment", unknown); err == nil {
@@ -148,7 +148,7 @@ func TestSegmentationSchemaAndSemantics(t *testing.T) {
 }
 
 func TestSceneGeometrySupportROISchema(t *testing.T) {
-	valid := &aiv1.AIParams{OpParams: opParamsStruct(t, map[string]any{
+	valid := &sharedv1.AIParams{OpParams: opParamsStruct(t, map[string]any{
 		"support_roi": map[string]any{"x": 0.0, "y": 0.85, "width": 1.0, "height": 0.15},
 	})}
 	if err := validateOpParams("scene_geometry", valid); err != nil {
@@ -161,7 +161,7 @@ func TestSceneGeometrySupportROISchema(t *testing.T) {
 	if roi["y"] != 0.85 || roi["height"] != 0.15 {
 		t.Fatalf("threaded support ROI = %#v", roi)
 	}
-	outOfRange := &aiv1.AIParams{OpParams: opParamsStruct(t, map[string]any{
+	outOfRange := &sharedv1.AIParams{OpParams: opParamsStruct(t, map[string]any{
 		"support_roi": map[string]any{"x": 0.5, "y": 0.5, "width": 0.6, "height": 0.5},
 	})}
 	// Each field is in 0..1, so only the relational rule can reject this; it is
@@ -169,7 +169,7 @@ func TestSceneGeometrySupportROISchema(t *testing.T) {
 	if err := validateOpParams("scene_geometry", outOfRange); err == nil {
 		t.Fatal("support ROI extending outside the frame accepted")
 	}
-	missing := &aiv1.AIParams{OpParams: opParamsStruct(t, map[string]any{
+	missing := &sharedv1.AIParams{OpParams: opParamsStruct(t, map[string]any{
 		"support_roi": map[string]any{"x": 0.0, "y": 0.0, "width": 1.0},
 	})}
 	if err := validateOpParams("scene_geometry", missing); err == nil {
@@ -178,7 +178,7 @@ func TestSceneGeometrySupportROISchema(t *testing.T) {
 }
 
 func TestBackgroundRepairSchemaAndSemantics(t *testing.T) {
-	valid := &aiv1.AIParams{OpParams: opParamsStruct(t, map[string]any{
+	valid := &sharedv1.AIParams{OpParams: opParamsStruct(t, map[string]any{
 		"background_repair": map[string]any{
 			"maskExpansionPixels": float64(12),
 			"removalRegions": []any{
@@ -197,14 +197,14 @@ func TestBackgroundRepairSchemaAndSemantics(t *testing.T) {
 		t.Fatalf("threaded repair = %#v", repair)
 	}
 
-	tooLarge := &aiv1.AIParams{OpParams: opParamsStruct(t, map[string]any{
+	tooLarge := &sharedv1.AIParams{OpParams: opParamsStruct(t, map[string]any{
 		"background_repair": map[string]any{"maskExpansionPixels": float64(65)},
 	})}
 	if err := validateOpParams("object_removal", tooLarge); err == nil {
 		t.Fatal("unbounded mask expansion accepted")
 	}
 
-	outOfFrame := &aiv1.AIParams{OpParams: opParamsStruct(t, map[string]any{
+	outOfFrame := &sharedv1.AIParams{OpParams: opParamsStruct(t, map[string]any{
 		"background_repair": map[string]any{
 			"removalRegions": []any{
 				map[string]any{"x": 0.8, "y": 0.8, "width": 0.3, "height": 0.3},

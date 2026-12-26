@@ -66,14 +66,14 @@ def _find_sam_pair(model_arg: str):
     return None
 
 
-def _run_generic(np, Image, args, image):
+def _run_generic(np, Image, args, image, source_size=None):
     onnx_path = _common.resolve_onnx_path(args.model)
     session = _common.make_session(onnx_path)
     inp = _image_tensor(np, image, _common.model_input_hw(session))
     input_name = session.get_inputs()[0].name
     outputs = session.run(None, {input_name: inp})
     mask = _to_mask(np, outputs[0])
-    _write_mask(Image, mask, image.size, args.out)
+    _write_mask(Image, mask, source_size or image.size, args.out)
 
 
 def _sam_input(np, Image, image, encoder):
@@ -165,7 +165,7 @@ def _decoder_feed(np, decoder, embedding, image, coords, labels):
     return feed
 
 
-def _run_sam(np, Image, args, image, encoder_path, decoder_path):
+def _run_sam(np, Image, args, image, encoder_path, decoder_path, source_size=None):
     encoder = _common.make_session(encoder_path)
     decoder = _common.make_session(decoder_path)
     enc_input = encoder.get_inputs()[0].name
@@ -185,7 +185,7 @@ def _run_sam(np, Image, args, image, encoder_path, decoder_path):
     # These decoder masks are logits. Do not infer a sigmoid contract from the
     # observed min/max or choose the first of several ambiguous candidates.
     mask = (masks[0, int(np.argmax(scores))] > 0).astype(np.uint8) * 255
-    _write_mask(Image, mask, image.size, args.out)
+    _write_mask(Image, mask, source_size or image.size, args.out)
 
 
 def main() -> None:
@@ -198,21 +198,20 @@ def main() -> None:
     np, _ort, Image = _common.require_deps()
 
     try:
-        from PIL import ImageOps
-        with Image.open(args.image) as source:
-            if source.width * source.height > 16_000_000:
-                raise ValueError("segmentation input exceeds 16 million pixels")
-            image = ImageOps.exif_transpose(source).convert("RGB")
+        original, _ = _common.load_oriented_image(args.image, _common.CAMERA_PIXELS)
+        source_size = original.size
+        image = _common.fit_for_model(original, 2048)
+        del original
     except Exception as exc:  # noqa: BLE001
         _common.fail(f"failed to open input image {args.image!r}: {exc}", code=6)
 
     sam_pair = _find_sam_pair(args.model)
     if sam_pair is not None:
-        _run_sam(np, Image, args, image, sam_pair[0], sam_pair[1])
+        _run_sam(np, Image, args, image, sam_pair[0], sam_pair[1], source_size)
         return
     if args.prompts != "{}":
         raise ValueError("prompted segmentation requires a compatible SAM1/MobileSAM encoder-decoder pair")
-    _run_generic(np, Image, args, image)
+    _run_generic(np, Image, args, image, source_size)
 
 
 if __name__ == "__main__":

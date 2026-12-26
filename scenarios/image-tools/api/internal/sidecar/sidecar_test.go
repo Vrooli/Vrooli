@@ -420,3 +420,31 @@ func pythonSidecarEnv(t *testing.T) []string {
 	t.Fatal("locate Python sidecar source directory")
 	return nil
 }
+
+func TestMaterialize_RefreshesOnlyChangedRuntimeSources(t *testing.T) {
+	root := t.TempDir()
+	if _, err := Materialize(root); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(root, PackageName, "worker.py")
+	unchanged, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	guard := filepath.Join(root, "sitecustomize.py")
+	if err := os.WriteFile(guard, []byte("broken"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Materialize(root); err != nil {
+		t.Fatal(err)
+	}
+	if next, err := os.Stat(path); err != nil || !os.SameFile(unchanged, next) {
+		t.Error("replaced an identical module")
+	}
+	if f, err := os.ReadFile(guard); err != nil || len(f) <= 6 {
+		t.Error("did not refresh changed guard")
+	}
+	if tests, err := filepath.Glob(filepath.Join(root, PackageName, "test_*")); err != nil || len(tests) != 0 {
+		t.Errorf("deployed %d test files", len(tests))
+	}
+}

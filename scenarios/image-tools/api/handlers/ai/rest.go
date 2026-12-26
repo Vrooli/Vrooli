@@ -21,7 +21,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
 
-	aiv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/ai"
+	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/shared"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 )
@@ -39,24 +39,15 @@ type Submitter interface {
 	GetByClientOperation(ctx context.Context, operationID string) (internaljobs.Job, error)
 }
 
-// Gate is the Responsible-Use deployment gate the submit edge enforces
-// (satisfied by *internal/safety.Gate). Nil disables the gate (the local
-// behaviour: unrestricted).
+// Gate supplies checker readiness and a lightweight confirmation preview.
+// Persisted work is always checked separately at execution and release.
 type Gate interface {
-	Evaluate(op string, consentAffirmed bool) safety.Decision
-	// EvaluateRouteInput decides a submit once its route tier is resolved: the tier
-	// rule plus the route-locality rule (a high-weight op whose route leaves this
-	// machine needs a consent affirmation on every tier; a low-weight one only when
-	// its input shows people, which faces counts). The decision carries the
-	// consent_basis to record on the job.
-	EvaluateRouteInput(ctx context.Context, weight safety.Weight, op, tier string, consentAffirmed bool, faces safety.FaceCountFunc) safety.Decision
+	Policy() safety.Policy
+	Confirmation(context.Context, safety.Weight, string, string, safety.FaceCountFunc) safety.ConsentRequirement
 	// CountFaces counts the people the images show; it fails closed when the
 	// deployment has no detector.
 	CountFaces(ctx context.Context, images [][]byte) (int, error)
 	AllowRate() bool
-	// RecordConsent audits an affirmation that unlocked something. route names
-	// where the work was sent.
-	RecordConsent(ctx context.Context, op string, weight safety.Weight, route string) error
 	// ReviewMinor enforces the non-configurable boundary against the request's
 	// images. It is a no-op on a local deployment and fails closed when a hosted
 	// deployment has no configured reviewer.
@@ -106,31 +97,11 @@ func (h *Deps) submitHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	inputRef := strings.TrimSpace(r.FormValue("input_ref"))
-	inputKey, ok := h.storeOptionalInput(w, r, "file", meta.RequiresImage && inputRef == "", "input")
+	inputKey, ok := h.uploadOrRef(w, r, "file", "input", meta.RequiresImage)
 	if !ok {
 		return
 	}
-	if inputRef != "" {
-		if inputKey != "" {
-			httpx.WriteError(w, http.StatusBadRequest, httpx.CodeInvalidRequest, "provide either file or input_ref, not both")
-			return
-		}
-		if !meta.RequiresImage {
-			httpx.WriteError(w, http.StatusBadRequest, httpx.CodeInvalidRequest, "input_ref is only valid for image-input operations")
-			return
-		}
-		// input_ref names an already-owned Image Tools blob. Cross-scenario
-		// callers never provide filesystem paths or proxy the image bytes.
-		reader, _, getErr := h.Store.Get(r.Context(), inputRef)
-		if getErr != nil {
-			httpx.WriteError(w, http.StatusNotFound, httpx.CodeNotFound, "input_ref does not identify an Image Tools artifact")
-			return
-		}
-		_ = reader.Close()
-		inputKey = inputRef
-	}
-	maskKey, ok := h.storeOptionalInput(w, r, "mask", meta.RequiresMask, "mask")
+	maskKey, ok := h.uploadOrRef(w, r, "mask", "mask", meta.RequiresMask)
 	if !ok {
 		return
 	}
@@ -146,6 +117,34 @@ func (h *Deps) submitHandler(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteProto(w, http.StatusAccepted, response)
 }
 
+// uploadOrRef reuses an immutable photo or selection already in the caller's
+// store. A missing or unowned reference is indistinguishable to the client.
+func (h *Deps) uploadOrRef(w http.ResponseWriter, r *http.Request, field, prefix string, required bool) (string, bool) {
+	key := prefix + "_ref"
+	ref := strings.TrimSpace(r.FormValue(key))
+	if ref == "" {
+		if prefix == "input" {
+			prefix = storage.InputDir
+		}
+		return h.storeOptionalInput(w, r, field, required, prefix)
+	}
+	if !required || len(r.MultipartForm.File[field]) > 0 {
+		httpx.WriteError(w, http.StatusBadRequest, httpx.CodeInvalidRequest, fmt.Sprintf("use %s only in place of a required %s", key, field))
+		return "", false
+	}
+	if !storage.CanReadArtifact(ref) {
+		httpx.WriteError(w, http.StatusNotFound, httpx.CodeNotFound, key+" does not identify an Image Tools artifact")
+		return "", false
+	}
+	reader, _, err := h.Store.Get(r.Context(), ref)
+	if err != nil {
+		httpx.WriteError(w, http.StatusNotFound, httpx.CodeNotFound, key+" does not identify an Image Tools artifact")
+		return "", false
+	}
+	_ = reader.Close()
+	return ref, true
+}
+
 func writeAdmissionError(w http.ResponseWriter, err error) {
 	var rejection *admissionError
 	if errors.As(err, &rejection) {
@@ -155,7 +154,7 @@ func writeAdmissionError(w http.ResponseWriter, err error) {
 	httpx.WriteError(w, http.StatusInternalServerError, httpx.CodeInternal, "AI admission unavailable")
 }
 
-func (h *Deps) requestFingerprint(ctx context.Context, op string, params *aiv1.AIParams, inputKey, maskKey, referenceKey string) (string, error) {
+func (h *Deps) requestFingerprint(ctx context.Context, op string, params *sharedv1.AIParams, inputKey, maskKey, referenceKey string) (string, error) {
 	canonical, err := (proto.MarshalOptions{Deterministic: true}).Marshal(params)
 	if err != nil {
 		return "", err
@@ -255,8 +254,8 @@ func (h *Deps) modelBackend(modelID string) string {
 	return model.Backend
 }
 
-func (h *Deps) parseParams(w http.ResponseWriter, raw string) (*aiv1.AIParams, bool) {
-	p := &aiv1.AIParams{}
+func (h *Deps) parseParams(w http.ResponseWriter, raw string) (*sharedv1.AIParams, bool) {
+	p := &sharedv1.AIParams{}
 	if raw != "" {
 		if err := protojson.Unmarshal([]byte(raw), p); err != nil {
 			httpx.WriteError(w, http.StatusBadRequest, httpx.CodeInvalidRequest, "invalid params: "+err.Error())

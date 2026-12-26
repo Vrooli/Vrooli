@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"image-tools/internal/access"
 	internaladapters "image-tools/internal/adapters"
 	internalbackends "image-tools/internal/backends"
 	internalcaps "image-tools/internal/capabilities"
@@ -550,7 +551,7 @@ func (h *connectHandler) AddCustomModel(ctx context.Context, req *connect.Reques
 	// (AddCustom completes idempotently).
 	m = internalmodels.CompleteCustom(m)
 
-	if err := h.deps.Installer.AddCustom(ctx, m); err != nil {
+	if err := h.deps.Installer.AddCustom(ctx, m); err != nil && !errors.Is(err, catalogstate.ErrRegistered) {
 		return nil, addCustomError(err)
 	}
 	st, err := h.loadViewState(ctx)
@@ -794,6 +795,10 @@ func selectError(err error) error {
 // addCustomError maps custom-registration errors to actionable Connect codes.
 func addCustomError(err error) error {
 	switch {
+	case errors.Is(err, catalogstate.ErrRegistered), errors.Is(err, catalogstate.ErrIDConflict):
+		return connect.NewError(connect.CodeAlreadyExists, err)
+	case errors.Is(err, access.ErrPermissionDenied):
+		return connect.NewError(connect.CodePermissionDenied, err)
 	case errors.Is(err, internalmodels.ErrCustomShadowsSeed),
 		errors.Is(err, internalmodels.ErrLocalPathMissing):
 		return connect.NewError(connect.CodeInvalidArgument, err)

@@ -6,11 +6,10 @@ doc generators, Postman collection builders, and SDK stubs read it
 directly. The CI gate fails if the JSON drifts from the registered
 handlers or from the CLI commands it claims to mirror.
 
-Wire shapes for every endpoint live in
-`packages/proto/schemas/image-tools/v1/<domain>/<file>.proto`.
-Proto-typed calls use generated Connect-RPC handlers and clients.
-Tests, handlers, UI clients, and CLI handlers all consume generated
-types — no hand-written struct mirror exists to drift.
+Unary Connect requests use the contracts under
+`packages/proto/schemas/image-tools/v1`. Multipart tool uploads, typed
+settings, and saved steps are described by the owning handlers and the
+[tool manifest](../internal/CAPABILITY-MANIFEST.md).
 
 Connect-RPC errors use Connect's canonical error envelope and code set.
 REST exceptions, such as multipart uploads, use the shared error
@@ -20,17 +19,70 @@ envelope (`packages/proto/schemas/image-tools/v1/shared/errors.proto`):
 { "code": "<canonical_code>", "message": "<human readable>", "details": [...] }
 ```
 
-Canonical REST codes used today: `invalid_request` (400),
-`not_found` (404), `internal` (500). Add to the proto enum when a new
-REST-exception failure mode appears.
+## Access and Guest view
 
-> **Status:** Phase 1 exposes the spine surfaces — `jobs` (durable async
-> job lifecycle) and `models` (model registry read + enable/disable).
-> Image **operation** endpoints (generate / enhance / analyze) enqueue
-> work on the job system and land from Phase 2; they will appear here as
-> they ship.
+| Call | Action |
+|---|---|
+| `GET /api/v1/access` | Read access state before fetching personal data. |
+| `POST /api/v1/access/guest` | The owner enters or leaves Guest view using a temporary code. |
 
----
+Both return a JSON object with `mode` and `guest`. The mode is one of
+`personal_local`, `local_multi_user` and `remote_vrooli`. The request body
+for the second call contains `guest` as a boolean and `code` as a string
+of 6 to 12 digits. Set `guest` to `true` to enter. Use `false` and the
+same code to exit. Guest view restricts the entire owner across devices.
+
+| Status | Code | Meaning |
+|---|---|---|
+| 400 | `invalid_request` | Supply the requested state and a valid code. |
+| 401 | `unauthenticated` | Open the shared app with a verified session. |
+| 403 | `forbidden` | The caller lacks access or the supplied code did not match. |
+| 409 | `conflict` | The requested Guest state is already active. Refresh the access state. |
+| 429 | `rate_limited` | Wait the number of seconds in `Retry-After`. |
+| 503 | `unavailable` | The API could not verify or save the state. |
+
+For listener addresses, service identities and reproducible checks, see the
+[access configuration](configuration.md#home-shared-installations-and-guest-view).
+
+## Discover and run a tool
+
+| Call | Result |
+| --- | --- |
+| `GET /api/v1/tools` | Studio cards, groups, controls, ports and retirement reasons |
+| `POST /vrooli.image_tools.v1.catalog.CatalogService/GetOperationCatalog` | Shared operations, optionally filtered by family |
+| `POST /vrooli.image_tools.v1.catalog.ToolService/RunTool` | A pixel result, an accepted job, structured analysis or a saved run |
+| `POST /vrooli.image_tools.v1.catalog.ToolService/GetToolRun` | The current stage, status and result of a saved run |
+
+Read `paramsSchemaJson` from the operation catalog for each tool's settings.
+`RunTool` accepts a JSON object containing the tool identifier, the caller's
+managed references keyed by port, and flat settings. For example, a resize
+request can use the following body.
+
+```json
+{
+  "operation": "resize",
+  "inputs": {"image": "input/swatch.png"},
+  "settings": {"width": 480, "height": 320, "fit": "stretch"}
+}
+```
+
+Use a reference belonging to the current caller. A text input such as
+`prompt` belongs in `settings`. For layered scenes supply `plate0`,
+`plate1` and so on in sequence. Send lists such as `timestamps_ms` as
+arrays. Model-backed image operations accept an optional typed `ai` object.
+Use a UUID for `operationId`. Keep the same inputs and settings when retrying
+a submission. For a single job, follow the job ID through JobsService.
+
+A book art preset that finishes a print through several steps returns
+`steps.id` and `steps.revision`. Pass `{"id":"RUN_ID"}` to `GetToolRun` as the
+same caller. The response reports the current stage, step count, status
+and either a final managed reference or a failure message when finished.
+The print width and height in inches apply to the final step.
+
+Program Runtime exposes `image-tools/tools/list`, `image-tools/tools/run`
+and `image-tools/tools/get`.
+See the [CLI examples](cli-commands.md#run-a-tool-on-a-managed-file) and
+[complete tool list](tools.md).
 
 ## System
 
@@ -133,12 +185,12 @@ verb — never poll `GetJob` in a loop.
 
 ### `POST /vrooli.image_tools.v1.jobs.JobsService/ListJobs`
 
-Return recent jobs, newest first.
+Read the current owner’s jobs, newest first. Use the opaque cursor to continue a page.
 
 | | |
 |---|---|
-| **Request** | `ListJobsRequest { limit: int32 (0 = server default) }` |
-| **Response** | `ListJobsResponse { jobs: Job[] }` |
+| **Request** | `ListJobsRequest { limit: int32 (0 = 100, maximum 500), cursor: string }` |
+| **Response** | `ListJobsResponse { jobs: Job[], next_cursor: string }` |
 | **CLI** | `image-tools jobs list [--limit <n>]` |
 
 ### `POST /vrooli.image_tools.v1.jobs.JobsService/CancelJob`
@@ -295,7 +347,7 @@ headroom above the 50 GiB shared disk floor, the pressure mode
 (`-1` when ample), every installed weight-backed model in offload-priority
 order with its bytes, last-use basis, idle time, re-acquisition estimate,
 protections and current selection, and the newest offload receipts. See
-[model-registry.md](model-registry.md#weight-lifecycle-auto-acquire-and-adaptive-offload).
+[model-registry.md](model-registry.md#installing-and-removing-weights).
 
 | | |
 |---|---|

@@ -399,7 +399,7 @@ func gpsTestSOSOffset(data []byte) int { return bytes.Index(data, []byte{0xff, 0
 
 func gpsTestStrip(t *testing.T, src []byte) []byte {
 	t.Helper()
-	res, err := Execute("metadata", src, &Params{StripGPS: true})
+	res, err := Execute("metadata", src, &Settings{StripGPS: true})
 	if err != nil {
 		t.Fatalf("StripGPS: %v", err)
 	}
@@ -608,7 +608,7 @@ func TestStripGPSJPEGMalformedMetadataFailsClosed(t *testing.T) {
 	}
 	for name, src := range cases {
 		t.Run(name, func(t *testing.T) {
-			res, err := Execute("metadata", src, &Params{StripGPS: true})
+			res, err := Execute("metadata", src, &Settings{StripGPS: true})
 			if err == nil {
 				t.Fatal("malformed recognized metadata succeeded")
 			}
@@ -621,7 +621,7 @@ func TestStripGPSJPEGMalformedMetadataFailsClosed(t *testing.T) {
 
 func TestStripGPSNonJPEGRemainsFullMetadataStrip(t *testing.T) {
 	src := encodePNG(t, solid(9, 7, color.RGBA{R: 30, G: 60, B: 90, A: 255}))
-	res, err := Execute("metadata", src, &Params{StripGPS: true})
+	res, err := Execute("metadata", src, &Settings{StripGPS: true})
 	if err != nil {
 		t.Fatal(err)
 	}

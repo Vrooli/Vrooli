@@ -7,12 +7,7 @@
  * code paths that don't have access to `useTranslation()`.
  *
  * The current locale is read from the i18next singleton at call time, so
- * formatters always reflect the *latest* `setLocale(...)` choice without
- * needing a re-render or React context.
- *
- * All helpers fall back gracefully: passing an unrecognised locale string
- * (e.g. test pseudo-locales like `cimode`) lets `Intl` itself fall back to
- * the runtime default rather than throwing.
+ * callers outside React also respect the most recent language selection.
  */
 import { i18n } from "./index";
 
@@ -35,6 +30,15 @@ export const formatDate = (
   localeOverride?: string,
 ): string =>
   new Intl.DateTimeFormat(resolveIntlLocale(localeOverride), options).format(value);
+
+/** History comes from REST as ISO strings and from job events as epoch milliseconds. */
+export function formatTimestamp(
+  value: string | number,
+  options: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" },
+): string {
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) ? formatDate(date, options) : "…";
+}
 
 export const formatNumber = (
   value: number,

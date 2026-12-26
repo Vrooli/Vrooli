@@ -8,14 +8,16 @@ import (
 
 	"image-tools/internal/adapters"
 	"image-tools/internal/capability"
+	"image-tools/internal/opid"
+	"image-tools/internal/steps"
 
-	aiv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/ai"
+	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/shared"
 )
 
 // adapterRequests converts the typed AdapterRef list on AIParams into the
 // resolver's conditioning request shape (decision C2: typed, never the params
 // bag). Empty when no adapters were requested.
-func adapterRequests(p *aiv1.AIParams) []adapters.AdapterRequest {
+func adapterRequests(p *sharedv1.AIParams) []adapters.AdapterRequest {
 	refs := p.GetAdapters()
 	if len(refs) == 0 {
 		return nil
@@ -33,7 +35,7 @@ func adapterRequests(p *aiv1.AIParams) []adapters.AdapterRequest {
 	return out
 }
 
-func qualityPolicyForParams(p *aiv1.AIParams) string {
+func qualityPolicyForParams(p *sharedv1.AIParams) string {
 	switch strings.ToLower(strings.TrimSpace(p.GetQualityPolicy())) {
 	case "fast", "balanced", "quality":
 		return strings.ToLower(strings.TrimSpace(p.GetQualityPolicy()))
@@ -42,7 +44,7 @@ func qualityPolicyForParams(p *aiv1.AIParams) string {
 	}
 }
 
-func fallbackPolicyForParams(p *aiv1.AIParams) string {
+func fallbackPolicyForParams(p *sharedv1.AIParams) string {
 	switch strings.ToLower(strings.TrimSpace(p.GetFallbackPolicy())) {
 	case "local_only", "cloud_allowed", "any":
 		return strings.ToLower(strings.TrimSpace(p.GetFallbackPolicy()))
@@ -51,7 +53,7 @@ func fallbackPolicyForParams(p *aiv1.AIParams) string {
 	}
 }
 
-func allowBYOKForParams(p *aiv1.AIParams) bool {
+func allowBYOKForParams(p *sharedv1.AIParams) bool {
 	if fallbackPolicyForParams(p) == "local_only" {
 		return false
 	}
@@ -60,7 +62,7 @@ func allowBYOKForParams(p *aiv1.AIParams) bool {
 
 // maxWaitForParams returns the caller's wait budget in seconds, or nil to use
 // the deployment default. A negative value is treated as unset.
-func maxWaitForParams(p *aiv1.AIParams) *int {
+func maxWaitForParams(p *sharedv1.AIParams) *int {
 	if p == nil || p.MaxWaitSeconds == nil || p.GetMaxWaitSeconds() < 0 {
 		return nil
 	}
@@ -70,7 +72,7 @@ func maxWaitForParams(p *aiv1.AIParams) *int {
 
 // maxCostForParams returns the caller's per-job spend cap in USD, or nil to use
 // the deployment default. A negative value is treated as unset.
-func maxCostForParams(p *aiv1.AIParams) *float64 {
+func maxCostForParams(p *sharedv1.AIParams) *float64 {
 	if p == nil || p.MaxCostUsd == nil || p.GetMaxCostUsd() < 0 {
 		return nil
 	}
@@ -89,7 +91,7 @@ func paramsWithPlan(params, planned map[string]string) map[string]string {
 	return params
 }
 
-func priorityForParams(p *aiv1.AIParams) string {
+func priorityForParams(p *sharedv1.AIParams) string {
 	switch strings.ToLower(strings.TrimSpace(p.GetPriority())) {
 	case "batch", "service", "interactive":
 		return strings.ToLower(strings.TrimSpace(p.GetPriority()))
@@ -98,7 +100,7 @@ func priorityForParams(p *aiv1.AIParams) string {
 	}
 }
 
-func allowReclaimForParams(p *aiv1.AIParams) bool {
+func allowReclaimForParams(p *sharedv1.AIParams) bool {
 	if p.AllowReclaim == nil {
 		return true
 	}
@@ -108,7 +110,7 @@ func allowReclaimForParams(p *aiv1.AIParams) bool {
 // paramsMap flattens AIParams into the string map the engine threads to the
 // backend providers. Only meaningful (non-zero / non-empty) fields are included
 // so a provider's per-op defaults apply to the rest.
-func paramsMap(p *aiv1.AIParams) map[string]string {
+func paramsMap(p *sharedv1.AIParams) map[string]string {
 	m := map[string]string{}
 	if v := p.GetPrompt(); v != "" {
 		m["prompt"] = v
@@ -116,9 +118,13 @@ func paramsMap(p *aiv1.AIParams) map[string]string {
 	if v := p.GetNegativePrompt(); v != "" {
 		m["negative_prompt"] = v
 	}
-	if v := p.GetSeed(); v != 0 {
-		m["seed"] = strconv.FormatInt(v, 10)
+	// Resolve a missing seed after the idempotency lookup so a retry reads
+	// the original choice. Zero is a valid explicit seed.
+	seed := p.GetSeed()
+	if p == nil || p.Seed == nil {
+		seed = steps.NewSeed()
 	}
+	m["seed"] = strconv.FormatInt(seed, 10)
 	if v := p.GetWidth(); v != 0 {
 		m["width"] = strconv.Itoa(int(v))
 	}
@@ -159,7 +165,7 @@ func paramsMap(p *aiv1.AIParams) map[string]string {
 
 // opParamsMap flattens AIParams.op_params (a proto Struct) into the string map
 // the engine threads to providers. Values are schema-validated before this runs.
-func opParamsMap(p *aiv1.AIParams) map[string]string {
+func opParamsMap(p *sharedv1.AIParams) map[string]string {
 	out := map[string]string{}
 	if p == nil || p.GetOpParams() == nil {
 		return out
@@ -186,7 +192,7 @@ func opParamsMap(p *aiv1.AIParams) map[string]string {
 // validateOpParams enforces the operation's declared params_schema. An operation
 // with no schema rejects any op_params, so typos and silently-ignored input fail
 // loudly instead of being dropped.
-func validateOpParams(op string, p *aiv1.AIParams) error {
+func validateOpParams(op string, p *sharedv1.AIParams) error {
 	values := map[string]any{}
 	if p != nil && p.GetOpParams() != nil {
 		values = p.GetOpParams().AsMap()
@@ -194,7 +200,7 @@ func validateOpParams(op string, p *aiv1.AIParams) error {
 	return capability.ValidateOpParams(op, values)
 }
 
-func hasInpaintControls(p *aiv1.AIParams) bool {
+func hasInpaintControls(p *sharedv1.AIParams) bool {
 	for k := range opParamsMap(p) {
 		if strings.HasPrefix(k, "inpaint_") {
 			return true
@@ -208,8 +214,8 @@ func hasInpaintControls(p *aiv1.AIParams) bool {
 // prompt must be a text phrase alone, or contain a positive point or a box, and segmentation accepts no
 // variations or conditioning adapters. Types and coordinate ranges are enforced
 // by the operation's params_schema.
-func validateSegmentationSemantics(op string, p *aiv1.AIParams) error {
-	if op != "segment" {
+func validateSegmentationSemantics(op string, p *sharedv1.AIParams) error {
+	if op != opid.Segment {
 		return nil
 	}
 	raw, ok := p.GetOpParams().AsMap()["segmentation"]
@@ -244,7 +250,7 @@ func validateSegmentationSemantics(op string, p *aiv1.AIParams) error {
 
 // hasBackgroundRepair reports whether the request carries background-repair
 // controls (now op_params). Only the qualified big-lama model implements them.
-func hasBackgroundRepair(p *aiv1.AIParams) bool {
+func hasBackgroundRepair(p *sharedv1.AIParams) bool {
 	if p == nil || p.GetOpParams() == nil {
 		return false
 	}

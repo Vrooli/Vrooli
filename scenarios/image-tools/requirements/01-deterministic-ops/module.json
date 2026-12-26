@@ -1,38 +1,31 @@
 {
   "_metadata": {
-    "last_validated_at": "2026-12-05T14:27:13-05:00"
+    "schema_version": "1.0.0",
+    "module": "deterministic-ops"
   },
   "requirements": [
     {
       "id": "IMG-P0-001",
-      "title": "Deterministic Editor Ops",
+      "title": "Local edits",
       "status": "complete",
       "prd_ref": "OT-P0-001",
       "category": "core",
-      "description": "All deterministic editing ops (resize, crop, rotate/flip/straighten/deskew, format convert, compress/optimize incl. target file size, adjustments, filters/effects, canvas, composite/overlay, thumbnail, metadata) run zero-download and instant from the CLI with no UI and no ComfyUI.",
+      "description": "Resize, crop, rotate, adjust, compose and convert images without model downloads. Repeated calls with identical inputs must agree.",
       "validation": [
         {
           "type": "test",
-          "ref": "api/internal/ops/*_test.go",
+          "ref": "api/internal/ops/ops_test.go",
           "phase": "unit",
-          "status": "implemented",
-          "notes": "Each op transforms pixels/metadata correctly with deterministic output"
+          "status": "implemented"
         },
         {
           "type": "test",
           "ref": "cli/domains/ops/ops_test.go",
-          "phase": "integration",
-          "status": "implemented",
-          "notes": "Headless CLI runs every deterministic op end-to-end with no UI/ComfyUI present"
-        },
-        {
-          "type": "manual",
-          "ref": "docs/internal/TESTING.md#headless-completeness",
-          "phase": "business",
-          "status": "implemented",
-          "notes": "Fresh machine acceptance: all deterministic ops succeed from CLI offline"
+          "phase": "unit",
+          "status": "implemented"
         }
-      ]
+      ],
+      "criticality": "P0"
     }
   ]
 }

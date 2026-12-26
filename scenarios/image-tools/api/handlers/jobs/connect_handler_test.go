@@ -42,12 +42,12 @@ func (f *fakeManager) ListPage(_ context.Context, _ int, _ string) ([]internaljo
 	return f.list, "next-page", nil
 }
 
-func (f *fakeManager) Cancel(id string) error {
+func (f *fakeManager) Cancel(_ context.Context, id string) error {
 	f.canceled = id
 	return f.cancelErr
 }
 
-func (f *fakeManager) Subscribe(string) (<-chan internaljobs.ProgressEvent, func(), error) {
+func (f *fakeManager) Subscribe(context.Context, string) (<-chan internaljobs.ProgressEvent, func(), error) {
 	ch := make(chan internaljobs.ProgressEvent)
 	close(ch)
 	return ch, func() {}, nil
@@ -245,5 +245,16 @@ func TestWaitJobWithoutDeadlineClearFails(t *testing.T) {
 	client := jobsconnect.NewJobsServiceClient(http.DefaultClient, srv.URL)
 	if _, err := client.WaitJob(ctx, connect.NewRequest(&jobsv1.WaitJobRequest{Id: "j1"})); err == nil {
 		t.Fatal("expected the bare handler to fail when the write deadline is not cleared")
+	}
+}
+
+func TestDownloadNamesAndPauseReachActivity(t *testing.T) {
+	job := domainToProto(internaljobs.Job{
+		Operation: "adapter_install", State: internaljobs.StateQueued,
+		Meta:    map[string]string{"start_after": "paused"},
+		Payload: []byte(`{"adapter_id":"ink"}`),
+	})
+	if job.ResultMeta["start_after"] != "paused" || len(job.GetRequest().GetAdapters()) != 1 || job.Request.Adapters[0] != "ink" {
+		t.Fatalf("incomplete activity: %+v", job)
 	}
 }

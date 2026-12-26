@@ -18,16 +18,16 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/cli-core/cliapp"
-	aiv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/ai"
+	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/shared"
 	"google.golang.org/protobuf/encoding/protojson"
 )
 
 type bookArtRecipe struct {
-	ID             string          `json:"id"`
-	Status         string          `json:"status"`
-	FinalResultRef string          `json:"final_result_ref"`
-	Error          string          `json:"error,omitempty"`
-	Stages         []bookArtStage  `json:"stages"`
+	ID             string         `json:"id"`
+	Status         string         `json:"status"`
+	FinalResultRef string         `json:"final_result_ref"`
+	Error          string         `json:"error,omitempty"`
+	Stages         []bookArtStage `json:"stages"`
 }
 
 type bookArtStage struct {
@@ -49,14 +49,9 @@ type bookArtReceipt struct {
 	Stages         []bookArtStage    `json:"stages"`
 }
 
-func isBookArtPreset(operation string) bool {
-	return strings.HasPrefix(operation, "book_art_")
-}
-
-// runBookArtRecipe makes the existing durable recipe route the single CLI
-// entry point for book art. The coordinator owns generation, upscale and print
-// preparation; the CLI only waits, downloads its retained result and reports it.
-func runBookArtRecipe(ctx cliapp.RunContext, core *cliapp.ScenarioApp, preset string, params *aiv1.AIParams, widthIn, heightIn float64) error {
+// The server stores every stage as a step. Verify its receipt and print
+// dimensions before saving the released PNG to the caller's path.
+func runBookArtRecipe(ctx cliapp.RunContext, core *cliapp.ScenarioApp, spec submitSpec, params *sharedv1.AIParams, widthIn, heightIn float64) error {
 	out := strings.TrimSpace(ctx.Flag("out"))
 	wait := boolOr(ctx, "wait")
 	if wait && out == "" {
@@ -76,7 +71,7 @@ func runBookArtRecipe(ctx cliapp.RunContext, core *cliapp.ScenarioApp, preset st
 	}
 	requestBody, err := json.Marshal(map[string]any{
 		"operation_id": operationID,
-		"preset_id":    preset,
+		"preset_id":    spec.Op,
 		"params":       json.RawMessage(paramJSON),
 		"width_in":     widthIn,
 		"height_in":    heightIn,
@@ -90,7 +85,7 @@ func runBookArtRecipe(ctx cliapp.RunContext, core *cliapp.ScenarioApp, preset st
 		return err
 	}
 	if !wait {
-		return renderBookArtSubmission(ctx, recipe)
+		return renderBookArtSubmission(ctx, recipe, spec.Stages)
 	}
 	for recipe.Status == "running" {
 		time.Sleep(500 * time.Millisecond)
@@ -113,16 +108,15 @@ func runBookArtRecipe(ctx cliapp.RunContext, core *cliapp.ScenarioApp, preset st
 	if err != nil {
 		return err
 	}
-	if len(recipe.Stages) != 3 {
-		return fmt.Errorf("book-art recipe %s completed with %d stages; expected generate → upscale → print_prep", recipe.ID, len(recipe.Stages))
+	if len(recipe.Stages) != len(spec.Stages) {
+		return fmt.Errorf("book-art recipe %s completed with %d stages, expected %s", recipe.ID, len(recipe.Stages), strings.Join(spec.Stages, " → "))
 	}
-	wantStages := []string{"text_to_image", "upscale", "print_prep"}
 	for i, stage := range recipe.Stages {
-		if stage.Operation != wantStages[i] || stage.State != "succeeded" {
+		if stage.Operation != spec.Stages[i] || stage.State != "succeeded" {
 			return fmt.Errorf("book-art recipe %s has unexpected stage %d: %s (%s)", recipe.ID, i, stage.Operation, stage.State)
 		}
 	}
-	resolved := resolvedPrintParams(recipe.Stages[2].ResultMeta)
+	resolved := resolvedPrintParams(recipe.Stages[len(recipe.Stages)-1].ResultMeta)
 	for _, key := range []string{"dpi", "width_px", "height_px", "ink_coverage"} {
 		if resolved[key] == "" {
 			return fmt.Errorf("book-art recipe %s is missing resolved print parameter %q", recipe.ID, key)
@@ -236,12 +230,12 @@ func pngDPI(data []byte) (float64, bool) {
 	return 0, false
 }
 
-func renderBookArtSubmission(ctx cliapp.RunContext, recipe bookArtRecipe) error {
+func renderBookArtSubmission(ctx cliapp.RunContext, recipe bookArtRecipe, stages []string) error {
 	if ctx.JSON() {
 		return cliapp.PrintJSON(ctx.Stdout(), recipe)
 	}
 	return ctx.RenderMutation(cliapp.MutationReport{
 		Result:  []string{fmt.Sprintf("Book-art recipe %s is %s", recipe.ID, recipe.Status)},
-		Changes: []string{"stages: generate → upscale → print_prep", "add --wait --out <path.png> to download the final print-ready PNG"},
+		Changes: []string{"stages: " + strings.Join(stages, " → "), "add --wait --out <path.png> to download the final print-ready PNG"},
 	})
 }

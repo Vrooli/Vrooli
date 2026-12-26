@@ -473,7 +473,7 @@ func (s *Service) ocrTesseract(ctx context.Context, path string) (OCRResult, err
 	if err != nil {
 		return OCRResult{}, fmt.Errorf("analysis: tesseract: %w", err)
 	}
-	return OCRResult{FullText: strings.TrimRight(string(out), "\n"), Language: "eng"}, nil
+	return tesseractResult(out)
 }
 
 // ocrONNX runs a detector + recogniser model (PaddleOCR) through the sidecar's
@@ -548,10 +548,6 @@ func parseONNXOCR(raw []byte) (OCRResult, error) {
 		res.Blocks = append(res.Blocks, OCRBlock{Text: b.Text, Confidence: b.Confidence, Box: Box{X: b.Box.X, Y: b.Box.Y, Width: b.Box.Width, Height: b.Box.Height}})
 	}
 	return res, nil
-}
-
-func ocrArgs(path string) []string {
-	return []string{path, "stdout", "-l", "eng"}
 }
 
 // NSFW classifies src for unsafe content via the onnxruntime Python sidecar.

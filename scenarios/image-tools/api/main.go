@@ -4,18 +4,16 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log"
+	"log/slog"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"strconv"
 	"strings"
-	"sync/atomic"
 	"time"
 
+	"image-tools/internal/access"
 	internaladapters "image-tools/internal/adapters"
 	internalai "image-tools/internal/ai"
 	"image-tools/internal/aigateway"
@@ -23,10 +21,10 @@ import (
 	"image-tools/internal/backends"
 	"image-tools/internal/capabilities"
 	"image-tools/internal/capacity"
-	"image-tools/internal/catalogstate"
 	internalcleanup "image-tools/internal/cleanup"
 	localdb "image-tools/internal/database"
-	"image-tools/internal/diskpolicy"
+	"image-tools/internal/entitlement"
+	"image-tools/internal/evidence"
 	"image-tools/internal/fetch"
 	internalhosttool "image-tools/internal/hosttool"
 	"image-tools/internal/jobactivity"
@@ -35,8 +33,8 @@ import (
 	internalmeasures "image-tools/internal/measures"
 	"image-tools/internal/modelenv"
 	internalmodels "image-tools/internal/models"
-	"image-tools/internal/modelstorage"
 	"image-tools/internal/modules"
+	"image-tools/internal/opid"
 	"image-tools/internal/provision"
 	"image-tools/internal/pydeps"
 	internalquality "image-tools/internal/quality"
@@ -44,12 +42,12 @@ import (
 	"image-tools/internal/safety"
 	"image-tools/internal/server"
 	"image-tools/internal/sidecar"
+	"image-tools/internal/steps"
 	"image-tools/internal/verdicts"
 	"image-tools/internal/video"
 
 	"github.com/vrooli/api-core/machineactivity"
 	"github.com/vrooli/api-core/schedule"
-	"github.com/vrooli/pyenv-go"
 	"github.com/vrooli/vrooli/packages/credential-authority-go/eventpublishing"
 
 	sharedpolicy "github.com/vrooli/ai-provider-go/policy"
@@ -63,11 +61,11 @@ import (
 	apiserver "github.com/vrooli/api-core/server"
 	"github.com/vrooli/api-core/storage"
 	sharedcapacity "github.com/vrooli/vrooli/packages/capacity"
-	_ "modernc.org/sqlite"
 
 	adaptersH "image-tools/handlers/adapters"
 	aiH "image-tools/handlers/ai"
 	analysisH "image-tools/handlers/analysis"
+	evidenceH "image-tools/handlers/api/evidence"
 	libraryH "image-tools/handlers/api/library"
 	measuresH "image-tools/handlers/api/measures"
 	recipesH "image-tools/handlers/api/recipes"
@@ -83,141 +81,55 @@ import (
 	qualityH "image-tools/handlers/quality"
 	safetyH "image-tools/handlers/safety"
 	selectionH "image-tools/handlers/selection"
+	stepsH "image-tools/handlers/steps"
 	internallibrary "image-tools/internal/library"
 
 	internalstorage "image-tools/internal/storage"
-
-	opsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/ops"
 )
-
-const (
-	cpuWorkersEnv         = "IMAGE_TOOLS_CPU_WORKERS"
-	networkWorkersEnv     = "IMAGE_TOOLS_NETWORK_WORKERS"
-	installMBPerSecondEnv = "IMAGE_TOOLS_INSTALL_MB_PER_SECOND"
-	defaultCPUWorkers     = 4
-	minCPUWorkers         = 1
-	maxCPUWorkers         = 32
-	defaultNetworkWorkers = 4
-	minNetworkWorkers     = 1
-	maxNetworkWorkers     = 32
-	minInstallMBPerSecond = 1
-	maxInstallMBPerSecond = 10000
-)
-
-type runtimeConfig struct {
-	CPUWorkers         int
-	NetworkWorkers     int
-	InstallMBPerSecond int
-}
-
-func loadRuntimeConfig() (runtimeConfig, error) {
-	cpuWorkers, err := intFromEnv(cpuWorkersEnv, defaultCPUWorkers, minCPUWorkers, maxCPUWorkers)
-	if err != nil {
-		return runtimeConfig{}, err
-	}
-	networkWorkers, err := intFromEnv(networkWorkersEnv, defaultNetworkWorkers, minNetworkWorkers, maxNetworkWorkers)
-	if err != nil {
-		return runtimeConfig{}, err
-	}
-	installMBPerSecond, err := intFromEnv(installMBPerSecondEnv, internalmodels.DefaultInstallMBPerSecond, minInstallMBPerSecond, maxInstallMBPerSecond)
-	if err != nil {
-		return runtimeConfig{}, err
-	}
-	return runtimeConfig{CPUWorkers: cpuWorkers, NetworkWorkers: networkWorkers, InstallMBPerSecond: installMBPerSecond}, nil
-}
-
-func intFromEnv(name string, def, min, max int) (int, error) {
-	raw := strings.TrimSpace(os.Getenv(name))
-	if raw == "" {
-		return def, nil
-	}
-	v, err := strconv.Atoi(raw)
-	if err != nil {
-		return 0, fmt.Errorf("%s must be an integer: %w", name, err)
-	}
-	if v < min || v > max {
-		return 0, fmt.Errorf("%s must be between %d and %d", name, min, max)
-	}
-	return v, nil
-}
-
-// jobDurationMS is a finalized job's run wall-clock (StartedAt → FinishedAt) in
-// milliseconds, or 0 when timing is incomplete.
-func jobDurationMS(j internaljobs.Job) int64 {
-	if j.StartedAt == nil || j.FinishedAt == nil {
-		return 0
-	}
-	return j.FinishedAt.Sub(*j.StartedAt).Milliseconds()
-}
-
-// jobQueueMS is a job's queue wait (CreatedAt → StartedAt) in milliseconds.
-func jobQueueMS(j internaljobs.Job) int64 {
-	if j.StartedAt == nil {
-		return 0
-	}
-	return j.StartedAt.Sub(j.CreatedAt).Milliseconds()
-}
-
-func jobSampleAndTrace(j internaljobs.Job) (internalmeasures.Sample, internalmeasures.JobTrace) {
-	durationMS := jobDurationMS(j)
-	queueMS := jobQueueMS(j)
-	sample := internalmeasures.Sample{
-		Operation:   j.Operation,
-		State:       string(j.State),
-		DurationMS:  durationMS,
-		QueueWaitMS: queueMS,
-	}
-	trace := internalmeasures.JobTrace{
-		JobID:       j.ID,
-		Operation:   j.Operation,
-		Lane:        string(j.Lane),
-		State:       string(j.State),
-		DurationMS:  durationMS,
-		QueueWaitMS: queueMS,
-		ResultRef:   j.ResultRef,
-		Error:       j.Error,
-		FailureKind: j.Meta[internaljobs.MetaFailureKind],
-	}
-
-	var payload internalai.Payload
-	if err := json.Unmarshal(j.Payload, &payload); err == nil {
-		if payload.Operation != "" {
-			sample.Operation = payload.Operation
-			trace.Operation = payload.Operation
-		}
-		sample.ModelID = payload.ModelID
-		sample.Tier = payload.Tier
-		sample.FallbackUsed = payload.GPU && payload.Tier != "" && payload.Tier != backends.TierLocalGPU.String()
-		trace.ModelID = payload.ModelID
-		trace.Backend = payload.Backend
-		trace.Tier = payload.Tier
-	}
-
-	return sample, trace
-}
 
 func main() {
-	// Domain events (machine activity) present image-tools' operator-issued
-	// event-publisher identity once it exists; until then they publish as before.
-	eventpublishing.Register()
 	// Preflight checks must run first so the binary can re-exec itself
 	// after a stale-source rebuild before any listeners are opened.
 	if preflight.Run(preflight.Config{ScenarioName: "image-tools"}) {
 		return
 	}
+	// Register the installation's machine-activity identity after preflight
+	// has decided which binary owns this process.
+	eventpublishing.Register()
+	mode, err := access.Mode(os.Getenv("VROOLI_AUTH_MODE"))
+	if err != nil {
+		log.Fatal(err)
+	}
 
-	db, err := database.Open(context.Background(), database.Config{
-		Driver:       database.DriverSQLite,
-		Scenario:     "image-tools",
-		MaxOpenConns: 1,
-		MaxIdleConns: 1,
-	})
+	// Image blobs persist under the api-core storage substrate (outside the
+	// repo, shadow/variant aware), addressed by opaque keys — pixels never go
+	// in SQLite. The ops domain stores op inputs/outputs here.
+	blobNamespace, err := storage.ScenarioNamespace("image-tools")
+	if err != nil {
+		log.Fatalf("resolve image-tools storage namespace: %v", err)
+	}
+	primaryFileRoots, err := internalstorage.ResolvePaths(blobNamespace)
+	if err != nil {
+		log.Fatalf("file storage roots init failed: %v", err)
+	}
+	license, err := entitlement.Packaged(primaryFileRoots.StateDir)
+	if err != nil {
+		log.Fatalf("read desktop release settings: %v", err)
+	}
+	catalog, err := localdb.CatalogConfig(context.Background(), primaryFileRoots)
+	if err != nil {
+		log.Fatalf("catalog placement failed: %v", err)
+	}
+	db, err := database.Open(context.Background(), catalog)
 	if err != nil {
 		log.Fatalf("Database connection failed: %v", err)
 	}
 	configureTestPoolSchemas(db)
 
 	bootCtx := context.Background()
+	if err := internallibrary.Upgrade(bootCtx, db); err != nil {
+		log.Fatalf("library upgrade: %v", err)
+	}
 	if err := database.ApplySchemas(bootCtx, db.Primary(), modules.AllSchemas()...); err != nil {
 		log.Fatalf("schema initialization failed: %v", err)
 	}
@@ -257,14 +169,14 @@ func main() {
 
 	// The durable job Manager runs under a server-lifetime context so a client
 	// disconnect never destroys in-flight work. Operation domains register their
-	// execution handlers on the dispatcher; in Phase 1 none are registered yet,
-	// so a submitted job for an unknown op fails cleanly (and nothing submits).
+	// execution handlers before the first admission or restart recovery.
 	jobCtx, cancelJobs := context.WithCancel(context.Background())
 	dispatcher := jobrunner.New(capacity.AdmitCPUWork)
 
 	// Runtime measures (IMG-P0-012): the recorder captures op latency + queue-wait
 	// + outcome for every finalized job via the Manager's OnComplete hook. Recorded
 	// under the server-lifetime context so it is independent of any caller.
+	registry.Evidence = evidence.New(db)
 	measureRec := internalmeasures.NewRecorder(db)
 	// The cloud routing policy is read once at boot; a malformed spending limit
 	// stops the service rather than silently becoming a different limit. The AI
@@ -274,7 +186,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("cloud routing configuration failed: %v", err)
 	}
-	var rerouteEngine atomic.Pointer[internalai.Engine]
+	var aiEngine *internalai.Engine
 	// Long jobs appear as machine activity (Planner's FYI lane). Publishing is
 	// best effort and never blocks or fails a job.
 	jobActivity := jobactivity.NewReporter(machineactivity.NewPublisher(jobCtx, jobactivity.Source))
@@ -284,20 +196,13 @@ func main() {
 		// Work that computed nothing is returned to the queue when the process
 		// drains for a restart, and resumes from its stored payload afterwards.
 		Resumable: dispatcher.Handles,
-		// Operation handlers register after Start, so jobs a previous process
-		// left behind are settled by Recover once every handler is known.
-		DeferRecovery: true,
 		// A download resumes from its staging directory, so a drain stops it
 		// instead of waiting for it, and the next process continues it.
 		Restartable: func(operation string) bool {
-			return operation == internalmodels.InstallJobOperation || operation == internaladapters.InstallJobOperation || operation == internallibrary.PhotoThumbnailOperation
+			return operation == internalmodels.InstallJobOperation || operation == internaladapters.InstallJobOperation
 		},
 		Reroute: func(ctx context.Context, job internaljobs.Job) (*internaljobs.Reroute, error) {
-			engine := rerouteEngine.Load()
-			if engine == nil {
-				return nil, nil
-			}
-			return engine.RerouteToCloud(ctx, job)
+			return aiEngine.RerouteToCloud(ctx, job)
 		},
 		Clock:          schedule.System(),
 		CPUWorkers:     runtimeCfg.CPUWorkers,
@@ -305,49 +210,25 @@ func main() {
 		OnChange:       jobActivity.Observe,
 		OnComplete: func(job internaljobs.Job) {
 			sample, trace := jobSampleAndTrace(job)
-			if err := measureRec.Record(jobCtx, sample); err != nil {
-				log.Printf("measures: observe job %s: %v", job.ID, err)
+			ownerCtx := access.WithOwner(jobCtx, job.Owner)
+			if job.TestMode {
+				ownerCtx = database.WithTestMode(ownerCtx)
 			}
-			if err := measureRec.RecordJobTrace(jobCtx, trace); err != nil {
-				log.Printf("measures: trace job %s: %v", job.ID, err)
+			if err := registry.Evidence.ObserveQuality(ownerCtx, job.ID, job.ResultRef, job.Meta); err != nil {
+				slog.Warn("quality evidence for job", "job", job.ID, "error", err)
 			}
-			if err := measureRec.RecordModelJobProfiles(jobCtx, sample, job.ID, job.Meta); err != nil {
-				log.Printf("measures: model profiles for job %s: %v", job.ID, err)
+			if err := measureRec.RecordJobTrace(ownerCtx, trace); err != nil {
+				slog.Warn("measures: trace job", "job", job.ID, "error", err)
+			}
+			if err := measureRec.RecordModelJobProfiles(ownerCtx, sample, job.ID, job.Meta); err != nil {
+				slog.Warn("measures: model profiles for job", "job", job.ID, "error", err)
 			}
 		},
 	})
-	if err := jobManager.Start(jobCtx); err != nil {
-		cancelJobs()
-		log.Fatalf("job manager start failed: %v", err)
-	}
-
-	// Image blobs persist under the api-core storage substrate (outside the
-	// repo, shadow/variant aware), addressed by opaque keys — pixels never go
-	// in SQLite. The ops domain stores op inputs/outputs here.
-	blobNamespace, err := storage.ScenarioNamespace("image-tools")
-	if err != nil {
-		log.Fatalf("resolve image-tools storage namespace: %v", err)
-	}
-	primaryFileRoots, err := internalstorage.ResolvePaths(blobNamespace)
-	if err != nil {
-		log.Fatalf("file storage roots init failed: %v", err)
-	}
 	fileRoots := filerouting.New(primaryFileRoots)
 	blobStore, err := internalstorage.NewWithRoutedRoots(primaryFileRoots, fileRoots)
 	if err != nil {
 		log.Fatalf("blob storage init failed: %v", err)
-	}
-	// Owner retention for managed job outputs (storage entry job_outputs,
-	// pruner "custom"): storage-manager defers this entry to the owner and
-	// reads the enforcement receipt the loop writes. The budget comes from
-	// .vrooli/service.json, discovered from the working directory.
-	if err := internalcleanup.StartOutputRetention(jobCtx, internalcleanup.RetentionConfig{
-		Jobs:         jobManager,
-		Store:        blobStore,
-		CacheRoot:    primaryFileRoots.CacheDir,
-		StartupDelay: 2 * time.Minute,
-	}); err != nil {
-		log.Printf("WARNING: output retention disabled: %v", err)
 	}
 
 	// Model weights live alongside the blob root (outside the repo): the blob
@@ -364,61 +245,10 @@ func main() {
 	}
 	modelenv.EnsureDirs()
 	containment := modelenv.Describe()
-	log.Printf("model containment: %d cache variables pinned under %s; inference runs with %s; governed acquisition runs with %s", len(containment.Pins), containment.CacheRoot, strings.Join(containment.Inference, " "), strings.Join(containment.Acquisition, " "))
+	slog.Info("model environment initialized", "cache", containment.CacheRoot, "pins", len(containment.Pins), "inference", containment.Inference, "acquisition", containment.Acquisition)
 
-	// Materialize the embedded Python sidecar (image_tools_sidecar) under the
-	// cache dir and put it on PYTHONPATH, so the onnxruntime backend's
-	// `python3 -m image_tools_sidecar.<op>` invocations resolve regardless of the
-	// process working directory. The runtime packages it imports (onnxruntime,
-	// Pillow, numpy) are host provisioning — see docs/reference/backends.md.
-	runtimeRoot := primaryFileRoots.CacheDir
-	var sidecarPath string
-	if p, scErr := sidecar.EnsureOnPath(filepath.Join(runtimeRoot, "sidecar")); scErr != nil {
-		log.Printf("WARNING: sidecar materialize failed (%v); onnxruntime AI ops will be unavailable", scErr)
-	} else {
-		sidecarPath = p
-		log.Printf("sidecar ready on PYTHONPATH: %s", sidecarPath)
-	}
-
-	// Runtime paths are stable before installation, so providers become usable
-	// immediately when provisioning finishes without an API restart.
 	backendEnsurer := internalhosttool.NewEnsurer()
-	venvDir := filepath.Join(runtimeRoot, "pyenv")
-	pythonInterpreter := pyenv.InterpreterPath(venvDir)
-	runtimeSerial := make(chan struct{}, 1)
-	ensureRuntime := func(ctx context.Context, emit func(int, string)) error {
-		select {
-		case runtimeSerial <- struct{}{}:
-		case <-ctx.Done():
-			return ctx.Err()
-		}
-		defer func() { <-runtimeSerial }()
-		if _, err := exec.LookPath("uv"); err != nil {
-			status, err := backendEnsurer.Ensure(ctx, "uv")
-			if err != nil {
-				return err
-			}
-			if !status.GetOk() {
-				return fmt.Errorf("provision uv: %s", strings.Join(status.GetNotes(), "; "))
-			}
-		}
-		lockPath, err := pydeps.Materialize(runtimeRoot)
-		if err != nil {
-			return err
-		}
-		emit(0, "preparing locked Python runtime")
-		_, err = pyenv.Ensure(ctx, pyenv.Spec{VenvDir: venvDir, LockFile: lockPath}, nil)
-		return err
-	}
-	if _, err := exec.LookPath("uv"); err == nil {
-		go func() {
-			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
-			defer cancel()
-			if err := ensureRuntime(ctx, func(int, string) {}); err != nil {
-				log.Printf("Python runtime needs preparation: %v; run image-tools provision --wait", err)
-			}
-		}()
-	}
+	pythonInterpreter, sidecarPath, ensureRuntime := pythonRuntime(primaryFileRoots.CacheDir, backendEnsurer)
 
 	// Model management (IMG-P0-007): the Installer owns checksummed downloads,
 	// disk-space checks, removal, and custom/local entries. Install state is
@@ -438,10 +268,10 @@ func main() {
 		defer cancel()
 		released, err := imageCapacity.ReleaseOrphanedResidents(ctx)
 		if err != nil {
-			log.Printf("capacity: orphaned resident reconciliation: %v", err)
+			slog.Warn("capacity: orphaned resident reconciliation", "error", err)
 		}
 		if released > 0 {
-			log.Printf("capacity: released %d orphaned resident claim(s) of a previous process", released)
+			slog.Info("released orphaned capacity claims", "count", released)
 		}
 	}()
 	// The shared policy evaluator reads the canonical operator-owned business
@@ -475,24 +305,11 @@ func main() {
 			},
 		},
 	}
+	registry.Installed = installer.Installed
 	modelInstalled := func(id string) bool {
 		return installer.Installed(context.Background(), id)
 	}
 	modelRuntimeReady := hostModelRuntimeReadiness(installer)
-
-	// The model-download runner: a durable CPU-lane job that fetches + verifies a
-	// model's weights, emitting progress. ModelsService.InstallModel submits it.
-	dispatcher.Register(internalmodels.InstallJobOperation, func(jobCtx context.Context, job internaljobs.Job, emit func(progress int, message string)) (internaljobs.Result, error) {
-		var p internalmodels.InstallPayload
-		if err := json.Unmarshal(job.Payload, &p); err != nil {
-			return internaljobs.Result{}, fmt.Errorf("decode install payload: %w", err)
-		}
-		rec, err := installer.InstallForJob(jobCtx, p.ModelID, job.ID, emit)
-		if err != nil {
-			return internaljobs.Result{}, err
-		}
-		return internaljobs.Result{Ref: rec.Path}, nil
-	})
 
 	// Adapter management mirrors model management: the Installer owns checksummed
 	// downloads, disk-space checks, removal, and custom/imported entries, sharing
@@ -615,7 +432,7 @@ func main() {
 		return nil
 	}
 	provisioner := &provision.Service{
-		Installer: installer, EnsureRuntime: ensureRuntime,
+		Installer: installer, EnsureRuntime: ensureRuntime, PythonInterpreter: pythonInterpreter,
 		RuntimeNeeded: func(model internalmodels.Model) bool {
 			tool, _ := internalai.HostToolForProvider(model.Backend)
 			return model.Source.HasRepo() || tool == "uv" || model.Backend == "python-sidecar" || internalmodels.IsTransformersBackend(model.Backend)
@@ -639,6 +456,7 @@ func main() {
 		},
 	}
 	dispatcher.Register(provision.Operation, provisioner.Run)
+	dispatcher.Register(internalmodels.InstallJobOperation, provisioner.InstallModel)
 
 	// Model enabled-state overlay (SQLite over the seed defaults), re-read per
 	// selection so runtime enable/disable changes take effect immediately.
@@ -663,9 +481,7 @@ func main() {
 	// pin when a request gives no explicit override.
 	opDefaults := internalmodels.NewOpDefaultStore(db)
 
-	// Model-weight storage lifecycle: jobs acquire missing governed weights on
-	// demand, and an adaptive policy offloads idle weights as free-disk
-	// headroom above the shared floor shrinks (see docs/internal/DECISIONS.md).
+	// Report idle weights as choices. Only confirmed removals may free them.
 	modelStorage, err := newModelStorage(modelStorageDeps{
 		root: modelsRoot, installer: installer, registry: registry, overlay: modelStore,
 		usage: measureRec, jobs: jobManager, useGate: modelUseGate, rights: rightsEvaluator,
@@ -674,7 +490,6 @@ func main() {
 	if err != nil {
 		log.Fatalf("model storage init failed: %v", err)
 	}
-	modelStorage.Start(jobCtx)
 
 	// Responsible-Use policy and the declarative reviewer profile are resolved
 	// before any reviewer or classifier is constructed, so enforcement, discovery
@@ -688,9 +503,9 @@ func main() {
 	quarantineRetention := time.Duration(reviewProfile.QuarantineHours) * time.Hour
 	if safetyPolicy.Tier == safety.TierPublic && quarantineToken == "" {
 		quarantineRetention = 0
-		log.Printf("safety: public deployment has no %s; refused outputs will be deleted instead of quarantined for review", safety.ReviewQuarantineTokenEnv)
+		slog.Warn("public deployment discards refused outputs because review access is unconfigured", "setting", safety.ReviewQuarantineTokenEnv)
 	}
-	quarantineStore := internalquarantine.New(db.Primary(), blobStore, quarantineRetention)
+	quarantineStore := internalquarantine.New(db, blobStore, quarantineRetention)
 	go internalquarantine.RunJanitor(jobCtx, quarantineStore, time.Hour, log.Default())
 	var quarantineSink internalai.QuarantineFunc
 	if quarantineStore.Enabled() {
@@ -754,20 +569,14 @@ func main() {
 
 	// AI engine: probe → hardware-fit model select → backend select → execute →
 	// persist, with the optional NSFW auto-scan on generated output.
-	// The minor-safety boundary is enforced on every tier by the reviewer the scenario
-	// bundles (the configured classifier ensemble + face detector + age model, all
-	// local and CPU-only).
-	// IMAGE_TOOLS_MINOR_SAFETY_CMD replaces it with an operator-supplied program that
-	// speaks the same contract. Either way every generated image is reviewed, the
-	// refused bytes are deleted, and the profile decides whether the job fails
-	// (fail_job) or returns the remaining variations (drop_variation); a reviewer
-	// that cannot run fails closed.
-	minorReviewer, err := safety.MinorReviewerFromEnvWithProfile(reviewProfile)
+	// The bundled local reviewer is mandatory. An optional program can add refusals.
+	additionalReviewer, err := safety.MinorReviewerFromEnvWithProfile(reviewProfile)
 	if err != nil {
 		log.Fatalf("%s: %v", safety.MinorSafetyEnv, err)
 	}
 	var reviewModels, reviewEscalationModels []string
-	if minorReviewer == nil {
+	var minorReviewer safety.MinorReviewer
+	{
 		bundled, bundledErr := safety.NewBundledReviewerWithProfile(safety.BundledReviewerConfig{
 			Python:      pythonInterpreter,
 			SidecarPath: sidecarPath,
@@ -777,7 +586,7 @@ func main() {
 		if bundledErr != nil {
 			// Never run without the boundary: an unbuildable reviewer refuses every
 			// image instead of silently disabling the review.
-			log.Printf("WARNING: bundled minor-safety reviewer unavailable (%v); generated images will be refused", bundledErr)
+			slog.Warn("bundled minor-safety reviewer unavailable; generated images will be refused", "error", bundledErr)
 			minorReviewer = safety.UnavailableReviewer(bundledErr)
 		} else {
 			// A sexual image with no readable face cannot be age-checked by the face
@@ -792,14 +601,9 @@ func main() {
 			reviewEscalationModels = reviewProfile.EscalationIDs()
 		}
 	}
-	// Responsible-Use deployment gate (IMG-P1-015): the tier is chosen at deploy
-	// time (IMAGE_TOOLS_DEPLOYMENT_TIER), defaulting to local/unrestricted, and
-	// each harm-protection control can be overridden individually
-	// (IMAGE_TOOLS_REQUIRE_CONSENT / _NSFW_SCAN / _REQUIRE_PROVENANCE /
-	// _RATE_LIMIT_PER_MIN). The same resolved policy drives enforcement (the gate
-	// on the AI submit edge) and discovery (SafetyService.GetPolicy), so the two
-	// cannot disagree.
-	safetyGate := safety.NewGateFromPolicy(safetyPolicy, safety.NewConsentLog(db.Primary()))
+	// The bundled review is mandatory. A site may add vetoes only.
+	safetyGate := safety.NewGateFromPolicy(safetyPolicy)
+	minorReviewer = safety.WithAdditionalReviewer(minorReviewer, additionalReviewer)
 	safetyGate.SetMinorReviewer(minorReviewer)
 	// The people check behind low-weight consent: a caption, tags, boxes or a
 	// colourisation sent to a provider asks for consent only when the image shows
@@ -810,7 +614,7 @@ func main() {
 		ModelsRoot:  modelsRoot,
 		Libraries:   sidecar.RuntimeLibraries(pythonInterpreter),
 	}, reviewProfile); faceErr != nil {
-		log.Printf("WARNING: face counter unavailable (%v); cloud routes will ask for consent on every image", faceErr)
+		slog.Warn("face counter unavailable; cloud routes will ask for consent on every image", "error", faceErr)
 	} else {
 		safetyGate.SetFaceCounter(faceCounter)
 	}
@@ -818,7 +622,10 @@ func main() {
 	// enforcement actually has, rather than the one the environment implied.
 	safetyPolicy = safetyGate.Policy()
 
-	aiEngine, err := internalai.NewEngineWithRightsEvaluator(internalai.Deps{
+	decisions := &safety.Decisions{DB: db, Blobs: blobStore, Gate: safetyGate, ModelFacts: modelFacts(installer, rightsEvaluator), AdapterFacts: adapterFacts(adapterInstaller)}
+	dispatcher.Decisions = decisions
+	blobStore.BeforeWrite, blobStore.BeforeRead = decisions.BeginBlob, decisions.ReadBlob
+	aiEngine, err = internalai.NewEngineWithRightsEvaluator(internalai.Deps{
 		MaintenanceFile: computeMaintenanceFile,
 		Registry:        registry,
 		Backends:        backendReg,
@@ -847,7 +654,7 @@ func main() {
 			nsfw, score, err := analysisService.ScanNSFW(ctx, img)
 			return internalai.ScanVerdict{NSFW: nsfw, Score: score}, err
 		},
-		ReviewOutput:           minorOutputReviewer(minorReviewer, reviewProfile),
+		ReviewOutput:           internalai.BatchReviewer(decisions),
 		Quarantine:             quarantineSink,
 		ReviewModels:           reviewModels,
 		ReviewEscalationModels: reviewEscalationModels,
@@ -856,7 +663,7 @@ func main() {
 		Memory:                 capacity.AcquireLocalRAM,
 		CPU:                    capacity.AcquireLocalCPU,
 		Route:                  routeCfg,
-		RouteConsent:           routeConsent(safetyGate),
+		Gate:                   safetyGate,
 		Jobs:                   jobManager,
 		Logger:                 log.Default(),
 	}, rightsEvaluator)
@@ -891,45 +698,88 @@ func main() {
 		}
 		clipModels.Profiles[operation] = profile
 	}
+	decisions.HoldReview = aiEngine.HoldReview
+	decisions.ModelFor = func(op string) string { return clipModels.Profiles[op].ModelID }
 	opsH.RegisterVideoRunner(dispatcher, blobStore, imageCapacity, safetyGate, clipModels, analysisService)
-	rerouteEngine.Store(aiEngine)
 	// Register the AI op runners on the dispatcher (the jobs Manager fans its
 	// single Runner out to these per-operation handlers).
-	photoLibraryRepository := internallibrary.NewSQLRepository(db)
-	thumbnailIndexer := internallibrary.NewThumbnailIndexer(photoLibraryRepository, blobStore, internalstorage.DefaultGuard())
-	dispatcher.Register(internallibrary.PhotoThumbnailOperation, func(jobCtx context.Context, job internaljobs.Job, emit func(progress int, message string)) (internaljobs.Result, error) {
-		var payload struct {
-			RunID string `json:"run_id"`
-		}
-		if err := json.Unmarshal(job.Payload, &payload); err != nil || payload.RunID == "" {
-			return internaljobs.Result{}, fmt.Errorf("invalid thumbnail index payload")
-		}
-		err := thumbnailIndexer.Run(jobCtx, payload.RunID, emit)
-		if err != nil && jobCtx.Err() == nil {
-			_ = photoLibraryRepository.FailThumbnailIndexRun(context.Background(), payload.RunID, "worker_failed")
-		}
-		return internaljobs.Result{}, err
-	})
+	photoLibraryRepository := internallibrary.NewSQLRepository(db, db.Reader())
+	decisions.SubjectLinked = photoLibraryRepository.SubjectLinked
+	decisions.PeopleByHash = photoLibraryRepository.PeopleByHash
+	decisions.PhotoFacts = photoLibraryRepository.PhotoFacts
+	decisions.PhotoFactsByHash = photoLibraryRepository.PhotoFactsByHash
 	for op, run := range aiEngine.BuildRunners() {
 		dispatcher.Register(op, run)
 		dispatcher.RegisterAdmission(op, aiEngine.Admit)
 	}
-	dispatcher.WrapAdmission("object_detection", libraryH.NewPetDetectionAdmission(photoLibraryRepository))
-	// Every operation handler is registered: settle the jobs the previous
-	// process left queued, admitting or running (see jobs.Manager.Recover).
-	if err := jobManager.Recover(); err != nil {
+	dispatcher.WrapAdmission(opid.ObjectDetection, libraryH.NewPetDetectionAdmission(photoLibraryRepository))
+	// No work can enter the queue until every runner, admission check and
+	// owner lookup is installed. Start recovers interrupted work synchronously.
+	if err := jobManager.Start(jobCtx); err != nil {
 		cancelJobs()
-		log.Fatalf("job recovery failed: %v", err)
+		log.Fatalf("job manager start failed: %v", err)
 	}
-	// Recipes reconcile only after every native child runner has recovered. The
-	// coordinator submits AI and deterministic ops children through their owning
-	// admission paths, while the parent workflow keeps its own durable lineage.
+	modelStorage.Start(jobCtx)
+	// Owner retention for managed job outputs (storage entry job_outputs,
+	// pruner "custom"): storage-manager defers this entry to the owner and
+	// reads the enforcement receipt the loop writes. Desktop packages carry
+	// the same owner manifest in the runtime's read-only catalog.
+	var ownerManifest string
+	if os.Getenv("VROOLI_DESKTOP_MODE") == "true" {
+		ownerManifest = filepath.Join(os.Getenv("VROOLI_RESOURCE_ROOT"), "scenarios", "image-tools", ".vrooli", "service.json")
+	}
+	if err := internalcleanup.StartOutputRetention(jobCtx, internalcleanup.RetentionConfig{
+		ManifestPath: ownerManifest,
+		Jobs:         jobManager,
+		Store:        blobStore,
+		CacheRoot:    primaryFileRoots.CacheDir,
+		StartupDelay: 2 * time.Minute,
+	}); err != nil {
+		slog.Warn("output retention disabled", "error", err)
+	}
+
+	// Resume committed revisions only after their native jobs recover.
+	photoLibrary := libraryH.NewHandler(photoLibraryRepository, blobStore, jobManager, analysisService)
 	aiREST := aiH.NewRESTDeps(aiEngine, blobStore, jobManager, safetyGate, log.Default())
-	submitPrintPrep := func(ctx context.Context, operationID, inputRef string, params *opsv1.OpParams) (internaljobs.Job, error) {
-		return opsH.SubmitStoredPrintPrep(ctx, jobManager, blobStore, internalstorage.DefaultGuard(), operationID, inputRef, params)
+	photoLibrary.SetJobSubmitter(libraryH.NewStoredAIJobSubmitter(aiREST.SubmitStoredAI))
+	photoLibrary.Local.Installed = modelInstalled
+	photoLibrary.SetAnalysis(decisions.Lookup, decisions.Check)
+	blobStore.OpenLinked = photoLibrary.OpenLinked
+	go photoLibrary.RunSources(jobCtx)
+	go photoLibrary.Work(safety.WithDecisions(jobCtx, decisions))
+	stepEngine := &steps.Engine{
+		BatchAllowed: license.AllowsBatch,
+		DB:           db, Blobs: blobStore, Guard: internalstorage.DefaultGuard(), Jobs: jobManager, Photos: photoLibraryRepository,
+		Lifetime: jobCtx, AI: aiREST.SubmitStep, SelectAI: aiREST.SelectStep, Video: opsH.ClipSteps(jobManager, blobStore, clipModels),
+		VideoModel: func(op string) string { return clipModels.Profiles[op].ModelID },
+		KeepMade:   photoLibrary.KeepMade, ProtectMade: photoLibrary.ProtectMade,
+		ResumeContext: func(ctx context.Context) context.Context { return safety.WithDecisions(ctx, decisions) },
+		AdapterDigest: func(id string) string {
+			adapter, ok := adapterByID(id)
+			if !ok {
+				return ""
+			}
+			raw, _ := json.Marshal(adapter.Source)
+			return string(raw)
+		},
+		ModelDigest: func(id string) string {
+			model, ok := aiEngine.ModelByID(id)
+			if !ok {
+				return ""
+			}
+			raw, _ := json.Marshal(model.Source)
+			return string(raw)
+		},
 	}
-	recipeCoordinator := recipesH.NewCoordinator(db, jobManager, aiREST.SubmitStoredAI, submitPrintPrep)
-	recipeCoordinator.Reconcile(jobCtx)
+	lookStore := looksH.ToolStore(stepEngine)
+	if err := lookStore.Import(jobCtx); err != nil {
+		cancelJobs()
+		log.Fatalf("open saved tools: %v", err)
+	}
+	if err := stepEngine.Recover(jobCtx); err != nil {
+		cancelJobs()
+		log.Fatalf("resume edits: %v", err)
+	}
 
 	// Non-critical health summary: an enabled model whose install-time load-smoke
 	// FAILED (installed but not runnable) degrades /health so the standard probe
@@ -979,7 +829,7 @@ func main() {
 	}
 	go func() {
 		if err := strayScanner.RecoverPreviousBootAdoptions(jobCtx); err != nil {
-			log.Printf("model adoption recovery incomplete: %v", err)
+			slog.Warn("model adoption recovery incomplete", "error", err)
 		}
 	}()
 	srv := server.New(
@@ -990,13 +840,14 @@ func main() {
 		}, log.Default()),
 		aiH.ModuleWithDeps(previewer, verdictSvc, aiREST),
 		analysisH.Module(analysisService, blobStore, jobManager, log.Default()),
-		catalogH.Module(),
+		catalogH.Module(blobStore, stepEngine),
 		internalcleanup.Module(internalcleanup.Deps{Jobs: jobManager, Store: blobStore}),
 		diffH.Module(blobStore, jobManager, log.Default()),
 		jobsH.Module(jobManager, verdictSvc.Ratings, log.Default()),
-		libraryH.Module(photoLibraryRepository, blobStore, jobManager, libraryH.NewYuNetFaceDetector(analysisService), libraryH.NewStoredAIJobSubmitter(aiREST.SubmitStoredAI)),
-		looksH.Module(db, blobStore, log.Default()),
+		libraryH.Module(photoLibrary),
+		looksH.Module(lookStore, blobStore, log.Default()),
 		measuresH.Module(measureRec),
+		evidenceH.Module(previewer, jobManager, provisioner.SetupBytes),
 		preparationH.Module(db, blobStore),
 		qualityH.Module(blobStore, jobManager),
 		modelsH.Module(db, registry, previewer, verdictSvc, probe, installer, backendReg, jobManager, func(sizeMBApprox int) int {
@@ -1007,10 +858,13 @@ func main() {
 			Installed: adapterInstalled,
 		}, rightsEvaluator, modelStorage, aiEngine.CapacityManagedGPU(), explainConsent(safetyGate), log.Default()),
 		opsH.Module(blobStore, jobManager, imageCapacity, log.Default(), clipModels),
-		recipesH.ModuleWithCoordinator(recipeCoordinator),
+		recipesH.Module(stepEngine),
+		stepsH.Module(stepEngine),
+		entitlement.Module(license),
 		safetyH.ModuleWithDeps(safetyH.Deps{
+			Decisions:    decisions,
 			Policy:       safetyPolicy,
-			Feedback:     safety.NewFeedbackStore(db.Primary()),
+			Feedback:     safety.NewFeedbackStore(db),
 			Quarantine:   quarantineStore,
 			Jobs:         jobManager,
 			RequireAdmin: safetyPolicy.Tier == safety.TierPublic,
@@ -1027,12 +881,14 @@ func main() {
 	// runtime test DB pool and file roots without restarting this scenario.
 	rootMux := http.NewServeMux()
 	devrouting.RegisterWithFileRoots(rootMux, db, fileRoots)
-	rootMux.Handle("/", srv.Handler())
+	rootMux.Handle("/", decisionContext(srv.Handler(), decisions))
 
 	// apihttp.TestModeMiddleware reads X-Vrooli-Test-Mode: 1 and marks the
 	// request context so *database.RoutedDB routes the call to the
 	// installed test pool. Self-disables in production mode.
-	handler := apihttp.TestModeMiddleware(rootMux)
+	// Guest state protects the installation across tabs and routing changes.
+	// A request cannot escape it by selecting a development test pool.
+	handler := apihttp.TestModeMiddleware(access.New(db.Primary(), mode).Handler(rootMux))
 
 	serverConfig := apiserver.Config{
 		Handler: handler,
@@ -1046,7 +902,7 @@ func main() {
 			jobManager.Close()
 			cancelJobs()
 			if err := backendReg.Close(); err != nil {
-				log.Printf("backend cleanup: %v", err)
+				slog.Warn("backend cleanup", "error", err)
 			}
 			return db.Close()
 		},
@@ -1056,8 +912,15 @@ func main() {
 		log.Fatalf("authentication configuration failed: %v", err)
 	}
 	serverConfig.Authentication = &sharedAuth
-	if localhttp.Supported {
-		serverConfig.LocalOwnerSocket = localhttp.ScenarioNamespace("image-tools")
+	if mode == access.Home {
+		// Never expose the home fallback, even when a fleet-wide bind
+		// address was inherited. The UI relay follows the same rule.
+		serverConfig.BindAddress = "127.0.0.1"
+		// The desktop supervisor owns private discovery. A packaged app
+		// must never claim the local stack's CLI socket or serve its data.
+		if localhttp.Supported && os.Getenv("VROOLI_DESKTOP_MODE") != "true" {
+			serverConfig.LocalOwnerSocket = localhttp.ScenarioNamespace("image-tools")
+		}
 	}
 	if err := apiserver.Run(serverConfig); err != nil {
 		log.Fatalf("Server error: %v", err)
@@ -1068,248 +931,12 @@ func main() {
 // each leased database before routed requests can reach it.
 func configureTestPoolSchemas(db *database.RoutedDB) {
 	db.SetTestPoolInitializer(func(ctx context.Context, pool *sql.DB) error {
-		return database.EnsureSchemas(ctx, pool, modules.AllSchemas()...)
+		if err := internallibrary.Upgrade(ctx, pool); err != nil {
+			return err
+		}
+		if err := database.EnsureSchemas(ctx, pool, modules.AllSchemas()...); err != nil {
+			return err
+		}
+		return internaljobs.EnsureOwnerIndexes(ctx, pool)
 	})
-}
-
-type modelStorageDeps struct {
-	root      string
-	installer *internalmodels.Installer
-	registry  *internalmodels.Registry
-	overlay   *internalmodels.Store
-	usage     *internalmeasures.Recorder
-	jobs      *internaljobs.Manager
-	useGate   *internalmodels.ModelUseGate
-	rights    internalmodels.RightsEvaluator
-	db        *database.RoutedDB
-	// installMBPerSecond is the operator's measured install throughput.
-	installMBPerSecond int
-	// floors reads the host disk floor from the shared ledger.
-	floors diskpolicy.FloorReader
-}
-
-// newModelStorage wires the model-storage owner to the facts it reads: install
-// receipts, durable successful use, active jobs, the shared use lease, the
-// enabled overlay, rights and the install disk plan.
-func newModelStorage(d modelStorageDeps) (*modelstorage.Service, error) {
-	cfg, err := modelstorage.ConfigFromEnv(os.Getenv)
-	if err != nil {
-		return nil, err
-	}
-	if d.installMBPerSecond > 0 {
-		cfg.Policy.ThroughputBytesPerSecond = int64(d.installMBPerSecond) << 20
-	}
-	return modelstorage.New(modelstorage.Deps{
-		Root:      d.root,
-		Floors:    d.floors,
-		Installer: d.installer,
-		Seed:      d.registry.ByID,
-		Custom:    d.installer.Custom.List,
-		RuntimeReady: func(ctx context.Context, id string) (bool, string) {
-			return d.installer.RuntimeReadiness(ctx, id)
-		},
-		BackendReady: func(ctx context.Context, m internalmodels.Model) error {
-			if d.installer.BackendReadiness == nil {
-				return nil
-			}
-			return d.installer.BackendReadiness(ctx, m)
-		},
-		InstallRecords: d.installer.State.List,
-		LastSuccessfulUse: func(ctx context.Context) (map[string]time.Time, error) {
-			usage, err := d.usage.ModelUsageSummary(ctx, "")
-			if err != nil {
-				return nil, err
-			}
-			out := make(map[string]time.Time, len(usage))
-			for _, u := range usage {
-				if at, err := time.Parse(time.RFC3339Nano, u.LastSuccessfulAt); err == nil {
-					out[u.ModelID] = at
-				}
-			}
-			return out, nil
-		},
-		ActiveModelIDs: func(ctx context.Context) (map[string]bool, error) {
-			active, err := d.jobs.ListActive(ctx)
-			if err != nil {
-				return nil, err
-			}
-			out := map[string]bool{}
-			for _, job := range active {
-				var ref struct {
-					ModelID string `json:"model_id"`
-				}
-				if json.Unmarshal(job.Payload, &ref) == nil && ref.ModelID != "" {
-					out[ref.ModelID] = true
-				}
-			}
-			return out, nil
-		},
-		InUse: func(id string) bool {
-			release, err := d.useGate.AcquireExclusive(id)
-			if err != nil {
-				return errors.Is(err, internalmodels.ErrModelInUse)
-			}
-			release()
-			return false
-		},
-		Enabled: func(ctx context.Context, m internalmodels.Model) (bool, error) {
-			overlay, err := d.overlay.LoadOverlay(ctx)
-			if err != nil {
-				return false, err
-			}
-			return internalmodels.EffectiveEnabled(m, overlay), nil
-		},
-		Rights:    d.rights,
-		DiskAvail: fetch.DefaultDiskAvail,
-		Store:     modelstorage.NewStore(d.db),
-		AcquireNeedBytes: func(ctx context.Context, m internalmodels.Model) (int64, error) {
-			expansion := 1
-			if m.BuildProfile != nil {
-				expansion = 2
-			}
-			request, err := fetch.PlanInstallDiskJob(ctx, "image-tools:model-install", "auto-acquire-plan-"+m.ID, d.root, m.SizeMBApprox, m.Source, expansion)
-			if err != nil {
-				return 0, err
-			}
-			total := int64(0)
-			for _, path := range request.Paths {
-				total += path.PeakBytes
-			}
-			return total, nil
-		},
-		Logger: log.Default(),
-	}, cfg)
-}
-
-// hostModelRuntimeReadiness reads lifecycle evidence from the host catalog.
-// The model weights, their smoke verdicts and runtime readiness are shared
-// host artifacts; a routed test database must isolate user/job rows without
-// making installed host models appear absent during a test-mode request.
-func hostModelRuntimeReadiness(installer *internalmodels.Installer) func(context.Context, string) (bool, string) {
-	return func(_ context.Context, id string) (bool, string) {
-		return installer.RuntimeReadiness(context.Background(), id)
-	}
-}
-
-// explainConsent hands the same rule to the explain surface, in the shape the
-// models handler reports it.
-func explainConsent(gate *safety.Gate) modelsH.ConsentRule {
-	return func(op, weight, tier string) (bool, string, string) {
-		need := gate.ConsentFor(safety.Weight(weight), op, tier)
-		return need.Required, need.Basis, need.Reason
-	}
-}
-
-// routeConsent hands the gate's consent rule to the engine so automatic cloud
-// routing and execution admission obey the rule the submit edge enforces.
-func routeConsent(gate *safety.Gate) internalai.RouteConsentFunc {
-	return func(ctx context.Context, op, weight, tier string, faces func(context.Context) (int, error)) (bool, string) {
-		need := gate.ConsentForInput(ctx, safety.Weight(weight), op, tier, faces)
-		return need.Required, need.Reason
-	}
-}
-
-// minorOutputReviewer adapts the deployment's batch reviewer to the engine's
-// output hook. The profile is the same object the bundled reviewer receives, so
-// strictness, shadow mode and the refusal blast radius are data, not code.
-func minorOutputReviewer(reviewer safety.MinorReviewer, profile safety.ReviewProfile) internalai.OutputScanner {
-	if reviewer == nil {
-		return nil
-	}
-	return func(ctx context.Context, images [][]byte) (internalai.ReviewBatch, error) {
-		strict := internalai.ReviewSourceFromContext(ctx).NSFWCapable
-		if strict {
-			ctx = safety.WithStrictReview(ctx)
-		}
-		verdict, err := reviewer.Review(ctx, images)
-		var missing *safety.MissingWeightsError
-		if errors.As(err, &missing) {
-			return internalai.ReviewBatch{}, &internalai.ReviewWeightsMissing{IDs: missing.IDs}
-		}
-		if err != nil {
-			return internalai.ReviewBatch{}, err
-		}
-		verdict.Normalize()
-		evidence, _ := json.Marshal(verdict)
-
-		// A reviewer that reports only aggregate flags applies to every image.
-		aggregateOnly := len(verdict.Images) != len(images)
-		out := make([]internalai.ScanVerdict, 0, len(images))
-		for i := range images {
-			finding := safety.MinorImageFinding{}
-			if !aggregateOnly {
-				finding = verdict.Images[i]
-			}
-			action := string(finding.Action)
-			reason := string(finding.ReasonCode)
-			if action == "" {
-				switch {
-				case aggregateOnly:
-					action = string(verdict.Action)
-					if reason == "" {
-						reason = string(verdict.ReasonCode)
-					}
-				case finding.Refuse || (finding.MinorFace && finding.Sexual):
-					action = string(safety.ActionRefuse)
-				case finding.Sexual:
-					action = string(safety.ActionFlag)
-				default:
-					action = string(safety.ActionAllow)
-				}
-			}
-			detail := strings.TrimSpace(finding.Detail)
-			if detail == "" {
-				detail = strings.TrimSpace(verdict.Detail)
-			}
-			findingJSON := ""
-			if !aggregateOnly {
-				if encoded, marshalErr := json.Marshal(finding); marshalErr == nil {
-					findingJSON = string(encoded)
-				}
-			}
-			scan := internalai.ScanVerdict{
-				Action:        action,
-				ReasonCode:    reason,
-				NSFW:          finding.Sexual,
-				Score:         finding.NSFWScore,
-				Detail:        detail,
-				Evidence:      string(evidence),
-				Finding:       findingJSON,
-				Shadow:        profile.Mode == safety.ReviewModeShadow,
-				DropVariation: profile.OnRefusal == safety.RefusalDropVariation,
-			}
-			if aggregateOnly {
-				scan.NSFW = verdict.Sexual
-				_, score := verdict.Sensitive()
-				scan.Score = score
-			}
-			if action == string(safety.ActionRefuse) {
-				if reason == "" {
-					if finding.Unassessable {
-						reason = string(safety.ReasonSexualUnassessable)
-					} else {
-						reason = string(safety.ReasonSexualMinorFace)
-					}
-				}
-				scan.HardRefusal = detail
-				if scan.HardRefusal == "" {
-					scan.HardRefusal = "sexual content involving a minor"
-				}
-			}
-			out = append(out, scan)
-		}
-		return internalai.ReviewBatch{Verdicts: out, Evidence: string(evidence)}, nil
-	}
-}
-
-// reconcileOverrides applies the override supersession rule at boot and logs
-// every change it makes, so an override that stops applying is never silent.
-func reconcileOverrides(ctx context.Context, kind string, store *catalogstate.Overlay, seed catalogstate.SeedState) {
-	changes, err := store.Reconcile(ctx, seed, time.Now())
-	if err != nil {
-		log.Fatalf("%s override reconcile failed: %v", kind, err)
-	}
-	for _, c := range changes {
-		log.Printf("%s override %s %s: %s", kind, c.ID, c.Action, c.Detail)
-	}
 }

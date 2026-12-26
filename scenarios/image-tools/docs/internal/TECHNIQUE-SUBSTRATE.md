@@ -12,7 +12,7 @@ current contracts.
 | Reusable execution pipelines and architecture compatibility | `api/internal/technique` | [`../reference/adapter-registry.md`](../reference/adapter-registry.md) |
 | Model/provider selection and resolved execution plan | `api/internal/resolver` | [`../concepts/ARCHITECTURE.md`](../concepts/ARCHITECTURE.md) |
 | Durable execution, scheduling, cancellation, and recovery | `api/internal/jobs`, `api/internal/ai`, and `api/internal/ops` | [`../concepts/FLOWS.md`](../concepts/FLOWS.md) |
-| Ordered compound image workflows | `api/internal/looks` | [`../concepts/COMPOSITION.md`](../concepts/COMPOSITION.md) |
+| Ordered compound image workflows | `api/internal/steps` | [`../concepts/COMPOSITION.md`](../concepts/COMPOSITION.md) |
 
 ## Rules
 

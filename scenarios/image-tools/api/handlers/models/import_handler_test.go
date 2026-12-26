@@ -89,6 +89,12 @@ func TestImportModelRegistersAndSubmitsJob(t *testing.T) {
 	if resp.Msg.GetJobId() == "" || sub.submitted != 1 {
 		t.Fatalf("expected one install job submitted, got job=%q submitted=%d", resp.Msg.GetJobId(), sub.submitted)
 	}
+	for _, attested := range []bool{true, false} {
+		_, err = h.ImportModel(t.Context(), connect.NewRequest(&modelsv1.ImportModelRequest{Source: "stabilityai/stable-diffusion-xl-base-1.0", Id: "imported-sdxl", Architecture: "sdxl", AttestCommercialRights: attested}))
+		if connect.CodeOf(err) != connect.CodeAlreadyExists || sub.submitted != 1 {
+			t.Fatalf("retry attested=%t error=%v installs=%d", attested, err, sub.submitted)
+		}
+	}
 	// The add-only entry is now resolvable as a custom model.
 	if _, err := installer.Resolve(context.Background(), "imported-sdxl"); err != nil {
 		t.Fatalf("imported entry not registered: %v", err)
@@ -123,7 +129,7 @@ func TestImportModelNeedsNoRightsAttestationForLocalUse(t *testing.T) {
 	if err := internalmodels.RequireLocalUsePermitted(context.Background(), nil, m); err != nil {
 		t.Fatalf("local use refused: %v", err)
 	}
-	if err := internalmodels.RequireUsePermitted(context.Background(), nil, m, internalmodels.RightsUseHostedInference); err == nil {
+	if d, _ := internalmodels.EvaluateCurrentModelRights(context.Background(), nil, m, internalmodels.RightsUseHostedInference); d.Status == "allowed" {
 		t.Fatal("hosted use of an unattested import must stay refused")
 	}
 	// It is graded untested until evidence arrives, never missing a verdict.

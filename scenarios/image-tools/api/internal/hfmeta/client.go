@@ -4,13 +4,16 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"image-tools/internal/modelenv"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 
 	"github.com/vrooli/envkit-go"
+
+	"image-tools/internal/access"
+	"image-tools/internal/modelenv"
 )
 
 // HFClient is the production Fetcher. It dispatches by source shape:
@@ -39,7 +42,15 @@ func (c *HFClient) Inspect(ctx context.Context, source string) (Metadata, error)
 	if source == "" {
 		return Metadata{}, fmt.Errorf("hfmeta: empty source")
 	}
-	if pathExists(source) {
+	// A shared user's paths belong to the client machine. Never stat a
+	// server path or reveal whether it exists. Repo IDs and web URLs
+	// continue through their ordinary validation.
+	if access.Shared(ctx) {
+		if !hasURLScheme(source) && (!fs.ValidPath(source) || source == "." || !filepath.IsLocal(source) ||
+			strings.Count(source, "/") > 1 || strings.ContainsAny(source, ":\\")) {
+			return Metadata{}, access.ErrPermissionDenied
+		}
+	} else if pathExists(source) {
 		return inspectLocal(source)
 	}
 	if hasURLScheme(source) {

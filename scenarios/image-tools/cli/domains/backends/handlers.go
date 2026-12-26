@@ -1,15 +1,14 @@
 package backends
 
 import (
-	"context"
 	"fmt"
 	"strings"
 
-	"connectrpc.com/connect"
+	"github.com/vrooli/cli-core/cliapp"
 	modelsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/models"
 	modelsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/models/models_v1connect"
 
-	"github.com/vrooli/cli-core/cliapp"
+	"image-tools/cli/internal/rpc"
 )
 
 type handlers struct {
@@ -24,25 +23,22 @@ func newHandlers(core *cliapp.ScenarioApp) *handlers {
 }
 
 func (h *handlers) doctor(ctx cliapp.RunContext) error {
-	resp, err := h.client.DoctorBackends(context.Background(), connect.NewRequest(&modelsv1.DoctorBackendsRequest{}))
+	resp, err := rpc.Call("doctor backends", h.client.DoctorBackends, &modelsv1.DoctorBackendsRequest{})
 	if err != nil {
-		return cliapp.WrapAPIError("doctor backends", err, nil)
+		return err
 	}
-	if resp == nil || resp.Msg == nil {
-		return fmt.Errorf("server returned no backend doctor response")
-	}
-	results := make([]string, 0, len(resp.Msg.Backends))
-	for _, b := range resp.Msg.Backends {
+	results := make([]string, 0, len(resp.Backends))
+	for _, b := range resp.Backends {
 		results = append(results, formatBackend(b))
 	}
 	if len(results) == 0 {
 		results = append(results, "no registered backends")
 	}
 	status := "Backend doctor passed."
-	if !resp.Msg.Ok {
-		status = fmt.Sprintf("Backend doctor found %d backend provisioning issue(s).", countUnavailableLocal(resp.Msg.Backends))
+	if !resp.Ok {
+		status = fmt.Sprintf("Backend doctor found %d backend provisioning issue(s).", countUnavailableLocal(resp.Backends))
 	}
-	if err := cliapp.RenderProtoList(ctx, resp.Msg, cliapp.ListReport{
+	if err := cliapp.RenderProtoList(ctx, resp, cliapp.ListReport{
 		Summary:        []string{status},
 		ResultsHeading: "Backends",
 		Results:        results,
@@ -53,7 +49,7 @@ func (h *handlers) doctor(ctx cliapp.RunContext) error {
 	}); err != nil {
 		return err
 	}
-	if !resp.Msg.Ok {
+	if !resp.Ok {
 		return fmt.Errorf("backend doctor failed")
 	}
 	return nil
@@ -97,17 +93,14 @@ func formatBackend(b *modelsv1.BackendStatus) string {
 func (h *handlers) ensure(ctx cliapp.RunContext) error {
 	tool := ctx.Positional("tool")
 	dryRun := ctx.BoolFlag("dry-run")
-	resp, err := h.client.EnsureBackend(context.Background(), connect.NewRequest(&modelsv1.EnsureBackendRequest{
+	resp, err := rpc.Call(fmt.Sprintf("ensure backend %q", tool), h.client.EnsureBackend, &modelsv1.EnsureBackendRequest{
 		Tool:   tool,
 		DryRun: dryRun,
-	}))
+	})
 	if err != nil {
-		return cliapp.WrapAPIError(fmt.Sprintf("ensure backend %q", tool), err, nil)
+		return err
 	}
-	if resp == nil || resp.Msg == nil {
-		return fmt.Errorf("server returned no ensure response")
-	}
-	msg := resp.Msg
+	msg := resp
 	switch {
 	case msg.AlreadyInstalled:
 		return cliapp.RenderProtoMutation(ctx, msg, cliapp.MutationReport{

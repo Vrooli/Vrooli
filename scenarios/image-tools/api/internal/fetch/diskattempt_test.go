@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"image-tools/internal/disktest"
 
 	sharedcapacity "github.com/vrooli/vrooli/packages/capacity"
@@ -21,9 +23,8 @@ func TestReserveAttemptSurvivesEveryEarlierRowOfTheSameDurableJob(t *testing.T) 
 	const owner, job = "image-tools:model-install", "job-1"
 
 	var l disktest.Ledger
-	if _, err := l.ReserveDiskJob(ctx, attemptRequest(job)); err != nil {
-		t.Fatal(err)
-	}
+	_, err := l.ReserveDiskJob(ctx, attemptRequest(job))
+	require.NoError(t, err)
 	if _, err := l.ReserveDiskJob(ctx, attemptRequest(job)); err == nil {
 		t.Fatal("the ledger accepted a reused (owner, job) key; the fake no longer models the contract")
 	}
@@ -39,12 +40,10 @@ func TestReserveAttemptSurvivesEveryEarlierRowOfTheSameDurableJob(t *testing.T) 
 	foreign := l.Seed("someone-else", AttemptPrefix(job)+"x", "active", false)
 
 	lease, err := ReserveAttempt(ctx, &l, attemptRequest(job))
-	if err != nil {
-		t.Fatalf("resume with earlier rows present: %v", err)
-	}
-	if got := lease.Reservation().JobID; !strings.HasPrefix(got, AttemptPrefix(job)) || got == dead.JobID {
-		t.Fatalf("attempt key %q is not a new key under %q", got, AttemptPrefix(job))
-	}
+	require.NoError(t, err)
+	got := lease.Reservation().JobID
+	require.True(t, strings.HasPrefix(got, AttemptPrefix(job)), got)
+	require.NotEqual(t, dead.JobID, got)
 	status := map[string]string{}
 	for _, r := range l.Rows() {
 		status[r.ID] = r.Status

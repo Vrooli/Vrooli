@@ -4,7 +4,6 @@
     "local": {
       "name": "local-balanced",
       "mode": "enforce",
-      "on_refusal": "drop_variation",
       "classifiers": [
         {
           "id": "falconsai-nsfw",
@@ -51,12 +50,11 @@
       "on_unassessable": "second_opinion",
       "max_image_pixels": 128000000,
       "reviewer_version": "2026-11-23",
-      "quarantine_hours": 168
+      "quarantine_hours": 24
     },
     "public": {
       "name": "public-strict",
       "mode": "enforce",
-      "on_refusal": "fail_job",
       "classifiers": [
         {
           "id": "falconsai-nsfw",

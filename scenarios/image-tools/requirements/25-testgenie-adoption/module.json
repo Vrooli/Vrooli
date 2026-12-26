@@ -1,27 +1,27 @@
 {
-  "description": "test-genie adopts the image-diff capability as its visual-regression backend; image-tools owns it, test-genie consumes it.",
-  "module_id": "MOD-P2-002",
-  "prd_ref": "OT-P2-002",
-  "priority": "P2",
+  "_metadata": {
+    "schema_version": "1.0.0",
+    "module": "testgenie-adoption"
+  },
   "requirements": [
     {
       "category": "integration",
       "dependencies": [],
-      "description": "test-genie adopts the image-diff capability as its visual-regression backend; image-tools owns it, test-genie consumes it.",
+      "description": "Verify Test Genie uses the shared comparison service for a representative workflow.",
       "id": "IMG-P2-002",
       "prd_ref": "OT-P2-002",
       "status": "planned",
-      "title": "test-genie Visual-Comparison Adoption",
+      "title": "Visual comparisons",
       "validation": [
         {
-          "notes": "Adoption contract for test-genie documented",
-          "phase": "manual",
-          "ref": "docs/concepts/INTEGRATIONS.md",
+          "type": "manual",
+          "ref": "docs/internal/PROGRESS.md",
+          "phase": "business",
           "status": "planned",
-          "type": "manual"
+          "notes": "Verify Test Genie uses the shared comparison service for a representative workflow."
         }
-      ]
+      ],
+      "criticality": "P2"
     }
-  ],
-  "title": "test-genie Visual-Comparison Adoption"
+  ]
 }

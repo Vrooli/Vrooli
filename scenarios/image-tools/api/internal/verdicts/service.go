@@ -3,6 +3,7 @@ package verdicts
 import (
 	"context"
 	"fmt"
+	"image-tools/internal/access"
 
 	"image-tools/internal/jobs"
 )
@@ -53,9 +54,9 @@ func (s *Service) Load(ctx context.Context) (*Board, error) {
 SELECT model_id, operation, state FROM (
   SELECT model_id, operation, state,
          ROW_NUMBER() OVER (PARTITION BY model_id, operation ORDER BY recorded_at DESC, job_id DESC) AS rn
-  FROM job_trace
-  WHERE model_id <> '' AND (state = 'succeeded' OR (state = 'failed' AND failure_kind IN ('', ?)))
-) WHERE rn <= ?`, string(jobs.FailureFault), RecentJobs)
+  FROM model_evidence
+  WHERE owner_key=? AND kind='run' AND model_id <> '' AND (state = 'succeeded' OR (state = 'failed' AND failure_kind IN ('', ?)))
+) WHERE rn <= ?`, access.Owner(ctx), string(jobs.FailureFault), RecentJobs)
 	if err != nil {
 		return nil, fmt.Errorf("verdicts: read job history: %w", err)
 	}
@@ -80,7 +81,7 @@ SELECT model_id, operation, state FROM (
 	rows.Close()
 
 	rated, err := s.db.QueryContext(ctx, `
-SELECT model_id, operation, COUNT(*), AVG(score) FROM job_rating WHERE model_id <> '' GROUP BY model_id, operation`)
+SELECT model_id, operation, COUNT(*), AVG(score) FROM model_evidence WHERE owner_key=? AND kind='rating' AND model_id <> '' GROUP BY model_id, operation`, access.Owner(ctx))
 	if err != nil {
 		return nil, fmt.Errorf("verdicts: read ratings: %w", err)
 	}

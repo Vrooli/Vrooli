@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	sharedcapacity "github.com/vrooli/vrooli/packages/capacity"
+	"image-tools/internal/capability"
 	"image-tools/internal/httpx"
 	internaljobs "image-tools/internal/jobs"
 	"image-tools/internal/module"
@@ -41,20 +42,15 @@ func Module(store *storage.Store, jobs *internaljobs.Manager, disk sharedcapacit
 			if len(modeled) != 0 && modeled[0] != nil {
 				video.modeled, video.gate = modeled[0], modeled[0].Gate
 			}
-			r.HandleFunc(videoGeneratePath, video.submitGeneration(jobs)).Methods(http.MethodPost)
-			r.HandleFunc(appearanceClipPath, video.submit(jobs, videoEngine.AppearanceOperation)).Methods(http.MethodPost)
-			r.HandleFunc(faceClipPath, video.submit(jobs, faceClipOperation)).Methods(http.MethodPost)
-			r.HandleFunc(videoAssemblePath, video.submit(jobs, videoEngine.AssembleOperation)).Methods(http.MethodPost)
-			r.HandleFunc(videoAnimatePath, video.submit(jobs, videoEngine.AnimateOperation)).Methods(http.MethodPost)
-			r.HandleFunc(videoContinuePath, video.submit(jobs, videoEngine.ContinueOperation)).Methods(http.MethodPost)
-			r.HandleFunc(videoExportAnimationPath, video.submit(jobs, videoEngine.AnimationOperation)).Methods(http.MethodPost)
-			r.HandleFunc(videoSegmentPath, video.submit(jobs, videoEngine.SegmentOperation)).Methods(http.MethodPost)
-			r.HandleFunc(videoDeblurPath, video.submit(jobs, videoEngine.DeblurOperation)).Methods(http.MethodPost)
-			r.HandleFunc(videoStillsPath, video.submit(jobs, videoEngine.StillsOperation)).Methods(http.MethodPost)
-			r.HandleFunc(videoOCRPath, video.submit(jobs, videoEngine.OCROperation)).Methods(http.MethodPost)
-			r.HandleFunc(videoAnalyzePath, video.submit(jobs, videoEngine.AnalyzeOperation)).Methods(http.MethodPost)
-			r.HandleFunc(videoJoinPath, video.submit(jobs, videoEngine.JoinOperation)).Methods(http.MethodPost)
-			r.HandleFunc(videoEditPath, video.submit(jobs, videoEngine.EditOperation)).Methods(http.MethodPost)
+			for _, m := range capability.ByEngine(capability.EngineVideo) {
+				var submit http.HandlerFunc
+				if m.ID == videoEngine.GenerateOperation {
+					submit = video.submitGeneration(jobs)
+				} else {
+					submit = video.submit(jobs, m.ID)
+				}
+				r.HandleFunc("/api/v1/video/"+m.CLI.Verb, submit).Methods(http.MethodPost)
+			}
 			r.HandleFunc("/api/v1/blobs/{key:.*}", rest.blobHandler).Methods(http.MethodGet)
 			r.Handle("/api/v1/import/link", importLinkHandler(store, fetch.RemoteImage{}, storage.DefaultGuard(), disk, store.ImportReservationRoot)).Methods(http.MethodPost)
 		},

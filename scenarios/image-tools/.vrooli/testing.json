@@ -1,8 +1,8 @@
 {
   "$schema": "../../test-genie/schemas/testing.schema.json",
   "_metadata": {
-    "description": "Sample testing configuration for React + Vite template",
-    "last_updated": "2026-05-03T00:00:00Z"
+    "description": "Image Tools service, CLI, Tarazed screens and browser journeys",
+    "last_updated": "2026-12-26T08:04:00Z"
   },
   "version": "1.0.0",
   "lint": {

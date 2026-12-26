@@ -1,7 +1,13 @@
 package catalog
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+
+	"github.com/gorilla/mux"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -52,5 +58,19 @@ func TestGetOperationCatalogRejectsUnknownFamily(t *testing.T) {
 	}
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("code = %v, want InvalidArgument", connect.CodeOf(err))
+	}
+}
+
+func TestMountedToolCardsMatchTheGeneratedCatalog(t *testing.T) {
+	router := mux.NewRouter()
+	Module(nil, nil).Mount(router)
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/v1/tools", nil))
+	expected, err := json.Marshal(capability.Default().Catalog())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if response.Code != http.StatusOK || response.Header().Get("Content-Type") != "application/json" || !bytes.Equal(response.Body.Bytes(), expected) {
+		t.Fatalf("unexpected catalog response, status %d, size %d (expected %d)", response.Code, response.Body.Len(), len(expected))
 	}
 }

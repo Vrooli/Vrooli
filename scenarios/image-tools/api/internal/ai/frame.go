@@ -3,6 +3,7 @@ package ai
 import (
 	"bytes"
 	"fmt"
+	"image-tools/internal/capability"
 	"math"
 	"os"
 
@@ -23,15 +24,6 @@ const (
 // than a model working at its own resolution.
 const frameAspectTolerance = 0.03
 
-// frameKeepingOps are the operations that edit a picture in place, so the result
-// belongs in the source's frame: input size in, input size out.
-var frameKeepingOps = map[string]bool{
-	"edit_instruct":   true,
-	"garment_replace": true,
-	"inpaint":         true,
-	"image_to_image":  true,
-}
-
 // matchSourceFrame gives an in-place edit the source's size. A model that works
 // at its own resolution (FLUX.2 klein scales anything over about 1 MP down, Kontext
 // snaps to a bucket, a cloud model returns 1K) hands back a different size; the
@@ -41,7 +33,7 @@ var frameKeepingOps = map[string]bool{
 // inherits it. It returns the policy that applied and whether it rewrote outPath
 // (as PNG); callers refresh the output's media type when it did.
 func matchSourceFrame(op, sourcePath, outPath string, params map[string]string) (policy string, rewritten bool, err error) {
-	if !frameKeepingOps[op] || sourcePath == "" || params["width"] != "" || params["height"] != "" {
+	if m, ok := capability.Get(op); !ok || !m.KeepFrame || sourcePath == "" || params["width"] != "" || params["height"] != "" {
 		return framePolicyModel, false, nil
 	}
 	source, err := imaging.Open(sourcePath, imaging.AutoOrientation(true))

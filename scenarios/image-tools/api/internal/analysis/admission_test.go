@@ -33,7 +33,7 @@ func TestPreparedAnalysisUsesDeclaredBudgetAndRetainsClaimsUntilCleanup(t *testi
 	service, err := NewService(Config{
 		ModelInstalled: func(string) bool { return true },
 		LookPath:       func(string) (string, error) { return "tesseract", nil },
-		Run:            func(context.Context, string, []string) ([]byte, error) { return []byte("synthetic fixture"), nil },
+		Run:            func(context.Context, string, []string) ([]byte, error) { return []byte(sampleTSV), nil },
 		AcquireCapacity: func(ctx context.Context, request sharedcapacity.Work) (*sharedcapacity.Scope, error) {
 			acquisitions.Add(1)
 			if request.Demand.RAMBytes != 512<<20 || request.Demand.CPUMilli != int64(cpuThreadsFor(OpOCR))*1000 || request.Tier != "interactive" || !request.NoReclaim {
@@ -277,5 +277,22 @@ func TestOCRAdmissionDefersBeforeModelSelectionInMaintenance(t *testing.T) {
 	_, err = s.Admit(t.Context(), jobs.Job{Operation: OpOCR})
 	if !errors.Is(err, jobs.ErrCapacityBusy) || !strings.Contains(err.Error(), "maintenance: paused until") {
 		t.Fatalf("OCR maintenance admission: %v", err)
+	}
+}
+
+func TestInstalledOnlyNeverAcquiresMissingWeights(t *testing.T) {
+	s, err := NewService(Config{
+		ModelInstalled: func(string) bool { return false },
+		AcquireModel: func(context.Context, string, string, func(int, string)) error {
+			t.Fatal("a background observation tried to acquire a model")
+			return nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = s.Admit(InstalledOnly(t.Context()), jobs.Job{ID: "observation", Operation: OpOCR})
+	if !errors.Is(err, ErrBackendUnavailable) {
+		t.Fatal(err)
 	}
 }

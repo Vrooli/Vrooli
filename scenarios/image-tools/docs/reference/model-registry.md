@@ -11,12 +11,12 @@ Authored 2026-06-16 from license-verified research. Policy choices are recorded 
 
 ## Design rules baked into the seed
 
-- **Enabled does not mean installed.** Enabled models may participate in host-fit selection whether or not their weights are on disk. A job that selects an enabled, rights-permitted catalog model with a governed (non-manual) source acquires the weights on demand before it runs; see [Weight lifecycle](#weight-lifecycle-auto-acquire-and-adaptive-offload). Manual, custom and imported entries still need `image-tools models install <id>`.
+- **Enabled does not mean installed.** Enabled models may participate in host-fit selection whether or not their weights are on disk. A job that selects an enabled, rights-permitted catalog model with a governed (non-manual) source acquires the weights on demand before it runs; see [Weight lifecycle](#installing-and-removing-weights). Manual, custom and imported entries still need `image-tools models install <id>`.
 - **Declared OS/architecture support gates admission.** When `hardware.os_arch` is populated, automatic selection and explicit overrides require an exact host match (for example, `linux/amd64`). An empty list means the registry has no OS/architecture constraint for that model. This declaration filters candidates; it is not proof that a backend or model has been exercised on every listed host.
 - **Headless + ComfyUI-free.** Every op has ≥1 standalone backend; `requires_comfyui` is always `false`. ComfyUI is an optional plug-in only.
 - **Prefer one CPU-capable default per op**, plus one higher-quality (often GPU) tier. If rights or readiness are unresolved, an operation may have no default; the catalog doctor reports it unavailable.
-- **License class does not gate normal local use** (operator stance 2026-11-21: best models for normal use; licensing matters for monetization, hosting for others and redistribution). A code license still does not establish pretrained-weight rights, so record the weight grant honestly: label `commercial_use` (`no`/`conditional`) with notes and a `prohibited`/`unknown` rights record, and the shared rights owner will refuse monetized, hosted and redistributed use. Traps are listed in the gates table below.
-- **`explicit_use_only` keeps uncensored checkpoints out of automatic selection.** A model carrying `capability_labels.explicit_use_only` (the NSFW SDXL checkpoints) can be installed and enabled, but the selector never picks it for an ordinary request: it runs only when named (`--model`, a pinned default). Its outputs are always reviewed in strict mode and flagged `sensitive`, so the UI shows them blurred.
+- **Rights follow the intended use.** Add weight-specific evidence to the rights record. The shared evaluator checks local, monetized, hosted and redistribution uses separately. The catalog derives the displayed sale status from those records and the restricted uses below. A licence for the code alone cannot grant use of pretrained weights. See [permissions](permissions.md).
+- **Explicit selection.** A model carrying `capability_labels.explicit_use_only` runs only when named or pinned. The rules keep the model-based cover on results from an adult-capable model. Output checks run on ordinary models too.
 - **Optional Python sidecar** unlocks PyTorch-only quality tiers (RestoreFormer++, SCUNet, Restormer, DDColor-large, RAM++, Marigold, Florence-2) without ever being required.
 - **Sizes/VRAM are approximate**; **checksums are captured on first download** (never hand-written).
 - **Enabled weight-backed models must be installable.** `image-tools models doctor`
@@ -29,79 +29,39 @@ Authored 2026-06-16 from license-verified research. Policy choices are recorded 
   installed. `library-cgo` remains a provisioned backend until its host/library
   assets are made explicit by the backend doctor work.
 
-## Weight lifecycle: auto-acquire and adaptive offload
+## Installing and removing weights
 
-Weights are a cache of governed catalog sources, managed by
-`api/internal/modelstorage`. The installer remains the only component that
-downloads, verifies or deletes weights; the storage owner decides when.
+The installer verifies and publishes model files. A model stays installed until
+the owner asks to remove it. No scheduled pass removes weights or makes room
+for a new model. The background sweep can reclaim incomplete, abandoned
+download directories after the staging grace period.
 
-**Auto-acquire.** When the model an AI job (or an NSFW/OCR analysis job)
-needs is not installed, the submit edge accepts it if the model is enabled,
-passes `RequireLocalUsePermitted`, has a non-manual seed source (direct
-assets or a pinned repo snapshot), and would be runnable once installed: its
-artifacts satisfy the load-smoke contract (for example, a `.pth` checkpoint
-on `onnxruntime` never can) and its native backend is ready
-(`image-tools backends doctor`). The submit response carries a warning and
-the ETA includes the download. During admission, before any RAM, CPU or GPU
-lease, the job acquires the weights through the installer and shared disk
-admission; the job message reads `acquiring weights for <id>: …`. Concurrent
-jobs for the same model share one acquisition. If headroom would fall below
-the reserve, an offload pass runs first; if headroom above the floor is still
-smaller than the install peak, the job fails with the needed and available
-bytes and the recovery commands. If free space suffices but shared disk
-admission refuses the peak because other jobs hold active reservations, the
-job returns to the queue with that reason and retries with capacity backoff.
-Headroom is computed from raw free bytes; other owners' in-flight
-reservations are enforced by disk admission, not yet shown in
-`models storage`.
+Use **Toolkit → Models** or the following commands.
 
-**Auto-revalidate.** An installed model whose runtime lifecycle is
-`smoke_pending`, `build_not_ready` or `needs_backend` is revalidated by the
-job the same way (`revalidating <id>: …`) through the `models install` path:
-weights that still validate are not downloaded and reserve no disk; only the
-load smoke, local build or backend check runs. `smoke_failed`,
-`smoke_unsupported` and `env_not_provisioned` still refuse at submit with the
-doctor guidance, because re-running cannot change them.
-
-**Disk planning.** An acquisition reserves 1.25× the artifact at the model
-root (staging is renamed into place on the same filesystem), ¼× for tool
-temporaries and at most 1 GiB of Hugging Face cache (repo snapshots download
-into staging via `local_dir`). Catalog-declared sizes are bounded by shared
-host admission against the 50 GiB floor; the fixed 25 GB ceiling applies
-only to sizes estimated by a metadata probe. Opt out per request with
-`--no-auto-acquire` (`AIParams.auto_acquire=false`) or for the service with
-`IMAGE_TOOLS_MODEL_AUTO_ACQUIRE=off`.
-
-**Adaptive offload.** Headroom is free bytes on the models filesystem minus
-the 50 GiB shared disk floor. At or above *ample* (96 GiB) nothing idles out.
-Between the *reserve* (24 GiB) and ample, the idle threshold shrinks
-geometrically from 30 days to 1 day (about 5.5 days half-way). Below the
-reserve, or below reserve plus a pending acquisition, the highest-priority
-eligible models are offloaded until the target is restored. Priority is
-`(idle hours + 1) × bytes ÷ re-acquisition seconds`, where re-acquisition is
-transfer time at `IMAGE_TOOLS_INSTALL_MB_PER_SECOND` plus a two-minute fixed
-cost, so large idle models go first. A pass runs every 30 minutes (first pass
-20 minutes after start) and before an acquisition that needs room.
-
-Last use is the later of the latest successful durable job
-(`image-tools measures usage`) and the install receipt time. A model with
-neither is `use_unknown` and is never offloaded. Protections (any one blocks
-offload): `in_use` (shared use lease held), `held_by_active_job` (a queued,
-admitting or running job names it), `kept_by_operator`
-(`image-tools models keep <id>`), `installed_within_grace` (installed less
-than an hour ago), `not_auto_reacquirable` (manual, custom, imported or
-local-path entries), `locally_built_export` (BuildProfile exports such as
-`big-lama-1024-export`), and `use_unknown`. Every offload attempt writes a
-durable receipt with the evidence it used.
-
-```bash
-image-tools models storage                 # headroom, threshold, ranked candidates, receipts
-image-tools models offload                 # dry-run: what a pass would remove now
-image-tools models offload --apply         # remove the selection, writing receipts
-image-tools models offload --model dncnn   # targeted dry-run (add --apply to remove)
-image-tools models keep sd-1.5 --reason "showcase"   # never offload
-image-tools models unkeep sd-1.5
+```sh
+image-tools models storage
+image-tools models install isnet-general-use --wait
+image-tools models keep isnet-general-use --reason "Daily cutouts"
+image-tools models offload
 ```
+
+The last command previews an explicit removal. Review the selected IDs and
+protections. Add `--apply` only to confirm. A named selection skips the idle
+threshold. Pins, active work and other protections still apply. A removal
+receipt records the model, reason and outcome. A receipt for an older
+automatic removal remains part of history.
+
+**Acquisition during a job** depends on owner settings, caller choice, a
+governed source, a known load contract, local rights and a ready backend.
+A download counts toward the wait. Concurrent jobs can share one acquisition.
+Use `--no-auto-acquire` for a request or `IMAGE_TOOLS_MODEL_AUTO_ACQUIRE=off`
+at startup to require prior installation. Resolve disk pressure by checking
+[reservations](configuration.md#disk-floor) before retrying. Manual and
+custom sources require an explicit install.
+
+**Python setup** runs on a requested install when the model needs the managed
+interpreter. The first setup can require several GB in addition to model
+weights. See [backends](backends.md) for software and runtime requirements.
 
 ## Where models live
 
@@ -260,19 +220,23 @@ custom model earns its grade from job history and ratings alone.
 
 ### Ratings
 
-The operator rates any succeeded job's output 1 to 5 with an optional note:
+Open an eligible completed job in **Jobs**. Choose a score from 1 to 5,
+optionally add a note, then select **Rate result**. To remove an existing
+rating, clear the selection and confirm **Clear rating**. Downloads and
+held results have no rating controls.
+
+For the CLI, set `job` to the completed job ID. The last command removes
+the rating.
 
 ```bash
-image-tools jobs rate <job-id> --score 4 --note "kept the face, hair colour drifted"
-image-tools jobs ratings --model flux-2-klein-4b      # the evidence behind a verdict
-image-tools jobs unrate <job-id>
+image-tools jobs rate "$job" --score 4 --note "kept the face, hair colour drifted"
+image-tools jobs ratings --model flux-2-klein-4b
+image-tools jobs unrate "$job"
 ```
 
-The UI shows five touch-sized stars under a finished Create or Enhance result. One
-tap saves the score and the note field saves separately. Ratings live in
-`job_rating` (one per job, with the model and operation copied from `job_trace`), so
-they survive the job's retention. A rating stores no image, so it is safe on a
-blurred or private result. Only a succeeded job with a trace row can be rated.
+Ratings belong to the owner. A new rating for the same job replaces the
+previous score and note in `model_evidence`. See [how this affects the next
+choice](house.md#what-changes-the-next-choice).
 
 ## Enabled-state overrides
 
@@ -323,7 +287,7 @@ described the seed's state.
 **Licensing is never a kind.** A model is not switched off for an unverified or
 restrictive licence: the operator's rule is the best model for normal local use, and
 rights gate monetized, hosted or redistributed use through the rights record and
-`commercial_use` notes. An import of an adapter that is registered but not proven also
+the catalog gate. An import of an adapter that is registered but not proven also
 starts disabled with a `runtime` reason (the family's own pending note).
 
 ## Add a model
@@ -349,7 +313,7 @@ declare quality up front.
 - fetches only the **component files**, skipping the duplicate root single-file
   checkpoint many repos ship beside them;
 - registers the entry **enabled** and selectable as soon as the weights install, with
-  `commercial_use: conditional` and the source's licence (or `unverified`);
+  the source's licence (or `unverified`) and any recorded rights evidence;
 - prints **`needs:`** lines for anything missing, in plain words, for example
   `no diffusers adapter is registered for pipeline class "FooPipeline": add a
   DiffusersFamily row in api/internal/models/families.go and an Adapter in ...`.
@@ -360,11 +324,11 @@ declare quality up front.
 Pass `--architecture` only when inference says none, and `--operation` (repeatable)
 only to narrow the family's operations.
 
-**Licensing never blocks local use.** The attestation (`--attest-commercial-rights`)
-is optional. Without it the model runs locally and its conditional label keeps
-hosted, monetized and redistributed use refused. With it the label becomes
-`commercial_use: yes`. The same completion applies to `add-custom`: a missing licence
-is stored as `unverified` and nothing is refused on licence grounds.
+**Imported rights.** The operator can record an attestation with
+`--attest-commercial-rights`. An unverified import remains usable locally.
+An attestation alone cannot overrule restrictions from the rights evaluator.
+Hosted inference needs a positive grant. Unknown sale terms require an
+owner answer and an explicit prohibition prevents sale.
 
 **ONNX models are drop-in only when the operation's script reads their tensor
 layout.** The sidecar op scripts (`depth.py`, `bg_removal.py`, ...) load the first
@@ -571,19 +535,22 @@ the model-side twin of the adapter import in
    `provenance: user-imported` label, then installs via the shared fetch spine
    with a checksum pinned on first download (`--wait` blocks once on the job).
 
-**Commercial-rights gate (decision D4).** A user-imported model's license is
-read when declared, else marked `unverified`. Without attestation the entry is
-`commercial_use: conditional` and **public/BYOK, hosted, monetized and
-redistributed use is refused** until the operator passes
-`--attest-commercial-rights`, which records the attestation and flips the entry to
-`commercial_use: yes`. Local use never needs it.
+**Retrying an import.** One ID refers to one confirmed definition. An
+identical import of an installed model returns its existing receipt. While
+installation is pending, check **Jobs**. After a failed or canceled install,
+use `image-tools models install <id> --wait`. Repeating the import cannot
+replace the source or change its rights. Choose a new ID for a different
+definition.
+
+**Using an import.** Keep the licence and the operator's attestation
+with the model record. See the [permission checks](permissions.md) for the
+current role and use requirements.
 
 ```bash
 image-tools models inspect runwayml/stable-diffusion-v1-5
-image-tools models import runwayml/stable-diffusion-v1-5 --wait
-# serving an unverified-license import publicly requires attestation:
-image-tools models import ./my-finetune.safetensors --architecture sdxl \
-  --attest-commercial-rights --wait
+image-tools models import runwayml/stable-diffusion-v1-5
+# record the operator’s commercial-rights attestation when applicable
+image-tools models import ./my-finetune.safetensors --architecture sdxl --attest-commercial-rights
 ```
 
 ## Backend engines (what the Go API shells out to)
@@ -597,7 +564,7 @@ image-tools models import ./my-finetune.safetensors --architecture sdxl \
 | `onnxruntime-go` (CGo) | colorize, NSFW, detection, tagging, embeddings, SAM, depth | Shared ONNX backbone. |
 | `llama.cpp` (CGo) | captioning (moondream2 / SmolVLM) | GGUF vision-language. |
 | `gocv` / OpenCV (CGo) | face detection (YuNet), blur/quality (Laplacian, BRISQUE) | Shared CV backbone. |
-| pure Go | duplicate detect (goimagehash), QR/barcode (gozxing), resolution math | Zero CGo. |
+| pure Go | duplicate detection and resolution checks | Zero CGo. |
 | `python-sidecar` (optional) | RestoreFormer++, SCUNet, Restormer, DDColor-large, RAM++, Marigold, Florence-2 | Opt-in; never required. |
 
 ## Registry by operation
@@ -621,8 +588,8 @@ Legend: **D**=default · **Q**=quality tier · **V**=size/CPU variant · **N**=n
 | inpaint / outpaint | 🔴 Q | SDXL inpainting 0.1 | OpenRAIL++-M ✅ | ~6.9GB | [HF](https://huggingface.co/diffusers/stable-diffusion-xl-1.0-inpainting-0.1) |
 | text_to_image / image_to_image / inpaint | 🟡 N, `explicit_use_only` (NSFW-capable photoreal) | Lustify SDXL v9 | Community checkpoint, licence not reviewed (local use unrestricted; hosting/selling needs review) ⚠️ | ~6.9GB fp16 | [`kkkkk26/lustify_v9`](https://huggingface.co/kkkkk26/lustify_v9) pinned revision, weight digests pinned. `inpaint` is the derived SDXL inpaint pipeline over the same weights (no separate inpaint checkpoint to download). |
 | text_to_image / image_to_image / inpaint | 🟡 N, `explicit_use_only` (NSFW-capable photoreal) | Big Lust v1.6 (SDXL merge) | Community merge; the conversion repo declares CreativeML OpenRAIL-M ⚠️ | ~6.9GB fp16 | [`John6666/big-lust-v16-sdxl`](https://huggingface.co/John6666/big-lust-v16-sdxl) pinned revision, digests pinned |
-| text_to_image / image_to_image / inpaint | 🟡 N, `explicit_use_only` (strongest SFW realism, mildly permissive) | Juggernaut XL v9 | CreativeML OpenRAIL-M; commercial terms on the RunDiffusion page ⚠️ | ~6.9GB fp16 variant | [`RunDiffusion/Juggernaut-XL-v9`](https://huggingface.co/RunDiffusion/Juggernaut-XL-v9) pinned, `runtime.variant: fp16` so only fp16 files download and load |
-| text_to_image / image_to_image / inpaint | 🟡 N, `explicit_use_only` (anime/illustration option) | Illustrious XL v0.1 | Illustrious TERM_OF_USE restricts some commercial use ⚠️ | ~6.9GB | [`OnomaAIResearch/Illustrious-xl-early-release-v0`](https://huggingface.co/OnomaAIResearch/Illustrious-xl-early-release-v0) pinned; Danbooru-tag prompts |
+| text_to_image / image_to_image / inpaint | 🟡 N, `explicit_use_only` (strongest SFW realism, mildly permissive) | Juggernaut XL v9 | Paid use restricted pending weight evidence | ~6.9GB fp16 variant | [`RunDiffusion/Juggernaut-XL-v9`](https://huggingface.co/RunDiffusion/Juggernaut-XL-v9) pinned, `runtime.variant: fp16` so only fp16 files download and load |
+| text_to_image / image_to_image / inpaint | 🟡 N, `explicit_use_only` (anime/illustration option) | Illustrious XL v0.1 | Paid use restricted pending weight evidence | ~6.9GB | [`OnomaAIResearch/Illustrious-xl-early-release-v0`](https://huggingface.co/OnomaAIResearch/Illustrious-xl-early-release-v0) pinned; Danbooru-tag prompts |
 | object_removal | 🟢 D | MI-GAN | MIT ✅ | ~27MB | [IOPaint traced weight](https://github.com/Sanster/models/releases/download/migan/migan_traced.pt) · [repo](https://github.com/Picsart-AI-Research/MI-GAN) |
 | object_removal | 🟢 Q | Big-LaMa (disabled) | Conditional — pretrained-weight grant unresolved | ~198MB | [upstream weight questions #366](https://github.com/advimman/lama/issues/366) / [#368](https://github.com/advimman/lama/issues/368) · [repo](https://github.com/advimman/lama) |
 | background_replace | 🔴 Q | IC-Light V1 (relight) | Apache-2.0 ✅ | ~2GB | [repo](https://github.com/lllyasviel/IC-Light) — *V2 is non-commercial* |
@@ -639,8 +606,8 @@ Legend: **D**=default · **Q**=quality tier · **V**=size/CPU variant · **N**=n
 | denoise | 🟢 D | SCUNet (ONNX re-export, `Heliosoph/scunet-onnx`; default, tiled onnxruntime sidecar) | Apache-2.0 ✅ | ~70MB | [repo](https://github.com/cszn/SCUNet) |
 | deblur | 🟢 D | NAFNet | MIT ✅ | ~92MB ONNX | [OpenCV ONNX export](https://huggingface.co/opencv/deblurring_nafnet/resolve/main/deblurring_nafnet_2025may.onnx) · [repo](https://github.com/megvii-research/NAFNet) |
 | deblur | 🔴 Q | Restormer | MIT ✅ | ~135MB | [repo](https://github.com/swz30/Restormer) |
-| colorize | 🟢 V | DDColor tiny (fp16 ONNX, ipsilondev conversion) | Apache-2.0 ✅ | ~121MB | [ONNX](https://huggingface.co/ipsilondev/ddcolor-onnx) · [repo](https://github.com/piddnad/DDColor). Oversaturates next to large. |
-| colorize | 🟢 D | DDColor large (fp32 ONNX, mindhash export) | Apache-2.0 per cards; third-party export, lineage unverified | ~912MB | [ONNX](https://huggingface.co/mindhash/ddcolor) pinned, digest pinned · [repo](https://github.com/piddnad/DDColor). Default since 2026-11-23: beat tiny on CIEDE2000 against real colour originals. |
+| colorize | 🟢 V | DDColor tiny (fp16 ONNX, ipsilondev conversion) | Paid use restricted pending weight evidence | ~121MB | [ONNX](https://huggingface.co/ipsilondev/ddcolor-onnx) · [repo](https://github.com/piddnad/DDColor). Oversaturates next to large. |
+| colorize | 🟢 D | DDColor large (fp32 ONNX, mindhash export) | Paid use restricted pending weight evidence | ~912MB | [ONNX](https://huggingface.co/mindhash/ddcolor) pinned, digest pinned · [repo](https://github.com/piddnad/DDColor). Default since 2026-11-23: beat tiny on CIEDE2000 against real colour originals. |
 | face_restore | 🟢 D | RestoreFormer++ (ONNX + YuNet alignment) | code Apache-2.0; checkpoint rights unresolved (FFHQ) — normal use | ~294MB | [ONNX export](https://github.com/facefusion/facefusion-assets/releases/download/models-3.0.0/restoreformer_plus_plus.onnx) · [repo](https://github.com/wzhouxiff/RestoreFormerPlusPlus) |
 | face_restore | 🟢 V | CodeFormer (ONNX + YuNet alignment) | S-Lab 1.0 (non-commercial) — normal use | ~377MB | [ONNX export](https://github.com/facefusion/facefusion-assets/releases/download/models-3.0.0/codeformer.onnx) · [repo](https://github.com/sczhou/CodeFormer) |
 | old_photo_restore | — | pipeline: Real-ESRGAN + DDColor + face restore | — | — | not promoted |
@@ -670,7 +637,7 @@ Legend: **D**=default · **Q**=quality tier · **V**=size/CPU variant · **N**=n
 
 The NSFW sidecar follows the pinned ViT processor profile: 384×384 bilinear resize, pixel rescale by `1/255`, and channel mean/std `0.5`. The ONNX graph exposes dynamic spatial axes while its positional embeddings require the 384×384 patch grid; its sidecar uses that model-specific fallback.
 | nsfw_classify | 🟢 Q | Falconsai NSFW (pinned ONNX) | Apache-2.0 ✅ | ~328MB | [`onnx-community/nsfw_image_detection-ONNX`](https://huggingface.co/onnx-community/nsfw_image_detection-ONNX) at `1ceb3c7`, sha256 `a4316a4f…`. The reviewer's precise classifier (0.00–0.13 on the 2026-11-23 diverse SFW set); paired with `adamcodd-vit-nsfw` (high recall, 384 px) because either can miss what the other catches. |
-| age_estimate | 🟢 D | FairFace ViT age (ONNX) | Apache-2.0 ✅ (dima806 fine-tune of ViT-base on FairFace) | ~0.35GB | [`onnx-community/fairface_age_image_detection-ONNX`](https://huggingface.co/onnx-community/fairface_age_image_detection-ONNX) pinned. Age **bins** from a face crop; not an identity model. One of the four models of the bundled minor-safety reviewer (with `falconsai-nsfw`, `adamcodd-vit-nsfw` and `yunet`); the 10-19 bin cannot separate 17 from 19. |
+| age_estimate (private safety check) | 🟢 D | FairFace ViT age (ONNX) | Apache-2.0 ✅ (dima806 fine-tune of ViT-base on FairFace) | ~0.35GB | [`onnx-community/fairface_age_image_detection-ONNX`](https://huggingface.co/onnx-community/fairface_age_image_detection-ONNX) pinned. Age **bins** from a face crop; not an identity model. One of the four models of the bundled minor-safety reviewer (with `falconsai-nsfw`, `adamcodd-vit-nsfw` and `yunet`); the 10-19 bin cannot separate 17 from 19. |
 | caption | 🟢 V | moondream2 (not installed; no longer default) | Apache-2.0 ✅ | ~3.7GB GGUF pair | [text](https://huggingface.co/ggml-org/moondream2-20250414-GGUF/resolve/main/moondream2-text-model-f16_ct-vicuna.gguf) · [mmproj](https://huggingface.co/ggml-org/moondream2-20250414-GGUF/resolve/main/moondream2-mmproj-f16-20250414.gguf) |
 | caption | 🟢 V | SmolVLM-256M | Apache-2.0 ✅ | ~279MB GGUF pair | [model](https://huggingface.co/ggml-org/SmolVLM-256M-Instruct-GGUF/resolve/main/SmolVLM-256M-Instruct-Q8_0.gguf) · [mmproj](https://huggingface.co/ggml-org/SmolVLM-256M-Instruct-GGUF/resolve/main/mmproj-SmolVLM-256M-Instruct-Q8_0.gguf) |
 | caption / object_detection | 🟢 D | Florence-2 large (Transformers port) | MIT declared; exact rights status unknown | ~1.55GB | [`florence-community/Florence-2-large`](https://huggingface.co/florence-community/Florence-2-large) pinned. Default for both since 2026-11-23. On the measured animal photo it boxes a guinea pig at 0.70 IoU but labels it “hamster”; the output has no confidence score. The current model rights record remains `unknown`, so execution can be refused by the runtime rights check until the exact source and artifact are qualified. No tagging task: tagging stays with wd14. |
@@ -686,19 +653,17 @@ The NSFW sidecar follows the pinned ViT processor profile: 384×384 bilinear res
 | duplicate_detect | 🟢 D | goimagehash (pure Go) | BSD-2 ✅ | ~0 | [repo](https://github.com/corona10/goimagehash) |
 | embedding | 🟢 V | nomic-embed-vision-v1.5 (class-token embedding) | Apache-2.0 ✅ | ~97MB int8 | [direct ONNX](https://huggingface.co/nomic-ai/nomic-embed-vision-v1.5/resolve/main/onnx/model_int8.onnx) |
 | embedding | 🟢 D | SigLIP2 base (vision tower, fp32 ONNX) | Apache-2.0 ✅ | ~372MB | [`onnx-community/siglip2-base-patch16-224-ONNX`](https://huggingface.co/onnx-community/siglip2-base-patch16-224-ONNX) pinned, digests pinned · [upstream](https://huggingface.co/google/siglip2-base-patch16-224). Default since 2026-11-23 (0.395 vs 0.191 same-minus-cross cosine margin). Image embeddings only (text tower not installed). |
-| qr_barcode_read | 🟢 D | gozxing (pure Go) | MIT ✅ | ~0 | [repo](https://github.com/makiuchi-d/gozxing) |
 
 ## Gates — license gates and exclusions
 
 The registry's `blocklist[]` carries two kinds of entry (`gate`):
 
-- **`license`** — the license refuses only the uses in `gated_uses`
-  (`monetized_use`, `hosted_inference`, `redistribute_weights`, …). Normal local
-  use is never license-gated (operator stance 2026-11-21). A seeded row may carry
-  a license-gated model (for example `codeformer`); its rights record must then
-  keep the gated uses refused (`commercial_use` not `yes`, rights classification
-  not `unrestricted`), which `Load` and `models doctor` enforce. The shared rights
-  evaluator (`packages/ai-provider-go/policy`) applies the gate from that record.
+- **`license`** restricts the uses named in `gated_uses`. A model
+  such as `codeformer` can remain in the seed for local use. A gate
+  remains in force when the shared evaluator lacks a positive grant.
+  The [weight evidence review](../../../../.vrooli/work/image-tools-redesign/research/audit/06-feasibility.md)
+  also restricts DDColor tiny and large, MoGe2, SegFormer B2 and B3,
+  Juggernaut XL v9 and Illustrious XL for paid uses.
 - **`exclusion`** — never seeded, for a non-license reason (`exclusion_kind`:
   `safety`, `technical` or `hardware_fit`).
 

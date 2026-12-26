@@ -84,6 +84,12 @@ func TestParallaxQueuesRetainedInputsAndReusesJobAfterRequestEnds(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
+	independent := q.job
+	independent.ID = "another-job"
+	again, err := dispatcher.Run(context.Background(), independent, func(int, string) {})
+	if err != nil || again.Ref == result.Ref {
+		t.Fatalf("Independent jobs share a result key or failed to run: %q / %q (%v)", result.Ref, again.Ref, err)
+	}
 	reader, mime, err := store.Get(context.Background(), result.Ref)
 	if err != nil {
 		t.Fatal(err)

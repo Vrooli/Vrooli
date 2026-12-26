@@ -1,16 +1,31 @@
 {
   "_metadata": {
-    "last_validated_at": "2026-07-28T23:34:11-04:00"
+    "schema_version": "1.0.0",
+    "module": "batch-watch-folder"
   },
   "requirements": [
     {
       "id": "IMG-P1-005",
-      "title": "Batch Processing \u0026 Watch-Folder Automation",
-      "status": "in_progress",
+      "title": "Apply to many",
+      "status": "complete",
       "prd_ref": "OT-P1-005",
       "category": "feature",
-      "description": "Batch accepts glob/folder inputs; watch-folder triggers configured recipes/ops on new files with debounce and output routing.",
-      "validation": []
+      "description": "Preview three before continuing. Report misses and support one undo for the completed set.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "scripts/browser/studio_batch.py",
+          "phase": "integration",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/steps/compound_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ],
+      "criticality": "P1"
     }
   ]
 }

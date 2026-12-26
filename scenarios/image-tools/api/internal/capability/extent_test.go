@@ -1,10 +1,11 @@
 package capability
 
 import (
-	"encoding/json"
 	"reflect"
 	"strings"
 	"testing"
+
+	"image-tools/internal/paramschema"
 )
 
 func faceSwapExtent(t *testing.T) *ExtentSpec {
@@ -73,12 +74,21 @@ func TestExtentRefusesWhatItDoesNotDeclare(t *testing.T) {
 	}
 }
 
+func extentSchema(t *testing.T, raw string) *paramschema.Schema {
+	t.Helper()
+	s, err := paramschema.Compile([]byte(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
 func TestExtentSchemaMustOfferExactlyTheDeclaredVocabulary(t *testing.T) {
 	spec := *faceSwapExtent(t)
-	schema := func(extent, match string) json.RawMessage {
-		return json.RawMessage(`{"type":"object","properties":{"face_strength":{"type":"number"},` +
-			`"skin_target":{"type":"string","enum":["source","body"]},` +
-			`"extent":{"type":"string","enum":` + extent + `},"match":{"type":"array","items":{"type":"string","enum":` + match + `}}}}`)
+	schema := func(extent, match string) *paramschema.Schema {
+		return extentSchema(t, `{"type":"object","properties":{"face_strength":{"type":"number"},`+
+			`"skin_target":{"type":"string","enum":["source","body"]},`+
+			`"extent":{"type":"string","enum":`+extent+`},"match":{"type":"array","items":{"type":"string","enum":`+match+`}}}}`)
 	}
 	good := schema(`["face","face_skin","full_look","whole_head"]`, `["face","skin","hair_style","hair_colour","head"]`)
 	if err := validateExtent("t", good, &spec); err != nil {
@@ -93,7 +103,7 @@ func TestExtentSchemaMustOfferExactlyTheDeclaredVocabulary(t *testing.T) {
 }
 
 func TestExtentDeclarationsAreCheckedForConsistency(t *testing.T) {
-	schema := json.RawMessage(`{"type":"object","properties":{"extent":{"type":"string","enum":["a"]},"match":{"type":"array","items":{"type":"string","enum":["a","b"]}}}}`)
+	schema := extentSchema(t, `{"type":"object","properties":{"extent":{"type":"string","enum":["a"]},"match":{"type":"array","items":{"type":"string","enum":["a","b"]}}}}`)
 	base := func() ExtentSpec {
 		return ExtentSpec{
 			DefaultPreset: "a",
@@ -147,7 +157,7 @@ func TestExtentRestyleStageNeedsItsEditorAndRegion(t *testing.T) {
 			spec.Stages[i].Model = ""
 		}
 	}
-	schema := json.RawMessage(`{"type":"object","properties":{"face_strength":{"type":"number"},"skin_target":{"enum":["source","body"]},"extent":{"enum":["face","face_skin","full_look","whole_head"]},"match":{"items":{"enum":["face","skin","hair_style","hair_colour","head"]}}}}`)
+	schema, _ := ParamsSchemaFor("face_swap")
 	if err := validateExtent("t", schema, &spec); err == nil || !strings.Contains(err.Error(), "restyle") {
 		t.Fatalf("a restyle stage without a model must be refused: %v", err)
 	}
@@ -187,7 +197,7 @@ func TestExtentSkinTargetVariantsOverrideTheStageAndDefaultToTheSource(t *testin
 }
 
 func TestExtentVariantsMustBeCompleteAndMatchTheSchema(t *testing.T) {
-	schema := json.RawMessage(`{"type":"object","properties":{"face_strength":{"type":"number"},"skin_target":{"enum":["source","body"]},"extent":{"enum":["face","face_skin","full_look","whole_head"]},"match":{"items":{"enum":["face","skin","hair_style","hair_colour","head"]}}}}`)
+	schema, _ := ParamsSchemaFor("face_swap")
 	broken := func(edit func(*ExtentStage)) error {
 		spec := *faceSwapExtent(t)
 		spec.Stages = append([]ExtentStage(nil), spec.Stages...)

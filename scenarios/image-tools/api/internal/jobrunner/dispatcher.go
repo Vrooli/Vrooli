@@ -1,13 +1,5 @@
-// Package jobrunner is the seam between the generic durable-job Manager
-// (internal/jobs) and the per-operation execution logic that lands with each
-// image-operation domain. The Manager runs ONE Runner; this Dispatcher fans
-// that single entry point out to per-operation handlers keyed by job.Operation.
-//
-// Operation domains (generate/enhance/analyze, …) register their handler here at
-// boot; until they do, a submitted job for an unregistered operation fails
-// cleanly with ErrNoRunner rather than hanging. In Phase 1 no operations are
-// registered yet — the job system is durable and observable, but nothing can be
-// executed, which matches "boots healthy with zero image ops".
+// Package jobrunner gives every registered tool the same admission,
+// execution, release and cleanup boundaries in the durable job manager.
 package jobrunner
 
 import (
@@ -17,6 +9,7 @@ import (
 	"sync"
 
 	internaljobs "image-tools/internal/jobs"
+	"image-tools/internal/safety"
 )
 
 // ErrNoRunner is returned when a job is submitted for an operation that has no
@@ -29,6 +22,7 @@ type OpRunner func(ctx context.Context, job internaljobs.Job, emit func(progress
 
 // Dispatcher routes a job to the handler registered for its operation.
 type Dispatcher struct {
+	Decisions    *safety.Decisions
 	mu           sync.RWMutex
 	handlers     map[string]OpRunner
 	admitters    map[string]internaljobs.Admitter
@@ -62,10 +56,36 @@ func (d *Dispatcher) Admit(ctx context.Context, job internaljobs.Job) (internalj
 		admit = d.defaultAdmit
 	}
 	d.mu.RUnlock()
+	if d.Decisions != nil {
+		var err error
+		ctx, err = d.Decisions.BeginJob(ctx, job.ID, job.Operation, job.Payload)
+		if err != nil {
+			return internaljobs.Admission{}, internaljobs.Kinded(internaljobs.FailureRefused, err)
+		}
+	}
 	if admit == nil {
 		return internaljobs.Admission{Context: ctx}, nil
 	}
+	// A compute admission can end its own context when it gives back
+	// inference resources. Output checks still belong to the same job.
+	if d.Decisions != nil {
+		ctx = context.WithValue(ctx, releaseContextKey{}, ctx)
+	}
 	return admit(ctx, job)
+}
+
+type releaseContextKey struct{}
+
+func releaseContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	job, ok := ctx.Value(releaseContextKey{}).(context.Context)
+	if !ok || context.Cause(ctx) != context.Canceled {
+		return ctx, func() {}
+	}
+	// Do not detach owner cancellation or extend the execution deadline.
+	if deadline, timed := ctx.Deadline(); timed {
+		return context.WithDeadline(job, deadline)
+	}
+	return job, func() {}
 }
 
 // Register binds an operation to its handler. A duplicate registration for the
@@ -102,14 +122,40 @@ func (d *Dispatcher) Operations() []string {
 
 // Run implements internal/jobs.Runner: it looks up the handler for the job's
 // operation and executes it, or returns ErrNoRunner.
-func (d *Dispatcher) Run(ctx context.Context, job internaljobs.Job, emit func(progress int, message string)) (internaljobs.Result, error) {
+func (d *Dispatcher) Run(ctx context.Context, job internaljobs.Job, emit func(progress int, message string)) (result internaljobs.Result, err error) {
 	d.mu.RLock()
 	run, ok := d.handlers[job.Operation]
 	d.mu.RUnlock()
 	if !ok {
 		return internaljobs.Result{}, fmt.Errorf("%w: %q", ErrNoRunner, job.Operation)
 	}
-	return run(ctx, job, emit)
+	if d.Decisions == nil {
+		return run(ctx, job, emit)
+	}
+	if !d.Decisions.Started(ctx, job.ID, job.Operation) {
+		var err error
+		ctx, err = d.Decisions.BeginJob(ctx, job.ID, job.Operation, job.Payload)
+		if err != nil {
+			return internaljobs.Result{}, internaljobs.Kinded(internaljobs.FailureRefused, err)
+		}
+	}
+	defer func() {
+		if cleanup := d.Decisions.DiscardPending(ctx); cleanup != nil {
+			err = errors.Join(err, cleanup)
+		}
+	}()
+	result, err = run(ctx, job, emit)
+	if err != nil {
+		return result, err
+	}
+	var stop context.CancelFunc
+	ctx, stop = releaseContext(ctx)
+	defer stop()
+	result.Meta, err = d.Decisions.FinishJob(ctx, result.Ref, result.Meta)
+	if err != nil {
+		return internaljobs.Result{}, internaljobs.Kinded(internaljobs.FailureRefused, err)
+	}
+	return result, nil
 }
 
 // WrapAdmission composes a preparation step before the operation's existing

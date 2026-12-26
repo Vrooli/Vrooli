@@ -5,12 +5,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"image"
 	"image/png"
-	"io"
 	"os/exec"
+
+	"image-tools/internal/opid"
 )
 
-const AnimateOperation = "image_to_video"
+const AnimateOperation = opid.ImageToVideo
 const animatedFrameCount = 25
 
 // ConditionedGeneration uses an operator-qualified VACE model.
@@ -25,8 +27,8 @@ func (t Tools) AnimateStill(ctx context.Context, output string, request Continua
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	cmd := worker(ctx)
-	var diagnostic bytes.Buffer
-	cmd.Stderr = &limitedBuffer{buffer: &diagnostic, remaining: 4096}
+	var diagnostic processLogTail
+	cmd.Stderr = &diagnostic
 	responses, err := cmd.StdoutPipe()
 	if err != nil {
 		return Info{}, err
@@ -37,7 +39,7 @@ func (t Tools) AnimateStill(ctx context.Context, output string, request Continua
 	defer func() {
 		stopProcess(cancel, cmd)
 		if err != nil {
-			err = fmt.Errorf("animate still: %w: %s", err, diagnostic.String())
+			err = fmt.Errorf("animate still: %w: %s", err, diagnostic)
 		}
 	}()
 
@@ -55,23 +57,17 @@ func (t Tools) AnimateStill(ctx context.Context, output string, request Continua
 			if err := visit(first); err != nil {
 				return err
 			}
+
+			size := image.Pt(geometry.Width, geometry.Height)
 			for range animatedFrameCount - 1 {
-				frame, err := readPacket(responses)
+				frame, err := readWorkerFrame(responses, size)
 				if err != nil {
 					return err
-				}
-				cfg, err := png.DecodeConfig(bytes.NewReader(frame))
-				if err != nil || cfg.Width != geometry.Width || cfg.Height != geometry.Height {
-					return errors.New("worker returned an invalid animation frame")
 				}
 				if err := visit(frame); err != nil {
 					return err
 				}
 			}
-			var extra [1]byte
-			if _, err := io.ReadFull(responses, extra[:]); !errors.Is(err, io.EOF) {
-				return errors.New("worker emitted excess or unreadable output")
-			}
-			return cmd.Wait()
+			return finishFrameWorker(cmd, responses)
 		})
 }

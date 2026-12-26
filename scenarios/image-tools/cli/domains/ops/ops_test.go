@@ -1,6 +1,9 @@
 package ops
 
 import (
+	opsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/ops"
+	"google.golang.org/protobuf/encoding/protojson"
+	"strings"
 	"testing"
 
 	"github.com/vrooli/cli-core/cliapp"
@@ -19,20 +22,33 @@ func TestRunFamilyHandlesGeneratedSpecs(t *testing.T) {
 		t.Error("unknown operation unexpectedly resolved to a CLI handler")
 	}
 
-	layered := h.layeredCommands()
-	if len(layered) != 2 || layered[0].Name != "composite" || layered[1].Name != "parallax" {
-		t.Errorf("layered command surface = %+v, want composite and parallax", layered)
+	g, err := Register(nil, readManifest(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"composite", "parallax"} {
+		found := false
+		for _, cmd := range g.Subcommands {
+			if cmd.Name == name && cmd.RunCtx != nil {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("no layered command %s", name)
+		}
 	}
 }
 
-// TestFlagDescriptionsCoverGeneratedFlags keeps `--help` complete. The flag set
-// is generated from the wire contract, so a new parameter would otherwise reach
-// the CLI undocumented.
+// Use the installed CLI's public argument declarations.
 func TestFlagDescriptionsCoverGeneratedFlags(t *testing.T) {
-	for _, spec := range generatedRunSpecs {
-		for _, f := range spec.Flags {
-			if flagDescriptions[f.Name] == "" {
-				t.Errorf("operation %q flag --%s has no description", spec.Op, f.Name)
+	group, err := Register(nil, readManifest(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, command := range group.Subcommands {
+		for _, flag := range command.Args.Flags {
+			if flag.Description == "" {
+				t.Errorf("%s --%s has no help", command.Name, flag.Name)
 			}
 		}
 	}
@@ -43,13 +59,13 @@ func TestFlagDescriptionsCoverGeneratedFlags(t *testing.T) {
 // wrong flag→field binding fails here rather than as a rejected render.
 func TestBuildParamsBindsFlagsToWireFields(t *testing.T) {
 	resize := specFor(t, "resize")
-	params, err := buildParams(resize, cliapp.NewTestRunContext(cliapp.TestRunContextOptions{
-		Schema:    resizeArgs(resize),
+	params, err := readWire(t, resize, cliapp.NewTestRunContext(cliapp.TestRunContextOptions{
+		Schema:    commandArgs(t, resize),
 		Flags:     map[string]string{"width": "640", "height": "480", "fit": "fill"},
 		BoolFlags: map[string]bool{},
 	}))
 	if err != nil {
-		t.Fatalf("buildParams(resize): %v", err)
+		t.Fatalf("readWire(t, resize): %v", err)
 	}
 	got := params.GetResize()
 	if got == nil {
@@ -60,27 +76,27 @@ func TestBuildParamsBindsFlagsToWireFields(t *testing.T) {
 	}
 
 	canny := specFor(t, "canny")
-	params, err = buildParams(canny, cliapp.NewTestRunContext(cliapp.TestRunContextOptions{
-		Schema:    resizeArgs(canny),
+	params, err = readWire(t, canny, cliapp.NewTestRunContext(cliapp.TestRunContextOptions{
+		Schema:    commandArgs(t, canny),
 		Flags:     map[string]string{"amount": "1.5", "high-threshold": "200"},
 		BoolFlags: map[string]bool{},
 	}))
 	if err != nil {
-		t.Fatalf("buildParams(canny): %v", err)
+		t.Fatalf("readWire(t, canny): %v", err)
 	}
 	if got := params.GetCanny(); got == nil || got.GetAmount() != 1.5 || got.GetHighThreshold() != 200 {
 		t.Errorf("canny params = %v, want amount=1.5 high_threshold=200", got)
 	}
 
 	vectorize := specFor(t, "vectorize")
-	params, err = buildParams(vectorize, cliapp.NewTestRunContext(cliapp.TestRunContextOptions{
-		Schema:    resizeArgs(vectorize),
+	params, err = readWire(t, vectorize, cliapp.NewTestRunContext(cliapp.TestRunContextOptions{
+		Schema:    commandArgs(t, vectorize),
 		Flags:     map[string]string{"colors": "6", "smoothing": ""},
 		FlagLists: map[string][]string{"keep-colors": {"#ffffff", "#22d3ee"}},
 		BoolFlags: map[string]bool{"smoothing": true},
 	}))
 	if err != nil {
-		t.Fatalf("buildParams(vectorize): %v", err)
+		t.Fatalf("readWire(t, vectorize): %v", err)
 	}
 	vec := params.GetVectorize()
 	if vec == nil {
@@ -106,14 +122,19 @@ func specFor(t *testing.T, op string) runSpec {
 	return runSpec{}
 }
 
-// resizeArgs builds the ArgSchema a spec's command declares, so the test context
-// resolves flags exactly as the parser would.
-func resizeArgs(spec runSpec) cliapp.ArgSchema {
-	flags := make([]cliapp.Flag, 0, len(spec.Flags))
-	for _, f := range spec.Flags {
-		flags = append(flags, flagConnector(f))
+func commandArgs(t *testing.T, spec runSpec) cliapp.ArgSchema {
+	t.Helper()
+	group, err := Register(nil, readManifest(t))
+	if err != nil {
+		t.Fatal(err)
 	}
-	return cliapp.ArgSchema{Positionals: []cliapp.Positional{inputArg()}, Flags: flags}
+	for _, cmd := range group.Subcommands {
+		if cmd.Name == strings.ReplaceAll(spec.Op, "_", "-") {
+			return cmd.Args
+		}
+	}
+	t.Fatalf("manifest missing %s", spec.Op)
+	return cliapp.ArgSchema{}
 }
 
 func TestExtToFormat(t *testing.T) {
@@ -127,4 +148,15 @@ func TestExtToFormat(t *testing.T) {
 			t.Errorf("extToFormat(%q) = %q, want %q", in, got, want)
 		}
 	}
+}
+
+// Read actual request bytes through a caller's existing proto descriptor.
+func readWire(t *testing.T, spec runSpec, ctx cliapp.RunContext) (*opsv1.OpParams, error) {
+	t.Helper()
+	data, err := buildParams(spec, ctx)
+	if err != nil {
+		return nil, err
+	}
+	var p opsv1.OpParams
+	return &p, protojson.Unmarshal(data, &p)
 }

@@ -6,6 +6,8 @@ import (
 	_ "embed"
 	"errors"
 
+	"image-tools/internal/access"
+
 	preparationv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/preparation"
 	"google.golang.org/protobuf/encoding/protojson"
 )
@@ -34,12 +36,12 @@ func (r *SQLRepository) Put(ctx context.Context, p *preparationv1.StoredPhotogra
 	if err != nil {
 		return err
 	}
-	_, err = r.db.ExecContext(ctx, `INSERT INTO prepared_photograph (id,json,created_at_unix_ms) VALUES (?,?,?) ON CONFLICT(id) DO NOTHING`, p.Id, string(raw), p.CreatedAtUnixMs)
+	_, err = r.db.ExecContext(ctx, `INSERT INTO prepared_photograph (owner_key,id,json,created_at_unix_ms) VALUES (?,?,?,?) ON CONFLICT(owner_key,id) DO NOTHING`, access.Owner(ctx), p.Id, string(raw), p.CreatedAtUnixMs)
 	return err
 }
 func (r *SQLRepository) Get(ctx context.Context, id string) (*preparationv1.StoredPhotograph, error) {
 	var raw string
-	err := r.db.QueryRowContext(ctx, `SELECT json FROM prepared_photograph WHERE id=?`, id).Scan(&raw)
+	err := r.db.QueryRowContext(ctx, `SELECT json FROM prepared_photograph WHERE owner_key=? AND id=?`, access.Owner(ctx), id).Scan(&raw)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -51,7 +53,7 @@ func (r *SQLRepository) Get(ctx context.Context, id string) (*preparationv1.Stor
 func (r *SQLRepository) List(ctx context.Context, limit int) ([]*preparationv1.StoredPhotograph, error) {
 	// Row insertion order is the owner's durable admission order. Timestamps
 	// stay truthful wall-clock observations and may legitimately tie.
-	rows, err := r.db.QueryContext(ctx, `SELECT json FROM prepared_photograph ORDER BY rowid DESC LIMIT ?`, limit)
+	rows, err := r.db.QueryContext(ctx, `SELECT json FROM prepared_photograph WHERE owner_key=? ORDER BY rowid DESC LIMIT ?`, access.Owner(ctx), limit)
 	if err != nil {
 		return nil, err
 	}
@@ -73,7 +75,7 @@ func (r *SQLRepository) List(ctx context.Context, limit int) ([]*preparationv1.S
 
 func (r *SQLRepository) ReviewOperation(ctx context.Context, operationID string) (string, *preparationv1.StoredPhotograph, error) {
 	var fingerprint, id string
-	err := r.db.QueryRowContext(ctx, `SELECT request_sha256,photograph_id FROM photograph_review_operation WHERE operation_id=?`, operationID).Scan(&fingerprint, &id)
+	err := r.db.QueryRowContext(ctx, `SELECT request_sha256,photograph_id FROM photograph_review_operation WHERE owner_key=? AND operation_id=?`, access.Owner(ctx), operationID).Scan(&fingerprint, &id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", nil, nil
 	}
@@ -96,7 +98,7 @@ func (r *SQLRepository) PutReviewOperation(ctx context.Context, operationID, fin
 		return nil, err
 	}
 	defer tx.Rollback()
-	result, err := tx.ExecContext(ctx, `INSERT INTO photograph_review_operation(operation_id,request_sha256,photograph_id) VALUES(?,?,?) ON CONFLICT(operation_id) DO NOTHING`, operationID, fingerprint, p.Id)
+	result, err := tx.ExecContext(ctx, `INSERT INTO photograph_review_operation(owner_key,operation_id,request_sha256,photograph_id) VALUES(?,?,?,?) ON CONFLICT(owner_key,operation_id) DO NOTHING`, access.Owner(ctx), operationID, fingerprint, p.Id)
 	if err != nil {
 		return nil, err
 	}
@@ -106,7 +108,7 @@ func (r *SQLRepository) PutReviewOperation(ctx context.Context, operationID, fin
 	}
 	if rows == 0 {
 		var existingFingerprint, existingID string
-		if err := tx.QueryRowContext(ctx, `SELECT request_sha256,photograph_id FROM photograph_review_operation WHERE operation_id=?`, operationID).Scan(&existingFingerprint, &existingID); err != nil {
+		if err := tx.QueryRowContext(ctx, `SELECT request_sha256,photograph_id FROM photograph_review_operation WHERE owner_key=? AND operation_id=?`, access.Owner(ctx), operationID).Scan(&existingFingerprint, &existingID); err != nil {
 			return nil, err
 		}
 		if existingFingerprint != fingerprint {
@@ -121,7 +123,7 @@ func (r *SQLRepository) PutReviewOperation(ctx context.Context, operationID, fin
 	if err != nil {
 		return nil, err
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO prepared_photograph (id,json,created_at_unix_ms) VALUES (?,?,?) ON CONFLICT(id) DO NOTHING`, p.Id, string(raw), p.CreatedAtUnixMs); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO prepared_photograph (owner_key,id,json,created_at_unix_ms) VALUES (?,?,?,?) ON CONFLICT(owner_key,id) DO NOTHING`, access.Owner(ctx), p.Id, string(raw), p.CreatedAtUnixMs); err != nil {
 		return nil, err
 	}
 	if err := tx.Commit(); err != nil {

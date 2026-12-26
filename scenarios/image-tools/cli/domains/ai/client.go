@@ -10,11 +10,8 @@
 package ai
 
 import (
-	"bytes"
 	"context"
 	"fmt"
-	"io"
-	"mime/multipart"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -22,14 +19,13 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/cli-core/cliapp"
-	"google.golang.org/protobuf/encoding/protojson"
-	"image-tools/cli/internal/jobstate"
-
-	aiv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/ai"
 	jobsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/jobs"
-	jobsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/jobs/jobs_v1connect"
 	modelsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/models"
 	modelsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/models/models_v1connect"
+	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/shared"
+
+	"image-tools/cli/internal/jobstate"
+	"image-tools/cli/internal/media"
 )
 
 // GroupName is the manifest group name this package owns.
@@ -38,65 +34,18 @@ const GroupName = "ai"
 // submitAI posts the optional input/mask images + protojson params to the REST
 // submit edge and returns the parsed SubmitAIResponse. inputPath, maskPath and
 // referencePath may each be empty (text_to_image needs none of them).
-func submitAI(core *cliapp.ScenarioApp, operation, inputPath, maskPath, referencePath string, params *aiv1.AIParams, operationID string) (*aiv1.SubmitAIResponse, error) {
-	var body bytes.Buffer
-	mw := multipart.NewWriter(&body)
-	if inputPath != "" {
-		if err := addFilePart(mw, "file", inputPath); err != nil {
-			return nil, err
+func submitAI(core *cliapp.ScenarioApp, operation, inputPath, maskPath, referencePath string, params *sharedv1.AIParams, operationID string) (*sharedv1.SubmitAIResponse, error) {
+	upload := media.Upload{ID: operationID}
+	for _, part := range []media.File{{Field: "file", Path: inputPath}, {Field: "mask", Path: maskPath}, {Field: "reference", Path: referencePath}} {
+		if part.Path != "" {
+			upload.Files = append(upload.Files, part)
 		}
 	}
-	if maskPath != "" {
-		if err := addFilePart(mw, "mask", maskPath); err != nil {
-			return nil, err
-		}
-	}
-	if referencePath != "" {
-		if err := addFilePart(mw, "reference", referencePath); err != nil {
-			return nil, err
-		}
-	}
-	if params != nil {
-		raw, err := protojson.Marshal(params)
-		if err != nil {
-			return nil, fmt.Errorf("marshal params: %w", err)
-		}
-		if err := mw.WriteField("params", string(raw)); err != nil {
-			return nil, err
-		}
-	}
-	if err := mw.Close(); err != nil {
+	result := &sharedv1.SubmitAIResponse{}
+	if err := upload.Call(context.Background(), core, "/api/v1/ai/"+operation, params, result, http.StatusAccepted); err != nil {
 		return nil, err
 	}
-
-	httpClient, baseURL := cliapp.NewConnectHTTPClient(core)
-	url := strings.TrimRight(baseURL, "/") + "/api/v1/ai/" + operation
-	req, err := http.NewRequestWithContext(context.Background(), http.MethodPost, url, &body)
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Content-Type", mw.FormDataContentType())
-	if operationID != "" {
-		req.Header.Set("Idempotency-Key", operationID)
-	}
-
-	resp, err := httpClient.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("submit %s: %w", operation, err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-	out, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, err
-	}
-	if resp.StatusCode != http.StatusAccepted {
-		return nil, fmt.Errorf("%s failed (%d): %s", operation, resp.StatusCode, strings.TrimSpace(string(out)))
-	}
-	parsed := &aiv1.SubmitAIResponse{}
-	if err := protojson.Unmarshal(out, parsed); err != nil {
-		return nil, fmt.Errorf("decode submit response: %w", err)
-	}
-	return parsed, nil
+	return result, nil
 }
 
 // explainResolution calls ModelsService.ExplainResolution — the read-only
@@ -116,36 +65,14 @@ func explainResolution(core *cliapp.ScenarioApp, req *modelsv1.ExplainResolution
 	return resp.Msg.GetResolution(), nil
 }
 
-func addFilePart(mw *multipart.Writer, field, path string) error {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return fmt.Errorf("read %s %q: %w", field, path, err)
-	}
-	fw, err := mw.CreateFormFile(field, filepath.Base(path))
-	if err != nil {
-		return err
-	}
-	_, err = fw.Write(data)
-	return err
-}
-
 // waitAndDownload blocks once on JobsService.WaitJob, then downloads the result
 // blob to outPath. It returns the terminal job and the path actually written,
 // which differs from outPath when the result's format does not match its
 // extension (for example an SVG from a vector model requested as out.png).
 func waitAndDownload(core *cliapp.ScenarioApp, jobID, outPath string) (*jobsv1.Job, string, error) {
-	// CPU model inference can outlast the CLI's ordinary request timeout.
-	// WaitJob is the server-owned terminal wait, so keep one request open until
-	// the job reaches a final state rather than returning while inference runs on.
-	httpClient, baseURL := cliapp.NewConnectHTTPClientWithTimeout(core, 0)
-	client := jobsconnect.NewJobsServiceClient(httpClient, baseURL)
-	resp, err := client.WaitJob(context.Background(), connect.NewRequest(&jobsv1.WaitJobRequest{Id: jobID}))
+	job, err := jobstate.WaitSuccess(context.Background(), core, jobID)
 	if err != nil {
-		return nil, "", cliapp.WrapAPIError("wait job", err, nil)
-	}
-	job := resp.Msg.GetJob()
-	if job.GetState() != jobsv1.JobState_JOB_STATE_SUCCEEDED {
-		return job, "", fmt.Errorf("job %s %s: %s", jobID, jobstate.DisplayName(job.GetState()), job.GetError())
+		return job, "", err
 	}
 	written := ""
 	if outPath != "" && job.GetResultRef() != "" {
@@ -172,25 +99,7 @@ func downloadBlob(core *cliapp.ScenarioApp, ref, outPath string) (string, error)
 }
 
 func fetchBlob(core *cliapp.ScenarioApp, ref string) ([]byte, error) {
-	httpClient, baseURL := cliapp.NewConnectHTTPClient(core)
-	url := strings.TrimRight(baseURL, "/") + "/api/v1/blobs/" + ref
-	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, url, nil)
-	if err != nil {
-		return nil, err
-	}
-	resp, err := httpClient.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("download result: %w", err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("download result failed (%d)", resp.StatusCode)
-	}
-	data, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, err
-	}
-	return data, nil
+	return media.Blob(context.Background(), core, ref, 0)
 }
 
 // imageExtensions maps a sniffed image format to its canonical extension and the

@@ -35,10 +35,7 @@ downloads the final PNG, and reports its placed pixel size, DPI, resolved print
 parameters, and stage receipt:
 
 ```bash
-image-tools ai book-art-picture-book \
-  --prompt "A fox reading beneath a winter apple tree" \
-  --width-in 8.25 --height-in 8.25 \
-  --wait --out fox-book-art.png
+image-tools ai book-art-picture-book --prompt "A fox reading beneath a winter apple tree" --width-in 8.25 --height-in 8.25 --wait --out fox-book-art.png
 ```
 
 Use `--operation-id <uuid>` when the caller needs retry-safe submission. The

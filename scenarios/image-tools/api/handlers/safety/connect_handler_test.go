@@ -21,7 +21,7 @@ func TestGetPolicy_Local(t *testing.T) {
 	if p.GetTier() != safetyv1.DeploymentTier_DEPLOYMENT_TIER_LOCAL {
 		t.Errorf("tier = %v, want LOCAL", p.GetTier())
 	}
-	if p.GetRequireConsent() || p.GetForceNsfwScan() || p.GetRequireProvenance() {
+	if p.GetRequireConsent() || p.GetForceNsfwScan() || !p.GetRequireProvenance() {
 		t.Errorf("local policy should enforce nothing, got %+v", p)
 	}
 	if p.GetSummary() == "" {

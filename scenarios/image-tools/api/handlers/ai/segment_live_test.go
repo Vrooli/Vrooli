@@ -22,7 +22,7 @@ import (
 	"github.com/vrooli/api-core/blobstore"
 	testdb "github.com/vrooli/api-core/databasetest"
 	sharedcapacity "github.com/vrooli/vrooli/packages/capacity"
-	aiv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/ai"
+	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/shared"
 	"google.golang.org/protobuf/encoding/protojson"
 	internalai "image-tools/internal/ai"
 	"image-tools/internal/backends"
@@ -109,7 +109,7 @@ func TestSegment_InstalledMobileSAMDurableJob(t *testing.T) {
 	if response.Code != http.StatusAccepted {
 		t.Fatalf("submit=%d %s", response.Code, response.Body.String())
 	}
-	var accepted aiv1.SubmitAIResponse
+	var accepted sharedv1.SubmitAIResponse
 	if err := protojson.Unmarshal(response.Body.Bytes(), &accepted); err != nil {
 		t.Fatal(err)
 	}
@@ -388,7 +388,7 @@ func TestSegment_ManagedInstallSAM2DurableJob(t *testing.T) {
 	if response.Code != http.StatusAccepted {
 		t.Fatalf("submit=%d %s", response.Code, response.Body.String())
 	}
-	var accepted aiv1.SubmitAIResponse
+	var accepted sharedv1.SubmitAIResponse
 	if err := protojson.Unmarshal(response.Body.Bytes(), &accepted); err != nil {
 		t.Fatal(err)
 	}

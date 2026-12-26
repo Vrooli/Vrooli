@@ -1,0 +1,49 @@
+{
+  "metadata": {
+    "name": "make",
+    "description": "Describe a picture without running a model on a phone viewport.",
+    "requirement": "IMG-P0-013",
+    "version": "1",
+    "execution_mode": "observer",
+    "labels": {
+      "reset": "none"
+    }
+  },
+  "settings": {
+    "viewport_width": 390,
+    "viewport_height": 790
+  },
+  "nodes": [
+    {
+      "id": "navigate-make",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "@scenario/self",
+          "scenario_path": "/make",
+          "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE",
+          "timeout_ms": 30000
+        },
+        "metadata": {
+          "label": "Describe a picture without running a model"
+        }
+      }
+    },
+    {
+      "id": "assert-make",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/surface.make",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 15000,
+          "failure_message": "The make screen did not open."
+        },
+        "metadata": {
+          "label": "Check the main control or content is visible"
+        }
+      }
+    }
+  ]
+}

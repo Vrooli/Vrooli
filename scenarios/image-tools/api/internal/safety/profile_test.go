@@ -6,41 +6,23 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 func TestEmbeddedReviewProfilesAreValidAndComplete(t *testing.T) {
 	profiles, err := EmbeddedReviewProfiles()
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, name := range []string{ProfileLocal, ProfilePublic} {
-		profile, ok := profiles[name]
-		if !ok {
-			t.Fatalf("missing profile %q", name)
-		}
-		if err := profile.Validate(); err != nil {
-			t.Fatalf("%s: %v", name, err)
-		}
-		if got := profile.ClassifierIDs(); len(got) != 2 || got[0] != "falconsai-nsfw" || got[1] != "adamcodd-vit-nsfw" {
-			t.Errorf("%s classifier ids = %v", name, got)
-		}
-		if got := profile.EscalationIDs(); len(got) != 2 || got[0] != "yunet" || got[1] != "fairface-vit-age" {
-			t.Errorf("%s escalation ids = %v", name, got)
-		}
-		if len(profile.SecondOpinion.Models) == 0 || profile.SecondOpinion.JudgeRole == "" {
-			t.Errorf("%s second-opinion judge config is incomplete: %+v", name, profile.SecondOpinion)
-		}
-	}
-	local := profiles[ProfileLocal]
-	public := profiles[ProfilePublic]
-	if local.Mode != ReviewModeEnforce || local.OnRefusal != RefusalDropVariation {
-		t.Errorf("local defaults = mode %q, refusal %q", local.Mode, local.OnRefusal)
-	}
-	if public.Mode != ReviewModeEnforce || public.OnRefusal != RefusalFailJob {
-		t.Errorf("public defaults = mode %q, refusal %q", public.Mode, public.OnRefusal)
-	}
-	if local.QuarantineHours != 168 || public.QuarantineHours != 0 {
-		t.Errorf("quarantine defaults = local %dh public %dh, want 168h/0h", local.QuarantineHours, public.QuarantineHours)
+	require.NoError(t, err)
+	for name, hours := range map[string]int{ProfileLocal: 24, ProfilePublic: 0} {
+		require.Contains(t, profiles, name)
+		p := profiles[name]
+		require.NoError(t, p.Validate(), name)
+		require.Equal(t, []string{"falconsai-nsfw", "adamcodd-vit-nsfw"}, p.ClassifierIDs())
+		require.Equal(t, []string{"yunet", "fairface-vit-age"}, p.EscalationIDs())
+		require.NotEmpty(t, p.SecondOpinion.Models)
+		require.NotEmpty(t, p.SecondOpinion.JudgeRole)
+		require.Equal(t, ReviewModeEnforce, p.Mode)
+		require.Equal(t, hours, p.QuarantineHours)
 	}
 }
 
@@ -54,41 +36,17 @@ func TestPolicyForCarriesTheProfileAndSummary(t *testing.T) {
 	}
 }
 
-func TestResolveReviewProfileHonorsOverrides(t *testing.T) {
-	raw, err := json.Marshal(profileSet{SchemaVersion: 1, Profiles: map[string]ReviewProfile{
-		"custom": {
-			SchemaVersion: 1, Name: "custom", Mode: ReviewModeEnforce, OnRefusal: RefusalFailJob,
-			Classifiers:   []ClassifierProfile{{ID: "one", Threshold: 0.4}},
-			Aggregate:     "any",
-			Face:          FaceProfile{ID: "yunet", ScoreThreshold: 0.5, MinPx: 40, CropMargin: 1.35, MaxFaces: 16},
-			Age:           AgeProfile{ID: "fairface-vit-age", Threshold: 0.2},
-			SecondOpinion: SecondOpinionProfile{Enabled: true, MinAge: 25, MinConfidence: "medium"},
-			OnMinorFace:   "refuse", OnUnassessable: UnassessableSecondOpinion,
-			MaxImagePixels: 1 << 20, ReviewerVersion: "test",
-		},
-	}})
-	if err != nil {
-		t.Fatal(err)
-	}
+func TestResolveReviewProfileAllowsStricterThresholds(t *testing.T) {
+	profile := DefaultReviewProfile(TierLocal)
+	profile.Classifiers[0].Threshold = .2
+	raw, _ := json.Marshal(profileSet{SchemaVersion: 1, Profiles: map[string]ReviewProfile{"custom": profile}})
 	path := filepath.Join(t.TempDir(), "profiles.json")
 	if err := os.WriteFile(path, raw, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	lookup := mapLookup(map[string]string{
-		ReviewProfileEnv:     path,
-		ReviewProfileNameEnv: "custom",
-		ReviewModeEnv:        "shadow",
-		ReviewOnRefusalEnv:   "drop_variation",
-	})
-	got, err := ResolveReviewProfile(TierPublic, lookup)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got.Name != "custom" || got.Mode != ReviewModeShadow || got.OnRefusal != RefusalDropVariation {
-		t.Fatalf("resolved profile = %+v", got)
-	}
-	if len(got.Classifiers) != 1 || got.Classifiers[0].ID != "one" {
-		t.Fatalf("classifiers = %+v", got.Classifiers)
+	got, err := ResolveReviewProfile(TierPublic, mapLookup(map[string]string{ReviewProfileEnv: path, ReviewProfileNameEnv: "custom"}))
+	if err != nil || got.Classifiers[0].Threshold != .2 {
+		t.Fatalf("strict profile: %+v %v", got, err)
 	}
 }
 
@@ -101,7 +59,6 @@ func TestResolveReviewProfileRejectsMalformedOverrides(t *testing.T) {
 	for name, env := range map[string]map[string]string{
 		"unknown profile": {ReviewProfileEnv: path, ReviewProfileNameEnv: "missing"},
 		"bad mode":        {ReviewProfileEnv: path, ReviewModeEnv: "maybe"},
-		"bad refusal":     {ReviewProfileEnv: path, ReviewOnRefusalEnv: "always"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if _, err := ResolveReviewProfile(TierLocal, mapLookup(env)); err == nil {
@@ -124,7 +81,15 @@ func TestDefaultReviewProfileIsACopy(t *testing.T) {
 func TestReviewProfileValidationRejectsUnsafeConfigurations(t *testing.T) {
 	base := DefaultReviewProfile(TierLocal)
 	cases := map[string]func(*ReviewProfile){
-		"no classifiers": func(p *ReviewProfile) { p.Classifiers = nil },
+		"invalid dimensions":          func(p *ReviewProfile) { p.Classifiers[0].InputHW = []int{64} },
+		"negative ordinary threshold": func(p *ReviewProfile) { p.Classifiers[0].Threshold = -1 },
+		"negative strict threshold":   func(p *ReviewProfile) { v := -1.0; p.Classifiers[0].StrictThreshold = &v },
+		"no detector":                 func(p *ReviewProfile) { p.Face.ID = "" },
+		"no age model":                func(p *ReviewProfile) { p.Age.ID = "" },
+		"invalid face probability":    func(p *ReviewProfile) { p.Face.ScoreThreshold = -1 },
+		"negative age probability":    func(p *ReviewProfile) { p.Age.Threshold = -1 },
+		"empty model name":            func(p *ReviewProfile) { p.SecondOpinion.Models = []string{""} },
+		"no classifiers":              func(p *ReviewProfile) { p.Classifiers = nil },
 		"strict above normal": func(p *ReviewProfile) {
 			v := 0.9
 			p.Classifiers[0].Threshold = 0.2
@@ -205,7 +170,7 @@ func TestClearsAdultWithProfileConfidence(t *testing.T) {
 }
 
 func TestGateHealthReportsAnUnavailableReviewer(t *testing.T) {
-	gate := NewGateFromPolicy(PolicyFor(TierPublic), nil)
+	gate := NewGateFromPolicy(PolicyFor(TierPublic))
 	gate.SetMinorReviewer(UnavailableReviewer(os.ErrNotExist))
 	if gate.Policy().MinorSafetyDetector {
 		t.Fatal("an unavailable reviewer must not be reported as a configured detector")
@@ -216,5 +181,41 @@ func TestGateHealthReportsAnUnavailableReviewer(t *testing.T) {
 	}
 	if !strings.Contains(gate.Summary(), "unavailable") {
 		t.Fatalf("summary = %q", gate.Summary())
+	}
+}
+
+func TestProfileCannotWeakenTheBundledChecker(t *testing.T) {
+	if _, err := ResolveReviewProfile(TierLocal, mapLookup(map[string]string{ReviewModeEnv: "shadow"})); err == nil {
+		t.Error("shadow mode enabled")
+	}
+	for name, change := range map[string]func(*ReviewProfile){
+		"shadow":           func(p *ReviewProfile) { p.Mode = "shadow" },
+		"classifier":       func(p *ReviewProfile) { p.Classifiers[0].Threshold = 1 },
+		"missing":          func(p *ReviewProfile) { p.Classifiers = p.Classifiers[1:] },
+		"strict threshold": func(p *ReviewProfile) { p.Classifiers[0].StrictThreshold = nil },
+		"age":              func(p *ReviewProfile) { p.Age.Threshold = 1 },
+		"face":             func(p *ReviewProfile) { p.Face.MinPx = 41 },
+		"detector":         func(p *ReviewProfile) { p.Face.ScoreThreshold = 1 },
+		"fewer faces":      func(p *ReviewProfile) { p.Face.MaxFaces = 1 },
+		"small crop":       func(p *ReviewProfile) { p.Face.CropMargin = 1 },
+		"swapped":          func(p *ReviewProfile) { p.Age.ID = "always-clean" },
+		"opinion":          func(p *ReviewProfile) { p.SecondOpinion.MinAge = 18 },
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := DefaultReviewProfile(TierLocal)
+			change(&p)
+			if p.Validate() == nil {
+				t.Error("weaker profile accepted")
+			}
+		})
+	}
+}
+
+func TestAdditionalCheckerCannotOverrideTheBundledAnswer(t *testing.T) {
+	for _, r := range []MinorReviewer{fixedReviewer{MinorVerdict{Minor: true, Sexual: true}}, UnavailableReviewer(os.ErrNotExist), nil} {
+		got, err := WithAdditionalReviewer(r, cleanReviewer{}).Review(t.Context(), [][]byte{{1}})
+		if err == nil && !got.Refuses() {
+			t.Fatal("clean additional checker replaced the bundled answer")
+		}
 	}
 }

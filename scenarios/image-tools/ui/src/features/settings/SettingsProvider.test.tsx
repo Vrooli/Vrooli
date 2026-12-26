@@ -7,7 +7,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 
-import { SettingsProvider, useSettings } from "./SettingsProvider";
+import { SettingsProvider } from "./SettingsProvider";
+import { useSettings } from "./settingsContext";
 import { DEFAULT_SETTINGS, SETTINGS_STORAGE_KEY, type SettingsState } from "./useSettings";
 import { setLocale } from "../../i18n";
 

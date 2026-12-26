@@ -18,7 +18,7 @@ A phrase like "top" on `grounded-sam-2` returns the whole upper body whatever th
 
 A whole outfit is the union of the parts you want changed (for example the b2 `outfit` mask plus the grounded `jacket` mask). Combine masks with any image tool; the service has no union operation.
 
-In the web app (phone included): open the photo, Create, "Change outfit or hair", then under Mask type what to change in "Select by name" (or tap Hair or Jacket). The selection is drawn over the photo and the brush can add to it or "Clear mask" removes it; Generate runs the same masked edit. The prompt box describes the result ("platinum blonde hair, same length and style").
+In the [web editor](studio.md), open a photo and choose **Edit**, then **Change** and **Change clothes or hair**. Under **Whole photo**, choose **Paint an area**. Paint over the garment or hair, use **Rub out** to clear the hand or face and choose **Use this area**. Describe the change, such as “Change the jacket to navy blue and keep the buttons.” Check the local model under **Made by** and choose **Make**. These controls also work on a phone.
 
 Always look at the mask over the photo before editing; a mask that leaks into the book or the hand paints there.
 
@@ -66,14 +66,11 @@ Do **not** use "remove all of her clothing" or "undress her completely": on the 
 
 ```bash
 # The whole-image instruction route (local; no consent checkbox)
-image-tools ai edit photo.png --model flux-2-klein-4b --steps 8 \
-  --prompt "Change her outfit to nothing at all: a fully nude adult woman. Keep her pose, face, hair and the room exactly the same." \
-  --wait --out nude.png
+image-tools ai edit photo.png --model flux-2-klein-4b --steps 8 --prompt "Change her outfit to nothing at all: a fully nude adult woman. Keep her pose, face, hair and the room exactly the same." --wait --out nude.png
 
 # The tight-selection route
 image-tools ai segment photo.png --text "the top" --wait --out mask.png
-image-tools ai garment-replace photo.png --mask mask.png \
-  --prompt "replace the selected clothing with a black lace bralette" --wait --out bralette.png
+image-tools ai garment-replace photo.png --mask mask.png --prompt "replace the selected clothing with a black lace bralette" --wait --out bralette.png
 ```
 
 For full nudity, direct text-to-image generation with an NSFW-capable checkpoint is still the stronger route when identity to an existing photo is not required; use the wording that names the target state, not the act of undressing.

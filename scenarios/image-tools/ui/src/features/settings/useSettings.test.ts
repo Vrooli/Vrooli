@@ -33,18 +33,16 @@ describe("readStoredSettings", () => {
       reducedMotion: "always",
       textDirection: "rtl",
       handedness: "left",
-      sensitiveImages: "show",
+      storageWarnings: false,
     };
     writeStoredSettings(custom);
     expect(readStoredSettings()).toEqual(custom);
   });
 
-  it("blurs sensitive images by default and keeps the choice per field", () => {
-    expect(DEFAULT_SETTINGS.sensitiveImages).toBe("blur");
-    window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify({ sensitiveImages: "show" }));
-    expect(readStoredSettings().sensitiveImages).toBe("show");
-    window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify({ sensitiveImages: "hidden-forever" }));
-    expect(readStoredSettings().sensitiveImages).toBe("blur");
+  it("keeps space warnings on unless an owner turns them off", () => {
+    expect(readStoredSettings().storageWarnings).toBe(true);
+    window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify({ storageWarnings: "off" }));
+    expect(readStoredSettings().storageWarnings).toBe(true);
   });
 
   it("falls back per-field for a partial blob", () => {
@@ -53,10 +51,7 @@ describe("readStoredSettings", () => {
   });
 
   it("falls back per-field for unknown values", () => {
-    window.localStorage.setItem(
-      SETTINGS_STORAGE_KEY,
-      JSON.stringify({ fontScale: "gigantic", handedness: "left" }),
-    );
+    window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify({ fontScale: "gigantic", handedness: "left" }));
     expect(readStoredSettings()).toEqual({ ...DEFAULT_SETTINGS, handedness: "left" });
   });
 

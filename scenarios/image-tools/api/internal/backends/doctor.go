@@ -237,3 +237,20 @@ func unavailableProviderDetails(ctx context.Context, providers []Provider) strin
 	sort.Strings(lines)
 	return strings.Join(lines, "; ")
 }
+
+// OperationReadiness checks only the providers that could serve this request.
+// A picker needs software readiness. Hardware qualification and full-catalog
+// probes belong to the explicit doctor report.
+func (r *Registry) OperationReadiness(ctx context.Context, operation string) map[string]Availability {
+	statuses := map[string]Availability{}
+	if r == nil {
+		return statuses
+	}
+	for _, provider := range r.byOp[operation] {
+		if statuses[provider.Name()].Available {
+			continue
+		}
+		statuses[provider.Name()] = providerAvailability(ctx, provider)
+	}
+	return statuses
+}

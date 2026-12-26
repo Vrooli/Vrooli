@@ -76,7 +76,7 @@ func TestOCR_StructuredResult(t *testing.T) {
 			if name != "tesseract" {
 				t.Errorf("ran %q, want tesseract", name)
 			}
-			return []byte("hello world\n"), nil
+			return []byte(sampleTSV), nil
 		},
 	})
 	res, err := svc.OCR(context.Background(), []byte("img"))

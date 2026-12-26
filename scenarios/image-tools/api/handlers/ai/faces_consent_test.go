@@ -60,7 +60,7 @@ func newCloudCaptionServer(t *testing.T, counter safety.FaceCounter) (*mux.Route
 		t.Fatalf("new engine: %v", err)
 	}
 	sub := &fakeSubmitter{}
-	gate := safety.NewGate(safety.TierLocal, nil)
+	gate := safety.NewGate(safety.TierLocal)
 	gate.SetFaceCounter(counter)
 	deps := &Deps{Engine: eng, Store: store, Jobs: sub, Guard: storage.DefaultGuard(), Gate: gate}
 	r := mux.NewRouter()

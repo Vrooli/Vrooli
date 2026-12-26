@@ -220,7 +220,7 @@ func TestACancelDuringAdmissionStillWinsOverAReroute(t *testing.T) {
 		t.Fatal(err)
 	}
 	<-admitting
-	if err := m.Cancel(job.ID); err != nil {
+	if err := m.Cancel(t.Context(), job.ID); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -326,7 +326,7 @@ func TestACanceledJobIsNotReturnedToAnotherRoute(t *testing.T) {
 		t.Fatal(err)
 	}
 	<-started
-	if err := m.Cancel(job.ID); err != nil {
+	if err := m.Cancel(t.Context(), job.ID); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

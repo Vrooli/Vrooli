@@ -1,21 +1,6 @@
-// Package ai is image-tools' core AI generation & enhancement engine
-// (IMG-P0-002 / IMG-P0-003). It owns the model-backed operation catalog and the
-// per-operation runners that the durable job Manager executes asynchronously on
-// its serialized local queue.
-//
-// An AI op runs through the seams the spine established in Phase 1: the
-// hardware-fit model selector (internal/models), the provider abstraction with
-// its Local-GPU → Local-CPU → BYOK ladder (internal/backends), the host probe
-// (internal/capabilities), and the blob store (internal/storage). This package
-// adds the concrete standalone providers (exec wrappers over sd / iopaint /
-// realesrgan / rembg / onnxruntime, gated on binary+model availability) and the
-// runner factory that wires probe → select model → select provider → execute →
-// persist, plus an optional NSFW auto-scan hook on generated output.
-//
-// Heavy model work cannot run in CI (the backend binaries/models are absent), so
-// the providers refuse cleanly via Available() and the tests drive the full
-// vertical with fake providers. The headless-completeness acceptance gate is an
-// attended run on a host with the CPU default models installed.
+// Package ai resolves model-backed tools against installed providers and
+// builds the runners registered with the job manager. Selection, execution
+// and output review share the owning request and its admission limits.
 package ai
 
 import (
@@ -66,9 +51,9 @@ func project(m capability.Manifest) Op {
 				op.RequiresReference = in.Required
 				continue
 			}
-			op.RequiresImage = true
+			op.RequiresImage = in.Required
 		case "mask":
-			op.RequiresMask = true
+			op.RequiresMask = in.Required
 		case "text":
 			op.PromptDriven = true
 		}

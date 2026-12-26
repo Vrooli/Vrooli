@@ -5,14 +5,15 @@ import (
 	"encoding/json"
 	"fmt"
 	"image-tools/internal/modelenv"
+	"image-tools/internal/opid"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 
+	corestorage "github.com/vrooli/api-core/storage"
 	"image-tools/internal/backends"
 	"image-tools/internal/models"
-	corestorage "github.com/vrooli/api-core/storage"
 )
 
 type tesseractProvider struct {
@@ -67,7 +68,11 @@ func (p *tesseractProvider) Execute(ctx context.Context, req backends.Request) (
 	if err != nil {
 		return backends.Result{}, fmt.Errorf("analysis: tesseract: %w", err)
 	}
-	if err := writeJSONFile(req.Output.LocalPath, OCRResult{FullText: strings.TrimRight(string(out), "\n"), Language: "eng"}); err != nil {
+	result, err := tesseractResult(out)
+	if err != nil {
+		return backends.Result{}, err
+	}
+	if err := writeJSONFile(req.Output.LocalPath, result); err != nil {
 		return backends.Result{}, err
 	}
 	return backends.Result{OutputRef: req.Output.LocalPath, Meta: map[string]string{"backend": p.Name()}}, nil
@@ -82,7 +87,7 @@ type yuNetProvider struct {
 }
 
 func (p *yuNetProvider) Name() string         { return "library-cgo" }
-func (p *yuNetProvider) Operations() []string { return []string{"face_detection"} }
+func (p *yuNetProvider) Operations() []string { return []string{opid.FaceDetection} }
 func (p *yuNetProvider) Standalone() bool     { return true }
 func (p *yuNetProvider) IsCloud() bool        { return false }
 func (p *yuNetProvider) GPUCapable() bool     { return false }
@@ -165,7 +170,7 @@ func (p *yuNetProvider) resolvePython() (string, error) {
 func RegisterBackendProviders(reg *backends.Registry) error {
 	for _, p := range []*backends.BuiltinProvider{
 		backends.NewBuiltinProvider(models.BackendComputed, "analysis", []string{OpQuality}, runQualityProvider),
-		backends.NewBuiltinProvider(models.BackendLibraryGo, "analysis", []string{OpDuplicate, "qr_barcode_read"}, runLibraryGoProvider),
+		backends.NewBuiltinProvider(models.BackendLibraryGo, "analysis", []string{OpDuplicate}, runLibraryGoProvider),
 	} {
 		if err := reg.Register(p); err != nil {
 			return fmt.Errorf("analysis: register backend provider %q: %w", p.Name(), err)
@@ -188,18 +193,6 @@ func runLibraryGoProvider(_ context.Context, req backends.Request) error {
 	switch req.Operation {
 	case OpDuplicate:
 		return writeAnalysisJSON(req, DuplicateDetect)
-	case "qr_barcode_read":
-		in, err := backendInput(req)
-		if err != nil {
-			return err
-		}
-		if _, err := os.ReadFile(in); err != nil {
-			return fmt.Errorf("analysis: read barcode input: %w", err)
-		}
-		return writeJSONFile(req.Output.LocalPath, map[string]any{
-			"symbols": []string{},
-			"notes":   []string{"pure-Go barcode decoder seam is registered; no symbol detected by the current lightweight fallback"},
-		})
 	default:
 		return fmt.Errorf("unsupported library-go operation %q", req.Operation)
 	}

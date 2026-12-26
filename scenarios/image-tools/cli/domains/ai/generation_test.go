@@ -16,7 +16,7 @@ import (
 	"github.com/vrooli/cli-core/cliapp"
 	"google.golang.org/protobuf/encoding/protojson"
 
-	aiv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/ai"
+	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/shared"
 )
 
 // TestSubmitCommandsCoverP0 asserts the CLI exposes one submit command per
@@ -69,7 +69,7 @@ func fakeAIServer(t *testing.T) http.Handler {
 	t.Helper()
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/v1/ai/", func(w http.ResponseWriter, _ *http.Request) {
-		resp := &aiv1.SubmitAIResponse{JobId: "job-9", ModelId: "sd-1.5", Tier: "local-cpu", EstimatedSeconds: 30}
+		resp := &sharedv1.SubmitAIResponse{JobId: "job-9", ModelId: "sd-1.5", Tier: "local-cpu", EstimatedSeconds: 30}
 		raw, _ := protojson.Marshal(resp)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusAccepted)
@@ -91,7 +91,7 @@ func TestSegment_SubmitsExplicitNegativePointAndBox(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer r.MultipartForm.RemoveAll()
-		var p aiv1.AIParams
+		var p sharedv1.AIParams
 		if err := protojson.Unmarshal([]byte(r.FormValue("params")), &p); err != nil {
 			t.Fatal(err)
 		}
@@ -134,7 +134,7 @@ func TestEdit_SubmitsForceCPU(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer r.MultipartForm.RemoveAll()
-		var p aiv1.AIParams
+		var p sharedv1.AIParams
 		if err := protojson.Unmarshal([]byte(r.FormValue("params")), &p); err != nil {
 			t.Fatal(err)
 		}
@@ -173,7 +173,7 @@ func TestGeometry_SubmitsTypedSupportROI(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer r.MultipartForm.RemoveAll()
-		var p aiv1.AIParams
+		var p sharedv1.AIParams
 		if err := protojson.Unmarshal([]byte(r.FormValue("params")), &p); err != nil {
 			t.Fatal(err)
 		}
@@ -210,7 +210,7 @@ func TestInpaint_SubmitsTypedMaskCrop(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer r.MultipartForm.RemoveAll()
-		var p aiv1.AIParams
+		var p sharedv1.AIParams
 		if err := protojson.Unmarshal([]byte(r.FormValue("params")), &p); err != nil {
 			t.Fatal(err)
 		}
@@ -259,7 +259,7 @@ func TestObjectRemoval_SubmitsExplicitMaskAdditions(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer r.MultipartForm.RemoveAll()
-		var p aiv1.AIParams
+		var p sharedv1.AIParams
 		if err := protojson.Unmarshal([]byte(r.FormValue("params")), &p); err != nil {
 			t.Fatal(err)
 		}
@@ -355,13 +355,13 @@ func findCommand(t *testing.T, cmds []cliapp.Command, name string) cliapp.Comman
 }
 
 func TestGenerate_NoAutoAcquireOptsOut(t *testing.T) {
-	sent := make(chan *aiv1.AIParams, 2)
+	sent := make(chan *sharedv1.AIParams, 2)
 	server := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if err := r.ParseMultipartForm(1 << 20); err != nil {
 			t.Fatal(err)
 		}
 		defer r.MultipartForm.RemoveAll()
-		var p aiv1.AIParams
+		var p sharedv1.AIParams
 		if err := protojson.Unmarshal([]byte(r.FormValue("params")), &p); err != nil {
 			t.Fatal(err)
 		}
@@ -391,13 +391,13 @@ func TestGenerate_NoAutoAcquireOptsOut(t *testing.T) {
 // deployment defaults (wait budget, spend cap, identity preservation) apply to a
 // caller who says nothing.
 func TestEdit_RoutingFlagsAreTypedAndUnsetByDefault(t *testing.T) {
-	sent := make(chan *aiv1.AIParams, 3)
+	sent := make(chan *sharedv1.AIParams, 3)
 	server := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if err := r.ParseMultipartForm(1 << 20); err != nil {
 			t.Fatal(err)
 		}
 		defer r.MultipartForm.RemoveAll()
-		var p aiv1.AIParams
+		var p sharedv1.AIParams
 		if err := protojson.Unmarshal([]byte(r.FormValue("params")), &p); err != nil {
 			t.Fatal(err)
 		}
@@ -454,5 +454,50 @@ func TestEdit_RejectsMalformedRoutingFlagsBeforeSubmitting(t *testing.T) {
 		if err := cmd.RunCtx(ctx); err == nil {
 			t.Fatalf("%v was accepted", flags)
 		}
+	}
+}
+
+// Exercise the production command builder, including generated arguments.
+func (h *handlers) submitCommands() []cliapp.Command {
+	raw, err := os.ReadFile(filepath.Join("..", "..", "manifest.json"))
+	if err != nil {
+		panic(err)
+	}
+	g, err := Register(h.core, raw)
+	if err != nil {
+		panic(err)
+	}
+	var commands []cliapp.Command
+	for _, c := range g.Subcommands {
+		if c.Name != "list" && c.Name != "submit-stored" {
+			commands = append(commands, c)
+		}
+	}
+	return commands
+}
+
+func TestGenerationPreservesSeedZeroAndIntendedUse(t *testing.T) {
+	submitted := make(chan *sharedv1.AIParams, 1)
+	core := testutil.NewTestApp(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var params sharedv1.AIParams
+		if err := protojson.Unmarshal([]byte(r.FormValue("params")), &params); err != nil {
+			t.Error(err)
+		}
+		submitted <- &params
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusAccepted)
+		_, _ = io.WriteString(w, `{"jobId":"gen-job","modelId":"test","tier":"local-cpu"}`)
+	}))
+	cmd := findCommand(t, newHandlers(core).submitCommands(), "generate")
+	ctx, err := cliapp.NewTestRunContextFromArgs(cmd.Args, []string{"--prompt", "a pond", "--seed", "0", "--sell", "--host", "--public", "--private-ok", "--terms-ok", "--away-ok", "--cost-ok"}, core, io.Discard, io.Discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.RunCtx(ctx); err != nil {
+		t.Fatal(err)
+	}
+	p := <-submitted
+	if p.Seed == nil || p.GetSeed() != 0 || !p.Sell || !p.Host || !p.Public || !p.PrivateOk || !p.TermsOk || !p.AwayOk || !p.CostOk {
+		t.Errorf("explicit input not preserved: %v", p)
 	}
 }

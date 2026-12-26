@@ -7,17 +7,19 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"mime"
 	"net/http"
 	"net/url"
 	"os"
-	"os/signal"
+	"path"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
 	"unicode"
-	"unicode/utf8"
 
 	"github.com/vrooli/cli-core/cliapp"
 	"golang.org/x/text/unicode/norm"
@@ -26,12 +28,9 @@ import (
 const maxFolderReconciliationItems = 250000
 
 type folderReconciliationScanItem struct {
-	RelativePath     string    `json:"relative_path"`
-	Disposition      string    `json:"disposition"`
-	SizeBytes        int64     `json:"size_bytes"`
-	SourceModifiedAt time.Time `json:"source_modified_at"`
-	SHA256           string    `json:"sha256,omitempty"`
-	OutcomeCode      string    `json:"outcome_code,omitempty"`
+	folderImportCandidate
+	Disposition string `json:"disposition"`
+	OutcomeCode string `json:"outcome_code,omitempty"`
 }
 
 type folderReconciliationRun struct {
@@ -54,199 +53,242 @@ type folderReconciliationRun struct {
 	LeaseToken         string     `json:"lease_token,omitempty"`
 }
 
-// collectFolderImportManifest enumerates the whole explicit root once, building
-// both import candidates and reconciliation observations from the same file
-// metadata and fingerprint pass. It never descends through a symlink.
+func openFolderRoot(source string) (*os.Root, error) {
+	if strings.TrimSpace(source) == "" {
+		return nil, errors.New("source-dir is required")
+	}
+	source = filepath.Clean(source)
+	before, err := os.Lstat(source)
+	if err != nil {
+		return nil, fmt.Errorf("inspect source directory: %w", err)
+	}
+	if !before.IsDir() {
+		return nil, errors.New("source-dir must name a directory, not a symlink or file")
+	}
+	root, err := os.OpenRoot(source)
+	if err != nil {
+		return nil, fmt.Errorf("open source directory: %w", err)
+	}
+	after, err := root.Stat(".")
+	if err != nil || !os.SameFile(before, after) {
+		root.Close()
+		return nil, errors.New("source directory changed while opening it")
+	}
+	return root, nil
+}
+
+func validateFolderReconciliationPath(name string) error {
+	if name == "." || !fs.ValidPath(name) || !norm.NFC.IsNormalString(name) || strings.ContainsAny(name, "\\:") || strings.IndexFunc(name, unicode.IsControl) >= 0 {
+		return fmt.Errorf("source path %q cannot be represented by the library path contract", name)
+	}
+	return nil
+}
+
+// Compile the same slash-separated globs as the API worker once per scan.
+func folderPattern(patterns []string) (*regexp.Regexp, error) {
+	if len(patterns) == 0 {
+		return nil, nil
+	}
+	rewrite := strings.NewReplacer(`\*\*/`, "(?:.*/)?", `\*\*`, ".*", `\*`, "[^/]*", `\?`, "[^/]")
+	expressions := make([]string, len(patterns))
+	for i, p := range patterns {
+		expressions[i] = rewrite.Replace(regexp.QuoteMeta(strings.TrimSpace(p)))
+	}
+	return regexp.Compile("^(?:" + strings.Join(expressions, "|") + ")$")
+}
+
+type folderSelection struct {
+	folderImportSettings
+	include, exclude *regexp.Regexp
+}
+
+func selectFolderFiles(settings folderImportSettings) (folderSelection, error) {
+	selection := folderSelection{folderImportSettings: settings}
+	var err error
+	selection.include, err = folderPattern(settings.IncludePatterns)
+	if err == nil {
+		selection.exclude, err = folderPattern(settings.ExcludePatterns)
+	}
+	return selection, err
+}
+
+func (s folderSelection) accepts(name string) bool {
+	depth := strings.Count(name, "/") + 1
+	if !s.Recursive && depth > 1 || s.MaxDepth > 0 && depth > s.MaxDepth {
+		return false
+	}
+	return (s.include == nil || s.include.MatchString(name)) && (s.exclude == nil || !s.exclude.MatchString(name))
+}
+
+// Walk the opened directory handle so a renamed source cannot switch the
+// scan to a different tree. One observation feeds comparison and upload.
 func collectFolderImportManifest(ctx context.Context, root *os.Root, settings folderImportSettings) ([]folderImportEntry, []folderReconciliationScanItem, error) {
-	rootPath := root.Name()
-	entries := make([]folderImportEntry, 0)
-	items := make([]folderReconciliationScanItem, 0)
-	err := filepath.WalkDir(rootPath, func(localPath string, entry os.DirEntry, walkErr error) error {
-		if walkErr != nil {
-			return fmt.Errorf("scan source directory: %w", walkErr)
+	selection, err := selectFolderFiles(settings)
+	if err != nil {
+		return nil, nil, err
+	}
+	var entries []folderImportEntry
+	var items []folderReconciliationScanItem
+	seen := map[string]bool{}
+	err = fs.WalkDir(root.FS(), ".", func(local string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return fmt.Errorf("scan source directory: %w", err)
 		}
-		if err := ctx.Err(); err != nil {
+		if err = ctx.Err(); err != nil {
 			return err
 		}
-		if localPath == rootPath {
+		if d.IsDir() {
 			return nil
 		}
-		if entry.Type()&os.ModeSymlink != 0 {
-			return fmt.Errorf("source directory contains symlink %q; refusing an incomplete reconciliation", filepath.Base(localPath))
-		}
-		if entry.IsDir() {
-			return nil
-		}
-		relative, err := filepath.Rel(rootPath, localPath)
-		if err != nil {
-			return fmt.Errorf("resolve source-relative path: %w", err)
-		}
-		localRelative := filepath.ToSlash(relative)
-		relative = norm.NFC.String(localRelative)
-		stat, err := root.Stat(localRelative)
-		if err != nil {
-			return fmt.Errorf("inspect relative source file %q: %w", relative, err)
-		}
-		depth := strings.Count(relative, "/") + 1
-		selected := (settings.Recursive || depth == 1) && (settings.MaxDepth <= 0 || depth <= settings.MaxDepth) &&
-			matchesFolderImportPatterns(settings.IncludePatterns, relative, true) && !matchesFolderImportPatterns(settings.ExcludePatterns, relative, false)
-		item := folderReconciliationScanItem{
-			RelativePath: relative, SizeBytes: stat.Size(), SourceModifiedAt: stat.ModTime().UTC(),
-		}
-		if !stat.Mode().IsRegular() {
-			item.Disposition = "unsupported"
-			item.OutcomeCode = "unsupported_media"
-		} else if !selected {
-			item.Disposition = "excluded"
-			item.OutcomeCode = "excluded_by_settings"
-		} else if stat.Size() == 0 {
-			item.Disposition = "unsupported"
-			item.OutcomeCode = "empty_file"
-		} else {
-			file, openErr := root.Open(localRelative)
-			if openErr != nil {
-				return fmt.Errorf("open relative source file %q: %w", relative, openErr)
-			}
-			openedStat, statErr := file.Stat()
-			if statErr != nil {
-				_ = file.Close()
-				return fmt.Errorf("inspect relative source file %q: %w", relative, statErr)
-			}
-			if !openedStat.Mode().IsRegular() || openedStat.Size() != stat.Size() || !openedStat.ModTime().Equal(stat.ModTime()) {
-				_ = file.Close()
-				return fmt.Errorf("source file changed during directory scan: %s", relative)
-			}
-			format, readErr := readFolderImportFormat(file)
-			if readErr != nil {
-				_ = file.Close()
-				return fmt.Errorf("read relative source header %q: %w", relative, readErr)
-			}
-			if format == "" {
-				item.Disposition = "unsupported"
-				item.OutcomeCode = unsupportedFolderImportOutcome(relative)
-			} else if len(settings.AcceptedFormats) > 0 && !folderImportFormatAccepted(format, settings.AcceptedFormats) {
-				item.Disposition = "excluded"
-				item.OutcomeCode = "excluded_by_settings"
-			} else {
-				item.Disposition = "importable"
-				if stat.Size() > maxFolderImportFileBytes {
-					item.Disposition = "unsupported"
-					item.OutcomeCode = "too_large"
-				} else {
-					if _, seekErr := file.Seek(0, io.SeekStart); seekErr != nil {
-						_ = file.Close()
-						return fmt.Errorf("rewind relative source file %q: %w", relative, seekErr)
-					}
-					digest := sha256.New()
-					if _, copyErr := io.Copy(digest, file); copyErr != nil {
-						_ = file.Close()
-						return fmt.Errorf("hash relative source file %q: %w", relative, copyErr)
-					}
-					item.SHA256 = hex.EncodeToString(digest.Sum(nil))
-				}
-			}
-			if closeErr := file.Close(); closeErr != nil {
-				return fmt.Errorf("close relative source file %q: %w", relative, closeErr)
-			}
-		}
-		if !settings.PreserveHierarchy {
-			item.RelativePath = flattenedFolderImportPath(item.RelativePath)
-		}
-		if err := validateFolderReconciliationPath(item.RelativePath); err != nil {
-			return err
-		}
-		items = append(items, item)
-		if len(items) > maxFolderReconciliationItems {
+		if len(items) >= maxFolderReconciliationItems {
 			return fmt.Errorf("source directory exceeds the %d-file reconciliation limit", maxFolderReconciliationItems)
 		}
-		if stat.Mode().IsRegular() && selected {
-			entries = append(entries, folderImportEntry{
-				Candidate: folderImportCandidate{RelativePath: item.RelativePath, SizeBytes: stat.Size(), SourceModifiedAt: stat.ModTime().UTC(), SHA256: item.SHA256},
-				LocalPath: localRelative,
-			})
+		item, err := selection.observe(root, local, d)
+		if err != nil {
+			return err
+		}
+		if seen[item.RelativePath] {
+			return fmt.Errorf("duplicate normalized source path %q", item.RelativePath)
+		}
+		seen[item.RelativePath] = true
+		items = append(items, item)
+		if item.Disposition == "importable" {
+			entries = append(entries, folderImportEntry{Candidate: item.folderImportCandidate, LocalPath: local})
 		}
 		return nil
 	})
 	if err != nil {
 		return nil, nil, err
 	}
-	if err := ctx.Err(); err != nil {
-		return nil, nil, err
-	}
-	seen := make(map[string]struct{}, len(items))
-	for index := range items {
-		if _, duplicate := seen[items[index].RelativePath]; duplicate {
-			return nil, nil, fmt.Errorf("source directory contains duplicate normalized reconciliation path %q", items[index].RelativePath)
-		}
-		seen[items[index].RelativePath] = struct{}{}
-	}
-	return entries, items, nil
+	return entries, items, ctx.Err()
 }
 
-func validateFolderReconciliationPath(value string) error {
-	if value == "" || !utf8.ValidString(value) || norm.NFC.String(value) != value || strings.ContainsAny(value, "\\:\x00") || strings.HasPrefix(value, "/") {
-		return fmt.Errorf("source path %q cannot be represented by the library path contract", value)
+func (s folderSelection) observe(root *os.Root, local string, d fs.DirEntry) (item folderReconciliationScanItem, err error) {
+	if d.Type()&os.ModeSymlink != 0 {
+		return item, fmt.Errorf("source directory contains symlink %q", local)
 	}
-	for _, component := range strings.Split(value, "/") {
-		if component == "" || component == "." || component == ".." {
-			return fmt.Errorf("source path %q cannot be represented by the library path contract", value)
-		}
-		for _, char := range component {
-			if unicode.IsControl(char) {
-				return fmt.Errorf("source path %q contains a control character", value)
-			}
-		}
+	name := norm.NFC.String(local)
+	if err = validateFolderReconciliationPath(name); err != nil {
+		return item, err
 	}
-	return nil
+	info, err := d.Info()
+	if err != nil {
+		return item, err
+	}
+	item.folderImportCandidate = folderImportCandidate{RelativePath: name, SizeBytes: info.Size(), SourceModifiedAt: info.ModTime().UTC()}
+	if !s.PreserveHierarchy {
+		item.RelativePath = flattenedFolderImportPath(name)
+	}
+	switch {
+	case !info.Mode().IsRegular():
+		item.Disposition, item.OutcomeCode = "unsupported", "unsupported_media"
+	case !s.accepts(name):
+		item.Disposition, item.OutcomeCode = "excluded", "excluded_by_settings"
+	case info.Size() == 0:
+		item.Disposition, item.OutcomeCode = "unsupported", "empty_file"
+	default:
+		err = inspectFolderFile(root, local, s.AcceptedFormats, &item)
+	}
+	return
 }
 
-func folderImportFormatAccepted(format string, accepted []string) bool {
-	for _, candidate := range accepted {
-		if strings.EqualFold(strings.TrimSpace(candidate), format) {
-			return true
-		}
+func inspectFolderFile(root *os.Root, local string, formats []string, item *folderReconciliationScanItem) error {
+	file, err := root.Open(filepath.FromSlash(local))
+	if err != nil {
+		return err
 	}
-	return false
+	defer file.Close()
+	kind, err := readFolderImportFormat(file)
+	if err != nil {
+		return err
+	}
+	switch {
+	case kind == "":
+		item.Disposition, item.OutcomeCode = "unsupported", unsupportedFolderImportOutcome(local)
+	case len(formats) > 0 && !slices.Contains(formats, kind):
+		item.Disposition, item.OutcomeCode = "excluded", "excluded_by_settings"
+	case item.SizeBytes > maxFolderImportFileBytes:
+		item.Disposition, item.OutcomeCode = "unsupported", "too_large"
+	default:
+		item.Disposition = "importable"
+		item.SHA256, err = fingerprintFolderFile(file, item.folderImportCandidate, io.Discard)
+	}
+	return err
+}
+
+func (c folderImportCandidate) validSize() bool {
+	return c.SizeBytes > 0 && c.SizeBytes <= maxFolderImportFileBytes
+}
+
+// The upload hashes the exact bytes placed in the request, with no second
+// seek into a file that could change between verification and transfer.
+func fingerprintFolderFile(file *os.File, c folderImportCandidate, dst io.Writer) (string, error) {
+	if !c.validSize() {
+		return "", fmt.Errorf("file %q must contain 1 byte to 64 MiB", c.RelativePath)
+	}
+	digest := sha256.New()
+	n, err := io.Copy(io.MultiWriter(dst, digest), io.LimitReader(file, c.SizeBytes+1))
+	if err != nil {
+		return "", err
+	}
+	info, err := file.Stat()
+	if err != nil {
+		return "", err
+	}
+	sha := hex.EncodeToString(digest.Sum(nil))
+	if !info.Mode().IsRegular() || info.Size() != c.SizeBytes || n != c.SizeBytes || !info.ModTime().Equal(c.SourceModifiedAt) || (c.SHA256 != "" && sha != c.SHA256) {
+		return "", fmt.Errorf("source file changed during import: %s", c.RelativePath)
+	}
+	return sha, nil
 }
 
 func readFolderImportFormat(file *os.File) (string, error) {
-	buffer := make([]byte, 16)
-	count, err := io.ReadFull(file, buffer)
-	if err != nil && err != io.EOF && err != io.ErrUnexpectedEOF {
+	var buf [512]byte
+	n, err := file.ReadAt(buf[:], 0)
+	if err != nil && err != io.EOF {
 		return "", err
 	}
-	buffer = buffer[:count]
-	text := func(start, length int) string { return string(buffer[start : start+length]) }
-	if len(buffer) >= 3 && buffer[0] == 0xff && buffer[1] == 0xd8 && buffer[2] == 0xff {
-		return "jpeg", nil
-	}
-	if len(buffer) >= 8 && string(buffer[:8]) == "\x89PNG\r\n\x1a\n" {
-		return "png", nil
-	}
-	if len(buffer) >= 6 && (text(0, 6) == "GIF87a" || text(0, 6) == "GIF89a") {
-		return "gif", nil
-	}
-	if len(buffer) >= 16 && text(0, 4) == "RIFF" && text(8, 4) == "WEBP" && text(12, 3) == "VP8" {
-		return "webp", nil
-	}
-	if len(buffer) >= 12 && text(4, 4) == "ftyp" {
-		brand := text(8, 4)
-		if brand == "avif" || brand == "avis" {
-			return "avif", nil
-		}
-		if brand == "heic" {
-			return "heic", nil
-		}
-	}
-	if len(buffer) >= 4 && (text(0, 4) == "II*\x00" || text(0, 4) == "MM\x00*") {
-		return "tiff", nil
-	}
-	if len(buffer) >= 2 && text(0, 2) == "BM" {
-		return "bmp", nil
-	}
-	return "", nil
+	return folderFormat(buf[:n]), nil
 }
 
+func folderFormat(buf []byte) string {
+	if len(buf) >= 12 && string(buf[4:8]) == "ftyp" {
+		switch string(buf[8:12]) {
+		case "avif", "avis":
+			return "avif"
+		case "heic":
+			return "heic"
+		case "qt  ":
+			return "mov"
+		default:
+			return "mp4"
+		}
+	}
+	if len(buf) >= 4 && (string(buf[:4]) == "II*\x00" || string(buf[:4]) == "MM\x00*") {
+		return "tiff"
+	}
+	return folderFormats[http.DetectContentType(buf)]
+}
+
+var folderFormats = map[string]string{
+	"image/jpeg": "jpeg", "image/png": "png", "image/gif": "gif", "image/webp": "webp", "image/bmp": "bmp", "video/webm": "webm",
+}
+
+func flattenedFolderImportPath(relative string) string {
+	sum := sha256.Sum256([]byte(relative))
+	suffix := hex.EncodeToString(sum[:6])
+	base := path.Base(relative)
+	dot := strings.LastIndex(base, ".")
+	stem, extension := base, ""
+	if dot > 0 {
+		stem, extension = base[:dot], base[dot:]
+	}
+	parent := ""
+	if directory := path.Dir(relative); directory != "." {
+		parent = strings.ReplaceAll(directory, "/", "_") + "__"
+	}
+	return parent + stem + "~" + suffix + extension
+}
 func unsupportedFolderImportOutcome(relative string) string {
 	ext := strings.ToLower(filepath.Ext(relative))
 	if mediaType := mime.TypeByExtension(ext); strings.HasPrefix(mediaType, "image/") {
@@ -260,115 +302,55 @@ func unsupportedFolderImportOutcome(relative string) string {
 	}
 }
 
-func submitFolderReconciliation(ctx context.Context, client folderImportHTTPClient, baseURL, libraryID, folderID string, items []folderReconciliationScanItem) (folderReconciliationRun, error) {
-	var empty folderReconciliationRun
-	if err := ctx.Err(); err != nil {
-		return empty, err
-	}
-	if len(items) > maxFolderReconciliationItems {
-		return empty, fmt.Errorf("folder reconciliation supports at most %d paths", maxFolderReconciliationItems)
-	}
-	endpoint := "/api/v1/library/libraries/" + url.PathEscape(libraryID) + "/folders/" + url.PathEscape(folderID) + "/reconciliations"
-	run, err := folderImportRequest[folderReconciliationRun](ctx, client, baseURL, http.MethodPost, endpoint, map[string]int{"expected_item_count": len(items)})
+func (r folderReconciliationRun) matches(f *folderTransfer, n int) bool {
+	return r.LibraryID == f.library && r.SourceFolderID == f.folder && r.ExpectedItemCount == n
+}
+
+func (r folderReconciliationRun) confirms(run folderReconciliationRun) bool {
+	return r.ID == run.ID && r.Status == "completed" && r.LibraryID == run.LibraryID && r.SourceFolderID == run.SourceFolderID && r.ExpectedItemCount == run.ExpectedItemCount
+}
+
+func (f *folderTransfer) compare(ctx context.Context, items []folderReconciliationScanItem) (folderReconciliationRun, error) {
+	base := f.folderPath() + "/reconciliations"
+	run, err := folderImportRequest[folderReconciliationRun](ctx, f.client, f.api, "POST", base, map[string]int{"expected_item_count": len(items)})
 	if err != nil {
-		return empty, fmt.Errorf("start folder reconciliation: %w", err)
+		return run, fmt.Errorf("start folder reconciliation: %w", err)
 	}
-	if run.ID == "" || run.LeaseToken == "" {
-		return empty, fmt.Errorf("photo library created a reconciliation without a usable lease")
+	if run.ID == "" || run.LeaseToken == "" || !run.matches(f, len(items)) {
+		return run, errors.New("photo library created a reconciliation without a usable lease")
 	}
-	itemsEndpoint := endpoint + "/" + url.PathEscape(run.ID) + "/items"
-	for offset := 0; offset < len(items); offset += maxImportCandidateBatch {
-		end := offset + maxImportCandidateBatch
-		if end > len(items) {
-			end = len(items)
-		}
-		_, err = folderImportRequest[struct{}](ctx, client, baseURL, http.MethodPost, itemsEndpoint,
-			map[string]any{"lease_token": run.LeaseToken, "items": items[offset:end]})
+	base += "/" + url.PathEscape(run.ID)
+	for batch := range slices.Chunk(items, maxImportCandidateBatch) {
+		_, err = folderImportRequest[struct{}](ctx, f.client, f.api, "POST", base+"/items", map[string]any{"lease_token": run.LeaseToken, "items": batch})
 		if err != nil {
-			return empty, fmt.Errorf("folder reconciliation %s remains incomplete after items %d-%d: %w", run.ID, offset+1, end, err)
+			return run, fmt.Errorf("folder reconciliation %s remains incomplete: %w", run.ID, err)
 		}
 	}
-	run, err = folderImportRequest[folderReconciliationRun](ctx, client, baseURL, http.MethodPost, endpoint+"/"+url.PathEscape(run.ID)+"/complete", map[string]string{"lease_token": run.LeaseToken})
-	if err != nil {
-		return empty, fmt.Errorf("folder reconciliation %s remains incomplete because completion failed: %w", run.ID, err)
+	completed, err := folderImportRequest[folderReconciliationRun](ctx, f.client, f.api, "POST", base+"/complete", map[string]string{"lease_token": run.LeaseToken})
+	if err == nil && !completed.confirms(run) {
+		err = errors.New("folder reconciliation did not confirm the selected source and scan")
 	}
-	return run, nil
+	return completed, err
 }
 
-func (h *handlers) folderReconcile(ctx cliapp.RunContext) error {
-	libraryID, folderID, sourceDir := ctx.Positional("library-id"), ctx.Positional("folder-id"), strings.TrimSpace(ctx.Positional("source-dir"))
-	if sourceDir == "" {
-		return fmt.Errorf("source-dir is required")
-	}
-	requestCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-	client, baseURL := cliapp.NewConnectHTTPClientWithTimeout(h.core, 0)
-	apiBase := strings.TrimRight(baseURL, "/")
-	folders, err := folderImportRequest[struct {
-		Folders []folderImportFolder `json:"folders"`
-	}](requestCtx, client, apiBase, http.MethodGet,
-		"/api/v1/library/libraries/"+url.PathEscape(libraryID)+"/folders", nil)
-	if err != nil {
-		return err
-	}
-	var settings *folderImportSettings
-	for index := range folders.Folders {
-		if folders.Folders[index].ID == folderID {
-			settings = &folders.Folders[index].Settings
-			break
-		}
-	}
-	if settings == nil {
-		return fmt.Errorf("source folder %q is not configured in collection %q", folderID, libraryID)
-	}
-	abs, err := filepath.Abs(sourceDir)
-	if err != nil {
-		return fmt.Errorf("resolve source directory: %w", err)
-	}
-	info, err := os.Lstat(abs)
-	if err != nil {
-		return recordFolderUnavailableError(requestCtx, client, apiBase, libraryID, folderID, fmt.Errorf("inspect source directory: %w", err))
-	}
-	if !info.IsDir() {
-		return fmt.Errorf("source-dir must name a directory, not a symlink or file")
-	}
-	root, err := os.OpenRoot(abs)
-	if err != nil {
-		return recordFolderUnavailableError(requestCtx, client, apiBase, libraryID, folderID, fmt.Errorf("open source directory: %w", err))
-	}
-	defer root.Close()
-	_, items, err := collectFolderImportManifest(requestCtx, root, *settings)
-	if err != nil {
-		return recordFolderUnavailableError(requestCtx, client, apiBase, libraryID, folderID, err)
-	}
-	run, err := submitFolderReconciliation(requestCtx, client, apiBase, libraryID, folderID, items)
-	if err != nil {
-		return err
-	}
-	return ctx.RenderMutation(cliapp.MutationReport{Result: []string{folderReconciliationSummary(run)}})
-}
-
-func folderUnavailableReasonCode(err error) string {
-	if os.IsPermission(err) {
-		return "permission_denied"
-	}
-	if os.IsNotExist(err) || errors.Is(err, syscall.ENODEV) || errors.Is(err, syscall.EIO) {
-		return "unavailable"
-	}
-	return ""
-}
-
-func recordFolderUnavailableError(ctx context.Context, client folderImportHTTPClient, baseURL, libraryID, folderID string, cause error) error {
-	reasonCode := folderUnavailableReasonCode(cause)
-	if reasonCode == "" || ctx.Err() != nil {
+func (f *folderTransfer) unavailable(ctx context.Context, cause error) error {
+	if ctx.Err() != nil {
 		return cause
 	}
-	endpoint := "/api/v1/library/libraries/" + url.PathEscape(libraryID) + "/folders/" + url.PathEscape(folderID) + "/reconciliations/unavailable"
-	run, err := folderImportRequest[folderReconciliationRun](ctx, client, baseURL, http.MethodPost, endpoint, map[string]string{"reason_code": reasonCode})
-	if err != nil {
-		return fmt.Errorf("%w; could not persist unavailable scan history: %v", cause, err)
+	var reason string
+	switch {
+	case errors.Is(cause, os.ErrPermission):
+		reason = "permission_denied"
+	case errors.Is(cause, os.ErrNotExist), errors.Is(cause, syscall.ENODEV), errors.Is(cause, syscall.EIO):
+		reason = "unavailable"
+	default:
+		return cause
 	}
-	return fmt.Errorf("%w; recorded unavailable folder outcome %s (%s)", cause, run.ID, reasonCode)
+	run, err := folderImportRequest[folderReconciliationRun](ctx, f.client, f.api, "POST", f.folderPath()+"/reconciliations/unavailable", map[string]string{"reason_code": reason})
+	if err != nil {
+		return fmt.Errorf("%w. Could not save scan history: %v", cause, err)
+	}
+	return fmt.Errorf("%w. Recorded unavailable folder outcome %s (%s)", cause, run.ID, reason)
 }
 
 func folderReconciliationSummary(run folderReconciliationRun) string {
@@ -377,95 +359,6 @@ func folderReconciliationSummary(run folderReconciliationRun) string {
 	}
 	return fmt.Sprintf("Folder reconciliation %s (%s): %d observed, %d added, %d changed, %d unchanged, %d excluded, %d unsupported, %d missing, %d move candidates",
 		run.ID, run.Status, run.ExpectedItemCount, run.AddedCount, run.ChangedCount, run.UnchangedCount, run.ExcludedCount, run.UnsupportedCount, run.MissingCount, run.MoveCandidateCount)
-}
-
-func (h *handlers) resumeFolderImportCategories(ctx context.Context, runContext cliapp.RunContext, client folderImportHTTPClient, apiBase, libraryID string, run folderImportRun) error {
-	runBase := folderImportRunBase(libraryID, run.ID)
-	items, err := listFolderImportCategoryRetryItems(ctx, client, apiBase, runBase)
-	if err != nil {
-		return err
-	}
-	if len(items) == 0 {
-		return runContext.RenderMutation(cliapp.MutationReport{Result: []string{fmt.Sprintf("Folder import %s is already complete; no category suggestions are pending", run.ID)}})
-	}
-	lease, err := folderImportRequest[folderImportLease](ctx, client, apiBase, http.MethodPost, runBase+"/category-lease", nil)
-	if err != nil {
-		return err
-	}
-	if lease.LeaseToken == "" {
-		return fmt.Errorf("photo library returned an empty category retry lease")
-	}
-	heartbeatCtx, stopHeartbeat := context.WithCancel(ctx)
-	leaseLost := make(chan error, 1)
-	go heartbeatFolderImport(heartbeatCtx, client, apiBase, runBase, lease.LeaseToken, leaseLost)
-	defer stopHeartbeat()
-	categoryFailures := 0
-	for _, item := range items {
-		if err := ctx.Err(); err != nil {
-			return fmt.Errorf("folder import category suggestions cancelled: %w", err)
-		}
-		select {
-		case err := <-leaseLost:
-			return fmt.Errorf("photo import lease was lost: %w", err)
-		default:
-		}
-		categoryErr := runFolderImportCategoryTask(ctx, client, apiBase, libraryID, runBase, lease.LeaseToken, item.RelativePath, item.AssetID)
-		select {
-		case leaseErr := <-leaseLost:
-			return fmt.Errorf("photo import lease was lost: %w", leaseErr)
-		default:
-		}
-		if categoryErr != nil {
-			checkpointFolderImportCategoryFailure(ctx, client, apiBase, runBase, lease.LeaseToken, item.RelativePath, categoryErr)
-			categoryFailures++
-		}
-	}
-	stopHeartbeat()
-	finishCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	_, _ = folderImportRequest[struct{}](finishCtx, client, apiBase, http.MethodPatch, runBase,
-		map[string]string{"lease_token": lease.LeaseToken, "status": "completed"})
-	result := fmt.Sprintf("Folder import %s category suggestion retry finished", run.ID)
-	if categoryFailures > 0 {
-		result += fmt.Sprintf("; %d category suggestion task(s) failed and are available for retry", categoryFailures)
-	}
-	return runContext.RenderMutation(cliapp.MutationReport{Result: []string{result}})
-}
-
-func listFolderImportCategoryRetryItems(ctx context.Context, client folderImportHTTPClient, baseURL, runBase string) ([]folderImportRunItem, error) {
-	cursor := ""
-	seen := make(map[string]struct{})
-	items := make([]folderImportRunItem, 0)
-	for {
-		values := url.Values{"limit": []string{"200"}}
-		if cursor != "" {
-			values.Set("cursor", cursor)
-		}
-		page, err := folderImportRequest[folderImportRunItemsPage](ctx, client, baseURL, http.MethodGet, runBase+"/items?"+values.Encode(), nil)
-		if err != nil {
-			return nil, fmt.Errorf("list folder import category retries: %w", err)
-		}
-		for _, item := range page.Items {
-			if _, exists := seen[item.RelativePath]; exists {
-				return nil, fmt.Errorf("photo library returned duplicate import item %q", item.RelativePath)
-			}
-			seen[item.RelativePath] = struct{}{}
-			if item.State != "pending" && item.State != "failed" && item.State != "imported" && item.State != "skipped" {
-				return nil, fmt.Errorf("import run path %q has unknown state %q", item.RelativePath, item.State)
-			}
-			if item.State == "imported" && item.AssetID != "" && (item.CategoryState == "pending" || item.CategoryState == "failed" || item.CategoryState == "running") {
-				items = append(items, item)
-			}
-		}
-		if page.NextCursor == "" {
-			break
-		}
-		if page.NextCursor == cursor {
-			return nil, fmt.Errorf("photo library returned a non-advancing import item cursor")
-		}
-		cursor = page.NextCursor
-	}
-	return items, nil
 }
 
 func (h *handlers) folderReconciliations(ctx cliapp.RunContext) error {

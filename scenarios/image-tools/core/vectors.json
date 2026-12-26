@@ -1,0 +1,2504 @@
+{
+ "changes": [
+  {
+   "name": "nothing changed",
+   "before": [
+    {
+     "tool": 1,
+     "conf": 10,
+     "maker": 0,
+     "uses": [],
+     "off": false,
+     "slow": false
+    },
+    {
+     "tool": 2,
+     "conf": 20,
+     "maker": 7,
+     "uses": [],
+     "off": false,
+     "slow": true
+    },
+    {
+     "tool": 3,
+     "conf": 30,
+     "maker": 7,
+     "uses": [],
+     "off": false,
+     "slow": true
+    },
+    {
+     "tool": 4,
+     "conf": 40,
+     "maker": 0,
+     "uses": [],
+     "off": false,
+     "slow": false
+    },
+    {
+     "tool": 5,
+     "conf": 50,
+     "maker": 7,
+     "uses": [
+      [
+       "blob",
+       90
+      ]
+     ],
+     "off": false,
+     "slow": true
+    }
+   ],
+   "after": [
+    {
+     "step": {
+      "tool": 1,
+      "conf": 10,
+      "maker": 0,
+      "uses": [],
+      "off": false,
+      "slow": false
+     },
+     "from": 0
+    },
+    {
+     "step": {
+      "tool": 2,
+      "conf": 20,
+      "maker": 7,
+      "uses": [],
+      "off": false,
+      "slow": true
+     },
+     "from": 1
+    },
+    {
+     "step": {
+      "tool": 3,
+      "conf": 30,
+      "maker": 7,
+      "uses": [],
+      "off": false,
+      "slow": true
+     },
+     "from": 2
+    },
+    {
+     "step": {
+      "tool": 4,
+      "conf": 40,
+      "maker": 0,
+      "uses": [],
+      "off": false,
+      "slow": false
+     },
+     "from": 3
+    },
+    {
+     "step": {
+      "tool": 5,
+      "conf": 50,
+      "maker": 7,
+      "uses": [
+       [
+        "blob",
+        90
+       ]
+      ],
+      "off": false,
+      "slow": true
+     },
+     "from": 4
+    }
+   ],
+   "states": [
+    "quick",
+    "good",
+    "good",
+    "quick",
+    "good"
+   ]
+  },
+  {
+   "name": "never made",
+   "before": [],
+   "after": [
+    {
+     "step": {
+      "tool": 1,
+      "conf": 10,
+      "maker": 0,
+      "uses": [],
+      "off": false,
+      "slow": false
+     },
+     "from": null
+    },
+    {
+     "step": {
+      "tool": 2,
+      "conf": 20,
+      "maker": 7,
+      "uses": [],
+      "off": false,
+      "slow": true
+     },
+     "from": null
+    }
+   ],
+   "states": [
+    "quick",
+    "waiting"
+   ]
+  },
+  {
+   "name": "a slider moved on the first step makes every slow step after it old",
+   "before": [
+    {
+     "tool": 1,
+     "conf": 10,
+     "maker": 0,
+     "uses": [],
+     "off": false,
+     "slow": false
+    },
+    {
+     "tool": 2,
+     "conf": 20,
+     "maker": 7,
+     "uses": [],
+     "off": false,
+     "slow": true
+    },
+    {
+     "tool": 3,
+     "conf": 30,
+     "maker": 7,
+     "uses": [],
+     "off": false,
+     "slow": true
+    },
+    {
+     "tool": 4,
+     "conf": 40,
+     "maker": 0,
+     "uses": [],
+     "off": false,
+     "slow": false
+    },
+    {
+     "tool": 5,
+     "conf": 50,
+     "maker": 7,
+     "uses": [
+      [
+       "blob",
+       90
+      ]
+     ],
+     "off": false,
+     "slow": true
+    }
+   ],
+   "after": [
+    {
+     "step": {
+      "tool": 1,
+      "conf": 11,
+      "maker": 0,
+      "uses": [],
+      "off": false,
+      "slow": false
+     },
+     "from": 0
+    },
+    {
+     "step": {
+      "tool": 2,
+      "conf": 20,
+      "maker": 7,
+      "uses": [],
+      "off": false,
+      "slow": true
+     },
+     "from": 1
+    },
+    {
+     "step": {
+      "tool": 3,
+      "conf": 30,
+      "maker": 7,
+      "uses": [],
+      "off": false,
+      "slow": true
+     },
+     "from": 2
+    },
+    {
+     "step": {
+      "tool": 4,
+      "conf": 40,
+      "maker": 0,
+      "uses": [],
+      "off": false,
+      "slow": false
+     },
+     "from": 3
+    },
+    {
+     "step": {
+      "tool": 5,
+      "conf": 50,
+      "maker": 7,
+      "uses": [
+       [
+        "blob",
+        90
+       ]
+      ],
+      "off": false,
+      "slow": true
+     },
+     "from": 4
+    }
+   ],
+   "states": [
+    "quick",
+    "old",
+    "old",
+    "quick",
+    "old"
+   ]
+  },
+  {
+   "name": "a slider moved on a later quick step leaves earlier results alone",
+   "before": [
+    {
+     "tool": 1,
+     "conf": 10,
+     "maker": 0,
+     "uses": [],
+     "off": false,
+     "slow": false
+    },
+    {
+     "tool": 2,
+     "conf": 20,
+     "maker": 7,
+     "uses": [],
+     "off": false,
+     "slow": true
+    },
+    {
+     "tool": 3,
+     "conf": 30,
+     "maker": 7,
+     "uses": [],
+     "off": false,
+     "slow": true
+    },
+    {
+     "tool": 4,
+     "conf": 40,
+     "maker": 0,
+     "uses": [],
+     "off": false,
+     "slow": false
+    },
+    {
+     "tool": 5,
+     "conf": 50,
+     "maker": 7,
+     "uses": [
+      [
+       "blob",
+       90
+      ]
+     ],
+     "off": false,
+     "slow": true
+    }
+   ],
+   "after": [
+    {
+     "step": {
+      "tool": 1,
+      "conf": 10,
+      "maker": 0,
+      "uses": [],
+      "off": false,
+      "slow": false
+     },
+     "from": 0
+    },
+    {
+     "step": {
+      "tool": 2,
+      "conf": 20,
+      "maker": 7,
+      "uses": [],
+      "off": false,
+      "slow": true
+     },
+     "from": 1
+    },
+    {
+     "step": {
+      "tool": 3,
+      "conf": 30,
+      "maker": 7,
+      "uses": [],
+      "off": false,
+      "slow": true
+     },
+     "from": 2
+    },
+    {
+     "step": {
+      "tool": 4,
+      "conf": 41,
+      "maker": 0,
+      "uses": [],
+      "off": false,
+      "slow": false
+     },
+     "from": 3
+    },
+    {
+     "step": {
+      "tool": 5,
+      "conf": 50,
+      "maker": 7,
+      "uses": [
+       [
+        "blob",
+        90
+       ]
+      ],
+      "off": false,
+      "slow": true
+     },
+     "from": 4
+    }
+   ],
+   "states": [
+    "quick",
+    "good",
+    "good",
+    "quick",
+    "old"
+   ]
+  },
+  {
+   "name": "the last step changed",
+   "before": [
+    {
+     "tool": 1,
+     "conf": 10,
+     "maker": 0,
+     "uses": [],
+     "off": false,
+     "slow": false
+    },
+    {
+     "tool": 2,
+     "conf": 20,
+     "maker": 7,
+     "uses": [],
+     "off": false,
+     "slow": true
+    },
+    {
+     "tool": 3,
+     "conf": 30,
+     "maker": 7,
+     "uses": [],
+     "off": false,
+     "slow": true
+    },
+    {
+     "tool": 4,
+     "conf": 40,
+     "maker": 0,
+     "uses": [],
+     "off": false,
+     "slow": false
+    },
+    {
+     "tool": 5,
+     "conf": 50,
+     "maker": 7,
+     "uses": [
+      [
+       "blob",
+       90
+      ]
+     ],
+     "off": false,
+     "slow": true
+    }
+   ],
+   "after": [
+    {
+     "step": {
+      "tool": 1,
+      "conf": 10,
+      "maker": 0,
+      "uses": [],
+      "off": false,
+      "slow": false
+     },
+     "from": 0
+    },
+    {
+     "step": {
+      "tool": 2,
+      "conf": 20,
+      "maker": 7,
+      "uses": [],
+      "off": false,
+      "slow": true
+     },
+     "from": 1
+    },
+    {
+     "step": {
+      "tool": 3,
+      "conf": 30,
+      "maker": 7,
+      "uses": [],
+      "off": false,
+      "slow": true
+     },
+     "from": 2
+    },
+    {
+     "step": {
+      "tool": 4,
+      "conf": 40,
+      "maker": 0,
+      "uses": [],
+      "off": false,
+      "slow": false
+     },
+     "from": 3
+    },
+    {
+     "step": {
+      "tool": 5,
+      "conf": 51,
+      "maker": 7,
+      "uses": [
+       [
+        "blob",
+        90
+       ]
+      ],
+      "off": false,
+      "slow": true
+     },
+     "from": 4
+    }
+   ],
+   "states": [
+    "quick",
+    "good",
+    "good",
+    "quick",
+    "old"
+   ]
+  },
+  {
+   "name": "a step turned off",
+   "before": [
+    {
+     "tool": 1,
+     "conf": 10,
+     "maker": 0,
+     "uses": [],
+     "off": false,
+     "slow": false
+    },
+    {
+     "tool": 2,
+     "conf": 20,
+     "maker": 7,
+     "uses": [],
+     "off": false,
+     "slow": true
+    },
+    {
+     "tool": 3,
+     "conf": 30,
+     "maker": 7,
+     "uses": [],
+     "off": false,
+     "slow": true
+    },
+    {
+     "tool": 4,
+     "conf": 40,
+     "maker": 0,
+     "uses": [],
+     "off": false,
+     "slow": false
+    },
+    {
+     "tool": 5,
+     "conf": 50,
+     "maker": 7,
+     "uses": [
+      [
+       "blob",
+       90
+      ]
+     ],
+     "off": false,
+     "slow": true
+    }
+   ],
+   "after": [
+    {
+     "step": {
+      "tool": 1,
+      "conf": 10,
+      "maker": 0,
+      "uses": [],
+      "off": false,
+      "slow": false
+     },
+     "from": 0
+    },
+    {
+     "step": {
+      "tool": 2,
+      "conf": 20,
+      "maker": 7,
+      "uses": [],
+      "off": true,
+      "slow": true
+     },
+     "from": 1
+    },
+    {
+     "step": {
+      "tool": 3,
+      "conf": 30,
+      "maker": 7,
+      "uses": [],
+      "off": false,
+      "slow": true
+     },
+     "from": 2
+    },
+    {
+     "step": {
+      "tool": 4,
+      "conf": 40,
+      "maker": 0,
+      "uses": [],
+      "off": false,
+      "slow": false
+     },
+     "from": 3
+    },
+    {
+     "step": {
+      "tool": 5,
+      "conf": 50,
+      "maker": 7,
+      "uses": [
+       [
+        "blob",
+        90
+       ]
+      ],
+      "off": false,
+      "slow": true
+     },
+     "from": 4
+    }
+   ],
+   "states": [
+    "quick",
+    "off",
+    "old",
+    "quick",
+    "old"
+   ]
+  },
+  {
+   "name": "the last step turned off costs nothing",
+   "before": [
+    {
+     "tool": 1,
+     "conf": 10,
+     "maker": 0,
+     "uses": [],
+     "off": false,
+     "slow": false
+    },
+    {
+     "tool": 2,
+     "conf": 20,
+     "maker": 7,
+     "uses": [],
+     "off": false,
+     "slow": true
+    },
+    {
+     "tool": 3,
+     "conf": 30,
+     "maker": 7,
+     "uses": [],
+     "off": false,
+     "slow": true
+    },
+    {
+     "tool": 4,
+     "conf": 40,
+     "maker": 0,
+     "uses": [],
+     "off": false,
+     "slow": false
+    },
+    {
+     "tool": 5,
+     "conf": 50,
+     "maker": 7,
+     "uses": [
+      [
+       "blob",
+       90
+      ]
+     ],
+     "off": false,
+     "slow": true
+    }
+   ],
+   "after": [
+    {
+     "step": {
+      "tool": 1,
+      "conf": 10,
+      "maker": 0,
+      "uses": [],
+      "off": false,
+      "slow": false
+     },
+     "from": 0
+    },
+    {
+     "step": {
+      "tool": 2,
+      "conf": 20,
+      "maker": 7,
+      "uses": [],
+      "off": false,
+      "slow": true
+     },
+     "from": 1
+    },
+    {
+     "step": {
+      "tool": 3,
+      "conf": 30,
+      "maker": 7,
+      "uses": [],
+      "off": false,
+      "slow": true
+     },
+     "from": 2
+    },
+    {
+     "step": {
+      "tool": 4,
+      "conf": 40,
+      "maker": 0,
+      "uses": [],
+      "off": false,
+      "slow": false
+     },
+     "from": 3
+    },
+    {
+     "step": {
+      "tool": 5,
+      "conf": 50,
+      "maker": 7,
+      "uses": [
+       [
+        "blob",
+        90
+       ]
+      ],
+      "off": true,
+      "slow": true
+     },
+     "from": 4
+    }
+   ],
+   "states": [
+    "quick",
+    "good",
+    "good",
+    "quick",
+    "off"
+   ]
+  },
+  {
+   "name": "a new step slipped in at the end",
+   "before": [
+    {
+     "tool": 1,
+     "conf": 10,
+     "maker": 0,
+     "uses": [],
+     "off": false,
+     "slow": false
+    },
+    {
+     "tool": 2,
+     "conf": 20,
+     "maker": 7,
+     "uses": [],
+     "off": false,
+     "slow": true
+    },
+    {
+     "tool": 3,
+     "conf": 30,
+     "maker": 7,
+     "uses": [],
+     "off": false,
+     "slow": true
+    },
+    {
+     "tool": 4,
+     "conf": 40,
+     "maker": 0,
+     "uses": [],
+     "off": false,
+     "slow": false
+    },
+    {
+     "tool": 5,
+     "conf": 50,
+     "maker": 7,
+     "uses": [
+      [
+       "blob",
+       90
+      ]
+     ],
+     "off": false,
+     "slow": true
+    }
+   ],
+   "after": [
+    {
+     "step": {
+      "tool": 1,
+      "conf": 10,
+      "maker": 0,
+      "uses": [],
+      "off": false,
+      "slow": false
+     },
+     "from": 0
+    },
+    {
+     "step": {
+      "tool": 2,
+      "conf": 20,
+      "maker": 7,
+      "uses": [],
+      "off": false,
+      "slow": true
+     },
+     "from": 1
+    },
+    {
+     "step": {
+      "tool": 3,
+      "conf": 30,
+      "maker": 7,
+      "uses": [],
+      "off": false,
+      "slow": true
+     },
+     "from": 2
+    },
+    {
+     "step": {
+      "tool": 4,
+      "conf": 40,
+      "maker": 0,
+      "uses": [],
+      "off": false,
+      "slow": false
+     },
+     "from": 3
+    },
+    {
+     "step": {
+      "tool": 5,
+      "conf": 50,
+      "maker": 7,
+      "uses": [
+       [
+        "blob",
+        90
+       ]
+      ],
+      "off": false,
+      "slow": true
+     },
+     "from": 4
+    },
+    {
+     "step": {
+      "tool": 3,
+      "conf": 30,
+      "maker": 7,
+      "uses": [],
+      "off": false,
+      "slow": true
+     },
+     "from": null
+    }
+   ],
+   "states": [
+    "quick",
+    "good",
+    "good",
+    "quick",
+    "good",
+    "waiting"
+   ]
+  },
+  {
+   "name": "a new quick step slipped in first",
+   "before": [
+    {
+     "tool": 1,
+     "conf": 10,
+     "maker": 0,
+     "uses": [],
+     "off": false,
+     "slow": false
+    },
+    {
+     "tool": 2,
+     "conf": 20,
+     "maker": 7,
+     "uses": [],
+     "off": false,
+     "slow": true
+    },
+    {
+     "tool": 3,
+     "conf": 30,
+     "maker": 7,
+     "uses": [],
+     "off": false,
+     "slow": true
+    },
+    {
+     "tool": 4,
+     "conf": 40,
+     "maker": 0,
+     "uses": [],
+     "off": false,
+     "slow": false
+    },
+    {
+     "tool": 5,
+     "conf": 50,
+     "maker": 7,
+     "uses": [
+      [
+       "blob",
+       90
+      ]
+     ],
+     "off": false,
+     "slow": true
+    }
+   ],
+   "after": [
+    {
+     "step": {
+      "tool": 4,
+      "conf": 40,
+      "maker": 0,
+      "uses": [],
+      "off": false,
+      "slow": false
+     },
+     "from": null
+    },
+    {
+     "step": {
+      "tool": 1,
+      "conf": 10,
+      "maker": 0,
+      "uses": [],
+      "off": false,
+      "slow": false
+     },
+     "from": 0
+    },
+    {
+     "step": {
+      "tool": 2,
+      "conf": 20,
+      "maker": 7,
+      "uses": [],
+      "off": false,
+      "slow": true
+     },
+     "from": 1
+    },
+    {
+     "step": {
+      "tool": 3,
+      "conf": 30,
+      "maker": 7,
+      "uses": [],
+      "off": false,
+      "slow": true
+     },
+     "from": 2
+    },
+    {
+     "step": {
+      "tool": 4,
+      "conf": 40,
+      "maker": 0,
+      "uses": [],
+      "off": false,
+      "slow": false
+     },
+     "from": 3
+    },
+    {
+     "step": {
+      "tool": 5,
+      "conf": 50,
+      "maker": 7,
+      "uses": [
+       [
+        "blob",
+        90
+       ]
+      ],
+      "off": false,
+      "slow": true
+     },
+     "from": 4
+    }
+   ],
+   "states": [
+    "quick",
+    "quick",
+    "old",
+    "old",
+    "quick",
+    "old"
+   ]
+  },
+  {
+   "name": "a step taken out of the middle",
+   "before": [
+    {
+     "tool": 1,
+     "conf": 10,
+     "maker": 0,
+     "uses": [],
+     "off": false,
+     "slow": false
+    },
+    {
+     "tool": 2,
+     "conf": 20,
+     "maker": 7,
+     "uses": [],
+     "off": false,
+     "slow": true
+    },
+    {
+     "tool": 3,
+     "conf": 30,
+     "maker": 7,
+     "uses": [],
+     "off": false,
+     "slow": true
+    },
+    {
+     "tool": 4,
+     "conf": 40,
+     "maker": 0,
+     "uses": [],
+     "off": false,
+     "slow": false
+    },
+    {
+     "tool": 5,
+     "conf": 50,
+     "maker": 7,
+     "uses": [
+      [
+       "blob",
+       90
+      ]
+     ],
+     "off": false,
+     "slow": true
+    }
+   ],
+   "after": [
+    {
+     "step": {
+      "tool": 1,
+      "conf": 10,
+      "maker": 0,
+      "uses": [],
+      "off": false,
+      "slow": false
+     },
+     "from": 0
+    },
+    {
+     "step": {
+      "tool": 2,
+      "conf": 20,
+      "maker": 7,
+      "uses": [],
+      "off": false,
+      "slow": true
+     },
+     "from": 1
+    },
+    {
+     "step": {
+      "tool": 4,
+      "conf": 40,
+      "maker": 0,
+      "uses": [],
+      "off": false,
+      "slow": false
+     },
+     "from": 3
+    },
+    {
+     "step": {
+      "tool": 5,
+      "conf": 50,
+      "maker": 7,
+      "uses": [
+       [
+        "blob",
+        90
+       ]
+      ],
+      "off": false,
+      "slow": true
+     },
+     "from": 4
+    }
+   ],
+   "states": [
+    "quick",
+    "good",
+    "quick",
+    "old"
+   ]
+  },
+  {
+   "name": "two steps swapped",
+   "before": [
+    {
+     "tool": 1,
+     "conf": 10,
+     "maker": 0,
+     "uses": [],
+     "off": false,
+     "slow": false
+    },
+    {
+     "tool": 2,
+     "conf": 20,
+     "maker": 7,
+     "uses": [],
+     "off": false,
+     "slow": true
+    },
+    {
+     "tool": 3,
+     "conf": 30,
+     "maker": 7,
+     "uses": [],
+     "off": false,
+     "slow": true
+    },
+    {
+     "tool": 4,
+     "conf": 40,
+     "maker": 0,
+     "uses": [],
+     "off": false,
+     "slow": false
+    },
+    {
+     "tool": 5,
+     "conf": 50,
+     "maker": 7,
+     "uses": [
+      [
+       "blob",
+       90
+      ]
+     ],
+     "off": false,
+     "slow": true
+    }
+   ],
+   "after": [
+    {
+     "step": {
+      "tool": 1,
+      "conf": 10,
+      "maker": 0,
+      "uses": [],
+      "off": false,
+      "slow": false
+     },
+     "from": 0
+    },
+    {
+     "step": {
+      "tool": 3,
+      "conf": 30,
+      "maker": 7,
+      "uses": [],
+      "off": false,
+      "slow": true
+     },
+     "from": 2
+    },
+    {
+     "step": {
+      "tool": 2,
+      "conf": 20,
+      "maker": 7,
+      "uses": [],
+      "off": false,
+      "slow": true
+     },
+     "from": 1
+    },
+    {
+     "step": {
+      "tool": 4,
+      "conf": 40,
+      "maker": 0,
+      "uses": [],
+      "off": false,
+      "slow": false
+     },
+     "from": 3
+    },
+    {
+     "step": {
+      "tool": 5,
+      "conf": 50,
+      "maker": 7,
+      "uses": [
+       [
+        "blob",
+        90
+       ]
+      ],
+      "off": false,
+      "slow": true
+     },
+     "from": 4
+    }
+   ],
+   "states": [
+    "quick",
+    "old",
+    "old",
+    "quick",
+    "old"
+   ]
+  },
+  {
+   "name": "another model chosen",
+   "before": [
+    {
+     "tool": 1,
+     "conf": 10,
+     "maker": 0,
+     "uses": [],
+     "off": false,
+     "slow": false
+    },
+    {
+     "tool": 2,
+     "conf": 20,
+     "maker": 7,
+     "uses": [],
+     "off": false,
+     "slow": true
+    },
+    {
+     "tool": 3,
+     "conf": 30,
+     "maker": 7,
+     "uses": [],
+     "off": false,
+     "slow": true
+    },
+    {
+     "tool": 4,
+     "conf": 40,
+     "maker": 0,
+     "uses": [],
+     "off": false,
+     "slow": false
+    },
+    {
+     "tool": 5,
+     "conf": 50,
+     "maker": 7,
+     "uses": [
+      [
+       "blob",
+       90
+      ]
+     ],
+     "off": false,
+     "slow": true
+    }
+   ],
+   "after": [
+    {
+     "step": {
+      "tool": 1,
+      "conf": 10,
+      "maker": 0,
+      "uses": [],
+      "off": false,
+      "slow": false
+     },
+     "from": 0
+    },
+    {
+     "step": {
+      "tool": 2,
+      "conf": 20,
+      "maker": 8,
+      "uses": [],
+      "off": false,
+      "slow": true
+     },
+     "from": 1
+    },
+    {
+     "step": {
+      "tool": 3,
+      "conf": 30,
+      "maker": 7,
+      "uses": [],
+      "off": false,
+      "slow": true
+     },
+     "from": 2
+    },
+    {
+     "step": {
+      "tool": 4,
+      "conf": 40,
+      "maker": 0,
+      "uses": [],
+      "off": false,
+      "slow": false
+     },
+     "from": 3
+    },
+    {
+     "step": {
+      "tool": 5,
+      "conf": 50,
+      "maker": 7,
+      "uses": [
+       [
+        "blob",
+        90
+       ]
+      ],
+      "off": false,
+      "slow": true
+     },
+     "from": 4
+    }
+   ],
+   "states": [
+    "quick",
+    "old",
+    "old",
+    "quick",
+    "old"
+   ]
+  },
+  {
+   "name": "what was brought in changed",
+   "before": [
+    {
+     "tool": 1,
+     "conf": 10,
+     "maker": 0,
+     "uses": [],
+     "off": false,
+     "slow": false
+    },
+    {
+     "tool": 2,
+     "conf": 20,
+     "maker": 7,
+     "uses": [],
+     "off": false,
+     "slow": true
+    },
+    {
+     "tool": 3,
+     "conf": 30,
+     "maker": 7,
+     "uses": [],
+     "off": false,
+     "slow": true
+    },
+    {
+     "tool": 4,
+     "conf": 40,
+     "maker": 0,
+     "uses": [],
+     "off": false,
+     "slow": false
+    },
+    {
+     "tool": 5,
+     "conf": 50,
+     "maker": 7,
+     "uses": [
+      [
+       "blob",
+       90
+      ]
+     ],
+     "off": false,
+     "slow": true
+    }
+   ],
+   "after": [
+    {
+     "step": {
+      "tool": 1,
+      "conf": 10,
+      "maker": 0,
+      "uses": [],
+      "off": false,
+      "slow": false
+     },
+     "from": 0
+    },
+    {
+     "step": {
+      "tool": 2,
+      "conf": 20,
+      "maker": 7,
+      "uses": [],
+      "off": false,
+      "slow": true
+     },
+     "from": 1
+    },
+    {
+     "step": {
+      "tool": 3,
+      "conf": 30,
+      "maker": 7,
+      "uses": [],
+      "off": false,
+      "slow": true
+     },
+     "from": 2
+    },
+    {
+     "step": {
+      "tool": 4,
+      "conf": 40,
+      "maker": 0,
+      "uses": [],
+      "off": false,
+      "slow": false
+     },
+     "from": 3
+    },
+    {
+     "step": {
+      "tool": 5,
+      "conf": 50,
+      "maker": 7,
+      "uses": [
+       [
+        "blob",
+        91
+       ]
+      ],
+      "off": false,
+      "slow": true
+     },
+     "from": 4
+    }
+   ],
+   "states": [
+    "quick",
+    "good",
+    "good",
+    "quick",
+    "old"
+   ]
+  },
+  {
+   "name": "a later step uses an earlier step's result",
+   "before": [
+    {
+     "tool": 1,
+     "conf": 10,
+     "maker": 0,
+     "uses": [],
+     "off": false,
+     "slow": false
+    },
+    {
+     "tool": 2,
+     "conf": 20,
+     "maker": 7,
+     "uses": [],
+     "off": false,
+     "slow": true
+    },
+    {
+     "tool": 4,
+     "conf": 40,
+     "maker": 0,
+     "uses": [],
+     "off": false,
+     "slow": false
+    },
+    {
+     "tool": 6,
+     "conf": 60,
+     "maker": 7,
+     "uses": [
+      [
+       "step",
+       1
+      ]
+     ],
+     "off": false,
+     "slow": true
+    }
+   ],
+   "after": [
+    {
+     "step": {
+      "tool": 1,
+      "conf": 10,
+      "maker": 0,
+      "uses": [],
+      "off": false,
+      "slow": false
+     },
+     "from": 0
+    },
+    {
+     "step": {
+      "tool": 2,
+      "conf": 21,
+      "maker": 7,
+      "uses": [],
+      "off": false,
+      "slow": true
+     },
+     "from": 1
+    },
+    {
+     "step": {
+      "tool": 4,
+      "conf": 40,
+      "maker": 0,
+      "uses": [],
+      "off": false,
+      "slow": false
+     },
+     "from": 2
+    },
+    {
+     "step": {
+      "tool": 6,
+      "conf": 60,
+      "maker": 7,
+      "uses": [
+       [
+        "step",
+        1
+       ]
+      ],
+      "off": false,
+      "slow": true
+     },
+     "from": 3
+    }
+   ],
+   "states": [
+    "quick",
+    "old",
+    "quick",
+    "old"
+   ]
+  }
+ ],
+ "makers": [
+  {
+   "name": "the best record wins",
+   "ask": {
+    "brings": [
+     1
+    ],
+    "private": false,
+    "allowed": false,
+    "limit": 0
+   },
+   "makers": [
+    {
+     "id": 1,
+     "can": [
+      1,
+      2
+     ],
+     "here": true,
+     "room": true,
+     "online": false,
+     "cents": 0,
+     "wins": 3,
+     "tries": 10
+    },
+    {
+     "id": 2,
+     "can": [
+      1
+     ],
+     "here": true,
+     "room": true,
+     "online": false,
+     "cents": 0,
+     "wins": 9,
+     "tries": 10
+    },
+    {
+     "id": 3,
+     "can": [
+      1,
+      2,
+      3
+     ],
+     "here": true,
+     "room": true,
+     "online": false,
+     "cents": 0,
+     "wins": 0,
+     "tries": 0
+    },
+    {
+     "id": 4,
+     "can": [
+      1,
+      2,
+      3
+     ],
+     "here": false,
+     "room": true,
+     "online": false,
+     "cents": 0,
+     "wins": 10,
+     "tries": 10
+    },
+    {
+     "id": 5,
+     "can": [
+      1,
+      2,
+      3
+     ],
+     "here": true,
+     "room": false,
+     "online": false,
+     "cents": 0,
+     "wins": 5,
+     "tries": 6
+    },
+    {
+     "id": 6,
+     "can": [
+      1,
+      2,
+      3
+     ],
+     "here": true,
+     "room": true,
+     "online": true,
+     "cents": 4,
+     "wins": 9,
+     "tries": 9
+    }
+   ],
+   "why": [
+    "ok",
+    "ok",
+    "ok",
+    "getIt",
+    "tooBig",
+    "notAllowed"
+   ],
+   "chosen": 2
+  },
+  {
+   "name": "what you brought rules some out",
+   "ask": {
+    "brings": [
+     2
+    ],
+    "private": false,
+    "allowed": false,
+    "limit": 0
+   },
+   "makers": [
+    {
+     "id": 1,
+     "can": [
+      1,
+      2
+     ],
+     "here": true,
+     "room": true,
+     "online": false,
+     "cents": 0,
+     "wins": 3,
+     "tries": 10
+    },
+    {
+     "id": 2,
+     "can": [
+      1
+     ],
+     "here": true,
+     "room": true,
+     "online": false,
+     "cents": 0,
+     "wins": 9,
+     "tries": 10
+    },
+    {
+     "id": 3,
+     "can": [
+      1,
+      2,
+      3
+     ],
+     "here": true,
+     "room": true,
+     "online": false,
+     "cents": 0,
+     "wins": 0,
+     "tries": 0
+    },
+    {
+     "id": 4,
+     "can": [
+      1,
+      2,
+      3
+     ],
+     "here": false,
+     "room": true,
+     "online": false,
+     "cents": 0,
+     "wins": 10,
+     "tries": 10
+    },
+    {
+     "id": 5,
+     "can": [
+      1,
+      2,
+      3
+     ],
+     "here": true,
+     "room": false,
+     "online": false,
+     "cents": 0,
+     "wins": 5,
+     "tries": 6
+    },
+    {
+     "id": 6,
+     "can": [
+      1,
+      2,
+      3
+     ],
+     "here": true,
+     "room": true,
+     "online": true,
+     "cents": 4,
+     "wins": 9,
+     "tries": 9
+    }
+   ],
+   "why": [
+    "ok",
+    "clash",
+    "ok",
+    "getIt",
+    "tooBig",
+    "notAllowed"
+   ],
+   "chosen": 3
+  },
+  {
+   "name": "only one here can use it",
+   "ask": {
+    "brings": [
+     3
+    ],
+    "private": false,
+    "allowed": false,
+    "limit": 0
+   },
+   "makers": [
+    {
+     "id": 1,
+     "can": [
+      1,
+      2
+     ],
+     "here": true,
+     "room": true,
+     "online": false,
+     "cents": 0,
+     "wins": 3,
+     "tries": 10
+    },
+    {
+     "id": 2,
+     "can": [
+      1
+     ],
+     "here": true,
+     "room": true,
+     "online": false,
+     "cents": 0,
+     "wins": 9,
+     "tries": 10
+    },
+    {
+     "id": 3,
+     "can": [
+      1,
+      2,
+      3
+     ],
+     "here": true,
+     "room": true,
+     "online": false,
+     "cents": 0,
+     "wins": 0,
+     "tries": 0
+    },
+    {
+     "id": 4,
+     "can": [
+      1,
+      2,
+      3
+     ],
+     "here": false,
+     "room": true,
+     "online": false,
+     "cents": 0,
+     "wins": 10,
+     "tries": 10
+    },
+    {
+     "id": 5,
+     "can": [
+      1,
+      2,
+      3
+     ],
+     "here": true,
+     "room": false,
+     "online": false,
+     "cents": 0,
+     "wins": 5,
+     "tries": 6
+    },
+    {
+     "id": 6,
+     "can": [
+      1,
+      2,
+      3
+     ],
+     "here": true,
+     "room": true,
+     "online": true,
+     "cents": 4,
+     "wins": 9,
+     "tries": 9
+    }
+   ],
+   "why": [
+    "clash",
+    "clash",
+    "ok",
+    "getIt",
+    "tooBig",
+    "notAllowed"
+   ],
+   "chosen": 3
+  },
+  {
+   "name": "online, switched on and paid for",
+   "ask": {
+    "brings": [
+     3
+    ],
+    "private": false,
+    "allowed": true,
+    "limit": 10
+   },
+   "makers": [
+    {
+     "id": 1,
+     "can": [
+      1,
+      2
+     ],
+     "here": true,
+     "room": true,
+     "online": false,
+     "cents": 0,
+     "wins": 3,
+     "tries": 10
+    },
+    {
+     "id": 2,
+     "can": [
+      1
+     ],
+     "here": true,
+     "room": true,
+     "online": false,
+     "cents": 0,
+     "wins": 9,
+     "tries": 10
+    },
+    {
+     "id": 3,
+     "can": [
+      1,
+      2,
+      3
+     ],
+     "here": true,
+     "room": true,
+     "online": false,
+     "cents": 0,
+     "wins": 0,
+     "tries": 0
+    },
+    {
+     "id": 4,
+     "can": [
+      1,
+      2,
+      3
+     ],
+     "here": false,
+     "room": true,
+     "online": false,
+     "cents": 0,
+     "wins": 10,
+     "tries": 10
+    },
+    {
+     "id": 5,
+     "can": [
+      1,
+      2,
+      3
+     ],
+     "here": true,
+     "room": false,
+     "online": false,
+     "cents": 0,
+     "wins": 5,
+     "tries": 6
+    },
+    {
+     "id": 6,
+     "can": [
+      1,
+      2,
+      3
+     ],
+     "here": true,
+     "room": true,
+     "online": true,
+     "cents": 4,
+     "wins": 9,
+     "tries": 9
+    }
+   ],
+   "why": [
+    "clash",
+    "clash",
+    "ok",
+    "getIt",
+    "tooBig",
+    "ok"
+   ],
+   "chosen": 6
+  },
+  {
+   "name": "online, but over the limit",
+   "ask": {
+    "brings": [
+     3
+    ],
+    "private": false,
+    "allowed": true,
+    "limit": 2
+   },
+   "makers": [
+    {
+     "id": 1,
+     "can": [
+      1,
+      2
+     ],
+     "here": true,
+     "room": true,
+     "online": false,
+     "cents": 0,
+     "wins": 3,
+     "tries": 10
+    },
+    {
+     "id": 2,
+     "can": [
+      1
+     ],
+     "here": true,
+     "room": true,
+     "online": false,
+     "cents": 0,
+     "wins": 9,
+     "tries": 10
+    },
+    {
+     "id": 3,
+     "can": [
+      1,
+      2,
+      3
+     ],
+     "here": true,
+     "room": true,
+     "online": false,
+     "cents": 0,
+     "wins": 0,
+     "tries": 0
+    },
+    {
+     "id": 4,
+     "can": [
+      1,
+      2,
+      3
+     ],
+     "here": false,
+     "room": true,
+     "online": false,
+     "cents": 0,
+     "wins": 10,
+     "tries": 10
+    },
+    {
+     "id": 5,
+     "can": [
+      1,
+      2,
+      3
+     ],
+     "here": true,
+     "room": false,
+     "online": false,
+     "cents": 0,
+     "wins": 5,
+     "tries": 6
+    },
+    {
+     "id": 6,
+     "can": [
+      1,
+      2,
+      3
+     ],
+     "here": true,
+     "room": true,
+     "online": true,
+     "cents": 4,
+     "wins": 9,
+     "tries": 9
+    }
+   ],
+   "why": [
+    "clash",
+    "clash",
+    "ok",
+    "getIt",
+    "tooBig",
+    "askFirst"
+   ],
+   "chosen": 3
+  },
+  {
+   "name": "private stays home whatever is switched on",
+   "ask": {
+    "brings": [
+     3
+    ],
+    "private": true,
+    "allowed": true,
+    "limit": 100
+   },
+   "makers": [
+    {
+     "id": 1,
+     "can": [
+      1,
+      2
+     ],
+     "here": true,
+     "room": true,
+     "online": false,
+     "cents": 0,
+     "wins": 3,
+     "tries": 10
+    },
+    {
+     "id": 2,
+     "can": [
+      1
+     ],
+     "here": true,
+     "room": true,
+     "online": false,
+     "cents": 0,
+     "wins": 9,
+     "tries": 10
+    },
+    {
+     "id": 3,
+     "can": [
+      1,
+      2,
+      3
+     ],
+     "here": true,
+     "room": true,
+     "online": false,
+     "cents": 0,
+     "wins": 0,
+     "tries": 0
+    },
+    {
+     "id": 4,
+     "can": [
+      1,
+      2,
+      3
+     ],
+     "here": false,
+     "room": true,
+     "online": false,
+     "cents": 0,
+     "wins": 10,
+     "tries": 10
+    },
+    {
+     "id": 5,
+     "can": [
+      1,
+      2,
+      3
+     ],
+     "here": true,
+     "room": false,
+     "online": false,
+     "cents": 0,
+     "wins": 5,
+     "tries": 6
+    },
+    {
+     "id": 6,
+     "can": [
+      1,
+      2,
+      3
+     ],
+     "here": true,
+     "room": true,
+     "online": true,
+     "cents": 4,
+     "wins": 9,
+     "tries": 9
+    }
+   ],
+   "why": [
+    "clash",
+    "clash",
+    "ok",
+    "getIt",
+    "tooBig",
+    "staysHome"
+   ],
+   "chosen": 3
+  },
+  {
+   "name": "nothing can use it",
+   "ask": {
+    "brings": [
+     9
+    ],
+    "private": false,
+    "allowed": true,
+    "limit": 100
+   },
+   "makers": [
+    {
+     "id": 1,
+     "can": [
+      1,
+      2
+     ],
+     "here": true,
+     "room": true,
+     "online": false,
+     "cents": 0,
+     "wins": 3,
+     "tries": 10
+    },
+    {
+     "id": 2,
+     "can": [
+      1
+     ],
+     "here": true,
+     "room": true,
+     "online": false,
+     "cents": 0,
+     "wins": 9,
+     "tries": 10
+    },
+    {
+     "id": 3,
+     "can": [
+      1,
+      2,
+      3
+     ],
+     "here": true,
+     "room": true,
+     "online": false,
+     "cents": 0,
+     "wins": 0,
+     "tries": 0
+    },
+    {
+     "id": 4,
+     "can": [
+      1,
+      2,
+      3
+     ],
+     "here": false,
+     "room": true,
+     "online": false,
+     "cents": 0,
+     "wins": 10,
+     "tries": 10
+    },
+    {
+     "id": 5,
+     "can": [
+      1,
+      2,
+      3
+     ],
+     "here": true,
+     "room": false,
+     "online": false,
+     "cents": 0,
+     "wins": 5,
+     "tries": 6
+    },
+    {
+     "id": 6,
+     "can": [
+      1,
+      2,
+      3
+     ],
+     "here": true,
+     "room": true,
+     "online": true,
+     "cents": 4,
+     "wins": 9,
+     "tries": 9
+    }
+   ],
+   "why": [
+    "clash",
+    "clash",
+    "clash",
+    "clash",
+    "clash",
+    "clash"
+   ],
+   "chosen": null
+  },
+  {
+   "name": "one lucky pick is not a record",
+   "ask": {
+    "brings": [
+     1
+    ],
+    "private": false,
+    "allowed": false,
+    "limit": 0
+   },
+   "makers": [
+    {
+     "id": 1,
+     "can": [
+      1
+     ],
+     "here": true,
+     "room": true,
+     "online": false,
+     "cents": 0,
+     "wins": 1,
+     "tries": 1
+    },
+    {
+     "id": 2,
+     "can": [
+      1
+     ],
+     "here": true,
+     "room": true,
+     "online": false,
+     "cents": 0,
+     "wins": 40,
+     "tries": 50
+    }
+   ],
+   "why": [
+    "ok",
+    "ok"
+   ],
+   "chosen": 2
+  }
+ ],
+ "sweeps": [
+  {
+   "need": 0,
+   "results": [
+    {
+     "id": 1,
+     "size": 40,
+     "picked": false,
+     "kept": false
+    },
+    {
+     "id": 2,
+     "size": 40,
+     "picked": true,
+     "kept": false
+    },
+    {
+     "id": 3,
+     "size": 40,
+     "picked": false,
+     "kept": true
+    },
+    {
+     "id": 4,
+     "size": 40,
+     "picked": false,
+     "kept": false
+    },
+    {
+     "id": 5,
+     "size": 40,
+     "picked": false,
+     "kept": false
+    }
+   ],
+   "left": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  {
+   "need": 30,
+   "results": [
+    {
+     "id": 1,
+     "size": 40,
+     "picked": false,
+     "kept": false
+    },
+    {
+     "id": 2,
+     "size": 40,
+     "picked": true,
+     "kept": false
+    },
+    {
+     "id": 3,
+     "size": 40,
+     "picked": false,
+     "kept": true
+    },
+    {
+     "id": 4,
+     "size": 40,
+     "picked": false,
+     "kept": false
+    },
+    {
+     "id": 5,
+     "size": 40,
+     "picked": false,
+     "kept": false
+    }
+   ],
+   "left": [
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  {
+   "need": 60,
+   "results": [
+    {
+     "id": 1,
+     "size": 40,
+     "picked": false,
+     "kept": false
+    },
+    {
+     "id": 2,
+     "size": 40,
+     "picked": true,
+     "kept": false
+    },
+    {
+     "id": 3,
+     "size": 40,
+     "picked": false,
+     "kept": true
+    },
+    {
+     "id": 4,
+     "size": 40,
+     "picked": false,
+     "kept": false
+    },
+    {
+     "id": 5,
+     "size": 40,
+     "picked": false,
+     "kept": false
+    }
+   ],
+   "left": [
+    2,
+    3,
+    5
+   ]
+  },
+  {
+   "need": 500,
+   "results": [
+    {
+     "id": 1,
+     "size": 40,
+     "picked": false,
+     "kept": false
+    },
+    {
+     "id": 2,
+     "size": 40,
+     "picked": true,
+     "kept": false
+    },
+    {
+     "id": 3,
+     "size": 40,
+     "picked": false,
+     "kept": true
+    },
+    {
+     "id": 4,
+     "size": 40,
+     "picked": false,
+     "kept": false
+    },
+    {
+     "id": 5,
+     "size": 40,
+     "picked": false,
+     "kept": false
+    }
+   ],
+   "left": [
+    2,
+    3
+   ]
+  }
+ ]
+}

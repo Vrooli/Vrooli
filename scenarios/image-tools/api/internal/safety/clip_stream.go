@@ -2,6 +2,7 @@ package safety
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -33,7 +34,7 @@ type streamReviewer struct {
 
 func (r *CommandReviewer) OpenClip(ctx context.Context) (MinorReviewer, io.Closer, error) {
 	if !r.clipStream {
-		return r, io.NopCloser(nilReader{}), nil
+		return r, io.NopCloser(bytes.NewReader(nil)), nil
 	}
 	processCtx, cancel := context.WithCancel(ctx)
 	args := append(append([]string(nil), r.args...), "--clip-stream")
@@ -63,10 +64,6 @@ func (r *CommandReviewer) OpenClip(ctx context.Context) (MinorReviewer, io.Close
 	return s, s, nil
 }
 
-type nilReader struct{}
-
-func (nilReader) Read([]byte) (int, error) { return 0, io.EOF }
-
 func (s *streamReviewer) Review(ctx context.Context, images [][]byte) (MinorVerdict, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -93,26 +90,12 @@ func (s *streamReviewer) exchange(ctx context.Context, raw []byte) ([]byte, stri
 	}
 	result := make(chan streamResult, 1)
 	go func() {
-		if _, err := s.input.Write(append(request, '\n')); err != nil {
-			result <- streamResult{err: err}
-			return
-		}
-		data, err := readBoundedLine(s.output, maxProgramResponse)
-		if err == nil {
-			var response struct {
-				ID      uint64          `json:"id"`
-				Verdict json.RawMessage `json:"verdict"`
-			}
-			if parseErr := json.Unmarshal(data, &response); parseErr != nil || response.ID != sequence || len(response.Verdict) == 0 {
-				err = errors.New("clip reviewer response does not match its request")
-			} else {
-				data = response.Verdict
-			}
-		}
-		result <- streamResult{data: data, err: err}
+		data, err := s.readVerdict(request, sequence)
+		result <- streamResult{data, err}
 	}()
 	timer := time.NewTimer(s.owner.timeout)
 	defer timer.Stop()
+	var interrupted error
 	select {
 	case item := <-result:
 		if item.err == nil {
@@ -120,24 +103,38 @@ func (s *streamReviewer) exchange(ctx context.Context, raw []byte) ([]byte, stri
 		}
 		s.cancel()
 		_ = s.input.Close()
-		waitErr := s.cmd.Wait()
 		s.closed = true
-		return nil, s.stderr.buffer.String(), errors.Join(item.err, waitErr)
+		err = errors.Join(item.err, s.cmd.Wait())
+		return nil, s.stderr.buffer.String(), err
 	case <-ctx.Done():
-		s.cancel()
-		_ = s.input.Close()
-		<-result
-		_ = s.cmd.Wait()
-		s.closed = true
-		return nil, "", ctx.Err()
+		interrupted = ctx.Err()
 	case <-timer.C:
-		s.cancel()
-		_ = s.input.Close()
-		<-result
-		_ = s.cmd.Wait()
-		s.closed = true
-		return nil, "", &programTimeout{}
+		interrupted = &programTimeout{}
 	}
+	s.cancel()
+	_ = s.input.Close()
+	<-result
+	_ = s.cmd.Wait()
+	s.closed = true
+	return nil, "", interrupted
+}
+
+func (s *streamReviewer) readVerdict(request []byte, sequence uint64) ([]byte, error) {
+	if _, err := s.input.Write(append(request, '\n')); err != nil {
+		return nil, err
+	}
+	data, err := readBoundedLine(s.output, maxProgramResponse)
+	if err != nil {
+		return nil, err
+	}
+	var response struct {
+		ID      uint64          `json:"id"`
+		Verdict json.RawMessage `json:"verdict"`
+	}
+	if json.Unmarshal(data, &response) != nil || response.ID != sequence || len(response.Verdict) == 0 {
+		return nil, errors.New("clip reviewer response does not match its request")
+	}
+	return response.Verdict, nil
 }
 
 func readBoundedLine(r *bufio.Reader, limit int) ([]byte, error) {

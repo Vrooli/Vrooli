@@ -12,7 +12,7 @@ import (
 //     W/H is 0, imaging derives the missing side);
 //   - "fill"    cover WxH then center/anchor-crop (no distortion);
 //   - "stretch" exact WxH, ignoring aspect.
-func Resize(img image.Image, p *Params) (image.Image, error) {
+func Resize(img image.Image, p *Settings) (image.Image, error) {
 	if p.Width <= 0 && p.Height <= 0 {
 		return nil, fmt.Errorf("ops: resize requires width and/or height")
 	}
@@ -41,7 +41,7 @@ func Resize(img image.Image, p *Params) (image.Image, error) {
 
 // Crop cuts a rectangle from the image. With explicit W/H and zero X/Y it does
 // a gravity-anchored crop; otherwise it crops the X,Y,W,H rectangle.
-func Crop(img image.Image, p *Params) (image.Image, error) {
+func Crop(img image.Image, p *Settings) (image.Image, error) {
 	if p.Width <= 0 || p.Height <= 0 {
 		return nil, fmt.Errorf("ops: crop requires positive width and height")
 	}
@@ -59,7 +59,7 @@ func Crop(img image.Image, p *Params) (image.Image, error) {
 // Rotate rotates by p.Angle degrees counter-clockwise. Exact multiples of 90
 // use the lossless fast paths; arbitrary angles fill exposed corners with the
 // (optional) background color and expand the canvas.
-func Rotate(img image.Image, p *Params) (image.Image, error) {
+func Rotate(img image.Image, p *Settings) (image.Image, error) {
 	bg, err := parseHexColor(p.Background)
 	if err != nil {
 		return nil, err
@@ -79,7 +79,7 @@ func Rotate(img image.Image, p *Params) (image.Image, error) {
 }
 
 // Flip mirrors the image along p.Axis ("horizontal" | "vertical").
-func Flip(img image.Image, p *Params) (image.Image, error) {
+func Flip(img image.Image, p *Settings) (image.Image, error) {
 	switch p.Axis {
 	case "horizontal", "h", "":
 		return imaging.FlipH(img), nil
@@ -94,7 +94,7 @@ func Flip(img image.Image, p *Params) (image.Image, error) {
 // variance (the standard text-deskew heuristic) and straightens the image. The
 // search is bounded to +/-15 degrees; outside that range a document is usually
 // intentionally rotated, not skewed.
-func Deskew(img image.Image, p *Params) (image.Image, error) {
+func Deskew(img image.Image, p *Settings) (image.Image, error) {
 	angle := detectSkew(img)
 	if angle == 0 {
 		return imaging.Clone(img), nil
@@ -109,7 +109,7 @@ func Deskew(img image.Image, p *Params) (image.Image, error) {
 }
 
 // Thumbnail produces a WxH thumbnail by scaling to fill then center-cropping.
-func Thumbnail(img image.Image, p *Params) (image.Image, error) {
+func Thumbnail(img image.Image, p *Settings) (image.Image, error) {
 	if p.Width <= 0 || p.Height <= 0 {
 		return nil, fmt.Errorf("ops: thumbnail requires positive width and height")
 	}
@@ -119,7 +119,7 @@ func Thumbnail(img image.Image, p *Params) (image.Image, error) {
 // Canvas places the image on a WxH background of p.Background, anchored by
 // p.Gravity (default center). Used for padding/extending to a target size
 // without distortion. If W/H are 0 the source dimensions are used.
-func Canvas(img image.Image, p *Params) (image.Image, error) {
+func Canvas(img image.Image, p *Settings) (image.Image, error) {
 	b := img.Bounds()
 	w := dimOr(p.Width, b.Dx())
 	h := dimOr(p.Height, b.Dy())

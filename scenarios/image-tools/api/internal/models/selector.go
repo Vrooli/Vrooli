@@ -1,13 +1,16 @@
 package models
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
 	"image-tools/internal/capabilities"
+	"image-tools/internal/evidence"
 )
 
 const bytesPerGB = 1 << 30
@@ -105,7 +108,7 @@ func (req SelectRequest) fit(m Model) HardwareFit {
 	fit := fitGPU(m, req.Host, req.CapacityManagedGPU)
 	if req.ForceCPU {
 		fit.GPUViable = false
-		fit.Runnable = m.Hardware.CPUCapable
+		fit.Runnable = fit.Runnable && m.Hardware.CPUCapable
 		fit.VRAMShortfallGB = 0
 	}
 	return fit
@@ -128,7 +131,7 @@ func fitGPU(m Model, h capabilities.Host, capacityManaged bool) HardwareFit {
 	gpuViable := needBytes > 0 && known && bestVRAM >= needBytes
 	fit := HardwareFit{GPUViable: gpuViable}
 	fit.Runnable = gpuViable || m.Hardware.CPUCapable
-	if !gpuViable && known && needBytes > bestVRAM {
+	if known && needBytes > bestVRAM {
 		shortfall := int((needBytes - bestVRAM + bytesPerGB - 1) / bytesPerGB) // round up
 		fit.VRAMShortfallGB = shortfall
 	}
@@ -139,16 +142,7 @@ func fitGPU(m Model, h capabilities.Host, capacityManaged bool) HardwareFit {
 // os/arch. An empty OSArch list means "no constraint declared" and is treated as
 // supported (the deterministic/built-in tiers omit it).
 func (m Model) SupportsHost(h capabilities.Host) bool {
-	if len(m.Hardware.OSArch) == 0 {
-		return true
-	}
-	want := h.OS + "/" + h.Arch
-	for _, oa := range m.Hardware.OSArch {
-		if oa == want {
-			return true
-		}
-	}
-	return false
+	return len(m.Hardware.OSArch) == 0 || slices.Contains(m.Hardware.OSArch, h.OS+"/"+h.Arch)
 }
 
 // FitClass refines a HardwareFit into a single host-aware badge class for the
@@ -194,15 +188,9 @@ func (r *Registry) enabled(m Model, isEnabled EnabledFunc) bool {
 // honoring the per-op default and any explicit override. isEnabled overlays
 // runtime enable/disable state; pass nil to use the seed defaults.
 //
-// Ranking among runnable, enabled candidates (highest wins):
-//  1. GPU-viable on this host (faster, higher fidelity)
-//  2. tier rank (quality > default-variant > default > nice-to-have)
-//  3. is the seeded default for this op (stability tie-break)
-//  4. lower min-VRAM (more headroom), then id ascending (determinism)
-//
-// In the shipped seed only CPU-capable defaults are enabled, so this reduces to
-// "the default" until an operator opts a quality tier in; on a fitting GPU host
-// an enabled quality tier then wins, which is the intended best-fit behavior.
+// Explicit decisions always win. On balanced local work, measured evidence
+// orders candidates that already passed rights and hardware checks. The
+// catalog breaks ties by fit, tier, seeded default, memory and id.
 func (r *Registry) Select(req SelectRequest, isEnabled EnabledFunc) (Selection, error) {
 	candidates, err := r.SelectCandidates(req, isEnabled)
 	if err != nil {
@@ -221,111 +209,118 @@ func (r *Registry) SelectCandidates(req SelectRequest, isEnabled EnabledFunc) ([
 		return nil, fmt.Errorf("%w: %q", ErrUnknownOperation, req.Operation)
 	}
 
+	if req.Context == nil {
+		req.Context = context.Background()
+	}
 	if req.OverrideID != "" {
-		sel, err := r.selectOverride(req, isEnabled)
-		if err != nil {
-			return nil, err
-		}
-		return []Selection{sel}, nil
+		return r.selectOverride(req, isEnabled)
 	}
 
-	candidates := r.ForOperation(req.Operation)
-	var enabledCount int
-	var supportedHostCount int
-	var unsupportedOSArch bool
-	var runnable []Model
-	var rightsRejected []string
-	rightsByModel := make(map[string]RightsDecision, len(candidates))
-	worstShortfall := 0
-	for _, m := range candidates {
-		if m.Backend == BackendOpenRouter && !req.AllowBYOK {
-			continue
-		}
-		if !r.enabled(m, isEnabled) {
-			continue
-		}
-		if m.CapabilityLabels.ExplicitUseOnly {
-			// Named use only: a request that did not name this entry (override or
-			// pinned default) never lands on it, however well it ranks.
-			continue
-		}
-		enabledCount++
-		if req.Context == nil {
-			req.Context = context.Background()
-		}
-		rights, err := EvaluateCurrentModelRights(req.Context, req.RightsEvaluator, m, RightsUseLocalInference)
-		if err != nil || rights.Status != "allowed" {
-			reason := rights.Reason
-			if err != nil && reason == "" {
-				reason = err.Error()
-			}
-			rightsRejected = append(rightsRejected, fmt.Sprintf("%s: %s", m.ID, reason))
-			continue
-		}
-		rightsByModel[m.ID] = rights
-		if !m.SupportsHost(req.Host) {
-			unsupportedOSArch = true
-			continue
-		}
-		supportedHostCount++
-		fit := req.fit(m)
-		if fit.Runnable {
-			runnable = append(runnable, m)
-		} else if fit.VRAMShortfallGB > worstShortfall {
-			worstShortfall = fit.VRAMShortfallGB
-		}
-	}
-	if enabledCount == 0 {
-		return nil, fmt.Errorf("%w: %q", ErrNoEnabledModel, req.Operation)
-	}
-	if len(runnable) == 0 && len(rightsRejected) > 0 {
-		return nil, fmt.Errorf("no model has an allowed rights decision for %q: %s", req.Operation, strings.Join(rightsRejected, "; "))
-	}
-	if len(runnable) == 0 {
-		if req.ForceCPU {
-			return nil, fmt.Errorf("%w: no enabled CPU-capable model for %q", ErrNotRunnable, req.Operation)
-		}
-		if supportedHostCount == 0 && unsupportedOSArch {
-			return nil, fmt.Errorf("%w: %q has no enabled model declared for host %s/%s", ErrNotRunnable, req.Operation, req.Host.OS, req.Host.Arch)
-		}
-		if worstShortfall > 0 {
-			return nil, fmt.Errorf("%w: %q needs ~%d GB more VRAM, and no CPU-capable model is enabled", ErrNotRunnable, req.Operation, worstShortfall)
-		}
-		return nil, fmt.Errorf("%w: %q", ErrNotRunnable, req.Operation)
+	choices, rejected := r.assessAutomatic(req, isEnabled)
+	if len(choices) == 0 {
+		return nil, rejected.explain(req)
 	}
 
-	ranked := r.rankCandidates(runnable, req)
-	out := make([]Selection, 0, len(ranked))
-	for i, m := range ranked {
-		sel := r.buildSelection(m, req)
-		sel.Rights = rightsByModel[m.ID]
-		if i == 0 {
-			if note := outrankedDefaultNote(ranked, req.Operation); note != "" {
-				sel.Reason += "; " + note
-			}
-		}
-		// A remote model uses no local GPU, so a local VRAM shortfall is not a
-		// caution about it.
-		if !sel.GPUViable && m.Backend != BackendOpenRouter {
-			shortfall := req.fit(m).VRAMShortfallGB
-			if worstShortfall > shortfall {
-				shortfall = worstShortfall
-			}
-			appendFreeVRAMShortfallWarning(&sel, shortfall)
-		}
-		out = append(out, sel)
+	r.rankCandidates(choices, req)
+	out := make([]Selection, len(choices))
+	for i, c := range choices {
+		out[i] = c.selection(req, rejected.shortfall)
+	}
+	if rank, why := choices[0].history.Rank(); rank != 0 {
+		out[0].Reason = why + ". " + out[0].Reason
+	} else if note := outrankedDefaultNote(out, req.Operation); note != "" {
+		out[0].Reason += "; " + note
 	}
 	return out, nil
 }
 
+func (r *Registry) assessAutomatic(req SelectRequest, isEnabled EnabledFunc) ([]candidate, rejections) {
+	var rejected rejections
+	var choices []candidate
+	for _, m := range r.byOperation[req.Operation] {
+		if m.CapabilityLabels.ExplicitUseOnly || (isRemoteBackend(m) && !req.AllowBYOK) || !r.enabled(m, isEnabled) {
+			continue
+		}
+		c, err := req.assess(m)
+		if rejected.check(c, err) {
+			continue
+		}
+		choices = append(choices, c)
+	}
+	return choices, rejected
+}
+
+// Keep the decision that admitted the model. Ranking and explanation must
+// use the same host measurement and rights as the returned selection.
+type candidate struct {
+	model         Model
+	rights        RightsDecision
+	hostSupported bool
+	fit           HardwareFit
+	history       evidence.Candidate
+}
+
+func (req SelectRequest) assess(m Model) (candidate, error) {
+	rights, err := EvaluateCurrentModelRights(req.Context, req.RightsEvaluator, m, RightsUseLocalInference)
+	c := candidate{model: m, rights: rights}
+	if err != nil || rights.Status != "allowed" {
+		return c, errors.New(cmp.Or(rights.Reason, rights.Status, "unknown model rights"))
+	}
+	c.hostSupported = m.SupportsHost(req.Host)
+	if c.hostSupported {
+		c.fit = req.fit(m)
+	}
+	return c, nil
+}
+
+type rejections struct {
+	rights    []string
+	noBuild   bool
+	noFit     bool
+	shortfall int
+}
+
+func (why *rejections) check(c candidate, denied error) bool {
+	switch {
+	case denied != nil:
+		why.rights = append(why.rights, fmt.Sprintf("%s: %s", c.model.ID, denied))
+	case !c.hostSupported:
+		why.noBuild = true
+	case !c.fit.Runnable:
+		why.noFit = true
+		why.shortfall = max(why.shortfall, c.fit.VRAMShortfallGB)
+	default:
+		return false
+	}
+	return true
+}
+
+func (why rejections) explain(req SelectRequest) error {
+	switch {
+	case len(why.rights) > 0:
+		return fmt.Errorf("no model has an allowed rights decision for %q: %s", req.Operation, strings.Join(why.rights, "; "))
+	case !why.noFit && !why.noBuild:
+		return fmt.Errorf("%w: %q", ErrNoEnabledModel, req.Operation)
+	case req.ForceCPU:
+		return fmt.Errorf("%w: no enabled CPU-capable model for %q", ErrNotRunnable, req.Operation)
+	case !why.noFit:
+		return fmt.Errorf("%w: %q has no enabled model declared for host %s/%s", ErrNotRunnable, req.Operation, req.Host.OS, req.Host.Arch)
+	case why.shortfall > 0:
+		return fmt.Errorf("%w: %q needs ~%d GB more VRAM, and no CPU-capable model is enabled", ErrNotRunnable, req.Operation, why.shortfall)
+	default:
+		return fmt.Errorf("%w: %q", ErrNotRunnable, req.Operation)
+	}
+}
+
 // outrankedDefaultNote says why the top candidate is not the seeded default
 // when a higher tier won, so the choice is never a silent override of default_for.
-func outrankedDefaultNote(ranked []Model, operation string) string {
-	winner := ranked[0]
+func outrankedDefaultNote(ranked []Selection, operation string) string {
+	winner := ranked[0].Model
 	if winner.IsDefaultFor(operation) {
 		return ""
 	}
-	for _, m := range ranked[1:] {
+	for _, item := range ranked[1:] {
+		m := item.Model
 		if m.IsDefaultFor(operation) && winner.Tier.rank() > m.Tier.rank() {
 			return fmt.Sprintf("tier %s outranks the seeded default %q (tier %s) on this host", winner.Tier, m.ID, m.Tier)
 		}
@@ -333,52 +328,65 @@ func outrankedDefaultNote(ranked []Model, operation string) string {
 	return ""
 }
 
-// rankCandidates returns all candidates in descending preference order.
-func (r *Registry) rankCandidates(runnable []Model, req SelectRequest) []Model {
-	type scored struct {
-		m         Model
-		gpuViable bool
+func (r *Registry) availableLocally(ctx context.Context, m Model) bool {
+	return r.Installed == nil || !m.RequiresWeights() || r.Installed(ctx, m.ID)
+}
+
+// Local history takes precedence over the catalog on balanced requests.
+// Leave remote slots untouched, including a caller's named gateway role.
+func (r *Registry) rankCandidates(items []candidate, req SelectRequest) {
+	sort.Slice(items, func(i, j int) bool { return req.prefer(items[i], items[j]) })
+	if req.QualityPolicy != "" && req.QualityPolicy != "balanced" {
+		return
 	}
-	items := make([]scored, len(runnable))
-	for i, m := range runnable {
-		items[i] = scored{m: m, gpuViable: req.fit(m).GPUViable}
+	history := r.Evidence.HistoryFor(req.Context, req.Operation)
+	if len(history) == 0 && r.Installed == nil {
+		return
 	}
-	sort.SliceStable(items, func(i, j int) bool {
-		a, b := items[i], items[j]
-		if req.PreferRemote && req.AllowBYOK {
-			if ra, rb := a.m.Backend == BackendOpenRouter, b.m.Backend == BackendOpenRouter; ra != rb {
-				return ra // a named gateway role runs on the gateway
-			}
+	var local []candidate
+	for _, c := range items {
+		m := c.model
+		if isRemoteBackend(m) {
+			continue
 		}
-		if req.QualityPolicy == "fast" {
-			if da, db := a.m.IsDefaultFor(req.Operation), b.m.IsDefaultFor(req.Operation); da != db {
-				return da
-			}
-		}
-		if req.QualityPolicy == "quality" {
-			if qa, qb := qualityPolicyRank(a.m), qualityPolicyRank(b.m); qa != qb {
-				return qa > qb
-			}
-		}
-		if a.gpuViable != b.gpuViable {
-			return a.gpuViable // GPU-viable first
-		}
-		if ra, rb := a.m.Tier.rank(), b.m.Tier.rank(); ra != rb {
-			return ra > rb // higher tier first
-		}
-		if da, db := a.m.IsDefaultFor(req.Operation), b.m.IsDefaultFor(req.Operation); da != db {
-			return da // the seeded default wins the tie
-		}
-		if a.m.Hardware.MinVRAMGB != b.m.Hardware.MinVRAMGB {
-			return a.m.Hardware.MinVRAMGB < b.m.Hardware.MinVRAMGB // more headroom
-		}
-		return a.m.ID < b.m.ID // deterministic final tie-break
-	})
-	out := make([]Model, len(items))
-	for i, item := range items {
-		out[i] = item.m
+		here := r.availableLocally(req.Context, m)
+		c.history = evidence.Candidate{History: history[m.ID], Room: true, Here: here}
+		local = append(local, c)
 	}
-	return out
+	sort.SliceStable(local, func(i, j int) bool { return local[i].history.Better(local[j].history) })
+	for i := range items {
+		if !isRemoteBackend(items[i].model) {
+			items[i], local = local[0], local[1:]
+		}
+	}
+}
+
+func (req SelectRequest) prefer(left, right candidate) bool {
+	a, b := left.model, right.model
+	// Automatic eligibility already excluded remote models without BYOK.
+	if req.PreferRemote && isRemoteBackend(a) != isRemoteBackend(b) {
+		return isRemoteBackend(a)
+	}
+	switch req.QualityPolicy {
+	case "fast":
+		if a.IsDefaultFor(req.Operation) != b.IsDefaultFor(req.Operation) {
+			return a.IsDefaultFor(req.Operation)
+		}
+	case "quality":
+		if x, y := qualityPolicyRank(a), qualityPolicyRank(b); x != y {
+			return x > y
+		}
+	}
+	if left.fit.GPUViable != right.fit.GPUViable {
+		return left.fit.GPUViable
+	}
+	if x, y := a.Tier.rank(), b.Tier.rank(); x != y {
+		return x > y
+	}
+	if a.IsDefaultFor(req.Operation) != b.IsDefaultFor(req.Operation) {
+		return a.IsDefaultFor(req.Operation)
+	}
+	return cmp.Or(cmp.Compare(a.Hardware.MinVRAMGB, b.Hardware.MinVRAMGB), cmp.Compare(a.ID, b.ID)) < 0
 }
 
 func qualityPolicyRank(m Model) int {
@@ -394,49 +402,47 @@ func qualityPolicyRank(m Model) int {
 	return 0
 }
 
-func (r *Registry) selectOverride(req SelectRequest, isEnabled EnabledFunc) (Selection, error) {
+func (r *Registry) selectOverride(req SelectRequest, isEnabled EnabledFunc) ([]Selection, error) {
 	m, ok := r.ByID(req.OverrideID)
 	if !ok {
-		return Selection{}, fmt.Errorf("%w: model %q not found", ErrOverrideInvalid, req.OverrideID)
+		return nil, fmt.Errorf("%w: model %q not found", ErrOverrideInvalid, req.OverrideID)
 	}
 	if !m.ServesOperation(req.Operation) {
-		return Selection{}, fmt.Errorf("%w: model %q does not serve operation %q", ErrOverrideInvalid, req.OverrideID, req.Operation)
+		return nil, fmt.Errorf("%w: model %q does not serve operation %q", ErrOverrideInvalid, req.OverrideID, req.Operation)
 	}
 	if !r.enabled(m, isEnabled) {
-		return Selection{}, fmt.Errorf("%w: model %q is disabled", ErrOverrideInvalid, req.OverrideID)
+		return nil, fmt.Errorf("%w: model %q is disabled", ErrOverrideInvalid, req.OverrideID)
 	}
-	if req.Context == nil {
-		req.Context = context.Background()
+
+	c, err := req.assess(m)
+	if err != nil {
+		return nil, fmt.Errorf("model %q rights are not allowed: %s", m.ID, err)
 	}
-	rights, rightsErr := EvaluateCurrentModelRights(req.Context, req.RightsEvaluator, m, RightsUseLocalInference)
-	if rightsErr != nil || rights.Status != "allowed" {
-		return Selection{}, fmt.Errorf("model %q rights are not allowed: %s", m.ID, rights.Reason)
+	if !c.hostSupported {
+		return nil, fmt.Errorf("%w: model %q has no declared build for host %s/%s", ErrOverrideInvalid, req.OverrideID, req.Host.OS, req.Host.Arch)
 	}
-	if !m.SupportsHost(req.Host) {
-		return Selection{}, fmt.Errorf("%w: model %q has no declared build for host %s/%s", ErrOverrideInvalid, req.OverrideID, req.Host.OS, req.Host.Arch)
+	if !c.fit.Runnable {
+		return nil, c.overrideError(req)
 	}
-	fit := req.fit(m)
-	if !fit.Runnable {
-		if !req.ForceCPU && m.Hardware.GPURequired && m.Hardware.MinVRAMGB == 0 {
-			return Selection{}, fmt.Errorf("%w: model %q requires a declared minimum VRAM for GPU admission", ErrOverrideInvalid, req.OverrideID)
-		}
-		if fit.VRAMShortfallGB > 0 {
-			return Selection{}, fmt.Errorf("%w: model %q needs ~%d GB more VRAM and is not CPU-capable", ErrOverrideInvalid, req.OverrideID, fit.VRAMShortfallGB)
-		}
-		return Selection{}, fmt.Errorf("%w: model %q cannot run on this host", ErrOverrideInvalid, req.OverrideID)
-	}
-	sel := r.buildSelection(m, req)
-	sel.Rights = rights
-	if !sel.GPUViable && !isRemoteBackend(m) && !m.GatewayServed() {
-		appendFreeVRAMShortfallWarning(&sel, fit.VRAMShortfallGB)
-	}
+	sel := c.selection(req, 0)
 	sel.Reason = fmt.Sprintf("model %q selected by explicit override", m.ID)
-	return sel, nil
+	return []Selection{sel}, nil
 }
 
-func (r *Registry) buildSelection(m Model, req SelectRequest) Selection {
-	fit := req.fit(m)
-	sel := Selection{Model: m, GPUViable: fit.GPUViable}
+func (c candidate) overrideError(req SelectRequest) error {
+	m, fit := c.model, c.fit
+	if !req.ForceCPU && m.Hardware.GPURequired && m.Hardware.MinVRAMGB == 0 {
+		return fmt.Errorf("%w: model %q requires a declared minimum VRAM for GPU admission", ErrOverrideInvalid, req.OverrideID)
+	}
+	if fit.VRAMShortfallGB > 0 {
+		return fmt.Errorf("%w: model %q needs ~%d GB more VRAM and is not CPU-capable", ErrOverrideInvalid, req.OverrideID, fit.VRAMShortfallGB)
+	}
+	return fmt.Errorf("%w: model %q cannot run on this host", ErrOverrideInvalid, req.OverrideID)
+}
+
+func (c candidate) selection(req SelectRequest, rejectedShortfall int) Selection {
+	m, fit := c.model, c.fit
+	sel := Selection{Model: m, GPUViable: fit.GPUViable, Rights: c.rights}
 
 	switch {
 	case isRemoteBackend(m):
@@ -455,7 +461,7 @@ func (r *Registry) buildSelection(m Model, req SelectRequest) Selection {
 			// from the model's hardware facts (a CPU path or none).
 			sel.Reason = fmt.Sprintf("model %q fits GPU hardware; capacity admission is pending", m.ID)
 		}
-	case m.Hardware.CPUCapable:
+	default: // Only runnable models reach selection.
 		sel.Reason = fmt.Sprintf("model %q runs on CPU", m.ID)
 		warn := fmt.Sprintf("running %q on CPU — expect slower results", m.ID)
 		if m.Hardware.SpeedNote != "" {
@@ -467,6 +473,10 @@ func (r *Registry) buildSelection(m Model, req SelectRequest) Selection {
 				sel.Warnings = append(sel.Warnings, "GPU detected but VRAM is unknown; falling back to CPU conservatively")
 			}
 		}
+
+		if shortfall := max(fit.VRAMShortfallGB, rejectedShortfall); shortfall > 0 {
+			sel.Warnings = append(sel.Warnings, fmt.Sprintf("GPU detected but free VRAM is ~%d GB short; falling back to CPU to avoid OOM", shortfall))
+		}
 	}
 
 	if m.IO.Notes != "" {
@@ -474,12 +484,6 @@ func (r *Registry) buildSelection(m Model, req SelectRequest) Selection {
 		sel.Reason += "; " + m.IO.Notes
 	}
 	return sel
-}
-
-func appendFreeVRAMShortfallWarning(sel *Selection, shortfallGB int) {
-	if shortfallGB > 0 {
-		sel.Warnings = append(sel.Warnings, fmt.Sprintf("GPU detected but free VRAM is ~%d GB short; falling back to CPU to avoid OOM", shortfallGB))
-	}
 }
 
 // isRemoteBackend reports whether a model runs on an external provider rather

@@ -1,6 +1,7 @@
 package capability_test
 
 import (
+	"sort"
 	"testing"
 
 	"image-tools/internal/capability"
@@ -221,6 +222,31 @@ func TestManifestConsentWeightIsAuthoritative(t *testing.T) {
 		got := safety.OpWeight(m.ID)
 		if string(got) != string(want) {
 			t.Errorf("%q consent weight: safety=%q manifest=%q", m.ID, got, want)
+		}
+	}
+}
+
+// The manifest may group similar tools in any useful order. Compare the
+// actual set of runnable operations, including newly appended tools.
+func TestEveryPixelRunnerIsDeclared(t *testing.T) {
+	var gotCompute []string
+	for _, m := range capability.All() {
+		if m.Engine == capability.EngineCompute {
+			gotCompute = append(gotCompute, m.ID)
+		}
+	}
+	sort.Strings(gotCompute)
+	assertOrder(t, "compute", gotCompute, ops.Names())
+}
+
+func assertOrder(t *testing.T, label string, got, want []string) {
+	t.Helper()
+	if len(got) != len(want) {
+		t.Fatalf("%s manifest count %d != runner count %d", label, len(got), len(want))
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("%s manifest[%d] = %q, want %q", label, i, got[i], want[i])
 		}
 	}
 }

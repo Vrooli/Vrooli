@@ -20,7 +20,7 @@ import (
 	"github.com/gorilla/mux"
 	"google.golang.org/protobuf/encoding/protojson"
 
-	analysisv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/analysis"
+	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/shared"
 )
 
 // Scheduler owns analysis admission, execution and terminal persistence. The
@@ -65,7 +65,7 @@ func (h *Deps) analyzeHandler(w http.ResponseWriter, r *http.Request) {
 	// byte slices for every waiting job.
 	inputRef := ""
 	if h.Store != nil {
-		inputRef = "inputs/analysis/" + uuid.NewString()
+		inputRef = storage.InputPrefix + "analysis/" + uuid.NewString()
 		if err := h.Store.Put(r.Context(), inputRef, bytes.NewReader(img), "application/octet-stream"); err != nil {
 			httpx.WriteError(w, http.StatusInternalServerError, httpx.CodeInternal, "failed to retain analysis input")
 			return
@@ -73,7 +73,7 @@ func (h *Deps) analyzeHandler(w http.ResponseWriter, r *http.Request) {
 		img = nil
 	}
 	type completion struct {
-		response *analysisv1.AnalyzeResponse
+		response *sharedv1.AnalyzeResponse
 		err      error
 	}
 	completed := make(chan completion, 1)
@@ -142,44 +142,44 @@ func (h *Deps) analyzeHandler(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteProto(w, http.StatusOK, result.response)
 }
 
-func (h *Deps) analyze(ctx context.Context, op string, img []byte) (*analysisv1.AnalyzeResponse, error) {
+func (h *Deps) analyze(ctx context.Context, op string, img []byte) (*sharedv1.AnalyzeResponse, error) {
 	switch op {
 	case internalanalysis.OpProbe:
 		res, err := internalanalysis.Probe(img)
 		if err != nil {
 			return nil, err
 		}
-		return &analysisv1.AnalyzeResponse{Result: &analysisv1.AnalyzeResponse_Probe{Probe: probeToProto(res)}}, nil
+		return &sharedv1.AnalyzeResponse{Result: &sharedv1.AnalyzeResponse_Probe{Probe: probeToProto(res)}}, nil
 	case internalanalysis.OpOCR:
 		res, err := h.Service.OCR(ctx, img)
 		if err != nil {
 			return nil, err
 		}
-		return &analysisv1.AnalyzeResponse{Result: &analysisv1.AnalyzeResponse_Ocr{Ocr: ocrToProto(res)}}, nil
+		return &sharedv1.AnalyzeResponse{Result: &sharedv1.AnalyzeResponse_Ocr{Ocr: ocrToProto(res)}}, nil
 	case internalanalysis.OpNSFW:
 		res, err := h.Service.NSFW(ctx, img)
 		if err != nil {
 			return nil, err
 		}
-		return &analysisv1.AnalyzeResponse{Result: &analysisv1.AnalyzeResponse_Nsfw{Nsfw: nsfwToProto(res)}}, nil
+		return &sharedv1.AnalyzeResponse{Result: &sharedv1.AnalyzeResponse_Nsfw{Nsfw: nsfwToProto(res)}}, nil
 	case internalanalysis.OpDuplicate:
 		res, err := internalanalysis.DuplicateDetect(img)
 		if err != nil {
 			return nil, err
 		}
-		return &analysisv1.AnalyzeResponse{Result: &analysisv1.AnalyzeResponse_Duplicate{Duplicate: duplicateToProto(res)}}, nil
+		return &sharedv1.AnalyzeResponse{Result: &sharedv1.AnalyzeResponse_Duplicate{Duplicate: duplicateToProto(res)}}, nil
 	case internalanalysis.OpQuality:
 		res, err := internalanalysis.QualityAssess(img)
 		if err != nil {
 			return nil, err
 		}
-		return &analysisv1.AnalyzeResponse{Result: &analysisv1.AnalyzeResponse_Quality{Quality: qualityToProto(res)}}, nil
+		return &sharedv1.AnalyzeResponse{Result: &sharedv1.AnalyzeResponse_Quality{Quality: qualityToProto(res)}}, nil
 	case internalanalysis.OpFaceDetection:
 		res, err := h.Service.FaceDetection(ctx, img)
 		if err != nil {
 			return nil, err
 		}
-		return &analysisv1.AnalyzeResponse{Result: &analysisv1.AnalyzeResponse_FaceDetection{FaceDetection: faceDetectionToProto(res)}}, nil
+		return &sharedv1.AnalyzeResponse{Result: &sharedv1.AnalyzeResponse_FaceDetection{FaceDetection: faceDetectionToProto(res)}}, nil
 	default:
 		return nil, fmt.Errorf("unsupported analysis operation %q", op)
 	}

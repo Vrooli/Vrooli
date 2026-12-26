@@ -3,7 +3,6 @@ package fetch
 import (
 	"bytes"
 	"context"
-	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -15,6 +14,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/require"
 )
 
 func TestPinnedAssetResumesAfterProducerCrash(t *testing.T) {
@@ -36,7 +37,53 @@ func TestPinnedAssetResumesAfterProducerCrash(t *testing.T) {
 	release := make(chan struct{})
 	var requests atomic.Int32
 	var resumedAt atomic.Int64
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := httptest.NewServer(interruptedServer(body, prefix, &requests, &resumedAt, firstWritten, release))
+	defer server.Close()
+	root := t.TempDir()
+	source := Source{Assets: []Asset{{URL: server.URL, Filename: "model.bin", SHA256: hashBytes(body)}}}
+	dest := filepath.Join(root, "models", "model")
+	stageFile := filepath.Join(StageDir(root, dest, source), "model.bin")
+	cmd := exec.Command(os.Args[0], "-test.run=^TestPinnedAssetResumesAfterProducerCrash$")
+	cmd.Env = append(os.Environ(), childEnv+"=1", "VROOLI_FETCH_TEST_ROOT="+root, "VROOLI_FETCH_TEST_URL="+server.URL, "VROOLI_FETCH_TEST_SHA="+hashBytes(body))
+	require.NoError(t, cmd.Start())
+	defer func() { _ = cmd.Process.Kill(); _ = cmd.Wait() }()
+	select {
+	case <-firstWritten:
+	case <-time.After(10 * time.Second):
+		t.Fatal("producer did not receive first chunk")
+	}
+	require.Eventually(t, func() bool {
+		info, err := os.Stat(stageFile)
+		return err == nil && info.Size() > 0
+	}, 10*time.Second, 10*time.Millisecond, "producer did not persist a partial file")
+	// A second process may request a different revision for the same
+	// destination. It must not start its download while the first owns it.
+	secondSource := Source{Assets: []Asset{{URL: server.URL, Filename: "model.bin", SHA256: hashBytes([]byte("different revision"))}}}
+	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+	second := Acquirer{Root: root, Download: HTTPDownloader{Client: server.Client()}}
+	_, secondErr := second.Acquire(ctx, secondSource, dest, "", 1, nil)
+	cancel()
+	require.ErrorIs(t, secondErr, ErrStageBusy)
+	require.EqualValues(t, 1, requests.Load())
+	require.NoError(t, cmd.Process.Kill())
+	_ = cmd.Wait()
+	close(release)
+	info, err := os.Stat(stageFile)
+	require.NoError(t, err)
+	require.Positive(t, info.Size())
+	require.Less(t, info.Size(), int64(len(body)))
+	result, err := second.Acquire(t.Context(), source, dest, "", 1, nil)
+	require.NoError(t, err)
+	require.Equal(t, hashBytes(body), result.Checksum)
+	require.Equal(t, info.Size(), resumedAt.Load())
+	require.EqualValues(t, 2, requests.Load())
+	got, err := os.ReadFile(filepath.Join(dest, "model.bin"))
+	require.NoError(t, err)
+	require.True(t, bytes.Equal(body, got), "published bytes differ")
+}
+
+func interruptedServer(body []byte, prefix int, requests *atomic.Int32, resumedAt *atomic.Int64, firstWritten chan struct{}, release chan struct{}) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
 		requests.Add(1)
 		if header := r.Header.Get("Range"); header != "" {
 			start, err := strconv.Atoi(strings.TrimSuffix(strings.TrimPrefix(header, "bytes="), "-"))
@@ -58,60 +105,5 @@ func TestPinnedAssetResumesAfterProducerCrash(t *testing.T) {
 		case <-release:
 		case <-r.Context().Done():
 		}
-	}))
-	defer server.Close()
-	root := t.TempDir()
-	source := Source{Assets: []Asset{{URL: server.URL, Filename: "model.bin", SHA256: hashBytes(body)}}}
-	dest := filepath.Join(root, "models", "model")
-	stageFile := filepath.Join(StageDir(root, dest, source), "model.bin")
-	cmd := exec.Command(os.Args[0], "-test.run=^TestPinnedAssetResumesAfterProducerCrash$")
-	cmd.Env = append(os.Environ(), childEnv+"=1", "VROOLI_FETCH_TEST_ROOT="+root, "VROOLI_FETCH_TEST_URL="+server.URL, "VROOLI_FETCH_TEST_SHA="+hashBytes(body))
-	if err := cmd.Start(); err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = cmd.Process.Kill(); _ = cmd.Wait() }()
-	select {
-	case <-firstWritten:
-	case <-time.After(10 * time.Second):
-		t.Fatal("producer did not receive first chunk")
-	}
-	deadline := time.Now().Add(10 * time.Second)
-	for {
-		info, err := os.Stat(stageFile)
-		if err == nil && info.Size() > 0 {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("producer did not persist a partial file")
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	// A second process may request a different revision for the same
-	// destination. It must not start its download while the first owns it.
-	secondSource := Source{Assets: []Asset{{URL: server.URL, Filename: "model.bin", SHA256: hashBytes([]byte("different revision"))}}}
-	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
-	second := Acquirer{Root: root, Download: HTTPDownloader{Client: server.Client()}}
-	_, secondErr := second.Acquire(ctx, secondSource, dest, "", 1, nil)
-	cancel()
-	if !errors.Is(secondErr, ErrStageBusy) || requests.Load() != 1 {
-		t.Fatalf("concurrent revision not serialized: requests=%d err=%v", requests.Load(), secondErr)
-	}
-	if err := cmd.Process.Kill(); err != nil {
-		t.Fatal(err)
-	}
-	_ = cmd.Wait()
-	close(release)
-	info, err := os.Stat(stageFile)
-	if err != nil || info.Size() <= 0 || info.Size() >= int64(len(body)) {
-		t.Fatalf("partial file: %+v %v", info, err)
-	}
-	acquirer := Acquirer{Root: root, Download: HTTPDownloader{Client: server.Client()}}
-	result, err := acquirer.Acquire(context.Background(), source, dest, "", 1, nil)
-	if err != nil || result.Checksum != hashBytes(body) || resumedAt.Load() != info.Size() || requests.Load() != 2 {
-		t.Fatalf("result=%+v resume=%d partial=%d requests=%d err=%v", result, resumedAt.Load(), info.Size(), requests.Load(), err)
-	}
-	got, err := os.ReadFile(filepath.Join(dest, "model.bin"))
-	if err != nil || !bytes.Equal(got, body) {
-		t.Fatalf("published result differs: %v", err)
 	}
 }

@@ -2,11 +2,9 @@ package safety
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 )
 
@@ -30,8 +28,6 @@ var ErrNoFaceCounter = errors.New("no face detector is configured")
 const (
 	// ConsentDetailLocal: the route stays on this machine.
 	ConsentDetailLocal = "not_required_local"
-	// ConsentDetailControlOff: the deployment turned the route-locality control off.
-	ConsentDetailControlOff = "not_required_control_off"
 	// ConsentDetailDetectorUnavailable: the people check could not run, so the
 	// requirement stands (fail closed).
 	ConsentDetailDetectorUnavailable = "detector_unavailable"
@@ -74,11 +70,11 @@ func (g *Gate) CountFaces(ctx context.Context, images [][]byte) (int, error) {
 // SetFaceCounter attaches the detector low-weight consent decisions use.
 func (g *Gate) SetFaceCounter(c FaceCounter) { g.faces = c }
 
-// ConsentForInput is ConsentFor plus the people check: a low-weight request whose
+// Confirmation is Requirement plus the people check: a low-weight request whose
 // route leaves this machine is asked for consent only when its input shows people.
 // faces is nil when the caller has no image to look at, which keeps the requirement.
-func (g *Gate) ConsentForInput(ctx context.Context, w Weight, op, tier string, faces FaceCountFunc) ConsentRequirement {
-	need := g.policy.ConsentFor(w, op, tier)
+func (g *Gate) Confirmation(ctx context.Context, w Weight, op, tier string, faces FaceCountFunc) ConsentRequirement {
+	need := g.policy.Requirement(w, op, tier)
 	if !need.FaceGated {
 		return need
 	}
@@ -87,13 +83,6 @@ func (g *Gate) ConsentForInput(ctx context.Context, w Weight, op, tier string, f
 	}
 	count, err := faces(ctx)
 	return need.WithFaces(count, err)
-}
-
-// EvaluateRouteInput decides a submit once its route is known, looking at the
-// input for people when the consent rule depends on it. The decision carries the
-// consent_basis to record on the job.
-func (g *Gate) EvaluateRouteInput(ctx context.Context, w Weight, op, tier string, consentAffirmed bool, faces FaceCountFunc) Decision {
-	return g.policy.decideRoute(g.ConsentForInput(ctx, w, op, tier, faces), w, op, consentAffirmed)
 }
 
 // CommandFaceCounter runs a local program that implements the face-count contract.
@@ -112,12 +101,6 @@ type CommandFaceCounter struct {
 }
 
 const faceCountTimeout = 30 * time.Second
-
-// NewBundledFaceCounter builds the counter the scenario ships: the sidecar's
-// face_count module (YuNet on the CPU, a fraction of a second per image).
-func NewBundledFaceCounter(cfg BundledReviewerConfig) (*CommandFaceCounter, error) {
-	return NewBundledFaceCounterWithProfile(cfg, DefaultReviewProfile(TierLocal))
-}
 
 // NewBundledFaceCounterWithProfile builds the face counter with the deployment's
 // resolved profile, so the consent people-check uses the same detector as the
@@ -146,29 +129,13 @@ func (c *CommandFaceCounter) CountFaces(ctx context.Context, images [][]byte) (i
 	if len(images) == 0 {
 		return 0, nil
 	}
-	request := minorReviewRequest{Images: make([]minorReviewImage, 0, len(images)), Profile: c.profile}
-	var total int64
-	for _, image := range images {
-		total += int64(len(image))
-		if total > c.maxBytes {
-			return 0, fmt.Errorf("face count input exceeds %d bytes", c.maxBytes)
-		}
-		request.Images = append(request.Images, minorReviewImage{MediaType: detectMediaType(image), Base64: base64.StdEncoding.EncodeToString(image)})
-	}
-	raw, err := json.Marshal(request)
+	raw, err := (minorReviewRequest{Profile: c.profile}).encode(images, c.maxBytes, "face count")
 	if err != nil {
-		return 0, fmt.Errorf("encode face count request: %w", err)
+		return 0, err
 	}
 	out, stderr, err := runJSONProgram(ctx, c.program, c.args, c.env, c.timeout, raw)
 	if err != nil {
-		var timeout *programTimeout
-		if errors.As(err, &timeout) {
-			return 0, fmt.Errorf("face counter timed out after %s", c.timeout)
-		}
-		if ids := missingWeightsFromExit(err, stderr); len(ids) > 0 {
-			return 0, &MissingWeightsError{IDs: ids}
-		}
-		return 0, fmt.Errorf("face counter failed: %w (%s)", err, strings.TrimSpace(stderr))
+		return 0, programError("face counter", c.timeout, err, stderr)
 	}
 	var resp faceCountResponse
 	if err := json.Unmarshal(out, &resp); err != nil {

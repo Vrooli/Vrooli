@@ -12,7 +12,7 @@ import (
 	dbtest "github.com/vrooli/api-core/databasetest"
 
 	"image-tools/internal/capabilities"
-	internalmeasures "image-tools/internal/measures"
+	"image-tools/internal/evidence"
 	internalmodels "image-tools/internal/models"
 	"image-tools/internal/verdicts"
 
@@ -29,7 +29,7 @@ func newVerdictHandler(t *testing.T, host capabilities.Host) (*connectHandler, *
 	}
 	d := dbtest.NewSQLite(t)
 	if err := apidb.EnsureSchemas(context.Background(), d,
-		apidb.SchemaProviderFunc(internalmodels.Schema), apidb.SchemaProviderFunc(internalmeasures.Schema), apidb.SchemaProviderFunc(verdicts.Schema)); err != nil {
+		apidb.SchemaProviderFunc(internalmodels.Schema), apidb.SchemaProviderFunc(evidence.Schema)); err != nil {
 		t.Fatal(err)
 	}
 	svc, err := verdicts.NewService(d)
@@ -111,7 +111,7 @@ func TestOperatorRatingsMoveTheVerdictsEveryHandlerServes(t *testing.T) {
 	// is withdrawn by the operator.
 	for i, id := range []string{"j1", "j2", "j3"} {
 		if _, err := d.ExecContext(ctx,
-			`INSERT INTO job_trace (job_id, operation, model_id, state, recorded_at) VALUES (?,?,?,?,?)`,
+			`INSERT INTO model_evidence (job_id, operation, model_id, state, recorded_at) VALUES (?,?,?,?,?)`,
 			id, "depth_map", "depth-anything-v2-small", "succeeded", time.Date(2026, 11, 22, 0, 0, i, 0, time.UTC).Format(time.RFC3339)); err != nil {
 			t.Fatal(err)
 		}

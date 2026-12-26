@@ -11,31 +11,9 @@ import (
 	"github.com/disintegration/imaging"
 )
 
-// =============================================================================
-// Naturalize — the deterministic realism compositor (IMG-P1-011).
-//
-// Restoration/upscale models (and over-aggressive denoise) leave humans looking
-// "plastic": smooth gradients, no pore-level micro-texture, flattened midtone
-// contrast. Naturalize reintroduces that realism WITHOUT a generative model —
-// it is pure, deterministic image processing, so it is the one AI-catalog op
-// that is guaranteed runnable on every host (the headless-completeness tenet),
-// independent of Phase 1's weight provisioning.
-//
-// It composes two effects, both scaled by the fidelity↔realism knob:
-//  1. Local-contrast (clarity): an unsharp high-pass add that restores the
-//     midtone micro-contrast smoothing destroys.
-//  2. Film grain: a deterministic, seed-reproducible luminance noise field that
-//     breaks up the too-smooth gradients that read as "plastic". Optional
-//     face-aware weighting biases the grain toward midtone regions (where skin
-//     sits) so faces de-plasticize more than flat backgrounds.
-//
-// A heavier generative detail/instruction-edit pass (Phase 3) can refine
-// further on a capable GPU/BYOK; this deterministic floor always works.
-// =============================================================================
-
-// Tunable ceilings for the realism knob. At realism=1 the clarity add is
-// clarityMax and the grain amplitude is grainMax 8-bit levels (±). These are
-// deliberately moderate: naturalize should look like skin, not like sandpaper.
+// Naturalize restores local contrast after denoising and adds seeded
+// luminance grain. Optional weighting emphasizes midtones. It needs no
+// downloaded weights, and the same seed reproduces the same texture.
 const (
 	naturalizeClarityMax = 0.65
 	naturalizeGrainMax   = 14.0

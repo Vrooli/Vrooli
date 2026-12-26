@@ -31,13 +31,17 @@ func inspectVideoAttachment(src io.Reader, rasterOnly bool) (storage.Inspected, 
 	return inspected, video.ValidateStillAttachmentSize(inspected.Width, inspected.Height)
 }
 
-func (h videoJobs) reviewVideoStill(ctx context.Context, operation, key string) (image.Image, []byte, error) {
+func (h videoJobs) attachment(ctx context.Context, key string, raster bool) (storage.Inspected, error) {
 	source, _, err := h.store.Get(ctx, key)
 	if err != nil {
-		return nil, nil, err
+		return storage.Inspected{}, err
 	}
 	defer source.Close()
-	inspected, err := inspectVideoAttachment(source, true)
+	return inspectVideoAttachment(source, raster)
+}
+
+func (r *clipRun) reviewVideoStill() (image.Image, []byte, error) {
+	inspected, err := r.attachment(r.ctx, r.Reference, true)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -50,7 +54,7 @@ func (h videoJobs) reviewVideoStill(ctx context.Context, operation, key string) 
 	if err != nil {
 		return nil, nil, err
 	}
-	decision := h.gate.ReviewMinor(ctx, operation, [][]byte{png})
+	decision := r.gate.ReviewMinor(r.review, r.operation, [][]byte{png})
 	if !decision.Allowed {
 		return nil, nil, errors.New(decision.Reason)
 	}

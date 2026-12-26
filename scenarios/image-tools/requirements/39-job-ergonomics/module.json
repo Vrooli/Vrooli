@@ -1,10 +1,7 @@
 {
   "_metadata": {
-    "description": "Job ergonomics: waits that survive the write deadline, request/result echo, result download, typed JSON submit, a role flag, and a network lane for remote tiers.",
-    "module": "job-ergonomics",
-    "prd_ref": "PRD.md",
-    "priority": "P0",
-    "schema_version": "1.0.0"
+    "schema_version": "1.0.0",
+    "module": "job-ergonomics"
   },
   "requirements": [
     {
@@ -21,10 +18,10 @@
       ],
       "validation": [
         {
-          "type": "manual",
-          "phase": "api",
-          "status": "passing",
-          "notes": "handlers/jobs wait-deadline regression; internal/jobs network-lane test; live six-way parallel waits, jobs get echo, jobs download, typed --json submit, --role."
+          "type": "test",
+          "ref": "api/internal/jobs/manager_test.go",
+          "phase": "unit",
+          "status": "implemented"
         }
       ]
     },
@@ -42,10 +39,16 @@
       ],
       "validation": [
         {
-          "type": "manual",
-          "phase": "proto",
-          "status": "passing",
-          "notes": "handlers/jobs wait-deadline regression; internal/jobs network-lane test; live six-way parallel waits, jobs get echo, jobs download, typed --json submit, --role."
+          "type": "test",
+          "ref": "cli/domains/jobs/jobs_manifest_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/jobs/manager_test.go",
+          "phase": "unit",
+          "status": "implemented"
         }
       ]
     },
@@ -63,10 +66,16 @@
       ],
       "validation": [
         {
-          "type": "manual",
+          "type": "test",
+          "ref": "cli/domains/jobs/jobs_manifest_test.go",
           "phase": "unit",
-          "status": "passing",
-          "notes": "handlers/jobs wait-deadline regression; internal/jobs network-lane test; live six-way parallel waits, jobs get echo, jobs download, typed --json submit, --role."
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/jobs/manager_test.go",
+          "phase": "unit",
+          "status": "implemented"
         }
       ]
     },
@@ -84,10 +93,10 @@
       ],
       "validation": [
         {
-          "type": "manual",
+          "type": "test",
+          "ref": "api/internal/jobs/manager_test.go",
           "phase": "unit",
-          "status": "passing",
-          "notes": "handlers/jobs wait-deadline regression; internal/jobs network-lane test; live six-way parallel waits, jobs get echo, jobs download, typed --json submit, --role."
+          "status": "implemented"
         }
       ]
     }

@@ -1,4 +1,4 @@
-import { createContext } from "react";
+import { createContext, useContext } from "react";
 
 import type { SettingsState } from "./useSettings";
 
@@ -14,3 +14,11 @@ export interface SettingsContextValue {
  * `useContext` instead of the throwing `useSettings` hook.
  */
 export const SettingsContext = createContext<SettingsContextValue | null>(null);
+
+export function useSettings(): SettingsContextValue {
+  const ctx = useContext(SettingsContext);
+  if (!ctx) {
+    throw new Error("useSettings must be called inside <SettingsProvider>");
+  }
+  return ctx;
+}

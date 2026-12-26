@@ -54,9 +54,6 @@ func Module(recorder *internalmeasures.Recorder) module.Module {
 	}
 }
 
-// Schema re-exports the recorder's additive schema contribution.
-func Schema() string { return internalmeasures.Schema() }
-
 var Endpoints = []module.EndpointDescriptor{{
 	ID:          "model_usage",
 	Path:        "/api/v1/measures/usage",

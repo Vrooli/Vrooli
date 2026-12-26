@@ -54,7 +54,7 @@ var Endpoints = []module.EndpointDescriptor{
 					Conformance: "transport_only",
 				},
 				Response: module.RESTPayload{
-					ProtoFullName: "vrooli.image_tools.v1.analysis.AnalyzeResponse",
+					ProtoFullName: "vrooli.image_tools.v1.shared.AnalyzeResponse",
 					Transport:     "json",
 					Conformance:   "protojson",
 				},

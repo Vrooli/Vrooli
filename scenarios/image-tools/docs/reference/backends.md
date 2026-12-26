@@ -95,7 +95,7 @@ job from an idle one.
 | `realcugan-ncnn-vulkan` | `realcugan-ncnn-vulkan` | anime upscale variants | yes (Vulkan) | Standalone ncnn-vulkan release binary managed through SDA before enabling. |
 | `builtin` | in-process Go | `naturalize`, `color_transfer`, `mask_composite` | no (CPU) | Shipped in the API binary; no provisioning. |
 | `computed` | in-process math | `normal_map`, `quality_assessment` | no (CPU) | Registered runtime provider shipped in the API binary; no provisioning. |
-| `library-go` | linked Go library | `duplicate_detect`, `qr_barcode_read` | no (CPU) | Registered runtime provider shipped in the API binary; no model weights. |
+| `library-go` | linked Go library | `duplicate_detect` | no (CPU) | Registered runtime provider shipped in the API binary; no model weights. |
 | `library-cgo` | host C/C++ library / binary | `ocr`, `face_detection` | no (CPU) | Registered Tesseract OCR and OpenCV YuNet providers; host binaries/libraries/data are managed through SDA. |
 
 ### Host-tool provisioning (generated)
@@ -107,7 +107,7 @@ regenerate. A test (`TestBackendsDocHostToolMatrixUpToDate`) fails the build if
 it drifts. Host tools are declared as data in `internal/tools/<name>/tool.json`
 and surfaced (never auto-fetched) via `image-tools` `service.json` `hostTools`.
 
-<!-- BEGIN GENERATED HOST TOOL MATRIX source=api/internal/ai source_sha256=af03a0c946ad8f7d6e083fbc04135a26e6b5d3a329018fd914189dbe86b52921 block_sha256=fef2621b954207a7f19de4b76b195e1359f7f5f31c19fd61207d431149a08e9a -->
+<!-- BEGIN GENERATED HOST TOOL MATRIX source=api/internal/ai source_sha256=2f20145d14d45337c6b6a3a87cdd89ea35da148fa0908d9eb0ac3f5f6b5d58f3 block_sha256=fef2621b954207a7f19de4b76b195e1359f7f5f31c19fd61207d431149a08e9a -->
 | Backend (provider) | Host tool | Operations | Install / remediation |
 |---|---|---|---|
 | `diffusers` | `uv` | `text_to_image`, `image_to_image`, `inpaint`, `outpaint`, `background_replace`, `edit_instruct`, `face_swap`, `garment_replace` | `vrooli host install uv` |
@@ -147,7 +147,7 @@ or backend reassignment.
 | `embedding` | `siglip2-base` | `onnxruntime` | `quality` | Embedded ONNX sidecar (reads the installed `preprocessor_config.json`); CPU-capable. |
 | `face_detection` | `yunet` | `library-cgo` | `default` | `python3` with OpenCV (`cv2`) and numpy; CPU-capable. |
 | `face_restore` | `restoreformer-plus-plus` | `onnxruntime` | `quality` | Embedded ONNX sidecar (`face_restore.py`): bundled YuNet detection, FFHQ-template alignment, 512px restore, feathered paste-back; no `basicsr`/`facexlib`. CPU-capable. `codeformer` (S-Lab non-commercial) is the selectable alternative; RestoreFormer++ won the 2026-11-21 identity comparison. |
-| `face_swap` | `hyperswap-1a-256` | `onnxruntime` | `quality` | Embedded ONNX sidecar (`face_swap.py`), no `insightface`/`cv2` and no `~/.insightface` download: bundled YuNet detection, ArcFace identity embedding, 256 px swapper, XSeg occlusion mask, feathered paste-back with LAB colour matching. One managed model directory holds all four graphs. Swapper alternatives (same pipeline, picked by filename): `hyperswap-1b-256`, `hyperswap-1c-256`, `inswapper-128`, `alphaface-256`. Non-commercial research weights: normal local use only. A cloud route (`openrouter-image`, role `image.edit.identity`, both images sent) exists and needs a consent affirmation, but it is not recommended: on the 2026-11-23 comparison Gemini returned the original face unchanged. Chosen on that comparison (five swappers, two SFW tests, ArcFace similarity plus by-eye blending): `hyperswap-1a-256` is the sharpest and cleanest; `inswapper-128` (128 px) shows hairline and lash artefacts; `alphaface-256` is smoother. Prefer the raw swap: RestoreFormer++ afterwards smooths skin and lowers identity similarity. Swap extent: the manifest's `extent` block declares independent stages (`face` with a 0..1 `face_strength` that mixes the two identity embeddings, `skin`, `hair_style`, `hair_colour`, and `head`, a whole-head swap through `flux-2-klein-4b` that replaces `face`) and presets over them (`face`, `face_skin`, `full_look`, `whole_head`). The UI panel, the CLI (`--extent`, `--match skin,hair-style,hair-colour`, `--face-strength`) and the engine all read that block. A restyle stage (`hair_style`) has `flux-2-klein-4b` redo the working image with the reference's hairstyle (a two-image edit; the reference should be a tight portrait), segments the hair of the working image and of the edit (`segformer-b2-clothes`), and lays only that union region of the edit into the working image with `mask_composite`, so the swapped face is not re-rendered. The `skin` stage takes a declared option, `skin_target` (CLI `--skin-target`): `source` (default) moves the parsed skin (face and neck, arms and hands) toward the reference person's skin tone with a wide feather, so the change fades into skin the parser has no class for (a V-neck chest); `body` instead matches the face to the working image's own hands and arms. `--face-strength` is met by measurement: the sidecar swaps at the two ends, measures the identity of each result with the same ArcFace embedder and bisects the embedding-mix weight until the result sits that fraction of the way between the target's identity and the source's (the swapper's response saturates differently for every pair of faces, so the raw mix weight is not linear); the job summary reports `identity_mix` and `identity_progress`. A recolour stage is `segment` (the `segformer-b2-clothes` parser, on both the working image and the reference) then `color_transfer`, each through the normal admission, safety review and persistence; the job meta lists the stages that ran (`extent_stages`) and each stage's mask model and seconds, and the intermediate images are deleted. Every stage after the swap is local. Evidence: `research:runs/capabilities-20261122/outputs/face-swap/README.md`. |
+| `face_swap` | `hyperswap-1a-256` | `onnxruntime` | `quality` | Embedded ONNX sidecar (`face_swap.py`), no `insightface`/`cv2` and no `~/.insightface` download: bundled YuNet detection, ArcFace identity embedding, 256 px swapper, XSeg occlusion mask, feathered paste-back with LAB colour matching. One managed model directory holds all four graphs. Swapper alternatives (same pipeline, picked by filename): `hyperswap-1b-256`, `hyperswap-1c-256`, `inswapper-128`, `alphaface-256`. Non-commercial research weights: normal local use only. A cloud route (`openrouter-image`, role `image.edit.identity`, both images sent) exists and needs a consent affirmation, but it is not recommended: on the 2026-11-23 comparison Gemini returned the original face unchanged. Chosen on that comparison (five swappers, two SFW tests, ArcFace similarity plus by-eye blending): `hyperswap-1a-256` is the sharpest and cleanest; `inswapper-128` (128 px) shows hairline and lash artefacts; `alphaface-256` is smoother. Prefer the raw swap: RestoreFormer++ afterwards smooths skin and lowers identity similarity. Swap extent: the manifest's `extent` block declares independent stages (`face` with a 0..1 `face_strength` that mixes the two identity embeddings, `skin`, `hair_style`, `hair_colour`, and `head`, a whole-head swap through `flux-2-klein-4b` that replaces `face`) and presets over them (`face`, `face_skin`, `full_look`, `whole_head`). The UI panel, the CLI (`--extent`, `--match skin,hair-style,hair-colour`, `--face-strength`) and the engine all read that block. A restyle stage (`hair_style`) has `flux-2-klein-4b` redo the working image with the reference's hairstyle (a two-image edit; the reference should be a tight portrait), segments the hair of the working image and of the edit (`segformer-b2-clothes`), and lays only that union region of the edit into the working image with `mask_composite`, so the swapped face is not re-rendered. The `skin` stage takes a declared option, `skin_target` (CLI `--skin-target`): `source` (default) moves the parsed skin (face and neck, arms and hands) toward the reference person's skin tone with a wide feather, so the change fades into skin the parser has no class for (a V-neck chest); `body` instead matches the face to the working image's own hands and arms. `--face-strength` is met by measurement: the sidecar swaps at the two ends, measures the identity of each result with the same ArcFace embedder and bisects the embedding-mix weight until the result sits that fraction of the way between the target's identity and the source's (the swapper's response saturates differently for every pair of faces, so the raw mix weight is not linear); the job summary reports `identity_mix` and `identity_progress`. A recolour stage is `segment` (the `segformer-b2-clothes` parser, on both the working image and the reference) then `color_transfer`, each through the normal admission, safety review and persistence; the job meta lists the stages that ran (`extent_stages`) and each stage's mask model and seconds, and the intermediate images are deleted. Every stage after the swap is local. The image-tools-foundation topic records this trial in `runs/capabilities-20261122/outputs/face-swap/README.md`. |
 | `garment_replace` | `sd-1.5-inpainting` | `diffusers` | `default` | Isolated uv venv (diffusers/torch from `internal/pydeps/requirements.lock`); masked inpaint driven by a prompt. GPU recommended, CPU-capable but slow. |
 | `image_to_image` | `sd-1.5` | `stable-diffusion.cpp` | `default` | `sd` binary; CPU-capable, GPU recommended. |
 | `inpaint` | `sd-1.5-inpainting` | `diffusers` | `default` | Isolated uv venv (diffusers/torch from `internal/pydeps/requirements.lock`); GPU recommended, CPU-capable but slow. |
@@ -161,7 +161,6 @@ or backend reassignment.
 | `ocr` | `paddleocr` | `onnxruntime` | `quality` | Embedded ONNX sidecar (`ocr.py`, PP-OCRv5 detector + recogniser, no OpenCV); CPU-capable (about 15-40 s on a large photo). Tesseract (`library-cgo`) stays selectable. |
 | `old_photo_restore` | `ms-bringing-old-photos` (disabled) | `python-sidecar` | `default` | **Not promoted** — needs a scratch-repair + colour + face pipeline; `face_restore` covers the face stage alone. |
 | `outpaint` | `sd-1.5-inpainting` | `diffusers` | `default` | Isolated uv venv (diffusers/torch from `internal/pydeps/requirements.lock`); GPU recommended, CPU-capable but slow. |
-| `qr_barcode_read` | `gozxing` | `library-go` | `default` | In-process pure Go; no host provisioning. |
 | `quality_assessment` | `laplacian-blur` | `computed` | `default` | In-process Go analysis; no weights or host provisioning. |
 | `segment` | `mobilesam` | `onnxruntime` | `default` | Embedded ONNX sidecar; CPU-capable. |
 | `tagging` | `qwen3-vl-4b` | `gateway-vision` | `quality` | A general vision model served by AI Gateway's Ollama (role `vision.default`); 33-54 s a call on a shared GPU, one local call at a time. Default since 2026-11-23: `wd14-vit-v3` (`onnxruntime`) is not installed and its sidecar names tags `tag_<index>`. `gemini-flash-lite-vision` (hosted, BYOK, consent) answers in about 1 s. |
@@ -210,14 +209,9 @@ until a governed installer is provisioned.
 > moved to the ONNX sidecar on 2026-11-21 (RestoreFormer++ / CodeFormer ONNX
 > exports), so it needs no extra Python packages.
 
-> Status (2026-06-19): The first in-process Phase 2 promotion is complete.
-> `computed` now has a CPU provider for `normal_map` (depth/luma to normal-map
-> PNG) and `quality_assessment` (structured quality metrics). `library-go` now
-> has a CPU provider for `duplicate_detect` and `qr_barcode_read`; duplicate
-> detection reuses the production pure-Go perceptual-hash implementation, while
-> QR/barcode read is a registered lightweight seam pending the full decoder
-> vertical. These rows require no host provisioning and should report available
-> in `image-tools backends doctor`.
+The in-process providers serve normal maps, quality checks and perceptual
+duplicate detection. The age classifier in the provider matrix is restricted
+to the private safety check. QR reading is retired. Neither is a public tool.
 
 > Status (2026-06-19): Phase 3 golden-contract coverage has started with the
 > no-provisioning CPU rows. Tests now pin structural contracts for `normal_map`
@@ -288,12 +282,11 @@ until a governed installer is provisioned.
 > reports the row red with SDA provisioning guidance instead of the older
 > "no runtime provider" catalog gap.
 
-> Status (2026-06-19): `library-cgo` is partially promoted. The OCR vertical is
-> now a registered provider that probes the Tesseract binary, executes the same
-> `tesseract <image> stdout -l eng` command used by the synchronous analysis API,
-> and writes structured OCR JSON when selected through the shared backend seam.
-> Backend doctor now compares catalog backend+operation coverage, so this OCR
-> provider did not hide the former `library-cgo` `face_detection` gap.
+The Tesseract provider reads English text and word coordinates in one pass
+with `tesseract <image> stdout -l eng -c tessedit_create_tsv=1`. The API and
+CLI expose `ocr.full_text` and `ocr.blocks`. Each word includes its pixel box
+and a confidence between 0 and 1. Book Studio uses both to check the title at
+thumbnail size. A page with no recognized words may omit both fields.
 
 > Status (2026-06-19): `library-cgo` `face_detection` is promoted to a
 > registered OpenCV YuNet provider. It probes `python3` plus `cv2`/`numpy`, runs
@@ -315,7 +308,7 @@ How it works (`packages/pyenv-go`, wired in `main.go`):
 1. `uv` (a host tool — `vrooli host install uv`) builds the venv at
    `<cache-dir>/pyenv/` and syncs it from the embedded, fully-pinned + hashed
    `api/internal/pydeps/requirements.lock` (the single version source of truth).
-   The first build downloads torch (multi-GB) in the background.
+   The first requested Python model can require several GB for the runtime in addition to its weights.
 2. The Go providers invoke the venv interpreter by **absolute path**
    (`<cache-dir>/pyenv/bin/python`) — never a bare `python3` off `PATH`. There is
    **no host-interpreter fallback**: until the venv is built, the Python backends
@@ -380,7 +373,7 @@ not invoke this model path. See [layered photography](layered-photography.md)
 for usage, source-image variants and the unqualified hybrid stages.
 
 You do **not** install the Python stack by hand. Every Python backend runs from a
-private, lock-pinned uv venv that image-tools builds on start (see
+private, lock-pinned uv venv that Image Tools prepares on request (see
 [Python isolation](#python-isolation-isolated-uv-venv) below). The single thing
 to provision is `uv` itself:
 
@@ -388,8 +381,9 @@ to provision is `uv` itself:
 vrooli host install uv
 ```
 
-Restart Image Tools after provisioning; startup builds the private venv from
-the committed lock.
+Choose a Python model in Toolkit and select Install. The installer prepares the
+private environment from the committed lock. A bulk provision request shares
+that work across the selected models. Opening Photos never initiates it.
 
 The exact, fully-pinned + hashed dependency set lives in
 `api/internal/pydeps/requirements.lock` (governed in SDA, regenerated with the
@@ -428,7 +422,8 @@ real asset) fails loud rather than recording a fake install.
 ### Example: background removal on CPU
 
 ```bash
-image-tools models install u2netp --wait          # fetches + validates u2netp.onnx (~4.5 MB)
+# fetches + validates u2netp.onnx (~4.5 MB)
+image-tools models install u2netp --wait
 image-tools ai bg-removal photo.jpg --model u2netp --out cutout.png --wait
 # → background_removal succeeded on u2netp/local-cpu
 ```

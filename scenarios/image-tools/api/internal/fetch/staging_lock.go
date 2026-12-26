@@ -18,7 +18,7 @@ func stageLockPath(stage string, create bool) (string, error) {
 		return "", err
 	}
 	if create {
-		if err := corestorage.EnsureDirectory(parent, 0755); err != nil {
+		if err := corestorage.EnsureDirectory(parent, 0o755); err != nil {
 			return "", err
 		}
 	}
@@ -28,7 +28,7 @@ func stageLockPath(stage string, create bool) (string, error) {
 	}
 	dir := filepath.Join(parent, ".stage-locks")
 	if create {
-		if err := corestorage.EnsureDirectory(dir, 0700); err != nil {
+		if err := corestorage.EnsureDirectory(dir, 0o700); err != nil {
 			return "", err
 		}
 	}

@@ -77,12 +77,12 @@ var Endpoints = []module.EndpointDescriptor{
 			Note:   "Image/mask bytes cannot ride a proto field; the request is multipart (file + mask + protojson params). Parameters stay proto-typed (AIParams) and the submit result is proto-typed (SubmitAIResponse).",
 			ProtoPayloads: &module.RESTProtoPayloads{
 				Request: module.RESTPayload{
-					ProtoFullName: "vrooli.image_tools.v1.ai.AIParams",
+					ProtoFullName: "vrooli.image_tools.v1.shared.AIParams",
 					Transport:     "multipart/form-data",
 					Conformance:   "transport_only",
 				},
 				Response: module.RESTPayload{
-					ProtoFullName: "vrooli.image_tools.v1.ai.SubmitAIResponse",
+					ProtoFullName: "vrooli.image_tools.v1.shared.SubmitAIResponse",
 					Transport:     "json",
 					Conformance:   "protojson",
 				},

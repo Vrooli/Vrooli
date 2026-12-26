@@ -6,6 +6,7 @@ import {
   formatList,
   formatNumber,
   formatRelativeTime,
+  formatTimestamp,
 } from "./format";
 
 describe("locale-aware Intl formatters", () => {
@@ -13,6 +14,23 @@ describe("locale-aware Intl formatters", () => {
     // The setup file resets to cimode before each test; nothing to do here,
     // but be defensive about leaking locale state into following suites.
     await i18n.changeLanguage("cimode");
+  });
+
+  it.each(["ja", "ar"])("formats API timestamps in the chosen %s locale", async (locale) => {
+    await i18n.changeLanguage(locale);
+    const instant = "2026-01-21T16:30:00Z";
+    const date = new Date(instant);
+    const expected = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
+    expect(formatTimestamp(instant)).toBe(expected.format(date));
+    expect(formatTimestamp(date.getTime())).toBe(expected.format(date));
+    expect(formatTimestamp(instant, { dateStyle: "medium" })).toBe(
+      new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(date),
+    );
+  });
+
+  it("keeps a record readable if its timestamp is malformed", () => {
+    expect(formatTimestamp("unknown")).toBe("…");
+    expect(formatTimestamp(NaN)).toBe("…");
   });
 
   describe("formatNumber", () => {

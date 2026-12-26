@@ -1,46 +1,74 @@
 # CLI Commands — Image Tools
 
-The scenario CLI is a thin Go wrapper over the API. Every command
-calls a single API endpoint and renders the result; there is no
-business logic in the CLI. If a command needs to make a decision the
-API doesn't expose, the correct fix is to add the API endpoint —
-**not** to compute it locally.
+The CLI sends requests to the running Image Tools service. Pixel processing,
+model selection, decisions, job execution and storage belong to the API.
 
 The CLI binary is built from `cli/`, installed by `make setup` to
 `~/.vrooli/bin/image-tools`, and rebuilt automatically when its
 sources change (cli-core's stale-detection rebuilds before any command
 that touches the API).
 
-## Source of truth: `cli/manifest.json`
+## Command discovery
 
-The CLI's command surface (groups, commands, positionals, flags,
-RPC bindings, governance metadata) is declared in
-[`cli/manifest.json`](../../cli/manifest.json) and validated against
-[`.vrooli/schemas/cli-manifest.schema.json`](../../../../.vrooli/schemas/cli-manifest.schema.json)
-(schema id `cli-manifest/v1`). The manifest is loaded at startup by
-`cliapp.LoadFromManifest`, which:
+Use [the tool reference](tools.md) for a command by task or
+`image-tools tools list --json` for the running service's exact input schemas.
+[The tool list](../../api/internal/capability/manifests.seed.json) declares the
+tool commands. [commands.json](../../cli/commands.json) holds the other
+commands. `make capability-gen` combines them into the
+[CLI manifest](../../cli/manifest.json) consumed by cli-core, Prompt Manager
+and Program Runtime. Each command describes its arguments, permissions,
+effect and binding. The CLI tests check them against the registered handlers.
 
-- builds each domain's `SubcommandGroup` from its manifest group
-- wires each command's `binding.method` (e.g. `ModelsService.ListModels`)
-  to a handler registered in the domain's `register.go` bindings map
-- fails loudly on missing handlers, dead handlers, or unknown groups
+Program Runtime can invoke unary Connect procedures directly. Commands that
+upload local files use a handler family for the shared upload protocol.
+`jobs watch` uses the streaming client.
 
-Per-domain tests use `cliapp.RequireProtoServiceCoverage` to assert
-that every RPC on the bound proto service either has a manifest command
-binding or appears in the manifest's `omitted[]` list with a reason —
-adding a new RPC without exposing it as a CLI command (or explicitly
-omitting it) fails the test.
+Set the shell variables for job, library, asset and operation IDs to the identifiers from your own run before using these examples.
 
-The manifest's `governance` block (`effect`, `run_eligible`,
-`permissions`, `requires_confirmation`) is consumed by prompt-manager
-to derive action certainty automatically; scenarios that adopt the
-manifest don't need hand-classified action-safety lists.
+## Run a tool on a managed file
 
-`binding.kind` is currently `connect-rpc` only, modelling unary RPCs.
-Commands that can't be expressed that way — the canonical example is
-`jobs watch`, which consumes a server-streaming RPC — are appended to the
-loaded group outside the manifest path in the domain's `register.go` and
-documented in the manifest's `omitted[]` array.
+```sh
+image-tools tools list --family edit --json
+image-tools tools run resize --inputs '{"image":"inputs/swatch.png"}' --settings '{"width":480,"height":320,"fit":"stretch"}'
+```
+
+The `--inputs`, `--settings` and `--ai` flags each take one inline JSON
+object. Use named ports in `--inputs`, controls from the tool schema in
+`--settings`, and model or routing options in `--ai`. Program Runtime
+accepts these objects directly in `image-tools/tools/run`.
+
+Replace the example input with the managed reference returned by an upload
+or a previous job. The server checks the caller's scope. Use the local
+`ops` command for files on your computer. Supply a setting once.
+Pass a UUID with `--operation-id` to retry a queued submission with the
+same key and inputs.
+
+Book art presets can return a saved run with several steps. Follow the
+`steps.id` value from the first command with the second.
+
+```sh
+image-tools tools run book_art_cover --settings '{"prompt":"A green paper kite","width_in":6,"height_in":9}'
+image-tools tools get RUN_ID
+```
+
+The response includes the current stage and the final managed reference
+once the print is ready. For a single job, use `image-tools jobs get JOB_ID`.
+
+## Work with saved steps
+
+```sh
+image-tools steps asset picture.png
+image-tools steps list --kind draft
+image-tools steps get DOCUMENT --revision REVISION
+image-tools steps render DOCUMENT --revision REVISION
+```
+
+`steps create FILE` and `steps update DOCUMENT FILE` accept a JSON document.
+Include `base_revision` on edits to detect a newer revision. Use
+`steps restore DOCUMENT --revision REVISION` to return to an earlier one.
+`steps preview FILE --out PATH` saves a preview to a new file. Use
+`steps keep REF` to keep a result. Request `--remake` on a render only
+when you mean to run a changed model step again.
 
 For environment-variable precedence and CLI config-file shape, see
 [`configuration.md`](configuration.md).
@@ -80,7 +108,7 @@ per [`configuration.md`](configuration.md#cli-config-file)).
 
 ```bash
 image-tools configure api_base http://localhost:15001/api/v1
-image-tools configure token <token>
+image-tools configure token "$token"
 ```
 
 Read values back without an argument:
@@ -101,21 +129,23 @@ Get the current record for one job. Calls `JobsService/GetJob`. Uses the
 **data-retrieval contract**.
 
 ```bash
-image-tools jobs get <job-id>
+image-tools jobs get "$job_id"
 ```
 
 ### `image-tools jobs wait <id>`
 
-Block once until the job is terminal, then print it. Calls
-`JobsService/WaitJob`. A client disconnect does not affect the job.
+Print the final job record using one [server-side wait](api-endpoints.md#post-vrooliimage_toolsv1jobsjobsservicewaitjob).
+If the connection drops, use the same job ID to reattach.
 
 ```bash
-image-tools jobs wait <job-id>
+image-tools jobs wait "$job_id"
 ```
 
 ### `image-tools jobs list [--limit <n>]`
 
-List recent jobs, newest first. Calls `JobsService/ListJobs`.
+List the current owner’s jobs, newest first. Defaults to one server page. With
+an explicit limit the CLI follows `JobsService/ListJobs` cursors until it
+reaches the requested count or the end of the history.
 
 ```bash
 image-tools jobs list --limit 20
@@ -127,7 +157,7 @@ Cancel a running or queued job. Calls `JobsService/CancelJob`. Uses the
 **mutation contract**.
 
 ```bash
-image-tools jobs cancel <job-id>
+image-tools jobs cancel "$job_id"
 ```
 
 ### `image-tools jobs rate <id> --score <1-5> [--note <text>]`
@@ -151,7 +181,7 @@ the manifest path in `register.go` and recorded in the manifest's
 `omitted[]` array. `--json` emits one `ProgressEvent` per line.
 
 ```bash
-image-tools jobs watch <job-id>
+image-tools jobs watch "$job_id"
 ```
 
 ### `image-tools jobs download <id> [--index <n>] --out <path>`
@@ -162,24 +192,40 @@ directory. `--index` selects a variation when the job produced several
 (`result_refs`); it defaults to `0`, and `result_ref` is the first entry.
 
 ```bash
-image-tools jobs download <job-id> --out result.png
-image-tools jobs download <job-id> --index 2 --out variation-3.png
+image-tools jobs download "$job_id" --out result.png
+image-tools jobs download "$job_id" --index 2 --out variation-3.png
 ```
 
-## Scenario commands — `ai` and `analyze` (model lifecycle execution)
+## Image models and analysis
 
-AI commands submit durable jobs through the REST multipart edge and can block
-once with `--wait`. Analysis commands run synchronous image-to-data operations
-and record terminal jobs for observability.
+`ai` commands submit durable jobs. Use `--wait` to wait for the server and
+download a released result. Analysis commands return structured data and
+record the finished job. Each tool's settings, accepted choices and local
+file arguments come from the [tool list](tools.md).
 
-The AI submit command table is **generated** from
-`api/internal/capability/manifests.seed.json` (`make capability-gen` →
-`cli/domains/ai/commands.generated.go`). Every AI-catalog operation has a verb,
-including the restoration ops `deblur`, `face-restore`, and `old-photo-restore`;
-those three refuse with provisioning guidance until their backends are installed.
+Inspect a proposed model choice before submitting a job.
 
-No-download model-lifecycle paths are intentionally exposed through the same
-CLI surface as provisioned model paths:
+```sh
+image-tools ai generate --explain
+image-tools ai pose source.jpg --explain
+image-tools ai book-art-cover --help
+```
+
+Use `--op-params` for model options that have no dedicated flag. A given
+setting can be supplied only once. The CLI checks numeric values, ranges,
+and flags that depend on one another. The server validates the request,
+including the selected model, resource requirements and permission decisions.
+
+A book art preset returns a saved run. For a local print, provide a destination
+with `--wait`. Width and height are the placed dimensions in inches. Omitted
+dimensions come from the selected tool. The CLI checks the stage sequence,
+pixel dimensions, resolution and print settings before saving the PNG.
+
+```sh
+image-tools ai book-art-cover --prompt "A green paper kite" --width-in 6 --height-in 9 --wait --out cover.png
+```
+
+These commands use the built-in image processing tools.
 
 ```bash
 image-tools analyze probe in.png --json
@@ -213,13 +259,13 @@ Two identity/appearance verbs follow the same shape:
 image-tools ai garment-replace photo.jpg --mask outfit.png --prompt "leather jacket" --wait --out restyled.png
 
 # Face swap: the input is the picture to edit, --reference is the photo that
-# supplies the face. Runs locally (no consent needed). Several faces: the largest
+# supplies the face. For several faces, the largest
 # is replaced by default; --target-face N picks another, --all-faces swaps every
 # face, --source-face N picks a face in the reference photo.
 image-tools ai face-swap target.jpg --reference face.jpg --wait --out swapped.png
 image-tools ai face-swap group.jpg --reference face.jpg --target-face 1 --color-match 0.7
 
-# Where it would run, and whether it needs --consent (a cloud route does):
+# Inspect the route and its agreement requirements before submitting.
 image-tools ai face-swap target.jpg --reference face.jpg --byok --explain
 image-tools ai face-swap target.jpg --reference face.jpg --byok --consent --max-cost 0.25 --wait
 ```
@@ -228,15 +274,17 @@ Operation-specific parameters travel as JSON through `--op-params` and are
 validated against the operation's capability schema before submission:
 
 ```bash
-image-tools ai object-removal photo.jpg --mask object.png \
-  --op-params '{"grow_px":12,"halo_threshold":40}'
+image-tools ai object-removal photo.jpg --mask object.png --op-params '{"grow_px":12,"halo_threshold":40}'
 ```
 
 An operation with no declared schema rejects `--op-params` rather than ignoring it.
 
-Neither verb is policy-gated locally. A deployment that turns the consent control
-on (`IMAGE_TOOLS_REQUIRE_CONSENT=1`) asks for `--consent` on these high-weight ops,
-and the provenance/content-scan controls may likewise be enabled independently.
+The service evaluates each request and the result before release.
+`--sell`, `--host` and `--public` state how you plan to use it. Supply
+`--consent`, `--private-ok`, `--terms-ok`, `--away-ok` or `--cost-ok`
+only when the requested agreement has been given. A seed of zero is
+an explicit seed. Leave `--seed` out to let the server choose.
+
 For an attended clean-host install proof, run
 `IMAGE_TOOLS_ALLOW_MODEL_DOWNLOADS=1 make model-install-e2e` from the scenario
 directory; it loops enabled weight-backed models through `models install --wait`
@@ -267,10 +315,8 @@ required reference image. Add `--explain` to print which model/technique would
 run and the resolved adapter stack without submitting.
 
 ```bash
-image-tools ai generate --model sd-1.5 --prompt "a serene mountain lake" \
-  --lora lcm-lora-sdv1-5:1.0 --wait --out lake.png
-image-tools ai generate --model sd-1.5 --prompt "a stone castle" \
-  --controlnet controlnet-canny-sd15:1.0:<control-image-key> --explain
+image-tools ai generate --model sd-1.5 --prompt "a serene mountain lake" --lora lcm-lora-sdv1-5:1.0 --wait --out lake.png
+image-tools ai generate --model sd-1.5 --prompt "a stone castle" --controlnet controlnet-canny-sd15:1.0:"$control_image_key" --explain
 ```
 
 ### Cloud routing: wait budget and spend caps
@@ -366,7 +412,7 @@ reports the path it wrote.
 ```bash
 image-tools ai generate --role image.generate.default --byok --prompt "a finished app icon: a constellation lyre on a dark navy tile" --wait --out concept.png
 image-tools ai generate --role image.vector.default --byok --prompt "eagle line art" --explain
-image-tools ai edit in.png --role image.edit.identity --byok --instruction "remove the shadow" --wait --out edited.png
+image-tools ai edit in.png --role image.edit.identity --byok --prompt "remove the shadow" --wait --out edited.png
 ```
 
 ## Scenario commands — `models` (registry read + enable/disable)
@@ -474,12 +520,12 @@ image-tools models storage --json
 Dry-run the adaptive offload (default) or apply it. Calls
 `ModelsService/OffloadModels`. `--model` (repeatable or comma-separated)
 targets named models, bypassing the idle threshold but never a protection.
-`--apply` removes the selection and prints one receipt per attempt. Offloaded
-catalog weights are re-acquired automatically by the next job that needs them.
+`--apply` removes the selection and prints one receipt per attempt. There is no scheduled removal.
+Reinstall a removed model explicitly or allow acquisition on an eligible job.
 
 ```bash
-image-tools models offload                       # what would go now, and why
-image-tools models offload --model dncnn --apply # offload one idle model
+image-tools models offload
+image-tools models offload --model dncnn --apply
 ```
 
 ### `image-tools models keep <id> [--reason <text>] [--unkeep]` / `image-tools models unkeep <id>`
@@ -678,14 +724,13 @@ image-tools backends doctor --json
 
 ## Scenario commands — `ops` deterministic run surface
 
-Every deterministic operation is a subcommand, generated from the `OpParams`
-wire contract (`make capability-gen`). One flag exists per scalar parameter, named
-by kebab-casing the proto field, so a parameter added to `ops.proto` is reachable
-from the CLI without a handler edit, and a flag can never name a field the server
-does not read. Flag descriptions live in `cli/domains/ops/params.go`.
+Each pixel tool has a command generated from its settings. A scalar
+control such as `padding_px` becomes `--padding-px`. Its label, unit and
+choices provide the command help. The CLI accepts existing parameter files
+for composite and parallax scenes.
 
 ```bash
-image-tools ops list                          # names, categories, summaries
+image-tools ops list
 image-tools ops resize photo.jpg --width 1600 --out hero.webp
 image-tools ops screenshot-cleanup shot.png --padding-px 8 --out clean.png
 image-tools ops canny photo.jpg --amount 1.4 --out edges.png
@@ -725,8 +770,7 @@ under the pure-Go rasterizer (`fill-rule=evenodd` is avoided because oksvg ignor
 it).
 
 ```bash
-image-tools ops vectorize logo.png --keep-colors '#ffffff' --keep-colors '#22d3ee' \
-  --clip-to-largest-rounded-region --inset-px 30 --tolerance-px 0.8 --out logo.svg
+image-tools ops vectorize logo.png --keep-colors '#ffffff' --keep-colors '#22d3ee' --clip-to-largest-rounded-region --inset-px 30 --tolerance-px 0.8 --out logo.svg
 ```
 
 ### `image-tools ops rasterize <input.svg>`
@@ -748,10 +792,8 @@ Pack PNG renders of one SVG or raster into an ICO or ICNS container. Repeatable
 for 256 and 512.
 
 ```bash
-image-tools ops icon-container logo.svg --format ico --sizes 16 --sizes 24 --sizes 32 \
-  --sizes 48 --sizes 64 --sizes 128 --sizes 256 --out icon.ico
-image-tools ops icon-container logo.svg --format icns --sizes 32 --sizes 64 --sizes 128 \
-  --sizes 256 --sizes 512 --sizes 1024 --out icon.icns
+image-tools ops icon-container logo.svg --format ico --sizes 16 --sizes 24 --sizes 32 --sizes 48 --sizes 64 --sizes 128 --sizes 256 --out icon.ico
+image-tools ops icon-container logo.svg --format icns --sizes 32 --sizes 64 --sizes 128 --sizes 256 --sizes 512 --sizes 1024 --out icon.icns
 ```
 
 `image-tools ops list` reports the three operations and lists `ico` and `icns` as
@@ -767,19 +809,17 @@ deleted output, unblur a sensitive result, or change a stored verdict.
 image-tools safety policy
 
 # The common correction: the reviewer refused something legitimate.
-image-tools safety mark-legitimate <job-id> --note "adult subject"
-# The alias and the explicit form are equivalent:
-image-tools safety feedback <job-id> --label legitimate
-image-tools safety feedback <job-id> --label confirmed
-image-tools safety feedback <job-id> --label uncertain
+image-tools safety feedback "$job_id" --label legitimate --note "adult subject"
+image-tools safety feedback "$job_id" --label confirmed
+image-tools safety feedback "$job_id" --label uncertain
 # Label one variation of a multi-image job.
-image-tools safety feedback <job-id> --ref out/a.png --label legitimate
-image-tools safety unmark <job-id>
+image-tools safety feedback "$job_id" --ref out/a.png --label legitimate
+image-tools safety unmark "$job_id"
 
 image-tools safety feedback-list --label legitimate --reason sexual_unassessable
-image-tools safety feedback-stats [--since 2026-11-01T00:00:00Z]
-image-tools safety corpus [--out corpus.jsonl] [--since <rfc3339>] [--label <label>]
-image-tools safety quarantine [--limit N] [--offset N]
+image-tools safety feedback-stats --since 2026-11-01T00:00:00Z
+image-tools safety corpus --out corpus.jsonl --label legitimate
+image-tools safety quarantine --limit 20 --offset 0
 ```
 
 `safety quarantine` lists refused outputs retained for bounded admin review. The
@@ -812,51 +852,13 @@ non-proto report, use the `RunContext` render helpers directly
 (`ctx.RenderList`, `ctx.RenderMutation`, or the operational report
 helpers).
 
-## Adding a new command
+## Adding a command
 
-For a new domain, mirror the `jobs` / `models` command groups: a
-`Register(core, manifest)` returning a `SubcommandGroup` built via
-`cliapp.LoadFromManifest`, plus one handler per RPC in `handlers.go`.
-
-For a command inside an existing domain:
-
-1. If the command needs a new API endpoint (RPC), add it first per
-   [`api-endpoints.md`](api-endpoints.md#adding-a-new-endpoint). The
-   manifest's coverage test will fail otherwise on the next CLI build.
-2. Add a command entry to the matching group in
-   [`cli/manifest.json`](../../cli/manifest.json): `name`, optional
-   `description`, `positionals` / `flags`, the `binding` (service +
-   method), and the `governance` block (`effect`, `run_eligible`,
-   `permissions`, optional `requires_confirmation`). The schema in
-   `.vrooli/schemas/cli-manifest.schema.json` is authoritative.
-3. Implement the handler in `cli/domains/<domain>/handlers.go` (or a
-   focused sibling file) with signature
-   `func(ctx cliapp.RunContext) error`. Read values with
-   `ctx.Flag(...)`, `ctx.BoolFlag(...)`, `ctx.Positional(...)`, and
-   `ctx.JSON()`.
-4. Add the handler to the bindings map in
-   `cli/domains/<domain>/register.go` keyed by `"<Service>.<Method>"`
-   so `cliapp.LoadFromManifest` can wire it. Missing handler or
-   dead handler both fail at startup.
-5. Handler implementation should:
-   - Construct generated Connect clients with
-     `cliapp.NewConnectHTTPClient(core)` for proto-typed operations.
-   - Use `cliapp.UploadFile` only for documented multipart REST
-     exceptions (append those outside the manifest path in
-     `register.go` and document them in the manifest's `omitted[]`).
-   - Render proto-backed responses with `cliapp.RenderProtoList` or
-     `cliapp.RenderProtoMutation`.
-6. Add endpoint metadata in the API handler module and add a matching
-   row to `api/cmd/gen-endpoints/cli_commands_seed.json`. Then run
-   `make endpoints`; do not edit [`.vrooli/endpoints.json`](../../.vrooli/endpoints.json)
-   by hand.
-7. Add a row to this document.
-8. Add a handler test in
-   `cli/domains/<domain>/handlers_test.go` using `clitest.NewTestApp`
-   + `clitest.NewAPIServer` + `clitest.CaptureStdout` (see
-   [`../internal/TESTING.md`](../internal/TESTING.md)). Driving the
-   handler via `cliapp.NewTestRunContextFromArgs` against the manifest's
-   schema gives the closest parity with the dispatched path.
+Follow [the tool contract](../internal/CAPABILITY-MANIFEST.md) for a new
+operation. For a general command, declare the public operation on the API,
+edit the group in [commands.json](../../cli/commands.json) and bind its
+handler in `cli/domains`. Test it using the published argument schema and
+a local test server. Run `make capability-gen` and `make endpoints`.
 
 ## Command structure principles
 
@@ -896,130 +898,118 @@ The `library` domain operates on the same owner-scoped photo collection API as
 the browser. It supports collection/folder setup, asset search, saved searches,
 static albums, import repair queue reads, user-tag maintenance, and manual
 person/pet groups and assignments. Photo IDs can be assigned to a named group
-without model recognition; face and pet-region detection remain separate
-per-library opt-in commands that create reviewable regions. Automatic
-cross-photo identity matching is not implemented.
+without model recognition. Face and pet detection have separate opt-in
+commands that create reviewable regions. Naming remains a manual decision.
+
+Folder import compares the source first and uploads selected, supported
+files only. The comparison records unsupported and excluded paths. Supported
+video containers include MP4, MOV and WebM. The server probes these with
+FFprobe. See [Photo library](library.md) for storage, backup and recovery
+instructions.
 
 ```bash
 image-tools library list
-image-tools library audit <library-id> --limit 100
-image-tools library assets <library-id> --q "garden" --state active --favorite true --review-state keep --min-rating 4 --limit 50
-image-tools library assets <library-id> --min-width 1920 --max-height 1600 --format jpeg --media-type image/jpeg --orientation-state known
-image-tools library assets <library-id> --state trash --limit 50
-image-tools library trash-batch <library-id> --asset-ids <id-1>,<id-2>
-image-tools library restore-batch <library-id> --asset-ids <id-1>,<id-2>
-image-tools library export <library-id> --asset-ids <id-1>,<id-2> --out selected-photos.zip
-image-tools library data-export-snapshot <library-id>
-image-tools library data-export-snapshots <library-id> --limit 100
-image-tools library data-export-show <library-id> <snapshot-id>
-image-tools library data-export-items <library-id> <snapshot-id> --limit 100
-image-tools library data-export-download <library-id> <snapshot-id> --out photo-export
+image-tools library audit "$library_id" --limit 100
+image-tools library assets "$library_id" --q "garden" --state active --favorite true --review-state keep --min-rating 4 --limit 50
+image-tools library assets "$library_id" --min-width 1920 --max-height 1600 --format jpeg --media-type image/jpeg --orientation-state known
+image-tools library assets "$library_id" --state trash --limit 50
+image-tools library trash-batch "$library_id" --asset-ids "$id_1","$id_2"
+image-tools library restore-batch "$library_id" --asset-ids "$id_1","$id_2"
+image-tools library export "$library_id" --asset-ids "$id_1","$id_2" --out selected-photos.zip
+image-tools library data-export-snapshot "$library_id"
+image-tools library data-export-snapshots "$library_id" --limit 100
+image-tools library data-export-show "$library_id" "$snapshot_id"
+image-tools library data-export-items "$library_id" "$snapshot_id" --limit 100
+image-tools library data-export-download "$library_id" "$snapshot_id" --out photo-export
 # Resume an interrupted download into its matching incomplete directory:
-image-tools library data-export-download <library-id> <snapshot-id> --out photo-export --resume true
-image-tools library data-export-delete <library-id> <snapshot-id>
-image-tools library configuration-export <library-id> --out collection-config.json
-image-tools library configuration-import <library-id> --config collection-config.json
+image-tools library data-export-download "$library_id" "$snapshot_id" --out photo-export --resume true
+image-tools library data-export-delete "$library_id" "$snapshot_id"
+image-tools library configuration-export "$library_id" --out collection-config.json
+image-tools library configuration-import "$library_id" --config collection-config.json
 # Apply exported face/pet opt-in states only with this explicit choice:
-image-tools library configuration-import <library-id> --config collection-config.json --apply-detection-policies true
-image-tools library folders <library-id>
-image-tools library folder-archive <library-id> <folder-id>
-image-tools library folder-restore <library-id> <folder-id>
-image-tools library folder-locations <library-id> <folder-id> --limit 100
-image-tools library folder-import <library-id> <folder-id> /path/to/photos
-image-tools library folder-import <library-id> <folder-id> /path/to/photos --resume-run <run-id>
-image-tools library folder-reconcile <library-id> <folder-id> /path/to/photos
-image-tools library folder-reconciliations <library-id> <folder-id> --limit 100
-image-tools library folder-reconciliation-items <library-id> <folder-id> <reconciliation-run-id> --limit 100
-image-tools library folder-relink <library-id> <folder-id> /path/to/photos <from-relative-path> <to-relative-path>
-image-tools library update <library-id> --name "Family archive" --timezone America/New_York --default-metadata-policy descriptive
-image-tools library orientation-reindex <library-id> --limit 100
-image-tools library metadata-reindex <library-id> --policy basic --limit 100
-image-tools library metadata-reindex <library-id> --policy descriptive --limit 100
-image-tools library metadata-reindex <library-id> --run-id <run-id> --limit 100
-image-tools library metadata-reindexes <library-id> --limit 100
-image-tools library metadata-reindex-show <library-id> <run-id>
-image-tools library metadata-reindex-items <library-id> <run-id> --limit 100
-image-tools library metadata-reindex-items <library-id> <run-id> --cursor <opaque-cursor> --limit 100
-image-tools library metadata-reindex-items <library-id> <run-id> --state failed --limit 100
-image-tools library metadata-reindex-retry <library-id> <run-id>
-image-tools library metadata-reindex-cancel <library-id> <run-id>
-image-tools library thumbnail-index <library-id>
-image-tools library thumbnail-indexes <library-id> --limit 100
-image-tools library thumbnail-index-show <library-id> <run-id>
-image-tools library thumbnail-index-items <library-id> <run-id> --state failed --limit 100
-image-tools library thumbnail-index-pause <library-id> <run-id>
-image-tools library thumbnail-index-resume <library-id> <run-id>
-image-tools library thumbnail-index-retry <library-id> <run-id>
-image-tools library thumbnail-index-cancel <library-id> <run-id>
-image-tools library thumbnail-cache-status <library-id>
-image-tools library searches <library-id>
-image-tools library search-create <library-id> --label "Large JPEGs" --query "garden" --sort newest --review-filters '{"favorite":true}' --structural-filters '{"min_width":1920,"format":"jpeg","media_type":"image/jpeg","orientation_state":"known"}'
-image-tools library search-delete <library-id> <search-id>
-image-tools library albums <library-id>
-image-tools library album-create <library-id> --label "Summer 2026"
-image-tools library album-add <library-id> <album-id> --asset-ids <id-1>,<id-2>
-image-tools library album-assets <library-id> <album-id> --sort oldest --limit 50
-image-tools library album-remove <library-id> <album-id> --asset-ids <id-1>
-image-tools library album-delete <library-id> <album-id>
-image-tools library tags <library-id> <asset-id>
-image-tools library tag-catalog <library-id> --q "family" --limit 50
-image-tools library tags-add <library-id> --asset-ids <id-1>,<id-2> --label "family"
-image-tools library tags-remove-all <library-id> --label "old-event"
-image-tools library tags-restore-all <library-id> --label "old-event"
-image-tools library tags-rename <library-id> --old-label "family" --new-label "relatives"
-image-tools library subjects <library-id>
-image-tools library subject-create <library-id> --kind person --label "Alex"
-image-tools library subject-merge <library-id> <source-subject-id> --target-subject-id <target-subject-id>
-image-tools library subject-split <library-id> <source-subject-id> --label "Alex at the beach" --asset-ids <id-1>,<id-2>
-image-tools library subject-assign <library-id> <asset-id> <subject-id>
-image-tools library subject-assets <library-id> <subject-id> --limit 50
-image-tools library categories <library-id> <asset-id>
-image-tools library review <library-id> <asset-id>
-image-tools library review-save <library-id> <asset-id> --rating 5 --favorite true --state keep --note "print candidate"
-image-tools library review-batch <library-id> --asset-ids <id-1>,<id-2> --rating 5 --favorite true --state keep --note "print candidate"
-image-tools library category-suggest <library-id> <asset-id> [--operation-id <uuid>]
-image-tools library category-review <library-id> <asset-id> <suggestion-id> --state accepted
-image-tools library category-override <library-id> <asset-id>
-image-tools library category-override-set <library-id> <asset-id> --categories documents,nature
-image-tools library category-override-set <library-id> <asset-id> --categories ""  # intentionally suppress effective categories
-image-tools library category-override-clear <library-id> <asset-id>  # restore model suggestions
-image-tools library category-override-batch-set <library-id> --asset-ids <id-1>,<id-2> --categories people,nature
-image-tools library category-override-batch-clear <library-id> --asset-ids <id-1>,<id-2>
-image-tools library face-policy <library-id>
-image-tools library face-policy-set <library-id> --enabled true
-image-tools library face-detect <library-id> <asset-id>
-image-tools library faces <library-id> <asset-id>
-image-tools library face-assign <library-id> <asset-id> <face-id> <subject-id>
-image-tools library face-unassign <library-id> <asset-id> <face-id>
-image-tools library pet-policy <library-id>
-image-tools library pet-policy-set <library-id> --enabled true
-image-tools library pet-detect <library-id> <asset-id>
-image-tools library pets <library-id> <asset-id>
-image-tools library pet-assign <library-id> <asset-id> <detection-id> <subject-id>
-image-tools library pet-unassign <library-id> <asset-id> <detection-id>
+image-tools library configuration-import "$library_id" --config collection-config.json --apply-detection-policies true
+image-tools library folders "$library_id"
+image-tools library folder-archive "$library_id" "$folder_id"
+image-tools library folder-restore "$library_id" "$folder_id"
+image-tools library folder-locations "$library_id" "$folder_id" --limit 100
+image-tools library folder-import "$library_id" "$folder_id" /path/to/photos
+image-tools library folder-import "$library_id" "$folder_id" /path/to/photos --resume-run "$run_id"
+image-tools library folder-reconcile "$library_id" "$folder_id" /path/to/photos
+image-tools library folder-reconciliations "$library_id" "$folder_id" --limit 100
+image-tools library folder-reconciliation-items "$library_id" "$folder_id" "$reconciliation_run_id" --limit 100
+image-tools library folder-relink "$library_id" "$folder_id" /path/to/photos "$from_relative_path" "$to_relative_path"
+image-tools library update "$library_id" --name "Family archive" --timezone America/New_York --default-metadata-policy descriptive
+image-tools library summary "$library_id"
+image-tools library analysis "$library_id"
+image-tools library analysis-control "$library_id" pause
+image-tools library analysis-control "$library_id" resume
+image-tools library analysis-control "$library_id" retry
+image-tools library thumbnail-cache-status "$library_id"
+image-tools library searches "$library_id"
+image-tools library search-create "$library_id" --label "Large JPEGs" --query "garden" --sort newest --review-filters '{"favorite":true}' --structural-filters '{"min_width":1920,"format":"jpeg","media_type":"image/jpeg","orientation_state":"known"}'
+image-tools library search-delete "$library_id" "$search_id"
+image-tools library albums "$library_id"
+image-tools library album-create "$library_id" --label "Summer 2026"
+image-tools library album-add "$library_id" "$album_id" --asset-ids "$id_1","$id_2"
+image-tools library album-assets "$library_id" "$album_id" --sort oldest --limit 50
+image-tools library album-remove "$library_id" "$album_id" --asset-ids "$id_1"
+image-tools library album-delete "$library_id" "$album_id"
+image-tools library tags "$library_id" "$asset_id"
+image-tools library tag-catalog "$library_id" --q "family" --limit 50
+image-tools library tags-add "$library_id" --asset-ids "$id_1","$id_2" --label "family"
+image-tools library tags-remove-all "$library_id" --label "old-event"
+image-tools library tags-restore-all "$library_id" --label "old-event"
+image-tools library tags-rename "$library_id" --old-label "family" --new-label "relatives"
+image-tools library subjects "$library_id"
+image-tools library subject-create "$library_id" --kind person --label "Alex"
+image-tools library subject-merge "$library_id" "$source_subject_id" --target-subject-id "$target_subject_id"
+image-tools library subject-split "$library_id" "$source_subject_id" --label "Alex at the beach" --asset-ids "$id_1","$id_2"
+image-tools library subject-assign "$library_id" "$asset_id" "$subject_id"
+image-tools library subject-assets "$library_id" "$subject_id" --limit 50
+image-tools library categories "$library_id" "$asset_id"
+image-tools library review "$library_id" "$asset_id"
+image-tools library review-save "$library_id" "$asset_id" --rating 5 --favorite true --state keep --note "print candidate"
+image-tools library review-batch "$library_id" --asset-ids "$id_1","$id_2" --rating 5 --favorite true --state keep --note "print candidate"
+image-tools library category-suggest "$library_id" "$asset_id" --operation-id "$uuid"
+image-tools library category-review "$library_id" "$asset_id" "$suggestion_id" --state accepted
+image-tools library category-override "$library_id" "$asset_id"
+image-tools library category-override-set "$library_id" "$asset_id" --categories documents,nature
+# restore model suggestions
+image-tools library category-override-clear "$library_id" "$asset_id"
+image-tools library category-override-batch-set "$library_id" --asset-ids "$id_1","$id_2" --categories people,nature
+image-tools library category-override-batch-clear "$library_id" --asset-ids "$id_1","$id_2"
+image-tools library face-policy "$library_id"
+image-tools library face-policy-set "$library_id" --enabled true
+image-tools library face-detect "$library_id" "$asset_id"
+image-tools library faces "$library_id" "$asset_id"
+image-tools library face-assign "$library_id" "$asset_id" "$face_id" "$subject_id"
+image-tools library face-unassign "$library_id" "$asset_id" "$face_id"
+image-tools library pet-policy "$library_id"
+image-tools library pet-policy-set "$library_id" --enabled true
+image-tools library pet-detect "$library_id" "$asset_id"
+image-tools library pets "$library_id" "$asset_id"
+image-tools library pet-assign "$library_id" "$asset_id" "$detection_id" "$subject_id"
+image-tools library pet-unassign "$library_id" "$asset_id" "$detection_id"
 ```
 
-`data-export-snapshot` records a durable cursor-paged inventory of every
-retained asset, including trash, with its original digest and basic catalog
-facts. `data-export-download` writes originals, per-asset basic metadata,
-collection configuration, and a machine-readable manifest to a new local
-directory, verifying each original's byte count and SHA-256. It keeps a marked
-partial directory that can be resumed with the same library and snapshot IDs.
-The manifest identifies that tag/review/category/subject/region/album
-relationships are not included yet, so this is not a complete migration or
-point-in-time backup. `data-export-delete` removes only server inventory
-metadata; it does not delete local packages, catalog assets, or original blobs.
-The selected-photo `export` command remains the bounded ZIP path for selected
-photos.
+Use [portable library transfer](library-portability.md) to move originals and
+catalog relationships between collections. The snapshot includes Private and
+Trash. Keep the downloaded package and reports private. Delete a saved
+inventory with `data-export-delete`. Local packages, catalog assets and original
+files remain available. For a small selection use `export` to download a ZIP.
 
-`library data-import-apply` resumes a durable package import using its saved
-run ID and the same package, preview receipt, and folder mapping. Inspect saved
-runs with `data-import-runs` or `data-import-status`; the run list uses an
-opaque `--cursor`. Use `data-import-assets` and `data-import-records` with
-`--after-sequence` to page checkpoint outcomes. Relationship pages expose
-outcome metadata only, never the source record payload. `data-import-cancel`
-marks a running package apply cancelled and retains committed checkpoints.
-Cancellation is terminal for that run; a fresh apply run is required to continue.
+`data-import-preview` checks originals and compares catalog records without
+changing the destination. `data-import-apply` accepts a complete preview, folder
+mapping and explicit choices for review and category conflicts. The preview
+must include the package fingerprint. If an older report lacks one, rerun
+`data-import-preview` on the unchanged package. The stored run and its new
+lease must agree with the selected library, folder, mappings, package,
+inventory counts and conflict choices before any original is transferred.
+To resume,
+pass the saved `--run-id` and a fresh report path. Inspect progress with
+`data-import-runs`, `data-import-status`, `data-import-assets` and
+`data-import-records`. Cancelling with `data-import-cancel` leaves committed
+changes in place. A cancelled run cannot resume.
 
 Batch tag and subject operations accept 1–200 comma-separated asset IDs. Subject
 merge and split use the library's same-kind and collection ownership checks;
@@ -1030,8 +1020,9 @@ assignments for one exact normalized label across a collection; `tags-restore-al
 restores those assignments. Both are audited, and model-derived assignments
 are left intact. `tag-catalog` pages collection labels with separate active,
 recoverable, and model-review counts, and supports a label substring filter.
-Category suggestions can be generated
-with the shared local-only tagging job path, queried, and accepted or rejected.
+To hide all suggested categories for an asset, pass an empty string to the category override with `--categories ""`. Clearing the override restores the suggestions.
+
+Category suggestions can be generated with the shared local-only tagging job path, queried, and accepted or rejected.
 The API resolves the stored photo reference from the owned asset; callers do
 not supply a blob reference. An optional operation ID makes a retry refer to
 the same durable job.
@@ -1045,6 +1036,11 @@ entries as unsupported. `--resume-run <run-id>` opts into resuming an incomplete
 uses that run's saved folder settings, verifies the complete reselected
 manifest in bounded batches before reacquiring its lease, then uploads only
 pending or failed paths. Successfully imported and skipped paths are retained.
+The CLI checks each upload receipt against the destination library, original
+size and digest. A partial import prints the counts and exits nonzero if any
+file failed. Record the run ID and retry with `--resume-run` after resolving
+the error. Unsupported formats and files excluded by the folder settings
+are skips. A run with only skips and successes exits successfully.
 If automatic category suggestions are enabled in the saved folder settings,
 the CLI runs the existing local category job after each successful non-duplicate
 upload and saves verified suggestions. Category failures leave the photo import
@@ -1074,8 +1070,7 @@ durable history and path outcomes with `--limit` and the returned opaque
 `--cursor`. Folder `--settings` JSON accepts `metadata_policy` values `none`,
 `basic`, or `descriptive`: `basic` extracts the EXIF camera allowlist, while
 `descriptive` also extracts allowlisted IPTC-IIM/XMP titles, captions,
-headlines, and keywords. Defaults and legacy snapshots continue to mean
-`none`; changing settings does not reprocess already imported photos. Catalog
+headlines, and keywords. New folders inherit the library default. Legacy snapshots retain their previous policy. Changing settings leaves already imported photos intact. Catalog
 metadata retains schema, policy, parser version, and field source provenance.
 The descriptive policy excludes GPS, creator/contact fields, person/location
 fields, serials, unknown tags, and raw metadata packets; authored title,
@@ -1086,53 +1081,20 @@ the supplied local source directory, computes its SHA-256, size, and
 modification time, then sends those values and the two relative paths to the
 library API. The API relinks metadata only: it does not verify that the old
 path disappeared, and it does not move or delete photo bytes.
-`orientation-reindex` walks unknown-orientation assets in bounded API pages
-(default 50, maximum 200) until the cursor is exhausted. It prints aggregate
-processed, updated, and failed counts; Ctrl-C cancels the active request, and a
-completed run with failed assets exits with an error after reporting the counts.
-`metadata-reindex` starts an owner-triggered, library-wide metadata backfill and
-requires an explicit `--policy basic|descriptive`; it applies the selected
-policy to the deduplicated retained catalog assets, including trashed assets,
-regardless of the settings saved on linked source folders. It snapshots the
-policy and processing versions for that run. The command prints the durable run
-ID before processing, pages the API with bounded requests, prints aggregate run
-counts, the policy/timezone/parser/extractor snapshot, and stable failure-code
-counts; it exits with an error if the run ends with failed items. If interrupted
-or if a request fails, resume the same run with
-`metadata-reindex <library-id> --run-id <run-id>`; the CLI restarts from page
-one and polls while another worker's item leases remain active, so completed
-items are skipped and expired processing leases can be reclaimed. The run ID
-printed before processing is the recovery handle. `--policy` must be omitted
-when resuming. `metadata-reindexes` and `metadata-reindex-show` inspect durable
-run history and aggregate counts. `metadata-reindex-items` returns one bounded
-item page, including every state by default; use `--state failed` to filter that
-page to failure items, and use the returned opaque cursor to continue paging.
-`metadata-reindex-retry`
-returns failed items to pending under the original immutable policy snapshot;
-run `metadata-reindex --run-id <run-id>` to process them. `metadata-reindex-cancel`
-stops future claims while preserving completed work and item history. These
-operations send no source paths, blob references, or image bytes through the
-CLI API boundary.
-`library update` edits an existing collection's name and IANA capture time
-zone. A timezone change affects future imports and backfills; existing
-metadata stays unchanged until the owner explicitly starts a backfill.
-`--default-metadata-policy none|basic|descriptive` sets the policy inherited by
-new source-folder configurations that omit their own metadata policy. Existing
-folders retain their saved policy. Omit the flag to leave the current default
-unchanged.
-Collection names remain unique per owner, and updates are recorded in the
-collection audit history.
-`thumbnail-index` starts or returns the active durable thumbnail indexing run.
-The returned run ID is the handle for `thumbnail-index-show` and the
-cursor-paged `thumbnail-index-items` command. Use `thumbnail-index-pause` to
-stop new claims while preserving completed work, then `thumbnail-index-resume`
-to continue pending items with a new idempotent jobs-manager attempt. A
-thumbnail already being processed may finish its checkpoint during a pause.
-`thumbnail-index-retry` requeues failed items under the same run; cancellation
-preserves completed work and item history. `thumbnail-cache-status` reports the
-latest measurement from the storage owner's retention cycle, which may lag
-until its next scheduled cycle. Thumbnail operations send no source paths,
-blob references, or image bytes through the CLI API boundary.
+
+The [library guide](library.md) explains background work, original storage,
+backup and recovery. `library summary` gives current counts and original bytes.
+`library analysis` breaks down pending, running, completed, failed and disabled
+work by analyzer version. `analysis-control pause` stops new claims. An active
+item may finish. Use `resume` to continue and `retry` after addressing failures,
+such as a missing local model. `thumbnail-cache-status` shows the latest
+storage retention measurement.
+
+`library update` changes the collection name, IANA capture timezone or
+`--default-metadata-policy none|basic|descriptive`. New collections default to
+`basic`. Existing folders retain their own saved policy. A timezone change
+applies to future date extraction. Omit any flag to keep the current value.
+
 The `assets`, `album-assets`, and `subject-assets` commands accept `--min-width`,
 `--max-width`, `--min-height`, and `--max-height` in oriented display pixels,
 exact `--format` and `--media-type` values, and `--orientation-state known|unknown`.

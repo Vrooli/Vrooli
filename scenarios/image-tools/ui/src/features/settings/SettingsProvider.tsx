@@ -1,6 +1,5 @@
 import {
   useCallback,
-  useContext,
   useEffect,
   useMemo,
   useState,
@@ -58,12 +57,4 @@ export function SettingsProvider({ children, initialSettings }: SettingsProvider
   const value = useMemo<SettingsContextValue>(() => ({ settings, setSettings }), [settings, setSettings]);
 
   return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;
-}
-
-export function useSettings(): SettingsContextValue {
-  const ctx = useContext(SettingsContext);
-  if (!ctx) {
-    throw new Error("useSettings must be called inside <SettingsProvider>");
-  }
-  return ctx;
 }

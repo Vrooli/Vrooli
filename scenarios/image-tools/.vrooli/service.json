@@ -12,7 +12,7 @@
     "scenario_audience": "scenario-authenticator:image-tools",
     "requires_authenticator": false,
     "public_routes": ["/health", "/api/v1/health", "/ready"],
-    "protected_routes": ["/api/v1/library/"],
+    "protected_routes": ["/api/v1/", "/vrooli.image_tools.v1."],
     "capabilities": [
       {"id": "image-tools:read", "effect": "read", "agent_eligible": false},
       {"id": "image-tools:write", "effect": "write", "agent_eligible": false}
@@ -22,7 +22,7 @@
     "parent": "vrooli",
     "name": "image-tools",
     "displayName": "Image Tools",
-    "description": "Local-first image toolbox: deterministic editing, on-demand AI generation/enhancement, and image analysis via CLI, UI, and API.",
+    "description": "Tarazed photo library and studio with a local image processing service, reusable edits and on-demand models for people and applications.",
     "version": "0.0.1",
     "type": "business-application",
     "category": "ai_tools",
@@ -130,7 +130,7 @@
         "class": "data",
         "regenerable": false,
         "subpath": "models",
-        "rationale": "Downloaded model weights are never candidates for blob-output cleanup or generic pruning. The image-tools owner (internal/modelstorage) acquires governed catalog weights on demand and offloads idle ones adaptively by headroom above the 50GiB shared disk floor, protecting in-use, job-held, kept, freshly installed, use-unknown, locally built and non-reacquirable (manual/custom/imported) weights; every offload writes a model_offload_receipt row (`image-tools models storage`).",
+        "rationale": "Installed weights remain until the owner chooses to remove them. Model Storage reports disk pressure and eligible choices, protects in-use and pinned models and records removals.",
         "budget": {
           "max_bytes": "160GiB",
           "rationale": "Observed model weights are approximately 45GiB (2026-11-21); the ceiling surfaces runaway downloads. It is alarm-only: reclaim is owner-driven by disk headroom, not by this ceiling."
@@ -161,6 +161,18 @@
         },
         "reclaim": {
           "pruner": "custom"
+        }
+      },
+      "library_originals": {
+        "rung": "owned",
+        "kind": "dir",
+        "class": "data",
+        "regenerable": false,
+        "subpath": "blobs/library",
+        "rationale": "The photo catalog and content-addressed originals share one data root. Only emptying trash removes unreferenced managed originals. The library backup includes originals, albums, people and edit history.",
+        "budget": {
+          "max_bytes": "1TiB",
+          "rationale": "An alarm for a large private library. Storage pressure never authorizes removal."
         }
       },
       "input_blobs": {
@@ -394,8 +406,8 @@
         "subpath": "blobs/input",
         "rationale": "Legacy singular input blob directory kept while old database keys are resolved; no new writer selects it.",
         "budget": {
-          "max_bytes": "512MiB",
-          "rationale": "Alarm-only bound for a stale compatibility directory."
+          "max_bytes": "768MiB",
+          "rationale": "637 MiB measured at the December 2026 cutover, with space for two 64 MiB uploads during a rolling replacement. Existing keys remain addressable. Only the inputs directory accepts new uploads."
         }
       },
       "legacy_output_blobs": {
@@ -612,7 +624,7 @@
       "when": [
         "develop"
       ],
-      "notes": "Data-declared release host tool (internal/tools/uv) fetched no-sudo into ~/.vrooli/bin. On the next start image-tools builds/repairs the venv from the embedded lock; until uv is installed the Python backends report unavailable (surfaced before use), never falling back to the shared interpreter. The single Python-dependency source of truth is the lock \u2014 there is no separate pip step."
+      "notes": "Data-declared release host tool (internal/tools/uv) fetched no-sudo into ~/.vrooli/bin. Installing a Python model or provisioning a set of models prepares the isolated runtime from the embedded lock. Opening the library leaves it alone. The single Python-dependency source of truth is the lock \u2014 there is no separate pip step."
     },
     {
       "name": "tesseract",

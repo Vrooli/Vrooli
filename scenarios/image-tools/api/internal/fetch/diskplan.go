@@ -5,20 +5,19 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
+	"maps"
 	"math"
 	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
-	"sort"
-	"strconv"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/vrooli/envkit-go"
 
-	sharedcapacity "github.com/vrooli/vrooli/packages/capacity"
+	"github.com/vrooli/vrooli/packages/capacity"
 	"image-tools/internal/diskpolicy"
 	"image-tools/internal/modelenv"
 )
@@ -35,144 +34,134 @@ const (
 	sizeProbeBodyLimit             = 1 << 20
 )
 
-// PlanInstallDiskJob creates a bounded peak sized by the model's real bytes
-// for one model or adapter install: the artifact once at the model root (staging
-// is renamed into place on the same filesystem) plus 10% slack, bounded tool
-// temporaries and a bounded Hub cache allowance (library caches are pinned under
-// the managed root, see internal/modelenv). It is admitted by shared host disk
-// admission against the floor internal/diskpolicy resolves. A missing catalog
-// size invokes bounded public metadata probes before any acquisition begins; an
-// unknown or over-ceiling result is rejected before the caller writes. Growth
-// beyond the slack extends the lease before the next chunk is written.
-func PlanInstallDiskJob(ctx context.Context, ownerID, jobID, root string, sizeMB int, source Source, buildExpansion int) (sharedcapacity.DiskJobRequest, error) {
-	if strings.TrimSpace(ownerID) == "" || strings.TrimSpace(jobID) == "" || strings.TrimSpace(root) == "" {
-		return sharedcapacity.DiskJobRequest{}, errors.New("image-tools disk plan requires owner, job, and model root")
-	}
-	if source.LocalPath != "" {
-		return sharedcapacity.DiskJobRequest{}, errors.New("local-path artifacts do not write an install copy and do not need a disk acquisition lease")
-	}
-	if err := source.Repo.ValidateSnapshotSize(); err != nil {
-		return sharedcapacity.DiskJobRequest{}, err
-	}
-	size := source.Repo.SnapshotBytes
-	if size == 0 && sizeMB > 0 {
-		if int64(sizeMB) > math.MaxInt64/(1<<20) {
-			return sharedcapacity.DiskJobRequest{}, errors.New("catalog size overflows bytes")
-		}
-		size = int64(sizeMB) << 20
-	}
-	// Each asset occupies space at the same time in the install staging
-	// directory. Size estimates may describe just the primary checkpoint.
-	var assetsMinimum int64
-	for _, asset := range source.Assets {
-		if asset.MinBytes <= 0 {
-			continue
-		}
-		if assetsMinimum > math.MaxInt64-asset.MinBytes {
-			return sharedcapacity.DiskJobRequest{}, errors.New("artifact bundle size overflows bytes")
-		}
-		assetsMinimum += asset.MinBytes
-	}
-	size = max(size, assetsMinimum)
-	// The fixed owner ceiling bounds an estimate the catalog does not declare
-	// (a bounded metadata probe). A catalog-declared size is a reviewed fact: its
-	// derived peak is bounded by that declaration, by the growth guard (which
-	// refuses writes past the planned root peak beyond the owner ceiling), and by
-	// the shared host disk admission (free space above the diskpolicy floor).
-	// Capping declared sizes too made every catalog model above ~7.7 GB
-	// uninstallable regardless of free disk.
-	declared := size > 0
-	if size <= 0 {
-		probed, err := ProbeSourceSize(ctx, source)
-		if err != nil {
-			return sharedcapacity.DiskJobRequest{}, fmt.Errorf("bounded size probe failed before acquisition: %w", err)
-		}
-		size = probed
-	}
-	if size <= 0 {
-		return sharedcapacity.DiskJobRequest{}, errors.New("size probe returned no positive artifact size")
-	}
-	if !declared && size > InstallOwnerCeilingBytes {
-		return sharedcapacity.DiskJobRequest{}, fmt.Errorf("image-tools install estimate %d bytes exceeds the 25 GB owner planning ceiling", size)
-	}
-	if size > math.MaxInt64/2 {
-		return sharedcapacity.DiskJobRequest{}, errors.New("install peak overflows bytes")
-	}
-	// Staging lives beside the destination and is renamed into place on the
-	// same filesystem, so the root writes one copy; a replaced install already
-	// occupies its bytes. Ten percent covers approximate catalog sizes; the
-	// growth guard extends the lease before any byte beyond it is written.
-	rootPeak := size + max(size/10, int64(64<<20))
-	if buildExpansion > 1 {
-		if rootPeak > math.MaxInt64/int64(buildExpansion) {
-			return sharedcapacity.DiskJobRequest{}, errors.New("model build peak overflows bytes")
-		}
-		rootPeak *= int64(buildExpansion)
-	}
-	// Installers hash and verify in place; the temp directory only holds tool
-	// scratch (archive listings, partial index files), never a second copy.
-	tempPeak := max(int64(128<<20), min(size/16, int64(2<<30)))
-	canonicalRoot, err := canonicalDiskJobPath(root)
-	if err != nil {
-		return sharedcapacity.DiskJobRequest{}, fmt.Errorf("resolve model install root for disk admission: %w", err)
-	}
-	canonicalTemp, err := canonicalDiskJobPath(os.TempDir())
-	if err != nil {
-		return sharedcapacity.DiskJobRequest{}, fmt.Errorf("resolve temporary directory for disk admission: %w", err)
-	}
-	paths := []sharedcapacity.DiskJobPath{{Path: canonicalRoot, Role: "model-adapter-staging-and-final", PeakBytes: rootPeak}, {Path: canonicalTemp, Role: "installer-and-model-tool-temporary", PeakBytes: tempPeak}}
-	seenCache := map[string]int{}
-	addCache := func(path, role string, peak int64) error {
-		if strings.TrimSpace(path) == "" {
-			return nil
-		}
-		canonical, err := canonicalDiskJobPath(path)
-		if err != nil {
-			return err
-		}
-		if index, found := seenCache[canonical]; found {
-			if peak > paths[index].PeakBytes {
-				paths[index].PeakBytes = peak
-			}
-			if !diskJobPathHasRole(paths[index].Role, role) {
-				paths[index].Role = strings.Trim(paths[index].Role+","+role, ",")
-			}
-		} else {
-			seenCache[canonical] = len(paths)
-			paths = append(paths, sharedcapacity.DiskJobPath{Path: canonical, Role: role, PeakBytes: peak})
-		}
-		return nil
-	}
-	// Library caches are pinned under the managed root (internal/modelenv), so
-	// the admitted cache charge is that directory, never an inherited HF_HOME.
-	pins := modelenv.MustLoad().Pins(modelenv.Root())
-	for _, item := range []struct{ path, role string }{
-		{pins["HF_HOME"], "huggingface-home-cache"}, {pins["HF_HUB_CACHE"], "huggingface-hub-cache"},
-	} {
-		peak := min(size, HuggingFaceCacheAllowanceBytes)
-		if item.role == "huggingface-home-cache" {
-			peak = 1
-		}
-		if err := addCache(item.path, item.role, peak); err != nil {
-			return sharedcapacity.DiskJobRequest{}, err
-		}
-	}
-	paths, err = sumDuplicateDiskJobPaths(paths)
-	if err != nil {
-		return sharedcapacity.DiskJobRequest{}, err
-	}
+const (
+	stagingRole   = "model-adapter-staging-and-final"
+	temporaryRole = "installer-and-model-tool-temporary"
+	hubRole       = "huggingface-hub-cache"
+	homeRole      = "huggingface-home-cache"
+)
 
-	total := int64(0)
-	for _, p := range paths {
-		if total > math.MaxInt64-p.PeakBytes {
-			return sharedcapacity.DiskJobRequest{}, errors.New("install peak overflows bytes")
-		}
-		total += p.PeakBytes
+// PlanInstallDiskJob admits one staged copy, scratch space, and the managed
+// cache. A reviewed declaration may exceed the owner ceiling for probes.
+// Every plan remains subject to the shared host disk floor.
+func PlanInstallDiskJob(ctx context.Context, ownerID, jobID, root string, sizeMB int, source Source, buildExpansion int) (capacity.DiskJobRequest, error) {
+	if strings.TrimSpace(ownerID) == "" || strings.TrimSpace(jobID) == "" || strings.TrimSpace(root) == "" {
+		return capacity.DiskJobRequest{}, errors.New("image-tools disk plan requires owner, job, and model root")
 	}
-	if !declared && total > InstallOwnerCeilingBytes {
-		return sharedcapacity.DiskJobRequest{}, fmt.Errorf("complete model/adapter install peak %d bytes exceeds the 25 GB owner planning ceiling", total)
+	size, probed, err := source.estimate(ctx, sizeMB)
+	if err != nil {
+		return capacity.DiskJobRequest{}, err
+	}
+	paths, err := installPaths(root, size)
+	if err != nil {
+		return capacity.DiskJobRequest{}, err
+	}
+	total, err := chargePaths(paths, size, size+max(size/10, 64<<20), int64(max(1, buildExpansion)))
+	if err != nil {
+		return capacity.DiskJobRequest{}, err
+	}
+	if probed && total > InstallOwnerCeilingBytes {
+		return capacity.DiskJobRequest{}, fmt.Errorf("complete model/adapter install peak %d bytes exceeds the 25 GB owner planning ceiling", total)
 	}
 	return diskpolicy.Request(ownerID, jobID, paths), nil
+}
+
+func (s Source) estimate(ctx context.Context, sizeMB int) (int64, bool, error) {
+	size, err := s.declaredBytes(sizeMB)
+	if err != nil || size > 0 {
+		return size, false, err
+	}
+	size, err = ProbeSourceSize(ctx, s)
+	if err != nil {
+		return 0, true, fmt.Errorf("bounded size probe failed before acquisition: %w", err)
+	}
+	return size, true, nil
+}
+
+// The snapshot is exact. A catalog estimate may cover only the primary
+// checkpoint, so every auxiliary file contributes to the lower bound.
+func (s Source) declaredBytes(sizeMB int) (int64, error) {
+	if s.LocalPath != "" {
+		return 0, errors.New("local-path artifacts do not write an install copy and do not need a disk acquisition lease")
+	}
+	if err := s.Repo.ValidateSnapshotSize(); err != nil {
+		return 0, err
+	}
+	minimum := s.Repo.SnapshotBytes
+	for _, asset := range s.Assets {
+		if asset.MinBytes > math.MaxInt64-minimum {
+			return 0, errors.New("artifact bundle size overflows bytes")
+		}
+		minimum += max(0, asset.MinBytes)
+	}
+	if s.Repo.SnapshotBytes > 0 || sizeMB <= 0 {
+		return minimum, nil
+	}
+	if int64(sizeMB) > math.MaxInt64>>20 {
+		return 0, errors.New("catalog size overflows bytes")
+	}
+	return max(minimum, int64(sizeMB)<<20), nil
+}
+
+func installPaths(root string, size int64) ([]capacity.DiskJobPath, error) {
+	if size <= 0 || size > math.MaxInt64/2 {
+		return nil, errors.New("invalid install size or peak overflow")
+	}
+	pins := modelenv.MustLoad().Pins(modelenv.Root())
+	byPath := map[string]capacity.DiskJobPath{}
+	for _, item := range []struct{ path, role string }{
+		{root, stagingRole},
+		{os.TempDir(), temporaryRole},
+		{pins["HF_HOME"], homeRole},
+		{pins["HF_HUB_CACHE"], hubRole},
+	} {
+		canonical, err := canonicalDiskJobPath(item.path)
+		if err != nil {
+			return nil, fmt.Errorf("resolve %s for disk admission: %w", item.role, err)
+		}
+		entry := byPath[canonical]
+		entry.Path = canonical
+		entry.Role = strings.TrimPrefix(entry.Role+","+item.role, ",")
+		byPath[canonical] = entry
+	}
+	paths := make([]capacity.DiskJobPath, 0, len(byPath))
+	for _, key := range slices.Sorted(maps.Keys(byPath)) {
+		paths = append(paths, byPath[key])
+	}
+	return paths, nil
+}
+
+// Initial admission and later extensions share the same charges. Roles can
+// alias on disk. A cache charged to the Hub already includes its home marker.
+func chargePaths(paths []capacity.DiskJobPath, size, staging, expansion int64) (int64, error) {
+	if staging > math.MaxInt64/expansion {
+		return 0, errors.New("model build peak overflows bytes")
+	}
+	var total int64
+	for i, p := range paths {
+		var peak, extra int64
+		if diskJobPathHasRole(p.Role, stagingRole) {
+			peak = staging * expansion
+		}
+		if diskJobPathHasRole(p.Role, temporaryRole) {
+			extra = max(128<<20, min(size/16, 2<<30))
+		}
+		switch {
+		case diskJobPathHasRole(p.Role, hubRole), diskJobPathHasRole(p.Role, "huggingface-transformers-cache"):
+			extra += min(size, HuggingFaceCacheAllowanceBytes)
+		case diskJobPathHasRole(p.Role, homeRole):
+			extra++
+		}
+		if peak > math.MaxInt64-extra {
+			return 0, fmt.Errorf("disk admission peak overflows for canonical path %s", p.Path)
+		}
+		paths[i].PeakBytes = max(p.PeakBytes, peak+extra)
+		if total > math.MaxInt64-paths[i].PeakBytes {
+			return 0, errors.New("install peak overflows bytes")
+		}
+		total += paths[i].PeakBytes
+	}
+	return total, nil
 }
 
 func canonicalDiskJobPath(path string) (string, error) {
@@ -206,31 +195,6 @@ func canonicalDiskJobPath(path string) (string, error) {
 	}
 }
 
-func sumDuplicateDiskJobPaths(paths []sharedcapacity.DiskJobPath) ([]sharedcapacity.DiskJobPath, error) {
-	byPath := make(map[string]sharedcapacity.DiskJobPath, len(paths))
-	for _, path := range paths {
-		old, found := byPath[path.Path]
-		if found {
-			if old.PeakBytes > math.MaxInt64-path.PeakBytes {
-				return nil, fmt.Errorf("disk admission peak overflows for canonical path %s", path.Path)
-			}
-			old.PeakBytes += path.PeakBytes
-			if !diskJobPathHasRole(old.Role, path.Role) {
-				old.Role = strings.Trim(old.Role+","+path.Role, ",")
-			}
-			byPath[path.Path] = old
-		} else {
-			byPath[path.Path] = path
-		}
-	}
-	out := make([]sharedcapacity.DiskJobPath, 0, len(byPath))
-	for _, path := range byPath {
-		out = append(out, path)
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Path < out[j].Path })
-	return out, nil
-}
-
 // PinHuggingFaceCache returns a copy of the production repository fetcher with
 // all Hugging Face cache paths redirected to the admitted filesystem.
 func PinHuggingFaceCache(repo RepoFetcher, cachePath string) RepoFetcher {
@@ -250,11 +214,7 @@ func PinHuggingFaceCache(repo RepoFetcher, cachePath string) RepoFetcher {
 	values["HF_HOME"] = filepath.Dir(cachePath)
 	values["HF_HUB_CACHE"] = cachePath
 	values["HUGGINGFACE_HUB_CACHE"] = cachePath
-	keys := make([]string, 0, len(values))
-	for key := range values {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
+	keys := slices.Sorted(maps.Keys(values))
 	clone.Env = make([]string, 0, len(keys))
 	for _, key := range keys {
 		clone.Env = append(clone.Env, key+"="+values[key])
@@ -265,7 +225,7 @@ func PinHuggingFaceCache(repo RepoFetcher, cachePath string) RepoFetcher {
 // GrowthCeilingBytes bounds lease extensions for a planned request: twice the
 // plan, and never less than the fixed probe ceiling. Shared admission still
 // refuses any extension the host cannot hold.
-func GrowthCeilingBytes(request sharedcapacity.DiskJobRequest) int64 {
+func GrowthCeilingBytes(request capacity.DiskJobRequest) int64 {
 	var total int64
 	for _, p := range request.Paths {
 		if total > math.MaxInt64/2-p.PeakBytes {
@@ -277,9 +237,9 @@ func GrowthCeilingBytes(request sharedcapacity.DiskJobRequest) int64 {
 }
 
 // HuggingFaceCachePath selects the cache declared by the admitted request.
-func HuggingFaceCachePath(request sharedcapacity.DiskJobRequest) string {
+func HuggingFaceCachePath(request capacity.DiskJobRequest) string {
 	for _, path := range request.Paths {
-		if diskJobPathHasRole(path.Role, "huggingface-hub-cache") {
+		if diskJobPathHasRole(path.Role, hubRole) {
 			return path.Path
 		}
 	}
@@ -301,13 +261,11 @@ func ProbeSourceSize(ctx context.Context, source Source) (int64, error) {
 		}
 		total = repoBytes
 	}
-	assets, err := source.ResolvedAssets()
+	assets, err := source.installAssets("")
 	if err != nil {
 		return 0, err
 	}
-	if len(assets) == 0 && !source.HasRepo() {
-		return 0, ErrNoDownloadSource
-	}
+
 	for _, asset := range assets {
 		size, err := probeURLSize(probeCtx, client, asset.URL)
 		if err != nil {
@@ -322,46 +280,37 @@ func ProbeSourceSize(ctx context.Context, source Source) (int64, error) {
 }
 
 func probeURLSize(ctx context.Context, client *http.Client, rawURL string) (int64, error) {
-	u, err := url.Parse(rawURL)
-	if err != nil || u.Scheme != "https" && u.Scheme != "http" {
-		return 0, fmt.Errorf("artifact URL must use HTTP(S)")
+	head, err := http.NewRequestWithContext(ctx, http.MethodHead, rawURL, nil)
+	if err != nil || head.URL.Scheme != "http" && head.URL.Scheme != "https" {
+		return 0, errors.New("artifact URL must use HTTP(S)")
 	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodHead, rawURL, nil)
-	if err != nil {
-		return 0, err
-	}
-	response, err := client.Do(request)
+	response, err := client.Do(head)
 	if err != nil {
 		return 0, err
 	}
 	response.Body.Close()
-	if response.StatusCode >= 200 && response.StatusCode < 300 && response.ContentLength > 0 {
+	if response.StatusCode == http.StatusOK && response.ContentLength > 0 {
 		return response.ContentLength, nil
 	}
-	request, err = http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
-	if err != nil {
-		return 0, err
-	}
-	request.Header.Set("Range", "bytes=0-0")
-	response, err = client.Do(request)
+	return probeRange(ctx, client, rawURL)
+}
+
+// A one-byte 206 has Content-Length 1 regardless of the artifact size.
+// Only a well-formed range declares the complete length.
+func probeRange(ctx context.Context, client *http.Client, rawURL string) (int64, error) {
+	response, err := requestBytes(ctx, client, rawURL, "bytes=0-0")
 	if err != nil {
 		return 0, err
 	}
 	defer response.Body.Close()
-	_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 1))
-	if value := response.Header.Get("Content-Range"); value != "" {
-		if i := strings.LastIndex(value, "/"); i >= 0 {
-			n, parseErr := strconv.ParseInt(value[i+1:], 10, 64)
-			if parseErr == nil && n > 0 {
-				return n, nil
-			}
-		}
-	}
-	if response.StatusCode == http.StatusPartialContent && response.ContentLength > 0 {
-		return response.ContentLength, nil
-	}
-	if response.StatusCode >= 200 && response.StatusCode < 300 && response.ContentLength == 1 {
+	if response.StatusCode == http.StatusOK && response.ContentLength == 1 {
 		return 1, nil
+	}
+	if response.StatusCode == http.StatusPartialContent {
+		end, total, err := contentRange(response, 0)
+		if err == nil && end == 0 {
+			return total, nil
+		}
 	}
 	return 0, fmt.Errorf("server did not provide a bounded content length (status %d)", response.StatusCode)
 }
@@ -371,25 +320,28 @@ func probeRepoSize(ctx context.Context, client *http.Client, repo RepoSpec) (int
 		return 0, ErrRepoRevisionUnpinned
 	}
 	u := "https://huggingface.co/api/models/" + url.PathEscape(repo.RepoID) + "/tree/" + url.PathEscape(repo.Revision) + "?recursive=true&expand=true"
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
-	if err != nil {
-		return 0, err
-	}
-	response, err := client.Do(request)
+	response, err := requestBytes(ctx, client, u, "")
 	if err != nil {
 		return 0, err
 	}
 	defer response.Body.Close()
-	if response.StatusCode < 200 || response.StatusCode >= 300 {
+	if response.StatusCode != http.StatusOK {
 		return 0, fmt.Errorf("metadata endpoint returned HTTP %d", response.StatusCode)
 	}
-	body, err := io.ReadAll(io.LimitReader(response.Body, sizeProbeBodyLimit+1))
+	// A single bounded metadata request must describe the entire tree.
+	for _, link := range response.Header.Values("Link") {
+		if strings.Contains(strings.ToLower(link), "next") {
+			return 0, errors.New("repository metadata is paginated; declare the pinned snapshot size")
+		}
+	}
+	body, err := readBounded(response, sizeProbeBodyLimit, fmt.Errorf("repository size metadata exceeds %d-byte probe limit", sizeProbeBodyLimit))
 	if err != nil {
 		return 0, err
 	}
-	if len(body) > sizeProbeBodyLimit {
-		return 0, fmt.Errorf("repository size metadata exceeds %d-byte probe limit", sizeProbeBodyLimit)
-	}
+	return repoMetadataBytes(body)
+}
+
+func repoMetadataBytes(body []byte) (int64, error) {
 	var files []struct {
 		Type string `json:"type"`
 		Size int64  `json:"size"`

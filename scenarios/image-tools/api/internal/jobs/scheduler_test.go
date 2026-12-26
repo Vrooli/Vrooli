@@ -174,7 +174,7 @@ func TestCancelWaitsForEveryClaimAndIgnoresLateSuccess(t *testing.T) {
 		t.Fatal(err)
 	}
 	<-started
-	if err := m.Cancel(job.ID); err != nil {
+	if err := m.Cancel(t.Context(), job.ID); err != nil {
 		t.Fatal(err)
 	}
 	<-releasing

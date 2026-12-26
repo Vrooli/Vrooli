@@ -7,7 +7,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"image-tools/internal/jobs"
@@ -47,10 +49,24 @@ type Report struct {
 }
 
 type Service struct {
-	Installer     *models.Installer
-	EnsureRuntime func(context.Context, func(int, string)) error
-	EnsureBackend func(context.Context, models.Model) error
-	RuntimeNeeded func(models.Model) bool
+	Installer         *models.Installer
+	EnsureRuntime     func(context.Context, func(int, string)) error
+	EnsureBackend     func(context.Context, models.Model) error
+	RuntimeNeeded     func(models.Model) bool
+	PythonInterpreter string
+}
+
+// SetupBytes estimates additional disk space on the first install that uses
+// the managed Python environment. This is a measured Linux footprint, shared by
+// subsequent models. The size of downloads and other platforms can differ.
+func (s *Service) SetupBytes(m models.Model) int64 {
+	if s.RuntimeNeeded == nil || !s.RuntimeNeeded(m) {
+		return 0
+	}
+	if info, err := os.Stat(s.PythonInterpreter); err == nil && info.Mode().IsRegular() {
+		return 0
+	}
+	return 5_300_000_000
 }
 
 // Run retains timings and partial outcomes even when a model fails. A canceled
@@ -89,45 +105,27 @@ func (s *Service) Run(ctx context.Context, job jobs.Job, emit func(int, string))
 		Models:              make([]ModelResult, 0, len(request.ModelIDs)),
 	}
 	var failures []error
-	var runtimeErr error
-	runtimeDone := false
+	prepare := sync.OnceValue(func() error {
+		if s.EnsureRuntime == nil {
+			return nil
+		}
+		began := time.Now()
+		err := s.EnsureRuntime(ctx, emit)
+		report.RuntimeSeconds = time.Since(began).Seconds()
+		if err != nil {
+			report.RuntimeError = err.Error()
+		}
+		return err
+	})
 	for i, id := range request.ModelIDs {
 		if err := ctx.Err(); err != nil {
 			failures = append(failures, err)
 			break
 		}
 		start := time.Now()
-		m, err := s.Installer.Resolve(ctx, id)
-		if err == nil {
-			if rightsErr := models.RequireLocalUsePermitted(ctx, s.Installer.Rights, m); rightsErr != nil {
-				err = fmt.Errorf("model %s cannot be provisioned: %w", id, rightsErr)
-			}
-		}
-		if err == nil && m.Backend == models.BackendOpenRouter {
-			err = fmt.Errorf("model %s is remote; local provisioning cannot supply credentials", id)
-		}
-		if err == nil && s.RuntimeNeeded != nil && s.RuntimeNeeded(m) {
-			if !runtimeDone {
-				runtimeDone = true
-				began := time.Now()
-				if s.EnsureRuntime != nil {
-					runtimeErr = s.EnsureRuntime(ctx, emit)
-				}
-				report.RuntimeSeconds = time.Since(began).Seconds()
-				if runtimeErr != nil {
-					report.RuntimeError = runtimeErr.Error()
-				}
-			}
-			err = runtimeErr
-		}
-		if err == nil && s.EnsureBackend != nil {
-			err = s.EnsureBackend(ctx, m)
-		}
-		if err == nil {
-			_, err = s.Installer.InstallForJob(ctx, id, job.ID+":"+id, func(p int, message string) {
-				emit((i*100+p)/len(request.ModelIDs), id+": "+message)
-			})
-		}
+		_, err := s.install(ctx, id, job.ID+":"+id, prepare, func(p int, message string) {
+			emit((i*100+p)/len(request.ModelIDs), id+": "+message)
+		})
 		readCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 		state, stateErr := s.Installer.Lifecycle(readCtx, id)
 		cancel()
@@ -157,4 +155,51 @@ func (s *Service) Run(ctx context.Context, job jobs.Job, emit func(int, string))
 		return jobs.Result{}, err
 	}
 	return jobs.Result{Meta: map[string]string{EvidenceKey: string(raw)}}, errors.Join(failures...)
+}
+
+// InstallModel is the single-model job from Toolkit and the CLI. Both it
+// and a provisioning plan check rights before touching a runtime or weights.
+func (s *Service) InstallModel(ctx context.Context, job jobs.Job, emit func(int, string)) (jobs.Result, error) {
+	var input models.InstallPayload
+	if err := json.Unmarshal(job.Payload, &input); err != nil {
+		return jobs.Result{}, fmt.Errorf("decode install payload: %w", err)
+	}
+	if emit == nil {
+		emit = func(int, string) {}
+	}
+	record, err := s.install(ctx, input.ModelID, job.ID, func() error {
+		if s.EnsureRuntime == nil {
+			return nil
+		}
+		return s.EnsureRuntime(ctx, emit)
+	}, emit)
+	if err != nil {
+		return jobs.Result{}, err
+	}
+	return jobs.Result{Ref: record.Path}, nil
+}
+
+func (s *Service) install(ctx context.Context, id, jobID string, prepare func() error, emit func(int, string)) (models.InstallRecord, error) {
+	var empty models.InstallRecord
+	m, err := s.Installer.Resolve(ctx, id)
+	if err != nil {
+		return empty, err
+	}
+	if err := models.RequireLocalUsePermitted(ctx, s.Installer.Rights, m); err != nil {
+		return empty, fmt.Errorf("model %s cannot be provisioned: %w", id, err)
+	}
+	if m.Backend == models.BackendOpenRouter {
+		return empty, fmt.Errorf("model %s is remote; local provisioning cannot supply credentials", id)
+	}
+	if s.RuntimeNeeded != nil && s.RuntimeNeeded(m) {
+		if err := prepare(); err != nil {
+			return empty, err
+		}
+	}
+	if s.EnsureBackend != nil {
+		if err := s.EnsureBackend(ctx, m); err != nil {
+			return empty, err
+		}
+	}
+	return s.Installer.InstallForJob(ctx, id, jobID, emit)
 }

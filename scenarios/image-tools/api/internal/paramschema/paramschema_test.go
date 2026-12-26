@@ -1,6 +1,8 @@
 package paramschema
 
 import (
+	"math"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -169,5 +171,90 @@ func TestValidateStringLength(t *testing.T) {
 	}
 	if _, err := Compile([]byte(`{"type":"object","properties":{"text":{"type":"string","minLength":-1}}}`)); err == nil {
 		t.Error("a negative minLength should not compile")
+	}
+}
+
+func TestCompileRejectsMistypedOrMissingConstraints(t *testing.T) {
+	for _, part := range []string{
+		`"properties":{"x":null}`,
+		`"properties":{"x":{"type":"string","patern":"[a-z]"}}`,
+		`"properties":{"x":{"type":"string","pattern":"["}}`,
+		`"properties":{"x":{"type":"string","maxLength":0,"minLength":1}}`,
+		`"properties":{"x":{"type":"array","maxItems":-1,"items":{"type":"number"}}}`,
+		`"properties":{"x":{"type":"array"}}`,
+		`"properties":{"x":{"type":"integer","minimum":"0"}}`,
+		`"properties":{"x":{"type":"number","minimum":10,"maximum":9}}`,
+		`"required":["missing"]`,
+		`"requiresTrue":{"x":["not_a_flag"]},"properties":{"x":{"type":"number"},"not_a_flag":{"type":"string"}}`,
+		`"withinFrame":false`,
+	} {
+		if _, err := Compile([]byte(`{"type":"object",` + part + `}`)); err == nil {
+			t.Errorf("invalid contract accepted: %s", part)
+		}
+	}
+}
+
+func TestValidatePatternsAndFiniteNumbers(t *testing.T) {
+	s := mustCompile(t, `{"type":"object","properties":{"grid":{"type":"string","pattern":"^[0-9]{1,2}[xX][0-9]{1,2}$"},"scale":{"type":"number"}}}`)
+	if err := s.Validate(map[string]any{"grid": "10X2", "scale": 0.0}); err != nil {
+		t.Fatal(err)
+	}
+	for _, values := range []map[string]any{{"grid": "2 by 4"}, {"scale": math.NaN()}, {"scale": math.Inf(1)}} {
+		if s.Validate(values) == nil {
+			t.Errorf("invalid parameters accepted: %v", values)
+		}
+	}
+}
+
+func TestValidateFrameAtNestedIndex(t *testing.T) {
+	s := mustCompile(t, `{"type":"object","properties":{"boxes":{"type":"array","items":{"type":"object","withinFrame":true}}}}`)
+	box := map[string]any{"x": 0.5, "width": 0.5, "y": 0.0, "height": 1.0}
+	if err := s.Validate(map[string]any{"boxes": []any{box}}); err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []any{nil, map[string]any{}, map[string]any{"x": 0.5, "width": 0.51, "y": 0.0, "height": 1.0}, map[string]any{"x": 0.5, "width": 0.5, "y": 0.1, "height": 0.0}} {
+		if err := s.Validate(map[string]any{"boxes": []any{box, bad}}); err == nil || !strings.Contains(err.Error(), "boxes[1]") {
+			t.Errorf("expected qualified error for %v, got %v", bad, err)
+		}
+	}
+}
+
+func TestReadOnlySchemaViewsAreIndependentOfTheValidator(t *testing.T) {
+	s := mustCompile(t, `{"type":"object","properties":{"mode":{"type":"array","items":{"type":"string","enum":["all","one"]}},"flag":{"type":"boolean"},"size":{"type":"integer","enum":[1,2]}},"required":["flag"],"requiresTrue":{"mode":["flag"]}}`)
+	mode := s.Property("mode")
+	if s.Kind() != "object" || !s.Required("flag") || s.Required("mode") || mode.Items().Kind() != "string" || s.Property("missing") != nil || s.Items() != nil || s.Property("size").Choices() != nil {
+		t.Fatal("schema view disagrees with declared fields")
+	}
+	names, choices, switches := s.Names(), mode.Choices(), s.RequiresTrue("mode")
+	if !slices.Equal(names, []string{"flag", "mode", "size"}) || !slices.Equal(choices, []string{"all", "one"}) || !slices.Equal(switches, []string{"flag"}) {
+		t.Fatalf("unexpected projection %v %v %v", names, choices, switches)
+	}
+	names[0], choices[0], switches[0] = "other", "other", "other"
+	if s.Names()[0] != "flag" || mode.Choices()[0] != "all" || s.RequiresTrue("mode")[0] != "flag" {
+		t.Error("a projection changed the shared contract")
+	}
+	if err := s.Validate(map[string]any{"flag": true, "mode": []any{"all"}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Validate(map[string]any{"flag": true, "mode": "all"}); err == nil {
+		t.Fatal("expected an array")
+	}
+}
+
+func TestInvalidNestedTypeAndDependency(t *testing.T) {
+	for _, raw := range []string{
+		`{"type":"object","properties":{"text":{"type":"missing"}}}`,
+		`{"type":"object","properties":{"text":{"type":"string"}},"requiresTrue":{"text":[]}}`,
+	} {
+		if _, err := Compile([]byte(raw)); err == nil {
+			t.Fatalf("accepted bad schema %s", raw)
+		}
+	}
+	s := mustCompile(t, `{"type":"object","properties":{"text":{"type":"string"}}}`)
+	if s.Validate(map[string]any{"text": true}) == nil {
+		t.Fatal("accepted a boolean as a string")
+	}
+	if s.Property("missing").Choices() != nil {
+		t.Fatal("undeclared field must not offer choices")
 	}
 }

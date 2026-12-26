@@ -58,13 +58,7 @@ func (h *connectHandler) ListOperationModels(ctx context.Context, req *connect.R
 	}
 	host, registry, customIDs, overlay, installs := preview.Host, preview.Registry, preview.CustomIDs, st.overlay, st.installs
 
-	// Backend software readiness, keyed by provider/backend family name.
-	providerStatus := map[string]internalbackends.BackendStatus{}
-	if h.deps.Backends != nil {
-		for _, b := range h.deps.Backends.DoctorForModels(ctx, registry.Models()).Backends {
-			providerStatus[b.Name] = b
-		}
-	}
+	providerStatus := h.deps.Backends.OperationReadiness(ctx, op)
 
 	// Candidate models: the FULL menu for the op — every model whose effective op
 	// set contains it, native OR architecture-derived (proven or not), so a base
@@ -296,7 +290,7 @@ type toolTier struct {
 
 // backendReadiness resolves the provisioning posture of the host program model m
 // needs to execute, separate from whether its weights are downloaded.
-func (h *connectHandler) backendReadiness(ctx context.Context, m internalmodels.Model, providerStatus map[string]internalbackends.BackendStatus, cache map[string]*toolTier) *modelsv1.BackendReadiness {
+func (h *connectHandler) backendReadiness(ctx context.Context, m internalmodels.Model, providerStatus map[string]internalbackends.Availability, cache map[string]*toolTier) *modelsv1.BackendReadiness {
 	br := &modelsv1.BackendReadiness{Backend: m.Backend}
 	if st, ok := providerStatus[m.Backend]; ok {
 		br.Ready = st.Available

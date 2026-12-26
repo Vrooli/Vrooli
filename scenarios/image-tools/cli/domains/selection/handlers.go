@@ -1,16 +1,15 @@
 package selection
 
 import (
-	"context"
 	"fmt"
-	"strconv"
 	"strings"
 
-	"connectrpc.com/connect"
 	"github.com/vrooli/cli-core/cliapp"
-
 	selectionv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/selection"
 	selectionconnect "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/selection/selection_v1connect"
+
+	"image-tools/cli/internal/media"
+	"image-tools/cli/internal/rpc"
 )
 
 type handlers struct {
@@ -23,16 +22,16 @@ func newHandlers(core *cliapp.ScenarioApp) *handlers { return &handlers{core: co
 func (h *handlers) classes(ctx cliapp.RunContext) error {
 	httpClient, baseURL := cliapp.NewConnectHTTPClient(h.core)
 	client := selectionconnect.NewSelectionServiceClient(httpClient, baseURL)
-	resp, err := client.ListRegionClasses(context.Background(), connect.NewRequest(&selectionv1.ListRegionClassesRequest{}))
+	resp, err := rpc.Call("list region classes", client.ListRegionClasses, &selectionv1.ListRegionClassesRequest{})
 	if err != nil {
-		return cliapp.WrapAPIError("list region classes", err, nil)
+		return err
 	}
-	results := make([]string, 0, len(resp.Msg.Classes))
-	for _, c := range resp.Msg.Classes {
+	results := make([]string, 0, len(resp.Classes))
+	for _, c := range resp.Classes {
 		results = append(results, fmt.Sprintf("%-11s %s (%d edits)", c.Name, c.Summary, len(c.Edits)))
 	}
-	return cliapp.RenderProtoList(ctx, resp.Msg, cliapp.ListReport{
-		Summary:        []string{fmt.Sprintf("%d region classes.", len(resp.Msg.Classes))},
+	return cliapp.RenderProtoList(ctx, resp, cliapp.ListReport{
+		Summary:        []string{fmt.Sprintf("%d region classes.", len(resp.Classes))},
 		ResultsHeading: "Classes",
 		Results:        results,
 	})
@@ -43,14 +42,14 @@ func (h *handlers) suggest(ctx cliapp.RunContext) error {
 	class := ctx.Positional("class")
 	httpClient, baseURL := cliapp.NewConnectHTTPClient(h.core)
 	client := selectionconnect.NewSelectionServiceClient(httpClient, baseURL)
-	resp, err := client.SuggestEdits(context.Background(), connect.NewRequest(&selectionv1.SuggestEditsRequest{RegionClass: class}))
+	resp, err := rpc.Call("suggest edits", client.SuggestEdits, &selectionv1.SuggestEditsRequest{RegionClass: class})
 	if err != nil {
-		return cliapp.WrapAPIError("suggest edits", err, nil)
+		return err
 	}
-	return cliapp.RenderProtoList(ctx, resp.Msg, cliapp.ListReport{
-		Summary:        []string{fmt.Sprintf("Contextual edits for %q:", resp.Msg.RegionClass)},
+	return cliapp.RenderProtoList(ctx, resp, cliapp.ListReport{
+		Summary:        []string{fmt.Sprintf("Contextual edits for %q:", resp.RegionClass)},
 		ResultsHeading: "Edits",
-		Results:        editLines(resp.Msg.Edits),
+		Results:        editLines(resp.Edits),
 	})
 }
 
@@ -69,13 +68,10 @@ func (h *handlers) segment(ctx cliapp.RunContext) error {
 		return err
 	}
 
-	out := ""
-	if ctx.FlagDeclared("out") {
-		out = ctx.Flag("out")
-	}
-	changes := warnLines(res.Warnings)
+	out := ctx.Flag("out")
+	changes := media.Warnings(res.Warnings)
 	if out != "" && res.MaskRef != "" {
-		if err := downloadBlob(h.core, res.MaskRef, out); err != nil {
+		if err := media.Save(h.core, res.MaskRef, out); err != nil {
 			return err
 		}
 		changes = append(changes, fmt.Sprintf("wrote mask %s", out))
@@ -93,48 +89,48 @@ func (h *handlers) segment(ctx cliapp.RunContext) error {
 
 // buildSegmentParams assembles SegmentParams from the segment command flags.
 func buildSegmentParams(ctx cliapp.RunContext) (*selectionv1.SegmentParams, error) {
-	p := &selectionv1.SegmentParams{}
-	switch strings.ToLower(flagOr(ctx, "mode")) {
+	point, box := ctx.Flag("point"), ctx.Flag("box")
+	if point != "" && box != "" {
+		return nil, fmt.Errorf("use either --point or --box")
+	}
+	mode := selectionMode(ctx.Flag("mode"), point, box)
+	tolerance, err := media.Tolerance(ctx.Flag("tolerance"))
+	if err != nil {
+		return nil, err
+	}
+	p := &selectionv1.SegmentParams{ModelOverride: ctx.Flag("model"), Tolerance: tolerance}
+	switch mode {
 	case "point":
+		v, err := media.Fractions("point", point, 2)
+		if err != nil {
+			return nil, err
+		}
 		p.Mode = selectionv1.SegmentMode_SEGMENT_MODE_POINT
+		p.Points = []*selectionv1.Point{{X: v[0], Y: v[1]}}
 	case "box":
+		b, err := parseBox(box)
+		if err != nil {
+			return nil, err
+		}
 		p.Mode = selectionv1.SegmentMode_SEGMENT_MODE_BOX
-	case "auto", "":
-		if flagOr(ctx, "point") != "" {
-			p.Mode = selectionv1.SegmentMode_SEGMENT_MODE_POINT
-		} else if flagOr(ctx, "box") != "" {
-			p.Mode = selectionv1.SegmentMode_SEGMENT_MODE_BOX
-		} else {
-			p.Mode = selectionv1.SegmentMode_SEGMENT_MODE_AUTO
-		}
+		p.Box = b
+	case "auto":
+		p.Mode = selectionv1.SegmentMode_SEGMENT_MODE_AUTO
 	default:
-		return nil, fmt.Errorf("unknown --mode %q (point|box|auto)", flagOr(ctx, "mode"))
-	}
-	if pt := flagOr(ctx, "point"); pt != "" {
-		x, y, err := parsePair(pt)
-		if err != nil {
-			return nil, fmt.Errorf("--point %q: %w (want x,y in 0..1)", pt, err)
-		}
-		p.Points = []*selectionv1.Point{{X: x, Y: y}}
-	}
-	if bx := flagOr(ctx, "box"); bx != "" {
-		vals, err := parseQuad(bx)
-		if err != nil {
-			return nil, fmt.Errorf("--box %q: %w (want x,y,w,h in 0..1)", bx, err)
-		}
-		p.Box = &selectionv1.Box{X: vals[0], Y: vals[1], Width: vals[2], Height: vals[3]}
-	}
-	if tol := flagOr(ctx, "tolerance"); tol != "" {
-		v, err := strconv.ParseFloat(tol, 64)
-		if err != nil {
-			return nil, fmt.Errorf("--tolerance %q: %w", tol, err)
-		}
-		p.Tolerance = v
-	}
-	if m := flagOr(ctx, "model"); m != "" {
-		p.ModelOverride = m
+		return nil, fmt.Errorf("unknown --mode %q (point|box|auto)", mode)
 	}
 	return p, nil
+}
+
+func parseBox(raw string) (*selectionv1.Box, error) {
+	v, err := media.Fractions("box", raw, 4)
+	if err != nil {
+		return nil, err
+	}
+	if v[2] == 0 || v[3] == 0 || v[0]+v[2] > 1 || v[1]+v[3] > 1 {
+		return nil, fmt.Errorf("--box must be a nonempty rectangle within the image")
+	}
+	return &selectionv1.Box{X: v[0], Y: v[1], Width: v[2], Height: v[3]}, nil
 }
 
 func editLines(edits []*selectionv1.SuggestedEdit) []string {
@@ -153,49 +149,16 @@ func editLines(edits []*selectionv1.SuggestedEdit) []string {
 	return out
 }
 
-func warnLines(warnings []string) []string {
-	out := make([]string, 0, len(warnings))
-	for _, w := range warnings {
-		out = append(out, "warning: "+w)
+func selectionMode(mode, point, box string) string {
+	mode = strings.ToLower(mode)
+	if mode != "" && mode != "auto" {
+		return mode
 	}
-	return out
-}
-
-func flagOr(ctx cliapp.RunContext, name string) string {
-	if ctx.FlagDeclared(name) {
-		return ctx.Flag(name)
+	if point != "" {
+		return "point"
 	}
-	return ""
-}
-
-func parsePair(s string) (float64, float64, error) {
-	parts := strings.Split(s, ",")
-	if len(parts) != 2 {
-		return 0, 0, fmt.Errorf("want two comma-separated values")
+	if box != "" {
+		return "box"
 	}
-	x, err := strconv.ParseFloat(strings.TrimSpace(parts[0]), 64)
-	if err != nil {
-		return 0, 0, err
-	}
-	y, err := strconv.ParseFloat(strings.TrimSpace(parts[1]), 64)
-	if err != nil {
-		return 0, 0, err
-	}
-	return x, y, nil
-}
-
-func parseQuad(s string) ([4]float64, error) {
-	var out [4]float64
-	parts := strings.Split(s, ",")
-	if len(parts) != 4 {
-		return out, fmt.Errorf("want four comma-separated values")
-	}
-	for i, p := range parts {
-		v, err := strconv.ParseFloat(strings.TrimSpace(p), 64)
-		if err != nil {
-			return out, err
-		}
-		out[i] = v
-	}
-	return out, nil
+	return "auto"
 }

@@ -1,14 +1,14 @@
 package models
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
-
-	"image-tools/internal/smoke"
 )
 
 // LifecycleState describes model preparation, independently of enablement and
@@ -40,30 +40,24 @@ type ModelLifecycle struct {
 
 func (s ModelLifecycle) Ready() bool { return s.State == ModelReady }
 
-// Transition rejects out-of-order completion. Reinstallation is the explicit
-// recovery path from every settled state; only a smoking/building/installed
-// model may become ready. Evidence reconciliation uses Lifecycle below.
+// Only settled models may be removed or reinstalled. Completion requires
+// evidence from an active install, build or smoke test.
+var settledStates = []LifecycleState{"", ModelAbsent, ModelInstalled, ModelReady, ModelStale, ModelFailed}
+
+var priorStates = map[LifecycleState][]LifecycleState{
+	ModelAbsent:     settledStates,
+	ModelInstalling: settledStates,
+	ModelInstalled:  {ModelInstalling, ModelBuilding, ModelSmoking},
+	ModelBuilding:   {ModelInstalled},
+	ModelSmoking:    {ModelInstalled, ModelBuilding},
+	ModelReady:      {ModelInstalled, ModelBuilding, ModelSmoking},
+	ModelStale:      {ModelReady, ModelInstalled, ModelSmoking},
+	ModelFailed:     {ModelInstalling, ModelInstalled, ModelBuilding, ModelSmoking},
+}
+
+// Transition rejects out-of-order completion without changing the caller's record.
 func (s ModelLifecycle) Transition(next LifecycleState) (ModelLifecycle, error) {
-	valid := false
-	switch next {
-	case ModelInstalling:
-		valid = s.State == "" || s.State == ModelAbsent || s.State == ModelInstalled || s.State == ModelReady || s.State == ModelStale || s.State == ModelFailed
-	case ModelInstalled:
-		valid = s.State == ModelInstalling || s.State == ModelBuilding || s.State == ModelSmoking
-	case ModelBuilding:
-		valid = s.State == ModelInstalled
-	case ModelSmoking:
-		valid = s.State == ModelInstalled || s.State == ModelBuilding
-	case ModelReady:
-		valid = s.State == ModelInstalled || s.State == ModelBuilding || s.State == ModelSmoking
-	case ModelStale:
-		valid = s.State == ModelReady || s.State == ModelInstalled || s.State == ModelSmoking
-	case ModelFailed:
-		valid = s.State == ModelInstalling || s.State == ModelInstalled || s.State == ModelBuilding || s.State == ModelSmoking
-	case ModelAbsent:
-		valid = s.State == "" || s.State == ModelAbsent || s.State == ModelInstalled || s.State == ModelReady || s.State == ModelStale || s.State == ModelFailed
-	}
-	if !valid {
+	if !slices.Contains(priorStates[next], s.State) {
 		return s, fmt.Errorf("models: invalid lifecycle transition %q -> %q for %q", s.State, next, s.ModelID)
 	}
 	s.State = next
@@ -140,10 +134,6 @@ func (in *Installer) lifecycleForModel(ctx context.Context, m Model) (ModelLifec
 // model_install query per picker candidate while keeping lifecycle state and
 // artifact validation authoritative.
 func (in *Installer) LifecycleFromInstallList(ctx context.Context, m Model, record InstallRecord, found bool) (ModelLifecycle, error) {
-	if !found && !m.RequiresWeights() {
-		record, _ = in.installedRecord(ctx, m.ID)
-		found = true
-	}
 	if !found {
 		record = InstallRecord{ID: m.ID}
 	}
@@ -163,93 +153,96 @@ func (in *Installer) lifecycleFromInstallRecord(ctx context.Context, m Model, kn
 	}
 	observed := in.observeLifecycle(ctx, m, r, knownInstall)
 	if r.State == ModelReady && observed.State == ModelStale {
-		stale, err := r.Transition(ModelStale)
-		if err != nil {
+		if _, err := r.Transition(observed.State); err != nil {
 			return ModelLifecycle{}, err
 		}
-		stale.Reason = observed.Reason
-		stale.Detail = observed.Detail
-		stale.ArtifactHash = observed.ArtifactHash
-		stale.RuntimeHash = observed.RuntimeHash
-		stale.UpdatedAt = in.now()
+		observed.UpdatedAt = in.now()
 		if in.State != nil {
-			if err := in.State.saveLifecycle(ctx, stale); err != nil {
+			if err := in.State.saveLifecycle(ctx, observed); err != nil {
 				return ModelLifecycle{}, err
 			}
 		}
-		observed = stale
 	}
 	return observed, nil
 }
 
+// An existing file is evidence only for the model named by the install row.
+func (m Model) installedAt(rec InstallRecord) bool {
+	return rec.ID == m.ID && rec.Installed && pathExists(rec.Path)
+}
+
+// A non-nil list entry is authoritative, including a missing row. A built-in
+// provider never needs a row or an artifact directory.
+func (in *Installer) installation(ctx context.Context, m Model, known *InstallRecord) (InstallRecord, bool) {
+	if rec, ok := WeightlessInstallRecord(m); ok {
+		return rec, true
+	}
+	if known != nil {
+		return *known, m.installedAt(*known)
+	}
+	return in.installedRecord(ctx, m.ID)
+}
+
+func (r ModelLifecycle) observed(state LifecycleState, reason string) ModelLifecycle {
+	r.State, r.Reason = state, reason
+	return r
+}
+
 func (in *Installer) observeLifecycle(ctx context.Context, m Model, r ModelLifecycle, knownInstall *InstallRecord) ModelLifecycle {
-	set := func(state LifecycleState, reason string) ModelLifecycle {
-		r.State, r.Reason = state, reason
-		return r
-	}
-	var installed InstallRecord
-	var ok bool
-	if knownInstall != nil {
-		installed = *knownInstall
-		ok = installed.Installed && pathExists(installed.Path)
-	} else {
-		installed, ok = in.installedRecord(ctx, m.ID)
-	}
+	installed, ok := in.installation(ctx, m, knownInstall)
 	if !ok {
 		if r.State == ModelFailed {
 			return r
 		}
-		return set(ModelAbsent, "needs_model_install")
+		return r.observed(ModelAbsent, "needs_model_install")
 	}
 	// A catalog pin may change after a prior install was marked ready. Its
 	// recorded acquisition digest must still match the current pin before old
 	// smoke evidence can make the newly described artifact runnable.
 	if m.Source.Checksum.Status == "pinned" && m.Source.Checksum.Value != "" &&
 		!strings.EqualFold(installed.Checksum, m.Source.Checksum.Value) {
-		return set(ModelStale, "artifact_pin_changed")
+		return r.observed(ModelStale, "artifact_pin_changed")
 	}
 	artifactHash := installed.Checksum
 	if m.BuildProfile != nil {
 		var ready bool
 		artifactHash, ready = buildOutputReady(m.BuildProfile, installed.Path)
 		if !ready {
-			return set(ModelInstalled, "build_not_ready")
+			return r.observed(ModelInstalled, "build_not_ready")
 		}
 	}
 	// Backend preparation writes this state. Read paths never launch import or
 	// device probes: health and doctor consume evidence, and explicit provision
 	// revalidates it after a backend repair.
 	if r.Reason == "needs_backend" {
-		return set(ModelInstalled, "needs_backend")
+		return r.observed(ModelInstalled, "needs_backend")
 	}
-	dir := installed.Path
-	if dir == "" {
-		dir = in.ModelDir(m.ID)
-	}
+	dir := cmp.Or(installed.Path, in.ModelDir(m.ID))
 	r.ArtifactHash = artifactHash
 	if in.Smoke != nil {
 		r.RuntimeHash = in.Smoke.LockHash
 	}
+
 	st := in.smokeStatusFor(m, dir, artifactHash)
-	if !st.Applicable {
-		if m.Backend == "python-sidecar" || m.Backend == BackendDiffusers || m.Backend == "onnxruntime" || m.Backend == "triposr" || IsTransformersBackend(m.Backend) {
-			return set(ModelInstalled, "smoke_unsupported")
-		}
-		return set(ModelReady, "ready")
-	}
-	if !st.EnvProvisioned {
-		return set(ModelInstalled, "env_not_provisioned")
-	}
-	if !st.HasVerdict {
-		if _, exists := smoke.ReadVerdict(in.smokeEvidenceDir(m, dir)); exists {
-			return set(ModelStale, "smoke_pending")
-		}
-		return set(ModelInstalled, "smoke_pending")
-	}
-	if !st.Verdict.Pass {
+	return st.readiness(m, r)
+}
+
+func (st SmokeStatus) readiness(m Model, r ModelLifecycle) ModelLifecycle {
+	switch {
+	case !st.Applicable && NeedsLoadSmokeContract(m):
+		return r.observed(ModelInstalled, "smoke_unsupported")
+	case !st.Applicable:
+		return r.observed(ModelReady, "ready")
+	case !st.EnvProvisioned:
+		return r.observed(ModelInstalled, "env_not_provisioned")
+	case st.stale:
+		return r.observed(ModelStale, "smoke_pending")
+	case !st.HasVerdict:
+		return r.observed(ModelInstalled, "smoke_pending")
+	case !st.Verdict.Pass:
 		r.Detail = st.Verdict.Reason
-		return set(ModelFailed, "smoke_failed")
+		return r.observed(ModelFailed, "smoke_failed")
 	}
 	r.Detail = ""
-	return set(ModelReady, "ready")
+	return r.observed(ModelReady, "ready")
 }

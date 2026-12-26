@@ -10,14 +10,7 @@ import (
 	"image-tools/internal/safety"
 )
 
-// localTierConsent is the shipped rule on a personal install: the route-locality
-// rule only, so local runs stay unrestricted.
-func localTierConsent(ctx context.Context, op, weight, tier string, faces func(context.Context) (int, error)) (bool, string) {
-	need := safety.NewGate(safety.TierLocal, nil).ConsentForInput(ctx, safety.Weight(weight), op, tier, faces)
-	return need.Required, need.Reason
-}
-
-func withConsentRule(d *Deps) { d.RouteConsent = localTierConsent }
+func withConsentRule(d *Deps) { d.Gate = safety.NewGate(safety.TierLocal) }
 
 func TestAutomaticCloudRouteNeverLeavesTheMachineWithoutConsent(t *testing.T) {
 	rig := newRouteRig(t, noGPUHost, withConsentRule)
@@ -53,7 +46,7 @@ func TestDemandedCloudRouteWithoutConsentIsReportedAsCloudForTheSubmitEdgeToRefu
 	if plan.Tier != backends.TierBYOK.String() {
 		t.Fatalf("a caller who demands the cloud gets the cloud plan, so the edge can refuse it: %+v", plan)
 	}
-	need := safety.PolicyFor(safety.TierLocal).ConsentFor(safety.Weight(plan.Weight), "edit_instruct", plan.Tier)
+	need := safety.PolicyFor(safety.TierLocal).Requirement(safety.Weight(plan.Weight), "edit_instruct", plan.Tier)
 	if !need.Required || !strings.Contains(need.Reason, "outside this machine") {
 		t.Fatalf("the plan's tier must be enough for the gate to ask for consent: %+v", need)
 	}
@@ -61,14 +54,14 @@ func TestDemandedCloudRouteWithoutConsentIsReportedAsCloudForTheSubmitEdgeToRefu
 
 func TestExecutionRefusesACloudJobWhoseConsentWasNeverAffirmed(t *testing.T) {
 	rig := newRouteRig(t, noGPUHost, withConsentRule)
-	blocked, why := rig.engine.consentBlocks(context.Background(), "edit_instruct", "high", false, nil)
+	blocked, why := rig.engine.cloudPreview(context.Background(), "edit_instruct", "high", false, nil)
 	if !blocked || why == "" {
 		t.Fatalf("the engine must hold an unaffirmed cloud job: blocked=%v why=%q", blocked, why)
 	}
-	if blocked, _ := rig.engine.consentBlocks(context.Background(), "edit_instruct", "high", true, nil); blocked {
+	if blocked, _ := rig.engine.cloudPreview(context.Background(), "edit_instruct", "high", true, nil); blocked {
 		t.Fatal("an affirmed job must pass")
 	}
-	if blocked, _ := rig.engine.consentBlocks(context.Background(), "text_to_image", "none", false, nil); blocked {
+	if blocked, _ := rig.engine.cloudPreview(context.Background(), "text_to_image", "none", false, nil); blocked {
 		t.Fatal("a no-weight operation never needs consent")
 	}
 }
@@ -92,16 +85,16 @@ func TestLowWeightCloudRouteAsksForConsentOnlyWhenTheImageShowsPeople(t *testing
 		{"the check cannot run", count(0, errors.New("detector down")), true},
 		{"nobody can look", nil, true},
 	} {
-		blocked, why := rig.engine.consentBlocks(ctx, "caption", "low", false, tc.faces)
+		blocked, why := rig.engine.cloudPreview(ctx, "caption", "low", false, tc.faces)
 		if blocked != tc.blocked || (blocked && why == "") {
 			t.Errorf("%s: blocked=%v (%q), want %v", tc.name, blocked, why, tc.blocked)
 		}
 	}
-	if blocked, _ := rig.engine.consentBlocks(ctx, "caption", "low", true, nil); blocked {
+	if blocked, _ := rig.engine.cloudPreview(ctx, "caption", "low", true, nil); blocked {
 		t.Error("a cleared request (affirmed, or already found to show nobody) must pass without another look")
 	}
 	// Identity-altering work keeps its rule whatever the check says.
-	if blocked, _ := rig.engine.consentBlocks(ctx, "face_swap", "high", false, count(0, nil)); !blocked {
+	if blocked, _ := rig.engine.cloudPreview(ctx, "face_swap", "high", false, count(0, nil)); !blocked {
 		t.Error("a high-weight operation asks for consent even when no face is found")
 	}
 }

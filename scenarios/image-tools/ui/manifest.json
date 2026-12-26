@@ -1,12 +1,12 @@
 {
   "$schema": "../../../../.vrooli/schemas/scenario-ui-manifest.schema.json",
-  "title": "react-vite template UI manifest",
-  "description": "Declares where UI building blocks live in scenarios generated from the react-vite template. Consumed by react-component-library's adoption resolver to compute canonical filesystem paths for adopted components.",
+  "title": "Tarazed UI",
+  "description": "Application shell and UI components for the Image Tools scenario.",
   "shell": {
     "archetype": "navigated-console",
     "asset": "AppShell",
-    "entry": "ui/src/layout/AppShell.tsx",
-    "export": "AppShell"
+    "entry": "ui/src/app/Home.tsx",
+    "export": "Home"
   },
   "contract": {
     "kind": "scenario-ui",
@@ -26,31 +26,31 @@
       "pathPattern": "{dir}/{ComponentName}.tsx"
     },
     "layout-shell": {
-      "dir": "ui/src/layout",
-      "description": "App shell (AppShell, root container components). Shares the layout dir with layout-nav by design.",
+      "dir": "ui/src/app",
+      "description": "The shell, navigation and workspace boundaries.",
       "pathPattern": "{dir}/{ComponentName}.tsx",
       "multiFile": true
     },
     "layout-nav": {
-      "dir": "ui/src/layout",
-      "description": "Navigation surfaces inside the shell (Sidebar, TopBar, BottomNav). Shares the layout dir with layout-shell by design.",
+      "dir": "ui/src/app",
+      "description": "The shell, navigation and workspace boundaries.",
       "pathPattern": "{dir}/{ComponentName}.tsx",
       "multiFile": true
     },
     "page": {
-      "dir": "ui/src/pages",
+      "dir": "ui/src/app",
       "description": "Routed pages mounted under the shell's Outlet.",
       "pathPattern": "{dir}/{ComponentName}.tsx"
     },
     "feature": {
-      "dir": "ui/src/features/{feature}",
+      "dir": "ui/src/{feature}",
       "description": "Feature folder. Owns its own components, hooks, API client wrapper, and tests.",
       "pathPattern": "{dir}",
       "multiFile": true,
       "requiresFeature": true
     },
     "feature-component": {
-      "dir": "ui/src/features/{feature}",
+      "dir": "ui/src/{feature}",
       "description": "A single component inside a feature folder.",
       "pathPattern": "{dir}/{ComponentName}.tsx",
       "requiresFeature": true

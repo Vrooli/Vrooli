@@ -8,6 +8,7 @@ import (
 	"image-tools/internal/fetch"
 	"math"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -122,7 +123,7 @@ func TestLoadSeed(t *testing.T) {
 	}
 
 	// License-label hygiene across the whole catalog: a restrictive label (non-
-	// commercial or conditional) must be annotated; non-commercial must be prohibited.
+	// commercial or conditional) needs a source or an explicit catalog restriction.
 	for _, m := range r.Models() {
 		var rights struct {
 			ArtifactID       string   `json:"artifact_id"`
@@ -149,7 +150,10 @@ func TestLoadSeed(t *testing.T) {
 			}
 		}
 		if m.CapabilityLabels.CommercialUse == CommercialUseNo && rights.Classification != "prohibited" {
-			t.Errorf("non-commercial model %s rights classification = %q, want prohibited so monetized and redistributed use stay refused", m.ID, rights.Classification)
+			gate, ok := r.Gate(m.ID)
+			if rights.Classification != "unknown" || !ok || !slices.Contains(gate.GatedUses, RightsUseMonetizedUse) {
+				t.Errorf("non-commercial model %s needs a verified prohibition or a monetization gate", m.ID)
+			}
 		}
 		if gate, ok := r.Gate(m.ID); ok && gate.IsExclusion() {
 			t.Errorf("model %s is seeded but excluded (%s)", m.ID, gate.ExclusionKind)
@@ -694,7 +698,7 @@ func TestWeightlessBackendsDoNotRequireInstallAssets(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
-	for _, id := range []string{"naturalize-detail-v1", "normals-from-depth", "laplacian-blur", "goimagehash", "gozxing"} {
+	for _, id := range []string{"naturalize-detail-v1", "normals-from-depth", "laplacian-blur", "goimagehash"} {
 		m, ok := r.ByID(id)
 		if !ok {
 			t.Fatalf("seed missing %q", id)

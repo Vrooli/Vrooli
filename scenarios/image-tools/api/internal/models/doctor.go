@@ -1,11 +1,13 @@
 package models
 
 import (
+	"cmp"
 	"fmt"
-	"image-tools/internal/capability"
 	"strings"
 
+	"image-tools/internal/capability"
 	"image-tools/internal/fetch"
+	"image-tools/internal/opid"
 )
 
 // FindingSeverity classifies a catalog doctor finding.
@@ -35,113 +37,105 @@ type CatalogDoctorReport struct {
 	Models   []ModelLifecycle
 }
 
+// availability summarizes the best way a catalog operation can run.
+// An automatic candidate outranks opt-in, disabled or broken candidates.
+type availability int
+
+const (
+	unavailable availability = iota
+	disabledOnly
+	explicitOnly
+	automatic
+)
+
+func (a availability) finding(op string) *CatalogFinding {
+	if a == automatic {
+		return nil
+	}
+	f := CatalogFinding{Operation: op, Severity: FindingWarning, Code: "operation_without_installable_enabled_model"}
+	switch a {
+	case explicitOnly:
+		f.Code = "operation_requires_explicit_model"
+		f.Message = "operation requires selecting an opt-in model"
+	case disabledOnly:
+		f.Message = "operation is intentionally unavailable: only disabled experimental models declare it"
+	default:
+		f.Severity = FindingError
+		f.Message = "operation has no enabled model with resolvable install assets"
+	}
+	return &f
+}
+
 // DoctorCatalog checks installability and policy invariants that must become
 // true before the seed can be treated as production-ready.
 func (r *Registry) DoctorCatalog() CatalogDoctorReport {
-	var findings []CatalogFinding
+	report := CatalogDoctorReport{OK: true}
 	add := func(f CatalogFinding) {
 		if f.Severity == "" {
 			f.Severity = FindingError
 		}
-		findings = append(findings, f)
+		if f.Severity == FindingError {
+			report.OK = false
+		}
+		report.Findings = append(report.Findings, f)
 	}
-
-	installableEnabledByOp := make(map[string]int, len(r.vocab))
-	installableExplicitByOp := make(map[string]int, len(r.vocab))
-	disabledDeclaredByOp := make(map[string]int, len(r.vocab))
+	byOperation := make(map[string]availability, len(r.vocab))
 	for _, m := range r.models {
-		if f := fetchStrategyFinding(m); f != nil {
+		status := r.inspectModel(m, add)
+		for _, op := range m.Operations {
+			byOperation[op] = max(byOperation[op], status)
+		}
+	}
+	for _, op := range r.vocabOrder {
+		modelOp := op
+		if manifest, ok := capability.Get(op); ok {
+			if !manifest.Requires.Weights || manifest.Preset != nil {
+				continue
+			}
+			modelOp = cmp.Or(manifest.ModelOperation, op)
+		}
+		if f := byOperation[modelOp].finding(op); f != nil {
 			add(*f)
 		}
-		if !m.Enabled {
-			for _, op := range m.Operations {
-				disabledDeclaredByOp[op]++
-			}
-		}
-		if b, gated := r.blockByID[m.ID]; gated {
-			if b.IsExclusion() {
-				add(CatalogFinding{
-					Code:    "seed_exclusion_overlap",
-					ModelID: m.ID,
-					Message: fmt.Sprintf("seed model is excluded (%s): %s", b.ExclusionKind, b.Reason),
-				})
-			} else if err := licenseGateAgrees(m); err != nil {
-				add(CatalogFinding{
-					Code:    "license_gate_rights_disagree",
-					ModelID: m.ID,
-					Message: err.Error(),
-				})
-			}
-		}
-
-		for _, f := range doctorLicenseGate(m) {
-			add(f)
-		}
-
-		for _, f := range doctorChecksumPolicy(m) {
-			add(f)
-		}
-
-		for _, f := range doctorDiffusersEditRunnable(m) {
-			add(f)
-		}
-
-		installable := doctorModelInstallable(m, add)
-		if m.Enabled && installable {
-			for _, op := range m.Operations {
-				installableEnabledByOp[op]++
-				if m.CapabilityLabels.ExplicitUseOnly {
-					installableExplicitByOp[op]++
-				}
-			}
-		}
 	}
+	return report
+}
 
-	for _, op := range r.vocabOrder {
-		// An operation that needs no weights cannot be missing weights: the
-		// in-process analysis operations (probe) and any future compute-mechanism
-		// operation are runnable on any host and have no model to install.
-		if m, ok := capability.Get(op); ok && !m.Requires.Weights {
-			continue
-		}
-		// A preset needs no installable model of its own: admission rewrites it
-		// into the operation it runs, which the loop checks in its own right.
-		if m, ok := capability.Get(op); ok && m.Preset != nil {
-			continue
-		}
-		modelOp := op
-		if manifest, ok := capability.Get(op); ok && manifest.ModelOperation != "" {
-			modelOp = manifest.ModelOperation
-		}
-		if installableEnabledByOp[modelOp] == 0 {
-			severity, message := FindingError, "operation has no enabled model with resolvable install assets"
-			if disabledDeclaredByOp[modelOp] > 0 {
-				severity, message = FindingWarning, "operation is intentionally unavailable: only disabled experimental models declare it"
-			}
+func (r *Registry) inspectModel(m Model, add func(CatalogFinding)) availability {
+	if f := fetchStrategyFinding(m); f != nil {
+		add(*f)
+	}
+	if b, gated := r.blockByID[m.ID]; gated {
+		if b.IsExclusion() {
 			add(CatalogFinding{
-				Severity:  severity,
-				Code:      "operation_without_installable_enabled_model",
-				Operation: op,
-				Message:   message,
+				Code:    "seed_exclusion_overlap",
+				ModelID: m.ID,
+				Message: fmt.Sprintf("seed model is excluded (%s): %s", b.ExclusionKind, b.Reason),
 			})
-		} else if installableEnabledByOp[modelOp] == installableExplicitByOp[modelOp] {
+		} else if err := licenseGateAgrees(m); err != nil {
 			add(CatalogFinding{
-				Severity:  FindingWarning,
-				Code:      "operation_requires_explicit_model",
-				Operation: op,
-				Message:   "operation requires selecting an opt-in model",
+				Code:    "license_gate_rights_disagree",
+				ModelID: m.ID,
+				Message: err.Error(),
 			})
 		}
 	}
 
-	ok := true
-	for _, f := range findings {
-		if f.Severity == FindingError {
-			ok = false
-			break
+	for _, check := range []func(Model) []CatalogFinding{doctorLicenseGate, doctorChecksumPolicy, doctorDiffusersEditRunnable} {
+		for _, f := range check(m) {
+			add(f)
 		}
 	}
-	return CatalogDoctorReport{OK: ok, Findings: findings}
+	if !m.Enabled {
+		return disabledOnly
+	}
+	if !doctorModelInstallable(m, add) {
+		return unavailable
+	}
+	if m.CapabilityLabels.ExplicitUseOnly {
+		return explicitOnly
+	}
+	return automatic
 }
 
 // doctorLicenseGate reports an enabled model whose license restricts some use.
@@ -218,28 +212,30 @@ func doctorModelInstallable(m Model, add func(CatalogFinding)) bool {
 		return false
 	}
 
+	return doctorAssets(m, add)
+}
+
+func doctorAssets(m Model, add func(CatalogFinding)) bool {
 	installable := true
 	for i, a := range m.Source.Assets {
-		prefix := fmt.Sprintf("asset %d", i)
-		if strings.TrimSpace(a.URL) == "" {
-			add(CatalogFinding{Code: "asset_missing_url", ModelID: m.ID, Message: prefix + " has no url"})
+		issue := func(code, problem string) {
+			add(CatalogFinding{Code: code, ModelID: m.ID, Message: fmt.Sprintf("asset %d %s", i, problem)})
 			installable = false
+		}
+		if strings.TrimSpace(a.URL) == "" {
+			issue("asset_missing_url", "has no url")
 		}
 		if strings.TrimSpace(a.Filename) == "" {
-			add(CatalogFinding{Code: "asset_missing_filename", ModelID: m.ID, Message: prefix + " has no filename"})
-			installable = false
+			issue("asset_missing_filename", "has no filename")
 		}
 		if a.Kind == ArtifactGeneric {
-			add(CatalogFinding{Code: "asset_missing_kind", ModelID: m.ID, Message: prefix + " has no artifact kind"})
-			installable = false
+			issue("asset_missing_kind", "has no artifact kind")
 		}
 		if a.MinBytes <= 0 {
-			add(CatalogFinding{Code: "asset_missing_min_bytes", ModelID: m.ID, Message: prefix + " has no positive min_bytes"})
-			installable = false
+			issue("asset_missing_min_bytes", "has no positive min_bytes")
 		}
 		if sha := strings.TrimSpace(a.SHA256); sha != "" && !fetch.ValidSHA256(sha) {
-			add(CatalogFinding{Code: "asset_bad_sha256", ModelID: m.ID, Message: prefix + " sha256 is not a 64-character hexadecimal digest"})
-			installable = false
+			issue("asset_bad_sha256", "sha256 is not a 64-character hexadecimal digest")
 		}
 	}
 	return installable
@@ -253,7 +249,7 @@ func doctorModelInstallable(m Model, add func(CatalogFinding)) bool {
 // Inpaint/outpaint diffusers models use a different sidecar and carry no family,
 // so they are out of scope here.
 func doctorDiffusersEditRunnable(m Model) []CatalogFinding {
-	if !m.Enabled || m.Backend != BackendDiffusers || !m.ServesOperation("edit_instruct") {
+	if !m.Enabled || m.Backend != BackendDiffusers || !m.ServesOperation(opid.EditInstruct) {
 		return nil
 	}
 	fam := strings.TrimSpace(m.Runtime.Family)

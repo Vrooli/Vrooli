@@ -12,8 +12,7 @@ import (
 
 // TestOpsManifestCoversOpsService asserts every RPC on OpsService is bound by a
 // manifest command (or documented in `omitted`). OpsService has only the
-// discovery RPC ListOperations; op EXECUTION is the REST multipart edge, exposed
-// via the hand-appended run commands (register.go), not Connect RPCs.
+// discovery RPC ListOperations. The generated command family handles uploads.
 func TestOpsManifestCoversOpsService(t *testing.T) {
 	manifest := readManifest(t)
 	cliapp.RequireProtoServiceCoverage(t, manifest, opsv1.File_image_tools_v1_ops_ops_proto, "OpsService")

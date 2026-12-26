@@ -4,21 +4,23 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"io/fs"
+	"maps"
 	"net/http"
-	"net/url"
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 
-	"connectrpc.com/connect"
 	"github.com/vrooli/cli-core/cliapp"
 	adaptersv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/adapters"
 	adaptersconnect "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/adapters/adapters_v1connect"
 	modelsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/models"
+
+	"image-tools/cli/domains/measures"
+	"image-tools/cli/internal/rpc"
 )
 
 type inventoryArtifact struct {
@@ -68,15 +70,8 @@ type inventoryReport struct {
 	Findings               []string            `json:"findings,omitempty"`
 }
 
-type inventoryModelUsage struct {
-	SuccessfulJobs   int64  `json:"successful_jobs"`
-	ModelID          string `json:"model_id"`
-	LastSuccessfulAt string `json:"last_successful_at"`
-	LastOperation    string `json:"last_operation"`
-	LastTier         string `json:"last_tier"`
-}
-
 type inodeInfo struct {
+	stable    bool
 	key       string
 	allocated uint64
 	known     bool
@@ -85,48 +80,48 @@ type inodeInfo struct {
 
 func (h *handlers) inventory(ctx cliapp.RunContext) error {
 	ctxRun := context.Background()
-	modelsResp, err := h.client.ListModels(ctxRun, connect.NewRequest(&modelsv1.ListModelsRequest{}))
+	modelsResp, err := rpc.Call("list models for storage inventory", h.client.ListModels, &modelsv1.ListModelsRequest{})
 	if err != nil {
-		return cliapp.WrapAPIError("list models for storage inventory", err, nil)
-	}
-	if modelsResp == nil || modelsResp.Msg == nil {
-		return fmt.Errorf("server returned no model inventory")
+		return err
 	}
 
 	httpClient, baseURL := cliapp.NewConnectHTTPClient(h.core)
 	adapterClient := adaptersconnect.NewAdaptersServiceClient(httpClient, baseURL)
-	adaptersResp, err := adapterClient.ListAdapters(ctxRun, connect.NewRequest(&adaptersv1.ListAdaptersRequest{}))
-	if err != nil {
-		return cliapp.WrapAPIError("list adapters for storage inventory", err, nil)
-	}
-	if adaptersResp == nil || adaptersResp.Msg == nil {
-		return fmt.Errorf("server returned no adapter inventory")
-	}
-	usage, err := queryInventoryUsage(ctxRun, httpClient, baseURL)
+	adaptersResp, err := rpc.Call("list adapters for storage inventory", adapterClient.ListAdapters, &adaptersv1.ListAdaptersRequest{})
 	if err != nil {
 		return err
 	}
-	usageByModel := make(map[string]inventoryModelUsage, len(usage))
+	usage, err := measures.QueryUsage(ctxRun, httpClient, baseURL, "")
+	if err != nil {
+		return err
+	}
+	usageByModel := make(map[string]measures.ModelUsage, len(usage))
 	for _, record := range usage {
 		usageByModel[record.ModelID] = record
 	}
-	doctor, err := h.client.DoctorCatalog(ctxRun, connect.NewRequest(&modelsv1.DoctorCatalogRequest{}))
+	doctor, err := rpc.Call("read model lifecycle for storage inventory", h.client.DoctorCatalog, &modelsv1.DoctorCatalogRequest{})
 	if err != nil {
-		return cliapp.WrapAPIError("read model lifecycle for storage inventory", err, nil)
-	}
-	if doctor == nil || doctor.Msg == nil {
-		return fmt.Errorf("server returned no model lifecycle inventory")
+		return err
 	}
 	readiness := map[string]string{}
-	for _, item := range doctor.Msg.Models {
+	for _, item := range doctor.Models {
 		readiness[item.ModelId] = item.State.String()
 	}
 
 	report := inventoryReport{Scope: "installed Image Tools model/adapter roots plus detected Hugging Face caches; byte totals include regular files and file-symlink targets (not directory metadata or directory-symlink trees); artifact identity uses the install receipt checksum, and shared physical files are deduplicated by device/inode where available", RecordedBytesBasis: "InstallRecord.SizeBytes captured from the acquisition-time file tree; not a live size or safe reclaim amount", Artifacts: []inventoryArtifact{}}
 	seen := map[string]inodeInfo{}
 	identityRefs := map[string][]string{}
-	for _, model := range modelsResp.Msg.Models {
-		if model == nil || model.Install == nil || !model.Install.Installed {
+	report.collectReceipts(modelsResp.Models, adaptersResp.Adapters, usageByModel, readiness, seen, identityRefs)
+	report.groupReceipts(identityRefs)
+	report.scanCaches(seen)
+	h.addStrays(&report)
+	report.total(seen)
+	return report.render(ctx)
+}
+
+func (report *inventoryReport) collectReceipts(models []*modelsv1.Model, adapters []*adaptersv1.Adapter, usageByModel map[string]measures.ModelUsage, readiness map[string]string, seen map[string]inodeInfo, identityRefs map[string][]string) {
+	for _, model := range models {
+		if !model.GetInstall().GetInstalled() {
 			continue
 		}
 		item := inventoryArtifact{Kind: "model", ID: model.Id, Path: model.Install.Path, Installed: true, Enabled: model.Enabled, Readiness: readiness[model.Id], InstallIdentity: model.Install.Checksum, InstalledAt: model.Install.InstalledAt, RecordedBytes: model.Install.SizeBytes}
@@ -141,41 +136,33 @@ func (h *handlers) inventory(ctx cliapp.RunContext) error {
 		} else {
 			item.SuccessfulUseState = "unknown"
 		}
-		if err := inspectInventoryPath(&item, seen); err != nil {
-			item.Finding = err.Error()
-		}
-		appendInventoryFindings(&report, item)
-		if item.RecordedBytes != item.ApparentBytes {
-			report.Findings = append(report.Findings, fmt.Sprintf("model %s recorded bytes %d differ from apparent bytes %d", item.ID, item.RecordedBytes, item.ApparentBytes))
-		}
-		if item.InstallIdentity != "" {
-			identityRefs[item.InstallIdentity] = append(identityRefs[item.InstallIdentity], "model:"+item.ID)
-		}
-		report.Artifacts = append(report.Artifacts, item)
+		report.addReceipt(item, seen, identityRefs)
 	}
-	for _, adapter := range adaptersResp.Msg.Adapters {
-		if adapter == nil || adapter.Install == nil || !adapter.Install.Installed {
+	for _, adapter := range adapters {
+		if !adapter.GetInstall().GetInstalled() {
 			continue
 		}
 		item := inventoryArtifact{Kind: "adapter", ID: adapter.Id, Path: adapter.Install.Path, Installed: true, Enabled: adapter.Enabled, Readiness: fmt.Sprintf("ready=%t", adapter.Ready), InstallIdentity: adapter.Install.Checksum, InstalledAt: adapter.Install.InstalledAt, RecordedBytes: adapter.Install.SizeBytes}
-		if err := inspectInventoryPath(&item, seen); err != nil {
-			item.Finding = err.Error()
-		}
-		appendInventoryFindings(&report, item)
-		if item.RecordedBytes != item.ApparentBytes {
-			report.Findings = append(report.Findings, fmt.Sprintf("adapter %s recorded bytes %d differ from apparent bytes %d", item.ID, item.RecordedBytes, item.ApparentBytes))
-		}
-		if item.InstallIdentity != "" {
-			identityRefs[item.InstallIdentity] = append(identityRefs[item.InstallIdentity], "adapter:"+item.ID)
-		}
-		report.Artifacts = append(report.Artifacts, item)
+		report.addReceipt(item, seen, identityRefs)
 	}
-	identities := make([]string, 0, len(identityRefs))
-	for checksum := range identityRefs {
-		identities = append(identities, checksum)
+}
+
+func (report *inventoryReport) addReceipt(item inventoryArtifact, seen map[string]inodeInfo, identityRefs map[string][]string) {
+	if err := inspectInventoryPath(&item, seen); err != nil {
+		item.Finding = err.Error()
 	}
-	sort.Strings(identities)
-	for _, checksum := range identities {
+	appendInventoryFindings(report, item)
+	if item.RecordedBytes != item.ApparentBytes {
+		report.Findings = append(report.Findings, fmt.Sprintf("%s %s recorded bytes %d differ from apparent bytes %d", item.Kind, item.ID, item.RecordedBytes, item.ApparentBytes))
+	}
+	if key := item.InstallIdentity; key != "" {
+		identityRefs[key] = append(identityRefs[key], item.Kind+":"+item.ID)
+	}
+	report.Artifacts = append(report.Artifacts, item)
+}
+
+func (report *inventoryReport) groupReceipts(identityRefs map[string][]string) {
+	for _, checksum := range slices.Sorted(maps.Keys(identityRefs)) {
 		refs := identityRefs[checksum]
 		if len(refs) > 1 {
 			sort.Strings(refs)
@@ -183,6 +170,9 @@ func (h *handlers) inventory(ctx cliapp.RunContext) error {
 			report.Findings = append(report.Findings, fmt.Sprintf("install identity %s appears in %d artifact receipts; physical files are still counted by inode", checksum, len(refs)))
 		}
 	}
+}
+
+func (report *inventoryReport) scanCaches(seen map[string]inodeInfo) {
 	for _, cachePath := range cacheRoots() {
 		_, statErr := os.Lstat(cachePath)
 		if os.IsNotExist(statErr) {
@@ -196,6 +186,9 @@ func (h *handlers) inventory(ctx cliapp.RunContext) error {
 		}
 		report.Artifacts = append(report.Artifacts, item)
 	}
+}
+
+func (h *handlers) addStrays(report *inventoryReport) {
 	// Bytes outside receipts (library default caches, untracked managed files)
 	// are reported by `models strays`; surface their size here so an inventory
 	// never reads clean while model bytes sit unmanaged.
@@ -207,29 +200,29 @@ func (h *handlers) inventory(ctx cliapp.RunContext) error {
 	} else {
 		report.Findings = append(report.Findings, "stray model scan unavailable: "+err.Error())
 	}
-	for _, artifact := range report.Artifacts {
-		report.Totals.ArtifactCount++
-		if artifact.Installed {
+}
+
+func (report *inventoryReport) total(seen map[string]inodeInfo) {
+	report.Totals = inventoryTotals{ArtifactCount: len(report.Artifacts), AllocatedKnown: len(report.Artifacts) > 0}
+	for _, a := range report.Artifacts {
+		if a.Installed {
 			report.Totals.InstalledCount++
 		}
-		report.Totals.RecordedBytes += artifact.RecordedBytes
-		report.Totals.PerArtifactApparentBytes += artifact.ApparentBytes
-		report.Totals.SharedInodeReferences += artifact.SharedInodeRefs
-	}
-	allocatedKnown := len(report.Artifacts) > 0
-	for _, artifact := range report.Artifacts {
-		if !artifact.AllocatedKnown {
-			allocatedKnown = false
-		}
+		report.Totals.RecordedBytes += a.RecordedBytes
+		report.Totals.PerArtifactApparentBytes += a.ApparentBytes
+		report.Totals.SharedInodeReferences += a.SharedInodeRefs
+		report.Totals.AllocatedKnown = report.Totals.AllocatedKnown && a.AllocatedKnown
 	}
 	for _, file := range seen {
 		if file.known {
 			report.Totals.UniqueInodeAllocated += file.allocated
 		} else {
-			allocatedKnown = false
+			report.Totals.AllocatedKnown = false
 		}
 	}
-	report.Totals.AllocatedKnown = allocatedKnown
+}
+
+func (report *inventoryReport) render(ctx cliapp.RunContext) error {
 	if ctx.JSON() {
 		return json.NewEncoder(ctx.Stdout()).Encode(report)
 	}
@@ -278,144 +271,124 @@ func inspectInventoryPath(item *inventoryArtifact, seen map[string]inodeInfo) er
 	if !info.IsDir() && !info.Mode().IsRegular() {
 		return fmt.Errorf("%s is not a regular file or directory", root)
 	}
-	local := map[string]inodeInfo{}
-	visit := func(path string, fileInfo os.FileInfo, viaSymlink bool) error {
-		if !fileInfo.Mode().IsRegular() {
-			return nil
-		}
-		if viaSymlink {
-			item.SymlinkFiles++
-			resolved, err := filepath.EvalSymlinks(path)
-			if err != nil {
-				item.AllocatedKnown = false
-				return fmt.Errorf("resolve file symlink %s: %w", path, err)
-			}
-			rel, err := filepath.Rel(root, resolved)
-			if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel) {
-				item.ExternalLinkBytes += uint64(max(int64(0), fileInfo.Size()))
-				item.ExternalLinkPaths = append(item.ExternalLinkPaths, resolved)
-			}
-		}
-		inode := inodeFor(path, fileInfo)
-		if _, ok := local[inode.key]; !ok {
-			if same := sameInodeKey(local, fileInfo); same != "" {
-				inode.key = same
-			}
-		}
-		if _, ok := seen[inode.key]; !ok {
-			if same := sameInodeKey(seen, fileInfo); same != "" {
-				inode.key = same
-			}
-		}
-		if _, ok := local[inode.key]; ok {
-			return nil
-		}
-		local[inode.key] = inode
-		item.ApparentBytes += uint64(max(int64(0), fileInfo.Size()))
-		item.UniqueFileCount++
-		if prior, ok := seen[inode.key]; ok {
-			item.SharedInodeRefs++
-			if prior.known {
-				item.AllocatedBytes += prior.allocated
-			}
-		} else {
-			seen[inode.key] = inode
-			if inode.known {
-				item.AllocatedBytes += inode.allocated
-			}
-		}
-		if !inode.known {
-			item.AllocatedKnown = false
-		}
+	scan := fileScan{item: item, root: root, local: map[string]bool{}, seen: seen}
+	item.AllocatedKnown = true
+	if !info.IsDir() {
+		scan.record(root, info)
 		return nil
 	}
-	item.AllocatedKnown = true
-	if info.IsDir() {
-		err = filepath.WalkDir(root, func(path string, entry fs.DirEntry, walkErr error) error {
-			if walkErr != nil {
-				return walkErr
-			}
-			if entry.IsDir() {
-				return nil
-			}
-			if entry.Type()&os.ModeSymlink != 0 {
-				targetInfo, err := os.Stat(path)
-				if err != nil {
-					item.AllocatedKnown = false
-					item.Finding = fmt.Sprintf("unreadable symlink target %s: %v", path, err)
-					return nil
-				}
-				if targetInfo.IsDir() {
-					item.DirectorySymlinks++
-					item.AllocatedKnown = false
-					return nil
-				}
-				if !targetInfo.Mode().IsRegular() {
-					return nil
-				}
-				return visit(path, targetInfo, true)
-			}
-			fileInfo, err := entry.Info()
-			if err != nil {
-				return err
-			}
-			return visit(path, fileInfo, false)
-		})
-	} else {
-		err = visit(root, info, false)
-	}
-	if err != nil {
+	if err := filepath.WalkDir(root, scan.visit); err != nil {
 		item.AllocatedKnown = false
 		return fmt.Errorf("walk %s: %w", root, err)
 	}
 	sort.Strings(item.ExternalLinkPaths)
-	item.ExternalLinkPaths = uniqueStrings(item.ExternalLinkPaths)
+	item.ExternalLinkPaths = slices.Compact(item.ExternalLinkPaths)
 	return nil
 }
 
-func uniqueStrings(values []string) []string {
-	if len(values) < 2 {
-		return values
-	}
-	out := values[:1]
-	for _, value := range values[1:] {
-		if value != out[len(out)-1] {
-			out = append(out, value)
-		}
-	}
-	return out
+type fileScan struct {
+	item  *inventoryArtifact
+	root  string
+	local map[string]bool
+	seen  map[string]inodeInfo
 }
 
-func filesystemIdentity(info os.FileInfo) string {
-	value := reflect.ValueOf(info.Sys())
-	if value.IsValid() && value.Kind() == reflect.Pointer && !value.IsNil() {
-		value = value.Elem()
+func (s *fileScan) visit(path string, entry fs.DirEntry, walkErr error) error {
+	if walkErr != nil {
+		return walkErr
 	}
-	if value.IsValid() && value.Kind() == reflect.Struct {
-		dev := value.FieldByName("Dev")
-		if dev.IsValid() && dev.CanUint() {
-			return fmt.Sprintf("dev:%d", dev.Uint())
+	if entry.IsDir() {
+		return nil
+	}
+	if entry.Type()&os.ModeSymlink != 0 {
+		return s.link(path)
+	}
+	info, err := entry.Info()
+	if err == nil && info.Mode().IsRegular() {
+		s.record(path, info)
+	}
+	return err
+}
+
+func (s *fileScan) link(path string) error {
+	target, err := os.Stat(path)
+	if err != nil {
+		s.item.AllocatedKnown = false
+		s.item.Finding = fmt.Sprintf("unreadable symlink target %s: %v", path, err)
+		return nil
+	}
+	if target.IsDir() {
+		s.item.DirectorySymlinks++
+		s.item.AllocatedKnown = false
+		return nil
+	}
+	if !target.Mode().IsRegular() {
+		return nil
+	}
+	s.item.SymlinkFiles++
+	resolved, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return fmt.Errorf("resolve file symlink %s: %w", path, err)
+	}
+	if rel, err := filepath.Rel(s.root, resolved); err != nil || !filepath.IsLocal(rel) {
+		s.item.ExternalLinkPaths = append(s.item.ExternalLinkPaths, resolved)
+		s.item.ExternalLinkBytes += uint64(max(int64(0), target.Size()))
+	}
+	s.record(path, target)
+	return nil
+}
+
+func (s *fileScan) record(path string, info os.FileInfo) {
+	inode := inodeFor(path, info)
+	// Dev and Ino identify hard links in constant time. Only platforms without
+	// these fields need the slower portable file-by-file comparison.
+	if !inode.stable {
+		if same := sameInodeKey(s.seen, info); same != "" {
+			inode.key = same
 		}
+	}
+	if s.local[inode.key] {
+		return
+	}
+	s.local[inode.key] = true
+	s.item.ApparentBytes += uint64(max(int64(0), info.Size()))
+	s.item.UniqueFileCount++
+	if prior, ok := s.seen[inode.key]; ok {
+		s.item.SharedInodeRefs++
+		inode = prior
+	} else {
+		s.seen[inode.key] = inode
+	}
+	s.item.AllocatedBytes += inode.allocated
+	s.item.AllocatedKnown = s.item.AllocatedKnown && inode.known
+}
+
+func statField(info os.FileInfo, field string) reflect.Value {
+	v := reflect.Indirect(reflect.ValueOf(info.Sys()))
+	if v.Kind() != reflect.Struct {
+		return reflect.Value{}
+	}
+	return v.FieldByName(field)
+}
+func filesystemIdentity(info os.FileInfo) string {
+	if dev := statField(info, "Dev"); dev.CanUint() {
+		return fmt.Sprintf("dev:%d", dev.Uint())
 	}
 	return "unknown"
 }
 
 func inodeFor(path string, info os.FileInfo) inodeInfo {
-	identity := filepath.Clean(path)
-	value := reflect.ValueOf(info.Sys())
-	if value.IsValid() && value.Kind() == reflect.Pointer && !value.IsNil() {
-		value = value.Elem()
+	inode := inodeInfo{key: filepath.Clean(path), info: info}
+	dev, ino := statField(info, "Dev"), statField(info, "Ino")
+	if dev.CanUint() && ino.CanUint() && ino.Uint() != 0 {
+		inode.key = fmt.Sprintf("dev:%d:ino:%d", dev.Uint(), ino.Uint())
+		inode.stable = true
 	}
-	if value.IsValid() && value.Kind() == reflect.Struct {
-		dev, ino := value.FieldByName("Dev"), value.FieldByName("Ino")
-		if dev.IsValid() && ino.IsValid() && dev.CanUint() && ino.CanUint() {
-			identity = fmt.Sprintf("dev:%d:ino:%d", dev.Uint(), ino.Uint())
-		}
-		if blocks := value.FieldByName("Blocks"); blocks.IsValid() && blocks.CanInt() && blocks.Int() >= 0 {
-			return inodeInfo{key: identity, allocated: uint64(blocks.Int()) * 512, known: true, info: info}
-		}
+	if blocks := statField(info, "Blocks"); blocks.CanInt() && blocks.Int() >= 0 {
+		inode.allocated = uint64(blocks.Int()) * 512
+		inode.known = true
 	}
-	return inodeInfo{key: identity, info: info}
+	return inode
 }
 
 func sameInodeKey(priorFiles map[string]inodeInfo, current os.FileInfo) string {
@@ -459,38 +432,4 @@ func cacheRoots() []string {
 		out = append(out, abs)
 	}
 	return out
-}
-
-func queryInventoryUsage(ctx context.Context, client interface {
-	Do(*http.Request) (*http.Response, error)
-}, baseURL string) ([]inventoryModelUsage, error) {
-	endpoint := strings.TrimRight(baseURL, "/") + "/api/v1/measures/usage"
-	parsed, err := url.Parse(endpoint)
-	if err != nil {
-		return nil, fmt.Errorf("models: build inventory usage query: %w", err)
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, parsed.String(), nil)
-	if err != nil {
-		return nil, fmt.Errorf("models: build inventory usage query: %w", err)
-	}
-	resp, err := client.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("models: query inventory usage: %w", err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20+1))
-	if err != nil {
-		return nil, fmt.Errorf("models: read inventory usage response: %w", err)
-	}
-	if len(body) > 4<<20 {
-		return nil, fmt.Errorf("models: inventory usage response exceeds 4 MiB")
-	}
-	var usage []inventoryModelUsage
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("models: usage API returned HTTP %d", resp.StatusCode)
-	}
-	if err := json.Unmarshal(body, &usage); err != nil {
-		return nil, fmt.Errorf("models: decode inventory usage: %w", err)
-	}
-	return usage, nil
 }

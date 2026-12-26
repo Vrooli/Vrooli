@@ -6,12 +6,9 @@ import (
 	"testing"
 
 	opsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/ops"
-	"google.golang.org/protobuf/reflect/protoreflect"
 )
 
-// TestGeneratedOpsCLICommandsUpToDate is the drift gate for the deterministic
-// CLI surface: a parameter added to ops.proto, or an operation added to the
-// manifest set, fails here until `make capability-gen` regenerates the table.
+// A change to a tool or its controls must reach the generated CLI.
 func TestGeneratedOpsCLICommandsUpToDate(t *testing.T) {
 	want, err := RenderOpsCLI()
 	if err != nil {
@@ -27,46 +24,27 @@ func TestGeneratedOpsCLICommandsUpToDate(t *testing.T) {
 	}
 }
 
-// TestDeterministicWireCoverage is the bidirectional contract between the
-// deterministic operation set and the REST run edge. Every deterministic
-// operation must have a typed OpParams member (the edge refuses an operation it
-// cannot translate, so a manifest without one would advertise a broken run),
-// and every member must be either generated as a flag command or named as a
-// layered view the CLI builds by hand. The exception list cannot rot: an entry
-// that names a generated operation, or none at all, fails here.
+// Discoverability of new tools does not depend on adding an OpParams member.
+// Existing wire members still have to resolve to a declared compute tool.
 func TestDeterministicWireCoverage(t *testing.T) {
 	oneof := (&opsv1.OpParams{}).ProtoReflect().Descriptor().Oneofs().ByName("op")
-	if oneof == nil {
-		t.Fatal("OpParams has no op oneof")
-	}
-	specs, err := opsRunSpecs()
-	if err != nil {
-		t.Fatalf("opsRunSpecs: %v", err)
-	}
-	generated := make(map[string]struct{}, len(specs))
-	for _, s := range specs {
-		generated[s.op] = struct{}{}
-	}
-	declared := 0
-	for _, m := range registry.manifests {
-		if m.Engine != EngineCompute {
+	for i := 0; i < oneof.Fields().Len(); i++ {
+		member := oneof.Fields().Get(i)
+		m, ok := Get(string(member.Name()))
+		if !ok || m.Engine != EngineCompute {
+			t.Errorf("unknown wire operation %s", member.Name())
 			continue
 		}
-		declared++
-		if oneof.Fields().ByName(protoreflect.Name(m.ID)) == nil {
-			t.Errorf("operation %q has no OpParams member; the REST run edge cannot execute it", m.ID)
-			continue
+		fields := map[string]bool{}
+		for _, s := range m.Settings {
+			fields[s.ID] = true
 		}
-		_, layered := layeredOps[m.ID]
-		_, ok := generated[m.ID]
-		if ok && layered {
-			t.Errorf("operation %q is both generated and listed as a layered view", m.ID)
+		members := member.Message().Fields()
+		for j := 0; j < members.Len(); j++ {
+			name := string(members.Get(j).Name())
+			if !fields[name] {
+				t.Errorf("existing wire setting %s.%s disappeared", m.ID, name)
+			}
 		}
-		if !ok && !layered {
-			t.Errorf("operation %q is neither generated as a command nor listed as a layered view", m.ID)
-		}
-	}
-	if declared != oneof.Fields().Len() {
-		t.Errorf("%d deterministic operations, %d OpParams members: every member must be a manifest", declared, oneof.Fields().Len())
 	}
 }

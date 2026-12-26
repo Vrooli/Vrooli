@@ -1,29 +1,11 @@
-# Requirements Registry
+# Requirements and evidence
 
-Organize requirement modules by PRD operational targets, keeping the filesystem structure aligned with the "what" articulated in the PRD. Create folders such as `01-<target-name>/` as needed (numbers preserve ordering but do **not** imply priority).
+[Product requirements](../PRD.md) define the outcomes. [The registry](index.json) links each outcome to a module. A requirement keeps its ID when its implementation moves. `prd_ref` identifies the parent target. A test reference points at executable test source. Refer to [Testing](../docs/internal/TESTING.md) for the command and prerequisites of a tagged or hardware-dependent test.
 
-This registry has been generated from `PRD.md`: there is one numbered module per operational target (`OT-P0-001`..`OT-P0-013`, `OT-P1-001`..`OT-P1-010`, `OT-P2-001`..`OT-P2-005`), each linked back to its target via `prd_ref`. The starter `01-foundation/module.json` has been replaced.
+A complete requirement has an implementation and a check. A Test Genie run and its date establish whether a check passed on a particular build. Planned or expired manual checks carry no current assurance. Do not update hardware timestamps after a simulated run.
 
-## Operational Targets
-Every module's `prd_ref` points at the operational target it covers (e.g. `"prd_ref": "OT-P0-001"`); criticality (P0/P1/P2) is derived from that id. All 28 PRD targets are linked to at least one requirement. Each requirement carries a `validation` array describing the planned unit / integration / business / performance strategy and the test `ref` where it will live.
+For new behavior, write a failing check, update the target and point a validation record at the test. Run `make requirements-check` to catch disconnected outcomes, missing files and obsolete browser workflows.
 
-## Lifecycle
-1. Operational targets in PRD map to folders here.
-2. `requirements/index.json` imports each module; tests auto-sync their status when they run.
-3. Coverage summaries live in `coverage/phase-results/` after each test phase.
+Each operational target in the PRD has at least one requirement. Check off a target only when all its linked requirements are complete. The local check rejects a checked target with open work. Test Genie auto-sync updates evidence after a qualifying run. Attended tests need a current human attestation. Keep historical hardware observations separate from the current verdict. When an attended check needs renewal, mark the manual validation planned and reopen its requirement and target. Leaving the validation implemented causes sync to close the requirement again.
 
-## Validation
-Run these from the scenario directory:
-- `vrooli scenario requirements validate image-tools --json` — validate the registry (target linkage, requirement→target coverage, PRD ref integrity).
-- `vrooli scenario requirements validate image-tools --json` — validate `PRD.md` against the template + quality standards.
-- `make test` (or `vrooli scenario test image-tools`) — run the test suite; the test-genie business phase auto-syncs requirement `status` from `[REQ:ID]`-tagged tests.
-- `make orient` — machine-readable initialization-gate progress, including the requirements-registry gate.
-
-Auto-sync: tag tests with `[REQ:ID]` (e.g. `[REQ:IMG-P0-001]`) so the requirements-sync step can flip `planned` → `passing`/`failing`. See `scenarios/test-genie/docs/phases/business/requirements-sync.md`.
-
-## Contributor Notes
-- Add folders/modules that match your scenario’s PRD targets (P0/P1/P2) instead of reusing other scenarios’ names.
-- Remove or replace `01-foundation/module.json` once real PRD-generated modules exist.
-- Tag tests with `[REQ:ID]` so auto-sync can update status.
-- Never add compatibility shims (duplicate folders or alias imports) during migrations—let things fail temporarily instead of adding debt.
-- Keep this README under 100 lines. Use `scenarios/test-genie/docs/reference/requirement-schema.md` for schema details and `scenarios/test-genie/docs/phases/business/requirements-sync.md` for auto-sync behavior.
+Query the browser checks from the scenario root with `python3 scripts/browser_suite.py --list`. Run an affected set with `python3 scripts/browser_suite.py IMG-P0-021 IMG-P0-023`. A shared journey runs once and reports both requirements. Only implemented browser tests linked from this registry enter `make browser-suite`. See the [browser prerequisites](../docs/internal/TESTING.md#browser-evidence).

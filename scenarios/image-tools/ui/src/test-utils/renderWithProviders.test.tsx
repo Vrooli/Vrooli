@@ -1,26 +1,10 @@
-/**
- * Self-test for renderWithProviders.
- *
- * The render helper is the load-bearing test infrastructure for every
- * component test in this scenario. If a refactor ever flips
- * `defaultOptions.queries.retry` from `false` to the React Query
- * default (3 retries with exponential backoff), every UI test that
- * exercises an error path silently weakens — the test would still pass,
- * but only after waiting through the retry window. This file pins the
- * five contracts that must not regress:
- *
- *   1. The default QueryClient disables query retries
- *   2. The default QueryClient disables mutation retries
- *   3. The returned `queryClient` is the one the rendered tree used
- *   4. A custom queryClient prop is honored (cache seeding flows)
- *   5. I18nextProvider is wired to the same singleton App.tsx uses
- */
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, screen, waitFor } from "@testing-library/react";
 import { QueryClient, useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
-import { renderWithProviders } from "@vrooli/api-base/testing";
+import { renderWithProviders } from "./renderWithProviders";
+import { i18n } from "../i18n";
 import { strings } from "../consts/strings";
 
 afterEach(() => cleanup());
@@ -114,15 +98,12 @@ describe("renderWithProviders QueryClient identity", () => {
 describe("renderWithProviders I18nextProvider wiring", () => {
   it("binds I18nextProvider to the singleton (cimode echoes the key path)", () => {
     const Probe = () => {
-      const { t } = useTranslation();
+      const { t, i18n: instance } = useTranslation();
+      expect(instance).toBe(i18n);
       return <span data-testid="probe-key">{t(strings.app.title)}</span>;
     };
 
     renderWithProviders(<Probe />);
-    // test-setup.ts puts the singleton in cimode; if renderWithProviders
-    // accidentally constructed its own i18n instance, this would render
-    // the translated copy ("Image Tools" or similar)
-    // rather than the literal key path.
     expect(screen.getByTestId("probe-key")).toHaveTextContent("app.title");
   });
 });

@@ -1,11 +1,8 @@
 package library
 
 import (
-	"fmt"
 	"net/http"
 	"net/url"
-	"strconv"
-	"strings"
 
 	"github.com/vrooli/cli-core/cliapp"
 )
@@ -15,22 +12,7 @@ func photoDataImportRunEndpoint(libraryID string) string {
 }
 
 func (h *handlers) dataImportRuns(ctx cliapp.RunContext) error {
-	values := url.Values{}
-	if raw := strings.TrimSpace(ctx.Flag("limit")); raw != "" {
-		limit, err := strconv.Atoi(raw)
-		if err != nil || limit < 1 || limit > 200 {
-			return fmt.Errorf("--limit must be an integer from 1 to 200")
-		}
-		values.Set("limit", strconv.Itoa(limit))
-	}
-	if cursor := strings.TrimSpace(ctx.Flag("cursor")); cursor != "" {
-		values.Set("cursor", cursor)
-	}
-	endpoint := photoDataImportRunEndpoint(ctx.Positional("library-id"))
-	if query := values.Encode(); query != "" {
-		endpoint += "?" + query
-	}
-	return h.request(ctx, http.MethodGet, endpoint, nil)
+	return h.transferPage(ctx, photoDataImportRunEndpoint(ctx.Positional("library-id")), "cursor")
 }
 
 func (h *handlers) dataImportStatus(ctx cliapp.RunContext) error {
@@ -57,24 +39,6 @@ func (h *handlers) sourceStateEvidence(ctx cliapp.RunContext) error {
 }
 
 func (h *handlers) requestDataImportCheckpointPage(ctx cliapp.RunContext, checkpointKind string) error {
-	values := url.Values{}
-	if raw := strings.TrimSpace(ctx.Flag("limit")); raw != "" {
-		limit, err := strconv.Atoi(raw)
-		if err != nil || limit < 1 || limit > 200 {
-			return fmt.Errorf("--limit must be an integer from 1 to 200")
-		}
-		values.Set("limit", strconv.Itoa(limit))
-	}
-	if raw := strings.TrimSpace(ctx.Flag("after-sequence")); raw != "" {
-		sequence, err := strconv.Atoi(raw)
-		if err != nil || sequence < 0 {
-			return fmt.Errorf("--after-sequence must be a non-negative integer")
-		}
-		values.Set("after_sequence", strconv.Itoa(sequence))
-	}
 	endpoint := photoDataImportRunEndpoint(ctx.Positional("library-id")) + "/" + url.PathEscape(ctx.Positional("run-id")) + "/" + checkpointKind
-	if query := values.Encode(); query != "" {
-		endpoint += "?" + query
-	}
-	return h.request(ctx, http.MethodGet, endpoint, nil)
+	return h.transferPage(ctx, endpoint, "after-sequence")
 }

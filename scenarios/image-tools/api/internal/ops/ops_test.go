@@ -49,7 +49,7 @@ func TestRegistryCoversReq01(t *testing.T) {
 func TestExecuteResize(t *testing.T) {
 	src := encodePNG(t, solid(100, 50, color.RGBA{R: 200, A: 255}))
 	t.Run("fit", func(t *testing.T) {
-		res, err := Execute("resize", src, &Params{Width: 50, Fit: "fit"})
+		res, err := Execute("resize", src, &Settings{Width: 50, Fit: "fit"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -58,7 +58,7 @@ func TestExecuteResize(t *testing.T) {
 		}
 	})
 	t.Run("fill", func(t *testing.T) {
-		res, err := Execute("resize", src, &Params{Width: 40, Height: 40, Fit: "fill"})
+		res, err := Execute("resize", src, &Settings{Width: 40, Height: 40, Fit: "fill"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -67,7 +67,7 @@ func TestExecuteResize(t *testing.T) {
 		}
 	})
 	t.Run("stretch", func(t *testing.T) {
-		res, err := Execute("resize", src, &Params{Width: 33, Height: 77, Fit: "stretch"})
+		res, err := Execute("resize", src, &Settings{Width: 33, Height: 77, Fit: "stretch"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -76,7 +76,7 @@ func TestExecuteResize(t *testing.T) {
 		}
 	})
 	t.Run("missing dims", func(t *testing.T) {
-		if _, err := Execute("resize", src, &Params{}); err == nil {
+		if _, err := Execute("resize", src, &Settings{}); err == nil {
 			t.Fatal("expected error for resize with no dimensions")
 		}
 	})
@@ -84,38 +84,38 @@ func TestExecuteResize(t *testing.T) {
 
 func TestExecuteCrop(t *testing.T) {
 	src := encodePNG(t, solid(100, 100, color.RGBA{G: 200, A: 255}))
-	res, err := Execute("crop", src, &Params{X: 10, Y: 20, Width: 30, Height: 40})
+	res, err := Execute("crop", src, &Settings{X: 10, Y: 20, Width: 30, Height: 40})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if res.Width != 30 || res.Height != 40 {
 		t.Fatalf("crop = %dx%d, want 30x40", res.Width, res.Height)
 	}
-	if _, err := Execute("crop", src, &Params{X: 90, Y: 90, Width: 50, Height: 50}); err == nil {
+	if _, err := Execute("crop", src, &Settings{X: 90, Y: 90, Width: 50, Height: 50}); err == nil {
 		t.Fatal("expected out-of-bounds crop error")
 	}
 }
 
 func TestExecuteRotateFlip(t *testing.T) {
 	src := encodePNG(t, solid(60, 20, color.RGBA{B: 200, A: 255}))
-	res, err := Execute("rotate", src, &Params{Angle: 90})
+	res, err := Execute("rotate", src, &Settings{Angle: 90})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if res.Width != 20 || res.Height != 60 {
 		t.Fatalf("rotate90 = %dx%d, want 20x60", res.Width, res.Height)
 	}
-	if _, err := Execute("flip", src, &Params{Axis: "horizontal"}); err != nil {
+	if _, err := Execute("flip", src, &Settings{Axis: "horizontal"}); err != nil {
 		t.Fatalf("flip h: %v", err)
 	}
-	if _, err := Execute("flip", src, &Params{Axis: "diagonal"}); err == nil {
+	if _, err := Execute("flip", src, &Settings{Axis: "diagonal"}); err == nil {
 		t.Fatal("expected bad-axis error")
 	}
 }
 
 func TestExecuteConvert(t *testing.T) {
 	src := encodePNG(t, solid(20, 20, color.RGBA{R: 10, G: 20, B: 30, A: 255}))
-	res, err := Execute("convert", src, &Params{Format: "jpeg", Quality: 80})
+	res, err := Execute("convert", src, &Settings{Format: "jpeg", Quality: 80})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,10 +125,10 @@ func TestExecuteConvert(t *testing.T) {
 	if _, _, err := decodeFormat(res.Bytes); err != nil {
 		t.Fatalf("converted bytes not decodable: %v", err)
 	}
-	if _, err := Execute("convert", src, &Params{}); err == nil {
+	if _, err := Execute("convert", src, &Settings{}); err == nil {
 		t.Fatal("expected error: convert needs a format")
 	}
-	if _, err := Execute("convert", src, &Params{Format: "heic"}); err == nil {
+	if _, err := Execute("convert", src, &Settings{Format: "heic"}); err == nil {
 		t.Fatal("expected error: heic is not encodable")
 	}
 }
@@ -143,7 +143,7 @@ func TestExecuteCompressTargetSize(t *testing.T) {
 	}
 	src := encodePNG(t, img)
 	const target = 8000
-	res, err := Execute("compress", src, &Params{Format: "jpeg", TargetBytes: target})
+	res, err := Execute("compress", src, &Settings{Format: "jpeg", TargetBytes: target})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -157,22 +157,22 @@ func TestExecuteCompressTargetSize(t *testing.T) {
 
 func TestExecuteAdjustAndFilter(t *testing.T) {
 	src := encodePNG(t, solid(30, 30, color.RGBA{R: 120, G: 120, B: 120, A: 255}))
-	if _, err := Execute("adjust", src, &Params{Brightness: 20, Contrast: 10, Saturation: -30, Hue: 45}); err != nil {
+	if _, err := Execute("adjust", src, &Settings{Brightness: 20, Contrast: 10, Saturation: -30, Hue: 45}); err != nil {
 		t.Fatalf("adjust: %v", err)
 	}
 	for _, f := range []string{"grayscale", "sepia", "invert", "blur", "sharpen"} {
-		if _, err := Execute("filter", src, &Params{Filter: f, Amount: 2}); err != nil {
+		if _, err := Execute("filter", src, &Settings{Filter: f, Amount: 2}); err != nil {
 			t.Fatalf("filter %s: %v", f, err)
 		}
 	}
-	if _, err := Execute("filter", src, &Params{Filter: "bogus"}); err == nil {
+	if _, err := Execute("filter", src, &Settings{Filter: "bogus"}); err == nil {
 		t.Fatal("expected unknown-filter error")
 	}
 }
 
 func TestFilterGrayscaleActuallyGray(t *testing.T) {
 	src := encodePNG(t, solid(8, 8, color.RGBA{R: 200, G: 50, B: 10, A: 255}))
-	res, err := Execute("filter", src, &Params{Filter: "grayscale"})
+	res, err := Execute("filter", src, &Settings{Filter: "grayscale"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -188,14 +188,14 @@ func TestFilterGrayscaleActuallyGray(t *testing.T) {
 
 func TestExecuteThumbnailCanvas(t *testing.T) {
 	src := encodePNG(t, solid(200, 100, color.RGBA{R: 5, G: 5, B: 5, A: 255}))
-	res, err := Execute("thumbnail", src, &Params{Width: 64, Height: 64})
+	res, err := Execute("thumbnail", src, &Settings{Width: 64, Height: 64})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if res.Width != 64 || res.Height != 64 {
 		t.Fatalf("thumbnail = %dx%d, want 64x64", res.Width, res.Height)
 	}
-	res, err = Execute("canvas", src, &Params{Width: 300, Height: 300, Background: "#ffffff", Gravity: "center"})
+	res, err = Execute("canvas", src, &Settings{Width: 300, Height: 300, Background: "#ffffff", Gravity: "center"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -206,14 +206,14 @@ func TestExecuteThumbnailCanvas(t *testing.T) {
 
 func TestExecuteOverlayText(t *testing.T) {
 	src := encodePNG(t, solid(200, 80, color.RGBA{R: 0, G: 0, B: 0, A: 255}))
-	res, err := Execute("overlay", src, &Params{Text: "© Vrooli", Position: "bottom-right", Color: "#ffffff", FontSize: 18})
+	res, err := Execute("overlay", src, &Settings{Text: "© Vrooli", Position: "bottom-right", Color: "#ffffff", FontSize: 18})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if res.Width != 200 || res.Height != 80 {
 		t.Fatalf("overlay changed size to %dx%d", res.Width, res.Height)
 	}
-	if _, err := Execute("overlay", src, &Params{}); err == nil {
+	if _, err := Execute("overlay", src, &Settings{}); err == nil {
 		t.Fatal("expected error: overlay needs image or text")
 	}
 }
@@ -221,7 +221,7 @@ func TestExecuteOverlayText(t *testing.T) {
 func TestExecuteOverlayImage(t *testing.T) {
 	base := encodePNG(t, solid(100, 100, color.RGBA{A: 255}))
 	wm := encodePNG(t, solid(20, 20, color.RGBA{R: 255, G: 255, B: 255, A: 255}))
-	res, err := Execute("overlay", base, &Params{OverlayImage: wm, Position: "top-left", Opacity: 0.5})
+	res, err := Execute("overlay", base, &Settings{OverlayImage: wm, Position: "top-left", Opacity: 0.5})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -233,7 +233,7 @@ func TestExecuteOverlayImage(t *testing.T) {
 func TestMetadataReadStrip(t *testing.T) {
 	src := encodePNG(t, solid(40, 30, color.RGBA{R: 1, A: 255}))
 	// Read: a PNG with no EXIF still returns a well-formed report.
-	res, err := Execute("metadata", src, &Params{})
+	res, err := Execute("metadata", src, &Settings{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -248,7 +248,7 @@ func TestMetadataReadStrip(t *testing.T) {
 		t.Fatalf("report dims = %dx%d, want 40x30", report.Width, report.Height)
 	}
 	// Strip: returns an image result.
-	res, err = Execute("metadata", src, &Params{StripGPS: true})
+	res, err = Execute("metadata", src, &Settings{StripGPS: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -261,10 +261,10 @@ func TestMetadataImageModesHonorSharedEncodeOptions(t *testing.T) {
 	src := encodePNG(t, solid(40, 30, color.RGBA{R: 1, A: 255}))
 	for _, tc := range []struct {
 		name   string
-		params *Params
+		params *Settings
 	}{
-		{name: "strip all", params: &Params{StripAll: true, Format: FormatJPEG, Quality: 73}},
-		{name: "auto orient", params: &Params{AutoOrient: true, Format: FormatJPEG, Quality: 73}},
+		{name: "strip all", params: &Settings{StripAll: true, Format: FormatJPEG, Quality: 73}},
+		{name: "auto orient", params: &Settings{AutoOrient: true, Format: FormatJPEG, Quality: 73}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			res, err := Execute("metadata", src, tc.params)
@@ -292,7 +292,7 @@ func TestExecuteUnknownOp(t *testing.T) {
 }
 
 func TestExecuteBadImage(t *testing.T) {
-	if _, err := Execute("resize", []byte("not an image"), &Params{Width: 10}); err == nil {
+	if _, err := Execute("resize", []byte("not an image"), &Settings{Width: 10}); err == nil {
 		t.Fatal("expected decode error for non-image bytes")
 	}
 }
@@ -317,11 +317,11 @@ func TestCannyDeterministicEdges(t *testing.T) {
 			}
 		}
 	}
-	out1, err := Canny(img, &Params{})
+	out1, err := Canny(img, &Settings{})
 	if err != nil {
 		t.Fatalf("canny: %v", err)
 	}
-	out2, _ := Canny(img, &Params{})
+	out2, _ := Canny(img, &Settings{})
 
 	n1, ok := out1.(*image.NRGBA)
 	if !ok {

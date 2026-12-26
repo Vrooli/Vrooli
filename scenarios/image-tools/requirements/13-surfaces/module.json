@@ -1,31 +1,37 @@
 {
   "_metadata": {
-    "last_validated_at": "2026-08-17T20:39:34-04:00"
+    "schema_version": "1.0.0",
+    "module": "surfaces"
   },
   "requirements": [
     {
       "id": "IMG-P0-013",
-      "title": "Full-Parity Surfaces",
+      "title": "One tool list",
       "status": "complete",
       "prd_ref": "OT-P0-013",
       "category": "core",
-      "description": "React+Vite UI (mobile capture/upload, before/after, progress-cancel), Go CLI (full headless parity), and Connect-RPC/REST API expose the full op set; no op gated behind a single surface.",
+      "description": "A new tool appears in the UI, service, CLI and typed calls from one declaration. Existing callers can exercise the built service.",
       "validation": [
         {
           "type": "test",
-          "ref": "api/handlers/ai/rest_test.go",
-          "phase": "integration",
-          "status": "implemented",
-          "notes": "Proto/Connect parity holds across API and CLI"
+          "ref": "api/internal/capability/conformance_test.go",
+          "phase": "unit",
+          "status": "implemented"
         },
         {
-          "type": "manual",
-          "ref": "ui/src/features",
-          "phase": "business",
-          "status": "implemented",
-          "notes": "UI exposes upload paths, before/after, and cancel"
+          "type": "test",
+          "ref": "api/internal/capability/opids_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/outside_callers_test.go",
+          "phase": "integration",
+          "status": "implemented"
         }
-      ]
+      ],
+      "criticality": "P0"
     }
   ]
 }

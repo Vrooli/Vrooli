@@ -1,12 +1,11 @@
-# UI Manifest Reference
+# UI ownership
 
 ## Shared contract
 
-Read the [UI Manifest Reference shared guide](../../../template-manager/docs/reference/ui-manifest.md). Template Manager owns
-the common contract and its implementation references.
+The [scenario manifest](../../ui/manifest.json) points to the exported application shell and the directories used by the adoption resolver. Shared UI primitives keep their existing versions. See the [shared guide](../../../template-manager/docs/reference/ui-manifest.md) for slot semantics.
 
 ## Scenario details
 
-Read the scenario’s `.vrooli/ui-manifest.json` overlay when present.
-Record local path overrides here only when they need rationale beyond the
-declaration itself.
+[Home](../../ui/src/app/Home.tsx) establishes access before mounting the library, then selects a safe starting route. Only the pairing page can bypass the owner shell. It consumes a single-use token from the fragment.
+
+Use [the UI architecture](../concepts/UI-ARCHITECTURE.md) to locate the photo, studio and house components. The application name is translated in the locale files. Browser selectors and generated tool IDs serve different consumers. Run `make requirements-check` for selectors and `make capability-check` for tools.

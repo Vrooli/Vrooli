@@ -19,7 +19,7 @@ func tryStageFileLock(stage string, create bool) (func(), bool, error) {
 	if create {
 		flags |= os.O_CREATE
 	}
-	f, err := corestorage.OpenFile(path, flags, 0600)
+	f, err := corestorage.OpenFile(path, flags, 0o600)
 	if err != nil {
 		return nil, false, err
 	}

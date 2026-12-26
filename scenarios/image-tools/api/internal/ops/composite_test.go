@@ -39,7 +39,7 @@ func halfPlatePNG(w, h int, c color.NRGBA) []byte {
 	return buf.Bytes()
 }
 
-func compose(t *testing.T, p *Params) *image.NRGBA {
+func compose(t *testing.T, p *Settings) *image.NRGBA {
 	t.Helper()
 	out, err := Composite(nil, p)
 	if err != nil {
@@ -72,7 +72,7 @@ func TestBlendModesDoWhatTheirNamesSay(t *testing.T) {
 		{BlendNormal, 128},
 	} {
 		t.Run(tc.mode, func(t *testing.T) {
-			out := compose(t, &Params{Plates: []PlateSpec{
+			out := compose(t, &Settings{Plates: []PlateSpec{
 				{Name: "under", Depth: 0, Blend: BlendNormal, Opacity: 1, Image: platePNG(w, h, grey)},
 				{Name: "over", Depth: 1, Blend: tc.mode, Opacity: 1, Image: platePNG(w, h, half)},
 			}})
@@ -94,7 +94,7 @@ func TestBlendModesDoWhatTheirNamesSay(t *testing.T) {
 func TestAMultiplyPlateOverAnEmptyCanvasKeepsItsOwnColour(t *testing.T) {
 	const w, h = 8, 8
 	red := color.NRGBA{R: 220, G: 40, B: 40, A: 255}
-	out := compose(t, &Params{Plates: []PlateSpec{
+	out := compose(t, &Settings{Plates: []PlateSpec{
 		{Name: "ink", Depth: 0, Blend: BlendMultiply, Opacity: 1, Image: platePNG(w, h, red)},
 	}})
 	got := out.NRGBAAt(4, 4)
@@ -109,7 +109,7 @@ func TestATransparentRegionLetsTheLayerBeneathThrough(t *testing.T) {
 	const w, h = 8, 8
 	base := color.NRGBA{R: 10, G: 90, B: 200, A: 255}
 	top := color.NRGBA{R: 240, G: 240, B: 60, A: 255}
-	out := compose(t, &Params{Plates: []PlateSpec{
+	out := compose(t, &Settings{Plates: []PlateSpec{
 		{Name: "sky", Depth: 0, Blend: BlendNormal, Opacity: 1, Image: platePNG(w, h, base)},
 		{Name: "figure", Depth: 1, Blend: BlendNormal, Opacity: 1, Image: halfPlatePNG(w, h, top)},
 	}})
@@ -129,11 +129,11 @@ func TestDepthOrdersTheStackNotListPosition(t *testing.T) {
 	under := color.NRGBA{R: 10, G: 90, B: 200, A: 255}
 	over := color.NRGBA{R: 240, G: 240, B: 60, A: 255}
 
-	inOrder := compose(t, &Params{Plates: []PlateSpec{
+	inOrder := compose(t, &Settings{Plates: []PlateSpec{
 		{Name: "under", Depth: 0, Blend: BlendNormal, Opacity: 1, Image: platePNG(w, h, under)},
 		{Name: "over", Depth: 1, Blend: BlendNormal, Opacity: 1, Image: platePNG(w, h, over)},
 	}})
-	shuffled := compose(t, &Params{Plates: []PlateSpec{
+	shuffled := compose(t, &Settings{Plates: []PlateSpec{
 		{Name: "over", Depth: 1, Blend: BlendNormal, Opacity: 1, Image: platePNG(w, h, over)},
 		{Name: "under", Depth: 0, Blend: BlendNormal, Opacity: 1, Image: platePNG(w, h, under)},
 	}})
@@ -149,8 +149,8 @@ func TestDepthOrdersTheStackNotListPosition(t *testing.T) {
 // reproduced release, a diff a reviewer reads — rests on this.
 func TestTheCompositorIsDeterministic(t *testing.T) {
 	const w, h = 24, 16
-	build := func() *Params {
-		return &Params{Plates: []PlateSpec{
+	build := func() *Settings {
+		return &Settings{Plates: []PlateSpec{
 			{Name: "a", Depth: 0, Blend: BlendNormal, Opacity: 1, Image: platePNG(w, h, color.NRGBA{R: 30, G: 60, B: 90, A: 255})},
 			{Name: "b", Depth: 1, Blend: BlendMultiply, Opacity: 0.7, Image: halfPlatePNG(w, h, color.NRGBA{R: 200, G: 200, B: 40, A: 255})},
 			{Name: "c", Depth: 2, Blend: BlendScreen, Opacity: 0.4, Image: platePNG(w, h, color.NRGBA{R: 80, G: 80, B: 80, A: 128})},
@@ -166,7 +166,7 @@ func TestTheCompositorIsDeterministic(t *testing.T) {
 // nearest one would silently change what a picture depicts, and nothing
 // downstream could see it.
 func TestAnUnknownBlendModeIsRefusedByName(t *testing.T) {
-	_, err := Composite(nil, &Params{Plates: []PlateSpec{
+	_, err := Composite(nil, &Settings{Plates: []PlateSpec{
 		{Name: "glow", Depth: 0, Blend: "overlay", Opacity: 1, Image: platePNG(4, 4, color.NRGBA{A: 255})},
 	}})
 	if err == nil {
@@ -180,14 +180,14 @@ func TestAnUnknownBlendModeIsRefusedByName(t *testing.T) {
 }
 
 func TestAPlateWithNoImageIsRefused(t *testing.T) {
-	_, err := Composite(nil, &Params{Plates: []PlateSpec{{Name: "empty", Depth: 0, Opacity: 1}}})
+	_, err := Composite(nil, &Settings{Plates: []PlateSpec{{Name: "empty", Depth: 0, Opacity: 1}}})
 	if err == nil {
 		t.Fatal("a plate with no pixels was accepted")
 	}
 }
 
 func TestAnEmptyStackIsRefused(t *testing.T) {
-	if _, err := Composite(nil, &Params{}); err == nil {
+	if _, err := Composite(nil, &Settings{}); err == nil {
 		t.Fatal("an empty stack was accepted")
 	}
 }
@@ -198,7 +198,7 @@ func TestAnEmptyStackIsRefused(t *testing.T) {
 func TestASinglePlateStackReturnsThatPlate(t *testing.T) {
 	const w, h = 16, 12
 	c := color.NRGBA{R: 143, G: 22, B: 91, A: 255}
-	out := compose(t, &Params{Plates: []PlateSpec{
+	out := compose(t, &Settings{Plates: []PlateSpec{
 		{Name: "only", Depth: 0, Blend: BlendNormal, Opacity: 1, Image: platePNG(w, h, c)},
 	}})
 	if out.Bounds().Dx() != w || out.Bounds().Dy() != h {
@@ -215,7 +215,7 @@ func TestASinglePlateStackReturnsThatPlate(t *testing.T) {
 // matte legitimately comes back at the model's resolution, and refusing would
 // push a resize into every caller.
 func TestPlatesOfDifferentSizeAreSampledToTheCanvas(t *testing.T) {
-	out := compose(t, &Params{
+	out := compose(t, &Settings{
 		Width: 32, Height: 16,
 		Plates: []PlateSpec{
 			{Name: "big", Depth: 0, Blend: BlendNormal, Opacity: 1, Image: platePNG(64, 32, color.NRGBA{R: 200, A: 255})},
@@ -238,14 +238,14 @@ func TestOpacityScalesAPlateAndZeroHidesIt(t *testing.T) {
 	const w, h = 8, 8
 	base := color.NRGBA{R: 0, G: 0, B: 0, A: 255}
 	top := color.NRGBA{R: 255, G: 255, B: 255, A: 255}
-	half := compose(t, &Params{Plates: []PlateSpec{
+	half := compose(t, &Settings{Plates: []PlateSpec{
 		{Name: "base", Depth: 0, Blend: BlendNormal, Opacity: 1, Image: platePNG(w, h, base)},
 		{Name: "top", Depth: 1, Blend: BlendNormal, Opacity: 0.5, Image: platePNG(w, h, top)},
 	}})
 	if got := half.NRGBAAt(4, 4); got.R < 120 || got.R > 136 {
 		t.Fatalf("half-opacity white over black gave R=%d, want ~128", got.R)
 	}
-	hidden := compose(t, &Params{Plates: []PlateSpec{
+	hidden := compose(t, &Settings{Plates: []PlateSpec{
 		{Name: "base", Depth: 0, Blend: BlendNormal, Opacity: 1, Image: platePNG(w, h, base)},
 		{Name: "top", Depth: 1, Blend: BlendNormal, Opacity: 0, Image: platePNG(w, h, top)},
 	}})
@@ -263,8 +263,8 @@ func TestOpacityScalesAPlateAndZeroHidesIt(t *testing.T) {
 // the arithmetic change", and a 60KB image in the repo answers that no better
 // than 64 hex characters.
 func TestCompositorGoldens(t *testing.T) {
-	stack := func(w, h int) *Params {
-		return &Params{
+	stack := func(w, h int) *Settings {
+		return &Settings{
 			Width: w, Height: h,
 			Background: "#EDE6D2",
 			Plates: []PlateSpec{

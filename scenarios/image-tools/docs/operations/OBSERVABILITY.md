@@ -1,86 +1,56 @@
-# Observability — Image Tools
+# Observing Tarazed
 
-This document records logs, metrics, telemetry, health checks, and
-business/product signals for the local-first image toolbox.
+Start with the same owner and installation that submitted the work. A home CLI, a shared service identity and another signed-in person may see different records.
 
+## Health
 
-Use this document to answer:
+The [health handler](../../api/handlers/health/handler.go) serves `GET /health` and `GET /api/v1/health`. Its database ping is critical. A failed ping reports `unhealthy` and HTTP 503. The optional `model_runtime` check can report degraded health with HTTP 200 when enabled models cannot run. Read the body before diagnosing an individual model.
 
-- What signals tell us the scenario is healthy?
-- What signals tell us users are getting value?
-- Which logs or metrics should an operator inspect first?
-- What telemetry gaps remain before deployment or monetization?
+```sh
+make status
+make logs
+image-tools status --json
+image-tools models doctor --json
+image-tools backends doctor
+```
 
-## Signals
+The first two commands run from `scenarios/image-tools`. For a Vrooli installation, `vrooli host inventory --json` describes the observed host. **This computer** shows active work, storage, the protected disk reserve and available memory. An absent hardware measurement leaves capacity unknown.
 
-The defining signals for image-tools are job-shaped (async queue) and
-hardware-aware (fallback tiers, GPU pressure).
+## Follow one job
 
-| Signal | Type | Source | Purpose | Threshold |
-|---|---|---|---|---|
-| Job throughput | performance | job queue | Completed jobs per interval | Trends with load; sustained zero under queued jobs = stuck. |
-| Per-op latency (p50/p95) | performance | measures domain | Detect slow/regressed ops per model | Per-model budget; p95 spike signals contention or wrong tier. |
-| Queue depth / wait time | saturation | local-serial, CPU-pool, and network-pool queues | Scheduling pressure visibility | Rising local-serial depth is expected under load; it does not by itself prove GPU contention. |
-| Fallback-tier usage | reliability | provider selector | How often Local-GPU → Local-CPU → BYOK fires | Frequent CPU/BYOK fallback signals missing/over-VRAM models. |
-| VRAM headroom | saturation | root `vrooli host inventory` / `internal/hostinventory` probe (via `capabilities` seam) | GPU memory available at run time | Low headroom predicts fallback / OOM. |
-| Model install / health | reliability | model manager | Checksum/`/ready` state of opt-in models | Failed download or unready resource gates the op. |
-| Error rate | reliability | API | Op/job failure ratio | Near-zero in steady state; spikes warrant log review. |
-| `/health`, `/ready` | health | API + resources | Surface and dependency reachability | Healthy locally; `/ready` true before a resource serves. |
-| test-genie result | validation | `make test` | Correctness evidence | All required phases pass. |
+Open **Activity** or read the job using the [CLI](../reference/cli-commands.md).
 
-## Logs
+```sh
+image-tools jobs list --limit 20
+image-tools jobs get JOB_ID
+image-tools jobs watch JOB_ID
+```
 
-| Log | Source | How To Read | Notes |
-|---|---|---|---|
-| API logs | lifecycle-managed API process | `make logs` | Includes provider-selection and fallback-tier transition messages. |
-| UI logs | lifecycle-managed UI server | `make logs` | Production bundle server logs only. |
-| Per-job logs | job queue / worker | `make logs` (filter by job-id) | Each async job records submission, ETA, tier chosen, progress, and terminal status. |
-| Structured job traces | SQLite `job_trace` table | Query by `job_id`, `operation`, or `model_id` | One terminal row per job: operation, model, backend, tier, lane, state, queue wait, run duration, result ref, and error. |
-| Resource logs | on-demand model / ComfyUI resources | `make logs` | Surface download progress, checksum, and `/ready` gating for opt-in resources. |
+| Observation | Interpretation |
+|---|---|
+| Queued with `start_after` | `paused` requires Resume. A time defers admission. Tonight targets the next 23:00 on the server. |
+| Queued or admitting without progress | Read the scheduling queue and message for resource contention, model acquisition or checker preparation. Local analysis competes with local image work. A queue alone cannot identify a GPU bottleneck. |
+| Running | Capture the operation, selected model, backend, hardware tier and progress. Compare the same workload on the same device. |
+| Failed or cancelled | Inspect `failure_kind` and any safety or Gateway evidence. A missing cost is unknown. See [error handling](../internal/ERROR-HANDLING.md). |
+| Succeeded but unavailable | Check owner, Guest view, retention and the current release decision. A historical job can outlive its managed file. |
 
-## Metrics
+A wait can end during drain before work finishes. Reopen the same ID after [restart](RUNBOOK.md#restarting-with-jobs-in-flight).
 
-Metrics are emitted through the **measures domain** — `cli/manifest.json`
-measure blocks, enforced by the test-genie measures phase (OT-P0-012).
+## Measurements
 
-| Metric | Status | Notes |
-|---|---|---|
-| Per-model op latency (p50/p95) | active | Measure blocks per operation/model. |
-| Throughput | active | Completed jobs per interval. |
-| Queue wait time | active | Time from submission to start in the job's reported `scheduling_queue`. |
-| Fallback-tier usage | active | Count of Local-GPU / Local-CPU / BYOK selections. |
-| Terminal job traces | active | `job_trace` records the exact model/backend/tier/lane and queue/run durations for each finalized job. |
-| VRAM headroom | active | Captured from the root `vrooli host inventory` probe (the shared `internal/hostinventory` collector, via the `capabilities` seam) at run time. |
-| Requirement coverage | active | Tracked through requirements + test-genie coverage artifacts. |
-| Product activation | deferred | Define after real PRD users/workflows exist. |
-| BYOK cost per op | deferred | Pre-op estimate exists; aggregated cost dashboards are not yet instrumented. |
+```sh
+image-tools measures models --json
+image-tools measures usage --json
+image-tools models storage --json
+image-tools safety feedback-stats
+```
 
-## Alerts / Health
+The [measures commands](../../cli/domains/measures/register.go) report recorded performance profiles and successful model use. Inspect sample count, device, profile, latency percentiles, peak memory and recording time together. Missing history cannot establish that a model is unused.
 
-The lifecycle runs health checks for the API and UI surfaces. The API
-exposes `/health` (reachability) and `/ready` (serve-readiness);
-on-demand model/ComfyUI resources gate `/ready` until a download
-completes and the backend is loaded, so a not-yet-ready model does not
-silently fail a job. Add deployment-specific alerts (queue-depth
-threshold, fallback-rate, error-rate, disk-pressure) only when a
-deployment target and operator expectations are defined.
+`model_evidence` holds owner-scoped runs, measurements, ratings and comparisons. `GET /api/v1/evidence/{operation}` explains the proposed model and wait, including setup bytes. The estimate uses recent successful runs on that hardware tier. See [model selection](../reference/house.md#what-changes-the-next-choice) and [performance checks](../internal/PERFORMANCE.md). A safety feedback rate describes labeled findings only.
 
-## Telemetry Gaps
+## Logs and retention
 
-Telemetry is at the pre-implementation / early-instrumentation stage.
-Known gaps:
+Use lifecycle logs to correlate startup, dependency and admission failures with the job time. Check for `output retention disabled`, broker errors and incomplete model adoption. The retention cycle writes `retention/job-outputs-cycle.json` with protected counts and enforcement results. Inspect storage inventory before considering cleanup.
 
-| Gap | Impact | Revisit Trigger |
-|---|---|---|
-| BYOK cost dashboards / aggregate cost telemetry | Pre-op estimates exist, but no historical cost view; cannot evaluate hosted/SaaS unit economics. | Before managed/SaaS deployment or monetization review. |
-| Cross-vendor GPU metrics (AMD/Intel/Apple-Silicon) | VRAM/headroom metrics are reliable only for NVIDIA today. | When P2 GPU hardening lands in the platform `internal/hostinventory` collector (surfaced via the root CLI host-inventory contract). |
-| Product usage telemetry (per-op adoption) | Cannot validate adoption or value delivery. | Before public launch or monetization review. |
-| Retention / storage-growth metrics | Storage-manager now accounts for image-tools' separated model, adapter, input, output, runtime, and database entries; owner preview reports output bytes and item counts. Historical per-entry growth dashboards remain limited. | Before any hosted tier or when disk pressure recurs. |
-| Webhook delivery success/retry metrics | Best-effort callbacks are not yet instrumented. | When webhook callbacks (P1) ship. |
-
-## Cross-References
-
-- [`RUNBOOK.md`](RUNBOOK.md) — operational procedures
-- [`DEPLOYMENT.md`](DEPLOYMENT.md) — readiness gates
-- [`../business/MONETIZATION.md`](../business/MONETIZATION.md) — business validation signals
-- [`../internal/PERFORMANCE.md`](../internal/PERFORMANCE.md) — performance measurements
+Keep diagnostic exports private. Job references, prompts, error text, file paths and review notes can identify people. Share a redacted extract with the version, time and observed failure. A healthy service does not certify release permissions, billing reconciliation or the integrity of a backup.

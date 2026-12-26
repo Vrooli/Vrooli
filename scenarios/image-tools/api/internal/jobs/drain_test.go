@@ -5,6 +5,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/vrooli/api-core/database"
 )
 
 func always(string) bool { return true }
@@ -217,8 +219,12 @@ func TestRestartStillFailsRunningJobsAndInlineTasks(t *testing.T) {
 	}
 	defer m.Close()
 	for _, id := range []string{"running", "unlisted", "testmode"} {
-		if got := state(t, m, id); got.State != StateFailed || got.Error != "interrupted by server restart" {
-			t.Fatalf("%s: %+v", id, got)
+		ctx := t.Context()
+		if id == "testmode" {
+			ctx = database.WithTestMode(ctx)
+		}
+		if got, err := m.Get(ctx, id); err != nil || got.State != StateFailed || got.Error != "interrupted by server restart" {
+			t.Fatalf("%s: %+v, err %v", id, got, err)
 		}
 	}
 }
@@ -317,10 +323,9 @@ func TestDrainDoesNotStopANonRestartableRunningJob(t *testing.T) {
 	}
 }
 
-// An owner that registers its handlers after Start defers recovery: jobs the
-// last process left behind are settled only when Recover runs, so Resumable is
-// answered with every handler known. A job submitted meanwhile is left alone.
-func TestDeferredRecoveryResumesWithHandlersRegisteredAfterStart(t *testing.T) {
+// Boot registers runners before opening the queue. Recovery and admission
+// become visible together, even if the lifecycle starts the manager twice.
+func TestStartRecoversAfterRegistrationAndBeforeNewWork(t *testing.T) {
 	db := newJobsDB(t)
 	st := newStore(db)
 	now := time.Now()
@@ -329,29 +334,26 @@ func TestDeferredRecoveryResumesWithHandlersRegisteredAfterStart(t *testing.T) {
 	}
 	registered := false
 	m := New(db, Config{
-		DeferRecovery: true,
-		Resumable:     func(op string) bool { return registered && op == "edit_instruct" },
+		Resumable: func(op string) bool { return registered && op == "edit_instruct" },
 		Runner: func(_ context.Context, job Job, _ func(int, string)) (Result, error) {
 			return Result{Ref: string(job.Payload)}, nil
 		},
 	})
-	if err := m.Start(context.Background()); err != nil {
+	ctx := context.Background()
+	if _, err := m.Submit(ctx, Spec{Operation: "edit_instruct"}); err != ErrNotStarted {
+		t.Fatalf("admission before registration: %v", err)
+	}
+	registered = true
+	if err := m.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
 	defer m.Close()
-	if got := state(t, m, "left-behind"); got.State != StateAdmitting {
-		t.Fatalf("recovery must wait for Recover: %+v", got)
-	}
-	live, err := m.Submit(context.Background(), Spec{Operation: "edit_instruct", Payload: []byte(`{"p":2}`)})
+	live, err := m.Submit(ctx, Spec{Operation: "edit_instruct", Payload: []byte(`{"p":2}`)})
 	if err != nil {
 		t.Fatal(err)
 	}
-	registered = true
-	if err := m.Recover(); err != nil {
+	if err = m.Start(ctx); err != nil {
 		t.Fatal(err)
-	}
-	if err := m.Recover(); err == nil {
-		t.Fatal("recovery must run once")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()

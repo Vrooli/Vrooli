@@ -1,15 +1,21 @@
 package jobs
 
+import (
+	"encoding/json"
+	"maps"
+	"strings"
+)
+
 // Job result_meta keys written by the output reviewer. The engine
 // (internal/ai) writes them and the safety feedback surface reads them, so the
 // vocabulary lives in the jobs domain both sides already depend on.
 const (
-	// MetaSensitive is the flag the API and UI act on (blur, tap to reveal).
-	MetaSensitive = "sensitive"
-	// MetaSensitiveRefs lists the flagged outputs.
-	MetaSensitiveRefs = "sensitive_refs"
-	// MetaSensitiveReason says why they were flagged ("classifier", "model").
-	MetaSensitiveReason = "sensitive_reason"
+	// MetaCover is the flag the API and UI act on (blur, tap to reveal).
+	MetaCover = "cover"
+	// MetaCoverRefs lists the flagged outputs.
+	MetaCoverRefs = "cover_refs"
+	// MetaCoverReason says why they were flagged ("classifier", "model").
+	MetaCoverReason = "cover_reason"
 	// MetaNSFWScore is the strongest classifier score in the batch.
 	MetaNSFWScore = "nsfw_score"
 	// MetaSafetyReview is the job-level review state: passed, flagged,
@@ -39,3 +45,85 @@ const (
 	// refused bytes were deleted as the fail-closed fallback.
 	MetaSafetyQuarantineError = "safety_quarantine_error"
 )
+
+// Metadata from an earlier attempt belongs to that snapshot. Never mutate a
+// result handed to the queue or a map already seen by a change observer.
+func mergeMeta(parts ...map[string]string) map[string]string {
+	var out map[string]string
+	for _, part := range parts {
+		if len(part) == 0 {
+			continue
+		}
+		if out == nil {
+			out = make(map[string]string, len(part))
+		}
+		maps.Copy(out, part)
+	}
+	return out
+}
+
+func routeMetaOf(meta map[string]string) map[string]string {
+	var out map[string]string
+	for key, value := range meta {
+		if strings.HasPrefix(key, MetaRoutePrefix) {
+			if out == nil {
+				out = map[string]string{}
+			}
+			out[key] = value
+		}
+	}
+	return out
+}
+
+// Failed and canceled work can keep route, retry, review and failed
+// provisioning evidence. Output references and success costs stay private.
+func failedExecutionEvidence(meta map[string]string) map[string]string {
+	out := mergeMeta(gatewayFailureEvidence(meta), routeMetaOf(meta), capacityRetryMetaOf(meta))
+	for key, value := range meta {
+		if strings.HasPrefix(key, "safety_") || key == MetaNSFWScore {
+			if out == nil {
+				out = map[string]string{}
+			}
+			out[key] = value
+		}
+	}
+	if raw := strings.TrimSpace(meta[MetaProvisioningEvidence]); failedProvision(raw) {
+		if out == nil {
+			out = map[string]string{}
+		}
+		out[MetaProvisioningEvidence] = raw
+	}
+	return out
+}
+
+func failedProvision(raw string) bool {
+	var report struct {
+		SchemaVersion int   `json:"schema_version"`
+		Ready         *bool `json:"ready"`
+	}
+	return raw != "" && json.Unmarshal([]byte(raw), &report) == nil && report.SchemaVersion == 1 && report.Ready != nil && !*report.Ready
+}
+
+func gatewayFailureEvidence(meta map[string]string) map[string]string {
+	raw := strings.TrimSpace(meta[MetaGatewayExecutionEvidence])
+	if raw == "" {
+		return nil
+	}
+	var envelope map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(raw), &envelope); err != nil {
+		return nil
+	}
+	for _, forbidden := range []string{"cost_usd", "cost_provenance", "result_ref", "result_refs"} {
+		if _, exists := envelope[forbidden]; exists {
+			return nil
+		}
+	}
+	var header struct {
+		SchemaVersion int  `json:"schema_version"`
+		Complete      bool `json:"complete"`
+	}
+	if err := json.Unmarshal([]byte(raw), &header); err != nil || header.SchemaVersion != 1 || header.Complete {
+		return nil
+	}
+	return map[string]string{MetaGatewayExecutionEvidence: raw}
+}

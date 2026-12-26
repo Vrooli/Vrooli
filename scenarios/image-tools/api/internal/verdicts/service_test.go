@@ -9,14 +9,14 @@ import (
 	apidb "github.com/vrooli/api-core/database"
 	dbtest "github.com/vrooli/api-core/databasetest"
 
-	"image-tools/internal/measures"
+	"image-tools/internal/evidence"
 )
 
 func newService(t *testing.T) (*Service, SQLExecutor) {
 	t.Helper()
 	d := dbtest.NewSQLite(t)
 	if err := apidb.EnsureSchemas(context.Background(), d,
-		apidb.SchemaProviderFunc(measures.Schema), apidb.SchemaProviderFunc(Schema)); err != nil {
+		apidb.SchemaProviderFunc(evidence.Schema)); err != nil {
 		t.Fatalf("ensure schemas: %v", err)
 	}
 	svc, err := NewService(d)
@@ -29,7 +29,7 @@ func newService(t *testing.T) (*Service, SQLExecutor) {
 func trace(t *testing.T, d SQLExecutor, job, op, model, state string, at int) {
 	t.Helper()
 	if _, err := d.ExecContext(context.Background(),
-		`INSERT INTO job_trace (job_id, operation, model_id, state, recorded_at) VALUES (?,?,?,?,?)`,
+		`INSERT INTO model_evidence (job_id, operation, model_id, state, recorded_at) VALUES (?,?,?,?,?)`,
 		job, op, model, state, "2026-11-21T00:00:"+twoDigits(at)+"Z"); err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +137,7 @@ func TestJobHistoryIsRecentAndIgnoresCancels(t *testing.T) {
 		trace(t, d, "new"+twoDigits(i), "text_to_image", "m", "succeeded", 30+i%30)
 	}
 	trace(t, d, "cancelled", "text_to_image", "m", "canceled", 59)
-	if _, err := d.ExecContext(ctx, `UPDATE job_trace SET recorded_at='2026-11-20T00:00:00Z' WHERE job_id LIKE 'old%'`); err != nil {
+	if _, err := d.ExecContext(ctx, `UPDATE model_evidence SET recorded_at='2026-11-20T00:00:00Z' WHERE job_id LIKE 'old%'`); err != nil {
 		t.Fatal(err)
 	}
 	board, err := svc.Load(ctx)
@@ -159,7 +159,7 @@ func TestOnlyFaultsLowerTheJobHistoryOfAModel(t *testing.T) {
 	add := func(job, state, kind string, at int) {
 		t.Helper()
 		if _, err := d.ExecContext(ctx,
-			`INSERT INTO job_trace (job_id, operation, model_id, state, failure_kind, recorded_at) VALUES (?,?,?,?,?,?)`,
+			`INSERT INTO model_evidence (job_id, operation, model_id, state, failure_kind, recorded_at) VALUES (?,?,?,?,?,?)`,
 			job, "segment", "segformer-b3-fashion", state, kind, "2026-11-21T00:00:"+twoDigits(at)+"Z"); err != nil {
 			t.Fatal(err)
 		}

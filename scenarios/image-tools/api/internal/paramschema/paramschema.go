@@ -1,349 +1,326 @@
-// Package paramschema compiles and validates the small JSON-Schema subset used
-// by capability manifests for operation-specific parameters.
-//
-// Rationale: operation parameters used to arrive as typed fields on AIParams,
-// which meant every new operation's knobs required a proto change, a paramsMap
-// branch, and a hand-written validator. The capability manifest now owns each
-// operation's parameter contract as JSON Schema, and this package enforces it at
-// the submit edge.
-//
-// Supported keywords (deliberately small):
-//
-//	type (object|number|integer|boolean|string|array)
-//	properties, required, additionalProperties (false)
-//	minimum, maximum
-//	enum
-//	items (for arrays), with the same scalar keywords
-//	maxItems (for arrays)
-//	minLength, maxLength (for strings, counted in characters)
-//	requiresTrue (map field -> [boolean fields that must be true when <field> is present])
-//	withinFrame (true: an object with x,y,width,height has positive area inside 0..1)
-//
-// `requiresTrue` and `withinFrame` are the two non-standard keywords. They exist
-// because real operation rules are relational ("inpaint crop controls require
-// crop_to_mask"; "the removal rectangle must stay in the frame"), which plain
-// JSON Schema cannot express without if/then. They are intentionally narrow and
-// validated like every other keyword.
-//
-// This is intentionally not a general JSON-Schema implementation. If an
-// operation needs a keyword this package does not support, add it here with a
-// test rather than silently ignoring it — an ignored constraint is worse than a
-// rejected one.
+// Package paramschema compiles the manifest's JSON Schema subset once for
+// validation, parameter decoding and preset checks. Unknown keywords fail
+// compilation so a misspelling cannot disable a constraint.
 package paramschema
 
 import (
+	"bytes"
+	"cmp"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"math"
-	"sort"
+	"reflect"
+	"regexp"
+	"slices"
 	"strings"
 	"unicode/utf8"
 )
 
-// Schema is a compiled parameter contract for one operation.
-type Schema struct {
-	raw map[string]any
+// Schema is a read-only view of one compiled parameter contract.
+type Schema struct{ root *node }
+
+type node struct {
+	Type                 string           `json:"type"`
+	Title                string           `json:"title"`
+	Description          string           `json:"description"`
+	Default              json.RawMessage  `json:"default"`
+	Enum                 []any            `json:"enum"`
+	Minimum              *float64         `json:"minimum"`
+	Maximum              *float64         `json:"maximum"`
+	MinLength            *int             `json:"minLength"`
+	MaxLength            *int             `json:"maxLength"`
+	Pattern              string           `json:"pattern"`
+	MaxItems             *int             `json:"maxItems"`
+	Items                *node            `json:"items"`
+	Properties           map[string]*node `json:"properties"`
+	Required             []string         `json:"required"`
+	AdditionalProperties *bool            `json:"additionalProperties"`
+
+	// These two relational rules are specific to image operations.
+	RequiresTrue map[string][]string `json:"requiresTrue"`
+	WithinFrame  *bool               `json:"withinFrame"`
+	pattern      *regexp.Regexp
+	names        []string
+	dependencies []dependency
 }
 
-// Compile parses and structurally validates a schema document.
-func Compile(raw []byte) (*Schema, error) {
-	if len(raw) == 0 {
-		return nil, fmt.Errorf("paramschema: empty schema")
+func (s *Schema) Kind() string              { return s.root.Type }
+func (s *Schema) Names() []string           { return slices.Clone(s.root.names) }
+func (s *Schema) Required(name string) bool { return slices.Contains(s.root.Required, name) }
+func (s *Schema) Property(name string) *Schema {
+	if s == nil || s.root.Properties[name] == nil {
+		return nil
 	}
-	var doc map[string]any
-	if err := json.Unmarshal(raw, &doc); err != nil {
+	return &Schema{s.root.Properties[name]}
+}
+func (s *Schema) Items() *Schema {
+	if s == nil || s.root.Items == nil {
+		return nil
+	}
+	return &Schema{s.root.Items}
+}
+
+// Choices returns the string enum on a selector or its array elements.
+func (s *Schema) Choices() []string {
+	if s == nil {
+		return nil
+	}
+	if s.Kind() == "array" {
+		return s.Items().Choices()
+	}
+	var choices []string
+	for _, v := range s.root.Enum {
+		str, ok := v.(string)
+		if !ok {
+			return nil
+		}
+		choices = append(choices, str)
+	}
+	return choices
+}
+
+// Compile parses and validates an object contract, including nested shapes.
+func Compile(raw []byte) (*Schema, error) {
+	if !json.Valid(raw) {
+		return nil, fmt.Errorf("paramschema: invalid JSON")
+	}
+	var root node
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&root); err != nil {
 		return nil, fmt.Errorf("paramschema: parse: %w", err)
 	}
-	if err := checkSchemaShape(doc, "schema"); err != nil {
-		return nil, err
+	if root.Type != "object" {
+		return nil, fmt.Errorf("paramschema: expected an object schema")
 	}
-	return &Schema{raw: doc}, nil
+	if err := root.compile("schema"); err != nil {
+		return nil, fmt.Errorf("paramschema: %w", err)
+	}
+	return &Schema{&root}, nil
 }
 
-// Validate checks values against the schema. Unknown keys are rejected when the
-// schema sets additionalProperties:false (the manifest convention).
-func (s *Schema) Validate(values map[string]any) error {
-	return validateObject(values, s.raw, "")
+func inverted[T cmp.Ordered](lower, upper *T) bool {
+	return lower != nil && upper != nil && *lower > *upper
 }
 
-func checkSchemaShape(sch map[string]any, path string) error {
-	if t, ok := sch["type"]; ok {
-		ts, ok := t.(string)
-		if !ok {
-			return fmt.Errorf("paramschema: %s.type must be a string", path)
-		}
-		switch ts {
-		case "object", "number", "integer", "boolean", "string", "array":
-		default:
-			return fmt.Errorf("paramschema: %s.type %q is not supported", path, ts)
-		}
+func (n *node) compile(path string) error {
+	if n == nil {
+		return fmt.Errorf("%s needs a schema", path)
 	}
-	if props, ok := sch["properties"]; ok {
-		pm, ok := props.(map[string]any)
-		if !ok {
-			return fmt.Errorf("paramschema: %s.properties must be an object", path)
+	switch n.Type {
+	case "object":
+		return n.compileObject(path)
+	case "array":
+		if n.MaxItems != nil && *n.MaxItems < 0 {
+			return fmt.Errorf("%s.maxItems must be non-negative", path)
 		}
-		for name, raw := range pm {
-			child, ok := raw.(map[string]any)
-			if !ok {
-				return fmt.Errorf("paramschema: %s.properties.%s must be an object", path, name)
-			}
-			if err := checkSchemaShape(child, path+".properties."+name); err != nil {
-				return err
-			}
+		return n.Items.compile(path + ".items")
+	case "number", "integer":
+		if inverted(n.Minimum, n.Maximum) {
+			return fmt.Errorf("%s.minimum exceeds maximum", path)
 		}
+	case "boolean":
+	case "string":
+		return n.compileString(path)
+	default:
+		return fmt.Errorf("%s.type %q is not supported", path, n.Type)
 	}
-	if req, ok := sch["required"]; ok {
-		arr, ok := req.([]any)
-		if !ok {
-			return fmt.Errorf("paramschema: %s.required must be an array", path)
-		}
-		for _, r := range arr {
-			if _, ok := r.(string); !ok {
-				return fmt.Errorf("paramschema: %s.required entries must be strings", path)
-			}
-		}
+	return nil
+}
+
+func (n *node) compileString(path string) error {
+	if n.MinLength != nil && *n.MinLength < 0 || n.MaxLength != nil && *n.MaxLength < 0 {
+		return fmt.Errorf("%s length limits must be non-negative", path)
 	}
-	if ap, ok := sch["additionalProperties"]; ok {
-		if _, ok := ap.(bool); !ok {
-			return fmt.Errorf("paramschema: %s.additionalProperties must be a boolean", path)
-		}
+	if inverted(n.MinLength, n.MaxLength) {
+		return fmt.Errorf("%s.minLength exceeds maxLength", path)
 	}
-	if items, ok := sch["items"]; ok {
-		child, ok := items.(map[string]any)
-		if !ok {
-			return fmt.Errorf("paramschema: %s.items must be an object", path)
+	if n.Pattern != "" {
+		pattern, err := regexp.Compile(n.Pattern)
+		if err != nil {
+			return fmt.Errorf("%s.pattern: %w", path, err)
 		}
-		if err := checkSchemaShape(child, path+".items"); err != nil {
+		n.pattern = pattern
+	}
+	return nil
+}
+
+func (n *node) compileObject(path string) error {
+	if n.WithinFrame != nil && !*n.WithinFrame {
+		return fmt.Errorf("%s.withinFrame must be true", path)
+	}
+	n.names = slices.Sorted(maps.Keys(n.Properties))
+	for _, name := range n.names {
+		if err := n.Properties[name].compile(path + ".properties." + name); err != nil {
 			return err
 		}
 	}
-	for _, key := range []string{"minLength", "maxLength"} {
-		if bound, ok := sch[key]; ok {
-			if n, isNum := bound.(float64); !isNum || n < 0 || n != math.Trunc(n) {
-				return fmt.Errorf("paramschema: %s.%s must be a non-negative integer", path, key)
-			}
+	return n.compileRequirements(path)
+}
+
+type dependency struct{ field, flag string }
+
+func (n *node) compileRequirements(path string) error {
+	fields := slices.Sorted(maps.Keys(n.RequiresTrue))
+	for _, name := range slices.Concat(n.Required, fields) {
+		if n.Properties[name] == nil {
+			return fmt.Errorf("%s: %q is not a declared property", path, name)
 		}
 	}
-	if enum, ok := sch["enum"]; ok {
-		if _, ok := enum.([]any); !ok {
-			return fmt.Errorf("paramschema: %s.enum must be an array", path)
+	for _, name := range fields {
+		if len(n.RequiresTrue[name]) == 0 {
+			return fmt.Errorf("%s.requiresTrue.%s cannot be empty", path, name)
 		}
-	}
-	if wf, ok := sch["withinFrame"]; ok {
-		if b, ok := wf.(bool); !ok || !b {
-			return fmt.Errorf("paramschema: %s.withinFrame must be true", path)
-		}
-	}
-	if rt, ok := sch["requiresTrue"]; ok {
-		m, ok := rt.(map[string]any)
-		if !ok {
-			return fmt.Errorf("paramschema: %s.requiresTrue must be an object", path)
-		}
-		for field, depsRaw := range m {
-			deps, ok := depsRaw.([]any)
-			if !ok {
-				return fmt.Errorf("paramschema: %s.requiresTrue.%s must be an array", path, field)
+		for _, flag := range n.RequiresTrue[name] {
+			if p := n.Properties[flag]; p == nil || p.Type != "boolean" {
+				return fmt.Errorf("%s.requiresTrue.%s: %q must name a boolean property", path, name, flag)
 			}
-			for _, d := range deps {
-				if _, ok := d.(string); !ok {
-					return fmt.Errorf("paramschema: %s.requiresTrue.%s entries must be strings", path, field)
-				}
-			}
+			n.dependencies = append(n.dependencies, dependency{name, flag})
 		}
 	}
 	return nil
 }
 
-func validateObject(values map[string]any, sch map[string]any, path string) error {
-	props, _ := sch["properties"].(map[string]any)
-	if ap, ok := sch["additionalProperties"].(bool); ok && !ap {
+// Validate checks values in deterministic order, preserving full field paths.
+func (s *Schema) Validate(values map[string]any) error { return s.root.object(values, "") }
+
+func (n *node) checkFields(values map[string]any, prefix string) error {
+	if n.AdditionalProperties != nil && !*n.AdditionalProperties {
 		var unknown []string
 		for k := range values {
-			if _, declared := props[k]; !declared {
+			if n.Properties[k] == nil {
 				unknown = append(unknown, k)
 			}
 		}
 		if len(unknown) > 0 {
-			sort.Strings(unknown)
-			return fmt.Errorf("paramschema: unknown parameter(s) %s%s", qualified(path), strings.Join(unknown, ", "))
+			slices.Sort(unknown)
+			return fmt.Errorf("paramschema: unknown parameter(s) %s%s", prefix, strings.Join(unknown, ", "))
 		}
 	}
-	if req, ok := sch["required"].([]any); ok {
-		for _, r := range req {
-			name, _ := r.(string)
-			if _, present := values[name]; !present {
-				return fmt.Errorf("paramschema: %s%s is required", qualified(path), name)
-			}
-		}
-	}
-	if rt, ok := sch["requiresTrue"].(map[string]any); ok {
-		fields := make([]string, 0, len(rt))
-		for f := range rt {
-			fields = append(fields, f)
-		}
-		sort.Strings(fields)
-		for _, field := range fields {
-			if _, present := values[field]; !present {
-				continue
-			}
-			for _, d := range rt[field].([]any) {
-				dep, _ := d.(string)
-				b, ok := values[dep].(bool)
-				if !ok || !b {
-					return fmt.Errorf("paramschema: %s%s requires %s%s=true", qualified(path), field, qualified(path), dep)
-				}
-			}
-		}
-	}
-	// Deterministic error order.
-	names := make([]string, 0, len(props))
-	for name := range props {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	for _, name := range names {
-		value, present := values[name]
-		if !present {
-			continue
-		}
-		child := props[name].(map[string]any)
-		if err := validateValue(value, child, joinPath(path, name)); err != nil {
-			return err
+	for _, name := range n.Required {
+		if _, present := values[name]; !present {
+			return fmt.Errorf("paramschema: %s%s is required", prefix, name)
 		}
 	}
 	return nil
 }
 
-// validateWithinFrame enforces that a normalized box has positive area and stays
-// inside the unit square. Per-field bounds (each coordinate in 0..1) are plain
-// JSON Schema; the sum is the relational part, which is why it lives here.
+func (n *node) object(values map[string]any, path string) error {
+	prefix := path
+	if path != "" {
+		prefix += "."
+	}
+	if err := n.checkFields(values, prefix); err != nil {
+		return err
+	}
+	for _, d := range n.dependencies {
+		if _, present := values[d.field]; present && values[d.flag] != true {
+			return fmt.Errorf("paramschema: %s%s requires %s%s=true", prefix, d.field, prefix, d.flag)
+		}
+	}
+	for _, name := range n.names {
+		if val, present := values[name]; present {
+			if err := n.Properties[name].validate(val, prefix+name); err != nil {
+				return err
+			}
+		}
+	}
+	if n.WithinFrame != nil {
+		return validateWithinFrame(values, path)
+	}
+	return nil
+}
+
 func validateWithinFrame(values map[string]any, path string) error {
-	get := func(name string) (float64, bool) {
-		v, ok := values[name].(float64)
-		return v, ok
-	}
-	x, okx := get("x")
-	y, oky := get("y")
-	w, okw := get("width")
-	h, okh := get("height")
-	if !okx || !oky || !okw || !okh {
-		return fmt.Errorf("paramschema: %s must have numeric x, y, width and height", path)
-	}
-	if w <= 0 || h <= 0 || x < 0 || y < 0 || x+w > 1 || y+h > 1 {
-		return fmt.Errorf("paramschema: %s must have positive area within normalized 0..1 coordinates", path)
+	for _, axis := range [][2]string{{"x", "width"}, {"y", "height"}} {
+		start, ok := values[axis[0]].(float64)
+		size, hasSize := values[axis[1]].(float64)
+		if !ok || !hasSize {
+			return fmt.Errorf("paramschema: %s must have numeric x, y, width and height", path)
+		}
+		if !(start >= 0 && size > 0 && start+size <= 1) {
+			return fmt.Errorf("paramschema: %s must have positive area within normalized 0..1 coordinates", path)
+		}
 	}
 	return nil
 }
 
-func validateValue(value any, sch map[string]any, path string) error {
-	if enum, ok := sch["enum"].([]any); ok && len(enum) > 0 {
-		matched := false
-		for _, allowed := range enum {
-			if valuesEqual(value, allowed) {
-				matched = true
-				break
-			}
-		}
-		if !matched {
-			return fmt.Errorf("paramschema: %s must be one of %v", path, enum)
-		}
+func (n *node) validate(value any, path string) error {
+	if len(n.Enum) > 0 && !slices.ContainsFunc(n.Enum, func(v any) bool { return reflect.DeepEqual(value, v) }) {
+		return fmt.Errorf("paramschema: %s must be one of %v", path, n.Enum)
 	}
-	typ, _ := sch["type"].(string)
-	switch typ {
+	switch n.Type {
 	case "object":
 		m, ok := value.(map[string]any)
 		if !ok {
 			return fmt.Errorf("paramschema: %s must be an object", path)
 		}
-		if err := validateObject(m, sch, path); err != nil {
-			return err
-		}
-		if wf, _ := sch["withinFrame"].(bool); wf {
-			return validateWithinFrame(m, path)
-		}
-		return nil
+		return n.object(m, path)
 	case "array":
-		arr, ok := value.([]any)
-		if !ok {
-			return fmt.Errorf("paramschema: %s must be an array", path)
-		}
-		if max, ok := sch["maxItems"].(float64); ok && float64(len(arr)) > max {
-			return fmt.Errorf("paramschema: %s must have at most %v items", path, max)
-		}
-		if items, ok := sch["items"].(map[string]any); ok {
-			for i, item := range arr {
-				if err := validateValue(item, items, fmt.Sprintf("%s[%d]", path, i)); err != nil {
-					return err
-				}
-			}
-		}
-		return nil
+		return n.array(value, path)
 	case "number", "integer":
-		n, ok := value.(float64)
-		if !ok {
-			return fmt.Errorf("paramschema: %s must be a number", path)
-		}
-		if typ == "integer" && n != math.Trunc(n) {
-			return fmt.Errorf("paramschema: %s must be an integer", path)
-		}
-		if min, ok := sch["minimum"].(float64); ok && n < min {
-			return fmt.Errorf("paramschema: %s must be >= %v", path, min)
-		}
-		if max, ok := sch["maximum"].(float64); ok && n > max {
-			return fmt.Errorf("paramschema: %s must be <= %v", path, max)
-		}
-		return nil
+		return n.number(value, path)
+	case "string":
+		return n.text(value, path)
 	case "boolean":
 		if _, ok := value.(bool); !ok {
 			return fmt.Errorf("paramschema: %s must be a boolean", path)
 		}
-		return nil
-	case "string":
-		text, ok := value.(string)
-		if !ok {
-			return fmt.Errorf("paramschema: %s must be a string", path)
-		}
-		length := float64(utf8.RuneCountInString(text))
-		if min, ok := sch["minLength"].(float64); ok && length < min {
-			return fmt.Errorf("paramschema: %s must be at least %v characters", path, min)
-		}
-		if max, ok := sch["maxLength"].(float64); ok && length > max {
-			return fmt.Errorf("paramschema: %s must be at most %v characters", path, max)
-		}
-		return nil
-	default:
-		// No type declared: enum/other constraints already applied.
-		return nil
 	}
+	return nil
 }
 
-func valuesEqual(a, b any) bool {
-	switch av := a.(type) {
-	case float64:
-		bv, ok := b.(float64)
-		return ok && av == bv
-	case string:
-		bv, ok := b.(string)
-		return ok && av == bv
-	case bool:
-		bv, ok := b.(bool)
-		return ok && av == bv
-	default:
-		return false
+func (n *node) array(value any, path string) error {
+	arr, ok := value.([]any)
+	if !ok {
+		return fmt.Errorf("paramschema: %s must be an array", path)
 	}
+	if n.MaxItems != nil && len(arr) > *n.MaxItems {
+		return fmt.Errorf("paramschema: %s must have at most %v items", path, *n.MaxItems)
+	}
+	for i, item := range arr {
+		if err := n.Items.validate(item, fmt.Sprintf("%s[%d]", path, i)); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
-func joinPath(base, name string) string {
-	if base == "" {
-		return name
+func (n *node) number(value any, path string) error {
+	v, ok := value.(float64)
+	if !ok || math.IsNaN(v) || math.IsInf(v, 0) {
+		return fmt.Errorf("paramschema: %s must be a finite number", path)
 	}
-	return base + "." + name
+	if n.Type == "integer" && v != math.Trunc(v) {
+		return fmt.Errorf("paramschema: %s must be an integer", path)
+	}
+	if n.Minimum != nil && v < *n.Minimum {
+		return fmt.Errorf("paramschema: %s must be >= %v", path, *n.Minimum)
+	}
+	if n.Maximum != nil && v > *n.Maximum {
+		return fmt.Errorf("paramschema: %s must be <= %v", path, *n.Maximum)
+	}
+	return nil
 }
 
-func qualified(path string) string {
-	if path == "" {
-		return ""
+func (n *node) text(value any, path string) error {
+	text, ok := value.(string)
+	if !ok {
+		return fmt.Errorf("paramschema: %s must be a string", path)
 	}
-	return path + "."
+	length := utf8.RuneCountInString(text)
+	if n.MinLength != nil && length < *n.MinLength {
+		return fmt.Errorf("paramschema: %s must be at least %v characters", path, *n.MinLength)
+	}
+	if n.MaxLength != nil && length > *n.MaxLength {
+		return fmt.Errorf("paramschema: %s must be at most %v characters", path, *n.MaxLength)
+	}
+	if n.pattern != nil && !n.pattern.MatchString(text) {
+		return fmt.Errorf("paramschema: %s must match %q", path, n.Pattern)
+	}
+	return nil
 }
+
+// RequiresTrue lists switches required by a control, in declaration order.
+func (s *Schema) RequiresTrue(name string) []string { return slices.Clone(s.root.RequiresTrue[name]) }

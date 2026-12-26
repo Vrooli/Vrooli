@@ -1,8 +1,8 @@
 // Package storage is image-tools' persistence seam for image bytes. It keeps
 // pixels OUT of SQLite and out of the repo: blobs live under the api-core
 // storage substrate (namespace-aware, outside-repo by default), addressed by
-// opaque keys. Outputs are user-owned — a request may redirect a result to an
-// arbitrary host path instead of the managed blob store.
+// opaque keys. Owners on the home installation may direct output to a local
+// path. Shared identities can only write to their own managed storage.
 //
 // The ingest boundary is guarded against decompression bombs and oversize
 // uploads (see guard.go); nothing in the rest of the scenario should accept raw
@@ -11,11 +11,16 @@ package storage
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"image-tools/internal/access"
 
 	"github.com/vrooli/api-core/blobstore"
 	"github.com/vrooli/api-core/filerouting"
@@ -25,10 +30,12 @@ import (
 // Store persists image blobs under api-core storage and routes outputs to
 // either the managed blob store or a caller-supplied host path.
 type Store struct {
-	blobs     blobstore.BlobStore
-	root      string
-	cacheRoot string
-	roots     *filerouting.RoutedRoots
+	BeforeWrite, BeforeRead func(context.Context, string) error
+	OpenLinked              func(context.Context, string) (io.ReadCloser, string, error)
+	blobs                   blobstore.BlobStore
+	root                    string
+	cacheRoot               string
+	roots                   *filerouting.RoutedRoots
 }
 
 // New resolves the blob root for the given storage namespace (use
@@ -43,8 +50,8 @@ func New(namespace string) (*Store, error) {
 	return NewWithRoutedRoots(paths, nil)
 }
 
-// ResolvePaths resolves the scenario's primary storage roots. Model assets and
-// model assets stay in data; regenerable outputs and runtime material use cache.
+// ResolvePaths resolves the scenario's primary storage roots. Models stay in
+// data. Regenerable outputs and runtime material use cache.
 func ResolvePaths(namespace string) (corestorage.Paths, error) {
 	resolver, err := corestorage.NewResolver(corestorage.ResolverConfig{
 		AppID:   "vrooli",
@@ -104,7 +111,7 @@ func (s *Store) ReservationRoot(ctx context.Context) (string, error) {
 // ImportReservationRoot returns the routed directory for imported input blobs.
 // Import jobs reserve this filesystem before downloading or persisting bytes.
 func (s *Store) ImportReservationRoot(ctx context.Context) (string, error) {
-	root, err := s.blobRoot(ctx, "input/.capacity-reservation")
+	root, err := s.blobRoot(ctx, InputPrefix+".capacity-reservation")
 	if err != nil {
 		return "", err
 	}
@@ -133,7 +140,22 @@ func (s *Store) PathForKeyContext(ctx context.Context, key string) (string, erro
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(root, filepath.FromSlash(key)), nil
+	return filepath.Join(root, filepath.FromSlash(ScopedKey(access.Owner(ctx), key))), nil
+}
+
+// ScopedKey translates a logical key into its placement for retention and
+// storage only. The class prefix stays first so budgets and test routes work
+// unchanged. The wire key can never name a physical owner directory.
+func ScopedKey(owner, key string) string {
+	if owner == "" || owner == access.LocalOwner {
+		return key
+	}
+	digest := sha256.Sum256([]byte(owner))
+	scope := ".owners/" + hex.EncodeToString(digest[:]) + "/"
+	if class, relative, ok := strings.Cut(key, "/"); ok {
+		return class + "/" + scope + relative
+	}
+	return scope + key
 }
 
 func (s *Store) blobRoot(ctx context.Context, key string) (string, error) {
@@ -163,6 +185,9 @@ func (s *Store) blobStore(ctx context.Context, key string) (blobstore.BlobStore,
 	if err := corestorage.EnsureDirectory(root, 0o755); err != nil {
 		return nil, fmt.Errorf("storage: create blob root: %w", err)
 	}
+	if strings.HasPrefix(key, "out/photo-thumbnails/") {
+		return blobstore.NewFilesystemCacheBlobStore(root), nil
+	}
 	return blobstore.NewFilesystemBlobStore(root), nil
 }
 
@@ -171,11 +196,16 @@ func (s *Store) Put(ctx context.Context, key string, r io.Reader, mime string) e
 	if err := validateKey(key); err != nil {
 		return err
 	}
+	if s.BeforeWrite != nil {
+		if err := s.BeforeWrite(ctx, key); err != nil {
+			return err
+		}
+	}
 	bs, err := s.blobStore(ctx, key)
 	if err != nil {
 		return err
 	}
-	if err := bs.Put(ctx, key, r, mime); err != nil {
+	if err := bs.Put(ctx, ScopedKey(access.Owner(ctx), key), r, mime); err != nil {
 		return fmt.Errorf("storage: put %q: %w", key, err)
 	}
 	if s.roots != nil {
@@ -189,11 +219,19 @@ func (s *Store) Get(ctx context.Context, key string) (io.ReadCloser, string, err
 	if err := validateKey(key); err != nil {
 		return nil, "", err
 	}
+	if s.BeforeRead != nil {
+		if err := s.BeforeRead(ctx, key); err != nil {
+			return nil, "", err
+		}
+	}
+	if strings.HasPrefix(key, "linked/") && s.OpenLinked != nil {
+		return s.OpenLinked(ctx, key)
+	}
 	bs, err := s.blobStore(ctx, key)
 	if err != nil {
 		return nil, "", err
 	}
-	rc, mime, err := bs.Get(ctx, key)
+	rc, mime, err := bs.Get(ctx, ScopedKey(access.Owner(ctx), key))
 	if err != nil {
 		return nil, "", fmt.Errorf("storage: get %q: %w", key, err)
 	}
@@ -209,7 +247,7 @@ func (s *Store) Delete(ctx context.Context, key string) error {
 	if err != nil {
 		return err
 	}
-	if err := bs.Delete(ctx, key); err != nil {
+	if err := bs.Delete(ctx, ScopedKey(access.Owner(ctx), key)); err != nil {
 		return fmt.Errorf("storage: delete %q: %w", key, err)
 	}
 	if s.roots != nil {
@@ -257,6 +295,9 @@ func (s *Store) Write(ctx context.Context, target OutputTarget, r io.Reader, mim
 		}
 		return target.BlobKey, nil
 	}
+	if access.Shared(ctx) {
+		return "", fmt.Errorf("storage: shared results require a managed blob")
+	}
 	if err := writeFileAtomic(target.LocalPath, r); err != nil {
 		return "", fmt.Errorf("storage: write local output: %w", err)
 	}
@@ -271,7 +312,8 @@ func validateKey(key string) error {
 	if k == "" {
 		return fmt.Errorf("storage: key is required")
 	}
-	if strings.HasPrefix(k, "/") || k == ".." || strings.HasPrefix(k, "../") || strings.Contains(k, "/../") {
+	if k != key || k == "." || !fs.ValidPath(k) || strings.Contains(k, "\\") ||
+		strings.Contains(strings.ToLower("/"+k+"/"), "/.owners/") || !filepath.IsLocal(k) {
 		return fmt.Errorf("storage: invalid key %q", key)
 	}
 	return nil

@@ -5,11 +5,12 @@ import (
 	"fmt"
 	"path/filepath"
 
-	"image-tools/internal/analysis"
 	corestorage "github.com/vrooli/api-core/storage"
+	"image-tools/internal/analysis"
+	"image-tools/internal/opid"
 )
 
-const OCROperation = "video_ocr"
+const OCROperation = opid.VideoOcr
 
 type TextRequest struct {
 	TimestampsMS    []int64 `json:"timestamps_ms"`

@@ -1,7 +1,7 @@
 {
   "version": "2.0.0",
-  "title": "Image Tools Documentation",
-  "description": "Documentation contract for Image Tools (Lume): a local-first image toolbox and composable image capability",
+  "title": "Tarazed and Image Tools",
+  "description": "Import, edit, replay, inspect and deliver pictures with the local Image Tools service.",
   "defaultDocument": "START-HERE.md",
   "contract": {
     "kind": "scenario-docs",
@@ -61,9 +61,10 @@
           "completion": "required",
           "validation": {
             "requiredHeadings": [
-              "What You Get",
-              "Documentation Map",
-              "Customize Safely"
+              "Start here",
+              "Build on it",
+              "Query before adding a tool",
+              "Data and recovery"
             ],
             "forbiddenPlaceholders": [
               "[TODO]",
@@ -80,7 +81,7 @@
             "orientation",
             "onboarding"
           ],
-          "description": "First implementation session after scenario generation",
+          "description": "Choose a path for editing, automation or operating the service.",
           "audience": [
             "developers",
             "agents"
@@ -102,7 +103,7 @@
             "requiredHeadings": [
               "Initialization Protocol",
               "Architecture Rules",
-              "Replacing The Example Domain"
+              "Adding a tool"
             ],
             "forbiddenPlaceholders": [
               "[TODO]"
@@ -166,11 +167,11 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "\ud83c\udfaf Overview",
-              "\ud83c\udfaf Operational Targets",
-              "\ud83e\uddf1 Tech Direction Snapshot",
-              "\ud83e\udd1d Dependencies & Launch Plan",
-              "\ud83c\udfa8 UX & Branding"
+              "🎯 Overview",
+              "🎯 Operational Targets",
+              "🧱 Tech Direction Snapshot",
+              "🤝 Dependencies & Launch Plan",
+              "🎨 UX & Branding"
             ],
             "forbiddenPlaceholders": [
               "[Summarize the permanent capability this scenario adds]",
@@ -209,9 +210,11 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Intent",
-              "Feedback & State",
-              "Request Lifecycle"
+              "The frame",
+              "What belongs on screen",
+              "Visual language",
+              "Claims are data",
+              "Acceptance"
             ],
             "forbiddenPlaceholders": [
               "[TODO]"
@@ -244,11 +247,10 @@
           "completion": "required",
           "validation": {
             "requiredHeadings": [
-              "Prerequisites",
-              "1 \u2014 Setup",
-              "2 \u2014 Start",
-              "3 \u2014 Open",
-              "5 \u2014 Run the tests"
+              "Start Tarazed",
+              "Bring a picture in",
+              "Protect your work",
+              "Check the service from a terminal"
             ],
             "forbiddenPlaceholders": [
               "[TODO]"
@@ -296,27 +298,17 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
-              "Scenario Shape",
-              "System Boundaries",
-              "Contracts And Data Flow",
-              "Shared Infrastructure",
-              "Extension Rules",
-              "Architecture Maturity",
-              "Intentional Deviations",
-              "Documentation Architecture",
-              "Cross-References"
+              "System boundaries",
+              "Contracts and data flow",
+              "Extension rules"
             ],
             "forbiddenPlaceholders": [
               "[TODO]"
             ],
             "requiredLinks": [
-              "DOMAINS.md",
-              "FLOWS.md",
-              "DATA.md",
-              "INTEGRATIONS.md",
-              "../internal/SEAMS.md",
-              "../internal/TESTING.md"
+              "../internal/TESTING.md",
+              "../reference/steps.md",
+              "../reference/permissions.md"
             ]
           }
         },
@@ -350,22 +342,17 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
-              "Domain Inventory",
-              "Domain Details",
-              "Shared Concepts",
-              "Deferred Domains",
-              "Non-Domains",
-              "Cross-References"
+              "Pictures",
+              "Tools and makers",
+              "Execution",
+              "Ownership",
+              "Domain Inventory"
             ],
             "forbiddenPlaceholders": [
               "[TODO]"
             ],
             "requiredLinks": [
-              "ARCHITECTURE.md",
-              "FLOWS.md",
-              "DATA.md",
-              "../internal/SEAMS.md"
+              "../reference/permissions.md"
             ]
           }
         },
@@ -400,7 +387,7 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
+              "Choosing the right recovery action",
               "Flow Inventory",
               "Flow Details",
               "State Machines",
@@ -447,15 +434,11 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
-              "Storage Overview",
-              "Data Ownership",
-              "Schema Map",
-              "Migrations And Compatibility",
-              "Import / Export",
-              "Retention And Deletion",
-              "Privacy Notes",
-              "Cross-References"
+              "Storage overview",
+              "Migration and compatibility",
+              "Retention and deletion",
+              "Import and export",
+              "Privacy"
             ],
             "forbiddenPlaceholders": [
               "[TODO]"
@@ -496,7 +479,7 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
+              "What callers can rely on",
               "Dependency Inventory",
               "Vrooli Resources",
               "Scenario Dependencies",
@@ -508,7 +491,7 @@
               "[TODO]"
             ],
             "requiredLinks": [
-              "../reference/configuration.md"
+              "../reference/tools.md"
             ]
           }
         },
@@ -560,7 +543,14 @@
           "requiredBy": [
             "oriented",
             "implemented"
-          ]
+          ],
+          "validation": {
+            "requiredHeadings": [
+              "Read the contract",
+              "Readiness and permission",
+              "Discovery and execution"
+            ]
+          }
         },
         {
           "path": "concepts/COMPOSITION.md",
@@ -581,7 +571,13 @@
           "requiredBy": [
             "oriented",
             "implemented"
-          ]
+          ],
+          "validation": {
+            "requiredHeadings": [
+              "Reuse",
+              "Execution"
+            ]
+          }
         }
       ]
     },
@@ -625,14 +621,10 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
-              "Role In Vrooli",
-              "Customer / Buyer",
-              "Packaging",
-              "Pricing Hypothesis",
-              "Validation Plan",
-              "Current Status",
-              "Cross-References"
+              "Role in Vrooli",
+              "Customer and packaging",
+              "Pricing hypothesis",
+              "Validation plan"
             ],
             "forbiddenPlaceholders": [
               "[TODO]"
@@ -672,13 +664,10 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
-              "Audience And Positioning",
-              "Channels",
-              "Launch Motion",
-              "Messaging",
-              "Validation Experiments",
-              "Cross-References"
+              "Audience and positioning",
+              "Channels and launch motion",
+              "Validation experiments",
+              "Messaging"
             ],
             "forbiddenPlaceholders": [
               "[TODO]"
@@ -726,13 +715,11 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
-              "Supported Tiers",
-              "Runtime Requirements",
-              "Packaging",
-              "Release Checklist",
-              "Rollback",
-              "Cross-References"
+              "Run the Vrooli installation",
+              "Build a private desktop package",
+              "What runs on the computer",
+              "Household license and help",
+              "Release and recovery"
             ],
             "forbiddenPlaceholders": [
               "[TODO]"
@@ -768,13 +755,12 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Start / Stop / Status",
               "Common Incidents",
+              "Restarting with jobs in flight",
               "Backup / Restore",
               "Maintenance Tasks",
-              "Escalation",
-              "Cross-References"
+              "Escalation"
             ],
             "forbiddenPlaceholders": [
               "[TODO]"
@@ -814,13 +800,10 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
-              "Signals",
-              "Logs",
-              "Metrics",
-              "Alerts / Health",
-              "Telemetry Gaps",
-              "Cross-References"
+              "Health",
+              "Follow one job",
+              "Measurements",
+              "Logs and retention"
             ],
             "forbiddenPlaceholders": [
               "[TODO]"
@@ -845,7 +828,7 @@
             "troubleshoot",
             "common-failures"
           ],
-          "description": "Common issues and fixes for any scenario built from this template",
+          "description": "Recover access, imports, jobs, local inference and exports.",
           "audience": [
             "users",
             "operators",
@@ -863,14 +846,11 @@
           "completion": "required",
           "validation": {
             "requiredHeadings": [
-              "Lifecycle and ports",
-              "API and CLI",
-              "Build and dependencies",
-              "Tests",
-              "Storage",
-              "Proto codegen",
-              "When to add a new entry here",
-              "Cross-references"
+              "The app will not open",
+              "Photos are missing or access is denied",
+              "Editing or Send out stopped",
+              "Storage is full, read-only or locked",
+              "Build or test failure"
             ],
             "forbiddenPlaceholders": [
               "[TODO]"
@@ -901,7 +881,16 @@
           "requiredBy": [
             "validated"
           ],
-          "completion": "required"
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "1. Make the mask",
+              "2. Edit through the mask",
+              "3 — When the change is a whole outfit or nudity",
+              "Timings and capacity",
+              "Cross-references"
+            ]
+          }
         },
         {
           "path": "guides/book-art.md",
@@ -921,7 +910,49 @@
           "canonicalFor": [
             "book-art",
             "print-prep"
-          ]
+          ],
+          "validation": {
+            "requiredHeadings": [
+              "Consumer route",
+              "Current orchestration boundary"
+            ]
+          }
+        },
+        {
+          "path": "guides/studio.md",
+          "docType": "studio-guide",
+          "title": "Edit a photo and keep the original",
+          "aliases": [
+            "studio"
+          ],
+          "description": "Work on a photo, compare changes, apply an edit to a set and send a copy.",
+          "audience": [
+            "users",
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "image-tools-studio"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ],
+            "requiredHeadings": [
+              "Fix a dark picture",
+              "Change just one part",
+              "Work with several steps",
+              "Save a tool or edit several photos",
+              "Start a new picture",
+              "Work with a clip"
+            ]
+          }
         }
       ]
     },
@@ -958,7 +989,10 @@
           "completion": "required",
           "validation": {
             "requiredHeadings": [
+              "Access and Guest view",
+              "Discover and run a tool",
               "System",
+              "Owner cleanup (controller-only)",
               "Jobs (durable async lifecycle)",
               "Models (registry read + enable/disable)",
               "Adding a new endpoint",
@@ -998,12 +1032,21 @@
           "completion": "required",
           "validation": {
             "requiredHeadings": [
+              "Command discovery",
+              "Run a tool on a managed file",
+              "Work with saved steps",
               "Global flags (provided by cli-core)",
               "Built-in commands (auto-provided by `cli-core`)",
-              "Scenario commands \u2014 `jobs` (durable async lifecycle)",
-              "Scenario commands \u2014 `models` (registry read + enable/disable)",
-              "Output contracts",
-              "Adding a new command",
+              "Scenario commands — `jobs` (durable async lifecycle)",
+              "Image models and analysis",
+              "Scenario commands — `models` (registry read + enable/disable)",
+              "Scenario commands — `adapters` (conditioning-adapter catalog)",
+              "Scenario commands — `backends` (AI backend software readiness)",
+              "Scenario commands — `ops` deterministic run surface",
+              "Scenario commands — `ops` vector bridge (`rasterize`, `vectorize`, `icon-container`)",
+              "Scenario commands — `safety` (policy + reviewer feedback)",
+              "Adding a command",
+              "Command structure principles",
               "Cross-references"
             ],
             "forbiddenPlaceholders": [
@@ -1210,7 +1253,444 @@
           "requiredBy": [
             "implemented"
           ],
-          "completion": "optional"
+          "completion": "optional",
+          "validation": {
+            "requiredHeadings": [
+              "Scene preparation and qualification",
+              "Prepare, render, inspect",
+              "Bounds and failure policy",
+              "Research and choice, 2026-10-21"
+            ]
+          }
+        },
+        {
+          "path": "reference/house.md",
+          "docType": "house-reference",
+          "title": "Toolkit, Activity and owner controls",
+          "aliases": [
+            "house"
+          ],
+          "description": "Settings, expert controls, model choice and local activity.",
+          "audience": [
+            "users",
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "image-tools-house"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ],
+            "requiredHeadings": [
+              "Find a tool or model",
+              "Work and controls",
+              "What changes the next choice",
+              "Reproduce the checks",
+              "Compare two installed repair methods"
+            ]
+          }
+        },
+        {
+          "path": "reference/library.md",
+          "docType": "library-reference",
+          "title": "Photo library",
+          "aliases": [
+            "library"
+          ],
+          "description": "Library import sources, scoped search, backup, restore and erasure.",
+          "audience": [
+            "users",
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "image-tools-library"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ],
+            "requiredHeadings": [
+              "Bring pictures in",
+              "Browse, search and organize",
+              "See what remains to be indexed",
+              "Move to another disk or computer",
+              "Storage and verification"
+            ]
+          }
+        },
+        {
+          "path": "reference/library-portability.md",
+          "docType": "library-portability-reference",
+          "title": "Move originals and catalog records between collections",
+          "aliases": [
+            "library-portability"
+          ],
+          "description": "Preview conflicts, apply a merge and resume an interrupted portable transfer.",
+          "audience": [
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "image-tools-library-portability"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ],
+            "requiredHeadings": [
+              "Export a snapshot",
+              "Preview and apply",
+              "Recover an interrupted run",
+              "API and regression check"
+            ]
+          }
+        },
+        {
+          "path": "reference/license.md",
+          "docType": "license-reference",
+          "title": "Use a household license offline",
+          "aliases": [
+            "license"
+          ],
+          "description": "Import a household receipt on a second machine and apply a refund.",
+          "audience": [
+            "users",
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "image-tools-license"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ],
+            "requiredHeadings": [
+              "Open the file on another computer",
+              "Request a refund",
+              "What the desktop build enforces",
+              "Integration",
+              "Replay the business transition"
+            ]
+          }
+        },
+        {
+          "path": "reference/permissions.md",
+          "docType": "permissions-reference",
+          "title": "Permissions, review and sending a picture",
+          "aliases": [
+            "permissions"
+          ],
+          "description": "Inspect decisions for work, consent, privacy, commercial rights and release.",
+          "audience": [
+            "users",
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "image-tools-permissions"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ],
+            "requiredHeadings": [
+              "Read an answer",
+              "Who can answer",
+              "Floors and uncertainty",
+              "API",
+              "Origin and upgrades",
+              "Verify a change"
+            ]
+          }
+        },
+        {
+          "path": "reference/platform-support.md",
+          "docType": "platform-support-reference",
+          "title": "Image Tools platform support",
+          "aliases": [
+            "platform-support"
+          ],
+          "description": "Check supported target platforms and dated qualification receipts.",
+          "audience": [
+            "users",
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "image-tools-platform-support"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ],
+            "requiredHeadings": [
+              "Generate the matrix",
+              "Status meanings"
+            ]
+          }
+        },
+        {
+          "path": "reference/platform-targets.json",
+          "docType": "platform-targets-reference",
+          "title": "Platform targets",
+          "aliases": [
+            "platform-targets"
+          ],
+          "description": "Operating systems, architectures and accelerators to evaluate for image processing.",
+          "audience": [
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "image-tools-platform-targets"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "reference/fleet-platform-snapshot.json",
+          "docType": "fleet-platform-snapshot-reference",
+          "title": "Fleet platform snapshot",
+          "aliases": [
+            "fleet-platform-snapshot"
+          ],
+          "description": "Historical builder observations used as inputs for the platform support matrix.",
+          "audience": [
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "image-tools-fleet-platform-snapshot"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "reference/platform-support-matrix.json",
+          "docType": "platform-support-matrix-reference",
+          "title": "Platform support matrix",
+          "aliases": [
+            "platform-support-matrix"
+          ],
+          "description": "Generated capability evidence for the targets listed in the platform guide.",
+          "audience": [
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "image-tools-platform-support-matrix"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "reference/steps.md",
+          "docType": "steps-reference",
+          "title": "Edit, reopen and replay a picture",
+          "aliases": [
+            "steps"
+          ],
+          "description": "Create a picture, inspect its revisions, run a saved tool and recover a batch.",
+          "audience": [
+            "users",
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "image-tools-steps"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ],
+            "requiredHeadings": [
+              "Try an edit",
+              "HTTP contract",
+              "What happens when an edit changes",
+              "Storage, upgrades and proof"
+            ]
+          }
+        },
+        {
+          "path": "reference/tools.md",
+          "docType": "tools-reference",
+          "title": "Tools",
+          "aliases": [
+            "tools"
+          ],
+          "description": "Generated names, inputs and capabilities of published tools.",
+          "audience": [
+            "users",
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "image-tools-tools"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "reference/treatments.md",
+          "docType": "treatments-reference",
+          "title": "Deterministic treatment operations",
+          "aliases": [
+            "treatments"
+          ],
+          "description": "Available treatments, rendering parameters and compatibility.",
+          "audience": [
+            "users",
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "image-tools-treatments"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "reference/video.md",
+          "docType": "video-reference",
+          "title": "Local video",
+          "aliases": [
+            "video"
+          ],
+          "description": "Clip operations, media admission, input attachments and output handling.",
+          "audience": [
+            "users",
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "image-tools-video"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "reference/component-library-gaps.md",
+          "docType": "reference",
+          "title": "Photo navigation and Guest view",
+          "description": "Scope, evidence and replacement test for the phone guest navigation.",
+          "audience": [
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "component-library-gaps"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredLinks": [
+              "../../ui/src/app/Home.tsx",
+              "../../ui/src/App.a11y.test.tsx"
+            ]
+          }
         }
       ]
     },
@@ -1232,7 +1712,7 @@
             "boundaries",
             "boundary-registry"
           ],
-          "description": "Boundary registry \u2014 every interface and its production / test fake",
+          "description": "Boundary registry — every interface and its production / test fake",
           "audience": [
             "developers",
             "agents"
@@ -1254,21 +1734,15 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Wire contracts live in proto, not seams",
-              "Workflow transitions are not seams",
               "Current seams",
-              "Adding a new seam",
-              "Architecture Alignment Notes",
-              "UI-side seams",
-              "What is NOT a seam",
-              "API contract manifest",
-              "Cross-references"
+              "Wire contracts and workflow transitions",
+              "Adding a new seam"
             ],
             "forbiddenPlaceholders": [
               "[TODO]"
             ],
             "requiredLinks": [
-              "../concepts/FLOWS.md"
+              "TESTING.md"
             ]
           }
         },
@@ -1297,8 +1771,11 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Shared contract",
-              "Scenario details"
+              "Request errors",
+              "Job failures",
+              "Safety review outcomes",
+              "Reviewer feedback errors",
+              "AI Gateway generation outcomes"
             ],
             "forbiddenPlaceholders": [
               "[TODO]"
@@ -1336,7 +1813,8 @@
           "validation": {
             "requiredHeadings": [
               "Shared guidance",
-              "Scenario-specific testing"
+              "Scenario-specific testing",
+              "Attended GPU end-to-end (conditioning + import)"
             ],
             "forbiddenPlaceholders": [
               "[TODO]"
@@ -1377,13 +1855,9 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
-              "Data Sensitivity",
-              "Auth And Authorization",
-              "Secrets",
-              "Threat Model",
-              "Security Gaps",
-              "Cross-References"
+              "Auth and authorization",
+              "Data and secrets",
+              "Responsible use and release"
             ],
             "forbiddenPlaceholders": [
               "[TODO]"
@@ -1422,12 +1896,10 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Budgets",
               "Current Measurements",
               "Known Constraints",
-              "Regression Procedure",
-              "Cross-References"
+              "Regression Procedure"
             ],
             "forbiddenPlaceholders": [
               "[TODO]"
@@ -1461,7 +1933,6 @@
           "completion": "required",
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Decision Log",
               "Superseded Decisions",
               "Cross-References"
@@ -1516,12 +1987,9 @@
           },
           "validation": {
             "requiredHeadings": [
-              "What belongs here",
-              "What does NOT belong here",
-              "Entry template",
               "Entries",
               "Architecture Drift",
-              "Cross-references"
+              "Keeping this register useful"
             ],
             "forbiddenPlaceholders": [
               "[TODO]"
@@ -1537,7 +2005,7 @@
             "changelog",
             "handoff-log"
           ],
-          "description": "Lifecycle log \u2014 append a row whenever work lands",
+          "description": "Lifecycle log — append a row whenever work lands",
           "audience": [
             "developers",
             "agents"
@@ -1574,7 +2042,8 @@
           },
           "validation": {
             "requiredHeadings": [
-              "Progress Log"
+              "Progress Log",
+              "History"
             ],
             "forbiddenPlaceholders": [
               "[TODO]"
@@ -1599,7 +2068,16 @@
           "completion": "required",
           "requiredBy": [
             "implemented"
-          ]
+          ],
+          "validation": {
+            "requiredHeadings": [
+              "Follow a tool",
+              "Follow a saved run",
+              "Add a pixel tool",
+              "Check the contract",
+              "Preserve callers"
+            ]
+          }
         },
         {
           "path": "internal/MATURATION-PLAN.md",
@@ -1619,7 +2097,43 @@
           "completion": "required",
           "requiredBy": [
             "implemented"
-          ]
+          ],
+          "validation": {
+            "requiredHeadings": [
+              "On the installation",
+              "With owners",
+              "Before distribution"
+            ]
+          }
+        },
+        {
+          "path": "internal/TECHNIQUE-SUBSTRATE.md",
+          "docType": "technique-substrate-reference",
+          "title": "Capability execution map",
+          "aliases": [
+            "technique-substrate"
+          ],
+          "description": "Locate the capability manifest, technique, resolver and execution owners.",
+          "audience": [
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "image-tools-technique-substrate"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ],
+            "requiredHeadings": [
+              "Rules"
+            ]
+          }
         }
       ]
     }

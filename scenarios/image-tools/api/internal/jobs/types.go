@@ -9,6 +9,8 @@ package jobs
 import (
 	"context"
 	"time"
+
+	"image-tools/internal/access"
 )
 
 // MetaGatewayExecutionEvidence is the only runner metadata the manager may
@@ -141,6 +143,8 @@ type Spec struct {
 	Priority Priority
 	// Payload is opaque JSON the Runner interprets (request params, refs).
 	Payload []byte
+	// Meta holds the decision and provenance of an already completed edit.
+	Meta map[string]string
 	// ClientOperationID and RequestFingerprint deduplicate caller retries when set.
 	ClientOperationID  string
 	RequestFingerprint string
@@ -153,6 +157,9 @@ type Spec struct {
 
 // Job is the persisted, observable record of a submitted unit of work.
 type Job struct {
+	// Only the server may supply these. Recovery restores both before work.
+	Owner     string       `json:"-"`
+	Caller    access.Actor `json:"-"`
 	ID        string
 	Operation string
 	Lane      Lane

@@ -7,10 +7,10 @@ func TestValidateParallaxRequestRequiresPreparedInputs(t *testing.T) {
 
 	tests := []struct {
 		name   string
-		params *Params
+		params *Settings
 	}{
 		{name: "nil params"},
-		{name: "nil parallax", params: &Params{}},
+		{name: "nil parallax", params: &Settings{}},
 	}
 
 	for _, tt := range tests {

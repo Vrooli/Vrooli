@@ -1,31 +1,31 @@
 {
   "_metadata": {
-    "last_validated_at": "2026-12-05T14:27:13-05:00"
+    "schema_version": "1.0.0",
+    "module": "model-registry"
   },
   "requirements": [
     {
       "id": "IMG-P0-006",
-      "title": "Declarative Model Registry",
+      "title": "Model catalog",
       "status": "complete",
       "prd_ref": "OT-P0-006",
       "category": "core",
-      "description": "Schema/proto-validated registry stores per-model metadata (ops, provider, variant/quant/size, hardware reqs, I/O dimensions, capability labels, source/checksum or local path, enabled, default) and a selector picks best-fit enabled model per host honoring default + override.",
+      "description": "Check declarations and reject invalid capabilities or incompatible overrides. Keep user imports separate from seed defaults.",
       "validation": [
         {
           "type": "test",
           "ref": "api/internal/models/registry_test.go",
           "phase": "unit",
-          "status": "implemented",
-          "notes": "Registry entries validate against schema; malformed entries rejected"
+          "status": "implemented"
         },
         {
           "type": "test",
           "ref": "api/internal/models/selector_test.go",
           "phase": "unit",
-          "status": "implemented",
-          "notes": "Selector returns best-fit model for probed host with user override"
+          "status": "implemented"
         }
-      ]
+      ],
+      "criticality": "P0"
     }
   ]
 }

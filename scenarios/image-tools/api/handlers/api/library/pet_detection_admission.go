@@ -12,7 +12,7 @@ import (
 // NewPetDetectionAdmission fences library pet jobs before object-detection
 // model admission. Generic object-detection jobs have no library reservation
 // and pass through unchanged.
-func NewPetDetectionAdmission(repository internallibrary.Repository) internaljobs.Admitter {
+func NewPetDetectionAdmission(repository *internallibrary.SQLRepository) internaljobs.Admitter {
 	return func(ctx context.Context, job internaljobs.Job) (internaljobs.Admission, error) {
 		if repository == nil || job.ClientOperationID == "" {
 			return internaljobs.Admission{Context: ctx}, nil
@@ -34,7 +34,7 @@ func NewPetDetectionAdmission(repository internallibrary.Repository) internaljob
 	}
 }
 
-func petJobCleanupAdmission(ctx context.Context, repository internallibrary.Repository, job internaljobs.Job, reserved bool) internaljobs.Admission {
+func petJobCleanupAdmission(ctx context.Context, repository *internallibrary.SQLRepository, job internaljobs.Job, reserved bool) internaljobs.Admission {
 	admission := internaljobs.Admission{Context: ctx}
 	if reserved {
 		admission.Release = func(cleanup context.Context) error {

@@ -249,7 +249,7 @@ func keepLeaseAlive(ctx context.Context, kind string, heartbeat func(context.Con
 		}
 		return nil
 	}}, interval)
-	return scope.Context(), func() { _ = scope.Release(context.Background()) }
+	return scope.Context(), func() { _ = scope.Release(context.WithoutCancel(ctx)) }
 }
 
 // MemoryLease stays live until inference and any resident worker have stopped.

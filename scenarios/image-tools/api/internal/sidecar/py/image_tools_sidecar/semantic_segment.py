@@ -288,7 +288,9 @@ def run(model_dir: str, image_path: str, out_path: str, prompt_json: str, device
     kind, prompt = parse_prompt(prompt_json)
     device = torch.device(device_name)
     started = time.monotonic()
-    image, _raster = _common.load_oriented_image(image_path, 16_000_000)
+    image, _ = _common.load_oriented_image(image_path, _common.CAMERA_PIXELS)
+    source_size = image.size
+    image = _common.fit_for_model(image, 1536)
     (processor, model), cache_hit, load_ms = _resident_parser(model_dir, device)
     id2label = {int(k): v for k, v in model.config.id2label.items()}
     if device.type == "cuda":
@@ -304,7 +306,7 @@ def run(model_dir: str, image_path: str, out_path: str, prompt_json: str, device
     mask = clean_mask(np.isin(label_map, ids))
     if not mask.any():
         raise ValueError(f"nothing in the image matched {prompt if kind == 'text' else 'the point'}")
-    sam2._write_mask(mask.astype("uint8") * 255, out_path)
+    sam2._write_mask(mask.astype("uint8") * 255, out_path, source_size)
 
     metrics = {
         "device": device_name,

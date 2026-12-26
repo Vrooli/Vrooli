@@ -1,10 +1,7 @@
 {
   "_metadata": {
-    "description": "Deterministic vector bridge ops: rasterize an SVG at an exact size, vectorize a flat raster into a clean SVG, and pack PNG renders into ICO/ICNS containers.",
-    "module": "vector-bridge",
-    "prd_ref": "PRD.md",
-    "priority": "P0",
-    "schema_version": "1.0.0"
+    "schema_version": "1.0.0",
+    "module": "vector-bridge"
   },
   "requirements": [
     {
@@ -21,10 +18,22 @@
       ],
       "validation": [
         {
-          "type": "manual",
+          "type": "test",
+          "ref": "api/internal/ops/rasterize_test.go",
           "phase": "unit",
-          "status": "passing",
-          "notes": "api/internal/ops rasterize/vectorize/iconcontainer golden tests + Aquila parity (0.0297); live CLI produced SVG/PNG/ICO/ICNS."
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/ops/vectorize_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/ops/iconcontainer_test.go",
+          "phase": "unit",
+          "status": "implemented"
         }
       ]
     },
@@ -35,17 +44,29 @@
       "prd_ref": "OT-P0-015",
       "category": "deterministic-ops",
       "criticality": "P0",
-      "description": "vectorize quantizes a raster to a k-colour palette, builds per-colour masks, traces contours with hole hierarchy, simplifies with Ramer\u2013Douglas\u2013Peucker, optionally smooths, and emits an evenodd SVG. Options include colors, drop_background_layers, keep_colors, clip_to_largest_rounded_region, smoothing and tolerance_px.",
+      "description": "vectorize quantizes a raster to a k-colour palette, builds per-colour masks, traces contours with hole hierarchy, simplifies with Ramer–Douglas–Peucker, optionally smooths, and emits an evenodd SVG. Options include colors, drop_background_layers, keep_colors, clip_to_largest_rounded_region, smoothing and tolerance_px.",
       "tags": [
         "ops",
         "vector"
       ],
       "validation": [
         {
-          "type": "manual",
+          "type": "test",
+          "ref": "api/internal/ops/rasterize_test.go",
           "phase": "unit",
-          "status": "passing",
-          "notes": "api/internal/ops rasterize/vectorize/iconcontainer golden tests + Aquila parity (0.0297); live CLI produced SVG/PNG/ICO/ICNS."
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/ops/vectorize_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/ops/iconcontainer_test.go",
+          "phase": "unit",
+          "status": "implemented"
         }
       ]
     },
@@ -63,10 +84,22 @@
       ],
       "validation": [
         {
-          "type": "manual",
+          "type": "test",
+          "ref": "api/internal/ops/rasterize_test.go",
           "phase": "unit",
-          "status": "passing",
-          "notes": "api/internal/ops rasterize/vectorize/iconcontainer golden tests + Aquila parity (0.0297); live CLI produced SVG/PNG/ICO/ICNS."
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/ops/vectorize_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/ops/iconcontainer_test.go",
+          "phase": "unit",
+          "status": "implemented"
         }
       ]
     },
@@ -84,10 +117,22 @@
       ],
       "validation": [
         {
-          "type": "manual",
+          "type": "test",
+          "ref": "api/internal/ops/rasterize_test.go",
           "phase": "unit",
-          "status": "passing",
-          "notes": "api/internal/ops rasterize/vectorize/iconcontainer golden tests + Aquila parity (0.0297); live CLI produced SVG/PNG/ICO/ICNS."
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/ops/vectorize_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/ops/iconcontainer_test.go",
+          "phase": "unit",
+          "status": "implemented"
         }
       ]
     }

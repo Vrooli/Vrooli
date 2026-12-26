@@ -6,13 +6,11 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"image"
 	"image/png"
 	"io"
-	"os"
 	"os/exec"
-	"path/filepath"
 	"strconv"
-	corestorage "github.com/vrooli/api-core/storage"
 )
 
 // ErrFrameCleanup means temporary video bytes could not be confirmed removed.
@@ -48,11 +46,10 @@ func (t Tools) TransformClipBatch(ctx context.Context, input, output string, fps
 	if maxFrames < 1 || maxFrames > 49 {
 		return Info{}, errors.New("invalid video batch frame limit")
 	}
-	return t.transformFrames(ctx, input, output, fps, clipBatch{limit: maxFrames}, worker)
+	return t.transformFrames(ctx, input, output, fps, clipBatch{maxFrames: maxFrames, lookahead: maxFrames}, worker)
 }
 
 type clipBatch struct {
-	limit        int
 	maxFrames    int
 	appendFrames int
 	lookahead    int
@@ -72,169 +69,144 @@ func (t Tools) transformFrames(ctx context.Context, input, output string, fps in
 		return Info{}, errors.New("continuation requires a clip up to 30 seconds with edges from 128 to 832 pixels")
 	}
 
-	if _, err := os.Lstat(output); !errors.Is(err, os.ErrNotExist) {
-		if err != nil {
-			return Info{}, err
+	var audio string
+	if source.HasAudio && !batch.mute {
+		audio = "aresample=async=1:first_pts=0,apad"
+	}
+	return t.renderFrames(ctx, input, output, fps, 0, audio, func(s *frameStream) (int, error) {
+		if err := s.start(t.frameEncoder(s.ctx, s.path, fps)); err != nil {
+			return 0, err
 		}
-		return Info{}, errors.New("frame transform requires an unused output path")
+		x := frameExchange{clipBatch: batch, frameStream: s}
+		return x.run(t, input, fps, worker(s.ctx))
+	})
+}
+
+type frameExchange struct {
+	clipBatch
+	*frameStream
+	requests  io.WriteCloser
+	responses io.Reader
+	tail      [continuationTail][]byte
+	sent      int
+}
+
+func (x *frameExchange) run(t Tools, input string, fps int, worker *exec.Cmd) (count int, err error) {
+	var log processLogTail
+	worker.Stderr = &log
+	if x.requests, err = worker.StdinPipe(); err != nil {
+		return 0, err
+	}
+	defer x.requests.Close()
+	if x.responses, err = worker.StdoutPipe(); err != nil {
+		return 0, err
+	}
+	if err = worker.Start(); err != nil {
+		return 0, err
 	}
 	defer func() {
+		stopProcess(x.cancel, worker)
 		if err != nil {
-			if cleanupErr := corestorage.RemoveFile(output); cleanupErr != nil && !errors.Is(cleanupErr, os.ErrNotExist) {
-				err = errors.Join(err, fmt.Errorf("%w: %w", ErrFrameCleanup, cleanupErr))
-			}
+			err = fmt.Errorf("transform frames: %w (worker: %s)", err, log)
 		}
 	}()
-
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
 	filter := fmt.Sprintf("fps=%d,pad=ceil(iw/2)*2:ceil(ih/2)*2", fps)
-	processor := worker(ctx)
-	var workerLog processLogTail
-	processor.Stderr = &workerLog
-	requests, err := processor.StdinPipe()
+	count, err = t.visitFrames(x.ctx, input, filter, x.send)
 	if err != nil {
-		return Info{}, err
+		return 0, err
 	}
-	responses, err := processor.StdoutPipe()
-	if err != nil {
-		_ = requests.Close()
-		return Info{}, err
+	if err = x.flush(); err != nil {
+		return 0, err
 	}
-	if err := processor.Start(); err != nil {
-		return Info{}, err
+	if err = finishFrameWorker(worker, x.responses); err != nil {
+		return 0, fmt.Errorf("frame worker failed: %w", err)
 	}
-	defer stopProcess(cancel, processor)
+	return count + x.appendFrames, nil
+}
 
-	audio := source.HasAudio && !batch.mute
-	videoOutput := output
-	if audio {
-		// The final frame count is only known after the worker finishes. Encode
-		// video first so the audio mux can use its exact duration rather than
-		// FFmpeg's -shortest packet boundary.
-		dir, mkdirErr := corestorage.CreateTempDir(filepath.Dir(output), ".video-audio-")
-		if mkdirErr != nil {
-			return Info{}, mkdirErr
-		}
-		defer func() {
-			if cleanupErr := corestorage.RemoveTree(dir); cleanupErr != nil {
-				err = errors.Join(err, fmt.Errorf("%w: %w", ErrFrameCleanup, cleanupErr))
-			}
-		}()
-		videoOutput = filepath.Join(dir, "video.mp4")
-	}
-	encoder := t.frameEncoder(ctx, videoOutput, fps)
-	var encoderLog bytes.Buffer
-	encoder.Stderr = &limitedBuffer{buffer: &encoderLog, remaining: 4096}
-	encodeInput, err := encoder.StdinPipe()
-	if err != nil {
-		return Info{}, err
-	}
-	if err := encoder.Start(); err != nil {
-		return Info{}, err
-	}
-	defer stopProcess(cancel, encoder)
-
-	var width, height, sent int
-	var tail [continuationTail][]byte
-	receiveFrame := func() error {
-		processed, err := readPacket(responses)
+func (x *frameExchange) send(frame []byte) error {
+	if x.sent == 0 || x.appendFrames > 0 {
+		geometry, err := png.DecodeConfig(bytes.NewReader(frame))
 		if err != nil {
-			return fmt.Errorf("read frame from worker: %w", err)
-		}
-		geometry, err := png.DecodeConfig(bytes.NewReader(processed))
-		if err != nil || geometry.Width != width || geometry.Height != height {
-			return errors.New("worker returned an invalid PNG or changed frame geometry")
-		}
-		_, err = encodeInput.Write(processed)
-		return err
-	}
-	count, err := t.visitFrames(ctx, input, filter, func(frame []byte) error {
-		if width == 0 || batch.appendFrames > 0 {
-			geometry, err := png.DecodeConfig(bytes.NewReader(frame))
-			if err != nil {
-				return err
-			}
-			if width != 0 && (geometry.Width != width || geometry.Height != height) {
-				return errors.New("source geometry changed within the clip")
-			}
-			width, height = geometry.Width, geometry.Height
-		}
-		if batch.appendFrames > 0 {
-			tail[sent%len(tail)] = frame
-			sent++
-			_, err := encodeInput.Write(frame)
 			return err
 		}
-		sent++
-		if batch.maxFrames > 0 && sent > batch.maxFrames {
-			return fmt.Errorf("this clip profile accepts at most %d frames at the requested frame rate", batch.maxFrames)
+		size := image.Pt(geometry.Width, geometry.Height)
+		if x.sent != 0 && size != x.size {
+			return errors.New("source geometry changed within the clip")
 		}
-		if batch.limit > 0 && sent > batch.limit {
-			return fmt.Errorf("this clip profile accepts at most %d frames at the requested frame rate", batch.limit)
-		}
-		if err := writePacket(requests, frame); err != nil {
-			return fmt.Errorf("send frame to worker: %w", err)
-		}
-		if batch.limit > 0 || sent <= batch.lookahead {
-			return nil
-		}
-		return receiveFrame()
-	})
-	if err == nil && batch.appendFrames > 0 {
-		if count < len(tail) {
-			err = fmt.Errorf("continuation needs at least %d frames at the selected frame rate", len(tail))
-		} else {
-			for i := range tail {
-				if err = writePacket(requests, tail[(count+i)%len(tail)]); err != nil {
-					break
-				}
-			}
-		}
+		x.size = size
 	}
-	if err == nil {
-		err = requests.Close()
+	if x.appendFrames > 0 {
+		// Pass the source through and retain only the tail needed by continuation.
+		x.tail[x.sent%len(x.tail)] = frame
+		x.sent++
+		_, err := x.pipe.Write(frame)
+		return err
 	}
-	pending := min(count, batch.lookahead)
-	if batch.limit > 0 {
-		pending = count
+	x.sent++
+	if x.maxFrames > 0 && x.sent > x.maxFrames {
+		return fmt.Errorf("this clip profile accepts at most %d frames at the requested frame rate", x.maxFrames)
 	}
-	if batch.appendFrames > 0 {
-		pending = batch.appendFrames
+	if err := writePacket(x.requests, frame); err != nil {
+		return fmt.Errorf("send frame to worker: %w", err)
 	}
-	if err == nil {
-		for range pending {
-			if err = receiveFrame(); err != nil {
-				break
-			}
-		}
+	if x.sent <= x.lookahead {
+		return nil
 	}
+	return x.receive()
+}
+
+func readWorkerFrame(r io.Reader, size image.Point) ([]byte, error) {
+	frame, err := readPacket(r)
 	if err != nil {
-		cancel()
-		_ = processor.Wait()
-		_ = encoder.Wait()
-		return Info{}, fmt.Errorf("transform frames: %w (worker: %s; encoder: %s)", err, string(workerLog), encoderLog.String())
+		return nil, fmt.Errorf("read frame from worker: %w", err)
 	}
+	g, err := png.DecodeConfig(bytes.NewReader(frame))
+	if err != nil || image.Pt(g.Width, g.Height) != size {
+		return nil, errors.New("worker returned an invalid PNG or changed frame geometry")
+	}
+	return frame, nil
+}
+
+func (x *frameExchange) receive() error {
+	frame, err := readWorkerFrame(x.responses, x.size)
+	if err != nil {
+		return err
+	}
+	_, err = x.pipe.Write(frame)
+	return err
+}
+
+func (x *frameExchange) flush() error {
+	pending := min(x.sent, x.lookahead)
+	if x.appendFrames > 0 {
+		if x.sent < len(x.tail) {
+			return fmt.Errorf("continuation needs at least %d frames at the selected frame rate", len(x.tail))
+		}
+		for i := range x.tail {
+			if err := writePacket(x.requests, x.tail[(x.sent+i)%len(x.tail)]); err != nil {
+				return err
+			}
+		}
+		pending = x.appendFrames
+	}
+	if err := x.requests.Close(); err != nil {
+		return err
+	}
+	for range pending {
+		if err := x.receive(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func finishFrameWorker(worker *exec.Cmd, responses io.Reader) error {
 	var extra [1]byte
 	if _, err := io.ReadFull(responses, extra[:]); !errors.Is(err, io.EOF) {
-		return Info{}, errors.New("worker emitted excess or unreadable output")
+		return errors.New("worker emitted excess or unreadable output")
 	}
-	if err := processor.Wait(); err != nil {
-		return Info{}, fmt.Errorf("frame worker failed: %w: %s", err, string(workerLog))
-	}
-
-	if err := encodeInput.Close(); err != nil {
-		return Info{}, err
-	}
-	if err := encoder.Wait(); err != nil {
-		return Info{}, fmt.Errorf("encode processed clip: %w: %s", err, encoderLog.String())
-	}
-	if audio {
-		if err := t.muxFrameAudio(ctx, videoOutput, input, output, count+batch.appendFrames, fps, 0, "aresample=async=1:first_pts=0,apad"); err != nil {
-			return Info{}, err
-		}
-	}
-	return t.verifyFrameRender(ctx, output, count+batch.appendFrames, fps, width, height, audio)
+	return worker.Wait()
 }
 
 // muxFrameAudio uses the number of frames actually emitted by the worker.

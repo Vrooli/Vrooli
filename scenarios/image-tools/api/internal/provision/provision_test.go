@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -41,6 +43,22 @@ func evidence(t *testing.T, result jobs.Result) Report {
 		t.Fatalf("invalid report: %+v", report)
 	}
 	return report
+}
+
+func TestFirstInstallSetupBytes(t *testing.T) {
+	s := fixture(t)
+	s.RuntimeNeeded = func(m models.Model) bool { return m.ID == "python" }
+	s.PythonInterpreter = filepath.Join(t.TempDir(), "python")
+	m := models.Model{ID: "python"}
+	if s.SetupBytes(m) != 5_300_000_000 || s.SetupBytes(models.Model{ID: "native"}) != 0 {
+		t.Fatal("expected extra space for first Python install only")
+	}
+	if err := os.WriteFile(s.PythonInterpreter, []byte("interpreter"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if s.SetupBytes(m) != 0 {
+		t.Fatal("shared setup counted twice")
+	}
 }
 
 func TestProvisionPreparesRuntimeOnceAndRetainsEveryModel(t *testing.T) {
@@ -252,4 +270,25 @@ func requestJobWithPlan(t *testing.T, plan Plan, ids ...string) jobs.Job {
 		t.Fatal(err)
 	}
 	return jobs.Job{ID: "provision-test", Payload: raw}
+}
+
+func TestToolkitInstallsPrepareOnlyWhenRequired(t *testing.T) {
+	s := fixture(t)
+	preparations := 0
+	s.RuntimeNeeded = func(m models.Model) bool { return m.ID == "mask-fill" }
+	s.EnsureRuntime = func(context.Context, func(int, string)) error { preparations++; return errors.New("not enough space") }
+	install := func(id string) error {
+		body, _ := json.Marshal(models.InstallPayload{ModelID: id})
+		_, err := s.InstallModel(t.Context(), jobs.Job{ID: "test", Payload: body}, nil)
+		return err
+	}
+	if err := install("no-such-model"); err == nil {
+		t.Fatal("accepted unknown model")
+	}
+	if err := install("naturalize-detail-v1"); err != nil || preparations != 0 {
+		t.Fatalf("built-in tool tried to prepare Python: %v, %d calls", err, preparations)
+	}
+	if err := install("mask-fill"); err == nil || !strings.Contains(err.Error(), "not enough space") || preparations != 1 {
+		t.Fatalf("runtime failure lost: %v, %d calls", err, preparations)
+	}
 }

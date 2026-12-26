@@ -6,9 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
+	"maps"
 	"os/exec"
-	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -77,89 +76,99 @@ func (r *warmSidecarRunner) Run(ctx context.Context, program string, args []stri
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	// A failed reserved worker tears down its residency. Its old reservation
-	// context must never start a replacement process without reacquiring RAM.
 	if reserved == r && r.resident == nil {
 		return errors.New("warm worker residency is no longer admitted")
 	}
+	r.activateLocked()
+	if err := r.ensureStarted(ctx, program); err != nil {
+		return err
+	}
+	if err := r.exchangeLocked(ctx, args); err != nil {
+		return err
+	}
+	if reserved == r {
+		r.recordResidencyPeakRSSLocked(ctx)
+		return nil
+	}
+	if admitted, _ := ctx.Value(operationMemoryContextKey{}).(bool); admitted {
+		return r.stopLocked()
+	}
+	r.idleLocked()
+	return nil
+}
+
+func (r *warmSidecarRunner) activateLocked() {
 	r.activity++
 	if r.idleTimer != nil {
 		r.idleTimer.Stop()
 		r.idleTimer = nil
 	}
+}
 
-	if err := r.ensureStarted(ctx, program); err != nil {
-		return err
-	}
-	done := make(chan error, 1)
-	// Capture this process's streams. Cancellation may clear runner state while
-	// the decoder finishes; it must never read the next process's stream.
+func (r *warmSidecarRunner) idleLocked() {
+	activity := r.activity
+	r.idleTimer = time.AfterFunc(r.idleTimeout, func() {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		if r.activity == activity {
+			_ = r.stopLocked()
+		}
+	})
+}
+
+// The exchange goroutine owns the captured streams. Stop the process
+// before waiting for a cancelled read, then join it before returning.
+func (r *warmSidecarRunner) exchangeLocked(ctx context.Context, args []string) error {
 	encoder, decoder := r.encoder, r.decoder
-	go func() {
+	done := make(chan error, 1)
+	var resp warmResponse
+	go func(done chan<- error) {
 		if err := encoder.Encode(warmRequest{Argv: args}); err != nil {
 			done <- err
 			return
 		}
-		var resp warmResponse
-		if err := decoder.Decode(&resp); err != nil {
-			done <- err
-			return
-		}
-		if !resp.OK {
-			failure := fmt.Errorf("%s", resp.Error)
-			if resp.Trace != "" {
-				failure = fmt.Errorf("%s\n%s", resp.Error, resp.Trace)
-			}
-			if resp.Kind != "" {
-				failure = jobs.Kinded(jobs.ParseFailureKind(resp.Kind), failure)
-			}
-			done <- failure
-			return
-		}
-		if meta, _ := ctx.Value(workerResidencyMetadataKey{}).(map[string]string); meta != nil {
-			for key, value := range resp.Meta {
-				meta["inference_"+key] = value
-			}
-		}
-		done <- nil
-	}()
-
+		done <- decoder.Decode(&resp)
+	}(done)
+	var err error
 	select {
 	case <-ctx.Done():
-		stopErr := r.stopLocked()
-		<-done
-		if stopErr != nil {
-			return errors.Join(ctx.Err(), fmt.Errorf("%w: warm worker cleanup: %w", jobs.ErrReleaseLeaksWork, stopErr))
+		err = ctx.Err()
+	case err = <-done:
+		done = nil
+		if err == nil {
+			err = resp.apply(ctx)
 		}
-		return ctx.Err()
-	case err := <-done:
-		if err != nil {
-			if stopErr := r.stopLocked(); stopErr != nil {
-				return errors.Join(err, fmt.Errorf("%w: warm worker cleanup: %w", jobs.ErrReleaseLeaksWork, stopErr))
-			}
-			return err
-		}
-		if reserved == r {
-			r.recordResidencyPeakRSSLocked(ctx)
+		if err == nil {
 			return nil
 		}
-		if admitted, _ := ctx.Value(operationMemoryContextKey{}).(bool); admitted {
-			// This request owns an operation RAM lease. Reap under the same
-			// mutex/gate, before another request can acquire this worker and
-			// before the engine releases the lease. Unleased callers retain
-			// the existing bounded idle-reuse behavior.
-			return r.stopLocked()
-		}
-		activity := r.activity
-		r.idleTimer = time.AfterFunc(r.idleTimeout, func() {
-			r.mu.Lock()
-			defer r.mu.Unlock()
-			if r.activity == activity {
-				_ = r.stopLocked()
-			}
-		})
-		return nil
 	}
+	stopErr := r.stopLocked()
+	if done != nil {
+		<-done
+	}
+	if stopErr != nil {
+		return errors.Join(err, fmt.Errorf("%w: warm worker cleanup: %w", jobs.ErrReleaseLeaksWork, stopErr))
+	}
+	return err
+}
+
+func (resp warmResponse) apply(ctx context.Context) error {
+	if !resp.OK {
+		err := errors.New(strings.TrimSuffix(resp.Error+"\n"+resp.Trace, "\n"))
+		if resp.Kind != "" {
+			return jobs.Kinded(jobs.ParseFailureKind(resp.Kind), err)
+		}
+		return err
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if meta, _ := ctx.Value(workerResidencyMetadataKey{}).(map[string]string); meta != nil {
+		for key, value := range resp.Meta {
+			meta["inference_"+key] = value
+		}
+	}
+	return nil
 }
 
 func (r *warmSidecarRunner) Close() error {
@@ -249,120 +258,120 @@ type warmReservationKey struct{}
 // reserve obtains exclusive use of this warm worker without blocking a
 // scheduler slot. Its resident lease belongs to the worker, while the returned
 // job lease only owns the current request. Model switches reap before release.
-func (r *warmSidecarRunner) reserve(ctx context.Context, model, jobID string, acquire func(context.Context) (*leaseGroup, error), resultMeta map[string]string) (jobs.Admission, error) {
+func (r *warmSidecarRunner) reserve(ctx context.Context, model, jobID string, acquire func(context.Context) (*leaseGroup, error), meta map[string]string) (jobs.Admission, error) {
 	select {
 	case r.gate <- struct{}{}:
 	default:
 		return jobs.Admission{}, fmt.Errorf("%w: warm worker is active", jobs.ErrCapacityBusy)
 	}
 	r.mu.Lock()
-	if err := ctx.Err(); err != nil {
-		r.mu.Unlock()
+	defer r.mu.Unlock()
+	reused, err := r.prepareLocked(ctx, model, jobID, acquire, meta)
+	if err != nil {
 		<-r.gate
 		return jobs.Admission{}, err
 	}
-	if r.idleTimer != nil {
-		r.idleTimer.Stop()
-		r.idleTimer = nil
-	}
-	r.activity++
-	reused := r.resident != nil && r.residentModel == model && r.cmd != nil
-	if (r.resident != nil && (r.residentModel != model || r.resident.ctx.Err() != nil)) || (r.resident == nil && r.cmd != nil) {
-		if err := r.stopLocked(); err != nil {
-			r.mu.Unlock()
-			<-r.gate
-			return jobs.Admission{}, err
-		}
-		reused = false
-	}
-	if r.resident == nil {
-		residentCtx, cancelResident := context.WithCancelCause(context.WithoutCancel(ctx))
-		stopAcquisition := context.AfterFunc(ctx, func() { cancelResident(context.Cause(ctx)) })
-		resident, err := acquire(residentCtx)
-		stopAcquisition()
-		if ctx.Err() != nil {
-			err = errors.Join(err, context.Cause(ctx))
-		}
-		if resident != nil {
-			resident.stops = append(resident.stops, func() { cancelResident(context.Canceled) })
-		}
-		if err != nil {
-			cancelResident(err)
-			if resident != nil {
-				cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
-				if releaseErr := resident.release(cleanup); releaseErr != nil {
-					err = fmt.Errorf("warm admission rollback: %v; %w", err, releaseErr)
-				}
-				cancel()
-			}
-			r.mu.Unlock()
-			<-r.gate
-			return jobs.Admission{}, err
-		}
-		r.resident, r.residentModel = resident, model
-		r.residencyID = "image-tools-worker-residency:" + jobID
-		r.residentMeta = map[string]string{}
-		for _, key := range []string{"gpu_capacity_claim_id", "gpu_uuid", "gpu_capacity_policy", gpuCapacityClaimBytesMetadataKey} {
-			if value := resultMeta[key]; value != "" {
-				r.residentMeta[key] = value
-			}
-		}
-		if claimed, err := strconv.ParseInt(resultMeta[gpuCapacityClaimBytesMetadataKey], 10, 64); err == nil && claimed > 0 {
-			r.residentGPUUUID, r.residentGPUBytes = resultMeta["gpu_uuid"], claimed
-		}
-	} else if resultMeta != nil {
-		for key, value := range r.residentMeta {
-			resultMeta[key] = value
-		}
-	}
-	residencyID := r.residencyID
-	residentCtx := r.resident.ctx
-	// A job now serves on this worker: its resident claims stop being idle until
-	// the job ends and the idle window starts.
 	activity := reportActivity(ctx, r.resident, true)
-	r.mu.Unlock()
-	if resultMeta != nil {
-		resultMeta[residentActivityMetadataKey] = activity
+	if meta != nil {
+		maps.Copy(meta, r.residentMeta)
+		meta[residentActivityMetadataKey] = activity
+		meta[workerResidencyIDMetadataKey] = r.residencyID
+		meta[workerResidencyModelMetadataKey] = model
 	}
-	if resultMeta != nil {
-		resultMeta[workerResidencyIDMetadataKey] = residencyID
-		resultMeta[workerResidencyModelMetadataKey] = model
-	}
+	residentCtx := r.resident.ctx
 	jobCtx, cancel := context.WithCancelCause(ctx)
-	jobCtx = context.WithValue(jobCtx, workerResidencyMetadataKey{}, resultMeta)
+	jobCtx = context.WithValue(jobCtx, workerResidencyMetadataKey{}, meta)
 	stop := context.AfterFunc(residentCtx, func() { cancel(context.Cause(residentCtx)) })
 	var once sync.Once
 	var releaseErr error
-	return jobs.Admission{
-		Context: context.WithValue(jobCtx, warmReservationKey{}, r),
-		Meta:    map[string]string{"warm_reused": fmt.Sprint(reused), "residency_model": model, "residency_idle_seconds": fmt.Sprint(r.idleTimeout.Seconds()), workerResidencyIDMetadataKey: residencyID, workerResidencyModelMetadataKey: model},
-		Release: func(context.Context) error {
-			once.Do(func() {
-				r.mu.Lock()
-				if jobCtx.Err() != nil || r.cmd == nil {
-					releaseErr = r.stopLocked()
-				} else {
-					r.lastUsed = time.Now()
-					if r.resident != nil {
-						_ = reportActivity(context.Background(), r.resident, false)
-					}
-					activity := r.activity
-					r.idleTimer = time.AfterFunc(r.idleTimeout, func() {
-						r.mu.Lock()
-						defer r.mu.Unlock()
-						if r.activity == activity {
-							_ = r.stopLocked()
-						}
-					})
+	release := func(cleanup context.Context) error {
+		once.Do(func() {
+			r.mu.Lock()
+			defer r.mu.Unlock()
+			if jobCtx.Err() != nil || r.cmd == nil {
+				releaseErr = r.stopLocked()
+			} else {
+				r.lastUsed = time.Now()
+				if r.resident != nil {
+					_ = reportActivity(cleanup, r.resident, false)
 				}
-				r.mu.Unlock()
-				stop()
-				cancel(context.Canceled)
-				<-r.gate
-			})
-			return releaseErr
-		},
+				r.idleLocked()
+			}
+			stop()
+			cancel(context.Canceled)
+			<-r.gate
+		})
+		return releaseErr
+	}
+	return jobs.Admission{
+		Context: context.WithValue(jobCtx, warmReservationKey{}, r), Release: release,
+		Meta: map[string]string{"warm_reused": fmt.Sprint(reused), "residency_model": model, "residency_idle_seconds": fmt.Sprint(r.idleTimeout.Seconds()), workerResidencyIDMetadataKey: r.residencyID, workerResidencyModelMetadataKey: model},
 	}, nil
+}
+
+func (r *warmSidecarRunner) prepareLocked(ctx context.Context, model, jobID string, acquire func(context.Context) (*leaseGroup, error), meta map[string]string) (bool, error) {
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
+	r.activateLocked()
+	if r.resident != nil && r.residentModel == model && r.resident.ctx.Err() == nil {
+		return r.cmd != nil, nil
+	}
+	if r.resident != nil || r.cmd != nil {
+		if err := r.stopLocked(); err != nil {
+			return false, err
+		}
+	}
+	resident, err := claimWarm(ctx, acquire)
+	if err != nil {
+		return false, err
+	}
+	r.resident, r.residentModel = resident, model
+	r.residencyID = "image-tools-worker-residency:" + jobID
+	r.recordGrant(meta)
+	return false, nil
+}
+
+// Carry only the device grant into the next job. Worker metrics and
+// per-request metadata must remain scoped to the original job.
+func (r *warmSidecarRunner) recordGrant(meta map[string]string) {
+	r.residentMeta = map[string]string{}
+	for _, key := range []string{"gpu_capacity_claim_id", "gpu_uuid", "gpu_capacity_policy", gpuCapacityClaimBytesMetadataKey} {
+		if value := meta[key]; value != "" {
+			r.residentMeta[key] = value
+		}
+	}
+	if claimed, err := strconv.ParseInt(meta[gpuCapacityClaimBytesMetadataKey], 10, 64); err == nil && claimed > 0 {
+		r.residentGPUUUID, r.residentGPUBytes = meta["gpu_uuid"], claimed
+	}
+}
+
+// The job owns cancellation while acquiring. After a successful claim
+// only the resident's own lease loss or idle timeout should terminate it.
+func claimWarm(ctx context.Context, acquire func(context.Context) (*leaseGroup, error)) (*leaseGroup, error) {
+	lifetime, cancel := context.WithCancelCause(context.WithoutCancel(ctx))
+	stop := context.AfterFunc(ctx, func() { cancel(context.Cause(ctx)) })
+	g, err := acquire(lifetime)
+	stop()
+	if ctx.Err() != nil {
+		err = errors.Join(err, context.Cause(ctx))
+	}
+	if err == nil && g == nil {
+		err = errors.New("warm worker has no resident lease")
+	}
+	if err == nil {
+		g.stops = append(g.stops, func() { cancel(context.Canceled) })
+		return g, nil
+	}
+	cancel(err)
+	if g != nil {
+		cleanup, end := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+		defer end()
+		if releaseErr := g.release(cleanup); releaseErr != nil {
+			return nil, fmt.Errorf("warm admission rollback: %v; %w", err, releaseErr)
+		}
+	}
+	return nil, err
 }
 
 // gpuCapacityClaimBytesMetadataKey carries the VRAM a warm residency claimed, so
@@ -415,108 +424,4 @@ func (r *warmSidecarRunner) yieldIdleGPU(seen idleGPUResident) (string, bool, er
 		return "", false, err
 	}
 	return seen.model, true, nil
-}
-
-const (
-	workerResidencyIDMetadataKey      = "worker_residency_id"
-	workerResidencyModelMetadataKey   = "worker_residency_model"
-	workerResidencyPIDMetadataKey     = "worker_residency_pid"
-	workerResidencyPeakRSSBytesKey    = "worker_residency_peak_rss_bytes"
-	workerResidencyPeakRSSSourceKey   = "worker_residency_peak_rss_source"
-	workerResidencyPeakRSSStatusKey   = "worker_residency_peak_rss_status"
-	workerResidencyPeakRSSReasonKey   = "worker_residency_peak_rss_reason"
-	workerResidencyPeakRSSLinuxSource = "linux_proc_status_vm_hwm_residency"
-)
-
-type workerResidencyMetadataKey struct{}
-
-// recordResidencyPeakRSSLocked snapshots the warm process high-water mark
-// after a successful request. Run holds r.mu while calling it. It deliberately
-// reports the entire worker/model residency lifetime, not an isolated per-job
-// peak.
-func (r *warmSidecarRunner) recordResidencyPeakRSSLocked(ctx context.Context) {
-	meta, _ := ctx.Value(workerResidencyMetadataKey{}).(map[string]string)
-	if meta == nil {
-		return
-	}
-
-	id := meta[workerResidencyIDMetadataKey]
-	model := meta[workerResidencyModelMetadataKey]
-	pid := 0
-	if r.cmd != nil && r.cmd.Process != nil {
-		pid = r.cmd.Process.Pid
-	}
-	meta[workerResidencyPIDMetadataKey] = strconv.Itoa(pid)
-	setUnavailable := func(reason string) {
-		delete(meta, workerResidencyPeakRSSBytesKey)
-		delete(meta, workerResidencyPeakRSSSourceKey)
-		meta[workerResidencyPeakRSSStatusKey] = "unavailable"
-		meta[workerResidencyPeakRSSReasonKey] = reason
-	}
-	if id == "" || id != r.residencyID || model == "" || model != r.residentModel {
-		setUnavailable("worker model residency identity changed before RSS capture")
-		return
-	}
-	if pid <= 0 {
-		setUnavailable("warm worker PID is unavailable")
-		return
-	}
-	if runtime.GOOS != "linux" {
-		setUnavailable("worker residency high-water RSS is unsupported on " + runtime.GOOS)
-		return
-	}
-	bytes, err := workerResidencyPeakRSSBytes(pid)
-	if err != nil {
-		setUnavailable(err.Error())
-		return
-	}
-	meta[workerResidencyPeakRSSBytesKey] = strconv.FormatInt(bytes, 10)
-	meta[workerResidencyPeakRSSSourceKey] = workerResidencyPeakRSSLinuxSource
-	meta[workerResidencyPeakRSSStatusKey] = "measured"
-	delete(meta, workerResidencyPeakRSSReasonKey)
-}
-
-func workerInferenceMetadata(ctx context.Context) map[string]string {
-	residency, _ := ctx.Value(workerResidencyMetadataKey{}).(map[string]string)
-	if len(residency) == 0 {
-		return nil
-	}
-	metrics := make(map[string]string)
-	for key, value := range residency {
-		if strings.HasPrefix(key, "inference_") {
-			metrics[key] = value
-		}
-	}
-	return metrics
-}
-
-// workerResidencyPeakRSSBytes reads Linux VmHWM for the exact warm worker PID.
-// VmHWM is a process-lifetime high-water mark; it cannot attribute memory to
-// one inference and must only be interpreted with a worker residency identity.
-func workerResidencyPeakRSSBytes(pid int) (int64, error) {
-	if pid <= 0 {
-		return 0, fmt.Errorf("warm worker PID is unavailable")
-	}
-	if runtime.GOOS != "linux" {
-		return 0, fmt.Errorf("worker residency high-water RSS is unsupported on %s", runtime.GOOS)
-	}
-	status, err := os.ReadFile(fmt.Sprintf("/proc/%d/status", pid))
-	if err != nil {
-		return 0, fmt.Errorf("read Linux worker status for PID %d: %w", pid, err)
-	}
-	for _, line := range strings.Split(string(status), "\n") {
-		if !strings.HasPrefix(line, "VmHWM:") {
-			continue
-		}
-		fields := strings.Fields(strings.TrimPrefix(line, "VmHWM:"))
-		if len(fields) != 2 || fields[1] != "kB" {
-			return 0, fmt.Errorf("parse Linux worker VmHWM for PID %d: malformed value", pid)
-		}
-		kib, parseErr := strconv.ParseInt(fields[0], 10, 64)
-		if parseErr != nil || kib <= 0 || kib > int64(^uint64(0)>>1)/1024 {
-			return 0, fmt.Errorf("parse Linux worker VmHWM for PID %d: invalid high-water value", pid)
-		}
-		return kib * 1024, nil
-	}
-	return 0, fmt.Errorf("Linux worker status for PID %d has no VmHWM field", pid)
 }

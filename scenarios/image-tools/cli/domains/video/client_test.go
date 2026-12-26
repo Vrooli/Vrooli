@@ -20,7 +20,23 @@ func (f requestClient) Do(r *http.Request) (*http.Response, error) { return f(r)
 func TestReferenceCommandsReadBooleanConsent(t *testing.T) {
 	for _, operation := range []string{"face-swap", "appearance"} {
 		t.Run(operation, func(t *testing.T) {
-			cmd := command(nil, operation, "")
+			raw, err := os.ReadFile(filepath.Join("..", "..", "manifest.json"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			group, err := Register(nil, raw)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var cmd cliapp.Command
+			for _, c := range group.Subcommands {
+				if c.Name == operation {
+					cmd = c
+				}
+			}
+			if cmd.RunCtx == nil {
+				t.Fatal("missing video action")
+			}
 			args := []string{"portrait.mp4", "--reference", "reference.png", "--fps", "0"}
 			if operation == "appearance" {
 				args = append(args, "--parts", "hair")
@@ -100,7 +116,7 @@ func testOrderedParts(t *testing.T, operation, attachment string) {
 		handler.ServeHTTP(w, r)
 		return w.Result(), nil
 	})
-	job, err := submit(context.Background(), client, "http://video.test", operation, "same-op", []byte(params), input, reference)
+	job, err := submit(context.Background(), client, "http://video.test", operation, "same-op", []byte(params), input, attachment, reference)
 	if err != nil || job.GetJobId() != "job-123" {
 		t.Fatalf("job=%v err=%v", job, err)
 	}

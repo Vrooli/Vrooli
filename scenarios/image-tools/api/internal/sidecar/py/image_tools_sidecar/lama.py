@@ -20,7 +20,7 @@ MODEL_REVISION = "c3c0c9e468934d62e79c329e35d82dd09ff8c444"
 # Filled only with the measured graph hash after native export and qualification.
 MODEL_1024_SHA256 = "ed44a7c0468b633e106078b3e700ed5e2b0187d87efbdf9e6b03e08fe1b7a2b0"
 MODEL_1024_REVISION = "f5fb39a18022c34a71bf9a47a6ec393c804b49ca+AEmotionStudio/353e64100236fd934e1dcbaa1cbff13ea8362151"
-MAX_PIXELS = 16_000_000
+MAX_PIXELS = _common.CAMERA_PIXELS
 TILE_EDGE = 1024
 TILE_OVERLAP = 256
 
@@ -109,10 +109,12 @@ def _letterbox(crop, resolution=512):
 def _repair_tiled(session, source, effective_mask, resolution):
     width, height = source.size
     xs, ys = _positions(width), _positions(height)
-    rgb = np.asarray(source.convert("RGB"), dtype=np.float32)
-    selected = np.asarray(effective_mask) >= 128
-    accum = np.zeros_like(rgb, dtype=np.float32)
-    weights = np.zeros((height, width), dtype=np.float32)
+    # Only overlapping tiles need accumulation. Finalize a band as soon as
+    # the next row of tiles can no longer contribute to it.
+    result = source.copy() if source.mode == "RGB" else source.convert("RGB")
+    rows = min(TILE_EDGE, height)
+    accum = np.zeros((rows, width, 3), dtype=np.float32)
+    weights = np.zeros((rows, width), dtype=np.float32)
     records = []
 
     def axis_weight(coords, start, end, positions, length):
@@ -129,26 +131,39 @@ def _repair_tiled(session, source, effective_mask, resolution):
             weight *= np.clip((end - coords - 0.5) / overlap, 0, 1)
         return weight
 
-    for y in ys:
+    for row, y in enumerate(ys):
         for x in xs:
             right, bottom = min(width, x + TILE_EDGE), min(height, y + TILE_EDGE)
             local_mask = effective_mask.crop((x, y, right, bottom))
             if not np.asarray(local_mask).any():
                 continue
-            crop = source.convert("RGB").crop((x, y, right, bottom))
+            crop = source.crop((x, y, right, bottom)).convert("RGB")
             repaired, resized, offset = _repair_crop(session, crop, local_mask, resolution)
             tile = np.asarray(repaired, dtype=np.float32)
             wx = axis_weight(np.arange(x, right, dtype=np.float32), x, right, xs, width)
             wy = axis_weight(np.arange(y, bottom, dtype=np.float32), y, bottom, ys, height)
             weight = wy[:, None] * wx[None, :]
-            accum[y:bottom, x:right] += tile * weight[:, :, None]
-            weights[y:bottom, x:right] += weight
+            accum[:bottom-y, x:right] += tile * weight[:, :, None]
+            weights[:bottom-y, x:right] += weight
             records.append({"crop_xyxy_oriented_pixels": [x, y, right, bottom],
                             "crop_resized_pixels": list(resized), "letterbox_offset_pixels": list(offset)})
-    result = rgb.copy()
-    generated = np.divide(accum, weights[:, :, None], out=np.zeros_like(accum), where=weights[:, :, None] > 0)
-    result[selected] = generated[selected]
-    return Image.fromarray(np.clip(result, 0, 255).round().astype(np.uint8)), records
+        end = ys[row + 1] if row + 1 < len(ys) else height
+        done = end - y
+        for start in range(0, done, 128):
+            stop = min(done, start + 128)
+            band = (0, y + start, width, y + stop)
+            matte = effective_mask.crop(band)
+            if not matte.getbbox():
+                continue
+            pixels = accum[start:stop]
+            weight = weights[start:stop, :, None]
+            np.divide(pixels, weight, out=pixels, where=weight > 0)
+            result.paste(Image.fromarray(pixels.clip(0, 255).round().astype("uint8")), band[:2], matte)
+        if end < height:
+            for plane in (accum, weights):
+                plane[:-done] = plane[done:]
+                plane[-done:] = 0
+    return result, records
 
 
 def repair(session, source: Image.Image, mask: Image.Image, expansion_pixels=0, removal_regions=()):
@@ -162,27 +177,27 @@ def repair(session, source: Image.Image, mask: Image.Image, expansion_pixels=0, 
     if source.size != mask.size:
         raise ValueError("repair mask must match the oriented source raster")
     resolution = _model_resolution(session)
-    original_binary = np.asarray(mask.convert("L")) >= 128
+    original_count = sum(mask.convert("L").histogram()[128:])
     effective_mask = effective_removal_mask(mask, expansion_pixels, removal_regions)
-    binary = np.asarray(effective_mask) >= 128
-    ys, xs = np.where(binary)
-    if not len(xs):
+    area = effective_mask.getbbox()
+    if area is None:
         raise ValueError("repair mask has no white removal pixels")
-    if binary.all():
-        raise ValueError("repair mask must retain surrounding scene context")
     width, height = source.size
-    margin = max(32, int(max(xs.max() - xs.min() + 1, ys.max() - ys.min() + 1) * .25))
-    bounds = (max(0, int(xs.min()) - margin), max(0, int(ys.min()) - margin),
-              min(width, int(xs.max()) + margin + 1), min(height, int(ys.max()) + margin + 1))
-    crop = source.convert("RGB").crop(bounds)
-    crop_mask = effective_mask.crop(bounds)
-    tiled = max(crop.size) > TILE_EDGE
+    selected_count = effective_mask.histogram()[255]
+    if selected_count == width * height:
+        raise ValueError("repair mask must retain surrounding scene context")
+    x, y, right, bottom = area
+    margin = max(32, max(right - x, bottom - y) // 4)
+    bounds = (max(0, x-margin), max(0, y-margin), min(width, right+margin), min(height, bottom+margin))
+    tiled = max(bounds[2]-bounds[0], bounds[3]-bounds[1]) > TILE_EDGE
     if tiled:
         result, tile_records = _repair_tiled(session, source, effective_mask, resolution)
         resized, offset = (0, 0), (0, 0)
     else:
+        crop = source.crop(bounds).convert("RGB")
+        crop_mask = effective_mask.crop(bounds)
         decoded, resized, offset = _repair_crop(session, crop, crop_mask, resolution)
-        result = source.convert("RGB").copy()
+        result = source.copy() if source.mode == "RGB" else source.convert("RGB")
         result.paste(decoded, bounds[:2], crop_mask)
     mask_bytes = io.BytesIO()
     effective_mask.save(mask_bytes, format="PNG")
@@ -190,8 +205,8 @@ def repair(session, source: Image.Image, mask: Image.Image, expansion_pixels=0, 
     return result, {"crop_xyxy_oriented_pixels": list(bounds), "crop_resized_pixels": list(resized),
                     "letterbox_offset_pixels": list(offset), "model_raster": [resolution, resolution],
                     "tiled_inference": tiled, "tile_crops": tile_records if tiled else [],
-                    "removed_pixels": int(binary.sum()), "original_mask_pixels": int(original_binary.sum()),
-                    "effective_mask_added_pixels": int(np.count_nonzero(binary & ~original_binary)),
+                    "removed_pixels": selected_count, "original_mask_pixels": original_count,
+                    "effective_mask_added_pixels": selected_count - original_count,
                     "mask_expansion_pixels": expansion_pixels,
                     "removal_regions_normalized": list(removal_regions),
                     "effective_mask_png_sha256": hashlib.sha256(effective_png).hexdigest(),

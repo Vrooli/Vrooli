@@ -19,7 +19,7 @@ import (
 	"github.com/vrooli/api-core/blobstore"
 	"google.golang.org/protobuf/encoding/protojson"
 
-	analysisv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/analysis"
+	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/shared"
 )
 
 type fakeRecorder struct{ jobs []internaljobs.Job }
@@ -111,7 +111,7 @@ func TestAnalyze_Probe(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200; body=%s", w.Code, w.Body.String())
 	}
-	var resp analysisv1.AnalyzeResponse
+	var resp sharedv1.AnalyzeResponse
 	if err := protojson.Unmarshal(w.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
@@ -146,7 +146,7 @@ func TestAnalyze_ProbeUsesExistingInputReference(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("status = %d, body=%s", w.Code, w.Body.String())
 	}
-	var resp analysisv1.AnalyzeResponse
+	var resp sharedv1.AnalyzeResponse
 	if err := protojson.Unmarshal(w.Body.Bytes(), &resp); err != nil {
 		t.Fatal(err)
 	}
@@ -176,7 +176,7 @@ func TestAnalyze_Duplicate(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200; body=%s", w.Code, w.Body.String())
 	}
-	var resp analysisv1.AnalyzeResponse
+	var resp sharedv1.AnalyzeResponse
 	if err := protojson.Unmarshal(w.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
@@ -197,7 +197,7 @@ func TestAnalyze_Quality(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200; body=%s", w.Code, w.Body.String())
 	}
-	var resp analysisv1.AnalyzeResponse
+	var resp sharedv1.AnalyzeResponse
 	if err := protojson.Unmarshal(w.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("decode: %v", err)
 	}

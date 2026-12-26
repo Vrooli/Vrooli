@@ -63,9 +63,9 @@ func TestModeledVideoReviewBudgetFollowsPolicy(t *testing.T) {
 	for _, tc := range []struct {
 		tier safety.Tier
 		want int64
-	}{{safety.TierPublic, 2 << 30}, {safety.TierLocal, 0}} {
+	}{{safety.TierPublic, 2 << 30}, {safety.TierLocal, 2 << 30}} {
 		engine := &reviewBudgetEngine{}
-		clips := ModeledClips{Engine: engine, Gate: safety.NewGate(tc.tier, nil), ReviewRAMBytes: 2 << 30,
+		clips := ModeledClips{Engine: engine, Gate: safety.NewGate(tc.tier), ReviewRAMBytes: 2 << 30,
 			Profiles: map[string]ai.ClipModelProfile{video.DeblurOperation: {ModelID: "nafnet"}}}
 		payload, err := json.Marshal(videoPayload{Deblur: &video.DeblurRequest{FPS: 8}})
 		if err != nil {
@@ -109,7 +109,7 @@ func (e *reviewAdmissionEngine) AdmitVideoReview(ctx context.Context, _ jobs.Job
 }
 func TestVideoReviewAdmissionWrapsStandardJobsAndKeepsDefaultAdmission(t *testing.T) {
 	engine := &reviewAdmissionEngine{}
-	gate := safety.NewGate(safety.TierPublic, nil)
+	gate := safety.NewGate(safety.TierPublic)
 	defaults := 0
 	dispatcher := jobrunner.New(func(ctx context.Context, job jobs.Job) (jobs.Admission, error) {
 		defaults++

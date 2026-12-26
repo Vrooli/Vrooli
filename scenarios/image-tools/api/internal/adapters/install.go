@@ -10,6 +10,7 @@ import (
 
 	corestorage "github.com/vrooli/api-core/storage"
 	"github.com/vrooli/vrooli/packages/capacity"
+	"image-tools/internal/access"
 	"image-tools/internal/catalogstate"
 	"image-tools/internal/fetch"
 )
@@ -333,6 +334,9 @@ func (in *Installer) AddCustom(ctx context.Context, a Adapter) error {
 		if _, ok := in.Reg.ByID(a.ID); ok {
 			return fmt.Errorf("%w: %q", ErrCustomShadowsSeed, a.ID)
 		}
+	}
+	if a.Source.LocalPath != "" && access.Shared(ctx) {
+		return access.ErrPermissionDenied
 	}
 	if a.Source.LocalPath != "" && !pathExists(a.Source.LocalPath) {
 		return fmt.Errorf("%w: %q", ErrLocalPathMissing, a.Source.LocalPath)

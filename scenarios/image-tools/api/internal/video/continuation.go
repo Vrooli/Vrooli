@@ -1,6 +1,8 @@
 package video
 
 import (
+	"image-tools/internal/opid"
+
 	"context"
 	"errors"
 	"os/exec"
@@ -8,7 +10,7 @@ import (
 )
 
 const (
-	ContinueOperation  = "video_continue"
+	ContinueOperation  = opid.VideoContinue
 	continuationTail   = 9
 	continuationFrames = 16
 )

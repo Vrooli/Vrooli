@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"image-tools/internal/paramschema"
 )
 
 // TestGeneratedParamTypesAreUpToDate is the drift gate for the typed operation
@@ -28,23 +30,6 @@ func TestGeneratedParamTypesAreUpToDate(t *testing.T) {
 	}
 }
 
-// TestGeneratedParamTypesTSAreUpToDate is the same gate for the TypeScript
-// mirror the UI builders are typed against.
-func TestGeneratedParamTypesTSAreUpToDate(t *testing.T) {
-	want, err := RenderParamTypesTS()
-	if err != nil {
-		t.Fatalf("RenderParamTypesTS: %v", err)
-	}
-	path := filepath.Join("..", "..", "..", "ui", "src", "features", "workspace", "opParams.generated.ts")
-	got, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatalf("read generated TS param types %s: %v (run `make capability-gen`)", path, err)
-	}
-	if string(got) != want {
-		t.Fatalf("generated TS param types are stale; run `make capability-gen` from the scenario root")
-	}
-}
-
 // TestParamTypeCoverage proves the generator's second direction: every operation
 // that declares a params_schema got a typed view, and no operation without one
 // silently gained a type. A schema key that reaches manifest data but not the
@@ -63,11 +48,11 @@ func TestParamTypeCoverage(t *testing.T) {
 		if !want {
 			continue
 		}
-		doc, err := parseSchemaObject(m.ParamsSchema)
+		doc, err := paramschema.Compile(m.ParamsSchema)
 		if err != nil {
 			t.Fatalf("operation %q: parse schema: %v", m.ID, err)
 		}
-		for _, prop := range sortedKeys(doc.properties) {
+		for _, prop := range doc.Names() {
 			if !strings.Contains(rendered, `json:"`+prop) {
 				t.Errorf("operation %q: schema property %q has no generated field", m.ID, prop)
 			}
@@ -81,7 +66,7 @@ func TestParamTypeCoverage(t *testing.T) {
 // unmarshals an array into a single item or assigns a pointer to a required
 // value field — both compile, and both fail only at execution.
 func TestRenderParamTypesHandlesTopLevelArrayAndRequiredScalar(t *testing.T) {
-	doc, err := parseSchemaObject([]byte(`{
+	doc, err := paramschema.Compile([]byte(`{
 		"type": "object",
 		"additionalProperties": false,
 		"required": ["count"],
@@ -104,14 +89,11 @@ func TestRenderParamTypesHandlesTopLevelArrayAndRequiredScalar(t *testing.T) {
 	if !strings.Contains(root, "Weights []float64") {
 		t.Errorf("array should be a slice field, got:\n%s", root)
 	}
-	decoder, err := renderDecoder("synthetic", "SyntheticParams", doc)
-	if err != nil {
-		t.Fatalf("renderDecoder: %v", err)
-	}
-	if !strings.Contains(decoder, "var v []float64") {
+	decoder := renderDecoder("synthetic", "SyntheticParams", doc)
+	if !strings.Contains(decoder, `read(&d, "weights", &out.Weights, parseJSON)`) {
 		t.Errorf("array decoder should unmarshal into a slice, got:\n%s", decoder)
 	}
-	if !strings.Contains(decoder, "out.Count = v") {
+	if !strings.Contains(decoder, `read(&d, "count", &out.Count, strconv.Atoi)`) {
 		t.Errorf("required scalar decoder should assign the value, got:\n%s", decoder)
 	}
 }

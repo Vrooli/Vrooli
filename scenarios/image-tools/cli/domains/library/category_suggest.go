@@ -7,45 +7,49 @@ import (
 	"net/url"
 	"time"
 
+	"image-tools/cli/internal/jobstate"
+
 	"connectrpc.com/connect"
-	"github.com/vrooli/cli-core/cliapp"
-	jobsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/jobs"
-	jobsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/jobs/jobs_v1connect"
 )
 
-// suggestCategories runs the existing owner-scoped, local category job flow.
-// The asset ID is the only asset identity sent by the CLI; bytes and owner IDs
-// remain behind the library API.
-func suggestCategories(ctx context.Context, client connect.HTTPClient, baseURL, libraryID, assetID, operationID string) error {
+type submittedJob struct {
+	JobID    string `json:"job_id"`
+	ModelID  string `json:"model_id"`
+	Revision int64  `json:"revision"`
+}
+
+// Only the server resolves a photo to its original. A wait for a different job
+// must never authorize applying a result to this photo.
+func runLibraryJob(ctx context.Context, client connect.HTTPClient, baseURL, path, operationID string, requireRevision bool) (submittedJob, error) {
 	if operationID == "" {
 		generated, err := newOperationID()
 		if err != nil {
-			return fmt.Errorf("generate category job operation ID: %w", err)
+			return submittedJob{}, err
 		}
 		operationID = generated
 	}
+	s, err := folderImportRequest[submittedJob](ctx, client, baseURL, http.MethodPost, path+"/jobs", map[string]string{"operation_id": operationID})
+	if err != nil {
+		return s, err
+	}
+	if s.JobID == "" || s.ModelID == "" || requireRevision && s.Revision <= 0 {
+		return s, fmt.Errorf("invalid photo analysis receipt")
+	}
+	job, err := jobstate.WaitSuccessWithClient(ctx, client, baseURL, s.JobID)
+	if err != nil {
+		return s, err
+	}
+	if job.ResultRef == "" {
+		return s, fmt.Errorf("photo analysis job %s returned no result", s.JobID)
+	}
+	return s, nil
+}
+
+func suggestCategories(ctx context.Context, client connect.HTTPClient, baseURL, libraryID, assetID, operationID string) error {
 	basePath := "/api/v1/library/libraries/" + url.PathEscape(libraryID) + "/assets/" + url.PathEscape(assetID) + "/categories/suggestions"
-	submitted, err := folderImportRequest[struct {
-		JobID   string `json:"job_id"`
-		ModelID string `json:"model_id"`
-	}](ctx, client, baseURL, http.MethodPost, basePath+"/jobs", map[string]string{"operation_id": operationID})
+	submitted, err := runLibraryJob(ctx, client, baseURL, basePath, operationID, false)
 	if err != nil {
 		return err
-	}
-	if submitted.JobID == "" || submitted.ModelID == "" {
-		return fmt.Errorf("category suggestion endpoint returned an invalid job")
-	}
-	jobClient := jobsconnect.NewJobsServiceClient(client, baseURL)
-	terminal, err := jobClient.WaitJob(ctx, connect.NewRequest(&jobsv1.WaitJobRequest{Id: submitted.JobID}))
-	if err != nil {
-		return cliapp.WrapAPIError("wait for category suggestion", err, nil)
-	}
-	job := terminal.Msg.GetJob()
-	if job == nil || job.GetState() != jobsv1.JobState_JOB_STATE_SUCCEEDED || job.GetResultRef() == "" {
-		if job == nil {
-			return fmt.Errorf("category suggestion job %s returned no job record", submitted.JobID)
-		}
-		return fmt.Errorf("category suggestion job %s %s: %s", submitted.JobID, job.GetState().String(), job.GetError())
 	}
 	_, err = folderImportRequest[struct{}](ctx, client, baseURL, http.MethodPost, basePath,
 		map[string]string{"model_id": submitted.ModelID, "source_job_id": submitted.JobID})

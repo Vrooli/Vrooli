@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"image-tools/internal/access"
 	internaladapters "image-tools/internal/adapters"
 	"image-tools/internal/catalogstate"
 	internalhfmeta "image-tools/internal/hfmeta"
@@ -330,6 +331,10 @@ func (h *connectHandler) DoctorCatalog(_ context.Context, _ *connect.Request[ada
 // addCustomError maps custom-registration errors to actionable Connect codes.
 func addCustomError(err error) error {
 	switch {
+	case errors.Is(err, catalogstate.ErrRegistered), errors.Is(err, catalogstate.ErrIDConflict):
+		return connect.NewError(connect.CodeAlreadyExists, err)
+	case errors.Is(err, access.ErrPermissionDenied):
+		return connect.NewError(connect.CodePermissionDenied, err)
 	case errors.Is(err, internaladapters.ErrCustomShadowsSeed),
 		errors.Is(err, internaladapters.ErrLocalPathMissing):
 		return connect.NewError(connect.CodeInvalidArgument, err)

@@ -16,15 +16,18 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	safetyv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/safety"
+	"image-tools/internal/access"
 	internalquarantine "image-tools/internal/quarantine"
 )
 
-// ListQuarantinedOutputs returns the refused outputs retained for bounded admin
-// review. Local deployments are ungated; a public deployment requires the
-// configured admin token.
+// Only the owner can open adult-only holds. Shared deployments also
+// require the configured review token.
 func (h *connectHandler) ListQuarantinedOutputs(ctx context.Context, req *connect.Request[safetyv1.ListQuarantinedOutputsRequest]) (*connect.Response[safetyv1.ListQuarantinedOutputsResponse], error) {
 	if h.quarantine == nil || !h.quarantine.Enabled() {
 		return connect.NewResponse(&safetyv1.ListQuarantinedOutputsResponse{}), nil
+	}
+	if access.Caller(ctx).Kind != "owner" || access.Guest(ctx) {
+		return nil, connect.NewError(connect.CodePermissionDenied, access.ErrPermissionDenied)
 	}
 	if err := h.authorizeQuarantine(req.Header()); err != nil {
 		return nil, err
@@ -65,7 +68,7 @@ func (h *connectHandler) quarantineImage(w http.ResponseWriter, r *http.Request)
 		http.NotFound(w, r)
 		return
 	}
-	if !h.quarantineAuthorized(r.Header) {
+	if access.Caller(r.Context()).Kind != "owner" || access.Guest(r.Context()) || !h.quarantineAuthorized(r.Header) {
 		http.Error(w, "admin review is not authorized", http.StatusForbidden)
 		return
 	}

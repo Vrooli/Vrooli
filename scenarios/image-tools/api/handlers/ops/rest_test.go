@@ -3,9 +3,13 @@ package ops
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
 	"image"
 	"image/color"
 	"image/png"
+	"io"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -13,6 +17,7 @@ import (
 
 	internaljobs "image-tools/internal/jobs"
 	internalops "image-tools/internal/ops"
+	"image-tools/internal/safety"
 	"image-tools/internal/storage"
 
 	"github.com/gorilla/mux"
@@ -25,17 +30,28 @@ type fakeRecorder struct {
 	jobs []internaljobs.Job
 }
 
-func (f *fakeRecorder) Record(spec internaljobs.Spec, resultRef string, runErr error) (internaljobs.Job, error) {
+func (f *fakeRecorder) RecordContext(_ context.Context, spec internaljobs.Spec, resultRef string, runErr error) (internaljobs.Job, error) {
 	state := internaljobs.StateSucceeded
 	if runErr != nil {
 		state = internaljobs.StateFailed
 	}
-	j := internaljobs.Job{ID: "job-" + spec.Operation, Operation: spec.Operation, Lane: spec.Lane, State: state, ResultRef: resultRef}
+	j := internaljobs.Job{ID: "job-" + spec.Operation, Payload: spec.Payload, Operation: spec.Operation, Lane: spec.Lane, State: state, ResultRef: resultRef}
 	if runErr != nil {
 		j.Error = runErr.Error()
 	}
 	f.jobs = append(f.jobs, j)
 	return j, nil
+}
+
+type swatchReview struct{}
+
+func (swatchReview) Review(_ context.Context, images [][]byte) (safety.MinorVerdict, error) {
+	for _, data := range images {
+		if _, _, err := image.Decode(bytes.NewReader(data)); err != nil {
+			return safety.MinorVerdict{}, err
+		}
+	}
+	return safety.MinorVerdict{Action: safety.ActionAllow}, nil
 }
 
 func newTestServer(t *testing.T) (*mux.Router, *storage.Store, *fakeRecorder) {
@@ -44,6 +60,13 @@ func newTestServer(t *testing.T) (*mux.Router, *storage.Store, *fakeRecorder) {
 	rec := &fakeRecorder{}
 	deps := &Deps{Store: store, Jobs: rec, Guard: storage.DefaultGuard()}
 	r := mux.NewRouter()
+	gate := safety.NewGate(safety.TierLocal)
+	gate.SetMinorReviewer(swatchReview{})
+	r.Use(func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			next.ServeHTTP(w, r.WithContext(safety.WithDecisions(r.Context(), &safety.Decisions{Gate: gate})))
+		})
+	})
 	r.HandleFunc("/api/v1/ops/{operation}", deps.runHandler).Methods(http.MethodPost)
 	r.HandleFunc("/api/v1/blobs/{key:.*}", deps.blobHandler).Methods(http.MethodGet)
 	return r, store, rec
@@ -215,5 +238,41 @@ func TestListOperations(t *testing.T) {
 	}
 	if len(resp.Msg.EncodableFormats) == 0 || len(resp.Msg.DecodableFormats) == 0 {
 		t.Fatal("expected format lists to be populated")
+	}
+}
+
+func TestInstantJobRecordsReplayableInputs(t *testing.T) {
+	r, store, rec := newTestServer(t)
+	input, overlay := pngBytes(t, 40, 40), pngBytes(t, 10, 10)
+	body, ct := multipartBody(t, input, `{"overlay":{"position":"top-left","opacity":0.25}}`, overlay)
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/ops/overlay?format=png", body)
+	req.Header.Set("Content-Type", ct)
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	if w.Code != 200 || len(rec.jobs) != 1 {
+		t.Fatalf("response: %d (%s)", w.Code, w.Body)
+	}
+	var data struct {
+		Input   string            `json:"input_ref"`
+		Digest  string            `json:"input_sha256"`
+		Overlay string            `json:"overlay_ref"`
+		Params  map[string]string `json:"params"`
+	}
+	if err := json.Unmarshal(rec.jobs[0].Payload, &data); err != nil {
+		t.Fatal(err)
+	}
+	if data.Digest != fmt.Sprintf("%x", sha256.Sum256(input)) || data.Params["opacity"] != "0.25" || data.Params["position"] != "top-left" || data.Params["format"] != "png" || data.Params["seed"] != "0" {
+		t.Fatalf("settings: %+v", data)
+	}
+	for ref, want := range map[string][]byte{data.Input: input, data.Overlay: overlay} {
+		reader, _, err := store.Get(context.Background(), ref)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, err := io.ReadAll(reader)
+		reader.Close()
+		if err != nil || !bytes.Equal(b, want) {
+			t.Fatalf("source %q changed", ref)
+		}
 	}
 }

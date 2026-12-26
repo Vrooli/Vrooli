@@ -253,3 +253,19 @@ func TestRecordOutputReceiptPersistsProtectedCounts(t *testing.T) {
 		t.Fatalf("detail receipt = %+v", detail)
 	}
 }
+
+func TestBoundedSweepCannotRemoveSharedPinnedResult(t *testing.T) {
+	ref := "out/selected.png"
+	store, root := newOutputStore(t, ref)
+	old := retentionNow.Add(-40 * 24 * time.Hour)
+	index := fakeOutputIndex{outputs: []internaljobs.Job{
+		succeeded("older", ref, old, nil), succeeded("kept", ref, old.Add(time.Hour), map[string]string{"retention_pinned": "true"}),
+	}}
+	owner := OutputRetention{Jobs: index, Store: store, JobLimit: 1, Now: func() time.Time { return retentionNow }}
+	if _, err := owner.Prune(context.Background(), retention.Budget{MaxAge: time.Hour}); err != nil {
+		t.Fatal(err)
+	}
+	if !exists(t, root, ref) {
+		t.Fatal("truncated job index destroyed a kept result")
+	}
+}

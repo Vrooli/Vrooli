@@ -155,9 +155,12 @@ def _prompts(raw: str, size: tuple[int, int]) -> dict:
     return result
 
 
-def _write_mask(mask, out_path: str) -> None:
+def _write_mask(mask, out_path: str, size=None) -> None:
     try:
-        Image.fromarray(mask).save(out_path, format="PNG")
+        image = Image.fromarray(mask)
+        if size and image.size != size:
+            image = image.resize(size, Image.Resampling.NEAREST)
+        image.save(out_path, format="PNG")
     except Exception as exc:  # noqa: BLE001
         raise RuntimeError(f"failed to write output {out_path!r}: {exc}") from exc
 
@@ -194,7 +197,9 @@ def run(model_dir: str, image_path: str, out_path: str, prompt_json: str, device
     device = torch.device(device_name)
     started = time.monotonic()
     preprocess_started = started
-    image, _source_raster = _common.load_oriented_image(image_path, 16_000_000)
+    image, _ = _common.load_oriented_image(image_path, _common.CAMERA_PIXELS)
+    source_size = image.size
+    image = _common.fit_for_model(image, 1536)
     # These preprocessing defaults match the checkpoint's pinned upstream
     # preprocessor_config.json. The small HF metadata files are under Image
     # Tools' binary-artifact size floor, so keep the reviewed contract explicit.
@@ -228,7 +233,7 @@ def run(model_dir: str, image_path: str, out_path: str, prompt_json: str, device
         binarize=True,
     )
     mask = (masks[0][0, 0].detach().cpu().numpy().astype("uint8") * 255)
-    _write_mask(mask, out_path)
+    _write_mask(mask, out_path, source_size)
     postprocess_ms = (time.monotonic() - postprocess_started) * 1000
     metrics = {
             "device": device_name,

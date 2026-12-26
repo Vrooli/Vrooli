@@ -4,7 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
+	"log/slog"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -115,12 +116,12 @@ func (m *Manager) schedule() {
 		}
 		m.rerouteDue()
 		for {
-			entry := m.dequeue()
+			entry, lane := m.dequeue()
 			if entry == nil {
 				break
 			}
 			m.wg.Add(1)
-			go m.execute(entry)
+			go m.execute(entry, lane)
 		}
 	}
 }
@@ -151,12 +152,10 @@ func (m *Manager) rerouteDue() {
 	var due []*jobEntry
 	for _, entry := range m.entries {
 		entry.mu.Lock()
-		waiting := entry.job.State == StateQueued || (entry.job.State == StateAdmitting && entry.cancel != nil && entry.move == nil)
-		eligible := waiting && entry.job.Lane != LaneNetwork && !entry.rerouteAt.After(now)
-		entry.mu.Unlock()
-		if eligible {
+		if entry.offerable(now) {
 			due = append(due, entry)
 		}
+		entry.mu.Unlock()
 	}
 	m.mu.Unlock()
 	for _, entry := range due {
@@ -164,108 +163,64 @@ func (m *Manager) rerouteDue() {
 	}
 }
 
+// Called under entry.mu, including after an external decision returns.
+func (e *jobEntry) offerable(now time.Time) bool {
+	waiting := e.job.State == StateQueued || e.job.State == StateAdmitting && e.cancel != nil
+	return waiting && e.move == nil && !e.pause && !scheduledLater(e.job, now) && e.job.Lane != LaneNetwork && !e.rerouteAt.After(now)
+}
+
 func (m *Manager) rerouteEntry(entry *jobEntry, now time.Time) {
 	entry.mu.Lock()
 	job, values := entry.job, entry.routeValues
 	entry.mu.Unlock()
-	ctx := valueOverlayContext{Context: m.baseCtx, values: values}
-	move, err := m.runReroute(ctx, job)
+	move, err := m.runReroute(valueOverlayContext{Context: m.baseCtx, values: values}, job)
 	next := now.Add(rerouteRecheck)
 	if err != nil {
-		log.Printf("jobs: reroute of %s declined: %v", job.ID, err)
+		slog.Warn("jobs: reroute declined", "job", job.ID, "error", err)
 		next = now.Add(rerouteRetry)
-	}
-	if move == nil {
-		entry.mu.Lock()
-		entry.rerouteAt = next
-		entry.mu.Unlock()
-		return
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	entry.mu.Lock()
 	defer entry.mu.Unlock()
+	if !entry.offerable(now) {
+		return
+	}
 	entry.rerouteAt = next
+	if move == nil {
+		return
+	}
 	if entry.job.State == StateAdmitting {
-		// Claim the job and cancel its admission. execute releases the leases
-		// and then applies the move; startRunning refuses a claimed job, so it
-		// cannot begin running in between.
-		if entry.cancel == nil || entry.move != nil {
-			return
-		}
+		// startRunning checks this claim under the same lock. The old
+		// admission releases its leases before the new lane can be entered.
 		entry.move = move
-		log.Printf("jobs: cancelling admission of %s to re-route it: %s", job.ID, move.Message)
+		slog.Info("rerouting job before admission", "job", job.ID, "reason", move.Message)
 		entry.cancel()
 		return
 	}
-	pending := false
-	for _, queued := range m.pending {
-		if queued == entry {
-			pending = true
-			break
+	if slices.Contains(m.pending, entry) {
+		if err := m.replaceLocked(entry, move.apply(entry.job)); err != nil {
+			slog.Warn("jobs: reroute not recorded", "job", job.ID, "error", err)
 		}
-	}
-	if !pending || entry.job.State != StateQueued {
-		return
-	}
-	previous := entry.job
-	entry.job.Payload, entry.job.Lane, entry.job.EstimatedSeconds = move.Payload, normalizeLane(move.Lane), move.EstimatedSeconds
-	entry.job.Message = move.Message
-	if err := m.persistLocked(entry); err != nil {
-		// The move was not recorded, so it must not be applied: a restart or a
-		// reader would otherwise disagree with what runs.
-		entry.job.Payload, entry.job.Lane, entry.job.EstimatedSeconds, entry.job.Message = previous.Payload, previous.Lane, previous.EstimatedSeconds, previous.Message
-		log.Printf("jobs: reroute of %s not recorded: %v", job.ID, err)
 	}
 }
 
-// applyAdmissionMove re-queues a job whose admission was cancelled for a
-// re-route, on its new payload and lane, after its leases were released. It
-// reports false (leaving the job unchanged) when the move cannot be recorded or
-// the job was cancelled meanwhile.
-func (m *Manager) applyAdmissionMove(entry *jobEntry) bool {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	entry.mu.Lock()
-	defer entry.mu.Unlock()
-	return m.applyMoveLocked(entry)
+// A move carries the same receipt whether it was offered in the queue or
+// claimed during admission. A failed write restores the entire prior job.
+func (move Reroute) apply(j Job) Job {
+	j.Payload, j.Lane, j.EstimatedSeconds, j.Message = move.Payload, normalizeLane(move.Lane), move.EstimatedSeconds, move.Message
+	j.Meta = mergeMeta(j.Meta, move.Meta)
+	return j
 }
 
-// applyMoveLocked is applyAdmissionMove for a caller holding m.mu and entry.mu.
-func (m *Manager) applyMoveLocked(entry *jobEntry) bool {
-	move := entry.move
-	entry.move = nil
-	if move == nil || !m.started || m.baseCtx.Err() != nil || (entry.job.State != StateAdmitting && entry.job.State != StateRunning) {
-		return false
-	}
-	previous := entry.job
-	entry.job.Payload, entry.job.Lane, entry.job.EstimatedSeconds = move.Payload, normalizeLane(move.Lane), move.EstimatedSeconds
-	if len(move.Meta) > 0 {
-		merged := make(map[string]string, len(previous.Meta)+len(move.Meta))
-		for k, v := range previous.Meta {
-			merged[k] = v
-		}
-		for k, v := range move.Meta {
-			merged[k] = v
-		}
-		entry.job.Meta = merged
-	}
-	entry.job.StartedAt, entry.job.Progress = nil, 0
-	if err := entry.job.transition(StateQueued, m.clock.Now(), move.Message); err != nil {
-		entry.job = previous
-		return false
-	}
+func (m *Manager) replaceLocked(entry *jobEntry, next Job) error {
+	prior := entry.job
+	entry.job = next
 	if err := m.persistLocked(entry); err != nil {
-		entry.job = previous
-		log.Printf("jobs: reroute of %s not recorded: %v", entry.job.ID, err)
-		return false
+		entry.job = prior
+		return err
 	}
-	entry.cancel = nil
-	entry.retryAt = time.Time{}
-	entry.rerouteAt = m.clock.Now().Add(rerouteRecheck)
-	entry.capacityRefusals = 0
-	m.pending = append(m.pending, entry)
-	return true
+	return nil
 }
 
 func (m *Manager) runReroute(ctx context.Context, job Job) (move *Reroute, err error) {
@@ -277,60 +232,69 @@ func (m *Manager) runReroute(ctx context.Context, job Job) (move *Reroute, err e
 	return m.reroute(ctx, job)
 }
 
-func (m *Manager) dequeue() *jobEntry {
+// The caller holds m.mu. Shutdown refuses a fresh dispatch or retry,
+// while paused work may still be parked for a later process.
+func (m *Manager) dispatching() bool { return m.started && m.baseCtx.Err() == nil }
+
+func (m *Manager) dequeue() (*jobEntry, Lane) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if !m.started || m.baseCtx.Err() != nil || m.draining.Load() {
-		return nil
+	if !m.dispatching() || m.draining.Load() {
+		return nil, ""
 	}
 	now := m.clock.Now()
 	best, bestRank := -1, -1
-	for i := 0; i < len(m.pending); {
-		entry := m.pending[i]
+	var lane Lane
+	// Compact terminal entries during the same scan used for scheduling.
+	pending := m.pending[:0]
+	for _, entry := range m.pending {
 		entry.mu.Lock()
-		job, retryAt := entry.job, entry.retryAt
+		j, when := entry.job, entry.retryAt
 		entry.mu.Unlock()
-		if job.State.Terminal() {
-			m.pending = append(m.pending[:i], m.pending[i+1:]...)
+		if j.State.Terminal() {
 			continue
 		}
-		available := m.localActive < m.cpuN
-		if job.Lane == LaneNetwork {
-			available = m.networkActive < m.netN
+		rank := priorityRank(j.Priority) + int(now.Sub(j.CreatedAt)/priorityAge)
+		if rank > bestRank && m.available(j, when, now) {
+			best, bestRank, lane = len(pending), rank, j.Lane
 		}
-		rank := priorityRank(job.Priority) + int(now.Sub(job.CreatedAt)/priorityAge)
-		if available && !retryAt.After(now) && rank > bestRank {
-			best, bestRank = i, rank
-		}
-		i++
+		pending = append(pending, entry)
 	}
+	clear(m.pending[len(pending):])
+	m.pending = pending
 	if best < 0 {
-		return nil
+		return nil, ""
 	}
-	entry := m.pending[best]
-	m.pending = append(m.pending[:best], m.pending[best+1:]...)
-	entry.mu.Lock()
-	lane := entry.job.Lane
-	entry.slotNetwork = lane == LaneNetwork
-	entry.mu.Unlock()
+	entry := pending[best]
+	m.pending = slices.Delete(pending, best, best+1)
 	if lane == LaneNetwork {
 		m.networkActive++
 	} else {
 		m.localActive++
 	}
-	return entry
+	return entry, lane
+}
+
+func (m *Manager) available(job Job, retryAt, now time.Time) bool {
+	if scheduledLater(job, now) || retryAt.After(now) {
+		return false
+	}
+	if job.Lane == LaneNetwork {
+		return m.networkActive < m.netN
+	}
+	return m.localActive < m.cpuN
 }
 
 // finishedSlot returns a dispatch slot. A local job that reached a terminal
 // state has released its capacity leases, so queued local work is retried now
 // instead of after its capacity backoff. A requeued job freed nothing.
-func (m *Manager) finishedSlot(entry *jobEntry) {
+func (m *Manager) finishedSlot(entry *jobEntry, lane Lane) {
 	m.mu.Lock()
 	entry.mu.Lock()
 	// The slot is the ceiling this execution took, not the job's current lane:
 	// a re-route out of admission changes the lane while the slot is held. A
 	// moved job freed local capacity just as a finished one did.
-	network := entry.slotNetwork
+	network := lane == LaneNetwork
 	released := entry.job.State.Terminal() || (entry.job.State == StateQueued && entry.job.Lane == LaneNetwork && !network)
 	entry.mu.Unlock()
 	if network {
@@ -362,64 +326,98 @@ func capacityBackoff(refusals int) time.Duration {
 	return min(delay, maxAdmissionRetry)
 }
 
-func (m *Manager) requeue(entry *jobEntry, message string) bool {
-	return m.requeueJob(entry, message, StateAdmitting, nil)
-}
-
-// requeueAfterRun returns a job whose run lost capacity to the queue, once, after a
-// backoff. It reports false when the retry is spent, so the failure stands.
-func (m *Manager) requeueAfterRun(entry *jobEntry, runErr error) bool {
-	return m.requeueJob(entry, "retrying after the run lost capacity: "+firstLine(runErr.Error()), StateRunning, runErr)
-}
-
-// requeueJob uses admission backoff before inference and a bounded retry
-// after a run loses an existing capacity lease.
-func (m *Manager) requeueJob(entry *jobEntry, message string, from State, ran error) bool {
+// Decide once, after cleanup. A pause can arrive during a slow release.
+// Both locks stay held until the receipt and pending queue agree.
+func (m *Manager) requeue(entry *jobEntry, ref string, runErr error, canceled bool) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	entry.mu.Lock()
 	defer entry.mu.Unlock()
-	if !m.started || m.baseCtx.Err() != nil {
+	j := entry.job
+	if !j.State.CanTransition(StateQueued) {
 		return false
 	}
-	if entry.job.State != from || (ran != nil && capacityRetriesOf(entry.job.Meta) >= maxRunCapacityRetries) {
+	if entry.pause && entry.move == nil {
+		entry.pause = false
+		j.Message = queueMessage(j, m.clock.Now(), "paused for a restart; it resumes automatically afterwards")
+		return m.queueLocked(entry, j, 0, 0)
+	}
+	// A route refusal only permits replay before any output exists.
+	if ref != "" || !m.dispatching() {
 		return false
 	}
-	if entry.move != nil && m.applyMoveLocked(entry) {
-		// A re-route claimed the job while this refusal was being handled: it
-		// rejoins the queue on its new route instead of retrying locally.
+	if entry.move != nil {
+		move := entry.move
+		entry.move = nil
+		return m.moveLocked(entry, *move)
+	}
+	if canceled || runErr == nil {
+		return false
+	}
+	var back *RouteBackError
+	if errors.As(runErr, &back) {
+		return m.moveLocked(entry, back.Move)
+	}
+	return m.retryLocked(entry, runErr)
+}
+
+func (m *Manager) moveLocked(entry *jobEntry, move Reroute) bool {
+	if m.queueLocked(entry, move.apply(entry.job), 0, 0) {
+		entry.rerouteAt = m.clock.Now().Add(rerouteRecheck)
 		return true
 	}
-	previous := entry.job
-	if err := entry.job.transition(StateQueued, m.clock.Now(), message); err != nil {
+	// On a failed admission move, wait on the original, durable route.
+	if entry.job.State != StateAdmitting {
 		return false
 	}
-	if from == StateRunning {
-		entry.job.Progress, entry.job.StartedAt = 0, nil
+	return m.waitForCapacityLocked(entry, "re-route could not be recorded; waiting locally")
+}
+
+func (m *Manager) retryLocked(entry *jobEntry, err error) bool {
+	j := entry.job
+	if j.State == StateAdmitting && errors.Is(err, ErrCapacityBusy) || j.State == StateRunning && errors.Is(err, ErrPreparedAdmissionBusy) {
+		return m.waitForCapacityLocked(entry, err.Error())
 	}
-	if ran != nil {
-		meta := make(map[string]string, len(previous.Meta)+2)
-		for k, v := range previous.Meta {
-			meta[k] = v
-		}
-		meta[MetaCapacityRetries] = strconv.Itoa(capacityRetriesOf(previous.Meta) + 1)
-		meta[MetaCapacityRetryReason] = firstLine(ran.Error())
-		if errors.Is(ran, ErrRetryOnCPU) {
-			meta[MetaCapacityRetryDevice] = "cpu"
-		}
-		entry.job.Meta = meta
+	// A run that lost promised capacity gets one retry, distinct from
+	// waiting for admission before computation starts.
+	count := capacityRetriesOf(j.Meta)
+	if j.State != StateRunning || KindOf(err) != FailureCapacity || count >= maxRunCapacityRetries {
+		return false
 	}
-	if err := m.persistLocked(entry); err != nil {
-		entry.job = previous
+	reason := firstLine(err.Error())
+	j.Message = "retrying after the run lost capacity: " + reason
+	j.Meta = mergeMeta(j.Meta, map[string]string{MetaCapacityRetries: strconv.Itoa(count + 1), MetaCapacityRetryReason: reason})
+	if errors.Is(err, ErrRetryOnCPU) {
+		j.Meta[MetaCapacityRetryDevice] = "cpu"
+	}
+	return m.queueLocked(entry, j, runCapacityBackoff, entry.capacityRefusals)
+}
+
+func (m *Manager) waitForCapacityLocked(entry *jobEntry, message string) bool {
+	j := entry.job
+	j.Message = message
+	return m.queueLocked(entry, j, capacityBackoff(entry.capacityRefusals), entry.capacityRefusals+1)
+}
+
+// Caller holds m.mu and entry.mu. Reset execution state only for work
+// which has started or changed route. Admission backoff keeps progress.
+func (m *Manager) queueLocked(entry *jobEntry, j Job, delay time.Duration, refusals int) bool {
+	if j.State == StateRunning || delay == 0 {
+		j.Progress, j.StartedAt = 0, nil
+	}
+	if err := j.transition(StateQueued, m.clock.Now(), j.Message); err != nil {
+		return false
+	}
+	if err := m.replaceLocked(entry, j); err != nil {
+		slog.Warn("jobs: requeue not recorded", "job", j.ID, "error", err)
 		return false
 	}
 	entry.cancel = nil
-	if ran != nil {
-		entry.retryAt = m.clock.Now().Add(runCapacityBackoff)
-	} else {
-		entry.retryAt = m.clock.Now().Add(capacityBackoff(entry.capacityRefusals))
-		entry.capacityRefusals++
+	entry.retryAt = time.Time{}
+	if delay != 0 {
+		entry.retryAt = m.clock.Now().Add(delay)
 	}
+	entry.capacityRefusals = refusals
 	m.pending = append(m.pending, entry)
 	return true
 }
@@ -468,7 +466,7 @@ func (m *Manager) cancelPending() {
 			keep = append(keep, entry)
 			continue
 		}
-		_ = m.Cancel(id)
+		_ = m.Cancel(entry.routeValues, id)
 	}
 	if len(keep) > 0 {
 		m.mu.Lock()

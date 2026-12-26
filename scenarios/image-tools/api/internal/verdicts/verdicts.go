@@ -8,7 +8,7 @@
 //     comparisons established, each with a one-line reason and a pointer to the
 //     artifact that proves it (the seed is observed facts, not a model attribute);
 //   - live job history: recent terminal jobs per (model, operation) from the
-//     durable job_trace table;
+//     completed runs in model_evidence;
 //   - operator ratings: 1-5 scores the operator gave to job outputs.
 //
 // Derive is the single rule table that combines them. Adding a model needs no

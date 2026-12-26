@@ -26,6 +26,7 @@ type JobSource interface {
 
 // Deps wires the safety domain's runtime dependencies.
 type Deps struct {
+	Decisions *internalsafety.Decisions
 	// Policy is the RESOLVED Responsible-Use policy (preset + overrides).
 	Policy internalsafety.Policy
 	// Feedback persists the labelled refusal/flag corpus. Nil leaves the
@@ -170,19 +171,19 @@ func feedbackObservation(job internaljobs.Job, outputRef string) (internalsafety
 	}
 	score, _ := strconv.ParseFloat(strings.TrimSpace(meta[internaljobs.MetaNSFWScore]), 64)
 	observation := internalsafety.FeedbackObservation{
-		JobID:         job.ID,
-		OutputRef:     strings.TrimSpace(outputRef),
-		Operation:     job.Operation,
-		ModelID:       payloadModelID(job.Payload),
-		Action:        action,
-		ReasonCode:    strings.TrimSpace(meta[internaljobs.MetaSafetyReason]),
-		SafetyReview:  review,
-		Score:         score,
-		Evidence:      evidence,
-		ReviewedRefs:  splitRefList(meta[internaljobs.MetaSafetyReviewedRefs]),
-		RefusedRefs:   splitRefList(meta[internaljobs.MetaSafetyRefusedRefs]),
-		ShadowRefs:    splitRefList(meta[internaljobs.MetaSafetyShadowRefs]),
-		SensitiveRefs: splitRefList(meta[internaljobs.MetaSensitiveRefs]),
+		JobID:        job.ID,
+		OutputRef:    strings.TrimSpace(outputRef),
+		Operation:    job.Operation,
+		ModelID:      payloadModelID(job.Payload),
+		Action:       action,
+		ReasonCode:   strings.TrimSpace(meta[internaljobs.MetaSafetyReason]),
+		SafetyReview: review,
+		Score:        score,
+		Evidence:     evidence,
+		ReviewedRefs: splitRefList(meta[internaljobs.MetaSafetyReviewedRefs]),
+		RefusedRefs:  splitRefList(meta[internaljobs.MetaSafetyRefusedRefs]),
+		ShadowRefs:   splitRefList(meta[internaljobs.MetaSafetyShadowRefs]),
+		CoverRefs:    splitRefList(meta[internaljobs.MetaCoverRefs]),
 	}
 	return observation, nil
 }

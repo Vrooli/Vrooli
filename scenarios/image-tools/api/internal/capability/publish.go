@@ -17,8 +17,8 @@ const ScenarioSlug = "image-tools"
 // A family filter is applied when non-empty so a builder can ask for just the
 // generation operations without paging the whole catalog.
 func (r *Registry) Published(family string) []*commonv1.MediaOperation {
-	out := make([]*commonv1.MediaOperation, 0, len(r.manifests))
-	for _, m := range r.manifests {
+	out := make([]*commonv1.MediaOperation, 0, len(r.doc.Manifests))
+	for _, m := range r.doc.Manifests {
 		if family != "" && string(m.Family) != family {
 			continue
 		}
@@ -40,9 +40,7 @@ func (r *Registry) Published(family string) []*commonv1.MediaOperation {
 		for _, in := range m.IO.Inputs {
 			op.Inputs = append(op.Inputs, port(in))
 		}
-		if len(m.ParamsSchema) > 0 {
-			op.ParamsSchemaJson = string(m.ParamsSchema)
-		}
+		op.ParamsSchemaJson = string(m.SettingsSchema())
 		out = append(out, op)
 	}
 	return out

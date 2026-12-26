@@ -250,7 +250,7 @@ func hasProtection(c Candidate, reason string) bool {
 }
 
 func TestPlanAppliesEveryProtection(t *testing.T) {
-	h := newHarness(t, 5*gib, Config{AutoOffload: true, AutoAcquire: true})
+	h := newHarness(t, 5*gib, Config{SweepAbandoned: true, AutoAcquire: true})
 	old := 90 * 24 * time.Hour
 	h.install(governed("eligible", 100), 2*gib, old)
 	h.install(governed("kept", 100), 2*gib, old)
@@ -297,7 +297,7 @@ func TestPlanAppliesEveryProtection(t *testing.T) {
 }
 
 func TestPlanUsesInstallTimeAsLastUseFloor(t *testing.T) {
-	h := newHarness(t, 60*gib, Config{AutoOffload: true})
+	h := newHarness(t, 60*gib, Config{SweepAbandoned: true})
 	h.install(governed("never-used", 10), 3*gib, 10*24*time.Hour)
 	h.install(governed("used-recently", 10), 3*gib, 40*24*time.Hour)
 	h.install(governed("reinstalled", 10), 3*gib, 2*24*time.Hour)
@@ -323,7 +323,7 @@ func TestPlanUsesInstallTimeAsLastUseFloor(t *testing.T) {
 }
 
 func TestOffloadApplyRemovesAndWritesReceipts(t *testing.T) {
-	h := newHarness(t, 5*gib, Config{AutoOffload: true})
+	h := newHarness(t, 5*gib, Config{SweepAbandoned: true})
 	h.install(governed("a", 10), 10*gib, 30*24*time.Hour)
 	h.install(governed("busy", 10), 10*gib, 60*24*time.Hour)
 	h.installer.removeErr["busy"] = fmt.Errorf("models: %w", models.ErrModelInUse)
@@ -359,7 +359,7 @@ func TestOffloadApplyRemovesAndWritesReceipts(t *testing.T) {
 }
 
 func TestOffloadReChecksKeepPinBeforeRemoval(t *testing.T) {
-	h := newHarness(t, 5*gib, Config{AutoOffload: true})
+	h := newHarness(t, 5*gib, Config{SweepAbandoned: true})
 	h.install(governed("a", 10), 10*gib, 30*24*time.Hour)
 	report, err := h.svc.Plan(context.Background(), "test", 0, nil)
 	if err != nil || !findCandidate(t, report, "a").Selected {
@@ -382,7 +382,7 @@ func TestSetKeepRejectsUnknownModel(t *testing.T) {
 }
 
 func TestEnsureInstalledAcquiresGovernedModel(t *testing.T) {
-	h := newHarness(t, 200*gib, Config{AutoAcquire: true, AutoOffload: true})
+	h := newHarness(t, 200*gib, Config{AutoAcquire: true, SweepAbandoned: true})
 	h.seed["dncnn"] = governed("dncnn", 5)
 	var messages []string
 	err := h.svc.EnsureInstalled(context.Background(), "dncnn", "job-1", func(_ int, m string) { messages = append(messages, m) })
@@ -404,7 +404,7 @@ func TestEnsureInstalledAcquiresGovernedModel(t *testing.T) {
 func TestEnsureInstalledWaitsWhenOtherReservationsHoldTheDisk(t *testing.T) {
 	// Raw headroom is ample, but another job's reservation makes shared disk
 	// admission refuse the peak: the job must requeue, not fail.
-	h := newHarness(t, 200*gib, Config{AutoAcquire: true, AutoOffload: true})
+	h := newHarness(t, 200*gib, Config{AutoAcquire: true, SweepAbandoned: true})
 	h.seed["smolvlm"] = governed("smolvlm", 400)
 	h.installer.installFn = func(string) error {
 		return fmt.Errorf("models: reserve complete install disk peak: %w: 164 GB reserved", sharedcapacity.ErrDiskAdmissionDenied)
@@ -467,8 +467,8 @@ func TestEnsureInstalledRefusesIneligibleSources(t *testing.T) {
 	}
 }
 
-func TestEnsureInstalledOffloadsIdleWeightsFirst(t *testing.T) {
-	h := newHarness(t, 22*gib, Config{AutoAcquire: true, AutoOffload: true})
+func TestAcquireDoesNotRemoveEvenAnIdleModel(t *testing.T) {
+	h := newHarness(t, 22*gib, Config{AutoAcquire: true, SweepAbandoned: true})
 	h.install(governed("idle-big", 10), 8*gib, 20*24*time.Hour)
 	h.install(governed("kept-big", 10), 8*gib, 90*24*time.Hour)
 	if err := h.svc.SetKeep(context.Background(), "kept-big", true, ""); err != nil {
@@ -479,24 +479,24 @@ func TestEnsureInstalledOffloadsIdleWeightsFirst(t *testing.T) {
 	if err := h.svc.EnsureInstalled(context.Background(), "new", "job", nil); err != nil {
 		t.Fatal(err)
 	}
-	if len(h.installer.removed) != 1 || h.installer.removed[0] != "idle-big" {
-		t.Fatalf("removed %v, want only idle-big", h.installer.removed)
+	if len(h.installer.removed) != 0 || !h.installer.Installed(context.Background(), "idle-big") {
+		t.Fatalf("an install removed another model: %v", h.installer.removed)
 	}
-	receipts, _ := h.svc.Receipts(context.Background(), 5)
-	if len(receipts) != 1 || receipts[0].Trigger != TriggerAcquire+":new" {
-		t.Fatalf("receipts=%+v", receipts)
+	receipts, err := h.svc.Receipts(context.Background(), 5)
+	if err != nil || len(receipts) != 0 {
+		t.Fatalf("unexpected automatic removal receipts %v: %v", receipts, err)
 	}
 }
 
 func TestEnsureInstalledFailsActionablyWhenStillShort(t *testing.T) {
-	h := newHarness(t, 2*gib, Config{AutoAcquire: true, AutoOffload: true})
+	h := newHarness(t, 2*gib, Config{AutoAcquire: true, SweepAbandoned: true})
 	h.install(governed("fresh", 10), 3*gib, 5*time.Minute)
 	h.seed["huge"] = governed("huge", 10*1024)
 	err := h.svc.EnsureInstalled(context.Background(), "huge", "job", nil)
 	if !errors.Is(err, ErrAcquireInsufficientDisk) {
 		t.Fatalf("err=%v, want ErrAcquireInsufficientDisk", err)
 	}
-	for _, hint := range []string{"floor", "models unkeep", "models storage"} {
+	for _, hint := range []string{"floor", "models offload", "models storage"} {
 		if !strings.Contains(err.Error(), hint) {
 			t.Errorf("error %q lacks hint %q", err, hint)
 		}
@@ -507,7 +507,7 @@ func TestEnsureInstalledFailsActionablyWhenStillShort(t *testing.T) {
 }
 
 func TestEnsureInstalledSingleFlightsConcurrentJobs(t *testing.T) {
-	h := newHarness(t, 200*gib, Config{AutoAcquire: true, AutoOffload: true})
+	h := newHarness(t, 200*gib, Config{AutoAcquire: true, SweepAbandoned: true})
 	h.seed["m"] = governed("m", 5)
 	h.installer.block = make(chan struct{})
 	var wg sync.WaitGroup
@@ -534,12 +534,12 @@ func TestEnsureInstalledSingleFlightsConcurrentJobs(t *testing.T) {
 }
 
 func TestConfigFromEnv(t *testing.T) {
-	env := map[string]string{EnvAutoOffload: "off", EnvReserve: "8GiB", EnvAmple: "64GiB", EnvMinIdle: "6h", EnvInterval: "5m"}
+	env := map[string]string{EnvSweepAbandoned: "off", EnvReserve: "8GiB", EnvAmple: "64GiB", EnvMinIdle: "6h", EnvInterval: "5m"}
 	cfg, err := ConfigFromEnv(func(k string) string { return env[k] })
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !cfg.AutoAcquire || cfg.AutoOffload || cfg.Policy.ReserveBytes != 8*gib || cfg.Policy.AmpleBytes != 64*gib ||
+	if !cfg.AutoAcquire || cfg.SweepAbandoned || cfg.Policy.ReserveBytes != 8*gib || cfg.Policy.AmpleBytes != 64*gib ||
 		cfg.Policy.MinIdle != 6*time.Hour || cfg.Interval != 5*time.Minute || cfg.Policy.FloorBytes != 0 {
 		t.Fatalf("cfg=%+v", cfg)
 	}
@@ -579,7 +579,7 @@ func ptr(m models.Model) *models.Model { return &m }
 func TestEnsureInstalledRevalidatesPendingSmokeWithoutDiskHeadroom(t *testing.T) {
 	// Headroom is far below a full acquisition peak: revalidating weights on
 	// disk must neither need it nor offload anything.
-	h := newHarness(t, gib/2, Config{AutoAcquire: true, AutoOffload: true})
+	h := newHarness(t, gib/2, Config{AutoAcquire: true, SweepAbandoned: true})
 	manual := governed("ip2p", 7000)
 	manual.Source.Manual, manual.Source.DocsURL = true, "https://example.invalid/docs"
 	h.seed["ip2p"] = manual // source gates do not apply to weights on disk

@@ -1,4 +1,4 @@
-import { proxyToApi, startScenarioServer } from '@vrooli/api-base/server'
+import { startScenarioServer } from '@vrooli/api-base/server'
 
 // Both ports come from the scenario lifecycle. createScenarioServer already
 // rejects either one when it is missing or unparseable, so these guards change
@@ -19,23 +19,14 @@ if (!apiPort) {
   )
 }
 
-const connectRpcPath = /^\/vrooli\.image_tools\.v1\./
+// The home UI is itself an API relay. Only shared deployments may expose it
+// on the network. Phones reach the home UI through the protected tunnel.
+const shared = ['local_multi_user', 'remote_vrooli'].includes(process.env.VROOLI_AUTH_MODE?.trim().toLowerCase())
 
 startScenarioServer({
   uiPort,
+  listenHost: shared ? '0.0.0.0' : '127.0.0.1',
   apiPort,
   distDir: './dist',
   serviceName: 'image-tools',
-  setupRoutes(app) {
-    app.use((req, res, next) => {
-      if (!connectRpcPath.test(req.path)) {
-        next()
-        return
-      }
-
-      proxyToApi(req, res, req.originalUrl || req.url, {
-        apiPort,
-      }).catch(next)
-    })
-  },
 })

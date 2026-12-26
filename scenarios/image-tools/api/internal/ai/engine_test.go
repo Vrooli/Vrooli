@@ -717,7 +717,7 @@ func TestPlan_SuccessUsesDefaultOverrideWarningsAndETA(t *testing.T) {
 	if err != nil {
 		t.Fatalf("plan: %v", err)
 	}
-	if plan.ModelID != def.ID || plan.Tier != backends.TierLocalCPU.String() || plan.EstimatedSeconds != 2 {
+	if plan.ModelID != def.ID || plan.Tier != backends.TierLocalCPU.String() || plan.EstimatedSeconds != 0 {
 		t.Fatalf("plan = %+v", plan)
 	}
 	if plan.Provider != fp.Name() {
@@ -886,9 +886,12 @@ func TestMaterializeAdapterImages(t *testing.T) {
 		{ID: "lcm", Kind: adapters.KindLoRA}, // no image — untouched
 		{ID: "cn", Kind: adapters.KindControlNet, ConditioningImageKey: "blob/cond.png"},
 	}
-	out, err := eng.materializeAdapterImages(ctx, dir, in)
+	materialize := func(stack []adapters.ResolvedAdapter) ([]adapters.ResolvedAdapter, error) {
+		return eng.materializeConditioningImages(ctx, dir, "test", &Payload{Adapters: stack}, "", func(int, string) {})
+	}
+	out, err := materialize(in)
 	if err != nil {
-		t.Fatalf("materializeAdapterImages: %v", err)
+		t.Fatalf("materialize conditioning images: %v", err)
 	}
 	if out[0].ConditioningImageKey != "" {
 		t.Fatalf("lora image key should stay empty, got %q", out[0].ConditioningImageKey)
@@ -900,7 +903,7 @@ func TestMaterializeAdapterImages(t *testing.T) {
 		t.Fatalf("materialized file mismatch: data=%q err=%v", data, rerr)
 	}
 	// A missing blob fails closed.
-	if _, err := eng.materializeAdapterImages(ctx, dir, []adapters.ResolvedAdapter{{ID: "x", Kind: adapters.KindIPAdapter, ConditioningImageKey: "blob/missing.png"}}); err == nil {
+	if _, err := materialize([]adapters.ResolvedAdapter{{ID: "x", Kind: adapters.KindIPAdapter, ConditioningImageKey: "blob/missing.png"}}); err == nil {
 		t.Fatal("expected error for a missing conditioning blob")
 	}
 }
@@ -912,13 +915,5 @@ func TestEngineHelpers(t *testing.T) {
 	if LaneForTier("byok-cloud") != internaljobs.LaneNetwork {
 		t.Fatalf("byok-cloud tier should use the network lane")
 	}
-	if estimateSeconds("naturalize", false) != 2 {
-		t.Fatal("naturalize should keep deterministic short ETA")
-	}
-	if got := estimateSeconds("upscale", false); got != 90 {
-		t.Fatalf("CPU enhancement ETA = %d, want 90", got)
-	}
-	if got := estimateSeconds("text_to_image", true); got != 30 {
-		t.Fatalf("GPU generation ETA = %d, want 30", got)
-	}
+
 }

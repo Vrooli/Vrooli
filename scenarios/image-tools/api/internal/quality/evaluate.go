@@ -1,6 +1,8 @@
 package quality
 
 import (
+	"image-tools/internal/opid"
+
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -82,7 +84,7 @@ func Validate(m *qualityv1.EvaluationManifest) error {
 			if m.Judge == "disabled" {
 				return fmt.Errorf("case %s: image output without a pixel reference requires a judge", c.Id)
 			}
-			if m.Operation != "text_to_image" && c.Input == "" {
+			if m.Operation != opid.TextToImage && c.Input == "" {
 				return fmt.Errorf("case %s: source image is required when scoring %s without a pixel reference", c.Id, m.Operation)
 			}
 		}
@@ -191,7 +193,7 @@ func (e *Evaluator) Evaluate(ctx context.Context, m *qualityv1.EvaluationManifes
 			if m.Profile == "text" || m.Profile == "json" {
 				s.Metrics, err = textMetrics(m.Profile, c.ReferenceText, c.OutputText)
 			} else if len(ref) == 0 {
-				if m.Operation == "text_to_image" {
+				if m.Operation == opid.TextToImage {
 					s.Warnings = append(s.Warnings, "reference-image metrics omitted: text-to-image has no canonical pixel reference")
 				} else {
 					s.Warnings = append(s.Warnings, "reference-image metrics omitted: no canonical pixel reference; the judge uses the supplied source image and instruction")

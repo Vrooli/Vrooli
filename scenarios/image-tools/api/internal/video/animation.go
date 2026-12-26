@@ -6,9 +6,11 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+
+	"image-tools/internal/opid"
 )
 
-const AnimationOperation = "video_export_animation"
+const AnimationOperation = opid.VideoExportAnimation
 
 type Animation struct {
 	Format  string `json:"format"`
@@ -34,8 +36,7 @@ func (a Animation) Validate() error {
 	if a.Format != "gif" && a.Format != "apng" {
 		return errors.New("animation format must be gif or apng")
 	}
-	if a.StartMS < 0 || a.EndMS < 0 || a.StartMS >= maxDurationMS ||
-		a.EndMS > maxDurationMS || a.EndMS != 0 && a.EndMS <= a.StartMS {
+	if !validInterval(a.StartMS, a.EndMS, maxDurationMS) {
 		return errors.New("select a positive animation segment within the first two minutes")
 	}
 	width, height, fps := a.layout()
@@ -55,7 +56,7 @@ func (t Tools) ExportAnimation(ctx context.Context, input, output string, reques
 	}
 	duration := end - request.StartMS
 	width, height, fps := request.layout()
-	if end > source.DurationMS || end > maxDurationMS || duration < 250 || duration > 8_000 ||
+	if end > min(source.DurationMS, maxDurationMS) || duration < 250 || duration > 8_000 ||
 		(duration*int64(fps)+999)/1000 > 96 {
 		return Info{}, errors.New("animation requires a source segment from 250 ms to 8 seconds and at most 96 frames")
 	}
@@ -88,7 +89,7 @@ func (t Tools) ExportAnimation(ctx context.Context, input, output string, reques
 		return Info{}, err
 	}
 	expected := int((duration*int64(fps) + 500) / 1000)
-	if count < 2 || count > 96 || count < expected-1 || count > expected+1 {
+	if count < max(2, expected-1) || count > min(96, expected+1) {
 		return Info{}, errors.New("encoded animation does not match the selected segment and frame rate")
 	}
 	return Info{Width: width, Height: height, Frames: count, DurationMS: int64(count) * 1000 / int64(fps)}, nil

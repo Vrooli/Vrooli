@@ -2,12 +2,14 @@ import { createClient } from "@connectrpc/connect";
 import { create, fromJson, toJsonString, type MessageInitShape } from "@bufbuild/protobuf";
 import {
   AIService,
-  AIParamsSchema,
-  SubmitAIResponseSchema,
   type AIOperationInfo,
   type ListAIOperationsResponse,
-  type SubmitAIResponse,
 } from "@vrooli/proto-types/image-tools/v1/ai/ai_pb";
+import {
+  AIParamsSchema,
+  SubmitAIResponseSchema,
+  type SubmitAIResponse,
+} from "@vrooli/proto-types/image-tools/v1/shared/generation_pb";
 
 import {
   decodeApiError,
@@ -17,7 +19,6 @@ import {
   transport,
   uploadFile,
 } from "./client";
-import { markSensitive } from "../lib/sensitiveMedia";
 
 /**
  * Typed Connect client for AI discovery. Execution is the REST multipart submit
@@ -58,11 +59,17 @@ export interface SubmitAIResult {
 export async function submitAI(
   operation: string,
   params: AIParamsInput,
-  opts: { image?: File; mask?: File; reference?: File; operationId?: string; signal?: AbortSignal } = {},
+  opts: { image?: File; inputRef?: string; mask?: File; maskRef?: string; reference?: File; operationId?: string; signal?: AbortSignal } = {},
 ): Promise<SubmitAIResult> {
   const formData = new FormData();
+  if (opts.inputRef) {
+    formData.append("input_ref", opts.inputRef);
+  }
   if (opts.image) {
     formData.append("file", opts.image);
+  }
+  if (opts.maskRef) {
+    formData.append("mask_ref", opts.maskRef);
   }
   if (opts.mask) {
     formData.append("mask", opts.mask);
@@ -151,12 +158,12 @@ const imageSize = (url: string): Promise<{ width: number; height: number }> =>
   });
 
 /**
- * Fetch an AI op's result image by its job `result_ref`. `sensitive` is the job's
- * sensitive flag for this ref. Returns an object URL
+ * Decode a result. The caller reads the cover duty from the release receipt.
+ * Return an object URL
  * for the canvas, the natural dimensions (so upscale can show the new size),
  * and the bytes as a File so the result composes as the next history step.
  */
-export async function fetchAIResult(resultRef: string, sensitive = false): Promise<AIImageResult> {
+export async function fetchAIResult(resultRef: string): Promise<AIImageResult> {
   const blob = await fetchBlob(resultRef);
   const url = URL.createObjectURL(blob);
   const { width, height } = await imageSize(url);
@@ -164,11 +171,6 @@ export async function fetchAIResult(resultRef: string, sensitive = false): Promi
   const outputFile = new File([blob], `enhanced.${format || "png"}`, {
     type: blob.type || "image/png",
   });
-  if (sensitive) {
-    // The server flagged this output: the canvas, history and every file derived
-    // from it show blurred until revealed (features/sensitive).
-    markSensitive({ url, file: outputFile });
-  }
   return { url, width, height, format, outputFile };
 }
 

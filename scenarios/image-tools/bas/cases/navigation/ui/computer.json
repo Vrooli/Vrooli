@@ -1,0 +1,49 @@
+{
+  "metadata": {
+    "name": "computer",
+    "description": "Read local capacity and model controls on a phone viewport.",
+    "requirement": "IMG-P0-007",
+    "version": "1",
+    "execution_mode": "observer",
+    "labels": {
+      "reset": "none"
+    }
+  },
+  "settings": {
+    "viewport_width": 390,
+    "viewport_height": 790
+  },
+  "nodes": [
+    {
+      "id": "navigate-computer",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "@scenario/self",
+          "scenario_path": "/computer",
+          "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE",
+          "timeout_ms": 30000
+        },
+        "metadata": {
+          "label": "Read local capacity and model controls"
+        }
+      }
+    },
+    {
+      "id": "assert-computer",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/surface.computer",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 15000,
+          "failure_message": "The computer screen did not open."
+        },
+        "metadata": {
+          "label": "Check the main control or content is visible"
+        }
+      }
+    }
+  ]
+}

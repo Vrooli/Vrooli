@@ -16,10 +16,11 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/cli-core/cliapp"
-	"google.golang.org/protobuf/types/known/timestamppb"
-
 	safetyv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/safety"
 	safetyconnect "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/safety/safety_v1connect"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	"image-tools/cli/internal/rpc"
 )
 
 // GroupName is the manifest group name this package owns.
@@ -35,11 +36,11 @@ func newHandlers(core *cliapp.ScenarioApp) *handlers { return &handlers{core: co
 func (h *handlers) policy(ctx cliapp.RunContext) error {
 	httpClient, baseURL := cliapp.NewConnectHTTPClient(h.core)
 	client := safetyconnect.NewSafetyServiceClient(httpClient, baseURL)
-	resp, err := client.GetPolicy(context.Background(), connect.NewRequest(&safetyv1.GetPolicyRequest{}))
+	resp, err := rpc.Call("get policy", client.GetPolicy, &safetyv1.GetPolicyRequest{})
 	if err != nil {
-		return cliapp.WrapAPIError("get policy", err, nil)
+		return err
 	}
-	p := resp.Msg
+	p := resp
 	results := []string{
 		fmt.Sprintf("tier:               %s", tierLabel(p.GetTier())),
 		fmt.Sprintf("require consent:    %t", p.GetRequireConsent()),
@@ -90,17 +91,17 @@ func (h *handlers) feedback(ctx cliapp.RunContext) error {
 		return err
 	}
 	jobID := strings.TrimSpace(ctx.Positional("job_id"))
-	resp, err := client.RecordSafetyFeedback(context.Background(), connect.NewRequest(&safetyv1.RecordSafetyFeedbackRequest{
+	resp, err := rpc.Call(fmt.Sprintf("record safety feedback for job %q", jobID), client.RecordSafetyFeedback, &safetyv1.RecordSafetyFeedbackRequest{
 		JobId:     jobID,
 		OutputRef: strings.TrimSpace(ctx.Flag("ref")),
 		Label:     label,
 		Note:      ctx.Flag("note"),
 		Actor:     actorName(ctx.Flag("actor")),
-	}))
+	})
 	if err != nil {
-		return cliapp.WrapAPIError(fmt.Sprintf("record safety feedback for job %q", jobID), err, nil)
+		return err
 	}
-	item := resp.Msg
+	item := resp
 	return cliapp.RenderProtoMutation(ctx, item, cliapp.MutationReport{
 		Result: []string{fmt.Sprintf("Recorded %s feedback for job %s.", labelName(item.GetLabel()), jobID)},
 		Changes: []string{
@@ -118,17 +119,17 @@ func (h *handlers) unmark(ctx cliapp.RunContext) error {
 	httpClient, baseURL := cliapp.NewConnectHTTPClient(h.core)
 	client := safetyconnect.NewSafetyServiceClient(httpClient, baseURL)
 	jobID := strings.TrimSpace(ctx.Positional("job_id"))
-	resp, err := client.ClearSafetyFeedback(context.Background(), connect.NewRequest(&safetyv1.ClearSafetyFeedbackRequest{
+	resp, err := rpc.Call(fmt.Sprintf("remove safety feedback for job %q", jobID), client.ClearSafetyFeedback, &safetyv1.ClearSafetyFeedbackRequest{
 		JobId: jobID, OutputRef: strings.TrimSpace(ctx.Flag("ref")),
-	}))
+	})
 	if err != nil {
-		return cliapp.WrapAPIError(fmt.Sprintf("remove safety feedback for job %q", jobID), err, nil)
+		return err
 	}
 	result := fmt.Sprintf("No judgement existed for job %s.", jobID)
-	if resp.Msg.GetCleared() {
+	if resp.GetCleared() {
 		result = fmt.Sprintf("Removed the judgement for job %s.", jobID)
 	}
-	return cliapp.RenderProtoMutation(ctx, resp.Msg, cliapp.MutationReport{Result: []string{result}})
+	return cliapp.RenderProtoMutation(ctx, resp, cliapp.MutationReport{Result: []string{result}})
 }
 
 // feedbackList mirrors SafetyService.ListSafetyFeedback.
@@ -161,16 +162,16 @@ func (h *handlers) feedbackList(ctx cliapp.RunContext) error {
 		}
 		request.Offset = int32(offset) // #nosec G109 -- bounds checked above.
 	}
-	resp, err := client.ListSafetyFeedback(context.Background(), connect.NewRequest(request))
+	resp, err := rpc.Call("list safety feedback", client.ListSafetyFeedback, request)
 	if err != nil {
-		return cliapp.WrapAPIError("list safety feedback", err, nil)
+		return err
 	}
-	results := make([]string, 0, len(resp.Msg.GetCases()))
-	for _, item := range resp.Msg.GetCases() {
+	results := make([]string, 0, len(resp.GetCases()))
+	for _, item := range resp.GetCases() {
 		results = append(results, formatFeedbackCase(item))
 	}
-	return cliapp.RenderProtoList(ctx, resp.Msg, cliapp.ListReport{
-		Summary:        []string{fmt.Sprintf("Found %d case(s) of %d.", len(resp.Msg.GetCases()), resp.Msg.GetTotal())},
+	return cliapp.RenderProtoList(ctx, resp, cliapp.ListReport{
+		Summary:        []string{fmt.Sprintf("Found %d case(s) of %d.", len(resp.GetCases()), resp.GetTotal())},
 		ResultsHeading: "Labelled reviewer verdicts",
 		Results:        results,
 		RetrievalHints: []string{
@@ -188,11 +189,11 @@ func (h *handlers) feedbackStats(ctx cliapp.RunContext) error {
 	if err != nil {
 		return err
 	}
-	resp, err := client.GetSafetyFeedbackStats(context.Background(), connect.NewRequest(&safetyv1.GetSafetyFeedbackStatsRequest{Since: since}))
+	resp, err := rpc.Call("get safety feedback stats", client.GetSafetyFeedbackStats, &safetyv1.GetSafetyFeedbackStatsRequest{Since: since})
 	if err != nil {
-		return cliapp.WrapAPIError("get safety feedback stats", err, nil)
+		return err
 	}
-	stats := resp.Msg
+	stats := resp
 	results := []string{
 		fmt.Sprintf("total: %d · false positives: %d · confirmed: %d · uncertain: %d", stats.GetTotal(), stats.GetFalsePositives(), stats.GetConfirmed(), stats.GetUncertain()),
 		fmt.Sprintf("false-positive rate: %s (%d decisive)", percent(stats.GetFalsePositiveRate()), stats.GetFalsePositives()+stats.GetConfirmed()),
@@ -289,18 +290,18 @@ func (h *handlers) corpus(ctx cliapp.RunContext) error {
 		return err
 	}
 	request.Limit = int32(limit)
-	resp, err := client.ExportSafetyCorpus(context.Background(), connect.NewRequest(request))
+	resp, err := rpc.Call("export safety corpus", client.ExportSafetyCorpus, request)
 	if err != nil {
-		return cliapp.WrapAPIError("export safety corpus", err, nil)
-	}
-	if out := strings.TrimSpace(ctx.Flag("out")); out != "" {
-		if err := os.WriteFile(out, []byte(resp.Msg.GetJsonl()), 0o644); err != nil {
-			return fmt.Errorf("write corpus %q: %w", out, err)
-		}
-		_, err := fmt.Fprintf(ctx.Stdout(), "Exported %d case(s) to %s.\n", resp.Msg.GetCases(), out)
 		return err
 	}
-	_, err = fmt.Fprint(ctx.Stdout(), resp.Msg.GetJsonl())
+	if out := strings.TrimSpace(ctx.Flag("out")); out != "" {
+		if err := os.WriteFile(out, []byte(resp.GetJsonl()), 0o644); err != nil {
+			return fmt.Errorf("write corpus %q: %w", out, err)
+		}
+		_, err := fmt.Fprintf(ctx.Stdout(), "Exported %d case(s) to %s.\n", resp.GetCases(), out)
+		return err
+	}
+	_, err = fmt.Fprint(ctx.Stdout(), resp.GetJsonl())
 	return err
 }
 

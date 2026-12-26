@@ -1,39 +1,19 @@
-/**
- * Client-persisted display & accessibility preferences.
- *
- * These are UI-only prefs — they take effect entirely in the browser and never
- * touch the backend. Each is persisted to `localStorage` and applied to the
- * `<html>` element via an effect (mirroring `theme/ThemeProvider`), so the
- * whole app honors them and the choice survives a reload.
- *
- *   - fontScale     → `data-font-scale` on <html> (CSS scales the root font).
- *   - reducedMotion → `data-reduced-motion` on <html> (overrides the OS
- *                     `prefers-reduced-motion` gate the design already honors).
- *   - textDirection → `dir` on <html> ("auto" follows the active locale).
- *   - handedness    → `data-handedness` on <html> (mobile primary-action side).
- *   - sensitiveImages → read by `SensitiveImage` ("blur" by default, or "show"):
- *                     whether images the server flagged sensitive are blurred
- *                     behind a tap-to-reveal. No `<html>` attribute: the
- *                     component reads it from context.
- *
- * The store is a tiny `useState` + `localStorage` adapter exposed through a
- * context provider so a single effect owns the document writes and tests can
- * assert persist + apply in isolation.
- */
+// Preferences stay on this device. SettingsProvider applies text size,
+// motion, direction and handedness to the page. Storage warnings are read
+// by the model, computer and activity screens.
 import { getCurrentLocale, getLocaleConfig, i18n } from "../../i18n";
 
 export type FontScale = "small" | "default" | "large" | "xlarge";
 export type ReducedMotion = "system" | "always" | "never";
 export type TextDirection = "auto" | "ltr" | "rtl";
 export type Handedness = "left" | "right";
-export type SensitiveImages = "blur" | "show";
 
 export interface SettingsState {
   fontScale: FontScale;
   reducedMotion: ReducedMotion;
   textDirection: TextDirection;
   handedness: Handedness;
-  sensitiveImages: SensitiveImages;
+  storageWarnings: boolean;
 }
 
 export const DEFAULT_SETTINGS: SettingsState = {
@@ -41,14 +21,13 @@ export const DEFAULT_SETTINGS: SettingsState = {
   reducedMotion: "system",
   textDirection: "auto",
   handedness: "right",
-  sensitiveImages: "blur",
+  storageWarnings: true,
 };
 
 export const FONT_SCALES: readonly FontScale[] = ["small", "default", "large", "xlarge"];
 export const REDUCED_MOTION_CHOICES: readonly ReducedMotion[] = ["system", "always", "never"];
 export const TEXT_DIRECTION_CHOICES: readonly TextDirection[] = ["auto", "ltr", "rtl"];
 export const HANDEDNESS_CHOICES: readonly Handedness[] = ["left", "right"];
-export const SENSITIVE_IMAGES_CHOICES: readonly SensitiveImages[] = ["blur", "show"];
 
 export const SETTINGS_STORAGE_KEY = "vrooli.display-settings";
 
@@ -90,7 +69,8 @@ export function readStoredSettings(): SettingsState {
     reducedMotion: choose("reducedMotion", REDUCED_MOTION_CHOICES, DEFAULT_SETTINGS.reducedMotion),
     textDirection: choose("textDirection", TEXT_DIRECTION_CHOICES, DEFAULT_SETTINGS.textDirection),
     handedness: choose("handedness", HANDEDNESS_CHOICES, DEFAULT_SETTINGS.handedness),
-    sensitiveImages: choose("sensitiveImages", SENSITIVE_IMAGES_CHOICES, DEFAULT_SETTINGS.sensitiveImages),
+    storageWarnings:
+      typeof parsed.storageWarnings === "boolean" ? parsed.storageWarnings : DEFAULT_SETTINGS.storageWarnings,
   };
 }
 

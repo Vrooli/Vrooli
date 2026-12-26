@@ -5,6 +5,7 @@
 -- `/api/v1/blobs/` route refuses to serve. Forward-only declarative.
 CREATE TABLE IF NOT EXISTS safety_quarantine (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    owner_key     TEXT NOT NULL DEFAULT 'personal-local-owner',
     storage_key   TEXT    NOT NULL UNIQUE,
     job_id        TEXT    NOT NULL,
     original_ref  TEXT    NOT NULL,

@@ -10,13 +10,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image"
 	"image/png"
 	"io"
 	"os"
-	corestorage "github.com/vrooli/api-core/storage"
+
+	"image-tools/internal/opid"
 )
 
-const AssembleOperation = "video_assemble"
+const AssembleOperation = opid.VideoAssemble
 
 type Sequence struct {
 	archive            *os.File
@@ -39,6 +41,68 @@ func OpenSequence(path string) (_ *Sequence, err error) {
 			_ = archive.Close()
 		}
 	}()
+
+	entries, err := sequenceEntries(archive)
+	if err != nil {
+		return nil, err
+	}
+	data, err := readSequenceMember(entries["manifest.json"], 512<<10)
+	if err != nil {
+		return nil, fmt.Errorf("parallax manifest: %w", err)
+	}
+	var manifest sequenceManifest
+	if err := json.Unmarshal(data, &manifest); err != nil {
+		return nil, fmt.Errorf("parallax manifest: %w", err)
+	}
+	if manifest.Profile != "image-tools-layered-parallax-v1" ||
+		!validFrameGeometry(manifest.Width, manifest.Height) ||
+		((manifest.Width+1)&^1)*((manifest.Height+1)&^1) > maxPixels ||
+		(manifest.FPS != 24 && manifest.FPS != 30) || len(manifest.Frames) != len(entries)-1 {
+		return nil, errors.New("parallax manifest has an unsupported profile, geometry, rate or frame count")
+	}
+	sequence := &Sequence{archive: archive, width: manifest.Width, height: manifest.Height, fps: manifest.FPS}
+	if err := sequence.load(entries, manifest); err != nil {
+		return nil, err
+	}
+	return sequence, nil
+}
+
+type sequenceManifest struct {
+	Profile string `json:"profile"`
+	Width   int    `json:"width"`
+	Height  int    `json:"height"`
+	FPS     int    `json:"fps"`
+	Frames  []struct {
+		Name   string `json:"name"`
+		SHA256 string `json:"sha256"`
+	} `json:"frames"`
+}
+
+func (s *Sequence) load(entries map[string]*zip.File, manifest sequenceManifest) error {
+	var total uint64
+	for i, entry := range manifest.Frames {
+		name := fmt.Sprintf("frames/%06d.png", i)
+		file := entries[name]
+		if entry.Name != name || file == nil || file.UncompressedSize64 == 0 || file.UncompressedSize64 > maxFrameBytes {
+			return fmt.Errorf("invalid parallax frame %d", i)
+		}
+		total += file.UncompressedSize64
+		if total > MaxInputBytes {
+			return errors.New("parallax sequence exceeds aggregate frame byte limit")
+		}
+		frame := sequenceFrame{file: file}
+		if len(entry.SHA256) != 2*sha256.Size {
+			return fmt.Errorf("invalid parallax frame %d checksum", i)
+		}
+		if _, err := hex.Decode(frame.sum[:], []byte(entry.SHA256)); err != nil {
+			return fmt.Errorf("invalid parallax frame %d checksum: %w", i, err)
+		}
+		s.frames = append(s.frames, frame)
+	}
+	return nil
+}
+
+func sequenceEntries(archive *os.File) (map[string]*zip.File, error) {
 	// The producer writes a plain ZIP without a comment. Bound its central
 	// directory before archive/zip allocates or parses any member headers.
 	stat, err := archive.Stat()
@@ -74,51 +138,7 @@ func OpenSequence(path string) (_ *Sequence, err error) {
 		}
 		entries[file.Name] = file
 	}
-	data, err := readSequenceMember(entries["manifest.json"], 512<<10)
-	if err != nil {
-		return nil, fmt.Errorf("parallax manifest: %w", err)
-	}
-	var manifest struct {
-		Profile string `json:"profile"`
-		Width   int    `json:"width"`
-		Height  int    `json:"height"`
-		FPS     int    `json:"fps"`
-		Frames  []struct {
-			Name   string `json:"name"`
-			SHA256 string `json:"sha256"`
-		} `json:"frames"`
-	}
-	if err := json.Unmarshal(data, &manifest); err != nil {
-		return nil, fmt.Errorf("parallax manifest: %w", err)
-	}
-	if manifest.Profile != "image-tools-layered-parallax-v1" ||
-		manifest.Width < 2 || manifest.Height < 2 || manifest.Width > maxDimension || manifest.Height > maxDimension ||
-		((manifest.Width+1)&^1)*((manifest.Height+1)&^1) > maxPixels ||
-		(manifest.FPS != 24 && manifest.FPS != 30) || len(manifest.Frames) != len(entries)-1 {
-		return nil, errors.New("parallax manifest has an unsupported profile, geometry, rate or frame count")
-	}
-	sequence := &Sequence{archive: archive, width: manifest.Width, height: manifest.Height, fps: manifest.FPS}
-	var total uint64
-	for i, entry := range manifest.Frames {
-		name := fmt.Sprintf("frames/%06d.png", i)
-		file := entries[name]
-		if entry.Name != name || file == nil || file.UncompressedSize64 == 0 || file.UncompressedSize64 > maxFrameBytes {
-			return nil, fmt.Errorf("invalid parallax frame %d", i)
-		}
-		total += file.UncompressedSize64
-		if total > MaxInputBytes {
-			return nil, errors.New("parallax sequence exceeds aggregate frame byte limit")
-		}
-		frame := sequenceFrame{file: file}
-		if len(entry.SHA256) != 2*sha256.Size {
-			return nil, fmt.Errorf("invalid parallax frame %d checksum", i)
-		}
-		if _, err := hex.Decode(frame.sum[:], []byte(entry.SHA256)); err != nil {
-			return nil, fmt.Errorf("invalid parallax frame %d checksum: %w", i, err)
-		}
-		sequence.frames = append(sequence.frames, frame)
-	}
-	return sequence, nil
+	return entries, nil
 }
 
 func (s *Sequence) Close() error { return s.archive.Close() }
@@ -170,52 +190,16 @@ func (t Tools) AssembleSequence(ctx context.Context, sequence *Sequence, output 
 }
 
 func (t Tools) encodeFrameSequence(ctx context.Context, output string, fps, width, height, count int,
-	visit func(context.Context, func([]byte) error) error) (result Info, runErr error) {
-	if _, err := os.Lstat(output); !errors.Is(err, os.ErrNotExist) {
-		if err != nil {
-			return Info{}, err
+	visit func(context.Context, func([]byte) error) error) (Info, error) {
+	return t.renderFrames(ctx, "", output, fps, 0, "", func(s *frameStream) (int, error) {
+		s.size = image.Pt((width+1)&^1, (height+1)&^1)
+		if err := s.start(t.frameEncoder(s.ctx, s.path, fps)); err != nil {
+			return 0, err
 		}
-		return Info{}, errors.New("sequence encode requires an unused output path")
-	}
-	// The caller provides a fresh, private scratch directory.
-	defer func() {
-		if runErr != nil {
-			_ = corestorage.RemoveFile(output)
-		}
-	}()
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	cmd := t.frameEncoder(ctx, output, fps)
-	var diagnostic bytes.Buffer
-	cmd.Stderr = &limitedBuffer{buffer: &diagnostic, remaining: 4096}
-	stream, err := cmd.StdinPipe()
-	if err != nil {
-		return Info{}, err
-	}
-	if err := cmd.Start(); err != nil {
-		return Info{}, err
-	}
-	defer stopProcess(cancel, cmd)
-	err = visit(ctx, func(frame []byte) error {
-		_, err := stream.Write(frame)
-		return err
+		err := visit(s.ctx, func(frame []byte) error {
+			_, err := s.pipe.Write(frame)
+			return err
+		})
+		return count, err
 	})
-	if err != nil {
-		return Info{}, err
-	}
-	if err := stream.Close(); err != nil {
-		return Info{}, err
-	}
-	if err := cmd.Wait(); err != nil {
-		return Info{}, fmt.Errorf("encode frame sequence: %w: %s", err, diagnostic.String())
-	}
-	result, err = t.probeRender(ctx, output)
-	if err != nil {
-		return Info{}, err
-	}
-	if result.Frames != count || result.Width != (width+1)&^1 ||
-		result.Height != (height+1)&^1 || result.HasAudio {
-		return Info{}, errors.New("encoded clip does not match the frame sequence")
-	}
-	return result, nil
 }

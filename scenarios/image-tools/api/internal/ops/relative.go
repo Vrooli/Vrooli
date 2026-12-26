@@ -57,7 +57,7 @@ const MinHalftoneCellPx = 8.0
 // A zero or negative relative value is "not set" and leaves its absolute twin
 // alone. Geometry with a non-positive edge cannot resolve anything and is left
 // untouched rather than guessed at.
-func ResolveSpatialParams(p *Params, width, height int) map[string]float64 {
+func ResolveSpatialParams(p *Settings, width, height int) map[string]float64 {
 	if p == nil || width <= 0 || height <= 0 {
 		return nil
 	}

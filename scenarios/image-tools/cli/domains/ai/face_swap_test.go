@@ -12,7 +12,7 @@ import (
 	testutil "github.com/vrooli/cli-core/cliapptest"
 	"google.golang.org/protobuf/encoding/protojson"
 
-	aiv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/ai"
+	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/shared"
 )
 
 func writeImage(t *testing.T, name, content string) string {
@@ -43,7 +43,7 @@ func TestFaceSwap_SendsTheReferenceFaceOptionsAndConsent(t *testing.T) {
 				t.Errorf("%s part = %q, want %q", part, got, want)
 			}
 		}
-		var p aiv1.AIParams
+		var p sharedv1.AIParams
 		if err := protojson.Unmarshal([]byte(r.FormValue("params")), &p); err != nil {
 			t.Fatal(err)
 		}
@@ -109,7 +109,7 @@ func TestFaceSwap_ExtentFlagsBecomeOpParams(t *testing.T) {
 		if err := r.ParseMultipartForm(1 << 20); err != nil {
 			t.Fatal(err)
 		}
-		var p aiv1.AIParams
+		var p sharedv1.AIParams
 		if err := protojson.Unmarshal([]byte(r.FormValue("params")), &p); err != nil {
 			t.Fatal(err)
 		}
@@ -162,7 +162,7 @@ func TestMaskComposite_GrowAndFeatherFlagsBecomeOpParams(t *testing.T) {
 		if err := r.ParseMultipartForm(1 << 20); err != nil {
 			t.Fatal(err)
 		}
-		var p aiv1.AIParams
+		var p sharedv1.AIParams
 		if err := protojson.Unmarshal([]byte(r.FormValue("params")), &p); err != nil {
 			t.Fatal(err)
 		}

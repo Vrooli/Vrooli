@@ -18,6 +18,7 @@ func TestCatalog_BreadthOpsRegistered(t *testing.T) {
 		{"face_restore", "restore", true, false, false},
 		{"old_photo_restore", "restore", true, false, false},
 		{"caption", "extract", true, false, false},
+		{"image_to_object", "extract", true, false, false},
 	}
 	for _, c := range cases {
 		op, ok := Get(c.op)

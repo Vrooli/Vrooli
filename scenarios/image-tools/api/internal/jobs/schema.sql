@@ -5,6 +5,9 @@
 -- restarts (recovery marks orphaned non-terminal jobs as failed/interrupted).
 CREATE TABLE IF NOT EXISTS jobs (
   id                TEXT PRIMARY KEY,
+  owner_key         TEXT NOT NULL DEFAULT 'personal-local-owner',
+  actor_kind        TEXT NOT NULL DEFAULT 'owner',
+  caller_app        TEXT NOT NULL DEFAULT '',
   operation         TEXT NOT NULL,
   lane              TEXT NOT NULL,
   priority          TEXT NOT NULL DEFAULT 'service',
@@ -30,5 +33,28 @@ CREATE TABLE IF NOT EXISTS jobs (
 
 CREATE INDEX IF NOT EXISTS idx_jobs_state ON jobs(state);
 CREATE INDEX IF NOT EXISTS idx_jobs_created_at ON jobs(created_at DESC);
-CREATE UNIQUE INDEX IF NOT EXISTS idx_jobs_client_operation
-  ON jobs(client_operation_id) WHERE client_operation_id <> '';
+-- Owner indexes are installed by EnsureOwnerIndexes after additive migration.
+
+-- A reference may belong to several jobs. References selected in any
+-- revision, or explicitly kept, outlive the cache budget.
+CREATE TABLE IF NOT EXISTS output_usage (
+  owner_key TEXT NOT NULL,
+  ref TEXT NOT NULL,
+  kept INTEGER NOT NULL DEFAULT 0 CHECK (kept IN (0,1)),
+  last_used TEXT NOT NULL,
+  PRIMARY KEY(owner_key,ref)
+);
+
+-- A revision holds its inputs and selected outputs until permanently erased.
+-- Explicit Keep is independent so emptying Trash cannot undo it.
+CREATE TABLE IF NOT EXISTS output_claim (
+  owner_key TEXT NOT NULL,
+  ref TEXT NOT NULL,
+  revision_id TEXT NOT NULL,
+  PRIMARY KEY(owner_key,ref,revision_id)
+);
+CREATE INDEX IF NOT EXISTS idx_output_claim_revision ON output_claim(revision_id);
+CREATE VIEW IF NOT EXISTS protected_output AS
+  SELECT u.owner_key,u.ref,u.last_used,
+    (u.kept OR EXISTS (SELECT 1 FROM output_claim c WHERE c.owner_key=u.owner_key AND c.ref=u.ref)) AS kept
+  FROM output_usage u;

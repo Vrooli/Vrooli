@@ -8,15 +8,15 @@ import (
 	"strconv"
 
 	"github.com/gorilla/mux"
-	aiv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/ai"
+	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/shared"
 	"google.golang.org/protobuf/encoding/protojson"
 	"image-tools/internal/httpx"
-	internaljobs "image-tools/internal/jobs"
 	internallibrary "image-tools/internal/library"
+	"image-tools/internal/steps"
 )
 
-func (c *Coordinator) create(w http.ResponseWriter, r *http.Request) {
-	ownerKey, ok := recipeOwner(w, r, internallibrary.WriteCapability)
+func (c handler) create(w http.ResponseWriter, r *http.Request) {
+	_, ok := recipeOwner(w, r, internallibrary.WriteCapability)
 	if !ok {
 		return
 	}
@@ -41,13 +41,13 @@ func (c *Coordinator) create(w http.ResponseWriter, r *http.Request) {
 	}
 	req := CreateRequest{OperationID: input.OperationID, PresetID: input.PresetID, WidthIn: input.WidthIn, HeightIn: input.HeightIn}
 	if len(input.Params) > 0 && string(input.Params) != "null" {
-		req.Params = &aiv1.AIParams{}
+		req.Params = &sharedv1.AIParams{}
 		if err := protojson.Unmarshal(input.Params, req.Params); err != nil {
 			httpx.WriteError(w, http.StatusBadRequest, httpx.CodeInvalidRequest, "params must be AIParams protojson")
 			return
 		}
 	}
-	recipe, err := c.CreateOwned(r.Context(), ownerKey, req)
+	recipe, err := Submit(c.engine, r.Context(), req)
 	if err != nil {
 		httpx.WriteError(w, http.StatusUnprocessableEntity, httpx.CodeInvalidRequest, err.Error())
 		return
@@ -55,13 +55,13 @@ func (c *Coordinator) create(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusAccepted, recipe)
 }
 
-func (c *Coordinator) read(w http.ResponseWriter, r *http.Request) {
-	ownerKey, ok := recipeOwner(w, r, internallibrary.ReadCapability)
+func (c handler) read(w http.ResponseWriter, r *http.Request) {
+	_, ok := recipeOwner(w, r, internallibrary.ReadCapability)
 	if !ok {
 		return
 	}
-	recipe, err := c.GetOwned(r.Context(), ownerKey, mux.Vars(r)["id"])
-	if errors.Is(err, internaljobs.ErrNotFound) {
+	recipe, err := Read(c.engine, r.Context(), mux.Vars(r)["id"])
+	if errors.Is(err, steps.ErrNotFound) {
 		httpx.WriteError(w, http.StatusNotFound, httpx.CodeNotFound, "recipe was not found")
 		return
 	}
@@ -72,8 +72,8 @@ func (c *Coordinator) read(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, recipe)
 }
 
-func (c *Coordinator) retry(w http.ResponseWriter, r *http.Request) {
-	ownerKey, ok := recipeOwner(w, r, internallibrary.WriteCapability)
+func (c handler) retry(w http.ResponseWriter, r *http.Request) {
+	_, ok := recipeOwner(w, r, internallibrary.WriteCapability)
 	if !ok {
 		return
 	}
@@ -82,8 +82,8 @@ func (c *Coordinator) retry(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, httpx.CodeInvalidRequest, "stage must be a non-negative integer")
 		return
 	}
-	recipe, err := c.RetryOwned(r.Context(), ownerKey, mux.Vars(r)["id"], index)
-	if errors.Is(err, internaljobs.ErrNotFound) {
+	recipe, err := c.repeat(r.Context(), mux.Vars(r)["id"], index)
+	if errors.Is(err, steps.ErrNotFound) {
 		httpx.WriteError(w, http.StatusNotFound, httpx.CodeNotFound, "recipe was not found")
 		return
 	}

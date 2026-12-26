@@ -9,9 +9,9 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
-	aiv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/ai"
 	jobsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/jobs"
 	qualityv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/quality"
+	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/shared"
 )
 
 type fakeCaptionRuntime struct {
@@ -28,7 +28,7 @@ func (f *fakeCaptionRuntime) preflight(context.Context, string) (captionModelRea
 	return captionModelReady{}, errors.New("preflight is not part of this task-set test")
 }
 
-func (f *fakeCaptionRuntime) submit(_ context.Context, _ string, prompt, model string) (*aiv1.SubmitAIResponse, error) {
+func (f *fakeCaptionRuntime) submit(_ context.Context, _ string, prompt, model string) (*sharedv1.SubmitAIResponse, error) {
 	f.submits++
 	f.prompts = append(f.prompts, prompt)
 	if f.failAt != 0 && f.submits == f.failAt {
@@ -44,7 +44,7 @@ func (f *fakeCaptionRuntime) submit(_ context.Context, _ string, prompt, model s
 	if f.cancel != nil {
 		f.cancel()
 	}
-	return &aiv1.SubmitAIResponse{JobId: id, ModelId: model, Tier: "local-cpu"}, nil
+	return &sharedv1.SubmitAIResponse{JobId: id, ModelId: model, Tier: "local-cpu"}, nil
 }
 
 func (f *fakeCaptionRuntime) wait(ctx context.Context, id string) (*jobsv1.Job, error) {

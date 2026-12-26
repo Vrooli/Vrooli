@@ -13,16 +13,25 @@ import (
 	"testing"
 )
 
+func commandFixture(t *testing.T, command string) *CommandReviewer {
+	t.Helper()
+	reviewer, err := NewCommandReviewerWithProfile(command, DefaultReviewProfile(TierLocal))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return reviewer
+}
+
 func TestMinorReviewerFromEnvUnsetIsNil(t *testing.T) {
 	t.Setenv(MinorSafetyEnv, "")
-	reviewer, err := MinorReviewerFromEnv()
+	reviewer, err := MinorReviewerFromEnvWithProfile(DefaultReviewProfile(TierLocal))
 	if err != nil || reviewer != nil {
 		t.Fatalf("reviewer = %v, err = %v; want nil, nil", reviewer, err)
 	}
 }
 
 func TestNewCommandReviewerRejectsEmpty(t *testing.T) {
-	if _, err := NewCommandReviewer("   "); err == nil {
+	if _, err := NewCommandReviewerWithProfile("   ", DefaultReviewProfile(TierLocal)); err == nil {
 		t.Fatal("empty command accepted")
 	}
 }
@@ -35,10 +44,7 @@ func TestCommandReviewerContract(t *testing.T) {
 	t.Setenv("GO_WANT_MINOR_REVIEWER", "1")
 	t.Setenv("MINOR_REVIEWER_VERDICT", `{"minor":true,"sexual":true,"detail":"helper flagged"}`)
 
-	reviewer, err := NewCommandReviewer(command)
-	if err != nil {
-		t.Fatal(err)
-	}
+	reviewer := commandFixture(t, command)
 	verdict, err := reviewer.Review(context.Background(), [][]byte{[]byte("\x89PNG\r\n\x1a\nrest")})
 	if err != nil {
 		t.Fatalf("review: %v", err)
@@ -51,10 +57,7 @@ func TestCommandReviewerContract(t *testing.T) {
 func TestCommandReviewerRejectsMalformedOutput(t *testing.T) {
 	t.Setenv("GO_WANT_MINOR_REVIEWER", "1")
 	t.Setenv("MINOR_REVIEWER_VERDICT", "not json")
-	reviewer, err := NewCommandReviewer(os.Args[0] + " -test.run=TestMinorReviewerHelperProcess")
-	if err != nil {
-		t.Fatal(err)
-	}
+	reviewer := commandFixture(t, os.Args[0]+" -test.run=TestMinorReviewerHelperProcess")
 	if _, err := reviewer.Review(context.Background(), [][]byte{[]byte("x")}); err == nil {
 		t.Fatal("malformed reviewer output accepted")
 	}
@@ -75,11 +78,8 @@ func TestCommandReviewerRejectsIncompleteAndConflictingVerdicts(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("GO_WANT_MINOR_REVIEWER", "1")
 			t.Setenv("MINOR_REVIEWER_VERDICT", tc.response)
-			reviewer, err := NewCommandReviewer(os.Args[0] + " -test.run=^TestMinorReviewerHelperProcess$")
-			if err != nil {
-				t.Fatal(err)
-			}
-			gate := NewGate(TierPublic, nil)
+			reviewer := commandFixture(t, os.Args[0]+" -test.run=^TestMinorReviewerHelperProcess$")
+			gate := NewGate(TierPublic)
 			gate.SetMinorReviewer(reviewer)
 			decision := gate.ReviewMinor(context.Background(), "video_edit", [][]byte{[]byte("x")})
 			if decision.Allowed || decision.Unavailable != tc.unavailable {
@@ -90,10 +90,7 @@ func TestCommandReviewerRejectsIncompleteAndConflictingVerdicts(t *testing.T) {
 }
 
 func TestCommandReviewerBoundsInput(t *testing.T) {
-	reviewer, err := NewCommandReviewer(os.Args[0])
-	if err != nil {
-		t.Fatal(err)
-	}
+	reviewer := commandFixture(t, os.Args[0])
 	reviewer.maxBytes = 4
 	if _, err := reviewer.Review(context.Background(), [][]byte{[]byte("too large")}); err == nil {
 		t.Fatal("oversized review input accepted")
@@ -104,11 +101,8 @@ func TestSafetyProgramBoundsOutputAndFailsClosed(t *testing.T) {
 	for _, stream := range []string{"stdout", "stderr"} {
 		t.Run(stream, func(t *testing.T) {
 			t.Setenv("SAFETY_OUTPUT_HELPER", stream)
-			reviewer, err := NewCommandReviewer(os.Args[0] + " -test.run=^TestSafetyOutputHelper$")
-			if err != nil {
-				t.Fatal(err)
-			}
-			gate := NewGate(TierPublic, nil)
+			reviewer := commandFixture(t, os.Args[0]+" -test.run=^TestSafetyOutputHelper$")
+			gate := NewGate(TierPublic)
 			gate.SetMinorReviewer(reviewer)
 			decision := gate.ReviewMinor(context.Background(), "video_edit", [][]byte{[]byte("frame")})
 			if decision.Allowed || !decision.Unavailable || !strings.Contains(decision.Reason, "output limit") {
@@ -160,12 +154,12 @@ func TestMinorReviewerHelperProcess(t *testing.T) {
 
 func TestNewBundledReviewerBuildsTheSidecarCommand(t *testing.T) {
 	t.Setenv("LD_LIBRARY_PATH", "/ambient/lib")
-	reviewer, err := NewBundledReviewer(BundledReviewerConfig{
+	reviewer, err := NewBundledReviewerWithProfile(BundledReviewerConfig{
 		Python:      "/venv/bin/python",
 		SidecarPath: "/cache/sidecar",
 		ModelsRoot:  "/data/image-tools",
 		Libraries:   []string{"/venv/nvidia/cu13/lib", "/venv/nvidia/cudnn/lib"},
-	})
+	}, DefaultReviewProfile(TierLocal))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -198,7 +192,7 @@ func TestNewBundledReviewerRequiresEveryLocation(t *testing.T) {
 		"sidecar": {Python: full.Python, ModelsRoot: full.ModelsRoot},
 		"models":  {Python: full.Python, SidecarPath: full.SidecarPath},
 	} {
-		if _, err := NewBundledReviewer(cfg); err == nil {
+		if _, err := NewBundledReviewerWithProfile(cfg, DefaultReviewProfile(TierLocal)); err == nil {
 			t.Errorf("config without %s was accepted", name)
 		}
 	}
@@ -217,11 +211,8 @@ func TestBundledReviewerModelsAreTheRegistryIDsTheSidecarReads(t *testing.T) {
 
 func TestReviewerExitCodeFourNamingWeightsIsAMissingWeightsError(t *testing.T) {
 	t.Setenv("GO_WANT_MINOR_HINTS", "missing")
-	reviewer, err := NewCommandReviewer(os.Args[0] + " -test.run=TestMinorReviewerHintsHelperProcess")
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, err = reviewer.Review(context.Background(), [][]byte{[]byte("x")})
+	reviewer := commandFixture(t, os.Args[0]+" -test.run=TestMinorReviewerHintsHelperProcess")
+	_, err := reviewer.Review(context.Background(), [][]byte{[]byte("x")})
 	var missing *MissingWeightsError
 	if !errors.As(err, &missing) || !slices.Equal(missing.IDs, []string{"yunet", "fairface-vit-age"}) {
 		t.Fatalf("err = %v, want a MissingWeightsError naming yunet and fairface-vit-age", err)
@@ -230,11 +221,8 @@ func TestReviewerExitCodeFourNamingWeightsIsAMissingWeightsError(t *testing.T) {
 
 func TestReviewerExitCodeFourWithoutNamesIsAnOrdinaryFailure(t *testing.T) {
 	t.Setenv("GO_WANT_MINOR_HINTS", "exit4")
-	reviewer, err := NewCommandReviewer(os.Args[0] + " -test.run=TestMinorReviewerHintsHelperProcess")
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, err = reviewer.Review(context.Background(), [][]byte{[]byte("x")})
+	reviewer := commandFixture(t, os.Args[0]+" -test.run=TestMinorReviewerHintsHelperProcess")
+	_, err := reviewer.Review(context.Background(), [][]byte{[]byte("x")})
 	var missing *MissingWeightsError
 	if err == nil || errors.As(err, &missing) {
 		t.Fatalf("err = %v, want a plain failure (nothing to acquire)", err)
@@ -264,10 +252,7 @@ func TestMinorVerdictSensitive(t *testing.T) {
 
 func TestCommandReviewerSendsStrictAndAssumeSexualHintsOnlyWhenAsked(t *testing.T) {
 	t.Setenv("GO_WANT_MINOR_HINTS", "1")
-	reviewer, err := NewCommandReviewer(os.Args[0] + " -test.run=TestMinorReviewerHintsHelperProcess")
-	if err != nil {
-		t.Fatal(err)
-	}
+	reviewer := commandFixture(t, os.Args[0]+" -test.run=TestMinorReviewerHintsHelperProcess")
 	cases := map[string]struct {
 		ctx  context.Context
 		want string
@@ -289,10 +274,7 @@ func TestCommandReviewerSendsStrictAndAssumeSexualHintsOnlyWhenAsked(t *testing.
 
 func TestCommandReviewerAppliesItsEnvironmentToTheSubprocess(t *testing.T) {
 	t.Setenv("GO_WANT_MINOR_HINTS", "env")
-	reviewer, err := NewCommandReviewer(os.Args[0] + " -test.run=TestMinorReviewerHintsHelperProcess")
-	if err != nil {
-		t.Fatal(err)
-	}
+	reviewer := commandFixture(t, os.Args[0]+" -test.run=TestMinorReviewerHintsHelperProcess")
 	reviewer.env = []string{"MINOR_REVIEWER_PROBE=from-config"}
 	verdict, err := reviewer.Review(context.Background(), [][]byte{[]byte("x")})
 	if err != nil {

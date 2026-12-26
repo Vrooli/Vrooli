@@ -10,6 +10,9 @@ import (
 // are referenced from the generated client so a renamed rpc breaks this file at
 // compile time; the global parity test asserts every rpc has exactly one entry.
 var Endpoints = []module.EndpointDescriptor{
+	{ID: "tools", Path: "/api/v1/tools", Method: "GET", Category: "catalog", Summary: "List tool cards", Description: "Returns tool names, groups, settings, ports, and decision facts.", RESTException: module.BrowserRESTException("The Studio card schema is shared by the offline and connected renderers.")},
+	{ID: "catalog_get_tool_run", Path: catalogconnect.ToolServiceGetToolRunProcedure, Method: "POST", Category: "catalog", Summary: "Read saved tool progress", Description: "Return the requested revision, stage count, status and any released result."},
+	{ID: "catalog_run_tool", Path: catalogconnect.ToolServiceRunToolProcedure, Method: "POST", Category: "catalog", Summary: "Run a tool", Description: "Apply the tool settings to managed artifacts and return the job, analysis or result."},
 	{
 		ID:          "catalog_get_operation_catalog",
 		Path:        catalogconnect.CatalogServiceGetOperationCatalogProcedure,

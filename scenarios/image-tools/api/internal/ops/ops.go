@@ -6,6 +6,7 @@ import (
 	"image"
 	"sort"
 
+	"image-tools/internal/opid"
 	"image-tools/internal/treatments"
 )
 
@@ -16,7 +17,7 @@ type RunInput struct {
 	Bytes   []byte
 	Img     image.Image
 	Meta    Meta
-	Params  *Params
+	Params  *Settings
 }
 
 // RunResult is an operation's output: the encoded result bytes plus the result
@@ -48,7 +49,7 @@ type Op struct {
 }
 
 // PixelTransform applies an operation to already decoded pixels.
-type PixelTransform func(image.Image, *Params) (image.Image, error)
+type PixelTransform func(image.Image, *Settings) (image.Image, error)
 
 func frameOp(name string, transform PixelTransform) Op {
 	return Op{Name: name, run: pixel(transform), frameTransform: transform}
@@ -66,45 +67,45 @@ func FrameTransform(name string) (PixelTransform, bool) {
 // the CLI (command surface).
 var registry = func() map[string]Op {
 	ops := []Op{
-		frameOp("resize", Resize),
-		frameOp("crop", Crop),
-		frameOp("rotate", Rotate),
-		frameOp("flip", Flip),
-		{Name: "deskew", run: pixel(Deskew)},
-		frameOp("thumbnail", Thumbnail),
-		frameOp("canvas", Canvas),
-		frameOp("adjust", Adjust),
-		frameOp("filter", Filter),
-		frameOp("duotone", treatment(treatments.Duotone)),
-		frameOp("posterize", treatment(treatments.Posterize)),
-		frameOp("halftone", treatment(treatments.Halftone)),
-		frameOp("dither_ordered", treatment(treatments.DitherOrdered)),
-		frameOp("dither_diffusion", treatment(treatments.DitherDiffusion)),
-		frameOp("grain", treatment(treatments.Grain)),
-		frameOp("scrim", treatment(treatments.Scrim)),
-		frameOp("line_screen", tier2("line_screen")),
-		frameOp("stipple", tier2("stipple")),
-		frameOp("engraving", tier2("engraving")),
-		frameOp("aberration", tier2("aberration")),
-		{Name: "bloom", run: pixel(tier2("bloom"))},
-		frameOp("curve", tier2("curve")),
-		{Name: "defocus", run: pixel(tier2("defocus"))},
-		{Name: "motion_blur", run: pixel(tier2("motion_blur"))},
-		frameOp("ascii_mosaic", tier2("ascii_mosaic")),
-		frameOp("pixel_sort", tier2("pixel_sort")),
-		frameOp("displacement", tier2("displacement")),
-		frameOp("canny", Canny),
-		{Name: "screenshot_cleanup", run: pixel(ScreenshotCleanup)},
-		{Name: "convert", run: pixel(convertImage)},
-		{Name: "rasterize", run: Rasterize},
-		{Name: "vectorize", run: Vectorize},
-		{Name: "icon_container", run: IconContainer},
-		{Name: "compress", run: compressRun},
-		frameOp("overlay", Overlay),
-		{Name: "parallax", run: parallaxSequence},
-		{Name: "composite", run: pixel(Composite)},
-		{Name: "metadata", run: metadataRun},
-		{Name: "print_prep", run: printPrepRun},
+		frameOp(opid.Resize, Resize),
+		frameOp(opid.Crop, Crop),
+		frameOp(opid.Rotate, Rotate),
+		frameOp(opid.Flip, Flip),
+		{Name: opid.Deskew, run: pixel(Deskew)},
+		frameOp(opid.Thumbnail, Thumbnail),
+		frameOp(opid.Canvas, Canvas),
+		frameOp(opid.Adjust, Adjust),
+		frameOp(opid.Filter, Filter),
+		frameOp(opid.Duotone, treatment(treatments.Duotone)),
+		frameOp(opid.Posterize, treatment(treatments.Posterize)),
+		frameOp(opid.Halftone, treatment(treatments.Halftone)),
+		frameOp(opid.DitherOrdered, treatment(treatments.DitherOrdered)),
+		frameOp(opid.DitherDiffusion, treatment(treatments.DitherDiffusion)),
+		frameOp(opid.Grain, treatment(treatments.Grain)),
+		frameOp(opid.Scrim, treatment(treatments.Scrim)),
+		frameOp(opid.LineScreen, tier2(opid.LineScreen)),
+		frameOp(opid.Stipple, tier2(opid.Stipple)),
+		frameOp(opid.Engraving, tier2(opid.Engraving)),
+		frameOp(opid.Aberration, tier2(opid.Aberration)),
+		{Name: opid.Bloom, run: pixel(tier2(opid.Bloom))},
+		frameOp(opid.Curve, tier2(opid.Curve)),
+		{Name: opid.Defocus, run: pixel(tier2(opid.Defocus))},
+		{Name: opid.MotionBlur, run: pixel(tier2(opid.MotionBlur))},
+		frameOp(opid.AsciiMosaic, tier2(opid.AsciiMosaic)),
+		frameOp(opid.PixelSort, tier2(opid.PixelSort)),
+		frameOp(opid.Displacement, tier2(opid.Displacement)),
+		frameOp(opid.Canny, Canny),
+		{Name: opid.ScreenshotCleanup, run: pixel(ScreenshotCleanup)},
+		{Name: opid.Convert, run: pixel(convertImage)},
+		{Name: opid.Rasterize, run: Rasterize},
+		{Name: opid.Vectorize, run: Vectorize},
+		{Name: opid.IconContainer, run: IconContainer},
+		{Name: opid.Compress, run: compressRun},
+		frameOp(opid.Overlay, Overlay),
+		{Name: opid.Parallax, run: parallaxSequence},
+		{Name: opid.Composite, run: pixel(Composite)},
+		{Name: opid.Metadata, run: metadataRun},
+		{Name: opid.PrintPrep, run: printPrepRun},
 	}
 	m := make(map[string]Op, len(ops))
 	for _, o := range ops {
@@ -124,37 +125,17 @@ func Names() []string {
 }
 
 func tier2(name string) PixelTransform {
-	return func(img image.Image, p *Params) (image.Image, error) {
-		tp := treatments.Params{Normalize: p.Normalize, Seed: p.Seed, Angle: p.Angle, Spacing: p.Spacing, Radius: p.Radius, BladeCount: p.BladeCount, Distance: p.Distance, Amplitude: p.Amplitude, Threshold: p.Threshold, Curve: p.Curve, BlockSize: p.BlockSize, Axis: p.Axis}
-		knockoutFrom(p, &tp)
-		return treatments.Tier2(treatments.ReserveBefore(img, tp), name, tp)
-	}
+	return treatment(func(img image.Image, p Settings) (image.Image, error) {
+		return treatments.Tier2(img, name, p)
+	})
 }
 
-func treatment(fn func(image.Image, treatments.Params) (image.Image, error)) PixelTransform {
-	return func(img image.Image, p *Params) (image.Image, error) {
-		tp := treatments.Params{
-			Normalize: p.Normalize, Dark: p.Dark, Light: p.Light, Mid: p.Mid, MidLow: p.MidLow, MidHigh: p.MidHigh, Levels: p.Levels, LPI: p.LPI, Angle: p.Angle, Dot: p.Dot, Seed: p.Seed, Amount: p.Amount, Contrast: p.ContrastMultiplier, ScrimColor: p.ScrimColor, Direction: p.Direction, Opacity: p.Opacity,
-			RegionX: p.RegionX, RegionY: p.RegionY, RegionWidth: p.RegionWidth, RegionHeight: p.RegionHeight, RegionFeather: p.RegionFeather,
-		}
-		knockoutFrom(p, &tp)
-		return fn(treatments.ReserveBefore(img, tp), tp)
+// Reserve before reading the tonal range and pass the same bounds into
+// auto-levels so the reserved white never becomes the brightest subject.
+func treatment(fn func(image.Image, Settings) (image.Image, error)) PixelTransform {
+	return func(img image.Image, p *Settings) (image.Image, error) {
+		return fn(treatments.ReserveBefore(img, *p), *p)
 	}
-}
-
-// knockoutFrom carries the reserved area across.
-//
-// Both wrappers lift before the operation AND pass the same bounds through, and
-// the second half matters as much as the first: the lift decides what the
-// operation reads, and the bounds let an operation that auto-levels know the
-// white it is looking at was put there deliberately. Without them a
-// normalizing screen would treat the knockout as the picture's new highlight
-// and rescale the real subject down to make room for it.
-func knockoutFrom(p *Params, tp *treatments.Params) {
-	tp.KnockoutX, tp.KnockoutY = p.KnockoutX, p.KnockoutY
-	tp.KnockoutWidth, tp.KnockoutHeight = p.KnockoutWidth, p.KnockoutHeight
-	tp.KnockoutFeather = p.KnockoutFeather
-	tp.KnockoutSolid = p.KnockoutSolid
 }
 
 // List returns the operation catalog in stable order (for discovery).
@@ -176,11 +157,11 @@ func Has(name string) bool {
 // encoded result. It is the single entry point the job runner calls; it never
 // touches storage, jobs, or HTTP. The guard/ingest check happens upstream at
 // the multipart boundary — Execute assumes src is already size-bounded.
-func Execute(name string, src []byte, p *Params) (RunResult, error) {
+func Execute(name string, src []byte, p *Settings) (RunResult, error) {
 	return ExecuteContext(context.Background(), name, src, p)
 }
 
-func ExecuteContext(ctx context.Context, name string, src []byte, p *Params) (RunResult, error) {
+func ExecuteContext(ctx context.Context, name string, src []byte, p *Settings) (RunResult, error) {
 	if ctx == nil {
 		return RunResult{}, fmt.Errorf("ops: execution context is required")
 	}
@@ -192,7 +173,7 @@ func ExecuteContext(ctx context.Context, name string, src []byte, p *Params) (Ru
 		return RunResult{}, fmt.Errorf("ops: unknown operation %q", name)
 	}
 	if p == nil {
-		p = &Params{}
+		p = &Settings{}
 	}
 	img, meta, err := Decode(src)
 	if err != nil {
@@ -248,5 +229,5 @@ func compressRun(in RunInput) (RunResult, error) {
 		return RunResult{Bytes: data, Format: format, Mime: MIMEFor(format), Width: b.Dx(), Height: b.Dy()}, nil
 	}
 	// No target size: a plain quality re-encode in the resolved format.
-	return pixel(func(img image.Image, _ *Params) (image.Image, error) { return img, nil })(in)
+	return pixel(func(img image.Image, _ *Settings) (image.Image, error) { return img, nil })(in)
 }

@@ -481,29 +481,33 @@ def run(
     from_pretrained, class auto-resolved) and a single-file checkpoint
     (from_single_file with the declared pipeline_class). FAILS LOUD on a missing
     backend, an unproven family, or a class mismatch — never a fabricated success.
-    The PNG carries a ``vrooli_diffusers_provenance`` receipt (call kwargs,
-    offload mode, wall time and the CUDA allocator peak).
+    The intermediate PNG carries only public rendering measurements.
+    The release layer writes the final mark without prompts or names.
     """
     started = time.perf_counter()
     images = []
     source_rasters = []
     for path in image_paths or []:
         try:
-            image, raster = _common.load_oriented_image(path, 16_000_000, mode="RGB")
+            image, raster = _common.load_oriented_image(path, _common.CAMERA_PIXELS, mode="RGB")
         except Exception as exc:  # noqa: BLE001
             _common.fail(f"failed to open input image: {exc}", code=6)
             raise
-        images.append(image)
+        fitted = _common.fit_for_model(image)
+        raster["inference_size"] = list(fitted.size)
+        images.append(fitted)
         source_rasters.append(raster)
+        del image
 
     result, receipt = run_family_images(
         family=family, model_dir=model_dir, images=images, params=params, op=op, started=started,
         lora_specs=lora_specs,
     )
     receipt["source_rasters"] = source_rasters
+    receipt["output_size"] = list(result.size)
     try:
         info = PngInfo()
-        info.add_text("vrooli_diffusers_provenance", json.dumps(receipt, sort_keys=True, separators=(",", ":")))
+        info.add_text("vrooli_diffusers_provenance", public_receipt(receipt))
         result.save(out_path, format="PNG", pnginfo=info)
     except Exception as exc:  # noqa: BLE001
         _common.fail(f"failed to write output {out_path!r}: {exc}", code=7)
@@ -576,19 +580,18 @@ def run_family_images(
         raise
 
     if "prompt_embeds" in kwargs:
-        kwargs["prompt"] = params.prompt  # receipt records the prompt, not the tensors
         kwargs.pop("prompt_embeds")
         kwargs.pop("pooled_prompt_embeds", None)
     receipt = {
         "op": op,
         "family": family,
         "pipeline_class": adapter.pipeline_class,
-        "call": {k: v for k, v in kwargs.items() if k not in ("image", "generator")},
+        "call": {k: v for k, v in kwargs.items() if k not in ("image", "generator", "prompt", "negative_prompt")},
         "seed": params.seed or None,
         "reference_images": len(images),
         "output_size": list(result.size),
         "placement": placement,
-        "lora_specs": [str(spec) for spec in lora_specs],
+        "lora_count": len(lora_specs),
         "load_s": round(loaded_s, 3),
         "elapsed_ms": round((time.perf_counter() - started) * 1000, 3),
         "process_peak_rss_bytes": int(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * 1024),
@@ -1054,8 +1057,8 @@ def run_inpaint(
     diffusers, torch, Image = _import_diffusers_backend()
 
     try:
-        image, source_raster = _common.load_oriented_image(image_path, 16_000_000, mode="RGB")
-        mask, mask_raster = _common.load_oriented_image(mask_path, 16_000_000, mode="L")
+        image, source_raster = _common.load_oriented_image(image_path, _common.CAMERA_PIXELS, mode="RGB")
+        mask, mask_raster = _common.load_oriented_image(mask_path, _common.CAMERA_PIXELS, mode="L")
     except Exception as exc:  # noqa: BLE001
         _common.fail(f"failed to open input image/mask: {exc}", code=6)
 
@@ -1078,6 +1081,11 @@ def run_inpaint(
     inference_image, inference_mask = image, mask
     crop_receipt = {"crop_to_mask": False}
     crop_box = None
+    if image.size != mask.size:
+        raise ValueError("inpaint mask must match the oriented source image raster")
+    if not crop_to_mask and max(image.size) > (1024 if architecture == "sdxl" else 512):
+        crop_to_mask = True
+        crop_context_pixels = crop_context_pixels or 96
     if crop_to_mask:
         native_max_edge = crop_max_edge_px or (1024 if architecture == "sdxl" else 512)
         inference_image, inference_mask, crop_box, crop_receipt = _prepare_inpaint_crop(
@@ -1170,7 +1178,7 @@ def _composite_cropped_inpaint(original, mask, generated, crop_box):
     source_crop = original.crop(crop_box)
     mask_crop = mask.crop(crop_box)
     crop_result = _composite_only_mask(source_crop, mask_crop, generated)
-    full = original.convert("RGB").copy()
+    full = original.copy() if original.mode == "RGB" else original.convert("RGB")
     full.paste(crop_result, (x0, y0))
     return full
 
@@ -1196,8 +1204,6 @@ def _prepare_inpaint_crop(
     source_crop = image.crop(source_box)
     mask_crop = binary.crop(source_box)
     neutralization_sigma = 0
-    if neutralize_masked_pixels:
-        source_crop, neutralization_sigma = _neutralize_masked_pixels(source_crop, mask_crop)
     source_w, source_h = source_crop.size
     scale = min(1.0, max_edge_px / max(source_w, source_h))
     infer_w = max(8, int(round(source_w * scale / 8)) * 8)
@@ -1205,6 +1211,8 @@ def _prepare_inpaint_crop(
     if (infer_w, infer_h) != source_crop.size:
         source_crop = source_crop.resize((infer_w, infer_h), resample=Image.Resampling.LANCZOS)
         mask_crop = mask_crop.resize((infer_w, infer_h), resample=Image.Resampling.NEAREST)
+    if neutralize_masked_pixels:
+        source_crop, neutralization_sigma = _neutralize_masked_pixels(source_crop, mask_crop)
     sx, sy = infer_w / (x1 - x0), infer_h / (y1 - y0)
     receipt = {
         "crop_to_mask": True,
@@ -1254,9 +1262,17 @@ def _neutralize_masked_pixels(image, mask):
     return Image.fromarray(rgb, mode="RGB"), round(sigma, 3)
 
 
+def public_receipt(receipt):
+    """Keep user text, model paths and hardware identifiers off the PNG."""
+    fields = ("op", "family", "seed", "reference_images", "source_rasters", "output_size",
+              "placement", "load_s", "elapsed_ms", "execution_device", "process_peak_rss_bytes",
+              "gpu_peak_allocated_bytes", "gpu_peak_reserved_bytes", "lora_count")
+    return json.dumps({k: receipt[k] for k in fields if k in receipt}, sort_keys=True, separators=(",", ":"))
+
+
 def _save_provenance_png(image, out_path, receipt):
     info = PngInfo()
-    info.add_text("vrooli_inpaint_provenance", json.dumps(receipt, sort_keys=True, separators=(",", ":")))
+    info.add_text("vrooli_inpaint_provenance", public_receipt(receipt))
     image.save(out_path, format="PNG", pnginfo=info)
 
 

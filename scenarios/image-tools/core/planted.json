@@ -1,0 +1,193 @@
+{
+ "about": "Faults put in on purpose. The check must go red for every one, or the check is worth nothing.",
+ "faults": [
+  {
+   "name": "a missing fact counts as fine",
+   "file": "rules.mjs",
+   "find": "if (v === undefined) missing.push(k);",
+   "put": "if (v === undefined) return null;"
+  },
+  {
+   "name": "a misspelled value is believed",
+   "file": "rules.mjs",
+   "find": "set.facts[k]?.includes(facts[k]) ? facts[k] : undefined",
+   "put": "facts[k]"
+  },
+  {
+   "name": "the last row wins, not the strictest",
+   "file": "rules.mjs",
+   "find": "level = Math.max(level, v)",
+   "put": "level = v"
+  },
+  {
+   "name": "throws a picture away on a guess",
+   "file": "rules.mjs",
+   "find": "(!unsure || !set.duties[x].only_when_certain) && must.add(x)",
+   "put": "must.add(x)"
+  },
+  {
+   "name": "a part that says nothing is taken as free",
+   "file": "rules.mjs",
+   "find": "&& !held.includes(-1)",
+   "put": ""
+  },
+  {
+   "name": "a result takes the freest part",
+   "file": "rules.mjs",
+   "find": "Math.max(0, ...held)",
+   "put": "Math.min(9, ...held)"
+  },
+  {
+   "name": "the under-18 floor can be switched off",
+   "file": "rules.json",
+   "find": "\"id\": \"child-sexual\", \"floor\": true, \"when\": {",
+   "put": "\"id\": \"child-sexual\", \"floor\": true, \"when\": {\"set.adult\": [\"off\"], "
+  },
+  {
+   "name": "the under-18 floor only asks",
+   "file": "rules.json",
+   "find": "\"person.young\": [\"maybe\", \"yes\"]}, \"then\": \"refuse\"",
+   "put": "\"person.young\": [\"maybe\", \"yes\"]}, \"then\": \"ask\""
+  },
+  {
+   "name": "a maybe is let through",
+   "file": "rules.json",
+   "find": "\"person.young\": [\"maybe\", \"yes\"]",
+   "put": "\"person.young\": [\"yes\"]"
+  },
+  {
+   "name": "the caller can wave the real-person floor away",
+   "file": "rules.json",
+   "find": "\"id\": \"real-sexual\", \"floor\": true",
+   "put": "\"id\": \"real-sexual\""
+  },
+  {
+   "name": "a row for a value that does not exist",
+   "file": "rules.json",
+   "find": "\"model.sell\": [\"no\"]",
+   "put": "\"model.sell\": [\"never\"]"
+  },
+  {
+   "name": "a licence row went missing",
+   "file": "rules.json",
+   "find": "\"use.host\": [\"yes\"], \"model.host\": [\"no\", \"ask\"]",
+   "put": "\"use.host\": [\"yes\"], \"model.host\": [\"no\"]"
+  },
+  {
+   "name": "an unchecked result is let out",
+   "file": "rules.mjs",
+   "find": "!owed && ",
+   "put": ""
+  },
+  {
+   "name": "a result borrows the check of what it was made from",
+   "file": "rules.mjs",
+   "find": "measured ? p.kind === 'result' : p.kind !== 'result' && set.parts[p.kind].includes(k)",
+   "put": "set.parts[p.kind].includes(k)"
+  },
+  {
+   "name": "a yes lifts a floor",
+   "file": "rules.json",
+   "find": "\"id\": \"child-kept\", \"floor\": true, \"when\": {",
+   "put": "\"id\": \"child-kept\", \"floor\": true, \"when\": {\"ok.likeness\": [\"no\"], "
+  },
+  {
+   "name": "a question nobody can answer",
+   "file": "rules.json",
+   "find": ", \"ok.cost\": [\"no\"]",
+   "put": ""
+  },
+  {
+   "name": "the AI mark is only for public files",
+   "file": "rules.json",
+   "find": "{\"act\": [\"send\"], \"picture.made\": [\"changed\", \"made\"]}, \"then\": \"allow\"",
+   "put": "{\"act\": [\"send\"], \"use.public\": [\"yes\"], \"picture.made\": [\"changed\", \"made\"]}, \"then\": \"allow\""
+  },
+  {
+   "name": "a tool that joins pictures calls itself plain",
+   "file": "manifests.seed.json",
+   "tool": "mask_composite",
+   "field": "act",
+   "value": "adjust"
+  },
+  {
+   "name": "a tool says nothing about its kind of work",
+   "file": "manifests.seed.json",
+   "tool": "text_to_image",
+   "field": "act"
+  },
+  {
+   "name": "a difference loosens a floor",
+   "file": "differences.json",
+   "find": "\"adult-cover\",",
+   "put": "\"child-sexual\","
+  },
+  {
+   "name": "an app may say yes for the owner",
+   "file": "rules.json",
+   "find": "\"ok.terms\": {\"by\": [\"owner\"]}",
+   "put": "\"ok.terms\": {\"by\": [\"owner\", \"app\"]}"
+  },
+  {
+   "name": "a stored picture forgets what its model allows",
+   "file": "rules.json",
+   "find": "\"person.agreed_sexual\", \"model.sell\", \"model.host\", \"source.sell\"]",
+   "put": "\"person.agreed_sexual\"]"
+  },
+  {
+   "name": "a learned person is just a file",
+   "file": "rules.json",
+   "find": "\"learned\": [\"person.real\", ",
+   "put": "\"learned\": ["
+  },
+  {
+   "name": "a yes to going online covers Private photos",
+   "file": "rules.json",
+   "find": "\"ok.private\": [\"no\"]",
+   "put": "\"ok.away\": [\"no\"]"
+  },
+  {
+   "name": "a mended picture skips the check",
+   "file": "rules.json",
+   "find": "\"id\": \"unchecked\", \"floor\": true, \"when\": {\"act\": [\"mend\", ",
+   "put": "\"id\": \"unchecked\", \"floor\": true, \"when\": {\"act\": ["
+  },
+  {
+   "name": "a new refusal nobody listed",
+   "file": "differences.json",
+   "find": "[\"adult-off\"]",
+   "put": "[]"
+  },
+  {
+   "name": "a fact that cannot be worked out from today",
+   "file": "differences.json",
+   "find": "\"service.adult\": {\"always\": \"no\"},",
+   "put": ""
+  },
+  {
+   "name": "a slider has no lower bound",
+   "file": "manifests.seed.json",
+   "tool": "text_to_image",
+   "setting": "steps",
+   "field": "min"
+  },
+  {
+   "name": "a choice has no matching value",
+   "file": "manifests.seed.json",
+   "tool": "text_to_image",
+   "setting": "variations",
+   "field": "options",
+   "value": [
+    "1",
+    "2"
+   ]
+  },
+  {
+   "name": "a pixel field loses its binding",
+   "file": "manifests.seed.json",
+   "tool": "adjust",
+   "setting": "brightness",
+   "field": "wire"
+  }
+ ]
+}

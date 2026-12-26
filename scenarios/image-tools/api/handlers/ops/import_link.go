@@ -138,7 +138,7 @@ func importLinkHandler(store ImportLinkStore, fetcher RemoteImageFetcher, guard 
 		if inspected.Format == "jpeg" {
 			mime = "image/jpeg"
 		}
-		ref := "input/" + uuid.NewString() + "." + inspected.Format
+		ref := storage.InputPrefix + uuid.NewString() + "." + inspected.Format
 		if err := store.Put(jobCtx, ref, bytes.NewReader(inspected.Bytes), mime); err != nil {
 			// Put may fail after creating staging bytes or publishing the blob.
 			// The store abstraction does not prove that every such artifact is

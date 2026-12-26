@@ -11,15 +11,34 @@ import (
 
 	"github.com/google/uuid"
 	aiv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/ai"
+	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/shared"
 	"image-tools/internal/adapters"
 	internalai "image-tools/internal/ai"
 	"image-tools/internal/backends"
 	"image-tools/internal/httpx"
 	internaljobs "image-tools/internal/jobs"
 	"image-tools/internal/models"
-	internalquarantine "image-tools/internal/quarantine"
+	"image-tools/internal/opid"
 	"image-tools/internal/safety"
+	"image-tools/internal/steps"
+	"image-tools/internal/storage"
 )
+
+func intendedUse(p *sharedv1.AIParams) safety.Use {
+	u := safety.Use{Sell: p.GetSell(), Host: p.GetHost(), Public: p.GetPublic()}
+	for _, item := range []struct {
+		k  string
+		on bool
+	}{
+		{"away", p.GetAwayOk() || p.GetAllowByok()}, {"cost", p.GetCostOk() || p.GetAllowByok()},
+		{"private", p.GetPrivateOk()}, {"terms", p.GetTermsOk()}, {"likeness", p.GetConsentAffirmed()},
+	} {
+		if item.on {
+			u.OK = append(u.OK, item.k)
+		}
+	}
+	return u
+}
 
 // admissionError retains the existing error vocabulary across both transports.
 // Core admission is shared: stored-input execution cannot bypass the deployment
@@ -35,11 +54,11 @@ func rejectAdmission(status int, code, message string) error {
 	return &admissionError{status: status, code: code, message: message}
 }
 
-func (h *Deps) preflightAdmission(ctx context.Context, op string, params *aiv1.AIParams, operationID string) (safety.Decision, error) {
+func (h *Deps) preflightAdmission(ctx context.Context, op string, params *sharedv1.AIParams, operationID string) (safety.Decision, error) {
 	if _, ok := internalai.Get(op); !ok {
 		return safety.Decision{}, rejectAdmission(http.StatusNotFound, httpx.CodeNotFound, fmt.Sprintf("unknown AI operation %q", op))
 	}
-	for _, validate := range []func(string, *aiv1.AIParams) error{validateOpParams, validateSegmentationSemantics} {
+	for _, validate := range []func(string, *sharedv1.AIParams) error{validateOpParams, validateSegmentationSemantics} {
 		if err := validate(op, params); err != nil {
 			return safety.Decision{}, rejectAdmission(http.StatusBadRequest, httpx.CodeInvalidRequest, err.Error())
 		}
@@ -58,7 +77,7 @@ func (h *Deps) preflightAdmission(ctx context.Context, op string, params *aiv1.A
 	// The consent rules that depend on where the work runs are applied after the
 	// route is planned (admitStored); this first pass carries the tier-wide
 	// refusals (minor-safety, a public deployment's tier rule) that need no plan.
-	decision := h.Gate.Evaluate(op, params.GetConsentAffirmed())
+	decision := h.Gate.Policy().SourcePreview(ctx, op, params.GetConsentAffirmed())
 	if !decision.Allowed {
 		return safety.Decision{}, decisionAdmissionError(decision)
 	}
@@ -78,7 +97,7 @@ func decisionAdmissionError(decision safety.Decision) error {
 
 // admitStored receives only owned blob references, never filesystem paths or
 // remote URLs. A retained admission is reconciled before current model selection.
-func (h *Deps) admitStored(ctx context.Context, op string, params *aiv1.AIParams, inputKey, maskKey, referenceKey, operationID string, gate safety.Decision) (*aiv1.SubmitAIResponse, error) {
+func (h *Deps) admitStored(ctx context.Context, op string, params *sharedv1.AIParams, inputKey, maskKey, referenceKey, operationID string, gate safety.Decision) (*sharedv1.SubmitAIResponse, error) {
 	meta, ok := internalai.Get(op)
 	if !ok {
 		return nil, rejectAdmission(http.StatusNotFound, httpx.CodeNotFound, "unknown AI operation")
@@ -90,8 +109,8 @@ func (h *Deps) admitStored(ctx context.Context, op string, params *aiv1.AIParams
 		if ref == "" {
 			continue
 		}
-		if internalquarantine.IsKey(ref) {
-			return nil, rejectAdmission(http.StatusBadRequest, httpx.CodeInvalidRequest, "a quarantined refusal cannot be used as AI input")
+		if !storage.CanReadArtifact(ref) {
+			return nil, rejectAdmission(http.StatusNotFound, httpx.CodeNotFound, "input or mask does not identify an Image Tools artifact")
 		}
 		reader, _, err := h.Store.Get(ctx, ref)
 		if err != nil {
@@ -104,7 +123,7 @@ func (h *Deps) admitStored(ctx context.Context, op string, params *aiv1.AIParams
 	}
 	// A preset is admitted as the operation it runs: its plan, consent, capacity and
 	// output review are that operation's. The fingerprint below is that request's.
-	op, params = presetRequest(op, params, inputKey, referenceKey)
+	op, params = steps.ExpandPreset(op, params, inputKey, referenceKey)
 	fingerprint := ""
 	if operationID != "" {
 		var err error
@@ -126,11 +145,13 @@ func (h *Deps) admitStored(ctx context.Context, op string, params *aiv1.AIParams
 	}
 	faces := h.newInputFaces(inputKey, referenceKey)
 	requestParams := paramsMap(params)
-	modelOverride, err := h.extentDefaults(op, params, requestParams)
+	swap, err := steps.ResolveSwap(op, requestParams)
 	if err != nil {
 		return nil, rejectAdmission(http.StatusBadRequest, httpx.CodeInvalidRequest, err.Error())
 	}
-	plan, err := h.Engine.Plan(ctx, internalai.PlanRequest{Operation: op, ModelOverride: modelOverride, AllowBYOK: allowBYOKForParams(params), QualityPolicy: qualityPolicyForParams(params), FallbackPolicy: fallbackPolicyForParams(params), Priority: priorityForParams(params), AllowReclaim: allowReclaimForParams(params), RequireGPU: params.GetRequireGpu(), ForceCPU: params.GetForceCpu(), Role: params.GetOpenrouterRole(), Adapters: adapterRequests(params), AutoAcquire: autoAcquireForParams(params), Prompt: params.GetPrompt(), Variations: int(params.GetVariations()), EditStyle: params.GetEditStyle(), MaxWaitSeconds: maxWaitForParams(params), MaxCostUSD: maxCostForParams(params), ConsentAffirmed: params.GetConsentAffirmed(), InputFaces: faces.Func()})
+	request := planRequest(op, params, swap.Defaults(params.GetModelOverride(), requestParams))
+	request.InputFaces = faces.Func()
+	plan, err := h.Engine.Plan(ctx, request)
 	if err != nil {
 		return nil, planAdmissionError(err)
 	}
@@ -149,27 +170,32 @@ func (h *Deps) admitStored(ctx context.Context, op string, params *aiv1.AIParams
 		// run. The weight is the plan's (raised by any adapter stack, decision C4)
 		// and never below the operation's own.
 		weight := safety.MaxWeight(safety.OpWeight(op), safety.Weight(plan.Weight))
-		decision := h.Gate.EvaluateRouteInput(ctx, weight, op, plan.Tier, params.GetConsentAffirmed(), faces.Func())
+		decision := h.Gate.Confirmation(ctx, weight, op, plan.Tier, faces.Func()).Preview(ctx, params.GetConsentAffirmed())
 		if !decision.Allowed {
 			return nil, decisionAdmissionError(decision)
 		}
 		consentBasis = decision.ConsentBasis
-		if decision.RecordConsent {
-			if err := h.Gate.RecordConsent(ctx, op, decision.Weight, plan.Tier+":"+plan.ModelID); err != nil {
-				h.logf("ai.submit consent log: %v", err)
-			}
-		}
+
 	}
 	// A look that found nobody is remembered on the job, so a re-route chosen
 	// after it was queued does not have to ask again.
 	consentWaived := faces.Clear()
-	payload := internalai.Payload{Operation: op, InputKey: inputKey, MaskKey: maskKey, ReferenceKey: referenceKey, ConsentAffirmed: params.GetConsentAffirmed(), ModelID: plan.ModelID, Backend: plan.Provider, Tier: plan.Tier, GPU: plan.GPUViable, RequireGPU: params.GetRequireGpu(), AllowBYOK: plan.AllowBYOK, CapacityPriority: priorityForParams(params), AllowReclaim: allowReclaimForParams(params), AutoScanNSFW: params.GetAutoScanNsfw() || gate.ForceNSFWScan, ConsentWaived: consentWaived, ConsentBasis: consentBasis, Variations: int(params.GetVariations()), Params: paramsWithPlan(requestParams, plan.Params), Adapters: plan.Adapters, AutoAcquire: plan.AutoAcquire, Route: plan.Route, PreserveIdentity: params.PreserveIdentity}
+	payload := internalai.Payload{
+		Operation: op, InputKey: inputKey, MaskKey: maskKey, ReferenceKey: referenceKey,
+		ConsentAffirmed: params.GetConsentAffirmed(), ConsentWaived: consentWaived, ConsentBasis: consentBasis,
+		ModelID: plan.ModelID, Backend: plan.Provider, Tier: plan.Tier, GPU: plan.GPUViable, RequireGPU: params.GetRequireGpu(),
+		AllowBYOK: plan.AllowBYOK, CapacityPriority: priorityForParams(params), AllowReclaim: allowReclaimForParams(params),
+		AutoScanNSFW: params.GetAutoScanNsfw() || gate.ForceNSFWScan, Variations: int(params.GetVariations()),
+		Params: paramsWithPlan(requestParams, plan.Params), Adapters: plan.Adapters, AutoAcquire: plan.AutoAcquire,
+		InstalledOnly: plan.InstalledOnly, Route: plan.Route, PreserveIdentity: params.PreserveIdentity,
+	}
+	payload.Use, payload.Swap = request.Use, swap
 	raw, err := json.Marshal(payload)
 	if err != nil {
 		return nil, rejectAdmission(http.StatusInternalServerError, httpx.CodeInternal, "failed to prepare job")
 	}
 	timeout := 0
-	if op == "segment" {
+	if op == opid.Segment {
 		timeout = 180
 	} else if operationID != "" {
 		timeout = 30 * 60
@@ -183,31 +209,6 @@ func (h *Deps) admitStored(ctx context.Context, op string, params *aiv1.AIParams
 		return nil, rejectAdmission(http.StatusServiceUnavailable, httpx.CodeInternal, "failed to enqueue job")
 	}
 	return savedAdmission(job, plan.Warnings)
-}
-
-// extentDefaults applies what a swap extent pins to the request: the model a
-// stage needs (a general editor for the whole head) when the caller named none,
-// and the instruction that stage is given when the caller wrote none. It fails
-// for an extent the operation does not declare, before any job exists.
-func (h *Deps) extentDefaults(op string, params *aiv1.AIParams, requestParams map[string]string) (string, error) {
-	modelOverride := params.GetModelOverride()
-	model, err := internalai.ExtentModel(op, requestParams)
-	if err != nil {
-		return "", err
-	}
-	if modelOverride == "" {
-		modelOverride = model
-	}
-	if requestParams["prompt"] == "" {
-		prompt, err := internalai.ExtentPrompt(op, requestParams)
-		if err != nil {
-			return "", err
-		}
-		if prompt != "" && modelOverride == model {
-			requestParams["prompt"] = prompt
-		}
-	}
-	return modelOverride, nil
 }
 
 // bindPosePreprocessorInput links a multipart source image to a ControlNet pose
@@ -260,23 +261,20 @@ func (h *Deps) reviewMinorInput(ctx context.Context, op string, gate safety.Deci
 	if !decision.Allowed {
 		return decisionAdmissionError(decision)
 	}
-	if decision.Shadow {
-		h.logf("ai.submit shadow safety refusal recorded: %s", decision.Reason)
-	}
 	return nil
 }
 
-func savedAdmission(job internaljobs.Job, warnings []string) (*aiv1.SubmitAIResponse, error) {
+func savedAdmission(job internaljobs.Job, warnings []string) (*sharedv1.SubmitAIResponse, error) {
 	var payload internalai.Payload
 	if err := decodeSavedAIPayload(job, &payload); err != nil {
 		return nil, rejectAdmission(http.StatusInternalServerError, httpx.CodeInternal, "retained operation payload is invalid")
 	}
-	return &aiv1.SubmitAIResponse{JobId: job.ID, EstimatedSeconds: int32(job.EstimatedSeconds), ModelId: payload.ModelID, Tier: payload.Tier, Warnings: warnings}, nil
+	return &sharedv1.SubmitAIResponse{JobId: job.ID, EstimatedSeconds: int32(job.EstimatedSeconds), ModelId: payload.ModelID, Tier: payload.Tier, Warnings: warnings}, nil
 }
 
 // autoAcquireForParams returns the caller's explicit auto-acquire choice, or
 // nil to use the service default.
-func autoAcquireForParams(params *aiv1.AIParams) *bool {
+func autoAcquireForParams(params *sharedv1.AIParams) *bool {
 	if params == nil || params.AutoAcquire == nil {
 		return nil
 	}
@@ -301,10 +299,10 @@ func planAdmissionError(err error) error {
 
 func (e *admissionError) Unwrap() error { return e.cause }
 
-func (h *Deps) submitStored(ctx context.Context, request *aiv1.SubmitStoredAIRequest) (*aiv1.SubmitAIResponse, error) {
+func (h *Deps) submitStored(ctx context.Context, request *aiv1.SubmitStoredAIRequest) (*sharedv1.SubmitAIResponse, error) {
 	params := request.GetParams()
 	if params == nil {
-		params = &aiv1.AIParams{}
+		params = &sharedv1.AIParams{}
 	}
 	operationID := strings.TrimSpace(request.GetOperationId())
 	if operationID == "" {
@@ -320,6 +318,6 @@ func (h *Deps) submitStored(ctx context.Context, request *aiv1.SubmitStoredAIReq
 // SubmitStoredAI exposes the same owner admission path to in-process durable
 // workflows. Callers cannot bypass preflight, safety, model selection, or job
 // identity by submitting a child job directly.
-func (h *Deps) SubmitStoredAI(ctx context.Context, request *aiv1.SubmitStoredAIRequest) (*aiv1.SubmitAIResponse, error) {
+func (h *Deps) SubmitStoredAI(ctx context.Context, request *aiv1.SubmitStoredAIRequest) (*sharedv1.SubmitAIResponse, error) {
 	return h.submitStored(ctx, request)
 }

@@ -217,17 +217,21 @@ as an imported model: it registers at local tier with a user-imported
 provenance label, and public/BYOK serving of an unverified-license import is
 refused unless `--attest-commercial-rights` is passed.
 
+Adapter IDs follow the [same registration rules as models](model-registry.md).
+Check **Jobs** before retrying. Use `image-tools adapters install <id> --wait`
+to continue a registered import. Repeating an import cannot change the
+source, architecture or rights. Use a new ID for a different definition.
+Removing an adapter whose weights are referenced by local path leaves
+that file in place.
+
 ## How a request carries an adapter stack
 
-A generation request carries a **typed, ordered adapter stack** built from the
-repeatable conditioning flags on the `ai` submit verbs
-(`generate` / `img2img`, plus the read-only `explain`):
+Use repeatable conditioning flags on `ai generate` or `ai img2img`. The
+read-only `ai explain` command accepts the same ordered stack. Set `control`
+and `reference` to image keys from your installation before submitting.
 
 ```bash
-image-tools ai generate --model sd-1.5 --prompt "a serene mountain lake" \
-  --lora lcm-lora-sdv1-5:1.0 \
-  --controlnet controlnet-canny-sd15:1.0:<control-image-key> \
-  --ip-adapter ip-adapter-sd15:0.6:<reference-image-key>
+image-tools ai generate --model sd-1.5 --prompt "a serene mountain lake" --lora lcm-lora-sdv1-5:1.0 --controlnet "controlnet-canny-sd15:1.0:$control" --ip-adapter "ip-adapter-sd15:0.6:$reference"
 ```
 
 Spec forms (the first colon-delimited field is always the adapter id):

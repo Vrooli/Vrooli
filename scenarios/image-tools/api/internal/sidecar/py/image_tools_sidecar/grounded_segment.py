@@ -110,7 +110,9 @@ def run(model_dir: str, image_path: str, out_path: str, prompt_json: str, device
     detector_dir, segmenter_dir = layout(model_dir)
     device = torch.device(device_name)
     started = time.monotonic()
-    image, _raster = _common.load_oriented_image(image_path, 16_000_000)
+    image, _ = _common.load_oriented_image(image_path, _common.CAMERA_PIXELS)
+    source_size = image.size
+    image = _common.fit_for_model(image, 1536)
     width, height = image.size
 
     det_started = time.monotonic()
@@ -140,13 +142,13 @@ def run(model_dir: str, image_path: str, out_path: str, prompt_json: str, device
         [selected], sam_inputs["original_sizes"], mask_threshold=0.0, binarize=True
     )
     mask = masks[0][0, 0].detach().cpu().numpy().astype("uint8") * 255
-    sam2._write_mask(mask, out_path)
+    sam2._write_mask(mask, out_path, source_size)
 
     metrics = {
         "device": device_name,
         "phrase": phrase,
         "detector_score": round(score, 4),
-        "box_xyxy": [round(v, 1) for v in box],
+        "box_xyxy": [round(v * source_size[i % 2] / image.size[i % 2], 1) for i, v in enumerate(box)],
         "mask_area_fraction": round(float((mask > 0).mean()), 6),
         "elapsed_ms": round((time.monotonic() - started) * 1000),
         "detect_ms": round(detect_ms),

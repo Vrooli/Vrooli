@@ -1,6 +1,8 @@
 package video
 
 import (
+	"image-tools/internal/opid"
+
 	"bytes"
 	"context"
 	"errors"
@@ -10,7 +12,7 @@ import (
 	"strconv"
 )
 
-const StillsOperation = "video_stills"
+const StillsOperation = opid.VideoStills
 
 // Stills extracts display frames at the requested timestamps and lays them out
 // in row-major order. One timestamp produces a single still.

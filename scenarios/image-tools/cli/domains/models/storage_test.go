@@ -22,7 +22,7 @@ type storageService struct {
 
 func storageReport() *modelsv1.ModelStorageReport {
 	return &modelsv1.ModelStorageReport{
-		Policy:               &modelsv1.ModelStoragePolicy{FloorBytes: 120 << 30, ReserveBytes: 24 << 30, AmpleBytes: 96 << 30, AutoAcquire: true, AutoOffload: true, IntervalSeconds: 1800},
+		Policy:               &modelsv1.ModelStoragePolicy{FloorBytes: 120 << 30, ReserveBytes: 24 << 30, AmpleBytes: 96 << 30, AutoAcquire: true, AutoOffload: false, IntervalSeconds: 1800},
 		FreeBytes:            170 << 30,
 		HeadroomBytes:        50 << 30,
 		Mode:                 "adaptive",
@@ -83,7 +83,7 @@ func runStorageCommand(t *testing.T, name string, flags, positionals map[string]
 
 func TestStorageShowsThresholdCandidatesAndReceipts(t *testing.T) {
 	_, out := runStorageCommand(t, "storage", nil, nil)
-	for _, want := range []string{"mode adaptive", "Idle threshold: 3.0d", "sd-1.5", "SELECTED (idle_beyond_threshold)", "protected: not_auto_reacquirable", "receipt", "dncnn removed"} {
+	for _, want := range []string{"Removal requires --apply", "mode adaptive", "Idle threshold: 3.0d", "sd-1.5", "SELECTED (idle_beyond_threshold)", "protected: not_auto_reacquirable", "receipt", "dncnn removed"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("storage output lacks %q:\n%s", want, out)
 		}

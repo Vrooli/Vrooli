@@ -15,11 +15,13 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/types/known/structpb"
 	"image-tools/cli/internal/jobstate"
+	"image-tools/cli/internal/opid"
 	"image-tools/cli/internal/verdictfmt"
 
 	aiv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/ai"
 	aiconnect "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/ai/ai_v1connect"
 	modelsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/models"
+	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/shared"
 )
 
 type handlers struct {
@@ -65,11 +67,11 @@ func formatOperation(op *aiv1.AIOperationInfo) string {
 	return fmt.Sprintf("%s (default: %s, %s)", row, op.DefaultModelId, verdictfmt.Label(op.DefaultVerdict.GetGrade()))
 }
 
-// submit returns a RunCtx handler for one AI op. inputField/maskField name the
-// positional/flag the op reads (empty when the op needs none).
-func (h *handlers) submit(operation string, needsInput, needsMask, needsReference bool) func(cliapp.RunContext) error {
+// submit binds one tool’s declared files and options to the AI handler.
+func (h *handlers) submit(spec submitSpec) func(cliapp.RunContext) error {
+	operation := spec.Op
 	return func(ctx cliapp.RunContext) error {
-		if boolOr(ctx, "pose-control") && !needsInput {
+		if boolOr(ctx, "pose-control") && !spec.NeedsInput {
 			return fmt.Errorf("--pose-control requires an input-image command such as ai img2img or ai edit")
 		}
 		// --explain is a read-only dry-run: resolve which model/technique would run
@@ -78,23 +80,23 @@ func (h *handlers) submit(operation string, needsInput, needsMask, needsReferenc
 			return h.explainResolution(ctx, operation)
 		}
 		input := ""
-		if needsInput {
+		if spec.NeedsInput {
 			input = ctx.Positional("input")
 			if input == "" {
 				return fmt.Errorf("an input image path is required")
 			}
 		}
 		mask := ""
-		if needsMask || (operation == "image_to_object" && ctx.FlagDeclared("mask")) {
+		if spec.NeedsMask || ctx.FlagDeclared("mask") {
 			mask = ctx.Flag("mask")
-			if needsMask && mask == "" {
+			if spec.NeedsMask && mask == "" {
 				return fmt.Errorf("--mask is required for %s", operation)
 			}
 		}
 		reference := ""
-		if needsReference || ctx.FlagDeclared("reference") {
+		if spec.NeedsReference || ctx.FlagDeclared("reference") {
 			reference = ctx.Flag("reference")
-			if needsReference && reference == "" {
+			if spec.NeedsReference && reference == "" {
 				return fmt.Errorf("--reference is required for %s: the image that supplies the face", operation)
 			}
 		}
@@ -102,73 +104,12 @@ func (h *handlers) submit(operation string, needsInput, needsMask, needsReferenc
 		if err != nil {
 			return err
 		}
-		if operation == "face_swap" {
-			faceParams, err := faceSwapParams(ctx)
-			if err != nil {
-				return err
-			}
-			if err := mergeOpParams(params, faceParams); err != nil {
-				return err
-			}
+		controls, err := spec.controls(ctx)
+		if err != nil {
+			return err
 		}
-		if operation == "color_transfer" || operation == "mask_composite" {
-			transferParams, err := regionOpParams(ctx)
-			if err != nil {
-				return err
-			}
-			if err := mergeOpParams(params, transferParams); err != nil {
-				return err
-			}
-		}
-		if operation == "pose_generate" {
-			generateParams, err := poseGenerateParams(ctx)
-			if err != nil {
-				return err
-			}
-			if err := mergeOpParams(params, generateParams); err != nil {
-				return err
-			}
-		}
-		if operation == "pose_chart_split" || operation == "pose_extract" {
-			poseParams, err := poseOpParams(ctx)
-			if err != nil {
-				return err
-			}
-			if err := mergeOpParams(params, poseParams); err != nil {
-				return err
-			}
-		}
-		if operation == "inpaint" {
-			contextRaw, edgeRaw := flagOr(ctx, "crop-context-pixels"), flagOr(ctx, "crop-max-edge-px")
-			neutralize := boolOr(ctx, "neutralize-masked-pixels")
-			if boolOr(ctx, "crop-to-mask") || contextRaw != "" || edgeRaw != "" || neutralize {
-				if !boolOr(ctx, "crop-to-mask") {
-					return fmt.Errorf("inpaint crop controls and --neutralize-masked-pixels require --crop-to-mask")
-				}
-				// Inpaint knobs travel through op_params; the capability manifest's
-				// schema (and its requiresTrue rule) is the server-side contract.
-				extra := map[string]any{
-					"inpaint_crop_to_mask":             true,
-					"inpaint_neutralize_masked_pixels": neutralize,
-				}
-				if contextRaw != "" {
-					value, err := strconv.ParseUint(contextRaw, 10, 32)
-					if err != nil || value > 512 {
-						return fmt.Errorf("invalid --crop-context-pixels %q: expected 0..512", contextRaw)
-					}
-					extra["inpaint_context_pixels"] = float64(value)
-				}
-				if edgeRaw != "" {
-					value, err := strconv.ParseUint(edgeRaw, 10, 32)
-					if err != nil || (value != 512 && value != 1024) {
-						return fmt.Errorf("invalid --crop-max-edge-px %q: expected 512 or 1024", edgeRaw)
-					}
-					extra["inpaint_max_edge_px"] = float64(value)
-				}
-				if err := mergeOpParams(params, extra); err != nil {
-					return err
-				}
-			}
+		if err := mergeOpParams(params, controls); err != nil {
+			return err
 		}
 		var removalRegions []string
 		if ctx.FlagDeclared("remove-region") {
@@ -229,25 +170,16 @@ func (h *handlers) submit(operation string, needsInput, needsMask, needsReferenc
 				return err
 			}
 		}
-		if raw := flagOr(ctx, "mesh-resolution"); raw != "" {
-			resolution, err := strconv.ParseUint(raw, 10, 32)
-			if err != nil || (resolution != 128 && resolution != 256) {
-				return fmt.Errorf("invalid --mesh-resolution %q: expected 128 or 256", raw)
-			}
-			if err := mergeOpParams(params, map[string]any{"mesh_resolution": float64(resolution)}); err != nil {
-				return err
-			}
-		}
-		if isBookArtPreset(operation) {
+		if len(spec.Stages) > 0 {
 			widthIn, err := strconv.ParseFloat(ctx.Flag("width-in"), 64)
-			if err != nil || widthIn <= 0 {
+			if err != nil || math.IsNaN(widthIn) || math.IsInf(widthIn, 0) || widthIn <= 0 {
 				return fmt.Errorf("book-art recipes require a positive --width-in")
 			}
 			heightIn, err := strconv.ParseFloat(ctx.Flag("height-in"), 64)
-			if err != nil || heightIn <= 0 {
+			if err != nil || math.IsNaN(heightIn) || math.IsInf(heightIn, 0) || heightIn <= 0 {
 				return fmt.Errorf("book-art recipes require a positive --height-in")
 			}
-			return runBookArtRecipe(ctx, h.core, operation, params, widthIn, heightIn)
+			return runBookArtRecipe(ctx, h.core, spec, params, widthIn, heightIn)
 		}
 		resp, err := submitAI(h.core, operation, input, mask, reference, params, flagOr(ctx, "operation-id"))
 		if err != nil {
@@ -269,7 +201,7 @@ func (h *handlers) submit(operation string, needsInput, needsMask, needsReferenc
 			})
 		}
 		downloadPath := out
-		if operation == "caption" {
+		if operation == opid.Caption {
 			// Caption results are structured text, not image bytes. Do not write
 			// their JSON blob to a path that may have an image extension.
 			downloadPath = ""
@@ -279,7 +211,7 @@ func (h *handlers) submit(operation string, needsInput, needsMask, needsReferenc
 			return werr
 		}
 		var caption *captionOutput
-		if operation == "caption" {
+		if operation == opid.Caption {
 			data, err := fetchBlob(h.core, job.GetResultRef())
 			if err != nil {
 				return err
@@ -426,185 +358,8 @@ func (h *handlers) explainResolution(ctx cliapp.RunContext, operation string) er
 	})
 }
 
-// buildParams assembles AIParams from whichever flags the command declared.
-// mergeOpParams merges operation-specific values into AIParams.op_params,
-// preserving anything already provided by --op-params.
-// faceSwapParams turns the face_swap flags into the operation's op_params.
-// Only flags the person set are sent, so the server's defaults stay the
-// defaults; the capability schema is the contract for ranges.
-func faceSwapParams(ctx cliapp.RunContext) (map[string]any, error) {
-	out := map[string]any{}
-	for flag, key := range map[string]string{"target-face": "target_face", "source-face": "source_face"} {
-		raw := flagOr(ctx, flag)
-		if raw == "" {
-			continue
-		}
-		index, err := strconv.ParseUint(raw, 10, 32)
-		if err != nil || index > 63 {
-			return nil, fmt.Errorf("invalid --%s %q: expected a face index 0..63 (largest face first)", flag, raw)
-		}
-		out[key] = float64(index)
-	}
-	if boolOr(ctx, "all-faces") {
-		out["all_faces"] = true
-	}
-	if boolOr(ctx, "no-occlusion") {
-		out["occlusion"] = false
-	}
-	if raw := flagOr(ctx, "color-match"); raw != "" {
-		strength, err := strconv.ParseFloat(raw, 64)
-		if err != nil || strength < 0 || strength > 1 {
-			return nil, fmt.Errorf("invalid --color-match %q: expected 0..1", raw)
-		}
-		out["color_match"] = strength
-	}
-	if raw := flagOr(ctx, "face-strength"); raw != "" {
-		strength, err := strconv.ParseFloat(raw, 64)
-		if err != nil || strength < 0 || strength > 1 {
-			return nil, fmt.Errorf("invalid --face-strength %q: expected 0..1", raw)
-		}
-		out["face_strength"] = strength
-	}
-	// The extent and match vocabularies are the manifest's: the server validates
-	// the ids against its declaration and says what it accepts.
-	if extent := flagOr(ctx, "extent"); extent != "" {
-		out["extent"] = strings.ReplaceAll(strings.ToLower(extent), "-", "_")
-	}
-	if target := flagOr(ctx, "skin-target"); target != "" {
-		out["skin_target"] = strings.ReplaceAll(strings.ToLower(target), "-", "_")
-	}
-	if raw := flagOr(ctx, "match"); raw != "" {
-		var stages []any
-		for _, stage := range strings.Split(raw, ",") {
-			if stage = strings.TrimSpace(stage); stage != "" {
-				stages = append(stages, strings.ReplaceAll(strings.ToLower(stage), "-", "_"))
-			}
-		}
-		out["match"] = stages
-	}
-	return out, nil
-}
-
-// regionOpParams turns the flags of the region operations (colour transfer, mask
-// composite) into op_params. --strength is the shared AIParams field and travels
-// with the other common flags.
-func regionOpParams(ctx cliapp.RunContext) (map[string]any, error) {
-	out := map[string]any{}
-	for flag, spec := range map[string]struct {
-		key      string
-		max      float64
-		describe string
-	}{
-		"luminance":  {"luminance", 1, "0..1"},
-		"flatten":    {"flatten", 1, "0..1"},
-		"feather-px": {"feather_px", 64, "0..64"},
-		"grow-px":    {"grow_px", 64, "0..64"},
-	} {
-		raw := flagOr(ctx, flag)
-		if raw == "" {
-			continue
-		}
-		value, err := strconv.ParseFloat(raw, 64)
-		if err != nil || value < 0 || value > spec.max {
-			return nil, fmt.Errorf("invalid --%s %q: expected %s", flag, raw, spec.describe)
-		}
-		out[spec.key] = value
-	}
-	return out, nil
-}
-
-// poseGenerateParams turns the pose-generate flags into op_params; the capability
-// schema is the server-side contract for the ranges.
-func poseGenerateParams(ctx cliapp.RunContext) (map[string]any, error) {
-	out := map[string]any{}
-	if raw := flagOr(ctx, "pose-cell"); raw != "" {
-		n, err := strconv.Atoi(raw)
-		if err != nil || n < 1 || n > 144 {
-			return nil, fmt.Errorf("invalid --pose-cell %q: expected a chart cell number, 1..144", raw)
-		}
-		out["pose_cell"] = float64(n)
-	}
-	if grid := flagOr(ctx, "pose-grid"); grid != "" {
-		out["pose_grid"] = grid
-	}
-	if raw := flagOr(ctx, "pose-prepare"); raw != "" {
-		out["pose_prepare"] = strings.ReplaceAll(strings.ToLower(raw), "-", "_")
-	}
-	for flag, spec := range map[string]struct {
-		key      string
-		min, max float64
-	}{
-		"pose-strength":      {"pose_strength", 0.1, 2},
-		"character-strength": {"character_strength", 0.05, 1},
-	} {
-		raw := flagOr(ctx, flag)
-		if raw == "" {
-			continue
-		}
-		value, err := strconv.ParseFloat(raw, 64)
-		if err != nil || value < spec.min || value > spec.max {
-			return nil, fmt.Errorf("invalid --%s %q: expected %g..%g", flag, raw, spec.min, spec.max)
-		}
-		out[spec.key] = value
-	}
-	return out, nil
-}
-
-// poseOpParams turns the flags of the pose operations (chart split, pose
-// extraction) into op_params; the capability schema is the server-side contract
-// for the ranges.
-func poseOpParams(ctx cliapp.RunContext) (map[string]any, error) {
-	out := map[string]any{}
-	if grid := flagOr(ctx, "grid"); grid != "" {
-		out["grid"] = grid
-	}
-	for flag, spec := range map[string]struct {
-		key      string
-		min, max float64
-		describe string
-	}{
-		"gap":     {"gap", 0.005, 0.2, "0.005..0.2"},
-		"padding": {"padding", 0, 0.3, "0..0.3"},
-	} {
-		raw := flagOr(ctx, flag)
-		if raw == "" {
-			continue
-		}
-		value, err := strconv.ParseFloat(raw, 64)
-		if err != nil || value < spec.min || value > spec.max {
-			return nil, fmt.Errorf("invalid --%s %q: expected %s", flag, raw, spec.describe)
-		}
-		out[spec.key] = value
-	}
-	if raw := flagOr(ctx, "prepare"); raw != "" {
-		out["prepare"] = strings.ReplaceAll(strings.ToLower(raw), "-", "_")
-	}
-	if raw := flagOr(ctx, "max-people"); raw != "" {
-		n, err := strconv.Atoi(raw)
-		if err != nil || n < 1 || n > 16 {
-			return nil, fmt.Errorf("invalid --max-people %q: expected 1..16", raw)
-		}
-		out["max_people"] = float64(n)
-	}
-	if raw := flagOr(ctx, "box"); raw != "" {
-		parts := strings.Split(raw, ",")
-		if len(parts) != 4 {
-			return nil, fmt.Errorf("invalid --box %q: expected x0,y0,x1,y1 in pixels", raw)
-		}
-		corners := make([]any, 0, 4)
-		for _, part := range parts {
-			value, err := strconv.ParseFloat(strings.TrimSpace(part), 64)
-			if err != nil || value < 0 {
-				return nil, fmt.Errorf("invalid --box %q: expected x0,y0,x1,y1 in pixels", raw)
-			}
-			corners = append(corners, value)
-		}
-		out["box"] = corners
-	}
-	return out, nil
-}
-
-func mergeOpParams(p *aiv1.AIParams, extra map[string]any) error {
+// Merge operation flags with caller-supplied op_params.
+func mergeOpParams(p *sharedv1.AIParams, extra map[string]any) error {
 	if len(extra) == 0 {
 		return nil
 	}
@@ -613,6 +368,9 @@ func mergeOpParams(p *aiv1.AIParams, extra map[string]any) error {
 		values = p.GetOpParams().AsMap()
 	}
 	for k, v := range extra {
+		if _, duplicate := values[k]; duplicate {
+			return fmt.Errorf("duplicate setting %q in --op-params", k)
+		}
 		values[k] = v
 	}
 	structured, err := structpb.NewStruct(values)
@@ -623,19 +381,17 @@ func mergeOpParams(p *aiv1.AIParams, extra map[string]any) error {
 	return nil
 }
 
-func buildParams(ctx cliapp.RunContext) (*aiv1.AIParams, error) {
-	p := &aiv1.AIParams{
+func buildParams(ctx cliapp.RunContext) (*sharedv1.AIParams, error) {
+	p := &sharedv1.AIParams{
 		Prompt:           flagOr(ctx, "prompt"),
 		NegativePrompt:   flagOr(ctx, "negative"),
-		Seed:             i64(flagOr(ctx, "seed")),
-		Width:            i32(flagOr(ctx, "width")),
-		Height:           i32(flagOr(ctx, "height")),
-		Steps:            i32(flagOr(ctx, "steps")),
-		CfgScale:         f64(flagOr(ctx, "cfg-scale")),
-		Variations:       i32(flagOr(ctx, "variations")),
-		Strength:         f64(flagOr(ctx, "strength")),
-		Scale:            i32(flagOr(ctx, "scale")),
-		Realism:          f64(flagOr(ctx, "realism")),
+		Sell:             boolOr(ctx, "sell"),
+		Host:             boolOr(ctx, "host"),
+		Public:           boolOr(ctx, "public"),
+		PrivateOk:        boolOr(ctx, "private-ok"),
+		TermsOk:          boolOr(ctx, "terms-ok"),
+		AwayOk:           boolOr(ctx, "away-ok"),
+		CostOk:           boolOr(ctx, "cost-ok"),
 		FaceAware:        boolOr(ctx, "face-aware"),
 		ModelOverride:    flagOr(ctx, "model"),
 		AllowByok:        boolOr(ctx, "byok"),
@@ -652,7 +408,32 @@ func buildParams(ctx cliapp.RunContext) (*aiv1.AIParams, error) {
 		Adapters:         adapterRefs(ctx),
 		PreserveIdentity: optionalPreserveIdentity(ctx),
 	}
+	for name, field := range map[string]*int32{"width": &p.Width, "height": &p.Height, "steps": &p.Steps, "variations": &p.Variations, "scale": &p.Scale} {
+		if raw := flagOr(ctx, name); raw != "" {
+			value, err := strconv.ParseInt(raw, 10, 32)
+			if err != nil {
+				return nil, fmt.Errorf("invalid --%s: %w", name, err)
+			}
+			*field = int32(value)
+		}
+	}
+	for name, field := range map[string]*float64{"cfg-scale": &p.CfgScale, "strength": &p.Strength, "realism": &p.Realism} {
+		if raw := flagOr(ctx, name); raw != "" {
+			value, err := strconv.ParseFloat(raw, 64)
+			if err != nil || math.IsNaN(value) || math.IsInf(value, 0) {
+				return nil, fmt.Errorf("invalid --%s %q: expected a finite number", name, raw)
+			}
+			*field = value
+		}
+	}
 	var err error
+	if raw := flagOr(ctx, "seed"); raw != "" {
+		seed, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil {
+			return nil, fmt.Errorf("invalid --seed: %w", err)
+		}
+		p.Seed = &seed
+	}
 	if p.MaxWaitSeconds, err = optionalMaxWait(ctx); err != nil {
 		return nil, err
 	}
@@ -666,6 +447,9 @@ func buildParams(ctx cliapp.RunContext) (*aiv1.AIParams, error) {
 		var values map[string]any
 		if err := json.Unmarshal([]byte(raw), &values); err != nil {
 			return nil, fmt.Errorf("invalid --op-params JSON: %w", err)
+		}
+		if values == nil {
+			return nil, fmt.Errorf("--op-params requires a JSON object")
 		}
 		structured, err := structpb.NewStruct(values)
 		if err != nil {
@@ -812,18 +596,18 @@ func parseAdapterSpec(spec string) adapterSpec {
 	return out
 }
 
-func adapterRefs(ctx cliapp.RunContext) []*aiv1.AdapterRef {
+func adapterRefs(ctx cliapp.RunContext) []*sharedv1.AdapterRef {
 	specs := collectAdapterSpecs(ctx)
 	poseControl := boolOr(ctx, "pose-control")
 	if len(specs) == 0 && !poseControl {
 		return nil
 	}
-	out := make([]*aiv1.AdapterRef, 0, len(specs)+1)
+	out := make([]*sharedv1.AdapterRef, 0, len(specs)+1)
 	for _, s := range specs {
-		out = append(out, &aiv1.AdapterRef{AdapterId: s.id, Scale: s.scale, ConditioningImageKey: s.key, LicenseTermsAccepted: boolOr(ctx, "accept-openrail-m")})
+		out = append(out, &sharedv1.AdapterRef{AdapterId: s.id, Scale: s.scale, ConditioningImageKey: s.key, LicenseTermsAccepted: boolOr(ctx, "accept-openrail-m")})
 	}
 	if poseControl {
-		out = append(out, &aiv1.AdapterRef{
+		out = append(out, &sharedv1.AdapterRef{
 			AdapterId:            "controlnet-openpose-sd15",
 			Scale:                1,
 			PreprocessorOverride: "pose",
@@ -877,29 +661,9 @@ func boolOr(ctx cliapp.RunContext, name string) bool {
 	return false
 }
 
-func i32(s string) int32 {
-	// ParseInt with bitSize=32 bounds the result to int32 range, so the
-	// conversion below cannot overflow (avoids gosec G109).
-	n, err := strconv.ParseInt(s, 10, 32)
-	if err != nil {
-		return 0
-	}
-	return int32(n)
-}
-
-func i64(s string) int64 {
-	n, _ := strconv.ParseInt(s, 10, 64)
-	return n
-}
-
-func f64(s string) float64 {
-	f, _ := strconv.ParseFloat(s, 64)
-	return f
-}
-
 // submitStored composes native artifact refs without reuploading source bytes.
 func (h *handlers) submitStored(ctx cliapp.RunContext) error {
-	params := &aiv1.AIParams{}
+	params := &sharedv1.AIParams{}
 	if raw := ctx.Flag("params"); raw != "" {
 		if err := protojson.Unmarshal([]byte(raw), params); err != nil {
 			return fmt.Errorf("invalid --params: %w", err)

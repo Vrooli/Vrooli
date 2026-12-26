@@ -22,7 +22,7 @@ var Endpoints = []module.EndpointDescriptor{
 			Note:   "The request uses the locally configured native generation profile.",
 			ProtoPayloads: &module.RESTProtoPayloads{
 				Request:  module.RESTPayload{Transport: "json", Conformance: "transport_only"},
-				Response: module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.ops.RunOpResponse", Transport: "json", Conformance: "protojson"},
+				Response: module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.shared.RunOpResponse", Transport: "json", Conformance: "protojson"},
 				Error:    module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.shared.ErrorEnvelope", Transport: "json", Conformance: "protojson"},
 			},
 		},
@@ -37,7 +37,7 @@ var Endpoints = []module.EndpointDescriptor{
 			Note:   "Video and reference are multipart file parts, preceded by a bounded JSON parameters part.",
 			ProtoPayloads: &module.RESTProtoPayloads{
 				Request:  module.RESTPayload{Transport: "multipart/form-data", Conformance: "transport_only"},
-				Response: module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.ops.RunOpResponse", Transport: "json", Conformance: "protojson"},
+				Response: module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.shared.RunOpResponse", Transport: "json", Conformance: "protojson"},
 				Error:    module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.shared.ErrorEnvelope", Transport: "json", Conformance: "protojson"},
 			},
 		},
@@ -52,7 +52,7 @@ var Endpoints = []module.EndpointDescriptor{
 			Note:   "The file part streams a frame archive.",
 			ProtoPayloads: &module.RESTProtoPayloads{
 				Request:  module.RESTPayload{Transport: "multipart/form-data", Conformance: "transport_only"},
-				Response: module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.ops.RunOpResponse", Transport: "json", Conformance: "protojson"},
+				Response: module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.shared.RunOpResponse", Transport: "json", Conformance: "protojson"},
 				Error:    module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.shared.ErrorEnvelope", Transport: "json", Conformance: "protojson"},
 			},
 		},
@@ -67,7 +67,7 @@ var Endpoints = []module.EndpointDescriptor{
 			Note:   "Video and reference are streamed as multipart parts, with a bounded JSON parameters part.",
 			ProtoPayloads: &module.RESTProtoPayloads{
 				Request:  module.RESTPayload{Transport: "multipart/form-data", Conformance: "transport_only"},
-				Response: module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.ops.RunOpResponse", Transport: "json", Conformance: "protojson"},
+				Response: module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.shared.RunOpResponse", Transport: "json", Conformance: "protojson"},
 				Error:    module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.shared.ErrorEnvelope", Transport: "json", Conformance: "protojson"},
 			},
 		},
@@ -82,7 +82,7 @@ var Endpoints = []module.EndpointDescriptor{
 			Note:   "The file part streams binary video. The bounded params part is a JSON object.",
 			ProtoPayloads: &module.RESTProtoPayloads{
 				Request:  module.RESTPayload{Transport: "multipart/form-data", Conformance: "transport_only"},
-				Response: module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.ops.RunOpResponse", Transport: "json", Conformance: "protojson"},
+				Response: module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.shared.RunOpResponse", Transport: "json", Conformance: "protojson"},
 				Error:    module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.shared.ErrorEnvelope", Transport: "json", Conformance: "protojson"},
 			},
 		},
@@ -97,7 +97,7 @@ var Endpoints = []module.EndpointDescriptor{
 			Note:   "The file part streams a PNG, JPEG or WebP image. The bounded params part is a JSON object.",
 			ProtoPayloads: &module.RESTProtoPayloads{
 				Request:  module.RESTPayload{Transport: "multipart/form-data", Conformance: "transport_only"},
-				Response: module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.ops.RunOpResponse", Transport: "json", Conformance: "protojson"},
+				Response: module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.shared.RunOpResponse", Transport: "json", Conformance: "protojson"},
 				Error:    module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.shared.ErrorEnvelope", Transport: "json", Conformance: "protojson"},
 			},
 		},
@@ -112,7 +112,7 @@ var Endpoints = []module.EndpointDescriptor{
 			Note:   "The file part streams binary video. The bounded params part is a JSON object.",
 			ProtoPayloads: &module.RESTProtoPayloads{
 				Request:  module.RESTPayload{Transport: "multipart/form-data", Conformance: "transport_only"},
-				Response: module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.ops.RunOpResponse", Transport: "json", Conformance: "protojson"},
+				Response: module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.shared.RunOpResponse", Transport: "json", Conformance: "protojson"},
 				Error:    module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.shared.ErrorEnvelope", Transport: "json", Conformance: "protojson"},
 			},
 		},
@@ -127,7 +127,7 @@ var Endpoints = []module.EndpointDescriptor{
 			Note:   "The file part streams binary video. The bounded params part is a JSON object.",
 			ProtoPayloads: &module.RESTProtoPayloads{
 				Request:  module.RESTPayload{Transport: "multipart/form-data", Conformance: "transport_only"},
-				Response: module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.ops.RunOpResponse", Transport: "json", Conformance: "protojson"},
+				Response: module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.shared.RunOpResponse", Transport: "json", Conformance: "protojson"},
 				Error:    module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.shared.ErrorEnvelope", Transport: "json", Conformance: "protojson"},
 			},
 		},
@@ -142,7 +142,7 @@ var Endpoints = []module.EndpointDescriptor{
 			Note:   "The file part streams binary video. The bounded params part is a JSON object.",
 			ProtoPayloads: &module.RESTProtoPayloads{
 				Request:  module.RESTPayload{Transport: "multipart/form-data", Conformance: "transport_only"},
-				Response: module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.ops.RunOpResponse", Transport: "json", Conformance: "protojson"},
+				Response: module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.shared.RunOpResponse", Transport: "json", Conformance: "protojson"},
 				Error:    module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.shared.ErrorEnvelope", Transport: "json", Conformance: "protojson"},
 			},
 		},
@@ -157,7 +157,7 @@ var Endpoints = []module.EndpointDescriptor{
 			Note:   "The file part streams binary video. The bounded params part is a JSON object.",
 			ProtoPayloads: &module.RESTProtoPayloads{
 				Request:  module.RESTPayload{Transport: "multipart/form-data", Conformance: "transport_only"},
-				Response: module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.ops.RunOpResponse", Transport: "json", Conformance: "protojson"},
+				Response: module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.shared.RunOpResponse", Transport: "json", Conformance: "protojson"},
 				Error:    module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.shared.ErrorEnvelope", Transport: "json", Conformance: "protojson"},
 			},
 		},
@@ -172,7 +172,7 @@ var Endpoints = []module.EndpointDescriptor{
 			Note:   "The file part streams binary video. The bounded params part is a JSON object.",
 			ProtoPayloads: &module.RESTProtoPayloads{
 				Request:  module.RESTPayload{Transport: "multipart/form-data", Conformance: "transport_only"},
-				Response: module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.ops.RunOpResponse", Transport: "json", Conformance: "protojson"},
+				Response: module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.shared.RunOpResponse", Transport: "json", Conformance: "protojson"},
 				Error:    module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.shared.ErrorEnvelope", Transport: "json", Conformance: "protojson"},
 			},
 		},
@@ -187,7 +187,7 @@ var Endpoints = []module.EndpointDescriptor{
 			Note:   "The file part streams binary video. The bounded params part is a JSON object.",
 			ProtoPayloads: &module.RESTProtoPayloads{
 				Request:  module.RESTPayload{Transport: "multipart/form-data", Conformance: "transport_only"},
-				Response: module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.ops.RunOpResponse", Transport: "json", Conformance: "protojson"},
+				Response: module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.shared.RunOpResponse", Transport: "json", Conformance: "protojson"},
 				Error:    module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.shared.ErrorEnvelope", Transport: "json", Conformance: "protojson"},
 			},
 		},
@@ -202,7 +202,7 @@ var Endpoints = []module.EndpointDescriptor{
 			Note:   "The file and next parts stream binary video. The bounded params part is a JSON object.",
 			ProtoPayloads: &module.RESTProtoPayloads{
 				Request:  module.RESTPayload{Transport: "multipart/form-data", Conformance: "transport_only"},
-				Response: module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.ops.RunOpResponse", Transport: "json", Conformance: "protojson"},
+				Response: module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.shared.RunOpResponse", Transport: "json", Conformance: "protojson"},
 				Error:    module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.shared.ErrorEnvelope", Transport: "json", Conformance: "protojson"},
 			},
 		},
@@ -217,7 +217,7 @@ var Endpoints = []module.EndpointDescriptor{
 			Note:   "The file part streams binary video. The bounded params part is a JSON object.",
 			ProtoPayloads: &module.RESTProtoPayloads{
 				Request:  module.RESTPayload{Transport: "multipart/form-data", Conformance: "transport_only"},
-				Response: module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.ops.RunOpResponse", Transport: "json", Conformance: "protojson"},
+				Response: module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.shared.RunOpResponse", Transport: "json", Conformance: "protojson"},
 				Error:    module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.shared.ErrorEnvelope", Transport: "json", Conformance: "protojson"},
 			},
 		},
@@ -294,7 +294,7 @@ var Endpoints = []module.EndpointDescriptor{
 					Conformance:   "transport_only",
 				},
 				Response: module.RESTPayload{
-					ProtoFullName: "vrooli.image_tools.v1.ops.RunOpResponse",
+					ProtoFullName: "vrooli.image_tools.v1.shared.RunOpResponse",
 					Transport:     "json",
 					Conformance:   "protojson",
 				},
@@ -328,8 +328,8 @@ var Endpoints = []module.EndpointDescriptor{
 			Note:   "The request carries an opaque managed blob reference and protojson parameters. It never accepts host paths; the completed native job owns the result reference and resolved metadata.",
 			ProtoPayloads: &module.RESTProtoPayloads{
 				Request:  module.RESTPayload{Transport: "json", Conformance: "transport_only"},
-				Response: module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.ops.RunOpResponse", Transport: "json", Conformance: "protojson"},
-					Error:    module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.shared.ErrorEnvelope", Transport: "json", Conformance: "protojson"},
+				Response: module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.shared.RunOpResponse", Transport: "json", Conformance: "protojson"},
+				Error:    module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.shared.ErrorEnvelope", Transport: "json", Conformance: "protojson"},
 			},
 		},
 	},

@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"image-tools/internal/hfmeta"
+	"image-tools/internal/opid"
 )
 
 // Guided model import (plan capability D). This file turns an inspected source
@@ -412,9 +413,9 @@ var altWeightExt = map[string]bool{".bin": true, ".ckpt": true, ".pt": true, ".p
 func baseOperationsFor(arch Architecture) []string {
 	switch arch {
 	case ArchSD15, ArchSDXL, ArchFlux:
-		return []string{"text_to_image", "image_to_image"}
+		return []string{opid.TextToImage, opid.ImageToImage}
 	case ArchInstructPix2Pix, ArchQwenImageEdit, ArchLongCatImageEdit:
-		return []string{"edit_instruct"}
+		return []string{opid.EditInstruct}
 	default:
 		return nil
 	}

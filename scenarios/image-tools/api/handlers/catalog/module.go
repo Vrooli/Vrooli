@@ -1,12 +1,12 @@
-// Package catalog publishes this scenario's capability catalog over the shared
-// cross-scenario media-operation contract (common.v1). It is the read-only
-// bridge a workflow builder uses to discover image steps; it never orchestrates
-// or mirrors a peer's catalog (see docs/concepts/COMPOSITION.md).
+// Package catalog publishes the shared media-operation contract, serves tool
+// cards and dispatches typed calls to the existing execution handlers.
 package catalog
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"net/http"
 
 	"connectrpc.com/connect"
 	"github.com/gorilla/mux"
@@ -14,6 +14,7 @@ import (
 
 	"image-tools/internal/capability"
 	"image-tools/internal/module"
+	"image-tools/internal/steps"
 
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 	catalogv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/catalog"
@@ -21,11 +22,19 @@ import (
 )
 
 // Module returns the catalog domain's contribution.
-func Module() module.Module {
+func Module(store blobs, engine *steps.Engine) module.Module {
 	path, handler := catalogconnect.NewCatalogServiceHandler(&Handler{})
 	return module.Module{
-		Name:      "catalog",
-		Mount:     func(r *mux.Router) { connectx.RegisterServices(r, connectx.ServiceMount{Path: path, Handler: handler}) },
+		Name: "catalog",
+		Mount: func(r *mux.Router) {
+			tpath, thandler := catalogconnect.NewToolServiceHandler(&runner{store: store, routes: r, engine: engine})
+			connectx.RegisterServices(r, connectx.ServiceMount{Path: path, Handler: handler}, connectx.ServiceMount{Path: tpath, Handler: thandler})
+			cards, _ := json.Marshal(capability.Default().Catalog())
+			r.HandleFunc("/api/v1/tools", func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = w.Write(cards)
+			}).Methods(http.MethodGet)
+		},
 		Endpoints: Endpoints,
 	}
 }

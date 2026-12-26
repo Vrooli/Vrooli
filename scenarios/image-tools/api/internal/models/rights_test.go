@@ -11,6 +11,7 @@ import (
 
 	"github.com/vrooli/ai-provider-go/policy"
 	"image-tools/internal/capabilities"
+	"image-tools/internal/capability"
 )
 
 // strictRightsContextPath copies the canonical operator context without the
@@ -127,7 +128,7 @@ func TestSharedAdapterUsesCanonicalContextAndAllowsVerifiedOpenRAILLocalInferenc
 				if candidate.Source.Repo.FileSHA256["transformer/diffusion_pytorch_model.safetensors"] != artifact.SHA256 {
 					t.Errorf("FLUX.2 klein rights digest %s is not the pinned transformer weights digest", artifact.SHA256)
 				}
-			} else if candidate.CapabilityLabels.CommercialUse == CommercialUseNo {
+			} else if SeedCommercialUse(candidate.Rights) == CommercialUseNo {
 				if decision.Status != string(policy.RightsDenied) || decision.Reason != "license_prohibits_use" {
 					t.Errorf("non-commercial %s rights without the operator's normal-use answer = %+v, want denied by its license", candidate.ID, decision)
 				}
@@ -141,6 +142,9 @@ func TestSharedAdapterUsesCanonicalContextAndAllowsVerifiedOpenRAILLocalInferenc
 		t.Fatal("no enabled local seed candidates checked")
 	}
 	for _, operation := range registry.SortedOperations() {
+		if _, ok := capability.Get(operation); !ok {
+			continue
+		}
 		for _, candidate := range registry.ForOperation(operation) {
 			if !candidate.Enabled || candidate.Backend == BackendOpenRouter || candidate.ID == "sd-1.5" || candidate.ID == "u2netp" || candidate.ID == "flux-2-klein-4b" {
 				continue
@@ -335,7 +339,7 @@ func TestNonCommercialModelIsAllowedForNormalUseButNotMonetizationOrRedistributi
 		t.Fatalf("non-commercial model refused for normal use under the operator stance: %v", err)
 	}
 	for _, use := range []string{RightsUseMonetizedUse, RightsUseHostedInference, RightsUseRedistributeWeights} {
-		if err := RequireUsePermitted(context.Background(), canonical, model, use); !errors.Is(err, ErrLocalUseNotPermitted) {
+		if err := requireUse(context.Background(), canonical, model, use); !errors.Is(err, ErrLocalUseNotPermitted) {
 			t.Fatalf("non-commercial model use %s = %v, want refusal", use, err)
 		}
 	}
@@ -437,5 +441,35 @@ func TestCanonicalContextAllowsEveryEnabledLocalSeedModelForNormalUse(t *testing
 	}
 	if checked == 0 {
 		t.Fatal("no enabled local seed candidates checked")
+	}
+}
+
+func TestAuditedWeightsDoNotAdvertisePaidUse(t *testing.T) {
+	r, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"moge-2-vits-normal", "segformer-b2-clothes", "segformer-b3-fashion", "juggernaut-xl-v9", "illustrious-xl-v0.1", "ddcolor-tiny", "ddcolor-large"} {
+		m, ok := r.ByID(id)
+		if !ok || m.CapabilityLabels.CommercialUse != CommercialUseNo {
+			t.Errorf("missing paid-use restriction for %s", id)
+		}
+		gate, ok := r.Gate(id)
+		if !ok || gate.Gate != GateLicense {
+			t.Errorf("missing license gate %s", id)
+		}
+	}
+	var doc struct {
+		Models []struct {
+			Labels map[string]any `json:"capability_labels"`
+		}
+	}
+	if err := json.Unmarshal(seedBytes, &doc); err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range doc.Models {
+		if _, exists := m.Labels["commercial_use"]; exists {
+			t.Error("a hand-written label can drift from its grant")
+		}
 	}
 }

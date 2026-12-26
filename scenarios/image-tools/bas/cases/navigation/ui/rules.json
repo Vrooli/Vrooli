@@ -1,0 +1,49 @@
+{
+  "metadata": {
+    "name": "rules",
+    "description": "Inspect the rules evaluator on a phone viewport.",
+    "requirement": "IMG-P1-007",
+    "version": "1",
+    "execution_mode": "observer",
+    "labels": {
+      "reset": "none"
+    }
+  },
+  "settings": {
+    "viewport_width": 390,
+    "viewport_height": 790
+  },
+  "nodes": [
+    {
+      "id": "navigate-rules",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "@scenario/self",
+          "scenario_path": "/rules",
+          "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE",
+          "timeout_ms": 30000
+        },
+        "metadata": {
+          "label": "Inspect the rules evaluator"
+        }
+      }
+    },
+    {
+      "id": "assert-rules",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/surface.rules",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 15000,
+          "failure_message": "The rules screen did not open."
+        },
+        "metadata": {
+          "label": "Check the main control or content is visible"
+        }
+      }
+    }
+  ]
+}

@@ -16,6 +16,8 @@
 package analysis
 
 import (
+	"image-tools/internal/opid"
+
 	"context"
 	"errors"
 	"sort"
@@ -23,12 +25,12 @@ import (
 
 // Operation names (match the registry operation vocabulary where model-backed).
 const (
-	OpOCR           = "ocr"
-	OpNSFW          = "nsfw_classify"
-	OpProbe         = "probe"
-	OpDuplicate     = "duplicate_detect"
-	OpQuality       = "quality_assessment"
-	OpFaceDetection = "face_detection"
+	OpOCR           = opid.Ocr
+	OpNSFW          = opid.NsfwClassify
+	OpProbe         = opid.Probe
+	OpDuplicate     = opid.DuplicateDetect
+	OpQuality       = opid.QualityAssessment
+	OpFaceDetection = opid.FaceDetection
 )
 
 // ErrBackendUnavailable is returned when a model-backed op's program/model is

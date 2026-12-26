@@ -92,13 +92,18 @@ var ErrLocalUseNotPermitted = errors.New("model rights do not permit local use")
 // that context allows every license class here exactly as it does at selection
 // and execution. Without it, the gate fails closed.
 func RequireLocalUsePermitted(ctx context.Context, evaluator RightsEvaluator, model Model) error {
+	switch model.Backend {
+	case BackendComputed, BackendBuiltin, BackendLibraryGo, BackendMaskFill:
+		// These transformations ship with the app and do not install weights.
+		return nil
+	}
 	if model.CapabilityLabels.CommercialUse == CommercialUseYes {
 		return nil
 	}
 	// A model the operator brought themselves carries no rights record for the
 	// shared evaluator to read (the licence is whatever the source declared).
 	// Running it locally is normal use, so it is permitted; every use beyond that
-	// still goes through RequireUsePermitted, which refuses it without a record.
+	// still needs a grant derived from the applicable evidence.
 	if model.CapabilityLabels.Provenance == ProvenanceUserImported && !hasRightsRecord(model) {
 		return nil
 	}
@@ -113,22 +118,26 @@ func hasRightsRecord(m Model) bool {
 	return len(trimmed) > 0 && !bytes.Equal(trimmed, []byte("null"))
 }
 
-// RequireUsePermitted gates every use beyond normal local inference:
-// RightsUseMonetizedUse, RightsUseHostedInference and the redistribution uses.
-// License evidence always decides them, so a non-commercial or unverified model
-// is refused regardless of the operator's normal-use answer, and a commercial
-// label alone never stands in for a redistribution attestation.
-func RequireUsePermitted(ctx context.Context, evaluator RightsEvaluator, model Model, use string) error {
-	if use == RightsUseLocalInference {
-		return RequireLocalUsePermitted(ctx, evaluator, model)
-	}
-	return requireUse(ctx, evaluator, model, use)
-}
-
 func requireUse(ctx context.Context, evaluator RightsEvaluator, model Model, use string) error {
 	decision, err := EvaluateCurrentModelRights(ctx, evaluator, model, use)
 	if err != nil || decision.Status != "allowed" {
 		return fmt.Errorf("%w: %q use %q (commercial use %q): the rights owner returned %s (%s)", ErrLocalUseNotPermitted, model.ID, use, model.CapabilityLabels.CommercialUse, decision.Status, decision.Reason)
 	}
 	return nil
+}
+
+// SeedCommercialUse is the conservative catalog description before the
+// evaluator has an owner's revenue, agreements or use. It never authorizes a
+// run. Make unknown grants visible even for MIT or Apache-labelled conversions.
+func SeedCommercialUse(raw json.RawMessage) CommercialUse {
+	var a policy.ArtifactRights
+	if json.Unmarshal(raw, &a) == nil {
+		switch a.Classification {
+		case policy.RightsUnrestricted, policy.RightsBehavioralRestrictions:
+			return CommercialUseYes
+		case policy.RightsProhibited:
+			return CommercialUseNo
+		}
+	}
+	return CommercialUseConditional
 }

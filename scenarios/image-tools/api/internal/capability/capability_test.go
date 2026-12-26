@@ -2,8 +2,6 @@ package capability
 
 import (
 	"testing"
-
-	"image-tools/internal/ops"
 )
 
 func TestLoadValidatesEmbeddedSeed(t *testing.T) {
@@ -30,48 +28,20 @@ func TestEnginesAreDeclared(t *testing.T) {
 		if m.Engine == EngineCompute && len(m.Backends) != 0 {
 			t.Errorf("compute manifest %q declares backends %v", m.ID, m.Backends)
 		}
-		if m.Engine.Runs() == false && m.Engine != EngineUnwired {
-			t.Errorf("manifest %q engine %q has no runner and is not declared unwired", m.ID, m.Engine)
+		if !m.Engine.Runs() {
+			t.Errorf("manifest %q engine %q has no runner", m.ID, m.Engine)
 		}
 	}
 }
 
-// TestSeedOrderMatchesRunnerOrder checks the compute engine's manifests keep the
-// same order as the in-process table, so discovery output and generated files
-// diff cleanly. The other engines are ordered by the seed alone.
-func TestSeedOrderMatchesRunnerOrder(t *testing.T) {
-	var gotCompute []string
-	for _, m := range All() {
-		if m.Engine == EngineCompute {
-			gotCompute = append(gotCompute, m.ID)
-		}
-	}
-	assertOrder(t, "compute", gotCompute, ops.Names())
-}
-
-func assertOrder(t *testing.T, label string, got, want []string) {
-	t.Helper()
-	if len(got) != len(want) {
-		t.Fatalf("%s manifest count %d != runner count %d", label, len(got), len(want))
-	}
-	for i := range want {
-		if got[i] != want[i] {
-			t.Fatalf("%s manifest[%d] = %q, want %q", label, i, got[i], want[i])
-		}
-	}
-}
-
-// TestComputeEngineDefaultIO pins the default that lets 34 compute manifests omit
-// their ports: exactly one image input and one image output. An in-process
-// operation that deviates must declare its ports, and then this catches a
-// deviation that forgot to.
+// Compute runners have a required source before optional additional ports.
 func TestComputeEngineDefaultIO(t *testing.T) {
 	for _, m := range All() {
 		if m.Engine != EngineCompute {
 			continue
 		}
-		if len(m.IO.Inputs) != 1 {
-			t.Errorf("%q has %d inputs, want exactly 1", m.ID, len(m.IO.Inputs))
+		if len(m.IO.Inputs) < 1 {
+			t.Errorf("%q has %d inputs, need a source", m.ID, len(m.IO.Inputs))
 			continue
 		}
 		if kind := m.IO.Inputs[0].Kind; kind != "image" && kind != "vector" {

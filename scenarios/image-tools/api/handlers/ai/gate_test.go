@@ -71,7 +71,7 @@ func newGatedServerWithReviewer(t *testing.T, tier safety.Tier, reviewer safety.
 		t.Fatalf("new engine: %v", err)
 	}
 	sub := &fakeSubmitter{}
-	gate := safety.NewGate(tier, nil)
+	gate := safety.NewGate(tier)
 	gate.SetMinorReviewer(reviewer)
 	deps := &Deps{Engine: eng, Store: store, Jobs: sub, Guard: storage.DefaultGuard(), Gate: gate}
 	r := mux.NewRouter()

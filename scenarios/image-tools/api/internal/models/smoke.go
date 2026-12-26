@@ -11,10 +11,12 @@ import (
 	"strings"
 	"time"
 
+	corestorage "github.com/vrooli/api-core/storage"
 	"github.com/vrooli/vrooli/packages/capacity"
+
+	"image-tools/internal/opid"
 	"image-tools/internal/sidecar"
 	"image-tools/internal/smoke"
-	corestorage "github.com/vrooli/api-core/storage"
 )
 
 // ErrSmokeFailed is returned when a model's install-time load-smoke probe ran and
@@ -81,41 +83,47 @@ func IsTransformersBackend(backend string) bool {
 // SmokeModule is the Python probe module the gate invokes in the venv.
 const SmokeModule = "image_tools_sidecar.smoke"
 
-// probeArgsFor decides the smoke probe for a model given its installed dir. It
-// returns ok=false when no Python load-smoke applies (a binary-backend model, or
-// no recognizable install shape) — those models are validated by other gates
-// (host-tool availability), not by a Python probe.
-func probeArgsFor(m Model, dir string, deep bool) (kind string, args []string, ok bool) {
-	if m.Backend == "diffusers" {
-		kind = "diffusers"
+// Provisioning and the actual probe use the same adapter contract. ONNX
+// discovery changes from declared assets to installed files after download.
+func (m Model) smokeKind(hasONNX func() bool) string {
+	if m.Backend == BackendDiffusers {
 		if strings.TrimSpace(m.Runtime.Family) != "" {
-			args = []string{"--kind", "diffusers", "--model-dir", dir, "--family", m.Runtime.Family}
-		} else if m.Architecture != "" && (m.ServesOperation("inpaint") || m.ServesOperation("outpaint")) {
-			kind = "diffusers-inpaint"
-			args = []string{"--kind", "diffusers-inpaint", "--model-dir", dir, "--architecture", string(m.Architecture)}
-			if variant := strings.TrimSpace(m.Runtime.Variant); variant != "" {
-				args = append(args, "--variant", variant)
-			}
-		} else {
-			return "", nil, false
+			return "diffusers"
 		}
-		if deep {
-			args = append(args, "--deep")
+		if m.Architecture != "" && (m.ServesOperation(opid.Inpaint) || m.ServesOperation(opid.Outpaint)) {
+			return "diffusers-inpaint"
 		}
-		return kind, args, true
+		return ""
 	}
 	if kind, ok := transformersSmokeKinds[m.Backend]; ok {
-		args = []string{"--kind", kind, "--model-dir", dir}
-		if deep {
-			args = append(args, "--deep")
+		return kind
+	}
+	if hasONNX() {
+		return "onnx"
+	}
+	return ""
+}
+
+func probeArgsFor(m Model, dir string, deep bool) (kind string, args []string, ok bool) {
+	kind = m.smokeKind(func() bool { return hasONNXWeight(dir) })
+	if kind == "" {
+		return "", nil, false
+	}
+	args = []string{"--kind", kind, "--model-dir", dir}
+	switch kind {
+	case "diffusers":
+		args = append(args, "--family", m.Runtime.Family)
+	case "diffusers-inpaint":
+		args = append(args, "--architecture", string(m.Architecture))
+		if variant := strings.TrimSpace(m.Runtime.Variant); variant != "" {
+			args = append(args, "--variant", variant)
 		}
-		return kind, args, true
+
 	}
-	if hasONNXWeight(dir) {
-		args = []string{"--kind", "onnx", "--model-dir", dir}
-		return "onnx", args, true
+	if deep && kind != "onnx" {
+		args = append(args, "--deep")
 	}
-	return "", nil, false
+	return kind, args, true
 }
 
 // HasLoadSmokeContract reports whether the catalog entry describes an install
@@ -123,13 +131,10 @@ func probeArgsFor(m Model, dir string, deep bool) (kind string, args []string, o
 // check before downloading so a selected model cannot end in the known
 // smoke_unsupported lifecycle state after a large transfer.
 func HasLoadSmokeContract(m Model) bool {
-	switch m.Backend {
-	case BackendDiffusers:
-		return strings.TrimSpace(m.Runtime.Family) != "" || m.Architecture != "" && (m.ServesOperation("inpaint") || m.ServesOperation("outpaint"))
-	}
-	if _, ok := transformersSmokeKinds[m.Backend]; ok {
-		return true
-	}
+	return m.smokeKind(m.declaresONNX) != ""
+}
+
+func (m Model) declaresONNX() bool {
 	for _, asset := range m.Source.Assets {
 		if asset.Kind == ArtifactONNX || strings.EqualFold(filepath.Ext(asset.Filename), ".onnx") {
 			return true
@@ -141,14 +146,11 @@ func HasLoadSmokeContract(m Model) bool {
 // NeedsLoadSmokeContract identifies model backends whose lifecycle requires a
 // model-specific load-smoke before they can be Ready.
 func NeedsLoadSmokeContract(m Model) bool {
-	if _, ok := transformersSmokeKinds[m.Backend]; ok {
-		return true
-	}
 	switch m.Backend {
 	case BackendDiffusers, "python-sidecar", "onnxruntime", "triposr":
 		return true
 	default:
-		return false
+		return IsTransformersBackend(m.Backend)
 	}
 }
 
@@ -168,91 +170,41 @@ func hasONNXWeight(dir string) bool {
 	return false
 }
 
-// ensureSmoke runs (or reuses a cached) load-smoke for a freshly-installed model.
-// Contract:
-//   - gate disabled / no applicable probe → no-op (nil).
-//   - env not provisioned (no interpreter on disk) → no-op (nil); readiness
-//     surfaces env-not-provisioned separately, so install is not blocked on a
-//     venv that may still be building.
-//   - a fresh cached PASS for (modelHash, lockHash) → no-op (nil).
-//   - probe runs and passes → cache PASS, nil.
-//   - probe runs and fails → cache FAIL, return ErrSmokeFailed (install reported
-//     failed; weights are kept for retry once the cause is fixed).
+// Installation can precede Python provisioning. Only a fresh pass permits
+// readiness. Failed probes retain the weights so a retry needs no transfer.
 func (in *Installer) ensureSmoke(ctx context.Context, m Model, dir, modelHash string, emit func(int, string)) (resultErr error) {
 	cfg := in.Smoke
 	if cfg == nil {
 		return nil
 	}
-	kind, args, ok := probeArgsFor(m, dir, cfg.Deep)
-	if !ok {
-		return nil
-	}
-	// Env not provisioned yet → don't block install; readiness reports it.
-	if strings.TrimSpace(cfg.Python) == "" || !fileExists(cfg.Python) {
-		return nil
-	}
-	evidenceDir := in.smokeEvidenceDir(m, dir)
-	if v, ok := smoke.ReadVerdict(evidenceDir); ok && v.Pass && v.Fresh(modelHash, cfg.LockHash) {
+
+	st := in.smokeStatusFor(m, dir, modelHash)
+	if !st.EnvProvisioned || st.Verdict.Pass {
 		return nil
 	}
 	threads := min(4, runtime.NumCPU())
 	if cfg.Acquire != nil {
-		if m.Hardware.MinRAMGB <= 0 || m.Hardware.MinRAMGB > 1024 {
-			return fmt.Errorf("models: smoke %q needs a bounded model RAM budget", m.ID)
-		}
-		request := capacity.Work{OwnerID: "image-tools:model-smoke:" + m.ID, Tier: "service", Demand: capacity.Demand{RAMBytes: smokeRAMBytes(m, cfg.Deep), CPUMilli: int64(threads) * 1000}, NoReclaim: true}
-		var owned *capacity.Scope
-		for {
-			var err error
-			owned, err = cfg.Acquire(ctx, request)
-			if err == nil {
-				break
-			}
-			var unavailable *capacity.UnavailableError
-			if !errors.As(err, &unavailable) {
-				return err
-			}
-			emit(95, "waiting for model smoke capacity: "+err.Error())
-			timer := time.NewTimer(2 * time.Second)
-			select {
-			case <-ctx.Done():
-				timer.Stop()
-				return context.Cause(ctx)
-			case <-timer.C:
-			}
-		}
-		if owned == nil {
-			return errors.New("models: smoke admission returned no scope")
+		owned, err := cfg.acquireSmoke(ctx, m, threads, emit)
+		if err != nil {
+			return err
 		}
 		defer func() { resultErr = errors.Join(resultErr, owned.Release(ctx)) }()
 		ctx = owned.Context()
 	}
 	emit(96, "smoke-testing model load")
-	threadLimit := strconv.Itoa(threads)
-	env := []string{"CUDA_VISIBLE_DEVICES=", "IMAGE_TOOLS_DEVICE=cpu", "IMAGE_TOOLS_CPU_THREADS=" + threadLimit}
-	// CUDA-enabled wheels still load CUDA runtime libraries during import even
-	// when this smoke intentionally selects CPU. Those libraries live inside the
-	// scenario venv and are not necessarily on the service's ambient loader path.
-	// Match inference/provider probes by exposing only this venv's NVIDIA dirs.
-	if libraries := sidecar.RuntimeLibraries(cfg.Python); len(libraries) > 0 {
-		if current := strings.TrimSpace(os.Getenv("LD_LIBRARY_PATH")); current != "" {
-			libraries = append(libraries, current)
-		}
-		env = append(env, "LD_LIBRARY_PATH="+strings.Join(libraries, string(os.PathListSeparator)))
-	}
-	for _, name := range []string{"OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS", "NUMEXPR_NUM_THREADS", "VECLIB_MAXIMUM_THREADS"} {
-		env = append(env, name+"="+threadLimit)
-	}
-	inv := smoke.Invoker{Python: cfg.Python, PythonPath: cfg.PythonPath, Module: SmokeModule, Env: env, Run: cfg.Run}
-	out, probeErr := inv.Probe(ctx, args)
+
+	inv := smoke.Invoker{Python: cfg.Python, PythonPath: cfg.PythonPath, Module: SmokeModule, Env: cfg.probeEnvironment(threads), Run: cfg.Run}
+	out, probeErr := inv.Probe(ctx, st.args)
 	if ctx.Err() != nil {
 		return context.Cause(ctx)
 	}
+
+	evidenceDir := in.smokeEvidenceDir(m, dir)
 	if err := corestorage.EnsureDirectory(evidenceDir, 0o755); err != nil {
 		return fmt.Errorf("models: create smoke evidence directory: %w", err)
 	}
 	verdict := smoke.Verdict{
-		Kind: kind, ModelHash: modelHash, LockHash: cfg.LockHash,
+		Kind: st.kind, ModelHash: modelHash, LockHash: cfg.LockHash,
 		CheckedAt: in.now().UTC().Format(time.RFC3339),
 	}
 	if probeErr != nil {
@@ -267,6 +219,60 @@ func (in *Installer) ensureSmoke(ctx context.Context, m Model, dir, modelHash st
 	}
 	emit(99, "smoke passed")
 	return nil
+}
+
+func (cfg *SmokeConfig) probeEnvironment(threads int) []string {
+	threadLimit := strconv.Itoa(threads)
+	env := []string{"CUDA_VISIBLE_DEVICES=", "IMAGE_TOOLS_DEVICE=cpu", "IMAGE_TOOLS_CPU_THREADS=" + threadLimit}
+	// CUDA-enabled wheels still load CUDA runtime libraries during import even
+	// when this smoke intentionally selects CPU. Those libraries live inside the
+	// scenario venv and are not necessarily on the service's ambient loader path.
+	// Match inference/provider probes by exposing only this venv's NVIDIA dirs.
+	if libraries := sidecar.RuntimeLibraries(cfg.Python); len(libraries) > 0 {
+		if current := strings.TrimSpace(os.Getenv("LD_LIBRARY_PATH")); current != "" {
+			libraries = append(libraries, current)
+		}
+		env = append(env, "LD_LIBRARY_PATH="+strings.Join(libraries, string(os.PathListSeparator)))
+	}
+	return append(env, threadEnvironment(threadLimit)...)
+}
+
+func threadEnvironment(threadLimit string) []string {
+	var env []string
+	for _, name := range []string{"OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS", "NUMEXPR_NUM_THREADS", "VECLIB_MAXIMUM_THREADS"} {
+		env = append(env, name+"="+threadLimit)
+	}
+
+	return env
+}
+
+func (cfg *SmokeConfig) acquireSmoke(ctx context.Context, m Model, threads int, emit func(int, string)) (*capacity.Scope, error) {
+	if m.Hardware.MinRAMGB <= 0 || m.Hardware.MinRAMGB > 1024 {
+		return nil, fmt.Errorf("models: smoke %q needs a bounded model RAM budget", m.ID)
+	}
+	request := capacity.Work{OwnerID: "image-tools:model-smoke:" + m.ID, Tier: "service", Demand: capacity.Demand{RAMBytes: smokeRAMBytes(m, cfg.Deep), CPUMilli: int64(threads) * 1000}, NoReclaim: true}
+
+	for {
+		owned, err := cfg.Acquire(ctx, request)
+		if err == nil {
+			if owned == nil {
+				return nil, errors.New("models: smoke admission returned no scope")
+			}
+			return owned, nil
+		}
+		var unavailable *capacity.UnavailableError
+		if !errors.As(err, &unavailable) {
+			return nil, err
+		}
+		emit(95, "waiting for model smoke capacity: "+err.Error())
+		timer := time.NewTimer(2 * time.Second)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return nil, context.Cause(ctx)
+		case <-timer.C:
+		}
+	}
 }
 
 func fileExists(p string) bool {
@@ -293,19 +299,25 @@ type SmokeStatus struct {
 	// Verdict is the cached smoke outcome, if any.
 	Verdict    smoke.Verdict
 	HasVerdict bool
+
+	kind  string
+	args  []string
+	stale bool
 }
 
 func (in *Installer) smokeStatusFor(m Model, dir, modelHash string) SmokeStatus {
-	st := SmokeStatus{}
-	if _, _, ok := probeArgsFor(m, dir, false); !ok {
-		return st // not applicable
+	cfg := in.Smoke
+	kind, args, ok := probeArgsFor(m, dir, cfg != nil && cfg.Deep)
+	st := SmokeStatus{Applicable: ok, kind: kind, args: args}
+	if !ok || cfg == nil {
+		return st
 	}
-	st.Applicable = true
-	if in.Smoke != nil {
-		st.EnvProvisioned = strings.TrimSpace(in.Smoke.Python) != "" && fileExists(in.Smoke.Python)
-	}
-	if v, ok := smoke.ReadVerdict(in.smokeEvidenceDir(m, dir)); ok && in.Smoke != nil && v.Fresh(modelHash, in.Smoke.LockHash) {
-		st.Verdict, st.HasVerdict = v, true
+	st.EnvProvisioned = strings.TrimSpace(cfg.Python) != "" && fileExists(cfg.Python)
+	if v, exists := smoke.ReadVerdict(in.smokeEvidenceDir(m, dir)); exists {
+		st.stale = !v.Fresh(modelHash, cfg.LockHash)
+		if !st.stale {
+			st.Verdict, st.HasVerdict = v, true
+		}
 	}
 	return st
 }

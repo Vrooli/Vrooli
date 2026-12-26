@@ -1,6 +1,9 @@
 package domains
 
 import (
+	"github.com/vrooli/api-core/localhttp/browserbridge"
+	"github.com/vrooli/cli-core/cliapp"
+
 	"image-tools/cli/domains/adapters"
 	"image-tools/cli/domains/ai"
 	"image-tools/cli/domains/analyze"
@@ -17,10 +20,8 @@ import (
 	"image-tools/cli/domains/safety"
 	"image-tools/cli/domains/selection"
 	"image-tools/cli/domains/settings"
+	"image-tools/cli/domains/tools"
 	"image-tools/cli/domains/video"
-
-	"github.com/vrooli/api-core/localhttp/browserbridge"
-	"github.com/vrooli/cli-core/cliapp"
 )
 
 // CommandGroups aggregates flat command groups from domain packages.
@@ -57,69 +58,19 @@ func CommandGroups(core *cliapp.ScenarioApp, manifest []byte) []cliapp.CommandGr
 // templates/scenarios/react-vite/docs/internal/SEAMS.md (manifest ↔
 // handlers bindings seam) for the contract.
 func SubcommandGroups(core *cliapp.ScenarioApp, manifest []byte) ([]cliapp.SubcommandGroup, error) {
-	jobsGroup, err := jobs.Register(core, manifest)
-	if err != nil {
-		return nil, err
+	// Keep help ordering and registration in the same list.
+	owners := []func(*cliapp.ScenarioApp, []byte) (cliapp.SubcommandGroup, error){
+		tools.Register, tools.Steps, preparation.Register, quality.Register, measures.Register, library.Register,
+		jobs.Register, models.Register, adapters.Register, backends.Register, ops.Register, video.Register,
+		ai.Register, analyze.Register, settings.Register, looks.Register, selection.Register, diff.Register, safety.Register,
 	}
-	modelsGroup, err := models.Register(core, manifest)
-	if err != nil {
-		return nil, err
+	groups := make([]cliapp.SubcommandGroup, 0, len(owners))
+	for _, register := range owners {
+		group, err := register(core, manifest)
+		if err != nil {
+			return nil, err
+		}
+		groups = append(groups, group)
 	}
-	adaptersGroup, err := adapters.Register(core, manifest)
-	if err != nil {
-		return nil, err
-	}
-	backendsGroup, err := backends.Register(core, manifest)
-	if err != nil {
-		return nil, err
-	}
-	opsGroup, err := ops.Register(core, manifest)
-	if err != nil {
-		return nil, err
-	}
-	aiGroup, err := ai.Register(core, manifest)
-	if err != nil {
-		return nil, err
-	}
-	analyzeGroup, err := analyze.Register(core, manifest)
-	if err != nil {
-		return nil, err
-	}
-	settingsGroup, err := settings.Register(core, manifest)
-	if err != nil {
-		return nil, err
-	}
-	looksGroup, err := looks.Register(core, manifest)
-	if err != nil {
-		return nil, err
-	}
-	selectGroup, err := selection.Register(core, manifest)
-	if err != nil {
-		return nil, err
-	}
-	diffGroup, err := diff.Register(core, manifest)
-	if err != nil {
-		return nil, err
-	}
-	safetyGroup, err := safety.Register(core, manifest)
-	if err != nil {
-		return nil, err
-	}
-	preparationGroup, err := preparation.Register(core, manifest)
-	if err != nil {
-		return nil, err
-	}
-	qualityGroup, err := quality.Register(core, manifest)
-	if err != nil {
-		return nil, err
-	}
-	measuresGroup, err := measures.Register(core, manifest)
-	if err != nil {
-		return nil, err
-	}
-	libraryGroup, err := library.Register(core, manifest)
-	if err != nil {
-		return nil, err
-	}
-	return []cliapp.SubcommandGroup{preparationGroup, qualityGroup, measuresGroup, libraryGroup, jobsGroup, modelsGroup, adaptersGroup, backendsGroup, opsGroup, video.Register(core), aiGroup, analyzeGroup, settingsGroup, looksGroup, selectGroup, diffGroup, safetyGroup}, nil
+	return groups, nil
 }

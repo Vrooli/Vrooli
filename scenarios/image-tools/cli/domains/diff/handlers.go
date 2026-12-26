@@ -1,16 +1,15 @@
 package diff
 
 import (
-	"context"
 	"fmt"
-	"strconv"
 	"strings"
 
-	"connectrpc.com/connect"
 	"github.com/vrooli/cli-core/cliapp"
-
 	diffv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/diff"
 	diffconnect "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/diff/diff_v1connect"
+
+	"image-tools/cli/internal/media"
+	"image-tools/cli/internal/rpc"
 )
 
 type handlers struct {
@@ -23,16 +22,16 @@ func newHandlers(core *cliapp.ScenarioApp) *handlers { return &handlers{core: co
 func (h *handlers) modes(ctx cliapp.RunContext) error {
 	httpClient, baseURL := cliapp.NewConnectHTTPClient(h.core)
 	client := diffconnect.NewDiffServiceClient(httpClient, baseURL)
-	resp, err := client.ListDiffModes(context.Background(), connect.NewRequest(&diffv1.ListDiffModesRequest{}))
+	resp, err := rpc.Call("list diff modes", client.ListDiffModes, &diffv1.ListDiffModesRequest{})
 	if err != nil {
-		return cliapp.WrapAPIError("list diff modes", err, nil)
+		return err
 	}
-	results := make([]string, 0, len(resp.Msg.Modes))
-	for _, m := range resp.Msg.Modes {
+	results := make([]string, 0, len(resp.Modes))
+	for _, m := range resp.Modes {
 		results = append(results, fmt.Sprintf("%-11s %s", m.Name, m.Summary))
 	}
-	return cliapp.RenderProtoList(ctx, resp.Msg, cliapp.ListReport{
-		Summary:        []string{fmt.Sprintf("%d comparison modes.", len(resp.Msg.Modes))},
+	return cliapp.RenderProtoList(ctx, resp, cliapp.ListReport{
+		Summary:        []string{fmt.Sprintf("%d comparison modes.", len(resp.Modes))},
 		ResultsHeading: "Modes",
 		Results:        results,
 	})
@@ -54,9 +53,9 @@ func (h *handlers) compare(ctx cliapp.RunContext) error {
 		return err
 	}
 
-	changes := warnLines(res.Warnings)
-	if out := flagOr(ctx, "out"); out != "" && res.HeatmapRef != "" {
-		if err := downloadBlob(h.core, res.HeatmapRef, out); err != nil {
+	changes := media.Warnings(res.Warnings)
+	if out := ctx.Flag("out"); out != "" && res.HeatmapRef != "" {
+		if err := media.Save(h.core, res.HeatmapRef, out); err != nil {
 			return err
 		}
 		changes = append(changes, fmt.Sprintf("wrote heat-map %s", out))
@@ -81,43 +80,17 @@ func (h *handlers) compare(ctx cliapp.RunContext) error {
 
 // buildDiffParams assembles DiffParams from the compare command flags.
 func buildDiffParams(ctx cliapp.RunContext) (*diffv1.DiffParams, error) {
-	// Heat-map on by default; --no-heatmap turns it off.
-	p := &diffv1.DiffParams{IncludeHeatmap: true}
-	switch strings.ToLower(flagOr(ctx, "mode")) {
+	mode := diffv1.DiffMode_DIFF_MODE_PIXEL
+	switch strings.ToLower(ctx.Flag("mode")) {
 	case "perceptual":
-		p.Mode = diffv1.DiffMode_DIFF_MODE_PERCEPTUAL
+		mode = diffv1.DiffMode_DIFF_MODE_PERCEPTUAL
 	case "pixel", "":
-		p.Mode = diffv1.DiffMode_DIFF_MODE_PIXEL
 	default:
-		return nil, fmt.Errorf("unknown --mode %q (pixel|perceptual)", flagOr(ctx, "mode"))
+		return nil, fmt.Errorf("unknown --mode %q (pixel|perceptual)", ctx.Flag("mode"))
 	}
-	if tol := flagOr(ctx, "tolerance"); tol != "" {
-		v, err := strconv.ParseFloat(tol, 64)
-		if err != nil {
-			return nil, fmt.Errorf("--tolerance %q: %w", tol, err)
-		}
-		p.Tolerance = v
+	tolerance, err := media.Tolerance(ctx.Flag("tolerance"))
+	if err != nil {
+		return nil, err
 	}
-	if hex := flagOr(ctx, "highlight"); hex != "" {
-		p.HighlightHex = hex
-	}
-	if ctx.FlagDeclared("no-heatmap") {
-		p.IncludeHeatmap = false
-	}
-	return p, nil
-}
-
-func warnLines(warnings []string) []string {
-	out := make([]string, 0, len(warnings))
-	for _, w := range warnings {
-		out = append(out, "warning: "+w)
-	}
-	return out
-}
-
-func flagOr(ctx cliapp.RunContext, name string) string {
-	if ctx.FlagDeclared(name) {
-		return ctx.Flag(name)
-	}
-	return ""
+	return &diffv1.DiffParams{Mode: mode, Tolerance: tolerance, IncludeHeatmap: !ctx.BoolFlag("no-heatmap"), HighlightHex: ctx.Flag("highlight")}, nil
 }

@@ -11,6 +11,7 @@ import (
 	testutil "github.com/vrooli/cli-core/cliapptest"
 	aiv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/ai"
 	aiconnect "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/ai/ai_v1connect"
+	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/shared"
 )
 
 func TestSubmitStoredRetainsReferencesTypedParamsAndIdentity(t *testing.T) {
@@ -51,7 +52,7 @@ type storedCLIServer struct {
 	submit func(*aiv1.SubmitStoredAIRequest)
 }
 
-func (s *storedCLIServer) SubmitStoredAI(_ context.Context, request *connect.Request[aiv1.SubmitStoredAIRequest]) (*connect.Response[aiv1.SubmitAIResponse], error) {
+func (s *storedCLIServer) SubmitStoredAI(_ context.Context, request *connect.Request[aiv1.SubmitStoredAIRequest]) (*connect.Response[sharedv1.SubmitAIResponse], error) {
 	s.submit(request.Msg)
-	return connect.NewResponse(&aiv1.SubmitAIResponse{JobId: "job-owned", ModelId: "sam2.1-hiera-tiny", Tier: "local-gpu"}), nil
+	return connect.NewResponse(&sharedv1.SubmitAIResponse{JobId: "job-owned", ModelId: "sam2.1-hiera-tiny", Tier: "local-gpu"}), nil
 }

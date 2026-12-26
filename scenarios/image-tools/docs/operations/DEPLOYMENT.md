@@ -1,115 +1,59 @@
-# Deployment — Image Tools
+# Running Tarazed and checking a desktop package
 
-This document records supported delivery tiers, packaging assumptions,
-runtime dependencies, and deployment readiness for the local-first
-image toolbox (Go API + React UI + Go CLI) in Vrooli's `*-tools` family.
+The Vrooli scenario is `image-tools`. Tarazed is the name on the window and installer. The desktop builds described here are unsigned, private engineering builds. No shop, public download, update channel or support inbox is enabled by this procedure.
 
+## Run the Vrooli installation
 
-Use this document to answer:
+Use `make -C scenarios/image-tools start`, then `vrooli scenario wait image-tools`. The lifecycle supplies the Go API and UI ports. The API owns the SQLite catalog and files under the storage resolver. The browser uses the UI proxy. The CLI remains available on the Vrooli installation.
 
-- Where can this scenario run?
-- What runtime assumptions must hold?
-- What blocks desktop, mobile, cloud, SaaS, or enterprise packaging?
-- What must pass before deployment?
+A home installation opens without signing in. Everyone who can reach its loopback listener can act as the owner. Keep it off public interfaces. See [Home, shared installations and Guest view](../reference/configuration.md#home-shared-installations-and-guest-view) before granting access from another computer. Phone access uses the authorized connection to this installation. A separate mobile app and a hosted service are outside this build.
 
-## Supported Tiers
+Follow the [runbook](RUNBOOK.md#start--stop--status) to check that the replacement actually reached the browser and the service. Keep recording bundles available for comparison.
 
-image-tools targets the Tier 1 local Vrooli stack today. Higher tiers
-are documented in the [Deployment Hub](../../../../docs/deployment/README.md)
-but are explicitly deferred — the scenario must reach P0 maturity and
-clear cross-platform GPU hardening (deferred to P2 in the platform
-`internal/hostinventory` collector, surfaced via the root CLI host-inventory
-contract) before any packaged distribution.
+## Build a private desktop package
 
-| Tier | Status | Requirements | Blockers |
-|---|---|---|---|
-| Local Vrooli stack | active | Full Vrooli install, lifecycle, Go, Node/pnpm, SQLite, api-core storage | None for deterministic ops; AI ops need opt-in model installs and host facts from the root `vrooli host inventory` CLI (via the `capabilities` seam). |
-| Desktop app | deferred | Packaged UI/API, bundled standalone backends, storage resolver | Cross-platform GPU detection (AMD/Intel/Apple-Silicon) is P2; model-weight bundling/licensing unresolved. |
-| Mobile | deferred | Remote API target, camera-capture upload path | No on-device inference; depends on a hosted API tier. |
-| Managed cloud / SaaS | deferred | Hosted GPU runtime, auth, BYOK cost model, multi-tenant storage | Requires deployment + monetization review and GPU-pool capacity planning. |
-| Enterprise / self-host | deferred | Install docs, backup/restore, support model | Requires operational hardening and license review of bundled models. |
+Use a Linux x64 build host with Go, Python 3.11 or later, pnpm, Node, npm and the installed Image Tools UI and scenario-to-desktop template dependencies. The Windows build also uses Wine and 7-Zip. Run with a desktop session or an isolated virtual display. The build checks the target prerequisites using `scenario-to-desktop`. Electron and its build tools may need to populate their package caches.
 
-## Runtime Requirements
+From the repository root, choose one build.
 
-Always-on, declared and started by the lifecycle:
+```sh
+make -C scenarios/image-tools desktop-check DESKTOP_PLATFORM=win
+make -C scenarios/image-tools desktop-check DESKTOP_PLATFORM=mac
+make -C scenarios/image-tools desktop-check DESKTOP_PLATFORM=linux
+```
 
-- **Go API server** — Connect-RPC contracts plus a REST multipart edge
-  for opaque binary uploads. Port assigned by lifecycle as `API_PORT`.
-- **React + Vite UI** — production bundle served by `ui/server.js`.
-  Port assigned by lifecycle as `UI_PORT`.
-- **SQLite** — scenario metadata (jobs, model/adapter lifecycle, Looks,
-  preparation, safety and measures) in the scenario database.
-- **api-core storage / blobstore** — image binaries stored outside the
-  repo by default; per-request save-location override supported.
-- **root `vrooli` CLI host inventory** — hardware capability/capacity facts
-  read via `vrooli host inventory --json` (the shared `internal/hostinventory`
-  collector) through `packages/vrooli-cli-go` behind the `capabilities` seam.
-  AI ops depend on these host facts; deterministic ops do not. This is the
-  local platform CLI, not a peer-scenario dependency (system-monitor is not
-  used).
+Prefix the command with `xvfb-run -a` on a headless Linux builder. The command prints a private temporary output directory. Each target gets its installer and `SHA256SUMS`. From the target directory run `sha256sum -c SHA256SUMS` on Linux. A matching hash checks the file against that build. It cannot establish publisher identity.
 
-Optional runtime assets are installed through their owning lifecycle, not
-started as separate per-operation services:
+[The build script](../../scripts/desktop.py) stages fresh source and a dedicated catalog, then exercises the production scenario-to-desktop bundle, preflight, generator and compiler through [its isolated integration test](../../../scenario-to-desktop/api/isolated_build_test.go). Each architecture gets its own API, runtime and host inventory executable. The build requires the packaged service manifest for retention. It checks the installer contents against the staged binaries, projected registries and renderer asset hashes. It writes no deployment profile and never signs or publishes.
 
-- **Model weights and backend tools** — downloaded/installed on demand,
-  checksum-verified where supported, and never bundled into the base service.
-  Deterministic operations need no model downloads.
-- **ComfyUI** — no seeded model requires it and it is not a hard dependency.
-  Current readiness is determined by registered providers and smoke receipts.
-- **BYOK cloud providers** — optional third-tier fallback.
+The desktop runtime reserves its configured health path for a JSON response. Keep this at `/health` so the first request to `/` opens Photos. Check that the root returns the application HTML and its script loads. Then launch the installer or executable in an isolated home. Import a picture, adjust it, export a copy and reopen the app to check the saved revision. A supervisor can report healthy even if its window only displays a status object.
 
-Hardware:
+| Target | File and installation on a trusted test machine | Local evidence |
+|---|---|---|
+| Windows x64 | Run the Tarazed Setup executable in an isolated Windows session. | NSIS built with Wine and unpacked for inspection. Native installation and launch remain unverified. |
+| macOS Intel and Apple silicon | Choose the ZIP for the target CPU. Extract Tarazed.app and move it to Applications. | Both ZIPs were unpacked and checked for target architecture, matching interface assets, private storage and optional licensing. Native launch and Gatekeeper checks remain unverified. |
+| Linux x64 | Give the AppImage execute permission and open it in a desktop session with FUSE. | The actual AppImage launched under Xvfb. A picture brought in through its file picker was edited and exported. A second launch opened the same edit and returned identical result bytes. |
 
-- **GPU is optional at the host level, not guaranteed per operation.** The
-  planner/picker reports whether a rights-clean model has a supported CPU
-  route, GPU route, or no qualified route on this host. Requests may opt into
-  `--require-gpu` to reject CPU degradation.
-- **Disk space** must accommodate opt-in model weights; the model
-  manager enforces disk-space awareness and user confirmation before
-  installs.
-- GPU detection is strongest for NVIDIA today; other vendors are P2.
+Stop if a platform rejects the unsigned build. Never ask someone to disable platform protections. For a public release use the [deployment process](../../../../docs/deployment/README.md) with the required publisher identity, signing and notarization. Run the native checks on each actual target.
 
-## Packaging
+## What runs on the computer
 
-| Surface | Packaging Notes |
-|---|---|
-| API | Go binary built by the scenario lifecycle. Cheap deterministic ops require zero model downloads at build or first run. |
-| UI | Vite production bundle served by `ui/server.js`. PWA manifest/icons under `ui/public/` remain valid. |
-| CLI | Go CLI installed through scenario manifest hooks; full mission-list parity is still being qualified. |
-| Proto | Schemas under `packages/proto/schemas/image-tools/`; generated clients are shared artifacts. |
-| AI models | Opt-in, on-demand installs through the model registry/manager — never bundled into the base scenario package. |
+The private bundle serves the Vite UI and Go API on loopback ports assigned by the bundled supervisor. It uses the home access mode and leaves the separate Vrooli CLI socket alone. The supervisor supplies the installation data directory. The API keeps its private capacity ledger there and reads the retention policy from the bundled service catalog.
 
-## Release Checklist
+Basic conversion and cropping need no model download. The package includes no model weights. Automatic model acquisition is off. The [catalog projector](../../api/cmd/desktop-catalog/main.go) evaluates the stored rights for monetized use with unknown customer revenue. It omits unqualified entries, unverified adapters, dependent presets and the image and video face-swap tools. It builds the UI and API declarations together without editing the personal catalog. Eligibility is separate from machine readiness. See [platform receipts](../reference/platform-support.md) before promising an AI operation. A required safety check must still run successfully before the app can release a result.
 
-- [ ] `make setup` passes.
-- [ ] `make test` passes (all required test-genie phases green).
-- [ ] PRD operational targets have linked requirements that `validate`.
-- [ ] cli/manifest.json measure blocks present (test-genie measures phase green).
-- [ ] **Headless-completeness acceptance:** on a fresh GPU-less,
-      ComfyUI-less machine, every operation runs end-to-end from the CLI
-      (cheap ops instantly; AI ops via CPU-capable opt-in models).
-- [ ] Backend-abstraction invariant holds: ≥1 standalone backend per AI op.
-- [ ] Decompression-bomb / oversized-upload guards enforced at the ingestion boundary.
-- [ ] `docs/manifest.json` maturity reflects current docs.
-- [ ] `RUNBOOK.md`, `OBSERVABILITY.md`, `SECURITY.md`, and
-      `MONETIZATION.md` are active or explicitly not-applicable.
+On Linux, `desktop-check` launches the actual AppImage with `scenario-to-desktop validate-artifact` and saves `launch.tar.gz`. A second check starts the extracted bundle in a fresh supervisor session. It checks access mode and the catalog through the UI proxy, expects both excluded routes to return 404, converts a synthetic PNG, decodes the result and verifies its job and managed file references. It also checks the private capacity ledger and startup log. The session is removed on completion.
 
-## Rollback
+## Household license and help
 
-Local development rollback is the standard scenario lifecycle restart:
-`make stop && make start` (or `make restart`) reverts to the last good
-build. For a code-level revert, use the GCT baseline-restore path
-(`git-control-tower baseline diff` / restore) to return the working
-tree to a clean validated run, then restart the scenario. Opt-in model
-weights are not rolled back by code reverts — manage them via the model
-manager (`remove`/`install`) if a specific model entry is the culprit.
-For any future deployed tier, document the deployment-specific rollback
-path before release.
+The default package has no commercial configuration. To exercise an authorized household build, set `DESKTOP_ENTITLEMENT_CONFIG` to the absolute path of the shop's public release configuration before running the same build. The [package parser](../../api/internal/entitlement/package.go) validates a release timestamp and public RSA signing keys. Keep private keys, customer licenses, credentials and payment records out of the build tree.
 
-## Cross-References
+In an enabled build, open **Settings → Household license → Choose license file** and select the signed `.vrooli-license` file from the purchase. Use the same file on the replacement computer. One-picture editing stays available without a license. A household license enables **Do this to more**. Installing a license does not copy the photo library. Follow the [backup and restore procedure](RUNBOOK.md#backup--restore) separately.
 
-- [`../reference/platform-support.md`](../reference/platform-support.md) — generated cross-platform support matrix and receipt rules
-- [`RUNBOOK.md`](RUNBOOK.md) — operator procedures
-- [`OBSERVABILITY.md`](OBSERVABILITY.md) — health and telemetry
-- [`../concepts/INTEGRATIONS.md`](../concepts/INTEGRATIONS.md) — dependencies (palette-gen, text-tools; host facts via the root `vrooli` CLI)
-- [`../reference/configuration.md`](../reference/configuration.md) — env vars and lifecycle config
+For a launch issue, record the target CPU, operating system, installer version, checksum and the failing step. Keep photos, keys and full logs private. A purchase or refund must go through the merchant identified on the receipt. Removing the app does not request a refund. This private build cannot take payment or issue a refund.
+
+## Release and recovery
+
+Before distribution, exercise clean installation, offline license restore, payment, credits, refund and the complete restore-and-send journey with an independent user. Confirm the intended model, safety and software distribution rights, support destination and return policy. Keep the release closed until these checks and native package validation have evidence.
+
+For a failed update, preserve the library and database, close the failed build and use a previously verified package with a compatible schema. Restore the verified backup before opening an older build if a migration changed compatibility. Restarting the scenario alone does not undo migrations or model changes. The [runbook](RUNBOOK.md) covers service recovery and [observability](OBSERVABILITY.md) covers local diagnostics.

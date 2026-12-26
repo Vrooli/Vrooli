@@ -23,6 +23,7 @@ import (
 
 	"image-tools/internal/backends"
 	"image-tools/internal/models"
+	"image-tools/internal/opid"
 	"image-tools/internal/photocategories"
 	"image-tools/internal/technique"
 
@@ -46,15 +47,15 @@ const visionMaxImageEdge = 1536
 
 // visionPrompts is the question asked for each vision operation.
 var visionPrompts = map[string]string{
-	"caption":          "Describe this image in one or two sentences. Name the main subject, its colours, the setting and any readable text. Output only the description.",
-	"tagging":          `List 15 short descriptive tags for this image: subject, colours, setting, objects, mood. Also include every clearly applicable broad photo-library category from the supported labels. Include a category label only when the image supports it. Keep the descriptive tags and category labels together in one JSON array of strings. Output only the JSON array.`,
-	"object_detection": `Detect every distinct object you can see. Output only a JSON array of {"label": "<object>", "bbox_2d": [x1, y1, x2, y2]} with one entry per object and coordinates on a 0 to 1000 grid measured from the top-left corner of the image.`,
+	opid.Caption:         "Describe this image in one or two sentences. Name the main subject, its colours, the setting and any readable text. Output only the description.",
+	opid.Tagging:         `List 15 short descriptive tags for this image: subject, colours, setting, objects, mood. Also include every clearly applicable broad photo-library category from the supported labels. Include a category label only when the image supports it. Keep the descriptive tags and category labels together in one JSON array of strings. Output only the JSON array.`,
+	opid.ObjectDetection: `Detect every distinct object you can see. Output only a JSON array of {"label": "<object>", "bbox_2d": [x1, y1, x2, y2]} with one entry per object and coordinates on a 0 to 1000 grid measured from the top-left corner of the image.`,
 }
 
 // visionTokenBudget is the output cap per operation. A model that thinks before
 // it answers spends part of it on thinking, so detection, which lists many boxes,
 // gets the most.
-var visionTokenBudget = map[string]int32{"caption": 1500, "tagging": 1500, "object_detection": 6000}
+var visionTokenBudget = map[string]int32{opid.Caption: 1500, opid.Tagging: 1500, opid.ObjectDetection: 6000}
 
 // visionTimeout is how long one call may take. A cold local model must load into
 // GPU memory first, which on a shared GPU can take minutes.
@@ -240,14 +241,14 @@ func executeVision(ctx context.Context, gateway VisionGateway, backend string, l
 	if !ok {
 		return backends.Result{}, fmt.Errorf("ai: backend %q does not serve %q", backend, req.Operation)
 	}
-	if req.Operation == "tagging" {
+	if req.Operation == opid.Tagging {
 		prompt += " Supported category labels: " + strings.Join(photocategories.Keys(), ", ") + "."
 	}
 	role := strings.TrimSpace(req.Model.Runtime.GatewayRole)
 	if role == "" {
 		return backends.Result{}, fmt.Errorf("ai: model %q has no runtime.gateway_role", req.Model.ID)
 	}
-	if custom := strings.TrimSpace(req.Params["prompt"]); custom != "" && req.Operation == "caption" {
+	if custom := strings.TrimSpace(req.Params["prompt"]); custom != "" && req.Operation == opid.Caption {
 		prompt = custom
 	}
 	source, err := technique.Input0(req)
@@ -383,13 +384,13 @@ type Detection struct {
 func visionPayload(op, backend, model, text string, rt models.Runtime, width, height int) ([]byte, error) {
 	var payload any
 	switch op {
-	case "caption":
+	case opid.Caption:
 		caption := strings.TrimSpace(stripThinking(text))
 		if caption == "" {
 			return nil, fmt.Errorf("the model returned an empty caption")
 		}
 		payload = map[string]any{"backend": backend, "model": model, "caption": caption}
-	case "tagging":
+	case opid.Tagging:
 		tags := ParseTags(text)
 		if len(tags) == 0 {
 			return nil, fmt.Errorf("no tags found in %q", clip(text))
@@ -399,7 +400,7 @@ func visionPayload(op, backend, model, text string, rt models.Runtime, width, he
 			items[i] = map[string]string{"tag": tag}
 		}
 		payload = map[string]any{"backend": backend, "model": model, "tags": items, "count": len(items)}
-	case "object_detection":
+	case opid.ObjectDetection:
 		found, err := ParseDetections(text, rt.BoxOrder, rt.BoxScale, width, height)
 		if err != nil {
 			return nil, err

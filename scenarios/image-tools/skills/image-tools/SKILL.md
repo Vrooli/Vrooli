@@ -55,9 +55,9 @@ Submissions return a job id. Block once instead of polling:
 
 ```bash
 image-tools ai generate --prompt "a red bicycle" --wait --out bike.png
-image-tools jobs get <job-id>
-image-tools jobs wait <job-id>
-image-tools jobs download <job-id> --out result.png
+image-tools jobs get "$job_id"
+image-tools jobs wait "$job_id"
+image-tools jobs download "$job_id" --out result.png
 ```
 
 `jobs wait` is the canonical block-once command. Use it after a submission that
@@ -66,16 +66,17 @@ feedback. `jobs cancel` is best-effort and records the owner's terminal state.
 
 ### Models and adapters
 
-The catalog is read-only evidence plus an operator overlay:
+Use the catalog to check the host before choosing a model. Ask before downloading new weights. A keep pin protects an installation from an explicit offload. The service never evicts installed weights on a timer.
 
 ```bash
 image-tools models list
-image-tools models select text_to_image --json   # host-aware preview
+# host-aware preview
+image-tools models select text_to_image --json
 image-tools models explain text_to_image
-image-tools models install <model-id> --wait
-image-tools models keep <model-id>               # protect from adaptive offload
+image-tools models install "$model_id" --wait
+image-tools models keep "$model_id"
 image-tools adapters list --kind lora
-image-tools adapters compatible --model <model-id>
+image-tools adapters compatible --model "$model_id"
 ```
 
 An adapter is only usable when it is enabled, installed, and compatible with the

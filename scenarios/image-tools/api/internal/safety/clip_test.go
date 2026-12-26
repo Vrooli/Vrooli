@@ -18,7 +18,7 @@ func (lastFrameReviewer) Review(_ context.Context, images [][]byte) (MinorVerdic
 }
 
 func TestReviewClipRefusesLastFrameAndIncompleteDecode(t *testing.T) {
-	gate := NewGate(TierPublic, nil)
+	gate := NewGate(TierPublic)
 	gate.SetMinorReviewer(lastFrameReviewer{})
 	count, err := gate.ReviewClip(context.Background(), "video_edit", func(visit func([]byte) error) error {
 		for range 16 {
@@ -44,7 +44,7 @@ func TestReviewClipRefusesLastFrameAndIncompleteDecode(t *testing.T) {
 }
 
 func TestReviewClipFailsClosedWhenProducerIgnoresVisitorErrors(t *testing.T) {
-	gate := NewGate(TierPublic, nil)
+	gate := NewGate(TierPublic)
 	gate.SetMinorReviewer(lastFrameReviewer{})
 	t.Run("invalid frame", func(t *testing.T) {
 		count, err := gate.ReviewClip(context.Background(), "video_edit", func(visit func([]byte) error) error {
@@ -88,10 +88,11 @@ func (r cancelDuringReview) Review(context.Context, [][]byte) (MinorVerdict, err
 	r.cancel()
 	return MinorVerdict{Action: ActionAllow}, nil
 }
+
 func TestReviewClipDoesNotApproveWhenReviewerCompletesAfterCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	gate := NewGate(TierPublic, nil)
+	gate := NewGate(TierPublic)
 	gate.SetMinorReviewer(cancelDuringReview{cancel: cancel})
 	count, err := gate.ReviewClip(ctx, "video_edit", func(visit func([]byte) error) error { return visit([]byte("frame")) })
 	if !errors.Is(err, context.Canceled) || count != 0 {
@@ -100,7 +101,7 @@ func TestReviewClipDoesNotApproveWhenReviewerCompletesAfterCancellation(t *testi
 }
 
 func TestReviewClipKeepsFrameBytesWhenProducerReusesBuffer(t *testing.T) {
-	gate := NewGate(TierPublic, nil)
+	gate := NewGate(TierPublic)
 	gate.SetMinorReviewer(lastFrameReviewer{})
 	count, err := gate.ReviewClip(context.Background(), "video_edit", func(visit func([]byte) error) error {
 		frame := []byte("refuse")

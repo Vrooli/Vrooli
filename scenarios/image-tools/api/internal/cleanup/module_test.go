@@ -23,7 +23,7 @@ func (f fakeJobs) ListRetentionCandidates(_ context.Context, _ time.Time, _ int)
 	return f.jobs, nil
 }
 
-func (f fakeJobs) List(_ context.Context, _ int) ([]internaljobs.Job, error) { return f.jobs, nil }
+func (f fakeJobs) ListActive(_ context.Context) ([]internaljobs.Job, error) { return f.jobs, nil }
 
 func TestOwnerCleanupOnlyDeletesReviewedTerminalOutput(t *testing.T) {
 	root := t.TempDir()

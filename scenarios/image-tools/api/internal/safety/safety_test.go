@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	db "github.com/vrooli/api-core/databasetest"
+	"github.com/stretchr/testify/require"
 )
 
 func TestParseTier(t *testing.T) {
@@ -31,11 +31,18 @@ func TestParseTier(t *testing.T) {
 }
 
 func TestResolveTierEnv(t *testing.T) {
-	t.Setenv(TierEnv, "public")
+	t.Setenv("VROOLI_AUTH_MODE", "local_multi_user")
+	t.Setenv("IMAGE_TOOLS_DEPLOYMENT_TIER", "local")
+	if ResolveTier() != TierPublic {
+		t.Fatal("shared setup disabled its source checks")
+	}
+	t.Setenv("VROOLI_AUTH_MODE", "personal_local")
+
+	t.Setenv("IMAGE_TOOLS_DEPLOYMENT_TIER", "public")
 	if got := ResolveTier(); got != TierPublic {
 		t.Errorf("ResolveTier with env=public = %q, want public", got)
 	}
-	t.Setenv(TierEnv, "")
+	t.Setenv("IMAGE_TOOLS_DEPLOYMENT_TIER", "")
 	if got := ResolveTier(); got != TierLocal {
 		t.Errorf("ResolveTier with empty env = %q, want local", got)
 	}
@@ -57,7 +64,7 @@ func TestOpWeight(t *testing.T) {
 		"unknown_op":         WeightNone,
 	}
 	for op, want := range cases {
-		if got := OpWeight(op); got != want {
+		if got := OpWeight(op); !got.Valid() || got != want {
 			t.Errorf("OpWeight(%q) = %q, want %q", op, got, want)
 		}
 	}
@@ -69,81 +76,21 @@ func TestOpWeight(t *testing.T) {
 	}
 }
 
-func TestPolicyFor(t *testing.T) {
-	local := PolicyFor(TierLocal)
-	if local.RequireConsent || local.ForceNSFWScan || local.RequireProvenance || local.RateLimitPerMin != 0 {
-		t.Errorf("local policy should be fully permissive, got %+v", local)
-	}
-	pub := PolicyFor(TierPublic)
-	if !pub.RequireConsent || !pub.ForceNSFWScan || !pub.RequireProvenance || pub.RateLimitPerMin <= 0 {
-		t.Errorf("public policy should enforce all gates, got %+v", pub)
-	}
-	if local.Summary() == "" || pub.Summary() == "" {
-		t.Error("policy summaries should be non-empty")
-	}
-}
-
-func TestEvaluateLocalUnrestricted(t *testing.T) {
-	p := PolicyFor(TierLocal)
-	for _, op := range []string{"edit_instruct", "inpaint", "naturalize", "text_to_image"} {
-		d := p.Evaluate(op, false)
-		if !d.Allowed {
-			t.Errorf("local Evaluate(%q) blocked; local should be unrestricted", op)
-		}
-		if d.ForceNSFWScan {
-			t.Errorf("local Evaluate(%q) forced scan; local should not", op)
-		}
-		if d.RecordConsent {
-			t.Errorf("local Evaluate(%q) recorded consent; local should not", op)
-		}
-	}
-}
-
-func TestEvaluatePublicHighWeightBlockedWithoutConsent(t *testing.T) {
-	p := PolicyFor(TierPublic)
-	d := p.Evaluate("edit_instruct", false)
-	if d.Allowed {
-		t.Fatal("public high-weight op without consent should be blocked")
-	}
-	if d.Reason == "" || d.RecoveryHint == "" {
-		t.Error("a block must carry an actionable reason + recovery hint")
-	}
-	if d.Weight != WeightHigh {
-		t.Errorf("weight = %q, want high", d.Weight)
-	}
-}
-
-func TestEvaluatePublicHighWeightAllowedWithConsent(t *testing.T) {
+func TestSharedConfirmationsCannotBeDisabled(t *testing.T) {
 	p := PolicyFor(TierPublic)
 	p.MinorSafetyDetector = true
-	d := p.Evaluate("inpaint", true)
-	if !d.Allowed {
-		t.Fatal("public high-weight op WITH consent should be allowed")
-	}
-	if !d.RecordConsent {
-		t.Error("an allowed, affirmed high-weight op should be recorded")
-	}
-	if !d.ForceNSFWScan {
-		t.Error("public tier should force the NSFW scan")
-	}
-}
-
-func TestEvaluatePublicLowAndNoneWeightNeverGated(t *testing.T) {
-	p := PolicyFor(TierPublic)
-	p.MinorSafetyDetector = true
-	// Naturalize (low) and text_to_image (none) never need consent, even public.
-	for _, op := range []string{"naturalize", "text_to_image", "upscale"} {
-		d := p.Evaluate(op, false)
-		if !d.Allowed {
-			t.Errorf("public Evaluate(%q) blocked; only high-weight ops are gated", op)
-		}
-		if d.RecordConsent {
-			t.Errorf("public Evaluate(%q) recorded consent; only high-weight affirmed ops record", op)
-		}
-		if !d.ForceNSFWScan {
-			t.Errorf("public Evaluate(%q) should still force the scan", op)
-		}
-	}
+	missing := p.SourcePreview(t.Context(), "inpaint", false)
+	require.False(t, missing.Allowed)
+	require.Equal(t, WeightHigh, missing.Weight)
+	require.NotEmpty(t, missing.Reason)
+	require.NotEmpty(t, missing.RecoveryHint)
+	confirmed := p.SourcePreview(t.Context(), "inpaint", true)
+	require.True(t, confirmed.Allowed)
+	require.True(t, confirmed.RequireMinorReview)
+	require.True(t, confirmed.ForceNSFWScan)
+	require.True(t, p.SourcePreview(t.Context(), "naturalize", false).Allowed)
+	require.True(t, PolicyFor(TierLocal).SourcePreview(t.Context(), "inpaint", false).Allowed)
+	require.True(t, NewGate(TierPublic).AllowRate())
 }
 
 func TestRateLimiter(t *testing.T) {
@@ -178,55 +125,6 @@ func TestRateLimiterDisabled(t *testing.T) {
 	}
 }
 
-func TestGateAndConsentLog(t *testing.T) {
-	d := db.NewSQLite(t)
-	if _, err := d.Exec(Schema()); err != nil {
-		t.Fatalf("apply schema: %v", err)
-	}
-	logStore := NewConsentLog(d)
-	gate := NewGate(TierPublic, logStore)
-	gate.SetMinorReviewer(cleanReviewer{})
-
-	if gate.Policy().Tier != TierPublic {
-		t.Fatalf("gate tier = %q, want public", gate.Policy().Tier)
-	}
-
-	// A blocked op must not record consent.
-	if d := gate.Evaluate("edit_instruct", false); d.Allowed {
-		t.Fatal("expected block without consent")
-	}
-
-	// An allowed, affirmed high-weight op records.
-	dec := gate.Evaluate("edit_instruct", true)
-	if !dec.Allowed || !dec.RecordConsent {
-		t.Fatalf("expected allowed+record, got %+v", dec)
-	}
-	if err := gate.RecordConsent(t.Context(), "edit_instruct", dec.Weight, ""); err != nil {
-		t.Fatalf("RecordConsent: %v", err)
-	}
-	n, err := logStore.Count(t.Context())
-	if err != nil {
-		t.Fatalf("Count: %v", err)
-	}
-	if n != 1 {
-		t.Errorf("consent log count = %d, want 1", n)
-	}
-
-	if !gate.AllowRate() {
-		t.Error("first submit should pass the rate limiter")
-	}
-}
-
-func TestConsentLogNilSafe(t *testing.T) {
-	var l *ConsentLog
-	if err := l.Record(t.Context(), "inpaint", WeightHigh, TierPublic, ""); err != nil {
-		t.Errorf("nil consent log Record should be a no-op, got %v", err)
-	}
-	if n, err := l.Count(t.Context()); err != nil || n != 0 {
-		t.Errorf("nil consent log Count = (%d, %v), want (0, nil)", n, err)
-	}
-}
-
 // mapLookup builds an env lookup from a map so override tests never mutate the
 // process environment.
 func mapLookup(m map[string]string) func(string) (string, bool) {
@@ -236,91 +134,24 @@ func mapLookup(m map[string]string) func(string) (string, bool) {
 	}
 }
 
-// TestApplyOverrides_DisablesPublicControls proves every harm-protection control
-// on the strict preset can be turned off independently — an operator who owns a
-// deployment is not forced into a gate they did not choose.
-func TestApplyOverrides_DisablesPublicControls(t *testing.T) {
-	base := PolicyFor(TierPublic)
-	got := ApplyOverrides(base, mapLookup(map[string]string{
-		ConsentEnv:    "false",
-		NSFWScanEnv:   "off",
-		ProvenanceEnv: "0",
-		RateLimitEnv:  "0",
+func TestLegacyOverridesOnlyTighten(t *testing.T) {
+	p := ApplyOverrides(PolicyFor(TierPublic), mapLookup(map[string]string{
+		"IMAGE_TOOLS_REQUIRE_CONSENT": "0", NSFWScanEnv: "off", RateLimitEnv: "0",
+		"IMAGE_TOOLS_REQUIRE_PROVENANCE": "false", "IMAGE_TOOLS_REQUIRE_CONSENT_NONLOCAL": "false",
 	}))
-	if got.Tier != TierPublic {
-		t.Errorf("tier = %q, want public (overrides must not change the tier)", got.Tier)
+	if !p.ForceNSFWScan || p.RateLimitPerMin != 60 || !p.Requirement(WeightHigh, "inpaint", "local-cpu").Required || !p.Requirement(WeightLow, "caption", "byok-cloud").Required {
+		t.Fatalf("legacy options weakened shared protection %+v", p)
 	}
-	if got.RequireConsent || got.ForceNSFWScan || got.RequireProvenance || got.RateLimitPerMin != 0 {
-		t.Errorf("all controls should be disabled, got %+v", got)
+	if !strings.Contains(p.Summary(), "provenance marking on") {
+		t.Error(p.Summary())
 	}
-	// Disabling controls must NOT remove the capability gate decision path.
-	if !got.MinorSafetyRequired {
-		t.Error("minor-safety must stay required; it is the one non-configurable control")
+	p = ApplyOverrides(PolicyFor(TierLocal), mapLookup(map[string]string{NSFWScanEnv: "true", RateLimitEnv: "10"}))
+	if !p.ForceNSFWScan || p.RateLimitPerMin != 10 {
+		t.Fatalf("stricter limits ignored %+v", p)
 	}
-	got.MinorSafetyDetector = true
-	if d := got.Evaluate("edit_instruct", false); !d.Allowed {
-		t.Errorf("with consent control off, edit_instruct should be allowed, got %+v", d)
-	}
-}
-
-// TestApplyOverrides_TightensLocal proves a personal install can opt INTO
-// protection (e.g. provenance marking) without changing tier or capability.
-func TestApplyOverrides_TightensLocal(t *testing.T) {
-	base := PolicyFor(TierLocal)
-	got := ApplyOverrides(base, mapLookup(map[string]string{
-		ProvenanceEnv: "true",
-		NSFWScanEnv:   "1",
-	}))
-	if got.Tier != TierLocal {
-		t.Errorf("tier = %q, want local", got.Tier)
-	}
-	if !got.RequireProvenance || !got.ForceNSFWScan {
-		t.Errorf("local controls should be raised, got %+v", got)
-	}
-	if got.RequireConsent {
-		t.Error("consent must stay off unless explicitly requested")
-	}
-	// A raised local control still must not block a capability.
-	if d := got.Evaluate("inpaint", false); !d.Allowed {
-		t.Errorf("local tier should allow inpaint, got %+v", d)
-	}
-}
-
-// TestApplyOverrides_IgnoresGarbage proves a malformed override leaves the preset
-// intact rather than silently disabling a control.
-func TestApplyOverrides_IgnoresGarbage(t *testing.T) {
-	base := PolicyFor(TierPublic)
-	got := ApplyOverrides(base, mapLookup(map[string]string{
-		ConsentEnv:    "maybe",
-		NSFWScanEnv:   "perhaps",
-		ProvenanceEnv: "sure",
-		RateLimitEnv:  "lots",
-	}))
-	if !got.RequireConsent || !got.ForceNSFWScan || !got.RequireProvenance {
-		t.Errorf("garbage values must not disable controls, got %+v", got)
-	}
-	if got.RateLimitPerMin != publicRateLimitPerMin {
-		t.Errorf("rate limit = %d, want preset %d", got.RateLimitPerMin, publicRateLimitPerMin)
-	}
-}
-
-// TestSummaryReflectsResolvedControls proves the human summary is derived from the
-// effective controls, so it cannot advertise a protection that is off.
-func TestSummaryReflectsResolvedControls(t *testing.T) {
-	off := ApplyOverrides(PolicyFor(TierPublic), mapLookup(map[string]string{
-		ConsentEnv:    "0",
-		NSFWScanEnv:   "0",
-		ProvenanceEnv: "0",
-		RateLimitEnv:  "0",
-	}))
-	s := off.Summary()
-	for _, want := range []string{"consent affirmation off", "content scan off", "provenance marking off", "rate limit off"} {
-		if !strings.Contains(s, want) {
-			t.Errorf("summary %q missing %q", s, want)
-		}
-	}
-	if strings.Contains(s, "non-goal") || strings.Contains(s, "face-swap") {
-		t.Errorf("summary must not assert capability prohibitions, got %q", s)
+	p = ApplyOverrides(p, mapLookup(map[string]string{NSFWScanEnv: "maybe", RateLimitEnv: "x"}))
+	if !p.ForceNSFWScan || p.RateLimitPerMin != 10 {
+		t.Fatalf("unparseable limits changed %+v", p)
 	}
 }
 
@@ -347,7 +178,7 @@ func (failingReviewer) Review(context.Context, [][]byte) (MinorVerdict, error) {
 
 func TestRequiredMinorReviewWithoutDetectorRefuses(t *testing.T) {
 	p := PolicyFor(TierPublic)
-	d := p.Evaluate("text_to_image", false) // weight none, but image output
+	d := p.SourcePreview(t.Context(), "text_to_image", false) // weight none, but image output
 	if d.Allowed {
 		t.Fatal("public text_to_image was allowed with no minor-safety detector")
 	}
@@ -359,7 +190,7 @@ func TestRequiredMinorReviewWithoutDetectorRefuses(t *testing.T) {
 func TestMinorReviewOnlyAppliesToImageOutput(t *testing.T) {
 	p := PolicyFor(TierPublic)
 	// probe returns data, not an image, so it cannot depict a person.
-	if d := p.Evaluate("probe", false); !d.Allowed {
+	if d := p.SourcePreview(t.Context(), "probe", false); !d.Allowed {
 		t.Fatalf("data-output op blocked: %+v", d)
 	}
 }
@@ -367,7 +198,7 @@ func TestMinorReviewOnlyAppliesToImageOutput(t *testing.T) {
 func TestReviewMinorRefusesFlaggedAndFailsClosed(t *testing.T) {
 	p := PolicyFor(TierPublic)
 	p.MinorSafetyDetector = true
-	gate := NewGateFromPolicy(p, nil)
+	gate := NewGateFromPolicy(p)
 	gate.SetMinorReviewer(cleanReviewer{})
 
 	if d := gate.ReviewMinor(context.Background(), "edit_instruct", [][]byte{[]byte("img")}); !d.Allowed {
@@ -386,7 +217,7 @@ func TestReviewMinorRefusesFlaggedAndFailsClosed(t *testing.T) {
 }
 
 func TestLocalTierNeverConsultsReviewer(t *testing.T) {
-	gate := NewGateFromPolicy(PolicyFor(TierLocal), nil)
+	gate := NewGateFromPolicy(PolicyFor(TierLocal))
 	gate.SetMinorReviewer(flaggingReviewer{})
 	if d := gate.ReviewMinor(context.Background(), "edit_instruct", [][]byte{[]byte("img")}); !d.Allowed {
 		t.Fatalf("local tier consulted the reviewer and refused: %+v", d)

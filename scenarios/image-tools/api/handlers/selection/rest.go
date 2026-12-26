@@ -11,6 +11,7 @@ import (
 
 	"image-tools/internal/httpx"
 	internaljobs "image-tools/internal/jobs"
+	"image-tools/internal/opid"
 	internalselection "image-tools/internal/selection"
 	"image-tools/internal/storage"
 
@@ -29,7 +30,7 @@ type BlobStore interface {
 // Recorder records the segmentation as a terminal durable job (uniform
 // observability), satisfied by *internal/jobs.Manager.
 type Recorder interface {
-	Record(spec internaljobs.Spec, resultRef string, runErr error) (internaljobs.Job, error)
+	RecordContext(ctx context.Context, spec internaljobs.Spec, resultRef string, runErr error) (internaljobs.Job, error)
 }
 
 // Deps wires the segment edge's seams.
@@ -43,7 +44,7 @@ type Deps struct {
 
 const (
 	maxMultipartMemory = 32 << 20
-	segmentOp          = "segment"
+	segmentOp          = opid.Segment
 )
 
 // segmentHandler is POST /api/v1/selection/segment: the multipart smart-select
@@ -67,7 +68,7 @@ func (h *Deps) segmentHandler(w http.ResponseWriter, r *http.Request) {
 
 	res, runErr := h.Service.Segment(r.Context(), img, paramsFromProto(params))
 	if runErr != nil {
-		_, _ = h.Jobs.Record(internaljobs.Spec{Operation: segmentOp, Lane: internaljobs.LaneCPU}, "", runErr)
+		_, _ = h.Jobs.RecordContext(r.Context(), internaljobs.Spec{Operation: segmentOp, Lane: internaljobs.LaneCPU}, "", runErr)
 		h.writeSegmentError(w, runErr)
 		return
 	}
@@ -75,12 +76,12 @@ func (h *Deps) segmentHandler(w http.ResponseWriter, r *http.Request) {
 	maskKey := "mask/" + uuid.NewString() + ".png"
 	if err := h.Store.Put(r.Context(), maskKey, bytes.NewReader(res.MaskPNG), "image/png"); err != nil {
 		h.logf("selection.segment store mask: %v", err)
-		_, _ = h.Jobs.Record(internaljobs.Spec{Operation: segmentOp, Lane: internaljobs.LaneCPU}, "", err)
+		_, _ = h.Jobs.RecordContext(r.Context(), internaljobs.Spec{Operation: segmentOp, Lane: internaljobs.LaneCPU}, "", err)
 		httpx.WriteError(w, http.StatusInternalServerError, httpx.CodeInternal, "failed to store mask")
 		return
 	}
 
-	job, err := h.Jobs.Record(internaljobs.Spec{Operation: segmentOp, Lane: internaljobs.LaneCPU}, maskKey, nil)
+	job, err := h.Jobs.RecordContext(r.Context(), internaljobs.Spec{Operation: segmentOp, Lane: internaljobs.LaneCPU}, maskKey, nil)
 	if err != nil {
 		h.logf("selection.segment record job: %v", err)
 		httpx.WriteError(w, http.StatusInternalServerError, httpx.CodeInternal, "failed to record job")

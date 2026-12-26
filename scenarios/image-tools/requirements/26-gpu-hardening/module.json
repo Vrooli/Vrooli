@@ -1,27 +1,27 @@
 {
-  "description": "ROCm, Intel, and Apple-Silicon GPU detection/scheduling hardened in system-monitor/hostinventory first, then surfaced in selection and fallback messaging.",
-  "module_id": "MOD-P2-003",
-  "prd_ref": "OT-P2-003",
-  "priority": "P2",
+  "_metadata": {
+    "schema_version": "1.0.0",
+    "module": "gpu-hardening"
+  },
   "requirements": [
     {
       "category": "integration",
       "dependencies": [],
-      "description": "ROCm, Intel, and Apple-Silicon GPU detection/scheduling hardened in system-monitor/hostinventory first, then surfaced in selection and fallback messaging.",
+      "description": "Gather release-specific evidence on each supported GPU and OS combination.",
       "id": "IMG-P2-003",
       "prd_ref": "OT-P2-003",
       "status": "planned",
-      "title": "AMD / Intel / Apple-Silicon GPU Hardening",
+      "title": "Hardware qualification",
       "validation": [
         {
-          "notes": "Cross-vendor GPU detection tracked with system-monitor",
-          "phase": "manual",
-          "ref": "docs/concepts/INTEGRATIONS.md",
+          "type": "manual",
+          "ref": "docs/internal/PROGRESS.md",
+          "phase": "business",
           "status": "planned",
-          "type": "manual"
+          "notes": "Gather release-specific evidence on each supported GPU and OS combination."
         }
-      ]
+      ],
+      "criticality": "P2"
     }
-  ],
-  "title": "AMD / Intel / Apple-Silicon GPU Hardening"
+  ]
 }

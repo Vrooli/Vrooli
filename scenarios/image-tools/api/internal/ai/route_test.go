@@ -10,12 +10,16 @@ import (
 	"time"
 
 	"github.com/vrooli/api-core/blobstore"
+	dbtest "github.com/vrooli/api-core/databasetest"
+
+	"image-tools/internal/access"
 	"image-tools/internal/aigateway"
 	"image-tools/internal/backends"
 	"image-tools/internal/capabilities"
 	"image-tools/internal/capacity"
 	internaljobs "image-tools/internal/jobs"
 	"image-tools/internal/models"
+	"image-tools/internal/safety"
 	"image-tools/internal/storage"
 )
 
@@ -77,6 +81,7 @@ func newRouteRig(t *testing.T, host capabilities.Host, mutate func(*Deps)) *rout
 	}
 	deps := Deps{
 		Registry:        registry,
+		Capacity:        &fakeBroker{},
 		Backends:        backendReg,
 		Probe:           capabilities.FakeProbe{Host: host},
 		Store:           storage.NewWithBlobStore(blobstore.NewMemoryBlobStore(), t.TempDir()),
@@ -343,7 +348,7 @@ func TestSpendLedgerEnforcesTheRollingDailyCapFromRecordedCost(t *testing.T) {
 		if plan := rig.plan(t, PlanRequest{Prompt: hatPrompt}); plan.Tier == backends.TierBYOK.String() {
 			t.Fatalf("$2.90 already committed in flight: %+v", plan)
 		}
-		recorded, committed, err := rig.engine.cloudSpend(context.Background(), "me", routeNow.Add(-2*time.Minute))
+		recorded, committed, _, err := rig.engine.cloudSpend(context.Background(), "me", routeNow.Add(-2*time.Minute))
 		if err != nil || recorded != 0 || committed != 0 {
 			t.Fatalf("a later job must not hold back an earlier one: %v %v %v", recorded, committed, err)
 		}
@@ -384,7 +389,7 @@ func TestRerouteToCloudMovesAJobThatWaitedPastItsBudget(t *testing.T) {
 	if err != nil || move == nil {
 		t.Fatalf("reroute = %+v err=%v", move, err)
 	}
-	if move.Lane != internaljobs.LaneNetwork || move.EstimatedSeconds != 30 || !strings.Contains(move.Message, "re-routed to the cloud") {
+	if move.Lane != internaljobs.LaneNetwork || move.EstimatedSeconds != 0 || !strings.Contains(move.Message, "re-routed to the cloud") {
 		t.Fatalf("move = %+v", move)
 	}
 	var pl Payload
@@ -638,6 +643,10 @@ func TestCloudEstimateScalesWithVariationsExactlyOnce(t *testing.T) {
 		t.Fatalf("4 x $0.14 exceeds the $0.25 cap: %v", err)
 	}
 	req.MaxCostUSD = ptr(0.6)
+	if _, err := rig.engine.Plan(context.Background(), req); !errors.Is(err, ErrSpendCap) {
+		t.Fatalf("a request cannot raise the deployment cap: %v", err)
+	}
+	rig.engine.deps.Route.MaxJobUSD = 0.6
 	plan, err := rig.engine.Plan(context.Background(), req)
 	if err != nil || plan.Route == nil || plan.Route.EstimatedCostUSD < 0.559 || plan.Route.EstimatedCostUSD > 0.561 {
 		t.Fatalf("plan = %+v err=%v", plan.Route, err)
@@ -896,5 +905,52 @@ func TestAReroutedJobReturnsLocalWhenTheDailyCapFillsBeforeTheCall(t *testing.T)
 	var back *internaljobs.RouteBackError
 	if !errors.As(err, &back) || !errors.Is(err, ErrSpendCap) {
 		t.Fatalf("err = %v, want a return to the local route caused by the spend cap", err)
+	}
+}
+
+func TestRequestCanOnlyLowerTheJobSpendCap(t *testing.T) {
+	engine := &Engine{deps: Deps{Route: DefaultRouteConfig(), Jobs: &fakeJobSource{}}}
+	for _, cost := range []float64{0, 0.1, 50} {
+		_, cap := engine.routeLimits(PlanRequest{MaxCostUSD: &cost})
+		if cap != min(cost, engine.deps.Route.MaxJobUSD) {
+			t.Errorf("requested %v, cap %v", cost, cap)
+		}
+	}
+	if err := engine.checkSpend(context.Background(), "queued", routeNow, 0.5, 50); err == nil {
+		t.Error("recovered job raised its own limit")
+	}
+}
+
+func TestOwnerMonthlyBudgetCountsPreviousDaysAndPendingJobs(t *testing.T) {
+	db := dbtest.NewSQLite(t)
+	if _, err := db.Exec(safety.Schema()); err != nil {
+		t.Fatal(err)
+	}
+	d := &safety.Decisions{DB: db}
+	ctx := safety.WithDecisions(access.WithOwner(t.Context(), "first"), d)
+	if err := d.SaveSettings(ctx, safety.Settings{MonthlyUSD: 1, Away: "ask"}); err != nil {
+		t.Fatal(err)
+	}
+	before := routeNow.Add(-72 * time.Hour)
+	lastMonth := routeNow.Add(-31 * 24 * time.Hour)
+	ledger := &fakeJobSource{finished: []internaljobs.Job{
+		{ID: "old", Owner: "first", State: internaljobs.StateSucceeded, FinishedAt: &lastMonth, Meta: costProvened("100")},
+		{ID: "other", Owner: "second", State: internaljobs.StateSucceeded, FinishedAt: &before, Meta: costProvened("100")},
+		{ID: "finished", Owner: "first", State: internaljobs.StateSucceeded, FinishedAt: &before, Meta: costProvened("0.80")},
+	}}
+	engine := &Engine{deps: Deps{Route: DefaultRouteConfig(), Jobs: ledger, Now: func() time.Time { return routeNow }}}
+	check := func() error { return engine.checkSpend(ctx, "new", routeNow, 0.15, 50) }
+	if err := check(); err != nil {
+		t.Fatalf("other owner or past month affected this budget %v", err)
+	}
+	payload, _ := json.Marshal(Payload{Tier: "byok-cloud", Route: &RouteState{EstimatedCostUSD: 0.10}})
+	ledger.active = []internaljobs.Job{{ID: "pending", Owner: "first", CreatedAt: routeNow.Add(-time.Minute), Payload: payload}}
+	if err := check(); !errors.Is(err, ErrSpendCap) || !strings.Contains(err.Error(), "monthly") {
+		t.Fatalf("bypassed month limit %v", err)
+	}
+	ledger.active = nil
+	ledger.finished = make([]internaljobs.Job, routeLedgerRowLimit)
+	if err := check(); !errors.Is(err, ErrSpendCap) {
+		t.Fatalf("truncated spend ledger allowed %v", err)
 	}
 }

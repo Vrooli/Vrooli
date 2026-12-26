@@ -13,6 +13,7 @@ import (
 
 	"github.com/vrooli/api-core/machineactivity"
 
+	"image-tools/internal/access"
 	"image-tools/internal/jobs"
 )
 
@@ -60,7 +61,8 @@ func NewReporter(publisher Publisher) *Reporter {
 
 // Observe is a jobs.Config.OnChange hook.
 func (r *Reporter) Observe(job jobs.Job) {
-	if r == nil || r.Publisher == nil || job.TestMode {
+	// The machine-wide planner has no shared-user partition.
+	if r == nil || r.Publisher == nil || job.TestMode || (job.Owner != "" && job.Owner != access.LocalOwner) {
 		return
 	}
 	now := r.now()

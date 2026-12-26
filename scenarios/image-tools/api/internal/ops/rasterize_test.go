@@ -14,7 +14,7 @@ const rasterizeFixtureSVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 
 
 func TestRasterizeExactSizeAndDeterministic(t *testing.T) {
 	for _, size := range []int{16, 32, 512} {
-		p := &Params{Width: size, Height: size}
+		p := &Settings{Width: size, Height: size}
 		first, err := Rasterize(RunInput{Bytes: []byte(rasterizeFixtureSVG), Params: p})
 		if err != nil {
 			t.Fatalf("size %d: %v", size, err)
@@ -33,7 +33,7 @@ func TestRasterizeExactSizeAndDeterministic(t *testing.T) {
 }
 
 func TestRasterizeRejectsOversize(t *testing.T) {
-	_, err := Rasterize(RunInput{Bytes: []byte(rasterizeFixtureSVG), Params: &Params{Width: MaxSVGRasterDimension + 1, Height: 10}})
+	_, err := Rasterize(RunInput{Bytes: []byte(rasterizeFixtureSVG), Params: &Settings{Width: MaxSVGRasterDimension + 1, Height: 10}})
 	if err == nil {
 		t.Fatal("expected an oversize error")
 	}
@@ -50,13 +50,13 @@ func TestRasterizeFilterFreeNeverNeedsChrome(t *testing.T) {
 }
 
 func TestRasterizeRejectsNonSVG(t *testing.T) {
-	if _, err := Rasterize(RunInput{Bytes: []byte("not an svg"), Params: &Params{Width: 8, Height: 8}}); err == nil {
+	if _, err := Rasterize(RunInput{Bytes: []byte("not an svg"), Params: &Settings{Width: 8, Height: 8}}); err == nil {
 		t.Fatal("expected non-SVG input to be rejected")
 	}
 }
 
 func TestRasterizeOpaqueBackground(t *testing.T) {
-	res, err := Rasterize(RunInput{Bytes: []byte(rasterizeFixtureSVG), Params: &Params{Width: 32, Height: 32, Background: "#ffffff"}})
+	res, err := Rasterize(RunInput{Bytes: []byte(rasterizeFixtureSVG), Params: &Settings{Width: 32, Height: 32, Background: "#ffffff"}})
 	if err != nil {
 		t.Fatalf("rasterize with background: %v", err)
 	}

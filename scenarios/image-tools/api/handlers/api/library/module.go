@@ -15,15 +15,29 @@ import (
 	"github.com/gorilla/mux"
 )
 
-func Module(repository internallibrary.Repository, blobs *imageStorage.Store, jobs *internaljobs.Manager, faceDetector internallibrary.FaceDetector, jobSubmitter internallibrary.StoredAIJobSubmitter) module.Module {
+func NewHandler(repository *internallibrary.SQLRepository, blobs *imageStorage.Store, jobs *internaljobs.Manager, svc *internalanalysis.Service) *internallibrary.HTTPHandler {
+	verifier := NewCategoryJobVerifier(jobs)
+	handler := internallibrary.NewHTTPHandler(repository, blobs, verifier, verifier, NewYuNetFaceDetector(svc), nil, jobs)
+	handler.Local.Words = func(ctx context.Context, raw []byte) (string, error) {
+		if svc == nil {
+			return "", internallibrary.ErrInvalid
+		}
+		result, err := svc.OCR(ctx, raw)
+		return result.FullText, err
+	}
+	if jobs != nil {
+		handler.Local.Things = handler.ObserveObjects
+		handler.Local.Wait = func(ctx context.Context, id string) error { _, err := jobs.Wait(ctx, id); return err }
+		handler.Local.Busy = func(ctx context.Context) bool { return len(jobs.HeavyJobSnapshot(ctx).Jobs) > 0 }
+	}
+	handler.SetThumbnailRetentionStatusProvider(NewThumbnailRetentionStatusProvider())
+	return handler
+}
+
+func Module(handler *internallibrary.HTTPHandler) module.Module {
 	return module.Module{
-		Name: "library",
-		Mount: func(router *mux.Router) {
-			verifier := NewCategoryJobVerifier(jobs)
-			handler := internallibrary.NewHTTPHandler(repository, blobs, verifier, verifier, faceDetector, jobSubmitter, jobs, NewThumbnailIndexJobSubmitter(jobs))
-			handler.SetThumbnailRetentionStatusProvider(NewThumbnailRetentionStatusProvider())
-			router.PathPrefix("/api/v1/library/").Handler(handler)
-		},
+		Name:      "library",
+		Mount:     func(router *mux.Router) { router.PathPrefix("/api/v1/library/").Handler(handler) },
 		Endpoints: Endpoints,
 	}
 }
@@ -68,40 +82,115 @@ func (d yuNetFaceDetector) DetectFaces(ctx context.Context, image []byte) (inter
 	return output, nil
 }
 
+// Folder imports and portable transfers use the same field to fence writes.
+const leaseField = "lease_token"
+
 var Endpoints = []module.EndpointDescriptor{
+	{
+		ID: "photo_summary", Path: "/api/v1/library/libraries/{library_id}/summary", Method: "GET",
+		Summary: "Read library totals", Description: "Counts active photos, private items, trash, videos and favorites with the total original bytes.", Category: "library",
+		RESTException: module.BrowserRESTException("Access is scoped to the current library owner and the active guest policy."),
+		Response:      &module.Schema{Type: "object", Properties: map[string]string{"active": "integer", "private": "integer", "trash": "integer", "videos": "integer", "favorites": "integer", "bytes": "integer"}},
+	},
+	{
+		ID: "photo_analysis", Path: "/api/v1/library/libraries/{library_id}/analysis", Method: "GET",
+		Summary: "Inspect background work", Description: "Counts each version of the local analyzers by state and failure reason.", Category: "library",
+		RESTException: module.BrowserRESTException("Access is scoped to the current library owner and the active guest policy."),
+		Response:      &module.Schema{Type: "object", Properties: map[string]string{"paused": "boolean", "pending": "integer", "running": "integer", "done": "integer", "failed": "integer", "off": "integer", "breakdown": "array<AnalysisCount>"}},
+	},
+	{
+		ID: "photo_analysis_control", Path: "/api/v1/library/libraries/{library_id}/analysis", Method: "POST",
+		Summary: "Control background work", Description: "Pause new claims, resume them or retry failed observations.", Category: "library",
+		RESTException: module.BrowserRESTException("Access is scoped to the current library owner and the active guest policy."),
+		Request:       &module.Schema{Type: "object", Properties: map[string]string{"action": "pause|resume|retry"}},
+		Response:      &module.Schema{Type: "object", Properties: map[string]string{"paused": "boolean", "pending": "integer", "running": "integer", "done": "integer", "failed": "integer", "off": "integer", "breakdown": "array<AnalysisCount>"}},
+	},
+	{
+		ID: "photo_tidy", Path: "/api/v1/library/libraries/{library_id}/tidy", Method: "GET",
+		Summary: "Review similar or blurry pictures", Description: "Returns owner-visible groups of active pictures for a manual cleanup decision.", Category: "library",
+		RESTException: module.BrowserRESTException("Access is scoped to the current library owner and the active guest policy."),
+		Request:       &module.Schema{Type: "query", Properties: map[string]string{"cursor": "string", "limit": "integer"}},
+		Response:      &module.Schema{Type: "object", Properties: map[string]string{"groups": "array<PhotoTidyGroup>", "next_cursor": "string"}},
+	},
+	{
+		ID: "photo_empty_trash", Path: "/api/v1/library/libraries/{library_id}/trash", Method: "DELETE",
+		Summary: "Empty trash", Description: "Removes catalog records and durably queues erasure of unreferenced originals and derivatives.", Category: "library",
+		RESTException: module.BrowserRESTException("Access is scoped to the current library owner and the active guest policy."),
+		Response:      &module.Schema{Type: "object", Properties: map[string]string{"deleted_count": "integer"}},
+	},
+	{
+		ID: "photo_asset_details", Path: "/api/v1/library/libraries/{library_id}/assets/{asset_id}/details", Method: "GET",
+		Summary: "Inspect a picture", Description: "Reads the capture date, state and current completed revision when available. Guest responses omit names, notes, paths and references.", Category: "library",
+		RESTException: module.BrowserRESTException("Access is scoped to the current library owner and the active guest policy."),
+		Response:      &module.Schema{Type: "object", Properties: map[string]string{"id": "string", "capture_time_utc": "string", "media_kind": "string", "lifecycle_state": "string", "origin": "string", "private": "boolean", "cover": "boolean", "result_ref": "string"}},
+	},
+	{
+		ID: "photo_asset_private", Path: "/api/v1/library/libraries/{library_id}/assets/{asset_id}/private", Method: "PUT",
+		Summary: "Change visibility", Description: "Moves a picture into or out of Private subject to any required restriction.", Category: "library",
+		RESTException: module.BrowserRESTException("Access is scoped to the current library owner and the active guest policy."),
+		Request:       &module.Schema{Type: "object", Properties: map[string]string{"private": "boolean"}},
+		Response:      &module.Schema{Type: "object", Properties: map[string]string{"id": "string", "private": "boolean"}},
+	},
+	{
+		ID: "photo_subject_cover", Path: "/api/v1/library/libraries/{library_id}/subjects/{subject_id}/cover", Method: "PUT",
+		Summary: "Choose a portrait", Description: "Use a visible photo assigned to this person or pet. Send an optional crop in normalized coordinates, or an empty asset_id to use the first eligible photo.", Category: "library",
+		RESTException: module.BrowserRESTException("Only the library owner can select a portrait."),
+		Request:       &module.Schema{Type: "object", Properties: map[string]string{"asset_id": "string", "region": "optional normalized x, y, width, height"}},
+		Response:      &module.Schema{Type: "object", Properties: map[string]string{"subject": "PhotoSubject with cover_asset_id and optional cover_region"}},
+	},
+	{
+		ID: "photo_subject_rename", Path: "/api/v1/library/libraries/{library_id}/subjects/{subject_id}", Method: "PUT",
+		Summary: "Rename a person or pet", Description: "Changes a name without replacing the subject or its existing photo assignments.", Category: "library",
+		RESTException: module.BrowserRESTException("Access is scoped to the current library owner and the active guest policy."),
+		Request:       &module.Schema{Type: "object", Properties: map[string]string{"label": "string"}},
+		Response:      &module.Schema{Type: "object", Properties: map[string]string{"id": "string", "kind": "string", "label": "string"}},
+	},
+	{
+		ID: "photo_sources", Path: "/api/v1/library/libraries/{library_id}/sources", Method: "GET",
+		Summary: "List folders available here", Description: "Lists labels and opaque identifiers for explicitly configured read-only roots.", Category: "library",
+		RESTException: module.BrowserRESTException("Access is scoped to the current library owner and the active guest policy."),
+		Response:      &module.Schema{Type: "object", Properties: map[string]string{"sources": "array<PhotoSource>"}},
+	},
+	{
+		ID: "photo_source_import", Path: "/api/v1/library/libraries/{library_id}/sources", Method: "POST",
+		Summary: "Import a configured folder", Description: "Queues resumable discovery and import. Linked originals are rechecked by digest on every read.", Category: "library",
+		RESTException: module.BrowserRESTException("Access is scoped to the current library owner and the active guest policy."),
+		Request:       &module.Schema{Type: "object", Properties: map[string]string{"id": "string", "kind": "folder|immich|takeout", "keep_copy": "boolean"}},
+		Response:      &module.Schema{Type: "object", Properties: map[string]string{"id": "string", "status": "string", "imported": "integer", "skipped": "integer", "failed": "integer", "pending": "integer"}},
+	},
+	{
+		ID: "photo_source_progress", Path: "/api/v1/library/libraries/{library_id}/sources/{job_id}", Method: "GET",
+		Summary: "Check a folder import", Description: "Returns durable progress and errors for one folder import.", Category: "library",
+		RESTException: module.BrowserRESTException("Access is scoped to the current library owner and the active guest policy."),
+		Response:      &module.Schema{Type: "object", Properties: map[string]string{"id": "string", "status": "string", "imported": "integer", "skipped": "integer", "failed": "integer", "pending": "integer"}},
+	},
+	{
+		ID: "photo_pair", Path: "/api/v1/library/libraries/{library_id}/pair", Method: "POST",
+		Summary: "Pair a phone", Description: "Creates a single-use token for one upload within ten minutes.", Category: "library",
+		RESTException: module.BrowserRESTException("Access is scoped to the current library owner and the active guest policy."),
+		Response:      &module.Schema{Type: "object", Properties: map[string]string{"token": "string", "expires_at": "string"}},
+	},
+	{
+		ID: "photo_pair_import", Path: "/api/v1/library/libraries/{library_id}/pair/import", Method: "POST",
+		Summary: "Receive phone pictures", Description: "Redeems a token for one multipart batch of files.", Category: "library",
+		RESTException: module.BrowserRESTException("Access is scoped to the current library owner and the active guest policy."),
+		Request:       &module.Schema{Type: "multipart/form-data", Properties: map[string]string{"token": "string", "file": "multipart"}},
+		Response:      &module.Schema{Type: "object", Properties: map[string]string{"imported": "integer", "failed": "integer"}},
+	},
+	{
+		ID: "photo_backup", Path: "/api/v1/library/libraries/{library_id}/backup", Method: "GET",
+		Summary: "Back up a library", Description: "Downloads a ZIP containing originals, authored catalog data and saved edits without permissions or grants.", Category: "library",
+		RESTException: module.BrowserRESTException("Access is scoped to the current library owner and the active guest policy."),
+		Response:      &module.Schema{Type: "binary", Properties: map[string]string{}},
+	},
+	{
+		ID: "photo_backup_restore", Path: "/api/v1/library/libraries/{library_id}/restore", Method: "POST",
+		Summary: "Restore a library", Description: "Verifies a ZIP and restores its catalog and picture history into an empty library.", Category: "library",
+		RESTException: module.BrowserRESTException("Access is scoped to the current library owner and the active guest policy."),
+		Request:       &module.Schema{Type: "binary", Properties: map[string]string{"archive": "application/zip"}},
+		Response:      &module.Schema{Type: "object", Properties: map[string]string{"library_id": "string", "assets": "integer", "albums": "integer", "subjects": "integer", "steps": "integer"}},
+	},
 	{ID: "photo_category_review_aggregates", Path: "/api/v1/library/libraries/{library_id}/category-review-aggregates", Method: "GET", Summary: "Read Photo Category Review Counts", Description: "Returns up to 500 deterministic per-library counts grouped by category and exact model artifact identity. Counts describe owner review observations, not accuracy; output omits asset IDs, paths, labels, and image data.", Category: "library", RESTException: module.BrowserRESTException("Reads are limited to the authenticated library owner."), Response: &module.Schema{Type: "object", Properties: map[string]string{"aggregates": "array<PhotoCategoryReviewAggregate>", "truncated": "boolean", "counts_are_review_observations": "boolean"}}},
-	{
-		ID: "photo_metadata_reindex_create", Path: "/api/v1/library/libraries/{library_id}/metadata-reindex", Method: "POST",
-		Summary: "Start Photo Metadata Backfill", Description: "Starts an owner-triggered library-wide run using an explicit basic or descriptive policy. The server snapshots every retained catalog asset (including trash) and digest once per deduplicated asset, plus the collection timezone for capture-time normalization; folder settings do not select the policy. No paths or bytes are accepted.", Category: "library",
-		RESTException: module.BrowserRESTException("Requires the authenticated library owner and write capability."),
-		Request:       &module.Schema{Type: "object", Properties: map[string]string{"policy": "basic|descriptive; required"}},
-		Response:      &module.Schema{Type: "object", Properties: map[string]string{"run": "PhotoMetadataReindexRun"}},
-	},
-	{
-		ID: "photo_metadata_reindex_list", Path: "/api/v1/library/libraries/{library_id}/metadata-reindex", Method: "GET",
-		Summary: "List Photo Metadata Backfills", Description: "Returns owner-scoped cursor-paged run summaries with policy snapshot and state counts; responses contain no blob references, source paths, or image data.", Category: "library",
-		RESTException: module.BrowserRESTException("Reads are limited to the authenticated library owner."),
-		Request:       &module.Schema{Type: "query", Properties: map[string]string{"limit": "integer, maximum 200", "cursor": "opaque cursor"}},
-		Response:      &module.Schema{Type: "object", Properties: map[string]string{"runs": "array<PhotoMetadataReindexRun>", "next_cursor": "string"}},
-	},
-	{
-		ID: "photo_metadata_reindex_process", Path: "/api/v1/library/libraries/{library_id}/metadata-reindex/{run_id}/process", Method: "POST",
-		Summary: "Process a Bounded Photo Metadata Backfill Page", Description: "Claims a bounded page, reads originals only through owner-scoped catalog blob references, applies the image guard and SHA-256 verification, then additively merges allowlisted metadata if the catalog digest still matches.", Category: "library",
-		RESTException: module.BrowserRESTException("Requires the authenticated library owner and write capability."),
-		Request:       &module.Schema{Type: "object", Properties: map[string]string{"limit": "integer, default 50, maximum 200", "cursor": "opaque run-scoped cursor"}},
-		Response:      &module.Schema{Type: "object", Properties: map[string]string{"run": "PhotoMetadataReindexRun", "processed": "integer", "failed": "integer", "next_cursor": "string"}},
-	},
-	{ID: "photo_metadata_reindex_get", Path: "/api/v1/library/libraries/{library_id}/metadata-reindex/{run_id}", Method: "GET", Summary: "Inspect Photo Metadata Backfill", Description: "Returns an owner-scoped run summary and status counts without blob references, paths, or image data.", Category: "library", RESTException: module.BrowserRESTException("Reads are limited to the authenticated library owner."), Response: &module.Schema{Type: "object", Properties: map[string]string{"run": "PhotoMetadataReindexRun"}}},
-	{ID: "photo_metadata_reindex_items", Path: "/api/v1/library/libraries/{library_id}/metadata-reindex/{run_id}/items", Method: "GET", Summary: "Page Photo Metadata Backfill Items", Description: "Returns bounded asset IDs, status, and stable failure codes for an owned run.", Category: "library", RESTException: module.BrowserRESTException("Reads are limited to the authenticated library owner."), Request: &module.Schema{Type: "query", Properties: map[string]string{"limit": "integer, maximum 200", "cursor": "opaque asset-ID cursor bound to optional state", "state": "optional pending|processing|complete|failed filter"}}, Response: &module.Schema{Type: "object", Properties: map[string]string{"items": "array<PhotoMetadataReindexItem>", "next_cursor": "string"}}},
-	{ID: "photo_metadata_reindex_retry", Path: "/api/v1/library/libraries/{library_id}/metadata-reindex/{run_id}/retry", Method: "POST", Summary: "Retry Failed Photo Metadata Items", Description: "Returns failed items to pending under the immutable original run policy and versions.", Category: "library", RESTException: module.BrowserRESTException("Requires the authenticated library owner and write capability."), Response: &module.Schema{Type: "object", Properties: map[string]string{"run": "PhotoMetadataReindexRun"}}},
-	{ID: "photo_metadata_reindex_cancel", Path: "/api/v1/library/libraries/{library_id}/metadata-reindex/{run_id}/cancel", Method: "POST", Summary: "Cancel Photo Metadata Backfill", Description: "Stops future item claims while preserving completed and pending item history.", Category: "library", RESTException: module.BrowserRESTException("Requires the authenticated library owner and write capability."), Response: &module.Schema{Type: "object", Properties: map[string]string{"run": "PhotoMetadataReindexRun"}}},
-	{
-		ID: "photo_asset_orientation_reindex", Path: "/api/v1/library/libraries/{library_id}/orientation-reindex", Method: "POST",
-		Summary: "Reindex Unknown Photo Orientation", Description: "Processes a bounded cursor page of owner-scoped assets whose structural EXIF orientation is unknown. Reads immutable bytes through the storage owner, verifies the stored digest and safe encoded dimensions, and updates only display dimensions and orientation. Failed items remain unknown and can be retried from the first page.", Category: "library",
-		RESTException: module.BrowserRESTException("Requires the authenticated collection owner and write capability; callers cannot supply an owner ID."),
-		Request:       &module.Schema{Type: "object", Properties: map[string]string{"limit": "integer, default 50, maximum 200", "cursor": "opaque cursor from the previous page"}},
-		Response:      &module.Schema{Type: "object", Properties: map[string]string{"processed": "integer", "updated": "integer", "failed": "integer", "next_cursor": "string"}},
-	},
 	{
 		ID: "photo_library_audit_list", Path: "/api/v1/library/libraries/{library_id}/audit-events", Method: "GET",
 		Summary: "Read Photo Library Audit History", Description: "Returns a stable cursor page of collection-scoped imports, photo reviews, tag/category decisions, trash/restore, and face/pet policy and manual subject curation. The event contract retains opaque IDs and bounded action state only; it does not retain labels, notes, paths, image references, geometry, or embeddings.", Category: "library",
@@ -314,7 +403,7 @@ var Endpoints = []module.EndpointDescriptor{
 		ID: "photo_album_assets_list", Path: "/api/v1/library/libraries/{library_id}/albums/{album_id}/assets", Method: "GET",
 		Summary: "Browse Static Photo Album", Description: "Returns a stable cursor page from an owned album, with the standard search and sorting options.", Category: "library",
 		RESTException: module.BrowserRESTException("Album membership and assets are private to the collection owner."),
-		Request:       &module.Schema{Type: "query", Properties: map[string]string{"limit": "integer, maximum 200", "cursor": "album-bound opaque cursor bound to all filters", "q": "optional bounded search text", "sort": "supported photo sort order", "state": "active|trash; defaults to active", "favorite": "optional true|false", "review_state": "optional unreviewed|keep|reject", "min_rating": "optional integer 1–5", "min_width": "optional integer 1–30000 pixels", "max_width": "optional integer 1–30000 pixels", "min_height": "optional integer 1–30000 pixels", "max_height": "optional integer 1–30000 pixels", "format": "optional exact format token or unknown", "media_type": "optional exact MIME type or unknown", "orientation_state": "known|unknown"}},
+		Request:       &module.Schema{Type: "query", Properties: map[string]string{"limit": "integer, maximum 200", "cursor": "album-bound opaque cursor bound to all filters", "q": "optional bounded search text", "sort": "supported photo sort order", "state": "active|private|trash", "preview": "true includes indexed miniature JPEGs for visible originals", "subject_id": "optional subject ID", "album_id": "optional album ID", "media_kind": "image|video", "year": "integer", "month": "integer 1–12", "favorite": "optional true|false", "review_state": "optional unreviewed|keep|reject", "min_rating": "optional integer 1–5", "min_width": "optional integer 1–30000 pixels", "max_width": "optional integer 1–30000 pixels", "min_height": "optional integer 1–30000 pixels", "max_height": "optional integer 1–30000 pixels", "format": "optional exact format token or unknown", "media_type": "optional exact MIME type or unknown", "orientation_state": "known|unknown"}},
 		Response:      &module.Schema{Type: "object", Properties: map[string]string{"assets": "array<PhotoAsset>", "next_cursor": "string"}},
 	},
 	{
@@ -356,14 +445,14 @@ var Endpoints = []module.EndpointDescriptor{
 		Summary: "Start Durable Photo Folder Reconciliation", Description: "Creates a leased reconciliation run for a browser scan of a selected source folder. The browser supplies only an expected item count; the server receives relative paths and file metadata in bounded batches and never accesses the source folder.", Category: "library",
 		RESTException: module.BrowserRESTException("Requires the authenticated collection owner and write capability; callers cannot supply an owner ID."),
 		Request:       &module.Schema{Type: "object", Properties: map[string]string{"expected_item_count": "integer, 0–250000"}},
-		Response:      &module.Schema{Type: "object", Properties: map[string]string{"id": "string", "status": "string", "expected_item_count": "integer", "lease_token": "string", "lease_expires_at": "timestamp"}},
+		Response:      &module.Schema{Type: "object", Properties: map[string]string{"id": "string", "status": "string", "expected_item_count": "integer", leaseField: "string", "lease_expires_at": "timestamp"}},
 		Errors:        []module.ErrorDesc{{Status: 400, Code: "invalid_request", Description: "The expected item count is outside the supported range"}, {Status: 404, Code: "not_found", Description: "The folder is absent or not owned by this identity"}},
 	},
 	{
 		ID: "photo_source_folder_reconciliation_items_append", Path: "/api/v1/library/libraries/{library_id}/folders/{folder_id}/reconciliations/{run_id}/items", Method: "POST",
 		Summary: "Append a Photo Folder Scan Batch", Description: "Appends up to 500 browser-observed relative paths and fingerprints to an active leased reconciliation. It does not accept file bytes or grant server access to the selected folder.", Category: "library",
 		RESTException: module.BrowserRESTException("Requires the owner-scoped run's current lease token and write capability."),
-		Request:       &module.Schema{Type: "object", Properties: map[string]string{"lease_token": "string returned when the run starts", "items": "1–500 {relative_path,disposition,size_bytes,source_modified_at,sha256?,outcome_code?}"}},
+		Request:       &module.Schema{Type: "object", Properties: map[string]string{leaseField: "string returned when the run starts", "items": "1–500 {relative_path,disposition,size_bytes,source_modified_at,sha256?,outcome_code?}"}},
 		Response:      &module.Schema{Type: "empty"},
 		Errors:        []module.ErrorDesc{{Status: 400, Code: "invalid_request", Description: "The batch, path, or item metadata is invalid"}, {Status: 404, Code: "not_found", Description: "The run is absent or not owned by this identity"}, {Status: 409, Code: "lease_conflict", Description: "The run lease is expired or no longer current"}},
 	},
@@ -378,7 +467,7 @@ var Endpoints = []module.EndpointDescriptor{
 		ID: "photo_source_folder_reconciliation_complete", Path: "/api/v1/library/libraries/{library_id}/folders/{folder_id}/reconciliations/{run_id}/complete", Method: "POST",
 		Summary: "Complete Photo Folder Reconciliation", Description: "Finalizes a fully received browser scan, records missing paths and possible unique moves, and returns durable counts and outcomes. It changes library provenance metadata only and never deletes photo assets or bytes.", Category: "library",
 		RESTException: module.BrowserRESTException("Requires the owner-scoped run's current lease token and write capability."),
-		Request:       &module.Schema{Type: "object", Properties: map[string]string{"lease_token": "string returned when the run starts"}},
+		Request:       &module.Schema{Type: "object", Properties: map[string]string{leaseField: "string returned when the run starts"}},
 		Response:      &module.Schema{Type: "object", Properties: map[string]string{"id": "string", "status": "completed", "added_count": "integer", "changed_count": "integer", "unchanged_count": "integer", "missing_count": "integer", "move_candidate_count": "integer"}},
 		Errors:        []module.ErrorDesc{{Status: 400, Code: "invalid_request", Description: "The scan is incomplete or the lease token is invalid"}, {Status: 404, Code: "not_found", Description: "The run is absent or not owned by this identity"}, {Status: 409, Code: "lease_conflict", Description: "The run lease is expired or no longer current"}},
 	},
@@ -422,13 +511,13 @@ var Endpoints = []module.EndpointDescriptor{
 		ID: "photo_import_run_create", Path: "/api/v1/library/libraries/{library_id}/folders/{folder_id}/runs", Method: "POST",
 		Summary: "Start Photo Import Run", Description: "Creates a durable import record with a snapshot of the selected source folder settings.", Category: "library",
 		RESTException: module.BrowserRESTException("Requires a selected saved source folder; records no absolute path or browser handle."),
-		Response:      &module.Schema{Type: "object", Properties: map[string]string{"id": "string", "status": "string", "source_folder_id": "string", "lease_token": "string", "lease_expires_at": "timestamp"}},
+		Response:      &module.Schema{Type: "object", Properties: map[string]string{"id": "string", "status": "string", "source_folder_id": "string", leaseField: "string", "lease_expires_at": "timestamp"}},
 	},
 	{
 		ID: "photo_import_run_manifest_append", Path: "/api/v1/library/libraries/{library_id}/runs/{run_id}/items", Method: "POST",
 		Summary: "Record Photo Import Manifest", Description: "Adds up to 500 selected relative-path candidates to a preparing import record; repeated identical batches are safe.", Category: "library",
 		RESTException: module.BrowserRESTException("Manifest candidates are browser-selected file metadata and do not grant server filesystem access."),
-		Request:       &module.Schema{Type: "object", Properties: map[string]string{"lease_token": "current run lease token", "candidates": "array<PhotoImportCandidate>"}},
+		Request:       &module.Schema{Type: "object", Properties: map[string]string{leaseField: "current run lease token", "candidates": "array<PhotoImportCandidate>"}},
 	},
 	{
 		ID: "photo_import_run_items_list", Path: "/api/v1/library/libraries/{library_id}/runs/{run_id}/items", Method: "GET",
@@ -441,14 +530,14 @@ var Endpoints = []module.EndpointDescriptor{
 		ID: "photo_import_category_tasks_update", Path: "/api/v1/library/libraries/{library_id}/runs/{run_id}/category-tasks", Method: "PATCH",
 		Summary: "Update Import Category Retry State", Description: "Persists pending, running, completed, or failed state for local category work attached to imported paths.", Category: "library",
 		RESTException: module.BrowserRESTException("Category retry state and errors are scoped to the owner and import run."),
-		Request:       &module.Schema{Type: "object", Properties: map[string]string{"lease_token": "current run lease token", "tasks": "array<{relative_path,state,error}>"}},
+		Request:       &module.Schema{Type: "object", Properties: map[string]string{leaseField: "current run lease token", "tasks": "array<{relative_path,state,error}>"}},
 	},
 	{
 		ID: "photo_import_run_start", Path: "/api/v1/library/libraries/{library_id}/runs/{run_id}/start", Method: "POST",
 		Summary: "Start Photo Import after Manifest", Description: "Moves a prepared import run into processing only after its browser-selected manifest is recorded.", Category: "library",
 		RESTException: module.BrowserRESTException("Requires the lease token returned by run creation; transitions the current preparation lease to running."),
-		Request:       &module.Schema{Type: "object", Properties: map[string]string{"lease_token": "current run lease token"}},
-		Response:      &module.Schema{Type: "object", Properties: map[string]string{"run_id": "string", "lease_token": "string", "lease_expires_at": "timestamp"}},
+		Request:       &module.Schema{Type: "object", Properties: map[string]string{leaseField: "current run lease token"}},
+		Response:      &module.Schema{Type: "object", Properties: map[string]string{"run_id": "string", leaseField: "string", "lease_expires_at": "timestamp"}},
 	},
 	{
 		ID: "photo_import_run_resume_check", Path: "/api/v1/library/libraries/{library_id}/runs/{run_id}/resume-check", Method: "POST",
@@ -461,38 +550,38 @@ var Endpoints = []module.EndpointDescriptor{
 		Summary: "Resume Photo Import Run", Description: "Atomically reclaims an incomplete owner-scoped run after the selected manifest has been checked and returns a fresh lease token.", Category: "library",
 		RESTException: module.BrowserRESTException("A live lease conflicts; expired or terminal incomplete runs can be reclaimed. Full-run resume resets all failures, while a single-path repair resets only that path."),
 		Request:       &module.Schema{Type: "object", Properties: map[string]string{"relative_path": "optional failed path to repair without resetting other failed paths"}},
-		Response:      &module.Schema{Type: "object", Properties: map[string]string{"run_id": "string", "lease_token": "string", "lease_expires_at": "timestamp"}},
+		Response:      &module.Schema{Type: "object", Properties: map[string]string{"run_id": "string", leaseField: "string", "lease_expires_at": "timestamp"}},
 	},
 	{
 		ID: "photo_import_run_lease_heartbeat", Path: "/api/v1/library/libraries/{library_id}/runs/{run_id}/lease", Method: "PATCH",
 		Summary: "Renew Photo Import Run Lease", Description: "Extends the current owner-scoped import or category-retry lease while work is active.", Category: "library",
 		RESTException: module.BrowserRESTException("A stale token cannot renew a lease after expiry or takeover."),
-		Request:       &module.Schema{Type: "object", Properties: map[string]string{"lease_token": "current run lease token"}},
+		Request:       &module.Schema{Type: "object", Properties: map[string]string{leaseField: "current run lease token"}},
 		Response:      &module.Schema{Type: "object", Properties: map[string]string{"lease_expires_at": "timestamp"}},
 	},
 	{
 		ID: "photo_import_category_run_claim", Path: "/api/v1/library/libraries/{library_id}/runs/{run_id}/category-lease", Method: "POST",
 		Summary: "Claim Photo Category Retry Lease", Description: "Claims an owner-scoped completed run with pending, running, or failed category tasks without reopening its completed import status.", Category: "library",
 		RESTException: module.BrowserRESTException("The returned lease token fences category-task updates; a concurrent live claimant receives conflict."),
-		Response:      &module.Schema{Type: "object", Properties: map[string]string{"run_id": "string", "lease_token": "string", "lease_expires_at": "timestamp"}},
+		Response:      &module.Schema{Type: "object", Properties: map[string]string{"run_id": "string", leaseField: "string", "lease_expires_at": "timestamp"}},
 	},
 	{
 		ID: "photo_import_run_item_update", Path: "/api/v1/library/libraries/{library_id}/runs/{run_id}/items", Method: "PATCH",
 		Summary: "Update Photo Import Item State", Description: "Records one relative path as pending, imported, skipped, or failed within an owned run.", Category: "library",
 		RESTException: module.BrowserRESTException("Item state is scoped to the owner and source folder run."),
-		Request:       &module.Schema{Type: "object", Properties: map[string]string{"lease_token": "current run lease token", "items": "array<{relative_path,state,outcome_code,error}>"}},
+		Request:       &module.Schema{Type: "object", Properties: map[string]string{leaseField: "current run lease token", "items": "array<{relative_path,state,outcome_code,error}>"}},
 	},
 	{
 		ID: "photo_import_run_finish", Path: "/api/v1/library/libraries/{library_id}/runs/{run_id}", Method: "PATCH",
 		Summary: "Finish Photo Import Run", Description: "Marks an owned run completed, failed, or cancelled.", Category: "library",
 		RESTException: module.BrowserRESTException("The run terminal state is durable and does not delete imported assets."),
-		Request:       &module.Schema{Type: "object", Properties: map[string]string{"lease_token": "current run lease token", "status": "completed|failed|cancelled"}},
+		Request:       &module.Schema{Type: "object", Properties: map[string]string{leaseField: "current run lease token", "status": "completed|failed|cancelled"}},
 	},
 	{
 		ID: "photo_assets_list", Path: "/api/v1/library/libraries/{library_id}/assets", Method: "GET",
-		Summary: "Browse Photo Assets", Description: "Returns a bounded, stable cursor page of image assets in an owned collection.", Category: "library",
+		Summary: "Browse Photo Assets", Description: "Reads a stable cursor page ordered by capture time, including photos and video clips.", Category: "library",
 		RESTException: module.BrowserRESTException("The browser gallery uses a bounded cursor-based JSON contract."),
-		Request:       &module.Schema{Type: "query", Properties: map[string]string{"limit": "integer, maximum 200", "cursor": "opaque cursor bound to search, sort, lifecycle state, and all filters", "q": "optional bounded search text", "sort": "newest|oldest|largest|smallest|path_asc|path_desc|capture_asc|capture_desc", "state": "active|trash; defaults to active", "favorite": "optional true|false", "review_state": "optional unreviewed|keep|reject", "min_rating": "optional integer 1–5", "min_width": "optional integer 1–30000 pixels", "max_width": "optional integer 1–30000 pixels", "min_height": "optional integer 1–30000 pixels", "max_height": "optional integer 1–30000 pixels", "format": "optional exact format token or unknown", "media_type": "optional exact MIME type or unknown", "orientation_state": "known|unknown"}},
+		Request:       &module.Schema{Type: "query", Properties: map[string]string{"limit": "integer, maximum 200", "cursor": "opaque cursor bound to search, sort, lifecycle state, and all filters", "q": "optional bounded search text", "sort": "newest|oldest|largest|smallest|path_asc|path_desc|capture_asc|capture_desc", "state": "active|private|trash", "preview": "true includes indexed miniature JPEGs for visible originals", "subject_id": "optional subject ID", "album_id": "optional album ID", "media_kind": "image|video", "year": "integer", "month": "integer 1–12", "favorite": "optional true|false", "review_state": "optional unreviewed|keep|reject", "min_rating": "optional integer 1–5", "min_width": "optional integer 1–30000 pixels", "max_width": "optional integer 1–30000 pixels", "min_height": "optional integer 1–30000 pixels", "max_height": "optional integer 1–30000 pixels", "format": "optional exact format token or unknown", "media_type": "optional exact MIME type or unknown", "orientation_state": "known|unknown"}},
 		Response:      &module.Schema{Type: "object", Properties: map[string]string{"assets": "array<PhotoAsset>", "next_cursor": "string"}},
 	},
 	{
@@ -520,10 +609,10 @@ var Endpoints = []module.EndpointDescriptor{
 	},
 	{
 		ID: "photo_data_import_preview", Path: "/api/v1/library/libraries/{library_id}/data-import-preview", Method: "POST",
-		Summary: "Preview Photo Data Import", Description: "Read-only, owner-scoped comparison of up to 200 package SHA-256 identities with a destination collection. The client reports whether each local original was verified; the API does not inspect host files. Results are best-effort observations and do not apply assets or relationships.", Category: "library",
+		Summary: "Preview Photo Data Import", Description: "Read-only, owner-scoped comparison of up to 200 package SHA-256 identities and up to 200 package-v2 relationships with a destination collection. The client reports whether each local original was verified; the API does not inspect host files. Results are best-effort observations and do not apply assets or relationships.", Category: "library",
 		RESTException: module.BrowserRESTException("Requires an authenticated collection owner. Local file verification is performed by the client after explicit file access."),
-		Request:       &module.Schema{Type: "object", Properties: map[string]string{"items": "array of up to 200 {asset_key: sha256:<digest>, sha256: lowercase digest, size_bytes: positive, local_status: verified|missing|unavailable|size_conflict|digest_conflict|duplicate reported by client}", "references": "array of up to 200 {record_sequence, asset_key, record_kind, reference_kind: folder|tag|album|subject|category, label, optional subject_kind, source_archived}; references are client-extracted from validated portable records", "authored_values": "array of up to 200 source review or explicit category-override values; notes are compared in memory and are not stored", "configuration": "optional format-1 portable collection configuration, validated by the same normalizer used by apply"}},
-		Response:      &module.Schema{Type: "object", Properties: map[string]string{"destination_observation": "best_effort_during_preview", "local_verification": "client_reported", "apply_supported": "false", "items": "asset identity outcomes", "references": "resolved, missing_reference, unsupported_reference, or destination_conflict label outcomes", "authored_values": "additive, equal, preserved, or owner-choice-required review/override outcomes with available choices", "configuration": "create, overwrite, update, name-conflict, saved-view-subject, and policy-choice observations"}},
+		Request:       &module.Schema{Type: "object", Properties: map[string]string{"records": "optional array of package-v2 {record_sequence, asset_key, kind, payload} envelopes. The same decoder checks each relationship during preview and apply", "folder_mappings": "optional array of up to 500 source_folder_label and destination_folder_id pairs", "items": "array of up to 200 {asset_key: sha256:<digest>, sha256: lowercase digest, size_bytes: positive, local_status: verified|missing|unavailable|size_conflict|digest_conflict|duplicate reported by client}", "references": "array of up to 200 {record_sequence, asset_key, record_kind, reference_kind: folder|tag|album|subject|category, label, optional subject_kind, source_archived}; references are client-extracted from validated portable records", "authored_values": "array of up to 200 source review or explicit category-override values; notes are compared in memory and are not stored", "configuration": "optional format-1 portable collection configuration, validated by the same normalizer used by apply"}},
+		Response:      &module.Schema{Type: "object", Properties: map[string]string{"relationships": "one outcome per input record in order, with failure codes, reference and conflict choices when applicable", "destination_observation": "best_effort_during_preview", "local_verification": "client_reported", "apply_supported": "false", "items": "asset identity outcomes", "references": "resolved, missing_reference, unsupported_reference, or destination_conflict label outcomes", "authored_values": "additive, equal, preserved, or owner-choice-required review/override outcomes with available choices", "configuration": "create, overwrite, update, name-conflict, saved-view-subject, and policy-choice observations"}},
 		Errors:        []module.ErrorDesc{{Status: 400, Code: "invalid_request", Description: "The preview is malformed or exceeds 200 assets"}, {Status: 404, Code: "not_found", Description: "The destination collection is absent or not owned by this identity"}},
 	},
 	{
@@ -531,7 +620,7 @@ var Endpoints = []module.EndpointDescriptor{
 		Summary: "Start Durable Photo Package Apply", Description: "Creates an owner-scoped package-v2 apply run bound to a package fingerprint, active owner-selected destination folder, explicit source-folder mappings, expected counts, and conflict choices. Stores no package path or source payload. Original uploads are digest-verified through the existing guarded import boundary and checkpointed per asset before relationship application.", Category: "library",
 		RESTException: module.BrowserRESTException("Requires authenticated collection owner and write capability."),
 		Request:       &module.Schema{Type: "object", Properties: map[string]string{"run_id": "optional caller-generated UUID idempotency key", "format_version": "2", "package_fingerprint": "lowercase SHA-256 of the package files", "destination_folder_id": "active destination source folder selected by the owner for uploaded originals", "folder_mappings": "up to 500 explicit package source-folder labels to active destination folder IDs, pinned to this run", "expected_asset_count": "nonnegative integer", "expected_record_count": "nonnegative integer", "review_conflict_policy": "preserve|replace", "override_conflict_policy": "preserve|replace"}},
-		Response:      &module.Schema{Type: "object", Properties: map[string]string{"run": "PhotoDataImportRun including the pinned source-folder mappings; labels may contain personal text", "lease_token": "short-lived fencing token", "lease_expires_at": "timestamp"}},
+		Response:      &module.Schema{Type: "object", Properties: map[string]string{"run": "PhotoDataImportRun including the pinned source-folder mappings; labels may contain personal text", leaseField: "short-lived fencing token", "lease_expires_at": "timestamp"}},
 	},
 	{
 		ID: "photo_data_import_run_list", Path: "/api/v1/library/libraries/{library_id}/data-import-runs", Method: "GET",
@@ -558,14 +647,14 @@ var Endpoints = []module.EndpointDescriptor{
 		ID: "photo_data_import_run_resume", Path: "/api/v1/library/libraries/{library_id}/data-import-runs/{run_id}/resume", Method: "POST",
 		Summary: "Resume Photo Package Apply", Description: "Issues a fresh fencing token only after the current run lease expires. Completed or actively leased runs cannot be claimed.", Category: "library",
 		RESTException: module.BrowserRESTException("Requires authenticated collection owner and write capability."),
-		Response:      &module.Schema{Type: "object", Properties: map[string]string{"run": "PhotoDataImportRun", "lease_token": "new short-lived fencing token", "lease_expires_at": "timestamp"}},
+		Response:      &module.Schema{Type: "object", Properties: map[string]string{"run": "PhotoDataImportRun", leaseField: "new short-lived fencing token", "lease_expires_at": "timestamp"}},
 		Errors:        []module.ErrorDesc{{Status: 404, Code: "not_found", Description: "The run is absent or not owned by this identity"}, {Status: 409, Code: "lease_conflict", Description: "The run is active under an unexpired lease or is terminal"}},
 	},
 	{
 		ID: "photo_data_import_run_records", Path: "/api/v1/library/libraries/{library_id}/data-import-runs/{run_id}/records", Method: "POST",
 		Summary: "Apply Photo Package Record Batch", Description: "Applies or checkpoints up to 200 package records in one transaction under the run lease. Replays of an identical sequence and payload return their stored outcome; changed payloads are rejected. Mapped locations, album memberships, named subjects, active accepted user tags, reviews, and explicit category overrides are supported; other relationship kinds receive durable unsupported outcomes.", Category: "library",
 		RESTException: module.BrowserRESTException("Requires authenticated collection owner and write capability; source review notes are not stored in the run."),
-		Request:       &module.Schema{Type: "object", Properties: map[string]string{"lease_token": "current run fencing token", "package_fingerprint": "must match the run", "records": "array of up to 200 {record_sequence, asset_key, kind, payload}"}},
+		Request:       &module.Schema{Type: "object", Properties: map[string]string{leaseField: "current run fencing token", "package_fingerprint": "must match the run", "records": "array of up to 200 {record_sequence, asset_key, kind, payload}"}},
 		Response:      &module.Schema{Type: "object", Properties: map[string]string{"results": "per-record applied, already_applied, destination_conflict, missing_asset, unsupported_kind, invalid_record, or source_empty outcomes"}},
 		Errors:        []module.ErrorDesc{{Status: 400, Code: "invalid_request", Description: "The batch is malformed or differs from a previously checkpointed payload"}, {Status: 409, Code: "lease_conflict", Description: "The run lease is stale, expired, or terminal"}},
 	},
@@ -580,7 +669,7 @@ var Endpoints = []module.EndpointDescriptor{
 		ID: "photo_data_import_assets_register", Path: "/api/v1/library/libraries/{library_id}/data-import-runs/{run_id}/assets", Method: "POST",
 		Summary: "Register Package Asset Checkpoints", Description: "Registers bounded digest, size, format, and sequence identities for a verified photo package. The owner-scoped run lease fences idempotent batches; package paths and bytes are not stored.", Category: "library",
 		RESTException: module.BrowserRESTException("Owner-scoped first-party package operation fenced by the durable run lease."),
-		Request:       &module.Schema{Type: "object", Properties: map[string]string{"lease_token": "current package-import lease", "package_fingerprint": "run-bound SHA-256", "items": "array<asset sequence, sha256:<digest>, digest, size up to 64 MiB, and format>, 1–200"}},
+		Request:       &module.Schema{Type: "object", Properties: map[string]string{leaseField: "current package-import lease", "package_fingerprint": "run-bound SHA-256", "items": "array<asset sequence, sha256:<digest>, digest, size up to 64 MiB, format, optional private flag>, 1–200. Private can only increase the restriction on matching originals"}},
 		Response:      &module.Schema{Type: "object", Properties: map[string]string{"items": "array<durable package asset state and destination asset ID>"}},
 	},
 	{
@@ -594,14 +683,14 @@ var Endpoints = []module.EndpointDescriptor{
 		ID: "photo_data_import_asset_link", Path: "/api/v1/library/libraries/{library_id}/data-import-runs/{run_id}/assets/{asset_sequence}/link", Method: "POST",
 		Summary: "Link Existing Package Asset", Description: "Links an already-present active same-digest asset into the owner's selected destination folder using a generated digest path, then checkpoints the link transactionally under the package-run lease.", Category: "library",
 		RESTException: module.BrowserRESTException("Owner-scoped idempotent package operation fenced by the active run lease."),
-		Request:       &module.Schema{Type: "object", Properties: map[string]string{"lease_token": "current package-import lease", "package_fingerprint": "run-bound SHA-256"}},
+		Request:       &module.Schema{Type: "object", Properties: map[string]string{leaseField: "current package-import lease", "package_fingerprint": "run-bound SHA-256"}},
 		Response:      &module.Schema{Type: "object", Properties: map[string]string{"item": "PhotoDataImportAsset"}},
 	},
 	{
 		ID: "photo_data_import_run_finish", Path: "/api/v1/library/libraries/{library_id}/data-import-runs/{run_id}/finish", Method: "POST",
 		Summary: "Finish Photo Package Apply", Description: "Completes a run only after every expected relationship sequence has a durable outcome checkpoint.", Category: "library",
 		RESTException: module.BrowserRESTException("Requires authenticated collection owner and write capability."),
-		Request:       &module.Schema{Type: "object", Properties: map[string]string{"lease_token": "current run fencing token"}},
+		Request:       &module.Schema{Type: "object", Properties: map[string]string{leaseField: "current run fencing token"}},
 		Errors:        []module.ErrorDesc{{Status: 400, Code: "invalid_request", Description: "One or more expected record checkpoints are missing"}, {Status: 409, Code: "lease_conflict", Description: "The run lease is stale, expired, or terminal"}},
 	},
 	{
@@ -694,7 +783,7 @@ var Endpoints = []module.EndpointDescriptor{
 	},
 	{
 		ID: "photo_assets_import", Path: "/api/v1/library/libraries/{library_id}/import", Method: "POST",
-		Summary: "Import a Photo", Description: "Accepts one decoder-verified JPEG, PNG, GIF, WebP, AVIF, HEIC, TIFF, or BMP image, enforces byte and pixel limits, validates the active folder-import or package-import lease and registered digest, deduplicates bytes, and associates it with a normalized folder-relative path.", Category: "library",
+		Summary: "Import a Photo", Description: "Accepts one decoder-verified JPEG, PNG, GIF, WebP, AVIF, HEIC, TIFF, or BMP image or a locally probed video clip, enforces byte and pixel limits, validates the active folder-import or package-import lease and registered digest, deduplicates bytes, and associates it with a normalized folder-relative path.", Category: "library",
 		RESTException: &module.RESTException{
 			Reason: module.RESTReasonMultipartUpload,
 			Note:   "A browser-selected file is uploaded as multipart bytes with a relative path; it is not a server filesystem path.",
@@ -704,13 +793,13 @@ var Endpoints = []module.EndpointDescriptor{
 				Error:    module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.shared.ErrorEnvelope", Transport: "json", Conformance: "protojson"},
 			},
 		},
-		Request:       &module.Schema{Type: "multipart/form-data", Properties: map[string]string{"file": "image bytes, max 64 MiB", "source_folder_id": "string for folder import; package run uses its stored destination folder", "relative_path": "normalized source-folder path; package run derives photos/<digest>.<extension>", "import_run_id": "optional folder-import run UUID", "data_import_run_id": "optional package-import run UUID", "asset_sequence": "registered package manifest sequence", "asset_key": "sha256:<digest>", "package_fingerprint": "package-import run fingerprint", "lease_token": "required with either run ID"}},
-		Response:      &module.Schema{Type: "object", Properties: map[string]string{"asset": "PhotoAsset", "duplicate": "boolean"}},
-		Errors:        []module.ErrorDesc{{Status: 413, Code: "too_large", Description: "The encoded image or decoded dimensions exceed the library limit"}, {Status: 415, Code: "unsupported_format", Description: "The server cannot recognize this photo format"}, {Status: 422, Code: "invalid_image", Description: "The image cannot be read or has invalid dimensions"}},
+		Request:  &module.Schema{Type: "multipart/form-data", Properties: map[string]string{"file": "media bytes, max 64 MiB", "source_modified_at": "RFC3339 date", "capture_time_utc": "optional RFC3339 capture date", "album": "optional album title", "source_folder_id": "string for folder import; package run uses its stored destination folder", "relative_path": "normalized source-folder path; package run derives photos/<digest>.<extension>", "import_run_id": "optional folder-import run UUID", "data_import_run_id": "optional package-import run UUID", "asset_sequence": "registered package manifest sequence", "asset_key": "sha256:<digest>", "package_fingerprint": "package-import run fingerprint", leaseField: "required with either run ID"}},
+		Response: &module.Schema{Type: "object", Properties: map[string]string{"asset": "PhotoAsset", "duplicate": "boolean"}},
+		Errors:   []module.ErrorDesc{{Status: 413, Code: "too_large", Description: "The encoded image or decoded dimensions exceed the library limit"}, {Status: 415, Code: "unsupported_format", Description: "The server cannot recognize this photo format"}, {Status: 422, Code: "invalid_image", Description: "The image cannot be read or has invalid dimensions"}},
 	},
 	{
 		ID: "photo_assets_content", Path: "/api/v1/library/libraries/{library_id}/assets/{asset_id}", Method: "GET",
-		Summary: "Read Photo Asset Bytes", Description: "Streams an image blob only after checking the owner against the asset's collection.", Category: "library",
+		Summary: "Read Photo Asset Bytes", Description: "Streams a verified original with range support. Guests receive a rendered JPEG without identifying metadata.", Category: "library",
 		RESTException: module.BrowserRESTException("The browser gallery streams owner-checked image bytes with their image MIME type."),
 		Response:      &module.Schema{Type: "binary", Properties: map[string]string{"content-type": "image MIME type"}},
 		Errors:        []module.ErrorDesc{{Status: 404, Code: "not_found", Description: "The asset is absent or not owned by this identity"}},
@@ -724,19 +813,11 @@ var Endpoints = []module.EndpointDescriptor{
 	},
 	{
 		ID: "photo_asset_thumbnail", Path: "/api/v1/library/libraries/{library_id}/assets/{asset_id}/thumbnail", Method: "GET",
-		Summary: "Read Photo Thumbnail", Description: "Returns a cached, versioned JPEG derivative no larger than 320x320 and 1 MiB, or HTTP 202 with Retry-After while a durable background index run prepares it. The original photo bytes remain available from the asset content route.", Category: "library",
+		Summary: "Read Photo Thumbnail", Description: "Returns a cached JPEG preview up to 320 pixels on each side, rendering it from the original on the first request.", Category: "library",
 		RESTException: module.BrowserRESTException("Thumbnail reads are owner-checked before cache access; cache data is regenerable and stored in the cache placement."),
 		Response:      &module.Schema{Type: "binary", Properties: map[string]string{"content-type": "image/jpeg", "etag": "derivative content hash"}},
-		Errors:        []module.ErrorDesc{{Status: 202, Code: "pending", Description: "A durable thumbnail run is preparing this preview"}, {Status: 404, Code: "not_found", Description: "The asset is absent or not owned by this identity"}, {Status: 422, Code: "thumbnail_unavailable", Description: "The stored original cannot be safely decoded into a thumbnail"}},
+		Errors:        []module.ErrorDesc{{Status: 404, Code: "not_found", Description: "The asset is absent or not owned by this identity"}, {Status: 422, Code: "thumbnail_unavailable", Description: "The stored original cannot be safely decoded into a thumbnail"}},
 	},
-	{ID: "photo_thumbnail_index_start", Path: "/api/v1/library/libraries/{library_id}/thumbnail-index", Method: "POST", Summary: "Start Thumbnail Indexing", Description: "Creates or returns the active owner-scoped run for the library; only the opaque run ID crosses into the existing durable jobs manager.", Category: "library", RESTException: module.BrowserRESTException("Requires the authenticated library owner and write capability."), Response: &module.Schema{Type: "object", Properties: map[string]string{"run": "PhotoThumbnailIndexRun"}}},
-	{ID: "photo_thumbnail_index_list", Path: "/api/v1/library/libraries/{library_id}/thumbnail-index", Method: "GET", Summary: "List Thumbnail Index Runs", Description: "Returns owner-scoped cursor pages of durable run summaries and item counts.", Category: "library", RESTException: module.BrowserRESTException("Reads are limited to the authenticated owner."), Request: &module.Schema{Type: "query", Properties: map[string]string{"limit": "integer, maximum 200", "cursor": "opaque cursor"}}, Response: &module.Schema{Type: "object", Properties: map[string]string{"runs": "array<PhotoThumbnailIndexRun>", "next_cursor": "string"}}},
-	{ID: "photo_thumbnail_index_get", Path: "/api/v1/library/libraries/{library_id}/thumbnail-index/{run_id}", Method: "GET", Summary: "Inspect Thumbnail Index Run", Description: "Returns an owner-scoped summary with pending, processing, ready, failed, and cancelled counts.", Category: "library", RESTException: module.BrowserRESTException("Reads are limited to the authenticated owner."), Response: &module.Schema{Type: "object", Properties: map[string]string{"run": "PhotoThumbnailIndexRun"}}},
-	{ID: "photo_thumbnail_index_items", Path: "/api/v1/library/libraries/{library_id}/thumbnail-index/{run_id}/items", Method: "GET", Summary: "Page Thumbnail Index Items", Description: "Returns bounded asset IDs, states, and stable failure codes for an owned run.", Category: "library", RESTException: module.BrowserRESTException("Reads are limited to the authenticated owner."), Request: &module.Schema{Type: "query", Properties: map[string]string{"limit": "integer, maximum 200", "cursor": "opaque cursor", "state": "optional pending|processing|ready|failed|cancelled"}}, Response: &module.Schema{Type: "object", Properties: map[string]string{"items": "array<PhotoThumbnailIndexItem>", "next_cursor": "string"}}},
-	{ID: "photo_thumbnail_index_retry", Path: "/api/v1/library/libraries/{library_id}/thumbnail-index/{run_id}/retry", Method: "POST", Summary: "Retry Failed Thumbnail Items", Description: "Returns failed thumbnails to pending while preserving the original run and its audit history.", Category: "library", RESTException: module.BrowserRESTException("Requires the authenticated owner and write capability."), Response: &module.Schema{Type: "object", Properties: map[string]string{"run": "PhotoThumbnailIndexRun"}}},
-	{ID: "photo_thumbnail_index_pause", Path: "/api/v1/library/libraries/{library_id}/thumbnail-index/{run_id}/pause", Method: "POST", Summary: "Pause Thumbnail Index Run", Description: "Stops new item claims, cancels the current jobs-manager execution, and preserves pending items and the run ID for later resume.", Category: "library", RESTException: module.BrowserRESTException("Requires the authenticated owner and write capability."), Response: &module.Schema{Type: "object", Properties: map[string]string{"run": "PhotoThumbnailIndexRun"}}},
-	{ID: "photo_thumbnail_index_resume", Path: "/api/v1/library/libraries/{library_id}/thumbnail-index/{run_id}/resume", Method: "POST", Summary: "Resume Thumbnail Index Run", Description: "Reclaims expired item leases and submits a new idempotent job attempt against the same durable pending items.", Category: "library", RESTException: module.BrowserRESTException("Requires the authenticated owner and write capability."), Response: &module.Schema{Type: "object", Properties: map[string]string{"run": "PhotoThumbnailIndexRun"}}},
-	{ID: "photo_thumbnail_index_cancel", Path: "/api/v1/library/libraries/{library_id}/thumbnail-index/{run_id}/cancel", Method: "POST", Summary: "Cancel Thumbnail Index Run", Description: "Stops future item claims and records cancellation in durable item state.", Category: "library", RESTException: module.BrowserRESTException("Requires the authenticated owner and write capability."), Response: &module.Schema{Type: "object", Properties: map[string]string{"run": "PhotoThumbnailIndexRun"}}},
 	{ID: "photo_thumbnail_cache_status", Path: "/api/v1/library/libraries/{library_id}/thumbnail-cache", Method: "GET", Summary: "Read Thumbnail Cache and Retention Status", Description: "Returns the latest measured bytes and outcome written by the existing image-tools cache-retention owner. Measurements are instance-wide and timestamped; the endpoint does not scan storage or expose paths.", Category: "library", RESTException: module.BrowserRESTException("Requires read access to an owned photo collection; status covers the shared thumbnail cache for this image-tools instance."), Response: &module.Schema{Type: "object", Properties: map[string]string{"status": "ThumbnailRetentionStatus; available=false until a retention cycle receipt exists"}}},
 	{
 		ID: "photo_asset_tags_list", Path: "/api/v1/library/libraries/{library_id}/assets/{asset_id}/tags", Method: "GET",
@@ -939,7 +1020,7 @@ var Endpoints = []module.EndpointDescriptor{
 		ID: "photo_subject_assets_list", Path: "/api/v1/library/libraries/{library_id}/subjects/{subject_id}/assets", Method: "GET",
 		Summary: "Browse a Person or Pet Group", Description: "Returns a cursor-paged set of photos manually assigned to one owned collection subject.", Category: "library",
 		RESTException: module.BrowserRESTException("The subject gallery uses the same stable timestamp-and-ID cursor contract as the collection gallery."),
-		Request:       &module.Schema{Type: "query", Properties: map[string]string{"limit": "integer, maximum 200", "cursor": "opaque cursor bound to all filters", "search": "optional path, metadata, tag, category, or subject text", "sort": "newest|oldest|largest|smallest|path_asc|path_desc|capture_asc|capture_desc", "state": "active|trash; defaults to active", "favorite": "optional true|false", "review_state": "optional unreviewed|keep|reject", "min_rating": "optional integer 1–5", "min_width": "optional integer 1–30000 pixels", "max_width": "optional integer 1–30000 pixels", "min_height": "optional integer 1–30000 pixels", "max_height": "optional integer 1–30000 pixels", "format": "optional exact format token or unknown", "media_type": "optional exact MIME type or unknown", "orientation_state": "known|unknown"}},
+		Request:       &module.Schema{Type: "query", Properties: map[string]string{"limit": "integer, maximum 200", "cursor": "opaque cursor bound to all filters", "search": "optional path, metadata, tag, category, or subject text", "sort": "newest|oldest|largest|smallest|path_asc|path_desc|capture_asc|capture_desc", "state": "active|private|trash", "preview": "true includes indexed miniature JPEGs for visible originals", "subject_id": "optional subject ID", "album_id": "optional album ID", "media_kind": "image|video", "year": "integer", "month": "integer 1–12", "favorite": "optional true|false", "review_state": "optional unreviewed|keep|reject", "min_rating": "optional integer 1–5", "min_width": "optional integer 1–30000 pixels", "max_width": "optional integer 1–30000 pixels", "min_height": "optional integer 1–30000 pixels", "max_height": "optional integer 1–30000 pixels", "format": "optional exact format token or unknown", "media_type": "optional exact MIME type or unknown", "orientation_state": "known|unknown"}},
 		Response:      &module.Schema{Type: "object", Properties: map[string]string{"assets": "array<PhotoAsset>", "next_cursor": "string"}},
 		Errors:        []module.ErrorDesc{{Status: 404, Code: "not_found", Description: "The subject is absent or not owned by this identity"}},
 	},

@@ -65,7 +65,7 @@ func TestParallaxNearLayerTravelsFurtherAndIdentityPreservesPixels(t *testing.T)
 }
 
 func TestParallaxRejectsUnfilledViewsAndInvalidGeometry(t *testing.T) {
-	p := &Params{Width: 80, Height: 60, Camera: &LayeredCamera{X: .04, RequireOpaque: true}, Plates: []PlateSpec{plane(t, color.NRGBA{R: 50, A: 255}, 1)}}
+	p := &Settings{Width: 80, Height: 60, Camera: &LayeredCamera{X: .04, RequireOpaque: true}, Plates: []PlateSpec{plane(t, color.NRGBA{R: 50, A: 255}, 1)}}
 	if _, err := Composite(nil, p); err == nil {
 		t.Fatal("missing edge scenery silently accepted")
 	}
@@ -103,7 +103,7 @@ func TestParallaxSamplingDoesNotLeakTransparentRGB(t *testing.T) {
 
 func TestParallaxSequenceIsLosslessDeterministicAndCancellable(t *testing.T) {
 	source := plane(t, color.NRGBA{R: 40, G: 60, B: 80, A: 255}, 2)
-	p := &Params{Width: 80, Height: 60, Background: "#071422", Plates: []PlateSpec{source}, Parallax: &ParallaxSequence{Start: LayeredCamera{RequireOpaque: true}, End: LayeredCamera{X: .02, YawDegrees: .5, RequireOpaque: true}, Frames: 3, FPS: 30}}
+	p := &Settings{Width: 80, Height: 60, Background: "#071422", Plates: []PlateSpec{source}, Parallax: &ParallaxSequence{Start: LayeredCamera{RequireOpaque: true}, End: LayeredCamera{X: .02, YawDegrees: .5, RequireOpaque: true}, Frames: 3, FPS: 30}}
 	a, err := ExecuteContext(context.Background(), "parallax", source.Image, p)
 	if err != nil {
 		t.Fatal(err)
@@ -173,38 +173,38 @@ func TestParallaxSequenceIsLosslessDeterministicAndCancellable(t *testing.T) {
 func TestParallaxPreflightAndExecutionRejectTheSameUnsafeRequests(t *testing.T) {
 	type invalidRequest struct {
 		name   string
-		change func(*Params)
+		change func(*Settings)
 		want   string
 	}
 	invalid := []invalidRequest{
 		{
 			name:   "frame count",
-			change: func(p *Params) { p.Parallax.Frames = 181 },
+			change: func(p *Settings) { p.Parallax.Frames = 181 },
 			want:   "2..180 frames",
 		},
 		{
 			name:   "output format",
-			change: func(p *Params) { p.Format = FormatPNG },
+			change: func(p *Settings) { p.Format = FormatPNG },
 			want:   "lossless PNG sequence ZIP",
 		},
 		{
 			name:   "camera must be explicit at the endpoints",
-			change: func(p *Params) { p.Camera = &LayeredCamera{} },
+			change: func(p *Settings) { p.Camera = &LayeredCamera{} },
 			want:   "must omit camera",
 		},
 		{
 			name:   "endpoint bounds",
-			change: func(p *Params) { p.Parallax.Start.X = .09 },
+			change: func(p *Settings) { p.Parallax.Start.X = .09 },
 			want:   "nearby view permits translations",
 		},
 		{
 			name:   "opacity policy",
-			change: func(p *Params) { p.Parallax.End.RequireOpaque = false },
+			change: func(p *Settings) { p.Parallax.End.RequireOpaque = false },
 			want:   "require_opaque policies must match",
 		},
 		{
 			name: "total frame pixel budget",
-			change: func(p *Params) {
+			change: func(p *Settings) {
 				p.Width, p.Height = 1920, 1080
 				p.Parallax.Frames = 120
 			},
@@ -215,7 +215,7 @@ func TestParallaxPreflightAndExecutionRejectTheSameUnsafeRequests(t *testing.T) 
 	for _, tc := range invalid {
 		t.Run(tc.name, func(t *testing.T) {
 			plate := plane(t, color.NRGBA{R: 40, G: 60, B: 80, A: 255}, 2)
-			p := &Params{
+			p := &Settings{
 				Width: 80, Height: 60, Background: "#071422",
 				Plates: []PlateSpec{plate},
 				Parallax: &ParallaxSequence{

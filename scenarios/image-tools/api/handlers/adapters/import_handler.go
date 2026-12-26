@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"image-tools/internal/catalogstate"
 	"strings"
 
 	internaladapters "image-tools/internal/adapters"
@@ -85,8 +86,9 @@ func (h *connectHandler) ImportAdapter(ctx context.Context, req *connect.Request
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
-	if err := h.deps.Installer.AddCustom(ctx, entry); err != nil {
-		return nil, addCustomError(err)
+	registration := h.deps.Installer.AddCustom(ctx, entry)
+	if registration != nil && !errors.Is(registration, catalogstate.ErrRegistered) {
+		return nil, addCustomError(registration)
 	}
 
 	overlay, _ := h.overlay(ctx)
@@ -95,6 +97,9 @@ func (h *connectHandler) ImportAdapter(ctx context.Context, req *connect.Request
 
 	if h.deps.Installer.Installed(ctx, entry.ID) {
 		return connect.NewResponse(&adaptersv1.ImportAdapterResponse{Adapter: adapterProto, AlreadyInstalled: true}), nil
+	}
+	if registration != nil {
+		return nil, addCustomError(registration)
 	}
 	if h.deps.Jobs == nil {
 		// Registered but no job runner wired: the entry exists; the operator can

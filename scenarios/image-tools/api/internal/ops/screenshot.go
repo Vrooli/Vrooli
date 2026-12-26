@@ -23,7 +23,7 @@ import (
 //     (default 0.04, i.e. ~10 of 255). Raise it for banded/gradient chrome.
 //   - MaxTrimPercent: safety ceiling per side (default 0.25).
 //   - PaddingPx: margin kept (or restored) around the detected content.
-func ScreenshotCleanup(img image.Image, p *Params) (image.Image, error) {
+func ScreenshotCleanup(img image.Image, p *Settings) (image.Image, error) {
 	b := img.Bounds()
 	w, h := b.Dx(), b.Dy()
 	if w < 3 || h < 3 {

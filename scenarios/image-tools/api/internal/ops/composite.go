@@ -9,6 +9,9 @@ import (
 	"math"
 	"sort"
 	"strings"
+
+	"github.com/disintegration/imaging"
+	"image-tools/internal/opparams"
 )
 
 // The multi-plate compositor.
@@ -33,26 +36,14 @@ const (
 )
 
 // PlateSpec is one layer in a stack.
-type PlateSpec struct {
-	Name  string `json:"name,omitempty"`
-	Depth int    `json:"depth,omitempty"`
-	Blend string `json:"blend,omitempty"`
-	// Opacity is 0..1. Zero is fully transparent, so a caller wanting the
-	// default has to send 1 — the alternative, treating zero as "unset", makes
-	// a deliberately hidden plate unexpressible.
-	Opacity  float64  `json:"opacity"`
-	Distance *float64 `json:"distance,omitempty"`
-	// Image is the plate's pixels, set by the handler from a multipart part
-	// rather than carried in JSON.
-	Image []byte `json:"-"`
-}
+type PlateSpec = opparams.PlateSpec
 
 // Composite merges the plate stack in p onto a canvas.
 //
 // The base image is the first plate when the caller sent one through the normal
 // single-image edge; it is otherwise the background. Either way the result is
 // one raster at the declared geometry.
-func Composite(base image.Image, p *Params) (image.Image, error) {
+func Composite(base image.Image, p *Settings) (image.Image, error) {
 	_ = base
 	plates, decoded, width, height, err := prepareComposite(p)
 	if err != nil {
@@ -61,7 +52,7 @@ func Composite(base image.Image, p *Params) (image.Image, error) {
 	return compositePrepared(context.Background(), plates, decoded, p, width, height)
 }
 
-func prepareComposite(p *Params) ([]PlateSpec, []image.Image, int, int, error) {
+func prepareComposite(p *Settings) ([]PlateSpec, []image.Image, int, int, error) {
 	plates := append([]PlateSpec(nil), p.Plates...)
 	if len(plates) == 0 {
 		return nil, nil, 0, 0, fmt.Errorf("ops: composite requires at least one plate")
@@ -78,7 +69,7 @@ func prepareComposite(p *Params) ([]PlateSpec, []image.Image, int, int, error) {
 	if bounded && len(plates) > 8 {
 		return nil, nil, 0, 0, fmt.Errorf("ops: layered views permit at most 8 prepared plates")
 	}
-	var encodedBytes, decodedPixels int64
+	var encodedBytes, decodedPixels, placedPixels int64
 	decoded := make([]image.Image, 0, len(plates))
 	for i, plate := range plates {
 		if len(plate.Image) == 0 {
@@ -105,6 +96,13 @@ func prepareComposite(p *Params) ([]PlateSpec, []image.Image, int, int, error) {
 		if err := validateBlend(plate.Blend, i, plate.Name); err != nil {
 			return nil, nil, 0, 0, err
 		}
+		if plate.Width != 0 || plate.Height != 0 {
+			placedPixels += int64(plate.Width) * int64(plate.Height)
+			if bounded || plate.X < 0 || plate.Y < 0 || plate.Width <= 0 || plate.Height <= 0 || plate.X > width-plate.Width || plate.Y > height-plate.Height || placedPixels > 32_000_000 {
+				return nil, nil, 0, 0, fmt.Errorf("composite plate %d must fit the canvas and its 32 megapixel layout budget", i)
+			}
+			img = imaging.Fill(img, plate.Width, plate.Height, imaging.Center, imaging.Lanczos)
+		}
 		decoded = append(decoded, img)
 	}
 	if width <= 0 || height <= 0 {
@@ -117,7 +115,7 @@ func prepareComposite(p *Params) ([]PlateSpec, []image.Image, int, int, error) {
 	return plates, decoded, width, height, nil
 }
 
-func compositePrepared(ctx context.Context, plates []PlateSpec, decoded []image.Image, p *Params, width, height int) (image.Image, error) {
+func compositePrepared(ctx context.Context, plates []PlateSpec, decoded []image.Image, p *Settings, width, height int) (image.Image, error) {
 	layers := append([]image.Image(nil), decoded...)
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -151,7 +149,11 @@ func compositePrepared(ctx context.Context, plates []PlateSpec, decoded []image.
 		if opacity > 1 {
 			opacity = 1
 		}
-		blendPlate(canvas, layers[i], blendModeOf(plate.Blend), opacity)
+		dst := canvas
+		if plate.Width > 0 {
+			dst = canvas.SubImage(image.Rect(plate.X, plate.Y, plate.X+plate.Width, plate.Y+plate.Height)).(*image.NRGBA)
+		}
+		blendPlate(dst, layers[i], blendModeOf(plate.Blend), opacity)
 	}
 	if p.Camera != nil && p.Camera.RequireOpaque {
 		for i := 3; i < len(canvas.Pix); i += 4 {

@@ -27,7 +27,7 @@ func TestPrintPrepRejectsBlankAndSolidBlackOneBitOutputs(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, err := ExecuteContext(context.Background(), "print_prep", encodePNG(t, tc.img),
-				&Params{WidthIn: 1, HeightIn: 1, DPI: 72, InkMode: "1bit"})
+				&Settings{WidthIn: 1, HeightIn: 1, DPI: 72, InkMode: "1bit"})
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("printPrepRun error = %v, want message containing %q", err, tc.want)
 			}
@@ -41,7 +41,7 @@ func TestPrintPrepAcceptsVisibleOneBitIllustration(t *testing.T) {
 	draw.Draw(img, image.Rect(2, 2, 6, 6), &image.Uniform{C: color.RGBA{A: 255}}, image.Point{}, draw.Src)
 
 	result, err := ExecuteContext(context.Background(), "print_prep", encodePNG(t, img),
-		&Params{WidthIn: 1, HeightIn: 1, DPI: 72, InkMode: "1bit"})
+		&Settings{WidthIn: 1, HeightIn: 1, DPI: 72, InkMode: "1bit"})
 	if err != nil {
 		t.Fatalf("printPrepRun rejected visible illustration: %v", err)
 	}
@@ -55,7 +55,7 @@ func TestPrintPrepNeverRoundsRequestedDPIDown(t *testing.T) {
 	draw.Draw(img, img.Bounds(), &image.Uniform{C: color.RGBA{R: 255, G: 255, B: 255, A: 255}}, image.Point{}, draw.Src)
 	draw.Draw(img, image.Rect(2, 2, 6, 6), &image.Uniform{C: color.RGBA{A: 255}}, image.Point{}, draw.Src)
 	result, err := ExecuteContext(context.Background(), "print_prep", encodePNG(t, img),
-		&Params{WidthIn: 1, HeightIn: 1, DPI: 300, InkMode: "1bit"})
+		&Settings{WidthIn: 1, HeightIn: 1, DPI: 300, InkMode: "1bit"})
 	if err != nil {
 		t.Fatal(err)
 	}

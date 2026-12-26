@@ -66,8 +66,7 @@ func (e *Engine) ConditionedVideoRequirements(ctx context.Context, modelID, oper
 	if !ok {
 		return false, fmt.Errorf("unknown conditioned video model %q", modelID)
 	}
-	native := operation == video.AnimateOperation && model.Backend == "stable-diffusion.cpp" && model.Architecture == models.ArchWan22 && model.ServesOperation(operation)
-	if !native {
+	if operation != video.AnimateOperation || !nativeClip(operation, model) {
 		if request.HasNativeSettings() {
 			return false, errors.New("width, height, frames and steps require a native still-generation model")
 		}

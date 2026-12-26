@@ -63,46 +63,6 @@ CREATE TABLE IF NOT EXISTS photo_album (
 CREATE INDEX IF NOT EXISTS idx_photo_album_library
   ON photo_album(library_id, label_key, id);
 
--- Browser-selected imports have durable run and per-path state. Paths are
--- relative to the selected source folder; no host path or browser handle is stored.
-CREATE TABLE IF NOT EXISTS photo_import_run (
-  id TEXT PRIMARY KEY,
-  library_id TEXT NOT NULL,
-  source_folder_id TEXT NOT NULL,
-  source_folder_label TEXT NOT NULL,
-  status TEXT NOT NULL CHECK(status IN ('preparing','running','completed','failed','cancelled')),
-  settings_snapshot_json TEXT NOT NULL,
-  lease_token TEXT NOT NULL DEFAULT '',
-  lease_expires_at TEXT NOT NULL DEFAULT '',
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL,
-  UNIQUE(id, library_id),
-  FOREIGN KEY(library_id) REFERENCES photo_library(id) ON DELETE CASCADE
-);
-CREATE INDEX IF NOT EXISTS idx_photo_import_run_library
-  ON photo_import_run(library_id, created_at DESC, id DESC);
-
-CREATE TABLE IF NOT EXISTS photo_import_run_item (
-  run_id TEXT NOT NULL,
-  library_id TEXT NOT NULL,
-  relative_path TEXT NOT NULL,
-  size_bytes INTEGER NOT NULL CHECK(size_bytes > 0),
-  source_modified_at TEXT NOT NULL DEFAULT '',
-  sha256 TEXT NOT NULL DEFAULT '',
-  state TEXT NOT NULL CHECK(state IN ('pending','imported','skipped','failed')),
-  outcome_code TEXT NOT NULL DEFAULT '',
-  error_text TEXT NOT NULL DEFAULT '',
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL,
-  PRIMARY KEY(run_id, relative_path),
-  FOREIGN KEY(run_id, library_id)
-    REFERENCES photo_import_run(id, library_id) ON DELETE CASCADE
-);
-CREATE INDEX IF NOT EXISTS idx_photo_import_run_item_state
-  ON photo_import_run_item(run_id, state, relative_path);
-CREATE INDEX IF NOT EXISTS idx_photo_import_run_item_repair
-  ON photo_import_run_item(library_id, state, updated_at DESC, run_id, relative_path);
-
 -- Package apply has a separate durable run because it is digest/record based,
 -- not a live-folder path scan. Only bounded outcomes and source payload hashes
 -- are retained; package notes, paths, and absolute local roots are not stored.
@@ -159,47 +119,6 @@ CREATE TABLE IF NOT EXISTS photo_data_import_record (
 CREATE INDEX IF NOT EXISTS idx_photo_data_import_record_asset
   ON photo_data_import_record(run_id, asset_key, record_sequence);
 
-CREATE TABLE IF NOT EXISTS photo_data_import_asset (
-  run_id TEXT NOT NULL,
-  library_id TEXT NOT NULL,
-  asset_sequence INTEGER NOT NULL CHECK(asset_sequence > 0),
-  asset_key TEXT NOT NULL CHECK(length(asset_key) = 71),
-  sha256 TEXT NOT NULL CHECK(length(sha256) = 64),
-  size_bytes INTEGER NOT NULL CHECK(size_bytes > 0 AND size_bytes <= 67108864),
-  format TEXT NOT NULL CHECK(format IN ('jpeg','png','gif','webp','avif','heic','tiff','bmp')),
-  state TEXT NOT NULL CHECK(state IN ('pending','already_present','imported','destination_conflict')),
-  outcome_code TEXT NOT NULL DEFAULT '' CHECK(outcome_code IN ('','size_mismatch','destination_trashed')),
-  destination_asset_id TEXT NOT NULL DEFAULT '',
-  updated_at TEXT NOT NULL,
-  PRIMARY KEY(run_id, asset_sequence),
-  UNIQUE(run_id, asset_key),
-  FOREIGN KEY(run_id, library_id)
-    REFERENCES photo_data_import_run(id, library_id) ON DELETE CASCADE
-);
-CREATE INDEX IF NOT EXISTS idx_photo_data_import_asset_state
-  ON photo_data_import_asset(run_id, state, asset_sequence);
-
-CREATE TABLE IF NOT EXISTS photo_asset (
-  id TEXT PRIMARY KEY,
-  library_id TEXT NOT NULL,
-  sha256 TEXT NOT NULL,
-  media_kind TEXT NOT NULL CHECK(media_kind = 'image'),
-  media_type TEXT NOT NULL,
-  format TEXT NOT NULL,
-  width INTEGER NOT NULL CHECK(width > 0),
-  height INTEGER NOT NULL CHECK(height > 0),
-  exif_orientation INTEGER NOT NULL DEFAULT 0 CHECK(exif_orientation BETWEEN 0 AND 8),
-  size_bytes INTEGER NOT NULL CHECK(size_bytes > 0),
-  blob_ref TEXT NOT NULL,
-  metadata_json TEXT NOT NULL DEFAULT '{}',
-  lifecycle_state TEXT NOT NULL DEFAULT 'active' CHECK(lifecycle_state IN ('active','trashed')),
-  trashed_at TEXT NOT NULL DEFAULT '',
-  imported_at TEXT NOT NULL,
-  UNIQUE(library_id, sha256),
-  UNIQUE(id, library_id),
-  FOREIGN KEY(library_id) REFERENCES photo_library(id) ON DELETE CASCADE
-);
-
 -- A data export run freezes collection configuration, asset inventory, and
 -- portable catalog relationships in one SQLite transaction without copying
 -- image bytes. Blob references stay in photo_asset and are resolved only by
@@ -239,6 +158,7 @@ CREATE TABLE IF NOT EXISTS photo_data_export_item (
   imported_at TEXT NOT NULL,
   relative_path TEXT NOT NULL DEFAULT '',
   lifecycle_state TEXT NOT NULL CHECK(lifecycle_state IN ('active','trashed')),
+  private INTEGER NOT NULL DEFAULT 0 CHECK(private IN (0,1)),
   PRIMARY KEY(run_id,asset_id),
   FOREIGN KEY(run_id,library_id)
     REFERENCES photo_data_export_run(id,library_id) ON DELETE CASCADE
@@ -261,91 +181,6 @@ CREATE TABLE IF NOT EXISTS photo_data_export_record (
 );
 CREATE INDEX IF NOT EXISTS idx_photo_data_export_record_page
   ON photo_data_export_record(run_id,sequence);
-
--- Owner-started, library-wide metadata backfills snapshot catalog IDs and
--- digests. Blob references remain private to server-side work items.
-CREATE TABLE IF NOT EXISTS photo_metadata_reindex_run (
-  id TEXT PRIMARY KEY,
-  library_id TEXT NOT NULL,
-  policy TEXT NOT NULL CHECK(policy IN ('basic','descriptive')),
-  timezone TEXT NOT NULL DEFAULT 'UTC',
-  extractor_version TEXT NOT NULL,
-  parser_version TEXT NOT NULL,
-  status TEXT NOT NULL CHECK(status IN ('pending','running','completed','completed_with_failures','cancelled')),
-  total_count INTEGER NOT NULL DEFAULT 0,
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL,
-  completed_at TEXT,
-  UNIQUE(id,library_id),
-  FOREIGN KEY(library_id) REFERENCES photo_library(id) ON DELETE CASCADE
-);
-CREATE INDEX IF NOT EXISTS idx_photo_metadata_reindex_library
-  ON photo_metadata_reindex_run(library_id,created_at DESC,id DESC);
-
-CREATE TABLE IF NOT EXISTS photo_metadata_reindex_item (
-  run_id TEXT NOT NULL,
-  library_id TEXT NOT NULL,
-  asset_id TEXT NOT NULL,
-  expected_sha256 TEXT NOT NULL,
-  state TEXT NOT NULL CHECK(state IN ('pending','processing','complete','failed')),
-  failure_code TEXT NOT NULL DEFAULT '' CHECK(length(failure_code)<=64),
-  lease_token TEXT NOT NULL DEFAULT '',
-  lease_expires_at TEXT NOT NULL DEFAULT '',
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL,
-  PRIMARY KEY(run_id,asset_id),
-  FOREIGN KEY(run_id,library_id) REFERENCES photo_metadata_reindex_run(id,library_id) ON DELETE CASCADE
-);
-CREATE INDEX IF NOT EXISTS idx_photo_metadata_reindex_item_page
-  ON photo_metadata_reindex_item(run_id,state,asset_id);
-
--- Thumbnail derivatives are disposable cache artifacts. Runs and item
--- checkpoints live with the photo catalog; blob bytes remain in api-core's
--- cache class and are verified again whenever a ready item is served.
-CREATE TABLE IF NOT EXISTS photo_thumbnail_index_run (
-  id TEXT PRIMARY KEY,
-  library_id TEXT NOT NULL,
-  spec_version TEXT NOT NULL,
-  status TEXT NOT NULL CHECK(status IN ('pending','running','paused','completed','completed_with_failures','canceling','cancelled','failed')),
-  total_count INTEGER NOT NULL DEFAULT 0 CHECK(total_count >= 0),
-  submission_attempt INTEGER NOT NULL DEFAULT 1 CHECK(submission_attempt > 0),
-  job_id TEXT NOT NULL DEFAULT '',
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL,
-  completed_at TEXT,
-  UNIQUE(id,library_id),
-  FOREIGN KEY(library_id) REFERENCES photo_library(id) ON DELETE CASCADE
-);
-CREATE UNIQUE INDEX IF NOT EXISTS idx_photo_thumbnail_active_library
-  ON photo_thumbnail_index_run(library_id,spec_version)
-  WHERE status IN ('pending','running','paused','canceling');
-CREATE INDEX IF NOT EXISTS idx_photo_thumbnail_run_page
-  ON photo_thumbnail_index_run(library_id,created_at DESC,id DESC);
-
-CREATE TABLE IF NOT EXISTS photo_thumbnail_index_item (
-  run_id TEXT NOT NULL,
-  library_id TEXT NOT NULL,
-  asset_id TEXT NOT NULL,
-  expected_sha256 TEXT NOT NULL,
-  spec_version TEXT NOT NULL,
-  state TEXT NOT NULL CHECK(state IN ('pending','processing','ready','failed','cancelled')),
-  failure_code TEXT NOT NULL DEFAULT '' CHECK(length(failure_code)<=64),
-  attempts INTEGER NOT NULL DEFAULT 0 CHECK(attempts >= 0),
-  lease_token TEXT NOT NULL DEFAULT '',
-  lease_expires_at TEXT NOT NULL DEFAULT '',
-  artifact_bytes INTEGER NOT NULL DEFAULT 0 CHECK(artifact_bytes >= 0),
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL,
-  PRIMARY KEY(run_id,asset_id),
-  FOREIGN KEY(run_id,library_id)
-    REFERENCES photo_thumbnail_index_run(id,library_id) ON DELETE CASCADE,
-  FOREIGN KEY(asset_id,library_id)
-    REFERENCES photo_asset(id,library_id) ON DELETE CASCADE
-);
-CREATE INDEX IF NOT EXISTS idx_photo_thumbnail_item_claim
-  ON photo_thumbnail_index_item(run_id,state,lease_expires_at,asset_id);
-CREATE INDEX IF NOT EXISTS idx_photo_thumbnail_item_status
-  ON photo_thumbnail_index_item(library_id,asset_id,spec_version,updated_at DESC);
 
 CREATE TABLE IF NOT EXISTS photo_asset_review (
   library_id TEXT NOT NULL,
@@ -395,80 +230,6 @@ CREATE TABLE IF NOT EXISTS photo_asset_location (
 );
 CREATE INDEX IF NOT EXISTS idx_photo_asset_location_asset
   ON photo_asset_location(library_id, asset_id, relative_path);
-
--- Folder reconciliation records metadata observed through an explicit
--- browser/CLI scan, or a path-free pre-enumeration access failure. A path can
--- be called missing only after the manifest is complete; access failures and
--- incomplete reports never produce missing outcomes. Unavailable rows use the
--- existing interrupted DB status plus failure_code; the API projects them as
--- the distinct unavailable status.
-CREATE TABLE IF NOT EXISTS photo_folder_reconciliation (
-  id TEXT PRIMARY KEY,
-  library_id TEXT NOT NULL,
-  source_folder_id TEXT NOT NULL,
-  source_folder_label TEXT NOT NULL,
-  settings_snapshot_json TEXT NOT NULL,
-  status TEXT NOT NULL CHECK(status IN ('scanning','completed','interrupted')),
-  failure_code TEXT NOT NULL DEFAULT '' CHECK(failure_code IN ('','permission_denied','unavailable')),
-  expected_item_count INTEGER NOT NULL CHECK(expected_item_count>=0),
-  lease_token TEXT NOT NULL DEFAULT '',
-  lease_expires_at TEXT NOT NULL DEFAULT '',
-  added_count INTEGER NOT NULL DEFAULT 0,
-  changed_count INTEGER NOT NULL DEFAULT 0,
-  unchanged_count INTEGER NOT NULL DEFAULT 0,
-  excluded_count INTEGER NOT NULL DEFAULT 0,
-  unsupported_count INTEGER NOT NULL DEFAULT 0,
-  missing_count INTEGER NOT NULL DEFAULT 0,
-  move_candidate_count INTEGER NOT NULL DEFAULT 0,
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL,
-  completed_at TEXT NOT NULL DEFAULT '',
-  UNIQUE(id, library_id),
-  FOREIGN KEY(source_folder_id, library_id) REFERENCES photo_source_folder(id, library_id) ON DELETE CASCADE
-);
-CREATE INDEX IF NOT EXISTS idx_photo_folder_reconciliation_folder
-  ON photo_folder_reconciliation(library_id, source_folder_id, created_at DESC, id DESC);
-
-CREATE TABLE IF NOT EXISTS photo_folder_reconciliation_item (
-  run_id TEXT NOT NULL,
-  library_id TEXT NOT NULL,
-  relative_path TEXT NOT NULL,
-  observed INTEGER NOT NULL CHECK(observed IN (0,1)),
-  disposition TEXT NOT NULL CHECK(disposition IN ('importable','excluded','unsupported','missing')),
-  outcome_state TEXT NOT NULL DEFAULT '',
-  related_path TEXT NOT NULL DEFAULT '',
-  size_bytes INTEGER NOT NULL DEFAULT 0 CHECK(size_bytes>=0),
-  source_modified_at TEXT NOT NULL DEFAULT '',
-  sha256 TEXT NOT NULL DEFAULT '',
-  outcome_code TEXT NOT NULL DEFAULT '',
-  asset_id TEXT NOT NULL DEFAULT '',
-  PRIMARY KEY(run_id, relative_path),
-  FOREIGN KEY(run_id, library_id) REFERENCES photo_folder_reconciliation(id, library_id) ON DELETE CASCADE
-);
-CREATE INDEX IF NOT EXISTS idx_photo_folder_reconciliation_item_state
-  ON photo_folder_reconciliation_item(run_id, outcome_state, relative_path);
-
--- Import-time category work is tracked separately from byte import state so a
--- model failure never turns a successfully imported photo into a failed import.
-CREATE TABLE IF NOT EXISTS photo_import_category_task (
-  run_id TEXT NOT NULL,
-  library_id TEXT NOT NULL,
-  relative_path TEXT NOT NULL,
-  asset_id TEXT NOT NULL,
-  state TEXT NOT NULL CHECK(state IN ('pending','running','completed','failed')),
-  error_text TEXT NOT NULL DEFAULT '',
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL,
-  PRIMARY KEY(run_id, relative_path),
-  FOREIGN KEY(run_id, relative_path)
-    REFERENCES photo_import_run_item(run_id, relative_path) ON DELETE CASCADE,
-  FOREIGN KEY(asset_id, library_id)
-    REFERENCES photo_asset(id, library_id) ON DELETE CASCADE
-);
-CREATE INDEX IF NOT EXISTS idx_photo_import_category_task_state
-  ON photo_import_category_task(run_id, state, relative_path);
-CREATE INDEX IF NOT EXISTS idx_photo_import_category_task_repair
-  ON photo_import_category_task(library_id, state, updated_at DESC, run_id, relative_path);
 
 CREATE TABLE IF NOT EXISTS photo_category_suggestion (
   id TEXT PRIMARY KEY,

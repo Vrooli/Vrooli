@@ -45,31 +45,6 @@ func TestReviewBatchesEveryVariationInOneCall(t *testing.T) {
 	}
 }
 
-func TestReviewShadowRecordsARefusalWithoutDeletingOrFailing(t *testing.T) {
-	eng, store, modelID := newTestEngine(t, "text_to_image", &fakeProvider{})
-	rec := &recordingStore{Store: store}
-	eng.deps.Store = rec
-	eng.deps.ReviewOutput = batchReview(func(context.Context, []byte) (ScanVerdict, error) {
-		return ScanVerdict{
-			Action: "refuse", ReasonCode: "sexual_unassessable", Detail: "age could not be established",
-			Score: 0.95, Shadow: true, HardRefusal: "age could not be established",
-		}, nil
-	})
-	result, err := runJobResult(t, eng, "text_to_image", t2iPayload(modelID))
-	if err != nil {
-		t.Fatalf("shadow mode must not fail the job: %v", err)
-	}
-	if len(rec.deleted) != 0 {
-		t.Fatalf("shadow mode deleted outputs: %v", rec.deleted)
-	}
-	if result.Meta[MetaSafetyReview] != "shadow_refused" || result.Meta[MetaSensitive] != "true" {
-		t.Fatalf("shadow evidence = %v", result.Meta)
-	}
-	if len(splitRefs(result.Meta, MetaSafetyShadowRefs)) != 1 {
-		t.Fatalf("shadow refs = %q", result.Meta[MetaSafetyShadowRefs])
-	}
-}
-
 func TestReviewDropVariationKeepsThePassingImages(t *testing.T) {
 	eng, store, modelID := newTestEngine(t, "text_to_image", &fakeProvider{})
 	rec := &recordingStore{Store: store}
@@ -194,7 +169,7 @@ func TestReviewQuarantinesARefusedVariationBeforeDeletingIt(t *testing.T) {
 	}
 	eng.deps.ReviewOutput = func(_ context.Context, images [][]byte) (ReviewBatch, error) {
 		return ReviewBatch{Verdicts: []ScanVerdict{
-			{Action: "refuse", ReasonCode: "sexual_unassessable", Detail: "no readable face", HardRefusal: "no readable face", DropVariation: true, Finding: `{"refuse":true}`},
+			{Action: "refuse", Hold: true, ReasonCode: "adult-off", Detail: "adult setting off", HardRefusal: "adult setting off", DropVariation: true, Finding: `{"refuse":true}`},
 			{Action: "allow", ReasonCode: "clean", Score: 0.01},
 		}}, nil
 	}
@@ -204,7 +179,7 @@ func TestReviewQuarantinesARefusedVariationBeforeDeletingIt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if quarantined.OriginalRef == "" || quarantined.JobID != "job-under-test" || quarantined.ReasonCode != "sexual_unassessable" {
+	if quarantined.OriginalRef == "" || quarantined.JobID != "job-under-test" || quarantined.ReasonCode != "adult-off" {
 		t.Fatalf("quarantine item = %+v", quarantined)
 	}
 	if quarantined.Finding == "" || quarantinedBytes == 0 {
@@ -227,7 +202,7 @@ func TestQuarantineFailureDeletesTheRefusalAndRecordsWhy(t *testing.T) {
 	}
 	eng.deps.ReviewOutput = func(context.Context, [][]byte) (ReviewBatch, error) {
 		return ReviewBatch{Verdicts: []ScanVerdict{{
-			Action: "refuse", ReasonCode: "sexual_unassessable", HardRefusal: "no readable face",
+			Action: "refuse", Hold: true, ReasonCode: "adult-off", HardRefusal: "adult setting off",
 		}}}, nil
 	}
 	result, err := runJobResult(t, eng, "text_to_image", t2iPayload(modelID))
@@ -242,5 +217,32 @@ func TestQuarantineFailureDeletesTheRefusalAndRecordsWhy(t *testing.T) {
 	}
 	if result.Meta[MetaSafetyQuarantineRefs] != "" {
 		t.Fatalf("a failed quarantine recorded a ref: %q", result.Meta[MetaSafetyQuarantineRefs])
+	}
+}
+
+func TestNoMinorFindingReachesQuarantineEvenWhenConfigured(t *testing.T) {
+	for _, code := range []string{"sexual_minor_face", "sexual_unassessable", "unknown", ""} {
+		t.Run(code, func(t *testing.T) {
+			eng, store, modelID := newTestEngine(t, "text_to_image", &fakeProvider{})
+			rec := &recordingStore{Store: store}
+			eng.deps.Store = rec
+			eng.deps.ReviewOutput = batchReview(func(context.Context, []byte) (ScanVerdict, error) {
+				return ScanVerdict{Action: "refuse", ReasonCode: code, HardRefusal: "fixture"}, nil
+			})
+			eng.deps.Quarantine = func(context.Context, QuarantineItem, []byte) (string, error) {
+				t.Error("refused bytes reached quarantine")
+				return "quarantine/forbidden.png", nil
+			}
+			result, err := runJobResult(t, eng, "text_to_image", t2iPayload(modelID))
+			if err == nil || len(rec.deleted) == 0 || result.Ref != "" || result.Meta[MetaSafetyQuarantineRefs] != "" {
+				t.Fatalf("revealed a result: %+v, err %v, deleted=%v", result, err, rec.deleted)
+			}
+			for _, key := range rec.deleted {
+				if data, _, err := store.Get(context.Background(), key); err == nil {
+					data.Close()
+					t.Error("blob is still readable")
+				}
+			}
+		})
 	}
 }

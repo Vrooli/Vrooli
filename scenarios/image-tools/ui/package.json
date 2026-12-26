@@ -16,6 +16,7 @@
     "express": "^4.22.3",
     "i18next": "^23.16.4",
     "lucide-react": "^0.424.0",
+    "qrcode.react": "4.2.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-i18next": "^15.1.1",
@@ -24,7 +25,6 @@
   },
   "description": "React + Vite front-end for Image Tools",
   "devDependencies": {
-    "@vrooli/string-registry": "file:../../../packages/string-registry",
     "@eslint/js": "^9.39.2",
     "@testing-library/jest-dom": "^6.6.3",
     "@testing-library/react": "^16.1.0",
@@ -36,6 +36,7 @@
     "@typescript-eslint/parser": "^8.7.0",
     "@vitejs/plugin-react": "^4.3.1",
     "@vitest/coverage-v8": "^2.1.4",
+    "@vrooli/string-registry": "file:../../../packages/string-registry",
     "autoprefixer": "^10.4.20",
     "axe-core": "^4.10.2",
     "eslint": "^9.9.1",
@@ -57,8 +58,8 @@
   "packageManager": "pnpm@10.34.9+sha512.f49b5a8ea0fdedb44bb3c0c1d6575092a53c2950d95b7ad15df11f17974877a2de3a01c07e934e9b28ce716e51c09a94962c7306d09be2e1e4b18a8c8762fd32",
   "private": true,
   "scripts": {
-    "build": "pnpm selector:manifest && pnpm strings:gen && vite build",
-    "build:profile": "pnpm selector:manifest && pnpm strings:gen && vite build --mode profile",
+    "build": "pnpm tools:check && pnpm selector:manifest && pnpm strings:gen && vite build",
+    "build:profile": "pnpm tools:check && pnpm selector:manifest && pnpm strings:gen && vite build --mode profile",
     "dev": "vrooli lifecycle protect -- vite",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
@@ -69,7 +70,8 @@
     "strings:gen": "node scripts/gen-strings.mjs",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "type-check": "pnpm strings:check && tsc --noEmit"
+    "tools:check": "node scripts/check-tool-ids.mjs",
+    "type-check": "pnpm tools:check && pnpm strings:check && tsc --noEmit"
   },
   "type": "module",
   "version": "1.0.0"

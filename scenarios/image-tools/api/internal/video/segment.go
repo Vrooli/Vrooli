@@ -4,11 +4,14 @@ import (
 	"context"
 	"errors"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
+
+	"image-tools/internal/opid"
 )
 
-const SegmentOperation = "video_segment"
+const SegmentOperation = opid.VideoSegment
 
 type SegmentPoint struct {
 	X        float64 `json:"x"`
@@ -32,7 +35,7 @@ func (s SegmentRequest) Validate() error {
 	}
 	hasPositive := false
 	for _, point := range s.Points {
-		if !(point.X >= 0 && point.X <= 1 && point.Y >= 0 && point.Y <= 1) {
+		if !(min(point.X, point.Y) >= 0 && max(point.X, point.Y) <= 1) {
 			return errors.New("point coordinates must be normalized to 0..1")
 		}
 		hasPositive = hasPositive || !point.Negative
@@ -40,26 +43,33 @@ func (s SegmentRequest) Validate() error {
 	if !hasPositive {
 		return errors.New("segmentation needs at least one foreground point")
 	}
-	if s.UseBackgroundImage && (s.Mode != "cutout" || s.Background != "") {
-		return errors.New("a background image requires cutout mode without a solid background color")
+	return s.validateMode()
+}
+
+func (s SegmentRequest) validateMode() error {
+	if s.Mode != "cutout" && (s.Background != "" || s.UseBackgroundImage) {
+		return errors.New("background requires cutout mode")
 	}
 	if s.Mode != "recolor" && (s.Color != "" || s.Tone != "") {
 		return errors.New("color and tone require recolor mode")
 	}
 	switch s.Mode {
 	case "", "mask":
-		if s.Background != "" {
-			return errors.New("background requires cutout mode")
-		}
+		return nil
 	case "cutout":
-		if s.Background != "" && !validRGBHex(s.Background) {
-			return errors.New("background must be an RGB hex color")
+		if s.Background != "" {
+			if s.UseBackgroundImage {
+				return errors.New("choose an image or a solid background color")
+			}
+			if !validRGBHex(s.Background) {
+				return errors.New("background must be an RGB hex color")
+			}
 		}
 	case "recolor":
-		if !validRGBHex(s.Color) || s.Background != "" {
+		if !validRGBHex(s.Color) {
 			return errors.New("recolor requires an RGB hex color")
 		}
-		if s.Tone != "" && s.Tone != "preserve_shadows" && s.Tone != "match_midtone" {
+		if !slices.Contains([]string{"", "preserve_shadows", "match_midtone"}, s.Tone) {
 			return errors.New("tone must be preserve_shadows or match_midtone")
 		}
 	default:
@@ -89,5 +99,5 @@ func (t Tools) SegmentClip(ctx context.Context, input, output string, request Se
 	if err := request.ValidateSource(source); err != nil {
 		return Info{}, err
 	}
-	return t.transformFrames(ctx, input, output, request.FPS, clipBatch{mute: request.Mode == "" || request.Mode == "mask"}, worker)
+	return t.transformFrames(ctx, input, output, request.FPS, clipBatch{maxFrames: 96, mute: request.Mode == "" || request.Mode == "mask"}, worker)
 }

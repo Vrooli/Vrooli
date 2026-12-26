@@ -14,6 +14,7 @@ import (
 	"time"
 
 	apidb "github.com/vrooli/api-core/database"
+	"image-tools/internal/access"
 	"image-tools/internal/disktest"
 	"image-tools/internal/fetch"
 
@@ -33,7 +34,7 @@ type installFixture struct {
 
 const installTestModelID = "install-test-model"
 
-func newInstallFixture(t *testing.T) *installFixture {
+func newInstallFixture(t *testing.T, options ...func(*Model)) *installFixture {
 	t.Helper()
 	d := db.NewSQLite(t)
 	if err := apidb.EnsureSchemas(context.Background(), d, apidb.SchemaProviderFunc(Schema)); err != nil {
@@ -59,7 +60,7 @@ func newInstallFixture(t *testing.T) *installFixture {
 		}),
 		DiskAvail: func(string) (int64, error) { return f.avail, nil },
 	}
-	if err := f.in.AddCustom(context.Background(), Model{
+	model := Model{
 		ID:           installTestModelID,
 		Name:         "Install Test Model",
 		Operations:   []string{"upscale"},
@@ -72,7 +73,11 @@ func newInstallFixture(t *testing.T) *installFixture {
 			CommercialUse: CommercialUseYes,
 		},
 		Source: Source{DownloadURL: "https://example.test/install-test-model.bin"},
-	}); err != nil {
+	}
+	for _, configure := range options {
+		configure(&model)
+	}
+	if err := f.in.AddCustom(context.Background(), model); err != nil {
 		t.Fatalf("add install test model: %v", err)
 	}
 	return f
@@ -238,7 +243,7 @@ func TestInstalledBuildCandidateFetchesMissingPinnedInputBeforeBuild(t *testing.
 	}
 }
 
-func TestCustomStoreListUpsertAndDelete(t *testing.T) {
+func TestRegistrationCannotChangePriorCatalogEntry(t *testing.T) {
 	ctx := context.Background()
 	st := NewCustomStore(newStateDB(t))
 	first := Model{ID: "custom-a", Name: "A", Operations: []string{"upscale"}, Tier: TierNiceToHave, Backend: "onnxruntime", Hardware: Hardware{CPUCapable: true}}
@@ -247,15 +252,15 @@ func TestCustomStoreListUpsertAndDelete(t *testing.T) {
 	if err := st.Add(ctx, first); err != nil {
 		t.Fatalf("add custom: %v", err)
 	}
-	if err := st.Add(ctx, second); err != nil {
-		t.Fatalf("upsert custom: %v", err)
+	if err := st.Add(ctx, second); err == nil {
+		t.Fatal("a new registration replaced a confirmed model")
 	}
 	list, err := st.List(ctx)
 	if err != nil {
 		t.Fatalf("list custom: %v", err)
 	}
-	if len(list) != 1 || list[0].Name != "A2" {
-		t.Fatalf("custom list after upsert = %+v", list)
+	if len(list) != 1 || list[0].Name != "A" {
+		t.Fatalf("custom list after collision = %+v", list)
 	}
 	if err := st.Delete(ctx, "custom-a"); err != nil {
 		t.Fatalf("delete custom: %v", err)
@@ -603,6 +608,9 @@ func TestAddCustom_RoundTripAndLocalInstall(t *testing.T) {
 		CapabilityLabels: CapabilityLabels{License: "MIT", CommercialUse: CommercialUseYes},
 		Source:           Source{LocalPath: weights},
 	}
+	if err := f.in.AddCustom(access.WithOwner(ctx, "other"), custom); !errors.Is(err, access.ErrPermissionDenied) {
+		t.Fatalf("shared profile registered a host path: %v", err)
+	}
 	if err := f.in.AddCustom(ctx, custom); err != nil {
 		t.Fatalf("add custom: %v", err)
 	}
@@ -667,10 +675,10 @@ func TestAddCustomValidationErrors(t *testing.T) {
 		stored.CapabilityLabels.Provenance != ProvenanceUserImported {
 		t.Fatalf("completed labels = %+v", stored.CapabilityLabels)
 	}
-	if err := RequireUsePermitted(ctx, nil, stored, RightsUseLocalInference); err != nil {
+	if err := RequireLocalUsePermitted(ctx, nil, stored); err != nil {
 		t.Fatalf("local use of an operator-added model must be permitted: %v", err)
 	}
-	if err := RequireUsePermitted(ctx, nil, stored, RightsUseHostedInference); err == nil {
+	if err := requireUse(ctx, nil, stored, RightsUseHostedInference); err == nil {
 		t.Fatal("hosted use of an unverified model must stay refused")
 	}
 	if err := f.in.AddCustom(ctx, Model{ID: "missing-local", Source: Source{LocalPath: filepath.Join(t.TempDir(), "missing.bin")}}); !errors.Is(err, ErrLocalPathMissing) {
@@ -683,7 +691,7 @@ func TestAddCustomValidationErrors(t *testing.T) {
 // Install no-ops to an installed record. This is what lets deterministic and
 // pure-Go ops run with zero model provisioning.
 func TestInstall_WeightlessModelsAlwaysInstalled(t *testing.T) {
-	for _, id := range []string{"naturalize-detail-v1", "normals-from-depth", "laplacian-blur", "goimagehash", "gozxing"} {
+	for _, id := range []string{"naturalize-detail-v1", "normals-from-depth", "laplacian-blur", "goimagehash"} {
 		t.Run(id, func(t *testing.T) {
 			f := newInstallFixture(t)
 			m, ok := f.in.Reg.ByID(id)

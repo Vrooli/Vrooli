@@ -4,8 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/vrooli/vrooli/packages/capacity"
-	"image-tools/internal/modelenv"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -13,6 +12,12 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"image-tools/internal/modelenv"
+
+	"github.com/vrooli/vrooli/packages/capacity"
+
+	"github.com/stretchr/testify/require"
 )
 
 func TestProbeSourceSizeUsesBoundedMetadataWithoutDownloadingArtifact(t *testing.T) {
@@ -39,9 +44,7 @@ func TestProbeSourceSizeUsesBoundedMetadataWithoutDownloadingArtifact(t *testing
 	defer server.Close()
 
 	got, err := ProbeSourceSize(context.Background(), Source{DownloadURL: server.URL + "/weights.bin"})
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	if got != 7340032 {
 		t.Fatalf("size=%d, want 7340032", got)
 	}
@@ -59,6 +62,7 @@ func (l *growthTestLease) Heartbeat(context.Context) error { return nil }
 func (l *growthTestLease) Observe(context.Context) (capacity.DiskJobHeadroom, error) {
 	return capacity.DiskJobHeadroom{}, nil
 }
+
 func (l *growthTestLease) Extend(_ context.Context, paths []capacity.DiskJobPath) (capacity.DiskJobReceipt, error) {
 	if l.reject {
 		return capacity.DiskJobReceipt{}, errors.New("floor would be violated")
@@ -66,9 +70,11 @@ func (l *growthTestLease) Extend(_ context.Context, paths []capacity.DiskJobPath
 	l.extended = append([]capacity.DiskJobPath(nil), paths...)
 	return capacity.DiskJobReceipt{}, nil
 }
+
 func (l *growthTestLease) SamplePath(context.Context, string, int64, int64) (capacity.DiskJobReceipt, error) {
 	return capacity.DiskJobReceipt{}, nil
 }
+
 func (l *growthTestLease) Complete(context.Context) (capacity.DiskJobReceipt, error) {
 	return capacity.DiskJobReceipt{}, nil
 }
@@ -81,9 +87,7 @@ func TestDiskGrowthObserverExtendsOrRefusesBeforeAdditionalWrites(t *testing.T) 
 	request := capacity.DiskJobRequest{Paths: []capacity.DiskJobPath{{Path: t.TempDir(), Role: "model-adapter-staging-and-final", PeakBytes: 4096}, {Path: t.TempDir(), Role: "installer-and-model-tool-temporary", PeakBytes: 128 << 20}}}
 	lease := &growthTestLease{}
 	guard, err := NewDiskGrowthGuard(lease, request, 1, InstallOwnerCeilingBytes)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	if err := guard.Observe(context.Background(), "artifact", 4097, -1); err != nil {
 		t.Fatal(err)
 	}
@@ -128,71 +132,51 @@ func useManagedRoot(t *testing.T) string {
 	return root
 }
 
+func admittedPath(t *testing.T, paths []capacity.DiskJobPath, role string) capacity.DiskJobPath {
+	t.Helper()
+	for _, p := range paths {
+		if diskJobPathHasRole(p.Role, role) {
+			return p
+		}
+	}
+	t.Fatalf("disk plan omitted %s", role)
+	return capacity.DiskJobPath{}
+}
+
 func TestInstallPlanChargesTheManagedHubCacheNotAnInheritedOne(t *testing.T) {
 	managed := useManagedRoot(t)
 	// An operator's shell exporting its own cache must not move the charge.
 	t.Setenv("HF_HOME", filepath.Join(t.TempDir(), "operator-cache"))
 	t.Setenv("HF_HUB_CACHE", filepath.Join(t.TempDir(), "operator-hub"))
 	request, err := PlanInstallDiskJob(context.Background(), "image-tools:model-install", "job-1", t.TempDir(), 8, Source{DownloadURL: "https://models.example/weights.bin"}, 1)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	wantHub := filepath.Join(managed, "cache", "huggingface", "hub")
-	if cache := HuggingFaceCachePath(request); cache != wantHub {
-		t.Fatalf("hub cache=%q, want the managed %q", cache, wantHub)
-	}
+	require.Equal(t, wantHub, HuggingFaceCachePath(request))
 	for _, role := range []string{"huggingface-home-cache", "huggingface-hub-cache"} {
-		found := false
-		for _, path := range request.Paths {
-			if diskJobPathHasRole(path.Role, role) {
-				found = true
-				if !strings.HasPrefix(path.Path, managed) {
-					t.Fatalf("%s charged outside the managed root: %s", role, path.Path)
-				}
-			}
-		}
-		if !found {
-			t.Fatalf("disk plan omitted %s", role)
-		}
+		require.True(t, strings.HasPrefix(admittedPath(t, request.Paths, role).Path, managed), role)
 	}
 	fetcher, ok := PinHuggingFaceCache(&HFSnapshotFetcher{Python: "python3"}, wantHub).(*HFSnapshotFetcher)
-	if !ok {
-		t.Fatal("expected pinned production snapshot fetcher")
-	}
-	joined := strings.Join(fetcher.Env, "\n")
-	if !strings.Contains(joined, "HF_HUB_CACHE="+wantHub) || !strings.Contains(joined, "HUGGINGFACE_HUB_CACHE="+wantHub) {
-		t.Fatalf("snapshot fetcher did not use admitted cache path %q", wantHub)
-	}
+	require.True(t, ok)
+	require.Contains(t, fetcher.Env, "HF_HUB_CACHE="+wantHub)
+	require.Contains(t, fetcher.Env, "HUGGINGFACE_HUB_CACHE="+wantHub)
 }
 
 func TestInstallPlanGrowthExtendsTheManagedHubCacheBound(t *testing.T) {
 	managed := useManagedRoot(t)
 	request, err := PlanInstallDiskJob(context.Background(), "image-tools:model-install", "job-growth", managed, 8, Source{DownloadURL: "https://models.example/weights.bin"}, 1)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	hub := filepath.Join(managed, "cache", "huggingface", "hub")
 	lease := &growthTestLease{}
 	guard, err := NewDiskGrowthGuard(lease, request, 1, InstallOwnerCeilingBytes)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	// Writing past the planned root peak (8 MiB + 64 MiB slack) extends before the next chunk.
 	if err := guard.Observe(context.Background(), "artifact", 80<<20, -1); err != nil {
 		t.Fatal(err)
 	}
-	foundExtension, rootGrown := false, false
-	for _, path := range lease.extended {
-		if path.Path == hub && diskJobPathHasRole(path.Role, "huggingface-hub-cache") && path.PeakBytes > 8<<20 {
-			foundExtension = true
-		}
-		if diskJobPathHasRole(path.Role, "model-adapter-staging-and-final") && path.PeakBytes >= 80<<20 {
-			rootGrown = true
-		}
-	}
-	if !foundExtension || !rootGrown {
-		t.Fatalf("growth extension must track observed bytes at the root and keep the Hub cache bound: %+v", lease.extended)
-	}
+	cache := admittedPath(t, lease.extended, "huggingface-hub-cache")
+	require.Equal(t, hub, cache.Path)
+	require.Greater(t, cache.PeakBytes, int64(8<<20))
+	require.GreaterOrEqual(t, admittedPath(t, lease.extended, "model-adapter-staging-and-final").PeakBytes, int64(80<<20))
 }
 
 // The extension follows what was actually written (a quarter beyond, at least
@@ -200,25 +184,15 @@ func TestInstallPlanGrowthExtendsTheManagedHubCacheBound(t *testing.T) {
 func TestGrowthExtensionTracksObservedBytes(t *testing.T) {
 	managed := useManagedRoot(t)
 	request, err := PlanInstallDiskJob(context.Background(), "image-tools:model-install", "job-track", managed, 100, Source{DownloadURL: "https://models.example/weights.bin"}, 1)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	lease := &growthTestLease{}
 	guard, err := NewDiskGrowthGuard(lease, request, 1, InstallOwnerCeilingBytes)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	observed := int64(10 << 30)
-	if err := guard.Observe(context.Background(), "artifact", observed, -1); err != nil {
-		t.Fatal(err)
-	}
-	for _, path := range lease.extended {
-		if diskJobPathHasRole(path.Role, "model-adapter-staging-and-final") {
-			if path.PeakBytes < observed || path.PeakBytes > observed+observed/4+(1<<30) {
-				t.Fatalf("root extension %d for %d observed bytes is not tracking real bytes", path.PeakBytes, observed)
-			}
-		}
-	}
+	require.NoError(t, guard.Observe(t.Context(), "artifact", observed, -1))
+	peak := admittedPath(t, lease.extended, "model-adapter-staging-and-final").PeakBytes
+	require.GreaterOrEqual(t, peak, observed)
+	require.LessOrEqual(t, peak, observed+observed/4+(1<<30))
 }
 
 // The ledger holds every install to the host floor, so no install plan names
@@ -259,19 +233,13 @@ func TestInstallPlanBoundsDeclaredSizesByHostAdmissionNotTheProbeCeiling(t *test
 	const declaredMB = 23000 // a large diffusers tree
 	request, err := PlanInstallDiskJob(context.Background(), "image-tools:model-install", "job-large", t.TempDir(), declaredMB,
 		Source{Repo: RepoSpec{RepoID: "org/large", Revision: strings.Repeat("a", 40)}}, 1)
-	if err != nil {
-		t.Fatalf("declared 16 GB model must plan: %v", err)
-	}
+	require.NoError(t, err)
 	var total int64
 	for _, path := range request.Paths {
 		total += path.PeakBytes
 	}
-	if total <= InstallOwnerCeilingBytes {
-		t.Fatalf("expected a planned peak above the probe ceiling, got %d", total)
-	}
-	if request.FloorBytes != 0 {
-		t.Fatalf("install plan named floor %d; the ledger applies the host floor", request.FloorBytes)
-	}
+	require.Greater(t, total, InstallOwnerCeilingBytes)
+	require.Zero(t, request.FloorBytes)
 
 	oversized := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Length", strconv.FormatInt(InstallOwnerCeilingBytes+1, 10))
@@ -289,18 +257,8 @@ func TestInstallPlanUsesPinnedSnapshotBytesBeforeCatalogEstimate(t *testing.T) {
 	root := t.TempDir()
 	source := Source{Repo: RepoSpec{RepoID: "org/model", Revision: strings.Repeat("a", 40), SnapshotBytes: bytes}}
 	request, err := PlanInstallDiskJob(t.Context(), "image-tools:model-install", "job-exact", root, 16000, source, 1)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var rootPeak int64
-	for _, path := range request.Paths {
-		if diskJobPathHasRole(path.Role, "model-adapter-staging-and-final") {
-			rootPeak = path.PeakBytes
-		}
-	}
-	if rootPeak != bytes+bytes/10 {
-		t.Fatalf("model root reservation = %d, want %d", rootPeak, bytes+bytes/10)
-	}
+	require.NoError(t, err)
+	require.Equal(t, bytes+bytes/10, admittedPath(t, request.Paths, "model-adapter-staging-and-final").PeakBytes)
 	source.Repo.Revision = "main"
 	if _, err := PlanInstallDiskJob(t.Context(), "image-tools:model-install", "job-unpinned", root, 16000, source, 1); err == nil {
 		t.Fatal("accepted snapshot bytes without an immutable revision")
@@ -313,34 +271,18 @@ func TestInstallPlanChargesOneStagedCopyAndBoundedHubCache(t *testing.T) {
 	size := int64(declaredMB) << 20
 	request, err := PlanInstallDiskJob(context.Background(), "image-tools:model-install", "job-ip2p", t.TempDir(), declaredMB,
 		Source{Repo: RepoSpec{RepoID: "org/ip2p", Revision: strings.Repeat("b", 40)}}, 1)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	var total int64
 	for _, path := range request.Paths {
 		total += path.PeakBytes
-		if diskJobPathHasRole(path.Role, "huggingface-hub-cache") && path.PeakBytes > HuggingFaceCacheAllowanceBytes {
-			t.Fatalf("hub cache charged %d bytes; local_dir snapshots write under staging", path.PeakBytes)
-		}
-		if diskJobPathHasRole(path.Role, "model-adapter-staging-and-final") && path.PeakBytes != size+size/10 {
-			t.Fatalf("root peak %d, want one staged copy with 10%% slack %d", path.PeakBytes, size+size/10)
-		}
 	}
-	// One copy, 10% slack, bounded scratch and the bounded cache: about 1.2×,
-	// not the former 3.25× (25,025,000,001 bytes for this model).
-	if total > size*125/100 {
-		t.Fatalf("planned peak %d for a %d-byte model is inflated", total, size)
-	}
-	if ceiling := GrowthCeilingBytes(request); ceiling != max(InstallOwnerCeilingBytes, 2*total) {
-		t.Fatalf("growth ceiling %d, want twice the %d-byte plan or the probe ceiling", ceiling, total)
-	}
-	small := capacity.DiskJobRequest{Paths: []capacity.DiskJobPath{{PeakBytes: 1 << 30}}}
-	if GrowthCeilingBytes(small) != InstallOwnerCeilingBytes {
-		t.Fatalf("a small plan keeps the probe ceiling as its growth floor")
-	}
-	large := capacity.DiskJobRequest{Paths: []capacity.DiskJobPath{{PeakBytes: 30_000_000_000}}}
-	if GrowthCeilingBytes(large) != 60_000_000_000 {
-		t.Fatalf("growth ceiling must scale with a large declared plan")
+	require.LessOrEqual(t, admittedPath(t, request.Paths, "huggingface-hub-cache").PeakBytes, HuggingFaceCacheAllowanceBytes)
+	require.Equal(t, size+size/10, admittedPath(t, request.Paths, "model-adapter-staging-and-final").PeakBytes)
+	require.LessOrEqual(t, total, size*125/100)
+	require.Equal(t, max(InstallOwnerCeilingBytes, 2*total), GrowthCeilingBytes(request))
+	for _, tc := range []struct{ initial, want int64 }{{1 << 30, InstallOwnerCeilingBytes}, {30_000_000_000, 60_000_000_000}} {
+		req := capacity.DiskJobRequest{Paths: []capacity.DiskJobPath{{PeakBytes: tc.initial}}}
+		require.Equal(t, tc.want, GrowthCeilingBytes(req))
 	}
 }
 
@@ -351,17 +293,44 @@ func TestInstallPlanReservesAllKnownAssetsBeforeFetching(t *testing.T) {
 	const companions = int64(11_429_865_710)
 	request, err := PlanInstallDiskJob(t.Context(), "image-tools:model-install", "bundle", root, 14000,
 		Source{Assets: []Asset{{Filename: "model.gguf", MinBytes: checkpoints}, {Filename: "companion", MinBytes: companions}}}, 1)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var peak int64
-	for _, path := range request.Paths {
-		if diskJobPathHasRole(path.Role, "model-adapter-staging-and-final") {
-			peak = path.PeakBytes
-		}
-	}
+	require.NoError(t, err)
 	const total = checkpoints + companions
-	if peak < total+total/10 {
-		t.Fatalf("bundle install planned %d bytes for %d bytes of weights", peak, total)
+	require.GreaterOrEqual(t, admittedPath(t, request.Paths, "model-adapter-staging-and-final").PeakBytes, total+total/10)
+}
+
+func TestCombinedDiskPlanIncludesPinnedSnapshotAndAllAssets(t *testing.T) {
+	root := useManagedRoot(t)
+	s := Source{Repo: RepoSpec{RepoID: "org/name", Revision: companionSHA, SnapshotBytes: 4 << 30}, Assets: []Asset{{MinBytes: 2 << 30}}}
+	req, err := PlanInstallDiskJob(t.Context(), "owner", "job", root, 0, s, 1)
+	require.NoError(t, err)
+	require.GreaterOrEqual(t, admittedPath(t, req.Paths, "model-adapter-staging-and-final").PeakBytes, int64(6<<30))
+	s.Assets[0].MinBytes = math.MaxInt64
+	_, err = PlanInstallDiskJob(t.Context(), "owner", "job", root, 0, s, 1)
+	require.Error(t, err)
+}
+
+func TestDiskEstimateCannotWrapToTheMinimum(t *testing.T) {
+	require.EqualValues(t, 256<<20, RequiredBytes(0))
+	require.EqualValues(t, 1150<<20, RequiredBytes(1000))
+	if int64(math.MaxInt) > math.MaxInt64>>20 {
+		require.Equal(t, int64(math.MaxInt64), RequiredBytes(math.MaxInt))
 	}
+}
+
+func TestDiskGrowthCountsUnexpandedBytesAndIgnoresReplays(t *testing.T) {
+	root := useManagedRoot(t)
+	request, err := PlanInstallDiskJob(t.Context(), "owner", "job", root, 8, Source{}, 2)
+	require.NoError(t, err)
+	lease := &growthTestLease{}
+	guard, err := NewDiskGrowthGuard(lease, request, 2, 0)
+	require.NoError(t, err)
+	observe := DiskGrowthObserver(guard)
+	require.NoError(t, observe(t.Context(), "primary", 72<<20, -1))
+	require.NoError(t, observe(t.Context(), "primary", 71<<20, -1))
+	require.Empty(t, lease.extended)
+	require.NoError(t, observe(t.Context(), "aux", 1, -1))
+	require.NotEmpty(t, lease.extended)
+	require.Error(t, observe(t.Context(), "aux", -1, -1))
+	require.Error(t, observe(t.Context(), "aux", math.MaxInt64, -1))
+	require.Nil(t, DiskGrowthObserver(nil))
 }

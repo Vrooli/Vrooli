@@ -26,7 +26,7 @@ func TestVectorizeSquareWithHole(t *testing.T) {
 			img.Set(x, y, color.NRGBA{255, 255, 255, 255})
 		}
 	}
-	out, err := Vectorize(RunInput{Img: img, Params: &Params{DropBackgroundLayers: true, Colors: 2, MinAreaPx: 20}})
+	out, err := Vectorize(RunInput{Img: img, Params: &Settings{DropBackgroundLayers: true, Colors: 2, MinAreaPx: 20}})
 	if err != nil {
 		t.Fatalf("Vectorize: %v", err)
 	}
@@ -95,7 +95,7 @@ func TestVectorizeAquilaParity(t *testing.T) {
 	_ = maxX
 	_ = maxY
 
-	out, err := Vectorize(RunInput{Img: refImg, Params: &Params{
+	out, err := Vectorize(RunInput{Img: refImg, Params: &Settings{
 		KeepColors:                 []string{"#ffffff", "#22d3ee"},
 		ClipToLargestRoundedRegion: true,
 		InsetPx:                    30,

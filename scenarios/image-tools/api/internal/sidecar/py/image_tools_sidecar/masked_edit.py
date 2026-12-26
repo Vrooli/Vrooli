@@ -38,8 +38,8 @@ SNAP = 16
 MIN_LONG_EDGE = 768
 DEFAULT_MAX_EDGE = 1024
 MAX_EDGE_CEILING = 1536
-DEFAULT_GROW_PX = 6
-DEFAULT_FEATHER_PX = 14
+DEFAULT_GROW_PX = 0
+DEFAULT_FEATHER_PX = 0
 MAX_GROW_PX = 128
 MAX_FEATHER_PX = 128
 MIN_CONTEXT_PX = 48
@@ -135,15 +135,11 @@ def composite_crop(original: Image.Image, generated: Image.Image, alpha, box) ->
     import numpy as np
 
     x0, y0, x1, y1 = box
-    out = np.asarray(original.convert("RGB")).copy()
-    region = out[y0:y1, x0:x1].astype("float32")
-    gen = np.asarray(generated.convert("RGB").resize((x1 - x0, y1 - y0), Image.Resampling.LANCZOS)).astype("float32")
-    a = alpha[..., None]
-    blended = np.clip(np.rint(gen * a + region * (1.0 - a)), 0, 255).astype("uint8")
-    keep = alpha <= 0.0
-    blended[keep] = out[y0:y1, x0:x1][keep]
-    out[y0:y1, x0:x1] = blended
-    return Image.fromarray(out, mode="RGB")
+    out = original.copy() if original.mode == "RGB" else original.convert("RGB")
+    gen = generated.convert("RGB").resize((x1 - x0, y1 - y0), Image.Resampling.LANCZOS)
+    matte = Image.fromarray(np.rint(alpha * 255).astype("uint8"))
+    out.paste(gen, (x0, y0), matte)
+    return out
 
 
 def masked_edit(
@@ -168,40 +164,55 @@ def masked_edit(
     if not 0 <= grow_px <= MAX_GROW_PX or not 0 <= feather_px <= MAX_FEATHER_PX:
         raise _common.InputError(f"grow_px and feather_px must be between 0 and {MAX_GROW_PX}")
     try:
-        image, source_raster = _common.load_oriented_image(image_path, 16_000_000, mode="RGB")
-        mask_image, mask_raster = _common.load_oriented_image(mask_path, 16_000_000, mode="L")
+        image, source_raster = _common.load_oriented_image(image_path, _common.CAMERA_PIXELS, mode="RGB")
+        mask_image, mask_raster = _common.load_oriented_image(mask_path, _common.CAMERA_PIXELS, mode="L")
     except Exception as exc:  # noqa: BLE001
         _common.fail(f"failed to open input image/mask: {exc}", code=6)
         raise
     if mask_image.size != image.size:
         raise _common.InputError("masked edit mask must match the oriented source image raster")
-    binary = np.asarray(mask_image) >= 128
-    grown = grow_mask(binary, grow_px)
-    bounds = mask_bounds(grown)
-
+    selection = mask_image.point(lambda value: 255 if value >= 128 else 0)
+    bounds = selection.getbbox()
+    if bounds is None:
+        raise _common.InputError("masked edit requires a non-empty white mask")
+    x0, y0, x1, y1 = bounds
+    margin = grow_px + feather_px
+    blend_box = (max(0, x0 - margin), max(0, y0 - margin),
+                 min(image.width, x1 + margin), min(image.height, y1 + margin))
+    # Distance transforms allocate several float planes. Only run them
+    # inside the explicit selection plus its requested blend radius.
+    if margin and (blend_box[2] - blend_box[0]) * (blend_box[3] - blend_box[1]) > 16_000_000:
+        raise _common.InputError("Use a smaller blend area, or turn off expansion and feathering.")
     if full_frame:
-        box = (0, 0, image.width, image.height)
         plan = None
-        crop = image
+        box = (0, 0, image.width, image.height)
+        crop = _common.fit_for_model(image, min(MAX_EDGE_CEILING, max_edge))
     else:
-        plan = plan_crop(image.size, bounds, context_px=context_px, max_edge=max_edge, blend_px=feather_px)
+        plan = plan_crop(image.size, blend_box, context_px=context_px, max_edge=max_edge)
         box = plan.box
-        crop = image.crop(box)
-        if crop.size != plan.infer_size:
-            crop = crop.resize(plan.infer_size, Image.Resampling.LANCZOS)
-        params = params._replace(width=plan.infer_size[0], height=plan.infer_size[1])
+        crop = image.resize(plan.infer_size, Image.Resampling.LANCZOS, box=box)
+    params = params._replace(width=crop.width, height=crop.height)
 
     generated, receipt = _diffusers.run_family_images(
         family=family, model_dir=model_dir, images=[crop], params=params, op="masked_edit", started=started,
         lora_specs=lora_specs,
     )
-    x0, y0, x1, y1 = box
-    alpha = blend_alpha(grown[y0:y1, x0:x1], feather_px)
-    result = composite_crop(image, generated, alpha, box)
-
-    changed_outside = int(np.count_nonzero(
-        (np.asarray(result) != np.asarray(image)).any(axis=2) & ~grow_mask(binary, grow_px + feather_px)
-    ))
+    from PIL import ImageChops
+    # Project just the selected region back, even for a full-frame inference.
+    bx, by, ex, ey = blend_box
+    sx, sy = generated.width / (box[2] - box[0]), generated.height / (box[3] - box[1])
+    sample = ((bx - box[0]) * sx, (by - box[1]) * sy,
+              min(generated.width, (ex - box[0]) * sx), min(generated.height, (ey - box[1]) * sy))
+    patch = generated.resize((ex - bx, ey - by), Image.Resampling.LANCZOS, box=sample)
+    matte = selection.crop(blend_box)
+    if margin:
+        grown = grow_mask(np.asarray(matte) >= 128, grow_px)
+        matte = Image.fromarray(np.rint(blend_alpha(grown, feather_px) * 255).astype("uint8"))
+    result = image.copy()
+    result.paste(patch, (bx, by), matte)
+    delta = ImageChops.difference(result.crop(blend_box), image.crop(blend_box))
+    delta.paste(0, (0, 0, delta.width, delta.height), matte.point(lambda p: 255 if p else 0))
+    changed_outside = sum(1 for pixel in delta.getdata() if pixel != (0, 0, 0)) if delta.getbbox() else 0
     receipt.update(dict(provenance or {}))
     receipt.update({
         "schema": "vrooli.image-tools.masked-edit/v1",
@@ -213,13 +224,13 @@ def masked_edit(
         "crop_box_xyxy": list(box),
         "crop_plan": None if plan is None else {"context_px": plan.context_px, "scale": round(plan.scale, 4), "inference_size": list(plan.infer_size)},
         "full_frame": full_frame,
-        "mask_area_fraction": round(float(binary.mean()), 6),
+        "mask_area_fraction": round(selection.histogram()[255] / (image.width * image.height), 6),
         "changed_pixels_outside_blend_zone": changed_outside,
         "elapsed_ms": round((time.perf_counter() - started) * 1000, 3),
     })
     try:
         info = PngInfo()
-        info.add_text("vrooli_masked_edit_provenance", json.dumps(receipt, sort_keys=True, separators=(",", ":")))
+        info.add_text("vrooli_masked_edit_provenance", _diffusers.public_receipt(receipt))
         result.save(out_path, format="PNG", pnginfo=info)
     except Exception as exc:  # noqa: BLE001
         _common.fail(f"failed to write output {out_path!r}: {exc}", code=7)
@@ -273,7 +284,6 @@ def main() -> None:
         "model_id": args.model_id,
         "source_sha256": _sha256(args.image),
         "mask_sha256": _sha256(args.mask),
-        "prompt": args.prompt,
     }
     try:
         masked_edit(

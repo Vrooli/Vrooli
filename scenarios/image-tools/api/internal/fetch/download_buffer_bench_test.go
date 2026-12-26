@@ -18,7 +18,7 @@ func BenchmarkDownloadObservation(b *testing.B) {
 		size int
 	}{{"32KiB", 32 << 10}, {"1MiB", 1 << 20}} {
 		b.Run(cfg.name, func(b *testing.B) {
-			file, err := os.OpenFile(filepath.Join(b.TempDir(), "download"), os.O_CREATE|os.O_RDWR, 0600)
+			file, err := os.OpenFile(filepath.Join(b.TempDir(), "download"), os.O_CREATE|os.O_RDWR, 0o600)
 			if err != nil {
 				b.Fatal(err)
 			}
@@ -30,7 +30,7 @@ func BenchmarkDownloadObservation(b *testing.B) {
 				if _, err := file.Seek(0, io.SeekStart); err != nil {
 					b.Fatal(err)
 				}
-				r := &progressReader{r: bytes.NewReader(data), observe: func(int64, int64) error { return nil }}
+				r := &progressReader{r: bytes.NewReader(data), total: int64(len(data)), observe: func(int64, int64) error { return nil }}
 				if _, err := io.CopyBuffer(io.MultiWriter(file, sha256.New()), r, buffer); err != nil {
 					b.Fatal(err)
 				}

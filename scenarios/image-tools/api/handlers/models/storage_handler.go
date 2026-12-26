@@ -109,7 +109,7 @@ func storageReportToProto(r modelstorage.Report, cfg modelstorage.Config) *model
 			MaxIdleSeconds:            int64(p.MaxIdle / time.Second),
 			RecentInstallGraceSeconds: int64(p.RecentInstall / time.Second),
 			AutoAcquire:               cfg.AutoAcquire,
-			AutoOffload:               cfg.AutoOffload,
+			AutoOffload:               false,
 			IntervalSeconds:           int64(cfg.Interval / time.Second),
 			StagingGraceSeconds:       r.Staging.GraceSeconds,
 		},

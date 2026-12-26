@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"image-tools/internal/access"
 )
 
 // Prefix namespaces every quarantined blob. The ordinary blob route rejects it.
@@ -100,6 +101,9 @@ func (s *Store) Quarantine(ctx context.Context, item Item, data []byte) (string,
 	if strings.TrimSpace(item.JobID) == "" {
 		return "", errors.New("quarantine: job id is required")
 	}
+	if item.ReasonCode != "adult-off" && item.ReasonCode != "adult-app" {
+		return "", errors.New("only an adult-policy hold can be quarantined")
+	}
 	key := quarantineKey(item.JobID, item.MIME)
 	mime := strings.TrimSpace(item.MIME)
 	if mime == "" {
@@ -109,12 +113,12 @@ func (s *Store) Quarantine(ctx context.Context, item Item, data []byte) (string,
 		return "", fmt.Errorf("quarantine: store %q: %w", key, err)
 	}
 	now := s.now().UTC()
-	expires := now.Add(s.retention)
+	expires := now.Add(min(s.retention, 24*time.Hour))
 	if _, err := s.db.ExecContext(ctx, `
-INSERT INTO safety_quarantine (storage_key, job_id, original_ref, reason_code, safety_review,
+INSERT INTO safety_quarantine (owner_key, storage_key, job_id, original_ref, reason_code, safety_review,
   score, evidence, finding, mime, created_at, expires_at)
-VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
-		key, strings.TrimSpace(item.JobID), strings.TrimSpace(item.OriginalRef), item.ReasonCode,
+VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+		access.Owner(ctx), key, strings.TrimSpace(item.JobID), strings.TrimSpace(item.OriginalRef), item.ReasonCode,
 		item.SafetyReview, item.Score, item.Evidence, item.Finding, mime,
 		now.Format(time.RFC3339Nano), expires.Format(time.RFC3339Nano)); err != nil {
 		_ = s.blobs.Delete(ctx, key)
@@ -192,13 +196,13 @@ func (s *Store) List(ctx context.Context, limit, offset int) ([]Item, int, error
 	now := s.now().UTC().Format(time.RFC3339Nano)
 	var total int
 	if err := s.db.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM safety_quarantine WHERE expires_at > ?`, now).Scan(&total); err != nil {
+		`SELECT COUNT(*) FROM safety_quarantine WHERE owner_key = ? AND reason_code IN ('adult-off','adult-app') AND expires_at > ?`, access.Owner(ctx), now).Scan(&total); err != nil {
 		return nil, 0, fmt.Errorf("quarantine: count: %w", err)
 	}
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT `+itemColumns+` FROM safety_quarantine
-		 WHERE expires_at > ?
-		 ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`, now, limit, offset)
+		 WHERE owner_key = ? AND reason_code IN ('adult-off','adult-app') AND expires_at > ?
+		 ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`, access.Owner(ctx), now, limit, offset)
 	if err != nil {
 		return nil, 0, fmt.Errorf("quarantine: list: %w", err)
 	}
@@ -220,7 +224,7 @@ func (s *Store) Get(ctx context.Context, id int64) (Item, bool, error) {
 		return Item{}, false, nil
 	}
 	item, err := scanItem(s.db.QueryRowContext(ctx,
-		`SELECT `+itemColumns+` FROM safety_quarantine WHERE id = ?`, id).Scan)
+		`SELECT `+itemColumns+` FROM safety_quarantine WHERE owner_key = ? AND reason_code IN ('adult-off','adult-app') AND id = ?`, access.Owner(ctx), id).Scan)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Item{}, false, nil
 	}
@@ -259,20 +263,21 @@ func (s *Store) PurgeExpired(ctx context.Context, limit int) (int, error) {
 		limit = 200
 	}
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT id, storage_key FROM safety_quarantine
-		 WHERE expires_at <= ? ORDER BY expires_at LIMIT ?`,
+		`SELECT id, storage_key, owner_key FROM safety_quarantine
+		 WHERE expires_at <= ? OR reason_code NOT IN ('adult-off','adult-app') ORDER BY expires_at LIMIT ?`,
 		s.now().UTC().Format(time.RFC3339Nano), limit)
 	if err != nil {
 		return 0, fmt.Errorf("quarantine: list expired: %w", err)
 	}
 	type expired struct {
-		id  int64
-		key string
+		id    int64
+		key   string
+		owner string
 	}
 	var pending []expired
 	for rows.Next() {
 		var row expired
-		if err := rows.Scan(&row.id, &row.key); err != nil {
+		if err := rows.Scan(&row.id, &row.key, &row.owner); err != nil {
 			rows.Close()
 			return 0, fmt.Errorf("quarantine: scan expired: %w", err)
 		}
@@ -287,7 +292,7 @@ func (s *Store) PurgeExpired(ctx context.Context, limit int) (int, error) {
 	var errs []error
 	removed := 0
 	for _, row := range pending {
-		if err := s.blobs.Delete(ctx, row.key); err != nil {
+		if err := s.blobs.Delete(access.WithOwner(ctx, row.owner), row.key); err != nil {
 			errs = append(errs, fmt.Errorf("quarantine: purge %q: %w", row.key, err))
 			continue
 		}

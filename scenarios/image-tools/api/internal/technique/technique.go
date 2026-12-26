@@ -25,6 +25,7 @@ import (
 	"image-tools/internal/adapters"
 	"image-tools/internal/backends"
 	"image-tools/internal/models"
+	"image-tools/internal/opid"
 	"image-tools/internal/opparams"
 )
 
@@ -332,7 +333,7 @@ func StableDiffusionCpp(req backends.Request, modelDir string) ([]string, error)
 			args = append(args, "-t", strconv.Itoa(req.CPUThreads))
 		}
 	}
-	if profile := req.Model.Runtime.ImageGPU; profile != nil && req.GPU && req.Operation == "text_to_image" {
+	if profile := req.Model.Runtime.ImageGPU; profile != nil && req.GPU && req.Operation == opid.TextToImage {
 		if err := req.Model.ValidateNativeImageGPU(); err != nil {
 			return nil, err
 		}
@@ -348,7 +349,7 @@ func StableDiffusionCpp(req backends.Request, modelDir string) ([]string, error)
 	}
 	cfg := StrParam(req, "cfg_scale")
 	defaultSteps := 20
-	if sampling := req.Model.Runtime.ImageSampling; sampling != nil && req.Operation == "text_to_image" {
+	if sampling := req.Model.Runtime.ImageSampling; sampling != nil && req.Operation == opid.TextToImage {
 		if err := req.Model.ValidateNativeImageSampling(); err != nil {
 			return nil, err
 		}
@@ -366,7 +367,7 @@ func StableDiffusionCpp(req backends.Request, modelDir string) ([]string, error)
 	if seed := StrParam(req, "seed"); seed != "" {
 		args = append(args, "-s", seed)
 	}
-	if req.Operation == "image_to_image" {
+	if req.Operation == opid.ImageToImage {
 		in, err := Input0(req)
 		if err != nil {
 			return nil, err
@@ -685,7 +686,7 @@ func diffusersPipelineArgs(req backends.Request, op string) ([]string, error) {
 // (--architecture <arch> | --family <fam>) --prompt <p> --out <out> [--width n]
 // [--height n] [--steps n] [--guidance x] [--negative-prompt p] [--seed s].
 func DiffusersText2Image(req backends.Request, modelDir string) ([]string, error) {
-	pipeline, err := diffusersPipelineArgs(req, "text_to_image")
+	pipeline, err := diffusersPipelineArgs(req, opid.TextToImage)
 	if err != nil {
 		return nil, err
 	}
@@ -738,7 +739,7 @@ func DiffusersImg2Img(req backends.Request, modelDir string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	pipeline, err := diffusersPipelineArgs(req, "image_to_image")
+	pipeline, err := diffusersPipelineArgs(req, opid.ImageToImage)
 	if err != nil {
 		return nil, err
 	}
@@ -807,7 +808,7 @@ func Iopaint(req backends.Request, modelDir string) ([]string, error) {
 // costs about 27 s on the leased GPU against 5 s. realesr-animevideov3 stays for
 // the variable scales (2x, 3x) that x4plus cannot do, and for denoise.
 func realesrganModel(operation string, scale int) string {
-	if operation == "upscale" && scale == 4 {
+	if operation == opid.Upscale && scale == 4 {
 		return "realesrgan-x4plus"
 	}
 	return "realesr-animevideov3"
@@ -855,7 +856,7 @@ func Rembg(req backends.Request, _ string) ([]string, error) {
 		return nil, err
 	}
 	args := []string{"i", "-m", req.Model.ID}
-	if req.Operation == "background_replace" {
+	if req.Operation == opid.BackgroundReplace {
 		color := strings.TrimSpace(StrParam(req, "background_color"))
 		if color == "" {
 			return nil, fmt.Errorf("rembg background_replace requires background_color")
@@ -930,51 +931,51 @@ func OnnxSidecar(req backends.Request, modelDir string) ([]string, error) {
 	model := OnnxModelPath(req, modelDir)
 	var module string
 	switch req.Operation {
-	case "background_removal":
+	case opid.BackgroundRemoval:
 		module = "image_tools_sidecar.bg_removal"
-	case "object_removal":
+	case opid.ObjectRemoval:
 		module = "image_tools_sidecar.lama"
-	case "denoise":
+	case opid.Denoise:
 		module = "image_tools_sidecar.denoise"
-	case "deblur":
+	case opid.Deblur:
 		module = "image_tools_sidecar.deblur"
-	case "colorize":
+	case opid.Colorize:
 		module = "image_tools_sidecar.colorize"
-	case "depth_map":
+	case opid.DepthMap:
 		module = "image_tools_sidecar.depth"
-	case "face_restore":
+	case opid.FaceRestore:
 		// The model dir carries the restorer and its YuNet face detector; the
 		// sidecar tells them apart by ONNX signature.
 		module = "image_tools_sidecar.face_restore"
 		model = modelDir
-	case "scene_geometry":
+	case opid.SceneGeometry:
 		module = "image_tools_sidecar.geometry"
-	case "object_detection":
+	case opid.ObjectDetection:
 		module = "image_tools_sidecar.detect"
-	case "segment":
+	case opid.Segment:
 		module = "image_tools_sidecar.segment"
 		model = modelDir
-	case "tagging":
+	case opid.Tagging:
 		module = "image_tools_sidecar.tagging"
-	case "nsfw_classify":
+	case opid.NsfwClassify:
 		module = "image_tools_sidecar.nsfw"
-	case "ocr":
+	case opid.Ocr:
 		// The model dir carries the detector, a recogniser and dictionary per
 		// script group; the sidecar picks the group.
 		module = "image_tools_sidecar.ocr"
 		model = modelDir
-	case "age_estimate":
+	case opid.AgeEstimate:
 		module = "image_tools_sidecar.age_estimate"
 		model = modelDir
-	case "embedding":
+	case opid.Embedding:
 		module = "image_tools_sidecar.embedding"
-	case "face_swap":
+	case opid.FaceSwap:
 		// The model dir carries the swapper, the ArcFace embedder, the YuNet
 		// detector and the XSeg occluder; the sidecar tells them apart by ONNX
 		// signature.
 		module = "image_tools_sidecar.face_swap"
 		model = modelDir
-	case "pose_extract":
+	case opid.PoseExtract:
 		// The model dir carries the person detector and the pose estimator; the
 		// sidecar tells them apart by input shape.
 		module = "image_tools_sidecar.pose_extract"
@@ -989,7 +990,7 @@ func OnnxSidecar(req backends.Request, modelDir string) ([]string, error) {
 		"--out", req.Output.LocalPath,
 		"--device", map[bool]string{true: "cuda", false: "cpu"}[req.GPU],
 	}
-	if req.Operation == "object_removal" {
+	if req.Operation == opid.ObjectRemoval {
 		mask, err := MaskPath(req)
 		if err != nil {
 			return nil, err
@@ -1007,7 +1008,7 @@ func OnnxSidecar(req backends.Request, modelDir string) ([]string, error) {
 			args = append(args, "--params", string(raw))
 		}
 	}
-	if req.Operation == "face_restore" {
+	if req.Operation == opid.FaceRestore {
 		restore, err := opparams.DecodeFaceRestoreParams(req.Params)
 		if err != nil {
 			return nil, err
@@ -1019,7 +1020,7 @@ func OnnxSidecar(req backends.Request, modelDir string) ([]string, error) {
 			args = append(args, "--score-threshold", strconv.FormatFloat(*restore.ScoreThreshold, 'g', -1, 64))
 		}
 	}
-	if req.Operation == "face_swap" {
+	if req.Operation == opid.FaceSwap {
 		reference, err := ReferencePath(req)
 		if err != nil {
 			return nil, err
@@ -1034,7 +1035,7 @@ func OnnxSidecar(req backends.Request, modelDir string) ([]string, error) {
 		}
 		args = append(args, "--reference", reference, "--params", string(raw))
 	}
-	if req.Operation == "pose_extract" {
+	if req.Operation == opid.PoseExtract {
 		pose, err := opparams.DecodePoseExtractParams(req.Params)
 		if err != nil {
 			return nil, err
@@ -1045,7 +1046,7 @@ func OnnxSidecar(req backends.Request, modelDir string) ([]string, error) {
 		}
 		args = append(args, "--params", string(raw))
 	}
-	if req.Operation == "segment" {
+	if req.Operation == opid.Segment {
 		seg, err := opparams.DecodeSegmentParams(req.Params)
 		if err != nil {
 			return nil, err
@@ -1058,7 +1059,7 @@ func OnnxSidecar(req backends.Request, modelDir string) ([]string, error) {
 			args = append(args, "--prompts", string(raw))
 		}
 	}
-	if req.Operation == "scene_geometry" {
+	if req.Operation == opid.SceneGeometry {
 		args = append(args, "--model-id", req.Model.ID)
 		geom, err := opparams.DecodeSceneGeometryParams(req.Params)
 		if err != nil {
@@ -1086,9 +1087,9 @@ func PythonSidecar(req backends.Request, modelDir string) ([]string, error) {
 	}
 	var module string
 	switch req.Operation {
-	case "colorize":
+	case opid.Colorize:
 		module = "image_tools_sidecar.colorize"
-	case "old_photo_restore":
+	case opid.OldPhotoRestore:
 		module = "image_tools_sidecar.restore"
 	default:
 		return nil, fmt.Errorf("python-sidecar: unsupported operation %q", req.Operation)

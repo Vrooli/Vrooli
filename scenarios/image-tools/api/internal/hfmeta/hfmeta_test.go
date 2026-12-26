@@ -2,9 +2,12 @@ package hfmeta
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"image-tools/internal/access"
 )
 
 func TestDetectLayout(t *testing.T) {
@@ -76,6 +79,12 @@ func TestHFClientInspectsLocalDir(t *testing.T) {
 	root := t.TempDir()
 	mustWrite(t, filepath.Join(root, "model_index.json"), `{"_class_name":"StableDiffusionPipeline"}`)
 	mustWrite(t, filepath.Join(root, "unet", "diffusion_pytorch_model.safetensors"), "shard")
+	remote := access.WithOwner(t.Context(), "other")
+	for _, path := range []string{root, filepath.Join(root, "missing")} {
+		if _, err := (&HFClient{}).Inspect(remote, path); !errors.Is(err, access.ErrPermissionDenied) {
+			t.Fatalf("shared profile inspected a host path: %v", err)
+		}
+	}
 	m, err := (&HFClient{}).Inspect(context.Background(), root)
 	if err != nil {
 		t.Fatalf("inspect local: %v", err)

@@ -8,18 +8,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"image"
+	"image-tools/internal/opparams"
 	"image/png"
 	"io"
 )
 
 // ParallaxSequence is a lossless nearby-view animation of an explicitly
 // prepared scene. Frame count/raster work/archive size are bounded separately.
-type ParallaxSequence struct {
-	Start  LayeredCamera `json:"start"`
-	End    LayeredCamera `json:"end"`
-	Frames uint32        `json:"frames"`
-	FPS    uint32        `json:"fps"`
-}
+type ParallaxSequence = opparams.ParallaxSequence
 
 type boundedArchive struct{ bytes.Buffer }
 
@@ -130,7 +126,7 @@ func parallaxSequence(in RunInput) (RunResult, error) {
 // prepareParallax owns the request invariants shared by queue-time validation
 // and execution. The caller uses its independent contract to avoid accepting a
 // job that execution would immediately reject.
-func prepareParallax(p *Params) ([]PlateSpec, []image.Image, int, int, error) {
+func prepareParallax(p *Settings) ([]PlateSpec, []image.Image, int, int, error) {
 	if p == nil || p.Parallax == nil || p.Parallax.Frames < 2 || p.Parallax.Frames > 180 || (p.Parallax.FPS != 24 && p.Parallax.FPS != 30) {
 		return nil, nil, 0, 0, fmt.Errorf("ops: parallax requires 2..180 frames and 24 or 30 fps")
 	}
@@ -164,7 +160,7 @@ func prepareParallax(p *Params) ([]PlateSpec, []image.Image, int, int, error) {
 
 // ValidateParallaxRequest checks preparation and bounded path endpoints before
 // the owner queues work. Execution repeats these same checks before rendering.
-func ValidateParallaxRequest(p *Params) error {
+func ValidateParallaxRequest(p *Settings) error {
 	if p == nil || p.Parallax == nil {
 		return fmt.Errorf("ops: prepared parallax parameters are required")
 	}

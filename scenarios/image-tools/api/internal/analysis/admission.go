@@ -98,6 +98,9 @@ func (s *Service) Admit(ctx context.Context, job jobs.Job) (jobs.Admission, erro
 					needsAcquire = !ready
 				}
 				if needsAcquire {
+					if ctx.Value(installedOnly{}) != nil {
+						return admission, fmt.Errorf("%w: model %q requires setup", ErrBackendUnavailable, modelID)
+					}
 					if err := s.acquireModel(ctx, modelID, job.ID, jobs.AdmissionProgress(ctx)); err != nil {
 						if errors.Is(err, jobs.ErrCapacityBusy) {
 							return admission, err
@@ -197,4 +200,12 @@ func (s *Service) execution(ctx context.Context, op string) (context.Context, fu
 		case <-timer.C:
 		}
 	}
+}
+
+// InstalledOnly keeps background observations inside the local inventory.
+// Only explicit foreground operations may initiate acquisition or setup.
+type installedOnly struct{}
+
+func InstalledOnly(ctx context.Context) context.Context {
+	return context.WithValue(ctx, installedOnly{}, true)
 }

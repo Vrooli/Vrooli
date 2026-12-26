@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"image-tools/internal/access"
 	internaljobs "image-tools/internal/jobs"
 	"image-tools/internal/module"
 	"image-tools/internal/storage"
@@ -32,8 +33,8 @@ type jobSource interface {
 	ListRetentionCandidates(context.Context, time.Time, int) ([]internaljobs.Job, error)
 }
 
-type recentJobSource interface {
-	List(context.Context, int) ([]internaljobs.Job, error)
+type activeJobSource interface {
+	ListActive(context.Context) ([]internaljobs.Job, error)
 }
 
 type Deps struct {
@@ -69,6 +70,7 @@ type ownerItem struct {
 	Bytes      int64  `json:"bytes"`
 	AgeSeconds int64  `json:"age_seconds"`
 	Protected  bool   `json:"protected"`
+	owner      string
 }
 
 type ownerPreviewResponse struct {
@@ -127,9 +129,14 @@ func (h *ownerCleanup) candidates(ctx context.Context, age time.Duration, keep i
 	if err != nil {
 		return nil, err
 	}
+	if index, ok := h.jobs.(usageIndex); ok {
+		if err := index.OutputUsage(ctx, jobs); err != nil {
+			return nil, err
+		}
+	}
 	referenced := make(map[string]struct{})
-	if source, ok := h.jobs.(recentJobSource); ok {
-		all, listErr := source.List(ctx, 1000)
+	if source, ok := h.jobs.(activeJobSource); ok {
+		all, listErr := source.ListActive(ctx)
 		if listErr != nil {
 			return nil, listErr
 		}
@@ -138,8 +145,8 @@ func (h *ownerCleanup) candidates(ctx context.Context, age time.Duration, keep i
 				continue
 			}
 			for _, candidate := range jobs {
-				if other.ID != candidate.ID && bytes.Contains(other.Payload, []byte(candidate.ResultRef)) {
-					referenced[candidate.ResultRef] = struct{}{}
+				if other.Owner == candidate.Owner && other.ID != candidate.ID && bytes.Contains(other.Payload, []byte(candidate.ResultRef)) {
+					referenced[storage.ScopedKey(candidate.Owner, candidate.ResultRef)] = struct{}{}
 				}
 			}
 		}
@@ -154,13 +161,13 @@ func (h *ownerCleanup) candidates(ctx context.Context, age time.Duration, keep i
 	items := make([]ownerItem, 0, len(jobs))
 	var total int64
 	for _, job := range jobs {
-		if jobPinned(job) {
+		if jobPinned(job) || !finishedAtOrCreated(job).Before(h.now().Add(-age)) {
 			continue
 		}
-		if _, ok := referenced[job.ResultRef]; ok {
+		if _, ok := referenced[storage.ScopedKey(job.Owner, job.ResultRef)]; ok {
 			continue
 		}
-		path, pathErr := h.store.PathForKeyContext(ctx, job.ResultRef)
+		path, pathErr := h.store.PathForKeyContext(access.WithOwner(ctx, job.Owner), job.ResultRef)
 		if pathErr != nil || !strings.HasPrefix(job.ResultRef, "out/") {
 			continue
 		}
@@ -173,7 +180,7 @@ func (h *ownerCleanup) candidates(ctx context.Context, age time.Duration, keep i
 			break
 		}
 		total += bytes
-		items = append(items, ownerItem{ID: job.ID, Path: job.ResultRef, Bytes: bytes, AgeSeconds: nonNegativeAge(h.now().Sub(finishedAtOrCreated(job)))})
+		items = append(items, ownerItem{ID: job.ID, Path: job.ResultRef, owner: job.Owner, Bytes: bytes, AgeSeconds: nonNegativeAge(h.now().Sub(finishedAtOrCreated(job)))})
 	}
 	return items, nil
 }
@@ -233,8 +240,8 @@ func (h *ownerCleanup) apply(w http.ResponseWriter, r *http.Request) {
 	}
 	h.applyMu.Lock()
 	defer h.applyMu.Unlock()
-	deleteMu.Lock()
-	defer deleteMu.Unlock()
+	internaljobs.OutputClaims.Lock()
+	defer internaljobs.OutputClaims.Unlock()
 	h.mu.Lock()
 	if prior, ok := h.done[req.IdempotencyKey]; ok {
 		prior.AlreadyDone = true
@@ -264,7 +271,7 @@ func (h *ownerCleanup) apply(w http.ResponseWriter, r *http.Request) {
 			result.Warnings = append(result.Warnings, "stale, changed, or protected output: "+reviewed.ID)
 			continue
 		}
-		if err := h.store.Delete(r.Context(), item.Path); err != nil {
+		if err := h.store.Delete(access.WithOwner(r.Context(), item.owner), item.Path); err != nil {
 			result.SkippedItemIDs = append(result.SkippedItemIDs, reviewed.ID)
 			result.Warnings = append(result.Warnings, "delete failed for "+reviewed.ID+": "+err.Error())
 			continue

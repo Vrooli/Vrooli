@@ -1,6 +1,8 @@
 package models
 
 import (
+	"image-tools/internal/opid"
+
 	"sort"
 	"strings"
 )
@@ -46,42 +48,42 @@ var diffusersFamilies = map[string]DiffusersFamily{
 		Name:          "wan-vace",
 		PipelineClass: "WanVACEPipeline",
 		Ready:         true,
-		Operations:    []string{"video_appearance_transfer", "video_continue", "image_to_video"},
+		Operations:    []string{opid.VideoAppearanceTransfer, opid.VideoContinue, opid.ImageToVideo},
 		MinRuntime:    "diffusers>=0.38.0",
 	},
 	"instruct-pix2pix": {
 		Name:          "instruct-pix2pix",
 		PipelineClass: "StableDiffusionInstructPix2PixPipeline",
 		Ready:         true,
-		Operations:    []string{"edit_instruct"},
+		Operations:    []string{opid.EditInstruct},
 		MinRuntime:    "diffusers>=0.21.0",
 	},
 	"qwen-image-edit-plus": {
 		Name:          "qwen-image-edit-plus",
 		PipelineClass: "QwenImageEditPlusPipeline",
 		Ready:         true,
-		Operations:    []string{"edit_instruct"},
+		Operations:    []string{opid.EditInstruct},
 		MinRuntime:    "diffusers>=0.36.0",
 	},
 	"flux-2-klein": {
 		Name:          "flux-2-klein",
 		PipelineClass: "Flux2KleinPipeline",
 		Ready:         true,
-		Operations:    []string{"edit_instruct", "image_to_image", "text_to_image"},
+		Operations:    []string{opid.EditInstruct, opid.ImageToImage, opid.TextToImage},
 		MinRuntime:    "diffusers>=0.37.0",
 	},
 	"flux-1-kontext": {
 		Name:          "flux-1-kontext",
 		PipelineClass: "FluxKontextPipeline",
 		Ready:         true,
-		Operations:    []string{"edit_instruct"},
+		Operations:    []string{opid.EditInstruct},
 		MinRuntime:    "diffusers>=0.34.0",
 	},
 	"longcat-image-edit": {
 		Name:          "longcat-image-edit",
 		PipelineClass: "LongCatImageEditPipeline",
 		Ready:         false,
-		Operations:    []string{"edit_instruct"},
+		Operations:    []string{opid.EditInstruct},
 		MinRuntime:    "diffusers (LongCatImageEditPipeline; recent/custom build)",
 		Pending:       "diffusers LongCatImageEditPipeline needs a recent/custom diffusers; pin the version + prove an attended run before enabling.",
 	},

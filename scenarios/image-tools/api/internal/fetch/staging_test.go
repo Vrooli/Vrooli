@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/require"
 )
 
 func repoSource(revision string) Source {
@@ -17,33 +19,20 @@ func TestStageDirIsDeterministicPerDestinationAndSource(t *testing.T) {
 	root := "/data"
 	dest := filepath.Join(root, "models", "flux")
 	a, b := StageDir(root, dest, repoSource("rev-1")), StageDir(root, dest, repoSource("rev-1"))
-	if a != b {
-		t.Fatalf("same identity gave %s and %s", a, b)
+	require.Equal(t, a, b)
+	require.NotEqual(t, a, StageDir(root, dest, repoSource("rev-2")))
+	require.NotEqual(t, a, StageDir(root, filepath.Join(root, "models", "other"), repoSource("rev-1")))
+	require.Equal(t, filepath.Join(root, "staging", "models"), filepath.Dir(a))
+	adapter := StageDir(root, filepath.Join(root, "adapters", "flux"), repoSource("rev-1"))
+	require.Equal(t, filepath.Join(root, "staging", "adapters"), filepath.Dir(adapter))
+	for _, path := range []string{a, a + PreviousSuffix} {
+		got, ok := StageDestination(path)
+		require.True(t, ok, path)
+		require.Equal(t, dest, got)
 	}
-	if StageDir(root, dest, repoSource("rev-2")) == a {
-		t.Fatal("a different revision must not share a staging directory")
-	}
-	if StageDir(root, filepath.Join(root, "models", "other"), repoSource("rev-1")) == a {
-		t.Fatal("a different destination must not share a staging directory")
-	}
-	if want := filepath.Join(root, "staging", "models"); filepath.Dir(a) != want {
-		t.Fatalf("stage %s is not under %s: staging must sit outside the declared-durable models directory", a, want)
-	}
-	if adapter := StageDir(root, filepath.Join(root, "adapters", "flux"), repoSource("rev-1")); filepath.Dir(adapter) != filepath.Join(root, "staging", "adapters") {
-		t.Fatalf("adapter stage %s", adapter)
-	}
-	got, ok := StageDestination(a)
-	if !ok || got != dest {
-		t.Fatalf("StageDestination(%s) = %q, %v", a, got, ok)
-	}
-	if got, ok := StageDestination(a + PreviousSuffix); !ok || got != dest {
-		t.Fatalf("previous form maps to %q, %v", got, ok)
-	}
-	if _, ok := StageDestination("/data/models/.acquiring-858204562"); ok {
-		t.Fatal("legacy random names have no known destination")
-	}
-	if _, ok := StageDestination("/data/models/.acquiring-flux-0123456789ab"); ok {
-		t.Fatal("a name beside the weights is not in the staging directory")
+	for _, path := range []string{"/data/models/.acquiring-858204562", "/data/models/.acquiring-flux-0123456789ab"} {
+		_, ok := StageDestination(path)
+		require.False(t, ok, path)
 	}
 }
 
@@ -178,4 +167,52 @@ func TestCrashLeftoverPreviousIsRecoveredOrDiscarded(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dest, "old.bin")); err != nil {
 		t.Fatalf("destination touched: %v", err)
 	}
+}
+
+func TestStageRecoveryFailureReleasesOwnership(t *testing.T) {
+	root := t.TempDir()
+	dest := filepath.Join(root, "models", "m")
+	stage := StageDir(root, dest, Source{})
+	t.Cleanup(func() { ReleaseStage(stage) })
+	require.NoError(t, os.MkdirAll(stage+PreviousSuffix, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Dir(dest), nil, 0o600))
+	_, _, err := claimStage(t.Context(), root, dest, Source{})
+	require.Error(t, err)
+	require.False(t, StageHeld(stage))
+	require.True(t, IsPreviousName(stage+PreviousSuffix))
+}
+
+func TestPublishRestoresPreviousTreeIfRenameFails(t *testing.T) {
+	root := t.TempDir()
+	dest := filepath.Join(root, "model")
+	require.NoError(t, os.Mkdir(dest, 0o700))
+	writeTree(t, dest)
+	original, _, err := TreeManifestHash(dest)
+	require.NoError(t, err)
+	stage := filepath.Join(root, "absent")
+	var receipt Acquisition
+	require.Error(t, (Acquirer{}).publish(stage, dest, &receipt))
+	require.Empty(t, receipt.Path)
+	restored, _, err := TreeManifestHash(dest)
+	require.NoError(t, err)
+	require.Equal(t, original, restored)
+	require.NoDirExists(t, stage+PreviousSuffix)
+}
+
+func TestCapacityChecksPrecedeStageOwnership(t *testing.T) {
+	root := t.TempDir()
+	dest := filepath.Join(root, "model")
+	s := Source{Assets: []Asset{{URL: "https://models.example/model"}}}
+	require.True(t, s.HasFetchStrategy())
+	avail, err := DefaultDiskAvail(root)
+	require.NoError(t, err)
+	require.GreaterOrEqual(t, avail, int64(0))
+	failure := errors.New("space unknown")
+	a := Acquirer{Root: root, DiskAvail: func(string) (int64, error) { return 0, failure }}
+	_, err = a.Acquire(t.Context(), s, dest, "", 1, nil)
+	require.ErrorIs(t, err, failure)
+	a.DiskAvail = func(string) (int64, error) { return RequiredBytes(1) - 1, nil }
+	_, err = a.Acquire(t.Context(), s, dest, "", 1, nil)
+	require.ErrorIs(t, err, ErrInsufficientDisk)
+	require.NoDirExists(t, StageDir(root, dest, s))
 }

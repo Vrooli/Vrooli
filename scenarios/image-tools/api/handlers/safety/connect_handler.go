@@ -85,10 +85,10 @@ func policyToProto(p internalsafety.Policy, summary string) *safetyv1.SafetyPoli
 
 	out := &safetyv1.SafetyPolicy{
 		Tier:              tierToProto(p.Tier),
-		RequireConsent:    p.RequireConsent,
-		ConsentNonLocal:   p.ConsentNonLocal,
+		RequireConsent:    p.Tier == internalsafety.TierPublic,
+		ConsentNonLocal:   true,
 		ForceNsfwScan:     p.ForceNSFWScan,
-		RequireProvenance: p.RequireProvenance,
+		RequireProvenance: true,
 		RateLimitPerMin:   int32(p.RateLimitPerMin),
 		Summary:           summary,
 	}

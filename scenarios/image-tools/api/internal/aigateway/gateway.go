@@ -9,6 +9,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"image"
+	"image-tools/internal/capability"
+	"image-tools/internal/opid"
 	_ "image/jpeg"
 	_ "image/png"
 	"io"
@@ -304,7 +306,12 @@ func NewProvider(media MediaGateway, vision VisionGateway) backends.Provider {
 
 func (p *aiGatewayProvider) Name() string { return models.BackendOpenRouter }
 func (p *aiGatewayProvider) Operations() []string {
-	ops := []string{"text_to_image", "image_to_image", "edit_instruct", "face_swap", "colorize"}
+	var ops []string
+	for _, m := range capability.ByEngine(capability.EngineAI) {
+		if m.Cloud != "" {
+			ops = append(ops, m.ID)
+		}
+	}
 	if p != nil && p.vision != nil {
 		ops = append(ops, models.VisionOperations...)
 	}
@@ -342,10 +349,10 @@ func roleForRequest(req backends.Request) string {
 	if role := strings.TrimSpace(req.Params["openrouter_role"]); role != "" {
 		return role
 	}
-	if req.Operation == "text_to_image" {
+	if req.Operation == opid.TextToImage {
 		return "image.generate.default"
 	}
-	if req.Operation == "face_swap" || req.Operation == "colorize" {
+	if req.Operation == opid.FaceSwap || req.Operation == opid.Colorize {
 		// Both keep the subject recognisable: a swap changes who is shown, a
 		// colourisation must not change anything but colour.
 		return "image.edit.identity"
@@ -363,9 +370,9 @@ func (p *aiGatewayProvider) Execute(ctx context.Context, req backends.Request) (
 	prompt := strings.TrimSpace(req.Params["prompt"])
 	switch {
 	case prompt != "":
-	case req.Operation == "face_swap":
+	case req.Operation == opid.FaceSwap:
 		prompt = FaceSwapInstruction
-	case req.Operation == "colorize":
+	case req.Operation == opid.Colorize:
 		prompt = technique.ColorizeInstruction
 	}
 	if prompt == "" {
@@ -375,13 +382,13 @@ func (p *aiGatewayProvider) Execute(ctx context.Context, req backends.Request) (
 		return backends.Result{}, fmt.Errorf("ai: AI Gateway media client is not configured")
 	}
 	var inputFiles []string
-	if req.Operation != "text_to_image" {
+	if req.Operation != opid.TextToImage {
 		source, err := technique.Input0(req)
 		if err != nil {
 			return backends.Result{}, fmt.Errorf("ai: AI Gateway source image: %w", err)
 		}
 		inputFiles = append(inputFiles, source)
-		if req.Operation == "face_swap" {
+		if req.Operation == opid.FaceSwap {
 			reference, err := technique.ReferencePath(req)
 			if err != nil {
 				return backends.Result{}, fmt.Errorf("ai: AI Gateway face reference: %w", err)
@@ -410,7 +417,7 @@ func (p *aiGatewayProvider) Execute(ctx context.Context, req backends.Request) (
 		}
 		return backends.Result{Meta: attemptMeta(result, "failed")}, fmt.Errorf("ai: AI Gateway output is empty: %w", statErr)
 	}
-	if req.Operation == "colorize" {
+	if req.Operation == opid.Colorize {
 		// A colourisation keeps the picture and changes its colour. A general editor
 		// that answers with a picture of another shape has replaced the photo (it
 		// returned a different woman in a different scene for a portrait), so the

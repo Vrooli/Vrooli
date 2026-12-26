@@ -12,9 +12,9 @@ import (
 	"connectrpc.com/connect"
 	"github.com/vrooli/cli-core/cliapp"
 	testutil "github.com/vrooli/cli-core/cliapptest"
-	aiv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/ai"
 	jobsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/jobs"
 	jobsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/jobs/jobs_v1connect"
+	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/shared"
 	"google.golang.org/protobuf/encoding/protojson"
 )
 
@@ -30,7 +30,7 @@ func TestCaptionSubmitsMultipartImageAndPrompt(t *testing.T) {
 		if _, _, err := r.FormFile("file"); err != nil {
 			t.Errorf("caption image missing: %v", err)
 		}
-		var params aiv1.AIParams
+		var params sharedv1.AIParams
 		if err := protojson.Unmarshal([]byte(r.FormValue("params")), &params); err != nil {
 			t.Fatal(err)
 		}

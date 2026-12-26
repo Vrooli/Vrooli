@@ -12,11 +12,14 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
+
 	corestorage "github.com/vrooli/api-core/storage"
+
+	"image-tools/internal/opid"
 )
 
 const (
-	EditOperation  = "video_edit"
+	EditOperation  = opid.VideoEdit
 	MaxInputBytes  = 128 << 20
 	MaxOutputBytes = 128 << 20
 	maxDurationMS  = 120_000
@@ -47,9 +50,15 @@ type Edit struct {
 	CRF             int              `json:"crf,omitempty"`
 }
 
+// An omitted end continues to the last frame.
+func validInterval(start, end, limit int64) bool {
+	return start >= 0 && start < limit && (end == 0 || end > start && end <= limit)
+}
+
+func (e Edit) retimed() bool { return e.Speed != 0 && e.Speed != 1 }
+
 func (e Edit) Validate() error {
-	if e.StartMS < 0 || e.StartMS >= maxDurationMS || e.EndMS < 0 || e.EndMS > maxDurationMS ||
-		(e.EndMS != 0 && e.EndMS <= e.StartMS) {
+	if !validInterval(e.StartMS, e.EndMS, maxDurationMS) {
 		return fmt.Errorf("trim must select a positive segment within the first %d ms", maxDurationMS)
 	}
 	if e.ExtendMS < 0 || e.ExtendMS > maxExtendMS {
@@ -66,13 +75,17 @@ func (e Edit) Validate() error {
 	if e.Width*e.Height > maxPixels {
 		return fmt.Errorf("output canvas exceeds %d pixels", maxPixels)
 	}
+	return e.validatePlayback()
+}
+
+func (e Edit) validatePlayback() error {
 	if e.FPS < 0 || e.FPS > 60 {
 		return fmt.Errorf("frame rate must be between 1 and 60 when specified")
 	}
 	if e.Speed != 0 && !(e.Speed >= 0.5 && e.Speed <= 2) {
 		return fmt.Errorf("playback speed must be between 0.5 and 2")
 	}
-	if e.FPS == 0 && (e.Interpolate || e.Reverse || e.Speed != 0 && e.Speed != 1) {
+	if e.FPS == 0 && (e.Interpolate || e.Reverse || e.retimed()) {
 		return fmt.Errorf("retiming, reversing or interpolating requires an explicit output frame rate")
 	}
 	if e.CRF != 0 && (e.CRF < 16 || e.CRF > 35) {
@@ -158,8 +171,7 @@ func (t Tools) Probe(ctx context.Context, path string) (Info, error) {
 		switch stream.CodecType {
 		case "video":
 			if stream.Disposition.AttachedPic != 0 || info.Width != 0 ||
-				stream.Width < 2 || stream.Height < 2 || stream.Width > maxDimension ||
-				stream.Height > maxDimension || stream.Width*stream.Height > maxPixels {
+				!validFrameGeometry(stream.Width, stream.Height) {
 				return Info{}, fmt.Errorf("video requires one bounded motion stream")
 			}
 			info.Width, info.Height = stream.Width, stream.Height
@@ -187,47 +199,16 @@ func (t Tools) Render(ctx context.Context, input, output string, edit Edit, sour
 	if err := edit.Validate(); err != nil {
 		return Info{}, err
 	}
-	if edit.UsesOverlayImage() != (edit.OverlayImage != nil) {
-		return Info{}, fmt.Errorf("image overlays require one decoded attachment")
+
+	if err := edit.validateAttachment(); err != nil {
+		return Info{}, err
 	}
-	if edit.OverlayImage != nil {
-		bounds := edit.OverlayImage.Bounds()
-		if err := ValidateStillAttachmentSize(bounds.Dx(), bounds.Dy()); err != nil {
-			return Info{}, err
-		}
+	segment, duration, err := edit.timeline(source)
+	if err != nil {
+		return Info{}, err
 	}
-	end := edit.EndMS
-	if end == 0 {
-		end = source.DurationMS
-	}
-	if end > source.DurationMS || end > maxDurationMS || end <= edit.StartMS {
-		return Info{}, fmt.Errorf("trim must select an existing segment of the video")
-	}
-	segment := end - edit.StartMS
-	duration := segment
-	if edit.Speed != 0 {
-		duration = int64(math.Round(float64(segment) / edit.Speed))
-	}
-	if duration+edit.ExtendMS > maxDurationMS+maxExtendMS {
-		return Info{}, fmt.Errorf("edited video exceeds the %d second duration limit", (maxDurationMS+maxExtendMS)/1000)
-	}
-	for _, op := range edit.FrameOperations {
-		if op.StartMS >= duration+edit.ExtendMS {
-			return Info{}, fmt.Errorf("overlay at %d ms starts outside the edited clip", op.StartMS)
-		}
-	}
-	width, height := source.Width, source.Height
-	if edit.Width != 0 {
-		width, height = edit.Width, edit.Height
-	}
-	if edit.Reverse && (segment > 8000 || duration > 8000 || duration*int64(edit.FPS) > 96_000 ||
-		((width+1)&^1)*((height+1)&^1) > 1280*720) {
-		return Info{}, fmt.Errorf("reverse buffers up to 8 seconds and 96 retimed frames at 720p by area")
-	}
-	filters := []string{"trim=duration=" + seconds(segment), "setpts=PTS-STARTPTS"}
 	var stabilize stabilization
 	if edit.Stabilize {
-		var err error
 		stabilize, err = t.stabilization(ctx, input, output, edit.StartMS, segment, source)
 		if err != nil {
 			return Info{}, err
@@ -236,12 +217,80 @@ func (t Tools) Render(ctx context.Context, input, output string, edit Edit, sour
 			defer corestorage.RemoveTree(stabilize.directory)
 			t.ffmpegDir = stabilize.directory
 		}
-		filters = append(filters, stabilize.filter)
+	}
+	args := edit.filters(input, segment, duration, stabilize.filter)
+	audio := edit.audioFilter(segment, source.HasAudio)
+	var result Info
+	if len(edit.FrameOperations) != 0 {
+		result, err = t.renderFrameOperations(ctx, args, input, output, edit, audio)
+	} else {
+		result, err = t.encodeEdit(ctx, args, output, edit, duration, audio)
+	}
+	result.Stabilization = stabilize.method
+	return result, err
+}
+
+func (edit Edit) validateAttachment() error {
+	if edit.UsesOverlayImage() != (edit.OverlayImage != nil) {
+		return fmt.Errorf("image overlays require one decoded attachment")
+	}
+	if edit.OverlayImage != nil {
+		bounds := edit.OverlayImage.Bounds()
+		return ValidateStillAttachmentSize(bounds.Dx(), bounds.Dy())
+	}
+	return nil
+}
+
+func (edit Edit) timeline(source Info) (segment, duration int64, err error) {
+	end := edit.EndMS
+	if end == 0 {
+		end = source.DurationMS
+	}
+	if end > min(source.DurationMS, maxDurationMS) || end <= edit.StartMS {
+		return 0, 0, fmt.Errorf("trim must select an existing segment of the video")
+	}
+	segment = end - edit.StartMS
+	duration = segment
+	if edit.Speed != 0 {
+		duration = int64(math.Round(float64(segment) / edit.Speed))
+	}
+	if duration+edit.ExtendMS > maxDurationMS+maxExtendMS {
+		return 0, 0, fmt.Errorf("edited video exceeds the %d second duration limit", (maxDurationMS+maxExtendMS)/1000)
+	}
+	for _, op := range edit.FrameOperations {
+		if op.StartMS >= duration+edit.ExtendMS {
+			return 0, 0, fmt.Errorf("overlay at %d ms starts outside the edited clip", op.StartMS)
+		}
+	}
+	return segment, duration, edit.checkBuffers(source, segment, duration)
+}
+
+// Limit buffered transforms against the output canvas before starting
+// stabilization or loading any frames.
+func (edit Edit) checkBuffers(source Info, segment, duration int64) error {
+	width, height := source.Width, source.Height
+	if edit.Width != 0 {
+		width, height = edit.Width, edit.Height
+	}
+	if edit.Reverse && (max(segment, duration) > 8000 || duration*int64(edit.FPS) > 96_000 ||
+		((width+1)&^1)*((height+1)&^1) > 1280*720) {
+		return fmt.Errorf("reverse buffers up to 8 seconds and 96 retimed frames at 720p by area")
+	}
+	if edit.Interpolate && (width*height > 1280*720 || duration > 16_000 || duration < 500 || min(width, height) < 32) {
+		return fmt.Errorf("motion interpolation requires a segment from 0.5 to 16 seconds and a canvas between 32 pixels per edge and 720p by area")
+	}
+	return nil
+}
+
+func (edit Edit) filters(input string, segment, duration int64, stabilize string) []string {
+	filters := []string{"trim=duration=" + seconds(segment), "setpts=PTS-STARTPTS"}
+	if stabilize != "" {
+		filters = append(filters, stabilize)
 	}
 	if edit.Denoise {
 		filters = append(filters, "hqdn3d")
 	}
-	if edit.Speed != 0 && edit.Speed != 1 {
+	if edit.retimed() {
 		filters = append(filters, "settb=AVTB", "setpts=PTS/"+strconv.FormatFloat(edit.Speed, 'f', -1, 64))
 	}
 	if edit.FPS != 0 && !edit.Interpolate {
@@ -262,9 +311,6 @@ func (t Tools) Render(ctx context.Context, input, output string, edit Edit, sour
 		filters = append(filters, "unsharp=5:5:0.8:5:5:0")
 	}
 	if edit.Interpolate {
-		if width*height > 1280*720 || duration > 16_000 || duration < 500 || min(width, height) < 32 {
-			return Info{}, fmt.Errorf("motion interpolation requires a segment from 0.5 to 16 seconds and a canvas between 32 pixels per edge and 720p by area")
-		}
 		// The motion filter needs lookahead beyond the last real frame.
 		filters = append(filters, "tpad=stop_mode=clone:stop_duration=2",
 			fmt.Sprintf("minterpolate=fps=%d:mi_mode=mci:mc_mode=aobmc:vsbmc=1", edit.FPS),
@@ -284,7 +330,13 @@ func (t Tools) Render(ctx context.Context, input, output string, edit Edit, sour
 	} else {
 		args = append(args, "-map", "0:v:0", "-vf", strings.Join(filters, ","))
 	}
-	audio := source.HasAudio && !edit.Mute
+	return args
+}
+
+func (edit Edit) audioFilter(segment int64, available bool) string {
+	if edit.Mute || !available {
+		return ""
+	}
 	audioFilter := "aresample=async=1:first_pts=0"
 	if edit.Reverse {
 		audioFilter += ",apad=whole_dur=" + seconds(segment)
@@ -293,17 +345,15 @@ func (t Tools) Render(ctx context.Context, input, output string, edit Edit, sour
 	if edit.Reverse {
 		audioFilter += ",areverse"
 	}
-	if edit.Speed != 0 && edit.Speed != 1 {
+	if edit.retimed() {
 		audioFilter += ",atempo=" + strconv.FormatFloat(edit.Speed, 'f', -1, 64)
 	}
-	audioFilter += ",apad"
-	if len(edit.FrameOperations) != 0 {
-		result, err := t.renderFrameOperations(ctx, args, input, output, edit, audio, audioFilter)
-		result.Stabilization = stabilize.method
-		return result, err
-	}
+	return audioFilter + ",apad"
+}
+
+func (t Tools) encodeEdit(ctx context.Context, args []string, output string, edit Edit, duration int64, audioFilter string) (Info, error) {
 	args = appendVideoEncodingCRF(args, edit.CRF)
-	if audio {
+	if audioFilter != "" {
 		// This render already has an explicit -t below. Using -shortest as
 		// well can stop AAC one packet before the video ends.
 		args = appendAudioCodec(args, "0:a:0", audioFilter)
@@ -317,13 +367,12 @@ func (t Tools) Render(ctx context.Context, input, output string, edit Edit, sour
 	if err != nil {
 		return Info{}, err
 	}
-	if result.HasAudio != (source.HasAudio && !edit.Mute) {
+	if result.HasAudio != (audioFilter != "") {
 		return Info{}, fmt.Errorf("encoded audio does not match the requested edit")
 	}
 	if edit.Width != 0 && (result.Width != edit.Width || result.Height != edit.Height) {
 		return Info{}, fmt.Errorf("encoded dimensions do not match the requested edit")
 	}
-	result.Stabilization = stabilize.method
 	return result, nil
 }
 

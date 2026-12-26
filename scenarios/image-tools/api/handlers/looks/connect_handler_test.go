@@ -7,7 +7,7 @@ import (
 	"github.com/vrooli/api-core/blobstore"
 	apidb "github.com/vrooli/api-core/database"
 
-	internallooks "image-tools/internal/looks"
+	"image-tools/internal/steps"
 	"image-tools/internal/storage"
 
 	db "github.com/vrooli/api-core/databasetest"
@@ -19,10 +19,10 @@ import (
 func newHandler(t *testing.T) *connectHandler {
 	t.Helper()
 	d := db.NewSQLite(t)
-	if err := apidb.EnsureSchemas(context.Background(), d, apidb.SchemaProviderFunc(internallooks.Schema)); err != nil {
+	if err := apidb.EnsureSchemas(context.Background(), d, apidb.SchemaProviderFunc(steps.Schema)); err != nil {
 		t.Fatalf("ensure schemas: %v", err)
 	}
-	store := internallooks.NewStore(d)
+	store := NewStore(d)
 	blobs := storage.NewWithBlobStore(blobstore.NewMemoryBlobStore(), t.TempDir())
 	return NewConnectHandler(Deps{Store: store, Blobs: blobs})
 }

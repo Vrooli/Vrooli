@@ -3,6 +3,7 @@ package library
 import (
 	"bufio"
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -11,7 +12,6 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -32,34 +32,6 @@ type exportDownloadRun struct {
 	CreatedAt              time.Time `json:"created_at"`
 }
 
-type exportDownloadRecord struct {
-	AssetKey string          `json:"asset_key"`
-	Kind     string          `json:"kind"`
-	Payload  json.RawMessage `json:"payload"`
-}
-
-type exportDownloadItem struct {
-	AssetID        string          `json:"asset_id"`
-	ExpectedSHA256 string          `json:"sha256"`
-	SizeBytes      int64           `json:"size_bytes"`
-	MediaKind      string          `json:"media_kind"`
-	MediaType      string          `json:"media_type"`
-	Format         string          `json:"format"`
-	Width          int             `json:"width"`
-	Height         int             `json:"height"`
-	Orientation    int             `json:"orientation"`
-	Metadata       json.RawMessage `json:"metadata,omitempty"`
-	CaptureTimeUTC string          `json:"capture_time_utc,omitempty"`
-	ImportedAt     time.Time       `json:"imported_at"`
-	RelativePath   string          `json:"relative_path"`
-	LifecycleState string          `json:"lifecycle_state"`
-}
-
-type exportDownloadPage struct {
-	Items      []exportDownloadItem `json:"items"`
-	NextCursor string               `json:"next_cursor"`
-}
-
 type exportDownloadMarker struct {
 	Version   int       `json:"version"`
 	LibraryID string    `json:"library_id"`
@@ -69,356 +41,272 @@ type exportDownloadMarker struct {
 	Status    string    `json:"status"`
 }
 
-type photoExportHTTPDoer interface {
-	Do(*http.Request) (*http.Response, error)
+type packageDownload struct {
+	root   *os.Root
+	client transferClient
+	url    string
+	marker exportDownloadMarker
 }
 
+const incompleteExport = ".incomplete.json"
+
 func (h *handlers) dataExportDownload(ctx cliapp.RunContext) error {
-	libraryID, runID := ctx.Positional("library-id"), ctx.Positional("run-id")
+	library, id := ctx.Positional("library-id"), ctx.Positional("run-id")
 	out := strings.TrimSpace(ctx.Flag("out"))
 	if out == "" {
 		return fmt.Errorf("--out is required")
 	}
-	resume := false
+	var resume bool
 	if raw := strings.TrimSpace(ctx.Flag("resume")); raw != "" {
-		parsed, err := strconv.ParseBool(raw)
+		value, err := strconv.ParseBool(raw)
 		if err != nil {
 			return fmt.Errorf("--resume must be true or false")
 		}
-		resume = parsed
-	}
-	if resume {
-		info, err := os.Stat(out)
-		if err != nil || !info.IsDir() {
-			return fmt.Errorf("--resume requires an existing incomplete export directory")
-		}
-		var marker exportDownloadMarker
-		data, err := os.ReadFile(filepath.Join(out, ".incomplete.json"))
-		if err != nil || json.Unmarshal(data, &marker) != nil || marker.Version != 1 || marker.LibraryID != libraryID || marker.RunID != runID || marker.Status != "incomplete" {
-			return fmt.Errorf("--resume requires a matching incomplete export directory")
-		}
+		resume = value
 	}
 	client, origin := cliapp.NewConnectHTTPClient(h.core)
-	base := strings.TrimRight(origin, "/")
-	collection := base + photoDataExportEndpoint(libraryID)
-	var runResponse struct {
+	endpoint := strings.TrimRight(origin, "/") + photoDataExportEndpoint(library) + "/" + url.PathEscape(id)
+	var snapshot struct {
 		Run exportDownloadRun `json:"run"`
 	}
-	if err := photoExportJSONRequest(client, collection+"/"+url.PathEscape(runID), &runResponse); err != nil {
+	if err := dataImportApplyJSON(client, http.MethodGet, endpoint, nil, &snapshot); err != nil {
 		return fmt.Errorf("read export snapshot: %w", err)
 	}
-	if runResponse.Run.ID != runID || runResponse.Run.LibraryID != libraryID || runResponse.Run.Status != "snapshot_ready" {
-		return fmt.Errorf("export snapshot identity or status is invalid")
-	}
-	if runResponse.Run.CatalogSnapshotVersion != 1 {
-		return fmt.Errorf("export snapshot predates catalog relationship snapshots; create a new snapshot")
+	run := snapshot.Run
+	if run.ID != id || run.LibraryID != library || run.Status != "snapshot_ready" || run.CatalogSnapshotVersion != 1 {
+		return fmt.Errorf("expected a ready snapshot with catalog relationships for the selected library")
 	}
 	if !resume {
-		if err := os.Mkdir(out, 0o700); err != nil {
-			return fmt.Errorf("create export directory (existing directories are not overwritten): %w", err)
+		if err := os.Mkdir(out, 0700); err != nil {
+			return fmt.Errorf("create new export directory: %w", err)
 		}
 	}
-	for _, name := range []string{"photos", "metadata"} {
-		if err := os.MkdirAll(filepath.Join(out, name), 0o700); err != nil {
-			return fmt.Errorf("create export directory: %w", err)
-		}
-	}
-	marker := exportDownloadMarker{Version: 1, LibraryID: libraryID, RunID: runID, Status: "incomplete", UpdatedAt: time.Now().UTC()}
-	if err := writePhotoExportJSON(filepath.Join(out, ".incomplete.json"), marker); err != nil {
-		return err
-	}
-	marker.Verified = 0 // Resume re-verifies every item in the durable inventory.
-	finished := false
-	defer func() {
-		if finished {
-			_ = os.Remove(filepath.Join(out, ".incomplete.json"))
-		}
-	}()
-
-	configPath := filepath.Join(out, "collection-configuration.json")
-	if err := downloadPhotoExportConfiguration(client, collection, runID, configPath); err != nil {
-		return err
-	}
-	assetsTemp := filepath.Join(out, ".assets.jsonl.partial")
-	assetsFile, err := os.OpenFile(assetsTemp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
+	dir, err := os.OpenRoot(out)
 	if err != nil {
-		return fmt.Errorf("create asset manifest: %w", err)
+		return err
 	}
-	writer := bufio.NewWriter(assetsFile)
-	cursor := ""
-	for {
-		query := url.Values{"limit": {"200"}}
-		if cursor != "" {
-			query.Set("cursor", cursor)
-		}
-		var page exportDownloadPage
-		endpoint := collection + "/" + url.PathEscape(runID) + "/items?" + query.Encode()
-		if err := photoExportJSONRequest(client, endpoint, &page); err != nil {
-			_ = assetsFile.Close()
-			return fmt.Errorf("read export inventory page: %w", err)
-		}
-		for _, item := range page.Items {
-			if !validPhotoExportAssetID(item.AssetID) || item.SizeBytes <= 0 || item.SizeBytes > 64<<20 || len(item.ExpectedSHA256) != sha256.Size*2 {
-				_ = assetsFile.Close()
-				return fmt.Errorf("export inventory contains an invalid asset record")
-			}
-			if _, err := hex.DecodeString(item.ExpectedSHA256); err != nil {
-				_ = assetsFile.Close()
-				return fmt.Errorf("export inventory contains an invalid SHA-256")
-			}
-			portableAsset := portableExportAsset(item)
-			if err := writePhotoExportJSON(filepath.Join(out, "metadata", strings.ToLower(item.ExpectedSHA256)+".json"), portableAsset); err != nil {
-				_ = assetsFile.Close()
-				return err
-			}
-			photoPath := filepath.Join(out, "photos", strings.ToLower(item.ExpectedSHA256)+"."+photoExportExtension(item.Format))
-			valid, err := photoExportFileMatches(photoPath, item.SizeBytes, item.ExpectedSHA256)
-			if err != nil {
-				_ = assetsFile.Close()
-				return fmt.Errorf("verify asset %s: %w", item.AssetID, err)
-			}
-			if !valid {
-				originalURL := collection + "/" + url.PathEscape(runID) + "/items/" + url.PathEscape(item.AssetID) + "/original"
-				if err := downloadPhotoExportOriginal(client, originalURL, photoPath, item); err != nil {
-					_ = assetsFile.Close()
-					return fmt.Errorf("download asset %s: %w", item.AssetID, err)
-				}
-			}
-			encoded, err := json.Marshal(portableAsset)
-			if err != nil {
-				_ = assetsFile.Close()
-				return err
-			}
-			if _, err := writer.Write(append(encoded, '\n')); err != nil {
-				_ = assetsFile.Close()
-				return fmt.Errorf("write asset manifest: %w", err)
-			}
-			marker.Verified++
-		}
-		// Persist progress once per bounded page. Resume re-verifies local files,
-		// so an interrupted page does not need a per-photo journal write.
-		marker.UpdatedAt = time.Now().UTC()
-		if err := writePhotoExportJSON(filepath.Join(out, ".incomplete.json"), marker); err != nil {
-			_ = assetsFile.Close()
+	defer dir.Close()
+	d := packageDownload{root: dir, client: client, url: endpoint, marker: exportDownloadMarker{Version: 1, RunID: id, LibraryID: library, Status: "incomplete"}}
+	if err = d.download(run, resume); err != nil {
+		return err
+	}
+	return ctx.RenderMutation(cliapp.MutationReport{Result: []string{fmt.Sprintf("Downloaded and verified %d originals and %d catalog records to %s", run.Total, run.RecordCount, out)}})
+}
+
+func (d *packageDownload) download(run exportDownloadRun, resume bool) error {
+	if resume {
+		if err := d.resume(run); err != nil {
 			return err
 		}
-		if page.NextCursor == "" {
-			break
+	}
+	if err := d.checkpoint(); err != nil {
+		return err
+	}
+	for _, name := range []string{"photos", "metadata"} {
+		if err := d.root.Mkdir(name, 0700); err != nil && !os.IsExist(err) {
+			return err
 		}
-		cursor = page.NextCursor
+		if info, err := d.root.Lstat(name); err != nil || !info.IsDir() {
+			return fmt.Errorf("%s must be a directory inside the package", name)
+		}
 	}
-	if err := writer.Flush(); err != nil {
-		_ = assetsFile.Close()
+	if err := d.configuration(); err != nil {
 		return err
 	}
-	if err := assetsFile.Sync(); err != nil {
-		_ = assetsFile.Close()
+	if err := d.inventory("assets.jsonl", "items", run.Total); err != nil {
 		return err
 	}
-	if err := assetsFile.Close(); err != nil {
+	if err := d.inventory("catalog-records.jsonl", "records", run.RecordCount); err != nil {
 		return err
-	}
-	if err := os.Rename(assetsTemp, filepath.Join(out, "assets.jsonl")); err != nil {
-		return fmt.Errorf("finalize asset manifest: %w", err)
-	}
-	if marker.Verified != runResponse.Run.Total {
-		return fmt.Errorf("verified %d originals but snapshot contains %d assets", marker.Verified, runResponse.Run.Total)
-	}
-	recordCount, err := downloadPhotoExportRecords(client, collection, runID, filepath.Join(out, "catalog-records.jsonl"))
-	if err != nil {
-		return err
-	}
-	if recordCount != runResponse.Run.RecordCount {
-		return fmt.Errorf("downloaded %d catalog records but snapshot contains %d", recordCount, runResponse.Run.RecordCount)
 	}
 	manifest := map[string]any{
-		"format": "image-tools-photo-data-export", "format_version": 2,
-		"run_id": runID, "library_id": libraryID,
-		"library_name": runResponse.Run.LibraryName, "timezone": runResponse.Run.Timezone,
-		"created_at": runResponse.Run.CreatedAt, "asset_count": marker.Verified,
-		"assets_file": "assets.jsonl", "catalog_record_count": recordCount,
+		"format": "image-tools-photo-data-export", "format_version": 2, "run_id": run.ID, "library_id": run.LibraryID,
+		"library_name": run.LibraryName, "timezone": run.Timezone, "created_at": run.CreatedAt,
+		"asset_count": run.Total, "assets_file": "assets.jsonl", "catalog_record_count": run.RecordCount,
 		"catalog_records_file": "catalog-records.jsonl", "configuration_file": "collection-configuration.json",
-		"catalog_consistency": "sqlite_snapshot_at_run_creation",
-		"status":              "catalog_snapshot_verified", "package_complete": true,
-		"contents_note": "Original bytes were verified against the run digest; metadata, relationships, and configuration reflect one SQLite snapshot at run creation. This is not a scenario database backup or restore package. Folder labels, relative paths, tag labels, and review notes may contain personal information.",
+		"catalog_consistency": "sqlite_snapshot_at_run_creation", "status": "catalog_snapshot_verified", "package_complete": true,
+		"contents_note": "Original sizes and SHA-256 hashes match this snapshot. Folder labels, relative paths, tag labels and notes may contain personal information. Use the library backup to move an entire installation.",
 	}
-	if err := writePhotoExportJSON(filepath.Join(out, "manifest.json"), manifest); err != nil {
+	if err := d.writeJSON("manifest.json", manifest); err != nil {
 		return err
 	}
-	finished = true
-	return ctx.RenderMutation(cliapp.MutationReport{Result: []string{fmt.Sprintf("Downloaded and verified %d originals and %d catalog records to %s", marker.Verified, recordCount, out)}})
+	return d.root.Remove(incompleteExport)
 }
 
-func portableExportAsset(item exportDownloadItem) map[string]any {
-	return map[string]any{
-		"asset_key": "sha256:" + strings.ToLower(item.ExpectedSHA256),
-		"sha256":    item.ExpectedSHA256, "size_bytes": item.SizeBytes,
-		"media_kind": item.MediaKind, "media_type": item.MediaType, "format": item.Format,
-		"width": item.Width, "height": item.Height, "orientation": item.Orientation,
-		"metadata": item.Metadata, "capture_time_utc": item.CaptureTimeUTC,
-		"imported_at": item.ImportedAt, "relative_path": item.RelativePath,
-		"lifecycle_state": item.LifecycleState,
-	}
+func (d *packageDownload) checkpoint() error {
+	d.marker.UpdatedAt = time.Now().UTC()
+	return d.writeJSON(incompleteExport, d.marker)
 }
 
-func photoExportJSONRequest(client photoExportHTTPDoer, endpoint string, target any) error {
-	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, endpoint, nil)
-	if err != nil {
-		return err
-	}
-	response, err := client.Do(req)
+func (d *packageDownload) configuration() error {
+	response, err := d.get(d.url + "/configuration")
 	if err != nil {
 		return err
 	}
 	defer response.Body.Close()
-	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		body, _ := io.ReadAll(io.LimitReader(response.Body, 1<<20))
-		return fmt.Errorf("request failed (%d): %s", response.StatusCode, strings.TrimSpace(string(body)))
-	}
-	if err := json.NewDecoder(io.LimitReader(response.Body, 16<<20)).Decode(target); err != nil {
-		return fmt.Errorf("decode response: %w", err)
-	}
-	return nil
-}
-
-func downloadPhotoExportConfiguration(client photoExportHTTPDoer, collectionURL, runID, out string) error {
-	endpoint := strings.TrimRight(collectionURL, "/") + "/" + url.PathEscape(runID) + "/configuration"
-	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, endpoint, nil)
-	if err != nil {
-		return err
-	}
-	response, err := client.Do(req)
-	if err != nil {
-		return fmt.Errorf("request configuration export: %w", err)
-	}
-	defer response.Body.Close()
-	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		body, _ := io.ReadAll(io.LimitReader(response.Body, 1<<20))
-		return fmt.Errorf("configuration export failed (%d): %s", response.StatusCode, strings.TrimSpace(string(body)))
-	}
 	data, err := io.ReadAll(io.LimitReader(response.Body, (8<<20)+1))
-	if err != nil || len(data) == 0 || len(data) > 8<<20 || !json.Valid(data) {
-		return fmt.Errorf("configuration response is invalid or exceeds 8 MiB")
+	if err != nil || len(data) > 8<<20 || !json.Valid(data) {
+		return fmt.Errorf("invalid configuration or response over 8 MiB")
 	}
-	return writePhotoExportBytes(out, data)
+	return d.write("collection-configuration.json", func(w io.Writer) error { _, err := w.Write(data); return err })
 }
 
-func downloadPhotoExportRecords(client photoExportHTTPDoer, collectionURL, runID, out string) (int, error) {
-	tmp := out + ".partial"
-	file, err := os.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
-	if err != nil {
-		return 0, fmt.Errorf("create catalog record file: %w", err)
-	}
-	writer := bufio.NewWriter(file)
-	count := 0
-	cleanup := func(cause error) (int, error) {
-		_ = file.Close()
-		_ = os.Remove(tmp)
-		return 0, cause
-	}
-	cursor := ""
-	for {
-		query := url.Values{"limit": {"200"}}
-		if cursor != "" {
-			query.Set("cursor", cursor)
-		}
-		endpoint := strings.TrimRight(collectionURL, "/") + "/" + url.PathEscape(runID) + "/records?" + query.Encode()
-		var page struct {
-			Records []exportDownloadRecord `json:"records"`
-			Next    string                 `json:"next_cursor"`
-		}
-		if err := photoExportJSONRequest(client, endpoint, &page); err != nil {
-			return cleanup(fmt.Errorf("read catalog records: %w", err))
-		}
-		for _, record := range page.Records {
-			if !strings.HasPrefix(record.AssetKey, "sha256:") || len(record.AssetKey) != len("sha256:")+sha256.Size*2 || record.Kind == "" || !json.Valid(record.Payload) {
-				return cleanup(fmt.Errorf("catalog snapshot contains an invalid relationship record"))
+type exportDownloadItem struct {
+	AssetID string `json:"asset_id"`
+	dataPackageAsset
+}
+type exportDownloadPage struct {
+	Items      []exportDownloadItem `json:"items"`
+	Records    []dataPackageRecord  `json:"records"`
+	NextCursor string               `json:"next_cursor"`
+}
+
+// Both manifests come from the same snapshot. Only validated, complete files
+// are renamed into place. Resume rechecks every local original by content.
+func (d *packageDownload) inventory(name, kind string, want int) error {
+	return d.write(name, func(w io.Writer) error {
+		writer := bufio.NewWriter(w)
+		encoder := json.NewEncoder(writer)
+		cursor, count := "", 0
+		for {
+			query := url.Values{"limit": {"200"}}
+			if cursor != "" {
+				query.Set("cursor", cursor)
 			}
-			if _, err := hex.DecodeString(strings.TrimPrefix(record.AssetKey, "sha256:")); err != nil {
-				return cleanup(fmt.Errorf("catalog snapshot contains an invalid asset key"))
+			var page exportDownloadPage
+			if err := d.readJSON(d.url+"/"+kind+"?"+query.Encode(), &page); err != nil {
+				return err
 			}
-			encoded, err := json.Marshal(record)
+			n, err := d.page(encoder, kind, page)
 			if err != nil {
-				return cleanup(err)
+				return err
 			}
-			if _, err := writer.Write(append(encoded, '\n')); err != nil {
-				return cleanup(fmt.Errorf("write catalog records: %w", err))
+			count += n
+			if page.NextCursor == "" {
+				break
 			}
-			count++
+			if count >= want || n == 0 || page.NextCursor == cursor {
+				return fmt.Errorf("inconsistent %s page at entry %d", kind, count)
+			}
+			cursor = page.NextCursor
 		}
-		if page.Next == "" {
-			break
+		if count != want {
+			return fmt.Errorf("verified %d %s but the snapshot contains %d", count, kind, want)
 		}
-		cursor = page.Next
-	}
-	if err := writer.Flush(); err != nil {
-		return cleanup(err)
-	}
-	if err := file.Sync(); err != nil {
-		return cleanup(err)
-	}
-	if err := file.Close(); err != nil {
-		_ = os.Remove(tmp)
-		return 0, err
-	}
-	if err := os.Rename(tmp, out); err != nil {
-		_ = os.Remove(tmp)
-		return 0, fmt.Errorf("finalize catalog records: %w", err)
-	}
-	return count, nil
+		return writer.Flush()
+	})
 }
 
-func downloadPhotoExportOriginal(client photoExportHTTPDoer, endpoint, out string, item exportDownloadItem) error {
-	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, endpoint, nil)
+func (d *packageDownload) page(out *json.Encoder, kind string, page exportDownloadPage) (int, error) {
+	if kind == "records" {
+		for _, record := range page.Records {
+			if !record.valid() {
+				return 0, fmt.Errorf("invalid relationship in snapshot")
+			}
+			if err := out.Encode(record); err != nil {
+				return 0, err
+			}
+		}
+		return len(page.Records), nil
+	}
+	for _, item := range page.Items {
+		if err := d.original(out, item); err != nil {
+			return 0, fmt.Errorf("asset %s: %w", item.AssetID, err)
+		}
+		d.marker.Verified++
+	}
+	return len(page.Items), d.checkpoint()
+}
+
+func (d *packageDownload) original(out *json.Encoder, item exportDownloadItem) error {
+	a := item.dataPackageAsset
+	a.AssetKey = "sha256:" + a.SHA256
+	if !validPhotoExportAssetID(item.AssetID) || !a.valid() {
+		return fmt.Errorf("invalid snapshot asset")
+	}
+	if a.LifecycleState == "trashed" {
+		a.LifecycleState = "trash"
+	}
+	status, err := verifyPackageOriginal(d.root, a)
 	if err != nil {
 		return err
 	}
-	response, err := client.Do(req)
+	if status != "verified" {
+		if err := d.downloadOriginal(item.AssetID, a); err != nil {
+			return err
+		}
+	}
+	if err := d.writeJSON("metadata/"+a.SHA256+".json", a); err != nil {
+		return err
+	}
+	return out.Encode(a)
+}
+
+func (d *packageDownload) downloadOriginal(id string, a dataPackageAsset) error {
+	response, err := d.get(d.url + "/items/" + url.PathEscape(id) + "/original")
 	if err != nil {
 		return err
 	}
 	defer response.Body.Close()
-	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		body, _ := io.ReadAll(io.LimitReader(response.Body, 1<<20))
-		return fmt.Errorf("original transfer failed (%d): %s", response.StatusCode, strings.TrimSpace(string(body)))
-	}
-	data, err := io.ReadAll(io.LimitReader(response.Body, item.SizeBytes+1))
-	if err != nil || int64(len(data)) != item.SizeBytes {
-		return fmt.Errorf("downloaded byte count does not match snapshot")
-	}
-	digest := sha256.Sum256(data)
-	if !strings.EqualFold(hex.EncodeToString(digest[:]), item.ExpectedSHA256) {
-		return fmt.Errorf("downloaded SHA-256 does not match snapshot")
-	}
-	tmp := out + ".partial"
-	if err := writePhotoExportBytes(tmp, data); err != nil {
-		return err
-	}
-	if err := os.Rename(tmp, out); err != nil {
-		_ = os.Remove(tmp)
-		return err
-	}
-	return nil
+	return d.write(a.filename(), func(w io.Writer) error {
+		hash := sha256.New()
+		n, err := io.Copy(io.MultiWriter(w, hash), io.LimitReader(response.Body, a.SizeBytes+1))
+		if err != nil {
+			return err
+		}
+		if n != a.SizeBytes || hex.EncodeToString(hash.Sum(nil)) != a.SHA256 {
+			return fmt.Errorf("downloaded size or digest does not match the snapshot")
+		}
+		return nil
+	})
 }
 
-func photoExportFileMatches(name string, expectedBytes int64, expectedSHA256 string) (bool, error) {
-	file, err := os.Open(name)
-	if os.IsNotExist(err) {
-		return false, nil
-	}
+func (d *packageDownload) get(endpoint string) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, endpoint, nil)
 	if err != nil {
-		return false, err
+		return nil, err
 	}
+	response, err := d.client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	if err = checkTransferStatus(response); err != nil {
+		response.Body.Close()
+		return nil, err
+	}
+	return response, nil
+}
+func (d *packageDownload) readJSON(endpoint string, dest any) error {
+	return transferJSON(context.Background(), d.client, http.MethodGet, endpoint, nil, dest, 16<<20)
+}
+
+func (d *packageDownload) writeJSON(name string, value any) error {
+	return d.write(name, func(w io.Writer) error {
+		enc := json.NewEncoder(w)
+		enc.SetIndent("", "  ")
+		return enc.Encode(value)
+	})
+}
+
+// Never truncate a predictable temporary path in a resumed package.
+func (d *packageDownload) write(name string, save func(io.Writer) error) error {
+	tmp := ".transfer-" + rand.Text()
+	file, err := d.root.OpenFile(tmp, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	if err != nil {
+		return err
+	}
+	defer d.root.Remove(tmp)
 	defer file.Close()
-	info, err := file.Stat()
-	if err != nil || info.Size() != expectedBytes {
-		return false, err
+	if err = save(file); err != nil {
+		return err
 	}
-	hash := sha256.New()
-	if _, err := io.Copy(hash, file); err != nil {
-		return false, err
+	if err = file.Sync(); err != nil {
+		return err
 	}
-	return strings.EqualFold(hex.EncodeToString(hash.Sum(nil)), expectedSHA256), nil
+	if err = file.Close(); err != nil {
+		return err
+	}
+	return d.root.Rename(tmp, name)
 }
 
 func photoExportExtension(format string) string {
@@ -453,37 +341,15 @@ func validPhotoExportAssetID(value string) bool {
 	return true
 }
 
-func writePhotoExportJSON(name string, value any) error {
-	data, err := json.MarshalIndent(value, "", "  ")
-	if err != nil {
-		return err
+func (d *packageDownload) resume(run exportDownloadRun) error {
+	var prior exportDownloadMarker
+	info, err := d.root.Lstat(incompleteExport)
+	if err != nil || !info.Mode().IsRegular() || info.Size() > 1<<20 {
+		return fmt.Errorf("--resume requires an incomplete export directory")
 	}
-	return writePhotoExportBytes(name, data)
-}
-
-func writePhotoExportBytes(name string, data []byte) error {
-	tmp := name + ".tmp"
-	file, err := os.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
-	if err != nil {
-		return fmt.Errorf("create export file: %w", err)
-	}
-	if _, err := file.Write(data); err != nil {
-		_ = file.Close()
-		_ = os.Remove(tmp)
-		return err
-	}
-	if err := file.Sync(); err != nil {
-		_ = file.Close()
-		_ = os.Remove(tmp)
-		return err
-	}
-	if err := file.Close(); err != nil {
-		_ = os.Remove(tmp)
-		return err
-	}
-	if err := os.Rename(tmp, name); err != nil {
-		_ = os.Remove(tmp)
-		return err
+	raw, err := d.root.ReadFile(incompleteExport)
+	if err != nil || json.Unmarshal(raw, &prior) != nil || prior.Version != 1 || prior.LibraryID != run.LibraryID || prior.RunID != run.ID || prior.Status != "incomplete" {
+		return fmt.Errorf("--resume requires the same collection and export snapshot")
 	}
 	return nil
 }

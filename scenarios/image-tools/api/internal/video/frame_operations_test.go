@@ -42,7 +42,7 @@ func TestFrameOperationsKeepAudioThroughLastFrame(t *testing.T) {
 		edit Edit
 	}{
 		{"plain", Edit{FPS: 24}},
-		{"image_operation", Edit{FPS: 24, FrameOperations: []FrameOperation{{Operation: "flip", Params: ops.Params{Axis: "horizontal"}}}}},
+		{"image_operation", Edit{FPS: 24, FrameOperations: []FrameOperation{{Operation: "flip", Params: ops.Settings{Axis: "horizontal"}}}}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			output := filepath.Join(dir, tc.name+".mp4")
@@ -84,10 +84,10 @@ func TestRenderFrameOperationsInOrder(t *testing.T) {
 	edit := Edit{
 		StartMS: 500, EndMS: 2000, ExtendMS: 500, FPS: 24,
 		FrameOperations: []FrameOperation{
-			{Operation: "crop", Params: ops.Params{Width: 110, Height: 62}},
-			{Operation: "rotate", Params: ops.Params{Angle: 90}},
-			{Operation: "filter", Params: ops.Params{Filter: "invert"}},
-			{Operation: "overlay", Params: ops.Params{Text: "Clip", FontSize: 12}},
+			{Operation: "crop", Params: ops.Settings{Width: 110, Height: 62}},
+			{Operation: "rotate", Params: ops.Settings{Angle: 90}},
+			{Operation: "filter", Params: ops.Settings{Filter: "invert"}},
+			{Operation: "overlay", Params: ops.Settings{Text: "Clip", FontSize: 12}},
 		},
 	}
 	got, err := tools.Render(ctx, input, output, edit, source)
@@ -114,7 +114,7 @@ func TestRenderFrameOperationsInOrder(t *testing.T) {
 	for _, edit := range []Edit{
 		{FrameOperations: edit.FrameOperations},
 		{FPS: 24, FrameOperations: []FrameOperation{{Operation: "deskew"}}},
-		{FPS: 24, FrameOperations: []FrameOperation{{Operation: "filter", Params: ops.Params{Amount: 250}}}},
+		{FPS: 24, FrameOperations: []FrameOperation{{Operation: "filter", Params: ops.Settings{Amount: 250}}}},
 	} {
 		if err := edit.Validate(); err == nil {
 			t.Fatalf("accepted invalid frame operations: %+v", edit)
@@ -148,9 +148,9 @@ func TestRenderTimedTextOnOutputTimeline(t *testing.T) {
 	}
 	edit := Edit{StartMS: 500, EndMS: 1500, FPS: 8, Speed: 0.5, Reverse: true, ExtendMS: 500, OverlayImage: mark,
 		FrameOperations: []FrameOperation{
-			{Operation: "overlay", StartMS: 125, EndMS: 375, Params: ops.Params{Text: "First", Position: "top-left", FontSize: 22}},
-			{Operation: "overlay", StartMS: 2001, Params: ops.Params{Text: "Hold", Position: "bottom-left", FontSize: 22}},
-			{Operation: "overlay", StartMS: 1125, EndMS: 1376, UseOverlayImage: true, Params: ops.Params{Opacity: 0.5}},
+			{Operation: "overlay", StartMS: 125, EndMS: 375, Params: ops.Settings{Text: "First", Position: "top-left", FontSize: 22}},
+			{Operation: "overlay", StartMS: 2001, Params: ops.Settings{Text: "Hold", Position: "bottom-left", FontSize: 22}},
+			{Operation: "overlay", StartMS: 1125, EndMS: 1376, UseOverlayImage: true, Params: ops.Settings{Opacity: 0.5}},
 		},
 	}
 	got, err := tools.Render(ctx, input, output, edit, source)
@@ -201,10 +201,10 @@ func TestRenderTimedTextOnOutputTimeline(t *testing.T) {
 		{Operation: "overlay", StartMS: -1},
 		{Operation: "overlay", StartMS: 20, EndMS: 100},
 		{Operation: "overlay", StartMS: 500, EndMS: 100},
-		{Operation: "crop", StartMS: 125, Params: ops.Params{Width: 100, Height: 80}},
-		{Operation: "overlay", UseOverlayImage: true, Params: ops.Params{Text: "Ambiguous"}},
-		{Operation: "overlay", UseOverlayImage: true, Params: ops.Params{Opacity: 1.25}},
-		{Operation: "crop", UseOverlayImage: true, Params: ops.Params{Width: 100, Height: 80}},
+		{Operation: "crop", StartMS: 125, Params: ops.Settings{Width: 100, Height: 80}},
+		{Operation: "overlay", UseOverlayImage: true, Params: ops.Settings{Text: "Ambiguous"}},
+		{Operation: "overlay", UseOverlayImage: true, Params: ops.Settings{Opacity: 1.25}},
+		{Operation: "crop", UseOverlayImage: true, Params: ops.Settings{Width: 100, Height: 80}},
 	} {
 		if err := (Edit{FPS: 8, FrameOperations: []FrameOperation{bad}}).Validate(); err == nil {
 			t.Fatalf("accepted %+v", bad)

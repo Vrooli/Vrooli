@@ -11,6 +11,8 @@ import (
 	"github.com/vrooli/cli-core/cliutil"
 	jobsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/jobs"
 	jobsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/jobs/jobs_v1connect"
+
+	"image-tools/cli/internal/jobstate"
 )
 
 type slowWaitJobsService struct {
@@ -32,7 +34,7 @@ func TestWaitJobOutlivesOrdinaryCLIHTTPTimeout(t *testing.T) {
 	core := testutil.NewTestApp(t, mux)
 	core.HTTPClient = cliutil.NewHTTPClient(cliutil.HTTPClientOptions{Timeout: time.Millisecond})
 
-	job, err := newHandlers(core).waitJob("provision-job")
+	job, err := jobstate.WaitSuccess(context.Background(), core, "provision-job")
 	if err != nil {
 		t.Fatalf("waitJob should honor the owner terminal result instead of the ordinary HTTP timeout: %v", err)
 	}

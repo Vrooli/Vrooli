@@ -44,3 +44,12 @@ CREATE TABLE IF NOT EXISTS custom_adapter (
   id   TEXT PRIMARY KEY,
   json TEXT NOT NULL
 );
+
+-- Folder names are local to one owner. They do not change the delivered
+-- catalog, installation paths, or the set of models that can use a style.
+CREATE TABLE IF NOT EXISTS adapter_folder (
+  owner_key   TEXT NOT NULL,
+  adapter_id  TEXT NOT NULL,
+  folder      TEXT NOT NULL,
+  PRIMARY KEY (owner_key, adapter_id)
+);

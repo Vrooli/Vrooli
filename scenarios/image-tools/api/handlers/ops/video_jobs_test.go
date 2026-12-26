@@ -62,8 +62,17 @@ func TestVideoEditThroughDurableJobs(t *testing.T) {
 	if _, err := db.ExecContext(ctx, safety.Schema()); err != nil {
 		t.Fatal(err)
 	}
-	audit := safety.NewConsentLog(db)
-	gate := safety.NewGate(safety.TierPublic, audit)
+	gate := safety.NewGate(safety.TierPublic)
+	d := &safety.Decisions{DB: db, Blobs: store, Gate: gate, ModelFacts: func(context.Context, string) (safety.Artifact, error) {
+		return safety.Artifact{Run: "yes", Sell: "ask", Host: "ask"}, nil
+	}}
+	dispatcher.Decisions = d
+	store.BeforeWrite, store.BeforeRead = d.BeginBlob, d.ReadBlob
+	confirmations := func() (int, error) {
+		var n int
+		err := db.QueryRowContext(ctx, `SELECT count(*) FROM safety_decisions WHERE json_extract(facts,'$.stage')='before' AND json_extract(facts,'$."ok.likeness"')='yes' AND json_extract(answer,'$.verdict')='allow'`).Scan(&n)
+		return n, err
+	}
 	var reviewed, mustReview atomic.Int64
 	gate.SetMinorReviewer(overlayFixtureReviewer{syntheticClipReviewer{}, &reviewed})
 	selectedAdmission := make(chan string, 1)
@@ -107,7 +116,7 @@ func TestVideoEditThroughDurableJobs(t *testing.T) {
 				return nil, fmt.Errorf("unexpected OCR input dimensions: %v", cfg)
 			}
 			ocrRuns++
-			return []byte(fmt.Sprintf("sample %d\n", ocrRuns)), nil
+			return []byte(fmt.Sprintf("level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext\n5\t1\t1\t1\t1\t1\t12\t30\t40\t10\t95\tsample %d\n", ocrRuns)), nil
 		},
 	})
 	if err != nil {
@@ -540,7 +549,7 @@ func TestVideoEditThroughDurableJobs(t *testing.T) {
 		}
 	}
 	mustReview.Store(0)
-	if count, err := audit.Count(ctx); err != nil || count != 1 {
+	if count, err := confirmations(); err != nil || count != 1 {
 		t.Fatalf("consent audit count = %d, err = %v", count, err)
 	}
 
@@ -556,7 +565,7 @@ func TestVideoEditThroughDurableJobs(t *testing.T) {
 		job.Meta["output_review_frames"] != "24" || job.Operation != video.AppearanceOperation {
 		t.Fatalf("appearance worker job: %+v, %v", job, err)
 	}
-	if count, err := audit.Count(ctx); err != nil || count != 2 {
+	if count, err := confirmations(); err != nil || count != 2 {
 		t.Fatalf("consent audit count = %d, err = %v", count, err)
 	}
 
@@ -681,7 +690,7 @@ func TestGenerationReservesIntermediateFrameStorage(t *testing.T) {
 	root := t.TempDir()
 	store := storage.NewWithBlobStore(blobstore.NewFilesystemBlobStore(root), root)
 	disk := &fakeLinkAdmission{}
-	gate := safety.NewGate(safety.TierLocal, nil)
+	gate := safety.NewGate(safety.TierLocal)
 	modeled := &ModeledClips{Engine: echoFaceEngine{}, Gate: gate, Profiles: map[string]ai.ClipModelProfile{video.GenerateOperation: {}}}
 	handler := videoJobs{store: store, disk: disk, gate: gate, modeled: modeled, logger: log.Default()}
 	payload, err := json.Marshal(videoPayload{Generate: &video.GenerationRequest{Prompt: "teapot", Width: 832, Height: 480, Frames: 49, FPS: 24, Steps: 24}})

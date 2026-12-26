@@ -1,22 +1,10 @@
-// Package modules is the single registration point for the scenario's
-// API modules' static metadata. Both api/main.go and
-// api/cmd/gen-endpoints/main.go import this package to enumerate
-// domains uniformly.
-//
-// The runtime Module(...) constructors stay inline in main.go's
-// server.New(...) call — they need live deps (db handle, clock, logger)
-// and abstracting them is needless ceremony. This package only handles
-// the static side: the Endpoints slice each handler exports for
-// codegen, and the Schema() function each handler re-exports for
-// EnsureSchemas.
-//
-// Adding a domain: add two lines below — one in AllEndpoints, one in
-// AllSchemas. The runtime constructor lands in main.go's server.New
-// call as a third line. Three central lines per new domain, no other
-// central registry mutations.
+// Package modules collects endpoint descriptions, protocol descriptors and
+// schema providers for the running server and the endpoint generator. Runtime
+// constructors stay in main so their dependencies have one explicit owner.
 package modules
 
 import (
+	"image-tools/internal/access"
 	"image-tools/internal/module"
 
 	apidb "github.com/vrooli/api-core/database"
@@ -25,29 +13,31 @@ import (
 	adaptersH "image-tools/handlers/adapters"
 	aiH "image-tools/handlers/ai"
 	analysisH "image-tools/handlers/analysis"
+	evidenceH "image-tools/handlers/api/evidence"
+	libraryH "image-tools/handlers/api/library"
+	measuresH "image-tools/handlers/api/measures"
+	recipesH "image-tools/handlers/api/recipes"
+	straysH "image-tools/handlers/api/strays"
 	catalogH "image-tools/handlers/catalog"
 	diffH "image-tools/handlers/diff"
 	healthH "image-tools/handlers/health"
 	jobsH "image-tools/handlers/jobs"
-	libraryH "image-tools/handlers/api/library"
 	looksH "image-tools/handlers/looks"
-	measuresH "image-tools/handlers/api/measures"
 	modelsH "image-tools/handlers/models"
 	opsH "image-tools/handlers/ops"
 	preparationH "image-tools/handlers/preparation"
 	qualityH "image-tools/handlers/quality"
-	recipesH "image-tools/handlers/api/recipes"
 	safetyH "image-tools/handlers/safety"
 	selectionH "image-tools/handlers/selection"
-	straysH "image-tools/handlers/api/strays"
+	stepsH "image-tools/handlers/steps"
 	internalcleanup "image-tools/internal/cleanup"
 	localdb "image-tools/internal/database"
+	"image-tools/internal/entitlement"
+	"image-tools/internal/evidence"
 	internallibrary "image-tools/internal/library"
-	internalmeasures "image-tools/internal/measures"
 	internalmodelstorage "image-tools/internal/modelstorage"
 	internalquarantine "image-tools/internal/quarantine"
-	internalrecipes "image-tools/internal/recipes"
-	internalverdicts "image-tools/internal/verdicts"
+	"image-tools/internal/steps"
 
 	adaptersv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/adapters"
 	aiv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/ai"
@@ -71,6 +61,7 @@ import (
 func AllEndpoints() []module.EndpointDescriptor {
 	out := make([]module.EndpointDescriptor, 0)
 	out = append(out, healthH.Endpoints...)
+	out = append(out, access.Endpoints...)
 	out = append(out, adaptersH.Endpoints...)
 	out = append(out, catalogH.Endpoints...)
 	out = append(out, aiH.Endpoints...)
@@ -82,12 +73,15 @@ func AllEndpoints() []module.EndpointDescriptor {
 	out = append(out, looksH.Endpoints...)
 	out = append(out, modelsH.Endpoints...)
 	out = append(out, measuresH.Endpoints...)
+	out = append(out, evidenceH.Endpoints...)
 	out = append(out, opsH.Endpoints...)
 	out = append(out, preparationH.Endpoints...)
 	out = append(out, recipesH.Endpoints...)
 	out = append(out, qualityH.Endpoints...)
 	out = append(out, safetyH.Endpoints...)
 	out = append(out, selectionH.Endpoints...)
+	out = append(out, stepsH.Endpoints...)
+	out = append(out, entitlement.Endpoints...)
 	out = append(out, straysH.Endpoints...)
 	return out
 }
@@ -102,7 +96,7 @@ func AllEndpoints() []module.EndpointDescriptor {
 // test then covers it automatically — there is no per-domain parity
 // test to write.
 //
-// REST-exception-only domains (none in the template today) are simply
+// HTTP-only domains are simply
 // not listed here; the global test never inspects them, and the
 // gen-endpoints validateTransport pass enforces their RESTException
 // tags at codegen time.
@@ -135,27 +129,27 @@ func AllProtoFiles() []ProtoFileEntry {
 // schema (always first; cross-cutting infrastructure runs before any
 // domain table). Consumed by main.go's database.EnsureSchemas call.
 //
-// Order matters: system → health → jobs → library → looks → models → … (domains alphabetical).
+// Order matters: system → health → jobs → library → models → … (domains alphabetical).
 // Postgres scenarios that put `CREATE EXTENSION ...` in system.sql rely
 // on system running before any domain that references the extension.
 func AllSchemas() []apidb.SchemaProvider {
 	return []apidb.SchemaProvider{
 		apidb.SchemaProviderFunc(localdb.SystemSchema),
 		apidb.SchemaProviderFunc(healthH.Schema),
+		apidb.SchemaProviderFunc(access.Schema),
 		apidb.SchemaProviderFunc(adaptersH.Schema),
 		apidb.SchemaProviderFunc(aiH.Schema),
 		apidb.SchemaProviderFunc(analysisH.Schema),
 		apidb.SchemaProviderFunc(jobsH.Schema),
 		apidb.SchemaProviderFunc(internallibrary.Schema),
-		apidb.SchemaProviderFunc(looksH.Schema),
-		apidb.SchemaProviderFunc(internalmeasures.Schema),
+		apidb.SchemaProviderFunc(evidence.Schema),
 		apidb.SchemaProviderFunc(modelsH.Schema),
 		apidb.SchemaProviderFunc(internalmodelstorage.Schema),
-		apidb.SchemaProviderFunc(internalverdicts.Schema),
+
 		apidb.SchemaProviderFunc(internalquarantine.Schema),
 		apidb.SchemaProviderFunc(opsH.Schema),
 		apidb.SchemaProviderFunc(preparationH.Schema),
-		apidb.SchemaProviderFunc(internalrecipes.Schema),
 		apidb.SchemaProviderFunc(safetyH.Schema),
+		apidb.SchemaProviderFunc(steps.Schema),
 	}
 }

@@ -3,19 +3,19 @@ package jobs
 import (
 	"context"
 	"fmt"
-	"io"
-	"net/http"
-	"os"
 	"strconv"
 	"strings"
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/vrooli/cli-core/cliapp"
 	jobsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/jobs"
 	jobsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/jobs/jobs_v1connect"
-	"image-tools/cli/internal/actor"
 
-	"github.com/vrooli/cli-core/cliapp"
+	"image-tools/cli/internal/actor"
+	"image-tools/cli/internal/jobstate"
+	"image-tools/cli/internal/media"
+	"image-tools/cli/internal/rpc"
 )
 
 type handlers struct {
@@ -33,17 +33,17 @@ func newHandlers(core *cliapp.ScenarioApp) *handlers {
 
 func (h *handlers) get(ctx cliapp.RunContext) error {
 	id := ctx.Positional("id")
-	resp, err := h.client.GetJob(context.Background(), connect.NewRequest(&jobsv1.GetJobRequest{Id: id}))
+	resp, err := rpc.Call(fmt.Sprintf("get job %q", id), h.client.GetJob, &jobsv1.GetJobRequest{Id: id})
 	if err != nil {
-		return cliapp.WrapAPIError(fmt.Sprintf("get job %q", id), err, nil)
+		return err
 	}
-	if resp == nil || resp.Msg == nil || resp.Msg.Job == nil {
+	if resp.Job == nil {
 		return fmt.Errorf("server returned no job")
 	}
-	return cliapp.RenderProtoList(ctx, resp.Msg, cliapp.ListReport{
-		Summary:        []string{fmt.Sprintf("Job %s is %s.", resp.Msg.Job.Id, jobStateLabel(resp.Msg.Job.State))},
+	return cliapp.RenderProtoList(ctx, resp, cliapp.ListReport{
+		Summary:        []string{fmt.Sprintf("Job %s is %s.", resp.Job.Id, jobStateLabel(resp.Job.State))},
 		ResultsHeading: "Job",
-		Results:        []string{formatJob(resp.Msg.Job)},
+		Results:        []string{formatJob(resp.Job)},
 	})
 }
 
@@ -51,17 +51,13 @@ func (h *handlers) get(ctx cliapp.RunContext) error {
 // returns it. No polling — a single round trip.
 func (h *handlers) wait(ctx cliapp.RunContext) error {
 	id := ctx.Positional("id")
-	resp, err := h.client.WaitJob(context.Background(), connect.NewRequest(&jobsv1.WaitJobRequest{Id: id}))
+	resp, err := jobstate.Wait(context.Background(), h.core, id)
 	if err != nil {
-		return cliapp.WrapAPIError(fmt.Sprintf("wait for job %q", id), err, nil)
+		return err
 	}
-	if resp == nil || resp.Msg == nil || resp.Msg.Job == nil {
-		return fmt.Errorf("server returned no job")
-	}
-	return cliapp.RenderProtoList(ctx, resp.Msg, cliapp.ListReport{
-		Summary:        []string{fmt.Sprintf("Job %s finished: %s.", resp.Msg.Job.Id, jobStateLabel(resp.Msg.Job.State))},
-		ResultsHeading: "Job",
-		Results:        []string{formatJob(resp.Msg.Job)},
+	return cliapp.RenderProtoList(ctx, resp, cliapp.ListReport{
+		Summary:        []string{fmt.Sprintf("Job %s finished: %s.", resp.Job.Id, jobStateLabel(resp.Job.State))},
+		ResultsHeading: "Job", Results: []string{formatJob(resp.Job)},
 	})
 }
 
@@ -70,19 +66,16 @@ func (h *handlers) list(ctx cliapp.RunContext) error {
 	if err != nil {
 		return err
 	}
-	resp, err := h.client.ListJobs(context.Background(), connect.NewRequest(&jobsv1.ListJobsRequest{Limit: limit}))
+	msg, err := h.listJobs(context.Background(), limit)
 	if err != nil {
-		return cliapp.WrapAPIError("list jobs", err, nil)
+		return err
 	}
-	if resp == nil || resp.Msg == nil {
-		return fmt.Errorf("server returned no jobs response")
-	}
-	results := make([]string, 0, len(resp.Msg.Jobs))
-	for _, j := range resp.Msg.Jobs {
+	results := make([]string, 0, len(msg.Jobs))
+	for _, j := range msg.Jobs {
 		results = append(results, formatJob(j))
 	}
-	return cliapp.RenderProtoList(ctx, resp.Msg, cliapp.ListReport{
-		Summary:        []string{fmt.Sprintf("Found %d job(s).", len(resp.Msg.Jobs))},
+	return cliapp.RenderProtoList(ctx, msg, cliapp.ListReport{
+		Summary:        []string{fmt.Sprintf("Found %d job(s).", len(msg.Jobs))},
 		ResultsHeading: "Jobs",
 		Results:        results,
 		RetrievalHints: []string{
@@ -93,18 +86,42 @@ func (h *handlers) list(ctx cliapp.RunContext) error {
 	})
 }
 
+// The API caps a page to keep interactive lists small. Collectors request
+// longer histories explicitly. The default CLI behavior remains one page.
+func (h *handlers) listJobs(ctx context.Context, limit int32) (*jobsv1.ListJobsResponse, error) {
+	all := &jobsv1.ListJobsResponse{}
+	for {
+		request := &jobsv1.ListJobsRequest{Cursor: all.NextCursor, Limit: limit - int32(len(all.Jobs))}
+		resp, err := h.client.ListJobs(ctx, connect.NewRequest(request))
+		if err != nil {
+			return nil, cliapp.WrapAPIError("list jobs", err, nil)
+		}
+		if resp == nil || resp.Msg == nil {
+			return nil, fmt.Errorf("server returned no jobs response")
+		}
+		all.Jobs = append(all.Jobs, resp.Msg.Jobs...)
+		all.NextCursor = resp.Msg.NextCursor
+		if all.NextCursor == "" || len(all.Jobs) >= int(limit) {
+			return all, nil
+		}
+		if len(resp.Msg.Jobs) == 0 || request.Cursor == all.NextCursor {
+			return nil, fmt.Errorf("job list did not advance")
+		}
+	}
+}
+
 func (h *handlers) cancel(ctx cliapp.RunContext) error {
 	id := ctx.Positional("id")
-	resp, err := h.client.CancelJob(context.Background(), connect.NewRequest(&jobsv1.CancelJobRequest{Id: id}))
+	resp, err := rpc.Call(fmt.Sprintf("cancel job %q", id), h.client.CancelJob, &jobsv1.CancelJobRequest{Id: id})
 	if err != nil {
-		return cliapp.WrapAPIError(fmt.Sprintf("cancel job %q", id), err, nil)
+		return err
 	}
-	if resp == nil || resp.Msg == nil || resp.Msg.Job == nil {
+	if resp.Job == nil {
 		return fmt.Errorf("server returned no job")
 	}
-	return cliapp.RenderProtoMutation(ctx, resp.Msg, cliapp.MutationReport{
-		Result:  []string{fmt.Sprintf("Cancel requested for job %s (now %s).", resp.Msg.Job.Id, jobStateLabel(resp.Msg.Job.State))},
-		Changes: []string{formatJob(resp.Msg.Job)},
+	return cliapp.RenderProtoMutation(ctx, resp, cliapp.MutationReport{
+		Result:  []string{fmt.Sprintf("Cancel requested for job %s (now %s).", resp.Job.Id, jobStateLabel(resp.Job.State))},
+		Changes: []string{formatJob(resp.Job)},
 	})
 }
 
@@ -119,19 +136,19 @@ func (h *handlers) rate(ctx cliapp.RunContext) error {
 	if err != nil || score < 1 || score > 5 {
 		return fmt.Errorf("invalid --score %q: expected a whole number from 1 to 5", raw)
 	}
-	resp, err := h.client.RateJob(context.Background(), connect.NewRequest(&jobsv1.RateJobRequest{
+	resp, err := rpc.Call(fmt.Sprintf("rate job %q", id), h.client.RateJob, &jobsv1.RateJobRequest{
 		// #nosec G109 -- score is validated to 1..5 above.
 		JobId: id, Score: int32(score), Note: ctx.Flag("note"), Actor: actor.Name(),
-	}))
+	})
 	if err != nil {
-		return cliapp.WrapAPIError(fmt.Sprintf("rate job %q", id), err, nil)
+		return err
 	}
-	if resp == nil || resp.Msg == nil || resp.Msg.Rating == nil {
+	if resp.Rating == nil {
 		return fmt.Errorf("server returned no rating")
 	}
-	return cliapp.RenderProtoMutation(ctx, resp.Msg, cliapp.MutationReport{
+	return cliapp.RenderProtoMutation(ctx, resp, cliapp.MutationReport{
 		Result:  []string{fmt.Sprintf("Rated job %s %d of 5.", id, score)},
-		Changes: []string{formatRating(resp.Msg.Rating)},
+		Changes: []string{formatRating(resp.Rating)},
 		NextCommand: []string{
 			"`jobs ratings --model <id>` — list the ratings behind a model's verdict",
 			fmt.Sprintf("`jobs unrate %s` — remove this rating", id),
@@ -142,11 +159,11 @@ func (h *handlers) rate(ctx cliapp.RunContext) error {
 // unrate mirrors JobsService.ClearJobRating.
 func (h *handlers) unrate(ctx cliapp.RunContext) error {
 	id := ctx.Positional("id")
-	resp, err := h.client.ClearJobRating(context.Background(), connect.NewRequest(&jobsv1.ClearJobRatingRequest{JobId: id}))
+	resp, err := rpc.Call(fmt.Sprintf("remove rating of job %q", id), h.client.ClearJobRating, &jobsv1.ClearJobRatingRequest{JobId: id})
 	if err != nil {
-		return cliapp.WrapAPIError(fmt.Sprintf("remove rating of job %q", id), err, nil)
+		return err
 	}
-	return cliapp.RenderProtoMutation(ctx, resp.Msg, cliapp.MutationReport{
+	return cliapp.RenderProtoMutation(ctx, resp, cliapp.MutationReport{
 		Result: []string{fmt.Sprintf("Removed the rating of job %s.", id)},
 	})
 }
@@ -157,20 +174,20 @@ func (h *handlers) ratings(ctx cliapp.RunContext) error {
 	if err != nil {
 		return err
 	}
-	resp, err := h.client.ListJobRatings(context.Background(), connect.NewRequest(&jobsv1.ListJobRatingsRequest{
+	resp, err := rpc.Call("list job ratings", h.client.ListJobRatings, &jobsv1.ListJobRatingsRequest{
 		ModelId:   strings.TrimSpace(ctx.Flag("model")),
 		Operation: strings.TrimSpace(ctx.Flag("operation")),
 		Limit:     limit,
-	}))
+	})
 	if err != nil {
-		return cliapp.WrapAPIError("list job ratings", err, nil)
+		return err
 	}
-	results := make([]string, 0, len(resp.Msg.Ratings))
-	for _, r := range resp.Msg.Ratings {
+	results := make([]string, 0, len(resp.Ratings))
+	for _, r := range resp.Ratings {
 		results = append(results, formatRating(r))
 	}
-	return cliapp.RenderProtoList(ctx, resp.Msg, cliapp.ListReport{
-		Summary:        []string{fmt.Sprintf("Found %d rating(s).", len(resp.Msg.Ratings))},
+	return cliapp.RenderProtoList(ctx, resp, cliapp.ListReport{
+		Summary:        []string{fmt.Sprintf("Found %d rating(s).", len(resp.Ratings))},
 		ResultsHeading: "Ratings",
 		Results:        results,
 		RetrievalHints: []string{"`jobs rate <id> --score N --note ...` — rate a result", "`models get <id>` — see how ratings moved a verdict"},
@@ -200,10 +217,12 @@ func orNone(s string) string {
 // per line.
 func (h *handlers) watch(ctx cliapp.RunContext) error {
 	id := ctx.Positional("id")
-	stream, err := h.client.WatchJob(context.Background(), connect.NewRequest(&jobsv1.WatchJobRequest{Id: id}))
+	hc, base := cliapp.NewConnectHTTPClientWithTimeout(h.core, 0)
+	stream, err := jobsconnect.NewJobsServiceClient(hc, base).WatchJob(context.Background(), connect.NewRequest(&jobsv1.WatchJobRequest{Id: id}))
 	if err != nil {
 		return cliapp.WrapAPIError(fmt.Sprintf("watch job %q", id), err, nil)
 	}
+	defer stream.Close()
 	for stream.Receive() {
 		ev := stream.Msg()
 		if err := cliapp.RenderProtoList(ctx, ev, cliapp.ListReport{
@@ -270,24 +289,10 @@ func formatProgress(e *jobsv1.ProgressEvent) string {
 }
 
 func jobStateLabel(s jobsv1.JobState) string {
-	switch s {
-	case jobsv1.JobState_JOB_STATE_QUEUED:
-		return "queued"
-	case jobsv1.JobState_JOB_STATE_RUNNING:
-		return "running"
-	case jobsv1.JobState_JOB_STATE_ADMITTING:
-		return "admitting"
-	case jobsv1.JobState_JOB_STATE_CANCELING:
-		return "canceling"
-	case jobsv1.JobState_JOB_STATE_SUCCEEDED:
-		return "succeeded"
-	case jobsv1.JobState_JOB_STATE_FAILED:
-		return "failed"
-	case jobsv1.JobState_JOB_STATE_CANCELED:
-		return "canceled"
-	default:
-		return "unspecified"
+	if label := jobstate.DisplayName(s); label != "unknown" {
+		return label
 	}
+	return "unspecified"
 }
 
 func jobQueueLabel(queue jobsv1.JobQueue, legacyLane jobsv1.JobLane) string {
@@ -330,11 +335,11 @@ func (h *handlers) download(ctx cliapp.RunContext) error {
 	if out == "" {
 		return fmt.Errorf("--out is required")
 	}
-	resp, err := h.client.GetJob(context.Background(), connect.NewRequest(&jobsv1.GetJobRequest{Id: id}))
+	resp, err := rpc.Call(fmt.Sprintf("get job %q", id), h.client.GetJob, &jobsv1.GetJobRequest{Id: id})
 	if err != nil {
-		return cliapp.WrapAPIError(fmt.Sprintf("get job %q", id), err, nil)
+		return err
 	}
-	job := resp.Msg.GetJob()
+	job := resp.GetJob()
 	refs := job.GetResultRefs()
 	if len(refs) == 0 && job.GetResultRef() != "" {
 		refs = []string{job.GetResultRef()}
@@ -342,37 +347,11 @@ func (h *handlers) download(ctx cliapp.RunContext) error {
 	if idx >= len(refs) {
 		return fmt.Errorf("job %s has %d result(s); --index %d is out of range", id, len(refs), idx)
 	}
-	if err := downloadResult(h.core, refs[idx], out); err != nil {
+	if err := media.Save(h.core, refs[idx], out); err != nil {
 		return err
 	}
 	return ctx.RenderMutation(cliapp.MutationReport{
 		Result:  []string{fmt.Sprintf("Downloaded result %d of job %s", idx, id)},
 		Changes: []string{fmt.Sprintf("wrote %s", out)},
 	})
-}
-
-// downloadResult GETs a managed blob and writes it to out.
-func downloadResult(core *cliapp.ScenarioApp, ref, out string) error {
-	httpClient, baseURL := cliapp.NewConnectHTTPClient(core)
-	url := strings.TrimRight(baseURL, "/") + "/api/v1/blobs/" + ref
-	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, url, nil)
-	if err != nil {
-		return err
-	}
-	resp, err := httpClient.Do(req)
-	if err != nil {
-		return fmt.Errorf("download result: %w", err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("download result failed (%d)", resp.StatusCode)
-	}
-	data, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return err
-	}
-	if err := os.WriteFile(out, data, 0o644); err != nil {
-		return fmt.Errorf("write output %q: %w", out, err)
-	}
-	return nil
 }

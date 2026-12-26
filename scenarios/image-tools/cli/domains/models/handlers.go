@@ -7,16 +7,15 @@ import (
 	"fmt"
 	"strings"
 
-	"connectrpc.com/connect"
-	jobsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/jobs"
-	jobsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/jobs/jobs_v1connect"
+	"github.com/vrooli/cli-core/cliapp"
 	modelsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/models"
 	modelsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/models/models_v1connect"
-	"image-tools/cli/internal/actor"
-	"image-tools/cli/internal/jobstate"
-	"image-tools/cli/internal/verdictfmt"
 
-	"github.com/vrooli/cli-core/cliapp"
+	"image-tools/cli/internal/actor"
+	"image-tools/cli/internal/catalog"
+	"image-tools/cli/internal/jobstate"
+	"image-tools/cli/internal/rpc"
+	"image-tools/cli/internal/verdictfmt"
 )
 
 type handlers struct {
@@ -34,22 +33,19 @@ func newHandlers(core *cliapp.ScenarioApp) *handlers {
 
 func (h *handlers) list(ctx cliapp.RunContext) error {
 	op := strings.TrimSpace(ctx.Flag("operation"))
-	resp, err := h.client.ListModels(context.Background(), connect.NewRequest(&modelsv1.ListModelsRequest{Operation: op}))
+	resp, err := rpc.Call("list models", h.client.ListModels, &modelsv1.ListModelsRequest{Operation: op})
 	if err != nil {
-		return cliapp.WrapAPIError("list models", err, nil)
+		return err
 	}
-	if resp == nil || resp.Msg == nil {
-		return fmt.Errorf("server returned no models response")
-	}
-	results := make([]string, 0, len(resp.Msg.Models))
-	for _, m := range resp.Msg.Models {
+	results := make([]string, 0, len(resp.Models))
+	for _, m := range resp.Models {
 		results = append(results, formatModel(m))
 	}
-	summary := fmt.Sprintf("Found %d model(s).", len(resp.Msg.Models))
+	summary := fmt.Sprintf("Found %d model(s).", len(resp.Models))
 	if op != "" {
-		summary = fmt.Sprintf("Found %d model(s) for %q.", len(resp.Msg.Models), op)
+		summary = fmt.Sprintf("Found %d model(s) for %q.", len(resp.Models), op)
 	}
-	return cliapp.RenderProtoList(ctx, resp.Msg, cliapp.ListReport{
+	return cliapp.RenderProtoList(ctx, resp, cliapp.ListReport{
 		Summary:        []string{summary},
 		ResultsHeading: "Models",
 		Results:        results,
@@ -63,59 +59,56 @@ func (h *handlers) list(ctx cliapp.RunContext) error {
 
 func (h *handlers) get(ctx cliapp.RunContext) error {
 	id := ctx.Positional("id")
-	resp, err := h.client.GetModel(context.Background(), connect.NewRequest(&modelsv1.GetModelRequest{Id: id}))
+	resp, err := rpc.Call(fmt.Sprintf("get model %q", id), h.client.GetModel, &modelsv1.GetModelRequest{Id: id})
 	if err != nil {
-		return cliapp.WrapAPIError(fmt.Sprintf("get model %q", id), err, nil)
+		return err
 	}
-	if resp == nil || resp.Msg == nil || resp.Msg.Model == nil {
+	if resp.Model == nil {
 		return fmt.Errorf("server returned no model")
 	}
-	return cliapp.RenderProtoList(ctx, resp.Msg, cliapp.ListReport{
-		Summary:        []string{fmt.Sprintf("Model %s.", resp.Msg.Model.Id)},
+	return cliapp.RenderProtoList(ctx, resp, cliapp.ListReport{
+		Summary:        []string{fmt.Sprintf("Model %s.", resp.Model.Id)},
 		ResultsHeading: "Model",
-		Results:        []string{formatModelDetail(resp.Msg.Model)},
+		Results:        []string{formatModelDetail(resp.Model)},
 	})
 }
 
 func (h *handlers) operations(ctx cliapp.RunContext) error {
-	resp, err := h.client.ListOperations(context.Background(), connect.NewRequest(&modelsv1.ListOperationsRequest{}))
+	resp, err := rpc.Call("list operations", h.client.ListOperations, &modelsv1.ListOperationsRequest{})
 	if err != nil {
-		return cliapp.WrapAPIError("list operations", err, nil)
+		return err
 	}
-	if resp == nil || resp.Msg == nil {
-		return fmt.Errorf("server returned no operations response")
-	}
-	return cliapp.RenderProtoList(ctx, resp.Msg, cliapp.ListReport{
-		Summary:        []string{fmt.Sprintf("%d operation(s).", len(resp.Msg.Operations))},
+	return cliapp.RenderProtoList(ctx, resp, cliapp.ListReport{
+		Summary:        []string{fmt.Sprintf("%d operation(s).", len(resp.Operations))},
 		ResultsHeading: "Operations",
-		Results:        resp.Msg.Operations,
+		Results:        resp.Operations,
 	})
 }
 
 func (h *handlers) selectModel(ctx cliapp.RunContext) error {
 	op := ctx.Positional("operation")
-	resp, err := h.client.SelectModel(context.Background(), connect.NewRequest(&modelsv1.SelectModelRequest{
+	resp, err := rpc.Call(fmt.Sprintf("select model for %q", op), h.client.SelectModel, &modelsv1.SelectModelRequest{
 		Operation:  op,
 		OverrideId: strings.TrimSpace(ctx.Flag("override")),
-	}))
+	})
 	if err != nil {
-		return cliapp.WrapAPIError(fmt.Sprintf("select model for %q", op), err, nil)
+		return err
 	}
-	if resp == nil || resp.Msg == nil || resp.Msg.Model == nil {
+	if resp.Model == nil {
 		return fmt.Errorf("server returned no selection")
 	}
 	results := []string{
-		formatModel(resp.Msg.Model),
-		"verdict: " + verdictfmt.Line(resp.Msg.Verdict),
-		"reason: " + resp.Msg.Reason,
-		fmt.Sprintf("gpu_viable: %t", resp.Msg.GpuViable),
+		formatModel(resp.Model),
+		"verdict: " + verdictfmt.Line(resp.Verdict),
+		"reason: " + resp.Reason,
+		fmt.Sprintf("gpu_viable: %t", resp.GpuViable),
 	}
-	results = append(results, verdictfmt.Evidence(resp.Msg.Verdict, "evidence: ")...)
-	for _, w := range resp.Msg.Warnings {
+	results = append(results, verdictfmt.Evidence(resp.Verdict, "evidence: ")...)
+	for _, w := range resp.Warnings {
 		results = append(results, "warning: "+w)
 	}
-	return cliapp.RenderProtoList(ctx, resp.Msg, cliapp.ListReport{
-		Summary:        []string{fmt.Sprintf("Selected %s for %q.", resp.Msg.Model.Id, op)},
+	return cliapp.RenderProtoList(ctx, resp, cliapp.ListReport{
+		Summary:        []string{fmt.Sprintf("Selected %s for %q.", resp.Model.Id, op)},
 		ResultsHeading: "Selection",
 		Results:        results,
 	})
@@ -126,20 +119,20 @@ func (h *handlers) selectModel(ctx cliapp.RunContext) error {
 // (native-vs-derived, backend tier, safety weight) without executing.
 func (h *handlers) explain(ctx cliapp.RunContext) error {
 	op := ctx.Positional("operation")
-	resp, err := h.client.ExplainResolution(context.Background(), connect.NewRequest(&modelsv1.ExplainResolutionRequest{
+	resp, err := rpc.Call(fmt.Sprintf("explain resolution for %q", op), h.client.ExplainResolution, &modelsv1.ExplainResolutionRequest{
 		Operation:     op,
 		ModelId:       strings.TrimSpace(ctx.Flag("model")),
 		AllowByok:     ctx.BoolFlag("byok"),
 		QualityPolicy: strings.TrimSpace(ctx.Flag("quality-policy")),
 		ForceCpu:      ctx.BoolFlag("force-cpu"),
-	}))
+	})
 	if err != nil {
-		return cliapp.WrapAPIError(fmt.Sprintf("explain resolution for %q", op), err, nil)
+		return err
 	}
-	if resp == nil || resp.Msg == nil || resp.Msg.Resolution == nil {
+	if resp.Resolution == nil {
 		return fmt.Errorf("server returned no resolution")
 	}
-	r := resp.Msg.Resolution
+	r := resp.Resolution
 	results := []string{
 		fmt.Sprintf("model: %s (%s)", r.ModelId, r.ModelName),
 		"support: " + r.Support,
@@ -164,7 +157,7 @@ func (h *handlers) explain(ctx cliapp.RunContext) error {
 	for _, w := range r.Warnings {
 		results = append(results, "warning: "+w)
 	}
-	return cliapp.RenderProtoList(ctx, resp.Msg, cliapp.ListReport{
+	return cliapp.RenderProtoList(ctx, resp, cliapp.ListReport{
 		Summary:        []string{fmt.Sprintf("%s would run %q as a %s op.", r.ModelId, op, r.Support)},
 		ResultsHeading: "Resolution",
 		Results:        results,
@@ -174,29 +167,29 @@ func (h *handlers) explain(ctx cliapp.RunContext) error {
 func (h *handlers) setEnabled(ctx cliapp.RunContext) error {
 	id := ctx.Positional("id")
 	enabled := !ctx.BoolFlag("disable")
-	resp, err := h.client.SetModelEnabled(context.Background(), connect.NewRequest(&modelsv1.SetModelEnabledRequest{
+	resp, err := rpc.Call(fmt.Sprintf("set model %q enabled=%t", id, enabled), h.client.SetModelEnabled, &modelsv1.SetModelEnabledRequest{
 		Id:      id,
 		Enabled: enabled,
 		Actor:   actor.Name(),
 		Reason:  strings.TrimSpace(ctx.Flag("reason")),
 		Pinned:  ctx.BoolFlag("pin"),
-	}))
+	})
 	if err != nil {
-		return cliapp.WrapAPIError(fmt.Sprintf("set model %q enabled=%t", id, enabled), err, nil)
+		return err
 	}
-	if resp == nil || resp.Msg == nil || resp.Msg.Model == nil {
+	if resp.Model == nil {
 		return fmt.Errorf("server returned no model")
 	}
 	verb := "Enabled"
 	if !enabled {
 		verb = "Disabled"
 	}
-	return cliapp.RenderProtoMutation(ctx, resp.Msg, cliapp.MutationReport{
-		Result:  []string{fmt.Sprintf("%s model %s.", verb, resp.Msg.Model.Id)},
-		Changes: []string{formatModel(resp.Msg.Model), verdictfmt.Override(resp.Msg.Model.Override)},
+	return cliapp.RenderProtoMutation(ctx, resp, cliapp.MutationReport{
+		Result:  []string{fmt.Sprintf("%s model %s.", verb, resp.Model.Id)},
+		Changes: []string{formatModel(resp.Model), verdictfmt.Override(resp.Model.Override)},
 		NextCommand: []string{
-			fmt.Sprintf("`models get %s` — confirm the new state", resp.Msg.Model.Id),
-			fmt.Sprintf("`models reset %s` — drop the override so it follows the seed again", resp.Msg.Model.Id),
+			fmt.Sprintf("`models get %s` — confirm the new state", resp.Model.Id),
+			fmt.Sprintf("`models reset %s` — drop the override so it follows the seed again", resp.Model.Id),
 		},
 	})
 }
@@ -204,30 +197,27 @@ func (h *handlers) setEnabled(ctx cliapp.RunContext) error {
 // reset mirrors ModelsService.ClearModelOverride.
 func (h *handlers) reset(ctx cliapp.RunContext) error {
 	id := ctx.Positional("id")
-	resp, err := h.client.ClearModelOverride(context.Background(), connect.NewRequest(&modelsv1.ClearModelOverrideRequest{Id: id}))
+	resp, err := rpc.Call(fmt.Sprintf("reset model %q", id), h.client.ClearModelOverride, &modelsv1.ClearModelOverrideRequest{Id: id})
 	if err != nil {
-		return cliapp.WrapAPIError(fmt.Sprintf("reset model %q", id), err, nil)
+		return err
 	}
-	if resp == nil || resp.Msg == nil || resp.Msg.Model == nil {
+	if resp.Model == nil {
 		return fmt.Errorf("server returned no model")
 	}
-	return cliapp.RenderProtoMutation(ctx, resp.Msg, cliapp.MutationReport{
-		Result:  []string{fmt.Sprintf("Model %s follows the seed again.", resp.Msg.Model.Id)},
-		Changes: []string{formatModel(resp.Msg.Model)},
+	return cliapp.RenderProtoMutation(ctx, resp, cliapp.MutationReport{
+		Result:  []string{fmt.Sprintf("Model %s follows the seed again.", resp.Model.Id)},
+		Changes: []string{formatModel(resp.Model)},
 	})
 }
 
 func (h *handlers) blocklist(ctx cliapp.RunContext) error {
-	resp, err := h.client.ListBlocklist(context.Background(), connect.NewRequest(&modelsv1.ListBlocklistRequest{}))
+	resp, err := rpc.Call("list blocklist", h.client.ListBlocklist, &modelsv1.ListBlocklistRequest{})
 	if err != nil {
-		return cliapp.WrapAPIError("list blocklist", err, nil)
+		return err
 	}
-	if resp == nil || resp.Msg == nil {
-		return fmt.Errorf("server returned no blocklist response")
-	}
-	results := make([]string, 0, len(resp.Msg.Entries))
+	results := make([]string, 0, len(resp.Entries))
 	gates, exclusions := 0, 0
-	for _, b := range resp.Msg.Entries {
+	for _, b := range resp.Entries {
 		results = append(results, formatGate(b))
 		if b.GetGate() == "exclusion" {
 			exclusions++
@@ -235,7 +225,7 @@ func (h *handlers) blocklist(ctx cliapp.RunContext) error {
 			gates++
 		}
 	}
-	return cliapp.RenderProtoList(ctx, resp.Msg, cliapp.ListReport{
+	return cliapp.RenderProtoList(ctx, resp, cliapp.ListReport{
 		Summary: []string{
 			fmt.Sprintf("%d license gate(s): normal local use is allowed; only the listed monetized, hosted or redistributed uses are refused.", gates),
 			fmt.Sprintf("%d exclusion(s): kept out of the catalog for a safety, technical or hardware-fit reason.", exclusions),
@@ -246,19 +236,15 @@ func (h *handlers) blocklist(ctx cliapp.RunContext) error {
 }
 
 func (h *handlers) doctor(ctx cliapp.RunContext) error {
-	resp, err := h.client.DoctorCatalog(context.Background(), connect.NewRequest(&modelsv1.DoctorCatalogRequest{}))
+	resp, err := rpc.Call("doctor model catalog", h.client.DoctorCatalog, &modelsv1.DoctorCatalogRequest{})
 	if err != nil {
-		return cliapp.WrapAPIError("doctor model catalog", err, nil)
+		return err
 	}
-	if resp == nil || resp.Msg == nil {
-		return fmt.Errorf("server returned no doctor response")
-	}
-	results := make([]string, 0, len(resp.Msg.Findings))
-	for _, f := range resp.Msg.Findings {
-		results = append(results, formatFinding(f))
-	}
+	status, results := catalog.Findings(resp.Ok, resp.Findings, formatFinding, func(f *modelsv1.CatalogFinding) bool {
+		return f.GetSeverity() == modelsv1.CatalogFindingSeverity_CATALOG_FINDING_SEVERITY_INFO
+	})
 	ready := 0
-	for _, model := range resp.Msg.Models {
+	for _, model := range resp.Models {
 		if model.State == modelsv1.ModelLifecycleState_MODEL_LIFECYCLE_STATE_READY {
 			ready++
 		}
@@ -268,23 +254,8 @@ func (h *handlers) doctor(ctx cliapp.RunContext) error {
 	if len(results) == 0 {
 		results = append(results, "no findings")
 	}
-	issues, notes := 0, 0
-	for _, f := range resp.Msg.Findings {
-		if f.GetSeverity() == modelsv1.CatalogFindingSeverity_CATALOG_FINDING_SEVERITY_INFO {
-			notes++
-		} else {
-			issues++
-		}
-	}
-	status := "Catalog doctor passed."
-	if !resp.Msg.Ok {
-		status = fmt.Sprintf("Catalog doctor found %d issue(s).", issues)
-	}
-	if notes > 0 {
-		status += fmt.Sprintf(" %d informational note(s) need no action for normal use.", notes)
-	}
-	if err := cliapp.RenderProtoList(ctx, resp.Msg, cliapp.ListReport{
-		Summary:        []string{status, fmt.Sprintf("Model lifecycle: %d ready / %d catalog entries.", ready, len(resp.Msg.Models))},
+	if err := cliapp.RenderProtoList(ctx, resp, cliapp.ListReport{
+		Summary:        []string{status, fmt.Sprintf("Model lifecycle: %d ready / %d catalog entries.", ready, len(resp.Models))},
 		ResultsHeading: "Lifecycle and findings",
 		Results:        results,
 		RetrievalHints: []string{
@@ -294,38 +265,33 @@ func (h *handlers) doctor(ctx cliapp.RunContext) error {
 	}); err != nil {
 		return err
 	}
-	if !resp.Msg.Ok {
+	if !resp.Ok {
 		return fmt.Errorf("model catalog doctor failed")
 	}
 	return nil
 }
 
 func (h *handlers) provision(ctx cliapp.RunContext) error {
-	var ids []string
-	for _, id := range strings.Split(ctx.Flag("models"), ",") {
-		if id = strings.TrimSpace(id); id != "" {
-			ids = append(ids, id)
-		}
-	}
+	ids := splitModelIDs(ctx.FlagValues("models"))
 	hostFit := len(ids) == 0
-	resp, err := h.client.ProvisionModels(context.Background(), connect.NewRequest(&modelsv1.ProvisionModelsRequest{ModelIds: ids}))
+	resp, err := rpc.Call("provision local models", h.client.ProvisionModels, &modelsv1.ProvisionModelsRequest{ModelIds: ids})
 	if err != nil {
-		return cliapp.WrapAPIError("provision local models", err, nil)
+		return err
 	}
-	if resp == nil || resp.Msg == nil || resp.Msg.JobId == "" {
+	if resp.JobId == "" {
 		return errors.New("server returned no provisioning job")
 	}
 	if !ctx.BoolFlag("wait") {
-		message := fmt.Sprintf("Preparing exactly %d explicitly requested models in job %s.", len(resp.Msg.ModelIds), resp.Msg.JobId)
+		message := fmt.Sprintf("Preparing exactly %d explicitly requested models in job %s.", len(resp.ModelIds), resp.JobId)
 		if hostFit {
-			message = fmt.Sprintf("Preparing a minimal host-fit model set for enabled capabilities in job %s (%d selected models). Readiness stays incomplete if any enabled capability lacks a host-fit, commercial-clean model.", resp.Msg.JobId, len(resp.Msg.ModelIds))
+			message = fmt.Sprintf("Preparing a minimal host-fit model set for enabled capabilities in job %s (%d selected models). Readiness stays incomplete if any enabled capability lacks a host-fit, commercial-clean model.", resp.JobId, len(resp.ModelIds))
 		}
-		return cliapp.RenderProtoMutation(ctx, resp.Msg, cliapp.MutationReport{
+		return cliapp.RenderProtoMutation(ctx, resp, cliapp.MutationReport{
 			Result:      []string{message},
-			NextCommand: []string{fmt.Sprintf("jobs wait %s", resp.Msg.JobId)},
+			NextCommand: []string{fmt.Sprintf("jobs wait %s", resp.JobId)},
 		})
 	}
-	job, waitErr := h.waitJob(resp.Msg.JobId)
+	job, waitErr := jobstate.WaitSuccess(context.Background(), h.core, resp.JobId)
 	if job == nil {
 		return waitErr
 	}
@@ -407,68 +373,20 @@ func (report provisionEvidence) resultLines(state, jobID string) []string {
 
 func (h *handlers) install(ctx cliapp.RunContext) error {
 	id := ctx.Positional("id")
-	resp, err := h.client.InstallModel(context.Background(), connect.NewRequest(&modelsv1.InstallModelRequest{Id: id}))
+	resp, err := rpc.Call(fmt.Sprintf("install model %q", id), h.client.InstallModel, &modelsv1.InstallModelRequest{Id: id})
 	if err != nil {
-		return cliapp.WrapAPIError(fmt.Sprintf("install model %q", id), err, nil)
+		return err
 	}
-	if resp == nil || resp.Msg == nil {
-		return fmt.Errorf("server returned no install response")
-	}
-	if resp.Msg.AlreadyInstalled {
-		return cliapp.RenderProtoMutation(ctx, resp.Msg, cliapp.MutationReport{
-			Result:  []string{fmt.Sprintf("Model %s is already installed.", id)},
-			Changes: []string{"no download job submitted"},
-			NextCommand: []string{
-				fmt.Sprintf("`models get %s` — confirm the install state", id),
-			},
-		})
-	}
-
-	submitted := fmt.Sprintf("Submitted model install or runtime-validation job for %s as job %s (~%ds, ~%dMB).",
-		id, resp.Msg.JobId, resp.Msg.EtaSeconds, resp.Msg.SizeMbApprox)
-
-	if !ctx.BoolFlag("wait") || resp.Msg.JobId == "" {
-		return cliapp.RenderProtoMutation(ctx, resp.Msg, cliapp.MutationReport{
-			Result: []string{submitted},
-			NextCommand: []string{
-				fmt.Sprintf("`jobs wait %s` — block once until the download finishes", resp.Msg.JobId),
-				fmt.Sprintf("`models install %s --wait` — submit and block in one step", id),
-			},
-		})
-	}
-
-	job, werr := h.waitJob(resp.Msg.JobId)
-	if werr != nil {
-		return werr
-	}
-	return cliapp.RenderProtoMutation(ctx, resp.Msg, cliapp.MutationReport{
-		Result:  []string{fmt.Sprintf("Install of %s %s (job %s).", id, jobstate.DisplayName(job.GetState()), job.GetId())},
-		Changes: []string{submitted},
-		NextCommand: []string{
-			fmt.Sprintf("`models get %s` — confirm the install state", id),
-		},
-	})
+	return catalog.Model.Install(ctx, h.core, id, resp)
 }
 
 func (h *handlers) remove(ctx cliapp.RunContext) error {
 	id := ctx.Positional("id")
-	resp, err := h.client.RemoveModel(context.Background(), connect.NewRequest(&modelsv1.RemoveModelRequest{Id: id}))
+	resp, err := rpc.Call(fmt.Sprintf("remove model %q", id), h.client.RemoveModel, &modelsv1.RemoveModelRequest{Id: id})
 	if err != nil {
-		return cliapp.WrapAPIError(fmt.Sprintf("remove model %q", id), err, nil)
+		return err
 	}
-	if resp == nil || resp.Msg == nil {
-		return fmt.Errorf("server returned no remove response")
-	}
-	result := fmt.Sprintf("Removed weights for %s.", id)
-	if !resp.Msg.Removed {
-		result = fmt.Sprintf("Model %s had no installed weights to remove.", id)
-	}
-	return cliapp.RenderProtoMutation(ctx, resp.Msg, cliapp.MutationReport{
-		Result: []string{result},
-		NextCommand: []string{
-			fmt.Sprintf("`models get %s` — confirm the install state", id),
-		},
-	})
+	return catalog.Model.Remove(ctx, id, resp)
 }
 
 func (h *handlers) addCustom(ctx cliapp.RunContext) error {
@@ -480,36 +398,33 @@ func (h *handlers) addCustom(ctx cliapp.RunContext) error {
 		Operations: operations,
 		Backend:    strings.TrimSpace(ctx.Flag("backend")),
 	}
-	resp, err := h.client.AddCustomModel(context.Background(), connect.NewRequest(&modelsv1.AddCustomModelRequest{
+	resp, err := rpc.Call(fmt.Sprintf("add custom model %q", id), h.client.AddCustomModel, &modelsv1.AddCustomModelRequest{
 		Model:       model,
 		LocalPath:   strings.TrimSpace(ctx.Flag("local-path")),
 		DownloadUrl: strings.TrimSpace(ctx.Flag("download-url")),
-	}))
+	})
 	if err != nil {
-		return cliapp.WrapAPIError(fmt.Sprintf("add custom model %q", id), err, nil)
+		return err
 	}
-	if resp == nil || resp.Msg == nil || resp.Msg.Model == nil {
+	if resp.Model == nil {
 		return fmt.Errorf("server returned no model")
 	}
-	return cliapp.RenderProtoMutation(ctx, resp.Msg, cliapp.MutationReport{
-		Result:  []string{fmt.Sprintf("Registered custom model %s.", resp.Msg.Model.Id)},
-		Changes: []string{formatModelDetail(resp.Msg.Model)},
+	return cliapp.RenderProtoMutation(ctx, resp, cliapp.MutationReport{
+		Result:  []string{fmt.Sprintf("Registered custom model %s.", resp.Model.Id)},
+		Changes: []string{formatModelDetail(resp.Model)},
 		NextCommand: []string{
-			fmt.Sprintf("`models get %s` — show the registered entry", resp.Msg.Model.Id),
+			fmt.Sprintf("`models get %s` — show the registered entry", resp.Model.Id),
 		},
 	})
 }
 
 func (h *handlers) inspect(ctx cliapp.RunContext) error {
 	source := strings.TrimSpace(ctx.Positional("source"))
-	resp, err := h.client.InspectModelSource(context.Background(), connect.NewRequest(&modelsv1.InspectModelSourceRequest{Source: source}))
+	resp, err := rpc.Call(fmt.Sprintf("inspect %q", source), h.client.InspectModelSource, &modelsv1.InspectModelSourceRequest{Source: source})
 	if err != nil {
-		return cliapp.WrapAPIError(fmt.Sprintf("inspect %q", source), err, nil)
+		return err
 	}
-	if resp == nil || resp.Msg == nil {
-		return fmt.Errorf("server returned no inspect response")
-	}
-	m := resp.Msg
+	m := resp
 	arch := m.GetArchitecture()
 	lines := []string{
 		fmt.Sprintf("source:        %s", m.GetSource()),
@@ -543,42 +458,21 @@ func (h *handlers) inspect(ctx cliapp.RunContext) error {
 
 func (h *handlers) importModel(ctx cliapp.RunContext) error {
 	source := strings.TrimSpace(ctx.Positional("source"))
-	resp, err := h.client.ImportModel(context.Background(), connect.NewRequest(&modelsv1.ImportModelRequest{
+	resp, err := rpc.Call(fmt.Sprintf("import %q", source), h.client.ImportModel, &modelsv1.ImportModelRequest{
 		Source:                 source,
 		Id:                     strings.TrimSpace(ctx.Flag("id")),
 		Name:                   strings.TrimSpace(ctx.Flag("name")),
 		Architecture:           strings.TrimSpace(ctx.Flag("architecture")),
 		Operations:             ctx.FlagValues("operation"),
 		AttestCommercialRights: ctx.BoolFlag("attest-commercial-rights"),
-	}))
+	})
 	if err != nil {
-		return cliapp.WrapAPIError(fmt.Sprintf("import %q", source), err, nil)
+		return err
 	}
-	if resp == nil || resp.Msg == nil || resp.Msg.Model == nil {
+	if resp.Model == nil {
 		return fmt.Errorf("server returned no model")
 	}
-	id := resp.Msg.Model.GetId()
-	if resp.Msg.AlreadyInstalled {
-		return cliapp.RenderProtoMutation(ctx, resp.Msg, cliapp.MutationReport{
-			Result:      []string{fmt.Sprintf("Imported %s; weights already present.", id)},
-			Changes:     []string{formatModelDetail(resp.Msg.Model)},
-			NextCommand: []string{fmt.Sprintf("`models get %s` — confirm the entry", id)},
-		})
-	}
-	result := fmt.Sprintf("Registered %s and submitted install job %s (~%ds).", id, resp.Msg.JobId, resp.Msg.EtaSeconds)
-	next := []string{
-		fmt.Sprintf("`jobs wait %s` — block once until the download finishes", resp.Msg.JobId),
-		fmt.Sprintf("`models get %s` — confirm the registered entry + install state", id),
-	}
-	if resp.Msg.JobId == "" {
-		result = fmt.Sprintf("Registered %s (no install job submitted).", id)
-		next = []string{fmt.Sprintf("`models install %s` — install the weights", id)}
-	}
-	return cliapp.RenderProtoMutation(ctx, resp.Msg, cliapp.MutationReport{
-		Result:      []string{result},
-		Changes:     []string{formatModelDetail(resp.Msg.Model)},
-		NextCommand: next,
-	})
+	return catalog.Model.Import(ctx, resp.Model.GetId(), formatModelDetail(resp.Model), resp)
 }
 
 // layoutLabel renders a ModelLayout enum as a short human label.
@@ -595,15 +489,12 @@ func layoutLabel(l modelsv1.ModelLayout) string {
 
 func (h *handlers) search(ctx cliapp.RunContext) error {
 	query := strings.ToLower(strings.TrimSpace(ctx.Positional("query")))
-	resp, err := h.client.ListModels(context.Background(), connect.NewRequest(&modelsv1.ListModelsRequest{}))
+	resp, err := rpc.Call("search models", h.client.ListModels, &modelsv1.ListModelsRequest{})
 	if err != nil {
-		return cliapp.WrapAPIError("search models", err, nil)
+		return err
 	}
-	if resp == nil || resp.Msg == nil {
-		return fmt.Errorf("server returned no models response")
-	}
-	matches := make([]*modelsv1.Model, 0, len(resp.Msg.Models))
-	for _, m := range resp.Msg.Models {
+	matches := make([]*modelsv1.Model, 0, len(resp.Models))
+	for _, m := range resp.Models {
 		if modelMatches(m, query) {
 			matches = append(matches, m)
 		}
@@ -641,25 +532,6 @@ func modelMatches(m *modelsv1.Model, query string) bool {
 		}
 	}
 	return false
-}
-
-// waitJob blocks once on JobsService.WaitJob and returns the terminal job. It
-// reuses the block-once-no-polling pattern from the ai domain.
-func (h *handlers) waitJob(jobID string) (*jobsv1.Job, error) {
-	// Provision/download work can legitimately take longer than the CLI's
-	// ordinary request timeout. WaitJob is the server-owned terminal wait, so
-	// let it block until the job finishes or the caller cancels the process.
-	httpClient, baseURL := cliapp.NewConnectHTTPClientWithTimeout(h.core, 0)
-	client := jobsconnect.NewJobsServiceClient(httpClient, baseURL)
-	resp, err := client.WaitJob(context.Background(), connect.NewRequest(&jobsv1.WaitJobRequest{Id: jobID}))
-	if err != nil {
-		return nil, cliapp.WrapAPIError("wait job", err, nil)
-	}
-	job := resp.Msg.GetJob()
-	if job.GetState() != jobsv1.JobState_JOB_STATE_SUCCEEDED {
-		return job, fmt.Errorf("install job %s %s: %s", jobID, jobstate.DisplayName(job.GetState()), job.GetError())
-	}
-	return job, nil
 }
 
 func formatModel(m *modelsv1.Model) string {

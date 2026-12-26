@@ -1,6 +1,10 @@
 package selection
 
-import "image-tools/internal/ai"
+import (
+	"image-tools/internal/ai"
+	"image-tools/internal/capability"
+	"sort"
+)
 
 // SuggestedEdit is one contextual edit for a region — a compiled, ready-to-submit
 // AI request shape. The caller submits it to the AI edge with the segment mask
@@ -26,59 +30,37 @@ type RegionClass struct {
 // classOrder is the stable display order for ListClasses.
 var classOrder = []string{ClassPerson, ClassSky, ClassFoliage, ClassBackground, ClassObject}
 
-// menus is the contextual edit table: region class → ordered edits. Each edit
-// names an AI op that EXISTS in the catalog (asserted by a test) and pre-fills a
-// prompt. requires_mask reflects whether the op consumes the selection mask
-// (whole-image ops like background_removal do not). This is the heart of the
-// compose-seam: it encodes "what edits make sense for a sky / a person / an
-// object" once, so callers don't re-derive it.
-var menus = map[string]RegionClass{
-	ClassPerson: {
-		Name:    ClassPerson,
-		Summary: "A skin-tone-dominant region (a person/subject). Never identity recognition.",
-		Edits: []SuggestedEdit{
-			{ID: "naturalize_skin", Label: "Naturalize skin", Description: "Re-add realistic pore-level texture to plasticky/over-smoothed skin.", Operation: "edit_instruct", Prompt: "make the skin look natural and realistic with subtle pores and texture, remove the plastic over-smoothed look, keep the same person", RequiresMask: true},
-			{ID: "change_clothing", Label: "Change clothing…", Description: "Replace the subject's outfit (describe it).", Operation: "edit_instruct", Prompt: "change the clothing to ", RequiresPrompt: true, RequiresMask: true},
-			{ID: "adjust_lighting", Label: "Soften lighting on subject", Description: "Even out harsh lighting on the selected subject.", Operation: "edit_instruct", Prompt: "soften and even out the lighting on the selected subject, keep the same person and pose", RequiresMask: true},
-			{ID: "remove", Label: "Remove person", Description: "Remove the subject and fill the gap from the surroundings.", Operation: "object_removal", RequiresMask: true},
-		},
-	},
-	ClassSky: {
-		Name:    ClassSky,
-		Summary: "An upper, bright, low-saturation or bluish region (the sky).",
-		Edits: []SuggestedEdit{
-			{ID: "replace", Label: "Replace sky…", Description: "Regenerate the sky region from a description.", Operation: "inpaint", Prompt: "a dramatic sunset sky with soft clouds", RequiresMask: true},
-			{ID: "clear_blue", Label: "Make sky clear blue", Description: "Replace with a clear blue daytime sky.", Operation: "inpaint", Prompt: "a clear blue daytime sky with a few soft clouds", RequiresMask: true},
-			{ID: "recolor", Label: "Recolor sky…", Description: "Shift the sky's colour/mood (describe it).", Operation: "edit_instruct", Prompt: "change the sky to ", RequiresPrompt: true, RequiresMask: true},
-		},
-	},
-	ClassFoliage: {
-		Name:    ClassFoliage,
-		Summary: "A green-dominant region (plants/trees/grass).",
-		Edits: []SuggestedEdit{
-			{ID: "lush", Label: "Make foliage lush", Description: "Make the foliage greener and healthier.", Operation: "edit_instruct", Prompt: "make the foliage lush, green and healthy", RequiresMask: true},
-			{ID: "autumn", Label: "Autumn colors", Description: "Shift the foliage to autumn tones.", Operation: "edit_instruct", Prompt: "change the foliage to warm autumn colors (orange, red, gold)", RequiresMask: true},
-			{ID: "remove", Label: "Remove foliage", Description: "Remove the foliage and fill the gap.", Operation: "object_removal", RequiresMask: true},
-		},
-	},
-	ClassBackground: {
-		Name:    ClassBackground,
-		Summary: "A large region touching most of the frame (the background).",
-		Edits: []SuggestedEdit{
-			{ID: "remove_bg", Label: "Remove background", Description: "Cut the subject out to transparency (whole-image).", Operation: "background_removal"},
-			{ID: "replace", Label: "Replace background…", Description: "Regenerate the background region from a description.", Operation: "inpaint", Prompt: "a clean studio backdrop", RequiresMask: true},
-			{ID: "blur", Label: "Blur background", Description: "Soften the background for a shallow-depth look.", Operation: "edit_instruct", Prompt: "blur the background to create a shallow depth of field, keep the subject sharp", RequiresMask: true},
-		},
-	},
-	ClassObject: {
-		Name:    ClassObject,
-		Summary: "A generic foreground object (the fallback class).",
-		Edits: []SuggestedEdit{
-			{ID: "remove", Label: "Remove this object", Description: "Remove the selected object and fill the gap.", Operation: "object_removal", RequiresMask: true},
-			{ID: "replace", Label: "Replace with…", Description: "Regenerate the selection from a description.", Operation: "inpaint", Prompt: "", RequiresPrompt: true, RequiresMask: true},
-			{ID: "recolor", Label: "Recolor…", Description: "Change the object's color/material (describe it).", Operation: "edit_instruct", Prompt: "change the selected object to ", RequiresPrompt: true, RequiresMask: true},
-		},
-	},
+// A class describes a selection. Each applicable tool supplies the menu item,
+// optional prompt, and its position among the other suggestions for that class.
+var menus = buildMenus()
+
+func buildMenus() map[string]RegionClass {
+	classes := map[string]RegionClass{
+		ClassPerson:     {Name: ClassPerson, Summary: "A skin-tone-dominant region (a person/subject). Never identity recognition."},
+		ClassSky:        {Name: ClassSky, Summary: "An upper, bright, low-saturation or bluish region (the sky)."},
+		ClassFoliage:    {Name: ClassFoliage, Summary: "A green-dominant region (plants/trees/grass)."},
+		ClassBackground: {Name: ClassBackground, Summary: "A large region touching most of the frame (the background)."},
+		ClassObject:     {Name: ClassObject, Summary: "A generic foreground object (the fallback class)."},
+	}
+	type item struct {
+		op string
+		capability.Suggestion
+	}
+	ordered := map[string][]item{}
+	for _, m := range capability.ByEngine(capability.EngineAI) {
+		for _, suggestion := range m.Suggestions {
+			ordered[suggestion.Class] = append(ordered[suggestion.Class], item{m.ID, suggestion})
+		}
+	}
+	for class, items := range ordered {
+		sort.Slice(items, func(i, j int) bool { return items[i].Order < items[j].Order })
+		region := classes[class]
+		for _, s := range items {
+			region.Edits = append(region.Edits, SuggestedEdit{ID: s.ID, Label: s.Label, Description: s.Description, Operation: s.op, Prompt: s.Prompt, RequiresPrompt: s.RequiresPrompt, RequiresMask: s.RequiresMask})
+		}
+		classes[class] = region
+	}
+	return classes
 }
 
 // ListClasses returns every region class + its contextual edit menu, in stable

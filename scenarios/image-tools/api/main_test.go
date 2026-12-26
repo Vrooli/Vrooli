@@ -32,7 +32,7 @@ func TestConfigureTestPoolSchemasInitializesOnlyLeasedPool(t *testing.T) {
 		t.Fatalf("leased pool jobs table count = %d, want 1", testTables)
 	}
 	var operationIndex int
-	if err := db.QueryRowContext(database.WithTestMode(ctx), "SELECT count(*) FROM sqlite_master WHERE type='index' AND name='idx_jobs_client_operation'").Scan(&operationIndex); err != nil {
+	if err := db.QueryRowContext(database.WithTestMode(ctx), "SELECT count(*) FROM sqlite_master WHERE type='index' AND name='idx_jobs_owner_operation' AND sql LIKE '%(owner_key, client_operation_id)%'").Scan(&operationIndex); err != nil {
 		t.Fatal(err)
 	}
 	if operationIndex != 1 {

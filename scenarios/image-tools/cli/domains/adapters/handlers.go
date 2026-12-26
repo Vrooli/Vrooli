@@ -10,14 +10,13 @@ import (
 	"strings"
 	"time"
 
-	"connectrpc.com/connect"
+	"github.com/vrooli/cli-core/cliapp"
 	adaptersv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/adapters"
 	adaptersconnect "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/adapters/adapters_v1connect"
-	jobsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/jobs"
-	jobsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/jobs/jobs_v1connect"
-	"image-tools/cli/internal/jobstate"
 
-	"github.com/vrooli/cli-core/cliapp"
+	"image-tools/cli/internal/catalog"
+	"image-tools/cli/internal/jobstate"
+	"image-tools/cli/internal/rpc"
 )
 
 type handlers struct {
@@ -36,22 +35,19 @@ func newHandlers(core *cliapp.ScenarioApp) *handlers {
 func (h *handlers) list(ctx cliapp.RunContext) error {
 	kind := strings.TrimSpace(ctx.Flag("kind"))
 	arch := strings.TrimSpace(ctx.Flag("architecture"))
-	resp, err := h.client.ListAdapters(context.Background(), connect.NewRequest(&adaptersv1.ListAdaptersRequest{
+	resp, err := rpc.Call("list adapters", h.client.ListAdapters, &adaptersv1.ListAdaptersRequest{
 		Kind:         kind,
 		Architecture: arch,
-	}))
+	})
 	if err != nil {
-		return cliapp.WrapAPIError("list adapters", err, nil)
+		return err
 	}
-	if resp == nil || resp.Msg == nil {
-		return fmt.Errorf("server returned no adapters response")
-	}
-	results := make([]string, 0, len(resp.Msg.Adapters))
-	for _, a := range resp.Msg.Adapters {
+	results := make([]string, 0, len(resp.Adapters))
+	for _, a := range resp.Adapters {
 		results = append(results, formatAdapter(a))
 	}
-	return cliapp.RenderProtoList(ctx, resp.Msg, cliapp.ListReport{
-		Summary:        []string{fmt.Sprintf("Found %d adapter(s).", len(resp.Msg.Adapters))},
+	return cliapp.RenderProtoList(ctx, resp, cliapp.ListReport{
+		Summary:        []string{fmt.Sprintf("Found %d adapter(s).", len(resp.Adapters))},
 		ResultsHeading: "Adapters",
 		Results:        results,
 		RetrievalHints: []string{
@@ -64,17 +60,17 @@ func (h *handlers) list(ctx cliapp.RunContext) error {
 
 func (h *handlers) get(ctx cliapp.RunContext) error {
 	id := ctx.Positional("id")
-	resp, err := h.client.GetAdapter(context.Background(), connect.NewRequest(&adaptersv1.GetAdapterRequest{Id: id}))
+	resp, err := rpc.Call(fmt.Sprintf("get adapter %q", id), h.client.GetAdapter, &adaptersv1.GetAdapterRequest{Id: id})
 	if err != nil {
-		return cliapp.WrapAPIError(fmt.Sprintf("get adapter %q", id), err, nil)
+		return err
 	}
-	if resp == nil || resp.Msg == nil || resp.Msg.Adapter == nil {
+	if resp.Adapter == nil {
 		return fmt.Errorf("server returned no adapter")
 	}
-	return cliapp.RenderProtoList(ctx, resp.Msg, cliapp.ListReport{
-		Summary:        []string{fmt.Sprintf("Adapter %s.", resp.Msg.Adapter.Id)},
+	return cliapp.RenderProtoList(ctx, resp, cliapp.ListReport{
+		Summary:        []string{fmt.Sprintf("Adapter %s.", resp.Adapter.Id)},
 		ResultsHeading: "Adapter",
-		Results:        []string{formatAdapterDetail(resp.Msg.Adapter)},
+		Results:        []string{formatAdapterDetail(resp.Adapter)},
 	})
 }
 
@@ -103,60 +99,41 @@ func (h *handlers) terms(ctx cliapp.RunContext) error {
 func (h *handlers) setEnabled(ctx cliapp.RunContext) error {
 	id := ctx.Positional("id")
 	enabled := !ctx.BoolFlag("disable")
-	resp, err := h.client.SetAdapterEnabled(context.Background(), connect.NewRequest(&adaptersv1.SetAdapterEnabledRequest{
+	resp, err := rpc.Call(fmt.Sprintf("set adapter %q enabled=%t", id, enabled), h.client.SetAdapterEnabled, &adaptersv1.SetAdapterEnabledRequest{
 		Id:      id,
 		Enabled: enabled,
-	}))
+	})
 	if err != nil {
-		return cliapp.WrapAPIError(fmt.Sprintf("set adapter %q enabled=%t", id, enabled), err, nil)
+		return err
 	}
-	if resp == nil || resp.Msg == nil || resp.Msg.Adapter == nil {
+	if resp.Adapter == nil {
 		return fmt.Errorf("server returned no adapter")
 	}
 	verb := "Enabled"
 	if !enabled {
 		verb = "Disabled"
 	}
-	return cliapp.RenderProtoMutation(ctx, resp.Msg, cliapp.MutationReport{
-		Result:  []string{fmt.Sprintf("%s adapter %s.", verb, resp.Msg.Adapter.Id)},
-		Changes: []string{formatAdapter(resp.Msg.Adapter)},
+	return cliapp.RenderProtoMutation(ctx, resp, cliapp.MutationReport{
+		Result:  []string{fmt.Sprintf("%s adapter %s.", verb, resp.Adapter.Id)},
+		Changes: []string{formatAdapter(resp.Adapter)},
 		NextCommand: []string{
-			fmt.Sprintf("`adapters get %s` — confirm the new state", resp.Msg.Adapter.Id),
+			fmt.Sprintf("`adapters get %s` — confirm the new state", resp.Adapter.Id),
 		},
 	})
 }
 
 func (h *handlers) doctor(ctx cliapp.RunContext) error {
-	resp, err := h.client.DoctorCatalog(context.Background(), connect.NewRequest(&adaptersv1.DoctorCatalogRequest{}))
+	resp, err := rpc.Call("doctor adapter catalog", h.client.DoctorCatalog, &adaptersv1.DoctorCatalogRequest{})
 	if err != nil {
-		return cliapp.WrapAPIError("doctor adapter catalog", err, nil)
+		return err
 	}
-	if resp == nil || resp.Msg == nil {
-		return fmt.Errorf("server returned no doctor response")
-	}
-	results := make([]string, 0, len(resp.Msg.Findings))
-	for _, f := range resp.Msg.Findings {
-		results = append(results, formatFinding(f))
-	}
+	status, results := catalog.Findings(resp.Ok, resp.Findings, formatFinding, func(f *adaptersv1.CatalogFinding) bool {
+		return f.GetSeverity() == adaptersv1.CatalogFindingSeverity_CATALOG_FINDING_SEVERITY_INFO
+	})
 	if len(results) == 0 {
 		results = append(results, "no findings")
 	}
-	issues, notes := 0, 0
-	for _, f := range resp.Msg.Findings {
-		if f.GetSeverity() == adaptersv1.CatalogFindingSeverity_CATALOG_FINDING_SEVERITY_INFO {
-			notes++
-		} else {
-			issues++
-		}
-	}
-	status := "Catalog doctor passed."
-	if !resp.Msg.Ok {
-		status = fmt.Sprintf("Catalog doctor found %d issue(s).", issues)
-	}
-	if notes > 0 {
-		status += fmt.Sprintf(" %d informational note(s) need no action for normal use.", notes)
-	}
-	if err := cliapp.RenderProtoList(ctx, resp.Msg, cliapp.ListReport{
+	if err := cliapp.RenderProtoList(ctx, resp, cliapp.ListReport{
 		Summary:        []string{status},
 		ResultsHeading: "Findings",
 		Results:        results,
@@ -167,7 +144,7 @@ func (h *handlers) doctor(ctx cliapp.RunContext) error {
 	}); err != nil {
 		return err
 	}
-	if !resp.Msg.Ok {
+	if !resp.Ok {
 		return fmt.Errorf("adapter catalog doctor failed")
 	}
 	return nil
@@ -176,22 +153,19 @@ func (h *handlers) doctor(ctx cliapp.RunContext) error {
 func (h *handlers) compatible(ctx cliapp.RunContext) error {
 	modelID := strings.TrimSpace(ctx.Flag("model"))
 	arch := strings.TrimSpace(ctx.Flag("architecture"))
-	resp, err := h.client.ListCompatibleAdapters(context.Background(), connect.NewRequest(&adaptersv1.ListCompatibleAdaptersRequest{
+	resp, err := rpc.Call("list compatible adapters", h.client.ListCompatibleAdapters, &adaptersv1.ListCompatibleAdaptersRequest{
 		ModelId:      modelID,
 		Architecture: arch,
-	}))
+	})
 	if err != nil {
-		return cliapp.WrapAPIError("list compatible adapters", err, nil)
+		return err
 	}
-	if resp == nil || resp.Msg == nil {
-		return fmt.Errorf("server returned no compatible-adapters response")
-	}
-	results := make([]string, 0, len(resp.Msg.Adapters))
-	for _, a := range resp.Msg.Adapters {
+	results := make([]string, 0, len(resp.Adapters))
+	for _, a := range resp.Adapters {
 		results = append(results, formatAdapter(a))
 	}
-	return cliapp.RenderProtoList(ctx, resp.Msg, cliapp.ListReport{
-		Summary:        []string{fmt.Sprintf("%d adapter(s) compatible with %s.", len(resp.Msg.Adapters), resp.Msg.Architecture)},
+	return cliapp.RenderProtoList(ctx, resp, cliapp.ListReport{
+		Summary:        []string{fmt.Sprintf("%d adapter(s) compatible with %s.", len(resp.Adapters), resp.Architecture)},
 		ResultsHeading: "Compatible adapters",
 		Results:        results,
 	})
@@ -199,80 +173,29 @@ func (h *handlers) compatible(ctx cliapp.RunContext) error {
 
 func (h *handlers) install(ctx cliapp.RunContext) error {
 	id := ctx.Positional("id")
-	resp, err := h.client.InstallAdapter(context.Background(), connect.NewRequest(&adaptersv1.InstallAdapterRequest{Id: id}))
+	resp, err := rpc.Call(fmt.Sprintf("install adapter %q", id), h.client.InstallAdapter, &adaptersv1.InstallAdapterRequest{Id: id})
 	if err != nil {
-		return cliapp.WrapAPIError(fmt.Sprintf("install adapter %q", id), err, nil)
+		return err
 	}
-	if resp == nil || resp.Msg == nil {
-		return fmt.Errorf("server returned no install response")
-	}
-	if resp.Msg.AlreadyInstalled {
-		return cliapp.RenderProtoMutation(ctx, resp.Msg, cliapp.MutationReport{
-			Result:  []string{fmt.Sprintf("Adapter %s is already installed.", id)},
-			Changes: []string{"no download job submitted"},
-			NextCommand: []string{
-				fmt.Sprintf("`adapters get %s` — confirm the install state", id),
-			},
-		})
-	}
-
-	submitted := fmt.Sprintf("Submitted download for %s as job %s (~%ds, ~%dMB).",
-		id, resp.Msg.JobId, resp.Msg.EtaSeconds, resp.Msg.SizeMbApprox)
-
-	if !ctx.BoolFlag("wait") || resp.Msg.JobId == "" {
-		return cliapp.RenderProtoMutation(ctx, resp.Msg, cliapp.MutationReport{
-			Result: []string{submitted},
-			NextCommand: []string{
-				fmt.Sprintf("`jobs wait %s` — block once until the download finishes", resp.Msg.JobId),
-				fmt.Sprintf("`adapters install %s --wait` — submit and block in one step", id),
-			},
-		})
-	}
-
-	job, werr := h.waitJob(resp.Msg.JobId)
-	if werr != nil {
-		return werr
-	}
-	return cliapp.RenderProtoMutation(ctx, resp.Msg, cliapp.MutationReport{
-		Result:  []string{fmt.Sprintf("Install of %s %s (job %s).", id, jobstate.DisplayName(job.GetState()), job.GetId())},
-		Changes: []string{submitted},
-		NextCommand: []string{
-			fmt.Sprintf("`adapters get %s` — confirm the install state", id),
-		},
-	})
+	return catalog.Adapter.Install(ctx, h.core, id, resp)
 }
 
 func (h *handlers) remove(ctx cliapp.RunContext) error {
 	id := ctx.Positional("id")
-	resp, err := h.client.RemoveAdapter(context.Background(), connect.NewRequest(&adaptersv1.RemoveAdapterRequest{Id: id}))
+	resp, err := rpc.Call(fmt.Sprintf("remove adapter %q", id), h.client.RemoveAdapter, &adaptersv1.RemoveAdapterRequest{Id: id})
 	if err != nil {
-		return cliapp.WrapAPIError(fmt.Sprintf("remove adapter %q", id), err, nil)
+		return err
 	}
-	if resp == nil || resp.Msg == nil {
-		return fmt.Errorf("server returned no remove response")
-	}
-	result := fmt.Sprintf("Removed weights for %s.", id)
-	if !resp.Msg.Removed {
-		result = fmt.Sprintf("Adapter %s had no installed weights to remove.", id)
-	}
-	return cliapp.RenderProtoMutation(ctx, resp.Msg, cliapp.MutationReport{
-		Result: []string{result},
-		NextCommand: []string{
-			fmt.Sprintf("`adapters get %s` — confirm the install state", id),
-		},
-	})
+	return catalog.Adapter.Remove(ctx, id, resp)
 }
 
 func (h *handlers) inspect(ctx cliapp.RunContext) error {
 	source := strings.TrimSpace(ctx.Positional("source"))
-	resp, err := h.client.InspectAdapterSource(context.Background(), connect.NewRequest(&adaptersv1.InspectAdapterSourceRequest{Source: source}))
+	resp, err := rpc.Call(fmt.Sprintf("inspect %q", source), h.client.InspectAdapterSource, &adaptersv1.InspectAdapterSourceRequest{Source: source})
 	if err != nil {
-		return cliapp.WrapAPIError(fmt.Sprintf("inspect %q", source), err, nil)
+		return err
 	}
-	if resp == nil || resp.Msg == nil {
-		return fmt.Errorf("server returned no inspect response")
-	}
-	m := resp.Msg
+	m := resp
 	kind := m.GetKind()
 	arch := m.GetArchitecture()
 	lines := []string{
@@ -302,7 +225,7 @@ func (h *handlers) inspect(ctx cliapp.RunContext) error {
 
 func (h *handlers) importAdapter(ctx cliapp.RunContext) error {
 	source := strings.TrimSpace(ctx.Positional("source"))
-	resp, err := h.client.ImportAdapter(context.Background(), connect.NewRequest(&adaptersv1.ImportAdapterRequest{
+	resp, err := rpc.Call(fmt.Sprintf("import %q", source), h.client.ImportAdapter, &adaptersv1.ImportAdapterRequest{
 		Source:                 source,
 		Id:                     strings.TrimSpace(ctx.Flag("id")),
 		Name:                   strings.TrimSpace(ctx.Flag("name")),
@@ -310,35 +233,14 @@ func (h *handlers) importAdapter(ctx cliapp.RunContext) error {
 		Architecture:           strings.TrimSpace(ctx.Flag("architecture")),
 		Preprocessor:           strings.TrimSpace(ctx.Flag("preprocessor")),
 		AttestCommercialRights: ctx.BoolFlag("attest-commercial-rights"),
-	}))
+	})
 	if err != nil {
-		return cliapp.WrapAPIError(fmt.Sprintf("import %q", source), err, nil)
+		return err
 	}
-	if resp == nil || resp.Msg == nil || resp.Msg.Adapter == nil {
+	if resp.Adapter == nil {
 		return fmt.Errorf("server returned no adapter")
 	}
-	id := resp.Msg.Adapter.GetId()
-	if resp.Msg.AlreadyInstalled {
-		return cliapp.RenderProtoMutation(ctx, resp.Msg, cliapp.MutationReport{
-			Result:      []string{fmt.Sprintf("Imported %s; weights already present.", id)},
-			Changes:     []string{formatAdapterDetail(resp.Msg.Adapter)},
-			NextCommand: []string{fmt.Sprintf("`adapters get %s` — confirm the entry", id)},
-		})
-	}
-	result := fmt.Sprintf("Registered %s and submitted install job %s (~%ds).", id, resp.Msg.JobId, resp.Msg.EtaSeconds)
-	next := []string{
-		fmt.Sprintf("`jobs wait %s` — block once until the download finishes", resp.Msg.JobId),
-		fmt.Sprintf("`adapters get %s` — confirm the registered entry + install state", id),
-	}
-	if resp.Msg.JobId == "" {
-		result = fmt.Sprintf("Registered %s (no install job submitted).", id)
-		next = []string{fmt.Sprintf("`adapters install %s` — install the weights", id)}
-	}
-	return cliapp.RenderProtoMutation(ctx, resp.Msg, cliapp.MutationReport{
-		Result:      []string{result},
-		Changes:     []string{formatAdapterDetail(resp.Msg.Adapter)},
-		NextCommand: next,
-	})
+	return catalog.Adapter.Import(ctx, resp.Adapter.GetId(), formatAdapterDetail(resp.Adapter), resp)
 }
 
 // importBundle verifies a Model Forge image-adapter handoff, delegates the
@@ -350,30 +252,30 @@ func (h *handlers) importBundle(ctx cliapp.RunContext) error {
 		return err
 	}
 	attest := ctx.BoolFlag("attest-commercial-rights")
-	resp, err := h.client.ImportAdapter(context.Background(), connect.NewRequest(&adaptersv1.ImportAdapterRequest{
+	resp, err := rpc.Call(fmt.Sprintf("import adapter bundle %q", path), h.client.ImportAdapter, &adaptersv1.ImportAdapterRequest{
 		Source:                 bundle.Import.Path,
 		Id:                     bundle.Adapter.ID,
 		Name:                   bundle.Adapter.Name,
 		Kind:                   bundle.Adapter.Kind,
 		Architecture:           bundle.Adapter.Architecture,
 		AttestCommercialRights: attest,
-	}))
+	})
 	if err != nil {
-		return cliapp.WrapAPIError(fmt.Sprintf("import adapter bundle %q", path), err, nil)
+		return err
 	}
-	if resp == nil || resp.Msg == nil || resp.Msg.Adapter == nil {
+	if resp.Adapter == nil {
 		return fmt.Errorf("server returned no adapter")
 	}
-	jobID := resp.Msg.JobId
+	jobID := resp.JobId
 	if ctx.BoolFlag("wait") && jobID != "" {
-		if _, err := h.waitJob(jobID); err != nil {
+		if _, err := jobstate.WaitSuccess(context.Background(), h.core, jobID); err != nil {
 			return err
 		}
 	}
 	receipt := BundleReceipt{
 		Schema: BundleReceiptSchema, HandoffPath: path, HandoffSHA256: handoffDigest,
-		AdapterID: resp.Msg.Adapter.GetId(), Registered: true,
-		AlreadyInstalled: resp.Msg.AlreadyInstalled, JobID: jobID,
+		AdapterID: resp.Adapter.GetId(), Registered: true,
+		AlreadyInstalled: resp.AlreadyInstalled, JobID: jobID,
 		Ready: false, Attested: attest, ImportedAt: time.Now().UTC(),
 	}
 	receiptPath := strings.TrimSpace(ctx.Flag("receipt"))
@@ -384,12 +286,7 @@ func (h *handlers) importBundle(ctx cliapp.RunContext) error {
 		return err
 	}
 	if ctx.JSON() {
-		body, err := json.MarshalIndent(map[string]any{"receipt": receipt, "receipt_path": receiptPath, "adapter": bundle.Adapter}, "", "  ")
-		if err != nil {
-			return err
-		}
-		_, err = fmt.Fprintln(ctx.Stdout(), string(body))
-		return err
+		return writeJSON(ctx, map[string]any{"receipt": receipt, "receipt_path": receiptPath, "adapter": bundle.Adapter})
 	}
 	result := fmt.Sprintf("Imported bundle %s as adapter %s.", path, receipt.AdapterID)
 	next := []string{
@@ -400,7 +297,7 @@ func (h *handlers) importBundle(ctx cliapp.RunContext) error {
 		result = fmt.Sprintf("Imported bundle %s as adapter %s (install job %s).", path, receipt.AdapterID, jobID)
 		next = append([]string{fmt.Sprintf("`jobs wait %s` — block once until the download finishes", jobID)}, next...)
 	}
-	return cliapp.RenderProtoMutation(ctx, resp.Msg, cliapp.MutationReport{
+	return cliapp.RenderProtoMutation(ctx, resp, cliapp.MutationReport{
 		Result: []string{result, fmt.Sprintf("Import receipt: %s", receiptPath)},
 		Changes: []string{
 			fmt.Sprintf("handoff sha256: %s", handoffDigest),
@@ -409,21 +306,6 @@ func (h *handlers) importBundle(ctx cliapp.RunContext) error {
 		},
 		NextCommand: next,
 	})
-}
-
-// waitJob blocks once on JobsService.WaitJob and returns the terminal job.
-func (h *handlers) waitJob(jobID string) (*jobsv1.Job, error) {
-	httpClient, baseURL := cliapp.NewConnectHTTPClient(h.core)
-	client := jobsconnect.NewJobsServiceClient(httpClient, baseURL)
-	resp, err := client.WaitJob(context.Background(), connect.NewRequest(&jobsv1.WaitJobRequest{Id: jobID}))
-	if err != nil {
-		return nil, cliapp.WrapAPIError("wait job", err, nil)
-	}
-	job := resp.Msg.GetJob()
-	if job.GetState() != jobsv1.JobState_JOB_STATE_SUCCEEDED {
-		return job, fmt.Errorf("install job %s %s: %s", jobID, jobstate.DisplayName(job.GetState()), job.GetError())
-	}
-	return job, nil
 }
 
 func formatAdapter(a *adaptersv1.Adapter) string {
@@ -527,20 +409,12 @@ func (h *handlers) attestReadiness(ctx cliapp.RunContext) error {
 	if proofPath == "" {
 		return fmt.Errorf("--proof is required")
 	}
-	attestation, err := AttestReadiness(proofPath, ctx.Flag("operator"), strings.TrimSpace(ctx.Flag("out")), time.Now().UTC())
+	attestation, err := attestReadinessFor(adapterID, proofPath, ctx.Flag("operator"), strings.TrimSpace(ctx.Flag("out")), time.Now().UTC())
 	if err != nil {
 		return err
 	}
-	if adapterID != "" && adapterID != attestation.AdapterID {
-		return fmt.Errorf("proof is for adapter %q, not %q", attestation.AdapterID, adapterID)
-	}
 	if ctx.JSON() {
-		body, err := json.MarshalIndent(attestation, "", "  ")
-		if err != nil {
-			return err
-		}
-		_, err = fmt.Fprintln(ctx.Stdout(), string(body))
-		return err
+		return writeJSON(ctx, attestation)
 	}
 	_, err = fmt.Fprintf(ctx.Stdout(), "attested readiness for %s (%s)\nproof: %s\noperator: %s\nThis is evidence only; flip ready in the adapter seed to finish.\n",
 		attestation.AdapterID, attestation.Architecture, attestation.ProofPath, attestation.Operator)
@@ -553,11 +427,7 @@ func (h *handlers) verifyReadiness(ctx cliapp.RunContext) error {
 		return err
 	}
 	if ctx.JSON() {
-		body, err := json.MarshalIndent(check, "", "  ")
-		if err != nil {
-			return err
-		}
-		if _, err := fmt.Fprintln(ctx.Stdout(), string(body)); err != nil {
+		if err := writeJSON(ctx, check); err != nil {
 			return err
 		}
 	} else {
@@ -583,11 +453,7 @@ func (h *handlers) readinessReport(ctx cliapp.RunContext) error {
 		return err
 	}
 	if ctx.JSON() {
-		body, err := json.MarshalIndent(report, "", "  ")
-		if err != nil {
-			return err
-		}
-		if _, err := fmt.Fprintln(ctx.Stdout(), string(body)); err != nil {
+		if err := writeJSON(ctx, report); err != nil {
 			return err
 		}
 	} else {
@@ -609,4 +475,10 @@ func (h *handlers) readinessReport(ctx cliapp.RunContext) error {
 		return fmt.Errorf("readiness report failed: a ready adapter has no valid attestation")
 	}
 	return nil
+}
+
+func writeJSON(ctx cliapp.RunContext, v any) error {
+	encoder := json.NewEncoder(ctx.Stdout())
+	encoder.SetIndent("", "  ")
+	return encoder.Encode(v)
 }

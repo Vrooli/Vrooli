@@ -5,8 +5,10 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
+	"time"
+
+	"github.com/stretchr/testify/require"
 
 	"image-tools/internal/smoke"
 )
@@ -22,125 +24,66 @@ func writeTree(t *testing.T, dir string) {
 	}
 	for rel, content := range files {
 		p := filepath.Join(dir, filepath.FromSlash(rel))
-		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
-			t.Fatalf("mkdir: %v", err)
-		}
-		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
-			t.Fatalf("write %s: %v", rel, err)
-		}
+		require.NoError(t, os.MkdirAll(filepath.Dir(p), 0o755))
+		require.NoError(t, os.WriteFile(p, []byte(content), 0o644))
 	}
 }
 
 func TestTreeManifestHashDeterministicAndSensitive(t *testing.T) {
-	a := t.TempDir()
+	digest := func(dir string) string {
+		t.Helper()
+		sum, size, err := TreeManifestHash(dir)
+		require.NoError(t, err)
+		require.True(t, ValidSHA256(sum))
+		require.Positive(t, size)
+		return sum
+	}
+	a, b := t.TempDir(), t.TempDir()
 	writeTree(t, a)
-
-	h1, size1, err := TreeManifestHash(a)
-	if err != nil {
-		t.Fatalf("hash a: %v", err)
-	}
-	if len(h1) != 64 {
-		t.Fatalf("manifest hash is not 64 hex chars: %q", h1)
-	}
-	if size1 == 0 {
-		t.Fatal("manifest reported zero bytes")
-	}
-
-	// Identical tree elsewhere → identical hash (path-relative, order-independent).
-	b := t.TempDir()
 	writeTree(t, b)
-	h2, _, err := TreeManifestHash(b)
-	if err != nil {
-		t.Fatalf("hash b: %v", err)
-	}
-	if h1 != h2 {
-		t.Fatalf("identical trees hashed differently: %s vs %s", h1, h2)
-	}
-
-	// A .cache bookkeeping dir must be ignored (HF writes one).
-	if err := os.MkdirAll(filepath.Join(b, ".cache", "huggingface"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(b, ".cache", "huggingface", "x"), []byte("noise"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	h3, _, err := TreeManifestHash(b)
-	if err != nil {
-		t.Fatalf("hash b+cache: %v", err)
-	}
-	if h3 != h1 {
-		t.Fatalf(".cache changed the manifest hash: %s vs %s", h3, h1)
-	}
-
-	// The load-smoke verdict is written after the install checksum is recorded,
-	// so it must not change the manifest hash (a changed hash makes every
-	// smoked repo model fail revalidation).
-	if err := os.WriteFile(filepath.Join(b, smoke.VerdictFile), []byte(`{"pass":true}`), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	h4, _, err := TreeManifestHash(b)
-	if err != nil {
-		t.Fatalf("hash b+verdict: %v", err)
-	}
-	if h4 != h1 {
-		t.Fatalf("smoke verdict changed the manifest hash: %s vs %s", h4, h1)
-	}
-
-	// Changing a tracked file changes the hash.
-	if err := os.WriteFile(filepath.Join(b, "vae", "config.json"), []byte(`{"y":99}`), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	h5, _, err := TreeManifestHash(b)
-	if err != nil {
-		t.Fatalf("hash b changed: %v", err)
-	}
-	if h5 == h1 {
-		t.Fatal("changing a file did not change the manifest hash")
-	}
+	want := digest(a)
+	require.Equal(t, want, digest(b), "the receipt is relative to the root")
+	require.NoError(t, os.MkdirAll(filepath.Join(b, ".cache", "huggingface"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(b, ".cache", "huggingface", "x"), []byte("noise"), 0o644))
+	require.Equal(t, want, digest(b), "Hub bookkeeping is excluded")
+	require.NoError(t, os.WriteFile(filepath.Join(b, smoke.VerdictFile), []byte(`{"pass":true}`), 0o644))
+	require.Equal(t, want, digest(b), "the post-install verdict is excluded")
+	require.NoError(t, os.WriteFile(filepath.Join(b, "vae", "config.json"), []byte(`{"y":99}`), 0o644))
+	require.NotEqual(t, want, digest(b), "tracked files contribute to the receipt")
 }
 
 func TestHFSnapshotFetcher(t *testing.T) {
-	ctx := context.Background()
+	useManagedRoot(t)
+	ctx := t.Context()
 
 	// Validation: empty repo_id / revision are refused before invoking python.
 	f := &HFSnapshotFetcher{Python: "/nonexistent-python"}
-	if err := f.Snapshot(ctx, RepoSpec{Revision: "abc"}, t.TempDir(), nil); err == nil {
-		t.Fatal("expected error for empty repo_id")
-	}
-	if err := f.Snapshot(ctx, RepoSpec{RepoID: "Org/Repo"}, t.TempDir(), nil); err == nil {
-		t.Fatal("expected error for empty revision")
-	}
+	require.ErrorIs(t, f.Snapshot(ctx, RepoSpec{Revision: "abc"}, t.TempDir(), nil), ErrRepoRevisionUnpinned)
+	require.ErrorIs(t, f.Snapshot(ctx, RepoSpec{RepoID: "Org/Repo"}, t.TempDir(), nil), ErrRepoRevisionUnpinned)
 
 	// Success path via a fake interpreter that mimics snapshot_download: argv is
-	// [-c, script, repo, revision, dest, allow...]; it materializes dest/$repo file.
+	// [-c, script, repo, revision, dest, layout, allow...]; it materializes dest/$repo file.
 	fakePy := filepath.Join(t.TempDir(), "fakepy.sh")
 	script := "#!/bin/sh\n# $1=-c $2=script $3=repo $4=rev $5=dest\nmkdir -p \"$5\" && printf 123456789 > \"$5/model_index.json\"\n"
-	if err := os.WriteFile(fakePy, []byte(script), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, os.WriteFile(fakePy, []byte(script), 0o755))
 	dest := t.TempDir()
 	emitted := false
 	okF := &HFSnapshotFetcher{Python: fakePy}
-	if err := okF.Snapshot(ctx, RepoSpec{RepoID: "Org/Repo", Revision: "deadbeef"}, dest, func(_, _ int64) { emitted = true }); err != nil {
-		t.Fatalf("snapshot success path: %v", err)
-	}
-	if !emitted {
-		t.Error("expected emit to be called on success")
-	}
-	if _, err := os.Stat(filepath.Join(dest, "model_index.json")); err != nil {
-		t.Errorf("fake fetch did not materialize the tree: %v", err)
-	}
+	repo := RepoSpec{RepoID: "Org/Repo", Revision: "deadbeef"}
+	require.NoError(t, okF.Snapshot(ctx, repo, dest, func(_, _ int64) { emitted = true }))
+	require.True(t, emitted)
+	require.FileExists(t, filepath.Join(dest, "model_index.json"))
 	var finalDone, finalTotal int64
-	err := okF.SnapshotObserved(ctx, RepoSpec{RepoID: "Org/Repo", Revision: "deadbeef"}, t.TempDir(), func(done, total int64) error {
+	err := okF.SnapshotObserved(ctx, repo, t.TempDir(), func(done, total int64) error {
 		finalDone, finalTotal = done, total
 		if done > 0 {
 			return errors.New("disk growth refused")
 		}
 		return nil
 	})
-	if err == nil || !strings.Contains(err.Error(), "disk growth refused") || finalDone != 9 || finalTotal != 9 {
-		t.Fatalf("snapshot final disk accounting: done=%d total=%d err=%v", finalDone, finalTotal, err)
-	}
+	require.ErrorContains(t, err, "disk growth refused")
+	require.EqualValues(t, 9, finalDone)
+	require.EqualValues(t, 9, finalTotal)
 
 	// A non-zero interpreter exit surfaces the captured output.
 	failPy := filepath.Join(t.TempDir(), "failpy.sh")
@@ -148,7 +91,46 @@ func TestHFSnapshotFetcher(t *testing.T) {
 		t.Fatal(err)
 	}
 	badF := &HFSnapshotFetcher{Python: failPy}
-	if err := badF.Snapshot(ctx, RepoSpec{RepoID: "Org/Repo", Revision: "deadbeef"}, t.TempDir(), nil); err == nil || !strings.Contains(err.Error(), "boom") {
-		t.Fatalf("expected interpreter diagnostic on failure, got %v", err)
+	require.ErrorContains(t, badF.Snapshot(ctx, repo, t.TempDir(), nil), "boom")
+}
+
+func TestSnapshotObserverRefusalStopsProducer(t *testing.T) {
+	root := useManagedRoot(t)
+	exe := filepath.Join(root, "fake")
+	require.NoError(t, os.WriteFile(exe, []byte("#!/bin/sh\nprintf 123 > \"$5/model\"\nexec sleep 5\n"), 0o755))
+	a := Acquirer{Root: root, RepoFetch: &HFSnapshotFetcher{Python: exe}}
+	stopped := errors.New("lease withdrawn")
+	a.DiskProgressObserver = func(_ context.Context, _ string, done, total int64) error {
+		if done > 0 && total < 0 {
+			return stopped
+		}
+		return nil
 	}
+	dest := filepath.Join(root, "model")
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+	defer cancel()
+	_, err := a.Acquire(ctx, repoSource(companionSHA), dest, "", 1, nil)
+	require.ErrorIs(t, err, stopped)
+	require.NoDirExists(t, dest)
+	require.NoDirExists(t, StageDir(root, dest, repoSource(companionSHA)))
+}
+
+func TestManifestExclusionsStillCheckExplicitPins(t *testing.T) {
+	dir := t.TempDir()
+	writeTree(t, dir)
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, ".cache"), 0o700))
+	key := ".cache/pinned"
+	require.NoError(t, os.WriteFile(filepath.Join(dir, key), []byte("content"), 0o600))
+	a := Acquirer{}
+	s := repoSource(companionSHA)
+	s.Repo.FileSHA256 = map[string]string{key: hashBytes([]byte("content"))}
+	require.NoError(t, a.ValidateInstalled(s, dir, ""))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, key), []byte("other"), 0o600))
+	require.ErrorIs(t, a.ValidateInstalled(s, dir, ""), ErrChecksumMismatch)
+	for _, name := range []string{"../outside", "absent", "./config", "."} {
+		s.Repo.FileSHA256 = map[string]string{name: hashBytes(nil)}
+		require.Error(t, a.ValidateInstalled(s, dir, ""), name)
+	}
+	s.Repo.FileSHA256 = map[string]string{key: "short"}
+	require.Error(t, a.ValidateInstalled(s, dir, ""))
 }

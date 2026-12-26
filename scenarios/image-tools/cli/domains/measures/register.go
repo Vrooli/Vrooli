@@ -29,7 +29,7 @@ type modelProfile struct {
 	LastRecordedAt string `json:"last_recorded_at"`
 }
 
-type modelUsage struct {
+type ModelUsage struct {
 	ModelID          string `json:"model_id"`
 	SuccessfulJobs   int64  `json:"successful_jobs"`
 	LastSuccessfulAt string `json:"last_successful_at"`
@@ -63,7 +63,7 @@ func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup
 		},
 		"model_usage": func(ctx cliapp.RunContext) error {
 			client, baseURL := cliapp.NewConnectHTTPClient(core)
-			usage, err := queryUsage(context.Background(), client, baseURL, ctx.Flag("model"))
+			usage, err := QueryUsage(context.Background(), client, baseURL, ctx.Flag("model"))
 			if err != nil {
 				return err
 			}
@@ -86,48 +86,20 @@ func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup
 	return group, nil
 }
 
-func queryUsage(ctx context.Context, client httpDoer, baseURL, modelID string) ([]modelUsage, error) {
-	endpoint := strings.TrimRight(baseURL, "/") + "/api/v1/measures/usage"
-	parsed, err := url.Parse(endpoint)
-	if err != nil {
-		return nil, fmt.Errorf("measures: build model usage query: %w", err)
-	}
-	query := parsed.Query()
-	if modelID != "" {
-		query.Set("model_id", modelID)
-	}
-	parsed.RawQuery = query.Encode()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, parsed.String(), nil)
-	if err != nil {
-		return nil, fmt.Errorf("measures: build model usage query: %w", err)
-	}
-	resp, err := client.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("measures: query model usage: %w", err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20+1))
-	if err != nil {
-		return nil, fmt.Errorf("measures: read model usage response: %w", err)
-	}
-	if len(body) > 4<<20 {
-		return nil, fmt.Errorf("measures: model usage response exceeds 4 MiB")
-	}
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("measures: API returned HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
-	}
-	var usage []modelUsage
-	if err := json.Unmarshal(body, &usage); err != nil {
-		return nil, fmt.Errorf("measures: decode model usage: %w", err)
-	}
-	return usage, nil
+// QueryUsage supplies the same successful-use evidence to measures and storage inventory.
+func QueryUsage(ctx context.Context, client httpDoer, baseURL, modelID string) ([]ModelUsage, error) {
+	return query[ModelUsage](ctx, client, baseURL, "usage", modelID, "")
 }
 
 func queryProfiles(ctx context.Context, client httpDoer, baseURL, modelID, operation string) ([]modelProfile, error) {
-	endpoint := strings.TrimRight(baseURL, "/") + "/api/v1/measures/models"
+	return query[modelProfile](ctx, client, baseURL, "models", modelID, operation)
+}
+
+func query[T any](ctx context.Context, client httpDoer, baseURL, resource, modelID, operation string) ([]T, error) {
+	endpoint := strings.TrimRight(baseURL, "/") + "/api/v1/measures/" + resource
 	parsed, err := url.Parse(endpoint)
 	if err != nil {
-		return nil, fmt.Errorf("measures: build model profile query: %w", err)
+		return nil, fmt.Errorf("measures: build measurement query: %w", err)
 	}
 	query := parsed.Query()
 	if modelID != "" {
@@ -139,26 +111,26 @@ func queryProfiles(ctx context.Context, client httpDoer, baseURL, modelID, opera
 	parsed.RawQuery = query.Encode()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, parsed.String(), nil)
 	if err != nil {
-		return nil, fmt.Errorf("measures: build model profile query: %w", err)
+		return nil, fmt.Errorf("measures: build measurement query: %w", err)
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("measures: query model profiles: %w", err)
+		return nil, fmt.Errorf("measures: query measurements: %w", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20+1))
 	if err != nil {
-		return nil, fmt.Errorf("measures: read model profile response: %w", err)
+		return nil, fmt.Errorf("measures: read measurement response: %w", err)
 	}
 	if len(body) > 4<<20 {
-		return nil, fmt.Errorf("measures: model profile response exceeds 4 MiB")
+		return nil, fmt.Errorf("measures: measurement response exceeds 4 MiB")
 	}
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("measures: API returned HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
 	}
-	var profiles []modelProfile
+	var profiles []T
 	if err := json.Unmarshal(body, &profiles); err != nil {
-		return nil, fmt.Errorf("measures: decode model profiles: %w", err)
+		return nil, fmt.Errorf("measures: decode measurements: %w", err)
 	}
 	return profiles, nil
 }

@@ -9,6 +9,7 @@ import (
 
 	analysisv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/analysis"
 	analysisconnect "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/analysis/analysis_v1connect"
+	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/shared"
 )
 
 type handlers struct {
@@ -55,9 +56,9 @@ func (h *handlers) run(operation string) func(cliapp.RunContext) error {
 	}
 }
 
-func render(ctx cliapp.RunContext, resp *analysisv1.AnalyzeResponse) error {
+func render(ctx cliapp.RunContext, resp *sharedv1.AnalyzeResponse) error {
 	switch r := resp.Result.(type) {
-	case *analysisv1.AnalyzeResponse_Probe:
+	case *sharedv1.AnalyzeResponse_Probe:
 		p := r.Probe
 		results := []string{
 			fmt.Sprintf("dimensions : %dx%d (%.2f MP)", p.Width, p.Height, p.Megapixels),
@@ -72,13 +73,13 @@ func render(ctx cliapp.RunContext, resp *analysisv1.AnalyzeResponse) error {
 		return cliapp.RenderProtoList(ctx, resp, cliapp.ListReport{
 			Summary: []string{fmt.Sprintf("Probe: %dx%d %s", p.Width, p.Height, p.Format)}, ResultsHeading: "Info", Results: results,
 		})
-	case *analysisv1.AnalyzeResponse_Ocr:
+	case *sharedv1.AnalyzeResponse_Ocr:
 		o := r.Ocr
 		return cliapp.RenderProtoList(ctx, resp, cliapp.ListReport{
 			Summary:        []string{fmt.Sprintf("OCR (%s): %d chars, %d blocks", o.Language, len(o.FullText), len(o.Blocks))},
 			ResultsHeading: "Text", Results: []string{o.FullText},
 		})
-	case *analysisv1.AnalyzeResponse_Nsfw:
+	case *sharedv1.AnalyzeResponse_Nsfw:
 		n := r.Nsfw
 		results := []string{fmt.Sprintf("verdict: %s (score %.3f, threshold %.2f)", n.Label, n.Score, n.Threshold)}
 		for _, c := range n.Categories {
@@ -87,7 +88,7 @@ func render(ctx cliapp.RunContext, resp *analysisv1.AnalyzeResponse) error {
 		return cliapp.RenderProtoList(ctx, resp, cliapp.ListReport{
 			Summary: []string{fmt.Sprintf("NSFW: %v (%.3f)", n.Nsfw, n.Score)}, ResultsHeading: "Scores", Results: results,
 		})
-	case *analysisv1.AnalyzeResponse_Duplicate:
+	case *sharedv1.AnalyzeResponse_Duplicate:
 		d := r.Duplicate
 		return cliapp.RenderProtoList(ctx, resp, cliapp.ListReport{
 			Summary:        []string{fmt.Sprintf("Perceptual fingerprint (%d-bit)", d.HashBits)},
@@ -97,7 +98,7 @@ func render(ctx cliapp.RunContext, resp *analysisv1.AnalyzeResponse) error {
 				fmt.Sprintf("ahash: %s", d.AhashHex),
 			},
 		})
-	case *analysisv1.AnalyzeResponse_Quality:
+	case *sharedv1.AnalyzeResponse_Quality:
 		q := r.Quality
 		results := []string{
 			fmt.Sprintf("overall    : %.2f", q.OverallScore),
@@ -111,7 +112,7 @@ func render(ctx cliapp.RunContext, resp *analysisv1.AnalyzeResponse) error {
 		return cliapp.RenderProtoList(ctx, resp, cliapp.ListReport{
 			Summary: []string{fmt.Sprintf("Quality: %.2f", q.OverallScore)}, ResultsHeading: "Metrics", Results: results,
 		})
-	case *analysisv1.AnalyzeResponse_FaceDetection:
+	case *sharedv1.AnalyzeResponse_FaceDetection:
 		f := r.FaceDetection
 		results := []string{fmt.Sprintf("image: %dx%d", f.ImageWidth, f.ImageHeight)}
 		for i, face := range f.Faces {

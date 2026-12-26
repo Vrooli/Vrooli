@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"image-tools/internal/evidence"
+
 	internalmeasures "image-tools/internal/measures"
 
 	"github.com/gorilla/mux"
@@ -20,7 +22,7 @@ import (
 
 func TestModelProfilesEndpointServesRecorderData(t *testing.T) {
 	store := db.NewSQLite(t)
-	if err := apidb.EnsureSchemas(context.Background(), store, apidb.SchemaProviderFunc(internalmeasures.Schema)); err != nil {
+	if err := apidb.EnsureSchemas(context.Background(), store, apidb.SchemaProviderFunc(evidence.Schema)); err != nil {
 		t.Fatal(err)
 	}
 	recorder := internalmeasures.NewRecorder(store)
@@ -38,7 +40,7 @@ func TestModelProfilesEndpointServesRecorderData(t *testing.T) {
 
 func TestModelUsageEndpointServesSuccessfulModelUse(t *testing.T) {
 	store := db.NewSQLite(t)
-	if err := apidb.EnsureSchemas(context.Background(), store, apidb.SchemaProviderFunc(internalmeasures.Schema)); err != nil {
+	if err := apidb.EnsureSchemas(context.Background(), store, apidb.SchemaProviderFunc(evidence.Schema)); err != nil {
 		t.Fatal(err)
 	}
 	recorder := internalmeasures.NewRecorder(store)

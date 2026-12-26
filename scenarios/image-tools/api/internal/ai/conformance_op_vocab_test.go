@@ -3,11 +3,11 @@ package ai_test
 import (
 	"testing"
 
+	"image-tools/handlers/looks"
 	"image-tools/internal/ai"
 	"image-tools/internal/analysis"
 	"image-tools/internal/backends"
 	"image-tools/internal/capability"
-	"image-tools/internal/looks"
 	"image-tools/internal/models"
 	"image-tools/internal/ops"
 
@@ -83,32 +83,6 @@ func TestEnginesAgreeWithManifests(t *testing.T) {
 			t.Errorf("manifest %q declares engine=analysis but the analysis catalog does not list it", m.ID)
 		}
 	}
-
-	// 5. unwired is honest: no engine runs it. A forward-declared operation must
-	//    not quietly gain execution without its manifest changing.
-	for _, m := range capability.ByEngine(capability.EngineUnwired) {
-		if ai.Has(m.ID) {
-			t.Errorf("unwired operation %q is executable by the AI engine", m.ID)
-		}
-		if _, hasRunner := aiRunner(m.ID); hasRunner {
-			t.Errorf("unwired operation %q has an AI runner", m.ID)
-		}
-		for _, op := range analysis.List() {
-			if op.Name == m.ID {
-				t.Errorf("unwired operation %q is executable by the analysis service", m.ID)
-			}
-		}
-		if ops.Has(m.ID) {
-			t.Errorf("unwired operation %q is executable in process", m.ID)
-		}
-	}
-}
-
-// aiRunner reports whether the AI engine builds a runner for an operation.
-func aiRunner(op string) (struct{}, bool) {
-	eng := &ai.Engine{}
-	_, ok := eng.BuildRunners()[op]
-	return struct{}{}, ok
 }
 
 // TestEveryReferenceResolves proves no surface can name an operation the manifest
@@ -116,7 +90,7 @@ func aiRunner(op string) (struct{}, bool) {
 func TestEveryReferenceResolves(t *testing.T) {
 	check := func(t *testing.T, source, op string) {
 		t.Helper()
-		if !capability.Has(op) {
+		if !capability.Has(op) && !capability.Default().Retired(op) {
 			t.Errorf("%s references operation %q which no manifest declares", source, op)
 		}
 	}

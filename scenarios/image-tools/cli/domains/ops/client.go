@@ -1,8 +1,5 @@
-// Package ops is the CLI's deterministic-operation command surface. `ops list`
-// mirrors the Connect OpsService discovery RPC; the per-operation run commands
-// (resize, crop, …) drive the REST multipart execution edge
-// (POST /api/v1/ops/{operation}) — image bytes can't ride a Connect call, so
-// these are hand-built commands rather than manifest connect-rpc bindings.
+// Package ops uses the generated command declarations and multipart handler
+// family to upload local images and parameters to the execution service.
 package ops
 
 import (
@@ -11,16 +8,17 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"mime/multipart"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"github.com/vrooli/cli-core/cliapp"
+	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/shared"
 	"google.golang.org/protobuf/encoding/protojson"
 
-	opsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/ops"
+	"image-tools/cli/internal/media"
+	"image-tools/cli/internal/opid"
 )
 
 // GroupName is the manifest group name this package owns.
@@ -64,7 +62,7 @@ func extToFormat(outPath string) string {
 // streamed result bytes (output=bytes). overlayPath, when non-empty, is sent as
 // the `overlay` multipart part (image watermark). outFormat, when non-empty,
 // requests that output encoding via the `?format=` query.
-func runOp(core *cliapp.ScenarioApp, operation, inputPath, overlayPath, outFormat string, params *opsv1.OpParams) (runResult, error) {
+func runOp(core *cliapp.ScenarioApp, operation, inputPath, overlayPath, outFormat string, params []byte) (runResult, error) {
 	return runOpWithPlates(core, operation, inputPath, overlayPath, outFormat, params, nil, "")
 }
 
@@ -118,75 +116,20 @@ func importImageLinkWithClient(httpClient httpDoer, baseURL, rawURL string) (imp
 	return result, nil
 }
 
-func runOpWithPlates(core *cliapp.ScenarioApp, operation, inputPath, overlayPath, outFormat string, params *opsv1.OpParams, plates []string, operationID string) (runResult, error) {
-	imgBytes, err := os.ReadFile(inputPath)
-	if err != nil {
-		return runResult{}, fmt.Errorf("read input %q: %w", inputPath, err)
-	}
-
-	var body bytes.Buffer
-	mw := multipart.NewWriter(&body)
-	fw, err := mw.CreateFormFile("file", filepath.Base(inputPath))
-	if err != nil {
-		return runResult{}, err
-	}
-	if _, err := fw.Write(imgBytes); err != nil {
-		return runResult{}, err
-	}
-	if params != nil {
-		raw, merr := protojson.Marshal(params)
-		if merr != nil {
-			return runResult{}, fmt.Errorf("marshal params: %w", merr)
-		}
-		if err := mw.WriteField("params", string(raw)); err != nil {
-			return runResult{}, err
-		}
-	}
+func runOpWithPlates(core *cliapp.ScenarioApp, operation, inputPath, overlayPath, outFormat string, params []byte, plates []string, operationID string) (runResult, error) {
+	upload := media.Upload{ID: operationID, Files: []media.File{{Field: "file", Path: inputPath}}}
 	if overlayPath != "" {
-		ov, oerr := os.ReadFile(overlayPath)
-		if oerr != nil {
-			return runResult{}, fmt.Errorf("read overlay %q: %w", overlayPath, oerr)
-		}
-		ow, oerr := mw.CreateFormFile("overlay", filepath.Base(overlayPath))
-		if oerr != nil {
-			return runResult{}, oerr
-		}
-		if _, oerr := ow.Write(ov); oerr != nil {
-			return runResult{}, oerr
-		}
+		upload.Files = append(upload.Files, media.File{Field: opid.Overlay, Path: overlayPath})
 	}
 	for i, path := range plates {
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return runResult{}, fmt.Errorf("read plate %d: %w", i, err)
-		}
-		part, err := mw.CreateFormFile(fmt.Sprintf("plate%d", i), filepath.Base(path))
-		if err != nil {
-			return runResult{}, err
-		}
-		if _, err = part.Write(data); err != nil {
-			return runResult{}, err
-		}
+		upload.Files = append(upload.Files, media.File{Field: fmt.Sprintf("plate%d", i), Path: path})
 	}
-	if err := mw.Close(); err != nil {
-		return runResult{}, err
-	}
-
-	httpClient, baseURL := cliapp.NewConnectHTTPClient(core)
-	url := strings.TrimRight(baseURL, "/") + "/api/v1/ops/" + operation + "?output=bytes"
+	client, base := cliapp.NewConnectHTTPClient(core)
+	endpoint := strings.TrimRight(base, "/") + "/api/v1/ops/" + operation + "?output=bytes"
 	if outFormat != "" {
-		url += "&format=" + outFormat
+		endpoint += "&format=" + outFormat
 	}
-	req, err := http.NewRequestWithContext(context.Background(), http.MethodPost, url, &body)
-	if err != nil {
-		return runResult{}, err
-	}
-	req.Header.Set("Content-Type", mw.FormDataContentType())
-	if operationID != "" {
-		req.Header.Set("Idempotency-Key", operationID)
-	}
-
-	resp, err := httpClient.Do(req)
+	resp, err := upload.Post(context.Background(), client, endpoint, params)
 	if err != nil {
 		return runResult{}, fmt.Errorf("call %s: %w", operation, err)
 	}
@@ -196,7 +139,7 @@ func runOpWithPlates(core *cliapp.ScenarioApp, operation, inputPath, overlayPath
 		return runResult{}, err
 	}
 	if resp.StatusCode == http.StatusAccepted {
-		var accepted opsv1.RunOpResponse
+		var accepted sharedv1.RunOpResponse
 		if err := protojson.Unmarshal(out, &accepted); err != nil {
 			return runResult{}, err
 		}

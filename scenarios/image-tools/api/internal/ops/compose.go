@@ -18,7 +18,7 @@ import (
 // must be set. Position anchors the overlay (default bottom-right for
 // watermarks); Opacity blends an image overlay (default 1.0); Color/FontSize
 // style text.
-func Overlay(base image.Image, p *Params) (image.Image, error) {
+func Overlay(base image.Image, p *Settings) (image.Image, error) {
 	switch {
 	case len(p.OverlayImage) > 0 && p.Text != "":
 		return nil, fmt.Errorf("ops: overlay accepts either an image or text, not both")
@@ -31,7 +31,7 @@ func Overlay(base image.Image, p *Params) (image.Image, error) {
 	}
 }
 
-func overlayImage(base image.Image, p *Params) (image.Image, error) {
+func overlayImage(base image.Image, p *Settings) (image.Image, error) {
 	wm, _, err := Decode(p.OverlayImage)
 	if err != nil {
 		return nil, fmt.Errorf("ops: decode overlay image: %w", err)
@@ -49,7 +49,7 @@ type ImageOverlay struct {
 }
 
 // PrepareImageOverlay reuses a decoded image across multiple frames.
-func PrepareImageOverlay(watermark image.Image, p *Params) ImageOverlay {
+func PrepareImageOverlay(watermark image.Image, p *Settings) ImageOverlay {
 	opacity := p.Opacity
 	if opacity <= 0 {
 		opacity = 1
@@ -68,7 +68,7 @@ func (o ImageOverlay) Draw(dst *image.NRGBA) {
 	draw.Draw(dst, area, patch, patch.Bounds().Min, draw.Src)
 }
 
-func overlayText(base image.Image, p *Params) (image.Image, error) {
+func overlayText(base image.Image, p *Settings) (image.Image, error) {
 	overlay, err := PrepareTextOverlay(p)
 	if err != nil {
 		return nil, err
@@ -90,7 +90,7 @@ type TextOverlay struct {
 }
 
 // PrepareTextOverlay measures the text and opens a reusable font face.
-func PrepareTextOverlay(p *Params) (*TextOverlay, error) {
+func PrepareTextOverlay(p *Settings) (*TextOverlay, error) {
 	if p.Text == "" {
 		return nil, fmt.Errorf("ops: overlay requires text")
 	}

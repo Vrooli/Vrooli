@@ -98,13 +98,37 @@ type Custom[T any] struct {
 func NewCustom[T any](db SQLExecutor, kind Kind, id func(T) string) *Custom[T] {
 	return &Custom[T]{table{db, kind.table("custom")}, id}
 }
+
+var (
+	ErrRegistered = errors.New("already registered. Check Jobs or choose Install to continue")
+	ErrIDConflict = errors.New("this ID belongs to a different catalog entry. Choose a new ID")
+)
+
+// Add claims the ID once, before a job can reference it. A later request
+// cannot retarget queued work, inherit an existing installation or change
+// the rights attached to that ID. Only an exact replay can reuse a receipt.
 func (s *Custom[T]) Add(ctx context.Context, value T) error {
 	raw, err := json.Marshal(value)
 	if err != nil {
 		return err
 	}
-	_, err = s.db.ExecContext(ctx, "INSERT INTO "+s.name+" (id,json) VALUES (?,?) ON CONFLICT(id) DO UPDATE SET json=excluded.json", s.id(value), string(raw))
-	return err
+	id, definition := s.id(value), string(raw)
+	result, err := s.db.ExecContext(ctx, "INSERT INTO "+s.name+" (id,json) VALUES (?,?) ON CONFLICT(id) DO NOTHING", id, definition)
+	if err != nil {
+		return err
+	}
+	n, err := result.RowsAffected()
+	if err != nil || n == 1 {
+		return err
+	}
+	var same bool
+	if err := s.db.QueryRowContext(ctx, "SELECT json=? FROM "+s.name+" WHERE id=?", definition, id).Scan(&same); err != nil {
+		return err
+	}
+	if same {
+		return ErrRegistered
+	}
+	return ErrIDConflict
 }
 func (s *Custom[T]) List(ctx context.Context) ([]T, error) {
 	return list(ctx, s.table, "json", func(scan func(...any) error) (value T, err error) {

@@ -41,7 +41,7 @@ func (f *fakeSubmitter) Submit(_ context.Context, spec internaljobs.Spec) (inter
 
 // newInstallHandler builds a handler with a full Installer (fake downloader +
 // generous fake disk) and a fake job submitter.
-func newInstallHandler(t *testing.T) (*connectHandler, *internalmodels.Installer, *fakeSubmitter) {
+func newInstallHandler(t *testing.T, options ...func(*internalmodels.Model)) (*connectHandler, *internalmodels.Installer, *fakeSubmitter) {
 	t.Helper()
 	reg, err := internalmodels.Load()
 	if err != nil {
@@ -64,7 +64,7 @@ func newInstallHandler(t *testing.T) (*connectHandler, *internalmodels.Installer
 		}),
 		DiskAvail: func(string) (int64, error) { return int64(100) << 30, nil },
 	}
-	if err := installer.AddCustom(context.Background(), internalmodels.Model{
+	model := internalmodels.Model{
 		ID:           handlerInstallTestModelID,
 		Name:         "Handler Install Test Model",
 		Operations:   []string{"upscale"},
@@ -78,7 +78,11 @@ func newInstallHandler(t *testing.T) (*connectHandler, *internalmodels.Installer
 			CommercialUse: internalmodels.CommercialUseYes,
 		},
 		Source: internalmodels.Source{DownloadURL: "https://example.test/handler-install-test-model.bin"},
-	}); err != nil {
+	}
+	for _, configure := range options {
+		configure(&model)
+	}
+	if err := installer.AddCustom(context.Background(), model); err != nil {
 		t.Fatalf("add handler install test model: %v", err)
 	}
 	sub := &fakeSubmitter{}
@@ -347,7 +351,7 @@ func TestInstallModelUsesConfiguredETA(t *testing.T) {
 }
 
 func TestInstallModelAlreadyInstalledSkipsJob(t *testing.T) {
-	h, installer, sub := newInstallHandler(t)
+	h, installer, sub := newInstallHandler(t, withONNXWeights)
 	ctx := context.Background()
 	_, _, _, python := prepareSmokeTestModel(t, installer, handlerInstallTestModelID)
 	installer.Smoke = &internalmodels.SmokeConfig{Python: python, LockHash: "ready-lock", Run: func(context.Context, string, []string, []string) ([]byte, error) {
@@ -369,7 +373,7 @@ func TestInstallModelAlreadyInstalledSkipsJob(t *testing.T) {
 }
 
 func TestInstallModelRevalidatesInstalledSmokePendingModelWithoutDownload(t *testing.T) {
-	h, installer, sub := newInstallHandler(t)
+	h, installer, sub := newInstallHandler(t, withONNXWeights)
 	ctx := context.Background()
 	modelDir, weightPath, weight, python := prepareSmokeTestModel(t, installer, handlerInstallTestModelID)
 	if err := os.MkdirAll(modelDir, 0o755); err != nil {
@@ -430,16 +434,12 @@ func TestInstallModelRevalidatesInstalledSmokePendingModelWithoutDownload(t *tes
 	}
 }
 
+func withONNXWeights(model *internalmodels.Model) {
+	model.Source = internalmodels.Source{Assets: []internalmodels.Asset{{URL: "https://example.test/weights.onnx", Filename: "weights.onnx"}}}
+}
+
 func prepareSmokeTestModel(t *testing.T, installer *internalmodels.Installer, id string) (modelDir, weightPath string, weight []byte, python string) {
 	t.Helper()
-	model, err := installer.Resolve(context.Background(), id)
-	if err != nil {
-		t.Fatalf("resolve smoke test model: %v", err)
-	}
-	model.Source = internalmodels.Source{Assets: []internalmodels.Asset{{URL: "https://example.test/weights.onnx", Filename: "weights.onnx"}}}
-	if err := installer.Custom.Add(context.Background(), model); err != nil {
-		t.Fatalf("update smoke test model source: %v", err)
-	}
 	modelDir = filepath.Join(installer.Root, "models", id)
 	weightPath = filepath.Join(modelDir, "weights.onnx")
 	weight = bytes.Repeat([]byte("already-installed-onnx-artifact\n"), 128)

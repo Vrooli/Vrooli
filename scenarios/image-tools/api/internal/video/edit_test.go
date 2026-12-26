@@ -139,7 +139,7 @@ func TestRenderKeepsDelayedAudioAlignedAfterTrim(t *testing.T) {
 		edit Edit
 	}{
 		{"plain", Edit{StartMS: 500, EndMS: 2500}},
-		{"frame-operation", Edit{StartMS: 500, EndMS: 2500, FPS: 24, FrameOperations: []FrameOperation{{Operation: "flip", Params: ops.Params{Axis: "horizontal"}}}}},
+		{"frame-operation", Edit{StartMS: 500, EndMS: 2500, FPS: 24, FrameOperations: []FrameOperation{{Operation: "flip", Params: ops.Settings{Axis: "horizontal"}}}}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			output := filepath.Join(dir, tc.name+".mp4")

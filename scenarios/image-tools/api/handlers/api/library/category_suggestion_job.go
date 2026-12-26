@@ -6,9 +6,10 @@ import (
 	internallibrary "image-tools/internal/library"
 
 	aiv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/ai"
+	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/shared"
 )
 
-type storedAISubmitter func(context.Context, *aiv1.SubmitStoredAIRequest) (*aiv1.SubmitAIResponse, error)
+type storedAISubmitter func(context.Context, *aiv1.SubmitStoredAIRequest) (*sharedv1.SubmitAIResponse, error)
 
 type storedAIJobSubmitter struct {
 	submit storedAISubmitter
@@ -27,7 +28,7 @@ func (s storedAIJobSubmitter) SubmitStoredAIJob(ctx context.Context, inputBlobRe
 		Operation:   operation,
 		InputRef:    inputBlobRef,
 		OperationId: operationID,
-		Params: &aiv1.AIParams{
+		Params: &sharedv1.AIParams{
 			ModelOverride:  modelID,
 			FallbackPolicy: "local_only",
 			AllowByok:      false,
