@@ -3,7 +3,7 @@ package segmenter
 import (
 	"context"
 
-	"audio-tools/internal/ai/sttchain"
+	"audio-tools/internal/stt/chain"
 )
 
 type chunkDrain struct {

@@ -15,12 +15,11 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/goleak"
 
-	"audio-tools/internal/ai/sttchain"
+	"audio-tools/internal/stt/chain"
 	"audio-tools/internal/audioformat"
-	afmmocks "audio-tools/internal/audioformat/mocks"
-	trustfloor "audio-tools/internal/qualification"
+	afmmocks "audio-tools/testsupport/audioformat/mocks"
 	"audio-tools/internal/stt"
-	"audio-tools/internal/stt/segmenter/testaudio"
+	"audio-tools/testsupport/stt/segmenter/testaudio"
 )
 
 type offlineFaultCase struct {
@@ -57,9 +56,14 @@ func TestOfflineFaultMatrix(t *testing.T) {
 	require.False(t, manifest.Promotable, "server-only evidence cannot qualify a browser product path")
 	require.Empty(t, manifest.ProductPathEvidence.Rows, "server-only evidence cannot carry browser product-path rows")
 	require.NotEmpty(t, manifest.ProductPathEvidence.Reason, "the product-path evidence gap must stay explicit")
-	unsupportedRequired := make([]string, 0, len(trustfloor.RequiredFaults))
+	requiredFaults := []string{
+		"provider_busy", "delayed_ready", "slow_consumer", "missing_acknowledgement",
+		"dropped_connection", "close_before_done", "backend_restart", "page_interruption",
+		"retention_quota", "verifier_outage", "extractor_outage",
+	}
+	unsupportedRequired := make([]string, 0, len(requiredFaults))
 	covered := map[string]bool{"provider_busy": true, "delayed_ready": true, "dropped_connection": true, "backend_restart": true, "slow_consumer": true}
-	for _, profile := range trustfloor.RequiredFaults {
+	for _, profile := range requiredFaults {
 		if !covered[profile] {
 			unsupportedRequired = append(unsupportedRequired, profile)
 		}

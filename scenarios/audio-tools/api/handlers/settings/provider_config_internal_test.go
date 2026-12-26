@@ -5,7 +5,7 @@ import (
 
 	"audio-tools/internal/ai/chains"
 	"audio-tools/internal/ai/ttschain"
-	ttsmocks "audio-tools/internal/ai/ttschain/mocks"
+	ttsmocks "audio-tools/testsupport/ai/ttschain/mocks"
 	"audio-tools/internal/store"
 )
 

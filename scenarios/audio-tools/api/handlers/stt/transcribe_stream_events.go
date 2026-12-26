@@ -7,10 +7,10 @@ import (
 	"errors"
 	"strings"
 
-	"audio-tools/internal/ai/sttchain"
 	"audio-tools/internal/audioformat"
 	"audio-tools/internal/capabilities"
 	"audio-tools/internal/protomap"
+	"audio-tools/internal/stt/chain"
 	sttpipeline "audio-tools/internal/stt/pipeline"
 
 	sttv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/stt"

@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"audio-tools/internal/audioformat"
-	afmocks "audio-tools/internal/audioformat/mocks"
+	afmocks "audio-tools/testsupport/audioformat/mocks"
 	"audio-tools/internal/stt/ingress"
 )
 

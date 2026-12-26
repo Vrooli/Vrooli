@@ -5,7 +5,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"audio-tools/internal/ai/sttchain"
+	"audio-tools/internal/stt/chain"
 )
 
 func TestStrategyKinds(t *testing.T) {

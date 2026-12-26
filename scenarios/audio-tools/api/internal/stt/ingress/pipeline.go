@@ -16,7 +16,7 @@ package ingress
 import (
 	"context"
 
-	"audio-tools/internal/ai/sttchain"
+	"audio-tools/internal/stt/chain"
 )
 
 // Enhancer is one pre-recognition audio-enhancement stage operating on a live

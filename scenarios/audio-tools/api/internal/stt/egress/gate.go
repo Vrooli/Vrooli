@@ -15,7 +15,7 @@ package egress
 import (
 	"context"
 
-	"audio-tools/internal/ai/sttchain"
+	"audio-tools/internal/stt/chain"
 )
 
 // Outcome is the terminal disposition a Gate assigns to a candidate segment.

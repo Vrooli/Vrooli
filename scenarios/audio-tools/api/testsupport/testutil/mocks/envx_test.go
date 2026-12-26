@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"audio-tools/internal/envx"
-	"audio-tools/internal/testutil/mocks"
+	"audio-tools/testsupport/testutil/mocks"
 )
 
 func TestFakeEnv_SatisfiesReader(t *testing.T) {

@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"audio-tools/internal/audioformat"
-	"audio-tools/internal/testutil/mocks"
+	"audio-tools/testsupport/testutil/mocks"
 )
 
 // containsEntry reports whether any recorded log line contains substr.
@@ -64,7 +64,7 @@ func TestTranscribeBytes_LogsEmptyTranscript(t *testing.T) {
 	tr, err := TranscribeBytes(context.Background(), srv.URL+"/asr", srv.Client(), engine,
 		[]byte{0x01, 0x00, 0x02, 0x00}, "pcm_s16le", "", "", false)
 	require.NoError(t, err)
-	require.Equal(t, "   ", tr.Text)
+	require.Empty(t, tr.Text)
 
 	require.True(t, containsEntry(fake.Entries(), "empty=true"),
 		"whitespace-only transcript must log empty=true: %v", fake.Entries())

@@ -10,11 +10,11 @@ import (
 	"connectrpc.com/connect"
 	"github.com/stretchr/testify/require"
 
-	"audio-tools/internal/ai/sttchain"
-	sttmocks "audio-tools/internal/ai/sttchain/mocks"
 	sttpkg "audio-tools/internal/stt"
+	"audio-tools/internal/stt/chain"
+	sttmocks "audio-tools/testsupport/stt/chain/mocks"
 	"audio-tools/internal/stt/session"
-	"audio-tools/internal/testutil/mocks"
+	"audio-tools/testsupport/testutil/mocks"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/common"
 	sttv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/stt"
 )

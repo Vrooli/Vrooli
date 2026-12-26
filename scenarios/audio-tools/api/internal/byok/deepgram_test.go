@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"audio-tools/internal/ai/sttchain"
-	"audio-tools/internal/testutil/vendorws"
+	"audio-tools/internal/stt/chain"
+	"audio-tools/testsupport/testutil/vendorws"
 
 	"github.com/gorilla/websocket"
 )

@@ -8,8 +8,8 @@ import (
 
 	"connectrpc.com/connect"
 
-	"audio-tools/internal/ai/sttchain"
 	sttpkg "audio-tools/internal/stt"
+	"audio-tools/internal/stt/chain"
 	sttpipeline "audio-tools/internal/stt/pipeline"
 
 	sttv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/stt"

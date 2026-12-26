@@ -10,16 +10,17 @@ import (
 
 	"connectrpc.com/connect"
 
-	"audio-tools/internal/ai/sttchain"
 	"audio-tools/internal/audioformat"
 	"audio-tools/internal/byok/envelope"
 	"audio-tools/internal/logx"
 	"audio-tools/internal/protomap"
 	sttpkg "audio-tools/internal/stt"
+	"audio-tools/internal/stt/chain"
 	"audio-tools/internal/stt/segmenter"
 	"audio-tools/internal/stt/session"
-	"audio-tools/internal/sttengine"
 
+	"audio-tools/internal/catalog"
+	"audio-tools/internal/stt/streamidle"
 	sttv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/stt"
 )
 
@@ -37,7 +38,7 @@ func (h *connectHandler) reportStreamActive(ctx context.Context, engineID string
 		return ""
 	}
 	engine, ok := h.deps.Registry.Engine(engineID)
-	if !ok || engine.Kind != sttengine.KindLocalResource || engine.Resource == "" {
+	if !ok || engine.Kind != catalog.EngineKindLocalResource || engine.Resource == "" {
 		return ""
 	}
 	return h.deps.Capacity.Active(ctx, engine.Resource)
@@ -217,11 +218,11 @@ func (h *connectHandler) runAdmittedStream(
 
 	idleTimeout := h.deps.StreamIdleTimeout
 	if idleTimeout <= 0 {
-		idleTimeout = defaultStreamIdleTimeout
+		idleTimeout = streamidle.DefaultTimeout
 	}
 	timerFactory := h.deps.StreamIdleTimerFactory
 	if timerFactory == nil {
-		timerFactory = newWallStreamIdleTimer
+		timerFactory = streamidle.NewWallTimer
 	}
 	// Report transcription activity to the capacity broker for the whole session
 	// (advisory, best-effort): mark the backing local resource active now and
@@ -276,11 +277,11 @@ func (h *connectHandler) runAdmittedStream(
 		if replay := ledger.Snapshot().Replay; len(replay) > 0 {
 			replayCtx, stopReplay := context.WithCancel(streamCtx)
 			progress := make(chan struct{}, 1)
-			replayWatch := watchStreamIdle(replayCtx, timerFactory(idleTimeout), idleTimeout, progress, nil, cancel)
+			replayWatch := streamidle.WatchStreamIdle(replayCtx, timerFactory(idleTimeout), idleTimeout, progress, nil, cancel)
 			err := feedStreamReplay(streamCtx, replay, chunkCh, progress, runDone, runErrCh, forwarded)
 			stopReplay()
-			<-replayWatch.stopped
-			if replayWatch.timedOut() {
+			<-replayWatch.Stopped()
+			if replayWatch.TimedOut() {
 				// Replay has no new client input to fail. Its original audio
 				// and backfilled commits remain available to the next attempt.
 				err := connect.NewError(connect.CodeUnavailable, errStreamReplayStalled)
@@ -299,9 +300,9 @@ func (h *connectHandler) runAdmittedStream(
 	inputDone := make(chan struct{})
 	// Receive can block on the transport. Cancel the pipeline on an idle
 	// client so the handler can return and tear down the pending Receive.
-	var inputWatch streamIdleWatch
+	var inputWatch streamidle.Watch
 	if !retained {
-		inputWatch = watchStreamIdle(streamCtx, timerFactory(idleTimeout), idleTimeout, activity, inputDone, cancel)
+		inputWatch = streamidle.WatchStreamIdle(streamCtx, timerFactory(idleTimeout), idleTimeout, activity, inputDone, cancel)
 	}
 	pumpErr := h.pumpStreamChunks(streamCtx, cancel, stream, registry, ledger, chunkCh, activity, inputDone)
 
@@ -311,7 +312,7 @@ func (h *connectHandler) runAdmittedStream(
 		logStreamHandlerFailure(h.deps.Logger, "forward_events", err)
 		return err
 	}
-	if !retained && inputWatch.timedOut() {
+	if !retained && inputWatch.TimedOut() {
 		// Do not join the input pump: its synchronous Receive may still be
 		// blocked. Returning tears down the Connect transport and unblocks it.
 		cancel()
@@ -404,7 +405,7 @@ func feedStreamReplay(ctx context.Context, replay []session.Chunk, chunks chan<-
 		case chunks <- sttchain.AudioChunk{Audio: chunk.Audio, Sequence: chunk.Sequence, StartSample: chunk.StartSample, EndSample: chunk.EndSample}:
 			// After the fixed-depth queue fills, only the running pipeline
 			// freeing space can make replay progress.
-			signalStreamActivity(progress)
+			streamidle.Signal(progress)
 		case <-ctx.Done():
 			return ctx.Err()
 		case <-runDone:
@@ -759,7 +760,7 @@ func streamStartEngineID(start *sttv1.StreamStart) string {
 	return strings.TrimSpace(start.GetConfig().GetEngineId())
 }
 
-func validateStreamStartEngine(start *sttv1.StreamStart, registry *sttengine.Registry) error {
+func validateStreamStartEngine(start *sttv1.StreamStart, registry *catalog.EngineRegistry) error {
 	engineID := streamStartEngineID(start)
 	if engineID == "" || registry == nil {
 		return nil

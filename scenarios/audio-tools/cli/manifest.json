@@ -120,21 +120,29 @@
         {
           "name": "run-host-portability",
           "description": "Record per-capability D1/D2 model resolutions, run bounded D1 Whisper CPU and D2 Sherpa int8 inference, and report the D1 accelerator cell honestly",
-          "binding": {"kind": "local"},
+          "binding": {
+            "kind": "local"
+          },
           "governance": {
             "effect": "write",
             "run_eligible": true,
-            "permissions": ["network:internal"]
+            "permissions": [
+              "network:internal"
+            ]
           }
         },
         {
           "name": "run-acceptance-join",
           "description": "Validate fresh owner receipts and persist one provenance-preserving acceptance join",
-          "binding": {"kind": "local"},
+          "binding": {
+            "kind": "local"
+          },
           "governance": {
             "effect": "write",
             "run_eligible": true,
-            "permissions": ["network:internal"]
+            "permissions": [
+              "network:internal"
+            ]
           }
         }
       ]
@@ -147,26 +155,73 @@
           "name": "run",
           "description": "Run the owner-authorized Audio Tools task through the Device Control session broker and emit one conformance.Run document",
           "flags": [
-            {"name": "lane", "description": "accelerated or realtime"},
-            {"name": "profile", "description": "realistic or continuous"},
-            {"name": "turns", "description": "Number of product turns"},
-            {"name": "feed-ms", "description": "Wall-clock fixture feed time per turn (default: 50ms accelerated, 4000ms realtime)"},
-            {"name": "fault", "description": "Optional leased fault profile"},
-            {"name": "reference-text", "description": "Reference transcript for realtime quality assertions"},
-            {"name": "reference-cycle-ms", "description": "Optional repeated reference-cycle duration for looped long-form fixtures"},
-            {"name": "engine-id", "description": "Exact provider engine id"},
-            {"name": "model-id", "description": "Exact provider model id"},
-            {"name": "strategy", "description": "Streaming strategy"},
-            {"name": "policy", "description": "Dictation policy profile"},
-            {"name": "shape", "description": "Accelerated virtual corpus shape: burst or chunked; realtime shape: realistic or continuous"},
-            {"name": "mobile-recovery", "description": "true|false — run the emulated 390x844 retained-coverage and metadata-only diagnostic export proof"},
-            {"name": "evidence-path", "description": "Evidence JSON path (defaults to coverage/<run-id>.json)"}
+            {
+              "name": "lane",
+              "description": "accelerated or realtime"
+            },
+            {
+              "name": "profile",
+              "description": "realistic or continuous"
+            },
+            {
+              "name": "turns",
+              "description": "Number of product turns"
+            },
+            {
+              "name": "feed-ms",
+              "description": "Wall-clock fixture feed time per turn (default: 50ms accelerated, 4000ms realtime)"
+            },
+            {
+              "name": "fault",
+              "description": "Optional leased fault profile"
+            },
+            {
+              "name": "reference-text",
+              "description": "Reference transcript for realtime quality assertions"
+            },
+            {
+              "name": "reference-cycle-ms",
+              "description": "Optional repeated reference-cycle duration for looped long-form fixtures"
+            },
+            {
+              "name": "engine-id",
+              "description": "Exact provider engine id"
+            },
+            {
+              "name": "model-id",
+              "description": "Exact provider model id"
+            },
+            {
+              "name": "strategy",
+              "description": "Streaming strategy"
+            },
+            {
+              "name": "policy",
+              "description": "Dictation policy profile"
+            },
+            {
+              "name": "shape",
+              "description": "Accelerated virtual corpus shape: burst or chunked; realtime shape: realistic or continuous"
+            },
+            {
+              "name": "mobile-recovery",
+              "description": "true|false \u2014 run the emulated 390x844 retained-coverage and metadata-only diagnostic export proof"
+            },
+            {
+              "name": "evidence-path",
+              "description": "Evidence JSON path (defaults to coverage/<run-id>.json)"
+            }
           ],
-          "binding": {"kind": "local"},
+          "binding": {
+            "kind": "local"
+          },
           "governance": {
             "effect": "read",
             "run_eligible": false,
-            "permissions": ["network:internal", "filesystem:read"]
+            "permissions": [
+              "network:internal",
+              "filesystem:read"
+            ]
           }
         }
       ]
@@ -218,6 +273,10 @@
               "bool": true,
               "local_only": true,
               "description": "Apply the canonical FFmpeg noise reducer before transcription (off by default); compare with off for quiet or whispered speech because it can remove words"
+            },
+            {
+              "name": "initial-prompt",
+              "description": "Optional Whisper-style initial prompt for term biasing (vocabulary, names, technical terms)"
             }
           ],
           "binding": {
@@ -240,48 +299,170 @@
           "name": "recording-submit",
           "description": "Queue a recording for local transcription and return its durable job ID",
           "flags": [
-            {"name": "file", "required": true, "local_only": true, "description": "Audio file path up to 256 MiB. Larger than 10 MiB uses a resumable upload and checkpointed local Whisper transcription."},
-            {"name": "request-key", "required": true, "description": "Nonzero UUID to reuse with the same file and settings if submission must be repeated", "bind": {"field": "request_key"}},
-            {"name": "format", "local_only": true, "description": "Audio format: wav, mp3, flac, ogg, webm, or opus (default wav)"},
-            {"name": "language", "local_only": true, "description": "Language hint (empty = auto-detect)"},
-            {"name": "diarize-speakers", "bool": true, "description": "Add anonymous speaker turns and word labels; uses local timed transcription and transcribes all speakers"},
-            {"name": "denoise-enabled", "bool": true, "description": "Apply the canonical FFmpeg noise reducer before local transcription (off by default); compare with off for quiet or whispered speech because it can remove words"},
-            {"name": "model", "description": "Local batch model ID (empty uses the local default)", "bind": {"field": "local_model_id"}}
+            {
+              "name": "file",
+              "required": true,
+              "local_only": true,
+              "description": "Audio file path up to 256 MiB. Larger than 10 MiB uses a resumable upload and checkpointed local Whisper transcription."
+            },
+            {
+              "name": "request-key",
+              "required": true,
+              "description": "Nonzero UUID to reuse with the same file and settings if submission must be repeated",
+              "bind": {
+                "field": "request_key"
+              }
+            },
+            {
+              "name": "format",
+              "local_only": true,
+              "description": "Audio format: wav, mp3, flac, ogg, webm, or opus (default wav)"
+            },
+            {
+              "name": "language",
+              "local_only": true,
+              "description": "Language hint (empty = auto-detect)"
+            },
+            {
+              "name": "diarize-speakers",
+              "bool": true,
+              "description": "Add anonymous speaker turns and word labels; uses local timed transcription and transcribes all speakers"
+            },
+            {
+              "name": "denoise-enabled",
+              "bool": true,
+              "description": "Apply the canonical FFmpeg noise reducer before local transcription (off by default); compare with off for quiet or whispered speech because it can remove words"
+            },
+            {
+              "name": "model",
+              "description": "Local batch model ID (empty uses the local default)",
+              "bind": {
+                "field": "local_model_id"
+              }
+            }
           ],
-          "binding": {"kind": "connect-rpc", "service": "RecordingJobsService", "method": "SubmitRecordingJob"},
-          "governance": {"effect": "write", "run_eligible": false, "permissions": ["filesystem:read", "network:internal"]},
-          "architecture": {"primitive": "proto_mutation"}
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "RecordingJobsService",
+            "method": "SubmitRecordingJob"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "filesystem:read",
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
         },
         {
           "name": "recording-get",
           "description": "Show a recording job and its transcript when complete",
-          "positionals": [{"name": "job-id", "required": true, "description": "Recording job ID", "bind": {"field": "job_id"}}],
-          "binding": {"kind": "connect-rpc", "service": "RecordingJobsService", "method": "GetRecordingJob"},
-          "governance": {"effect": "read", "run_eligible": true, "permissions": ["network:internal"]},
-          "architecture": {"primitive": "action"}
+          "positionals": [
+            {
+              "name": "job-id",
+              "required": true,
+              "description": "Recording job ID",
+              "bind": {
+                "field": "job_id"
+              }
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "RecordingJobsService",
+            "method": "GetRecordingJob"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "action"
+          }
         },
         {
           "name": "recording-list",
           "description": "List your recording jobs and their statuses",
-          "binding": {"kind": "connect-rpc", "service": "RecordingJobsService", "method": "ListRecordingJobs"},
-          "governance": {"effect": "read", "run_eligible": true, "permissions": ["network:internal"]},
-          "architecture": {"primitive": "proto_list"}
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "RecordingJobsService",
+            "method": "ListRecordingJobs"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
         },
         {
           "name": "recording-cancel",
           "description": "Cancel a local recording transcription job",
-          "positionals": [{"name": "job-id", "required": true, "description": "Recording job ID", "bind": {"field": "job_id"}}],
-          "binding": {"kind": "connect-rpc", "service": "RecordingJobsService", "method": "CancelRecordingJob"},
-          "governance": {"effect": "write", "run_eligible": false, "permissions": ["network:internal"]},
-          "architecture": {"primitive": "proto_mutation"}
+          "positionals": [
+            {
+              "name": "job-id",
+              "required": true,
+              "description": "Recording job ID",
+              "bind": {
+                "field": "job_id"
+              }
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "RecordingJobsService",
+            "method": "CancelRecordingJob"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
         },
         {
           "name": "recording-retry",
           "description": "Retry a failed or canceled recording job with its saved input and local model",
-          "positionals": [{"name": "job-id", "required": true, "description": "Recording job ID", "bind": {"field": "job_id"}}],
-          "binding": {"kind": "connect-rpc", "service": "RecordingJobsService", "method": "RetryRecordingJob"},
-          "governance": {"effect": "write", "run_eligible": false, "permissions": ["network:internal"]},
-          "architecture": {"primitive": "proto_mutation"}
+          "positionals": [
+            {
+              "name": "job-id",
+              "required": true,
+              "description": "Recording job ID",
+              "bind": {
+                "field": "job_id"
+              }
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "RecordingJobsService",
+            "method": "RetryRecordingJob"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
         },
         {
           "name": "transcribe-stream",
@@ -301,6 +482,17 @@
               "name": "engine",
               "description": "Optional request-scoped STT engine override; does not change the saved streaming configuration",
               "local_only": true
+            },
+            {
+              "name": "initial-prompt",
+              "description": "Optional Whisper-style initial prompt for term biasing (vocabulary, names, technical terms)",
+              "local_only": true
+            },
+            {
+              "name": "realtime",
+              "bool": true,
+              "local_only": true,
+              "description": "Send chunks at real-time playback cadence to exercise live partial latency"
             },
             {
               "name": "format",
@@ -673,13 +865,10 @@
               "network:internal"
             ]
           },
-
-
-            "architecture": {
-              "primitive": "action"
-            }
-
+          "architecture": {
+            "primitive": "action"
           }
+        }
       ]
     },
     {
@@ -702,12 +891,22 @@
             {
               "name": "adapter-voice",
               "description": "Per-call backend voice override as tier:provider=voice",
-              "bind": {"field": "voice_overrides"},
+              "bind": {
+                "field": "voice_overrides"
+              },
               "bind_waiver": "The CLI parses tier:provider=voice into one structured voice override."
             },
             {
               "name": "speed",
               "description": "Playback speed (default 1.0)"
+            },
+            {
+              "name": "emotion",
+              "description": "Delivery emotion: neutral|warm|authoritative|urgent|calm|excited"
+            },
+            {
+              "name": "energy",
+              "description": "Delivery energy: low|medium|high"
             },
             {
               "name": "format",
@@ -761,6 +960,14 @@
             {
               "name": "speed",
               "description": "Playback speed (default 1.0)"
+            },
+            {
+              "name": "emotion",
+              "description": "Delivery emotion: neutral|warm|authoritative|urgent|calm|excited"
+            },
+            {
+              "name": "energy",
+              "description": "Delivery energy: low|medium|high"
             },
             {
               "name": "format",
@@ -829,13 +1036,10 @@
               "network:internal"
             ]
           },
-
-
-            "architecture": {
-              "primitive": "action"
-            }
-
+          "architecture": {
+            "primitive": "action"
           }
+        }
       ]
     },
     {
@@ -872,13 +1076,10 @@
               "network:internal"
             ]
           },
-
-
-            "architecture": {
-              "primitive": "action"
-            }
-
+          "architecture": {
+            "primitive": "action"
           }
+        }
       ]
     },
     {
@@ -908,7 +1109,16 @@
               "name": "output-format",
               "description": "Output format: wav|mp3|flac|ogg|aac|webm|opus|pcm_s16le (default wav)",
               "default": "wav",
-              "values": ["wav", "mp3", "flac", "ogg", "aac", "webm", "opus", "pcm_s16le"]
+              "values": [
+                "wav",
+                "mp3",
+                "flac",
+                "ogg",
+                "aac",
+                "webm",
+                "opus",
+                "pcm_s16le"
+              ]
             },
             {
               "name": "input-format",
@@ -935,7 +1145,11 @@
           "governance": {
             "effect": "write",
             "run_eligible": true,
-            "permissions": ["network:internal", "filesystem:read", "filesystem:write"]
+            "permissions": [
+              "network:internal",
+              "filesystem:read",
+              "filesystem:write"
+            ]
           },
           "architecture": {
             "primitive": "action"
@@ -964,7 +1178,16 @@
               "name": "format",
               "description": "Input format: wav|mp3|flac|ogg|aac|webm|opus|pcm_s16le (default wav)",
               "default": "wav",
-              "values": ["wav", "mp3", "flac", "ogg", "aac", "webm", "opus", "pcm_s16le"]
+              "values": [
+                "wav",
+                "mp3",
+                "flac",
+                "ogg",
+                "aac",
+                "webm",
+                "opus",
+                "pcm_s16le"
+              ]
             },
             {
               "name": "start-seconds",
@@ -984,7 +1207,11 @@
           "governance": {
             "effect": "write",
             "run_eligible": true,
-            "permissions": ["network:internal", "filesystem:read", "filesystem:write"]
+            "permissions": [
+              "network:internal",
+              "filesystem:read",
+              "filesystem:write"
+            ]
           },
           "architecture": {
             "primitive": "action"
@@ -999,7 +1226,10 @@
               "required": true,
               "repeatable": true,
               "description": "Source audio path (repeat for each source)",
-              "bind": {"field": "sources", "kind": "json_inline"},
+              "bind": {
+                "field": "sources",
+                "kind": "json_inline"
+              },
               "bind_waiver": "The renderer-separated merge handler constructs each repeated MergeSource from the path and the separate format flag; generic JSON decoding is intentionally bypassed."
             },
             {
@@ -1013,13 +1243,31 @@
               "description": "Source format: wav|mp3|flac|ogg|aac|webm|opus|pcm_s16le (default wav)",
               "default": "wav",
               "local_only": true,
-              "values": ["wav", "mp3", "flac", "ogg", "aac", "webm", "opus", "pcm_s16le"]
+              "values": [
+                "wav",
+                "mp3",
+                "flac",
+                "ogg",
+                "aac",
+                "webm",
+                "opus",
+                "pcm_s16le"
+              ]
             },
             {
               "name": "output-format",
               "description": "Output format: wav|mp3|flac|ogg|aac|webm|opus|pcm_s16le (default wav)",
               "default": "wav",
-              "values": ["wav", "mp3", "flac", "ogg", "aac", "webm", "opus", "pcm_s16le"]
+              "values": [
+                "wav",
+                "mp3",
+                "flac",
+                "ogg",
+                "aac",
+                "webm",
+                "opus",
+                "pcm_s16le"
+              ]
             },
             {
               "name": "crossfade-seconds",
@@ -1034,7 +1282,11 @@
           "governance": {
             "effect": "write",
             "run_eligible": true,
-            "permissions": ["network:internal", "filesystem:read", "filesystem:write"]
+            "permissions": [
+              "network:internal",
+              "filesystem:read",
+              "filesystem:write"
+            ]
           },
           "architecture": {
             "primitive": "action"
@@ -1063,7 +1315,16 @@
               "name": "format",
               "description": "Input format: wav|mp3|flac|ogg|aac|webm|opus|pcm_s16le (default wav)",
               "default": "wav",
-              "values": ["wav", "mp3", "flac", "ogg", "aac", "webm", "opus", "pcm_s16le"]
+              "values": [
+                "wav",
+                "mp3",
+                "flac",
+                "ogg",
+                "aac",
+                "webm",
+                "opus",
+                "pcm_s16le"
+              ]
             },
             {
               "name": "chunk-seconds",
@@ -1077,7 +1338,16 @@
               "name": "output-format",
               "description": "Output format: wav|mp3|flac|ogg|aac|webm|opus|pcm_s16le (default wav)",
               "default": "wav",
-              "values": ["wav", "mp3", "flac", "ogg", "aac", "webm", "opus", "pcm_s16le"]
+              "values": [
+                "wav",
+                "mp3",
+                "flac",
+                "ogg",
+                "aac",
+                "webm",
+                "opus",
+                "pcm_s16le"
+              ]
             }
           ],
           "binding": {
@@ -1088,7 +1358,11 @@
           "governance": {
             "effect": "write",
             "run_eligible": true,
-            "permissions": ["network:internal", "filesystem:read", "filesystem:write"]
+            "permissions": [
+              "network:internal",
+              "filesystem:read",
+              "filesystem:write"
+            ]
           },
           "architecture": {
             "primitive": "proto_mutation"
@@ -1117,7 +1391,16 @@
               "name": "format",
               "description": "Input format: wav|mp3|flac|ogg|aac|webm|opus|pcm_s16le (default wav)",
               "default": "wav",
-              "values": ["wav", "mp3", "flac", "ogg", "aac", "webm", "opus", "pcm_s16le"]
+              "values": [
+                "wav",
+                "mp3",
+                "flac",
+                "ogg",
+                "aac",
+                "webm",
+                "opus",
+                "pcm_s16le"
+              ]
             },
             {
               "name": "fade-in-seconds",
@@ -1131,7 +1414,16 @@
               "name": "output-format",
               "description": "Output format: wav|mp3|flac|ogg|aac|webm|opus|pcm_s16le (default wav)",
               "default": "wav",
-              "values": ["wav", "mp3", "flac", "ogg", "aac", "webm", "opus", "pcm_s16le"]
+              "values": [
+                "wav",
+                "mp3",
+                "flac",
+                "ogg",
+                "aac",
+                "webm",
+                "opus",
+                "pcm_s16le"
+              ]
             }
           ],
           "binding": {
@@ -1142,7 +1434,11 @@
           "governance": {
             "effect": "write",
             "run_eligible": true,
-            "permissions": ["network:internal", "filesystem:read", "filesystem:write"]
+            "permissions": [
+              "network:internal",
+              "filesystem:read",
+              "filesystem:write"
+            ]
           },
           "architecture": {
             "primitive": "action"
@@ -1171,7 +1467,16 @@
               "name": "format",
               "description": "Input format: wav|mp3|flac|ogg|aac|webm|opus|pcm_s16le (default wav)",
               "default": "wav",
-              "values": ["wav", "mp3", "flac", "ogg", "aac", "webm", "opus", "pcm_s16le"]
+              "values": [
+                "wav",
+                "mp3",
+                "flac",
+                "ogg",
+                "aac",
+                "webm",
+                "opus",
+                "pcm_s16le"
+              ]
             },
             {
               "name": "gain-db",
@@ -1182,7 +1487,16 @@
               "name": "output-format",
               "description": "Output format: wav|mp3|flac|ogg|aac|webm|opus|pcm_s16le (default wav)",
               "default": "wav",
-              "values": ["wav", "mp3", "flac", "ogg", "aac", "webm", "opus", "pcm_s16le"]
+              "values": [
+                "wav",
+                "mp3",
+                "flac",
+                "ogg",
+                "aac",
+                "webm",
+                "opus",
+                "pcm_s16le"
+              ]
             }
           ],
           "binding": {
@@ -1193,7 +1507,11 @@
           "governance": {
             "effect": "write",
             "run_eligible": true,
-            "permissions": ["network:internal", "filesystem:read", "filesystem:write"]
+            "permissions": [
+              "network:internal",
+              "filesystem:read",
+              "filesystem:write"
+            ]
           },
           "architecture": {
             "primitive": "action"
@@ -1222,13 +1540,26 @@
               "name": "format",
               "description": "Input format: wav|mp3|flac|ogg|aac|webm|opus|pcm_s16le (default wav)",
               "default": "wav",
-              "values": ["wav", "mp3", "flac", "ogg", "aac", "webm", "opus", "pcm_s16le"]
+              "values": [
+                "wav",
+                "mp3",
+                "flac",
+                "ogg",
+                "aac",
+                "webm",
+                "opus",
+                "pcm_s16le"
+              ]
             },
             {
               "name": "method",
               "description": "Normalization method: ebu_r128|rms|peak (default ebu_r128)",
               "default": "ebu_r128",
-              "values": ["ebu_r128", "rms", "peak"]
+              "values": [
+                "ebu_r128",
+                "rms",
+                "peak"
+              ]
             },
             {
               "name": "target-lufs",
@@ -1239,7 +1570,16 @@
               "name": "output-format",
               "description": "Output format: wav|mp3|flac|ogg|aac|webm|opus|pcm_s16le (default wav)",
               "default": "wav",
-              "values": ["wav", "mp3", "flac", "ogg", "aac", "webm", "opus", "pcm_s16le"]
+              "values": [
+                "wav",
+                "mp3",
+                "flac",
+                "ogg",
+                "aac",
+                "webm",
+                "opus",
+                "pcm_s16le"
+              ]
             }
           ],
           "binding": {
@@ -1250,7 +1590,11 @@
           "governance": {
             "effect": "write",
             "run_eligible": true,
-            "permissions": ["network:internal", "filesystem:read", "filesystem:write"]
+            "permissions": [
+              "network:internal",
+              "filesystem:read",
+              "filesystem:write"
+            ]
           },
           "architecture": {
             "primitive": "action"
@@ -1279,7 +1623,16 @@
               "name": "format",
               "description": "Input format: wav|mp3|flac|ogg|aac|webm|opus|pcm_s16le (default wav)",
               "default": "wav",
-              "values": ["wav", "mp3", "flac", "ogg", "aac", "webm", "opus", "pcm_s16le"]
+              "values": [
+                "wav",
+                "mp3",
+                "flac",
+                "ogg",
+                "aac",
+                "webm",
+                "opus",
+                "pcm_s16le"
+              ]
             }
           ],
           "binding": {
@@ -1290,15 +1643,16 @@
           "governance": {
             "effect": "read",
             "run_eligible": true,
-            "permissions": ["network:internal", "filesystem:read", "filesystem:write"]
+            "permissions": [
+              "network:internal",
+              "filesystem:read",
+              "filesystem:write"
+            ]
           },
-
-
-            "architecture": {
-              "primitive": "action"
-            }
-
+          "architecture": {
+            "primitive": "action"
           }
+        }
       ]
     },
     {
@@ -1309,12 +1663,18 @@
           "name": "providers",
           "description": "Print the per-tier provider-availability matrix (routing config + TTS reachability)",
           "needs_api": true,
-          "binding": { "kind": "local" },
-          "architecture": { "primitive": "action" },
+          "binding": {
+            "kind": "local"
+          },
+          "architecture": {
+            "primitive": "action"
+          },
           "governance": {
             "effect": "read",
             "run_eligible": true,
-            "permissions": ["network:internal"]
+            "permissions": [
+              "network:internal"
+            ]
           }
         },
         {
@@ -1550,13 +1910,10 @@
               "network:internal"
             ]
           },
-
-
-            "architecture": {
-              "primitive": "proto_list"
-            }
-
+          "architecture": {
+            "primitive": "proto_list"
           }
+        }
       ]
     },
     {
@@ -1658,7 +2015,14 @@
               "network:internal"
             ]
           },
-          "semantics": {"kind": "query", "blocks": {"replaces": ["audio-tools health show"]}},
+          "semantics": {
+            "kind": "query",
+            "blocks": {
+              "replaces": [
+                "audio-tools health show"
+              ]
+            }
+          },
           "architecture": {
             "exception": {
               "class": "streaming",
@@ -1835,789 +2199,393 @@
       ]
     },
     {
-      "name": "corpus",
-      "description": "Manage the speech-eval clip corpus (record-import, list, get, delete). Audio bytes live in the git-ignored blob store; metadata in the corpus SQLite domain.",
-      "commands": [
-        {
-          "name": "list",
-          "description": "List corpus clips (newest first), optionally filtered by tag",
-          "flags": [
-            {
-              "name": "tag",
-              "description": "Only clips whose tags contain this substring",
-              "bind": {
-                "field": "tag_contains"
-              }
-            },
-            {
-              "name": "limit",
-              "description": "Max clips to return (0 = no limit)"
-            }
-          ],
-          "binding": {
-            "kind": "connect-rpc",
-            "service": "CorpusService",
-            "method": "ListClips"
-          },
-          "governance": {
-            "effect": "read",
-            "run_eligible": true,
-            "permissions": [
-              "network:internal"
-            ]
-          },
-          "architecture": {
-            "primitive": "action"
-          }
-        },
-        {
-          "name": "import",
-          "description": "Import an s16le-mono-PCM audio file + reference transcript as a corpus clip",
-          "positionals": [
-            {
-              "name": "audio-file",
-              "required": true,
-              "description": "Path to the audio file (s16le mono PCM preferred \u2014 the recorder's format)"
-            }
-          ],
-          "flags": [
-            {
-              "name": "reference",
-              "description": "Ground-truth transcript text (inline)"
-            },
-            {
-              "name": "reference-file",
-              "description": "Path to a file holding the ground-truth transcript"
-            },
-            {
-              "name": "timed-reference-file",
-              "description": "Path to JSON containing word timings and provenance metadata (human review must be real and independently performed)"
-            },
-            {
-              "name": "reference-review-file",
-              "description": "Path to JSON with reviewer, protocol, and reviewed_at for an explicitly human-audited transcript"
-            },
-            {
-              "name": "tags",
-              "description": "Comma-separated tags"
-            },
-            {
-              "name": "format",
-              "description": "Audio format hint (default pcm_s16le)"
-            },
-            {
-              "name": "sample-rate",
-              "description": "Sample rate in Hz (default 16000)"
-            },
-            {
-              "name": "scripted",
-              "bool": true,
-              "description": "Mark the clip as a scripted-prompt reading (default free-form)"
-            },
-            {
-              "name": "corpus-revision",
-              "description": "Version/revision identifier for the corpus release"
-            },
-            {
-              "name": "license-reference",
-              "description": "License or provenance reference for the audio/transcript"
-            },
-            {
-              "name": "speaker-pseudonym",
-              "description": "Stable non-identifying speaker label used for subgroup accounting"
-            },
-            {
-              "name": "source-id",
-              "description": "Canonical utterance identifier to select in --source-manifest; leave empty for ungrouped clips"
-            },
-            {
-              "name": "source-manifest",
-              "description": "Metadata-only corpus manifest used to derive source lineage, accent, revision, speaker, split, license, and transcript digest"
-            },
-            {
-              "name": "split",
-              "description": "Corpus split: dev or held_out"
-            },
-            {
-              "name": "noise-condition",
-              "description": "Noise cohort: clean or noisy"
-            },
-            {
-              "name": "snr-db",
-              "description": "Measured signal-to-noise ratio for a noisy clip"
-            }
-          ],
-          "binding": {
-            "kind": "connect-rpc",
-            "service": "CorpusService",
-            "method": "CreateClip"
-          },
-          "governance": {
-            "effect": "write",
-            "run_eligible": false,
-            "permissions": [
-              "network:internal",
-              "filesystem:read"
-            ]
-          },
-          "architecture": {
-            "primitive": "action"
-          }
-        },
-        {
-          "name": "lineage-backfill",
-          "description": "Validate and optionally backfill source lineage from the exact corpus import manifest; dry-run unless --apply is set",
-          "flags": [
-            { "name": "source-manifest", "description": "Metadata-only corpus qualification manifest JSON" },
-            { "name": "apply", "bool": true, "description": "Persist metadata after exact clip, revision, content, and transcript digest checks" }
-          ],
-          "binding": { "kind": "connect-rpc", "service": "CorpusService", "method": "BackfillSourceLineage" },
-          "governance": { "effect": "write", "run_eligible": false, "permissions": ["network:internal", "filesystem:read"] },
-          "architecture": { "primitive": "action" }
-        },
-        {
-          "name": "get",
-          "description": "Show one corpus clip's metadata",
-          "positionals": [
-            {
-              "name": "id",
-              "required": true,
-              "description": "Clip id"
-            }
-          ],
-          "binding": {
-            "kind": "connect-rpc",
-            "service": "CorpusService",
-            "method": "GetClip"
-          },
-          "governance": {
-            "effect": "read",
-            "run_eligible": true,
-            "permissions": [
-              "network:internal"
-            ]
-          },
-          "architecture": {
-            "primitive": "action"
-          }
-        },
-        {
-          "name": "delete",
-          "description": "Delete a corpus clip (metadata row + audio blob)",
-          "positionals": [
-            {
-              "name": "id",
-              "required": true,
-              "description": "Clip id"
-            }
-          ],
-          "binding": {
-            "kind": "connect-rpc",
-            "service": "CorpusService",
-            "method": "DeleteClip"
-          },
-          "governance": {
-            "effect": "write",
-            "run_eligible": false,
-            "permissions": [
-              "network:internal"
-            ]
-          },
-          "architecture": {
-            "primitive": "action"
-          }
-        }
-      ]
-    },
-    {
-      "name": "experiment",
-      "description": "Manage persisted async STT experiments: start, watch, wait, report, and compare runs. --json uses proto snake_case and emits default scalar metrics so zero WER/latency/deltas are explicit.",
-      "commands": [
-        {
-          "name": "start",
-          "description": "Enqueue an async STT experiment and return immediately with its persisted id. Use --engine-id with --cell-strategy for an explicit provider cell; legacy --strategies remains Whisper-oriented. Pass --dry-run to validate/resolve without enqueuing.",
-          "flags": [
-            {
-              "name": "name",
-              "description": "Human label for the experiment"
-            },
-            {
-              "name": "strategies",
-              "description": "Comma-separated legacy strategy kinds (batch,vad_segment,overlap_agree); Whisper-oriented; use --engine-id/--cell-strategy for provider-neutral evaluation"
-            },
-            {
-              "name": "engine-id",
-              "description": "Explicit provider engine id for one provider-neutral evaluation cell; requires --cell-strategy"
-            },
-            {
-              "name": "cell-strategy",
-              "description": "Strategy for --engine-id: batch, vad_segment, overlap_agree, or passthrough"
-            },
-            {
-              "name": "replay-lane",
-              "description": "Provider-cell replay lane: deterministic (default) or realtime"
-            },
-            {
-              "name": "cell-repeats",
-              "description": "Positive repeat count for the provider cell (default 1)"
-            },
-            {
-              "name": "cell-label",
-              "description": "Optional label for the provider cell"
-            },
-            {
-              "name": "clip-ids",
-              "description": "Comma-separated corpus clip ids to evaluate (default: whole corpus)"
-            },
-            {
-              "name": "realtime-repeats",
-              "description": "Real-time-paced runs per clip for latency p50/p95 (0 = quality only)"
-            },
-            {
-              "name": "latency-tail-seconds",
-              "description": "When realtime repeats are enabled, fast-feed the prefix and pace only the final N seconds at 1x (0 = full real-time pacing)"
-            },
-            {
-              "name": "chunk-ms",
-              "description": "Replay chunk size in ms (default 100)"
-            },
-            {
-              "name": "denoise",
-              "description": "true|false — pre-recognition FFmpeg afftdn on canonical PCM (VAD/overlap only; requires FFmpeg). Default off; compare with off for whispered/public-noise audio because it can sharply lower recognition accuracy"
-            },
-            {
-              "name": "dropped-span-threshold",
-              "description": "Contiguous deleted reference-word threshold for the safety gate (default 4)"
-            },
-            {
-              "name": "overlap-max-window-ms",
-              "description": "Overlap-agree max uncommitted tail window in ms before force-commit (default 25000)"
-            },
-            {
-              "name": "overlap-max-stall-rejects",
-              "description": "Overlap-agree stall-fallback rejected-window limit; 0 disables, absent uses stream-config default"
-            },
-            {
-              "name": "overlap-window-ms",
-              "description": "Overlap-agree comparison window in ms (0 = stream-config default)"
-            },
-            {
-              "name": "overlap-commit-runs",
-              "description": "Overlap-agree matching-run count required before commit (0 = stream-config default)"
-            },
-            {
-              "name": "vad-silence-ms",
-              "description": "VAD segment silence threshold in ms (0 = stream-config default)"
-            },
-            {
-              "name": "vad-probability-thresholds",
-              "description": "Optional comma-separated neural VAD cutoffs in [0,1]; empty uses the product default"
-            },
-            {
-              "name": "seed",
-              "description": "Seed for deterministic long-form clip ordering (default 1 when long-form is enabled)"
-            },
-            {
-              "name": "long-form",
-              "description": "true|false \u2014 concatenate selected corpus clips into one seeded long-form input"
-            },
-            {
-              "name": "target-duration-seconds",
-              "description": "Keep concatenating seeded corpus clips until this approximate input duration is reached"
-            },
-            {
-              "name": "gap-ms",
-              "description": "Silence gap inserted between clips in long-form inputs (default 5000)"
-            },
-            {
-              "name": "tag-contains",
-              "description": "Restrict long-form source clips to corpus clips whose tags contain this substring"
-            },
-            {
-              "name": "sweep-durations",
-              "description": "Comma-separated long-form input durations in SECONDS to evaluate as separate length conditions (e.g. 30,60,120,300); setting this implies --long-form"
-            },
-            {
-              "name": "noise-types",
-              "description": "Comma-separated generated noise beds to mix across the full input; one of: white, fan, percussive, music (unknown types are rejected up front)"
-            },
-            {
-              "name": "snr-db",
-              "description": "Comma-separated SNR levels in dB for augmentation conditions; 0 = noise as loud as speech, negative = noise louder (default 12 when augmentation is enabled)"
-            },
-            {
-              "name": "input-gain-db",
-              "description": "Comma-separated deterministic microphone input gain levels in dB; negative values attenuate the clean signal to test low-level capture, not actual whisper speech"
-            },
-            {
-              "name": "cross-input-gain-with-noise",
-              "description": "Apply each input-gain level after each selected noise/SNR mix (max 16 combinations); scales speech and noise together, so this tests low capture level, not microphone self-noise"
-            },
-            {
-              "name": "competing-voices",
-              "description": "Comma-separated voice IDs accepted by the selected TTS provider/runtime, synthesized as competing speakers"
-            },
-            {
-              "name": "competing-text",
-              "description": "Text spoken by each synthesized competing voice"
-            },
-            {
-              "name": "target-profile-id",
-              "description": "Speaker profile id for target-speaker extraction/verification experiment conditions"
-            },
-            {
-              "name": "speaker-extraction",
-              "description": "true|false \u2014 enable target-speaker extraction for the recipe condition"
-            },
-            {
-              "name": "speaker-verification",
-              "description": "true|false \u2014 enable egress speaker verification for the recipe condition"
-            },
-            {
-              "name": "speaker-mode",
-              "description": "Speaker verification mode: off, filter, or advisory"
-            },
-            {
-              "name": "speaker-threshold",
-              "description": "Speaker verification cosine threshold (default 0.5)"
-            },
-            {
-              "name": "speaker-fallback",
-              "description": "true|false \u2014 allow unverified text when the speaker resource cannot decide"
-            },
-            {
-              "name": "speaker-ablation",
-              "description": "true|false \u2014 evaluate extraction/verification off/on combinations for attribution"
-            },
-            {
-              "name": "estimated-seconds",
-              "description": "Optional client-visible runtime estimate in seconds"
-            },
-            {
-              "name": "recipe-json",
-              "description": "Inline JSON ExperimentRecipe (protojson) used as the BASE recipe; any individual --flags you also pass override its fields. Set report_retention_mode to REPORT_RETENTION_MODE_METRICS_ONLY for a transcript-free saved report. Mutually exclusive with --recipe-file"
-            },
-            {
-              "name": "recipe-file",
-              "description": "Path to a JSON file holding an ExperimentRecipe (protojson) used as the BASE recipe; individual --flags override its fields. Set report_retention_mode to REPORT_RETENTION_MODE_METRICS_ONLY for a transcript-free saved report. Mutually exclusive with --recipe-json"
-            },
-            {
-              "name": "dry-run",
-              "bool": true,
-              "description": "Validate and resolve the recipe and print the preview WITHOUT enqueuing anything"
-            }
-          ],
-          "binding": {
-            "kind": "connect-rpc",
-            "service": "ExperimentService",
-            "method": "StartExperiment"
-          },
-          "governance": {
-            "effect": "write",
-            "run_eligible": false,
-            "permissions": [
-              "network:internal",
-              "filesystem:read"
-            ]
-          },
-          "architecture": {
-            "primitive": "action"
-          }
-        },
-        {
-          "name": "get",
-          "description": "Show one experiment's persisted lifecycle state and run cells.",
-          "positionals": [
-            {
-              "name": "id",
-              "required": true,
-              "description": "Experiment id"
-            }
-          ],
-          "binding": {
-            "kind": "connect-rpc",
-            "service": "ExperimentService",
-            "method": "GetExperiment"
-          },
-          "governance": {
-            "effect": "read",
-            "run_eligible": true,
-            "permissions": [
-              "network:internal"
-            ]
-          },
-          "architecture": {
-            "primitive": "action"
-          }
-        },
-        {
-          "name": "wait",
-          "description": "Block once until an experiment reaches a terminal state; canceling the client does not abort the run. With --json, terminal experiments include the stored report envelope (experiment, report, runs) when available; otherwise the lifecycle envelope is returned. Example: audio-tools experiment wait <id> --json",
-          "positionals": [
-            {
-              "name": "id",
-              "required": true,
-              "description": "Experiment id"
-            }
-          ],
-          "binding": {
-            "kind": "connect-rpc",
-            "service": "ExperimentService",
-            "method": "WaitExperiment"
-          },
-          "governance": {
-            "effect": "read",
-            "run_eligible": false,
-            "permissions": [
-              "network:internal"
-            ]
-          },
-          "semantics": {"kind": "query", "blocks": {"replaces": ["audio-tools experiment get"]}},
-          "architecture": {
-            "primitive": "action"
-          }
-        },
-        {
-          "name": "list",
-          "description": "List persisted experiments newest first, optionally filtered by status.",
-          "flags": [
-            {
-              "name": "status",
-              "description": "queued|running|succeeded|failed|canceled"
-            },
-            {
-              "name": "limit",
-              "description": "Maximum experiments to return (0 = server default)"
-            },
-            {
-              "name": "offset",
-              "description": "Pagination offset"
-            }
-          ],
-          "binding": {
-            "kind": "connect-rpc",
-            "service": "ExperimentService",
-            "method": "ListExperiments"
-          },
-          "governance": {
-            "effect": "read",
-            "run_eligible": true,
-            "permissions": [
-              "network:internal"
-            ]
-          },
-          "architecture": {
-            "primitive": "action"
-          }
-        },
-        {
-          "name": "cancel",
-          "description": "Cancel a queued or running experiment.",
-          "positionals": [
-            {
-              "name": "id",
-              "required": true,
-              "description": "Experiment id"
-            }
-          ],
-          "binding": {
-            "kind": "connect-rpc",
-            "service": "ExperimentService",
-            "method": "CancelExperiment"
-          },
-          "governance": {
-            "effect": "write",
-            "run_eligible": false,
-            "permissions": [
-              "network:internal"
-            ]
-          },
-          "architecture": {
-            "primitive": "action"
-          }
-        },
-        {
-          "name": "delete",
-          "description": "Delete a terminal experiment, its run rows, and its stored report blob. Requires --yes confirmation.",
-          "positionals": [
-            {
-              "name": "id",
-              "required": true,
-              "description": "Experiment id"
-            }
-          ],
-          "flags": [
-            {
-              "name": "yes",
-              "bool": true,
-              "description": "Confirm deletion"
-            }
-          ],
-          "binding": {
-            "kind": "connect-rpc",
-            "service": "ExperimentService",
-            "method": "DeleteExperiment"
-          },
-          "governance": {
-            "effect": "write",
-            "run_eligible": false,
-            "permissions": [
-              "network:internal"
-            ]
-          },
-          "architecture": {
-            "primitive": "action"
-          }
-        },
-        {
-          "name": "watch",
-          "description": "Stream in-memory progress events for one active experiment.",
-          "positionals": [
-            {
-              "name": "id",
-              "required": true,
-              "description": "Experiment id"
-            }
-          ],
-          "binding": {
-            "kind": "connect-rpc",
-            "service": "ExperimentService",
-            "method": "StreamExperimentEvents"
-          },
-          "governance": {
-            "effect": "read",
-            "run_eligible": false,
-            "permissions": [
-              "network:internal"
-            ]
-          },
-          "semantics": {"kind": "query", "blocks": {"replaces": ["audio-tools experiment get"]}},
-          "architecture": {
-            "exception": {
-              "class": "streaming",
-              "reason": "Consumes a long-lived experiment event stream and emits ordered events until terminal completion or caller cancellation."
-            }
-          }
-        },
-        {
-          "name": "report",
-          "description": "Fetch an experiment's stored report artifact and run-cell condition rows. --json returns {experiment, report, runs}; report metrics use snake_case with zero/default scalar fields emitted. Example: audio-tools experiment report <id> --json",
-          "positionals": [
-            {
-              "name": "id",
-              "required": true,
-              "description": "Experiment id"
-            }
-          ],
-          "binding": {
-            "kind": "connect-rpc",
-            "service": "ExperimentService",
-            "method": "GetExperimentReport"
-          },
-          "governance": {
-            "effect": "read",
-            "run_eligible": true,
-            "permissions": [
-              "network:internal"
-            ]
-          },
-          "architecture": {
-            "primitive": "action"
-          }
-        },
-        {
-          "name": "compare",
-          "description": "Compare two or more experiments by id, showing each one's winning strategy, WER, p95 latency, calls, RTF, and safety gate, with deltas vs the best (lowest-WER) experiment. Ids may be space-separated AND/OR comma-separated. Experiments still running (no report) appear as a row with their status. Use --json for full recipes and reports with explicit zero/default scalar metrics. Example: audio-tools experiment compare <id-a> <id-b> --json",
-          "positionals": [
-            {
-              "name": "ids",
-              "required": true,
-              "repeated": true,
-              "description": "Experiment ids, space- and/or comma-separated (e.g. `id-a id-b` or `id-a,id-b`)"
-            }
-          ],
-          "binding": {
-            "kind": "connect-rpc",
-            "service": "ExperimentService",
-            "method": "CompareExperiments"
-          },
-          "governance": {
-            "effect": "read",
-            "run_eligible": true,
-            "permissions": [
-              "network:internal"
-            ]
-          },
-          "architecture": {
-            "primitive": "action"
-          }
-        },
-        {
-          "name": "record-evidence",
-          "description": "Persist a transcript-free qualification artifact for one exact provider model/strategy/policy cell. A passed artifact can credit only its matching cell; failures remain visible in its promotion verdict. Example: audio-tools experiment record-evidence --engine-id kyutai --model-id kyutai/stt-1b-en_fr --strategy passthrough --kind fault --fault-profile provider_busy --outcome passed --artifact-ref device-control:run-id",
-          "flags": [
-            {
-              "name": "engine-id",
-              "description": "Provider engine id (for example kyutai or whisper-local)"
-            },
-            {
-              "name": "model-id",
-              "description": "Exact provider model id from the qualification artifact (required)"
-            },
-            {
-              "name": "strategy",
-              "description": "Streaming strategy for the qualified provider cell"
-            },
-            {
-              "name": "policy-profile",
-              "description": "Optional dictation policy profile; empty is the default profile"
-            },
-            {
-              "name": "kind",
-              "description": "interval_accounting|bounded_recovery|fault|browser_product_path|device"
-            },
-            {
-              "name": "fault-profile",
-              "description": "Required trust-floor fault id when --kind=fault; omitted for other kinds"
-            },
-            {
-              "name": "outcome",
-              "description": "passed|failed"
-            },
-            {
-              "name": "artifact-ref",
-              "description": "Durable Device Control run id, experiment id, or equivalent artifact reference"
-            },
-            {
-              "name": "notes",
-              "description": "Optional concise operator notes"
-            },
-            {
-              "name": "machine-json",
-              "description": "Optional JSON host/goos/goarch identity for an externally run artifact; local records are stamped by the API"
-            }
-          ],
-          "binding": {
-            "kind": "connect-rpc",
-            "service": "ExperimentService",
-            "method": "RecordQualificationEvidence"
-          },
-          "governance": {
-            "effect": "write",
-            "run_eligible": false,
-            "permissions": [
-              "network:internal"
-            ]
-          },
-          "architecture": {
-            "primitive": "action"
-          }
-        },
-        {
-          "name": "list-evidence",
-          "description": "List persisted qualification artifacts, optionally narrowed to one provider strategy/policy cell. Use --json for machine identity, notes, and exact timestamps.",
-          "flags": [
-            {
-              "name": "engine-id",
-              "description": "Optional provider engine id filter"
-            },
-            {
-              "name": "model-id",
-              "description": "Optional exact provider model id filter"
-            },
-            {
-              "name": "strategy",
-              "description": "Optional strategy filter"
-            },
-            {
-              "name": "policy-profile",
-              "description": "Optional policy profile filter"
-            }
-          ],
-          "binding": {
-            "kind": "connect-rpc",
-            "service": "ExperimentService",
-            "method": "ListQualificationEvidence"
-          },
-          "governance": {
-            "effect": "read",
-            "run_eligible": true,
-            "permissions": [
-              "network:internal"
-            ]
-          },
-          "architecture": {
-            "primitive": "action"
-          }
-        }
-      ]
-    },
-    {
       "name": "measure",
       "description": "Aggregate-only persisted entity measures.",
       "commands": [
         {
           "name": "byok-credentials-created",
           "description": "Count retained BYOK credential capabilities created in a time window.",
-          "flags": [{"name":"window","description":"Canonical time window token.","default":"this_week","values":["this_week","last_7d","last_30d","this_month","last_month","this_quarter"],"bind_waiver":"The measure handler encodes this canonical token as the structured TimeWindow RPC field."}],
-          "binding": {"kind":"connect-rpc","service":"MeasuresService","method":"CountBYOKCredentials"},
-          "governance": {"effect":"read","run_eligible":true,"permissions":["network:internal"]},
-          "architecture": {"primitive":"action"},
-          "measure": {"domain":"byok_credentials","intent":"Count currently retained BYOK credential capabilities created during the selected time window.","questions":["how many BYOK credential capabilities were added this week","retained API credentials created last month"],"params":{"window":{"type":"time_window","default":"this_week"}},"result":{"kind":"scalar","value_field":"count","unit":"credential capabilities","summary_template":"{count} credential capabilities created ({window})"}}
+          "flags": [
+            {
+              "name": "window",
+              "description": "Canonical time window token.",
+              "default": "this_week",
+              "values": [
+                "this_week",
+                "last_7d",
+                "last_30d",
+                "this_month",
+                "last_month",
+                "this_quarter"
+              ],
+              "bind_waiver": "The measure handler encodes this canonical token as the structured TimeWindow RPC field."
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "MeasuresService",
+            "method": "CountBYOKCredentials"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "action"
+          },
+          "measure": {
+            "domain": "byok_credentials",
+            "intent": "Count currently retained BYOK credential capabilities created during the selected time window.",
+            "questions": [
+              "how many BYOK credential capabilities were added this week",
+              "retained API credentials created last month"
+            ],
+            "params": {
+              "window": {
+                "type": "time_window",
+                "default": "this_week"
+              }
+            },
+            "result": {
+              "kind": "scalar",
+              "value_field": "count",
+              "unit": "credential capabilities",
+              "summary_template": "{count} credential capabilities created ({window})"
+            }
+          }
         },
         {
           "name": "corpus-clips-created",
           "description": "Count corpus clip metadata rows created in a time window.",
-          "flags": [{"name":"window","description":"Canonical time window token.","default":"this_week","values":["this_week","last_7d","last_30d","this_month","last_month","this_quarter"],"bind_waiver":"The measure handler encodes this canonical token as the structured TimeWindow RPC field."}],
-          "binding": {"kind":"connect-rpc","service":"MeasuresService","method":"CountCorpusClips"},
-          "governance": {"effect":"read","run_eligible":true,"permissions":["network:internal"]},
-          "architecture": {"primitive":"action"},
-          "measure": {"domain":"corpus_clips","intent":"Count corpus clip metadata rows created during the selected time window.","questions":["how many corpus clips were added this week","clips added to the evaluation corpus last month"],"params":{"window":{"type":"time_window","default":"this_week"}},"result":{"kind":"scalar","value_field":"count","unit":"corpus clips","summary_template":"{count} corpus clips created ({window})"}}
+          "flags": [
+            {
+              "name": "window",
+              "description": "Canonical time window token.",
+              "default": "this_week",
+              "values": [
+                "this_week",
+                "last_7d",
+                "last_30d",
+                "this_month",
+                "last_month",
+                "this_quarter"
+              ],
+              "bind_waiver": "The measure handler encodes this canonical token as the structured TimeWindow RPC field."
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "MeasuresService",
+            "method": "CountCorpusClips"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "action"
+          },
+          "measure": {
+            "domain": "corpus_clips",
+            "intent": "Count corpus clip metadata rows created during the selected time window.",
+            "questions": [
+              "how many corpus clips were added this week",
+              "clips added to the evaluation corpus last month"
+            ],
+            "params": {
+              "window": {
+                "type": "time_window",
+                "default": "this_week"
+              }
+            },
+            "result": {
+              "kind": "scalar",
+              "value_field": "count",
+              "unit": "corpus clips",
+              "summary_template": "{count} corpus clips created ({window})"
+            }
+          }
         },
         {
           "name": "experiment-runs-created",
           "description": "Count persisted experiment run rows created in a time window.",
-          "flags": [{"name":"window","description":"Canonical time window token.","default":"this_week","values":["this_week","last_7d","last_30d","this_month","last_month","this_quarter"],"bind_waiver":"The measure handler encodes this canonical token as the structured TimeWindow RPC field."}],
-          "binding": {"kind":"connect-rpc","service":"MeasuresService","method":"CountExperimentRuns"},
-          "governance": {"effect":"read","run_eligible":true,"permissions":["network:internal"]},
-          "architecture": {"primitive":"action"},
-          "measure": {"domain":"experiment_runs","intent":"Count persisted experiment run rows created during the selected time window.","questions":["how many experiment runs were recorded this week","experiment runs created in the last 30 days"],"params":{"window":{"type":"time_window","default":"this_week"}},"result":{"kind":"scalar","value_field":"count","unit":"experiment runs","summary_template":"{count} experiment runs created ({window})"}}
+          "flags": [
+            {
+              "name": "window",
+              "description": "Canonical time window token.",
+              "default": "this_week",
+              "values": [
+                "this_week",
+                "last_7d",
+                "last_30d",
+                "this_month",
+                "last_month",
+                "this_quarter"
+              ],
+              "bind_waiver": "The measure handler encodes this canonical token as the structured TimeWindow RPC field."
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "MeasuresService",
+            "method": "CountExperimentRuns"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "action"
+          },
+          "measure": {
+            "domain": "experiment_runs",
+            "intent": "Count persisted experiment run rows created during the selected time window.",
+            "questions": [
+              "how many experiment runs were recorded this week",
+              "experiment runs created in the last 30 days"
+            ],
+            "params": {
+              "window": {
+                "type": "time_window",
+                "default": "this_week"
+              }
+            },
+            "result": {
+              "kind": "scalar",
+              "value_field": "count",
+              "unit": "experiment runs",
+              "summary_template": "{count} experiment runs created ({window})"
+            }
+          }
         },
         {
           "name": "experiments-created",
           "description": "Count persisted experiments created in a time window.",
-          "flags": [{"name":"window","description":"Canonical time window token.","default":"this_week","values":["this_week","last_7d","last_30d","this_month","last_month","this_quarter"],"bind_waiver":"The measure handler encodes this canonical token as the structured TimeWindow RPC field."}],
-          "binding": {"kind":"connect-rpc","service":"MeasuresService","method":"CountExperiments"},
-          "governance": {"effect":"read","run_eligible":true,"permissions":["network:internal"]},
-          "architecture": {"primitive":"action"},
-          "measure": {"domain":"experiments","intent":"Count experiments created during the selected time window.","questions":["how many experiments were created this week","experiments created last month"],"params":{"window":{"type":"time_window","default":"this_week"}},"result":{"kind":"scalar","value_field":"count","unit":"experiments","summary_template":"{count} experiments created ({window})"}}
+          "flags": [
+            {
+              "name": "window",
+              "description": "Canonical time window token.",
+              "default": "this_week",
+              "values": [
+                "this_week",
+                "last_7d",
+                "last_30d",
+                "this_month",
+                "last_month",
+                "this_quarter"
+              ],
+              "bind_waiver": "The measure handler encodes this canonical token as the structured TimeWindow RPC field."
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "MeasuresService",
+            "method": "CountExperiments"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "action"
+          },
+          "measure": {
+            "domain": "experiments",
+            "intent": "Count experiments created during the selected time window.",
+            "questions": [
+              "how many experiments were created this week",
+              "experiments created last month"
+            ],
+            "params": {
+              "window": {
+                "type": "time_window",
+                "default": "this_week"
+              }
+            },
+            "result": {
+              "kind": "scalar",
+              "value_field": "count",
+              "unit": "experiments",
+              "summary_template": "{count} experiments created ({window})"
+            }
+          }
         },
         {
           "name": "speaker-profiles-created",
           "description": "Count speaker profile rows created in a time window; no identities or embeddings are returned.",
-          "flags": [{"name":"window","description":"Canonical time window token.","default":"this_week","values":["this_week","last_7d","last_30d","this_month","last_month","this_quarter"],"bind_waiver":"The measure handler encodes this canonical token as the structured TimeWindow RPC field."}],
-          "binding": {"kind":"connect-rpc","service":"MeasuresService","method":"CountSpeakerProfiles"},
-          "governance": {"effect":"read","run_eligible":true,"permissions":["network:internal"]},
-          "architecture": {"primitive":"action"},
-          "measure": {"domain":"speaker_profiles","intent":"Count speaker profiles created during the selected time window without returning profile payloads.","questions":["how many speaker profiles were enrolled this week","speaker profiles created last month"],"params":{"window":{"type":"time_window","default":"this_week"}},"result":{"kind":"scalar","value_field":"count","unit":"speaker profiles","summary_template":"{count} speaker profiles created ({window})"}}
+          "flags": [
+            {
+              "name": "window",
+              "description": "Canonical time window token.",
+              "default": "this_week",
+              "values": [
+                "this_week",
+                "last_7d",
+                "last_30d",
+                "this_month",
+                "last_month",
+                "this_quarter"
+              ],
+              "bind_waiver": "The measure handler encodes this canonical token as the structured TimeWindow RPC field."
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "MeasuresService",
+            "method": "CountSpeakerProfiles"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "action"
+          },
+          "measure": {
+            "domain": "speaker_profiles",
+            "intent": "Count speaker profiles created during the selected time window without returning profile payloads.",
+            "questions": [
+              "how many speaker profiles were enrolled this week",
+              "speaker profiles created last month"
+            ],
+            "params": {
+              "window": {
+                "type": "time_window",
+                "default": "this_week"
+              }
+            },
+            "result": {
+              "kind": "scalar",
+              "value_field": "count",
+              "unit": "speaker profiles",
+              "summary_template": "{count} speaker profiles created ({window})"
+            }
+          }
         },
         {
           "name": "wakeword-templates-created",
           "description": "Count wakeword template rows created in a time window; no phrases or embeddings are returned.",
-          "flags": [{"name":"window","description":"Canonical time window token.","default":"this_week","values":["this_week","last_7d","last_30d","this_month","last_month","this_quarter"],"bind_waiver":"The measure handler encodes this canonical token as the structured TimeWindow RPC field."}],
-          "binding": {"kind":"connect-rpc","service":"MeasuresService","method":"CountWakewordTemplates"},
-          "governance": {"effect":"read","run_eligible":true,"permissions":["network:internal"]},
-          "architecture": {"primitive":"action"},
-          "measure": {"domain":"wakeword_templates","intent":"Count wakeword templates created during the selected time window without returning template payloads.","questions":["how many wakeword templates were created this week","wakeword templates added last month"],"params":{"window":{"type":"time_window","default":"this_week"}},"result":{"kind":"scalar","value_field":"count","unit":"wakeword templates","summary_template":"{count} wakeword templates created ({window})"}}
+          "flags": [
+            {
+              "name": "window",
+              "description": "Canonical time window token.",
+              "default": "this_week",
+              "values": [
+                "this_week",
+                "last_7d",
+                "last_30d",
+                "this_month",
+                "last_month",
+                "this_quarter"
+              ],
+              "bind_waiver": "The measure handler encodes this canonical token as the structured TimeWindow RPC field."
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "MeasuresService",
+            "method": "CountWakewordTemplates"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "action"
+          },
+          "measure": {
+            "domain": "wakeword_templates",
+            "intent": "Count wakeword templates created during the selected time window without returning template payloads.",
+            "questions": [
+              "how many wakeword templates were created this week",
+              "wakeword templates added last month"
+            ],
+            "params": {
+              "window": {
+                "type": "time_window",
+                "default": "this_week"
+              }
+            },
+            "result": {
+              "kind": "scalar",
+              "value_field": "count",
+              "unit": "wakeword templates",
+              "summary_template": "{count} wakeword templates created ({window})"
+            }
+          }
         },
         {
           "name": "duplex-accounting-operations-created",
           "description": "Count persisted duplex accounting operation metadata rows created in a time window; no operation details or identifiers are returned.",
-          "flags": [{"name":"window","description":"Canonical time window token.","default":"this_week","values":["this_week","last_7d","last_30d","this_month","last_month","this_quarter"],"bind_waiver":"The measure handler encodes this canonical token as the structured TimeWindow RPC field."}],
-          "binding": {"kind":"connect-rpc","service":"MeasuresService","method":"CountDuplexAccountingOperations"},
-          "governance": {"effect":"read","run_eligible":true,"permissions":["network:internal"]},
-          "architecture": {"primitive":"action"},
-          "measure": {"domain":"duplex_accounting_operations","intent":"Count persisted duplex accounting operation metadata rows created during the selected time window without returning operation details or identifiers.","questions":["how many duplex accounting operations were created this week","duplex accounting operations created last month"],"params":{"window":{"type":"time_window","default":"this_week"}},"result":{"kind":"scalar","value_field":"count","unit":"duplex accounting operations","summary_template":"{count} duplex accounting operations created ({window})"}}
+          "flags": [
+            {
+              "name": "window",
+              "description": "Canonical time window token.",
+              "default": "this_week",
+              "values": [
+                "this_week",
+                "last_7d",
+                "last_30d",
+                "this_month",
+                "last_month",
+                "this_quarter"
+              ],
+              "bind_waiver": "The measure handler encodes this canonical token as the structured TimeWindow RPC field."
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "MeasuresService",
+            "method": "CountDuplexAccountingOperations"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "action"
+          },
+          "measure": {
+            "domain": "duplex_accounting_operations",
+            "intent": "Count persisted duplex accounting operation metadata rows created during the selected time window without returning operation details or identifiers.",
+            "questions": [
+              "how many duplex accounting operations were created this week",
+              "duplex accounting operations created last month"
+            ],
+            "params": {
+              "window": {
+                "type": "time_window",
+                "default": "this_week"
+              }
+            },
+            "result": {
+              "kind": "scalar",
+              "value_field": "count",
+              "unit": "duplex accounting operations",
+              "summary_template": "{count} duplex accounting operations created ({window})"
+            }
+          }
         }
       ]
     }

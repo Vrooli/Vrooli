@@ -39,7 +39,7 @@ func TestTranscribeHappyPath(t *testing.T) {
 	}
 	app := mountSTT(t, fake)
 	h := newHandlers(app)
-	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "file"}, {Name: "language"}, {Name: "format"}, {Name: "model"}, {Name: "skip-speaker-verification", Bool: true}, {Name: "diarize-speakers", Bool: true}, {Name: "denoise-enabled", Bool: true}}}
+	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "file"}, {Name: "language"}, {Name: "format"}, {Name: "model"}, {Name: "skip-speaker-verification", Bool: true}, {Name: "diarize-speakers", Bool: true}, {Name: "denoise-enabled", Bool: true}, {Name: "initial-prompt"}}}
 	ctx, buf := cliapptest.NewCapturedRunContext(app, schema, cliapptest.TestRunContextOptions{
 		Flags: map[string]string{"file": file, "skip-speaker-verification": "true", "diarize-speakers": "true", "denoise-enabled": "true"},
 	})
@@ -59,7 +59,7 @@ func TestTranscribeModelFlagSelectsModelHeader(t *testing.T) {
 	}}
 	app := mountSTT(t, fake)
 	h := newHandlers(app)
-	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "file"}, {Name: "language"}, {Name: "format"}, {Name: "model"}, {Name: "skip-speaker-verification", Bool: true}, {Name: "diarize-speakers", Bool: true}, {Name: "denoise-enabled", Bool: true}}}
+	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "file"}, {Name: "language"}, {Name: "format"}, {Name: "model"}, {Name: "skip-speaker-verification", Bool: true}, {Name: "diarize-speakers", Bool: true}, {Name: "denoise-enabled", Bool: true}, {Name: "initial-prompt"}}}
 	ctx, _ := cliapptest.NewCapturedRunContext(app, schema, cliapptest.TestRunContextOptions{Flags: map[string]string{"file": file, "model": "  rumble-2-flash  "}})
 	require.NoError(t, h.transcribe(ctx))
 	require.Equal(t, "rumble-2-flash", fake.transcribeModelID)
@@ -85,7 +85,7 @@ func TestTranscribeReportsSpeakerExtractionDisposition(t *testing.T) {
 			}}
 			app := mountSTT(t, fake)
 			h := newHandlers(app)
-			schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "file"}, {Name: "language"}, {Name: "format"}, {Name: "model"}, {Name: "skip-speaker-verification", Bool: true}, {Name: "diarize-speakers", Bool: true}, {Name: "denoise-enabled", Bool: true}}}
+			schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "file"}, {Name: "language"}, {Name: "format"}, {Name: "model"}, {Name: "skip-speaker-verification", Bool: true}, {Name: "diarize-speakers", Bool: true}, {Name: "denoise-enabled", Bool: true}, {Name: "initial-prompt"}}}
 			ctx, buf := cliapptest.NewCapturedRunContext(app, schema, cliapptest.TestRunContextOptions{
 				Flags: map[string]string{"file": file},
 			})
@@ -154,7 +154,7 @@ func TestTranscribeStreamUsesH2CGRPCTransport(t *testing.T) {
 		},
 	})
 	h := newHandlers(app)
-	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "file"}, {Name: "language"}, {Name: "engine"}, {Name: "format"}, {Name: "chunk-bytes"}}}
+	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "file"}, {Name: "language"}, {Name: "engine"}, {Name: "initial-prompt"}, {Name: "realtime", Bool: true}, {Name: "format"}, {Name: "chunk-bytes"}}}
 	ctx, buf := cliapptest.NewCapturedRunContext(app, schema, cliapptest.TestRunContextOptions{
 		Flags: map[string]string{"file": file, "engine": "kyutai", "chunk-bytes": "999"}, JSON: true,
 	})
@@ -184,7 +184,7 @@ func TestSendTranscribeAudioReportsCanceledSend(t *testing.T) {
 	stream := h.stream.TranscribeStream(ctx)
 
 	const payloadMarker = "private-audio-payload"
-	err := sendTranscribeAudio(stream, []byte(payloadMarker), 2)
+	err := sendTranscribeAudio(stream, []byte(payloadMarker), 2, false)
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "transcribe-stream send audio chunk 0")
 	require.NotContains(t, err.Error(), payloadMarker)
@@ -204,7 +204,7 @@ func TestTranscribeServerError(t *testing.T) {
 		},
 	})
 	h := newHandlers(app)
-	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "file"}, {Name: "language"}, {Name: "format"}, {Name: "model"}, {Name: "skip-speaker-verification", Bool: true}, {Name: "diarize-speakers", Bool: true}, {Name: "denoise-enabled", Bool: true}}}
+	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "file"}, {Name: "language"}, {Name: "format"}, {Name: "model"}, {Name: "skip-speaker-verification", Bool: true}, {Name: "diarize-speakers", Bool: true}, {Name: "denoise-enabled", Bool: true}, {Name: "initial-prompt"}}}
 	ctx, _ := cliapptest.NewCapturedRunContext(app, schema, cliapptest.TestRunContextOptions{
 		Flags: map[string]string{"file": file},
 	})
@@ -244,7 +244,7 @@ func TestTranscribeMissingFile(t *testing.T) {
 		},
 	})
 	h := newHandlers(app)
-	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "file"}, {Name: "language"}, {Name: "format"}, {Name: "model"}, {Name: "skip-speaker-verification", Bool: true}, {Name: "diarize-speakers", Bool: true}, {Name: "denoise-enabled", Bool: true}}}
+	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "file"}, {Name: "language"}, {Name: "format"}, {Name: "model"}, {Name: "skip-speaker-verification", Bool: true}, {Name: "diarize-speakers", Bool: true}, {Name: "denoise-enabled", Bool: true}, {Name: "initial-prompt"}}}
 	ctx, _ := cliapptest.NewCapturedRunContext(app, schema, cliapptest.TestRunContextOptions{
 		Flags: map[string]string{"file": "/no/such/path.wav"},
 	})

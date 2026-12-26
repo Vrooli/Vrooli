@@ -1,8 +1,7 @@
 package capabilities
 
 import (
-	"audio-tools/internal/providercatalog"
-
+	"audio-tools/internal/catalog"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/common"
 	diagv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/diagnostics"
 )
@@ -15,22 +14,22 @@ import (
 // vocabulary. The diagnostics proto has no speaker capability, so speaker
 // evidence is folded into CAPABILITY_STT to preserve the existing health rollup.
 func CapabilityForFeature(feature string) (diagv1.Capability, bool) {
-	capability, ok := providercatalog.CapabilityForFeature(feature)
+	capability, ok := catalog.CapabilityForFeature(feature)
 	if !ok {
 		return diagv1.Capability_CAPABILITY_UNSPECIFIED, false
 	}
 	return protoCapability(capability), true
 }
 
-func protoCapability(capability providercatalog.Capability) diagv1.Capability {
+func protoCapability(capability catalog.Capability) diagv1.Capability {
 	switch capability {
-	case providercatalog.CapabilityTTS:
+	case catalog.CapabilityTTS:
 		return diagv1.Capability_CAPABILITY_TTS
-	case providercatalog.CapabilitySummarize:
+	case catalog.CapabilitySummarize:
 		return diagv1.Capability_CAPABILITY_SUMMARIZE
-	case providercatalog.CapabilityTranscode:
+	case catalog.CapabilityTranscode:
 		return diagv1.Capability_CAPABILITY_TRANSCODE
-	case providercatalog.CapabilitySTT, providercatalog.CapabilitySpeaker:
+	case catalog.CapabilitySTT, catalog.CapabilitySpeaker:
 		return diagv1.Capability_CAPABILITY_STT
 	default:
 		return diagv1.Capability_CAPABILITY_UNSPECIFIED
@@ -41,18 +40,18 @@ func protoCapability(capability providercatalog.Capability) diagv1.Capability {
 // tiers are declared in providercatalog; this function translates them to the
 // shared proto vocabulary.
 func TierForProviderID(id string) commonv1.ProviderTier {
-	return protoTier(providercatalog.TierForProviderID(id))
+	return protoTier(catalog.TierForProviderID(id))
 }
 
-func protoTier(tier providercatalog.Tier) commonv1.ProviderTier {
+func protoTier(tier catalog.Tier) commonv1.ProviderTier {
 	switch tier {
-	case providercatalog.TierLocal:
+	case catalog.TierLocal:
 		return commonv1.ProviderTier_PROVIDER_TIER_LOCAL
-	case providercatalog.TierBYOK:
+	case catalog.TierBYOK:
 		return commonv1.ProviderTier_PROVIDER_TIER_BYOK
-	case providercatalog.TierVrooli:
+	case catalog.TierVrooli:
 		return commonv1.ProviderTier_PROVIDER_TIER_VROOLI
-	case providercatalog.TierBrowser:
+	case catalog.TierBrowser:
 		return commonv1.ProviderTier_PROVIDER_TIER_BROWSER
 	default:
 		return commonv1.ProviderTier_PROVIDER_TIER_UNSPECIFIED

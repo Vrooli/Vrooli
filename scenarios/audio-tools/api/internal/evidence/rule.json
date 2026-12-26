@@ -1,0 +1,49 @@
+{
+  "schema": "audio-evidence-selection-rule/v1",
+  "id": "audio-evidence-lexicographic-v1",
+  "description": "Lexicographic eligibility and ordering over stored readings. No weights, no multiplication, no combined score.",
+  "arithmetic": "none",
+  "aggregation": "median",
+  "eligibility": [
+    {"id": "platform", "kind": "platform_matches"},
+    {"id": "measured", "kind": "has_readings", "min": 1},
+    {"id": "defect_floor", "kind": "all_defect_floors_pass"}
+  ],
+  "operator_picks": {
+    "kind": "net_wins",
+    "position": "before_readings",
+    "direction": "desc"
+  },
+  "ranking": {
+    "dictate": [
+      {"metric": "wer", "direction": "asc"},
+      {"metric": "zero_edit_rate", "direction": "desc"},
+      {"metric": "latency_ms", "direction": "asc"}
+    ],
+    "speak": [
+      {"metric": "latency_ms", "direction": "asc"}
+    ],
+    "clone": [
+      {"metric": "match", "direction": "desc"},
+      {"metric": "latency_ms", "direction": "asc"}
+    ],
+    "converse": [
+      {"metric": "turn_taking_pass", "direction": "desc"},
+      {"metric": "max_response_ms", "direction": "asc"},
+      {"metric": "max_barge_in_ms", "direction": "asc"},
+      {"metric": "missed_turns", "direction": "asc"}
+    ]
+  },
+  "tie_break": "route_id_asc",
+  "fallback": {
+    "route_by_job": {
+      "dictate": "whisper-small",
+      "speak": "kokoro-82m-v1.0",
+      "clone": "sherpa-onnx-speaker-embedding",
+      "converse": "kyutai-stt-1b-en-fr"
+    },
+    "requires_measurement": false,
+    "always_marked_degraded": true,
+    "reason_template": "no measured route satisfied the selection rule for {job} on {platform}/{condition}: {rejections}"
+  }
+}

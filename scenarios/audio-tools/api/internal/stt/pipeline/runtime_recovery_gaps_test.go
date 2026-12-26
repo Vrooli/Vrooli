@@ -12,7 +12,7 @@ import (
 
 	"audio-tools/internal/audioformat"
 	"audio-tools/internal/capabilities"
-	"audio-tools/internal/testutil/mocks"
+	"audio-tools/testsupport/testutil/mocks"
 )
 
 func TestAutoEnsureEnabledFromEnv(t *testing.T) {

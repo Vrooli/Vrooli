@@ -23,10 +23,10 @@ import (
 	"audio-tools/internal/audio"
 	"audio-tools/internal/byok"
 	"audio-tools/internal/byok/envelope"
-	"audio-tools/internal/providercatalog"
 
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/common"
 	ttsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/tts"
+	"audio-tools/internal/catalog"
 )
 
 func TestOpenAIRealtimeBYOKPublicSynthesis(t *testing.T) {
@@ -177,7 +177,7 @@ func TestOpenAIRealtimeBYOKPublicSynthesis(t *testing.T) {
 			}))
 			defer srv.Close()
 
-			declared, ok := providercatalog.ByID("openai-tts")
+			declared, ok := catalog.ByID("openai-tts")
 			require.True(t, ok)
 			require.Equal(t, "tts.openai-speech-v1", declared.BYOKAdapterID, "default remains the existing contract")
 			declared.BYOKAdapterID = "tts.openai-realtime-v1"
@@ -186,11 +186,11 @@ func TestOpenAIRealtimeBYOKPublicSynthesis(t *testing.T) {
 			// The opt-in catalog explicitly chooses these fixture replacements.
 			declared.VoiceAliases["voice.feminine.neutral"] = "coral"
 			declared.VoiceAliases["voice.masculine.warm"] = "cedar"
-			shipped, ok := providercatalog.ByID(declared.ID)
+			shipped, ok := catalog.ByID(declared.ID)
 			require.True(t, ok)
 			require.Equal(t, "nova", shipped.VoiceAliases["voice.feminine.neutral"])
 			require.Equal(t, "onyx", shipped.VoiceAliases["voice.masculine.warm"])
-			registry, err := byok.NewRegistriesForProviders([]providercatalog.Provider{declared})
+			registry, err := byok.NewRegistriesForProviders([]catalog.Provider{declared})
 			require.NoError(t, err)
 			adapter, ok := registry.TTS[declared.ID].(*byok.OpenAIRealtimeTTS)
 			require.True(t, ok)

@@ -1,0 +1,43 @@
+{
+  "schema": "audio-evidence-sensors/v1",
+  "notes": "Thresholds are data, not code. Automatic naturalness is a defect floor only and is never a ranking metric. Audio metrics are computed on canonical 16 kHz mono PCM derived from a WAV container.",
+  "audio_defect_floor": {
+    "min_duration_ms": 500,
+    "max_clipping_ratio": 0.002,
+    "max_silence_ratio": 0.85,
+    "min_active_ratio": 0.2,
+    "max_dc_offset": 0.03,
+    "min_rms_dbfs": -32,
+    "max_rms_dbfs": -3,
+    "max_noise_index": 0.55,
+    "max_discontinuity_ratio": 0.002,
+    "max_dropout_ratio": 0.01,
+    "naturalness_floor": 0.35
+  },
+  "jobs": {
+    "dictate": {
+      "accuracy": {
+        "wer_max": 0.1,
+        "zero_edit_min": 0.9
+      }
+    },
+    "speak": {
+      "defect_floor_only": true
+    },
+    "clone": {
+      "match_min": 0.9,
+      "bands": 20,
+      "min_hz": 80,
+      "max_hz": 7000,
+      "frame_ms": 25,
+      "hop_ms": 10,
+      "active_rms": 0.01
+    },
+    "converse": {
+      "max_response_ms": 1200,
+      "max_barge_in_ms": 600,
+      "max_missed_turns": 0,
+      "max_ignored_interruptions": 0
+    }
+  }
+}

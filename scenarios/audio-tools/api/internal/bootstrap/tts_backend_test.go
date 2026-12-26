@@ -4,8 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"audio-tools/internal/modelcatalog"
-	"audio-tools/internal/providercatalog"
+	"audio-tools/internal/catalog"
 )
 
 func TestResolveTTSBackendAutoUsesEligiblePriorityAndPreservesExplicitChoice(t *testing.T) {
@@ -13,7 +12,7 @@ func TestResolveTTSBackendAutoUsesEligiblePriorityAndPreservesExplicitChoice(t *
 		name, requested string
 		want            string
 	}{
-		{name: "auto prefers conditional Kale", requested: "auto", want: "kale-onnx"},
+		{name: "auto uses the qualified Kokoro default", requested: "auto", want: "kokoro"},
 		{name: "explicit Kokoro", requested: "kokoro", want: "kokoro"},
 		{name: "explicit Kale evaluation", requested: "kale-onnx", want: "kale-onnx"},
 	} {
@@ -30,15 +29,15 @@ func TestResolveTTSBackendAutoUsesEligiblePriorityAndPreservesExplicitChoice(t *
 }
 
 func TestDeclaredQualifiedDefaultTTSProviderUsesProviderAndModelDeclarations(t *testing.T) {
-	providers := providercatalog.All()
-	models := modelcatalog.Default()
+	providers := catalog.All()
+	models := catalog.DefaultModels()
 	got := declaredQualifiedDefaultTTSProvider(providers, models)
 	if got.TTSRuntime == nil || got.TTSRuntime.ModelRole != "default" {
 		t.Fatalf("selected provider %q does not declare the default TTS role", got.ID)
 	}
 	found := false
 	for _, model := range models.ByProvider(got.ID) {
-		if model.Capability == modelcatalog.CapabilityTTS && model.HasRole(got.TTSRuntime.ModelRole) && model.DefaultEligible() {
+		if model.Capability == catalog.CapabilityTTS && model.HasRole(got.TTSRuntime.ModelRole) && model.DefaultEligible() {
 			found = true
 			break
 		}
@@ -57,77 +56,49 @@ func TestResolveTTSBackendAutoFailsWhenNoProviderIsEligible(t *testing.T) {
 	}
 }
 
-func TestAutoTTSEligibilityAllowsOnlyExplicitConditionalCandidate(t *testing.T) {
-	models := modelcatalog.Default()
-	kokoro, ok := providercatalog.ByID("kokoro-tts")
+func TestAutoTTSEligibilityAdmitsOnlyQualifiedActiveDefaultRoutes(t *testing.T) {
+	models := catalog.DefaultModels()
+	kokoro, ok := catalog.ByID("kokoro-tts")
 	if !ok || !autoTTSProviderEligible(kokoro, models) {
 		t.Fatal("active Kokoro with an available, commercially usable default model should be auto-eligible")
 	}
-	kale, ok := providercatalog.ByID("kale-tts")
+	kale, ok := catalog.ByID("kale-tts")
 	if !ok {
 		t.Fatal("Kale declaration is missing")
 	}
-	runtimeCopy := *kale.TTSRuntime
-	kale.TTSRuntime = &runtimeCopy
-	if !autoTTSProviderEligible(kale, models) {
-		t.Fatal("explicitly conditional planned Kale with a commercial candidate model should be tried when available")
+	if kale.TTSRuntime == nil || kale.TTSRuntime.ModelRole != "fast" || kale.Status != catalog.StatusPlanned {
+		t.Fatalf("Kale must remain an explicit planned fast route, got status=%q runtime=%+v", kale.Status, kale.TTSRuntime)
+	}
+	if autoTTSProviderEligible(kale, models) {
+		t.Fatal("planned experimental Kale must not be auto-eligible")
 	}
 	providers := declaredAutoTTSProviders()
-	if len(providers) < 2 || providers[0].ID != "kale-tts" || providers[1].ID != "kokoro-tts" {
-		t.Fatalf("conditional auto order = %v, want Kale before Kokoro", providerIDs(providers))
+	if len(providers) != 1 || providers[0].ID != "kokoro-tts" {
+		t.Fatalf("auto providers = %v, want only kokoro-tts", providerIDs(providers))
 	}
 
-	// The opt-in is required: an otherwise identical planned candidate is
-	// excluded unless its provider declaration explicitly enables conditional auto.
-	runtimeCopy = *kale.TTSRuntime
-	runtimeCopy.ConditionalAuto = false
+	// Explicit opt-in status/model checks still guard a hypothetical active
+	// provider: a candidate fast model cannot become the automatic default.
+	runtimeCopy := *kale.TTSRuntime
 	kale.TTSRuntime = &runtimeCopy
+	kale.Status = catalog.StatusActive
 	if autoTTSProviderEligible(kale, models) {
-		t.Fatal("unflagged planned provider with candidate model must remain excluded")
+		t.Fatal("active Kale fast role must still not be auto-eligible as a default")
 	}
-	runtimeCopy.ConditionalAuto = true
-	kale.TTSRuntime = &runtimeCopy
-	kale.Status = providercatalog.StatusActive
-	if autoTTSProviderEligible(kale, models) {
-		t.Fatal("conditional auto must not promote a provider into active status")
-	}
-	kale.Status = providercatalog.StatusPlanned
-
-	model := models.ByProvider(kale.ID)[0]
-	model.Commercial = modelcatalog.CommercialNo
-	conditionalNonCommercial := modelcatalog.New(modelcatalog.Seed{Models: []modelcatalog.Model{model}})
-	if autoTTSProviderEligible(kale, conditionalNonCommercial) {
-		t.Fatal("conditional auto must exclude non-commercial models")
-	}
-	model.Readiness = modelcatalog.ReadinessAvailable
-	model.Commercial = modelcatalog.CommercialYes
-	model.Roles = append(model.Roles, "default")
-	qualifiedDefault := modelcatalog.New(modelcatalog.Seed{Models: []modelcatalog.Model{model}})
-	runtimeCopy.ModelRole = "default"
-	kale.TTSRuntime = &runtimeCopy
-	if autoTTSProviderEligible(kale, qualifiedDefault) {
-		t.Fatal("conditional auto must not bypass the planned-provider/default-role gate")
-	}
+	kale.Status = catalog.StatusPlanned
 }
 
 func TestSortAutoTTSProvidersUsesDeclaredPriority(t *testing.T) {
-	providers := declaredAutoTTSProviders()
-	if len(providers) != 2 || providers[0].ID != "kale-tts" || providers[1].ID != "kokoro-tts" {
-		t.Fatalf("auto providers = %v, want conditional Kale followed by qualified Kokoro", providerIDs(providers))
-	}
-	first, second := providers[0], providers[0]
-	firstRuntime, secondRuntime := *first.TTSRuntime, *second.TTSRuntime
-	first.ID, firstRuntime.AutoPriority = "first", 20
-	second.ID, secondRuntime.AutoPriority = "second", 10
-	first.TTSRuntime, second.TTSRuntime = &firstRuntime, &secondRuntime
-	ordered := []providercatalog.Provider{first, second}
+	first := catalog.Provider{ID: "first", TTSRuntime: &catalog.TTSRuntime{AutoPriority: 20}}
+	second := catalog.Provider{ID: "second", TTSRuntime: &catalog.TTSRuntime{AutoPriority: 10}}
+	ordered := []catalog.Provider{first, second}
 	sortAutoTTSProviders(ordered)
 	if ordered[0].ID != "second" || ordered[1].ID != "first" {
 		t.Fatalf("priority order = %q, %q; want second, first", ordered[0].ID, ordered[1].ID)
 	}
 }
 
-func providerIDs(providers []providercatalog.Provider) []string {
+func providerIDs(providers []catalog.Provider) []string {
 	ids := make([]string, len(providers))
 	for i, provider := range providers {
 		ids[i] = provider.ID
@@ -212,7 +183,7 @@ func TestDeclaredTTSHealthURLUsesProviderRuntimeHealthPath(t *testing.T) {
 }
 
 func TestDeclaredTTSURLRejectsUnknownEndpointField(t *testing.T) {
-	provider := providercatalog.Provider{ID: "bad-tts", TTSRuntime: &providercatalog.TTSRuntime{URLField: "ARBITRARY_ENV"}}
+	provider := catalog.Provider{ID: "bad-tts", TTSRuntime: &catalog.TTSRuntime{URLField: "ARBITRARY_ENV"}}
 	if _, err := declaredTTSURL(provider, map[string]string{"ARBITRARY_ENV": "http://example.test"}); err == nil {
 		t.Fatal("expected unsupported endpoint field to fail closed")
 	}

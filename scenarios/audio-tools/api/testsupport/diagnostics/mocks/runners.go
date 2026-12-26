@@ -7,10 +7,10 @@ package mocks
 import (
 	"context"
 
-	"audio-tools/internal/ai/sttchain"
 	"audio-tools/internal/ai/summarizechain"
 	"audio-tools/internal/ai/ttschain"
 	"audio-tools/internal/diagnostics"
+	"audio-tools/internal/stt/chain"
 )
 
 // STT satisfies diagnostics.SttRunner. Set Res/Err for a fixed response,

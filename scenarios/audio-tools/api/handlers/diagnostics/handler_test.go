@@ -13,11 +13,11 @@ import (
 	"github.com/stretchr/testify/require"
 
 	diagH "audio-tools/handlers/diagnostics"
-	"audio-tools/internal/ai/sttchain"
+	"audio-tools/internal/stt/chain"
 	"audio-tools/internal/ai/summarizechain"
 	"audio-tools/internal/ai/ttschain"
 	diagcore "audio-tools/internal/diagnostics"
-	"audio-tools/internal/testutil/mocks"
+	"audio-tools/testsupport/testutil/mocks"
 
 	diagv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/diagnostics"
 	diagconnect "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/diagnostics/diagnostics_v1connect"

@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"audio-tools/internal/ai/sttchain"
 	"audio-tools/internal/audioformat"
+	"audio-tools/internal/stt/chain"
 	"audio-tools/internal/stt/ingress"
 
 	"github.com/stretchr/testify/require"

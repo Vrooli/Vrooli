@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"audio-tools/internal/ai/ttschain"
-	ttsmocks "audio-tools/internal/ai/ttschain/mocks"
+	ttsmocks "audio-tools/testsupport/ai/ttschain/mocks"
 )
 
 // TestChain_Stream_CreditsExhaustionIsTerminal is the regression for the TTS

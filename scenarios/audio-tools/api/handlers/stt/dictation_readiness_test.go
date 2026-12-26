@@ -7,12 +7,12 @@ import (
 	"strconv"
 	"testing"
 
-	"audio-tools/internal/ai/sttchain"
-	sttmocks "audio-tools/internal/ai/sttchain/mocks"
 	"audio-tools/internal/capabilities"
 	sttpkg "audio-tools/internal/stt"
-	"audio-tools/internal/sttengine"
+	"audio-tools/internal/stt/chain"
+	sttmocks "audio-tools/testsupport/stt/chain/mocks"
 
+	"audio-tools/internal/catalog"
 	"github.com/stretchr/testify/require"
 )
 
@@ -58,7 +58,7 @@ func TestDictationStreamReadinessRespectsConfiguredEngineAndStrategy(t *testing.
 				"whisper-local":    whisper,
 				"sherpa-streaming": sttchain.NewSherpaProvider(server.URL),
 			}})
-			registry := sttengine.Default()
+			registry := catalog.DefaultEngines()
 			config := newStreamCfgStoreT(t)
 			ctx := context.Background()
 			require.NoError(t, config.Set(ctx, `{"engine_id":"`+tc.engine+`","streaming_mode":"`+tc.mode+`","strategy_preference":"`+tc.strategy+`"}`))

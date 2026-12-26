@@ -5,7 +5,7 @@ import (
 	"errors"
 	"io"
 
-	"audio-tools/internal/providercatalog"
+	"audio-tools/internal/catalog"
 )
 
 // ResourceController is the lifecycle seam (SEAMS.md row
@@ -44,19 +44,19 @@ var ErrControllerUnavailable = errors.New("vrooli resource controller unavailabl
 // second return is false for provider_ids that are not active local resources
 // (e.g. "openrouter") or unknown.
 func ResourceSlugForProviderID(id string) (string, bool) {
-	return providercatalog.ResourceSlugForProviderID(id)
+	return catalog.ResourceSlugForProviderID(id)
 }
 
 // IsLocalProvider reports whether a provider_id corresponds to an active
 // local-tier resource we own.
 func IsLocalProvider(id string) bool {
-	return providercatalog.IsLocalProvider(id)
+	return catalog.IsLocalProvider(id)
 }
 
 // SupportsPullModel reports whether a provider_id accepts PullModel. Only
 // ollama declares the pull_model action.
 func SupportsPullModel(id string) bool {
-	return providercatalog.SupportsPullModel(id)
+	return catalog.SupportsPullModel(id)
 }
 
 // ActionsForProvider returns the lifecycle verbs advertised by an active local

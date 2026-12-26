@@ -5,11 +5,11 @@ import (
 	"testing"
 	"time"
 
-	"audio-tools/internal/ai/sttchain"
-	sttmocks "audio-tools/internal/ai/sttchain/mocks"
+	"audio-tools/internal/stt/chain"
+	sttmocks "audio-tools/testsupport/stt/chain/mocks"
 	"audio-tools/internal/stt"
 	sttstrategy "audio-tools/internal/stt/strategy"
-	"audio-tools/internal/sttengine"
+	"audio-tools/internal/catalog"
 )
 
 // TestSelectorMatrix asserts every cell of the compatibility matrix
@@ -157,7 +157,7 @@ func TestSelectorNoEligibleProvider(t *testing.T) {
 // could keep probing for up to the resolver's 10s bound after the caller left.
 func TestSelectorHonorsCanceledContextDuringEngineResolution(t *testing.T) {
 	probeStarted := make(chan struct{}, 8)
-	resolver := sttengine.NewLiveResolver(func(ctx context.Context, _ ...string) ([]byte, error) {
+	resolver := catalog.NewLiveResolver(func(ctx context.Context, _ ...string) ([]byte, error) {
 		select {
 		case probeStarted <- struct{}{}:
 		default:
@@ -166,7 +166,7 @@ func TestSelectorHonorsCanceledContextDuringEngineResolution(t *testing.T) {
 		return nil, ctx.Err()
 	}, time.Hour)
 
-	sel := stt.NewSelectorWithRegistry(&sttmocks.FakeBatchExecutor{}, nil, sttengine.Default())
+	sel := stt.NewSelectorWithRegistry(&sttmocks.FakeBatchExecutor{}, nil, catalog.DefaultEngines())
 	sel.EngineResolver = resolver
 
 	ctx, cancel := context.WithCancel(context.Background())

@@ -14,8 +14,8 @@ import (
 )
 
 const (
-	defaultDeviceMatrixPath     = "api/internal/modelpromotion/register/device-qualification-matrix.json"
-	defaultDeviceMatrixReceipts = "api/internal/modelpromotion/register/device-qualification-receipts.json"
+	defaultDeviceMatrixPath     = "api/internal/catalog/register/device-qualification-matrix.json"
+	defaultDeviceMatrixReceipts = "api/internal/catalog/register/device-qualification-receipts.json"
 )
 
 const (

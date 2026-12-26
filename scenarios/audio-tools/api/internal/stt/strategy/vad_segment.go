@@ -7,9 +7,9 @@ import (
 	"math"
 	"strings"
 
-	"audio-tools/internal/ai/sttchain"
 	"audio-tools/internal/logx"
 	"audio-tools/internal/protoint"
+	"audio-tools/internal/stt/chain"
 	voice "audio-tools/internal/stt/pipeline"
 
 	"github.com/vrooli/api-core/schedule"
@@ -162,8 +162,41 @@ func (s *vadRunState) emitVad(voiced bool, silenceElapsedMs int64, frameIdx int,
 	}}
 }
 
+// callerPromptMinSegmentMs is the minimum audio needed before a
+// caller-supplied prompt (for example a technical glossary) reaches Whisper.
+// Short noisy fragments are dominated by the prompt list: measured 10 dB
+// noise at 1.6 s produced a wrong glossary swap ("with Siobhan" ->
+// "With Sherpa ONNX"). Below this floor the rolling transcript tail (if any)
+// still provides ordinary left context, but the glossary prompt is withheld.
+const callerPromptMinSegmentMs = 2000
+
+// decoderPrompt builds the prompt for a segment of audioBytes at the session
+// sample rate. Caller prompt first, then the rolling previous-segment tail.
+func (s *vadRunState) decoderPrompt(audioBytes int) string {
+	const sampleBytes = 2
+	prompt := s.start.InitialPrompt
+	if strings.TrimSpace(prompt) != "" && s.v.SampleRate > 0 {
+		audioMs := audioBytes * 1000 / (s.v.SampleRate * sampleBytes)
+		if audioMs < callerPromptMinSegmentMs {
+			prompt = ""
+		}
+	}
+	if s.v.InitialPromptWords > 0 && s.lastPromptText != "" {
+		tail := voice.LastNWords(s.lastPromptText, s.v.InitialPromptWords)
+		prompt = strings.TrimSpace(prompt + " " + tail)
+	}
+	return prompt
+}
+
 // flushSegment emits one committed segment and compacts its consumed PCM.
-func (s *vadRunState) flushSegment(callCtx context.Context, end int) bool {
+// keepOverlap carries PreRollMs of the emitted segment into the next segment.
+// Continuous speech (a forced max-length cut) needs that overlap so a word
+// straddling the boundary is not clipped. A silence boundary does not: the
+// trailing silence already gives the next segment its pre-roll, and carrying
+// the previous utterance's tail across a pause makes Whisper emit only that
+// leading tail (silently dropping the speech after the pause) and produces
+// duplicate boundary words.
+func (s *vadRunState) flushSegment(callCtx context.Context, end int, keepOverlap bool) bool {
 	const sampleBytes = 2
 	s.retirePreview()
 	if !s.hasVoiced || end-s.segStart <= 0 {
@@ -174,11 +207,7 @@ func (s *vadRunState) flushSegment(callCtx context.Context, end int) bool {
 	}
 	seg := make([]byte, end-s.segStart)
 	copy(seg, s.buf[s.segStart:end])
-	prompt := s.start.InitialPrompt
-	if s.v.InitialPromptWords > 0 && s.lastPromptText != "" {
-		tail := voice.LastNWords(s.lastPromptText, s.v.InitialPromptWords)
-		prompt = strings.TrimSpace(prompt + " " + tail)
-	}
+	prompt := s.decoderPrompt(len(seg))
 	req := sttchain.Request{
 		Audio: seg, Format: s.start.InputFormat, Language: s.start.Language, InitialPrompt: prompt,
 		SkipSpeakerVerification: s.start.SkipSpeakerVerification, VADFilter: s.start.VADFilter,
@@ -219,11 +248,14 @@ func (s *vadRunState) flushSegment(callCtx context.Context, end int) bool {
 			LatencyMs: float64(latency.Milliseconds()), Confidence: res.Confidence, Audio: seg,
 		}}
 	}
-	s.segStart = advanceWithPreRoll(end, s.preRollBytes)
+	nextStart := end
+	if keepOverlap {
+		nextStart = advanceWithPreRoll(end, s.preRollBytes)
+	}
 	s.hasVoiced = false
 	s.previewVoicedBytes = 0
-	if s.segStart > 0 {
-		prefix := s.segStart
+	if nextStart > 0 {
+		prefix := nextStart
 		copy(s.buf, s.buf[prefix:])
 		s.buf = s.buf[:len(s.buf)-prefix]
 		s.bufStartSample += int64(prefix / sampleBytes)
@@ -235,8 +267,8 @@ func (s *vadRunState) flushSegment(callCtx context.Context, end int) bool {
 		if s.lastEmitFrameIdx < 0 {
 			s.lastEmitFrameIdx = 0
 		}
-		s.segStart = 0
 	}
+	s.segStart = 0
 	return true
 }
 
@@ -298,6 +330,18 @@ func (s *vadRunState) scan() {
 		if isSilent {
 			s.silentFrames++
 		} else {
+			if !s.hasVoiced && s.preRollBytes > 0 {
+				// Pre-roll begins PreRollMs before the first voiced frame of the
+				// new segment, never earlier than its start. After a silence cut
+				// this is silence only (no previous-utterance audio).
+				start := s.nextFrame - s.preRollBytes
+				if start < 0 {
+					start = 0
+				}
+				if start > s.segStart {
+					s.segStart = start
+				}
+			}
 			s.silentFrames = 0
 			s.hasVoiced = true
 			s.previewVoicedBytes += s.frameBytes
@@ -366,19 +410,19 @@ func (s *vadRunState) applySegmentCut(isSilent bool, rms float64) {
 		s.logger.Printf("[stt-vad] segment cut: silence_ms=%d threshold_ms=%d segment_bytes=%d segment_ms=%d rms=%.0f silence_rms=%.0f",
 			s.silentFrames*s.v.FrameMs, s.v.SilenceMs, cut-s.segStart,
 			(cut-s.segStart)/(s.v.SampleRate*sampleBytes/1000), rms, s.v.SilenceRMS)
-		s.finishSegmentCut(cut)
+		s.finishSegmentCut(cut, false)
 	} else if s.hasVoiced && s.v.MaxSegmentMs > 0 &&
 		s.nextFrame+s.frameBytes-s.segStart >= s.v.SampleRate*s.v.MaxSegmentMs/1000*sampleBytes &&
 		(s.nextFlushAttempt == 0 || s.nextFrame+s.frameBytes >= s.nextFlushAttempt) {
 		cut := s.nextFrame + s.frameBytes
 		s.logger.Printf("[stt-vad] forced segment cut: max_segment_ms=%d segment_bytes=%d segment_ms=%d",
 			s.v.MaxSegmentMs, cut-s.segStart, (cut-s.segStart)/(s.v.SampleRate*sampleBytes/1000))
-		s.finishSegmentCut(cut)
+		s.finishSegmentCut(cut, true)
 	}
 }
 
-func (s *vadRunState) finishSegmentCut(cut int) {
-	if !s.flushSegment(s.ctx, cut) {
+func (s *vadRunState) finishSegmentCut(cut int, keepOverlap bool) {
+	if !s.flushSegment(s.ctx, cut, keepOverlap) {
 		s.nextFlushAttempt = s.nextFrame + s.frameBytes + s.retryStepBytes
 	} else {
 		s.nextFlushAttempt = 0
@@ -395,7 +439,7 @@ func (s *vadRunState) run() error {
 			s.neuralFinalDrain = true
 			s.scan()
 			if flushCtx, cancel, ok := bestEffortTailContext(s.ctx); ok {
-				s.flushSegment(flushCtx, len(s.buf))
+				s.flushSegment(flushCtx, len(s.buf), false)
 				cancel()
 			}
 			s.drainPreviews()
@@ -405,7 +449,7 @@ func (s *vadRunState) run() error {
 			if !ok {
 				s.neuralFinalDrain = true
 				s.scan()
-				flushed := s.flushSegment(s.ctx, len(s.buf))
+				flushed := s.flushSegment(s.ctx, len(s.buf), false)
 				s.drainPreviews()
 				s.emitDone()
 				if !flushed {

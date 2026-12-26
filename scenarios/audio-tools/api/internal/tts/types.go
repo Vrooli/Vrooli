@@ -127,6 +127,8 @@ type SynthesizeInput struct {
 	Voice          string
 	ResponseFormat string
 	Speed          float64
+	Emotion        string
+	Energy         string
 	EventID        string
 	Version        string
 	// ChunkIndex is the paragraph index within EventID; part of the cache key
@@ -145,6 +147,8 @@ type CacheLookup struct {
 	EventID        string
 	Voice          string
 	Speed          float64
+	Emotion        string
+	Energy         string
 	ResponseFormat string
 	Version        string
 	ChunkIndex     int32

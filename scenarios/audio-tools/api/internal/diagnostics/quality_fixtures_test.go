@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
-	"audio-tools/internal/ai/sttchain"
+	"audio-tools/internal/stt/chain"
 	"audio-tools/internal/diagnostics"
-	"audio-tools/internal/diagnostics/mocks"
+	"audio-tools/testsupport/diagnostics/mocks"
 )
 
 // TestDefaultQualityFixtures_BundleIntegrity locks the shape and embed budget

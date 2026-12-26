@@ -100,7 +100,7 @@ func TestSynthesizeWritesOutFile(t *testing.T) {
 		},
 	})
 	h := newHandlers(app)
-	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "text"}, {Name: "voice"}, {Name: "adapter-voice"}, {Name: "speed"}, {Name: "format"}, {Name: "out"}, {Name: "json-metadata-only", Bool: true}}}
+	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "text"}, {Name: "voice"}, {Name: "adapter-voice"}, {Name: "speed"}, {Name: "emotion"}, {Name: "energy"}, {Name: "format"}, {Name: "out"}, {Name: "json-metadata-only", Bool: true}}}
 	ctx, buf := cliapptest.NewCapturedRunContext(app, schema, cliapptest.TestRunContextOptions{
 		Flags: map[string]string{"text": "hello", "out": out},
 	})
@@ -126,7 +126,7 @@ func TestSynthesizeAdapterVoiceOverride(t *testing.T) {
 		},
 	})
 	h := newHandlers(app)
-	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "text"}, {Name: "voice"}, {Name: "adapter-voice"}, {Name: "speed"}, {Name: "format"}, {Name: "out"}, {Name: "json-metadata-only", Bool: true}}}
+	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "text"}, {Name: "voice"}, {Name: "adapter-voice"}, {Name: "speed"}, {Name: "emotion"}, {Name: "energy"}, {Name: "format"}, {Name: "out"}, {Name: "json-metadata-only", Bool: true}}}
 	ctx, _ := cliapptest.NewCapturedRunContext(app, schema, cliapptest.TestRunContextOptions{
 		Flags: map[string]string{"text": "hello", "adapter-voice": "local:kale-tts=owen"},
 	})
@@ -142,7 +142,7 @@ func TestSynthesizeJSONIsValidProtoJSON(t *testing.T) {
 		},
 	})
 	h := newHandlers(app)
-	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "text"}, {Name: "voice"}, {Name: "adapter-voice"}, {Name: "speed"}, {Name: "format"}, {Name: "out"}, {Name: "json-metadata-only", Bool: true}}}
+	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "text"}, {Name: "voice"}, {Name: "adapter-voice"}, {Name: "speed"}, {Name: "emotion"}, {Name: "energy"}, {Name: "format"}, {Name: "out"}, {Name: "json-metadata-only", Bool: true}}}
 	ctx, buf := cliapptest.NewCapturedRunContext(app, schema, cliapptest.TestRunContextOptions{
 		Flags: map[string]string{"text": "hello"}, JSON: true,
 	})
@@ -162,7 +162,7 @@ func TestSynthesizeJSONWithOutputFileKeepsProtoShape(t *testing.T) {
 		},
 	})
 	h := newHandlers(app)
-	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "text"}, {Name: "voice"}, {Name: "adapter-voice"}, {Name: "speed"}, {Name: "format"}, {Name: "out"}, {Name: "json-metadata-only", Bool: true}}}
+	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "text"}, {Name: "voice"}, {Name: "adapter-voice"}, {Name: "speed"}, {Name: "emotion"}, {Name: "energy"}, {Name: "format"}, {Name: "out"}, {Name: "json-metadata-only", Bool: true}}}
 	ctx, buf := cliapptest.NewCapturedRunContext(app, schema, cliapptest.TestRunContextOptions{
 		Flags: map[string]string{"text": "hello", "out": out}, JSON: true,
 	})
@@ -185,7 +185,7 @@ func TestSynthesizeJSONMetadataOnlyWritesAudioAndOmitsBase64(t *testing.T) {
 		},
 	})
 	h := newHandlers(app)
-	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "text"}, {Name: "voice"}, {Name: "adapter-voice"}, {Name: "speed"}, {Name: "format"}, {Name: "out"}, {Name: "json-metadata-only", Bool: true}}}
+	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "text"}, {Name: "voice"}, {Name: "adapter-voice"}, {Name: "speed"}, {Name: "emotion"}, {Name: "energy"}, {Name: "format"}, {Name: "out"}, {Name: "json-metadata-only", Bool: true}}}
 	ctx, buf := cliapptest.NewCapturedRunContext(app, schema, cliapptest.TestRunContextOptions{
 		Flags: map[string]string{"text": "hello", "out": out, "json-metadata-only": "true"}, JSON: true,
 	})
@@ -209,7 +209,7 @@ func TestSynthesizeJSONMetadataOnlyRequiresOutputFileBeforeRequest(t *testing.T)
 		},
 	})
 	h := newHandlers(app)
-	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "text"}, {Name: "voice"}, {Name: "adapter-voice"}, {Name: "speed"}, {Name: "format"}, {Name: "out"}, {Name: "json-metadata-only", Bool: true}}}
+	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "text"}, {Name: "voice"}, {Name: "adapter-voice"}, {Name: "speed"}, {Name: "emotion"}, {Name: "energy"}, {Name: "format"}, {Name: "out"}, {Name: "json-metadata-only", Bool: true}}}
 	ctx, _ := cliapptest.NewCapturedRunContext(app, schema, cliapptest.TestRunContextOptions{
 		Flags: map[string]string{"text": "hello", "json-metadata-only": "true"}, JSON: true,
 	})
@@ -247,7 +247,7 @@ func TestSynthesizeProviderError(t *testing.T) {
 		},
 	})
 	h := newHandlers(app)
-	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "text"}, {Name: "voice"}, {Name: "adapter-voice"}, {Name: "speed"}, {Name: "format"}, {Name: "out"}, {Name: "json-metadata-only", Bool: true}}}
+	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "text"}, {Name: "voice"}, {Name: "adapter-voice"}, {Name: "speed"}, {Name: "emotion"}, {Name: "energy"}, {Name: "format"}, {Name: "out"}, {Name: "json-metadata-only", Bool: true}}}
 	ctx, _ := cliapptest.NewCapturedRunContext(app, schema, cliapptest.TestRunContextOptions{
 		Flags: map[string]string{"text": "hi", "out": out},
 	})

@@ -17,11 +17,8 @@ import (
 
 type Deps struct {
 	BYOK             BYOKCounter
-	Corpus           CorpusCounter
-	Experiments      ExperimentCounter
 	Speakers         SpeakerCounter
 	Wakewords        WakewordCounter
-	DuplexAccounting DuplexAccountingCounter
 	Logger           Logger
 	Clock            schedule.Clock
 }

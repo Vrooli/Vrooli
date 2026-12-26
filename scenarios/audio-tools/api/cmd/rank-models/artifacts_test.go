@@ -7,18 +7,19 @@ import (
 	"strings"
 	"testing"
 
-	"audio-tools/internal/modelcatalog"
+	"audio-tools/cmd/rank-models/shortlist"
+	"audio-tools/internal/catalog"
 	"github.com/vrooli/binaryfetch"
 )
 
 func TestWhisperArtifactIdentityUsesOwnerManifest(t *testing.T) {
-	catalog := modelcatalog.Default()
-	platform := modelcatalog.Platform{OS: "linux", Arch: "amd64"}
-	small, ok := catalog.ByID("whisper-small")
+	models := catalog.DefaultModels()
+	platform := catalog.Platform{OS: "linux", Arch: "amd64"}
+	small, ok := models.ByID("whisper-small")
 	if !ok || small.Artifact == nil {
 		t.Fatal("Whisper Small lost its resource artifact reference")
 	}
-	base, ok := catalog.ByID("whisper-base")
+	base, ok := models.ByID("whisper-base")
 	if !ok || base.Artifact == nil {
 		t.Fatal("Whisper Base lost its resource artifact reference")
 	}
@@ -39,11 +40,11 @@ func TestWhisperArtifactIdentityUsesOwnerManifest(t *testing.T) {
 }
 
 func TestKokoroRuntimeIdentityDependsOnRequestedDeviceTier(t *testing.T) {
-	model, ok := modelcatalog.Default().ByID("kokoro-82m-v1.0")
+	model, ok := catalog.DefaultModels().ByID("kokoro-82m-v1.0")
 	if !ok || model.Artifact == nil {
 		t.Fatal("Kokoro lost its resource artifact reference")
 	}
-	platform := modelcatalog.Platform{OS: "linux", Arch: "amd64"}
+	platform := catalog.Platform{OS: "linux", Arch: "amd64"}
 	cpu, err := artifactFacts("../../../../..", model, platform)
 	if err != nil {
 		t.Fatal(err)
@@ -62,11 +63,11 @@ func TestKokoroRuntimeIdentityDependsOnRequestedDeviceTier(t *testing.T) {
 }
 
 func TestRequiredDataReservationIncludesSupportFiles(t *testing.T) {
-	model, ok := modelcatalog.Default().ByID("kale-tts-1-nano")
+	model, ok := catalog.DefaultModels().ByID("kale-tts-1-nano")
 	if !ok || model.Artifact == nil {
 		t.Fatal("Kale lost its resource artifact reference")
 	}
-	facts, err := artifactFacts("../../../../..", model, modelcatalog.Platform{OS: "linux", Arch: "amd64"})
+	facts, err := artifactFacts("../../../../..", model, catalog.Platform{OS: "linux", Arch: "amd64"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,14 +99,14 @@ func TestRuntimeResolutionPreservesUnsupportedOwnerReason(t *testing.T) {
 		{When: map[string]string{"os": "linux", "arch": "amd64"}, Unsupported: reason},
 		{ArtifactSHA256: strings.Repeat("a", 64)},
 	}}
-	target, err := resolveRuntimeTarget(acquisition, modelcatalog.Platform{OS: "linux", Arch: "amd64"})
+	target, err := resolveRuntimeTarget(acquisition, catalog.Platform{OS: "linux", Arch: "amd64"})
 	if err == nil || !strings.Contains(err.Error(), reason) || target.ArtifactSHA256 != "" {
 		t.Fatalf("unsupported runtime returned %+v and %v", target, err)
 	}
 }
 
 func TestRuntimeResolutionUsesFirstPossibleOwnerTarget(t *testing.T) {
-	host := modelcatalog.Platform{OS: "linux", Arch: "amd64"}
+	host := catalog.Platform{OS: "linux", Arch: "amd64"}
 	cpu := binaryfetch.AcquisitionTarget{URL: "https://example.test/cpu", When: map[string]string{
 		binaryfetch.FactOperatorAccelPreference: "force_cpu",
 	}}
@@ -130,7 +131,7 @@ func TestRuntimeResolutionUsesFirstPossibleOwnerTarget(t *testing.T) {
 }
 
 func TestDataResolutionIgnoresIncompatibleDeviceTarget(t *testing.T) {
-	platform := modelcatalog.Platform{OS: "linux", Arch: "amd64"}
+	platform := catalog.Platform{OS: "linux", Arch: "amd64"}
 	mac := binaryfetch.AcquisitionTarget{When: map[string]string{"os": "macos", "accelerator": "metal"}}
 	fallback := binaryfetch.AcquisitionTarget{URL: "https://example.test/model"}
 	acquisition := binaryfetch.Acquisition{Targets: []binaryfetch.AcquisitionTarget{mac, fallback}}
@@ -145,7 +146,7 @@ func TestDataResolutionIgnoresIncompatibleDeviceTarget(t *testing.T) {
 }
 
 func TestFreshInstallReservationRequiresBoundedRuntimeAndData(t *testing.T) {
-	catalog := modelcatalog.Default()
+	models := catalog.DefaultModels()
 	for _, tc := range []struct {
 		id          string
 		accelerated bool
@@ -156,11 +157,11 @@ func TestFreshInstallReservationRequiresBoundedRuntimeAndData(t *testing.T) {
 		{"nemotron-3.5-asr-streaming-0.6b", true, 1_079_393_521},
 		{"kale-tts-1-nano", false, 0},
 	} {
-		model, ok := catalog.ByID(tc.id)
+		model, ok := models.ByID(tc.id)
 		if !ok || model.Artifact == nil {
 			t.Fatalf("%s lost its resource artifact reference", tc.id)
 		}
-		host := modelcatalog.Platform{OS: "linux", Arch: "amd64", Accelerated: tc.accelerated}
+		host := catalog.Platform{OS: "linux", Arch: "amd64", Accelerated: tc.accelerated}
 		facts, err := artifactFacts("../../../../..", model, host)
 		if err != nil || facts.RequiredDataPeakDiskBytes == 0 || facts.FreshInstallPeakDiskBytes != tc.want {
 			t.Errorf("%s has unexpected staging scope: %+v, %v", tc.id, facts, err)
@@ -169,7 +170,7 @@ func TestFreshInstallReservationRequiresBoundedRuntimeAndData(t *testing.T) {
 }
 
 func TestWhisperTurboFreshCPUReservationIncludesEagerSmallModel(t *testing.T) {
-	model, ok := modelcatalog.Default().ByID("whisper-large-v3-turbo")
+	model, ok := catalog.DefaultModels().ByID("whisper-large-v3-turbo")
 	if !ok {
 		t.Fatal("Whisper Turbo missing from catalog")
 	}
@@ -181,7 +182,7 @@ func TestWhisperTurboFreshCPUReservationIncludesEagerSmallModel(t *testing.T) {
 		{"arm64", "8a970c63a3b630fdb642cec7364517f42fc07aa0cd50c30e5f4aa519caae3811", 2_158_828_818},
 	} {
 		t.Run(tc.arch, func(t *testing.T) {
-			facts, err := artifactFacts("../../../../..", model, modelcatalog.Platform{OS: "linux", Arch: tc.arch})
+			facts, err := artifactFacts("../../../../..", model, catalog.Platform{OS: "linux", Arch: tc.arch})
 			if err != nil || facts.FreshInstallIssue != "" || facts.RequiredDataPeakDiskBytes != 2_112_288_314 ||
 				facts.RuntimeSHA256 != tc.runtimeSHA || facts.FreshInstallPeakDiskBytes != tc.peak {
 				t.Fatalf("Whisper Turbo CPU acquisition facts: %+v, %v", facts, err)
@@ -200,7 +201,7 @@ func TestRequiredDataReservationIncludesBoundedOnDemandArchive(t *testing.T) {
 	declaration := dataArtifactTarget{Group: "chosen", AcquisitionMode: "on-demand", Acquisition: binaryfetch.Acquisition{
 		Kind: "url", Targets: []binaryfetch.AcquisitionTarget{target},
 	}}
-	host := modelcatalog.Platform{OS: "linux", Arch: "amd64"}
+	host := catalog.Platform{OS: "linux", Arch: "amd64"}
 	const want = 200 + 500 + 10*(8<<10) + binaryfetch.ManagedDataFileOverhead
 	if got := requiredDataReservation([]dataArtifactTarget{declaration}, "chosen", host); got != want {
 		t.Fatalf("archived data reservation = %d, want %d", got, want)
@@ -244,21 +245,21 @@ func TestArchivedModelShortlistBindsExtractedIdentity(t *testing.T) {
 	if err = os.WriteFile(filepath.Join(owner, "resource.json"), raw, 0600); err != nil {
 		t.Fatal(err)
 	}
-	group := modelcatalog.Comparison{Suite: "fixture", Track: "English", DatasetVersion: "fixed", ScorerVersion: "fixed", MetricUnit: "WER basis points"}
+	group := shortlist.Comparison{Suite: "fixture", Track: "English", DatasetVersion: "fixed", ScorerVersion: "fixed", MetricUnit: "WER basis points"}
 	quality := uint64(500)
-	req := modelcatalog.ShortlistRequest{
-		Capability: modelcatalog.CapabilityTTS, Language: "en",
-		Platform:   modelcatalog.Platform{OS: "linux", Arch: "amd64", RAMGB: 32},
+	req := shortlist.ShortlistRequest{
+		Capability: catalog.CapabilityTTS, Language: "en",
+		Platform:   catalog.Platform{OS: "linux", Arch: "amd64", RAMGB: 32},
 		Comparison: group, MaxQualityCost: &quality, DiskBudgetBytes: 2 << 20,
-		DiskScope: modelcatalog.DiskScopeFreshInstall, RequireRuntimeIdentity: true,
-		Evidence: []modelcatalog.ShortlistEvidence{{
+		DiskScope: shortlist.DiskScopeFreshInstall, RequireRuntimeIdentity: true,
+		Evidence: []shortlist.ShortlistEvidence{{
 			ModelID: id, Comparison: group, ResultsURL: "https://example.test/results", ResultsRevision: "rev",
 			EvaluatedVariant: id, ArtifactDigest: treeDigest, RuntimeDigest: runtimeDigest, UpperQualityCost: &quality,
 		}},
 	}
 	check := func(want string) {
 		t.Helper()
-		entries, err := modelcatalog.Default().Shortlist(req, func(model modelcatalog.Model, host modelcatalog.Platform) (modelcatalog.ArtifactFacts, error) {
+		entries, err := shortlist.Rank(catalog.DefaultModels(), req, func(model catalog.Model, host catalog.Platform) (shortlist.ArtifactFacts, error) {
 			return artifactFacts(root, model, host)
 		})
 		if err != nil {
@@ -292,7 +293,7 @@ func TestSelectedDataGroupReservationIncludesTokenizer(t *testing.T) {
 		}
 	}
 	artifacts := []dataArtifactTarget{fixture("graph", 100496549, 132265632), fixture("tokens", 5043, 9953)}
-	platform := modelcatalog.Platform{OS: "linux", Arch: "amd64"}
+	platform := catalog.Platform{OS: "linux", Arch: "amd64"}
 	bytes, err := selectedDataGroupReservation(artifacts, group, platform)
 	if err != nil || bytes != 232924633 {
 		t.Fatalf("multi-file bound = %d, %v; want 232924633 bytes", bytes, err)

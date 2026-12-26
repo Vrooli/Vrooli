@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"audio-tools/internal/ai/sttchain"
+	"audio-tools/internal/stt/chain"
 	"audio-tools/internal/ai/summarizechain"
 	"audio-tools/internal/ai/ttschain"
-	"audio-tools/internal/diagnostics/mocks"
+	"audio-tools/testsupport/diagnostics/mocks"
 )
 
 // runPipeline drives the canonical UX path: transcribe → summarize →

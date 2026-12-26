@@ -14,7 +14,7 @@ import (
 
 	usageH "audio-tools/handlers/usage"
 	"audio-tools/internal/store"
-	"audio-tools/internal/testutil/mocks"
+	"audio-tools/testsupport/testutil/mocks"
 	"audio-tools/internal/usagereport"
 
 	db "github.com/vrooli/api-core/databasetest"

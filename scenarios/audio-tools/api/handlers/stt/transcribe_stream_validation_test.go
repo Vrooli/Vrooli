@@ -13,16 +13,17 @@ import (
 	"connectrpc.com/connect"
 	"github.com/stretchr/testify/require"
 
-	"audio-tools/internal/ai/sttchain"
 	"audio-tools/internal/logx"
 	sttpkg "audio-tools/internal/stt"
-	"audio-tools/internal/stt/segmenter/testaudio"
+	"audio-tools/internal/stt/chain"
+	"audio-tools/testsupport/stt/segmenter/testaudio"
 	"audio-tools/internal/stt/session"
-	"audio-tools/internal/sttengine"
-	"audio-tools/internal/testutil/mocks"
+	"audio-tools/testsupport/testutil/mocks"
 
 	"github.com/vrooli/api-core/schedule"
 
+	"audio-tools/internal/catalog"
+	"audio-tools/internal/stt/streamidle"
 	sttv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/stt"
 	sttconnect "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/stt/stt_v1connect"
 )
@@ -163,7 +164,7 @@ func TestTranscribeStreamAcknowledgesAdmissionBeforeAudio(t *testing.T) {
 }
 
 func TestTranscribeStream_RejectsUnknownEngineSelection(t *testing.T) {
-	registry, err := sttengine.Load([]byte(`{
+	registry, err := catalog.LoadEngines([]byte(`{
       "engines": [{"id": "kyutai", "displayName": "Kyutai", "kind": "local_resource", "resource": "kyutai-stt", "provides": {"nativeStreaming": true}, "strategies": ["passthrough"]}],
       "speakerIsolation": {"active": "verification", "methods": {"verification": {"backendResource": "sherpa-onnx"}}}
     }`))
@@ -231,7 +232,7 @@ func TestStreamIdlePublishesTimeoutBeforeCancelingPipeline(t *testing.T) {
 	entered := make(chan struct{})
 	release := make(chan struct{})
 	defer close(release)
-	expired := watchStreamIdle(ctx, newWallStreamIdleTimer(time.Millisecond), time.Millisecond, nil, nil, func() {
+	expired := streamidle.WatchStreamIdle(ctx, streamidle.NewWallTimer(time.Millisecond), time.Millisecond, nil, nil, func() {
 		close(entered)
 		<-release
 	})
@@ -241,7 +242,7 @@ func TestStreamIdlePublishesTimeoutBeforeCancelingPipeline(t *testing.T) {
 		t.Fatal("idle timer did not fire")
 	}
 	select {
-	case <-expired.expired:
+	case <-expired.Expired():
 	default:
 		t.Fatal("the idle reason is still hidden when pipeline cancellation begins")
 	}

@@ -3,7 +3,7 @@ package capabilities
 import (
 	"testing"
 
-	"audio-tools/internal/providercatalog"
+	"audio-tools/internal/catalog"
 )
 
 func TestCanonicalProviderID(t *testing.T) {
@@ -30,11 +30,11 @@ func TestCanonicalProviderID(t *testing.T) {
 // TestCanonicalProviderIDIsDerivedFromCatalog proves all three runtime identity
 // forms resolve from declaration: stable IDs, engine IDs, and adapter aliases.
 func TestCanonicalProviderIDIsDerivedFromCatalog(t *testing.T) {
-	for _, provider := range providercatalog.All() {
+	for _, provider := range catalog.All() {
 		identities := append([]string{provider.ID}, provider.EngineIDs...)
 		identities = append(identities, provider.RuntimeAliases...)
 		for _, raw := range identities {
-			if id, ok := providercatalog.ProviderIDForRuntimeIdentity(raw); !ok || id != provider.ID {
+			if id, ok := catalog.ProviderIDForRuntimeIdentity(raw); !ok || id != provider.ID {
 				t.Errorf("ProviderIDForRuntimeIdentity(%q) = %q, %v; want %q, true", raw, id, ok, provider.ID)
 			}
 			if got := CanonicalProviderID(raw); got != provider.ID {

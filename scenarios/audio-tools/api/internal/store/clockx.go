@@ -25,13 +25,3 @@ func now() time.Time {
 	}
 	return defaultClock.Now().UTC()
 }
-
-// SetClockForTest replaces the package-level clock for the duration of
-// the test. The returned func restores the previous clock; tests pair
-// it with t.Cleanup. NOT safe for parallel test packages within the
-// same process.
-func SetClockForTest(c schedule.Clock) func() {
-	prev := defaultClock
-	defaultClock = c
-	return func() { defaultClock = prev }
-}

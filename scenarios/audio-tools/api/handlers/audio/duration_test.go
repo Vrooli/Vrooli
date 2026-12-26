@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	intaudio "audio-tools/internal/audio"
-	audiomocks "audio-tools/internal/audio/mocks"
+	audiomocks "audio-tools/testsupport/audio/mocks"
 
 	audiov1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/audio"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/common"

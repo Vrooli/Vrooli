@@ -7,15 +7,14 @@ import (
 	"connectrpc.com/connect"
 	"github.com/stretchr/testify/require"
 
-	"audio-tools/internal/modelcatalog"
-	trustfloor "audio-tools/internal/qualification"
 
 	modelsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/models"
+	"audio-tools/internal/catalog"
 )
 
 func newCatalogHandler(t *testing.T) *connectHandler {
 	t.Helper()
-	return NewConnectHandler(Deps{Catalog: modelcatalog.Default()})
+	return NewConnectHandler(Deps{Catalog: catalog.DefaultModels()})
 }
 
 func listModels(t *testing.T, h *connectHandler, req *modelsv1.ListModelsRequest) []*modelsv1.ModelRecord {
@@ -28,7 +27,7 @@ func listModels(t *testing.T, h *connectHandler, req *modelsv1.ListModelsRequest
 func TestListModels_ReturnsWholeRegistryInCanonicalOrder(t *testing.T) {
 	h := newCatalogHandler(t)
 	records := listModels(t, h, &modelsv1.ListModelsRequest{})
-	require.Len(t, records, len(modelcatalog.Default().All()))
+	require.Len(t, records, len(catalog.DefaultModels().All()))
 
 	seen := make(map[string]struct{}, len(records))
 	lastCapability := -1
@@ -39,7 +38,7 @@ func TestListModels_ReturnsWholeRegistryInCanonicalOrder(t *testing.T) {
 		}
 		seen[record.GetId()] = struct{}{}
 
-		order, ok := modelcatalog.CapabilityOrder(modelcatalog.Capability(record.GetCapability()))
+		order, ok := catalog.CapabilityOrder(catalog.Capability(record.GetCapability()))
 		require.True(t, ok, "record %q has unknown capability %q", record.GetId(), record.GetCapability())
 		if order < lastCapability {
 			t.Fatalf("capability order regressed at %q", record.GetId())
@@ -74,10 +73,10 @@ func TestPlatformFromProtoCarriesCPUEnvelopeWithoutInferringQualification(t *tes
 	require.Equal(t, 8, platform.RAMGB)
 	// No model CPU minimum is declared, so carrying a quota must not turn it
 	// into an implicit qualification or selection rule.
-	model, err := modelcatalog.Default().DefaultFor(modelcatalog.CapabilitySummarize, "", platform)
+	model, err := catalog.DefaultModels().DefaultFor(catalog.CapabilitySummarize, "", platform)
 	require.NoError(t, err)
 	require.Equal(t, "qwen3:1.7b", model.ID)
-	moreCPU, err := modelcatalog.Default().DefaultFor(modelcatalog.CapabilitySummarize, "", modelcatalog.Platform{OS: "linux", Arch: "amd64", RAMGB: 8, CPULimit: 16})
+	moreCPU, err := catalog.DefaultModels().DefaultFor(catalog.CapabilitySummarize, "", catalog.Platform{OS: "linux", Arch: "amd64", RAMGB: 8, CPULimit: 16})
 	require.NoError(t, err)
 	require.Equal(t, model.ID, moreCPU.ID)
 }
@@ -141,7 +140,7 @@ func TestListModels_CommercialOnlyExcludesNonCommercialAndUnknown(t *testing.T) 
 			defaults[record.GetCapability()]++
 		}
 	}
-	for _, capability := range modelcatalog.DefaultCapabilities {
+	for _, capability := range catalog.DefaultCapabilities {
 		require.Equal(t, 1, defaults[string(capability)], "commercial capability %s", capability)
 	}
 	require.NotContains(t, ids(records), "reverb-tts")
@@ -183,7 +182,7 @@ func TestListModels_MarksExactlyOneDefaultPerCapability(t *testing.T) {
 			counts[record.GetCapability()]++
 		}
 	}
-	for _, capability := range modelcatalog.DefaultCapabilities {
+	for _, capability := range catalog.DefaultCapabilities {
 		require.Equal(t, 1, counts[string(capability)], "capability %s", capability)
 	}
 }
@@ -225,26 +224,20 @@ func TestResolveModelCanUseEngineScopedDefault(t *testing.T) {
 	require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
 }
 
-type emptyQualificationStore struct{}
-
-func (emptyQualificationStore) ListQualificationEvidence(context.Context, trustfloor.QualificationEvidenceFilter) ([]trustfloor.QualificationEvidence, error) {
-	return nil, nil
-}
-
 func TestPromotionSelectionKeepsLegacyDefaultAndBlocksIncompleteDeclaration(t *testing.T) {
-	legacy, ok := modelcatalog.Default().ByID("kokoro-82m-v1.0")
+	legacy, ok := catalog.DefaultModels().ByID("kokoro-82m-v1.0")
 	require.True(t, ok)
 	candidate := legacy
 	candidate.ID = "aaa-new-tts"
 	candidate.Name = "New TTS candidate"
 	candidate.Promotion.LegacyException = ""
-	candidate.Promotion.CorpusQuality = modelcatalog.EvidenceFacet{Status: "qualified", Ref: "fabricated-corpus-ref"}
-	candidate.Promotion.Latency = modelcatalog.EvidenceFacet{Status: "qualified", Ref: "fabricated-latency-ref"}
-	candidate.Promotion.Memory = modelcatalog.EvidenceFacet{Status: "qualified", Ref: "fabricated-memory-ref"}
-	candidate.Promotion.Platform = modelcatalog.EvidenceFacet{Status: "qualified", Ref: "fabricated-platform-ref"}
-	candidate.Promotion.License = modelcatalog.EvidenceFacet{Status: "qualified", Ref: "fabricated-license-ref"}
-	catalog := modelcatalog.New(modelcatalog.Seed{Models: []modelcatalog.Model{candidate, legacy}})
-	h := NewConnectHandler(Deps{Catalog: catalog, QualificationEvidence: emptyQualificationStore{}})
+	candidate.Promotion.CorpusQuality = catalog.EvidenceFacet{Status: "qualified", Ref: "fabricated-corpus-ref"}
+	candidate.Promotion.Latency = catalog.EvidenceFacet{Status: "qualified", Ref: "fabricated-latency-ref"}
+	candidate.Promotion.Memory = catalog.EvidenceFacet{Status: "qualified", Ref: "fabricated-memory-ref"}
+	candidate.Promotion.Platform = catalog.EvidenceFacet{Status: "qualified", Ref: "fabricated-platform-ref"}
+	candidate.Promotion.License = catalog.EvidenceFacet{Status: "qualified", Ref: "fabricated-license-ref"}
+	cat := catalog.NewModelCatalog(catalog.Seed{Models: []catalog.Model{candidate, legacy}})
+	h := NewConnectHandler(Deps{Catalog: cat})
 
 	resolved, err := h.ResolveModel(context.Background(), connect.NewRequest(&modelsv1.ResolveModelRequest{Capability: "tts"}))
 	require.NoError(t, err)
@@ -266,12 +259,12 @@ func TestPromotionSelectionKeepsLegacyDefaultAndBlocksIncompleteDeclaration(t *t
 }
 
 func TestPromotionSelectionKeepsAllLegacyDefaults(t *testing.T) {
-	h := NewConnectHandler(Deps{Catalog: modelcatalog.Default(), QualificationEvidence: emptyQualificationStore{}})
-	want := map[modelcatalog.Capability]string{
-		modelcatalog.CapabilitySTT:       "whisper-small",
-		modelcatalog.CapabilityTTS:       "kokoro-82m-v1.0",
-		modelcatalog.CapabilitySummarize: "qwen3:1.7b",
-		modelcatalog.CapabilitySpeaker:   "sherpa-onnx-speaker-embedding",
+	h := NewConnectHandler(Deps{Catalog: catalog.DefaultModels()})
+	want := map[catalog.Capability]string{
+		catalog.CapabilitySTT:       "whisper-small",
+		catalog.CapabilityTTS:       "kokoro-82m-v1.0",
+		catalog.CapabilitySummarize: "qwen3:1.7b",
+		catalog.CapabilitySpeaker:   "sherpa-onnx-speaker-embedding",
 	}
 	for capability, id := range want {
 		res, err := h.ResolveModel(context.Background(), connect.NewRequest(&modelsv1.ResolveModelRequest{Capability: string(capability)}))
@@ -283,7 +276,7 @@ func TestPromotionSelectionKeepsAllLegacyDefaults(t *testing.T) {
 
 func TestResolveModel_CommercialNeverReturnsNonCommercial(t *testing.T) {
 	h := newCatalogHandler(t)
-	for _, capability := range modelcatalog.DefaultCapabilities {
+	for _, capability := range catalog.DefaultCapabilities {
 		res, err := h.ResolveModel(context.Background(), connect.NewRequest(&modelsv1.ResolveModelRequest{
 			Capability: string(capability),
 			Commercial: true,
@@ -309,19 +302,19 @@ func TestResolveModel_NoEligibleModelIsNotFound(t *testing.T) {
 	// A validated production seed always has a promoted default per
 	// capability; this fixture deliberately does not, to prove the handler
 	// reports "no eligible default" instead of inventing one.
-	catalog := modelcatalog.New(modelcatalog.Seed{
-		SelectionPolicy: modelcatalog.SelectionPolicy{
+	cat := catalog.NewModelCatalog(catalog.Seed{
+		SelectionPolicy: catalog.ModelSelectionPolicy{
 			ReadinessRank:    []string{"available", "candidate", "experimental", "watch"},
 			RoleOrder:        []string{"default", "fast", "quality", "edge"},
 			LanguageFallback: "none",
 		},
-		Models: []modelcatalog.Model{{
-			ID: "only-tts", Name: "Only TTS", ProviderIDs: []string{"kokoro-tts"}, Capability: modelcatalog.CapabilityTTS,
-			Runtime: "kokoro", Languages: []string{"en"}, License: "Apache-2.0", Commercial: modelcatalog.CommercialYes,
-			Readiness: modelcatalog.ReadinessAvailable, Roles: []string{"fast"},
+		Models: []catalog.Model{{
+			ID: "only-tts", Name: "Only TTS", ProviderIDs: []string{"kokoro-tts"}, Capability: catalog.CapabilityTTS,
+			Runtime: "kokoro", Languages: []string{"en"}, License: "Apache-2.0", Commercial: catalog.CommercialYes,
+			Readiness: catalog.ReadinessAvailable, Roles: []string{"fast"},
 		}},
 	})
-	h := NewConnectHandler(Deps{Catalog: catalog})
+	h := NewConnectHandler(Deps{Catalog: cat})
 
 	_, err := h.ResolveModel(context.Background(), connect.NewRequest(&modelsv1.ResolveModelRequest{Capability: "tts"}))
 	require.Error(t, err)
@@ -356,7 +349,7 @@ func TestListModels_PlatformConstrainsDefaultFlag(t *testing.T) {
 			counts[record.GetCapability()]++
 		}
 	}
-	for _, capability := range modelcatalog.DefaultCapabilities {
+	for _, capability := range catalog.DefaultCapabilities {
 		require.Equal(t, 1, counts[string(capability)], "capability %s", capability)
 	}
 }

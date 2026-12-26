@@ -27,8 +27,8 @@ func TestSpeechSynthesizerTransfersResponseBodyOwnership(t *testing.T) {
 		BaseURL: "http://tts.local", Model: "kale-tts-1-nano", SpeedMode: SpeedModeNative,
 		Doer: staticSpeechDoer{response: &http.Response{
 			StatusCode: http.StatusOK,
-				Header:     http.Header{"Content-Type": []string{"audio/wav"}},
-				Body:       body,
+			Header:     http.Header{"Content-Type": []string{"audio/wav"}},
+			Body:       body,
 		}},
 	}
 
@@ -174,5 +174,46 @@ func TestSpeechSynthesizerRejectsUnknownDeclaredSpeedMode(t *testing.T) {
 	synth := &SpeechSynthesizer{SpeedMode: "magic"}
 	if _, _, err := synth.Synthesize(context.Background(), SynthesizeRequest{}); err == nil {
 		t.Fatal("unknown speed mode should fail closed")
+	}
+}
+
+func TestDirectedSpeedUsesDirectionSafeLocalTempo(t *testing.T) {
+	synth := &SpeechSynthesizer{Model: "kokoro", SpeedMode: SpeedModeNative}
+	prepared, err := synth.prepareRequest(SynthesizeRequest{
+		Input: "short directed line", Voice: "voice.masculine.warm", ResponseFormat: "wav",
+		Speed: 1.7, Emotion: "urgent", Energy: "high",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !prepared.applyTempo || !prepared.direction.Active() {
+		t.Fatalf("directed speed should use local direction-safe tempo: applyTempo=%v direction=%+v", prepared.applyTempo, prepared.direction)
+	}
+	var body map[string]any
+	if err := json.Unmarshal(prepared.body, &body); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := body["speed"]; ok {
+		t.Fatalf("directed local-tempo request must not ask the backend to speed: %#v", body)
+	}
+	if body["response_format"] != "wav" {
+		t.Fatalf("directed local-tempo request must use wav wire format: %#v", body)
+	}
+
+	plain, err := synth.prepareRequest(SynthesizeRequest{
+		Input: "short plain line", Voice: "voice.masculine.warm", ResponseFormat: "wav", Speed: 1.7,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if plain.applyTempo {
+		t.Fatal("undirected speed should stay on the native backend path")
+	}
+	var plainBody map[string]any
+	if err := json.Unmarshal(plain.body, &plainBody); err != nil {
+		t.Fatal(err)
+	}
+	if plainBody["speed"] != 1.7 {
+		t.Fatalf("undirected native speed was not sent: %#v", plainBody)
 	}
 }

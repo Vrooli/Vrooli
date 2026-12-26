@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"audio-tools/internal/ai/sttchain"
+	"audio-tools/internal/stt/chain"
 	"audio-tools/internal/byok/envelope"
 	"audio-tools/internal/httpc"
 	"github.com/vrooli/api-core/lpbsbatch"

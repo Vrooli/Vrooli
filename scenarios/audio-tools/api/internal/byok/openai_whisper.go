@@ -9,7 +9,7 @@ import (
 	"net/http"
 	"strings"
 
-	"audio-tools/internal/ai/sttchain"
+	"audio-tools/internal/stt/chain"
 	"audio-tools/internal/audioformat"
 	"audio-tools/internal/httpc"
 

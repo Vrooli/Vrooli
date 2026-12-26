@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 
-	"audio-tools/internal/ai/sttchain"
 	"audio-tools/internal/audioformat"
+	"audio-tools/internal/stt/chain"
 )
 
 // DefaultDenoiseFilter is the graph for canonical 16 kHz PCM. afftdn uses

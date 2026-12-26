@@ -6,11 +6,11 @@ import (
 	"io"
 	"testing"
 
-	"audio-tools/internal/ai/sttchain"
-	sttmocks "audio-tools/internal/ai/sttchain/mocks"
 	"audio-tools/internal/audioformat"
-	afmocks "audio-tools/internal/audioformat/mocks"
+	afmocks "audio-tools/testsupport/audioformat/mocks"
 	"audio-tools/internal/logx"
+	"audio-tools/internal/stt/chain"
+	sttmocks "audio-tools/testsupport/stt/chain/mocks"
 	"audio-tools/internal/stt/diarization"
 	"connectrpc.com/connect"
 	"github.com/stretchr/testify/require"
@@ -119,7 +119,7 @@ func TestAttachDiarizationClampsSmallTailRoundingAndFailsClosedWithoutDuration(t
 }
 
 func TestDiarizedWordSpeakerLeavesMeaningfulCompetingOverlapUnknown(t *testing.T) {
-	got := diarizedWordSpeaker(0, 1, []diarization.Turn{
+	got := diarization.WordSpeaker(0, 1, []diarization.Turn{
 		{Start: 0, End: 0.75, Speaker: 1},
 		{Start: 0.45, End: 0.8, Speaker: 2},
 	})
@@ -127,7 +127,7 @@ func TestDiarizedWordSpeakerLeavesMeaningfulCompetingOverlapUnknown(t *testing.T
 }
 
 func TestDiarizedWordSpeakerTreatsCompetingCoverageThresholdAsUnknown(t *testing.T) {
-	got := diarizedWordSpeaker(0, 1, []diarization.Turn{
+	got := diarization.WordSpeaker(0, 1, []diarization.Turn{
 		{Start: 0, End: 0.7, Speaker: 1},
 		{Start: 0.5, End: 1, Speaker: 2},
 	})
@@ -135,7 +135,7 @@ func TestDiarizedWordSpeakerTreatsCompetingCoverageThresholdAsUnknown(t *testing
 }
 
 func TestDiarizedWordSpeakerKeepsAttributionAcrossSmallBoundaryOverlap(t *testing.T) {
-	got := diarizedWordSpeaker(0, 1, []diarization.Turn{
+	got := diarization.WordSpeaker(0, 1, []diarization.Turn{
 		{Start: 0, End: 0.85, Speaker: 1},
 		{Start: 0.8, End: 1.2, Speaker: 2},
 	})

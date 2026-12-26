@@ -9,7 +9,7 @@ import (
 
 	"audio-tools/handlers/health_status"
 	"audio-tools/internal/capabilities"
-	capmocks "audio-tools/internal/capabilities/mocks"
+	capmocks "audio-tools/testsupport/capabilities/mocks"
 
 	"github.com/gorilla/mux"
 )

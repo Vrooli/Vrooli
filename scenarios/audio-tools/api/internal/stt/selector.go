@@ -16,10 +16,10 @@ import (
 	"errors"
 	"fmt"
 
-	"audio-tools/internal/ai/sttchain"
+	"audio-tools/internal/stt/chain"
 	"audio-tools/internal/audioformat"
 	"audio-tools/internal/stt/strategy"
-	"audio-tools/internal/sttengine"
+	"audio-tools/internal/catalog"
 )
 
 // ErrIncompatibleStrategyProvider is returned by Select when the
@@ -262,10 +262,10 @@ type Selector struct {
 	// entry instead of the provider's hardcoded ProviderTraits.Strategies —
 	// the manifest is the single source of truth. nil falls back to provider
 	// traits (preserves pre-manifest behavior for tests).
-	Registry *sttengine.Registry
+	Registry *catalog.EngineRegistry
 	// EngineResolver supplies the live engine choice when the session has no
 	// operator pin. It is optional for isolated selector tests.
-	EngineResolver *sttengine.LiveResolver
+	EngineResolver *catalog.LiveResolver
 }
 
 // NewSelector constructs a Selector with the given batch executor and no
@@ -282,7 +282,7 @@ func NewSelectorWith(exec strategy.BatchExecutor, engine *audioformat.Engine) *S
 
 // NewSelectorWithRegistry constructs a Selector wired to the engine-capability
 // manifest, so the Local tier's eligible strategies are manifest-derived.
-func NewSelectorWithRegistry(exec strategy.BatchExecutor, engine *audioformat.Engine, reg *sttengine.Registry) *Selector {
+func NewSelectorWithRegistry(exec strategy.BatchExecutor, engine *audioformat.Engine, reg *catalog.EngineRegistry) *Selector {
 	return &Selector{BatchExecutor: exec, Engine: engine, Registry: reg}
 }
 

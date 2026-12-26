@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"audio-tools/internal/audio"
-	"audio-tools/internal/audio/mocks"
+	"audio-tools/testsupport/audio/mocks"
 )
 
 func TestProbeArgvShape(t *testing.T) {

@@ -1,0 +1,135 @@
+{
+  "schema_version": 1,
+  "receipts": [
+    {
+      "platform": "linux",
+      "node": "swarminator",
+      "os_version": "Ubuntu 24.04.4 LTS",
+      "architecture": "amd64",
+      "outcome": "passed",
+      "observed_at": "2026-12-22T02:00:42Z",
+      "profiles": [
+        {
+          "route_id": "qwen3-vl:4b",
+          "phase": "cold",
+          "latency_ms": 5279.19,
+          "memory_mb": 9446.139999389648,
+          "disk_mb": 3142.963538169861,
+          "cost_micros": 0,
+          "source": "route-ops measure ollama 2026-12-22T01:41:25Z",
+          "measured_at": "2026-12-22T01:41:25.238737366Z"
+        },
+        {
+          "route_id": "qwen3-vl:4b",
+          "phase": "peak",
+          "latency_ms": 8264.165,
+          "memory_mb": 9446.139999389648,
+          "disk_mb": 3142.963538169861,
+          "cost_micros": 0,
+          "source": "route-ops measure ollama 2026-12-22T01:41:25Z",
+          "measured_at": "2026-12-22T01:41:25.268328638Z"
+        },
+        {
+          "route_id": "qwen3-vl:4b",
+          "phase": "warm",
+          "latency_ms": 4393.368,
+          "memory_mb": 9446.139999389648,
+          "disk_mb": 3142.963538169861,
+          "cost_micros": 0,
+          "source": "route-ops measure ollama 2026-12-22T01:41:25Z",
+          "measured_at": "2026-12-22T01:41:25.253810283Z"
+        },
+        {
+          "route_id": "whisper-large-v3-turbo",
+          "phase": "cold",
+          "latency_ms": 9836.748,
+          "memory_mb": 1732.953125,
+          "disk_mb": 1549.2966413497925,
+          "cost_micros": 0,
+          "source": "route-ops measure whisper-server 2026-12-22T01:39:10Z",
+          "measured_at": "2026-12-22T01:39:41.780691909Z"
+        },
+        {
+          "route_id": "whisper-large-v3-turbo",
+          "phase": "peak",
+          "latency_ms": 14109.72,
+          "memory_mb": 1737.14453125,
+          "disk_mb": 1549.2966413497925,
+          "cost_micros": 0,
+          "source": "route-ops measure whisper-server 2026-12-22T01:39:10Z",
+          "measured_at": "2026-12-22T01:39:41.801114323Z"
+        },
+        {
+          "route_id": "whisper-large-v3-turbo",
+          "phase": "warm",
+          "latency_ms": 6894.284,
+          "memory_mb": 1734.69140625,
+          "disk_mb": 1549.2966413497925,
+          "cost_micros": 0,
+          "source": "route-ops measure whisper-server 2026-12-22T01:39:10Z",
+          "measured_at": "2026-12-22T01:39:41.794692943Z"
+        },
+        {
+          "route_id": "whisper-medium",
+          "phase": "cold",
+          "latency_ms": 8012.013,
+          "memory_mb": 1774.3984375,
+          "disk_mb": 1462.710436820984,
+          "cost_micros": 0,
+          "source": "route-ops measure whisper-server 2026-12-22T01:38:49Z",
+          "measured_at": "2026-12-22T01:39:10.742926662Z"
+        },
+        {
+          "route_id": "whisper-medium",
+          "phase": "peak",
+          "latency_ms": 8911.339,
+          "memory_mb": 1778.59375,
+          "disk_mb": 1462.710436820984,
+          "cost_micros": 0,
+          "source": "route-ops measure whisper-server 2026-12-22T01:38:49Z",
+          "measured_at": "2026-12-22T01:39:10.782043004Z"
+        },
+        {
+          "route_id": "whisper-medium",
+          "phase": "warm",
+          "latency_ms": 4438.659,
+          "memory_mb": 1776.13671875,
+          "disk_mb": 1462.710436820984,
+          "cost_micros": 0,
+          "source": "route-ops measure whisper-server 2026-12-22T01:38:49Z",
+          "measured_at": "2026-12-22T01:39:10.766672016Z"
+        },
+        {
+          "route_id": "whisper-small",
+          "phase": "cold",
+          "latency_ms": 2787.689,
+          "memory_mb": 634.04296875,
+          "disk_mb": 465.01347255706787,
+          "cost_micros": 0,
+          "source": "route-ops measure whisper-server 2026-12-22T01:38:36Z",
+          "measured_at": "2026-12-22T01:38:44.305440682Z"
+        },
+        {
+          "route_id": "whisper-small",
+          "phase": "peak",
+          "latency_ms": 2972.104,
+          "memory_mb": 638.23828125,
+          "disk_mb": 465.01347255706787,
+          "cost_micros": 0,
+          "source": "route-ops measure whisper-server 2026-12-22T01:38:36Z",
+          "measured_at": "2026-12-22T01:38:44.337641922Z"
+        },
+        {
+          "route_id": "whisper-small",
+          "phase": "warm",
+          "latency_ms": 1482.05,
+          "memory_mb": 635.78125,
+          "disk_mb": 465.01347255706787,
+          "cost_micros": 0,
+          "source": "route-ops measure whisper-server 2026-12-22T01:38:36Z",
+          "measured_at": "2026-12-22T01:38:44.329894818Z"
+        }
+      ]
+    }
+  ]
+}

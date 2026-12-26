@@ -109,6 +109,8 @@ func (h *connectHandler) SynthesizeStream(ctx context.Context, req *connect.Requ
 		Voice:          req.Msg.Voice,
 		VoiceOverrides: voiceOverridesFromProto(req.Msg.GetVoiceOverrides()),
 		Speed:          req.Msg.Speed,
+		Emotion:        req.Msg.GetEmotion(),
+		Energy:         req.Msg.GetEnergy(),
 		ResponseFormat: h.effectiveResponseFormat(ctx, protomap.ResponseFormatFromProto(req.Msg.GetResponseFormat())),
 		BYOKProvider:   env.Provider,
 		BYOKKey:        env.Key,
@@ -185,6 +187,8 @@ func (h *connectHandler) Synthesize(ctx context.Context, req *connect.Request[tt
 		Voice:          req.Msg.Voice,
 		VoiceOverrides: voiceOverridesFromProto(req.Msg.GetVoiceOverrides()),
 		Speed:          req.Msg.Speed,
+		Emotion:        req.Msg.GetEmotion(),
+		Energy:         req.Msg.GetEnergy(),
 		ResponseFormat: format,
 		BYOKProvider:   env.Provider,
 		BYOKKey:        env.Key,
@@ -257,6 +261,8 @@ type eventAudioRequest interface {
 	GetVersion() string
 	GetVoice() string
 	GetSpeed() float64
+	GetEmotion() string
+	GetEnergy() string
 	GetChunkIndex() int32
 }
 
@@ -267,8 +273,9 @@ func eventAudioKey(req eventAudioRequest, backend, format string) inttts.CacheKe
 	}
 	return inttts.CacheKey{
 		ProductEvent: true, EventID: req.GetEventId(), Backend: backend,
-		Voice: req.GetVoice(), Speed: req.GetSpeed(), ResponseFormat: format,
-		Version: version, ChunkIndex: req.GetChunkIndex(),
+		Voice: req.GetVoice(), Speed: req.GetSpeed(),
+		Emotion: req.GetEmotion(), Energy: req.GetEnergy(),
+		ResponseFormat: format, Version: version, ChunkIndex: req.GetChunkIndex(),
 	}
 }
 

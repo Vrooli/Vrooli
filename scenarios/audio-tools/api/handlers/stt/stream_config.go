@@ -14,8 +14,8 @@ import (
 
 	"audio-tools/internal/protomap"
 	sttpkg "audio-tools/internal/stt"
-	"audio-tools/internal/sttengine"
 
+	"audio-tools/internal/catalog"
 	sttv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/stt"
 )
 
@@ -313,7 +313,7 @@ func validateStreamConfigUpdateMask(mask *fieldmaskpb.FieldMask) error {
 	return nil
 }
 
-func applyStreamConfigUpdate(d *streamCfgDoc, cfg *sttv1.StreamConfig, mask *fieldmaskpb.FieldMask, registry *sttengine.Registry) error {
+func applyStreamConfigUpdate(d *streamCfgDoc, cfg *sttv1.StreamConfig, mask *fieldmaskpb.FieldMask, registry *catalog.EngineRegistry) error {
 	applyLegacyStreamConfigUpdate(d, cfg, mask)
 	if err := applyPipelineStreamConfigUpdate(d, cfg, mask, registry); err != nil {
 		return err
@@ -346,7 +346,7 @@ func applyLegacyStreamConfigUpdate(d *streamCfgDoc, cfg *sttv1.StreamConfig, mas
 	}
 }
 
-func applyPipelineStreamConfigUpdate(d *streamCfgDoc, cfg *sttv1.StreamConfig, mask *fieldmaskpb.FieldMask, registry *sttengine.Registry) error {
+func applyPipelineStreamConfigUpdate(d *streamCfgDoc, cfg *sttv1.StreamConfig, mask *fieldmaskpb.FieldMask, registry *catalog.EngineRegistry) error {
 	if protomap.MaskHas(mask, "streaming_mode") {
 		d.StreamingMode = protomap.StreamingModeFromProto(cfg.GetStreamingMode())
 	}

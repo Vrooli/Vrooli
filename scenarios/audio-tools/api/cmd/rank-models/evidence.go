@@ -10,10 +10,10 @@ import (
 	"runtime"
 	"strings"
 
-	"audio-tools/internal/modelcatalog"
+	"audio-tools/cmd/rank-models/shortlist"
 )
 
-func verifyLocalEvidence(directory string, rows []modelcatalog.ShortlistEvidence) (int, error) {
+func verifyLocalEvidence(directory string, rows []shortlist.ShortlistEvidence) (int, error) {
 	absolute, err := filepath.Abs(directory)
 	if err != nil {
 		return 0, err

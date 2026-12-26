@@ -14,8 +14,8 @@ import (
 
 	"audio-tools/handlers/provider_lifecycle"
 	"audio-tools/internal/capabilities"
-	capmocks "audio-tools/internal/capabilities/mocks"
-	"audio-tools/internal/testutil/mocks"
+	capmocks "audio-tools/testsupport/capabilities/mocks"
+	"audio-tools/testsupport/testutil/mocks"
 	plv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/provider_lifecycle"
 	plconnect "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/provider_lifecycle/provider_lifecycle_v1connect"
 )

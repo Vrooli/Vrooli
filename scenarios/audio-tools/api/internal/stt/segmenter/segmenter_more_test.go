@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"audio-tools/internal/ai/sttchain"
-	sttmocks "audio-tools/internal/ai/sttchain/mocks"
+	"audio-tools/internal/stt/chain"
+	sttmocks "audio-tools/testsupport/stt/chain/mocks"
 	"audio-tools/internal/stt"
-	"audio-tools/internal/sttengine"
+	"audio-tools/internal/catalog"
 )
 
 // drain pulls events into a slice until the channel closes.
@@ -23,7 +23,7 @@ func drain(events <-chan sttchain.StreamEvent) []sttchain.StreamEvent {
 }
 
 func TestAutomaticRouteSelectsFirstApplicableEngine(t *testing.T) {
-	registry := sttengine.Default()
+	registry := catalog.DefaultEngines()
 	native := sttmocks.NewFakeProvider(sttchain.TierLocal, sttchain.ProviderTraits{Stream: true})
 	batch := sttmocks.NewFakeProvider(sttchain.TierLocal, sttchain.ProviderTraits{Batch: true})
 	executor := &sttmocks.FakeBatchExecutor{}
@@ -53,7 +53,7 @@ func TestAutomaticRouteSelectsFirstApplicableEngine(t *testing.T) {
 				engines["nemotron-streaming"] = native
 			}
 			chain := sttchain.NewChain(sttchain.Options{LocalEngines: engines, EnableLocal: true, LocalFirst: true})
-			resolver := sttengine.NewLiveResolver(func(_ context.Context, args ...string) ([]byte, error) {
+			resolver := catalog.NewLiveResolver(func(_ context.Context, args ...string) ([]byte, error) {
 				mode := "cpu"
 				if !tt.cpuOnly && strings.Contains(strings.Join(args, " "), "nemotron-stt") {
 					mode = "vulkan"

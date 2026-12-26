@@ -9,9 +9,10 @@ import (
 
 	"connectrpc.com/connect"
 
-	"audio-tools/internal/ai/sttchain"
+	"audio-tools/internal/stt/chain"
 	"audio-tools/internal/stt/session"
 
+	"audio-tools/internal/stt/streamidle"
 	sttv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/stt"
 )
 
@@ -128,7 +129,7 @@ func (h *connectHandler) receiveStreamChunk(
 			return &streamPumpError{stage: "validate_chunk", cause: errors.New("empty audio chunk")}
 		}
 		chunk := payload.AudioChunk
-		signalStreamActivity(activity)
+		streamidle.Signal(activity)
 		if len(chunk.Sha256) != 0 {
 			digest := sha256.Sum256(chunk.Audio)
 			if !bytes.Equal(digest[:], chunk.Sha256) {

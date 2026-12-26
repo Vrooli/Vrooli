@@ -10,7 +10,7 @@ import (
 	"context"
 	"fmt"
 
-	"audio-tools/internal/ai/sttchain"
+	"audio-tools/internal/stt/chain"
 )
 
 // BatchExecutor is the minimum dependency the BufferedFallback strategy

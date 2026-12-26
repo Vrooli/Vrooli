@@ -4,7 +4,7 @@ package mocks
 import (
 	"context"
 
-	"audio-tools/internal/ai/sttchain"
+	"audio-tools/internal/stt/chain"
 	"audio-tools/internal/stt/ingress"
 )
 

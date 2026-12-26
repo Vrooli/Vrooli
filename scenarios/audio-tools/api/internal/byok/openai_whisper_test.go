@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"audio-tools/internal/ai/sttchain"
-	"audio-tools/internal/providercatalog"
+	"audio-tools/internal/stt/chain"
+	"audio-tools/internal/catalog"
 )
 
 func TestOpenAIWhisperContract(t *testing.T) {
@@ -46,12 +46,12 @@ func TestOpenAIWhisperTranscribeSuccess(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	declared, ok := providercatalog.ByID("openai-whisper")
+	declared, ok := catalog.ByID("openai-whisper")
 	if !ok {
 		t.Fatal("missing stable provider declaration")
 	}
 	declared.BYOKAdapterID = "stt.openai-whisper-v1"
-	registry, err := NewRegistriesForProviders([]providercatalog.Provider{declared})
+	registry, err := NewRegistriesForProviders([]catalog.Provider{declared})
 	if err != nil {
 		t.Fatalf("legacy fixture catalog: %v", err)
 	}

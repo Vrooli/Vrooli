@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"audio-tools/internal/ai/sttchain"
+	"audio-tools/internal/stt/chain"
 	"audio-tools/internal/diagnostics/smokedata"
 	sttpkg "audio-tools/internal/stt"
 	"audio-tools/internal/stt/pipeline"

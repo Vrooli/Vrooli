@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"audio-tools/internal/capabilities"
-	"audio-tools/internal/capabilities/mocks"
+	"audio-tools/testsupport/capabilities/mocks"
 )
 
 func TestResourcesFSUsesExplicitLifecycleDirectory(t *testing.T) {

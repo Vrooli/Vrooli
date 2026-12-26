@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"audio-tools/internal/byokstore"
-	"audio-tools/internal/duplex"
 	"audio-tools/internal/protoint"
 	"audio-tools/internal/recordingjobs"
 	"audio-tools/internal/recordinguploads"
@@ -30,7 +29,6 @@ type Stores struct {
 	TTSConfig        *store.TTSConfigStore
 	Playback         *store.PlaybackStore
 	BYOK             *byokstore.Store
-	DuplexJournal    *duplex.SQLJournal
 	Recordings       *recordingjobs.SQLite
 	RecordingUploads *recordinguploads.Service
 }
@@ -85,10 +83,6 @@ func BuildStores(db *database.RoutedDB, env Env) (Stores, error) {
 	if err != nil {
 		return Stores{}, fmt.Errorf("build recording upload storage: %w", err)
 	}
-	duplexJournal, err := duplex.NewSQLJournal(db.Primary())
-	if err != nil {
-		return Stores{}, fmt.Errorf("build duplex accounting journal: %w", err)
-	}
 
 	return Stores{
 		ProviderConfig:   providerStore,
@@ -102,7 +96,6 @@ func BuildStores(db *database.RoutedDB, env Env) (Stores, error) {
 		TTSConfig:        store.NewTTSConfigStore(db),
 		Playback:         store.NewPlaybackStore(db),
 		BYOK:             byokStore,
-		DuplexJournal:    duplexJournal,
 		Recordings:       recordingRepository,
 		RecordingUploads: recordinguploads.New(uploadRepository, schedule.System()),
 	}, nil

@@ -10,10 +10,10 @@ import (
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/proto"
 
-	"audio-tools/internal/ai/sttchain"
 	"audio-tools/internal/audioformat"
-	"audio-tools/internal/sttengine"
+	"audio-tools/internal/stt/chain"
 
+	"audio-tools/internal/catalog"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/common"
 	sttv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/stt"
 )
@@ -135,7 +135,7 @@ func TestStreamErrorCode_UsesBackendState(t *testing.T) {
 
 func TestReportStreamActive_OnlyClaimsLocalResources(t *testing.T) {
 	reporter := &recordingCapacityReporter{}
-	h := &connectHandler{deps: Deps{Registry: sttengine.Default(), Capacity: reporter}}
+	h := &connectHandler{deps: Deps{Registry: catalog.DefaultEngines(), Capacity: reporter}}
 	claim := h.reportStreamActive(context.Background(), "kyutai")
 	require.Equal(t, "claim-1", claim)
 	require.Equal(t, "kyutai-stt", reporter.resource)
@@ -143,11 +143,11 @@ func TestReportStreamActive_OnlyClaimsLocalResources(t *testing.T) {
 }
 
 func TestReportStreamActive_RequiresAnAdmittedEngine(t *testing.T) {
-	resolver := sttengine.NewLiveResolver(func(context.Context, ...string) ([]byte, error) {
+	resolver := catalog.NewLiveResolver(func(context.Context, ...string) ([]byte, error) {
 		t.Error("capacity reporting should not select an engine")
 		return nil, errors.New("unexpected inventory probe")
 	}, time.Minute)
-	registry := sttengine.New(sttengine.Manifest{Engines: []sttengine.Engine{{ID: "engine", Kind: sttengine.KindLocalResource, Resource: "resource"}}})
+	registry := catalog.NewEngineRegistry(catalog.Manifest{Engines: []catalog.Engine{{ID: "engine", Kind: catalog.EngineKindLocalResource, Resource: "resource"}}})
 	reporter := &recordingCapacityReporter{}
 	h := &connectHandler{deps: Deps{Registry: registry, EngineResolver: resolver, Capacity: reporter}}
 

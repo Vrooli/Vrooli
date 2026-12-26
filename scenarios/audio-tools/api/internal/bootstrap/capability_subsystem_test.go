@@ -4,13 +4,13 @@ import (
 	"testing"
 
 	"audio-tools/internal/capabilities"
+	"audio-tools/internal/catalog"
 	"audio-tools/internal/httpc"
-	"audio-tools/internal/providercatalog"
 	intsumm "audio-tools/internal/summarize"
 )
 
 func TestDeclaredSyntheticTTSRuntimeBuildsHealthAndAggregateEntries(t *testing.T) {
-	provider, ok := providercatalog.ByID("kale-tts")
+	provider, ok := catalog.ByID("kale-tts")
 	if !ok {
 		t.Fatal("Kale declaration missing")
 	}
@@ -19,11 +19,11 @@ func TestDeclaredSyntheticTTSRuntimeBuildsHealthAndAggregateEntries(t *testing.T
 	provider.Description = "Synthetic declaration for registration coverage"
 	provider.ResourceSlug = "synthetic-tts"
 	provider.DependencySlug = "synthetic-tts"
-	provider.TTSRuntime = &providercatalog.TTSRuntime{
+	provider.TTSRuntime = &catalog.TTSRuntime{
 		BackendID: "synthetic-runtime", URLField: "KaleURL", HealthPath: "/healthz",
 		ModelRole: "fast", CacheBackend: "synthetic-model",
 	}
-	providers := []providercatalog.Provider{provider}
+	providers := []catalog.Provider{provider}
 	env := Env{TTSBackend: "synthetic-runtime", KaleURL: "http://synthetic"}
 	routes := declaredTTSCapabilityRoutes(providers, env, "http://selected", "synthetic-runtime")
 	if len(routes) != 1 || routes[0].provider.ID != provider.ID || routes[0].url != "http://synthetic" || !routes[0].aggregate {
@@ -53,15 +53,15 @@ func TestDeclaredSyntheticTTSRuntimeBuildsHealthAndAggregateEntries(t *testing.T
 }
 
 func TestDeclaredHealthProfilesConstructAndAggregate(t *testing.T) {
-	providers := providercatalog.All()
-	profiles := map[providercatalog.HealthProfile]struct{}{}
+	providers := catalog.All()
+	profiles := map[catalog.HealthProfile]struct{}{}
 	var wantReadinessAggregate, wantLivenessAggregate int
 	for _, provider := range providers {
 		if provider.HealthProfile == "" {
 			continue
 		}
 		profiles[provider.HealthProfile] = struct{}{}
-		if provider.HealthProfile == providercatalog.HealthProfileHTTP {
+		if provider.HealthProfile == catalog.HealthProfileHTTP {
 			if provider.HealthProbe == nil {
 				t.Errorf("provider %q declares generic HTTP health without probe facts", provider.ID)
 			}
@@ -84,7 +84,7 @@ func TestDeclaredHealthProfilesConstructAndAggregate(t *testing.T) {
 		if provider.HealthProfile == "" {
 			continue
 		}
-		if provider.HealthProfile == providercatalog.HealthProfileRequestScoped {
+		if provider.HealthProfile == catalog.HealthProfileRequestScoped {
 			if ready[provider.ID] != nil || live[provider.ID] != nil {
 				t.Errorf("request-scoped provider %q unexpectedly has ambient checkers", provider.ID)
 			}
@@ -103,9 +103,9 @@ func TestDeclaredHealthProfilesConstructAndAggregate(t *testing.T) {
 
 	// A newly declared provider reuses an existing profile and aggregate flags;
 	// it constructs without adding a provider-specific adapter branch.
-	var synthetic providercatalog.Provider
+	var synthetic catalog.Provider
 	for _, provider := range providers {
-		if provider.HealthProfile == providercatalog.HealthProfileWhisperSilent {
+		if provider.HealthProfile == catalog.HealthProfileWhisperSilent {
 			synthetic = provider
 			break
 		}
@@ -114,7 +114,7 @@ func TestDeclaredHealthProfilesConstructAndAggregate(t *testing.T) {
 		t.Fatal("whisper-silent profile missing")
 	}
 	synthetic.ID, synthetic.Name, synthetic.Description = "synthetic-health", "Synthetic", "Synthetic profile reuse"
-	withSynthetic := append(append([]providercatalog.Provider(nil), providers...), synthetic)
+	withSynthetic := append(append([]catalog.Provider(nil), providers...), synthetic)
 	ready, live, readyAggregate, liveAggregate = resolveDeclaredHealth(withSynthetic, env, httpc.DefaultDoer(), httpc.DefaultDoer(), nil, intsumm.DefaultSummarizeConfig())
 	if ready[synthetic.ID] == nil || live[synthetic.ID] == nil {
 		t.Fatal("synthetic provider did not reuse its declared profile")
@@ -125,15 +125,15 @@ func TestDeclaredHealthProfilesConstructAndAggregate(t *testing.T) {
 
 	for _, provider := range providers {
 		switch provider.HealthProfile {
-		case providercatalog.HealthProfileWhisperSilent:
+		case catalog.HealthProfileWhisperSilent:
 			if _, ok := ready[provider.ID].(*capabilities.WhisperChecker); !ok {
 				t.Errorf("Whisper checker for %q = %T", provider.ID, ready[provider.ID])
 			}
-		case providercatalog.HealthProfileOllamaModelAware:
+		case catalog.HealthProfileOllamaModelAware:
 			if _, ok := ready[provider.ID].(*capabilities.OllamaChecker); !ok {
 				t.Errorf("Ollama checker for %q = %T", provider.ID, ready[provider.ID])
 			}
-		case providercatalog.HealthProfileHTTP:
+		case catalog.HealthProfileHTTP:
 			checker, ok := live[provider.ID].(*capabilities.ResourceChecker)
 			if ok && provider.HealthProbe != nil {
 				want := healthBaseURL(env, provider.HealthProbe.BaseURLField) + provider.HealthProbe.LivenessPath
@@ -143,7 +143,7 @@ func TestDeclaredHealthProfilesConstructAndAggregate(t *testing.T) {
 			} else if !ok {
 				t.Errorf("declared HTTP liveness for %q = %T", provider.ID, live[provider.ID])
 			}
-		case providercatalog.HealthProfileTranscode:
+		case catalog.HealthProfileTranscode:
 			if _, ok := live[provider.ID].(*capabilities.TranscodeChecker); !ok {
 				t.Errorf("transcode checker for %q = %T", provider.ID, live[provider.ID])
 			}
@@ -164,7 +164,7 @@ func TestBuildCapabilitySubsystemKeepsTTSCapabilityAndLivenessAligned(t *testing
 	}{
 		{name: "shared sherpa runtime", backend: "sherpa-onnx", selectedBackend: "sherpa-onnx", wantAggregate: 4, wantKokoroLive: true, wantRouteIndex: 3, wantRouteURL: "http://selected-tts/healthz/tts"},
 		{name: "explicit kale", backend: "kale-onnx", selectedBackend: "kale-onnx", wantAggregate: 4, wantKaleLiveness: true, wantKokoroLive: true, wantRouteIndex: 3, wantRouteURL: "http://kale/healthz"},
-		{name: "auto retains both routes", backend: "auto", selectedBackend: "kokoro", wantAggregate: 5, wantKaleLiveness: true, wantKokoroLive: true, wantRouteIndex: 3, wantRouteURL: "http://kokoro/v1/audio/voices"},
+		{name: "auto retains only the qualified default route", backend: "auto", selectedBackend: "kokoro", wantAggregate: 4, wantKaleLiveness: false, wantKokoroLive: true, wantRouteIndex: 3, wantRouteURL: "http://kokoro/v1/audio/voices"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

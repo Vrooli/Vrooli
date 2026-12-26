@@ -8,16 +8,16 @@ import (
 	"testing"
 	"time"
 
-	"audio-tools/internal/ai/sttchain"
-	sttmocks "audio-tools/internal/ai/sttchain/mocks"
 	"audio-tools/internal/logx"
 	sttpkg "audio-tools/internal/stt"
-	"audio-tools/internal/stt/segmenter/testaudio"
+	"audio-tools/internal/stt/chain"
+	sttmocks "audio-tools/testsupport/stt/chain/mocks"
+	"audio-tools/testsupport/stt/segmenter/testaudio"
 	"audio-tools/internal/stt/session"
-	"audio-tools/internal/sttengine"
 
 	"github.com/vrooli/api-core/schedule"
 
+	"audio-tools/internal/catalog"
 	"github.com/stretchr/testify/require"
 	sttv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/stt"
 	sttconnect "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/stt/stt_v1connect"
@@ -164,7 +164,7 @@ func TestStreamingParity_ConnectBidi(t *testing.T) {
 }
 
 func TestValidateStreamStartEngine_UsesExplicitConnectSelection(t *testing.T) {
-	registry, err := sttengine.Load([]byte(`{
+	registry, err := catalog.LoadEngines([]byte(`{
       "engines": [{
         "id": "kyutai", "displayName": "Kyutai", "kind": "local_resource",
         "resource": "kyutai-stt", "provides": {"nativeStreaming": true},

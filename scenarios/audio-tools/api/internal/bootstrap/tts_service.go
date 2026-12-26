@@ -25,7 +25,10 @@ func newLocalTTSService(baseURL, model, speedMode, cacheBackend, capabilityID st
 		},
 		InvalidateBackendLiveness: capsRegistry.Invalidate,
 		SynthesizeAudio: func(ctx context.Context, in inttts.SynthesizeInput) (io.ReadCloser, string, error) {
-			return synth.Synthesize(ctx, inttts.SynthesizeRequest{Input: in.Input, Voice: in.Voice, ResponseFormat: in.ResponseFormat, Speed: in.Speed})
+			return synth.Synthesize(ctx, inttts.SynthesizeRequest{
+				Input: in.Input, Voice: in.Voice, ResponseFormat: in.ResponseFormat, Speed: in.Speed,
+				Emotion: in.Emotion, Energy: in.Energy,
+			})
 		},
 		GetCache: func(key inttts.CacheKey) (inttts.SynthesizeResult, bool) {
 			out, ok := ttsCache.Get(key)

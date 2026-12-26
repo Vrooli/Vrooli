@@ -6,7 +6,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"audio-tools/internal/byok"
-	"audio-tools/internal/providercatalog"
+	"audio-tools/internal/catalog"
 )
 
 // TestRegistriesMatchProviderCatalog closes both directions of the BYOK
@@ -18,10 +18,10 @@ import (
 func TestRegistriesMatchProviderCatalog(t *testing.T) {
 	registries := byok.NewRegistries()
 
-	capabilities := map[string]providercatalog.Capability{
-		"stt":       providercatalog.CapabilitySTT,
-		"tts":       providercatalog.CapabilityTTS,
-		"summarize": providercatalog.CapabilitySummarize,
+	capabilities := map[string]catalog.Capability{
+		"stt":       catalog.CapabilitySTT,
+		"tts":       catalog.CapabilityTTS,
+		"summarize": catalog.CapabilitySummarize,
 	}
 	adapterIDs := map[string]map[string]bool{
 		"stt":       keys(registries.STT),
@@ -31,10 +31,10 @@ func TestRegistriesMatchProviderCatalog(t *testing.T) {
 
 	for capability, ids := range adapterIDs {
 		for providerID := range ids {
-			provider, ok := providercatalog.ByID(providerID)
+			provider, ok := catalog.ByID(providerID)
 			require.Truef(t, ok, "%s adapter %q has no provider catalog record", capability, providerID)
-			require.Equalf(t, providercatalog.StatusActive, provider.Status, "%s adapter %q is not an active provider", capability, providerID)
-			require.Truef(t, provider.Kind == providercatalog.KindBYOKAPI || provider.Kind == providercatalog.KindGateway,
+			require.Equalf(t, catalog.StatusActive, provider.Status, "%s adapter %q is not an active provider", capability, providerID)
+			require.Truef(t, provider.Kind == catalog.KindBYOKAPI || provider.Kind == catalog.KindGateway,
 				"%s adapter %q is not a credential provider (kind=%s)", capability, providerID, provider.Kind)
 			require.Truef(t, declares(provider, capabilities[capability]),
 				"%s adapter %q does not declare capability %s", capability, providerID, capability)
@@ -42,8 +42,8 @@ func TestRegistriesMatchProviderCatalog(t *testing.T) {
 	}
 
 	for capability, providerCapability := range capabilities {
-		for _, provider := range providercatalog.ByCapability(providerCapability) {
-			if provider.Kind != providercatalog.KindBYOKAPI && provider.Kind != providercatalog.KindGateway {
+		for _, provider := range catalog.ByCapability(providerCapability) {
+			if provider.Kind != catalog.KindBYOKAPI && provider.Kind != catalog.KindGateway {
 				continue
 			}
 			require.Truef(t, adapterIDs[capability][provider.ID],
@@ -60,7 +60,7 @@ func keys[T any](m map[string]T) map[string]bool {
 	return out
 }
 
-func declares(provider providercatalog.Provider, capability providercatalog.Capability) bool {
+func declares(provider catalog.Provider, capability catalog.Capability) bool {
 	for _, declared := range provider.Capabilities {
 		if declared == capability {
 			return true

@@ -13,12 +13,12 @@ import (
 	"testing"
 	"time"
 
-	"audio-tools/internal/ai/sttchain"
-	sttmocks "audio-tools/internal/ai/sttchain/mocks"
 	"audio-tools/internal/audioformat"
 	"audio-tools/internal/logx"
 	"audio-tools/internal/recordingjobs"
 	"audio-tools/internal/recordinguploads"
+	"audio-tools/internal/stt/chain"
+	sttmocks "audio-tools/testsupport/stt/chain/mocks"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"

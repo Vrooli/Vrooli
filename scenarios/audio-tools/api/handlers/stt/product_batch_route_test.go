@@ -10,34 +10,35 @@ import (
 	"connectrpc.com/connect"
 	"github.com/stretchr/testify/require"
 
-	"audio-tools/internal/ai/sttchain"
+	"audio-tools/internal/stt/chain"
 
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/common"
 	sttv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/stt"
 )
 
 func TestTranscribeExplicitBatchEngineReachesConfiguredProvider(t *testing.T) {
+	const digest = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 	var transcribed bool
 	var credentialLookup bool
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case "/health":
-			w.WriteHeader(http.StatusOK)
-		case "/v1/models":
-			_, _ = io.WriteString(w, `{"data":[{"id":"Reson8/Rumble-2-Flash"}]}`)
-		case "/v1/chat/completions":
+		case "/healthz/offline-stt":
+			_, _ = io.WriteString(w, `{"composition_sha256":"`+digest+`"}`)
+		case "/v1/audio/transcriptions":
 			transcribed = true
-			_, _ = io.WriteString(w, `{"choices":[{"message":{"content":"language English<asr_text>Product route reached Rumble."}}]}`)
+			_, _ = io.WriteString(w, `{"text":"Product route reached the batch provider.","composition_sha256":"`+digest+`"}`)
 		default:
 			http.NotFound(w, r)
 		}
 	}))
 	defer srv.Close()
 
-	provider := sttchain.NewBatchProvider("rumble-stt", sttchain.NewRumbleVLLMBackend(srv.URL, srv.Client()), nil)
+	provider := sttchain.NewBatchProvider("sherpa-stt", &sttchain.SherpaBatchBackend{
+		Endpoint: srv.URL, ModelID: "sherpa-offline-fixture", Composition: digest,
+	}, nil)
 	chain := sttchain.NewChain(sttchain.Options{
 		Local:       sttchain.NewLocalProvider(nil),
-		BatchModels: map[string]sttchain.Provider{"rumble-2-flash": provider},
+		BatchModels: map[string]sttchain.Provider{"sherpa-offline-fixture": provider},
 		EnableLocal: true,
 	})
 	client := newSTTRuntimeClient(t, Deps{
@@ -53,14 +54,14 @@ func TestTranscribeExplicitBatchEngineReachesConfiguredProvider(t *testing.T) {
 		Language:                "en",
 		SkipSpeakerVerification: true,
 	})
-	req.Header().Set("X-Audio-Model-ID", "rumble-2-flash")
+	req.Header().Set("X-Audio-Model-ID", "sherpa-offline-fixture")
 	res, err := client.Transcribe(context.Background(), req)
 	require.NoError(t, err)
 	require.True(t, transcribed)
 	require.False(t, credentialLookup, "explicit model routing must not resolve unrelated BYOK credentials")
-	require.Equal(t, "Product route reached Rumble.", res.Msg.GetText())
-	require.Equal(t, "rumble-stt", res.Msg.GetProviderId())
-	require.Equal(t, "Reson8/Rumble-2-Flash", res.Msg.GetModelId())
+	require.Equal(t, "Product route reached the batch provider.", res.Msg.GetText())
+	require.Equal(t, "sherpa-stt", res.Msg.GetProviderId())
+	require.Equal(t, "sherpa-offline-fixture", res.Msg.GetModelId())
 }
 
 func TestTranscribeRejectsIncompleteLocalRouteBeforeResolvingCredentials(t *testing.T) {

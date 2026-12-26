@@ -3,7 +3,7 @@ package byok
 import (
 	"testing"
 
-	"audio-tools/internal/providercatalog"
+	"audio-tools/internal/catalog"
 )
 
 func TestRegistriesContents(t *testing.T) {
@@ -26,12 +26,12 @@ func TestRegistriesContents(t *testing.T) {
 }
 
 func TestRegistryUsesDeclaredProtocolAndPreservesProviderIdentity(t *testing.T) {
-	declared, ok := providercatalog.Default().ByID("openai-whisper")
+	declared, ok := catalog.DefaultProviders().ByID("openai-whisper")
 	if !ok {
 		t.Fatal("openai-whisper missing from provider catalog")
 	}
 	declared.ID = "synthetic-whisper-provider"
-	registries, err := NewRegistriesForProviders([]providercatalog.Provider{declared})
+	registries, err := NewRegistriesForProviders([]catalog.Provider{declared})
 	if err != nil {
 		t.Fatal(err)
 	}

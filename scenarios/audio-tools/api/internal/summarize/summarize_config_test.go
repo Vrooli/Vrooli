@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"audio-tools/internal/testutil/mocks"
+	"audio-tools/testsupport/testutil/mocks"
 )
 
 func TestSummarizeConfig_LoadSaveRoundTrip(t *testing.T) {

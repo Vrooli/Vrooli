@@ -13,7 +13,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"audio-tools/internal/operationcatalog"
+	"audio-tools/cmd/gen-operations/opcatalog"
 )
 
 func main() {
@@ -31,12 +31,12 @@ func main() {
 		path = filepath.Join(root, "ui", "src", "features", "diagnostics", "audioOps.generated.ts")
 	}
 
-	catalog, err := operationcatalog.Default()
+	cat, err := opcatalog.DefaultOperations()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "gen-operations: load catalog: %v\n", err)
 		os.Exit(1)
 	}
-	rendered, err := operationcatalog.RenderTypeScript(catalog)
+	rendered, err := opcatalog.RenderTypeScript(cat)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "gen-operations: render: %v\n", err)
 		os.Exit(1)
@@ -55,7 +55,7 @@ func main() {
 		}
 		docsPath = filepath.Join(root, "docs", "reference", "audio-operations.md")
 	}
-	if err := os.WriteFile(docsPath, operationcatalog.RenderReferenceMarkdown(catalog), 0o644); err != nil {
+	if err := os.WriteFile(docsPath, opcatalog.RenderReferenceMarkdown(cat), 0o644); err != nil {
 		fmt.Fprintf(os.Stderr, "gen-operations: write %s: %v\n", docsPath, err)
 		os.Exit(1)
 	}

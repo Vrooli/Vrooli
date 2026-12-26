@@ -19,15 +19,15 @@ import (
 	"fmt"
 	"strings"
 
-	"audio-tools/internal/ai/sttchain"
 	"audio-tools/internal/audioformat"
-	"audio-tools/internal/modelcatalog"
+	"audio-tools/internal/catalog"
 	"audio-tools/internal/stt"
+	"audio-tools/internal/stt/chain"
 	"audio-tools/internal/stt/egress"
 	"audio-tools/internal/stt/ingress"
+	voice "audio-tools/internal/stt/pipeline"
 	"audio-tools/internal/stt/quality"
 	"audio-tools/internal/stt/session"
-	"audio-tools/internal/sttengine"
 )
 
 // Deps is the long-lived dependency bundle held by a Segmenter
@@ -44,8 +44,8 @@ type Deps struct {
 	// Registry is the engine-capability manifest. When set, the egress gate's
 	// stage set is derived from the active engine's manifest entry. nil falls
 	// back to a direct cfg-driven gate (preserves pre-manifest test behavior).
-	Registry       *sttengine.Registry
-	EngineResolver *sttengine.LiveResolver
+	Registry       *catalog.EngineRegistry
+	EngineResolver *catalog.LiveResolver
 
 	// SpeakerIsolation is the per-session audio-domain identity check, built by
 	// the transport from the live SpeakerConfig + resource client (nil when
@@ -108,7 +108,7 @@ func (s *Segmenter) selectRoute(ctx context.Context, start sttchain.StreamStart,
 				}
 			}
 		}
-		return stt.Selection{}, "", sttengine.ErrNoServiceableEngine
+		return stt.Selection{}, "", catalog.ErrNoServiceableEngine
 	}
 	if cfg.Mode == stt.ModeOff {
 		return s.selectEngine(ctx, start, cfg, resolution.Selected, observe)
@@ -120,7 +120,7 @@ func (s *Segmenter) selectRoute(ctx context.Context, start sttchain.StreamStart,
 	localStart.LocalOnly = true
 	var firstErr error
 	var firstEngine string
-	models := modelcatalog.Default()
+	models := catalog.DefaultModels()
 	for _, id := range resolution.RankedEngineIDs {
 		selection, _, err := s.selectEngine(ctx, localStart, cfg, id, observe)
 		if err == nil {
@@ -150,16 +150,16 @@ func (s *Segmenter) selectRoute(ctx context.Context, start sttchain.StreamStart,
 	return stt.Selection{}, "", stt.ErrNoEligibleProvider
 }
 
-func (s *Segmenter) resolveEngines(ctx context.Context, observe bool) sttengine.Resolution {
+func (s *Segmenter) resolveEngines(ctx context.Context, observe bool) catalog.Resolution {
 	if s.deps.EngineResolver != nil {
 		resolution, err := s.deps.EngineResolver.ResolveForAdmission(ctx, s.deps.Registry)
-		if err == nil || errors.Is(err, sttengine.ErrNoServiceableEngine) {
+		if err == nil || errors.Is(err, catalog.ErrNoServiceableEngine) {
 			return resolution
 		}
 	}
 	resolution, _ := s.deps.Registry.Resolve(func(id string) bool {
 		engine, ok := s.deps.Registry.Engine(id)
-		if !ok || engine.Kind != sttengine.KindLocalResource {
+		if !ok || engine.Kind != catalog.EngineKindLocalResource {
 			return false
 		}
 		if observe {
@@ -472,6 +472,7 @@ func runEgress(ctx context.Context, gate *egress.Gate, timeline *AudioTimeline, 
 					seg.Audio = bound.PCM
 				}
 			}
+			seg.Text = voice.NormalizeTranscriptText(seg.Text)
 			dec := gate.Apply(ctx, egress.SegmentDecision{
 				Text:       seg.Text,
 				Language:   seg.DetectedLanguage,
@@ -505,6 +506,9 @@ func runEgress(ctx context.Context, gate *egress.Gate, timeline *AudioTimeline, 
 			// The preview event carries no source range to verify. The
 			// completed segment still goes through the exact audio gate.
 			if !requiresVerifiedText {
+				if ev.Partial != nil {
+					ev.Partial.Text = voice.NormalizeTranscriptText(ev.Partial.Text)
+				}
 				emit(ev)
 			}
 		case sttchain.StreamEventDone:
@@ -512,8 +516,12 @@ func runEgress(ctx context.Context, gate *egress.Gate, timeline *AudioTimeline, 
 			if err := captureError(); err != nil {
 				emitTerminal(sttchain.StreamEvent{Kind: sttchain.StreamEventError, Error: err})
 			}
-			if (gatedAny || requiresVerifiedText) && ev.Done != nil {
-				ev.Done.FinalText = strings.Join(finalParts, " ")
+			if ev.Done != nil {
+				if gatedAny || requiresVerifiedText {
+					ev.Done.FinalText = strings.Join(finalParts, " ")
+				} else {
+					ev.Done.FinalText = voice.NormalizeTranscriptText(ev.Done.FinalText)
+				}
 			}
 			emitTerminal(ev)
 		default:

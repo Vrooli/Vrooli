@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"audio-tools/internal/audio"
-	"audio-tools/internal/audio/mocks"
+	"audio-tools/testsupport/audio/mocks"
 )
 
 // swapRunner installs r as the production Runner for the duration of

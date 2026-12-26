@@ -14,12 +14,8 @@ import (
 
 const (
 	byokMeasure             = "byok_credentials.byok-credentials-created"
-	corpusMeasure           = "corpus_clips.corpus-clips-created"
-	runsMeasure             = "experiment_runs.experiment-runs-created"
-	experimentsMeasure      = "experiments.experiments-created"
 	speakerMeasure          = "speaker_profiles.speaker-profiles-created"
 	wakewordMeasure         = "wakeword_templates.wakeword-templates-created"
-	duplexAccountingMeasure = "duplex_accounting_operations.duplex-accounting-operations-created"
 )
 
 type countQuery func(context.Context, time.Time, time.Time) (int64, error)
@@ -61,20 +57,6 @@ func registerMeasures(reg *gomeasures.Registry, d Deps) error {
 			"how many BYOK credential capabilities were added this week", "retained API credentials created last month"), safeCounter(d.BYOK, "BYOK", func(ctx context.Context, from, to time.Time) (int64, error) {
 			return d.BYOK.CountCreatedBetween(ctx, from, to)
 		})},
-		{declaration(corpusMeasure, "corpus_clips", "Count corpus clip metadata rows created in a time window.", "corpus clips", "CountCorpusClips",
-			"how many corpus clips were added this week", "clips added to the evaluation corpus last month"), safeCounter(d.Corpus, "corpus", func(ctx context.Context, from, to time.Time) (int64, error) {
-			return d.Corpus.CountClipsCreatedInWindow(ctx, from, to)
-		})},
-		{declaration(runsMeasure, "experiment_runs", "Count persisted experiment run rows created in a time window.", "experiment runs", "CountExperimentRuns",
-			"how many experiment runs were recorded this week", "experiment runs created in the last 30 days"), safeCounter(d.Experiments, "experiment", func(ctx context.Context, from, to time.Time) (int64, error) {
-			counts, err := d.Experiments.CountCreatedInRange(ctx, from, to)
-			return counts.Runs, err
-		})},
-		{declaration(experimentsMeasure, "experiments", "Count persisted experiments created in a time window.", "experiments", "CountExperiments",
-			"how many experiments were created this week", "experiments created last month"), safeCounter(d.Experiments, "experiment", func(ctx context.Context, from, to time.Time) (int64, error) {
-			counts, err := d.Experiments.CountCreatedInRange(ctx, from, to)
-			return counts.Experiments, err
-		})},
 		{declaration(speakerMeasure, "speaker_profiles", "Count speaker profiles created in a time window; profile embeddings and identities are not returned.", "speaker profiles", "CountSpeakerProfiles",
 			"how many speaker profiles were enrolled this week", "speaker profiles created last month"), safeCounter(d.Speakers, "speaker", func(ctx context.Context, from, to time.Time) (int64, error) {
 			return d.Speakers.CountCreatedBetween(ctx, from, to)
@@ -82,10 +64,6 @@ func registerMeasures(reg *gomeasures.Registry, d Deps) error {
 		{declaration(wakewordMeasure, "wakeword_templates", "Count wakeword templates created in a time window; phrases and embeddings are not returned.", "wakeword templates", "CountWakewordTemplates",
 			"how many wakeword templates were created this week", "wakeword templates added last month"), safeCounter(d.Wakewords, "wakeword", func(ctx context.Context, from, to time.Time) (int64, error) {
 			return d.Wakewords.CountCreatedBetween(ctx, from, to)
-		})},
-		{declaration(duplexAccountingMeasure, "duplex_accounting_operations", "Count persisted duplex accounting operation metadata rows created in a time window; no operation details or identifiers are returned.", "duplex accounting operations", "CountDuplexAccountingOperations",
-			"how many duplex accounting operations were created this week", "duplex accounting operations created last month"), safeCounter(d.DuplexAccounting, "duplex accounting", func(ctx context.Context, from, to time.Time) (int64, error) {
-			return d.DuplexAccounting.CountCreatedBetween(ctx, from, to)
 		})},
 	}
 	for _, item := range items {

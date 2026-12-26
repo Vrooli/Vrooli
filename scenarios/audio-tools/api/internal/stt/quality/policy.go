@@ -5,11 +5,11 @@ package quality
 import (
 	"context"
 
-	"audio-tools/internal/ai/sttchain"
+	"audio-tools/internal/catalog"
 	sttpkg "audio-tools/internal/stt"
+	"audio-tools/internal/stt/chain"
 	"audio-tools/internal/stt/egress"
 	voice "audio-tools/internal/stt/pipeline"
-	"audio-tools/internal/sttengine"
 )
 
 // Decision is the structured policy result callers surface to users.
@@ -28,8 +28,8 @@ type Policy struct {
 
 // New constructs a policy from the active StreamConfig and optional engine
 // registry. nil registry preserves the old direct cfg-driven stage set.
-func New(cfg sttpkg.StreamConfig, registry *sttengine.Registry, speaker egress.SpeakerIsolation) Policy {
-	params := sttengine.EgressParams{
+func New(cfg sttpkg.StreamConfig, registry *catalog.EngineRegistry, speaker egress.SpeakerIsolation) Policy {
+	params := egress.EgressParams{
 		HallucinationFilterEnabled: cfg.HallucinationFilterEnabled,
 		NoSpeechThreshold:          cfg.NoSpeechThreshold,
 		LogProbThreshold:           cfg.LogProbThreshold,
@@ -41,7 +41,7 @@ func New(cfg sttpkg.StreamConfig, registry *sttengine.Registry, speaker egress.S
 		if engineID == "" {
 			engineID = registry.ResolveEngineID(nil)
 		}
-		return Policy{gate: egress.NewGate(registry.EgressStages(engineID, params)...)}
+		return Policy{gate: egress.NewGate(egress.Stages(registry, engineID, params)...)}
 	}
 
 	var stages []egress.Stage
@@ -72,13 +72,14 @@ func (p Policy) Gate() *egress.Gate { return p.gate }
 
 // Apply runs text and recognition signals through the shared egress policy.
 func (p Policy) Apply(ctx context.Context, text, language string, confidence *sttchain.Confidence, audio []byte) Decision {
+	normalized := voice.NormalizeTranscriptText(text)
 	d := p.gate.Apply(ctx, egress.SegmentDecision{
-		Text:       text,
+		Text:       normalized,
 		Language:   language,
 		Confidence: confidence,
 		Audio:      audio,
 	})
-	out := Decision{Text: text, Stages: p.Stages()}
+	out := Decision{Text: d.Text, Stages: p.Stages()}
 	if d.Outcome == egress.Drop || d.Outcome == egress.Reject {
 		out.Text = ""
 		out.Filtered = true

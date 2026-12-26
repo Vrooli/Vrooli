@@ -6,8 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"audio-tools/internal/providercatalog"
-
+	"audio-tools/internal/catalog"
 	"github.com/vrooli/api-core/schedule"
 	capabilityregistry "github.com/vrooli/vrooli/packages/capability-registry-go"
 	diagv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/diagnostics"
@@ -77,12 +76,12 @@ func Serviceability(states []State) []CapabilityServiceability {
 }
 
 func servesOnServer(provider State, capability diagv1.Capability) bool {
-	if providercatalog.TierForProviderID(provider.ID) == providercatalog.TierBrowser {
+	if catalog.TierForProviderID(provider.ID) == catalog.TierBrowser {
 		return false
 	}
 	for _, feature := range provider.Features {
-		declared, ok := providercatalog.CapabilityForFeature(feature)
-		if ok && declared != providercatalog.CapabilitySpeaker && protoCapability(declared) == capability {
+		declared, ok := catalog.CapabilityForFeature(feature)
+		if ok && declared != catalog.CapabilitySpeaker && protoCapability(declared) == capability {
 			return true
 		}
 	}
@@ -170,7 +169,7 @@ func KnownForPlatform(goos string) []Def {
 // lifecycle row, in catalogue order and deduplicated by resource slug. It is a
 // thin wrapper over the generated provider catalogue.
 func LocalProviderIDs() []string {
-	return providercatalog.LocalProviderIDs()
+	return catalog.LocalProviderIDs()
 }
 
 func NewRegistry(defs []Def, checkers map[string]Checker, cacheTTL time.Duration) *Registry {

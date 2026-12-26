@@ -409,7 +409,7 @@ func TestBuildKaleTTSProductConnectRouteAndCache(t *testing.T) {
 	}
 }
 
-func TestBuildAutoTTSPrefersConditionalKaleAndFallsBackToKokoroOnUnavailable(t *testing.T) {
+func TestBuildAutoTTSUsesQualifiedKokoroAndNeverTriesExperimentalKale(t *testing.T) {
 	wav := testPCM16WAV()
 	var kaleSyntheses atomic.Int32
 	kale := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -417,10 +417,7 @@ func TestBuildAutoTTSPrefersConditionalKaleAndFallsBackToKokoroOnUnavailable(t *
 		case r.Method == http.MethodGet && r.URL.Path == "/healthz":
 			_, _ = w.Write([]byte(`{"status":"ok","model_loaded":true}`))
 		case r.Method == http.MethodPost && r.URL.Path == "/v1/audio/speech":
-			if kaleSyntheses.Add(1) == 1 {
-				http.Error(w, "runtime is restarting", http.StatusServiceUnavailable)
-				return
-			}
+			kaleSyntheses.Add(1)
 			w.Header().Set("Content-Type", "audio/wav")
 			_, _ = w.Write(wav)
 		default:
@@ -468,35 +465,35 @@ func TestBuildAutoTTSPrefersConditionalKaleAndFallsBackToKokoroOnUnavailable(t *
 	client := ttsconnect.NewTTSServiceClient(http.DefaultClient, product.URL)
 
 	first, err := client.Synthesize(context.Background(), connect.NewRequest(&ttsv1.SynthesizeRequest{
-		Text: "fall back after a runtime drop", Voice: "voice.feminine.warm", Speed: 1,
+		Text: "auto routes to the qualified default", Voice: "voice.feminine.warm", Speed: 1,
 		ResponseFormat: commonv1.ResponseFormat_RESPONSE_FORMAT_WAV, EventId: eventID,
 	}))
 	if err != nil {
-		t.Fatalf("fallback Synthesize: %v", err)
+		t.Fatalf("auto Synthesize: %v", err)
 	}
 	if first.Msg.GetProviderId() != "kokoro-tts" || first.Msg.GetModelId() != "kokoro-82m-v1.0" || first.Msg.GetVoiceUsed() != "af_bella" {
-		t.Fatalf("fallback identity = provider %q model %q voice %q", first.Msg.GetProviderId(), first.Msg.GetModelId(), first.Msg.GetVoiceUsed())
+		t.Fatalf("auto identity = provider %q model %q voice %q", first.Msg.GetProviderId(), first.Msg.GetModelId(), first.Msg.GetVoiceUsed())
 	}
 	cached, err := client.GetCache(context.Background(), connect.NewRequest(&ttsv1.GetCacheRequest{
 		EventId: eventID, Voice: "voice.feminine.warm", Speed: 1,
 		ResponseFormat: commonv1.ResponseFormat_RESPONSE_FORMAT_WAV,
 	}))
 	if err != nil || !cached.Msg.GetHit() || !bytes.Equal(cached.Msg.GetAudio(), wav) {
-		t.Fatalf("fallback cache lookup: response=%v err=%v", cached, err)
+		t.Fatalf("auto cache lookup: response=%v err=%v", cached, err)
 	}
 
 	second, err := client.Synthesize(context.Background(), connect.NewRequest(&ttsv1.SynthesizeRequest{
-		Text: "prefer Kale after recovery", Voice: "voice.feminine.warm", Speed: 1,
+		Text: "auto stays on the qualified default", Voice: "voice.feminine.warm", Speed: 1,
 		ResponseFormat: commonv1.ResponseFormat_RESPONSE_FORMAT_WAV,
 	}))
 	if err != nil {
-		t.Fatalf("recovered Synthesize: %v", err)
+		t.Fatalf("second auto Synthesize: %v", err)
 	}
-	if second.Msg.GetProviderId() != "kale-tts" || second.Msg.GetModelId() != "kale-tts-1-nano" || second.Msg.GetVoiceUsed() != "kenzie" {
+	if second.Msg.GetProviderId() != "kokoro-tts" || second.Msg.GetModelId() != "kokoro-82m-v1.0" || second.Msg.GetVoiceUsed() != "af_bella" {
 		t.Fatalf("second identity = provider %q model %q voice %q", second.Msg.GetProviderId(), second.Msg.GetModelId(), second.Msg.GetVoiceUsed())
 	}
-	if kaleSyntheses.Load() != 2 {
-		t.Fatalf("Kale synthesis attempts = %d, want initial unavailable attempt and recovered retry", kaleSyntheses.Load())
+	if kaleSyntheses.Load() != 0 {
+		t.Fatalf("Kale synthesis attempts = %d, want 0 while it is an explicit opt-in route", kaleSyntheses.Load())
 	}
 }
 
@@ -510,9 +507,9 @@ func TestBuildKaleTTSLiveProductRoute(t *testing.T) {
 	t.Cleanup(whisper.Close)
 	ollama := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }))
 	t.Cleanup(ollama.Close)
-	// Exercise declared conditional-auto ordering through the isolated product
-	// composition, not an explicit backend pin.
-	t.Setenv("AUDIO_TTS_BACKEND", "auto")
+	// Exercise the explicit opt-in Kale backend through the isolated product
+	// composition. Automatic routing now stays on the qualified Kokoro route.
+	t.Setenv("AUDIO_TTS_BACKEND", "kale-onnx")
 	t.Setenv("AUDIO_KALE_URL", liveURL)
 	t.Setenv("AUDIO_WHISPER_URL", whisper.URL)
 	t.Setenv("AUDIO_OLLAMA_URL", ollama.URL)
@@ -620,19 +617,14 @@ func TestLoadNativeSherpaAndSpeakerVerificationEndpointsIndependently(t *testing
 	}
 }
 
-func TestLoadLabAPIRequiresSupervisorLabVariant(t *testing.T) {
-	t.Setenv("AUDIO_ENABLE_LAB_API", "true")
-	t.Setenv("VROOLI_VARIANT", "live")
-	if env := bootstrap.Load(); env.EnableLabAPI {
-		t.Fatal("caller AUDIO_ENABLE_LAB_API must not enable lab routes")
-	}
-	t.Setenv("VROOLI_VARIANT", "shadow")
-	if env := bootstrap.Load(); env.EnableLabAPI {
-		t.Fatal("non-lab variants must not enable lab routes")
-	}
+func TestLabVariantDoesNotAddLabRoutesToSingleProductAPI(t *testing.T) {
 	t.Setenv("VROOLI_VARIANT", "lab")
-	if env := bootstrap.Load(); env.EnableLabAPI != modules.IsLabBuild() {
-		t.Fatalf("lab runtime selection = %v, build supports lab = %v", env.EnableLabAPI, modules.IsLabBuild())
+	_ = bootstrap.Load()
+	for _, endpoint := range modules.AllEndpoints() {
+		switch endpoint.Category {
+		case "corpus", "experiment", "validation":
+			t.Fatalf("lab endpoint %s remains exposed by the single product API", endpoint.ID)
+		}
 	}
 }
 

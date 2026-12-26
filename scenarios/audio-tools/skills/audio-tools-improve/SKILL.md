@@ -21,6 +21,42 @@ Close the highest broken contract, obligation, evidence, or implementation layer
 for the authorized voice target. Preserve unknown results until the relevant
 product path has been measured.
 
+### Per-job climb (AU5)
+
+Point the skill at one job and let the evidence store decide. The reusable runner is
+`scripts/audio_tools_improve.py` (tests: `scripts/test_audio_tools_improve.py`). It
+uses the single AU4 SQLite evidence store, the checked selection rule and the job's
+rubric; it adds no second store or scoring system.
+
+1. **Freeze the lane.** Record the reference tier and its local copy in the topic's
+   evidence folder. Lock the tier, frozen cases, raw producer captures and store
+   snapshot with SHA-256 hashes before judging a candidate.
+2. **Calibrate the critic.** Run `calibrate` against planted defects and clean
+   controls. A dictation critic needs at least 3 seeded defects and must find 80%
+   without false-passing clean controls. Operator picks, when present, outrank the
+   critic and are read from the store; never wait for them.
+3. **Try one whole candidate.** `materialize` turns real producer captures into
+   candidate producer records using a declared transform (cleanup or a curated
+   dictionary, never reference text). Ingest them with `api/cmd/evidence ingest`.
+4. **Judge against locked evidence.** `climb` reconciles stored `wer`,
+   `zero_edit_rate` and every defect-floor reading with the critic. It emits a
+   `keep` only when every frozen case is ready to send, critical defects are zero,
+   at least 4 comparisons exist and the win rate meets the bar. Otherwise it emits
+   `reject` with the exact reasons; a rejected attempt stays on record.
+5. **Promote without a hidden default.** Register a kept whole version unrated with
+   `tools/deliverable-records`. A live default changes only if the evidence store's
+   checked lexicographic rule selects the route; run
+   `api/cmd/evidence explain --db <store> --job <job>` before and after to show the
+   trace. Unmeasured or failing setup still degrades with its reason. A kept
+   post-processor version also needs a verified serving-route contract in
+   `api/internal/evidence/serving_routes.json` (route id → base model + ordered
+   transforms with source digests) so the live request path serves the selected
+   route; without it the request records an explicit unservable-route fallback.
+
+A climb never finishes at a bar. When the aggregate rate meets the lane target,
+propose the next frozen tier (one the best kept version currently fails) for an
+independent reviewer to freeze; never edit the tier in place.
+
 When Audio Tools is the target of a Swarm development grant on a mandate plan,
 run in goal or sliced mode, keep the Swarm approval, campaign checkpoint and
 aggregate grant as the engagement identity. This skill supplies Audio's outcome judgment and owner routes; it does

@@ -7,8 +7,8 @@ import (
 	"os/exec"
 	"strconv"
 
+	"audio-tools/internal/catalog"
 	"audio-tools/internal/controlplane"
-	"audio-tools/internal/providercatalog"
 )
 
 // allowedSlugs is the whitelist of resource slugs CLIController will
@@ -21,8 +21,8 @@ var allowedSlugs = buildAllowedSlugs()
 
 func buildAllowedSlugs() map[string]struct{} {
 	out := make(map[string]struct{})
-	for _, id := range providercatalog.LocalProviderIDs() {
-		if slug, ok := providercatalog.ResourceSlugForProviderID(id); ok {
+	for _, id := range catalog.LocalProviderIDs() {
+		if slug, ok := catalog.ResourceSlugForProviderID(id); ok {
 			out[slug] = struct{}{}
 		}
 	}

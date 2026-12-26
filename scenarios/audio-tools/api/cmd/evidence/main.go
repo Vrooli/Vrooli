@@ -1,0 +1,472 @@
+// Command evidence is the operator and CI surface for the single audio
+// evidence store, its sensors, its checked selection rule, the drift canary
+// and the explain-this-choice command.
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"flag"
+	"fmt"
+	"os"
+	"strings"
+
+	"audio-tools/cmd/evidence/ops"
+	"audio-tools/internal/evidence"
+)
+
+func main() {
+	if len(os.Args) < 2 {
+		usage()
+		os.Exit(2)
+	}
+	command := os.Args[1]
+	args := os.Args[2:]
+	var out any
+	var err error
+	switch command {
+	case "verify-rule":
+		out, err = verifyRule(args)
+	case "init":
+		out, err = initStore(args)
+	case "ingest":
+		out, err = ingest(args)
+	case "evaluate":
+		out, err = evaluate(args)
+	case "ingest-fallbacks":
+		out, err = ingestFallbacks(args)
+	case "pick":
+		out, err = pick(args)
+	case "remove-route-readings":
+		out, err = removeRouteReadings(args)
+	case "choose":
+		out, err = choose(args)
+	case "explain", "explain-choice":
+		out, err = explain(args)
+	case "canary":
+		out, err = canary(args)
+	case "table":
+		out, err = table(args)
+	case "snapshot":
+		out, err = snapshot(args)
+	case "record-profile":
+		out, err = recordProfile(args)
+	case "help", "-h", "--help":
+		usage()
+		return
+	default:
+		err = fmt.Errorf("unknown command %q", command)
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "evidence:", err)
+		os.Exit(1)
+	}
+	encoder := json.NewEncoder(os.Stdout)
+	encoder.SetIndent("", "  ")
+	if err := encoder.Encode(out); err != nil {
+		fmt.Fprintln(os.Stderr, "evidence: encode output:", err)
+		os.Exit(1)
+	}
+}
+
+func usage() {
+	fmt.Fprintln(os.Stderr, `usage: evidence <command> [flags]
+  verify-rule [--file rule.json]
+  init --db path
+  ingest --db path --record producer.json
+  evaluate --record producer.json
+  ingest-fallbacks --db path --usage-db path
+  pick --db path --job J --winner-take ID --loser-take ID --operator NAME [--note text]
+  remove-route-readings --db path --job J --route R
+  choose --db path --job J --platform P --condition C [--write-fallback]
+  explain --db path --job J --platform P --condition C [--write-fallback]
+  canary --db path --job J --platform P [--device-class gpu|cpu] [--trigger text] [--probe-file file.json]
+  table --db path --job J --platform P --conditions gpu,cpu
+  snapshot --db path
+  record-profile --db path --route R --platform P --condition C --phase cold|warm|peak --latency-ms N`)
+}
+
+func newFlagSet(name string) *flag.FlagSet {
+	fs := flag.NewFlagSet("evidence "+name, flag.ContinueOnError)
+	fs.SetOutput(os.Stderr)
+	return fs
+}
+
+func verifyRule(args []string) (any, error) {
+	fs := newFlagSet("verify-rule")
+	file := fs.String("file", "", "optional rule JSON file (defaults to embedded rule.json)")
+	if err := fs.Parse(args); err != nil {
+		return nil, err
+	}
+	raw := evidence.RuleSchema()
+	if strings.TrimSpace(*file) != "" {
+		data, err := os.ReadFile(*file)
+		if err != nil {
+			return nil, err
+		}
+		raw = data
+	}
+	if err := evidence.VerifyRuleBytes(raw); err != nil {
+		return map[string]any{"ok": false, "error": err.Error()}, err
+	}
+	rule, err := evidence.ParseRule(raw)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{
+		"ok": true, "schema": rule.Schema, "id": rule.ID, "arithmetic": rule.Arithmetic,
+		"aggregation": rule.Aggregation, "ranking": rule.Ranking, "eligibility": rule.Eligibility,
+		"fallback": rule.Fallback, "sha256": evidence.RuleSHA256(),
+	}, nil
+}
+
+func openDB(args []string, name string) (*evidence.Store, []string, error) {
+	fs := newFlagSet(name)
+	dbPath := fs.String("db", "", "evidence SQLite database path")
+	if err := fs.Parse(args); err != nil {
+		return nil, nil, err
+	}
+	if strings.TrimSpace(*dbPath) == "" {
+		return nil, nil, fmt.Errorf("--db is required")
+	}
+	store, err := evidence.Open(*dbPath)
+	if err != nil {
+		return nil, nil, err
+	}
+	return store, fs.Args(), nil
+}
+
+func initStore(args []string) (any, error) {
+	store, _, err := openDB(args, "init")
+	if err != nil {
+		return nil, err
+	}
+	defer store.Close()
+	counts, err := ops.TableCounts(store, context.Background())
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"ok": true, "schema": "audio-evidence-store/v1", "counts": counts}, nil
+}
+
+func ingest(args []string) (any, error) {
+	fs := newFlagSet("ingest")
+	dbPath := fs.String("db", "", "evidence SQLite database path")
+	recordPath := fs.String("record", "", "producer record JSON path")
+	if err := fs.Parse(args); err != nil {
+		return nil, err
+	}
+	if *dbPath == "" || *recordPath == "" {
+		return nil, fmt.Errorf("--db and --record are required")
+	}
+	store, err := evidence.Open(*dbPath)
+	if err != nil {
+		return nil, err
+	}
+	defer store.Close()
+	rec, err := ops.ReadProducerFile(*recordPath)
+	if err != nil {
+		return nil, err
+	}
+	sensors, err := evidence.LoadSensors()
+	if err != nil {
+		return nil, err
+	}
+	return ops.IngestProducerRecord(context.Background(), store, sensors, rec)
+}
+
+func evaluate(args []string) (any, error) {
+	fs := newFlagSet("evaluate")
+	recordPath := fs.String("record", "", "producer record JSON path")
+	if err := fs.Parse(args); err != nil {
+		return nil, err
+	}
+	if *recordPath == "" {
+		return nil, fmt.Errorf("--record is required")
+	}
+	rec, err := ops.ReadProducerFile(*recordPath)
+	if err != nil {
+		return nil, err
+	}
+	audio, err := os.ReadFile(rec.AudioPath)
+	if err != nil {
+		return nil, fmt.Errorf("read take audio: %w", err)
+	}
+	var target []byte
+	if rec.TargetAudioPath != "" {
+		target, err = os.ReadFile(rec.TargetAudioPath)
+		if err != nil {
+			return nil, fmt.Errorf("read clone target audio: %w", err)
+		}
+	}
+	sensors, err := evidence.LoadSensors()
+	if err != nil {
+		return nil, err
+	}
+	result, err := evidence.EvaluateTake(sensors, evidence.EvaluateInput{
+		Job: rec.Job, AudioWAV: audio, TargetWAV: target,
+		ReferenceText: rec.ReferenceText, HypothesisText: rec.HypothesisText,
+		LatencyMs: rec.LatencyMs, Conversation: rec.Conversation,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{
+		"job": rec.Job, "route_id": rec.RouteID, "platform": rec.Platform, "condition": rec.Condition,
+		"producer": rec.Producer, "record_id": rec.RecordID,
+		"result": result,
+	}, nil
+}
+
+func ingestFallbacks(args []string) (any, error) {
+	fs := newFlagSet("ingest-fallbacks")
+	dbPath := fs.String("db", "", "evidence SQLite database path")
+	usagePath := fs.String("usage-db", "", "producer usage SQLite database path")
+	if err := fs.Parse(args); err != nil {
+		return nil, err
+	}
+	if *dbPath == "" || *usagePath == "" {
+		return nil, fmt.Errorf("--db and --usage-db are required")
+	}
+	store, err := evidence.Open(*dbPath)
+	if err != nil {
+		return nil, err
+	}
+	defer store.Close()
+	usageStore, err := evidence.Open(*usagePath)
+	if err != nil {
+		return nil, err
+	}
+	defer usageStore.Close()
+	recorded, err := ops.IngestUsageFallbacks(context.Background(), store, usageStore.DB())
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"ok": true, "ingested": len(recorded), "fallbacks": recorded}, nil
+}
+
+func pick(args []string) (any, error) {
+	fs := newFlagSet("pick")
+	dbPath := fs.String("db", "", "evidence SQLite database path")
+	job := fs.String("job", "", "job")
+	winner := fs.String("winner-take", "", "winning take id")
+	loser := fs.String("loser-take", "", "losing take id")
+	operator := fs.String("operator", "", "operator identity")
+	note := fs.String("note", "", "optional note")
+	if err := fs.Parse(args); err != nil {
+		return nil, err
+	}
+	if *dbPath == "" || *job == "" || *winner == "" || *loser == "" || *operator == "" {
+		return nil, fmt.Errorf("--db, --job, --winner-take, --loser-take and --operator are required")
+	}
+	store, err := evidence.Open(*dbPath)
+	if err != nil {
+		return nil, err
+	}
+	defer store.Close()
+	return store.RecordPick(context.Background(), evidence.OperatorPick{
+		Job: evidence.Job(*job), WinnerTakeID: *winner, LoserTakeID: *loser, Operator: *operator, Note: *note,
+	})
+}
+
+func removeRouteReadings(args []string) (any, error) {
+	fs := newFlagSet("remove-route-readings")
+	dbPath := fs.String("db", "", "evidence SQLite database path")
+	job := fs.String("job", "", "job")
+	route := fs.String("route", "", "route id whose readings should be removed")
+	if err := fs.Parse(args); err != nil {
+		return nil, err
+	}
+	if *dbPath == "" || *job == "" || *route == "" {
+		return nil, fmt.Errorf("--db, --job and --route are required")
+	}
+	store, err := evidence.Open(*dbPath)
+	if err != nil {
+		return nil, err
+	}
+	defer store.Close()
+	removed, err := store.DeleteRouteReadings(context.Background(), evidence.Job(*job), *route)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"ok": true, "job": *job, "route_id": *route, "readings_removed": removed}, nil
+}
+
+func loadRule(fileFlag *string) (evidence.SelectionRule, error) {
+	if *fileFlag == "" {
+		return evidence.LoadRule()
+	}
+	raw, err := os.ReadFile(*fileFlag)
+	if err != nil {
+		return evidence.SelectionRule{}, err
+	}
+	if err := evidence.VerifyRuleBytes(raw); err != nil {
+		return evidence.SelectionRule{}, err
+	}
+	return evidence.ParseRule(raw)
+}
+
+func choiceRequest(args []string, name string) (evidence.ChoiceRequest, string, *evidence.Store, error) {
+	fs := newFlagSet(name)
+	dbPath := fs.String("db", "", "evidence SQLite database path")
+	job := fs.String("job", "", "job: dictate|speak|clone|converse")
+	platform := fs.String("platform", "linux/amd64", "platform key")
+	condition := fs.String("condition", "unknown", "condition: gpu|cpu|warm|cold|...")
+	writeFallback := fs.Bool("write-fallback", false, "record a degraded fallback when no route is eligible")
+	ruleFile := fs.String("rule", "", "optional validated rule JSON file")
+	if err := fs.Parse(args); err != nil {
+		return evidence.ChoiceRequest{}, "", nil, err
+	}
+	if *dbPath == "" || *job == "" {
+		return evidence.ChoiceRequest{}, "", nil, fmt.Errorf("--db and --job are required")
+	}
+	if _, err := loadRule(ruleFile); err != nil {
+		return evidence.ChoiceRequest{}, "", nil, err
+	}
+	store, err := evidence.Open(*dbPath)
+	if err != nil {
+		return evidence.ChoiceRequest{}, "", nil, err
+	}
+	return evidence.ChoiceRequest{
+		Job: evidence.Job(*job), Platform: *platform, Condition: *condition, WriteFallback: *writeFallback,
+	}, *ruleFile, store, nil
+}
+
+func choose(args []string) (any, error) {
+	req, ruleFile, store, err := choiceRequest(args, "choose")
+	if err != nil {
+		return nil, err
+	}
+	defer store.Close()
+	rule, err := loadRule(&ruleFile)
+	if err != nil {
+		return nil, err
+	}
+	return evidence.Select(context.Background(), store, rule, req)
+}
+
+func explain(args []string) (any, error) {
+	req, ruleFile, store, err := choiceRequest(args, "explain")
+	if err != nil {
+		return nil, err
+	}
+	defer store.Close()
+	rule, err := loadRule(&ruleFile)
+	if err != nil {
+		return nil, err
+	}
+	return evidence.ExplainChoice(context.Background(), store, rule, req)
+}
+
+func canary(args []string) (any, error) {
+	fs := newFlagSet("canary")
+	dbPath := fs.String("db", "", "evidence SQLite database path")
+	job := fs.String("job", "", "job")
+	platform := fs.String("platform", "linux/amd64", "platform key")
+	deviceClass := fs.String("device-class", "", "device class override: gpu|cpu (defaults to detected host device)")
+	trigger := fs.String("trigger", "device_class_change", "trigger name")
+	probeFile := fs.String("probe-file", "", "optional producer-record JSON for fresh canary measurements")
+	if err := fs.Parse(args); err != nil {
+		return nil, err
+	}
+	if *dbPath == "" || *job == "" {
+		return nil, fmt.Errorf("--db and --job are required")
+	}
+	store, err := evidence.Open(*dbPath)
+	if err != nil {
+		return nil, err
+	}
+	defer store.Close()
+	sensors, err := evidence.LoadSensors()
+	if err != nil {
+		return nil, err
+	}
+	rule, err := evidence.LoadRule()
+	if err != nil {
+		return nil, err
+	}
+	req := ops.CanaryRequest{
+		Job: evidence.Job(*job), Platform: *platform, DeviceClass: *deviceClass, Trigger: *trigger,
+	}
+	if strings.TrimSpace(*probeFile) != "" {
+		req.Probe = ops.NewFileCanaryProbe(*probeFile)
+	}
+	return ops.RunCanary(context.Background(), store, sensors, rule, req)
+}
+
+func table(args []string) (any, error) {
+	fs := newFlagSet("table")
+	dbPath := fs.String("db", "", "evidence SQLite database path")
+	job := fs.String("job", "", "job")
+	platform := fs.String("platform", "linux/amd64", "platform key")
+	conditions := fs.String("conditions", "gpu,cpu", "comma-separated conditions")
+	if err := fs.Parse(args); err != nil {
+		return nil, err
+	}
+	if *dbPath == "" || *job == "" {
+		return nil, fmt.Errorf("--db and --job are required")
+	}
+	store, err := evidence.Open(*dbPath)
+	if err != nil {
+		return nil, err
+	}
+	defer store.Close()
+	rule, err := evidence.LoadRule()
+	if err != nil {
+		return nil, err
+	}
+	list := []string{}
+	for _, c := range strings.Split(*conditions, ",") {
+		if trimmed := strings.TrimSpace(c); trimmed != "" {
+			list = append(list, trimmed)
+		}
+	}
+	t, err := evidence.SelectionTable(context.Background(), store, rule, evidence.Job(*job), *platform, list)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"job": *job, "platform": *platform, "rule_id": rule.ID, "table": t}, nil
+}
+
+func snapshot(args []string) (any, error) {
+	store, _, err := openDB(args, "snapshot")
+	if err != nil {
+		return nil, err
+	}
+	defer store.Close()
+	return ops.ExportAll(store, context.Background())
+}
+
+func recordProfile(args []string) (any, error) {
+	fs := newFlagSet("record-profile")
+	dbPath := fs.String("db", "", "evidence SQLite database path")
+	route := fs.String("route", "", "route id")
+	platform := fs.String("platform", "linux/amd64", "platform key")
+	condition := fs.String("condition", "gpu", "condition")
+	phase := fs.String("phase", "", "cold|warm|peak")
+	latency := fs.Float64("latency-ms", 0, "measured latency ms")
+	memory := fs.Float64("memory-mb", 0, "memory MB")
+	disk := fs.Float64("disk-mb", 0, "disk MB")
+	cost := fs.Int64("cost-micros", 0, "cost micros")
+	source := fs.String("source", "measurement", "measurement source")
+	if err := fs.Parse(args); err != nil {
+		return nil, err
+	}
+	if *dbPath == "" || *route == "" || *phase == "" {
+		return nil, fmt.Errorf("--db, --route and --phase are required")
+	}
+	store, err := evidence.Open(*dbPath)
+	if err != nil {
+		return nil, err
+	}
+	defer store.Close()
+	p := evidence.RouteProfile{
+		RouteID: *route, Platform: *platform, Condition: *condition, Phase: *phase,
+		LatencyMs: *latency, MemoryMB: *memory, DiskMB: *disk, CostMicros: *cost, Source: *source,
+		MeasuredAt: evidence.Now(),
+	}
+	if err := store.UpsertRouteProfile(context.Background(), p); err != nil {
+		return nil, err
+	}
+	return map[string]any{"ok": true, "profile": p}, nil
+}

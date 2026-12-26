@@ -9,19 +9,19 @@ import (
 
 	lpbsclients "audio-tools/integrations/lpbs/clients"
 	"audio-tools/internal/ai/chains"
-	"audio-tools/internal/ai/sttchain"
 	"audio-tools/internal/ai/summarizechain"
 	"audio-tools/internal/ai/ttschain"
 	"audio-tools/internal/byok"
 	"audio-tools/internal/byokstore"
 	"audio-tools/internal/capabilities"
+	"audio-tools/internal/catalog"
 	"audio-tools/internal/logx"
-	"audio-tools/internal/modelcatalog"
-	"audio-tools/internal/providercatalog"
 	"audio-tools/internal/store"
+	"audio-tools/internal/stt/chain"
 	sttpipeline "audio-tools/internal/stt/pipeline"
 	intsumm "audio-tools/internal/summarize"
 	inttts "audio-tools/internal/tts"
+	"audio-tools/testsupport/virtualreplay"
 )
 
 // declaredBYOKCredentialCheckers builds the generic remote-credential health
@@ -32,8 +32,8 @@ func declaredBYOKCredentialCheckers(
 	get func(context.Context, string, string) (string, bool, error),
 ) (map[string]capabilities.Checker, error) {
 	checkers := make(map[string]capabilities.Checker)
-	for _, provider := range providercatalog.All() {
-		if provider.Status != providercatalog.StatusActive || provider.Tier != providercatalog.TierBYOK || provider.Probe == nil {
+	for _, provider := range catalog.All() {
+		if provider.Status != catalog.StatusActive || provider.Tier != catalog.TierBYOK || provider.Probe == nil {
 			continue
 		}
 		if len(provider.Capabilities) != 1 {
@@ -71,11 +71,11 @@ type providerConfigReader interface {
 // adapter family.
 // declaredLocalSTTEngineProvidersFor lets a new provider reuse an implemented
 // engine family by declaring its STT adapter key and engine IDs in the catalog.
-func declaredLocalSTTEngineProvidersFor(declarations []providercatalog.Provider, byAdapter map[string]localSTTAdapter) map[string]sttchain.Provider {
+func declaredLocalSTTEngineProvidersFor(declarations []catalog.Provider, byAdapter map[string]localSTTAdapter) map[string]sttchain.Provider {
 	engines := make(map[string]sttchain.Provider)
 	for _, declaration := range declarations {
 		factory := byAdapter[declaration.STTEvalAdapterID]
-		if factory == nil || declaration.Status != providercatalog.StatusActive || declaration.Tier != providercatalog.TierLocal {
+		if factory == nil || declaration.Status != catalog.StatusActive || declaration.Tier != catalog.TierLocal {
 			continue
 		}
 		adapter := factory(declaration)
@@ -89,18 +89,18 @@ func declaredLocalSTTEngineProvidersFor(declarations []providercatalog.Provider,
 	return engines
 }
 
-type localSTTAdapter func(providercatalog.Provider) sttchain.Provider
+type localSTTAdapter func(catalog.Provider) sttchain.Provider
 
 // Serving and evaluation share one protocol registry. The catalog supplies
 // model and engine identities, while each adapter owns its wire contract.
 func localSTTAdapters(env Env, whisper sttchain.Provider) map[string]localSTTAdapter {
 	return map[string]localSTTAdapter{
-		"whisper-local": func(providercatalog.Provider) sttchain.Provider { return whisper },
-		"vrooli-stream": func(providercatalog.Provider) sttchain.Provider { return sttchain.NewKyutaiProvider(env.KyutaiURL) },
-		"sherpa-stream": func(providercatalog.Provider) sttchain.Provider { return sttchain.NewSherpaProvider(env.SherpaURL) },
-		"nemo-speech-stream": func(provider providercatalog.Provider) sttchain.Provider {
-			var binding modelcatalog.Model
-			for _, model := range modelcatalog.Default().ByProvider(provider.ID) {
+		"whisper-local": func(catalog.Provider) sttchain.Provider { return whisper },
+		"vrooli-stream": func(catalog.Provider) sttchain.Provider { return sttchain.NewKyutaiProvider(env.KyutaiURL) },
+		"sherpa-stream": func(catalog.Provider) sttchain.Provider { return sttchain.NewSherpaProvider(env.SherpaURL) },
+		"nemo-speech-stream": func(provider catalog.Provider) sttchain.Provider {
+			var binding catalog.Model
+			for _, model := range catalog.DefaultModels().ByProvider(provider.ID) {
 				if model.RuntimeServedModelID == "" || model.RuntimeCompositionSHA256 == "" {
 					continue
 				}
@@ -171,26 +171,23 @@ func BuildChains(
 	// whose resource is down fails its IsAvailable probe and is hidden in the
 	// picker.
 	whisperLocal := sttchain.NewLocalProvider(whisperSvc)
-	virtualReplay := sttchain.NewVirtualReplayProvider()
-	localEngines := declaredLocalSTTEngineProvidersFor(providercatalog.All(), localSTTAdapters(env, whisperLocal))
+	virtualReplay := virtualreplay.NewVirtualReplayProvider()
+	localEngines := declaredLocalSTTEngineProvidersFor(catalog.All(), localSTTAdapters(env, whisperLocal))
 	// The replay-only engine is intentionally not part of the product catalog.
 	// Soak leases add it only to their isolated session.
 	localEngines["virtual-replay"] = virtualReplay
 	batchModels := declaredWhisperBatchModels(whisperLocal)
-	for modelID, provider := range declaredVLLMBatchModels(env.RumbleVLLMURL) {
+	for modelID, provider := range declaredBatchModelsForAdapter(catalog.DefaultModels(), env.SherpaURL, "sherpa-offline-pcm") {
 		batchModels[modelID] = provider
 	}
-	for modelID, provider := range declaredBatchModelsForAdapter(modelcatalog.Default(), env.SherpaURL, "sherpa-offline-pcm") {
-		batchModels[modelID] = provider
-	}
-	defaultTTSProvider := declaredQualifiedDefaultTTSProvider(providercatalog.All(), modelcatalog.Default())
+	defaultTTSProvider := declaredQualifiedDefaultTTSProvider(catalog.All(), catalog.DefaultModels())
 	localTTSRuntimeProvider := defaultTTSProvider
 	localTTSServiceProviderID := defaultTTSProvider.ID
 	localTTSProviderID, localTTSModelID := defaultTTSProvider.ID, declaredTTSModelID(defaultTTSProvider.ID, defaultTTSProvider.TTSRuntime.ModelRole)
 	var localTTSAdapterID string
 	var localTTSVoiceMap inttts.AdapterVoiceMap
 	localTTSAdapterID, localTTSVoiceMap = declaredTTSAdapter(localTTSProviderID)
-	if aliases := providercatalog.RuntimeAliasesForProvider(localTTSProviderID); len(aliases) > 0 {
+	if aliases := catalog.RuntimeAliasesForProvider(localTTSProviderID); len(aliases) > 0 {
 		localTTSProviderID = aliases[0]
 	}
 	if env.TTSBackend != "auto" {
@@ -200,7 +197,7 @@ func BuildChains(
 			localTTSModelID = declaredTTSModelIDForBackend(selected, env.TTSBackend)
 			localTTSAdapterID, localTTSVoiceMap = declaredTTSAdapter(selected.ID)
 			localTTSProviderID = selected.ID
-			if aliases := providercatalog.RuntimeAliasesForProvider(selected.ID); len(aliases) > 0 {
+			if aliases := catalog.RuntimeAliasesForProvider(selected.ID); len(aliases) > 0 {
 				localTTSProviderID = aliases[0]
 			}
 		}
@@ -225,7 +222,7 @@ func BuildChains(
 			modelID := declaredTTSModelID(provider.ID, runtime.ModelRole)
 			adapterID, voiceMap := declaredTTSAdapter(provider.ID)
 			providerID := provider.ID
-			if aliases := providercatalog.RuntimeAliasesForProvider(provider.ID); len(aliases) > 0 {
+			if aliases := catalog.RuntimeAliasesForProvider(provider.ID); len(aliases) > 0 {
 				providerID = aliases[0]
 			}
 			local := ttschain.NewConfiguredLocalProvider(svc, nil, providerID, modelID, adapterID, voiceMap)
@@ -287,11 +284,11 @@ func BuildChains(
 // declaredTTSModelID binds result and usage identity to the model registry.
 // Resource adapters retain ownership of their HTTP protocol model names.
 func declaredTTSModelID(providerID, role string) string {
-	for _, model := range modelcatalog.Default().ByProvider(providerID) {
-		if model.Capability != modelcatalog.CapabilityTTS {
+	for _, model := range catalog.DefaultModels().ByProvider(providerID) {
+		if model.Capability != catalog.CapabilityTTS {
 			continue
 		}
-		if role == "default" && model.Readiness != modelcatalog.ReadinessAvailable {
+		if role == "default" && model.Readiness != catalog.ReadinessAvailable {
 			continue
 		}
 		if model.HasRole(role) {
@@ -302,8 +299,8 @@ func declaredTTSModelID(providerID, role string) string {
 }
 
 func declaredTTSRuntimeModelID(providerID, role string) string {
-	for _, model := range modelcatalog.Default().ByProvider(providerID) {
-		if model.Capability == modelcatalog.CapabilityTTS && model.HasRole(role) && model.RuntimeModelID != "" {
+	for _, model := range catalog.DefaultModels().ByProvider(providerID) {
+		if model.Capability == catalog.CapabilityTTS && model.HasRole(role) && model.RuntimeModelID != "" {
 			if role == "default" && !model.DefaultEligible() {
 				continue
 			}
@@ -316,7 +313,7 @@ func declaredTTSRuntimeModelID(providerID, role string) string {
 // declaredTTSModelRole selects the model role attached to the runtime actually
 // serving this provider. Alternate runtimes can use a different artifact while
 // retaining provider and voice identity.
-func declaredTTSModelRole(provider providercatalog.Provider, backendID string) string {
+func declaredTTSModelRole(provider catalog.Provider, backendID string) string {
 	if provider.TTSRuntime == nil {
 		return ""
 	}
@@ -329,7 +326,7 @@ func declaredTTSModelRole(provider providercatalog.Provider, backendID string) s
 	return ""
 }
 
-func declaredTTSModelIDForBackend(provider providercatalog.Provider, backendID string) string {
+func declaredTTSModelIDForBackend(provider catalog.Provider, backendID string) string {
 	role := declaredTTSModelRole(provider, backendID)
 	if role == "" {
 		panic("audio-tools/bootstrap: provider " + provider.ID + " does not declare TTS backend " + backendID)
@@ -337,7 +334,7 @@ func declaredTTSModelIDForBackend(provider providercatalog.Provider, backendID s
 	return declaredTTSModelID(provider.ID, role)
 }
 
-func declaredTTSRuntimeModelIDForBackend(provider providercatalog.Provider, backendID string) string {
+func declaredTTSRuntimeModelIDForBackend(provider catalog.Provider, backendID string) string {
 	role := declaredTTSModelRole(provider, backendID)
 	if role == "" {
 		panic("audio-tools/bootstrap: provider " + provider.ID + " does not declare TTS backend " + backendID)
@@ -346,7 +343,7 @@ func declaredTTSRuntimeModelIDForBackend(provider providercatalog.Provider, back
 }
 
 func declaredTTSAdapter(providerID string) (string, inttts.AdapterVoiceMap) {
-	provider, ok := providercatalog.ByID(providerID)
+	provider, ok := catalog.ByID(providerID)
 	if !ok || provider.AdapterID == "" {
 		panic("audio-tools/bootstrap: TTS provider has no declared adapter_id: " + providerID)
 	}
@@ -359,9 +356,9 @@ func declaredTTSAdapter(providerID string) (string, inttts.AdapterVoiceMap) {
 
 // declaredTTSProviderForResource keeps bootstrap's backend-to-resource choice
 // stable while sourcing the actual provider identity from the provider catalog.
-func declaredTTSProviderForResource(resourceSlug string) providercatalog.Provider {
-	for _, provider := range providercatalog.All() {
-		if provider.Tier == providercatalog.TierLocal && provider.ResourceSlug == resourceSlug && slices.Contains(provider.Capabilities, providercatalog.CapabilityTTS) {
+func declaredTTSProviderForResource(resourceSlug string) catalog.Provider {
+	for _, provider := range catalog.All() {
+		if provider.Tier == catalog.TierLocal && provider.ResourceSlug == resourceSlug && slices.Contains(provider.Capabilities, catalog.CapabilityTTS) {
 			return provider
 		}
 	}
@@ -372,16 +369,16 @@ func declaredTTSProviderForResource(resourceSlug string) providercatalog.Provide
 // declared default role resolves to a currently eligible TTS model. Bootstrap
 // can therefore use the catalog's qualified default without naming a specific
 // resource/provider in runtime wiring.
-func declaredQualifiedDefaultTTSProvider(providers []providercatalog.Provider, models *modelcatalog.Catalog) providercatalog.Provider {
+func declaredQualifiedDefaultTTSProvider(providers []catalog.Provider, models *catalog.ModelCatalog) catalog.Provider {
 	for _, provider := range providers {
-		if provider.Status != providercatalog.StatusActive || provider.Tier != providercatalog.TierLocal || provider.TTSRuntime == nil || provider.TTSRuntime.ModelRole != "default" {
+		if provider.Status != catalog.StatusActive || provider.Tier != catalog.TierLocal || provider.TTSRuntime == nil || provider.TTSRuntime.ModelRole != "default" {
 			continue
 		}
-		if !slices.Contains(provider.Capabilities, providercatalog.CapabilityTTS) || models == nil {
+		if !slices.Contains(provider.Capabilities, catalog.CapabilityTTS) || models == nil {
 			continue
 		}
 		for _, model := range models.ByProvider(provider.ID) {
-			if model.Capability == modelcatalog.CapabilityTTS && model.HasRole("default") && model.DefaultEligible() {
+			if model.Capability == catalog.CapabilityTTS && model.HasRole("default") && model.DefaultEligible() {
 				return provider
 			}
 		}
@@ -389,24 +386,13 @@ func declaredQualifiedDefaultTTSProvider(providers []providercatalog.Provider, m
 	panic("audio-tools/bootstrap: no active local TTS provider declares an eligible default model")
 }
 
-// declaredVLLMBatchModels builds opt-in batch routes from the provider/model
-// catalogs. An endpoint is configuration only: the backend remains unavailable
-// until its read-only health and served-model probes succeed.
-func declaredVLLMBatchModels(endpoint string) map[string]sttchain.Provider {
-	return declaredBatchModels(modelcatalog.Default(), endpoint)
-}
-
-func declaredBatchModels(catalog *modelcatalog.Catalog, endpoint string) map[string]sttchain.Provider {
-	return declaredBatchModelsForAdapter(catalog, endpoint, "vllm-openai-chat-audio")
-}
-
-func declaredBatchModelsForAdapter(catalog *modelcatalog.Catalog, endpoint, adapter string) map[string]sttchain.Provider {
+func declaredBatchModelsForAdapter(models *catalog.ModelCatalog, endpoint, adapter string) map[string]sttchain.Provider {
 	endpoint = strings.TrimSpace(endpoint)
-	if endpoint == "" || catalog == nil {
+	if endpoint == "" || models == nil {
 		return nil
 	}
 	routes := make(map[string]sttchain.Provider)
-	for _, model := range catalog.All() {
+	for _, model := range models.All() {
 		if model.BatchAdapterID != adapter {
 			continue
 		}
@@ -415,8 +401,8 @@ func declaredBatchModelsForAdapter(catalog *modelcatalog.Catalog, endpoint, adap
 			continue
 		}
 		for _, providerID := range model.ProviderIDs {
-			provider, ok := providercatalog.ByID(providerID)
-			if !ok || provider.Tier != providercatalog.TierLocal {
+			provider, ok := catalog.ByID(providerID)
+			if !ok || provider.Tier != catalog.TierLocal {
 				continue
 			}
 			backend := factory(endpoint, model)
@@ -430,14 +416,9 @@ func declaredBatchModelsForAdapter(catalog *modelcatalog.Catalog, endpoint, adap
 // batchAdapterFactories is the protocol registry. Model and provider records
 // choose an implemented adapter by declaration; adding another model on an
 // existing protocol does not require another model-id branch here.
-var batchAdapterFactories = map[string]func(string, modelcatalog.Model) sttchain.BatchBackend{
-	"sherpa-offline-pcm": func(endpoint string, model modelcatalog.Model) sttchain.BatchBackend {
+var batchAdapterFactories = map[string]func(string, catalog.Model) sttchain.BatchBackend{
+	"sherpa-offline-pcm": func(endpoint string, model catalog.Model) sttchain.BatchBackend {
 		return &sttchain.SherpaBatchBackend{Endpoint: endpoint, ModelID: model.ID, Composition: model.RuntimeCompositionSHA256}
-	},
-	"vllm-openai-chat-audio": func(endpoint string, model modelcatalog.Model) sttchain.BatchBackend {
-		backend := sttchain.NewRumbleVLLMBackend(endpoint, nil)
-		backend.ServedModel = model.RuntimeModelID
-		return backend
 	},
 }
 
@@ -448,11 +429,11 @@ func declaredWhisperBatchModels(whisper *sttchain.LocalProvider) map[string]sttc
 		return nil
 	}
 	routes := make(map[string]sttchain.Provider)
-	for _, provider := range providercatalog.All() {
-		if provider.Status != providercatalog.StatusActive || provider.Tier != providercatalog.TierLocal {
+	for _, provider := range catalog.All() {
+		if provider.Status != catalog.StatusActive || provider.Tier != catalog.TierLocal {
 			continue
 		}
-		for _, model := range modelcatalog.Default().ByProvider(provider.ID) {
+		for _, model := range catalog.DefaultModels().ByProvider(provider.ID) {
 			if model.Runtime != "whisper.cpp" {
 				continue
 			}

@@ -116,6 +116,11 @@ jobs:
       - name: Vet
         run: go vet ./...
 
+      - name: Selection rule check (data-only, no weights or hidden multiplication)
+        run: |
+          python3 ../scripts/check_selection_rule.py
+          GOWORK=off go test ./internal/evidence -run 'TestSelectionRule'
+
       - name: Build
         run: go build ./...
 

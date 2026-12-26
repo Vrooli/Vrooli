@@ -1,6 +1,6 @@
 # Audio Operations
 
-Generated from `api/internal/operationcatalog/operations.seed.json`.
+Generated from `api/internal/catalog/catalog.seed.json`.
 
 This index lists every declared operation and its CLI journey. For implementation details, see [Audio Transformations](../domains/audio/transformations.md).
 
@@ -19,3 +19,7 @@ This index lists every declared operation and its CLI journey. For implementatio
 | `synthesize` | tts | unary | `audio-tools tts synthesize` |  |
 | `synthesize_stream` | tts | server_stream | `audio-tools tts synthesize-stream` |  |
 | `summarize` | summarize | unary | `audio-tools summarize text` |  |
+| `submit_recording_job` | stt | unary | `audio-tools stt recording-submit` |  |
+| `enroll_speaker_profile` | stt | unary | `audio-tools stt speaker-enroll` |  |
+| `update_wakeword_template` | stt | unary | — |  |
+| `begin_recording_upload` | stt | unary | — |  |

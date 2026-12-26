@@ -6,9 +6,9 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"audio-tools/internal/ai/sttchain"
+	"audio-tools/internal/stt/chain"
 	"audio-tools/internal/stt/egress"
-	"audio-tools/internal/stt/egress/mocks"
+	"audio-tools/testsupport/stt/egress/mocks"
 )
 
 func TestGateEmptyIsIdentity(t *testing.T) {

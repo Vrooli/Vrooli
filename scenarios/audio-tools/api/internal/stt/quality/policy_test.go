@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"audio-tools/internal/ai/sttchain"
 	sttpkg "audio-tools/internal/stt"
+	"audio-tools/internal/stt/chain"
 	"audio-tools/internal/stt/quality"
 )
 
@@ -57,5 +57,16 @@ func TestPolicyPreservesLegitimateSpeechWithoutConfidence(t *testing.T) {
 	}
 	if decision.Text != "hello world" {
 		t.Fatalf("decision.Text = %q, want hello world", decision.Text)
+	}
+}
+
+func TestPolicyNormalizesProviderLineBreaks(t *testing.T) {
+	policy := quality.New(sttpkg.Defaults(), nil, nil)
+	decision := policy.Apply(context.Background(), " first line\n second line,\n third line.\n", "en", nil, nil)
+	if decision.Filtered {
+		t.Fatalf("decision.Filtered = true, reason %q", decision.FilterReason)
+	}
+	if decision.Text != "first line second line, third line." {
+		t.Fatalf("decision.Text = %q, want normalized single line", decision.Text)
 	}
 }

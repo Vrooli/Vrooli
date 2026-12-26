@@ -8,10 +8,10 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"audio-tools/internal/ai/sttchain"
-	sttmocks "audio-tools/internal/ai/sttchain/mocks"
-	"audio-tools/internal/stt/segmenter/testaudio"
+	"audio-tools/internal/stt/chain"
 	"audio-tools/internal/stt/strategy"
+	sttmocks "audio-tools/testsupport/stt/chain/mocks"
+	"audio-tools/testsupport/stt/segmenter/testaudio"
 )
 
 // recorderProvider captures every Request the segmenter dispatches so
@@ -196,13 +196,34 @@ func TestVADSegmenter_InitialPromptHonorsOperatorPrefix(t *testing.T) {
 		InitialPromptWords: 5,
 		SilenceRMS:         100,
 	}
-	audio := testaudio.SineSamples(440, 100)
+	// Above the 2 s short-segment floor so the caller prompt is eligible.
+	audio := testaudio.SineSamples(440, 2200)
 	audio = append(audio, testaudio.SilenceSamples(400)...)
 	_ = runStrategy(t, context.Background(), strat, sttchain.StreamStart{InitialPrompt: "domain hint"}, chunksFrom(audio))
 
 	require.Len(t, prov.requests, 1)
 	require.Equal(t, "domain hint", prov.requests[0].InitialPrompt,
-		"first segment should see only operator prefix; got %q", prov.requests[0].InitialPrompt)
+		"first segment above the short-fragment floor should see the caller prompt; got %q", prov.requests[0].InitialPrompt)
+}
+
+func TestVADSegmenter_ShortSegmentWithholdsCallerGlossaryPrompt(t *testing.T) {
+	prov := &recorderProvider{replies: []string{"with Siobhan"}}
+	strat := &strategy.VADSegmenter{
+		Provider:           prov,
+		SilenceMs:          200,
+		InitialPromptWords: 0,
+		SilenceRMS:         100,
+	}
+	// 1.6 s of speech is below callerPromptMinSegmentMs (2000 ms); the
+	// glossary prompt must be withheld so a noisy fragment cannot be
+	// rewritten into another glossary term.
+	audio := testaudio.SineSamples(440, 1600)
+	audio = append(audio, testaudio.SilenceSamples(400)...)
+	_ = runStrategy(t, context.Background(), strat, sttchain.StreamStart{InitialPrompt: "Technical glossary: Sherpa ONNX, Siobhan"}, chunksFrom(audio))
+
+	require.Len(t, prov.requests, 1)
+	require.Equal(t, "", prov.requests[0].InitialPrompt,
+		"short fragments should not receive the caller glossary prompt; got %q", prov.requests[0].InitialPrompt)
 }
 
 // TestVADSegmenter_DisabledLevers reproduces the pre-fix baseline.
@@ -229,4 +250,52 @@ func TestVADSegmenter_DisabledLevers(t *testing.T) {
 	require.GreaterOrEqual(t, len(prov.requests), 2)
 	require.Equal(t, "", prov.requests[1].InitialPrompt,
 		"zero initial_prompt_words should suppress rollover")
+}
+
+// TestVADSegmenter_SilenceBoundaryNeverCarriesPreviousSpeech asserts the
+// regression that lost whole utterances in paused long turns: the next
+// segment after a silence cut must begin with silence/pre-roll before its own
+// speech, never with the previous utterance's speech tail. Whisper emits only
+// that leading tail when a pause follows it, silently dropping the new speech.
+func TestVADSegmenter_SilenceBoundaryNeverCarriesPreviousSpeech(t *testing.T) {
+	prov := &recorderProvider{replies: []string{"first utterance", "second utterance"}}
+	strat := &strategy.VADSegmenter{
+		Provider:      prov,
+		SilenceMs:     200,
+		PreRollMs:     300,
+		TrailingPadMs: 0,
+		SilenceRMS:    100,
+	}
+	// 100ms tone | 1200ms silence | 100ms tone | trailing silence.
+	audio := testaudio.SineSamples(440, 100)
+	audio = append(audio, testaudio.SilenceSamples(1200)...)
+	audio = append(audio, testaudio.SineSamples(660, 100)...)
+	audio = append(audio, testaudio.SilenceSamples(400)...)
+
+	_ = runStrategy(t, context.Background(), strat, sttchain.StreamStart{}, chunksFrom(audio))
+	require.GreaterOrEqual(t, len(prov.requests), 2, "expected two segments, got %d", len(prov.requests))
+
+	// The second request must not start with the previous utterance's voiced
+	// tail: its leading frame is silence, and its audio still contains the
+	// second tone after that.
+	seg2 := prov.requests[1].Audio
+	require.NotEmpty(t, seg2)
+	lead := seg2[:min(len(seg2), 20*16000/1000*sampleBytes)]
+	require.Less(t, framePeak(lead), 100.0, "second segment must open in silence pre-roll, not previous speech")
+	require.GreaterOrEqual(t, len(seg2), 300*16000/1000*sampleBytes,
+		"second segment should include silence pre-roll before its own voiced onset")
+}
+
+func framePeak(pcm []byte) float64 {
+	var peak float64
+	for i := 0; i+1 < len(pcm); i += 2 {
+		v := float64(int16(uint16(pcm[i]) | uint16(pcm[i+1])<<8))
+		if v < 0 {
+			v = -v
+		}
+		if v > peak {
+			peak = v
+		}
+	}
+	return peak
 }

@@ -3,7 +3,7 @@ package capabilities
 import (
 	"testing"
 
-	"audio-tools/internal/providercatalog"
+	"audio-tools/internal/catalog"
 )
 
 // TestAllowedSlugsCoverEveryLocalProvider pins the defence-in-depth allowlist
@@ -11,8 +11,8 @@ import (
 // in ListLocalProviders but every lifecycle action is rejected with
 // "disallowed resource slug".
 func TestAllowedSlugsCoverEveryLocalProvider(t *testing.T) {
-	for _, id := range providercatalog.LocalProviderIDs() {
-		slug, ok := providercatalog.ResourceSlugForProviderID(id)
+	for _, id := range catalog.LocalProviderIDs() {
+		slug, ok := catalog.ResourceSlugForProviderID(id)
 		if !ok {
 			t.Fatalf("local provider %q has no resource slug", id)
 		}

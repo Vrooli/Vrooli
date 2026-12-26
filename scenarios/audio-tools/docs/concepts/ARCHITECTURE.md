@@ -19,6 +19,22 @@ This document owns:
 - extension rules for future code,
 - architecture maturity and intentional deviations.
 
+## Ownership map after the 2026-12-21 debt pass
+
+- `api/internal/catalog` is the one route/data catalog: one package and one
+  `catalog.seed.json` hold providers, models, STT engines and operations.
+  `providercatalog`, `modelcatalog`, `sttengine` and `operationcatalog` were
+  retired; generated Go/TS/docs surfaces come from its renderers.
+- `api/internal/stt` owns the speech-to-text pipeline and job subpackages
+  (`chain`, `backend`, `capacity`, `native`, `streamidle`, `diarization`,
+  `ingress`, `egress`, `segmenter`, `strategy`, `session`, `speaker`,
+  `quality`). `api/handlers/stt` is wire transport only and delegates to it.
+- One product API is built from `.vrooli/service.json` components `api` and
+  `ui`. The `audio_lab` build, lab components, old lab/qualification packages,
+  voice cloning and unmounted duplex paths are deleted; shared WER
+  normalization (`internal/transcriptmetrics`) remains beside diagnostics.
+- `internal/bootstrap` composes services without importing handler packages.
+
 This document does not own:
 
 - product capability inventory: [`DOMAINS.md`](DOMAINS.md),

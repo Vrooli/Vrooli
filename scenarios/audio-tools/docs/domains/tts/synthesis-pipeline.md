@@ -65,28 +65,30 @@ translation shim.
 ## Local runtime selection
 
 `AUDIO_TTS_BACKEND` pins `kokoro`, `kale-onnx`, or `sherpa-onnx`; `auto`
-(default) follows provider-catalog `auto_priority`. The normal path requires an
-active provider whose declared `default` model is default-eligible and
-commercially usable. A provider may separately opt into `conditional_auto`:
-this narrowly permits a planned provider's commercially usable candidate
-fast/edge model to be tried when available, without promoting either provider
-or model. Kale Nano declares this conditional policy ahead of Kokoro, so auto
-tries Kale first and falls through to Kokoro on resource start or availability
-failure. An unsuccessful synthesis error still surfaces. On demand, each
-unavailable runtime receives one bounded, single-flighted, cooldown-guarded
-`vrooli resource start <resource> --no-reclaim` attempt, followed by a liveness
-check. Explicit backend pins remain direct routes and do not auto-fallback.
-Sherpa remains an explicit shared-runtime route. Explicit readiness sweeps
-still exercise synthesis.
+(default) follows provider-catalog `auto_priority`. Automatic routing admits
+only an active provider whose declared `default` model is default-eligible and
+commercially usable. Kokoro is the only automatic local route; the experimental
+Kale Nano route is explicit opt-in (`AUDIO_TTS_BACKEND=kale-onnx`) after AU7
+measured the former default failing the shared defect floor. An unsuccessful
+synthesis error still surfaces. On demand, each unavailable runtime receives one
+bounded, single-flighted, cooldown-guarded `vrooli resource start <resource>
+--no-reclaim` attempt, followed by a liveness check. Explicit backend pins
+remain direct routes and do not auto-fallback. Sherpa remains an explicit
+shared-runtime route. Explicit readiness sweeps still exercise synthesis.
+Local WAV output passes through silence-floor mastering so exact-zero gaps
+between sentences do not trip the shared dropout floor or sound like a gate
+closing.
 Cache keys and writes
 remain at the audio-tools service/RPC boundary. Event cache identity includes
-the configured runtime/model, canonical voice, speed, output format, version,
-and paragraph index. The unspecified output format resolves to MP3 for both
-cache writes and lookups. This prevents WAV/MP3 collisions and prevents the
-Kale, standalone Kokoro and sherpa-hosted Kokoro runtimes from sharing cached bytes.
-Callers must advance `version` when the text snapshot for an event changes;
-event IDs alone do not prove content identity. Kale remains experimental and
-is not promoted while its upstream weights remain draft.
+the configured runtime/model, canonical voice, speed, emotion, energy, output
+format, version, and paragraph index. `emotion` and `energy` are first-class
+request direction fields; empty or neutral values are no-ops. The unspecified
+output format resolves to MP3 for both cache writes and lookups. This prevents
+WAV/MP3 collisions and prevents the Kale, standalone Kokoro and sherpa-hosted
+Kokoro runtimes from sharing cached bytes. Callers must advance `version` when
+the text snapshot for an event changes; event IDs alone do not prove content
+identity. Kale remains experimental and is not promoted while its upstream
+weights remain draft.
 
 ## Outputs
 

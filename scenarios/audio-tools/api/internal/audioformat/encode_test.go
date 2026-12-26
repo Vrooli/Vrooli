@@ -7,7 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"audio-tools/internal/audio/mocks"
+	"audio-tools/testsupport/audio/mocks"
 )
 
 func TestEncodeWAVNativeNoFfmpeg(t *testing.T) {

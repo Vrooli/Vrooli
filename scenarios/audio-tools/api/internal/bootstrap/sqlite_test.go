@@ -14,7 +14,7 @@ import (
 	"github.com/vrooli/api-core/storage"
 )
 
-func TestOpenDB_MigratesQualificationEvidenceBeforeSchemaDriftCheck(t *testing.T) {
+func TestOpenDB_MigratesRetainedEvidenceColumnsBeforeSchemaDriftCheck(t *testing.T) {
 	// Storage is isolated by redirecting the class-root tree rather than by
 	// naming a database file, so the legacy fixture must be seeded at exactly
 	// the path this scenario's own identity resolves to.
@@ -50,65 +50,37 @@ func TestOpenDB_MigratesQualificationEvidenceBeforeSchemaDriftCheck(t *testing.T
 	require.ErrorIs(t, row.Scan(&model, &providerTier), sql.ErrNoRows, "the migrated columns must be queryable even with no rows")
 }
 
-func TestOpenDB_UsesVariantSchemas(t *testing.T) {
-	for _, tc := range []struct {
-		name       string
-		lab        bool
-		wantCorpus bool
-		wantExp    bool
-	}{
-		{name: "product"},
-		{name: "lab", lab: true, wantCorpus: true, wantExp: true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Setenv("VROOLI_STORAGE_ROOT", t.TempDir())
-			db, _, err := bootstrap.OpenDB(context.Background(), bootstrap.Env{EnableLabAPI: tc.lab})
-			require.NoError(t, err)
-			t.Cleanup(func() { require.NoError(t, db.Close()) })
+func TestOpenDB_UsesSingleProductSchema(t *testing.T) {
+	t.Setenv("VROOLI_STORAGE_ROOT", t.TempDir())
+	db, _, err := bootstrap.OpenDB(context.Background(), bootstrap.Env{})
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, db.Close()) })
 
-			for table, want := range map[string]bool{
-				"corpus_clips":           tc.wantCorpus && modules.IsLabBuild(),
-				"experiments":            tc.wantExp && modules.IsLabBuild(),
-				"qualification_evidence": true,
-			} {
-				var found bool
-				err := db.QueryRowContext(context.Background(), `SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name=?)`, table).Scan(&found)
-				require.NoError(t, err)
-				require.Equalf(t, want, found, "table %s for %s variant", table, tc.name)
-			}
-		})
+	for _, table := range []string{"corpus_clips", "experiments", "experiment_runs"} {
+		var found bool
+		err := db.QueryRowContext(context.Background(), `SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name=?)`, table).Scan(&found)
+		require.NoError(t, err)
+		require.Falsef(t, found, "retired lab table %s must not be created by the product schema", table)
 	}
 }
 
-func TestOpenDB_ProductVariantPreservesExistingLabTables(t *testing.T) {
-	if !modules.IsLabBuild() {
-		t.Skip("lab schema registration is only compiled into the audio_lab build")
-	}
+func TestOpenDB_PreservesExistingLegacyTables(t *testing.T) {
 	t.Setenv("VROOLI_STORAGE_ROOT", t.TempDir())
-	labDB, _, err := bootstrap.OpenDB(context.Background(), bootstrap.Env{EnableLabAPI: true})
+	path, err := storage.SQLitePath(storage.SQLiteConfig{Scenario: "audio-tools"})
 	require.NoError(t, err)
-	_, err = labDB.Primary().ExecContext(context.Background(), `INSERT INTO corpus_clips (id, blob_key, created_at) VALUES ('clip-preserved', 'blob-preserved', '2026-11-24T00:00:00Z')`)
+	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
+	legacy, err := sql.Open("sqlite", path)
 	require.NoError(t, err)
-	_, err = labDB.Primary().ExecContext(context.Background(), `INSERT INTO experiments (id, status, created_at) VALUES ('experiment-preserved', 'queued', '2026-11-24T00:00:00Z')`)
+	_, err = legacy.Exec(`CREATE TABLE corpus_clips (id TEXT PRIMARY KEY, blob_key TEXT, created_at TEXT)`)
 	require.NoError(t, err)
-	_, err = labDB.Primary().ExecContext(context.Background(), `INSERT INTO experiment_runs (id, experiment_id, strategy, created_at) VALUES ('run-preserved', 'experiment-preserved', 'baseline', '2026-11-24T00:00:00Z')`)
-	require.NoError(t, err)
-	require.NoError(t, labDB.Close())
+	require.NoError(t, legacy.Close())
 
-	productDB, _, err := bootstrap.OpenDB(context.Background(), bootstrap.Env{EnableLabAPI: false})
+	productDB, _, err := bootstrap.OpenDB(context.Background(), bootstrap.Env{})
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, productDB.Close()) })
-	for _, table := range []string{"corpus_clips", "experiments", "experiment_runs"} {
-		var found bool
-		err := productDB.QueryRowContext(context.Background(), `SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name=?)`, table).Scan(&found)
-		require.NoError(t, err)
-		require.Truef(t, found, "switching to product mode must preserve existing lab table %s", table)
-	}
-	var clipID, blobKey, experimentID, runID string
-	require.NoError(t, productDB.QueryRowContext(context.Background(), `SELECT id, blob_key FROM corpus_clips WHERE id='clip-preserved'`).Scan(&clipID, &blobKey))
-	require.Equal(t, "clip-preserved", clipID)
-	require.Equal(t, "blob-preserved", blobKey)
-	require.NoError(t, productDB.QueryRowContext(context.Background(), `SELECT e.id, r.id FROM experiments e JOIN experiment_runs r ON r.experiment_id=e.id WHERE e.id='experiment-preserved'`).Scan(&experimentID, &runID))
-	require.Equal(t, "experiment-preserved", experimentID)
-	require.Equal(t, "run-preserved", runID)
+	var found bool
+	err = productDB.QueryRowContext(context.Background(), `SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='corpus_clips')`).Scan(&found)
+	require.NoError(t, err)
+	require.True(t, found, "opening existing data must not drop formerly lab-owned tables")
+	require.NotEmpty(t, modules.AllSchemas())
 }

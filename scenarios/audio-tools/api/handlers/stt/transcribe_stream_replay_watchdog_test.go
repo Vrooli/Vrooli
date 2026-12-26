@@ -9,10 +9,11 @@ import (
 	"connectrpc.com/connect"
 	"github.com/stretchr/testify/require"
 
-	"audio-tools/internal/ai/sttchain"
-	sttmocks "audio-tools/internal/ai/sttchain/mocks"
 	sttpkg "audio-tools/internal/stt"
+	"audio-tools/internal/stt/chain"
+	sttmocks "audio-tools/testsupport/stt/chain/mocks"
 	"audio-tools/internal/stt/session"
+	"audio-tools/internal/stt/streamidle"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/common"
 	sttv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/stt"
 )
@@ -123,7 +124,7 @@ func TestTranscribeStream_RetainedReplayHasItsOwnProgressWatchdog(t *testing.T) 
 				Chain:    sttchain.NewChain(sttchain.Options{EnableLocal: true, LocalEngines: map[string]sttchain.Provider{"test-native": native}}),
 				Selector: sttpkg.NewSelector(newFakeBatchExecutor("unused")), Sessions: sessions,
 				StreamConfig: staticStreamConfig{raw: `{"strategy_preference":"passthrough"}`},
-				StreamIdleTimerFactory: func(d time.Duration) StreamIdleTimer {
+				StreamIdleTimerFactory: func(d time.Duration) streamidle.Timer {
 					timer := &replayTestTimer{deadline: d, tick: make(chan time.Time, 1), reset: make(chan struct{}, 1)}
 					timers <- timer
 					return timer

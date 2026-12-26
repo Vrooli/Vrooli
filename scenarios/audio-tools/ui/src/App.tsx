@@ -7,7 +7,11 @@ import { AppShell } from "./components/AppShell";
 import { PreferencesProvider } from "./hooks/usePreferences";
 import { useTranslation } from "./i18n";
 import { strings } from "./consts/strings";
-import { OverviewPage } from "./features/overview/OverviewPage";
+import { StudioShell } from "./features/studio/StudioShell";
+import { StudioHome } from "./features/studio/StudioHome";
+import { StudioSetup } from "./features/studio/StudioSetup";
+import { StudioJobPage } from "./features/studio/StudioJobPage";
+import { StudioDocumentPage } from "./features/studio/StudioDocumentPage";
 
 const DiagnosticsPage = lazy(() => import("./features/diagnostics/DiagnosticsPage").then((m) => ({ default: m.DiagnosticsPage })));
 const DeviceCapturePage = lazy(() => import("./features/device-capture/DeviceCapturePage").then((m) => ({ default: m.DeviceCapturePage })));
@@ -38,11 +42,18 @@ export default function App() {
   return (
     <ToastManagerProvider>
       <PreferencesProvider>
-        <BrowserRouter basename={basename}>
+        <BrowserRouter basename={basename} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
           <Suspense fallback={<RouteFallback />}>
             <Routes>
+              {/* First-principles redesign: one place for every audio job. */}
+              <Route path="setup" element={<StudioSetup />} />
+              <Route element={<StudioShell />}>
+                <Route index element={<StudioHome />} />
+                <Route path="studio/document/:id" element={<StudioDocumentPage />} />
+                <Route path="studio/:job" element={<StudioJobPage />} />
+              </Route>
+              {/* Advanced operational workspace retained behind More. */}
               <Route element={<AppShell />}>
-                <Route index element={<OverviewPage />} />
                 <Route path="diagnostics" element={<AudioIntegrationRoute><DiagnosticsPage /></AudioIntegrationRoute>} />
                 <Route path="device-capture" element={<AudioIntegrationRoute><DeviceCapturePage /></AudioIntegrationRoute>} />
                 <Route path="dictation-studio" element={<AudioIntegrationRoute><DictationStudioPage /></AudioIntegrationRoute>} />

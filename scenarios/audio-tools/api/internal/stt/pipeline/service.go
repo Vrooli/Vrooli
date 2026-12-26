@@ -7,7 +7,7 @@ import (
 	"audio-tools/internal/audioformat"
 	"audio-tools/internal/capabilities"
 	"audio-tools/internal/logx"
-	"audio-tools/internal/sttbackend"
+	"audio-tools/internal/stt/backend"
 	"github.com/vrooli/vrooli/packages/capacity/activityedge"
 )
 

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from "vitest";
 import { cleanup, screen, waitFor } from "@testing-library/react";
+import { Outlet } from "react-router-dom";
 
-import { strings } from "./consts/strings";
 import { renderWithProviders } from "@vrooli/api-base/testing";
 
 // Mock the api-base proxy info so BrowserRouter has a deterministic basename
@@ -27,8 +27,23 @@ vi.mock("./services/usage", () => ({
 }));
 
 // Mock lazy-loaded page modules so tests don't need full page deps
-vi.mock("./features/overview/OverviewPage", () => ({
-  OverviewPage: () => <div data-testid="overview-page">Overview</div>,
+vi.mock("./features/studio/StudioHome", () => ({
+  StudioHome: () => <div data-testid="studio-home">Studio home</div>,
+}));
+vi.mock("./features/studio/StudioSetup", () => ({
+  StudioSetup: () => <div data-testid="studio-setup">Studio setup</div>,
+}));
+vi.mock("./features/studio/StudioJobPage", () => ({
+  StudioJobPage: () => <div data-testid="studio-job">Studio job</div>,
+}));
+vi.mock("./features/studio/StudioShell", () => ({
+  StudioShell: () => (
+    <div data-testid="audio-tools-app-shell">
+      <div data-testid="audio-tools-app-shell-brand">Pan</div>
+      <div data-testid="audio-tools-app-shell-sidebar" />
+      <Outlet />
+    </div>
+  ),
 }));
 vi.mock("./features/diagnostics/DiagnosticsPage", () => ({
   DiagnosticsPage: () => <div data-testid="diagnostics-page">Diagnostics</div>,
@@ -98,17 +113,17 @@ afterEach(() => {
 });
 
 describe("App", () => {
-  it("renders the overview page at root route (/)", async () => {
+  it("renders the studio home at root route (/)", async () => {
     renderApp();
     await waitFor(() => {
-      expect(screen.getByTestId("overview-page")).toBeInTheDocument();
+      expect(screen.getByTestId("studio-home")).toBeInTheDocument();
     });
   });
 
   it("renders the app title in the top bar", async () => {
     renderApp();
     await waitFor(() => {
-      expect(screen.getByTestId("audio-tools-app-shell-brand")).toHaveTextContent(strings.app.title);
+      expect(screen.getByTestId("audio-tools-app-shell-brand")).toHaveTextContent("Pan");
     });
   });
 
@@ -132,7 +147,7 @@ describe("App basename / proxy path", () => {
     // Default mock already returns null — just verify it renders
     renderApp();
     await waitFor(() => {
-      expect(screen.getByTestId("overview-page")).toBeInTheDocument();
+      expect(screen.getByTestId("studio-home")).toBeInTheDocument();
     });
   });
 
@@ -142,9 +157,11 @@ describe("App basename / proxy path", () => {
       primary: { path: "/app/" },
       basePath: "/app/",
     });
+    window.history.pushState({}, "", "/app/");
     renderApp();
     await waitFor(() => {
       expect(screen.getByTestId("feedback.toast.viewport")).toBeInTheDocument();
     });
+    window.history.pushState({}, "", "/");
   });
 });

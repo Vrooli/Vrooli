@@ -11,6 +11,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 
 	"audio-tools/cli/domains/internal/providerlabels"
 
@@ -31,6 +32,7 @@ func (h *handlers) transcribePrimitive() cliapp.PrimitiveHandler {
 			}
 			request := connect.NewRequest(&sttv1.TranscribeRequest{
 				Audio: data, Format: audioFormatFromFlag(ctx.Flag("format")), Language: ctx.Flag("language"),
+				InitialPrompt:           ctx.Flag("initial-prompt"),
 				SkipSpeakerVerification: ctx.BoolFlag("skip-speaker-verification"),
 				DiarizeSpeakers:         ctx.BoolFlag("diarize-speakers"),
 				DenoiseEnabled:          ctx.BoolFlag("denoise-enabled"),
@@ -94,7 +96,7 @@ func (h *handlers) transcribeStream(ctx cliapp.RunContext) error {
 		streamClient = h.client
 	}
 	stream := streamClient.TranscribeStream(streamCtx)
-	if err := startTranscribeStream(stream, ctx.Flag("language"), ctx.Flag("engine")); err != nil {
+	if err := startTranscribeStream(stream, ctx.Flag("language"), ctx.Flag("engine"), ctx.Flag("initial-prompt")); err != nil {
 		return err
 	}
 
@@ -103,7 +105,7 @@ func (h *handlers) transcribeStream(ctx cliapp.RunContext) error {
 	// returning.
 	sendErrCh := make(chan error, 1)
 	go func() {
-		sendErrCh <- sendTranscribeAudio(stream, data, chunkBytes)
+		sendErrCh <- sendTranscribeAudio(stream, data, chunkBytes, ctx.BoolFlag("realtime"))
 	}()
 
 	var lastErr error
@@ -142,7 +144,7 @@ func streamChunkBytes(raw string) (int, error) {
 	return value - value%streamSampleBytes, nil
 }
 
-func startTranscribeStream(stream *connect.BidiStreamForClient[sttv1.TranscribeStreamRequest, sttv1.TranscribeStreamEvent], language, engineID string) error {
+func startTranscribeStream(stream *connect.BidiStreamForClient[sttv1.TranscribeStreamRequest, sttv1.TranscribeStreamEvent], language, engineID, initialPrompt string) error {
 	sessionID, err := streamSessionIdentity()
 	if err != nil {
 		return err
@@ -153,7 +155,8 @@ func startTranscribeStream(stream *connect.BidiStreamForClient[sttv1.TranscribeS
 	}
 	start := &sttv1.StreamStart{
 		Language: language, ProtocolVersion: 2, SessionId: sessionID, ResumeToken: resumeToken,
-		InputFormat: commonv1.AudioFormat_AUDIO_FORMAT_PCM_S16LE, InputSampleRateHz: streamSampleRate,
+		InitialPrompt: initialPrompt,
+		InputFormat:   commonv1.AudioFormat_AUDIO_FORMAT_PCM_S16LE, InputSampleRateHz: streamSampleRate,
 	}
 	if engineID = strings.TrimSpace(engineID); engineID != "" {
 		start.Config = &sttv1.StreamConfig{EngineId: engineID}
@@ -169,7 +172,7 @@ func startTranscribeStream(stream *connect.BidiStreamForClient[sttv1.TranscribeS
 	return nil
 }
 
-func sendTranscribeAudio(stream *connect.BidiStreamForClient[sttv1.TranscribeStreamRequest, sttv1.TranscribeStreamEvent], data []byte, chunkBytes int) error {
+func sendTranscribeAudio(stream *connect.BidiStreamForClient[sttv1.TranscribeStreamRequest, sttv1.TranscribeStreamEvent], data []byte, chunkBytes int, realtime bool) error {
 	var sequence uint64
 	for offset := 0; offset < len(data); offset += chunkBytes {
 		end := min(offset+chunkBytes, len(data))
@@ -182,6 +185,10 @@ func sendTranscribeAudio(stream *connect.BidiStreamForClient[sttv1.TranscribeStr
 		}
 		if err := stream.Send(request); err != nil {
 			return closeTranscribeRequest(stream, fmt.Errorf("transcribe-stream send audio chunk %d: %w", sequence, err))
+		}
+		if realtime && end < len(data) {
+			// 16 kHz mono PCM16 is 32000 bytes per second of audio.
+			time.Sleep(time.Duration(float64(end-offset) / float64(streamSampleRate*streamSampleBytes) * float64(time.Second)))
 		}
 		sequence++
 	}

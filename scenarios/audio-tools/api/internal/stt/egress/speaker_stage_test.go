@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"audio-tools/internal/stt/egress"
-	"audio-tools/internal/stt/egress/mocks"
+	"audio-tools/testsupport/stt/egress/mocks"
 )
 
 func TestSpeakerStage_AllowEmitsRejectBlocks(t *testing.T) {

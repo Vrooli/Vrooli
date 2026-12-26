@@ -1,5 +1,5 @@
 {
-  "$schema": "../../../../scripts/scenarios/schemas/endpoints.schema.json",
+  "$schema": "../../test-genie/schemas/endpoints.schema.json",
   "version": "1.0.0",
   "endpoints": [
     {
@@ -311,6 +311,58 @@
       "summary": "Describe the bundled diagnostics fixtures",
       "description": "",
       "category": "diagnostics"
+    },
+    {
+      "id": "duplex.readiness",
+      "path": "/api/v1/duplex/readiness",
+      "method": "GET",
+      "summary": "Describe mounted local and hosted full-duplex conversation routes and latency budgets",
+      "description": "",
+      "category": "conversation",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Browser Conversation readiness reads these JSON fields directly.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "duplex.sessions",
+      "path": "/api/v1/duplex/sessions",
+      "method": "GET",
+      "summary": "Full-duplex conversation WebSocket: open/resume a session, stream PCM16 audio, receive session events",
+      "description": "",
+      "category": "conversation",
+      "rest_exception": {
+        "reason": "stream_upgrade",
+        "note": "Bidirectional audio and session events use the WebSocket upgrade after the first JSON open message.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
     },
     {
       "id": "hosted.get_options",
@@ -830,198 +882,40 @@
       "category": "usage"
     },
     {
-      "id": "corpus.create_clip",
-      "path": "/vrooli.audio_tools.v1.corpus.CorpusService/CreateClip",
-      "method": "POST",
-      "summary": "",
-      "description": "",
-      "category": "corpus"
-    },
-    {
-      "id": "corpus.list_clips",
-      "path": "/vrooli.audio_tools.v1.corpus.CorpusService/ListClips",
-      "method": "POST",
-      "summary": "",
-      "description": "",
-      "category": "corpus"
-    },
-    {
-      "id": "corpus.get_clip",
-      "path": "/vrooli.audio_tools.v1.corpus.CorpusService/GetClip",
-      "method": "POST",
-      "summary": "",
-      "description": "",
-      "category": "corpus"
-    },
-    {
-      "id": "corpus.get_clip_audio",
-      "path": "/vrooli.audio_tools.v1.corpus.CorpusService/GetClipAudio",
-      "method": "POST",
-      "summary": "",
-      "description": "",
-      "category": "corpus"
-    },
-    {
-      "id": "corpus.delete_clip",
-      "path": "/vrooli.audio_tools.v1.corpus.CorpusService/DeleteClip",
-      "method": "POST",
-      "summary": "",
-      "description": "",
-      "category": "corpus"
-    },
-    {
-      "id": "corpus.review_reference",
-      "path": "/vrooli.audio_tools.v1.corpus.CorpusService/ReviewReference",
-      "method": "POST",
-      "summary": "",
-      "description": "",
-      "category": "corpus"
-    },
-    {
-      "id": "corpus.review_reference_group",
-      "path": "/vrooli.audio_tools.v1.corpus.CorpusService/ReviewReferenceGroup",
-      "method": "POST",
-      "summary": "",
-      "description": "",
-      "category": "corpus"
-    },
-    {
-      "id": "corpus.backfill_source_lineage",
-      "path": "/vrooli.audio_tools.v1.corpus.CorpusService/BackfillSourceLineage",
-      "method": "POST",
-      "summary": "",
-      "description": "",
-      "category": "corpus"
-    },
-    {
-      "id": "experiment.start",
-      "path": "/vrooli.audio_tools.v1.experiment.ExperimentService/StartExperiment",
-      "method": "POST",
-      "summary": "",
-      "description": "",
-      "category": "experiment"
-    },
-    {
-      "id": "experiment.get",
-      "path": "/vrooli.audio_tools.v1.experiment.ExperimentService/GetExperiment",
-      "method": "POST",
-      "summary": "",
-      "description": "",
-      "category": "experiment"
-    },
-    {
-      "id": "experiment.wait",
-      "path": "/vrooli.audio_tools.v1.experiment.ExperimentService/WaitExperiment",
-      "method": "POST",
-      "summary": "",
-      "description": "",
-      "category": "experiment"
-    },
-    {
-      "id": "experiment.list",
-      "path": "/vrooli.audio_tools.v1.experiment.ExperimentService/ListExperiments",
-      "method": "POST",
-      "summary": "",
-      "description": "",
-      "category": "experiment"
-    },
-    {
-      "id": "experiment.cancel",
-      "path": "/vrooli.audio_tools.v1.experiment.ExperimentService/CancelExperiment",
-      "method": "POST",
-      "summary": "",
-      "description": "",
-      "category": "experiment"
-    },
-    {
-      "id": "experiment.delete",
-      "path": "/vrooli.audio_tools.v1.experiment.ExperimentService/DeleteExperiment",
-      "method": "POST",
-      "summary": "",
-      "description": "",
-      "category": "experiment"
-    },
-    {
-      "id": "experiment.stream",
-      "path": "/vrooli.audio_tools.v1.experiment.ExperimentService/StreamExperimentEvents",
-      "method": "POST",
-      "summary": "",
-      "description": "",
-      "category": "experiment"
-    },
-    {
-      "id": "experiment.report",
-      "path": "/vrooli.audio_tools.v1.experiment.ExperimentService/GetExperimentReport",
-      "method": "POST",
-      "summary": "",
-      "description": "",
-      "category": "experiment"
-    },
-    {
-      "id": "experiment.compare",
-      "path": "/vrooli.audio_tools.v1.experiment.ExperimentService/CompareExperiments",
-      "method": "POST",
-      "summary": "",
-      "description": "",
-      "category": "experiment"
-    },
-    {
-      "id": "experiment.evidence.record",
-      "path": "/vrooli.audio_tools.v1.experiment.ExperimentService/RecordQualificationEvidence",
-      "method": "POST",
-      "summary": "",
-      "description": "",
-      "category": "experiment"
-    },
-    {
-      "id": "experiment.evidence.list",
-      "path": "/vrooli.audio_tools.v1.experiment.ExperimentService/ListQualificationEvidence",
-      "method": "POST",
-      "summary": "",
-      "description": "",
-      "category": "experiment"
-    },
-    {
-      "id": "validation.soak",
-      "path": "/api/v1/validation/soak",
-      "method": "POST",
-      "summary": "Drive Dictation Studio through the real browser capture and ledger path",
-      "description": "Leased test-only endpoint. Returns one conformance.Run document and never stores audio or transcript payloads.",
-      "category": "validation",
+      "id": "voiceclone.readiness",
+      "path": "/v1/voiceclone/readiness",
+      "method": "GET",
+      "summary": "Report clone/extract readiness, consent authority state and small-sample guard",
+      "description": "Explicit local cloning route status; reports whether the local engine, consent authority and extraction enhancer are ready without loading model weights.",
+      "category": "voiceclone",
       "rest_exception": {
         "reason": "ops_probe",
-        "note": "Out-of-band qualification coordination endpoint; the request and response are owned JSON transport for the existing conformance.Run schema.",
-        "proto_payloads": {
-          "request": {
-            "transport": "json",
-            "conformance": "none"
-          },
-          "response": {
-            "transport": "json",
-            "conformance": "none"
-          },
-          "error": {
-            "transport": "json",
-            "conformance": "none"
-          }
-        }
+        "note": "Local operator readiness probe for the explicit clone/extract route; consumed by curl and the UI without a Connect client."
       }
     },
     {
-      "id": "validation.soak.validate_scenario",
-      "path": "/vrooli.scenario_validation.v1.ScenarioValidationService/ValidateScenario",
+      "id": "voiceclone.synthesize",
+      "path": "/v1/voiceclone/synthesize",
       "method": "POST",
-      "summary": "Run the accelerated long-form dictation qualification",
-      "description": "",
-      "category": "validation"
+      "summary": "Clone a consented voice across a script (multipart source+consent+text; returns WAV)",
+      "description": "Requires a signed consent record bound to the exact source WAV digest; fails closed on missing, mismatched, expired or revoked consent and on samples outside the small-sample guard.",
+      "category": "voiceclone",
+      "rest_exception": {
+        "reason": "multipart_upload",
+        "note": "Carries the consent-bound source WAV plus signed consent JSON as one multipart upload; returns WAV with consent/route headers and never caches audio."
+      }
     },
     {
-      "id": "validation.soak.describe_provider",
-      "path": "/vrooli.scenario_validation.v1.ScenarioValidationService/DescribeProvider",
+      "id": "voiceclone.extract",
+      "path": "/v1/voiceclone/extract",
       "method": "POST",
-      "summary": "Describe the long-form dictation qualification provider",
-      "description": "",
-      "category": "validation"
+      "summary": "Enhance noisy, far-field, whispered or mumbled audio and keep the target intelligible",
+      "description": "Noise-floor-aware Wiener denoise and bounded long-term speech-spectrum EQ; optional target clip reports clone-sensor match before and after.",
+      "category": "voiceclone",
+      "rest_exception": {
+        "reason": "multipart_upload",
+        "note": "Carries the input WAV (and optional target WAV) as multipart; returns enhanced WAV with signal-processing telemetry headers."
+      }
     }
   ]
 }

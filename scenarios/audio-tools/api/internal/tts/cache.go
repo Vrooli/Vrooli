@@ -30,12 +30,16 @@ func cacheKeyHash(k CacheKey) string {
 		format = DefaultResponseFormat
 	}
 	speed := strconv.FormatFloat(k.Speed, 'g', -1, 64)
+	direction := ""
+	if k.Emotion != "" || k.Energy != "" {
+		direction = "|" + k.Emotion + "|" + k.Energy
+	}
 	if k.ProductEvent {
-		key := fmt.Sprintf("%q|%q|%q|%s|%q|%q|%d", k.EventID, k.Backend, k.Voice, speed, format, k.Version, k.ChunkIndex)
+		key := fmt.Sprintf("%q|%q|%q|%s|%q|%q|%d%s", k.EventID, k.Backend, k.Voice, speed, format, k.Version, k.ChunkIndex, direction)
 		sum := sha256.Sum256([]byte(key))
 		return fmt.Sprintf("product-%x", sum[:16])
 	}
-	raw := fmt.Sprintf("%s|%s|%s|%s|%s|%s|%d", k.EventID, k.Backend, k.Voice, speed, format, k.Version, k.ChunkIndex)
+	raw := fmt.Sprintf("%s|%s|%s|%s|%s|%s|%d%s", k.EventID, k.Backend, k.Voice, speed, format, k.Version, k.ChunkIndex, direction)
 	sum := sha256.Sum256([]byte(raw))
 	return fmt.Sprintf("%x", sum[:16])
 }

@@ -6,7 +6,7 @@ import (
 
 	"audio-tools/internal/modulekit"
 	"audio-tools/internal/server"
-	"audio-tools/internal/testutil/mocks"
+	"audio-tools/testsupport/testutil/mocks"
 
 	httpx "github.com/vrooli/api-core/servertest"
 

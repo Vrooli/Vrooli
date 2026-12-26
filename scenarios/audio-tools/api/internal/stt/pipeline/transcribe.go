@@ -208,7 +208,12 @@ func transcribeBytes(
 		targetURL += "&language=" + url.QueryEscape(code)
 	}
 	if initialPrompt != "" {
-		targetURL += "&initial_prompt=" + url.QueryEscape(initialPrompt)
+		encodedPrompt := url.QueryEscape(initialPrompt)
+		// initial_prompt is the faster-whisper/OpenAI-compatible name; native
+		// whisper.cpp /inference consumes the multipart field "prompt" only.
+		// The host activity-edge adapter promotes query controls to native
+		// multipart fields, so send both names to reach either backend.
+		targetURL += "&initial_prompt=" + encodedPrompt + "&prompt=" + encodedPrompt
 	}
 	if vadFilter {
 		// faster-whisper's built-in VAD filter (the resource runs
@@ -316,10 +321,11 @@ func transcribeBytes(
 	// Completion trace: latency, status, transcript size, and an explicit
 	// empty flag. An empty/whitespace transcript on a 200 OK is the exact
 	// silent-loss failure mode this logging exists to make visible.
+	normalizedText := NormalizeTranscriptText(result.Text)
 	latencyMS := time.Since(httpStart).Milliseconds()
-	empty := strings.TrimSpace(result.Text) == ""
+	empty := normalizedText == ""
 	packageLogger.Printf("event=whisper_response status=%d latency_ms=%d chars=%d empty=%t",
-		resp.StatusCode, latencyMS, len([]rune(result.Text)), empty)
+		resp.StatusCode, latencyMS, len([]rune(normalizedText)), empty)
 
 	// Native Whisper serializes the decoded 16 kHz sample count divided by
 	// the sample rate as float32. Recover sample precision for short inputs.
@@ -331,7 +337,7 @@ func transcribeBytes(
 		}
 	}
 	out := TranscriptionResult{
-		Text:                   result.Text,
+		Text:                   normalizedText,
 		ManagedWhisper:         identity,
 		DecodedDurationSeconds: decodedSamples / audioformat.CanonicalSampleRate,
 	}
@@ -477,6 +483,16 @@ func distinctTokenCount(words []string) int {
 		seen[word] = struct{}{}
 	}
 	return len(seen)
+}
+
+// NormalizeTranscriptText flattens provider transcript formatting to one
+// continuous line. Whisper's verbose_json text joins segments with newlines
+// and each segment commonly starts with a leading space (for example
+// "first\n second\n"), which is provider formatting rather than dictation
+// content. Collapsing every whitespace run also makes segment joins stable
+// across providers and strategies.
+func NormalizeTranscriptText(text string) string {
+	return strings.Join(strings.Fields(text), " ")
 }
 
 // LastNWords returns the last n whitespace-delimited words of s.

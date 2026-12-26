@@ -7,11 +7,11 @@ import (
 	"fmt"
 	"maps"
 
-	"audio-tools/internal/ai/sttchain"
+	"audio-tools/internal/stt/chain"
 	"audio-tools/internal/ai/summarizechain"
 	"audio-tools/internal/ai/ttschain"
-	"audio-tools/internal/providercatalog"
 	"audio-tools/internal/tts"
+	"audio-tools/internal/catalog"
 )
 
 type Registries struct {
@@ -25,7 +25,7 @@ type Registries struct {
 // provider-specific branch here.
 type protocolFactories struct {
 	stt       map[string]func(string) sttchain.BYOKAdapter
-	tts       map[string]func(providercatalog.Provider) ttschain.BYOKAdapter
+	tts       map[string]func(catalog.Provider) ttschain.BYOKAdapter
 	summarize map[string]func(string) summarizechain.BYOKAdapter
 }
 
@@ -36,19 +36,19 @@ func defaultProtocolFactories() protocolFactories {
 			"stt.openai-whisper-v1":    func(id string) sttchain.BYOKAdapter { a := NewOpenAIWhisperSTT(); a.ProviderID = id; return a },
 			"stt.deepgram-v1":          func(id string) sttchain.BYOKAdapter { a := NewDeepgramSTT(); a.ProviderID = id; return a },
 		},
-		tts: map[string]func(providercatalog.Provider) ttschain.BYOKAdapter{
-			"tts.openai-realtime-v1": func(p providercatalog.Provider) ttschain.BYOKAdapter {
+		tts: map[string]func(catalog.Provider) ttschain.BYOKAdapter{
+			"tts.openai-realtime-v1": func(p catalog.Provider) ttschain.BYOKAdapter {
 				a := NewOpenAIRealtimeTTS()
 				a.ProviderID = p.ID
 				a.voices = tts.AdapterVoiceMap(maps.Clone(p.VoiceAliases))
 				return a
 			},
-			"tts.openai-speech-v1": func(p providercatalog.Provider) ttschain.BYOKAdapter {
+			"tts.openai-speech-v1": func(p catalog.Provider) ttschain.BYOKAdapter {
 				a := NewOpenAITTS()
 				a.ProviderID = p.ID
 				return a
 			},
-			"tts.elevenlabs-v1": func(p providercatalog.Provider) ttschain.BYOKAdapter {
+			"tts.elevenlabs-v1": func(p catalog.Provider) ttschain.BYOKAdapter {
 				a := NewElevenLabsTTS()
 				a.ProviderID = p.ID
 				return a
@@ -64,7 +64,7 @@ func defaultProtocolFactories() protocolFactories {
 // validated provider catalog. The catalog chooses protocol factories; factory
 // outputs stamp their canonical catalog provider ID in result identity.
 func NewRegistries() Registries {
-	r, err := NewRegistriesForProviders(providercatalog.Default().Active())
+	r, err := NewRegistriesForProviders(catalog.DefaultProviders().Active())
 	if err != nil {
 		panic(err)
 	}
@@ -73,14 +73,14 @@ func NewRegistries() Registries {
 
 // NewRegistriesForProviders is exported to support catalog conformance tests
 // and alternate validated catalog snapshots.
-func NewRegistriesForProviders(providers []providercatalog.Provider) (Registries, error) {
+func NewRegistriesForProviders(providers []catalog.Provider) (Registries, error) {
 	return buildRegistries(providers, defaultProtocolFactories())
 }
 
-func buildRegistries(providers []providercatalog.Provider, factories protocolFactories) (Registries, error) {
+func buildRegistries(providers []catalog.Provider, factories protocolFactories) (Registries, error) {
 	r := Registries{STT: map[string]sttchain.BYOKAdapter{}, TTS: map[string]ttschain.BYOKAdapter{}, Summarize: map[string]summarizechain.BYOKAdapter{}}
 	for _, p := range providers {
-		if p.Status != providercatalog.StatusActive || p.Tier != providercatalog.TierBYOK {
+		if p.Status != catalog.StatusActive || p.Tier != catalog.TierBYOK {
 			continue
 		}
 		if p.BYOKAdapterID == "" {
@@ -88,19 +88,19 @@ func buildRegistries(providers []providercatalog.Provider, factories protocolFac
 		}
 		for _, capability := range p.Capabilities {
 			switch capability {
-			case providercatalog.CapabilitySTT:
+			case catalog.CapabilitySTT:
 				factory := factories.stt[p.BYOKAdapterID]
 				if factory == nil {
 					return Registries{}, fmt.Errorf("provider %q declares unsupported STT BYOK adapter %q", p.ID, p.BYOKAdapterID)
 				}
 				r.STT[p.ID] = factory(p.ID)
-			case providercatalog.CapabilityTTS:
+			case catalog.CapabilityTTS:
 				factory := factories.tts[p.BYOKAdapterID]
 				if factory == nil {
 					return Registries{}, fmt.Errorf("provider %q declares unsupported TTS BYOK adapter %q", p.ID, p.BYOKAdapterID)
 				}
 				r.TTS[p.ID] = factory(p)
-			case providercatalog.CapabilitySummarize:
+			case catalog.CapabilitySummarize:
 				factory := factories.summarize[p.BYOKAdapterID]
 				if factory == nil {
 					return Registries{}, fmt.Errorf("provider %q declares unsupported summarize BYOK adapter %q", p.ID, p.BYOKAdapterID)

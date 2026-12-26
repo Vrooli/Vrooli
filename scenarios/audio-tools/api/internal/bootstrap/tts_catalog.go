@@ -5,14 +5,13 @@ import (
 	"sort"
 
 	"audio-tools/internal/capabilities"
-	"audio-tools/internal/modelcatalog"
-	"audio-tools/internal/providercatalog"
+	"audio-tools/internal/catalog"
 )
 
-func declaredAutoTTSProviders() []providercatalog.Provider {
-	providers := make([]providercatalog.Provider, 0)
-	for _, provider := range providercatalog.All() {
-		if autoTTSProviderEligible(provider, modelcatalog.Default()) {
+func declaredAutoTTSProviders() []catalog.Provider {
+	providers := make([]catalog.Provider, 0)
+	for _, provider := range catalog.All() {
+		if autoTTSProviderEligible(provider, catalog.DefaultModels()) {
 			providers = append(providers, provider)
 		}
 	}
@@ -20,54 +19,45 @@ func declaredAutoTTSProviders() []providercatalog.Provider {
 	return providers
 }
 
-func sortAutoTTSProviders(providers []providercatalog.Provider) {
+func sortAutoTTSProviders(providers []catalog.Provider) {
 	sort.SliceStable(providers, func(i, j int) bool {
 		return providers[i].TTSRuntime.AutoPriority < providers[j].TTSRuntime.AutoPriority
 	})
 }
 
 // autoTTSProviderEligible keeps declaration priority subordinate to the
-// provider/model registries. Conditional auto is a narrow fallback policy for
-// explicitly opted-in planned providers; it allows trying a candidate only
-// when the runtime is available and never changes model promotion status.
-func autoTTSProviderEligible(provider providercatalog.Provider, models *modelcatalog.Catalog) bool {
+// provider/model registries. Automatic routing admits only active providers
+// with an eligible default model; unmeasured candidates and experimental
+// routes stay explicit opt-in choices.
+func autoTTSProviderEligible(provider catalog.Provider, models *catalog.ModelCatalog) bool {
 	runtime := provider.TTSRuntime
-	if runtime == nil || runtime.AutoPriority <= 0 || models == nil || provider.Tier != providercatalog.TierLocal || provider.Kind != providercatalog.KindLocalResource {
+	if runtime == nil || runtime.AutoPriority <= 0 || models == nil || provider.Tier != catalog.TierLocal || provider.Kind != catalog.KindLocalResource {
 		return false
 	}
 	for _, model := range models.ByProvider(provider.ID) {
-		if model.Capability != modelcatalog.CapabilityTTS || !model.HasRole(runtime.ModelRole) {
+		if model.Capability != catalog.CapabilityTTS || !model.HasRole(runtime.ModelRole) {
 			continue
 		}
-		if model.Commercial != modelcatalog.CommercialYes {
+		if model.Commercial != catalog.CommercialYes {
 			continue
 		}
-		if runtime.ConditionalAuto {
-			// This opt-in is deliberately narrower than promotion: only a
-			// planned provider and a candidate fast/edge model may use it.
-			if provider.Status == providercatalog.StatusPlanned && runtime.ModelRole != "default" && model.Readiness == modelcatalog.ReadinessCandidate {
-				return true
-			}
-		}
-		// Ordinary auto routing remains behind active-provider/default-model
-		// promotion and qualification gates.
-		if provider.Status == providercatalog.StatusActive && runtime.ModelRole == "default" && model.DefaultEligible() {
+		if provider.Status == catalog.StatusActive && runtime.ModelRole == "default" && model.DefaultEligible() {
 			return true
 		}
 	}
 	return false
 }
 
-func declaredTTSProviderForBackend(backendID string) (providercatalog.Provider, error) {
-	for _, provider := range providercatalog.All() {
-		if provider.Tier == providercatalog.TierLocal && provider.TTSRuntime != nil && (provider.TTSRuntime.BackendID == backendID || (provider.TTSRuntime.SharedRuntime != nil && provider.TTSRuntime.SharedRuntime.BackendID == backendID)) {
+func declaredTTSProviderForBackend(backendID string) (catalog.Provider, error) {
+	for _, provider := range catalog.All() {
+		if provider.Tier == catalog.TierLocal && provider.TTSRuntime != nil && (provider.TTSRuntime.BackendID == backendID || (provider.TTSRuntime.SharedRuntime != nil && provider.TTSRuntime.SharedRuntime.BackendID == backendID)) {
 			return provider, nil
 		}
 	}
-	return providercatalog.Provider{}, fmt.Errorf("audio-tools/bootstrap: no local TTS provider declares backend %q", backendID)
+	return catalog.Provider{}, fmt.Errorf("audio-tools/bootstrap: no local TTS provider declares backend %q", backendID)
 }
 
-func declaredTTSBackendURL(provider providercatalog.Provider, backendID string, urls map[string]string) (string, error) {
+func declaredTTSBackendURL(provider catalog.Provider, backendID string, urls map[string]string) (string, error) {
 	if provider.TTSRuntime == nil {
 		return "", fmt.Errorf("audio-tools/bootstrap: provider %q has no TTS runtime declaration", provider.ID)
 	}
@@ -80,7 +70,7 @@ func declaredTTSBackendURL(provider providercatalog.Provider, backendID string, 
 
 // declaredTTSHealthURL keeps both readiness and request-liveness probes on the
 // runtime endpoint declared beside the provider's URL and backend identity.
-func declaredTTSHealthURL(provider providercatalog.Provider, backendID, baseURL string) (string, error) {
+func declaredTTSHealthURL(provider catalog.Provider, backendID, baseURL string) (string, error) {
 	if provider.TTSRuntime == nil {
 		return "", fmt.Errorf("audio-tools/bootstrap: provider %q has no TTS runtime declaration", provider.ID)
 	}
@@ -94,7 +84,7 @@ func declaredTTSHealthURL(provider providercatalog.Provider, backendID, baseURL 
 	return baseURL + runtime.HealthPath, nil
 }
 
-func declaredTTSCacheBackend(provider providercatalog.Provider, backendID string) string {
+func declaredTTSCacheBackend(provider catalog.Provider, backendID string) string {
 	runtime := provider.TTSRuntime
 	if runtime != nil && runtime.SharedRuntime != nil && runtime.SharedRuntime.BackendID == backendID {
 		return runtime.SharedRuntime.CachePrefix + runtime.CacheBackend
@@ -105,7 +95,7 @@ func declaredTTSCacheBackend(provider providercatalog.Provider, backendID string
 	return runtime.CacheBackend
 }
 
-func declaredTTSSpeedMode(provider providercatalog.Provider, backendID string) string {
+func declaredTTSSpeedMode(provider catalog.Provider, backendID string) string {
 	runtime := provider.TTSRuntime
 	if runtime == nil {
 		return ""
@@ -118,7 +108,7 @@ func declaredTTSSpeedMode(provider providercatalog.Provider, backendID string) s
 
 // declaredTTSURL uses a closed mapping from catalog URL fields to Env values.
 // Catalog data cannot name arbitrary environment variables or trigger reflection.
-func declaredTTSURL(provider providercatalog.Provider, urls map[string]string) (string, error) {
+func declaredTTSURL(provider catalog.Provider, urls map[string]string) (string, error) {
 	if provider.TTSRuntime == nil {
 		return "", fmt.Errorf("audio-tools/bootstrap: provider %q has no TTS runtime declaration", provider.ID)
 	}
@@ -138,7 +128,7 @@ func declaredTTSURLField(providerID, field string, urls map[string]string) (stri
 	}
 }
 
-func resolveTTSBackend(requested string, providers []providercatalog.Provider) (string, error) {
+func resolveTTSBackend(requested string, providers []catalog.Provider) (string, error) {
 	if requested != "auto" {
 		return requested, nil
 	}

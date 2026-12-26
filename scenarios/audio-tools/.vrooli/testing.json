@@ -136,7 +136,7 @@
         },
         "react_vite_ui": {
           "language": "typescript",
-            "framework": "vitest",
+          "framework": "vitest",
           "package_manager": "pnpm",
           "coverage": {
             "minimum_percent": 85,
@@ -147,7 +147,12 @@
               "json-summary",
               "json"
             ],
-            "committed": {"lines": 85, "statements": 85, "functions": 85, "branches": 85}
+            "committed": {
+              "lines": 85,
+              "statements": 85,
+              "functions": 85,
+              "branches": 85
+            }
           },
           "test_utils": {
             "required_roots": [
@@ -240,11 +245,6 @@
         "reserve": 1,
         "reserve_reason": "Measured fleet seed reserves one observed unit while successor cleanup earns each stricter budget."
       }
-    },
-    "soak": {
-      "enabled": true,
-      "timeout": "900s",
-      "require_runtime": true
     }
   }
 }

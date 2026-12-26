@@ -5,9 +5,9 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"audio-tools/internal/ai/sttchain"
+	"audio-tools/internal/stt/chain"
 	"audio-tools/internal/audioformat"
-	"audio-tools/internal/sttengine"
+	"audio-tools/internal/catalog"
 )
 
 // TestRequiresPCM_ManifestDriven proves the PCM-normalization decision is
@@ -16,7 +16,7 @@ import (
 // PCM before the Passthrough strategy forwards them, while VAD/Overlap always
 // need PCM and BufferedFallback never does.
 func TestRequiresPCM_ManifestDriven(t *testing.T) {
-	reg := sttengine.Default() // whisper-local + kyutai
+	reg := catalog.DefaultEngines() // whisper-local + kyutai
 	s := &Segmenter{deps: Deps{Registry: reg}}
 
 	// VAD/Overlap always require client-side PCM regardless of engine.
@@ -42,7 +42,7 @@ func TestRequiresPCM_NoRegistry(t *testing.T) {
 }
 
 func TestCanonicalPassthroughSkipsRedundantNormalization(t *testing.T) {
-	reg := sttengine.Default()
+	reg := catalog.DefaultEngines()
 	s := &Segmenter{deps: Deps{Registry: reg}}
 	require.True(t, audioformat.CodecFromString("pcm_s16le").IsCanonicalPCM())
 	require.True(t, s.requiresPCM(sttchain.StrategyPassthrough, "kyutai"))
@@ -53,7 +53,7 @@ func TestCanonicalPassthroughSkipsRedundantNormalization(t *testing.T) {
 }
 
 func TestCanonicalPCMStrategiesSkipDecoder(t *testing.T) {
-	reg := sttengine.Default()
+	reg := catalog.DefaultEngines()
 	s := &Segmenter{deps: Deps{Registry: reg}}
 	for _, kind := range []sttchain.StrategyKind{sttchain.StrategyVADSegment, sttchain.StrategyOverlapAgree} {
 		require.Falsef(t, shouldNormalizeInput(kind, "pcm_s16le", s, "whisper-local"), "kind=%s", kind)

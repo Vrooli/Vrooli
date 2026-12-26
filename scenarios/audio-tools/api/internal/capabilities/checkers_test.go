@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"audio-tools/internal/byokstore"
-	"audio-tools/internal/providercatalog"
+	"audio-tools/internal/catalog"
 )
 
 func TestBYOKCredentialCheckerProbesConfiguredEndpointWithoutExposingSecret(t *testing.T) {
@@ -171,7 +171,7 @@ func TestBYOKProbeFactsMatchLegacyTuples(t *testing.T) {
 		"elevenlabs":     {"https://api.elevenlabs.io/v1/user", "xi-api-key", ""},
 	}
 	for providerID, want := range cases {
-		probe, ok := providercatalog.ProbeFor(providerID)
+		probe, ok := catalog.ProbeFor(providerID)
 		if !ok {
 			t.Fatalf("%s must declare a probe", providerID)
 		}
@@ -179,7 +179,7 @@ func TestBYOKProbeFactsMatchLegacyTuples(t *testing.T) {
 			t.Errorf("%s probe = %v; want %v", providerID, got, want)
 		}
 	}
-	if _, ok := providercatalog.ProbeFor("unknown"); ok {
+	if _, ok := catalog.ProbeFor("unknown"); ok {
 		t.Fatal("unknown provider must not resolve a probe")
 	}
 }
@@ -194,7 +194,7 @@ func TestProbeBYOKEndpointBoundsRequests(t *testing.T) {
 			remaining = time.Until(deadline)
 			return &http.Response{StatusCode: http.StatusNoContent, Body: io.NopCloser(strings.NewReader(""))}, nil
 		})}
-		probe := providercatalog.Probe{URL: "https://provider.test/v1/models", Header: "Authorization", ValuePrefix: "Bearer "}
+		probe := catalog.Probe{URL: "https://provider.test/v1/models", Header: "Authorization", ValuePrefix: "Bearer "}
 		if err := probeBYOK(context.Background(), probe, "secret", doer); err != nil {
 			t.Fatalf("probe: %v", err)
 		}
@@ -220,7 +220,7 @@ func TestProbeBYOKEndpointBoundsRequests(t *testing.T) {
 		parent, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 		defer cancel()
 		start := time.Now()
-		err := probeBYOK(parent, providercatalog.Probe{URL: slow.URL, Header: "Authorization"}, "secret", slow.Client())
+		err := probeBYOK(parent, catalog.Probe{URL: slow.URL, Header: "Authorization"}, "secret", slow.Client())
 		elapsed := time.Since(start)
 		if err == nil {
 			t.Fatal("hung provider probe unexpectedly succeeded")

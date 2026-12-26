@@ -15,7 +15,7 @@ import (
 	"sync"
 	"time"
 
-	"audio-tools/internal/ai/sttchain"
+	"audio-tools/internal/stt/chain"
 	"audio-tools/internal/ai/summarizechain"
 	"audio-tools/internal/ai/ttschain"
 	intaudio "audio-tools/internal/audio"
@@ -23,13 +23,13 @@ import (
 	"audio-tools/internal/store"
 	sttpkg "audio-tools/internal/stt"
 	"audio-tools/internal/stt/quality"
-	"audio-tools/internal/sttengine"
 	intsumm "audio-tools/internal/summarize"
 	"audio-tools/internal/usagereport"
 
 	"github.com/vrooli/api-core/schedule"
 
 	"github.com/google/uuid"
+	"audio-tools/internal/catalog"
 )
 
 // Capability identifies one suite step. Values are stable wire strings
@@ -127,7 +127,7 @@ type Deps struct {
 	// STTConfig supplies the active stream/STT quality levers for the STT
 	// readiness probe. nil falls back to documented defaults.
 	STTConfig func(context.Context) (sttpkg.StreamConfig, error)
-	Registry  *sttengine.Registry
+	Registry  *catalog.EngineRegistry
 	// QualityFixtures, when non-empty, enable the STT quality-smoke layer:
 	// each fixture is transcribed through the STT chain and the shared egress
 	// policy, then graded (no-speech safety + clean-speech WER). Empty

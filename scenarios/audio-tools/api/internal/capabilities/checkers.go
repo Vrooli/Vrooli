@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"audio-tools/internal/byokstore"
+	"audio-tools/internal/catalog"
 	"audio-tools/internal/httpc"
-	"audio-tools/internal/providercatalog"
 )
 
 // ResourceChecker is the generic HTTP-probe Checker used for resources whose
@@ -83,7 +83,7 @@ const byokProbeTimeout = 5 * time.Second
 // caller's earlier deadline).
 func ProbeBYOKEndpoint(providerID string) func(context.Context, string) error {
 	return func(ctx context.Context, key string) error {
-		probe, ok := providercatalog.ProbeFor(providerID)
+		probe, ok := catalog.ProbeFor(providerID)
 		if !ok {
 			return fmt.Errorf("provider endpoint is not configured")
 		}
@@ -91,7 +91,7 @@ func ProbeBYOKEndpoint(providerID string) func(context.Context, string) error {
 	}
 }
 
-func probeBYOK(ctx context.Context, probe providercatalog.Probe, key string, doer httpc.Doer) error {
+func probeBYOK(ctx context.Context, probe catalog.Probe, key string, doer httpc.Doer) error {
 	if probe.URL == "" {
 		return fmt.Errorf("provider endpoint is not configured")
 	}

@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"audio-tools/internal/ai/sttchain"
+	"audio-tools/internal/stt/chain"
 )
 
 // forwardProviderEvents relays the provider stream and owns terminal Done

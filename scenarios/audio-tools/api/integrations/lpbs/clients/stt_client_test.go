@@ -9,7 +9,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"audio-tools/internal/ai/sttchain"
+	"audio-tools/internal/stt/chain"
 	"audio-tools/internal/byok/envelope"
 	"github.com/vrooli/api-core/lpbsbatch"
 )

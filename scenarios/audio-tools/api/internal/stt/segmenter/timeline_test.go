@@ -4,7 +4,7 @@ package segmenter
 import (
 	"testing"
 
-	"audio-tools/internal/ai/sttchain"
+	"audio-tools/internal/stt/chain"
 
 	"github.com/stretchr/testify/require"
 )

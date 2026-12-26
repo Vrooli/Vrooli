@@ -13,9 +13,9 @@ import (
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 
-	"audio-tools/internal/ai/sttchain"
-	"audio-tools/internal/sttengine"
+	"audio-tools/internal/stt/chain"
 
+	"audio-tools/internal/catalog"
 	sttv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/stt"
 )
 
@@ -35,7 +35,7 @@ func TestGetEngineSwitchImpact_ListsOtherConsumers(t *testing.T) {
 	t.Setenv("VROOLI_SCENARIOS_DIR", root)
 	t.Setenv("VROOLI_SCENARIO_DIR", filepath.Join(root, "audio-tools"))
 
-	c := newSTTClient(t, Deps{Registry: sttengine.Default()})
+	c := newSTTClient(t, Deps{Registry: catalog.DefaultEngines()})
 	resp, err := c.GetEngineSwitchImpact(context.Background(), connect.NewRequest(&sttv1.GetEngineSwitchImpactRequest{
 		FromEngineId: "whisper-local",
 	}))
@@ -57,7 +57,7 @@ func TestGetEngineSwitchImpact_SafeWhenNoOtherConsumer(t *testing.T) {
 	t.Setenv("VROOLI_SCENARIOS_DIR", root)
 	t.Setenv("VROOLI_SCENARIO_DIR", filepath.Join(root, "audio-tools"))
 
-	c := newSTTClient(t, Deps{Registry: sttengine.Default()})
+	c := newSTTClient(t, Deps{Registry: catalog.DefaultEngines()})
 	resp, err := c.GetEngineSwitchImpact(context.Background(), connect.NewRequest(&sttv1.GetEngineSwitchImpactRequest{
 		FromEngineId: "kyutai",
 	}))
@@ -69,7 +69,7 @@ func TestGetEngineSwitchImpact_SafeWhenNoOtherConsumer(t *testing.T) {
 }
 
 func TestGetEngineSwitchImpact_UnknownEngineIsSafe(t *testing.T) {
-	c := newSTTClient(t, Deps{Registry: sttengine.Default()})
+	c := newSTTClient(t, Deps{Registry: catalog.DefaultEngines()})
 	resp, err := c.GetEngineSwitchImpact(context.Background(), connect.NewRequest(&sttv1.GetEngineSwitchImpactRequest{
 		FromEngineId: "does-not-exist",
 	}))
@@ -81,7 +81,7 @@ func TestGetEngineSwitchImpact_UnknownEngineIsSafe(t *testing.T) {
 func TestGetEngineSwitchImpact_ScenariosDirUnknown(t *testing.T) {
 	t.Setenv("VROOLI_SCENARIOS_DIR", "")
 	t.Setenv("VROOLI_SCENARIO_DIR", "")
-	c := newSTTClient(t, Deps{Registry: sttengine.Default()})
+	c := newSTTClient(t, Deps{Registry: catalog.DefaultEngines()})
 	resp, err := c.GetEngineSwitchImpact(context.Background(), connect.NewRequest(&sttv1.GetEngineSwitchImpactRequest{
 		FromEngineId: "kyutai",
 	}))
@@ -94,7 +94,7 @@ func TestGetEngineSwitchImpact_ScenariosDirUnknown(t *testing.T) {
 }
 
 func TestListEngines_ProjectsManifestAndAvailability(t *testing.T) {
-	c := newSTTRuntimeClient(t, Deps{Registry: sttengine.Default()})
+	c := newSTTRuntimeClient(t, Deps{Registry: catalog.DefaultEngines()})
 	resp, err := c.ListEngines(context.Background(), connect.NewRequest(&sttv1.ListEnginesRequest{}))
 	require.NoError(t, err)
 	require.NotEmpty(t, resp.Msg.GetEngines())
@@ -139,7 +139,7 @@ func (p *inventoryProvider) TranscribeStreaming(context.Context, sttchain.Stream
 }
 
 func TestListEnginesUsesReadOnlyProviderLiveness(t *testing.T) {
-	registry := sttengine.Default()
+	registry := catalog.DefaultEngines()
 	providers := make(map[string]sttchain.Provider, len(registry.Engines()))
 	byID := make(map[string]*inventoryProvider, len(registry.Engines()))
 	for _, engine := range registry.Engines() {
@@ -152,7 +152,7 @@ func TestListEnginesUsesReadOnlyProviderLiveness(t *testing.T) {
 		LocalEngines: providers, EnableLocal: true,
 	})
 	var controlPlaneCalls int
-	resolver := sttengine.NewLiveResolver(func(context.Context, ...string) ([]byte, error) {
+	resolver := catalog.NewLiveResolver(func(context.Context, ...string) ([]byte, error) {
 		controlPlaneCalls++
 		return nil, errors.New("inventory must not shell out to the control plane")
 	}, time.Minute)
@@ -179,7 +179,7 @@ func TestListEnginesUsesReadOnlyProviderLiveness(t *testing.T) {
 }
 
 func TestListEnginesPinsIntentButRejectsAnUnavailableEngine(t *testing.T) {
-	registry := sttengine.Default()
+	registry := catalog.DefaultEngines()
 	sherpa := &inventoryProvider{id: "sherpa-streaming"}
 	whisper := &inventoryProvider{id: "whisper-local"}
 	whisper.serviceable.Store(true)

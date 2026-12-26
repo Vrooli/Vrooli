@@ -6,13 +6,13 @@ import (
 	"fmt"
 	"strings"
 
-	"audio-tools/internal/providercatalog"
 	"audio-tools/internal/store"
 	"audio-tools/internal/tts"
 
 	"connectrpc.com/connect"
 
 	settv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/settings"
+	"audio-tools/internal/catalog"
 )
 
 func (h *connectHandler) GetVoiceOverrides(ctx context.Context, _ *connect.Request[settv1.GetVoiceOverridesRequest]) (*connect.Response[settv1.GetVoiceOverridesResponse], error) {
@@ -41,7 +41,7 @@ func validateVoiceOverridePair(canonicalVoice, tierProvider string) error {
 	if !knownVoice {
 		return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("unknown canonical voice %q", canonicalVoice))
 	}
-	for _, provider := range providercatalog.ByCapability(providercatalog.CapabilityTTS) {
+	for _, provider := range catalog.ByCapability(catalog.CapabilityTTS) {
 		if provider.AdapterID == tierProvider {
 			return nil
 		}

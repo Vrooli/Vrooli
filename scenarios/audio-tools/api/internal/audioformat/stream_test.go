@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"audio-tools/internal/audioformat"
-	afmocks "audio-tools/internal/audioformat/mocks"
+	afmocks "audio-tools/testsupport/audioformat/mocks"
 )
 
 // drain collects frames until the channel closes or the deadline trips.

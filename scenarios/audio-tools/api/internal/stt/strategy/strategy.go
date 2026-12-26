@@ -3,7 +3,7 @@ package strategy
 import (
 	"context"
 
-	"audio-tools/internal/ai/sttchain"
+	"audio-tools/internal/stt/chain"
 )
 
 // Strategy is the per-session pipeline that turns AudioChunks into

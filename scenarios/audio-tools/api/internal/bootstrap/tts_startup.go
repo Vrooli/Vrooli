@@ -4,16 +4,16 @@ import (
 	"context"
 	"fmt"
 
-	"audio-tools/internal/providercatalog"
+	"audio-tools/internal/catalog"
 	"audio-tools/internal/tts"
 	"github.com/vrooli/api-core/discovery"
 )
 
 type ttsStartupPlan struct {
-	providers    []providercatalog.Provider
+	providers    []catalog.Provider
 	urls         map[string]string
 	backend      string
-	provider     providercatalog.Provider
+	provider     catalog.Provider
 	url          string
 	providerID   string
 	model        string

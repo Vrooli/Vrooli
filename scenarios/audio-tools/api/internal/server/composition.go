@@ -6,6 +6,7 @@ import (
 
 	audioH "audio-tools/handlers/audio"
 	diagH "audio-tools/handlers/diagnostics"
+	duplexH "audio-tools/handlers/duplex"
 	healthH "audio-tools/handlers/health"
 	hsH "audio-tools/handlers/health_status"
 	hostedH "audio-tools/handlers/hosted"
@@ -19,9 +20,9 @@ import (
 	summarizeH "audio-tools/handlers/summarize"
 	ttsH "audio-tools/handlers/tts"
 	usageH "audio-tools/handlers/usage"
+	voicecloneH "audio-tools/handlers/voiceclone"
 
 	"audio-tools/internal/ai/chains"
-	"audio-tools/internal/ai/sttchain"
 	"audio-tools/internal/ai/summarizechain"
 	"audio-tools/internal/ai/ttschain"
 	"audio-tools/internal/audioformat"
@@ -31,27 +32,28 @@ import (
 	"audio-tools/internal/controlplane"
 	diagcore "audio-tools/internal/diagnostics"
 	"audio-tools/internal/duplex"
+	"audio-tools/internal/evidence"
 	"audio-tools/internal/logx"
-	measuretypes "audio-tools/internal/measures"
-	"audio-tools/internal/modelcatalog"
-	"audio-tools/internal/modelpromotion"
 	"audio-tools/internal/modulekit"
 	"audio-tools/internal/recordingjobs"
 	"audio-tools/internal/recordinguploads"
 	intsession "audio-tools/internal/session"
 	"audio-tools/internal/store"
 	sttpkg "audio-tools/internal/stt"
+	"audio-tools/internal/stt/capacity"
+	"audio-tools/internal/stt/chain"
 	"audio-tools/internal/stt/diarization"
+	"audio-tools/internal/stt/native"
 	sttpipeline "audio-tools/internal/stt/pipeline"
 	sttsession "audio-tools/internal/stt/session"
-	"audio-tools/internal/sttcapacity"
-	"audio-tools/internal/sttengine"
 	intsumm "audio-tools/internal/summarize"
 	inttts "audio-tools/internal/tts"
 	"audio-tools/internal/usagereport"
+	"audio-tools/internal/voiceclone"
 
 	"github.com/vrooli/api-core/schedule"
 
+	"audio-tools/internal/catalog"
 	"github.com/vrooli/api-core/database"
 )
 
@@ -80,7 +82,6 @@ type (
 		TTSConfig      *store.TTSConfigStore
 		Playback       *store.PlaybackStore
 		Usage          *store.UsageStore
-		DuplexJournal  *duplex.SQLJournal
 	}
 	CompositionDeps struct {
 		DB                        *database.RoutedDB
@@ -93,29 +94,22 @@ type (
 		SpeakerResource           *sttpipeline.SpeakerClient
 		Diarization               diarization.Client
 		AudioEngine               *audioformat.Engine
-		EngineRegistry            *sttengine.Registry
+		EngineRegistry            *catalog.EngineRegistry
 		EngineInventoryContext    context.Context
 		Usage                     *usagereport.AsyncRecorder
 		Stores                    CompositionStores
 		Sessions                  *intsession.Registry
 		StreamLedgers             *sttsession.Registry
-		NativeTurnLifetime        *sttH.NativeTurnLifetime
+		NativeTurnLifetime        *native.Lifetime
 		RecordingJobs             *recordingjobs.Runtime
 		RecordingUploads          *recordinguploads.Service
 		HostedSpeechCancellation  hostedH.Canceler
 		HostedSpeechOptions       hostedH.OptionsReader
+		Duplex                    *duplex.Coordinator
 		Cache                     *inttts.Cache
 		SummarizeConfig           *intsumm.SummarizeConfig
-		CorpusCounter             measuresH.CorpusCounter
-		ExperimentCounter         measuretypes.ExperimentCounter
-		QualificationEvidence     modelpromotion.QualificationEvidenceStore
-		// Duplex admission dependencies are deliberately opt-in. Production
-		// must supply the owner-wired LPBS wallet, source-bound consent verifier,
-		// and the eligibility policy that reads the active catalogs.
-		DuplexAccountCredits         *duplex.AccountCreditClient
-		DuplexConsentVerifier        duplex.ConsentVerifier
-		DuplexProviderEligibility    duplex.ProviderEligibility
-		DuplexMaxSessionBudgetMicros uint64
+		VoiceCloneService         *voiceclone.Service
+		EvidenceRouter            *evidence.Router
 	}
 )
 
@@ -132,7 +126,7 @@ func compose(d CompositionDeps, labModules []modulekit.Module) *Server {
 	stores, sessions, streamLedgers, cache := d.Stores, d.Sessions, d.StreamLedgers, d.Cache
 	summarizeConfig := d.SummarizeConfig
 	controlPlane := controlplane.New()
-	engineResolver := sttengine.NewLiveResolver(controlPlane.Run, 30*time.Second)
+	engineResolver := catalog.NewLiveResolver(controlPlane.Run, 30*time.Second)
 	engineResolver.SetAvailability(func(ctx context.Context, id string) bool {
 		return chains.STT != nil && chains.STT.LocalEngineServiceable(ctx, id)
 	})
@@ -163,6 +157,7 @@ func compose(d CompositionDeps, labModules []modulekit.Module) *Server {
 		// provider-owned liveness signal. Its cache is shared by the picker and
 		// automatic stream selection.
 		Chain:              chains.STT,
+		EvidenceRouter:     d.EvidenceRouter,
 		Selector:           selector,
 		Registry:           engineRegistry,
 		EngineResolver:     engineResolver,
@@ -206,13 +201,11 @@ func compose(d CompositionDeps, labModules []modulekit.Module) *Server {
 		// The model registry is static, validated data: one embedded seed, one
 		// projection. It is mounted here so the CLI, UI, and operators read the
 		// same facts the selector uses instead of hardcoding model ids.
-		modelsH.Module(modelsH.Deps{
-			Catalog: modelcatalog.Default(), QualificationEvidence: d.QualificationEvidence,
-			PromotionRegister: modelpromotion.ScenarioQualificationRegisterFS(), ProductBuild: buildidentity.SourceIdentity,
-		}),
-		measuresH.Module(measuresH.Deps{BYOK: stores.BYOK, Corpus: d.CorpusCounter, Experiments: d.ExperimentCounter, Speakers: stores.Speaker, Wakewords: stores.Wakeword, DuplexAccounting: stores.DuplexJournal, Logger: logger, Clock: schedule.System()}),
+		modelsH.Module(modelsH.Deps{Catalog: catalog.DefaultModels()}),
+		measuresH.Module(measuresH.Deps{BYOK: stores.BYOK, Speakers: stores.Speaker, Wakewords: stores.Wakeword, Logger: logger, Clock: schedule.System()}),
 		audioH.Module(logger),
 		hostedH.Module(d.HostedSpeechCancellation, d.HostedSpeechOptions),
+		duplexH.Module(duplexH.Deps{Coordinator: d.Duplex, Logger: logger, Clock: schedule.System()}),
 		sessionH.Module(sessions, logger, schedule.System()),
 		settingsH.Module(settingsH.Deps{Logger: logger, ProviderConfig: stores.ProviderConfig, BYOK: stores.BYOK, VoiceOverrides: stores.VoiceOverrides, Coordinator: chains.Coordinator, ProviderRoutingLimits: d.ProviderRoutingLimits}),
 		sttH.Module(sttDeps),
@@ -223,53 +216,12 @@ func compose(d CompositionDeps, labModules []modulekit.Module) *Server {
 		ttsH.Module(ttsH.Deps{Chain: chains.TTS, SummarizeChain: chains.Summarize, Engine: audioEngine, Logger: logger, Clock: schedule.System(), Usage: usage, Cache: cache, CacheBackend: d.Env.TTSCacheBackend, ConfigStore: stores.TTSConfig, Playback: stores.Playback, DefaultCredential: defaultCredential}),
 		usageH.Module(usageH.Deps{Logger: logger, Clock: schedule.System(), Store: stores.Usage}),
 		diagH.Module(diagnostics, logger),
+		voicecloneH.Module(voicecloneH.Deps{Service: d.VoiceCloneService, Logger: logger, Clock: schedule.System()}),
 	}
 	productModules = append(productModules, labModules...)
 	composed := New(Deps{Clock: schedule.System(), Logger: logger}, productModules...)
-	// Retain the provider dependency for a future admitted duplex module. This
-	// constructs no route and does not resolve the key; the lazy resolver reads
-	// the canonical credential authority only when Open is eventually called.
-	composed.duplexProvider = &duplex.OpenAILiveProvider{Keys: duplex.NewLazyDefaultAuthorityKeyResolver()}
-	// The websocket route is mounted only when the durable spend, consent,
-	// catalog eligibility, and journal dependencies are all explicit. A missing
-	// owner seam therefore leaves the route absent instead of weakening admission.
-	if minBudget, ok := duplex.MinimumOpenAILiveBudgetMicros(duplexProductModel); ok && canComposeGPTLive(d) {
-		credits := d.DuplexAccountCredits.WithJournal(stores.DuplexJournal)
-		policy := duplex.NewAdmissionPolicy(
-			duplex.NewBudget(d.DuplexMaxSessionBudgetMicros),
-			d.DuplexMaxSessionBudgetMicros,
-			d.DuplexProviderEligibility,
-		).WithConsentVerifier(d.DuplexConsentVerifier)
-		coordinator, err := duplex.NewCoordinator(composed.duplexProvider, &duplex.AccountCreditAdmission{Policy: policy, Client: credits, Logger: logger})
-		if err == nil && coordinator != nil {
-			duplex.ProductModule(coordinator, duplex.ProductReadiness{
-				ProviderID:      duplexProductProvider,
-				Model:           duplexProductModel,
-				MinBudgetMicros: minBudget,
-				MaxBudgetMicros: d.DuplexMaxSessionBudgetMicros,
-			})(composed.router)
-		}
-	}
 	if chains.STT != nil && controlPlane.Available() {
 		engineResolver.StartInventoryRefresh(d.EngineInventoryContext, engineRegistry)
 	}
 	return composed
-}
-
-const (
-	duplexProductProvider = "openai-gpt-live"
-	duplexProductModel    = "gpt-live-1.1"
-)
-
-// canComposeGPTLive keeps the active catalog as an independent route-mount
-// fence. An injected eligibility callback can add deployment-specific
-// constraints, but cannot promote a planned provider/model pair.
-func canComposeGPTLive(d CompositionDeps) bool {
-	return d.Stores.DuplexJournal != nil &&
-		d.DuplexAccountCredits != nil &&
-		d.DuplexConsentVerifier != nil &&
-		d.DuplexProviderEligibility != nil &&
-		d.DuplexMaxSessionBudgetMicros > 0 &&
-		duplex.CatalogEligibility(duplexProductProvider, duplexProductModel) &&
-		d.DuplexProviderEligibility(duplexProductProvider, duplexProductModel)
 }

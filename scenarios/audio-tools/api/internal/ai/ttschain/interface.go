@@ -23,6 +23,8 @@ type Request struct {
 	Voice          string            // canonical id, e.g., "voice.feminine.warm"
 	VoiceOverrides map[string]string // keyed by "tier:provider-id"
 	Speed          float64
+	Emotion        string
+	Energy         string
 	ResponseFormat string // "mp3" | "wav" | "opus" | "flac"
 
 	BYOKProvider string

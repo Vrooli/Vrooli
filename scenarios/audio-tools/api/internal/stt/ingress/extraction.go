@@ -3,7 +3,7 @@ package ingress
 import (
 	"context"
 
-	"audio-tools/internal/ai/sttchain"
+	"audio-tools/internal/stt/chain"
 )
 
 // DefaultExtractionWindowBytes is 1.5 s of canonical PCM (16 kHz · mono · s16le

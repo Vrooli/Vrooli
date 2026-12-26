@@ -6,7 +6,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"audio-tools/internal/audio/mocks"
+	"audio-tools/testsupport/audio/mocks"
 )
 
 func TestNormalizePCMFastPath(t *testing.T) {

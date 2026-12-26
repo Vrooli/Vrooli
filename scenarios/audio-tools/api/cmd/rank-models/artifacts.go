@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"audio-tools/internal/modelcatalog"
-	"audio-tools/internal/sttengine"
+	"audio-tools/cmd/rank-models/shortlist"
+	"audio-tools/internal/catalog"
 	"github.com/vrooli/binaryfetch"
 )
 
@@ -23,11 +23,11 @@ type dataArtifactTarget struct {
 
 // artifactFacts reads the same acquisition target contract as the resource
 // owner. It can identify an output file or an explicitly pinned output tree.
-func artifactFacts(root string, model modelcatalog.Model, host modelcatalog.Platform) (modelcatalog.ArtifactFacts, error) {
+func artifactFacts(root string, model catalog.Model, host catalog.Platform) (shortlist.ArtifactFacts, error) {
 	ref := model.Artifact
 	raw, err := os.ReadFile(filepath.Join(root, "resources", ref.Resource, "resource.json"))
 	if err != nil {
-		return modelcatalog.ArtifactFacts{}, fmt.Errorf("read %s owner manifest: %w", ref.Resource, err)
+		return shortlist.ArtifactFacts{}, fmt.Errorf("read %s owner manifest: %w", ref.Resource, err)
 	}
 	var manifest struct {
 		Name           string `json:"name"`
@@ -41,10 +41,10 @@ func artifactFacts(root string, model modelcatalog.Model, host modelcatalog.Plat
 		} `json:"managed_service"`
 	}
 	if err := json.Unmarshal(raw, &manifest); err != nil {
-		return modelcatalog.ArtifactFacts{}, fmt.Errorf("decode %s owner manifest: %w", ref.Resource, err)
+		return shortlist.ArtifactFacts{}, fmt.Errorf("decode %s owner manifest: %w", ref.Resource, err)
 	}
 	if manifest.Name != ref.Resource {
-		return modelcatalog.ArtifactFacts{}, fmt.Errorf("owner manifest identifies %q instead of %q", manifest.Name, ref.Resource)
+		return shortlist.ArtifactFacts{}, fmt.Errorf("owner manifest identifies %q instead of %q", manifest.Name, ref.Resource)
 	}
 	for _, artifact := range manifest.ManagedService.DataArtifacts {
 		if artifact.Name != ref.Name {
@@ -52,10 +52,10 @@ func artifactFacts(root string, model modelcatalog.Model, host modelcatalog.Plat
 		}
 		target, err := resolveDataTarget(artifact.Acquisition, host)
 		if err != nil {
-			return modelcatalog.ArtifactFacts{}, err
+			return shortlist.ArtifactFacts{}, err
 		}
 		digest := target.ArtifactSHA256
-		facts := modelcatalog.ArtifactFacts{
+		facts := shortlist.ArtifactFacts{
 			SHA256: digest, NativeStreaming: supportsNativeStreaming(model),
 			OfflineBatch: model.BatchAdapterID != "" || (model.Runtime == "whisper.cpp" && ref.Resource == "whisper"),
 		}
@@ -66,19 +66,19 @@ func artifactFacts(root string, model modelcatalog.Model, host modelcatalog.Plat
 		}
 		peak, err := boundedDataReservation(artifact, target)
 		if err != nil {
-			return modelcatalog.ArtifactFacts{}, err
+			return shortlist.ArtifactFacts{}, err
 		}
 		facts.MinimumPeakDiskBytes = uint64(peak)
 		if artifact.Group != "" {
 			groupPeak, err := selectedDataGroupReservation(manifest.ManagedService.DataArtifacts, artifact.Group, host)
 			if err != nil {
-				return modelcatalog.ArtifactFacts{}, err
+				return shortlist.ArtifactFacts{}, err
 			}
 			facts.MinimumPeakDiskBytes = max(facts.MinimumPeakDiskBytes, groupPeak)
 		}
 		facts.RequiredDataPeakDiskBytes = requiredDataReservation(manifest.ManagedService.DataArtifacts, artifact.Group, host)
 		if facts.SHA256 == "" {
-			return modelcatalog.ArtifactFacts{}, fmt.Errorf("resolved acquisition target has no pinned output digest")
+			return shortlist.ArtifactFacts{}, fmt.Errorf("resolved acquisition target has no pinned output digest")
 		}
 		fallback := manifest.ManagedService.Artifact.PlatformDigests[host.OS+"-"+host.Arch]
 		if fallback == "" && len(manifest.ManagedService.Artifact.PlatformDigests) == 0 {
@@ -97,10 +97,10 @@ func artifactFacts(root string, model modelcatalog.Model, host modelcatalog.Plat
 		}
 		return facts, nil
 	}
-	return modelcatalog.ArtifactFacts{}, fmt.Errorf("owner manifest does not declare artifact %q", ref.Name)
+	return shortlist.ArtifactFacts{}, fmt.Errorf("owner manifest does not declare artifact %q", ref.Name)
 }
 
-func resolveDataTarget(acquisition binaryfetch.Acquisition, host modelcatalog.Platform) (binaryfetch.AcquisitionTarget, error) {
+func resolveDataTarget(acquisition binaryfetch.Acquisition, host catalog.Platform) (binaryfetch.AcquisitionTarget, error) {
 	return resolveTargetWithKnownFacts(acquisition, binaryfetch.Facts{"os": host.OS, "arch": host.Arch})
 }
 
@@ -144,7 +144,7 @@ func boundedDataReservation(artifact dataArtifactTarget, target binaryfetch.Acqu
 
 // selectedDataGroupReservation conservatively sums the peaks of a multi-file
 // group. The owner may reuse staging space across successive files.
-func selectedDataGroupReservation(declarations []dataArtifactTarget, group string, host modelcatalog.Platform) (uint64, error) {
+func selectedDataGroupReservation(declarations []dataArtifactTarget, group string, host catalog.Platform) (uint64, error) {
 	var members []dataArtifactTarget
 	for _, declaration := range declarations {
 		if declaration.Group == group {
@@ -174,7 +174,7 @@ func selectedDataGroupReservation(declarations []dataArtifactTarget, group strin
 
 // requiredDataReservation counts eager artifacts and the selected on-demand group.
 // It excludes runtime staging. One unbounded required artifact makes the sum unknown.
-func requiredDataReservation(declarations []dataArtifactTarget, group string, host modelcatalog.Platform) uint64 {
+func requiredDataReservation(declarations []dataArtifactTarget, group string, host catalog.Platform) uint64 {
 	var total int64
 	for _, artifact := range declarations {
 		if artifact.AcquisitionMode == "on-demand" && (group == "" || artifact.Group != group) {
@@ -193,8 +193,8 @@ func requiredDataReservation(declarations []dataArtifactTarget, group string, ho
 	return uint64(total)
 }
 
-func supportsNativeStreaming(model modelcatalog.Model) bool {
-	registry := sttengine.Default()
+func supportsNativeStreaming(model catalog.Model) bool {
+	registry := catalog.DefaultEngines()
 	for _, id := range model.EngineIDs {
 		engine, ok := registry.Engine(id)
 		if ok && engine.Resource == model.Artifact.Resource && engine.Provides.NativeStreaming {
@@ -206,7 +206,7 @@ func supportsNativeStreaming(model modelcatalog.Model) bool {
 
 // resolveRuntimeTarget refuses device-dependent targets when the request cannot
 // distinguish them. A CPU tier explicitly selects the force-CPU policy.
-func resolveRuntimeTarget(acquisition binaryfetch.Acquisition, host modelcatalog.Platform) (binaryfetch.AcquisitionTarget, error) {
+func resolveRuntimeTarget(acquisition binaryfetch.Acquisition, host catalog.Platform) (binaryfetch.AcquisitionTarget, error) {
 	facts := binaryfetch.Facts{"os": host.OS, "arch": host.Arch}
 	if !host.Accelerated {
 		facts[binaryfetch.FactOperatorAccelPreference] = "force_cpu"

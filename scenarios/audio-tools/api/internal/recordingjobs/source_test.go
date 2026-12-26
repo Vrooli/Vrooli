@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"audio-tools/internal/audioformat"
-	afmocks "audio-tools/internal/audioformat/mocks"
+	afmocks "audio-tools/testsupport/audioformat/mocks"
 	"github.com/stretchr/testify/require"
 )
 

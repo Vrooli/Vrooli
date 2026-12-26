@@ -11,10 +11,10 @@ import (
 	"github.com/stretchr/testify/require"
 
 	modelsH "audio-tools/handlers/models"
-	"audio-tools/internal/modelcatalog"
 
 	modelsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/models"
 	modelsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/models/models_v1connect"
+	"audio-tools/internal/catalog"
 )
 
 // newServer mounts the real module on a mux-backed httptest server. The unit
@@ -22,7 +22,7 @@ import (
 // and endpoint descriptors the CLI and UI actually use.
 func newServer(t *testing.T) modelsconnect.ModelRegistryServiceClient {
 	t.Helper()
-	mod := modelsH.Module(modelsH.Deps{Catalog: modelcatalog.Default()})
+	mod := modelsH.Module(modelsH.Deps{Catalog: catalog.DefaultModels()})
 	r := mux.NewRouter()
 	mod.Mount(r)
 	srv := httptest.NewServer(r)

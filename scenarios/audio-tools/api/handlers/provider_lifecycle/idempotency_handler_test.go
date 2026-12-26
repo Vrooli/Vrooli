@@ -13,7 +13,7 @@ import (
 
 	"audio-tools/handlers/provider_lifecycle"
 	"audio-tools/internal/capabilities"
-	capmocks "audio-tools/internal/capabilities/mocks"
+	capmocks "audio-tools/testsupport/capabilities/mocks"
 
 	"github.com/vrooli/api-core/scheduletest"
 

@@ -7,10 +7,10 @@ import (
 
 	"go.uber.org/goleak"
 
-	"audio-tools/internal/ai/sttchain"
-	sttmocks "audio-tools/internal/ai/sttchain/mocks"
+	"audio-tools/internal/stt/chain"
+	sttmocks "audio-tools/testsupport/stt/chain/mocks"
 	"audio-tools/internal/stt"
-	"audio-tools/internal/stt/segmenter/testaudio"
+	"audio-tools/testsupport/stt/segmenter/testaudio"
 )
 
 // newFakeBatchExecutor returns a deterministic BatchExecutor that

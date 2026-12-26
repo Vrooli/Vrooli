@@ -11,11 +11,13 @@ import (
 	"sync"
 	"time"
 
-	"audio-tools/internal/ai/sttchain"
 	"audio-tools/internal/logx"
-	"audio-tools/internal/modelcatalog"
+	"audio-tools/internal/stt/chain"
+	"audio-tools/internal/stt/native"
 	"audio-tools/internal/stt/session"
 
+	"audio-tools/internal/catalog"
+	"audio-tools/internal/stt/streamidle"
 	"connectrpc.com/connect"
 	"github.com/vrooli/api-core/identity"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/common"
@@ -62,7 +64,7 @@ func bindRetainedNativeRoute(route session.NativeRoute, start *sttv1.StreamStart
 	if actor == "" || start.GetInputFormat() != commonv1.AudioFormat_AUDIO_FORMAT_PCM_S16LE || start.GetInputSampleRateHz() != 16000 {
 		return route
 	}
-	model, ok := modelcatalog.Default().ByEngineModelID(route.EngineID, route.ModelID)
+	model, ok := catalog.DefaultModels().ByEngineModelID(route.EngineID, route.ModelID)
 	if !ok || model.RuntimeCompositionSHA256 == "" {
 		return route
 	}
@@ -85,7 +87,7 @@ func (r *nativeTurnRegistry) find(ledger *session.Ledger) *nativeTurn {
 
 func (r *nativeTurnRegistry) serve(
 	ctx context.Context, stream transcribeStreamTransport, start *sttv1.StreamStart, registry *session.Registry, ledger *session.Ledger,
-	idle time.Duration, lifetime *NativeTurnLifetime, logger logx.Logger, run func(context.Context, transcribeStreamTransport, bool) error,
+	idle time.Duration, lifetime *native.Lifetime, logger logx.Logger, run func(context.Context, transcribeStreamTransport, bool) error,
 ) error {
 	r.mu.Lock()
 	turn := r.turns[ledger]
@@ -94,9 +96,9 @@ func (r *nativeTurnRegistry) serve(
 			r.turns = make(map[*session.Ledger]*nativeTurn)
 		}
 		if idle <= 0 {
-			idle = defaultStreamIdleTimeout
+			idle = streamidle.DefaultTimeout
 		}
-		processCtx, release, err := lifetime.begin()
+		processCtx, release, err := lifetime.Begin()
 		if err != nil {
 			r.mu.Unlock()
 			return err
@@ -180,7 +182,7 @@ type nativeAttachment struct {
 
 func (t *nativeTurn) notifyLocked() {
 	if t.attachment != nil {
-		signalStreamActivity(t.attachment.changed)
+		streamidle.Signal(t.attachment.changed)
 	}
 }
 
@@ -319,7 +321,7 @@ func (t *nativeTurn) attach(ctx context.Context, stream transcribeStreamTranspor
 				if terminal == nil || terminal == previous[5] {
 					return err
 				}
-				signalStreamActivity(attachment.changed)
+				streamidle.Signal(attachment.changed)
 			default:
 			}
 		}
@@ -457,7 +459,7 @@ func (t *nativeTurn) submit(ctx context.Context, attachment *nativeAttachment, r
 func (t *nativeTurn) Receive() (*sttv1.TranscribeStreamRequest, error) {
 	select {
 	case request := <-t.input:
-		signalStreamActivity(t.inputSpace)
+		streamidle.Signal(t.inputSpace)
 		return request, nil
 	case <-t.ctx.Done():
 		return nil, errors.Join(errStreamTransportInterrupted, t.ctx.Err())

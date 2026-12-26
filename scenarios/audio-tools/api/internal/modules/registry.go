@@ -19,6 +19,7 @@ import (
 
 	audioH "audio-tools/handlers/audio"
 	diagH "audio-tools/handlers/diagnostics"
+	duplexH "audio-tools/handlers/duplex"
 	healthH "audio-tools/handlers/health"
 	hsH "audio-tools/handlers/health_status"
 	hostedH "audio-tools/handlers/hosted"
@@ -32,10 +33,10 @@ import (
 	summarizeH "audio-tools/handlers/summarize"
 	ttsH "audio-tools/handlers/tts"
 	usageH "audio-tools/handlers/usage"
+	voicecloneH "audio-tools/handlers/voiceclone"
 	"audio-tools/internal/byokstore"
 	localdb "audio-tools/internal/database"
-	"audio-tools/internal/duplex"
-	trustfloor "audio-tools/internal/qualification"
+	"audio-tools/internal/evidence"
 	"audio-tools/internal/recordingjobs"
 	"audio-tools/internal/recordinguploads"
 	intsettings "audio-tools/internal/settings"
@@ -69,6 +70,7 @@ func AllEndpoints() []modulekit.EndpointDescriptor {
 	out = append(out, measuresH.Endpoints...)
 	out = append(out, audioH.Endpoints...)
 	out = append(out, diagH.Endpoints...)
+	out = append(out, duplexH.Endpoints...)
 	out = append(out, hostedH.Endpoints...)
 	out = append(out, sessionH.Endpoints...)
 	out = append(out, settingsH.Endpoints...)
@@ -77,35 +79,7 @@ func AllEndpoints() []modulekit.EndpointDescriptor {
 	out = append(out, summarizeH.Endpoints...)
 	out = append(out, ttsH.Endpoints...)
 	out = append(out, usageH.Endpoints...)
-	return appendLabEndpoints(out)
-}
-
-// LabEndpoints lists routes that exist only for corpus curation, experiments,
-// or qualification runs. Product runtimes can mount ProductEndpoints without
-// exposing this operator surface.
-func LabEndpoints() []modulekit.EndpointDescriptor {
-	var out []modulekit.EndpointDescriptor
-	for _, endpoint := range AllEndpoints() {
-		switch endpoint.Category {
-		case "corpus", "experiment", "validation":
-			out = append(out, endpoint)
-		}
-	}
-	return out
-}
-
-// ProductEndpoints is the serving and operator configuration API surface.
-func ProductEndpoints() []modulekit.EndpointDescriptor {
-	lab := make(map[string]struct{})
-	for _, endpoint := range LabEndpoints() {
-		lab[endpoint.ID] = struct{}{}
-	}
-	var out []modulekit.EndpointDescriptor
-	for _, endpoint := range AllEndpoints() {
-		if _, isLab := lab[endpoint.ID]; !isLab {
-			out = append(out, endpoint)
-		}
-	}
+	out = append(out, voicecloneH.Endpoints...)
 	return out
 }
 
@@ -147,14 +121,13 @@ func ProductSchemas() []apidb.SchemaProvider {
 	return []apidb.SchemaProvider{
 		apidb.SchemaProviderFunc(localdb.SystemSchema),
 		apidb.SchemaProviderFunc(byokstore.Schema),
-		apidb.SchemaProviderFunc(duplex.Schema),
 		apidb.SchemaProviderFunc(intsettings.Schema),
 		apidb.SchemaProviderFunc(usagereport.Schema),
+		apidb.SchemaProviderFunc(evidence.Schema),
 		apidb.SchemaProviderFunc(intstt.Schema),
 		apidb.SchemaProviderFunc(recordingjobs.Schema),
 		apidb.SchemaProviderFunc(recordinguploads.Schema),
 		apidb.SchemaProviderFunc(inttts.Schema),
-		apidb.SchemaProviderFunc(trustfloor.Schema),
 		apidb.SchemaProviderFunc(healthH.Schema),
 		apidb.SchemaProviderFunc(hsH.Schema),
 		apidb.SchemaProviderFunc(plH.Schema),
@@ -170,13 +143,8 @@ func ProductSchemas() []apidb.SchemaProvider {
 	}
 }
 
-// LabSchemas returns storage owned by corpus curation and experiments.
-func LabSchemas() []apidb.SchemaProvider {
-	return labSchemas()
-}
-
 // AllSchemas is the complete migration inventory used by shared deployments
-// and tools. Product-only bootstraps should use ProductSchemas instead.
+// and tools. The separate lab schema set was retired with the lab build.
 func AllSchemas() []apidb.SchemaProvider {
-	return appendLabSchemas(ProductSchemas())
+	return ProductSchemas()
 }

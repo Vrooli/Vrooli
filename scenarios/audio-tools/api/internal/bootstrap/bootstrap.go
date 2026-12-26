@@ -1,7 +1,6 @@
 package bootstrap
 
 import (
-	sttH "audio-tools/handlers/stt"
 	"context"
 	"fmt"
 	"log"
@@ -10,36 +9,30 @@ import (
 	lpbsclients "audio-tools/integrations/lpbs/clients"
 	"audio-tools/internal/byok"
 	"audio-tools/internal/capabilities"
-	"audio-tools/internal/duplex"
+	"audio-tools/internal/evidence"
 	"audio-tools/internal/logx"
 	"audio-tools/internal/recordingjobs"
 	"audio-tools/internal/server"
 	intsession "audio-tools/internal/session"
 	"audio-tools/internal/stt/diarization"
+	"audio-tools/internal/stt/native"
 	sttsession "audio-tools/internal/stt/session"
 	intsumm "audio-tools/internal/summarize"
 	inttts "audio-tools/internal/tts"
 	"audio-tools/internal/usagereport"
+	"audio-tools/internal/voiceclone"
 
 	"github.com/vrooli/api-core/database"
-	"github.com/vrooli/api-core/discovery"
 	"github.com/vrooli/api-core/filerouting"
 	"github.com/vrooli/api-core/storage"
-	credentialauthority "github.com/vrooli/vrooli/packages/credential-authority-go"
 )
-
-type accountCreditCredentials struct{}
-
-func (accountCreditCredentials) Resolve(ctx context.Context, identity, field string) (string, error) {
-	return credentialauthority.ServiceCredential(identity, field)(ctx)
-}
 
 // Deps is the bundle of everything Build constructs. main.go does not
 // read it (it only needs the *server.Server and a cleanup func); the
 // struct is exported for tests that want to introspect individual
 // singletons without re-running Build.
 type Deps struct {
-	NativeTurns *sttH.NativeTurnLifetime
+	NativeTurns *native.Lifetime
 	Env         Env
 	DB          *database.RoutedDB
 	FileRoots   *filerouting.RoutedRoots
@@ -110,7 +103,7 @@ func BuildWithHostedSpeech(ctx context.Context, hosted HostedSpeech) (*server.Se
 		return nil, nil, nil, err
 	}
 	audioEngine, engineRegistry := speech.audioEngine, speech.engineRegistry
-	speakerClient, whisperSvc := speech.speakerClient, speech.whisper
+	speakerClient := speech.speakerClient
 	ttsCache, ttsSvc, summarizer := speech.cache, speech.tts, speech.summarizer
 	byokRegistries, chs := speech.byok, speech.chains
 	providerRoutingLimits := providerRoutingUpperBounds(env)
@@ -157,10 +150,27 @@ func BuildWithHostedSpeech(ctx context.Context, hosted HostedSpeech) (*server.Se
 	}
 	usageRecorder := usagereport.New(stores.Usage, logger)
 
-	diarizationClient := diarization.NewNemotronClient(env.NemotronURL)
-	experiments := buildExperimentSubsystem(ctx, env, db, logger, whisperSvc, speakerClient, ttsSvc, audioEngine, diarizationClient)
+	cloneService := voiceclone.NewService(voiceclone.Config{
+		ModelDir:           env.VoiceCloneModelDir,
+		QwenPython:         env.VoiceCloneQwenPython,
+		ExtractPython:      env.VoiceCloneExtractPython,
+		ExtractNeuralModel: env.VoiceCloneExtractNeuralModel,
+		ExtractNeuralSite:  env.VoiceCloneExtractNeuralSite,
+		ConsentKeyFile:     env.VoiceCloneConsentKeyFile,
+		RevocationFile:     env.VoiceCloneRevocationFile,
+	}, logger)
 
-	nativeTurns := sttH.NewNativeTurnLifetime(ctx)
+	diarizationClient := diarization.NewNemotronClient(env.NemotronURL)
+
+	nativeTurns := native.NewLifetime(ctx)
+	// The live request path and the `evidence explain` CLI share one evidence
+	// store and one checked lexicographic rule.
+	evidenceStore, err := evidence.Wrap(ctx, db.Primary())
+	if err != nil {
+		_ = db.Close()
+		return nil, nil, nil, fmt.Errorf("wrap evidence store: %w", err)
+	}
+	evidenceRouter := evidence.NewRouter(evidenceStore, evidence.DefaultRule())
 	compositionDeps := server.CompositionDeps{
 		NativeTurnLifetime: nativeTurns,
 		DB:                 db, Capabilities: capsRegistry, Logger: logger, CapabilityLivenessLatency: livenessLatency,
@@ -172,15 +182,15 @@ func BuildWithHostedSpeech(ctx context.Context, hosted HostedSpeech) (*server.Se
 				return db.HasTestPool() && fileRoots.HasTestRoots()
 			},
 		},
-		Chains:                    server.Chains{STT: chs.STT, TTS: chs.TTS, Summarize: chs.Summarize, Coordinator: chs.Coordinator},
-		ProviderRoutingLimits:     &providerRoutingLimits,
-		DuplexProviderEligibility: duplex.CatalogEligibility,
-		SpeakerResource:           speakerClient, Diarization: diarizationClient, AudioEngine: audioEngine, EngineRegistry: engineRegistry, Usage: usageRecorder,
-		Stores:   server.CompositionStores{ProviderConfig: stores.ProviderConfig, VoiceOverrides: stores.VoiceOverrides, BYOK: stores.BYOK, STTStream: stores.STTStream, STTSpeaker: stores.STTSpeaker, Wakeword: stores.Wakeword, Speaker: stores.Speaker, TTSConfig: stores.TTSConfig, Playback: stores.Playback, Usage: stores.Usage, DuplexJournal: stores.DuplexJournal},
+		Chains:                server.Chains{STT: chs.STT, TTS: chs.TTS, Summarize: chs.Summarize, Coordinator: chs.Coordinator},
+		ProviderRoutingLimits: &providerRoutingLimits,
+		SpeakerResource:       speakerClient, Diarization: diarizationClient, AudioEngine: audioEngine, EngineRegistry: engineRegistry, Usage: usageRecorder,
+		Stores:   server.CompositionStores{ProviderConfig: stores.ProviderConfig, VoiceOverrides: stores.VoiceOverrides, BYOK: stores.BYOK, STTStream: stores.STTStream, STTSpeaker: stores.STTSpeaker, Wakeword: stores.Wakeword, Speaker: stores.Speaker, TTSConfig: stores.TTSConfig, Playback: stores.Playback, Usage: stores.Usage},
 		Sessions: sessionRegistry, StreamLedgers: streamLedgers, Cache: ttsCache, SummarizeConfig: &summCfg,
-		CorpusCounter:     experiments.corpusCounter,
-		ExperimentCounter: experiments.experimentCounter, QualificationEvidence: experiments.qualificationEvidence,
+		VoiceCloneService: cloneService,
+		EvidenceRouter:    evidenceRouter,
 	}
+	compositionDeps.Duplex = buildDuplex(ctx, env, chs, logger)
 	recordingRuntime := recordingjobs.NewRuntime(ctx, stores.Recordings)
 	compositionDeps.RecordingJobs = recordingRuntime
 	compositionDeps.RecordingUploads = stores.RecordingUploads
@@ -193,25 +203,9 @@ func BuildWithHostedSpeech(ctx context.Context, hosted HostedSpeech) (*server.Se
 	stopUploadSweep := stores.RecordingUploads.StartExpirySweep(ctx, func(err error) {
 		logger.Printf("recording upload retention sweep failed: %T", err)
 	})
-	if env.LPBSBaseURL != "" && env.GPTLiveMaxSessionBudgetMicros > 0 {
-		tokens, tokenErr := duplex.NewAccountCreditServiceTokensWithResolver(accountCreditCredentials{}, func(callCtx context.Context) (string, error) {
-			return discovery.ResolveScenarioURLDefault(callCtx, "scenario-authenticator")
-		}, nil)
-		if tokenErr == nil {
-			credits, creditErr := duplex.NewAccountCreditClient(env.LPBSBaseURL, tokens, nil)
-			consent, consentErr := duplex.NewGatewayConsentVerifierWithResolver(func(callCtx context.Context) (string, error) {
-				return discovery.ResolveScenarioURLDefault(callCtx, "ai-gateway")
-			}, nil)
-			if creditErr == nil && consentErr == nil {
-				compositionDeps.DuplexAccountCredits = credits
-				compositionDeps.DuplexConsentVerifier = consent
-				compositionDeps.DuplexMaxSessionBudgetMicros = env.GPTLiveMaxSessionBudgetMicros
-			}
-		}
-	}
 	engineInventoryCtx, stopEngineInventory := context.WithCancel(ctx)
 	compositionDeps.EngineInventoryContext = engineInventoryCtx
-	srv := composeAPI(compositionDeps, experiments.labRuntime)
+	srv := server.Compose(compositionDeps)
 
 	cleanup := func() error {
 		stopEngineInventory()
@@ -220,7 +214,7 @@ func BuildWithHostedSpeech(ctx context.Context, hosted HostedSpeech) (*server.Se
 		_ = nativeTurns.Close(stopCtx)
 		stopUploadSweep()
 		recordingRuntime.Close()
-		closeExperimentSubsystem(experiments)
+		_ = cloneService.Close()
 		return db.Close()
 	}
 	return srv, &Deps{NativeTurns: nativeTurns, Env: env, DB: db, FileRoots: fileRoots, Stores: stores, Chains: chs, BYOK: byokRegistries, TTS: ttsSvc, Summ: summarizer, Cache: ttsCache, Session: sessionRegistry, Usage: usageRecorder, Cleanup: cleanup}, cleanup, nil

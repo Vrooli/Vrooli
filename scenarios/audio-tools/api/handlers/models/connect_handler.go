@@ -7,26 +7,21 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io/fs"
 	"sort"
 	"strings"
 
 	"connectrpc.com/connect"
 
-	"audio-tools/internal/modelcatalog"
-	"audio-tools/internal/modelpromotion"
 
 	modelsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/models"
+	"audio-tools/internal/catalog"
 )
 
 // Deps is the handler's narrow dependency set. Catalog is required; a handler
 // without a registry cannot answer and would otherwise return an empty list
 // that looks like "no models exist".
 type Deps struct {
-	Catalog               *modelcatalog.Catalog
-	QualificationEvidence modelpromotion.QualificationEvidenceStore
-	PromotionRegister     fs.FS
-	ProductBuild          string
+	Catalog *catalog.ModelCatalog
 }
 
 type connectHandler struct {
@@ -54,7 +49,7 @@ func (h *connectHandler) ListModels(ctx context.Context, req *connect.Request[mo
 	language := strings.TrimSpace(msg.GetLanguage())
 	platform := platformFromProto(msg.GetPlatform())
 
-	verifiedFor := h.verificationCache(ctx, platform, "")
+	verifiedFor := func(catalog.Model) bool { return false }
 	defaults := h.defaults(language, platform, verifiedFor, msg.GetCommercialOnly())
 	records := make([]*modelsv1.ModelRecord, 0, 32)
 	for _, model := range h.deps.Catalog.SortedForDisplay() {
@@ -64,10 +59,10 @@ func (h *connectHandler) ListModels(ctx context.Context, req *connect.Request[mo
 		if !model.Speaks(language) {
 			continue
 		}
-		if msg.GetCommercialOnly() && model.Commercial != modelcatalog.CommercialYes {
+		if msg.GetCommercialOnly() && model.Commercial != catalog.CommercialYes {
 			continue
 		}
-		if msg.GetOnlyReady() && model.Readiness != modelcatalog.ReadinessAvailable {
+		if msg.GetOnlyReady() && model.Readiness != catalog.ReadinessAvailable {
 			continue
 		}
 		promotionVerified := verifiedFor(model)
@@ -96,26 +91,26 @@ func (h *connectHandler) ResolveModel(ctx context.Context, req *connect.Request[
 	platform := platformFromProto(req.Msg.GetPlatform())
 
 	var (
-		model modelcatalog.Model
+		model catalog.Model
 		rerr  error
 	)
-	verifiedFor := h.verificationCache(ctx, platform, engineID)
-	if engineID != "" && modelcatalog.Capability(capability) != modelcatalog.CapabilitySTT {
+	verifiedFor := func(catalog.Model) bool { return false }
+	if engineID != "" && catalog.Capability(capability) != catalog.CapabilitySTT {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("engine_id is supported only for stt model resolution"))
 	}
 	if engineID != "" {
 		if req.Msg.GetCommercial() {
-			model, rerr = h.deps.Catalog.CommercialDefaultForEngineVerified(modelcatalog.Capability(capability), engineID, language, platform, verifiedFor)
+			model, rerr = h.deps.Catalog.CommercialDefaultForEngineVerified(catalog.Capability(capability), engineID, language, platform, verifiedFor)
 		} else {
-			model, rerr = h.deps.Catalog.DefaultForEngineVerified(modelcatalog.Capability(capability), engineID, language, platform, verifiedFor)
+			model, rerr = h.deps.Catalog.DefaultForEngineVerified(catalog.Capability(capability), engineID, language, platform, verifiedFor)
 		}
 	} else if req.Msg.GetCommercial() {
-		model, rerr = h.deps.Catalog.CommercialDefaultForVerified(modelcatalog.Capability(capability), language, platform, verifiedFor)
+		model, rerr = h.deps.Catalog.CommercialDefaultForVerified(catalog.Capability(capability), language, platform, verifiedFor)
 	} else {
-		model, rerr = h.deps.Catalog.DefaultForVerified(modelcatalog.Capability(capability), language, platform, verifiedFor)
+		model, rerr = h.deps.Catalog.DefaultForVerified(catalog.Capability(capability), language, platform, verifiedFor)
 	}
 	if rerr != nil {
-		if errors.Is(rerr, modelcatalog.ErrNoEligibleModel) || errors.Is(rerr, modelcatalog.ErrNoCommercialModel) {
+		if errors.Is(rerr, catalog.ErrNoEligibleModel) || errors.Is(rerr, catalog.ErrNoCommercialModel) {
 			return nil, connect.NewError(connect.CodeNotFound, rerr)
 		}
 		return nil, connect.NewError(connect.CodeInternal, rerr)
@@ -123,7 +118,7 @@ func (h *connectHandler) ResolveModel(ctx context.Context, req *connect.Request[
 
 	defaults := h.defaults(language, platform, verifiedFor, req.Msg.GetCommercial())
 	if engineID != "" {
-		defaults[modelcatalog.Capability(capability)] = model
+		defaults[catalog.Capability(capability)] = model
 	}
 	promotionVerified := verifiedFor(model)
 	defaultEligible := model.DefaultEligible() || promotionVerified
@@ -136,35 +131,10 @@ func (h *connectHandler) ResolveModel(ctx context.Context, req *connect.Request[
 	}), nil
 }
 
-// verificationCache memoizes release evidence checks for one request.
-func (h *connectHandler) verificationCache(ctx context.Context, platform modelcatalog.Platform, engineID string) func(modelcatalog.Model) bool {
-	cache := make(map[string]bool)
-	checked := make(map[string]bool)
-	return func(model modelcatalog.Model) bool {
-		if checked[model.ID] {
-			return cache[model.ID]
-		}
-		checked[model.ID] = true
-		resolvers := map[string]modelpromotion.Resolver{}
-		if h.deps.PromotionRegister != nil {
-			resolver := modelpromotion.ReviewedExperimentResolver{
-				Register: h.deps.PromotionRegister, Store: h.deps.QualificationEvidence, Catalog: h.deps.Catalog,
-				Platform: platform, EngineID: engineID, ProductBuild: h.deps.ProductBuild,
-			}
-			resolvers[modelpromotion.FacetCorpusQuality] = resolver
-			resolvers[modelpromotion.FacetLatency] = resolver
-			resolvers[modelpromotion.FacetMemory] = modelpromotion.MemoryResolver{Register: h.deps.PromotionRegister, Catalog: h.deps.Catalog, Platform: platform, EngineID: engineID}
-			resolvers[modelpromotion.FacetPlatform] = modelpromotion.PlatformResolver{Register: h.deps.PromotionRegister, Platform: platform, EngineID: engineID}
-		}
-		cache[model.ID] = modelpromotion.Verify(ctx, model, resolvers).VerifiedFor(model)
-		return cache[model.ID]
-	}
-}
-
-func (h *connectHandler) defaults(language string, platform modelcatalog.Platform, verifiedFor func(modelcatalog.Model) bool, commercial bool) map[modelcatalog.Capability]modelcatalog.Model {
-	defaults := make(map[modelcatalog.Capability]modelcatalog.Model)
-	for _, capability := range modelcatalog.DefaultCapabilities {
-		var model modelcatalog.Model
+func (h *connectHandler) defaults(language string, platform catalog.Platform, verifiedFor func(catalog.Model) bool, commercial bool) map[catalog.Capability]catalog.Model {
+	defaults := make(map[catalog.Capability]catalog.Model)
+	for _, capability := range catalog.DefaultCapabilities {
+		var model catalog.Model
 		var err error
 		if commercial {
 			model, err = h.deps.Catalog.CommercialDefaultForVerified(capability, language, platform, verifiedFor)
@@ -186,9 +156,9 @@ func parseCapabilityFilter(raw string) (string, error) {
 	if value == "" {
 		return "", nil
 	}
-	if _, ok := modelcatalog.CapabilityOrder(modelcatalog.Capability(value)); !ok {
-		known := make([]string, 0, len(modelcatalog.Capabilities))
-		for _, capability := range modelcatalog.Capabilities {
+	if _, ok := catalog.CapabilityOrder(catalog.Capability(value)); !ok {
+		known := make([]string, 0, len(catalog.Capabilities))
+		for _, capability := range catalog.Capabilities {
 			known = append(known, string(capability))
 		}
 		sort.Strings(known)
@@ -200,11 +170,11 @@ func parseCapabilityFilter(raw string) (string, error) {
 
 // platformFromProto maps the caller-supplied host description. A nil message
 // means "unconstrained", which is the same zero value the catalog expects.
-func platformFromProto(p *modelsv1.Platform) modelcatalog.Platform {
+func platformFromProto(p *modelsv1.Platform) catalog.Platform {
 	if p == nil {
-		return modelcatalog.Platform{}
+		return catalog.Platform{}
 	}
-	return modelcatalog.Platform{
+	return catalog.Platform{
 		OS:          strings.TrimSpace(p.GetOs()),
 		Arch:        strings.TrimSpace(p.GetArch()),
 		Accelerated: p.GetAccelerated(),
@@ -214,7 +184,7 @@ func platformFromProto(p *modelsv1.Platform) modelcatalog.Platform {
 	}
 }
 
-func explain(model modelcatalog.Model, language string, commercial bool, engineID string) string {
+func explain(model catalog.Model, language string, commercial bool, engineID string) string {
 	lang := "any language"
 	if language != "" {
 		lang = language
@@ -232,7 +202,7 @@ func explain(model modelcatalog.Model, language string, commercial bool, engineI
 		strings.Join(model.Roles, ","), model.Commercial)
 }
 
-func toProtoModel(model modelcatalog.Model, defaults map[modelcatalog.Capability]modelcatalog.Model, defaultEligible, promotionVerified bool) *modelsv1.ModelRecord {
+func toProtoModel(model catalog.Model, defaults map[catalog.Capability]catalog.Model, defaultEligible, promotionVerified bool) *modelsv1.ModelRecord {
 	isDefault := false
 	if winner, ok := defaults[model.Capability]; ok {
 		isDefault = winner.ID == model.ID
@@ -281,14 +251,14 @@ func toProtoModel(model modelcatalog.Model, defaults map[modelcatalog.Capability
 	}
 }
 
-func artifactResource(artifact *modelcatalog.Artifact) string {
+func artifactResource(artifact *catalog.Artifact) string {
 	if artifact == nil {
 		return ""
 	}
 	return artifact.Resource
 }
 
-func artifactName(artifact *modelcatalog.Artifact) string {
+func artifactName(artifact *catalog.Artifact) string {
 	if artifact == nil {
 		return ""
 	}
@@ -302,28 +272,28 @@ func derefFloat(v *float64) float64 {
 	return *v
 }
 
-func readinessToProto(readiness modelcatalog.Readiness) modelsv1.Readiness {
+func readinessToProto(readiness catalog.Readiness) modelsv1.Readiness {
 	switch readiness {
-	case modelcatalog.ReadinessAvailable:
+	case catalog.ReadinessAvailable:
 		return modelsv1.Readiness_READINESS_AVAILABLE
-	case modelcatalog.ReadinessCandidate:
+	case catalog.ReadinessCandidate:
 		return modelsv1.Readiness_READINESS_CANDIDATE
-	case modelcatalog.ReadinessExperimental:
+	case catalog.ReadinessExperimental:
 		return modelsv1.Readiness_READINESS_EXPERIMENTAL
-	case modelcatalog.ReadinessWatch:
+	case catalog.ReadinessWatch:
 		return modelsv1.Readiness_READINESS_WATCH
 	default:
 		return modelsv1.Readiness_READINESS_UNSPECIFIED
 	}
 }
 
-func commercialToProto(use modelcatalog.CommercialUse) modelsv1.CommercialUse {
+func commercialToProto(use catalog.CommercialUse) modelsv1.CommercialUse {
 	switch use {
-	case modelcatalog.CommercialYes:
+	case catalog.CommercialYes:
 		return modelsv1.CommercialUse_COMMERCIAL_USE_ALLOWED
-	case modelcatalog.CommercialNo:
+	case catalog.CommercialNo:
 		return modelsv1.CommercialUse_COMMERCIAL_USE_DISALLOWED
-	case modelcatalog.CommercialUnknown:
+	case catalog.CommercialUnknown:
 		return modelsv1.CommercialUse_COMMERCIAL_USE_UNKNOWN
 	default:
 		return modelsv1.CommercialUse_COMMERCIAL_USE_UNSPECIFIED

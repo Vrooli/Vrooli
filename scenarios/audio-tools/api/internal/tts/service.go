@@ -61,6 +61,8 @@ type CacheKey struct {
 	Backend        string
 	Voice          string
 	Speed          float64
+	Emotion        string
+	Energy         string
 	ResponseFormat string
 	Version        string
 	// ChunkIndex disambiguates the N ordered paragraphs of a single event so
@@ -276,6 +278,11 @@ func (s *Service) Synthesize(ctx context.Context, in SynthesizeInput) (Synthesiz
 		return SynthesizeResult{}, err
 	}
 	normalized.Speed = speed
+	direction, err := audio.NormalizeDirection(normalized.Emotion, normalized.Energy)
+	if err != nil {
+		return SynthesizeResult{}, fmt.Errorf("%w: %v", ErrInvalidArgument, err)
+	}
+	normalized.Emotion, normalized.Energy = direction.Emotion, direction.Energy
 
 	body, contentType, err := s.deps.SynthesizeAudio(ctx, normalized)
 	if err != nil {
@@ -323,6 +330,9 @@ func (s *Service) Synthesize(ctx context.Context, in SynthesizeInput) (Synthesiz
 		s.logger().Printf("tts-synthesize: complete WAV: %v", err)
 		return SynthesizeResult{}, fmt.Errorf("%w: synthesis returned incomplete WAV audio", ErrInternal)
 	}
+	if strings.HasPrefix(contentType, "audio/wav") {
+		data = audio.MasterSpeechWAV(data)
+	}
 
 	if normalized.EventID != "" && s.deps.PutCache != nil && len(data) > 0 {
 		version := normalized.Version
@@ -334,6 +344,8 @@ func (s *Service) Synthesize(ctx context.Context, in SynthesizeInput) (Synthesiz
 			Backend:        s.deps.CacheBackend,
 			Voice:          normalized.Voice,
 			Speed:          normalized.Speed,
+			Emotion:        normalized.Emotion,
+			Energy:         normalized.Energy,
 			ResponseFormat: normalized.ResponseFormat,
 			Version:        version,
 			ChunkIndex:     normalized.ChunkIndex,
@@ -372,11 +384,17 @@ func (s *Service) GetCache(_ context.Context, q CacheLookup) (SynthesizeResult, 
 	if _, ok := audioformat.OutputFormatFromString(responseFormat); !ok {
 		return SynthesizeResult{}, fmt.Errorf("%w: unsupported response_format; use mp3, wav, opus, or flac", ErrInvalidArgument)
 	}
+	direction, err := audio.NormalizeDirection(q.Emotion, q.Energy)
+	if err != nil {
+		return SynthesizeResult{}, fmt.Errorf("%w: %v", ErrInvalidArgument, err)
+	}
 	out, ok := s.deps.GetCache(CacheKey{
 		EventID:        q.EventID,
 		Backend:        s.deps.CacheBackend,
 		Voice:          voice,
 		Speed:          speed,
+		Emotion:        direction.Emotion,
+		Energy:         direction.Energy,
 		ResponseFormat: responseFormat,
 		Version:        version,
 		ChunkIndex:     q.ChunkIndex,

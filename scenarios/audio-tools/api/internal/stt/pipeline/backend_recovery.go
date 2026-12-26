@@ -8,7 +8,7 @@ import (
 	"os"
 	"syscall"
 
-	"audio-tools/internal/sttbackend"
+	"audio-tools/internal/stt/backend"
 )
 
 // EnvAutoEnsure is the operator toggle for on-demand STT backend recovery (plan

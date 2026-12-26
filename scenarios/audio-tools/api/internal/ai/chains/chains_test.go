@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"audio-tools/internal/ai/chains"
-	"audio-tools/internal/ai/sttchain"
+	"audio-tools/internal/stt/chain"
 	"audio-tools/internal/ai/summarizechain"
 	"audio-tools/internal/ai/ttschain"
 )

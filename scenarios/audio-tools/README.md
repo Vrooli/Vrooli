@@ -70,6 +70,26 @@ Use the runner's returned wait command once. A broad suite is not the default
 for a focused change. Dependency installation follows
 [package governance](../../docs/package-governance.md), not raw package-manager commands.
 
+## Evidence store and selection loop
+
+`api/internal/evidence` owns the single evidence store (cases, takes, readings, operator picks,
+fallbacks, drift canaries, route profiles), data-held sensor thresholds (`sensors.json`) and the
+checked lexicographic selection rule (`rule.json`, no weights or hidden multiplication). The
+product schema inventory creates the store tables with the scenario database. Sensors compute
+dictation accuracy, the shared speech defect floor (naturalness is a floor only), clone spectral
+match and conversation turn-taking. A route with no readings or a failed defect floor can never
+become the default silently; degraded replies use a declared fallback marked `degraded` with its
+reason and are recorded. The rule is checked in CI (`make rule-check`) and the command surface is:
+
+```bash
+cd scenarios/audio-tools/api
+go run ./cmd/evidence explain --db ../data/audio-tools.db --job dictate --platform linux/amd64 --condition gpu
+go run ./cmd/evidence verify-rule
+go run ./cmd/evidence canary --db ... --job dictate --platform linux/amd64 --device-class cpu
+```
+
+See the topic's `knowledge/LOOP.md` for the full loop contract and AU4 host proof.
+
 ## Documentation Map
 
 | Need | Start Here |

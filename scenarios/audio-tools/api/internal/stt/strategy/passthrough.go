@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"audio-tools/internal/ai/sttchain"
+	"audio-tools/internal/stt/chain"
 )
 
 // Passthrough is the strategy used for native-streaming providers

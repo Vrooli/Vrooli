@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"audio-tools/internal/capabilities"
-	"audio-tools/internal/capabilities/mocks"
+	"audio-tools/testsupport/capabilities/mocks"
 
 	"github.com/vrooli/api-core/schedule"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/common"

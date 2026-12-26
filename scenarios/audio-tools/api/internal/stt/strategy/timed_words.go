@@ -3,7 +3,7 @@ package strategy
 import (
 	"strings"
 
-	"audio-tools/internal/ai/sttchain"
+	"audio-tools/internal/stt/chain"
 	voice "audio-tools/internal/stt/pipeline"
 )
 

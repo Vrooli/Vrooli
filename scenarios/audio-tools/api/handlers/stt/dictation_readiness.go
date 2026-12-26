@@ -6,13 +6,13 @@ import (
 	"slices"
 	"time"
 
-	"audio-tools/internal/ai/sttchain"
 	"audio-tools/internal/audioformat"
 	"audio-tools/internal/capabilities"
-	"audio-tools/internal/providercatalog"
 	"audio-tools/internal/stt"
+	"audio-tools/internal/stt/chain"
 	"audio-tools/internal/stt/segmenter"
 
+	"audio-tools/internal/catalog"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/common"
 )
 
@@ -54,7 +54,7 @@ func DictationStreamReadiness(d Deps) func(context.Context, []capabilities.State
 		if ctx.Err() != nil {
 			return capabilities.DictationStream{Status: capabilities.StatusUnknown, Reason: "Dictation readiness check timed out"}
 		}
-		id, _ := providercatalog.ProviderIDForEngine(engineID)
+		id, _ := catalog.ProviderIDForEngine(engineID)
 		if choice.Tier == sttchain.TierBYOK {
 			id = start.BYOKProvider
 		}
@@ -66,7 +66,7 @@ func DictationStreamReadiness(d Deps) func(context.Context, []capabilities.State
 			reading.Reason = err.Error()
 		}
 		var mismatch *sttchain.StreamCompositionError
-		if provider, ok := providercatalog.ByID(id); ok && !errors.As(err, &mismatch) {
+		if provider, ok := catalog.ByID(id); ok && !errors.As(err, &mismatch) {
 			reading.OperatorCommand = provider.OperatorCommand
 		}
 		return reading

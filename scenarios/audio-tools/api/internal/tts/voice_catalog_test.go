@@ -38,6 +38,25 @@ func TestLocalKokoroMappingCoversEveryCanonicalVoice(t *testing.T) {
 	}
 }
 
+func TestLocalVoiceMappingsMapEachCanonicalVoiceToADistinctBackendVoice(t *testing.T) {
+	for name, mapping := range map[string]AdapterVoiceMap{
+		"kokoro": LocalKokoroMapping,
+		"kale":   LocalKaleMapping,
+	} {
+		seen := make(map[string]string, len(CanonicalVoiceIDs))
+		for _, canonical := range CanonicalVoiceIDs {
+			backend, ok := mapping[canonical]
+			if !ok || backend == "" {
+				t.Fatalf("%s mapping has no backend voice for %q", name, canonical)
+			}
+			if other, dup := seen[backend]; dup {
+				t.Fatalf("%s maps both %q and %q to backend voice %q; requested canonical voices must be distinguishable", name, other, canonical, backend)
+			}
+			seen[backend] = canonical
+		}
+	}
+}
+
 func TestVerifyCatalog_MissingCanonical(t *testing.T) {
 	partial := AdapterVoiceMap{
 		"voice.feminine.warm":   "af_bella",

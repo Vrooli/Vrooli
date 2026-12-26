@@ -14,11 +14,11 @@ import (
 	"github.com/stretchr/testify/require"
 	apidb "github.com/vrooli/api-core/database"
 
-	"audio-tools/internal/ai/sttchain"
 	"audio-tools/internal/audioformat"
 	"audio-tools/internal/logx"
 	"audio-tools/internal/store"
 	intstt "audio-tools/internal/stt"
+	"audio-tools/internal/stt/chain"
 	sttpipeline "audio-tools/internal/stt/pipeline"
 
 	db "github.com/vrooli/api-core/databasetest"

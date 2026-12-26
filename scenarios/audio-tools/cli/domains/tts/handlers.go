@@ -108,6 +108,8 @@ func (h *handlers) synthesizePrimitive() cliapp.PrimitiveHandler {
 				Voice:          voice,
 				VoiceOverrides: overrides,
 				Speed:          speed,
+				Emotion:        ctx.Flag("emotion"),
+				Energy:         ctx.Flag("energy"),
 				ResponseFormat: responseFormatFromFlag(ctx.Flag("format")),
 			})
 			resp, err := h.client.Synthesize(context.Background(), req)
@@ -175,6 +177,8 @@ func (h *handlers) synthesizeStream(ctx cliapp.RunContext) error {
 		Text:           ctx.Flag("text"),
 		Voice:          voice,
 		Speed:          speed,
+		Emotion:        ctx.Flag("emotion"),
+		Energy:         ctx.Flag("energy"),
 		ResponseFormat: responseFormatFromFlag(ctx.Flag("format")),
 	})
 	stream, err := h.client.SynthesizeStream(context.Background(), req)

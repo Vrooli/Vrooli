@@ -14,36 +14,42 @@ import (
 	"github.com/google/uuid"
 
 	"audio-tools/internal/ai/chains/tiered"
-	"audio-tools/internal/ai/sttchain"
 	"audio-tools/internal/audioformat"
 	"audio-tools/internal/byok/envelope"
 	"audio-tools/internal/capabilities"
+	"audio-tools/internal/evidence"
 	"audio-tools/internal/logx"
 	"audio-tools/internal/protomap"
 	"audio-tools/internal/recordingjobs"
 	"audio-tools/internal/recordinguploads"
 	"audio-tools/internal/store"
 	sttpkg "audio-tools/internal/stt"
+	"audio-tools/internal/stt/capacity"
+	"audio-tools/internal/stt/chain"
 	"audio-tools/internal/stt/diarization"
 	"audio-tools/internal/stt/ingress"
+	"audio-tools/internal/stt/native"
 	sttpipeline "audio-tools/internal/stt/pipeline"
 	"audio-tools/internal/stt/quality"
 	"audio-tools/internal/stt/session"
 	sttspeaker "audio-tools/internal/stt/speaker"
-	"audio-tools/internal/sttcapacity"
-	"audio-tools/internal/sttengine"
 
 	"github.com/vrooli/api-core/schedule"
 	"github.com/vrooli/vrooli/packages/capacity/activityedge"
 
+	"audio-tools/internal/catalog"
+	"audio-tools/internal/stt/streamidle"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/common"
 	sttv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/stt"
 )
 
 type Deps struct {
-	Chain    *sttchain.Chain
-	Selector *sttpkg.Selector
-	Registry *sttengine.Registry
+	Chain *sttchain.Chain
+	// EvidenceRouter selects the automatic dictation route from the checked
+	// evidence store. nil preserves explicit/legacy routing (tests without a store).
+	EvidenceRouter *evidence.Router
+	Selector       *sttpkg.Selector
+	Registry       *catalog.EngineRegistry
 	// SpeakerResource is the speaker-verification resource client used for
 	// enrollment + streaming verification. nil means the resource is not
 	// wired (enrollment fails FailedPrecondition; isolation falls back).
@@ -61,10 +67,10 @@ type Deps struct {
 	// (protected from idle reclaim) while a session is live. nil = no reporting.
 	Capacity          sttcapacity.Reporter
 	DefaultCredential DefaultCredentialResolver
-	EngineResolver    *sttengine.LiveResolver
+	EngineResolver    *catalog.LiveResolver
 	// Sessions is the server-owned replay ledger registry for Connect streams.
 	Sessions           *session.Registry
-	NativeTurnLifetime *NativeTurnLifetime
+	NativeTurnLifetime *native.Lifetime
 	RecordingJobs      *recordingjobs.Runtime
 	RecordingUploads   *recordinguploads.Service
 	Diarization        diarization.Client
@@ -72,7 +78,7 @@ type Deps struct {
 	// handshake. Zero selects the conservative default.
 	StreamIdleTimeout time.Duration
 	// StreamIdleTimerFactory is an injectable timer seam for stream lifecycle tests.
-	StreamIdleTimerFactory func(time.Duration) StreamIdleTimer
+	StreamIdleTimerFactory func(time.Duration) streamidle.Timer
 }
 
 // isNilDependency reports whether an optional dependency is absent, including a
@@ -122,7 +128,7 @@ func NewConnectHandler(d Deps) *connectHandler {
 		panic("stt.NewConnectHandler requires Deps.Clock")
 	}
 	if d.NativeTurnLifetime == nil {
-		d.NativeTurnLifetime = NewNativeTurnLifetime(context.Background())
+		d.NativeTurnLifetime = native.NewLifetime(context.Background())
 	}
 	if d.Sessions == nil {
 		d.Sessions = session.NewRegistry(0)
@@ -246,6 +252,14 @@ func (h *connectHandler) Transcribe(ctx context.Context, req *connect.Request[st
 			return response, nil
 		}
 	}
+	evidenceDecision := evidenceRouteDecision{}
+	automaticEvidenceRoute := !hostedBatch && modelID == "" && env.Provider == "" && env.Key == ""
+	if automaticEvidenceRoute && h.deps.EvidenceRouter != nil {
+		evidenceDecision, err = h.resolveEvidenceRoute(ctx, &chainReq)
+		if err != nil {
+			return nil, connect.NewError(connect.CodeUnavailable, err)
+		}
+	}
 	start := h.deps.Clock.Now()
 	resp := connect.NewResponse(&sttv1.TranscribeResponse{})
 	fallbackReason := ""
@@ -290,6 +304,11 @@ func (h *connectHandler) Transcribe(ctx context.Context, req *connect.Request[st
 	resp.Msg = h.responseFromResult(ctx, res, chainReq.Audio, cfg, speakerBatch == nil)
 	if speakerBatch != nil {
 		h.addBatchSpeakerPolicy(resp.Msg, speakerBatch)
+	}
+	h.applyEvidencePostProcessor(resp.Msg, evidenceDecision)
+	h.addEvidenceRoutePolicy(resp.Msg, evidenceDecision)
+	if routeHeader := EvidenceRouteHeader(evidenceDecision); routeHeader != "" {
+		resp.Header().Set("x-audio-tools-evidence-route", routeHeader)
 	}
 	if req.Msg.GetDiarizeSpeakers() {
 		if res.Tier != sttchain.TierLocal {
@@ -533,7 +552,7 @@ func mapChainError(err error) error {
 		return connect.NewError(connect.CodeUnavailable, err)
 	case errors.Is(err, sttpkg.ErrIncompatibleStrategyProvider), errors.Is(err, sttpkg.ErrStreamingDisabled):
 		return connect.NewError(connect.CodeFailedPrecondition, err)
-	case errors.Is(err, sttpkg.ErrNoEligibleProvider), errors.Is(err, sttengine.ErrNoServiceableEngine):
+	case errors.Is(err, sttpkg.ErrNoEligibleProvider), errors.Is(err, catalog.ErrNoServiceableEngine):
 		return connect.NewError(connect.CodeUnavailable, err)
 	}
 	return connect.NewError(connect.CodeInternal, err)

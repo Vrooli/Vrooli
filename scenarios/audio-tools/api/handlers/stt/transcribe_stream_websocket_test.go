@@ -13,14 +13,13 @@ import (
 	"testing"
 	"time"
 
-	"audio-tools/internal/ai/sttchain"
-	sttmocks "audio-tools/internal/ai/sttchain/mocks"
 	"audio-tools/internal/capabilities"
 	"audio-tools/internal/logx"
 	sttpkg "audio-tools/internal/stt"
-	"audio-tools/internal/stt/segmenter/testaudio"
+	"audio-tools/internal/stt/chain"
+	sttmocks "audio-tools/testsupport/stt/chain/mocks"
+	"audio-tools/testsupport/stt/segmenter/testaudio"
 	"audio-tools/internal/stt/session"
-	"audio-tools/internal/sttengine"
 
 	"connectrpc.com/connect"
 	"github.com/gorilla/mux"
@@ -29,6 +28,7 @@ import (
 	"github.com/vrooli/api-core/schedule"
 	"google.golang.org/protobuf/proto"
 
+	"audio-tools/internal/catalog"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/common"
 	sttv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/stt"
 )
@@ -49,7 +49,7 @@ func TestUnreadableSpeechSettingsStopReadinessAndAdmission(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			provider := observableSTTProvider{sttmocks.NewFakeProvider(sttchain.TierLocal, sttchain.ProviderTraits{Batch: true})}
 			chain := sttchain.NewChain(sttchain.Options{EnableLocal: true, LocalEngines: map[string]sttchain.Provider{"whisper-local": provider}})
-			reg := sttengine.Default()
+			reg := catalog.DefaultEngines()
 			deps := Deps{Chain: chain, Registry: reg, Selector: sttpkg.NewSelectorWithRegistry(chain, nil, reg),
 				Logger: logx.Std{}, Clock: schedule.System(), StreamConfig: settings}
 			ctx := context.Background()
@@ -151,7 +151,7 @@ func TestDictationCompositionMismatchRefusesAdmissionWithReadinessReason(t *test
 		"sherpa-streaming": sttchain.NewSherpaProvider(native.URL),
 		"whisper-local":    observableSTTProvider{sttmocks.NewFakeProvider(sttchain.TierLocal, sttchain.ProviderTraits{Batch: true})},
 	}})
-	registry := sttengine.Default()
+	registry := catalog.DefaultEngines()
 	deps := Deps{Chain: chain, Selector: sttpkg.NewSelectorWithRegistry(chain, nil, registry), Registry: registry,
 		Sessions: session.NewRegistry(0), Logger: logx.Std{}, Clock: schedule.System(),
 		StreamConfig: staticStreamConfig{raw: `{"engine_id":"sherpa-streaming"}`}}

@@ -13,9 +13,9 @@ import (
 	"testing"
 
 	"audio-tools/integrations/lpbs/clients"
-	"audio-tools/internal/ai/sttchain"
 	"audio-tools/internal/byok/envelope"
 	"audio-tools/internal/httpc"
+	"audio-tools/internal/stt/chain"
 	"connectrpc.com/connect"
 	"github.com/stretchr/testify/require"
 	"github.com/vrooli/api-core/consumeridentity"

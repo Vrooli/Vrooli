@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"audio-tools/internal/logx"
-	"audio-tools/internal/testutil/mocks"
+	"audio-tools/testsupport/testutil/mocks"
 )
 
 func TestFakeLogger_SatisfiesLogger(t *testing.T) {

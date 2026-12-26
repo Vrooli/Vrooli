@@ -9,15 +9,15 @@ import (
 	"testing"
 	"time"
 
-	"audio-tools/internal/ai/sttchain"
-	sttmocks "audio-tools/internal/ai/sttchain/mocks"
 	"audio-tools/internal/byok/envelope"
 	"audio-tools/internal/logx"
 	sttpkg "audio-tools/internal/stt"
-	"audio-tools/internal/stt/segmenter/testaudio"
+	"audio-tools/internal/stt/chain"
+	sttmocks "audio-tools/testsupport/stt/chain/mocks"
+	"audio-tools/testsupport/stt/segmenter/testaudio"
 	"audio-tools/internal/stt/session"
-	"audio-tools/internal/sttengine"
 
+	"audio-tools/internal/catalog"
 	"connectrpc.com/connect"
 	"github.com/gorilla/websocket"
 	"github.com/stretchr/testify/require"
@@ -60,7 +60,7 @@ func TestStreamOverrideAdmissionTransports(t *testing.T) {
 						cfg.raw = `{"streaming_mode":"off","engine_id":"sherpa-streaming","strategy_preference":"passthrough"}`
 					}
 					chain := sttchain.NewChain(sttchain.Options{EnableLocal: true, LocalEngines: locals, EnableBYOK: true, BYOK: remote})
-					registry := sttengine.Default()
+					registry := catalog.DefaultEngines()
 					sessions := session.NewRegistry(0)
 					deps := Deps{Chain: chain, Selector: sttpkg.NewSelectorWithRegistry(chain, nil, registry),
 						Registry: registry, Sessions: sessions, StreamConfig: cfg, Logger: logx.Std{}, Clock: schedule.System()}

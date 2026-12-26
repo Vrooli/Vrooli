@@ -13,7 +13,7 @@ import (
 
 	"audio-tools/handlers/health"
 	"audio-tools/internal/capabilities"
-	capmocks "audio-tools/internal/capabilities/mocks"
+	capmocks "audio-tools/testsupport/capabilities/mocks"
 	"audio-tools/internal/logx"
 	"audio-tools/internal/modulekit"
 	"audio-tools/internal/server"

@@ -1052,5 +1052,352 @@
     "revoked": "Approval cleared.",
     "revokeFailed": "The local preview was cleared. Server revocation could not be confirmed.",
     "previewOutput": "Play generated audition"
+  },
+  "studio": {
+    "common": {
+      "skipToContent": "Skip to content",
+      "allJobs": "All jobs",
+      "open": "Open",
+      "clear": "Clear",
+      "tryAgain": "Try again",
+      "unknownError": "Something went wrong. Try again.",
+      "saveError": "Couldn’t save on this device."
+    },
+    "shell": {
+      "brand": "Pan",
+      "homeAria": "Pan home",
+      "navAria": "Primary",
+      "home": "Home",
+      "setup": "Setup",
+      "more": "More",
+      "advanced": "Advanced workspace",
+      "diagnostics": "Diagnostics",
+      "dictationStudio": "Dictation Studio",
+      "voiceMapping": "Voice mapping",
+      "routingKeys": "Routing & keys",
+      "status": "Status",
+      "usage": "Usage",
+      "docs": "Docs"
+    },
+    "home": {
+      "eyebrow": "One place for every audio job",
+      "title": "What do you want to do with audio?",
+      "subtitle": "Pick a job or drop your files. No jargon and no account wall.",
+      "setupDoneStrong": "Set up",
+      "adjust": "Adjust",
+      "bannerTitle": "Start in about a minute",
+      "bannerBody": "Two short choices. We’ve already picked good defaults for you.",
+      "bannerCta": "Set up",
+      "chooseJob": "Choose a job",
+      "routeFooter": "Each result shows which route handled it. Local runs are free."
+    },
+    "jobs": {
+      "dictate": {
+        "name": "Dictate",
+        "desc": "Talk and get clean text."
+      },
+      "transcribe": {
+        "name": "Transcribe",
+        "desc": "Turn recordings into text."
+      },
+      "speak": {
+        "name": "Speak",
+        "desc": "Type it, hear it aloud."
+      },
+      "direct": {
+        "name": "Direct",
+        "desc": "Shape tone, pace and energy."
+      },
+      "clone": {
+        "name": "Clone",
+        "desc": "Set up a voice clone, consent first."
+      },
+      "converse": {
+        "name": "Converse",
+        "desc": "Live voice conversation when available."
+      }
+    },
+    "jobMeta": {
+      "dictate": {
+        "name": "Dictate",
+        "desc": "Talk, and get clean text you can paste anywhere."
+      },
+      "transcribe": {
+        "name": "Transcribe",
+        "desc": "Drop a recording and get the words back."
+      },
+      "speak": {
+        "name": "Speak",
+        "desc": "Type something and hear it aloud."
+      },
+      "direct": {
+        "name": "Direct",
+        "desc": "Shape how a voice sounds with plain controls."
+      },
+      "clone": {
+        "name": "Clone",
+        "desc": "Set up a voice clone with consent and rights first."
+      },
+      "converse": {
+        "name": "Converse",
+        "desc": "Talk back and forth when a live route is available."
+      },
+      "eyebrow": "Job",
+      "notFoundHeading": "That job doesn’t exist.",
+      "notFoundBody": "Pick one of the six jobs from your studio home.",
+      "advancedPrefix": "More tools are in the ",
+      "advancedLink": "advanced workspace",
+      "advancedSuffix": "."
+    },
+    "batch": {
+      "heading": "Drop a batch of files",
+      "subtitle": "Audio, video, or documents — we sort them and pick the right job.",
+      "chooseAria": "Choose files to add",
+      "choose": "Choose files",
+      "recentAria": "Recent dropped files",
+      "accepted": "Accepted {{count}} {{files}}: {{summary}}.",
+      "fileSingular": "file",
+      "filesPlural": "files",
+      "kinds": {
+        "video": "video",
+        "audio": "audio",
+        "documents": "documents",
+        "other": "other"
+      },
+      "actions": {
+        "video": "Ready to transcribe",
+        "audio": "Ready to transcribe",
+        "documents": "Ready to open",
+        "openTranscribe": "Open Transcribe",
+        "openDocument": "Open document",
+        "other": "Unsupported file type"
+      },
+      "sorting": "Sorting…",
+      "ready": "{{action}}",
+      "sortedCount": "Sorted {{count}} {{files}}: {{summary}}.",
+      "clear": "Clear list",
+      "cleared": "Cleared the batch list.",
+      "documentTitle": "Document",
+      "documentBack": "Back to studio",
+      "documentOpen": "Open in new tab",
+      "documentReadAloud": "Read aloud in Speak",
+      "documentUnsupported": "Preview isn’t available for this file type. You can still open it in a new tab.",
+      "documentMissing": "This file is no longer in the batch. Drop it again to reopen it.",
+      "documentNoText": "This document has no readable text preview.",
+      "queueTitle": "Dropped files",
+      "removeAria": "Remove {{name}}",
+      "documentLoading": "Loading document…",
+      "documentPreviewTitle": "Document preview"
+    },
+    "setup": {
+      "adjustEyebrow": "Adjust setup",
+      "quickEyebrow": "Quick setup",
+      "headingUse": "What will you use Pan for?",
+      "introUse": "Pick the closest one. It just chooses your starting defaults — every job stays available.",
+      "legendUse": "Main use",
+      "defaultBadge": "Default",
+      "usecases": {
+        "everyday": {
+          "title": "Everyday notes & messages",
+          "desc": "Quick dictation, voice memos and the odd transcription."
+        },
+        "meetings": {
+          "title": "Meetings & calls",
+          "desc": "Recordings turned into clear text you can copy."
+        },
+        "creating": {
+          "title": "Creating audio",
+          "desc": "Voiceovers, narration and shaping how voices sound."
+        },
+        "everything": {
+          "title": "A bit of everything",
+          "desc": "Start balanced — all six jobs stay one tap away."
+        }
+      },
+      "skipDefaults": "Skip — use defaults",
+      "continue": "Continue",
+      "back": "Back",
+      "step3Eyebrow": "Microphone",
+      "headingMic": "Check your mic (optional)",
+      "introMic": "One tap to make sure recording works. Or skip it and finish now.",
+      "micAlready": "Microphone already checked on this device.",
+      "micIdle": "Not checked yet — you can finish without this.",
+      "micChecking": "Checking for a microphone…",
+      "micOk": "Microphone works — you’re ready to record.",
+      "micWarn": "We couldn’t reach a microphone. Allow microphone access in your browser, or finish setup and try later.",
+      "testMic": "Test microphone",
+      "checking": "Checking…",
+      "finish": "Finish setup",
+      "doneEyebrow": "Setup complete",
+      "doneHeading": "You’re ready.",
+      "doneBody": "Everything is in one place. Start with any job or drop a batch of files.",
+      "micChecked": "Mic checked",
+      "micLater": "Mic left for later",
+      "openStudio": "Open my studio",
+      "tryDictation": "Try dictation",
+      "stepProgress": "Step {{step}} of {{total}}",
+      "progressAria": "Setup progress"
+    },
+    "dictate": {
+      "heading": "Record",
+      "trust": "Stays on this device",
+      "record": "Record",
+      "stop": "Stop",
+      "recordAria": "Start recording",
+      "stopAria": "Stop recording",
+      "hintIdle": "Tap once to start, again to stop.",
+      "hintRecording": "Listening… speak normally.",
+      "audioAria": "Your recording",
+      "unavailable": "Recording isn’t available in this browser. You can still type or paste your words below.",
+      "saved": "Saved a {{size}} recording on this device.",
+      "yourWords": "Your words",
+      "placeholder": "Record above, or type or paste here.",
+      "copy": "Copy text",
+      "tidy": "Tidy text",
+      "keepTidy": "Keep tidy-up on",
+      "tidyNote": "Tidy-up removes filler words like “um” and extra spaces before you paste.",
+      "copied": "Copied your text.",
+      "clipFail": "Clipboard isn’t available. Select the text and copy it.",
+      "nothingToTidy": "Nothing to tidy yet — record or type some words first.",
+      "tidied": "Removed filler words and extra spaces.",
+      "transcribing": "Transcribing your recording…",
+      "transcribed": "Saved a {{size}} recording and transcribed it on this device.",
+      "transcribeFailed": "Recording saved on this device, but transcription failed. Check that the local speech service is running, or type your words below.",
+      "noSpeech": "Recording saved on this device. No speech was heard — try again closer to the microphone.",
+      "micDenied": "Microphone access is blocked. Allow microphone access in your browser’s address bar, then press Record again.",
+      "micNotFound": "No microphone was found. Connect a microphone, or type your words below.",
+      "micFailed": "We couldn’t start the microphone. Check your browser permission and try again, or type your words below.",
+      "routeLine": "Handled by {{route}}.",
+      "tidyOff": "Turn “Keep tidy-up on” back on to tidy your text."
+    },
+    "transcribe": {
+      "heading": "Recording",
+      "trust": "Each result shows which route handled it",
+      "dropTitle": "Drop audio or video here",
+      "dropFormats": "MP3, WAV, M4A, MP4, MOV and more.",
+      "selected": "{{size}} selected",
+      "fileAria": "Choose an audio or video file",
+      "choose": "Choose file",
+      "run": "Transcribe",
+      "busy": "Transcribing…",
+      "working": "Working on your recording. Longer files take a little longer.",
+      "resultTitle": "Transcript",
+      "noSpeech": "No speech was found in this recording.",
+      "failed": "We couldn’t transcribe that file. Check that the local speech service is running, then try again.",
+      "restored": "Last transcript restored from this device.",
+      "fileRestored": "Last file restored from this device."
+    },
+    "speak": {
+      "heading": "Say something",
+      "trust": "Each result shows which route handled it",
+      "textLabel": "Text to speak",
+      "placeholder": "Type or paste what you want to hear.",
+      "style": "Style",
+      "styles": {
+        "natural": "Natural",
+        "warm": "Warm",
+        "deep": "Deep"
+      },
+      "voice": "Voice",
+      "speed": "Speed",
+      "speeds": {
+        "relaxed": "Relaxed",
+        "normal": "Normal",
+        "brisk": "Brisk"
+      },
+      "run": "Speak",
+      "busy": "Making audio…",
+      "hint": "Local voice runs free. Every result shows its actual route.",
+      "resultTitle": "Your audio",
+      "audioAria": "Generated speech",
+      "resultHint": "Press play to listen. Nothing plays on its own.",
+      "voices": {
+        "feminineWarm": "Warm — female",
+        "feminineNeutral": "Clear — female",
+        "masculineWarm": "Warm — male",
+        "masculineNeutral": "Clear — male",
+        "neutralDefault": "Neutral"
+      },
+      "failed": "We couldn’t make audio just now. Check that the local voice is running, then try again."
+    },
+    "direct": {
+      "heading": "Direction",
+      "trust": "Plain-language controls",
+      "script": "Script",
+      "placeholder": "Write the line, or paste a short script.",
+      "voice": "Voice",
+      "pauses": "Pauses",
+      "pauseOptions": {
+        "natural": "Natural",
+        "short": "Short and brisk",
+        "dramatic": "Dramatic"
+      },
+      "pauseSummary": {
+        "natural": "Natural",
+        "short": "Short",
+        "dramatic": "Dramatic"
+      },
+      "emotion": "Emotion",
+      "emotions": {
+        "neutral": "Neutral",
+        "warm": "Warm",
+        "excited": "Excited",
+        "calm": "Calm"
+      },
+      "energyLabel": "Energy · {{label}}",
+      "paceLabel": "Pace · {{label}}",
+      "levels": {
+        "gentle": "Gentle",
+        "balanced": "Balanced",
+        "high": "High",
+        "slow": "Slow",
+        "steady": "Steady",
+        "quick": "Quick"
+      },
+      "summary": "Direction: {{emotion}} · {{energy}} energy · {{pace}} pace · {{pauses}} pauses.",
+      "run": "Preview direction",
+      "busy": "Rendering…",
+      "resultTitle": "Directed preview",
+      "audioAria": "Directed speech preview",
+      "honestNote": "Voice, speaking speed (from emotion, energy and pace) and pause marks are applied to this preview.",
+      "failed": "We couldn’t render that direction just now. Check the local voice service and try again."
+    },
+    "clone": {
+      "heading": "Consent first",
+      "trust": "Consent comes before any audio",
+      "nameLabel": "Voice name",
+      "namePlaceholder": "e.g. Studio narrator",
+      "sampleLabel": "Reference recording",
+      "consentPermission": "I have this person’s recorded permission to clone their voice.",
+      "consentAdult": "This voice belongs to an adult, not a child.",
+      "consentRevocable": "I understand I can revoke or delete this voice at any time.",
+      "save": "Save consent & continue",
+      "hint": "Nothing is uploaded until consent is saved.",
+      "saved": "Consent recorded on this device.",
+      "savedName": "Consent recorded on this device for “{{name}}”.",
+      "deleteConsent": "Delete consent record",
+      "consentRecorded": "Consent record saved {{at}} — permission, adult-only and revoke confirmed.",
+      "chooseRecording": "Choose recording",
+      "sampleChosen": "{{name}} · {{size}}",
+      "needSample": "Add a voice name and a reference recording to continue.",
+      "needProvider": "Voice creation isn’t connected on this deployment yet. Your consent record is saved on this device; connect a cloud provider to generate the voice.",
+      "openProvider": "Open provider setup",
+      "downloadConsent": "Download consent record",
+      "disclosure": "Any voice made from this recording is labelled as AI-generated."
+    },
+    "converse": {
+      "heading": "Live conversation",
+      "trust": "Mic only turns on when you start",
+      "checking": "Checking availability on this device…",
+      "ready": "Ready · {{provider}} / {{model}}",
+      "capHint": "You set a spending cap before the conversation starts. You can interrupt at any time.",
+      "start": "Start conversation",
+      "unsupported": "This browser doesn’t support live microphone sessions.",
+      "unavailable": "Live conversation isn’t available on this deployment yet.",
+      "fallbackHint": "Everything else still works. Try again later or check back when the live route is connected.",
+      "errorPrefix": "We couldn’t check conversation availability.",
+      "checkAgain": "Check again",
+      "reviewRoute": "Back to studio"
+    }
   }
 }

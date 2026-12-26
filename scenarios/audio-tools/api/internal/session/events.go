@@ -111,6 +111,13 @@ const (
 
 type VADEvent struct {
 	State VADState
+	// SpeechStartAt is the first voiced frame timestamp of this turn when the
+	// transport can prove it; it lets barge-in latency be measured from the
+	// caller's actual speech onset rather than from the later VAD confirmation.
+	SpeechStartAt time.Time `json:",omitempty"`
+	// LastVoiceAt is the last voiced frame timestamp observed before the
+	// silence confirmation that ended the turn.
+	LastVoiceAt time.Time `json:",omitempty"`
 }
 
 type ToolEvent struct {

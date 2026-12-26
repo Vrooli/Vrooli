@@ -12,13 +12,13 @@ import (
 	"testing"
 	"time"
 
-	"audio-tools/internal/ai/sttchain"
 	"audio-tools/internal/logx"
-	"audio-tools/internal/modelcatalog"
 	sttpkg "audio-tools/internal/stt"
+	"audio-tools/internal/stt/chain"
 	"audio-tools/internal/stt/session"
-	"audio-tools/internal/sttengine"
 
+	"audio-tools/internal/catalog"
+	"audio-tools/internal/stt/native"
 	"github.com/gorilla/websocket"
 	"github.com/stretchr/testify/require"
 	"github.com/vrooli/api-core/filerouting"
@@ -85,7 +85,7 @@ func TestRetainedNativeAttachmentDoesNotResendRetiredPartial(t *testing.T) {
 
 func TestRetainedNativeOwnerCrossesWebSocketAndConnect(t *testing.T) {
 	t.Setenv("AUDIO_SHERPA_MODEL_ID", retainedTestModel)
-	model, ok := modelcatalog.Default().ByEngineModelID("sherpa-streaming", retainedTestModel)
+	model, ok := catalog.DefaultModels().ByEngineModelID("sherpa-streaming", retainedTestModel)
 	require.True(t, ok)
 	var nativeStarts, nativeEnds atomic.Int32
 	frames := make(chan byte, 16)
@@ -147,7 +147,7 @@ func TestRetainedNativeOwnerCrossesWebSocketAndConnect(t *testing.T) {
 		}
 	}()
 
-	registry := sttengine.Default()
+	registry := catalog.DefaultEngines()
 	chain := sttchain.NewChain(sttchain.Options{EnableLocal: true, LocalEngines: map[string]sttchain.Provider{
 		"sherpa-streaming": sttchain.NewSherpaProvider(provider.URL),
 	}})
@@ -155,7 +155,7 @@ func TestRetainedNativeOwnerCrossesWebSocketAndConnect(t *testing.T) {
 	roots := filerouting.New(storage.Paths{DataDir: dataRoot})
 	sessions, err := session.NewRoutedDiskRegistry(roots, 0)
 	require.NoError(t, err)
-	lifetime := NewNativeTurnLifetime(context.Background())
+	lifetime := native.NewLifetime(context.Background())
 	h := NewConnectHandler(Deps{Chain: chain, Selector: sttpkg.NewSelectorWithRegistry(chain, nil, registry), Registry: registry,
 		Sessions: sessions, Logger: logx.Std{}, Clock: schedule.System(), NativeTurnLifetime: lifetime,
 		StreamConfig: staticStreamConfig{raw: `{"engine_id":"sherpa-streaming","strategy_preference":"passthrough"}`}})
@@ -366,10 +366,10 @@ func TestRetainedNativeOwnerCrossesWebSocketAndConnect(t *testing.T) {
 
 func TestNativeTurnShutdownCancelsAndJoinsWithoutRequestValues(t *testing.T) {
 	type foreignKey struct{}
-	lifetime := NewNativeTurnLifetime(context.Background())
+	lifetime := native.NewLifetime(context.Background())
 	registry := session.NewRegistry(0)
 	ctx := context.WithValue(t.Context(), foreignKey{}, "request-only")
-	root, release, err := lifetime.begin()
+	root, release, err := lifetime.Begin()
 	require.NoError(t, err)
 	owner, err := registry.OwnerContext(root, ctx)
 	require.NoError(t, err)
@@ -384,7 +384,7 @@ func TestNativeTurnShutdownCancelsAndJoinsWithoutRequestValues(t *testing.T) {
 	defer cancel()
 	require.NoError(t, lifetime.Close(stop))
 	require.Equal(t, context.Canceled, owner.Err())
-	require.Error(t, func() error { _, _, err := lifetime.begin(); return err }())
+	require.Error(t, func() error { _, _, err := lifetime.Begin(); return err }())
 	select {
 	case <-released:
 	default:

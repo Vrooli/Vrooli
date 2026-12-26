@@ -82,9 +82,6 @@ importers:
         specifier: 2.6.1
         version: 2.6.1
     devDependencies:
-      '@vrooli/string-registry':
-        specifier: file:../../../packages/string-registry
-        version: file:../../../packages/string-registry
       '@eslint/js':
         specifier: ^9.39.2
         version: 9.39.4
@@ -118,6 +115,9 @@ importers:
       '@vitest/coverage-v8':
         specifier: ^4.1.12
         version: 4.1.12(vitest@4.1.12)
+      '@vrooli/string-registry':
+        specifier: file:../../../packages/string-registry
+        version: file:../../../packages/string-registry
       autoprefixer:
         specifier: ^10.4.20
         version: 10.5.0(postcss@8.5.32)

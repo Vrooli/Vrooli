@@ -5,13 +5,13 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"audio-tools/internal/providercatalog"
+	"audio-tools/internal/catalog"
 )
 
 // TestKnownMatchesActiveCatalog proves capabilities.Known is the generated
 // active provider catalogue, not a hand-maintained second list.
 func TestKnownMatchesActiveCatalog(t *testing.T) {
-	active := providercatalog.Active()
+	active := catalog.Active()
 	require.Len(t, Known, len(active))
 
 	activeIDs := make([]string, 0, len(active))
@@ -35,7 +35,7 @@ func TestKnownExcludesPlannedProviders(t *testing.T) {
 }
 
 func TestEveryActiveFeatureMapsToCapability(t *testing.T) {
-	for _, provider := range providercatalog.Active() {
+	for _, provider := range catalog.Active() {
 		for _, feature := range provider.Features {
 			capability, ok := CapabilityForFeature(feature)
 			require.Truef(t, ok, "provider %q feature %q must map to a diagnostics capability", provider.ID, feature)
@@ -45,8 +45,8 @@ func TestEveryActiveFeatureMapsToCapability(t *testing.T) {
 }
 
 func TestEveryLocalProviderHasResource(t *testing.T) {
-	for _, provider := range providercatalog.Active() {
-		if provider.Kind != providercatalog.KindLocalResource {
+	for _, provider := range catalog.Active() {
+		if provider.Kind != catalog.KindLocalResource {
 			continue
 		}
 		slug, ok := ResourceSlugForProviderID(provider.ID)
@@ -56,11 +56,11 @@ func TestEveryLocalProviderHasResource(t *testing.T) {
 }
 
 func TestActionsOnlyForLocalResources(t *testing.T) {
-	for _, provider := range providercatalog.All() {
+	for _, provider := range catalog.All() {
 		if len(provider.Actions) == 0 {
 			continue
 		}
-		require.Equalf(t, providercatalog.KindLocalResource, provider.Kind, "%q advertises actions but is not a local resource", provider.ID)
+		require.Equalf(t, catalog.KindLocalResource, provider.Kind, "%q advertises actions but is not a local resource", provider.ID)
 		require.Truef(t, IsLocalProvider(provider.ID), "%q advertises actions but is not lifecycle-targetable", provider.ID)
 	}
 }
@@ -70,20 +70,20 @@ func TestPlannedProvidersAreNotProbed(t *testing.T) {
 	for _, def := range Known {
 		known[def.ID] = struct{}{}
 	}
-	for _, provider := range providercatalog.All() {
-		if provider.Status == providercatalog.StatusActive {
+	for _, provider := range catalog.All() {
+		if provider.Status == catalog.StatusActive {
 			continue
 		}
 		_, present := known[provider.ID]
 		require.Falsef(t, present, "%s provider %q must not be in capabilities.Known", provider.Status, provider.ID)
-		require.Equalf(t, providercatalog.CheckerNone, provider.CheckerKind, "%s provider %q must not be probed", provider.Status, provider.ID)
+		require.Equalf(t, catalog.CheckerNone, provider.CheckerKind, "%s provider %q must not be probed", provider.Status, provider.ID)
 	}
 }
 
 func TestPullModelOnlyForOllama(t *testing.T) {
-	for _, provider := range providercatalog.All() {
+	for _, provider := range catalog.All() {
 		for _, action := range provider.Actions {
-			if action == providercatalog.ActionPullModel {
+			if action == catalog.ActionPullModel {
 				require.Equalf(t, "ollama", provider.ID, "pull_model must only be advertised by ollama")
 			}
 		}
@@ -98,8 +98,8 @@ func TestPullModelOnlyForOllama(t *testing.T) {
 // honest. It intentionally uses every generated helper so none can drift or be
 // deleted without a compile/test failure.
 func TestGeneratedHelpersMatchProviderCatalog(t *testing.T) {
-	for _, feature := range providercatalog.KnownFeatures() {
-		wantCatalog, wantOK := providercatalog.CapabilityForFeature(feature)
+	for _, feature := range catalog.KnownFeatures() {
+		wantCatalog, wantOK := catalog.CapabilityForFeature(feature)
 		wantProto, wantProtoOK := CapabilityForFeature(feature)
 		gotProto, gotOK := generatedCapabilityForFeature(feature)
 		require.Equalf(t, wantOK, wantProtoOK, "feature %q", feature)
@@ -108,7 +108,7 @@ func TestGeneratedHelpersMatchProviderCatalog(t *testing.T) {
 		require.NotEmpty(t, wantCatalog)
 	}
 
-	for _, provider := range providercatalog.All() {
+	for _, provider := range catalog.All() {
 		require.Equalf(t, TierForProviderID(provider.ID), generatedTierForProviderID(provider.ID), "tier for %q", provider.ID)
 
 		wantSlug, wantLocal := ResourceSlugForProviderID(provider.ID)
@@ -122,7 +122,7 @@ func TestGeneratedHelpersMatchProviderCatalog(t *testing.T) {
 		for _, action := range provider.Actions {
 			wantActions = append(wantActions, string(action))
 		}
-		if provider.Status != providercatalog.StatusActive || provider.Kind != providercatalog.KindLocalResource {
+		if provider.Status != catalog.StatusActive || provider.Kind != catalog.KindLocalResource {
 			wantActions = nil
 		}
 		require.Equalf(t, wantActions, generatedActionsForProvider(provider.ID), "actions for %q", provider.ID)
@@ -135,17 +135,17 @@ func TestGeneratedHelpersMatchProviderCatalog(t *testing.T) {
 // this package owns catalog vocabulary and cannot import bootstrap without a
 // dependency cycle.
 func TestEveryActiveLocalProviderHasBootstrapChecker(t *testing.T) {
-	for _, provider := range providercatalog.Active() {
+	for _, provider := range catalog.Active() {
 		if !IsLocalProvider(provider.ID) {
 			continue
 		}
-		if provider.CheckerKind == providercatalog.CheckerNone {
-			require.Equalf(t, providercatalog.HealthProfileNone, provider.HealthProfile, "active local provider %q without a checker needs an explicit no-checker declaration", provider.ID)
+		if provider.CheckerKind == catalog.CheckerNone {
+			require.Equalf(t, catalog.HealthProfileNone, provider.HealthProfile, "active local provider %q without a checker needs an explicit no-checker declaration", provider.ID)
 			continue
 		}
 		require.Truef(t, provider.HealthProfile != "" || provider.TTSRuntime != nil,
 			"active local provider %q must declare health_profile or tts_runtime", provider.ID)
-		if provider.HealthProfile == providercatalog.HealthProfileNone {
+		if provider.HealthProfile == catalog.HealthProfileNone {
 			t.Errorf("active local provider %q declares no-checker profile with checker_kind %q", provider.ID, provider.CheckerKind)
 		}
 	}
@@ -153,7 +153,7 @@ func TestEveryActiveLocalProviderHasBootstrapChecker(t *testing.T) {
 
 func TestLocalProviderIDsWrapper(t *testing.T) {
 	ids := LocalProviderIDs()
-	require.Equal(t, providercatalog.LocalProviderIDs(), ids)
+	require.Equal(t, catalog.LocalProviderIDs(), ids)
 	require.Contains(t, ids, "kyutai-stt", "local actions must surface kyutai-stt")
 	require.Equal(t, ids, LocalProviderIDs(), "order must be deterministic")
 

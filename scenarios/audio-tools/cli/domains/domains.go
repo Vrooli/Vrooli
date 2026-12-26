@@ -4,9 +4,7 @@ import (
 	"time"
 
 	"audio-tools/cli/domains/audio"
-	"audio-tools/cli/domains/corpus"
 	"audio-tools/cli/domains/diagnostics"
-	"audio-tools/cli/domains/experiment"
 	"audio-tools/cli/domains/health"
 	"audio-tools/cli/domains/measures"
 	"audio-tools/cli/domains/model"
@@ -92,14 +90,6 @@ func subcommandGroups(core *cliapp.ScenarioApp, manifest []byte, now func() time
 	if err != nil {
 		return nil, err
 	}
-	corpusGroup, err := corpus.Register(core, manifest)
-	if err != nil {
-		return nil, err
-	}
-	experimentGroup, err := experiment.Register(core, manifest)
-	if err != nil {
-		return nil, err
-	}
 	measureGroup, err := measures.Register(core, manifest)
 	if err != nil {
 		return nil, err
@@ -117,8 +107,6 @@ func subcommandGroups(core *cliapp.ScenarioApp, manifest []byte, now func() time
 		diagnosticsGroup,
 		healthGroup,
 		providerGroup,
-		corpusGroup,
-		experimentGroup,
 		measureGroup,
 	}, nil
 }

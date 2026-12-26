@@ -7,9 +7,9 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"audio-tools/internal/ai/sttchain"
+	"audio-tools/internal/stt/chain"
 	"audio-tools/internal/stt/ingress"
-	"audio-tools/internal/stt/ingress/mocks"
+	"audio-tools/testsupport/stt/ingress/mocks"
 )
 
 // drain collects every chunk from a channel until it closes.

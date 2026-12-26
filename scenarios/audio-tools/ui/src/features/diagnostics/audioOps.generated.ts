@@ -1,6 +1,6 @@
 // AUTO-GENERATED — do not edit by hand.
 //
-// Source : api/internal/operationcatalog/operations.seed.json
+// Source : api/internal/catalog/catalog.seed.json
 // Codegen: cd api && go run ./cmd/gen-operations
 //
 // Drift gate: api/internal/operationcatalog/catalog_test.go compares this

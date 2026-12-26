@@ -14,6 +14,7 @@ import (
 
 	"audio-tools/internal/audioformat"
 	"audio-tools/internal/recordingjobs"
+	"audio-tools/internal/stt/ingress"
 	"github.com/google/uuid"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/common"
 	sttv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/stt"
@@ -47,7 +48,7 @@ func (h *connectHandler) transcribeCheckpointedSource(ctx context.Context, work 
 	}
 	codec, _ := audioformat.FromProto(input.GetFormat())
 	if input.GetDenoiseEnabled() {
-		enhanced, enhancedBytes, err := denoiseRecordingSource(ctx, engine, codec, source, indexed, size)
+		enhanced, enhancedBytes, err := ingress.DenoiseRecordingSource(ctx, engine, codec, source, indexed, size)
 		if err != nil {
 			if errors.Is(err, audioformat.ErrFfmpegRequired) {
 				return nil, "denoising_unavailable"

@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	"audio-tools/internal/ai/sttchain"
 	"audio-tools/internal/logx"
+	"audio-tools/internal/stt/chain"
 
 	"github.com/vrooli/api-core/schedule"
 )

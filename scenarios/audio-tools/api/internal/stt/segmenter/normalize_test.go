@@ -12,13 +12,13 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/goleak"
 
-	"audio-tools/internal/ai/sttchain"
+	"audio-tools/internal/stt/chain"
 	"audio-tools/internal/audioformat"
-	afmocks "audio-tools/internal/audioformat/mocks"
+	afmocks "audio-tools/testsupport/audioformat/mocks"
 	"audio-tools/internal/capabilities"
 	"audio-tools/internal/stt"
 	pipeline "audio-tools/internal/stt/pipeline"
-	"audio-tools/internal/stt/segmenter/testaudio"
+	"audio-tools/testsupport/stt/segmenter/testaudio"
 )
 
 // fakeChecker forces a capability status without probing a real resource.

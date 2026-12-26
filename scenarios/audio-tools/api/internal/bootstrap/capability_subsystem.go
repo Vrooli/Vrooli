@@ -4,9 +4,8 @@ import (
 	"time"
 
 	"audio-tools/internal/capabilities"
+	"audio-tools/internal/catalog"
 	"audio-tools/internal/httpc"
-	"audio-tools/internal/modelcatalog"
-	"audio-tools/internal/providercatalog"
 	intsumm "audio-tools/internal/summarize"
 )
 
@@ -18,7 +17,7 @@ type capabilitySubsystem struct {
 }
 
 type ttsCapabilityRoute struct {
-	provider      providercatalog.Provider
+	provider      catalog.Provider
 	backend       string
 	url           string
 	path          string
@@ -35,29 +34,29 @@ type healthAdapter func(Env, httpc.Doer, httpc.Doer, capabilities.Checker, intsu
 
 // Adapter selection is by declared health profile. Provider IDs do not appear
 // here, so providers can reuse a profile without adding another branch.
-var healthAdapters = map[providercatalog.HealthProfile]healthAdapter{
-	providercatalog.HealthProfileWhisperSilent: func(env Env, ready, live httpc.Doer, _ capabilities.Checker, _ intsumm.SummarizeConfig) healthCheckers {
+var healthAdapters = map[catalog.HealthProfile]healthAdapter{
+	catalog.HealthProfileWhisperSilent: func(env Env, ready, live httpc.Doer, _ capabilities.Checker, _ intsumm.SummarizeConfig) healthCheckers {
 		return healthCheckers{readiness: &capabilities.WhisperChecker{BaseURL: env.WhisperURL, Doer: ready, Managed: env.WhisperOwner}, liveness: &capabilities.ResourceChecker{URL: env.WhisperURL + "/", Doer: live}}
 	},
-	providercatalog.HealthProfileOllamaModelAware: func(env Env, ready, live httpc.Doer, _ capabilities.Checker, cfg intsumm.SummarizeConfig) healthCheckers {
+	catalog.HealthProfileOllamaModelAware: func(env Env, ready, live httpc.Doer, _ capabilities.Checker, cfg intsumm.SummarizeConfig) healthCheckers {
 		return healthCheckers{readiness: &capabilities.OllamaChecker{BaseURL: env.OllamaURL, Doer: ready, ModelFn: func() string { return cfg.Model }}, liveness: &capabilities.ResourceChecker{URL: env.OllamaURL + "/api/tags", Doer: live}}
 	},
-	providercatalog.HealthProfileRequestScoped: func(_ Env, _, _ httpc.Doer, checker capabilities.Checker, _ intsumm.SummarizeConfig) healthCheckers {
+	catalog.HealthProfileRequestScoped: func(_ Env, _, _ httpc.Doer, checker capabilities.Checker, _ intsumm.SummarizeConfig) healthCheckers {
 		return healthCheckers{readiness: checker, liveness: checker}
 	},
-	providercatalog.HealthProfileTranscode: func(_ Env, _, _ httpc.Doer, _ capabilities.Checker, _ intsumm.SummarizeConfig) healthCheckers {
+	catalog.HealthProfileTranscode: func(_ Env, _, _ httpc.Doer, _ capabilities.Checker, _ intsumm.SummarizeConfig) healthCheckers {
 		return healthCheckers{readiness: &capabilities.TranscodeChecker{}, liveness: &capabilities.TranscodeChecker{}}
 	},
 }
 
-func resolveDeclaredHealth(providers []providercatalog.Provider, env Env, readinessDoer, livenessDoer httpc.Doer, byok map[string]capabilities.Checker, cfg intsumm.SummarizeConfig) (map[string]capabilities.Checker, map[string]capabilities.Checker, []capabilities.Checker, []capabilities.Checker) {
+func resolveDeclaredHealth(providers []catalog.Provider, env Env, readinessDoer, livenessDoer httpc.Doer, byok map[string]capabilities.Checker, cfg intsumm.SummarizeConfig) (map[string]capabilities.Checker, map[string]capabilities.Checker, []capabilities.Checker, []capabilities.Checker) {
 	readiness, liveness := map[string]capabilities.Checker{}, map[string]capabilities.Checker{}
 	var readinessAggregate, livenessAggregate []capabilities.Checker
 	for _, provider := range providers {
-		if provider.HealthProfile == "" || provider.HealthProfile == providercatalog.HealthProfileNone {
+		if provider.HealthProfile == "" || provider.HealthProfile == catalog.HealthProfileNone {
 			continue
 		}
-		if provider.HealthProfile == providercatalog.HealthProfileHTTP {
+		if provider.HealthProfile == catalog.HealthProfileHTTP {
 			checkers := declaredHTTPHealth(provider, env, readinessDoer, livenessDoer)
 			storeHealthCheckers(provider, checkers, readiness, liveness, &readinessAggregate, &livenessAggregate)
 			continue
@@ -72,7 +71,7 @@ func resolveDeclaredHealth(providers []providercatalog.Provider, env Env, readin
 	return readiness, liveness, readinessAggregate, livenessAggregate
 }
 
-func declaredHTTPHealth(provider providercatalog.Provider, env Env, ready, live httpc.Doer) healthCheckers {
+func declaredHTTPHealth(provider catalog.Provider, env Env, ready, live httpc.Doer) healthCheckers {
 	probe := provider.HealthProbe
 	if probe == nil {
 		return healthCheckers{}
@@ -91,26 +90,26 @@ func declaredHTTPHealth(provider providercatalog.Provider, env Env, ready, live 
 	return checkers
 }
 
-func healthBaseURL(env Env, field providercatalog.HealthBaseURLField) string {
+func healthBaseURL(env Env, field catalog.HealthBaseURLField) string {
 	switch field {
-	case providercatalog.HealthBaseURLWhisper:
+	case catalog.HealthBaseURLWhisper:
 		return env.WhisperURL
-	case providercatalog.HealthBaseURLKyutai:
+	case catalog.HealthBaseURLKyutai:
 		return env.KyutaiURL
-	case providercatalog.HealthBaseURLSherpa:
+	case catalog.HealthBaseURLSherpa:
 		return env.SherpaURL
-	case providercatalog.HealthBaseURLSpeaker:
+	case catalog.HealthBaseURLSpeaker:
 		return env.SpeakerVerificationURL
-	case providercatalog.HealthBaseURLNemotron:
+	case catalog.HealthBaseURLNemotron:
 		return env.NemotronURL
-	case providercatalog.HealthBaseURLOllama:
+	case catalog.HealthBaseURLOllama:
 		return env.OllamaURL
 	default:
 		return ""
 	}
 }
 
-func storeHealthCheckers(provider providercatalog.Provider, checkers healthCheckers, readiness, liveness map[string]capabilities.Checker, readinessAggregate, livenessAggregate *[]capabilities.Checker) {
+func storeHealthCheckers(provider catalog.Provider, checkers healthCheckers, readiness, liveness map[string]capabilities.Checker, readinessAggregate, livenessAggregate *[]capabilities.Checker) {
 	if checkers.readiness != nil {
 		readiness[provider.ID] = checkers.readiness
 	}
@@ -131,7 +130,7 @@ func storeHealthCheckers(provider providercatalog.Provider, checkers healthCheck
 	}
 }
 
-func buildCapabilitySubsystem(env Env, localTTSURL, selectedTTSBackend string, selectedProvider providercatalog.Provider, byokCheckers map[string]capabilities.Checker) (capabilitySubsystem, error) {
+func buildCapabilitySubsystem(env Env, localTTSURL, selectedTTSBackend string, selectedProvider catalog.Provider, byokCheckers map[string]capabilities.Checker) (capabilitySubsystem, error) {
 	doer := httpc.DefaultDoer()
 	readinessDoer := httpc.ReadinessDoer()
 	livenessDoer := httpc.LivenessDoer()
@@ -144,7 +143,7 @@ func buildCapabilitySubsystem(env Env, localTTSURL, selectedTTSBackend string, s
 	ttsMaps := buildTTSCapabilityMaps(routes, readinessDoer, livenessDoer)
 	capsCheckers := ttsMaps.readiness
 	livenessCheckers := ttsMaps.liveness
-	allProviders := providercatalog.All()
+	allProviders := catalog.All()
 	declaredReadiness, declaredLiveness, readinessAggregate, livenessAggregate := resolveDeclaredHealth(allProviders, env, readinessDoer, livenessDoer, byokCheckers, summCfg)
 	sharedCapabilityCheckers := declaredReadiness
 	for id, checker := range declaredLiveness {
@@ -164,20 +163,20 @@ func buildCapabilitySubsystem(env Env, localTTSURL, selectedTTSBackend string, s
 	return capabilitySubsystem{registry: capsRegistry, livenessCheckers: livenessCheckers, doer: doer, summarizeConfig: summCfg}, nil
 }
 
-func ttsRuntimeProviders(env Env, selectedBackend string, selected providercatalog.Provider) []providercatalog.Provider {
+func ttsRuntimeProviders(env Env, selectedBackend string, selected catalog.Provider) []catalog.Provider {
 	if env.TTSBackend == "auto" {
-		var eligible []providercatalog.Provider
-		models := modelcatalog.Default()
-		for _, provider := range providercatalog.All() {
+		var eligible []catalog.Provider
+		models := catalog.DefaultModels()
+		for _, provider := range catalog.All() {
 			if autoTTSProviderEligible(provider, models) {
 				eligible = append(eligible, provider)
 			}
 		}
 		return eligible
 	}
-	providers := make([]providercatalog.Provider, 0)
-	for _, provider := range providercatalog.All() {
-		if provider.Tier == providercatalog.TierLocal && provider.TTSRuntime != nil && provider.Status == providercatalog.StatusActive {
+	providers := make([]catalog.Provider, 0)
+	for _, provider := range catalog.All() {
+		if provider.Tier == catalog.TierLocal && provider.TTSRuntime != nil && provider.Status == catalog.StatusActive {
 			providers = append(providers, provider)
 		}
 	}
@@ -195,7 +194,7 @@ func ttsRuntimeProviders(env Env, selectedBackend string, selected providercatal
 	return providers
 }
 
-func declaredTTSCapabilityRoutes(providers []providercatalog.Provider, env Env, selectedURL, selectedBackend string) []ttsCapabilityRoute {
+func declaredTTSCapabilityRoutes(providers []catalog.Provider, env Env, selectedURL, selectedBackend string) []ttsCapabilityRoute {
 	urls := map[string]string{"KokoroURL": env.KokoroURL, "KaleURL": env.KaleURL, "SherpaURL": env.SherpaURL}
 	routes := make([]ttsCapabilityRoute, 0, len(providers))
 	for _, provider := range providers {
@@ -268,7 +267,7 @@ func ttsLivenessCheckers(routes []ttsCapabilityRoute, doer httpc.Doer) []capabil
 	return checkers
 }
 
-func appendDeclaredRuntimeDefs(defs *[]capabilities.Def, providers []providercatalog.Provider) {
+func appendDeclaredRuntimeDefs(defs *[]capabilities.Def, providers []catalog.Provider) {
 	for _, provider := range providers {
 		if hasCapability(*defs, provider.ID) {
 			continue

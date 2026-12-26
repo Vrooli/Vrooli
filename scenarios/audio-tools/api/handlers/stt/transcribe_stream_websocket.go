@@ -7,9 +7,9 @@ import (
 	"sync"
 	"time"
 
-	"audio-tools/internal/ai/sttchain"
 	"audio-tools/internal/httporigin"
 	sttpkg "audio-tools/internal/stt"
+	"audio-tools/internal/stt/chain"
 
 	"connectrpc.com/connect"
 	"github.com/gorilla/websocket"

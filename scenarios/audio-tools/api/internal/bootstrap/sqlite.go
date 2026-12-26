@@ -63,9 +63,6 @@ func OpenDB(ctx context.Context, env Env) (*database.RoutedDB, string, error) {
 // data. Qualification evidence remains product-owned because model promotion
 // reads it from the product model registry.
 func schemasForVariant(env Env) []database.SchemaProvider {
-	if env.EnableLabAPI {
-		return modules.AllSchemas()
-	}
 	return modules.ProductSchemas()
 }
 

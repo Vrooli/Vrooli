@@ -6,10 +6,10 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"audio-tools/internal/ai/sttchain"
-	sttmocks "audio-tools/internal/ai/sttchain/mocks"
+	"audio-tools/internal/stt/chain"
+	sttmocks "audio-tools/testsupport/stt/chain/mocks"
 	"audio-tools/internal/stt"
-	"audio-tools/internal/sttengine"
+	"audio-tools/internal/catalog"
 )
 
 const whisperOnlyManifest = `{
@@ -32,9 +32,9 @@ const streamingEngineManifest = `{
   "speakerIsolation": {"active": "verification", "methods": {"verification": {"backendResource": "speaker-verification"}}}
 }`
 
-func mustRegistry(t *testing.T, raw string) *sttengine.Registry {
+func mustRegistry(t *testing.T, raw string) *catalog.EngineRegistry {
 	t.Helper()
-	r, err := sttengine.Load([]byte(raw))
+	r, err := catalog.LoadEngines([]byte(raw))
 	require.NoError(t, err)
 	return r
 }

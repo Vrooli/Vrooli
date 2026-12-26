@@ -8,9 +8,9 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"audio-tools/internal/ai/sttchain"
-	sttmocks "audio-tools/internal/ai/sttchain/mocks"
+	"audio-tools/internal/stt/chain"
 	"audio-tools/internal/stt/strategy"
+	sttmocks "audio-tools/testsupport/stt/chain/mocks"
 )
 
 // scriptedProvider returns texts[i] for the i-th Transcribe call and

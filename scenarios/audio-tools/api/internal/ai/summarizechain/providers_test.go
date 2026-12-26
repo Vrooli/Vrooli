@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"audio-tools/internal/ai/summarizechain"
-	summocks "audio-tools/internal/ai/summarizechain/mocks"
+	summocks "audio-tools/testsupport/ai/summarizechain/mocks"
 	"audio-tools/internal/summarize"
 )
 

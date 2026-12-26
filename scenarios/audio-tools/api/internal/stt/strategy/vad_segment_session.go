@@ -4,9 +4,8 @@ import (
 	"context"
 	"strings"
 
-	"audio-tools/internal/ai/sttchain"
 	"audio-tools/internal/logx"
-	voice "audio-tools/internal/stt/pipeline"
+	"audio-tools/internal/stt/chain"
 
 	"github.com/vrooli/api-core/schedule"
 )
@@ -157,10 +156,7 @@ func (s *vadRunState) nextPreviewWindow() ([]byte, bool) {
 }
 
 func (s *vadRunState) previewRequest(window []byte) sttchain.Request {
-	prompt := s.start.InitialPrompt
-	if s.v.InitialPromptWords > 0 && s.lastPromptText != "" {
-		prompt = strings.TrimSpace(prompt + " " + voice.LastNWords(s.lastPromptText, s.v.InitialPromptWords))
-	}
+	prompt := s.decoderPrompt(len(window))
 	return sttchain.Request{
 		Audio: window, Format: s.start.InputFormat, Language: s.start.Language, InitialPrompt: prompt,
 		SkipSpeakerVerification: s.start.SkipSpeakerVerification, VADFilter: false,

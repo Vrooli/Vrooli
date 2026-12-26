@@ -3,7 +3,7 @@ package tts
 import (
 	"strings"
 
-	"audio-tools/internal/providercatalog"
+	"audio-tools/internal/catalog"
 )
 
 // CanonicalVoiceIDs is the exhaustive set of canonical voice IDs that every
@@ -71,7 +71,7 @@ func (m AdapterVoiceMap) Resolve(canonical string, overrides map[string]string, 
 // Provider declarations own the canonical-to-runtime voice aliases. These
 // exported values are compatibility views used by existing adapters/tests.
 func declaredMapping(adapterID string) AdapterVoiceMap {
-	for _, p := range providercatalog.All() {
+	for _, p := range catalog.All() {
 		if p.AdapterID == adapterID {
 			m := make(AdapterVoiceMap, len(p.VoiceAliases))
 			for k, v := range p.VoiceAliases {
@@ -101,7 +101,7 @@ type AdapterCatalogEntry struct {
 // catalog-derived entry) so VerifyCatalog cannot pass by omission.
 var CanonicalAdapterMappings = func() []AdapterCatalogEntry {
 	var entries []AdapterCatalogEntry
-	for _, p := range providercatalog.All() {
+	for _, p := range catalog.All() {
 		if p.AdapterID != "" {
 			entries = append(entries, AdapterCatalogEntry{TierProvider: p.AdapterID, Mapping: declaredMapping(p.AdapterID)})
 		}

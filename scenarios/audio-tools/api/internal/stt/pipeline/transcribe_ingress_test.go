@@ -11,8 +11,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"audio-tools/internal/audio/mocks"
 	"audio-tools/internal/audioformat"
+	"audio-tools/testsupport/audio/mocks"
 )
 
 // captureWhisper records the multipart upload's filename + body so the
@@ -171,6 +171,19 @@ func TestTranscribeBytesParsesConfidenceAndVADFilter(t *testing.T) {
 		"word_timestamps must always be requested; OverlapAgree depends on it")
 }
 
+func TestTranscribeBytesNormalizesWhisperSegmentFormatting(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"text":" first segment\n second segment,\n third segment.\n"}`))
+	}))
+	defer srv.Close()
+
+	engine := audioformat.New(audioformat.WithFfmpegProbe(func() bool { return false }))
+	tr, err := TranscribeBytes(context.Background(), srv.URL+"/asr?output=json", srv.Client(), engine,
+		[]byte{0x01, 0x00, 0x02, 0x00}, "pcm_s16le", "en", "", false)
+	require.NoError(t, err)
+	require.Equal(t, "first segment second segment, third segment.", tr.Text)
+}
+
 func TestTranscribeBytesUsesDeterministicWhisperDecode(t *testing.T) {
 	var temperature, temperatureIncrement string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -254,4 +267,21 @@ func TestTranscribeBytesNoSegmentsNoConfidence(t *testing.T) {
 		[]byte{0x01, 0x00, 0x02, 0x00}, "pcm_s16le", "", "", false)
 	require.NoError(t, err)
 	require.False(t, tr.HasConfidence)
+}
+
+func TestTranscribeBytesForwardsInitialPromptAsNativePromptToo(t *testing.T) {
+	var gotInitial, gotPrompt string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotInitial = r.URL.Query().Get("initial_prompt")
+		gotPrompt = r.URL.Query().Get("prompt")
+		_, _ = w.Write([]byte(`{"text":"ok"}`))
+	}))
+	defer srv.Close()
+	engine := audioformat.New(audioformat.WithFfmpegProbe(func() bool { return false }))
+	_, err := TranscribeBytes(context.Background(), srv.URL+"/asr?output=json", srv.Client(), engine,
+		[]byte{0x01, 0x00, 0x02, 0x00}, "pcm_s16le", "en", "Technical glossary: Vrooli, Qdrant", false)
+	require.NoError(t, err)
+	require.Equal(t, "Technical glossary: Vrooli, Qdrant", gotInitial)
+	require.Equal(t, "Technical glossary: Vrooli, Qdrant", gotPrompt,
+		"native whisper.cpp /inference consumes query-promoted multipart field prompt, not initial_prompt")
 }

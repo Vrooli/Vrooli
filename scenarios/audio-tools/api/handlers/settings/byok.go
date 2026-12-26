@@ -7,11 +7,11 @@ import (
 	"strings"
 
 	"audio-tools/internal/byokstore"
-	"audio-tools/internal/providercatalog"
 
 	"connectrpc.com/connect"
 
 	settv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/settings"
+	"audio-tools/internal/catalog"
 )
 
 func (h *connectHandler) ListBYOKCredentials(ctx context.Context, _ *connect.Request[settv1.ListBYOKCredentialsRequest]) (*connect.Response[settv1.ListBYOKCredentialsResponse], error) {
@@ -82,11 +82,11 @@ func (h *connectHandler) DeleteBYOKCredential(ctx context.Context, req *connect.
 // validateBYOKPair proves the provider exists, is credential-backed, and
 // declares the capability the credential is being stored for.
 func validateBYOKPair(providerID, capability string) error {
-	provider, ok := providercatalog.ByID(providerID)
+	provider, ok := catalog.ByID(providerID)
 	if !ok {
 		return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("unknown provider %q", providerID))
 	}
-	if provider.Kind != providercatalog.KindBYOKAPI && provider.Kind != providercatalog.KindGateway {
+	if provider.Kind != catalog.KindBYOKAPI && provider.Kind != catalog.KindGateway {
 		return connect.NewError(connect.CodeInvalidArgument,
 			fmt.Errorf("provider %q does not accept a BYOK credential", providerID))
 	}

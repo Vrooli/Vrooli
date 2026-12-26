@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"audio-tools/internal/modelcatalog"
+	"audio-tools/cmd/rank-models/shortlist"
 )
 
 func TestLocalEvidenceDetectsChangedBytesAndOutOfScopeFiles(t *testing.T) {
@@ -27,7 +27,7 @@ func TestLocalEvidenceDetectsChangedBytesAndOutOfScopeFiles(t *testing.T) {
 		}
 		return (&url.URL{Scheme: "file", Path: path}).String()
 	}
-	rows := []modelcatalog.ShortlistEvidence{
+	rows := []shortlist.ShortlistEvidence{
 		{ModelID: "local", ResultsURL: fileURL(path), ResultsRevision: fmt.Sprintf("sha256:%x", sha256.Sum256(data))},
 		{ModelID: "public", ResultsURL: "https://example.com/results", ResultsRevision: "publisher revision"},
 	}

@@ -15,7 +15,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"audio-tools/internal/providercatalog"
+	"audio-tools/cmd/catalogrender"
 )
 
 func main() {
@@ -23,14 +23,14 @@ func main() {
 	tsOut := flag.String("ts-out", "../ui/src/features/providers/providerCatalog.generated.ts", "output path for the generated TypeScript catalogue")
 	flag.Parse()
 
-	goRendered, err := providercatalog.RenderCapabilitiesGo()
+	goRendered, err := catalogrender.RenderCapabilitiesGo()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "gen-catalog: render Go catalogue: %v\n", err)
 		os.Exit(1)
 	}
 	write(*goOut, goRendered, "go catalogue")
 
-	tsRendered, err := providercatalog.RenderTS()
+	tsRendered, err := catalogrender.RenderTS()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "gen-catalog: render TypeScript catalogue: %v\n", err)
 		os.Exit(1)

@@ -9,7 +9,8 @@ import (
 	"io"
 	"os"
 
-	"audio-tools/internal/modelcatalog"
+	"audio-tools/cmd/rank-models/shortlist"
+	"audio-tools/internal/catalog"
 )
 
 func main() {
@@ -26,7 +27,7 @@ func main() {
 func run(input io.Reader, output io.Writer, root, lean, evidenceRoot string) error {
 	decoder := json.NewDecoder(input)
 	decoder.DisallowUnknownFields()
-	var request modelcatalog.ShortlistRequest
+	var request shortlist.ShortlistRequest
 	if err := decoder.Decode(&request); err != nil {
 		return err
 	}
@@ -42,7 +43,7 @@ func run(input io.Reader, output io.Writer, root, lean, evidenceRoot string) err
 		}
 		verified = &count
 	}
-	results, err := modelcatalog.Default().Shortlist(request, func(model modelcatalog.Model, host modelcatalog.Platform) (modelcatalog.ArtifactFacts, error) {
+	results, err := shortlist.Rank(catalog.DefaultModels(), request, func(model catalog.Model, host catalog.Platform) (shortlist.ArtifactFacts, error) {
 		return artifactFacts(root, model, host)
 	})
 	if err != nil {
@@ -56,10 +57,10 @@ func run(input io.Reader, output io.Writer, root, lean, evidenceRoot string) err
 		verifier = "Lean numeric ordering and gates"
 	}
 	return json.NewEncoder(output).Encode(struct {
-		Policy                string                        `json:"policy"`
-		Request               modelcatalog.ShortlistRequest `json:"request"`
-		Results               []modelcatalog.ShortlistEntry `json:"results"`
-		NumericVerifier       string                        `json:"numeric_verifier,omitempty"`
-		VerifiedLocalEvidence *int                          `json:"verified_local_evidence,omitempty"`
-	}{modelcatalog.ShortlistPolicyVersion, request, results, verifier, verified})
+		Policy                string                     `json:"policy"`
+		Request               shortlist.ShortlistRequest `json:"request"`
+		Results               []shortlist.ShortlistEntry `json:"results"`
+		NumericVerifier       string                     `json:"numeric_verifier,omitempty"`
+		VerifiedLocalEvidence *int                       `json:"verified_local_evidence,omitempty"`
+	}{shortlist.ShortlistPolicyVersion, request, results, verifier, verified})
 }

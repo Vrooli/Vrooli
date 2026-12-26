@@ -11,7 +11,7 @@ import (
 	"github.com/vrooli/cli-core/cliapptest"
 )
 
-// operationCatalogSeed mirrors the subset of api/internal/operationcatalog that
+// operationCatalogSeed mirrors the operations subset of api/internal/catalog that
 // this CLI coverage gate needs. The CLI is a separate Go module, so it reads the
 // same checked-in seed rather than importing the API package.
 type operationCatalogSeed struct {
@@ -44,7 +44,7 @@ type catalogFlag struct {
 
 func loadOperationCatalog(t *testing.T) operationCatalogSeed {
 	t.Helper()
-	path := filepath.Join("..", "..", "..", "api", "internal", "operationcatalog", "operations.seed.json")
+	path := filepath.Join("..", "..", "..", "api", "internal", "catalog", "catalog.seed.json")
 	raw, err := os.ReadFile(path)
 	require.NoError(t, err, "read operation catalog seed")
 	var seed operationCatalogSeed

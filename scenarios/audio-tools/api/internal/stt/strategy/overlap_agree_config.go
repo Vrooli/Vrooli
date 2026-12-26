@@ -1,6 +1,6 @@
 package strategy
 
-import "audio-tools/internal/ai/sttchain"
+import "audio-tools/internal/stt/chain"
 
 func (o *OverlapAgree) Kind() sttchain.StrategyKind { return sttchain.StrategyOverlapAgree }
 

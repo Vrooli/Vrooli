@@ -30,6 +30,8 @@ type SynthesizeRequest struct {
 	Voice          string  `json:"voice"`
 	ResponseFormat string  `json:"response_format"`
 	Speed          float64 `json:"speed,omitempty"`
+	Emotion        string  `json:"-"`
+	Energy         string  `json:"-"`
 }
 
 // SpeechSynthesizer proxies the shared OpenAI-compatible local speech
@@ -50,6 +52,7 @@ type preparedSpeechRequest struct {
 	wireFormat string
 	speed      float64
 	applyTempo bool
+	direction  audio.Direction
 	body       []byte
 }
 
@@ -87,13 +90,21 @@ func (k *SpeechSynthesizer) prepareRequest(req SynthesizeRequest) (preparedSpeec
 	if speedMode != SpeedModeNative && speedMode != SpeedModePostprocess {
 		return preparedSpeechRequest{}, fmt.Errorf("unsupported TTS speed mode %q", speedMode)
 	}
-	usesLocalTempo := speedMode == SpeedModePostprocess
-	if usesLocalTempo {
-		wireFormat = "wav"
+	direction, err := audio.NormalizeDirection(req.Emotion, req.Energy)
+	if err != nil {
+		return preparedSpeechRequest{}, err
 	}
 	speed := req.Speed
 	if speed <= 0 {
 		speed = 1
+	}
+	// Directed delivery must stay intelligible at requested pacing. Native
+	// backend speed combined with a direction transform distorts short fast
+	// lines, so a directed request with non-unit speed renders natural speech,
+	// applies the direction field transform, then changes tempo deterministically.
+	usesLocalTempo := speedMode == SpeedModePostprocess || (direction.Active() && speed != 1)
+	if usesLocalTempo || direction.Active() {
+		wireFormat = "wav"
 	}
 	body := speechRequestBody{Input: req.Input, Voice: req.Voice, ResponseFormat: wireFormat, Model: model}
 	if !usesLocalTempo && req.Speed > 0 {
@@ -103,7 +114,10 @@ func (k *SpeechSynthesizer) prepareRequest(req SynthesizeRequest) (preparedSpeec
 	if err != nil {
 		return preparedSpeechRequest{}, err
 	}
-	return preparedSpeechRequest{model: model, wireFormat: wireFormat, speed: speed, applyTempo: usesLocalTempo && speed != 1, body: encoded}, nil
+	return preparedSpeechRequest{
+		model: model, wireFormat: wireFormat, speed: speed,
+		applyTempo: usesLocalTempo && speed != 1, direction: direction, body: encoded,
+	}, nil
 }
 
 type speechRequestBody struct {
@@ -143,7 +157,7 @@ func (k *SpeechSynthesizer) readAndConvertResponse(ctx context.Context, resp *ht
 	if contentType == "" {
 		contentType = responseFormatContentType(prepared.wireFormat)
 	}
-	if prepared.wireFormat == requestedFormat && !prepared.applyTempo {
+	if prepared.wireFormat == requestedFormat && !prepared.applyTempo && !prepared.direction.Active() {
 		// Ownership of the streaming response body transfers to the caller. The
 		// TTS service consumes and closes this reader after synthesis.
 		return resp.Body, contentType, nil
@@ -160,6 +174,16 @@ func (k *SpeechSynthesizer) readAndConvertResponse(ctx context.Context, resp *ht
 }
 
 func (k *SpeechSynthesizer) convertSpeechResponse(ctx context.Context, data []byte, contentType string, prepared preparedSpeechRequest, requestedFormat string) (io.ReadCloser, string, error) {
+	// Direction transforms shape pitch/EQ/dynamics on natural speech; applying
+	// them before deterministic tempo keeps short fast directed lines clear.
+	if prepared.direction.Active() {
+		transformed, err := audio.ApplyDirection(ctx, data, prepared.direction.Emotion, prepared.direction.Energy)
+		if err != nil {
+			return nil, "", fmt.Errorf("apply speech direction: %w", err)
+		}
+		data = transformed
+		contentType = "audio/wav"
+	}
 	if prepared.applyTempo {
 		transform := k.SpeedTransform
 		if transform == nil {

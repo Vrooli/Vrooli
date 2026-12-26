@@ -8,8 +8,8 @@ import (
 	"connectrpc.com/connect"
 	"github.com/stretchr/testify/require"
 
-	"audio-tools/internal/ai/sttchain"
-	sttmocks "audio-tools/internal/ai/sttchain/mocks"
+	"audio-tools/internal/stt/chain"
+	sttmocks "audio-tools/testsupport/stt/chain/mocks"
 
 	sttv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/stt"
 )
@@ -70,5 +70,26 @@ func TestConnectTranscribe_PreservesLegitimateSpeech(t *testing.T) {
 	resp, err := c.Transcribe(context.Background(), req)
 	require.NoError(t, err)
 	require.Equal(t, "hello world", resp.Msg.GetText())
+	require.False(t, resp.Msg.GetFiltered())
+}
+
+func TestConnectTranscribe_NormalizesProviderLineBreaks(t *testing.T) {
+	chain := sttchain.NewChain(sttchain.Options{
+		EnableBYOK: true,
+		BYOK: sttchain.NewBYOKProvider(map[string]sttchain.BYOKAdapter{"fixture": &sttmocks.FakeBYOK{
+			IDStr:     "fixture",
+			Available: true,
+			Result: &sttchain.Result{
+				Text: " first line\n second line,\n third line.\n", Tier: sttchain.TierBYOK, ProviderID: "fixture", Latency: time.Millisecond,
+			},
+		}}),
+	})
+	c := newSTTRuntimeClient(t, Deps{Chain: chain})
+	req := connect.NewRequest(&sttv1.TranscribeRequest{Audio: []byte("x")})
+	req.Header().Set("X-Audio-BYOK-Provider", "fixture")
+	req.Header().Set("X-Audio-BYOK-Key", "fixture-key")
+	resp, err := c.Transcribe(context.Background(), req)
+	require.NoError(t, err)
+	require.Equal(t, "first line second line, third line.", resp.Msg.GetText())
 	require.False(t, resp.Msg.GetFiltered())
 }

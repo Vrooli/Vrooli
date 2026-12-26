@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"strings"
 
-	"audio-tools/internal/modelcatalog"
 	"audio-tools/internal/tts"
 
+	"audio-tools/internal/catalog"
 	"github.com/vrooli/api-core/schedule"
 )
 
@@ -38,8 +38,8 @@ func NewLocalProvider(svc *tts.Service) *LocalProvider {
 }
 
 func defaultKokoroModelID() string {
-	for _, model := range modelcatalog.Default().ByProvider("kokoro-tts") {
-		if model.Capability == modelcatalog.CapabilityTTS && model.HasRole("default") && model.DefaultEligible() {
+	for _, model := range catalog.DefaultModels().ByProvider("kokoro-tts") {
+		if model.Capability == catalog.CapabilityTTS && model.HasRole("default") && model.DefaultEligible() {
 			return model.ID
 		}
 	}
@@ -302,6 +302,8 @@ func (p *LocalProvider) synthesize(ctx context.Context, req Request) (tts.Synthe
 		Voice:          resolveLocalVoiceWith(voice, req.VoiceOverrides, p.adapterID, p.voiceMap),
 		ResponseFormat: req.ResponseFormat,
 		Speed:          req.Speed,
+		Emotion:        req.Emotion,
+		Energy:         req.Energy,
 	}
 	out, err := p.svc.Synthesize(ctx, in)
 	return out, in.Voice, err

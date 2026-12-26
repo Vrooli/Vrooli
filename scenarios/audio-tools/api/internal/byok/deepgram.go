@@ -10,7 +10,7 @@ import (
 
 	"github.com/gorilla/websocket"
 
-	"audio-tools/internal/ai/sttchain"
+	"audio-tools/internal/stt/chain"
 	"audio-tools/internal/httpc"
 
 	"github.com/vrooli/api-core/schedule"

@@ -431,25 +431,3 @@ func TestRegistry_AddGetRemove(t *testing.T) {
 		t.Error("Get after Remove succeeded; want ErrUnknownSession")
 	}
 }
-
-func TestResample_MuLawRoundTrip(t *testing.T) {
-	// Synthesize a sine-ish PCM16 input, encode mu-law -> decode -> compare.
-	pcm := make([]byte, 320) // 160 samples at 16k = 10 ms
-	for i := 0; i < 160; i++ {
-		v := int16((i % 31) * 256)
-		pcm[i*2] = byte(uint16(v))
-		pcm[i*2+1] = byte(uint16(v) >> 8)
-	}
-	muLaw, err := PCM16To8kMuLaw(pcm)
-	if err != nil {
-		t.Fatalf("encode error: %v", err)
-	}
-	if len(muLaw) != 80 {
-		t.Fatalf("muLaw length = %d, want 80", len(muLaw))
-	}
-	back := MuLawToPCM16(muLaw)
-	if len(back) != len(pcm) {
-		t.Fatalf("round-trip length %d != %d", len(back), len(pcm))
-	}
-	// We don't compare values — mu-law is lossy — only shape.
-}

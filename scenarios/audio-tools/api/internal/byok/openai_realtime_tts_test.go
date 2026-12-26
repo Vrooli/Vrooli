@@ -14,7 +14,7 @@ import (
 
 	"audio-tools/internal/ai/ttschain"
 	"audio-tools/internal/audio"
-	"audio-tools/internal/testutil/vendorws"
+	"audio-tools/testsupport/testutil/vendorws"
 )
 
 const (

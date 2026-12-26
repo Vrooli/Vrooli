@@ -6,13 +6,13 @@ import (
 	"strings"
 	"time"
 
-	"audio-tools/internal/ai/sttchain"
-	"audio-tools/internal/modelcatalog"
 	"audio-tools/internal/protomap"
 	"audio-tools/internal/recordingjobs"
 	"audio-tools/internal/recordinguploads"
+	"audio-tools/internal/stt/chain"
 	sttpipeline "audio-tools/internal/stt/pipeline"
 
+	"audio-tools/internal/catalog"
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
 	"github.com/vrooli/api-core/database"
@@ -58,7 +58,7 @@ func (h recordingJobHandler) SubmitRecordingJob(ctx context.Context, req *connec
 		modelID = ""
 	}
 	if checkpointed && modelID != "" {
-		model, ok := modelcatalog.Default().ByID(modelID)
+		model, ok := catalog.DefaultModels().ByID(modelID)
 		if !ok || model.Runtime != "whisper.cpp" {
 			modelID = ""
 		}

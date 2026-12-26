@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"audio-tools/internal/audio"
-	"audio-tools/internal/audio/mocks"
+	"audio-tools/testsupport/audio/mocks"
 )
 
 func TestDurationSecondsProbesEncodedOutput(t *testing.T) {

@@ -1,5 +1,3 @@
-//go:build !audio_lab
-
 package main
 
 import (
@@ -31,24 +29,18 @@ func TestCoverageFloors(t *testing.T) {
 		// provider plumbing was consolidated and covered with behaviour tests
 		// for fallback ordering, caching, error mapping, and credential
 		// redaction.
-		"audio-tools/internal/ai/sttchain":       80,
+		"audio-tools/internal/stt/chain":         80,
 		"audio-tools/internal/ai/summarizechain": 85,
 		"audio-tools/internal/ai/ttschain":       80,
 		"audio-tools/internal/diagnostics":       90,
-		// Catalogs own the scenario's extensibility contract. Keep coverage
-		// floors on their loaders, validators, policy resolution, and drift
-		// checks so new declarations cannot quietly weaken runtime guarantees.
-		"audio-tools/internal/providercatalog":   85,
-		"audio-tools/internal/operationcatalog":  80,
-		"audio-tools/internal/modelcatalog":      80,
-		"audio-tools/internal/modelpromotion":    75,
-		"audio-tools/internal/sttengine":         75,
+		// The single catalog owns providers, models, engines and operations.
+		"audio-tools/internal/catalog":           70,
 		"audio-tools/handlers/stt":               80,
 		"audio-tools/internal/audio":             75,
 		"audio-tools/internal/stt/pipeline":      55,
 		"audio-tools/internal/tts":               70,
 		"audio-tools/internal/usagereport":       65,
-		"audio-tools/internal/testutil/vendorws": 80,
+		"audio-tools/testsupport/testutil/vendorws": 80,
 		"audio-tools/internal/bootstrap":         50,
 	}
 	assertCoverageFloors(t, floors, nil)

@@ -13,7 +13,7 @@ import (
 
 	ttsH "audio-tools/handlers/tts"
 	"audio-tools/internal/ai/ttschain"
-	ttsmocks "audio-tools/internal/ai/ttschain/mocks"
+	ttsmocks "audio-tools/testsupport/ai/ttschain/mocks"
 	"audio-tools/internal/byok/envelope"
 	"audio-tools/internal/logx"
 	"audio-tools/internal/store"

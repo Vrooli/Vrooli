@@ -9,6 +9,7 @@ import (
 	"time"
 
 	intsumm "audio-tools/internal/summarize"
+	"audio-tools/internal/voiceclone"
 	"github.com/vrooli/vrooli/packages/capacity/activityedge"
 )
 
@@ -76,13 +77,19 @@ type Env struct {
 	SpeakerVerificationURL        string
 	SpeechActivityURL             string
 	NemotronURL                   string
-	RumbleVLLMURL                 string
 	OllamaURL                     string
 	LPBSBaseURL                   string
 	hostedSpeech                  HostedSpeech
 	LPBSAppBundleKey              string
 	GPTLiveMaxSessionBudgetMicros uint64
 	SummarizeDefaultModel         string
+	VoiceCloneModelDir            string
+	VoiceCloneQwenPython          string
+	VoiceCloneExtractPython       string
+	VoiceCloneExtractNeuralModel  string
+	VoiceCloneExtractNeuralSite   string
+	VoiceCloneConsentKeyFile      string
+	VoiceCloneRevocationFile      string
 
 	AvailTTLBYOK   time.Duration
 	AvailTTLVrooli time.Duration
@@ -90,7 +97,6 @@ type Env struct {
 	EnableBYOK   bool
 	EnableVrooli bool
 	EnableLocal  bool
-	EnableLabAPI bool
 	DBKeyPath    string
 }
 
@@ -102,6 +108,7 @@ func Load() Env {
 	if whisperURL != "" && whisperURL == Optional("WHISPER_URL") {
 		whisperOwner = activityedge.NewWhisperInferenceClient(Optional(activityedge.WhisperOwnerDirectoryEnv))
 	}
+	vcDefaults := voiceclone.DefaultConfig()
 	return Env{
 		WhisperURL:                    whisperURL,
 		WhisperOwner:                  whisperOwner,
@@ -113,21 +120,23 @@ func Load() Env {
 		SpeakerVerificationURL:        ResourceURL("AUDIO_SPEAKER_VERIFICATION_URL", "SPEAKER_VERIFICATION_URL"),
 		SpeechActivityURL:             ResourceURL("AUDIO_SPEECH_ACTIVITY_URL", "SPEECH_ACTIVITY_URL"),
 		NemotronURL:                   ResourceURL("AUDIO_NEMOTRON_URL", "NEMOTRON_STT_URL"),
-		RumbleVLLMURL:                 Or("AUDIO_RUMBLE_VLLM_URL", ""),
 		OllamaURL:                     ResourceURL("AUDIO_OLLAMA_URL", "OLLAMA_URL"),
 		LPBSBaseURL:                   Or("AUDIO_LPBS_BASE_URL", ""),
 		LPBSAppBundleKey:              Or("AUDIO_LPBS_APP_BUNDLE_KEY", ""),
 		GPTLiveMaxSessionBudgetMicros: budgetMicros,
 		SummarizeDefaultModel:         intsumm.CoerceUnsafeStoredModel(Or("AUDIO_SUMMARIZE_DEFAULT_MODEL", intsumm.DefaultSummarizeModel), nil).Model,
+		VoiceCloneModelDir:            Or("AUDIO_QWEN_TTS_MODEL_DIR", vcDefaults.ModelDir),
+		VoiceCloneQwenPython:          Or("AUDIO_QWEN_TTS_PYTHON", vcDefaults.QwenPython),
+		VoiceCloneExtractPython:       Or("AUDIO_VOICECLONE_EXTRACT_PYTHON", vcDefaults.ExtractPython),
+		VoiceCloneExtractNeuralModel:  Or("AUDIO_VOICECLONE_EXTRACT_NEURAL_MODEL", vcDefaults.ExtractNeuralModel),
+		VoiceCloneExtractNeuralSite:   Or("AUDIO_VOICECLONE_EXTRACT_NEURAL_SITE", vcDefaults.ExtractNeuralSite),
+		VoiceCloneConsentKeyFile:      Or("AUDIO_VOICECLONE_CONSENT_KEY_FILE", vcDefaults.ConsentKeyFile),
+		VoiceCloneRevocationFile:      Or("AUDIO_VOICECLONE_REVOCATION_FILE", vcDefaults.RevocationFile),
 		AvailTTLBYOK:                  Duration("AUDIO_AVAIL_TTL_BYOK", 5*time.Minute),
 		AvailTTLVrooli:                Duration("AUDIO_AVAIL_TTL_VROOLI", 30*time.Second),
 		EnableBYOK:                    Bool("AUDIO_AI_ENABLE_BYOK", true),
 		EnableVrooli:                  Bool("AUDIO_AI_ENABLE_VROOLI", false),
 		EnableLocal:                   Bool("AUDIO_AI_ENABLE_LOCAL", true),
-		// Lab handlers are mounted only for the supervisor-selected lab
-		// component profile. Caller-supplied AUDIO_ENABLE_LAB_API is deliberately
-		// ignored so ordinary/product starts cannot opt themselves into lab APIs.
-		EnableLabAPI: labBuildEnabled() && strings.EqualFold(strings.TrimSpace(os.Getenv("VROOLI_VARIANT")), "lab"),
-		DBKeyPath:    Or("AUDIO_TOOLS_DB_KEY_PATH", ""),
+		DBKeyPath:                     Or("AUDIO_TOOLS_DB_KEY_PATH", ""),
 	}
 }

@@ -4,10 +4,10 @@ import (
 	"context"
 	"testing"
 
-	"audio-tools/internal/ai/sttchain"
-	sttmocks "audio-tools/internal/ai/sttchain/mocks"
 	"audio-tools/internal/stt"
+	"audio-tools/internal/stt/chain"
 	"audio-tools/internal/stt/egress"
+	sttmocks "audio-tools/testsupport/stt/chain/mocks"
 )
 
 // runBuffered drives a single-chunk buffered-fallback session (Mode=off)
@@ -79,6 +79,37 @@ func TestSpeakerFilterRequiresExactAudioBeforePublishingStreamText(t *testing.T)
 				t.Fatalf("terminal text = %q, want %q", got, tc.wantFinal)
 			}
 		})
+	}
+}
+
+func TestSegmenterEgressNormalizesProviderFormatting(t *testing.T) {
+	out := runBuffered(t,
+		&sttchain.Result{Text: " first line\n second line,\n third line.\n"},
+		stt.StreamConfig{},
+	)
+	segs := segmentsOf(out)
+	if len(segs) != 1 || segs[0].Text != "first line second line, third line." {
+		t.Fatalf("segment texts = %+v, want normalized single line", segs)
+	}
+	if got := doneOf(t, out).FinalText; got != "first line second line, third line." {
+		t.Fatalf("FinalText = %q, want normalized single line", got)
+	}
+}
+
+func TestRunEgressNormalizesPartialText(t *testing.T) {
+	gate := egress.NewGate()
+	in, out := make(chan sttchain.StreamEvent, 2), make(chan sttchain.StreamEvent, 2)
+	in <- sttchain.StreamEvent{Kind: sttchain.StreamEventPartial, Partial: &sttchain.PartialEvent{Text: " preview one\n preview two "}}
+	in <- sttchain.StreamEvent{Kind: sttchain.StreamEventDone, Done: &sttchain.DoneEvent{FinalText: " final one\n final two "}}
+	close(in)
+	runEgress(context.Background(), gate, nil, in, out, nil, nil, make(chan error, 1))
+	close(out)
+	events := drain(out)
+	if len(events) != 2 || events[0].Partial == nil || events[0].Partial.Text != "preview one preview two" {
+		t.Fatalf("partial event = %+v, want normalized single line", events)
+	}
+	if got := doneOf(t, events).FinalText; got != "final one final two" {
+		t.Fatalf("FinalText = %q, want normalized single line", got)
 	}
 }
 

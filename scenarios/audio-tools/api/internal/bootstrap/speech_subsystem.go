@@ -9,11 +9,11 @@ import (
 	"audio-tools/internal/audioformat"
 	"audio-tools/internal/byok"
 	"audio-tools/internal/capabilities"
+	"audio-tools/internal/catalog"
 	"audio-tools/internal/httpc"
 	"audio-tools/internal/logx"
+	"audio-tools/internal/stt/backend"
 	sttpipeline "audio-tools/internal/stt/pipeline"
-	"audio-tools/internal/sttbackend"
-	"audio-tools/internal/sttengine"
 	intsumm "audio-tools/internal/summarize"
 	inttts "audio-tools/internal/tts"
 	"github.com/vrooli/api-core/storage"
@@ -21,7 +21,7 @@ import (
 
 type speechSubsystem struct {
 	audioEngine    *audioformat.Engine
-	engineRegistry *sttengine.Registry
+	engineRegistry *catalog.EngineRegistry
 	speakerClient  *sttpipeline.SpeakerClient
 	whisper        *sttpipeline.WhisperTranscriber
 	cache          *inttts.Cache
@@ -40,7 +40,7 @@ func buildSpeechSubsystem(env Env, plan ttsStartupPlan, logger logx.Logger, caps
 	// engineRegistry is the STT engine-capability manifest (single source of
 	// truth). The selector derives the Local tier's eligible strategies from
 	// it; the Segmenter derives the egress-gate stage set from it.
-	engineRegistry := sttengine.Default()
+	engineRegistry := catalog.DefaultEngines()
 	// Speaker Verification owns enrolled identity and target-speaker extraction.
 	// It has a separate endpoint from Sherpa's STT/TTS adapter so either resource
 	// can be unavailable without redirecting speaker requests to unrelated routes.
@@ -113,13 +113,13 @@ func buildSpeechSubsystem(env Env, plan ttsStartupPlan, logger logx.Logger, caps
 	}, nil
 }
 
-func sttBackendResources(registry *sttengine.Registry) []string {
+func sttBackendResources(registry *catalog.EngineRegistry) []string {
 	if registry == nil {
 		return nil
 	}
 	resources := make([]string, 0, len(registry.Engines()))
 	for _, engine := range registry.Engines() {
-		if engine.Kind == sttengine.KindLocalResource && engine.Resource != "" {
+		if engine.Kind == catalog.EngineKindLocalResource && engine.Resource != "" {
 			resources = append(resources, engine.Resource)
 		}
 	}

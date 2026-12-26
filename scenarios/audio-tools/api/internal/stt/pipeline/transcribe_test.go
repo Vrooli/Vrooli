@@ -91,6 +91,24 @@ func TestDeduplicateOverlapBoundedStillRemovesPhysicalOverlap(t *testing.T) {
 	}
 }
 
+func TestNormalizeTranscriptText(t *testing.T) {
+	cases := []struct {
+		name, in, want string
+	}{
+		{"empty", "", ""},
+		{"whitespace only", " \n\t ", ""},
+		{"whisper newlines and leading spaces", " The most varied experience teaches it what are the\n qualities to which it principally owes the fact that it\n still exists,\n", "The most varied experience teaches it what are the qualities to which it principally owes the fact that it still exists,"},
+		{"tabs and repeated spaces", "hello\t\tworld  again ", "hello world again"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := NormalizeTranscriptText(tc.in); got != tc.want {
+				t.Fatalf("NormalizeTranscriptText(%q) = %q, want %q", tc.in, got, tc.want)
+			}
+		})
+	}
+}
+
 func TestResolveWhisperURLDefault(t *testing.T) {
 	t.Setenv("AUDIO_WHISPER_URL", "")
 	t.Setenv("WC_WHISPER_URL", "")

@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"sync"
 
-	"audio-tools/internal/ai/sttchain"
+	"audio-tools/internal/stt/chain"
 )
 
 // AudioTimeline is the Segmenter's bounded canonical-PCM ownership seam. It

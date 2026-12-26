@@ -13,9 +13,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"audio-tools/internal/ai/sttchain"
 	"audio-tools/internal/byok"
 	"audio-tools/internal/byok/envelope"
+	"audio-tools/internal/stt/chain"
 
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/common"
 	sttv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/stt"

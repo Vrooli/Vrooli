@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"audio-tools/internal/ai/ttschain"
-	ttsmocks "audio-tools/internal/ai/ttschain/mocks"
+	ttsmocks "audio-tools/testsupport/ai/ttschain/mocks"
 )
 
 func TestChain_Stream_BYOKStreamingPath(t *testing.T) {

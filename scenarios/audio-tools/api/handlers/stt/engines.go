@@ -8,8 +8,7 @@ import (
 
 	"connectrpc.com/connect"
 
-	"audio-tools/internal/sttengine"
-
+	"audio-tools/internal/catalog"
 	sttv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/stt"
 )
 
@@ -43,7 +42,7 @@ func (h *connectHandler) ListEngines(ctx context.Context, _ *connect.Request[stt
 	if pin == "" {
 		active = resolution.Selected
 	}
-	byID := make(map[string]sttengine.Candidate, len(resolution.Candidates))
+	byID := make(map[string]catalog.Candidate, len(resolution.Candidates))
 	for _, candidate := range resolution.Candidates {
 		byID[candidate.Engine.ID] = candidate
 	}
@@ -75,7 +74,7 @@ func (h *connectHandler) ListEngines(ctx context.Context, _ *connect.Request[stt
 	return connect.NewResponse(resp), nil
 }
 
-func mustEngine(registry *sttengine.Registry, id string) sttengine.Engine {
+func mustEngine(registry *catalog.EngineRegistry, id string) catalog.Engine {
 	engine, _ := registry.Engine(id)
 	return engine
 }
@@ -86,8 +85,8 @@ func mustEngine(registry *sttengine.Registry, id string) sttengine.Engine {
 // owns the Local-tier providers) — so this stays manifest-driven with no
 // per-resource branching here. Non-local engines (BYOK/Vrooli) are reported
 // available; their per-request credential gating happens at stream time.
-func (h *connectHandler) engineAvailable(ctx context.Context, e sttengine.Engine) bool {
-	if e.Kind != sttengine.KindLocalResource {
+func (h *connectHandler) engineAvailable(ctx context.Context, e catalog.Engine) bool {
+	if e.Kind != catalog.EngineKindLocalResource {
 		return true
 	}
 	return h.deps.Chain != nil && h.deps.Chain.LocalEngineServiceable(ctx, e.ID)
@@ -104,7 +103,7 @@ func (h *connectHandler) GetEngineSwitchImpact(_ context.Context, req *connect.R
 		return connect.NewResponse(resp), nil
 	}
 	engine, ok := h.deps.Registry.Engine(req.Msg.GetFromEngineId())
-	if !ok || engine.Kind != sttengine.KindLocalResource || engine.Resource == "" || engine.AttachOnly {
+	if !ok || engine.Kind != catalog.EngineKindLocalResource || engine.Resource == "" || engine.AttachOnly {
 		// Non-local engines own no local resource; nothing to stop.
 		resp.SafeToStop = true
 		resp.ConsumersKnown = true
@@ -113,14 +112,14 @@ func (h *connectHandler) GetEngineSwitchImpact(_ context.Context, req *connect.R
 	resp.Resource = engine.Resource
 	resp.StopCommand = "vrooli resource stop " + engine.Resource
 
-	fsys, _, located := sttengine.ScenariosFS()
+	fsys, _, located := catalog.ScenariosFS()
 	if !located {
 		// Can't enumerate consumers — conservatively NOT safe to stop.
 		resp.ConsumersKnown = false
 		resp.SafeToStop = false
 		return connect.NewResponse(resp), nil
 	}
-	consumers, err := sttengine.ScanResourceConsumers(fsys, engine.Resource, currentScenarioID())
+	consumers, err := catalog.ScanResourceConsumers(fsys, engine.Resource, currentScenarioID())
 	if err != nil {
 		resp.ConsumersKnown = false
 		resp.SafeToStop = false
