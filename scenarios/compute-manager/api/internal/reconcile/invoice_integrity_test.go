@@ -13,15 +13,15 @@ func integrityInvoice(id string, amount int64) InvoiceLine {
 
 func TestInvoiceRechecksEveryApprovedFactBeforePosting(t *testing.T) {
 	for name, statement := range map[string]string{
-		"owner":                       "UPDATE instances SET tenant='another'",
-		"purchase":                    "UPDATE instances SET spend_idempotency_key='other'",
+		"owner":                       "UPDATE rentals SET owner=''",
+		"purchase":                    "UPDATE rentals SET request_key='other'",
 		"released hold":               "UPDATE reservations SET state='released'",
 		"revoked approval":            "UPDATE spend_admissions SET decision='refused'",
 		"funding mismatch":            "UPDATE spend_admissions SET cap_currency='EUR'",
-		"closed without verified end": "UPDATE instances SET state='destroyed'",
-		"open with old end":           "UPDATE instances SET destroyed_at='2026-11-24T00:00:00Z'",
-		"wrong shape":                 "UPDATE instances SET size='another'",
-		"unrelated interval":          "UPDATE instances SET created_at='2026-12-01T00:00:00Z'",
+		"closed without verified end": "UPDATE rentals SET state='ended'",
+		"open with old end":           "UPDATE rentals SET ended_at='2026-11-24T00:00:00Z'",
+		"wrong shape":                 "UPDATE rentals SET size='another'",
+		"unrelated interval":          "UPDATE rentals SET created_at='2026-12-01T00:00:00Z'",
 		"amount":                      "UPDATE invoice_reconciliation_receipts SET amount_minor=-1800",
 		"range":                       "UPDATE invoice_reconciliation_receipts SET range_to='2028-12-01T00:00:00Z'",
 		"destination":                 "UPDATE invoice_reconciliation_receipts SET ledger_account_id='another'",
@@ -74,12 +74,37 @@ func TestInvoiceCorrectionRequiresOneBoundOriginal(t *testing.T) {
 	require.Zero(t, count)
 }
 
+func TestInvoiceForAPersonsOwnRental(t *testing.T) {
+	db := invoiceFixtureDB(t)
+	r := InvoiceReconciler{DB: db, Destination: fixtureInvoiceDestination}
+	// It has no quote and holds no credit. Its first server was parked since.
+	_, err := db.Exec(`UPDATE rentals SET purpose='person',request_key='mine',reservation_id='',server_id='second';
+		INSERT INTO rental_resources(rental_id,kind,provider_resource_id,created_at) VALUES('instance-fixture','server','provider-vm-fixture','2026-11-23T00:00:00Z')`)
+	require.NoError(t, err)
+	euros := integrityInvoice("euros", -1250)
+	euros.Currency = "EUR"
+	_, err = r.RecordFixtureOrSource(t.Context(), euros)
+	require.ErrorIs(t, err, ErrInvoiceUnmatched)
+	_, err = r.RecordFixtureOrSource(t.Context(), integrityInvoice("mine", -1250))
+	require.NoError(t, err)
+
+	recorded, err := (&Service{DB: db}).Recorded(t.Context(), fixtureInvoiceRangeFrom, fixtureInvoiceRangeTo)
+	require.NoError(t, err)
+	require.Len(t, recorded["digitalocean"], 1)
+	require.Equal(t, int64(12_500_000), recorded["digitalocean"][0].Amount.Micros)
+	_, err = db.Exec(`UPDATE invoice_reconciliation_receipts SET state='declined'`)
+	require.NoError(t, err)
+	recorded, err = (&Service{DB: db}).Recorded(t.Context(), fixtureInvoiceRangeFrom, fixtureInvoiceRangeTo)
+	require.NoError(t, err)
+	require.Empty(t, recorded, "a declined line is no cost")
+}
+
 func TestInvoiceScopeRequiresAnOverlappingOwnedInterval(t *testing.T) {
 	db := invoiceFixtureDB(t)
 	r := InvoiceReconciler{DB: db, Destination: fixtureInvoiceDestination}
 	start := time.Date(2026, 11, 23, 0, 0, 0, 0, time.UTC)
 	end := start.Add(62 * time.Minute)
-	_, err := db.Exec("UPDATE instances SET state='destroyed',expires_at=?,destroyed_at=?", start.Add(time.Hour).Format(time.RFC3339Nano), end.Format(time.RFC3339Nano))
+	_, err := db.Exec("UPDATE rentals SET state='ended',ends_at=?,ended_at=?", start.Add(time.Hour).Format(time.RFC3339Nano), end.Format(time.RFC3339Nano))
 	require.NoError(t, err)
 	for _, tc := range []struct {
 		id       string

@@ -1,11 +1,10 @@
 // Package database owns scenario-wide database infrastructure: the
 // connection-level Pinger seam consumed by the health endpoint, and the
 // system-schema home for cross-cutting bits that don't belong to any
-// one domain (postgres extensions, custom types, cross-domain views).
+// one domain (views across domains).
 //
 // Domain-scoped persistence lives in internal/<domain>/ packages
-// (e.g., internal/notes/{repository,sqlite,schema}.{go,sql}) per the
-// canonical Vrooli pattern. New domains do NOT add Repository
+// (such as internal/rental) per the canonical Vrooli pattern. New domains do NOT add Repository
 // interfaces or schema fragments here — they own their own package and
 // register through internal/modules.
 //

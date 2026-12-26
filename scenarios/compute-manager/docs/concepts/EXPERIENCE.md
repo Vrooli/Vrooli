@@ -1,112 +1,61 @@
 # Experience Design
 
-
-Record the UI decision for Compute Manager: what people will compare
-it to, which surface matters most, how that surface lays out at each width,
-and what the design is accountable for. It is the prose companion to the
-machine-readable contract in `experience/`; where the two disagree,
-`experience/` wins because a validator reads it.
-
-> **Status: partially built.** Inventory, findings and instance-detail pages now
-> have real routes, stable selectors and component/route tests. Browser health
-> evidence and remaining visual findings are still open; the bindings below
-> remain the machine-readable contract for those slices.
+What Compute Manager is compared to, which page matters most and what the design
+answers for. [`experience/`](../../experience/README.md) is the contract a
+validator reads and [`DESIGN.md`](../../DESIGN.md) is the look. Where this page
+disagrees with either, they win.
 
 ## The Comparison
 
-A cloud provider's own instance list, and specifically the moment in one where
-you realise something has been running since March.
+A provider's own list of servers, and the moment in it where you notice
+something has been running since March.
 
-That sets the bar in a particular direction. Provider consoles are competent at
-showing what exists and poor at showing what it has cost you so far, because
-cost lives in a separate billing section that nobody opens until the invoice
-arrives. The comparison this design wants to win on is not density or polish. It
-is that **the liability is on the same screen as the inventory.**
-
-Vocabulary follows from that. Say the amount and the unit. Say when it expires.
-Do not say "usage is high". Tone is plain and unalarming, because a page that
-shouts about ordinary spending trains people to ignore it on the day it matters.
+Those lists are good at showing what exists and poor at showing what it has cost,
+because the money lives in a billing section nobody opens until the invoice
+comes. Compute Manager puts the money and the end on the card. For finish, the
+bar is Device Control.
 
 ## The Primary Surface
 
-**Inventory**, at `/`. It is the page an operator opens and stays on, and the
-one a scenario author lands on when they want capacity.
+**Your computers**, at `/`. It answers two questions: what do I have, and does
+anything need me?
 
-Three facts carry it: what exists right now, what it has cost so far, and how
-long each instance has left. Cost and expiry lead because both are irreversible
-once missed. Provider identity is metadata rather than an organising principle,
-so the operator reads capacity instead of reading vendors.
+What needs the person comes first, with what to press. Below it is every computer
+once, owned or rented, with what it is doing, how full it is, its price and its
+end. Many computers become a list you can search, and the idle ones fold away.
+On a phone it is the same page in one column, and nothing is left out.
 
-**At desktop width** the total current liability and the unaccounted count sit
-above a single table of instances, one row each, with elapsed cost and remaining
-lifetime as adjacent numeric columns in tabular numerals. There is one dominant
-action, which is requesting capacity.
-
-**At phone width** the table becomes a list of cards, and the two summary
-figures stay pinned above them. The columns that survive the collapse are cost
-and remaining lifetime; provider, region and size move into the card body. What
-must not happen is the summary scrolling away, because a number you have to
-scroll to find is a number nobody checks.
-
-**States**, all declared in `experience/pages/dashboard.json`: `loading`,
-`empty` (which explains what requesting capacity will cost rather than showing a
-bare zero), `default`, `partial` (instances render but the reconciler has not
-reported, so the unaccounted count is unknown rather than zero), `stale`
-(figures labelled with their observation time), and `request-error`.
-
-The distinction between `partial` and a clean fleet is the one that matters
-most. **Unknown rendered as zero is the failure this surface exists to prevent.**
-
-## Shell Configuration
-
-| Setting | Value | Why |
-|---|---|---|
-| Kit | `vrooli-default` | Operator infrastructure, not a marketed surface. A shared kit means the operator carries one set of habits across the fleet, and nothing here benefits from a distinct visual identity. |
-| `density` | `sidebar` | Five surfaces that are navigated between rather than drilled through, and the operator returns to inventory constantly. A persistent sidebar makes the unaccounted badge reachable from anywhere. |
-| `mobileNav` | `tabs` | The phone case is checking, not administering. Four tabs cover it, and tabs keep the return path to inventory one tap away. |
-| `mainMode` | `scroll` | Inventory is a list that grows. Nothing here is a fixed-height workspace. |
+A computer that went quiet says since when. **An old reading shown as new, and
+zero shown for unknown, are the failures this page exists to prevent.**
 
 ## What The Design Is Accountable For
 
-Three things, in order, that the UI must make true.
-
-1. **Cost and expiry are readable without navigating.** Total current liability
-   and the count of instances expiring within the hour are visible in the first
-   viewport of the primary surface, at every width. Both are money already being
-   spent, and neither should require a click to discover.
-
-2. **The states that matter are distinguishable without colour.** Expiring soon
-   and unaccounted are the two states an operator must not miss, and both are
-   conventionally red. Red on red is exactly how they get missed, so each
-   carries shape or label as well as hue.
-
-3. **Destruction is deliberate and pausing is impossible.** Destroying an
-   instance requires typing its name, because it is irreversible and the machine
-   may be carrying work. No pause, stop or suspend control exists anywhere,
-   because a stopped instance still bills at the full rate on most providers and
-   offering the control would imply a saving that does not exist.
+1. **Every cost is shown before it happens.** One price for the whole job, its
+   end and the most it can cost stand beside the button that agrees to them. A
+   lost answer never buys twice.
+2. **Gone means gone.** A rental is called ended when the provider confirms it.
+   Until then it is still charging, and the first page says so.
+3. **There is no turn off.** A server that is only switched off costs the same.
+   A rental ends, or it is parked for less. An end says what it takes with it,
+   and copies the files home first.
 
 ## Information Architecture
 
-| Surface | Route | The question it answers |
+| Page | Address | The question it answers |
 |---|---|---|
-| Inventory | `/` | What do I have, what is it costing me, and what is about to expire? |
-| Instance | `/instances/:id` | What is this one machine, is it enrolled, and how do I extend or destroy it? |
-| Request capacity | `/request` | What will a machine cost me before I commit to it? |
-| Findings | `/findings` | What exists that I cannot account for, and when did anyone last check? |
-| Settings | `/settings` | Which providers can I use, do their credentials resolve, and how do they bill? |
+| Your computers | `/` | What do I have, and does anything need me? |
+| A computer | `/computers/:id` | How is it doing, and what does it cost? |
+| Get more | `/get-more` | Where can this run, and for how much? |
+| Costs | `/costs` | Where does the money go? |
+| Accounts | `/accounts` | Who may spend, and who keeps watch? |
 
-Two navigation rules follow from the accountability list. The unaccounted count
-on inventory links directly to findings, because unattributed cost should never
-require exploration to reach. And nothing on findings can destroy an instance;
-that path runs through the instance surface, so marking always precedes
-sweeping.
+Activity, planning a task, ending, parking and receipts are panels over any page,
+so a person is never sent away from what they were doing. System Monitor uses the
+same panels for the same things.
 
 ## Cross-References
 
-- `path:docs/START-HERE.md` — Gate 5
-- `path:docs/guides/choosing-ui.md` — the reasoning behind each section
-- `path:experience/README.md` — the typed contract
-- `path:DESIGN.md` — the token contract
-- `path:docs/concepts/DOMAINS.md` — the domains these surfaces expose
-- `path:docs/concepts/FLOWS.md` — the journeys these surfaces sit in
+- `path:DESIGN.md`: the look, the rules and the states
+- `path:experience/README.md`: the typed contract
+- `path:docs/concepts/UI-ARCHITECTURE.md`: where the code is
+- `path:docs/concepts/FLOWS.md`: the journeys behind these pages

@@ -1,35 +1,45 @@
 ---
 name: "compute-manager"
-description: "Rent, track and retire remote compute: request a remote server or GPU instance, see what it costs and how much of the compute ceiling is used, check release receipts, and reconcile instances against the provider so nothing leaks."
+description: "See every computer you own and rent and what each costs, rent a cloud server or GPU for a time or a task, end it, check that it is really gone, and keep to the monthly limit."
 license: "CC-BY-4.0"
 metadata:
   kind: "skill"
   schemaVersion: 1
   status: "active"
   modes: ["tools"]
-  tags: ["compute-manager", "remote-compute", "gpu", "server", "rent", "cloud-instance", "cost", "metering", "reconcile"]
+  tags: ["compute-manager", "remote-compute", "gpu", "server", "rent", "cloud-instance", "cost", "limit", "receipt", "watcher"]
   requires:
     scenarios: ["compute-manager"]
-    commands: ["compute-manager instance request"]
+    commands: ["compute-manager rental offers"]
   origin:
     kind: "authored"
 ---
 
 ## compute-manager
 
-Instances are provisioned through intents and metered; the provider's list is reconciled against the ledger.
+Every change to a rental is a review first. It shows the cost and changes nothing. The review ends with the `apply` command that does it.
 
 | You want | Command |
 |---|---|
-| Request an instance | `compute-manager instance request` |
-| What is running | `compute-manager instance list`, `compute-manager instance get` |
-| What it costs | `compute-manager meter usage`, `compute-manager meter reservations`, `compute-manager meter ceiling` |
-| Check a release | `compute-manager instance get <id>` returns the latest receipt, including expiry. Use `compute-manager instance release-receipt <key>` for an exact operation. |
-| Adopt a host you already own | `compute-manager instance adopt` |
-| Find orphaned or leaked instances | `compute-manager reconcile run`, `compute-manager reconcile list` |
+| Every computer, owned and rented | `compute-manager computers list` |
+| What can be rented, with the whole price | `compute-manager rental offers --cores 4 --memory 16 --for 3h` |
+| Rent one | `compute-manager rental rent <offer> --for 3h` |
+| Do what a review showed | `compute-manager rental apply <digest> --key <key>` |
+| End it, or change its end | `compute-manager rental end <computer>`, `compute-manager rental change-end <computer> --until <time>` |
+| What is not finished, and why | `compute-manager rental operations` |
+| Whether it is really gone | `compute-manager rental receipt <id>` |
+| What the month costs, and the limit | `compute-manager costs month`, `compute-manager limit show` |
+| Providers and their keys | `compute-manager accounts list`, `compute-manager accounts check <provider>` |
+| What ends rentals while this computer is off | `compute-manager watcher status` |
+| What needs a person | `compute-manager activity` |
 
-Run `compute-manager <group> <command> --help` for flags.
+`--json` gives the API's own answer, and `--help` the flags.
 
-Provider setup, reconciliation and quarantine require a verified local operator. Ask that operator to review a provider-only finding. Quarantine records the review state. The resource stays in place and charges may continue.
-
-For a confirmed owner release, preserve the original request key and check its receipt. An ambiguous result requires investigation. Never issue another deletion with a fresh key. Releasing an adopted VPS only disconnects its Bridge attachment. The external provider keeps billing.
+- **Look for a computer the person already owns first.** It costs nothing.
+- **An agent spends only inside the allowance a person gave it.** Above it, the ask goes to that person. Never look for another way to rent, and never raise a limit.
+- **Renting for a task is refused for now.** `rental rent --task` needs System Monitor on the rented computer, and nothing puts it there yet. Rent for a time instead.
+- **A lost answer:** send the same `apply` with the same key, or read `rental operations`. A new key can buy a second server.
+- **There is no stop.** A server that is switched off usually still costs the full price. End it, or `rental park` it.
+- **Only the receipt shows that it is gone.** "Still charging" is tried again every minute.
+- **Never delete a server that Compute Manager did not rent.** Tell the person: it may be somebody's live machine.
+- Provider keys are entered on the page that `accounts connect` names, never in a chat or a command.

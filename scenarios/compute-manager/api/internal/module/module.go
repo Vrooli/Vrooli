@@ -1,6 +1,6 @@
 // Package module defines the domain-module seam: each feature in the API
-// (notes, health, …) returns a Module from its handlers package, and main.go
-// passes the slice into server.New. The server iterates and calls Mount on
+// (rental, health, …) returns a Module from its handlers package, and
+// internal/app passes the slice into server.New. The server iterates and calls Mount on
 // each — there is no central routes.go, no per-domain field on server.Deps,
 // and no manual editing of .vrooli/endpoints.json.
 //

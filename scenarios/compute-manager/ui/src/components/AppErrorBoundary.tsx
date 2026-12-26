@@ -1,46 +1,25 @@
-import { useState, type ReactNode } from "react";
-import type { ErrorInfo } from "react";
-import { Button } from "@vrooli/react-component-library/Button/2";
-import { ErrorBoundary } from "@vrooli/react-component-library/ErrorBoundary/1";
-import { ErrorState } from "@vrooli/react-component-library/ErrorState/1";
-import { selectors } from "../consts/selectors";
-import { strings } from "../consts/strings";
-import { useTranslation } from "../i18n";
+import { Component, type ErrorInfo, type ReactNode } from "react";
 
-type Props = {
+import { CrashPage } from "./CrashPage";
+
+interface Props {
   children: ReactNode;
-  fallback?: ReactNode;
-  onError?: (error: Error, info: ErrorInfo) => void;
-};
+  onError?: (error: unknown, info: ErrorInfo) => void;
+}
 
-export function AppErrorBoundary({ children, fallback, onError }: Props) {
-  const { t } = useTranslation();
-  const [retryKey, setRetryKey] = useState(0);
-  const defaultFallback = (
-    <div data-testid={selectors.errorBoundary.root}>
-      <ErrorState
-        title={t(strings.errorBoundary.title)}
-        message={t(strings.errorBoundary.message)}
-        actions={
-          <Button
-            data-testid={selectors.errorBoundary.retryButton}
-            onClick={() => setRetryKey((key) => key + 1)}
-          >
-            {t(strings.errorBoundary.retry)}
-          </Button>
-        }
-      />
-    </div>
-  );
+/** Shows a page that says what happened, instead of an empty screen, when a part of the app fails to draw. */
+export class AppErrorBoundary extends Component<Props, { failed?: { error: unknown } }> {
+  override state: { failed?: { error: unknown } } = {};
 
-  return (
-    <ErrorBoundary
-      key={retryKey}
-      resetKeys={[]}
-      onError={onError}
-      fallback={fallback !== undefined ? fallback : defaultFallback}
-    >
-      {children}
-    </ErrorBoundary>
-  );
+  static getDerivedStateFromError(error: unknown) {
+    return { failed: { error } };
+  }
+
+  override componentDidCatch(error: unknown, info: ErrorInfo) {
+    this.props.onError?.(error, info);
+  }
+
+  override render() {
+    return this.state.failed ? <CrashPage error={this.state.failed.error} /> : this.props.children;
+  }
 }

@@ -4,15 +4,102 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "compute-manager",
   "generator": "v1.0.0",
-  "manifest_hash": "cedc19b0f577b82fa6e777b67af94f351042db3ba1a8d2485a5a67b1fda9c3d6",
+  "manifest_hash": "fd6b395a9f82ea1797699ade0cc864f5d79707a7fe1c5dcfc52c1c13cc6c538b",
   "commands": [
     {
-      "path": "instance adopt",
-      "group": "instance",
-      "command": "adopt",
-      "binding": "InstanceService.AdoptInstance",
+      "path": "accounts check",
+      "group": "accounts",
+      "command": "check",
+      "binding": "AccountsService.CheckAccount",
+      "declared_primitive": "operational",
+      "observed_primitive": "operational"
+    },
+    {
+      "path": "accounts connect",
+      "group": "accounts",
+      "command": "connect",
+      "binding": "AccountsService.Connect",
       "declared_primitive": "proto_mutation",
       "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "accounts disconnect",
+      "group": "accounts",
+      "command": "disconnect",
+      "binding": "AccountsService.Disconnect",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "accounts list",
+      "group": "accounts",
+      "command": "list",
+      "binding": "AccountsService.ListAccounts",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "accounts review-disconnect",
+      "group": "accounts",
+      "command": "review-disconnect",
+      "binding": "AccountsService.ReviewDisconnect",
+      "declared_primitive": "operational",
+      "observed_primitive": "operational"
+    },
+    {
+      "path": "activity activity",
+      "group": "activity",
+      "command": "activity",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "computers get",
+      "group": "computers",
+      "command": "get",
+      "binding": "ComputersService.GetComputer",
+      "declared_primitive": "operational",
+      "observed_primitive": "operational"
+    },
+    {
+      "path": "computers list",
+      "group": "computers",
+      "command": "list",
+      "binding": "ComputersService.ListComputers",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "computers remove",
+      "group": "computers",
+      "command": "remove",
+      "binding": "ComputersService.RemoveComputer",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "computers rename",
+      "group": "computers",
+      "command": "rename",
+      "binding": "ComputersService.UpdateComputer",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "computers set-up",
+      "group": "computers",
+      "command": "set-up",
+      "binding": "ComputersService.SetUpComputer",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "costs month",
+      "group": "costs",
+      "command": "month",
+      "binding": "CostsService.GetMonth",
+      "declared_primitive": "operational",
+      "observed_primitive": "operational"
     },
     {
       "path": "instance destroy",
@@ -21,14 +108,6 @@
       "binding": "InstanceService.DestroyInstance",
       "declared_primitive": "proto_mutation",
       "observed_primitive": "proto_mutation"
-    },
-    {
-      "path": "instance fleet-rentals",
-      "group": "instance",
-      "command": "fleet-rentals",
-      "binding": "InstanceService.ListFleetRentals",
-      "declared_primitive": "proto_list",
-      "observed_primitive": "proto_list"
     },
     {
       "path": "instance get",
@@ -45,14 +124,6 @@
       "binding": "InstanceService.ListInstances",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
-    },
-    {
-      "path": "instance preview",
-      "group": "instance",
-      "command": "preview",
-      "binding": "InstanceService.PreviewInstance",
-      "declared_primitive": "operational",
-      "observed_primitive": "operational"
     },
     {
       "path": "instance release-receipt",
@@ -79,20 +150,36 @@
       "observed_primitive": "operational"
     },
     {
-      "path": "intent get",
-      "group": "intent",
-      "command": "get",
-      "binding": "IntentService.GetIntent",
+      "path": "limit agents",
+      "group": "limit",
+      "command": "agents",
+      "binding": "AccountsService.ListAgentAllowances",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "limit set",
+      "group": "limit",
+      "command": "set",
+      "binding": "AccountsService.SetLimit",
       "declared_primitive": "proto_mutation",
       "observed_primitive": "proto_mutation"
     },
     {
-      "path": "intent list",
-      "group": "intent",
-      "command": "list",
-      "binding": "IntentService.ListIntents",
-      "declared_primitive": "proto_list",
-      "observed_primitive": "proto_list"
+      "path": "limit set-agent",
+      "group": "limit",
+      "command": "set-agent",
+      "binding": "AccountsService.SetAgentAllowance",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "limit show",
+      "group": "limit",
+      "command": "show",
+      "binding": "AccountsService.GetLimit",
+      "declared_primitive": "operational",
+      "observed_primitive": "operational"
     },
     {
       "path": "meter ceiling",
@@ -119,34 +206,186 @@
       "observed_primitive": "proto_list"
     },
     {
-      "path": "reconcile get",
-      "group": "reconcile",
-      "command": "get",
-      "binding": "ReconcileService.GetFinding",
+      "path": "rental answer",
+      "group": "rental",
+      "command": "answer",
+      "binding": "RentalService.AnswerRequest",
       "declared_primitive": "proto_mutation",
       "observed_primitive": "proto_mutation"
     },
     {
-      "path": "reconcile list",
-      "group": "reconcile",
-      "command": "list",
-      "binding": "ReconcileService.ListFindings",
+      "path": "rental apply",
+      "group": "rental",
+      "command": "apply",
+      "binding": "RentalService.ApplyChange",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "rental bring-back",
+      "group": "rental",
+      "command": "bring-back",
+      "binding": ".",
+      "declared_primitive": "operational",
+      "observed_primitive": "operational"
+    },
+    {
+      "path": "rental cancel",
+      "group": "rental",
+      "command": "cancel",
+      "binding": "RentalService.CancelOperation",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "rental change-end",
+      "group": "rental",
+      "command": "change-end",
+      "binding": ".",
+      "declared_primitive": "operational",
+      "observed_primitive": "operational"
+    },
+    {
+      "path": "rental change-rounds",
+      "group": "rental",
+      "command": "change-rounds",
+      "binding": ".",
+      "declared_primitive": "operational",
+      "observed_primitive": "operational"
+    },
+    {
+      "path": "rental delete-leftover",
+      "group": "rental",
+      "command": "delete-leftover",
+      "binding": ".",
+      "declared_primitive": "operational",
+      "observed_primitive": "operational"
+    },
+    {
+      "path": "rental end",
+      "group": "rental",
+      "command": "end",
+      "binding": ".",
+      "declared_primitive": "operational",
+      "observed_primitive": "operational"
+    },
+    {
+      "path": "rental end-after-tasks",
+      "group": "rental",
+      "command": "end-after-tasks",
+      "binding": ".",
+      "declared_primitive": "operational",
+      "observed_primitive": "operational"
+    },
+    {
+      "path": "rental ended",
+      "group": "rental",
+      "command": "ended",
+      "binding": "RentalService.ListEnded",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
     },
     {
-      "path": "reconcile quarantine",
-      "group": "reconcile",
-      "command": "quarantine",
-      "binding": "ReconcileService.QuarantineFinding",
+      "path": "rental keep",
+      "group": "rental",
+      "command": "keep",
+      "binding": ".",
+      "declared_primitive": "operational",
+      "observed_primitive": "operational"
+    },
+    {
+      "path": "rental move",
+      "group": "rental",
+      "command": "move",
+      "binding": ".",
+      "declared_primitive": "operational",
+      "observed_primitive": "operational"
+    },
+    {
+      "path": "rental offers",
+      "group": "rental",
+      "command": "offers",
+      "binding": "RentalService.ListOffers",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "rental operation",
+      "group": "rental",
+      "command": "operation",
+      "binding": "RentalService.GetOperation",
+      "declared_primitive": "operational",
+      "observed_primitive": "operational"
+    },
+    {
+      "path": "rental operations",
+      "group": "rental",
+      "command": "operations",
+      "binding": "RentalService.ListOperations",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "rental park",
+      "group": "rental",
+      "command": "park",
+      "binding": ".",
+      "declared_primitive": "operational",
+      "observed_primitive": "operational"
+    },
+    {
+      "path": "rental receipt",
+      "group": "rental",
+      "command": "receipt",
+      "binding": "RentalService.GetReceipt",
+      "declared_primitive": "operational",
+      "observed_primitive": "operational"
+    },
+    {
+      "path": "rental rent",
+      "group": "rental",
+      "command": "rent",
+      "binding": "RentalService.ReviewChange",
+      "declared_primitive": "operational",
+      "observed_primitive": "operational"
+    },
+    {
+      "path": "rental stay",
+      "group": "rental",
+      "command": "stay",
+      "binding": ".",
+      "declared_primitive": "operational",
+      "observed_primitive": "operational"
+    },
+    {
+      "path": "watcher candidates",
+      "group": "watcher",
+      "command": "candidates",
+      "binding": "WatchService.ListCandidates",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "watcher choose",
+      "group": "watcher",
+      "command": "choose",
+      "binding": "WatchService.ChooseWatcher",
       "declared_primitive": "proto_mutation",
       "observed_primitive": "proto_mutation"
     },
     {
-      "path": "reconcile run",
-      "group": "reconcile",
-      "command": "run",
-      "binding": "ReconcileService.RunReconciliation",
+      "path": "watcher remove",
+      "group": "watcher",
+      "command": "remove",
+      "binding": ".",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "watcher status",
+      "group": "watcher",
+      "command": "status",
+      "binding": "WatchService.GetWatcher",
       "declared_primitive": "operational",
       "observed_primitive": "operational"
     }

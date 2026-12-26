@@ -6,259 +6,209 @@ step is allowed to fail, and what must already be durable before the next step
 runs. Ordering is the substance here. Most of this scenario's failure modes are
 ordering mistakes rather than logic mistakes.
 
-> **Status: partially implemented.** Provision, retire, reconcile, extend and
-> adopt have executable slices and focused fake-boundary tests. Provider-live
-> enrollment, billing and the remaining post-launch flows are still open.
-
 ## Flow Inventory
 
 | Flow | Trigger | Ends when | Owns targets |
 |---|---|---|---|
-| Provision | An operator, scenario or customer requests capacity | The instance is running and enrolled, or the request is refused with nothing left behind | `OT-P0-001`, `OT-P0-002`, `OT-P0-005`, `OT-P0-006` |
-| Retire | Expiry, an explicit destroy, or a drained lease | The instance is destroyed and its usage is settled | `OT-P0-004`, `OT-P0-007` |
-| Reconcile | A schedule | Findings are recorded; the sweep itself mutates nothing | `OT-P0-003`, `OT-P1-003` |
-| Extend | An operator asks for more lifetime before expiry | Both enforcement points agree on the new expiry, or the request is refused | `OT-P0-004` |
-| Adopt | An operator points at a host they already own | The host is a trusted node, with no instance and no meter | `OT-P1-001` |
+| Change | A person, an agent or another app asks for something | The operation is done, refused or cancelled | `OT-P0-002`, `OT-P0-008`, `OT-P0-009` |
+| End | The end time, a person, finished tasks, or a watcher | Every part is confirmed gone by exact id | `OT-P0-004`, `OT-P0-006`, `OT-P0-007` |
+| Change the end | A person or a task needs more or less time | The new end counts | `OT-P0-010` |
+| Later rounds | The time of a round a person agreed to | That round has its computer, or the reason it has none | `OT-P2-001` |
+| Reconcile | A schedule | Findings are recorded. It changes nothing at a provider | `OT-P0-003` |
 
 ## Flow Details
 
-### Provision
+### Change
 
-The order is the contract. Two steps are placed where they are for reasons that
-cost money if reversed.
+Every change takes this path: rent, change the end, keep, end now, end after its
+tasks, stay, park, bring back, move to a smaller one, delete a leftover, and
+change later rounds.
 
 ```mermaid
 sequenceDiagram
-    participant R as Requester
+    participant W as Who asks
     participant CM as compute-manager
-    participant LPBS as business suite
+    participant L as limit
     participant P as provider
     participant B as vrooli-bridge
 
-    R->>CM: request capacity (size, region, lifetime)
-    CM->>CM: write intent + idempotency key, state=open (durable)
-    CM->>B: request the authorized public key
-    B-->>CM: public key and fingerprint
-    CM->>CM: validate bootstrap and original deadline
-    CM->>LPBS: reserve credit
-    alt refused
-        LPBS-->>CM: out of credit
-        CM->>CM: intent state=refused
-        CM-->>R: refuse, naming the ceiling
-    else held
-        LPBS-->>CM: reservation id
-        CM->>CM: record reservation id on the open intent
-        CM->>P: create(spec, first-boot config, tags)
-        P-->>CM: provider instance id
-        CM->>CM: instance running
-        CM->>B: create Machine (locators), start onboarding
-        B-->>CM: enrollment accepted
-        CM-->>R: rental record and enrollment state
+    W->>CM: ReviewChange
+    CM->>P: price, stock and what it can do
+    CM->>L: does it fit this month?
+    CM-->>W: cost, at most, what happens, digest
+    W->>CM: ApplyChange(digest, key)
+    CM->>CM: look again: same price, same facts?
+    rect rgb(240,240,240)
+    CM->>L: does it still fit?
+    CM->>CM: write operation, rental and promise
     end
+    CM-->>W: operation
+    CM->>P: create, with the rental's mark
+    P-->>CM: server, disk, address
+    CM->>B: join it once
 ```
 
-**Intent before reservation, reservation before provider.** The intent row is
-the genuine first write on this path, which is what makes the rule in
-`OT-P0-002` literally true rather than nearly true. Reserving first would be
-tidier, because a refusal would leave no row at all, but it opens a window in
-which a crash between the reservation call and the first local write strands a
-credit hold with no local record of it anywhere. That is the same class of
-failure the intent-before-action rule exists to prevent, applied to money
-instead of machines, and money is the half nobody notices.
+**The record comes first.** The shaded part is one transaction, before the provider
+hears of anything. A crash or a lost reply after it leaves a rental that is
+`starting`. The engine then looks for its mark in the provider's list. It never
+asks for a second server while the first may exist.
 
-The current implementation writes an `open` intent before the business suite
-is called, records the reservation id while it remains open, and moves it to
-`refused` if credit is denied. A refusal therefore does leave a row. That row
-is cheap, it is prunable, and it is the price of never leaking a hold. Older
-`reserving` rows remain readable and included in recovery.
+**The limit is checked twice.** Once to show it, and once inside the transaction
+that promises the money. Two requests at once cannot both take the last room.
 
-**Allocation and enrollment have separate outcomes.** A missing Bridge key
-blocks purchase. A provider refusal can release the hold. An uncertain
-provider mutation requires the original intent and readback. After
-allocation a pending enrollment does not stop billing or extend the lease.
+**An agent asks.** Above its allowance, or above "ask me above", the operation
+waits for a person's answer. A no is final for that request. When Treasury does not
+answer, agents are refused. The question is in the bell, on the first page, and on the
+page of the computer it is about. A yes never costs more than the agent said: when the
+price went up, only a cheaper choice or a no is left.
+A question nobody answers closes itself, and says until when it can be answered.
 
-### Retire
+**A provider's key.** The key is typed on its own page, never here. That page opens in
+place of this one with the way back in `?from=compute-manager&back=`, and `account=` and `allow=` in it name
+the account the person was at. What `?key=` says on return is only a hint: the account is
+checked again, and that answer is what the person sees.
+
+**Letting go of an own computer.** It is refused while an unfinished task is on it, planned
+ones too, or while System Monitor can't say. The panel names them before the press. Only
+what runs now may finish first.
+
+**Credit is only for credit.** Where Vrooli credit pays, the minutes are held
+before the provider is asked. On the person's own account nothing is held and the
+business suite is not needed.
+
+**Joining is separate.** A server that has not joined Bridge yet still costs money
+and still ends on time.
+
+### End
 
 ```mermaid
 sequenceDiagram
-    participant T as owner or expiry
+    participant T as clock, person or tasks
     participant CM as compute-manager
     participant P as provider
-    participant LPBS as business suite
-    T->>CM: retire the original instance
-    CM->>CM: claim release and mark dispatch once
-    CM->>P: delete exact resource
-    CM->>P: verify absence by original ID
-    alt still visible or uncertain
-        CM-->>T: retain reservation and recheck
-    else confirmed absent
-        CM->>CM: record closure
-        CM->>LPBS: settle bounded usage
+    T->>CM: end it
+    CM->>CM: files home first, if there is time
+    CM->>P: end the server, then its disks and addresses
+    CM->>P: does this exact id still exist?
+    alt not found, for every part
+        CM->>CM: ended, cost settled once
+    else anything else
+        CM->>CM: still charging: tell the person, try again each minute
     end
 ```
 
-For a dedicated service, the supervisor stops ingress and the Bridge
-owner revokes the reviewed enrollment separately. An expiry can occur
-while either is unavailable. [Follow release and trust cleanup](../operations/RUNBOOK.md#release-an-owned-instance).
-Provider billing can continue after power-off.
+Only "not found" for the exact id counts as gone. A refused key, a key of another
+account or a network error proves nothing. Until then the rental is `still_charging`
+and its cost keeps growing on screen. It closes itself when the provider confirms.
+
+The end time wins over a copy of its files. The receipt says which files were lost.
+
+The review of an end or a park names the tasks. One that still runs is cut short. A planned
+one goes to a free computer, if System Monitor knows one that is not about to go too, and
+otherwise back to waiting. When System Monitor doesn't answer, the review says that the
+tasks are not known.
+
+While this computer is off, a watcher ends the rentals on its list. Without a
+watcher they end only while this computer is on, and the review says so before a
+person rents. See [the runbook](../operations/RUNBOOK.md#rentals-that-end-while-this-computer-is-off).
+
+### Change the end
+
+An earlier end counts at once. A later one counts once the watcher has confirmed
+it. If the watcher stays quiet, the old end stays, because the watcher would end the
+server then anyway. Without a watcher a later end counts at once.
+
+No end at all needs an explicit "keep it on" from a person who saw the price. A
+missing time is refused and never means forever.
+
+### Later rounds
+
+A repeating task rents a computer for each round. The person agrees to them in the
+first review: the times, the kind of computer and the most each can cost. Compute
+Manager keeps that yes as held operations and rents each round itself. System
+Monitor only asks what became of a round and never gets the right to spend.
+
+The money of every agreed round is promised to the limit from the start. Next month
+needs a new yes.
 
 ### Reconcile
 
-Runs on a schedule and compares both directions.
+Runs on a schedule, once for each connected provider.
 
 ```mermaid
 flowchart TD
-    S[scheduled sweep] --> L[list at provider]
-    S --> D[read local instances]
-    L --> C{compare}
-    D --> C
-    C -->|at provider, not local| O[finding: unaccounted]
-    C -->|local, not at provider| M[finding: destroyed out of band]
-    C -->|both, states differ| V[finding: state divergence]
-    C -->|both, cost differs| K[finding: cost divergence]
-    O --> R[(reconcile_findings)]
-    M --> R
-    V --> R
-    K --> R
-    R --> A[operator acts]
+    S[schedule] --> L[list servers, disks, addresses and images]
+    L --> D[read our rentals]
+    D --> C{compare}
+    C -->|not ours| F[(provider_found)]
+    C -->|live rental, server missing| X{ask for the exact id}
+    X -->|not found| E[rental engine closes it]
+    X -->|anything else| K[keep it as it is]
+    F --> M[found computers and leftovers]
 ```
 
-**It reports and never destroys.** A finding is a row someone or something
-else acts on, not a provider action the sweep takes. Marking precedes any
-destructive sweep, so a reconciler defect cannot destroy a running node. For a
-local record whose provider instance is absent, the sweep uses the injected
-meter settlement callback to close that usage window; it does not destroy a
-provider resource.
-
-That second property is why the destroyed-out-of-band edge produces a finding
-and uses only the meter-owned settlement callback. Closing a window settles
-credit, and settlement belongs to the meter domain; the reconciler supplies
-the observed local record but never implements billing or provider mutation.
-
-Building only the provider-side direction is the common shortcut. The
-local-side direction is what stops billing for a machine destroyed out of
-band.
-
-Provider billing data is compared here too, and only here. It lags by hours to
-more than a day, so it is a reconciliation signal and never a control.
-
-### Extend
-
-The guest has a fixed UTC deadline. Reservation refresh protects billing
-during the original period. It cannot extend the guest timer or any
-signed worker cutoff. Keep verification leases at most one hour and
-require a separately reviewed acquisition for subsequent capacity.
-
-### Adopt
-
-An operator points at a host they already own. The scenario creates no instance,
-takes no reservation and meters nothing. It hands the host to bridge onboarding
-and stops.
-
-Adoption is free forever. Gating something a self-hoster could do with their own
-keys would be the wrong product boundary, and the monetization contract forbids
-it.
+**It records and never deletes.** Rentals are read after the provider, so a
+server rented meanwhile is not taken for someone else's. A list that leaves a
+server out proves nothing. Only "not found" for its exact id does.
 
 ## State Machines
 
-### Instance
+### Rental
 
 ```mermaid
 stateDiagram-v2
-    [*] --> requested
-    requested --> creating: provider called
-    creating --> running: provider reports ready
-    creating --> destroyed: create failed, nothing left behind
-    running --> draining: expiry, operator, or drained lease
-    draining --> destroyed: provider confirms
-    draining --> unknown: destroy failed or timed out
-    running --> unknown: provider unreachable at sweep
-    unknown --> running: recovered
-    unknown --> orphaned: still unmatched after grace
-    orphaned --> destroyed: operator sweeps
-    destroyed --> [*]
+    [*] --> held: agreed for later
+    [*] --> starting: record written
+    held --> starting: its time has come
+    held --> never_started: cancelled
+    starting --> on: the provider made it
+    starting --> never_started: refused, or proved not to exist
+    on --> leaving: ends after its tasks
+    leaving --> on: stay
+    on --> ending: end time or a person
+    leaving --> ending: tasks done, files home
+    on --> parking: park
+    parking --> parked: image ready, server gone
+    parked --> returning: bring back
+    returning --> on
+    ending --> ended: every part confirmed gone
+    ending --> still_charging: the provider did not confirm
+    still_charging --> ended: confirmed later
+    ended --> [*]
+    never_started --> [*]
 ```
 
-`orphaned` and `unknown` are outcomes reconciliation assigns. Nothing requests
-them, and no automated path leaves `orphaned` except through an operator.
-
-A destroy that errors or times out is the most expensive failure in this
-design, because destroy is the only stop. The instance moves to `unknown`
-rather than staying in `draining`, which keeps it inside the reconciler's
-attention and stops it from sitting in a terminal-looking state while the
-provider still bills. Retry is bounded and then the instance is surfaced for
-an operator, because the alternative to a stuck `draining` row is a machine
-nobody is looking at.
-
-### Reservation
+### Credit hold
 
 ```mermaid
 stateDiagram-v2
-    [*] --> held
-    held --> held: heartbeat re-reserves before the window closes
-    held --> settled: instance destroyed, usage measured
-    held --> released: provisioning failed
-    held --> expired: window closed with no heartbeat
-    settled --> [*]
+    [*] --> held: before the server is asked for
+    held --> held: refreshed at half time, same hold
+    held --> finalized: gone, minutes used charged once
+    held --> released: it never started
+    finalized --> [*]
     released --> [*]
-    expired --> [*]
 ```
 
-The `held --> held` self-transition exists because the upstream reservation
-window is ten minutes and an instance lives for hours. Each renewal is recorded
-rather than mutated, so the history survives.
+## What Runs Unattended
 
-### Intent
+`api/internal/app` runs every background job under one runner. A job that breaks
+starts again, because a rental must still end when something next to it went wrong.
 
-```mermaid
-stateDiagram-v2
-    [*] --> open: written before any provider call
-    open --> fulfilled: instance created and linked
-    open --> refused: provider or capacity refused, reservation released
-    open --> fulfilled: reconciliation matched a lost response
-    reserving --> fulfilled: legacy intent recovered
-    reserving --> refused: legacy attempt failed
-```
+- **The rental engine** looks at every open rental each
+  `COMPUTE_MANAGER_EXPIRY_INTERVAL`, and at once after a change. One slow provider
+  does not hold back another rental's end.
+- **The comparison with providers** holds no lock on the serving path and changes
+  nothing at a provider. Ending on time does not depend on it.
 
-## Maturity Ladder
+Both can stop at any point and go on from the record.
 
-| Rung | Meaning | State |
-|---|---|---|
-| L0 | Flows designed, nothing executes | **Current** |
-| L1 | Provision and retire run end to end against a fake provider, with intent-before-action and reserve-before-provision proven by test | Next |
-| L2 | Reconcile and expiry run on a schedule; the instance-side drain is proven with the scenario stopped | |
-| L3 | One real provider adapter; a real instance enrolls unattended | Requires an authorized disposable host and provider proof |
-| L4 | Cost reconciliation against a real provider statement; per-tenant ceilings enforced | |
-| L5 | A customer buys capacity through the subscription | Requires an operator to promote the offer |
-
-Nothing above L0 is claimed. The ladder exists so a later reader can see which
-rung a change is trying to reach.
-
-## Production Shape
-
-Two loops run unattended and must be safe to leave alone.
-
-**The reconciler** compares both directions on a schedule and writes findings.
-It holds no lock on the serving path, mutates nothing, and bounds every query.
-Its failure mode is silence, which is why expiry does not depend on it.
-
-**The expiry sweeper** destroys instances past their lifetime. Because it cannot
-run when this scenario is down, the same guarantee is enforced a second time by
-a timer installed in the instance's own first-boot configuration. Two
-enforcement points for one promise, because an unbounded instance costs money
-for as long as nobody notices.
-
-Both loops are idempotent, resumable, and bounded. Neither retries a provider
-create without the original idempotency key.
-
-## Deferred / Unmodeled Flows
+## Deferred Flows
 
 | Flow | Why not modelled | Trigger |
 |---|---|---|
 | Warm pooling | Reuse only pays once measured churn shows hourly rounding dominating the bill | Real usage data |
-| Resize | Providers differ sharply in whether this is live or a rebuild, and the billing consequences differ with them | A concrete need |
-| Snapshot and restore | Adds storage cost that bills separately and outlives the instance | A durable-state workload |
-| Migration between providers | Requires two adapters and a reason | A second adapter exists |
+| Migration between providers | Moving to a smaller computer stays within one provider | A concrete need |
 | Customer refund | Belongs to the business suite, not here | Never in this scenario |
 
 ## Cross-References

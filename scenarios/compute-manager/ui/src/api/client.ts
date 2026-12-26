@@ -1,62 +1,35 @@
-import {
-  create,
-  fromJson,
-} from "@bufbuild/protobuf";
-import { resolveApiBase, buildApiUrl, createScenarioConnectTransport } from "@vrooli/api-base";
-import {
-  ErrorEnvelopeSchema,
-  type ErrorEnvelope,
-} from "@vrooli/proto-types/compute-manager/v1/shared/errors_pb";
+import { createScenarioConnectTransport, resolveApiBase } from "@vrooli/api-base";
+import { createComputeClients, createDoor, localeFor } from "@vrooli/compute-ui";
 
-export const API_BASE = resolveApiBase();
-const REST_API_BASE = resolveApiBase({ appendSuffix: true });
-const PROTO_READ_OPTIONS = { ignoreUnknownFields: true };
-
-export const transport = createScenarioConnectTransport({ baseUrl: API_BASE });
+import { getCurrentLocale } from "../i18n";
+import { renewing } from "./renewing";
 
 /**
- * Typed error thrown when the API returns a non-2xx response. The
- * server-side ErrorEnvelope round-trips through here so callers branch on
- * structured code/status instead of parsing strings.
+ * Everything is asked of this app's own address. Its server passes tasks on to
+ * System Monitor and pairing on to Bridge, so the browser never needs to know
+ * where those run.
  */
-export class ApiError extends Error {
-  readonly code: string;
-  readonly status: number;
+const base = resolveApiBase();
 
-  constructor(envelope: ErrorEnvelope, status: number) {
-    super(`${envelope.code}: ${envelope.message}`);
-    this.name = "ApiError";
-    this.code = envelope.code;
-    this.status = status;
-  }
-}
+/**
+ * The server names offers and places for the reader, so it is told the language
+ * and which digits the pages write numbers in.
+ */
+export const readerLanguage = (): string => {
+  const tag = new Intl.Locale(localeFor(getCurrentLocale()));
+  const { numberingSystem } = new Intl.NumberFormat(tag.toString()).resolvedOptions();
+  return new Intl.Locale(tag, { numberingSystem }).toString();
+};
 
-export function makeApiError(code: string, message: string, status = 500): ApiError {
-  const envelope = create(ErrorEnvelopeSchema, { code, message });
-  return new ApiError(envelope, status);
-}
+const door = createDoor(base, { everywhere: true });
 
-export async function decodeApiError(res: Response): Promise<ApiError> {
-  let envelope: ErrorEnvelope;
-  try {
-    const json = await res.json();
-    envelope = fromJson(ErrorEnvelopeSchema, json, PROTO_READ_OPTIONS);
-  } catch {
-    envelope = create(ErrorEnvelopeSchema, {
-      code: "internal",
-      message: `unexpected ${res.status} response (no envelope)`,
-    });
-  }
-  return new ApiError(envelope, res.status);
-}
+const transport = renewing(createScenarioConnectTransport({
+  baseUrl: base,
+  fetch: (input, init) => {
+    const headers = new Headers(init?.headers);
+    headers.set("Accept-Language", readerLanguage());
+    return fetch(input, { ...init, headers });
+  },
+}), door);
 
-export async function uploadFile(path: string, formData: FormData): Promise<Response> {
-  return fetch(buildApiUrl(path, { baseUrl: REST_API_BASE }), {
-    method: "POST",
-    body: formData,
-    cache: "no-store",
-  });
-}
-
-export { fromJson, PROTO_READ_OPTIONS };
-export type { ErrorEnvelope };
+export const clients = createComputeClients({ compute: transport, tasks: transport, pairing: transport, door });

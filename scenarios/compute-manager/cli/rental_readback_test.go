@@ -2,246 +2,294 @@ package main
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
+	"regexp"
 	"strings"
-	"sync/atomic"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
+	computersv1 "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/computers"
 	instancev1 "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/instance"
 	instanceconnect "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/instance/instance_v1connect"
+	rentalv1 "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/rental"
+	rentalconnect "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/rental/rental_v1connect"
+	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/shared"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
-type rentalReadback struct {
-	instanceconnect.UnimplementedInstanceServiceHandler
-	destroys, purchases *atomic.Int32
+const argsEnv = "CM_TEST_ARGS"
+
+// TestMain lets this binary play the command line in a process of its own, so
+// that no command can find a real session.
+func TestMain(m *testing.M) {
+	raw := os.Getenv(argsEnv)
+	if raw == "" {
+		os.Exit(m.Run())
+	}
+	var args []string
+	app, err := NewApp()
+	if err = errors.Join(err, json.Unmarshal([]byte(raw), &args)); err == nil {
+		err = app.Run(args)
+	}
+	if err != nil {
+		fmt.Println(err)
+		os.Exit(1)
+	}
 }
 
-func (rentalReadback) GetInstance(_ context.Context, req *connect.Request[instancev1.GetInstanceRequest]) (*connect.Response[instancev1.GetInstanceResponse], error) {
-	return connect.NewResponse(&instancev1.GetInstanceResponse{Instance: &instancev1.Instance{Id: req.Msg.Id, Tenant: "owner", Provider: "hetzner", ProviderInstanceId: "target", State: instancev1.InstanceState_INSTANCE_STATE_UNKNOWN},
-		ReleaseReceipt: &instancev1.ReleaseReceipt{IdempotencyKey: "expiry-vm-7", Owner: "owner", Provider: "hetzner", ProviderInstanceId: "target", Action: "expire", InstanceId: req.Msg.Id, State: instancev1.ReleaseState_RELEASE_STATE_AMBIGUOUS}}), nil
+type cli struct {
+	*testing.T
+	base string
 }
 
-func (rentalReadback) ListFleetRentals(context.Context, *connect.Request[instancev1.ListFleetRentalsRequest]) (*connect.Response[instancev1.ListFleetRentalsResponse], error) {
-	observed := &timestamppb.Timestamp{Seconds: 1700000000}
-	return connect.NewResponse(&instancev1.ListFleetRentalsResponse{Rentals: []*instancev1.FleetRental{
-		{NodeId: "managed", Provider: "hetzner", Currency: "EUR", MonthlyMinor: 950, PriceObservedAt: observed, CleanupDueAt: &timestamppb.Timestamp{Seconds: 1700086400}},
-		{NodeId: "droplet", Provider: "digitalocean", Region: "nyc3", Currency: "USD", MonthlyMinor: 600, TaxBasis: "pre-tax", PriceObservedAt: observed, CleanupDueAt: &timestamppb.Timestamp{Seconds: 1700086400}},
-		{NodeId: "external", Provider: "adopted-vps", Currency: "USD", MonthlyMinor: 800, PriceObservedAt: observed},
+func (c cli) run(args ...string) (string, error) {
+	c.Helper()
+	raw, err := json.Marshal(append([]string{"--api-base", c.base}, args...))
+	if err != nil {
+		c.Fatal(err)
+	}
+	command := exec.Command(os.Args[0])
+	command.Env = []string{"PATH=" + os.Getenv("PATH"), "COMPUTE_MANAGER_API_TOKEN=local-fixture", "HOME=" + c.TempDir(), argsEnv + "=" + string(raw)}
+	output, err := command.Output()
+	return string(output), err
+}
+
+func (c cli) says(args []string, want ...string) string {
+	c.Helper()
+	output, err := c.run(args...)
+	if err != nil {
+		c.Fatalf("%v: %v %s", args, err, output)
+	}
+	for _, text := range want {
+		if !strings.Contains(output, text) {
+			c.Fatalf("%v does not say %q: %s", args, text, output)
+		}
+	}
+	return output
+}
+
+func (c cli) refuses(args ...string) {
+	c.Helper()
+	if output, err := c.run(args...); err == nil {
+		c.Fatalf("%v was accepted: %s", args, output)
+	}
+}
+
+// serve runs one service as the API does, for a caller who is signed in.
+func serve(path string, handler http.Handler) func(*testing.T) cli {
+	return func(t *testing.T) cli {
+		t.Helper()
+		mux := http.NewServeMux()
+		mux.HandleFunc("/health", func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			fmt.Fprint(w, `{"status":"healthy"}`)
+		})
+		mux.HandleFunc(path, func(w http.ResponseWriter, r *http.Request) {
+			if r.Header.Get("Authorization") != "Bearer local-fixture" {
+				http.Error(w, "session required", http.StatusUnauthorized)
+				return
+			}
+			handler.ServeHTTP(w, r)
+		})
+		server := httptest.NewServer(mux)
+		t.Cleanup(server.Close)
+		return cli{t, server.URL}
+	}
+}
+
+// rentals remembers what it was asked, and refuses a digest it never gave.
+type rentals struct {
+	rentalconnect.UnimplementedRentalServiceHandler
+	reviewed []*rentalv1.Change
+	applied  []*rentalv1.ApplyChangeRequest
+	gate     rentalv1.Gate
+}
+
+var soon = timestamppb.New(time.Date(2100, 1, 2, 15, 0, 0, 0, time.UTC))
+
+func usd(cents int64) *sharedv1.Money {
+	return &sharedv1.Money{Currency: "USD", Micros: cents * 10_000}
+}
+
+func (r *rentals) ReviewChange(_ context.Context, req *connect.Request[rentalv1.ReviewChangeRequest]) (*connect.Response[rentalv1.ReviewChangeResponse], error) {
+	r.reviewed = append(r.reviewed, req.Msg.GetChange())
+	return connect.NewResponse(&rentalv1.ReviewChangeResponse{Review: &rentalv1.Review{
+		Digest: "digest-1", Change: req.Msg.GetChange(), About: usd(120), AtMost: usd(150), EndsAt: soon, LatestEndAt: soon, ExpiresAt: soon, Gate: r.gate, GateReason: gateReason(r.gate),
+		Consequences: []*rentalv1.Consequence{{Kind: "only_while_on"}},
+		Files: &computersv1.FilesPlan{
+			What: "copy", Folders: []string{"~/Files"}, LeftOut: []string{"databases", "system"}, Place: "Tower", StartsAt: soon, RiskDetail: "It is slow.", EnoughUntil: soon,
+			WhileOff: &computersv1.FilesWhileOff{Where: "lost", Reason: "Harbor is full"},
+		},
+		Limit: &rentalv1.LimitCheck{Limit: usd(5000), Due: usd(1000), Adds: usd(150)},
 	}}), nil
+}
+
+func gateReason(g rentalv1.Gate) string {
+	if g == rentalv1.Gate_GATE_UNSPECIFIED {
+		return ""
+	}
+	return "Because of the gate."
+}
+
+func (r *rentals) ApplyChange(_ context.Context, req *connect.Request[rentalv1.ApplyChangeRequest]) (*connect.Response[rentalv1.ApplyChangeResponse], error) {
+	if req.Msg.GetDigest() != "digest-1" {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("look again"))
+	}
+	r.applied = append(r.applied, req.Msg)
+	return connect.NewResponse(&rentalv1.ApplyChangeResponse{Operation: &rentalv1.Operation{Id: "op-1", ComputerId: "rental:7", Change: r.reviewed[len(r.reviewed)-1], State: rentalv1.OperationState_OPERATION_STATE_WORKING}}), nil
+}
+
+func (r *rentals) GetReceipt(_ context.Context, req *connect.Request[rentalv1.GetReceiptRequest]) (*connect.Response[rentalv1.GetReceiptResponse], error) {
+	return connect.NewResponse(&rentalv1.GetReceiptResponse{Receipt: &rentalv1.Receipt{
+		RentalId: req.Msg.GetRentalId(), ComputerName: "Harbor", ProviderName: "One", StartedAt: soon, EndedAt: soon, EndedBy: "end_time", Cost: usd(99), Basis: sharedv1.Basis_BASIS_OUR_COUNT,
+		Gone:  []*rentalv1.GoneFact{{Kind: "server", ProviderResourceId: "s-1", ConfirmedGoneAt: soon, ConfirmedBy: "watcher"}, {Kind: "disk", ProviderResourceId: "d-1"}},
+		Files: &rentalv1.FilesFact{State: "copied", Place: "Tower", Folders: []string{"~/Files"}, LeftOut: []string{"databases"}, Disks: []*rentalv1.DiskLeft{{Kind: "disk", Id: "disk-9", Name: "Photos", Monthly: usd(440)}}},
+	}}), nil
+}
+
+var applyCommand = regexp.MustCompile(`compute-manager (rental apply \S+ --key \S+)`)
+
+func TestAChangeIsShownBeforeItHappens(t *testing.T) {
+	r := &rentals{}
+	c := serve(rentalconnect.NewRentalServiceHandler(r))(t)
+	shown := c.says([]string{"rental", "rent", "one/eu/small", "--for", "2h", "--name", "Harbor"}, "Nothing has changed yet", "about 1.20 USD, at most 1.50 USD", "10.00 USD of 50.00 USD", "while this computer is on",
+		"Keeps a copy of ~/Files on Tower", "Not in the copy: databases, system folders", "It is slow.", "is long enough", "If this computer is off then, its files are lost: Harbor is full")
+	if len(r.applied) != 0 {
+		t.Fatal("looking at a price rented something")
+	}
+	if rent := r.reviewed[0].GetRent(); rent.GetOfferId() != "one/eu/small" || rent.GetName() != "Harbor" || rent.GetDuration().AsDuration() != 2*time.Hour {
+		t.Fatalf("asked for %v", rent)
+	}
+	next := applyCommand.FindStringSubmatch(shown)
+	if next == nil {
+		t.Fatalf("no command to go on with: %s", shown)
+	}
+	c.says(strings.Fields(next[1]), "op-1", "working")
+	if len(r.applied) != 1 || r.applied[0].GetIdempotencyKey() == "" {
+		t.Fatalf("applied %v", r.applied)
+	}
+	again := applyCommand.FindStringSubmatch(c.says([]string{"rental", "end", "7"}))
+	if again == nil || again[1] == next[1] {
+		t.Fatal("two changes share a key, so the second one would be taken for the first")
+	}
+}
+
+func TestARefusedChangeOffersNoWayToDoIt(t *testing.T) {
+	r := &rentals{gate: rentalv1.Gate_GATE_OVER_LIMIT}
+	c := serve(rentalconnect.NewRentalServiceHandler(r))(t)
+	if shown := c.says([]string{"rental", "keep", "rental:7"}, "Because of the gate."); applyCommand.MatchString(shown) {
+		t.Fatalf("offers to go on: %s", shown)
+	}
+	r.gate = rentalv1.Gate_GATE_AGENT_MUST_ASK
+	if shown := c.says([]string{"rental", "keep", "rental:7"}, "To ask a person"); !applyCommand.MatchString(shown) {
+		t.Fatalf("an agent cannot ask: %s", shown)
+	}
+}
+
+func TestEveryChangeAsksForExactlyThat(t *testing.T) {
+	r := &rentals{}
+	c := serve(rentalconnect.NewRentalServiceHandler(r))(t)
+	for _, one := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"rent", "o", "--task", "a", "--task", "b", "--expected", "4h", "--at-most", "1d"}, `{"rent":{"offerId":"o","forTasks":{"taskIds":["a","b"],"expected":"14400s","atMost":"86400s"}}}`},
+		{[]string{"rent", "o", "--keep"}, `{"rent":{"offerId":"o","keep":true}}`},
+		{[]string{"change-end", "7", "--until", "2100-01-02T15:00:00Z"}, `{"computerId":"rental:7","changeEnd":{"endsAt":"2100-01-02T15:00:00Z"}}`},
+		{[]string{"change-end", "7", "--no-copy"}, `{"computerId":"rental:7","changeEnd":{"copyFiles":false}}`},
+		{[]string{"rent", "o", "--for", "1h", "--no-copy"}, `{"rent":{"offerId":"o","duration":"3600s","copyFiles":false}}`},
+		{[]string{"keep", "rental:7"}, `{"computerId":"rental:7","keep":{}}`},
+		{[]string{"end", "7", "--copy-files"}, `{"computerId":"rental:7","endNow":{"copyFiles":true}}`},
+		{[]string{"end-after-tasks", "7", "--park"}, `{"computerId":"rental:7","endAfterTasks":{"park":true}}`},
+		{[]string{"stay", "7"}, `{"computerId":"rental:7","stay":{}}`},
+		{[]string{"park", "7"}, `{"computerId":"rental:7","park":{}}`},
+		{[]string{"bring-back", "7", "--for", "3h"}, `{"computerId":"rental:7","bringBack":{"duration":"10800s"}}`},
+		{[]string{"move", "7", "one/eu/tiny"}, `{"computerId":"rental:7","moveToSmaller":{"offerId":"one/eu/tiny"}}`},
+		{[]string{"rent", "o", "--task", "a", "--expected", "1h", "--start", "2100-01-02T03:00:00Z", "--round", "2100-01-03T03:00:00Z"}, `{"rent":{"offerId":"o","forTasks":{"taskIds":["a"],"expected":"3600s","repeats":true},"startAt":"2100-01-02T03:00:00Z","rounds":["2100-01-03T03:00:00Z"]}}`},
+		{[]string{"change-rounds", "op-1", "--add", "2100-01-04T03:00:00Z", "--leave-out", "2100-01-03T03:00:00Z"}, `{"changeRounds":{"approvalId":"op-1","add":["2100-01-04T03:00:00Z"],"leaveOut":["2100-01-03T03:00:00Z"]}}`},
+		{[]string{"change-rounds", "op-1", "--leave-out-rest"}, `{"changeRounds":{"approvalId":"op-1","leaveOutRest":true}}`},
+		{[]string{"delete-leftover", "one/disk/3"}, `{"deleteLeftover":{"leftoverId":"one/disk/3"}}`},
+	} {
+		c.says(append([]string{"rental"}, one.args...))
+		raw, err := protojson.Marshal(r.reviewed[len(r.reviewed)-1])
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.ReplaceAll(string(raw), " ", ""); got != one.want {
+			t.Errorf("%v asked for %s, want %s", one.args, got, one.want)
+		}
+	}
+	asked := len(r.reviewed)
+	for _, args := range [][]string{
+		{"rent", "o"}, {"rent", "o", "--for", "2h", "--keep"}, {"rent", "o", "--for", "0h"}, {"rent", "o", "--for", ""}, {"rent", "o", "--for", "2h", "--at-most", "3h"},
+		{"change-end", "7"}, {"change-end", "7", "--until", ""}, {"change-end", "7", "--copy-files", "--no-copy"}, {"change-end", "7", "--until", "tomorrow"}, {"change-end", "7", "--until", "0001-01-01T00:00:00Z"},
+		{"bring-back", "7"}, {"change-rounds", "op-1"}, {"change-rounds", "op-1", "--add", "tomorrow"}, {"apply", "digest-1"},
+	} {
+		c.refuses(append([]string{"rental"}, args...)...)
+	}
+	if len(r.reviewed) != asked || len(r.applied) != 0 {
+		t.Fatal("an unclear request reached the API")
+	}
+}
+
+func TestAReceiptNeverSaysGoneTooEarly(t *testing.T) { // [REQ:COMPUTEM-P1-007]
+	c := serve(rentalconnect.NewRentalServiceHandler(&rentals{}))(t)
+	c.says([]string{"rental", "receipt", "rental:7"}, "0.99 USD (our count)", "Not everything is confirmed gone", "confirmed by watcher", "disk d-1 · not confirmed gone",
+		"Files copied Tower, from ~/Files", "Never copied: databases", "cannot be copied yet: Photos (")
+	raw := c.says([]string{"rental", "receipt", "7", "--json"})
+	var response rentalv1.GetReceiptResponse
+	if err := protojson.Unmarshal([]byte(raw), &response); err != nil || response.GetReceipt().GetRentalId() != "7" || len(response.GetReceipt().GetGone()) != 2 {
+		t.Fatalf("%s: %v", raw, err)
+	}
+}
+
+type instances struct {
+	instanceconnect.UnimplementedInstanceServiceHandler
+	ended int
 }
 
 const releaseKey = "release-fixture-1234"
 
-func (s rentalReadback) DestroyInstance(_ context.Context, req *connect.Request[instancev1.DestroyInstanceRequest]) (*connect.Response[instancev1.DestroyInstanceResponse], error) {
-	s.destroys.Add(1)
-	if req.Msg.Id != "vm-7" || req.Msg.IdempotencyKey != releaseKey {
-		return nil, fmt.Errorf("unexpected release request")
-	}
+func (instances) GetInstance(_ context.Context, req *connect.Request[instancev1.GetInstanceRequest]) (*connect.Response[instancev1.GetInstanceResponse], error) {
+	return connect.NewResponse(&instancev1.GetInstanceResponse{
+		Instance:       &instancev1.Instance{Id: req.Msg.Id, Tenant: "owner", Provider: "one", ProviderInstanceId: "target", State: instancev1.InstanceState_INSTANCE_STATE_UNKNOWN},
+		ReleaseReceipt: &instancev1.ReleaseReceipt{IdempotencyKey: "expiry-vm-7", Owner: "owner", Provider: "one", ProviderInstanceId: "target", Action: "expire", InstanceId: req.Msg.Id, State: instancev1.ReleaseState_RELEASE_STATE_AMBIGUOUS},
+	}), nil
+}
+
+func (s *instances) DestroyInstance(_ context.Context, req *connect.Request[instancev1.DestroyInstanceRequest]) (*connect.Response[instancev1.DestroyInstanceResponse], error) {
+	s.ended++
 	return connect.NewResponse(&instancev1.DestroyInstanceResponse{
-		Instance: &instancev1.Instance{Id: "vm-7", Tenant: "owner", Provider: "hetzner", State: instancev1.InstanceState_INSTANCE_STATE_UNKNOWN},
-		Receipt:  &instancev1.ReleaseReceipt{InstanceId: "vm-7", Owner: "owner", Provider: "hetzner", IdempotencyKey: releaseKey, Action: "release", State: instancev1.ReleaseState_RELEASE_STATE_AMBIGUOUS},
+		Instance: &instancev1.Instance{Id: req.Msg.Id, Tenant: "owner", Provider: "one", State: instancev1.InstanceState_INSTANCE_STATE_UNKNOWN},
+		Receipt:  &instancev1.ReleaseReceipt{InstanceId: req.Msg.Id, Owner: "owner", Provider: "one", IdempotencyKey: req.Msg.IdempotencyKey, Action: "release", State: instancev1.ReleaseState_RELEASE_STATE_AMBIGUOUS},
 	}), nil
 }
 
-func (rentalReadback) GetDestroyReceipt(_ context.Context, req *connect.Request[instancev1.GetDestroyReceiptRequest]) (*connect.Response[instancev1.GetDestroyReceiptResponse], error) {
-	if req.Msg.IdempotencyKey != "external-release-key" {
-		return nil, fmt.Errorf("wrong key")
-	}
-	return connect.NewResponse(&instancev1.GetDestroyReceiptResponse{
-		Instance: &instancev1.Instance{Id: "external", Tenant: "owner", Provider: "adopted-vps", State: instancev1.InstanceState_INSTANCE_STATE_DESTROYED},
-		Receipt:  &instancev1.ReleaseReceipt{InstanceId: "external", Owner: "owner", Provider: "adopted-vps", IdempotencyKey: req.Msg.IdempotencyKey, Action: "release", State: instancev1.ReleaseState_RELEASE_STATE_RELEASED},
-	}), nil
+func (instances) GetSpendReceipt(_ context.Context, req *connect.Request[instancev1.GetSpendReceiptRequest]) (*connect.Response[instancev1.GetSpendReceiptResponse], error) {
+	return connect.NewResponse(&instancev1.GetSpendReceiptResponse{Receipt: &instancev1.SpendReceipt{IdempotencyKey: req.Msg.IdempotencyKey, Provider: "one", RequestState: "fulfilled", InstanceId: "vm-7", QuoteState: "approved", Currency: "EUR", TotalMinorPerMonth: 449, SourceVersion: "v1", ObservedAt: soon}}), nil
 }
 
-func (rentalReadback) AdoptInstance(_ context.Context, req *connect.Request[instancev1.AdoptInstanceRequest]) (*connect.Response[instancev1.AdoptInstanceResponse], error) {
-	a := req.Msg
-	if a.IdempotencyKey != "adoption-fixture-123" || a.MonthlyCostMinor != 599 || a.Host != "example.invalid" || a.User != "root" || a.Currency != "USD" || a.TaxBasis != "pre-tax" || a.DisplayName != "Example" {
-		return nil, fmt.Errorf("incorrect adoption terms")
+func TestInstanceCommandsNeverCallAnUnconfirmedEndDone(t *testing.T) {
+	served := &instances{}
+	c := serve(instanceconnect.NewInstanceServiceHandler(served))(t)
+	c.says([]string{"instance", "get", "vm-7"}, "expiry-vm-7", "charges may continue")
+	c.says([]string{"instance", "spend-receipt", "review-fixture-123"}, "EUR 4.49", "fulfilled", "vm-7")
+	c.refuses("instance", "destroy", "vm-7", "--idempotency-key", releaseKey, "--confirm-id", "vm-8")
+	c.refuses("instance", "destroy", "vm-7", "--confirm-id", "vm-7")
+	c.refuses("instance", "destroy", "vm-7", "--idempotency-key", releaseKey)
+	if served.ended != 0 {
+		t.Fatal("ended without a full confirmation")
 	}
-	return connect.NewResponse(&instancev1.AdoptInstanceResponse{Instance: &instancev1.Instance{Id: "external", AdoptionState: "awaiting_secret"}}), nil
-}
-
-func matchesSelection(s *instancev1.RequestInstanceRequest) bool {
-	return s.Provider == "hetzner" && s.Region == "fsn1" && s.Size == "cx23" && s.Image == "ubuntu" && s.LifetimeSeconds == 3600 && s.IdempotencyKey == "review-fixture-123"
-}
-
-func (rentalReadback) PreviewInstance(_ context.Context, req *connect.Request[instancev1.PreviewInstanceRequest]) (*connect.Response[instancev1.PreviewInstanceResponse], error) {
-	s := req.Msg.Selection
-	if !matchesSelection(s) || s.ReviewDigest != "" {
-		return nil, fmt.Errorf("wrong selection")
+	c.says([]string{"instance", "destroy", "vm-7", "--idempotency-key", releaseKey, "--confirm-id", "vm-7"}, "ambiguous", "charges may continue", releaseKey)
+	if served.ended != 1 {
+		t.Fatalf("ended %d times", served.ended)
 	}
-	return connect.NewResponse(&instancev1.PreviewInstanceResponse{PayerReference: "abc123456def", Provider: s.Provider, Region: s.Region, Size: s.Size, Image: s.Image, LifetimeSeconds: s.LifetimeSeconds, Currency: "EUR", TaxBasis: "pre-tax", ServerMinorPerMonth: 399, Ipv4MinorPerMonth: 50, TotalMinorPerMonth: 449, CapMonthlyMinor: 500, WithinCap: true, PurchaseReady: true, ExpiresAt: &timestamppb.Timestamp{Seconds: 4102444800}, ReviewDigest: "fixture-digest"}), nil
-}
-
-func (r rentalReadback) RequestInstance(_ context.Context, req *connect.Request[instancev1.RequestInstanceRequest]) (*connect.Response[instancev1.RequestInstanceResponse], error) {
-	if req.Msg.ReviewDigest == "replay" {
-		return nil, connect.NewError(connect.CodeAlreadyExists, fmt.Errorf("order already recorded"))
-	}
-	r.purchases.Add(1)
-	if !matchesSelection(req.Msg) || req.Msg.ReviewDigest != "fixture-digest" {
-		return nil, fmt.Errorf("wrong purchase terms")
-	}
-	return connect.NewResponse(&instancev1.RequestInstanceResponse{Instance: &instancev1.Instance{Id: "reviewed-vm"}}), nil
-}
-
-func TestRentalReadbackCommand(t *testing.T) {
-	if base := os.Getenv("CM_TEST_READBACK_URL"); base != "" {
-		app, err := NewApp()
-		if err != nil {
-			t.Fatal(err)
-		}
-		args := []string{"--api-base", base, "instance", "get", "vm-7"}
-		format := os.Getenv("CM_TEST_READBACK_FORMAT")
-		if strings.HasPrefix(format, "fleet-") {
-			args = []string{"--api-base", base, "instance", "fleet-rentals"}
-		}
-		switch format {
-		case "preview", "preview-json", "request", "replay", "missing-review", "invalid-life":
-			command := "request"
-			if strings.HasPrefix(format, "preview") {
-				command = "preview"
-			}
-			args = append(args[:3], command, "--idempotency-key", "review-fixture-123", "--provider", "hetzner", "--region", "fsn1", "--size", "cx23", "--image", "ubuntu", "--lifetime-seconds", "3600")
-			if format == "invalid-life" {
-				args[len(args)-1] = "3600x"
-			}
-			if command == "request" && format != "missing-review" {
-				args = append(args, "--review-digest", "fixture-digest")
-				if format == "replay" {
-					args[len(args)-1] = "replay"
-				}
-			}
-		case "destroy", "wrong-target", "missing-key", "missing-confirmation":
-			args = append(args[:3], "destroy", "vm-7")
-			if format != "missing-key" {
-				args = append(args, "--idempotency-key", releaseKey)
-			}
-			if format != "missing-confirmation" {
-				args = append(args, "--confirm-id", "vm-7")
-			}
-			if format == "wrong-target" {
-				args[len(args)-1] = "vm-8"
-			}
-		case "spend", "spend-json":
-			args = append(args[:3], "spend-receipt", "review-fixture-123")
-		case "receipt", "receipt-json":
-			args = append(args[:3], "release-receipt", "external-release-key")
-		case "adopt":
-			args = append(args[:3], "adopt", "--host", "example.invalid", "--user", "root", "--display-name", "Example", "--currency", "USD", "--tax-basis", "pre-tax", "--monthly-cost-minor", "599", "--idempotency-key", "adoption-fixture-123")
-		}
-		if strings.HasSuffix(format, "json") {
-			args = append(args, "--json")
-		}
-		if err := app.Run(args); err != nil {
-			t.Fatal(err)
-		}
-		os.Exit(0)
-	}
-	mux := http.NewServeMux()
-	mux.HandleFunc("/health", func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprint(w, `{"status":"healthy"}`)
-	})
-	var destroys, purchases atomic.Int32
-	path, handler := instanceconnect.NewInstanceServiceHandler(rentalReadback{destroys: &destroys, purchases: &purchases})
-	mux.HandleFunc(path, func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("Authorization") != "Bearer local-fixture" {
-			http.Error(w, "session required", http.StatusUnauthorized)
-			return
-		}
-		handler.ServeHTTP(w, r)
-	})
-	server := httptest.NewServer(mux)
-	defer server.Close()
-	for _, format := range []string{"spend", "spend-json", "preview", "preview-json", "request", "replay", "missing-review", "invalid-life", "human", "json", "fleet-human", "fleet-json", "destroy", "wrong-target", "missing-key", "missing-confirmation", "receipt", "receipt-json", "adopt"} {
-		cmd := exec.Command(os.Args[0], "-test.run=^TestRentalReadbackCommand$")
-		// This loopback fixture must never contact a real session owner.
-		cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "COMPUTE_MANAGER_API_TOKEN=local-fixture", "HOME=" + t.TempDir(), "CM_TEST_READBACK_URL=" + server.URL, "CM_TEST_READBACK_FORMAT=" + format}
-		output, err := cmd.Output()
-		if format == "replay" {
-			if err == nil || !strings.Contains(string(output), "instance spend-receipt") || !strings.Contains(string(output), "review-fixture-123") {
-				t.Fatalf("missing replay instructions %s %v", output, err)
-			}
-			continue
-		}
-		if format == "missing-review" || format == "invalid-life" || format == "wrong-target" || format == "missing-key" || format == "missing-confirmation" {
-			if err == nil {
-				t.Fatalf("accepted %s", format)
-			}
-			continue
-		}
-		if err != nil {
-			t.Fatalf("%s: %v %s", format, err, output)
-		}
-		t.Logf("%s: %s", format, output)
-		switch format {
-		case "spend-json":
-			var response instancev1.GetSpendReceiptResponse
-			if err := protojson.Unmarshal(output, &response); err != nil || response.Receipt.GetIdempotencyKey() != "review-fixture-123" {
-				t.Fatalf("receipt: %s", output)
-			}
-		case "spend":
-			if !strings.Contains(string(output), "abc123456def") || !strings.Contains(string(output), "EUR 4.49") || !strings.Contains(string(output), "fulfilled") || !strings.Contains(string(output), "vm-7") {
-				t.Fatalf("receipt: %s", output)
-			}
-		case "preview-json":
-			var response instancev1.PreviewInstanceResponse
-			if err := protojson.Unmarshal(output, &response); err != nil || response.ReviewDigest != "fixture-digest" || response.TotalMinorPerMonth != 449 {
-				t.Fatalf("invalid preview %s", output)
-			}
-		case "preview", "request", "destroy", "receipt", "adopt":
-			for _, want := range map[string][]string{
-				"preview": {"abc123456def", "server EUR 3.99", "IPv4 EUR 0.50", "EUR 4.49", "Review expires 2100-01-01", "--review-digest fixture-digest"},
-				"request": {"reviewed-vm"},
-				"destroy": {"ambiguous", "charges may continue", releaseKey},
-				"receipt": {"Connection removed", "external host remains", "charges may continue"},
-				"adopt":   {"awaiting_secret"},
-			}[format] {
-				if !strings.Contains(string(output), want) {
-					t.Fatalf("missing %q: %s", want, output)
-				}
-			}
-		case "receipt-json":
-			var response instancev1.GetDestroyReceiptResponse
-			if err := protojson.Unmarshal(output, &response); err != nil || response.GetReceipt().GetIdempotencyKey() != "external-release-key" || response.GetInstance().GetProvider() != "adopted-vps" {
-				t.Fatalf("unexpected receipt %s: %v", output, err)
-			}
-		case "fleet-human":
-			_, external, found := strings.Cut(string(output), "external")
-			if !strings.Contains(string(output), "EUR 9.50") || !strings.Contains(string(output), "USD 8.00") || !strings.Contains(string(output), "digitalocean · nyc3 · USD 6.00/month (pre-tax)") || strings.Count(string(output), "cleanup due") != 2 || !found || strings.Contains(external, "cleanup due") {
-				t.Fatalf("incorrect terms %s", output)
-			}
-		case "fleet-json":
-			var response instancev1.ListFleetRentalsResponse
-			if err := protojson.Unmarshal(output, &response); err != nil || len(response.Rentals) != 3 || response.Rentals[0].CleanupDueAt == nil || response.Rentals[1].Provider != "digitalocean" || response.Rentals[1].CleanupDueAt == nil || response.Rentals[2].CleanupDueAt != nil {
-				t.Fatalf("incorrect terms %s: %v", output, err)
-			}
-		case "human":
-			if !strings.Contains(string(output), "expiry-vm-7") || !strings.Contains(string(output), "charges may continue") {
-				t.Fatalf("no uncertainty warning: %s", output)
-			}
-		case "json":
-			var response instancev1.GetInstanceResponse
-			if err := protojson.Unmarshal(output, &response); err != nil || response.GetInstance().GetState() != instancev1.InstanceState_INSTANCE_STATE_UNKNOWN || response.GetInstance().GetId() != "vm-7" || response.GetReleaseReceipt().GetAction() != "expire" {
-				t.Fatalf("unexpected response %s: %v", output, err)
-			}
-		}
-	}
-	if purchases.Load() != 1 {
-		t.Fatalf("got %d purchase attempts", purchases.Load())
-	}
-	if destroys.Load() != 1 {
-		t.Fatalf("expected only one confirmed destroy, got %d", destroys.Load())
-	}
-}
-
-func (rentalReadback) GetSpendReceipt(_ context.Context, req *connect.Request[instancev1.GetSpendReceiptRequest]) (*connect.Response[instancev1.GetSpendReceiptResponse], error) {
-	return connect.NewResponse(&instancev1.GetSpendReceiptResponse{Receipt: &instancev1.SpendReceipt{PayerReference: "abc123456def", IdempotencyKey: req.Msg.IdempotencyKey, Provider: "hetzner", RequestState: "fulfilled", InstanceId: "vm-7", QuoteState: "approved", Currency: "EUR", TotalMinorPerMonth: 449, SourceVersion: "v1", ObservedAt: &timestamppb.Timestamp{Seconds: 1700000000}}}), nil
 }

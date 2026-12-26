@@ -1,11 +1,17 @@
 package domains
 
 import (
-	instanceDomain "compute-manager/cli/domains/instance"
-	intentDomain "compute-manager/cli/domains/intent"
-	meterDomain "compute-manager/cli/domains/meter"
-	reconcileDomain "compute-manager/cli/domains/reconcile"
 	"github.com/vrooli/cli-core/cliapp"
+
+	accountsDomain "compute-manager/cli/domains/accounts"
+	activityDomain "compute-manager/cli/domains/activity"
+	computersDomain "compute-manager/cli/domains/computers"
+	costsDomain "compute-manager/cli/domains/costs"
+	instanceDomain "compute-manager/cli/domains/instance"
+	limitDomain "compute-manager/cli/domains/limit"
+	meterDomain "compute-manager/cli/domains/meter"
+	rentalDomain "compute-manager/cli/domains/rental"
+	watcherDomain "compute-manager/cli/domains/watcher"
 )
 
 // CommandGroups aggregates flat command groups from domain packages.
@@ -14,9 +20,26 @@ import (
 // grows, add domains like domains/tasks or domains/projects and append their
 // registrations here. For greenfield scenarios, domain packages are the
 // default architecture; do not treat flat command files as the long-term plan.
-func CommandGroups(core *cliapp.ScenarioApp) []cliapp.CommandGroup {
-	_ = core
-	return nil
+func CommandGroups(core *cliapp.ScenarioApp, manifest []byte) ([]cliapp.CommandGroup, error) {
+	activity, err := activityDomain.Register(core, manifest)
+	if err != nil {
+		return nil, err
+	}
+	return []cliapp.CommandGroup{{Title: "Activity", Commands: activity.Subcommands}}, nil
+}
+
+// EvidenceGroups is every manifest-built command, flat ones included, as the
+// primitive evidence reads them.
+func EvidenceGroups(core *cliapp.ScenarioApp, manifest []byte) ([]cliapp.SubcommandGroup, error) {
+	groups, err := SubcommandGroups(core, manifest)
+	if err != nil {
+		return nil, err
+	}
+	activity, err := activityDomain.Register(core, manifest)
+	if err != nil {
+		return nil, err
+	}
+	return append(groups, activity), nil
 }
 
 // SubcommandGroups aggregates hierarchical command groups from domain packages.
@@ -42,7 +65,7 @@ func SubcommandGroups(core *cliapp.ScenarioApp, manifest []byte) ([]cliapp.Subco
 	if err != nil {
 		return nil, err
 	}
-	intentGroup, err := intentDomain.Register(core, manifest)
+	rentalGroup, err := rentalDomain.Register(core, manifest)
 	if err != nil {
 		return nil, err
 	}
@@ -50,10 +73,26 @@ func SubcommandGroups(core *cliapp.ScenarioApp, manifest []byte) ([]cliapp.Subco
 	if err != nil {
 		return nil, err
 	}
-	reconcileGroup, err := reconcileDomain.Register(core, manifest)
+	accountsGroup, err := accountsDomain.Register(core, manifest)
 	if err != nil {
 		return nil, err
 	}
-	groups := []cliapp.SubcommandGroup{group, intentGroup, meterGroup, reconcileGroup}
+	limitGroup, err := limitDomain.Register(core, manifest)
+	if err != nil {
+		return nil, err
+	}
+	costsGroup, err := costsDomain.Register(core, manifest)
+	if err != nil {
+		return nil, err
+	}
+	computersGroup, err := computersDomain.Register(core, manifest)
+	if err != nil {
+		return nil, err
+	}
+	watcherGroup, err := watcherDomain.Register(core, manifest)
+	if err != nil {
+		return nil, err
+	}
+	groups := []cliapp.SubcommandGroup{computersGroup, rentalGroup, group, meterGroup, accountsGroup, limitGroup, costsGroup, watcherGroup}
 	return groups, nil
 }

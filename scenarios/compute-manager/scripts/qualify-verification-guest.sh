@@ -66,4 +66,4 @@ tar -C "$root" -cpf "$S/disk/guest.tar" .
 du -sm "$S/disk" |awk '{print "Offline guest media MiB " $1}'
 cd "$cm/api"
 VROOLI_VERIFICATION_GUEST_PAYLOAD="$S/disk" \
-  go test -count=1 -tags compute_qualification -timeout=10m -v ./handlers/instance -run '^TestVerifiedServiceCapacityHandoff$'
+  go test -count=1 -tags compute_qualification -timeout=10m -v ./internal/app -run '^TestVerifiedServiceCapacityHandoff$'

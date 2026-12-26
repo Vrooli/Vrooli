@@ -1,7 +1,6 @@
 package instance
 
 import (
-	"github.com/vrooli/cli-core/cliapp"
 	"strings"
 	"testing"
 	"time"
@@ -30,8 +29,6 @@ func TestRentalStatus(t *testing.T) {
 	item.State = instancev1.InstanceState_INSTANCE_STATE_DESTROYED
 	item.DestroyedAt = timestamppb.New(now)
 	check("destroyed 2026-12-14T10:00:00Z · check settlement separately")
-	item.Provider = "operator-owned"
-	check("disconnected · external host")
 }
 
 func TestReleaseBindingAndSettlement(t *testing.T) {
@@ -49,37 +46,5 @@ func TestReleaseBindingAndSettlement(t *testing.T) {
 	item.ProviderInstanceId = "p2"
 	if verifyRelease("original", receipt, item) == nil {
 		t.Fatal("accepted rebound instance")
-	}
-}
-
-func TestUnavailableReviewDoesNotSuggestPurchase(t *testing.T) {
-	for _, reason := range []string{"over cap", "expired", "unavailable"} {
-		p := &instancev1.PreviewInstanceResponse{WithinCap: reason != "over cap", PurchaseReady: reason != "unavailable", ReviewDigest: "hidden", ExpiresAt: timestamppb.New(time.Now().Add(time.Hour)), UnavailableReason: reason}
-		if reason == "expired" {
-			p.ExpiresAt = timestamppb.New(time.Now().Add(-time.Hour))
-		}
-		var ctx cliapp.OperationContext
-		report := new(handlers).previewReport(ctx, p)
-		if len(report.NextSteps) != 0 || !strings.Contains(strings.Join(report.Status, " "), reason) {
-			t.Fatalf("%s: %+v", reason, report)
-		}
-	}
-}
-
-func TestPreviewReconcilesLimitBeforeSuggestingPurchase(t *testing.T) {
-	var ctx cliapp.OperationContext
-	p := &instancev1.PreviewInstanceResponse{LifetimeSeconds: 3600, WithinCap: true, PurchaseReady: true, ReviewDigest: "reviewed", ExpiresAt: timestamppb.New(time.Now().Add(time.Hour)), ServerMinorPerMonth: 899, Ipv4MinorPerMonth: 60, TotalMinorPerMonth: 959, CapMonthlyMinor: 959}
-	report := new(handlers).previewReport(ctx, p)
-	if len(report.NextSteps) != 1 || !strings.Contains(strings.Join(report.Status, " "), "Estimated cleanup") {
-		t.Fatal(report)
-	}
-	p.LifetimeSeconds = 3601
-	report = new(handlers).previewReport(ctx, p)
-	if !strings.Contains(strings.Join(report.Status, " "), "61 compute minutes") {
-		t.Fatal(report)
-	}
-	p.CapMonthlyMinor--
-	if report = new(handlers).previewReport(ctx, p); len(report.NextSteps) != 0 {
-		t.Fatal(report)
 	}
 }

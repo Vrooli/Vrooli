@@ -1,7 +1,6 @@
 {
   "_metadata": {
-    "description": "Must-ship requirements. Each mirrors one P0 operational target one-to-one and carries at least two automated validation layers.",
-    "last_validated_at": "2026-09-05T22:50:20-04:00",
+    "description": "Must ship. One requirement for each P0 target in PRD.md.",
     "module": "P0-targets",
     "priority": "P0",
     "schema_version": "1.0.0"
@@ -9,237 +8,386 @@
   "requirements": [
     {
       "id": "COMPUTEM-P0-001",
-      "title": "Provider-agnostic instance lifecycle",
-      "status": "complete",
+      "title": "One provider interface",
+      "status": "in_progress",
       "prd_ref": "OT-P0-001",
-      "category": "core",
+      "category": "provider",
       "criticality": "P0",
-      "description": "The scenario shall create, describe, list and destroy an instance through one provider interface, and no caller shall name a provider",
-      "tags": [
-        "provider",
-        "lifecycle"
-      ],
+      "description": "The scenario shall create, describe, list and delete a server through one interface, with every further ability an optional part, and no code outside a provider's folder shall name a provider",
       "validation": [
-        {
-          "type": "test",
-          "ref": "api/internal/provider/provider_test.go",
-          "phase": "unit",
-          "status": "implemented",
-          "notes": "The fake provider satisfies Create, Describe, List and Destroy; provider boundary coverage is in the focused provider tests."
-        },
-        {
-          "type": "test",
-          "ref": "api/handlers/instance/retry_test.go",
-          "phase": "integration",
-          "status": "implemented",
-          "notes": "A real handler-level request-to-destroyed integration uses the fake provider, durable intent store seam, and credit seam; it verifies running state, provider create/destroy, and final lifecycle state."
-        },
         {
           "type": "test",
           "ref": "api/internal/provider/provider_test.go",
           "phase": "structure",
           "status": "implemented",
-          "notes": "The provider surface test asserts the six-method public interface and no pause operation; caller-independence is guarded by an AST test that excludes only the composition boundary."
+          "notes": "TestRegistrySelectsAdaptersByIdentifier."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/provider/rentable/names_test.go",
+          "phase": "structure",
+          "status": "implemented",
+          "notes": "TestConcreteProvidersStayAtCompositionBoundary, over every row of the catalogue."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/pretend/adapters_test.go",
+          "phase": "integration",
+          "status": "implemented",
+          "notes": "Every real adapter against a pretend provider that speaks its wire format: TestRentAndEndLeavesNothing, TestOffersCarryWholePricesAndStock, TestEveryPageIsRead."
         }
       ]
     },
     {
       "id": "COMPUTEM-P0-002",
-      "title": "Intent recorded before the provider is called",
-      "status": "complete",
+      "title": "Record before the provider is asked",
+      "status": "in_progress",
       "prd_ref": "OT-P0-002",
-      "category": "core",
+      "category": "engine",
       "criticality": "P0",
-      "description": "When an instance is requested, the scenario shall persist the request and its idempotency key before it calls any provider API",
-      "tags": [
-        "idempotency",
-        "durability"
-      ],
+      "description": "When a change to a rental is applied, the scenario shall store it with its idempotency key before it calls the provider, so that a lost answer is matched and never bought twice",
       "validation": [
         {
           "type": "test",
-          "ref": "api/internal/intent/service_test.go",
+          "ref": "api/internal/rental/engine_test.go",
           "phase": "unit",
           "status": "implemented",
-          "notes": "SQL intent round-trip and idempotency-key lookup are covered by the intent service tests."
+          "notes": "TestLostCreateReplyIsNeverBoughtTwice, TestLostReplyWithNoServerFreesTheMoney, TestSamePressTwiceRentsOnce, TestTwoWindowsWithOneReviewRentOnce."
         },
         {
           "type": "test",
-          "ref": "api/internal/intent/service_test.go",
+          "ref": "api/rehearsal/failures_test.go",
           "phase": "integration",
           "status": "implemented",
-          "notes": "The lost-create fake, provider intent tag and recovery worker prove that an open intent can be matched and fulfilled after a lost create response without creating or destroying a resource."
+          "out_of_band": true,
+          "notes": "Build tag rehearsal: TestLostCreateReply, TestTwoTabsPressTheSameButton. One server is made, and one is paid."
         }
       ]
     },
     {
       "id": "COMPUTEM-P0-003",
-      "title": "Bidirectional reconciliation",
-      "status": "complete",
+      "title": "Compared with the provider on a schedule",
+      "status": "in_progress",
       "prd_ref": "OT-P0-003",
-      "category": "core",
+      "category": "provider",
       "criticality": "P0",
-      "description": "The scenario shall compare provider inventory against its own records in both directions on a schedule, and shall report every divergence rather than resolve it silently",
-      "tags": [
-        "reconciliation",
-        "cost-safety"
-      ],
+      "description": "The scenario shall compare each connected account with its own records on a schedule, in both directions, and shall show a server it did not rent instead of deleting it",
       "validation": [
         {
           "type": "test",
           "ref": "api/internal/reconcile/service_test.go",
           "phase": "unit",
           "status": "implemented",
-          "notes": "Provider-only and local-only divergence reporting is covered without provider destruction; the SQLite SweepRunner integration persists both findings and invokes local-only settlement."
+          "notes": "TestOnlyWhatWeDidNotRentIsFound, TestOnlyAnExactAnswerMeansGone, TestARentalEndedElsewhereIsReportedOnce. Nothing is written at the provider."
         },
         {
           "type": "test",
-          "ref": "api/handlers/reconcile/module_test.go",
+          "ref": "api/rehearsal/pieces_test.go",
           "phase": "integration",
           "status": "implemented",
-          "notes": "The focused reconciliation service test emits both directions and confirms no provider destruction; the SQLite SweepRunner integration persists findings and quarantine preserves the provider resource across repeated sweeps until a verified match or absence."
-        },
-        {
-          "type": "manual",
-          "ref": "docs/operations/RUNBOOK.md#quarantine-an-unaccounted-instance",
-          "phase": "business",
-          "status": "implemented",
-          "notes": "The reconcile CLI exposes finding inspection and a confirmation-gated quarantine command; the API marks provider-only findings for review without changing the provider resource."
+          "out_of_band": true,
+          "notes": "Build tag rehearsal: TestMoneyAddsUp, TestOneAndMany. Servers made by hand are listed once each, and are still there afterwards."
         }
       ]
     },
     {
       "id": "COMPUTEM-P0-004",
-      "title": "Expiry enforced twice",
-      "status": "complete",
+      "title": "Rentals end while this computer is off",
+      "status": "in_progress",
       "prd_ref": "OT-P0-004",
-      "category": "core",
+      "category": "watcher",
       "criticality": "P0",
-      "description": "Every instance shall carry an expiry enforced both by the scenario and by a timer on the instance itself, so the fleet drains when the scenario is unavailable",
-      "tags": [
-        "expiry",
-        "cost-safety"
-      ],
+      "description": "When a rental's end time passes while this computer is off, the chosen watcher shall delete it at the provider, also after the watcher restarts",
       "validation": [
         {
           "type": "test",
-          "ref": "api/internal/expiry/sweeper_test.go",
+          "ref": "api/internal/watch/keeper/keeper_test.go",
           "phase": "unit",
           "status": "implemented",
-          "notes": "The expiry sweeper destroys expired instances and settles their reservation; extension state-machine coverage remains open."
+          "notes": "TestARentalEndsAMinuteAfterItsTimeAndNotBefore, TestARestartKeepsTheListAndTheResults, TestAServerWithoutOurMarkIsNeverEnded."
         },
         {
           "type": "test",
-          "ref": "api/internal/enroll/service_test.go",
+          "ref": "api/cmd/watcher/rehearsal_test.go",
           "phase": "integration",
           "status": "implemented",
-          "notes": "The first-boot renderer and timer tests cover the exact deadline; the enrollment renderer now installs a shutdown service behind the timer."
+          "notes": "TestARentalEndsOnTimeWhileTheComputerThatRentedItIsOff: three programs, one of them killed, and the watcher restarts."
+        },
+        {
+          "type": "test",
+          "ref": "api/rehearsal/failures_test.go",
+          "phase": "integration",
+          "status": "implemented",
+          "out_of_band": true,
+          "notes": "Build tag rehearsal: TestTheWatcherEndsItOnTime. With the real Bridge between the two computers."
         },
         {
           "type": "manual",
-          "ref": "docs/operations/RUNBOOK.md#verify-the-instance-side-drain",
           "phase": "business",
-          "status": "implemented",
-          "notes": "With this scenario stopped, an instance past its expiry still powers itself off."
+          "status": "not_implemented",
+          "notes": "Missing: a watcher on a second real computer, through a restart of that computer. Every test so far runs on one."
         }
       ]
     },
     {
       "id": "COMPUTEM-P0-005",
-      "title": "Unattended enrollment",
-      "status": "complete",
+      "title": "Nothing keeps watch is said out loud",
+      "status": "in_progress",
       "prd_ref": "OT-P0-005",
-      "category": "integration",
+      "category": "watcher",
       "criticality": "P0",
-      "description": "When an instance boots it shall become a trusted node through the bridge onboarding contract, with no interactive step and no password on any wire",
-      "tags": [
-        "enrollment",
-        "bridge"
-      ],
+      "description": "While no watcher is watching, the scenario shall say that rentals only end while this computer is on, before a person rents and for as long as it is true",
       "validation": [
         {
           "type": "test",
-          "ref": "api/internal/enroll/service_test.go",
+          "ref": "api/internal/watch/service_test.go",
           "phase": "unit",
           "status": "implemented",
-          "notes": "The first-boot renderer carries only the public key and expiry configuration, and rejects private-key material."
+          "notes": "TestNobodyWatchingAfterRemoval, TestSilenceAWrongClockAndARefusedKeyAreSaid, TestANewEndIsSureOnlyWhenTheWatcherAnswered."
         },
         {
           "type": "test",
-          "ref": "api/handlers/instance/retry_test.go",
-          "phase": "integration",
+          "ref": "ui/src/pages/pages.test.tsx",
+          "phase": "unit",
           "status": "implemented",
-          "notes": "Durable enrollment queue retry and adoption behavior are covered by the handler tests; a live bridge integration remains open."
+          "notes": "\"warns when nothing keeps watch over the rentals\"."
         },
         {
-          "type": "manual",
-          "ref": "docs/operations/RUNBOOK.md#first-unattended-enrollment",
-          "phase": "business",
+          "type": "test",
+          "ref": "api/rehearsal/pieces_test.go",
+          "phase": "integration",
           "status": "implemented",
-          "notes": "A real provisioned instance reaches the online state with no interactive step performed by the operator."
+          "out_of_band": true,
+          "notes": "Build tag rehearsal: TestAccounts. The review of a rental says that it ends only while this computer is on."
         }
       ]
     },
     {
       "id": "COMPUTEM-P0-006",
-      "title": "Credit reserved before boot",
-      "status": "complete",
+      "title": "Confirmed gone",
+      "status": "in_progress",
       "prd_ref": "OT-P0-006",
-      "category": "core",
+      "category": "engine",
       "criticality": "P0",
-      "description": "When provisioned compute is requested, the scenario shall reserve credit server-side before it calls a provider, and shall settle measured usage when the instance is destroyed",
-      "tags": [
-        "metering",
-        "class-a"
-      ],
+      "description": "The scenario shall call a rental gone only after the provider confirms by exact ID that its server, disks and addresses do not exist",
       "validation": [
         {
           "type": "test",
-          "ref": "api/internal/meter/service_test.go",
+          "ref": "api/internal/rental/engine_test.go",
           "phase": "unit",
           "status": "implemented",
-          "notes": "Typed insufficient-credit refusal is covered by the meter test, and provisioning order is covered by the provision tests."
+          "notes": "TestEndsOnTimeAndProvesEveryPartIsGone, TestAnotherAccountsKeyProvesNothing, TestRestartInTheMiddleOfAnEnd."
         },
         {
           "type": "test",
-          "ref": "api/internal/provision/service_test.go",
+          "ref": "api/internal/pretend/adapters_test.go",
           "phase": "integration",
           "status": "implemented",
-          "notes": "Provision failure releases the hold; reservation persistence, renewal ordering and expiry settlement are covered by focused tests."
+          "notes": "TestSlowDeleteIsNotGoneYet, TestFailuresNeverReadAsGone, with every adapter."
         },
         {
           "type": "test",
-          "phase": "business",
+          "ref": "api/rehearsal/piece1_test.go",
+          "phase": "integration",
           "status": "implemented",
-          "notes": "Server-side tier and tenant ceiling enforcement is exercised before provider creation; atomic tenant ceiling holds prevent concurrent over-admission, with live deployment evidence remaining open."
+          "out_of_band": true,
+          "notes": "Build tag rehearsal: TestEndingARental. Through the API and the command line."
         }
       ]
     },
     {
       "id": "COMPUTEM-P0-007",
-      "title": "Destroy is the only stop",
-      "status": "complete",
+      "title": "Still charging is shown",
+      "status": "in_progress",
       "prd_ref": "OT-P0-007",
-      "category": "core",
+      "category": "engine",
       "criticality": "P0",
-      "description": "The scenario shall expose no pause that maps to a provider power-off, because a stopped instance still bills at the full rate on most providers",
-      "tags": [
-        "cost-safety",
-        "guardrail"
-      ],
+      "description": "If a rental cannot be ended, then the scenario shall show it as still charging with its growing cost, retry every minute and tell the person",
       "validation": [
         {
           "type": "test",
-          "ref": "cli/domains/domains_test.go",
-          "phase": "structure",
+          "ref": "api/internal/rental/engine_test.go",
+          "phase": "unit",
           "status": "implemented",
-          "notes": "The provider surface and scenario production-surface guardrail tests reject named power-state verbs across production files, and the CLI manifest test rejects forbidden lifecycle command names."
+          "notes": "TestRefusedEndKeepsTryingAndCounting, TestAFailedEndCanBeTriedNow."
         },
         {
           "type": "test",
+          "ref": "../../packages/compute-ui/src/panels.test.tsx",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "\"says it still costs money and tries again when asked\"."
+        },
+        {
+          "type": "test",
+          "ref": "api/rehearsal/failures_test.go",
+          "phase": "integration",
+          "status": "implemented",
+          "out_of_band": true,
+          "notes": "Build tag rehearsal: TestProviderDown, TestAnEndThatFailsAndThenWorks. It says why and when it tries again, and ends without another press."
+        }
+      ]
+    },
+    {
+      "id": "COMPUTEM-P0-008",
+      "title": "A monthly limit on every paid action",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-008",
+      "category": "money",
+      "criticality": "P0",
+      "description": "If a change could take the month past the person's limit, then the scenario shall refuse it in the service itself, whichever screen, command, app or agent asked",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/rental/engine_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestEveryPaidActionStopsAtTheLimit, TestTwoAtOnceCannotBothTakeTheLastRoom, TestNoLimitMeansNoRenting, TestOverTheLimitNeverEndsWhatIsOn."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/rental/order_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestOrdersThatMayNotBePlaced: orders of other apps too."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/limit/limit_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestWhatAMonthCounts, TestOtherCurrenciesCountAtTheDaysRateOrNotAtAll."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/ownership/owner_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Only the owner may raise it."
+        },
+        {
+          "type": "test",
+          "ref": "api/rehearsal/piece1_test.go",
+          "phase": "integration",
+          "status": "implemented",
+          "out_of_band": true,
+          "notes": "Build tag rehearsal: TestLimitsHold. Also TestTheLimitDropsBeforeThePress in failures_test.go, and TestWander in wander_test.go: random presses never pass the limit."
+        }
+      ]
+    },
+    {
+      "id": "COMPUTEM-P0-009",
+      "title": "One reviewed price for the whole job",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-009",
+      "category": "money",
+      "criticality": "P0",
+      "description": "Before a change that costs money, the scenario shall show what it costs and the most it can cost, and shall apply only what was reviewed",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/rental/engine_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestPriceThatChangedNeedsAnotherLook, TestNothingIsBoughtAtAPriceNobodySaw, TestTenRentalsNeverCostMoreThanAtMost, TestHeldStartChecksPriceAndStockAgain."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/rental/rounds_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Later rounds of a repeating task: only the rounds, times and \"at most\" the review showed."
+        },
+        {
+          "type": "test",
+          "ref": "api/handlers/rental/module_test.go",
+          "phase": "integration",
+          "status": "implemented",
+          "notes": "TestAPersonRentsWhatTheyReviewed."
+        },
+        {
+          "type": "test",
+          "ref": "api/rehearsal/failures_test.go",
+          "phase": "integration",
+          "status": "implemented",
+          "out_of_band": true,
+          "notes": "Build tag rehearsal: TestPriceGoesUpBeforeThePress. Also TestRenting in pieces_test.go."
+        }
+      ]
+    },
+    {
+      "id": "COMPUTEM-P0-010",
+      "title": "End times move both ways",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-010",
+      "category": "engine",
+      "criticality": "P0",
+      "description": "The scenario shall make a rental longer or shorter, and shall keep one on without an end only when a person chose that after seeing the price",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/rental/engine_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestLaterAndEarlierEnds, TestOnlyANamedChoiceHasNoEnd."
+        },
+        {
+          "type": "test",
+          "ref": "api/rehearsal/piece1_test.go",
+          "phase": "integration",
+          "status": "implemented",
+          "out_of_band": true,
+          "notes": "Build tag rehearsal: TestRentalTime. Through the API and the command line."
+        }
+      ]
+    },
+    {
+      "id": "COMPUTEM-P0-011",
+      "title": "Your own account needs no credit",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-011",
+      "category": "money",
+      "criticality": "P0",
+      "description": "Where a rental is paid through the person's own provider account, the scenario shall not require Vrooli credit",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/rental/engine_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestOwnAccountNeedsNoVrooliCredit."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/app/app_test.go",
+          "phase": "integration",
+          "status": "implemented",
+          "notes": "TestRentsAndEndsThroughTheWholeApp, with no business suite running."
+        }
+      ]
+    },
+    {
+      "id": "COMPUTEM-P0-012",
+      "title": "No turn off",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-012",
+      "category": "provider",
+      "criticality": "P0",
+      "description": "The scenario shall offer End and Park and no power-off, because a server that is only switched off still costs the same",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/provider/provider_test.go",
+          "phase": "structure",
+          "status": "implemented",
+          "notes": "TestProviderSurfaceHasNoPauseOperation, TestScenarioProductionSurfaceHasNoPowerStateVerbs."
+        },
+        {
+          "type": "test",
+          "ref": "cli/domains/domains_test.go",
           "phase": "cli",
           "status": "implemented",
-          "notes": "The CLI manifest test in cli/domains/domains_test.go is tagged for this requirement. The manifest declares no pause, stop or suspend verb, and the destroy verb is the only lifecycle terminator."
+          "notes": "TestInstanceManifestHasNoPowerStateVerbs."
         }
       ]
     }

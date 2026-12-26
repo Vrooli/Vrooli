@@ -1,6 +1,6 @@
 // gen-endpoints emits .vrooli/endpoints.json from the shared modules
-// registry's AllEndpoints() — the same registry main.go consumes for
-// AllSchemas. The center never accumulates endpoint metadata; the registry
+// registry's AllEndpoints() — the same registry the app takes its
+// schemas from. The center never accumulates endpoint metadata; the registry
 // collects what each handler package exports.
 //
 // The generator body (transport validation + the API↔CLI mapping cross-check

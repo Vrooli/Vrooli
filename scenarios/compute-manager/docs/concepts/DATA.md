@@ -6,9 +6,8 @@ the authority over each table, what it deliberately does not store, and how the
 data is expected to age. Read it before adding a table or a column, so a fact
 gets exactly one owner.
 
-> **Status: partially implemented.** The scenario-owned schema is loaded from
-> `api/internal/store/schema.sql` through the domain schema provider. The
-> retention and production migration portions below remain design guidance.
+> Each domain declares its tables in its own `schema.sql`, and
+> `api/internal/modules/registry.go` applies them at startup.
 
 ## Storage Overview
 
@@ -17,198 +16,147 @@ resolved from the scenario's own data directory. No external database, no cache,
 no object store, and no local service of any kind.
 
 The volumes here are small by construction. A single-operator fleet holds tens
-of instances, and even a modest resale product holds thousands rather than
+of rentals, and even a modest resale product holds thousands rather than
 millions. The design constraint is not throughput; it is that **every row that
-represents money must be durable and attributable**, because an instance this
-database forgets is an instance that keeps billing.
+represents money must be durable and attributable**, because a server this
+database forgets goes on charging.
 
 ## Data Ownership
 
 | Table | Owning domain | Authority for |
 |---|---|---|
-| `instance_intents` | intent | That a request was made, and its idempotency key |
-| `instances` | instance | The lifecycle state and identity of every instance this scenario created |
-| `provider_receipts` | provider | What a provider returned for a call, kept as evidence |
-| `reservations` | meter | The link between an instance and the credit hold that permits it |
-| `reconcile_findings` | reconcile | Divergence between what we believe and what the provider has |
-| `enrollment_queue`, `managed_enrollments` | instance | The original enrollment target and operation recovery. The Bridge onboarding key is checked on demand and never read from a local cache. |
-
-Where a fact could sit in two places it sits in one. The intent-to-reservation
-link lives on `reservations.intent_id`, not on the intent, because a single
-intent can hold a chain of renewals and the many-side owns the pointer. The
-instance-to-reservation link lives on `reservations.instance_id` for the same
-reason.
+| `rentals` | rental | Every computer rented: who for, who pays, its state, its end time and what it cost |
+| `rental_resources` | rental | The server, disks and addresses each rental was given, by exact id, and when each was confirmed gone |
+| `rental_operations` | rental | Every change asked for, with its steps. Also each later round a person agreed to |
+| `rental_reviews` | rental | What was shown, so that Apply does exactly that |
+| `rental_list` | rental | The number of the list a watcher holds |
+| `rental_joins` | rental | Joining each server to Bridge, once |
+| `spending_limit`, `spending_commitments` | limit | The monthly limit, and the money promised against it |
+| `spend_quotes`, `spend_admissions`, `renewal_operations` | rental | The price another app's order was approved at, its cap, and its requests for a later end |
+| `reservations`, `usage_records` | meter | Holds on Vrooli credit, and the minutes settled |
+| `provider_found`, `provider_comparisons` | reconcile | What a provider account holds that we did not rent, and how the last comparison went |
+| `provider_accounts`, `provider_setup_steps`, `provider_setup_prices` | accounts | What the person allowed at each provider, its onboarding steps and the prices orders are checked against |
+| `provider_charges`, `provider_charge_reads` | costs | What providers say each resource cost |
+| `invoice_reconciliation_receipts`, `invoice_confirmation_receipts` | reconcile | Each line of a provider's invoice, and the person's answer to it |
+| `computer_preferences`, `computer_ids`, `computer_idle`, `computer_hours`, `computer_setups` | computers | What a person chose about each computer, its one id, what each watched hour showed, and what is being installed |
+| `activity_entries`, `activity_notice_settings`, `activity_notices_sent` | activity | What happened, which notices a person wants, and which facts were told |
+| `watch_sender`, `watch_hosts`, `watch_keys`, `watch_results` | watch | Which computers hold a list or a key, and what they ended |
+| `rental_file_copies` | integration | How far each copy of a rental's files got |
+| `exchange_rates` | rates | One reference rate for each currency and day. A stored day never changes |
+| `instances`, `instance_intents`, `managed_acquisitions`, `managed_enrollments`, `release_operations`, `enrollment_queue`, `adopted_vps_instances` | rental | Records from before `rentals`. Read once and never written |
 
 Two ownership rules follow from the fleet boundary:
 
 - **Bridge owns node trust.** This database stores a bridge machine identifier
   as a pointer and nothing else. No node key, no pairing state, no scope list is
   copied here. A join by pointer survives a rename; a join by name does not.
-- **The business suite owns money.** This database stores reservation
-  identifiers and measured quantities. It stores no wallet balance, no plan, no
-  price, no card and no invoice. Asking this database what a customer owes is a
-  question it is designed to be unable to answer.
+- **The business suite owns wallets and plans.** This database stores
+  reservation ids and minutes. It stores no balance, no plan and no card.
 
 ## Schema Map
 
-### `instance_intents`
-
-The first write on every provisioning path.
+### `rentals`
 
 | Column | Notes |
 |---|---|
-| `id` | Intent identifier |
-| `idempotency_key` | Unique. A replay returns the original intent rather than creating a second instance |
-| `requested_by` | Operator or tenant identity, resolved server-side, never read from a request body |
-| `provider` | Identifier of the adapter selected |
-| `spec_json` | Requested size, region, image, IPv4 and, for a bound rental, the original UTC expiry and enrollment intent |
-| `reservation_id` | The credit hold obtained before the provider was called |
-| `state` | New rows use `open`, then `fulfilled` or `refused`. Legacy `reserving` rows remain recoverable; legacy `abandoned` rows remain terminal and readable. |
-| `instance_id` | Set once the instance exists; null until then |
-| `created_at`, `resolved_at` | |
+| `id` | Part of the mark the server carries at its provider, so a lost reply can be matched |
+| `request_key` | Unique. A second send returns the first rental |
+| `owner`, `purpose` | Whose it is, and whether a person, a deployment or another service looks after it |
+| `payer` | Own account or Vrooli credit. Stored, never worked out from the provider |
+| `state` | See [the states](FLOWS.md#rental) |
+| `server_id`, `region`, `size`, `image`, `address` | What the provider made |
+| `bridge_machine_id` | A pointer to Bridge's record |
+| `starts_at`, `started_at`, `ends_at`, `ended_at` | `ends_at` is the latest it may run |
+| `kept` | True only when a person chose "keep it on" after seeing the price. `ends_at` may be empty only then |
+| `detail_json` | The rest of its facts, such as the price it was rented at |
+| `version` | Two writers cannot both change the same version |
 
-An intent with `state = open` and no `instance_id` older than the provider's
-call timeout is exactly the shape reconciliation looks for when matching an
-unaccounted instance back to a request.
+A row is written before the provider is asked. A create without an answer stays
+`starting` until the provider's own list shows whether the server exists.
 
-Hetzner resources carry a managed marker, the intent ID and an opaque binding
-to the immutable owner and request. No buyer, address or checkout key is
-published as a provider label. Recovery inspects all inventory pages before
-accepting a unique owner, region and size match. A missing or ambiguous
-target stays unresolved. Failures for one target do not suppress independent
-matches in the same sweep.
+### `rental_resources`
 
-For bounded cloud rentals, fulfillment, the inventory row, the reservation
-link and any requested enrollment are written in one transaction. Recovery
-uses the original deadline even if discovery occurs after it. A late deletion
-retains the full observed interval for reconciliation. Subscription minutes
-cannot extend past the authorized deadline or exceed the held quantity.
-Costs after the deadline still need operator review against the provider bill.
+One row for each server, disk, address and image the create request made. An empty
+"gone" time means it may still cost money. Only the provider's "not found" for
+that exact id fills it. A refused key or a network error does not.
 
-### `instances`
+### `rental_operations`
 
-| Column | Notes |
-|---|---|
-| `id` | This scenario's identifier |
-| `provider` | Adapter identifier |
-| `provider_instance_id` | The provider's own identifier |
-| `state` | `requested`, `creating`, `running`, `draining`, `destroyed`, `orphaned`, `unknown` |
-| `region`, `size`, `image` | As created, not as requested, so drift is visible |
-| `address` | Reachable address, passed to bridge as a locator |
-| `bridge_machine_id` | Pointer to the bridge Machine record; null while enrollment is queued |
-| `tenant` | Who the capacity is for. Denormalised from the intent so a per-tenant ceiling does not have to join back through it, and so a reconciler-adopted row still has an owner |
-| `tags_json` | Owner, purpose and expiry, applied at creation |
-| `expires_at` | Enforced by the sweeper and by the instance-side timer |
-| `created_at`, `running_at`, `destroyed_at` | The transitions usage is measured from |
+One row for each change, under the caller's key. A later round of a repeating task
+is a row that is held until its time, with its money already promised. It turns
+into a rental in one transaction, so it is rented at most once.
 
-**No table stores a price, a rate or a currency**, and that is deliberate.
-Elapsed cost is derived at read time from `running_at`, the current clock and
-the rate the instance's adapter declares. Storing a rate would create a second
-authority on cost that drifts the first time a provider changes its pricing,
-which Hetzner did in June 2026. The `cost_divergence` finding compares that
-derived figure against what the provider's own billing reports, which is the
-only comparison that means anything.
+### `spending_commitments`
 
-Usage derives from `running_at` and `destroyed_at`, which are transitions this
-scenario caused. It is never derived from a loop that observes what is running,
-because a dead observer stops billing while the provider keeps charging.
-
-### `provider_receipts`
-
-Append-only evidence. One row per provider call that changed something, holding
-the request identifier, the response status, and the provider's own identifier
-for whatever it created. Never holds a credential, and never holds a full
-response body.
+One row for each thing that will cost money. The limit adds them up for the
+current month in this installation's time zone.
 
 ### `reservations`
 
 | Column | Notes |
 |---|---|
-| `id` | Reservation identifier returned by the business suite |
-| `intent_id` | The intent this hold was taken for. Written before the instance exists |
-| `instance_id` | Empty until the intent and provider instance are linked in one transaction |
-| `supersedes` | Historical replacement ID. New refreshes retain one reservation |
-| `meter_key` | `compute_minutes` |
-| `state` | `held`, `finalized`, or `released` |
-| `held_at` | When Compute Manager accepted the hold |
-| `expires_at` | The exact subscription deadline returned by LPBS. Empty for historical holds without an authoritative deadline |
-| `settled_at` | Time of local settlement confirmation |
-| `quantity` | Whole minutes reserved at admission, rounded up |
+| `id` | The business suite's id for the hold |
+| `instance_id` | The rental |
+| `intent_id` | The key the hold was asked for under. Asking again returns the same hold |
+| `state` | `held`, `finalized` or `released` |
+| `expires_at` | The business suite's own deadline. Empty for old holds that never had one |
+| `quantity` | Whole minutes held, rounded up |
 
-Compute Manager checks local tenant usage and the linked subscription when
-previewing a rental. Admission atomically claims the local ceiling and
-reserves minutes against the authenticated plan. LPBS includes pending
-unexpired holds when checking both global and app limits.
+A hold lasts a day and is refreshed at half time, without holding twice. A refresh
+never buys more time. After the server is confirmed gone, the minutes used are
+charged once. A retry after a lost reply asks for the same amount.
 
-The runtime requests a 24-hour hold. At its midpoint Compute Manager can
-refresh the same hold for another half-window. LPBS verifies the previous
-deadline, amount, payer, bundle, current plan and original window. Replaying
-the old deadline returns the same extension. A full subscription can thus
-stay covered without temporarily reserving twice its allowance.
-
-A refresh leaves the instance expiry, quantity and provider unchanged. Exact
-provider absence closes the rental interval. Compute Manager records usage
-only after LPBS confirms the reservation ID and actual number of minutes.
-An expired or over-limit claim stays unresolved for reconciliation.
-
-### `reconcile_findings`
+### `provider_found`
 
 | Column | Notes |
 |---|---|
-| `id`, `observed_at` | |
-| `kind` | `unaccounted_at_provider`, `destroyed_out_of_band`, `state_divergence`, `cost_divergence` |
-| `provider`, `provider_instance_id`, `instance_id` | Whichever side is known |
-| `status` | `open`, `acknowledged`, `quarantined`, `resolved` |
-| `detail_json` | What differed |
+| `provider_id`, `kind`, `resource_id` | The key. `kind` is `server`, `disk`, `address` or `image` |
+| `monthly_currency`, `monthly_micros` | An empty currency means the price is not known |
+| `rental_id` | The ended rental it came with, when that is known |
+| `first_seen_at`, `last_seen_at` | |
+| `gone_at` | Set once the provider answers "not found" for this exact id. Missing from a list is not enough |
 
-Findings are reported, and the sweep never destroys a provider resource. A
-`destroyed_out_of_band` finding carries the local instance and reservation
-context to the meter-owned settlement callback, which closes the usage window
-without allowing the reconciler to implement billing policy.
+A row is only a record. Nothing is deleted because it is listed here.
 
 ## Migrations And Compatibility
 
-Maturity is `greenfield`, so no migration debt exists and none is expected until
-the first real deployment. Once the scenario reaches `pilot`, the ordinary
-migration hygiene rules apply and this section must be rewritten to describe
-the real forward path.
+`rentals` is filled once from the older `instances` records at startup. The old
+rows stay as they were. An old record that cannot be read stops the start, so that
+no running server is forgotten.
 
-Two compatibility commitments are worth fixing now, because reversing them later
-is expensive:
-
-- `idempotency_key` is unique and stable. A future schema may add columns to
-  `instance_intents` but must never make a key reusable.
-- `provider_instance_id` is opaque. No code parses it, formats it, or infers a
-  region or account from it.
+- `request_key` and an operation's key are never reusable. Deployment Manager
+  finds its orders by them.
+- Provider ids are opaque. No code takes one apart.
 
 ## Import / Export
 
-There is no bulk import path, and there should not be one. An instance row that
-did not come from this scenario calling a provider is a row that describes
-capacity nobody is responsible for destroying.
+There is no bulk import, and there should not be one. A rental that did not come
+from this scenario asking a provider is one nobody is responsible for ending.
 
-Export is read-only and exists for two purposes: an operator reconciling a
-provider invoice by hand, and evidence retention. The export carries instance
-identity, lifecycle timestamps, measured quantity and provider identifiers. It
-carries no credential and no customer identity beyond the tenant reference.
+There is no export of its own. `compute-manager rental receipt` and
+`compute-manager costs month` give everything about a rental or a month as JSON with
+`--json`, and neither holds a key.
 
 ## Retention And Deletion
 
 | Data | Retention |
 |---|---|
-| `instances` (destroyed) | Retained. The record of what was billed must outlive the machine |
-| `instance_intents` (resolved) | Retained alongside their instance |
-| `provider_receipts` | Retained while the instance is retained, then pruned |
-| `reconcile_findings` (resolved) | Pruned on a schedule; open findings are never pruned |
+| `rentals` and `rental_resources` (ended) | Retained. They are the receipt |
+| `rental_operations` | Retained with their rental |
+| `rental_reviews` | Removed once they have expired |
+| `computer_hours` | 40 days |
+| What a person chose about a computer | Removed with the computer |
+| `activity_entries` | Retained |
+| `provider_found` (gone) | Retained, because past costs name it |
+| `provider_charges`, `exchange_rates` | Retained. A past month must keep its total |
 | `reservations` (settled) | Retained, as the settlement evidence |
 
 The lesson taken from elsewhere in the fleet is that an append-only evidence
-table with no retention policy becomes half the database. A pruning job is part
-of the first implementation slice, not a follow-up, and the budget declared in
-the service manifest is the tripwire.
+table with no retention policy becomes half the database. The rest here grows with
+the number of rentals, which is small, and the budget in the service manifest
+is the tripwire.
 
-Deletion of an instance row is not a supported operation. An instance that
-should not have existed is recorded as such, because deleting the evidence of a
+Deleting a rental's row is not supported. A rental that should not have existed is recorded as such, because deleting the evidence of a
 charge does not undo the charge.
 
 ## Privacy Notes

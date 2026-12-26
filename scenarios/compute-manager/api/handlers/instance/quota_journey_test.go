@@ -14,33 +14,38 @@ import (
 
 	"compute-manager/internal/integration"
 	"compute-manager/internal/meter"
-	"compute-manager/internal/provider"
-	"connectrpc.com/connect"
+	"compute-manager/internal/rental"
+	"compute-manager/internal/rental/rentaltest"
+
 	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/identity"
-	v1 "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/instance"
+	accountsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/accounts"
+	rentalv1 "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/rental"
+	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/shared"
+	"google.golang.org/protobuf/types/known/durationpb"
 )
 
-// The fake supports exact Describe. The general managed test adapter
-// intentionally omits this marker to exercise uncertain release outcomes.
-type quotaJourneyProvider struct{ *managedProvider }
+// paidWithCredit is an account whose rentals Vrooli credit pays for.
+type paidWithCredit struct{ rentaltest.Full }
 
-func (*quotaJourneyProvider) SupportsExactAbsence() {}
+func (paidWithCredit) Account(context.Context, string) (rental.Account, error) {
+	return rental.Account{Name: "Fake", Permission: accountsv1.Permission_PERMISSION_RENT, Payer: sharedv1.Payer_PAYER_VROOLI_CREDIT}, nil
+}
 
-// The LPBS qualification parent owns the disposable subscription and
-// ephemeral session. No operator credentials or cloud adapters are loaded.
+// The business suite's own test starts this one. It brings a throwaway
+// subscription for sixty minutes and loses the first reply to every change.
 func TestSubscriptionComputeAdmissionJourney(t *testing.T) {
 	base := os.Getenv("VROOLI_COMPUTE_QUOTA_JOURNEY")
 	if base == "" {
-		t.Skip("requires the LPBS compute quota journey")
+		t.Skip("the business suite's compute quota journey starts this")
 	}
 	u, err := url.Parse(base)
 	if err != nil || u.Scheme != "http" || u.Hostname() != "127.0.0.1" || u.Port() == "" || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" {
-		t.Fatal("requires an isolated numeric loopback LPBS test server")
+		t.Fatal("needs a test server on this computer")
 	}
 	var fixture struct{ Subject, Session string }
 	if err := json.NewDecoder(os.Stdin).Decode(&fixture); err != nil || fixture.Subject == "" || fixture.Session == "" {
-		t.Fatal("missing ephemeral fixture session")
+		t.Fatal("needs the test's own session")
 	}
 	const owner = "operator"
 	credits := &integration.LPBSCredits{
@@ -49,78 +54,75 @@ func TestSubscriptionComputeAdmissionJourney(t *testing.T) {
 		Token:    func(context.Context) (string, error) { return fixture.Session, nil },
 		Client:   &http.Client{Timeout: 3 * time.Second, Transport: &http.Transport{}},
 	}
-	ctx := directOwnerContext(owner)
-	s, fake, db, _ := managedFixture(t, false)
-	selected := &quotaJourneyProvider{s.provider.(*managedProvider)}
-	s.provider = selected
-	s.providers = provider.NewRegistry(selected)
-	s.provisioner.Provider = selected
-	s.provisioner.Providers = s.providers
-	s.provisioner.Billing = credits
-	s.provisioner.Meter.Credits = credits
-	s.provisioner.Meter.DB = db
-	s.provisioner.Window = 8 * time.Second
-	m := cloudSelection()
-	reviewFixture(s, m)
-	reviewed(t, s, ctx, m)
-	created, err := s.RequestInstance(ctx, connect.NewRequest(m))
-	if err != nil || fake.CreateCalls != 1 {
-		t.Fatalf("admission: creates=%d err=%v", fake.CreateCalls, err)
-	}
-	id := created.Msg.GetInstance().GetId()
-	read := func() (string, time.Time) {
+	spare := func(minutes int64) bool {
 		t.Helper()
-		var hold, raw string
-		if err := db.QueryRow("SELECT id,expires_at FROM reservations WHERE state='held' AND instance_id=? AND quantity=60", id).Scan(&hold, &raw); err != nil {
+		err := credits.CheckComputeMinutes(t.Context(), fixture.Subject, minutes)
+		if err != nil && !errors.Is(err, meter.ErrInsufficientCredits) {
 			t.Fatal(err)
 		}
-		expiry, err := time.Parse(time.RFC3339Nano, raw)
+		return err == nil
+	}
+
+	w := rentaltest.New(t)
+	w.Accounts, w.Credits, w.CreditWindow, w.Now = paidWithCredit{}, credits, 8*time.Second, nil
+	w.Fake.Now, w.Fake.Sells[0].BillingUnit = time.Now, time.Minute
+	person := rental.Actor{Owner: owner, Everything: true}
+	apply := func(change *rentalv1.Change, key string) *rental.Operation {
+		t.Helper()
+		seen, err := w.Review(t.Context(), person, change)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return hold, expiry
+		op, err := w.Apply(t.Context(), person, seen.GetDigest(), key)
+		if err != nil {
+			t.Fatalf("%v (%s)", err, seen.GetGateReason())
+		}
+		if err := w.Tick(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		return op
 	}
-	first, expiry := read()
-	other := cloudSelection()
-	other.LifetimeSeconds = 45
-	other.IdempotencyKey = "over-the-plan"
-	preview, err := s.PreviewInstance(ctx, connect.NewRequest(&v1.PreviewInstanceRequest{Selection: other}))
-	if err != nil || preview.Msg.PurchaseReady || preview.Msg.ReviewDigest != "" || preview.Msg.UnavailableReason == "" {
-		t.Fatalf("full plan allowed more minutes: %v %v", preview, err)
+	id := apply(&rentalv1.Change{Action: &rentalv1.Change_Rent{Rent: &rentalv1.Rent{OfferId: rentaltest.Offer, Name: "paid", Term: &rentalv1.Rent_Duration{Duration: durationpb.New(time.Hour)}}}}, "subscription-rent-1").RentalID
+	if r, err := w.Rental(t.Context(), person, id); err != nil || r.State != rental.On || r.CreditMinutes != 60 {
+		t.Fatalf("%+v %v", r, err)
 	}
-	if err := credits.CheckComputeMinutes(ctx, fixture.Subject, 1); !errors.Is(err, meter.ErrInsufficientCredits) {
-		t.Fatalf("full plan reported spare capacity: %v", err)
+	hold := func() (id string, expires time.Time) {
+		t.Helper()
+		var at string
+		if err := w.DB.QueryRowContext(t.Context(), `SELECT id,expires_at FROM reservations WHERE state='held' AND quantity=60`).Scan(&id, &at); err != nil {
+			t.Fatal(err)
+		}
+		if expires, err = time.Parse(time.RFC3339Nano, at); err != nil {
+			t.Fatal(err)
+		}
+		return id, expires
 	}
-	// Wait for the real subscription authority to pass the midpoint.
-	select {
-	case <-time.After(time.Until(expiry.Add(-s.provisioner.Window/2 + 50*time.Millisecond))):
-	case <-t.Context().Done():
-		t.Fatal(t.Context().Err())
+	first, expires := hold()
+	if spare(1) {
+		t.Fatal("a plan that is all held still has a minute")
 	}
-	if err := s.provisioner.RenewReservations(ctx); err != nil {
+
+	// The subscription itself decides when a hold is half over.
+	time.Sleep(time.Until(expires.Add(-w.CreditWindow/2 + 50*time.Millisecond)))
+	if err := w.Tick(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if next, deadline := read(); first != next || !deadline.Equal(expiry.Add(s.provisioner.Window/2)) {
-		t.Fatalf("refresh changed the hold or deadline %q %s", next, deadline)
+	if again, later := hold(); again != first || !later.Equal(expires.Add(w.CreditWindow/2)) || spare(1) {
+		t.Fatalf("the same hold is not kept: %s until %s", again, later)
 	}
-	if err := credits.CheckComputeMinutes(ctx, fixture.Subject, 1); !errors.Is(err, meter.ErrInsufficientCredits) {
-		t.Fatalf("refresh exposed spare capacity: %v", err)
+
+	apply(&rentalv1.Change{ComputerId: rental.ComputerID(id), Action: &rentalv1.Change_EndNow{EndNow: &rentalv1.EndNow{}}}, "subscription-end-1")
+	if err := w.Tick(t.Context()); err != nil {
+		t.Fatal(err)
 	}
-	for range 2 {
-		released, err := s.DestroyInstance(ctx, connect.NewRequest(&v1.DestroyInstanceRequest{Id: id, IdempotencyKey: "subscription-release-1"}))
-		if err != nil || released.Msg.GetReceipt().GetState() != v1.ReleaseState_RELEASE_STATE_RELEASED || fake.DestroyCalls != 1 || fake.CreateCalls != 1 {
-			t.Fatalf("release creates=%d destroys=%d response=%v err=%v", fake.CreateCalls, fake.DestroyCalls, released, err)
-		}
+	if r, err := w.Rental(t.Context(), person, id); err != nil || r.State != rental.Ended {
+		t.Fatalf("%+v %v", r, err)
 	}
-	if err := credits.CheckComputeMinutes(ctx, fixture.Subject, 59); err != nil {
-		t.Fatalf("missing remaining minutes: %v", err)
+	if !spare(59) || spare(60) {
+		t.Fatal("not exactly one minute was used")
 	}
-	if err := credits.CheckComputeMinutes(ctx, fixture.Subject, 60); !errors.Is(err, meter.ErrInsufficientCredits) {
-		t.Fatalf("missing settled minute: %v", err)
+	var rows, minutes int
+	if err := w.DB.QueryRowContext(t.Context(), `SELECT COUNT(*),SUM(quantity) FROM usage_records WHERE tenant=? AND instance_id=?`, owner, id).Scan(&rows, &minutes); err != nil || rows != 1 || minutes != 1 {
+		t.Fatalf("%d rows, %d minutes, %v", rows, minutes, err)
 	}
-	var used, count int64
-	if err := db.QueryRow("SELECT COUNT(*),SUM(quantity) FROM usage_records WHERE tenant=? AND instance_id=?", owner, id).Scan(&count, &used); err != nil || count != 1 || used != 1 {
-		t.Fatalf("local usage rows=%d minutes=%d err=%v", count, used, err)
-	}
-	t.Log("reviewed 60 minutes, blocked another 45 seconds, renewed same hold, settled 1 minute once, 59 remaining, fake creates 1, fake destroys 1")
 }

@@ -137,6 +137,18 @@
       "startup_grace_period": 15000
     }
   },
+  "authentication": {
+    "version": 1,
+    "profile": "scenario_authenticator",
+    "provider": "scenario-authenticator",
+    "resource": "compute-manager",
+    "default_mode": "personal_local",
+    "supported_modes": ["personal_local", "local_multi_user", "remote_vrooli"],
+    "human_sign_in": "optional",
+    "scenario_audience": "scenario-authenticator:compute-manager",
+    "requires_authenticator": false,
+    "offline": true
+  },
   "dependencies": {
     "resources": {},
     "scenarios": {
@@ -145,16 +157,16 @@
         "enabled": true,
         "required": false,
         "startup_policy": "ignore",
-        "description": "Routes private cleanup reminders for an explicitly configured rental owner.",
-        "degraded_behavior": "Vega still shows cleanup deadlines. Rental cleanup runs independently."
+        "description": "Tells the person what needs them, which rentals ended and what would save money.",
+        "degraded_behavior": "Activity still lists everything, and rentals end on time all the same."
       },
       "landing-page-business-suite": {
         "type": "scenario",
         "enabled": true,
-        "required": true,
-        "startup_policy": "must_start",
-        "description": "Owns the credit reservation and settlement surface. Hosted compute is cost-bearing, so a reservation is obtained server-side before any provider is called and settled when the instance is destroyed.",
-        "degraded_behavior": "Fail closed: provisioning refuses without a reservation. A machine that boots unmetered is cost that grows hourly with no compensating action available afterwards, so refusing is recoverable and provisioning is not. This is the one dependency that refuses rather than degrades, and the availability cost is accepted deliberately. Existing instances continue and settle when it returns."
+        "required": false,
+        "startup_policy": "ignore",
+        "description": "Holds and settles Vrooli credit, for rentals that are paid with it. The minutes are held before the provider is asked and settled once the server is gone.",
+        "degraded_behavior": "A rental on Vrooli credit is refused. A rental on the person's own account needs none and works. What runs already still ends on time and settles when it returns."
       },
       "vrooli-bridge": {
         "type": "scenario",
@@ -162,24 +174,69 @@
         "required": true,
         "startup_policy": "try_start",
         "supervision_precedence": "required",
-        "description": "Owns node identity, pairing and first touch. This scenario creates the bridge Machine record with the instance address as a locator and starts bridge onboarding; it contains no SSH implementation of its own.",
-        "degraded_behavior": "A new cloud rental requires Bridge owner authority and a verified public key for first boot. After allocation, enrollment can queue while the rental remains billable and subject to its original expiry. Verify live membership before routing work."
+        "description": "Knows every computer, and joins each server that was rented. It also carries the list to the computer that ends rentals while this one is off.",
+        "degraded_behavior": "No new cloud rental starts, because a server needs Bridge's key from its first start. A rented server waits to join, still costs money and still ends on time."
       },
       "treasury": {
         "type": "scenario",
         "enabled": true,
         "required": false,
         "startup_policy": "ignore",
-        "description": "Bounds what an agent may spend, on the path where Vrooli's own agents request capacity. Not consulted for operator-initiated or customer-initiated requests.",
-        "degraded_behavior": "Agent-initiated provisioning refuses, because an unverifiable agent should not be able to spend. Operator-initiated provisioning continues, because an operator at a keyboard has already demonstrated the authority the mandate exists to check."
+        "description": "Decides what an agent may spend. People are never asked through it.",
+        "degraded_behavior": "Agents cannot rent. People can."
       },
       "offer-desk": {
         "type": "scenario",
         "enabled": true,
         "required": false,
         "startup_policy": "ignore",
-        "description": "Holds the sellable definition of provisioned capacity. Read at publishing time only; no runtime path depends on it.",
-        "degraded_behavior": "No runtime effect. Its absence prevents promoting or editing an offer, never provisioning a machine."
+        "description": "Holds what is sold. Nothing here calls it.",
+        "degraded_behavior": "No effect on renting."
+      },
+      "data-backup-manager": {
+        "type": "scenario",
+        "enabled": true,
+        "required": false,
+        "startup_policy": "ignore",
+        "versionRange": ">=0.0.1",
+        "description": "Keeps the files of an ended rental.",
+        "degraded_behavior": "No copy can be kept, and the review says so before anything ends."
+      },
+      "money-ledger": {
+        "type": "scenario",
+        "enabled": true,
+        "required": false,
+        "startup_policy": "ignore",
+        "versionRange": ">=0.0.1",
+        "description": "Takes in the lines of a provider's invoice that a person approved.",
+        "degraded_behavior": "Approved lines wait. Nothing else needs it."
+      },
+      "system-monitor": {
+        "type": "scenario",
+        "enabled": true,
+        "required": false,
+        "startup_policy": "ignore",
+        "versionRange": ">=1.0.0",
+        "description": "Knows the tasks: what runs where, whether files are home, and where a planned task can go.",
+        "degraded_behavior": "Tasks are shown as not known. Nothing ends because of them, and the end time still counts."
+      },
+      "vrooli-onboarding": {
+        "type": "scenario",
+        "enabled": true,
+        "required": false,
+        "startup_policy": "ignore",
+        "versionRange": ">=0.0.1",
+        "description": "Has the page where a provider's key is typed.",
+        "degraded_behavior": "A new key cannot be typed. Stored keys keep working."
+      },
+      "scenario-authenticator": {
+        "type": "scenario",
+        "enabled": true,
+        "required": false,
+        "startup_policy": "ignore",
+        "versionRange": ">=0.0.1",
+        "description": "Signs in the person who runs this installation.",
+        "degraded_behavior": "Looking at this computer works. What costs money waits, except in the packaged app or through the owner's Cloudflare Access."
       }
     }
   },
@@ -195,34 +252,83 @@
       },
       {
         "logical_id": "vrooli/compute-manager",
-        "field": "hetzner-api-token",
-        "label": "Hetzner Cloud API token",
-        "description": "Authorises instance creation and destruction at Hetzner Cloud. Resolved through credential-authority-go at call time and deliberately NOT injected into the process environment, so it cannot be read from the process table or inherited by a child process.",
-        "required": false,
-        "obtain_url": "https://console.hetzner.cloud/"
-      },
-      {
-        "logical_id": "vrooli/compute-manager",
-        "field": "digitalocean-api-token",
-        "label": "DigitalOcean API token",
-        "description": "Custom scopes for Droplet create/read/delete, required metadata reads, intent tags, and read-only invoice reconciliation. Setup probes use GET only. Resolved through Credential Authority at call time and never injected into the process environment.",
+        "field": "digitalocean-look-token",
+        "label": "DigitalOcean: only look",
+        "description": "A token with custom scopes that can only read. Shows your computers, prices and bills. It cannot rent or end anything.",
         "required": false,
         "obtain_url": "https://cloud.digitalocean.com/account/api/tokens"
       },
       {
         "logical_id": "vrooli/compute-manager",
-        "field": "akash-testnet-wallet",
-        "label": "Akash sandbox-2 wallet signing credential",
-        "description": "Existing sandbox-2 wallet signing credential for a future authorized verification step. Enter it only through the secure Vrooli Onboarding credential flow. The descriptor URI does not prove the credential exists, is a wallet, or can sign.",
-        "required": false
+        "field": "digitalocean-api-token",
+        "label": "DigitalOcean: look, rent and end",
+        "description": "A second token with custom scopes to create and delete Droplets. Used only after you allow renting.",
+        "required": false,
+        "obtain_url": "https://cloud.digitalocean.com/account/api/tokens"
       },
       {
         "logical_id": "vrooli/compute-manager",
-        "field": "akash-console-api-key",
-        "label": "Akash Console API key for read-only sandbox market observations",
-        "description": "Optional credential for future GET-only reads from the official Akash Console API. The documented bids endpoint requires x-api-key and an existing deployment dseq. Resolved through Credential Authority only when a separately authorized read operation is implemented; never enter it in chat or process environment.",
+        "field": "digitalocean-watch-token",
+        "label": "DigitalOcean: the watcher's own token",
+        "description": "A token that can read and delete, and cannot create. The computer that keeps watch uses it to end your rentals on time.",
         "required": false,
-        "obtain_url": "https://console.akash.network/"
+        "obtain_url": "https://cloud.digitalocean.com/account/api/tokens"
+      },
+      {
+        "logical_id": "vrooli/compute-manager",
+        "field": "hetzner-look-token",
+        "label": "Hetzner: only look",
+        "description": "A project token with Read permission. Shows your computers and prices. It cannot rent or end anything.",
+        "required": false,
+        "obtain_url": "https://console.hetzner.cloud/"
+      },
+      {
+        "logical_id": "vrooli/compute-manager",
+        "field": "hetzner-api-token",
+        "label": "Hetzner: look, rent and end",
+        "description": "A second token with Read & Write permission in the same project. Used only after you allow renting.",
+        "required": false,
+        "obtain_url": "https://console.hetzner.cloud/"
+      },
+      {
+        "logical_id": "vrooli/compute-manager",
+        "field": "hetzner-watch-token",
+        "label": "Hetzner: the watcher's own token",
+        "description": "Hetzner has no token that can only delete, so this one can do everything. Make it in a project that holds nothing but your rentals.",
+        "required": false,
+        "obtain_url": "https://console.hetzner.cloud/"
+      },
+      {
+        "logical_id": "vrooli/compute-manager",
+        "field": "runpod-look-key",
+        "label": "RunPod: only look",
+        "description": "An API key with Read only permission. Shows your computers, prices and bills. It cannot rent or end anything.",
+        "required": false,
+        "obtain_url": "https://console.runpod.io/user/settings"
+      },
+      {
+        "logical_id": "vrooli/compute-manager",
+        "field": "runpod-api-key",
+        "label": "RunPod: look, rent and end",
+        "description": "A second API key with Restricted permission for Pods and network volumes. Used only after you allow renting.",
+        "required": false,
+        "obtain_url": "https://console.runpod.io/user/settings"
+      },
+      {
+        "logical_id": "vrooli/compute-manager",
+        "field": "runpod-watch-key",
+        "label": "RunPod: the watcher's own key",
+        "description": "RunPod has no key that can only delete, so this Restricted key can also create Pods. The computer that keeps watch uses it to end your rentals on time.",
+        "required": false,
+        "obtain_url": "https://console.runpod.io/user/settings"
+      },
+      {
+        "logical_id": "vrooli/compute-manager",
+        "field": "shadeform-api-key",
+        "label": "Shadeform: one key for everything",
+        "description": "Shadeform keys can always do everything. Compute Manager uses it only for what you allow.",
+        "required": false,
+        "obtain_url": "https://platform.shadeform.ai/settings/api"
       }
     ]
   },
@@ -234,7 +340,7 @@
         "kind": "dir",
         "class": "data",
         "regenerable": false,
-        "rationale": "Scenario-owned SQLite holding instance intents, instances, provider receipts, reservations and reconciliation findings under SCENARIO_DATA_DIR. An instance this database forgets is an instance that keeps billing, so none of it is regenerable.",
+        "rationale": "The database with every rental, its receipt and the money promised, under SCENARIO_DATA_DIR. A server it forgets goes on charging, so none of it can be made again.",
         "budget": {
           "max_bytes": "5GiB",
           "rationale": "A single-operator fleet holds tens of instances and a modest resale product holds thousands. This ceiling is far above any legitimate size and exists to force review before an append-only evidence table grows without a retention policy, which is how a sibling scenario reached half its database in audit rows."
@@ -259,14 +365,8 @@
   "environment": {
     "COMPUTE_MANAGER_LPBS_BASE_URL": "",
     "COMPUTE_MANAGER_BRIDGE_BASE_URL": "",
-    "COMPUTE_MANAGER_AKASH_NETWORK": "",
-    "COMPUTE_MANAGER_AKASH_CHAIN_ID": "",
-    "COMPUTE_MANAGER_AKASH_ENDPOINT": "",
-    "COMPUTE_MANAGER_AKASH_RPC_ENDPOINT": "",
-    "COMPUTE_MANAGER_AKASH_PROVIDER_ADDRESS": "",
     "COMPUTE_MANAGER_RECONCILE_INTERVAL": "15m",
     "COMPUTE_MANAGER_EXPIRY_INTERVAL": "1m",
-    "COMPUTE_MANAGER_MINIMUM_BILLABLE_UNIT": "1h",
     "COMPUTE_MANAGER_TENANT_CEILING_MINUTES": "1440"
   },
   "hostTools": [

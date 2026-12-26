@@ -3,8 +3,6 @@ package instance
 import (
 	"context"
 	"fmt"
-	"strconv"
-	"strings"
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/cli-core/cliapp"
@@ -18,32 +16,9 @@ func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup
 		"InstanceService.GetSpendReceipt":   cliapp.ProtoOperational(h.spendCall, h.spendReport),
 		"InstanceService.GetDestroyReceipt": cliapp.ProtoOperational(h.receiptCall, h.receiptReport),
 		"InstanceService.GetInstance":       cliapp.ProtoOperational(h.getCall, h.getReport),
-		"InstanceService.ListFleetRentals":  cliapp.ProtoList(h.fleetCall, h.fleetReport),
 		"InstanceService.ListInstances":     cliapp.ProtoList(h.listCall, h.listReport),
-		"InstanceService.PreviewInstance":   cliapp.ProtoOperational(h.previewCall, h.previewReport),
 		"InstanceService.RequestInstance":   cliapp.ProtoMutation(h.requestCall, h.requestReport),
-		"InstanceService.AdoptInstance":     cliapp.ProtoMutation(h.adoptCall, h.adoptReport),
 	})
-}
-
-func (h *handlers) adoptCall(ctx cliapp.OperationContext) (*instancev1.AdoptInstanceResponse, error) {
-	cost, err := strconv.ParseInt(strings.TrimSpace(ctx.Flag("monthly-cost-minor")), 10, 64)
-	if err != nil || cost < 0 {
-		return nil, fmt.Errorf("--monthly-cost-minor must be a non-negative integer")
-	}
-	r, e := h.client.AdoptInstance(context.Background(), connect.NewRequest(&instancev1.AdoptInstanceRequest{
-		Host: strings.TrimSpace(ctx.Flag("host")), User: strings.TrimSpace(ctx.Flag("user")),
-		IdempotencyKey: strings.TrimSpace(ctx.Flag("idempotency-key")), DisplayName: strings.TrimSpace(ctx.Flag("display-name")),
-		MonthlyCostMinor: cost, Currency: strings.TrimSpace(ctx.Flag("currency")), TaxBasis: strings.TrimSpace(ctx.Flag("tax-basis")),
-	}))
-	if e != nil {
-		return nil, e
-	}
-	return r.Msg, nil
-}
-
-func (h *handlers) adoptReport(_ cliapp.OperationContext, r *instancev1.AdoptInstanceResponse) cliapp.MutationReport {
-	return cliapp.MutationReport{Result: []string{fmt.Sprintf("Operator-owned instance %s · adoption %s", r.Instance.Id, r.Instance.AdoptionState)}}
 }
 
 func (h *handlers) getCall(ctx cliapp.OperationContext) (*instancev1.GetInstanceResponse, error) {
@@ -68,17 +43,12 @@ func (h *handlers) getReport(_ cliapp.OperationContext, r *instancev1.GetInstanc
 		report.Status = append(report.Status, releaseStatus(receipt, item)...)
 		return report
 	}
-	if item.GetProvider() == "operator-owned" || item.GetProvider() == "adopted-vps" {
-		report.NextSteps = []string{"Check the external host with its owner. Removing its connection leaves the host in place."}
-	} else if item.GetState() == instancev1.InstanceState_INSTANCE_STATE_UNKNOWN {
-		report.NextSteps = []string{"Check the original release receipt and provider inventory before taking further action."}
-	} else if item.GetState() == instancev1.InstanceState_INSTANCE_STATE_DESTROYED {
-		report.NextSteps = []string{"Check the reservation and provider statement for final charges."}
-	} else if item.GetState() == instancev1.InstanceState_INSTANCE_STATE_RUNNING && (item.GetProvider() == "hetzner" || item.GetProvider() == "digitalocean") {
+	switch item.GetState() {
+	case instancev1.InstanceState_INSTANCE_STATE_UNKNOWN:
+		report.NextSteps = []string{"Check the original release receipt before taking further action. It may still charge."}
+	case instancev1.InstanceState_INSTANCE_STATE_RUNNING:
 		if item.GetBridgeMachineId() == "" {
-			report.NextSteps = []string{"No Bridge machine ID yet. Billing may already be active. Check this instance again before ordering another, or review release if you no longer need it."}
-		} else {
-			report.NextSteps = []string{"Bridge machine registered. Check Fleet for a live connection before sending work."}
+			report.NextSteps = []string{"It has not joined yet, and it may already charge. Check it again before ordering another."}
 		}
 	}
 	return report

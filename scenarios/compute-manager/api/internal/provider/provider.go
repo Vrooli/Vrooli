@@ -8,8 +8,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"sync"
 	"time"
+
+	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/shared"
 )
 
 var (
@@ -52,20 +56,6 @@ type PriceCatalogue interface {
 	LookupPrice(context.Context, string, string, string, bool) (PriceFact, error)
 }
 
-// BillingStatement is an optional provider accounting observation. It is
-// deliberately separate from Provider so lifecycle consumers still depend on
-// exactly four operations.
-type BillingStatement struct {
-	Provider           string
-	ProviderInstanceID string
-	Minutes            int64
-	From, To           time.Time
-}
-
-type BillingStatementSource interface {
-	BillingStatements(context.Context, time.Time, time.Time) ([]BillingStatement, error)
-}
-
 type Spec struct {
 	Region           string
 	Size             string
@@ -83,6 +73,10 @@ type Spec struct {
 	// enter this type or any provider-neutral persisted spec.
 	AdoptedTarget *AdoptedTarget
 	Tags          map[string]string
+	// EndAt and SpendAtMost reach a provider that ends rentals by itself, in
+	// the create call, so even a rental whose reply was lost still ends.
+	EndAt       time.Time
+	SpendAtMost *sharedv1.Money
 }
 
 type AdoptedTarget struct {
@@ -92,7 +86,14 @@ type AdoptedTarget struct {
 }
 
 type Instance struct {
-	ID        string
+	ID string
+	// Name is what it is called at the provider.
+	Name string
+	// Hourly and Monthly are this server's own price when the provider states
+	// it with the server, so a size no longer sold still has one. A separately
+	// charged address is not in it.
+	Hourly, Monthly *sharedv1.Money
+
 	Region    string
 	Size      string
 	Image     string
@@ -101,6 +102,10 @@ type Instance struct {
 	SSHPort   int
 	CreatedAt time.Time
 	Tags      map[string]string
+
+	// Made is what the create answer names besides the server: the one moment
+	// nobody can have changed any of it. Only Create fills it in.
+	Made []Resource
 }
 
 // IntentRecoveryRequest carries only facts already persisted with a manager
@@ -190,6 +195,16 @@ func (r *Registry) Primary() (Provider, error) {
 	return p, nil
 }
 
+// Names lists the registered providers in a stable order.
+func (r *Registry) Names() []string {
+	if r == nil {
+		return nil
+	}
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return slices.Sorted(maps.Keys(r.providers))
+}
+
 func (r *Registry) Get(name string) (Provider, error) {
 	if r == nil {
 		return nil, fmt.Errorf("provider registry is unavailable")
@@ -203,101 +218,8 @@ func (r *Registry) Get(name string) (Provider, error) {
 	return p, nil
 }
 
-// Fake is deterministic provider infrastructure for tests. LoseCreateResponse
-// persists the created instance while returning ErrCreateResponseLost, which
-// exercises the intent/reconciliation path without cloud credentials.
-type Fake struct {
-	mu                 sync.Mutex
-	Instances          map[string]Instance
-	NextID             int
-	LoseCreateResponse bool
-	CreateCalls        int
-	DestroyCalls       int
-	Now                func() time.Time
-}
-
-func (*Fake) Name() string { return "fake" }
-func (*Fake) Facts() BillingFacts {
-	return BillingFacts{RoundingUnit: time.Hour, MinimumBillable: time.Hour, StoppedStillBills: true}
-}
-
-func (f *Fake) Create(_ context.Context, spec Spec) (Instance, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if f.Instances == nil {
-		f.Instances = make(map[string]Instance)
-	}
-	f.NextID++
-	now := time.Now
-	if f.Now != nil {
-		now = f.Now
-	}
-	instance := Instance{ID: "fake-" + formatID(f.NextID), Region: spec.Region, Size: spec.Size, Image: spec.Image, Address: "198.51.100." + formatID(f.NextID), CreatedAt: now().UTC(), Tags: cloneTags(spec.Tags)}
-	f.Instances[instance.ID] = instance
-	f.CreateCalls++
-	if f.LoseCreateResponse {
-		return Instance{}, ErrCreateResponseLost
-	}
-	return instance, nil
-}
-
-func cloneTags(tags map[string]string) map[string]string {
-	if len(tags) == 0 {
-		return nil
-	}
-	copyOf := make(map[string]string, len(tags))
-	for key, value := range tags {
-		copyOf[key] = value
-	}
-	return copyOf
-}
-
 // ErrInstanceNotFound is authoritative absence on an exact Describe only.
 var ErrInstanceNotFound = errors.New("provider instance not found")
-
-func (f *Fake) Describe(_ context.Context, id string) (Instance, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	instance, ok := f.Instances[id]
-	if !ok {
-		return Instance{}, ErrInstanceNotFound
-	}
-	return instance, nil
-}
-
-func (f *Fake) List(_ context.Context) ([]Instance, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	out := make([]Instance, 0, len(f.Instances))
-	for _, instance := range f.Instances {
-		out = append(out, instance)
-	}
-	return out, nil
-}
-
-func (f *Fake) Destroy(_ context.Context, id string) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if _, ok := f.Instances[id]; !ok {
-		return errors.New("provider instance not found")
-	}
-	delete(f.Instances, id)
-	f.DestroyCalls++
-	return nil
-}
-
-func formatID(n int) string {
-	const digits = "0123456789"
-	if n == 0 {
-		return "0"
-	}
-	out := make([]byte, 0, 10)
-	for n > 0 {
-		out = append([]byte{digits[n%10]}, out...)
-		n /= 10
-	}
-	return string(out)
-}
 
 // DestroyAndVerify issues one deletion. An acknowledgement alone cannot
 // close usage. A lost response can still be resolved by an exact read.
@@ -319,5 +241,3 @@ type AbsenceVerifier interface {
 	Provider
 	SupportsExactAbsence()
 }
-
-func (*Fake) SupportsExactAbsence() {}

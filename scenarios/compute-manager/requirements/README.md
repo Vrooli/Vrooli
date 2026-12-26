@@ -1,13 +1,11 @@
 # Requirements
 
-Requirement modules live here, one folder per group of operational
-targets. Every requirement links back to a PRD operational target via
-`prd_ref` and carries at least one validation entry pointing at its
-proof.
+One entry for each operational target in [PRD.md](../PRD.md), with the same number and text:
+`COMPUTEM-P0-004` is OT-P0-004. Each names the tests that prove it.
 
-- Statuses are earned, not asserted: auto-sync updates them from
-  `[REQ:ID]`-tagged test results on comprehensive suite runs.
-- Replace scaffolded manual validation stubs with test-typed entries
-  (a `ref` to the test file plus the `[REQ:ID]` tag) as behavior lands.
-- Validate with `business-health validate scenario <scenario>`; inspect
-  traceability with `business-health matrix show <scenario>`.
+- A validation with a `ref` is a real test. That test carries `// [REQ:COMPUTEM-P0-004]` on its first line.
+- "Build tag rehearsal" or "Build tag compute_qualification" in its notes means that a plain `go test` leaves it out. See [TESTING.md](../docs/internal/TESTING.md#the-full-rehearsal). `out_of_band` marks proof that the suite can't make itself.
+- "Missing" says what nothing shows yet, such as a real rental. It keeps the target open.
+- Statuses are earned: a comprehensive Test Genie run writes them here (auto-sync). Never set one by hand.
+
+Check with `vrooli scenario requirements validate compute-manager`.

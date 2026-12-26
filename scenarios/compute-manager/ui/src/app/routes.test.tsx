@@ -1,47 +1,37 @@
-/**
- * Routing smoke — for each canonical path the matching page selector is in the
- * document. Page-internal behaviour is exercised in per-page tests; this
- * file's job is to assert the router config. Add one case per route you add.
- */
-import { afterEach, describe, expect, it } from "vitest";
-import { cleanup, screen } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
 
-import { renderWithProviders } from "../test-utils";
 import { selectors } from "../consts/selectors";
-import { TestAppRouter } from "./routes";
+import { openApp } from "../test-utils";
 
-describe("AppRouter", () => {
-  afterEach(() => {
-    cleanup();
+const title = (name: string) => screen.findByRole("heading", { level: 1, name });
+
+describe("going around", () => {
+  it.each([
+    ["/", "Your computers"],
+    ["/computers/studio", "Studio PC"],
+    ["/get-more", "Get more"],
+    ["/costs", "Costs"],
+    ["/accounts", "Accounts"],
+    ["/an/old/address", "Your computers"],
+  ])("%s shows %s", async (path, name) => {
+    await openApp("home", { path });
+    expect(await title(name)).toBeInTheDocument();
   });
 
-  it("renders the dashboard at /", () => {
-    renderWithProviders(<TestAppRouter initialEntries={["/"]} />, { withoutRouter: true });
-    expect(screen.getByTestId(selectors.pages.dashboard)).toBeInTheDocument();
+  it("marks where the person is, and puts the focus on the new page’s name", async () => {
+    const { user } = await openApp();
+    await title("Your computers");
+    const pages = screen.getByTestId(selectors.layout.navigation);
+    await user.click(within(pages).getByRole("link", { name: "Costs" }));
+    await waitFor(() => { expect(screen.getByRole("heading", { level: 1, name: "Costs" })).toHaveFocus(); });
+    expect(within(pages).getByRole("link", { name: "Costs" })).toHaveAttribute("aria-current", "page");
+    expect(document.title).toBe("Costs · Compute Manager");
   });
 
-  it("renders the settings page at /settings", () => {
-    renderWithProviders(<TestAppRouter initialEntries={["/settings"]} />, { withoutRouter: true });
-    expect(screen.getByTestId(selectors.pages.settings)).toBeInTheDocument();
-  });
-
-  it("renders the capacity request page at /request", () => {
-    renderWithProviders(<TestAppRouter initialEntries={["/request"]} />, { withoutRouter: true });
-    expect(screen.getByTestId(selectors.pages.request)).toBeInTheDocument();
-    expect(screen.getByTestId(selectors.pages.requestForm)).toBeInTheDocument();
-  });
-
-  it("renders the adopted VPS form without a credential field", () => {
-    renderWithProviders(<TestAppRouter initialEntries={["/adopt"]} />, { withoutRouter: true });
-    expect(screen.getByTestId(selectors.adoption.form)).toBeInTheDocument();
-    expect(screen.queryByLabelText(/password|secret|credential/i)).not.toBeInTheDocument();
-  });
-
-  it("renders the findings and instance routes", () => {
-    renderWithProviders(<TestAppRouter initialEntries={["/findings"]} />, { withoutRouter: true });
-    expect(screen.getByTestId(selectors.pages.findings)).toBeInTheDocument();
-    cleanup();
-    renderWithProviders(<TestAppRouter initialEntries={["/instances/instance-1"]} />, { withoutRouter: true });
-    expect(screen.getByTestId(selectors.pages.instance)).toBeInTheDocument();
+  it("keeps Computers marked while one is open", async () => {
+    await openApp("own");
+    await title("Studio PC");
+    expect(within(screen.getByTestId(selectors.layout.navigation)).getByRole("link", { name: "Computers" })).toHaveAttribute("aria-current", "page");
   });
 });

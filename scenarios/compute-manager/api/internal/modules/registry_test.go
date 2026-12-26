@@ -70,7 +70,7 @@ func TestAllSchemas_FirstIsSystem(t *testing.T) {
 }
 
 // TestAllSchemas_AppliesIdempotently exercises the registry against a
-// real sqlite handle. Mirrors api/main.go's bootstrap: applies all
+// real sqlite handle. Mirrors the start of the app: applies all
 // schemas twice and asserts no error. Catches the failure mode where
 // a domain's schema accidentally drops `IF NOT EXISTS`.
 //

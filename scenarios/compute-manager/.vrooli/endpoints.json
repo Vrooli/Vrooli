@@ -1,5 +1,5 @@
 {
-  "$schema": "../../../../scripts/scenarios/schemas/endpoints.schema.json",
+  "$schema": "../../test-genie/schemas/endpoints.schema.json",
   "version": "1.0.0",
   "endpoints": [
     {
@@ -45,6 +45,110 @@
       }
     },
     {
+      "id": "accounts_list",
+      "path": "/vrooli.compute_manager.v1.accounts.AccountsService/ListAccounts",
+      "method": "POST",
+      "summary": "List providers, what is allowed there and the state of each key",
+      "description": "",
+      "category": "accounts"
+    },
+    {
+      "id": "accounts_connect",
+      "path": "/vrooli.compute_manager.v1.accounts.AccountsService/Connect",
+      "method": "POST",
+      "summary": "Allow looking or renting at a provider and say where its key is entered",
+      "description": "",
+      "category": "accounts"
+    },
+    {
+      "id": "accounts_check",
+      "path": "/vrooli.compute_manager.v1.accounts.AccountsService/CheckAccount",
+      "method": "POST",
+      "summary": "Test a provider key with read-only calls and list what is in the account",
+      "description": "",
+      "category": "accounts"
+    },
+    {
+      "id": "accounts_review_disconnect",
+      "path": "/vrooli.compute_manager.v1.accounts.AccountsService/ReviewDisconnect",
+      "method": "POST",
+      "summary": "Say what keeps charging out of sight after a disconnect",
+      "description": "",
+      "category": "accounts"
+    },
+    {
+      "id": "accounts_disconnect",
+      "path": "/vrooli.compute_manager.v1.accounts.AccountsService/Disconnect",
+      "method": "POST",
+      "summary": "Stop using a provider and keep its past costs",
+      "description": "",
+      "category": "accounts"
+    },
+    {
+      "id": "accounts_set_region",
+      "path": "/vrooli.compute_manager.v1.accounts.AccountsService/SetRegion",
+      "method": "POST",
+      "summary": "Choose where a provider rents by default",
+      "description": "",
+      "category": "accounts"
+    },
+    {
+      "id": "accounts_get_limit",
+      "path": "/vrooli.compute_manager.v1.accounts.AccountsService/GetLimit",
+      "method": "POST",
+      "summary": "Read the monthly limit and what is spent and promised",
+      "description": "",
+      "category": "accounts"
+    },
+    {
+      "id": "accounts_set_limit",
+      "path": "/vrooli.compute_manager.v1.accounts.AccountsService/SetLimit",
+      "method": "POST",
+      "summary": "Choose the monthly limit",
+      "description": "",
+      "category": "accounts"
+    },
+    {
+      "id": "accounts_list_agent_allowances",
+      "path": "/vrooli.compute_manager.v1.accounts.AccountsService/ListAgentAllowances",
+      "method": "POST",
+      "summary": "List what agents may spend in a week",
+      "description": "",
+      "category": "accounts"
+    },
+    {
+      "id": "accounts_set_agent_allowance",
+      "path": "/vrooli.compute_manager.v1.accounts.AccountsService/SetAgentAllowance",
+      "method": "POST",
+      "summary": "Choose what one agent may spend in a week",
+      "description": "",
+      "category": "accounts"
+    },
+    {
+      "id": "activity_list",
+      "path": "/vrooli.compute_manager.v1.activity.ActivityService/ListActivity",
+      "method": "POST",
+      "summary": "List what needs you and what happened",
+      "description": "",
+      "category": "activity"
+    },
+    {
+      "id": "activity_get_notices",
+      "path": "/vrooli.compute_manager.v1.activity.ActivityService/GetNotices",
+      "method": "POST",
+      "summary": "Read which notices are sent and where",
+      "description": "",
+      "category": "activity"
+    },
+    {
+      "id": "activity_set_notices",
+      "path": "/vrooli.compute_manager.v1.activity.ActivityService/SetNotices",
+      "method": "POST",
+      "summary": "Choose which notices are sent",
+      "description": "",
+      "category": "activity"
+    },
+    {
       "id": "capabilities_describe",
       "path": "/api/v1/capabilities/describe",
       "method": "GET",
@@ -79,32 +183,66 @@
       }
     },
     {
-      "id": "instance_preview",
-      "path": "/vrooli.compute_manager.v1.instance.InstanceService/PreviewInstance",
+      "id": "computers_list",
+      "path": "/vrooli.compute_manager.v1.computers.ComputersService/ListComputers",
       "method": "POST",
-      "summary": "Review provider account prices without reserving capacity",
+      "summary": "List every computer, owned, rented and found",
       "description": "",
-      "category": "instance",
-      "request": {
-        "type": "object",
-        "properties": {
-          "selection": "Provider, size, region, image, lifetime_seconds and idempotency_key"
-        }
-      },
-      "response": {
-        "type": "object",
-        "properties": {
-          "purchase_ready": "Whether a reviewed request can proceed to spend admission",
-          "review_digest": "Bound to the owner, price, cap and exact request when ready",
-          "total_minor_per_month": "Server plus IPv4 monthly reference in currency minor units"
-        }
-      }
+      "category": "computers"
+    },
+    {
+      "id": "computers_get",
+      "path": "/vrooli.compute_manager.v1.computers.ComputersService/GetComputer",
+      "method": "POST",
+      "summary": "Read one computer and the last hour of its readings",
+      "description": "",
+      "category": "computers"
+    },
+    {
+      "id": "computers_update",
+      "path": "/vrooli.compute_manager.v1.computers.ComputersService/UpdateComputer",
+      "method": "POST",
+      "summary": "Rename a computer or choose what may run and be suggested there",
+      "description": "",
+      "category": "computers"
+    },
+    {
+      "id": "computers_set_up",
+      "path": "/vrooli.compute_manager.v1.computers.ComputersService/SetUpComputer",
+      "method": "POST",
+      "summary": "Install what a computer needs for tasks or System Monitor",
+      "description": "",
+      "category": "computers"
+    },
+    {
+      "id": "computers_remove",
+      "path": "/vrooli.compute_manager.v1.computers.ComputersService/RemoveComputer",
+      "method": "POST",
+      "summary": "Forget a computer you own once nothing is on it",
+      "description": "",
+      "category": "computers"
+    },
+    {
+      "id": "costs_get_month",
+      "path": "/vrooli.compute_manager.v1.costs.CostsService/GetMonth",
+      "method": "POST",
+      "summary": "Read what a month cost by day and by computer, what it will come to and how to pay less",
+      "description": "",
+      "category": "costs"
+    },
+    {
+      "id": "costs_set_agents_wait",
+      "path": "/vrooli.compute_manager.v1.costs.CostsService/SetAgentsWait",
+      "method": "POST",
+      "summary": "Let agents' tasks wait for an owned computer before they rent",
+      "description": "",
+      "category": "costs"
     },
     {
       "id": "instance_request",
       "path": "/vrooli.compute_manager.v1.instance.InstanceService/RequestInstance",
       "method": "POST",
-      "summary": "Request compute capacity",
+      "summary": "Order a local virtual machine or a chosen bid. A person rents through RentalService",
       "description": "",
       "category": "instance"
     },
@@ -119,9 +257,9 @@
         "type": "object",
         "properties": {
           "idempotency_key": "string (required; stable across retry)",
-          "lifetime_seconds": "int64 (optional; defaults to 24 hours)",
-          "profile_id": "string (web-console/staging)",
-          "region": "string (nbg1 or fsn1)"
+          "lifetime_seconds": "int64 (optional; defaults to the profile's own)",
+          "profile_id": "string (an approved profile)",
+          "region": "string (a region the profile allows)"
         }
       },
       "response": {
@@ -180,14 +318,6 @@
       "category": "instance"
     },
     {
-      "id": "instance_fleet_rentals",
-      "path": "/vrooli.compute_manager.v1.instance.InstanceService/ListFleetRentals",
-      "method": "POST",
-      "summary": "List approved monthly terms for the verified owner’s current machine enrollments",
-      "description": "",
-      "category": "instance"
-    },
-    {
       "id": "instance_list",
       "path": "/vrooli.compute_manager.v1.instance.InstanceService/ListInstances",
       "method": "POST",
@@ -200,14 +330,6 @@
       "path": "/vrooli.compute_manager.v1.instance.InstanceService/GetInstance",
       "method": "POST",
       "summary": "Get a compute instance",
-      "description": "",
-      "category": "instance"
-    },
-    {
-      "id": "instance_extend",
-      "path": "/vrooli.compute_manager.v1.instance.InstanceService/ExtendInstance",
-      "method": "POST",
-      "summary": "Extend instance lifetime",
       "description": "",
       "category": "instance"
     },
@@ -231,7 +353,7 @@
       "id": "instance_request_renewal",
       "path": "/vrooli.compute_manager.v1.instance.InstanceService/RequestRenewal",
       "method": "POST",
-      "summary": "Record an idempotent lease renewal request and exact receipt; unsupported providers are durably refused without an effect",
+      "summary": "Ask for a later end for a deployment, once per key, within the approved cap and the monthly limit",
       "description": "",
       "category": "instance"
     },
@@ -260,72 +382,6 @@
       "category": "instance"
     },
     {
-      "id": "instance_adopt",
-      "path": "/vrooli.compute_manager.v1.instance.InstanceService/AdoptInstance",
-      "method": "POST",
-      "summary": "Prepare an operator-owned VPS adoption",
-      "description": "Stores a non-secret target record and an explicit declared monthly quote through shared spend admission. Region, offer identity and owner identity are server-derived from the verified human caller. This call never accepts the SSH credential and remains pending until the secure Onboarding and Bridge first-touch evidence is verified.",
-      "category": "instance",
-      "request": {
-        "type": "object",
-        "properties": {
-          "currency": "string (required; ISO 4217 alpha code)",
-          "display_name": "string (optional)",
-          "host": "string (required; hostname or IP)",
-          "idempotency_key": "string (required; stable across retry)",
-          "monthly_cost_minor": "int64 (required; explicitly operator-declared monthly total in minor units)",
-          "tax_basis": "string (required; pre-tax or tax-inclusive)",
-          "user": "string (required; SSH user)"
-        }
-      },
-      "response": {
-        "type": "object",
-        "properties": {
-          "instance": "Instance; adoption_state remains awaiting_secret until verified",
-          "spend_receipt": "Persisted line items, source, freshness and cap decision"
-        }
-      }
-    },
-    {
-      "id": "instance_adoption_first_touch",
-      "path": "/vrooli.compute_manager.v1.instance.InstanceService/SubmitAdoptionCredential",
-      "method": "POST",
-      "summary": "Submit a one-time adopted-VPS credential through Onboarding",
-      "description": "Restricted to the dedicated Compute Manager adopted-VPS first-touch service principal. Forwards the request-scoped SSH password to Bridge and returns only persisted lifecycle and read-back evidence. The credential is never persisted or included in a response.",
-      "category": "instance",
-      "request": {
-        "type": "object",
-        "properties": {
-          "idempotency_key": "string (required; independent random key, not derived from the credential)",
-          "instance_id": "string (required)",
-          "ssh_password": "bytes (write-only, transient)"
-        }
-      },
-      "response": {
-        "type": "object",
-        "properties": {
-          "evidence_verified": "boolean; true only after exact Bridge success read-back",
-          "instance": "Persisted adoption record and Bridge evidence status"
-        }
-      }
-    },
-    {
-      "id": "intent_list",
-      "path": "/vrooli.compute_manager.v1.intent.IntentService/ListIntents",
-      "method": "POST",
-      "summary": "List provisioning intents",
-      "description": "",
-      "category": "intent"
-    },
-    {
-      "id": "intent_get",
-      "path": "/vrooli.compute_manager.v1.intent.IntentService/GetIntent",
-      "method": "POST",
-      "summary": "Get a provisioning intent",
-      "description": "",
-      "category": "intent"
-    },
-    {
       "id": "meter_usage",
       "path": "/vrooli.compute_manager.v1.meter.MeterService/Usage",
       "method": "POST",
@@ -350,68 +406,115 @@
       "category": "meter"
     },
     {
-      "id": "reconcile_run",
-      "path": "/vrooli.compute_manager.v1.reconcile.ReconcileService/RunReconciliation",
+      "id": "rental_list_offers",
+      "path": "/vrooli.compute_manager.v1.rental.RentalService/ListOffers",
       "method": "POST",
-      "summary": "Run reconciliation",
+      "summary": "List what can be rented now, best first",
       "description": "",
-      "category": "reconcile"
+      "category": "rental"
     },
     {
-      "id": "reconcile_list",
-      "path": "/vrooli.compute_manager.v1.reconcile.ReconcileService/ListFindings",
+      "id": "rental_review_change",
+      "path": "/vrooli.compute_manager.v1.rental.RentalService/ReviewChange",
       "method": "POST",
-      "summary": "List reconciliation findings",
+      "summary": "Say what renting, a new end time, parking or ending costs and does. Nothing happens",
       "description": "",
-      "category": "reconcile"
+      "category": "rental"
     },
     {
-      "id": "reconcile_get",
-      "path": "/vrooli.compute_manager.v1.reconcile.ReconcileService/GetFinding",
+      "id": "rental_apply_change",
+      "path": "/vrooli.compute_manager.v1.rental.RentalService/ApplyChange",
       "method": "POST",
-      "summary": "Get a reconciliation finding",
-      "description": "",
-      "category": "reconcile"
+      "summary": "Do exactly what was reviewed",
+      "description": "An agent above its allowance gets an operation that waits for a person's answer.",
+      "category": "rental",
+      "request": {
+        "type": "object",
+        "properties": {
+          "digest": "string (required; from the review)",
+          "idempotency_key": "string (required; the same for every retry of one press)"
+        }
+      }
     },
     {
-      "id": "reconcile_quarantine",
-      "path": "/vrooli.compute_manager.v1.reconcile.ReconcileService/QuarantineFinding",
+      "id": "rental_get_operation",
+      "path": "/vrooli.compute_manager.v1.rental.RentalService/GetOperation",
       "method": "POST",
-      "summary": "Quarantine a reconciliation finding",
+      "summary": "Read how far a change got, by its id or the key it was sent with",
       "description": "",
-      "category": "reconcile"
+      "category": "rental"
     },
     {
-      "id": "setup_list_providers",
-      "path": "/vrooli.compute_manager.v1.setup.SetupService/ListProviders",
+      "id": "rental_list_operations",
+      "path": "/vrooli.compute_manager.v1.rental.RentalService/ListOperations",
       "method": "POST",
-      "summary": "List provider setup catalogue",
+      "summary": "List changes, newest first",
       "description": "",
-      "category": "setup"
+      "category": "rental"
     },
     {
-      "id": "setup_begin_step",
-      "path": "/vrooli.compute_manager.v1.setup.SetupService/BeginSetupStep",
+      "id": "rental_cancel_operation",
+      "path": "/vrooli.compute_manager.v1.rental.RentalService/CancelOperation",
       "method": "POST",
-      "summary": "Ask the operator to confirm a provider setup step",
+      "summary": "Take back a held start or an unanswered request at no cost",
       "description": "",
-      "category": "setup"
+      "category": "rental"
     },
     {
-      "id": "setup_readiness",
-      "path": "/vrooli.compute_manager.v1.setup.SetupService/GetReadiness",
+      "id": "rental_answer_request",
+      "path": "/vrooli.compute_manager.v1.rental.RentalService/AnswerRequest",
       "method": "POST",
-      "summary": "Read provider setup readiness and evidence",
+      "summary": "Approve or refuse what an agent asked to rent",
       "description": "",
-      "category": "setup"
+      "category": "rental"
     },
     {
-      "id": "setup_verify",
-      "path": "/vrooli.compute_manager.v1.setup.SetupService/VerifyProvider",
+      "id": "rental_list_ended",
+      "path": "/vrooli.compute_manager.v1.rental.RentalService/ListEnded",
       "method": "POST",
-      "summary": "Run read-only provider verification probes",
+      "summary": "List receipts of ended rentals, newest first",
       "description": "",
-      "category": "setup"
+      "category": "rental"
+    },
+    {
+      "id": "rental_get_receipt",
+      "path": "/vrooli.compute_manager.v1.rental.RentalService/GetReceipt",
+      "method": "POST",
+      "summary": "Read what one rental cost and who confirmed that each part is gone",
+      "description": "",
+      "category": "rental"
+    },
+    {
+      "id": "rental_get_spend_costs",
+      "path": "/vrooli.compute_manager.v1.rental.RentalService/GetSpendCosts",
+      "method": "POST",
+      "summary": "Say what agents' paid changes really cost, for Treasury",
+      "description": "",
+      "category": "rental"
+    },
+    {
+      "id": "watch_get",
+      "path": "/vrooli.compute_manager.v1.watch.WatchService/GetWatcher",
+      "method": "POST",
+      "summary": "Say what ends rentals on time while this computer is off",
+      "description": "",
+      "category": "watch"
+    },
+    {
+      "id": "watch_candidates",
+      "path": "/vrooli.compute_manager.v1.watch.WatchService/ListCandidates",
+      "method": "POST",
+      "summary": "List the computers that could keep watch, and why others can't",
+      "description": "",
+      "category": "watch"
+    },
+    {
+      "id": "watch_choose",
+      "path": "/vrooli.compute_manager.v1.watch.WatchService/ChooseWatcher",
+      "method": "POST",
+      "summary": "Choose the computer that keeps watch, or none",
+      "description": "",
+      "category": "watch"
     }
   ]
 }

@@ -2,46 +2,42 @@ package capabilities
 
 import (
 	"testing"
+
+	capabilityregistry "github.com/vrooli/vrooli/packages/capability-registry-go"
 )
 
-// TestKnownDefinitionsAreComplete guards the declared capability surface: an
-// entry missing an id, a dependency slug, or an operator action is not
-// actionable by the console or by an agent, and the omission is silent.
-func TestKnownDefinitionsAreComplete(t *testing.T) {
-	if len(Known) == 0 {
-		t.Fatal("Known is empty; the capability surface declares nothing")
+// Renting and ending work without every other app but Bridge, so the lifecycle
+// must neither start nor wait for them. Each says what is lost without it.
+func TestOnlyBridgeIsNeededToStart(t *testing.T) {
+	registry := NewRegistry()
+	if registry == nil {
+		t.Fatal("the manifest was not read")
 	}
-	seen := map[string]bool{}
-	for _, def := range Known {
-		if def.ID == "" {
-			t.Error("capability definition has no ID")
-			continue
+	if err := registry.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	apps := map[string]capabilityregistry.Def{}
+	for _, def := range registry.Definitions() {
+		apps[def.DependencySlug] = def
+		if needed := def.DependencySlug == "vrooli-bridge"; def.Required != needed || !needed && def.StartupPolicy != "ignore" {
+			t.Errorf("%s: required %t, at start %q", def.DependencySlug, def.Required, def.StartupPolicy)
 		}
-		if seen[def.ID] {
-			t.Errorf("capability %q is declared more than once", def.ID)
+		if def.Description == "" {
+			t.Errorf("%s does not say what it is for", def.DependencySlug)
 		}
-		seen[def.ID] = true
-		if def.Name == "" || def.Description == "" {
-			t.Errorf("capability %q must carry a name and a description", def.ID)
-		}
-		if def.DependencySlug == "" {
-			t.Errorf("capability %q must name the dependency it needs", def.ID)
-		}
-		if def.OperatorCommand == "" || def.ActionLabel == "" {
-			t.Errorf("capability %q must offer an operator action; an unavailable capability with no remedy is a dead end", def.ID)
+	}
+	for _, used := range []string{"vrooli-bridge", "system-monitor", "landing-page-business-suite", "treasury", "scenario-authenticator", "vrooli-onboarding", "data-backup-manager", "notification-hub", "money-ledger"} {
+		if _, ok := apps[used]; !ok {
+			t.Errorf("%s is used and not declared", used)
 		}
 	}
 }
 
-// TestNewRegistryCoversEveryDeclaredCapability pins the pairing between a
-// declared capability and its checker. A declaration without a checker reports
-// nothing, which reads as healthy rather than as unknown.
-func TestNewRegistryCoversEveryDeclaredCapability(t *testing.T) {
-	registry := NewRegistry()
-	if registry == nil {
-		t.Fatal("NewRegistry returned nil")
-	}
-	if err := registry.Validate(); err != nil {
-		t.Fatalf("NewRegistry checker wiring is invalid: %v", err)
+// The start of the whole app must not depend on this list.
+func TestAMissingManifestIsNoReasonToStop(t *testing.T) {
+	t.Setenv("VROOLI_RUNTIME_RELEASE_ID", "one")
+	t.Setenv("SCENARIO_PATH", t.TempDir())
+	if NewRegistry() != nil {
+		t.Error("a list came from nowhere")
 	}
 }

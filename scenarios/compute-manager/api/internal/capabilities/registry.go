@@ -1,96 +1,28 @@
-// Package capabilities declares the scenario dependencies exposed by this
-// scenario's machine-readable capability surface.
-//
-// Every entry below mirrors a dependency declared in
-// `.vrooli/service.json` under `dependencies.scenarios`. Keep the two in
-// step: a capability the manifest does not declare is a capability the
-// lifecycle will never start, and a manifest dependency with no entry here
-// is invisible to the console and to an agent reading
-// `/api/v1/capabilities/describe`.
+// Package capabilities says which other apps this one uses, whether each runs
+// and what is lost without it. `.vrooli/service.json` is the only list.
 package capabilities
 
 import (
-	"time"
+	"log/slog"
 
+	"github.com/vrooli/api-core/discovery"
 	capabilityregistry "github.com/vrooli/vrooli/packages/capability-registry-go"
+	"github.com/vrooli/vrooli/packages/capability-registry-go/defaults"
 )
 
-type (
-	Def      = capabilityregistry.Def
-	Registry = capabilityregistry.Registry
-	Status   = capabilityregistry.Status
-)
+type Registry = capabilityregistry.Registry
 
-const (
-	DependencyScenario      = capabilityregistry.DependencyScenario
-	StatusAvailable         = capabilityregistry.StatusAvailable
-	StatusUnavailable       = capabilityregistry.StatusUnavailable
-	ActionKindScenarioStart = capabilityregistry.ActionKindScenarioStart
-)
-
-// Known mirrors `dependencies.scenarios` in `.vrooli/service.json`. The
-// Criticality and Required fields carry the manifest's `required` value, and
-// StartupPolicy carries its `startup_policy`, so a reader of the describe
-// endpoint sees the same contract the lifecycle reads.
-var Known = []Def{
-	{
-		ID: "landing-page-business-suite", Name: "Business Suite",
-		Description:    "Holds the credit reservation and settlement surface. A reservation is obtained before any provider is called and settled when the instance is destroyed.",
-		DependencyKind: capabilityregistry.DependencyScenario, DependencySlug: "landing-page-business-suite",
-		ActionKind: ActionKindScenarioStart, ActionLabel: "Start Business Suite",
-		OperatorCommand: "vrooli scenario start landing-page-business-suite --json",
-		Criticality:     capabilityregistry.CriticalityRequired,
-		Enabled:         true,
-		Required:        true,
-		StartupPolicy:   "must_start",
-		Platform:        capabilityregistry.PlatformVerdict{Support: capabilityregistry.PlatformSupported},
-	},
-	{
-		ID: "vrooli-bridge", Name: "Vrooli Bridge",
-		Description:    "Holds node identity, pairing and first touch. Enrollment queues and retries while it is unavailable; the instance is still created, metered and expiring.",
-		DependencyKind: capabilityregistry.DependencyScenario, DependencySlug: "vrooli-bridge",
-		ActionKind: ActionKindScenarioStart, ActionLabel: "Start Vrooli Bridge",
-		OperatorCommand: "vrooli scenario start vrooli-bridge --json",
-		Criticality:     capabilityregistry.CriticalityRequired,
-		Enabled:         true,
-		Required:        true,
-		StartupPolicy:   "try_start",
-		Platform:        capabilityregistry.PlatformVerdict{Support: capabilityregistry.PlatformDegraded, Reason: "enrollment degrades to queued and retried while bridge is unavailable"},
-	},
-	{
-		ID: "treasury", Name: "Treasury",
-		Description:    "Bounds what an agent may spend on the agent-initiated capacity path. Not consulted for operator-initiated or customer-initiated requests.",
-		DependencyKind: capabilityregistry.DependencyScenario, DependencySlug: "treasury",
-		ActionKind: ActionKindScenarioStart, ActionLabel: "Start Treasury",
-		OperatorCommand: "vrooli scenario start treasury --json",
-		Criticality:     capabilityregistry.CriticalityOptional,
-		Enabled:         true,
-		StartupPolicy:   "ignore",
-		Platform:        capabilityregistry.PlatformVerdict{Support: capabilityregistry.PlatformDegraded, Reason: "agent-initiated provisioning refuses while the mandate cannot be checked; operator-initiated provisioning continues"},
-	},
-	{
-		ID: "offer-desk", Name: "Offer Desk",
-		Description:    "Holds the sellable definition of provisioned capacity. Read at publishing time only; no runtime path depends on it.",
-		DependencyKind: capabilityregistry.DependencyScenario, DependencySlug: "offer-desk",
-		ActionKind: ActionKindScenarioStart, ActionLabel: "Start Offer Desk",
-		OperatorCommand: "vrooli scenario start offer-desk --json",
-		Criticality:     capabilityregistry.CriticalityOptional,
-		Enabled:         true,
-		StartupPolicy:   "ignore",
-		Platform:        capabilityregistry.PlatformVerdict{Support: capabilityregistry.PlatformSupported},
-	},
-}
-
-// NewRegistry pairs every declared scenario capability with a checker. A
-// declaration with no checker reports nothing, which reads as healthy rather
-// than as unknown, so the map is derived from Known instead of hand-listed.
+// NewRegistry reads the manifest. Without one there is no list, and the address
+// that shows it says so. Rentals still have to end, so that never stops the
+// start.
 func NewRegistry() *Registry {
-	checkers := make(map[string]capabilityregistry.Checker, len(Known))
-	for _, def := range Known {
-		if def.DependencyKind != capabilityregistry.DependencyScenario || def.DependencySlug == "" {
-			continue
+	path, err := capabilityregistry.FindServiceManifest()
+	if err == nil {
+		var registry *Registry
+		if registry, err = defaults.NewManifestRegistry(path, discovery.ResolveScenarioURLDefaultNoCLI, nil); err == nil {
+			return registry
 		}
-		checkers[def.ID] = capabilityregistry.ScenarioStatusChecker{Scenario: def.DependencySlug}
 	}
-	return capabilityregistry.New(Known, checkers, 5*time.Second)
+	slog.Warn("the list of apps this one uses cannot be shown", "error", err)
+	return nil
 }

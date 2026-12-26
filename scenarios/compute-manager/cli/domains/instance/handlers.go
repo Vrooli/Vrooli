@@ -1,6 +1,8 @@
 package instance
 
 import (
+	"compute-manager/cli/domains/proof"
+
 	"strings"
 	"time"
 
@@ -14,7 +16,7 @@ type handlers struct {
 }
 
 func newHandlers(core *cliapp.ScenarioApp) *handlers {
-	httpClient, baseURL := cliapp.NewConnectHTTPClient(core)
+	httpClient, baseURL := proof.NewConnectHTTPClient(core)
 	return &handlers{client: instanceconnect.NewInstanceServiceClient(httpClient, baseURL)}
 }
 
@@ -30,12 +32,6 @@ func describeInstance(item *instancev1.Instance, now time.Time) string {
 	}
 	identity := strings.Join(strings.Fields(strings.Join(parts, " ")), " ")
 	summary := identity + " · " + state
-	if item.GetProvider() == "operator-owned" || item.GetProvider() == "adopted-vps" {
-		if item.GetState() == instancev1.InstanceState_INSTANCE_STATE_DESTROYED {
-			return identity + " · disconnected · external host remains with its provider"
-		}
-		return summary + " · external host"
-	}
 	switch item.GetState() {
 	case instancev1.InstanceState_INSTANCE_STATE_DESTROYED:
 		if t := item.GetDestroyedAt(); t.IsValid() && !t.AsTime().IsZero() {

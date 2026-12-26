@@ -5,8 +5,8 @@ import (
 	"crypto/rand"
 	"strings"
 	"testing"
-	"time"
 
+	"github.com/vrooli/platform-go/nodestate"
 	"golang.org/x/crypto/ssh"
 )
 
@@ -23,26 +23,29 @@ func fixturePublicKey(t *testing.T) (string, string) {
 	return strings.TrimSpace(string(ssh.MarshalAuthorizedKey(key))), ssh.FingerprintSHA256(key)
 }
 
-func TestRenderFirstBootCarriesPublicKeyAndExpiryOnly(t *testing.T) { // [REQ:COMPUTEM-P0-005] [REQ:COMPUTEM-P0-004]
+func TestFirstBootLetsInOnlyBridge(t *testing.T) {
 	key, fingerprint := fixturePublicKey(t)
-	deadline := time.Date(2026, 9, 3, 22, 0, 0, 0, time.UTC)
-	config, err := RenderFirstBoot(key+" personal-device-label", fingerprint, deadline)
+	script, err := FirstBoot(key+" personal-device-label", fingerprint)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(config, key) || !strings.Contains(config, "2026-09-03 22:00:00 UTC") || !strings.Contains(config, "ExecStart=/sbin/shutdown -h now") || strings.Contains(config, "personal-device-label") {
-		t.Fatal("invalid first boot configuration")
+	if !strings.Contains(script, "key='"+key+"'\n") || strings.Contains(script, "personal-device-label") {
+		t.Fatalf("script %q", script)
 	}
-	for _, tc := range []struct {
-		key, fp  string
-		deadline time.Time
-	}{
-		{key, "", deadline}, {key, "SHA256:different", deadline}, {key, fingerprint, time.Time{}},
-		{"ssh-ed25519 AAAATEST", fingerprint, deadline}, {"command=\"true\" " + key, fingerprint, deadline},
-		{key + "\n" + key, fingerprint, deadline},
+	agent := nodestate.DefaultStateDir("linux", "/root", func(string) string { return "" }) + "/files"
+	if !strings.Contains(script, "ln -s '"+agent+"' '/root/Files'\n") {
+		t.Fatalf("a person does not find the folder that is copied: %s", script)
+	}
+	for name, tc := range map[string]struct{ key, fingerprint string }{
+		"no fingerprint":      {key, ""},
+		"another fingerprint": {key, "SHA256:different"},
+		"not a key":           {"ssh-ed25519 AAAATEST", fingerprint},
+		"a key with options":  {`command="true" ` + key, fingerprint},
+		"two keys":            {key + "\n" + key, fingerprint},
+		"a quote":             {key + "'; reboot; '", fingerprint + "x"},
 	} {
-		if script, err := RenderFirstBoot(tc.key, tc.fp, tc.deadline); err == nil || script != "" {
-			t.Error("invalid authorization returned a script")
+		if script, err := FirstBoot(tc.key, tc.fingerprint); err == nil || script != "" {
+			t.Errorf("%s returned a script", name)
 		}
 	}
 }

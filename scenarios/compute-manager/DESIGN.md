@@ -1,253 +1,90 @@
----
-id: vrooli-default
-version: 0.2.0
-name: Vrooli Operational Console
-description: Dense, responsive, customizable operational UI for generated Vrooli scenarios.
-components:
-  button-primary:
-    tokenSource: design-tokens.css
-  button-primary-loading:
-    tokenSource: design-tokens.css
-  button-disabled:
-    tokenSource: design-tokens.css
-  input-error:
-    tokenSource: design-tokens.css
-  alert-error:
-    tokenSource: design-tokens.css
-  toast-success:
-    tokenSource: design-tokens.css
-  empty-state:
-    tokenSource: design-tokens.css
-  skeleton:
-    tokenSource: design-tokens.css
-  inline-progress:
-    tokenSource: design-tokens.css
-  retry-action:
-    tokenSource: design-tokens.css
-constraints:
-  letterSpacing: "0"
-  cardRadiusMaximum: "0.5rem"
-  defaultMode: "light"
-  supportedModes: ["light", "dark", "system"]
-  responsiveBaseline: "mobile-first"
-  dominantPalette: "neutral-operational-with-blue-cyan-and-semantic-status"
----
+# Compute Manager
 
-# Vrooli Operational Console Design
-
-`DESIGN.md` is the source of truth for scenario UI decisions. Stack-specific adapters may translate these tokens into CSS, Tailwind, egui, native mobile themes, or future targets, but adapters must not redefine the design language.
-
-## Why This Design Language Fits Compute Manager
-
-Compute Manager keeps `vrooli-default` unchanged. The token contract, the
-colour roles, the typography scale and the accessibility floors below are
-all binding here, and nothing in this scenario earns a separate visual
-identity: this is operator infrastructure, not a marketed surface, and a
-shared kit means the operator carries one set of habits across the whole
-fleet. The reasoning behind the choice is recorded in
-[`docs/concepts/EXPERIENCE.md`](docs/concepts/EXPERIENCE.md); this note
-records what the choice obliges the UI to do.
-
-The users are operators and agents buying capacity, and the primary
-surface is an inventory list they open and stay on. That is exactly the
-dense, tabular, repeated-work shape this design is built for, so the
-layout guidance below applies without adaptation: full-width application
-surfaces, a table rather than a grid of cards, compact page titles, and a
-single dominant action.
-
-Three obligations from
-[`PRD.md`](PRD.md) section "UX and Branding" bind harder here than the
-generic guidance below, because this scenario renders money and time:
-
-1. **Tabular numerals wherever cost or elapsed time is rendered.** Use
-   the monospace stack, or a proportional face with `font-variant-numeric:
-   tabular-nums`, for every currency amount, elapsed duration and
-   remaining lifetime, in tables and in cards alike. The Typography
-   section below already reserves monospace for tabular metrics; this
-   scenario reads that as a requirement rather than a preference. The
-   point is that a column of figures compares by eye, without anyone
-   reading a single number. Digits that change width turn a scan into a
-   calculation, and the whole reason cost sits beside inventory is that
-   nobody should have to calculate.
-
-2. **Expiring-soon and over-budget must be distinguishable without
-   colour, and from each other.** The Color section below already forbids
-   colour as the only status carrier. This scenario has a sharper version
-   of that problem: its two most urgent states are conventionally red, so
-   red alone makes them indistinguishable even for a viewer who sees
-   colour perfectly. Give each one a distinct non-colour carrier. Expiry
-   is a countdown, so it reads as a duration with a shape that shortens.
-   Budget is a threshold, so it reads as a labelled boundary that has
-   been crossed. Never let the two share a carrier, and never let hue be
-   the only difference between them.
-
-3. **Live regions announce a provisioning result.** A row that silently
-   changes is a change nobody was told about. Provisioning, extension and
-   destruction each finish asynchronously and each spend or stop spending
-   money, so every one of them announces its outcome through the
-   accessibility tree with the amount and the unit named, rather than
-   swapping a row underneath the reader. This is the UX-State Contract
-   below applied to the one surface where a missed state costs money:
-   `pending` while the provider is called, then `success` or
-   `request-error` announced, never an unannounced replacement.
-
-One more consequence of the product, rather than of the kit. The
-Components section below lists destructive actions as separated,
-confirmed and visually distinct. Here destruction is the only stop, so
-the destructive control is not an edge case tucked away from the main
-flow; it is a routine action that still has to be typed to confirm.
-Design it as a normal part of the instance surface that happens to
-demand a deliberate keystroke, not as a hidden danger zone.
-
-## How To Read This Document
-
-This file mixes two kinds of guidance, and the distinction matters.
-
-- **Binding contract** (must follow): the tokens, color roles, typography scale, spacing, radius, motion rules, status-color semantics, responsive transformations, accessibility floors, and the overall "calm/dense/operational" feel target. These define the design language and must be respected.
-- **Illustrative examples** (shape, not checklist): any concrete list of components, layouts, page surfaces, settings controls, or copy. These exist to communicate *shape and feel*, not to enumerate the features your scenario must (or must not) ship. If a section lists "preferred primitives" or sketches an example settings page, treat that as a representative sample — your scenario should implement every feature its users actually need, even if it is not listed here.
-
-Concrete rule of thumb: this design tells you *how* a control should look, behave, and feel — not *which* controls your scenario must include. Match the design's visual and behavioral floor; do not constrain your scenario's feature set to whatever examples appear below.
+Use [the experience contract](experience/index.json) for pages and testable behaviour. The pictures this look was agreed from are kept with the [redesign](../../.vrooli/work/compute-manager-redesign/screens/).
 
 ## Intent
 
-Vrooli Operational Console is the default design language for scenario applications. It is built for operators, agents, reviewers, maintainers, and builders who need to understand system state quickly and act repeatedly without friction.
+A person should see which computers they have, what each one costs and when it ends, and be able to rent, keep, park or end one knowing the price before and the proof after. Compute Manager is about computers. System Monitor is about the work on them. Both draw a computer, a task and a price with [the same pieces](../../packages/compute-ui/README.md).
 
-The interface should feel calm, technical, dense, legible, and durable. It should borrow the strongest patterns from Swarm Manager and Git Control Tower: dark operational chrome, precise status color, compact information surfaces, resizable desktop panels, mobile-first navigation adaptations, and strong support for long-running workflows. It should not feel like a marketing site, decorative dashboard, consumer social app, or generic purple-gradient AI product.
+## Pages
+
+| Page | Question | First thing to do |
+| --- | --- | --- |
+| Your computers at `/` | What do I have, and does anything need me? | Open a computer, or answer what needs you. |
+| A computer at `/computers/:id` | How is it doing, and what does it cost? | Plan a task on it, or change when it ends. |
+| Get more at `/get-more` | Where can this run? | Choose what to run and for how long. |
+| Costs at `/costs` | Where does the money go? | Read a day, or take a saving. |
+| Accounts at `/accounts` | Who may spend, and who keeps watch? | Connect a provider or set the limit. |
+
+Activity opens from the header over any page. An address that leads nowhere shows Your computers. What a person picked on Get more is in the address, so a link or a reload gives the same page.
+
+## Rules
+
+- Start from what someone runs. Fill in what it needs and say where the figure comes from: measured, from the model's size, typed, or only a guess.
+- A computer the person has is tried first. A paid place is never picked while a free one works.
+- Every cost is shown before it happens: one price for the whole job, its end, and the most it can cost, beside the button that agrees to it.
+- There is no way to turn a rental off. **End** means gone, confirmed by the provider. **Park** means cheap to keep. Never write stop, pause or suspend about a computer.
+- An end names every task on the computer and where it goes. Files are copied first.
+- Say when something isn't known. Never show an old reading as new, and never write zero for unknown.
+- A figure is "our count" until the provider agrees.
+- Offer Undo only where the server can really take it back.
+- One word for one thing: provider, end, park, limit, watcher.
+- Nothing is shown switched off for later.
+- Say less. If a sentence only repeats what the screen shows, leave it out.
+
+## Look
+
+Plain and calm, in the family of Device Control: warm paper, white cards, and a deep green for what a person should press. Red is only for what costs money by mistake or can't be undone. State is always written as well as coloured.
+
+Colours are the `--vc-*` values. The light ones are [the shared defaults](../../packages/compute-ui/src/styles.css); the dark ones are in [look.css](ui/src/look.css). System Monitor gives the same names its own values.
+
+| Role | Name | Light | Dark |
+| --- | --- | --- | --- |
+| Page | `--vc-bg` | `#f6f6f2` | `#0c1513` |
+| Card | `--vc-card` | `#fff` | `#14201d` |
+| Line | `--vc-line` | `#dfe5e0` | `#273833` |
+| Text | `--vc-ink` | `#192c29` | `#e7f1ed` |
+| Quiet text | `--vc-soft` | `#576a64` | `#a5b8b1` |
+| What to press, and text on it | `--vc-accent`, `--vc-on` | `#116254`, `#fff` | `#5ccbab`, `#06231b` |
+| Chosen | `--vc-tint`, `--vc-tintink` | `#e6f0ea`, `#116254` | `#1b322c`, `#8fe0c6` |
+| Empty part of a bar | `--vc-track` | `#dce2dd` | `#2a3c37` |
+| Costs money, or is lost for good | `--vc-hot`, `--vc-hotbg` | `#a53629`, `#fff2ee` | `#ff9b88`, `#33201c` |
+| Used, and paid for but unused | `--vc-used`, `--vc-idle` | `#1c8a72`, `#d07f28` | `#4fbe9e`, `#e2974a` |
+| Focus ring | `--vc-focus` | `#07836c` | `#8fe0c6` |
+
+Dark is its own green, never the light one turned over. Light, dark or the computer's own choice is one button in the header.
+
+The type is Plus Jakarta Sans for Latin letters, kept in the app, and the system's own for other scripts. A stand-in of the same width holds its place, so nothing moves when it arrives. Figures that are compared line up.
+
+A computer is drawn as the hardware it is: a tower, a laptop, a mini or a server. The ground behind it says whether it is owned, rented until a time, or kept. Dim the picture when the computer isn't answering.
+
+[design-tokens.css](ui/src/design-tokens.css) is generated and only serves pieces taken from the component library. Change this app's look in `look.css`.
 
 ## Layout
 
-Use full-width application surfaces. Prefer navigation, toolbars, tables, forms, split panes, file/code viewers, graph canvases, command bars, and compact panels over oversized hero sections or decorative cards.
-
-Desktop layouts should maximize screen space. Sidebars and inspector panels sit beside the main content and reduce the main content width when opened. Resizable sidebars and split panes are preferred for work surfaces where users compare lists, details, diffs, logs, previews, or execution output. Preserve enough adjacent content width that opening a panel never makes the workspace unusable.
-
-Mobile layouts are not shrunken desktop layouts. Sidebars become full-width drawers or route-level panels. Main route navigation may become bottom navigation when it replaces desktop sidebar or header navigation. Complex dialogs become full-screen panels or bottom sheets, especially when they contain forms, review steps, filters, file actions, or multi-step decisions. Mobile primary actions should live near the bottom edge, respect safe-area insets, and support optional left-handed or right-handed placement when the action is frequent.
-
-Use cards only for repeated records, focused tools, modals, and intentionally framed objects. Do not wrap whole page sections in floating cards. Keep page-level structure unframed unless the content is a true object or tool.
-
-## Color
-
-Default presentation is light mode with a neutral work surface and optional dark shell chrome. Dark mode is first-class and should preserve the deep slate operational feel of existing Vrooli tools. System mode should follow the platform preference.
-
-Use neutral slate surfaces as the dominant base. Use blue for primary commands and selected navigation, cyan for technical emphasis, green for success or completed work, amber for warnings or pending attention, and red for destructive, failed, or blocked states. Do not rely on color alone for status; pair it with labels, icons, position, or shape.
-
-Avoid one-note palettes dominated by a single hue family. Avoid decorative gradient blobs, bokeh, and atmospheric backgrounds. Gradients may be used sparingly for product-specific hero metrics or specialized visualizations, but not as the default application background.
-
-## Typography
-
-Use Inter or the platform sans stack for application UI. Use a monospace stack for code, diffs, hashes, paths, identifiers, logs, tabular metrics, and command output.
-
-Base body text is 16px for mobile input safety and accessibility. Dense desktop panels may use 14px body text when the interaction benefits from scanning, but controls must remain legible and targets must remain usable. Support user font-size scaling. Letter spacing is zero by default except for rare compact labels where local implementation has a clear reason.
-
-Reserve hero-scale type for true landing or product-identity screens. Scenario applications should usually use compact page titles, section headers, labels, and status text sized to their container.
-
-## Components
-
-Controls should be predictable, stable, and optimized for repeated work. Use icon buttons for familiar tool actions, segmented controls for modes, toggles or checkboxes for binary settings, sliders or inputs for numeric values, menus for option sets, tabs for sibling views, and command bars for high-frequency workflow actions.
-
-Example primitives (illustrative, not a feature checklist — include whatever your scenario actually needs, styled to match these patterns):
-
-- **Shells:** desktop sidebars, collapsible panes, resizable inspectors, bottom mobile navigation, route-level mobile panels.
-- **Dialogs:** compact modal on desktop; bottom sheet or full-screen panel on mobile when content is more than a short confirmation.
-- **Lists and tables:** dense rows, sticky headers when useful, clear selected state, empty/loading/error states, and bulk action affordances.
-- **Status:** semantic chips, health indicators, badges, progress bars, and validation summaries with both text and color.
-- **Code and files:** monospace text, stable line height, visible focus, preserved whitespace, horizontal scroll affordances, and clear added/modified/deleted states.
-- **Actions:** primary action near the active work surface; destructive actions separated, confirmed, and visually distinct.
-
-Text must not overflow or overlap at mobile or desktop sizes. Fixed-format controls such as boards, tiles, counters, toolbars, nav items, and badges need stable dimensions or responsive constraints so dynamic content cannot shift the surrounding layout.
-
-## Responsiveness
-
-Design mobile first, then expand to tablet and desktop. Mobile should provide complete capability, not a read-only fallback. If a workflow is important on desktop, define the mobile equivalent deliberately.
-
-Breakpoints should be treated as behavior changes, not only width changes. Common transformations:
-
-- Desktop sidebar -> mobile full-width drawer.
-- Desktop modal -> mobile bottom sheet or full-screen panel.
-- Desktop header/sidebar route navigation -> mobile bottom navigation where appropriate.
-- Desktop split panes -> mobile stepwise panels or tabs with preserved context.
-- Desktop hover affordance -> mobile visible affordance or long-press-safe alternative.
-
-Use safe-area padding for mobile bottom and top chrome. Primary touch targets should be at least 44px. Avoid hiding essential actions behind hover-only UI.
-
-## Customization
-
-Every generated scenario should be able to support light, dark, and system mode unless the product explicitly documents a different reason. Font size scaling, reduced motion, and RTL layout should be planned from the start. For mobile-heavy workflows with frequent bottom actions, support optional left-handed and right-handed action placement when feasible.
-
-Build a full settings/preferences surface covering everything your scenario actually needs — theme, font scale, locale, accessibility preferences, account or workspace controls, notification toggles, and scenario-specific options. Do not treat any specific subset of preferences mentioned elsewhere in this document as the complete set; those are illustrative. Style and behavior of the settings surface are governed by this design; *which* settings exist is governed by your scenario's users.
-
-Customization should be implemented through tokens and stateful preferences, not one-off component rewrites. Local product themes may extend this design, but they should keep semantic color roles, focus behavior, responsive transformations, and accessibility guarantees intact.
-
-## Workflow Ergonomics
-
-Design from the user's flow, not from component inventory. For each major screen, identify the primary repeated action, the highest-risk action, the most common comparison, and the first thing a new user needs to understand.
-
-Experienced users should be able to move quickly with short pointer travel, predictable keyboard focus, visible shortcuts where appropriate, persisted panel sizes, remembered filters, and stable navigation state. New users should see enough structure, labels, and progressive disclosure to understand what is actionable without reading documentation.
-
-## Feedback & State
-
-Every user-triggered operation needs visible state. Loading, submitting, saving, syncing, refreshing, empty, partial, stale, success, validation-error, request-error, permission-denied, offline, and retry states are part of the design contract, not implementation polish.
-
-Buttons that start asynchronous work should acknowledge the click immediately, show a busy state, prevent duplicate submission when duplicate work would be harmful, and restore a usable state when the operation finishes. Forms should preserve user input on failure, place field-level validation near the affected control, and show a form-level summary when the submit action fails. Lists, tables, panels, and dashboards should have purposeful loading, empty, partial, and error states instead of blank space.
-
-Use inline feedback near the action when the user needs to continue working in context. Use toasts only for transient confirmation or background results. Use alert panels for failures that need reading, retry, or escalation. Error messages should explain what happened, what is still safe, and the next available action without exposing stack traces, secrets, raw tokens, or irrelevant internals.
+- Wide: pages across the top, cards in a grid, a computer's money beside its tasks. A panel comes in from the side and the page stays where it was.
+- Phone: pages along the bottom, cards in one column, the panel covers the screen, and its button stays above the safe area. Everything a computer can do, a phone can do.
+- Many computers become a list, and the idle ones fold into one line. One that is paid for and unused stays out.
+- Every target is at least 44 pixels. The smallest width is 360.
 
 ## UX-State Contract
 
-Every major surface declares the lifecycle states that users can encounter:
-`idle`, `pending`, `success`, `loading`, `saving`, `syncing`, `refreshing`,
-`empty`, `partial`, `stale`, `validation-error`, `request-error`, `retrying`,
-`permission-denied`, and `offline`. A scenario may add a more specific state,
-but it must keep the generic state legible and actionable. The state must be
-represented in the accessibility tree with a role, name, status, or alert that
-explains what changed and what the user can do next.
+| State | What the person sees |
+| --- | --- |
+| `loading` | Shapes with the size of what is coming. Nothing jumps when it arrives. |
+| `empty` | What would be here, and one way to begin. |
+| `partial` | What is known, and the name of what couldn't be read. |
+| `stale` | The last answer, with the time it was given, and **Try now**. |
+| `request-error` | What isn't answering. The page keeps trying by itself. |
 
-Experience-manager's state coverage check uses this section as the contract
-source. Pages that do not encounter a state may omit it with a documented
-reason in their experience spec; a blank or silent state is never an omission
-reason.
-
-## Baseline Capture Matrix
-
-The default machine-evidence run uses a bounded covering set of at most 12
-captures per active surface. It includes every declared viewport, light and
-dark desktop coverage, English and Arabic direction coverage, both motion
-preferences, and rest/hover/focus-visible/pressed interaction states. The
-matrix is a covering set rather than a Cartesian product so capture cost stays
-predictable; a claim scoped to an additional axis opts into the smallest
-targets needed for that claim.
-
-## Request Lifecycle
-
-For every network call, long-running local task, file operation, generation step, or resource mutation, design the lifecycle deliberately: idle, pending, success, failure, retrying, and disabled/unavailable. Slow operations should show progress, skeletons, spinners, streaming output, or queued status appropriate to the surface. If exact progress is unknown, show an indeterminate but visible pending state with stable layout.
-
-Optimistic updates are allowed only when rollback is clear. If an optimistic change fails, restore the previous state or mark the item as unsynced with a retry action. Background sync should expose freshness, last-updated time, stale data, and reconnection status when the result affects decisions.
+A press that costs something is sent once. If its answer is lost, the page says it isn't sure, finds out, and never buys twice, also after a reload. A change that takes time is followed to its end and said out loud wherever the person is by then.
 
 ## Accessibility
 
-Interactive controls need visible focus states, disabled states, hover/active states where supported, and readable contrast in both light and dark modes. Do not rely on color alone to communicate status. Keep target sizes usable for mouse, keyboard, touch, and remote/TV-like pointer input when relevant.
+The focus moves into a panel and back to what opened it. Escape and the phone's Back close it. A new page puts the focus on its name. Curves, the day chart and bars are read with arrow keys and say their value and time in words. Changes are announced. With reduced motion, nothing slides.
 
-Respect reduced-motion preferences. Animations should clarify spatial change, such as drawers and sheets entering from their origin, and should never block task completion. Scrollbars and overflow regions must be discoverable on pointer-based devices.
+Words, money, sizes, times and percentages come from one place in the person's language and time zone, with the day whenever it isn't today. English, Japanese and Arabic are complete, and Arabic runs right to left.
 
-## Do's and Don'ts
+## Checking it
 
-### Do
-
-- Start UI work by reading this file and mapping the main user flows.
-- Prefer compact operational surfaces over decorative composition.
-- Support light, dark, and system mode from the beginning.
-- Use responsive behavior changes for sidebars, dialogs, navigation, and split panes.
-- Use semantic status colors consistently and pair them with text or icons.
-- Preserve user preferences for theme, font scale, panel sizing, filters, and active views when useful.
-- Design loading, empty, partial, success, validation-error, request-error, and retry states for every asynchronous workflow.
-- Preserve user input and provide a clear next step when a form submission or mutation fails.
-
-### Don't
-
-- Create a marketing-style landing page as the first screen of a scenario application.
-- Make mobile a cramped version of desktop.
-- Hide important mobile actions behind hover-only affordances.
-- Use decorative gradients, orbs, or background effects as the default visual identity.
-- Let component libraries or adapter assets become a separate source of design truth.
-- Introduce a new product theme without updating the scenario's root `DESIGN.md`.
-- Leave users without visible feedback after they submit, save, generate, refresh, or delete something.
-- Use silent failure, blank panels, disabled controls without explanation, or toasts as the only record of a blocking error.
+In development, `/?scene=<name>` opens any state of an invented world, and [the scripts](ui/scripts/) use it: `shots.mjs` pictures every state at computer and phone size and reports what a person would trip over, and `stories.mjs` walks whole stories by what is on the screen. None of it is in the shipped app.

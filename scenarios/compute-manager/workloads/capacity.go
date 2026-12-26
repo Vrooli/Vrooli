@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	setup "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/setup"
+	shared "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/shared"
 	"github.com/vrooli/vrooli/scenarios/device-control/verification"
 	"google.golang.org/protobuf/proto"
 )
@@ -14,7 +14,7 @@ import (
 // by the operator, the release reviewer and the running worker. A positive
 // decision is a precondition for a signed release, never an order or grant.
 type CapacityReview struct {
-	Workload          *setup.Workload   `json:"workload"`
+	Workload          *shared.Workload  `json:"workload"`
 	State             string            `json:"state"`
 	NextAction        string            `json:"next_action"`
 	LeaseEndsAt       time.Time         `json:"lease_ends_at,omitzero"`

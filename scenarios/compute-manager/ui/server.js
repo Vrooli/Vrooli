@@ -1,6 +1,8 @@
 import { proxyToApi, startScenarioServer } from '@vrooli/api-base/server'
 
-const connectRpcPath = /^\/vrooli\.compute_manager\.v1\./
+// A browser calls only this app. The API answers its own services, and passes
+// tasks on to System Monitor and pairing on to Vrooli Bridge.
+const connectRpcPath = /^\/vrooli\.(?:compute_manager\.v1\.|system_monitor\.v1\.tasks\.TaskService\/|vrooli_bridge\.v1\.pairing\.PairingService\/)/
 
 // Both ports come from the scenario lifecycle. createScenarioServer already
 // rejects either one when it is missing or unparseable, so these guards change
@@ -26,6 +28,8 @@ startScenarioServer({
   apiPort,
   distDir: './dist',
   serviceName: 'compute-manager',
+  // The page where a person types a provider's key.
+  embeddedProxy: { allowedScenarios: ['vrooli-onboarding'] },
   setupRoutes(app) {
     app.use((req, res, next) => {
       if (!connectRpcPath.test(req.path)) {

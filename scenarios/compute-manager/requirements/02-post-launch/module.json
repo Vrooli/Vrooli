@@ -1,7 +1,6 @@
 {
   "_metadata": {
-    "description": "Post-launch requirements. Each mirrors one P1 operational target one-to-one and carries at least two automated validation layers.",
-    "last_validated_at": "2026-09-05T22:50:20-04:00",
+    "description": "After launch. One requirement for each P1 target in PRD.md.",
     "module": "P1-targets",
     "priority": "P1",
     "schema_version": "1.0.0"
@@ -9,142 +8,298 @@
   "requirements": [
     {
       "id": "COMPUTEM-P1-001",
-      "title": "Adopt a machine the operator already owns",
-      "status": "complete",
+      "title": "Every computer in one list",
+      "status": "in_progress",
       "prd_ref": "OT-P1-001",
-      "category": "integration",
+      "category": "computers",
       "criticality": "P1",
-      "description": "Given reachable access to an existing host, the scenario should enroll it as a node without creating or billing anything",
-      "tags": [
-        "adoption",
-        "bridge"
-      ],
+      "description": "The scenario should list owned, rented and found computers together, each once, with an old reading marked old and an unread source named",
       "validation": [
         {
           "type": "test",
-          "ref": "api/handlers/instance/retry_test.go",
+          "ref": "api/internal/computers/list_test.go",
           "phase": "unit",
           "status": "implemented",
-          "notes": "Adoption is covered by the instance handler test and creates no provider resource or reservation."
+          "notes": "TestAFoundServerThatJoinedIsNeverShownTwiceAndKeepsItsID, TestAReadingIsShownOnlyWhileItIsCurrentAndNeverAsZero, TestAFailedSourceIsSaidAndItsRowsStay."
         },
         {
           "type": "test",
+          "ref": "ui/src/pages/pages.test.tsx",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "\"shows every computer with what it is doing and what it costs\", \"reads thirty computers in one call…\", \"says a computer has gone quiet…\"."
+        },
+        {
+          "type": "test",
+          "ref": "api/rehearsal/pieces_test.go",
           "phase": "integration",
           "status": "implemented",
-          "notes": "A live bridge adoption integration remains open."
+          "out_of_band": true,
+          "notes": "Build tag rehearsal: TestOneAndMany. 31 computers, each listed once."
         }
       ]
     },
     {
       "id": "COMPUTEM-P1-002",
-      "title": "Per-tenant ceiling computed from our own meter",
-      "status": "complete",
+      "title": "Open any computer",
+      "status": "in_progress",
       "prd_ref": "OT-P1-002",
-      "category": "core",
+      "category": "computers",
       "criticality": "P1",
-      "description": "The scenario should refuse a request that would take a tenant past its ceiling, rather than rely on a provider spend alert that only sends mail",
-      "tags": [
-        "metering",
-        "quota"
-      ],
+      "description": "The scenario should show four live readings, the last hour, today's tasks and the money for one computer, without System Monitor installed on it",
       "validation": [
         {
           "type": "test",
-          "ref": "api/internal/meter/service_test.go",
+          "ref": "ui/src/pages/pages.test.tsx",
           "phase": "unit",
           "status": "implemented",
-          "notes": "Unit evidence covers held-reservation usage joined to the requesting tenant, and an atomic expiring database hold is covered by concurrent SQLite tests; live multi-process deployment evidence remains open."
+          "notes": "\"shows its four readings, and the last hour under the arrow keys\"."
         },
         {
           "type": "test",
-          "phase": "integration",
+          "ref": "api/internal/computers/list_test.go",
+          "phase": "unit",
           "status": "implemented",
-          "notes": "Concurrent local ceiling enforcement is implemented by the atomic tenant_ceiling_holds path; live deployment evidence remains open."
+          "notes": "TestAComputerWhoseQueueDidNotAnswerHasUnknownTasks: unknown is said, never shown as none."
         }
       ]
     },
     {
       "id": "COMPUTEM-P1-003",
-      "title": "Daily cost reconciliation against the provider",
-      "status": "complete",
+      "title": "Connect a computer with three words",
+      "status": "in_progress",
       "prd_ref": "OT-P1-003",
-      "category": "reporting",
+      "category": "computers",
       "criticality": "P1",
-      "description": "The scenario should compare metered usage against the provider's own billing daily and raise an alarm when they diverge beyond a threshold",
-      "tags": [
-        "reconciliation",
-        "cost"
-      ],
+      "description": "The scenario should let a person add a Windows, Mac or Linux computer by comparing three words, and add nothing when they differ",
       "validation": [
         {
           "type": "test",
-          "ref": "api/internal/reconcile/service_test.go",
+          "ref": "../../packages/compute-ui/src/panels.test.tsx",
           "phase": "unit",
           "status": "implemented",
-          "notes": "DigitalOcean invoice-item ingestion normalizes resource duration into provider statements, and the API schedules a daily report-only comparison for the prior UTC day; credentialed live billing evidence remains open."
+          "notes": "\"adds nothing when the words don’t match\"."
         },
         {
           "type": "test",
-          "phase": "integration",
+          "ref": "../vrooli-bridge/api/pairingwords/words_test.go",
+          "phase": "unit",
           "status": "implemented",
-          "notes": "Provider-statement cost reconciliation remains open."
+          "notes": "Bridge makes the words from both keys: TestDeriveIsStableAndThreeWords."
+        },
+        {
+          "type": "manual",
+          "phase": "business",
+          "status": "not_implemented",
+          "notes": "Missing: a new Windows, Mac and Linux computer each joined by a person comparing the words."
         }
       ]
     },
     {
       "id": "COMPUTEM-P1-004",
-      "title": "A second provider changes no caller",
-      "status": "complete",
+      "title": "Look first, rent second",
+      "status": "in_progress",
       "prd_ref": "OT-P1-004",
-      "category": "core",
+      "category": "accounts",
       "criticality": "P1",
-      "description": "The scenario should support a second provider behind the same interface with no change to any consumer",
-      "tags": [
-        "provider",
-        "portability"
-      ],
+      "description": "The scenario should connect a provider for looking only, ask separately before it may rent, and keep to that even when the key could do more",
       "validation": [
         {
           "type": "test",
-          "ref": "api/internal/provider/provider_test.go",
+          "ref": "api/internal/accounts/service_test.go",
           "phase": "unit",
           "status": "implemented",
-          "notes": "Registry selection and lifecycle wiring are covered with Hetzner and DigitalOcean adapters; caller-independence is guarded by an AST test in this file's referenced provider test. Live credentialed lifecycle coverage remains open."
+          "notes": "TestLookingCannotChangeAnythingWithAFullKey, TestARefusedKeyIsNotAnEmptyAccount."
         },
         {
           "type": "test",
-          "phase": "structure",
+          "ref": "ui/src/pages/pages.test.tsx",
+          "phase": "unit",
           "status": "implemented",
-          "notes": "Caller-independence structural coverage is implemented by api/internal/provider/provider_test.go; live provider lifecycle evidence remains open."
+          "notes": "\"asks for permission first at an account that is set to look only\"."
+        },
+        {
+          "type": "test",
+          "ref": "api/rehearsal/pieces_test.go",
+          "phase": "integration",
+          "status": "implemented",
+          "out_of_band": true,
+          "notes": "Build tag rehearsal: TestAccounts, TestFirstTime. Looking writes nothing at the provider."
         }
       ]
     },
     {
       "id": "COMPUTEM-P1-005",
-      "title": "Operator inventory surface",
-      "status": "complete",
+      "title": "Costs that agree with the bill",
+      "status": "in_progress",
       "prd_ref": "OT-P1-005",
-      "category": "ui",
+      "category": "money",
       "criticality": "P1",
-      "description": "The scenario should render live inventory, elapsed cost and remaining lifetime for every instance it owns",
-      "tags": [
-        "operator",
-        "inventory"
-      ],
+      "description": "The scenario should show each month by day and by computer, say where each figure comes from, and correct it from the provider's own figures and invoices",
       "validation": [
         {
           "type": "test",
-          "ref": "ui/src/features/inventory/InventoryTable.test.tsx",
+          "ref": "api/internal/costs/service_test.go",
           "phase": "unit",
           "status": "implemented",
-          "notes": "The inventory component renders loading, error, empty and populated states with semantic state content."
+          "notes": "TestOurCountMatchesTheBill, TestAnotherCurrency, TestAnOutageKeepsTheLastFigures."
         },
         {
           "type": "test",
-          "ref": "ui/src/pages/routes.a11y.test.tsx",
+          "ref": "ui/src/pages/pages.test.tsx",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "\"calls a figure our count until the provider agrees\"."
+        },
+        {
+          "type": "test",
+          "ref": "api/rehearsal/pieces_test.go",
           "phase": "integration",
           "status": "implemented",
-          "notes": "Route accessibility and component states are covered, and api/compute.test.ts verifies generated InstanceService and ReconcileService inventory responses flow unchanged to the UI boundary."
+          "out_of_band": true,
+          "notes": "Build tag rehearsal: TestMoneyAddsUp. The rows, the days and the month are the same sum."
+        },
+        {
+          "type": "manual",
+          "phase": "business",
+          "status": "not_implemented",
+          "notes": "Missing: a real provider’s bill to compare with. It needs a real rental (OT-P2-006)."
+        }
+      ]
+    },
+    {
+      "id": "COMPUTEM-P1-006",
+      "title": "Savings with evidence",
+      "status": "in_progress",
+      "prd_ref": "OT-P1-006",
+      "category": "money",
+      "criticality": "P1",
+      "description": "The scenario should suggest a saving only with the readings behind it, compared with today's prices, and never for a computer marked not to",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/costs/service_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestSavingsNeedEvidence, TestUnusedNeedsReadings."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/computers/list_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestIdleDaysNeedAnUnbrokenRecordOfNoUse."
+        }
+      ]
+    },
+    {
+      "id": "COMPUTEM-P1-007",
+      "title": "A receipt for every rental",
+      "status": "in_progress",
+      "prd_ref": "OT-P1-007",
+      "category": "engine",
+      "criticality": "P1",
+      "description": "The scenario should keep what each rental cost, the most it could have cost, who confirmed its end and where its files are",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/rental/engine_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestEndsOnTimeAndProvesEveryPartIsGone: the receipt names each part, when it was gone and who confirmed it."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/rental/copying_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestAPlainEndKeepsACopyByDefault, TestADamagedCopyIsNeverCalledACopy: where the files are, or that they are lost."
+        },
+        {
+          "type": "test",
+          "ref": "cli/rental_readback_test.go",
+          "phase": "cli",
+          "status": "implemented",
+          "notes": "TestAReceiptNeverSaysGoneTooEarly."
+        },
+        {
+          "type": "test",
+          "ref": "api/rehearsal/piece1_test.go",
+          "phase": "integration",
+          "status": "implemented",
+          "out_of_band": true,
+          "notes": "Build tag rehearsal: TestEndingARental. Ended by whom, and each part confirmed."
+        }
+      ]
+    },
+    {
+      "id": "COMPUTEM-P1-008",
+      "title": "Needs you, and what happened",
+      "status": "in_progress",
+      "prd_ref": "OT-P1-008",
+      "category": "activity",
+      "criticality": "P1",
+      "description": "The scenario should list what needs the person now and what happened before, and send the chosen kinds to their phone",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/activity/activity_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestEachFactIsToldOnceAndAgainOnlyIfItComesBack, TestARefusedNoticeIsSaidAndTriedAgain."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/rental/story_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestStoryTellsWhatHappenedOnce."
+        },
+        {
+          "type": "test",
+          "ref": "../../packages/compute-ui/src/attention.test.tsx",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "What needs the person comes first; what can wait is not counted."
+        },
+        {
+          "type": "manual",
+          "phase": "business",
+          "status": "not_implemented",
+          "notes": "Missing: a notice that arrived on a real phone."
+        }
+      ]
+    },
+    {
+      "id": "COMPUTEM-P1-009",
+      "title": "Servers for other Vrooli apps",
+      "status": "in_progress",
+      "prd_ref": "OT-P1-009",
+      "category": "engine",
+      "criticality": "P1",
+      "description": "The scenario should rent, renew and end servers for Deployment Manager and Scenario to Cloud on the same engine and count them in the month",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/handlers/instance/handler_test.go",
+          "phase": "integration",
+          "status": "implemented",
+          "notes": "TestDeploymentManagerTakesJoinsAndReleasesOneServer, TestLaterEndForADeployment, TestOnlyDeploymentManagersOwnTokenManages."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/rental/order_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestAnOrderIsPlacedOnceAndCountsTowardTheMonth, TestEndByKeyAndRenewal."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/app/capacity_handoff_test.go",
+          "phase": "integration",
+          "status": "implemented",
+          "notes": "Build tag compute_qualification: TestVerifiedServiceCapacityHandoff, with Scenario to Cloud. See RUNBOOK.md, \"Check orchestration without booting a guest\".",
+          "out_of_band": true
         }
       ]
     }

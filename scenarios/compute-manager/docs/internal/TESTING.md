@@ -1,757 +1,173 @@
-# Testing — Compute Manager
+# Testing: Compute Manager
 
-> **Status: no test in this document exists yet, except the scaffold's
-> own.** The scenario was generated from the `react-vite` template on
-> 2026-09-03. The only tests in the tree are the ones the template
-> shipped: the health handler, the middleware, the module registry, the
-> testutil self-tests, and the UI and CLI smoke gates. Not one line of
-> this scenario's behaviour has been tested, because not one line of it
-> has been written. Every requirement in `requirements/` is `planned`
-> and no automated validation entry is implemented, which is the honest
-> state and is recorded in [`PROBLEMS.md`](PROBLEMS.md). The test paths
-> named below come from the `notes` field of each requirement's
-> validation entries: they are where each test will live and what it
-> will have to prove, not a description of a suite that runs.
+A missed fault here is a computer that keeps costing money. So the tests ask what still
+costs money at the provider, and what a person was told, not which function ran.
 
-How to write tests against this scenario's shape. Read this before your
-first non-trivial test. The patterns below are load-bearing for the
-gates documented in [`SEAMS.md`](SEAMS.md), in `eslint.config.js`, and
-in `.github/workflows/test.yml`.
+## Before any test
 
-**What makes testing this scenario different.** Most scenarios test
-that the right thing happens. This one mostly tests that the wrong
-thing cannot, because every failure mode it guards against spends real
-money on a real cloud account and keeps spending it until somebody
-notices. A missing test here is not a coverage gap, it is an hourly
-charge. Four properties carry that weight, and each has a test whose
-absence would be the defect:
+Load the test environment in every shell that builds, tests or runs anything from this tree:
 
-1. **Ordering.** The intent row and its idempotency key are committed
-   before any provider call, so a create that succeeds with a lost
-   response is recoverable rather than invisible.
-2. **Refusal.** A reservation is obtained before the provider is
-   reachable, and a refusal short-circuits with zero provider calls.
-3. **Termination.** Expiry is enforced twice, by the sweeper and by a
-   timer inside the instance, and destroy is the only stop that exists.
-4. **Detection.** Reconciliation compares both directions and reports
-   without resolving.
+```bash
+. ~/Vrooli/.vrooli/work/compute-manager-redesign/testenv.sh
+```
 
-Every one of those is provable against a fake provider, with no API key
-and no money spent. That is the point of the fake, and it is why the
-first slice of work is testable in full before the first real adapter.
+Without it a test program can open the live database, call the live API or read the
+person's own keys. A private home alone is not enough. It sets:
+
+| Setting | Why |
+|---|---|
+| `VROOLI_HOME`, `VROOLI_STORAGE_ROOT` | A scratch folder in place of the live store. `VROOLI_TEST_ROOT` chooses another folder |
+| `VROOLI_CREDENTIAL_BACKEND=encrypted-file` | The keys come from a file in that folder |
+| `DBUS_SESSION_BUS_ADDRESS` to nowhere | The person's key store can't be reached |
+| `VROOLI_API_PORT=1` | Nothing answers there. An empty value means the live API |
+
+- Nothing built from this tree runs against the live folders: no API, CLI or watcher, and no `go run`.
+- No test calls a real provider or spends money. Pretend keys start with `pretend-`, and they are refused by a real provider's address, as a real key is by a pretend one.
+- Two other suites need one setting back. The file says which.
 
 ## Shared guidance
 
-- [Test authoring standard](/docs/testing/UNIT-TEST-AUTHORING.md): boundaries,
-  fixtures, and independently justified expectations.
-- [Execution and validation scope](/docs/TESTING.md): focused checks and Test Genie.
-- [Shared harness recipes](/scenarios/template-manager/docs/internal/TESTING-RECIPES.md): API, UI, CLI,
-  cancellation, workflow replay, and coverage configuration.
-
-The recipes describe template mechanics. This guide owns local behavior, test
-prerequisites, fixtures, and exceptions; local test sources and configuration
-identify the helpers and gates this scenario currently uses.
+- [Test authoring standard](/docs/testing/UNIT-TEST-AUTHORING.md)
+- [Running tests, and Test Genie](/docs/TESTING.md)
+- [Shared recipes](/scenarios/template-manager/docs/internal/TESTING-RECIPES.md)
 
 ## Scenario-specific testing
 
-Existing local entry points (choose the domain test for the behavior you change):
-
-- [api/handlers/health/handler_test.go](../../api/handlers/health/handler_test.go)
-- [ui/src/App.test.tsx](../../ui/src/App.test.tsx)
-- [ui/src/api/health.test.ts](../../ui/src/api/health.test.ts)
-- [ui/src/layout/AppShell.a11y.test.tsx](../../ui/src/layout/AppShell.a11y.test.tsx)
-- [cli/app_test.go](../../cli/app_test.go)
-
-## TL;DR — the canonical examples
-
-**What exists today** are the template's own tests, and they are still
-the right shape to copy for mechanics:
-
-- **API**: `api/handlers/health/handler_test.go` is table-driven, runs
-  real middleware via `httpx.NewLiveServer`, substitutes the fake
-  pinger from `mocks/`, and decodes with
-  `assertx.MustUnmarshalProto[healthv1.Response]` (the wire shape lives
-  in `packages/proto/schemas/compute-manager/v1/shared/health.proto`;
-  assert on typed proto fields, not `map[string]any` chains). For
-  endpoints whose wire shape is not in proto yet, `MustDecodeJSON[T]`
-  is the fallback, but adding the proto first is the right move.
-- **UI composition**: `ui/src/App.test.tsx` is a smoke-only composition
-  test. App composes shell plus features; feature behaviour belongs
-  beside the feature.
-- **UI health client**: `ui/src/api/health.test.ts` verifies the health
-  request method, cache policy, and endpoint path with a stubbed fetch.
-- **UI a11y**: `ui/src/layout/AppShell.a11y.test.tsx` and
-  `ui/src/pages/routes.a11y.test.tsx` test shell and routed-page
-  accessibility at their ownership boundary.
-- **CLI**: `cli/app_test.go` is the smoke gate (NewApp, `--version`,
-  `--help`). When domain commands arrive, extend it with
-  `clitest.NewAPIServer` and `clitest.CaptureStdout` from
-  `cli/internal/testutil/`.
-
-**What remains open** are the provider-live and post-launch tests this scenario
-is actually for. Each is described in its own section below, each is named in a
-requirement's validation notes, and each must carry its requirement tag
-so the traceability matrix can link it:
-
-| Test | Proves | Requirement |
+| What | From | Command |
 |---|---|---|
-| Lifecycle against the fake provider | Request to destroyed runs end to end with every transition persisted in order | `COMPUTEM-P0-001` |
-| Intent before the provider call | The durable write happens first, and a replayed key creates no second machine | `COMPUTEM-P0-002` |
-| Bidirectional reconciliation | Both directions produce findings, and the sweep mutates nothing | `COMPUTEM-P0-003` |
-| Expiry enforced twice | The sweeper destroys, and the first-boot timer powers off without the control plane | `COMPUTEM-P0-004` |
-| Reservation settle and release | Success settles, failure releases, and neither path can do both or neither | `COMPUTEM-P0-006` |
-| No stop, pause or suspend anywhere | The structural assertion that the affordance cannot be added by accident | `COMPUTEM-P0-007` |
+| API, engine, adapters | `api/` | `go test ./...` |
+| CLI | `cli/` | `go test ./...` |
+| Pages | `ui/` | `pnpm test` |
+| Shared computer and task screens | `packages/compute-ui/` | `pnpm test` |
+| Real programs together | `api/` | [The full rehearsal](#the-full-rehearsal) |
+| The watcher on one computer | `api/` | `go test ./cmd/watcher` |
+| The whole suite, as the gates see it | anywhere | `vrooli scenario test compute-manager` |
 
-If a new test does not look like one of the shapes below, ask why
-before shipping it.
+### Renting and ending
 
-## What the tests must prove
+`api/internal/rental` has one small world for its tests: a temporary database, the engine,
+`provider.Fake` and a clock. `w.pass(3 * time.Hour)` lets time go by and looks as often as
+the real runner. No test sleeps. `w.fake.Charging()` says what still costs money. Each case
+that loses money when it breaks has a test:
 
-### Testing against the fake provider
+| What goes wrong | Test |
+|---|---|
+| The reply to a create is lost | `TestLostCreateReplyIsNeverBoughtTwice`, `TestLostReplyWithNoServerFreesTheMoney` |
+| A restart in the middle of an end | `TestRestartInTheMiddleOfAnEnd` |
+| The provider refuses to end it, then recovers | `TestRefusedEndKeepsTryingAndCounting` |
+| Two requests at once at the limit | `TestTwoAtOnceCannotBothTakeTheLastRoom` |
+| Any paid change past the limit | `TestEveryPaidActionStopsAtTheLimit` |
+| A key of another account | `TestAnotherAccountsKeyProvesNothing` |
+| A later end the watcher has not confirmed | `TestLaterAndEarlierEnds` |
 
-`api/internal/provider/mocks::FakeAdapter` is the substitution that
-makes this scenario testable at all. It implements the same four
-methods as a real adapter, holds an in-memory inventory, and exposes
-the levers that turn each cost-safety property into a deterministic
-test:
+A new way to spend money adds a row to `TestEveryPaidActionStopsAtTheLimit`. Handler tests
+start from `rentaltest.New`, and `api/internal/app` runs the whole server. The states and
+moves these tests hold to are in [FLOWS.md](../concepts/FLOWS.md).
 
-- a per-method error knob, so a create failure, a describe failure and
-  a destroy failure are each independently reachable,
-- a **lost response** lever, which is a create that succeeds at the
-  provider and returns an error to the caller. This is the single
-  failure the intent-before-action rule exists for, and without a fake
-  that can produce it on demand the rule is untestable,
-- a settable create latency and a controllable ready transition, so a
-  test can hold an instance in `creating` and assert nothing downstream
-  ran early,
-- an inventory that can be mutated behind the scenario's back, which is
-  how a destroyed-out-of-band instance and an unaccounted instance are
-  staged for the reconciliation test,
-- its own declared billing facts, so rounding and minimum-billable-unit
-  behaviour can be asserted without a provider account.
+### Vrooli credit
 
-Rules for using it:
+`api/internal/rental/credit_test.go` checks what a person is charged: the minutes used,
+once, also after a lost reply. A long rental refreshes its one hold, a server that never
+came releases it, and two rents at once can't both take the last minutes. A rental on the
+person's own account works with the business suite down.
 
-- **The fake is the default. A real provider is never the default.**
-  No test in `go test ./...` may reach a cloud API. A test that needs
-  a real account is a separate, tagged, attended test, and it is not
-  part of the coverage gate.
-- **The fake is not a stub that returns success.** A fake that only
-  succeeds proves nothing here, because every property in this
-  scenario is about what happens when something fails halfway.
-- **The fake declares billing facts, so the fake can be wrong on
-  purpose.** Give it hourly rounding in one test and per-second
-  billing in another; the point of `OT-P1-004` is that no caller
-  changes when the facts do.
-- **Assert on the fake's call log, not only on its return values.**
-  Most of the properties in this scenario are ordering properties, and
-  ordering lives in the call log. "The provider was never called" is
-  the assertion that proves a refusal, and no return value can carry
-  it.
+### Pretend providers
 
-### The bidirectional reconciliation test
+`api/internal/pretend` speaks each provider's own wire format, and every behaviour names
+the documentation it follows. The real adapters are tested against it. It proves nothing
+about the live service. `go run ./cmd/pretend-provider` serves the same on a free local port.
 
-The failure this test exists to catch is that most implementations of
-reconciliation build only one direction and read as complete. The
-integration test at `api/internal/reconcile/sweep_integration_test.go`
-must assert both, in the same run, and it is not a passing test if it
-only stages an orphan:
+- `api/internal/reconcile/service_test.go`: comparing changes nothing at the provider, records only what we did not rent, and believes only an exact "not found".
+- `api/internal/pretend/rental_test.go`: a rental deletes only what its own create request made. A disk or address that a person attached stays, and shows as a leftover.
 
-| Direction | Staging | Expected finding | Why the direction matters |
-|---|---|---|---|
-| At the provider, absent locally | Put an instance into the fake's inventory that the scenario never created | An `unaccounted_at_provider` finding | Cost with no owner. This is the direction everyone builds. |
-| Local, absent at the provider | Remove an instance from the fake's inventory while the local record still says running | A `destroyed_out_of_band` finding | The usage window has to close. Without this direction, the scenario keeps metering a machine that no longer exists, and the error is silent and biased towards over-billing. |
-| Both present, states differ | Local says running, the fake says the instance is gone or in another state | A state-divergence finding | Divergence is a fact worth recording even when neither side is missing. |
-| Both present, cost differs | The fake's billing surface disagrees with metered usage beyond the threshold | A cost-divergence alarm; inside the threshold, a record and no alarm | `COMPUTEM-P1-003`. The threshold is the whole behaviour, so both sides of it need a case. |
+### Words that must not exist
 
-Two assertions carry more weight than the findings themselves:
+A server that is switched off usually still costs the full price, so there is no such action
+(OT-P0-012). `api/internal/provider/provider_test.go` fixes the provider interface, and
+`cli/domains/domains_test.go` forbids the words pause, stop, suspend, halt and shutdown as
+commands. Don't loosen them.
 
-- **The sweep mutated no instance.** Snapshot every instance row before
-  the sweep and compare after. A reconciler with a defect that destroys
-  a running node is the failure this scenario is most afraid of, and
-  the decision that it reports rather than resolves is only real if a
-  test enforces it.
-- **The sweep settled, released and adjusted no reservation.** The
-  reconciler never writes money. A `destroyed_out_of_band` finding is
-  drained by the meter domain, which is where the usage window closes,
-  so the sweep's own output is a row and nothing else.
+### Pages
 
-### The no-stop structural test
+`openApp("home")` from `ui/src/test-utils` opens the whole app on one scene of the invented
+world in `@vrooli/compute-ui/fixtures`, with the real words. Press and read as a person
+would. From `ui/`, in a real browser:
 
-`COMPUTEM-P0-007` is unusual: it is a requirement that a thing does not
-exist. `api/internal/provider/no_pause_test.go` walks the scenario's Go
-AST and fails if any exported method, handler or domain function is
-named `pause`, `stop`, `suspend`, `halt` or `shutdown`. A companion
-assertion in `api/internal/provider/interface_surface_test.go` pins the
-adapter interface at exactly four methods, so a fifth cannot arrive
-quietly alongside a new provider.
+- `node scripts/shots.mjs` pictures every scene at computer and phone size, and reports faults such as text that is cut off.
+- `node scripts/stories.mjs` walks whole stories, only by what is on the screen.
 
-Why it is a structural test rather than a review rule: a stopped
-instance still bills at the full rate on five of the seven providers
-surveyed, so a pause control charges full price for no value. It is
-also the most natural feature request anyone will make, and the most
-natural thing for a future contributor to add in good faith. A review
-catches it if the reviewer happens to know. The AST assertion catches
-it every time, and it fails with a reason attached rather than a style
-complaint.
+## The full rehearsal
 
-Two practical notes. The walk must cover the CLI and the UI too, not
-just `api/internal/`, because the affordance can appear as a command
-verb or a button before it appears as a method; the CLI half of this
-lives in `cli/domains/instance/verbs_test.go`, which asserts the
-manifest declares no `pause`, `stop` or `suspend` verb and that
-`destroy` is the only lifecycle terminator. And the test needs an
-allowance for genuinely unrelated names, such as a server's own
-graceful-shutdown path, so scope it to domain and handler packages and
-say in the failure message which names are reserved and why.
+`make rehearsal` runs the real programs together (API, CLI, watcher, System Monitor with its
+queue, Bridge and its agent, the sign-in service, Data Backup Manager, Agent Manager, Treasury, Tunnel Manager,
+the built pages) against pretend providers and repeats the stories the design was approved with. It needs Linux, `bwrap`, node and Chrome
+or Chromium, and takes about 50 minutes on a busy computer. Its programs need up to 4 GB of memory.
 
-### The intent-before-provider ordering test
+One story, from `api/`:
 
-The property is an ordering guarantee, not a latency budget, so it
-cannot be tested by timing. `api/internal/intent/intent_test.go` and
-`api/internal/intent/lost_response_integration_test.go` prove it in
-two different ways.
-
-The unit test asserts the write happened first by making the provider
-unreachable: with the fake adapter configured to fail on any call, a
-create request must still leave a committed intent row carrying its
-idempotency key. If the row is absent, the code called out before it
-recorded, which is exactly the defect. The same test replays the
-idempotency key and asserts the original intent is returned and the
-fake's create count is still one, because a replay that races into a
-second create is a duplicate hourly bill.
-
-The integration test stages the real failure: the fake's lost-response
-lever makes the create succeed at the provider and return an error to
-the scenario. The assertions are that the intent survives in a state
-the reconciler can act on, that a subsequent sweep matches the
-unaccounted provider instance back to that intent, and that no second
-create was issued anywhere along the way.
-
-Ordering assertions belong in the fake's call log rather than in
-timestamps. Record the sequence of "intent committed" and "provider
-called" events and assert on their order directly; a test that
-compares two `time.Now()` readings is measuring the machine, not the
-code.
-
-The same shape covers the reservation ordering in
-`api/internal/meter/reserve_test.go`: with the business suite fake set
-to refuse, the assertion is that the provider's call count is zero and
-the outcome is a distinguishable out-of-credit refusal that names the
-ceiling. A refusal must cost nothing.
-
-### The expiry double-enforcement test
-
-One guarantee, two enforcement points, and they are tested separately
-because they fail separately.
-
-**The sweeper**, in `api/internal/expiry/sweeper_test.go`, is tested
-entirely through the Clock seam. Advance the fake clock to one second
-before an instance's expiry and assert nothing was destroyed; advance
-past it and assert exactly one destroy was issued to the fake provider.
-The same test covers an extension granted before expiry, which must
-move the deadline, and an extension attempted on an already destroyed
-instance, which must be refused. No test in this file sleeps.
-
-**The instance-side timer**, in
-`api/internal/expiry/firstboot_timer_test.go`, is tested by asserting
-on the rendered first-boot configuration, because the whole value of
-this enforcement point is that it needs nothing from us at runtime.
-The assertions are that the rendered configuration contains a
-power-off timer, that its timestamp is the same expiry the sweeper
-would use, and that it reaches that timestamp with no call back to the
-control plane. The two enforcement points agreeing on one timestamp is
-what makes expiry immutable after creation unless explicitly extended,
-so a test that lets them drift has removed the guarantee.
-
-The third layer is manual and stays manual: with this scenario stopped
-entirely, a real instance past its expiry still powers itself off. That
-is recorded against
-`docs/operations/RUNBOOK.md#verify-the-instance-side-drain` and cannot
-be automated here, because the thing under test is what happens when
-the automation is not running.
-
-### Reservation settle and release
-
-Both paths, in the same suite, because the bug is always that only one
-of them was built.
-
-`api/internal/meter/settle_integration_test.go` covers the success
-path: an instance that ran and was destroyed settles measured usage
-against its reservation, and the quantity settled is derived from the
-`running_at` and `destroyed_at` transitions this scenario caused rather
-than from anything observed. Assert the settled quantity, not just that
-settle was called, because a settle with the wrong quantity is a
-billing error that looks like a pass.
-
-The same file covers the failure path: a provision that reserves and
-then fails at the provider must **release** the reservation rather than
-leave it to expire. Leaving it is tempting, because the upstream window
-is only ten minutes and it will expire on its own. It is still wrong.
-An expired hold and a released hold look different to the tenant, and a
-scenario that relies on expiry to clean up has no way to tell a
-released hold from one it forgot about.
-
-Three further cases belong here:
-
-- **The heartbeat.** The upstream reservation window is ten minutes and
-  an instance lives for hours, so re-reservation is not an optimisation.
-  Advance the fake clock across several windows and assert a renewal
-  row per window, recorded rather than mutated, so the history survives.
-- **Exactly one terminal outcome per reservation.** A reservation that
-  is both settled and released, or neither, is the defect. Assert on
-  the fake's counters, not on the last call.
-- **No refund path.** Upstream refunds silently do nothing for
-  app-scoped charges, which is recorded in [`PROBLEMS.md`](PROBLEMS.md).
-  Settle the real measured quantity rather than over-reserving and
-  correcting downwards, and do not write a test that asserts a refund
-  works, because it will pass while doing nothing.
-- **Not the convenience helper.** The upstream `ReserveAndCharge`
-  helper is not a reservation despite its name: it holds no identifier
-  and has no release path, so an hour charged for a provision that
-  failed three minutes in cannot be compensated. Reserve, then finalize
-  or release. A test that exercises the helper is testing a path this
-  scenario must not take.
-
-## Requirement traceability
-
-Every P0 and P1 requirement in `requirements/` declares at least two
-automated validation layers, and the layers are deliberately different
-in kind rather than the same test twice. A unit layer pins the rule, an
-integration layer proves it survives contact with the rest of the
-scenario, and a structure layer asserts something about the shape of
-the code that no runtime test can reach.
-
-Each test carries its requirement tag. Until the test exists, the
-requirement's validation entry stays `not_implemented` with no `ref`.
-Never hand-set a status; let the test earn it.
-
-| Requirement | Layer | What that layer actually checks |
-|---|---|---|
-| `COMPUTEM-P0-001` provider-agnostic lifecycle | unit | The fake satisfies all four methods, and a request for a size the provider does not offer is refused before any call is made. |
-| | integration | A full request-to-destroyed cycle against the fake, with every state transition persisted in order. |
-| | structure | The adapter interface declares exactly four methods, and no caller package imports a concrete provider implementation. |
-| `COMPUTEM-P0-002` intent before the provider call | unit | The intent row and its idempotency key are committed before the provider client is reachable; a replayed key returns the original intent. |
-| | integration | A create that succeeds with a lost response leaves an intent the reconciler can match to the instance that actually exists. |
-| `COMPUTEM-P0-003` bidirectional reconciliation | unit | Provider-present-local-absent is an orphan finding; local-present-provider-absent closes the usage window instead of metering on. |
-| | integration | A full sweep against the fake emits findings in both directions and mutates no instance. |
-| | manual | An operator can quarantine a reported unaccounted instance, inspect it, and then destroy it. Recorded against the runbook, not automated. |
-| `COMPUTEM-P0-004` expiry enforced twice | unit | The sweeper destroys past expiry, honours an extension granted before expiry, and refuses to extend one already destroyed. |
-| | integration | The rendered first-boot configuration contains a timer that powers the instance off at its expiry with no control-plane contact. |
-| | manual | With this scenario stopped, an instance past its expiry still powers itself off. |
-| `COMPUTEM-P0-005` unattended enrollment | unit | The rendered first-boot configuration carries the bridge onboarding public key and no password, token or private key of any kind. |
-| | integration | Against a bridge fake, the machine record and its locators are created and onboarding starts, with no credential value in any request field or log line. |
-| | manual | A real provisioned instance reaches online with no interactive step. Blocked upstream until bridge publishes its onboarding key. |
-| `COMPUTEM-P0-006` credit reserved before boot | unit | A reservation is obtained before the provider client is reachable, and a refusal short-circuits with zero provider calls and a distinguishable out-of-credit outcome. |
-| | integration | Teardown settles measured usage; a provision that fails after reserving releases rather than burns the reservation. |
-| | business | A client asserting a higher tier than its subscription is still refused, because the tier is resolved server-side and never read from the request. |
-| `COMPUTEM-P0-007` destroy is the only stop | structure | No exported method, handler or domain function named pause, stop, suspend, halt or shutdown exists anywhere in the scenario. |
-| | cli | The CLI manifest declares no pause, stop or suspend verb, and destroy is the only lifecycle terminator. |
-| `COMPUTEM-P1-001` adopt an existing machine | unit | Adoption records no instance, no intent and no reservation, so a machine the operator already owns is never metered. |
-| | integration | An adopted host reaches online through the same bridge onboarding contract as a provisioned one. |
-| `COMPUTEM-P1-002` per-tenant ceiling | unit | A request that would cross the computed ceiling is refused with the ceiling named, rather than accepted and alarmed afterwards. |
-| | integration | Concurrent requests against one tenant cannot jointly exceed the ceiling. This is a race test; run it under `-race` with real concurrency, not sequential calls. |
-| `COMPUTEM-P1-003` daily cost reconciliation | unit | Divergence beyond the threshold alarms; divergence inside it records and does not alarm. |
-| | integration | The daily comparison runs against the fake's billing surface and never feeds its result back into a charge. |
-| `COMPUTEM-P1-004` a second provider changes no caller | unit | Two registered adapters are selected by identifier alone, each declaring its own rounding, minimum billable unit and stopped-instance behaviour as data. |
-| | structure | No domain or handler package references a provider by name. |
-| `COMPUTEM-P1-005` operator inventory surface | unit | The table renders loading, empty, populated, expiring-soon and unaccounted states, and distinguishes each without relying on colour alone. |
-| | integration | Live inventory, elapsed cost and remaining lifetime render from the generated client against a stubbed API, with figures in tabular numerals. |
-
-## API testing
-
-### The first vertical slice
-
-The scaffold's worked example domain was removed when this scenario was
-detemplated, so there is no in-tree reference to copy. The first
-vertical slice is `intent`, and it is the right one to build first for
-a reason that is not arbitrary: it is the smallest domain, it is the
-first durable write on every provisioning path, and its whole contract
-is an ordering rule that can be proven with no provider and no money.
-
-Build it one layer at a time, and write the test for each layer before
-the next one exists:
-
-| Layer | File | What its test proves |
-|---|---|---|
-| Wire contract | `packages/proto/schemas/compute-manager/v1/intent/intent.proto` | Nothing on its own. It is a contract, not a seam. |
-| Domain types | `api/internal/intent/types.go` | Typed sentinels exist and are the values the handler maps from. |
-| Repository interface | `api/internal/intent/repository.go` | The persistence seam. Substituted in service tests. |
-| Repository impl | `api/internal/intent/sqlite.go` and `sqlite_test.go` | Against real SQLite via the compose helper below: an intent round-trips, and a duplicate idempotency key does not create a second row. |
-| Schema | `api/internal/intent/schema.{sql,go}` | An embed tripwire, so the DDL and the Go code cannot drift. |
-| Service | `api/internal/intent/service.go` and `service_test.go` | Against a fake repository: validation, and the ordering rule that the commit happens before anything downstream is reachable. |
-| Handler | `api/handlers/intent/connect_handler_test.go` | Against a fake service: transport, error mapping, and that a replayed key returns the original rather than a new intent. |
-| Mocks | `api/internal/intent/mocks/{repository,service}.go` | Per-method error knobs and atomic counters, co-located so deleting the domain takes them along. |
-
-The three-layer split matters more here than it does in a CRUD app.
-Each layer's test substitutes exactly one thing, which is what lets the
-ordering assertions be about ordering rather than about SQLite:
-
-```
-handler → Service (validates, enforces ordering) → Repository (persists)
-             ↑                                          ↑
-             FakeService (handler tests)                 FakeRepository (service tests)
-                                                         Real sqlite (repository tests)
+```bash
+go test -tags rehearsal -count=1 -v -run TestMovingATask ./rehearsal
 ```
 
-`provider` is the natural second slice, because the fake adapter it
-introduces is what every later domain's tests are written against.
+- It builds the programs from this tree. `REHEARSAL_PROGRAMS=<folder>` uses ones already built.
+- It runs in a closed box: no network but its own, an empty home, no settings from outside, and no program outlives it. It refuses to start if anything real is in reach.
+- It fails when a provider in the catalogue has no pretend address.
+- Renting stories run twice, through the API and through the CLI. Task stories use System Monitor's API.
+- The stories in `ui/scripts/real-stories.mjs`, and those on System Monitor's own page in `ui/scripts/monitor-stories.mjs`, run in a real browser, at computer and phone size, only by what is on the screen. A person signs in there with an email and a password. A console error the story does not name fails it.
+- `REHEARSAL_PICTURES=<folder>` keeps a picture of each page a browser story failed on, and of the steps a story names with `given.picture`.
+- Its second computer, Attic, joins with a real pairing code and has its own System Monitor, queue and agent.
+- Made up inside the box: the providers, the dollar's exchange rate, Vrooli Onboarding's page for a key, `systemctl`, `loginctl`, and the `vrooli` commands Bridge's agent uses.
+- A pretend server has no SSH. Where a story needs a rented computer that joined, `install_test.go` stands in for Bridge's install over SSH. The pairing, the agent and the queue on it are real. So is System Monitor, which starts there only when a command asks for it, because joining starts no app.
+- A pretend server's disk is a folder. An image is a copy of it from the moment the image is made, and a server made from that image starts with the copy.
+- Kept files go through the real Data Backup Manager and the installed `kopia`, onto an empty folder of this computer's disk that is removed afterwards. Without `kopia` that story is left out.
+- An agent's identity comes from the Agent Manager in the box, for a session of the invented person. It means nothing anywhere else. When nobody answers an agent, the day passes by moving the deadline in both records of it.
+- Two stories need the other apps whose work System Monitor lists. They are stand-ins without any work.
+- Notification Hub is a stand-in that keeps what it was sent. The sender credential is real: the person issues it at the real sign-in service, from the names in `.vrooli/service-principals.json`.
+- Cloudflare is a stand-in at its own address, `api.cloudflare.com`, which the box's host list leads to `127.0.0.53`. The certificate comes from an authority made for that one story. Tunnel Manager trusts only that one there, through `SSL_CERT_FILE`, and has no setting for another address. The story first checks that nothing real is in reach, and ends if it is. The same stand-in answers name questions, with the time an answer may be kept. It plays Cloudflare's proxy too: a lookup then gives the proxy's address, and the proxy passes visitors on to the address in the record.
+- One story plants a rule that lets strangers past the sign-in of a published address. Tunnel Manager looks from outside there: `1.1.1.1` plays the public name server and `198.51.100.7` Cloudflare's edge, both only on the box's own `lo`.
+- Programs in the box may use the ports of websites and name servers. That is a setting of the box's own network, made before the stories start. They run as the ordinary person, without extra rights.
+- Compute Manager is built twice. The ordinary one refuses to rent for a task, because Bridge can't bring a finished System Monitor to a rental yet. The second is built with `-tags rehearsal` and brings it the way the page's button does. Only stories that call `rentsForTasks` use it. It is not proof that a real rental gets System Monitor.
+- `limits_test.go`, `TestLimitsHold`, `TestPaidAndSaid` and `TestTheLimitStopsATasksComputer` press the actions that cost money past the monthly limit. Letting a repeating task go on renting next month is not among them. The stories in `limits_test.go` check what the page is told, press anyway, and then compare the provider's own record of what it was asked for. A story ending in `WithCourier` needs System Monitor on a rental, which the ordinary Compute Manager can't bring there yet.
+- No program here can be given another date. For a new month, `began` makes a rental's record and everything the pretend provider has older. A task whose queue died gets its five-minute lease moved into the past the same way.
+- Another device at home reaches the pages at `192.168.1.20`, over plain http. That address is on the box's own `lo`.
+- One story waits out the ten minutes after which a rental that can't take tasks ends by itself.
+- While memory is short, the next story waits and says why. One that began goes on. It looks at the group of programs it runs in (waiting for more than 40% of five minutes, or 75% of the group's limit in use) and at what the whole computer has left (8 GB). At the end it says the most it used.
+- After each story it compares the provider's list, the month and the limit.
+- A line "left out: …" names a step it can't do yet. It is not proof.
 
-### Temporal workflow tests
+`TestWander` presses things in a random order. After every press it checks that the provider has
+a server for each computer that is on and none without a rental, that one agreed price made one
+server at most, that nothing passes the limit, and that what is said to be gone is gone. It names its seed.
+To repeat one walk:
 
-The canonical workflow inventory lives in
-[`FLOWS.md`](../concepts/FLOWS.md). Tests prove the state/event
-contracts documented there.
-
-Use temporal workflow tests when a domain has lifecycle states where
-some events are allowed and others are forbidden. Do not use coverage
-percentages as proof that the state space is complete; a suite can
-touch every line while never testing "retry after success" or
-"complete after cancel."
-
-Three state machines in this scenario earn that treatment, and
-[`FLOWS.md`](../concepts/FLOWS.md) is where their states and events are
-defined:
-
-- **Instance.** `requested`, `creating`, `running`, `draining`,
-  `destroyed`, plus `orphaned` and `unknown`, which reconciliation
-  assigns and nothing requests. The forbidden transitions are the
-  interesting ones: nothing leaves `orphaned` except through an
-  operator, and there is no transition out of `running` that is not
-  eventually destruction, because there is no pause.
-- **Reservation.** `held`, with a self-transition for heartbeat
-  re-reservation, then exactly one of `settled`, `released` or
-  `expired`. The invariant worth checking after every transition is
-  that a reservation reaches exactly one terminal state.
-- **Intent.** `reserving`, then `reserved`, `refused`, `fulfilled` or
-  `abandoned`. A `reserving` intent left behind by a crash is a
-  recoverable hold rather than a leak, and that is the whole reason the
-  state exists.
-
-These are domain policy, so production and tests call the same
-transition function. The provider call, the reservation call and the
-bridge call around them are the seams.
-
-The canonical API shape is:
-
-```
-api/internal/<domain>/
-  <flow>_workflow.flow.json     # hand: source of truth
-  <flow>_workflow.go            # hand: wrapper
-  <flow>_workflow_test.go       # hand: thin replay delegation
-  generated/<foldername>/
-    model.qnt
-    artifact.json
-    runtime.go
-    replay.go
+```bash
+go test -tags rehearsal -count=1 -run TestWander ./rehearsal \
+  -rehearsal.seed=<n> -rehearsal.walks=1 -rehearsal.steps=40
 ```
 
-`workflow.go` defines:
+One rehearsal needs two real computers:
+[the watcher on another computer](../operations/RUNBOOK.md#rentals-that-end-while-this-computer-is-off).
 
-- status and event types used by the generated topology declarations,
-- a pure `Transition(state, event)` wrapper around generated
-  status-transition helpers,
-- `CheckInvariants(state)` for rules that must hold after every
-  transition.
+## Requirements
 
-`model_conformance_test.go` uses
-`api/internal/testutil/modeltest` to prove:
-
-- every production status is represented,
-- every production event is represented,
-- every status/event pair has exactly one expected row,
-- duplicate, missing, and unknown rows fail loudly,
-- traces replay step-by-step against the production transition
-  function.
-- the generated formal artifact is fresh against the `*.flow.json`
-  contract, generated `.qnt` model, generator source, and checked
-  invariants.
-- the generated transition-table check is present as generated-check
-  metadata, not as a fake verified invariant.
-
-The canonical UI shape is:
-
-```
-ui/src/features/<domain>/
-  <Domain>Workflow.flow.json    # hand: source of truth
-  <Domain>Workflow.ts           # hand: wrapper
-  <Domain>Workflow.fixtures.ts  # hand: replay fixtures
-  <Domain>Workflow.test.ts      # hand: thin replay delegation (~5-8 lines)
-  generated/<foldername>/
-    model.qnt
-    artifact.json
-    runtime.ts
-    replay.helper.ts
-```
-
-Use TypeScript discriminated unions so impossible UI states are not
-representable. For example, an upload should not be able to hold both
-`{ status: "uploading" }` and a success payload through parallel
-booleans. Components dispatch events to the workflow and render the
-returned state; they do not duplicate transition rules in event
-handlers. Generated formal replay helpers build replay transitions with
-the shared `transitionFromReplayAdapter` helper plus generated fixture
-map types and generated `*ReplayFixtureContract` constants, so adding a
-generated status/event creates a type error until the runtime fixture
-exists.
-
-Workflow maturity is incremental:
-
-| Level | Name | Validation expectation |
-|---|---|---|
-| 1 | Inventory | Flow listed in `docs/concepts/FLOWS.md`. |
-| 2 | Workflow model | Pure transition and invariant checks exist. |
-| 3 | Matrix + traces | Every state/event pair and representative trace is executable. |
-| 4 | Declarative contract | A domain-local `*.flow.json` declares states, events, transitions, invariants, and named traces. |
-| 5 | Checked formal model | Quint/TLA+ or equivalent is generated from the contract, checked, and replayed by production tests. |
-
-This scenario is at level 1: the four flows are listed in
-[`FLOWS.md`](../concepts/FLOWS.md) and nothing executes. The scaffold's
-worked Level 5 flow was removed at detemplate time, so there is no
-in-tree reference to copy from. The instance lifecycle is the first
-flow that should climb the ladder, because its illegal transitions are
-the ones that cost money. The generic file layout per flow is:
-
-- The `flow-verifier` scenario CLI (`flow-verifier verify check|run`, `flows list|validate|explain`)
-- `api/internal/<domain>/flow/flow.json`
-- `api/internal/<domain>/flow/transition.go` (package `flow`)
-- `api/internal/<domain>/flow/flow_test.go` (thin replay delegation, package `flow`)
-- `api/internal/<domain>/flow/generated/{model.qnt,artifact.json,runtime.go,replay.go}` (package `generated`)
-- `ui/src/features/<domain>/flow/flow.json`
-- `ui/src/features/<domain>/flow/transition.ts`
-- `ui/src/features/<domain>/flow/fixtures.ts`
-- `ui/src/features/<domain>/flow/flow.test.ts` (thin replay delegation)
-- `ui/src/features/<domain>/flow/generated/{model.qnt,artifact.json,runtime.ts,replay.helper.ts}`
-
-`make temporal-models` invokes `flow-verifier verify check --root .`, which
-runs `quint typecheck`, `quint test`, `quint verify`, and deterministic MBT
-trace generation through the flow-verifier pipeline. It fails if the checked-in
-artifacts, generated declarations, or generated replay files are stale. The
-generated declarations provide state/event topology and formal freshness
-expectations, including concrete hashes for the contract, model, and generator.
-They also expose pure generated status-transition helpers derived from
-`*.flow.json`, so production code does not maintain a second abstract
-transition matrix. Generated Go and TypeScript replay tests load those
-artifacts through `modeltest` and replay generated transitions/traces against
-production transition functions. UI replay keeps the hand-authored runtime
-fixture map in `flow/fixtures.ts`; the generated
-`replay.helper.ts` owns freshness, matrix replay, and trace replay, and
-the hand-authored `.test.ts` is a ~5-line module that imports the helper
-and the fixtures and calls `runFormalReplay({ transition, fixtures })`
-at top level. An AST-level lint in `flow-verifier verify check` rejects any
-file that imports the helper without calling it.
-
-Formal artifacts use schema v5 coverage metadata. `transitionMatrixComplete`
-and `terminalTransitionsChecked` describe the generated matrix. `namedTraces`
-describes required hand-authored trace coverage. `generatedTraces` reports
-what Quint MBT traces visited, including `coveredPairs` and
-`allPairsCovered`; that field is informational and may be false.
-
-Schema v5 `*.flow.json` files no longer declare any output paths; the
-generated subpackage location is derived from the flow ID. The contract's
-`replay` block carries only `fixtureModule`, `fixtureExport`, and
-`transition` metadata.
-`flow-verifier flows validate`, `verify run`, and `verify check` validate each
-contract against the embedded flow schema before semantic validation, so
-unknown fields, missing required fields, old marker-based `replay.bindings`,
-and invalid enum values fail with contract-path context before Quint runs.
-`check` then compares the generated replay files byte-for-byte, which makes a
-missing production replay test a generator failure instead of a later review
-catch. Use `flow-verifier flows explain --flow <flow-id>` to inspect generated
-files, runtime typing, fixture contracts, topology, generated replay paths,
-fixture module expectations, coverage, and the exact commands to run next.
-
-A Quint/TLA+ model is only accepted when this full loop exists.
-Documentation-only formal specs are drift-prone and should not be
-added. Plain CRUD should stay plain; copy the Level 5 pattern only for
-flows with lifecycle states and illegal transitions.
-
-When adding or changing a Level 5 state/event:
-
-1. Edit the flow contract.
-2. Regenerate that flow with `flow-verifier verify run --root . --flow <flow-id>`.
-3. Update only runtime payload logic that the abstract model cannot own
-   (file handles, attempt ids, repository side effects, user-facing
-   messages).
-4. Update UI replay fixture modules; missing keys should be compile-time
-   failures via the generated formal replay fixture interface.
-5. Run `make temporal-models` before the regular scenario tests.
-
-## UI testing
-
-### Mock builders for `api/*` surfaces
-
-`vi.mock(path, factory)` is hoisted before any user import resolves;
-a wrapper imported from `test-utils` would be in the temporal dead
-zone at hoist time. The escape hatch is to keep the `vi.mock` call
-inline at the top of each test file, but move the *factory body* into
-a builder function that runs when the closure executes — which is
-*after* imports initialise.
-
-`@/test-utils` exports shared, cross-feature mock builders such as
-`makeApiMocks()`. Feature-specific builders live beside the feature so
-deleting the feature takes its mocks with it (import
-`make<Domain>Mocks()` from `features/<domain>/mocks/<domain>`).
-
-Canonical shape:
-
-```tsx
-import { makeApiMocks } from "@/test-utils";
-
-vi.mock("../../api/health", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../../api/health")>();
-  return { ...actual, ...makeApiMocks() };
-});
-```
-
-Defaults are picked so the most common test paths work no-args:
-`makeApiMocks().fetchHealth` resolves to a healthy response. The
-`...actual` spread keeps non-mocked exports (the `ApiError` class,
-re-exported proto types) intact — only network-touching functions are
-substituted.
-
-A feature with its own API surface adds a second `vi.mock` for its
-client and a feature-local builder; per-test overrides use vitest's
-standard pattern *after* the mock is wired
-(`vi.mocked(client.method).mockResolvedValueOnce(...)`). The inventory
-feature is where this scenario will first need the two-mock shape: one
-mock for the shared health surface and one for `api/inventory`.
-
-When a third lib/* surface lands (e.g., `lib/users.ts`), follow the
-same pattern: builder in `ui/src/test-utils/mocks/<surface>.ts`, self-
-test alongside, re-export from `test-utils/index.ts`.
-
-## CLI testing
-
-### Testing API-backed commands
-
-When a scenario adds its first API-backed command (in
-`cli/domains/<domain>/`), the canonical pattern is:
-
-```go
-package instance_test
-
-import (
-    "encoding/json"
-    "net/http"
-    "testing"
-
-    clitest "compute-manager/cli/internal/testutil"
-)
-
-func TestInstanceList(t *testing.T) {
-    server := clitest.NewAPIServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-        if r.URL.Path != "/api/v1/instances" {
-            t.Fatalf("unexpected path: %s", r.URL.Path)
-        }
-        _ = json.NewEncoder(w).Encode([]map[string]any{
-            {"id": "i-1", "state": "running"},
-        })
-    }))
-    _ = server // server.URL is wired into API_BASE_URL by NewAPIServer
-
-    app, err := NewApp()
-    if err != nil { t.Fatalf("NewApp: %v", err) }
-
-    out := clitest.CaptureStdout(t, func() error {
-        return app.Run([]string{"instance", "list"})
-    })
-
-    if !strings.Contains(out, "running") {
-        t.Fatalf("expected instance state in output, got: %s", out)
-    }
-}
-```
-
-The CLI carries one assertion no other surface can make. The verb list
-for a lifecycle domain is itself a cost-safety contract: `create`,
-`describe`, `list` and `destroy`, and nothing that reads as a pause.
-`cli/domains/instance/verbs_test.go` asserts that, per
-`COMPUTEM-P0-007`, and it is the reason the CLI has a required
-validation layer on a requirement about a missing method.
-
-Why each piece:
-
-1. **`NewAPIServer`** wraps `httptest.NewServer` and sets `API_BASE_URL`
-   to the test server's URL via `t.Setenv` — cli-core's APIBase
-   resolver picks it up. Auto-restored at end-of-test.
-2. **Real httptest.Server**, not a Recorder. Same reasoning as the API
-   side: Recorder fakes `Flusher`/`Hijacker`; a real socket catches
-   SSE/streaming bugs that have shipped before.
-3. **`CaptureStdout`** captures the human output written by
-   `RenderProtoList`, `RenderProtoMutation`, or the `RunContext`
-   report helpers. Use it instead of `--json` when you want to assert
-   on the contract scenario users actually see.
-4. **`go test -race`** is enforced by CI (`.github/workflows/test.yml`).
-   `CaptureStdout` swaps `os.Stdout` and the test server runs in a
-   separate goroutine; race coverage keeps both honest.
+`requirements/` has one entry for each target in [PRD.md](../../PRD.md), with the tests that
+prove it. A test names its target in a comment on its first line:
+`// [REQ:COMPUTEM-P0-004]`. An entry under "Missing" says what no test shows yet. A comprehensive
+Test Genie run earns the statuses, so never set one by hand. Check with
+`vrooli scenario requirements validate compute-manager`.
 
 ## Coverage thresholds
 
-### Go (API + CLI)
-
-Both Go modules gate on a 75% total floor in CI. The threshold is
-intentionally lower than the UI's 85% because Go has more
-declaration-only surface (interfaces, generated proto types, struct
-types) that doesn't carry executable lines — 75% in Go is roughly
-equivalent to 85% in TypeScript by lines-per-meaningful-coverage.
-
-`internal/testutil/...` is excluded from the denominator. Those
-packages exist to support tests; including them would create the wrong
-incentive (writing tests *of* test helpers to inflate the gate). Each
-test-utils package has its own self-test (see
-`internal/testutil/db/sqlite_test.go`,
-`internal/testutil/httpx/server_test.go`, etc.) so the substrate
-itself is still verified — it's just not what the production-coverage
-number tracks.
-
-Raise toward 80%/85% as scenarios stabilise. Tighten the threshold
-rather than loosening it when a new file lands without tests; that's
-the signal that drives the test-first habit.
-
-Coverage is the weakest gate in this scenario, and it is worth saying
-so plainly. A suite can hold 85 percent while never staging a lost
-response, never advancing the clock past an expiry, and never checking
-the second direction of a sweep. The percentage is a floor against
-untested new files, not evidence that the cost-safety properties hold.
-The evidence is the named tests above and the requirement tags they
-carry.
-
-## Common patterns and anti-patterns
-
-| ✅ DO | ❌ DON'T |
+| Part | At least |
 |---|---|
-| `mocks.FakeClock` for time-dependent assertions | `time.Sleep(150 * time.Millisecond)` then assert on a fuzzy match |
-| `httpx.NewLiveServer` for handler tests | `httptest.NewRecorder` (hides SSE-flusher bugs) |
-| `getByTestId(selectors.x.y)` for stable selectors | `getByText("Save")` (breaks the moment copy changes) |
-| `vi.mock("./api/health", async (importOriginal) => …)` inline at top of file | Helper-wrapped `vi.mock` (TDZ at hoist time) |
-| `makeHealthResponse({ status: "degraded" })` for variants | Hardcoded literal payload in three different tests |
-| Per-method error knob (`PingErr error`) on fakes | Single global "fail mode" boolean across the fake |
-| `var _ Pinger = (*sql.DB)(nil)` to lock the contract at compile time | Runtime "does this satisfy" check in init |
-| Adding new seams to [`SEAMS.md`](SEAMS.md) at the same commit | "We'll document it later" |
-| `FakeAdapter` for every provider interaction | A test that reaches a cloud API, tagged or not, inside `go test ./...` |
-| Asserting the provider was never called, to prove a refusal | Asserting only on the returned error, which cannot prove the call did not happen |
-| Recording an ordered call log and asserting on the order | Comparing two `time.Now()` readings to prove one thing happened before another |
-| Staging both directions of divergence in one reconciliation test | A sweep test that only stages an orphan and reads as complete |
-| Asserting the settled quantity | Asserting only that settle was called, which passes with the wrong number |
-| An AST assertion for a thing that must not exist | A review convention for the same thing, which works until the reviewer changes |
-| A fake that can fail halfway | A fake that always succeeds, which proves nothing this scenario cares about |
+| API and CLI | 75% each |
+| Pages | 85% of lines, statements and branches, 78% of functions |
+
+They are in `.vrooli/testing.json`. Raise them, never lower them. Coverage only shows
+untested files: whether money is safe is shown by the tests above.
 
 ## Cross-references
 
-- **Seams definition + adding new seams**: [`SEAMS.md`](SEAMS.md).
-- **The flows and state machines these tests prove**: [`FLOWS.md`](../concepts/FLOWS.md).
-- **The domains each test belongs to**: [`DOMAINS.md`](../concepts/DOMAINS.md).
-- **Why the provider adapter has four methods, and why the reconciler never resolves**: [`DECISIONS.md`](DECISIONS.md).
-- **The upstream defects a test must not assume away**: [`PROBLEMS.md`](PROBLEMS.md).
-- **The error taxonomy the failure-path tests assert on**: [`ERROR-HANDLING.md`](ERROR-HANDLING.md).
-- **What wave one of measurement can capture against the fake alone**: [`PERFORMANCE.md`](PERFORMANCE.md).
-- **Skill bundle for testing-related work** (load before substantial test changes):
-  use the prompt-manager skill reader for `architecture-lenses` and
-  `unit-testing-architecture-steer`.
-- **Test runner used by CI and `vrooli scenario test`**: see
-  `.github/workflows/test.yml` and `packages/cli-core/cmd/scenario_test.go`.
-- **Why no inline mocks in `*_test.go` files**: the testutil package
-  is the single source of fake behavior. Inline mocks in tests
-  fragment the contract; when the interface grows a method, every
-  inline mock has to be updated. One mock in `mocks/`, one update.
+- [SEAMS.md](SEAMS.md): where a test puts something else in place
+- [ERROR-HANDLING.md](ERROR-HANDLING.md): the failures and what a caller sees
+- [PROBLEMS.md](PROBLEMS.md): what nothing proves yet

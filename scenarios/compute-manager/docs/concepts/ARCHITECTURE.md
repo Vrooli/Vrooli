@@ -1,7 +1,6 @@
 # Architecture — Compute Manager
 
-This document is the scenario's system map. It explains the invariant
-shape inherited from the `react-vite` template, then points to the
+This document is the scenario's system map. It points to the
 specialized documents that own product domains, workflows, data,
 integrations, deployment, operations, and business strategy.
 
@@ -32,27 +31,23 @@ This document does not own:
 
 ## Scenario Shape
 
-> **Status: partially implemented.** The scenario was generated from the
-> `react-vite` template on 2026-09-03. The provisioning, metering,
-> reconciliation, expiry, enrollment, CLI and inventory slices now exist;
-> provider-live proof and several post-launch controls remain open.
-
 Compute Manager acquires, tracks and retires remote compute, and knows what it
 costs. It owns **capacity and cost, and nothing else.**
 
-The scenario is the standard surface shape plus two unattended loops:
+The scenario is the standard surface shape plus jobs that run by themselves:
 
 - **API** (`api/`) - Go with Connect-RPC over proto-owned wire contracts. The
   only place business logic lives.
 - **CLI** (`cli/`) - full headless parity, with every verb manifest-declared so
   it is dispatchable and governable through `vrooli-bridge`. A verb that exists
   only as Go code cannot be relayed.
-- **UI** (`ui/`) - React with Vite and TypeScript. An inventory-first operator
-  surface whose job is to make cost and expiry impossible to miss.
+- **UI** (`ui/`) - React with Vite and TypeScript. Computers first, with cost and
+  end time beside each. Its parts are in `packages/compute-ui`.
 - **Storage** - one scenario-owned SQLite database. No external service, no
   cache, no queue.
-- **Reconciler and expiry sweeper** - two scheduled loops that run with no
-  operator present. Both are idempotent, resumable and bounded.
+- **Unattended jobs** - `api/internal/app` runs the rental engine, the comparison
+  with providers and the rest under one runner. Each can stop at any point and go on
+  from the record.
 
 There is no local resource dependency of any kind. A scenario that provisions
 infrastructure looks like it should need infrastructure; it does not. The
@@ -62,18 +57,18 @@ machines it creates live at a provider, not here.
 ## System Boundaries
 
 The boundary is the whole design. Four neighbours already own everything
-adjacent to capacity, and this scenario delegates to all four in a single
-provisioning flow rather than absorbing any of them.
+adjacent to capacity, and this scenario asks them instead of absorbing any of
+them.
 
 | Concern | Owner | This scenario's part |
 |---|---|---|
-| Node identity, pairing, scopes, dispatch | `vrooli-bridge` | Creates the Machine record and starts onboarding |
+| Node identity, pairing, scopes, dispatch | `vrooli-bridge` | Asks once to join each server it rented |
 | SSH, first touch, bootstrap | `vrooli-bridge` | **None.** Contains no SSH code and never will |
-| Credit, entitlements, wallets, invoices | `landing-page-business-suite` | Reserves and settles; stores only reservation identifiers |
-| Agent spend limits | `treasury` | Consulted on the agent-initiated path only |
+| Credit, entitlements, wallets, invoices | `landing-page-business-suite` | Holds and settles credit, only for rentals paid with it |
+| Agent spend limits | `treasury` | Asks it before an agent spends |
 | Public hostnames, DNS, ingress | `tunnel-manager` | None |
 | Deploying scenarios onto a machine | `scenario-to-cloud`, `deployment-manager` | None. Delivers a node, not a workload |
-| The sellable definition | `offer-desk` | Declares the meter; publishes an offer |
+| The sellable definition | `offer-desk` | None today |
 
 Two boundary rules are load-bearing:
 
@@ -95,29 +90,23 @@ remains intentional only where a payload is genuinely not proto-typed.
 The ordering rules below are the substance of this scenario. Most of its failure
 modes are ordering mistakes rather than logic mistakes.
 
-**Record intent, then reserve credit, then call the provider.** Writing the
-intent first means a crash during reservation leaves a recoverable record
-rather than an invisible hold. A refusal leaves a cheap `refused` intent, while
-a create that succeeds with a lost response remains recoverable. This is the
-invariant the reconciler depends on.
+**Record the operation, hold the money, then call the provider.** The operation and its key
+are written first, and the limit is checked in the same transaction that promises the money.
+So a refusal means the provider was never called, and a create whose answer was lost is found
+again by its mark and never bought twice.
 
-**Enrollment comes after running and is allowed to fail.** The instance is real,
-metered and expiring whether or not bridge is reachable.
+**Joining Bridge comes after running and may fail.** The server is real, costs money and ends
+on time whether or not Bridge answers.
 
 **Usage derives from transitions this scenario caused**, never from a loop that
 observes what is running. A dead observer stops billing while the provider keeps
 charging.
 
-**The reconciler reports and never destroys.** Findings are rows an operator
-acts on. Marking precedes sweeping, so a reconciler defect cannot destroy a
-running node. For a local record whose provider instance is already gone, the
-reconciler may invoke the meter's explicit settlement callback to close the
-known usage window; it never calls the provider destroy operation.
+**Comparing with the provider never writes there.** A server we did not rent is shown, and a
+person decides. Only an exact "not found" from the provider means that a server is gone.
 
-The provider boundary is four methods: create, describe, list, destroy. There is
-no stop, because a stopped instance still bills at the full rate on most
-providers. Each adapter also declares its provider's billing facts as data
-rather than hiding them.
+The provider boundary has no stop, because a server that is switched off usually still costs
+the full price. Each provider's billing facts are data in the accounts catalogue.
 
 See [`FLOWS.md`](FLOWS.md) for the sequences and state machines, and
 [`DATA.md`](DATA.md) for what each step writes.
@@ -132,17 +121,15 @@ business-vocabulary-free and used by unrelated domains or surfaces.
 |---|---|---|---|
 | `api/internal/server/` | Compose modules and middleware into one HTTP server. | Server lifecycle is not a product capability. | API entrypoint and handler modules. |
 | `api/internal/module/` | Shared module and endpoint descriptor types. | Domain modules return this common shape. | Handler packages, server, endpoint codegen. |
-| `api/internal/modules/` | Thin registry for schemas and endpoints. | Boot/codegen need central lists; logic stays domain-owned. | `main.go`, `gen-endpoints`. |
+| `api/internal/modules/` | Thin registry for schemas and endpoints. | Boot/codegen need central lists; logic stays domain-owned. | `api/internal/app`, `gen-endpoints`. |
 | `api/internal/database/` | System schema and DB reachability seam. | Cross-cutting DB infrastructure, not one domain's data. | API boot, health. |
 | `api/internal/middleware/` | Request logging, recovery and correlation. | Cross-cutting HTTP concerns, not one domain's behaviour. | Server composition. |
-| `api/internal/httpc/` | Outbound HTTP client construction with bounded timeouts. | Every outbound seam needs the same budget discipline. | Provider, metering and bridge clients. |
 | `api/internal/capabilities/` | Capability descriptor registry for the describe endpoint. | Platform-level introspection, not a product capability. | Capabilities handler. |
 | `api/internal/testutil/` | Cross-domain test harnesses and fakes. | Used by unrelated domains; domain fakes stay domain-local. | API tests. |
 | `ui/src/test-utils/` | Cross-feature render helpers, a11y helpers, and model tests. | Used by unrelated UI features. | UI tests. |
 
-A deterministic clock seam is specified in `../internal/SEAMS.md` and does
-not exist yet. The expiry sweeper and the reconciler schedule both depend
-on it, so it lands with the first of those.
+Time comes from a `Now` function that each domain is given, so its tests can let hours
+pass without sleeping.
 
 If shared infrastructure starts using product vocabulary, move that
 piece back into the owning domain or split a new domain first.
@@ -158,13 +145,15 @@ For a normal proto-backed domain:
    `packages/proto/schemas/compute-manager/v1/<domain>/`.
 2. Add API domain code under `api/internal/<domain>/`.
 3. Add transport code under `api/handlers/<domain>/`.
-4. Register schemas/endpoints in `api/internal/modules/registry.go`
-   and mount the module in `api/main.go`.
-5. Add CLI commands under `cli/domains/<domain>/`.
-6. Add UI API wrappers under `ui/src/api/<domain>.ts` and UI feature
-   code under `ui/src/features/<domain>/`.
-7. Update selectors, strings, endpoints, tests, and the docs contract
-   in `docs/manifest.json`.
+4. Register its schema and endpoints in `api/internal/modules/registry.go`, and put it
+   together in `api/internal/app`.
+5. Add CLI commands under `cli/domains/<domain>/` and in `cli/manifest.json`.
+6. Add the page under `ui/src/pages/`, and parts that System Monitor needs too in
+   `packages/compute-ui`. See [UI-ARCHITECTURE.md](UI-ARCHITECTURE.md).
+7. Run `make endpoints`, and update strings, tests, `requirements/` and
+   `docs/manifest.json`.
+
+Never edit generated files. Change dependencies through Scenario Dependency Analyzer.
 
 For detailed product ownership, update [`DOMAINS.md`](DOMAINS.md).
 For persistence and retention, update [`DATA.md`](DATA.md). For
@@ -172,32 +161,15 @@ temporal behavior, update [`FLOWS.md`](FLOWS.md).
 
 ## Architecture Maturity
 
-Honest reading: the contract is authored and nothing is implemented.
-
-| Area | Maturity | Evidence | Remaining Drift |
-|---|---|---|---|
-| Product contract | In progress | PRD with 15 operational targets; requirements validation reports zero structural findings | P0/P1 claims remain planned until their full evidence set and live proof are complete |
-| Domain design | In progress | Provider, intent, instance, meter, reconcile, expiry, enroll and provision packages exist | Post-launch ceiling and daily cost domains remain unimplemented |
-| API | Partial implementation | Proto-backed lifecycle, adoption, reconciliation, metering and health endpoints are registered | Provider-live proof and remaining post-launch endpoints are open |
-| CLI | Partial implementation | Manifest-declared instance, intent, meter and reconcile commands are wired | Full operator workflow evidence remains open |
-| UI | Partial implementation | Inventory, findings and instance-detail routes render with component and accessibility tests | Browser health evidence and remaining visual findings are open |
-| Docs | In progress | Operational and contract docs are being aligned with implemented behavior | Several generated design-era statements still require cleanup |
-| Storage | Implemented slice | Scenario-owned SQLite schema is loaded through the domain schema provider | Retention/pruning and production migration evidence remain open |
-
-The remaining implementation slices should extend the fake-provider spine with
-the post-launch controls and then prove the provider adapter against a real
-credentialed environment. The expensive failure modes are reachable without a
-real API key; provider billing and enrollment behavior are not.
-
+Everything in [PRD.md](../../PRD.md) but the proof on a real provider is built.
+[The requirements](../../requirements/README.md) name what proves each target, and
+[PROBLEMS.md](../internal/PROBLEMS.md) what stays open.
 
 ## Intentional Deviations
 
 | Date | Deviation | Reason | Revisit Trigger |
 |---|---|---|---|
-| 2026-09-03 | The provider interface is four methods, not the ten-method shape used by the existing local-virtual-machine provider seam elsewhere in the fleet. | Stop, snapshot and reset were shaped by local virtual machines where stopping is free. On most cloud providers a stopped instance still bills at the full rate. | A provider whose stopped instances genuinely cost nothing, and a workload that needs suspension rather than destruction. |
-| 2026-09-03 | Requirement validations name the test path they will occupy and stay `not_implemented` until that test exists. | A validation marked `implemented` against a file that does not exist is the fabricated claim the validator rejects. | Each entry flips as its test lands. |
-| 2026-09-03 | Every experience page is `draft` and every claim is tier `aspirational`. | Machine-tier claims gate CI and require stable selectors. There is no UI to select against. | Claims promote to machine tier as the real surface is built. |
-| 2026-09-03 | The template example region pin was raised from `experience-surface@1.0.0` to `1.0.3` before the example was removed. | The template pins a version that no longer resolves, so a generated scenario fails experience validation out of the box. | Template fixes its pin. |
+| 2026-09-03 | The provider interface has no stop, snapshot or reset, unlike the shape used by the existing local-virtual-machine provider seam elsewhere in the fleet. | Stop, snapshot and reset were shaped by local virtual machines where stopping is free. On most cloud providers a stopped instance still bills at the full rate. | A provider whose stopped instances genuinely cost nothing, and a workload that needs suspension rather than destruction. |
 
 
 ## Documentation Architecture
@@ -220,7 +192,6 @@ question, one canonical home.
 | Seams and test doubles | `docs/internal/SEAMS.md` |
 | Testing strategy | `docs/internal/TESTING.md` |
 | Known drift and deferred work | `docs/internal/PROBLEMS.md` |
-| Change history | `docs/internal/PROGRESS.md` |
 
 Every durable scenario document should be registered in
 `docs/manifest.json`. Put deep domain-specific documentation under
@@ -228,7 +199,6 @@ Every durable scenario document should be registered in
 
 ## Cross-References
 
-- [`START-HERE.md`](../START-HERE.md) — first implementation workflow
 - [`QUICKSTART.md`](../QUICKSTART.md) — clone-to-running flow
 - [`DOMAINS.md`](DOMAINS.md) — bounded contexts and ownership
 - [`FLOWS.md`](FLOWS.md) — workflow and state-transition map
@@ -240,4 +210,3 @@ Every durable scenario document should be registered in
 - [`../internal/TESTING.md`](../internal/TESTING.md) — test patterns
 - [`../internal/ERROR-HANDLING.md`](../internal/ERROR-HANDLING.md) — error semantics
 - [`../internal/PROBLEMS.md`](../internal/PROBLEMS.md) — known issues / tech debt
-- [`../internal/PROGRESS.md`](../internal/PROGRESS.md) — lifecycle log

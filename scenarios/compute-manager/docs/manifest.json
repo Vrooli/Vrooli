@@ -1,8 +1,8 @@
 {
   "version": "2.0.0",
   "title": "Compute Manager Documentation",
-  "description": "Documentation contract for the template-manager generated from the react-vite template",
-  "defaultDocument": "START-HERE.md",
+  "description": "What to read about Compute Manager, and what each document owns",
+  "defaultDocument": "QUICKSTART.md",
   "contract": {
     "kind": "scenario-docs",
     "template": "react-vite",
@@ -72,44 +72,6 @@
           }
         },
         {
-          "path": "START-HERE.md",
-          "docType": "start-here",
-          "title": "Start Here",
-          "aliases": [
-            "start",
-            "orientation",
-            "onboarding"
-          ],
-          "description": "First implementation session after scenario generation",
-          "audience": [
-            "developers",
-            "agents"
-          ],
-          "canonicalFor": [
-            "orientation",
-            "first-implementation-session"
-          ],
-          "maturity": "draft",
-          "requiredBy": [
-            "generated",
-            "oriented"
-          ],
-          "completion": "required",
-          "ownerSkills": [
-            "scenario-generation"
-          ],
-          "validation": {
-            "requiredHeadings": [
-              "Initialization Protocol",
-              "Architecture Rules",
-              "Replacing The Example Domain"
-            ],
-            "forbiddenPlaceholders": [
-              "[pending]"
-            ]
-          }
-        },
-        {
           "path": "manifest.json",
           "docType": "manifest",
           "title": "Documentation Manifest",
@@ -166,11 +128,11 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "\ud83c\udfaf Overview",
-              "\ud83c\udfaf Operational Targets",
-              "\ud83e\uddf1 Tech Direction Snapshot",
-              "\ud83e\udd1d Dependencies & Launch Plan",
-              "\ud83c\udfa8 UX & Branding"
+              "🎯 Overview",
+              "🎯 Operational Targets",
+              "🧱 Tech Direction Snapshot",
+              "🤝 Dependencies & Launch Plan",
+              "🎨 UX & Branding"
             ],
             "forbiddenPlaceholders": [
               "[Summarize the permanent capability this scenario adds]",
@@ -197,7 +159,7 @@
             "ui-tokens",
             "accessibility-design"
           ],
-          "maturity": "draft",
+          "maturity": "active",
           "requiredBy": [
             "generated",
             "oriented"
@@ -210,8 +172,11 @@
           "validation": {
             "requiredHeadings": [
               "Intent",
-              "Feedback & State",
-              "Request Lifecycle"
+              "Pages",
+              "Rules",
+              "Look",
+              "UX-State Contract",
+              "Accessibility"
             ],
             "forbiddenPlaceholders": [
               "[pending]"
@@ -245,10 +210,10 @@
           "validation": {
             "requiredHeadings": [
               "Prerequisites",
-              "1 \u2014 Setup",
-              "2 \u2014 Start",
-              "3 \u2014 Open",
-              "5 \u2014 Run the tests"
+              "1 — Setup",
+              "2 — Start",
+              "3 — Open",
+              "5 — Run the tests"
             ],
             "forbiddenPlaceholders": [
               "[pending]"
@@ -296,7 +261,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Scenario Shape",
               "System Boundaries",
               "Contracts And Data Flow",
@@ -350,7 +314,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Domain Inventory",
               "Domain Details",
               "Shared Concepts",
@@ -486,13 +449,9 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Flow Inventory",
               "Flow Details",
               "State Machines",
-              "Maturity Ladder",
-              "Production Shape",
-              "Deferred / Unmodeled Flows",
               "Cross-References"
             ],
             "forbiddenPlaceholders": [
@@ -533,7 +492,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Storage Overview",
               "Data Ownership",
               "Schema Map",
@@ -582,11 +540,9 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Dependency Inventory",
               "Vrooli Resources",
               "Scenario Dependencies",
-              "Third-Party Services",
               "Failure Modes",
               "Cross-References"
             ],
@@ -616,17 +572,18 @@
             "ui-architecture",
             "ui-slot-taxonomy"
           ],
-          "maturity": "draft",
+          "maturity": "active",
           "requiredBy": [
             "generated"
           ],
           "completion": "optional",
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
+              "Two Homes",
               "Source Layout",
+              "An Invented World",
               "Slots Are A Contract",
-              "Adoption Resolver Flow",
+              "Experience Contract",
               "Extending The Manifest",
               "Cross-References"
             ],
@@ -660,10 +617,8 @@
           "completion": "required",
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "The Comparison",
               "The Primary Surface",
-              "Shell Configuration",
               "What The Design Is Accountable For",
               "Information Architecture",
               "Cross-References"
@@ -712,7 +667,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Role In Vrooli",
               "Customer / Buyer",
               "Packaging",
@@ -759,7 +713,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Audience And Positioning",
               "Channels",
               "Launch Motion",
@@ -813,7 +766,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Supported Tiers",
               "Runtime Requirements",
               "Packaging",
@@ -834,7 +786,7 @@
             "operations-runbook",
             "operator-runbook"
           ],
-          "description": "Operator procedures for running, diagnosing, recovering, and maintaining the scenario",
+          "description": "What a person or an agent does to run it, and what to do when something is wrong",
           "audience": [
             "operators",
             "developers",
@@ -845,7 +797,7 @@
             "operator-procedures",
             "incident-response"
           ],
-          "maturity": "draft",
+          "maturity": "active",
           "requiredBy": [
             "deployable"
           ],
@@ -855,8 +807,11 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Start / Stop / Status",
+              "Renting",
+              "The Watcher",
+              "Servers For Other Vrooli Apps",
+              "Website Verification Worker",
               "Common Incidents",
               "Backup / Restore",
               "Maintenance Tasks",
@@ -901,7 +856,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Signals",
               "Logs",
               "Metrics",
@@ -932,7 +886,7 @@
             "troubleshoot",
             "common-failures"
           ],
-          "description": "Common issues and fixes for any scenario built from this template",
+          "description": "Symptoms with a known cause and a fix that repeats",
           "audience": [
             "users",
             "operators",
@@ -957,44 +911,6 @@
               "Storage",
               "Proto codegen",
               "When to add a new entry here",
-              "Cross-references"
-            ],
-            "forbiddenPlaceholders": [
-              "[pending]"
-            ]
-          }
-        },
-        {
-          "path": "guides/choosing-ui.md",
-          "docType": "guide",
-          "title": "Choosing the UI",
-          "aliases": [
-            "choose-ui",
-            "shell",
-            "adopt-components"
-          ],
-          "description": "Decide, configure, adopt, build: the one path from the generated shell to a product-shaped UI, with the shell's settings and the library assets to link",
-          "audience": [
-            "developers",
-            "agents"
-          ],
-          "canonicalFor": [
-            "ui-decision",
-            "shell-configuration",
-            "component-adoption"
-          ],
-          "maturity": "stub",
-          "requiredBy": [
-            "generated"
-          ],
-          "completion": "required",
-          "validation": {
-            "requiredHeadings": [
-              "Purpose Of This Document",
-              "1. Decide",
-              "2. Configure",
-              "3. Adopt",
-              "4. Build",
               "Cross-references"
             ],
             "forbiddenPlaceholders": [
@@ -1131,72 +1047,6 @@
           }
         },
         {
-          "path": "reference/ui-manifest.md",
-          "docType": "ui-manifest-reference",
-          "title": "UI Manifest",
-          "aliases": [
-            "ui-slots-reference",
-            "scenario-ui-manifest"
-          ],
-          "description": "Slot table, path-pattern tokens, and adoption-resolver resolution order for the scenario UI manifest",
-          "audience": [
-            "developers",
-            "agents"
-          ],
-          "canonicalFor": [
-            "ui-manifest-reference"
-          ],
-          "maturity": "draft",
-          "requiredBy": [
-            "generated"
-          ],
-          "completion": "optional",
-          "validation": {
-            "requiredHeadings": [
-              "Contract",
-              "Slots",
-              "Path-Pattern Tokens",
-              "Resolution Order (Adoption Resolver)",
-              "Overlays",
-              "Cross-References"
-            ],
-            "forbiddenPlaceholders": [
-              "[pending]"
-            ]
-          }
-        },
-        {
-          "path": "reference/component-library-gaps.md",
-          "docType": "reference",
-          "title": "Component Library Gaps",
-          "aliases": [
-            "library-gaps",
-            "rcl-gaps"
-          ],
-          "description": "What this scenario needed from react-component-library and could not link: ejections with reasons, missing assets, and the follow-up owed by the library",
-          "audience": [
-            "developers",
-            "agents"
-          ],
-          "canonicalFor": [
-            "component-library-gaps",
-            "ui-ejections"
-          ],
-          "maturity": "stub",
-          "requiredBy": [
-            "oriented"
-          ],
-          "completion": "optional",
-          "validation": {
-            "requiredHeadings": [
-              "Purpose Of This Document",
-              "Ejections",
-              "Missing Assets",
-              "Cross-References"
-            ]
-          }
-        },
-        {
           "path": "reference/provider-survey.md",
           "docType": "reference",
           "title": "Provider Survey",
@@ -1205,7 +1055,7 @@
             "resale-terms",
             "provider-terms"
           ],
-          "description": "Per-provider resale and third-party-use clauses with verbatim citations and retrieval dates, plus the rounding, price-change and billing-latency facts the pricing hypothesis depends on",
+          "description": "Whether a provider lets us sell its capacity, and how it bills, with clauses and dates",
           "audience": [
             "operators",
             "developers",
@@ -1216,19 +1066,20 @@
             "resale-permission",
             "provider-billing-facts"
           ],
-          "maturity": "draft",
+          "maturity": "active",
           "requiredBy": [
             "monetizable"
           ],
           "completion": "optional",
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
-              "Method",
-              "Retrieval Provenance",
+              "How To Read Terms",
+              "What Was Read, And When",
               "Resale And Third-Party Use",
+              "Per-Provider Detail",
               "Billing Facts",
-              "Cross-References"
+              "Not Shown Here",
+              "When To Read Again"
             ]
           }
         }
@@ -1252,7 +1103,7 @@
             "boundaries",
             "boundary-registry"
           ],
-          "description": "Boundary registry \u2014 every interface and its production / test fake",
+          "description": "Boundary registry — every interface and its production / test fake",
           "audience": [
             "developers",
             "agents"
@@ -1262,7 +1113,7 @@
             "test-substitution",
             "boundary-registry"
           ],
-          "maturity": "draft",
+          "maturity": "active",
           "requiredBy": [
             "generated",
             "implemented",
@@ -1274,14 +1125,10 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Wire contracts live in proto, not seams",
-              "Workflow transitions are not seams",
               "Current seams",
               "Adding a new seam",
-              "Architecture Alignment Notes",
               "UI-side seams",
               "What is NOT a seam",
-              "API contract manifest",
               "Cross-references"
             ],
             "forbiddenPlaceholders": [
@@ -1301,7 +1148,7 @@
             "error-semantics",
             "recovery"
           ],
-          "description": "Connect-RPC error translation, REST multipart exceptions, and UI i18n mapping",
+          "description": "What each failure means, what a caller gets, and what the engine does about it",
           "audience": [
             "developers",
             "agents"
@@ -1310,7 +1157,7 @@
             "error-semantics",
             "recovery-paths"
           ],
-          "maturity": "draft",
+          "maturity": "active",
           "requiredBy": [
             "generated",
             "validated"
@@ -1321,9 +1168,10 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Proto-Typed Operations",
-              "Sentinel Mapping",
-              "Multipart REST Exceptions"
+              "What a caller gets",
+              "What a provider says",
+              "Never in an error or a log",
+              "Cross-references"
             ],
             "forbiddenPlaceholders": [
               "[pending]"
@@ -1339,7 +1187,7 @@
             "test-strategy",
             "qa"
           ],
-          "description": "Scenario-specific test strategy, existing examples, and shared harness guidance",
+          "description": "What keeps tests away from the live store and keys, how to test each part, and the full rehearsal",
           "audience": [
             "developers",
             "agents"
@@ -1348,7 +1196,7 @@
             "testing-strategy",
             "local-test-examples"
           ],
-          "maturity": "draft",
+          "maturity": "active",
           "requiredBy": [
             "generated",
             "validated"
@@ -1360,8 +1208,13 @@
           ],
           "validation": {
             "requiredHeadings": [
+              "Before any test",
               "Shared guidance",
-              "Scenario-specific testing"
+              "Scenario-specific testing",
+              "The full rehearsal",
+              "Requirements",
+              "Coverage thresholds",
+              "Cross-references"
             ],
             "forbiddenPlaceholders": [
               "[pending]"
@@ -1402,7 +1255,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Data Sensitivity",
               "Auth And Authorization",
               "Secrets",
@@ -1447,7 +1299,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Budgets",
               "Current Measurements",
               "Known Constraints",
@@ -1486,7 +1337,6 @@
           "completion": "required",
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Decision Log",
               "Superseded Decisions",
               "Cross-References"
@@ -1505,7 +1355,7 @@
             "issues",
             "known-problems"
           ],
-          "description": "Known issues, tech debt, and deferred work specific to this scenario",
+          "description": "What is wrong or unproven and stays so for now",
           "audience": [
             "developers",
             "agents"
@@ -1541,65 +1391,9 @@
           },
           "validation": {
             "requiredHeadings": [
-              "What belongs here",
-              "What does NOT belong here",
-              "Entry template",
               "Entries",
-              "Architecture Drift",
+              "Drift To Watch For",
               "Cross-references"
-            ],
-            "forbiddenPlaceholders": [
-              "[pending]"
-            ]
-          }
-        },
-        {
-          "path": "internal/PROGRESS.md",
-          "docType": "progress",
-          "title": "Progress",
-          "aliases": [
-            "progress-log",
-            "changelog",
-            "handoff-log"
-          ],
-          "description": "Lifecycle log \u2014 append a row whenever work lands",
-          "audience": [
-            "developers",
-            "agents"
-          ],
-          "canonicalFor": [
-            "change-history",
-            "handoff-log"
-          ],
-          "maturity": "active",
-          "requiredBy": [
-            "generated",
-            "implemented",
-            "validated"
-          ],
-          "completion": "required",
-          "operations": {
-            "appendLog": {
-              "enabled": true,
-              "targetHeading": "Progress Log",
-              "format": "markdown-table",
-              "emptyMarker": "_No progress entries yet._",
-              "fields": [
-                "date",
-                "author",
-                "status",
-                "notes"
-              ],
-              "retention": {
-                "supportsReset": true,
-                "dateSource": "first-column",
-                "keepMinimumEntries": 0
-              }
-            }
-          },
-          "validation": {
-            "requiredHeadings": [
-              "Progress Log"
             ],
             "forbiddenPlaceholders": [
               "[pending]"

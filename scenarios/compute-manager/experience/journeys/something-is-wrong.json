@@ -1,0 +1,43 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-journey",
+  "schemaVersion": "1.0.0",
+  "journey": {
+    "id": "something-is-wrong",
+    "title": "A rental won't end",
+    "purpose": "From the first sign to what a person can do about it.",
+    "prd_refs": [
+      "OT-P0-007",
+      "OT-P1-008"
+    ]
+  },
+  "steps": [
+    {
+      "page": "your-computers",
+      "state": "default",
+      "intent": "It is still charging. Said first, with what it costs.",
+      "via": "attention"
+    },
+    {
+      "page": "your-computers",
+      "state": "default",
+      "intent": "See what is being tried and how to end it on the provider's own site.",
+      "via": "attention"
+    },
+    {
+      "page": "your-computers",
+      "state": "ended",
+      "intent": "It is gone, confirmed.",
+      "via": "computers"
+    }
+  ],
+  "claims": [
+    {
+      "id": "never-silent",
+      "type": "custom",
+      "tier": "manual",
+      "statement": "While a rental can't be ended, the first page says so and never calls it ended.",
+      "rationale": "It is money leaving by the hour."
+    }
+  ]
+}

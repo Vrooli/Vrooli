@@ -32,9 +32,9 @@ importers:
       '@vrooli/api-base':
         specifier: file:../../../packages/api-base
         version: file:../../../packages/api-base(@bufbuild/protobuf@2.14.0)(@testing-library/dom@10.4.1)(express@4.22.3)(typescript@5.9.3)
-      '@vrooli/flow-runtime':
-        specifier: file:../../../packages/flow-runtime
-        version: file:../../../packages/flow-runtime
+      '@vrooli/compute-ui':
+        specifier: file:../../../packages/compute-ui
+        version: file:../../../packages/compute-ui(@bufbuild/protobuf@2.14.0)(@connectrpc/connect@2.1.2(@bufbuild/protobuf@2.14.0))(@tanstack/react-query@5.59.0(react@19.2.6))(lucide-react@0.424.0(react@19.2.6))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@vrooli/iframe-bridge':
         specifier: file:../../../packages/iframe-bridge
         version: file:../../../packages/iframe-bridge(react@19.2.6)
@@ -1044,8 +1044,15 @@ packages:
     peerDependencies:
       express: ^4.18.2
 
-  '@vrooli/flow-runtime@file:../../../packages/flow-runtime':
-    resolution: {directory: ../../../packages/flow-runtime, type: directory}
+  '@vrooli/compute-ui@file:../../../packages/compute-ui':
+    resolution: {directory: ../../../packages/compute-ui, type: directory}
+    peerDependencies:
+      '@bufbuild/protobuf': ^2.11.0
+      '@connectrpc/connect': ^2.1.1
+      '@tanstack/react-query': ^5.59.0
+      lucide-react: '>=0.400.0'
+      react: 19.2.6
+      react-dom: 19.2.6
 
   '@vrooli/iframe-bridge@file:../../../packages/iframe-bridge':
     resolution: {directory: ../../../packages/iframe-bridge, type: directory}
@@ -3853,7 +3860,14 @@ snapshots:
       - supports-color
       - typescript
 
-  '@vrooli/flow-runtime@file:../../../packages/flow-runtime': {}
+  '@vrooli/compute-ui@file:../../../packages/compute-ui(@bufbuild/protobuf@2.14.0)(@connectrpc/connect@2.1.2(@bufbuild/protobuf@2.14.0))(@tanstack/react-query@5.59.0(react@19.2.6))(lucide-react@0.424.0(react@19.2.6))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)':
+    dependencies:
+      '@bufbuild/protobuf': 2.14.0
+      '@connectrpc/connect': 2.1.2(@bufbuild/protobuf@2.14.0)
+      '@tanstack/react-query': 5.59.0(react@19.2.6)
+      lucide-react: 0.424.0(react@19.2.6)
+      react: 19.2.6
+      react-dom: 19.2.6(react@19.2.6)
 
   '@vrooli/iframe-bridge@file:../../../packages/iframe-bridge(react@19.2.6)':
     optionalDependencies:

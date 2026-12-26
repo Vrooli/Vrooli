@@ -15,14 +15,9 @@
  *   beforeEach(async () => { await setLocale("en"); });
  *
  * The setup-file `beforeEach` runs first, so per-file overrides win.
- *
- * This file owns *setup-side-effects only*. Helpers tests reach for
- * (e.g. `interp`) live in `@/test-utils` so the setup-file remains a
- * pure registration surface — moving them out keeps test-setup.ts
- * single-purpose and makes the import graph for individual tests
- * easier to follow.
  */
 import "@testing-library/jest-dom/vitest";
+import { cleanup } from "@testing-library/react";
 import { installConsoleGuard, installJsdomTestEnvironment } from "@vrooli/api-base/testing";
 import { afterEach, beforeEach, vi } from "vitest";
 import { i18n } from "./i18n";
@@ -38,6 +33,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  cleanup();
   finishConsoleGuard();
 });
 

@@ -1,157 +1,174 @@
-package reconcile
+package reconcile_test
 
 import (
 	"context"
 	"database/sql"
+	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
+	"compute-manager/internal/pretend"
 	"compute-manager/internal/provider"
+	"compute-manager/internal/provider/digitalocean"
+	"compute-manager/internal/reconcile"
+
 	_ "modernc.org/sqlite"
 )
 
-func TestSweepReportsBothDirectionsWithoutDestroying(t *testing.T) { // [REQ:COMPUTEM-P0-003]
-	fake := &provider.Fake{}
-	created, err := fake.Create(context.Background(), provider.Spec{Region: "fsn1", Size: "small"})
+var ctx = context.Background()
+
+type rentals []reconcile.Rented
+
+func (r *rentals) Rented(context.Context) ([]reconcile.Rented, error) {
+	return slices.Clone([]reconcile.Rented(*r)), nil
+}
+
+type rig struct {
+	*reconcile.Service
+	cloud   *pretend.Cloud
+	rentals *rentals
+	adapter *digitalocean.Provider
+}
+
+func newRig(t *testing.T) *rig {
+	t.Helper()
+	db, err := sql.Open("sqlite", "file:"+filepath.Join(t.TempDir(), "found.db")+"?_pragma=synchronous(off)")
 	if err != nil {
 		t.Fatal(err)
 	}
-	findings, err := (Service{Provider: fake}).Sweep(context.Background(), []Local{{ProviderID: "missing", State: "running"}})
+	t.Cleanup(func() { db.Close() })
+	if _, err := db.Exec(reconcile.Schema()); err != nil {
+		t.Fatal(err)
+	}
+	cloud, base, stop := pretend.Serve("digitalocean", func() time.Time { return time.Date(2026, 11, 10, 9, 0, 0, 0, time.UTC) })
+	t.Cleanup(stop)
+	r := &rig{cloud: cloud, rentals: &rentals{}}
+	r.adapter = &digitalocean.Provider{BaseURL: base, Now: cloud.Now, Token: func(context.Context) (string, error) { return pretend.FullKey, nil }}
+	r.Service = &reconcile.Service{DB: db, Providers: provider.NewRegistry(r.adapter), Rentals: r.rentals, Now: cloud.Now}
+	return r
+}
+
+func (r *rig) compare(t *testing.T) {
+	t.Helper()
+	offers, err := r.adapter.Offers(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(findings) != 2 {
-		t.Fatalf("findings = %#v, want provider-only and local-only", findings)
-	}
-	if _, err := fake.Describe(context.Background(), created.ID); err != nil {
-		t.Fatalf("sweep destroyed provider instance: %v", err)
-	}
-	if fake.DestroyCalls != 0 {
-		t.Fatalf("destroy calls = %d, want 0", fake.DestroyCalls)
+	if err := r.Compare(ctx, "digitalocean", offers); err != nil {
+		t.Fatal(err)
 	}
 }
 
-func TestSweepSettlesLocalOnlyUsageWithoutDestroying(t *testing.T) { // [REQ:COMPUTEM-P0-003] [REQ:COMPUTEM-P0-006]
-	fake := &provider.Fake{}
-	settled := false
-	var settledID string
-	findings, err := (Service{
-		Provider: fake,
-		Settle: func(_ context.Context, item Local) error {
-			settled = true
-			settledID = item.ReservationID
-			return nil
-		},
-	}).Sweep(context.Background(), []Local{{InstanceID: "local-1", ProviderID: "missing", State: "running", ReservationID: "res-1", CreatedAt: time.Now().Add(-time.Minute)}})
+func (r *rig) found(t *testing.T) map[string]reconcile.Found {
+	t.Helper()
+	all, err := r.Found(ctx, "digitalocean")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(findings) != 1 || findings[0].Kind != LocalOnly {
-		t.Fatalf("findings = %#v, want one local-only finding", findings)
+	out := map[string]reconcile.Found{}
+	for _, f := range all {
+		out[f.Name] = f
 	}
-	if !settled || settledID != "res-1" {
-		t.Fatalf("settled = %v, id = %q, want true/res-1", settled, settledID)
-	}
-	if fake.DestroyCalls != 0 {
-		t.Fatalf("destroy calls = %d, want 0", fake.DestroyCalls)
-	}
+	return out
 }
 
-func TestCompareCostReportsOnlyBeyondThreshold(t *testing.T) { // [REQ:COMPUTEM-P1-003]
-	observations := CompareCost(map[string]int64{"i1": 64, "i2": 30}, []provider.BillingStatement{{ProviderInstanceID: "i1", Minutes: 60}, {ProviderInstanceID: "i2", Minutes: 30}}, 2)
-	if len(observations) != 2 || !observations[0].Alarm || observations[1].Alarm || observations[0].DeltaMinutes != 4 {
-		t.Fatalf("observations = %#v", observations)
-	}
-}
-
-type dailySource struct {
-	statements []provider.BillingStatement
-	from, to   time.Time
-}
-
-func (s *dailySource) BillingStatements(_ context.Context, from, to time.Time) ([]provider.BillingStatement, error) {
-	s.from, s.to = from, to
-	return s.statements, nil
-}
-
-func TestDailyCostRunnerDerivesTransitionsAndReportsWithoutMutation(t *testing.T) { // [REQ:COMPUTEM-P1-003]
-	db, err := sql.Open("sqlite", "file:daily-cost?mode=memory&cache=shared")
+func TestOnlyWhatWeDidNotRentIsFound(t *testing.T) { // [REQ:COMPUTEM-P0-003]
+	r := newRig(t)
+	r.cloud.Plant(pretend.Machine{Name: "shop", Size: "s-2vcpu-4gb", Region: "nyc3"})
+	known := r.cloud.Plant(pretend.Machine{Name: "known", Size: "s-1vcpu-1gb", Region: "nyc3"})
+	// Its create reply was lost, so only the mark ties it to a rental.
+	lost, err := r.adapter.Create(ctx, provider.Spec{Region: "nyc3", Size: "s-1vcpu-1gb", Image: "ubuntu-24.04", Tags: map[string]string{provider.MarkIntent: "r2"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
-	_, err = db.Exec(`CREATE TABLE instances (id TEXT NOT NULL DEFAULT 'local', provider TEXT, provider_instance_id TEXT, created_at TEXT, destroyed_at TEXT)`)
+	mark, err := r.adapter.Mark(ctx, lost.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = db.Exec(`INSERT INTO instances(provider,provider_instance_id,created_at,destroyed_at) VALUES ('digitalocean','12','2026-09-03T00:30:00Z','2026-09-03T02:00:00Z'),('digitalocean','ignored','2026-09-02T00:00:00Z','2026-09-02T01:00:00Z')`)
-	if err != nil {
-		t.Fatal(err)
+	*r.rentals = rentals{{ID: "r1", Provider: "digitalocean", Live: true, ServerID: known}, {ID: "r2", Provider: "digitalocean", Live: true, Mark: mark}}
+	writes := len(r.cloud.Writes())
+	r.compare(t)
+	found := r.found(t)
+	shop, ok := found["shop"]
+	if len(found) != 1 || !ok || shop.Monthly.GetMicros() != 24_000_000 || shop.Offer.Cores != 2 {
+		t.Fatalf("found %+v", found)
 	}
-	source := &dailySource{statements: []provider.BillingStatement{{Provider: "digitalocean", ProviderInstanceID: "12", Minutes: 90}}}
-	var got []CostObservation
-	day := time.Date(2026, 9, 3, 12, 0, 0, 0, time.FixedZone("EDT", -4*60*60))
-	runner := DailyCostRunner{Source: source, DB: db, Provider: "digitalocean", Threshold: 0, Report: func(items []CostObservation) { got = items }}
-	if err := runner.Run(context.Background(), day); err != nil {
-		t.Fatal(err)
-	}
-	if len(got) != 1 || got[0].Alarm || got[0].MeteredMinutes != 90 {
-		t.Fatalf("observations = %#v, want matching non-alarm statement", got)
-	}
-	if !source.from.Equal(time.Date(2026, 9, 3, 0, 0, 0, 0, time.UTC)) || !source.to.Equal(time.Date(2026, 9, 4, 0, 0, 0, 0, time.UTC)) {
-		t.Fatalf("source range = %s to %s", source.from, source.to)
+	if len(r.cloud.Writes()) != writes {
+		t.Fatal("comparing changed something at the provider")
 	}
 }
 
-type incompleteInventory struct{ *provider.Fake }
+func TestWhatAnEndedRentalLeftBehindNamesIt(t *testing.T) {
+	r := newRig(t)
+	disk := r.cloud.PlantDisk(pretend.Disk{Name: "data", Region: "nyc3", GB: 100})
+	resource := provider.Resource{Kind: provider.ResourceDisk, ID: disk}
+	leftovers, err := r.adapter.Leftovers(ctx)
+	if err != nil || len(leftovers) != 1 {
+		t.Fatalf("%v %v", leftovers, err)
+	}
+	resource = leftovers[0].Resource
+	*r.rentals = rentals{{ID: "r1", Provider: "digitalocean", EndedAt: r.cloud.Now().Add(-48 * time.Hour), Resources: []provider.Resource{resource}}}
+	r.compare(t)
+	left := r.found(t)["data"]
+	if left.RentalID != "r1" || left.Monthly.GetMicros() != 10_000_000 {
+		t.Fatalf("%+v", left)
+	}
+	if id, back, ok := reconcile.ParseLeftover(left.PublicID()); !ok || id != "digitalocean" || back != resource {
+		t.Fatalf("%q does not read back", left.PublicID())
+	}
 
-func (incompleteInventory) List(context.Context) ([]provider.Instance, error) { return nil, nil }
-func TestInventoryOmissionDoesNotCloseUsage(t *testing.T) {
-	p := incompleteInventory{&provider.Fake{Instances: map[string]provider.Instance{"7": {ID: "7"}}}}
-	findings, err := (Service{Provider: p, Settle: func(context.Context, Local) error { t.Fatal("settled visible machine"); return nil }}).Sweep(context.Background(), []Local{{ProviderID: "7", State: "running"}})
-	if err != nil || len(findings) != 0 {
-		t.Fatalf("findings=%v err=%v", findings, err)
+	// A rental that is still ending clears up its own disk.
+	*r.rentals = rentals{{ID: "r1", Provider: "digitalocean", Live: true, Resources: []provider.Resource{resource}}}
+	r.compare(t)
+	if found := r.found(t); len(found) != 0 {
+		t.Fatalf("a disk of a live rental is no leftover: %+v", found)
 	}
 }
 
-func TestLateInvoiceUsesFullWindowAndKeepsOneFinding(t *testing.T) {
-	db, err := sql.Open("sqlite", ":memory:")
-	if err != nil {
+func TestOnlyAnExactAnswerMeansGone(t *testing.T) { // [REQ:COMPUTEM-P0-003]
+	r := newRig(t)
+	r.cloud.Plant(pretend.Machine{Name: "shop", Size: "s-2vcpu-4gb", Region: "nyc3"})
+	r.compare(t)
+	seen := r.cloud.Now()
+
+	r.cloud.Advance(time.Hour)
+	r.cloud.AddFault(pretend.Fault{Status: 500})
+	if err := r.Compare(ctx, "digitalocean", nil); err == nil {
+		t.Fatal("an outage passed for a good comparison")
+	}
+	if shop := r.found(t)["shop"]; !shop.GoneAt.IsZero() || !shop.LastSeenAt.Equal(seen) {
+		t.Fatalf("%+v", shop)
+	}
+	r.cloud.ClearFaults()
+
+	if err := r.adapter.Destroy(ctx, r.cloud.Machines()[0].ID); err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
-	db.SetMaxOpenConns(1)
-	_, err = db.Exec(`CREATE TABLE instances (id TEXT,provider TEXT,provider_instance_id TEXT,created_at TEXT,destroyed_at TEXT);
- CREATE TABLE reconcile_findings(id TEXT PRIMARY KEY,observed_at TEXT,kind TEXT,provider TEXT,provider_instance_id TEXT,instance_id TEXT,status TEXT,detail_json TEXT);
- INSERT INTO instances VALUES('local','digitalocean','12','2026-09-01T23:00:00Z','2026-09-02T02:00:00Z');`)
-	if err != nil {
+	r.compare(t)
+	if shop := r.found(t)["shop"]; !shop.GoneAt.Equal(seen) {
+		t.Fatalf("gone at %v, last seen %v", shop.GoneAt, seen)
+	}
+}
+
+func TestARentalEndedElsewhereIsReportedOnce(t *testing.T) { // [REQ:COMPUTEM-P0-003]
+	r := newRig(t)
+	server := r.cloud.Plant(pretend.Machine{Name: "box", Size: "s-1vcpu-1gb", Region: "nyc3"})
+	*r.rentals = rentals{{ID: "r1", Provider: "digitalocean", Live: true, ServerID: server}, {ID: "r2", Provider: "digitalocean", Live: true, Parked: true, ServerID: "404"}}
+	var gone []string
+	r.Outside = func(_ context.Context, _, id string) error {
+		gone = append(gone, id)
+		return nil
+	}
+	r.compare(t)
+	if len(gone) != 0 {
+		t.Fatalf("reported %v while it runs", gone)
+	}
+	if err := r.adapter.Destroy(ctx, server); err != nil {
 		t.Fatal(err)
 	}
-	ctx := context.Background()
-	day := time.Date(2026, 10, 2, 0, 0, 0, 0, time.UTC)
-	source := &dailySource{statements: []provider.BillingStatement{{Provider: "digitalocean", ProviderInstanceID: "12", Minutes: 180, From: day.AddDate(0, -1, -1), To: day.AddDate(0, -1, 1)}}}
-	runner := DailyCostRunner{Source: source, DB: db, Provider: "digitalocean", Threshold: 5}
-	if err := runner.RunThrough(ctx, day); err != nil {
-		t.Fatal(err)
-	}
-	if !source.from.Equal(day.AddDate(0, -1, -1)) {
-		t.Fatal(source.from)
-	}
-	source.statements[0].Minutes = 193
-	for i := 0; i < 2; i++ {
-		if err := runner.RunThrough(ctx, day); err != nil {
-			t.Fatal(err)
-		}
-		if i == 0 {
-			if _, err := db.Exec("UPDATE reconcile_findings SET status='reviewed'"); err != nil {
-				t.Fatal(err)
-			}
-		}
-	}
-	var count, local, billed int
-	var id, status string
-	err = db.QueryRow(`SELECT count(*),instance_id,status,json_extract(detail_json,'$.metered_minutes'),json_extract(detail_json,'$.provider_minutes') FROM reconcile_findings WHERE kind='cost_divergence'`).Scan(&count, &id, &status, &local, &billed)
-	if err != nil || count != 1 || local != 180 || billed != 193 || status != "reviewed" || id != "local" {
-		t.Fatalf("got %v %d %s %s %d %d", err, count, id, status, local, billed)
+	r.compare(t)
+	if !slices.Equal(gone, []string{server}) {
+		t.Fatalf("reported %v", gone)
 	}
 }

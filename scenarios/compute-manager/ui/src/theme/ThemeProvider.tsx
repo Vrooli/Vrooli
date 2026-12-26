@@ -46,6 +46,12 @@ const applyTheme = (resolved: "light" | "dark", choice: ThemeChoice) => {
   }
 };
 
+/** The person's own theme, for before the app is drawn and for when it can't be. */
+export const applyStoredTheme = (): void => {
+  const choice = readStoredChoice();
+  applyTheme(resolveChoice(choice), choice);
+};
+
 interface ThemeProviderProps {
   children: ReactNode;
   /** Test override — skips localStorage and media-query reads. */

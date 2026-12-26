@@ -1,181 +1,131 @@
-# Integrations — Compute Manager
+# Integrations: Compute Manager
 
-
-This document records what this scenario depends on, why, and what it does when
-each dependency is unavailable. It is the prose half of a contract whose machine
-half is the `dependencies` block in `.vrooli/service.json`. **The two must agree.**
-A dependency named here and absent there is intent that never reached the
-lifecycle, and a dependency declared there and unexplained here is a coupling
-nobody chose.
-
-> **Status: partially implemented.** Provider, business-suite metering and
-> bridge integration seams are implemented behind interfaces. Live provider
-> proof and some upstream operational contracts remain open.
+What this app needs from others, and what happens when one doesn't answer. The other half
+is `dependencies` in [`.vrooli/service.json`](../../.vrooli/service.json). Change both
+together. Only Bridge is required and started with this app. It waits for no other.
 
 ## Dependency Inventory
 
-| Dependency | Kind | Required | Startup policy | On failure |
-|---|---|---|---|---|
-| `landing-page-business-suite` | scenario | yes | `must_start` | **Fail closed.** Provisioning refuses |
-| `vrooli-bridge` | scenario | yes | `try_start` | Refuse new cloud purchases without first boot. Queue enrollment of a machine already allocated. |
-| `treasury` | scenario | no | `ignore` | Agent-initiated provisioning refuses; operator path continues |
-| `offer-desk` | scenario | no | `ignore` | No runtime effect |
-| Cloud provider HTTP API | third party | yes, per adapter | n/a | Provisioning fails; existing instances are unaffected |
+| App | What for | Without it |
+|---|---|---|
+| `vrooli-bridge` | Which computers exist, their readings, joining, files on their way, the way to the watcher | The list shows rentals and says why the rest is missing. A cloud rental needs Bridge's key before it starts. What is rented already still ends on time |
+| `system-monitor` | Tasks: what runs where, whether files are home, where a planned task can go | Tasks are shown as not known, and only the end time counts |
+| `landing-page-business-suite` | Holding and settling Vrooli credit | Only rentals paid with credit are refused. A person's own account doesn't need it |
+| `treasury` | What an agent may spend | Agents can't spend. People can |
+| `scenario-authenticator` | The owner's sign-in | Looking at this computer works. Money doesn't, except from the packaged app or through the owner's Cloudflare Access |
+| `vrooli-onboarding` | The page where a provider's key is typed | Keys that are stored already keep working |
+| `data-backup-manager` | Keeping the files of an ended rental | No copy can be kept, and the review says so |
+| `notification-hub` | Notices and questions on the phone | Activity still lists everything, and the notice settings say why nothing is sent |
+| `money-ledger` | Expenses from approved invoice lines | Lines wait. The rest works |
+| `offer-desk` | What is sold | Nothing. No code here calls it |
+| Providers | Renting, prices, bills | See [the providers](#the-providers) |
+
+Four apps call this one: `deployment-manager` and `scenario-to-cloud` for
+[their servers](../reference/api-endpoints.md#instance-instanceservice), `system-monitor` for computers,
+offers and renting for tasks, and `device-control` for its verification worker.
 
 ## Vrooli Resources
 
-**None.**
-
-This scenario runs no local service. Its state is a scenario-owned SQLite
-database and its only outbound reach is HTTPS. There is no queue, no cache, no
-object store and no daemon to supervise.
-
-This is worth stating explicitly because a scenario that provisions
-infrastructure looks like it ought to need infrastructure. It does not. The
-machines it creates live at a provider, not here.
+None. The database is one SQLite file, and everything else is reached over HTTP.
 
 ## Scenario Dependencies
 
-### landing-page-business-suite — the one that refuses
-
-The credit reservation and settlement surface. Hosted compute is cost-bearing,
-so a reservation must be obtained server-side **before** a provider is called,
-and settled when the instance is destroyed.
-
-Without a verified reservation this scenario refuses a new rental. Existing
-instances still need release and finalization when the service returns.
-
-The surface to call is `POST /api/v1/usage/reservations`, then
-`POST /api/v1/usage/reservations/{id}/finalize` or `.../release`. In Go those
-are `ReserveCredits`, `FinalizeReservation` and `ReleaseReservation`, and the
-ownership-checked `FinalizeReservationForUser` and `ReleaseReservationForUser`
-are the right ones once capacity is sold to more than one buyer. What this
-scenario calls settling maps to the upstream verb finalize.
-
-Four known upstream defects are prerequisites rather than integration work, and
-this scenario must not paper over them:
-
-- The reservation window is hard-coded to ten minutes, which is shorter than an
-  hour of compute. Until it is parameterised, a heartbeat re-reserves.
-- Refunds silently do nothing for app-scoped charges, because the adjustment
-  query filters to rows with no application key, and every metered scenario
-  writes usage under a bundle key.
-- The convenience helper `ReserveAndCharge` creates no reservation row, takes no
-  idempotency key and has no release path, and does not refund when the work
-  fails. **Use the reservation path, never that helper.**
-- The prepaid wallet never drains: the credit-consumption functions have no
-  production callers, so a customer top-up buys a balance nothing decrements.
-  This does not block provisioning, but it does block a top-up product.
-
 ### vrooli-bridge
 
-First touch, node identity, pairing and dispatch belong to Bridge. A new
-cloud rental needs a fresh owner-authorized Ed25519 onboarding key and
-matching fingerprint to prepare the shutdown timer and first boot.
-After allocation, a Bridge outage leaves a paid rental and pending
-enrollment. Recover the same operation. Scenario to Cloud separately
-verifies current membership before deployment review.
-See the [unattended enrollment procedure](../operations/RUNBOOK.md#first-unattended-enrollment).
+Bridge owns which computers exist, trust, and every call to another computer. This app has
+no SSH code and stores only a pointer to Bridge's record.
 
-### treasury — conditional
+- **Before a rental:** it reads Bridge's public key and checks it against its fingerprint. The key goes into the server's first start. Without it nothing is rented.
+- **After:** it asks Bridge once to join the server. A server that did not join still costs money and still ends on time. A lost answer is looked up and not repeated.
+- **Joining gives full control at once.** Compute Manager changes no permission on any computer. A limit there exists only where a person set one.
+- **The watcher:** Bridge installs it, delivers its keys sealed into that computer's credential store, and carries the list and the answer. No port opens on either side. While Bridge is away the watcher keeps its last list and still ends those rentals. See [the runbook](../operations/RUNBOOK.md#rentals-that-end-while-this-computer-is-off).
+- **An ended rental** stays on Bridge's list. Its [record there](../operations/RUNBOOK.md#release-an-owned-instance) is retired separately.
 
-Bounds what an agent may spend. It applies only on the path where Vrooli's own
-agents request capacity, and not at all when a human operator or a paying
-customer does.
+Bridge must be on this computer or behind HTTPS, and redirects are refused.
 
-When it is unavailable, agent-initiated provisioning refuses and operator-
-initiated provisioning continues. This asymmetry is deliberate: an unverifiable
-agent should not be able to spend, but an operator at a keyboard has already
-demonstrated the authority the mandate exists to check.
+### system-monitor
 
-### offer-desk — catalog only
+System Monitor owns every task. The engine asks it four things: whether tasks are done,
+whether their files are home, where a planned task goes when its computer ends, and to take the
+tasks out of a computer's queue before it parks (`RestTasks`). For a new place it names the computer that is about to go (`leaving_computer_id`), so that
+one is never the answer. Only a free place is named. Without one the review says that the
+task goes back to waiting.
 
-Holds the sellable definition of provisioned capacity. A stream node named
-`compute_minutes` already exists in the live catalog at status `idea`, which
-means the intent to sell compute is recorded but nothing has been promoted.
-Its two edges come from elsewhere: `vrooli-bridge` unlocks it and `scenario-to-cloud`
-enables it. **This scenario has no node in offer-desk at all.**
+System Monitor's own small part runs on each rental. A rented computer has nothing to build it
+with, so a finished one has to be sent there through Bridge once the computer has joined, as a
+step of the rental (`computers.Courier`). A failure is named and tried again. Where a person
+limited what may run there, it isn't sent. **Nothing fills `Courier` yet.** Only the
+rehearsal's program (`-tags rehearsal`) has one, and it refuses to start without pretend
+providers. Until Bridge can carry a finished program, a rental for a task is refused before the press, and a person can still rent
+a computer for themselves.
 
-That matters for what clearing the gap actually takes. The gap check only scans
-`unlocks` edges, so the live `deliverable_meter_gap` is attributed to
-`vrooli-bridge`, and declaring a meter manifest here clears the separate
-`undeclared_stream` diagnostic only. Closing the gap needs a compute-manager
-deliverable node and a rewired `unlocks` edge, which is operator work in the
-catalog rather than a file in this repository.
+An answer that can't be had is "not known". The review says so, nothing ends for tasks, and
+the end time still counts.
 
-Nothing at runtime reads offer-desk. Its absence affects publishing an offer,
-never provisioning a machine.
+The pages plan tasks through this app. Who may do that is in
+[SECURITY.md](../internal/SECURITY.md#auth-and-authorization).
 
-## Provider Integrations
+### landing-page-business-suite
 
-The runtime registry exposes multiple provider types through the same four
-lifecycle operations: create, describe, list, and destroy. Their authority and
-readiness differ; registration alone does not mean a provider is ready for use.
+Only for rentals marked as paid with Vrooli credit. The minutes are held before the provider
+is asked, refreshed under the same reservation while the server runs, and settled once when it
+is gone. A server that never came releases them. See
+[credit hold](FLOWS.md#credit-hold).
 
-| Provider | Boundary | Current state |
+A 402 means "not enough credit" and is a refusal. Any other failure is a fault, and the
+rental is refused too.
+
+### treasury
+
+Every spend of an agent carries that agent's own proof, never this app's. Treasury allows it,
+asks a person, or refuses. When it doesn't answer, agents are refused and people are not
+affected. Later it asks `GetSpendCosts` what those changes really cost, and gives back to the
+allowance what wasn't spent. See [agents and money](DOMAINS.md#agents-and-money).
+
+### offer-desk
+
+Its catalogue may one day sell compute minutes. No code here calls it. An edge in its
+catalogue is wrong: see [PROBLEMS.md](../internal/PROBLEMS.md).
+
+## The Providers
+
+| Provider | Rents | Ends a rental by itself |
 |---|---|---|
-| `hetzner` | Hetzner Cloud API; token resolved through Credential Authority at call time | Default remote provider. Setup verification is read-only; provisioning goes through the admission and reservation path. |
-| `digitalocean` | DigitalOcean API; scoped token resolved through Credential Authority at call time | Registered remote provider. Setup verification is read-only; provisioning goes through the admission and reservation path. |
-| `adopted-vps` | An existing operator-owned machine | Records an explicitly supplied target and declared cost. It does not create, inventory, or destroy the external machine; destroy is refused. |
-| `local-qemu` | Local QEMU process and host capacity broker | Registered for `headless-linux` and `desktop-linux`; requires capacity admission and stays unavailable if capacity recovery or admission is unavailable. |
-| `akash` | Akash `sandbox-2` adapter | Credential status and typed bid, signer and lease checks have local fixture coverage. The runtime lacks an authorized signer, approved bid and verified provider. Spending and customer placement remain disabled. |
+| DigitalOcean, Hetzner | Servers | No. A watcher needs a key of its own |
+| RunPod | Graphics computers | No. A watcher needs a key of its own |
+| Shadeform | Graphics computers of several clouds | Yes, at the time it was given |
+| This computer (`local-qemu`) | Small test machines, for free | No |
 
-Provider terms, resale suitability, prices, and payment requirements are not
-established by this runtime contract. Review current provider and service
-terms, and record the decision before enabling a customer-facing resale path.
-Never infer commercial approval from an adapter being registered.
+Each is one folder in `api/internal/provider`. The four clouds also have a row in
+`api/internal/accounts/catalogue.go` with their keys, regions and billing facts. What a provider
+can't do, the review says and doesn't offer.
 
-Cloud credentials resolve through Credential Authority at call time; provider
-tokens are not stored in this scenario's database, process environment, or a
-command line. See
-[../reference/configuration.md](../reference/configuration.md). Akash spending remains
-disabled, while adopted-VPS and local-QEMU do not use cloud-provider API
-tokens.
+None has been tried with a real rental. Whether a provider allows selling its servers on is a
+separate question: see the [provider survey](../reference/provider-survey.md).
 
-## Future Consumers
-
-Nothing below is built. These are the consumers the contract is shaped for, and
-they are recorded here so the adapter surface is not narrowed in a way that
-forecloses them.
-
-### Ephemeral capacity for validation
-
-Tracked as `OT-P2-002`. The cross-operating-system gate in `vrooli-bridge`
-selects one eligible node per target operating system and fails the gate when a
-target has no eligible node. Today that means the gate is bounded by the
-standing fleet, so an operating system nobody runs cannot be validated at all.
-
-This scenario could supply a short-lived node for the duration of a gate run.
-The requirement it creates upstream is that the gate accept a node that did not
-exist when the gate started, which is a change to the gate rather than to this
-scenario. Until that lands, the capability is a design commitment and nothing
-more.
-
-Two properties of this scenario make the shape work without special cases. An
-ephemeral gate node is an ordinary instance with a short lifetime, so it is
-expiry-enforced twice and reconciled like any other. And because it is metered
-on the same path, burst capacity for validation shows up in the same cost
-figures as everything else rather than hiding in a separate budget.
+Provider keys are read from the credential authority when they are used:
+[SECURITY.md](../internal/SECURITY.md#secrets).
 
 ## Failure Modes
 
-| Failure | Effect | Response |
-|---|---|---|
-| Business suite unreachable | No reservation can be obtained | Refuse provisioning. Existing instances continue and settle when it returns |
-| Bridge unreachable before allocation | Cannot prepare first boot | Refuse before reserving or calling the provider |
-| Bridge unavailable after allocation | Enrollment remains pending | Keep the original deadline. Verify the original operation before any retry. |
-| Treasury unreachable | Agent spend cannot be authorised | Refuse agent-initiated requests only |
-| Provider create outcome unclear | Possible billable resource | Keep the hold and the original intent. Reconcile that provider identity without another create. |
-| **Provider call succeeds, response lost** | An instance exists that we may not know about | The intent was written first, so reconciliation matches it. This is the failure the intent-before-action rule exists for |
-| Provider API rate limits | Reads slow down | Back off reads. Reconcile any dispatched mutation under the original receipt. |
-| Reconciler finds an unaccounted instance | Cost with no owner | Report it. Never destroy automatically. Mark, then let an operator sweep |
-| Reconciler itself is down | Divergence can grow | Inspect expiry and release separately. Guest shutdown cannot stop provider billing. |
-| Provider billing disagrees with our meter | Possible revenue or cost error | Alarm. Provider billing is a reconciliation signal and never a control, because it lags by hours to more than a day |
+| What fails | What happens |
+|---|---|
+| The answer to a create is lost | The record was written first. The engine looks for the server by its mark for 15 minutes and never asks for a second one |
+| A provider is down at the end time | The rental is "still charging", its cost keeps counting, and the end is tried every minute |
+| A provider refuses the key | It proves nothing about a server. Accounts says so, and the rental stays open |
+| A provider's list breaks off | The comparison fails. The last findings stay, with the time they were good |
+| Bridge is down before a rental | Nothing is rented |
+| Bridge is down after a rental | The server waits to join, costs money and ends on time |
+| The watcher is silent | A later end does not count until it answers. A shorter one counts at once |
+| System Monitor is silent | Tasks are "not known", and the end time counts |
+| Credit can't be held | A rental on credit is refused. Others are not affected |
+| Treasury is silent | Agents are refused |
+| The day's exchange rate is missing | A price in another currency can't be checked against the limit, so that change is refused |
+| A bill differs from our count | The bill takes the place of our count. It never decides whether something may be rented |
 
 ## Cross-References
 
-- [DOMAINS.md](DOMAINS.md) — the domains that own these integrations
-- [ARCHITECTURE.md](ARCHITECTURE.md) — where the boundaries sit
-- [FLOWS.md](FLOWS.md) — the order these calls happen in
-- [DATA.md](DATA.md) — what is stored here versus owned elsewhere
-- [../reference/configuration.md](../reference/configuration.md) — endpoints and credentials
+- [DOMAINS.md](DOMAINS.md): which part of this app owns each connection
+- [FLOWS.md](FLOWS.md): the order these calls happen in
+- [ERROR-HANDLING.md](../internal/ERROR-HANDLING.md): what a person is told
+- [configuration](../reference/configuration.md): addresses and keys

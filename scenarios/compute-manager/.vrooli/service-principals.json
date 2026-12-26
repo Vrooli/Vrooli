@@ -23,14 +23,6 @@
       ]
     },
     {
-      "name": "compute-manager-adoption-first-touch",
-      "resource": "compute-manager-adoption-first-touch",
-      "audience": "scenario-authenticator:compute-manager-adoption-first-touch",
-      "scopes": [
-        "compute-manager:adopt"
-      ]
-    },
-    {
       "name": "compute-manager-deployment-lifecycle",
       "resource": "compute-manager-deployment-lifecycle",
       "audience": "scenario-authenticator:compute-manager-deployment-lifecycle",

@@ -35,18 +35,14 @@ finish(){
     fi
 }
 trap finish EXIT
-status=timer
+status=first-access
 test "$(cat /proc/1/comm)" = systemd
-test "$(systemctl is-active vrooli-expiry.timer)" = active
-test "$(systemctl is-enabled vrooli-expiry.timer)" = enabled
-test "$(systemctl show -p NextElapseUSecRealtime --value vrooli-expiry.timer)" != ''
 grep -Eq '^ssh-ed25519 [A-Za-z0-9+/=]+$' /root/.ssh/authorized_keys
 test -z "$(ls /sys/class/net |grep -Ev '^(lo|isolated0)$' || true)"
 test -z "$(ip route show default)"
 test -z "$(ip -6 route show default)"
 test "$(wc -l < /proc/swaps)" -eq 1
 report "boot-ready $(. /etc/os-release; echo "$ID-$VERSION_ID") PID1=systemd kernel=$(uname -r) cpu=$(nproc) mem_kib=$(awk '/^MemTotal:/{print $2}' /proc/meminfo) nic=none dummy=isolated0 default-route=none swap=none"
-report "shutdown-timer active enabled deadline=$(systemctl show -p NextElapseUSecRealtime --value vrooli-expiry.timer)"
 status=mount
 mkdir -p /mnt/verification
 mount -t iso9660 -o ro,nosuid,nodev,noexec /dev/disk/by-id/virtio-vrooli-fixtures /mnt/verification
@@ -191,12 +187,11 @@ report "state detached scratch opaque without mapping"
 find /var/tmp/dc-worker-test-guest /home/verification-test -xdev -delete
 test ! -e /var/tmp/dc-worker-test-guest
 test ! -e /home/verification-test
-status=persistent-timer
+status=reboot
 install -d -m 0700 /var/lib/verification-reboot
 cd /var/lib/verification-reboot
 cat /proc/sys/kernel/random/boot_id > first-boot
-systemctl show -p NextElapseUSecRealtime --value vrooli-expiry.timer > deadline
-sha256sum /root/.ssh/authorized_keys /etc/systemd/system/vrooli-expiry.service /etc/systemd/system/vrooli-expiry.timer > expected
+sha256sum /root/.ssh/authorized_keys > expected
 cat > second-boot <<'SECOND'
 set -eu
 test "$(cat /sys/class/dmi/id/product_name)" = VrooliOfflineVerification
@@ -204,9 +199,6 @@ cd /var/lib/verification-reboot
 trap 'echo "<3>VMTEST FAILED reboot" >/dev/kmsg' EXIT
 test "$(cat /proc/sys/kernel/random/boot_id)" != "$(cat first-boot)"
 sha256sum --quiet -c expected
-test "$(systemctl is-active vrooli-expiry.timer)" = active
-test "$(systemctl is-enabled vrooli-expiry.timer)" = enabled
-test "$(systemctl show -p NextElapseUSecRealtime --value vrooli-expiry.timer)" = "$(cat deadline)"
 test ! -e /dev/mapper/vrooli-state
 test ! -e /opt/verification-orders
 test ! -e /run/verification-orders
@@ -216,13 +208,14 @@ test ! -e /home/verification-test
 test -z "$(pgrep -u 1907 || true)"
 test -z "$(ls /sys/class/net |grep -Ev '^(lo|isolated0)$' || true)"
 trap - EXIT
-echo "<3>VMTEST reboot-verified new boot, same onboarding key and UTC timer, worker and private state absent" >/dev/kmsg
+echo "<3>VMTEST reboot-verified new boot, same onboarding key, worker and private state absent" >/dev/kmsg
 echo "<3>VMTEST all-tests-passed time=$(date -u +%s)" >/dev/kmsg
+systemctl poweroff --no-block
 SECOND
 cat >/etc/systemd/system/verification-reboot.service <<'UNIT'
 [Unit]
-Description=Check private guest cleanup and persistent expiry across one restart
-After=local-fs.target vrooli-expiry.timer
+Description=Check private guest cleanup across one restart
+After=local-fs.target
 [Service]
 Type=oneshot
 ExecStart=/bin/sh /var/lib/verification-reboot/second-boot
@@ -230,5 +223,5 @@ ExecStart=/bin/sh /var/lib/verification-reboot/second-boot
 WantedBy=multi-user.target
 UNIT
 systemctl enable verification-reboot.service
-report "restarting disposable guest with original deadline intact"
+report "restarting disposable guest"
 systemctl reboot --no-block

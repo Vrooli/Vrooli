@@ -102,12 +102,11 @@ parent directory is created on first write — if that fails, your
 home directory is read-only or `XDG_CONFIG_HOME` is set to an
 unwritable path.
 
-### API returns `400 invalid_request` on multipart upload
+### "this page may not ask that"
 
-Likely cause: the upload request is not valid `multipart/form-data` or
-is missing the `file` part. Proto-typed operations use Connect-RPC and
-will surface Connect codes such as `invalid_argument`; `invalid_request`
-is reserved for REST exceptions like file upload.
+A web page of another address called the API. That is refused by design, whoever is signed
+in. Open the pages through their own address. A program sends its proof in an
+`Authorization` header instead. See [which page asks](../internal/SECURITY.md#which-page-asks).
 
 ## Build and dependencies
 
@@ -166,10 +165,9 @@ The codegen is out of sync with `en.json`. Regenerate locally:
 ```bash
 cd ui
 pnpm strings:gen
-git add src/consts/strings.generated.ts
 ```
 
-Commit `en.json`, the locale files, **and** `strings.generated.ts`
+`en.json`, the locale files **and** `strings.generated.ts` belong
 together — never one without the others.
 
 ## Tests
@@ -182,7 +180,7 @@ component tests are copy-independent. Assert against the typed
 real-locale behaviour, opt back in with `await setLocale("en")` in
 its own `beforeEach` (see `App.test.tsx` for an example).
 
-### Go test fails with `dial tcp: connection refused` on `httpx.NewLiveServer`
+### Go test fails with `dial tcp: connection refused` on `servertest.NewLiveServer`
 
 The harness binds to `127.0.0.1:0` and lets the OS assign a port. If
 this fails, you have a system-level limit (`ulimit -n`, IPv4 disabled).
@@ -253,118 +251,65 @@ and `cli/`) so the import paths resolve.
 
 ## Compute Manager specifics
 
-> **Status: none of these can happen yet.** There is no provider adapter,
-> no reservation path, no reconciler and no enrollment path, so no
-> symptom below has ever been observed. Each entry records the intended
-> diagnosis for a failure the design predicts, so the first person to hit
-> it does not start from nothing. Treat every command shown as an
-> intended command surface, not an available one, and check Part 1 of
-> [`../reference/cli-commands.md`](../reference/cli-commands.md) for what
-> actually dispatches.
+### A change got no answer, and it is not clear whether a server exists
 
-### A provider call times out, and you do not know whether a machine exists
-
-This is the expensive failure in this scenario, and it is why intent is
-written before any provider is called. A timeout is not a failure with a
-known outcome; it is an unknown outcome, and the machine may well be
-running and billing.
-
-Do not retry with a fresh request. A retry that carries a new
-idempotency key is how one lost response becomes two machines. The intent
-holds the original key precisely so a retry can reuse it.
+Don't start a new one. The record was written before the provider was asked, and the engine
+looks for the server by itself for 15 minutes.
 
 ```bash
-compute-manager instance list --json
+compute-manager rental operations
 ```
 
-Match each `provider-only` finding to a stuck intent by its idempotency
-key. A match means the provider created the machine and the response
-never arrived. Recover it with
-[Quarantine An Unaccounted Instance](../operations/RUNBOOK.md#quarantine-an-unaccounted-instance),
-whose ownership branch is exactly this case. A rate limit and a plain
-outage are the same procedure with a safer starting point; all three are
-covered by
-[Respond To A Provider Outage, Rate Limit Or Timeout](../operations/RUNBOOK.md#respond-to-a-provider-outage-rate-limit-or-timeout).
+The operation says how far it got. Sending the same request with the same key gives the
+same operation back. Only when it is finished and nothing was made does a new one make sense.
 
-Distinguishing the three matters because only the timeout leaves an
-unknown outcome. A provider that refuses cleanly created nothing.
+### A review can't be applied
 
-### A capacity request is refused for insufficient credit
+The review says why, and nothing was spent.
 
-This is a correct refusal, not an incident. Credit is reserved
-server-side before any provider is called, so a request that would run
-past available credit is refused before it can cost anything.
+| It says | Do this |
+|---|---|
+| No monthly limit | Choose one under Accounts, or `compute-manager limit set` |
+| Over the limit | End something, choose less time, or raise the limit. Promises count too: later rounds, kept computers and parked images |
+| Not connected, or only looking is allowed | Accounts: connect the provider, or allow renting |
+| The key was refused | Type a new one from Accounts. `compute-manager accounts check <provider>` tests it |
+| Not enough credit | Only for Vrooli credit. A rental on your own account needs none |
+| An agent must ask | It waits for a person under "Needs you" |
+| Sold out | Choose another size or region |
+| Something changed since the review | Look at the new one. A price or a time is different |
+
+### A later end does not count yet
+
+The watcher has not confirmed the new list, and it would end the server at the old time.
+`compute-manager watcher status` says when it last answered. If its computer is gone, remove
+the watcher or choose another one. See
+[the runbook](../operations/RUNBOOK.md#rentals-that-end-while-this-computer-is-off).
+
+### Nothing is found in a provider account
+
+An empty list is only worth something if the last comparison worked.
 
 ```bash
-compute-manager instance list --json
+compute-manager accounts list
+compute-manager accounts check <provider>
 ```
 
-The refusal names which ceiling was reached and what would raise it. Read
-that first: a tenant ceiling and an empty wallet are different problems
-with different owners, and the ceiling is computed from this scenario's
-own meter rather than from a provider spend alert.
+A refused key, a missing key and a provider that does not answer are each named
+there. Until one comparison works again, the last findings stay as they were.
 
-Escalate only when credit is demonstrably present and the request is
-still refused. Two causes look identical from the outside and must not
-be confused:
+For a rental that does not end, see
+[Respond To A Rental That Is Still On After Its End](../operations/RUNBOOK.md#respond-to-a-rental-that-is-still-on-after-its-end).
 
-- **The business suite is unreachable.** Provisioning fails closed by
-  design, so an unreachable business suite refuses every request. That is
-  deliberate. Do not add a bypass: a machine that boots unmetered is cost
-  that grows hourly and cannot be recovered afterwards. Check
-  `landing-page-business-suite` `/health` first.
-- **A server error is being reported as out-of-credit.** The upstream
-  reference client discards the response body on a non-2xx, which makes a
-  genuine refusal and a server fault indistinguishable. This scenario
-  must not inherit that, and if a refusal carries no named ceiling, this
-  is the first thing to suspect.
+### A rented computer does not join
 
-### The reconciler is stale, and an empty findings list means nothing
+It costs money and ends on time all the same. Its page says what is missing. Joining is
+Bridge's work, and `vrooli-bridge machines list --json` shows its side. The engine asks once
+and looks a lost answer up, so don't join it by hand while it is still trying.
 
-A reconciler that has stopped looks exactly like a fleet with nothing
-wrong. That is the failure this scenario's observability is built around,
-so an empty list is only trustworthy when you have also read the last
-sweep time.
+### The tasks of a computer are not known
 
-```bash
-compute-manager instance list --json
-```
-
-If the on-demand sweep succeeds but the background loop's last success is
-old, the loop is the problem and not the sweep. Read `make logs` for the
-sweep and establish which of the three it is: the loop is not running,
-the loop runs and every pass fails, or the loop runs and its query
-returns nothing it should have returned.
-
-Do not restart the scenario before reading the backlog. A restart resets
-the evidence, and the size of the backlog is what says how long the
-reconciler has been dead.
-
-The expiry sweeper has the same failure shape and its own procedure,
-[Respond To An Expiry Sweep Failure](../operations/RUNBOOK.md#respond-to-an-expiry-sweep-failure).
-
-### Instances are created but never become trusted nodes
-
-Enrollment delegates entirely to `vrooli-bridge`, whose owner-gated
-onboarding-key procedure supplies the public key used in first boot.
-
-```bash
-compute-manager status --json               # scenario health and dependency readiness
-compute-manager instance get "<instance-id>" --json
-vrooli-bridge machines list --json
-```
-
-The scenario contains no SSH implementation and no password-bearing
-enrollment path. If key retrieval or onboarding fails, use the durable queue
-and retry path rather than introducing a credential shortcut.
-
-Un-enrolled is a degradation and not an outage. The instance is still
-created, still metered and still expiring, and enrollment queues and
-retries. If the bridge is reachable and the key is retrievable and
-enrollment still does not complete, that is a real defect rather than the
-known blocker; record it in
-[`../internal/PROBLEMS.md`](../internal/PROBLEMS.md) with the instance
-identifier and the bridge response.
+System Monitor doesn't answer. The end time still counts, and nothing ends because of its
+tasks until it answers again.
 
 ## When to add a new entry here
 

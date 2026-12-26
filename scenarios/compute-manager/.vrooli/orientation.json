@@ -1,7 +1,7 @@
 {
   "version": "1.0.0",
   "copyTo": ".vrooli/orientation.json",
-  "startDocument": "docs/START-HERE.md",
+  "startDocument": "docs/concepts/ARCHITECTURE.md",
   "finalize": {
     "cleanup": [
       ".vrooli/orientation.json"
@@ -14,7 +14,7 @@
       "title": "Scaffold health",
       "description": "Confirm the generated scaffold starts from a passing baseline before product work expands.",
       "docs": [
-        "docs/START-HERE.md",
+        "docs/concepts/ARCHITECTURE.md",
         "docs/internal/TESTING.md"
       ],
       "checks": [
@@ -33,7 +33,7 @@
       "title": "Scenario charter",
       "description": "Replace the seeded PRD placeholders with scenario-specific users, value promise, operational targets, dependencies, and UX direction.",
       "docs": [
-        "docs/START-HERE.md",
+        "docs/concepts/ARCHITECTURE.md",
         "PRD.md"
       ],
       "checks": [
@@ -58,7 +58,7 @@
       "title": "Requirements registry",
       "description": "Replace the starter requirements registry with scenario-specific modules generated from the PRD.",
       "docs": [
-        "docs/START-HERE.md",
+        "docs/concepts/ARCHITECTURE.md",
         "requirements/README.md",
         "requirements/index.json"
       ],
@@ -80,7 +80,6 @@
       "title": "Domain map",
       "description": "Record real bounded contexts before expanding implementation.",
       "docs": [
-        "docs/START-HERE.md",
         "docs/concepts/ARCHITECTURE.md"
       ],
       "checks": [
@@ -105,7 +104,6 @@
       "title": "Dependency decisions",
       "description": "Confirm resource and scenario dependencies are intentional and documented.",
       "docs": [
-        "docs/START-HERE.md",
         "docs/concepts/ARCHITECTURE.md",
         ".vrooli/service.json"
       ],
@@ -136,8 +134,8 @@
       "title": "Design decision",
       "description": "Decide the comparable product and primary surface, configure the library shell, link library components, and replace the home placeholder before UI work expands.",
       "docs": [
-        "docs/START-HERE.md",
-        "docs/guides/choosing-ui.md",
+        "docs/concepts/ARCHITECTURE.md",
+        "docs/concepts/UI-ARCHITECTURE.md",
         "docs/concepts/EXPERIENCE.md",
         "DESIGN.md"
       ],
@@ -172,7 +170,7 @@
       "title": "Experience contract",
       "description": "Keep the generated L0 experience spec aligned with real routes before UI work expands.",
       "docs": [
-        "docs/START-HERE.md",
+        "docs/concepts/ARCHITECTURE.md",
         "experience/README.md",
         "docs/concepts/UI-ARCHITECTURE.md"
       ],
@@ -205,7 +203,6 @@
       "title": "First real vertical slice",
       "description": "Build and validate one real scenario domain beside the example before removing the example domain.",
       "docs": [
-        "docs/START-HERE.md",
         "docs/concepts/ARCHITECTURE.md",
         "docs/internal/SEAMS.md"
       ],
@@ -231,9 +228,8 @@
     {
       "id": "example-domain-removed",
       "title": "Example domain removed",
-      "description": "Remove the notes and attachment reference domain after a real replacement domain is green. Run `template-manager detemplate \u003cscenario\u003e` to remove it mechanically; this gate fails while any EXAMPLE-DOMAIN marker survives.",
+      "description": "Remove the notes and attachment reference domain after a real replacement domain is green. Run `template-manager detemplate <scenario>` to remove it mechanically; this gate fails while any EXAMPLE-DOMAIN marker survives.",
       "docs": [
-        "docs/START-HERE.md",
         "docs/concepts/ARCHITECTURE.md"
       ],
       "checks": [
@@ -268,23 +264,13 @@
       "title": "Progress handoff",
       "description": "Leave durable progress and problem notes for future agents.",
       "docs": [
-        "docs/START-HERE.md",
-        "docs/internal/PROGRESS.md",
+        "docs/concepts/ARCHITECTURE.md",
         "docs/internal/PROBLEMS.md"
       ],
       "checks": [
         {
           "kind": "file_exists",
-          "path": "docs/internal/PROGRESS.md"
-        },
-        {
-          "kind": "file_exists",
           "path": "docs/internal/PROBLEMS.md"
-        },
-        {
-          "kind": "text_absent",
-          "path": "docs/internal/PROGRESS.md",
-          "text": "This file ships empty in newly generated scenarios."
         },
         {
           "kind": "text_absent",

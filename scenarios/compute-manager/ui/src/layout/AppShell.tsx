@@ -1,70 +1,67 @@
-import { Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Landmark, Monitor, Moon, Plus, Server, Sun, Wallet, type LucideIcon } from "lucide-react";
+import { ActivityBell } from "@vrooli/compute-ui";
+import { Suspense } from "react";
+import { Link, Outlet, useLocation } from "react-router-dom";
 
-import { AppShell as LibraryAppShell, type AppShellNavItem } from "@vrooli/react-component-library/AppShell/2";
-
+import { paths } from "../app/paths";
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
-import { BrandMark } from "./BrandMark";
-import { NAV_ITEMS, isNavItemActive } from "./navItems";
+import { useTheme } from "../theme/ThemeProvider";
 
-/**
- * The shell is the component library's. This file configures it and plugs in
- * the router; it does not draw chrome.
- *
- * Decide these three settings in Gate 5 of `docs/START-HERE.md` and change
- * them here. Nothing else in the tree needs to know.
- *
- * - `density`: `"sidebar"` (icon + label, resizable) for a tool with several
- *   peer surfaces; `"rail"` (icon over a short label, narrow) when one surface
- *   needs the width.
- * - `mobileNav`: `"tabs"` for three to five destinations; `"drawer"` for more.
- * - `mainMode`: `"scroll"` pads and scrolls pages for you; `"fill"` hands a
- *   page the whole pane so it can pin its own header and composer.
- *
- * If the shell cannot do what your primary surface needs, do not fork it:
- * record the gap in `docs/reference/component-library-gaps.md` and eject with
- * `react-component-library adoptions eject --reason`.
- */
-const SHELL = {
-  density: "sidebar",
-  mobileNav: "tabs",
-  mainMode: "scroll",
-} as const;
+const PAGES = [
+  { key: "home", label: strings.nav.home, to: paths.home, icon: Monitor },
+  { key: "more", label: strings.nav.more, to: paths.more, icon: Plus },
+  { key: "costs", label: strings.nav.costs, to: paths.costs, icon: Wallet },
+  { key: "accounts", label: strings.nav.accounts, to: paths.accounts, icon: Landmark },
+] as const satisfies readonly { key: string; label: string; to: string; icon: LucideIcon }[];
 
 export function AppShell() {
   const { t } = useTranslation();
+  const { resolved, setTheme } = useTheme();
   const { pathname } = useLocation();
-  const navigate = useNavigate();
-
-  const items: AppShellNavItem[] = NAV_ITEMS.map((item) => ({
-    id: item.key,
-    label: t(item.labelKey),
-    href: item.path,
-    icon: item.icon,
-    current: isNavItemActive(item, pathname),
-    testId: selectors.layout.navLink({ key: item.key }),
-  }));
+  const dark = resolved === "dark";
 
   return (
-    <LibraryAppShell
-      brand={<span data-testid={selectors.app.title}>{t(strings.app.title)}</span>}
-      brandMark={<BrandMark />}
-      brandHref="/"
-      items={items}
-      density={SHELL.density}
-      mobileNav={SHELL.mobileNav}
-      mainMode={SHELL.mainMode}
-      onNavigate={(item) => navigate(item.href)}
-      navigationLabel={t(strings.layout.navigationLabel)}
-      mobileNavigationLabel={t(strings.layout.mobileNavigationLabel)}
-      skipLabel={t(strings.layout.skipToContent)}
-      menuLabel={t(strings.layout.openNavigation)}
-      closeLabel={t(strings.layout.closeNavigation)}
-      sidebarStorageKey="compute-manager.sidebar-width"
-      testId={selectors.layout.shell}
-    >
-      <Outlet />
-    </LibraryAppShell>
+    <div className="vc cm">
+      <a className="cm-skip" href="#page">{t(strings.nav.skip)}</a>
+      <header className="cm-top">
+        <Link className="cm-logo" to={paths.home} data-testid={selectors.layout.brand}>
+          <Server size={26} aria-hidden="true" />
+          <b>{t(strings.app.title)}</b>
+        </Link>
+        <nav aria-label={t(strings.nav.pages)} data-testid={selectors.layout.navigation}>
+          {PAGES.map(({ key, label, to, icon: Icon }) => (
+            <Link
+              key={key}
+              to={to}
+              data-testid={selectors.layout.navLink({ key })}
+              // A computer is one of "Computers", so that stays marked.
+              aria-current={pathname === to || (key === "home" && pathname.startsWith("/computers/")) ? "page" : undefined}
+            >
+              <Icon size={19} aria-hidden="true" />
+              <span>{t(label)}</span>
+            </Link>
+          ))}
+        </nav>
+        <span className="cm-tools">
+          <ActivityBell data-testid={selectors.layout.activity} />
+          <button
+            type="button"
+            className="vc-i"
+            data-testid={selectors.layout.theme}
+            aria-label={t(dark ? strings.nav.light : strings.nav.dark)}
+            onClick={() => { setTheme(dark ? "light" : "dark"); }}
+          >
+            {dark ? <Sun size={20} aria-hidden="true" /> : <Moon size={20} aria-hidden="true" />}
+          </button>
+        </span>
+      </header>
+      <main id="page" className="cm-w" data-testid={selectors.layout.main}>
+        <Suspense fallback={<div className="cm-opening" aria-busy="true" />}>
+          <Outlet />
+        </Suspense>
+      </main>
+    </div>
   );
 }

@@ -32,6 +32,7 @@ help: ## Show the supported scenario entrypoints
 	@printf "  make status                     Show scenario runtime status\n"
 	@printf "  make logs                       Show scenario logs\n"
 	@printf "  make test                       Run scenario tests\n"
+	@printf "  make rehearsal                  Run the real programs against pretend providers\\n"
 	@printf "  make verification-guest         Exercise one admitted offline Linux worker and checkout\n"
 	@printf "  make temporal-models            Check formal temporal-model artifacts\n"
 	@printf "  make open                       Open the scenario in a browser\n"
@@ -88,6 +89,10 @@ endpoints: ## Regenerate .vrooli/endpoints.json from API modules (validated agai
 run: start
 
 dev: start
+
+.PHONY: rehearsal
+rehearsal: ## Run the real programs against pretend providers, in a closed box
+	@cd api && go test -tags rehearsal -count=1 -timeout 90m ./rehearsal
 
 .PHONY: verification-guest
 verification-guest: ## Boot one offline, bounded verification worker with synthetic authorities

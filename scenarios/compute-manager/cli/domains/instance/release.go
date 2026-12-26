@@ -60,13 +60,6 @@ func releaseStatus(r *instancev1.ReleaseReceipt, i *instancev1.Instance) []strin
 		lines = append(lines, r.Reason)
 	}
 	confirmed := r.State == instancev1.ReleaseState_RELEASE_STATE_RELEASED && i.State == instancev1.InstanceState_INSTANCE_STATE_DESTROYED
-	if r.Provider == "adopted-vps" || r.Provider == "operator-owned" {
-		effect := "Disconnection unconfirmed."
-		if confirmed {
-			effect = "Connection removed."
-		}
-		return append(lines, effect+" The external host remains in place and charges may continue with its provider.")
-	}
 	if confirmed {
 		return append(lines, "Provider instance released. Check the reservation and provider statement for final charges.")
 	}

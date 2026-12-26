@@ -1,7 +1,6 @@
 {
   "_metadata": {
-    "description": "Expansion targets. Every requirement here is deliberately deferred: delivery_scope is roadmap and status stays planned until the named upstream unlock lands.",
-    "last_validated_at": "2026-09-05T22:50:20-04:00",
+    "description": "Later. One requirement for each P2 target in PRD.md.",
     "module": "P2-targets",
     "priority": "P2",
     "schema_version": "1.0.0"
@@ -9,67 +8,156 @@
   "requirements": [
     {
       "id": "COMPUTEM-P2-001",
-      "title": "Customer purchase through the subscription",
-      "status": "complete",
+      "title": "Rent for a task",
+      "status": "in_progress",
       "prd_ref": "OT-P2-001",
-      "category": "monetization",
+      "category": "engine",
       "criticality": "P2",
-      "description": "The scenario may sell provisioned compute to a subscriber through the existing entitlement and credit rails rather than a separate payment path",
-      "tags": [
-        "roadmap",
-        "subscription"
-      ],
+      "description": "Where a task needs a bigger computer, the scenario may rent one that ends when the task is done and its files are back, inside its \"at most\"",
       "validation": [
         {
-          "type": "manual",
-          "ref": "docs/business/MONETIZATION.md#selling-provisioned-capacity",
-          "phase": "business",
+          "type": "test",
+          "ref": "api/internal/rental/ending_test.go",
+          "phase": "unit",
           "status": "implemented",
-          "notes": "Deferred. Requires the meter declared, the offer promoted by an operator, and the reservation window made longer than one hour upstream."
+          "notes": "TestEndsWithItsTasksOnceFilesAreHome, TestSilentSystemMonitorLeavesOnlyTheClock, TestFilesThatDidNotComeHome."
+        },
+        {
+          "type": "manual",
+          "phase": "business",
+          "status": "not_implemented",
+          "notes": "Missing: a task on a real rental. TestATaskGetsItsOwnComputer and TestEndingWhileATaskRuns show it in the rehearsal."
         }
       ]
     },
     {
       "id": "COMPUTEM-P2-002",
-      "title": "Ephemeral capacity for validation",
-      "status": "complete",
+      "title": "Park and bring back",
+      "status": "in_progress",
       "prd_ref": "OT-P2-002",
-      "category": "integration",
+      "category": "engine",
       "criticality": "P2",
-      "description": "The scenario may supply short-lived nodes so the cross-operating-system gate can burst beyond the standing fleet",
-      "tags": [
-        "roadmap",
-        "validation-capacity"
-      ],
+      "description": "The scenario may keep a computer's files as an image at the provider and bring it back later",
       "validation": [
         {
-          "type": "manual",
-          "ref": "docs/concepts/INTEGRATIONS.md#ephemeral-capacity-for-validation",
-          "phase": "business",
+          "type": "test",
+          "ref": "api/internal/rental/ending_test.go",
+          "phase": "unit",
           "status": "implemented",
-          "notes": "Deferred. Requires the cross-operating-system gate to accept a node that did not exist when the gate started."
+          "notes": "TestParkAndBringBack, TestAnImageWhoseAnswerWasLost, TestNothingIsDeletedBeforeTheCopyIsVerified."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/pretend/adapters_test.go",
+          "phase": "integration",
+          "status": "implemented",
+          "notes": "TestSavedImageBringsAServerBack."
+        },
+        {
+          "type": "test",
+          "ref": "api/rehearsal/pieces_test.go",
+          "phase": "integration",
+          "status": "implemented",
+          "out_of_band": true,
+          "notes": "Build tag rehearsal: TestParking. Through the API and the command line."
         }
       ]
     },
     {
       "id": "COMPUTEM-P2-003",
-      "title": "Warm pooling against hourly rounding",
-      "status": "complete",
+      "title": "Move to a smaller computer",
+      "status": "in_progress",
       "prd_ref": "OT-P2-003",
-      "category": "core",
+      "category": "engine",
       "criticality": "P2",
-      "description": "The scenario may reuse warm instances so provider hour rounding does not dominate the cost of short workloads",
-      "tags": [
-        "roadmap",
-        "cost"
-      ],
+      "description": "The scenario may build a smaller copy, check it, switch over and end the old one, changing nothing if a step fails",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/rental/ending_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestMoveToSmallerEndsTheOldOneLast, TestMoveThatCannotStartChangesNothing."
+        }
+      ]
+    },
+    {
+      "id": "COMPUTEM-P2-004",
+      "title": "Files kept after an end",
+      "status": "in_progress",
+      "prd_ref": "OT-P2-004",
+      "category": "engine",
+      "criticality": "P2",
+      "description": "The scenario may copy a rental's files home, check them, and keep them for 30 days",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/integration/files_test.go",
+          "phase": "integration",
+          "status": "implemented",
+          "notes": "TestAnEndedRentalsFilesAreKeptAndGoToTheNextOne, TestFilesThatChangedOnTheWayAreNotCalledCopied, TestOnlyTheHalfThatFailedIsDoneAgain."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/rental/copying_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestTheEndTimeWinsOverACopyThatIsTooSlow, TestFilesWaitOnTheWatcherWhileThisComputerIsOff."
+        },
+        {
+          "type": "manual",
+          "phase": "business",
+          "status": "not_implemented",
+          "notes": "Missing: files copied home from a real rental."
+        }
+      ]
+    },
+    {
+      "id": "COMPUTEM-P2-005",
+      "title": "Agents ask first",
+      "status": "in_progress",
+      "prd_ref": "OT-P2-005",
+      "category": "agents",
+      "criticality": "P2",
+      "description": "Where a person has switched an agent on, the scenario may let it rent inside its Treasury allowance and ask that person for anything above it",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/rental/ending_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestAgents: off until a person allows it, inside the allowance, and a question above it."
+        },
+        {
+          "type": "test",
+          "ref": "api/handlers/rental/module_test.go",
+          "phase": "integration",
+          "status": "implemented",
+          "notes": "TestAnAgentLooksButDoesNotRentUntilEnabled, TestAnAgentCannotAnswerItsOwnRequest."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/integration/treasury_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestAnAgentsSpendIsAskedOfTreasuryAsThatAgent."
+        }
+      ]
+    },
+    {
+      "id": "COMPUTEM-P2-006",
+      "title": "Proven on real providers",
+      "status": "planned",
+      "prd_ref": "OT-P2-006",
+      "category": "provider",
+      "criticality": "P2",
+      "description": "The scenario may call a provider proven only after a real rental there started, ended on time with this computer off, and matched the bill",
       "validation": [
         {
           "type": "manual",
-          "ref": "docs/concepts/DOMAINS.md#pooling",
           "phase": "business",
-          "status": "implemented",
-          "notes": "Deferred. Only worth building once measured churn shows hourly rounding dominating the bill."
+          "status": "not_implemented",
+          "notes": "Missing for every provider: one real rental that starts, ends on time with this computer off, and matches the bill. It needs a connected account and the operator’s yes to spend. Nothing has been spent."
         }
       ]
     }

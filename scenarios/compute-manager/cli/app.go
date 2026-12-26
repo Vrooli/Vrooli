@@ -35,6 +35,13 @@ func NewApp() (*App, error) {
 		}
 		return groups
 	}
+	commandGroups := func(core *cliapp.ScenarioApp) []cliapp.CommandGroup {
+		groups, err := domains.CommandGroups(core, manifestBytes)
+		if err != nil {
+			panic(err)
+		}
+		return groups
+	}
 	core, err := cliapp.NewStandardScenarioApp(cliapp.StandardScenarioOptions{
 		Name:             appName,
 		Version:          appVersion,
@@ -45,7 +52,7 @@ func NewApp() (*App, error) {
 		BuildTimestamp:   buildTimestamp,
 		BuildSourceRoot:  buildSourceRoot,
 		AllowAnonymous:   true,
-		CommandGroups:    domains.CommandGroups,
+		CommandGroups:    commandGroups,
 		SubcommandGroups: subcommandGroups,
 	})
 	if err != nil {

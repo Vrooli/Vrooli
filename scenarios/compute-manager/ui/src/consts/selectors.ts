@@ -8,59 +8,51 @@ import { createSelectorRegistry, defineDynamicSelector, type LiteralSelectorTree
 export { createSelectorRegistry, defineDynamicSelector } from "@vrooli/ui-selectors";
 
 const literalSelectors = {
-  app: {
-    title: "app-title",
-  },
-  health: {
-    card: "health-card",
-    loading: "health-loading",
-    error: "health-error",
-    statusValue: "health-status-value",
-    serviceValue: "health-service-value",
-    timestampValue: "health-timestamp-value",
-    refreshButton: "health-refresh-button",
-    refreshCount: "health-refresh-count",
-  },
-  notifications: {
-    summary: "notifications-summary",
-  },
   layout: {
-    // The library AppShell derives every part id from the root id it is given.
-    shell: "layout-shell",
-    navigation: "layout-shell-navigation",
-    tabs: "layout-shell-tabs",
-    main: "layout-shell-main",
-    brand: "layout-shell-brand",
-    skip: "layout-shell-skip",
+    main: "layout-main",
+    brand: "layout-brand",
+    navigation: "layout-navigation",
+    activity: "layout-activity",
+    theme: "layout-theme",
   },
-  settingsPage: {
-    themeSelect: "page-settings-theme",
-    localeSelect: "page-settings-locale",
+  home: {
+    attention: "home-attention",
+    computers: "home-computers",
+    idle: "home-idle",
+    search: "home-search",
+    loading: "home-loading",
+    begin: "home-begin",
   },
-  pages: {
-    dashboard: "page-dashboard",
-    dashboardHeader: "page-dashboard-header",
-    dashboardPlaceholder: "page-dashboard-placeholder",
-    findings: "page-findings",
-    instance: "page-instance",
-    request: "page-request",
-    requestForm: "page-request-form",
-    requestSubmit: "page-request-submit",
-    requestStatus: "page-request-status",
-    settings: "page-settings",
+  computer: {
+    state: "computer-state",
+    problems: "computer-problems",
+    readings: "computer-readings",
+    tasks: "computer-tasks",
+    pay: "computer-pay",
+    end: "computer-end",
   },
-  adoption: {
-    form: "adoption-draft-form",
-    displayName: "adoption-display-name",
-    host: "adoption-host",
-    user: "adoption-user",
-    monthlyCost: "adoption-monthly-cost",
-    currency: "adoption-currency",
-    taxBasis: "adoption-tax-basis",
-    submit: "adoption-draft-submit",
-    credentialStep: "adoption-credential-step",
-    statusCard: "adoption-status-card",
-    status: "adoption-status",
+  more: {
+    offers: "more-offers",
+    alreadyHere: "more-already-here",
+  },
+  costs: {
+    soFar: "costs-so-far",
+    chart: "costs-chart",
+    savings: "costs-savings",
+    rows: "costs-rows",
+  },
+  accounts: {
+    providers: "accounts-providers",
+    watcher: "accounts-watcher",
+    limit: "accounts-limit",
+    agents: "accounts-agents",
+    language: "accounts-language",
+  },
+  account: {
+    providers: "account-providers",
+  },
+  watcher: {
+    choices: "watcher-choices",
   },
   errorBoundary: {
     root: "error-boundary-root",
@@ -71,33 +63,12 @@ const literalSelectors = {
 const dynamicSelectorDefinitions = {
   layout: {
     navLink: defineDynamicSelector({
-      description: "Primary navigation link by canonical nav key; the phone tab derives `-tab` from the same id",
+      description: "A page in the main navigation, at the top on a computer and at the bottom on a phone",
       testIdPattern: "layout-nav-${key}",
       params: {
         key: {
           type: "enum",
-          values: [
-          "dashboard",
-          "findings",
-          "request",
-          "setup",
-          "settings",
-          ] as const,
-        },
-      },
-    }),
-    navTab: defineDynamicSelector({
-      description: "Phone tab-bar item by canonical nav key",
-      testIdPattern: "layout-nav-${key}-tab",
-      params: {
-        key: {
-          type: "enum",
-          values: [
-            "dashboard",
-            "findings",
-            "setup",
-            "settings",
-          ] as const,
+          values: ["home", "more", "costs", "accounts"] as const,
         },
       },
     }),

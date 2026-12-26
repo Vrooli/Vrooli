@@ -94,31 +94,35 @@ func (r invoiceRecord) original() *invoiceOriginal {
 	return &invoiceOriginal{ExternalID: r.ExternalID, PostingID: r.PostingID, Digest: r.Digest}
 }
 
-// invoiceRental resolves only an approved, owned billing interval. A provider
-// identifier, a monthly budget ceiling or a ledger account by itself does not
-// identify an invoice's rental. An overdue server can still generate costs
-// until exact provider absence is confirmed, even after subscription expiry.
+// invoiceRental resolves only an owned rental, in the currency it was rented
+// at, whose time overlaps the line. A provider identifier, a monthly budget
+// ceiling or a ledger account by itself does not identify it. An overdue server
+// can still generate costs until its exact absence is confirmed.
 type invoiceRental struct{ instance, reservation, quote string }
 
+// matchInvoiceRental also finds a server the rental had before it was parked.
+// What another app ordered must still have its approved quote. What a person
+// rented was admitted by the monthly limit and has none.
 func matchInvoiceRental(ctx context.Context, db invoiceReader, line InvoiceLine) (invoiceRental, error) {
 	var target invoiceRental
 	var created, destroyed string
 	var count int
-	err := db.QueryRowContext(ctx, `SELECT i.id,r.id,q.id,i.created_at,i.destroyed_at,COUNT(*) OVER ()
-        FROM instances i
-        JOIN reservations r ON r.id=i.reservation_id AND r.instance_id=i.id
-            AND r.meter_key='compute_minutes' AND r.state IN ('held','finalized')
-        JOIN instance_intents n ON n.id=r.intent_id AND n.instance_id=i.provider_instance_id
-            AND n.provider=i.provider AND n.requested_by=i.tenant AND n.state='fulfilled'
-            AND n.idempotency_key=i.spend_idempotency_key
-        JOIN spend_quotes q ON q.idempotency_key=n.idempotency_key AND q.provider=i.provider
-            AND q.region=i.region AND q.size=i.size AND q.state='approved'
-        JOIN spend_admissions a ON a.quote_id=q.id AND a.idempotency_key=n.idempotency_key
-            AND a.decision='approved' AND a.cap_currency=q.currency AND a.cap_tax_basis=q.tax_basis
-            AND q.monthly_minor BETWEEN 0 AND a.cap_monthly_minor
-        WHERE i.tenant<>'' AND i.provider=? AND i.provider_instance_id=? AND q.currency=UPPER(?)
-        AND ((i.state IN ('destroyed','INSTANCE_STATE_DESTROYED')) =
-             (i.destroyed_at NOT IN ('','1970-01-01T00:00:00Z')))`,
+	err := db.QueryRowContext(ctx, `SELECT r.id,r.reservation_id,COALESCE(q.id,''),r.created_at,r.ended_at,COUNT(*) OVER ()
+        FROM rentals r
+        LEFT JOIN (SELECT q.* FROM spend_quotes q
+            JOIN spend_admissions a ON a.quote_id=q.id AND a.idempotency_key=q.idempotency_key
+                AND a.decision='approved' AND a.cap_currency=q.currency AND a.cap_tax_basis=q.tax_basis
+                AND q.monthly_minor BETWEEN 0 AND a.cap_monthly_minor
+            WHERE q.state='approved') q
+            ON q.idempotency_key=r.request_key AND q.provider=r.provider AND q.region=r.region AND q.size=r.size
+        WHERE r.owner<>'' AND r.provider=?1
+        AND (r.server_id=?2 OR EXISTS (SELECT 1 FROM rental_resources s
+            WHERE s.rental_id=r.id AND s.kind='server' AND s.provider_resource_id=?2))
+        AND COALESCE(q.currency,json_extract(r.detail_json,'$.price.currency'))=UPPER(?3)
+        AND (r.purpose='person' OR q.id IS NOT NULL)
+        AND (r.reservation_id='' OR EXISTS (SELECT 1 FROM reservations h
+            WHERE h.id=r.reservation_id AND h.meter_key='compute_minutes' AND h.state IN ('held','finalized')))
+        AND (r.state='ended')=(r.ended_at<>'')`,
 		line.Provider, line.ProviderInstanceID, line.Currency).Scan(&target.instance, &target.reservation, &target.quote, &created, &destroyed, &count)
 	if errors.Is(err, sql.ErrNoRows) {
 		return invoiceRental{}, ErrInvoiceUnmatched
@@ -130,7 +134,7 @@ func matchInvoiceRental(ctx context.Context, db invoiceReader, line InvoiceLine)
 	if count != 1 || err != nil || start.IsZero() || !line.RangeTo.After(start) {
 		return invoiceRental{}, ErrInvoiceUnmatched
 	}
-	if destroyed != "" && destroyed != "1970-01-01T00:00:00Z" {
+	if destroyed != "" {
 		end, err := time.Parse(time.RFC3339Nano, destroyed)
 		if err != nil || end.Before(start) || !line.RangeFrom.Before(end) {
 			return invoiceRental{}, ErrInvoiceUnmatched

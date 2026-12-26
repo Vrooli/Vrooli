@@ -189,7 +189,7 @@ func AdmitVerificationGuest(ctx context.Context, in io.Reader, out io.Writer) (r
 	a.QEMU.MeasureImage = func(string) (int64, error) { return size + mediaBytes + guestStateBytes, nil }
 	// The private test peer provides the exact synthetic provider payload
 	// and raw S2C review. Reject any script that the bootstrap owner would
-	// not itself render from that public key and lease deadline.
+	// not itself write for that public key.
 	transfer := os.Getenv("VROOLI_GUEST_REVIEW_DIR")
 	if !filepath.IsAbs(transfer) {
 		return errors.New("missing qualification transfer directory")
@@ -221,11 +221,11 @@ func AdmitVerificationGuest(ctx context.Context, in io.Reader, out io.Writer) (r
 	if !found || !closed || err != nil {
 		return errors.New("invalid synthetic onboarding key")
 	}
-	first, err := enroll.RenderFirstBoot(key, ssh.FingerprintSHA256(pub), deadline)
+	first, err := enroll.FirstBoot(key, ssh.FingerprintSHA256(pub))
 	if err != nil || first != string(boot) {
-		return errors.New("bootstrap and original lease do not match")
+		return errors.New("bootstrap is not the one Compute Manager writes")
 	}
-	fmt.Fprintf(os.Stderr, "Verified synthetic provider bootstrap against reviewed lease. Admission closes at %s, shutdown at %s.\n", review.AdmitBefore.UTC().Format(time.RFC3339), deadline.Format(time.RFC3339))
+	fmt.Fprintf(os.Stderr, "Verified synthetic provider bootstrap. Admission closes at %s, the lease ends at %s.\n", review.AdmitBefore.UTC().Format(time.RFC3339), deadline.Format(time.RFC3339))
 	a.QEMU.BuildCloudInit = func(tool, iso, user, meta string) error {
 		state, err := os.OpenFile(filepath.Join(filepath.Dir(iso), "private.raw"), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 		if err != nil {
@@ -431,7 +431,7 @@ func QualifyVerificationGuest(ctx context.Context) (result error) {
 	exit := time.Now().UTC()
 	report := guestLines(boot.Dir)
 	fmt.Println(report)
-	fmt.Printf("Guest exit relative to UTC timer %s\n", exit.Sub(boot.Deadline).Round(time.Millisecond))
+	fmt.Printf("Guest finished %s before its lease ends\n", boot.Deadline.Sub(exit).Round(time.Millisecond))
 	if err != nil {
 		return err
 	}
@@ -453,8 +453,8 @@ func QualifyVerificationGuest(ctx context.Context) (result error) {
 			return fmt.Errorf("missing qualification outcome: %s", marker)
 		}
 	}
-	if strings.Contains(report, "VMTEST FAILED") || exit.Before(boot.Deadline.Add(-time.Second)) || exit.After(boot.Deadline.Add(25*time.Second)) {
-		return errors.New("guest did not complete verification and expiry")
+	if strings.Contains(report, "VMTEST FAILED") || exit.After(boot.Deadline) {
+		return errors.New("guest did not complete verification within its lease")
 	}
 	return nil
 }

@@ -79,8 +79,7 @@ CREATE TABLE IF NOT EXISTS release_operations (
 
 CREATE INDEX IF NOT EXISTS idx_release_target ON release_operations(instance_id,provider,provider_instance_id,owner);
 
--- Durable renewal intent/readback. This records blocked capability honestly;
--- provider effects require an adapter with exact renewal reconciliation.
+-- A deployment asking for a later end, with the quote it relied on.
 CREATE TABLE IF NOT EXISTS renewal_operations (
   idempotency_key TEXT PRIMARY KEY,
   owner TEXT NOT NULL,
@@ -107,26 +106,6 @@ CREATE TABLE IF NOT EXISTS adopted_vps_instances (
   updated_at TEXT NOT NULL
 );
 
--- Request/evidence identity only; the first-touch credential is never stored.
-CREATE TABLE IF NOT EXISTS adopted_vps_first_touch (
-  instance_id TEXT PRIMARY KEY,
-  idempotency_key TEXT NOT NULL DEFAULT '',
-  bridge_onboarding_op_id TEXT NOT NULL DEFAULT '',
-  evidence_status TEXT NOT NULL DEFAULT '',
-  evidence_observed_at TEXT NOT NULL DEFAULT '',
-  updated_at TEXT NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS provider_receipts (
-  id TEXT PRIMARY KEY,
-  intent_id TEXT NOT NULL,
-  provider TEXT NOT NULL,
-  operation TEXT NOT NULL,
-  provider_instance_id TEXT NOT NULL DEFAULT '',
-  response_status TEXT NOT NULL DEFAULT '',
-  created_at TEXT NOT NULL
-);
-
 CREATE TABLE IF NOT EXISTS reservations (
   id TEXT PRIMARY KEY,
   intent_id TEXT NOT NULL,
@@ -141,6 +120,7 @@ CREATE TABLE IF NOT EXISTS reservations (
 );
 CREATE INDEX IF NOT EXISTS idx_reservations_instance_state ON reservations(instance_id, state);
 
+-- The price another app's order was approved at, and the cap it was held to.
 CREATE TABLE IF NOT EXISTS spend_quotes (
   id TEXT PRIMARY KEY,
   idempotency_key TEXT NOT NULL UNIQUE,
@@ -177,14 +157,6 @@ CREATE TABLE IF NOT EXISTS spend_admissions (
   created_at TEXT NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS tenant_ceiling_holds (
-  id TEXT PRIMARY KEY,
-  tenant TEXT NOT NULL,
-  quantity INTEGER NOT NULL,
-  expires_at TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS idx_tenant_ceiling_holds_active ON tenant_ceiling_holds(tenant, expires_at);
-
 CREATE TABLE IF NOT EXISTS usage_records (
   id TEXT PRIMARY KEY,
   instance_id TEXT NOT NULL,
@@ -194,19 +166,6 @@ CREATE TABLE IF NOT EXISTS usage_records (
   ended_at TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS idx_usage_records_instance_started ON usage_records(instance_id, started_at);
-
-CREATE TABLE IF NOT EXISTS reconcile_findings (
-  id TEXT PRIMARY KEY,
-  observed_at TEXT NOT NULL,
-  kind TEXT NOT NULL,
-  provider TEXT NOT NULL,
-  provider_instance_id TEXT NOT NULL DEFAULT '',
-  instance_id TEXT NOT NULL DEFAULT '',
-  status TEXT NOT NULL DEFAULT 'open',
-  detail_json TEXT NOT NULL DEFAULT '{}'
-);
-CREATE INDEX IF NOT EXISTS idx_reconcile_findings_target ON reconcile_findings(provider,kind,status,provider_instance_id);
-CREATE INDEX IF NOT EXISTS idx_reconcile_findings_status_observed ON reconcile_findings(status, observed_at);
 
 -- Provider invoice lines are immutable source facts. The stable external ID is
 -- the provider's invoice + line identity; corrections append a separate receipt.

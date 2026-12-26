@@ -1,58 +1,25 @@
-# Provider Survey — Resale Terms And Billing Facts
+# Provider Survey: Resale Terms And Billing Facts
 
-**Historical research only.** The Hetzner and DigitalOcean adapters now
-exist. This survey records the reasoning behind their selection. It grants
-no offer eligibility. Use the [managed launch checklist](../business/GO-TO-MARKET.md#launch-gating-checklist)
-before enabling a supplier or channel.
+May Vrooli buy capacity from a provider and let a customer use it, and how does that
+provider bill? Each claim names the document, its date and its clause, so a person can
+read it again before money moves. **This is not legal advice.**
 
-**This is not legal advice.** It is a record of what specific clauses in
-specific documents said on specific dates, so that a human can re-read them
-before money moves. Every operative claim below carries the document, its own
-version or effective date, the section number, the retrieval date, and enough
-verbatim text to be falsified by reading the source.
+It matters only for selling. Renting on a person's own account is between them and the
+provider. Nothing in the app sells capacity, and a row here permits nothing: see the
+[launch checklist](../business/GO-TO-MARKET.md#launch-gating-checklist).
 
+**Not surveyed: RunPod and Shadeform.** Both can be rented from, and nobody has read
+whether their terms allow resale. Shadeform passes on other providers' servers, so theirs
+count too.
 
-Use this document to answer:
+## How To Read Terms
 
-- May Vrooli buy capacity from this provider and let a customer use it?
-- Which document actually governs that question, and which one wins on conflict?
-- What obligations does permission carry, and can it be withdrawn?
-- What was read, when, and how, so a stale row is visible as stale?
+- **General terms are not the whole contract.** Scaleway's are silent on resale, and its conditions for Instances forbid it and take precedence.
+- **Permission has four shapes:** in the standard terms, after joining a programme, under a policy that can be withdrawn, or not at all.
+- **The scope is one product.** Lightsail was read, not EC2, and Scaleway Instances, not Elastic Metal.
+- **A provider's guides and marketing count for nothing.** Fly.io's guides recommend what its terms forbid.
 
-Two consumers depend on it. [`../business/GO-TO-MARKET.md`](../business/GO-TO-MARKET.md)
-uses it as the positioning constraint on the paid path, and
-[`../internal/DECISIONS.md`](../internal/DECISIONS.md) cites it for the decision
-to write the Hetzner adapter first.
-
-## Method
-
-Three method rules produced different answers than a casual reading would have.
-
-**A provider's general terms are not the whole contract.** Scaleway's General
-Terms of Service are silent on reselling. The
-Specific Conditions applicable to Instance Services forbid it outright and
-declare themselves to take precedence on conflict. Reading only the headline
-agreement produced the opposite answer to the correct one. Every row below
-records which documents were read and which one wins.
-
-**Permission is a spectrum, not a boolean.** Four distinct shapes appear:
-permitted by the standard terms with no further step; permitted only after
-acceptance into a partner programme; permitted only under a separate policy
-that is revocable at will; and prohibited outright. Collapsing these into
-"allowed" and "not allowed" loses the fact that two of the three permissive
-providers can withdraw permission unilaterally.
-
-**The scope is the specific product.** The survey covered AWS Lightsail rather
-than EC2, and Scaleway Instances rather than Elastic Metal. Where a clause
-governs "the Services" as a whole this does not matter, and where it is
-product-specific it matters a great deal. Each row says which.
-
-**Vendor documentation carries no contractual weight.** Fly.io's own
-documentation recommends the per-customer application pattern that its Terms of
-Service prohibit. The entire-agreement clause settles that conflict against the
-documentation. Marketing pages and how-to guides were not treated as evidence.
-
-## Retrieval Provenance
+## What Was Read, And When
 
 | Provider | Documents read | Document's own date | Retrieved | Method |
 |---|---|---|---|---|
@@ -64,25 +31,10 @@ documentation. Marketing pages and how-to guides were not treated as evidence.
 | Linode / Akamai Connected Cloud | Akamai Master Services Agreement; Akamai Reseller Policy | MSA v1.4.0, updated 4 January 2023, effective 1 April 2020; Reseller Policy v1.0, updated 15 December 2019, effective 1 January 2020 | 2026-09-03 | Direct fetch |
 | Vultr | Terms of Service; Acceptable Use Policy; Partner Program Terms | ToS 28 March 2024; AUP 11 March 2026; Partner Terms 20 September 2021 | Archived captures, not live: ToS and Partner Terms captured 2026-06-14, AUP captured 2026-05-17 | Common Crawl WARC byte-range fetches. See the caveat below |
 
-**The Vultr rows are archived captures and must be re-read before use.**
-`vultr.com` returns HTTP 403 to every fetcher tried, and the Internet Archive
-was rate-limiting throughout. The quotations come from Common Crawl WARC
-records, which are genuine HTTP 200 crawler captures rather than renderings,
-and the documents' own last-modified lines were byte-identical across four
-independent captures spanning March 2025 to June 2026. Newer snapshots exist
-that could not be opened. Treat the Vultr rows as up to three months stale.
+**The Vultr rows are archived captures. Read the live terms before use.** `vultr.com`
+answers HTTP 403 to every fetcher tried. The quotations come from Common Crawl records.
 
-**The Linode documents predate the Akamai rebrand.** The MSA has not been
-revised since January 2023 and the Reseller Policy not since December 2019.
-`www.linode.com/legal-tos/` now returns 404, so the Akamai MSA is the operative
-agreement.
-
-The billing facts in the second half of this document come from a separate pass
-over public product documentation, also on 2026-09-03: the Hetzner Cloud billing
-FAQ, the Hetzner pressroom price-adjustment announcement and its per-plan price
-table, the DigitalOcean Droplet pricing page, the AWS Cost Explorer user guide,
-the DigitalOcean billing API reference and the Vultr server-billing support
-page. Those pages are public and unauthenticated, so they are cheap to re-check.
+The Akamai agreement is the operative one for Linode: `www.linode.com/legal-tos/` is gone.
 
 ## Resale And Third-Party Use
 
@@ -96,12 +48,8 @@ page. Those pages are public and unauthenticated, so they are cheap to re-check.
 | Fly.io | No | ToS §1.4(d) | No programme exists | n/a | n/a |
 | Vultr | No, without written permission | AUP; ToS §5(b)(ii) | Signed Partner Agreement; programme acceptance alone is **not** sufficient | n/a | n/a |
 
-Counted the way the design decisions count it: **three of seven permit resale in
-some form** (Hetzner, DigitalOcean, Linode) and **four of seven forbid it or gate
-it behind written permission** (AWS, Fly.io, Vultr, Scaleway Instances). Of the
-three that permit it, **Hetzner is the only one whose standard terms suffice**,
-with no programme to join, no per-customer acceptance step, and no separate
-revocable policy.
+Three of seven permit resale in some form, and Hetzner is the only one whose standard
+terms are enough.
 
 ## Per-Provider Detail
 
@@ -122,14 +70,9 @@ Terms and Conditions, Version 2.0.0, last updated 27 October 2021, retrieved
 followed at the time of transfer. §7.3 makes the customer fully liable for the
 third party's breaches and indemnifies Hetzner against claims.
 
-The words *resell*, *reseller* and *sublet* appear zero times in the document.
-Hetzner grants third-party use rights without ever using resale vocabulary,
-which is why a keyword search for "resell" finds nothing and a reader who stops
-there concludes wrongly that the question is unaddressed.
+The document never says *resell*, so a search for that word finds nothing.
 
-**The acceptable-use constraint that matters commercially** is §8.3. Its first
-paragraph prohibits spam and sender-identity falsification. Its second
-paragraph, verbatim:
+**What can cost us the account** is §8.3, verbatim:
 
 > The operation of applications for mining cryptocurrencies remains prohibited.
 > These include, but are not limited to, mining, farming and plotting of
@@ -140,13 +83,10 @@ followed by:
 > We are entitled to lock the Customer's access to their Hetzner services or
 > account in the event of non-compliance.
 
-Read together with §7.1's "the Customer remains the sole contractual partner",
-this is the account-termination risk in its precise form: a customer mining
-crypto on capacity Vrooli bought is Vrooli's breach, and the remedy Hetzner
-reserves is locking the account rather than the individual server. §5.2 grants
-the same remedy for (d)DoS and open relays, "without prior notice".
+So a customer who mines on capacity Vrooli bought is Vrooli's breach, and Hetzner may lock
+the whole account. §5.2 allows the same for (d)DoS and open relays, "without prior notice".
 
-Two further clauses bear on that risk. §9.2 makes the customer liable for all
+§9.2 makes the customer liable for all
 direct and indirect damages arising from a §8 breach, including legal defence
 costs. §1.3 reserves Hetzner's right to change the terms, the System Policies
 and the prices on notice through the customer account or by email.
@@ -203,11 +143,6 @@ Clause (c) is a flat prohibition rather than a gate. §2.5 makes the customer
 responsible for End Users' compliance and requires immediate suspension on
 becoming aware of a violation.
 
-That 6.4(c) is the default rather than an edge case is corroborated by AWS
-Service Terms §8.3.2 (last updated 1 September 2026), which carves out an
-exception "unless you have been authorized as an AWS reseller". AWS's own
-drafting treats authorized-reseller status as the exception to a standing ban.
-
 The gated paths are the AWS Solution Provider Program and the AWS Distribution
 Program. Neither is self-serve; entry runs through an AWS Distributor. **The
 text of the AWS Distribution Seller Agreement was not retrieved**, so nothing is
@@ -241,10 +176,7 @@ opposite, verbatim:
 > as a "hosting service provider" within the meaning of the Digital Services Act
 > Regulation 2022 (EU) 2022/2065.
 
-Elastic Metal is therefore a path that remains open where Instances are closed.
-A row that reads "Scaleway prohibits reselling" without the product qualifier is
-wrong, and this is the clearest illustration of why the per-service annex rule
-exists.
+So Elastic Metal stays open where Instances are closed.
 
 ### Fly.io
 
@@ -275,13 +207,6 @@ agents, and independent contractors". There is no End User concept anywhere in
 the agreement, and no reseller programme: `/legal/reseller` and `/legal/partner`
 both return 404.
 
-Fly.io's own documentation recommends the opposite. Its page "One App Per
-Customer" says "We recommend that you create one app, with one or more machines,
-for each customer you have", and its Machines guide describes running user code
-"All while charging users per request!". The entire-agreement clause settles the
-conflict against the documentation. This is noted only so that a later reader
-who finds those pages does not conclude the row above is an error.
-
 ### Linode / Akamai Connected Cloud
 
 Akamai Master Services Agreement (v1.4.0, updated 4 January 2023, effective
@@ -294,9 +219,7 @@ MSA §4.4 is headed *Resale Prohibited*, verbatim:
 > on behalf of yourself and all Covered Users, consent to the appropriate
 > reseller SUP or SPA without exception.
 
-*Low-confidence detail:* two independent fetches returned this sentence with and
-without the trailing phrase "without exception". The operative rule, prohibited
-unless consent is given to the reseller SUP or SPA, was identical in both.
+Two fetches differed on the last words, "without exception". The rule was the same.
 
 "Covered Users" means "you, your Representatives, your End Users, and the End
 Users of your Representatives". MSA §2.3 makes the account holder responsible
@@ -320,15 +243,6 @@ verbatim:
 > Eligible Service to any current customer of Linode, provided that Reseller is
 > not prohibited from responding to any inbound inquiry from any customer,
 > including customers of Linode.
-
-Akamai's own technical documentation states the accountability plainly: "If for
-any reason a customer of a reseller breaks our ToS, it is the reseller who will
-be held accountable".
-
-The correct one-line summary is therefore *prohibited by default, granted on
-consent, revocable at any time, and carrying both a non-solicitation bar and a
-written-contract flow-down*. A summary that reads "permits resale but bars
-soliciting" has the polarity backwards and understates the revocability.
 
 ### Vultr
 
@@ -356,20 +270,14 @@ verbatim:
 > Acceptance into the Program alone does not authorize you to resell or
 > sublicense Vultr services.
 
-Authorization requires a separately signed Partner Agreement. A row that cites
-only the Terms of Service understates the position, because the ToS restriction
-reads as a software-licence boilerplate clause while the AUP sentence is
-specifically about reselling infrastructure.
+Authorization needs a separately signed Partner Agreement.
 
 ## Billing Facts
 
-Terms decide whether capacity may be sold. These facts decide whether selling
-it can be profitable. They were retrieved 2026-09-03 from the providers' own
-public documentation.
+Read on 2026-09-03 in the providers' public documentation. What an adapter uses is data in
+`api/internal/accounts/catalogue.go`.
 
-### Hetzner rounding and the monthly cap
-
-From the Hetzner Cloud billing FAQ, verbatim:
+### Hetzner rounds up to whole hours
 
 > We always round up the hourly usage of a server. If you create a server just
 > for a few minutes, we will still bill you for one whole hour.
@@ -378,37 +286,14 @@ From the Hetzner Cloud billing FAQ, verbatim:
 > for the minimum amount, whether that is the monthly price cap OR the hourly
 > price multiplied by the number of hours you used the server.
 
-> We will bill you for each cloud server until you choose to delete them... If
-> you delete your cloud server before the end of the billing month, we will only
-> bill you for the hourly rate.
+A server costs `min(monthly cap, whole hours * hourly price)`. The cap is for each server,
+so many short rentals get no protection: fifty of ten minutes cost fifty hours.
 
-The rule is `min(monthly_cap, ceil(hours) * hourly)`. **The cap is per server, so
-it gives no protection against churn.** Fifty ten-minute servers cost fifty
-hours, and no cap applies to any of them. This is the single most load-bearing
-cost fact in the pricing hypothesis: it is what makes a minimum billable unit
-mandatory rather than optional, and it is why warm pooling is a plausible
-mitigation rather than an optimisation.
+### Hetzner raised prices on 15 June 2026
 
-### The June 2026 Hetzner price increase
-
-Announced 27 May 2026, effective 15 June 2026 at 08:00 CEST. Scope is "all
-dedicated servers at all locations" and "all cloud plans at all locations".
-Explicitly unaffected: web hosting, managed servers, Server Auction servers,
-IPs, storage products, Load Balancers, Volumes, Snapshots and Object Storage.
-The stated reason is "the ongoing challenges in the hardware procurement
-market".
-
-Two scope details matter for an adapter. First, "the changes apply exclusively
-to new orders and rescales of existing servers", so existing contracts keep
-their pricing and **a resize codepath is a repricing event**. Second, the
-separate dedicated root server line (AX/EX/SX/GEX/DX) is also covered by the
-adjustment and moves differently, because it comes with a significant reduction
-in one-time setup fees. Its figures were not extracted.
-
-**Hetzner published no percentages.** Neither the press release nor the
-price-adjustment documentation states one. Every percentage below is arithmetic
-on Hetzner's own published old and new monthly prices, and must be attributed as
-derived rather than quoted.
+For all cloud plans and dedicated servers, but only "new orders and rescales of existing
+servers", so **resizing takes the new price**. Hetzner published no percentages. These are
+computed from its old and new monthly prices:
 
 | Line | What it is | Region | Derived increase |
 |---|---|---|---|
@@ -421,95 +306,29 @@ derived rather than quoted.
 | CCX | Cloud dedicated vCPU | USA | +107.1% to +157.4% |
 | CCX | Cloud dedicated vCPU | Singapore | +65.3% to +110.7% |
 
-**The common summary "shared rose by about a third, dedicated by up to 175
-percent" is wrong and understates the risk.** CPX is a shared vCPU line and it
-rose by up to 209 percent, which is six times the "about a third" figure. The
-honest one-line version is: the EU CX and CAX shared lines rose 30 to 38
-percent, while the CPX shared line and the CCX dedicated-vCPU line rose between
-51 and 209 percent depending on line and region.
+### DigitalOcean bills by the second
 
-### DigitalOcean per-second billing
+Since 1 January 2026, with "a minimum charge of 60 seconds or $0.01, whichever is higher".
+Bundled CPU Droplets cap at 672 hours a month. v5-configuration Droplets have no cap.
 
-Per-second billing took effect 1 January 2026, with "a minimum charge of 60
-seconds or $0.01, whichever is higher". That is a dual floor, both time and
-money, and on the cheapest Droplets **the money floor binds before the time
-floor does**. Bundled CPU Droplets cap at 672 hours per month; v5-configuration
-Droplets have no monthly cap.
+### No provider says how late its bill may be
 
-Per-second billing does not remove the need for a minimum billable unit. It
-changes which provider sets the worst case, and the minimum billable unit must
-cover the worst case across every provider the router may select.
+AWS says "about 24 hours" and adds that some data may come later. DigitalOcean, Vultr and
+Hetzner say nothing, and nothing was found for Linode, Scaleway and Fly.io. So the
+comparison with the bill accepts any delay and corrects the past. Don't write a limit in
+hours unless we measured it, with the method and the date.
 
-### Billing-data latency: no provider publishes a bound
+## Not Shown Here
 
-**No provider in scope publishes a billing-data latency SLA.** This was checked
-directly against the billing documentation of AWS, DigitalOcean, Vultr and
-Hetzner, and by search for Linode, Scaleway and Fly.io.
+Other documents say these, and nothing read for this survey supports them. Find a source
+for each provider before any of it is published.
 
-AWS is the only one with a published number and it explicitly declines to bound
-the tail. Cost Explorer documentation, verbatim in part:
+- A server that is switched off costs the full price at five of the seven providers.
+- Hetzner bills outgoing traffic only, and AWS's small servers count incoming traffic too.
+- Hetzner includes twenty times DigitalOcean's traffic.
 
-> The current month's data is available for viewing in about 24 hours... Cost
-> Explorer refreshes your cost data at least once every 24 hours. However, this
-> depends on your upstream data from your billing applications, and some data
-> might be updated later than 24 hours.
+## When To Read Again
 
-Cost and Usage Reports are written to the bucket once a day. DigitalOcean's
-billing API reference states no update frequency and no freshness commitment;
-its balance object carries a `generated_at` timestamp, which reports the age of
-the data at read time and promises nothing about it. Vultr generates invoices on
-the first of the month with charges accruing hourly from deployment, and
-documents nothing about how quickly accrued usage becomes visible. Hetzner
-documents no latency and ships consumption detail as a separate individual
-consumption statement rather than on the invoice.
-
-**The consequence for reconciliation is structural, not a tuning parameter.**
-A cadence cannot be sized against a documented worst case because no worst case
-is documented. Reconciliation must tolerate unbounded lateness and correct
-retroactively, rather than assume any fixed settlement window. Any figure with a
-specific upper bound in hours would be a number without provenance.
-
-## Claims Not Sourced By This Document
-
-These appear in other documents in this scenario and are **not** supported by
-anything retrieved here. They are listed so that a reader does not mistake this
-survey for their evidence.
-
-| Claim | Where it appears | Status |
-|---|---|---|
-| A stopped instance still bills at the full rate on five of the seven providers surveyed | [`../internal/DECISIONS.md`](../internal/DECISIONS.md), [`../business/GO-TO-MARKET.md`](../business/GO-TO-MARKET.md) | **Unsourced.** No per-provider pricing page was retrieved for this claim. It is load-bearing for `OT-P0-007` and it must be sourced per provider before it appears in any public asset. |
-| Provider billing data lags by 7 to 33 hours | Previously in [`../business/MONETIZATION.md`](../business/MONETIZATION.md) | **Withdrawn.** Actively checked and no provider publishes such a bound. See the latency section above for the sourced replacement. Do not reintroduce a figure in hours unless it is an in-house observation carrying its measurement method and date. |
-| Hetzner bills outbound traffic only; AWS small-instance products count inbound | [`../internal/DECISIONS.md`](../internal/DECISIONS.md) | **Unsourced.** Traffic-pricing pages were not part of this survey. |
-| Hetzner offers twenty times DigitalOcean's included traffic | Design brief | **Unsourced.** Same gap. |
-
-Sourcing the remaining rows is a prerequisite for any published price, and it is
-cheaper than the terms survey above because pricing pages are public and
-unauthenticated.
-
-## Revisit Triggers
-
-Machine-evaluable, per the discipline in `path:../../docs/monetization/catalogs/CATALOG.md`.
-
-- **Before the first real provider credential is configured for any provider**,
-  re-read that provider's rows. Nothing here is older than one retrieval cycle
-  at the moment and all of it will be.
-- **Before the first paid customer instance is created**, re-read the Hetzner
-  T&C and confirm §7.1 and §8.3 are unchanged, and record the new version number
-  and date in the provenance table. Hetzner reserves the right to change terms on
-  notice under §1.3.
-- **When a second adapter is proposed** (`OT-P1-004`), the provider's terms
-  review is part of the work and this document gains a row before any code is
-  written.
-- **The Vultr rows expire the moment a live retrieval becomes possible.**
-  Re-fetch and replace the archived captures.
-- **The Linode rows should be re-read whenever Akamai revises the MSA**, because
-  the current version is from January 2023 and the Reseller Policy from December
-  2019.
-
-## Cross-References
-
-- [`../internal/DECISIONS.md`](../internal/DECISIONS.md): the first-adapter decision and the per-service annex method rule, both of which cite this survey
-- [`../internal/SECURITY.md`](../internal/SECURITY.md): account termination as a fleet-wide availability failure
-- [`../business/GO-TO-MARKET.md`](../business/GO-TO-MARKET.md): positioning, the single-supplier risk, and the launch-gating checklist
-- [`../business/MONETIZATION.md`](../business/MONETIZATION.md): the pricing hypothesis these terms constrain
-- [`../../PRD.md`](../../PRD.md): `OT-P1-004`, the second-provider target that triggers the next survey row
+- Before selling capacity of any provider: its rows, with the new version and date in the table above.
+- Before the first paying customer: Hetzner §7.1 and §8.3. Hetzner may change its terms on notice (§1.3).
+- When a provider is added to the catalogue: add its row, or its name to "Not surveyed".

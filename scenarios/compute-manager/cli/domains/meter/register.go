@@ -1,6 +1,8 @@
 package meter
 
 import (
+	"compute-manager/cli/domains/proof"
+
 	"context"
 	"fmt"
 
@@ -15,7 +17,7 @@ type handlers struct {
 }
 
 func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup, error) {
-	httpClient, baseURL := cliapp.NewConnectHTTPClient(core)
+	httpClient, baseURL := proof.NewConnectHTTPClient(core)
 	h := &handlers{client: meterconnect.NewMeterServiceClient(httpClient, baseURL)}
 	return cliapp.LoadFromManifestPrimitives(manifest, "meter", map[string]cliapp.PrimitiveHandler{
 		"MeterService.Usage":        cliapp.ProtoList(h.usageCall, h.usageReport),

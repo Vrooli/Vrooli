@@ -1,0 +1,130 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "get-more",
+    "title": "Get more",
+    "routes": [
+      "/get-more"
+    ],
+    "purpose": "Say what is needed and see where it can run: first on what the person has, then what can be rented.",
+    "prd_refs": [
+      "OT-P0-009",
+      "OT-P0-008",
+      "OT-P0-005",
+      "OT-P1-004"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "A computer the person already has comes first."
+    },
+    {
+      "statement": "One price for the whole job, the end, and the most it can cost stand beside the button that agrees to them."
+    },
+    {
+      "statement": "What can't be rented says why: sold out, over the limit, or looking only."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "description": "What it needs, how long, and the offers that fit.",
+      "setup": {
+        "route": "/get-more"
+      }
+    },
+    {
+      "id": "chosen",
+      "description": "The needs come from the address, so a link or a reload gives the same page.",
+      "setup": {
+        "route": "/get-more",
+        "query": {
+          "cores": "16",
+          "memory": "64",
+          "hours": "6"
+        }
+      }
+    },
+    {
+      "id": "loading",
+      "description": "What is needed can be changed while prices are on their way."
+    },
+    {
+      "id": "partial",
+      "description": "One provider can't be read. The others' offers show, and it is named."
+    },
+    {
+      "id": "stale",
+      "description": "Prices say when they were checked."
+    },
+    {
+      "id": "empty",
+      "description": "No offer fits. The page says so and what to change."
+    },
+    {
+      "id": "request-error",
+      "description": "Prices can't be read right now."
+    },
+    {
+      "id": "signed-out",
+      "description": "The price and the end show as always. The button says Sign in to rent, and the person comes back to the same offer."
+    }
+  ],
+  "elements": [
+    {
+      "id": "offers",
+      "name": "Offers",
+      "role": "list",
+      "description": "Each opens to its price for the whole time, its end and the most it can cost."
+    },
+    {
+      "id": "already-here",
+      "name": "What you already have",
+      "role": "region",
+      "description": "A computer that can do this for nothing more."
+    },
+    {
+      "id": "main",
+      "name": "The page",
+      "role": "main",
+      "description": "The page's own part of the screen."
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "offers": {
+        "testid": "more-offers"
+      },
+      "already-here": {
+        "testid": "more-already-here"
+      },
+      "main": {
+        "testid": "layout-main"
+      }
+    }
+  },
+  "claims": [
+    {
+      "id": "page-visible",
+      "type": "element-present",
+      "tier": "machine",
+      "statement": "The page opens directly at its address.",
+      "elements": [
+        "main"
+      ],
+      "states": [
+        "default"
+      ],
+      "rationale": "A link from another app leads here."
+    },
+    {
+      "id": "one-press-one-rental",
+      "type": "custom",
+      "tier": "manual",
+      "statement": "Press Rent it twice, or lose the connection on the first press and reload. There is one rental.",
+      "rationale": "A lost answer must not buy twice."
+    }
+  ]
+}

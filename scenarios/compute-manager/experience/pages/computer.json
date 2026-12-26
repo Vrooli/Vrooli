@@ -1,0 +1,179 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "computer",
+    "title": "A computer",
+    "routes": [
+      "/computers/:id"
+    ],
+    "purpose": "Open one computer: how full it is now and over the last hour, today's tasks, what it costs and when it ends.",
+    "prd_refs": [
+      "OT-P1-002",
+      "OT-P0-010",
+      "OT-P0-009",
+      "OT-P0-012",
+      "OT-P2-002"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "A problem that costs money or files comes first, with its one action. Without one, nothing takes its place."
+    },
+    {
+      "statement": "The state, the end and the price are readable without scrolling on a computer."
+    },
+    {
+      "statement": "A new end time shows its price, and what won't finish, before anything is agreed."
+    },
+    {
+      "statement": "There is no way to turn a rental off. It ends, or it is parked."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "description": "Four readings, today's tasks, and what it costs."
+    },
+    {
+      "id": "loading",
+      "description": "The space of the headline is held until the first answer."
+    },
+    {
+      "id": "empty",
+      "description": "No tasks are planned here. The page says so and offers to plan one."
+    },
+    {
+      "id": "partial",
+      "description": "Tasks or one reading can't be read. The rest is shown."
+    },
+    {
+      "id": "missing",
+      "description": "There is no such computer. A way to the ended ones.",
+      "setup": {
+        "route": "/computers/nobody"
+      }
+    },
+    {
+      "id": "request-error",
+      "description": "This computer can't be read right now. The page says so and keeps trying."
+    },
+    {
+      "id": "stale",
+      "description": "The server stopped answering. What it last said stays, with its time."
+    }
+  ],
+  "elements": [
+    {
+      "id": "state",
+      "name": "State",
+      "role": "generic",
+      "description": "Ready, busy, the end time, or what is going on."
+    },
+    {
+      "id": "problems",
+      "name": "What is wrong",
+      "role": "list",
+      "description": "Still charging, never started, not answering, files that won't be copied, or nothing that keeps watch. Absent when all is well."
+    },
+    {
+      "id": "readings",
+      "name": "Readings",
+      "role": "list",
+      "description": "Processor, memory, graphics memory and storage. The last hour is read by touch or arrow keys."
+    },
+    {
+      "id": "tasks",
+      "name": "Tasks",
+      "role": "region",
+      "description": "What runs and what is planned, on today's track."
+    },
+    {
+      "id": "pay",
+      "name": "What it costs",
+      "role": "region",
+      "description": "The end, the price, the most it can cost, and the controls to change the end."
+    },
+    {
+      "id": "end",
+      "name": "End, park or remove",
+      "role": "button",
+      "description": "Opens a panel that says what is lost, kept and still paid. Absent for the computer it runs on."
+    },
+    {
+      "id": "main",
+      "name": "The page",
+      "role": "main",
+      "description": "The page's own part of the screen."
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "state": {
+        "testid": "computer-state"
+      },
+      "problems": {
+        "testid": "computer-problems"
+      },
+      "readings": {
+        "testid": "computer-readings"
+      },
+      "tasks": {
+        "testid": "computer-tasks"
+      },
+      "pay": {
+        "testid": "computer-pay"
+      },
+      "end": {
+        "testid": "computer-end"
+      },
+      "main": {
+        "testid": "layout-main"
+      }
+    }
+  },
+  "claims": [
+    {
+      "id": "missing-is-said",
+      "type": "element-present",
+      "tier": "machine",
+      "statement": "An address with no computer behind it still gives a page, with a way on.",
+      "elements": [
+        "main"
+      ],
+      "states": [
+        "missing"
+      ],
+      "rationale": "Links outlive rentals."
+    },
+    {
+      "id": "price-before-yes",
+      "type": "custom",
+      "tier": "manual",
+      "statement": "Press 15 minutes more. The end on screen is marked as not agreed and its price is on the button. Leaving the page changes nothing.",
+      "rationale": "Every cost is shown before it happens."
+    },
+    {
+      "id": "problem-first",
+      "type": "custom",
+      "tier": "manual",
+      "statement": "Open a rental that still charges on a phone. Since when, what it has cost and Try now are on the first screen.",
+      "rationale": "It costs more for as long as nobody sees it."
+    },
+    {
+      "id": "no-turn-off",
+      "type": "custom",
+      "tier": "manual",
+      "statement": "No control on this page offers to turn off, stop or suspend a rental.",
+      "rationale": "A server that is only switched off still costs the same."
+    },
+    {
+      "id": "gone-has-proof",
+      "type": "custom",
+      "tier": "manual",
+      "statement": "When a rental that is on screen ends, its receipt takes the page's place and says who confirmed it.",
+      "rationale": "Gone means the provider said so."
+    }
+  ]
+}

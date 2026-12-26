@@ -1,25 +1,29 @@
 package config
 
 import (
+	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	"compute-manager/internal/envreader"
 )
 
 type Config struct {
-	CleanupReminderOwner string
-	LPBSBaseURL          string
-	BridgeBaseURL        string
-	AkashNetwork         string
-	AkashChainID         string
-	AkashEndpoint        string
-	AkashRPCEndpoint     string
-	AkashProviderAddress string
+	LPBSBaseURL   string
+	BridgeBaseURL string
+	// BridgeToken stands in for the person's session on a computer without one.
+	BridgeToken string
+	// PretendProviders sends each named provider's calls to a pretend one on
+	// this computer, for a rehearsal that rents nothing.
+	PretendProviders     map[string]string
 	ReconcileInterval    time.Duration
 	ExpiryInterval       time.Duration
-	MinimumBillableUnit  time.Duration
+	MonthlySpendCapMinor int64
 	TenantCeilingMinutes int64
+	MoneyLedgerBaseURL   string
+	MoneyLedgerBookID    string
+	MoneyLedgerAccountID string
 }
 
 func Load() (Config, error) {
@@ -31,18 +35,21 @@ func LoadWith(env envreader.Reader) (Config, error) {
 		env = envreader.System{}
 	}
 	c := Config{
-		CleanupReminderOwner: env.Getenv("COMPUTE_MANAGER_CLEANUP_REMINDER_OWNER"),
 		LPBSBaseURL:          env.Getenv("COMPUTE_MANAGER_LPBS_BASE_URL"),
 		BridgeBaseURL:        env.Getenv("COMPUTE_MANAGER_BRIDGE_BASE_URL"),
-		AkashNetwork:         env.Getenv("COMPUTE_MANAGER_AKASH_NETWORK"),
-		AkashChainID:         env.Getenv("COMPUTE_MANAGER_AKASH_CHAIN_ID"),
-		AkashEndpoint:        env.Getenv("COMPUTE_MANAGER_AKASH_ENDPOINT"),
-		AkashRPCEndpoint:     env.Getenv("COMPUTE_MANAGER_AKASH_RPC_ENDPOINT"),
-		AkashProviderAddress: env.Getenv("COMPUTE_MANAGER_AKASH_PROVIDER_ADDRESS"),
+		BridgeToken:          strings.TrimSpace(env.Getenv("VROOLI_BRIDGE_API_TOKEN")),
 		ReconcileInterval:    15 * time.Minute,
 		ExpiryInterval:       time.Minute,
-		MinimumBillableUnit:  time.Hour,
+		MonthlySpendCapMinor: 709,
 		TenantCeilingMinutes: 1440,
+		MoneyLedgerBaseURL:   env.Getenv("COMPUTE_MANAGER_MONEY_LEDGER_BASE_URL"),
+		MoneyLedgerBookID:    env.Getenv("COMPUTE_MANAGER_MONEY_LEDGER_BOOK_ID"),
+		MoneyLedgerAccountID: env.Getenv("COMPUTE_MANAGER_MONEY_LEDGER_ACCOUNT_ID"),
+	}
+	if value := env.Getenv("COMPUTE_MANAGER_PRETEND_PROVIDERS"); value != "" {
+		if err := json.Unmarshal([]byte(value), &c.PretendProviders); err != nil {
+			return Config{}, fmt.Errorf("COMPUTE_MANAGER_PRETEND_PROVIDERS must be a JSON object of provider and address: %w", err)
+		}
 	}
 	var err error
 	if c.ReconcileInterval, err = durationWith(env, "COMPUTE_MANAGER_RECONCILE_INTERVAL", c.ReconcileInterval); err != nil {
@@ -51,8 +58,12 @@ func LoadWith(env envreader.Reader) (Config, error) {
 	if c.ExpiryInterval, err = durationWith(env, "COMPUTE_MANAGER_EXPIRY_INTERVAL", c.ExpiryInterval); err != nil {
 		return Config{}, err
 	}
-	if c.MinimumBillableUnit, err = durationWith(env, "COMPUTE_MANAGER_MINIMUM_BILLABLE_UNIT", c.MinimumBillableUnit); err != nil {
-		return Config{}, err
+	if value := env.Getenv("COMPUTE_MANAGER_MONTHLY_SPEND_CAP_MINOR"); value != "" {
+		var parsed int64
+		if _, scanErr := fmt.Sscan(value, &parsed); scanErr != nil || parsed <= 0 {
+			return Config{}, fmt.Errorf("COMPUTE_MANAGER_MONTHLY_SPEND_CAP_MINOR must be a positive integer: %q", value)
+		}
+		c.MonthlySpendCapMinor = parsed
 	}
 	if value := env.Getenv("COMPUTE_MANAGER_TENANT_CEILING_MINUTES"); value != "" {
 		var parsed int64

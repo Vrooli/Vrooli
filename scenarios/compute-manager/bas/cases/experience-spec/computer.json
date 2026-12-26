@@ -1,0 +1,57 @@
+{
+  "edges": [
+    {
+      "id": "edge-navigate-to-primary-binding-computer",
+      "source": "navigate-computer",
+      "target": "wait-computer-primary-binding"
+    }
+  ],
+  "metadata": {
+    "description": "An address with no computer behind it still gives a page.",
+    "execution_mode": "observer",
+    "labels": {
+      "reset": "none",
+      "spec_entry_id": "computer",
+      "surface": "experience-computer"
+    },
+    "name": "experience-computer-spec-smoke",
+    "requirement": "OT-P1-002",
+    "version": "1"
+  },
+  "nodes": [
+    {
+      "action": {
+        "metadata": {
+          "label": "Open a computer that is not there"
+        },
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "compute-manager",
+          "scenario_path": "/computers/nobody",
+          "timeout_ms": 30000,
+          "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE"
+        },
+        "type": "ACTION_TYPE_NAVIGATE"
+      },
+      "id": "navigate-computer"
+    },
+    {
+      "action": {
+        "metadata": {
+          "label": "The page still opens"
+        },
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "[data-testid=\"layout-main\"]",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        }
+      },
+      "id": "wait-computer-primary-binding"
+    }
+  ],
+  "settings": {
+    "viewport_height": 800,
+    "viewport_width": 1280
+  }
+}

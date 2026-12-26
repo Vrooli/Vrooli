@@ -1,133 +1,868 @@
 {
   "$schema": "../../../../.vrooli/schemas/cli-manifest.schema.json",
   "name": "compute-manager",
-  "description": "Compute Manager CLI surface for requesting and inspecting provider-backed capacity.",
+  "description": "Rent computers, end them on time and see what they cost.",
   "groups": [
     {
-      "name": "instance",
-      "description": "Request, inspect and release compute instances",
+      "name": "rental",
+      "description": "Rent, change and end computers. Each change is shown first and happens with apply",
       "commands": [
         {
-          "name": "adopt",
-          "description": "Prepare adoption of an operator-owned host with declared monthly terms",
+          "name": "offers",
+          "description": "List what can be rented, with the whole price",
           "flags": [
-            { "name": "host", "required": true, "description": "Reachable host address" },
-            { "name": "user", "required": true, "description": "Onboarding user" },
-            { "name": "idempotency-key", "required": true, "description": "Stable adoption key" },
-            { "name": "monthly-cost-minor", "required": true, "description": "Declared monthly total in minor currency units" },
-            { "name": "currency", "required": true, "description": "ISO 4217 currency code" },
-            { "name": "tax-basis", "required": true, "description": "pre-tax or tax-inclusive" },
-            { "name": "display-name", "description": "Host display name" }
+            {
+              "name": "for",
+              "description": "How long, such as 2h or 3d"
+            },
+            {
+              "name": "keep",
+              "type": "bool",
+              "description": "Price it with no end date"
+            },
+            {
+              "name": "expected",
+              "description": "Price it for tasks that take about this long, with the time to set it up and bring files home"
+            },
+            {
+              "name": "at-most",
+              "description": "The longest the tasks may run. Goes with expected"
+            },
+            {
+              "name": "start",
+              "description": "Price it from then, not now, such as 2027-01-02T15:00:00Z"
+            },
+            {
+              "name": "cores",
+              "description": "At least this many processor cores"
+            },
+            {
+              "name": "memory",
+              "description": "At least this much memory in GB"
+            },
+            {
+              "name": "graphics-memory",
+              "description": "At least this much graphics memory in GB"
+            },
+            {
+              "name": "disk",
+              "description": "At least this much disk in GB"
+            },
+            {
+              "name": "all",
+              "type": "bool",
+              "description": "Include providers that are not connected"
+            }
           ],
-          "binding": { "kind": "connect-rpc", "service": "InstanceService", "method": "AdoptInstance" },
-          "governance": { "effect": "write", "run_eligible": false, "requires_confirmation": true, "permissions": ["network:internal"] },
-          "architecture": { "primitive": "proto_mutation" }
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "RentalService",
+            "method": "ListOffers"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
         },
         {
-          "name": "destroy",
-          "description": "Destroy a provider instance or disconnect an adopted host. External hosts and their bills remain with the owner.",
-          "positionals": [{ "name": "id", "required": true, "description": "Instance id" }],
+          "name": "rent",
+          "description": "Rent a computer for a time, for tasks, or with no end date. Shows what it costs and does, and changes nothing",
+          "positionals": [
+            {
+              "name": "offer",
+              "required": true,
+              "description": "Offer id from the offers command"
+            }
+          ],
           "flags": [
-            { "name": "idempotency-key", "required": true, "description": "Stable release key, 16-128 characters. Keep for receipt lookup." },
-            { "name": "confirm-id", "required": true, "description": "Repeat the exact instance id to confirm release" }
+            {
+              "name": "for",
+              "description": "End after this long, such as 2h or 3d"
+            },
+            {
+              "name": "task",
+              "repeatable": true,
+              "description": "End when this task is done and its files are home"
+            },
+            {
+              "name": "expected",
+              "description": "How long the tasks probably take"
+            },
+            {
+              "name": "at-most",
+              "description": "The longest it may run for the tasks"
+            },
+            {
+              "name": "keep",
+              "type": "bool",
+              "description": "No end date. Only a person can choose this"
+            },
+            {
+              "name": "no-copy",
+              "type": "bool",
+              "description": "Do not keep a copy of its files when it ends"
+            },
+            {
+              "name": "name",
+              "description": "Its name"
+            },
+            {
+              "name": "start",
+              "description": "Rent it then, not now, such as 2027-01-02T15:00:00Z"
+            },
+            {
+              "name": "round",
+              "repeatable": true,
+              "description": "Rent one like it again at this time, for the same task. Only a person can agree to it"
+            }
           ],
-          "binding": { "kind": "connect-rpc", "service": "InstanceService", "method": "DestroyInstance" },
-          "governance": { "effect": "write", "run_eligible": false, "requires_confirmation": true, "permissions": ["network:internal"] },
-          "architecture": { "primitive": "proto_mutation" }
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "RentalService",
+            "method": "ReviewChange"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "operational"
+          }
         },
         {
-          "name": "spend-receipt",
-          "description": "Read the persisted purchase decision for the original request key without creating an instance",
-          "positionals": [{ "name": "key", "required": true, "description": "Original request idempotency key" }],
-          "binding": { "kind": "connect-rpc", "service": "InstanceService", "method": "GetSpendReceipt" },
-          "governance": { "effect": "read", "run_eligible": true, "permissions": ["network:internal"] },
-          "architecture": { "primitive": "operational" }
-        },
-        {
-          "name": "release-receipt",
-          "description": "Check the original release receipt and current instance without retrying",
-          "positionals": [{ "name": "key", "required": true, "description": "Original release idempotency key" }],
-          "binding": { "kind": "connect-rpc", "service": "InstanceService", "method": "GetDestroyReceipt" },
-          "governance": { "effect": "read", "run_eligible": true, "permissions": ["network:internal"] },
-          "architecture": { "primitive": "operational" }
-        },
-        {
-          "name": "get",
-          "description": "Get one compute instance",
-          "positionals": [{ "name": "id", "required": true, "description": "Instance id" }],
-          "binding": { "kind": "connect-rpc", "service": "InstanceService", "method": "GetInstance" },
-          "governance": { "effect": "read", "run_eligible": true, "permissions": ["network:internal"] },
-          "architecture": { "primitive": "operational" }
-        },
-        {
-          "name": "fleet-rentals",
-          "description": "Show approved monthly terms for your linked running machines",
-          "binding": { "kind": "connect-rpc", "service": "InstanceService", "method": "ListFleetRentals" },
-          "governance": { "effect": "read", "run_eligible": true, "permissions": ["network:internal"] },
-          "architecture": { "primitive": "proto_list" }
-        },
-        {
-          "name": "list",
-          "description": "List compute instances",
-          "binding": { "kind": "connect-rpc", "service": "InstanceService", "method": "ListInstances" },
-          "governance": { "effect": "read", "run_eligible": true, "permissions": ["network:internal"] },
-          "architecture": { "primitive": "proto_list" }
-        },
-        {
-          "name": "preview",
-          "description": "Review monthly cloud costs and expiry without ordering an instance",
+          "name": "change-end",
+          "description": "Make it end later or earlier. Shows what it costs and does, and changes nothing",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "computer",
+              "required": true,
+              "description": "Computer id, such as rental:1234"
+            }
+          ],
           "flags": [
-            { "name": "idempotency-key", "required": true, "description": "Stable retry key" },
-            { "name": "provider", "required": true, "description": "Provider name" },
-            { "name": "region", "required": true, "description": "Provider region" },
-            { "name": "size", "required": true, "description": "Provider size" },
-            { "name": "image", "required": true, "description": "Provider image" },
-            { "name": "lifetime-seconds", "required": true, "description": "Requested lifetime" }
+            {
+              "name": "until",
+              "description": "The new end time, such as 2027-01-02T15:00:00Z"
+            },
+            {
+              "name": "copy-files",
+              "type": "bool",
+              "description": "Keep a copy of its files when it ends"
+            },
+            {
+              "name": "no-copy",
+              "type": "bool",
+              "description": "Do not keep a copy of its files when it ends"
+            }
           ],
-          "binding": { "kind": "connect-rpc", "service": "InstanceService", "method": "PreviewInstance" },
-          "governance": { "effect": "read", "run_eligible": true, "permissions": ["network:internal"] },
-          "architecture": { "primitive": "operational" }
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "operational"
+          }
         },
         {
-          "name": "request",
-          "description": "Request an instance. For Hetzner or DigitalOcean, repeat the exact instance preview flags and include the review digest",
-          "flags": [
-            { "name": "idempotency-key", "required": true, "description": "Stable retry key" },
-            { "name": "provider", "description": "Provider name" },
-            { "name": "region", "required": true, "description": "Provider region" },
-            { "name": "size", "required": true, "description": "Provider size" },
-            { "name": "image", "description": "Provider image" },
-            { "name": "lifetime-seconds", "description": "Requested lifetime" },
-            { "name": "review-digest", "description": "Digest from the unexpired instance preview for this selection and retry key" }
+          "name": "keep",
+          "description": "Keep it on with no end date. Only a person can choose this. Shows what it costs and does, and changes nothing",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "computer",
+              "required": true,
+              "description": "Computer id, such as rental:1234"
+            }
           ],
-          "binding": { "kind": "connect-rpc", "service": "InstanceService", "method": "RequestInstance" },
-          "governance": { "effect": "write", "run_eligible": false, "requires_confirmation": true, "permissions": ["network:internal"] },
-          "architecture": { "primitive": "proto_mutation" }
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "operational"
+          }
+        },
+        {
+          "name": "end",
+          "description": "End it now, with its disks and addresses. Shows what it costs and does, and changes nothing",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "computer",
+              "required": true,
+              "description": "Computer id, such as rental:1234"
+            }
+          ],
+          "flags": [
+            {
+              "name": "copy-files",
+              "type": "bool",
+              "description": "Copy the files home first. Nothing is deleted until the copy is checked"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "operational"
+          }
+        },
+        {
+          "name": "end-after-tasks",
+          "description": "End it when its tasks are done. Shows what it costs and does, and changes nothing",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "computer",
+              "required": true,
+              "description": "Computer id, such as rental:1234"
+            }
+          ],
+          "flags": [
+            {
+              "name": "park",
+              "type": "bool",
+              "description": "Park it instead of ending it"
+            },
+            {
+              "name": "copy-files",
+              "type": "bool",
+              "description": "Copy the files home first. Nothing is deleted until the copy is checked"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "operational"
+          }
+        },
+        {
+          "name": "stay",
+          "description": "Undo ending after tasks. Shows what it costs and does, and changes nothing",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "computer",
+              "required": true,
+              "description": "Computer id, such as rental:1234"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "operational"
+          }
+        },
+        {
+          "name": "park",
+          "description": "Save it as an image and end the server. Shows what it costs and does, and changes nothing",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "computer",
+              "required": true,
+              "description": "Computer id, such as rental:1234"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "operational"
+          }
+        },
+        {
+          "name": "bring-back",
+          "description": "Rent it again from its image or its kept files. Shows what it costs and does, and changes nothing",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "computer",
+              "required": true,
+              "description": "Computer id, such as rental:1234"
+            }
+          ],
+          "flags": [
+            {
+              "name": "for",
+              "description": "End after this long, such as 2h or 3d"
+            },
+            {
+              "name": "keep",
+              "type": "bool",
+              "description": "No end date. Only a person can choose this"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "operational"
+          }
+        },
+        {
+          "name": "move",
+          "description": "Move it to a smaller one, then end the old one. Shows what it costs and does, and changes nothing",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "computer",
+              "required": true,
+              "description": "Computer id, such as rental:1234"
+            },
+            {
+              "name": "offer",
+              "required": true,
+              "description": "Offer id to move to"
+            }
+          ],
+          "flags": [
+            {
+              "name": "start",
+              "description": "Move it then, not now, such as 2027-01-02T15:00:00Z"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "operational"
+          }
+        },
+        {
+          "name": "change-rounds",
+          "description": "Change when a repeating task rents again. Shows what it costs and does, and changes nothing",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "operation",
+              "required": true,
+              "description": "Id of the rent that was agreed to"
+            }
+          ],
+          "flags": [
+            {
+              "name": "add",
+              "repeatable": true,
+              "description": "Rent at this time as well, this month or the next, such as 2027-01-02T15:00:00Z"
+            },
+            {
+              "name": "leave-out",
+              "repeatable": true,
+              "description": "Do not rent at this time"
+            },
+            {
+              "name": "leave-out-rest",
+              "type": "bool",
+              "description": "Leave out every time that is not added"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "operational"
+          }
+        },
+        {
+          "name": "delete-leftover",
+          "description": "Delete an address or a saved copy that one of your rentals left behind. Shows what it saves, and changes nothing",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "Leftover id"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "operational"
+          }
+        },
+        {
+          "name": "apply",
+          "description": "Do exactly what a review showed",
+          "positionals": [
+            {
+              "name": "digest",
+              "required": true,
+              "description": "Digest from the review"
+            }
+          ],
+          "flags": [
+            {
+              "name": "key",
+              "required": true,
+              "description": "The key the review printed. Sending it twice never does it twice"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "RentalService",
+            "method": "ApplyChange"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "requires_confirmation": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        },
+        {
+          "name": "operations",
+          "description": "List changes that are not finished",
+          "flags": [
+            {
+              "name": "all",
+              "type": "bool",
+              "description": "Include finished ones"
+            },
+            {
+              "name": "computer",
+              "description": "Only for this computer"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "RentalService",
+            "method": "ListOperations"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "operation",
+          "description": "Show one change step by step",
+          "positionals": [
+            {
+              "name": "id",
+              "description": "Operation id"
+            }
+          ],
+          "flags": [
+            {
+              "name": "key",
+              "description": "Find it by the key it was applied with"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "RentalService",
+            "method": "GetOperation"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "operational"
+          }
+        },
+        {
+          "name": "cancel",
+          "description": "Cancel a rental that has not started",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "Operation id"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "RentalService",
+            "method": "CancelOperation"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "requires_confirmation": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        },
+        {
+          "name": "answer",
+          "description": "Answer an agent that asks to spend",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "Operation id"
+            },
+            {
+              "name": "answer",
+              "required": true,
+              "description": "approve or decline"
+            }
+          ],
+          "flags": [
+            {
+              "name": "offer",
+              "description": "Approve this cheaper offer instead"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "RentalService",
+            "method": "AnswerRequest"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "requires_confirmation": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        },
+        {
+          "name": "ended",
+          "description": "List ended computers and whether each is really gone",
+          "flags": [
+            {
+              "name": "limit",
+              "description": "How many, up to 500. 20 when left out"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "RentalService",
+            "method": "ListEnded"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "receipt",
+          "description": "Show the proof for one rental",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "Rental id"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "RentalService",
+            "method": "GetReceipt"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "operational"
+          }
         }
       ]
     },
     {
-      "name": "intent",
-      "description": "Inspect durable provisioning intents",
+      "name": "instance",
+      "description": "Computers other apps manage, and local machines. To rent one yourself, use rental",
       "commands": [
         {
-          "name": "list",
-          "description": "List provisioning intents",
-          "flags": [
-            { "name": "state", "description": "Filter by intent state" },
-            { "name": "provider", "description": "Filter by provider" }
+          "name": "destroy",
+          "description": "End an instance and its resources, and read the release receipt",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "Instance id"
+            }
           ],
-          "binding": { "kind": "connect-rpc", "service": "IntentService", "method": "ListIntents" },
-          "governance": { "effect": "read", "run_eligible": true, "permissions": ["network:internal"] },
-          "architecture": { "primitive": "proto_list" }
+          "flags": [
+            {
+              "name": "idempotency-key",
+              "required": true,
+              "description": "Stable release key, 16-128 characters. Keep for receipt lookup."
+            },
+            {
+              "name": "confirm-id",
+              "required": true,
+              "description": "Repeat the exact instance id to confirm release"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "InstanceService",
+            "method": "DestroyInstance"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "requires_confirmation": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        },
+        {
+          "name": "spend-receipt",
+          "description": "Read the decision for the original request key without creating anything",
+          "positionals": [
+            {
+              "name": "key",
+              "required": true,
+              "description": "Original request idempotency key"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "InstanceService",
+            "method": "GetSpendReceipt"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "operational"
+          }
+        },
+        {
+          "name": "release-receipt",
+          "description": "Check the original release receipt and current instance without retrying",
+          "positionals": [
+            {
+              "name": "key",
+              "required": true,
+              "description": "Original release idempotency key"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "InstanceService",
+            "method": "GetDestroyReceipt"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "operational"
+          }
         },
         {
           "name": "get",
-          "description": "Get a provisioning intent",
-          "positionals": [{ "name": "id", "required": true, "description": "Intent id or idempotency key" }],
-          "binding": { "kind": "connect-rpc", "service": "IntentService", "method": "GetIntent" },
-          "governance": { "effect": "read", "run_eligible": true, "permissions": ["network:internal"] },
-          "architecture": { "primitive": "proto_mutation" }
+          "description": "Get one compute instance",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "Instance id"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "InstanceService",
+            "method": "GetInstance"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "operational"
+          }
+        },
+        {
+          "name": "list",
+          "description": "List compute instances",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "InstanceService",
+            "method": "ListInstances"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "request",
+          "description": "Ask for a local machine. Cloud computers are rented with rental",
+          "flags": [
+            {
+              "name": "idempotency-key",
+              "required": true,
+              "description": "Stable retry key"
+            },
+            {
+              "name": "provider",
+              "description": "Provider name"
+            },
+            {
+              "name": "region",
+              "required": true,
+              "description": "Provider region"
+            },
+            {
+              "name": "size",
+              "required": true,
+              "description": "Provider size"
+            },
+            {
+              "name": "image",
+              "description": "Provider image"
+            },
+            {
+              "name": "lifetime-seconds",
+              "description": "Requested lifetime"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "InstanceService",
+            "method": "RequestInstance"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "requires_confirmation": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
         }
       ]
     },
@@ -139,66 +874,639 @@
           "name": "usage",
           "description": "List metered usage",
           "flags": [
-            { "name": "instance-id", "description": "Filter by instance" }
+            {
+              "name": "instance-id",
+              "description": "Filter by instance"
+            }
           ],
-          "binding": { "kind": "connect-rpc", "service": "MeterService", "method": "Usage" },
-          "governance": { "effect": "read", "run_eligible": true, "permissions": ["network:internal"] },
-          "architecture": { "primitive": "proto_list" }
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "MeterService",
+            "method": "Usage"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
         },
         {
           "name": "reservations",
           "description": "List compute reservations",
           "flags": [
-            { "name": "instance-id", "description": "Filter by instance" },
-            { "name": "state", "description": "Filter by reservation state" }
+            {
+              "name": "instance-id",
+              "description": "Filter by instance"
+            },
+            {
+              "name": "state",
+              "description": "Filter by reservation state"
+            }
           ],
-          "binding": { "kind": "connect-rpc", "service": "MeterService", "method": "Reservations" },
-          "governance": { "effect": "read", "run_eligible": true, "permissions": ["network:internal"] },
-          "architecture": { "primitive": "proto_list" }
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "MeterService",
+            "method": "Reservations"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
         },
         {
           "name": "ceiling",
           "description": "Show your committed compute minutes and remaining allowance",
-          "binding": { "kind": "connect-rpc", "service": "MeterService", "method": "Ceiling" },
-          "governance": { "effect": "read", "run_eligible": true, "permissions": ["network:internal"] },
-          "architecture": { "primitive": "operational" }
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "MeterService",
+            "method": "Ceiling"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "operational"
+          }
         }
       ]
     },
     {
-      "name": "reconcile",
-      "description": "Review provider inventory as a verified local operator",
+      "name": "accounts",
+      "description": "Connect provider accounts and choose what is allowed there",
       "commands": [
         {
-          "name": "run",
-          "description": "Run a bidirectional reconciliation sweep",
-          "binding": { "kind": "connect-rpc", "service": "ReconcileService", "method": "RunReconciliation" },
-          "governance": { "effect": "write", "run_eligible": false, "requires_confirmation": true, "permissions": ["network:internal"] },
-          "architecture": { "primitive": "operational" }
+          "name": "list",
+          "description": "List providers, what is allowed there and the state of each key",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "AccountsService",
+            "method": "ListAccounts"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
         },
         {
+          "name": "connect",
+          "description": "Allow looking or renting at a provider. The key is entered in Compute Manager, never here",
+          "positionals": [
+            {
+              "name": "provider",
+              "required": true,
+              "description": "Provider id, such as hetzner"
+            }
+          ],
+          "flags": [
+            {
+              "name": "allow",
+              "description": "look (default) or rent"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "AccountsService",
+            "method": "Connect"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "requires_confirmation": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        },
+        {
+          "name": "check",
+          "description": "Test the key with read-only calls and list what is in the account",
+          "positionals": [
+            {
+              "name": "provider",
+              "required": true,
+              "description": "Provider id, such as hetzner"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "AccountsService",
+            "method": "CheckAccount"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "operational"
+          }
+        },
+        {
+          "name": "review-disconnect",
+          "description": "Show what keeps charging out of sight after a disconnect",
+          "positionals": [
+            {
+              "name": "provider",
+              "required": true,
+              "description": "Provider id, such as hetzner"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "AccountsService",
+            "method": "ReviewDisconnect"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "operational"
+          }
+        },
+        {
+          "name": "disconnect",
+          "description": "Stop using a provider. Its computers keep running and charging, and past costs stay",
+          "positionals": [
+            {
+              "name": "provider",
+              "required": true,
+              "description": "Provider id, such as hetzner"
+            }
+          ],
+          "flags": [
+            {
+              "name": "confirm",
+              "required": true,
+              "description": "Repeat the provider id"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "AccountsService",
+            "method": "Disconnect"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "requires_confirmation": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        }
+      ]
+    },
+    {
+      "name": "limit",
+      "description": "The monthly limit, and what agents may spend",
+      "commands": [
+        {
+          "name": "show",
+          "description": "Show the monthly limit and what is spent and promised",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "AccountsService",
+            "method": "GetLimit"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "operational"
+          }
+        },
+        {
+          "name": "set",
+          "description": "Choose the monthly limit. Past it nothing new is rented, and nothing is switched off",
+          "positionals": [
+            {
+              "name": "amount",
+              "required": true,
+              "description": "Amount for each month, such as 50"
+            }
+          ],
+          "flags": [
+            {
+              "name": "currency",
+              "description": "Currency code. USD when left out"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "AccountsService",
+            "method": "SetLimit"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "requires_confirmation": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        },
+        {
+          "name": "agents",
+          "description": "List what agents may spend in a week",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "AccountsService",
+            "method": "ListAgentAllowances"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "set-agent",
+          "description": "Choose what one agent may spend in a week",
+          "positionals": [
+            {
+              "name": "agent",
+              "required": true,
+              "description": "Agent id"
+            }
+          ],
+          "flags": [
+            {
+              "name": "spending",
+              "required": true,
+              "description": "on or off"
+            },
+            {
+              "name": "weekly",
+              "required": true,
+              "description": "Amount for each week"
+            },
+            {
+              "name": "ask-above",
+              "required": true,
+              "description": "A person is asked above this amount"
+            },
+            {
+              "name": "currency",
+              "description": "Currency code. USD when left out"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "AccountsService",
+            "method": "SetAgentAllowance"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "requires_confirmation": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        }
+      ]
+    },
+    {
+      "name": "costs",
+      "description": "What the month costs and how to pay less",
+      "commands": [
+        {
+          "name": "month",
+          "description": "Show what a month cost, what it will come to and how to pay less",
+          "flags": [
+            {
+              "name": "month",
+              "description": "YYYY-MM. This month when left out"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "CostsService",
+            "method": "GetMonth"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "operational"
+          }
+        }
+      ]
+    },
+    {
+      "name": "computers",
+      "description": "Every computer, owned, rented and found",
+      "commands": [
+        {
           "name": "list",
-          "description": "List reconciliation findings",
-          "flags": [{ "name": "status", "description": "Filter by finding status" }],
-          "binding": { "kind": "connect-rpc", "service": "ReconcileService", "method": "ListFindings" },
-          "governance": { "effect": "read", "run_eligible": true, "permissions": ["network:internal"] },
-          "architecture": { "primitive": "proto_list" }
+          "description": "List every computer and what could not be read",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ComputersService",
+            "method": "ListComputers"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
         },
         {
           "name": "get",
-          "description": "Get one reconciliation finding",
-          "positionals": [{ "name": "id", "required": true, "description": "Finding id" }],
-          "binding": { "kind": "connect-rpc", "service": "ReconcileService", "method": "GetFinding" },
-          "governance": { "effect": "read", "run_eligible": true, "permissions": ["network:internal"] },
-          "architecture": { "primitive": "proto_mutation" }
+          "description": "Show one computer and its last hour of readings",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "Computer id"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ComputersService",
+            "method": "GetComputer"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "operational"
+          }
         },
         {
-          "name": "quarantine",
-          "description": "Mark a provider-only finding for review. The resource stays in place and billing may continue",
-          "positionals": [{ "name": "id", "required": true, "description": "Finding id" }],
-          "binding": { "kind": "connect-rpc", "service": "ReconcileService", "method": "QuarantineFinding" },
-          "governance": { "effect": "write", "run_eligible": false, "requires_confirmation": true, "permissions": ["network:internal"] },
-          "architecture": { "primitive": "proto_mutation" }
+          "name": "rename",
+          "description": "Give a computer a name",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "Computer id"
+            },
+            {
+              "name": "name",
+              "required": true,
+              "description": "New name, at most 80 characters"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ComputersService",
+            "method": "UpdateComputer"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        },
+        {
+          "name": "set-up",
+          "description": "Install what a computer needs to run tasks, or System Monitor",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "Computer id"
+            },
+            {
+              "name": "what",
+              "required": true,
+              "description": "tasks or system_monitor"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ComputersService",
+            "method": "SetUpComputer"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "requires_confirmation": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        },
+        {
+          "name": "remove",
+          "description": "Forget a computer you own once nothing is on it",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "Computer id"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ComputersService",
+            "method": "RemoveComputer"
+          },
+          "governance": {
+            "effect": "destructive",
+            "run_eligible": false,
+            "requires_confirmation": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        }
+      ]
+    },
+    {
+      "name": "activity",
+      "flat": true,
+      "description": "What needs you and what happened",
+      "commands": [
+        {
+          "name": "activity",
+          "description": "List what needs you and what happened",
+          "flags": [
+            {
+              "name": "limit",
+              "description": "How many past entries, at most 200"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ActivityService",
+            "method": "ListActivity"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        }
+      ]
+    },
+    {
+      "name": "watcher",
+      "description": "The computer that ends rentals on time while this one is off",
+      "commands": [
+        {
+          "name": "status",
+          "description": "Say what keeps watch, when it last answered and whether its keys work",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "WatchService",
+            "method": "GetWatcher"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "operational"
+          }
+        },
+        {
+          "name": "candidates",
+          "description": "List the computers that could keep watch, and why others can't",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "WatchService",
+            "method": "ListCandidates"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "choose",
+          "description": "Put the watcher on a computer. The one before it keeps watch until the new one has confirmed",
+          "positionals": [
+            {
+              "name": "computer-id",
+              "required": true,
+              "description": "A computer from `watcher candidates`",
+              "bind": {
+                "field": "computer_id"
+              }
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "WatchService",
+            "method": "ChooseWatcher"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "requires_confirmation": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        },
+        {
+          "name": "remove",
+          "description": "Take the watcher and its keys away. Rentals then end only while this computer is on",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "destructive",
+            "run_eligible": false,
+            "requires_confirmation": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
         }
       ]
     }
@@ -206,32 +1514,34 @@
   "measures": {
     "domains": [
       {
-        "domain": "instance",
+        "domain": "rental",
         "stateful": true,
-        "reason": "Provider-backed instance lifecycle is the durable business surface; inventory measures are exposed through the instance commands."
+        "reason": "Rentals are the durable record. The rental and instance commands read them."
       }
     ],
     "omitted": [
       {
-        "domain": "enrollment_queue",
-        "reason": "Enrollment queue rows are operational retry state, not an independent business outcome; enrollment status is exposed through the instance inventory and queue retries are bounded by the control plane."
-      },
-      {
-        "domain": "instance_intents",
-        "reason": "Intent rows are audit history for the instance lifecycle and are not an independent business outcome."
-      },
-      {
-        "domain": "provider_receipts",
-        "reason": "Provider receipts are append-only integration evidence, not an independent business outcome; provider and instance inventory surfaces expose the resulting lifecycle state."
+        "domain": "rental_operations",
+        "reason": "Operations are the history of a rental's changes. The rental group shows them."
       }
     ]
   },
   "exceptions": [],
   "omitted": [
     {
-      "service": "InstanceService",
-      "method": "ExtendInstance",
-      "reason": "Legacy extension always refuses. Renewal requires a durable quote and incremental spend authority."
+      "service": "RentalService",
+      "method": "GetSpendCosts",
+      "reason": "Treasury asks this about its own allowances. A receipt says what one rental cost."
+    },
+    {
+      "service": "ActivityService",
+      "method": "GetNotices",
+      "reason": "Notice choices are made on the Accounts page."
+    },
+    {
+      "service": "ActivityService",
+      "method": "SetNotices",
+      "reason": "Notice choices are made on the Accounts page."
     },
     {
       "service": "InstanceService",
@@ -242,11 +1552,6 @@
       "service": "InstanceService",
       "method": "GetRenewalReceipt",
       "reason": "Deployment Manager reads exact durable renewal receipts by stable key; operators inspect lifecycle status in product UI."
-    },
-    {
-      "service": "InstanceService",
-      "method": "SubmitAdoptionCredential",
-      "reason": "The one-time SSH password is accepted only through the Vrooli Onboarding write-only capability and must never be exposed as a terminal command."
     },
     {
       "service": "InstanceService",
@@ -279,24 +1584,9 @@
       "reason": "Deployment Manager reads Bridge enrollment status by stable key; operators inspect phone-readable product status."
     },
     {
-      "service": "SetupService",
-      "method": "BeginSetupStep",
-      "reason": "Provider-console decisions belong in the phone setup flow, not a terminal command."
-    },
-    {
-      "service": "SetupService",
-      "method": "ListProviders",
-      "reason": "Provider catalogue and readiness are exposed in the Compute Manager product UI, not a terminal command."
-    },
-    {
-      "service": "SetupService",
-      "method": "GetReadiness",
-      "reason": "Provider readiness is exposed in the Compute Manager product UI, not a terminal command."
-    },
-    {
-      "service": "SetupService",
-      "method": "VerifyProvider",
-      "reason": "Read-only provider probes are driven from the Compute Manager product flow, not by operator terminal commands."
+      "service": "WatchKeeperService",
+      "method": "Exchange",
+      "reason": "Two programs talk through it. Bridge passes it on only to the watcher it installed, by the row in platform-go/managedservice."
     }
   ]
 }

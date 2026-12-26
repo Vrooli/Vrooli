@@ -60,3 +60,13 @@ func TestCapacityApprovalAndRenewal(t *testing.T) {
 		t.Fatal("older confirmation reactivated an enrollment")
 	}
 }
+
+func TestReviewPathAsksForWhatFits(t *testing.T) {
+	w := Verification()
+	if w.GetComputeManagerReviewPath() != "/get-more?cores=2&memory=3&hours=1" {
+		t.Fatal(w.GetComputeManagerReviewPath())
+	}
+	if !Fits(w, 2, 3<<30, w.GetImage()) || Fits(w, 1, 3<<30, w.GetImage()) || Fits(w, 2, 3<<30-1, w.GetImage()) || Fits(w, 2, 3<<30, "") {
+		t.Fatal("a computer that is too small counts, or one that fits does not")
+	}
+}

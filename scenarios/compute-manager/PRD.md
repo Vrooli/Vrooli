@@ -7,11 +7,11 @@
 
 ## 🎯 Overview
 
-Purpose: Compute Manager is the permanent capability for acquiring, tracking and retiring remote compute. It turns "I need a machine" into a machine that is already a trusted Vrooli node, and it is the one place that knows what that machine costs. It owns capacity and cost, and nothing else.
+Purpose: Compute Manager shows every computer you use, owned or rented, and what it costs. It answers three questions: will it fit, what will the whole job cost, and is it really gone. It owns computers, renting and cost. System Monitor owns tasks and planning.
 
-Primary users/verticals: The operator buying capacity for their own fleet without leaving Vrooli or opening a provider console. Scenarios that need capacity the standing fleet does not have, such as validation bursting to an operating system no current node runs, or a deployment targeting a host that does not exist yet. Later, a subscriber who buys managed compute rather than running their own hardware. Connecting a machine the user already owns stays free forever; only capacity Vrooli provisions and pays for is metered.
+Primary users/verticals: A person with one or more computers who sometimes needs a bigger one. Vrooli apps that need a server, such as Deployment Manager and Scenario to Cloud. Agents, inside limits a person sets. Using your own provider account is free.
 
-Deployment surfaces: A Go API server with Connect-RPC over proto-owned wire contracts; a Go CLI with full headless parity for requesting, inspecting, extending and destroying capacity; a React + Vite + TypeScript operator dashboard showing live inventory, elapsed cost and expiry; and two unattended background loops, a bidirectional reconciler and an expiry sweeper, that run with no operator present.
+Deployment surfaces: A Go API with Connect-RPC contracts; a web app for computer and phone; a command line with everything the screens can do; a small watcher program that runs on another computer and ends rentals on time when this one is off.
 
 ## 🎯 Operational Targets
 
@@ -19,46 +19,58 @@ Deployment surfaces: A Go API server with Connect-RPC over proto-owned wire cont
 
 ### 🔴 P0 – Must ship for viability
 
-- [x] OT-P0-001 | Provider-agnostic instance lifecycle | The scenario shall create, describe, list and destroy an instance through one provider interface, and no caller shall name a provider
-- [x] OT-P0-002 | Intent recorded before the provider is called | When an instance is requested, the scenario shall persist the request and its idempotency key before it calls any provider API
-- [x] OT-P0-003 | Bidirectional reconciliation | The scenario shall compare provider inventory against its own records in both directions on a schedule, and shall report every divergence rather than resolve it silently
-- [x] OT-P0-004 | Expiry enforced twice | Every instance shall carry an expiry enforced both by the scenario and by a timer on the instance itself, so the fleet drains when the scenario is unavailable
-- [x] OT-P0-005 | Unattended enrollment | When an instance boots it shall become a trusted node through the bridge onboarding contract, with no interactive step and no password on any wire
-- [x] OT-P0-006 | Credit reserved before boot | When provisioned compute is requested, the scenario shall reserve credit server-side before it calls a provider, and shall settle measured usage when the instance is destroyed
-- [x] OT-P0-007 | Destroy is the only stop | The scenario shall expose no pause that maps to a provider power-off, because a stopped instance still bills at the full rate on most providers
+- [ ] OT-P0-001 | One provider interface | The scenario shall create, describe, list and delete a server through one interface, with every further ability an optional part, and no code outside a provider's folder shall name a provider
+- [ ] OT-P0-002 | Record before the provider is asked | When a change to a rental is applied, the scenario shall store it with its idempotency key before it calls the provider, so that a lost answer is matched and never bought twice
+- [ ] OT-P0-003 | Compared with the provider on a schedule | The scenario shall compare each connected account with its own records on a schedule, in both directions, and shall show a server it did not rent instead of deleting it
+- [ ] OT-P0-004 | Rentals end while this computer is off | When a rental's end time passes while this computer is off, the chosen watcher shall delete it at the provider, also after the watcher restarts
+- [ ] OT-P0-005 | Nothing keeps watch is said out loud | While no watcher is watching, the scenario shall say that rentals only end while this computer is on, before a person rents and for as long as it is true
+- [ ] OT-P0-006 | Confirmed gone | The scenario shall call a rental gone only after the provider confirms by exact ID that its server, disks and addresses do not exist
+- [ ] OT-P0-007 | Still charging is shown | If a rental cannot be ended, then the scenario shall show it as still charging with its growing cost, retry every minute and tell the person
+- [ ] OT-P0-008 | A monthly limit on every paid action | If a change could take the month past the person's limit, then the scenario shall refuse it in the service itself, whichever screen, command, app or agent asked
+- [ ] OT-P0-009 | One reviewed price for the whole job | Before a change that costs money, the scenario shall show what it costs and the most it can cost, and shall apply only what was reviewed
+- [ ] OT-P0-010 | End times move both ways | The scenario shall make a rental longer or shorter, and shall keep one on without an end only when a person chose that after seeing the price
+- [ ] OT-P0-011 | Your own account needs no credit | Where a rental is paid through the person's own provider account, the scenario shall not require Vrooli credit
+- [ ] OT-P0-012 | No turn off | The scenario shall offer End and Park and no power-off, because a server that is only switched off still costs the same
 
 ### 🟠 P1 – Should have post-launch
 
-- [x] OT-P1-001 | Adopt a machine the operator already owns | Given reachable access to an existing host, the scenario should enroll it as a node without creating or billing anything
-- [x] OT-P1-002 | Per-tenant ceiling computed from our own meter | The scenario should refuse a request that would take a tenant past its ceiling, rather than rely on a provider spend alert that only sends mail
-- [x] OT-P1-003 | Daily cost reconciliation against the provider | The scenario should compare metered usage against the provider's own billing daily and raise an alarm when they diverge beyond a threshold
-- [x] OT-P1-004 | A second provider changes no caller | The scenario should support a second provider behind the same interface with no change to any consumer
-- [x] OT-P1-005 | Operator inventory surface | The scenario should render live inventory, elapsed cost and remaining lifetime for every instance it owns
+- [ ] OT-P1-001 | Every computer in one list | The scenario should list owned, rented and found computers together, each once, with an old reading marked old and an unread source named
+- [ ] OT-P1-002 | Open any computer | The scenario should show four live readings, the last hour, today's tasks and the money for one computer, without System Monitor installed on it
+- [ ] OT-P1-003 | Connect a computer with three words | The scenario should let a person add a Windows, Mac or Linux computer by comparing three words, and add nothing when they differ
+- [ ] OT-P1-004 | Look first, rent second | The scenario should connect a provider for looking only, ask separately before it may rent, and keep to that even when the key could do more
+- [ ] OT-P1-005 | Costs that agree with the bill | The scenario should show each month by day and by computer, say where each figure comes from, and correct it from the provider's own figures and invoices
+- [ ] OT-P1-006 | Savings with evidence | The scenario should suggest a saving only with the readings behind it, compared with today's prices, and never for a computer marked not to
+- [ ] OT-P1-007 | A receipt for every rental | The scenario should keep what each rental cost, the most it could have cost, who confirmed its end and where its files are
+- [ ] OT-P1-008 | Needs you, and what happened | The scenario should list what needs the person now and what happened before, and send the chosen kinds to their phone
+- [ ] OT-P1-009 | Servers for other Vrooli apps | The scenario should rent, renew and end servers for Deployment Manager and Scenario to Cloud on the same engine and count them in the month
 
 ### 🟢 P2 – Future / expansion
 
-- [x] OT-P2-001 | Customer purchase through the subscription | The scenario may sell provisioned compute to a subscriber through the existing entitlement and credit rails rather than a separate payment path
-- [x] OT-P2-002 | Ephemeral capacity for validation | The scenario may supply short-lived nodes so the cross-operating-system gate can burst beyond the standing fleet
-- [x] OT-P2-003 | Warm pooling against hourly rounding | The scenario may reuse warm instances so provider hour rounding does not dominate the cost of short workloads
+- [ ] OT-P2-001 | Rent for a task | Where a task needs a bigger computer, the scenario may rent one that ends when the task is done and its files are back, inside its "at most"
+- [ ] OT-P2-002 | Park and bring back | The scenario may keep a computer's files as an image at the provider and bring it back later
+- [ ] OT-P2-003 | Move to a smaller computer | The scenario may build a smaller copy, check it, switch over and end the old one, changing nothing if a step fails
+- [ ] OT-P2-004 | Files kept after an end | The scenario may copy a rental's files home, check them, and keep them for 30 days
+- [ ] OT-P2-005 | Agents ask first | Where a person has switched an agent on, the scenario may let it rent inside its Treasury allowance and ask that person for anything above it
+- [ ] OT-P2-006 | Proven on real providers | The scenario may call a provider proven only after a real rental there started, ended on time with this computer off, and matched the bill
 
 ## 🧱 Tech Direction Snapshot
 
-- Preferred stacks / frameworks: Go API with Connect-RPC and proto-first wire contracts; SQLite through `api-core/storage`; a Go CLI whose verbs are manifest-declared so they are dispatchable through vrooli-bridge; React + Vite + TypeScript + Tailwind on the `vrooli-default` design kit.
-- Data + storage expectations: one scenario-owned SQLite database holding instance intents, instances, provider receipts, credit reservations, reconciliation findings and the cached bridge onboarding key. Provider API credentials resolve through the credential authority at call time and are never written to this database, the process environment, or argv. No customer payment data is stored here at all; the business suite owns wallets, entitlements and invoices.
-- Integration strategy: compose, do not reimplement. Enrollment and node trust delegate to `vrooli-bridge` through its existing onboarding contract, so this scenario contains no SSH implementation. Credit reservation and settlement delegate to `landing-page-business-suite` through its existing usage and reservation surface. Agent spend authorization delegates to `treasury`. The sellable definition lives in `offer-desk`. Provider access is one deliberately small adapter interface: create, describe, list, destroy.
-- Non-goals / guardrails: will NOT implement SSH — first touch delegates to bridge onboarding and a provisioned instance trusts the bridge key from first boot; will NOT own node identity, pairing, scopes or dispatch (`vrooli-bridge`); will NOT own public exposure, hostnames or DNS (`tunnel-manager`); will NOT deploy scenarios onto a machine (`scenario-to-cloud`, `deployment-manager`); will NOT own subscriptions, entitlements, wallets or invoices (`landing-page-business-suite`); will NOT introduce a second Machine object — bridge owns Machine, this scenario owns Instance; will NOT expose a pause that maps to a provider power-off; will NOT meter from an observer loop that watches what is running, because a dead observer stops billing while the provider keeps charging.
+- Preferred stacks / frameworks: Go API with Connect-RPC and proto-first contracts; SQLite through `api-core/storage`; a Go command line whose verbs are declared in a manifest so Bridge can carry them; React, Vite and TypeScript with the panels in `packages/compute-ui`, which System Monitor uses too.
+- Data + storage expectations: one SQLite database with a schema for each domain: rentals and their operations, resources and receipts; the monthly limit; accounts; costs; computers' preferences; activity; the watcher's numbered list. Provider keys are read from the credential authority when they are used, and are never stored here, in the environment or in arguments.
+- Integration strategy: one owner for each fact. Bridge owns which computers exist, trust and live readings. System Monitor owns tasks. Treasury owns what agents may spend. The credential authority owns keys. Notification Hub delivers notices. Every change to a rental goes through one path, Review then Apply, and every provider call that creates or deletes goes through one engine.
+- Non-goals / guardrails: will NOT own node identity, pairing or remote commands (`vrooli-bridge`); will NOT decide when a task starts (`system-monitor` and each computer's own queue); will NOT deploy apps (`scenario-to-cloud`, `deployment-manager`); will NOT own hostnames (`tunnel-manager`), subscriptions or wallets (`landing-page-business-suite`); will NOT delete anything found by searching, only what a rental created, by exact ID; will NOT put a provider key on a computer rented to run tasks; will NOT treat an unknown reading, price or stock as zero.
 
 ## 🤝 Dependencies & Launch Plan
 
-- Required resources: none. This scenario runs no local service; its state is SQLite and its reach is outbound HTTPS.
-- Scenario dependencies: `landing-page-business-suite` (required, fail closed — provisioning refuses without a reservation, because a machine that boots unmetered is cost that grows hourly and cannot be recovered afterwards); `vrooli-bridge` (required, degrades — enrollment queues and retries while the instance is still created, metered and expiring on schedule, since blocking capacity on the trust plane would make capacity unavailable for a reason unrelated to capacity); `treasury` (conditional — only on the path where Vrooli's own agents buy capacity, bounding what an agent may spend; absent, agent-initiated provisioning refuses and operator-initiated provisioning continues); `offer-desk` (catalog only — holds the sellable definition, with no runtime path).
-- External dependencies: one cloud provider HTTP API per adapter. Hetzner Cloud is first, chosen because its standard terms permit granting third parties use rights with no partner programme and no per-customer acceptance, it bills outbound traffic only, and it leaves inbound UDP unencumbered. DigitalOcean is the intended second, for per-second billing and geographic diversification.
-- Operational risks: an instance created while the response was lost becomes cost the scenario cannot see, mitigated by writing intent before acting and reconciling in both directions; most providers round a partial hour up to a full one, so short-lived instances cost more than they earn, mitigated by a minimum billable unit and warm pooling; a stopped instance still bills, mitigated by having no pause at all; provider billing data lags by hours to more than a day, so it is a reconciliation signal and never a control; reselling terms differ sharply by provider and are checked per service, not per provider, because a general agreement can be overridden by a service annex.
-- Launch sequencing: build the reserve-provision-settle spine, intent-before-action, bidirectional reconciliation and double-enforced expiry against a fake provider first, because those four are the failure modes and none of them needs a real API key. Wire Hetzner only once they hold. Unattended enrollment lands after vrooli-bridge publishes its onboarding public key. The customer sale is last and requires an operator, not an agent, to promote the offer.
+- Required resources: none. State is SQLite and reach is outbound HTTPS.
+- Scenario dependencies: `vrooli-bridge` (computers, readings, the way to the watcher; without it the list shows rentals only and says why). `system-monitor` (tasks; without it a computer's tasks are shown as not known). `landing-page-business-suite` (only for rentals paid with Vrooli credit). `treasury` (only for agents; without it agents cannot spend). `notification-hub` (phone notices; without it Activity still lists everything).
+- External dependencies: DigitalOcean and Hetzner for ordinary servers, RunPod for graphics. Each is one folder and one catalogue row.
+- Operational risks: a provider that is down at the end time keeps charging, so the end is retried and shown; a full key on a watcher is a risk where a provider has no smaller keys, so it is limited to a project that holds only our rentals; provider bills arrive late, so figures say "our count" until then; reselling terms differ by provider and are checked before anything is sold.
+- Launch sequencing: ending for real and the monthly limit come first, because every other promise rests on them. Selling compute needs the operator's decision on supplier, price and terms, and nothing in the app offers it.
 
 ## 🎨 UX & Branding
 
-- Look & feel: the `vrooli-default` design kit, rendered as an inventory-first dashboard. Three facts carry the page: what exists right now, what it has cost so far, and when it expires. Cost and expiry lead because both are irreversible if missed. Provider identity is metadata, not an organizing principle, so the operator reads capacity rather than reading vendors.
-- Accessibility: every state is distinguishable without colour alone, which matters here because expiring-soon and over-budget are the two states that most need attention and both are conventionally red. Full keyboard reachability. Tabular numerals wherever cost or elapsed time is rendered so columns of figures compare by eye. Live regions announce a provisioning result rather than silently swapping a row.
-- Voice & messaging: plain and unalarming, but never vague about money. Name the amount and the unit rather than saying usage is high. A refusal states which ceiling was reached and what would raise it. Destruction is irreversible and is confirmed against the instance's own name, never a generic yes-or-no dialog. An instance the reconciler cannot account for is called out as unaccounted rather than hidden until someone reads a bill.
-- Branding hooks: none beyond the shared design kit; this is operator infrastructure, not a marketed surface.
+- Look & feel: a normal app that opens on your computers, with photographs of the machines, one green, and its own dark green at night. The agreed screens are in `.vrooli/work/compute-manager-redesign/SCREENS.md`; tokens are in `DESIGN.md`.
+- Accessibility: every state reads without colour. Full keyboard use, focus that moves into a panel and back, 44-pixel touch targets, charts that read by touch and arrow keys, and spoken changes.
+- Voice & messaging: plain words, one for each thing: provider, end, park, limit. Every cost is shown before it happens. What isn't known is said. An old reading says when it was last seen.
+- Branding hooks: the shared panels take System Monitor's colours there and Compute Manager's here.

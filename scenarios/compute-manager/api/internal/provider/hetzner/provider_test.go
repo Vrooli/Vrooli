@@ -30,7 +30,7 @@ func TestCreateMapsServerAndResolvesTokenAtCallTime(t *testing.T) {
 		}
 		publicNet = body.PublicNet
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"server":{"id":7,"created":"2026-09-03T20:00:00Z","public_net":{"ipv4":{"ip":"203.0.113.7"}},"datacenter":{"location":{"name":"fsn1"}},"server_type":{"name":"cx22"},"image":{"name":"ubuntu"}}}`))
+		_, _ = w.Write([]byte(`{"server":{"id":7,"created":"2026-09-03T20:00:00Z","public_net":{"ipv4":{"ip":"203.0.113.7"}},"location":{"name":"fsn1"},"server_type":{"name":"cx22"},"image":{"name":"ubuntu"}}}`))
 	}))
 	defer server.Close()
 	p := &Provider{BaseURL: server.URL, Token: func(context.Context) (string, error) { return "secret", nil }}

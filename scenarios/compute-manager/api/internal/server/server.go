@@ -1,12 +1,12 @@
 // Package server wires the production HTTP handler stack: cross-cutting
 // middleware + a slice of domain modules. Each domain returns a
-// module.Module from its handlers package; main.go passes them in.
+// module.Module from its handlers package; internal/app passes them in.
 // There is no central routes.go and no per-domain field on Deps —
 // adding a feature means creating files, not modifying this package.
 //
-// Constructed once in main.go and exposed via Handler() for both the
+// Constructed once in internal/app and exposed via Handler() for both the
 // production listener and the httpx test harness
-// (internal/testutil/httpx.NewLiveServer).
+// (api-core/servertest.NewLiveServer).
 package server
 
 import (
@@ -15,6 +15,8 @@ import (
 
 	"compute-manager/internal/middleware"
 	"compute-manager/internal/module"
+	"compute-manager/internal/ownership"
+
 	"github.com/vrooli/api-core/authn"
 
 	"github.com/vrooli/api-core/schedule"
@@ -25,8 +27,8 @@ import (
 
 // Deps holds the cross-cutting interfaces the Server depends on
 // regardless of which modules are mounted. Production wires concrete
-// implementations (schedule.System(), log.Default()) in main.go; tests
-// wire fakes from internal/testutil/mocks.
+// implementations (schedule.System(), log.Default()) in internal/app;
+// tests wire fakes.
 //
 // Per-domain dependencies (database handle, repository services,
 // pingers) live inside each module's constructor — Deps is intentionally
@@ -70,9 +72,12 @@ func New(d Deps, modules ...module.Module) *Server {
 	return s
 }
 
+// Walk visits every route the modules mounted.
+func (s *Server) Walk(visit mux.WalkFunc) error { return s.router.Walk(visit) }
+
 // Handler returns the production HTTP handler wrapped with the recovery
-// middleware. This is what main.go listens on and what
-// internal/testutil/httpx.NewLiveServer wraps for handler tests.
+// middleware. This is what internal/app serves and what
+// servertest.NewLiveServer wraps for handler tests.
 func (s *Server) Handler() http.Handler {
-	return handlers.RecoveryHandler()(authn.Middleware(s.deps.Auth)(s.router))
+	return handlers.RecoveryHandler()(authn.Middleware(s.deps.Auth)(ownership.KeepProof(s.router)))
 }

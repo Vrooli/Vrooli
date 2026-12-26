@@ -24,7 +24,7 @@ import (
 // The test runs with the cli/ directory as its working dir, so the scenario root
 // is one level up.
 func TestPrimitiveEvidenceArtifactCurrent(t *testing.T) {
-	groups, err := domains.SubcommandGroups(nil, manifestBytes)
+	groups, err := domains.EvidenceGroups(nil, manifestBytes)
 	if err != nil {
 		t.Fatalf("assemble command tree: %v", err)
 	}
@@ -41,7 +41,7 @@ func TestPrimitiveEvidenceArtifactCurrent(t *testing.T) {
 // guard — a new command declared but not built with a cli-core primitive fails
 // here rather than silently claiming verified L4 from manifest text.
 func TestEveryDeclaredPrimitiveHasEvidence(t *testing.T) {
-	groups, err := domains.SubcommandGroups(nil, manifestBytes)
+	groups, err := domains.EvidenceGroups(nil, manifestBytes)
 	if err != nil {
 		t.Fatalf("assemble command tree: %v", err)
 	}

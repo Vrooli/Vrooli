@@ -11,24 +11,8 @@ The CLI binary is built from `cli/`, installed by `make setup` to
 sources change, because cli-core's stale detection rebuilds before any
 command that touches the API.
 
-## Read this first: implementation status
-
-**The Compute Manager CLI is partially implemented.** The instance and
-reconciliation groups are manifest-declared and dispatchable through
-generated Connect primitives. Intent/provider/meter and several operational
-commands remain planned or intentionally omitted from the current headless
-surface.
-
-This document is split into two parts:
-
-| Part | What it describes | Trust level |
-|---|---|---|
-| What exists today | Manifest-declared instance and reconciliation commands plus cli-core built-ins | Verified against `cli/manifest.json` and `cli/domains/domains.go` |
-| Planned commands | Command groups and methods not yet exposed by the manifest | Proposal or deferred work; verify against the manifest before dispatch |
-
-A planned command becomes real only when it is declared in
-`cli/manifest.json`, bound to a handler, and moved into the first part of
-this document.
+Commands are for a person or an agent without a browser: the CLI can do everything the pages
+can.
 
 ## Source of truth: `cli/manifest.json`
 
@@ -100,7 +84,7 @@ For environment-variable precedence and CLI config-file shape, see
 
 ---
 
-## Part 1: What exists today
+## Everywhere
 
 ### Global flags (provided by cli-core)
 
@@ -130,10 +114,6 @@ compute-manager status
 compute-manager status --json
 ```
 
-Today this reports one dependency, the SQLite database. It does not
-report the business suite, the bridge, or any provider, because none of
-those is wired.
-
 #### `compute-manager configure <key> <value>`
 
 Persist a setting to the per-user CLI config file, with the location
@@ -154,167 +134,99 @@ This is not the place to put a provider API token. Provider credentials
 resolve through the credential authority, never through this file. See
 [`configuration.md`](configuration.md#environment-variables).
 
-### Scenario commands
+## Scenario commands
 
-There are none. `cli/manifest.json` declares an empty `groups` array and
-`cli/domains/domains.go` registers no group, so every dispatchable verb
-today comes from cli-core. The template's `notes` CRUD example was
-removed by `template-manager detemplate compute-manager`; the worked
-example it demonstrated lives in `templates/scenarios/react-vite/`.
+[`cli/manifest.json`](../../cli/manifest.json) declares every command, and
+`cli/domains` implements them. `--json` gives the API's own answer.
 
----
+### `compute-manager rental ...`
 
-## Part 2: Planned commands (not yet implemented)
+Every change is shown first and changes nothing. The output ends with the `apply`
+command that does it.
 
-None of the groups below exists in
-[`cli/manifest.json`](../../cli/manifest.json). There is no handler, no
-binding and no dispatchable verb for any of them. Names here are a
-working proposal derived from the PRD's operational targets and the
-domains in [`../concepts/DOMAINS.md`](../concepts/DOMAINS.md), and they
-are settled when the manifest entry is authored, not before.
-
-The CLI is required to reach **full headless parity** with the API, so
-an operator or an agent can request, inspect, extend and destroy capacity
-without a browser. Every planned verb below is therefore expected to be
-manifest-declared, with an `architecture.primitive` and a `governance`
-block, so that it is dispatchable through vrooli-bridge and governable by
-prompt-manager.
-
-Command groups mirror the API domains one for one.
+| Verb | Effect | Notes |
+|---|---|---|
+| `offers` | read | What can be rented, with the whole price. `--cores`, `--memory`, `--for` |
+| `rent <offer>` | read | One of `--for 2h`, `--task <id>` or `--keep`. `--start` rents it later, `--round` again for a repeating task |
+| `change-rounds <operation>` | read | Change when a repeating task rents again: `--add`, `--leave-out`, `--leave-out-rest` |
+| `change-end <computer> --until <time>` | read | Later or earlier |
+| `keep`, `end`, `end-after-tasks`, `stay`, `park`, `bring-back`, `move`, `delete-leftover` | read | One command for each change |
+| `apply <digest> --key <key>` | write | Do exactly what the review showed |
+| `operations`, `operation <id>` | read | What is not finished, and one change step by step |
+| `cancel <id>`, `answer <id> <answer>` | write | Cancel a start that has not come, or answer an agent |
+| `ended`, `receipt <id>` | read | Whether each is really gone, and the proof |
 
 ### `compute-manager instance ...`
 
-The group an operator uses most. Mirrors the implemented `InstanceService`
-commands currently declared in the manifest.
-
-| Planned verb | Contract | Effect | Notes |
-|---|---|---|---|
-| `preview` | operational | read | Review the exact provider selection, lifetime, monthly prices and cap. A ready review includes the digest for confirmation. |
-| `request` | mutation | write | Repeat the reviewed selection and key with `--review-digest` for a direct Hetzner or DigitalOcean purchase. See [provider review](../operations/RUNBOOK.md#review-a-provider-purchase). |
-| `spend-receipt <key>` | operational | read | Look up the original request and persisted quote without submitting another purchase. |
-| `fleet-rentals` | operational | read | Show linked running rentals for the current owner, approved estimates and applicable cleanup deadlines. Missing entries do not confirm release. |
-| `list` | data retrieval | read | Live inventory with elapsed cost and remaining lifetime |
-| `get <id>` | data retrieval | read | One instance and its full state history |
-| `extend <id> --until <time>` | mutation | write | Moves an expiry later. Refused for an instance already destroyed |
-| `reclaim <finding-id> --intent <intent-id>` | mutation | write | Rebuilds the lost local record for an instance this scenario created, from a `provider-only` finding and its surviving intent. Opens a usage window from the provider's reported creation time and sets an expiry from that point, so the instance is metered and expiring again |
-| `destroy <id>` | mutation | write | Terminates and settles. Expected to carry `requires_confirmation`, confirmed against the instance's own name rather than a generic prompt, because destruction is irreversible |
-
-`reclaim` starts the meter and `enroll adopt` never does. They are
-deliberately different verbs on different groups, because an instance the
-reconciler found is capacity this scenario bought, while an adopted host
-is a machine the operator already pays for elsewhere. Reclaim is refused
-for a finding whose provider-side instance has no matching intent: with
-no intent there is nothing proving the machine is ours, and metering
-someone else's machine is the mirror image of losing track of our own.
-
-### `compute-manager intent ...`
-
-| Planned verb | Contract | Effect | Notes |
-|---|---|---|---|
-| `list` | data retrieval | read | Intents, filterable by `--state` and by `--provider-id`. Includes abandoned ones, because an intent stuck in `creating` is the signature of a lost response |
-| `get <key>` | data retrieval | read | Look up by id or idempotency key |
-
-There is no `intent create`. Intent is written by `instance request`,
-because the ordering guarantee is worthless if a caller can request an
-instance without one.
-
-### `compute-manager provider ...`
-
-| Planned verb | Contract | Effect | Notes |
-|---|---|---|---|
-| `list` | data retrieval | read | Registered adapters by identifier |
-| `describe <id>` | data retrieval | read | The adapter's declared billing facts: rounding, minimum billable unit, whether a stopped instance bills, whether inbound traffic counts against the allowance |
-
-No other command names a provider. Selection happens behind the adapter
-interface, and a second adapter must change no caller.
+| Verb | Effect | Notes |
+|---|---|---|
+| `list`, `get <id>` | read | The servers other Vrooli apps read |
+| `request` | write | A local test machine. Cloud computers are rented with `rental` |
+| `destroy <id>` | write | Needs `--confirm-id` and a key |
+| `spend-receipt <key>`, `release-receipt <key>` | read | Look up the original request without repeating it |
 
 ### `compute-manager meter ...`
 
-| Planned verb | Contract | Effect | Notes |
+Only for servers paid with Vrooli credit.
+
+| Verb | Effect | Notes |
+|---|---|---|
+| `usage` | read | Compute minutes used, for one server with `--instance-id` |
+| `reservations` | read | Credit that is held, and what was settled |
+| `ceiling` | read | The minutes that are committed and what is left |
+
+### `compute-manager accounts ...`
+
+| Verb | Contract | Effect | Notes |
 |---|---|---|---|
-| `usage` | data retrieval | read | Metered usage for an instance or a tenant, computed from transitions this scenario caused |
-| `reservations` | data retrieval | read | Open and settled reservations. Identifiers only, since the business suite holds the wallet |
-| `ceiling` | data retrieval | read | The tenant ceiling computed from our own meter |
+| `list` | data retrieval | read | Providers, what is allowed there and the state of each key |
+| `connect <provider>` | mutation | write | Starts at looking. `--allow` adds renting. It names the page where the key is entered. Never type one here |
+| `check <provider>` | operational | read | Tests the key with read-only calls and lists what is in the account |
+| `review-disconnect <provider>` | data retrieval | read | What keeps charging out of sight |
+| `disconnect <provider>` | mutation | write | Needs `--confirm`. Computers there keep running and charging |
 
-A refusal states which ceiling was reached and what would raise it. It
-never says only that usage is high.
+### `compute-manager limit ...`
 
-### `compute-manager reconcile ...`
-
-| Planned verb | Contract | Effect | Notes |
+| Verb | Contract | Effect | Notes |
 |---|---|---|---|
-| `run` | operational | write | Triggers a bidirectional sweep on demand. Emits findings and mutates no instance |
-| `findings` | data retrieval | read | Divergences in both directions |
-| `get <id>` | data retrieval | read | One finding with its evidence |
-| `quarantine <id>` | mutation | write | Marks a finding as seen so it stops being re-reported on every sweep. Writes to the finding and to nothing else |
-| `cost --day <date>` | operational | read | Compares metered usage against a provider statement for one day |
+| `show` | data retrieval | read | The monthly limit, what is spent and what is promised |
+| `set <amount>` | mutation | write | Past the limit nothing new is rented, and nothing is switched off |
+| `agents` | data retrieval | read | What each agent may spend in a week |
+| `set-agent <agent>` | mutation | write | Kept in Treasury |
 
-`quarantine` is the only reconcile verb that writes, and what it writes
-is a finding's own state. It changes no instance, calls no provider, and
-touches no meter. It exists because the findings queue is only readable
-if an operator can mark what they have already looked at, and because
-marking has to precede any decision about the thing that was found.
+### `compute-manager costs ...`
 
-There is no `reconcile resolve` and no `reconcile destroy`. The
-reconciler reports and never resolves, so a reconciler bug cannot delete
-a paying customer's node. Destruction runs through
-`instance destroy` after `instance reclaim` has proved the instance is
-ours, or outside this scenario entirely when it is not. The operator
-procedure is
-[Quarantine An Unaccounted Instance](../operations/RUNBOOK.md#quarantine-an-unaccounted-instance).
-
-### `compute-manager expiry ...`
-
-| Planned verb | Contract | Effect | Notes |
+| Verb | Contract | Effect | Notes |
 |---|---|---|---|
-| `run` | operational | write | Triggers the expiry sweep on demand. The background loop runs the same work on an interval |
-| `list` | data retrieval | read | Instances approaching their expiry |
+| `month` | data retrieval | read | What a month cost, what it will come to and how to pay less |
 
-The second enforcement point is not a command. It is a timer rendered
-into the instance's own first-boot configuration, which powers the
-instance off at its expiry with no control plane involved. Verify it with
-[Verify The Instance-Side Drain](../operations/RUNBOOK.md#verify-the-instance-side-drain).
+### `compute-manager computers ...`
 
-### `compute-manager enroll ...`
+| Verb | Effect | Notes |
+|---|---|---|
+| `list`, `get <id>` | read | Every computer, owned and rented, and what could not be read |
+| `rename <id> <name>` | write | |
+| `set-up <id> <what>` | write | Installs what it needs to run tasks, or System Monitor |
+| `remove <id>` | write | Forgets a computer you own, once nothing is on it |
 
-| Planned verb | Contract | Effect | Notes |
-|---|---|---|---|
-| `status <id>` | data retrieval | read | Whether an instance became a trusted node |
-| `retry <id>` | mutation | write | Re-runs a queued enrollment after the bridge returns |
-| `adopt <address>` | mutation | write | Enrolls a host the operator already owns. Records no instance, no intent and no reservation, so it is never metered and stays free forever |
+### `compute-manager watcher ...`
 
-Enrollment is delegation to `vrooli-bridge`. No enroll verb opens a
-shell, and none ever will. Unattended enrollment is blocked upstream
-until bridge publishes its onboarding public key.
+| Verb | Effect | Notes |
+|---|---|---|
+| `status` | read | What keeps watch, when it last answered, and whether its keys work |
+| `candidates` | read | Which computers could keep watch, and why others can't |
+| `choose <computer-id>` | write | The one before it keeps watch until the new one has confirmed |
+| `remove` | write | Rentals then end only while this computer is on |
 
-There is no `enroll key-status`. Whether the bridge onboarding public key
-is retrievable is a dependency fact, so it belongs in the dependency
-block that `compute-manager status` already renders, beside business
-suite and provider reachability. A second command that reports one
-dependency's readiness would be a second place to look for the same
-answer.
+### `compute-manager activity`
+
+What needs you and what happened. `--limit` says how many past entries.
 
 ### Verbs that will never exist
 
-`OT-P0-007` is a must-ship target, and this is the CLI half of it.
-
-| Never | Why |
-|---|---|
-| `pause`, `stop`, `suspend`, `halt`, `shutdown`, on any group | A stopped instance still bills at the full rate on five of the seven providers surveyed. A pause button that maps to a provider power-off costs full price for zero value, so **destroy is the only stop.** `instance destroy` is the sole lifecycle terminator |
-
-This is enforced twice, not documented once. A structural test asserts
-that no exported method, handler or domain function named pause, stop,
-suspend, halt or shutdown exists anywhere in the scenario, and a CLI test
-asserts that `cli/manifest.json` declares no such verb. The requirement
-stub for that CLI test currently names
-`cli/domains/instances/verbs_test.go`; the exact path settles when the
-group is created.
-
-The same rule rules out any verb that would create a second `Machine`
-object, manage a wallet or invoice, hand out a hostname, or deploy a
-scenario onto a host. Those belong to `vrooli-bridge`,
-`landing-page-business-suite`, `tunnel-manager`, and `scenario-to-cloud`
-with `deployment-manager` respectively.
+There is no `pause`, `stop`, `suspend`, `halt` or `shutdown` in any group (`OT-P0-012`): a
+server that is switched off usually still costs the full price. `cli/domains/domains_test.go`
+checks it. End deletes a rental, and `rental park` saves an image first.
 
 ## Output contracts
 
@@ -328,9 +240,6 @@ contracts. Proto-backed commands should use `cliapp.RenderProtoList` or
 | **Operational** | `status`, `health`, `audit`, `validate`, `doctor` | Status, Triage, Next Steps |
 | **Data Retrieval** | `list`, `get`, `view`, `search` | Summary, Results, Retrieval Hints |
 | **Mutation** | `create`, `update`, `delete`, `request`, `destroy` | Result, What Changed, Next Command |
-
-Note that the mutation row deliberately does not list `stop`, which the
-generic template row does. This scenario has no such verb.
 
 For commands that aggregate multiple API calls or produce a non-proto
 report, use the `RunContext` render helpers directly (`ctx.RenderList`,
@@ -353,9 +262,6 @@ not an acceptable line, and neither is a bare number with no currency or
 duration attached.
 
 ## Adding a new command
-
-For a new domain, copy the worked CRUD command group in Part 1 first,
-then replace it once your real domain is green.
 
 For a command inside an existing domain:
 
@@ -386,14 +292,8 @@ For a command inside an existing domain:
    responses with `cliapp.RenderProtoList` or `cliapp.RenderProtoMutation`.
 6. Run `make endpoints`. Do not edit
    [`.vrooli/endpoints.json`](../../.vrooli/endpoints.json) by hand.
-7. Move the command's row out of Part 2 and into Part 1 of this document
-   in the same change.
-8. Add a handler test in `cli/domains/<domain>/handlers_test.go` using
-   `clitest.NewTestApp`, `clitest.NewAPIServer` and
-   `clitest.CaptureStdout` (see
-   [`../internal/TESTING.md`](../internal/TESTING.md)). Driving the
-   handler via `cliapp.NewTestRunContextFromArgs` against the manifest's
-   schema gives the closest parity with the dispatched path.
+7. Add its row to this document, and a handler test beside the others in `cli/`. See
+   [`../internal/TESTING.md`](../internal/TESTING.md).
 
 ## Command structure principles
 

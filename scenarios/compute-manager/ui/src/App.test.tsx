@@ -1,39 +1,24 @@
-/**
- * App tests — smoke only.
- *
- * `App` is a tiny composition of `<Providers>` + `<AppRouter>`. Per-route
- * behaviour lives in `app/routes.test.tsx`, shell wiring in
- * `layout/AppShell.test.tsx`, theme persistence in
- * `theme/ThemeProvider.test.tsx`. This file uses `TestAppRouter` directly
- * because `<App>` mounts `createBrowserRouter`, which doesn't play with the
- * memory-router wrapper inside `renderWithProviders`.
- */
+import { createFixture } from "@vrooli/compute-ui/fixtures";
+import { render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { cleanup, screen } from "@testing-library/react";
 
-import { renderWithProviders } from "./test-utils";
 import App from "./App";
-import { Providers } from "./app/providers";
-import { TestAppRouter } from "./app/routes";
 import { selectors } from "./consts/selectors";
 
-describe("App composition", () => {
-  afterEach(() => {
-    cleanup();
+afterEach(() => { window.history.replaceState(null, "", "/"); });
+
+describe("the app at its real address", () => {
+  it("opens on the computers", async () => {
+    const { clients, clock, timeZone } = await createFixture("home");
+    render(<App start={{ clients, clock, timeZone }} />);
+    expect(await screen.findByTestId(selectors.home.computers)).toBeInTheDocument();
   });
 
-  it("renders the shell title (smoke: providers + routes wire up)", () => {
-    renderWithProviders(
-      <Providers>
-        <TestAppRouter initialEntries={["/"]} />
-      </Providers>,
-      { withoutRouter: true },
-    );
-    expect(screen.getByTestId(selectors.app.title)).toBeInTheDocument();
-  });
-
-  it("mounts the production App composition", () => {
-    renderWithProviders(<App />, { withoutRouter: true });
-    expect(screen.getByTestId(selectors.pages.dashboard)).toBeInTheDocument();
+  it("opens straight on one computer, whatever its id holds", async () => {
+    window.history.replaceState(null, "", `/computers/${encodeURIComponent("found:cobalt/42")}`);
+    const { clients, clock, timeZone, controls } = await createFixture("home");
+    render(<App start={{ clients, clock, timeZone }} />);
+    expect(await screen.findByRole("heading", { level: 1 })).toBeInTheDocument();
+    expect(controls.calls).toContain("GetComputer");
   });
 });

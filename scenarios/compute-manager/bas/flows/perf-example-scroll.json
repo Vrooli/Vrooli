@@ -19,11 +19,11 @@
       "action": {
         "type": "ACTION_TYPE_WAIT",
         "wait": {
-          "selector": "@selector/layout.shell",
+          "selector": "@selector/layout.main",
           "state": "WAIT_STATE_VISIBLE",
           "timeout_ms": 15000
         },
-        "metadata": { "label": "Wait for app shell to mount" }
+        "metadata": { "label": "Wait for the page" }
       }
     },
     {
@@ -31,10 +31,10 @@
       "action": {
         "type": "ACTION_TYPE_SCROLL",
         "scroll": {
-          "selector": "@selector/layout.shell",
+          "selector": "@selector/layout.main",
           "delta_y": 2000
         },
-        "metadata": { "label": "Scroll the shell (replace with the journey under audit)" }
+        "metadata": { "label": "Scroll the page" }
       }
     }
   ],

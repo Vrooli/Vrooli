@@ -10,10 +10,11 @@
       "class": "A",
       "enforcement_paths": [
         "api/internal/meter/service.go",
-        "api/internal/integration/lpbs.go",
-        "api/internal/provision/service.go",
-        "api/handlers/instance/handler.go"
-      ]
+        "api/internal/rental/credit.go"
+      ],
+      "byok": true
     }
-  ]
+  ],
+  "product_shape": "meter_only",
+  "requires_entitlement": false
 }
