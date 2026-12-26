@@ -5,6 +5,7 @@ import (
 
 	readinesshandler "deployment-manager/handlers/readiness"
 	"deployment-manager/readiness"
+	"deployment-manager/secrets"
 
 	"github.com/gorilla/mux"
 )
@@ -29,6 +30,7 @@ func registerReadinessStateCompatibilityRoute(router *mux.Router, handler http.H
 // compatibility routes that still have external owner consumers. New product
 // operations belong in the proto descriptors and generated handlers.
 func (s *Server) setupRoutes() {
+	s.Router.HandleFunc("/api/v1/deployment/secrets/{scenario}", secrets.ServePlan).Methods(http.MethodGet)
 	s.Router.Use(func(next http.Handler) http.Handler {
 		return LoggingMiddlewareWithLogger(s.Logger, next)
 	})
@@ -45,6 +47,11 @@ func (s *Server) setupRoutes() {
 	if s.ProfilesConnectHandler != nil && s.ProfilesConnectPath != "" {
 		s.Router.PathPrefix(s.ProfilesConnectPath).Handler(s.ProfilesConnectHandler)
 	}
+
+	s.registerReleaseRoutes()
+}
+
+func (s *Server) registerReleaseRoutes() {
 	// scenario-to-desktop still consumes the bundle exporter as a small
 	// producer/consumer seam while the rest of deployment-manager is Connect.
 	// Keep this compatibility route explicit and narrow; it does not re-open

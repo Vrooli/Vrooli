@@ -88,12 +88,6 @@ func TestSQLRepositoryScenarioSwapsAndVersions(t *testing.T) {
 	if _, _, err := repo.GetScenarioAndTier(ctx, "missing"); err != ErrNotFound {
 		t.Fatalf("expected not found, got %v", err)
 	}
-	swap := Swap{From: "postgres", To: "sqlite", Reason: "local"}
-	mock.ExpectQuery(regexp.QuoteMeta("SELECT id, COALESCE(swaps, '[]'::jsonb)")).WithArgs("demo").WillReturnRows(sqlmock.NewRows([]string{"id", "swaps"}).AddRow("p1", []byte(`[]`)))
-	mock.ExpectExec(regexp.QuoteMeta("UPDATE profiles")).WithArgs(sqlmock.AnyArg(), "p1").WillReturnResult(sqlmock.NewResult(0, 1))
-	if err := repo.AddSwap(ctx, "demo", swap); err != nil {
-		t.Fatalf("add swap: %v", err)
-	}
 	mock.ExpectQuery(regexp.QuoteMeta("SELECT COALESCE(swaps, '[]'::jsonb)")).WithArgs("demo").WillReturnRows(sqlmock.NewRows([]string{"swaps"}).AddRow([]byte(`[{"from":"postgres","to":"sqlite"}]`)))
 	got, err := repo.GetSwaps(ctx, "demo")
 	if err != nil || len(got) != 1 || got[0].To != "sqlite" {
@@ -159,19 +153,9 @@ func TestSQLRepositoryRollsBackProfileUpdateWhenHistoryFails(t *testing.T) {
 	}
 }
 
-func TestSQLRepositoryAddSwapUpdatesExistingAndHandlesMissing(t *testing.T) {
+func TestSQLRepositoryGetSwapsHandlesMissing(t *testing.T) {
 	db, mock := newSQLMock(t)
 	repo := NewSQLRepository(db)
-	swap := Swap{From: "postgres", To: "sqlite", Reason: "updated"}
-	mock.ExpectQuery(regexp.QuoteMeta("SELECT id, COALESCE(swaps, '[]'::jsonb)")).WithArgs("p1").WillReturnRows(sqlmock.NewRows([]string{"id", "swaps"}).AddRow("p1", []byte(`[{"from":"postgres","to":"sqlite","reason":"old"}]`)))
-	mock.ExpectExec(regexp.QuoteMeta("UPDATE profiles")).WithArgs(sqlmock.AnyArg(), "p1").WillReturnResult(sqlmock.NewResult(0, 1))
-	if err := repo.AddSwap(context.Background(), "p1", swap); err != nil {
-		t.Fatalf("update existing swap: %v", err)
-	}
-	mock.ExpectQuery(regexp.QuoteMeta("SELECT id, COALESCE(swaps, '[]'::jsonb)")).WithArgs("missing").WillReturnError(sql.ErrNoRows)
-	if err := repo.AddSwap(context.Background(), "missing", swap); err != ErrNotFound {
-		t.Fatalf("missing swap error = %v", err)
-	}
 	mock.ExpectQuery(regexp.QuoteMeta("SELECT COALESCE(swaps, '[]'::jsonb)")).WithArgs("missing").WillReturnError(sql.ErrNoRows)
 	if _, err := repo.GetSwaps(context.Background(), "missing"); err != ErrNotFound {
 		t.Fatalf("missing GetSwaps error = %v", err)
@@ -196,5 +180,57 @@ func TestSQLRepositoryRejectsUpdateAfterStoredVersionChanges(t *testing.T) {
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestStalePlanCannotOverwriteNewerSettings(t *testing.T) {
+	db, mock := newSQLMock(t)
+	mock.ExpectQuery("SELECT id, name, scenario").WithArgs("p1").WillReturnRows(profileRows("p1"))
+	_, err := NewSQLRepository(db).Update(context.Background(), "p1", map[string]any{"expected_version": 2, "opening_shops": []string{"website"}})
+	if !errors.Is(err, ErrVersionConflict) {
+		t.Fatalf("want conflict before write, got %v", err)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestPlanPatchPreservesSettingsInProfileAndHistory(t *testing.T) {
+	db, mock := newSQLMock(t)
+	empty := []byte("[]")
+	before := []byte(`{"other":{"nested":true},"opening_shops":["ios"]}`)
+	after := []byte(`{"opening_shops":["website"],"other":{"nested":true}}`)
+	mock.ExpectQuery("SELECT id, name, scenario").WithArgs("p1").WillReturnRows(profileRowsWithJSON("p1", empty, empty, empty, before))
+	mock.ExpectBegin()
+	mock.ExpectExec("UPDATE profiles").WithArgs(empty, empty, empty, after, 2, "p1", 1).WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectExec("INSERT INTO profile_versions").WithArgs("p1", 2, "Demo", "demo", empty, empty, empty, after).WillReturnResult(sqlmock.NewResult(1, 1))
+	mock.ExpectCommit()
+	updated, err := NewSQLRepository(db).Update(context.Background(), "p1", map[string]any{"expected_version": 1, "opening_shops": []string{"website"}})
+	if err != nil || updated.Version != 2 {
+		t.Fatalf("update %v: %v", updated, err)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestPlanReadsLegacyAndPlainSettings(t *testing.T) {
+	for _, raw := range []string{
+		`{"fields":{"opening_shops":{"list_value":{"values":[{"string_value":"ios"}]}},"other":{"bool_value":true}}}`,
+		`{"opening_shops":["ios"],"other":true}`,
+	} {
+		var settings any
+		if err := decodeSettings([]byte(raw), &settings); err != nil {
+			t.Fatal(err)
+		}
+		obj := settings.(map[string]any)
+		if obj["other"] != true || obj["opening_shops"].([]any)[0] != "ios" {
+			t.Fatal(obj)
+		}
+		obj["opening_shops"] = []string{"website"}
+		msg := SettingsMessage(obj)
+		if msg.Fields["opening_shops"].GetListValue().Values[0].GetStringValue() != "website" || !msg.Fields["other"].GetBoolValue() {
+			t.Fatal(msg)
+		}
 	}
 }

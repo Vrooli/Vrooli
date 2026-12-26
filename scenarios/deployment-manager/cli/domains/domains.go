@@ -4,29 +4,26 @@ import (
 	"deployment-manager/cli/domains/approvals"
 	"deployment-manager/cli/domains/deployments"
 	"deployment-manager/cli/domains/evidence"
-	"deployment-manager/cli/domains/overview"
 	"deployment-manager/cli/domains/profiles"
 	"deployment-manager/cli/domains/readiness"
 	"deployment-manager/cli/domains/releases"
 	"deployment-manager/cli/domains/secrets"
-	"deployment-manager/cli/domains/signing"
-	"deployment-manager/cli/domains/swaps"
-	"deployment-manager/cli/domains/validations"
 
 	"github.com/vrooli/cli-core/cliapp"
 )
 
-func CommandGroups(app *cliapp.ScenarioApp) []cliapp.CommandGroup {
+func CommandGroups(app *cliapp.ScenarioApp, raw []byte) []cliapp.CommandGroup {
+	m, err := cliapp.ParseManifest(raw)
+	if err != nil {
+		panic(err)
+	}
+	api := streetAPI{app}
+	business := bindStreet(m, "business", handlers{"money": api.money})
 	return []cliapp.CommandGroup{
-		overview.Register(app),
+		{Title: "Business", Commands: business.Subcommands},
 		profiles.Register(app),
-		swaps.Register(app),
 		deployments.Register(app),
-		secrets.Register(app),
-		signing.Register(app),
-		validations.Register(app),
 		approvals.Register(app),
-		releases.Register(app),
 	}
 }
 
@@ -47,5 +44,14 @@ func SubcommandGroups(app *cliapp.ScenarioApp, manifest []byte) []cliapp.Subcomm
 	if err != nil {
 		panic(err)
 	}
-	return []cliapp.SubcommandGroup{evidenceGroup, profilesGroup, readinessGroup, waiverGroup}
+	releaseGroup, err := releases.Register(app, manifest)
+	if err != nil {
+		panic(err)
+	}
+	m, err := cliapp.ParseManifest(manifest)
+	if err != nil {
+		panic(err)
+	}
+	groups := []cliapp.SubcommandGroup{evidenceGroup, profilesGroup, readinessGroup, waiverGroup, releaseGroup, secrets.Register(app, m)}
+	return append(groups, streetAPI{app}.groups(m)...)
 }

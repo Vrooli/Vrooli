@@ -206,10 +206,10 @@ func TestCLIServicePruningAndCommandLogging(t *testing.T) {
 		t.Fatal("isCrossPlatformCLIBuild classification incorrect")
 	}
 	logs := 0
-	if err := runCommandLogged(context.Background(), "sh", []string{"-c", "printf ok"}, root, func(string, map[string]interface{}) { logs++ }); err != nil || logs != 1 {
+	if err := runCommandLoggedWith(&recordingCommandRunner{output: []byte("ok")}, context.Background(), "pnpm", []string{"install"}, root, func(string, map[string]interface{}) { logs++ }); err != nil || logs != 1 {
 		t.Fatalf("successful command = %v logs=%d", err, logs)
 	}
-	if err := runCommandLogged(context.Background(), "sh", []string{"-c", "exit 2"}, root, func(string, map[string]interface{}) { logs++ }); err == nil {
+	if err := runCommandLoggedWith(&recordingCommandRunner{err: os.ErrInvalid}, context.Background(), "pnpm", []string{"install"}, root, func(string, map[string]interface{}) { logs++ }); err == nil {
 		t.Fatal("failed command returned nil error")
 	}
 }
@@ -314,5 +314,16 @@ func TestExactArtifactTargetSet(t *testing.T) {
 				t.Fatalf("exactArtifactTargetSet() = %v, want %v", got, test.want)
 			}
 		})
+	}
+}
+
+func TestInstallerCommandsAreRestricted(t *testing.T) {
+	for _, tc := range []struct {
+		bin  string
+		args []string
+	}{{"sh", []string{"install"}}, {"npm", []string{"run", "other"}}} {
+		if _, err := (processCommandRunner{}).Run(t.Context(), tc.bin, tc.args, t.TempDir()); err == nil {
+			t.Fatal(tc)
+		}
 	}
 }

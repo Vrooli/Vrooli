@@ -55,12 +55,8 @@ func route(connectCommands *connectCommands) func([]string) error {
 			return connectCommands.update(rest)
 		case "set":
 			return errors.New("profile set is retired; use profile update with --name, --scenario, or --tier")
-		case "swap":
-			return errors.New("profile swap is retired; use swaps apply <profile-id> <from> <to>")
 		case "versions":
 			return connectCommands.versions(rest)
-		case "analyze":
-			return errors.New("profile analyze is retired; use analyze <scenario>")
 		case "save":
 			return errors.New("profile save is retired; typed profile mutations create the durable version")
 		case "diff":

@@ -1,0 +1,441 @@
+{
+  "_metadata": {
+    "last_validated_at": "2026-12-26T00:19:19-05:00"
+  },
+  "requirements": [
+    {
+      "id": "DM-P0-046",
+      "title": "Street",
+      "status": "complete",
+      "prd_ref": "OT-P0-046",
+      "description": "Show every registered destination and its observed state for the selected app or portfolio. Keep every shop reachable by touch and keyboard on phone and desktop.",
+      "tags": [
+        "nashira"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "ui/src/App.test.tsx",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/shops/apps_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/handlers/shops/icon_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/nashira/illustration.test.ts",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/api/profiles.test.ts",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "bas",
+          "ref": "bas/cases/street/phone.json",
+          "phase": "workflow",
+          "status": "implemented",
+          "notes": "Read-only entry and catalog routes. A locked workspace verifies only the access boundary."
+        },
+        {
+          "type": "bas",
+          "ref": "bas/cases/street/wide.json",
+          "phase": "workflow",
+          "status": "implemented",
+          "notes": "Read-only entry and catalog routes. A locked workspace verifies only the access boundary."
+        }
+      ]
+    },
+    {
+      "id": "DM-P0-047",
+      "title": "Shop actions",
+      "status": "complete",
+      "prd_ref": "OT-P0-047",
+      "description": "Bind a held decision to its operator, profile, shop, version, file and channel. Reserve each key once and reconcile lost replies before repeating a public effect. Only public observation establishes availability.",
+      "tags": [
+        "nashira"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/shops/ledger_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/handlers/shops/observe_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/handlers/shops/handler_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "cli/domains/business_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "DM-P0-048",
+      "title": "Mystery shopper",
+      "status": "complete",
+      "prd_ref": "OT-P0-048",
+      "description": "Require an isolated device and six ordered steps. Keep skipped, failed, manual and unverified steps distinct. Reject stale evidence or a file changed after review. Let a human prepare up to three repair tasks for verified failures before a full pass. Preserve approval decisions and reuse the same attempt on retry.",
+      "tags": [
+        "nashira"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/shopper/shopper_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/nashira/ShopperWalk.test.tsx",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/shopper/repair_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/handlers/shopper/repair_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/repairtask/transport/client_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/nashira/shops.test.ts",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "DM-P0-049",
+      "title": "Listing",
+      "status": "complete",
+      "prd_ref": "OT-P0-049",
+      "description": "Preserve the operator’s edits across regeneration. Validate copy, artwork, disclosure, support and legal requirements per shop. Exclude private fields from public pages.",
+      "tags": [
+        "nashira"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/listing/listing_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/nashira/Listing.test.tsx",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "DM-P0-050",
+      "title": "Office",
+      "status": "complete",
+      "prd_ref": "OT-P0-050",
+      "description": "Ask for each human decision once, save progress across devices, warn of expiring papers and enforce agent permissions at the operation boundary.",
+      "tags": [
+        "nashira"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/office/office_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/nashira/OpeningDays.test.tsx",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/office/calendar_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/nashira/Office.test.tsx",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "DM-P0-051",
+      "title": "Money and people",
+      "status": "complete",
+      "prd_ref": "OT-P0-051",
+      "description": "Separate test and live payments, match the same period and currency, and record each customer question once. Keep external replies under human control.",
+      "tags": [
+        "nashira"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/handlers/business/handler_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/nashira/Money.test.tsx",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/business/inbox_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/business/notices_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "cli/domains/business_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "DM-P0-052",
+      "title": "Versions",
+      "status": "complete",
+      "prd_ref": "OT-P0-052",
+      "description": "Show what changes, limit a trial to ten installations, stop a failing update, show its original cause on the Street and return a repair to the same participants. Require fresh authorization before wider delivery.",
+      "tags": [
+        "nashira"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/handlers/shops/notes_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/nashira/Versions.test.tsx",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/shops/trials_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/deployments/trial_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "DM-P0-053",
+      "title": "Desktop coverage",
+      "status": "planned",
+      "prd_ref": "OT-P0-053",
+      "description": "Prove fresh installation and update on Linux, Windows and Mac with the expected icon, signing, entitlement and warning behavior.",
+      "tags": [
+        "nashira"
+      ],
+      "validation": [
+        {
+          "type": "manual",
+          "ref": "docs/guides/device-receipts.md",
+          "phase": "business",
+          "status": "pending",
+          "notes": "Attach a fresh installation and successor receipt for each desktop target."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/shopper/device_checks_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/handlers/shopper/device_checks_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/nashira/DeviceCheck.test.tsx",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "DM-P0-054",
+      "title": "Phone coverage",
+      "status": "planned",
+      "prd_ref": "OT-P0-054",
+      "description": "Record independent installation and update on Android and iOS using approved developer accounts and review channels.",
+      "tags": [
+        "nashira"
+      ],
+      "validation": [
+        {
+          "type": "manual",
+          "ref": "docs/guides/device-receipts.md",
+          "phase": "business",
+          "status": "pending",
+          "notes": "Attach a fresh installation and successor receipt for each phone target."
+        },
+        {
+          "type": "test",
+          "ref": "api/handlers/shopper/device_checks_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/nashira/DeviceCheck.test.tsx",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "DM-P0-055",
+      "title": "Other shops",
+      "status": "complete",
+      "prd_ref": "OT-P0-055",
+      "description": "Run the same check, listing and receipt model for Chrome, Vrooli and supported directories. Keep a portfolio of forty apps searchable.",
+      "tags": [
+        "nashira"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/handlers/shops/destination_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "DM-P1-056",
+      "title": "Prioritize recurring repairs",
+      "description": "Use evidence from the first independent installations to prioritize recurring support questions and shorten the path from a reported defect to a verified repair. Keep refund decisions and publication approvals with the operator.",
+      "status": "planned",
+      "criticality": "P1",
+      "prd_ref": "OT-P1-056",
+      "tags": [
+        "nashira"
+      ],
+      "validation": [
+        {
+          "type": "manual",
+          "ref": "docs/guides/money-people.md",
+          "phase": "business",
+          "status": "pending",
+          "notes": "Compare independent installation reports with support cases and verify a repair against the original report."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/shopper/device_checks_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/nashira/DeviceCheck.test.tsx",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/shopper/support_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/handlers/business/support_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/nashira/SupportCheck.test.tsx",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "DM-P2-057",
+      "title": "Evaluate a new shop",
+      "description": "Consider another shop only after its owner can provide installation receipts, a reliable public observation and a recovery procedure. Hosting other sellers would require a separate product decision.",
+      "status": "planned",
+      "criticality": "P2",
+      "prd_ref": "OT-P2-057",
+      "tags": [
+        "nashira"
+      ],
+      "validation": [
+        {
+          "type": "manual",
+          "ref": "docs/guides/shops.md",
+          "phase": "business",
+          "status": "pending",
+          "notes": "Before adopting a new shop, inspect a clean installation, a public observation and a recovery receipt for the same candidate."
+        }
+      ]
+    }
+  ]
+}

@@ -2,13 +2,6 @@ import { create, fromJson, toJson, type DescMessage, type MessageShape } from "@
 import { createClient } from "@connectrpc/connect";
 import { scenarioTransport } from "./transport";
 import { ValueSchema, type Value } from "@bufbuild/protobuf/wkt";
-import {
-  DependenciesService,
-} from "@vrooli/proto-types/deployment-manager/v1/dependencies/dependencies_pb";
-import { FitnessService } from "@vrooli/proto-types/deployment-manager/v1/fitness/fitness_pb";
-import { DeploymentsService } from "@vrooli/proto-types/deployment-manager/v1/deployments/deployments_pb";
-import { SwapsService } from "@vrooli/proto-types/deployment-manager/v1/swaps/swaps_pb";
-import { TelemetryService } from "@vrooli/proto-types/deployment-manager/v1/telemetry/telemetry_pb";
 import { MigrationService } from "@vrooli/proto-types/deployment-manager/v1/migration/migration_pb";
 import { ApprovalsService } from "@vrooli/proto-types/deployment-manager/v1/approvals/approvals_pb";
 import { LPBSService } from "@vrooli/proto-types/deployment-manager/v1/lpbs/lpbs_pb";
@@ -27,19 +20,13 @@ import {
   StartReleaseRequestSchema,
   StartReleaseResponseSchema,
   CandidateIntentSchema,
-  CandidatePreparationContextSchema,
-} from "@vrooli/proto-types/deployment-manager/v1/releases/contracts_pb";
+  } from "@vrooli/proto-types/deployment-manager/v1/releases/contracts_pb";
 import {
   EvidenceService,
   GetEvidenceReviewRequestSchema,
 } from "@vrooli/proto-types/deployment-manager/v1/evidence/evidence_pb";
 
 const transport = scenarioTransport;
-const dependenciesClient = createClient(DependenciesService, transport);
-const fitnessClient = createClient(FitnessService, transport);
-const deploymentsClient = createClient(DeploymentsService, transport);
-const swapsClient = createClient(SwapsService, transport);
-const telemetryClient = createClient(TelemetryService, transport);
 const migrationClient = createClient(MigrationService, transport);
 const approvalsClient = createClient(ApprovalsService, transport);
 const lpbsClient = createClient(LPBSService, transport);
@@ -57,15 +44,36 @@ const objectValue = (payload: unknown): Record<string, unknown> => {
   return Object.fromEntries(Object.entries(payload));
 };
 
+export interface StartReleaseRequest {
+  channel?: string;
+  git_commit_hash: string;
+  release_version: string;
+  release_notes?: string;
+  released_by?: string;
+  platforms?: string[];
+  artifact_digest?: string;
+  candidate_id?: string;
+  destination_revision_id?: string;
+  authorization_epoch?: number;
+  idempotency_key?: string;
+  readiness_review_key?: string;
+  cloud_manifest?: unknown;
+  cloud_existing_deployment_id?: string;
+  cloud_target_id?: string;
+  cloud_data_compatibility?: string;
+  cloud_candidate_release_digest?: string;
+  cloud_candidate_source_revision?: string;
+  cloud_deployment_name?: string;
+  cloud_bundle_path?: string;
+  cloud_bundle_sha256?: string;
+  cloud_bundle_size_bytes?: number;
+  cloud_reviewed_plan_digest?: string;
+  cloud_run_preflight?: boolean;
+  cloud_spend_quote_idempotency_key?: string;
+  cloud_compute_manager_instance_id?: string;
+}
+
 export const operatorApi = {
-  analyzeDependencies: (scenario: string) => dependenciesClient.analyze(value({ scenario })).then((r) => plain(r)),
-  scoreFitness: (payload: unknown) => fitnessClient.score(value(payload)).then((r) => plain(r)),
-  deploy: (profileId: string) => deploymentsClient.deploy(value({ profile_id: profileId })).then((r) => plain(r)),
-  deploymentStatus: (deploymentId: string) => deploymentsClient.status(value({ deployment_id: deploymentId })).then((r) => plain(r)),
-  swapAnalyze: (from: string, to: string) => swapsClient.analyze(value({ from, to })).then((r) => plain(r)),
-  swapCascade: (from: string, to: string) => swapsClient.cascade(value({ from, to })).then((r) => plain(r)),
-  telemetry: () => telemetryClient.list(value({})).then((r) => plain(r)),
-  telemetryUpload: (payload: unknown) => telemetryClient.upload(value(payload)).then((r) => plain(r)),
   migrationReport: (payload: unknown) => migrationClient.report(value(payload)).then((r) => plain(r)),
   migrationStatus: (name: string, kind: string) => migrationClient.status(value({ name, kind })).then((r) => plain(r)),
   approvals: (profileId: string, commit?: string) => approvalsClient.list(value({ profile_id: profileId, git_commit_hash: commit ?? "" })).then((r) => plain(r)),
@@ -83,38 +91,37 @@ export const operatorApi = {
   releaseDossier: (releaseId: string) => releasesClient.dossier(create(GetReleaseDossierRequestSchema, { releaseId })).then((r) => objectValue(typedPlain(GetReleaseDossierResponseSchema, r)).dossier),
   releaseOperation: (operationId: string) => releasesClient.getOperation(create(GetReleaseOperationRequestSchema, { operationId })).then((r) => objectValue(typedPlain(GetReleaseOperationResponseSchema, r)).operation),
   reverify: (releaseId: string, deep: boolean) => releasesClient.reverify(create(ReverifyReleaseRequestSchema, { releaseId, deep })).then((r) => objectValue(typedPlain(ReverifyReleaseResponseSchema, r)).release),
-  startRelease: (profileId: string, payload: unknown) => {
-    const request = payload as Record<string, unknown>;
+  startRelease: (profileId: string, request: StartReleaseRequest) => {
     return releasesClient.start(create(StartReleaseRequestSchema, {
       profileId,
-      channel: String(request.channel ?? ""),
-      gitCommitHash: String(request.git_commit_hash ?? ""),
-      artifactDigest: String(request.artifact_digest ?? ""),
-      candidateId: String(request.candidate_id ?? ""),
-      destinationRevisionId: String(request.destination_revision_id ?? ""),
-      authorizationEpoch: BigInt(Number(request.authorization_epoch ?? 0)),
-      idempotencyKey: String(request.idempotency_key ?? ""),
-      readinessReviewKey: String(request.readiness_review_key ?? ""),
-      releaseVersion: String(request.release_version ?? ""),
-      releaseNotes: String(request.release_notes ?? ""),
-      platforms: Array.isArray(request.platforms) ? request.platforms.map(String) : [],
+      channel: request.channel ?? "",
+      gitCommitHash: request.git_commit_hash ?? "",
+      artifactDigest: request.artifact_digest ?? "",
+      candidateId: request.candidate_id ?? "",
+      destinationRevisionId: request.destination_revision_id ?? "",
+      authorizationEpoch: BigInt(request.authorization_epoch ?? 0),
+      idempotencyKey: request.idempotency_key ?? "",
+      readinessReviewKey: request.readiness_review_key ?? "",
+      releaseVersion: request.release_version ?? "",
+      releaseNotes: request.release_notes ?? "",
+      platforms: request.platforms ?? [],
       cloudManifestJson: typeof request.cloud_manifest === "string" ? request.cloud_manifest : request.cloud_manifest ? JSON.stringify(request.cloud_manifest) : "",
-      cloudExistingDeploymentId: String(request.cloud_existing_deployment_id ?? ""),
-      cloudTargetId: String(request.cloud_target_id ?? ""),
-      cloudDataCompatibility: String(request.cloud_data_compatibility ?? ""),
-      cloudDeploymentName: String(request.cloud_deployment_name ?? ""),
-      cloudBundlePath: String(request.cloud_bundle_path ?? ""),
-      cloudBundleSha256: String(request.cloud_bundle_sha256 ?? ""),
-      cloudBundleSizeBytes: BigInt(Number(request.cloud_bundle_size_bytes ?? 0)),
-      cloudReviewedPlanDigest: String(request.cloud_reviewed_plan_digest ?? ""),
+      cloudExistingDeploymentId: request.cloud_existing_deployment_id ?? "",
+      cloudTargetId: request.cloud_target_id ?? "",
+      cloudDataCompatibility: request.cloud_data_compatibility ?? "",
+      cloudDeploymentName: request.cloud_deployment_name ?? "",
+      cloudBundlePath: request.cloud_bundle_path ?? "",
+      cloudBundleSha256: request.cloud_bundle_sha256 ?? "",
+      cloudBundleSizeBytes: BigInt(request.cloud_bundle_size_bytes ?? 0),
+      cloudReviewedPlanDigest: request.cloud_reviewed_plan_digest ?? "",
       cloudRunPreflight: Boolean(request.cloud_run_preflight),
-      cloudSpendQuoteIdempotencyKey: String(request.cloud_spend_quote_idempotency_key ?? ""),
-      cloudComputeManagerInstanceId: String(request.cloud_compute_manager_instance_id ?? ""),
+      cloudSpendQuoteIdempotencyKey: request.cloud_spend_quote_idempotency_key ?? "",
+      cloudComputeManagerInstanceId: request.cloud_compute_manager_instance_id ?? "",
     })).then((r) => typedPlain(StartReleaseResponseSchema, r));
   },
   createCandidateIntent: (intent: Record<string, unknown>) => releasesClient.createCandidateIntent(create(CreateCandidateIntentRequestSchema, { intent: create(CandidateIntentSchema, intent) })).then((r) => typedPlain(CreateCandidateIntentResponseSchema, r)),
   getCandidateIntent: (candidateIntentId: string) => releasesClient.getCandidateIntent(create(GetCandidateIntentRequestSchema, { candidateIntentId })).then((r) => typedPlain(GetCandidateIntentResponseSchema, r)),
-  candidatePreparationContext: (profileId: string) => releasesClient.getCandidatePreparationContext(create(GetCandidatePreparationContextRequestSchema, { profileId })).then((r) => objectValue(typedPlain(CandidatePreparationContextSchema, r.context!))),
+  candidatePreparationContext: (profileId: string) => releasesClient.getCandidatePreparationContext(create(GetCandidatePreparationContextRequestSchema, { profileId })).then((r) => r.context),
   startCandidateQualification: (candidateId: string, candidateIntentId: string) => releasesClient.startCandidateQualification(create(StartCandidateQualificationRequestSchema, { candidateId, candidateIntentId })).then((r) => typedPlain(StartCandidateQualificationResponseSchema, r)),
   getCandidateQualification: (receiptId: string) => releasesClient.getCandidateQualification(create(GetCandidateQualificationRequestSchema, { receiptId })).then((r) => typedPlain(GetCandidateQualificationResponseSchema, r)),
 };

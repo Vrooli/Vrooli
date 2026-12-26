@@ -12,7 +12,7 @@ independent reviewer, or measured operator drill.
 | DEL02 safety defects and fixes | `scenarios/deployment-manager/api`; `scenarios/landing-page-business-suite/api` | Local evidence |
 | DEL03 canonical contracts and identities | `packages/proto/schemas/deployment-manager/v1/releases`; `scenarios/deployment-manager/api/releases/identity_storage.go` | Local evidence |
 | DEL04 least-privilege boundaries | `scenarios/deployment-manager/api/internal/authz/mutation.go`; `scenarios/deployment-manager/api/internal/transport`; `scenarios/deployment-manager/api/server/server.go`; service capability profile in `scenarios/deployment-manager/.vrooli/service.json` | Local human/write/destructive policy evidence; external Bridge target and reauthorization matrix open |
-| DEL05 durable execution and reconciliation | `scenarios/deployment-manager/api/releases/repo.go`; `scenarios/deployment-manager/api/releases/handlers.go` | Local evidence; external owner receipts open |
+| DEL05 durable execution and reconciliation | `scenarios/deployment-manager/api/releases/operation_storage.go`; `scenarios/deployment-manager/api/releases/handlers.go` | Local evidence; external owner receipts open |
 | DEL06 immutable signed candidates | `scenarios/deployment-manager/api/releases/identity.go`; `internal/releaseauthority` | Native signing proof open |
 | DEL07 typed retrievable evidence | `scenarios/deployment-manager/api/releases/types.go`; `scenarios/deployment-manager/api/releases/identity_storage.go`; `scenarios/deployment-manager/api/internal/releases/schema.sql`; `scenarios/deployment-manager/api/internal/readiness/repository.go`; `scenarios/deployment-manager/api/internal/readiness/schema.sql` | Local receipt durability and replacement-history evidence; final retention and cross-store review open |
 | DEL08 automatic readiness observations | `scenarios/deployment-manager/api/readiness`; `scenarios/deployment-manager/api/releases/handlers.go`; `scenarios/deployment-manager/api/server/server.go`; `scenarios/scenario-to-desktop/api/evidence/producer.go`; `packages/proto/schemas/deployment-manager/v1/releases/contracts.proto` | Desktop owner delivery, cloud observability owner query, and candidate operational-ownership declaration are locally wired; remaining producer invocation, compatibility comparison, and external qualification remain open |
@@ -34,6 +34,6 @@ independent reviewer, or measured operator drill.
 
 The canonical reviewer read path is `GET /api/v1/releases/{release_id}/dossier`,
 the typed `ReleasesService.Dossier` RPC, or
-`deployment-manager releases dossier <release-id> --format json`. Every
+`deployment-manager releases dossier "$RELEASE_ID" --json`. Every
 missing identity, receipt, or external qualification cell must remain visible
 in the dossier or this index until its attributable receipt is retained.

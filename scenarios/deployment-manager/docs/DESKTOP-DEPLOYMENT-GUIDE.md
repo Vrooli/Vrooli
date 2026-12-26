@@ -8,8 +8,9 @@ the [scenario-to-desktop documentation](../../scenario-to-desktop/docs/OVERVIEW.
 ## Quick path
 
 ```bash
-deployment-manager profile create my-profile my-scenario --tier 2
-deployment-manager deploy-desktop --profile my-profile --platforms linux --timeout 20m
+deployment-manager profiles create my-profile my-scenario --tier 2 --json
+# Set PROFILE_ID to the returned profile identifier.
+deployment-manager deploy-desktop --commit "$(git rev-parse HEAD)" --profile "$PROFILE_ID" --platforms linux --timeout 20m
 ```
 
 This command starts the target pipeline. It does not, by itself, prove that the

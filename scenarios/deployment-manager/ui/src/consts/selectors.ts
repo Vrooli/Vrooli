@@ -1,82 +1,36 @@
+import { createSelectorRegistry, defineDynamicSelector } from "@vrooli/ui-selectors";
 import { librarySelectors } from "./selectors.library";
-/** Application selector definitions. Shared behavior lives in @vrooli/ui-selectors.
- * Run selector:manifest after editing these maps; UI builds regenerate the manifest.
- */
 
-import { createSelectorRegistry, defineDynamicSelector, type DynamicSelectorTree } from "@vrooli/ui-selectors";
-
-const literalSelectors = {
-  layout: {
-    rootContainer: 'app-root',
-    navDashboard: 'nav-dashboard',
-    navProfiles: 'nav-profiles',
-    navAnalyze: 'nav-analyze',
-    navDeployments: 'nav-deployments',
-  },
-  dashboard: {
-    heading: 'dashboard-heading',
-    newProfileButton: 'new-profile-button',
-    profileCard: 'profile-card',
-  },
-  profiles: {
-    list: 'profiles-list',
-    item: 'profile-item',
-  },
-  profileForm: {
-    form: 'profile-form',
-    nameInput: 'profile-name-input',
-    scenarioInput: 'profile-scenario-input',
-    tierSelector: 'tier-selector',
-    createSubmit: 'create-profile-submit',
-  },
-  analyze: {
-    form: 'analyze-form',
-    scenarioInput: 'scenario-input',
-    analyzeButton: 'analyze-button',
-    fitnessScores: 'fitness-scores',
-    dependencyTree: 'dependency-tree',
-  },
-  profileDetail: {
-    detail: 'profile-detail',
-    deployButton: 'deploy-button',
-    config: 'profile-config',
-  },
-  deployments: {
-    list: 'deployments-list',
-    item: 'deployment-item',
-    status: 'deployment-status',
-    logs: 'deployment-logs',
-  },
-  health: {
-    status: 'health-status',
-  },
-  evidence: {
-    heading: 'evidence-heading',
-    commitInput: 'evidence-commit-input',
-    reviewIntro: 'evidence-review-intro',
-    gateStatus: 'evidence-gate-status',
-    producerRecording: 'evidence-producer-recording',
-  },
-  releases: {
-    heading: 'releases-heading',
-    recordsIntro: 'releases-records-intro',
-  },
+const street = {
+  heading: "street-heading",
+  apps: "app-tray",
+  door: "shop-door",
+  needs: "needs",
+  add: "add-app",
 };
+const picker = { search: "app-search" };
 
-const dynamicSelectorDefinitions = {
-  /*
-  Example dynamic selectors:
-  projects: {
-    cardByName: defineDynamicSelector({
-      description: 'Project card filtered by name',
-      selectorPattern: '[data-testid="project-card"][data-project-name="${name}"]',
-      params: { name: { type: 'string' } },
-    }),
+// The same anonymous observer can run on a public tunnel or a local workspace.
+// Keep the signed-in selectors strict for authenticated journeys.
+function entry(testId: string, locked: string) {
+  return defineDynamicSelector({
+    description: `Inspect ${testId} or the workspace access prompt`,
+    selectorPattern: `[data-testid="${testId}"], .sky.locked .sh ${locked}`,
+  });
+}
+
+const registry = createSelectorRegistry(
+  { street, picker, shop: { heading: "shop-heading" } },
+  {
+    entry: {
+      heading: entry(street.heading, "h1"),
+      apps: entry(street.apps, "p"),
+      needs: entry(street.needs, "button"),
+      search: entry(picker.search, "button"),
+    },
   },
-  */
-} satisfies DynamicSelectorTree;
-
-const registry = createSelectorRegistry(literalSelectors, dynamicSelectorDefinitions, librarySelectors);
+  librarySelectors,
+);
 
 export const selectors = registry.selectors;
 export type Selectors = typeof selectors;

@@ -260,6 +260,11 @@ func run(deps runtimeDeps) error {
 					deploy.NewFaults(),
 					deploy.StorageRouter{Default: "kubo", Adapters: storageAdapters},
 					deploymentRecords,
+					deploy.KuboIPNSAdapter{
+						Binary: kuboBinary,
+						Repo:   filepath.Join(primaryFileRoots.DataDir, "deployment", "kubo"),
+						Gate:   gate,
+					},
 				)
 				if err != nil {
 					return fmt.Errorf("deployment service: %w", err)

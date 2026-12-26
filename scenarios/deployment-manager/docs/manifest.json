@@ -164,39 +164,17 @@
           "completion": "required"
         },
         {
-          "path": "api/fitness.md",
-          "docType": "api-fitness",
-          "title": "api fitness",
+          "path": "api/office.md",
+          "docType": "api-office",
+          "title": "Office and Your part",
           "maturity": "active",
-          "requiredBy": [
-            "implemented"
-          ],
+          "requiredBy": ["implemented"],
           "completion": "required"
         },
         {
           "path": "api/profiles.md",
           "docType": "api-profiles",
           "title": "api profiles",
-          "maturity": "active",
-          "requiredBy": [
-            "implemented"
-          ],
-          "completion": "required"
-        },
-        {
-          "path": "api/swaps.md",
-          "docType": "api-swaps",
-          "title": "api swaps",
-          "maturity": "active",
-          "requiredBy": [
-            "implemented"
-          ],
-          "completion": "required"
-        },
-        {
-          "path": "api/telemetry.md",
-          "docType": "api-telemetry",
-          "title": "api telemetry",
           "maturity": "active",
           "requiredBy": [
             "implemented"
@@ -247,16 +225,6 @@
           "path": "cli/secret-commands.md",
           "docType": "cli-secret-commands",
           "title": "cli secret commands",
-          "maturity": "active",
-          "requiredBy": [
-            "implemented"
-          ],
-          "completion": "required"
-        },
-        {
-          "path": "cli/swap-commands.md",
-          "docType": "cli-swap-commands",
-          "title": "cli swap commands",
           "maturity": "active",
           "requiredBy": [
             "implemented"

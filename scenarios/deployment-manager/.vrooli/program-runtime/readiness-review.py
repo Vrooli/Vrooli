@@ -44,6 +44,11 @@ def step_act():
         envelope["evidence"] = [value for value in (meta.get("reviewKey"), meta.get("goalRef")) if value]
         envelope["status"] = "ok"
         return "report"
+    except program.RemoteError as exc:
+        # Only the owner can distinguish a denied reviewer from invalid review state.
+        if exc.http_status in (401, 403):
+            return program.fail("refused", "no_grant", "A verified human reviewer with deployment-manager write access is required.", "act")
+        return program.fail_exception(exc, "act")
     except Exception as exc:
         return program.fail_exception(exc, "act")
 

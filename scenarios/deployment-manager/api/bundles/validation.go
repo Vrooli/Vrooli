@@ -2,10 +2,10 @@ package bundles
 
 import (
 	"bytes"
+	"deployment-manager/internal/releasefiles"
 	"encoding/json"
 	"fmt"
 	"net/url"
-	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -285,7 +285,7 @@ func loadDesktopBundleSchema() (*jsonschema.Schema, error) {
 			return
 		}
 		schemaPath := filepath.Join(scenarioRoot, "docs", "schemas", "bundle-schema.desktop.v0.1.json")
-		schemaBytes, readErr := os.ReadFile(schemaPath)
+		schemaBytes, readErr := releasefiles.Read(repoRoot, schemaPath)
 		if readErr != nil {
 			desktopSchemaErr = fmt.Errorf("failed to read bundle schema: %w", readErr)
 			return

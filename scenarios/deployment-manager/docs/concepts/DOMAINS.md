@@ -1,39 +1,31 @@
-# Domains — Deployment Manager
+# Deployment Manager domains
 
-This document is the canonical ownership map for deployment-manager. Every
-requirement validation reference must land in one of these product domains;
-transport, storage, and shared test infrastructure are not product domains.
+Architecture Cartographer reads the source paths below to connect each validation in the [active requirements](../../requirements/index.json) to its product owner. A handler or CLI test belongs to the operation it exercises. The transport itself supplies no evidence of a successful publication.
 
 ## Domain Inventory
 
 | Domain | Responsibility | Primary Archetype | Owns Data | Surfaces | Requirements | Source Paths |
 |---|---|---|---|---|---|---|
-| analysis | Inspect dependency graphs and calculate target fitness. | reporting | No product data. | API, CLI, UI | OT-P0-001..OT-P0-006, OT-P0-035..OT-P0-037 | `api/dependencies/`, `api/fitness/`, `cli/overview/`, `cli/domains/overview/`, `ui/src/features/dependencies/` |
-| swaps | Recommend and apply dependency substitutions. | mutation | Profile swap configuration. | API, CLI | OT-P0-007..OT-P0-011 | `api/swaps/`, `cli/swaps/`, `cli/domains/swaps/` |
-| profiles | Create and manage target deployment profiles and their configuration. | crud | `profiles`, profile versions. | API, CLI, UI | OT-P0-012..OT-P0-017, OT-P1-016..OT-P1-019 | `api/profiles/`, `api/internal/profiles/`, `cli/profiles/`, `cli/domains/profiles/`, `ui/src/features/profiles/` |
-| secrets | Classify, template, and validate deployment secrets without storing values. | provider | Secret references and templates only. | API, CLI | OT-P0-018..OT-P0-022 | `api/secrets/`, `cli/domains/secrets/`, `cli/signing/` |
-| validation | Validate profile readiness and deployment prerequisites. | validation | Validation references only. | API, CLI | OT-P0-023..OT-P0-027 | `api/profiles/`, `cli/validations/`, `cli/domains/validations/` |
-| deployments | Govern releases, approvals, target verdicts, and explicit deployment refusals. | orchestration | Approvals, releases, evidence references. | API, Connect, CLI, UI | OT-P0-028..OT-P0-034, OT-P1-009..OT-P1-014, OT-P1-024..OT-P1-036, OT-P2-001..OT-P2-029 | `api/deployments/`, `api/internal/deployments/`, `api/internal/evidence/`, `api/internal/releases/`, `api/releases/`, `api/handlers/evidence/`, `cli/deployments/`, `cli/domains/deployments/`, `cli/releases/`, `cli/domains/releases/`, `ui/src/features/releases/`, `ui/src/features/evidence/` |
-| monitoring | Ingest and present post-deployment telemetry and operational status. | reporting | Telemetry references and summaries. | API, UI | OT-P1-001..OT-P1-008 | `api/telemetry/`, `ui/src/features/telemetry/` |
-| orchestration | Coordinate target-specific release workflows and agent handoffs. | orchestration | Release workflow state. | API, CLI | OT-P1-020..OT-P1-023 | `api/migrationtasks/`, `api/deployments/`, `cli/approvals/`, `cli/domains/approvals/` |
+| shops | Show the Street and app portfolio, check destination capabilities, reserve actions and reconcile observed shop state. | orchestration | Profiles, reservations, shop observations and the action ledger. | API, CLI, UI | OT-P0-046, OT-P0-047, OT-P0-055, OT-P2-057 | `api/internal/shops/`, `api/handlers/shops/`, `api/internal/capabilities/`, `api/profiles/`, `api/internal/profiles/`, `api/handlers/profiles/`, `cli/domains/shops.go`, `cli/domains/profiles/`, `ui/src/App.tsx`, `ui/src/App.test.tsx`, `ui/src/Street.a11y.test.tsx`, `ui/src/api/profiles.ts`, `ui/src/api/profiles.test.ts`, `ui/src/nashira/Street.tsx`, `ui/src/nashira/ShopPage.tsx`, `ui/src/nashira/AddApp.tsx`, `ui/src/nashira/Hold.tsx`, `ui/src/nashira/illustration.ts`, `ui/src/nashira/illustration.test.ts`, `ui/src/nashira/shops.ts`, `ui/src/nashira/shops.test.ts`, `bas/cases/street/` |
+| shopper | Walk the customer journey on an isolated device and verify installation and update evidence. Record named device observations separately from machine verdicts. Reserve attempts and prepare tasks for verified failures. Agent Manager owns the task and execution decisions. | validation | Walk steps, repair reservations, device evidence and references to receipts. | API, CLI, UI | OT-P0-048, OT-P0-053, OT-P0-054, OT-P1-056 | `api/internal/shopper/`, `api/internal/repairtask/`, `ui/src/nashira/repairDecision.ts`, `api/handlers/shopper/`, `ui/src/nashira/deviceTargets.ts`, `ui/src/nashira/DeviceCheck.tsx`, `ui/src/nashira/DeviceCheck.test.tsx`, `ui/src/nashira/device-check.css`, `ui/src/nashira/useShopperWalk.ts`, `ui/src/nashira/ShopperWalk.tsx`, `ui/src/nashira/ShopperWalk.test.tsx`, `docs/guides/device-receipts.md` |
+| listing | Keep a versioned listing, preserve seller edits and adapt the public copy and pictures to each destination. | crud | Drafts, translations, picture selections and destination overrides. | API, CLI, UI | OT-P0-049 | `api/internal/listing/`, `api/handlers/listing/`, `ui/src/nashira/Listing.tsx`, `ui/src/nashira/Listing.test.tsx`, `ui/src/nashira/listing-assets/` |
+| office | Gather seller decisions, monitor expiry dates and enforce agent preferences. | service | Seller answers, diary, permission preferences and notification choices. | API, CLI, UI | OT-P0-050 | `api/internal/office/`, `api/handlers/office/`, `cli/domains/office.go`, `ui/src/nashira/Office.tsx`, `ui/src/nashira/Office.test.tsx`, `ui/src/nashira/officeState.ts`, `ui/src/nashira/OpeningDays.tsx`, `ui/src/nashira/OpeningDays.test.tsx` |
+| business | Project sales and test payments separately, track customer questions and prepare review replies. | aggregation | Inbox revisions, notices, reply drafts and links to shopper evidence. | API, CLI, UI | OT-P0-051, OT-P1-056 | `api/internal/business/`, `api/handlers/business/`, `cli/domains/business.go`, `cli/domains/business_test.go`, `ui/src/nashira/BusinessScope.tsx`, `ui/src/nashira/Money.tsx`, `ui/src/nashira/Money.test.tsx`, `ui/src/nashira/People.tsx`, `ui/src/nashira/Message.tsx`, `ui/src/nashira/Wishes.tsx`, `ui/src/nashira/SupportCheck.tsx`, `ui/src/nashira/SupportCheck.test.tsx`, `docs/guides/money-people.md` |
+| readiness | Collect attributable evidence, freeze a review and recheck current approval conditions. | validation | Policy, immutable reviews and producer observations. | API, Connect, CLI, programs | OT-P0-040, OT-P0-041, OT-P0-042, OT-P0-043, OT-P0-044 | `api/readiness/`, `api/internal/readiness/`, `api/handlers/readiness/`, `cli/domains/readiness/`, `ui/src/api/readiness.ts`, `.vrooli/program-runtime/readiness-review.json`, `.vrooli/program-runtime/readiness-review.py`, `.vrooli/program-runtime/setpoint-read.json`, `.vrooli/program-runtime/setpoint-read.py` |
+| evidence | Validate the common evidence contract and retain source and disposition. | validation | Reference-only evidence records. | API, Connect, CLI | OT-P0-038, OT-P0-039 | `api/internal/evidence/`, `api/handlers/evidence/`, `cli/domains/evidence/` |
+| releases | Bind approval to a candidate and destination, coordinate publication and trials, then verify recovery. | orchestration | Release identities, authorization epochs, trial bindings and recovery receipts. | API, Connect, CLI, UI, programs | OT-P0-039, OT-P0-043, OT-P0-045, OT-P0-047, OT-P0-052, OT-P0-053, OT-P0-054 | `api/deployments/`, `api/releases/`, `api/internal/deployments/`, `api/internal/releases/`, `api/internal/releasedecision/`, `api/internal/storepackage/`, `api/handlers/storepackage/`, `cli/deployments/`, `cli/approvals/`, `cli/releases/`, `cli/domains/approvals/`, `cli/domains/deployments/`, `cli/domains/releases/`, `ui/src/features/releases/`, `ui/src/nashira/Versions.tsx`, `ui/src/nashira/Versions.test.tsx`, `ui/src/nashira/StorePackage.tsx`, `ui/src/nashira/StorePackage.test.tsx`, `.vrooli/program-runtime/release-preflight.json`, `.vrooli/program-runtime/release-preflight.py`, `.vrooli/program-runtime/release-observe.json`, `.vrooli/program-runtime/release-observe.py`, `.vrooli/program-runtime/release-recover.json`, `.vrooli/program-runtime/release-recover.py` |
 
-## Shared Concepts
+## Shared concepts
 
-Profiles, commits, target verdicts, evidence references, approvals, and release
-records are shared vocabulary. Domain packages may consume their contracts but
-must not silently assume ownership of another domain's storage.
+The [CLI bindings](../../cli/domains/business.go) expose listing, Office, people and shop operations through the same manifest. Each command has its own argument contract and effect. Listing reads and saves use the service owned by the listing domain.
 
-## Non-Domains
+A profile identifies the app and its intended targets. Shops decide which operations are available. Readiness supplies evidence for a specific review. Releases check the authorization epoch before invoking the destination. The shopper independently verifies the resulting experience. A receipt for a different candidate cannot establish availability.
 
-- `api/server/` and `api/internal/database/` are composition and persistence
-  infrastructure.
-- `cli/internal/` and `ui/src/components/` are shared test/presentation
-  infrastructure.
-- The common evidence proto is a cross-ramp contract, not a deployment-manager
-  product domain.
+## Infrastructure and external owners
 
-## Cross-References
+- `api/internal/authz/` checks identity and capabilities across handlers. `api/internal/releasefiles/` confines file access to each owner root. These shared packages own no product data.
+- `api/server/` wires handlers, authentication and owner clients. `api/internal/database/` supplies persistence infrastructure. Their tests cover integration across domains.
+- Scenario Dependency Analyzer owns analysis and swaps. Secrets Manager owns credential material. Deployment Manager uses references in plans and exports.
+- Landing Page Business Suite owns hosted distribution, checkout and payment events. Device and store adapters own package creation and submission. Business projections and draft replies stay separate from those external effects.
 
-- [`ARCHITECTURE.md`](ARCHITECTURE.md)
-- [`../internal/SEAMS.md`](../internal/SEAMS.md)
-- [`../../requirements/README.md`](../../requirements/README.md)
+See the [architecture](ARCHITECTURE.md), [operation boundaries](../internal/SEAMS.md) and [requirement registry](../../requirements/README.md).

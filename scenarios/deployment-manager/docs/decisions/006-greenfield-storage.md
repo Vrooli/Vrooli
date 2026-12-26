@@ -1,59 +1,33 @@
-# ADR-006: Greenfield Per-Domain Storage
+# ADR-006 — Domain-owned SQLite storage
 
-## Status
-
-Accepted
+Accepted. The August 2026 decision established embedded SQLite and per-domain schemas. The December revision consolidates startup and documents how existing records survive upgrades.
 
 ## Context
 
-deployment-manager has three competing sources of schema truth:
-
-- `api/internal/<domain>/schema.sql` declares six tables
-- `api/migrations/002` through `005` declare four more tables plus column changes, and no code applies them
-- `EnsureSchema` methods on four repositories execute `CREATE TABLE IF NOT EXISTS` at boot
-
-The runtime methods are what actually built the live database, because the lifecycle populate step that would have applied `schema.sql` failed and every schema error is downgraded to a warning. One table, `visual_validations`, is declared only in the unapplied files and has no runtime provider, so it does not exist and the endpoints that query it fail.
-
-The scenario has never been deployed. No user data exists anywhere.
-
-The `storage-steer` skill defines exactly two strategies, and the dividing line is whether real users exist — not whether the dev database has data. deployment-manager is unambiguously on the greenfield side of that line.
-
-The chosen engine is SQLite, not PostgreSQL: it is embedded, CGO-free through
-`modernc.org/sqlite`, portable across local and shadow test environments, and
-removes the scenario's mandatory database resource dependency.
+Early builds had overlapping schema files, unapplied migrations and repository-specific table creation. A startup warning could leave the API serving requests against missing tables. Deployment Manager now stores profiles, releases, signed publication evidence, Office settings and support history on disk. Treat an existing local database as persistent operator state.
 
 ## Decision
 
-Adopt the greenfield per-domain storage architecture.
+Each domain under `api/internal` embeds its own `schema.sql` and exposes `Schema()`. The system provider owns shared definitions in `internal/database/system.sql`. Domain tables belong in their owning packages. SQLite uses the CGO-free `modernc.org/sqlite` driver.
 
-**Each domain owns its schema.** A domain ships `schema.sql` next to the code that interprets it, embedded through `//go:embed` and exposed as `func Schema() string`. Adding a column is one file edit. Deleting a domain is deleting its folder.
+[The registry](../../api/internal/modules/registry.go) defines the complete set of providers. Both the API and the isolated browser server call `modules.Initialize` on a physical database before serving requests. A failed step stops startup.
 
-**One application path.** The API binary calls `database.EnsureSchemas(ctx, db, modules.AllSchemas()...)` at boot from a modules registry. No repository executes DDL of its own.
+1. Apply domain schemas and reconcile additive columns through API Core.
+2. Inspect release indexes in one SQL statement. This works when SQLite has just one connection. A legacy unique constraint on profile, commit and channel prevents distinct builds of the same commit. In that case rebuild the table inside a transaction, reapply the canonical release schema and restore rows by column name. Unknown source columns abort the rebuild. Restore the connection’s original foreign key policy.
+3. Apply release indexes that depend on reconciled columns. The idempotency index must be present after the first successful boot.
 
-**No migrations folder.** `api/migrations/` is removed. `api/internal/<domain>/schema.sql` is removed. The per-domain `schema.sql` files describe the desired clean state at all times.
+A domain change must preserve existing records, including data from earlier local builds. Changes that require a transformation need an explicit upgrade in the owning domain, a populated prior-state test, a rollback check and a repeat-boot check. Never delete the database as a migration step.
 
-**Cross-cutting definitions go to a system home.** `internal/database/system.sql` holds extensions, custom types, and cross-domain views, and stays empty by default. A `CREATE TABLE` there is a signal that a domain is missing.
+## Rehearse an upgrade
 
-`maturity: "greenfield"` is declared in `.vrooli/service.json` so `storage-manager` derives the correct stage rather than defaulting to it.
+Run from the scenario directory. The optional installed-copy check reads a SQLite source in read-only mode, creates two disposable snapshots and upgrades only the working copy. Use private temporary storage with room for both copies. No background service, external delivery or release resumption runs in this test.
 
-## Consequences
+```sh
+cd api
+NASHIRA_UPGRADE_SOURCE="$PWD/../data/deployment-manager.db" \
+  go test -count=1 -v ./internal/modules ./internal/releases
+```
 
-- Schema errors become fatal at boot instead of warnings, so a missing table cannot reach a request handler
-- `visual_validations` either gains a domain and a provider or is removed with the capability it serves
-- Repositories hold the RoutedDB-compatible persistence seam rather than a captured production pool, which is what the test-isolation seam requires
-- Any change to an existing table's columns needs a one-shot script under `/tmp/deployment-manager/`, run once and discarded, because `EnsureSchemas` only creates missing tables and indexes
-- When real users exist, the scenario crosses to brownfield and the per-domain `schema.sql` becomes `migrations/001_initial.sql`. That transition is one-way and is not this decision
+[The rehearsal](../../api/internal/modules/upgrade_test.go) runs initialization twice, checks database integrity, foreign keys and the release identity index, then compares the values and multiplicities of all original application rows projected onto their original columns. It reports table and row counts without printing contents. With no source configured, the suite still exercises a populated historical inbox and release ledger.
 
-## References
-
-- `prompt-manager skill read storage-steer`
-- `storage-manager validate scenario deployment-manager`
-- [ADR-005](005-governance-plane-boundary.md)
-
-## Executed amendment — 2026-08-04
-
-The selected engine is SQLite through `modernc.org/sqlite`, not PostgreSQL.
-The implementation now registers embedded per-domain schemas once at boot and
-fails startup on schema errors. Repositories retain the RoutedDB-compatible
-seam so isolated tests can substitute an in-memory database. This amendment
-records the implementation choice made during the greenfield re-platform.
+[Release migration tests](../../api/internal/releases/schema_test.go) cover preserved platform records, same-commit rebuilds, partial and expression indexes, restoration failures and foreign key enforcement. A copy rehearsal leaves the running database untouched. Verify the installed scenario separately through its normal lifecycle.

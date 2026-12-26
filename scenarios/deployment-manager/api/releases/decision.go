@@ -87,16 +87,7 @@ func (h *Handler) maybeRaiseReleaseDecision(ctx context.Context, profileID strin
 	}
 	correlationID := releaseDecisionCorrelationID(profileID, body.GitCommitHash, body.ArtifactDigest, platforms)
 
-	gateReady, gateReason, perTarget := false, "", []map[string]string(nil)
-	if h.gateLookup != nil {
-		ready, reason, targets, err := h.gateLookup(ctx, profileID, body.GitCommitHash)
-		if err == nil {
-			gateReady, gateReason, perTarget = ready, reason, targets
-		} else {
-			gateReason = fmt.Sprintf("gate status unavailable: %v", err)
-		}
-	}
-
+	gateReady, gateReason, perTarget := h.releaseGateFacts(ctx, profileID, body.GitCommitHash)
 	facts := buildReleaseDecisionFacts(releaseDecisionInputs{
 		Scenario:        scenario,
 		ProfileID:       profileID,
@@ -303,4 +294,18 @@ func pendingResponse(correlationID, reviewKey string) map[string]interface{} {
 		"readiness_review_key":    reviewKey,
 		"message":                 "release approval requested from an operator",
 	}
+}
+
+func (h *Handler) releaseGateFacts(ctx context.Context, profileID, commit string) (bool, string, []map[string]string) {
+	gateReady, gateReason, perTarget := false, "", []map[string]string(nil)
+	if h.gateLookup != nil {
+		ready, reason, targets, err := h.gateLookup(ctx, profileID, commit)
+		if err == nil {
+			gateReady, gateReason, perTarget = ready, reason, targets
+		} else {
+			gateReason = fmt.Sprintf("gate status unavailable: %v", err)
+		}
+	}
+
+	return gateReady, gateReason, perTarget
 }

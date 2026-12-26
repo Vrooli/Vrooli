@@ -99,7 +99,6 @@ func (f *orchestratorProfileRepo) GetVersions(context.Context, string) ([]profil
 func (f *orchestratorProfileRepo) GetScenarioAndTier(context.Context, string) (string, int, error) {
 	return "", 0, nil
 }
-func (f *orchestratorProfileRepo) AddSwap(context.Context, string, profiles.Swap) error { return nil }
 func (f *orchestratorProfileRepo) GetSwaps(context.Context, string) ([]profiles.Swap, error) {
 	return f.swaps, nil
 }

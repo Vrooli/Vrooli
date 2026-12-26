@@ -9,7 +9,7 @@ desktop bundle. It is an architecture reference, not a user walkthrough.
 flowchart LR
     A[Scenario author] --> B[deployment-manager]
     B --> C[scenario-dependency-analyzer]
-    B --> D[secrets-manager / credential authority]
+    B --> D[Local deployment declarations]
     C --> B
     D --> B
     B --> E[Immutable target plan]
@@ -24,17 +24,13 @@ flowchart LR
 
 ### deployment-manager
 
-Owns target profiles, dependency fitness, swap decisions, deployment plans,
-approval gates, release records, and promotion state. It does not own Electron
-processes or target-specific installer behavior.
+Owns target profiles, deployment plans, approval gates, release records and promotion state. The desktop packager owns Electron processes and installer behavior.
 
 ### scenario-dependency-analyzer
 
-Resolves the scenario/resource graph and supplies requirements, platform fitness,
-host requirements, and compatible alternatives. A fitness score is an input to
-the decision; it is not release evidence.
+Resolves the scenario graph and supplies the bundle skeleton used for export. Inspect native behavior on the target itself.
 
-### secrets-manager and the credential authority
+### [Deployment plans](../api/deployment-secrets.md) and the credential authority
 
 Classify declared credentials for the target and provide the safe strategy:
 exclude infrastructure material, generate per-install material, prompt users,

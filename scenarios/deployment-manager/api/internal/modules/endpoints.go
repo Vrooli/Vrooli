@@ -4,17 +4,13 @@ import (
 	"deployment-manager/internal/module"
 
 	approvalconnect "github.com/vrooli/vrooli/packages/proto/gen/go/deployment-manager/v1/approvals/approvalsv1connect"
-	dependenciesconnect "github.com/vrooli/vrooli/packages/proto/gen/go/deployment-manager/v1/dependencies/dependenciesv1connect"
 	deploymentsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/deployment-manager/v1/deployments/deploymentsv1connect"
 	evidenceconnect "github.com/vrooli/vrooli/packages/proto/gen/go/deployment-manager/v1/evidence/evidencev1connect"
-	fitnessconnect "github.com/vrooli/vrooli/packages/proto/gen/go/deployment-manager/v1/fitness/fitnessv1connect"
 	lpbsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/deployment-manager/v1/lpbs/lpbsv1connect"
 	migrationconnect "github.com/vrooli/vrooli/packages/proto/gen/go/deployment-manager/v1/migration/migrationv1connect"
 	profilesconnect "github.com/vrooli/vrooli/packages/proto/gen/go/deployment-manager/v1/profiles/profilesv1connect"
 	readinessconnect "github.com/vrooli/vrooli/packages/proto/gen/go/deployment-manager/v1/readiness/readinessv1connect"
 	releasesconnect "github.com/vrooli/vrooli/packages/proto/gen/go/deployment-manager/v1/releases/releasesv1connect"
-	swapsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/deployment-manager/v1/swaps/swapsv1connect"
-	telemetryconnect "github.com/vrooli/vrooli/packages/proto/gen/go/deployment-manager/v1/telemetry/telemetryv1connect"
 )
 
 // AllEndpoints is the generated-contract registry. Connect procedures are
@@ -45,18 +41,7 @@ func AllEndpoints() []module.EndpointDescriptor {
 		connectEndpoint("report_target_verdict", evidenceconnect.EvidenceServiceReportTargetVerdictProcedure, "Report target evidence", "evidence"),
 		connectEndpoint("list_target_verdicts", evidenceconnect.EvidenceServiceListTargetVerdictsProcedure, "List target evidence", "evidence"),
 		connectEndpoint("get_evidence_review", evidenceconnect.EvidenceServiceGetEvidenceReviewProcedure, "Review release evidence", "evidence"),
-		connectEndpoint("analyze_dependencies", dependenciesconnect.DependenciesServiceAnalyzeProcedure, "Analyze scenario dependencies", "dependencies"),
-		connectEndpoint("score_fitness", fitnessconnect.FitnessServiceScoreProcedure, "Score deployment fitness", "fitness"),
-		connectEndpoint("deploy", deploymentsconnect.DeploymentsServiceDeployProcedure, "Deploy a profile", "deployments"),
 		connectEndpoint("deploy_desktop", deploymentsconnect.DeploymentsServiceDeployDesktopProcedure, "Deploy a desktop profile", "deployments"),
-		connectEndpoint("deployment_status", deploymentsconnect.DeploymentsServiceStatusProcedure, "Get deployment status", "deployments"),
-		connectEndpoint("list_swaps", swapsconnect.SwapsServiceListProcedure, "List dependency swaps", "swaps"),
-		connectEndpoint("analyze_swap", swapsconnect.SwapsServiceAnalyzeProcedure, "Analyze a dependency swap", "swaps"),
-		connectEndpoint("cascade_swap", swapsconnect.SwapsServiceCascadeProcedure, "Analyze swap cascade", "swaps"),
-		connectEndpoint("apply_swap", swapsconnect.SwapsServiceApplyProcedure, "Apply a dependency swap", "swaps"),
-		connectEndpoint("apply_swap_to_profile", swapsconnect.SwapsServiceApplyToProfileProcedure, "Apply a swap to a profile", "swaps"),
-		connectEndpoint("list_telemetry", telemetryconnect.TelemetryServiceListProcedure, "List telemetry", "telemetry"),
-		connectEndpoint("upload_telemetry", telemetryconnect.TelemetryServiceUploadProcedure, "Upload telemetry", "telemetry"),
 		connectEndpoint("report_migration", migrationconnect.MigrationServiceReportProcedure, "Report a migration task", "migration"),
 		connectEndpoint("migration_status", migrationconnect.MigrationServiceStatusProcedure, "Get migration task status", "migration"),
 		connectEndpoint("list_approvals", approvalconnect.ApprovalsServiceListProcedure, "List approvals", "approvals"),
@@ -80,6 +65,15 @@ func AllEndpoints() []module.EndpointDescriptor {
 		connectEndpoint("create_candidate_intent", releasesconnect.ReleasesServiceCreateCandidateIntentProcedure, "Create an immutable pre-build desktop candidate intent", "releases"),
 		connectEndpoint("get_candidate_intent", releasesconnect.ReleasesServiceGetCandidateIntentProcedure, "Get an immutable pre-build desktop candidate intent", "releases"),
 		connectEndpoint("get_candidate_preparation_context", releasesconnect.ReleasesServiceGetCandidatePreparationContextProcedure, "Get current DM-owned candidate preparation identity", "releases"),
+		connectEndpoint("start_candidate_qualification", releasesconnect.ReleasesServiceStartCandidateQualificationProcedure, "Start qualification for a registered candidate", "releases"),
+		connectEndpoint("get_candidate_qualification", releasesconnect.ReleasesServiceGetCandidateQualificationProcedure, "Read candidate qualification evidence", "releases"),
+		connectEndpoint("wait_candidate_qualification", releasesconnect.ReleasesServiceWaitCandidateQualificationProcedure, "Wait for candidate qualification", "releases"),
+		connectEndpoint("list_operations_by_profile", releasesconnect.ReleasesServiceListOperationsByProfileProcedure, "List release operations for a deployment profile", "releases"),
+		connectEndpoint("reconcile_cloud_recovery_operation", releasesconnect.ReleasesServiceReconcileCloudRecoveryOperationProcedure, "Reconcile cloud recovery with the compute owner", "releases"),
+		connectEndpoint("request_cloud_lease_renewal", releasesconnect.ReleasesServiceRequestCloudLeaseRenewalProcedure, "Request renewal for a cloud lease", "releases"),
+		connectEndpoint("request_cloud_teardown", releasesconnect.ReleasesServiceRequestCloudTeardownProcedure, "Request teardown of a cloud instance", "releases"),
+		connectEndpoint("resume_cloud_operation", releasesconnect.ReleasesServiceResumeCloudOperationProcedure, "Resume a cloud release operation", "releases"),
+		connectEndpoint("resume_cloud_verification", releasesconnect.ReleasesServiceResumeCloudVerificationProcedure, "Resume read-only cloud verification", "releases"),
 		connectEndpoint("register_destination_revision", releasesconnect.ReleasesServiceRegisterDestinationRevisionProcedure, "Register a destination revision", "releases"),
 		connectEndpoint("record_client_update_receipt", releasesconnect.ReleasesServiceRecordClientUpdateReceiptProcedure, "Record an owner client update receipt", "releases"),
 		connectEndpoint("report_readiness_evidence", readinessconnect.ReadinessServiceReportEvidenceProcedure, "Report producer readiness evidence", "readiness"),

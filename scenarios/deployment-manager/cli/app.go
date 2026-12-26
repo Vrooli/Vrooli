@@ -1,6 +1,8 @@
 package main
 
 import (
+	"slices"
+	"strings"
 	"time"
 
 	"deployment-manager/cli/cmdutil"
@@ -37,7 +39,9 @@ func NewApp() (*App, error) {
 		DefaultHTTPTimeout: 10 * time.Minute,
 		AllowAnonymous:     true,
 		ConfigureTokenKeys: []string{"token", "api_token"},
-		CommandGroups:      domains.CommandGroups,
+		CommandGroups: func(core *cliapp.ScenarioApp) []cliapp.CommandGroup {
+			return domains.CommandGroups(core, manifestBytes)
+		},
 		SubcommandGroups: func(core *cliapp.ScenarioApp) []cliapp.SubcommandGroup {
 			return domains.SubcommandGroups(core, manifestBytes)
 		},
@@ -50,7 +54,34 @@ func NewApp() (*App, error) {
 
 func (a *App) Run(args []string) error {
 	remaining := applyGlobalFormat(args)
-	return a.core.CLI.Run(remaining)
+	return a.core.CLI.Run(manifestFormat(remaining))
+}
+
+// Schema-backed commands read --json from RunContext. Older commands read
+// cmdutil directly, so leave their arguments intact.
+func manifestFormat(args []string) []string {
+	command, err := cliapp.ParseGlobalFlags(args, &cliapp.GlobalOptions{}, nil)
+	if err != nil || len(command) < 2 || command[0] != "releases" || command[1] == "--help" {
+		return args
+	}
+	offset := len(args) - len(command) + 2
+	format := cmdutil.GlobalFormat()
+	out := slices.Clone(args[:offset])
+	for i := offset; i < len(args); i++ {
+		switch {
+		case args[i] == "--format" && i+1 < len(args):
+			i++
+			format = args[i]
+		case strings.HasPrefix(args[i], "--format="):
+			format = strings.TrimPrefix(args[i], "--format=")
+		default:
+			out = append(out, args[i])
+		}
+	}
+	if strings.EqualFold(format, "json") && !slices.Contains(out, "--json") {
+		out = append(out, "--json")
+	}
+	return out
 }
 
 // applyGlobalFormat consumes leading global format flags (--json, --format <fmt>)

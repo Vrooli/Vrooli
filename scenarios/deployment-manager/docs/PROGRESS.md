@@ -1,5 +1,11 @@
 # Deployment-manager progress
 
+## 2026-12-26 — Nashira and the first shopper walk
+
+The six-tab workspace replaced the legacy deployment screens. Cloud operations remain available from release history. A new browser replay found two integration defects that mocks missed. The browser had duplicated the API prefix and a profile without releases returned a null collection. The corrected routes and empty collection now work across the entire walk. See the [recordings and replay instructions](../../../.vrooli/work/deployment-manager-redesign/audit/street/README.md) and [offline guest limits](../../../.vrooli/work/deployment-manager-redesign/SHOPPER.md).
+
+For current acceptance gaps, see the [roadmap](ROADMAP.md). Older entries describe earlier implementations.
+
 ## 2026-09-04 — Outcome-linked learning
 
 Implemented recommendations 1–3. The usage skill captures advice decisions and

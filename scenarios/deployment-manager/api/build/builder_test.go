@@ -3,13 +3,10 @@ package build
 import (
 	"bytes"
 	"context"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"deployment-manager/bundles"
 
 	repocontract "github.com/vrooli/repo-contract-go"
 	"github.com/vrooli/repo-contract-go/repocontracttest"
@@ -112,58 +109,10 @@ func TestBuilderRejectsUnsupportedAndInvalidConfigs(t *testing.T) {
 	}
 }
 
-func TestAutoBuildStoreAndHelpers(t *testing.T) {
-	store := NewAutoBuildStore()
-	status := &AutoBuildStatus{BuildID: "b1", Targets: []AutoBuildTargetStatus{{ID: "t", Platforms: []AutoBuildPlatformStatus{{Name: "linux-x64"}}}}, BuildLog: []string{"start"}}
-	store.Save(status)
-	store.Update("b1", func(s *AutoBuildStatus) { s.Status = "done"; s.BuildLog = append(s.BuildLog, "done") })
-	copyStatus, ok := store.Get("b1")
-	if !ok || copyStatus.Status != "done" || &copyStatus.Targets[0] == &status.Targets[0] {
-		t.Fatalf("unexpected store copy: %+v", copyStatus)
-	}
-	if store.Update("missing", func(*AutoBuildStatus) {}) {
-		t.Fatal("missing update should report false")
-	}
-	req := httptest.NewRequest("GET", "/", nil)
-	req.Host = "example.test"
-	req.Header.Set("X-Forwarded-Proto", "https")
-	if got := buildAutoStatusURL(req, "b1"); got != "https://example.test/api/v1/build/auto/b1" {
-		t.Fatalf("unexpected status URL %q", got)
-	}
-	if buildAutoStatusURL(nil, "b1") != "" || buildAutoCheckCommand("") != "" {
-		t.Fatal("empty helper inputs should remain empty")
-	}
-	if !strings.Contains(buildAutoCheckCommand("/status"), "/status") || generateAutoBuildID() == "" {
-		t.Fatal("expected check command and build id")
-	}
-}
+func newBuildContractFixtureRepo(t *testing.T) string {
+	t.Helper()
 
-func TestAutoTargetDiscoveryAndHandlerFiltering(t *testing.T) {
 	root := t.TempDir()
-	for _, dir := range []string{"api", "cli", "other"} {
-		path := filepath.Join(root, dir)
-		if err := os.MkdirAll(path, 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if dir != "other" {
-			if err := os.WriteFile(filepath.Join(path, "go.mod"), []byte("module example.com/"+dir+"\n"), 0o644); err != nil {
-				t.Fatal(err)
-			}
-		}
-	}
-	targets := detectGoTargets(root, "demo", []string{"api"})
-	if len(targets) != 1 || targets[0].ID != "demo-api" || targets[0].Config.OutputPattern == "" {
-		t.Fatalf("unexpected targets: %+v", targets)
-	}
-	if binaryBaseName("demo", "cli") != "demo" || binaryBaseName("demo", "worker") != "demo-worker" || serviceIDForTarget("demo", "api") != "demo-api" {
-		t.Fatal("unexpected target naming")
-	}
-	if !isGoModule(filepath.Join(root, "api")) || isGoModule(filepath.Join(root, "other")) {
-		t.Fatal("unexpected module detection")
-	}
-	h := &Handler{}
-	services := []bundles.ServiceEntry{{ID: "a", Build: &BuildConfig{}}, {ID: "b"}, {ID: "c", Build: &BuildConfig{}}}
-	if got := h.filterBuildableServices(services, []string{"c"}); len(got) != 1 || got[0].ID != "c" {
-		t.Fatalf("unexpected service filtering: %+v", got)
-	}
+	repocontracttest.WriteRepoContract(t, root, "scenarios")
+	return root
 }

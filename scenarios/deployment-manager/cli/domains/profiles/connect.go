@@ -2,6 +2,7 @@ package profiles
 
 import (
 	"context"
+	"deployment-manager/cli/internal/documents"
 	"errors"
 	"flag"
 	"fmt"
@@ -98,7 +99,7 @@ func (c *connectCommands) export(args []string) error {
 		return fmt.Errorf("encode profile export: %w", err)
 	}
 	if *outputPath != "" {
-		if err := os.WriteFile(*outputPath, append(data, '\n'), 0o644); err != nil {
+		if err := documents.Write(*outputPath, append(data, '\n')); err != nil {
 			return fmt.Errorf("write profile export: %w", err)
 		}
 		return cliapp.RenderMutationReport(os.Stdout, cliapp.MutationReport{Result: []string{fmt.Sprintf("Profile exported to %s", *outputPath)}})

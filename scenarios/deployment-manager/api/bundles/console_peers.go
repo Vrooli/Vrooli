@@ -1,7 +1,7 @@
 package bundles
 
 import (
-	"log"
+	"log/slog"
 	"slices"
 	"strings"
 
@@ -10,6 +10,12 @@ import (
 )
 
 const browserOwner = "device-control"
+
+// hostToolsDir is where a device-control desktop bundle stages the host binaries
+// (adb, ffmpeg, ffprobe) it resolves through DEVICE_CONTROL_TOOL_DIR, so an
+// Android target works without an SDK install. The API process runs from the
+// bundle root, so the relative path resolves beside resources/managed-browser.
+const hostToolsDir = "resources/host-tools"
 
 // Web Console can start with no browser when the optional, verified offline
 // payload is unavailable. Never fall back to discovery for this authority.
@@ -105,6 +111,12 @@ func prepareDeviceControl(m *Manifest, servicePrefix, resourcePrefix string) {
 		if dir := resourcePrefix + assets.PackageDir; !slices.Contains(svc.AssetDirs, dir) {
 			svc.AssetDirs = append(svc.AssetDirs, dir)
 		}
+		// Stage the host tools beside the browser payload and point the resolver
+		// at them, so a bundled build reaches Android without an SDK install.
+		if dir := resourcePrefix + hostToolsDir; !slices.Contains(svc.AssetDirs, dir) {
+			svc.AssetDirs = append(svc.AssetDirs, dir)
+		}
+		svc.Env["DEVICE_CONTROL_TOOL_DIR"] = resourcePrefix + hostToolsDir
 	}
 }
 
@@ -114,7 +126,7 @@ func browserPayloadReady(root string) bool {
 	}
 	svc := manifest.Service{ID: "api", Env: map[string]string{"PLAYWRIGHT_DRIVER_DIR": assets.DriverDir, "PLAYWRIGHT_BROWSERS_PATH": assets.BrowserDir}}
 	if err := assets.ValidateBrowserPayload(root, svc, nil); err != nil {
-		log.Printf("Web Console browser unavailable: %v", err)
+		slog.Warn("Web Console browser unavailable", "error", err)
 		return false
 	}
 	return true

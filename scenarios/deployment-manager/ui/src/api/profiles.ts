@@ -120,11 +120,19 @@ function toViewModel(profile: Profile): DeploymentProfile {
 }
 
 export async function listProfiles(): Promise<DeploymentProfile[]> {
-  const response = await client.listProfiles({
-    ...fromJson(ListProfilesRequestSchema, {}),
-    pageSize: 100,
-  });
-  return response.profiles.map(toViewModel);
+  const profiles: DeploymentProfile[] = [];
+  const seen = new Set<string>();
+  let pageToken = "";
+  do {
+    if (seen.has(pageToken)) throw new Error("The profile list returned the same page twice.");
+    seen.add(pageToken);
+    const response = await client.listProfiles(
+      create(ListProfilesRequestSchema, { pageSize: 100, pageToken }),
+    );
+    profiles.push(...response.profiles.map(toViewModel));
+    pageToken = response.nextPageToken;
+  } while (pageToken);
+  return profiles;
 }
 
 export async function createProfile(input: CreateProfileInput): Promise<{ id: string; version: number }> {
@@ -172,4 +180,15 @@ export async function updateProfile(
     throw new Error(`Profile ${id} was not found`);
   }
   return toViewModel(response.profile);
+}
+
+// Send only the plan and the revision displayed when editing began.
+export async function saveOpeningPlan(profileId: string, expectedVersion: number, shopIds: string[]) {
+  const { profile } = await client.updateProfile({
+    profileId, expectedVersion, openingPlan: { shopIds },
+  });
+  const saved = profile && toViewModel(profile).settings?.opening_shops;
+  if (!Array.isArray(saved) || saved.length !== shopIds.length || !shopIds.every((id, i) => saved[i] === id)) {
+    throw new Error("The server did not confirm this plan. Reload and check the selected shops.");
+  }
 }

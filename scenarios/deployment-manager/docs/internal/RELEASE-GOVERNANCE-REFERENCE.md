@@ -29,13 +29,52 @@ a durable effect receipt. Owner-specific rollback and forward repair require
 their exact capability and compatibility fields; an owner without that
 operation returns an explicit refusal.
 
-For a cloud release, inspect the release dossier first:
+### Reading a readiness program outcome
+
+Program Runtime checks required inputs before execution. Missing review
+identity or a missing preflight or recovery key returns `invalid_argument`
+at admission. There is no program envelope in that case.
+
+Preparing a review requires a verified human with Deployment Manager write
+access. The owner returns `permission_denied` for a missing reviewer grant.
+The readiness program maps HTTP 401 and 403 to `refused` with class
+`no_grant` and makes no retry. A precondition failure remains a failure.
+An `ok` envelope means the review was prepared. Check the review decision
+and total unresolved count before proceeding. The envelope lists at most
+twenty findings.
+
+Preflight checks the exact review key and compares the policy version in
+the approval with the current projection. A different review, a missing
+version or an outdated policy leaves `ready` false. This read cannot grant
+publication authority.
+
+### Preview and recovery
+
+For a cloud release, inspect the release dossier first.
 
 ```bash
-deployment-manager --json releases dossier "<release-id>"
-deployment-manager releases recover "<release-id>" --review-key "<review-key>" --candidate-id "<candidate-id>" --destination-revision-id "<destination-revision-id>" --dry-run
-deployment-manager releases recover "<release-id>" --review-key "<review-key>" --candidate-id "<candidate-id>" --destination-revision-id "<destination-revision-id>" --action halt --confirmation "halt <release-id>"
+deployment-manager releases dossier "$RELEASE_ID" --json
+deployment-manager releases recover "$RELEASE_ID" --review-key "$REVIEW_KEY" --candidate-id "$CANDIDATE_ID" --destination-revision-id "$DESTINATION_REVISION_ID" --dry-run
 ```
+
+Review the owner response and obtain the human halt decision before running this separate command.
+
+```bash
+deployment-manager releases recover "$RELEASE_ID" --review-key "$REVIEW_KEY" --candidate-id "$CANDIDATE_ID" --destination-revision-id "$DESTINATION_REVISION_ID" --action halt --confirmation "halt $RELEASE_ID"
+```
+
+For cloud rollback or forward repair, keep the same idempotency key,
+review, release, candidate, destination and repair inputs between calls.
+Use the owner’s `receipt.previewRef` from the dry run as `--preview-ref`
+for the CLI or `dry_run_reference` for the governed program. The program
+obtains another preview immediately before execution. A changed reference
+requires a new review. Cloud rollback resolves the published predecessor.
+A cloud forward repair takes `repair_bundle_sha256`.
+
+Website recovery checks the published revision and installed file identities
+during preview and execution. Website rollback needs the approved predecessor
+revision. Forward repair needs the replacement artifact IDs. A website
+preview can omit an external receipt because it has made no change.
 
 The dossier is the reviewer-facing read model. It joins the durable release
 standing, receipt-backed health, candidate identity, destination revision, and
@@ -173,7 +212,7 @@ For desktop implementation, read the [scenario-to-desktop documentation](../../.
 
 | Concern | deployment-manager | Target ramp |
 | --- | --- | --- |
-| Dependency graph and fitness | Owns | Consumes |
+| Dependency graph | Reads from Scenario Dependency Analyzer | Consumes |
 | Target profile and swaps | Owns | Consumes |
 | Approval and release gate | Owns | Requests |
 | Build and packaging | Does not own | Owns |
@@ -202,7 +241,7 @@ Use descriptive names in prose. Numeric aliases remain for CLI compatibility.
 
 1. Confirm the scenario runs through the Tier 1 lifecycle.
 2. Create a target profile.
-3. Analyze dependencies and target fitness.
+3. Inspect dependencies and target evidence.
 4. Apply only documented, compatible swaps.
 5. Validate secret strategies, licenses, host requirements, and artifact
    availability.
@@ -217,10 +256,9 @@ those steps into a second deployment-manager workflow.
 ## Desktop entry point
 
 ```bash
-deployment-manager profile create my-profile my-scenario --tier 2
-deployment-manager analyze my-scenario
-deployment-manager fitness my-scenario --tier 2
-deployment-manager deploy-desktop --profile my-profile --platforms linux --timeout 20m
+deployment-manager profiles create my-profile my-scenario --tier 2 --json
+# Set PROFILE_ID to the returned identifier.
+deployment-manager deploy-desktop --commit "$(git rev-parse HEAD)" --dry-run --profile "$PROFILE_ID" --platforms linux --timeout 20m
 ```
 
 The desktop command can produce an artifact without producing a promotable
@@ -234,8 +272,8 @@ running. Reattach to that operation with its bounded standing instead of
 restarting the release:
 
 ```bash
-deployment-manager releases operation <operation-id>
-deployment-manager releases operation <operation-id> --format json
+deployment-manager releases operation "$OPERATION_ID"
+deployment-manager releases operation "$OPERATION_ID" --json
 ```
 
 The same operation standing is available through the typed Releases API and
@@ -301,8 +339,8 @@ or merely planned.
 Start with the release dossier and health projection:
 
 ```bash
-deployment-manager releases get <release-id> --format json
-deployment-manager releases health <release-id> --format json
+deployment-manager releases get "$RELEASE_ID" --json
+deployment-manager releases health "$RELEASE_ID" --json
 ```
 
 If health reports `ambiguous_effect`, `failed_verification`, or
@@ -311,22 +349,10 @@ object, service, or client state before retrying. A `halted` standing stops
 future offers and records the owner receipt; it does not remove an update that
 is already installed.
 
-For an LPBS destination, use the exact review, candidate, destination revision,
-and release identities. Preview first, then execute only with an explicit
-confirmation:
+For an LPBS destination, follow the [commercial recovery preview](../workflows/commercial-release.md#recovery). Confirm the reviewed app, file, destination and release ID. A human operator can then request a halt using the exact confirmation text for that release.
 
 ```bash
-deployment-manager releases recover <release-id> \
-  --review-key <review-key> \
-  --candidate-id <candidate-id> \
-  --destination-revision-id <destination-revision-id> \
-  --action halt --dry-run --format json
-
-deployment-manager releases recover <release-id> \
-  --review-key <review-key> \
-  --candidate-id <candidate-id> \
-  --destination-revision-id <destination-revision-id> \
-  --action halt --confirmation "halt <release-id>" --format json
+deployment-manager releases recover "$RELEASE_ID" --review-key "$REVIEW_KEY" --candidate-id "$CANDIDATE_ID" --destination-revision-id "$DESTINATION_REVISION_ID" --action halt --confirmation "halt $RELEASE_ID" --json
 ```
 
 The current owner implementations support halt for LPBS channels and cloud
@@ -342,8 +368,8 @@ returned evidence. Reconciliation preserves an ambiguous or failed durable
 standing when the observation cannot prove a complete publication receipt:
 
 ```bash
-deployment-manager releases reconcile <release-id> --format json
-deployment-manager releases reconcile <release-id> --deep --format json
+deployment-manager releases reconcile "$RELEASE_ID" --json
+deployment-manager releases reconcile "$RELEASE_ID" --deep --json
 ```
 
 Health observations emit signed `deployment-manager.release.alert.v1` facts to

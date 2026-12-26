@@ -33,7 +33,7 @@ func newCloudComputeLifecycle() *cloudComputeLifecycle {
 		resolve: func(ctx context.Context) (string, error) {
 			return discovery.ResolveScenarioURLDefault(ctx, "compute-manager")
 		},
-		client: &http.Client{}, now: time.Now,
+		now: time.Now,
 	}
 	a.tokens = servicetoken.New(servicetoken.Config{
 		Name:   "deployment-manager Compute Manager lifecycle",
@@ -83,6 +83,15 @@ func (a *cloudComputeLifecycle) ReleaseCloudCompute(ctx context.Context, request
 	if err != nil {
 		return nil, err
 	}
+
+	response, err := destroyReceipt(ctx, service, request)
+	if err != nil {
+		return nil, err
+	}
+	return releaseResult(request, response)
+}
+
+func destroyReceipt(ctx context.Context, service instanceconnect.InstanceServiceClient, request releases.CloudReleaseRequest) (*instancev1.GetDestroyReceiptResponse, error) {
 	var response *instancev1.GetDestroyReceiptResponse
 	prior, readErr := service.GetDestroyReceipt(ctx, connect.NewRequest(&instancev1.GetDestroyReceiptRequest{IdempotencyKey: request.IdempotencyKey}))
 	if readErr == nil && prior != nil {
@@ -103,6 +112,11 @@ func (a *cloudComputeLifecycle) ReleaseCloudCompute(ctx context.Context, request
 	} else {
 		return nil, fmt.Errorf("exact CM release receipt lookup failed: %w", readErr)
 	}
+
+	return response, nil
+}
+
+func releaseResult(request releases.CloudReleaseRequest, response *instancev1.GetDestroyReceiptResponse) (*releases.CloudReleaseResult, error) {
 	if response == nil || response.GetReceipt() == nil {
 		return nil, fmt.Errorf("CM release readback returned no receipt")
 	}
@@ -125,16 +139,8 @@ func (a *cloudComputeLifecycle) RenewCloudLease(ctx context.Context, request rel
 	if err != nil {
 		return nil, err
 	}
-	read := func() (*instancev1.RenewalReceipt, error) {
-		response, err := service.GetRenewalReceipt(ctx, connect.NewRequest(&instancev1.GetRenewalReceiptRequest{IdempotencyKey: request.IdempotencyKey}))
-		if err != nil {
-			return nil, err
-		}
-		if response == nil || response.Msg.GetReceipt() == nil {
-			return nil, fmt.Errorf("CM renewal readback returned no receipt")
-		}
-		return response.Msg.GetReceipt(), nil
-	}
+
+	read := func() (*instancev1.RenewalReceipt, error) { return renewalReceipt(ctx, service, request) }
 	receipt, readErr := read()
 	if connect.CodeOf(readErr) == connect.CodeNotFound {
 		_, requestErr := service.RequestRenewal(ctx, connect.NewRequest(&instancev1.RequestRenewalRequest{IdempotencyKey: request.IdempotencyKey, InstanceId: request.InstanceID, RequestedUntil: timestamppb.New(request.RequestedUntil.UTC())}))
@@ -152,4 +158,15 @@ func (a *cloudComputeLifecycle) RenewCloudLease(ctx context.Context, request rel
 		return nil, fmt.Errorf("encode exact CM renewal receipt: %w", err)
 	}
 	return &releases.CloudLeaseRenewalResult{Receipt: encoded}, nil
+}
+
+func renewalReceipt(ctx context.Context, service instanceconnect.InstanceServiceClient, request releases.CloudLeaseRenewalRequest) (*instancev1.RenewalReceipt, error) {
+	response, err := service.GetRenewalReceipt(ctx, connect.NewRequest(&instancev1.GetRenewalReceiptRequest{IdempotencyKey: request.IdempotencyKey}))
+	if err != nil {
+		return nil, err
+	}
+	if response == nil || response.Msg.GetReceipt() == nil {
+		return nil, fmt.Errorf("CM renewal readback returned no receipt")
+	}
+	return response.Msg.GetReceipt(), nil
 }

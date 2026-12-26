@@ -59,7 +59,7 @@ those conditions change. Artifact/run IDs remain evidence references.
 | Need to inspect or reverify a release | Use the `releases` command group. Confirm the returned commit and artifact identity before interpreting its evidence. **[S1]** |
 | Need to prepare or start deployment | Use the profile, validation, and deployment command groups in that order. Stop when the release gate refuses; do not substitute fitness, packaging, or an open readiness goal for approval. **[S1]** |
 | Need to diagnose a running deployment | Run `deployment-manager.release-observe` with the review key; preserve its bounded evidence references and comparison mode. **[S3]** |
-| Need rollback or forward repair | Run `deployment-manager.release-recover` in its default read mode. Execute mode must name an owner binding and requires the runtime grant, explicit confirmation, exact target identity, and dry-run reference; otherwise refusal is correct. **[S3]** |
+| Need rollback or forward repair | Run `deployment-manager.release-recover` in its default read mode. Execution requires the runtime grant, explicit confirmation, exact target identity and dry-run evidence. For cloud repairs pass the owner’s `receipt.previewRef` as `dry_run_reference` and retain the same idempotency key. Review a changed preview before proceeding. **[S3]** |
 | A single low-level producer needs to report a signal | Use the typed producer/test seam. Never make a human or agent assemble that signal file as the primary readiness workflow. **[S1]** |
 
 ### Readiness judgment

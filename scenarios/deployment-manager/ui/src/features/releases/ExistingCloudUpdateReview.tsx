@@ -9,7 +9,7 @@ import { getCandidateIntent, getCandidatePreparationContext, getCandidateQualifi
 import { ReviewIdentitySchema } from "@vrooli/proto-types/deployment-manager/v1/readiness/readiness_pb";
 import type { Release } from "../../lib/api";
 import { getErrorMessage } from "../../lib/utils";
-import { candidatePreparationLinkEvent, candidatePreparationLinkFromSearchParams, clearCandidatePreparationLinkFromSearchParams, hasCandidatePreparationSearchParams, readCandidatePreparationLink, writeCandidatePreparationLinkToSearchParams } from "./candidatePreparationLink";
+import { candidatePreparationLinkEvent, candidatePreparationLinkFromSearchParams, hasCandidatePreparationSearchParams, readCandidatePreparationLink, writeCandidatePreparationLinkToSearchParams } from "./candidatePreparationLink";
 
 type Preview = {
   candidate_id?: unknown;
@@ -78,7 +78,7 @@ export function ExistingCloudUpdateReview({ release }: { release: Release }) {
   useEffect(() => setPreparedReview(null), [linkedPreparation?.candidate_intent_id, reviewKey]);
   const candidateIntentQuery = useQuery({
     queryKey: ["candidate-intent", linkedPreparation?.candidate_intent_id],
-    queryFn: () => getCandidateIntent(linkedPreparation!.candidate_intent_id),
+    queryFn: () => getCandidateIntent(linkedPreparation?.candidate_intent_id ?? ""),
     enabled: Boolean(linkedPreparation?.candidate_intent_id),
   });
   const intentRecord = candidateIntentQuery.data?.candidate_intent;
@@ -90,7 +90,7 @@ export function ExistingCloudUpdateReview({ release }: { release: Release }) {
   });
   const qualificationQuery = useQuery({
     queryKey: ["candidate-qualification", linkedPreparation?.receipt_id],
-    queryFn: () => getCandidateQualification(linkedPreparation!.receipt_id),
+    queryFn: () => getCandidateQualification(linkedPreparation?.receipt_id ?? ""),
     enabled: Boolean(linkedPreparation?.receipt_id),
     refetchInterval: (query) => {
       const state = query.state.data?.receipt?.state;
@@ -217,9 +217,9 @@ export function ExistingCloudUpdateReview({ release }: { release: Release }) {
         cloud_run_preflight: true,
       });
       if (!operation.operation_id) throw new Error("Deployment Manager did not return a durable operation ID");
-      return operation;
+      return {...operation,operation_id:operation.operation_id};
     },
-    onSuccess: (operation) => navigate(`/releases/${encodeURIComponent(release.id)}?operation_id=${encodeURIComponent(operation.operation_id!)}`),
+    onSuccess: (operation) => navigate(`/releases/${encodeURIComponent(release.id)}?operation_id=${encodeURIComponent(operation.operation_id)}`),
   });
   if (release.destination_revision?.kind.toLowerCase() !== "cloud") return null;
   const reviewIdentityMatches = Boolean(review?.identity && linkedPreparation && intent &&

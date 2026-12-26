@@ -1,0 +1,183 @@
+.business .row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.business input,
+.business select {
+  color: var(--ink);
+  background: var(--soft);
+  font: inherit;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  max-width: 100%;
+}
+.business .compose {
+  display: grid;
+  gap: 14px;
+  max-width: 620px;
+}
+.business .compose label {
+  display: grid;
+  gap: 6px;
+  font-weight: 600;
+}
+.business .deadline {
+  display: block;
+  margin-bottom: 12px;
+  color: var(--ink);
+}
+.business .voice,
+.business .mh h1 {
+  overflow-wrap: anywhere;
+}
+.business .row .b:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.business .chips img,
+.business .fun img {
+  border-radius: 6px;
+  flex: none;
+}
+.business .fun span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+.business .row .chips {
+  max-width: 100%;
+}
+
+.business .voice aside {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.business .voice > small {
+  display: block;
+  margin-bottom: 10px;
+}
+.voice header img {
+  border-radius: 7px;
+}
+.voice .reply-actions {
+  display: grid;
+  grid-template-columns: 1fr 44px;
+  gap: 8px;
+  margin-top: 10px;
+}
+.voice .reply-actions .b:last-child {
+  padding: 0;
+}
+
+.phn .inbox-tools {
+  flex-wrap: nowrap;
+}
+.phn .inbox-tools .chips {
+  flex: 1;
+  min-width: 0;
+}
+.phn .inbox-tools > button {
+  width: 44px;
+  padding: 0;
+  flex: none;
+}
+.phn .inbox-tools > button span {
+  display: none;
+}
+.business .asks > div {
+  grid-template-columns: minmax(0, 1fr) auto;
+  overflow-wrap: anywhere;
+}
+.plan-title,
+.plan-title label,
+.wish-label {
+  display: grid;
+  gap: 10px;
+  grid-column: 1/-1;
+  min-width: 0;
+}
+.wish-label {
+  margin-top: 12px;
+}
+.plan-title input,
+.wish-label input {
+  min-width: 0;
+  width: 100%;
+}
+.plan-title {
+  scroll-margin-block: 16px;
+}
+.phn .plan-title {
+  scroll-margin-bottom: 84px;
+}
+
+.ft .refusal-link {
+  min-height: 44px;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-weight: 700;
+}
+#shop-refusals {
+  scroll-margin-block-start: 80px;
+}
+
+.checkout-report {
+  margin: 18px auto;
+  width: min(780px, calc(100% - 32px));
+  border-radius: 16px;
+  padding: 20px;
+  background: var(--soft);
+}
+.checkout-report.gap {background:var(--badb)}
+.checkout-report h2 {font-size:21px}
+.checkout-report p, .checkout-report details {margin-top:10px}
+.checkout-report summary {font-weight:650;cursor:pointer}
+.checkout-meter {background:var(--bad);border-radius:12px;overflow:hidden;margin-top:12px}
+.checkout-meter i {display:block;height:10px;background:var(--ok)}
+.checkout-gap, .strip .payment-gap .step-count {color:var(--bad);font-weight:650}
+.strip .payment-gap .fr {box-shadow:0 0 0 3px var(--bad)}
+.strip figcaption {flex-wrap:wrap}
+
+.scr.checkout-bars {
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  gap:5px;
+  padding:8%;
+  font-size:clamp(12px,1vw,16px);
+  text-align:left;
+  color:var(--ink);
+}
+.checkout-bars span {display:flex;justify-content:space-between;gap:6px}
+.checkout-bars i {height:9px;border-radius:8px;background:var(--pri)}
+.checkout-bars i:last-child {background:var(--ok)}
+.checkout-bars span:not(:first-child) {margin-top:5%}
+
+.wish-label select {
+  width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.repair-evidence {
+  margin-bottom: 14px;
+  border-radius: 11px;
+  background: var(--soft);
+  padding: 12px 14px;
+  font-size: 14px;
+}
+.repair-evidence summary {
+  cursor: pointer;
+}
+.repair-evidence div,
+.wish-evidence {
+  display: block;
+  margin-top: 6px;
+  line-height: 1.4;
+}

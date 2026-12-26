@@ -19,27 +19,18 @@ describe("deployment-manager API client", () => {
       if (url.includes("ProfilesService/GetProfile") || url.includes("ProfilesService/UpdateProfile")) {
         return Promise.resolve(connectResponse({ profile }));
       }
-      return Promise.resolve(connectResponse({ path: "/tmp/telemetry" }));
+      return Promise.resolve(connectResponse({}));
     });
     vi.stubGlobal("fetch", fetchMock);
     const request = { git_commit_hash: "abc", platform: "linux" };
     const approval = { decision: "approved" as const, reviewer: "operator" };
-    const file = { text: vi.fn().mockResolvedValue('{"event":"ready"}\n') } as unknown as File;
 
     await Promise.all([
       api.fetchHealth(),
-      api.analyzeDependencies("demo"),
-      api.scoreFitness({ scenario: "demo", tiers: [2] }),
       api.listProfiles(),
       api.createProfile(profile),
       api.getProfile("p1"),
       api.updateProfile("p1", { name: "Updated" }),
-      api.deployProfile("p1"),
-      api.getDeploymentStatus("d1"),
-      api.analyzeSwap("redis", "valkey"),
-      api.analyzeSwapCascade("redis", "valkey"),
-      api.uploadTelemetry("demo", file),
-      api.listTelemetry(),
       api.reportMigrationTask({ scenario: "demo", from_dependency: "redis", to_dependency: "valkey" }),
       api.getMigrationTaskStatus("demo"),
       api.listApprovals("p1", "abc"),
@@ -58,16 +49,8 @@ describe("deployment-manager API client", () => {
       api.startRelease("p1", { git_commit_hash: "abc", release_version: "1.0.0" }),
     ]);
 
-    expect(fetchMock).toHaveBeenCalledTimes(29);
+    expect(fetchMock).toHaveBeenCalledTimes(21);
     expect(fetchMock.mock.calls.some(([, init]) => (init as RequestInit).method === "POST")).toBe(true);
-  });
-
-  it("rejects malformed telemetry before sending it", async () => {
-    const fetchMock = vi.fn();
-    vi.stubGlobal("fetch", fetchMock);
-    const file = { text: vi.fn().mockResolvedValue("not-json") } as unknown as File;
-    await expect(api.uploadTelemetry("demo", file)).rejects.toThrow("Line 1 is not valid JSON");
-    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("projects API error payloads into actionable errors", async () => {

@@ -44,16 +44,13 @@ Before a target build, deployment-manager should be able to answer:
 - What does the application do when the value is unavailable?
 - Is the resulting artifact eligible for an offline claim?
 
-Use the CLI to inspect the plan:
+Inspect the declarations for the scenario and target tier.
 
 ```bash
-deployment-manager secrets identify <profile-id>
-deployment-manager secrets template <profile-id> --format json
-deployment-manager secrets validate <profile-id>
+deployment-manager secrets plan --scenario hello-desktop --tier tier-2-desktop
 ```
 
-These commands describe a deployment strategy. They do not print stored secret
-values.
+Use the [plan reference](../cli/secret-commands.md) to interpret optional keys and resource declarations. Verify actual provisioning in the target environment.
 
 ## Runtime behavior
 

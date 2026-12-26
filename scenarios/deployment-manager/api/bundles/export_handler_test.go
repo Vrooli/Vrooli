@@ -48,9 +48,8 @@ func TestHandleExportBundle(t *testing.T) {
 		})
 	}))
 	defer secretsServer.Close()
-	t.Setenv("SECRETS_MANAGER_URL", secretsServer.URL)
 
-	handler := NewHandler(secrets.NewClient(), nil, func(msg string, fields map[string]interface{}) {})
+	handler := NewHandler(testReader(secretsServer.URL), nil, func(msg string, fields map[string]interface{}) {})
 	handler.WithProductionReleaseExportAuthorization(func(context.Context) error {
 		t.Fatal("development-local export invoked production release authorization")
 		return nil
@@ -164,9 +163,8 @@ func TestHandleExportBundleChecksumConsistency(t *testing.T) {
 		})
 	}))
 	defer secretsServer.Close()
-	t.Setenv("SECRETS_MANAGER_URL", secretsServer.URL)
 
-	handler := NewHandler(secrets.NewClient(), nil, func(msg string, fields map[string]interface{}) {})
+	handler := NewHandler(testReader(secretsServer.URL), nil, func(msg string, fields map[string]interface{}) {})
 
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/bundles/export", strings.NewReader(`{"scenario":"checksum-test","include_secrets":false}`))
 	rec := httptest.NewRecorder()
@@ -275,9 +273,8 @@ func TestHandleExportBundleFiltersInfrastructureSecrets(t *testing.T) {
 		})
 	}))
 	defer secretsServer.Close()
-	t.Setenv("SECRETS_MANAGER_URL", secretsServer.URL)
 
-	handler := NewHandler(secrets.NewClient(), nil, func(msg string, fields map[string]interface{}) {})
+	handler := NewHandler(testReader(secretsServer.URL), nil, func(msg string, fields map[string]interface{}) {})
 	handler.WithProductionReleaseExportAuthorization(authz.RequireProductionReleasePreparation)
 
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/bundles/export", strings.NewReader(`{"scenario":"filter-test","artifact_trust_mode":"development-local"}`))
@@ -335,9 +332,8 @@ func TestHandleExportBundleDefaultTier(t *testing.T) {
 		})
 	}))
 	defer secretsServer.Close()
-	t.Setenv("SECRETS_MANAGER_URL", secretsServer.URL)
 
-	handler := NewHandler(secrets.NewClient(), nil, func(msg string, fields map[string]interface{}) {})
+	handler := NewHandler(testReader(secretsServer.URL), nil, func(msg string, fields map[string]interface{}) {})
 
 	// Request without tier - should default to tier-2-desktop
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/bundles/export", strings.NewReader(`{"scenario":"tier-test"}`))

@@ -1,15 +1,17 @@
+import { installChunkReloadGuard } from "@vrooli/api-base";
 import { SpatialNavProvider } from "@vrooli/iframe-bridge/react";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { initIframeBridgeChild } from "@vrooli/iframe-bridge";
 import { initSpatialNav } from "@vrooli/iframe-bridge/spatial";
-import { BaseStyles } from "@vrooli/react-component-library/BaseStyles/1";
 import App from "./App";
 import "./design-tokens.css";
 import "./styles.css";
+import "./nashira/nashira.css";
 import { onProfilerRender } from "./lib/profiler";
 
+installChunkReloadGuard();
 const spatialNav = initSpatialNav();
 if (import.meta.hot) import.meta.hot.dispose(() => spatialNav.dispose());
 
@@ -51,13 +53,6 @@ if (
   window.__deploymentManagerBridgeInitialized = true;
 }
 
-if (import.meta.env.PROD && "serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker.register("/sw.js").catch((error: unknown) => {
-      console.warn("Service worker registration failed", error);
-    });
-  });
-}
 
 const rootElement = document.getElementById("root");
 if (!rootElement) {
@@ -68,7 +63,6 @@ ReactDOM.createRoot(rootElement).render(
     <SpatialNavProvider controller={spatialNav}>
       <React.Profiler id="deployment-manager" onRender={onProfilerRender}>
         <QueryClientProvider client={queryClient}>
-          <BaseStyles />
           <App />
         </QueryClientProvider>
       </React.Profiler>

@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"fmt"
+	"math"
 	"strings"
 
 	"deployment-manager/codesigning"
@@ -31,17 +32,15 @@ func currentCandidateIntentValidator(profileRepo profiles.Repository, signingRep
 		if intent.ProfileRevision != currentProfileRevision {
 			return fmt.Errorf("candidate intent profile revision is stale; current revision is %q", currentProfileRevision)
 		}
-		if intent.PolicyVersion != int32(policy.Version) || intent.PolicyDigest != policyDigest {
+		if int(intent.PolicyVersion) != policy.Version || intent.PolicyDigest != policyDigest {
 			return fmt.Errorf("candidate intent readiness policy version/digest is stale")
 		}
-		signing, err := signingRepo.Get(ctx, intent.ProfileID)
+
+		signer, err := currentLinuxSigner(ctx, signingRepo, intent.ProfileID)
 		if err != nil {
-			return fmt.Errorf("read current profile signing identity: %w", err)
+			return err
 		}
-		if signing == nil || !signing.Enabled || signing.Linux == nil || strings.TrimSpace(signing.Linux.GPGKeyID) == "" {
-			return fmt.Errorf("profile has no current enabled Linux signing identity")
-		}
-		if intent.ExpectedLinuxSignerRef != "gpg:"+strings.TrimSpace(signing.Linux.GPGKeyID) {
+		if intent.ExpectedLinuxSignerRef != signer {
 			return fmt.Errorf("candidate intent signer does not match current profile signing identity")
 		}
 		return nil
@@ -56,19 +55,29 @@ func currentCandidatePreparationContext(ctx context.Context, profileID string, p
 	if profile == nil {
 		return releases.CandidatePreparationContext{}, fmt.Errorf("candidate preparation profile %q is unavailable", profileID)
 	}
-	if profile.Version <= 0 {
+	if profile.Version <= 0 || int64(profile.Version) > math.MaxUint32 || policy.Version <= 0 || policy.Version > math.MaxInt32 {
 		return releases.CandidatePreparationContext{}, fmt.Errorf("candidate preparation profile %q has no current version", profileID)
 	}
-	signing, err := signingRepo.Get(ctx, profileID)
+
+	signer, err := currentLinuxSigner(ctx, signingRepo, profileID)
 	if err != nil {
-		return releases.CandidatePreparationContext{}, fmt.Errorf("read current profile signing identity: %w", err)
-	}
-	if signing == nil || !signing.Enabled || signing.Linux == nil || strings.TrimSpace(signing.Linux.GPGKeyID) == "" {
-		return releases.CandidatePreparationContext{}, fmt.Errorf("profile has no current enabled Linux signing identity")
+		return releases.CandidatePreparationContext{}, err
 	}
 	digest, err := readiness.PolicyDigest(policy)
 	if err != nil {
 		return releases.CandidatePreparationContext{}, fmt.Errorf("compute current readiness policy digest: %w", err)
 	}
-	return releases.CandidatePreparationContext{ProfileID: profile.ID, Scenario: profile.Scenario, ProfileVersion: uint32(profile.Version), ProfileRevision: releases.CurrentProfileRevision(profile.ID, profile.Version), PolicyVersion: int32(policy.Version), PolicyDigest: digest, LinuxSignerRef: "gpg:" + strings.TrimSpace(signing.Linux.GPGKeyID)}, nil
+	return releases.CandidatePreparationContext{ProfileID: profile.ID, Scenario: profile.Scenario, ProfileVersion: uint32(profile.Version), ProfileRevision: releases.CurrentProfileRevision(profile.ID, profile.Version), PolicyVersion: int32(policy.Version), PolicyDigest: digest, LinuxSignerRef: signer}, nil
+}
+
+func currentLinuxSigner(ctx context.Context, signingRepo codesigning.Repository, profileID string) (string, error) {
+	signing, err := signingRepo.Get(ctx, profileID)
+	if err != nil {
+		return "", fmt.Errorf("read current profile signing identity: %w", err)
+	}
+	if signing == nil || !signing.Enabled || signing.Linux == nil || strings.TrimSpace(signing.Linux.GPGKeyID) == "" {
+		return "", fmt.Errorf("profile has no current enabled Linux signing identity")
+	}
+
+	return "gpg:" + strings.TrimSpace(signing.Linux.GPGKeyID), nil
 }

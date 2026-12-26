@@ -10,6 +10,18 @@ vi.mock("../../lib/api");
 describe("ReleaseDetail", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(api.listCloudDeployments).mockResolvedValue({ scenario_id: "landing-page-business-suite", deployments: [] });
+    vi.mocked(api.getProfile).mockImplementation(async (id) => ({
+      id, name: "Website", scenario: "landing-page-business-suite", tiers: [], version: 1,
+    }));
+    vi.mocked(api.getCandidatePreparationContext).mockImplementation(async (id) => ({
+      profile_id: id, scenario: "landing-page-business-suite", profile_version: 1,
+      profile_revision: "deployment-manager-profile:" + id + ":v1",
+      policy_version: 3, policy_digest: "sha256:policy", linux_signer_ref: "gpg:current",
+    }));
+    vi.mocked(api.listCloudCandidateReleases).mockImplementation(async (source_commit) => ({
+      source_commit, source_dirty: false, candidates: [],
+    }));
     window.history.pushState({}, "", "/releases/release-1");
   });
 
@@ -128,13 +140,7 @@ describe("ReleaseDetail", () => {
         artifacts: [],
       },
     });
-    vi.mocked(api.getReleaseDossier).mockResolvedValue({
-      schema_version: 1,
-      generated_at: "2026-09-09T12:01:00Z",
-      release: {} as api.Release,
-      health: undefined,
-      missing_proof: ["publication receipt"],
-    } as unknown as api.ReleaseDossier);
+    vi.mocked(api.getReleaseDossier).mockRejectedValue(new Error("dossier unavailable"));
 
     renderWithProviders(
       <MemoryRouter initialEntries={["/releases/release-incomplete"]}>
@@ -221,7 +227,7 @@ describe("ReleaseDetail", () => {
     expect(await screen.findByText("release unavailable")).toBeInTheDocument();
 
     cleanup();
-    vi.mocked(api.getRelease).mockResolvedValueOnce(null as unknown as api.Release);
+    vi.mocked(api.getRelease).mockResolvedValueOnce(null);
     renderWithProviders(
       <MemoryRouter initialEntries={["/releases/release-1"]}>
         <Routes><Route path="/releases/:id" element={<ReleaseDetail />} /></Routes>

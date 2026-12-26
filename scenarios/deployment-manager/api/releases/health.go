@@ -57,67 +57,82 @@ func AssessHealth(release *Release, now time.Time) ReleaseHealth {
 		health.Alerts = append(health.Alerts, ReleaseAlert{Code: "failed_verification", Severity: "critical", Target: release.ID, Message: "Release verification or publication failed.", NextAction: "Inspect the failed stage and use an exact owner recovery action."})
 	}
 	if len(release.Platforms) > 0 {
-		publishedTargets := make(map[string]bool, len(release.PublicationReceipts))
-		for _, receipt := range release.PublicationReceipts {
-			if !receipt.TrustedPublication() || !matchesReleasePublication(release, receipt) {
-				continue
-			}
-			publishedTargets[receipt.TargetID] = true
-		}
-		allPublished := true
-		for _, platform := range release.Platforms {
-			if platform.Status != PlatformStatusPublished || !publishedTargets[platform.Platform] {
-				allPublished = false
-			}
-			if platform.Status == PlatformStatusFailed || platform.Status == PlatformStatusVerifyFailed {
-				health.Alerts = append(health.Alerts, ReleaseAlert{Code: "update_health_regression", Severity: "critical", Target: platform.Platform, Message: "A release target is not healthy.", NextAction: "Stop future offers and reconcile the affected target."})
-			}
-		}
-		health.PublicationVerified = release.Status == StatusPublished && allPublished
+		health.assessPublication(release)
 	}
 	if len(release.ClientUpdateReceipts) > 0 {
-		health.ClientUpdatesHealthy = true
-		seenTargets := make(map[string]bool, len(release.ClientUpdateReceipts))
-		for _, receipt := range release.ClientUpdateReceipts {
-			if !receipt.TrustedUpdate() || !matchesReleaseUpdate(release, receipt) {
-				continue
-			}
-			seenTargets[receipt.TargetID] = true
-		}
-		for _, platform := range release.Platforms {
-			if !seenTargets[platform.Platform] {
-				health.ClientUpdatesHealthy = false
-				health.Alerts = append(health.Alerts, ReleaseAlert{Code: "missing_client_update_receipt", Severity: "high", Target: platform.Platform, Message: "The installed target has no trusted receipt for the exact reviewed successor.", NextAction: "Collect the owner-produced relaunch receipt before expanding offers."})
-			}
-		}
+		health.assessUpdates(release)
 	} else if len(release.VerificationEvidence) > 0 {
-		health.ClientUpdatesHealthy = len(release.Platforms) > 0
-		seenTargets := make(map[string]bool, len(release.VerificationEvidence))
-		for _, evidence := range release.VerificationEvidence {
-			validTarget := false
-			for _, platform := range release.Platforms {
-				if platform.Platform == evidence.Platform {
-					validTarget = true
-					break
-				}
-			}
-			if !validTarget || seenTargets[evidence.Platform] || !evidence.Match || !evidence.SHA512Match {
-				health.ClientUpdatesHealthy = false
-				health.Alerts = append(health.Alerts, ReleaseAlert{Code: "update_health_regression", Severity: "critical", Target: evidence.Platform, Message: "A client verification receipt does not match the reviewed artifact.", NextAction: "Halt the affected channel and recover the installed target through its owner."})
-				continue
-			}
-			seenTargets[evidence.Platform] = true
+		health.assessEvidence(release)
+	}
+	health.assessRecovery(release)
+	health.summarizePublication(release)
+	return health
+}
+
+func (health *ReleaseHealth) assessPublication(release *Release) {
+	publishedTargets := make(map[string]bool, len(release.PublicationReceipts))
+	for _, receipt := range release.PublicationReceipts {
+		if !receipt.TrustedPublication() || !matchesReleasePublication(release, receipt) {
+			continue
 		}
-		for _, platform := range release.Platforms {
-			if !seenTargets[platform.Platform] {
-				health.ClientUpdatesHealthy = false
-				health.Alerts = append(health.Alerts, ReleaseAlert{Code: "missing_client_update_receipt", Severity: "high", Target: platform.Platform, Message: "The installed target has no trusted verification evidence for the exact reviewed successor.", NextAction: "Collect the owner-produced relaunch receipt before expanding offers."})
-			}
+		publishedTargets[receipt.TargetID] = true
+	}
+	allPublished := true
+	for _, platform := range release.Platforms {
+		if platform.Status != PlatformStatusPublished || !publishedTargets[platform.Platform] {
+			allPublished = false
+		}
+		if platform.Status == PlatformStatusFailed || platform.Status == PlatformStatusVerifyFailed {
+			health.Alerts = append(health.Alerts, ReleaseAlert{Code: "update_health_regression", Severity: "critical", Target: platform.Platform, Message: "A release target is not healthy.", NextAction: "Stop future offers and reconcile the affected target."})
 		}
 	}
+	health.PublicationVerified = release.Status == StatusPublished && allPublished
+}
+
+func (health *ReleaseHealth) assessUpdates(release *Release) {
+	health.ClientUpdatesHealthy = true
+	seenTargets := make(map[string]bool, len(release.ClientUpdateReceipts))
+	for _, receipt := range release.ClientUpdateReceipts {
+		if !receipt.TrustedUpdate() || !matchesReleaseUpdate(release, receipt) {
+			continue
+		}
+		seenTargets[receipt.TargetID] = true
+	}
+	health.requireTargets(release, seenTargets, "receipt")
+}
+
+func (health *ReleaseHealth) assessEvidence(release *Release) {
+	targets := make(map[string]bool, len(release.Platforms))
+	for _, platform := range release.Platforms {
+		targets[platform.Platform] = true
+	}
+	health.ClientUpdatesHealthy = len(release.Platforms) > 0
+	seenTargets := make(map[string]bool, len(release.VerificationEvidence))
+	for _, evidence := range release.VerificationEvidence {
+		if !targets[evidence.Platform] || seenTargets[evidence.Platform] || !evidence.Match || !evidence.SHA512Match {
+			health.ClientUpdatesHealthy = false
+			health.Alerts = append(health.Alerts, ReleaseAlert{Code: "update_health_regression", Severity: "critical", Target: evidence.Platform, Message: "A client verification receipt does not match the reviewed artifact.", NextAction: "Halt the affected channel and recover the installed target through its owner."})
+			continue
+		}
+		seenTargets[evidence.Platform] = true
+	}
+	health.requireTargets(release, seenTargets, "verification evidence")
+}
+
+func (health *ReleaseHealth) requireTargets(release *Release, seenTargets map[string]bool, kind string) {
+	for _, platform := range release.Platforms {
+		if !seenTargets[platform.Platform] {
+			health.ClientUpdatesHealthy = false
+			health.Alerts = append(health.Alerts, ReleaseAlert{Code: "missing_client_update_receipt", Severity: "high", Target: platform.Platform, Message: "The installed target has no trusted " + kind + " for the exact reviewed successor.", NextAction: "Collect the owner-produced relaunch receipt before expanding offers."})
+		}
+	}
+}
+
+func (health *ReleaseHealth) assessRecovery(release *Release) {
 	if len(release.RecoveryReceipts) > 0 {
 		last := release.RecoveryReceipts[len(release.RecoveryReceipts)-1]
 		health.RecoveryStanding = last.Outcome + ":" + last.Health
+		health.KnownDurationsMillis["release_to_recovery"] = last.ObservedAt.Sub(release.CreatedAt).Milliseconds()
 		switch last.Outcome {
 		case "halted":
 			health.Status = "halted"
@@ -130,9 +145,9 @@ func AssessHealth(release *Release, now time.Time) ReleaseHealth {
 	if release.PublishedAt != nil && health.PublicationVerified {
 		health.KnownDurationsMillis["release_to_publication_verified"] = release.PublishedAt.Sub(release.CreatedAt).Milliseconds()
 	}
-	if len(release.RecoveryReceipts) > 0 {
-		health.KnownDurationsMillis["release_to_recovery"] = release.RecoveryReceipts[len(release.RecoveryReceipts)-1].ObservedAt.Sub(release.CreatedAt).Milliseconds()
-	}
+}
+
+func (health *ReleaseHealth) summarizePublication(release *Release) {
 	if health.Status == "unknown" && health.PublicationVerified && (len(release.VerificationEvidence) == 0 || health.ClientUpdatesHealthy) {
 		health.Status = "healthy"
 	}
@@ -143,7 +158,6 @@ func AssessHealth(release *Release, now time.Time) ReleaseHealth {
 		health.Status = "attention"
 		health.Alerts = append(health.Alerts, ReleaseAlert{Code: "stale_required_evidence", Severity: "high", Target: release.ID, Message: "No client health receipt is attached to the published release.", NextAction: "Collect a fresh client verification receipt before expanding offers."})
 	}
-	return health
 }
 
 func matchesReleasePublication(release *Release, receipt PublicationReceipt) bool {

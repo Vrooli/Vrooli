@@ -9,6 +9,8 @@ import (
 	"connectrpc.com/connect"
 	"deployment-manager/releases"
 	instancev1 "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/instance"
+
+	instanceconnect "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/instance/instance_v1connect"
 	"google.golang.org/protobuf/encoding/protojson"
 )
 
@@ -17,69 +19,26 @@ func (a *cloudComputeLifecycle) AcquireCloudCompute(ctx context.Context, request
 	if err != nil || request.Provider != plan.Provider || request.Region != plan.Region || request.Size != plan.Size || request.CapCurrency != plan.CapCurrency || request.CapMonthlyMinor != plan.CapMonthlyMinor || request.CapTaxBasis != plan.CapTaxBasis {
 		return nil, fmt.Errorf("acquire request does not match the approved A2 provider, offer, region, key, and cap")
 	}
+
+	return a.acquireApproved(ctx, request, plan)
+}
+
+func (a *cloudComputeLifecycle) acquireApproved(ctx context.Context, request releases.CloudAcquireRequest, plan releases.CloudAcquirePlan) (*releases.CloudAcquireResult, error) {
 	service, err := a.cmClient(ctx, 20*time.Second)
 	if err != nil {
 		return nil, err
 	}
-	var instance *instancev1.Instance
-	var receipt *instancev1.SpendReceipt
-	var persistedReceipt *instancev1.GetAcquireReceiptResponse
-	acquireState, acquireReason := "", ""
-	acquireAttempted := false
-	prior, readErr := service.GetAcquireReceipt(ctx, connect.NewRequest(&instancev1.GetAcquireReceiptRequest{IdempotencyKey: request.IdempotencyKey}))
-	if readErr == nil && prior != nil && prior.Msg != nil {
-		persistedReceipt = prior.Msg
-	} else if connect.CodeOf(readErr) == connect.CodeNotFound {
-		acquireAttempted = true
-		_, createErr := service.AcquireInstance(ctx, connect.NewRequest(&instancev1.AcquireInstanceRequest{
-			IdempotencyKey: plan.AcquireIdempotencyKey, ProfileId: plan.ProfileID, Region: plan.Region, LifetimeSeconds: plan.LifetimeSeconds,
-		}))
-		if createErr == nil {
-			// The typed operation receipt must be the persisted GetAcquireReceipt
-			// shape, not reconstructed from AcquireInstance's immediate response.
-			prior, readErr = service.GetAcquireReceipt(ctx, connect.NewRequest(&instancev1.GetAcquireReceiptRequest{IdempotencyKey: request.IdempotencyKey}))
-			if readErr == nil && prior != nil && prior.Msg != nil {
-				persistedReceipt = prior.Msg
-			}
-		} else {
-			readErr = createErr
-		}
+
+	persistedReceipt, err := acquireReceipt(ctx, service, request.IdempotencyKey, plan)
+	if err != nil {
+		return nil, err
 	}
-	if readErr != nil {
-		// A begin may have committed before its response was lost. Read back by
-		// the same key; never issue a replacement acquisition key.
-		prior, readErr = service.GetAcquireReceipt(ctx, connect.NewRequest(&instancev1.GetAcquireReceiptRequest{IdempotencyKey: request.IdempotencyKey}))
-		if readErr != nil {
-			if connect.CodeOf(readErr) == connect.CodeNotFound {
-				if acquireAttempted {
-					return nil, fmt.Errorf("%w: AcquireInstance reply was lost and no persisted acquisition receipt is visible yet", releases.ErrCloudAcquireAmbiguous)
-				}
-				return nil, fmt.Errorf("Compute Manager has no persisted acquisition for this key: %v", readErr)
-			}
-			return nil, fmt.Errorf("%w: acquisition reply and exact receipt readback unavailable: %v", releases.ErrCloudAcquireAmbiguous, readErr)
-		}
-		if prior != nil && prior.Msg != nil {
-			persistedReceipt = prior.Msg
-		}
+	if err := checkAcquisitionState(persistedReceipt); err != nil {
+		return nil, err
 	}
-	if persistedReceipt != nil {
-		instance, receipt = persistedReceipt.GetInstance(), persistedReceipt.GetSpendReceipt()
-		acquireState, acquireReason = persistedReceipt.GetState(), persistedReceipt.GetReason()
-	}
-	if acquireState == "blocked" {
-		if receipt != nil && receipt.GetAdmissionReason() != "" {
-			acquireReason = receipt.GetAdmissionReason()
-		}
-		return nil, fmt.Errorf("Compute Manager blocked persisted acquisition: %s", acquireReason)
-	}
-	if acquireState != "acquired" {
-		return nil, fmt.Errorf("%w: Compute Manager persisted acquisition state %q: %s", releases.ErrCloudAcquireAmbiguous, acquireState, acquireReason)
-	}
-	if instance == nil || receipt == nil {
-		return nil, fmt.Errorf("%w: Compute Manager acquisition response lacks the persisted target or spend receipt", releases.ErrCloudAcquireAmbiguous)
-	}
+	instance, receipt := persistedReceipt.GetInstance(), persistedReceipt.GetSpendReceipt()
 	instanceID := strings.TrimSpace(instance.GetId())
-	if instanceID == "" || receipt.GetIdempotencyKey() != request.IdempotencyKey || receipt.GetInstanceId() != instanceID || receipt.GetAdmissionDecision() != "approved" || receipt.GetQuoteState() != "approved" {
+	if instanceID == "" || receipt.GetIdempotencyKey() != request.IdempotencyKey || receipt.GetInstanceId() != instanceID || !spendApproved(receipt) {
 		return nil, fmt.Errorf("Compute Manager blocked or mismatched the persisted acquisition receipt: %s", receipt.GetAdmissionReason())
 	}
 	if err := a.verifyAdmission(ctx, service, request.IdempotencyKey, instanceID); err != nil {
@@ -92,37 +51,111 @@ func (a *cloudComputeLifecycle) AcquireCloudCompute(ctx context.Context, request
 	return &releases.CloudAcquireResult{QuoteIdempotencyKey: request.IdempotencyKey, InstanceID: instanceID, Receipt: receiptJSON}, nil
 }
 
+func acquireReceipt(ctx context.Context, service instanceconnect.InstanceServiceClient, key string, plan releases.CloudAcquirePlan) (*instancev1.GetAcquireReceiptResponse, error) {
+	read := func() (*instancev1.GetAcquireReceiptResponse, error) {
+		prior, err := service.GetAcquireReceipt(ctx, connect.NewRequest(&instancev1.GetAcquireReceiptRequest{IdempotencyKey: key}))
+		if err != nil || prior == nil {
+			return nil, err
+		}
+		return prior.Msg, nil
+	}
+	receipt, err := read()
+	attempted := connect.CodeOf(err) == connect.CodeNotFound
+	if attempted {
+		_, err = service.AcquireInstance(ctx, connect.NewRequest(&instancev1.AcquireInstanceRequest{
+			IdempotencyKey: plan.AcquireIdempotencyKey, ProfileId: plan.ProfileID, Region: plan.Region, LifetimeSeconds: plan.LifetimeSeconds,
+		}))
+
+		// Only a persisted receipt establishes acquisition.
+		if err == nil {
+			receipt, err = read()
+		}
+	}
+	if err == nil {
+		return receipt, nil
+	}
+	// A lost reply can follow a committed operation. Retry only the exact read.
+	receipt, err = read()
+	if err != nil {
+		return nil, acquisitionReadError(err, attempted)
+	}
+	return receipt, nil
+}
+
+func acquisitionReadError(readErr error, acquireAttempted bool) error {
+	if connect.CodeOf(readErr) == connect.CodeNotFound {
+		if acquireAttempted {
+			return fmt.Errorf("%w: AcquireInstance reply was lost and no persisted acquisition receipt is visible yet", releases.ErrCloudAcquireAmbiguous)
+		}
+		return fmt.Errorf("Compute Manager has no persisted acquisition for this key: %v", readErr)
+	}
+	return fmt.Errorf("%w: acquisition reply and exact receipt readback unavailable: %v", releases.ErrCloudAcquireAmbiguous, readErr)
+}
+
+func checkAcquisitionState(persistedReceipt *instancev1.GetAcquireReceiptResponse) error {
+	instance, receipt := persistedReceipt.GetInstance(), persistedReceipt.GetSpendReceipt()
+	acquireState, acquireReason := persistedReceipt.GetState(), persistedReceipt.GetReason()
+	if acquireState == "blocked" {
+		if receipt != nil && receipt.GetAdmissionReason() != "" {
+			acquireReason = receipt.GetAdmissionReason()
+		}
+		return fmt.Errorf("Compute Manager blocked persisted acquisition: %s", acquireReason)
+	}
+	if acquireState != "acquired" {
+		return fmt.Errorf("%w: Compute Manager persisted acquisition state %q: %s", releases.ErrCloudAcquireAmbiguous, acquireState, acquireReason)
+	}
+	if instance == nil || receipt == nil {
+		return fmt.Errorf("%w: Compute Manager acquisition response lacks the persisted target or spend receipt", releases.ErrCloudAcquireAmbiguous)
+	}
+
+	return nil
+}
+
 func (a *cloudComputeLifecycle) EnrollCloudCompute(ctx context.Context, request releases.CloudEnrollmentRequest) (*releases.CloudEnrollmentResult, error) {
-	if strings.TrimSpace(request.IdempotencyKey) == "" || strings.TrimSpace(request.AcquisitionIdempotencyKey) == "" || strings.TrimSpace(request.InstanceID) == "" {
+	if !allPresent(request.IdempotencyKey, request.AcquisitionIdempotencyKey, request.InstanceID) {
 		return nil, fmt.Errorf("exact persisted acquisition and enrollment keys are required")
 	}
 	service, err := a.cmClient(ctx, 20*time.Second)
 	if err != nil {
 		return nil, err
 	}
-	var receipt *instancev1.EnrollmentReceipt
-	var instance *instancev1.Instance
+
+	receipt, instance, err := enrollmentReceipt(ctx, service, request)
+	if err != nil {
+		return nil, err
+	}
+	return enrollmentResult(request, receipt, instance)
+}
+
+func enrollmentReceipt(ctx context.Context, service instanceconnect.InstanceServiceClient, request releases.CloudEnrollmentRequest) (*instancev1.EnrollmentReceipt, *instancev1.Instance, error) {
 	prior, readErr := service.GetEnrollmentReceipt(ctx, connect.NewRequest(&instancev1.GetEnrollmentReceiptRequest{IdempotencyKey: request.IdempotencyKey}))
-	if readErr == nil && prior != nil && prior.Msg != nil {
-		receipt, instance = prior.Msg.GetReceipt(), prior.Msg.GetInstance()
-	} else if connect.CodeOf(readErr) == connect.CodeNotFound {
+
+	if connect.CodeOf(readErr) == connect.CodeNotFound {
 		created, createErr := service.EnrollInstance(ctx, connect.NewRequest(&instancev1.EnrollInstanceRequest{
 			IdempotencyKey: request.IdempotencyKey, AcquisitionIdempotencyKey: request.AcquisitionIdempotencyKey, InstanceId: request.InstanceID,
 		}))
 		if createErr == nil && created != nil && created.Msg != nil {
-			receipt, instance = created.Msg.GetReceipt(), created.Msg.GetInstance()
+			return created.Msg.GetReceipt(), created.Msg.GetInstance(), nil
+		}
+		if createErr == nil {
+			return nil, nil, nil
 		}
 		readErr = createErr
 	}
 	if readErr != nil {
 		prior, readErr = service.GetEnrollmentReceipt(ctx, connect.NewRequest(&instancev1.GetEnrollmentReceiptRequest{IdempotencyKey: request.IdempotencyKey}))
 		if readErr != nil {
-			return nil, fmt.Errorf("%w: enrollment reply and exact receipt readback unavailable: %v", releases.ErrCloudEnrollmentAmbiguous, readErr)
+			return nil, nil, fmt.Errorf("%w: enrollment reply and exact receipt readback unavailable: %v", releases.ErrCloudEnrollmentAmbiguous, readErr)
 		}
-		if prior != nil && prior.Msg != nil {
-			receipt, instance = prior.Msg.GetReceipt(), prior.Msg.GetInstance()
-		}
+
 	}
+	if prior == nil {
+		return nil, nil, nil
+	}
+	return prior.Msg.GetReceipt(), prior.Msg.GetInstance(), nil
+}
+
+func enrollmentResult(request releases.CloudEnrollmentRequest, receipt *instancev1.EnrollmentReceipt, instance *instancev1.Instance) (*releases.CloudEnrollmentResult, error) {
 	if receipt == nil {
 		return nil, fmt.Errorf("%w: Compute Manager returned no persisted enrollment receipt", releases.ErrCloudEnrollmentAmbiguous)
 	}
@@ -135,6 +168,11 @@ func (a *cloudComputeLifecycle) EnrollCloudCompute(ctx context.Context, request 
 		return nil, fmt.Errorf("%w: encode persisted enrollment receipt: %v", releases.ErrCloudEnrollmentAmbiguous, marshalErr)
 	}
 	result.Receipt = receiptJSON
+
+	return enrollmentState(result, receipt, instance)
+}
+
+func enrollmentState(result *releases.CloudEnrollmentResult, receipt *instancev1.EnrollmentReceipt, instance *instancev1.Instance) (*releases.CloudEnrollmentResult, error) {
 	switch receipt.GetState() {
 	case instancev1.EnrollmentState_ENROLLMENT_STATE_READY:
 		result.State = "ready"

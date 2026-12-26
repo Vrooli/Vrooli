@@ -1,5 +1,4 @@
 import { PageHeader } from "@vrooli/react-component-library/PageHeader/2";
-import { Select } from "@vrooli/react-component-library/Select/1";
 import { SettingsList } from "@vrooli/react-component-library/SettingsList/1";
 import { AppNotificationSettings } from "@vrooli/react-component-library/AppNotificationSettings/1";
 
@@ -32,22 +31,26 @@ export function SettingsPage() {
       <SettingsList variant="auto">
         <SettingsList.Group label={t(strings.pages.settings.preferences)}>
           <SettingsList.Row label={t(strings.pages.settings.themeHeading)} hint={t(strings.pages.settings.themeHint)}>
-            <Select
+            <select
               aria-label={t(strings.theme.switcherLabel)}
               data-testid={selectors.settingsPage.themeSelect}
               value={choice}
               onChange={(event) => setTheme(event.target.value as ThemeChoice)}
-              options={THEME_CHOICES.map((c) => ({ value: c, label: t(THEME_LABEL_KEY[c]) }))}
-            />
+              className="min-h-touch w-full rounded-control border border-app-border bg-app-surface px-space-sm text-app-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-app-focus"
+            >
+              {THEME_CHOICES.map((c) => <option key={c} value={c}>{t(THEME_LABEL_KEY[c])}</option>)}
+            </select>
           </SettingsList.Row>
           <SettingsList.Row label={t(strings.pages.settings.localeHeading)} hint={t(strings.pages.settings.localeHint)}>
-            <Select
+            <select
               aria-label={t(strings.locale.switcherLabel)}
               data-testid={selectors.settingsPage.localeSelect}
               value={currentLocale}
               onChange={(event) => void setLocale(event.target.value as Locale)}
-              options={SUPPORTED_LOCALES.map((lng) => ({ value: lng, label: getLocaleConfig(lng).nativeLabel }))}
-            />
+              className="min-h-touch w-full rounded-control border border-app-border bg-app-surface px-space-sm text-app-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-app-focus"
+            >
+              {SUPPORTED_LOCALES.map((lng) => <option key={lng} value={lng}>{getLocaleConfig(lng).nativeLabel}</option>)}
+            </select>
           </SettingsList.Row>
         </SettingsList.Group>
       </SettingsList>

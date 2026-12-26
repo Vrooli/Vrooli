@@ -414,3 +414,7 @@ func pendingHumanEvidence(key string, identity ReviewIdentity, criterion Item, t
 func notApplicableEvidence(key string, identity ReviewIdentity, criterion Item, target string, now time.Time, reason string) EvidenceItem {
 	return EvidenceItem{ReviewKey: key, CriterionID: criterion.ID, Status: SignalNotApplicable, Applicability: "not_applicable", ApplicabilityReason: reason, Producer: "deployment-manager", CandidateCommit: identity.CandidateCommit, ArtifactDigest: identity.ArtifactDigest, Target: target, Environment: identity.Channel, PolicyVersion: identity.PolicyVersion, ObservedAt: now, Reference: "applicability:" + criterion.Applicability, Detail: reason}
 }
+
+type goalOpener interface {
+	Open(ctx context.Context, spec GoalSpec) (string, bool, error)
+}

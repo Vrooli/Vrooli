@@ -4,13 +4,21 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "decentralized-deploy",
   "generator": "v1.0.0",
-  "manifest_hash": "e795e3ca9fa24f272b1afef1e3501dff55cf2883cf680f73c7714e188bd15b1f",
+  "manifest_hash": "a810351efa4739523eecfe1d492f03767eb8542ed5383a17de6d8321779f367d",
   "commands": [
     {
       "path": "deployment deploy",
       "group": "deployment",
       "command": "deploy",
       "binding": "vrooli.decentralized_deploy.v1.deployment.DeploymentService.Deploy",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "deployment export",
+      "group": "deployment",
+      "command": "export",
+      "binding": "vrooli.decentralized_deploy.v1.deployment.DeploymentService.Export",
       "declared_primitive": "proto_mutation",
       "observed_primitive": "proto_mutation"
     },
@@ -39,10 +47,26 @@
       "observed_primitive": "proto_list"
     },
     {
+      "path": "deployment restore",
+      "group": "deployment",
+      "command": "restore",
+      "binding": "vrooli.decentralized_deploy.v1.deployment.DeploymentService.Restore",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
       "path": "deployment teardown",
       "group": "deployment",
       "command": "teardown",
       "binding": "vrooli.decentralized_deploy.v1.deployment.DeploymentService.Teardown",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "deployment update",
+      "group": "deployment",
+      "command": "update",
+      "binding": "vrooli.decentralized_deploy.v1.deployment.DeploymentService.Update",
       "declared_primitive": "proto_mutation",
       "observed_primitive": "proto_mutation"
     },

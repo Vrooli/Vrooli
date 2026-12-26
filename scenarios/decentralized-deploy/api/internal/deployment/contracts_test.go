@@ -123,6 +123,23 @@ func TestStorageRouterDispatchesPersistedProviderAndProviderFaults(t *testing.T)
 	}
 }
 
+func TestKuboIPNSDoesNotBlockNonKuboSandboxStorage(t *testing.T) {
+	turbo := &routedFixtureStorage{provider: "turbo-sandbox"}
+	router := StorageRouter{Default: "kubo", Adapters: map[string]StorageAdapter{"turbo-sandbox": turbo}}
+	service, err := NewService(Gate{Mode: GateStub, AllowFreeSandbox: true}, NewFaults(), router,
+		KuboIPNSAdapter{Binary: "/unused/ipfs", Repo: "/unused/repo", Gate: Gate{Mode: GateStub}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	record, err := service.Deploy(context.Background(), "sandbox", Artifact{Path: "/fixture", StorageProvider: "turbo-sandbox"}, "sandbox-name")
+	if err != nil {
+		t.Fatalf("Kubo-only name adapter blocked sandbox storage: %v", err)
+	}
+	if record.Storage.Provider != "turbo-sandbox" || len(record.Names) != 0 {
+		t.Fatalf("sandbox record=%+v; expected storage-only until its naming adapter exists", record)
+	}
+}
+
 type memoryNames struct {
 	name   string
 	target string

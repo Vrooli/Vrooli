@@ -1,6 +1,6 @@
 {
-  "background_color": "#020617",
-  "description": "Evidence-backed deployment governance for Vrooli scenarios.",
+  "background_color": "#0B0F33",
+  "description": "Manage where your apps are sold and check what customers experience before opening each shop.",
   "display": "standalone",
   "icons": [
     {
@@ -10,9 +10,9 @@
       "type": "image/svg+xml"
     }
   ],
-  "name": "Deployment Manager",
+  "name": "Nashira · Deployment Manager",
   "scope": "../",
-  "short_name": "Deployments",
+  "short_name": "Nashira",
   "start_url": "../",
-  "theme_color": "#020617"
+  "theme_color": "#131A54"
 }

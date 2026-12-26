@@ -1,0 +1,470 @@
+package server
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"os"
+	"strings"
+	"time"
+
+	"deployment-manager/bundles"
+	"deployment-manager/codesigning"
+	"deployment-manager/deployments"
+	businesshandler "deployment-manager/handlers/business"
+	evidencehandler "deployment-manager/handlers/evidence"
+	listinghandler "deployment-manager/handlers/listing"
+	officehandler "deployment-manager/handlers/office"
+	profileshandler "deployment-manager/handlers/profiles"
+	readinesshandler "deployment-manager/handlers/readiness"
+	shopperhandler "deployment-manager/handlers/shopper"
+	shophandler "deployment-manager/handlers/shops"
+	storepackagehandler "deployment-manager/handlers/storepackage"
+	"deployment-manager/health"
+	"deployment-manager/internal/authz"
+	"deployment-manager/internal/business"
+	internalEvidence "deployment-manager/internal/evidence"
+	"deployment-manager/internal/listing"
+	"deployment-manager/internal/modules"
+	"deployment-manager/internal/office"
+	internalReadiness "deployment-manager/internal/readiness"
+	internalReleaseDecision "deployment-manager/internal/releasedecision"
+	"deployment-manager/internal/repairtask"
+	"deployment-manager/internal/shopper"
+	"deployment-manager/internal/shops"
+	transport "deployment-manager/internal/transport"
+	"deployment-manager/migrationtasks"
+	"deployment-manager/profiles"
+	"deployment-manager/readiness"
+	"deployment-manager/releases"
+	"deployment-manager/secrets"
+
+	ramp "github.com/vrooli/vrooli/packages/delivery-ramp-go"
+
+	"github.com/gorilla/mux"
+	"github.com/vrooli/api-core/apihttp"
+	"github.com/vrooli/api-core/authn"
+	"github.com/vrooli/api-core/database"
+	"github.com/vrooli/api-core/devrouting"
+	"github.com/vrooli/api-core/eventbus"
+	"github.com/vrooli/api-core/operatordecision"
+	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
+	evidenceconnect "github.com/vrooli/vrooli/packages/proto/gen/go/deployment-manager/v1/evidence/evidencev1connect"
+	profilesconnect "github.com/vrooli/vrooli/packages/proto/gen/go/deployment-manager/v1/profiles/profilesv1connect"
+	readinessconnect "github.com/vrooli/vrooli/packages/proto/gen/go/deployment-manager/v1/readiness/readinessv1connect"
+	_ "modernc.org/sqlite"
+)
+
+// New initializes configuration, database, and routes.
+func New() (*Server, error) {
+	cfg := &RuntimeConfig{
+		Port: RequireEnv("API_PORT"),
+	}
+	authConfig, err := authn.FromEnvironment(os.Getenv)
+	if err != nil {
+		return nil, fmt.Errorf("configure authentication: %w", err)
+	}
+	authConfig = authConfig.WithScenarioAuthenticator("deployment-manager").WithManagedCloudflare("deployment-manager")
+	fileRoots, err := newFileRoots()
+	if err != nil {
+		return nil, fmt.Errorf("failed to configure file roots: %w", err)
+	}
+
+	routedDB, err := openReleaseDatabase()
+	if err != nil {
+		return nil, err
+	}
+	// Create repositories through the RoutedDB seam.
+	profilesRepo := profiles.NewSQLRepository(routedDB)
+
+	// Signing is owned by scenario-to-desktop. deployment-manager retains only
+	// the proxy repository seam and never persists signing material locally.
+	signingRepo := codesigning.NewProxyRepository(profilesRepo)
+
+	// Create domain handlers
+	logFn := func(msg string, fields map[string]interface{}) {
+		LogStructured(msg, fields)
+	}
+
+	// Create approvals repository and ensure schema
+	approvalsRepo := deployments.NewSQLApprovalsRepository(routedDB)
+
+	approvalsHandler := deployments.NewApprovalsHandler(approvalsRepo, logFn).WithActorResolver(approvalActor)
+
+	// Create published versions repository and ensure schema
+	publishedVersionsRepo := deployments.NewSQLPublishedVersionsRepository(routedDB)
+
+	// LPBS release-config repository (1:1 child of profiles).
+	lpbsConfigRepo := profiles.NewSQLLPBSReleaseConfigRepository(routedDB)
+
+	// Releases repository (canonical release records + per-platform rows).
+	releasesRepo := releases.NewSQLRepository(routedDB)
+
+	// Evidence is a reference ledger owned by deployment-manager. Producers
+	// retain their bytes; this service stores only target verdicts and references.
+	evidenceRepo := internalEvidence.NewSQLRepository(routedDB, "sqlite")
+	readinessRepo := internalReadiness.NewSQLRepository(routedDB, "sqlite")
+	approvalsRepo.WithEvidenceRepository(evidenceRepo)
+	evidenceDomainHandler := evidencehandler.NewConnectHandler(evidenceRepo).WithAuthorization(func(ctx context.Context) error {
+		return authz.RequireReadinessEvidence(ctx)
+	}).WithTargetAuthorization(func(ctx context.Context, target *commonv1.EvidenceTarget) error {
+		return authz.RequireEvidenceForRamp(ctx, target.GetRamp())
+	}).WithReadAuthorization(func(ctx context.Context) error {
+		return authz.RequireRead(ctx)
+	})
+	evidencePath, evidenceHandler := evidenceconnect.NewEvidenceServiceHandler(evidenceDomainHandler)
+	profilesConnectHandlerDomain := profileshandler.NewConnectHandler(profilesRepo).WithAuthorization(func(ctx context.Context) error {
+		return authz.RequireWrite(ctx)
+	}).WithReadAuthorization(func(ctx context.Context) error {
+		return authz.RequireRead(ctx)
+	})
+	profilesConnectPath, profilesConnectHandler := profilesconnect.NewProfilesServiceHandler(profilesConnectHandlerDomain)
+
+	cloudClient, cloudUpdatePreview, cloudCandidates, cloudDeployments, cloudCandidateBuild := cloudHandlers(logFn)
+	// The LPBS destination may start after deployment-manager, so resolve the
+	// owner lazily. A failed discovery is retried on the next release request
+	// instead of disabling publication for the process lifetime.
+	lpbsClient := deployments.NewLazyLPBSReleaseClient(deployments.LPBSClientConfig{Log: logFn})
+
+	srv := &Server{
+		Config:        cfg,
+		DB:            routedDB.Primary(),
+		RoutedDB:      routedDB,
+		Router:        mux.NewRouter(),
+		Logger:        NewProcessLogger(),
+		ProfilesRepo:  profilesRepo,
+		SigningRepo:   signingRepo,
+		HealthHandler: health.NewHandler(routedDB),
+		BundlesHandler: bundles.NewHandlerWithSigning(secrets.NewClient(), profilesRepo, signingRepo, logFn).WithProductionReleaseExportAuthorization(func(ctx context.Context) error {
+			return authz.RequireProductionReleasePreparation(ctx)
+		}),
+		ApprovalsHandler:           approvalsHandler,
+		PublishedVersionsHandler:   deployments.NewPublishedVersionsHandler(publishedVersionsRepo, logFn),
+		CloudCandidatesHandler:     cloudCandidates,
+		CloudDeploymentsHandler:    cloudDeployments,
+		CloudCandidateBuildHandler: cloudCandidateBuild,
+		LPBSConfigHandler:          profiles.NewLPBSConfigHandler(profilesRepo, lpbsConfigRepo, logFn),
+		MigrationTasksHandler:      migrationtasks.NewHandler(logFn),
+		EvidencePath:               evidencePath,
+		EvidenceHandler:            evidenceHandler,
+		ProfilesConnectPath:        profilesConnectPath,
+		ProfilesConnectHandler:     profilesConnectHandler,
+		LPBSConfigRepo:             lpbsConfigRepo,
+		ReleasesRepo:               releasesRepo,
+		ReadinessRepo:              readinessRepo,
+		Orchestrator: deployments.NewOrchestratorFull(
+			profilesRepo, approvalsRepo, publishedVersionsRepo,
+			releasesRepo, lpbsConfigRepo, cloudClient, lpbsClient, logFn,
+		),
+	}
+	androidRamp := deployments.NewHTTPAndroidRamp()
+	srv.AndroidValidationHandler = deployments.NewAndroidValidationHandler(profilesRepo, androidRamp, authz.RequireWrite, authz.RequireRead)
+	goalClient := readiness.NewGoalClient()
+	readinessPolicy := readiness.DefaultChecklist()
+	policyDigest, err := readiness.PolicyDigest(readinessPolicy)
+	if err != nil {
+		return nil, fmt.Errorf("digest readiness policy: %w", err)
+	}
+	recoveryExecutor, _ := interface{}(srv.Orchestrator).(releases.RecoveryExecutor)
+	srv.ReadinessPreparer = &readiness.Preparer{
+		Policy: readinessPolicy, Repository: readinessRepo,
+		Producers: map[string]readiness.EvidenceProducer{
+			"deployment-manager.policy.update":        readiness.PolicyProducer{Policy: readinessPolicy},
+			"deployment-manager.artifacts.provenance": readiness.CandidateProvenanceProducer{Resolver: candidateProvenanceResolver{repository: releasesRepo}, ExpectedPolicyDigest: policyDigest},
+			"deployment-manager.evidence.coverage":    readiness.RampEvidenceProducer{Resolver: rampEvidenceResolver{repository: evidenceRepo}},
+			"deployment-manager.assets.readiness":     readiness.PlatformAssetsProducer{Resolver: candidateProvenanceResolver{repository: releasesRepo}},
+			"deployment-manager.recovery.preflight":   readiness.RecoveryProducer{Resolver: recoveryReadinessResolver{executor: recoveryExecutor, authorizationConfigured: true}},
+			// These bindings are explicit owner seams. Keeping them in the producer
+			// map prevents Prepare from reading a stale persisted observation and
+			// presenting it as current Deployment Manager execution.
+			"deployment-manager.compatibility.compare":   readiness.UnavailableProducer{Binding: "deployment-manager.compatibility.compare", Reason: "predecessor compatibility comparison owner is not configured"},
+			"deployment-manager.observability.readiness": readiness.ObservabilityProducer{Resolver: cloudObservabilityResolver{repository: releasesRepo, client: cloudClient}},
+			"deployment-manager.operations.readiness":    readiness.OperationsOwnershipProducer{Resolver: candidateProvenanceResolver{repository: releasesRepo}},
+			existingCloudUpdatePreviewBinding:            existingCloudUpdatePreviewProducer{identities: releasesRepo, intents: releasesRepo, client: cloudUpdatePreview},
+		},
+		Goals: goalClient, Predecessor: readinessPredecessorResolver{releases: releasesRepo, reviews: readinessRepo},
+	}
+	compute := newCloudComputeLifecycle()
+	srv.ReleasesHandler = releases.NewHandler(
+		releasesRepo, lpbsConfigRepo, releasesVerifierAdapter{inner: lpbsClient}, srv.Orchestrator, logFn,
+	).WithAuthorization(func(ctx context.Context) error {
+		return authz.RequireReleaseDecision(ctx)
+	}).WithExecutionAuthorization(func(ctx context.Context) error {
+		return authz.RequireWrite(ctx)
+	}).WithRecoveryAuthorization(func(ctx context.Context) error {
+		return authz.RequireDestructive(ctx)
+
+	}).WithActorResolver(writeActor).WithCloudComputeAdmissionVerifier(compute).WithCloudComputeAcquirer(compute).WithCloudComputeEnroller(compute).WithCloudComputeReleaser(compute).WithCloudLeaseRenewer(compute).WithReadAuthorization(func(ctx context.Context) error {
+		return authz.RequireRead(ctx)
+	}).WithAlertPublisher(eventbus.NewDiscoveredClient(context.Background())).WithSigningExpiryLookup(signingExpiryLookup{repo: signingRepo}).WithDurableOperations(true).WithRecoveryExecutor(srv.Orchestrator).WithReadinessLookup(readinessLookup(readinessRepo, releasesRepo, readinessPolicy)).WithReadinessPromoter(readinessRepo.MarkPromoted)
+	srv.ReleasesHandler.WithIdentityRepository(releasesRepo)
+
+	srv.ReleasesHandler.WithOperationProfileVisibility(profileVisibility(profilesRepo))
+	candidateMaterializer, err := deployments.NewDesktopCandidateArtifactMaterializer()
+	if err != nil {
+		return nil, fmt.Errorf("configure scenario-to-desktop candidate materializer: %w", err)
+	}
+	connectTransport := transport.NewHandler(
+		srv.Orchestrator,
+		srv.MigrationTasksHandler.Report, srv.MigrationTasksHandler.Status,
+		srv.ApprovalsHandler, srv.LPBSConfigHandler.Get, srv.LPBSConfigHandler.Upsert,
+		srv.ReleasesHandler.ListByProfile, srv.ReleasesHandler.Get, srv.ReleasesHandler.Verify, srv.ReleasesHandler.Start,
+	).WithReleaseDossierHandler(srv.ReleasesHandler.Dossier).WithReleaseOperationHandler(srv.ReleasesHandler.GetOperation).WithReleaseOperationIndexHandler(srv.ReleasesHandler.ListOperationsByProfile).WithReleaseOperationResumeHandler(srv.ReleasesHandler.ResumeCloudOperation).WithReleaseOperationVerificationResumeHandler(srv.ReleasesHandler.ResumeCloudVerification).WithReleaseOperationTeardownHandler(srv.ReleasesHandler.RequestCloudTeardown).WithReleaseOperationLeaseRenewalHandler(srv.ReleasesHandler.RequestCloudLeaseRenewal).WithReleaseOperationRecoveryReconcileHandler(srv.ReleasesHandler.ReconcileCloudRecoveryOperation).WithReleaseReconcileHandler(srv.ReleasesHandler.Reconcile).WithReleaseRecoverHandler(srv.ReleasesHandler.Recover).WithAuthorization(func(ctx context.Context) error {
+		return authz.RequireWrite(ctx)
+	}).WithClientUpdateReceiptAuthorization(func(ctx context.Context) error {
+		return authz.RequireClientUpdateReceipt(ctx)
+	}).WithReleasePreparationAuthorization(func(ctx context.Context) error {
+		return authz.RequireProductionReleasePreparation(ctx)
+	}).WithReadAuthorization(func(ctx context.Context) error {
+		return authz.RequireRead(ctx)
+	}).WithReleaseIdentityRepository(releasesRepo).WithCandidateArtifactMaterializer(candidateMaterializer).WithCandidatePreparationContext(func(ctx context.Context, profileID string) (releases.CandidatePreparationContext, error) {
+		return currentCandidatePreparationContext(ctx, profileID, profilesRepo, signingRepo, readinessPolicy)
+
+	}).WithCandidateIntentAuthorization(authorizeCandidateIntent).WithCandidateIntentValidator(currentCandidateIntentValidator(profilesRepo, signingRepo, readinessPolicy)).WithCandidateQualificationClient(deployments.NewTestGenieEvidenceClient())
+	srv.ConnectRoutes = transport.Routes(connectTransport)
+	readinessDomainHandler := readinesshandler.NewConnectHandler(srv.ReadinessPreparer, readinessRepo, goalClient).WithEvidenceBindingAuthorization(func(ctx context.Context, binding string) error {
+		return authz.RequireReadinessEvidenceForBinding(ctx, binding)
+	})
+	readinessPath, readinessHandler := readinessconnect.NewReadinessServiceHandler(readinessDomainHandler)
+	srv.ConnectRoutes = append(srv.ConnectRoutes, transport.Route{Path: readinessPath, Handler: readinessHandler})
+
+	srv.configureDecisions(readinessDomainHandler, approvalsRepo)
+	if err := srv.registerStreet(shophandler.Website{Profiles: profilesRepo, Config: lpbsConfigRepo, Reviews: readinessRepo, Releases: releasesRepo, Operations: srv.ReleasesHandler, Client: lpbsClient}); err != nil {
+		return nil, err
+	}
+	srv.setupRoutes()
+	rootMux := http.NewServeMux()
+	devrouting.RegisterWithFileRoots(rootMux, routedDB, fileRoots)
+	rootMux.Handle("/", srv.Router)
+	srv.Handler = authn.Middleware(authConfig)(apihttp.TestModeMiddleware(SecurityHeadersMiddleware(rootMux)))
+	if err := srv.ReleasesHandler.ResumeOperations(context.Background()); err != nil {
+		_ = routedDB.Close()
+		return nil, fmt.Errorf("resume release operations: %w", err)
+	}
+	return srv, nil
+}
+
+func openReleaseDatabase() (*database.RoutedDB, error) {
+	// Connect to this scenario's own database. The path derives from the
+	// scenario slug rather than from the environment, and the seam creates the
+	// parent directory, so no pre-flight mkdir is needed here.
+	routedDB, err := database.Open(context.Background(), database.Config{
+		Driver:   database.DriverSQLite,
+		Scenario: "deployment-manager",
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to connect to database: %w", err)
+	}
+
+	if err := modules.Initialize(context.Background(), routedDB.Primary()); err != nil {
+		_ = routedDB.Close()
+		return nil, err
+	}
+	return routedDB, nil
+}
+
+func approvalActor(ctx context.Context) (string, error) {
+	if err := authz.RequireWrite(ctx); err != nil {
+		return "", err
+	}
+
+	return writeActor(ctx)
+}
+
+func writeActor(ctx context.Context) (string, error) {
+	principal, err := authn.RequireCapability(ctx, authz.WriteCapability)
+	if err != nil {
+		return "", err
+	}
+	return principal.Subject, nil
+}
+
+func cloudHandlers(logFn func(string, map[string]any)) (deployments.CloudHealthClient, cloudUpdatePreviewClient, *deployments.CloudCandidatesHandler, *deployments.CloudDeploymentsHandler, *deployments.CloudCandidateBuildHandler) {
+	// Best-effort inter-scenario clients; the orchestrator skips the matching
+	// step if a client is nil, and logs a warning on construction failure.
+	var cloudClient deployments.CloudHealthClient
+	if c, err := deployments.NewHTTPCloudHealthClient(logFn); err == nil {
+		cloudClient = c
+	} else {
+		LogStructured("cloud health client unavailable", map[string]interface{}{"error": err.Error()})
+	}
+	var cloudUpdatePreview cloudUpdatePreviewClient
+	if previewClient, ok := cloudClient.(cloudUpdatePreviewClient); ok {
+		cloudUpdatePreview = previewClient
+	}
+	var cloudCandidates *deployments.CloudCandidatesHandler
+	if reader, ok := cloudClient.(deployments.CloudImmutableCandidateReader); ok {
+		cloudCandidates = deployments.NewCloudCandidatesHandler(reader, func(r *http.Request) error { return authz.RequireRead(r.Context()) })
+	}
+	var cloudDeployments *deployments.CloudDeploymentsHandler
+	if reader, ok := cloudClient.(deployments.CloudDeploymentReader); ok {
+		cloudDeployments = deployments.NewCloudDeploymentsHandler(reader, func(r *http.Request) error { return authz.RequireRead(r.Context()) })
+	}
+	var cloudCandidateBuild *deployments.CloudCandidateBuildHandler
+	if builder, ok := cloudClient.(deployments.CloudImmutableCandidateBuilder); ok {
+		cloudCandidateBuild = deployments.NewCloudCandidateBuildHandler(builder, func(r *http.Request) error { return authz.RequireWrite(r.Context()) })
+	}
+
+	return cloudClient, cloudUpdatePreview, cloudCandidates, cloudDeployments, cloudCandidateBuild
+}
+
+func readinessLookup(readinessRepo *internalReadiness.SQLRepository, releasesRepo *releases.SQLRepository, readinessPolicy readiness.Checklist) func(context.Context, string) (*releases.ReadinessApproval, error) {
+	return func(ctx context.Context, key string) (*releases.ReadinessApproval, error) {
+		review, err := readinessRepo.Get(ctx, key)
+		if err != nil {
+			return nil, err
+		}
+		evidence, findings, err := readinessRepo.ListEvaluation(ctx, key)
+		if err != nil {
+			return nil, err
+		}
+		now := time.Now().UTC()
+		activeWaivers, err := readinessRepo.ListActiveWaivers(ctx, key, now)
+		if err != nil {
+			return nil, err
+		}
+		humanChecks, err := readinessRepo.ListHumanChecks(ctx, key)
+		if err != nil {
+			return nil, err
+		}
+		if pendingGoalClosure(review) {
+			return nil, fmt.Errorf("independent goal closure has not been synchronized")
+		}
+		if err := readiness.ValidateCurrentEvidence(readinessPolicy, *review, evidence, activeWaivers, humanChecks, now); err != nil {
+			return nil, err
+		}
+		evidenceDigest, err := readiness.EvidenceSetDigest(evidence, findings)
+		if err != nil {
+			return nil, err
+		}
+		policyDigest, err := readiness.PolicyDigest(readinessPolicy)
+		if err != nil {
+			return nil, err
+		}
+		cloudUpdatePreview, err := cloudUpdatePreviewFromEvidence(ctx, releasesRepo, review.Identity, evidence)
+		if err != nil {
+			return nil, err
+		}
+		return &releases.ReadinessApproval{Key: review.Key, Scenario: review.Identity.Scenario, ProfileID: review.Identity.ProfileID, CandidateCommit: review.Identity.CandidateCommit, ArtifactDigest: review.Identity.ArtifactDigest, CandidateID: review.Identity.CandidateID, DestinationRevisionID: review.Identity.DestinationRevisionID, AuthorizationEpoch: review.Identity.AuthorizationEpoch, EvidenceSetDigest: evidenceDigest, PolicyDigest: policyDigest, Targets: review.Identity.Targets, Channel: review.Identity.Channel, PolicyVersion: review.Identity.PolicyVersion, Status: string(review.Status), ApprovedAt: review.ApprovedAt, CloudUpdatePreview: cloudUpdatePreview}, nil
+
+	}
+}
+
+func profileVisibility(profilesRepo profiles.Repository) func(context.Context, string) (bool, error) {
+	return func(ctx context.Context, profileID string) (bool, error) {
+		profile, err := profilesRepo.Get(ctx, profileID)
+		if err != nil {
+			return false, err
+		}
+		return profile != nil && profile.ID == profileID, nil
+
+	}
+}
+
+func authorizeCandidateIntent(ctx context.Context) error {
+	if err := authz.RequireProductionReleasePreparation(ctx); err == nil {
+		return nil
+	}
+	return authz.RequireWrite(ctx)
+}
+
+func (srv *Server) configureDecisions(readinessDomainHandler *readinesshandler.ConnectHandler, approvalsRepo *deployments.SQLApprovalsRepository) {
+	routedDB, readinessRepo, logFn := srv.RoutedDB, srv.ReadinessRepo, LogStructured
+	// Ask, don't block: an agent asking to ship a release with no approved
+	// readiness review raises an operator decision through the shared
+	// operatordecision rail instead of a hard-refuse. The pending-ask store makes
+	// the raise idempotent and flood-capped; the resolution webhook re-validates
+	// the durable review and records the approval under the verified human.
+	decisionStore := internalReleaseDecision.NewSQLStore(routedDB)
+	decisionRaiser := operatordecision.Raiser{
+		Source:         readinesshandler.ReleaseDecisionSource,
+		Kind:           readinesshandler.ReleaseDecisionKind,
+		Store:          decisionStore,
+		Publisher:      eventbus.NewDiscoveredClient(context.Background()),
+		Clock:          systemDecisionClock{},
+		MaxOutstanding: 3,
+		Window:         24 * time.Hour,
+	}
+	srv.ReleasesHandler.WithReleaseDecisionRaiser(internalReleaseDecision.KeyedRaiser{Inner: decisionRaiser, Store: decisionStore}).WithReleaseGateLookup(releaseGateLookup(approvalsRepo))
+	srv.releaseDecisionReconciler = &internalReleaseDecision.Reconciler{
+		Store:     decisionStore,
+		Withdrawn: decisionRaiser,
+		Review: func(ctx context.Context, key string) (internalReleaseDecision.ReviewVerdict, error) {
+			review, err := readinessRepo.Get(ctx, key)
+			if err != nil {
+				return internalReleaseDecision.ReviewUnknown, err
+			}
+			switch {
+			case review == nil:
+				return internalReleaseDecision.ReviewUnknown, nil
+			case review.Status == readiness.ReviewApproved || review.Status == readiness.ReviewPromoted:
+				return internalReleaseDecision.ReviewApproved, nil
+			case review.Status == readiness.ReviewSuperseded:
+				return internalReleaseDecision.ReviewSuperseded, nil
+			}
+			return internalReleaseDecision.ReviewOpen, nil
+		},
+	}
+	releaseDecisionResolver := readinesshandler.NewReleaseDecisionResolver(readinessDomainHandler, decisionStore, approvalsRepo, logFn)
+	// The resolution webhook verifies an HMAC signature before any effect runs, so
+	// it is only safe to mount with a non-empty shared secret. Prefer the explicit
+	// env override; otherwise resolve (or mint) the shared vrooli-events secret
+	// through the credential authority — the SAME value the sender signs with.
+	webhookSecret, secretErr := resolveEventsWebhookSecret()
+	if !shouldMountDecisionWebhook(webhookSecret, secretErr) {
+		fields := map[string]interface{}{}
+		if secretErr != nil {
+			fields["error"] = secretErr.Error()
+		}
+		logFn("release decision webhook secret unavailable; webhook not mounted and answered releases will not be delivered", fields)
+	} else {
+		srv.DecisionWebhookHandler = readinesshandler.DecisionResolvedWebhook(webhookSecret, releaseDecisionResolver)
+		// Deliveries only reach the webhook when a vrooli-events subscription routes
+		// notification-hub ask resolutions to it. Start owns its bounded periodic
+		// reconciler so an Events restart can recover without restarting this server.
+		if port := strings.TrimSpace(os.Getenv("API_PORT")); port != "" {
+			srv.decisionSubscriptionTarget = "http://127.0.0.1:" + port + readinesshandler.DecisionEventWebhookPath
+		}
+	}
+}
+
+func (srv *Server) registerStreet(website shophandler.Website) error {
+	routedDB, profilesRepo := srv.RoutedDB, website.Profiles
+	catalog, err := ramp.Shops()
+	if err != nil {
+		return fmt.Errorf("shop catalog: %w", err)
+	}
+	ledger := shops.Ledger{DB: routedDB}
+	listings := listing.New(routedDB)
+	officeService := office.New(routedDB, catalog)
+	street := streetRoutes(srv.Router)
+	officehandler.Register(street, officeService)
+	walks := shopper.New(routedDB, nil).WithListingRefresh(func(ctx context.Context, result *ramp.JourneyResult, frames []ramp.ListingFrame) (int, error) {
+		if err := officeService.Permit(ctx, "pictures"); err != nil {
+			return 0, err
+		}
+		return listings.Refresh(ctx, result, frames)
+	})
+
+	website.Office, website.Listings, website.Shopper, website.Ledger = officeService, listings, walks, ledger
+	srv.Orchestrator.WithWebsiteGate(website.Gate)
+	srv.Orchestrator.WithTrialLedger(ledger)
+	srv.Orchestrator.WithBuildPermission(func(ctx context.Context) error {
+		if authz.RequireReleaseDecision(ctx) == nil {
+			return nil
+		}
+		return officeService.Permit(ctx, "pack")
+	})
+	listinghandler.New(listings).WithWalks(walks).WithPermissions(officeService.Permit).RegisterRoutes(street)
+	shopperhandler.New(walks, listings).WithRepairs(repairtask.Create).RegisterRoutes(street)
+	storepackagehandler.New(routedDB).RegisterRoutes(street)
+	businesshandler.Handler{Inbox: business.NewInbox(routedDB, catalog, walks.SupportWalks)}.RegisterRoutes(street)
+	destination := shophandler.Destination{Profiles: profilesRepo, Ledger: ledger}
+	(&shophandler.Handler{Office: officeService, Ledger: ledger, Listings: listings, Catalog: catalog, Adapters: map[string]ramp.ShopAdapter{"website": website, "linux": website, "chrome": destination, "vrooli": destination, "dir": destination}}).RegisterRoutes(street)
+
+	return nil
+}
+
+func pendingGoalClosure(review *readiness.Review) bool {
+	return review.GoalRef != "" && review.GoalClosedAt == nil
+}

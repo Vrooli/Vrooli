@@ -2,8 +2,10 @@ package evidence
 
 import (
 	"context"
+	"deployment-manager/cli/internal/documents"
 	"encoding/json"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -123,7 +125,7 @@ func defaultReportPath(getenv func(string) string, userHomeDir func() (string, e
 }
 
 func readReportFact(path string, now time.Time, staleAfter time.Duration) (*offersv1.Fact, error) {
-	contents, err := os.ReadFile(path)
+	contents, err := documents.Read(path)
 	if err != nil {
 		return nil, fmt.Errorf("read deployment report: %w", err)
 	}
@@ -135,6 +137,10 @@ func readReportFact(path string, now time.Time, staleAfter time.Duration) (*offe
 	if err != nil {
 		return nil, fmt.Errorf("parse deployment report generated_at: %w", err)
 	}
+	days := staleAfter / (24 * time.Hour)
+	if days < 0 || days > math.MaxInt32 {
+		return nil, fmt.Errorf("invalid report freshness period")
+	}
 	generated = generated.UTC()
 	now = now.UTC()
 	value := 1.0
@@ -145,7 +151,7 @@ func readReportFact(path string, now time.Time, staleAfter time.Duration) (*offe
 		Name:           "deployment_report_fresh",
 		Value:          value,
 		ObservedAt:     timestamppb.New(generated),
-		StaleAfterDays: int32(staleAfter / (24 * time.Hour)),
+		StaleAfterDays: int32(days),
 		Dimension:      "producer:deployment-manager",
 	}, nil
 }
@@ -166,6 +172,9 @@ func (h *handlers) publishReportFact(ctx cliapp.OperationContext) (*offersv1.Add
 	reportPath := strings.TrimSpace(ctx.Flag("report-path"))
 	if reportPath == "" {
 		reportPath = defaultReportPath(h.getenv, h.userHomeDir)
+	}
+	if reportPath == "" {
+		return nil, fmt.Errorf("cannot resolve deployment report location; specify --report-path")
 	}
 	fact, err := readReportFact(reportPath, h.now().UTC(), time.Duration(staleDays)*24*time.Hour)
 	if err != nil {

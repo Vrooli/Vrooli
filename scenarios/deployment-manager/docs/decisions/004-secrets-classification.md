@@ -24,6 +24,21 @@ Different secrets have fundamentally different characteristics:
 - API keys: User must provide from external service
 - Session secrets: Can be randomly generated on first run
 
+## Deployment Manager as publisher
+
+The LPBS dependency declares release management and aggregate shop sales.
+Those operations belong to the server. Its release principal exchanges
+an issued credential for a short-lived token. The previous service secret
+is a recovery path only while the principal remains unissued. A failed
+exchange does not trigger recovery. The separate metrics reader supplies
+Money, and missing access leaves the amounts unknown.
+
+The local and hosted server tiers resolve these credentials through the
+authority. Neither belongs in a desktop or phone bundle. These roles do
+not grant customers access to a paid feature of Deployment Manager.
+Introducing such a feature requires its own product decision and
+[monetization declaration](../../../test-genie/docs/phases/monetization-conformance/README.md).
+
 ## Decision
 
 Classify all secrets into **four classes** based on how they can be provisioned in bundles:

@@ -20,23 +20,33 @@
   "bindings": [
     {
       "id": "deployment-manager/readiness-reviews/policy-check",
-      "effect": "read"
+      "effect": "read",
+      "optional": true,
+      "note": "An unavailable source leaves its rows unknown while other readings remain usable."
     },
     {
       "id": "deployment-manager/profiles/list",
-      "effect": "read"
+      "effect": "read",
+      "optional": true,
+      "note": "An unavailable source leaves its rows unknown while other readings remain usable."
     },
     {
       "id": "deployment-manager/readiness-reviews/list",
-      "effect": "read"
+      "effect": "read",
+      "optional": true,
+      "note": "An unavailable source leaves its rows unknown while other readings remain usable."
     },
     {
       "id": "deployment-manager/readiness-review-waivers/list",
-      "effect": "read"
+      "effect": "read",
+      "optional": true,
+      "note": "An unavailable source leaves its rows unknown while other readings remain usable."
     },
     {
       "id": "vrooli-memory/learning/measure",
-      "effect": "read"
+      "effect": "read",
+      "optional": true,
+      "note": "An unavailable source leaves its rows unknown while other readings remain usable."
     }
   ],
   "verbs": [

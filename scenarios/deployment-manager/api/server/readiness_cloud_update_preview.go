@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -46,6 +47,11 @@ func (p existingCloudUpdatePreviewProducer) CollectForPrepare(ctx context.Contex
 		}
 		return p.notApplicable(identity, criterion, "review is not bound to a durable destination revision"), nil
 	}
+
+	return p.collectDestination(ctx, identity, criterion, input)
+}
+
+func (p existingCloudUpdatePreviewProducer) collectDestination(ctx context.Context, identity readiness.ReviewIdentity, criterion readiness.Item, input *readiness.ExistingCloudUpdatePreviewInput) (readiness.EvidenceItem, error) {
 	if p.identities == nil {
 		return readiness.EvidenceItem{}, fmt.Errorf("release identity repository is not configured")
 	}
@@ -68,45 +74,83 @@ func (p existingCloudUpdatePreviewProducer) CollectForPrepare(ctx context.Contex
 	if strings.TrimSpace(input.DeploymentID) == "" || input.DeploymentID != destination.Revision.DestinationID {
 		return readiness.EvidenceItem{}, fmt.Errorf("preview deployment id does not match the durable destination revision")
 	}
+
+	return p.collectCandidate(ctx, identity, criterion, input)
+}
+
+func (p existingCloudUpdatePreviewProducer) collectCandidate(ctx context.Context, identity readiness.ReviewIdentity, criterion readiness.Item, input *readiness.ExistingCloudUpdatePreviewInput) (readiness.EvidenceItem, error) {
 	candidate, err := p.identities.GetCandidate(ctx, identity.CandidateID)
 	if err != nil || candidate == nil || candidate.ID != identity.CandidateID || strings.TrimSpace(candidate.Candidate.SourceRevision) == "" {
 		return readiness.EvidenceItem{}, fmt.Errorf("exact S2C release source revision is unavailable from candidate %q", identity.CandidateID)
 	}
-	if p.intents == nil {
-		return readiness.EvidenceItem{}, fmt.Errorf("candidate intent repository is unavailable for exact cloud source binding")
-	}
-	intentID, err := p.intents.CandidateIntentForCandidate(ctx, identity.CandidateID)
-	if err != nil || strings.TrimSpace(intentID) == "" {
-		return readiness.EvidenceItem{}, fmt.Errorf("immutable source intent is unavailable for candidate %q", identity.CandidateID)
-	}
-	intent, err := p.intents.GetCandidateIntent(ctx, intentID)
-	if err != nil || intent == nil || intent.ID != intentID || intent.SourceReleaseDigest == "" {
-		return readiness.EvidenceItem{}, fmt.Errorf("immutable source intent %q is unavailable for candidate %q", intentID, identity.CandidateID)
+
+	intent, err := p.sourceIntent(ctx, identity)
+	if err != nil {
+		return readiness.EvidenceItem{}, err
 	}
 	if strings.TrimSpace(input.CandidateReleaseDigest) == "" {
 		return readiness.EvidenceItem{}, fmt.Errorf("exact cloud update preview requires candidate_release_digest from the S2C release owner")
 	}
+
+	if !previewIntentMatches(intent, identity, candidate, input) {
+		return readiness.EvidenceItem{}, fmt.Errorf("selected S2C release and readiness identity do not match candidate %q immutable source intent", identity.CandidateID)
+	}
+
+	return p.requestPreview(ctx, identity, criterion, input)
+}
+
+func (p existingCloudUpdatePreviewProducer) sourceIntent(ctx context.Context, identity readiness.ReviewIdentity) (*releases.CandidateIntentRecord, error) {
+	if p.intents == nil {
+		return nil, fmt.Errorf("candidate intent repository is unavailable for exact cloud source binding")
+	}
+	intentID, err := p.intents.CandidateIntentForCandidate(ctx, identity.CandidateID)
+	if err != nil || strings.TrimSpace(intentID) == "" {
+		return nil, fmt.Errorf("immutable source intent is unavailable for candidate %q", identity.CandidateID)
+	}
+	intent, err := p.intents.GetCandidateIntent(ctx, intentID)
+	if err != nil || intent == nil || intent.ID != intentID || intent.SourceReleaseDigest == "" {
+		return nil, fmt.Errorf("immutable source intent %q is unavailable for candidate %q", intentID, identity.CandidateID)
+	}
+
+	return intent, nil
+}
+
+func previewIntentMatches(intent *releases.CandidateIntentRecord, identity readiness.ReviewIdentity, candidate *releases.CandidateRecord, input *readiness.ExistingCloudUpdatePreviewInput) bool {
+	if intent.SourceReleaseDigest != input.CandidateReleaseDigest || intent.CandidateCommit != candidate.Candidate.SourceRevision || candidate.ArtifactManifestDigest != identity.ArtifactDigest {
+		return false
+	}
+	return intentReviewMatches(intent, identity)
+}
+
+func intentReviewMatches(intent *releases.CandidateIntentRecord, identity readiness.ReviewIdentity) bool {
+	return intent.CandidateCommit == identity.CandidateCommit && intent.Scenario == identity.Scenario && intent.ProfileID == identity.ProfileID && intent.DestinationRevisionID == identity.DestinationRevisionID && intent.Channel == identity.Channel && int(intent.PolicyVersion) == identity.PolicyVersion && intent.AuthorizationEpoch == identity.AuthorizationEpoch && previewTargetsMatch(intent, identity)
+}
+
+func previewTargetsMatch(intent *releases.CandidateIntentRecord, identity readiness.ReviewIdentity) bool {
 	intentTargets := make(map[string]struct{}, len(intent.Targets))
 	for _, target := range intent.Targets {
 		intentTargets[target.ID] = struct{}{}
 	}
-	identityTargetsMatch := len(intentTargets) == len(identity.Targets)
+
+	if len(intentTargets) != len(identity.Targets) {
+		return false
+	}
 	for _, target := range identity.Targets {
 		if _, ok := intentTargets[target]; !ok {
-			identityTargetsMatch = false
-			break
+			return false
 		}
 	}
-	if intent.SourceReleaseDigest != input.CandidateReleaseDigest || intent.CandidateCommit != candidate.Candidate.SourceRevision || intent.CandidateCommit != identity.CandidateCommit || candidate.ArtifactManifestDigest != identity.ArtifactDigest || intent.Scenario != identity.Scenario || intent.ProfileID != identity.ProfileID || intent.DestinationRevisionID != identity.DestinationRevisionID || intent.Channel != identity.Channel || int(intent.PolicyVersion) != identity.PolicyVersion || intent.AuthorizationEpoch != identity.AuthorizationEpoch || !identityTargetsMatch {
-		return readiness.EvidenceItem{}, fmt.Errorf("selected S2C release and readiness identity do not match candidate %q immutable source intent", identity.CandidateID)
-	}
+	return true
+}
+
+func (p existingCloudUpdatePreviewProducer) requestPreview(ctx context.Context, identity readiness.ReviewIdentity, criterion readiness.Item, input *readiness.ExistingCloudUpdatePreviewInput) (readiness.EvidenceItem, error) {
 	if p.client == nil {
 		return readiness.EvidenceItem{}, fmt.Errorf("scenario-to-cloud preview owner is unavailable")
 	}
 	preview, err := p.client.PreviewCloudDeploymentUpdate(ctx, deployments.CloudDeploymentUpdatePreviewRequest{
 		DeploymentID: input.DeploymentID, TargetID: input.TargetID, CandidateID: identity.CandidateID,
 		CandidateReleaseDigest:  input.CandidateReleaseDigest,
-		CandidateSourceRevision: candidate.Candidate.SourceRevision,
+		CandidateSourceRevision: identity.CandidateCommit,
 		ManifestJSON:            input.ManifestJSON, CandidateBundleSHA256: input.CandidateBundleSHA256,
 		CandidateBundleSizeBytes: input.CandidateBundleSizeBytes, CandidateBundlePath: input.CandidateBundlePath,
 		DataCompatibility: input.DataCompatibility,
@@ -114,9 +158,21 @@ func (p existingCloudUpdatePreviewProducer) CollectForPrepare(ctx context.Contex
 	if err != nil {
 		return readiness.EvidenceItem{}, fmt.Errorf("compile existing cloud update preview: %w", err)
 	}
-	if preview == nil || preview.CurrentDeploymentObservedAt.IsZero() || preview.PlanDigest == "" || preview.TargetFingerprint == "" || preview.DeploymentFence == 0 || preview.CurrentBundleSHA256 == "" || preview.CurrentReleaseDigest == "" || preview.CandidateManifestDigest == "" || preview.CandidateBundleSHA256 == "" || preview.CandidateBundleSizeBytes <= 0 || preview.ChangeSummary == "" || preview.DowntimeSummary == "" || preview.RecoverySummary == "" || preview.DataCompatibility == "" || preview.DataCompatibilityEvidence == "" || preview.DeploymentID != input.DeploymentID || preview.TargetID != input.TargetID || preview.CandidateID != identity.CandidateID || preview.CandidateReleaseDigest != input.CandidateReleaseDigest || preview.CandidateSourceRevision != candidate.Candidate.SourceRevision {
+
+	if !completeOwnerPreview(preview) || preview.DeploymentID != input.DeploymentID || preview.TargetID != input.TargetID || preview.CandidateID != identity.CandidateID || preview.CandidateReleaseDigest != input.CandidateReleaseDigest || preview.CandidateSourceRevision != identity.CandidateCommit {
 		return readiness.EvidenceItem{}, fmt.Errorf("scenario-to-cloud preview owner returned incomplete review identity")
 	}
+
+	return p.previewEvidence(identity, criterion, preview)
+}
+
+func completeOwnerPreview(preview *deployments.CloudDeploymentUpdatePreview) bool {
+	return preview != nil && !preview.CurrentDeploymentObservedAt.IsZero() && preview.DeploymentFence != 0 && preview.CandidateBundleSizeBytes > 0 && !slices.Contains([]string{
+		preview.PlanDigest, preview.TargetFingerprint, preview.CurrentBundleSHA256, preview.CurrentReleaseDigest, preview.CandidateManifestDigest, preview.CandidateBundleSHA256, preview.ChangeSummary, preview.DowntimeSummary, preview.RecoverySummary, preview.DataCompatibility, preview.DataCompatibilityEvidence,
+	}, "")
+}
+
+func (p existingCloudUpdatePreviewProducer) previewEvidence(identity readiness.ReviewIdentity, criterion readiness.Item, preview *deployments.CloudDeploymentUpdatePreview) (readiness.EvidenceItem, error) {
 	var previewFields map[string]any
 	encodedPreview, err := json.Marshal(preview)
 	if err != nil {
@@ -178,6 +234,11 @@ func cloudUpdatePreviewFromEvidence(ctx context.Context, repository releases.Ide
 	if !strings.EqualFold(strings.TrimSpace(destination.Revision.Kind), "cloud") {
 		return nil, nil
 	}
+
+	return approvedCloudPreview(evidence, identity, destination.Revision.DestinationID)
+}
+
+func uniquePreviewEvidence(evidence []readiness.EvidenceItem) (*readiness.EvidenceItem, error) {
 	var matched *readiness.EvidenceItem
 	for index := range evidence {
 		item := &evidence[index]
@@ -192,12 +253,37 @@ func cloudUpdatePreviewFromEvidence(ctx context.Context, repository releases.Ide
 	if matched == nil || matched.Status != readiness.SignalPassed || matched.Applicability != "applicable" || matched.Producer != "deployment-manager" || matched.ProducerVersion != "s2c-update-preview-v1" || matched.ObservedAt.IsZero() {
 		return nil, fmt.Errorf("approved cloud readiness is missing current owner-produced update preview evidence")
 	}
+
+	return matched, nil
+}
+
+func approvedCloudPreview(evidence []readiness.EvidenceItem, identity readiness.ReviewIdentity, destinationID string) (*releases.CloudUpdatePreview, error) {
+	matched, err := uniquePreviewEvidence(evidence)
+	if err != nil {
+		return nil, err
+	}
 	var preview releases.CloudUpdatePreview
 	if err := json.Unmarshal([]byte(matched.Detail), &preview); err != nil {
 		return nil, fmt.Errorf("decode persisted S2C update preview evidence: %w", err)
 	}
-	if preview.SchemaVersion != "1" || preview.DeploymentID != destination.Revision.DestinationID || preview.CandidateID != identity.CandidateID || strings.TrimSpace(preview.TargetID) == "" || strings.TrimSpace(preview.TargetFingerprint) == "" || preview.DeploymentFence == 0 || strings.TrimSpace(preview.CurrentBundleSHA256) == "" || strings.TrimSpace(preview.CurrentReleaseDigest) == "" || strings.TrimSpace(preview.CandidateManifestDigest) == "" || strings.TrimSpace(preview.CandidateBundleSHA256) == "" || preview.CandidateBundleSizeBytes <= 0 || strings.TrimSpace(preview.PlanDigest) == "" || strings.TrimSpace(preview.ChangeSummary) == "" || strings.TrimSpace(preview.DowntimeSummary) == "" || strings.TrimSpace(preview.RecoverySummary) == "" || strings.TrimSpace(preview.DataCompatibility) == "" || strings.TrimSpace(preview.DataCompatibilityEvidence) == "" || preview.CurrentDeploymentObservedAt.IsZero() || matched.Reference != "scenario-to-cloud:update-preview:"+preview.PlanDigest {
+
+	if preview.SchemaVersion != "1" || preview.DeploymentID != destinationID || preview.CandidateID != identity.CandidateID || matched.Reference != "scenario-to-cloud:update-preview:"+preview.PlanDigest || !previewFieldsPresent(preview) {
 		return nil, fmt.Errorf("persisted S2C update preview does not match the approved candidate and destination")
 	}
 	return &preview, nil
+}
+
+func previewFieldsPresent(preview releases.CloudUpdatePreview) bool {
+	return preview.DeploymentFence != 0 && preview.CandidateBundleSizeBytes > 0 && !preview.CurrentDeploymentObservedAt.IsZero() && allPresent(
+		preview.TargetID, preview.TargetFingerprint, preview.CurrentBundleSHA256, preview.CurrentReleaseDigest, preview.CandidateManifestDigest, preview.CandidateBundleSHA256, preview.PlanDigest, preview.ChangeSummary, preview.DowntimeSummary, preview.RecoverySummary, preview.DataCompatibility, preview.DataCompatibilityEvidence,
+	)
+}
+
+func allPresent(values ...string) bool {
+	for _, value := range values {
+		if strings.TrimSpace(value) == "" {
+			return false
+		}
+	}
+	return true
 }

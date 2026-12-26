@@ -35,59 +35,27 @@ unavailable, the release must show that state rather than silently omit it.
 Use a named profile to make the target decision reproducible:
 
 ```bash
-deployment-manager profile create my-profile my-scenario --tier 2
-deployment-manager profile show my-profile
+deployment-manager profiles create my-profile my-scenario --tier 2 --json
+# Set PROFILE_ID to the returned profile identifier.
+deployment-manager profiles show "$PROFILE_ID"
 ```
 
 The profile is operator intent. It is not a release approval.
 
-## 2. Analyze dependencies and fitness
+## 2. Inspect dependencies
 
-```bash
-deployment-manager analyze my-scenario
-deployment-manager fitness my-scenario --tier 2
-```
+Read the scenario graph in Scenario Dependency Analyzer. Check each required service against the target environment, especially native binaries and databases.
 
-Review the complete dependency graph, not only the scenario’s direct imports.
-The result should identify:
+## 3. Resolve blockers
 
-- required scenarios and resources;
-- RAM, CPU, disk, GPU, network, and host-tool requirements;
-- platform and architecture coverage;
-- licensing or distribution limitations;
-- secret classes and provisioning strategies;
-- supported, conditional, degraded, and unsupported routes;
-- compatible dependency swaps and their functional limitations.
+Change incompatible dependencies in the scenario and test the affected workflows. Existing profile substitutions are still read during export. Verify the resulting manifest before relying on them.
 
-A fitness score is a decision aid. It is not a substitute for target evidence.
-
-## 3. Resolve blockers explicitly
-
-When a dependency is not desktop-compatible, inspect the available swaps:
-
-```bash
-deployment-manager swaps list my-scenario
-deployment-manager swaps analyze postgres sqlite
-deployment-manager profile swap my-profile add postgres sqlite
-```
-
-Every swap must record its reason and limitations. A swap is not valid merely
-because the replacement starts: the scenario must use the replacement correctly,
-and migrations or data compatibility must be proven.
-
-Infrastructure secrets must be removed by a swap or an explicit remote route.
-They must never be copied into a desktop artifact.
-
-## 4. Validate the target plan
+## 4. Preview the target plan
 
 Run a dry run before building a release artifact:
 
 ```bash
-deployment-manager deploy-desktop \
-  --profile my-profile \
-  --platforms linux \
-  --dry-run \
-  --timeout 20m
+deployment-manager deploy-desktop --commit "$(git rev-parse HEAD)" --profile "$PROFILE_ID" --platforms linux --dry-run --timeout 20m
 ```
 
 Review the generated plan for each resource:
@@ -111,10 +79,7 @@ useful for investigation while remaining non-promotable.
 Run the pipeline after the plan is understood:
 
 ```bash
-deployment-manager deploy-desktop \
-  --profile my-profile \
-  --platforms linux \
-  --timeout 20m
+deployment-manager deploy-desktop --commit "$(git rev-parse HEAD)" --profile "$PROFILE_ID" --platforms linux --timeout 20m
 ```
 
 The ramp owns the following work:

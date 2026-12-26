@@ -18,11 +18,13 @@ commercial subscription tier; see the [Deployment Hub vocabulary](../../../../do
 | Plane | Owns | Repo surface |
 | --- | --- | --- |
 | deployment-manager | Profile, readiness review, release identity, publish gate, release record | `api/releases`, `api/readiness` |
-| scenario-to-desktop | Electron build, packaging, signing, publish handoff | `api/pipeline`, `api/deploy` |
+| scenario-to-desktop | Electron build, packaging, signing, private upload | `api/pipeline`, `api/deploy` |
 | landing-page-business-suite | Artifact bytes, catalog, immutable channel revisions, update feed | `api/internal/delivery` |
 
-deployment-manager owns the decision to publish. The desktop ramp performs the
-publication only after the release gate selects it.
+Nashira owns the decision and the public promotion. The desktop ramp stages
+private artifacts. Its credential can no longer promote the website channel.
+Only a successful download and digest check through Observe establishes that
+the website is open.
 
 ## Platform and architecture rule
 
@@ -46,22 +48,16 @@ Local services run through the lifecycle:
 
 ```bash
 vrooli scenario start deployment-manager
+vrooli scenario wait deployment-manager
 vrooli scenario start scenario-to-desktop
+vrooli scenario wait scenario-to-desktop
 vrooli scenario start landing-page-business-suite
+vrooli scenario wait landing-page-business-suite
 ```
 
-Every profile, release, and approval mutation requires a verified human
-operator. Authenticate against the identity provider and pin the token to the
-CLI before any mutating command:
+Use the signed-in workspace and its verified access to Deployment Manager. The review and publication decisions require an independent human operator. An agent's delegated permission to prepare a draft cannot approve a release. Never paste credentials into shell arguments, examples or receipts.
 
-```bash
-scenario-authenticator auth login --email <operator> --resource deployment-manager
-deployment-manager configure token <access_token>
-```
-
-The deployment-manager audience is `scenario-authenticator:deployment-manager`.
-Read-only commands may work signed out; mutations do not. This is the boundary
-that a first release always stops at until the operator supplies the credential.
+Check access with `deployment-manager profiles list`. If the service returns 401 or 403, restore the session or request the missing capability through the workspace. A working health endpoint cannot establish permission to read private profiles.
 
 LPBS must have all of the following before a governed release can complete:
 
@@ -85,8 +81,9 @@ Authority that is not code:
 ## 1. Create the profile
 
 ```bash
-deployment-manager profiles create web-console-desktop web-console --tier 2
-deployment-manager profiles show web-console-desktop
+deployment-manager profiles create web-console-desktop web-console --tier 2 --json
+# Set PROFILE_ID to the returned identifier.
+deployment-manager profiles show "$PROFILE_ID"
 ```
 
 Record the profile ID. It is the key for the release config, candidate, and
@@ -94,11 +91,12 @@ release start.
 
 ## 2. Configure LPBS release coordinates
 
-Open the profile in the deployment-manager UI and fill the LPBS release config
-card, or `PUT /api/v1/profiles/{profile_id}/lpbs-config`:
+Use the generated `LPBSService.SaveConfig` operation. Supply the profile ID
+and the public site coordinates in the request.
 
 ```json
 {
+  "profile_id": "<profile-id>",
   "lpbs_domain": "https://<lpbs-host>",
   "lpbs_remote_profile": "<remote-profile-tag>",
   "lpbs_app_key": "web-console",
@@ -154,7 +152,7 @@ deployment-manager releases register-candidate --file candidate.json
         "format": "appimage"
       },
       "immutable_ref": "s3://<bucket>/<final-artifact>",
-      "digest": "sha512:<final-artifact-digest>",
+      "digest": "sha256:<final-artifact-digest>",
       "size_bytes": 123456789,
       "signature_digest": "sha256:<signature-digest>",
       "signer_ref": "vrooli/desktop-signing"
@@ -178,83 +176,91 @@ deployment-manager releases register-destination --file destination.json
   "destination_id": "<remote-profile-tag>",
   "configuration_digest": "sha256:<lpbs-config-digest>",
   "channel": "stable",
-  "destination_revision_id": "web-console-stable-1"
+  "expected_channel_revision": "0"
 }
 ```
 
 `destination_id` must equal the LPBS remote profile in the profile release
-config. The channel must match the release channel.
+config. Bind the actual numeric head revision from the site. Zero is only
+valid before the first promotion. A changed revision requires a fresh review.
+The channel must match the release channel.
 
 ## 5. Prepare and approve readiness
 
-Prepare the review with the exact candidate commit, artifact manifest digest,
-channel, and target set:
+Use the candidate commit and artifact manifest digest from the registered build. Set the destination revision and authorization epoch from the same review context. This example assumes a paid commercial release of Web Console on stable Linux.
 
 ```bash
-deployment-manager readiness-reviews prepare \
-  web-console <profile_id> <git-commit> <artifact_manifest_digest> stable linux-x64 \
-  --fact commercial_release=true --fact paid_release=true \
-  --candidate-id <candidate_id> \
-  --destination-revision-id <destination_revision_id> \
-  --authorization-epoch 1
+deployment-manager readiness-reviews prepare web-console "$PROFILE_ID" "$COMMIT" "$ARTIFACT_DIGEST" stable linux-x64 --fact commercial_release=true --fact paid_release=true --candidate-id "$CANDIDATE_ID" --destination-revision-id "$DESTINATION_REVISION_ID" --authorization-epoch "$AUTHORIZATION_EPOCH"
 ```
 
-Collect or report producer evidence, then inspect and approve:
+Set `REVIEW_KEY` from the result. Collect the producer evidence, then inspect the review for missing or failed criteria.
 
 ```bash
-deployment-manager --json readiness-reviews get <review_key>
-deployment-manager readiness-reviews approve \
-  <review_key> web-console <profile_id> <git-commit> <artifact_manifest_digest> stable <actor> linux-x64 \
-  --candidate-id <candidate_id> \
-  --destination-revision-id <destination_revision_id> \
-  --authorization-epoch 1
+deployment-manager readiness-reviews get "$REVIEW_KEY" --json
 ```
 
-Approval requires the required criteria to be satisfied or explicitly waived
-under policy. A missing owner producer stays visible as missing proof; never
+Only the independent reviewer who has decided to approve this exact release should run the next command. The actor label must identify that reviewer. The server verifies the session independently.
+
+```bash
+deployment-manager readiness-reviews approve "$REVIEW_KEY" web-console "$PROFILE_ID" "$COMMIT" "$ARTIFACT_DIGEST" stable "$ACTOR" linux-x64 --candidate-id "$CANDIDATE_ID" --destination-revision-id "$DESTINATION_REVISION_ID" --authorization-epoch "$AUTHORIZATION_EPOCH"
+```
+
+Each required criterion must pass or carry a waiver permitted by policy. A missing owner producer stays visible as missing proof; never
 waive a criterion only to make the gate pass. See the
 [evidence contract](../guides/evidence-contract.md) and the
 [qualification gap register](../internal/QUALIFICATION-GAP-REGISTER.md) for which
 owners still need live provisioning.
 
-## 6. Start the release
+## 6. Open the shop
 
-```bash
-deployment-manager releases start <profile_id> \
-  --commit <git-commit> \
-  --version <semver> \
-  --channel stable \
-  --platforms linux-x64 \
-  --artifact-digest <artifact_manifest_digest> \
-  --candidate-id <candidate_id> \
-  --destination-revision-id <destination_revision_id> \
-  --readiness-review-key <review_key> \
-  --authorization-epoch 1 \
-  --idempotency-key web-console-<semver>-stable
+Use `deployment-manager shops list web-console` to inspect the listing, seller
+papers, available actions and latest receipt. Finish the isolated shopper walk
+on the exact signed file. A missing walk, an unresolved step or a new digest
+keeps the public gate closed. Use a hidden test app for rehearsal.
+
+A verified operator holds **Open** for one app, website, version and platform.
+For an authenticated operator using the CLI, the equivalent request is
+`deployment-manager shops call website open request.json`. The request binds the
+actual app profile, reviewed candidate, file hash and customer-facing version.
+
+```json
+{
+  "app": "web-console",
+  "profile": "<profile-id>",
+  "channel": "stable",
+  "platform": "linux",
+  "key": "<unique-call-key>",
+  "approval_id": "<approved-review-key>",
+  "version": "<semver>",
+  "digest": "sha256:<signed-installer-hash>",
+  "note": "<release notes for customers>"
+}
 ```
 
-deployment-manager validates the approved readiness binding, then runs the
-desktop ramp as a deploy-only pipeline with production trust. The ramp uploads
-each artifact through the LPBS proxy (presign, direct S3 PUT, commit), promotes
-the complete artifact set atomically, and reports the LPBS publication receipt
-back to the release record. The release then re-verifies every published target
-with a deep LPBS check that re-reads and hashes the stored bytes.
+The release owner snapshots the approved inputs and queues the work.
+Scenario to Desktop checks the candidate against the bytes it stages through
+the named remote profile. Nashira checks provenance, target coverage, the
+operator decision, papers and walk before advancing the website revision.
+The site must return the same artifact set, release, candidate, review, epoch
+and predecessor. An accepted request returns `waiting`.
 
-If the pipeline is durable, `releases start` returns an operation ID. Block on
-it once; do not poll:
-
-```bash
-deployment-manager releases operation <operation_id>
-```
+Keep the same key and request body when retrieving a lost answer. A key cannot
+be reused for a different request. When the result is `not_sure`, check the
+destination before issuing another change. See [shop operations](../guides/shops.md).
 
 ## 7. Verify and inspect
 
 ```bash
-deployment-manager releases get <release_id>
-deployment-manager releases verify <release_id> --deep
-deployment-manager releases dossier <release_id>
-deployment-manager releases health <release_id>
+deployment-manager releases get "$RELEASE_ID"
+deployment-manager releases verify "$RELEASE_ID" --deep
+deployment-manager releases dossier "$RELEASE_ID"
+deployment-manager releases health "$RELEASE_ID"
 ```
+
+Use **Check the public copy** to request the stable download without customer
+credentials and independently hash the returned file. A sign-in requirement
+needs separate paid-customer evidence. A private build or owner receipt alone
+cannot set the street to open.
 
 The release reaches `published` only when every requested target matches the
 expected version and SHA-512 on the channel. A mismatch records
@@ -273,14 +279,13 @@ reconciliation.
 
 ## Recovery
 
+Use the identities from the release dossier. Preview a halt before requesting a recovery decision.
+
 ```bash
-deployment-manager releases recover <release_id> \
-  --review-key <review_key> \
-  --candidate-id <candidate_id> \
-  --destination-revision-id <destination_revision_id> \
-  --action halt|withdraw|rollback|forward_repair \
-  --dry-run
+deployment-manager releases recover "$RELEASE_ID" --review-key "$REVIEW_KEY" --candidate-id "$CANDIDATE_ID" --destination-revision-id "$DESTINATION_REVISION_ID" --action halt --dry-run --json
 ```
+
+The other website actions are `withdraw`, `rollback` and `forward_repair`. Select one action per preview.
 
 Rollback and forward repair require explicit data compatibility and an exact
 predecessor revision. A halt is a durable offer gate; it does not mutate

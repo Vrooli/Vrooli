@@ -50,10 +50,7 @@ func TestHTTPAndroidRampValidatesImmutableArtifactAndReportsExactDeploymentIdent
 		}
 	}))
 	defer server.Close()
-	client := &HTTPAndroidRamp{BaseURL: server.URL, Client: server.Client(), Authorize: func(_ context.Context, r *http.Request) error {
-		r.Header.Set("Authorization", "Bearer scoped-android-token")
-		return nil
-	}}
+	client := &HTTPAndroidRamp{port: androidTestPort(server), Authorization: androidTestToken}
 	result, err := client.Start(context.Background(), AndroidValidationRequest{ProfileID: "profile-1", GitCommitHash: "0123456789012345678901234567890123456789", ArtifactRef: ref, Scenario: "example"})
 	if err != nil {
 		t.Fatal(err)
@@ -100,10 +97,7 @@ func TestHTTPAndroidRampRejectsUnavailableExplicitTargetBeforeCreatingMatrix(t *
 		}
 	}))
 	defer server.Close()
-	client := &HTTPAndroidRamp{BaseURL: server.URL, Client: server.Client(), Authorize: func(_ context.Context, r *http.Request) error {
-		r.Header.Set("Authorization", "Bearer scoped-android-token")
-		return nil
-	}}
+	client := &HTTPAndroidRamp{port: androidTestPort(server), Authorization: androidTestToken}
 	_, err := client.Start(context.Background(), AndroidValidationRequest{
 		ProfileID: "profile-1", GitCommitHash: "0123456789012345678901234567890123456789",
 		ArtifactRef: ref, Scenario: "example", TargetID: "android-physical-1",
@@ -149,9 +143,17 @@ func TestAndroidValidationHandlerRequiresReportReceiptAndBindsProfileScenario(t 
 	recorder = httptest.NewRecorder()
 	router := mux.NewRouter()
 	router.HandleFunc("/api/v1/android/validate/{run_id}", handler.Status).Methods(http.MethodGet)
+	for _, report := range []map[string]any{nil, {}, {"reported_at": nil}, {"reported_at": false}, {"reported_at": "invalid"}, {"reported_at": "0001-01-01T00:00:00Z"}} {
+		ramp.result.ReleaseReport = report
+		pending := httptest.NewRecorder()
+		router.ServeHTTP(pending, httptest.NewRequest(http.MethodGet, "/api/v1/android/validate/run-1", nil))
+		if pending.Code != http.StatusAccepted || !strings.Contains(pending.Body.String(), `"receipt_confirmed":false`) {
+			t.Errorf("unconfirmed receipt %v returned %d", report, pending.Code)
+		}
+	}
 	ramp.result.ReleaseReport = map[string]any{"reported_at": "2026-11-20T00:00:00Z"}
 	router.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/api/v1/android/validate/run-1", nil))
-	if recorder.Code != http.StatusOK {
+	if recorder.Code != http.StatusOK || !strings.Contains(recorder.Body.String(), `"receipt_confirmed":true`) {
 		t.Fatalf("reported matrix status=%d body=%s", recorder.Code, recorder.Body.String())
 	}
 	ramp.result.ReleaseReport = map[string]any{"error": "service principal rejected"}

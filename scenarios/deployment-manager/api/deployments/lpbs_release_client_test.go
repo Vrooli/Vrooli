@@ -99,7 +99,7 @@ func TestHTTPLPBSReleaseClientRequiresExactHaltReceipt(t *testing.T) {
 		if err := json.NewDecoder(r.Body).Decode(&request); err != nil || request["dry_run"] != true {
 			t.Fatalf("halt body = %#v err=%v", request, err)
 		}
-		_, _ = w.Write([]byte(`{"app_key":"demo","variant_key":"default","revision":4,"halted":true,"outcome":"preview","health":"unknown","dry_run":true}`))
+		_, _ = w.Write([]byte(`{"app_key":"demo","variant_key":"default","revision":4,"halted":true,"observed_at":"2026-01-01T00:00:00Z","outcome":"preview","health":"unknown","dry_run":true}`))
 	}))
 	defer server.Close()
 	client, err := NewHTTPLPBSReleaseClient(LPBSClientConfig{BaseURL: server.URL, ServiceSecret: "secret"})
@@ -422,5 +422,78 @@ func TestLazyLPBSReleaseClientRetriesResolutionOnLaterUse(t *testing.T) {
 	}
 	if attempts != 2 {
 		t.Fatalf("resolve attempts = %d, want 2 (resolution retried)", attempts)
+	}
+}
+
+func TestWebsiteChangesRequireMatchingExecutionMode(t *testing.T) {
+	for _, operation := range []string{"halt", "recover"} {
+		req := &LPBSRecoveryRequest{AppKey: "example", VariantKey: "default", ExpectedRevision: 4, Halted: true, Action: "rollback"}
+		receipt := LPBSRecoveryReceipt{AppKey: "example", VariantKey: "default", Revision: 4, Action: "rollback", Outcome: "halted", Halted: true, Health: "stopped", ObservedAt: time.Now(), ExternalReceipt: "remote-1"}
+		if !receipt.provesChange(req, operation) {
+			t.Fatalf("%s rejected a matching receipt", operation)
+		}
+		receipt.DryRun = true
+		if receipt.provesChange(req, operation) {
+			t.Fatalf("%s accepted a preview as execution", operation)
+		}
+		req.DryRun = true
+		receipt.DryRun = false
+		if receipt.provesChange(req, operation) {
+			t.Fatalf("%s accepted an execution as preview", operation)
+		}
+	}
+}
+
+func TestWebsiteTransportRejectsRedirectAndOversizedResponse(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/redirect":
+			http.Redirect(w, r, "/unexpected", http.StatusTemporaryRedirect)
+		case "/oversized":
+			_, _ = w.Write([]byte(strings.Repeat(" ", 1<<20+1)))
+		default:
+			t.Error("followed redirect")
+		}
+	}))
+	defer server.Close()
+	c, err := NewHTTPLPBSReleaseClient(LPBSClientConfig{BaseURL: server.URL, ServiceSecret: "secret"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.tokens = nil
+	for _, path := range []string{"/redirect", "/oversized"} {
+		if _, err := c.adminRequest(t.Context(), http.MethodGet, path, nil); err == nil {
+			t.Fatal(path)
+		}
+	}
+}
+
+func TestTrialCandidateUsesReadOnlyRemoteQuery(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v1/admin/remote-profiles":
+			fmt.Fprint(w, `[{"id":42,"tag":"owner"}]`)
+		case "/api/v1/admin/remote-profiles/42/proxy":
+			var proxy struct {
+				Method, Path string
+				Query        map[string]string
+				Body         json.RawMessage
+			}
+			if err := json.NewDecoder(r.Body).Decode(&proxy); err != nil || proxy.Method != "GET" || proxy.Path != "/admin/download-channels/trial" || len(proxy.Body) != 0 || proxy.Query["candidate_version"] != "1.5.0" || proxy.Query["app_key"] != "notes" {
+				t.Errorf("unexpected trial proxy: %+v, %v", proxy, err)
+			}
+			fmt.Fprint(w, `{"data":{"revision":5,"state":"none","stable_version":"1.4.0","limit":10,"candidate":{"version":"1.5.0","eligible":true,"reason":""}}}`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+	c, err := NewHTTPLPBSReleaseClient(LPBSClientConfig{BaseURL: server.URL, ServiceSecret: "test", Tokens: unissuedReleaseTokens()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	trial, err := c.WebsiteTrial(t.Context(), "owner", TrialChange{AppKey: "notes", Platform: "linux", Variant: "default", Version: "1.5.0"})
+	if err != nil || !trial.CanStart("1.5.0", 5, 0) {
+		t.Fatalf("trial %+v, %v", trial, err)
 	}
 }

@@ -47,37 +47,75 @@ func (c *Commands) AndroidValidate(args []string) error {
 	if err != nil {
 		return fmt.Errorf("Android deployment validation failed: %w", err)
 	}
-	var accepted struct {
-		RunID string `json:"run_id"`
+	var accepted androidIdentity
+	if err := json.Unmarshal(body, &accepted); err != nil || !accepted.matches(payload) {
+		return errors.New("deployment-manager returned an incomplete or mismatched Android validation identity")
 	}
-	if err := json.Unmarshal(body, &accepted); err != nil || strings.TrimSpace(accepted.RunID) == "" {
-		return fmt.Errorf("deployment-manager returned no Android validation run id")
+	return c.waitForAndroid(accepted, *format, *timeout)
+}
+
+// Keep the selected device and immutable bytes bound to the original request
+// across every poll, including when the producer selected the sole device.
+type androidIdentity struct {
+	RunID    string `json:"run_id"`
+	Profile  string `json:"profile_id"`
+	Commit   string `json:"git_commit_hash"`
+	Artifact string `json:"artifact_ref"`
+	Digest   string `json:"artifact_digest"`
+	Target   string `json:"target_id"`
+	Matrix   string `json:"matrix_id"`
+	Scenario string `json:"scenario"`
+}
+
+func (id androidIdentity) matches(request map[string]string) bool {
+	return id.RunID != "" && id.Matrix != "" && id.Scenario != "" && id.Digest != "" && id.Target != "" &&
+		id.Profile == request["profile_id"] && id.Commit == request["git_commit_hash"] && id.Artifact == request["artifact_ref"] &&
+		(request["target_id"] == "" || id.Target == request["target_id"])
+}
+
+func (id androidIdentity) outcome(status []byte) (bool, error) {
+	var result struct {
+		androidIdentity
+		State      string `json:"state"`
+		GatePassed bool   `json:"gate_passed"`
+		Confirmed  *bool  `json:"receipt_confirmed"`
 	}
-	deadline := time.Now().Add(*timeout)
+	if err := json.Unmarshal(status, &result); err != nil {
+		return false, fmt.Errorf("decode Android validation status: %w", err)
+	}
+	if result.androidIdentity != id {
+		return false, errors.New("Android validation identity changed while waiting for a receipt")
+	}
+	if result.Confirmed == nil {
+		return false, errors.New("deployment-manager did not supply an Android receipt decision")
+	}
+	if !*result.Confirmed {
+		return false, nil
+	}
+	if result.State != "completed" || !result.GatePassed {
+		return true, fmt.Errorf("Android validation run %s did not pass its release gate", id.RunID)
+	}
+	return true, nil
+}
+
+func (c *Commands) waitForAndroid(accepted androidIdentity, format string, timeout time.Duration) error {
+	deadline := time.Now().Add(timeout)
 	for {
-		status, err := c.api.Request("GET", "/api/v1/android/validate/"+url.PathEscape(accepted.RunID), nil, nil)
+		status, err := c.api.Get("/api/v1/android/validate/"+url.PathEscape(accepted.RunID), nil)
 		if err != nil {
 			return fmt.Errorf("Android validation run %s did not produce a confirmed evidence receipt: %w", accepted.RunID, err)
 		}
-		var result struct {
-			State         string         `json:"state"`
-			GatePassed    bool           `json:"gate_passed"`
-			ReleaseReport map[string]any `json:"release_report"`
+		done, err := accepted.outcome(status)
+		if done {
+			cmdutil.PrintByFormat(format, status)
 		}
-		if err := json.Unmarshal(status, &result); err != nil {
-			return fmt.Errorf("decode Android validation status: %w", err)
+		if done || err != nil {
+			return err
 		}
-		receiptAt := strings.TrimSpace(fmt.Sprint(result.ReleaseReport["reported_at"]))
-		if (result.State == "completed" || result.State == "failed" || result.State == "cancelled") && receiptAt != "" && receiptAt != "<nil>" {
-			cmdutil.PrintByFormat(*format, status)
-			if !result.GatePassed {
-				return fmt.Errorf("Android validation run %s did not pass its release gate", accepted.RunID)
-			}
-			return nil
-		}
-		if time.Now().After(deadline) {
+		remaining := time.Until(deadline)
+		if remaining <= 0 {
 			return fmt.Errorf("Android validation run %s is still running or waiting for its evidence receipt; inspect it with scenario-to-android android matrix-get %s", accepted.RunID, accepted.RunID)
 		}
-		time.Sleep(3 * time.Second)
+		time.Sleep(min(remaining, 3*time.Second))
 	}
 }

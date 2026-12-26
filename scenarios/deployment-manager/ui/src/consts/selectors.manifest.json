@@ -1,150 +1,59 @@
 {
   "schemaVersion": 1,
   "selectors": {
-    "layout.rootContainer": {
-      "testId": "app-root",
-      "selector": "[data-testid=\"app-root\"]"
+    "street.heading": {
+      "testId": "street-heading",
+      "selector": "[data-testid=\"street-heading\"]"
     },
-    "layout.navDashboard": {
-      "testId": "nav-dashboard",
-      "selector": "[data-testid=\"nav-dashboard\"]"
+    "street.apps": {
+      "testId": "app-tray",
+      "selector": "[data-testid=\"app-tray\"]"
     },
-    "layout.navProfiles": {
-      "testId": "nav-profiles",
-      "selector": "[data-testid=\"nav-profiles\"]"
+    "street.door": {
+      "testId": "shop-door",
+      "selector": "[data-testid=\"shop-door\"]"
     },
-    "layout.navAnalyze": {
-      "testId": "nav-analyze",
-      "selector": "[data-testid=\"nav-analyze\"]"
+    "street.needs": {
+      "testId": "needs",
+      "selector": "[data-testid=\"needs\"]"
     },
-    "layout.navDeployments": {
-      "testId": "nav-deployments",
-      "selector": "[data-testid=\"nav-deployments\"]"
+    "street.add": {
+      "testId": "add-app",
+      "selector": "[data-testid=\"add-app\"]"
     },
-    "dashboard.heading": {
-      "testId": "dashboard-heading",
-      "selector": "[data-testid=\"dashboard-heading\"]"
+    "picker.search": {
+      "testId": "app-search",
+      "selector": "[data-testid=\"app-search\"]"
     },
-    "dashboard.newProfileButton": {
-      "testId": "new-profile-button",
-      "selector": "[data-testid=\"new-profile-button\"]"
-    },
-    "dashboard.profileCard": {
-      "testId": "profile-card",
-      "selector": "[data-testid=\"profile-card\"]"
-    },
-    "profiles.list": {
-      "testId": "profiles-list",
-      "selector": "[data-testid=\"profiles-list\"]"
-    },
-    "profiles.item": {
-      "testId": "profile-item",
-      "selector": "[data-testid=\"profile-item\"]"
-    },
-    "profileForm.form": {
-      "testId": "profile-form",
-      "selector": "[data-testid=\"profile-form\"]"
-    },
-    "profileForm.nameInput": {
-      "testId": "profile-name-input",
-      "selector": "[data-testid=\"profile-name-input\"]"
-    },
-    "profileForm.scenarioInput": {
-      "testId": "profile-scenario-input",
-      "selector": "[data-testid=\"profile-scenario-input\"]"
-    },
-    "profileForm.tierSelector": {
-      "testId": "tier-selector",
-      "selector": "[data-testid=\"tier-selector\"]"
-    },
-    "profileForm.createSubmit": {
-      "testId": "create-profile-submit",
-      "selector": "[data-testid=\"create-profile-submit\"]"
-    },
-    "analyze.form": {
-      "testId": "analyze-form",
-      "selector": "[data-testid=\"analyze-form\"]"
-    },
-    "analyze.scenarioInput": {
-      "testId": "scenario-input",
-      "selector": "[data-testid=\"scenario-input\"]"
-    },
-    "analyze.analyzeButton": {
-      "testId": "analyze-button",
-      "selector": "[data-testid=\"analyze-button\"]"
-    },
-    "analyze.fitnessScores": {
-      "testId": "fitness-scores",
-      "selector": "[data-testid=\"fitness-scores\"]"
-    },
-    "analyze.dependencyTree": {
-      "testId": "dependency-tree",
-      "selector": "[data-testid=\"dependency-tree\"]"
-    },
-    "profileDetail.detail": {
-      "testId": "profile-detail",
-      "selector": "[data-testid=\"profile-detail\"]"
-    },
-    "profileDetail.deployButton": {
-      "testId": "deploy-button",
-      "selector": "[data-testid=\"deploy-button\"]"
-    },
-    "profileDetail.config": {
-      "testId": "profile-config",
-      "selector": "[data-testid=\"profile-config\"]"
-    },
-    "deployments.list": {
-      "testId": "deployments-list",
-      "selector": "[data-testid=\"deployments-list\"]"
-    },
-    "deployments.item": {
-      "testId": "deployment-item",
-      "selector": "[data-testid=\"deployment-item\"]"
-    },
-    "deployments.status": {
-      "testId": "deployment-status",
-      "selector": "[data-testid=\"deployment-status\"]"
-    },
-    "deployments.logs": {
-      "testId": "deployment-logs",
-      "selector": "[data-testid=\"deployment-logs\"]"
-    },
-    "health.status": {
-      "testId": "health-status",
-      "selector": "[data-testid=\"health-status\"]"
-    },
-    "evidence.heading": {
-      "testId": "evidence-heading",
-      "selector": "[data-testid=\"evidence-heading\"]"
-    },
-    "evidence.commitInput": {
-      "testId": "evidence-commit-input",
-      "selector": "[data-testid=\"evidence-commit-input\"]"
-    },
-    "evidence.reviewIntro": {
-      "testId": "evidence-review-intro",
-      "selector": "[data-testid=\"evidence-review-intro\"]"
-    },
-    "evidence.gateStatus": {
-      "testId": "evidence-gate-status",
-      "selector": "[data-testid=\"evidence-gate-status\"]"
-    },
-    "evidence.producerRecording": {
-      "testId": "evidence-producer-recording",
-      "selector": "[data-testid=\"evidence-producer-recording\"]"
-    },
-    "releases.heading": {
-      "testId": "releases-heading",
-      "selector": "[data-testid=\"releases-heading\"]"
-    },
-    "releases.recordsIntro": {
-      "testId": "releases-records-intro",
-      "selector": "[data-testid=\"releases-records-intro\"]"
+    "shop.heading": {
+      "testId": "shop-heading",
+      "selector": "[data-testid=\"shop-heading\"]"
     }
   },
-  "dynamicSelectors": {},
+  "dynamicSelectors": {
+    "entry.heading": {
+      "description": "Inspect street-heading or the workspace access prompt",
+      "selectorPattern": "[data-testid=\"street-heading\"], .sky.locked .sh h1",
+      "params": []
+    },
+    "entry.apps": {
+      "description": "Inspect app-tray or the workspace access prompt",
+      "selectorPattern": "[data-testid=\"app-tray\"], .sky.locked .sh p",
+      "params": []
+    },
+    "entry.needs": {
+      "description": "Inspect needs or the workspace access prompt",
+      "selectorPattern": "[data-testid=\"needs\"], .sky.locked .sh button",
+      "params": []
+    },
+    "entry.search": {
+      "description": "Inspect app-search or the workspace access prompt",
+      "selectorPattern": "[data-testid=\"app-search\"], .sky.locked .sh button",
+      "params": []
+    }
+  },
   "sources": {
     "ui/src/consts/selectors.library.ts": "b59c9936b32366ad576ac2f7b9f9690194df4834f034ef71efa4836e71883eda",
-    "ui/src/consts/selectors.ts": "ae88dba095ecc9f394ff8b439552fa06febbfc1ed006c45e5ae1802b3d0a80fa"
+    "ui/src/consts/selectors.ts": "8678d1b4085de9e9dc52ea8aead4a46198f03dd90ea3980419cbfa80b37fbee9"
   }
 }

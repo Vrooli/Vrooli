@@ -66,10 +66,15 @@ func (s typedOperationService) Recover(_ context.Context, request *connect.Reque
 	if s.recoverRequest != nil {
 		*s.recoverRequest = *request.Msg
 	}
-	return connect.NewResponse(&releasesv1.RecoverReleaseResponse{ReleaseId: "r1", Receipt: &releasesv1.RecoveryReceipt{
+	receipt := &releasesv1.RecoveryReceipt{
 		ReleaseId: "r1", CandidateId: "candidate-1", DestinationRevisionId: "destination-1", DeploymentId: "deployment-1",
-		Action: "halt", Outcome: "halted", Health: "stopped", ExternalReceipt: "owner-receipt-1", ObservedAt: timestamppb.New(time.Unix(1, 0).UTC()),
-	}}), nil
+		Action: request.Msg.Action, Outcome: "preview", Health: "unknown", DryRun: request.Msg.DryRun, PreviewRef: "preview-1",
+	}
+	if !receipt.DryRun {
+		receipt.Outcome, receipt.Health = "rolled_back", "healthy"
+		receipt.ExternalReceipt, receipt.ObservedAt = "owner-receipt-1", timestamppb.New(time.Unix(1, 0).UTC())
+	}
+	return connect.NewResponse(&releasesv1.RecoverReleaseResponse{ReleaseId: "r1", DryRun: receipt.DryRun, Receipt: receipt}), nil
 }
 
 func (typedOperationService) RegisterCandidate(context.Context, *connect.Request[releasesv1.RegisterCandidateRequest]) (*connect.Response[releasesv1.RegisterCandidateResponse], error) {
@@ -93,11 +98,11 @@ func (typedOperationService) GetOperation(context.Context, *connect.Request[rele
 }
 
 func TestRegisterCommandsRequireFile(t *testing.T) {
-	cmd := New(nil)
-	if err := cmd.Run([]string{"register-candidate"}); err == nil || !strings.Contains(err.Error(), "--file is required") {
+
+	if err := runRelease(t, nil, []string{"register-candidate"}); err == nil || !strings.Contains(err.Error(), "missing required flag --file") {
 		t.Fatalf("expected --file required error, got %v", err)
 	}
-	if err := cmd.Run([]string{"register-destination"}); err == nil || !strings.Contains(err.Error(), "--file is required") {
+	if err := runRelease(t, nil, []string{"register-destination"}); err == nil || !strings.Contains(err.Error(), "missing required flag --file") {
 		t.Fatalf("expected --file required error, got %v", err)
 	}
 }
@@ -116,7 +121,7 @@ func TestRegisterCandidateUsesTypedService(t *testing.T) {
 	cmdutil.SetGlobalFormat("text")
 	defer cmdutil.SetGlobalFormat("json")
 	out := captureOutput(t, func() {
-		if err := NewWithOperationClient(nil, client).Run([]string{"register-candidate", "--file", path}); err != nil {
+		if err := runRelease(t, client, []string{"register-candidate", "--file", path}); err != nil {
 			t.Fatalf("register-candidate: %v", err)
 		}
 	})
@@ -141,7 +146,7 @@ func TestRegisterDestinationUsesTypedService(t *testing.T) {
 	cmdutil.SetGlobalFormat("text")
 	defer cmdutil.SetGlobalFormat("json")
 	out := captureOutput(t, func() {
-		if err := NewWithOperationClient(nil, client).Run([]string{"register-destination", "--file", path}); err != nil {
+		if err := runRelease(t, client, []string{"register-destination", "--file", path}); err != nil {
 			t.Fatalf("register-destination: %v", err)
 		}
 	})
@@ -178,22 +183,9 @@ func captureOutput(t *testing.T, fn func()) string {
 	return buf.String()
 }
 
-func TestRunRequiresSubcommand(t *testing.T) {
-	if err := New(nil).Run(nil); err == nil {
-		t.Fatalf("expected error when subcommand missing")
-	}
-}
-
-func TestUnknownSubcommand(t *testing.T) {
-	if err := New(nil).Run([]string{"frobnicate"}); err == nil ||
-		!strings.Contains(err.Error(), "unknown releases subcommand") {
-		t.Fatalf("expected unknown subcommand error, got %v", err)
-	}
-}
-
 func TestListRequiresProfileID(t *testing.T) {
-	if err := New(nil).Run([]string{"list"}); err == nil ||
-		!strings.Contains(err.Error(), "profile ID is required") {
+	if err := runRelease(t, nil, []string{"list"}); err == nil ||
+		!strings.Contains(err.Error(), "profile_id") {
 		t.Fatalf("expected profile ID required error, got %v", err)
 	}
 }
@@ -207,7 +199,7 @@ func TestHealthRendersReceiptBackedStanding(t *testing.T) {
 	}))
 	defer srv.Close()
 	out := captureOutput(t, func() {
-		if err := New(testAPIClient(srv.URL)).Run([]string{"health", "r1"}); err != nil {
+		if err := runGroup(t, testAPIClient(srv.URL), nil, []string{"health", "r1"}); err != nil {
 			t.Fatalf("health: %v", err)
 		}
 	})
@@ -217,17 +209,17 @@ func TestHealthRendersReceiptBackedStanding(t *testing.T) {
 }
 
 func TestStartRequiresFlags(t *testing.T) {
-	cmd := New(nil)
-	if err := cmd.Run([]string{"start"}); err == nil ||
-		!strings.Contains(err.Error(), "profile ID is required") {
+
+	if err := runRelease(t, nil, strings.Fields("start --commit abc --version 1 --artifact-digest sha256:file --candidate-id id --destination-revision-id dest --readiness-review-key key --authorization-epoch 1")); err == nil ||
+		!strings.Contains(err.Error(), "profile_id") {
 		t.Fatalf("expected profile ID required error, got %v", err)
 	}
-	if err := cmd.Run([]string{"start", "p1"}); err == nil ||
-		!strings.Contains(err.Error(), "--commit is required") {
+	if err := runRelease(t, nil, []string{"start", "p1"}); err == nil ||
+		!strings.Contains(err.Error(), "missing required flag --commit") {
 		t.Fatalf("expected commit required error, got %v", err)
 	}
-	if err := cmd.Run([]string{"start", "p1", "--commit", "abc"}); err == nil ||
-		!strings.Contains(err.Error(), "--version is required") {
+	if err := runRelease(t, nil, []string{"start", "p1", "--commit", "abc"}); err == nil ||
+		!strings.Contains(err.Error(), "missing required flag --version") {
 		t.Fatalf("expected version required error, got %v", err)
 	}
 	base := []string{"start", "p1", "--commit", "abc", "--version", "1.0.0"}
@@ -236,10 +228,10 @@ func TestStartRequiresFlags(t *testing.T) {
 		flag string
 		want string
 	}{
-		{name: "artifact", flag: "--artifact-digest", want: "--artifact-digest is required"},
-		{name: "candidate", flag: "--candidate-id", want: "--candidate-id is required"},
-		{name: "destination", flag: "--destination-revision-id", want: "--destination-revision-id is required"},
-		{name: "review", flag: "--readiness-review-key", want: "--readiness-review-key is required"},
+		{name: "artifact", flag: "--artifact-digest", want: "missing required flag --artifact-digest"},
+		{name: "candidate", flag: "--candidate-id", want: "missing required flag --candidate-id"},
+		{name: "destination", flag: "--destination-revision-id", want: "missing required flag --destination-revision-id"},
+		{name: "review", flag: "--readiness-review-key", want: "missing required flag --readiness-review-key"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			args := append([]string(nil), base...)
@@ -249,12 +241,12 @@ func TestStartRequiresFlags(t *testing.T) {
 				}
 				args = append(args, strings.Fields(required)...)
 			}
-			if err := cmd.Run(args); err == nil || !strings.Contains(err.Error(), tc.want) {
+			if err := runRelease(t, nil, args); err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("expected %s, got %v", tc.want, err)
 			}
 		})
 	}
-	if err := cmd.Run(append(base, "--artifact-digest", "sha256:artifact", "--candidate-id", "candidate-1", "--destination-revision-id", "destination-1", "--readiness-review-key", "review-1")); err == nil || !strings.Contains(err.Error(), "--authorization-epoch") {
+	if err := runRelease(t, nil, append(base, "--artifact-digest", "sha256:artifact", "--candidate-id", "candidate-1", "--destination-revision-id", "destination-1", "--readiness-review-key", "review-1")); err == nil || !strings.Contains(err.Error(), "--authorization-epoch") {
 		t.Fatalf("expected authorization epoch required error, got %v", err)
 	}
 }
@@ -268,7 +260,7 @@ func TestOperationUsesTypedConnectServiceWhenConfigured(t *testing.T) {
 	cmdutil.SetGlobalFormat("text")
 	defer cmdutil.SetGlobalFormat("json")
 	out := captureOutput(t, func() {
-		if err := NewWithOperationClient(nil, client).Run([]string{"operation", "release-op-typed"}); err != nil {
+		if err := runRelease(t, client, []string{"operation", "release-op-typed"}); err != nil {
 			t.Fatalf("typed operation: %v", err)
 		}
 	})
@@ -288,7 +280,7 @@ func TestStartUsesTypedConnectServiceWhenConfigured(t *testing.T) {
 	cmdutil.SetGlobalFormat("text")
 	defer cmdutil.SetGlobalFormat("json")
 	out := captureOutput(t, func() {
-		if err := NewWithOperationClient(nil, client).Run([]string{"start", "p1", "--commit", "abc", "--version", "1.0.0", "--artifact-digest", "sha256:artifact", "--candidate-id", "candidate-1", "--destination-revision-id", "destination-1", "--readiness-review-key", "review-1", "--authorization-epoch", "1"}); err != nil {
+		if err := runRelease(t, client, []string{"start", "p1", "--commit", "abc", "--version", "1.0.0", "--artifact-digest", "sha256:artifact", "--candidate-id", "candidate-1", "--destination-revision-id", "destination-1", "--readiness-review-key", "review-1", "--authorization-epoch", "1"}); err != nil {
 			t.Fatalf("typed start: %v", err)
 		}
 	})
@@ -316,7 +308,7 @@ func TestReadCommandsUseTypedConnectServiceWhenConfigured(t *testing.T) {
 		{[]string{"dossier", "r1"}, []string{"Dossier: r1", "Health: healthy"}},
 	} {
 		out := captureOutput(t, func() {
-			if err := NewWithOperationClient(nil, client).Run(tc.args); err != nil {
+			if err := runRelease(t, client, tc.args); err != nil {
 				t.Fatalf("typed %s: %v", tc.args[0], err)
 			}
 		})
@@ -338,7 +330,7 @@ func TestVerifyUsesTypedConnectServiceWhenConfigured(t *testing.T) {
 	cmdutil.SetGlobalFormat("text")
 	defer cmdutil.SetGlobalFormat("json")
 	out := captureOutput(t, func() {
-		if err := NewWithOperationClient(nil, client).Run([]string{"verify", "r1", "--deep"}); err != nil {
+		if err := runRelease(t, client, []string{"verify", "r1", "--deep"}); err != nil {
 			t.Fatalf("typed verify: %v", err)
 		}
 	})
@@ -362,20 +354,28 @@ func TestRecoveryAndReconcileUseTypedConnectServiceWhenConfigured(t *testing.T) 
 	cmdutil.SetGlobalFormat("text")
 	defer cmdutil.SetGlobalFormat("json")
 	recoverOut := captureOutput(t, func() {
-		if err := NewWithOperationClient(nil, client).Run([]string{"recover", "r1", "--review-key", "review-1", "--candidate-id", "candidate-1", "--destination-revision-id", "destination-1", "--confirmation", "halt r1"}); err != nil {
+		if err := runRelease(t, client, []string{"recover", "r1", "--review-key", "review-1", "--candidate-id", "candidate-1", "--destination-revision-id", "destination-1", "--action", "rollback", "--dry-run"}); err != nil {
 			t.Fatalf("typed recover: %v", err)
 		}
 	})
-	for _, expected := range []string{"Action: halt", "Outcome: halted", "Receipt: owner-receipt-1"} {
+	for _, expected := range []string{"Action: rollback", "Outcome: preview", "Preview reference: preview-1"} {
 		if !strings.Contains(recoverOut, expected) {
 			t.Fatalf("typed recover expected %q in output, got: %s", expected, recoverOut)
 		}
 	}
-	if recoverRequest.GetReleaseId() != "r1" || recoverRequest.GetReviewKey() != "review-1" || recoverRequest.GetCandidateId() != "candidate-1" || recoverRequest.GetDestinationRevisionId() != "destination-1" || recoverRequest.GetConfirmation() != "halt r1" {
+	jsonOut := captureOutput(t, func() {
+		if err := runRelease(t, client, []string{"recover", "r1", "--review-key", "review-1", "--candidate-id", "candidate-1", "--destination-revision-id", "destination-1", "--action", "rollback", "--confirmation", "rollback r1", "--preview-ref", "preview-1", "--json"}); err != nil {
+			t.Fatal(err)
+		}
+	})
+	if !strings.Contains(jsonOut, "externalReceipt") || !strings.Contains(jsonOut, "destinationRevisionId") || !strings.Contains(jsonOut, "previewRef") {
+		t.Fatal(jsonOut)
+	}
+	if recoverRequest.GetReleaseId() != "r1" || recoverRequest.GetReviewKey() != "review-1" || recoverRequest.GetCandidateId() != "candidate-1" || recoverRequest.GetDestinationRevisionId() != "destination-1" || recoverRequest.GetConfirmation() != "rollback r1" || recoverRequest.GetPreviewRef() != "preview-1" {
 		t.Fatalf("typed recovery identity = %v", &recoverRequest)
 	}
 	reconcileOut := captureOutput(t, func() {
-		if err := NewWithOperationClient(nil, client).Run([]string{"reconcile", "r1"}); err != nil {
+		if err := runRelease(t, client, []string{"reconcile", "r1"}); err != nil {
 			t.Fatalf("typed reconcile: %v", err)
 		}
 	})
@@ -385,7 +385,7 @@ func TestRecoveryAndReconcileUseTypedConnectServiceWhenConfigured(t *testing.T) 
 }
 
 func TestRecoverRequiresExactFlags(t *testing.T) {
-	if err := New(nil).Run([]string{"recover", "r1"}); err == nil || !strings.Contains(err.Error(), "review-key") {
+	if err := runRelease(t, nil, []string{"recover", "r1"}); err == nil || !strings.Contains(err.Error(), "review-key") {
 		t.Fatalf("expected recovery identity error, got %v", err)
 	}
 }

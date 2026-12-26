@@ -1,25 +1,9 @@
-const CACHE_NAME = "deployment-manager-app-shell-v1";
-const APP_SHELL_URLS = ["/", "/public/site.webmanifest"];
-
-self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL_URLS)));
-  self.skipWaiting();
-});
-
-self.addEventListener("activate", (event) => {
-  event.waitUntil(
-    caches
-      .keys()
-      .then((names) => Promise.all(names.filter((name) => name !== CACHE_NAME).map((name) => caches.delete(name))))
-      .then(() => self.clients.claim())
-  );
-});
-
-self.addEventListener("fetch", (event) => {
-  if (event.request.mode === "navigate") {
-    event.respondWith(fetch(event.request).catch(() => caches.match("/")));
-    return;
-  }
-
-  event.respondWith(caches.match(event.request).then((cached) => cached || fetch(event.request)));
+// Retire the previous shell worker on its next update. A deployment decision
+// must always read current state, even after another Vrooli app has been used.
+self.addEventListener("install", event => event.waitUntil(self.skipWaiting()));
+self.addEventListener("activate", event => {
+  event.waitUntil((async () => {
+    await caches.delete("deployment-manager-app-shell-v1");
+    await self.registration.unregister();
+  })());
 });

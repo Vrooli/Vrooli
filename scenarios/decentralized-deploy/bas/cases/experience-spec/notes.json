@@ -33,6 +33,20 @@
       }
     },
     {
+      "id": "wait-notes-loading",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/notes.loading",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 5000
+        },
+        "metadata": {
+          "label": "Notes region exposes its loading lifecycle"
+        }
+      }
+    },
+    {
       "id": "wait-notes-page",
       "action": {
         "type": "ACTION_TYPE_WAIT",
@@ -57,20 +71,6 @@
         },
         "metadata": {
           "label": "Notes region is bound and visible"
-        }
-      }
-    },
-    {
-      "id": "wait-notes-loading",
-      "action": {
-        "type": "ACTION_TYPE_WAIT",
-        "wait": {
-          "selector": "@selector/notes.loading",
-          "state": "WAIT_STATE_VISIBLE",
-          "timeout_ms": 15000
-        },
-        "metadata": {
-          "label": "Notes region entered loading state"
         }
       }
     },

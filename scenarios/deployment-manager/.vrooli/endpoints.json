@@ -1,5 +1,5 @@
 {
-  "$schema": "../../../../scripts/scenarios/schemas/endpoints.schema.json",
+  "$schema": "../../test-genie/schemas/endpoints.schema.json",
   "version": "1.0.0",
   "endpoints": [
     {
@@ -16,6 +16,32 @@
           "request": {
             "transport": "none",
             "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "transport_only"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "transport_only"
+          }
+        }
+      }
+    },
+    {
+      "id": "android_validation",
+      "path": "/api/v1/android/validate",
+      "method": "POST",
+      "summary": "Validate an immutable Android artifact on a physical target",
+      "description": "Delegates one artifact to scenario-to-android and accepts completion only after the producer reports the exact validation verdict.",
+      "category": "deployments",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "The operation coordinates a producer-owned build identity and server-owned matrix lifecycle; deployment evidence itself uses the generated EvidenceService contract.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "transport_only"
           },
           "response": {
             "transport": "json",
@@ -101,100 +127,12 @@
       "category": "evidence"
     },
     {
-      "id": "analyze_dependencies",
-      "path": "/vrooli.deployment_manager.v1.dependencies.DependenciesService/Analyze",
-      "method": "POST",
-      "summary": "Analyze scenario dependencies",
-      "description": "Analyze scenario dependencies through the generated Connect contract.",
-      "category": "dependencies"
-    },
-    {
-      "id": "score_fitness",
-      "path": "/vrooli.deployment_manager.v1.fitness.FitnessService/Score",
-      "method": "POST",
-      "summary": "Score deployment fitness",
-      "description": "Score deployment fitness through the generated Connect contract.",
-      "category": "fitness"
-    },
-    {
-      "id": "deploy",
-      "path": "/vrooli.deployment_manager.v1.deployments.DeploymentsService/Deploy",
-      "method": "POST",
-      "summary": "Deploy a profile",
-      "description": "Deploy a profile through the generated Connect contract.",
-      "category": "deployments"
-    },
-    {
       "id": "deploy_desktop",
       "path": "/vrooli.deployment_manager.v1.deployments.DeploymentsService/DeployDesktop",
       "method": "POST",
       "summary": "Deploy a desktop profile",
       "description": "Deploy a desktop profile through the generated Connect contract.",
       "category": "deployments"
-    },
-    {
-      "id": "deployment_status",
-      "path": "/vrooli.deployment_manager.v1.deployments.DeploymentsService/Status",
-      "method": "POST",
-      "summary": "Get deployment status",
-      "description": "Get deployment status through the generated Connect contract.",
-      "category": "deployments"
-    },
-    {
-      "id": "list_swaps",
-      "path": "/vrooli.deployment_manager.v1.swaps.SwapsService/List",
-      "method": "POST",
-      "summary": "List dependency swaps",
-      "description": "List dependency swaps through the generated Connect contract.",
-      "category": "swaps"
-    },
-    {
-      "id": "analyze_swap",
-      "path": "/vrooli.deployment_manager.v1.swaps.SwapsService/Analyze",
-      "method": "POST",
-      "summary": "Analyze a dependency swap",
-      "description": "Analyze a dependency swap through the generated Connect contract.",
-      "category": "swaps"
-    },
-    {
-      "id": "cascade_swap",
-      "path": "/vrooli.deployment_manager.v1.swaps.SwapsService/Cascade",
-      "method": "POST",
-      "summary": "Analyze swap cascade",
-      "description": "Analyze swap cascade through the generated Connect contract.",
-      "category": "swaps"
-    },
-    {
-      "id": "apply_swap",
-      "path": "/vrooli.deployment_manager.v1.swaps.SwapsService/Apply",
-      "method": "POST",
-      "summary": "Apply a dependency swap",
-      "description": "Apply a dependency swap through the generated Connect contract.",
-      "category": "swaps"
-    },
-    {
-      "id": "apply_swap_to_profile",
-      "path": "/vrooli.deployment_manager.v1.swaps.SwapsService/ApplyToProfile",
-      "method": "POST",
-      "summary": "Apply a swap to a profile",
-      "description": "Apply a swap to a profile through the generated Connect contract.",
-      "category": "swaps"
-    },
-    {
-      "id": "list_telemetry",
-      "path": "/vrooli.deployment_manager.v1.telemetry.TelemetryService/List",
-      "method": "POST",
-      "summary": "List telemetry",
-      "description": "List telemetry through the generated Connect contract.",
-      "category": "telemetry"
-    },
-    {
-      "id": "upload_telemetry",
-      "path": "/vrooli.deployment_manager.v1.telemetry.TelemetryService/Upload",
-      "method": "POST",
-      "summary": "Upload telemetry",
-      "description": "Upload telemetry through the generated Connect contract.",
-      "category": "telemetry"
     },
     {
       "id": "report_migration",
@@ -354,6 +292,102 @@
       "method": "POST",
       "summary": "Register a release candidate",
       "description": "Register a release candidate through the generated Connect contract.",
+      "category": "releases"
+    },
+    {
+      "id": "create_candidate_intent",
+      "path": "/vrooli.deployment_manager.v1.releases.ReleasesService/CreateCandidateIntent",
+      "method": "POST",
+      "summary": "Create an immutable pre-build desktop candidate intent",
+      "description": "Create an immutable pre-build desktop candidate intent through the generated Connect contract.",
+      "category": "releases"
+    },
+    {
+      "id": "get_candidate_intent",
+      "path": "/vrooli.deployment_manager.v1.releases.ReleasesService/GetCandidateIntent",
+      "method": "POST",
+      "summary": "Get an immutable pre-build desktop candidate intent",
+      "description": "Get an immutable pre-build desktop candidate intent through the generated Connect contract.",
+      "category": "releases"
+    },
+    {
+      "id": "get_candidate_preparation_context",
+      "path": "/vrooli.deployment_manager.v1.releases.ReleasesService/GetCandidatePreparationContext",
+      "method": "POST",
+      "summary": "Get current DM-owned candidate preparation identity",
+      "description": "Get current DM-owned candidate preparation identity through the generated Connect contract.",
+      "category": "releases"
+    },
+    {
+      "id": "start_candidate_qualification",
+      "path": "/vrooli.deployment_manager.v1.releases.ReleasesService/StartCandidateQualification",
+      "method": "POST",
+      "summary": "Start qualification for a registered candidate",
+      "description": "Start qualification for a registered candidate through the generated Connect contract.",
+      "category": "releases"
+    },
+    {
+      "id": "get_candidate_qualification",
+      "path": "/vrooli.deployment_manager.v1.releases.ReleasesService/GetCandidateQualification",
+      "method": "POST",
+      "summary": "Read candidate qualification evidence",
+      "description": "Read candidate qualification evidence through the generated Connect contract.",
+      "category": "releases"
+    },
+    {
+      "id": "wait_candidate_qualification",
+      "path": "/vrooli.deployment_manager.v1.releases.ReleasesService/WaitCandidateQualification",
+      "method": "POST",
+      "summary": "Wait for candidate qualification",
+      "description": "Wait for candidate qualification through the generated Connect contract.",
+      "category": "releases"
+    },
+    {
+      "id": "list_operations_by_profile",
+      "path": "/vrooli.deployment_manager.v1.releases.ReleasesService/ListOperationsByProfile",
+      "method": "POST",
+      "summary": "List release operations for a deployment profile",
+      "description": "List release operations for a deployment profile through the generated Connect contract.",
+      "category": "releases"
+    },
+    {
+      "id": "reconcile_cloud_recovery_operation",
+      "path": "/vrooli.deployment_manager.v1.releases.ReleasesService/ReconcileCloudRecoveryOperation",
+      "method": "POST",
+      "summary": "Reconcile cloud recovery with the compute owner",
+      "description": "Reconcile cloud recovery with the compute owner through the generated Connect contract.",
+      "category": "releases"
+    },
+    {
+      "id": "request_cloud_lease_renewal",
+      "path": "/vrooli.deployment_manager.v1.releases.ReleasesService/RequestCloudLeaseRenewal",
+      "method": "POST",
+      "summary": "Request renewal for a cloud lease",
+      "description": "Request renewal for a cloud lease through the generated Connect contract.",
+      "category": "releases"
+    },
+    {
+      "id": "request_cloud_teardown",
+      "path": "/vrooli.deployment_manager.v1.releases.ReleasesService/RequestCloudTeardown",
+      "method": "POST",
+      "summary": "Request teardown of a cloud instance",
+      "description": "Request teardown of a cloud instance through the generated Connect contract.",
+      "category": "releases"
+    },
+    {
+      "id": "resume_cloud_operation",
+      "path": "/vrooli.deployment_manager.v1.releases.ReleasesService/ResumeCloudOperation",
+      "method": "POST",
+      "summary": "Resume a cloud release operation",
+      "description": "Resume a cloud release operation through the generated Connect contract.",
+      "category": "releases"
+    },
+    {
+      "id": "resume_cloud_verification",
+      "path": "/vrooli.deployment_manager.v1.releases.ReleasesService/ResumeCloudVerification",
+      "method": "POST",
+      "summary": "Resume read-only cloud verification",
+      "description": "Resume read-only cloud verification through the generated Connect contract.",
       "category": "releases"
     },
     {

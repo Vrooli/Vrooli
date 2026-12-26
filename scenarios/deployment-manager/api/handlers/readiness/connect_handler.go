@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
+	"math"
 	"sort"
 	"strings"
 	"time"
@@ -35,88 +35,12 @@ type ConnectHandler struct {
 	evidenceBindingAuthorize func(context.Context, string) error
 }
 
-const maxOwnerObservationFutureSkew = 5 * time.Minute
-
 func NewConnectHandler(preparer *readiness.Preparer, repo readiness.ReviewRepository, goals goalReader) *ConnectHandler {
 	return &ConnectHandler{preparer: preparer, repo: repo, goals: goals, policy: readiness.DefaultChecklist(), now: time.Now}
 }
 
-// WithEvidenceAuthorization installs the service boundary for owner-reported
-// readiness observations. Direct domain tests may omit it; production wiring
-// must provide the shared verified-identity check.
-func (h *ConnectHandler) WithEvidenceAuthorization(authorize func(context.Context) error) *ConnectHandler {
-	h.evidenceAuthorize = authorize
-	return h
-}
-
-// WithEvidenceBindingAuthorization installs the owner-specific authorization
-// boundary for readiness observations. The binding is policy-derived after
-// criterion validation; callers cannot use it to select an arbitrary owner.
-func (h *ConnectHandler) WithEvidenceBindingAuthorization(authorize func(context.Context, string) error) *ConnectHandler {
-	h.evidenceBindingAuthorize = authorize
-	return h
-}
-
-func (h *ConnectHandler) ReportEvidence(ctx context.Context, req *connect.Request[readinessv1.ReportEvidenceRequest]) (*connect.Response[readinessv1.ReportEvidenceResponse], error) {
-	if req == nil || req.Msg == nil || req.Msg.ObservedAt == nil || !req.Msg.ObservedAt.IsValid() || strings.TrimSpace(req.Msg.Status) == "" || strings.TrimSpace(req.Msg.EvidenceReference) == "" {
-		return nil, invalid(errors.New("identity, criterion, producer binding, status, observation time, and evidence reference are required"))
-	}
-	now := time.Now().UTC()
-	if h.now != nil {
-		now = h.now().UTC()
-	}
-	observedAt := req.Msg.ObservedAt.AsTime().UTC()
-	if observedAt.After(now.Add(maxOwnerObservationFutureSkew)) {
-		return nil, invalid(errors.New("observation time is too far in the future"))
-	}
-	switch readiness.SignalStatus(strings.TrimSpace(req.Msg.Status)) {
-	case readiness.SignalPassed, readiness.SignalFailed, readiness.SignalUnknown, readiness.SignalUnavailable:
-	default:
-		return nil, invalid(fmt.Errorf("producer observation status %q is not supported", req.Msg.Status))
-	}
-	identity, err := (readiness.ReviewIdentity{Scenario: req.Msg.Scenario, ProfileID: req.Msg.ProfileId, CandidateCommit: req.Msg.CandidateCommit, ArtifactDigest: req.Msg.ArtifactDigest, Targets: req.Msg.Targets, Channel: req.Msg.Channel, PolicyVersion: int(req.Msg.PolicyVersion), CandidateID: req.Msg.CandidateId, DestinationRevisionID: req.Msg.DestinationRevisionId, AuthorizationEpoch: req.Msg.AuthorizationEpoch}).Canonical()
-	if err != nil {
-		return nil, invalid(err)
-	}
-	criterion, ok := policyItem(h.policy, req.Msg.CriterionId)
-	if !ok || criterion.ProducerBinding() == "" || criterion.ProducerBinding() != req.Msg.ProducerBinding {
-		return nil, failed(errors.New("criterion and producer binding do not match the active readiness policy"))
-	}
-	if h.evidenceBindingAuthorize == nil && h.evidenceAuthorize == nil {
-		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("readiness evidence authorization is not configured"))
-	}
-	if h.evidenceBindingAuthorize != nil {
-		if err := h.evidenceBindingAuthorize(ctx, criterion.ProducerBinding()); err != nil {
-			return nil, connect.NewError(connect.CodePermissionDenied, errors.New("verified readiness evidence owner service is required for the declared producer binding"))
-		}
-	} else if h.evidenceAuthorize != nil {
-		if err := h.evidenceAuthorize(ctx); err != nil {
-			return nil, connect.NewError(connect.CodePermissionDenied, errors.New("verified readiness evidence owner service is required"))
-		}
-	}
-	key, err := identity.Key()
-	if err != nil {
-		return nil, invalid(err)
-	}
-	observation := readiness.EvidenceObservation{
-		Identity: identity, CriterionID: criterion.ID, ProducerBinding: req.Msg.ProducerBinding,
-		Evidence: readiness.EvidenceItem{
-			CriterionID: criterion.ID, Status: readiness.SignalStatus(req.Msg.Status),
-			Producer: criterion.Owner, ProducerVersion: req.Msg.ProducerVersion,
-			CandidateCommit: identity.CandidateCommit, ArtifactDigest: identity.ArtifactDigest,
-			Target: strings.Join(identity.Targets, ","), Environment: identity.Channel,
-			PolicyVersion: identity.PolicyVersion, ObservedAt: observedAt,
-			Reference: req.Msg.EvidenceReference, Detail: req.Msg.Detail,
-		},
-	}
-	if err := h.repo.SaveObservation(ctx, observation); err != nil {
-		return nil, failed(err)
-	}
-	return connect.NewResponse(&readinessv1.ReportEvidenceResponse{IdentityKey: key, CriterionId: criterion.ID, ProducerBinding: req.Msg.ProducerBinding, Accepted: true}), nil
-}
-
 func (h *ConnectHandler) PrepareReview(ctx context.Context, req *connect.Request[readinessv1.PrepareReviewRequest]) (*connect.Response[readinessv1.ReviewResponse], error) {
-	if err := requireVerifiedReviewerMutation(ctx); err != nil {
+	if _, err := requireVerifiedReviewer(ctx); err != nil {
 		return nil, err
 	}
 	if req == nil || req.Msg == nil {
@@ -170,6 +94,9 @@ func (h *ConnectHandler) ListReviews(ctx context.Context, req *connect.Request[r
 	if err != nil {
 		return nil, internal(err)
 	}
+	if len(reviews) > math.MaxInt32 {
+		return nil, internal(errors.New("too many reviews"))
+	}
 	result := &readinessv1.ListReviewsResponse{Count: int32(len(reviews))}
 	for index := range reviews {
 		evidence, findings, err := h.repo.ListEvaluation(ctx, reviews[index].Key)
@@ -192,6 +119,9 @@ func (h *ConnectHandler) ListReviewWaivers(ctx context.Context, req *connect.Req
 	if err != nil {
 		return nil, internal(err)
 	}
+	if len(waivers) > math.MaxInt32 {
+		return nil, internal(errors.New("too many waivers"))
+	}
 	result := &readinessv1.ListReviewWaiversResponse{Count: int32(len(waivers))}
 	for _, waiver := range waivers {
 		result.Waivers = append(result.Waivers, &readinessv1.ReviewWaiver{ReviewKey: waiver.ReviewKey, CriterionId: waiver.CriterionID, Actor: waiver.Actor, Reason: waiver.Reason, ExpiresAt: timestamppb.New(waiver.ExpiresAt), InvalidationTrigger: waiver.Trigger, CreatedAt: timestamppb.New(waiver.CreatedAt)})
@@ -210,15 +140,9 @@ func (h *ConnectHandler) SynchronizeGoalClosure(ctx context.Context, req *connec
 	if err != nil {
 		return nil, internal(err)
 	}
-	if review.GoalRef == "" || h.goals == nil {
-		return nil, failed(errors.New("review has no configured independent goal"))
-	}
-	closed, err := h.goals.GoalClosed(ctx, review.GoalRef)
-	if err != nil {
-		return nil, unavailable(err)
-	}
-	if !closed {
-		return nil, failed(errors.New("independent readiness goal is not closed"))
+
+	if err := h.confirmGoal(ctx, review); err != nil {
+		return nil, err
 	}
 	if review.GoalClosedAt == nil {
 		if err := h.repo.RecordGoalClosure(ctx, review.Key, h.now().UTC()); err != nil {
@@ -226,6 +150,21 @@ func (h *ConnectHandler) SynchronizeGoalClosure(ctx context.Context, req *connec
 		}
 	}
 	return h.response(ctx, review.Key)
+}
+
+func (h *ConnectHandler) confirmGoal(ctx context.Context, review *readiness.Review) error {
+	if review.GoalRef == "" || h.goals == nil {
+		return failed(errors.New("review has no configured independent goal"))
+	}
+	closed, err := h.goals.GoalClosed(ctx, review.GoalRef)
+	if err != nil {
+		return unavailable(err)
+	}
+	if !closed {
+		return failed(errors.New("independent readiness goal is not closed"))
+	}
+
+	return nil
 }
 
 func (h *ConnectHandler) ApproveReview(ctx context.Context, req *connect.Request[readinessv1.ApproveReviewRequest]) (*connect.Response[readinessv1.ReviewResponse], error) {
@@ -276,7 +215,8 @@ func (h *ConnectHandler) CreateWaiver(ctx context.Context, req *connect.Request[
 	if authErr != nil {
 		return nil, authErr
 	}
-	if req == nil || req.Msg == nil || req.Msg.ExpiresAt == nil || !req.Msg.ExpiresAt.IsValid() || strings.TrimSpace(req.Msg.ReviewKey) == "" || strings.TrimSpace(req.Msg.CriterionId) == "" || strings.TrimSpace(req.Msg.Reason) == "" {
+
+	if !validWaiver(req) {
 		return nil, invalid(errors.New("review, criterion, reason, and valid expiry are required"))
 	}
 	criterion, ok := policyItem(h.policy, req.Msg.CriterionId)
@@ -302,7 +242,8 @@ func (h *ConnectHandler) RecordHumanCheck(ctx context.Context, req *connect.Requ
 	if authErr != nil {
 		return nil, authErr
 	}
-	if req == nil || req.Msg == nil || req.Msg.ReviewedAt == nil || !req.Msg.ReviewedAt.IsValid() || strings.TrimSpace(req.Msg.ReviewKey) == "" || strings.TrimSpace(req.Msg.CriterionId) == "" || strings.TrimSpace(req.Msg.Verdict) == "" || strings.TrimSpace(req.Msg.EvidenceReference) == "" {
+
+	if !validHumanCheck(req) {
 		return nil, invalid(errors.New("review, human criterion, verdict, evidence reference, and review time are required"))
 	}
 	verdict := strings.TrimSpace(req.Msg.Verdict)
@@ -319,22 +260,36 @@ func (h *ConnectHandler) RecordHumanCheck(ctx context.Context, req *connect.Requ
 	return h.response(ctx, req.Msg.ReviewKey)
 }
 
+func validWaiver(req *connect.Request[readinessv1.CreateWaiverRequest]) bool {
+	return req != nil &&
+		req.Msg != nil &&
+		req.Msg.ExpiresAt != nil &&
+		req.Msg.ExpiresAt.IsValid() &&
+		strings.TrimSpace(req.Msg.ReviewKey) != "" &&
+		strings.TrimSpace(req.Msg.CriterionId) != "" &&
+		strings.TrimSpace(req.Msg.Reason) != ""
+}
+
+func validHumanCheck(req *connect.Request[readinessv1.RecordHumanCheckRequest]) bool {
+	return req != nil &&
+		req.Msg != nil &&
+		req.Msg.ReviewedAt != nil &&
+		req.Msg.ReviewedAt.IsValid() &&
+		strings.TrimSpace(req.Msg.ReviewKey) != "" &&
+		strings.TrimSpace(req.Msg.CriterionId) != "" &&
+		strings.TrimSpace(req.Msg.Verdict) != "" &&
+		strings.TrimSpace(req.Msg.EvidenceReference) != ""
+}
+
 func requireVerifiedReviewer(ctx context.Context) (string, error) {
 	if err := authz.RequireWrite(ctx); err != nil {
-		return "", failed(errors.New("verified human reviewer with deployment-manager write capability is required"))
+		return "", connect.NewError(connect.CodePermissionDenied, errors.New("verified human reviewer with deployment-manager write capability is required"))
 	}
 	principal, ok := identity.PrincipalFromContext(ctx)
 	if !ok || !principal.IsHuman() {
-		return "", failed(errors.New("verified human reviewer identity is required"))
+		return "", connect.NewError(connect.CodePermissionDenied, errors.New("verified human reviewer identity is required"))
 	}
 	return principal.Subject, nil
-}
-
-func requireVerifiedReviewerMutation(ctx context.Context) error {
-	if _, err := requireVerifiedReviewer(ctx); err != nil {
-		return err
-	}
-	return nil
 }
 
 func requireRead(ctx context.Context) error {
@@ -354,6 +309,9 @@ func (h *ConnectHandler) CheckPolicyProjection(ctx context.Context, req *connect
 	}
 	if err := readiness.CheckProjection(candidate); err != nil {
 		return nil, failed(err)
+	}
+	if h.policy.Version < 0 || h.policy.Version > math.MaxInt32 || len(h.policy.Items) > math.MaxInt32 {
+		return nil, failed(errors.New("policy projection exceeds supported limits"))
 	}
 	return connect.NewResponse(&readinessv1.CheckPolicyProjectionResponse{PolicyVersion: int32(h.policy.Version), CriterionCount: int32(len(h.policy.Items)), Matches: true}), nil
 }
@@ -397,6 +355,9 @@ func toDomainIdentity(value *readinessv1.ReviewIdentity) readiness.ReviewIdentit
 }
 
 func toProtoIdentity(value readiness.ReviewIdentity) *readinessv1.ReviewIdentity {
+	if value.PolicyVersion < 0 || value.PolicyVersion > math.MaxInt32 {
+		return nil
+	}
 	return &readinessv1.ReviewIdentity{Scenario: value.Scenario, ProfileId: value.ProfileID, CandidateCommit: value.CandidateCommit, ArtifactDigest: value.ArtifactDigest, Targets: value.Targets, Channel: value.Channel, PolicyVersion: int32(value.PolicyVersion), CandidateId: value.CandidateID, DestinationRevisionId: value.DestinationRevisionID, AuthorizationEpoch: value.AuthorizationEpoch}
 }
 
@@ -450,7 +411,10 @@ func nextActions(policy readiness.Checklist, findings []readiness.ReviewFinding)
 	return actions
 }
 
-func invalid(err error) error     { return connect.NewError(connect.CodeInvalidArgument, err) }
-func failed(err error) error      { return connect.NewError(connect.CodeFailedPrecondition, err) }
+func invalid(err error) error { return connect.NewError(connect.CodeInvalidArgument, err) }
+
+func failed(err error) error { return connect.NewError(connect.CodeFailedPrecondition, err) }
+
 func unavailable(err error) error { return connect.NewError(connect.CodeUnavailable, err) }
-func internal(err error) error    { return connect.NewError(connect.CodeInternal, err) }
+
+func internal(err error) error { return connect.NewError(connect.CodeInternal, err) }

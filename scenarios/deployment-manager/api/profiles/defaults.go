@@ -1,6 +1,6 @@
 package profiles
 
-import "deployment-manager/fitness"
+const TierDesktop = 2
 
 // Defaults defines the default values applied to newly created profiles.
 // These defaults ensure profiles have sensible starting configurations.
@@ -29,7 +29,7 @@ type Defaults struct {
 // - Empty swaps/secrets/settings allow scenario-specific configuration
 func DefaultDefaults() Defaults {
 	return Defaults{
-		Tiers:    []int{fitness.TierDesktop}, // Default to desktop tier
+		Tiers:    []int{TierDesktop}, // Default to desktop tier
 		Swaps:    map[string]interface{}{},
 		Secrets:  map[string]interface{}{},
 		Settings: map[string]interface{}{},

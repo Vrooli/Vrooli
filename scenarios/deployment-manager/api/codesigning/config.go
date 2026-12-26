@@ -1,7 +1,9 @@
 package codesigning
 
 import (
+	"deployment-manager/internal/releasefiles"
 	"os"
+	"path/filepath"
 	"time"
 )
 
@@ -158,7 +160,7 @@ func (r *realFileSystem) Exists(path string) bool {
 
 // ReadFile reads the entire file content.
 func (r *realFileSystem) ReadFile(path string) ([]byte, error) {
-	return os.ReadFile(path)
+	return releasefiles.Read(filepath.Dir(path), path)
 }
 
 // WriteFile writes data to a file with the given permissions.

@@ -12,7 +12,7 @@ vi.mock("../../lib/api", async (importOriginal) => {
   return { ...actual, getCandidateIntent: vi.fn(), getCandidatePreparationContext: vi.fn(), getCandidateQualification: vi.fn(), getProfile: vi.fn(), listCloudCandidateReleases: vi.fn(), listCloudDeployments: vi.fn(), startRelease: vi.fn() };
 });
 
-const release: Release = {
+const release: Release & {destination_revision: NonNullable<Release["destination_revision"]>} = {
   id: "r-1", profile_id: "profile-a", git_commit_hash: "commit-1", artifact_digest: "manifest-digest",
   candidate_id: "candidate-1", destination_revision_id: "destination-revision-1", authorization_epoch: 3,
   release_version: "1.0.0", channel: "stable", status: "pending", created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z",
@@ -27,7 +27,7 @@ describe("ExistingCloudUpdateReview", () => {
     vi.mocked(getProfile).mockResolvedValue({ id: "profile-a", name: "LPBS production", scenario: "landing-page-business-suite", tiers: [], version: 1 });
     vi.mocked(listCloudCandidateReleases).mockResolvedValue({ source_commit: "commit-1", source_dirty: false, candidates: [] });
     vi.mocked(listCloudDeployments).mockResolvedValue({ scenario_id: "landing-page-business-suite", deployments: [{ deployment_id: "deployment-other", scenario_id: "landing-page-business-suite", environment: "staging", target_id: "target-other", status: "active" }] });
-    renderWithProviders(<ExistingCloudUpdateReview release={{ ...release, destination_revision: { ...release.destination_revision!, destination_id: "deployment-1" } }} />);
+    renderWithProviders(<ExistingCloudUpdateReview release={{ ...release, destination_revision: { ...release.destination_revision, destination_id: "deployment-1" } }} />);
     expect(await screen.findByText(/does not match an S2C deployment/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Prepare exact preview" })).toBeDisabled();
     expect(readinessApi.prepareReview).not.toHaveBeenCalled();
@@ -117,6 +117,7 @@ describe("ExistingCloudUpdateReview", () => {
       cloud_candidate_source_revision: "commit-2",
       cloud_reviewed_plan_digest: "sha256:plan",
     })));
-    expect(readinessApi.prepareReview).toHaveBeenCalledWith(expect.objectContaining({ scenario: "landing-page-business-suite", profileId: "profile-a", candidateId: "candidate-prepared", candidateCommit: "commit-2", artifactDigest: "appimage-manifest", existingCloudUpdatePreview: expect.objectContaining({ candidateReleaseDigest: sourceDigest }), destinationRevisionId: "destination-revision-1", targets: ["linux-x64"], policyVersion: 3 }));
+    expect(vi.mocked(readinessApi.prepareReview).mock.calls[0]?.[0]?.existingCloudUpdatePreview).toMatchObject({candidateReleaseDigest:sourceDigest});
+    expect(readinessApi.prepareReview).toHaveBeenCalledWith(expect.objectContaining({ scenario: "landing-page-business-suite", profileId: "profile-a", candidateId: "candidate-prepared", candidateCommit: "commit-2", artifactDigest: "appimage-manifest", destinationRevisionId: "destination-revision-1", targets: ["linux-x64"], policyVersion: 3 }));
   });
 });

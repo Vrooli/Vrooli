@@ -256,7 +256,11 @@ func (k KuboAdapter) Deploy(ctx context.Context, artifact Artifact) (StoredConte
 	if artifact.Name == "" {
 		return StoredContent{}, fmt.Errorf("Kubo artifact name is required")
 	}
-	if !carImport && k.Entry == "" {
+	entryPath, err := k.entryPath(artifact.EntryPath)
+	if err != nil {
+		return StoredContent{}, err
+	}
+	if !carImport && entryPath == "" {
 		return StoredContent{}, fmt.Errorf("directory artifacts require a relative entry path")
 	}
 	repo, repoID, err := k.deploymentRepo(artifact.DeploymentID)
@@ -288,6 +292,12 @@ func (k KuboAdapter) Deploy(ctx context.Context, artifact Artifact) (StoredConte
 			_ = removeOwnedRepo(repo)
 		}
 	}()
+	if !carImport {
+		entryInfo, err := os.Lstat(filepath.Join(artifact.Path, filepath.FromSlash(entryPath)))
+		if err != nil || !entryInfo.Mode().IsRegular() {
+			return StoredContent{}, fmt.Errorf("Kubo entry path %q must name a regular file in the artifact", entryPath)
+		}
+	}
 	var cid string
 	if carImport {
 		output, err := k.run(ctx, repo, "--enc=json", "dag", "import", "--pin-roots=true", artifact.Path)
@@ -312,7 +322,22 @@ func (k KuboAdapter) Deploy(ctx context.Context, artifact Artifact) (StoredConte
 		}
 	}
 	created = false
-	return StoredContent{Provider: k.Name(), CID: cid, URI: "ipfs://" + cid, EntryPath: filepath.ToSlash(k.Entry), RepoID: repoID}, nil
+	return StoredContent{Provider: k.Name(), CID: cid, URI: "ipfs://" + cid, EntryPath: entryPath, RepoID: repoID}, nil
+}
+
+func (k KuboAdapter) entryPath(requested string) (string, error) {
+	entryPath := strings.TrimSpace(requested)
+	if entryPath == "" {
+		entryPath = k.Entry
+	}
+	if entryPath == "" {
+		return "", nil
+	}
+	clean := filepath.Clean(entryPath)
+	if filepath.IsAbs(entryPath) || clean == "." || clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)) {
+		return "", fmt.Errorf("Kubo entry path must stay inside the artifact")
+	}
+	return filepath.ToSlash(clean), nil
 }
 
 type dagImportEvent struct {
@@ -406,4 +431,28 @@ func (k KuboAdapter) Resolve(ctx context.Context, content StoredContent) ([]byte
 		return nil, fmt.Errorf("retrieve by CID: %w", err)
 	}
 	return data, nil
+}
+
+// ExportCAR returns an exact portable CAR archive for a task-owned Kubo root.
+// The returned bytes may contain site content but never contain the repo key.
+func (k KuboAdapter) ExportCAR(ctx context.Context, content StoredContent) ([]byte, error) {
+	if err := k.Gate.Check(ctx, EffectDevnet, k.Name()); err != nil {
+		return nil, err
+	}
+	cid, err := localIPFSCID(content)
+	if err != nil {
+		return nil, err
+	}
+	repo, err := k.contentRepo(content.RepoID)
+	if err != nil {
+		return nil, err
+	}
+	car, err := k.run(ctx, repo, "dag", "export", cid)
+	if err != nil {
+		return nil, fmt.Errorf("export Kubo root %s as CAR: %w", cid, err)
+	}
+	if len(car) == 0 || len(car) > portableDeploymentMaxCARBytes {
+		return nil, fmt.Errorf("exported Kubo CAR has invalid size %d", len(car))
+	}
+	return car, nil
 }

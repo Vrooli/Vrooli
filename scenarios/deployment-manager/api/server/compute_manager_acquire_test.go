@@ -141,12 +141,6 @@ func (*acquireCMFixture) SnapshotInstance(context.Context, *connect.Request[inst
 func (*acquireCMFixture) ResetInstance(context.Context, *connect.Request[instancev1.ResetInstanceRequest]) (*connect.Response[instancev1.ResetInstanceResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, nil)
 }
-func (*acquireCMFixture) AdoptInstance(context.Context, *connect.Request[instancev1.AdoptInstanceRequest]) (*connect.Response[instancev1.AdoptInstanceResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, nil)
-}
-func (*acquireCMFixture) SubmitAdoptionCredential(context.Context, *connect.Request[instancev1.SubmitAdoptionCredentialRequest]) (*connect.Response[instancev1.SubmitAdoptionCredentialResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, nil)
-}
 
 func TestCloudComputeAcquirerReconcilesLostRequestFromPersistedReceipt(t *testing.T) {
 	fixture, now := newAcquireCMFixture()

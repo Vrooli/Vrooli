@@ -96,10 +96,6 @@ func (f *fakeProfileRepository) GetScenarioAndTier(context.Context, string) (str
 	return "", 0, profilesdomain.ErrNotFound
 }
 
-func (f *fakeProfileRepository) AddSwap(context.Context, string, profilesdomain.Swap) error {
-	return f.err
-}
-
 func (f *fakeProfileRepository) GetSwaps(context.Context, string) ([]profilesdomain.Swap, error) {
 	return nil, f.err
 }
@@ -265,5 +261,27 @@ func TestConnectProfilesPaginationAndConversionBranches(t *testing.T) {
 	}
 	if got := jsonToInt32Slice([]interface{}{float64(1), int(2), int32(3), "ignored"}); len(got) != 3 {
 		t.Fatalf("converted tiers = %#v", got)
+	}
+}
+
+func TestPlanRequiresKnownDistinctShopsAndVersion(t *testing.T) {
+	repo := &fakeProfileRepository{err: profilesdomain.ErrVersionConflict}
+	handler := NewConnectHandler(repo).WithAuthorization(func(context.Context) error { return nil })
+	version := int32(1)
+	for _, tc := range []struct {
+		ids     []string
+		version *int32
+		want    connect.Code
+	}{
+		{nil, &version, connect.CodeInvalidArgument},
+		{[]string{"website"}, nil, connect.CodeInvalidArgument},
+		{[]string{"website", "website"}, &version, connect.CodeInvalidArgument},
+		{[]string{"missing"}, &version, connect.CodeInvalidArgument},
+		{[]string{"website"}, &version, connect.CodeAborted},
+	} {
+		_, err := handler.UpdateProfile(context.Background(), connect.NewRequest(&profilesv1.UpdateProfileRequest{ProfileId: "p", ExpectedVersion: tc.version, OpeningPlan: &profilesv1.OpeningPlan{ShopIds: tc.ids}}))
+		if connect.CodeOf(err) != tc.want {
+			t.Fatalf("shops %v got %v want %v", tc.ids, err, tc.want)
+		}
 	}
 }

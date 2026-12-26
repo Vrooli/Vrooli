@@ -26,7 +26,7 @@ func (r readinessPredecessorResolver) LatestDeployed(ctx context.Context, identi
 		return nil, err
 	}
 	for _, item := range items {
-		if item == nil || item.Status != releases.StatusPublished || item.Channel != identity.Channel || item.GitCommitHash == identity.CandidateCommit || !sameTargetSet(item.Platforms, identity.Targets) {
+		if !isPredecessor(item, identity) {
 			continue
 		}
 		predecessor := &readiness.Predecessor{ReleaseID: item.ID, Commit: item.GitCommitHash, ArtifactDigest: item.ArtifactDigest}
@@ -55,4 +55,8 @@ func sameTargetSet(platforms []releases.ReleasePlatform, targets []string) bool 
 		counts[target]--
 	}
 	return true
+}
+
+func isPredecessor(item *releases.Release, identity readiness.ReviewIdentity) bool {
+	return item != nil && item.Status == releases.StatusPublished && item.Channel == identity.Channel && item.GitCommitHash != identity.CandidateCommit && sameTargetSet(item.Platforms, identity.Targets)
 }

@@ -1,10 +1,17 @@
-# Deployment Manager Architecture
+# How Nashira makes a release decision
 
-Deployment-manager is the governance plane. Domain policy and persistence are
-kept behind repositories; HTTP/Connect handlers translate at the edge. The
-evidence plane produces target verdicts, the reach plane supplies bridge
-results, and the governance plane joins exact-commit evidence with human
-approvals.
+A shop on the Street represents a destination for an app. Its current state comes from the [shops domain](DOMAINS.md) and destination observations. A successful upload or an approved release alone leaves the public state unconfirmed. After a lost reply, reconcile the existing operation before attempting another effect.
+
+## From a draft to a customer
+
+1. A profile selects an app. The listing service versions its public copy, pictures and overrides. Office holds private seller answers, permission preferences and upcoming deadlines.
+2. A release binds the reviewed build to a destination. The readiness service collects attributable evidence and checks it against the policy for that review.
+3. The human decision covers a specific release, audience and destination revision. A website trial reserves the staged file for the first ten. The hosted distributor enforces admission and records outcomes. A repair returns to the same participants.
+4. Public observation and independent customer evidence answer different questions. The shopper verifies the path through installation and update. Money and People project business events separately from test transactions. Neither an empty inbox nor a paid order proves the installed build works.
+
+The shopper records each attempt before it acquires a device. The newest attempt for an app, shop, platform, version and file digest supersedes every earlier result, even during a retry. The reader checks the attempt ID and candidate identity. For a pass it also checks the evidence format, plan, device disposal, downloaded bytes, six sequential steps, linked redacted captures and test payment decisions. A damaged pass stays in storage for diagnosis and reads as unavailable. The opening gate uses this same reader. These consistency checks depend on a trusted device provider.
+
+## Release identity
 
 Release identity is owned by `api/releases` and has four separate immutable
 boundaries: `Candidate` identifies source, build inputs, policy, final signed
@@ -27,22 +34,21 @@ adapter can turn it into a successful release decision. Health, reconciliation,
 and recovery are projections and owner-routed operations of this release
 authority, not independent state stores.
 
-Mutation authority is explicit at every mounted operator boundary. The server
-uses `api-core/authn` middleware only to attach a verified principal; domain
-handlers then require a verified human operator before profile, approval,
-release, LPBS configuration, swap, telemetry, migration, or deployment
-mutations. Approval and release attribution is derived from that principal,
-so request fields such as `reviewer` and `released_by` cannot forge audit
-identity. Readiness evidence reporting remains a producer boundary and uses
-its own typed service contract.
+## Authority at each boundary
 
-| Boundary | Required authority | Caller supplied identity accepted for authorization? |
-|---|---|---|
-| Profiles Connect mutations | Verified human operator | No |
-| Routed operator mutations | Verified human operator | No |
-| Readiness goal closure, approval, waiver, human check | Verified human reviewer | No |
-| Release start, reverify, reconcile, and recovery | Verified human release operator plus exact current review; recovery also requires destructive capability and owner binding | No |
-| Readiness evidence report | Typed producer/service contract | No |
+API Core attaches the verified principal. Street routes require read access. An anonymous caller receives HTTP 401 and a signed-in caller without access receives 403. Request fields such as `reviewer` and `released_by` supply no authority.
+
+| Operation | Authority and additional checks |
+|---|---|
+| Ordinary delegated edits | The write operation must cover the target. Office preferences can narrow this grant. |
+| Listing edit | An independent human with write capability can edit directly. A delegated edit must pass every applicable price, picture and words rule. Only a human can change answers or papers. |
+| Office configuration and publication decisions | Require an independent human with write capability. A preference cannot grant this authority. |
+| Recovery | Recheck the release identity, destination owner and destructive capability where required. |
+| Evidence submission | Verify the producer identity and its binding to the ramp or evidence source. |
+
+[Listing permissions](../../api/internal/listing/permissions.go) compare the proposed change with the stored revision. The final write uses that revision as a condition. A concurrent edit causes a conflict even if permission was granted in the meantime.
+
+## Evidence flow
 
 ```mermaid
 flowchart LR
@@ -55,9 +61,7 @@ flowchart LR
   decision --> release["Release record"]
 ```
 
-Desktop recordings are ordinary scenario-to-desktop captures. The capture
-store computes the checksum and confines artifact serving to its managed root;
-deployment-manager never downloads or stores artifact bytes.
+For desktop target verdicts, Scenario to Desktop retains the recordings and screenshots under its capture root. The evidence service records references and checksums. This is separate from the listing artwork and isolated shopper captures managed by Nashira.
 
 ```mermaid
 sequenceDiagram
@@ -72,3 +76,7 @@ sequenceDiagram
   G->>G: match every required target and approval
   G-->>P: allow or refuse with named reason
 ```
+
+## Android validation transport
+
+Each matrix start or status lookup resolves the Scenario to Android API port once. The HTTP client uses the reserved name `scenario-to-android.invalid` as its logical authority. Its private transport accepts only that authority on HTTP port 80 and connects directly to the discovered IPv4 loopback port. It never resolves the name through DNS or an environment proxy. A redirect ends the operation. The client closes idle connections when the operation ends so a later lookup cannot inherit a connection to an earlier instance. The producer still authenticates the scoped service token.

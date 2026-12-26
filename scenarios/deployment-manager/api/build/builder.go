@@ -3,6 +3,7 @@ package build
 
 import (
 	"context"
+	"deployment-manager/internal/releasefiles"
 	"fmt"
 	"os"
 	"os/exec"
@@ -115,14 +116,18 @@ func (b *Builder) buildForPlatform(ctx context.Context, serviceID string, config
 	result.OutputPath = outputPath
 
 	// Ensure output directory exists
+	rel, err := filepath.Rel(b.workDir, outputPath)
+	if err != nil || !filepath.IsLocal(rel) || !filepath.IsLocal(filepath.Clean(config.SourceDir)) {
+		result.Error = "build paths must remain inside the work directory"
+		return result
+	}
 	outputDir := filepath.Dir(outputPath)
-	if err := os.MkdirAll(outputDir, 0o755); err != nil {
+	if err := os.MkdirAll(outputDir, 0o700); err != nil {
 		result.Error = fmt.Sprintf("failed to create output dir: %v", err)
 		return result
 	}
 
 	// Build based on type
-	var err error
 	switch strings.ToLower(config.Type) {
 	case "go":
 		err = b.buildGo(ctx, config, platform, outputPath)
@@ -188,7 +193,18 @@ func (b *Builder) buildGo(ctx context.Context, config *BuildConfig, platform Pla
 		env = append(env, fmt.Sprintf("%s=%s", k, v))
 	}
 
-	cmd := exec.CommandContext(ctx, "go", args...)
+	if len(args) == 0 || args[0] != "build" {
+		return fmt.Errorf("expected go build")
+	}
+	for _, arg := range args {
+		for _, flag := range []string{"-toolexec", "-exec", "-overlay"} {
+			if arg == flag || strings.HasPrefix(arg, flag+"=") {
+				return fmt.Errorf("unsupported build option %s", flag)
+			}
+		}
+	}
+	cmd := exec.CommandContext(ctx, "go", "build")
+	cmd.Args = append(cmd.Args, args[1:]...)
 	cmd.Dir = sourceDir
 	cmd.Env = envkit.Toolchain(envkit.Env(env), envkit.ToolchainOptions{})
 
@@ -298,7 +314,14 @@ func (b *Builder) buildCustom(ctx context.Context, config *BuildConfig, platform
 	cmdName := args[0]
 	cmdArgs := args[1:]
 
-	cmd := exec.CommandContext(ctx, cmdName, cmdArgs...)
+	if cmdName == "" || cmdName != filepath.Base(cmdName) || strings.HasPrefix(cmdName, "-") {
+		return fmt.Errorf("custom build requires an installed tool name")
+	}
+	tool, err := exec.LookPath(cmdName)
+	if err != nil || !filepath.IsAbs(tool) {
+		return fmt.Errorf("custom build tool is unavailable")
+	}
+	cmd := exec.CommandContext(ctx, tool, cmdArgs...)
 	cmd.Dir = sourceDir
 
 	env := os.Environ()
@@ -360,9 +383,5 @@ func filterPlatforms(names []string) []Platform {
 
 // copyFile copies a file from src to dst.
 func copyFile(src, dst string) error {
-	data, err := os.ReadFile(src)
-	if err != nil {
-		return err
-	}
-	return os.WriteFile(dst, data, 0o755)
+	return releasefiles.Copy(src, dst, true)
 }

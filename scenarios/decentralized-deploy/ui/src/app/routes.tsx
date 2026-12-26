@@ -32,11 +32,6 @@ export const routes: RouteObject[] = [
 
 // Opt in before React Router v7 makes these behaviors the defaults. Data
 // routers own both flags; RouterProvider owns transition scheduling only.
-const dataRouterFuture = {
-  v7_relativeSplatPath: true,
-  v7_startTransition: true,
-};
-const routerProviderFuture = { v7_startTransition: true };
 
 /**
  * Production router (uses real browser history). Built lazily so module load
@@ -46,8 +41,8 @@ const routerProviderFuture = { v7_startTransition: true };
 export function AppRouter() {
   // Re-create per mount so HMR / re-mounts pick up updated routes during dev
   // and so tests that manipulate `window.history` see fresh routing each time.
-  const router = createBrowserRouter(routes, { future: dataRouterFuture });
-  return <RouterProvider router={router} future={routerProviderFuture} />;
+  const router = createBrowserRouter(routes);
+  return <RouterProvider router={router} />;
 }
 
 /**
@@ -63,7 +58,7 @@ function TestRouteSwitch() {
 export function TestAppRouter({ initialEntries }: { initialEntries: string[] }) {
   return (
     <ThemeProvider>
-      <MemoryRouter initialEntries={initialEntries} future={dataRouterFuture}>
+      <MemoryRouter initialEntries={initialEntries}>
         <TestRouteSwitch />
       </MemoryRouter>
     </ThemeProvider>

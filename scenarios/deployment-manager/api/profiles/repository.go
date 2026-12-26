@@ -122,6 +122,23 @@ func (r *SQLRepository) Update(ctx context.Context, idOrName string, updates map
 		return nil, nil
 	}
 
+	// An editor can predate this request. The SQL predicate below also
+	// guards the interval between this read and the actual write.
+	if expected, ok := updates["expected_version"]; ok && expected != current.Version {
+		return nil, ErrVersionConflict
+	}
+	if ids, ok := updates["opening_shops"]; ok {
+		settings, valid := current.Settings.(map[string]any)
+		if !valid && current.Settings != nil {
+			return nil, fmt.Errorf("profile settings must be an object")
+		}
+		if settings == nil {
+			settings = make(map[string]any)
+		}
+		settings["opening_shops"] = ids
+		current.Settings = settings
+	}
+
 	// Apply updates
 	if updates["tiers"] != nil {
 		current.Tiers = updates["tiers"]
@@ -256,64 +273,6 @@ func (r *SQLRepository) GetScenarioAndTier(ctx context.Context, idOrName string)
 	return scenario, tierCount, nil
 }
 
-// AddSwap adds a swap to a profile's swap list.
-func (r *SQLRepository) AddSwap(ctx context.Context, idOrName string, swap Swap) error {
-	// Get current swaps
-	var swapsJSON []byte
-	var profileID string
-	err := r.db.QueryRowContext(ctx, `
-		SELECT id, COALESCE(swaps, '[]'::jsonb)
-		FROM profiles
-		WHERE id = $1 OR name = $1
-	`, idOrName).Scan(&profileID, &swapsJSON)
-
-	if err == sql.ErrNoRows {
-		return ErrNotFound
-	}
-	if err != nil {
-		return err
-	}
-
-	// Parse existing swaps
-	var swaps []Swap
-	if err := json.Unmarshal(swapsJSON, &swaps); err != nil {
-		return fmt.Errorf("decode profile swaps: %w", err)
-	}
-
-	// Check if swap already exists (same from->to)
-	for i, existing := range swaps {
-		if existing.From == swap.From && existing.To == swap.To {
-			// Update existing swap
-			swaps[i] = swap
-			newSwapsJSON, err := json.Marshal(swaps)
-			if err != nil {
-				return fmt.Errorf("encode profile swaps: %w", err)
-			}
-			_, err = r.db.ExecContext(ctx, `
-				UPDATE profiles
-				SET swaps = $1, updated_at = CURRENT_TIMESTAMP, version = version + 1
-				WHERE id = $2
-			`, newSwapsJSON, profileID)
-			return err
-		}
-	}
-
-	// Add new swap
-	swaps = append(swaps, swap)
-	newSwapsJSON, err := json.Marshal(swaps)
-	if err != nil {
-		return fmt.Errorf("encode profile swaps: %w", err)
-	}
-
-	_, err = r.db.ExecContext(ctx, `
-		UPDATE profiles
-		SET swaps = $1, updated_at = CURRENT_TIMESTAMP, version = version + 1
-		WHERE id = $2
-	`, newSwapsJSON, profileID)
-
-	return err
-}
-
 // GetSwaps returns the swaps configured for a profile.
 func (r *SQLRepository) GetSwaps(ctx context.Context, idOrName string) ([]Swap, error) {
 	var swapsJSON []byte
@@ -368,7 +327,7 @@ func decodeProfileJSON(profile *Profile, tiers, swaps, secrets, settings []byte)
 	if err := json.Unmarshal(secrets, &profile.Secrets); err != nil {
 		return fmt.Errorf("secrets: %w", err)
 	}
-	if err := json.Unmarshal(settings, &profile.Settings); err != nil {
+	if err := decodeSettings(settings, &profile.Settings); err != nil {
 		return fmt.Errorf("settings: %w", err)
 	}
 	return nil
@@ -384,7 +343,7 @@ func decodeVersionJSON(version *Version, tiers, swaps, secrets, settings []byte)
 	if err := json.Unmarshal(secrets, &version.Secrets); err != nil {
 		return fmt.Errorf("secrets: %w", err)
 	}
-	if err := json.Unmarshal(settings, &version.Settings); err != nil {
+	if err := decodeSettings(settings, &version.Settings); err != nil {
 		return fmt.Errorf("settings: %w", err)
 	}
 	return nil

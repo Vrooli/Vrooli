@@ -1,14 +1,24 @@
-# deployment-manager documentation
+# Nashira deployment documentation
 
 This is the maintained entry point for deployment-manager. The scenario owns
-deployment policy, target fitness, approval gates, release records, and the
-shared evidence contract; target ramps own build, packaging, execution, and
-artifact publication.
+deployment policy, approval gates, release records, and the
+shared evidence contract. The website adapter advances the public channel.
+Target ramps own builds, packaging, execution and private staging.
 
 These pages describe technical deployment targets. They are separate from the
 commercial delivery tiers in `docs/monetization/strategy/TIERS.md`.
 
 ## Start here
+
+- [Write release notes in Versions](guides/release-notes.md)
+
+- [Read Money and answer People](guides/money-people.md)
+- [Shop operations](guides/shops.md) — availability, receipts, public checks and recovery
+- [Generated endpoint catalog](../.vrooli/endpoints.json) — Connect procedures and their CLI bindings. Run `make endpoints` from the scenario directory after changing a procedure or command.
+- [Shop HTTP inventory](api/shops.openapi.json) — route names, parameters and requirement identifiers for the browser and CLI
+- [Office and Your part](api/office.md) — seller details, papers, alert schedules and agent permissions
+
+- [Prepare an app listing](guides/listing.md) — copy, pictures, draft prices and public page text
 
 - [Architecture](concepts/ARCHITECTURE.md) — boundaries and proto-first data flow
 - [Evidence contract](guides/evidence-contract.md) — the reviewable release evidence model
@@ -26,7 +36,7 @@ commercial delivery tiers in `docs/monetization/strategy/TIERS.md`.
 | Task | Document |
 | --- | --- |
 | Create and inspect profiles | [Profile commands](cli/profile-commands.md) |
-| Analyze dependencies and fitness | [CLI overview](cli/overview-commands.md) and [fitness guide](guides/fitness-scoring.md) |
+| Preview desktop preparation | [Desktop commands](cli/deployment-commands.md) |
 | Review target evidence | [Evidence contract](guides/evidence-contract.md) |
 | Assemble a bundle | [Bundle manifest schema](guides/bundle-manifest-schema.md) |
 | Sign a release | [Code signing](guides/code-signing.md) |
@@ -42,7 +52,3 @@ runtime, packaging, secrets, updates, and native evidence, use the
 - [Shared evidence decision](decisions/007-shared-evidence-contract.md)
 - [Current problems and seams](internal/PROBLEMS.md) and [test seams](internal/SEAMS.md)
 - [Requirements registry](../requirements/README.md)
-
-The navigation in this file is intentionally composed of maintained files,
-rather than deleted category index pages. `manifest.json` registers the
-durable documentation set and is the source of truth for documentation audit.

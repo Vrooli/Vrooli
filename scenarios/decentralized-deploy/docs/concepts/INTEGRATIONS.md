@@ -1,6 +1,6 @@
 # Integrations — Decentralized Deploy
 
-## Purpose Of This Document
+## Integration scope
 
 This is the canonical contract for the scenario's resources, scenario calls,
 managed host tools, and external storage services. It distinguishes local

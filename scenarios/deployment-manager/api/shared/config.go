@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/vrooli/api-core/discovery"
-	"github.com/vrooli/api-core/storage"
 )
 
 // ValidateServiceURL accepts only an absolute HTTP(S) service URL without
@@ -35,12 +34,8 @@ func ValidateServiceURL(raw string) (string, error) {
 type ConfigResolver interface {
 	// ResolveAnalyzerURL returns the URL for the scenario-dependency-analyzer service.
 	ResolveAnalyzerURL() (string, error)
-	// ResolveSecretsManagerURL returns the URL for the secrets-manager service.
-	ResolveSecretsManagerURL() (string, error)
 	// ResolveDesktopPackagerURL returns the URL for the scenario-to-desktop service.
 	ResolveDesktopPackagerURL() (string, error)
-	// ResolveTelemetryDir returns the directory for storing telemetry files.
-	ResolveTelemetryDir() (string, error)
 }
 
 // EnvConfigResolver resolves scenario services through discovery and local
@@ -60,15 +55,6 @@ func (r *EnvConfigResolver) ResolveAnalyzerURL() (string, error) {
 	return discovery.ResolveScenarioURLDefault(context.Background(), "scenario-dependency-analyzer")
 }
 
-// ResolveSecretsManagerURL returns the URL for the secrets-manager service.
-// It checks SECRETS_MANAGER_URL first for testing, then uses discovery.
-func (r *EnvConfigResolver) ResolveSecretsManagerURL() (string, error) {
-	if url := strings.TrimSpace(os.Getenv("SECRETS_MANAGER_URL")); url != "" {
-		return ValidateServiceURL(url)
-	}
-	return discovery.ResolveScenarioURLDefault(context.Background(), "secrets-manager")
-}
-
 // ResolveDesktopPackagerURL returns the URL for the scenario-to-desktop service.
 // It checks SCENARIO_TO_DESKTOP_URL first for testing, then uses discovery.
 func (r *EnvConfigResolver) ResolveDesktopPackagerURL() (string, error) {
@@ -76,32 +62,6 @@ func (r *EnvConfigResolver) ResolveDesktopPackagerURL() (string, error) {
 		return ValidateServiceURL(url)
 	}
 	return discovery.ResolveScenarioURLDefault(context.Background(), "scenario-to-desktop")
-}
-
-// ResolveTelemetryDir returns the directory for storing telemetry files.
-func (r *EnvConfigResolver) ResolveTelemetryDir() (string, error) {
-	if override := strings.TrimSpace(os.Getenv("DEPLOYMENT_MANAGER_TELEMETRY_DIR")); override != "" {
-		return override, nil
-	}
-	resolver, err := storage.NewResolver(storage.ResolverConfig{
-		AppID:   "vrooli",
-		Profile: storage.ProfileAuto,
-	})
-	if err != nil {
-		return "", err
-	}
-	path, err := resolver.Path(
-		storage.Options{ScenarioID: "deployment-manager"},
-		storage.ClassLogs,
-		"telemetry",
-	)
-	if err != nil {
-		return "", err
-	}
-	if err := os.MkdirAll(path, 0o755); err != nil {
-		return "", err
-	}
-	return path, nil
 }
 
 // DefaultConfigResolver is the default environment-based config resolver.

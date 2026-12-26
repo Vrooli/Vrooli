@@ -1,0 +1,110 @@
+{
+  "name": "Nooch",
+  "short": "Meals planned around your week",
+  "description": "Plan meals around your diet, budget and time. Turn your week into a grocery list, group the prep and check the nutrition of each meal.",
+  "keywords": "meal plan,groceries,cooking,protein,budget",
+  "category": "Food and drink",
+  "pictures": [
+    {
+      "id": "tall-today",
+      "shape": "tall",
+      "image": "preview:p-today.webp",
+      "captions": {
+        "en": "Tonight is already planned",
+        "es": "La cena ya está pensada",
+        "de": "Heute Abend ist schon geplant"
+      }
+    },
+    {
+      "id": "tall-week",
+      "shape": "tall",
+      "image": "preview:p-week.webp",
+      "captions": {
+        "en": "A week that fits your week",
+        "es": "Una semana a tu medida",
+        "de": "Eine Woche, die zu deiner passt"
+      }
+    },
+    {
+      "id": "tall-groceries",
+      "shape": "tall",
+      "image": "preview:p-groceries.webp",
+      "captions": {
+        "en": "One trip. Nothing forgotten",
+        "es": "Una compra. Nada olvidado",
+        "de": "Ein Einkauf. Nichts vergessen"
+      }
+    },
+    {
+      "id": "tall-prep",
+      "shape": "tall",
+      "image": "preview:p-prep.webp",
+      "captions": {
+        "en": "Got 45 minutes? Cook seven meals",
+        "es": "¿45 minutos? Siete comidas",
+        "de": "45 Minuten? Sieben Mahlzeiten"
+      }
+    },
+    {
+      "id": "tall-nutrition",
+      "shape": "tall",
+      "image": "preview:p-nutrition.webp",
+      "captions": {
+        "en": "See what you ate, not a lecture",
+        "es": "Lo que comiste, sin sermones",
+        "de": "Was du isst, ohne Vortrag"
+      }
+    },
+    {
+      "id": "tall-meals",
+      "shape": "tall",
+      "image": "preview:p-meals.webp",
+      "captions": {
+        "en": "Your favorites, on repeat",
+        "es": "Tus favoritos, otra vez",
+        "de": "Deine Lieblinge, immer wieder"
+      }
+    },
+    {
+      "id": "wide-today",
+      "shape": "wide",
+      "image": "preview:w-today.webp",
+      "captions": {
+        "en": "Tonight is already planned",
+        "es": "La cena ya está pensada",
+        "de": "Heute Abend ist schon geplant"
+      }
+    },
+    {
+      "id": "wide-week",
+      "shape": "wide",
+      "image": "preview:w-week.webp",
+      "captions": {
+        "en": "A week that fits your week",
+        "es": "Una semana a tu medida",
+        "de": "Eine Woche, die zu deiner passt"
+      }
+    },
+    {
+      "id": "wide-groceries",
+      "shape": "wide",
+      "image": "preview:w-groceries.webp",
+      "captions": {
+        "en": "One trip. Nothing forgotten",
+        "es": "Una compra. Nada olvidado",
+        "de": "Ein Einkauf. Nichts vergessen"
+      }
+    },
+    {
+      "id": "wide-meals",
+      "shape": "wide",
+      "image": "preview:w-meals.webp",
+      "captions": {
+        "en": "Your favorites, on repeat",
+        "es": "Tus favoritos, otra vez",
+        "de": "Deine Lieblinge, immer wieder"
+      }
+    }
+  ],
+  "look": "bold"
+}

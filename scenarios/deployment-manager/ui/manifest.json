@@ -5,8 +5,8 @@
   "shell": {
     "archetype": "navigated-console",
     "asset": "AppShell",
-    "entry": "ui/src/features/shared/Layout.tsx",
-    "export": "Layout"
+    "entry": "ui/src/App.tsx",
+    "export": "Workspace"
   },
   "contract": {
     "kind": "scenario-ui",
@@ -14,6 +14,8 @@
     "template": "legacy-react"
   },
   "slots": {
-    "layout-shell": { "dir": "ui/src/features/shared" }
+    "layout-shell": {
+      "dir": "ui/src"
+    }
   }
 }

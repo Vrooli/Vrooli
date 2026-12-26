@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 
@@ -13,6 +14,7 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
+	ramp "github.com/vrooli/vrooli/packages/delivery-ramp-go"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 	profilesv1 "github.com/vrooli/vrooli/packages/proto/gen/go/deployment-manager/v1/profiles"
 	profilesconnect "github.com/vrooli/vrooli/packages/proto/gen/go/deployment-manager/v1/profiles/profilesv1connect"
@@ -133,7 +135,7 @@ func (h *ConnectHandler) CreateProfile(ctx context.Context, req *connect.Request
 		Tiers:    int32SliceToJSON(req.Msg.GetTiers()),
 		Swaps:    jsonObjectToValue(req.Msg.GetSwaps()),
 		Secrets:  jsonObjectToValue(req.Msg.GetSecrets()),
-		Settings: jsonObjectToValue(req.Msg.GetSettings()),
+		Settings: profilesdomain.PlainSettings(req.Msg.GetSettings()),
 	}
 	profilesdomain.ApplyDefaults(profile)
 	profile.Version = 1
@@ -162,24 +164,33 @@ func (h *ConnectHandler) UpdateProfile(ctx context.Context, req *connect.Request
 	if err != nil {
 		return nil, err
 	}
-	updates := make(map[string]interface{})
-	if req.Msg.Name != nil {
-		updates["name"] = req.Msg.GetName()
+
+	updates := profileUpdates(req.Msg)
+	if req.Msg.ExpectedVersion != nil {
+		if req.Msg.GetExpectedVersion() < 1 {
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("expected version must be positive"))
+		}
+		updates["expected_version"] = int(req.Msg.GetExpectedVersion())
 	}
-	if req.Msg.Scenario != nil {
-		updates["scenario"] = req.Msg.GetScenario()
-	}
-	if req.Msg.Tiers != nil {
-		updates["tiers"] = int32SliceToJSON(req.Msg.GetTiers())
-	}
-	if req.Msg.Swaps != nil {
-		updates["swaps"] = jsonObjectToValue(req.Msg.GetSwaps())
-	}
-	if req.Msg.Secrets != nil {
-		updates["secrets"] = jsonObjectToValue(req.Msg.GetSecrets())
-	}
-	if req.Msg.Settings != nil {
-		updates["settings"] = jsonObjectToValue(req.Msg.GetSettings())
+	if plan := req.Msg.GetOpeningPlan(); plan != nil {
+		if req.Msg.ExpectedVersion == nil || len(updates) != 1 || len(plan.ShopIds) == 0 {
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("send only the opening plan and its expected profile version"))
+		}
+		catalog, err := ramp.Shops()
+		if err != nil {
+			return nil, internalError("read shop catalog", err)
+		}
+		available := make(map[string]bool, len(catalog))
+		for _, shop := range catalog {
+			available[shop.ID] = true
+		}
+		for _, id := range plan.ShopIds {
+			if !available[id] {
+				return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("choose distinct shops from the catalog"))
+			}
+			delete(available, id)
+		}
+		updates["opening_shops"] = plan.ShopIds
 	}
 	profile, err := h.repo.Update(ctx, id, updates)
 	if err != nil {
@@ -189,6 +200,30 @@ func (h *ConnectHandler) UpdateProfile(ctx context.Context, req *connect.Request
 		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("profile %q not found", id))
 	}
 	return connect.NewResponse(&profilesv1.UpdateProfileResponse{Profile: profileToProto(*profile)}), nil
+}
+
+func profileUpdates(msg *profilesv1.UpdateProfileRequest) map[string]any {
+	updates := make(map[string]interface{})
+	if msg.Name != nil {
+		updates["name"] = msg.GetName()
+	}
+	if msg.Scenario != nil {
+		updates["scenario"] = msg.GetScenario()
+	}
+	if msg.Tiers != nil {
+		updates["tiers"] = int32SliceToJSON(msg.GetTiers())
+	}
+	if msg.Swaps != nil {
+		updates["swaps"] = jsonObjectToValue(msg.GetSwaps())
+	}
+	if msg.Secrets != nil {
+		updates["secrets"] = jsonObjectToValue(msg.GetSecrets())
+	}
+	if msg.Settings != nil {
+		updates["settings"] = profilesdomain.PlainSettings(msg.GetSettings())
+	}
+
+	return updates
 }
 
 func (h *ConnectHandler) DeleteProfile(ctx context.Context, req *connect.Request[profilesv1.DeleteProfileRequest]) (*connect.Response[profilesv1.DeleteProfileResponse], error) {
@@ -243,6 +278,9 @@ func (h *ConnectHandler) ListProfileVersions(ctx context.Context, req *connect.R
 }
 
 func profileToProto(profile profilesdomain.Profile) *profilesv1.Profile {
+	if profile.Version < 0 || profile.Version > math.MaxInt32 {
+		return nil
+	}
 	return &profilesv1.Profile{
 		Id:        profile.ID,
 		Name:      profile.Name,
@@ -250,7 +288,7 @@ func profileToProto(profile profilesdomain.Profile) *profilesv1.Profile {
 		Tiers:     jsonToInt32Slice(profile.Tiers),
 		Swaps:     valueToJSONObj(profile.Swaps),
 		Secrets:   valueToJSONObj(profile.Secrets),
-		Settings:  valueToJSONObj(profile.Settings),
+		Settings:  profilesdomain.SettingsMessage(profile.Settings),
 		Version:   int32(profile.Version),
 		CreatedAt: timestamppb.New(profile.CreatedAt),
 		UpdatedAt: timestamppb.New(profile.UpdatedAt),
@@ -260,6 +298,9 @@ func profileToProto(profile profilesdomain.Profile) *profilesv1.Profile {
 }
 
 func versionToProto(version profilesdomain.Version) *profilesv1.ProfileVersion {
+	if version.Version < 0 || version.Version > math.MaxInt32 {
+		return nil
+	}
 	return &profilesv1.ProfileVersion{
 		ProfileId:         version.ProfileID,
 		Version:           int32(version.Version),
@@ -268,7 +309,7 @@ func versionToProto(version profilesdomain.Version) *profilesv1.ProfileVersion {
 		Tiers:             jsonToInt32Slice(version.Tiers),
 		Swaps:             valueToJSONObj(version.Swaps),
 		Secrets:           valueToJSONObj(version.Secrets),
-		Settings:          valueToJSONObj(version.Settings),
+		Settings:          profilesdomain.SettingsMessage(version.Settings),
 		CreatedAt:         timestamppb.New(version.CreatedAt),
 		CreatedBy:         version.CreatedBy,
 		ChangeDescription: version.ChangeDescription,
@@ -320,16 +361,27 @@ func jsonToInt32Slice(value interface{}) []int32 {
 	}
 	result := make([]int32, 0, len(values))
 	for _, value := range values {
-		switch number := value.(type) {
-		case float64:
-			result = append(result, int32(number))
-		case int:
-			result = append(result, int32(number))
-		case int32:
-			result = append(result, number)
+		if n, ok := tierNumber(value); ok {
+			result = append(result, n)
 		}
 	}
 	return result
+}
+
+func tierNumber(value any) (int32, bool) {
+	switch n := value.(type) {
+	case float64:
+		if n >= math.MinInt32 && n <= math.MaxInt32 && math.Trunc(n) == n {
+			return int32(n), true
+		}
+	case int:
+		if n >= math.MinInt32 && n <= math.MaxInt32 {
+			return int32(n), true
+		}
+	case int32:
+		return n, true
+	}
+	return 0, false
 }
 
 func pageWindow(req *connect.Request[profilesv1.ListProfilesRequest]) (int, int, error) {
@@ -372,6 +424,9 @@ func requiredID[T any](req *connect.Request[T], get func(*T) string) (string, er
 }
 
 func profileError(operation string, err error) error {
+	if errors.Is(err, profilesdomain.ErrVersionConflict) {
+		return connect.NewError(connect.CodeAborted, errors.New("This profile changed. Reload the latest plan and review your choices."))
+	}
 	if errors.Is(err, profilesdomain.ErrNotFound) {
 		return connect.NewError(connect.CodeNotFound, fmt.Errorf("%s: profile not found", operation))
 	}

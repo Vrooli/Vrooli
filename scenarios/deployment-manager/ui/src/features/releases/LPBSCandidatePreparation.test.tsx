@@ -12,7 +12,7 @@ vi.mock("../../lib/api", async (importOriginal) => {
 });
 
 const sourceDigest = "a".repeat(64);
-const release: Release = {
+const release: Release & {destination_revision: NonNullable<Release["destination_revision"]>} = {
   id: "release-lpbs", profile_id: "profile-lpbs", git_commit_hash: "commit-lpbs", release_version: "1.0.0", channel: "stable", status: "published",
   created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z", candidate_id: "old-candidate", artifact_digest: "old-manifest",
   destination_revision_id: "destination-lpbs", authorization_epoch: 7,
@@ -67,7 +67,7 @@ describe("LPBSCandidatePreparation", () => {
     vi.mocked(getCandidatePreparationContext).mockResolvedValue({ profile_id: "profile-lpbs", scenario: "landing-page-business-suite", profile_version: 4, profile_revision: "deployment-manager-profile:profile-lpbs:v4", policy_version: 3, policy_digest: "sha256:current-policy", linux_signer_ref: "gpg:current-key" });
     vi.mocked(listCloudCandidateReleases).mockResolvedValue({ source_commit: "commit-lpbs", source_dirty: false, candidates: [{ release_digest: sourceDigest, source_commit: "commit-lpbs", complete: true, built_at: "2026-01-01T00:00:00Z", bundle_sha256: "b".repeat(64) }] });
     vi.mocked(createCandidateIntent).mockResolvedValue({ candidate_intent: { candidate_intent_id: "intent-cloud", created_at: "2026-01-01T00:00:00Z" }, candidate: { candidate_id: "candidate-cloud", artifact_manifest_digest: "manifest-cloud", created_at: "2026-01-01T00:00:00Z", candidate: { source_revision: "commit-lpbs", profile_revision: "deployment-manager-profile:profile-lpbs:v4", dependency_lock_digest: "sha256:lock", policy_digest: "sha256:current-policy", artifacts: [] } } });
-    const cloudRelease: Release = { ...release, id: "release-cloud", destination_revision_id: "destination-cloud", authorization_epoch: 11, destination_revision: { ...release.destination_revision!, destination_revision_id: "destination-cloud", kind: "cloud", destination_id: "deployment-cloud" } };
+    const cloudRelease: Release = { ...release, id: "release-cloud", destination_revision_id: "destination-cloud", authorization_epoch: 11, destination_revision: { ...release.destination_revision, destination_revision_id: "destination-cloud", kind: "cloud", destination_id: "deployment-cloud" } };
     renderWithProviders(<LPBSCandidatePreparation release={cloudRelease} />);
     fireEvent.change(await screen.findByLabelText("Exact clean S2C release"), { target: { value: sourceDigest } });
     fireEvent.click(screen.getByLabelText(/Use immutable cloud destination/));

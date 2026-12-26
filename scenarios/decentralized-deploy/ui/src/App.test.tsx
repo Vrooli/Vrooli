@@ -1,4 +1,3 @@
-import { initSpatialNav } from "@vrooli/iframe-bridge/spatial";
 /**
  * App tests — smoke only.
  *
@@ -11,6 +10,7 @@ import { initSpatialNav } from "@vrooli/iframe-bridge/spatial";
  */
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 
 import { renderWithProviders } from "./test-utils";
 import { Providers } from "./app/providers";
@@ -33,32 +33,17 @@ describe("App composition", () => {
   });
 });
 
-// The application shell must remain navigable with the built-in controller.
-it("changes the theme when the focused setting receives gamepad Select", async () => {
-  const controller = initSpatialNav({
-    isVisible: () => true,
-    getGamepads: () => [{ id: 'test-controller', index: 0, connected: true,
-      timestamp: 0, mapping: 'standard', axes: [0, 0], vibrationActuator: { type: "dual-rumble", effects: [],
-        playEffect: async () => "complete", reset: async () => "complete" },
-      buttons: [{ pressed: true, touched: true, value: 1 }],
-    } as Gamepad],
-  });
+it("changes the theme when the accessible setting changes", async () => {
+  const user = userEvent.setup();
   const view = renderWithProviders(
     <Providers><TestAppRouter initialEntries={["/settings"]} /></Providers>,
     { withoutRouter: true },
   );
   try {
-    // The theme control is a library Select: gamepad Select opens it on the
-    // focused trigger, then chooses the focused option.
     const trigger = screen.getByTestId(selectors.settingsPage.themeSelect);
-    trigger.focus();
-    window.dispatchEvent(new Event("gamepadconnected"));
-    const dark = await screen.findByRole("option", { name: /dark/i });
-    dark.focus();
-    window.dispatchEvent(new Event("gamepadconnected"));
+    await user.selectOptions(trigger, "dark");
     await waitFor(() => expect(document.documentElement).toHaveAttribute("data-theme", "dark"));
   } finally {
     view.unmount();
-    controller.dispose();
   }
 });

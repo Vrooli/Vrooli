@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
   --radix-select-trigger-height: 2.5rem;
   --radix-select-trigger-width: 100%;
 }

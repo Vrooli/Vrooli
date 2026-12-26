@@ -2,9 +2,11 @@ package server
 
 import (
 	"context"
+	"deployment-manager/internal/releasefiles"
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"math"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -101,7 +103,7 @@ func defaultDeploymentReportPath() string {
 }
 
 func deploymentReportFactValue(path string, now time.Time, staleAfter time.Duration) (*offersv1.Fact, error) {
-	contents, err := os.ReadFile(path)
+	contents, err := releasefiles.Read(filepath.Dir(path), path)
 	if err != nil {
 		return nil, fmt.Errorf("read deployment report: %w", err)
 	}
@@ -113,9 +115,13 @@ func deploymentReportFactValue(path string, now time.Time, staleAfter time.Durat
 	if err != nil {
 		return nil, fmt.Errorf("parse deployment report generated_at: %w", err)
 	}
+	days := staleAfter / (24 * time.Hour)
+	if days < 0 || days > math.MaxInt32 {
+		return nil, fmt.Errorf("invalid report freshness period")
+	}
 	generated = generated.UTC()
 	if generated.After(now.UTC()) || now.UTC().Sub(generated) > staleAfter {
-		return &offersv1.Fact{Name: "deployment_report_fresh", Value: 0, ObservedAt: timestamppb.New(generated), StaleAfterDays: int32(staleAfter / (24 * time.Hour)), Dimension: "producer:deployment-manager"}, nil
+		return &offersv1.Fact{Name: "deployment_report_fresh", Value: 0, ObservedAt: timestamppb.New(generated), StaleAfterDays: int32(days), Dimension: "producer:deployment-manager"}, nil
 	}
-	return &offersv1.Fact{Name: "deployment_report_fresh", Value: 1, ObservedAt: timestamppb.New(generated), StaleAfterDays: int32(staleAfter / (24 * time.Hour)), Dimension: "producer:deployment-manager"}, nil
+	return &offersv1.Fact{Name: "deployment_report_fresh", Value: 1, ObservedAt: timestamppb.New(generated), StaleAfterDays: int32(days), Dimension: "producer:deployment-manager"}, nil
 }

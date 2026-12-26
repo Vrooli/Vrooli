@@ -21,50 +21,62 @@ func (h *Handler) RequestCloudTeardown(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	operationID := strings.TrimSpace(mux.Vars(r)["operation_id"])
-	if operationID == "" {
-		shared.JSONError(w, "canonical release operation ID is required", http.StatusBadRequest)
-		return
-	}
-	operation, err := h.repo.GetOperation(r.Context(), operationID)
-	if err != nil || operation == nil {
-		shared.JSONError(w, "release operation was not found", http.StatusNotFound)
-		return
-	}
-	if operation.ID != operationIDForRelease(operation.ReleaseID) {
-		shared.JSONError(w, "release operation identity is not canonical", http.StatusConflict)
+	operation := h.computeOperation(w, r, operationID)
+	if operation == nil {
 		return
 	}
 	if operation.Status != OperationComplete && operation.Status != OperationCanceled {
 		shared.JSONError(w, "teardown is available only for a completed or explicitly cancelled release", http.StatusConflict)
 		return
 	}
-	fenced, ok := h.repo.(FencedOperationRepository)
-	if !ok {
-		shared.JSONError(w, "fenced release-operation ownership is unavailable", http.StatusServiceUnavailable)
+	leaseCtx, fenced, lease := h.claimCloudOperation(w, r, operationID, 30*time.Minute, "another release worker still owns this operation")
+	if lease == nil {
 		return
 	}
-	leaseCtx := context.WithoutCancel(r.Context())
-	lease, acquired, err := fenced.AcquireOperationLease(leaseCtx, operationID, newOperationWorkerID(), 30*time.Minute)
-	if err != nil {
-		shared.JSONError(w, "could not acquire release-operation ownership", http.StatusServiceUnavailable)
-		return
-	}
-	if !acquired {
-		shared.JSONError(w, "another release worker still owns this operation", http.StatusConflict)
-		return
-	}
-	leaseCtx = WithOperationLease(leaseCtx, operationID, lease.Owner, lease.Fence)
 	defer fenced.ReleaseOperationLease(context.WithoutCancel(leaseCtx), lease)
-	operation, err = h.repo.GetOperation(leaseCtx, operationID)
+	h.teardownUnderLease(w, leaseCtx, operationID)
+}
+
+func (h *Handler) computeOperation(w http.ResponseWriter, r *http.Request, operationID string) *Operation {
+	if operationID == "" {
+		shared.JSONError(w, "canonical release operation ID is required", http.StatusBadRequest)
+		return nil
+	}
+	operation, err := h.repo.GetOperation(r.Context(), operationID)
+	if err != nil || operation == nil {
+		shared.JSONError(w, "release operation was not found", http.StatusNotFound)
+		return nil
+	}
+	if operation.ID != operationIDForRelease(operation.ReleaseID) {
+		shared.JSONError(w, "release operation identity is not canonical", http.StatusConflict)
+		return nil
+	}
+	return operation
+}
+
+func (operation *Operation) computeSnapshot(w http.ResponseWriter) *durableDeployRequest {
+	var request durableDeployRequest
+	if len(operation.RequestSnapshot) == 0 || json.Unmarshal(operation.RequestSnapshot, &request) != nil || request.ReleaseID != operation.ReleaseID || request.ProfileID != operation.ProfileID {
+		shared.JSONError(w, "durable release target is unavailable", http.StatusConflict)
+		return nil
+	}
+	return &request
+}
+
+func (h *Handler) teardownUnderLease(w http.ResponseWriter, leaseCtx context.Context, operationID string) {
+	operation, err := h.repo.GetOperation(leaseCtx, operationID)
 	if err != nil || operation == nil || operation.ID != operationIDForRelease(operation.ReleaseID) || (operation.Status != OperationComplete && operation.Status != OperationCanceled) {
 		shared.JSONError(w, "release operation changed or is not teardown eligible", http.StatusConflict)
 		return
 	}
-	var request durableDeployRequest
-	if len(operation.RequestSnapshot) == 0 || json.Unmarshal(operation.RequestSnapshot, &request) != nil || request.ReleaseID != operation.ReleaseID || request.ProfileID != operation.ProfileID {
-		shared.JSONError(w, "durable release target is unavailable", http.StatusConflict)
+	request := operation.computeSnapshot(w)
+	if request == nil {
 		return
 	}
+	h.teardownTarget(w, leaseCtx, operationID, operation, *request)
+}
+
+func (h *Handler) teardownTarget(w http.ResponseWriter, leaseCtx context.Context, operationID string, operation *Operation, request durableDeployRequest) {
 	receipt := request.CloudTeardownReceipt
 	if receipt == nil {
 		var buildErr error
@@ -92,6 +104,17 @@ func (h *Handler) RequestCloudTeardown(w http.ResponseWriter, r *http.Request) {
 		shared.JSONOK(w, operation)
 		return
 	}
+	h.releaseTarget(w, leaseCtx, operationID, operation, request, receipt)
+}
+
+func (h *Handler) releaseTarget(w http.ResponseWriter, leaseCtx context.Context, operationID string, operation *Operation, request durableDeployRequest, receipt *CloudTeardownReceipt) {
+	finish := func() {
+		if !saveCloudTeardown(leaseCtx, h, operationID, &request, operation, receipt, w) {
+			return
+		}
+		hydrateOperationCloudComputeRefs(operation)
+		shared.JSONOK(w, operation)
+	}
 	// Adopted VPS is passed through CM's release operation, whose owner contract
 	// is detach-only; DM never calls a provider or supplies a host-destroy action.
 	result, releaseErr := h.cloudComputeReleaser.ReleaseCloudCompute(leaseCtx, CloudReleaseRequest{IdempotencyKey: receipt.TeardownKey, InstanceID: receipt.InstanceID, Provider: receipt.Provider, ProviderInstanceID: receipt.ProviderInstanceID})
@@ -102,21 +125,13 @@ func (h *Handler) RequestCloudTeardown(w http.ResponseWriter, r *http.Request) {
 		} else {
 			receipt.Reason = "Compute Manager returned no exact release receipt; release remains blocked"
 		}
-		if !saveCloudTeardown(leaseCtx, h, operationID, &request, operation, receipt, w) {
-			return
-		}
-		hydrateOperationCloudComputeRefs(operation)
-		shared.JSONOK(w, operation)
+		finish()
 		return
 	}
 	owner := &instancev1.ReleaseReceipt{}
-	if err := protojson.Unmarshal(result.Receipt, owner); err != nil || owner.GetIdempotencyKey() != receipt.TeardownKey || owner.GetOwner() != "deployment-manager" || owner.GetInstanceId() != receipt.InstanceID || owner.GetProvider() != receipt.Provider || owner.GetProviderInstanceId() != receipt.ProviderInstanceID || owner.GetAction() != "release" {
+	if !decodeReleaseOwner(result.Receipt, owner, receipt) {
 		receipt.State, receipt.Reason = "ambiguous", "Compute Manager returned a mismatched release receipt; release remains blocked"
-		if !saveCloudTeardown(leaseCtx, h, operationID, &request, operation, receipt, w) {
-			return
-		}
-		hydrateOperationCloudComputeRefs(operation)
-		shared.JSONOK(w, operation)
+		finish()
 		return
 	}
 	ownerState := map[instancev1.ReleaseState]string{instancev1.ReleaseState_RELEASE_STATE_PENDING: "pending", instancev1.ReleaseState_RELEASE_STATE_RELEASED: "released", instancev1.ReleaseState_RELEASE_STATE_REFUSED: "refused", instancev1.ReleaseState_RELEASE_STATE_FAILED: "failed", instancev1.ReleaseState_RELEASE_STATE_AMBIGUOUS: "ambiguous"}[owner.GetState()]
@@ -131,11 +146,11 @@ func (h *Handler) RequestCloudTeardown(w http.ResponseWriter, r *http.Request) {
 		shared.JSONError(w, "Compute Manager receipt failed exact validation: "+err.Error(), http.StatusConflict)
 		return
 	}
-	if !saveCloudTeardown(leaseCtx, h, operationID, &request, operation, receipt, w) {
-		return
-	}
-	hydrateOperationCloudComputeRefs(operation)
-	shared.JSONOK(w, operation)
+	finish()
+}
+
+func decodeReleaseOwner(raw json.RawMessage, owner *instancev1.ReleaseReceipt, receipt *CloudTeardownReceipt) bool {
+	return protojson.Unmarshal(raw, owner) == nil && receipt.matchesOwner(owner, "deployment-manager")
 }
 
 func saveCloudTeardown(ctx context.Context, h *Handler, operationID string, request *durableDeployRequest, operation *Operation, receipt *CloudTeardownReceipt, w http.ResponseWriter) bool {

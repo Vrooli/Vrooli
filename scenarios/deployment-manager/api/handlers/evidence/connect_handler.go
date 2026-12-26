@@ -3,6 +3,7 @@ package evidencehandler
 import (
 	"context"
 	"fmt"
+	"math"
 
 	internalEvidence "deployment-manager/internal/evidence"
 	"deployment-manager/internal/evidence/conformance"
@@ -81,6 +82,9 @@ func (h *ConnectHandler) ListTargetVerdicts(ctx context.Context, req *connect.Re
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
+	if len(verdicts) > math.MaxInt32 {
+		return nil, connect.NewError(connect.CodeResourceExhausted, fmt.Errorf("too many verdicts"))
+	}
 	return connect.NewResponse(&evidencev1.ListTargetVerdictsResponse{
 		Verdicts: verdicts,
 		Count:    int32(len(verdicts)),
@@ -98,45 +102,40 @@ func (h *ConnectHandler) GetEvidenceReview(ctx context.Context, req *connect.Req
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	ready := len(verdicts) > 0
-	reason := ""
+
+	review := &evidencev1.EvidenceReview{ProfileId: req.Msg.ProfileId, GitCommitHash: req.Msg.GitCommitHash, Verdicts: verdicts}
+	review.Reason = evidenceIssue(review)
+	review.Ready = review.Reason == ""
+	return connect.NewResponse(review), nil
+}
+
+func evidenceIssue(review *evidencev1.EvidenceReview) string {
+	verdicts := review.Verdicts
+	if len(verdicts) == 0 {
+		return "no_target_evidence"
+	}
 	seenTargets := make(map[string]struct{}, len(verdicts))
 	for _, verdict := range verdicts {
-		if verdict == nil {
-			ready = false
-			reason = "target_evidence_invalid"
-			break
-		}
-		if verdict.Target == nil {
-			ready = false
-			reason = "target_evidence_invalid"
-			break
+		if verdict == nil || verdict.Target == nil {
+			return "target_evidence_invalid"
 		}
 		// Bridge job IDs identify an execution attempt, not a distinct target.
 		// Exclude them so a second passing attempt cannot make one target look
 		// like two independent target reports.
 		targetKey := fmt.Sprintf("%s\x00%s\x00%s\x00%d\x00%s", verdict.Target.GetRamp(), verdict.Target.GetPlatform(), verdict.Target.GetOs(), verdict.Target.GetDeviceKind(), verdict.Target.GetBridgeNodeId())
 		if _, duplicate := seenTargets[targetKey]; duplicate {
-			ready = false
-			reason = "duplicate_target_evidence"
-			break
+			return "duplicate_target_evidence"
 		}
 		seenTargets[targetKey] = struct{}{}
 		if verdict.Disposition != commonv1.Disposition_DISPOSITION_PASSED {
-			ready = false
-			reason = "one_or_more_targets_not_passed"
-			break
+			return "one_or_more_targets_not_passed"
 		}
 		if violations := conformance.Validate(verdict); len(violations) > 0 {
-			ready = false
-			reason = "target_evidence_invalid"
-			break
+			return "target_evidence_invalid"
 		}
 	}
-	if len(verdicts) == 0 {
-		reason = "no_target_evidence"
-	}
-	return connect.NewResponse(&evidencev1.EvidenceReview{ProfileId: req.Msg.ProfileId, GitCommitHash: req.Msg.GitCommitHash, Verdicts: verdicts, Ready: ready, Reason: reason}), nil
+
+	return ""
 }
 
 func (h *ConnectHandler) requireRead(ctx context.Context) error {

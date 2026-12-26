@@ -30,7 +30,7 @@ func TestConsolePeersKeepOfflineCore(t *testing.T) {
 			t.Fatal("expected only agent manager and Device Control")
 		}
 		svc := m.Services[2]
-		if *svc.Critical || svc.Env["PLAYWRIGHT_DRIVER_URL"] != "" || svc.Env["PLAYWRIGHT_DRIVER_PORT"] != "${device-control--api.playwright_driver}" || svc.Env["PLAYWRIGHT_DRIVER_SCRIPT"] != "dist/server.js" || len(svc.AssetDirs) != 1 || svc.AssetDirs[0] != "peers/device-control/resources/managed-browser" || svc.Env["PLAYWRIGHT_BROWSERS_PATH"] != svc.AssetDirs[0]+"/runtime" || svc.Env["PLAYWRIGHT_DRIVER_DIR"] != svc.AssetDirs[0]+"/driver" {
+		if *svc.Critical || svc.Env["PLAYWRIGHT_DRIVER_URL"] != "" || svc.Env["PLAYWRIGHT_DRIVER_PORT"] != "${device-control--api.playwright_driver}" || svc.Env["PLAYWRIGHT_DRIVER_SCRIPT"] != "dist/server.js" || len(svc.AssetDirs) != 2 || svc.AssetDirs[0] != "peers/device-control/resources/managed-browser" || svc.AssetDirs[1] != "peers/device-control/resources/host-tools" || svc.Env["DEVICE_CONTROL_TOOL_DIR"] != svc.AssetDirs[1] || svc.Env["PLAYWRIGHT_BROWSERS_PATH"] != svc.AssetDirs[0]+"/runtime" || svc.Env["PLAYWRIGHT_DRIVER_DIR"] != svc.AssetDirs[0]+"/driver" {
 			t.Fatalf("invalid Device Control composition: %#v", svc)
 		}
 	}
@@ -45,10 +45,13 @@ func TestDeviceControlDesktopHasOneDriverOwner(t *testing.T) {
 		prepareDeviceControl(&m, "", "")
 	}
 	svc := m.Services[0]
-	if len(m.Services) != 2 || len(svc.Dependencies) != 1 || svc.Dependencies[0] != "other" || len(svc.Ports.Requested) != 2 || len(svc.AssetDirs) != 1 {
+	if len(m.Services) != 2 || len(svc.Dependencies) != 1 || svc.Dependencies[0] != "other" || len(svc.Ports.Requested) != 2 || len(svc.AssetDirs) != 2 {
 		t.Fatalf("invalid service composition: %#v", svc)
 	}
 	if svc.Env["PLAYWRIGHT_DRIVER_DIR"] != "resources/managed-browser/driver" || svc.Env["PLAYWRIGHT_DRIVER_PORT"] != "${api.playwright_driver}" || svc.Env["PLAYWRIGHT_DRIVER_URL"] != "" || svc.Env["PLAYWRIGHT_NODE_PATH"] != "" {
 		t.Fatalf("invalid driver: %v", svc.Env)
+	}
+	if svc.AssetDirs[1] != "resources/host-tools" || svc.Env["DEVICE_CONTROL_TOOL_DIR"] != "resources/host-tools" {
+		t.Fatalf("invalid host tools: %v %v", svc.AssetDirs, svc.Env["DEVICE_CONTROL_TOOL_DIR"])
 	}
 }

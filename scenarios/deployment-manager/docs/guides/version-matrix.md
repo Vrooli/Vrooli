@@ -122,7 +122,7 @@ cd scenarios/<scenario>/platforms/electron
 cat package.json | grep '"electron"'
 
 # deployment-manager CLI
-deployment-manager --version
+deployment-manager version
 ```
 
 ## Known Compatibility Issues

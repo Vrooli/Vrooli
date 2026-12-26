@@ -1,57 +1,136 @@
+"""Observe one review, or execute a confirmed recovery against its exact preview."""
 inputs = program.inputs()
-review_key = str(inputs.get("review_key", "")).strip(); release_id = str(inputs.get("release_id", "")).strip(); candidate_id = str(inputs.get("candidate_id", "")).strip(); destination_revision_id = str(inputs.get("destination_revision_id", "")).strip(); action = str(inputs.get("action", "halt")).strip(); execute = bool(inputs.get("execute", False)); confirmation = str(inputs.get("confirmation", "")); dry_run_reference = str(inputs.get("dry_run_reference", "")); expected_predecessor_revision = int(inputs.get("expected_predecessor_revision", 0)); data_compatibility = str(inputs.get("data_compatibility", "")).strip(); repair_artifact_ids = inputs.get("repair_artifact_ids", {}) or {}
-envelope = {"program": "deployment-manager.release-recover", "version": "1", "status": "failed", "phase": "validate", "inputs": {"review_key": review_key, "release_id": release_id, "candidate_id": candidate_id, "destination_revision_id": destination_revision_id, "action": action, "execute": execute, "confirmation": bool(confirmation), "dry_run_reference": dry_run_reference, "expected_predecessor_revision": expected_predecessor_revision, "data_compatibility": data_compatibility, "repair_artifact_ids": repair_artifact_ids}, "signals": {}, "errors": [], "evidence": []}; handle = None
+review_key = inputs["review_key"].strip()
+execute = inputs.get("execute", False)
+action = inputs.get("action", "halt").strip()
+confirmation = inputs.get("confirmation", "").strip()
+reference = inputs.get("dry_run_reference", "").strip()
+outcomes = {
+    "halt": "halted",
+    "withdraw": "withdrawn",
+    "rollback": "rolled_back",
+    "forward_repair": "forward_repaired",
+}
+identity = {
+    "releaseId": inputs.get("release_id", "").strip(),
+    "candidateId": inputs.get("candidate_id", "").strip(),
+    "destinationRevisionId": inputs.get("destination_revision_id", "").strip(),
+    "action": action,
+}
+request = {
+    "release_id": identity["releaseId"],
+    "review_key": review_key,
+    "candidate_id": identity["candidateId"],
+    "destination_revision_id": identity["destinationRevisionId"],
+    "action": action,
+    "expected_predecessor_revision": inputs.get("expected_predecessor_revision", 0),
+    "data_compatibility": inputs.get("data_compatibility", "").strip(),
+    "repair_artifact_ids": inputs.get("repair_artifact_ids", {}),
+    "repair_bundle_sha256": inputs.get("repair_bundle_sha256", "").strip(),
+    "idempotency_key": inputs.get("idempotency_key", "").strip(),
+}
+envelope = {
+    "program": "deployment-manager.release-recover", "version": "1",
+    "status": "failed", "phase": "validate",
+    "inputs": dict(request, execute=execute, confirmation=bool(confirmation), dry_run_reference=reference),
+    "signals": {}, "errors": [], "evidence": [],
+}
 fail = program.fail
+handle = None
+
+
 def step_validate():
-    if not review_key: return fail("failed", "invalid_input", "review_key is required", "validate")
-    if execute and (not release_id or not candidate_id or not destination_revision_id or not action): return fail("failed", "invalid_input", "execute requires release, candidate, destination, and action identity", "validate")
-    if action not in ("halt", "withdraw", "rollback", "forward_repair"): return fail("failed", "invalid_input", "action must be halt, withdraw, rollback, or forward_repair", "validate")
-    if execute and (not confirmation or not dry_run_reference): return fail("refused", "no_grant", "execute requires confirmation and dry-run evidence", "validate")
-    if execute and action in ("rollback", "forward_repair") and data_compatibility != "compatible": return fail("refused", "binding_error", "rollback and forward repair require data_compatibility=compatible", "validate")
-    if execute and action == "rollback" and expected_predecessor_revision <= 0: return fail("failed", "invalid_input", "rollback requires expected_predecessor_revision", "validate")
-    if execute and action == "forward_repair" and not isinstance(repair_artifact_ids, dict): return fail("failed", "invalid_input", "forward_repair requires repair_artifact_ids", "validate")
+    if not review_key or action not in outcomes:
+        return fail("failed", "invalid_input", "A review key and supported recovery action are required.", "validate")
+    if not execute:
+        return "collect"
+    if not all(identity.values()):
+        return fail("failed", "invalid_input", "Execution requires release, candidate and destination identity.", "validate")
+    if not confirmation or not reference:
+        return fail("refused", "no_grant", "Execution requires confirmation and dry-run evidence.", "validate")
+    if action in ("rollback", "forward_repair") and request["data_compatibility"] != "compatible":
+        return fail("refused", "not_run_eligible", "Recovery requires compatible data.", "validate")
+    if action == "forward_repair" and not (request["repair_artifact_ids"] or request["repair_bundle_sha256"]):
+        return fail("failed", "invalid_input", "Supply the repair artifacts or cloud bundle digest.", "validate")
     return "collect"
+
+
 def step_collect():
-    global handle; envelope["phase"] = "collect"
-    try: handle = deployment_manager.readiness_reviews.get(review_key=review_key, rows="findings"); return "decide"
+    global handle
+    envelope["phase"] = "collect"
+    try:
+        handle = deployment_manager.readiness_reviews.get(review_key=review_key, rows="findings")
+        return "decide"
     except Exception as exc:
-        status, klass = program.classify(exc); return fail(status, klass, exc, "collect")
+        return program.fail_exception(exc, "collect")
+
+
 def step_decide():
-    envelope["phase"] = "decide"; meta = handle.meta() or {}; status = meta.get("status"); decision = "observe" if status in ("approved", "promoted") else "repair_blockers"
-    envelope["signals"] = {"decision": decision, "review_status": status, "target_identity": review_key, "required_controls": ["exact owner binding", "explicit grant", "confirmation", "dry-run evidence"]}; envelope["evidence"] = [review_key] + ([dry_run_reference] if dry_run_reference else [])
-    if execute and status not in ("approved", "promoted"):
-        return fail("refused", "not_run_eligible", "recovery execution requires an approved or promoted canonical review", "decide")
-    return "act" if execute else "report"
+    envelope["phase"] = "decide"
+    meta = handle.meta() or {}
+    if meta.get("reviewKey") != review_key:
+        return fail("failed", "ambiguous_response", "The owner returned a different review.", "decide")
+    status = meta.get("status")
+    eligible = status in ("approved", "promoted")
+    envelope["signals"] = {
+        "decision": "observe" if eligible else "repair_blockers",
+        "review_status": status, "target_identity": review_key,
+        "required_controls": ["exact owner binding", "explicit grant", "confirmation", "dry-run evidence"],
+    }
+    envelope["evidence"] = [review_key] + ([reference] if reference else [])
+    if execute and not eligible:
+        return fail("refused", "not_run_eligible", "Recovery requires an approved or promoted review.", "decide")
+    if execute:
+        return "act"
+    envelope["status"] = "ok"
+    return "report"
+
+
+def matching_receipt(response, preview):
+    if not isinstance(response, dict) or response.get("releaseId") != identity["releaseId"]:
+        return None
+    receipt = response.get("receipt")
+    if not isinstance(receipt, dict) or not receipt.get("deploymentId"):
+        return None
+    if response.get("dryRun", False) is not preview or receipt.get("dryRun", False) is not preview:
+        return None
+    if any(receipt.get(key) != value for key, value in identity.items()):
+        return None
+    return receipt
+
+
 def step_act():
     envelope["phase"] = "act"
     try:
-        request = {"release_id": release_id, "review_key": review_key, "candidate_id": candidate_id, "destination_revision_id": destination_revision_id, "action": action, "expected_predecessor_revision": expected_predecessor_revision, "data_compatibility": data_compatibility, "repair_artifact_ids": repair_artifact_ids, "confirmation": confirmation, "_confirm": True}
-        preview = deployment_manager.releases.recover(**request, dry_run=True).meta() or {}
-        preview_receipt = preview.get("receipt") if isinstance(preview, dict) else None
-        if (not isinstance(preview_receipt, dict) or not preview.get("dryRun") or
-                not preview_receipt.get("dryRun") or preview_receipt.get("outcome") != "preview" or
-                preview_receipt.get("releaseId") != release_id or
-                preview_receipt.get("candidateId") != candidate_id or
-                preview_receipt.get("destinationRevisionId") != destination_revision_id or
-                not preview_receipt.get("deploymentId") or preview_receipt.get("action") != action):
-            return fail("failed", "ambiguous_response", "owner recovery preview did not match the requested operation", "act")
-        result = deployment_manager.releases.recover(**request, dry_run=False)
-        meta = result.meta() or {}
-        receipt = meta.get("receipt") if isinstance(meta, dict) else None
-        if (not isinstance(receipt, dict) or receipt.get("releaseId") != release_id or
-                receipt.get("candidateId") != candidate_id or
-                receipt.get("destinationRevisionId") != destination_revision_id or
-                not receipt.get("deploymentId") or not receipt.get("externalReceipt") or
-                receipt.get("action") != action or
-                receipt.get("outcome") not in ("halted", "withdrawn", "rolled_back", "forward_repaired")):
-            return fail("failed", "ambiguous_response", "owner recovery did not return a durable effect receipt", "act")
-        envelope["signals"].update({"owner_receipt": receipt, "outcome": "recovered"}); envelope["evidence"].append("receipt:" + str(receipt["externalReceipt"])); envelope["status"] = "ok"; return "report"
+        preview = deployment_manager.releases.recover(**request, confirmation=confirmation, _confirm=True, dry_run=True)
+        plan = matching_receipt(preview.meta(), True)
+        if not plan or plan.get("outcome") != "preview":
+            return fail("failed", "ambiguous_response", "The preview does not match the requested operation.", "act")
+        # Website recovery uses a revision fence. Only a cloud repair returns
+        # a reference binding the current deployment to the proposed effect.
+        owner_ref = plan.get("previewRef", "")
+        if owner_ref and owner_ref != reference:
+            return fail("refused", "not_run_eligible", "The preview changed. Review the current recovery plan.", "act")
+        result = deployment_manager.releases.recover(**request, confirmation=confirmation, _confirm=True, dry_run=False, preview_ref=owner_ref)
+        receipt = matching_receipt(result.meta(), False)
+        if (not receipt or receipt["deploymentId"] != plan["deploymentId"] or
+                receipt.get("previewRef", "") != owner_ref or
+                receipt.get("outcome") != outcomes[action] or
+                not receipt.get("externalReceipt") or not receipt.get("observedAt")):
+            return fail("failed", "ambiguous_response", "The owner did not confirm the previewed effect.", "act")
+        envelope["signals"].update({"owner_receipt": receipt, "outcome": receipt["outcome"]})
+        envelope["evidence"].append("receipt:" + receipt["externalReceipt"])
+        envelope["status"] = "ok"
+        return "report"
     except Exception as exc:
-        message = str(exc)
-        lowered = message.lower()
-        if "owner" in lowered and ("unavailable" in lowered or "unsupported" in lowered or "no receipt" in lowered):
-            return fail("unavailable", "no_governed_binding", message, "act")
-        status, klass = program.classify(exc); return fail(status, klass, exc, "act")
-def step_report(): envelope["phase"] = "report"; envelope["status"] = "ok" if not envelope["errors"] else envelope["status"]; program.report(envelope); return None
-STATES = {"validate": step_validate, "collect": step_collect, "decide": step_decide, "act": step_act, "report": step_report}; state = "validate"
-program.run(STATES, state)
+        return program.fail_exception(exc, "act")
+
+
+def step_report():
+    envelope["phase"] = "report"
+    program.report(envelope)
+    return None
+
+
+STATES = {"validate": step_validate, "collect": step_collect, "decide": step_decide, "act": step_act, "report": step_report}
+program.run(STATES, "validate")

@@ -1,6 +1,6 @@
 import { createScenarioConnectTransport, resolveApiBase } from "@vrooli/api-base";
 
-// Resolve the scenario base exactly once so Connect and the small ops-probe
-// exception share identical proxy/tunnel behavior.
-export const scenarioApiBase = resolveApiBase({ appendSuffix: true });
+// Connect procedures are rooted at the scenario. REST callers supply
+// their own version prefix. Both inherit the same tunnel or iframe mount.
+export const scenarioApiBase = resolveApiBase();
 export const scenarioTransport = createScenarioConnectTransport({ baseUrl: scenarioApiBase });

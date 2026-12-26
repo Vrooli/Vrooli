@@ -60,7 +60,6 @@ func (r lpbsProfileRepo) GetVersions(context.Context, string) ([]Version, error)
 func (r lpbsProfileRepo) GetScenarioAndTier(context.Context, string) (string, int, error) {
 	return "", 0, nil
 }
-func (r lpbsProfileRepo) AddSwap(context.Context, string, Swap) error      { return nil }
 func (r lpbsProfileRepo) GetSwaps(context.Context, string) ([]Swap, error) { return nil, nil }
 
 type lpbsConfigFakeRepo struct {

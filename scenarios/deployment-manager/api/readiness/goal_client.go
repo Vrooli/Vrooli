@@ -3,6 +3,7 @@ package readiness
 import (
 	"context"
 	"fmt"
+	"math"
 	"net/http"
 	"strings"
 	"time"
@@ -88,6 +89,9 @@ func (c *GoalClient) Open(ctx context.Context, spec GoalSpec) (string, bool, err
 	}
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		return "", false, fmt.Errorf("look up readiness goal: %w", err)
+	}
+	if spec.Priority < math.MinInt32 || spec.Priority > math.MaxInt32 {
+		return "", false, fmt.Errorf("priority exceeds supported range")
 	}
 	created, err := client.CreateGoal(ctx, connect.NewRequest(&apipb.CreateGoalRequest{
 		Name: spec.Name, Title: spec.Title, Description: spec.Description,

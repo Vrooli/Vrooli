@@ -92,45 +92,13 @@ func (r Reconciler) Reconcile(ctx context.Context) (Result, error) {
 	sort.Strings(keys)
 	for _, key := range keys {
 		asks := groups[key]
-		newest := asks[len(asks)-1]
-		current := newest
-		if newest.Published {
-			for _, old := range asks[:len(asks)-1] {
-				if err := r.replace(ctx, old, now); err != nil {
-					errs = append(errs, fmt.Errorf("replace %s: %w", old.ID, err))
-					continue
-				}
-				res.Replaced++
-			}
-		} else {
-			// The Hub has not seen the newest ask yet; the older one is still the
-			// decision the operator can answer.
-			current = asks[0]
-			for _, ask := range asks {
-				if ask.Published {
-					current = ask
-				}
-			}
-		}
-		reason, lapsed, err := r.clearedReason(ctx, &current, now)
-		if err != nil {
-			errs = append(errs, fmt.Errorf("check %s: %w", current.ID, err))
-			continue
-		}
-		if reason == "" {
-			continue
-		}
-		if err := r.withdraw(ctx, current, reason); err != nil {
-			errs = append(errs, fmt.Errorf("withdraw %s: %w", current.ID, err))
-			continue
-		}
-		if lapsed {
-			res.Lapsed++
-		} else {
-			res.Cleared++
+
+		current, issues := r.selectCurrent(ctx, asks, now, &res)
+		errs = append(errs, issues...)
+		if err := r.clearCurrent(ctx, current, now, &res); err != nil {
+			errs = append(errs, err)
 		}
 	}
-
 	unpublished, err := r.Store.UnpublishedWithdrawals(ctx)
 	if err != nil {
 		return res, errors.Join(append(errs, err)...)
@@ -143,6 +111,51 @@ func (r Reconciler) Reconcile(ctx context.Context) (Result, error) {
 		res.Republished++
 	}
 	return res, errors.Join(errs...)
+}
+
+func (r Reconciler) selectCurrent(ctx context.Context, asks []operatordecision.PendingAsk, now time.Time, res *Result) (operatordecision.PendingAsk, []error) {
+	var errs []error
+	newest := asks[len(asks)-1]
+	current := newest
+	if newest.Published {
+		for _, old := range asks[:len(asks)-1] {
+			if err := r.replace(ctx, old, now); err != nil {
+				errs = append(errs, fmt.Errorf("replace %s: %w", old.ID, err))
+				continue
+			}
+			res.Replaced++
+		}
+	} else {
+		// The Hub has not seen the newest ask yet; the older one is still the
+		// decision the operator can answer.
+		current = asks[0]
+		for _, ask := range asks {
+			if ask.Published {
+				current = ask
+			}
+		}
+	}
+
+	return current, errs
+}
+
+func (r Reconciler) clearCurrent(ctx context.Context, current operatordecision.PendingAsk, now time.Time, res *Result) error {
+	reason, lapsed, err := r.clearedReason(ctx, &current, now)
+	if err != nil {
+		return fmt.Errorf("check %s: %w", current.ID, err)
+	}
+	if reason == "" {
+		return nil
+	}
+	if err := r.withdraw(ctx, current, reason); err != nil {
+		return fmt.Errorf("withdraw %s: %w", current.ID, err)
+	}
+	if lapsed {
+		res.Lapsed++
+	} else {
+		res.Cleared++
+	}
+	return nil
 }
 
 // subjectOf is the subject an ask belongs to: the key it was raised with, or,

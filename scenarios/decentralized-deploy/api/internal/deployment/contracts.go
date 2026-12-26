@@ -2,10 +2,13 @@ package deployment
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -291,6 +294,7 @@ type NamedContent struct {
 	Provider string `json:"provider"`
 	Name     string `json:"name"`
 	Target   string `json:"target"`
+	RepoID   string `json:"repo_id,omitempty"`
 }
 
 type NamingAdapter interface {
@@ -301,12 +305,25 @@ type NamingAdapter interface {
 	Resolve(context.Context, NamedContent) (string, error)
 }
 
+type storedUpdateNamingAdapter interface {
+	UpdateStored(context.Context, NamedContent, StoredContent) (NamedContent, error)
+}
+
 type Record struct {
-	ID               string         `json:"id"`
-	ComputeReference string         `json:"compute_reference"`
-	Storage          StoredContent  `json:"storage"`
-	Names            []NamedContent `json:"names"`
-	State            string         `json:"state"`
+	ID                string         `json:"id"`
+	ComputeReference  string         `json:"compute_reference"`
+	Storage           StoredContent  `json:"storage"`
+	Names             []NamedContent `json:"names"`
+	State             string         `json:"state"`
+	PendingUpdateID   string         `json:"pending_update_id,omitempty"`
+	PendingExpected   string         `json:"pending_expected_content_id,omitempty"`
+	PendingArtifact   string         `json:"pending_artifact_sha256,omitempty"`
+	PendingPriorState string         `json:"pending_prior_state,omitempty"`
+	PendingStorage    *StoredContent `json:"pending_storage,omitempty"`
+	PreviousStorage   *StoredContent `json:"previous_storage,omitempty"`
+	LastUpdateID      string         `json:"last_update_id,omitempty"`
+	LastUpdatePrior   string         `json:"last_update_prior_content_id,omitempty"`
+	LastUpdateSHA256  string         `json:"last_update_artifact_sha256,omitempty"`
 }
 
 type Service struct {
@@ -388,7 +405,16 @@ func (s *Service) DeployWithComputeReference(ctx context.Context, id string, art
 			_ = s.Storage.Teardown(ctx, stored)
 			return Record{}, fmt.Errorf("naming deploy through %s: %w", adapter.Name(), err)
 		}
-		named, err := adapter.Deploy(ctx, name, stored.URI)
+		var named NamedContent
+		var err error
+		if local, ok := adapter.(storedNamingAdapter); ok {
+			if !local.SupportsStored(stored) {
+				continue
+			}
+			named, err = local.DeployStored(ctx, name, stored)
+		} else {
+			named, err = adapter.Deploy(ctx, name, stored.URI)
+		}
 		if err != nil {
 			for i := len(record.Names) - 1; i >= 0; i-- {
 				_ = s.Names[i].Teardown(ctx, record.Names[i])
@@ -408,6 +434,166 @@ func (s *Service) DeployWithComputeReference(ctx context.Context, id string, art
 	return record, nil
 }
 
+// Update stages an immutable CAR in the deployment-owned storage repository,
+// durably records the intent before moving any names, then confirms the new
+// target through each naming adapter. Replaying the same update_id and bytes
+// resumes an interrupted operation; a different update cannot overwrite it.
+func (s *Service) Update(ctx context.Context, id, updateID, expectedContentID string, artifact Artifact) (Record, error) {
+	if id == "" || updateID == "" || expectedContentID == "" || artifact.Path == "" {
+		return Record{}, errors.New("deployment id, update id, expected content id, and CAR artifact are required")
+	}
+	if !strings.EqualFold(filepath.Ext(artifact.Path), ".car") {
+		return Record{}, errors.New("deployment update artifact must be a CAR file")
+	}
+	data, err := os.ReadFile(artifact.Path)
+	if err != nil {
+		return Record{}, fmt.Errorf("read update artifact: %w", err)
+	}
+	artifactHash := fmt.Sprintf("%x", sha256.Sum256(data))
+	if len(data) == 0 {
+		return Record{}, errors.New("deployment update CAR is empty")
+	}
+	if len(data) > 64*1024*1024 {
+		return Record{}, errors.New("deployment update CAR exceeds 64 MiB")
+	}
+	artifact.StorageProvider = "kubo"
+	artifact.DeploymentID = id
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	record, err := s.Records.Get(ctx, id)
+	if err != nil {
+		return Record{}, fmt.Errorf("read deployment record: %w", err)
+	}
+	if record.LastUpdateID == updateID {
+		if record.LastUpdatePrior != expectedContentID || record.LastUpdateSHA256 != artifactHash {
+			return Record{}, errors.New("update id was already committed with different prior content or CAR bytes")
+		}
+		return record, nil
+	}
+	if record.State == "torn-down" {
+		return Record{}, fmt.Errorf("deployment %q is torn down", id)
+	}
+	if record.State == "updating" {
+		if record.PendingUpdateID != updateID || record.PendingExpected != expectedContentID || record.PendingArtifact != artifactHash {
+			return Record{}, errors.New("another or conflicting deployment update is pending; replay its exact update id and CAR")
+		}
+	} else {
+		if record.State != "deployed" && record.State != "renewed" && record.State != "updated" {
+			return Record{}, fmt.Errorf("deployment %q is not updateable in state %q", id, record.State)
+		}
+		if record.Storage.CID != expectedContentID {
+			return Record{}, fmt.Errorf("stale update: current content id is %q, expected prior %q", record.Storage.CID, expectedContentID)
+		}
+		if len(record.Names) == 0 {
+			return Record{}, errors.New("deployment update requires an existing task-owned name")
+		}
+		for _, named := range record.Names {
+			adapter, err := s.namingAdapter(named.Provider)
+			if err != nil {
+				return Record{}, err
+			}
+			if _, ok := adapter.(storedUpdateNamingAdapter); !ok {
+				return Record{}, fmt.Errorf("naming provider %q does not support staged updates", adapter.Name())
+			}
+		}
+		record.PendingPriorState = record.State
+		record.State = "updating"
+		record.PendingUpdateID = updateID
+		record.PendingExpected = expectedContentID
+		record.PendingArtifact = artifactHash
+		record.PendingStorage = nil
+		if err := s.Records.Put(ctx, record); err != nil {
+			return Record{}, fmt.Errorf("persist update intent before storage effect: %w", err)
+		}
+	}
+
+	if record.PendingStorage == nil {
+		storageProvider, err := storageProviderForArtifact(s.Storage, artifact)
+		if err != nil {
+			return record, err
+		}
+		if storageProvider != "kubo" {
+			return record, fmt.Errorf("updates currently require task-owned Kubo storage, got %q", storageProvider)
+		}
+		if err := s.Gate.Check(ctx, EffectDevnet, storageProvider); err != nil {
+			return record, err
+		}
+		if err := s.Faults.Before(ctx, storageProvider); err != nil {
+			return record, err
+		}
+		staged, err := s.Storage.Deploy(ctx, artifact)
+		if err != nil {
+			return record, fmt.Errorf("stage update CAR: %w", err)
+		}
+		if staged.CID == record.Storage.CID {
+			record.State = record.PendingPriorState
+			record.PendingUpdateID = ""
+			record.PendingExpected = ""
+			record.PendingArtifact = ""
+			record.PendingPriorState = ""
+			record.PendingStorage = nil
+			if putErr := s.Records.Put(ctx, record); putErr != nil {
+				return record, fmt.Errorf("clear no-op update intent: %w", putErr)
+			}
+			return record, errors.New("update CAR resolves to the current content; refusing a no-op name update")
+		}
+		if _, err := s.Storage.Resolve(ctx, staged); err != nil {
+			return record, fmt.Errorf("verify staged update entry before name effect: %w", err)
+		}
+		record.PendingStorage = &staged
+		if err := s.Records.Put(ctx, record); err != nil {
+			return record, fmt.Errorf("persist staged update before naming effect: %w", err)
+		}
+	}
+
+	for i, named := range record.Names {
+		adapter, err := s.namingAdapter(named.Provider)
+		if err != nil {
+			return record, err
+		}
+		updater, ok := adapter.(storedUpdateNamingAdapter)
+		if !ok {
+			return record, fmt.Errorf("naming provider %q does not support staged updates", adapter.Name())
+		}
+		if err := s.Gate.Check(ctx, EffectDevnet, adapter.Name()); err != nil {
+			return record, err
+		}
+		if err := s.Faults.Before(ctx, adapter.Name()); err != nil {
+			return record, err
+		}
+		updated, err := updater.UpdateStored(ctx, named, *record.PendingStorage)
+		if err != nil {
+			return record, fmt.Errorf("update name through %s: %w", adapter.Name(), err)
+		}
+		resolved, err := adapter.Resolve(ctx, updated)
+		if err != nil {
+			return record, fmt.Errorf("confirm update through %s: resolve failed: %w", adapter.Name(), err)
+		}
+		if resolved != record.PendingStorage.URI {
+			return record, fmt.Errorf("confirm update through %s: resolved %q, expected %q", adapter.Name(), resolved, record.PendingStorage.URI)
+		}
+		record.Names[i] = updated
+	}
+
+	prior := record.Storage
+	record.PreviousStorage = &prior
+	record.Storage = *record.PendingStorage
+	record.State = "updated"
+	record.LastUpdateID = record.PendingUpdateID
+	record.LastUpdatePrior = record.PendingExpected
+	record.LastUpdateSHA256 = record.PendingArtifact
+	record.PendingUpdateID = ""
+	record.PendingExpected = ""
+	record.PendingArtifact = ""
+	record.PendingPriorState = ""
+	record.PendingStorage = nil
+	if err := s.Records.Put(ctx, record); err != nil {
+		return record, fmt.Errorf("persist confirmed update: %w", err)
+	}
+	return record, nil
+}
+
 func (s *Service) Renew(ctx context.Context, id string) (Record, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -415,7 +601,7 @@ func (s *Service) Renew(ctx context.Context, id string) (Record, error) {
 	if err != nil {
 		return Record{}, fmt.Errorf("read deployment record: %w", err)
 	}
-	if record.State != "deployed" && record.State != "renewed" {
+	if record.State != "deployed" && record.State != "renewed" && record.State != "updated" {
 		return Record{}, fmt.Errorf("deployment %q is not active", id)
 	}
 	storageProvider, err := storageProviderForContent(s.Storage, record.Storage)
@@ -468,6 +654,9 @@ func (s *Service) Teardown(ctx context.Context, id string) (Record, error) {
 		}
 		return Record{}, fmt.Errorf("deployment %q was not found", id)
 	}
+	if record.State == "updating" {
+		return record, fmt.Errorf("deployment %q has a staged update requiring exact replay before teardown", id)
+	}
 	var errs []error
 	for i := len(record.Names) - 1; i >= 0; i-- {
 		adapter, err := s.namingAdapter(record.Names[i].Provider)
@@ -513,6 +702,9 @@ func (s *Service) Resolve(ctx context.Context, id string) (Record, []byte, error
 	record, err := s.Records.Get(ctx, id)
 	if err != nil {
 		return Record{}, nil, fmt.Errorf("read deployment record: %w", err)
+	}
+	if record.State == "updating" {
+		return record, nil, fmt.Errorf("deployment %q has a staged update requiring exact replay before resolve", id)
 	}
 	if record.State == "torn-down" {
 		return Record{}, nil, fmt.Errorf("deployment %q is not resolvable", id)

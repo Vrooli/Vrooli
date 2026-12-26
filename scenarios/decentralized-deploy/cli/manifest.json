@@ -141,10 +141,25 @@
           "flags": [
             {"name": "id", "required": true, "description": "Stable deployment id"},
             {"name": "name", "required": true, "description": "ENS or ArNS name to bind"},
-            {"name": "compute-reference", "required": true, "description": "Compute Manager reference for the deployment"},
-            {"name": "storage-provider", "default": "kubo", "description": "Storage adapter (kubo or turbo-sandbox)"}
+            {"name": "compute-reference", "description": "Optional opaque Compute Manager reference when this deployment needs runtime compute"},
+            {"name": "storage-provider", "default": "kubo", "description": "Storage adapter (kubo or turbo-sandbox)"},
+            {"name": "entry-path", "description": "Relative entry file within the bundled reference artifact (defaults to site/index.html)"}
           ],
           "binding": {"kind": "connect-rpc", "service": "vrooli.decentralized_deploy.v1.deployment.DeploymentService", "method": "Deploy"},
+          "governance": {"effect": "write", "run_eligible": true, "permissions": ["network:internal"]},
+          "architecture": {"primitive": "proto_mutation"}
+        },
+        {
+          "name": "update",
+          "description": "Stage an immutable Kubo CAR and move the existing local IPNS name with an expected-prior guard",
+          "flags": [
+            {"name": "id", "required": true, "description": "Stable deployment id"},
+            {"name": "update-id", "required": true, "description": "Stable idempotency id for this update and any exact replay"},
+            {"name": "expected-content-id", "required": true, "description": "Current content id required for compare-and-swap"},
+            {"name": "car-file", "required": true, "description": "Immutable .car artifact to stage in the task-owned Kubo repository (maximum 64 MiB)"},
+            {"name": "entry-path", "required": true, "description": "Relative website entry file inside the CAR root"}
+          ],
+          "binding": {"kind": "connect-rpc", "service": "vrooli.decentralized_deploy.v1.deployment.DeploymentService", "method": "Update"},
           "governance": {"effect": "write", "run_eligible": true, "permissions": ["network:internal"]},
           "architecture": {"primitive": "proto_mutation"}
         },
@@ -178,6 +193,25 @@
           "positionals": [{"name": "id", "required": true, "description": "Stable deployment id"}],
           "binding": {"kind": "connect-rpc", "service": "vrooli.decentralized_deploy.v1.deployment.DeploymentService", "method": "Teardown"},
           "governance": {"effect": "write", "run_eligible": true, "permissions": ["network:internal"]},
+          "architecture": {"primitive": "proto_mutation"}
+        },
+        {
+          "name": "export",
+          "description": "Export portable deployment state, including private local recovery authority material",
+          "flags": [
+            {"name": "id", "required": true, "description": "Stable deployment id"},
+            {"name": "output", "required": true, "description": "New owner-only portable JSON file path; existing paths are refused"}
+          ],
+          "binding": {"kind": "connect-rpc", "service": "vrooli.decentralized_deploy.v1.deployment.DeploymentService", "method": "Export"},
+          "governance": {"effect": "write", "run_eligible": true, "permissions": ["network:internal", "filesystem:write"]},
+          "architecture": {"primitive": "proto_mutation"}
+        },
+        {
+          "name": "restore",
+          "description": "Restore a deployment from a portable JSON file, including local recovery authority material",
+          "flags": [{"name": "file", "required": true, "description": "Portable JSON file (regular file, maximum 90 MiB)"}],
+          "binding": {"kind": "connect-rpc", "service": "vrooli.decentralized_deploy.v1.deployment.DeploymentService", "method": "Restore"},
+          "governance": {"effect": "write", "run_eligible": true, "permissions": ["network:internal", "filesystem:read"]},
           "architecture": {"primitive": "proto_mutation"}
         }
       ]

@@ -48,46 +48,27 @@ func (h *Handler) RequestCloudLeaseRenewal(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	operationID := strings.TrimSpace(mux.Vars(r)["operation_id"])
-	if operationID == "" {
-		shared.JSONError(w, "canonical release operation ID is required", http.StatusBadRequest)
+	if h.computeOperation(w, r, operationID) == nil {
 		return
 	}
-	op, err := h.repo.GetOperation(r.Context(), operationID)
-	if err != nil || op == nil {
-		shared.JSONError(w, "release operation was not found", http.StatusNotFound)
+	ctx, fenced, lease := h.claimCloudOperation(w, r, operationID, 30*time.Minute, "another release worker still owns this operation")
+	if lease == nil {
 		return
 	}
-	if op.ID != operationIDForRelease(op.ReleaseID) {
-		shared.JSONError(w, "release operation identity is not canonical", http.StatusConflict)
-		return
-	}
-	fenced, ok := h.repo.(FencedOperationRepository)
-	if !ok {
-		shared.JSONError(w, "fenced release-operation ownership is unavailable", http.StatusServiceUnavailable)
-		return
-	}
-	ctx := context.WithoutCancel(r.Context())
-	lease, acquired, err := fenced.AcquireOperationLease(ctx, operationID, newOperationWorkerID(), 30*time.Minute)
-	if err != nil {
-		shared.JSONError(w, "could not acquire release-operation ownership", http.StatusServiceUnavailable)
-		return
-	}
-	if !acquired {
-		shared.JSONError(w, "another release worker still owns this operation", http.StatusConflict)
-		return
-	}
-	ctx = WithOperationLease(ctx, operationID, lease.Owner, lease.Fence)
 	defer fenced.ReleaseOperationLease(context.WithoutCancel(ctx), lease)
-	op, err = h.repo.GetOperation(ctx, operationID)
+	op, err := h.repo.GetOperation(ctx, operationID)
 	if err != nil || op == nil || op.ID != operationIDForRelease(op.ReleaseID) {
 		shared.JSONError(w, "release operation changed", http.StatusConflict)
 		return
 	}
-	var request durableDeployRequest
-	if len(op.RequestSnapshot) == 0 || json.Unmarshal(op.RequestSnapshot, &request) != nil || request.ReleaseID != op.ReleaseID || request.ProfileID != op.ProfileID {
-		shared.JSONError(w, "durable release target is unavailable", http.StatusConflict)
+	request := op.computeSnapshot(w)
+	if request == nil {
 		return
 	}
+	h.reviewLeaseRenewal(w, ctx, operationID, op, *request)
+}
+
+func (h *Handler) reviewLeaseRenewal(w http.ResponseWriter, ctx context.Context, operationID string, op *Operation, request durableDeployRequest) {
 	receipt := request.CloudLeaseRenewalReceipt
 	if receipt == nil {
 		var buildErr error
@@ -160,7 +141,7 @@ func pendingCloudLeaseRenewal(operationID string, request durableDeployRequest, 
 		return nil, err
 	}
 	cm, spend := source.GetInstance(), source.GetSpendReceipt()
-	if cm == nil || cm.GetExpiresAt() == nil || cm.GetId() != a.InstanceID || spend == nil || spend.GetIdempotencyKey() != a.AcquireKey || spend.GetAdmissionDecision() != "approved" || spend.GetQuoteState() != "approved" {
+	if !validRenewalSource(source, a) {
 		return nil, errMissingLeaseAcquire
 	}
 	quoteFingerprint := renewalQuoteFingerprint(spend)
@@ -176,6 +157,17 @@ func pendingCloudLeaseRenewal(operationID string, request durableDeployRequest, 
 	return &CloudLeaseRenewalReceipt{SchemaVersion: 1, OperationID: operationID, ReleaseID: request.ReleaseID, ProfileID: request.ProfileID, RenewalKey: "dm-lease-renew:" + operationID, AcquisitionReceiptFingerprint: a.SourceFingerprint, InstanceID: a.InstanceID, Provider: cm.GetProvider(), ProviderInstanceID: cm.GetProviderInstanceId(), OldExpiresAt: oldExpiry, RequestedUntil: requested, QuoteKey: spend.GetIdempotencyKey(), QuoteFingerprint: quoteFingerprint, AuthorizationFact: "only original acquisition admission is present; no renewal quote or authorization is present", State: state, Reason: reason, PersistedAt: now.UTC()}, nil
 }
 
+func validRenewalSource(source *instancev1.GetAcquireReceiptResponse, a *CloudAcquireReceipt) bool {
+	cm, spend := source.GetInstance(), source.GetSpendReceipt()
+	return cm != nil &&
+		cm.GetExpiresAt() != nil &&
+		cm.GetId() == a.InstanceID &&
+		spend != nil &&
+		spend.GetIdempotencyKey() == a.AcquireKey &&
+		spend.GetAdmissionDecision() == "approved" &&
+		spend.GetQuoteState() == "approved"
+}
+
 func renewalOwnerMatches(owner *instancev1.RenewalReceipt, dm *CloudLeaseRenewalReceipt) bool {
 	if owner == nil {
 		return false
@@ -185,7 +177,27 @@ func renewalOwnerMatches(owner *instancev1.RenewalReceipt, dm *CloudLeaseRenewal
 	default:
 		return false
 	}
-	return owner.GetIdempotencyKey() == dm.RenewalKey && owner.GetOwner() == "deployment-manager" && owner.GetInstanceId() == dm.InstanceID && owner.GetProvider() == dm.Provider && owner.GetProviderInstanceId() == dm.ProviderInstanceID && owner.GetPriorExpiresAt() != nil && owner.GetPriorExpiresAt().AsTime().Equal(dm.OldExpiresAt) && owner.GetRequestedUntil() != nil && owner.GetRequestedUntil().AsTime().Equal(dm.RequestedUntil) && owner.GetSpendIdempotencyKey() == dm.QuoteKey && owner.GetQuoteFingerprint() == dm.QuoteFingerprint && owner.GetReason() != "" && owner.GetCreatedAt() != nil && owner.GetUpdatedAt() != nil
+	return renewalOwnerTarget(owner, dm) && renewalOwnerTerms(owner, dm)
+}
+
+func renewalOwnerTarget(owner *instancev1.RenewalReceipt, dm *CloudLeaseRenewalReceipt) bool {
+	return owner.GetIdempotencyKey() == dm.RenewalKey &&
+		owner.GetOwner() == "deployment-manager" &&
+		owner.GetInstanceId() == dm.InstanceID &&
+		owner.GetProvider() == dm.Provider &&
+		owner.GetProviderInstanceId() == dm.ProviderInstanceID
+}
+
+func renewalOwnerTerms(owner *instancev1.RenewalReceipt, dm *CloudLeaseRenewalReceipt) bool {
+	return owner.GetPriorExpiresAt() != nil &&
+		owner.GetPriorExpiresAt().AsTime().Equal(dm.OldExpiresAt) &&
+		owner.GetRequestedUntil() != nil &&
+		owner.GetRequestedUntil().AsTime().Equal(dm.RequestedUntil) &&
+		owner.GetSpendIdempotencyKey() == dm.QuoteKey &&
+		owner.GetQuoteFingerprint() == dm.QuoteFingerprint &&
+		owner.GetReason() != "" &&
+		owner.GetCreatedAt() != nil &&
+		owner.GetUpdatedAt() != nil
 }
 
 func validateCloudLeaseRenewalReceipt(operationID string, request durableDeployRequest) error {
@@ -193,17 +205,61 @@ func validateCloudLeaseRenewalReceipt(operationID string, request durableDeployR
 	if r == nil {
 		return nil
 	}
-	if a == nil || r.SchemaVersion != 1 || r.OperationID != operationID || r.ReleaseID != request.ReleaseID || r.ProfileID != request.ProfileID || r.RenewalKey != "dm-lease-renew:"+operationID || r.AcquisitionReceiptFingerprint != a.SourceFingerprint || r.InstanceID != a.InstanceID || r.Provider == "" || r.ProviderInstanceID == "" || r.OldExpiresAt.IsZero() || !r.RequestedUntil.Equal(r.OldExpiresAt.Add(cloudLeaseRenewalTerm)) || r.QuoteKey != a.AcquireKey || r.QuoteFingerprint == "" || r.AuthorizationFact == "" || (r.State != "due" && r.State != "pending" && r.State != "renewed" && r.State != "blocked") || r.Reason == "" || r.PersistedAt.IsZero() {
+	if !r.bindsAcquire(operationID, request) || !r.validTerms(a) || !r.validStanding() {
 		return errMissingLeaseAcquire
 	}
 	source := &instancev1.GetAcquireReceiptResponse{}
 	if err := protojson.Unmarshal(a.SourceReceipt, source); err != nil {
 		return err
 	}
-	cm, spend := source.GetInstance(), source.GetSpendReceipt()
-	if cm == nil || cm.GetExpiresAt() == nil || cm.GetProvider() != r.Provider || cm.GetProviderInstanceId() != r.ProviderInstanceID || !cm.GetExpiresAt().AsTime().Equal(r.OldExpiresAt) || spend == nil || spend.GetIdempotencyKey() != r.QuoteKey || renewalQuoteFingerprint(spend) != r.QuoteFingerprint || spend.GetAdmissionDecision() != "approved" {
+	if !r.matchesSource(source) {
 		return errMissingLeaseAcquire
 	}
+	return r.validateRenewalOutcome()
+}
+
+func (r *CloudLeaseRenewalReceipt) bindsAcquire(operationID string, request durableDeployRequest) bool {
+	a := request.CloudAcquireReceipt
+	return a != nil &&
+		r.SchemaVersion == 1 &&
+		r.OperationID == operationID &&
+		r.ReleaseID == request.ReleaseID &&
+		r.ProfileID == request.ProfileID &&
+		r.RenewalKey == "dm-lease-renew:"+operationID &&
+		r.AcquisitionReceiptFingerprint == a.SourceFingerprint &&
+		r.InstanceID == a.InstanceID
+}
+
+func (r *CloudLeaseRenewalReceipt) validTerms(a *CloudAcquireReceipt) bool {
+	return r.Provider != "" &&
+		r.ProviderInstanceID != "" &&
+		!r.OldExpiresAt.IsZero() &&
+		r.RequestedUntil.Equal(r.OldExpiresAt.Add(cloudLeaseRenewalTerm)) &&
+		r.QuoteKey == a.AcquireKey &&
+		r.QuoteFingerprint != "" &&
+		r.AuthorizationFact != ""
+}
+
+func (r *CloudLeaseRenewalReceipt) validStanding() bool {
+	return (r.State == "due" || r.State == "pending" || r.State == "renewed" || r.State == "blocked") &&
+		r.Reason != "" &&
+		!r.PersistedAt.IsZero()
+}
+
+func (r *CloudLeaseRenewalReceipt) matchesSource(source *instancev1.GetAcquireReceiptResponse) bool {
+	cm, spend := source.GetInstance(), source.GetSpendReceipt()
+	return cm != nil &&
+		cm.GetExpiresAt() != nil &&
+		cm.GetProvider() == r.Provider &&
+		cm.GetProviderInstanceId() == r.ProviderInstanceID &&
+		cm.GetExpiresAt().AsTime().Equal(r.OldExpiresAt) &&
+		spend != nil &&
+		spend.GetIdempotencyKey() == r.QuoteKey &&
+		renewalQuoteFingerprint(spend) == r.QuoteFingerprint &&
+		spend.GetAdmissionDecision() == "approved"
+}
+
+func (r *CloudLeaseRenewalReceipt) validateRenewalOutcome() error {
 	if r.State == "renewed" && (r.NewExpiresAt.IsZero() || !r.NewExpiresAt.Equal(r.RequestedUntil) || r.OwnerReceipt == nil) {
 		return errMissingLeaseAcquire
 	}

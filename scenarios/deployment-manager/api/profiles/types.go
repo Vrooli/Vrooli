@@ -81,9 +81,6 @@ type Repository interface {
 	// GetScenarioAndTier retrieves just the scenario name and tier count for a profile.
 	GetScenarioAndTier(ctx context.Context, idOrName string) (scenario string, tierCount int, err error)
 
-	// AddSwap adds a swap to a profile's swap list.
-	AddSwap(ctx context.Context, idOrName string, swap Swap) error
-
 	// GetSwaps returns the swaps configured for a profile.
 	GetSwaps(ctx context.Context, idOrName string) ([]Swap, error)
 }

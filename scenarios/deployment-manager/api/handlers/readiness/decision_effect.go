@@ -114,6 +114,10 @@ func (r *ReleaseDecisionResolver) Apply(ctx context.Context, resolution operator
 		return true, nil
 	}
 
+	return r.applyAnswer(ctx, resolution, ask, askID, reviewKey)
+}
+
+func (r *ReleaseDecisionResolver) applyAnswer(ctx context.Context, resolution operatordecision.DecisionResolution, ask *operatordecision.PendingAsk, askID, reviewKey string) (bool, error) {
 	approvedBy := strings.TrimSpace(resolution.AnsweredBy)
 	answer := strings.TrimSpace(resolution.Answer)
 	approvalID := strings.TrimSpace(resolution.Correlation["approval_id"])
@@ -132,6 +136,10 @@ func (r *ReleaseDecisionResolver) Apply(ctx context.Context, resolution operator
 		return true, nil
 	}
 
+	return r.applyApproval(ctx, resolution, ask, askID, reviewKey, approvedBy, approvalID)
+}
+
+func (r *ReleaseDecisionResolver) applyApproval(ctx context.Context, resolution operatordecision.DecisionResolution, ask *operatordecision.PendingAsk, askID, reviewKey, approvedBy, approvalID string) (bool, error) {
 	// ARTIFACT-BOUND re-validation: recompute the canonical review key from the
 	// correlation's identity fields and refuse if it does not match the stored
 	// review (a replay against a different artifact cannot ship). approveReviewCore

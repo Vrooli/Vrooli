@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -29,7 +30,7 @@ func (t TargetIdentity) canonical() (TargetIdentity, error) {
 	t.OS = strings.TrimSpace(t.OS)
 	t.Architecture = strings.TrimSpace(t.Architecture)
 	t.Format = strings.TrimSpace(t.Format)
-	if t.ID == "" || t.Platform == "" || t.OS == "" || t.Architecture == "" || t.Format == "" {
+	if slices.Contains([]string{t.ID, t.Platform, t.OS, t.Architecture, t.Format}, "") {
 		return TargetIdentity{}, fmt.Errorf("target identity requires id, platform, os, architecture, and format")
 	}
 	return t, nil
@@ -83,7 +84,7 @@ func (d CapabilityDeclaration) Canonical() (CapabilityDeclaration, error) {
 	d.ReleaseAuthority = strings.TrimSpace(d.ReleaseAuthority)
 	d.RollbackAuthority = strings.TrimSpace(d.RollbackAuthority)
 	d.DegradedModeAuthority = strings.TrimSpace(d.DegradedModeAuthority)
-	if d.SupportOwner == "" || d.IncidentOwner == "" || d.CustomerContact == "" || d.ReleaseAuthority == "" || d.RollbackAuthority == "" || d.DegradedModeAuthority == "" {
+	if slices.Contains([]string{d.SupportOwner, d.IncidentOwner, d.CustomerContact, d.ReleaseAuthority, d.RollbackAuthority, d.DegradedModeAuthority}, "") {
 		return CapabilityDeclaration{}, fmt.Errorf("capability declaration requires support, incident, customer contact, release, rollback, and degraded-mode authorities")
 	}
 	return d, nil
@@ -148,7 +149,7 @@ func (i CandidateIntent) Canonical() (CandidateIntent, error) {
 	i.Channel = strings.TrimSpace(i.Channel)
 	i.DestinationRevisionID = strings.TrimSpace(i.DestinationRevisionID)
 	i.SourceReleaseDigest = strings.TrimSpace(i.SourceReleaseDigest)
-	if i.Scenario == "" || i.ProfileID == "" || i.CandidateCommit == "" || i.ProfileRevision == "" || i.ExpectedLinuxSignerRef == "" || i.PolicyDigest == "" || i.Channel == "" || i.DestinationRevisionID == "" || i.PolicyVersion <= 0 || i.AuthorizationEpoch == 0 || i.SourceReleaseDigest == "" {
+	if slices.Contains([]string{i.Scenario, i.ProfileID, i.CandidateCommit, i.ProfileRevision, i.ExpectedLinuxSignerRef, i.PolicyDigest, i.Channel, i.DestinationRevisionID}, "") || i.PolicyVersion <= 0 || i.AuthorizationEpoch == 0 || i.SourceReleaseDigest == "" {
 		return CandidateIntent{}, fmt.Errorf("candidate intent requires scenario, profile, commit, profile revision, expected Linux signer, policy digest, targets, channel, policy version, destination, authorization epoch, and source release digest")
 	}
 	if len(i.SourceReleaseDigest) != 64 || i.SourceReleaseDigest != strings.ToLower(i.SourceReleaseDigest) {
@@ -164,6 +165,10 @@ func (i CandidateIntent) Canonical() (CandidateIntent, error) {
 		}
 		i.CapabilityDeclaration = &declaration
 	}
+	return i.canonicalTargets()
+}
+
+func (i CandidateIntent) canonicalTargets() (CandidateIntent, error) {
 	if len(i.Targets) == 0 {
 		return CandidateIntent{}, fmt.Errorf("candidate intent requires at least one target")
 	}
@@ -229,12 +234,16 @@ func (c Candidate) Canonical() (Candidate, error) {
 	c.ProfileRevision = strings.TrimSpace(c.ProfileRevision)
 	c.DependencyLockDigest = strings.TrimSpace(c.DependencyLockDigest)
 	c.PolicyDigest = strings.TrimSpace(c.PolicyDigest)
-	if c.SourceRevision == "" || c.ProfileRevision == "" || c.DependencyLockDigest == "" || c.PolicyDigest == "" {
+	if slices.Contains([]string{c.SourceRevision, c.ProfileRevision, c.DependencyLockDigest, c.PolicyDigest}, "") {
 		return Candidate{}, fmt.Errorf("candidate requires source, profile, dependency-lock, and policy revisions")
 	}
 	if len(c.Artifacts) == 0 {
 		return Candidate{}, fmt.Errorf("candidate requires at least one final artifact")
 	}
+	return c.canonicalBuild()
+}
+
+func (c Candidate) canonicalBuild() (Candidate, error) {
 	inputs := make(map[string]string, len(c.BuildInputs))
 	for key, value := range c.BuildInputs {
 		key, value = strings.TrimSpace(key), strings.TrimSpace(value)
@@ -332,7 +341,7 @@ func (d DestinationRevision) Canonical() (DestinationRevision, error) {
 	d.ConfigurationDigest = strings.TrimSpace(d.ConfigurationDigest)
 	d.Channel = strings.TrimSpace(d.Channel)
 	d.ExpectedChannelRevision = strings.TrimSpace(d.ExpectedChannelRevision)
-	if d.Kind == "" || d.DestinationID == "" || d.ConfigurationDigest == "" || d.Channel == "" {
+	if slices.Contains([]string{d.Kind, d.DestinationID, d.ConfigurationDigest, d.Channel}, "") {
 		return DestinationRevision{}, fmt.Errorf("destination revision requires kind, destination, configuration digest, and channel")
 	}
 	return d, nil
@@ -368,7 +377,7 @@ func (b ReviewBinding) Canonical() (ReviewBinding, error) {
 	b.Channel = strings.TrimSpace(b.Channel)
 	b.EvidenceSetDigest = strings.TrimSpace(b.EvidenceSetDigest)
 	b.PolicyDigest = strings.TrimSpace(b.PolicyDigest)
-	if b.CandidateID == "" || b.DestinationRevisionID == "" || b.Channel == "" || b.EvidenceSetDigest == "" || b.PolicyDigest == "" || b.AuthorizationEpoch == 0 {
+	if slices.Contains([]string{b.CandidateID, b.DestinationRevisionID, b.Channel, b.EvidenceSetDigest, b.PolicyDigest}, "") || b.AuthorizationEpoch == 0 {
 		return ReviewBinding{}, fmt.Errorf("review binding requires candidate, destination, channel, evidence, policy, and authorization epoch")
 	}
 	seen := map[string]struct{}{}
@@ -413,6 +422,11 @@ const (
 	ReceiptFailed      ReceiptOutcome = "failed"
 	ReceiptAmbiguous   ReceiptOutcome = "ambiguous"
 	ReceiptUnavailable ReceiptOutcome = "unavailable"
+	ReceiptInReview    ReceiptOutcome = "in_review"
+	ReceiptRefused     ReceiptOutcome = "refused"
+	ReceiptHalted      ReceiptOutcome = "halted"
+	ReceiptWithdrawn   ReceiptOutcome = "withdrawn"
+	ReceiptNeedsPerson ReceiptOutcome = "needs_person"
 )
 
 // PublicationReceipt is producer-attributed evidence of an external effect.

@@ -182,7 +182,7 @@ func TestValidateCloudReceiptRejectsForgedStaleAndMismatchedReceipts(t *testing.
 // reference reach the cloud owner, and the owner's preview reference is
 // returned to the caller.
 func TestRecoverBindsReviewAndPreviewToTheCloudOwner(t *testing.T) {
-	cloud := &fakeCloudRecoveryClient{receipt: &CloudRecoveryReceipt{SchemaVersion: 1, DeploymentID: "dep-gov", Action: "rollback", Outcome: "preview", Health: "unknown", DryRun: true, BundleSHA256: strings.Repeat("9", 64), PreviewRef: "preview-1", ReviewKey: "rr-gov", RouteKind: "bundle_pipeline"}}
+	cloud := &fakeCloudRecoveryClient{receipt: &CloudRecoveryReceipt{SchemaVersion: 1, DeploymentID: "dep-gov", Action: "rollback", Outcome: "preview", Health: "unknown", DryRun: true, BundleSHA256: strings.Repeat("9", 64), ReleaseDigest: "target-release", PreviewRef: "preview-1", ReviewKey: "rr-gov", RouteKind: "bundle_pipeline"}}
 	o := newOrch(cloud, nil, nil, newFakeReleasesRepo())
 	receipt, err := o.Recover(context.Background(), &releases.RecoveryRequest{ReleaseID: "rel-gov", ReviewKey: "rr-gov", CandidateID: "candidate-1", DestinationRevisionID: "destination-1", Action: "rollback", DryRun: true, DataCompatibility: "compatible", RepairBundleSHA256: strings.Repeat("9", 64), PreviewRef: ""}, "dep-gov", strings.Repeat("a", 64))
 	if err != nil {
@@ -191,7 +191,7 @@ func TestRecoverBindsReviewAndPreviewToTheCloudOwner(t *testing.T) {
 	if cloud.request == nil || cloud.request.ReviewKey != "rr-gov" || cloud.request.DeploymentID != "dep-gov" {
 		t.Fatalf("owner request = %#v", cloud.request)
 	}
-	if receipt.PreviewRef != "preview-1" || !receipt.DryRun {
+	if receipt.ReleaseDigest != "target-release" || receipt.PreviewRef != "preview-1" || !receipt.DryRun {
 		t.Fatalf("receipt = %#v", receipt)
 	}
 }

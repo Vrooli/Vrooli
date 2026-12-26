@@ -62,7 +62,7 @@
   },
   "assumptions": [
     "deployment-manager and swarm-manager are reachable",
-    "the caller has an explicit goal:write grant",
+    "the reviewer is a verified human with deployment-manager:write and an explicit goal:write grant",
     "candidate identity values came from authoritative build and profile records"
   ],
   "invariants": [
@@ -132,9 +132,7 @@
       "id": "missing-identity",
       "inputs": {},
       "expect": {
-        "status": [
-          "failed"
-        ]
+        "admission_error": "invalid_argument"
       },
       "requires": [
         "deployment-manager"

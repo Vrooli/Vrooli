@@ -51,16 +51,10 @@ func (r *SQLRepository) Save(ctx context.Context, profileID, commit string, verd
 	if r == nil || r.db == nil {
 		return errors.New("evidence repository is not configured")
 	}
-	if verdict == nil || verdict.Target == nil {
-		return errors.New("target verdict and target are required")
-	}
-	if violations := conformance.Validate(verdict); len(violations) > 0 {
-		return fmt.Errorf("invalid target verdict: %w", violations[0])
-	}
-	if profileID == "" || commit == "" || verdict.RunId == "" {
-		return errors.New("profile, commit, and run_id are required")
-	}
 
+	if err := validateVerdict(profileID, commit, verdict); err != nil {
+		return err
+	}
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("begin evidence transaction: %w", err)
@@ -105,6 +99,19 @@ func (r *SQLRepository) Save(ctx context.Context, profileID, commit string, verd
 	return nil
 }
 
+func validateVerdict(profileID, commit string, verdict *commonv1.TargetVerdict) error {
+	if verdict == nil || verdict.Target == nil {
+		return errors.New("target verdict and target are required")
+	}
+	if violations := conformance.Validate(verdict); len(violations) > 0 {
+		return fmt.Errorf("invalid target verdict: %w", violations[0])
+	}
+	if profileID == "" || commit == "" || verdict.RunId == "" {
+		return errors.New("profile, commit, and run_id are required")
+	}
+	return nil
+}
+
 func (r *SQLRepository) List(ctx context.Context, profileID, commit string, limit int) ([]*commonv1.TargetVerdict, error) {
 	if r == nil || r.db == nil {
 		return nil, errors.New("evidence repository is not configured")
@@ -140,12 +147,9 @@ func (r *SQLRepository) List(ctx context.Context, profileID, commit string, limi
 			Ramp: ramp, Platform: platform, Os: osName,
 			DeviceKind: commonv1.DeviceKind(deviceKind),
 		}
-		if nodeID.Valid {
-			target.BridgeNodeId = &nodeID.String
-		}
-		if jobID.Valid {
-			target.BridgeJobId = &jobID.String
-		}
+
+		target.BridgeNodeId = optionalID(nodeID)
+		target.BridgeJobId = optionalID(jobID)
 		out = append(out, &commonv1.TargetVerdict{
 			Target: target, Disposition: commonv1.Disposition(disposition), Refs: refs,
 			EvidenceClass: evidenceClass, RunId: runID, Detail: detail,
@@ -155,6 +159,13 @@ func (r *SQLRepository) List(ctx context.Context, profileID, commit string, limi
 		return nil, fmt.Errorf("iterate evidence verdicts: %w", err)
 	}
 	return out, nil
+}
+
+func optionalID(id sql.NullString) *string {
+	if !id.Valid {
+		return nil
+	}
+	return &id.String
 }
 
 func (r *SQLRepository) listRefs(ctx context.Context, verdictID string) ([]*commonv1.EvidenceRef, error) {

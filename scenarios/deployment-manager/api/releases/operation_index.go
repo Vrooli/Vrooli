@@ -2,6 +2,7 @@ package releases
 
 import (
 	"context"
+	"database/sql"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -77,7 +78,31 @@ func (r *SQLRepository) ListOperationIDsByProfile(ctx context.Context, profileID
 		return OperationIndexPage{}, fmt.Errorf("list release operations by profile: %w", err)
 	}
 	defer rows.Close()
-	entries := make([]operationIndexEntry, 0, limit)
+	return scanOperationIndex(rows, profileID, pageSize)
+}
+
+func encodeOperationIndexCursor(cursor operationIndexCursor) string {
+	raw, _ := json.Marshal(cursor) // this fixed struct has no values that can fail JSON encoding
+	return base64.RawURLEncoding.EncodeToString(raw)
+}
+
+func decodeOperationIndexCursor(token, profileID string) (operationIndexCursor, error) {
+	if len(token) > maxOperationPageTokenBytes {
+		return operationIndexCursor{}, ErrInvalidOperationPageToken
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(token)
+	if err != nil {
+		return operationIndexCursor{}, ErrInvalidOperationPageToken
+	}
+	var cursor operationIndexCursor
+	if err := json.Unmarshal(raw, &cursor); err != nil || cursor.Version != 1 || cursor.ProfileID != profileID || cursor.CreatedAt.IsZero() || strings.TrimSpace(cursor.OperationID) == "" {
+		return operationIndexCursor{}, ErrInvalidOperationPageToken
+	}
+	return cursor, nil
+}
+
+func scanOperationIndex(rows *sql.Rows, profileID string, pageSize int) (OperationIndexPage, error) {
+	entries := make([]operationIndexEntry, 0, pageSize+1)
 	for rows.Next() {
 		var entry operationIndexEntry
 		if err := rows.Scan(&entry.ID, &entry.CreatedAt); err != nil {
@@ -100,24 +125,4 @@ func (r *SQLRepository) ListOperationIDsByProfile(ctx context.Context, profileID
 		page.NextPageToken = encodeOperationIndexCursor(operationIndexCursor{Version: 1, ProfileID: profileID, CreatedAt: entries[len(entries)-1].CreatedAt.UTC(), OperationID: entries[len(entries)-1].ID})
 	}
 	return page, nil
-}
-
-func encodeOperationIndexCursor(cursor operationIndexCursor) string {
-	raw, _ := json.Marshal(cursor) // this fixed struct has no values that can fail JSON encoding
-	return base64.RawURLEncoding.EncodeToString(raw)
-}
-
-func decodeOperationIndexCursor(token, profileID string) (operationIndexCursor, error) {
-	if len(token) > maxOperationPageTokenBytes {
-		return operationIndexCursor{}, ErrInvalidOperationPageToken
-	}
-	raw, err := base64.RawURLEncoding.DecodeString(token)
-	if err != nil {
-		return operationIndexCursor{}, ErrInvalidOperationPageToken
-	}
-	var cursor operationIndexCursor
-	if err := json.Unmarshal(raw, &cursor); err != nil || cursor.Version != 1 || cursor.ProfileID != profileID || cursor.CreatedAt.IsZero() || strings.TrimSpace(cursor.OperationID) == "" {
-		return operationIndexCursor{}, ErrInvalidOperationPageToken
-	}
-	return cursor, nil
 }

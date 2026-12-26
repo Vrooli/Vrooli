@@ -19,6 +19,24 @@ var ConnectEndpoints = []module.EndpointDescriptor{
 		Response: &module.Schema{Type: "object", Properties: map[string]string{"deployment": "DeploymentReceipt"}},
 	},
 	{
+		ID: "deployment_rpc_update", Path: deploymentconnect.DeploymentServiceUpdateProcedure, Method: "POST",
+		Summary: "Stage an immutable Kubo CAR and compare-and-swap the existing task-owned name target.", Category: "deployment",
+		Request:  &module.Schema{Type: "object", Properties: map[string]string{"id": "string", "update_id": "string", "expected_content_id": "string", "entry_path": "string", "artifact_car": "bytes"}},
+		Response: &module.Schema{Type: "object", Properties: map[string]string{"deployment": "DeploymentReceipt"}},
+	},
+	{
+		ID: "deployment_rpc_export", Path: deploymentconnect.DeploymentServiceExportProcedure, Method: "POST",
+		Summary: "Export the current task-owned Kubo CAR and disposable IPNS authority as a portable local package.", Category: "deployment",
+		Request:  &module.Schema{Type: "object", Properties: map[string]string{"id": "string"}},
+		Response: &module.Schema{Type: "object", Properties: map[string]string{"portable": "PortableDeployment"}},
+	},
+	{
+		ID: "deployment_rpc_restore", Path: deploymentconnect.DeploymentServiceRestoreProcedure, Method: "POST",
+		Summary: "Restore a portable Kubo release and task-owned IPNS authority into this operator's local repository.", Category: "deployment",
+		Request:  &module.Schema{Type: "object", Properties: map[string]string{"portable": "PortableDeployment"}},
+		Response: &module.Schema{Type: "object", Properties: map[string]string{"deployment": "DeploymentReceipt"}},
+	},
+	{
 		ID: "deployment_rpc_resolve", Path: deploymentconnect.DeploymentServiceResolveProcedure, Method: "POST",
 		Summary: "Resolve a deployment's content URI and return the exact stored bytes.", Category: "deployment",
 		Request:  &module.Schema{Type: "object", Properties: map[string]string{"id": "string"}},
@@ -37,4 +55,3 @@ var ConnectEndpoints = []module.EndpointDescriptor{
 		Response: &module.Schema{Type: "object", Properties: map[string]string{"deployment": "DeploymentReceipt"}},
 	},
 }
-

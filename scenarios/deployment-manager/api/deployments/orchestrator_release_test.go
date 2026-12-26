@@ -981,3 +981,74 @@ func passingCloudEvidence(release, target string) *CloudEvidenceSummary {
 	}
 	return &CloudEvidenceSummary{SchemaVersion: "1", ProfileID: "cloud-launch-v1", ReleaseDigest: release, TargetKey: target, Cells: cells, RequiredCells: len(cells), Passed: true, ProducerRef: cloudReceiptProducerRef, EvaluatedAt: time.Now().UTC()}
 }
+
+type websiteRecoveryOwner struct {
+	fakeLPBSClient
+	head ChannelHead
+}
+
+func (o *websiteRecoveryOwner) GetChannelHead(context.Context, *Promotion) (*ChannelHead, error) {
+	return &o.head, nil
+}
+
+func TestRemoteWebsiteRecoveryPreviewChecksPublishedFiles(t *testing.T) {
+	owner := &websiteRecoveryOwner{head: ChannelHead{Revision: 8, ArtifactIDs: map[string]int64{"linux": 42}}}
+	o := &Orchestrator{
+		releaseIdentity: &candidateIdentityFake{destination: &releases.DestinationRevisionRecord{ID: "dest", Revision: releases.DestinationRevision{Kind: "lpbs", DestinationID: "site", Channel: "stable", ExpectedChannelRevision: "7"}}},
+		lpbsClient:      owner,
+		lpbsConfigRepo:  &fakeLPBSConfigRepo{cfg: &profiles.LPBSReleaseConfig{LPBSAppKey: "app", LPBSRemoteProfile: "site"}},
+		releasesRepo:    &handoffReleases{current: &releases.Release{ID: "release", Platforms: []releases.ReleasePlatform{{Platform: "linux-x64", LPBSArtifactID: 42}}}},
+	}
+	req := &releases.RecoveryRequest{ReleaseID: "release", ProfileID: "profile", Channel: "stable", DestinationRevisionID: "dest", CandidateID: "candidate", Action: "rollback", DataCompatibility: "compatible", ExpectedPredecessor: 7, DryRun: true}
+	preview := LPBSRecoveryReceipt{AppKey: "app", VariantKey: "default", Revision: 8, PredecessorRevision: 7, Action: "rollback", Outcome: "preview", Health: "unknown", ObservedAt: time.Now(), DryRun: true}
+	owner.recoveryReceipt = &preview
+	check := func() {
+		t.Helper()
+		got, err := o.Recover(context.Background(), req, "", "")
+		if err != nil || got == nil || !got.DryRun || got.ReceiptID != "" || got.ExternalReceipt != "" || got.Outcome != "preview" || got.Valid() {
+			t.Fatalf("preview = %#v, %v", got, err)
+		}
+	}
+	check()
+	if r := owner.recoveryRequest; r == nil || !r.DryRun || r.ExpectedRevision != 8 || r.ExpectedPredecessor != 7 || r.RemoteProfile != "site" {
+		t.Fatalf("rollback request = %#v", r)
+	}
+	req.Action = "halt"
+	owner.haltReceipt = &LPBSRecoveryReceipt{AppKey: "app", VariantKey: "default", Revision: 8, Halted: true, Outcome: "preview", Health: "unknown", ObservedAt: time.Now(), DryRun: true}
+	check()
+	owner.head.ArtifactIDs["linux"] = 43
+	owner.haltRequest = nil
+	for _, req.DryRun = range []bool{true, false} {
+		if _, err := o.Recover(context.Background(), req, "", ""); err == nil || owner.haltRequest != nil {
+			t.Fatalf("changed files reached halt owner, dry run %v", req.DryRun)
+		}
+	}
+}
+
+func TestWebsiteRecoveryRejectsMismatchedEvidence(t *testing.T) {
+	req := &LPBSRecoveryRequest{Action: "rollback", ExpectedRevision: 8, ExpectedPredecessor: 7, AppKey: "app", VariantKey: "default", DryRun: true}
+	preview := LPBSRecoveryReceipt{Action: "rollback", Revision: 8, PredecessorRevision: 7, AppKey: "app", VariantKey: "default", DryRun: true, ObservedAt: time.Now(), Health: "unknown", Outcome: "preview"}
+	for name, change := range map[string]func(*LPBSRecoveryReceipt){
+		"wrong mode":        func(r *LPBSRecoveryReceipt) { r.DryRun = false; r.ExternalReceipt = "effect" },
+		"wrong head":        func(r *LPBSRecoveryReceipt) { r.Revision++ },
+		"wrong predecessor": func(r *LPBSRecoveryReceipt) { r.PredecessorRevision-- },
+		"missing timestamp": func(r *LPBSRecoveryReceipt) { r.ObservedAt = time.Time{} },
+		"effect receipt":    func(r *LPBSRecoveryReceipt) { r.ExternalReceipt = "effect" },
+		"effect outcome":    func(r *LPBSRecoveryReceipt) { r.Outcome = "rolled_back" },
+	} {
+		r := preview
+		change(&r)
+		if r.provesChange(req, "recover") {
+			t.Errorf("accepted %s", name)
+		}
+	}
+	req.DryRun = false
+	preview.DryRun = false
+	preview.Outcome = "rolled_back"
+	preview.Health = "channel_restored"
+	preview.Revision = 9
+	preview.PredecessorRevision = 8
+	if preview.provesChange(req, "recover") {
+		t.Fatal("accepted execution without an external receipt")
+	}
+}

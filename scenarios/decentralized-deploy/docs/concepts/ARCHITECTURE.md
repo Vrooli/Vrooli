@@ -1,14 +1,13 @@
 # Architecture — Decentralized Deploy
 
-## Purpose Of This Document
-
-Describe the current deployment architecture and its trust boundaries. The
-scenario owns storage adapters and deployment records; compute-provider
-selection stays with the caller and Compute Manager.
-
 ## Scenario Purpose
 
-Record this scenario's actual system shape and durable architecture decisions. Describe the shared React-Vite pattern only where it affects this scenario. Read the scenario's [service declaration](../../.vrooli/service.json) before describing runtime behavior.
+Describe the current deployment architecture and trust boundaries, then record
+the scenario's actual system shape and durable decisions. The scenario owns
+storage adapters and deployment records; compute-provider selection stays with
+the caller and Compute Manager. Describe the shared React-Vite pattern only
+where it affects this scenario. Read the [service declaration](../../.vrooli/service.json)
+before describing runtime behavior.
 
 ## Scenario Shape
 

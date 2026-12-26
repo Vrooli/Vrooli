@@ -39,38 +39,18 @@ func finalizeCandidateIntent(record *releases.CandidateIntentRecord, response *p
 		return releases.Candidate{}, fmt.Errorf("candidate intent and materialization response are required")
 	}
 	intent := record.CandidateIntent
-	if response.GetCandidateIntentId() != record.ID {
-		return releases.Candidate{}, fmt.Errorf("scenario-to-desktop echoed candidate intent ID %q, expected %q", response.GetCandidateIntentId(), record.ID)
+
+	if err := verifyIntent(record, response); err != nil {
+		return releases.Candidate{}, err
 	}
-	wantIntent, err := candidateIntentForDesktop(intent)
+	if err := verifySource(intent, response); err != nil {
+		return releases.Candidate{}, err
+	}
+	byTarget, err := indexArtifacts(intent, response)
 	if err != nil {
 		return releases.Candidate{}, err
 	}
-	if !candidateIntentsEqual(wantIntent, response.GetIntent()) {
-		return releases.Candidate{}, fmt.Errorf("scenario-to-desktop echoed a different candidate intent")
-	}
-	source := response.GetSource()
-	if source == nil || source.GetReleaseDigest() != intent.SourceReleaseDigest || source.GetSourceCommit() != intent.CandidateCommit || source.GetSourceSnapshot() != "pinned-git-commit" || !isDigest(source.GetSourceContentManifestSha256()) || !isDigest(source.GetBundleSha256()) {
-		return releases.Candidate{}, fmt.Errorf("scenario-to-desktop source provenance does not match the exact candidate intent")
-	}
 	buildIdentity := response.GetSourceBuildIdentity()
-	if buildIdentity == nil || strings.TrimSpace(buildIdentity.GetDependencyLockDigest()) == "" || len(buildIdentity.GetBuildInputs()) == 0 {
-		return releases.Candidate{}, fmt.Errorf("scenario-to-desktop omitted source-derived dependency lock or build inputs")
-	}
-	if len(response.GetArtifacts()) != len(intent.Targets) {
-		return releases.Candidate{}, fmt.Errorf("scenario-to-desktop returned %d artifacts for %d intended targets", len(response.GetArtifacts()), len(intent.Targets))
-	}
-	byTarget := make(map[string]*pipelinev1.CandidateArtifactRef, len(response.GetArtifacts()))
-	for _, ref := range response.GetArtifacts() {
-		if ref == nil || ref.GetTargetIdentity() == nil {
-			return releases.Candidate{}, fmt.Errorf("scenario-to-desktop returned an artifact without target identity")
-		}
-		key := targetKey(ref.GetTargetIdentity())
-		if _, exists := byTarget[key]; exists {
-			return releases.Candidate{}, fmt.Errorf("scenario-to-desktop returned duplicate artifact target %q", ref.GetTargetIdentity().GetId())
-		}
-		byTarget[key] = ref
-	}
 	artifacts := make([]releases.CandidateArtifact, 0, len(intent.Targets))
 	expectedSigner := strings.TrimSpace(intent.ExpectedLinuxSignerRef)
 	if expectedSigner == "" {
@@ -82,13 +62,59 @@ func finalizeCandidateIntent(record *releases.CandidateIntentRecord, response *p
 		if ref == nil {
 			return releases.Candidate{}, fmt.Errorf("scenario-to-desktop omitted intended target %q", target.ID)
 		}
-		if !isDigest(ref.GetSha256()) || ref.GetObjectId() == "" || ref.GetSize() <= 0 || !isSignatureDigest(ref.GetSignatureDigest()) || ref.GetSignerRef() != expectedSigner {
+		if !signedArtifact(ref, expectedSigner) {
 			return releases.Candidate{}, fmt.Errorf("scenario-to-desktop artifact for target %q has incomplete bytes or signing identity", target.ID)
 		}
 		artifacts = append(artifacts, releases.CandidateArtifact{Target: target, ImmutableRef: "s2d-custody:" + ref.GetObjectId(), Digest: ref.GetSha256(), SizeBytes: ref.GetSize(), SignatureDigest: ref.GetSignatureDigest(), SignerRef: ref.GetSignerRef()})
 	}
 	return (releases.Candidate{SourceRevision: intent.CandidateCommit, ProfileRevision: intent.ProfileRevision, BuildInputs: buildIdentity.GetBuildInputs(),
 		DependencyLockDigest: buildIdentity.GetDependencyLockDigest(), PolicyDigest: intent.PolicyDigest, CapabilityDeclaration: intent.CapabilityDeclaration, Artifacts: artifacts}).Canonical()
+}
+
+func verifyIntent(record *releases.CandidateIntentRecord, response *pipelinev1.MaterializeCandidateArtifactResponse) error {
+	intent := record.CandidateIntent
+	if response.GetCandidateIntentId() != record.ID {
+		return fmt.Errorf("scenario-to-desktop echoed candidate intent ID %q, expected %q", response.GetCandidateIntentId(), record.ID)
+	}
+	wantIntent, err := candidateIntentForDesktop(intent)
+	if err != nil {
+		return err
+	}
+	if !candidateIntentsEqual(wantIntent, response.GetIntent()) {
+		return fmt.Errorf("scenario-to-desktop echoed a different candidate intent")
+	}
+	return nil
+}
+
+func verifySource(intent releases.CandidateIntent, response *pipelinev1.MaterializeCandidateArtifactResponse) error {
+	source := response.GetSource()
+	if source == nil || source.GetReleaseDigest() != intent.SourceReleaseDigest || source.GetSourceCommit() != intent.CandidateCommit || source.GetSourceSnapshot() != "pinned-git-commit" || !isDigest(source.GetSourceContentManifestSha256()) || !isDigest(source.GetBundleSha256()) {
+		return fmt.Errorf("scenario-to-desktop source provenance does not match the exact candidate intent")
+	}
+	buildIdentity := response.GetSourceBuildIdentity()
+	if buildIdentity == nil || strings.TrimSpace(buildIdentity.GetDependencyLockDigest()) == "" || len(buildIdentity.GetBuildInputs()) == 0 {
+		return fmt.Errorf("scenario-to-desktop omitted source-derived dependency lock or build inputs")
+	}
+	return nil
+}
+
+func indexArtifacts(intent releases.CandidateIntent, response *pipelinev1.MaterializeCandidateArtifactResponse) (map[string]*pipelinev1.CandidateArtifactRef, error) {
+	if len(response.GetArtifacts()) != len(intent.Targets) {
+		return nil, fmt.Errorf("scenario-to-desktop returned %d artifacts for %d intended targets", len(response.GetArtifacts()), len(intent.Targets))
+	}
+	byTarget := make(map[string]*pipelinev1.CandidateArtifactRef, len(response.GetArtifacts()))
+	for _, ref := range response.GetArtifacts() {
+		if ref == nil || ref.GetTargetIdentity() == nil {
+			return nil, fmt.Errorf("scenario-to-desktop returned an artifact without target identity")
+		}
+		key := targetKey(ref.GetTargetIdentity())
+		if _, exists := byTarget[key]; exists {
+			return nil, fmt.Errorf("scenario-to-desktop returned duplicate artifact target %q", ref.GetTargetIdentity().GetId())
+		}
+		byTarget[key] = ref
+	}
+
+	return byTarget, nil
 }
 
 func targetKey(target *pipelinev1.CandidateTargetIdentity) string {
@@ -121,4 +147,8 @@ func isSignatureDigest(value string) bool {
 		}
 	}
 	return true
+}
+
+func signedArtifact(ref *pipelinev1.CandidateArtifactRef, expectedSigner string) bool {
+	return isDigest(ref.GetSha256()) && ref.GetObjectId() != "" && ref.GetSize() > 0 && isSignatureDigest(ref.GetSignatureDigest()) && ref.GetSignerRef() == expectedSigner
 }

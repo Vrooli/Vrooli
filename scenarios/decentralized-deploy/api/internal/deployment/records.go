@@ -46,5 +46,13 @@ func (r *MemoryRecordRepository) Put(_ context.Context, record Record) error {
 
 func cloneRecord(record Record) Record {
 	record.Names = append([]NamedContent(nil), record.Names...)
+	if record.PendingStorage != nil {
+		pending := *record.PendingStorage
+		record.PendingStorage = &pending
+	}
+	if record.PreviousStorage != nil {
+		previous := *record.PreviousStorage
+		record.PreviousStorage = &previous
+	}
 	return record
 }

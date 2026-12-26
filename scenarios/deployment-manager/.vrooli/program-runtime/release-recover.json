@@ -47,6 +47,14 @@
       "type": "string",
       "default": ""
     },
+    "repair_bundle_sha256": {
+      "type": "string",
+      "default": ""
+    },
+    "idempotency_key": {
+      "type": "string",
+      "default": ""
+    },
     "repair_artifact_ids": {
       "type": "object",
       "default": {}
@@ -54,7 +62,7 @@
   },
   "assumptions": [
     "recovery authority remains with the owning release target",
-    "a fresh matching owner preview is required immediately before execution; dry_run_reference is caller-supplied context, not verified proof"
+    "a fresh matching owner preview is required before execution. For cloud repairs dry_run_reference must match the owner preview_ref. For other actions it records operator context."
   ],
   "invariants": [
     "read-only by default",
@@ -128,9 +136,7 @@
       "id": "missing-key",
       "inputs": {},
       "expect": {
-        "status": [
-          "failed"
-        ]
+        "admission_error": "invalid_argument"
       },
       "requires": [
         "deployment-manager"

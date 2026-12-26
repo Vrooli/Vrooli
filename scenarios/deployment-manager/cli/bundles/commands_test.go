@@ -91,22 +91,6 @@ func TestRun_UnknownSubcommand(t *testing.T) {
 	}
 }
 
-func TestAssemble_MissingScenario(t *testing.T) {
-	cmd := New(testAPIClient("http://localhost:0"))
-	err := cmd.Assemble(nil)
-	if err == nil || !strings.Contains(err.Error(), "scenario name is required") {
-		t.Fatalf("expected scenario name required error, got: %v", err)
-	}
-}
-
-func TestValidate_MissingFile(t *testing.T) {
-	cmd := New(testAPIClient("http://localhost:0"))
-	err := cmd.Validate(nil)
-	if err == nil || !strings.Contains(err.Error(), "manifest file path is required") {
-		t.Fatalf("expected manifest file path required error, got: %v", err)
-	}
-}
-
 func TestExport_MissingScenario(t *testing.T) {
 	cmd := New(testAPIClient("http://localhost:0"))
 	err := cmd.Export(nil)

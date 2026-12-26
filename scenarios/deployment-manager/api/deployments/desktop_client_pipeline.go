@@ -55,6 +55,7 @@ type PublishQualificationBinding struct {
 
 // PublishDeployConfig mirrors scenario-to-desktop's DeployConfig for LPBS deployment.
 type PublishDeployConfig struct {
+	ProfileID          string                                           `json:"deployment_manager_profile_id,omitempty"`
 	AppImageSignatures map[string]*pipelinev1.AppImageSignatureIdentity `json:"-"`
 	TargetName         string                                           `json:"target_name,omitempty"`
 	ScenarioName       string                                           `json:"scenario_name,omitempty"`
@@ -108,8 +109,9 @@ func (c *DesktopPackagerClient) RunPublishPipelineConnect(ctx context.Context, r
 		ArtifactManifestDigest:  req.ArtifactDigest,
 		Version:                 optionalStringPtr(req.ReleaseVersion),
 		Deploy: &pipelinev1.DeployConfig{
-			AppimageSignatures: deploy.AppImageSignatures,
-			TargetName:         deploy.TargetName, ScenarioName: deploy.ScenarioName,
+			AppimageSignatures:         deploy.AppImageSignatures,
+			DeploymentManagerProfileId: deploy.ProfileID,
+			TargetName:                 deploy.TargetName, ScenarioName: deploy.ScenarioName,
 			RemoteProfile: deploy.RemoteProfile, AppKey: deploy.AppKey,
 			UpdateUrl: deploy.UpdateURL, ReleaseId: deploy.ReleaseID,
 			Channel:     deploy.Channel,
@@ -316,4 +318,25 @@ func (c *DesktopPackagerClient) SetSigningConfig(ctx context.Context, scenarioNa
 	})
 
 	return nil
+}
+
+// Pack starts only the local build stages. Publishing is a separate human
+// decision and cannot be selected by scenario configuration.
+func (c *DesktopPackagerClient) Pack(ctx context.Context, app, platform string) (string, error) {
+	base, err := c.endpoint(ctx, "")
+	if err != nil {
+		return "", err
+	}
+	config := &pipelinev1.PipelineConfig{
+		ScenarioName: app, Platforms: platformEnums([]string{platform}), Publish: boolPtr(false),
+		Stages: []sharedv1.StageName{sharedv1.StageName_STAGE_NAME_BUNDLE, sharedv1.StageName_STAGE_NAME_PREFLIGHT, sharedv1.StageName_STAGE_NAME_GENERATE, sharedv1.StageName_STAGE_NAME_BUILD},
+	}
+	result, err := pipelineconnect.NewPipelineServiceClient(c.httpClient, base).Run(ctx, connect.NewRequest(&pipelinev1.PipelineRunRequest{Config: config}))
+	if err != nil {
+		return "", err
+	}
+	if result.Msg.GetPipelineId() == "" {
+		return "", fmt.Errorf("missing build operation id")
+	}
+	return result.Msg.GetPipelineId(), nil
 }

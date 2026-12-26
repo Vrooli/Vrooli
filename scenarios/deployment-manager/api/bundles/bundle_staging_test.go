@@ -100,21 +100,48 @@ func TestSanitizeRelPathAndCopyHelpers(t *testing.T) {
 	if got, err := sanitizeRelPath("a/../b"); err != nil || got != "b" {
 		t.Fatalf("unexpected normalized path %q: %v", got, err)
 	}
-	root, dest := t.TempDir(), filepath.Join(t.TempDir(), "copied")
+	root, dest := t.TempDir(), t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "file"), []byte("data"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := copyDir(root, dest); err != nil {
+	src, err := os.OpenRoot(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer src.Close()
+	dst, err := os.OpenRoot(dest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer dst.Close()
+	if err := copyTree(src, dst, "."); err != nil {
 		t.Fatal(err)
 	}
 	data, err := os.ReadFile(filepath.Join(dest, "file"))
 	if err != nil || string(data) != "data" {
 		t.Fatalf("copy failed: %q %v", data, err)
 	}
-	if err := copyFilePreserveMode(filepath.Join(root, "missing"), filepath.Join(dest, "x")); err == nil {
+	if err := stageFile(src, dst, "missing"); err == nil {
 		t.Fatal("missing copy should fail")
 	}
 	if resolveScenarioRoot("") != "" {
 		t.Fatal("empty scenario should not resolve")
+	}
+}
+
+func TestBundleRejectsExternalLinks(t *testing.T) {
+	src, dst := t.TempDir(), t.TempDir()
+	if err := os.Symlink(t.TempDir(), filepath.Join(dst, "assets")); err != nil {
+		t.Skip(err)
+	}
+	if err := os.MkdirAll(filepath.Join(src, "assets"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(src, "assets", "data"), []byte("private"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	manifest := &Manifest{Services: []ServiceEntry{{Assets: []Asset{{Path: "assets/data"}}}}}
+	if _, err := stageBundleArtifacts(manifest, src, dst); err == nil {
+		t.Fatal("accepted external directory")
 	}
 }

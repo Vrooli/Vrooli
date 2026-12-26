@@ -208,11 +208,16 @@ func TestApprovalRevalidationRequiresPassingMechanicalAndHumanEvidence(t *testin
 func TestSensitiveReadinessMutationsRequireVerifiedHuman(t *testing.T) {
 	handler := NewConnectHandler(nil, nil, nil)
 	request := connect.NewRequest(&readinessv1.SynchronizeGoalClosureRequest{ReviewKey: "review-1"})
-	if _, err := handler.SynchronizeGoalClosure(context.Background(), request); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+	if _, err := handler.SynchronizeGoalClosure(context.Background(), request); connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Fatalf("anonymous closure code=%v err=%v", connect.CodeOf(err), err)
 	}
 
 	ctx := identity.WithPrincipal(context.Background(), identity.Principal{Kind: identity.ActorHuman, Subject: "verified-reviewer", Verified: true, Scopes: []string{authz.WriteCapability}})
+	for _, denied := range []context.Context{context.Background(), identity.WithPrincipal(context.Background(), identity.Principal{Kind: identity.ActorHuman, Subject: "reader", Verified: true, Scopes: []string{authz.ReadCapability}})} {
+		if _, err := handler.PrepareReview(denied, connect.NewRequest(&readinessv1.PrepareReviewRequest{})); connect.CodeOf(err) != connect.CodePermissionDenied {
+			t.Fatalf("reviewer authorization code=%v err=%v", connect.CodeOf(err), err)
+		}
+	}
 	actor, err := requireVerifiedReviewer(ctx)
 	if err != nil || actor != "verified-reviewer" {
 		t.Fatalf("verified reviewer=%q err=%v", actor, err)
@@ -222,7 +227,7 @@ func TestSensitiveReadinessMutationsRequireVerifiedHuman(t *testing.T) {
 	}
 
 	agent := identity.WithPrincipal(context.Background(), identity.Principal{Kind: identity.ActorAgent, Subject: "agent-run", Verified: true, Scopes: []string{authz.WriteCapability}})
-	if _, err := requireVerifiedReviewer(agent); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+	if _, err := requireVerifiedReviewer(agent); connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Fatalf("verified agent reviewer code=%v err=%v", connect.CodeOf(err), err)
 	}
 }

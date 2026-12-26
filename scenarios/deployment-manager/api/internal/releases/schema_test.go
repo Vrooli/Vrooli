@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/vrooli/api-core/database"
 	_ "modernc.org/sqlite"
@@ -85,6 +86,10 @@ func TestLegacyCommitUniqueMigrationPreservesHistoryAndAllowsNewCandidate(t *tes
 	if err != nil {
 		t.Fatalf("open sqlite: %v", err)
 	}
+	db.SetMaxOpenConns(1)
+	if _, err := db.Exec("PRAGMA foreign_keys=ON"); err != nil {
+		t.Fatal(err)
+	}
 	defer db.Close()
 
 	legacy := `CREATE TABLE releases (
@@ -139,6 +144,14 @@ func TestLegacyCommitUniqueMigrationPreservesHistoryAndAllowsNewCandidate(t *tes
 	if count != 2 {
 		t.Fatalf("migrated release history count = %d, want 2", count)
 	}
+	var indexes int
+	if err := db.QueryRow("SELECT count(*) FROM pragma_index_list('releases') WHERE name IN ('idx_releases_profile_channel','idx_releases_status','idx_releases_commit','idx_releases_deployment')").Scan(&indexes); err != nil || indexes != 4 {
+		t.Fatalf("first boot release indexes: %d, %v", indexes, err)
+	}
+	var enabled bool
+	if err := db.QueryRow("PRAGMA foreign_keys").Scan(&enabled); err != nil || !enabled {
+		t.Fatalf("foreign keys disabled after migration: %v", err)
+	}
 	var platforms int
 	if err := db.QueryRow(`SELECT COUNT(*) FROM release_platforms WHERE release_id = 'legacy-release'`).Scan(&platforms); err != nil {
 		t.Fatalf("count migrated platform rows: %v", err)
@@ -165,5 +178,45 @@ func TestReviewBindingsRequireStoredReleaseIdentities(t *testing.T) {
 		(review_id, canonical_json, candidate_id, destination_revision_id, status)
 		VALUES ('review-1', '{}', 'missing-candidate', 'missing-destination', 'approved')`); err == nil {
 		t.Fatal("review binding accepted missing candidate and destination identities")
+	}
+}
+
+func TestMigrationRetainsUnknownReleaseDataOnRestoreFailure(t *testing.T) {
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	if _, err := db.Exec(Schema()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`
+ PRAGMA foreign_keys=ON;
+ ALTER TABLE releases ADD COLUMN imported_note TEXT;
+ INSERT INTO releases(id,profile_id,git_commit_hash,release_version,imported_note) VALUES('r','p','abc','1','keep');
+ CREATE UNIQUE INDEX release_commit_history ON releases(profile_id,git_commit_hash,channel) WHERE status='published';
+ CREATE UNIQUE INDEX release_expression ON releases(lower(profile_id),git_commit_hash,channel);
+ `); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	if err := MigrateLegacyReleaseConstraints(ctx, db); err != nil {
+		t.Fatalf("partial or expression index triggered rebuild: %v", err)
+	}
+	if _, err := db.Exec("CREATE UNIQUE INDEX legacy ON releases(profile_id,git_commit_hash,channel)"); err != nil {
+		t.Fatal(err)
+	}
+	if err := MigrateLegacyReleaseConstraints(ctx, db); err == nil || !strings.Contains(err.Error(), "restore release history") {
+		t.Fatalf("expected unknown column to stop rebuild: %v", err)
+	}
+	var note string
+	if err := db.QueryRowContext(ctx, "SELECT imported_note FROM releases WHERE id='r'").Scan(&note); err != nil || note != "keep" {
+		t.Fatal("rollback lost release data", err)
+	}
+	var enabled bool
+	if err := db.QueryRowContext(ctx, "PRAGMA foreign_keys").Scan(&enabled); err != nil || !enabled {
+		t.Fatal("failed migration disabled foreign keys", err)
 	}
 }

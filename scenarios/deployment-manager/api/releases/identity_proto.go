@@ -3,6 +3,7 @@ package releases
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"time"
 
 	instancev1 "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/instance"
@@ -240,7 +241,7 @@ func (r RecoveryReceipt) Proto() *releasesv1.RecoveryReceipt {
 	return &releasesv1.RecoveryReceipt{
 		ReleaseId: r.ReleaseID, CandidateId: r.CandidateID, DestinationRevisionId: r.DestinationRevisionID,
 		DeploymentId: r.DeploymentID, Action: r.Action, Outcome: r.Outcome, Health: r.Health,
-		BundleSha256: r.BundleSHA256, ReleaseDigest: r.ReleaseDigest, ExternalReceipt: r.ExternalReceipt, ObservedAt: protoTime(r.ObservedAt), DryRun: r.DryRun,
+		BundleSha256: r.BundleSHA256, ReleaseDigest: r.ReleaseDigest, ExternalReceipt: r.ExternalReceipt, ObservedAt: protoTime(r.ObservedAt), DryRun: r.DryRun, PreviewRef: r.PreviewRef,
 	}
 }
 
@@ -302,6 +303,9 @@ func cloudAcquireReceiptProto(value *CloudAcquireReceipt) *releasesv1.CloudAcqui
 	if value == nil || len(value.SourceReceipt) == 0 {
 		return nil
 	}
+	if value.SchemaVersion < 0 || int64(value.SchemaVersion) > math.MaxUint32 {
+		return nil
+	}
 	source := &instancev1.GetAcquireReceiptResponse{}
 	if err := protojson.Unmarshal(value.SourceReceipt, source); err != nil {
 		return nil
@@ -316,6 +320,9 @@ func cloudAcquireReceiptProto(value *CloudAcquireReceipt) *releasesv1.CloudAcqui
 
 func cloudTeardownReceiptProto(value *CloudTeardownReceipt) *releasesv1.CloudTeardownReceipt {
 	if value == nil {
+		return nil
+	}
+	if value.SchemaVersion < 0 || int64(value.SchemaVersion) > math.MaxUint32 {
 		return nil
 	}
 	state := map[string]releasesv1.CloudTeardownState{
@@ -343,6 +350,9 @@ func cloudLeaseRenewalReceiptProto(value *CloudLeaseRenewalReceipt) *releasesv1.
 	if value == nil {
 		return nil
 	}
+	if value.SchemaVersion < 0 || int64(value.SchemaVersion) > math.MaxUint32 {
+		return nil
+	}
 	state := map[string]releasesv1.CloudLeaseRenewalState{"due": releasesv1.CloudLeaseRenewalState_CLOUD_LEASE_RENEWAL_STATE_DUE, "pending": releasesv1.CloudLeaseRenewalState_CLOUD_LEASE_RENEWAL_STATE_PENDING, "renewed": releasesv1.CloudLeaseRenewalState_CLOUD_LEASE_RENEWAL_STATE_RENEWED, "blocked": releasesv1.CloudLeaseRenewalState_CLOUD_LEASE_RENEWAL_STATE_BLOCKED}[value.State]
 	var owner *instancev1.RenewalReceipt
 	if len(value.OwnerReceipt) > 0 {
@@ -366,29 +376,13 @@ func operationFromProto(value *releasesv1.ReleaseOperation) Operation {
 		return Operation{}
 	}
 	status := map[releasesv1.ReleaseOperationStatus]string{releasesv1.ReleaseOperationStatus_RELEASE_OPERATION_STATUS_QUEUED: OperationQueued, releasesv1.ReleaseOperationStatus_RELEASE_OPERATION_STATUS_RUNNING: OperationRunning, releasesv1.ReleaseOperationStatus_RELEASE_OPERATION_STATUS_COMPLETE: OperationComplete, releasesv1.ReleaseOperationStatus_RELEASE_OPERATION_STATUS_FAILED: OperationFailed, releasesv1.ReleaseOperationStatus_RELEASE_OPERATION_STATUS_CANCELED: OperationCanceled, releasesv1.ReleaseOperationStatus_RELEASE_OPERATION_STATUS_AMBIGUOUS: OperationAmbiguous}[value.GetStatus()]
-	completed := fromProtoTime(value.GetCompletedAt())
-	var completedAt *time.Time
-	if !completed.IsZero() {
-		completedAt = &completed
-	}
+	completedAt := optionalProtoTime(value.GetCompletedAt())
 	var cloudStep *CloudStep
 	if value.GetCloudStep() != nil {
 		wire := value.GetCloudStep()
-		attemptedAt := fromProtoTime(wire.GetVerificationAttemptedAt())
-		var attemptedAtPtr *time.Time
-		if !attemptedAt.IsZero() {
-			attemptedAtPtr = &attemptedAt
-		}
-		targetAttemptedAt := fromProtoTime(wire.GetTargetVerificationAttemptedAt())
-		var targetAttemptedAtPtr *time.Time
-		if !targetAttemptedAt.IsZero() {
-			targetAttemptedAtPtr = &targetAttemptedAt
-		}
-		recoveryTargetAttemptedAt := fromProtoTime(wire.GetRecoveryTargetVerificationAttemptedAt())
-		var recoveryTargetAttemptedAtPtr *time.Time
-		if !recoveryTargetAttemptedAt.IsZero() {
-			recoveryTargetAttemptedAtPtr = &recoveryTargetAttemptedAt
-		}
+		attemptedAtPtr := optionalProtoTime(wire.GetVerificationAttemptedAt())
+		targetAttemptedAtPtr := optionalProtoTime(wire.GetTargetVerificationAttemptedAt())
+		recoveryTargetAttemptedAtPtr := optionalProtoTime(wire.GetRecoveryTargetVerificationAttemptedAt())
 		cloudStep = &CloudStep{OperationID: wire.GetOperationId(), Fence: wire.GetFence(), RequestKey: wire.GetRequestKey(), RequestDigest: wire.GetRequestDigest(), State: wire.GetState(), DeploymentID: wire.GetDeploymentId(), OwnerOperationID: wire.GetOwnerOperationId(), Receipt: json.RawMessage(wire.GetReceiptJson()), VerificationReceipt: json.RawMessage(wire.GetVerificationReceiptJson()), VerificationKey: wire.GetVerificationKey(), VerificationRequestDigest: wire.GetVerificationRequestDigest(), VerificationState: wire.GetVerificationState(), VerificationAttemptedAt: attemptedAtPtr, TargetVerificationReceipt: json.RawMessage(wire.GetTargetVerificationReceiptJson()), TargetVerificationKey: wire.GetTargetVerificationKey(), TargetVerificationRequestDigest: wire.GetTargetVerificationRequestDigest(), TargetVerificationState: wire.GetTargetVerificationState(), TargetVerificationAttemptedAt: targetAttemptedAtPtr, RecoveryIdempotencyKey: wire.GetRecoveryIdempotencyKey(), RecoveryOwnerOperationID: wire.GetRecoveryOwnerOperationId(), RecoveryState: wire.GetRecoveryState(), RecoveryPreviewRef: wire.GetRecoveryPreviewRef(), RecoveryReceipt: json.RawMessage(wire.GetRecoveryReceiptJson()), RecoveryReleaseDigest: wire.GetRecoveryReleaseDigest(), RecoveryTargetVerificationReceipt: json.RawMessage(wire.GetRecoveryTargetVerificationReceiptJson()), RecoveryTargetVerificationKey: wire.GetRecoveryTargetVerificationKey(), RecoveryTargetVerificationRequestDigest: wire.GetRecoveryTargetVerificationRequestDigest(), RecoveryTargetVerificationState: wire.GetRecoveryTargetVerificationState(), RecoveryTargetVerificationAttemptedAt: recoveryTargetAttemptedAtPtr, RecoveryReason: wire.GetRecoveryReason(), Reason: wire.GetReason(), ManagedDNSState: wire.GetManagedDnsState(), ManagedDNSReason: wire.GetManagedDnsReason(), ManagedDNSEvidenceSHA256: wire.GetManagedDnsEvidenceSha256(), UpdatedAt: fromProtoTime(wire.GetUpdatedAt())}
 	}
 	var acquireReceipt *CloudAcquireReceipt
@@ -430,4 +424,12 @@ func pointerTime(value *time.Time) time.Time {
 		return time.Time{}
 	}
 	return *value
+}
+
+func optionalProtoTime(value *timestamppb.Timestamp) *time.Time {
+	v := fromProtoTime(value)
+	if v.IsZero() {
+		return nil
+	}
+	return &v
 }

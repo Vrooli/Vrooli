@@ -15,7 +15,7 @@ vi.mock("./transport", () => ({
   scenarioTransport: {},
 }));
 
-import { createProfile, getProfile, listProfiles, updateProfile } from "./profiles";
+import { createProfile, getProfile, listProfiles, updateProfile, saveOpeningPlan } from "./profiles";
 
 const profile = (overrides: Record<string, unknown> = {}) => ({
   id: "profile-1",
@@ -48,10 +48,10 @@ describe("Profiles API adapter", () => {
   it("maps protobuf profile values and sends complete create/update requests", async () => {
     clients.listProfiles.mockResolvedValue({ profiles: [profile(), profile({ swaps: undefined, createdAt: undefined, updatedAt: undefined })] });
     const listed = await listProfiles();
-    expect(listed[0]!).toMatchObject({ id: "profile-1", created_at: "1970-01-01T00:00:10.500Z" });
-    expect(listed[0]!.swaps).toMatchObject({ bool: true, double: 1.5, string: "value", int: 7, null: null, list: ["nested"], object: { child: "value" } });
-    expect(listed[0]!.swaps?.unknown).toBeUndefined();
-    expect(listed[1]!.swaps).toBeUndefined();
+    expect(listed[0]).toMatchObject({ id: "profile-1", created_at: "1970-01-01T00:00:10.500Z" });
+    expect(listed[0]?.swaps).toMatchObject({ bool: true, double: 1.5, string: "value", int: 7, null: null, list: ["nested"], object: { child: "value" } });
+    expect(listed[0]?.swaps?.unknown).toBeUndefined();
+    expect(listed[1]?.swaps).toBeUndefined();
 
     clients.createProfile.mockResolvedValue({ profile: { id: "new-profile", version: 4 } });
     await expect(createProfile({
@@ -74,5 +74,25 @@ describe("Profiles API adapter", () => {
     await expect(getProfile("missing")).rejects.toThrow("Profile missing was not found");
     clients.updateProfile.mockResolvedValue({});
     await expect(updateProfile("missing", {})).rejects.toThrow("Profile missing was not found");
+  });
+});
+
+it("includes apps beyond the first page and rejects a stalled cursor", async () => {
+  clients.listProfiles
+    .mockResolvedValueOnce({profiles:[profile()], nextPageToken:"next"})
+    .mockResolvedValueOnce({profiles:[profile({id:"second"})], nextPageToken:""});
+  expect((await listProfiles()).map(p=>p.id)).toEqual(["profile-1","second"]);
+  expect(clients.listProfiles).toHaveBeenLastCalledWith(expect.objectContaining({pageToken:"next"}));
+  clients.listProfiles.mockResolvedValue({profiles:[], nextPageToken:"same"});
+  await expect(listProfiles()).rejects.toThrow("same page");
+});
+
+it("sends a versioned plan alone and requires a matching server response", async () => {
+  clients.updateProfile.mockResolvedValueOnce({ profile: profile() });
+  await expect(saveOpeningPlan("p1", 3, ["website"])).rejects.toThrow("did not confirm");
+  expect(clients.updateProfile).toHaveBeenLastCalledWith({
+    profileId: "p1",
+    expectedVersion: 3,
+    openingPlan: { shopIds: ["website"] },
   });
 });

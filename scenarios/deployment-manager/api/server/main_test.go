@@ -13,14 +13,9 @@ import (
 	"time"
 
 	"deployment-manager/bundles"
-	"deployment-manager/dependencies"
-	"deployment-manager/deployments"
-	"deployment-manager/fitness"
 	"deployment-manager/health"
 	"deployment-manager/profiles"
 	"deployment-manager/secrets"
-	"deployment-manager/swaps"
-	"deployment-manager/telemetry"
 
 	repocontract "github.com/vrooli/repo-contract-go"
 
@@ -61,7 +56,7 @@ func TestRequireEnv(t *testing.T) {
 	}
 }
 
-func TestSecretsManagerIsDegradableLifecycleDependency(t *testing.T) {
+func TestPlanBuilderHasNoVaultLifecycleDependency(t *testing.T) {
 	repoRoot, err := repocontract.ResolveRepoRoot()
 	if err != nil {
 		t.Fatalf("resolve repository root: %v", err)
@@ -86,12 +81,8 @@ func TestSecretsManagerIsDegradableLifecycleDependency(t *testing.T) {
 	if err := json.Unmarshal(data, &manifest); err != nil {
 		t.Fatalf("parse service manifest: %v", err)
 	}
-	dependency, ok := manifest.Dependencies.Scenarios["secrets-manager"]
-	if !ok {
-		t.Fatal("deployment-manager must declare secrets-manager for secret-dependent operations")
-	}
-	if !dependency.Required || dependency.StartupPolicy != "try_start" || !strings.Contains(dependency.DegradedBehavior, "bundle assembly") {
-		t.Fatalf("secrets-manager lifecycle dependency = %+v, want required try_start with bundle-assembly degradation", dependency)
+	if _, ok := manifest.Dependencies.Scenarios["secrets-manager"]; ok {
+		t.Fatal("bundle plans must not depend on secrets-manager")
 	}
 }
 
@@ -265,19 +256,12 @@ func TestHealthEndpoint(t *testing.T) {
 			profilesRepo := profiles.NewSQLRepository(db)
 
 			srv := &Server{
-				Config:              &RuntimeConfig{Port: "8080"},
-				DB:                  db,
-				Router:              mux.NewRouter(),
-				ProfilesRepo:        profilesRepo,
-				HealthHandler:       health.NewHandler(db),
-				FitnessHandler:      fitness.NewHandler(logFn),
-				TelemetryHandler:    telemetry.NewHandler(logFn),
-				SecretsHandler:      secrets.NewHandler(profilesRepo, logFn),
-				DependenciesHandler: dependencies.NewHandler(logFn),
-				SwapsHandler:        swaps.NewHandler(profilesRepo, logFn),
-				DeploymentsHandler:  deployments.NewHandler(logFn),
-				BundlesHandler:      bundles.NewHandler(secrets.NewClient(), profilesRepo, logFn),
-				ProfilesHandler:     profiles.NewHandler(profilesRepo, logFn),
+				Config:         &RuntimeConfig{Port: "8080"},
+				DB:             db,
+				Router:         mux.NewRouter(),
+				ProfilesRepo:   profilesRepo,
+				HealthHandler:  health.NewHandler(db),
+				BundlesHandler: bundles.NewHandler(secrets.NewClient(), profilesRepo, logFn),
 			}
 			srv.setupRoutes()
 
@@ -444,5 +428,18 @@ func TestServerStartGracefulShutdown(t *testing.T) {
 	err := httpServer.Shutdown(ctx)
 	if err != nil && err != context.DeadlineExceeded {
 		t.Errorf("unexpected shutdown error: %v", err)
+	}
+}
+
+func TestRetiredOperationsAreNotRouted(t *testing.T) {
+	srv, _ := setupTestServer(t)
+	defer srv.DB.Close()
+	for _, method := range []string{"dependencies.DependenciesService/Analyze", "fitness.FitnessService/Score", "deployments.DeploymentsService/Deploy", "deployments.DeploymentsService/Status", "swaps.SwapsService/List", "telemetry.TelemetryService/Upload"} {
+		r := httptest.NewRequest(http.MethodPost, "/vrooli.deployment_manager.v1."+method, nil)
+		rec := httptest.NewRecorder()
+		srv.Router.ServeHTTP(rec, r)
+		if rec.Code != http.StatusNotFound {
+			t.Errorf("%s returned %d, want 404", method, rec.Code)
+		}
 	}
 }

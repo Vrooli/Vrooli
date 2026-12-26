@@ -1,11 +1,14 @@
 package bundles
 
 import (
+	"bytes"
 	"crypto/sha256"
+	"deployment-manager/internal/releasefiles"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -63,7 +66,7 @@ func populateAssetMetadata(manifest *Manifest, scenarioRoot string) error {
 			if info.IsDir() {
 				return fmt.Errorf("asset %q is a directory", asset.Path)
 			}
-			hash, size, hErr := hashFile(abs)
+			hash, size, hErr := hashFileAt(scenarioRoot, abs)
 			if hErr != nil {
 				return fmt.Errorf("hash asset %q: %w", asset.Path, hErr)
 			}
@@ -75,7 +78,10 @@ func populateAssetMetadata(manifest *Manifest, scenarioRoot string) error {
 }
 
 func hashFile(path string) (string, int64, error) {
-	f, err := os.Open(path)
+	return hashFileAt(filepath.Dir(path), path)
+}
+func hashFileAt(root, path string) (string, int64, error) {
+	f, err := releasefiles.Open(root, path)
 	if err != nil {
 		return "", 0, err
 	}
@@ -152,10 +158,20 @@ func stageBundleArtifacts(manifest *Manifest, scenarioRoot, outputDir string) (s
 	if err != nil {
 		return stageBundleResult{}, fmt.Errorf("resolve output_dir: %w", err)
 	}
-	if err := os.MkdirAll(absOutput, 0o755); err != nil {
+	if err := os.MkdirAll(absOutput, 0o700); err != nil {
 		return stageBundleResult{}, fmt.Errorf("create output_dir: %w", err)
 	}
 
+	source, err := os.OpenRoot(scenarioRoot)
+	if err != nil {
+		return stageBundleResult{}, err
+	}
+	defer source.Close()
+	output, err := os.OpenRoot(absOutput)
+	if err != nil {
+		return stageBundleResult{}, err
+	}
+	defer output.Close()
 	var missing []string
 	seen := make(map[string]bool)
 
@@ -168,23 +184,19 @@ func stageBundleArtifacts(manifest *Manifest, scenarioRoot, outputDir string) (s
 			return nil
 		}
 		seen[cleanRel] = true
-		src := filepath.Join(scenarioRoot, cleanRel)
-		info, err := os.Stat(src)
+		info, err := source.Stat(cleanRel)
 		if err != nil {
 			missing = append(missing, cleanRel)
 			return nil
 		}
-		dest := filepath.Join(absOutput, cleanRel)
+
 		if info.IsDir() {
 			if isBinary {
 				return fmt.Errorf("binary path is a directory: %s", cleanRel)
 			}
-			return copyDir(src, dest)
+			return copyTree(source, output, cleanRel)
 		}
-		if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
-			return err
-		}
-		return copyFilePreserveMode(src, dest)
+		return stageFile(source, output, cleanRel)
 	}
 
 	for _, svc := range manifest.Services {
@@ -211,7 +223,7 @@ func stageBundleArtifacts(manifest *Manifest, scenarioRoot, outputDir string) (s
 	if err != nil {
 		return stageBundleResult{}, fmt.Errorf("serialize manifest: %w", err)
 	}
-	if err := os.WriteFile(manifestPath, payload, 0o644); err != nil {
+	if err := releasefiles.Install(output, "bundle.json", bytes.NewReader(payload), false); err != nil {
 		return stageBundleResult{}, fmt.Errorf("write bundle.json: %w", err)
 	}
 
@@ -235,34 +247,26 @@ func sanitizeRelPath(relPath string) (string, error) {
 	return clean, nil
 }
 
-func copyDir(src, dest string) error {
-	return filepath.WalkDir(src, func(path string, d os.DirEntry, err error) error {
+func copyTree(src, dst *os.Root, name string) error {
+	return fs.WalkDir(src.FS(), filepath.ToSlash(name), func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
-		rel, err := filepath.Rel(src, path)
-		if err != nil {
-			return err
-		}
-		target := filepath.Join(dest, rel)
 		if d.IsDir() {
-			return os.MkdirAll(target, 0o755)
+			return dst.MkdirAll(filepath.FromSlash(path), 0700)
 		}
-		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
-			return err
-		}
-		return copyFilePreserveMode(path, target)
+		return stageFile(src, dst, filepath.FromSlash(path))
 	})
 }
-
-func copyFilePreserveMode(src, dst string) error {
-	data, err := os.ReadFile(src)
+func stageFile(src, dst *os.Root, name string) error {
+	f, err := releasefiles.Regular(src, name)
 	if err != nil {
 		return err
 	}
-	mode := os.FileMode(0o644)
-	if info, err := os.Stat(src); err == nil {
-		mode = info.Mode().Perm()
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		return err
 	}
-	return os.WriteFile(dst, data, mode)
+	return releasefiles.Install(dst, name, f, info.Mode()&0100 != 0)
 }

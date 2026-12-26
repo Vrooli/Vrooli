@@ -5,17 +5,34 @@
     "version": 1,
     "profile": "scenario_authenticator",
     "default_mode": "local_multi_user",
-    "supported_modes": ["local_multi_user", "remote_vrooli"],
+    "supported_modes": [
+      "local_multi_user",
+      "remote_vrooli"
+    ],
     "human_sign_in": "required",
     "provider": "scenario-authenticator",
     "resource": "deployment-manager",
     "audience": "scenario-authenticator:deployment-manager",
     "offline": false,
-    "protected_routes": ["/api"],
+    "protected_routes": [
+      "/api"
+    ],
     "capabilities": [
-      {"id": "deployment-manager:read", "effect": "read", "agent_eligible": true},
-      {"id": "deployment-manager:write", "effect": "write", "agent_eligible": true},
-      {"id": "deployment-manager:destructive", "effect": "destructive", "agent_eligible": true}
+      {
+        "id": "deployment-manager:read",
+        "effect": "read",
+        "agent_eligible": true
+      },
+      {
+        "id": "deployment-manager:write",
+        "effect": "write",
+        "agent_eligible": true
+      },
+      {
+        "id": "deployment-manager:destructive",
+        "effect": "destructive",
+        "agent_eligible": true
+      }
     ],
     "requires_authenticator": true
   },
@@ -52,18 +69,18 @@
   "skills": {
     "usage": {
       "source": "skills/deployment-manager/SKILL.md",
-    "programs": [
-      "deployment-manager.readiness-review",
-      "deployment-manager.release-preflight",
-      "deployment-manager.release-observe",
-      "deployment-manager.release-recover"
-    ]
+      "programs": [
+        "deployment-manager.readiness-review",
+        "deployment-manager.release-preflight",
+        "deployment-manager.release-observe",
+        "deployment-manager.release-recover"
+      ]
     },
     "improve": {
       "source": "skills/deployment-manager-improve/SKILL.md",
-    "programs": [
-      "deployment-manager.setpoint-read"
-    ]
+      "programs": [
+        "deployment-manager.setpoint-read"
+      ]
     },
     "feature": [],
     "learning": {
@@ -80,15 +97,13 @@
   "service": {
     "parent": "vrooli",
     "name": "deployment-manager",
-    "displayName": "Deployment Manager",
-    "description": "Analyzes, prepares, configures, and manages deployments of any scenario to any target platform",
+    "displayName": "Nashira",
+    "description": "Prepare listings, check customer journeys and govern releases across shops",
     "version": "0.0.1",
     "type": "scenario",
     "category": "automation",
     "tags": [
       "deployment-orchestration",
-      "dependency-analysis",
-      "fitness-scoring",
       "multi-tier-deployment",
       "deployment-automation",
       "react-ui",
@@ -182,7 +197,7 @@
         "type": "redis",
         "enabled": false,
         "required": false,
-        "purpose": "Optional caching layer for fitness scores and dependency tree calculations",
+        "purpose": "Disabled cache retained for legacy deployment metadata",
         "startup_policy": "try_start"
       },
       "postgres": {
@@ -216,20 +231,9 @@
         "versionRange": ">=1.0.0",
         "runtime_only": true,
         "runtime_only_rationale": "Deployment-manager reaches scenario-dependency-analyzer through service discovery and its HTTP/Connect boundary; no source-level package import is expected.",
-        "purpose": "Dependency tree data source for fitness scoring and deployment analysis",
-        "degraded_behavior": "Deployment Manager remains available for profile and evidence review; dependency analysis and fitness scoring return an explicit analyzer-unavailable result until the provider is ready.",
+        "purpose": "Dependency graph and bundle skeletons for desktop preparation",
+        "degraded_behavior": "Profile and evidence review remain available. Desktop preparation requires the analyzer for its dependency graph.",
         "startup_policy": "must_start"
-      },
-      "secrets-manager": {
-        "required": true,
-        "startup_policy": "try_start",
-        "degraded_behavior": "Deployment Manager starts for non-secret deployment planning; bundle assembly that requires secret classifications returns its explicit Secrets Manager unavailable error until the service is ready.",
-        "version": "1.0.0",
-        "versionRange": ">=1.0.0",
-        "runtime_only": true,
-        "runtime_only_rationale": "Deployment-manager reaches secrets-manager through service discovery and its external service boundary; no source-level package import is expected.",
-        "purpose": "Secret classification, template generation, and tier-specific secret strategies",
-        "supervision_precedence": "required"
       },
       "scenario-to-cloud": {
         "required": false,
@@ -237,6 +241,66 @@
         "runtime_only": true,
         "runtime_only_rationale": "Cloud deployment health is queried through the discovered scenario HTTP boundary.",
         "degraded_behavior": "Cloud release health checks report unavailable while scenario-to-cloud is stopped."
+      },
+      "scenario-to-plugin": {
+        "type": "scenario",
+        "enabled": true,
+        "required": false,
+        "startup_policy": "ignore",
+        "runtime_only": true,
+        "description": "Verify and publish a reviewed agent plugin to the configured registry.",
+        "runtime_only_rationale": "The AI directories shop calls the package and publication endpoints through service discovery.",
+        "degraded_behavior": "Directory checks and publication are unavailable. Other shops remain independent."
+      },
+      "scenario-to-extension": {
+        "type": "scenario",
+        "enabled": true,
+        "required": false,
+        "startup_policy": "ignore",
+        "runtime_only": true,
+        "description": "Inspect an extension manifest and download its verified archive before Chrome submission.",
+        "runtime_only_rationale": "The Chrome adapter discovers the extension service to read the private build and ZIP.",
+        "degraded_behavior": "Chrome cannot validate or upload a ZIP. Other shops remain available."
+      },
+      "scenario-to-android": {
+        "type": "scenario",
+        "enabled": true,
+        "required": false,
+        "startup_policy": "ignore",
+        "runtime_only": true,
+        "description": "Run Android validation against an immutable producer artifact.",
+        "runtime_only_rationale": "The Android client discovers the service port for validation and matrix requests.",
+        "degraded_behavior": "Android validation remains unavailable until the producer returns."
+      },
+      "compute-manager": {
+        "type": "scenario",
+        "enabled": true,
+        "required": false,
+        "startup_policy": "ignore",
+        "runtime_only": true,
+        "description": "Validate and acquire approved compute for a cloud release.",
+        "runtime_only_rationale": "The release worker discovers the compute service for quote and acquisition requests.",
+        "degraded_behavior": "Cloud acquisition cannot start. Existing release receipts remain readable."
+      },
+      "test-genie": {
+        "type": "scenario",
+        "enabled": true,
+        "required": false,
+        "startup_policy": "ignore",
+        "runtime_only": true,
+        "description": "Retrieve release verification evidence.",
+        "runtime_only_rationale": "Deployment Manager discovers the Test Genie API when checking release evidence.",
+        "degraded_behavior": "Releases requiring fresh test evidence wait for verification."
+      },
+      "plan-manager": {
+        "type": "scenario",
+        "enabled": true,
+        "required": false,
+        "startup_policy": "ignore",
+        "runtime_only": true,
+        "description": "Open an editable plan from a customer request.",
+        "runtime_only_rationale": "The inbox resolves the Plan Manager authoring UI when the seller chooses to plan a request.",
+        "degraded_behavior": "The inbox remains available and tells the seller when the planner cannot be opened."
       },
       "scenario-to-desktop": {
         "required": false,
@@ -246,6 +310,20 @@
         "degraded_behavior": "Desktop packaging operations report unavailable while scenario-to-desktop is stopped."
       },
       "landing-page-business-suite": {
+        "uses": [
+          {
+            "id": "release-management",
+            "name": "Website releases",
+            "description": "Check delivery readiness, publish approved apps and inspect release channels",
+            "group": "delivery"
+          },
+          {
+            "id": "shop-sales",
+            "name": "Shop sales",
+            "description": "Read aggregate sales and checkout results for the apps being published",
+            "group": "reporting"
+          }
+        ],
         "required": false,
         "startup_policy": "try_start",
         "runtime_only": true,
@@ -282,6 +360,46 @@
         "runtime_only_rationale": "Deployment Manager uses Offer Desk over its generated Connect service at request time; no scenario package import is used for this runtime boundary.",
         "startup_policy": "ignore",
         "type": "scenario"
+      },
+      "git-control-tower": {
+        "degraded_behavior": "Operators can still write release notes by hand.",
+        "description": "Suggest customer release notes from pinned app changes.",
+        "enabled": true,
+        "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "Deployment Manager reads scenario evidence through the Git Control Tower Release Desk client.",
+        "startup_policy": "ignore",
+        "type": "scenario"
+      },
+      "program-runtime": {
+        "degraded_behavior": "The automated review cannot run. Existing release records and review receipts remain readable.",
+        "description": "Execute the versioned candidate readiness review program",
+        "enabled": true,
+        "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "Program Runtime loads the review contract on demand without any Go import.",
+        "startup_policy": "ignore",
+        "type": "scenario"
+      },
+      "vrooli-memory": {
+        "degraded_behavior": "Outcome measurements are unavailable. Review receipts and evidence remain readable.",
+        "description": "Read observed deployment outcomes for the deployment setpoint",
+        "enabled": true,
+        "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "The setpoint-read contract calls vrooli-memory/learning/measure through Program Runtime.",
+        "startup_policy": "ignore",
+        "type": "scenario"
+      },
+      "agent-manager": {
+        "degraded_behavior": "Failed walks remain available for manual repair",
+        "description": "Store shopper repair tasks",
+        "enabled": true,
+        "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "Generated Connect task client resolved at runtime",
+        "startup_policy": "ignore",
+        "type": "scenario"
       }
     }
   },
@@ -308,46 +426,27 @@
     }
   },
   "credentials": {
-    "descriptors": [
-      {
-        "logical_id": "vrooli/secrets-manager/deployment",
-        "field": "service-token",
-        "label": "Secrets Manager deployment service token",
-        "description": "Scoped service credential used to retrieve deployment manifest metadata from Secrets Manager.",
-        "required": false,
-        "provisioning": "operator",
-        "obtain_url": "https://github.com/Vrooli/Vrooli/tree/master/scenarios/deployment-manager/docs/workflows/saas-deployment.md"
-      }
-    ],
+    "descriptors": [],
     "consumers": [
-      {
-        "logical_id": "vrooli/secrets-manager/deployment",
-        "field": "service-token",
-        "kind": "authority",
-        "consumer": "Deployment Manager secrets-manager client",
-        "source_ref": "api/secrets/client.go:107",
-        "required": false
-      },
-      {
-        "address_pattern": "vrooli/secrets-manager/deployment:service-token",
-        "kind": "environment",
-        "consumer": "legacy managed deployment compatibility adapter",
-        "source_ref": "api/secrets/client.go:113",
-        "required": false
-      },
       {
         "logical_id": "vrooli/landing-page-business-suite",
         "field": "service-secret",
         "kind": "authority",
-        "consumer": "Deployment Manager LPBS release client",
-        "source_ref": "api/deployments/lpbs_release_client.go",
+        "consumer": "Deployment Manager LPBS legacy release recovery",
+        "source_ref": "api/deployments/lpbs_credentials.go",
         "required": false,
-        "reason": "Shared server-to-server token used to call LPBS deploy-readiness and update-verification endpoints during a commercial release. LPBS mints and owns the value through the credential authority.",
-        "tiers": [
-          "tier-2-desktop",
-          "tier-3-mobile",
-          "tier-4-saas"
-        ]
+        "reason": "Server-side fallback while the scoped release principal is unissued. A failed token exchange cannot use this fallback.",
+        "tiers": ["tier-1-local", "tier-4-saas"]
+      },
+      {
+        "logical_id": "vrooli/landing-page-business-suite",
+        "field": "metrics-reader-token",
+        "kind": "authority",
+        "consumer": "Deployment Manager shop sales reader",
+        "source_ref": "api/handlers/business/handler.go",
+        "required": false,
+        "reason": "Server-side read of aggregate checkout and sales results. Missing access leaves Money unavailable.",
+        "tiers": ["tier-1-local", "tier-4-saas"]
       }
     ]
   },

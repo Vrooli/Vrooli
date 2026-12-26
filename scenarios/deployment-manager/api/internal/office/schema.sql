@@ -1,0 +1,12 @@
+CREATE TABLE IF NOT EXISTS shop_office (
+    id INTEGER PRIMARY KEY CHECK(id=1),
+    revision INTEGER NOT NULL,
+    body TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS office_diary (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+    at TEXT NOT NULL,
+    actor TEXT NOT NULL,
+    event TEXT NOT NULL
+);

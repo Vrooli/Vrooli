@@ -36,7 +36,7 @@ func TestDefaultReportPathUsesInjectedEnvironmentAndHomeDirectory(t *testing.T) 
 	if got := defaultReportPath(func(string) string { return "" }, func() (string, error) { return "/home/tester", nil }); got != filepath.Join("/home/tester", ".vrooli", "data", "vrooli", "deployment-manager", "deployment", "deployment-report.json") {
 		t.Fatalf("home report path = %q", got)
 	}
-	if got := defaultReportPath(func(string) string { return "" }, func() (string, error) { return "", os.ErrNotExist }); got != filepath.Join(".vrooli", "data", "vrooli", "deployment-manager", "deployment", "deployment-report.json") {
-		t.Fatalf("fallback report path = %q", got)
+	if got := defaultReportPath(func(string) string { return "" }, func() (string, error) { return "", os.ErrNotExist }); got != "" {
+		t.Fatalf("unresolved home must not produce a relative report path = %q", got)
 	}
 }
