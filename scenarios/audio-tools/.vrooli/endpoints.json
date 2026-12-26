@@ -578,6 +578,14 @@
       "category": "stt"
     },
     {
+      "id": "stt.get_route_evidence",
+      "path": "/vrooli.audio_tools.v1.stt.STTService/GetRouteEvidence",
+      "method": "POST",
+      "summary": "Preview automatic dictation eligibility",
+      "description": "",
+      "category": "stt"
+    },
+    {
       "id": "stt.get_stream_config",
       "path": "/vrooli.audio_tools.v1.stt.STTAdminService/GetStreamConfig",
       "method": "POST",

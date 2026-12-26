@@ -299,3 +299,40 @@ func framePeak(pcm []byte) float64 {
 	}
 	return peak
 }
+
+func TestOverlapPauseCrossingMaxWindowPreservesTail(t *testing.T) {
+	audio := testaudio.SineSamples(440, 9600)
+	audio = append(audio, testaudio.SilenceSamples(500)...)
+	provider := &recorderProvider{replies: []string{"First sentence.", "Last word."}}
+	strat := &strategy.OverlapAgree{Provider: provider, Trigger: strategy.TriggerVAD, WindowMs: 2000, CommitRuns: 2, MaxWindowMs: 10000, SilenceMs: 500}
+	events := runStrategy(t, t.Context(), strat, sttchain.StreamStart{}, chunksFrom(audio))
+	_, _, final := segmentsAndFinal(t, events)
+	require.Equal(t, "First sentence. Last word.", final)
+	require.Len(t, provider.requests, 2)
+	require.Len(t, provider.requests[1].Audio, 9600)
+}
+
+func TestVADPausePreservesFullyRepeatedSpeech(t *testing.T) {
+	provider := &recorderProvider{replies: []string{"Go.", "Go.", "Never replace eight dollars.", "Replace eight dollars."}}
+	strat := &strategy.VADSegmenter{Provider: provider, SilenceMs: 1200, PreRollMs: 800, TrailingPadMs: 200, InitialPromptWords: 20}
+	var audio []byte
+	for i := 0; i < 4; i++ {
+		audio = append(audio, testaudio.SineSamples(440, 600)...)
+		audio = append(audio, testaudio.SilenceSamples(1600)...)
+	}
+	events := runStrategy(t, t.Context(), strat, sttchain.StreamStart{}, chunksFrom(audio))
+	_, _, final := segmentsAndFinal(t, events)
+	require.Equal(t, "Go. Go. Never replace eight dollars. Replace eight dollars.", final)
+}
+
+func TestVADOnlyForcedCutsOfferHistoryRetry(t *testing.T) {
+	prov := &recorderProvider{replies: []string{"first", "second", "last"}}
+	strat := &strategy.VADSegmenter{Provider: prov, MaxSegmentMs: 2400, InitialPromptWords: 5}
+	runStrategy(t, t.Context(), strat, sttchain.StreamStart{InitialPrompt: "Vrooli"}, chunksFrom(testaudio.SineSamples(440, 5500)))
+	require.Len(t, prov.requests, 3)
+	require.Nil(t, prov.requests[0].PromptWithoutHistory)
+	require.Equal(t, "Vrooli first", prov.requests[1].InitialPrompt)
+	require.NotNil(t, prov.requests[1].PromptWithoutHistory)
+	require.Equal(t, "Vrooli", *prov.requests[1].PromptWithoutHistory)
+	require.Nil(t, prov.requests[2].PromptWithoutHistory)
+}

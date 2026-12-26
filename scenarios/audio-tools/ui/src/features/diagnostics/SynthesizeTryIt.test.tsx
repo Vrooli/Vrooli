@@ -52,8 +52,8 @@ afterEach(() => {
 });
 
 describe("SynthesizeTryIt", () => {
-  it("disables the synthesize action until text is entered", () => {
-    renderWithProviders(<SynthesizeTryIt onTrace={() => {}} />);
+  it("disables the synthesize action until text is entered", async () => {
+    await act(async () => { renderWithProviders(<SynthesizeTryIt onTrace={() => {}} />); });
     const btn = screen.getByRole("button", { name: new RegExp(strings.diagnostics.synthesizeAction, "i") });
     expect(btn).toBeDisabled();
     expect(screen.queryByLabelText(strings.diagnostics.synthesizeDestination)).not.toBeInTheDocument();

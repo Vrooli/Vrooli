@@ -3,6 +3,7 @@ package pipeline
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 )
@@ -40,9 +41,31 @@ func DefaultSpeakerConfig() SpeakerConfig {
 	}
 }
 
+// ValidateSpeakerThreshold checks the shared file and live policy range.
+func ValidateSpeakerThreshold(value float64) error {
+	if !(value >= 0 && value <= 1) {
+		return fmt.Errorf("threshold must be between 0 and 1, got %g", value)
+	}
+	return nil
+}
+
+// ValidateSpeakerSessionTuning uses zero as the protocol's default sentinel.
+func ValidateSpeakerSessionTuning(seconds, alpha float64) error {
+	if !(seconds >= 0 && seconds <= math.MaxFloat64) {
+		return fmt.Errorf("min_decision_seconds must be finite and nonnegative")
+	}
+	if !(alpha >= 0 && alpha <= 1) {
+		return fmt.Errorf("score_smoothing must be between 0 and 1")
+	}
+	return nil
+}
+
 func (c SpeakerConfig) Validate() error {
-	if c.Threshold < 0 || c.Threshold > 1 {
-		return fmt.Errorf("threshold must be between 0 and 1, got %.3f", c.Threshold)
+	if err := ValidateSpeakerSessionTuning(c.MinDecisionSeconds, c.ScoreSmoothing); err != nil {
+		return err
+	}
+	if err := ValidateSpeakerThreshold(c.Threshold); err != nil {
+		return err
 	}
 	switch c.Mode {
 	case "", "off", "filter", "advisory":

@@ -3,6 +3,7 @@ package pipeline
 import (
 	"context"
 	"encoding/binary"
+	"github.com/vrooli/vrooli/packages/capacity/activityedge"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -185,11 +186,12 @@ func TestTranscribeBytesNormalizesWhisperSegmentFormatting(t *testing.T) {
 }
 
 func TestTranscribeBytesUsesDeterministicWhisperDecode(t *testing.T) {
-	var temperature, temperatureIncrement string
+	var temperature, temperatureIncrement, splitOnWord string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_ = r.ParseMultipartForm(32 << 20)
 		temperature = r.FormValue("temperature")
 		temperatureIncrement = r.FormValue("temperature_inc")
+		splitOnWord = r.PostFormValue("split_on_word")
 		_, _ = w.Write([]byte(`{"text":"hello"}`))
 	}))
 	defer srv.Close()
@@ -200,6 +202,7 @@ func TestTranscribeBytesUsesDeterministicWhisperDecode(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "0", temperature)
 	require.Equal(t, "0", temperatureIncrement)
+	require.Equal(t, "true", splitOnWord)
 }
 
 // TestTranscribeBytesParsesWordTimestamps asserts that when the backend
@@ -284,4 +287,51 @@ func TestTranscribeBytesForwardsInitialPromptAsNativePromptToo(t *testing.T) {
 	require.Equal(t, "Technical glossary: Vrooli, Qdrant", gotInitial)
 	require.Equal(t, "Technical glossary: Vrooli, Qdrant", gotPrompt,
 		"native whisper.cpp /inference consumes query-promoted multipart field prompt, not initial_prompt")
+}
+
+func TestManagedPromptStaysInBody(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Has("prompt") || r.URL.Query().Has("initial_prompt") || r.PostFormValue("initial_prompt") != "Vrooli" {
+			t.Error("expected body-only dictionary")
+		}
+		_, _ = w.Write([]byte(`{"text":"ok"}`))
+	}))
+	defer srv.Close()
+	engine := audioformat.New(audioformat.WithFfmpegProbe(func() bool { return false }))
+	_, err := transcribeBytes(context.Background(), srv.URL+"/asr?output=json", srv.Client(), activityedge.NewWhisperInferenceClient(t.TempDir()), engine, []byte{1, 0, 2, 0}, "pcm_s16le", "en", "Vrooli", false)
+	require.NoError(t, err)
+}
+
+func TestConfidenceRequiresCompleteSegmentSignals(t *testing.T) {
+	for _, tc := range []struct {
+		name, last string
+		complete   bool
+	}{
+		{"explicit zero", `"avg_logprob":0,"no_speech_prob":0`, true},
+		{"missing logprob", `"no_speech_prob":0.2`, false},
+		{"missing probability", `"avg_logprob":-1`, false},
+		{"null probability", `"avg_logprob":-1,"no_speech_prob":null`, false},
+		{"invalid probability", `"avg_logprob":-1,"no_speech_prob":1.01`, false},
+		{"invalid logprob", `"avg_logprob":1,"no_speech_prob":0.3`, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				_, _ = io.WriteString(w, `{"text":"go","segments":[{"no_speech_prob":0.8,"avg_logprob":-2},{`+tc.last+`,"words":[{"word":"go","start":0,"end":0.25}]}]}`)
+			}))
+			defer srv.Close()
+			engine := audioformat.New(audioformat.WithFfmpegProbe(func() bool { return false }))
+			tr, err := TranscribeBytes(context.Background(), srv.URL+"/asr?output=json", srv.Client(), engine, []byte{1, 0, 2, 0}, "pcm_s16le", "en", "", false)
+			require.NoError(t, err)
+			require.Equal(t, "go", tr.Text)
+			require.Len(t, tr.Words, 1)
+			require.Equal(t, tc.complete, tr.HasConfidence)
+			if tc.complete {
+				require.Equal(t, 0.4, tr.NoSpeechProb)
+				require.Equal(t, -1.0, tr.AvgLogProb)
+			} else {
+				require.Zero(t, tr.NoSpeechProb)
+				require.Zero(t, tr.AvgLogProb)
+			}
+		})
+	}
 }

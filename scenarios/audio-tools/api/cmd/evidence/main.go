@@ -29,8 +29,14 @@ func main() {
 		out, err = verifyRule(args)
 	case "init":
 		out, err = initStore(args)
+	case "ingest-rejection":
+		out, err = ingestRejection(args)
 	case "ingest":
 		out, err = ingest(args)
+	case "replay-dictation":
+		out, err = replayDictation(args)
+	case "compare-dictation":
+		out, err = compareDictation(args)
 	case "evaluate":
 		out, err = evaluate(args)
 	case "ingest-fallbacks":
@@ -73,8 +79,11 @@ func usage() {
 	fmt.Fprintln(os.Stderr, `usage: evidence <command> [flags]
   verify-rule [--file rule.json]
   init --db path
+  ingest-rejection --db destination --lock evidence-lock.json --result result.json
   ingest --db path --record producer.json
   evaluate --record producer.json
+  replay-dictation --plan replay.json --inputs wav-dir --out new-dir [--port 8090]
+  compare-dictation --plan cohort.json --records producers.jsonl [--paired-cases]
   ingest-fallbacks --db path --usage-db path
   pick --db path --job J --winner-take ID --loser-take ID --operator NAME [--note text]
   remove-route-readings --db path --job J --route R
@@ -175,6 +184,20 @@ func ingest(args []string) (any, error) {
 	return ops.IngestProducerRecord(context.Background(), store, sensors, rec)
 }
 
+func compareDictation(args []string) (any, error) {
+	fs := newFlagSet("compare-dictation")
+	paired := fs.Bool("paired-cases", false, "include per-case error and timing differences from baseline")
+	plan := fs.String("plan", "", "frozen dictation cohort JSON")
+	records := fs.String("records", "", "completed producer records JSONL")
+	if err := fs.Parse(args); err != nil {
+		return nil, err
+	}
+	if *plan == "" || *records == "" || fs.NArg() != 0 {
+		return nil, fmt.Errorf("--plan and --records are required")
+	}
+	return (ops.ComparisonOptions{PairedCases: *paired}).CompareDictation(*plan, *records)
+}
+
 func evaluate(args []string) (any, error) {
 	fs := newFlagSet("evaluate")
 	recordPath := fs.String("record", "", "producer record JSON path")
@@ -188,26 +211,11 @@ func evaluate(args []string) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	audio, err := os.ReadFile(rec.AudioPath)
-	if err != nil {
-		return nil, fmt.Errorf("read take audio: %w", err)
-	}
-	var target []byte
-	if rec.TargetAudioPath != "" {
-		target, err = os.ReadFile(rec.TargetAudioPath)
-		if err != nil {
-			return nil, fmt.Errorf("read clone target audio: %w", err)
-		}
-	}
 	sensors, err := evidence.LoadSensors()
 	if err != nil {
 		return nil, err
 	}
-	result, err := evidence.EvaluateTake(sensors, evidence.EvaluateInput{
-		Job: rec.Job, AudioWAV: audio, TargetWAV: target,
-		ReferenceText: rec.ReferenceText, HypothesisText: rec.HypothesisText,
-		LatencyMs: rec.LatencyMs, Conversation: rec.Conversation,
-	})
+	result, err := ops.EvaluateProducerRecord(sensors, rec)
 	if err != nil {
 		return nil, err
 	}
@@ -469,4 +477,33 @@ func recordProfile(args []string) (any, error) {
 		return nil, err
 	}
 	return map[string]any{"ok": true, "profile": p}, nil
+}
+
+func ingestRejection(args []string) (any, error) {
+	fs := newFlagSet("ingest-rejection")
+	db := fs.String("db", "", "destination evidence store")
+	lock := fs.String("lock", "", "trusted evidence lock")
+	result := fs.String("result", "", "fixed-reference control result")
+	if err := fs.Parse(args); err != nil {
+		return nil, err
+	}
+	if *db == "" || *lock == "" || *result == "" {
+		return nil, fmt.Errorf("--db, --lock and --result are required")
+	}
+	return ops.ImportRejection(context.Background(), *db, *lock, *result)
+}
+
+func replayDictation(args []string) (any, error) {
+	fs := newFlagSet("replay-dictation")
+	plan := fs.String("plan", "", "stream replay specification")
+	inputs := fs.String("inputs", "", "canonical WAV directory")
+	out := fs.String("out", "", "new evidence directory")
+	port := fs.Int("port", 8090, "local Whisper port")
+	if err := fs.Parse(args); err != nil {
+		return nil, err
+	}
+	if *plan == "" || *inputs == "" || *out == "" || fs.NArg() != 0 {
+		return nil, fmt.Errorf("--plan, --inputs and --out are required")
+	}
+	return ops.ReplayDictation(context.Background(), *plan, *inputs, *out, *port)
 }

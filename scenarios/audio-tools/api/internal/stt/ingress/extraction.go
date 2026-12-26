@@ -29,6 +29,16 @@ type TargetExtractor interface {
 	Extract(ctx context.Context, pcm []byte) ([]byte, error)
 }
 
+// ExtractPCM preserves sample alignment when separation fails. Callers must
+// retain the fallback flag even if the original mixture passes verification.
+func ExtractPCM(ctx context.Context, extractor TargetExtractor, pcm []byte) ([]byte, bool) {
+	cleaned, err := extractor.Extract(ctx, pcm)
+	if err != nil || len(cleaned) != len(pcm) {
+		return pcm, true
+	}
+	return cleaned, false
+}
+
 // ExtractionEnhancer is the pre-recognition ingress stage that isolates the
 // enrolled speaker BEFORE the VAD and recognizer run, so co-occurring voices
 // (a second person, background speech) never reach transcription. Unlike the
@@ -69,12 +79,9 @@ func (e ExtractionEnhancer) Process(ctx context.Context, in <-chan sttchain.Audi
 	nctx, ncancel := context.WithCancel(ctx)
 
 	emit := func(pcm []byte) bool {
-		cleaned, err := e.Extractor.Extract(nctx, pcm)
-		if err != nil || len(cleaned) == 0 {
-			cleaned = pcm // degrade to passthrough on failure
-		}
+		cleaned, failed := ExtractPCM(nctx, e.Extractor, pcm)
 		select {
-		case out <- sttchain.AudioChunk{Audio: cleaned}:
+		case out <- sttchain.AudioChunk{Audio: cleaned, ExtractionFailed: failed}:
 			return true
 		case <-nctx.Done():
 			return false

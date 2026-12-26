@@ -7,7 +7,7 @@
  *  - MediaRecorder (stubbed on global — absent from jsdom)
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeMediaStream } from "../../test-support/browser";
 
 // ─── Module mocks (hoisted) ───────────────────────────────────────────────────
@@ -15,11 +15,9 @@ const transcribeMock = vi.fn();
 
 vi.mock("../../api/voice", () => ({
   transcribeAudioWithRetry: (...args: unknown[]) => transcribeMock(...args),
-  WHISPER_FAILED_SENTINEL: "__WHISPER_FAILED__",
 }));
 
 import { WhisperProvider } from "./WhisperProvider";
-import { WHISPER_FAILED_SENTINEL } from "./types";
 
 // ─── Fake MediaRecorder ───────────────────────────────────────────────────────
 
@@ -54,20 +52,6 @@ class FakeMediaRecorder {
   }
 }
 
-// ─── Fake MediaStream / Track ─────────────────────────────────────────────────
-
-// ─── helpers ──────────────────────────────────────────────────────────────────
-
-/** Suppress console.warn emitted when transcription fails (test-setup kills stray warns). */
-let warnSpy: MockInstance<(...args: unknown[]) => void> | undefined;
-
-function suppressWarn(): void {
-  warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
-}
-function restoreWarn(): void {
-  warnSpy?.mockRestore();
-}
-
 // ─── suite ────────────────────────────────────────────────────────────────────
 
 describe("WhisperProvider", () => {
@@ -76,6 +60,7 @@ describe("WhisperProvider", () => {
   beforeEach(() => {
     FakeMediaRecorder.lastInstance = null;
     vi.clearAllMocks();
+    FakeMediaRecorder.isTypeSupported.mockReturnValue(true);
     vi.stubGlobal("MediaRecorder", FakeMediaRecorder);
     getUserMediaMock = vi.fn().mockResolvedValue(makeMediaStream());
     vi.stubGlobal("navigator", {
@@ -84,7 +69,6 @@ describe("WhisperProvider", () => {
   });
 
   afterEach(() => {
-    restoreWarn();
     vi.unstubAllGlobals();
   });
 
@@ -143,12 +127,12 @@ describe("WhisperProvider", () => {
   });
 
   it("start() calls onError and returns when getUserMedia fails", async () => {
-    getUserMediaMock.mockRejectedValueOnce(new Error("denied"));
+    getUserMediaMock.mockRejectedValueOnce(new DOMException("denied", "NotAllowedError"));
     const p = new WhisperProvider();
     const onError = vi.fn();
     p.onError = onError;
     await p.start();
-    expect(onError).toHaveBeenCalledWith("Microphone access denied");
+    expect(onError).toHaveBeenCalledWith(expect.objectContaining({ code: "microphone_permission_denied" }));
     expect(FakeMediaRecorder.lastInstance).toBeNull(); // recorder never created
   });
 
@@ -240,8 +224,7 @@ describe("WhisperProvider", () => {
 
   // ── onstop — transcription failure ───────────────────────────────────────────
 
-  it("onstop fires onError with WHISPER_FAILED_SENTINEL when transcribe throws", async () => {
-    suppressWarn();
+  it("onstop fires onError with a structured transcription failure when transcribe throws", async () => {
     const p = new WhisperProvider();
     const onError = vi.fn();
     p.onError = onError;
@@ -250,9 +233,14 @@ describe("WhisperProvider", () => {
     await p.start(makeMediaStream());
     const mr = FakeMediaRecorder.lastInstance!;
     mr.pushChunk(new Blob(["data"]));
-    await mr.fireStop();
-
-    expect(onError).toHaveBeenCalledWith(WHISPER_FAILED_SENTINEL);
+    const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      await mr.fireStop();
+      expect(warning).toHaveBeenCalledWith(expect.stringContaining("transcription failed"), expect.any(Number));
+      expect(onError).toHaveBeenCalledWith(expect.objectContaining({ code: "transcription_failed" }));
+    } finally {
+      warning.mockRestore();
+    }
   });
 
   it("onstop uses language property when transcribing", async () => {
@@ -293,23 +281,6 @@ describe("WhisperProvider", () => {
     expect(FakeMediaRecorder.lastInstance!.stop).toHaveBeenCalled();
   });
 
-  it("stop() stops stream tracks when recorder is not recording", async () => {
-    const stopTrack = vi.fn();
-    const stream = makeMediaStream("live", stopTrack);
-    const p = new WhisperProvider();
-    vi.stubGlobal("navigator", { mediaDevices: { getUserMedia: vi.fn().mockResolvedValue(stream) } });
-    vi.stubGlobal("MediaRecorder", class extends FakeMediaRecorder {
-      constructor() {
-        super(undefined);
-        throw new Error("recorder initialization failed");
-      }
-    });
-    await expect(p.start()).rejects.toThrow("recorder initialization failed");
-    p.stop(); // recorder is null, but the acquired stream still needs cleanup
-    expect(stopTrack).toHaveBeenCalledOnce();
-    expect(p.getStream()).toBeNull();
-  });
-
   it("stop() is safe when nothing has been started", () => {
     const p = new WhisperProvider();
     expect(() => p.stop()).not.toThrow();
@@ -326,7 +297,7 @@ describe("WhisperProvider", () => {
     expect(p.getLastTurnAudio()).toBeNull();
   });
 
-  it("dispose() stops stream tracks when recorder initialization fails", async () => {
+  it.each(["stop", "dispose"] as const)("releases tracks on setup failure before %s", async action => {
     const p = new WhisperProvider();
     const stopTrack = vi.fn();
     const stream = makeMediaStream("live", stopTrack);
@@ -337,8 +308,11 @@ describe("WhisperProvider", () => {
         throw new Error("recorder initialization failed");
       }
     });
-    await expect(p.start()).rejects.toThrow("recorder initialization failed");
-    p.dispose();
+    p.onError = vi.fn();
+    await p.start();
+    expect(p.onError).toHaveBeenCalledWith(expect.objectContaining({ code: "capture_start_failed" }));
+    expect(stopTrack).toHaveBeenCalledOnce();
+    p[action]();
     expect(p.getStream()).toBeNull();
     expect(p.getLastTurnAudio()).toBeNull();
     expect(stopTrack).toHaveBeenCalledOnce();
@@ -359,10 +333,20 @@ describe("WhisperProvider", () => {
     expect(FakeMediaRecorder.lastInstance).not.toBeNull();
   });
 
-  it("falls back to audio/webm when opus is unsupported", async () => {
-    FakeMediaRecorder.isTypeSupported.mockReturnValue(false);
+  it("uses plain WebM when only the Opus type is unsupported", async () => {
+    FakeMediaRecorder.isTypeSupported.mockImplementation((type: string) => type === "audio/webm");
     const p = new WhisperProvider();
     await p.start(makeMediaStream());
-    expect(FakeMediaRecorder.lastInstance).not.toBeNull();
+    expect(FakeMediaRecorder.lastInstance?.start).toHaveBeenCalledOnce();
+    p.dispose();
+  });
+
+  it("reports capture failure without WebM or an audio context", async () => {
+    FakeMediaRecorder.isTypeSupported.mockReturnValue(false);
+    const p = new WhisperProvider();
+    p.onError = vi.fn();
+    await p.start(makeMediaStream());
+    expect(p.onError).toHaveBeenCalledWith(expect.objectContaining({ code: "capture_start_failed" }));
+    expect(FakeMediaRecorder.lastInstance).toBeNull();
   });
 });

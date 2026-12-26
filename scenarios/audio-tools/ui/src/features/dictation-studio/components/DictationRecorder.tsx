@@ -33,6 +33,8 @@ import {
 } from "@vrooli/audio-capture-browser";
 import { registerVoiceTransport } from "../../../audio-integration/registerVoiceTransport";
 import { voiceCoreServices } from "../../../audio-integration/voiceCoreServices";
+import { useDictationDictionary } from "../useDictationDictionary";
+import { DictationDictionary } from "./DictationDictionary";
 import { InterruptedRecordingRecovery } from "./InterruptedRecordingRecovery";
 
 registerVoiceTransport();
@@ -96,9 +98,12 @@ export interface CapturedClip {
 }
 
 interface Props {
+  onTurnStart?: (wake: boolean) => void;
+  renderControl?: (controls: { recording: boolean; disabled: boolean; toggle: () => void }) => React.ReactNode;
   onCaptured: (clip: CapturedClip) => void;
   /** Receives streamed text even when the bounded replay copy is unavailable. */
   onTranscript?: (text: string) => void;
+  onReview?: (text: string) => void;
 }
 
 type RecorderState = "idle" | "preparing" | "recording" | "transcribing" | "captured" | "failed" | "cancelled";
@@ -107,7 +112,15 @@ type RecorderState = "idle" | "preparing" | "recording" | "transcribing" | "capt
 // path the diagnostics LiveTry uses — to record one turn, surface the batch
 // transcript, and hand the retained PCM (via getLastTurnAudio) up for
 // corpus storage. It never touches MediaRecorder directly.
-export function DictationRecorder({ onCaptured, onTranscript }: Props) {
+export function DictationRecorder(props: Props) {
+  const dictionary = useDictationDictionary();
+  return <DictionaryRecorder {...props} dictionary={dictionary} />;
+}
+
+export function DictionaryRecorder({ dictionary, onCaptured, onTranscript, onReview, onTurnStart, renderControl }:
+  Props & { dictionary: ReturnType<typeof useDictationDictionary> }) {
+  const callbacks = useRef({ onCaptured, onTranscript, onReview, onTurnStart });
+  useLayoutEffect(() => { callbacks.current = { onCaptured, onTranscript, onReview, onTurnStart }; }, [onCaptured, onTranscript, onReview, onTurnStart]);
   const { t } = useTranslation();
   const virtualCapture = virtualCaptureConfig();
   const virtualCaptureEnabled = virtualCapture !== null;
@@ -127,6 +140,14 @@ export function DictationRecorder({ onCaptured, onTranscript }: Props) {
   const [finalText, setFinalText] = useState("");
   const [error, setError] = useState("");
   const [streamStatus, setStreamStatus] = useState("");
+  const [speakerRejected, setSpeakerRejected] = useState(false);
+  // Segment and terminal events can arrive before React renders the warning.
+  const unverifiedTurn = useRef(false);
+  const [unverified, showUnverified] = useState(false);
+  const setUnverified = (value: boolean) => {
+    unverifiedTurn.current = value;
+    showUnverified(value);
+  };
   const [captureMissing, setCaptureMissing] = useState(false);
   const [capturedSeconds, setCapturedSeconds] = useState<number | null>(null);
   const [noAudioDetected, setNoAudioDetected] = useState(false);
@@ -318,7 +339,7 @@ export function DictationRecorder({ onCaptured, onTranscript }: Props) {
       setCapturedSeconds(Math.round(durationMs / 100) / 10);
       setCaptureMissing(false);
       setState("captured");
-      onCaptured({ audio: pcm, durationMs, sampleRateHz, transcript: text });
+      callbacks.current.onCaptured({ audio: pcm, durationMs, sampleRateHz, transcript: text });
     } catch {
       if (providerRef.current !== provider) return;
       setCaptureMissing(true);
@@ -326,11 +347,23 @@ export function DictationRecorder({ onCaptured, onTranscript }: Props) {
     }
   };
 
+  const providerVocabulary = useRef<string | undefined>(undefined);
+
   function ensureProvider(): PcmVoiceStreamProvider {
+    const vocabulary = dictionary.prompt();
+    // A retry keeps the failed turn's provider. Only a new turn changes vocabulary.
+    if (providerRef.current && providerVocabulary.current !== vocabulary) {
+      const previous = providerRef.current;
+      providerRef.current = null;
+      readyCapture.current = null;
+      previous.dispose();
+    }
     if (providerRef.current === null) {
+      providerVocabulary.current = vocabulary;
       const virtual = virtualCapture;
       const sources = new WeakMap<MediaStream, ExtractedPcm>();
       const p = new PcmVoiceStreamProvider(virtual ? {
+        dictation: true, vocabulary,
         fastFirstWireBatch: true,
         getUserMedia: async () => {
           const response = await fetch(virtual.url, { credentials: "same-origin" });
@@ -350,8 +383,8 @@ export function DictationRecorder({ onCaptured, onTranscript }: Props) {
         // overhead from 100 ms to 1 s wire batches. Real microphone and Device Control
         // fake-media runs use the audio-tools host's responsive 50 ms cadence.
         wireBatchSamples: 16_000,
-      } : { wireBatchSamples: 800 });
-      p.onResult = (text) => {
+      } : { dictation: true, vocabulary, wireBatchSamples: 800 });
+      const complete = (text: string, review?: string) => {
         if (providerRef.current !== p) return;
         readyCapture.current = null;
         finishWakeTurn();
@@ -360,17 +393,29 @@ export function DictationRecorder({ onCaptured, onTranscript }: Props) {
         // the terminal envelope. The envelope's final text is intentionally
         // empty in that case; preserve the committed composer text instead of
         // replacing it with an empty string.
-        const transcript = text.trim() || transcriptBuffer.current.snapshot().committedText;
-        setFinalText(transcript);
+        const transcript = review ? "" : text.trim() || transcriptBuffer.current.snapshot().committedText;
+        const { onReview, onTranscript } = callbacks.current;
+        // A final rewrite can span multiple segments. Keep their order intact
+        // and require confirmation before replacing a selection in Notes.
+        const committed = onReview && unverifiedTurn.current ? "" : transcript;
+        const suggestion = transcript || review;
+        setFinalText(committed);
         stopLevelMonitor();
-        onTranscript?.(transcript);
-        void captureTurn(transcript);
+        if (!committed && suggestion && onReview) onReview(suggestion);
+        else onTranscript?.(committed);
+        void captureTurn(committed);
+      };
+      p.onResult = (text) => complete(text);
+      if (callbacks.current.onReview) p.onReview = (text, policy?: "degraded") => {
+        if (providerRef.current !== p) return;
+        if (policy === "degraded") setUnverified(true);
+        complete("", text);
       };
       p.onError = (msg) => {
         if (providerRef.current !== p) return;
         readyCapture.current = null;
         finishWakeTurn();
-        setError(msg);
+        setError(msg.message);
         setState("failed");
         stopLevelMonitor();
       };
@@ -378,10 +423,14 @@ export function DictationRecorder({ onCaptured, onTranscript }: Props) {
         if (providerRef.current !== p) return;
         setPartial(transcriptBuffer.current.partial(text, segmentLocal).interimText);
       };
-      p.onSegmentFinal = (text, segmentIndex) => {
+      p.onSegmentRejected = () => {
+        if (providerRef.current === p) setSpeakerRejected(true);
+      };
+      p.onSegmentFinal = (text, segmentIndex, speakerPolicy) => {
         if (providerRef.current !== p) return;
         const transcript = transcriptBuffer.current.segmentFinal(text, segmentIndex);
         if (!transcript.accepted) return;
+        if (speakerPolicy === "degraded") setUnverified(true);
         setFinalText(transcript.committedText);
         setPartial(transcript.interimText);
       };
@@ -488,12 +537,22 @@ export function DictationRecorder({ onCaptured, onTranscript }: Props) {
     if (micPermission === "granted" && !virtualCaptureEnabled) ensureProviderRef.current().preConnect("en");
   }, [micPermission, virtualCaptureEnabled]);
 
+  const retry = () => {
+    if (state === "failed" && providerRef.current?.retryRetained()) {
+      setError("");
+      setState("transcribing");
+      return;
+    }
+    void start();
+  };
+
   const start = async (handoff?: WakeWordCaptureHandoff) => {
     if (pendingCapture.current || departureAttempt.current || state === "recording" || state === "transcribing") {
       handoff?.cancel();
       return;
     }
     if (!handoff) disarmWake("owner-replaced");
+    callbacks.current.onTurnStart?.(!!handoff);
     wakeTurn.current = !!handoff;
     setDepartureStatus(null);
     setWakeInterruption(null);
@@ -507,6 +566,8 @@ export function DictationRecorder({ onCaptured, onTranscript }: Props) {
     visibleTranscriptRef.current = "";
     setCaptureMissing(false);
     setCapturedSeconds(null);
+    setUnverified(false);
+    setSpeakerRejected(false);
     setNoAudioDetected(false);
     setDiagnostic(null);
     setState("preparing");
@@ -690,7 +751,11 @@ export function DictationRecorder({ onCaptured, onTranscript }: Props) {
     <div className="flex flex-col gap-3">
       <p className="text-xs text-app-muted-foreground">{t(strings.dictationStudio.recordHint)}</p>
       <div className="flex items-center gap-3">
-        <VoiceInputButton
+        {renderControl ? renderControl({
+          recording: state === "recording",
+          disabled: state === "preparing" || state === "transcribing" || savingDeparture,
+          toggle: state === "recording" ? stopRecording : () => void start(),
+        }) : <VoiceInputButton
           data-testid={selectors.dictationStudio.recordStart}
           state={state === "recording" ? "recording" : state === "preparing" ? "preparing" : state === "transcribing" ? "transcribing" : state === "failed" ? "error" : "idle"}
           level={audioLevel}
@@ -698,7 +763,7 @@ export function DictationRecorder({ onCaptured, onTranscript }: Props) {
           disabled={state === "preparing" || state === "transcribing" || savingDeparture}
           onStart={() => void start()}
           onStop={stopRecording}
-        />
+        />}
         {!virtualCaptureEnabled ? (
           <Button
             type="button"
@@ -722,7 +787,7 @@ export function DictationRecorder({ onCaptured, onTranscript }: Props) {
           </Button>
         ) : null}
         {state === "failed" || state === "cancelled" ? (
-          <Button type="button" variant="secondary" onClick={() => void start()} disabled={savingDeparture}>
+          <Button type="button" variant="secondary" onClick={retry} disabled={savingDeparture}>
             <RotateCcw className="h-4 w-4" aria-hidden="true" />
             {t(strings.dictationStudio.retryRecording)}
           </Button>
@@ -733,6 +798,11 @@ export function DictationRecorder({ onCaptured, onTranscript }: Props) {
       {departureMessage ? (
         <p role={departureStatus === "failed" ? "alert" : "status"} className="text-sm text-app-muted-foreground">{departureMessage}</p>
       ) : null}
+      <DictationDictionary
+        dictionary={dictionary}
+        download={download}
+        disabled={savingDeparture || wakeStatus !== "off" || state === "preparing" || state === "recording" || state === "transcribing"}
+      />
       <InterruptedRecordingRecovery current={interruptedAudio} onDownload={download} />
 
       <div className="flex flex-col gap-1" data-testid={selectors.dictationStudio.recordState} data-recorder-state={state}>
@@ -754,6 +824,12 @@ export function DictationRecorder({ onCaptured, onTranscript }: Props) {
       ) : null}
       {visibleError ? <p role="alert" className="text-sm text-app-danger" data-testid={selectors.dictationStudio.recordError}>{visibleError}</p> : null}
       {streamStatus && !error ? <p className="text-sm text-app-muted-foreground" aria-live="polite" data-testid={selectors.dictationStudio.streamStatus}>{streamStatus}</p> : null}
+      {speakerRejected && state !== "cancelled" ? (
+        <p role="status" className="text-sm text-app-warning">{t(strings.dictationStudio.speakerRejected)}</p>
+      ) : null}
+      {unverified && state !== "cancelled" ? (
+        <p role="status" className="text-sm text-app-warning">{t(strings.dictationStudio.unverifiedSpeech)}</p>
+      ) : null}
       {captureMissing ? (
         <p className="text-sm text-app-warning">{t(strings.dictationStudio.captureMissing)}</p>
       ) : null}
@@ -812,7 +888,7 @@ export function DictationRecorder({ onCaptured, onTranscript }: Props) {
           <p className="whitespace-pre-wrap" data-testid={selectors.dictationStudio.interimTranscript}>{partial}</p>
         </div>
       ) : null}
-      {finalText ? (
+      {finalText && (!renderControl || state === "recording" || state === "transcribing") ? (
         <div className="rounded-control border border-app-border bg-app-surface-muted p-3 text-sm">
           <p className="mb-1 text-xs uppercase tracking-wide text-app-muted-foreground">
             {t(strings.dictationStudio.finalLabel)}

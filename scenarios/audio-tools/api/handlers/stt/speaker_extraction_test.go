@@ -73,7 +73,7 @@ func TestSpeakerExtractionDefaultWindowMeetsResourceMinimum(t *testing.T) {
 	proof := sttpipeline.SpeakerVerifyResult{ProfileID: "p1", Sufficient: true, Matched: true, Score: .88}
 	cleaned := make([]byte, ingress.DefaultExtractionWindowBytes)
 	client, uploads := fakeExtractResource(t, cleaned, true, proof, 1.0)
-	ext := sttspeaker.NewExtraction(sttpipeline.SpeakerConfig{
+	ext := sttspeaker.NewExtraction(t.Context(), sttpipeline.SpeakerConfig{
 		Enabled: true, ExtractionEnabled: true, ProfileIDs: []string{"p1"}, Threshold: .35, Mode: "filter",
 	}, client)
 
@@ -92,34 +92,38 @@ func TestSpeakerExtractionDefaultWindowMeetsResourceMinimum(t *testing.T) {
 // TestCurrentSpeakerExtraction_NilUnlessEnabled proves the ingress extractor is
 // omitted unless extraction is explicitly enabled with a bound profile.
 func TestCurrentSpeakerExtraction_NilUnlessEnabled(t *testing.T) {
+	extractor := func(client *sttpipeline.SpeakerClient) ingress.TargetExtractor {
+		_, ext := currentSpeakerStages(t.Context(), Deps{SpeakerResource: client})
+		return ext
+	}
 	resetSpeakerCfg()
 	t.Cleanup(resetSpeakerCfg)
 
 	client, _ := fakeExtractResource(t, []byte("x"), true, sttpipeline.SpeakerVerifyResult{})
 
 	// Default config (disabled) -> nil.
-	require.Nil(t, currentSpeakerExtraction(Deps{SpeakerResource: client}))
+	require.Nil(t, extractor(client))
 
 	// Enabled + mode set but extraction OFF -> still nil.
 	speakerCfgMu.Lock()
 	speakerCfg = speakerCfgDoc{Enabled: true, Mode: "filter", ProfileIDs: []string{"p1"}}
 	speakerCfgMu.Unlock()
-	require.Nil(t, currentSpeakerExtraction(Deps{SpeakerResource: client}))
+	require.Nil(t, extractor(client))
 
 	// Extraction enabled but no profile -> nil.
 	speakerCfgMu.Lock()
 	speakerCfg = speakerCfgDoc{Enabled: true, Mode: "filter", ExtractionEnabled: true}
 	speakerCfgMu.Unlock()
-	require.Nil(t, currentSpeakerExtraction(Deps{SpeakerResource: client}))
+	require.Nil(t, extractor(client))
 
 	// All conditions met -> built.
 	speakerCfgMu.Lock()
 	speakerCfg = speakerCfgDoc{Enabled: true, Mode: "filter", ExtractionEnabled: true, ProfileIDs: []string{"p1"}}
 	speakerCfgMu.Unlock()
-	require.NotNil(t, currentSpeakerExtraction(Deps{SpeakerResource: client}))
+	require.NotNil(t, extractor(client))
 
 	// No resource client -> nil even when fully configured.
-	require.Nil(t, currentSpeakerExtraction(Deps{}))
+	require.Nil(t, extractor(nil))
 }
 
 // TestSpeakerExtraction_ReturnsCleanedOnMatch proves the adapter WAV-wraps the
@@ -127,7 +131,7 @@ func TestCurrentSpeakerExtraction_NilUnlessEnabled(t *testing.T) {
 func TestSpeakerExtraction_ReturnsCleanedOnMatch(t *testing.T) {
 	cleaned := []byte{9, 9, 9, 9}
 	client, uploads := fakeExtractResource(t, cleaned, true, sttpipeline.SpeakerVerifyResult{ProfileID: "p1", Sufficient: true, Matched: true, Score: 0.88})
-	ext := sttspeaker.NewExtraction(sttpipeline.SpeakerConfig{Enabled: true, ExtractionEnabled: true, ProfileIDs: []string{"p1"}, Threshold: 0.35, Mode: "filter"}, client)
+	ext := sttspeaker.NewExtraction(t.Context(), sttpipeline.SpeakerConfig{Enabled: true, ExtractionEnabled: true, ProfileIDs: []string{"p1"}, Threshold: 0.35, Mode: "filter"}, client)
 	out, err := ext.Extract(context.Background(), []byte{1, 2, 3, 4})
 	require.NoError(t, err)
 	require.Equal(t, cleaned, out, "matched profile returns the resource's cleaned audio")
@@ -136,7 +140,7 @@ func TestSpeakerExtraction_ReturnsCleanedOnMatch(t *testing.T) {
 	require.Equal(t, audioformat.WAVFromCanonicalPCM([]byte{1, 2, 3, 4}), uploads.input)
 	require.Equal(t, audioformat.WAVFromCanonicalPCM(cleaned), uploads.candidate)
 	require.Equal(t, "p1", uploads.profile)
-	require.Equal(t, "0.350000", uploads.threshold)
+	require.Equal(t, "0.35", uploads.threshold)
 }
 
 // A high numerical score cannot override the resource's no-match verdict, and
@@ -153,7 +157,7 @@ func TestSpeakerExtraction_RejectsUnmatchedAndTruncatedAudio(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			client, uploads := fakeExtractResource(t, tc.cleaned, tc.matched, sttpipeline.SpeakerVerifyResult{})
-			ext := sttspeaker.NewExtraction(sttpipeline.SpeakerConfig{Enabled: true, ExtractionEnabled: true, ProfileIDs: []string{"p1"}, Mode: "filter"}, client)
+			ext := sttspeaker.NewExtraction(t.Context(), sttpipeline.SpeakerConfig{Enabled: true, ExtractionEnabled: true, ProfileIDs: []string{"p1"}, Mode: "filter"}, client)
 			out, err := ext.Extract(t.Context(), []byte{1, 2, 3, 4})
 			require.ErrorContains(t, err, tc.reason)
 			require.Nil(t, out)
@@ -167,14 +171,15 @@ func TestSpeakerExtraction_RequiresSufficientIdentityProof(t *testing.T) {
 		name  string
 		proof sttpipeline.SpeakerVerifyResult
 	}{
-		{name: "candidate rejected", proof: sttpipeline.SpeakerVerifyResult{Sufficient: true, Score: .42}},
-		{name: "insufficient speech", proof: sttpipeline.SpeakerVerifyResult{Matched: true, Score: .9}},
-		{name: "verdict below policy threshold", proof: sttpipeline.SpeakerVerifyResult{Sufficient: true, Matched: true, Score: .42}},
+		{name: "candidate rejected", proof: sttpipeline.SpeakerVerifyResult{ProfileID: "p1", Sufficient: true, Score: .42}},
+		{name: "insufficient speech", proof: sttpipeline.SpeakerVerifyResult{ProfileID: "p1", Matched: true, Score: .9}},
+		{name: "verdict below policy threshold", proof: sttpipeline.SpeakerVerifyResult{ProfileID: "p1", Sufficient: true, Matched: true, Score: .42}},
+		{name: "missing profile", proof: sttpipeline.SpeakerVerifyResult{Sufficient: true, Matched: true, Score: .9}},
 		{name: "different profile", proof: sttpipeline.SpeakerVerifyResult{ProfileID: "p2", Sufficient: true, Matched: true, Score: .9}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			client, _ := fakeExtractResource(t, []byte{9, 9, 9, 9}, true, tc.proof)
-			ext := sttspeaker.NewExtraction(sttpipeline.SpeakerConfig{Enabled: true, ExtractionEnabled: true, ProfileIDs: []string{"p1"}, Threshold: .5, Mode: "advisory"}, client)
+			ext := sttspeaker.NewExtraction(t.Context(), sttpipeline.SpeakerConfig{Enabled: true, ExtractionEnabled: true, ProfileIDs: []string{"p1"}, Threshold: .5, Mode: "advisory"}, client)
 			out, err := ext.Extract(t.Context(), []byte{1, 2, 3, 4})
 			require.ErrorContains(t, err, "no enrolled speaker matched")
 			require.Nil(t, out)
@@ -184,5 +189,45 @@ func TestSpeakerExtraction_RequiresSufficientIdentityProof(t *testing.T) {
 
 // TestSpeakerExtraction_PassthroughWhenNothingToDo covers disabled extraction.
 func TestSpeakerExtraction_PassthroughWhenNothingToDo(t *testing.T) {
-	require.Nil(t, sttspeaker.NewExtraction(sttpipeline.SpeakerConfig{}, nil))
+	require.Nil(t, sttspeaker.NewExtraction(t.Context(), sttpipeline.SpeakerConfig{}, nil))
+}
+
+func TestUnavailableExtractionDoesNotBufferOptionalStream(t *testing.T) {
+	resetSpeakerCfg()
+	t.Cleanup(resetSpeakerCfg)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "offline", http.StatusServiceUnavailable)
+	}))
+	defer server.Close()
+	deps := Deps{SpeakerResource: &sttpipeline.SpeakerClient{BaseURL: server.URL, Doer: server.Client()}}
+	for _, fallback := range []bool{true, false} {
+		speakerCfgMu.Lock()
+		speakerCfg = speakerCfgDoc{Enabled: true, Mode: "filter", ExtractionEnabled: true, ProfileIDs: []string{"reader"}, FallbackWithoutVerification: fallback}
+		speakerCfgMu.Unlock()
+		isolation, ext := currentSpeakerStages(t.Context(), deps)
+		require.NotNil(t, isolation)
+		if fallback {
+			require.Nil(t, ext, "unavailable optional separation must not buffer 1.5 s of speech")
+		} else {
+			require.NotNil(t, ext, "keep the strict path")
+		}
+	}
+}
+
+func TestMissingSeparationCannotBeClearedByVoiceMatch(t *testing.T) {
+	resetSpeakerCfg()
+	t.Cleanup(resetSpeakerCfg)
+	// This resource verifies the profile but has no separation metadata.
+	deps := Deps{SpeakerResource: fakeSpeakerResource(t)}
+	for _, requested := range []bool{false, true} {
+		cfg := pastWarmupCfg("reader")
+		cfg.ExtractionEnabled = requested
+		cfg.FallbackWithoutVerification = true
+		setBatchSpeakerConfig(t, cfg)
+		iso, extractor := currentSpeakerStages(t.Context(), deps)
+		require.Nil(t, extractor)
+		verdict := iso.Evaluate(t.Context(), make([]byte, 64000))
+		require.True(t, verdict.Matched && verdict.Allowed)
+		require.Equal(t, requested, verdict.FallbackUsed)
+	}
 }

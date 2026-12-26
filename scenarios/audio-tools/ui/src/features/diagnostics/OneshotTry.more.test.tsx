@@ -6,6 +6,7 @@
  * MediaRecorder, starts it, and uploads on stop.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { endMicrophoneTrack } from "../../test-utils/trackEnded";
 import { cleanup, screen, fireEvent, act, waitFor } from "@testing-library/react";
 
 import { renderWithProviders } from "../../test-utils";
@@ -153,17 +154,11 @@ describe("OneshotTry — recording flow", () => {
     await screen.findByRole("button", { name: strings.diagnostics.oneshotStopUpload });
 
     await act(async () => {
-      if (reason === "track-ended") fakeTrack.dispatchEvent(new Event("ended"));
+      if (reason === "track-ended") endMicrophoneTrack(fakeTrack, "diagnostics-oneshot");
       if (reason === "recorder-stop") recorders[0]!.stop();
       if (reason === "pagehide") window.dispatchEvent(new Event("pagehide"));
     });
 
-    if (reason === "track-ended") {
-      expect(console.warn).toHaveBeenCalledExactlyOnceWith(
-        "[mic] track ended owner=%s id=%s", "diagnostics-oneshot", expect.stringMatching(/^mic-diagnostics-oneshot-/),
-      );
-      vi.mocked(console.warn).mockClear();
-    }
     expect(fakeTrack.stop).toHaveBeenCalledOnce();
     expect(transcribeMock).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: strings.diagnostics.oneshotRecord })).toBeEnabled();

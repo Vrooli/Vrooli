@@ -76,6 +76,14 @@ function setup() {
 }
 
 describe("Audio Tools voice codec endSample mapping", () => {
+  it("opts into dictation only for explicitly marked streams", () => {
+    const { start } = setup();
+    const codec = streamHarness.codec!;
+    expect(codec.start(start).payload.value).toMatchObject({ dictation: false });
+    expect(codec.start({ ...start, dictation: true }).payload.value).toMatchObject({ dictation: true });
+    expect(codec.start({ ...start, dictation: true, initialPrompt: "Vrooli" }).payload.value).toMatchObject({ initialPrompt: "Vrooli", config: { engineId: "whisper-local" } });
+  });
+
   beforeEach(() => {
     streamHarness.codec = undefined;
     streamHarness.start = undefined;

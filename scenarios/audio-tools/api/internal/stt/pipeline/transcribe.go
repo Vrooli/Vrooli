@@ -81,23 +81,15 @@ func ResolveWhisperURLWith(env envx.Reader) string {
 	return base + "/asr?output=json"
 }
 
-// TranscriptionResult is the full output of a Whisper /asr call: the
-// transcribed text plus the optional per-segment confidence signals
-// faster-whisper reports (no_speech_prob / avg_logprob). HasConfidence is
-// false when the response carried no segment array (e.g. a non-Whisper
-// backend or an empty result), in which case the signal-domain egress
-// stage is skipped gracefully.
+// TranscriptionResult holds the transcript and optional per-segment signals.
+// HasConfidence requires both valid signals on every segment. The means
+// are unavailable for incomplete responses. Zero is a valid observation.
 //
-// NoSpeechProb / AvgLogProb are the arithmetic means across the returned
-// segments. They are the robust hallucination signals: silence-only audio
-// produces a high no_speech_prob and a low (very negative) avg_logprob.
-//
-// Words carries flattened per-word timing (start/end in seconds, relative
+// Words carries provider timing entries, including native subword pieces (start/end in seconds, relative
 // to the input audio) when the request enabled word_timestamps and the
 // backend returned them. Empty for non-Whisper tiers or for engines that
-// don't report words. The OverlapAgree streaming strategy uses Words to
-// advance committedAudioBytes to the exact audio offset corresponding to
-// committed text, eliminating re-emission on subsequent transcriptions.
+// don't report words. The local chain adapter aligns entries to
+// transcript words and withholds malformed intervals before streaming.
 type TranscriptionResult struct {
 	Text           string
 	ManagedWhisper *activityedge.WhisperInferenceIdentity
@@ -130,10 +122,8 @@ type TimedWord struct {
 // describing the bytes; empty triggers a magic-byte sniff. The language
 // parameter is an ISO-639-1 code (e.g. "en"); when empty, Whisper
 // auto-detects. initialPrompt provides Whisper with context from previous
-// transcription segments. When vadFilter is true the request enables
-// faster-whisper's built-in voice-activity filter, which strips silence
-// before decoding and removes the dominant source of "thank you for
-// watching"-style hallucinations at the source.
+// transcription segments. vadFilter requests
+// faster-whisper's optional filter. Native whisper.cpp has a distinct VAD.
 func TranscribeBytes(
 	ctx context.Context,
 	whisperURL string,
@@ -147,6 +137,16 @@ func TranscribeBytes(
 ) (TranscriptionResult, error) {
 	return transcribeBytes(ctx, whisperURL, httpClient, nil, engine, audio, format, language, initialPrompt, vadFilter)
 }
+
+// Transport errors can contain the full prompt-bearing request URL.
+// Keep cancellation and timeout inspection available to the recovery path.
+type whisperRequestError struct {
+	reason string
+	cause  error
+}
+
+func (e *whisperRequestError) Error() string { return "whisper request failed (" + e.reason + ")" }
+func (e *whisperRequestError) Unwrap() error { return e.cause }
 
 func transcribeBytes(
 	ctx context.Context,
@@ -162,7 +162,7 @@ func transcribeBytes(
 	// the breadcrumb that tells operators which Whisper endpoint was selected and
 	// how much audio went in. Paired with the event=whisper_response /
 	// event=whisper_error completion lines below.
-	packageLogger.Printf("event=whisper_request audio_bytes=%d format=%q language=%q vad_filter=%t whisper_url=%q",
+	packageLogger.Printf("event=whisper_request audio_bytes=%d format=%q language=%q vad_filter_requested=%t whisper_url=%q",
 		len(audio), format, language, vadFilter, whisperURL)
 
 	if engine == nil {
@@ -203,32 +203,25 @@ func transcribeBytes(
 		return TranscriptionResult{}, err
 	}
 
-	targetURL := whisperURL
-	if code := whisperLanguageCode(language); code != "" {
-		targetURL += "&language=" + url.QueryEscape(code)
+	endpoint, err := url.Parse(whisperURL)
+	if err != nil {
+		return TranscriptionResult{}, &whisperRequestError{"invalid_request", err}
 	}
-	if initialPrompt != "" {
-		encodedPrompt := url.QueryEscape(initialPrompt)
-		// initial_prompt is the faster-whisper/OpenAI-compatible name; native
-		// whisper.cpp /inference consumes the multipart field "prompt" only.
-		// The host activity-edge adapter promotes query controls to native
-		// multipart fields, so send both names to reach either backend.
-		targetURL += "&initial_prompt=" + encodedPrompt + "&prompt=" + encodedPrompt
+	query := endpoint.Query()
+	if code := whisperLanguageCode(language); code != "" {
+		query.Set("language", code)
+	}
+	// Managed prompts travel in the multipart body, never in access logs.
+	if initialPrompt != "" && managed == nil {
+		query.Set("initial_prompt", initialPrompt)
+		query.Set("prompt", initialPrompt)
 	}
 	if vadFilter {
-		// faster-whisper's built-in VAD filter (the resource runs
-		// ASR_ENGINE=faster_whisper). Stripping silence before decode is the
-		// most effective hallucination fix — Whisper never sees the empty
-		// audio it would otherwise narrate as "thank you for watching".
-		targetURL += "&vad_filter=true"
+		query.Set("vad_filter", "true")
 	}
-	// word_timestamps=true asks faster-whisper to attach per-word
-	// start/end/probability to each returned segment. OverlapAgree uses
-	// these to advance committedAudioBytes to a real word boundary;
-	// VADSegment ignores them. Always-on: the response cost is negligible
-	// (one extra array of floats per segment) and the field is required by
-	// the streaming-commit algorithm.
-	targetURL += "&word_timestamps=true"
+	query.Set("word_timestamps", "true")
+	endpoint.RawQuery = query.Encode()
+	targetURL := endpoint.String()
 
 	pr, pw := io.Pipe()
 	defer pr.Close()
@@ -249,20 +242,27 @@ func transcribeBytes(
 		// noisy segments can then produce different text for identical audio.
 		// Keep the production path deterministic; callers can still recover via
 		// the normal provider/strategy fallback instead of sampled decoder retries.
-		if err := writer.WriteField("temperature", "0"); err != nil {
-			pw.CloseWithError(err)
-			return
+		// Native verbose JSON inserts newlines between segments. Split at
+		// words so whitespace normalization cannot turn "512" into "5 12".
+		for _, option := range [][2]string{{"temperature", "0"}, {"temperature_inc", "0"}, {"split_on_word", "true"}} {
+			if err := writer.WriteField(option[0], option[1]); err != nil {
+				pw.CloseWithError(err)
+				return
+			}
 		}
-		if err := writer.WriteField("temperature_inc", "0"); err != nil {
-			pw.CloseWithError(err)
-			return
+		// Keep workspace vocabulary out of managed request URLs and access logs.
+		if managed != nil && initialPrompt != "" {
+			if err := writer.WriteField("initial_prompt", initialPrompt); err != nil {
+				pw.CloseWithError(err)
+				return
+			}
 		}
 		writer.Close()
 	}()
 
 	req, err := http.NewRequestWithContext(ctx, "POST", targetURL, pr)
 	if err != nil {
-		return TranscriptionResult{}, err
+		return TranscriptionResult{}, &whisperRequestError{"invalid_request", err}
 	}
 	req.Header.Set("Content-Type", writer.FormDataContentType())
 
@@ -279,9 +279,9 @@ func transcribeBytes(
 		} else if errors.Is(err, context.Canceled) {
 			reason = "canceled"
 		}
-		packageLogger.Printf("event=whisper_error reason=%s latency_ms=%d whisper_url=%q err=%v",
+		packageLogger.Printf("event=whisper_error reason=%s latency_ms=%d whisper_url=%q error_type=%T",
 			reason, latencyMS, whisperURL, err)
-		return TranscriptionResult{}, err
+		return TranscriptionResult{}, &whisperRequestError{reason, err}
 	}
 	defer resp.Body.Close()
 
@@ -301,8 +301,8 @@ func transcribeBytes(
 		Text     string  `json:"text"`
 		Duration float64 `json:"duration"`
 		Segments []struct {
-			NoSpeechProb float64 `json:"no_speech_prob"`
-			AvgLogprob   float64 `json:"avg_logprob"`
+			NoSpeechProb *float64 `json:"no_speech_prob"`
+			AvgLogprob   *float64 `json:"avg_logprob"`
 			Words        []struct {
 				Word        string   `json:"word"`
 				Start       *float64 `json:"start"`
@@ -313,7 +313,7 @@ func transcribeBytes(
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
 		latencyMS := time.Since(httpStart).Milliseconds()
-		packageLogger.Printf("event=whisper_error reason=decode status=%d latency_ms=%d err=%v",
+		packageLogger.Printf("event=whisper_error reason=decode status=%d latency_ms=%d error_type=%T",
 			resp.StatusCode, latencyMS, err)
 		return TranscriptionResult{}, err
 	}
@@ -324,8 +324,15 @@ func transcribeBytes(
 	normalizedText := NormalizeTranscriptText(result.Text)
 	latencyMS := time.Since(httpStart).Milliseconds()
 	empty := normalizedText == ""
-	packageLogger.Printf("event=whisper_response status=%d latency_ms=%d chars=%d empty=%t",
-		resp.StatusCode, latencyMS, len([]rune(normalizedText)), empty)
+	filterStatus := "not_requested"
+	if vadFilter {
+		filterStatus = "unconfirmed"
+		if resp.Header.Get(activityedge.WhisperFilterHeader) == "unsupported" {
+			filterStatus = "unsupported"
+		}
+	}
+	packageLogger.Printf("event=whisper_response status=%d latency_ms=%d chars=%d empty=%t vad_filter_status=%s",
+		resp.StatusCode, latencyMS, len([]rune(normalizedText)), empty, filterStatus)
 
 	// Native Whisper serializes the decoded 16 kHz sample count divided by
 	// the sample rate as float32. Recover sample precision for short inputs.
@@ -343,10 +350,16 @@ func transcribeBytes(
 	}
 	if n := len(result.Segments); n > 0 {
 		var sumNoSpeech, sumLogprob float64
+		complete := true
 		missingWordGeometry := false
 		for _, seg := range result.Segments {
-			sumNoSpeech += seg.NoSpeechProb
-			sumLogprob += seg.AvgLogprob
+			p, logp := seg.NoSpeechProb, seg.AvgLogprob
+			if p == nil || logp == nil || *p < 0 || *p > 1 || *logp > 0 {
+				complete = false
+			} else {
+				sumNoSpeech += *p
+				sumLogprob += *logp
+			}
 			for _, w := range seg.Words {
 				if w.Start == nil || w.End == nil {
 					missingWordGeometry = true
@@ -360,9 +373,11 @@ func transcribeBytes(
 				})
 			}
 		}
-		out.HasConfidence = true
-		out.NoSpeechProb = sumNoSpeech / float64(n)
-		out.AvgLogProb = sumLogprob / float64(n)
+		if complete {
+			out.HasConfidence = true
+			out.NoSpeechProb = sumNoSpeech / float64(n)
+			out.AvgLogProb = sumLogprob / float64(n)
+		}
 		out.WordTimingsPartial = missingWordGeometry
 	}
 	return out, nil
@@ -423,6 +438,14 @@ const (
 	dominantRepeatShareDenom     = 5
 )
 
+// IsAmbiguousPhrase excludes empty output, non-speech markers and decoder loops.
+// Only ordinary words from the existing suppression vocabulary merit review.
+func IsAmbiguousPhrase(text string) bool {
+	key := strings.TrimRight(strings.ToLower(strings.TrimSpace(text)), ".,;:!?")
+	_, known := whisperHallucinations[key]
+	return known && key != "" && !strings.ContainsAny(key, "[]()_")
+}
+
 func IsWhisperHallucination(text string) bool {
 	normalized := strings.ToLower(strings.TrimSpace(text))
 	normalized = strings.Trim(normalized, "[]()")
@@ -430,7 +453,13 @@ func IsWhisperHallucination(text string) bool {
 	if _, found := whisperHallucinations[normalized]; found {
 		return true
 	}
-	return isDominantRepeatedPhrase(normalized)
+	return isDominantRepeatedPhrase(normalized, dominantRepeatMinPhraseWords)
+}
+
+// NeedsContextRetry permits a second decode for extreme two-word loops
+// without classifying ordinary repeated speech as a hallucination.
+func NeedsContextRetry(text string) bool {
+	return strings.TrimSpace(text) == "" || isDominantRepeatedPhrase(text, 2)
 }
 
 // isDominantRepeatedPhrase catches severe decoder loops such as Whisper
@@ -439,7 +468,7 @@ func IsWhisperHallucination(text string) bool {
 // untouched; only a 3–6 word phrase with three distinct words, repeated at
 // least eight times and covering at least 80% of a 24+ token transcript is
 // treated as a hallucination.
-func isDominantRepeatedPhrase(text string) bool {
+func isDominantRepeatedPhrase(text string, minWords int) bool {
 	words := strings.Fields(text)
 	if len(words) < dominantRepeatMinTokens {
 		return false
@@ -449,7 +478,7 @@ func isDominantRepeatedPhrase(text string) bool {
 	for i := range words {
 		words[i] = NormalizeToken(words[i])
 	}
-	for phraseLen := dominantRepeatMinPhraseWords; phraseLen <= maxPhraseLen; phraseLen++ {
+	for phraseLen := minWords; phraseLen <= maxPhraseLen; phraseLen++ {
 		type occurrenceCount struct {
 			count    int
 			nextWord int
@@ -458,7 +487,7 @@ func isDominantRepeatedPhrase(text string) bool {
 		for i := 0; i+phraseLen <= len(words); i++ {
 			phraseWords := words[i : i+phraseLen]
 			phrase := strings.Join(phraseWords, " ")
-			if phrase == "" || distinctTokenCount(phraseWords) < 3 {
+			if phrase == "" || distinctTokenCount(phraseWords) < min(phraseLen, dominantRepeatMinPhraseWords) {
 				continue
 			}
 			seen := counts[phrase]
@@ -531,12 +560,19 @@ func stripTokenPunctuation(w string) string {
 // differ only in capitalization, quotes, or punctuation/symbol jitter
 // ("Hello world" vs "hello world.") still register as agreeing.
 func NormalizeToken(w string) string {
-	return stripTokenPunctuation(strings.ToLower(w))
+	w = strings.ToLower(strings.TrimSpace(w))
+	// Numeric punctuation carries meaning (5.4 vs 54, -10 vs 10).
+	// Ignore only surrounding sentence delimiters on these tokens.
+	if strings.IndexFunc(w, unicode.IsDigit) >= 0 {
+		w = strings.TrimLeft(w, "!?;:()[]{}“”‘’\"'")
+		return strings.TrimRight(w, ".,!?;:()[]{}“”‘’\"'")
+	}
+	return stripTokenPunctuation(w)
 }
 
 // DeduplicateOverlap merges newText into accumulated by detecting the longest
 // suffix of accumulated (in words) that matches a prefix of newText.
-// Comparison is case-insensitive and ignores Unicode punctuation/symbols.
+// Comparison follows NormalizeToken, including its numeric safeguards.
 func DeduplicateOverlap(accumulated, newText string) string {
 	return DeduplicateOverlapBounded(accumulated, newText, 0)
 }

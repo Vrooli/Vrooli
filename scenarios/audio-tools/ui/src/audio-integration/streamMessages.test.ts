@@ -93,3 +93,19 @@ describe("dispatchStreamMessage", () => {
     expect(onStatus).toHaveBeenCalledWith("processed_acknowledgement", "", undefined);
   });
 });
+
+it("preserves a covered review suggestion separately from final text on the binary wire", () => {
+  const event = create(TranscribeStreamEventSchema, {
+    event: { case: "done", value: {
+      reviewText: "Thank you.", finalText: "", processedSequence: 0n,
+      processedEndSample: 1600n, terminalReason: "completed",
+    } },
+  });
+  const decoded = fromBinary(TranscribeStreamEventSchema, toBinary(TranscribeStreamEventSchema, event));
+  const target = handlers();
+  dispatchStreamEvent(voiceProtobufEvent(decoded)!, target, new Set());
+  expect(target.onFinal).toHaveBeenCalledExactlyOnceWith("", {
+    reviewText: "Thank you.", sequence: 0, endSample: 1600,
+  });
+  expect(target.onSegmentFinal).not.toHaveBeenCalled();
+});

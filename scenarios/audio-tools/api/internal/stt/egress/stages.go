@@ -16,37 +16,30 @@ type EgressParams struct {
 	SpeakerIsolation SpeakerIsolation
 }
 
-// EgressStages derives the ordered post-recognition stage list for an engine.
-// The stage SET is manifest-derived (capability-gated); the stage TUNABLES come
-// from EgressParams. The signal-domain stage is added only when the engine
-// declares confidence signals, so a native-streaming engine that reports none
-// skips it gracefully. The text-domain stage is engine-agnostic but operator-
-// toggleable.
-//
-// Phase 4 adds the audio-domain speaker stage here, gated on
-// ActiveSpeakerMethod + the engine being non-streaming-identity-blind.
+// Stages constructs one ordered policy for streaming and unary recognition.
+// A registry restricts the configured stages to available capabilities.
+// Without one, callers supply the signals and isolation implementation directly.
 func Stages(r *catalog.EngineRegistry, engineID string, p EgressParams) []Stage {
+	useConfidence := true
+	if r != nil {
+		engine, found := r.Engine(engineID)
+		useConfidence = found && engine.Provides.HasConfidenceSignals()
+		if _, method, ok := r.ActiveSpeakerMethod(); !ok || method.Status == "reserved" {
+			p.SpeakerIsolation = nil
+		}
+	}
 	var stages []Stage
 	if p.HallucinationFilterEnabled {
 		stages = append(stages, HallucinationStage{IsHallucination: p.IsHallucination})
 	}
-	if e, ok := r.Engine(engineID); ok && e.Provides.HasConfidenceSignals() {
+	if useConfidence {
 		stages = append(stages, ConfidenceStage{
 			NoSpeechThreshold: p.NoSpeechThreshold,
 			LogProbThreshold:  p.LogProbThreshold,
 		})
 	}
-	// Audio-domain speaker stage runs last (after text + signal domains). It is
-	// added only when the manifest declares a non-reserved active isolation
-	// method AND the Segmenter supplied a live isolation — engine-independent
-	// (operates on audio, not transcript), so every engine that carries segment
-	// PCM gets it. The method itself is manifest-selected; swapping it is a
-	// one-field manifest edit.
 	if p.SpeakerIsolation != nil {
-		if _, m, ok := r.ActiveSpeakerMethod(); ok && m.Status != "reserved" {
-			stages = append(stages, SpeakerStage{Isolation: p.SpeakerIsolation})
-		}
+		stages = append(stages, SpeakerStage{Isolation: p.SpeakerIsolation})
 	}
 	return stages
 }
-

@@ -137,3 +137,15 @@ func TestWhisperLanguageCodeReducesLocaleToISO639Base(t *testing.T) {
 		})
 	}
 }
+
+func TestWhisperRetryAndSuppressionAreSeparate(t *testing.T) {
+	loop := strings.Repeat("Big up. ", 30)
+	if !NeedsContextRetry(loop) || IsWhisperHallucination(loop) {
+		t.Fatal("a two-word loop should request independent decoding without suppressing the original")
+	}
+	for _, s := range []string{strings.Repeat("No. ", 40), strings.Repeat("Big up. ", 11), strings.Repeat("Big up. ", 12) + strings.Repeat("Other words follow. ", 4)} {
+		if NeedsContextRetry(s) {
+			t.Fatalf("unexpected retry for %q", s)
+		}
+	}
+}

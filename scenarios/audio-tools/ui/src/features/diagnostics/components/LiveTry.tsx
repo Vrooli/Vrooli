@@ -39,7 +39,7 @@ export function LiveTry({ onTrace }: Props) {
         onTrace({ providerTier: "local", providerId: "voice-stream", modelId: "whisper", latencyMs: 0 });
       };
       p.onError = (msg) => {
-        setError(msg);
+        setError(msg.message);
         setRecording(false);
       };
       p.onPartial = (text) => setPartial(text);

@@ -9,6 +9,7 @@ import (
 
 // Snapshot is a complete read-only export of the single evidence store.
 type Snapshot struct {
+	Rejections []RouteRejection     `json:"route_rejections"`
 	Cases      []map[string]any     `json:"cases"`
 	Takes      []Take               `json:"takes"`
 	Readings   map[string][]Reading `json:"readings"`
@@ -113,11 +114,15 @@ func ExportAll(s *Store, ctx context.Context) (Snapshot, error) {
 		return Snapshot{}, err
 	}
 	snap.Profiles = profiles
+	snap.Rejections, err = s.ListRouteRejections(ctx, "")
+	if err != nil {
+		return Snapshot{}, err
+	}
 	snap.Counts = map[string]int{
 		"cases": len(snap.Cases), "takes": len(snap.Takes),
 		"readings": countReadings(snap.Readings), "operator_picks": len(snap.Picks),
 		"fallbacks": len(snap.Fallbacks), "canary_runs": len(snap.CanaryRuns),
-		"route_profiles": len(snap.Profiles),
+		"route_profiles": len(snap.Profiles), "route_rejections": len(snap.Rejections),
 	}
 	return snap, nil
 }
@@ -135,7 +140,7 @@ func TableCounts(s *Store, ctx context.Context) (map[string]int, error) {
 	out := map[string]int{}
 	for _, table := range []string{
 		"evidence_cases", "evidence_takes", "evidence_readings", "evidence_operator_picks",
-		"evidence_fallbacks", "evidence_canary_runs", "evidence_route_profiles",
+		"evidence_fallbacks", "evidence_canary_runs", "evidence_route_profiles", "evidence_route_rejections",
 	} {
 		var count int
 		if err := s.DB().QueryRowContext(ctx, fmt.Sprintf("SELECT COUNT(*) FROM %s", table)).Scan(&count); err != nil {

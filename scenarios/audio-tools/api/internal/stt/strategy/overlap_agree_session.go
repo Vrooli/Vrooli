@@ -220,9 +220,20 @@ func (s *overlapAgreeSession) compactConsumed() {
 }
 
 func (s *overlapAgreeSession) processAudioTriggers() {
-	o := s.strategy
-	processAudioTriggers(o.Trigger, len(s.pcm), s.committedAudioBytes, s.nextTriggerAt,
-		s.thresholds.minWindowBytes, s.thresholds.maxWindowBytes, s.scanVADBoundary, s.processIteration)
+	if s.strategy.Trigger == TriggerStopwatch {
+		if len(s.pcm) >= s.nextTriggerAt && len(s.pcm)-s.committedAudioBytes >= s.thresholds.minWindowBytes {
+			s.processIteration(len(s.pcm))
+		}
+		return
+	}
+	for boundary := s.scanVADBoundary(); boundary >= 0; boundary = s.scanVADBoundary() {
+		s.processIteration(boundary)
+	}
+	// A boundary can force a commit and compact the buffer. The ceiling
+	// and right edge must both refer to the remaining samples.
+	if limit := s.thresholds.maxWindowBytes; limit > 0 && len(s.pcm)-s.committedAudioBytes > limit {
+		s.processIteration(len(s.pcm))
+	}
 }
 
 func (s *overlapAgreeSession) forceCommit() forceCommitState {

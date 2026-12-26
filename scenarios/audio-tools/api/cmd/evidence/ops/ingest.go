@@ -3,6 +3,7 @@ package ops
 import (
 	. "audio-tools/internal/evidence"
 	"context"
+	"crypto/sha256"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -20,6 +21,8 @@ import (
 // record: an STT transcription job, TTS synthesis, clone match or a
 // conversation turn record.
 type ProducerRecord struct {
+	Completed       bool                `json:"completed,omitempty"`
+	NoTarget        bool                `json:"no_target,omitempty"`
 	Producer        string              `json:"producer"`
 	RecordID        string              `json:"record_id"`
 	Job             Job                 `json:"job"`
@@ -29,6 +32,7 @@ type ProducerRecord struct {
 	Condition       string              `json:"condition"`
 	Fingerprint     string              `json:"fingerprint"`
 	LatencyMs       float64             `json:"latency_ms"`
+	AudioSHA256     string              `json:"audio_sha256,omitempty"`
 	AudioPath       string              `json:"audio_path"`
 	TargetAudioPath string              `json:"target_audio_path,omitempty"`
 	ReferenceText   string              `json:"reference_text,omitempty"`
@@ -64,6 +68,39 @@ func ReadProducerFile(path string) (ProducerRecord, error) {
 	return rec, nil
 }
 
+// EvaluateProducerRecord applies the same completion and sensor rules for
+// read-only evaluation and ingestion, before writing any case or take.
+func EvaluateProducerRecord(sensors SensorConfig, rec ProducerRecord) (EvaluateResult, error) {
+	if rec.Producer == replayProducer && !rec.Completed {
+		return EvaluateResult{}, errors.New("cannot evaluate a failed stream replay")
+	}
+	if rec.NoTarget && !rec.Completed {
+		return EvaluateResult{}, errors.New("no_target requires a completed attempt, including when no words were returned")
+	}
+	audio, err := os.ReadFile(rec.AudioPath)
+	if err != nil {
+		return EvaluateResult{}, fmt.Errorf("read take audio: %w", err)
+	}
+	if len(audio) == 0 {
+		return EvaluateResult{}, errors.New("empty take audio")
+	}
+	if rec.AudioSHA256 != "" && fmt.Sprintf("%x", sha256.Sum256(audio)) != rec.AudioSHA256 {
+		return EvaluateResult{}, errors.New("take audio digest mismatch")
+	}
+	var target []byte
+	if rec.TargetAudioPath != "" {
+		target, err = os.ReadFile(rec.TargetAudioPath)
+		if err != nil {
+			return EvaluateResult{}, fmt.Errorf("read clone target audio: %w", err)
+		}
+	}
+	return EvaluateTake(sensors, EvaluateInput{
+		Job: rec.Job, NoTarget: rec.NoTarget, AudioWAV: audio, TargetWAV: target,
+		ReferenceText: rec.ReferenceText, HypothesisText: rec.HypothesisText,
+		LatencyMs: rec.LatencyMs, Conversation: rec.Conversation,
+	})
+}
+
 // IngestProducerRecord stores one producer result record as a frozen case,
 // a take, and the sensors' readings. Re-ingesting the same producer_ref is
 // idempotent and refreshes only that take's readings.
@@ -89,22 +126,15 @@ func IngestProducerRecord(ctx context.Context, store *Store, sensors SensorConfi
 	if rec.Condition == "" {
 		rec.Condition = "unknown"
 	}
+	evaluated, err := EvaluateProducerRecord(sensors, rec)
+	if err != nil {
+		return IngestResult{}, fmt.Errorf("evaluate take sensors: %w", err)
+	}
 	c, err := store.UpsertCase(ctx, Case{
 		Job: rec.Job, CaseKey: rec.CaseKey, SourceRef: rec.Producer + ":" + rec.RecordID, Frozen: true,
 	})
 	if err != nil {
 		return IngestResult{}, err
-	}
-	audio, err := os.ReadFile(rec.AudioPath)
-	if err != nil {
-		return IngestResult{}, fmt.Errorf("read take audio: %w", err)
-	}
-	var target []byte
-	if rec.TargetAudioPath != "" {
-		target, err = os.ReadFile(rec.TargetAudioPath)
-		if err != nil {
-			return IngestResult{}, fmt.Errorf("read clone target audio: %w", err)
-		}
 	}
 	producerRef := rec.Producer + ":" + rec.RecordID
 	take, err := store.InsertTake(ctx, Take{
@@ -115,14 +145,6 @@ func IngestProducerRecord(ctx context.Context, store *Store, sensors SensorConfi
 	})
 	if err != nil {
 		return IngestResult{}, err
-	}
-	evaluated, err := EvaluateTake(sensors, EvaluateInput{
-		Job: rec.Job, AudioWAV: audio, TargetWAV: target,
-		ReferenceText: rec.ReferenceText, HypothesisText: rec.HypothesisText,
-		LatencyMs: rec.LatencyMs, Conversation: rec.Conversation,
-	})
-	if err != nil {
-		return IngestResult{}, fmt.Errorf("evaluate take sensors: %w", err)
 	}
 	for i := range evaluated.Readings {
 		evaluated.Readings[i].TakeID = take.ID

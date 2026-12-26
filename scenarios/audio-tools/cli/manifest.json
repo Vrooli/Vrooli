@@ -563,6 +563,25 @@
           }
         },
         {
+          "name": "route-evidence",
+          "description": "Preview automatic dictation eligibility on this host without recording a fallback.",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "STTService",
+            "method": "GetRouteEvidence"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
           "name": "engine-impact",
           "description": "Show the shared-resource impact of switching away from an engine (which other scenarios still use its resource + the stop command). Never stops anything.",
           "positionals": [

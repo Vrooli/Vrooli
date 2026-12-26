@@ -67,3 +67,15 @@ func TestSpeakerConfigPatchCanExplicitlyDisableFallback(t *testing.T) {
 		t.Fatalf("patch changed unrelated policy fields: %+v", got)
 	}
 }
+
+func TestLoadSpeakerConfigRejectsInvalidSessionTuning(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "speaker.json")
+	for _, raw := range []string{`{"minDecisionSeconds":-1}`, `{"scoreSmoothing":-0.01}`, `{"scoreSmoothing":1.01}`} {
+		if err := os.WriteFile(path, []byte(raw), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := LoadSpeakerConfig(path); err == nil {
+			t.Fatalf("loaded invalid tuning %s", raw)
+		}
+	}
+}

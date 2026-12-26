@@ -215,8 +215,8 @@ describe("StreamConfigPage engine picker", () => {
       : engine));
     renderPage();
     const row = await screen.findByTestId(selectors.streamConfig.engineRow({ id: "whisper-local" }));
-    expect(within(row).getByText(strings.streamConfigAdmin.engineActive, { selector: "span" }))
-      .not.toHaveClass("bg-app-success-soft");
+    expect(within(row).getByText(strings.streamConfigAdmin.engineActive, { selector: '[role="status"]' }))
+      .toHaveAttribute("data-tone", "neutral");
     expect(within(row).getByText(strings.streamConfigAdmin.engineUnavailable)).toBeInTheDocument();
     expect(screen.getByTestId(selectors.streamConfig.engineSelect({ id: "whisper-local" }))).toBeDisabled();
   });

@@ -29,6 +29,7 @@ func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup
 	transcribe := h.transcribePrimitive()
 	formats := h.formatsPrimitive()
 	engines := h.enginesPrimitive()
+	routeEvidence := h.routeEvidencePrimitive()
 	engineImpact := h.engineImpactPrimitive()
 	streamConfig := h.streamConfigPrimitive()
 	streamConfigSet := h.streamConfigSetPrimitive()
@@ -50,6 +51,7 @@ func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup
 		"STTService.TranscribeStream":    streaming.Run,
 		"STTService.GetSupportedFormats": formats.Run,
 		"STTService.ListEngines":         engines.Run,
+		"STTService.GetRouteEvidence":    routeEvidence.Run,
 
 		"STTAdminService.GetEngineSwitchImpact":    engineImpact.Run,
 		"STTAdminService.GetStreamConfig":          streamConfig.Run,
@@ -76,6 +78,8 @@ func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup
 			group.Subcommands[i] = group.Subcommands[i].WithPrimitive(transcribe)
 		case "formats":
 			group.Subcommands[i] = group.Subcommands[i].WithPrimitive(formats)
+		case "route-evidence":
+			group.Subcommands[i] = group.Subcommands[i].WithPrimitive(routeEvidence)
 		case "engines":
 			group.Subcommands[i] = group.Subcommands[i].WithPrimitive(engines)
 		case "engine-impact":

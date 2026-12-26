@@ -11,6 +11,7 @@ export function registerVoiceTransport(): void {
   if (registered) return;
   registerBrowserVoiceTransport({
     retainedRoutePolicy: "exact-model",
+    localDictationVocabulary: true,
     openStream: (start, handlers) => openVoiceStream(start, handlers),
     transcribeRetained: (blob, language, route) => transcribeAudioWithRetry(blob, 2, language, route),
     transcribeRetainedWithIdentity: (blob, language, route) => transcribeAudioWithRetryDetailed(blob, 2, language, route),

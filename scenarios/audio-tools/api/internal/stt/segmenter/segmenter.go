@@ -28,6 +28,7 @@ import (
 	voice "audio-tools/internal/stt/pipeline"
 	"audio-tools/internal/stt/quality"
 	"audio-tools/internal/stt/session"
+	"audio-tools/internal/stt/strategy"
 )
 
 // Deps is the long-lived dependency bundle held by a Segmenter
@@ -278,7 +279,7 @@ func (s *Segmenter) runAdmitted(ctx context.Context, start sttchain.StreamStart,
 		trackCtx, stopTracking = context.WithCancel(ctx)
 		defer stopTracking()
 		coverage = &transformedCoverage{}
-		chunks, coverage.source = trackChunkDrain(trackCtx, chunks, false)
+		chunks, coverage.source = trackChunkDrain(trackCtx, chunks, nil)
 		pcmChunks = chunks
 	}
 	if normalizeInput {
@@ -298,17 +299,16 @@ func (s *Segmenter) runAdmitted(ctx context.Context, start sttchain.StreamStart,
 	// ffmpeg availability inside buildIngress. Wraps the canonical-PCM stream
 	// so both the server-side VAD and Whisper see the cleaned audio.
 	if enhancement != nil {
-		pcmChunks, coverage.beforeEnhancement = trackChunkDrain(trackCtx, pcmChunks, false)
+		pcmChunks, coverage.beforeEnhancement = trackChunkDrain(trackCtx, pcmChunks, nil)
 		enhanced, cleanup, ierr := enhancement.Process(ctx, pcmChunks)
 		if ierr != nil {
 			emitTerminal(events, ierr)
 			return ierr
 		}
 		defer cleanup()
-		pcmChunks = enhanced
-	}
-	if coverage != nil {
-		pcmChunks, coverage.strategy = trackChunkDrain(trackCtx, pcmChunks, enhancement != nil)
+		pcmChunks, coverage.strategy = trackChunkDrain(trackCtx, enhanced, coverage)
+	} else if coverage != nil {
+		pcmChunks, coverage.strategy = trackChunkDrain(trackCtx, pcmChunks, nil)
 	}
 
 	// Stamp the session VAD-filter lever onto the start so every batch call
@@ -323,7 +323,7 @@ func (s *Segmenter) runAdmitted(ctx context.Context, start sttchain.StreamStart,
 	gate := quality.New(cfg, s.deps.Registry, s.deps.SpeakerIsolation).Gate()
 	inner := make(chan sttchain.StreamEvent)
 	forwardDone := make(chan error, 1)
-	go runEgress(ctx, gate, timeline, inner, events, captureFailure, coverage, forwardDone)
+	go runEgress(ctx, start.Dictation, gate, timeline, inner, events, captureFailure, coverage, forwardDone)
 	cursor := sttchain.NewConsumptionCursor(func(ev sttchain.StreamEvent) {
 		select {
 		case inner <- ev:
@@ -331,6 +331,11 @@ func (s *Segmenter) runAdmitted(ctx context.Context, start sttchain.StreamStart,
 		}
 	}, 1600)
 
+	if buffered, ok := selection.Strategy.(*strategy.BufferedFallback); ok && !start.SkipSpeakerVerification && audioformat.CodecFromString(start.InputFormat).IsCanonicalPCM() {
+		local := *buffered
+		local.Extractor = s.deps.SpeakerExtraction
+		selection.Strategy = &local
+	}
 	err := selection.Strategy.Run(ctx, start, pcmChunks, inner, cursor)
 	cursor.Flush()
 	close(inner)
@@ -346,6 +351,9 @@ func (s *Segmenter) runAdmitted(ctx context.Context, start sttchain.StreamStart,
 	// Preserve both failures when both happened (for example ctx.Canceled plus
 	// a rejected timeline range) so a caller cannot mistake a truncation for a
 	// clean cancellation. errors.Is still matches either cause.
+	if captureErr == nil {
+		return err
+	}
 	return errors.Join(err, captureErr)
 }
 
@@ -412,7 +420,7 @@ func (s *Segmenter) buildIngress(cfg stt.StreamConfig) *ingress.Pipeline {
 // clean end-of-stream, so an Error event is inserted immediately before that
 // Done. runEgress reports the error on done (buffered, so Run can join it into
 // the returned error) after in is drained.
-func runEgress(ctx context.Context, gate *egress.Gate, timeline *AudioTimeline, in <-chan sttchain.StreamEvent, out chan<- sttchain.StreamEvent, captureFailure <-chan error, coverage *transformedCoverage, done chan<- error) {
+func runEgress(ctx context.Context, dictation bool, gate *egress.Gate, timeline *AudioTimeline, in <-chan sttchain.StreamEvent, out chan<- sttchain.StreamEvent, captureFailure <-chan error, coverage *transformedCoverage, done chan<- error) {
 	emit := func(ev sttchain.StreamEvent) {
 		if ctx.Err() != nil {
 			return
@@ -449,6 +457,8 @@ func runEgress(ctx context.Context, gate *egress.Gate, timeline *AudioTimeline, 
 		return captureErr
 	}
 	var finalParts []string
+	var review string
+	var segments int
 	gatedAny := false
 	sawDone := false
 	requiresVerifiedText := !gate.AllowsTextWithoutAudio()
@@ -461,6 +471,7 @@ func runEgress(ctx context.Context, gate *egress.Gate, timeline *AudioTimeline, 
 				emit(ev)
 			}
 		case sttchain.StreamEventSegment:
+			segments++
 			seg := ev.Segment
 			if seg == nil {
 				emit(ev)
@@ -474,12 +485,17 @@ func runEgress(ctx context.Context, gate *egress.Gate, timeline *AudioTimeline, 
 			}
 			seg.Text = voice.NormalizeTranscriptText(seg.Text)
 			dec := gate.Apply(ctx, egress.SegmentDecision{
-				Text:       seg.Text,
-				Language:   seg.DetectedLanguage,
-				Confidence: seg.Confidence,
-				Audio:      seg.Audio,
+				FallbackUsed:     seg.ExtractionFailed || coverage.extractionFailed(seg.StartSample, seg.EndSample),
+				ReviewablePhrase: dictation && voice.IsAmbiguousPhrase(seg.Text),
+				Text:             seg.Text,
+				Language:         seg.DetectedLanguage,
+				Confidence:       seg.Confidence,
+				Audio:            seg.Audio,
 			})
 			switch dec.Outcome {
+			case egress.Review:
+				gatedAny = true
+				review = dec.Text
 			case egress.Drop:
 				gatedAny = true
 			case egress.Reject:
@@ -517,6 +533,10 @@ func runEgress(ctx context.Context, gate *egress.Gate, timeline *AudioTimeline, 
 				emitTerminal(sttchain.StreamEvent{Kind: sttchain.StreamEventError, Error: err})
 			}
 			if ev.Done != nil {
+				ev.Done.ReviewText = ""
+				if segments == 1 && len(finalParts) == 0 && captureErr == nil {
+					ev.Done.ReviewText = review
+				}
 				if gatedAny || requiresVerifiedText {
 					ev.Done.FinalText = strings.Join(finalParts, " ")
 				} else {

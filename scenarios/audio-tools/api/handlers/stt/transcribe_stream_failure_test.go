@@ -12,8 +12,9 @@ import (
 
 	sttpkg "audio-tools/internal/stt"
 	"audio-tools/internal/stt/chain"
-	sttmocks "audio-tools/testsupport/stt/chain/mocks"
 	"audio-tools/internal/stt/session"
+	sttmocks "audio-tools/testsupport/stt/chain/mocks"
+	"audio-tools/testsupport/stt/segmenter/testaudio"
 	"audio-tools/testsupport/testutil/mocks"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/common"
 	sttv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/stt"
@@ -208,4 +209,38 @@ func TestResumedStreamBackfillsCommittedSegmentsWithoutChangingCursors(t *testin
 	require.NoError(t, err)
 	require.Len(t, stream.events, 2, "a new backfill only sends segments not yet delivered on this transport")
 	require.Equal(t, "late-segment", stream.events[1].GetSegment().GetSegmentId())
+}
+
+func TestStreamEmptyVoicedTailReportsIncompleteCoverage(t *testing.T) {
+	prov := sttmocks.NewFakeProvider(sttchain.TierLocal, sttchain.ProviderTraits{Batch: true})
+	prov.TranscribeFn = func(_ context.Context, req sttchain.Request) (*sttchain.Result, error) {
+		text := ""
+		if len(req.Audio) >= 15000*32 {
+			text = "Only part"
+		}
+		return &sttchain.Result{Text: text, ProviderID: "whisper-local", ModelID: "whisper-small", Tier: sttchain.TierLocal}, nil
+	}
+	chain := sttchain.NewChain(sttchain.Options{LocalEngines: map[string]sttchain.Provider{"whisper-local": prov}, EnableLocal: true})
+	client := newBidiServiceClient(t, Deps{Chain: chain, Selector: sttpkg.NewSelector(newFakeBatchExecutor("unused")), Sessions: session.NewRegistry(0), StreamConfig: staticStreamConfig{raw: `{"strategy_preference":"vad"}`}})
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	stream := client.TranscribeStream(ctx)
+	start := startMsg("tail-test", "tail-token")
+	start.GetStart().InputFormat = commonv1.AudioFormat_AUDIO_FORMAT_PCM_S16LE
+	start.GetStart().Config = &sttv1.StreamConfig{EngineId: "whisper-local"}
+	require.NoError(t, sendStream(t, stream, start))
+	for i := range 16 {
+		chunk := chunkMsg(uint64(i), testaudio.SineSamples(440, 1000))
+		chunk.GetAudioChunk().StartSample = int64(i * 16000)
+		chunk.GetAudioChunk().EndSample = int64((i + 1) * 16000)
+		require.NoError(t, sendStream(t, stream, chunk))
+	}
+	require.NoError(t, sendStream(t, stream, &sttv1.TranscribeStreamRequest{Payload: &sttv1.TranscribeStreamRequest_End{End: &sttv1.StreamEnd{}}}))
+	require.NoError(t, stream.CloseRequest())
+	events, err := receiveEvents(t, stream)
+	require.NoError(t, err)
+	require.NotEmpty(t, events)
+	done := events[len(events)-1].GetDone()
+	require.Equal(t, "Only part", done.GetFinalText())
+	require.Equal(t, "incomplete_coverage", done.GetTerminalReason())
 }

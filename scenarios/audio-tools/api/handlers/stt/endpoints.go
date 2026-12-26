@@ -34,6 +34,7 @@ var Endpoints = []modulekit.EndpointDescriptor{
 	},
 	{ID: "stt.get_supported_formats", Path: "/vrooli.audio_tools.v1.stt.STTService/GetSupportedFormats", Method: "POST", Summary: "Report the STT ingress audio-format capability matrix", Category: "stt"},
 	{ID: "stt.list_engines", Path: "/vrooli.audio_tools.v1.stt.STTService/ListEngines", Method: "POST", Summary: "List selectable STT engines (manifest-derived) with availability", Category: "stt"},
+	{ID: "stt.get_route_evidence", Path: "/vrooli.audio_tools.v1.stt.STTService/GetRouteEvidence", Method: "POST", Summary: "Preview automatic dictation eligibility", Category: "stt"},
 	{ID: "stt.get_stream_config", Path: "/vrooli.audio_tools.v1.stt.STTAdminService/GetStreamConfig", Method: "POST", Category: "stt"},
 	{ID: "stt.update_stream_config", Path: "/vrooli.audio_tools.v1.stt.STTAdminService/UpdateStreamConfig", Method: "POST", Category: "stt"},
 	{ID: "stt.get_engine_switch_impact", Path: "/vrooli.audio_tools.v1.stt.STTAdminService/GetEngineSwitchImpact", Method: "POST", Summary: "Report shared-resource impact of switching the active engine", Category: "stt"},

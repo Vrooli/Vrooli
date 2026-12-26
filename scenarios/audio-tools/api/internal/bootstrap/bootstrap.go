@@ -205,6 +205,14 @@ func BuildWithHostedSpeech(ctx context.Context, hosted HostedSpeech) (*server.Se
 	})
 	engineInventoryCtx, stopEngineInventory := context.WithCancel(ctx)
 	compositionDeps.EngineInventoryContext = engineInventoryCtx
+	if env.WhisperOwner != nil {
+		// Warm only an already running managed worker. Never start a resource here.
+		go func() {
+			if _, live := env.WhisperOwner.LiveOwner(); live {
+				speech.whisper.WhisperAvailable(engineInventoryCtx)
+			}
+		}()
+	}
 	srv := server.Compose(compositionDeps)
 
 	cleanup := func() error {

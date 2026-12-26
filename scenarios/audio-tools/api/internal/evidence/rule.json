@@ -1,6 +1,6 @@
 {
   "schema": "audio-evidence-selection-rule/v1",
-  "id": "audio-evidence-lexicographic-v1",
+  "id": "audio-evidence-lexicographic-v2",
   "description": "Lexicographic eligibility and ordering over stored readings. No weights, no multiplication, no combined score.",
   "arithmetic": "none",
   "aggregation": "median",
@@ -16,8 +16,8 @@
   },
   "ranking": {
     "dictate": [
-      {"metric": "wer", "direction": "asc"},
-      {"metric": "zero_edit_rate", "direction": "desc"},
+      {"metric": "wer", "direction": "asc", "aggregation": "corpus_wer"},
+      {"metric": "zero_edit_rate", "direction": "desc", "aggregation": "exact_fraction"},
       {"metric": "latency_ms", "direction": "asc"}
     ],
     "speak": [

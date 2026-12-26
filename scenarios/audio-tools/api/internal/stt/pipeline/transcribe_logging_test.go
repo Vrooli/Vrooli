@@ -89,3 +89,41 @@ func TestTranscribeBytes_LogsNon200(t *testing.T) {
 	require.True(t, containsEntry(fake.Entries(), "event=whisper_error reason=non_200"),
 		"non-200 must log an error breadcrumb: %v", fake.Entries())
 }
+
+func TestCanceledWhisperRequestProtectsPrompt(t *testing.T) {
+	fake := mocks.NewFakeLogger()
+	prev := SetPackageLogger(fake)
+	t.Cleanup(func() { SetPackageLogger(prev) })
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, err := TranscribeBytes(ctx, "http://localhost/asr?output=json", http.DefaultClient, nil, []byte{1, 0, 2, 0}, "pcm_s16le", "en", "PrivateMarker", false)
+	require.ErrorIs(t, err, context.Canceled)
+	require.NotContains(t, err.Error(), "PrivateMarker")
+	require.False(t, containsEntry(fake.Entries(), "PrivateMarker"))
+	require.True(t, containsEntry(fake.Entries(), "reason=canceled"))
+}
+
+func TestWhisperFilterStatusAndBareEndpoint(t *testing.T) {
+	for _, tc := range []struct{ header, want string }{
+		{"unsupported", "unsupported"}, {"", "unconfirmed"}, {"applied", "unconfirmed"},
+	} {
+		t.Run(tc.header+"_"+tc.want, func(t *testing.T) {
+			fake := mocks.NewFakeLogger()
+			prev := SetPackageLogger(fake)
+			t.Cleanup(func() { SetPackageLogger(prev) })
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path != "/asr" || r.URL.Query().Get("vad_filter") != "true" || r.URL.Query().Get("prompt") != "A&B" {
+					t.Errorf("invalid transcription route %s", r.URL)
+				}
+				if tc.header != "" {
+					w.Header().Set("X-Vrooli-Whisper-Vad-Filter", tc.header)
+				}
+				_, _ = w.Write([]byte(`{"text":"hello"}`))
+			}))
+			defer server.Close()
+			_, err := TranscribeBytes(t.Context(), server.URL+"/asr", server.Client(), audioformat.New(), []byte{1, 0, 2, 0}, "pcm_s16le", "en", "A&B", true)
+			require.NoError(t, err)
+			require.True(t, containsEntry(fake.Entries(), "vad_filter_status="+tc.want))
+		})
+	}
+}

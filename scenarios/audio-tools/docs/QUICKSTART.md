@@ -56,6 +56,24 @@ vrooli scenario port audio-tools UI_PORT
 You should see the Dictation Studio and provider status surfaces using the
 local SQLite store.
 
+### Try a personal spelling without a microphone
+
+Open the dictation workspace and add `GitHub` to **Dictionary** on its own line.
+Keep the dictionary and **Keep tidy-up on** enabled. Type `Open git hub.` in
+**Your words**. Review the suggested replacement, apply it, then choose
+**Undo formatting** to restore the original spacing and spelling.
+
+Add `OpenAI` on another line and type `Ask open ai about git hub.` The first
+suggestion changes only `open ai`. After approval, review `git hub` separately.
+**Undo formatting** restores the draft from before the sequence. Overlapping
+terms and repeated corrections are left for manual review.
+
+Mixed-case terms also work as one word, such as `github`. A conflicting entry
+such as `Git Hub` prevents a suggestion for the spaced form. A bare acronym
+such as `REST` won't trigger a replacement in “They should rest.” Dictionary
+hints can still affect recognition during recording. Pause the dictionary
+when dictating unrelated material.
+
 ## 4 — Talk to the API
 
 Through the scenario CLI (preferred — uses the resolved port and token

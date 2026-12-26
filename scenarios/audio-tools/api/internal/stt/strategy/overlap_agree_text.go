@@ -6,126 +6,51 @@ import (
 	voice "audio-tools/internal/stt/pipeline"
 )
 
-// mergeAgreed merges a newly-agreed run-prefix into the committed text.
-//
-// Returns (newCommit, tail, ok).
-//
-//   - ok=false: divergence — agreed is non-empty, does not extend committed
-//     as a prefix, AND shares no word-suffix↔prefix overlap with
-//     committed. Caller emits Partial only.
-//   - newCommit > committed: caller emits Segment with `tail` and stores
-//     newCommit.
-//   - newCommit unchanged: caller may emit Partial.
-//
-// Three accepted cases (ok=true):
-//
-//  1. agreed=="" — no new agreement; returns committed, "", true.
-//  2. committed is a prefix of agreed (the classic LocalAgreement
-//     growth case) — returns the trimmed agreed text. The candidate
-//     tail is run through DeduplicateOverlap before emitting because
-//     Whisper sometimes regurgitates the initial_prompt (= committed)
-//     at the start of its output; without dedupe the tail would be a
-//     literal duplicate of committed.
-//  3. committed's tail-words overlap agreed's head-words — happens when
-//     the cursor didn't word-advance (no word timestamps) and the next
-//     hypothesis covers the same audio. Delegates to
-//     pipeline.DeduplicateOverlap.
-func mergeAgreed(committed, agreed string) (newCommit, tail string, ok bool) {
-	if agreed == "" {
-		return committed, "", true
-	}
-	if committed == "" {
-		nc := strings.TrimSpace(agreed)
-		return nc, nc, true
-	}
-	if strings.HasPrefix(agreed, committed) {
-		nc := strings.TrimSpace(agreed)
-		if len(nc) <= len(committed) {
-			return committed, "", true
-		}
-		candidate := nc[len(committed):]
-		candidateTrimmed := strings.TrimSpace(candidate)
-		if candidateTrimmed == "" {
-			return committed, "", true
-		}
-		merged := voice.DeduplicateOverlapBounded(committed, candidateTrimmed, maxPromptOverlapWords)
-		if len(merged) <= len(committed) {
-			return committed, "", true
-		}
-		return merged, strings.TrimPrefix(merged, committed), true
-	}
-	if strings.HasPrefix(committed, agreed) {
-		return committed, "", true
-	}
-	merged := voice.DeduplicateOverlapBounded(committed, agreed, maxPromptOverlapWords)
-	if merged == committed+" "+agreed {
-		return committed, "", false
-	}
-	if len(merged) <= len(committed) {
-		return committed, "", true
-	}
-	return merged, strings.TrimPrefix(merged, committed), true
+// mergeAgreed requires a common prefix or a suffix overlap while the
+// recognizer is still processing the same growing audio window.
+func mergeAgreed(committed, agreed string) (string, string, bool) {
+	return mergeTranscript(committed, agreed, false)
 }
 
-// appendAfterAdvance is the post-cursor-advance merge function.
-//
-// When committedAudioBytes has just moved forward via word-aligned
-// advance, the next hypothesis covers GENUINELY NEW audio that
-// follows what committed represents. mergeAgreed's divergence
-// detector would reject this expected state ("no overlap, no
-// prefix relationship → wander → REJECT"). appendAfterAdvance
-// instead accepts the append, with only the prompt-regurgitation
-// defense applied (Whisper occasionally echoes its initial_prompt
-// at the start of post-advance output, which DeduplicateOverlap
-// will strip).
-//
-// Returns (newCommit, tail, ok). ok is always true — the caller's
-// divergence-reject branch is intentionally unreachable for
-// post-advance commits.
-//
-// Three accepted shapes:
-//
-//  1. agreed == "" → no change.
-//  2. committed == "" → first commit; trimmed agreed becomes
-//     newCommit; tail equals newCommit.
-//  3. otherwise → DeduplicateOverlap(committed, agreed) merges
-//     prompt-regurg overlap if present; pure append otherwise.
-//     tail is the new content beyond committed.
-func appendAfterAdvance(committed, agreed string) (newCommit, tail string, ok bool) {
-	if agreed == "" {
-		return committed, "", true
-	}
-	if committed == "" {
-		nc := strings.TrimSpace(agreed)
-		return nc, nc, true
-	}
-	// Whisper can regurgitate the initial_prompt in two shapes:
-	//
-	//  (a) `committed + " " + newWords`   — full prefix echo
-	//  (b) `lastFewCommittedWords + " " + newWords` — partial overlap
-	//
-	// And sometimes BOTH at once:
-	//  `committed + " " + committed + " " + newWords` — full echo
-	//  followed by another partial overlap on the second copy.
-	//
-	// Strip the prefix echo first (shape a), then dedupe overlap on
-	// the remainder (shape b). This mirrors mergeAgreed's case-2
-	// defense but unconditionally — no divergence rejection.
+// appendAfterAdvance also allows an entirely new phrase after the cursor
+// advances or at final flush, when there is no next hypothesis to wait for.
+func appendAfterAdvance(committed, agreed string) (string, string, bool) {
+	return mergeTranscript(committed, agreed, true)
+}
+
+func mergeTranscript(committed, agreed string, allowDivergence bool) (string, string, bool) {
 	candidate := strings.TrimSpace(agreed)
-	if strings.HasPrefix(candidate, committed) {
-		tail := strings.TrimSpace(candidate[len(committed):])
-		if tail == "" {
-			return committed, "", true
-		}
-		merged := voice.DeduplicateOverlapBounded(committed, tail, maxPromptOverlapWords)
-		if len(merged) <= len(committed) {
-			return committed, "", true
-		}
-		return merged, strings.TrimPrefix(merged, committed), true
+	if committed == "" {
+		return candidate, candidate, true
 	}
-	merged := voice.DeduplicateOverlapBounded(committed, candidate, maxPromptOverlapWords)
-	if len(merged) <= len(committed) {
+	if candidate == "" {
 		return committed, "", true
+	}
+	// A complete replay of the growing window can exceed the rolling prompt.
+	// Compare whole words, preserving the already published spelling. Never
+	// strip a partial token ("go" from "gone") as a repeated prefix.
+	old, next := strings.Fields(committed), strings.Fields(candidate)
+	common := 0
+	for common < min(len(old), len(next)) {
+		a, b := old[common], next[common]
+		if a != b {
+			normalized := voice.NormalizeToken(a)
+			if normalized == "" || normalized != voice.NormalizeToken(b) {
+				break
+			}
+		}
+		common++
+	}
+	extends := common == len(old)
+	if extends {
+		candidate = strings.Join(next[common:], " ")
+	} else if !allowDivergence && common == len(next) {
+		return committed, "", true
+	}
+	// A provider may echo a bounded piece of its prompt after the prefix.
+	merged := voice.DeduplicateOverlapBounded(committed, candidate, maxPromptOverlapWords)
+	if !extends && !allowDivergence && merged == committed+" "+candidate {
+		return committed, "", false
 	}
 	return merged, strings.TrimPrefix(merged, committed), true
 }
@@ -141,9 +66,8 @@ func appendAfterAdvance(committed, agreed string) (newCommit, tail string, ok bo
 // audio is identical (it re-decides sentence boundaries as more audio
 // arrives). Without normalization, "Hello world" vs "hello world."
 // would yield zero agreement and the algorithm would never commit.
-// The returned prefix uses the FIRST run's tokens verbatim so committed
-// text preserves Whisper's chosen capitalization/punctuation rather
-// than an arbitrary normalized form.
+// Use the longest hypothesis for spelling and punctuation. Earlier cuts
+// often add a period in mid-sentence. Equal lengths keep the first form.
 //
 // When maxTokens > 0 the comparison is capped at that many tokens — the
 // agreement walk only considers the first maxTokens positions. This
@@ -159,8 +83,12 @@ func longestAgreedPrefix(runs []string, commitRuns int, maxTokens int) string {
 	for i, r := range runs {
 		tokens[i] = strings.Fields(r)
 	}
+	surface := tokens[0]
 	minLen := len(tokens[0])
 	for _, t := range tokens {
+		if len(t) > len(surface) {
+			surface = t
+		}
 		if len(t) < minLen {
 			minLen = len(t)
 		}
@@ -181,7 +109,7 @@ func longestAgreedPrefix(runs []string, commitRuns int, maxTokens int) string {
 		if !ok {
 			break
 		}
-		prefix = append(prefix, tokens[0][i])
+		prefix = append(prefix, surface[i])
 	}
 	return strings.Join(prefix, " ")
 }

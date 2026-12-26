@@ -112,8 +112,8 @@ measurement, not permission to spend minutes starting a dictation session.
 | Isolated D1 CPU and D2 constrained host inference / memory | D1 Whisper Small matched the 1.954 s fixture in 2,826 ms with 1,372,471,296 B peak in an 8-CPU/8-GiB networkless container. D2 Sherpa Zipformer int8 smoke passed in a 2-vCPU/4-GiB networkless container with 445,837,312 B peak; its native smoke measured 127.1 ms inference after 1.224 s load. Single runs | Owner artifact `audio-tools:host-portability:20261124T063347.686551158Z:amd64`; model-memory evidence IDs `912ee50e-de49-4138-b38a-5d9a2a5d21b0` (Whisper Small) and `911b5052-9089-470c-a38b-33ea0db45353` (Sherpa Zipformer) are persisted through the lab evidence API. Both memory checks passed their 2 GiB budgets. The aggregate portability receipt remains `passed=false` because D1 Kyutai accelerator inference is unavailable; D3–D6 are unclaimed. This is isolated inference and memory evidence, not browser capture, quality-corpus, or long-session qualification | 2026-11-24 |
 
 These observations establish variability worth investigating, not a baseline or
-a passed SLO. Read current persisted experiments through
-`audio-tools.setpoint-read` with an explicit experiment ID. Replay WER/RTF and
+a passed SLO. Read the current host selection with
+`program-runtime library run audio-tools.setpoint-read`. Replay WER/RTF and
 replay finalization timing do not establish click-to-ready, speech-to-visible
 partial, or native-device behavior. Missing proto scalar values remain unknown;
 do not impute them as measured zero.

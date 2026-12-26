@@ -10,35 +10,6 @@ import (
 	voice "audio-tools/internal/stt/pipeline"
 )
 
-// processAudioTriggers runs settle attempts for one appended chunk. Stopwatch
-// mode uses the configured audio threshold; VAD mode drains clean boundaries
-// first, then applies the MaxWindowMs safety settle in the same order as Run.
-func processAudioTriggers(
-	trigger string,
-	pcmBytes, committedAudioBytes, nextTriggerAt int,
-	minWindowBytes, maxWindowBytes int,
-	scanVADBoundary func() int,
-	processIteration func(int),
-) {
-	switch trigger {
-	case TriggerStopwatch:
-		if pcmBytes >= nextTriggerAt && pcmBytes-committedAudioBytes >= minWindowBytes {
-			processIteration(pcmBytes)
-		}
-	default: // TriggerVAD
-		for {
-			boundary := scanVADBoundary()
-			if boundary < 0 {
-				break
-			}
-			processIteration(boundary)
-		}
-		if maxWindowBytes > 0 && pcmBytes-committedAudioBytes > maxWindowBytes {
-			processIteration(pcmBytes)
-		}
-	}
-}
-
 // settleAttemptState performs one provider call and validates its result. The
 // next trigger is scheduled immediately after the call, before error handling,
 // matching the stream's existing retry cadence.
@@ -241,7 +212,19 @@ func (s cleanPostForceBoundary) handle() bool {
 	if s.strategy.Trigger != TriggerVAD || s.strategy.UseWordTimestampAdvance || !*s.lastAdvanced || len(*s.recent) != 0 {
 		return false
 	}
-	newCommit, tail, _ := appendAfterAdvance(*s.committed, strings.TrimSpace(s.result.Text))
+	text := strings.TrimSpace(s.result.Text)
+	newCommit, tail, _ := appendAfterAdvance(*s.committed, text)
+	// A new voiced interval can repeat the last phrase. The retained
+	// audio alone cannot account for a complete aligned phrase extending
+	// beyond it. Never use this estimate to advance the audio cursor.
+	if tail == "" && text != "" && !s.result.WordTimingsPartial {
+		words := timedWordsForCommittedTail(text, s.result.Words)
+		duration := float64(s.rightEdge-*s.committedAudioBytes) / float64(s.strategy.SampleRate*overlapSampleBytes)
+		if len(words) > 0 && words[len(words)-1].End > float64(forceCommitRetainMs)/1000 && words[len(words)-1].End <= duration {
+			tail = " " + text
+			newCommit = *s.committed + tail
+		}
+	}
 	if len(newCommit) <= len(*s.committed) || tail == "" {
 		s.events <- sttchain.StreamEvent{Kind: sttchain.StreamEventError, Error: fmt.Errorf(
 			"overlap-agree: clean post-force boundary produced no new transcript; retaining audio for retry")}

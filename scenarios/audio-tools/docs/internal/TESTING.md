@@ -467,11 +467,9 @@ dictation-trust, mobile-recovery, host-portability, corpus-quality, or
 wall-clock latency proof; those product gates still require their own
 owner-backed receipts when the corresponding paths are available.
 
-Use `program-runtime --instance lab library run audio-tools.setpoint-read` to
-read lab-owned qualification receipts. The live Audio Tools instance does not
-mount the lab-only experiment service. `provider_cell.device_profile` must
-exactly match top-level `device_profile`; the board rejects envelopes that
-omit or contradict this execution identity.
+For qualification receipts, require `provider_cell.device_profile` to
+match the top-level `device_profile`. The current route inventory cannot
+establish this execution identity.
 
 Swarm/Agent Manager own launch dispatch, native-goal versus governed fallback,
 continuation, interruption recovery and budgets. Their qualification is a
@@ -707,33 +705,18 @@ substitute for these native receipts.
 
 ### Measurement program and acceptance boundaries
 
-`program-runtime --instance lab library run audio-tools.setpoint-read` gathers
-inventory and lab-owned owner receipts. The product Program Runtime instance
-resolves the live Audio Tools API, which intentionally does not mount the
-experiment evidence service.
-Add `--input experiment_id=<id>` to inspect a selected persisted report. Selection
-is explicit: the newest successful experiment may be stale or from a different
-engine, corpus, lane or build. The program exposes bounded replay WER/RTF and
-finalization metrics with their limitations. It never converts replay timing to
-speech-to-visible-partial latency and never starts inference or a paid operation.
-Qualification evidence is a repeated response field and is consumed through
-Program Runtime's raw response projection; response metadata is not treated as
-the evidence list. The resolver scans up to 1,024 persisted rows, using a
-sentinel above that bound rather than silently truncating history. This
-distinction is covered by the board regression.
+Run `program-runtime library run audio-tools.setpoint-read` without inputs.
+The v4 board reads the product API's automatic dictation selector, engine
+inventory and provider health. Compare `signals.route_evidence` with
+`audio-tools stt route-evidence --json` for the same host, condition and
+rule digest. The selector reads the evidence store without recording a
+fallback or invoking inference. A degraded fallback has no eligible routes.
+A failed or inconsistent read leaves the entire route observation unknown.
 
-The v3 program enumerates all 20 targets with `target_revision=portable-voice-v2`
-and resolves required rows through the owner-backed receipt join. It retains the
-original row IDs and adds targets from the current contract revision; its target strings summarize scope, not
-approved numeric bands. The all-published-targets regression catches inventory
-drift. Missing receipts remain unknown, while the two excluded rows are explicit.
-The join rejects mismatched target,
-method, corpus, build, device or policy revisions; missing attempts; early EOF;
-failed children; missing entitlement/settlement proof; and simulated evidence
-presented as native or live. Receipt ownership remains the producer's
-responsibility. The current v3 program consumes only resulting target-aware
-receipts; it does not create them or embed billing rules/provider qualification
-policy in Python.
+All 20 targets remain visible under `portable-voice-v2`, including two
+excluded rows. Acceptance stays unknown. The retired experiment service
+and its receipt join are no longer inputs. Require independent, matching
+product evidence for qualification.
 
 Run local branch regressions with `python3 -m unittest discover -s
 scenarios/audio-tools/test -p 'test_setpoint_read.py'` from the repository root.

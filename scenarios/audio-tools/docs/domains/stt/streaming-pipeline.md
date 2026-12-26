@@ -407,6 +407,32 @@ matching the unary transcription limit; it emits a typed refusal before
 acknowledging audio beyond that bound, leaving the session ledger as the
 replay owner rather than silently dropping the turn.
 
+### Diagnosing speaker review
+
+For a controlled recording, inspect the API log entries beginning with
+`speaker-verify:` during the recording. The stream adapter records one
+decision per evaluated segment. These entries omit transcript text, profile
+IDs and remote error strings. Concurrent turns can interleave.
+
+| Session phase | Interpretation |
+|---|---|
+| `warmup` | Filter mode has less than `minimum` seconds of usable speech. A low score may reach review. |
+| `filter` | The session has enough evidence to compare its smoothed score to the threshold. |
+| `advisory` | A scored segment can pass even if it did not match. |
+| `insufficient` | The verifier found too little voiced audio. The segment does not advance the session clock. |
+| `unavailable` | No usable verifier result. Check the resource and configured profiles. |
+
+Read `matched` for the current segment and `allowed` for the session.
+A segment with `matched=false` and `allowed=true` still needs review.
+`accrued` sums only sufficient, evaluated speech. Zero in the warm-up or
+smoothing configuration selects the server default. Negative times,
+nonfinite values and smoothing outside [0, 1] are rejected on update.
+
+The adapter logs before downstream fallback handling. Trust the final
+segment policy for delivery. Missing audio can bypass the adapter, and
+failed extraction can degrade even a successful identity match. Browser
+review does not imply the verifier was offline.
+
 ## Event-durability contract
 
 **This is the single, authoritative statement of the streaming-audio delivery

@@ -340,3 +340,75 @@ func goodToneSamples(durationMs int, baseHz, phase float64) []float64 {
 	}
 	return out
 }
+
+func TestSinglePerfectTakeCannotOutrankCompleteDictationCohort(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	store, err := Open(filepath.Join(dir, "matched.db"))
+	require.NoError(t, err)
+	defer store.Close()
+	for i, key := range []string{"fox", "fox", "second"} {
+		route := "whisper-small"
+		text := "the quick brown fox jumps over a lazy dog"
+		if i == 0 {
+			route = "whisper-medium"
+			text = "the quick brown fox jumps over the lazy dog"
+		}
+		rec := dictateRecord(t, dir, route, "gpu", route+key, text, 100, "")
+		rec.CaseKey = key
+		_, err = IngestProducerRecord(ctx, store, DefaultSensors(), rec)
+		require.NoError(t, err)
+	}
+	choice, err := Select(ctx, store, DefaultRule(), ChoiceRequest{Job: JobDictate, Platform: "linux/amd64", Condition: "gpu"})
+	require.NoError(t, err)
+	require.False(t, choice.Degraded)
+	require.Equal(t, "whisper-small", choice.RouteID)
+	require.Contains(t, choice.Candidates[0].RejectionReasons, "incomplete_cohort:1/2")
+}
+
+func TestDictationCorpusAndNoTarget(t *testing.T) {
+	ctx := t.Context()
+	dir := t.TempDir()
+	store, err := Open(filepath.Join(dir, "controls.db"))
+	require.NoError(t, err)
+	defer store.Close()
+	cfg := DefaultSensors()
+	for i, ref := range []string{"one", "two", "three four five six seven eight nine ten", ""} {
+		rec := dictateRecord(t, dir, "whisper-small", "cpu", ref+"case", ref, 100, "2026-12-26T00:00:00Z")
+		rec.CaseKey = rec.RecordID
+		rec.ReferenceText = ref
+		if i == 2 {
+			rec.HypothesisText = "three four five six seven eight"
+		}
+		if i == 3 {
+			rec.AudioPath = writeFixture(t, dir, "silence.wav", make([]float64, 16000))
+			rec.NoTarget = true
+			_, err = IngestProducerRecord(ctx, store, cfg, rec)
+			require.ErrorContains(t, err, "completed attempt")
+			rec.Completed = true
+		}
+		got, err := IngestProducerRecord(ctx, store, cfg, rec)
+		require.NoError(t, err)
+		if rec.NoTarget {
+			require.True(t, got.Passed)
+		}
+	}
+	req := ChoiceRequest{Job: JobDictate, Platform: "linux/amd64", Condition: "cpu"}
+	choice, err := Select(ctx, store, DefaultRule(), req)
+	require.NoError(t, err)
+	require.False(t, choice.Degraded, choice.Reason)
+	require.Equal(t, 0.2, choice.Candidates[0].Values["wer"])
+	require.Equal(t, 0.666667, choice.Candidates[0].Values["zero_edit_rate"])
+	bad := dictateRecord(t, dir, "whisper-small", "cpu", "bad", "...", 100, "2026-12-26T00:01:00Z")
+	bad.ReferenceText = ""
+	bad.CaseKey = "case"
+	bad.NoTarget = true
+	bad.Completed = true
+	got, err := IngestProducerRecord(ctx, store, cfg, bad)
+	require.NoError(t, err)
+	require.False(t, got.Passed)
+	choice, err = Select(ctx, store, DefaultRule(), req)
+	require.NoError(t, err)
+	require.True(t, choice.Degraded)
+	require.Contains(t, choice.Reason, "false_insertion")
+}

@@ -16,10 +16,10 @@ import (
 )
 
 func TestDisabledConfigurationsDoNotConstructSpeakerStages(t *testing.T) {
-	if got := NewIsolation(sttpipeline.SpeakerConfig{}, nil, nil); got != nil {
-		t.Fatalf("NewIsolation() = %T; want nil for disabled config", got)
+	if got, _ := NewStreamStages(t.Context(), sttpipeline.SpeakerConfig{}, nil, nil); got != nil {
+		t.Fatalf("NewStreamStages() = %T; want nil for disabled config", got)
 	}
-	if got := NewExtraction(sttpipeline.SpeakerConfig{Enabled: true, ExtractionEnabled: true, ProfileIDs: []string{"profile-a"}}, nil); got != nil {
+	if got := NewExtraction(t.Context(), sttpipeline.SpeakerConfig{Enabled: true, ExtractionEnabled: true, ProfileIDs: []string{"profile-a"}}, nil); got != nil {
 		t.Fatalf("NewExtraction() = %T; want nil without a speaker client", got)
 	}
 }
@@ -39,13 +39,16 @@ func TestStreamExtractionSkipsWindowsThatCannotMeetVerificationFloor(t *testing.
 			_, _ = w.Write(make([]byte, audioformat.CanonicalSampleRate*audioformat.CanonicalBytesPerSample))
 		case "/v1/verify":
 			verifyCalls.Add(1)
-			_ = json.NewEncoder(w).Encode(sttpipeline.SpeakerVerifyResult{Score: .75, Matched: true, Sufficient: true})
+			_ = json.NewEncoder(w).Encode(sttpipeline.SpeakerVerifyResult{ProfileID: "reader", Score: .75, Matched: true, Sufficient: true})
 		}
 	}))
 	defer server.Close()
-	extract := NewExtraction(sttpipeline.SpeakerConfig{
-		Enabled: true, Mode: "filter", ExtractionEnabled: true, ProfileIDs: []string{"reader"}, Threshold: .5,
+	extract := NewExtraction(t.Context(), sttpipeline.SpeakerConfig{
+		Enabled: true, Mode: "filter", ExtractionEnabled: true, ProfileIDs: []string{"reader"}, Threshold: .5, FallbackWithoutVerification: true,
 	}, &sttpipeline.SpeakerClient{BaseURL: server.URL, Doer: server.Client()})
+	if extract == nil || infoCalls.Load() != 1 {
+		t.Fatal("healthy optional extraction should probe and reuse metadata")
+	}
 	ctx := context.Background()
 	second := audioformat.CanonicalSampleRate * audioformat.CanonicalBytesPerSample
 	for _, size := range []int{second / 2, second * 4 / 5, second - audioformat.CanonicalBytesPerSample} {

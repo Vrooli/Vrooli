@@ -10,6 +10,7 @@ const { listRetired, readRetiredRecordingWav } = vi.hoisted(() => ({
 }));
 
 vi.mock("@vrooli/audio-capture-browser", () => ({
+  REVIEW_CHANGED: "vrooli:local-recording-change",
   IndexedDBTurnJournalStore: class {
     static readonly RETENTION_MS = 24 * 60 * 60 * 1000;
     listRetired = listRetired;

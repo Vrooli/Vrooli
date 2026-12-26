@@ -38,17 +38,21 @@ func TestVADSegmenter_RetainsAudioAfterProviderFailure(t *testing.T) {
 	got := runStrategy(t, context.Background(), strat, sttchain.StreamStart{}, chunksFrom(audio))
 
 	var segments []string
-	var errorsSeen int
+	var retries int
 	for _, ev := range got {
 		switch ev.Kind {
 		case sttchain.StreamEventSegment:
 			segments = append(segments, ev.Segment.Text)
 		case sttchain.StreamEventError:
-			errorsSeen++
+			t.Fatalf("browser would terminate a recoverable turn: %v", ev.Error)
+		case sttchain.StreamEventSessionStatus:
+			require.Equal(t, "retrying", ev.SessionStatus.State)
+			require.NotContains(t, ev.SessionStatus.RecoveryGuidance, "temporary provider outage")
+			retries++
 		}
 	}
 	require.GreaterOrEqual(t, calls, 2, "a later VAD boundary must retry the retained segment")
-	require.GreaterOrEqual(t, errorsSeen, 1, "the provider failure must be observable")
+	require.Equal(t, 1, retries, "a retained attempt must be visible as a status")
 	require.Contains(t, segments, "recovered speech", "retained audio must reach the consumer after retry")
 }
 
@@ -362,4 +366,107 @@ func TestVADSegmenter_TimedOutTickAfterMultipleSegmentCuts(t *testing.T) {
 		"continued-silence contract: expected at least 2 SilenceTimedOut=true ticks "+
 			"(one at the cut, one in subsequent silence after hasVoiced was reset), got %d",
 		timedOutCount)
+}
+
+func TestDictationPauseKeepsOneDecodeUntilRelease(t *testing.T) {
+	for _, pause := range []int{600, 2500, 5000} {
+		t.Run(fmt.Sprint(pause), func(t *testing.T) {
+			audio := append(testaudio.SineSamples(440, 400), testaudio.SilenceSamples(pause)...)
+			audio = append(audio, testaudio.SineSamples(660, 400)...)
+			prov := sttmocks.NewFakeProvider(sttchain.TierLocal, sttchain.ProviderTraits{})
+			var inputs [][]byte
+			prov.TranscribeFn = func(_ context.Context, r sttchain.Request) (*sttchain.Result, error) {
+				inputs = append(inputs, r.Audio)
+				return &sttchain.Result{Text: "Keep going.", Tier: sttchain.TierLocal}, nil
+			}
+			events := runStrategy(t, t.Context(), &strategy.VADSegmenter{Provider: prov, SilenceMs: 600}, sttchain.StreamStart{Dictation: true}, chunksFrom(audio))
+			require.Len(t, inputs, 1)
+			require.Equal(t, audio, inputs[0])
+			segments := 0
+			var timeout bool
+			for _, e := range events {
+				if e.Segment != nil {
+					segments++
+					require.Equal(t, int64(len(audio)/2), e.Segment.EndSample)
+				}
+				if e.VadState != nil && e.VadState.SilenceTimedOut {
+					timeout = true
+				}
+			}
+			require.True(t, timeout, "the silence tick remains observable")
+			require.Equal(t, 1, segments)
+			require.Equal(t, "Keep going.", events[len(events)-1].Done.FinalText)
+		})
+	}
+}
+
+func TestDictationPreservesBoundOnContinuousSpeech(t *testing.T) {
+	prov := sttmocks.NewFakeProvider(sttchain.TierLocal, sttchain.ProviderTraits{})
+	var sizes []int
+	prov.TranscribeFn = func(_ context.Context, r sttchain.Request) (*sttchain.Result, error) {
+		sizes = append(sizes, len(r.Audio))
+		return &sttchain.Result{Text: fmt.Sprint(len(sizes)), Tier: sttchain.TierLocal}, nil
+	}
+	runStrategy(t, t.Context(), &strategy.VADSegmenter{Provider: prov, MaxSegmentMs: 1000}, sttchain.StreamStart{Dictation: true}, chunksFrom(testaudio.SineSamples(440, 2400)))
+	require.Equal(t, []int{32000, 32000, 12800}, sizes)
+}
+
+func TestDictationLimitUsesPreviousPauseWithoutLosingVoicedSuffix(t *testing.T) {
+	audio := append(testaudio.SineSamples(440, 2200), testaudio.SilenceSamples(700)...)
+	audio = append(audio, testaudio.SineSamples(660, 1100)...)
+	prov := sttmocks.NewFakeProvider(sttchain.TierLocal, sttchain.ProviderTraits{})
+	var inputs [][]byte
+	prov.TranscribeFn = func(_ context.Context, r sttchain.Request) (*sttchain.Result, error) {
+		inputs = append(inputs, r.Audio)
+		return &sttchain.Result{Text: fmt.Sprint(len(inputs)), Tier: sttchain.TierLocal}, nil
+	}
+	runStrategy(t, t.Context(), &strategy.VADSegmenter{Provider: prov, MaxSegmentMs: 4000, SilenceMs: 600}, sttchain.StreamStart{Dictation: true}, chunksFrom(audio))
+	require.Equal(t, 2, len(inputs))
+	require.GreaterOrEqual(t, len(inputs[0]), 2200*32)
+	require.LessOrEqual(t, len(inputs[0]), 2900*32)
+	require.Equal(t, audio, append(inputs[0], inputs[1]...))
+}
+
+func TestDictationRetainedAttemptTerminatesOnlyAtRelease(t *testing.T) {
+	for _, recoverAtRelease := range []bool{false, true} {
+		t.Run(fmt.Sprint(recoverAtRelease), func(t *testing.T) {
+			audio := testaudio.SineSamples(440, 1020)
+			prov := sttmocks.NewFakeProvider(sttchain.TierLocal, sttchain.ProviderTraits{})
+			var attempts [][]byte
+			prov.TranscribeFn = func(_ context.Context, req sttchain.Request) (*sttchain.Result, error) {
+				attempts = append(attempts, req.Audio)
+				if len(attempts) == 1 {
+					return nil, nil
+				}
+				if !recoverAtRelease {
+					return nil, errors.New("still unavailable")
+				}
+				return &sttchain.Result{Text: "whole turn"}, nil
+			}
+			events, err := runStrategyResult(t, t.Context(), &strategy.VADSegmenter{Provider: prov, MaxSegmentMs: 1000}, sttchain.StreamStart{SessionID: "turn", Generation: 2, Dictation: true}, chunksFrom(audio))
+			require.Equal(t, recoverAtRelease, err == nil, "unexpected release result: %v", err)
+			require.Equal(t, 2, len(attempts))
+			require.Equal(t, audio, attempts[1])
+			var sequence []string
+			for _, event := range events {
+				switch event.Kind {
+				case sttchain.StreamEventSessionStatus:
+					require.Equal(t, "turn", event.SessionStatus.SessionID)
+					require.EqualValues(t, 2, event.SessionStatus.Generation)
+					sequence = append(sequence, event.SessionStatus.State)
+				case sttchain.StreamEventError:
+					sequence = append(sequence, "failed")
+				case sttchain.StreamEventSegment:
+					sequence = append(sequence, event.Segment.Text)
+				case sttchain.StreamEventDone:
+					sequence = append(sequence, "done")
+				}
+			}
+			outcome := "failed"
+			if recoverAtRelease {
+				outcome = "whole turn"
+			}
+			require.Equal(t, []string{"retrying", outcome, "done"}, sequence)
+		})
+	}
 }

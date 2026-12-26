@@ -1,3 +1,4 @@
+import { useLocalSnapshot } from "../../hooks/useLocalSnapshot";
 import { useCallback, useEffect, useState } from "react";
 import { strings } from "../../consts/strings";
 
@@ -13,7 +14,7 @@ export interface StudioConfig {
 
 export const CONFIG_KEY = "audio-tools.studio.config.v1";
 export const BATCH_KEY = "audio-tools.studio.batch.v1";
-export const DICTATE_NOTES_KEY = "audio-tools.studio.dictate.notes.v1";
+export const DICTATE_NOTES_KEY = "audio-tools.studio.dictate.notes.v2";
 export const SPEAK_TEXT_KEY = "audio-tools.studio.speak.text.v1";
 export const DIRECT_SCRIPT_KEY = "audio-tools.studio.direct.script.v1";
 export const TRANSCRIBE_LAST_KEY = "audio-tools.studio.transcribe.last.v1";
@@ -87,24 +88,45 @@ export function useStudioConfig() {
   return { config, update, reset };
 }
 
-/** Persist a draft string across navigation and reload so typed work is not lost. */
-export function usePersistentText(key: string, initial = "") {
-  const [value, setValue] = useState<string>(() => {
-    try {
-      return window.localStorage.getItem(key) ?? initial;
-    } catch {
-      return initial;
+/** Only explicit edits write storage. A stale render must never write back on mount. */
+export function usePersistentText(key: string, normalize?: (raw: string | null) => string | null) {
+  const { raw, read, write } = useLocalSnapshot(key, normalize);
+  const [local, setLocal] = useState<{ text: string; base: typeof raw } | null>(null);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const value = local?.text ?? raw ?? "";
+  const current = () => local !== null || read() === raw;
+  function save(change: string | ((previous: string) => string), requireStored = false): boolean {
+    const update = (previous: string) => typeof change === "function" ? change(previous) : change;
+    // Retry a temporary draft only against the version it started from.
+    // A peer may have saved a different draft while storage was full.
+    if (local === null || (local.base === raw && typeof change === "string")) {
+      try {
+        // Appending a recovered turn can rebase on a newer pending buffer.
+        // Replacing a draft or clearing a review requires the observed version.
+        write(typeof change === "function" ? previous => change(previous ?? "") || null : change || null);
+        setLocal(null);
+        setSaveFailed(false);
+        return true;
+      } catch {
+        if (typeof change !== "function" && !current()) return false;
+      }
     }
-  });
-  useEffect(() => {
-    try {
-      if (value) window.localStorage.setItem(key, value);
-      else window.localStorage.removeItem(key);
-    } catch {
-      /* storage unavailable; keep in memory for this visit */
+    if (requireStored) {
+      setSaveFailed(true);
+      return false;
     }
-  }, [key, value]);
-  return [value, setValue] as const;
+    setLocal(previous => ({
+      text: update(previous?.text ?? value),
+      base: previous ? previous.base : raw,
+    }));
+    return true;
+  }
+  return [value, save, current, {
+    temporary: saveFailed || local !== null || raw === undefined,
+    // A temporary correction can still have a saved original underneath it.
+    saved: local ? local.base : raw,
+    conflict: local !== null && local.base !== raw,
+  }] as const;
 }
 
 export type BatchKind = "video" | "audio" | "documents" | "other";

@@ -64,7 +64,7 @@ func TestEvaluateSpeakerBatchPreservesOrderedDecision(t *testing.T) {
 		if err := json.Unmarshal([]byte(r.FormValue("profile_ids")), &ids); err != nil || !slices.Equal(ids, profileIDs) {
 			t.Errorf("unexpected profile order %v, err=%v", ids, err)
 		}
-		if got := r.FormValue("threshold"); got != "0.500000" {
+		if got := r.FormValue("threshold"); got != "0.5" {
 			t.Errorf("unexpected threshold %q", got)
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{
@@ -301,5 +301,21 @@ func TestFormatSpeakerDecisionError(t *testing.T) {
 	d := SpeakerDecision{ErrorMessage: "boom"}
 	if got := FormatSpeakerDecisionError(d); !strings.Contains(got, "boom") {
 		t.Fatalf("expected error message threaded through, got %q", got)
+	}
+}
+
+func TestZeroSimilarityCountsTowardSessionRejection(t *testing.T) {
+	cfg := SpeakerConfig{Enabled: true, Mode: "filter", Threshold: 0.5, ProfileIDs: []string{"p1"}, FallbackWithoutVerification: true}
+	client := fakeVerifyClient(t, 0)
+	state := NewSessionSpeakerState(cfg)
+	for segment := 1; segment <= 2; segment++ {
+		d := EvaluateSpeaker(context.Background(), cfg, client, []byte{0, 0})
+		if !d.Applied || d.Allowed || d.Matched || d.ProfileID != "p1" || d.Score != 0 {
+			t.Fatalf("a sufficient zero score is a verified non-match: %+v", d)
+		}
+		allowed := state.Observe(d).Allowed
+		if allowed != (segment == 1) {
+			t.Fatalf("segment %d: expected rejection after warm-up, allowed=%t", segment, allowed)
+		}
 	}
 }

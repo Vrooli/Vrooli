@@ -7,6 +7,7 @@ import (
 	"audio-tools/internal/stt"
 	"audio-tools/internal/stt/chain"
 	"audio-tools/internal/stt/egress"
+	"audio-tools/internal/stt/quality"
 	sttmocks "audio-tools/testsupport/stt/chain/mocks"
 )
 
@@ -30,12 +31,12 @@ func runBuffered(t *testing.T, res *sttchain.Result, cfg stt.StreamConfig) []stt
 }
 
 type previewSpeakerPolicy struct {
-	allowMissing, match bool
+	allowMissing, match, advisory bool
 }
 
 func (s previewSpeakerPolicy) AllowMissingAudio() bool { return s.allowMissing }
 func (s previewSpeakerPolicy) Evaluate(context.Context, []byte) egress.SpeakerVerdict {
-	return egress.SpeakerVerdict{Allowed: s.match, Applied: true}
+	return egress.SpeakerVerdict{Allowed: s.match || s.advisory, Applied: true, Matched: s.match}
 }
 
 func TestSpeakerFilterRequiresExactAudioBeforePublishingStreamText(t *testing.T) {
@@ -60,7 +61,7 @@ func TestSpeakerFilterRequiresExactAudioBeforePublishingStreamText(t *testing.T)
 			}
 			in <- sttchain.StreamEvent{Kind: sttchain.StreamEventDone, Done: &sttchain.DoneEvent{FinalText: "ungated terminal"}}
 			close(in)
-			runEgress(context.Background(), gate, nil, in, out, nil, nil, make(chan error, 1))
+			runEgress(context.Background(), false, gate, nil, in, out, nil, nil, make(chan error, 1))
 			close(out)
 			events := drain(out)
 			partials, rejections := 0, 0
@@ -102,7 +103,7 @@ func TestRunEgressNormalizesPartialText(t *testing.T) {
 	in <- sttchain.StreamEvent{Kind: sttchain.StreamEventPartial, Partial: &sttchain.PartialEvent{Text: " preview one\n preview two "}}
 	in <- sttchain.StreamEvent{Kind: sttchain.StreamEventDone, Done: &sttchain.DoneEvent{FinalText: " final one\n final two "}}
 	close(in)
-	runEgress(context.Background(), gate, nil, in, out, nil, nil, make(chan error, 1))
+	runEgress(context.Background(), false, gate, nil, in, out, nil, nil, make(chan error, 1))
 	close(out)
 	events := drain(out)
 	if len(events) != 2 || events[0].Partial == nil || events[0].Partial.Text != "preview one preview two" {
@@ -188,5 +189,69 @@ func TestSegmenter_EgressEmitsConfidentSpeech(t *testing.T) {
 	}
 	if got := doneOf(t, out).FinalText; got != "the quick brown fox" {
 		t.Fatalf("unexpected FinalText %q", got)
+	}
+}
+
+func TestSinglePhraseReviewRequiresCompletedPolicy(t *testing.T) {
+	for _, tc := range []struct {
+		name, text                                         string
+		dictation, repeat, low, missing, unknown, rejected bool
+		speaker                                            egress.SpeakerIsolation
+		want                                               string
+	}{
+		{name: "ordinary phrase", text: "Thank you.", dictation: true, want: "Thank you."},
+		{name: "verified", text: "Thanks!", dictation: true, speaker: previewSpeakerPolicy{match: true}, want: "Thanks!"},
+		{name: "advisory without match", rejected: true, text: "Thanks!", dictation: true, speaker: previewSpeakerPolicy{advisory: true}},
+		{name: "rejected", rejected: true, text: "Thanks!", dictation: true, speaker: previewSpeakerPolicy{}},
+		{name: "degraded", rejected: true, text: "Thanks!", dictation: true, missing: true, speaker: previewSpeakerPolicy{allowMissing: true}},
+		{name: "not dictation", text: "Thanks!"},
+		{name: "noise marker", text: "[BLANK_AUDIO]", dictation: true},
+		{name: "empty", text: "...", dictation: true},
+		{name: "multiple segments", text: "So.", dictation: true, repeat: true},
+		{name: "no confidence", text: "Thanks!", dictation: true, unknown: true},
+		{name: "low confidence", text: "So.", dictation: true, low: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			gate := quality.New(stt.Defaults(), nil, tc.speaker).Gate()
+			in, out := make(chan sttchain.StreamEvent, 4), make(chan sttchain.StreamEvent, 4)
+			seg := &sttchain.SegmentEvent{Text: tc.text, Audio: []byte{1, 0}}
+			if !tc.unknown {
+				seg.Confidence = &sttchain.Confidence{NoSpeechProb: .1, AvgLogProb: -.5}
+			}
+			if tc.low {
+				seg.Confidence = &sttchain.Confidence{NoSpeechProb: .99, AvgLogProb: -2}
+			}
+			if tc.missing {
+				seg.Audio = nil
+			}
+			ev := sttchain.StreamEvent{Kind: sttchain.StreamEventSegment, Segment: seg}
+			in <- ev
+			if tc.repeat {
+				in <- ev
+			}
+			in <- sttchain.StreamEvent{Kind: sttchain.StreamEventDone, Done: &sttchain.DoneEvent{FinalText: tc.text, ReviewText: "untrusted"}}
+			close(in)
+			runEgress(context.Background(), tc.dictation, gate, nil, in, out, nil, nil, make(chan error, 1))
+			close(out)
+			var done *sttchain.DoneEvent
+			rejected := false
+			for event := range out {
+				if event.SpeakerRejection != nil {
+					rejected = true
+				}
+				if event.Segment != nil {
+					t.Fatal("review leaked as commit")
+				}
+				if event.Done != nil {
+					done = event.Done
+				}
+			}
+			if rejected != tc.rejected {
+				t.Fatalf("speaker rejection sent=%t, want %t", rejected, tc.rejected)
+			}
+			if done == nil || done.FinalText != "" || done.ReviewText != tc.want {
+				t.Fatalf("got %+v, want only review %q", done, tc.want)
+			}
+		})
 	}
 }

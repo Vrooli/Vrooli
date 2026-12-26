@@ -1,5 +1,6 @@
+import { createVoiceProviderFailure, type VoiceProviderFailure } from "@vrooli/audio-capture-browser";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { renderWithProviders } from "../../test-utils";
@@ -12,14 +13,14 @@ const constructed: Array<{
   stop: ReturnType<typeof vi.fn>;
   dispose: ReturnType<typeof vi.fn>;
   onResult: ((s: string) => void) | null;
-  onError: ((s: string) => void) | null;
+  onError: ((s: VoiceProviderFailure) => void) | null;
   onPartial: ((s: string) => void) | null;
 }> = [];
 
 vi.mock("../../audio-integration", () => ({
   PcmVoiceStreamProvider: class {
     onResult: ((s: string) => void) | null = null;
-    onError: ((s: string) => void) | null = null;
+    onError: ((s: VoiceProviderFailure) => void) | null = null;
     onPartial: ((s: string) => void) | null = null;
     start = vi.fn().mockResolvedValue(undefined);
     stop = vi.fn();
@@ -76,7 +77,7 @@ describe("LiveTry", () => {
       screen.getByRole("button", { name: new RegExp(strings.diagnostics.liveStart, "i") }),
     );
     await waitFor(() => expect(constructed[0]).toBeTruthy());
-    constructed[0]?.onResult?.("hello world");
+    act(() => constructed[0]?.onResult?.("hello world"));
     expect(await screen.findByText(/^hello world$/)).toBeInTheDocument();
     expect(onTrace).toHaveBeenCalledWith(expect.objectContaining({ providerId: "voice-stream" }));
   });
@@ -88,7 +89,8 @@ describe("LiveTry", () => {
       screen.getByRole("button", { name: new RegExp(strings.diagnostics.liveStart, "i") }),
     );
     await waitFor(() => expect(constructed[0]).toBeTruthy());
-    constructed[0]?.onError?.("mic-failed");
-    expect(await screen.findByText(/^mic-failed$/)).toBeInTheDocument();
+    const failure = createVoiceProviderFailure("microphone_device_busy");
+    act(() => constructed[0]?.onError?.(failure));
+    expect(await screen.findByText(failure.message)).toBeInTheDocument();
   });
 });

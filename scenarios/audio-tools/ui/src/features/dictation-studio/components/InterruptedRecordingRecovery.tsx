@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { IndexedDBTurnJournalStore, readRetiredRecordingWav, type RetiredTurn } from "@vrooli/audio-capture-browser";
+import { REVIEW_CHANGED, IndexedDBTurnJournalStore, readRetiredRecordingWav, type RetiredTurn } from "@vrooli/audio-capture-browser";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { strings } from "../../../consts/strings";
 import { useTranslation } from "../../../i18n";
@@ -23,6 +23,7 @@ export function InterruptedRecordingRecovery({ current, onDownload }: Props) {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const update = () => refresh((value) => value + 1);
     const visible = () => { if (!document.hidden) update(); };
+    window.addEventListener(REVIEW_CHANGED, update);
     window.addEventListener("focus", update);
     document.addEventListener("visibilitychange", visible);
     void store.listRetired().then((available) => {
@@ -36,6 +37,7 @@ export function InterruptedRecordingRecovery({ current, onDownload }: Props) {
     return () => {
       cancelled = true;
       clearTimeout(timer);
+      window.removeEventListener(REVIEW_CHANGED, update);
       window.removeEventListener("focus", update);
       document.removeEventListener("visibilitychange", visible);
     };

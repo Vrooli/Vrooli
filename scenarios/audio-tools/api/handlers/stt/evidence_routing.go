@@ -6,6 +6,7 @@ import (
 	"runtime"
 	"strings"
 
+	"audio-tools/internal/catalog"
 	"audio-tools/internal/evidence"
 	"audio-tools/internal/stt/chain"
 	sttv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/stt"
@@ -40,6 +41,16 @@ func evidenceHostPlatform() string {
 	return runtime.GOOS + "/" + runtime.GOARCH
 }
 
+// The automatic batch cell describes the local baseline engine. A host
+// device node cannot tell us which backend this process actually launched.
+func (h *connectHandler) dictationCondition() string {
+	model, ok := catalog.DefaultModels().ByID(h.deps.EvidenceRouter.FallbackRoute(evidence.JobDictate))
+	if !ok || len(model.EngineIDs) != 1 {
+		return "unobserved"
+	}
+	return h.deps.EngineResolver.ObservedDeviceClass(model.EngineIDs[0])
+}
+
 // resolveEvidenceRoute consults the checked evidence store before automatic
 // dictation routing. It returns the decision and any model pin the chain
 // should use. A selection error fails closed when the fallback cannot be
@@ -53,10 +64,25 @@ func (h *connectHandler) resolveEvidenceRoute(ctx context.Context, chainReq *stt
 	match := evidence.MatchRequest{
 		Job:       evidence.JobDictate,
 		Platform:  evidenceHostPlatform(),
-		Condition: evidence.DetectDeviceClass(""),
+		Condition: h.dictationCondition(),
 	}
 	d := evidenceRouteDecision{
 		Present: true, Job: string(match.Job), Platform: match.Platform, Condition: match.Condition,
+	}
+	// Pin the declared local fallback too. Leaving Model empty executes the
+	// chain default, which may be a different model from the route in the trace.
+	fallback := func(route string) (evidenceRouteDecision, error) {
+		d.Degraded = true
+		d.ServedRoute = route
+		if chainReq != nil && h.deps.Chain.SupportsLocalBatchModel(route) {
+			chainReq.Model = route
+			d.BaseModel = route
+		} else {
+			d.ServedRoute = h.deps.Chain.DefaultLocalBatchModel()
+			d.BaseModel = d.ServedRoute
+			d.Reason += "; declared fallback unavailable, using local default"
+		}
+		return d, nil
 	}
 	explain, err := router.Explain(ctx, match)
 	if err != nil {
@@ -69,11 +95,9 @@ func (h *connectHandler) resolveEvidenceRoute(ctx context.Context, chainReq *stt
 		d.RuleSHA256 = evidence.RuleSHA256()
 		d.ChoiceRoute = fb.FallbackRouteID
 		d.ChoiceDegraded = true
-		d.ServedRoute = fb.FallbackRouteID
-		d.Degraded = true
 		d.Reason = fb.Cause
 		d.Summary = "evidence selection failed; degraded fallback recorded"
-		return d, nil
+		return fallback(fb.FallbackRouteID)
 	}
 	d.RuleID = explain.Rule.ID
 	d.RuleSHA256 = explain.Rule.SHA256
@@ -82,9 +106,7 @@ func (h *connectHandler) resolveEvidenceRoute(ctx context.Context, chainReq *stt
 	d.ChoiceDegraded = explain.Choice.Degraded
 	d.Reason = explain.Choice.Reason
 	if explain.Choice.Degraded {
-		d.Degraded = true
-		d.ServedRoute = explain.Choice.RouteID
-		return d, nil
+		return fallback(explain.Choice.RouteID)
 	}
 	if chainReq != nil && h.deps.Chain != nil && h.deps.Chain.SupportsLocalBatchModel(explain.Choice.RouteID) {
 		chainReq.Model = explain.Choice.RouteID
@@ -120,11 +142,8 @@ func (h *connectHandler) resolveEvidenceRoute(ctx context.Context, chainReq *stt
 		return d, fmt.Errorf("evidence selected route %s which cannot be served and recording the degraded fallback failed: %w",
 			explain.Choice.RouteID, recErr)
 	}
-	d.Degraded = true
-	d.ServedRoute = fb.FallbackRouteID
-	d.BaseModel = fb.FallbackRouteID
 	d.Reason = fb.Cause
-	return d, nil
+	return fallback(fb.FallbackRouteID)
 }
 
 // applyEvidencePostProcessor applies the selected contract's transforms to the

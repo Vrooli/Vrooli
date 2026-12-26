@@ -28,8 +28,9 @@ type OperatorPicksRule struct {
 
 // RankCriterion is one lexicographic metric criterion.
 type RankCriterion struct {
-	Metric    string `json:"metric"`
-	Direction string `json:"direction"`
+	Aggregation string `json:"aggregation,omitempty"`
+	Metric      string `json:"metric"`
+	Direction   string `json:"direction"`
 }
 
 // FallbackRule declares what happens when no measured route is eligible.
@@ -166,12 +167,33 @@ func VerifyRuleBytes(raw []byte) error {
 				return fmt.Errorf("job %q repeats ranking metric %q", job, c.Metric)
 			}
 			seenMetric[metric] = true
+			expected := ""
+			if job == JobDictate {
+				switch metric {
+				case "wer":
+					if c.Direction != "asc" {
+						return fmt.Errorf("dictation must minimize WER")
+					}
+					expected = "corpus_wer"
+				case "zero_edit_rate":
+					if c.Direction != "desc" {
+						return fmt.Errorf("dictation must maximize exact matches")
+					}
+					expected = "exact_fraction"
+				}
+			}
+			if c.Aggregation != expected {
+				return fmt.Errorf("job %q metric %q requires aggregation %q", job, metric, expected)
+			}
 			if strings.Contains(metric, "naturalness") || strings.Contains(metric, "mos") {
 				return fmt.Errorf("job %q ranks automatic naturalness metric %q; naturalness is a defect floor only", job, c.Metric)
 			}
 			if c.Direction != "asc" && c.Direction != "desc" {
 				return fmt.Errorf("job %q criterion %q has invalid direction %q", job, c.Metric, c.Direction)
 			}
+		}
+		if job == JobDictate && (!seenMetric["wer"] || !seenMetric["zero_edit_rate"]) {
+			return fmt.Errorf("dictation requires WER and exact matches")
 		}
 	}
 	if rule.TieBreak != "route_id_asc" {
@@ -290,6 +312,31 @@ func Select(ctx context.Context, store *Store, rule SelectionRule, req ChoiceReq
 	if err != nil {
 		return Choice{}, err
 	}
+	vetoes, err := store.ListRouteRejections(ctx, req.Job)
+	if err != nil {
+		return Choice{}, err
+	}
+	blocked := map[string][]string{}
+	for _, v := range vetoes {
+		blocked[v.RouteID] = append(blocked[v.RouteID], "rejected:"+v.Version+":"+v.Reason+" ("+v.ResultSHA256+")")
+	}
+	// Each route contributes at most one take per case. Include cases
+	// from rejected candidates so a veto cannot shrink the comparison set.
+	cases := map[string]bool{}
+	noTarget := map[string]bool{}
+	if req.Job == JobDictate {
+		for _, ev := range evidenceRows {
+			for _, tr := range ev.Takes {
+				cases[tr.Take.CaseID] = true
+				for _, r := range tr.Readings {
+					if r.Metric == "false_insertion" {
+						noTarget[tr.Take.CaseID] = true
+					}
+				}
+			}
+		}
+	}
+	routes := DefaultServingRoutes()
 	ordering := describeOrdering(rule, criteria)
 	evals := make([]CandidateEvaluation, 0, len(evidenceRows))
 	type rankable struct {
@@ -309,8 +356,42 @@ func Select(ctx context.Context, store *Store, rule SelectionRule, req ChoiceReq
 			eval.TakeIDs = append(eval.TakeIDs, tr.Take.ID)
 		}
 		reasons := evaluateEligibility(rule, req, ev)
+		if req.Condition == "unobserved" {
+			reasons = append(reasons, "placement_unobserved")
+		}
+		if req.Job == JobDictate && len(ev.Takes) != len(cases) {
+			reasons = append(reasons, fmt.Sprintf("incomplete_cohort:%d/%d", len(ev.Takes), len(cases)))
+		}
+		reasons = append(reasons, blocked[strings.TrimSpace(ev.RouteID)]...)
+		if plan, ok := routes.Resolve(ev.RouteID); ok {
+			if err := plan.ValidateForJob(req.Job); err != nil {
+				reasons = append(reasons, err.Error())
+			}
+			digest := plan.SHA256()
+			for _, tr := range ev.Takes {
+				if tr.Take.Metadata["serving_contract_sha256"] != digest {
+					reasons = append(reasons, "unverified_serving_contract:"+digest)
+					break
+				}
+			}
+		}
+		if req.Job == JobDictate {
+			stats, err := dictationTotals(ev.Takes, noTarget)
+			if err != nil {
+				reasons = append(reasons, err.Error())
+			} else {
+				eval.Values["wer"] = round6(float64(stats.edits) / float64(stats.words))
+				eval.Values["zero_edit_rate"] = round6(float64(stats.exact) / float64(stats.positive))
+			}
+		}
 		for _, c := range criteria {
+			if c.Aggregation != "" {
+				continue
+			}
 			values := ev.MetricValues[c.Metric]
+			if req.Job == JobDictate && len(values) != len(ev.Takes) {
+				reasons = append(reasons, "incomplete_readings:"+c.Metric)
+			}
 			if len(values) == 0 {
 				reasons = append(reasons, "missing_metric:"+c.Metric)
 				continue
@@ -421,6 +502,71 @@ func evaluateEligibility(rule SelectionRule, req ChoiceRequest, ev RouteEvidence
 	return reasons
 }
 
+type dictationCounts struct{ words, edits, positive, exact int }
+
+// Reconstruct the corpus denominator from the sensor's integer counts.
+// Missing or contradictory evidence must not become a zero-error result.
+func dictationTotals(takes []TakeWithReadings, noTarget map[string]bool) (dictationCounts, error) {
+	var total dictationCounts
+	for _, tr := range takes {
+		var words, edits int
+		var hasWER, hasExact, hasControl bool
+		var exact float64
+		invalid := fmt.Errorf("invalid_dictation_readings:%s", tr.Take.ID)
+		for _, r := range tr.Readings {
+			switch r.Metric {
+			case "false_insertion":
+				if hasControl || r.Kind != "defect_floor" || !r.Passed || r.Value != 0 {
+					return total, invalid
+				}
+				hasControl = true
+			case "wer":
+				if hasWER {
+					return total, invalid
+				}
+				hasWER = true
+				for _, key := range []string{"ref_words", "substitutions", "insertions", "deletions"} {
+					n, ok := r.Detail[key].(float64)
+					if !ok || n < 0 || n > math.MaxInt32 || n != math.Trunc(n) {
+						return total, invalid
+					}
+					if key == "ref_words" {
+						words = int(n)
+					} else {
+						edits += int(n)
+					}
+				}
+				if words == 0 || round6(float64(edits)/float64(words)) != r.Value {
+					return total, invalid
+				}
+			case "zero_edit_rate":
+				if hasExact {
+					return total, invalid
+				}
+				hasExact = true
+				exact = r.Value
+			}
+		}
+		if noTarget[tr.Take.CaseID] {
+			if !hasControl || hasWER || hasExact {
+				return total, invalid
+			}
+			continue
+		}
+		if !hasWER || !hasExact || hasControl || (exact != 0 && exact != 1) || (edits == 0) != (exact == 1) {
+			return total, invalid
+		}
+		total.positive++
+		total.words += words
+		total.edits += edits
+		total.exact += int(exact)
+	}
+	if total.words == 0 {
+		return total, errors.New("missing_positive_dictation_cases")
+	}
+	return total, nil
+}
+
 func aggregate(mode string, values []float64) float64 {
 	if len(values) == 0 {
 		return 0
@@ -472,7 +618,11 @@ func describeOrdering(rule SelectionRule, criteria []RankCriterion) []string {
 		out = append(out, "operator_pick_net_wins desc")
 	}
 	for _, c := range criteria {
-		out = append(out, c.Metric+" "+c.Direction)
+		criterion := c.Metric + " " + c.Direction
+		if c.Aggregation != "" {
+			criterion += " (" + c.Aggregation + ")"
+		}
+		out = append(out, criterion)
 	}
 	if rule.OperatorPicks.Position == "after_readings" {
 		out = append(out, "operator_pick_net_wins desc")
@@ -489,7 +639,7 @@ func ExplainChoice(ctx context.Context, store *Store, rule SelectionRule, req Ch
 		return Explanation{}, err
 	}
 	criteria := rule.Ranking[string(req.Job)]
-	summary := fmt.Sprintf("Rule %s (%s, arithmetic=%s, aggregation=%s) chose route %s for job %s on %s/%s.",
+	summary := fmt.Sprintf("Rule %s (%s, arithmetic=%s, default aggregation=%s) chose route %s for job %s on %s/%s.",
 		rule.ID, RuleSHA256()[:12], rule.Arithmetic, rule.Aggregation, choice.RouteID, req.Job, req.Platform, req.Condition)
 	if choice.Degraded {
 		summary += " DEGRADED fallback: " + choice.Reason

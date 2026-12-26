@@ -605,3 +605,30 @@ func (s *Store) Ping(ctx context.Context) error {
 
 // Now returns the store's time helper for callers recording consistent rows.
 func Now() string { return time.Now().UTC().Format(time.RFC3339Nano) }
+
+// RouteRejection applies across cells for a versioned route ID. A new take
+// or operator preference cannot undo a failed qualification.
+type RouteRejection struct {
+	Job          Job    `json:"job"`
+	RouteID      string `json:"route_id"`
+	Version      string `json:"version"`
+	ResultSHA256 string `json:"result_sha256"`
+	Reason       string `json:"reason"`
+}
+
+func (s *Store) ListRouteRejections(ctx context.Context, job Job) ([]RouteRejection, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT job,route_id,version,result_sha256,reason FROM evidence_route_rejections WHERE ?='' OR job=? ORDER BY job,route_id,version,result_sha256`, job, job)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []RouteRejection
+	for rows.Next() {
+		var r RouteRejection
+		if err := rows.Scan(&r.Job, &r.RouteID, &r.Version, &r.ResultSHA256, &r.Reason); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}

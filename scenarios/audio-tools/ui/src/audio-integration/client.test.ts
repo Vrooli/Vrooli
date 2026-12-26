@@ -81,11 +81,13 @@ describe("AudioToolsProvider + useAudioToolsClient", () => {
   });
 
   it("throws when useAudioToolsClient is called outside the provider", () => {
-    expect(() => {
-      const { result } = renderHook(() => useAudioToolsClient());
-      // Access to force evaluation
-      return result.current;
-    }).toThrow(/useAudioToolsClient/);
+    const report = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      expect(() => renderHook(() => useAudioToolsClient())).toThrow(/useAudioToolsClient must be used inside/);
+      for (const [message] of report.mock.calls) expect(String(message)).toMatch(/TestComponent|useAudioToolsClient/);
+    } finally {
+      report.mockRestore();
+    }
   });
 
   it("returns undefined unavailableReason by default", () => {

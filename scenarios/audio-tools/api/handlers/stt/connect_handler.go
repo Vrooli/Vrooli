@@ -27,6 +27,7 @@ import (
 	"audio-tools/internal/stt/capacity"
 	"audio-tools/internal/stt/chain"
 	"audio-tools/internal/stt/diarization"
+	"audio-tools/internal/stt/egress"
 	"audio-tools/internal/stt/ingress"
 	"audio-tools/internal/stt/native"
 	sttpipeline "audio-tools/internal/stt/pipeline"
@@ -338,14 +339,9 @@ func (h *connectHandler) Transcribe(ctx context.Context, req *connect.Request[st
 // silently bypassing an enabled policy and gives clients an honest applied vs
 // degraded state.
 type batchSpeakerOutcome struct {
-	Allowed           bool
-	Applied           bool
-	FallbackUsed      bool
+	egress.SpeakerVerdict
 	ExtractionEnabled bool
 	Extracted         bool
-	Reason            string
-	Score             float64
-	Threshold         float64
 }
 
 const speakerExtractionDispositionKey = "speaker_extraction_disposition"
@@ -364,7 +360,7 @@ func (h *connectHandler) applyBatchSpeakerPolicy(ctx context.Context, audio []by
 	if err != nil {
 		return nil, nil, fmt.Errorf("normalize audio for speaker policy: %w", err)
 	}
-	out := &batchSpeakerOutcome{Allowed: true, ExtractionEnabled: cfg.ExtractionEnabled}
+	out := &batchSpeakerOutcome{ExtractionEnabled: cfg.ExtractionEnabled}
 	if extractor != nil {
 		cleaned, extractErr := extractor.Extract(ctx, pcm)
 		if extractErr != nil {
@@ -378,14 +374,11 @@ func (h *connectHandler) applyBatchSpeakerPolicy(ctx context.Context, audio []by
 		}
 	}
 	verdict := sttspeaker.EvaluateBatch(ctx, cfg, h.deps.SpeakerResource, pcm)
-	out.Allowed = verdict.Allowed
-	out.Applied = verdict.Applied
-	out.FallbackUsed = verdict.Allowed && (out.FallbackUsed || verdict.FallbackUsed)
-	if verdict.Reason != "" && (out.Reason == "" || !verdict.Allowed) {
-		out.Reason = verdict.Reason
+	if out.FallbackUsed && verdict.Allowed {
+		verdict.FallbackUsed = true
+		verdict.Reason = out.Reason
 	}
-	out.Score = verdict.Score
-	out.Threshold = verdict.Threshold
+	out.SpeakerVerdict = verdict
 	// Once the batch has been normalized, keep the canonical PCM fast path for
 	// recognition. This is also the format the extraction and verification
 	// adapters measure, avoiding a second decode or a container mismatch.
@@ -399,14 +392,7 @@ func (h *connectHandler) addBatchSpeakerPolicy(resp *sttv1.TranscribeResponse, o
 	if resp.PolicyDetails == nil {
 		resp.PolicyDetails = map[string]string{}
 	}
-	state := "applied"
-	if outcome.FallbackUsed || (outcome.Reason != "" && !outcome.Applied) {
-		state = "degraded"
-	}
-	if !outcome.Allowed && outcome.Reason != "" {
-		state = "rejected"
-	}
-	resp.PolicyDetails["speaker_policy"] = state
+	resp.PolicyDetails["speaker_policy"] = outcome.Policy()
 	resp.PolicyDetails["speaker_verification_applied"] = fmt.Sprintf("%t", outcome.Applied)
 	resp.PolicyDetails["speaker_extraction_applied"] = fmt.Sprintf("%t", outcome.Extracted)
 	if outcome.ExtractionEnabled {

@@ -1,11 +1,13 @@
 package stt
 
 import (
+	"audio-tools/internal/catalog"
 	"context"
 	"math"
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 	"github.com/stretchr/testify/require"
@@ -42,10 +44,14 @@ func newEvidenceTestStore(t *testing.T) *evidence.Store {
 
 func ingestEvidenceTestTake(t *testing.T, store *evidence.Store, routeID, hypothesis string, latency float64, audioPath string) ops.IngestResult {
 	t.Helper()
+	var metadata map[string]any
+	if plan, ok := evidence.DefaultServingRoutes().Resolve(routeID); ok {
+		metadata = map[string]any{"serving_contract_sha256": plan.SHA256()}
+	}
 	res, err := ops.IngestProducerRecord(context.Background(), store, evidence.DefaultSensors(), ops.ProducerRecord{
 		Producer: "stt.transcribe", RecordID: routeID + "-take", Job: evidence.JobDictate,
-		CaseKey: "dictation-fox", RouteID: routeID,
-		Platform: evidenceHostPlatform(), Condition: evidence.DetectDeviceClass(""),
+		CaseKey: "dictation-fox", RouteID: routeID, Metadata: metadata,
+		Platform: evidenceHostPlatform(), Condition: "cpu",
 		LatencyMs: latency, AudioPath: audioPath,
 		ReferenceText:  "the quick brown fox jumps over the lazy dog",
 		HypothesisText: hypothesis,
@@ -99,7 +105,7 @@ func TestTranscribeAutomaticDictationUsesEvidenceSelection(t *testing.T) {
 	ingestEvidenceTestTake(t, store, "whisper-medium", "the quick brown fox jumps over the lazy dog", 200, audio)
 
 	fx := newEvidenceChainFixture()
-	client := newSTTRuntimeClient(t, Deps{
+	client := newSTTRuntimeClient(t, Deps{EngineResolver: testCPUPlacement(t),
 		Chain:          fx.chain,
 		EvidenceRouter: evidence.NewRouter(store, evidence.DefaultRule()),
 	})
@@ -111,12 +117,12 @@ func TestTranscribeAutomaticDictationUsesEvidenceSelection(t *testing.T) {
 	require.Equal(t, "whisper-medium", details["evidence_choice_route"])
 	require.Equal(t, "true", details["evidence_applied"])
 	require.Equal(t, "false", details["evidence_degraded"])
-	require.Equal(t, "audio-evidence-lexicographic-v1", details["evidence_rule_id"])
+	require.Equal(t, evidence.DefaultRule().ID, details["evidence_rule_id"])
 	require.Equal(t, evidence.RuleSHA256(), details["evidence_rule_sha256"])
 	require.Contains(t, res.Header().Get("x-audio-tools-evidence-route"), "choice=whisper-medium")
 
 	// Operator pick outranks machine readings in the live choice formula.
-	takes, err := store.ListTakes(ctx, evidence.JobDictate, evidenceHostPlatform(), evidence.DetectDeviceClass(""))
+	takes, err := store.ListTakes(ctx, evidence.JobDictate, evidenceHostPlatform(), "cpu")
 	require.NoError(t, err)
 	var smallTake, mediumTake string
 	for _, take := range takes {
@@ -146,13 +152,13 @@ func TestTranscribeAutomaticDictationDegradesAndRecordsFallbackWhenUnmeasured(t 
 	ctx := context.Background()
 	store := newEvidenceTestStore(t)
 	fx := newEvidenceChainFixture()
-	client := newSTTRuntimeClient(t, Deps{
+	client := newSTTRuntimeClient(t, Deps{EngineResolver: testCPUPlacement(t),
 		Chain:          fx.chain,
 		EvidenceRouter: evidence.NewRouter(store, evidence.DefaultRule()),
 	})
 	res, err := client.Transcribe(ctx, connect.NewRequest(&sttv1.TranscribeRequest{Audio: []byte("x")}))
 	require.NoError(t, err)
-	require.Equal(t, "local text", res.Msg.GetText(), "the declared fallback route still serves the request")
+	require.Equal(t, "whisper-small", (<-fx.requests).Model)
 	details := res.Msg.GetPolicyDetails()
 	require.Equal(t, "true", details["evidence_degraded"])
 	require.Equal(t, "false", details["evidence_applied"])
@@ -174,13 +180,13 @@ func TestTranscribeAutomaticDictationRecordsUnservableRouteFallback(t *testing.T
 	audio := evidenceTestAudio(t)
 	ingestEvidenceTestTake(t, store, "dictation-dictionary-v2", "the quick brown fox jumps over the lazy dog", 50, audio)
 	fx := newEvidenceChainFixture()
-	client := newSTTRuntimeClient(t, Deps{
+	client := newSTTRuntimeClient(t, Deps{EngineResolver: testCPUPlacement(t),
 		Chain:          fx.chain,
 		EvidenceRouter: evidence.NewRouter(store, evidence.DefaultRule()),
 	})
 	res, err := client.Transcribe(ctx, connect.NewRequest(&sttv1.TranscribeRequest{Audio: []byte("x")}))
 	require.NoError(t, err)
-	require.Equal(t, "local text", res.Msg.GetText(), "unservable measured winner falls back to the declared route")
+	require.Equal(t, "whisper-small", (<-fx.requests).Model)
 	details := res.Msg.GetPolicyDetails()
 	require.Equal(t, "dictation-dictionary-v2", details["evidence_choice_route"])
 	require.Equal(t, "whisper-small", details["evidence_served_route"])
@@ -194,15 +200,53 @@ func TestTranscribeAutomaticDictationRecordsUnservableRouteFallback(t *testing.T
 	require.Equal(t, "dictation-dictionary-v2", fallbacks[0].RequestedRouteID)
 }
 
+func TestRejectedDictionaryCannotRewriteAutomaticTranscription(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "legacy.db")
+	store, err := evidence.Open(path)
+	require.NoError(t, err)
+	audio := evidenceTestAudio(t)
+	ingestEvidenceTestTake(t, store, "dictation-dictionary-v5", "the quick brown fox jumps over the lazy dog", 50, audio)
+	// Simulate an existing installation before the rejection migration.
+	_, err = store.DB().Exec("DROP TABLE evidence_route_rejections")
+	require.NoError(t, err)
+	require.NoError(t, store.Close())
+	store, err = evidence.Open(path)
+	require.NoError(t, err)
+	require.NoError(t, store.Close())
+	store, err = evidence.Open(path)
+	require.NoError(t, err)
+	defer store.Close()
+	const text = "He hurt his wrist. The Docker container. Grant the release. Do you know where it is?"
+	fx := newEvidenceChainFixtureWithText(text, nil)
+	router := evidence.NewRouter(store, evidence.DefaultRule())
+	client := newSTTRuntimeClient(t, Deps{EngineResolver: testCPUPlacement(t), Chain: fx.chain, EvidenceRouter: router})
+	res, err := client.Transcribe(context.Background(), connect.NewRequest(&sttv1.TranscribeRequest{Audio: []byte("x")}))
+	require.NoError(t, err)
+	require.Equal(t, text, res.Msg.GetText())
+	details := res.Msg.GetPolicyDetails()
+	require.Equal(t, "true", details["evidence_degraded"])
+	require.Contains(t, details["evidence_reason"], "8 critical defects")
+	require.NotContains(t, details, "evidence_post_processor_applied")
+}
+
+// Exercise the historical kept state on a disposable store only.
+func historicalDictionaryStore(t *testing.T) *evidence.Store {
+	t.Helper()
+	store := newEvidenceTestStore(t)
+	_, err := store.DB().Exec("DELETE FROM evidence_route_rejections WHERE route_id='dictation-dictionary-v5'")
+	require.NoError(t, err)
+	return store
+}
+
 func TestTranscribeAutomaticDictationServesKeptPostProcessor(t *testing.T) {
 	ctx := context.Background()
-	store := newEvidenceTestStore(t)
+	store := historicalDictionaryStore(t)
 	audio := evidenceTestAudio(t)
 	ingestEvidenceTestTake(t, store, "dictation-dictionary-v5",
 		"the quick brown fox jumps over the lazy dog", 50, audio)
 
 	fx := newEvidenceChainFixtureWithText(" Priya Patel sent the grant invoice to Acne Corporation.\n", nil)
-	client := newSTTRuntimeClient(t, Deps{
+	client := newSTTRuntimeClient(t, Deps{EngineResolver: testCPUPlacement(t),
 		Chain:          fx.chain,
 		EvidenceRouter: evidence.NewRouter(store, evidence.DefaultRule()),
 	})
@@ -230,14 +274,14 @@ func TestTranscribeAutomaticDictationServesKeptPostProcessor(t *testing.T) {
 
 func TestTranscribePostProcessorBaseModelUnavailableDegradesAndRecordsFallback(t *testing.T) {
 	ctx := context.Background()
-	store := newEvidenceTestStore(t)
+	store := historicalDictionaryStore(t)
 	audio := evidenceTestAudio(t)
 	ingestEvidenceTestTake(t, store, "dictation-dictionary-v5",
 		"the quick brown fox jumps over the lazy dog", 50, audio)
 
 	// No explicit batch models: the contract's base model is absent on this path.
 	fx := newEvidenceChainFixtureWithText("local text", map[string]sttchain.Provider{})
-	client := newSTTRuntimeClient(t, Deps{
+	client := newSTTRuntimeClient(t, Deps{EngineResolver: testCPUPlacement(t),
 		Chain:          fx.chain,
 		EvidenceRouter: evidence.NewRouter(store, evidence.DefaultRule()),
 	})
@@ -246,7 +290,7 @@ func TestTranscribePostProcessorBaseModelUnavailableDegradesAndRecordsFallback(t
 	require.Equal(t, "local text", res.Msg.GetText(), "degraded fallback serves the declared fallback route")
 	details := res.Msg.GetPolicyDetails()
 	require.Equal(t, "dictation-dictionary-v5", details["evidence_choice_route"])
-	require.Equal(t, "whisper-small", details["evidence_served_route"])
+	require.Equal(t, fx.chain.DefaultLocalBatchModel(), details["evidence_served_route"])
 	require.Equal(t, "true", details["evidence_degraded"])
 	require.Equal(t, "false", details["evidence_applied"])
 	require.Contains(t, details["evidence_reason"], "requires base model whisper-small which is not configured")
@@ -260,13 +304,13 @@ func TestTranscribePostProcessorBaseModelUnavailableDegradesAndRecordsFallback(t
 
 func TestTranscribePostProcessorDoesNotModifyFilteredTranscript(t *testing.T) {
 	ctx := context.Background()
-	store := newEvidenceTestStore(t)
+	store := historicalDictionaryStore(t)
 	audio := evidenceTestAudio(t)
 	ingestEvidenceTestTake(t, store, "dictation-dictionary-v5",
 		"the quick brown fox jumps over the lazy dog", 50, audio)
 
 	fx := newEvidenceChainFixtureWithText("Thanks for watching!", nil)
-	client := newSTTRuntimeClient(t, Deps{
+	client := newSTTRuntimeClient(t, Deps{EngineResolver: testCPUPlacement(t),
 		Chain:          fx.chain,
 		EvidenceRouter: evidence.NewRouter(store, evidence.DefaultRule()),
 	})
@@ -279,7 +323,7 @@ func TestTranscribePostProcessorDoesNotModifyFilteredTranscript(t *testing.T) {
 	require.NotContains(t, details, "evidence_post_processor_applied")
 }
 
-func TestTranscribeOperatorPickOverridesKeptPostProcessor(t *testing.T) {
+func TestTranscribeOperatorPickCannotReviveRejectedPostProcessor(t *testing.T) {
 	ctx := context.Background()
 	store := newEvidenceTestStore(t)
 	audio := evidenceTestAudio(t)
@@ -289,7 +333,7 @@ func TestTranscribeOperatorPickOverridesKeptPostProcessor(t *testing.T) {
 		"the quick brown fox jumps over a lazy dog", 100, audio)
 
 	fx := newEvidenceChainFixtureWithText("node text", nil)
-	client := newSTTRuntimeClient(t, Deps{
+	client := newSTTRuntimeClient(t, Deps{EngineResolver: testCPUPlacement(t),
 		Chain:          fx.chain,
 		EvidenceRouter: evidence.NewRouter(store, evidence.DefaultRule()),
 	})
@@ -297,10 +341,10 @@ func TestTranscribeOperatorPickOverridesKeptPostProcessor(t *testing.T) {
 	require.NoError(t, err)
 	got := <-fx.requests
 	require.Equal(t, "whisper-small", got.Model)
-	require.Equal(t, "dictation-dictionary-v5", res.Msg.GetPolicyDetails()["evidence_served_route"],
-		"machine readings select the post-processor route before any operator pick")
+	require.Equal(t, "whisper-small", res.Msg.GetPolicyDetails()["evidence_served_route"],
+		"a rejection vetoes a higher-scoring route")
 
-	takes, err := store.ListTakes(ctx, evidence.JobDictate, evidenceHostPlatform(), evidence.DetectDeviceClass(""))
+	takes, err := store.ListTakes(ctx, evidence.JobDictate, evidenceHostPlatform(), "cpu")
 	require.NoError(t, err)
 	var smallTake, dictionaryTake string
 	for _, take := range takes {
@@ -314,8 +358,8 @@ func TestTranscribeOperatorPickOverridesKeptPostProcessor(t *testing.T) {
 	require.NotEmpty(t, smallTake)
 	require.NotEmpty(t, dictionaryTake)
 	_, err = store.RecordPick(ctx, evidence.OperatorPick{
-		Job: evidence.JobDictate, WinnerTakeID: smallTake, LoserTakeID: dictionaryTake,
-		Operator: "operator", Note: "operator prefers the raw base model",
+		Job: evidence.JobDictate, WinnerTakeID: dictionaryTake, LoserTakeID: smallTake,
+		Operator: "operator", Note: "operator preferred the dictionary",
 	})
 	require.NoError(t, err)
 
@@ -327,14 +371,14 @@ func TestTranscribeOperatorPickOverridesKeptPostProcessor(t *testing.T) {
 	require.Equal(t, "whisper-small", details["evidence_served_route"])
 	require.Equal(t, "true", details["evidence_applied"])
 	require.NotContains(t, details, "evidence_post_processor_applied",
-		"operator pick outranks the post-processor route and serves the base model directly")
+		"operator pick cannot revive rejected dictionary")
 }
 
 func TestTranscribeExplicitModelSkipsEvidenceRouter(t *testing.T) {
 	ctx := context.Background()
 	store := newEvidenceTestStore(t)
 	fx := newEvidenceChainFixture()
-	client := newSTTRuntimeClient(t, Deps{
+	client := newSTTRuntimeClient(t, Deps{EngineResolver: testCPUPlacement(t),
 		Chain:          fx.chain,
 		EvidenceRouter: evidence.NewRouter(store, evidence.DefaultRule()),
 	})
@@ -348,4 +392,27 @@ func TestTranscribeExplicitModelSkipsEvidenceRouter(t *testing.T) {
 	fallbacks, err := store.ListFallbacks(ctx, evidence.JobDictate)
 	require.NoError(t, err)
 	require.Empty(t, fallbacks)
+}
+
+func TestStaleDictionaryMeasurementCannotAuthorizeChangedContract(t *testing.T) {
+	store := historicalDictionaryStore(t)
+	ingestEvidenceTestTake(t, store, "dictation-dictionary-v5", "the quick brown fox jumps over the lazy dog", 50, evidenceTestAudio(t))
+	_, err := store.DB().Exec(`UPDATE evidence_takes SET metadata_json='{"serving_contract_sha256":"stale"}'`)
+	require.NoError(t, err)
+	choice, err := evidence.Select(context.Background(), store, evidence.DefaultRule(), evidence.ChoiceRequest{
+		Job: evidence.JobDictate, Platform: evidenceHostPlatform(), Condition: "cpu",
+	})
+	require.NoError(t, err)
+	require.True(t, choice.Degraded)
+	require.Contains(t, choice.Reason, "unverified_serving_contract")
+}
+
+func testCPUPlacement(t *testing.T) *catalog.LiveResolver {
+	t.Helper()
+	r := catalog.NewLiveResolver(func(context.Context, ...string) ([]byte, error) {
+		return []byte(`{"installed":true,"running":true,"healthy":true,"status_code":"ok","resource":{"observed_mode":"cpu"}}`), nil
+	}, time.Minute)
+	_, err := r.Resolve(t.Context(), catalog.DefaultEngines())
+	require.NoError(t, err)
+	return r
 }

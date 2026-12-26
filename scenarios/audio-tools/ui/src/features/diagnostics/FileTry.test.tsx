@@ -85,8 +85,8 @@ afterEach(() => {
 });
 
 describe("FileTry", () => {
-  it("disables the transcribe action until a file is selected", () => {
-    renderWithProviders(<FileTry onTrace={() => {}} />);
+  it("disables the transcribe action until a file is selected", async () => {
+    await act(async () => { renderWithProviders(<FileTry onTrace={() => {}} />); });
     expect(screen.getByRole("button", { name: new RegExp(strings.diagnostics.transcribeAction, "i") })).toBeDisabled();
     expect(screen.queryByLabelText(strings.diagnostics.fileProcessingDestination)).not.toBeInTheDocument();
   });

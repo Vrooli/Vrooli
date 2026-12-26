@@ -103,3 +103,19 @@ CREATE TABLE IF NOT EXISTS evidence_route_profiles (
   measured_at TEXT NOT NULL,
   PRIMARY KEY (route_id, platform, condition, phase)
 );
+
+CREATE TABLE IF NOT EXISTS evidence_route_rejections (
+  job TEXT NOT NULL,
+  route_id TEXT NOT NULL,
+  version TEXT NOT NULL,
+  result_sha256 TEXT NOT NULL,
+  reason TEXT NOT NULL,
+  PRIMARY KEY (job, route_id, version, result_sha256)
+);
+
+-- AU5/evidence/round3/summary.json. Versioned route IDs are immutable.
+-- Downgrade by removing this seed and deleting only its two result hashes.
+INSERT INTO evidence_route_rejections(job,route_id,version,result_sha256,reason) VALUES
+ ('dictate','dictation-dictionary-v5','dictation-dictionary@v5','28575549b850d1e88303a3f164cd15908de2167b3a2501db15cdb37837dbdf55','AU5 round 3: 8 critical defects in 19 cases'),
+ ('dictate','dictation-safe-dictionary-v6','dictation-safe-dictionary@v6','1551da576ee6f650964b2da34bb5836da676ceebe4dac6e8e28304aa0f6c84b3','AU5 round 3: 7 critical defects in 19 cases')
+ON CONFLICT DO NOTHING;

@@ -15,7 +15,7 @@ package pipeline
 //     rejected. After warm-up, filter mode rejects when the smoothed score is
 //     below threshold; advisory mode never rejects.
 //
-// It is constructed once per session (see currentSpeakerIsolation) and mutated
+// It is constructed once per session (see currentSpeakerStages) and mutated
 // from the single egress goroutine, so it needs no internal locking.
 type SessionSpeakerState struct {
 	mode               string
@@ -47,20 +47,36 @@ func NewSessionSpeakerState(cfg SpeakerConfig) *SessionSpeakerState {
 	}
 }
 
-// Observe folds one segment decision into the session estimate and returns the
-// session-level (allowed, smoothedScore, reason). reason is non-empty only on a
-// rejection.
-func (s *SessionSpeakerState) Observe(d SpeakerDecision) (bool, float64, string) {
-	// Undetermined evidence: do not update the estimate, never reject.
-	if !d.Applied || !d.Sufficient {
-		// A verifier outage or missing resource is not undetermined when the
-		// policy explicitly disables fallback. Preserve that fail-closed
-		// decision instead of turning every non-applied result into a warm-up
-		// passthrough. Insufficient audio remains an intentional passthrough.
-		if !d.Allowed && d.ErrorMessage != "" {
-			return false, s.emaScore, d.ErrorMessage
+// SessionSpeakerResult captures the branch that made the decision. Phase
+// describes session policy, not whether this segment matched an enrollment.
+type SessionSpeakerResult struct {
+	Allowed            bool
+	Score              float64
+	Phase              string
+	Reason             string
+	AccruedSeconds     float64
+	MinDecisionSeconds float64
+}
+
+func (s *SessionSpeakerState) Observe(d SpeakerDecision) SessionSpeakerResult {
+	result := func(phase string, allowed bool, reason string) SessionSpeakerResult {
+		score := s.emaScore
+		if !s.haveEMA {
+			score = d.Score
 		}
-		return true, s.emaScore, ""
+		return SessionSpeakerResult{
+			Allowed: allowed, Score: score, Phase: phase, Reason: reason,
+			AccruedSeconds: s.accruedVoiced, MinDecisionSeconds: s.minDecisionSeconds,
+		}
+	}
+	if !d.Applied || !d.Sufficient {
+		if !d.Allowed && d.ErrorMessage != "" {
+			return result("unavailable", false, d.ErrorMessage)
+		}
+		if !d.Sufficient {
+			return result("insufficient", true, "")
+		}
+		return result("unavailable", true, "")
 	}
 
 	if s.haveEMA {
@@ -71,21 +87,14 @@ func (s *SessionSpeakerState) Observe(d SpeakerDecision) (bool, float64, string)
 	}
 	s.accruedVoiced += d.VoicedSeconds
 
-	if s.mode == "advisory" {
-		return true, s.emaScore, ""
+	switch {
+	case s.mode == "advisory":
+		return result("advisory", true, "")
+	case s.accruedVoiced < s.minDecisionSeconds:
+		return result("warmup", true, "")
+	case s.emaScore >= s.threshold:
+		return result("filter", true, "")
+	default:
+		return result("filter", false, "speaker score below threshold over session")
 	}
-	// Warm-up: not enough voiced audio yet to commit to a rejection.
-	if s.accruedVoiced < s.minDecisionSeconds {
-		return true, s.emaScore, ""
-	}
-	if s.emaScore >= s.threshold {
-		return true, s.emaScore, ""
-	}
-	return false, s.emaScore, "speaker score below threshold over session"
 }
-
-// SmoothedScore is the current EMA score (0 before any applied segment).
-func (s *SessionSpeakerState) SmoothedScore() float64 { return s.emaScore }
-
-// HasEvidence reports whether at least one applied segment has updated the EMA.
-func (s *SessionSpeakerState) HasEvidence() bool { return s.haveEMA }

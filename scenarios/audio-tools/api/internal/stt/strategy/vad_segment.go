@@ -3,6 +3,7 @@ package strategy
 import (
 	"context"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"math"
 	"strings"
@@ -170,76 +171,110 @@ func (s *vadRunState) emitVad(voiced bool, silenceElapsedMs int64, frameIdx int,
 // still provides ordinary left context, but the glossary prompt is withheld.
 const callerPromptMinSegmentMs = 2000
 
-// decoderPrompt builds the prompt for a segment of audioBytes at the session
-// sample rate. Caller prompt first, then the rolling previous-segment tail.
-func (s *vadRunState) decoderPrompt(audioBytes int) string {
-	const sampleBytes = 2
-	prompt := s.start.InitialPrompt
-	if strings.TrimSpace(prompt) != "" && s.v.SampleRate > 0 {
-		audioMs := audioBytes * 1000 / (s.v.SampleRate * sampleBytes)
-		if audioMs < callerPromptMinSegmentMs {
-			prompt = ""
-		}
+// recognitionRequest shares caller vocabulary and credentials between
+// previews and commits. Only forced continuous cuts can retry the exact
+// window without rolling history. A short tail needs the previous context.
+func (s *vadRunState) recognitionRequest(audio []byte, boundary segmentBoundary) sttchain.Request {
+	caller := s.start.InitialPrompt
+	if s.v.SampleRate > 0 && len(audio)*1000/(s.v.SampleRate*2) < callerPromptMinSegmentMs {
+		caller = ""
+	}
+	req := sttchain.Request{
+		Audio: audio, Format: s.start.InputFormat, Language: s.start.Language, InitialPrompt: caller,
+		SkipSpeakerVerification: s.start.SkipSpeakerVerification, VADFilter: boundary != previewBoundary && s.start.VADFilter,
+		BYOKProvider: s.start.BYOKProvider, BYOKKey: s.start.BYOKKey, LPBSToken: s.start.LPBSToken, UserIdentity: s.start.UserIdentity,
 	}
 	if s.v.InitialPromptWords > 0 && s.lastPromptText != "" {
-		tail := voice.LastNWords(s.lastPromptText, s.v.InitialPromptWords)
-		prompt = strings.TrimSpace(prompt + " " + tail)
+		req.InitialPrompt = strings.TrimSpace(caller + " " + voice.LastNWords(s.lastPromptText, s.v.InitialPromptWords))
+		if boundary == continuousBoundary {
+			req.PromptWithoutHistory = &caller
+		}
 	}
-	return prompt
+	return req
+}
+
+type segmentBoundary uint8
+
+const (
+	pauseBoundary segmentBoundary = iota
+	continuousBoundary
+	finalBoundary
+	previewBoundary
+)
+
+// The browser treats stream errors as terminal. While the segment is still
+// buffered, expose a retry through the existing nonterminal status channel.
+// Explicit configuration, authorization and transport controls retain their
+// own error handling.
+func (s *vadRunState) reportDecodeFailure(boundary segmentBoundary, err error) {
+	var mismatch *sttchain.StreamCompositionError
+	if boundary == finalBoundary || errors.As(err, &mismatch) ||
+		errors.Is(err, sttchain.ErrNativeRecognizerInterrupted) ||
+		errors.Is(err, sttchain.ErrInsufficientCredits) ||
+		errors.Is(err, sttchain.ErrUnknownBYOKProvider) ||
+		errors.Is(err, sttchain.ErrMissingBYOKProvider) {
+		s.events <- sttchain.StreamEvent{Kind: sttchain.StreamEventError, Error: err}
+		return
+	}
+	if s.nextFlushAttempt == 0 {
+		s.events <- sttchain.StreamEvent{Kind: sttchain.StreamEventSessionStatus, SessionStatus: &sttchain.SessionStatusEvent{
+			SessionID: s.start.SessionID, Generation: s.start.Generation, State: "retrying",
+			RecoveryGuidance: "Audio retained. Retrying transcription.",
+		}}
+	}
 }
 
 // flushSegment emits one committed segment and compacts its consumed PCM.
-// keepOverlap carries PreRollMs of the emitted segment into the next segment.
+// continuousBoundary carries PreRollMs of the emitted segment into the next segment.
 // Continuous speech (a forced max-length cut) needs that overlap so a word
 // straddling the boundary is not clipped. A silence boundary does not: the
 // trailing silence already gives the next segment its pre-roll, and carrying
 // the previous utterance's tail across a pause makes Whisper emit only that
 // leading tail (silently dropping the speech after the pause) and produces
 // duplicate boundary words.
-func (s *vadRunState) flushSegment(callCtx context.Context, end int, keepOverlap bool) bool {
+func (s *vadRunState) flushSegment(callCtx context.Context, end int, boundary segmentBoundary) error {
 	const sampleBytes = 2
 	s.retirePreview()
 	if !s.hasVoiced || end-s.segStart <= 0 {
 		s.segStart = end
 		s.hasVoiced = false
 		s.previewVoicedBytes = 0
-		return true
+		return nil
 	}
 	seg := make([]byte, end-s.segStart)
 	copy(seg, s.buf[s.segStart:end])
-	prompt := s.decoderPrompt(len(seg))
-	req := sttchain.Request{
-		Audio: seg, Format: s.start.InputFormat, Language: s.start.Language, InitialPrompt: prompt,
-		SkipSpeakerVerification: s.start.SkipSpeakerVerification, VADFilter: s.start.VADFilter,
-		BYOKProvider: s.start.BYOKProvider, BYOKKey: s.start.BYOKKey, LPBSToken: s.start.LPBSToken,
-		UserIdentity: s.start.UserIdentity,
-	}
+	req := s.recognitionRequest(seg, boundary)
 	t0 := s.clk.Now()
 	res, err := s.v.Provider.Transcribe(callCtx, req)
 	latency := s.clk.Now().Sub(t0)
-	if err != nil {
-		s.events <- sttchain.StreamEvent{Kind: sttchain.StreamEventError, Error: err}
-		return false
+	if res == nil && err == nil {
+		err = fmt.Errorf("stt-vad: provider returned no result for %d bytes", len(seg))
 	}
-	if res == nil {
-		s.events <- sttchain.StreamEvent{Kind: sttchain.StreamEventError, Error: fmt.Errorf("stt-vad: provider returned no result for %d bytes; retaining audio for retry", len(seg))}
-		return false
+	if err != nil {
+		s.reportDecodeFailure(boundary, err)
+		return err
 	}
 	if strings.TrimSpace(res.Text) == "" {
 		// Low-context or noise-heavy windows commonly produce no text. Keep the
 		// audio buffered and retry with more context; surfacing an error here
 		// makes streaming clients terminate before that retry can happen.
-		return false
+		return sttchain.ErrUncommittedAudio
 	}
 	s.lastTier, s.lastProviderID, s.lastModelID = res.Tier, res.ProviderID, res.ModelID
 	s.totalLatencyMs += float64(latency.Milliseconds())
+	startSample := s.bufStartSample + int64(s.segStart/sampleBytes)
+	endSample := s.bufStartSample + int64(end/sampleBytes)
 	merged := voice.DeduplicateOverlapBounded(s.committed, res.Text, s.maxTextOverlapWords)
+	// After a real pause the next voiced segment can repeat an entire
+	// phrase. Only overlapping audio can justify suppressing it wholesale.
+	if merged == s.committed && startSample >= s.committedEndSample {
+		merged = strings.TrimSpace(s.committed + " " + res.Text)
+	}
+	s.committedEndSample = endSample
 	newTail := strings.TrimSpace(strings.TrimPrefix(merged, s.committed))
 	s.committed, s.lastPromptText = merged, res.Text
 	if newTail != "" {
 		s.segmentOrdinal++
-		startSample := s.bufStartSample + int64(s.segStart/sampleBytes)
-		endSample := s.bufStartSample + int64(end/sampleBytes)
 		s.events <- sttchain.StreamEvent{Kind: sttchain.StreamEventSegment, Segment: &sttchain.SegmentEvent{
 			Text: newTail, SegmentID: fmt.Sprintf("%s:%d:vad:%d", s.start.SessionID, s.start.Generation, s.segmentOrdinal),
 			Generation: s.start.Generation, StartSample: startSample, EndSample: endSample,
@@ -249,7 +284,7 @@ func (s *vadRunState) flushSegment(callCtx context.Context, end int, keepOverlap
 		}}
 	}
 	nextStart := end
-	if keepOverlap {
+	if boundary == continuousBoundary {
 		nextStart = advanceWithPreRoll(end, s.preRollBytes)
 	}
 	s.hasVoiced = false
@@ -269,7 +304,7 @@ func (s *vadRunState) flushSegment(callCtx context.Context, end int, keepOverlap
 		}
 	}
 	s.segStart = 0
-	return true
+	return nil
 }
 
 // trimSilentPrefix bounds storage during long leading or inter-segment silence.
@@ -330,6 +365,9 @@ func (s *vadRunState) scan() {
 		if isSilent {
 			s.silentFrames++
 		} else {
+			if s.start.Dictation && s.hasVoiced && s.silentFrames >= s.silenceFramesNeeded {
+				s.lastPauseCut = min(s.nextFrame, s.nextFrame-s.silentFrames*s.frameBytes+s.trailingPadBytes)
+			}
 			if !s.hasVoiced && s.preRollBytes > 0 {
 				// Pre-roll begins PreRollMs before the first voiced frame of the
 				// new segment, never earlier than its start. After a silence cut
@@ -398,7 +436,13 @@ func (s *vadRunState) emitVadTick(voiced bool, silenceElapsedMs int64, frameIdx 
 
 func (s *vadRunState) applySegmentCut(isSilent bool, rms float64) {
 	const sampleBytes = 2
-	if isSilent && s.hasVoiced && s.silentFrames >= s.silenceFramesNeeded {
+	// A dictation pause is observable without committing punctuation. Keep
+	// context until release, preferring a quiet boundary in the last silence
+	// window before a forced cut. Other streams keep their normal VAD cuts.
+	limit := s.v.SampleRate * s.v.MaxSegmentMs / 1000 * sampleBytes
+	remaining := limit - (s.nextFrame + s.frameBytes - s.segStart)
+	canCommitPause := !s.start.Dictation || remaining <= s.silenceFramesNeeded*s.frameBytes
+	if canCommitPause && isSilent && s.hasVoiced && s.silentFrames >= s.silenceFramesNeeded {
 		silenceStart := s.nextFrame + s.frameBytes - s.silentFrames*s.frameBytes
 		cut := silenceStart + s.trailingPadBytes
 		if cut > s.nextFrame+s.frameBytes {
@@ -410,22 +454,30 @@ func (s *vadRunState) applySegmentCut(isSilent bool, rms float64) {
 		s.logger.Printf("[stt-vad] segment cut: silence_ms=%d threshold_ms=%d segment_bytes=%d segment_ms=%d rms=%.0f silence_rms=%.0f",
 			s.silentFrames*s.v.FrameMs, s.v.SilenceMs, cut-s.segStart,
 			(cut-s.segStart)/(s.v.SampleRate*sampleBytes/1000), rms, s.v.SilenceRMS)
-		s.finishSegmentCut(cut, false)
+		s.finishSegmentCut(cut, pauseBoundary)
 	} else if s.hasVoiced && s.v.MaxSegmentMs > 0 &&
-		s.nextFrame+s.frameBytes-s.segStart >= s.v.SampleRate*s.v.MaxSegmentMs/1000*sampleBytes &&
+		remaining <= 0 &&
 		(s.nextFlushAttempt == 0 || s.nextFrame+s.frameBytes >= s.nextFlushAttempt) {
+		// Prefer a completed pause in the latter half of the window.
+		// The suffix has already passed VAD and contains resumed speech.
+		if s.lastPauseCut > s.segStart && s.lastPauseCut-s.segStart >= limit/2 {
+			s.finishSegmentCut(s.lastPauseCut, pauseBoundary)
+			s.hasVoiced = true
+			return
+		}
 		cut := s.nextFrame + s.frameBytes
 		s.logger.Printf("[stt-vad] forced segment cut: max_segment_ms=%d segment_bytes=%d segment_ms=%d",
 			s.v.MaxSegmentMs, cut-s.segStart, (cut-s.segStart)/(s.v.SampleRate*sampleBytes/1000))
-		s.finishSegmentCut(cut, true)
+		s.finishSegmentCut(cut, continuousBoundary)
 	}
 }
 
-func (s *vadRunState) finishSegmentCut(cut int, keepOverlap bool) {
-	if !s.flushSegment(s.ctx, cut, keepOverlap) {
+func (s *vadRunState) finishSegmentCut(cut int, boundary segmentBoundary) {
+	if s.flushSegment(s.ctx, cut, boundary) != nil {
 		s.nextFlushAttempt = s.nextFrame + s.frameBytes + s.retryStepBytes
 	} else {
 		s.nextFlushAttempt = 0
+		s.lastPauseCut = 0
 	}
 	s.silentFrames = 0
 }
@@ -439,7 +491,7 @@ func (s *vadRunState) run() error {
 			s.neuralFinalDrain = true
 			s.scan()
 			if flushCtx, cancel, ok := bestEffortTailContext(s.ctx); ok {
-				s.flushSegment(flushCtx, len(s.buf), false)
+				s.flushSegment(flushCtx, len(s.buf), finalBoundary)
 				cancel()
 			}
 			s.drainPreviews()
@@ -449,13 +501,10 @@ func (s *vadRunState) run() error {
 			if !ok {
 				s.neuralFinalDrain = true
 				s.scan()
-				flushed := s.flushSegment(s.ctx, len(s.buf), false)
+				err := s.flushSegment(s.ctx, len(s.buf), finalBoundary)
 				s.drainPreviews()
 				s.emitDone()
-				if !flushed {
-					return fmt.Errorf("stt-vad: final audio remains uncommitted")
-				}
-				return nil
+				return err
 			}
 			s.chunkCount++
 			if s.chunkCount <= 8 {

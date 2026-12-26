@@ -60,8 +60,7 @@ func EvaluateSpeaker(ctx context.Context, cfg SpeakerConfig, client *SpeakerClie
 	// header so verification can actually run.
 	verifyAudio := audioformat.WAVFromCanonicalPCM(audio)
 
-	var bestScore float64
-	var bestProfileID string
+	var best *SpeakerVerifyResult
 	var lastErr error
 	for result, err := range client.verifyProfiles(ctx, verifyAudio, cfg.ProfileIDs, cfg.Threshold) {
 		if err != nil {
@@ -79,26 +78,25 @@ func EvaluateSpeaker(ctx context.Context, cfg SpeakerConfig, client *SpeakerClie
 			decision.Allowed = true
 			return decision
 		}
-		decision.VoicedSeconds = result.VoicedSeconds
-		if result.Score > bestScore {
-			bestScore = result.Score
-			bestProfileID = result.ProfileID
+		// Zero is a valid similarity. Only a missing result permits fallback.
+		if best == nil || result.Score > best.Score || result.Matched {
+			best = &result
 		}
 		if result.Matched {
-			decision.Applied = true
-			decision.Matched = true
-			decision.Score = result.Score
-			decision.Threshold = result.Threshold
-			decision.ProfileID = bestProfileID
-			decision.Allowed = true
-			return decision
+			break
 		}
 	}
 
-	if bestProfileID != "" {
+	if best != nil {
 		decision.Applied = true
-		decision.Score = bestScore
-		decision.ProfileID = bestProfileID
+		decision.Matched = best.Matched
+		decision.Score = best.Score
+		decision.ProfileID = best.ProfileID
+		decision.VoicedSeconds = best.VoicedSeconds
+		if best.Matched {
+			decision.Threshold = best.Threshold
+			return decision
+		}
 	} else if lastErr != nil {
 		decision.ErrorMessage = lastErr.Error()
 	}

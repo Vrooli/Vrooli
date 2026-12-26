@@ -11,6 +11,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -399,26 +400,54 @@ func (c *SpeakerClient) DeleteClip(ctx context.Context, profileID, clipID string
 	return out, err
 }
 
+// ErrInvalidSpeakerProof means the response cannot establish identity for the
+// requested profile. Never let a different profile's score enter session smoothing.
+var ErrInvalidSpeakerProof = errors.New("invalid speaker verification evidence")
+
+// Keep a missing or null score distinct from a valid zero at the wire boundary.
+type speakerVerifyResponse struct {
+	SpeakerVerifyResult
+	Score *float64 `json:"score"`
+}
+
+func (wire speakerVerifyResponse) forRequest(profileID string, threshold float64) (SpeakerVerifyResult, error) {
+	if wire.Score == nil {
+		return SpeakerVerifyResult{}, ErrInvalidSpeakerProof
+	}
+	r := wire.SpeakerVerifyResult
+	r.Score = *wire.Score
+	if ValidateSpeakerThreshold(threshold) != nil || r.ProfileID == "" || r.ProfileID != strings.TrimSpace(profileID) || !(r.Score >= -1 && r.Score <= 1) {
+		return SpeakerVerifyResult{}, ErrInvalidSpeakerProof
+	}
+	// The service may veto a match but cannot relax the caller's cutoff.
+	r.Matched = r.Matched && r.Sufficient && r.Score >= threshold
+	r.Threshold = threshold
+	return r, nil
+}
+
 func (c *SpeakerClient) Verify(
 	ctx context.Context,
 	audio []byte,
 	profileID string,
 	threshold float64,
 ) (SpeakerVerifyResult, error) {
-	var out SpeakerVerifyResult
+	var out speakerVerifyResponse
 	err := c.postMultipart(
 		ctx,
 		"/v1/verify",
 		map[string]string{
 			"profile_id": profileID,
-			"threshold":  fmt.Sprintf("%.6f", threshold),
+			"threshold":  strconv.FormatFloat(threshold, 'f', -1, 64),
 		},
 		"audio",
 		"segment.webm",
 		audio,
 		&out,
 	)
-	return out, err
+	if err != nil {
+		return SpeakerVerifyResult{}, err
+	}
+	return out.forRequest(profileID, threshold)
 }
 
 type speakerVerifyOutcome struct {
@@ -432,7 +461,7 @@ func (c *SpeakerClient) verifyBatch(ctx context.Context, audio []byte, profileID
 		return nil, fmt.Errorf("encode speaker profile ids: %w", err)
 	}
 	var out struct {
-		Results []*SpeakerVerifyResult `json:"results"`
+		Results []*speakerVerifyResponse `json:"results"`
 		Errors  map[int]struct {
 			Status  int    `json:"status"`
 			Message string `json:"error"`
@@ -441,7 +470,7 @@ func (c *SpeakerClient) verifyBatch(ctx context.Context, audio []byte, profileID
 	}
 	err = c.postMultipart(ctx, "/v1/verify-batch", map[string]string{
 		"profile_ids": string(ids),
-		"threshold":   fmt.Sprintf("%.6f", threshold),
+		"threshold":   strconv.FormatFloat(threshold, 'f', -1, 64),
 	}, "audio", "segment.webm", audio, &out)
 	if err != nil {
 		return nil, err
@@ -455,10 +484,11 @@ func (c *SpeakerClient) verifyBatch(ctx context.Context, audio []byte, profileID
 			outcomes[i].err = errSpeakerProfileMissing
 			continue
 		}
-		if result.ProfileID != strings.TrimSpace(profileIDs[i]) {
-			return nil, fmt.Errorf("speaker verification result %d does not match its requested profile", i)
+		bound, err := result.forRequest(profileIDs[i], threshold)
+		if err != nil {
+			return nil, fmt.Errorf("speaker verification result %d: %w", i, err)
 		}
-		outcomes[i].result = *result
+		outcomes[i].result = bound
 	}
 	for i, issue := range out.Errors {
 		if i < 0 || i >= len(outcomes) || out.Results[i] != nil || issue.Status < 400 || issue.Status > 599 {
@@ -499,9 +529,6 @@ func (c *SpeakerClient) verifyProfiles(ctx context.Context, audio []byte, profil
 			}
 			for _, id := range group {
 				result, err := c.Verify(ctx, audio, id, threshold)
-				if result.ProfileID == "" {
-					result.ProfileID = id
-				}
 				if !yield(result, err) {
 					return
 				}

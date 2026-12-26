@@ -982,3 +982,17 @@ func TestLiveResolverRejectsUnhealthyAttachedProvider(t *testing.T) {
 	_, err := r.Resolve(context.Background(), registry)
 	require.ErrorIs(t, err, ErrNoServiceableEngine)
 }
+
+func TestObservedDeviceClassRequiresRecentMatchingPlacement(t *testing.T) {
+	r := NewLiveResolver(nil, time.Minute)
+	require.Equal(t, "unobserved", r.ObservedDeviceClass("worker"))
+	r.checked = time.Now()
+	r.facts = map[string]EngineFacts{"worker": {Running: true, ObservedMode: "cpu", Accelerated: true}}
+	require.Equal(t, "cpu", r.ObservedDeviceClass("worker"))
+	r.facts["worker"] = EngineFacts{Running: true, ObservedMode: "vulkan"}
+	require.Equal(t, "unobserved", r.ObservedDeviceClass("worker"))
+	r.facts["worker"] = EngineFacts{Running: true, ObservedMode: "vulkan", Accelerated: true}
+	require.Equal(t, "gpu", r.ObservedDeviceClass("worker"))
+	r.checked = time.Now().Add(-2 * time.Minute)
+	require.Equal(t, "unobserved", r.ObservedDeviceClass("worker"))
+}

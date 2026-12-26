@@ -36,26 +36,11 @@ func New(cfg sttpkg.StreamConfig, registry *catalog.EngineRegistry, speaker egre
 		IsHallucination:            voice.IsWhisperHallucination,
 		SpeakerIsolation:           speaker,
 	}
-	if registry != nil {
-		engineID := cfg.EngineID
-		if engineID == "" {
-			engineID = registry.ResolveEngineID(nil)
-		}
-		return Policy{gate: egress.NewGate(egress.Stages(registry, engineID, params)...)}
+	engineID := cfg.EngineID
+	if registry != nil && engineID == "" {
+		engineID = registry.ResolveEngineID(nil)
 	}
-
-	var stages []egress.Stage
-	if params.HallucinationFilterEnabled {
-		stages = append(stages, egress.HallucinationStage{IsHallucination: params.IsHallucination})
-	}
-	stages = append(stages, egress.ConfidenceStage{
-		NoSpeechThreshold: params.NoSpeechThreshold,
-		LogProbThreshold:  params.LogProbThreshold,
-	})
-	if params.SpeakerIsolation != nil {
-		stages = append(stages, egress.SpeakerStage{Isolation: params.SpeakerIsolation})
-	}
-	return Policy{gate: egress.NewGate(stages...)}
+	return Policy{gate: egress.NewGate(egress.Stages(registry, engineID, params)...)}
 }
 
 // Stages reports the ordered stage names used by this policy.

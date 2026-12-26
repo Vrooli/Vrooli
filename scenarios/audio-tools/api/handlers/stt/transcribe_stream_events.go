@@ -133,7 +133,7 @@ func protoDone(value *sttchain.DoneEvent) *sttv1.TranscribeStreamEvent {
 		value = &sttchain.DoneEvent{}
 	}
 	return &sttv1.TranscribeStreamEvent{Event: &sttv1.TranscribeStreamEvent_Done{Done: &sttv1.StreamDone{
-		FinalText: value.FinalText, ProviderTier: protomap.ProviderTierToProto(string(value.LockedTier)),
+		ReviewText: value.ReviewText, FinalText: value.FinalText, ProviderTier: protomap.ProviderTierToProto(string(value.LockedTier)),
 		ProviderId: capabilities.CanonicalProviderID(value.ProviderID), ModelId: value.ModelID, LatencyMs: value.LatencyMs,
 		FellBackToUnary: value.FellBackToUnary, ProcessedSequence: value.ProcessedSequence,
 		ProcessedEndSample: value.ProcessedEndSample, TerminalReason: value.TerminalReason,

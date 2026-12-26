@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"strings"
 
 	voice "audio-tools/internal/stt/pipeline"
 	"audio-tools/internal/stt/whisperinfo"
@@ -89,6 +90,15 @@ func (b *whisperBatchBackend) Transcribe(ctx context.Context, req Request) (Batc
 	if err != nil {
 		return BatchResult{}, err
 	}
+	if base := req.PromptWithoutHistory; base != nil && *base != req.InitialPrompt && voice.NeedsContextRetry(transcription.Text) {
+		retry, retryErr := b.svc.Transcribe(ctx, req.Audio, req.Format, req.Language, *base, req.VADFilter)
+		if ctx.Err() != nil {
+			return BatchResult{}, ctx.Err()
+		}
+		if retryErr == nil && !voice.NeedsContextRetry(retry.Text) && !voice.IsWhisperHallucination(retry.Text) {
+			transcription = retry
+		}
+	}
 	result := BatchResult{
 		Text: transcription.Text, DetectedLanguage: req.Language,
 		DurationSeconds:    transcription.DecodedDurationSeconds,
@@ -129,19 +139,57 @@ func validWhisperWordGeometry(result voice.TranscriptionResult) ([]TimedWord, bo
 	if duration <= 0 || math.IsNaN(duration) || math.IsInf(duration, 0) {
 		return nil, len(result.Words) > 0
 	}
-	previousStart := 0.0
-	words := make([]TimedWord, 0, len(result.Words))
-	partial := false
-	for _, word := range result.Words {
-		if math.IsNaN(word.Start) || math.IsNaN(word.End) ||
-			word.Start < previousStart || word.End < word.Start || word.End > duration ||
-			word.End-word.Start > maxWhisperWordSpanSeconds {
+	// whisper.cpp reports token fragments (including punctuation) in words.
+	// OverlapAgree advances by whitespace-delimited transcript words. Require
+	// exact spelling before mapping any timestamp to that coordinate system.
+	fields := strings.Fields(result.Text)
+	words := make([]TimedWord, 0, len(fields))
+	pieces := result.Words
+	previousEnd := 0.0
+	partial := result.WordTimingsPartial
+	for _, field := range fields {
+		remaining := field
+		var word TimedWord
+		valid := true
+		for remaining != "" {
+			if len(pieces) == 0 {
+				return words, true
+			}
+			piece := pieces[0]
+			pieces = pieces[1:]
+			token := strings.TrimSpace(piece.Word)
+			if token == "" || !strings.HasPrefix(remaining, token) {
+				return words, true
+			}
+			if remaining == field {
+				word = TimedWord{Word: piece.Word, Start: piece.Start, Prob: piece.Prob}
+				if token != field {
+					word.Word = piece.Word[:strings.Index(piece.Word, token)] + field
+				}
+			} else {
+				if !strings.HasPrefix(piece.Word, token) {
+					return words, true
+				}
+				// Retain the weakest component as a conservative confidence signal.
+				word.Prob = math.Min(word.Prob, piece.Prob)
+				if piece.Start < word.End {
+					valid = false
+				}
+			}
+			if !(piece.Start >= previousEnd && piece.End >= piece.Start && piece.End <= duration) {
+				valid = false
+			}
+			word.End = piece.End
+			remaining = remaining[len(token):]
+		}
+		if !valid || word.End-word.Start > maxWhisperWordSpanSeconds {
 			partial = true
 			continue
 		}
-		previousStart = word.Start
-		words = append(words, TimedWord{Word: word.Word, Start: word.Start, End: word.End, Prob: word.Prob})
+		words = append(words, word)
+		previousEnd = word.End
 	}
+	partial = partial || len(pieces) != 0
 	return words, partial
 }
 

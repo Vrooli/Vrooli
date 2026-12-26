@@ -10,6 +10,7 @@ import (
 	"math"
 	"math/cmplx"
 	"sort"
+	"strings"
 
 	"audio-tools/internal/transcriptmetrics"
 )
@@ -124,6 +125,7 @@ type ConversationRecord struct {
 
 // EvaluateInput is the pure input to sensors for one take.
 type EvaluateInput struct {
+	NoTarget       bool
 	Job            Job
 	AudioWAV       []byte
 	TargetWAV      []byte
@@ -135,9 +137,11 @@ type EvaluateInput struct {
 
 // EvaluateResult is the collection of readings produced for one take.
 type EvaluateResult struct {
-	Readings []Reading      `json:"readings"`
-	Passed   bool           `json:"passed"`
-	Details  map[string]any `json:"details,omitempty"`
+	// Retain exact counts for paired diagnostics without re-aligning transcripts.
+	Dictation *transcriptmetrics.WERResult `json:"-"`
+	Readings  []Reading                    `json:"readings"`
+	Passed    bool                         `json:"passed"`
+	Details   map[string]any               `json:"details,omitempty"`
 }
 
 // AudioMetrics are the measured defect-floor features of a WAV take.
@@ -171,6 +175,10 @@ func EvaluateTake(cfg SensorConfig, input EvaluateInput) (EvaluateResult, error)
 	}
 	add("telemetry", "latency_ms", input.LatencyMs, true, "telemetry", map[string]any{"source": "producer take"})
 
+	if input.NoTarget && (input.Job != JobDictate || input.ReferenceText != "") {
+		return EvaluateResult{}, errors.New("no_target requires dictate with no reference text")
+	}
+	var dictation *transcriptmetrics.WERResult
 	var audioMetrics *AudioMetrics
 	if len(input.AudioWAV) > 0 {
 		m, err := AnalyzeWAV(input.AudioWAV)
@@ -181,14 +189,16 @@ func EvaluateTake(cfg SensorConfig, input EvaluateInput) (EvaluateResult, error)
 		d := cfg.AudioDefectFloor
 		add("defect_floor", "duration_ms", m.DurationMs, m.DurationMs >= d.MinDurationMs, "defect_floor", map[string]any{"floor": d.MinDurationMs, "op": ">="})
 		add("defect_floor", "clipping_ratio", m.ClippingRatio, m.ClippingRatio <= d.MaxClippingRatio, "defect_floor", map[string]any{"floor": d.MaxClippingRatio, "op": "<="})
-		add("defect_floor", "silence_ratio", m.SilenceRatio, m.SilenceRatio <= d.MaxSilenceRatio, "defect_floor", map[string]any{"floor": d.MaxSilenceRatio, "op": "<="})
-		add("defect_floor", "active_ratio", m.ActiveRatio, m.ActiveRatio >= d.MinActiveRatio, "defect_floor", map[string]any{"floor": d.MinActiveRatio, "op": ">="})
 		add("defect_floor", "dc_offset", m.DCOffset, m.DCOffset <= d.MaxDCOffset, "defect_floor", map[string]any{"floor": d.MaxDCOffset, "op": "<="})
-		add("defect_floor", "rms_dbfs", m.RMSDBFS, m.RMSDBFS >= d.MinRMSDBFS && m.RMSDBFS <= d.MaxRMSDBFS, "defect_floor", map[string]any{"min": d.MinRMSDBFS, "max": d.MaxRMSDBFS})
-		add("defect_floor", "noise_index", m.NoiseIndex, m.NoiseIndex <= d.MaxNoiseIndex, "defect_floor", map[string]any{"floor": d.MaxNoiseIndex, "op": "<="})
 		add("defect_floor", "discontinuity_ratio", m.DiscontinuityRatio, m.DiscontinuityRatio <= d.MaxDiscontinuityRatio, "defect_floor", map[string]any{"floor": d.MaxDiscontinuityRatio, "op": "<="})
-		add("defect_floor", "dropout_ratio", m.DropoutRatio, m.DropoutRatio <= d.MaxDropoutRatio, "defect_floor", map[string]any{"floor": d.MaxDropoutRatio, "op": "<="})
-		add("defect_floor", "naturalness_floor", m.NaturalnessScore, m.NaturalnessScore >= d.NaturalnessFloor, "defect_floor", map[string]any{"floor": d.NaturalnessFloor, "op": ">=", "ranking": false, "note": "automatic naturalness is a defect floor only and never ranks a route"})
+		if !input.NoTarget {
+			add("defect_floor", "silence_ratio", m.SilenceRatio, m.SilenceRatio <= d.MaxSilenceRatio, "defect_floor", map[string]any{"floor": d.MaxSilenceRatio, "op": "<="})
+			add("defect_floor", "active_ratio", m.ActiveRatio, m.ActiveRatio >= d.MinActiveRatio, "defect_floor", map[string]any{"floor": d.MinActiveRatio, "op": ">="})
+			add("defect_floor", "rms_dbfs", m.RMSDBFS, m.RMSDBFS >= d.MinRMSDBFS && m.RMSDBFS <= d.MaxRMSDBFS, "defect_floor", map[string]any{"min": d.MinRMSDBFS, "max": d.MaxRMSDBFS})
+			add("defect_floor", "noise_index", m.NoiseIndex, m.NoiseIndex <= d.MaxNoiseIndex, "defect_floor", map[string]any{"floor": d.MaxNoiseIndex, "op": "<="})
+			add("defect_floor", "dropout_ratio", m.DropoutRatio, m.DropoutRatio <= d.MaxDropoutRatio, "defect_floor", map[string]any{"floor": d.MaxDropoutRatio, "op": "<="})
+			add("defect_floor", "naturalness_floor", m.NaturalnessScore, m.NaturalnessScore >= d.NaturalnessFloor, "defect_floor", map[string]any{"floor": d.NaturalnessFloor, "op": ">=", "ranking": false, "note": "automatic naturalness is a defect floor only and never ranks a route"})
+		}
 	}
 
 	switch input.Job {
@@ -197,12 +207,24 @@ func EvaluateTake(cfg SensorConfig, input EvaluateInput) (EvaluateResult, error)
 		if jobCfg.Accuracy == nil {
 			return EvaluateResult{}, errors.New("dictate accuracy threshold missing")
 		}
+		if input.NoTarget {
+			value := 0.0
+			if strings.TrimSpace(input.HypothesisText) != "" {
+				value = 1
+			}
+			add("dictate_accuracy", "false_insertion", value, value == 0, "defect_floor", nil)
+			break
+		}
 		if input.ReferenceText == "" {
 			return EvaluateResult{}, errors.New("dictate sensor requires reference_text")
 		}
 		ref := transcriptmetrics.Tokenize(input.ReferenceText, transcriptmetrics.DefaultNormalizeOptions())
+		if len(ref) == 0 {
+			return EvaluateResult{}, errors.New("dictate requires reference words or explicit no_target")
+		}
 		hyp := transcriptmetrics.Tokenize(input.HypothesisText, transcriptmetrics.DefaultNormalizeOptions())
 		wer := transcriptmetrics.WER(ref, hyp)
+		dictation = &wer
 		rate := wer.Rate()
 		zeroEdit := 0.0
 		if wer.Total() == 0 && wer.HypWords == wer.RefWords {
@@ -282,7 +304,7 @@ func EvaluateTake(cfg SensorConfig, input EvaluateInput) (EvaluateResult, error)
 	if audioMetrics != nil {
 		details["audio"] = audioMetrics
 	}
-	return EvaluateResult{Readings: readings, Passed: passed, Details: details}, nil
+	return EvaluateResult{Dictation: dictation, Readings: readings, Passed: passed, Details: details}, nil
 }
 
 // AnalyzeWAV measures the audio defect features on a 16-bit PCM WAV.

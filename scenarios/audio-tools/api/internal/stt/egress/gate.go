@@ -28,6 +28,8 @@ const (
 	// excluded from the reconstructed final transcript. Used by the
 	// quality stages (hallucination phrase filter, low-confidence).
 	Drop Outcome = "drop"
+	// Review never commits text. All remaining stages must approve the candidate.
+	Review Outcome = "review"
 	// Reject suppresses the segment's text but signals an explicit
 	// rejection to the consumer (the Segmenter emits a
 	// StreamEventSpeakerRejection). Used by the audio-domain speaker stage.
@@ -43,17 +45,18 @@ const (
 // domain — phrase filter), Confidence (signal domain — no_speech/logprob),
 // Audio (audio domain — speaker identity).
 type SegmentDecision struct {
-	Text       string
-	Language   string
-	Confidence *sttchain.Confidence
-	Audio      []byte
+	ReviewablePhrase bool
+	pendingReview    bool
+	Text             string
+	Language         string
+	Confidence       *sttchain.Confidence
+	Audio            []byte
 
 	Outcome Outcome
 	Reason  string
-	// FallbackUsed is set by the speaker stage when a segment is allowed
-	// through despite verification being unavailable (resource down / no
-	// profile) under FallbackWithoutVerification semantics. Surfaced on the
-	// rejection event so the consumer knows verification did not actually run.
+	// FallbackUsed records fallback to mixed audio after extraction failed
+	// or an allowance without verification. A subsequent voice match alone
+	// cannot clear an extraction failure.
 	FallbackUsed bool
 	// Score / Threshold are stamped by the speaker stage from the isolation
 	// verdict so the rejection event can carry the real similarity numbers to
@@ -120,13 +123,23 @@ func (g *Gate) AllowsTextWithoutAudio() bool {
 func (g *Gate) Apply(ctx context.Context, in SegmentDecision) SegmentDecision {
 	d := in
 	d.Outcome = Emit
+	d.pendingReview = false
 	if g == nil {
 		return d
 	}
 	for _, s := range g.stages {
 		d = s.Apply(ctx, d)
 		if d.Outcome != Emit {
-			break
+			return d
+		}
+	}
+	if d.pendingReview {
+		d.Outcome = Review
+		if d.FallbackUsed || (d.SpeakerPolicy != "" && d.SpeakerPolicy != "applied") {
+			// An empty final alone triggers whole-turn replay in the browser.
+			// Surface the identity decision so recovery cannot undo it.
+			d.Outcome = Reject
+			d.Reason = "speaker identity unconfirmed for phrase review"
 		}
 	}
 	return d

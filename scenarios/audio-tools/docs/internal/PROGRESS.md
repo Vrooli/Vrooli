@@ -4,6 +4,10 @@ This log keeps recent dated milestones. It does not certify current readiness.
 Read [PROBLEMS.md](PROBLEMS.md) for tracked gaps and the owning Plan Manager
 record for live execution status.
 
+## December 26 dictionary previews
+
+- Studio previews listed mixed-case spellings and rechecks active terms on approval. Replay the [keyboard walkthrough](../QUICKSTART.md#try-a-personal-spelling-without-a-microphone) and the shared formatting and Studio notes tests.
+
 ## December 5 public running and microphone corpus route
 
 - No source-reviewed, commercially usable English corpus was found that combines real running/body-motion speech with ASR-ready references. The closest open-licensed test options cover separate conditions: [BERSt](https://huggingface.co/datasets/Rosie-Lab/BERSt) is CC BY 4.0 and tests scripted speech with distance, phone obstruction, and speaking/shouting level; [Libri-Adapt](https://github.com/akhilmathurs/libriadapt) is CC BY 4.0 and tests consumer microphones with controlled wind/rain/laughter variants. Neither covers real running, whispering, overlapping public conversation, or clipping. Both are suitable only for scoped diagnostics until exact subsets and references pass Audio Tools' source and review intake.

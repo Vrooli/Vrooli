@@ -1,0 +1,190 @@
+package ops
+
+import (
+	"audio-tools/internal/evidence"
+	"context"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+type controlFile struct {
+	Path   string
+	SHA256 string
+}
+type controlCase struct {
+	Key        string `json:"case_key"`
+	Take       string `json:"take_id"`
+	Reference  string `json:"reference_text"`
+	Hypothesis string `json:"hypothesis_text"`
+	Critical   int
+	Accepted   bool
+}
+type controlResult struct {
+	Schema, Scope, Decision, Platform, Condition, Version, Critic string
+	Job                                                           evidence.Job
+	Route                                                         string `json:"route_id"`
+	Promoted                                                      *bool
+	Comparisons, Accepted                                         int
+	Critical                                                      int `json:"critical_defects"`
+	Reasons                                                       []string
+	Cases                                                         []controlCase
+	Lock                                                          controlFile
+	Frozen                                                        controlFile `json:"frozen_cases"`
+	Tier                                                          controlFile `json:"tier_file"`
+	DB                                                            controlFile `json:"evidence_db"`
+}
+
+func digestFile(path string) (string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%x", h.Sum(nil)), nil
+}
+
+// The caller supplies the trusted lock independently of the control report.
+// Never run schema migrations against the locked evaluation database.
+func (r controlResult) verify(ctx context.Context, lockPath string) error {
+	if r.Schema != "audio-tools.control-result/v2" || r.Scope != "fixed_reference" || r.Job != evidence.JobDictate || r.Critic != "critic:au5-dictation-v2" || r.Decision != "reject" || r.Promoted == nil || *r.Promoted || r.Route == "" || r.Version == "" || r.Comparisons == 0 || r.Comparisons != len(r.Cases) {
+		return errors.New("expected a rejected fixed-reference dictation control result")
+	}
+	raw, err := os.ReadFile(lockPath)
+	if err != nil {
+		return err
+	}
+	var lock struct {
+		Schema string
+		Files  []controlFile
+	}
+	if fmt.Sprintf("%x", sha256.Sum256(raw)) != r.Lock.SHA256 || json.Unmarshal(raw, &lock) != nil || lock.Schema != "audio-tools.evidence-lock/v1" {
+		return errors.New("control evidence lock mismatch")
+	}
+	pins := map[string]string{}
+	for _, file := range lock.Files {
+		digest, err := digestFile(file.Path)
+		if err != nil {
+			return err
+		}
+		if digest != file.SHA256 {
+			return fmt.Errorf("locked file changed: %s", file.Path)
+		}
+		pins[filepath.Clean(file.Path)] = digest
+	}
+	for _, file := range []controlFile{r.DB, r.Frozen, r.Tier} {
+		if file.SHA256 == "" || pins[filepath.Clean(file.Path)] != file.SHA256 {
+			return fmt.Errorf("unverified control input: %s", file.Path)
+		}
+	}
+	plan, declared := evidence.DefaultServingRoutes().Resolve(r.Route)
+	if declared {
+		found := plan.SourceDictionarySHA == ""
+		for _, digest := range pins {
+			found = found || digest == plan.SourceDictionarySHA
+		}
+		if !found || plan.Version != r.Version || plan.Job != r.Job || plan.RouteID != r.Route {
+			return errors.New("control does not match serving contract")
+		}
+	}
+	raw, err = os.ReadFile(filepath.Clean(r.Frozen.Path))
+	if err != nil {
+		return err
+	}
+	var frozen struct {
+		Cases []struct {
+			Key       string `json:"case_key"`
+			Reference string
+		}
+	}
+	if json.Unmarshal(raw, &frozen) != nil || len(frozen.Cases) != r.Comparisons {
+		return errors.New("incomplete frozen cohort")
+	}
+	refs := map[string]string{}
+	for _, c := range frozen.Cases {
+		refs[c.Key] = c.Reference
+	}
+	dbURL := url.URL{Scheme: "file", Path: filepath.Clean(r.DB.Path), RawQuery: "mode=ro&immutable=1"}
+	db, err := sql.Open("sqlite", dbURL.String())
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	var count int
+	if err := db.QueryRowContext(ctx, "SELECT count(*) FROM evidence_takes WHERE job=? AND route_id=? AND platform=? AND condition=?", r.Job, r.Route, r.Platform, r.Condition).Scan(&count); err != nil {
+		return err
+	}
+	if count != r.Comparisons {
+		return errors.New("candidate take count differs from frozen cohort")
+	}
+	critical, accepted := 0, 0
+	for _, c := range r.Cases {
+		if c.Key == "" || c.Reference == "" || refs[c.Key] != c.Reference || c.Critical < 0 || (c.Accepted && c.Critical > 0) {
+			return fmt.Errorf("invalid control case %q", c.Key)
+		}
+		delete(refs, c.Key)
+		var version, hypothesis string
+		var rawText sql.NullString
+		err := db.QueryRowContext(ctx, `SELECT json_extract(t.metadata_json,'$.candidate_version'),json_extract(t.metadata_json,'$.hypothesis_text'),json_extract(t.metadata_json,'$.raw_text')
+ FROM evidence_takes t JOIN evidence_cases c ON c.id=t.case_id AND c.job=t.job
+ WHERE c.frozen=1 AND c.case_key=? AND t.id=? AND t.job=? AND t.route_id=? AND t.platform=? AND t.condition=?`, c.Key, c.Take, r.Job, r.Route, r.Platform, r.Condition).Scan(&version, &hypothesis, &rawText)
+		if err != nil || version != r.Version || hypothesis != c.Hypothesis {
+			return fmt.Errorf("control take mismatch for %q", c.Key)
+		}
+		if declared && (!rawText.Valid || plan.Apply(rawText.String) != hypothesis) {
+			return fmt.Errorf("serving contract replay differs for %q", c.Key)
+		}
+		critical += c.Critical
+		if c.Accepted {
+			accepted++
+		}
+	}
+	if critical != r.Critical || accepted != r.Accepted || accepted == count {
+		return errors.New("inconsistent rejection totals")
+	}
+	return nil
+}
+
+// ImportRejection imports vetoes only. Positive results cannot authorize service.
+func ImportRejection(ctx context.Context, target, lockPath, resultPath string) (evidence.RouteRejection, error) {
+	var out evidence.RouteRejection
+	raw, err := os.ReadFile(resultPath)
+	if err != nil {
+		return out, err
+	}
+	var r controlResult
+	if err := json.Unmarshal(raw, &r); err != nil {
+		return out, err
+	}
+	if err := r.verify(ctx, lockPath); err != nil {
+		return out, err
+	}
+	if strings.HasPrefix(target, "file:") || strings.Contains(target, "?") {
+		return out, errors.New("expected a plain destination database path")
+	}
+	if src, err := os.Stat(filepath.Clean(r.DB.Path)); err != nil {
+		return out, err
+	} else if dst, err := os.Stat(target); err == nil && os.SameFile(src, dst) {
+		return out, errors.New("refusing to modify the locked source database")
+	}
+	store, err := evidence.Open(target)
+	if err != nil {
+		return out, err
+	}
+	defer store.Close()
+	reason := fmt.Sprintf("%s: %d critical defects across %d cases. %s", r.Critic, r.Critical, r.Comparisons, strings.Join(r.Reasons, ", "))
+	out = evidence.RouteRejection{Job: r.Job, RouteID: r.Route, Version: r.Version, Reason: reason, ResultSHA256: fmt.Sprintf("%x", sha256.Sum256(raw))}
+	_, err = store.DB().ExecContext(ctx, `INSERT INTO evidence_route_rejections(job,route_id,version,result_sha256,reason) VALUES(?,?,?,?,?) ON CONFLICT DO NOTHING`, out.Job, out.RouteID, out.Version, out.ResultSHA256, out.Reason)
+	return out, err
+}

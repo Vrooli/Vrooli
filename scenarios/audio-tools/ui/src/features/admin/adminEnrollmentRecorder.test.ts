@@ -1,5 +1,6 @@
 import { Blob as NodeBlob } from "node:buffer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { endMicrophoneTrack } from "../../test-utils/trackEnded";
 import { AudioFormat } from "@vrooli/proto-types/audio-tools/v1/common/common_pb";
 import { MAX_ENROLL_CLIP_MS, recordEnrollmentClip } from "./speakerEnrollmentRecorder";
 import { recordWakeWordSample } from "./wakeWordRecorder";
@@ -168,11 +169,9 @@ describe("admin enrollment recorder", () => {
     recorder?.onerror?.();
     await expect(failed.done).rejects.toThrow(/record/i);
     const ended = await recordWakeWordSample();
-    track.dispatchEvent(new Event("ended"));
+    endMicrophoneTrack(track, "wake-word-enrollment");
     await expect(ended.done).rejects.toThrow(/record/i);
     expect(track.stop).toHaveBeenCalledTimes(2);
-    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining("track ended"), "wake-word-enrollment", expect.any(String));
-    vi.mocked(console.warn).mockClear();
   });
 
   it("discards a permission result that arrives after cancellation", async () => {

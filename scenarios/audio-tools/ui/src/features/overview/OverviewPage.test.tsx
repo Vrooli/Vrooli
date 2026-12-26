@@ -59,7 +59,7 @@ afterEach(() => {
 
 function render() {
   return renderWithProviders(
-    <MemoryRouter>
+    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <OverviewPage />
     </MemoryRouter>,
     { withoutRouter: true },

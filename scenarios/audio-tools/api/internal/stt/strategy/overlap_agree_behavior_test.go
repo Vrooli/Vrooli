@@ -461,7 +461,8 @@ func TestOverlapAgree_CtxCancelStillEmitsDone(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	chunks := make(chan sttchain.AudioChunk) // never closes
-	got := runStrategy(t, ctx, &strategy.OverlapAgree{Provider: prov, Trigger: strategy.TriggerStopwatch, WindowMs: useWindowMs, AdvanceMs: useWindowMs}, sttchain.StreamStart{}, chunks)
+	got, err := runStrategyResult(t, ctx, &strategy.OverlapAgree{Provider: prov, Trigger: strategy.TriggerStopwatch, WindowMs: useWindowMs, AdvanceMs: useWindowMs}, sttchain.StreamStart{}, chunks)
+	require.ErrorIs(t, err, context.Canceled)
 	require.NotEmpty(t, got)
 	require.Equal(t, sttchain.StreamEventDone, got[len(got)-1].Kind)
 }
@@ -803,7 +804,7 @@ func TestOverlapAgree_VAD_EmptyForceResultBacksOff(t *testing.T) {
 		chunks <- sttchain.AudioChunk{Audio: voicedFrame(sampleRate, 20)}
 	}
 	close(chunks)
-	got := runStrategy(t, context.Background(), strat, sttchain.StreamStart{}, chunks)
+	got := runFailingStrategy(t, context.Background(), strat, sttchain.StreamStart{}, chunks)
 
 	require.LessOrEqual(t, prov.Calls, 12, "empty force results must not trigger one provider call per 20ms frame")
 	var sawError bool
@@ -957,4 +958,28 @@ func intToString(n int) string {
 		buf[pos] = '-'
 	}
 	return string(buf[pos:])
+}
+
+func TestOverlapPostForceRepetitionExtendsPastRetainedAudio(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		end  float64
+		want string
+	}{
+		{"within retained tail", .2, "Never cancel"},
+		{"extends into new audio", .7, "Never cancel cancel"},
+		{"outside recording", 2, "Never cancel"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			prov := scriptedWordsProvider(
+				scriptedHypothesis{text: "Never cancel", wordEnds: []float64{.3, .6}},
+				scriptedHypothesis{text: "cancel", wordEnds: []float64{tc.end}},
+				scriptedHypothesis{text: "", wordEnds: nil},
+			)
+			strat := &strategy.OverlapAgree{Provider: prov, Trigger: strategy.TriggerVAD, WindowMs: 200, AdvanceMs: 100, CommitRuns: 2, SilenceMs: 200, MaxWindowMs: 1000}
+			events := runStrategy(t, t.Context(), strat, sttchain.StreamStart{}, vadChunks(16000, [2]int{1200, 0}, [2]int{450, 200}))
+			_, _, final := segmentsAndFinal(t, events)
+			require.Equal(t, tc.want, final)
+		})
+	}
 }

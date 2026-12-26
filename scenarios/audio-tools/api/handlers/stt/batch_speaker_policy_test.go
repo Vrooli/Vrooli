@@ -7,11 +7,12 @@ import (
 	"connectrpc.com/connect"
 	"github.com/stretchr/testify/require"
 
-	audiomocks "audio-tools/testsupport/audio/mocks"
 	"audio-tools/internal/audioformat"
 	"audio-tools/internal/stt/chain"
-	sttmocks "audio-tools/testsupport/stt/chain/mocks"
+	"audio-tools/internal/stt/egress"
 	"audio-tools/internal/stt/pipeline"
+	audiomocks "audio-tools/testsupport/audio/mocks"
+	sttmocks "audio-tools/testsupport/stt/chain/mocks"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/common"
 	sttv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/stt"
 )
@@ -110,7 +111,7 @@ func TestApplyBatchSpeakerPolicyRejectsTerminalNonMatchBelowStreamingWarmup(t *t
 func TestAddBatchSpeakerPolicyExposesDegradedState(t *testing.T) {
 	response := &sttv1.TranscribeResponse{}
 	h := &connectHandler{}
-	h.addBatchSpeakerPolicy(response, &batchSpeakerOutcome{Allowed: true, FallbackUsed: true, Reason: "resource unavailable"})
+	h.addBatchSpeakerPolicy(response, &batchSpeakerOutcome{SpeakerVerdict: egress.SpeakerVerdict{Allowed: true, FallbackUsed: true, Reason: "resource unavailable"}})
 	require.Equal(t, "degraded", response.GetPolicyDetails()["speaker_policy"])
 	require.Equal(t, "true", response.GetPolicyDetails()["speaker_fallback_used"])
 }
@@ -125,4 +126,18 @@ func setBatchSpeakerConfig(t *testing.T, cfg pipeline.SpeakerConfig) {
 		MinDecisionSeconds: cfg.MinDecisionSeconds, ExtractionEnabled: cfg.ExtractionEnabled,
 	}
 	speakerCfgMu.Unlock()
+}
+
+func TestAdvisoryNonMatchIsDegradedEvenWhenVerificationRan(t *testing.T) {
+	cfg := pastWarmupCfg("profile-1")
+	cfg.Mode = "advisory"
+	setBatchSpeakerConfig(t, cfg)
+	h := &connectHandler{deps: Deps{SpeakerResource: fakeSpeakerResourceWithScore(t, 0.1)}}
+	_, outcome, err := h.applyBatchSpeakerPolicy(context.Background(), make([]byte, 32_000), audioformat.CodecPCMS16LE)
+	require.NoError(t, err)
+	require.True(t, outcome.Allowed)
+	require.True(t, outcome.Applied)
+	response := &sttv1.TranscribeResponse{}
+	h.addBatchSpeakerPolicy(response, outcome)
+	require.Equal(t, "degraded", response.PolicyDetails["speaker_policy"])
 }

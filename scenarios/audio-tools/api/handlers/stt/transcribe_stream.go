@@ -84,6 +84,7 @@ func (h *connectHandler) transcribeStream(ctx context.Context, stream transcribe
 	}
 	env := envelope.FromConnectStream(stream.RequestHeader())
 	start := sttchain.StreamStart{
+		Dictation:               startCfg.Dictation,
 		ProtocolVersion:         startCfg.ProtocolVersion,
 		SessionID:               startCfg.SessionId,
 		Generation:              startCfg.Generation,
@@ -130,8 +131,9 @@ func (h *connectHandler) transcribeStream(ctx context.Context, stream transcribe
 		start.BYOKProvider, start.BYOKKey = h.applyDefaultCredential(ctx, "stt", env.Provider, env.Key)
 	}
 
-	seg := segmenter.New(segmenter.Deps{Chain: h.deps.Chain, Selector: h.deps.Selector, Engine: h.deps.Engine, Registry: h.deps.Registry, EngineResolver: h.deps.EngineResolver, SpeakerIsolation: currentSpeakerIsolation(h.deps), SpeakerExtraction: currentSpeakerExtraction(h.deps)})
 	admissionCtx, cancelAdmission := context.WithTimeout(ctx, streamAdmissionTimeout)
+	isolation, extraction := currentSpeakerStages(admissionCtx, h.deps)
+	seg := segmenter.New(segmenter.Deps{Chain: h.deps.Chain, Selector: h.deps.Selector, Engine: h.deps.Engine, Registry: h.deps.Registry, EngineResolver: h.deps.EngineResolver, SpeakerIsolation: isolation, SpeakerExtraction: extraction})
 	prepared, err := seg.Prepare(admissionCtx, start, cfg)
 	selectedRoute := prepared.NativeRoute
 	admissionErr := admissionCtx.Err()
@@ -380,7 +382,13 @@ func (h *connectHandler) runAdmittedStream(
 	interrupted := ctx.Err() != nil || isStreamTransportInterruption(pumpFailure)
 	if runErr != nil && !interrupted {
 		logPostDoneStreamError(h.deps.Logger, start.Language, runErr)
-		markStreamPipelineFailure(ledger)
+		// Only an isolated empty decode after clean input can request
+		// coverage recovery. Joined failures keep their original semantics.
+		if runErr == sttchain.ErrUncommittedAudio && (pumpFailure == nil || errors.Is(pumpFailure, io.EOF)) {
+			ledger.Fail(session.TerminalIncompleteCoverage)
+		} else {
+			markStreamPipelineFailure(ledger)
+		}
 	}
 	if interrupted {
 		if err := registry.PersistContext(context.WithoutCancel(ctx), ledger); err != nil {
@@ -771,17 +779,14 @@ func validateStreamStartEngine(start *sttv1.StreamStart, registry *catalog.Engin
 	return nil
 }
 
-// logPostDoneStreamError records a Segmenter/Selector error that surfaced
-// after the events channel closed — i.e. after the stream already emitted a
-// Done event. Per the streaming parity contract the Connect handler must NOT
-// return a hard Connect error once Done was sent, so the error is logged-and-
-// swallowed here rather than returned. context.Canceled is normal teardown
-// and is ignored. lg is a required seam (NewConnectHandler guarantees non-nil).
+// The strategy can return an error after emitting its internal Done. The
+// transport still owns the terminal reason. Keep provider details out of
+// logs because errors can include prompts and endpoint credentials.
 func logPostDoneStreamError(lg logx.Logger, language string, err error) {
 	if err == nil || errors.Is(err, context.Canceled) {
 		return
 	}
 	mapped := mapChainError(err)
-	lg.Printf("event=stt_stream_post_done_error language=%q code=%s err=%v",
-		language, connect.CodeOf(mapped), err)
+	lg.Printf("event=stt_stream_post_done_error language=%q code=%s",
+		language, connect.CodeOf(mapped))
 }

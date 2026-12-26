@@ -101,8 +101,12 @@ describe("audio-tools notifications on the shared Toast manager", () => {
 
   it("exposes each notice as an accessible polite status", () => {
     renderToaster();
-    act(() => actions.push({ title: TITLE }));
-    expect(screen.getByTestId("feedback.toast")).toHaveAttribute("aria-live", "polite");
+    act(() => actions.push({ title: TITLE, message: MESSAGE }));
+    const notice = document.querySelector("[data-vrooli-live-announcer]");
+    expect(notice).toHaveAttribute("aria-live", "polite");
+    expect(notice).toHaveTextContent(TITLE);
+    expect(notice).toHaveTextContent(MESSAGE);
+    expect(screen.getByTestId("feedback.toast")).not.toHaveAttribute("aria-live");
     expect(screen.getByRole("region", { name: "Notifications" })).toBeInTheDocument();
   });
 });

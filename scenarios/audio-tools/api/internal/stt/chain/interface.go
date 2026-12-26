@@ -38,6 +38,9 @@ type Request struct {
 	Language                string
 	SkipSpeakerVerification bool
 	InitialPrompt           string
+	// PromptWithoutHistory opts a committed segment into one local Whisper
+	// retry without rolling transcript context. Preserve caller vocabulary.
+	PromptWithoutHistory *string
 	// VADFilter requests the backend's built-in voice-activity filter
 	// (faster-whisper vad_filter). The selector/segmenter derives it from
 	// the session StreamConfig; batch strategies copy it from StreamStart.
@@ -200,6 +203,7 @@ type Provider interface {
 // Carried out-of-band so the provider can negotiate format/language
 // before any audio arrives.
 type StreamStart struct {
+	Dictation bool // The user controls the turn boundary across pauses.
 	// ProtocolVersion is the negotiated transport contract. Version 2 adds
 	// replay-safe chunk and acknowledgement identities.
 	ProtocolVersion int32
@@ -262,11 +266,13 @@ type StreamStart struct {
 // BufferedFallback (which hands the whole reassembled file to Whisper)
 // and Passthrough (whose native provider decodes for itself).
 type AudioChunk struct {
-	Audio       []byte
-	Sequence    uint64
-	StartSample int64
-	EndSample   int64
-	Digest      []byte
+	// ExtractionFailed is internal provenance for a pass-through PCM window.
+	ExtractionFailed bool
+	Audio            []byte
+	Sequence         uint64
+	StartSample      int64
+	EndSample        int64
+	Digest           []byte
 }
 
 // ConsumptionCursor records the highest contiguous audio range a strategy has
@@ -426,6 +432,8 @@ type SegmentEvent struct {
 	StartSample      int64
 	EndSample        int64
 	AlignmentQuality string
+	// ExtractionFailed marks fallback to mixed audio for the egress gate.
+	ExtractionFailed bool
 	// SpeakerPolicy is populated by the egress gate for emitted segments so
 	// native streaming exposes applied vs degraded verification state.
 	SpeakerPolicy    string
@@ -491,6 +499,7 @@ type VadStateEvent struct {
 }
 
 type DoneEvent struct {
+	ReviewText         string
 	FinalText          string
 	LockedTier         ProviderTier
 	ProviderID         string
@@ -545,3 +554,7 @@ var ErrStreamingUnavailable = errors.New("audio-tools: native streaming unavaila
 // ErrNativeRecognizerInterrupted allows the transport to retain a verified
 // route and reopen it with the same audio ledger.
 var ErrNativeRecognizerInterrupted = errors.New("The local speech recognizer disconnected. Reconnecting to the same model.")
+
+// ErrUncommittedAudio means the recognizer returned no text for a voiced
+// interval. A terminal Done may still carry earlier segments.
+var ErrUncommittedAudio = errors.New("stt-vad: final audio remains uncommitted")

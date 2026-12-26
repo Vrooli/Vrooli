@@ -11,6 +11,7 @@ import (
 	"fmt"
 
 	"audio-tools/internal/stt/chain"
+	"audio-tools/internal/stt/ingress"
 )
 
 // BatchExecutor is the minimum dependency the BufferedFallback strategy
@@ -55,7 +56,8 @@ func (e *BufferedFallbackCeilingError) Error() string {
 // extracted so the selector owns when it fires instead of having a
 // silent side-channel inside Chain.Stream.
 type BufferedFallback struct {
-	Executor BatchExecutor
+	Executor  BatchExecutor
+	Extractor ingress.TargetExtractor
 }
 
 // Kind reports the strategy kind for selector enforcement.
@@ -110,6 +112,12 @@ run:
 		events <- sttchain.StreamEvent{Kind: sttchain.StreamEventDone, Done: &sttchain.DoneEvent{FellBackToUnary: true}}
 		return err
 	}
+	// Keep recognition and verification on the same utterance. A match on
+	// the original mixture cannot establish ownership of every word.
+	degraded := false
+	if b.Extractor != nil && len(buf) > 0 {
+		buf, degraded = ingress.ExtractPCM(ctx, b.Extractor, buf)
+	}
 	req := sttchain.Request{
 		Audio:                   buf,
 		Format:                  start.InputFormat,
@@ -132,6 +140,7 @@ run:
 		cursor.Observe(ch)
 	}
 	events <- sttchain.StreamEvent{Kind: sttchain.StreamEventSegment, Segment: &sttchain.SegmentEvent{
+		ExtractionFailed: degraded,
 		Text:             res.Text,
 		DetectedLanguage: res.DetectedLanguage,
 		ProviderTier:     res.Tier,

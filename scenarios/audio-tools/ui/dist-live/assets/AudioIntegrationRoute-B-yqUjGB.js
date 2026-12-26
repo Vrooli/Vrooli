@@ -1,0 +1,1 @@
+import{j as t,b4 as i,b5 as e,b6 as r}from"./main-C1GJ_CSy.js";import"./index-czS73dWJ.js";import"./shortcutIntent-FcTbzD7U.js";const s=e({baseUrl:r});function l({children:o}){return t.jsx(i,{client:s,children:o})}export{l as AudioIntegrationRoute,l as default};

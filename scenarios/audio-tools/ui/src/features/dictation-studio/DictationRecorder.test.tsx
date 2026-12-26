@@ -9,13 +9,17 @@ import type { MicReleaseReason, WakeWordCaptureHandoff } from "@vrooli/audio-cap
 import type { MicPermission } from "../diagnostics/useMicPermission";
 
 interface FakeProvider {
+  onSegmentRejected?: () => void;
+  onReview?: (s: string) => void;
+  readonly options?: FakeProviderOptions;
   onResult: ((s: string) => void) | null;
-  onError: ((s: string) => void) | null;
+  onError: ((s: { message: string }) => void) | null;
   onPartial: ((s: string, segmentLocal?: boolean) => void) | null;
-  onSegmentFinal: ((s: string, index: number) => void) | null;
+  onSegmentFinal: ((s: string, index: number, speakerPolicy?: string) => void) | null;
   onStatus: ((status: { code: string; message: string }) => void) | null;
   onDiagnostic: ((value: { state: string; durability: string; capturedSequence: number; sentSequence: number; processedSequence: number; doneSent?: boolean; retainedBytes: number; firstPartialLatencyMs: number | null; committedTextLagMs: number | null; terminalReason?: string }) => void) | null;
   lastTurn: { blob: Blob; mimeType: string; durationMs: number; capturedAt: number } | null;
+  retryRetained: ReturnType<typeof vi.fn>;
   start: ReturnType<typeof vi.fn>;
   preConnect: ReturnType<typeof vi.fn>;
   markStopRequested: ReturnType<typeof vi.fn>;
@@ -31,6 +35,7 @@ interface FakeProvider {
 }
 
 interface FakeProviderOptions {
+  vocabulary?: string;
   getUserMedia?: () => Promise<MediaStream>;
   captureFactory?: (
     stream: MediaStream,
@@ -54,18 +59,19 @@ const wakeListeners: {
 vi.mock("../../audio-integration", () => ({
   PcmVoiceStreamProvider: class {
     onResult: ((s: string) => void) | null = null;
-    onError: ((s: string) => void) | null = null;
+    onError: ((s: { message: string }) => void) | null = null;
     onPartial: ((s: string, segmentLocal?: boolean) => void) | null = null;
-    onSegmentFinal: ((s: string, index: number) => void) | null = null;
+    onSegmentFinal: ((s: string, index: number, speakerPolicy?: string) => void) | null = null;
     onStatus: ((status: { code: string; message: string }) => void) | null = null;
     onDiagnostic: FakeProvider["onDiagnostic"] = null;
     lastTurn: FakeProvider["lastTurn"] = null;
-    private readonly options: FakeProviderOptions | undefined;
+    readonly options: FakeProviderOptions | undefined;
     start = vi.fn(async () => {
       if (!this.options) return;
       const stream = await this.options.getUserMedia?.();
       if (stream) await this.options.captureFactory?.(stream, () => {});
     });
+    retryRetained = vi.fn(() => false);
     preConnect = vi.fn();
     markStopRequested = vi.fn();
     stop = vi.fn();
@@ -134,6 +140,34 @@ afterEach(() => {
 });
 
 describe("DictationRecorder", () => {
+  it("keeps a paused list editable without sending terms on the next recording", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<DictationRecorder onCaptured={() => {}} />);
+    await user.click(screen.getByText(strings.dictationStudio.dictionary));
+    const input = screen.getByLabelText(strings.dictationStudio.dictionaryHelp);
+    await user.type(input, "ThinkPad");
+    await user.click(screen.getByLabelText(strings.dictationStudio.dictionaryUse));
+    expect(screen.getByText(strings.dictationStudio.dictionaryPaused)).toBeVisible();
+    expect(input).toHaveValue("ThinkPad");
+    await user.click(screen.getByTestId(selectors.dictationStudio.recordStart));
+    expect(constructed).toHaveLength(1);
+    expect(constructed[0]!.start).toHaveBeenCalledOnce();
+    expect(constructed[0]!.options?.vocabulary).toBeUndefined();
+  });
+
+  it("replaces a warmed socket on the next manual turn with normalized vocabulary", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<DictationRecorder onCaptured={() => {}} />);
+    await user.click(screen.getByText(strings.dictationStudio.dictionary));
+    const input = screen.getByLabelText(strings.dictationStudio.dictionaryHelp);
+    await user.type(input, " Vrooli \nVrooli\nPan  Home");
+    expect(constructed).toHaveLength(1);
+    await user.click(screen.getByTestId(selectors.dictationStudio.recordStart));
+    expect(constructed[0]!.dispose).toHaveBeenCalledOnce();
+    expect(constructed[1]!.options?.vocabulary).toBe("Vrooli, Pan Home.");
+    expect(input).toBeDisabled();
+  });
+
   it("cancels a pending manual start on page freeze and waits for fresh input after resume", async () => {
     const user = userEvent.setup();
     let finishStart!: () => void;
@@ -273,7 +307,7 @@ describe("DictationRecorder", () => {
     expect(active.revokeMicrophonePermission).toHaveBeenCalledOnce();
     expect(screen.getByRole("alert")).toHaveTextContent(strings.dictationStudio.micPermissionDenied);
     expect(screen.queryByText("stale partial")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: strings.dictationStudio.downloadInterruptedAudio })).toBeEnabled();
+    expect(await screen.findByRole("button", { name: strings.dictationStudio.downloadInterruptedAudio })).toBeEnabled();
     act(() => active.onResult?.("stale final"));
     expect(onTranscript).not.toHaveBeenCalled();
 
@@ -434,6 +468,57 @@ describe("DictationRecorder", () => {
     expect(screen.queryByTestId(selectors.dictationStudio.finalTranscript)).not.toBeInTheDocument();
   });
 
+  it("keeps the review suggestion out of committed text and captured transcript", async () => {
+    const onCaptured = vi.fn();
+    const onTranscript = vi.fn();
+    const onReview = vi.fn();
+    const user = userEvent.setup();
+    renderWithProviders(<DictationRecorder onCaptured={onCaptured} onReview={onReview} onTranscript={onTranscript} />);
+    await user.click(screen.getByTestId(selectors.dictationStudio.recordStart));
+    await waitFor(() => expect(constructed[0]?.onReview).toBeTruthy());
+    const provider = constructed[0]!;
+    provider.lastTurn = {
+      blob: { arrayBuffer: async () => new ArrayBuffer(8) } as unknown as Blob,
+      mimeType: "audio/wav", durationMs: 1_000, capturedAt: 0,
+    };
+    act(() => provider.onReview?.("Thank you."));
+    await waitFor(() => expect(onCaptured).toHaveBeenCalledWith(expect.objectContaining({ transcript: "" })));
+    expect(onTranscript).not.toHaveBeenCalled();
+    expect(onReview).toHaveBeenCalledExactlyOnceWith("Thank you.");
+  });
+
+  it.each(["First. Second.", ""])("holds a mixed-identity turn for review with terminal text %j", async (final) => {
+    const onCaptured = vi.fn();
+    const onTranscript = vi.fn();
+    const onReview = vi.fn();
+    const user = userEvent.setup();
+    renderWithProviders(<DictationRecorder onCaptured={onCaptured} onReview={onReview} onTranscript={onTranscript} />);
+    await user.click(screen.getByTestId(selectors.dictationStudio.recordStart));
+    await waitFor(() => expect(constructed[0]?.onReview).toBeTruthy());
+    const provider = constructed[0]!;
+    provider.lastTurn = {
+      blob: { arrayBuffer: async () => new ArrayBuffer(8) } as unknown as Blob,
+      mimeType: "audio/wav", durationMs: 1_000, capturedAt: 0,
+    };
+    act(() => {
+      provider.onSegmentFinal?.("First.", 0, "degraded");
+      provider.onSegmentFinal?.("Second.", 1, "applied");
+      provider.onResult?.(final);
+    });
+    expect(onTranscript).not.toHaveBeenCalled();
+    expect(onReview).toHaveBeenCalledExactlyOnceWith("First. Second.");
+    await waitFor(() => expect(onCaptured).toHaveBeenCalledWith(expect.objectContaining({ transcript: "" })));
+    await user.click(screen.getByTestId(selectors.dictationStudio.recordStart));
+    await waitFor(() => expect(screen.queryByText(strings.dictationStudio.unverifiedSpeech)).toBeNull());
+    act(() => {
+      provider.onSegmentFinal?.("Confirmed.", 0, "applied");
+      provider.onResult?.("Confirmed.");
+    });
+    await waitFor(() => expect(onCaptured).toHaveBeenCalledTimes(2));
+    expect(onTranscript).toHaveBeenCalledExactlyOnceWith("Confirmed.");
+    expect(onReview).toHaveBeenCalledTimes(1);
+  });
+
   it("reports the retained PCM duration instead of the recording wall clock", async () => {
     const onCaptured = vi.fn();
     const user = userEvent.setup();
@@ -473,6 +558,22 @@ describe("DictationRecorder", () => {
     });
 
     expect(screen.getByTestId(selectors.dictationStudio.finalTranscript)).toHaveTextContent("a quick brown fox jumps.");
+  });
+
+  it("warns about an unverified segment even when the next segment is verified", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<DictationRecorder onCaptured={() => {}} />);
+    await user.click(screen.getByTestId(selectors.dictationStudio.recordStart));
+    await waitFor(() => expect(constructed[0]).toBeTruthy());
+    const provider = constructed[0]!;
+    act(() => provider.onSegmentFinal?.("Hello.", 0, "applied"));
+    expect(screen.queryByText(strings.dictationStudio.unverifiedSpeech)).toBeNull();
+    act(() => provider.onSegmentFinal?.("Next.", 1, "degraded"));
+    act(() => provider.onSegmentFinal?.("Last.", 2, "applied"));
+    expect(screen.getByText(strings.dictationStudio.unverifiedSpeech)).toBeInTheDocument();
+    act(() => provider.onSegmentRejected?.());
+    expect(screen.getByText(strings.dictationStudio.speakerRejected)).toBeInTheDocument();
+    expect(screen.getByText(strings.dictationStudio.unverifiedSpeech)).toBeInTheDocument();
   });
 
   it("replaces a committed segment's preview and keeps intentional repetition in the next segment", async () => {
@@ -626,13 +727,29 @@ describe("DictationRecorder", () => {
     expect(changedValues).toEqual(["0", "100", "0"]);
   });
 
+  it("uses retained speech on Retry without starting another microphone turn", async () => {
+    const user = userEvent.setup();
+    const onTranscript = vi.fn();
+    renderWithProviders(<DictationRecorder onCaptured={() => {}} onTranscript={onTranscript} />);
+    await user.click(screen.getByTestId(selectors.dictationStudio.recordStart));
+    const provider = constructed[0]!;
+    provider.retryRetained.mockReturnValueOnce(true);
+    act(() => provider.onError?.({ message: "Retained audio available" }));
+    await user.click(screen.getByRole("button", { name: strings.dictationStudio.retryRecording }));
+    expect(provider.retryRetained).toHaveBeenCalledOnce();
+    expect(provider.start).toHaveBeenCalledOnce();
+    expect(screen.getByTestId(selectors.dictationStudio.recordState)).toHaveAttribute("data-recorder-state", "transcribing");
+    act(() => provider.onResult?.("Recovered draft"));
+    expect(onTranscript).toHaveBeenCalledExactlyOnceWith("Recovered draft");
+  });
+
   it("surfaces provider errors", async () => {
     const user = userEvent.setup();
     renderWithProviders(<DictationRecorder onCaptured={() => {}} />);
     await user.click(screen.getByTestId(selectors.dictationStudio.recordStart));
     await waitFor(() => expect(constructed[0]).toBeTruthy());
     act(() => {
-      constructed[0]!.onError?.("mic-failed");
+      constructed[0]!.onError?.({ message: "mic-failed" });
     });
     expect(await screen.findByText(/mic-failed/)).toBeInTheDocument();
 		expect(screen.getByTestId(selectors.dictationStudio.recordError)).toHaveTextContent("mic-failed");
@@ -785,7 +902,7 @@ describe("DictationRecorder", () => {
     await user.click(screen.getByTestId(selectors.dictationStudio.recordCancel));
 
     act(() => {
-      provider.onError?.("stale error");
+      provider.onError?.({ message: "stale error" });
       provider.onPartial?.("stale partial");
       provider.onSegmentFinal?.("stale segment", 0);
       provider.onStatus?.({ code: "queued", message: "stale status" });

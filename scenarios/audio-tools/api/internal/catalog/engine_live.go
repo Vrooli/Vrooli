@@ -566,3 +566,26 @@ func (r *LiveResolver) currentAvailability() func(context.Context, string) bool 
 	defer r.mu.Unlock()
 	return r.available
 }
+
+// ObservedDeviceClass reads the most recent placement for a single engine.
+// Cold, stale or conflicting inventory cannot establish a GPU result.
+func (r *LiveResolver) ObservedDeviceClass(engineID string) string {
+	if r == nil {
+		return "unobserved"
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	f, ok := r.facts[engineID]
+	if !ok || !f.Running || time.Since(r.checked) > r.ttl {
+		return "unobserved"
+	}
+	switch f.ObservedMode {
+	case "cpu":
+		return "cpu"
+	case "cuda", "vulkan", "metal", "rocm":
+		if f.Accelerated && !f.SignalUnavailable {
+			return "gpu"
+		}
+	}
+	return "unobserved"
+}

@@ -211,7 +211,7 @@ describe("transcribeAudioWithRetry", () => {
   it("pins retained recovery to the exact local model route", async () => {
     const transcribe = vi.fn().mockResolvedValue({ text: "recovered", providerTier: 1, providerId: "whisper-stt", modelId: "whisper-large-v3-turbo" });
     const api = createVoiceApi(makeFakeClient({ transcribe }));
-    const route = { providerTier: "local" as const, providerId: "whisper-stt", modelId: "whisper-large-v3-turbo" };
+    const route = { initialPrompt: "Vrooli", providerTier: "local" as const, providerId: "whisper-stt", modelId: "whisper-large-v3-turbo" };
 
     const result = await api.transcribeAudioWithRetryDetailed(makeBlob("audio/wav"), 1, "en", route);
 
@@ -219,7 +219,7 @@ describe("transcribeAudioWithRetry", () => {
       text: "recovered",
       providerIdentity: { providerId: "whisper-stt", modelId: "whisper-large-v3-turbo", providerTier: "local" },
     });
-    expect(transcribe).toHaveBeenCalledWith(expect.objectContaining({ language: "en" }), {
+    expect(transcribe).toHaveBeenCalledWith(expect.objectContaining({ language: "en", initialPrompt: "Vrooli" }), {
       headers: {
         "X-Audio-Provider-Tier": "local",
         "X-Audio-Provider-ID": "whisper-stt",

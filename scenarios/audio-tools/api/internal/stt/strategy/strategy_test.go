@@ -28,20 +28,30 @@ func drainEvents(t *testing.T, out <-chan sttchain.StreamEvent) []sttchain.Strea
 	return got
 }
 
-// runStrategy spawns strat.Run in a goroutine, closes events when Run
-// returns, and returns all events.
 func runStrategy(t *testing.T, ctx context.Context, strat strategy.Strategy, start sttchain.StreamStart, chunks <-chan sttchain.AudioChunk) []sttchain.StreamEvent {
 	t.Helper()
+	events, err := runStrategyResult(t, ctx, strat, start, chunks)
+	require.NoError(t, err)
+	return events
+}
+
+func runFailingStrategy(t *testing.T, ctx context.Context, strat strategy.Strategy, start sttchain.StreamStart, chunks <-chan sttchain.AudioChunk) []sttchain.StreamEvent {
+	t.Helper()
+	events, err := runStrategyResult(t, ctx, strat, start, chunks)
+	require.Error(t, err)
+	return events
+}
+
+// Done can carry partial text even when Run reports uncommitted audio.
+func runStrategyResult(t *testing.T, ctx context.Context, strat strategy.Strategy, start sttchain.StreamStart, chunks <-chan sttchain.AudioChunk) ([]sttchain.StreamEvent, error) {
+	t.Helper()
 	events := make(chan sttchain.StreamEvent, 32)
-	done := make(chan struct{})
+	result := make(chan error, 1)
 	go func() {
-		defer close(done)
-		_ = strat.Run(ctx, start, chunks, events, nil)
+		result <- strat.Run(ctx, start, chunks, events, nil)
 		close(events)
 	}()
-	out := drainEvents(t, events)
-	<-done
-	return out
+	return drainEvents(t, events), <-result
 }
 
 func chunksFrom(audio []byte) <-chan sttchain.AudioChunk {
@@ -161,7 +171,7 @@ func TestBufferedFallback_HappyPathEmitsSegmentThenDone(t *testing.T) {
 }
 
 func TestBufferedFallback_NoExecutorEmitsErrorThenDone(t *testing.T) {
-	got := runStrategy(t, context.Background(), &strategy.BufferedFallback{}, sttchain.StreamStart{}, chunksFrom(nil))
+	got := runFailingStrategy(t, context.Background(), &strategy.BufferedFallback{}, sttchain.StreamStart{}, chunksFrom(nil))
 	require.Len(t, got, 2)
 	require.Equal(t, sttchain.StreamEventError, got[0].Kind)
 	require.Equal(t, sttchain.StreamEventDone, got[1].Kind)
@@ -169,7 +179,7 @@ func TestBufferedFallback_NoExecutorEmitsErrorThenDone(t *testing.T) {
 
 func TestBufferedFallback_ExecutorErrorPropagated(t *testing.T) {
 	strat := &strategy.BufferedFallback{Executor: &sttmocks.FakeBatchExecutor{Err: errors.New("boom")}}
-	got := runStrategy(t, context.Background(), strat, sttchain.StreamStart{}, chunksFrom([]byte("x")))
+	got := runFailingStrategy(t, context.Background(), strat, sttchain.StreamStart{}, chunksFrom([]byte("x")))
 	require.Len(t, got, 2)
 	require.Equal(t, sttchain.StreamEventError, got[0].Kind)
 	require.EqualError(t, got[0].Error, "boom")
@@ -182,7 +192,8 @@ func TestBufferedFallback_CtxCancelEndsImmediately(t *testing.T) {
 	cancel()
 	// Open chunk channel that never closes; ctx cancel must drive exit.
 	chunks := make(chan sttchain.AudioChunk)
-	got := runStrategy(t, ctx, &strategy.BufferedFallback{Executor: &sttmocks.FakeBatchExecutor{Result: &sttchain.Result{}}}, sttchain.StreamStart{}, chunks)
+	got, err := runStrategyResult(t, ctx, &strategy.BufferedFallback{Executor: &sttmocks.FakeBatchExecutor{Result: &sttchain.Result{}}}, sttchain.StreamStart{}, chunks)
+	require.ErrorIs(t, err, context.Canceled)
 	require.NotEmpty(t, got)
 	require.Equal(t, sttchain.StreamEventError, got[0].Kind)
 }
@@ -194,7 +205,7 @@ func TestBufferedFallback_CeilingRefusesWithoutDroppingReplayOwnership(t *testin
 		return &sttchain.Result{Text: "must not run"}, nil
 	}}
 	chunk := make([]byte, strategy.BufferedFallbackMaxBytes+1)
-	got := runStrategy(t, context.Background(), &strategy.BufferedFallback{Executor: executor}, sttchain.StreamStart{}, chunksFrom(chunk))
+	got := runFailingStrategy(t, context.Background(), &strategy.BufferedFallback{Executor: executor}, sttchain.StreamStart{}, chunksFrom(chunk))
 
 	require.Len(t, got, 2)
 	var ceiling *strategy.BufferedFallbackCeilingError
@@ -208,7 +219,7 @@ func TestBufferedFallback_CeilingRefusesWithoutDroppingReplayOwnership(t *testin
 // ----- Passthrough -----
 
 func TestPassthrough_NoProviderEmitsErrorThenDone(t *testing.T) {
-	got := runStrategy(t, context.Background(), &strategy.Passthrough{}, sttchain.StreamStart{}, chunksFrom(nil))
+	got := runFailingStrategy(t, context.Background(), &strategy.Passthrough{}, sttchain.StreamStart{}, chunksFrom(nil))
 	require.Len(t, got, 2)
 	require.Equal(t, sttchain.StreamEventError, got[0].Kind)
 	require.Equal(t, sttchain.StreamEventDone, got[1].Kind)
@@ -239,7 +250,7 @@ func TestPassthrough_SynthesisesMissingDone(t *testing.T) {
 		close(out)
 		return out, nil
 	}
-	got := runStrategy(t, context.Background(), &strategy.Passthrough{Provider: prov}, sttchain.StreamStart{}, chunksFrom(nil))
+	got := runFailingStrategy(t, context.Background(), &strategy.Passthrough{Provider: prov}, sttchain.StreamStart{}, chunksFrom(nil))
 	require.GreaterOrEqual(t, len(got), 2)
 	require.Equal(t, sttchain.StreamEventDone, got[len(got)-1].Kind)
 }
@@ -290,7 +301,7 @@ func TestVADSegmenter_SpeechTonePauseTone3sEmitsAtLeastOneSegment(t *testing.T) 
 }
 
 func TestVADSegmenter_NoProviderEmitsErrorThenDone(t *testing.T) {
-	got := runStrategy(t, context.Background(), &strategy.VADSegmenter{}, sttchain.StreamStart{}, chunksFrom(nil))
+	got := runFailingStrategy(t, context.Background(), &strategy.VADSegmenter{}, sttchain.StreamStart{}, chunksFrom(nil))
 	require.Len(t, got, 2)
 	require.Equal(t, sttchain.StreamEventError, got[0].Kind)
 	require.Equal(t, sttchain.StreamEventDone, got[1].Kind)
@@ -301,7 +312,8 @@ func TestVADSegmenter_CtxCancelStillEmitsDone(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	chunks := make(chan sttchain.AudioChunk)
-	got := runStrategy(t, ctx, &strategy.VADSegmenter{Provider: prov}, sttchain.StreamStart{}, chunks)
+	got, err := runStrategyResult(t, ctx, &strategy.VADSegmenter{Provider: prov}, sttchain.StreamStart{}, chunks)
+	require.ErrorIs(t, err, context.Canceled)
 	require.NotEmpty(t, got)
 	require.Equal(t, sttchain.StreamEventDone, got[len(got)-1].Kind)
 }
@@ -309,7 +321,7 @@ func TestVADSegmenter_CtxCancelStillEmitsDone(t *testing.T) {
 // ----- OverlapAgree -----
 
 func TestOverlapAgree_NoProviderEmitsErrorThenDone(t *testing.T) {
-	got := runStrategy(t, context.Background(), &strategy.OverlapAgree{}, sttchain.StreamStart{}, chunksFrom(nil))
+	got := runFailingStrategy(t, context.Background(), &strategy.OverlapAgree{}, sttchain.StreamStart{}, chunksFrom(nil))
 	require.Len(t, got, 2)
 	require.Equal(t, sttchain.StreamEventError, got[0].Kind)
 	require.Equal(t, sttchain.StreamEventDone, got[1].Kind)

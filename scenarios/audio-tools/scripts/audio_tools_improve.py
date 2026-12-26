@@ -29,7 +29,7 @@ from pathlib import Path
 from typing import Any
 
 SCHEMA = "audio-tools.improve/v1"
-CRITIC_ID = "critic:au5-dictation-v1"
+CRITIC_ID = "critic:au5-dictation-v2"
 DEFAULT_TARGET = 0.5
 DEFAULT_MIN_COMPARISONS = 4
 PUNCTUATION_OR_SYMBOL = ("P", "S")
@@ -131,7 +131,15 @@ def critique(reference: str, hypothesis: str, *, lexicon: set[str] | None = None
     edits = [op for op in ops if op[0] != "match"]
     protected = protected_term_keys(reference, lexicon)
     defects: list[dict[str, Any]] = []
-    if not ref and hyp:
+    # Fixed-reference controls preserve symbols, boundaries and identifier case.
+    # A mismatch requests review. It cannot prove a semantic error on free prose.
+    if ref and not edits:
+        def surface(text: str) -> str:
+            text = " ".join(unicodedata.normalize("NFC", text).split())
+            return text[:1].lower() + text[1:]
+        if surface(reference) != surface(hypothesis):
+            defects.append({"code": "surface_mismatch", "detail": "finished text differs despite matching words"})
+    if not ref and hypothesis.strip():
         defects.append({"code": "hallucinated_from_empty_reference", "detail": "reference is empty"})
     if ref and not hyp:
         defects.append({"code": "empty_transcript", "detail": "candidate transcript is empty"})
@@ -153,7 +161,6 @@ def critique(reference: str, hypothesis: str, *, lexicon: set[str] | None = None
             "code": "word_edit",
             "detail": [{"kind": k, "reference": r, "hypothesis": h} for k, r, h in edits],
         })
-    wer = 0.0 if not ref else len(edits) / len(ref)
     zero_edit = 1.0 if not edits and len(ref) == len(hyp) else 0.0
     return {
         "critic": CRITIC_ID,
@@ -161,10 +168,12 @@ def critique(reference: str, hypothesis: str, *, lexicon: set[str] | None = None
         "hypothesis_tokens": hyp,
         "ops": [{"kind": k, "reference": r, "hypothesis": h} for k, r, h in ops],
         "edit_count": len(edits),
-        "wer": round(wer, 6),
-        "zero_edit_rate": zero_edit,
-        "ready_to_send": not defects,
-        "critical_defects": len(defects),
+        "wer": round(len(edits) / len(ref), 6) if ref else None,
+        "zero_edit_rate": zero_edit if ref else None,
+        "false_insertion": None if ref else bool(hypothesis.strip()),
+        "ready_to_send": bool(ref) and not defects,
+        "requires_review": any(d["code"] == "surface_mismatch" for d in defects),
+        "critical_defects": sum(d["code"] != "surface_mismatch" for d in defects),
         "defects": defects,
     }
 
@@ -183,7 +192,9 @@ def craft_score(reference: str, hypothesis: str, *, lexicon: set[str] | None = N
     the score at 5.0 and subtracts a WER penalty, so every clean output ranks
     strictly above every defective output without hidden weights."""
     result = critique(reference, hypothesis, lexicon=lexicon)
-    if result["critical_defects"] == 0 and result["zero_edit_rate"] == 1.0:
+    if result["wer"] is None or result["requires_review"]:
+        score = None
+    elif result["ready_to_send"]:
         score = 10.0
     else:
         score = max(0.0, min(5.0, 10.0 - 4.0 * result["critical_defects"] - 6.0 * result["wer"]))
@@ -193,7 +204,9 @@ def craft_score(reference: str, hypothesis: str, *, lexicon: set[str] | None = N
         "rubric": "knowledge/DICTATE.md: ready-to-send zero-edit = 10; any critical defect <= 5 with WER penalty; no hidden weights",
         "reference": reference,
         "hypothesis": hypothesis,
-        "score": round(score, 2),
+        "score": round(score, 2) if score is not None else None,
+        "false_insertion": result["false_insertion"],
+        "requires_review": result["requires_review"],
         "critical_defects": result["critical_defects"],
         "wer": result["wer"],
         "zero_edit_rate": result["zero_edit_rate"],
@@ -231,13 +244,16 @@ def cmd_calibrate(args: argparse.Namespace) -> int:
             "kind": case["kind"],
             "expected_defect": case.get("expected_defect"),
             "found": ok,
+            "critical": case.get("critical", False),
             "defect_codes": codes,
             "critical_defects": result["critical_defects"],
             "wer": result["wer"],
             "ready_to_send": result["ready_to_send"],
         })
     rate = found / seeded if seeded else 0.0
-    passed = seeded >= 3 and rate >= 0.8 and clean_pass == clean
+    passed = seeded >= 3 and rate >= 0.8 and clean > 0 and clean_pass == clean and all(
+        row["found"] for row in rows if row["kind"] == "planted" and row["critical"]
+    )
     out = {
         "schema": SCHEMA,
         "critic": CRITIC_ID,
@@ -370,6 +386,9 @@ def load_store_candidate(db_path: str, job: str, route_id: str, platform: str, c
 
 def cmd_climb(args: argparse.Namespace) -> int:
     lock = verify_lock(args.lock)
+    pinned = {Path(entry["path"]).resolve() for entry in lock["files"]}
+    if not {Path(args.tier).resolve(), Path(args.frozen_cases).resolve()} <= pinned:
+        raise SystemExit("lock must pin both the evaluated tier and frozen cases")
     tier = read_json(args.tier)
     cases_doc = read_json(args.frozen_cases)
     case_by_key = {c["case_key"]: c for c in cases_doc["cases"]}
@@ -378,13 +397,17 @@ def cmd_climb(args: argparse.Namespace) -> int:
     if not ref_ids:
         raise SystemExit("frozen tier has no items")
     takes, readings = load_store_candidate(args.db, args.job, args.route, args.platform, args.condition)
-    if not takes:
-        raise SystemExit(f"no takes for route {args.route} on {args.platform}/{args.condition}")
+    keys = [t["case_key"] for t in takes]
+    if (not keys or len(case_by_key) != len(cases_doc["cases"])
+            or len(keys) != len(case_by_key) or set(keys) != set(case_by_key)):
+        raise SystemExit("frozen cohort requires exactly one take per distinct case")
+    if any(not normalized_tokens(c["reference"]) for c in case_by_key.values()):
+        raise SystemExit("no-target controls require false-insertion scoring outside the writing cohort")
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     comparisons = []
     critical_total = 0
-    wins_total = 0.0
+    accepted = 0
     for take in takes:
         key = take["case_key"]
         if key not in case_by_key:
@@ -409,14 +432,11 @@ def cmd_climb(args: argparse.Namespace) -> int:
             conflicts.append(f"wer store={stored_wer} critic={critic['wer']}")
         critical = critic["critical_defects"] + len(floor_failures) + len(conflicts)
         ready = critic["ready_to_send"] and not floor_failures and not conflicts and stored_zero >= 1.0
-        win = 1.0 if ready else 0.0
-        wins_total += win
+        accepted += int(ready)
         critical_total += critical
-        ref_id = ref_ids[0]
         comparison = {
             "case_key": key,
             "take_id": take["id"],
-            "reference": ref_id,
             "hypothesis_text": hypothesis,
             "reference_text": case["reference"],
             "critic": critic,
@@ -427,32 +447,36 @@ def cmd_climb(args: argparse.Namespace) -> int:
             },
             "evidence_conflicts": conflicts,
             "critical": critical,
-            "win": win,
+            "accepted": ready,
         }
         comparisons.append(comparison)
-        write_json(out_dir / "wins" / f"{key}#t={take['latency_ms'] / 1000:.2f}.json", comparison)
+        write_json(out_dir / "controls" / f"{key}#t={take['latency_ms'] / 1000:.2f}.json", comparison)
     n = len(comparisons)
-    win_rate = wins_total / n if n else 0.0
-    promoted = (
+    review_count = sum(c["critic"]["requires_review"] for c in comparisons)
+    acceptance_rate = accepted / n
+    kept = (
         n >= args.min_comparisons
         and critical_total == 0
-        and win_rate >= args.target
-        and all(c["win"] == 1.0 for c in comparisons)
+        and acceptance_rate >= args.target
+        and all(c["accepted"] for c in comparisons)
     )
     reasons: list[str] = []
     if n < args.min_comparisons:
         reasons.append(f"only {n} frozen comparisons, need {args.min_comparisons}")
     if critical_total:
         reasons.append(f"{critical_total} critical defects across {sum(1 for c in comparisons if c['critical'])} cases")
-    if win_rate < args.target:
-        reasons.append(f"win rate {win_rate:.3f} below bar {args.target:.3f}")
-    if promoted:
+    if review_count:
+        reasons.append(f"{review_count} surface mismatches require independent writing evaluation")
+    if acceptance_rate < args.target:
+        reasons.append(f"control acceptance rate {acceptance_rate:.3f} below bar {args.target:.3f}")
+    if kept:
         decision = "keep"
-        reasons = [f"all {n} frozen cases ready to send with zero critical defects; win rate {win_rate:.3f} >= {args.target:.3f}"]
+        reasons = [f"all {n} frozen cases ready to send with zero critical defects; control acceptance rate {acceptance_rate:.3f} >= {args.target:.3f}"]
     else:
         decision = "reject"
     result = {
-        "schema": SCHEMA,
+        "schema": "audio-tools.control-result/v2",
+        "scope": "fixed_reference",
         "job": args.job,
         "version": args.version,
         "route_id": args.route,
@@ -466,29 +490,32 @@ def cmd_climb(args: argparse.Namespace) -> int:
         "frozen_cases": {"path": str(args.frozen_cases), "sha256": sha256_file(args.frozen_cases)},
         "tier_file": {"path": str(args.tier), "sha256": sha256_file(args.tier)},
         "decision": decision,
-        "promoted": promoted,
+        "promoted": False,
         "reasons": reasons,
         "comparisons": len(comparisons),
-        "wins": wins_total,
-        "win_rate": round(win_rate, 6),
+        "accepted": accepted,
+        "requires_review": review_count,
+        "acceptance_rate": round(acceptance_rate, 6),
         "critical_defects": critical_total,
         "cases": comparisons,
     }
     write_json(out_dir / "result.json", result)
     write_json(out_dir / "decision.json", {
-        "schema": SCHEMA,
+        "schema": "audio-tools.control-result/v2",
+        "scope": "fixed_reference",
         "version": args.version,
         "route_id": args.route,
         "decision": decision,
         "reasons": reasons,
         "comparisons": n,
-        "wins": wins_total,
-        "win_rate": round(win_rate, 6),
+        "accepted": accepted,
+        "requires_review": review_count,
+        "acceptance_rate": round(acceptance_rate, 6),
         "critical_defects": critical_total,
         "result_sha256": sha256_file(out_dir / "result.json"),
     })
     print(json.dumps(result, indent=2, sort_keys=True))
-    return 0 if promoted else 2
+    return 0 if kept else 2
 
 
 def build_parser() -> argparse.ArgumentParser:

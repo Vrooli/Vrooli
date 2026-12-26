@@ -14,7 +14,7 @@ import { FieldMaskSchema } from "@bufbuild/protobuf/wkt";
 
 import { recordingTranscriptionInput } from "../../services/recordingInput";
 import { getActiveAudioToolsClient, useAudioToolsClient, type AudioToolsClient } from "../client";
-import type { RetainedTranscriptionRoute, WakeWordTemplate } from "@vrooli/audio-capture-browser";
+import type { RetainedTranscription, RetainedTranscriptionRoute, WakeWordTemplate } from "@vrooli/audio-capture-browser";
 import { openWebSocketVoiceStream, voiceProtobufEvent, type VoiceWebSocketCodec, type VoiceStreamConnection, type VoiceStreamHandlers, type VoiceStreamStart } from "@vrooli/audio-capture-browser";
 import {
   decodeSpeakerVerificationConfig,
@@ -34,9 +34,10 @@ import type { SpeakerProfile, StreamConfig as StreamConfigMsg, WakeWordConfig as
 const voiceWebSocketCodec: VoiceWebSocketCodec<TranscribeStreamRequest, TranscribeStreamEvent> = {
   start: (start) => {
     const params = typeof window === "undefined" ? new URLSearchParams() : new URLSearchParams(window.location.search);
-    const engineId = params.get("stt_engine_id");
+    const engineId = start.dictation && start.initialPrompt ? "whisper-local" : params.get("stt_engine_id");
     const config = engineId ? { engineId } : undefined;
     return create(TranscribeStreamRequestSchema, { payload: { case: "start", value: {
+      dictation: start.dictation ?? false,
       language: start.language, initialPrompt: start.initialPrompt ?? "", skipSpeakerVerification: start.skipSpeakerVerification ?? false,
       inputFormat: AudioFormat.PCM_S16LE, inputSampleRateHz: start.sampleRateHz, protocolVersion: start.protocolVersion,
       sessionId: start.sessionId, generation: start.generation, resumeToken: start.resumeToken, config,
@@ -57,14 +58,7 @@ function openBrowserVoiceStream(client: AudioToolsClient, start: VoiceStreamStar
   return openWebSocketVoiceStream(`${base}/ws/stt/transcribe-stream-v2`, voiceWebSocketCodec, start, handlers);
 }
 
-export interface VoiceTranscriptionResult {
-  text: string;
-  providerIdentity?: {
-    providerId?: string;
-    modelId?: string;
-    providerTier?: "local" | "byok" | "vrooli";
-  };
-}
+export type VoiceTranscriptionResult = RetainedTranscription;
 
 // Mirrors audio-tools' StreamConfig (proto) end-to-end. Client-side VAD timing
 // — the mic-button ring and segment-boundary emission — must derive from
@@ -197,7 +191,7 @@ export function createVoiceApi(client: AudioToolsClient) {
         ...await capturedAudioInput(audioBlob),
         language: language ?? "",
         skipSpeakerVerification: false,
-        initialPrompt: "",
+        initialPrompt: route?.initialPrompt ?? "",
       }, retainedTranscriptionOptions(route));
       return readTranscriptionReply(resp, route);
     },

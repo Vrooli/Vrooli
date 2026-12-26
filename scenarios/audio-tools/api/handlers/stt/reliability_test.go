@@ -2,6 +2,7 @@ package stt
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 
@@ -54,6 +55,12 @@ func TestLogPostDoneStreamError_LogsRealError(t *testing.T) {
 		"post-Done error must be logged: %v", fake.Entries())
 	require.True(t, anyEntryContains(fake.Entries(), "language=\"en\""),
 		"log should carry session language context: %v", fake.Entries())
+}
+
+func TestPostDoneErrorDoesNotLogProviderPayload(t *testing.T) {
+	fake := mocks.NewFakeLogger()
+	logPostDoneStreamError(fake, "en", errors.New("provider failed for initial_prompt=private-speech"))
+	require.False(t, anyEntryContains(fake.Entries(), "private-speech"))
 }
 
 // TestLogPostDoneStreamError_IgnoresNilAndCanceled asserts the helper stays

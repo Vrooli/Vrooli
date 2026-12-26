@@ -10,8 +10,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"audio-tools/internal/stt/chain"
 	"audio-tools/internal/audioformat"
+	"audio-tools/internal/stt/chain"
 )
 
 // TestCaptureTimelineRejectedRangeIsObservable is the regression for the
@@ -57,7 +57,7 @@ func TestRunEgressSurfacesCaptureFailureBeforeDone(t *testing.T) {
 
 	out := make(chan sttchain.StreamEvent, 4)
 	done := make(chan error, 1)
-	runEgress(context.Background(), nil, nil, inner, out, failures, nil, done)
+	runEgress(context.Background(), false, nil, nil, inner, out, failures, nil, done)
 	close(out)
 
 	got := drain(out)

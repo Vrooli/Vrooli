@@ -35,15 +35,12 @@ execution allowances still need the decisions listed in the testing contract.
 The historical local-only proposal is a subset, not authority or full completion.
 Use `prompt-manager skill read audio-tools` for operation selection and
 `prompt-manager skill read audio-tools-improve` for authorized development.
-The declared `audio-tools.setpoint-read` program reads engine/health inventory,
-lab-owned qualification receipts, and an optional selected experiment. Run it
-through `program-runtime --instance lab library run audio-tools.setpoint-read`:
-the live product API intentionally does not mount the lab evidence service. Its
-`ok` result means collection succeeded, not that streaming, device, quality, or
-billing targets passed. The v3 board lists all 20 targets in the current
-`portable-voice-v2` PRD and applies the owner-backed receipt join; unmatched
-outcomes remain unknown. See the
-[measurement contract](.vrooli/program-runtime/setpoint-read.json).
+Run `program-runtime library run audio-tools.setpoint-read` without inputs to
+read the live automatic dictation choice, eligible route IDs, fallback status
+and engine and health inventory. Compare `signals.route_evidence` with
+`audio-tools stt route-evidence --json` on the same host. The v4 board keeps
+all 20 product targets visible. Collection success leaves acceptance unknown.
+See the [measurement contract](.vrooli/program-runtime/setpoint-read.json).
 
 For the full development goal, start with the
 [mandate and completion contract](docs/internal/TESTING.md#full-mandate-and-completion-contract).

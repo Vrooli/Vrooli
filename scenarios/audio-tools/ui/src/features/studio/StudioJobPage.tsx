@@ -1,3 +1,9 @@
+import { encodeWavFromPcm16, suggestDictationEdit, tidyHesitation } from "@vrooli/audio-capture-browser";
+import { DictationSnippets } from "./DictationSnippets";
+import { useSnippets } from "./useSnippets";
+import { type RecordingMode, useDictationNotes } from "./useDictationNotes";
+import { useDictationDictionary } from "../dictation-studio/useDictationDictionary";
+import { DictionaryRecorder, type CapturedClip } from "../dictation-studio/components/DictationRecorder";
 import { useCallback, useEffect, useRef, useState, type DragEvent } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import {
@@ -25,7 +31,6 @@ import { strings } from "../../consts/strings";
 import { getConversationAvailability } from "../conversation/api";
 import { deleteStudioFile, getStudioFile, putStudioFile } from "./studioFileStore";
 import {
-  DICTATE_NOTES_KEY,
   DIRECT_SCRIPT_KEY,
   SPEAK_TEXT_KEY,
   TRANSCRIBE_LAST_KEY,
@@ -61,135 +66,49 @@ function humanError(error: unknown, fallback: string): string {
   return fallback;
 }
 
-function cleanFiller(text: string): string {
-  return text
-    .replace(/\b(?:um+|uh+|you know)\b[ ,]*/gi, "")
-    .replace(/\s{2,}/g, " ")
-    .trim();
-}
-
 /* ---------------------------------- Dictate --------------------------------- */
 
 function DictateWorkspace() {
   const { t } = useTranslation();
-  const [notes, setNotes] = usePersistentText(DICTATE_NOTES_KEY);
-  const [recording, setRecording] = useState(false);
-  const [seconds, setSeconds] = useState(0);
-  const [error, setError] = useState<string | null>(null);
+  const dictionary = useDictationDictionary();
+  const draft = useDictationNotes(dictionary.activeTerms);
+  const snippets = useSnippets();
+  const [mode, setMode] = useState<RecordingMode>("plain");
+  const { notes } = draft;
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [status, setStatus] = useState("");
-  const [transcribing, setTranscribing] = useState(false);
   const [tidy, setTidy] = useState(true);
-  const recorderRef = useRef<MediaRecorder | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const timerRef = useRef<number | null>(null);
   const urlRef = useRef<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     void getStudioFile("dictate-last").then((found) => {
-      if (cancelled || !found) return;
-      if (urlRef.current) URL.revokeObjectURL(urlRef.current);
+      if (cancelled || !found || urlRef.current) return;
       const url = URL.createObjectURL(found);
       urlRef.current = url;
       setAudioUrl(url);
     });
     return () => {
       cancelled = true;
-      if (timerRef.current) window.clearInterval(timerRef.current);
-      streamRef.current?.getTracks().forEach((track) => track.stop());
       if (urlRef.current) URL.revokeObjectURL(urlRef.current);
     };
   }, []);
 
-  useEffect(() => {
-    if (!recording && !transcribing) return;
-    const guard = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      // Browsers still require returnValue to show the leave confirmation.
-      // eslint-disable-next-line @typescript-eslint/no-deprecated
-      event.returnValue = "";
-    };
-    window.addEventListener("beforeunload", guard);
-    return () => window.removeEventListener("beforeunload", guard);
-  }, [recording, transcribing]);
-
-  const micFailureMessage = (err: unknown): string => {
-    const name = err && typeof err === "object" && "name" in err ? String(err.name) : "";
-    if (name === "NotAllowedError" || name === "SecurityError" || name === "PermissionDeniedError") {
-      return t(strings.studio.dictate.micDenied);
-    }
-    if (name === "NotFoundError" || name === "DevicesNotFoundError") {
-      return t(strings.studio.dictate.micNotFound);
-    }
-    return t(strings.studio.dictate.micFailed);
+  const retainAudio = ({ audio, sampleRateHz }: CapturedClip) => {
+    const pcm = new Int16Array(audio.buffer, audio.byteOffset, audio.byteLength / 2);
+    const blob = encodeWavFromPcm16(pcm, sampleRateHz);
+    if (urlRef.current) URL.revokeObjectURL(urlRef.current);
+    urlRef.current = URL.createObjectURL(blob);
+    setAudioUrl(urlRef.current);
+    void putStudioFile("dictate-last", new File([blob], "dictation.wav", { type: blob.type }));
   };
 
-  const start = async () => {
-    setError(null);
+  const deliver = (text: string) => {
     setStatus("");
-    try {
-      if (typeof navigator.mediaDevices === "undefined" || typeof navigator.mediaDevices.getUserMedia !== "function" || typeof MediaRecorder === "undefined") {
-        throw new Error(t(strings.studio.dictate.unavailable));
-      }
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      streamRef.current = stream;
-      const chunks: Blob[] = [];
-      const recorder = new MediaRecorder(stream);
-      recorder.ondataavailable = (event) => {
-        if (event.data.size > 0) chunks.push(event.data);
-      };
-      recorder.onstop = () => {
-        const blob = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
-        if (urlRef.current) URL.revokeObjectURL(urlRef.current);
-        const url = URL.createObjectURL(blob);
-        urlRef.current = url;
-        setAudioUrl(url);
-        const sizeLabel = formatBytes(blob.size);
-        const recordingFile = new File([blob], "dictation.webm", { type: blob.type || "audio/webm" });
-        void putStudioFile("dictate-last", recordingFile);
-        setStatus(t(strings.studio.dictate.transcribing));
-        setTranscribing(true);
-        void transcribe(recordingFile).then((result) => {
-          setTranscribing(false);
-          if (!result.ok) {
-            setError(t(strings.studio.dictate.transcribeFailed));
-            setStatus(t(strings.studio.dictate.saved, { size: sizeLabel }));
-            return;
-          }
-          let words = result.data.text.trim();
-          if (tidy) words = cleanFiller(words);
-          if (words) {
-            setNotes((prev) => (prev.trim() ? `${prev.trim()} ${words}` : words));
-            const trace = `${result.data.trace.providerTier || "local"} · ${result.data.trace.providerId || "stt"}`;
-            setStatus(`${t(strings.studio.dictate.transcribed, { size: sizeLabel })} ${t(strings.studio.dictate.routeLine, { route: trace })}`);
-            setError(null);
-          } else {
-            setStatus(t(strings.studio.dictate.noSpeech));
-          }
-        });
-        stream.getTracks().forEach((track) => track.stop());
-      };
-      recorderRef.current = recorder;
-      recorder.start();
-      setRecording(true);
-      setSeconds(0);
-      timerRef.current = window.setInterval(() => setSeconds((value) => value + 1), 1000);
-    } catch (err: unknown) {
-      setRecording(false);
-      setError(micFailureMessage(err));
-    }
+    draft.deliver(text, tidy, snippets.expand(text));
   };
 
-  const stop = () => {
-    if (timerRef.current) {
-      window.clearInterval(timerRef.current);
-      timerRef.current = null;
-    }
-    setRecording(false);
-    recorderRef.current?.stop();
-  };
-
+  const suggestion = tidy && !draft.proposal ? suggestDictationEdit(notes, dictionary.activeTerms()) : null;
   const tidyText = () => {
     if (!notes.trim()) {
       setStatus(t(strings.studio.dictate.nothingToTidy));
@@ -199,8 +118,8 @@ function DictateWorkspace() {
       setStatus(t(strings.studio.dictate.tidyOff));
       return;
     }
-    setNotes(cleanFiller(notes));
-    setStatus(t(strings.studio.dictate.tidied));
+    const edit = tidyHesitation(notes);
+    setStatus(t(edit && draft.format(edit) ? strings.studio.dictate.tidied : strings.studio.dictate.noHesitation));
   };
 
   const copy = async () => {
@@ -218,45 +137,111 @@ function DictateWorkspace() {
         <h2 className="st-section-title">{t(strings.studio.dictate.heading)}</h2>
         <span className="st-trust-line"><ShieldCheck size={14} aria-hidden="true" /> {t(strings.studio.dictate.trust)}</span>
       </div>
-      <div className="st-record-wrap">
-        <button
-          type="button"
-          className="st-record-btn"
-          data-recording={recording}
-          data-testid="dictate-record"
-          onClick={recording ? stop : () => void start()}
-          disabled={transcribing}
-          aria-pressed={recording}
-          aria-label={recording ? t(strings.studio.dictate.stopAria) : t(strings.studio.dictate.recordAria)}
-        >
-          {recording ? <Square size={22} aria-hidden="true" /> : <Mic size={24} aria-hidden="true" />}
-          <span>{recording ? t(strings.studio.dictate.stop) : t(strings.studio.dictate.record)}</span>
-        </button>
-        <div className="st-stack-sm">
-          <span className="st-timer" aria-live="off">
-            {String(Math.floor(seconds / 60)).padStart(2, "0")}:{String(seconds % 60).padStart(2, "0")}
-          </span>
-          <span className="st-hint">{recording ? t(strings.studio.dictate.hintRecording) : t(strings.studio.dictate.hintIdle)}</span>
-        </div>
-      </div>
+      <DictionaryRecorder dictionary={dictionary} onCaptured={retainAudio} onTranscript={deliver} onReview={text => { snippets.cancel(); draft.review(text); }}
+        onTurnStart={wake => {
+          snippets.begin(wake);
+          draft.begin(wake, snippets.armed ? "plain" : mode);
+          setMode("plain");
+        }}
+        renderControl={({ recording, disabled, toggle }) => (
+          <div className="st-record-wrap">
+            <button type="button" className="st-record-btn" data-recording={recording}
+              data-testid="dictate-record" onClick={toggle} disabled={disabled} aria-pressed={recording}
+              aria-label={recording ? t(strings.studio.dictate.stopAria) : t(strings.studio.dictate.recordAria)}>
+              {recording ? <Square size={22} aria-hidden="true" /> : <Mic size={24} aria-hidden="true" />}
+              <span>{recording ? t(strings.studio.dictate.stop) : t(strings.studio.dictate.record)}</span>
+            </button>
+          </div>
+        )}
+      />
       {audioUrl ? (
         <audio className="st-audio" controls preload="none" src={audioUrl} aria-label={t(strings.studio.dictate.audioAria)}>
           <track kind="captions" srcLang="en" />
         </audio>
       ) : null}
-      {error ? <p className="st-note st-note--danger" role="alert">{error}</p> : null}
+      {draft.temporary && <p role="status">{t(strings.studio.dictate.temporaryDraft)}</p>}
       <label className="st-label" htmlFor="dictate-notes">
         {t(strings.studio.dictate.yourWords)}
         <textarea
+          {...draft.fieldProps}
           id="dictate-notes"
           className="st-textarea"
           data-testid="dictate-notes"
           value={notes}
-          onChange={(event) => setNotes(event.target.value)}
+          onChange={(event) => draft.replace(event.target.value)}
           placeholder={t(strings.studio.dictate.placeholder)}
         />
       </label>
+      <label className="st-label">
+        {t(strings.studio.dictate.nextTurn)}
+        <select className="st-input" value={snippets.armed ? "plain" : mode} disabled={snippets.armed}
+          onChange={event => setMode(event.target.value as RecordingMode)}>
+          <option value="plain">{t(strings.studio.dictate.plain)}</option>
+          <option value="layout">{t(strings.studio.dictate.layout)}</option>
+          <option value="command">{t(strings.studio.dictate.command)}</option>
+          <option value="email">{t(strings.studio.dictate.emailLayout)}</option>
+        </select>
+      </label>
+      {!snippets.armed && mode !== "plain" && (
+        <p className="st-hint">{t(mode === "command" ? strings.studio.dictate.commandHelp : mode === "email" ? strings.studio.dictate.emailHelp : strings.studio.dictate.layoutHelp)}</p>
+      )}
+      <DictationSnippets library={snippets} insert={draft.insertSnippet} />
+      {draft.proposal && (
+        <div className="st-stack" data-testid="dictate-proposal">
+          <p role="status">{t(draft.proposal.rule === "recording" ? strings.studio.dictate.proposedRecording : strings.studio.dictate.proposedEdit)}</p>
+          <div dir="auto" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+            <del>{draft.proposal.before}</del> → <ins>{draft.proposal.after}</ins>
+          </div>
+          <div className="st-row">
+            <button type="button" className="st-btn st-btn--secondary" onClick={draft.applyProposal}>
+              {t(strings.studio.dictate.applyEdit)}
+            </button>
+            {draft.proposal.rule === "recording" && (
+              <button type="button" className="st-btn st-btn--secondary" onClick={draft.keepOriginal}>
+                {t(strings.studio.dictate.keepOriginal)}
+              </button>
+            )}
+            <button type="button" className="st-btn st-btn--secondary" onClick={draft.cancelProposal}>
+              {t(strings.studio.dictate.cancelEdit)}
+            </button>
+          </div>
+        </div>
+      )}
+      {draft.reviewOpen && (
+        <div className="st-stack" data-testid="dictate-pending">
+          <label className="st-label">
+            <span role="status">{t(strings.studio.dictate.pending)}</span>
+            <textarea
+              className="st-textarea"
+              rows={3}
+              value={draft.pending}
+              onChange={event => draft.editPending(event.target.value)}
+            />
+          </label>
+          <div className="st-row">
+            <button type="button" className="st-btn st-btn--secondary" onClick={draft.recover} disabled={!draft.pending.trim()}>
+              {t(strings.studio.dictate.insert)}
+            </button>
+            <button type="button" className="st-btn st-btn--secondary" onClick={draft.discard}>
+              {t(strings.studio.dictate.discard)}
+            </button>
+          </div>
+        </div>
+      )}
       <div className="st-row">
+        {suggestion && (
+          <button type="button" className="st-btn st-btn--secondary" onClick={() => {
+            draft.format(suggestion, dictionary.activeTerms());
+            setStatus("");
+          }}>
+            {t(strings.studio.dictate.replaceText, { before: suggestion.before, after: suggestion.after })}
+          </button>
+        )}
+        {draft.undo && (
+          <button type="button" className="st-btn st-btn--secondary" onClick={() => { draft.undo?.(); setStatus(""); }}>
+            {t(draft.undoFormat ? strings.studio.dictate.undoFormat : strings.studio.dictate.undo)}
+          </button>
+        )}
         <button type="button" className="st-btn st-btn--secondary" onClick={() => void copy()} disabled={!notes.trim()}>
           <Clipboard size={16} aria-hidden="true" /> {t(strings.studio.dictate.copy)}
         </button>

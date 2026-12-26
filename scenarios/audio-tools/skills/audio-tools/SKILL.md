@@ -40,7 +40,7 @@ The CLI manifest, not this skill, owns option syntax.
 | Convert an audio file | `audio-tools audio transcode` [S1]. Confirm the output destination before overwriting an artifact. |
 | Diagnose a failed operation | `audio-tools diagnostics last`, then an authorized `diagnostics run` [S1]. Separate cached evidence from a new probe. |
 | Inspect a known experiment | `audio-tools experiment report <id>` [S1]. Keep its lane, recipe, warnings, and provenance; a succeeded job can have failing cells. |
-| Read the improvement board | run `audio-tools.setpoint-read` via `program-runtime --instance lab library run audio-tools.setpoint-read` [S3]. Supply `experiment_id` only for the intended evidence cohort. The live product API omits lab-only evidence endpoints; the lab Program Runtime instance resolves the same-variant lab dependency. Branch on the contract envelope; `ok` means collection succeeded, never product acceptance. |
+| Read the improvement board | Run `program-runtime library run audio-tools.setpoint-read` [S3] without inputs. Read `signals.route_evidence` for the host selection. An empty eligible list with fallback means degraded service. A missing reading means unknown. Collection success leaves acceptance unknown. |
 | Create a repeatable evaluation | Read `path:scenarios/audio-tools/docs/internal/TESTING.md` and choose corpus, cells, pacing, and spend before `audio-tools experiment start` [S0 → S1]. Use `experiment wait` once; cancellation of waiting does not cancel the experiment. |
 | Embed voice in another app | Read `path:scenarios/audio-tools/docs/concepts/ARCHITECTURE.md#development-target-portable-streaming-voice` [S0]. Reuse the shared capture contract; do not copy session, recovery, or settlement logic. |
 

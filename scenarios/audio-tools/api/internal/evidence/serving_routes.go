@@ -278,3 +278,11 @@ func canonicalDictionarySHA(entries []DictionaryEntry) string {
 	sum := sha256.Sum256(raw)
 	return hex.EncodeToString(sum[:])
 }
+
+// SHA256 binds a measured post-processor to the full serving contract,
+// including the ordered transforms, dictionary and base model.
+func (c ServingRouteContract) SHA256() string {
+	raw, _ := json.Marshal(c)
+	sum := sha256.Sum256(raw)
+	return hex.EncodeToString(sum[:])
+}

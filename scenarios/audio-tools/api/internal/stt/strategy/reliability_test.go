@@ -44,7 +44,7 @@ func TestVADSegmenter_ProviderFailureDoesNotStormForcedCuts(t *testing.T) {
 		PreviewIntervalMs: 0,
 	}
 
-	got := runStrategy(t, context.Background(), strat, sttchain.StreamStart{}, continuousVoiced(1, 2000))
+	got := runFailingStrategy(t, context.Background(), strat, sttchain.StreamStart{}, continuousVoiced(1, 2000))
 
 	// 2s of continuous speech at a 200ms bound is 100 frames. Retrying the
 	// retained window on every frame produces ~90 requests; a 250ms retry
@@ -170,10 +170,10 @@ func TestVADSegmenter_LongLeadingSilenceDoesNotRetainWholeTurn(t *testing.T) {
 	got := runStrategy(t, context.Background(), strat, sttchain.StreamStart{}, chunksIn)
 
 	require.NotZero(t, measured.Load(), "the final voiced segment must have been transcribed")
-	delta := measured.Load() - before
+	delta := int64(measured.Load()) - int64(before)
 	// The whole turn is ~9.6MB. The bounded buffer keeps roughly a second of
 	// pre-roll around the first voiced frame.
-	require.Less(t, delta, uint64(4<<20),
+	require.Less(t, delta, int64(4<<20),
 		"leading silence must be evicted instead of retained for the whole turn; retained %d bytes", delta)
 	require.Equal(t, sttchain.StreamEventDone, got[len(got)-1].Kind)
 }
@@ -223,10 +223,10 @@ func TestOverlapAgree_LongSessionReleasesCommittedPCM(t *testing.T) {
 	got := runStrategy(t, context.Background(), strat, sttchain.StreamStart{}, chunksIn)
 
 	require.NotZero(t, measured.Load(), "the session must have transcribed audio")
-	delta := measured.Load() - before
+	delta := int64(measured.Load()) - int64(before)
 	// Before compaction the raw PCM slice held the full ~9.6MB turn even
 	// though only about one MaxWindowMs of it was uncommitted.
-	require.Less(t, delta, uint64(4<<20),
+	require.Less(t, delta, int64(4<<20),
 		"committed PCM must be released while the session is still running; retained %d bytes", delta)
 	require.Equal(t, sttchain.StreamEventDone, got[len(got)-1].Kind)
 }
@@ -256,7 +256,8 @@ func TestPassthrough_CtxCancelStillEmitsTerminalDone(t *testing.T) {
 	// An open chunk channel models a live capture that has not ended; ctx
 	// cancellation is the only teardown signal.
 	chunks := make(chan sttchain.AudioChunk)
-	got := runStrategy(t, ctx, &strategy.Passthrough{Provider: prov}, sttchain.StreamStart{}, chunks)
+	got, err := runStrategyResult(t, ctx, &strategy.Passthrough{Provider: prov}, sttchain.StreamStart{}, chunks)
+	require.ErrorIs(t, err, context.Canceled)
 
 	require.NotEmpty(t, got, "cancellation must not end the event stream silently")
 	require.Equal(t, sttchain.StreamEventDone, got[len(got)-1].Kind,

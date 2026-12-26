@@ -150,3 +150,23 @@ func TestLongestAgreedPrefix_UnicodePunctuationAndSymbols(t *testing.T) {
 		})
 	}
 }
+
+func TestGrowingAgreementUsesLongerContext(t *testing.T) {
+	require.Equal(t, "Do not cancel the appointment", longestAgreedPrefix([]string{"Do not cancel the appointment.", "Do not cancel the appointment on Friday."}, 2, 0))
+	require.Equal(t, "Choose version", longestAgreedPrefix([]string{"Choose version 5.4", "Choose version 54"}, 2, 0))
+	require.Equal(t, "At", longestAgreedPrefix([]string{"At 3:30", "At 330"}, 2, 0))
+	require.Equal(t, "Set", longestAgreedPrefix([]string{"Set -10", "Set 10"}, 2, 0))
+	require.Equal(t, "Dose", longestAgreedPrefix([]string{"Dose .5", "Dose 5"}, 2, 0))
+	require.Equal(t, "Pay", longestAgreedPrefix([]string{"Pay $250", "Pay 250"}, 2, 0))
+}
+
+func TestGrowingAgreementMatchesWholeWords(t *testing.T) {
+	committed := "The Grant invoice was sent to the finance office."
+	next := "The grant invoice was sent to the finance office last week."
+	merged, tail, ok := mergeAgreed(committed, next)
+	require.True(t, ok)
+	require.Equal(t, " last week.", tail)
+	require.Equal(t, committed+tail, merged)
+	_, _, ok = mergeAgreed("go", "gone")
+	require.False(t, ok)
+}

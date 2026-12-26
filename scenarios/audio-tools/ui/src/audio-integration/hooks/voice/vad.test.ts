@@ -140,12 +140,11 @@ describe("loadNoiseFloorCache", () => {
   });
 
   it("returns the saved floor after saveNoiseFloorCache", () => {
-    const floor: CachedNoiseFloor = { silenceThreshold: 0.03, speechThreshold: 0.06, timestamp: 1000 };
+    const floor: CachedNoiseFloor = { version: 1, noiseFloor: 0.02, timestamp: 1000 };
     saveNoiseFloorCache(floor);
     const loaded = loadNoiseFloorCache();
     expect(loaded).not.toBeNull();
-    expect(loaded!.silenceThreshold).toBe(0.03);
-    expect(loaded!.speechThreshold).toBe(0.06);
+    expect(loaded!.noiseFloor).toBe(0.02);
     expect(loaded!.timestamp).toBe(1000);
   });
 
@@ -162,7 +161,7 @@ describe("loadNoiseFloorCache", () => {
   it("returns null when a required field has the wrong type", () => {
     localStorage.setItem(
       "wc-noise-floor-cache",
-      JSON.stringify({ silenceThreshold: "bad", speechThreshold: 0.06, timestamp: 1000 }),
+      JSON.stringify({ version: 1, noiseFloor: "bad", timestamp: 1000 }),
     );
     expect(loadNoiseFloorCache()).toBeNull();
   });
@@ -170,26 +169,26 @@ describe("loadNoiseFloorCache", () => {
 
 describe("saveNoiseFloorCache", () => {
   it("stores the floor in localStorage so it can be reloaded", () => {
-    const floor: CachedNoiseFloor = { silenceThreshold: 0.05, speechThreshold: 0.1, timestamp: 9999 };
+    const floor: CachedNoiseFloor = { version: 1, noiseFloor: 0.05 / 1.5, timestamp: 9999 };
     saveNoiseFloorCache(floor);
     const raw = localStorage.getItem("wc-noise-floor-cache");
     expect(raw).not.toBeNull();
     const parsed = JSON.parse(raw!) as CachedNoiseFloor;
-    expect(parsed.silenceThreshold).toBe(0.05);
+    expect(parsed.noiseFloor).toBe(0.05 / 1.5);
   });
 
   it("overwrites an existing entry", () => {
-    saveNoiseFloorCache({ silenceThreshold: 0.01, speechThreshold: 0.02, timestamp: 1 });
-    saveNoiseFloorCache({ silenceThreshold: 0.09, speechThreshold: 0.18, timestamp: 2 });
+    saveNoiseFloorCache({ version: 1, noiseFloor: 0.01 / 1.5, timestamp: 1 });
+    saveNoiseFloorCache({ version: 1, noiseFloor: 0.06, timestamp: 2 });
     const loaded = loadNoiseFloorCache();
-    expect(loaded!.silenceThreshold).toBe(0.09);
+    expect(loaded!.noiseFloor).toBe(0.06);
   });
 
   it("does not throw when localStorage is unavailable", () => {
     const setItemSpy = vi.spyOn(Storage.prototype, "setItem").mockImplementationOnce(() => {
       throw new Error("QuotaExceededError");
     });
-    expect(() => saveNoiseFloorCache({ silenceThreshold: 0.03, speechThreshold: 0.06, timestamp: 0 })).not.toThrow();
+    expect(() => saveNoiseFloorCache({ version: 1, noiseFloor: 0.02, timestamp: 0 })).not.toThrow();
     setItemSpy.mockRestore();
   });
 });
@@ -199,13 +198,11 @@ describe("saveNoiseFloorCache", () => {
 // ---------------------------------------------------------------------------
 
 describe("extractCacheableFloor", () => {
-  it("extracts silenceThreshold and speechThreshold from VadRefs", () => {
+  it("extracts the measured noise floor from VadRefs", () => {
     const vad = createVadRefs();
-    vad.silenceThreshold = 0.04;
-    vad.speechThreshold = 0.08;
+    vad.noiseFloor = 0.04;
     const floor = extractCacheableFloor(vad);
-    expect(floor.silenceThreshold).toBe(0.04);
-    expect(floor.speechThreshold).toBe(0.08);
+    expect(floor.noiseFloor).toBe(0.04);
   });
 
   it("timestamp is approximately now", () => {
@@ -223,20 +220,20 @@ describe("extractCacheableFloor", () => {
 
 describe("createVadRefsFromCache", () => {
   it("starts in waitingForSpeech state (skips calibration)", () => {
-    const cached: CachedNoiseFloor = { silenceThreshold: 0.03, speechThreshold: 0.06, timestamp: 1000 };
+    const cached: CachedNoiseFloor = { version: 1, noiseFloor: 0.02, timestamp: 1000 };
     const vad = createVadRefsFromCache(cached);
     expect(vad.state).toBe("waitingForSpeech");
   });
 
   it("seeds silenceThreshold and speechThreshold from the cache", () => {
-    const cached: CachedNoiseFloor = { silenceThreshold: 0.05, speechThreshold: 0.10, timestamp: 1000 };
+    const cached: CachedNoiseFloor = { version: 1, noiseFloor: 0.05 / 1.5, timestamp: 1000 };
     const vad = createVadRefsFromCache(cached);
     expect(vad.silenceThreshold).toBe(0.05);
     expect(vad.speechThreshold).toBe(0.10);
   });
 
   it("sets cachedFloorBaseline = silenceThreshold / 1.5", () => {
-    const cached: CachedNoiseFloor = { silenceThreshold: 0.03, speechThreshold: 0.06, timestamp: 1000 };
+    const cached: CachedNoiseFloor = { version: 1, noiseFloor: 0.02, timestamp: 1000 };
     const vad = createVadRefsFromCache(cached);
     expect(vad.cachedFloorBaseline).toBeCloseTo(0.03 / 1.5, 10);
   });
@@ -322,10 +319,10 @@ describe("vadTick — calibrating state", () => {
     vadTick(vad, 0.02, 100);
     vadTick(vad, 0.04, 200);
     vadTick(vad, 0.06, VAD_CALIBRATION_MS);
-    // avg = 0.04; silenceThreshold = max(0.02, 0.04*1.5=0.06) = 0.06
-    // speechThreshold = max(0.06, 0.04*3=0.12) = 0.12
-    expect(vad.silenceThreshold).toBeCloseTo(0.06, 5);
-    expect(vad.speechThreshold).toBeCloseTo(0.12, 5);
+    // The 25th percentile ignores onset spikes during calibration.
+    expect(vad.noiseFloor).toBeCloseTo(0.02);
+    expect(vad.silenceThreshold).toBeCloseTo(0.03, 5);
+    expect(vad.speechThreshold).toBeCloseTo(0.06, 5);
   });
 
   it("respects VAD_MIN thresholds as lower bounds", () => {
@@ -525,7 +522,7 @@ describe("vadTick — sliding window noise floor updates", () => {
 
 describe("vadTick — drift guard", () => {
   it("clears cachedFloorBaseline when live floor diverges during calibration window", () => {
-    const cached: CachedNoiseFloor = { silenceThreshold: 0.03, speechThreshold: 0.06, timestamp: Date.now() };
+    const cached: CachedNoiseFloor = { version: 1, noiseFloor: 0.02, timestamp: Date.now() };
     const vad = createVadRefsFromCache(cached);
     // cachedFloorBaseline = 0.03 / 1.5 = 0.02
     expect(vad.cachedFloorBaseline).toBeCloseTo(0.02, 5);
@@ -535,19 +532,17 @@ describe("vadTick — drift guard", () => {
     fillSlidingWindow(vad, VAD_SLIDING_WINDOW_SIZE, 0.5);
     expect(vad.slidingWindow.length).toBe(VAD_SLIDING_WINDOW_SIZE);
 
-    const infoSpy = vi.spyOn(console, "info").mockImplementation(() => {});
 
     // One tick within calibration window (now=100 < recordingStart+500=500).
     // rms=0.01 < speechThreshold=0.06 so state stays waitingForSpeech.
     vadTick(vad, 0.01, 100, 5000);
 
     expect(vad.cachedFloorBaseline).toBe(0);
-    expect(infoSpy).toHaveBeenCalled();
-    infoSpy.mockRestore();
+    expect(vad.noiseFloor).toBeCloseTo(0.5, 5);
   });
 
   it("clears cachedFloorBaseline after VAD_CALIBRATION_MS even without drift", () => {
-    const cached: CachedNoiseFloor = { silenceThreshold: 0.03, speechThreshold: 0.06, timestamp: Date.now() };
+    const cached: CachedNoiseFloor = { version: 1, noiseFloor: 0.02, timestamp: Date.now() };
     const vad = createVadRefsFromCache(cached);
     vad.recordingStart = 0;
 
@@ -562,7 +557,7 @@ describe("vadTick — drift guard", () => {
   });
 
   it("does not clear cachedFloorBaseline when floor is within drift tolerance", () => {
-    const cached: CachedNoiseFloor = { silenceThreshold: 0.03, speechThreshold: 0.06, timestamp: Date.now() };
+    const cached: CachedNoiseFloor = { version: 1, noiseFloor: 0.02, timestamp: Date.now() };
     const vad = createVadRefsFromCache(cached);
     // cachedFloorBaseline = 0.03/1.5 = 0.02
 
@@ -579,7 +574,7 @@ describe("vadTick — drift guard", () => {
 
   it("clears cachedFloorBaseline on DOWNWARD drift (live floor much lower than cached)", () => {
     // Use a higher cached baseline so cachedFloorBaseline = 0.09/1.5 = 0.06.
-    const cached: CachedNoiseFloor = { silenceThreshold: 0.09, speechThreshold: 0.18, timestamp: Date.now() };
+    const cached: CachedNoiseFloor = { version: 1, noiseFloor: 0.06, timestamp: Date.now() };
     const vad = createVadRefsFromCache(cached);
     expect(vad.cachedFloorBaseline).toBeCloseTo(0.06, 5);
 
@@ -592,7 +587,6 @@ describe("vadTick — drift guard", () => {
     // ratio = 0.0105/0.06 ≈ 0.175 < 1/VAD_FLOOR_DRIFT_FACTOR(1/3≈0.333) → downward drift.
     vad.lastFloorUpdateTime = 1;
 
-    const infoSpy = vi.spyOn(console, "info").mockImplementation(() => {});
 
     // Tick within calibration window (now=100 < 500).
     // rms=0.001 < speechThreshold=0.18, so state stays in waitingForSpeech.
@@ -600,8 +594,7 @@ describe("vadTick — drift guard", () => {
 
     // Downward drift detected: baseline cleared.
     expect(vad.cachedFloorBaseline).toBe(0);
-    expect(infoSpy).toHaveBeenCalled();
-    infoSpy.mockRestore();
+    expect(vad.noiseFloor).toBeCloseTo(0.001, 5);
   });
 });
 

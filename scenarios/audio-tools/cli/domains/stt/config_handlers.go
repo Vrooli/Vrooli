@@ -446,3 +446,17 @@ func splitCSV(s string) []string {
 // speakerStatus prints the live speaker-verification config, resource
 // capability, and enrolled profiles. Surfaces the Whisper-only caveat so a
 // user enabling it on the streaming engine isn't silently unprotected.
+
+func (h *handlers) routeEvidencePrimitive() cliapp.PrimitiveHandler {
+	return cliapp.ProtoList(
+		func(ctx cliapp.OperationContext) (*sttv1.GetRouteEvidenceResponse, error) {
+			resp, err := h.client.GetRouteEvidence(context.Background(), connect.NewRequest(&sttv1.GetRouteEvidenceRequest{}))
+			if err != nil {
+				return nil, cliapp.WrapAPIError("stt-route-evidence", err, nil)
+			}
+			return resp.Msg, nil
+		},
+		func(_ cliapp.OperationContext, resp *sttv1.GetRouteEvidenceResponse) cliapp.ListReport {
+			return cliapp.ListReport{Summary: []string{fmt.Sprintf("%s on %s/%s selected %s (fallback=%t, degraded=%t)", resp.Job, resp.Platform, resp.Condition, resp.RouteId, resp.Fallback, resp.Degraded)}, ResultsHeading: "Eligible routes", Results: resp.EligibleRouteIds}
+		})
+}

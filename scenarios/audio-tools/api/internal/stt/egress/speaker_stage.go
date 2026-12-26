@@ -13,21 +13,34 @@ type SpeakerVerdict struct {
 	Allowed bool
 	// Reason explains a rejection (surfaced on the speaker-rejection event).
 	Reason string
-	// FallbackUsed is true when the segment was allowed WITHOUT verification
-	// actually running (resource down / no enrolled profile) under
-	// FallbackWithoutVerification semantics — surfaced so the consumer knows
-	// the gate did not truly verify.
+	// FallbackUsed records an allowance without verification or without
+	// requested extraction. Applied refers only to the verifier.
 	FallbackUsed bool
 	// Applied is true only when the verifier actually evaluated usable audio.
 	// An allowed result can still be degraded when policy intentionally allows
 	// emission without a verification decision.
 	Applied bool
+	// Matched requires positive evidence for this segment. Advisory permission
+	// or a warm-up allowance alone cannot release a suppressed phrase.
+	Matched bool
 	// Score is the best cosine-similarity the active profiles produced for this
 	// segment (0 when verification could not run). Threshold is the configured
 	// match cutoff. Both are surfaced on the rejection event so the UI banner
 	// can show the real "score X < threshold Y" instead of 0.00/0.00.
 	Score     float64
 	Threshold float64
+}
+
+// Policy distinguishes permission to emit during warm-up or advisory mode
+// from positive identity evidence, for both uploads and streams.
+func (v SpeakerVerdict) Policy() string {
+	if !v.Allowed {
+		return "rejected"
+	}
+	if v.Applied && v.Matched && !v.FallbackUsed {
+		return "applied"
+	}
+	return "degraded"
 }
 
 // SpeakerIsolation is the pluggable audio-domain identity check for the EGRESS
@@ -97,20 +110,12 @@ func (s SpeakerStage) Apply(ctx context.Context, in SegmentDecision) SegmentDeci
 	v := s.Isolation.Evaluate(ctx, in.Audio)
 	in.Score = v.Score
 	in.Threshold = v.Threshold
-	if v.Allowed {
-		in.FallbackUsed = v.FallbackUsed
-		in.SpeakerPolicy = "degraded"
-		if v.Applied && !v.FallbackUsed {
-			in.SpeakerPolicy = "applied"
-		}
-		if v.FallbackUsed || !v.Applied {
-			in.SpeakerPolicy = "degraded"
-		}
-		return in
-	}
-	in.Outcome = Reject
-	in.Reason = v.Reason
+	v.FallbackUsed = v.FallbackUsed || (v.Allowed && in.FallbackUsed)
 	in.FallbackUsed = v.FallbackUsed
-	in.SpeakerPolicy = "rejected"
+	in.SpeakerPolicy = v.Policy()
+	if !v.Allowed {
+		in.Outcome = Reject
+		in.Reason = v.Reason
+	}
 	return in
 }

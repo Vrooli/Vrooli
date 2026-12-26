@@ -2,6 +2,7 @@ package segmenter
 
 import (
 	"context"
+	"sync"
 
 	"audio-tools/internal/stt/chain"
 )
@@ -15,7 +16,7 @@ type chunkDrain struct {
 // trackChunkDrain reports a cursor only after the entire channel reaches EOF.
 // A decoder or enhancement stage can reframe audio, so its frame indexes must
 // stay private to the pipeline rather than acknowledging browser chunks.
-func trackChunkDrain(ctx context.Context, in <-chan sttchain.AudioChunk, reframe bool) (<-chan sttchain.AudioChunk, <-chan chunkDrain) {
+func trackChunkDrain(ctx context.Context, in <-chan sttchain.AudioChunk, reframe *transformedCoverage) (<-chan sttchain.AudioChunk, <-chan chunkDrain) {
 	out := make(chan sttchain.AudioChunk)
 	drained := make(chan chunkDrain, 1)
 	go func() {
@@ -30,10 +31,13 @@ func trackChunkDrain(ctx context.Context, in <-chan sttchain.AudioChunk, reframe
 					drained <- state
 					return
 				}
-				if reframe {
+				if reframe != nil {
 					chunk.Sequence = uint64(state.sequence + 1)
 					chunk.StartSample = state.bytes / 2
 					chunk.EndSample = chunk.StartSample + int64(len(chunk.Audio))/2
+					if chunk.ExtractionFailed {
+						reframe.recordFallback(chunk.StartSample, chunk.EndSample)
+					}
 				}
 				state.sequence = int64(chunk.Sequence)
 				state.endSample = chunk.EndSample
@@ -50,6 +54,9 @@ func trackChunkDrain(ctx context.Context, in <-chan sttchain.AudioChunk, reframe
 }
 
 type transformedCoverage struct {
+	mu                                  sync.Mutex
+	failed                              []sampleInterval
+	evictedUntil                        int64
 	source, beforeEnhancement, strategy <-chan chunkDrain
 	ack                                 *sttchain.AcknowledgementEvent
 }
@@ -83,4 +90,47 @@ func (c *transformedCoverage) finalAcknowledgement() *sttchain.AcknowledgementEv
 		ReceivedSequence: source.sequence, ReceivedEndSample: source.endSample,
 		ProcessedSequence: source.sequence, ProcessedEndSample: source.endSample,
 	}
+}
+
+// Extraction runs ahead of recognition. Keep fallback evidence in the
+// strategy's sample coordinates so a future failure cannot taint an earlier
+// sentence. Overlapping segments may consult the same window more than once.
+type sampleInterval struct{ start, end int64 }
+
+func (c *transformedCoverage) recordFallback(start, end int64) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	n := len(c.failed)
+	if n > 0 && c.failed[n-1].end == start {
+		c.failed[n-1].end = end
+		return
+	}
+	// Bound retained history even on a long stream alternating success and
+	// failure. Old ranges without evidence require review.
+	const maxIntervals = 64
+	if n == maxIntervals {
+		c.evictedUntil = c.failed[0].end
+		c.failed = c.failed[1:]
+	}
+	c.failed = append(c.failed, sampleInterval{start, end})
+}
+
+func (c *transformedCoverage) extractionFailed(start, end int64) bool {
+	if c == nil {
+		return false
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if start < c.evictedUntil {
+		return true
+	}
+	for _, span := range c.failed {
+		if end > start && span.start >= end {
+			return false
+		}
+		if span.end > start {
+			return true
+		}
+	}
+	return false
 }

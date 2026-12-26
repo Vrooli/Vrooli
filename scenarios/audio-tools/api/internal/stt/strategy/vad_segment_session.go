@@ -27,14 +27,16 @@ type vadRunState struct {
 	preRollBytes, trailingPadBytes  int
 	maxTextOverlapWords             int
 
-	buf              []byte
-	bufStartSample   int64
-	neural           *neuralVADSession
-	neuralFinalDrain bool
-	segStart         int
-	nextFrame        int
-	silentFrames     int
-	hasVoiced        bool
+	buf                []byte
+	bufStartSample     int64
+	committedEndSample int64
+	neural             *neuralVADSession
+	neuralFinalDrain   bool
+	segStart           int
+	nextFrame          int
+	silentFrames       int
+	hasVoiced          bool
+	lastPauseCut       int // buffer offset of a completed dictation pause
 
 	committed, lastPromptText        string
 	segmentOrdinal                   int
@@ -52,7 +54,6 @@ type vadRunState struct {
 
 	previewCancel        context.CancelFunc
 	previewResult        <-chan *sttchain.Result
-	previewRetry         bool
 	previewVoicedBytes   int
 	previewIntervalBytes int
 	previewWindowBytes   int
@@ -122,7 +123,7 @@ func (s *vadRunState) maybePreview() {
 	if !ok {
 		return
 	}
-	req := s.previewRequest(window)
+	req := s.recognitionRequest(window, previewBoundary)
 	ctx, cancel := context.WithCancel(s.ctx)
 	result := make(chan *sttchain.Result, 1)
 	s.previewCancel, s.previewResult = cancel, result
@@ -135,15 +136,14 @@ func (s *vadRunState) maybePreview() {
 	}()
 }
 
-// nextPreviewWindow preserves the interval, retry, and single-flight gates.
+// Charge the same voiced interval for every preview, including empty results.
 func (s *vadRunState) nextPreviewWindow() ([]byte, bool) {
 	if s.v.PreviewIntervalMs <= 0 {
 		return nil, false
 	}
-	if s.previewVoicedBytes == 0 || (!s.previewRetry && s.previewVoicedBytes < s.previewIntervalBytes) {
+	if s.previewVoicedBytes < s.previewIntervalBytes {
 		return nil, false
 	}
-	s.previewRetry = false
 	s.previewVoicedBytes = 0
 	end := len(s.buf)
 	windowStart := s.segStart
@@ -153,15 +153,6 @@ func (s *vadRunState) nextPreviewWindow() ([]byte, bool) {
 	window := make([]byte, end-windowStart)
 	copy(window, s.buf[windowStart:end])
 	return window, true
-}
-
-func (s *vadRunState) previewRequest(window []byte) sttchain.Request {
-	prompt := s.decoderPrompt(len(window))
-	return sttchain.Request{
-		Audio: window, Format: s.start.InputFormat, Language: s.start.Language, InitialPrompt: prompt,
-		SkipSpeakerVerification: s.start.SkipSpeakerVerification, VADFilter: false,
-		BYOKProvider: s.start.BYOKProvider, BYOKKey: s.start.BYOKKey, LPBSToken: s.start.LPBSToken, UserIdentity: s.start.UserIdentity,
-	}
 }
 
 // Only the stream loop publishes preview results, so a result from a
@@ -177,7 +168,6 @@ func (s *vadRunState) acceptPreview(res *sttchain.Result) {
 	}
 	text := strings.TrimSpace(res.Text)
 	if text == "" {
-		s.previewRetry = true
 		return
 	}
 	select {
@@ -193,7 +183,6 @@ func (s *vadRunState) retirePreview() {
 		s.previewCancel()
 		s.previewCancel = nil
 	}
-	s.previewRetry = false
 }
 
 func (s *vadRunState) drainPreviews() {

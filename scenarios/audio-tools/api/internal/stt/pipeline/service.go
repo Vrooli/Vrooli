@@ -3,6 +3,7 @@ package pipeline
 import (
 	"context"
 	"sync"
+	"time"
 
 	"audio-tools/internal/audioformat"
 	"audio-tools/internal/capabilities"
@@ -15,6 +16,7 @@ import (
 // Stream, wake-word, and speaker configuration are owned by their repositories.
 type WhisperTranscriber struct {
 	capabilities *capabilities.Registry
+	readiness    whisperReadiness
 
 	whisperURL string
 	httpClient HTTPDoer
@@ -222,7 +224,7 @@ func (s *WhisperTranscriber) transcribe(ctx context.Context, audio []byte, forma
 		if resource == "" {
 			resource = "whisper"
 		}
-		s.log().Printf("event=stt_backend_degraded resource=%q err=%v", resource, err)
+		s.log().Printf("event=stt_backend_degraded resource=%q error_type=%T", resource, err)
 		return TranscriptionResult{}, newBackendDegraded(resource)
 	}
 	if !isBackendDown(err) {
@@ -238,13 +240,13 @@ func (s *WhisperTranscriber) transcribe(ctx context.Context, audio []byte, forma
 	// raw dial string (plan L2).
 	resource := d.backendResource
 	if d.ensurer == nil || !d.autoEnsure || resource == "" {
-		s.log().Printf("event=stt_backend_down resource=%q auto_ensure=%t recovered=false err=%v", resource, d.autoEnsure, err)
+		s.log().Printf("event=stt_backend_down resource=%q auto_ensure=%t recovered=false error_type=%T", resource, d.autoEnsure, err)
 		return TranscriptionResult{}, newBackendNeedsOperator(resource)
 	}
 
-	s.log().Printf("event=stt_backend_down resource=%q action=ensure err=%v", resource, err)
+	s.log().Printf("event=stt_backend_down resource=%q action=ensure error_type=%T", resource, err)
 	if ensureErr := d.ensurer.EnsureRunning(ctx, resource); ensureErr != nil {
-		s.log().Printf("event=stt_backend_ensure_failed resource=%q err=%v", resource, ensureErr)
+		s.log().Printf("event=stt_backend_ensure_failed resource=%q error_type=%T", resource, ensureErr)
 		return TranscriptionResult{}, newBackendNeedsOperator(resource)
 	}
 
@@ -259,24 +261,77 @@ func (s *WhisperTranscriber) transcribe(ctx context.Context, audio []byte, forma
 	if isBackendDown(err) {
 		// Ensured, but the backend is not serving yet — report transient so the UI
 		// shows a "starting…" state and the user retries shortly.
-		s.log().Printf("event=stt_backend_starting resource=%q err=%v", resource, err)
+		s.log().Printf("event=stt_backend_starting resource=%q error_type=%T", resource, err)
 		return TranscriptionResult{}, newBackendStarting(resource)
 	}
 	if isBackendTimeout(err) {
-		s.log().Printf("event=stt_backend_degraded_after_ensure resource=%q err=%v", resource, err)
+		s.log().Printf("event=stt_backend_degraded_after_ensure resource=%q error_type=%T", resource, err)
 		return TranscriptionResult{}, newBackendDegraded(resource)
 	}
 	return res, err
 }
 
-// ----- Pipeline state API -----
+// Only successful ASR checks on the same live, managed worker are reusable.
+// A control-plane force refresh always runs the full inference probe.
+type whisperReadiness struct {
+	sync.Mutex
+	owner   activityedge.WhisperInferenceOwner
+	expires time.Time
+	pending chan struct{}
+}
 
 func (s *WhisperTranscriber) WhisperAvailable(ctx context.Context) bool {
-	if s.capabilities == nil {
+	if s.capabilities == nil || ctx.Err() != nil {
 		return false
 	}
-	// A stream's admission deadline belongs to Whisper, independently of
-	// other providers or a concurrent aggregate readiness refresh.
+	client := s.snapshotDeps().managedInferenceClient
+	owner, managed := client.LiveOwner()
+	if !managed {
+		return s.probeWhisper(ctx)
+	}
+	return s.readiness.check(ctx, owner, client.LiveOwner, s.probeWhisper)
+}
+
+// The shared probe has a bounded lifetime independent of any one caller's
+// admission budget. A cold timeout can therefore warm the next attempt.
+func (r *whisperReadiness) check(ctx context.Context, owner activityedge.WhisperInferenceOwner, live func() (activityedge.WhisperInferenceOwner, bool), probe func(context.Context) bool) bool {
+	r.Lock()
+	if owner == r.owner && time.Now().Before(r.expires) {
+		r.Unlock()
+		return ctx.Err() == nil
+	}
+	if r.pending == nil {
+		r.pending = make(chan struct{})
+		go func() {
+			probeCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			defer cancel()
+			passed := probe(probeCtx)
+			current, ok := live()
+			r.Lock()
+			defer r.Unlock()
+			r.owner = activityedge.WhisperInferenceOwner{}
+			if passed && ok && current == owner && probeCtx.Err() == nil {
+				r.owner = owner
+				r.expires = time.Now().Add(2 * time.Minute)
+			}
+			close(r.pending)
+			r.pending = nil
+		}()
+	}
+	done := r.pending
+	r.Unlock()
+	select {
+	case <-ctx.Done():
+		return false
+	case <-done:
+		current, ok := live()
+		r.Lock()
+		defer r.Unlock()
+		return ok && current == owner && owner == r.owner && time.Now().Before(r.expires) && ctx.Err() == nil
+	}
+}
+
+func (s *WhisperTranscriber) probeWhisper(ctx context.Context) bool {
 	state, ok := s.capabilities.ResolveOne(ctx, "whisper-stt")
 	return ok && state.Status == capabilities.StatusAvailable
 }
@@ -296,12 +351,11 @@ func (s *WhisperTranscriber) EnsureWhisperAvailable(ctx context.Context) bool {
 	}
 	s.log().Printf("event=stt_backend_unavailable resource=%q action=ensure_probe", resource)
 	if err := d.ensurer.EnsureRunning(ctx, resource); err != nil {
-		s.log().Printf("event=stt_backend_ensure_probe_failed resource=%q err=%v", resource, err)
+		s.log().Printf("event=stt_backend_ensure_probe_failed resource=%q error_type=%T", resource, err)
 		return false
 	}
-	state, ok := s.capabilities.ResolveOne(ctx, "whisper-stt")
-	recovered := ok && state.Status == capabilities.StatusAvailable
-	s.log().Printf("event=stt_backend_ensure_probe_result resource=%q recovered=%t status=%q", resource, recovered, state.Status)
+	recovered := s.WhisperAvailable(ctx)
+	s.log().Printf("event=stt_backend_ensure_probe_result resource=%q recovered=%t", resource, recovered)
 	return recovered
 }
 

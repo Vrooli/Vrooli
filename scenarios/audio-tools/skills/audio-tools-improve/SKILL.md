@@ -41,8 +41,10 @@ rubric; it adds no second store or scoring system.
 4. **Judge against locked evidence.** `climb` reconciles stored `wer`,
    `zero_edit_rate` and every defect-floor reading with the critic. It emits a
    `keep` only when every frozen case is ready to send, critical defects are zero,
-   at least 4 comparisons exist and the win rate meets the bar. Otherwise it emits
-   `reject` with the exact reasons; a rejected attempt stays on record.
+   the cohort contains one take per locked case and the minimum comparison
+   count is met (default 4). Missing or duplicate cases invalidate the run.
+   The v2 control result reports fixed-reference acceptance. Keep it separate
+   from blind win rates and promotion. No-target cases use false insertion.
 5. **Promote without a hidden default.** Register a kept whole version unrated with
    `tools/deliverable-records`. A live default changes only if the evidence store's
    checked lexicographic rule selects the route; run
@@ -140,13 +142,10 @@ repair the owner path when the control remains disabled or requires refresh.
 
 ### Sensors
 
-Run `audio-tools.setpoint-read` through
-`program-runtime --instance lab library run` first. The setpoint reads
-lab-owned qualification receipts; the live Audio Tools product API intentionally
-does not mount the lab evidence service. Use the lab Program Runtime instance
-so its same-variant Audio Tools dependency resolves to the lab API.
-Use a specific `experiment_id` to examine persisted measurements; omit it for
-inventory only. The contract owns input, envelope, and error vocabulary.
+Run `program-runtime library run audio-tools.setpoint-read` without inputs.
+Compare `signals.route_evidence` with `audio-tools stt route-evidence --json`
+on the same host and rule revision. A missing reading means unknown. A
+degraded fallback is ineligible. Product acceptance requires separate proof.
 For authoritative obligation/evidence state, read `business-health matrix show
 audio-tools --format summary`. Run `measures-health validate scenario audio-tools`
 for instrumentation structure, not voice quality. Read scoped binding condition

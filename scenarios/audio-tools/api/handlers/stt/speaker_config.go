@@ -103,20 +103,10 @@ func currentSpeakerPolicyConfig() sttpipeline.SpeakerConfig {
 	}
 }
 
-// currentSpeakerIsolation captures the streaming verification policy when
-// the session starts.
-func currentSpeakerIsolation(d Deps) egress.SpeakerIsolation {
-	return sttspeaker.NewIsolation(currentSpeakerPolicyConfig(), d.SpeakerResource, d.Logger)
-}
-
-// currentSpeakerExtraction builds the per-session ingress extractor from the
-// live speaker-config cell + the resource client. Returns nil (the Segmenter
-// then omits the ingress extraction stage) unless extraction is explicitly
-// enabled AND a profile is bound. Read once at session start — mirrors
-// currentSpeakerIsolation, and is independent of it (extraction is ingress,
-// verification is egress; they may both run).
-func currentSpeakerExtraction(d Deps) ingress.TargetExtractor {
-	return sttspeaker.NewExtraction(currentSpeakerPolicyConfig(), d.SpeakerResource)
+// Capture one policy for both sides of the recognition pipeline.
+func currentSpeakerStages(ctx context.Context, d Deps) (egress.SpeakerIsolation, ingress.TargetExtractor) {
+	cfg := currentSpeakerPolicyConfig()
+	return sttspeaker.NewStreamStages(ctx, cfg, d.SpeakerResource, d.Logger)
 }
 
 func (h *connectHandler) GetSpeakerConfig(_ context.Context, _ *connect.Request[sttv1.GetSpeakerConfigRequest]) (*connect.Response[sttv1.GetSpeakerConfigResponse], error) {
@@ -150,6 +140,25 @@ func (h *connectHandler) UpdateSpeakerConfig(ctx context.Context, req *connect.R
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("unknown update_mask paths: %v", bad))
 	}
 	cfg := m.GetConfig()
+	if protomap.MaskHas(mask, "threshold") {
+		if err := sttpipeline.ValidateSpeakerThreshold(cfg.GetThreshold()); err != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, err)
+		}
+	}
+	// Validate only requested fields before probing extraction. Older rows can
+	// contain invalid tuning, which must not block disabling the policy.
+	setSeconds := protomap.MaskHas(mask, "min_decision_seconds")
+	setSmoothing := protomap.MaskHas(mask, "score_smoothing")
+	var seconds, alpha float64
+	if setSeconds {
+		seconds = cfg.GetMinDecisionSeconds()
+	}
+	if setSmoothing {
+		alpha = cfg.GetScoreSmoothing()
+	}
+	if err := sttpipeline.ValidateSpeakerSessionTuning(seconds, alpha); err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
 	if client := h.deps.SpeakerResource; client != nil && protomap.MaskHas(mask, "extraction_enabled") && cfg.GetExtractionEnabled() {
 		probeCtx, cancelProbe := context.WithTimeout(ctx, speakerStatusProbeTimeout)
 		info, err := client.Info(probeCtx)
@@ -182,11 +191,11 @@ func (h *connectHandler) UpdateSpeakerConfig(ctx context.Context, req *connect.R
 	if protomap.MaskHas(mask, "extraction_enabled") {
 		d.ExtractionEnabled = cfg.GetExtractionEnabled()
 	}
-	if protomap.MaskHas(mask, "min_decision_seconds") {
-		d.MinDecisionSeconds = cfg.GetMinDecisionSeconds()
+	if setSeconds {
+		d.MinDecisionSeconds = seconds
 	}
-	if protomap.MaskHas(mask, "score_smoothing") {
-		d.ScoreSmoothing = cfg.GetScoreSmoothing()
+	if setSmoothing {
+		d.ScoreSmoothing = alpha
 	}
 	// Persist BEFORE committing to the cell so an I/O failure leaves the
 	// in-memory state and the stored row consistent (no half-applied config).

@@ -4,7 +4,7 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "audio-tools",
   "generator": "v1.0.0",
-  "manifest_hash": "3f2a4156ede83f61d63d4e2925c3cd76a9268b035c69266d4731770a9e936359",
+  "manifest_hash": "26c471e6504b2a911abab8b82e5888e122c5216681eabb1a25a064de86ed9dd2",
   "commands": [
     {
       "path": "audio extract-metadata",
@@ -71,46 +71,6 @@
       "observed_primitive": "action"
     },
     {
-      "path": "corpus delete",
-      "group": "corpus",
-      "command": "delete",
-      "binding": "CorpusService.DeleteClip",
-      "declared_primitive": "action",
-      "observed_primitive": "action"
-    },
-    {
-      "path": "corpus get",
-      "group": "corpus",
-      "command": "get",
-      "binding": "CorpusService.GetClip",
-      "declared_primitive": "action",
-      "observed_primitive": "action"
-    },
-    {
-      "path": "corpus import",
-      "group": "corpus",
-      "command": "import",
-      "binding": "CorpusService.CreateClip",
-      "declared_primitive": "action",
-      "observed_primitive": "action"
-    },
-    {
-      "path": "corpus lineage-backfill",
-      "group": "corpus",
-      "command": "lineage-backfill",
-      "binding": "CorpusService.BackfillSourceLineage",
-      "declared_primitive": "action",
-      "observed_primitive": "action"
-    },
-    {
-      "path": "corpus list",
-      "group": "corpus",
-      "command": "list",
-      "binding": "CorpusService.ListClips",
-      "declared_primitive": "action",
-      "observed_primitive": "action"
-    },
-    {
       "path": "diagnostics last",
       "group": "diagnostics",
       "command": "last",
@@ -125,94 +85,6 @@
       "binding": "DiagnosticsService.RunSuite",
       "declared_primitive": "action",
       "observed_primitive": "action"
-    },
-    {
-      "path": "experiment cancel",
-      "group": "experiment",
-      "command": "cancel",
-      "binding": "ExperimentService.CancelExperiment",
-      "declared_primitive": "action",
-      "observed_primitive": "action"
-    },
-    {
-      "path": "experiment compare",
-      "group": "experiment",
-      "command": "compare",
-      "binding": "ExperimentService.CompareExperiments",
-      "declared_primitive": "action",
-      "observed_primitive": "action"
-    },
-    {
-      "path": "experiment delete",
-      "group": "experiment",
-      "command": "delete",
-      "binding": "ExperimentService.DeleteExperiment",
-      "declared_primitive": "action",
-      "observed_primitive": "action"
-    },
-    {
-      "path": "experiment get",
-      "group": "experiment",
-      "command": "get",
-      "binding": "ExperimentService.GetExperiment",
-      "declared_primitive": "action",
-      "observed_primitive": "action"
-    },
-    {
-      "path": "experiment list",
-      "group": "experiment",
-      "command": "list",
-      "binding": "ExperimentService.ListExperiments",
-      "declared_primitive": "action",
-      "observed_primitive": "action"
-    },
-    {
-      "path": "experiment list-evidence",
-      "group": "experiment",
-      "command": "list-evidence",
-      "binding": "ExperimentService.ListQualificationEvidence",
-      "declared_primitive": "action",
-      "observed_primitive": "action"
-    },
-    {
-      "path": "experiment record-evidence",
-      "group": "experiment",
-      "command": "record-evidence",
-      "binding": "ExperimentService.RecordQualificationEvidence",
-      "declared_primitive": "action",
-      "observed_primitive": "action"
-    },
-    {
-      "path": "experiment report",
-      "group": "experiment",
-      "command": "report",
-      "binding": "ExperimentService.GetExperimentReport",
-      "declared_primitive": "action",
-      "observed_primitive": "action"
-    },
-    {
-      "path": "experiment start",
-      "group": "experiment",
-      "command": "start",
-      "binding": "ExperimentService.StartExperiment",
-      "declared_primitive": "action",
-      "observed_primitive": "action"
-    },
-    {
-      "path": "experiment wait",
-      "group": "experiment",
-      "command": "wait",
-      "binding": "ExperimentService.WaitExperiment",
-      "declared_primitive": "action",
-      "observed_primitive": "action"
-    },
-    {
-      "path": "experiment watch",
-      "group": "experiment",
-      "command": "watch",
-      "binding": "ExperimentService.StreamExperimentEvents",
-      "declared_exception": "streaming",
-      "observed_primitive": "streaming"
     },
     {
       "path": "health show",
@@ -459,6 +331,14 @@
       "binding": "RecordingJobsService.SubmitRecordingJob",
       "declared_primitive": "proto_mutation",
       "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "stt route-evidence",
+      "group": "stt",
+      "command": "route-evidence",
+      "binding": "STTService.GetRouteEvidence",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
     },
     {
       "path": "stt speaker-clips",

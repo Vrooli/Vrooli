@@ -24,6 +24,29 @@ class CriticTests(unittest.TestCase):
         self.assertEqual(result["critical_defects"], 0)
         self.assertEqual(result["zero_edit_rate"], 1.0)
 
+    def test_normalized_match_does_not_certify_finished_writing(self):
+        for reference, draft in [
+            ("Don't stop.", "Don't. Stop."), ("Pay $150.", "Pay 150."),
+            ("No, more tests.", "No more tests."), ("Let's eat, Grandma.", "Let's eat Grandma."),
+            ("Run getID().", "Run getid()."), ("Pay 10%.", "Pay 10."),
+        ]:
+            with self.subTest(draft=draft):
+                result = improve.critique(reference, draft)
+                self.assertEqual(result["wer"], 0)
+                self.assertFalse(result["ready_to_send"])
+                self.assertTrue(result["requires_review"])
+                self.assertIsNone(improve.craft_score(reference, draft)["score"])
+                self.assertTrue(improve.critique(reference, reference)["ready_to_send"])
+
+    def test_no_target_is_separate_from_writing(self):
+        for draft in ("", "background", "..."):
+            result = improve.critique("", draft)
+            self.assertIsNone(result["wer"])
+            self.assertIsNone(result["zero_edit_rate"])
+            self.assertFalse(result["ready_to_send"])
+            self.assertEqual(result["false_insertion"], bool(draft))
+            self.assertIsNone(improve.craft_score("", draft)["score"])
+
     def test_protected_term_and_tail_drop_are_critical(self):
         term = improve.critique("Vrooli runs Kubernetes.", "Rulee runs Kubernetes.")
         self.assertFalse(term["ready_to_send"])
@@ -113,7 +136,7 @@ class ClimbTests(unittest.TestCase):
         ]}))
         return db, cases_path, tier_path, lock_path
 
-    def test_locked_evidence_promotes_clean_candidate_and_rejects_bad_one(self):
+    def test_locked_evidence_keeps_clean_control_and_rejects_bad_one(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
             db, cases, tier, lock = self.fixture(root, "Vrooli runs Kubernetes.")
@@ -122,7 +145,12 @@ class ClimbTests(unittest.TestCase):
                                  "--tier", str(tier), "--frozen-cases", str(cases), "--lock", str(lock),
                                  "--out-dir", str(out), "--min-comparisons", "1"])
             self.assertEqual(code, 0)
-            self.assertEqual(json.loads((out / "decision.json").read_text())["decision"], "keep")
+            self.assertEqual(improve.read_json(out / "decision.json")["decision"], "keep")
+            result = improve.read_json(out / "result.json")
+            self.assertEqual(result["acceptance_rate"], 1)
+            self.assertFalse(result["promoted"])
+            self.assertNotIn("win_rate", result)
+            self.assertNotIn("reference", result["cases"][0])
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
             db, cases, tier, lock = self.fixture(root, "Rulee runs Kubernetes.")
@@ -134,6 +162,27 @@ class ClimbTests(unittest.TestCase):
             result = json.loads((out / "decision.json").read_text())
             self.assertEqual(result["decision"], "reject")
             self.assertGreater(result["critical_defects"], 0)
+
+    def test_missing_or_repeated_take_cannot_win(self):
+        for duplicate in (True, False):
+            with self.subTest(duplicate=duplicate), tempfile.TemporaryDirectory() as d:
+                root = Path(d)
+                db, cases, tier, lock = self.fixture(root, "Vrooli runs Kubernetes.")
+                if duplicate:
+                    with sqlite3.connect(db) as con:
+                        con.execute("INSERT INTO evidence_takes SELECT 't2',case_id,job,route_id,platform,condition,fingerprint,producer_ref,latency_ms,audio_path,metadata_json,created_at FROM evidence_takes")
+                        con.execute("INSERT INTO evidence_readings SELECT id||'x','t2',sensor_id,metric,value,passed,kind,detail_json,observed_at FROM evidence_readings")
+                else:
+                    doc = improve.read_json(cases)
+                    doc["cases"].append({"case_key": "missing", "reference": "missing"})
+                    improve.write_json(cases, doc)
+                    pins = improve.read_json(lock)
+                    pins["files"][0]["sha256"] = improve.sha256_file(cases)
+                    improve.write_json(lock, pins)
+                with self.assertRaisesRegex(SystemExit, "cohort"):
+                    improve.main(["climb", "--db", str(db), "--version", "v1", "--route", "cand",
+                                  "--tier", str(tier), "--frozen-cases", str(cases), "--lock", str(lock),
+                                  "--out-dir", str(root / "out"), "--min-comparisons", "1"])
 
     def test_tampered_lock_refuses_to_judge(self):
         with tempfile.TemporaryDirectory() as d:

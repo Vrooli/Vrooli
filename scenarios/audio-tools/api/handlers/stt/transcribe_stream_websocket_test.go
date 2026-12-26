@@ -17,9 +17,9 @@ import (
 	"audio-tools/internal/logx"
 	sttpkg "audio-tools/internal/stt"
 	"audio-tools/internal/stt/chain"
+	"audio-tools/internal/stt/session"
 	sttmocks "audio-tools/testsupport/stt/chain/mocks"
 	"audio-tools/testsupport/stt/segmenter/testaudio"
-	"audio-tools/internal/stt/session"
 
 	"connectrpc.com/connect"
 	"github.com/gorilla/mux"
@@ -295,6 +295,9 @@ func TestBrowserTranscribeStreamWebSocketResumesNativeSpeechWithoutCommittingAbo
 	var nativeCalls atomic.Int32
 	provider.StreamFn = func(_ context.Context, start sttchain.StreamStart, chunks <-chan sttchain.AudioChunk) (<-chan sttchain.StreamEvent, error) {
 		nativeCalls.Add(1)
+		if !start.Dictation {
+			t.Error("dictation intent lost on native stream start or resume")
+		}
 		out := make(chan sttchain.StreamEvent, 16)
 		go func() {
 			defer close(out)
@@ -357,6 +360,7 @@ func TestBrowserTranscribeStreamWebSocketResumesNativeSpeechWithoutCommittingAbo
 		t.Cleanup(func() { _ = conn.Close() })
 		require.NoError(t, conn.SetReadDeadline(time.Now().Add(5*time.Second)))
 		start := startMsg("native-replay", "replay-token")
+		start.GetStart().Dictation = true
 		start.GetStart().InputFormat = commonv1.AudioFormat_AUDIO_FORMAT_PCM_S16LE
 		start.GetStart().Config = &sttv1.StreamConfig{EngineId: "test-native"}
 		if generation > 0 {
@@ -500,4 +504,37 @@ func readProtoEvent(t *testing.T, conn *websocket.Conn) *sttv1.TranscribeStreamE
 	event := new(sttv1.TranscribeStreamEvent)
 	require.NoError(t, proto.Unmarshal(data, event))
 	return event
+}
+
+func TestBrowserReviewNeverCommitsSuppressedPhrase(t *testing.T) {
+	resetSpeakerCfg()
+	t.Cleanup(resetSpeakerCfg)
+	exec := newFakeBatchExecutor("Thank you.")
+	exec.Result.Confidence = &sttchain.Confidence{NoSpeechProb: .05, AvgLogProb: -.2}
+	h := NewConnectHandler(Deps{Chain: sttchain.NewChain(sttchain.Options{}), Selector: sttpkg.NewSelector(exec),
+		Sessions: session.NewRegistry(0), Logger: logx.Std{}, Clock: schedule.System(),
+		StreamConfig: staticStreamConfig{raw: `{"streaming_mode":"off"}`}})
+	server := httptest.NewServer(http.HandlerFunc(h.serveTranscribeStreamWebSocket))
+	t.Cleanup(server.Close)
+	conn, _, err := websocket.DefaultDialer.Dial("ws"+server.URL[len("http"):], nil)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = conn.Close() })
+	require.NoError(t, conn.SetReadDeadline(time.Now().Add(5*time.Second)))
+	start := startMsg("review-turn", "review-token")
+	start.GetStart().Dictation = true
+	start.GetStart().InputFormat = commonv1.AudioFormat_AUDIO_FORMAT_PCM_S16LE
+	writeProtoFrame(t, conn, start)
+	require.Equal(t, "accepted", readProtoEvent(t, conn).GetSessionStatus().GetState())
+	writeProtoFrame(t, conn, chunkMsg(0, make([]byte, 3200)))
+	writeProtoFrame(t, conn, &sttv1.TranscribeStreamRequest{Payload: &sttv1.TranscribeStreamRequest_End{End: &sttv1.StreamEnd{}}})
+	for {
+		event := readProtoEvent(t, conn)
+		require.Nil(t, event.GetSegment())
+		if done := event.GetDone(); done != nil {
+			require.Empty(t, done.FinalText)
+			require.Equal(t, "Thank you.", done.ReviewText)
+			require.EqualValues(t, 1600, done.ProcessedEndSample)
+			return
+		}
+	}
 }

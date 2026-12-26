@@ -404,7 +404,7 @@ func TestVADSegmenter_PreviewFailureIsInvisible(t *testing.T) {
 		PreviewIntervalMs: 100,
 		PreviewWindowMs:   500,
 	}
-	got := runStrategy(t, context.Background(), strat, sttchain.StreamStart{}, continuousVoiced(10, 100))
+	got := runFailingStrategy(t, context.Background(), strat, sttchain.StreamStart{}, continuousVoiced(10, 100))
 
 	require.Empty(t, partialTexts(got), "a failed preview must not emit text")
 	// The end-of-stream flush legitimately reports its own failure; previews
