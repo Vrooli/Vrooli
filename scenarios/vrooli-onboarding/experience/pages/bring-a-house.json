@@ -1,0 +1,114 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "bring-a-house",
+    "title": "Bring the old house along",
+    "routes": [
+      "/computers/bring",
+      "/computers/bring/:id"
+    ],
+    "purpose": "A new computer takes over the apps of an old one that is joined.",
+    "prd_refs": [
+      "OT-P1-006"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "What comes and what stays, before the one yes."
+    },
+    {
+      "statement": "Nothing is removed over there."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "description": "Which old computer, or how to add it."
+    },
+    {
+      "id": "plan",
+      "description": "What comes, what stays and why, which keys are not here."
+    },
+    {
+      "id": "working",
+      "description": "Each app waiting, on its way or here, with stop or go on."
+    },
+    {
+      "id": "success",
+      "description": "Every app that could come is here."
+    },
+    {
+      "id": "loading",
+      "description": "The answer is on its way. The title says what is being fetched."
+    },
+    {
+      "id": "request-error",
+      "description": "The computer did not answer. The reason is said, with one button to ask again."
+    }
+  ],
+  "elements": [
+    {
+      "id": "title",
+      "role": "heading",
+      "description": "The one sentence that says where you are or what is going on."
+    },
+    {
+      "id": "places",
+      "role": "navigation",
+      "description": "Home, Apps, Keys, Rules, Computers."
+    },
+    {
+      "id": "computer",
+      "role": "link",
+      "description": "The name of the computer this is about."
+    }
+  ],
+  "claims": [
+    {
+      "id": "says-where-you-are",
+      "type": "element-present",
+      "statement": "One title says in a whole sentence or a name what this screen is about.",
+      "tier": "machine",
+      "elements": [
+        "title"
+      ],
+      "states": [
+        "default"
+      ]
+    },
+    {
+      "id": "the-places-stay",
+      "type": "element-present",
+      "statement": "The five places and the name of the computer are in view on every screen.",
+      "tier": "machine",
+      "elements": [
+        "places",
+        "computer"
+      ],
+      "states": [
+        "default"
+      ]
+    },
+    {
+      "id": "nothing-removed",
+      "type": "custom",
+      "statement": "Nothing on the old computer is removed, and nothing here is replaced.",
+      "tier": "manual"
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "title": {
+        "selector": "main h1"
+      },
+      "places": {
+        "testid": "shell-nav"
+      },
+      "computer": {
+        "testid": "shell-computer"
+      }
+    }
+  }
+}

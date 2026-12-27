@@ -1,0 +1,19 @@
+[
+  {"id": "needs", "title": "What needs you", "purpose": "See whether everything works, and what waits for you.", "route": "/", "tags": ["home", "status", "health", "readiness", "ready", "attention", "problem"]},
+  {"id": "apps", "title": "Your apps", "purpose": "Choose for each app whether it stays on, runs when needed, or is put away.", "route": "/apps", "tags": ["app", "mode", "start", "stop", "restart", "scenario", "memory", "remove"]},
+  {"id": "apps.more", "title": "More apps", "purpose": "Add apps to this computer.", "route": "/apps/more", "tags": ["add", "install", "get", "app", "scenario"]},
+  {"id": "apps.parts", "title": "Shared parts", "purpose": "See the engines and tools that apps share, and turn them on or off.", "route": "/apps/parts", "tags": ["engine", "resource", "database", "model", "dependency", "part"]},
+  {"id": "keys", "title": "Keys", "purpose": "Give the keys that apps ask for, and check that they work.", "route": "/keys", "tags": ["credential", "credentials", "key", "access", "account"]},
+  {"id": "keys.store", "title": "Where keys are kept", "purpose": "See where this computer keeps its keys, and whether that place can be used.", "route": "/keys/store", "tags": ["credential store", "locked", "keyring", "vault"]},
+  {"id": "keys.who", "title": "Who may do what", "purpose": "See which people, apps and agents may use what.", "route": "/keys/who", "tags": ["permission", "permissions", "agent", "allow", "grant"]},
+  {"id": "rules", "title": "House rules", "purpose": "What stays on, how much memory is left for you, when updates come, and who can get in.", "route": "/rules", "tags": ["policy", "rule", "memory", "update", "automatic"]},
+  {"id": "rules.computer", "title": "What this computer needs", "purpose": "See the tools and safeguards on this computer, and change how they work.", "route": "/rules/computer", "tags": ["host", "safeguard", "safeguards", "tool", "protection"]},
+  {"id": "rules.recovery", "title": "If this computer breaks", "purpose": "See what can be brought back, and practice it.", "route": "/rules/recovery", "tags": ["backup", "recovery", "restore", "recovery kit"]},
+  {"id": "rules.copy", "title": "Copy this setup", "purpose": "Take the same setup to another computer.", "route": "/rules/copy", "tags": ["export", "import", "copy", "another computer"]},
+  {"id": "rules.leaving", "title": "Leaving", "purpose": "Remove Vrooli from this computer and take your things with you.", "route": "/rules/leaving", "tags": ["uninstall", "remove vrooli", "delete"]},
+  {"id": "updates", "title": "Updates", "purpose": "See what is new, and choose when updates come.", "route": "/updates", "tags": ["update", "version", "upgrade", "release"]},
+  {"id": "changes", "title": "Earlier changes", "purpose": "See every change that was made here, and undo it.", "route": "/changes", "tags": ["undo", "history", "apply", "consent", "review"]},
+  {"id": "computers", "title": "Your computers", "purpose": "See your other computers, add one, and move apps between them.", "route": "/computers", "tags": ["computer", "server", "node", "another computer", "remote", "invite", "join", "move"]},
+  {"id": "world", "title": "The world", "purpose": "Choose how the house looks.", "route": "/world", "tags": ["theme", "look", "appearance", "house"]},
+  {"id": "account", "title": "Your account", "purpose": "Sign this computer in or out.", "route": "/account", "tags": ["sign in", "sign out", "login", "account"]}
+]

@@ -1,0 +1,141 @@
+{
+  "$comment": "Every rule a person can read or change, and the paragraph they stand in. A rule is here only when something follows it. {braces} in the paragraph name a rule; a sentence is left out when one of its rules is not known. In a rule, \"said\" is the line in a list of changes, and {choice} is the answer. \"personal\" answers never leave this computer.",
+  "paragraph": [
+    "Vrooli {stays-on}.",
+    "My apps are updated {updates}. If an update breaks an app, the old one comes back by itself.",
+    "{copy}.",
+    "Jobs are done by {work}.",
+    "Heavy jobs wait until nothing else needs this computer. They may come from {heavy-jobs}.",
+    "Alerts go to {alerts}.",
+    "They may ring {quiet}.",
+    "{trust}."
+  ],
+  "rules": [
+    {
+      "id": "stays-on",
+      "name": "Stays on",
+      "question": "Does it stay on?",
+      "firstDay": true,
+      "labels": {
+        "running": "stays on, also when I close it",
+        "stopped": "does not watch over my apps right now"
+      }
+    },
+    {
+      "id": "updates",
+      "name": "Updates",
+      "question": "When do updates come?",
+      "firstDay": true,
+      "said": "Your apps are updated {choice}.",
+      "job": {
+        "id": "app-updates",
+        "title": "Update the apps you added",
+        "app": "vrooli-onboarding",
+        "command": ["setup", "update-apps"]
+      },
+      "choices": [
+        {"value": "sundays", "label": "on Sundays at 04:00", "detail": "One app at a time.", "at": "04:00", "days": ["sun"]},
+        {"value": "nightly", "label": "every night at 04:00", "detail": "One app at a time.", "at": "04:00"},
+        {"value": "ask", "label": "when I say so", "said": "only when you say so", "detail": "You see what is waiting."}
+      ]
+    },
+    {
+      "id": "copy",
+      "name": "Nightly copy",
+      "question": "Where does the copy go?",
+      "owner": "data-backup-manager",
+      "path": "/plans",
+      "labels": {
+        "some": "A copy goes to {where}",
+        "none": "No copy is made"
+      }
+    },
+    {
+      "id": "work",
+      "name": "Who does the work",
+      "question": "Who does the work?",
+      "said": "Jobs are done by {choice}.",
+      "owner": "agent-manager",
+      "path": "/profiles",
+      "labels": {
+        "any": "one of your coding agents",
+        "gone": "an agent that is not on this computer"
+      },
+      "profile": "vrooli-onboarding/first-job"
+    },
+    {
+      "id": "heavy-jobs",
+      "name": "Heavy jobs",
+      "question": "Who may send heavy jobs?",
+      "said": "Heavy jobs may come from {choice}.",
+      "choices": [
+        {"value": "off", "label": "me", "detail": "They start when nothing else needs this computer."},
+        {"value": "on", "label": "me and my coding agents", "detail": "They start when nothing else needs this computer."}
+      ]
+    },
+    {
+      "id": "alerts",
+      "name": "Where alerts go",
+      "question": "Where do alerts go?",
+      "said": "Alerts go to {choice}.",
+      "personal": true,
+      "labels": {
+        "me": "me",
+        "owner": "the owner of this computer"
+      }
+    },
+    {
+      "id": "quiet",
+      "name": "Quiet hours",
+      "question": "When should it be quiet?",
+      "owner": "notification-hub",
+      "path": "/settings",
+      "labels": {
+        "none": "at any time",
+        "some": "at any time, except {when}"
+      }
+    },
+    {
+      "id": "trust",
+      "name": "Who can get in",
+      "question": "Who can get in?",
+      "firstDay": true,
+      "labels": {
+        "personal": "Only I can get in",
+        "shared": "I and the people I trust can get in",
+        "hosted": "Many people can get in"
+      }
+    }
+  ],
+  "agents": {
+    "roles": "config/role-policy-catalog.json",
+    "bills": [
+      {"id": "subscription", "said": "Uses the plan you already pay for."},
+      {"id": "unknown", "said": "Uses your own account with its maker.", "extra": true},
+      {"id": "local", "said": "Runs on this computer and costs nothing."},
+      {"id": "metered", "said": "You pay {from} for what it uses.", "extra": true}
+    ],
+    "notOffered": ["credits"],
+    "local": {
+      "name": "A model on this computer",
+      "entry": "models/manifests/registry.ollama.ai/library/{name}/{tag}",
+      "download": "The first time it downloads {size}.",
+      "unseen": "It could not be seen whether it fits this computer.",
+      "graphics": "It needs a graphics card with {need} of memory. This computer has {has}.",
+      "noGraphics": "It needs a graphics card with {need} of memory. This computer has none.",
+      "disk": "It needs {need} of free disk to download. This computer has {has}.",
+      "less": "a little less",
+      "first": "It needs {part} first.",
+      "partPath": "/apps/parts/"
+    },
+    "app": "web-console",
+    "path": "/agents/",
+    "pages": {
+      "claude": "https://code.claude.com/docs/en/quickstart",
+      "codex": "https://developers.openai.com/codex/quickstart",
+      "opencode": "https://opencode.ai/docs/",
+      "grok": "https://x.ai/cli",
+      "agy": "https://antigravity.google/product/antigravity-cli"
+    }
+  }
+}

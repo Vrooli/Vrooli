@@ -7,7 +7,8 @@ decision, and how the same flow serves every deployment tier.
 ## The two halves
 
 Onboarding is a **read model** over manifests and a **client** of one write
-authority. It owns no durable data of its own.
+authority. The only file of its own is the look of the house, and losing that
+costs the look and nothing else.
 
 ```mermaid
 flowchart TB
@@ -20,11 +21,12 @@ flowchart TB
   end
 
   subgraph API["Onboarding API — derives, never authors"]
-    CL["closure resolver<br/>transitive scenario + resource deps"]
+    CL["what the choice needs<br/>apps and parts, nothing optional"]
     HR["host requirement resolver"]
     RD["readiness composer"]
-    AP["apply engine — orders, does not implement"]
-    UN["union export"]
+    LB["library<br/>one list of every app and engine"]
+    AP["one engine — orders, does not implement"]
+    UN["handoff"]
   end
 
   subgraph SURF["Surfaces"]
@@ -36,9 +38,13 @@ flowchart TB
   OS["internal/operatorstate<br/>single writer · single evaluator"]
   ST[("operator-state.json")]
   CA["credential authority"]
-  CP["control plane<br/>hostreq · resources · lifecycle"]
+  CP["control plane<br/>modes · engines · packages · host"]
+  SITE["vrooli.com<br/>signed list, kept on disk"]
 
-  CAT --> CL & HR
+  CAT --> CL & HR & LB
+  CP -->|"what runs, last known"| LB
+  SITE --> LB
+  LB -->|"plan"| AP
   CL --> UN
   CL & HR --> RD
   API --> SURF
@@ -59,6 +65,103 @@ The read half recomputes from manifests on every entry, so a newly installed
 scenario appears without re-running anything. The write half is a client: every
 decision is a patch to a service onboarding does not own.
 
+## The library
+
+The library is the one list of every app and engine on a computer. It joins
+three sources by the app's id: its own files, what the control plane says, and
+the kept list from vrooli.com. Every screen, the terminal, and other programs
+read this list through `LibraryService`.
+
+- **It decides and explains; it does no work.** Starting, stopping, sleeping and
+  waking go through `internal/controlplane`. Adding, updating and removing go
+  through `internal/appinstall`.
+- **No app declares anything for it.** The kind of room, the shelf, the parts an
+  app uses and who needs it are worked out from what its files already say.
+- **Every source may fail alone.** A damaged file costs one row, which is listed
+  with its reason. Without the site the list still works and says how old the
+  offers are. What was not measured is absent, never estimated.
+- **One cause gives one message.** An engine that is down with 28 apps waiting is
+  one thing to fix.
+- **One look answers everybody.** A look is shared for one second and has a
+  revision. `AwaitChange` returns when the revision differs. It is an ordinary
+  call of at most 10 seconds, so it also works through the relay to another
+  computer.
+
+## One engine for every change
+
+The setup steps and the library plan differently and do the work in one way.
+
+```mermaid
+flowchart LR
+  S["Setup choices"] --> P1["selection planner"]
+  W["Wishes from the library"] --> P2["library planner"]
+  P1 & P2 --> D["exact plan + digest"]
+  D -->|"yes, to this digest"| J["journal"]
+  J --> R["own process"]
+  R --> E["one table: action → control plane"]
+```
+
+A yes names one digest. If the computer changed in between, the plan has another
+digest and the yes is refused. The same yes twice is one change. The work runs in
+its own process, so it goes on when this program restarts. Each step says what it
+needs first: when one fails, only the steps that need it are held back. The way
+back is a list of wishes, planned like any other, and is left out when a step
+deleted something for good.
+
+`api/internal/engine/executor.go` holds the only table of actions. A new kind of change is
+one row there and one planner rule.
+
+## One setup, four senders
+
+The first day, the house rules, a file and an agent all describe a computer in the
+same shape: apps, rules and wishes. `SetupService` turns it into the library's own
+wishes in one fixed order, so the same setup has the same digest whoever sent it.
+
+- **A rule is a small provider:** a read, the answers, and a way to set one.
+  `internal/setup/rules.json` holds its words and `api/internal/wiring/setup.go` joins it to
+  its owner. A rule whose owner does not answer in four seconds is left out, with
+  its sentence, and never shown with a guess.
+- **A rule that another app keeps is a link** to that app's page. Quiet hours, copies
+  and who does the work are like that.
+- **What always happens is text, not a choice.** An update that breaks an app goes
+  back by itself.
+
+## A first job
+
+```mermaid
+flowchart LR
+  F["agree to a paragraph"] --> C["tests on a copy"]
+  C -->|"something fails"| A["coding agent on a copy"]
+  A --> P["the same tests, run by us"]
+  P --> Y["yes: into the project"]
+  Y --> U["undo, while nobody worked on"]
+```
+
+The jobs (`jobs.json`) and the kinds of project (`toolkits.json`) are data. Agent
+Manager runs the agent and Workspace Sandbox keeps the copy. The agent's own word
+about the tests is not evidence, so the tests run again. A run is saved before each
+step and goes on after a restart without paying a second agent.
+
+## Other computers
+
+```mermaid
+flowchart LR
+  S["any screen or command"] -->|"names a computer"| T["one way there<br/>checks who answered"]
+  T --> B["Vrooli Bridge"] --> O["the same services<br/>on the other computer"]
+```
+
+There is no second set of services for another computer: a request names one, and
+`internal/targetproxy` passes it on. The answer must carry the id of the computer
+that was asked, or it is refused. `library.ThisComputer` fills in the id, for every
+service at once. An old service whose answer has no place for it cannot be checked.
+The person at the first computer goes there without a sign-in. Somebody this computer
+does not know goes nowhere.
+
+`ComputersService` is about the whole set and always answers here. `MovingService`
+is one computer's side of a move, and is asked on both. The rules are in
+`internal/computers`, which knows no other app; `api/internal/wiring/computers.go` joins it to
+this computer, `internal/neighbours` to Vrooli Bridge and Compute Manager.
+
 ## Ownership
 
 | Concern | Owner | Onboarding's role |
@@ -67,8 +170,13 @@ decision is a patch to a service onboarding does not own.
 | What this install chose | `internal/operatorstate` | Patches through the service |
 | Credential values | Credential authority | Relays; never stores or reads |
 | Host detection and remediation | Control plane | Orders the work, reports the outcome |
+| Starting, stopping, sleeping, waking | Control plane | Asks, and shows the answer |
+| Packages of added apps, and the site's signed list | `internal/appinstall` | Plans and asks; shows its sentences |
+| How the house looks | This scenario, `house.json` | Owns |
+| Runs of coding agents | Agent Manager | Gives it a task on a copy, and shows the work |
+| Copies of a project, keep and undo | Workspace Sandbox | Asks; names the files when undo is refused |
+| Copies of this computer, and practising with them | Data Backup Manager | Shows them, and starts a practice |
 | Connection metadata and explicit bindings | Integration Hub (supported connector catalog and specialized Google flow) | Reports manifest requirements as deferred; no Hub lookup or binding |
-| Purpose profiles | onboarding profile data + bounded evaluator | Recommends scenario choices; never grants permissions |
 | Requirement status | Requirement sync from test evidence | Never asserts |
 
 The row that matters most: **onboarding never implements host remediation.** The
@@ -79,8 +187,8 @@ ordering and the report.
 
 ## Why the write authority is separate
 
-Five components change operator decisions: the wizard, the CLI, `vrooli resource
-enable`, setup, and vrooli-bridge. A writer that models a subset of the document
+Several programs change settings: this app, `vrooli resource enable`, `vrooli setup`
+and Autoheal. A writer that models a subset of the document
 and writes the whole document silently deletes everything it does not model —
 and under an `additionalProperties: false` schema, that loss is unrecoverable
 without hand repair.
@@ -133,47 +241,29 @@ versioned library source.
 
 - A credential value crosses exactly one provisioning boundary: request body or
   standard input → credential authority. It appears in no API response, log,
-  URL, argument, operator-state field, or browser store. The only display
-  exception is the explicitly confirmed local CLI reveal, which refuses JSON
-  and redirected output.
-- Apply escalates privilege only where a manifest declares it, and only after
-  the operator consents to that specific safeguard with its privilege visible.
-- Trust posture and the core-set authority live in operator state and are owned
-  by other components; onboarding preserves them and never rewrites them as a
-  side effect of an unrelated choice.
+  URL, argument, operator-state field, or browser store. The only
+  exception is showing one key once, on its own page, to a person who asked.
+- What needs the password of the computer is named in the plan, and asked for that
+  one thing.
+- Trust posture lives in operator state and is owned by another component;
+  onboarding preserves it and never rewrites it as a side effect of an
+  unrelated choice.
+- The person at this computer needs no sign-in. Away from it the owner is known by
+  Cloudflare Access at their own address. Everybody else looks and changes nothing:
+  [Security](../internal/SECURITY.md).
+- Only a verified person with `vrooli-onboarding:write` can say yes to a plan,
+  choose a world, or have a key tried. Making a plan changes nothing and needs
+  only the right to read. So does opening an app on this computer; opening one
+  on another computer needs that person.
+- A key that is tried goes to the one address in `api/internal/keys/providers.json`
+  for that key, and a redirect is not followed. What is kept is the answer, the
+  time and the version of the key.
 
 ## Cross-References
 
 - [Data](DATA.md) · [Domains](DOMAINS.md) · [Flows](FLOWS.md)
-- [Wizard flow](../WIZARD_FLOW.md)
+- [Screens](../SCREENS.md)
 - [Configuration reference](../reference/configuration.md)
-## API transport foundation
-
-The onboarding API is migrating domain by domain to generated Connect-RPC
-services. `api/internal/modules` is the static registry used by endpoint
-validation, while each `api/handlers/<domain>` package owns its module mount and
-descriptor. The two health probes are the only REST exceptions and are listed
-in `docs/internal/REST_EXCEPTIONS.md`; business operations move to the
-following service map:
-
-| Domain | Service |
-|---|---|
-| operatorinputs | `OperatorInputsService` |
-| readiness | `ReadinessService` |
-| apply | `ApplyService` |
-| session | `SessionService` |
-| selection | `SelectionService` |
-| capabilities | `CapabilitiesService` |
-| credentials | `CredentialsService` |
-| host | `HostService` |
-| operatorstate | `OperatorStateService` |
-| resources | `ResourcesService` |
-| glossary | `GlossaryService` |
-
-The module registry and transport validation gate are the foundation for the
-incremental migration. Legacy routes remain only until their named domain
-phase removes them.
-
 ## Current API surface
 
 Business operations use the generated Connect contract. The machine-readable
@@ -181,19 +271,22 @@ endpoint catalog at [`.vrooli/endpoints.json`](../../.vrooli/endpoints.json) is
 the authoritative list of procedures, CLI mappings, and the two health probe
 exceptions.
 
-| Domain | Connect service | API maturity | UI / CLI ownership |
+| Domain | Connect service | API maturity | Terminal, or who else |
 |---|---|---|---|
-| operator inputs | `OperatorInputsService` | boundary and typed errors | `api/operatorinputs.ts`, operator inputs |
-| readiness | `ReadinessService` | boundary, auth, typed errors | `api/readiness.ts`, readiness |
-| apply | `ApplyService` | durable start and read pair | `api/apply.ts`, apply |
-| session | `SessionService` | stable step identity | `api/session.ts`, wizard |
-| selection | `SelectionService` | shared selection and union model | `api/selection.ts`, scenarios / union |
-| capabilities | `CapabilitiesService` | typed action boundary | `api/capabilities.ts`, capabilities |
-| credentials | `CredentialsService` | write-only value boundary | `api/credentials.ts`, credentials |
-| host | `HostService` | control-plane delegation | `api/host.ts`, host |
-| operator state | `OperatorStateService` | field-mask single writer | `api/operatorstate.ts`, operator |
-| resources | `ResourcesService` | typed inventory and health | `api/resources.ts`, resources |
-| glossary | `GlossaryService` | typed static reference data | `api/glossary.ts`, glossary |
+| operator inputs | `OperatorInputsService` | boundary and typed errors | `operator inputs` |
+| readiness | `ReadinessService` | boundary, auth, typed errors | `readiness` |
+| apply | `ApplyService` | durable start and read pair | Web Console, for a prepared selection |
+| library | `LibraryService` | one list, plans, one engine | `library` commands |
+| keys | `KeysService` | list and one free check, never a value | `keys` commands |
+| house | `HouseService` | own small file | `library world`, `library set-world` |
+| setup | `SetupService` | reads, one plan for the library | `setup` commands |
+| computers | `ComputersService`, `MovingService` | last answers, waiting changes, moves | `computers` commands |
+| first jobs | `FirstJobService` | durable runs, one file each | `job` commands |
+| handoff | `SelectionService` | choices for another computer | `handoff` commands |
+| credentials | `CredentialsService` | write-only value boundary | `credentials` commands |
+| host | `HostService` | control-plane delegation | `host` commands |
+| operator state | `OperatorStateService` | field-mask single writer | `operator` commands |
+| glossary | `GlossaryService` | typed static reference data | `glossary`, `configuration-search` |
 
 The shared substrate is explicit: the target interceptor forwards a typed
 request by its generated procedure address; one shared mutation interceptor
@@ -208,7 +301,7 @@ lifecycle managers and load balancers; its entries are recorded in
 
 | Surface | Level | Evidence | Remaining drift |
 |---|---|---|---|
-| API | 4 | Domain handlers mount generated Connect procedures; registry and transport tests cover the public surface. | Resource runtime status inherits the control-plane status command's host timeout. |
+| API | 4 | Domain handlers mount generated Connect procedures; registry and transport tests cover the public surface. | None known. |
 | UI | 4 | Each domain has a generated Connect client; the only raw HTTP client is the health probe. | Existing UI health and coverage debt remains in the scenario test contract. |
 | CLI | 3 | The embedded manifest drives command construction and generated descriptor parity covers every RPC or omission. | Installed CLI Health reports primitive evidence warnings until its binary is rebuilt against current cli-core. |
 | Documentation | 3 | Architecture, seams, errors, security, and API reference point to the current service contract. | Dated investigation records retain historical route examples. |

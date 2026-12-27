@@ -1,0 +1,100 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "what-do-you-want",
+    "title": "What do you want from it?",
+    "routes": [
+      "/welcome/want"
+    ],
+    "purpose": "A person picks what they want done, not programs.",
+    "prd_refs": [
+      "OT-P0-011"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "Each wish is a sentence a person would say."
+    },
+    {
+      "statement": "What the choice means for the computer is said while choosing."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "description": "Six wishes, none picked.",
+      "setup": {
+        "route": "/welcome/want"
+      }
+    },
+    {
+      "id": "picked",
+      "description": "The house has the rooms of the picks, as a cabin or a house."
+    },
+    {
+      "id": "loading",
+      "description": "The answer is on its way. The title says what is being fetched."
+    },
+    {
+      "id": "request-error",
+      "description": "The computer did not answer. The reason is said, with one button to ask again."
+    }
+  ],
+  "elements": [
+    {
+      "id": "title",
+      "role": "heading",
+      "description": "The one sentence that says where you are or what is going on."
+    },
+    {
+      "id": "next",
+      "role": "button",
+      "description": "The way to the paragraph.",
+      "name": "Next"
+    }
+  ],
+  "claims": [
+    {
+      "id": "says-where-you-are",
+      "type": "element-present",
+      "statement": "One title says in a whole sentence or a name what this screen is about.",
+      "tier": "machine",
+      "elements": [
+        "title"
+      ],
+      "states": [
+        "default"
+      ]
+    },
+    {
+      "id": "next-is-there",
+      "type": "element-present",
+      "statement": "The way on is in view.",
+      "tier": "machine",
+      "elements": [
+        "next"
+      ],
+      "states": [
+        "default"
+      ]
+    },
+    {
+      "id": "nothing-yet",
+      "type": "custom",
+      "statement": "Picking changes nothing on the computer.",
+      "tier": "manual"
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "title": {
+        "selector": "main h1"
+      },
+      "next": {
+        "testid": "first-next"
+      }
+    }
+  }
+}

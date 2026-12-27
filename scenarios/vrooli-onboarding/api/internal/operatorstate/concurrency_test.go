@@ -4,13 +4,15 @@ import (
 	"context"
 	"sync"
 	"testing"
+
+	"github.com/vrooli/vrooli/internal/operatorstate"
 )
 
 // [REQ:ONB-STATE-CONCURRENT-SAFE]
 func TestConcurrentPatchesEvidencePreservesDisjointOperatorChoices(t *testing.T) {
 	service := newService(t)
 	ctx := context.Background()
-	patches := []string{`{"scenarios":{"alpha":{"enabled":true}}}`, `{"resources":{"ollama":{"enabled":true}}}`}
+	patches := []string{`{"apps":{"alpha":{"mode":"always_on"}}}`, `{"resources":{"ollama":{"enabled":true}}}`}
 	var group sync.WaitGroup
 	errs := make(chan error, len(patches))
 	for _, patch := range patches {
@@ -32,7 +34,7 @@ func TestConcurrentPatchesEvidencePreservesDisjointOperatorChoices(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if current.Scenarios["alpha"].Enabled == nil || !*current.Scenarios["alpha"].Enabled || current.Resources["ollama"].Enabled == nil || !*current.Resources["ollama"].Enabled {
+	if current.Scenarios["alpha"].Mode != operatorstate.ModeAlwaysOn || current.Resources["ollama"].Enabled == nil || !*current.Resources["ollama"].Enabled {
 		t.Fatalf("concurrent patches lost a choice: %#v", current)
 	}
 }

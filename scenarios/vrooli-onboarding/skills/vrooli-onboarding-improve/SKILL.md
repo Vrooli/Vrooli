@@ -1,56 +1,44 @@
 ---
 name: "vrooli-onboarding-improve"
-description: "Regulate onboarding completion, readiness, degradation, handoff, drop-off, and confusing-step evidence without folding visual redesign into automation."
+description: "Improve Vrooli Onboarding from evidence: do plans do what they showed, do changes finish or go back, does \"needs you\" stay short and true, do people get a first result."
 license: "CC-BY-4.0"
 metadata:
   kind: "skill"
   schemaVersion: 1
   modes: ["practice"]
-  tags: ["onboarding","improve","drop-off","readiness","handoff"]
+  tags: ["onboarding","improve","plans","first-job","needs-you"]
   icon: "gauge"
   status: "active"
-  revision: 1
+  revision: 2
   createdAt: "2026-09-04T00:00:00Z"
-  updatedAt: "2026-09-04T00:00:00Z"
+  updatedAt: "2026-12-25T00:00:00Z"
   requires:
     scenarios: ["vrooli-onboarding", "agent-manager"]
-    commands: ["vrooli-onboarding readiness", "agent-manager"]
+    commands: ["vrooli-onboarding library", "agent-manager"]
   origin: {kind: "authored"}
 ---
 ## Practice focus: Vrooli Onboarding Improve
 
-Regulate onboarding from typed step, readiness, degradation, and handoff
-evidence. Separate workflow correctness from visual redesign.
+Find the one place where the product says something that is not so, or leaves a person stuck, and fix that at its owner. The look of the screens is a separate job.
 
-Required reading: `prompt-manager skill read improvement-do-and-dont`,
-`prompt-manager skill read scenario-work-ladder`, and
-`prompt-manager skill read vrooli-onboarding`.
+Required reading: `prompt-manager skill read improvement-do-and-dont`, `prompt-manager skill read scenario-work-ladder`, `prompt-manager skill read vrooli-onboarding`.
 
-### Scope and setpoint
+### What to measure
+| Row | Wanted | Read it from | If not |
+|---|---|---|---|
+| plan-truth | Every finished change did what its plan showed, no more | `library changes`, each with its plan | Fix the plan rule, not the text |
+| change-ends | Every change is done or has gone back. None is stuck | `library changes` | Fix the step at the control plane |
+| needs-you-true | Each line names one cause and one next step that works | `library overview` | Join lines with one cause; repair the next step |
+| yes-refused | A yes is refused only when something really changed | Changes and refusals | Narrow what the plan's revision looks at |
+| first-result | A first job ends with a result a person kept | `job show` | Fix the job's data file, then the form |
+| list-honest | No app without a name, a line and a room | `library list` | Fix the app's own file |
 
-In scope: step drop-off, confusing-step reports, apply/readiness disagreement,
-degraded acknowledgement, completion truth, and remote handoff. Out of scope:
-visual redesign or host repair inside Onboarding.
+Take one reading, change one thing at the most serious row, and take the same reading again.
 
-| Row | Desired band | Route |
-|---|---|---|
-| completion-truth | 100% of completion claims have ready or acknowledged-optional readiness | Fix the completion invariant. |
-| blocker-remediation | Every blocker names one owning remediation | Fix the readiness contract or control-plane operation. |
-| step-drop-off | Every abandoned session names its last durable step | Fix evidence capture before interpretation. |
-| confusing-step | Zero recurring fingerprints for one step | Tighten the usage skill or typed response. |
-| handoff-truth | Every remote outcome carries remote step and readiness evidence | Fix the handoff contract. |
+### Report
+Each row as `in_band`, `out_of_band` or `unavailable`, with the evidence, the owner, and the reading before and after. Too few cases is `unavailable`, not a trend.
 
-Read bounded onboarding evidence and Agent Manager friction. Apply one change
-to the highest safety or completion gap and repeat the same reading. The
-evidence digest/setpoint programs remain deferred until Onboarding publishes
-bounded typed bindings. Capture visual findings for a separate UX plan.
-
-### Output expectations
-
-Report each row as `in_band`, `out_of_band`, or `unavailable`. Name the evidence
-locator, owner, actuator, before/after reading, and any separate UX finding.
-
-### Troubleshooting & Edge Cases
-
-- No bindings: file the obligation; do not scrape CLI output in a program.
-- Sparse sessions: enforce completion truth without claiming a drop-off trend.
+### Traps
+- An empty list of changes proves nothing. Say so.
+- Never make a row green by hiding a line from the person.
+- A repair of the computer belongs to the control plane, never here.

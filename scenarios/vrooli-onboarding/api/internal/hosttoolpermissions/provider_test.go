@@ -5,15 +5,16 @@ import (
 	"encoding/json"
 	"testing"
 
-	"connectrpc.com/connect"
 	"errors"
+	"os"
+	"path/filepath"
+	"time"
+
+	"connectrpc.com/connect"
 	"github.com/vrooli/api-core/identity"
 	"github.com/vrooli/vrooli/internal/operatorstate"
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/operatorstateapi"
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/permissions"
-	"os"
-	"path/filepath"
-	"time"
 )
 
 func fixture(t *testing.T) (*Provider, context.Context, *string) {

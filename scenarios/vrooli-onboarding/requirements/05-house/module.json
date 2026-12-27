@@ -1,0 +1,52 @@
+{
+  "_metadata": {
+    "description": "Every app has a room that keeps its place.",
+    "module": "onboarding.house",
+    "schema_version": "1.0.0"
+  },
+  "requirements": [
+    {
+      "id": "ONB-HOUSE-ROOMS",
+      "title": "Every app of yours shall have a room of a kind worked out from its own words, and the room shall keep its place.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-007",
+      "category": "house",
+      "description": "No app declares its kind. The drawing side places rooms by the same rule.",
+      "depends_on": [],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/house/house_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Rooms keep their place, and stand where the drawing puts them."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/library/library_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "The kind comes from the name, the tags and the text."
+        }
+      ]
+    },
+    {
+      "id": "ONB-HOUSE-WORLDS",
+      "title": "A person shall be able to try a world for one night, after which their own returns.",
+      "status": "in_progress",
+      "prd_ref": "OT-P1-004",
+      "category": "house",
+      "description": "The answer names the world that went, until the next choice. Losing the file costs the look and nothing else.",
+      "depends_on": [],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/house/house_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Night and morning, a damaged file, and two writers."
+        }
+      ]
+    }
+  ]
+}

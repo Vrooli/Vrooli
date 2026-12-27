@@ -3,27 +3,40 @@ package authz
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/identity"
+	"github.com/vrooli/api-core/provenance"
 	applyconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/apply/applyv1connect"
-	capabilitiesconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/capabilities/capabilitiesv1connect"
+	computersconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/computers/computersv1connect"
 	credentialconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/credentials/credentialsv1connect"
+	firstjobconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/firstjob/firstjobv1connect"
 	glossaryconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/glossary/glossaryv1connect"
 	hostconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/host/hostv1connect"
+	houseconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/house/housev1connect"
+	keysconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/keys/keysv1connect"
+	libraryv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/library"
+	libraryconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/library/libraryv1connect"
 	operatorinputsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/operatorinputs/operatorinputsv1connect"
 	operatorstateconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/operatorstate/operatorstatev1connect"
 	permissionsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/permissions/permissionsv1connect"
-	profilesconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/profiles/profilesv1connect"
 	readinessconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/readiness/readinessv1connect"
-	resourcesconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/resources/resourcesv1connect"
 	selectionconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/selection/selectionv1connect"
-	sessionconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/session/sessionv1connect"
+	setupconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/setup/setupv1connect"
+	supportconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/support/supportv1connect"
+	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/house"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
 )
 
-const MutationCapability = "vrooli-onboarding:write"
+const (
+	MutationCapability = "vrooli-onboarding:write"
+	readCapability     = "vrooli-onboarding:read"
+	thisComputer       = "local"
+)
 
 // OperationEffect is the admission classification for one generated Connect
 // procedure. Every procedure is listed explicitly so a newly added RPC cannot
@@ -38,26 +51,90 @@ const (
 	// value. It is admitted only under the same verified-human plus write
 	// capability requirement as a mutation, never as a plain read.
 	OperationEffectReveal
+	// OperationEffectOpen wakes an app so that a person can look at it. It
+	// changes no setting, so on this computer it asks for no more than a read
+	// does. On another computer it takes a person who may change things there.
+	OperationEffectOpen
+	// OperationEffectConfirm changes something only with a name that says yes.
+	// Without one it follows what was said yes to, which is a read.
+	OperationEffectConfirm
 )
 
 var operationEffects = map[string]OperationEffect{
+	libraryconnect.LibraryServiceGetOverviewProcedure: OperationEffectRead,
+	libraryconnect.LibraryServiceListAppsProcedure:    OperationEffectRead,
+	libraryconnect.LibraryServiceGetAppProcedure:      OperationEffectRead,
+	libraryconnect.LibraryServiceListPartsProcedure:   OperationEffectRead,
+	libraryconnect.LibraryServiceAwaitChangeProcedure: OperationEffectRead,
+	libraryconnect.LibraryServiceOpenAppProcedure:     OperationEffectOpen,
+	libraryconnect.LibraryServicePlanChangeProcedure:  OperationEffectRead,
+	libraryconnect.LibraryServiceApplyChangeProcedure: OperationEffectMutation,
+	libraryconnect.LibraryServiceGetChangeProcedure:   OperationEffectRead,
+	libraryconnect.LibraryServiceListChangesProcedure: OperationEffectRead,
+	keysconnect.KeysServiceListKeysProcedure:          OperationEffectRead,
+	// Trying a key uses it, so it asks for as much as storing one.
+	keysconnect.KeysServiceCheckKeyProcedure:                                  OperationEffectMutation,
+	houseconnect.HouseServiceGetHouseProcedure:                                OperationEffectRead,
+	houseconnect.HouseServiceSetWorldProcedure:                                OperationEffectMutation,
+	setupconnect.SetupServiceGetSetupProcedure:                                OperationEffectRead,
+	setupconnect.SetupServiceListWantsProcedure:                               OperationEffectRead,
+	setupconnect.SetupServicePlanSetupProcedure:                               OperationEffectRead,
+	setupconnect.SetupServiceExportSetupProcedure:                             OperationEffectRead,
+	setupconnect.SetupServiceGetRecoveryProcedure:                             OperationEffectRead,
+	setupconnect.SetupServiceStartPracticeRestoreProcedure:                    OperationEffectMutation,
+	setupconnect.SetupServiceMakeRecoverySheetProcedure:                       OperationEffectReveal,
+	setupconnect.SetupServiceGetLeavingProcedure:                              OperationEffectRead,
+	firstjobconnect.FirstJobServiceGetJobFormProcedure:                        OperationEffectRead,
+	firstjobconnect.FirstJobServiceStartJobProcedure:                          OperationEffectMutation,
+	firstjobconnect.FirstJobServiceGetJobRunProcedure:                         OperationEffectRead,
+	firstjobconnect.FirstJobServiceDecideJobProcedure:                         OperationEffectMutation,
+	firstjobconnect.FirstJobServiceStopJobProcedure:                           OperationEffectMutation,
+	firstjobconnect.FirstJobServiceListRepeatsProcedure:                       OperationEffectRead,
+	firstjobconnect.FirstJobServiceSaveRepeatProcedure:                        OperationEffectMutation,
+	firstjobconnect.FirstJobServiceRemoveRepeatProcedure:                      OperationEffectMutation,
+	computersconnect.ComputersServiceListComputersProcedure:                   OperationEffectRead,
+	computersconnect.ComputersServiceCreateInviteProcedure:                    OperationEffectMutation,
+	computersconnect.ComputersServiceListKnocksProcedure:                      OperationEffectRead,
+	computersconnect.ComputersServiceAnswerKnockProcedure:                     OperationEffectMutation,
+	computersconnect.ComputersServiceListWaitingProcedure:                     OperationEffectRead,
+	computersconnect.ComputersServiceQueueChangeProcedure:                     OperationEffectMutation,
+	computersconnect.ComputersServiceCancelWaitingProcedure:                   OperationEffectMutation,
+	computersconnect.ComputersServicePlanMoveProcedure:                        OperationEffectRead,
+	computersconnect.ComputersServiceStartMoveProcedure:                       OperationEffectMutation,
+	computersconnect.ComputersServiceGetMoveProcedure:                         OperationEffectRead,
+	computersconnect.ComputersServiceGiveBackProcedure:                        OperationEffectConfirm,
+	computersconnect.ComputersServiceListNearbyProcedure:                      OperationEffectRead,
+	computersconnect.ComputersServiceAskToJoinProcedure:                       OperationEffectMutation,
+	computersconnect.ComputersServiceGetAskProcedure:                          OperationEffectRead,
+	computersconnect.ComputersServiceSetLevelProcedure:                        OperationEffectMutation,
+	computersconnect.ComputersServiceAskForMoreProcedure:                      OperationEffectMutation,
+	computersconnect.ComputersServiceRestartComputerProcedure:                 OperationEffectMutation,
+	computersconnect.ComputersServiceForgetComputerProcedure:                  OperationEffectMutation,
+	computersconnect.ComputersServicePlanBringProcedure:                       OperationEffectRead,
+	computersconnect.ComputersServiceStartBringProcedure:                      OperationEffectMutation,
+	computersconnect.ComputersServiceGetBringProcedure:                        OperationEffectRead,
+	computersconnect.ComputersServiceStopBringProcedure:                       OperationEffectMutation,
+	computersconnect.ComputersServiceContinueBringProcedure:                   OperationEffectMutation,
+	computersconnect.MovingServiceHandOverProcedure:                           OperationEffectMutation,
+	computersconnect.MovingServiceTakeInProcedure:                             OperationEffectMutation,
+	computersconnect.MovingServicePackKeysProcedure:                           OperationEffectReveal,
+	computersconnect.MovingServiceKeptSizesProcedure:                          OperationEffectRead,
+	supportconnect.AccountServiceGetAccountProcedure:                          OperationEffectRead,
+	supportconnect.AccountServiceGetSignInProcedure:                           OperationEffectRead,
+	supportconnect.AccountServiceStartSignInProcedure:                         OperationEffectMutation,
+	supportconnect.AccountServiceSignOutProcedure:                             OperationEffectMutation,
+	supportconnect.SupportServiceGetSupportProcedure:                          OperationEffectRead,
+	supportconnect.SupportServiceRefreshSupportProcedure:                      OperationEffectMutation,
+	supportconnect.SupportServiceSetInvitationProcedure:                       OperationEffectMutation,
 	applyconnect.ApplyServiceStartApplyProcedure:                              OperationEffectMutation,
 	applyconnect.ApplyServiceGetApplyRunProcedure:                             OperationEffectRead,
 	applyconnect.ApplyServiceGetApplyPlanProcedure:                            OperationEffectRead,
 	applyconnect.ApplyServiceReviewApplyProcedure:                             OperationEffectMutation,
 	applyconnect.ApplyServiceCancelApplyProcedure:                             OperationEffectMutation,
-	capabilitiesconnect.CapabilitiesServiceListCapabilitiesProcedure:          OperationEffectRead,
-	capabilitiesconnect.CapabilitiesServiceGetCapabilityStatusProcedure:       OperationEffectRead,
-	capabilitiesconnect.CapabilitiesServicePreviewCapabilityProcedure:         OperationEffectMutation,
-	capabilitiesconnect.CapabilitiesServiceApplyCapabilityProcedure:           OperationEffectMutation,
-	capabilitiesconnect.CapabilitiesServiceVerifyCapabilityProcedure:          OperationEffectMutation,
-	credentialconnect.CredentialsServiceListCredentialsProcedure:              OperationEffectRead,
 	credentialconnect.CredentialsServiceProvisionCredentialProcedure:          OperationEffectMutation,
 	credentialconnect.CredentialsServiceDiagnoseCredentialsProcedure:          OperationEffectRead,
 	credentialconnect.CredentialsServiceRevealCredentialProcedure:             OperationEffectReveal,
 	hostconnect.HostServiceListHostRequirementsProcedure:                      OperationEffectRead,
-	hostconnect.HostServiceGetHostFactsProcedure:                              OperationEffectRead,
-	hostconnect.HostServiceListTargetsProcedure:                               OperationEffectRead,
 	hostconnect.HostServicePatchHostSafeguardConfigProcedure:                  OperationEffectMutation,
 	hostconnect.HostServiceSetNotificationRecipientProcedure:                  OperationEffectMutation,
 	operatorinputsconnect.OperatorInputsServiceListOperatorInputsProcedure:    OperationEffectRead,
@@ -67,30 +144,9 @@ var operationEffects = map[string]OperationEffect{
 	permissionsconnect.PermissionRegistryServiceListPermissionsProcedure:      OperationEffectRead,
 	permissionsconnect.PermissionRegistryServiceReadPermissionProcedure:       OperationEffectRead,
 	permissionsconnect.PermissionRegistryServiceWritePermissionProcedure:      OperationEffectMutation,
-	profilesconnect.ProfileServiceListProfilesProcedure:                       OperationEffectRead,
-	profilesconnect.ProfileServiceEvaluateProfileProcedure:                    OperationEffectRead,
 	readinessconnect.ReadinessServiceGetReadinessProcedure:                    OperationEffectRead,
-	readinessconnect.ReadinessServiceAcknowledgeDegradedReadinessProcedure:    OperationEffectMutation,
-	resourcesconnect.ResourcesServiceListResourcesProcedure:                   OperationEffectRead,
-	resourcesconnect.ResourcesServiceGetResourceProcedure:                     OperationEffectRead,
-	resourcesconnect.ResourcesServiceGetResourceHealthProcedure:               OperationEffectRead,
-	resourcesconnect.ResourcesServiceListDerivedResourcesProcedure:            OperationEffectRead,
-	selectionconnect.SelectionServiceListScenariosProcedure:                   OperationEffectRead,
-	selectionconnect.SelectionServiceGetCoreSetProcedure:                      OperationEffectRead,
-	selectionconnect.SelectionServiceGetRecommendationProcedure:               OperationEffectRead,
-	selectionconnect.SelectionServiceAcceptRecommendationProcedure:            OperationEffectMutation,
-	selectionconnect.SelectionServiceGetClosureProcedure:                      OperationEffectRead,
-	selectionconnect.SelectionServiceGetUnionProcedure:                        OperationEffectRead,
 	selectionconnect.SelectionServiceCreateHandoffProcedure:                   OperationEffectMutation,
 	selectionconnect.SelectionServiceGetHandoffProcedure:                      OperationEffectRead,
-	sessionconnect.SessionServiceGetSessionProcedure:                          OperationEffectRead,
-	sessionconnect.SessionServiceAdvanceSessionStepProcedure:                  OperationEffectMutation,
-	sessionconnect.SessionServiceGetStepModelProcedure:                        OperationEffectRead,
-	sessionconnect.SessionServiceGetDraftProcedure:                            OperationEffectRead,
-	sessionconnect.SessionServiceSaveDraftProcedure:                           OperationEffectMutation,
-	sessionconnect.SessionServiceDiscardDraftProcedure:                        OperationEffectMutation,
-	sessionconnect.SessionServiceGetProfileSessionProcedure:                   OperationEffectRead,
-	sessionconnect.SessionServiceSaveProfileSessionProcedure:                  OperationEffectMutation,
 	glossaryconnect.GlossaryServiceSearchGlossaryProcedure:                    OperationEffectRead,
 	glossaryconnect.GlossaryServiceSearchConfigurationProcedure:               OperationEffectRead,
 }
@@ -104,7 +160,8 @@ func ClassifyProcedure(procedure string) (OperationEffect, bool) {
 
 // MutationInterceptor is the single onboarding mutation boundary. HTTP
 // authentication is installed once by the API server; this boundary consumes
-// only the verified principal and the shared capability grammar.
+// only the verified principal and the shared capability grammar. It also says in
+// every answer about a computer whether the caller may change it, by the same rule.
 func MutationInterceptor() connect.Interceptor {
 	return connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
 		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
@@ -112,42 +169,139 @@ func MutationInterceptor() connect.Interceptor {
 			if !classified {
 				return nil, connect.NewError(connect.CodeInternal, errors.New("onboarding operation has no authorization classification"))
 			}
-			// A reveal is a sensitive read of a credential value, so it takes
-			// the same verified-human plus write-capability gate as a mutation.
-			if effect != OperationEffectMutation && effect != OperationEffectReveal {
-				return next(ctx, req)
+			if takesAPerson(effect, req.Any()) {
+				if err := RequireMutation(ctx); err != nil {
+					return nil, err
+				}
 			}
-			if err := RequireMutation(ctx); err != nil {
-				return nil, err
+			response, err := next(ctx, req)
+			if err == nil {
+				sayWhoMayChange(ctx, response.Any())
 			}
-			return next(ctx, req)
+			return response, err
 		}
 	})
 }
 
+func takesAPerson(effect OperationEffect, request any) bool {
+	switch effect {
+	case OperationEffectRead:
+		return false
+	case OperationEffectOpen:
+		return elsewhere(request)
+	case OperationEffectConfirm:
+		about, ok := request.(interface{ GetConfirmName() string })
+		return !ok || about.GetConfirmName() != ""
+	default:
+		return true
+	}
+}
+
+func elsewhere(request any) bool {
+	about, ok := request.(interface{ GetTarget() string })
+	return ok && about.GetTarget() != "" && about.GetTarget() != thisComputer
+}
+
+// sayWhoMayChange marks the computer an answer came from. Another computer has
+// said for itself what this one may do there. Whoever may only look here may only
+// look there, and nothing said here widens a limit set there. Its answer is a
+// message without a Go type, so both kinds are read by their fields.
+func sayWhoMayChange(ctx context.Context, answer any) {
+	message, ok := answer.(proto.Message)
+	if !ok {
+		return
+	}
+	about := message.ProtoReflect()
+	field := about.Descriptor().Fields().ByName("computer")
+	if field == nil || field.Message() == nil || field.Message().FullName() != (*libraryv1.Computer)(nil).ProtoReflect().Descriptor().FullName() || !about.Has(field) {
+		return
+	}
+	computer := about.Mutable(field).Message()
+	target, mayChange := field.Message().Fields().ByName("target"), field.Message().Fields().ByName("can_change")
+	if computer.Get(target).String() == thisComputer || computer.Get(mayChange).Bool() {
+		computer.Set(mayChange, protoreflect.ValueOfBool(RequireMutation(ctx) == nil))
+	}
+}
+
+// ErrNeedsPerson is why an agent is refused. Agents may look and plan.
+var ErrNeedsPerson = errors.New("a person has to say yes to this, in " + house.ProductName)
+
+// RequireMutation lets a person through who may change this computer. A caller
+// that says it is an agent is not one, also when it sits at this computer or
+// carries a person's sign-in: whoever approves is never whoever acts.
 func RequireMutation(ctx context.Context) error {
 	principal, ok := identity.PrincipalFromContext(ctx)
-	if !ok {
-		return unauthenticatedOperatorError(ctx)
+	if IsAgent(ctx) {
+		return connect.NewError(connect.CodePermissionDenied, ErrNeedsPerson)
 	}
-	if _, err := authn.RequireHuman(ctx); err != nil {
-		return connect.NewError(connect.CodePermissionDenied, errors.New("human operator authorization required"))
+	if !ok {
+		return nobodyKnown(ctx, ErrOnlyLook, ErrSignInFirst)
+	}
+	if _, err := authn.RequireIndependentHuman(ctx); err != nil {
+		return connect.NewError(connect.CodePermissionDenied, ErrNeedsPerson)
 	}
 	if _, err := authn.RequireCapability(ctx, MutationCapability); err != nil {
-		return connect.NewError(connect.CodePermissionDenied, errors.New("onboarding write capability required"))
+		return connect.NewError(connect.CodePermissionDenied, errors.New("you may look at this computer, and not change it"))
 	}
 	if principal.Subject == "" {
-		return unauthenticatedOperatorError(ctx)
+		return nobodyKnown(ctx, ErrOnlyLook, ErrSignInFirst)
 	}
 	return nil
 }
 
-func unauthenticatedOperatorError(ctx context.Context) *connect.Error {
-	err := connect.NewError(connect.CodeUnauthenticated, errors.New("verified onboarding operator required"))
-	status, ok := identity.StatusFromContext(ctx)
-	if !ok {
-		return err
+// IsAgent reports whether the caller is an agent, or brought an agent's identity
+// that cannot be checked right now.
+func IsAgent(ctx context.Context) bool {
+	if principal, ok := identity.PrincipalFromContext(ctx); ok && principal.Kind == identity.ActorAgent {
+		return true
 	}
+	claim := provenance.FromContext(ctx)
+	return claim.IsAgent() || claim.VerificationStatus == provenance.VerificationUnavailable || claim.VerificationStatus == provenance.VerificationInvalid
+}
+
+// What somebody whom nobody vouches for is told: how to go on. Where the person at
+// the computer counts without a sign-in, there is none to offer.
+var (
+	ErrOnlyLook     = errors.New("you can only look here. To change something, open " + house.ProductName + " on the computer itself or through your own address")
+	ErrSignInFirst  = errors.New("you can only look here. Sign in to change something")
+	ErrOnlyThisOne  = errors.New("other computers are not shown here. Open " + house.ProductName + " on the computer itself or through your own address")
+	ErrSignInForAll = errors.New("other computers are shown after you sign in")
+)
+
+// RequireSomebody lets everybody through who is known and may look, agents too.
+// Other computers show nothing to anybody else.
+func RequireSomebody(ctx context.Context) error {
+	if _, err := authn.RequireCapability(ctx, readCapability); err == nil || RequireMutation(ctx) == nil || provenance.FromContext(ctx).IsVerifiedAgent() {
+		return nil
+	}
+	return nobodyKnown(ctx, ErrOnlyThisOne, ErrSignInForAll)
+}
+
+// SomebodyInterceptor is for a service about the other computers. Bridge is asked
+// there as this computer, so nobody unknown gets that far. The procedures in
+// answersAll see to it themselves.
+func SomebodyInterceptor(answersAll ...string) connect.Interceptor {
+	return connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
+		return func(ctx context.Context, request connect.AnyRequest) (connect.AnyResponse, error) {
+			if !slices.Contains(answersAll, request.Spec().Procedure) {
+				if err := RequireSomebody(ctx); err != nil {
+					return nil, err
+				}
+			}
+			return next(ctx, request)
+		}
+	})
+}
+
+// nobodyKnown refuses somebody who has no rights here, and says where to get them.
+func nobodyKnown(ctx context.Context, here, signIn error) *connect.Error {
+	status, _ := identity.StatusFromContext(ctx)
+	why := here
+	// Whoever is signed in already gets no further by doing it again.
+	if _, signedIn := identity.PrincipalFromContext(ctx); !signedIn && len(status.ProviderSources) > 0 && !slices.Contains(status.ProviderSources, identity.SourcePersonalLocal) {
+		why = signIn
+	}
+	err := connect.NewError(connect.CodeUnauthenticated, why)
 	if recoveryURL := strings.TrimSpace(status.RecoveryURL); recoveryURL != "" {
 		err.Meta().Set("Vrooli-Auth-Recovery-Url", recoveryURL)
 	}

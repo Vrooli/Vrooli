@@ -2,10 +2,16 @@ package main
 
 import (
 	"encoding/json"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/vrooli/cli-core/cliapp"
+	"google.golang.org/protobuf/reflect/protoreflect"
+	"google.golang.org/protobuf/reflect/protoregistry"
 )
 
 func TestEveryDeclaredCLICommandHasAnEndpoint(t *testing.T) {
@@ -37,7 +43,7 @@ func TestEveryDeclaredCLICommandHasAnEndpoint(t *testing.T) {
 }
 
 func TestEveryCliSurfaceRouteHasACommand(t *testing.T) {
-	data, err := os.ReadFile(filepath.Join("..", "api", "testdata", "route-surface.json"))
+	data, err := os.ReadFile(filepath.Join("..", "api", "internal", "server", "testdata", "route-surface.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,46 +57,57 @@ func TestEveryCliSurfaceRouteHasACommand(t *testing.T) {
 	if err := json.Unmarshal(data, &contract); err != nil {
 		t.Fatal(err)
 	}
-	files := []string{"app.go"}
-	_ = filepath.Walk("domains", func(path string, info os.FileInfo, walkErr error) error {
-		if walkErr != nil {
+	source := strings.Builder{}
+	_, _ = source.WriteString(boundMethods(t))
+	// A command that is more than one call names its procedures in its own code.
+	err = filepath.WalkDir("domains", func(path string, _ fs.DirEntry, walkErr error) error {
+		if walkErr != nil || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
 			return walkErr
 		}
-		if info != nil && !info.IsDir() && strings.HasSuffix(path, ".go") {
-			files = append(files, path)
-		}
-		return nil
+		body, readErr := os.ReadFile(path)
+		_, _ = source.Write(body)
+		return readErr
 	})
-	joined := strings.Builder{}
-	for _, file := range files {
-		body, readErr := os.ReadFile(file)
-		if readErr != nil {
-			t.Fatal(readErr)
-		}
-		joined.Write(body)
+	if err != nil {
+		t.Fatal(err)
 	}
-	source := joined.String()
 	for _, route := range contract.Routes {
-		if !contains(route.Surfaces, "cli") {
+		if !slices.Contains(route.Surfaces, "cli") {
 			continue
 		}
 		if route.Path == "/health" {
 			continue
 		} // cli-core owns the status probe.
-		path := strings.TrimPrefix(route.Path, "/api")
-		path = strings.TrimSuffix(path, "{name}")
-		path = strings.TrimSuffix(path, "{run_id}")
-		if !strings.Contains(source, path) {
+		if !strings.Contains(source.String(), route.Path) {
 			t.Errorf("CLI surface route %s %s has no command reference", route.Method, route.Path)
 		}
 	}
 }
 
-func contains(values []string, want string) bool {
-	for _, value := range values {
-		if value == want {
-			return true
+// boundMethods lists the full names of every method the manifest binds to a command.
+func boundMethods(t *testing.T) string {
+	t.Helper()
+	manifest, err := cliapp.ParseManifest(onboardingCLIManifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bound := map[string]bool{}
+	for _, group := range manifest.Groups {
+		for _, command := range group.Commands {
+			bound[command.Binding.Service+"/"+command.Binding.Method] = true
 		}
 	}
-	return false
+	var names strings.Builder
+	protoregistry.GlobalFiles.RangeFiles(func(file protoreflect.FileDescriptor) bool {
+		for i := range file.Services().Len() {
+			service := file.Services().Get(i)
+			for j := range service.Methods().Len() {
+				if method := string(service.Methods().Get(j).Name()); bound[string(service.Name())+"/"+method] {
+					_, _ = names.WriteString("/" + string(service.FullName()) + "/" + method + "\n")
+				}
+			}
+		}
+		return true
+	})
+	return names.String()
 }

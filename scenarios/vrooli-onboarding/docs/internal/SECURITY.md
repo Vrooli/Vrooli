@@ -1,118 +1,99 @@
 # Security
 
-## Credential values
+## Who may say yes
 
-A value crosses exactly one provisioning boundary: a request body or standard
-input, straight to the credential authority. Provisioned values appear in no
-API response, log line, request URL, command argument, operator-state field, or
-browser store. The only display exception is the explicitly confirmed local
-`vrooli-onboarding credentials reveal` command, which refuses JSON and
-redirected output and writes directly to an interactive terminal.
+| Who | May look and plan | May change something, use or see a key |
+|---|---|---|
+| The person at this computer. No sign-in | yes | yes |
+| The owner through their own address, where Cloudflare Access says who they are | yes | yes |
+| The person at the first computer, on a computer that joined it | yes | yes, unless somebody set a limit on purpose |
+| An agent that Vrooli started, or anybody who says that they are one | yes | no, also with a person's session |
+| Everybody else: a phone at home, a website that points at this computer, a guest | yes, at this computer only | no. The answer says where to go on |
 
-The wizard shows configured/unconfigured status and the descriptor's declared
-purpose and obtain link. It never reads a value back, because there is no read
-path to read one with.
+- A yes belongs to one plan. It names the plan and the digest of everything that
+  was read. When something moved, nothing happens.
+- An agent that tries to say yes is told on which page a person can.
+- An answer about a computer says in `can_change` whether this caller may change it,
+  by the same rule. For a joined computer both have to say yes, that one and this one.
+- Giving back a rented computer takes its name, and with a name it takes a person.
+  Without one the same call only follows a computer that is on its way out.
 
-Enforced by `ONB-CRED-NO-DISCLOSURE`, which asserts the absence across every
-egress rather than only the response body, so a later refactor that starts
-logging request bodies fails a test.
+### Who is the person at this computer
 
-## Privilege
+Whoever opens the page or runs a command here is, and is never asked to sign in. The
+page server and a tunnel run here too, so every request seems to come from here. Only
+`authn.FromThisComputer` decides: each address and name that the request carries has
+to be this computer. So has the page that asks (`Origin`), because any website can
+post to an address of this computer. `api/internal/signin` has no rule of its own.
 
-Apply escalates privilege only where a manifest declares it, and only after the
-operator consents to that specific safeguard with its `privilege` and `risk`
-visible. Consent is per-safeguard; there is no blanket elevation.
+A request from elsewhere is not a failed proof, it is none. The owner's identity
+from Cloudflare Access is asked next. Tunnel Manager says which address is theirs,
+and the owner bindings of the installation say what they may do there. A made-up
+proof counts for nothing.
 
-Safeguard configuration is validated against the safeguard manifest's own schema
-at the write boundary, so an invalid value never reaches durable state and never
-reaches a host command.
+A request may come through several page servers, for example through Portal. Each of
+them passes on the first name that is not this computer's
+([Who is asking](../../../../packages/api-base/SECURITY.md#who-is-asking)).
 
-## State the wizard must not touch
+### Another computer
 
-`trust_posture` selects token, break-glass, node-execution, and JWKS-cache
-defaults for the whole install. `core` grants control-plane fallback protection
-to a named scenario set. Both live in the document onboarding writes, and neither
-is an onboarding decision.
+Bridge signs for this computer there, so nobody gets that far whom this computer
+does not know (`authz.RequireSomebody`). The person here, the owner and an agent that
+Vrooli started may look; a change still takes a person. That computer then decides
+by its own limit. A joined computer has no way back to the first one.
 
-The write path is therefore incapable of touching them: it merges named fields
-into the loaded document rather than serializing a struct over it. Losing either
-is silent, security-relevant, and unrecoverable under the schema's
-`additionalProperties: false`, so this is a structural guarantee rather than a
-review convention.
+Bridge takes only a caller with a proof, also from this computer. For the person here
+that is a short-lived pass, which Onboarding signs with the owner's key from their
+folder (`vrooli/operator-session`), and Bridge checks it against the owner it knows.
+So whoever can read that folder can get one: every program of the same user.
 
-## Headless hosts
+The rule is in `api/internal/authz`. Every call is listed there by name, so a new
+one is refused until somebody decided what it is.
 
-Every native credential store needs a logged-in graphical session. A VPS, a CI
-runner, and a headless bundle host have none, and they are the **default**
-condition for remote onboarding rather than an edge case.
+### An agent
 
-There, the encrypted file store is the authority and must be initialized before
-provisioning. A reachable TPM holds the wrap open across reboots; without one,
-the store needs one unlock per login session. An unreachable native store never
-silently falls back to the encrypted one.
+This is what happens, not a protection. An agent that shows the identity Vrooli gave
+it only looks and plans, here and on joined computers. An agent without one looks like
+the person at this computer, because it runs as the same user. It can do whatever that
+person can, on every joined computer too, unless somebody set a limit there. This app
+cannot tell the two apart: [known limit](PROBLEMS.md).
 
-## Transport and headers
+## Keys
 
-The API sets `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`,
-`X-Frame-Options: DENY`, and disables the legacy XSS auditor, at one middleware
-boundary so every handler — including errors and health probes — is covered.
+- A key goes one way: from the person to the key store of the computer, in a
+  request or through standard input. Never as an argument of a command.
+- It comes back in no answer, log, address, settings file or browser store. One
+  exception, for a person who asked: showing one key once, on its own page.
+- Trying a key uses it, so it takes the same yes as giving one.
+- A store that cannot be opened is said. Keys never go to a second store instead.
+- A computer without a screen uses the encrypted store. It has to be set up before
+  the first key: [Troubleshooting](../guides/troubleshooting.md).
 
-The bundled desktop runtime speaks over a loopback channel whose mutation
-requests are authenticated by the shared personal-local provider. The runtime
-creates an owner-only local session token, passes its path to the API, and the
-trusted desktop renderer obtains the token through the origin-checked preload
-bridge. The provider grants only the declared onboarding capabilities; neither
-loopback location nor the API process's OS user is identity proof.
+The recovery sheet is every saved key in one file. Only a person who may change
+the computer gets it, never an agent. Its words are made in that person's window,
+must have 120 bits, travel to the computer that locks the file and nowhere else,
+and are in no answer, log, address or storage. The answer says `no-store`.
 
-## Node-local trust
+Keys that come along with a house travel the same way. `PackKeys` takes what the
+sheet takes: a person who may change the computer. Its words are made for that
+once on the computer that asks, and the file exists only as long as it is used.
 
-The target interceptor treats an empty or `local` target as the node-local
-path. A named target is sent through Bridge, where the owner is established
-before the signed frame is created. The agent is the only originator of a
-node-local call; browser credentials never cross to a node. Mutation methods
-still apply the onboarding operator authorization rule at their Connect
-boundary.
+## The computer
 
-## Decision D9 — verified local operator authority
+- Only what a plan named is done, and only through the control plane.
+- What needs the password of the computer is asked for there, for that one thing.
+- A setting of a protection is checked against the rules of that protection before
+  it is stored.
 
-The onboarding API never authorizes a mutation from the transport peer address
-alone. In personal-local mode, the shared `api-core/authn` provider verifies a
-runtime-owned session token on a loopback request and installs a
-provider-neutral human principal with the onboarding capability set. The
-desktop browser path is explicit and documented: its preload bridge returns the
-token only to a trusted local renderer, and the onboarding Connect transport
-adds it automatically. PTY callers use the same token through the supported
-`VROOLI_AUTH_LOCAL_TOKEN` environment binding. Remote modes use the configured
-verified identity providers. Anonymous, agent, expired, revoked, or
-underprivileged callers fail before the domain service runs. A remote target
-also requires explicit authorization metadata so the originating principal can
-survive Bridge forwarding.
+## The settings file
 
-## Threat notes
+It holds more than this app knows, such as how far this computer trusts others. A
+change names its fields and is merged into the stored file, so nothing else is
+lost. An app that Vrooli needs is locked by its own file, and no setting can
+unlock it.
 
-| Concern | Mitigation |
-|---|---|
-| Value in argv leaks through the process table and shell history | The CLI rejects a value-bearing flag; stdin only |
-| A hand-edited state file disables a system-required scenario | The manifest wins for `system_required`; the operator field is ignored |
-| A stale binary truncates a newer state document | Merge-patch writes preserve unmodelled fields |
-| An invalid write bricks configuration | Schema validation precedes the write; a rejection leaves the document untouched |
-| Concurrent writes lose a decision | The operator-state authority merges under a process lock and a native cross-process sidecar lock; disjoint patches both survive |
-| A tier without a catalog looks like a broken host | Typed degraded state naming the missing catalog, not a 500 |
+## Answers
 
-## Current scanner receipt
-
-On 2026-09-09, `security-health validate scenario vrooli-onboarding --json`
-completed with `VALIDATION_STATUS_PASSED`. Gitleaks reported zero findings;
-the earlier password-field matches in `StepReadiness.tsx` were scanner matches
-on the `PasswordInput` component name, not credential values, and were removed
-by aliasing the same RCL component as `SecureValueInput`. No scanner suppression
-was added.
-
-The latest receipt remains at security-health L1 Foundation with 336 advisory
-findings (113 warnings and 223 informational findings): 70 gosec, 10
-govulncheck, 52 pnpm-audit, and 204 OSV findings. The dependency governance
-reindex completed after the onboarding UI lockfile remediation and reports zero
-HIGH or CRITICAL dependency gaps; 19 lower-severity advisory gaps remain. These
-scanner findings are retained as owner-triage debt and must not be described as
-clean-launch clearance. Live remote peer-identity, host-key rotation, and
-platform-specific authority exercises remain separate acceptance gates.
+Every answer, also a refusal, has the headers against framing, guessing of types
+and plain connections. An address that is given to a device is one that works on
+that device: a phone never gets `localhost`.

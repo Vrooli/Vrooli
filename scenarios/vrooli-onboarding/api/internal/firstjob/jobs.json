@@ -1,0 +1,36 @@
+{
+  "$comment": "Ready-made first jobs. {braces} name a rule. In a prompt, {command}, {result} and {output} are what the project's own tests said. An app without a job here simply opens.",
+  "clock_app": "vrooli-onboarding",
+  "clock_command": ["job", "start"],
+  "jobs": [
+    {
+      "id": "fix-tests",
+      "app": "web-console",
+      "agent_app": "agent-manager",
+      "copy_app": "workspace-sandbox",
+      "paragraph": ["Run the tests in {project} and {what}. {who} does the work. {ask}."],
+      "title": "Run the tests in {project} and {what}",
+      "rules": [
+        {"id": "project", "question": "Which project?"},
+        {
+          "id": "what",
+          "question": "What should it do?",
+          "choices": [
+            {"value": "fix", "label": "fix what fails", "detail": "It works on a copy."},
+            {"value": "tell", "label": "tell me what fails", "detail": "Nothing is changed. It needs no coding agent and costs nothing."}
+          ]
+        },
+        {"id": "who", "question": "Who does the work?"},
+        {
+          "id": "ask",
+          "question": "When should it ask you?",
+          "choices": [
+            {"value": "show", "label": "Show me before saving", "detail": "You say yes to the changes."},
+            {"value": "save", "label": "Save it, I will look later", "detail": "Only when every test passes. You can undo it."}
+          ]
+        }
+      ],
+      "prompt": "The tests of the project in your working folder fail. Find out why and fix the project, so that all of its tests pass.\n\nThe tests are run with: {command}\nThe last run said: {result}\n\nThe end of what it printed:\n{output}\n\nRules:\n- Fix the cause in the code that is tested. Change a test only when the test itself is wrong, and then say why.\n- Do not remove, skip or weaken a test.\n- Make the smallest change that fixes the cause. Do not tidy up anything else and add no new files unless the fix needs one.\n- Do not commit, push, install new packages or change anything outside this folder.\n- Run the tests again at the end.\n- Finish with one short sentence for each thing you fixed, for somebody who did not write this code."
+    }
+  ]
+}

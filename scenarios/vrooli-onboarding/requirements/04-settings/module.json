@@ -1,0 +1,224 @@
+{
+  "_metadata": {
+    "description": "Every wish is written through one service that keeps what it does not own.",
+    "module": "onboarding.settings",
+    "schema_version": "1.0.0"
+  },
+  "requirements": [
+    {
+      "id": "ONB-STATE-AUTHORITY",
+      "title": "The system shall commit every operator decision through one typed operator-state service that preserves fields it does not own.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-004",
+      "category": "settings",
+      "description": "Compositional claim for the state domain. Today two authorities exist for resource enablement and a partial writer performs a total write, so the claim is false in both directions.",
+      "children": [
+        "ONB-STATE-MERGE-PATCH",
+        "ONB-STATE-PRESERVES-UNKNOWN",
+        "ONB-STATE-SCHEMA-VALIDATED",
+        "ONB-STATE-SINGLE-WRITER",
+        "ONB-STATE-RESOURCE-AUTHORITY",
+        "ONB-CORE-SUPERVISION-AUTHORITY"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/server/operator_state_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Evidence target: `internal/operatorstate/service_test.go`; this requirement remains planned until that evidence is added. the shared control-plane service that every writer must route through."
+        }
+      ],
+      "depends_on": []
+    },
+    {
+      "id": "ONB-STATE-MERGE-PATCH",
+      "title": "When a surface commits a choice, the operator-state service shall merge only the named fields and shall leave every other field unchanged.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-004",
+      "category": "settings",
+      "description": "The write API takes a field-scoped patch, not a document. This removes the whole class of defect where a partial writer silently truncates the document, rather than fixing one instance of it by adding a struct field.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/server/operator_state_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Evidence target: `internal/operatorstate/service_test.go`; this requirement remains planned until that evidence is added. a patch that sets one scenario flag changes exactly one field in the written document."
+        }
+      ],
+      "depends_on": []
+    },
+    {
+      "id": "ONB-STATE-PRESERVES-UNKNOWN",
+      "title": "If the stored document carries a field the writing binary does not model, then the write shall preserve that field unchanged.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-004",
+      "category": "settings",
+      "description": "The regression this pins is live today: a setup save drops trust_posture and core, which silently disables control-plane core protection and downgrades a shared or hosted install to the personal trust posture. The test uses a document containing every schema field plus one the binary has never seen.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/server/operator_state_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Evidence target: `internal/operatorstate/preserve_test.go`; this requirement remains planned until that evidence is added. round-trips a full document through every writer and asserts byte-for-byte preservation of unowned fields."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/installation/store_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Evidence: the HTTP boundary preserves trust_posture and core across a wizard-shaped commit."
+        }
+      ],
+      "depends_on": []
+    },
+    {
+      "id": "ONB-STATE-SCHEMA-VALIDATED",
+      "title": "Before it writes, the operator-state service shall validate the merged document against operator-state.schema.json and shall reject an invalid write.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-004",
+      "category": "settings",
+      "description": "The schema sets additionalProperties false, so an invalid write is unrecoverable without hand repair. Validation moves before the write, and the rejection names the failing path.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/server/operator_state_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Evidence target: `internal/operatorstate/service_test.go`; this requirement remains planned until that evidence is added. an out-of-enum trust_posture is rejected and the stored document is untouched."
+        }
+      ],
+      "depends_on": []
+    },
+    {
+      "id": "ONB-STATE-SINGLE-WRITER",
+      "title": "If any component other than the operator-state service writes the operator-state file, then the repository test suite shall fail.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-004",
+      "category": "settings",
+      "description": "Enforced structurally with a syntax-aware scan for writes to the operator-state path outside the owning package, so a new writer cannot be introduced quietly.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/server/operator_state_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Evidence target: `internal/operatorstate/single_writer_test.go`; this requirement remains planned until that evidence is added. ast-grep style scan asserting one write site."
+        }
+      ],
+      "depends_on": []
+    },
+    {
+      "id": "ONB-STATE-ATOMIC",
+      "title": "The operator-state service shall write the document atomically with secret file permissions.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-004",
+      "category": "settings",
+      "description": "A partial write leaves an install unbootable. The current implementation already uses the shared atomic writer and the secret permission mode; the target keeps this behaviour when the writer moves into the control plane.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/server/operator_state_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Asserts the written file mode and that a failed encode leaves the prior document intact."
+        }
+      ],
+      "depends_on": []
+    },
+    {
+      "id": "ONB-STATE-RESOURCE-AUTHORITY",
+      "title": "The resource-enable command shall write resource enablement to operator state, and no other file shall carry that decision.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-004",
+      "category": "settings",
+      "description": "The configuration contract names operator state the source of truth for resource enablement, but the control-plane command writes the repository service manifest instead, and the system writes neither. Retiring the second authority is what makes the system's resources step meaningful.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/server/operator_state_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Evidence target: `internal/resources/resources_test.go`; this requirement remains planned until that evidence is added. SetEnabled writes operator state and leaves the repository manifest unchanged."
+        }
+      ],
+      "depends_on": []
+    },
+    {
+      "id": "ONB-STATE-COMPLETION-MARKER",
+      "title": "When apply finishes, the service shall record a durable completion marker naming the applied selection and the completion time.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-004",
+      "category": "settings",
+      "description": "Without a marker, 'this install has been configured' is unobservable: the system cannot resume correctly, autoheal cannot tell a fresh host from a configured one, and a desktop first-run cannot decide whether to open setup.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/server/operator_state_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Evidence target: `internal/operatorstate/service_test.go`; this requirement remains planned until that evidence is added. the marker records the applied selection digest and survives a later unrelated patch."
+        }
+      ],
+      "depends_on": []
+    },
+    {
+      "id": "ONB-STATE-CONCURRENT-SAFE",
+      "title": "If two surfaces commit different fields at the same time, then both changes shall survive.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-004",
+      "category": "settings",
+      "description": "A UI toggle and a CLI apply can overlap on the same host. Field-scoped merges under a write lock make the outcome order-independent for disjoint fields.",
+      "depends_on": [
+        "ONB-STATE-MERGE-PATCH"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/server/operator_state_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Evidence target: `internal/operatorstate/concurrency_test.go`; this requirement remains planned until that evidence is added. parallel disjoint patches both land; overlapping patches serialize."
+        }
+      ]
+    },
+    {
+      "id": "ONB-HOST-CONFIG-VALIDATED",
+      "title": "If a safeguard configuration value fails its manifest schema, then the API shall reject the write and shall name the failing field.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-004",
+      "category": "settings",
+      "description": "Safeguard manifests own their configuration schemas. Validation happens at the write boundary so an invalid value never reaches durable state.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/server/operator_state_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Asserts a bad safeguard config yields a bad-request response and no write."
+        }
+      ],
+      "depends_on": []
+    },
+    {
+      "id": "ONB-STATE-OLDER-WAITS",
+      "title": "While the settings are from before modes, the system shall refuse every change with the reason, and shall still show everything.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-004",
+      "description": "Only the installed control plane moves older settings.",
+      "depends_on": [],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/engine/library_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Older settings block a plan with one sentence."
+        }
+      ],
+      "category": "settings"
+    }
+  ]
+}

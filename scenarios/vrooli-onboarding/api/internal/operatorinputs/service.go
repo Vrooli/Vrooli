@@ -33,6 +33,16 @@ type CapabilityApplyError struct{ Err error }
 func (e *CapabilityApplyError) Error() string { return e.Err.Error() }
 func (e *CapabilityApplyError) Unwrap() error { return e.Err }
 
+// NotTaken says that the answers for a capability were tried and are not right. No
+// answer of the call counts, and every question stays open.
+type NotTaken struct {
+	// Requests are the questions whose answers were not right.
+	Requests []string
+	Say      string
+}
+
+func (e *NotTaken) Error() string { return e.Say }
+
 type Service struct {
 	Applier         CapabilityApplier
 	CurrentRevision func(context.Context) (string, error)
@@ -86,6 +96,9 @@ func (s Service) Resolve(ctx context.Context, target, expectedRevision string, a
 				}
 				return &CapabilityApplyError{Err: fmt.Errorf("apply capability %q: %w", request.CapabilityID, applyErr)}
 			}
+			if result.State == operatorcapability.StateNeedsInput {
+				return &NotTaken{Requests: requestsOf(queue, values, request.CapabilityID), Say: strings.TrimSpace(result.Remediation)}
+			}
 			if result.State != operatorcapability.StateReady {
 				remediation := strings.TrimSpace(result.Remediation)
 				if remediation == "" {
@@ -99,12 +112,19 @@ func (s Service) Resolve(ctx context.Context, target, expectedRevision string, a
 		}
 		return nil
 	}); err != nil {
-		if errors.Is(err, ErrFailedPrecondition) || errors.Is(err, ErrInvalidAnswer) {
-			return err
-		}
 		return err
 	}
 	return nil
+}
+
+func requestsOf(queue operatorcapability.Pending, values map[string]string, capability string) []string {
+	var ids []string
+	for _, request := range queue.Requests {
+		if _, answered := values[request.ID]; answered && strings.TrimSpace(request.CapabilityID) == capability {
+			ids = append(ids, request.ID)
+		}
+	}
+	return ids
 }
 
 func BuildCapabilityRequests(queue operatorcapability.Pending, values map[string]string, target string) ([]operatorcapability.ActionRequest, error) {
@@ -114,17 +134,14 @@ func BuildCapabilityRequests(queue operatorcapability.Pending, values map[string
 	}
 	groups := map[string]*operatorcapability.ActionRequest{}
 	for _, request := range queue.Requests {
-		if request.Decision == operatorcapability.DecisionDeclined {
+		value, ok := values[request.ID]
+		if !ok {
 			continue
 		}
 		capabilityID := strings.TrimSpace(request.CapabilityID)
 		inputID := strings.TrimSpace(request.InputID)
 		if capabilityID == "" || inputID == "" {
 			return nil, fmt.Errorf("operator input %q is missing generic capability metadata", request.ID)
-		}
-		value, ok := values[request.ID]
-		if !ok {
-			continue
 		}
 		group := groups[capabilityID]
 		if group == nil {

@@ -1,0 +1,39 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-journey",
+  "schemaVersion": "1.0.0",
+  "journey": {
+    "id": "move-an-app-over",
+    "title": "Move an app",
+    "purpose": "An app goes to another computer with everything it knows.",
+    "prd_refs": [
+      "OT-P1-006"
+    ]
+  },
+  "steps": [
+    {
+      "page": "app",
+      "intent": "Find the way to move it under More.",
+      "via": "the name of the app"
+    },
+    {
+      "page": "move-an-app",
+      "intent": "Read what goes along and say yes.",
+      "via": "move to another computer"
+    },
+    {
+      "page": "move-an-app",
+      "state": "success",
+      "intent": "See where it lives now.",
+      "via": "move it"
+    }
+  ],
+  "claims": [
+    {
+      "id": "one-yes",
+      "type": "custom",
+      "statement": "There is one yes, and a failure leaves the app where it was.",
+      "tier": "manual"
+    }
+  ]
+}

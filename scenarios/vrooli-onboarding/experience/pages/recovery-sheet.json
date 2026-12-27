@@ -1,0 +1,101 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "recovery-sheet",
+    "title": "The recovery sheet",
+    "routes": [
+      "/rules/recovery/sheet"
+    ],
+    "purpose": "A person makes the words and the locked file that open this computer's keys, and prints or saves them.",
+    "prd_refs": [
+      "OT-P0-011"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "Words and file are both needed, and are kept away from this computer."
+    },
+    {
+      "statement": "They are shown once."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "description": "What it is, and one button."
+    },
+    {
+      "id": "made",
+      "description": "The words, the file's name, and buttons to save and print."
+    },
+    {
+      "id": "refused",
+      "description": "No sheet was made, and why."
+    }
+  ],
+  "elements": [
+    {
+      "id": "title",
+      "role": "heading",
+      "description": "The one sentence that says where you are or what is going on."
+    },
+    {
+      "id": "places",
+      "role": "navigation",
+      "description": "Home, Apps, Keys, Rules, Computers."
+    },
+    {
+      "id": "computer",
+      "role": "link",
+      "description": "The name of the computer this is about."
+    }
+  ],
+  "claims": [
+    {
+      "id": "says-where-you-are",
+      "type": "element-present",
+      "statement": "One title says in a whole sentence or a name what this screen is about.",
+      "tier": "machine",
+      "elements": [
+        "title"
+      ],
+      "states": [
+        "default"
+      ]
+    },
+    {
+      "id": "the-places-stay",
+      "type": "element-present",
+      "statement": "The five places and the name of the computer are in view on every screen.",
+      "tier": "machine",
+      "elements": [
+        "places",
+        "computer"
+      ],
+      "states": [
+        "default"
+      ]
+    },
+    {
+      "id": "shown-once",
+      "type": "custom",
+      "statement": "Leaving the page loses the words. Nothing keeps them.",
+      "tier": "manual"
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "title": {
+        "selector": "main h1"
+      },
+      "places": {
+        "testid": "shell-nav"
+      },
+      "computer": {
+        "testid": "shell-computer"
+      }
+    }
+  }
+}

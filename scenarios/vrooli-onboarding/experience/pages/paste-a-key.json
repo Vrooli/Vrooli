@@ -1,0 +1,143 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "paste-a-key",
+    "title": "Paste a key",
+    "routes": [
+      "/keys/new"
+    ],
+    "purpose": "Paste first. The page works out whose key it is before anything is sent.",
+    "prd_refs": [
+      "OT-P0-013"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "Nothing is sent before the yes."
+    },
+    {
+      "statement": "An unknown key asks what it is for."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "description": "An empty field.",
+      "setup": {
+        "route": "/keys/new"
+      }
+    },
+    {
+      "id": "known",
+      "description": "Whose key it is, and one button with that name."
+    },
+    {
+      "id": "unknown",
+      "description": "A list to pick from."
+    },
+    {
+      "id": "refused",
+      "description": "The key was tried and not taken. The field is empty again."
+    },
+    {
+      "id": "loading",
+      "description": "The answer is on its way. The title says what is being fetched."
+    },
+    {
+      "id": "request-error",
+      "description": "The computer did not answer. The reason is said, with one button to ask again."
+    }
+  ],
+  "elements": [
+    {
+      "id": "title",
+      "role": "heading",
+      "description": "The one sentence that says where you are or what is going on."
+    },
+    {
+      "id": "places",
+      "role": "navigation",
+      "description": "Home, Apps, Keys, Rules, Computers."
+    },
+    {
+      "id": "computer",
+      "role": "link",
+      "description": "The name of the computer this is about."
+    },
+    {
+      "id": "field",
+      "role": "textbox",
+      "description": "Takes the key, covered.",
+      "name": "Paste it here"
+    }
+  ],
+  "claims": [
+    {
+      "id": "says-where-you-are",
+      "type": "element-present",
+      "statement": "One title says in a whole sentence or a name what this screen is about.",
+      "tier": "machine",
+      "elements": [
+        "title"
+      ],
+      "states": [
+        "default"
+      ]
+    },
+    {
+      "id": "the-places-stay",
+      "type": "element-present",
+      "statement": "The five places and the name of the computer are in view on every screen.",
+      "tier": "machine",
+      "elements": [
+        "places",
+        "computer"
+      ],
+      "states": [
+        "default"
+      ]
+    },
+    {
+      "id": "field-is-there",
+      "type": "element-present",
+      "statement": "One field takes the key.",
+      "tier": "machine",
+      "elements": [
+        "field"
+      ],
+      "states": [
+        "default"
+      ]
+    },
+    {
+      "id": "nothing-before-yes",
+      "type": "custom",
+      "statement": "The computer hears of the key only after the button is pressed.",
+      "tier": "manual"
+    },
+    {
+      "id": "nothing-stays",
+      "type": "custom",
+      "statement": "After saving, the key is not in the page, the address, the history or the store of the browser.",
+      "tier": "manual"
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "title": {
+        "selector": "main h1"
+      },
+      "places": {
+        "testid": "shell-nav"
+      },
+      "computer": {
+        "testid": "shell-computer"
+      },
+      "field": {
+        "testid": "keys-paste-input"
+      }
+    }
+  }
+}

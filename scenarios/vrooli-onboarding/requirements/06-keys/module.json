@@ -1,0 +1,297 @@
+{
+  "_metadata": {
+    "description": "A key goes from a person to the key store and is never in an answer, a log, an address or a file.",
+    "module": "onboarding.keys",
+    "schema_version": "1.0.0"
+  },
+  "requirements": [
+    {
+      "id": "ONB-CRED-BOUNDARY",
+      "title": "The system shall let an operator provision every declared credential without the value crossing any boundary other than the credential authority.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-013",
+      "category": "keys",
+      "description": "Compositional claim for the credential domain. The relay boundary is correct today; the guidance half and the negative disclosure assertions are outstanding.",
+      "children": [
+        "ONB-CRED-RELAY",
+        "ONB-CRED-NO-DISCLOSURE",
+        "ONB-CRED-DESCRIPTOR-COMPLETE"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/server/credentials_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Relay half proven; disclosure and guidance halves covered by companion evidence."
+        }
+      ],
+      "depends_on": []
+    },
+    {
+      "id": "ONB-CRED-RELAY",
+      "title": "When a credential value is submitted, the API shall relay it to the credential authority and shall return only the logical identity and field.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-013",
+      "category": "keys",
+      "description": "The value is accepted only in a request body, forwarded to the authority client, and never placed in a command argument, a response, or operator state.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/server/credentials_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Asserts the response body carries no value and a rejected authority yields a service-unavailable state."
+        }
+      ],
+      "depends_on": []
+    },
+    {
+      "id": "ONB-CRED-NO-DISCLOSURE",
+      "title": "If a credential value is submitted, then no response body, log line, request URL, operator-state field, or browser store shall contain that value.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-013",
+      "category": "keys",
+      "description": "The implementation is correct by construction, but only the response-body half is asserted. The target adds explicit negative assertions across every egress the value could reach, so a later refactor that starts logging the request body fails a test. This boundary governs provision, list, and diagnose responses and every log, URL, and operator-state egress; the single value-returning action is RevealCredential, which is separately gated, explicitly confirmed, audited without the value, and covered by ONB-CRED-UI-REVEAL.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/server/credentials_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Response body asserted clean."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/server/credentials_disclosure_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Evidence: captures logs, the request line, and the written operator-state document, and asserts none contains the submitted value."
+        }
+      ],
+      "depends_on": []
+    },
+    {
+      "id": "ONB-CRED-DIAGNOSIS",
+      "title": "If the credential backend is unreachable, then the readiness report shall name the backend condition and the next action.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-013",
+      "category": "keys",
+      "description": "An unset value, an unreachable secure store, and a host with no backend each have a different fix. The report distinguishes them rather than collapsing them into one failure.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/checkup/checkup_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Asserts an unreachable authority yields an unsupported status with diagnosis text rather than an unconfigured status."
+        }
+      ],
+      "depends_on": []
+    },
+    {
+      "id": "ONB-CRED-RECOVERY-COVERAGE",
+      "title": "The readiness report shall name every configured credential that the verified recovery bundle does not cover.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-013",
+      "category": "keys",
+      "description": "A credential nothing declares is a credential no backup captures. The report treats an uncovered configured credential as a durable risk, not as a passing state.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/checkup/checkup_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Asserts the recovery block reports uncovered entries and an absent receipt."
+        }
+      ],
+      "depends_on": []
+    },
+    {
+      "id": "ONB-CRED-HEADLESS-STORE",
+      "title": "While the host has no graphical session, the system shall direct the operator to initialize the encrypted file store before provisioning.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-013",
+      "category": "keys",
+      "description": "Every native store needs a logged-in desktop session, so a VPS, a CI runner, or a headless bundle host has none. This is the default condition for remote onboarding, not an edge case, and the system must lead with the fix rather than report a failure.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/keystore/status_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Evidence: a no-session backend yields the store-init remediation rather than a generic unsupported state."
+        }
+      ],
+      "depends_on": []
+    },
+    {
+      "id": "ONB-CRED-PROJECT-SCOPE",
+      "title": "The credential population shall include every scope the control-plane inventory includes for the same selection, including the project scope declared by the repository-root manifest.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-013",
+      "category": "keys",
+      "description": "A host-owned credential such as vrooli/remote-desktop has no scenario directory, so the repository-root manifest is its only possible owner. While the system walked only scenario and resource manifests, that credential could never appear at any selection, and the only way to provide it was a command outside the flow. The owner label is project, matching what the control-plane credential doctor already prints, so one address reads the same way on both surfaces.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/server/project_scope_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Asserts the project descriptors reach GET /api/v2/credentials and GET /api/v2/readiness with owner project and their declared label, description, and required flag, and that bundle mode inherits none of them."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/keystore/client_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Asserts the scope-aware descriptor source the API is built with returns the project descriptors with owner project. The cross-enumerator conformance test lives with the resolver at packages/credentialclient-go/inventory_test.go, outside this scenario's validation root."
+        }
+      ],
+      "depends_on": []
+    },
+    {
+      "id": "ONB-CRED-RECOVERY-VISIBLE",
+      "title": "The readiness report shall carry the same recovery facts the control-plane credential doctor reports, including the addresses that are required and absent.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-013",
+      "category": "keys",
+      "description": "The credential client was built without a state directory, so the doctor skipped its whole recovery block and the readiness gate on required-absent addresses could never fire. Recovery gaps are exactly the class of problem an operator must see before the flow claims completion.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/keystore/client_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Proves the client is built with a root, a state directory, and a scope-aware descriptor source, and that the recovery block is populated only when the state directory is present."
+        }
+      ],
+      "depends_on": []
+    },
+    {
+      "id": "ONB-CRED-UI-REVEAL",
+      "title": "The credentials surface shall reveal one configured value only to a verified human operator with the onboarding write capability, only after explicit confirmation, without persisting or logging the value",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-013",
+      "category": "keys",
+      "description": "The in-UI reveal is the single authorized exception to the write-only surface. The procedure is classified OperationEffectReveal, which the mutation interceptor admits only under the verified-human plus onboarding-write requirement; the handler refuses a request without confirm_reveal, maps an unconfigured value to not-found and an unavailable authority to unavailable, and writes a value-free audit event. The UI holds the value in component state only and hides it after 30 seconds.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/handlers/credentials/connect_handler_reveal_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Asserts explicit confirmation, value returned only on confirm, typed not-found/unavailable mapping, and that the audit event never contains the value."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/authz/mutation_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Asserts RevealCredential is classified as the sensitive-reveal effect, not a plain read or mutation."
+        }
+      ],
+      "depends_on": []
+    },
+    {
+      "id": "ONB-CLI-CREDENTIALS-STDIN",
+      "title": "If the CLI provisions a credential, then it shall read the value from standard input and shall not accept it as a command argument.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-013",
+      "category": "keys",
+      "description": "A value in argv is visible in the process table and in shell history. Standard input is the only accepted channel, and the command rejects a value-bearing flag rather than warning about it.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "cli/domains/credentials/register_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Credential tests reject value-bearing flags and exercise standard-input provisioning."
+        }
+      ],
+      "depends_on": []
+    },
+    {
+      "id": "ONB-KEY-LIST",
+      "title": "The system shall list only the keys that a person brings, once each, with every set-up app that wants it, and shall only count the keys Vrooli makes for itself.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-013",
+      "description": "What keeps an app from working is first. A store that is slow is not called locked.",
+      "depends_on": [],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/keys/keys_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Order, own keys, a locked store and a slow one."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/library/library_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "An app wants a key by itself, as a user of it, and through a part."
+        },
+        {
+          "type": "test",
+          "ref": "cli/domains/keys/register_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "The same list in the terminal."
+        }
+      ],
+      "category": "keys"
+    },
+    {
+      "id": "ONB-KEY-CHECK",
+      "title": "When a person asks for it, the system shall try a stored key once at its own provider with a question that costs nothing, and shall say \"refused\" only when the provider refused it.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-013",
+      "description": "Which question is data. A redirect is not followed. A verdict counts for that version of the key only.",
+      "depends_on": [],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/keys/keys_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Good, refused, no clear answer, redirect, replaced key, and a key without a version."
+        },
+        {
+          "type": "test",
+          "ref": "api/handlers/keys/module_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Without a verified person no key is used."
+        }
+      ],
+      "category": "keys"
+    },
+    {
+      "id": "ONB-CRED-SHEET",
+      "title": "When a person asks for a recovery sheet, the system shall lock every saved key into a file that only words made in that person's window open, give the file once, and keep neither.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-013",
+      "category": "keys",
+      "description": "Needs the control plane to take `export --record sheet`. Not tried yet with a real key store through the screens.",
+      "depends_on": [],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/server/sheet_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "No file without it opening again, weak words refused, no-store, nothing on a command line or in the log, agents and strangers refused."
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/flows/bring.test.tsx",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "The words are in the window only: not in the address, the history or the browser's storage."
+        }
+      ]
+    }
+  ]
+}

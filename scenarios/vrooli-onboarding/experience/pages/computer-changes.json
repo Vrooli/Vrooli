@@ -1,0 +1,117 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "computer-changes",
+    "title": "Changes to this computer",
+    "routes": [
+      "/rules/computer",
+      "/rules/computer/:id"
+    ],
+    "purpose": "What Vrooli changed on the computer itself, what is not right, and what it could change.",
+    "prd_refs": [
+      "OT-P0-011"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "What is not right comes first."
+    },
+    {
+      "statement": "Vrooli cannot take these back by itself, and says so."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "description": "What needs a look, what was made, what was not.",
+      "setup": {
+        "route": "/rules/computer"
+      }
+    },
+    {
+      "id": "one",
+      "description": "One change, why, how large, and its settings."
+    },
+    {
+      "id": "confirm",
+      "description": "A big change asks once more."
+    },
+    {
+      "id": "unknown",
+      "description": "No change by that name."
+    },
+    {
+      "id": "loading",
+      "description": "The answer is on its way. The title says what is being fetched."
+    },
+    {
+      "id": "request-error",
+      "description": "The computer did not answer. The reason is said, with one button to ask again."
+    }
+  ],
+  "elements": [
+    {
+      "id": "title",
+      "role": "heading",
+      "description": "The one sentence that says where you are or what is going on."
+    },
+    {
+      "id": "places",
+      "role": "navigation",
+      "description": "Home, Apps, Keys, Rules, Computers."
+    },
+    {
+      "id": "computer",
+      "role": "link",
+      "description": "The name of the computer this is about."
+    }
+  ],
+  "claims": [
+    {
+      "id": "says-where-you-are",
+      "type": "element-present",
+      "statement": "One title says in a whole sentence or a name what this screen is about.",
+      "tier": "machine",
+      "elements": [
+        "title"
+      ],
+      "states": [
+        "default"
+      ]
+    },
+    {
+      "id": "the-places-stay",
+      "type": "element-present",
+      "statement": "The five places and the name of the computer are in view on every screen.",
+      "tier": "machine",
+      "elements": [
+        "places",
+        "computer"
+      ],
+      "states": [
+        "default"
+      ]
+    },
+    {
+      "id": "limits-kept",
+      "type": "custom",
+      "statement": "A value outside the limits of a setting cannot be saved.",
+      "tier": "manual"
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "title": {
+        "selector": "main h1"
+      },
+      "places": {
+        "testid": "shell-nav"
+      },
+      "computer": {
+        "testid": "shell-computer"
+      }
+    }
+  }
+}

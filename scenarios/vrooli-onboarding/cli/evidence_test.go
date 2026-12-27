@@ -15,7 +15,7 @@ import (
 // handlers but never executes them; cli-core stamps the observed primitive at
 // construction time.
 func TestPrimitiveEvidenceArtifactCurrent(t *testing.T) {
-	commandGroups, subcommandGroups, err := domains.ManifestCommandGroups(nil, manifestBytes)
+	commandGroups, subcommandGroups, err := domains.LoadManifestGroups(nil, manifestBytes)
 	if err != nil {
 		t.Fatalf("assemble command tree: %v", err)
 	}

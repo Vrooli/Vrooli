@@ -1,0 +1,40 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-journey",
+  "schemaVersion": "1.0.0",
+  "journey": {
+    "id": "a-light-went-out",
+    "title": "A light went out",
+    "purpose": "One shared part stops and many apps with it. The person mends the cause once.",
+    "prd_refs": [
+      "OT-P0-001"
+    ]
+  },
+  "steps": [
+    {
+      "page": "home",
+      "state": "attention",
+      "intent": "See one message about the cause.",
+      "via": "the address"
+    },
+    {
+      "page": "needs-you",
+      "intent": "Read what happened and who waits.",
+      "via": "the yellow row"
+    },
+    {
+      "page": "needs-you",
+      "state": "success",
+      "intent": "See that all is good again.",
+      "via": "the best way out"
+    }
+  ],
+  "claims": [
+    {
+      "id": "mended-in-two",
+      "type": "custom",
+      "statement": "From home to mended takes two presses.",
+      "tier": "manual"
+    }
+  ]
+}

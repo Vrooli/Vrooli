@@ -3,7 +3,6 @@ package credentials
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"strings"
 
@@ -15,21 +14,12 @@ import (
 	credentialsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/credentials"
 	credentialsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/credentials/credentialsv1connect"
 	internalcredentials "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/credentials"
-	readiness "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/readiness"
 )
 
 type connectHandler struct{ service internalcredentials.Service }
 
 func NewConnectHandler(service internalcredentials.Service) credentialsconnect.CredentialsServiceHandler {
 	return &connectHandler{service: service}
-}
-
-func (h *connectHandler) ListCredentials(ctx context.Context, _ *connect.Request[credentialsv1.ListCredentialsRequest]) (*connect.Response[credentialsv1.ListCredentialsResponse], error) {
-	items, err := h.service.List(ctx)
-	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("list credentials: %w", err))
-	}
-	return connect.NewResponse(&credentialsv1.ListCredentialsResponse{Credentials: credentialsToProto(items), Count: int32(len(items))}), nil
 }
 
 func (h *connectHandler) ProvisionCredential(ctx context.Context, req *connect.Request[credentialsv1.ProvisionCredentialRequest]) (*connect.Response[credentialsv1.ProvisionCredentialResponse], error) {
@@ -117,26 +107,6 @@ func (h *connectHandler) RevealCredential(ctx context.Context, req *connect.Requ
 	}), nil
 }
 
-func credentialsToProto(items []readiness.Credential) []*credentialsv1.Credential {
-	result := make([]*credentialsv1.Credential, 0, len(items))
-	for _, item := range items {
-		result = append(result, &credentialsv1.Credential{Resource: item.Resource, LogicalId: item.LogicalID, Field: item.Field, Label: item.Label, Description: item.Description, ObtainUrl: item.ObtainURL, Placeholder: item.Placeholder, Provisioning: item.Provisioning, DerivedFrom: item.DerivedFrom, Required: item.Required, Status: item.Status, Detail: item.Detail, Owner: item.Owner, SourceRef: item.SourceRef, Kind: item.Kind, ConsumerRefs: item.ConsumerRefs, Version: item.Version, Provider: item.Provider, AppliesWhen: applicabilityToCredentialsProto(item.AppliesWhen), RequirementGroup: item.RequirementGroup, CompanionSettings: item.CompanionSettings, CompanionCredentials: item.CompanionCredentials, AcquisitionRef: item.AcquisitionRef, VerificationRef: item.VerificationRef, RecoveryRef: item.RecoveryRef, HelpRef: item.HelpRef, EvidencePolicy: item.EvidencePolicy, ProviderVersion: item.ProviderVersion, MigrationDiagnostics: migrationDiagnosticsToCredentialsProto(item.MigrationDiagnostics), Tiers: item.Tiers, Provenance: readinessProvenanceToProto(item.Provenance)})
-	}
-	return result
-}
-
-func readinessProvenanceToProto(items []readiness.CredentialProvenance) []*credentialsv1.CredentialProvenance {
-	result := make([]*credentialsv1.CredentialProvenance, 0, len(items))
-	for _, item := range items {
-		consumers := make([]*credentialsv1.CredentialConsumerProvenance, 0, len(item.Consumers))
-		for _, consumer := range item.Consumers {
-			consumers = append(consumers, &credentialsv1.CredentialConsumerProvenance{LogicalId: consumer.LogicalID, AddressPattern: consumer.AddressPattern, Field: consumer.Field, Kind: consumer.Kind, Consumer: consumer.Consumer, SourceRef: consumer.SourceRef, Required: consumer.Required, Reason: consumer.Reason, Tiers: consumer.Tiers})
-		}
-		result = append(result, &credentialsv1.CredentialProvenance{Version: item.Version, Owner: item.Owner, SourceRef: item.SourceRef, Kind: item.Kind, Provider: item.Provider, AppliesWhen: applicabilityToCredentialsProto(item.AppliesWhen), Tiers: item.Tiers, RequirementGroup: item.RequirementGroup, ConsumerRefs: item.ConsumerRefs, CompanionSettings: item.CompanionSettings, CompanionCredentials: item.CompanionCredentials, AcquisitionRef: item.AcquisitionRef, VerificationRef: item.VerificationRef, RecoveryRef: item.RecoveryRef, HelpRef: item.HelpRef, EvidencePolicy: item.EvidencePolicy, ProviderVersion: item.ProviderVersion, Env: item.Env, Label: item.Label, Description: item.Description, Placeholder: item.Placeholder, ObtainUrl: item.ObtainURL, Provisioning: item.Provisioning, DerivedFrom: item.DerivedFrom, Required: item.Required, Consumers: consumers})
-	}
-	return result
-}
-
 func refsToProto(items []credentialclient.CredentialRef) []*credentialsv1.Credential {
 	result := make([]*credentialsv1.Credential, 0, len(items))
 	for _, item := range items {
@@ -198,5 +168,9 @@ func providerToProto(value credentialclient.ProviderDiagnosis) *credentialsv1.Pr
 }
 
 func recoveryToProto(value credentialclient.RecoveryStatus) *credentialsv1.RecoveryStatus {
-	return &credentialsv1.RecoveryStatus{ReceiptExists: value.ReceiptExists, ExportedAt: value.ExportedAt, EntryCount: int32(value.EntryCount), Uncovered: value.Uncovered, RequiredAbsent: value.RequiredAbsent, Basis: value.Basis, ManagedInstancesIncluded: value.ManagedInstancesIncluded, Status: value.Status, AgeSeconds: value.AgeSeconds, FreshnessReason: value.FreshnessReason}
+	var sheet *credentialsv1.RecoverySheet
+	if value.Sheet != nil {
+		sheet = &credentialsv1.RecoverySheet{ExportedAt: value.Sheet.ExportedAt, Uncovered: value.Sheet.Uncovered}
+	}
+	return &credentialsv1.RecoveryStatus{Sheet: sheet, ReceiptExists: value.ReceiptExists, ExportedAt: value.ExportedAt, EntryCount: int32(value.EntryCount), Uncovered: value.Uncovered, RequiredAbsent: value.RequiredAbsent, Basis: value.Basis, ManagedInstancesIncluded: value.ManagedInstancesIncluded, Status: value.Status, AgeSeconds: value.AgeSeconds, FreshnessReason: value.FreshnessReason}
 }

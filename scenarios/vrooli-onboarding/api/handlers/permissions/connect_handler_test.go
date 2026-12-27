@@ -10,6 +10,7 @@ import (
 	"github.com/vrooli/vrooli/internal/operatorstate"
 	permissionsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/permissions"
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/operatorstateapi"
+	"google.golang.org/protobuf/proto"
 )
 
 func TestRegistryTransportDerivesActorAndReturnsDurableWriteReceipt(t *testing.T) {
@@ -36,7 +37,7 @@ func TestRegistryTransportDerivesActorAndReturnsDurableWriteReceipt(t *testing.T
 	request := &permissionsv1.WritePermissionRequest{
 		PermissionId: "onboarding/operator-state", Owner: "vrooli-onboarding",
 		ExpectedRevision: initial.Msg.GetRevision(), IdempotencyKey: "permission-write-1",
-		ValueJson: []byte(`{"state":{"scenarios":{"demo":{"enabled":true}}},"update_mask":["scenarios.demo.enabled"]}`),
+		ValueJson: []byte(`{"state":{"apps":{"demo":{"mode":"always_on"}}},"update_mask":["apps.demo.mode"]}`),
 	}
 	first, err := handler.WritePermission(ctx, connect.NewRequest(request))
 	if err != nil {
@@ -52,9 +53,9 @@ func TestRegistryTransportDerivesActorAndReturnsDurableWriteReceipt(t *testing.T
 	if first.Msg.GetReceipt().GetId() != replayed.Msg.GetReceipt().GetId() || first.Msg.GetReceipt().GetResultRevision() != replayed.Msg.GetReceipt().GetResultRevision() {
 		t.Fatalf("replay receipt = %+v, original = %+v", replayed.Msg.GetReceipt(), first.Msg.GetReceipt())
 	}
-	changed := *request
-	changed.ValueJson = []byte(`{"state":{"scenarios":{"demo":{"enabled":false}}},"update_mask":["scenarios.demo.enabled"]}`)
-	if _, err := handler.WritePermission(ctx, connect.NewRequest(&changed)); connect.CodeOf(err) != connect.CodeAlreadyExists {
+	changed := proto.CloneOf(request)
+	changed.ValueJson = []byte(`{"state":{"apps":{"demo":{"mode":"put_away"}}},"update_mask":["apps.demo.mode"]}`)
+	if _, err := handler.WritePermission(ctx, connect.NewRequest(changed)); connect.CodeOf(err) != connect.CodeAlreadyExists {
 		t.Fatalf("changed request reuse error = %v, code = %s", err, connect.CodeOf(err))
 	}
 }

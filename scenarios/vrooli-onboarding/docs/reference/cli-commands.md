@@ -1,102 +1,190 @@
 # CLI Commands
 
-`vrooli-onboarding` is a full peer of the web UI, not a diagnostic shim. Every
-decision the UI can make, the CLI can make — interactively for a human at a
-terminal, declaratively for automation, vrooli-bridge, and scenario-to-cloud.
-
-Identical choices through the UI, the interactive CLI, and the declarative CLI
-produce byte-identical operator state. All three write through one service.
+Everything the screens can do, the terminal can do, for a person and for a program.
+Both ask the same server, so they cannot differ.
 
 Run `vrooli-onboarding <group> --help` for the current flags. This page carries
 the contract, not the flag list.
 
-## The wizard
+## The library
+
+The same list, plans and yes as the screens. Every command takes `--json` for the
+full typed answer and `--target "<computer>"` for another computer.
 
 ```bash
-vrooli-onboarding wizard run --interactive=true
-vrooli-onboarding wizard run --accept-recommendation=true --non-interactive=true
-vrooli-onboarding wizard status
-vrooli-onboarding wizard commit --selection "<selection>"
-vrooli-onboarding wizard export --output "<output>"
-vrooli-onboarding wizard support-export --output "<output>" --include "selection,readiness,session"
-vrooli-onboarding wizard core-set --add "<scenario>" --remove "<scenario>" --json
-vrooli-onboarding profiles list --json
-vrooli-onboarding profiles evaluate --profile-id "<profile>" --answers '<json>' --json
+vrooli-onboarding library overview
+vrooli-onboarding library list --shelf yours --query "mail"
+vrooli-onboarding library show <app>
+vrooli-onboarding library parts
+vrooli-onboarding library open <app>
+vrooli-onboarding library plan --add <app> --mode <app>=when_needed
+vrooli-onboarding library apply --plan-id "<plan-id>" --plan-digest "<digest>"
+vrooli-onboarding library change <change-id> --wait
+vrooli-onboarding library changes
+vrooli-onboarding library world
+vrooli-onboarding library set-world --house <house> --place <place> --light dusk --try
 ```
 
-`wizard run` without a mode is a read-only catalog response for compatibility
-with scripts that only need to inspect scenarios. `--non-interactive` never
-guesses: it returns `needs_input` unless `--accept-recommendation` explicitly
-authorizes the manifest-derived starter profile. If bootstrap has queued a
-typed operator input, resolve it through the onboarding UI/API first; the
-declarative CLI does not accept passphrases or other secrets as flags.
+`plan` changes nothing. It prints what will be different, what is lost, what is
+in the way, and the exact `apply` command. Say what you want with any mix of
+these flags, each as often as needed:
 
-The interactive wizard walks the same ten steps in the same order, with the
-same derived consequences and the same locked system set. The presentation
-differs; the decisions do not.
+| Flag | Wish |
+|---|---|
+| `--add <app>` | Set up this app |
+| `--mode <app>=always_on\|when_needed\|put_away` | How it runs |
+| `--restart <app>` | Start it again |
+| `--update <app>`, `--go-back <app>` | A newer version, or the one before |
+| `--go-back-to <app>=<copy>`, `--delete-kept <app>=<copy>` | A copy of the app that you changed and kept: use it, or delete it |
+| `--delete-kept-data <app>=<copy>` | One kept copy of what you made is deleted, also when the app is gone |
+| `--without-copy <app>` | Goes with adding, updating or going back: allow it although there is no room to copy what you made first |
+| `--try-again <app>` | Goes with adding or updating: try the version again that was used here and then failed |
+| `--go-back-with-data <app>=<copy>`, `--remove-using-data <app>=<copy>` | The version before, with an earlier copy of what you made |
+| `--remove <app>`, `--remove-with-data <app>` | Remove it, and keep or delete what was made with it |
+| `--part <part>=on\|off` | A shared part |
+| `--room <app>=<kind>` | Another room |
+| `--keep-mine <app>=<version>` | Keep your own copy, and stop asking about that new version |
+| `--remove-part <part>` | Take a shared part away and keep what is stored in it |
+| `--remove-part-with-data <part>` | Also delete what is stored. Refused for now: nothing can do it yet |
+| `--rule <rule>=<value>` | A house rule |
+| `--tidy` | Give every room a new place, without gaps |
 
-The core-set command shows the computed closure before it sends a field-scoped
-patch. Trusted-base members cannot be removed. Core-set membership declares
-supervision; `operating_mode.*.auto_restart` remains an independent lifecycle
-preference.
+A plan is good for 15 minutes and for the computer as it was. When something
+changed, `apply` refuses and you plan again. `apply` needs a person who may
+write; an agent can plan and has to ask for the yes.
 
-A **selection document** names the capabilities an operator wants, not the
-internal state shape:
+`plan` ends with exit code 2 when something is in the way, and `change` when a
+step was not done. The answer is printed first, also with `--json`. `change`
+prints the `plan` command that goes back. `changes` lists what was changed here,
+newest first, 20 at a time.
+
+`AwaitChange` has no command: `change --wait` follows a change to its end.
+
+## Keys
+
+```bash
+vrooli-onboarding keys list
+vrooli-onboarding keys check <key>
+```
+
+`keys list` shows the keys a person brings, who wants them, and whether they are
+here. With `--key <key>` it shows that one, also when no app in use asks for it. `keys check` uses a stored key once at its own provider, with a question that
+costs nothing. Neither prints a value. To store one, use `credentials provision`.
+
+## The setup
+
+The paragraph that describes this computer. The library makes the change, so a
+setup is planned here and said yes to with `library apply`.
+
+```bash
+vrooli-onboarding setup start
+vrooli-onboarding setup show
+vrooli-onboarding setup wants
+vrooli-onboarding setup plan --want <wish>
+vrooli-onboarding setup export --json > setup.json
+vrooli-onboarding setup plan --file setup.json
+vrooli-onboarding setup recovery
+vrooli-onboarding setup practice
+vrooli-onboarding setup leaving
+vrooli-onboarding setup update-apps
+```
+
+`setup start` is the first day without a window. It says what is here, asks what you
+want, shows what would change, and asks one yes. Then it follows the change, names a
+key that is still missing, and gives the address of the first app. When a computer is
+set up already it says so. Without somebody at the keyboard it changes nothing, and
+prints the commands instead. `--want <wish>` answers the first question.
+
+Planning what was just exported changes nothing. A file with a word we do not know
+is refused. One rule is changed with `library plan --rule <rule>=<answer>`; `setup
+show` lists the answers. `practice` puts a copy back in a safe place and touches
+nothing in use. `leaving` only describes: it prints the line that shows every file,
+and never runs it.
+
+`update-apps` is what the clock runs for the rule "Updates". It updates one app after
+the other, and leaves an app alone that was changed here. An app that waits for a
+person, for example because there is no room to copy what was made with it, is left
+out and named with the reason. It ends with exit code 2 when an update did not work.
+
+## First jobs
+
+```bash
+vrooli-onboarding job form <app>
+vrooli-onboarding job start --job <job> --choice project=<folder> --choice what=fix --wait
+vrooli-onboarding job show <run> --wait
+vrooli-onboarding job decide <run> keep|discard|undo
+vrooli-onboarding job stop <run>
+vrooli-onboarding job repeat --job <job> --choice project=<folder> --at 02:00 --day sun
+vrooli-onboarding job repeats
+vrooli-onboarding job remove-repeat <repeat>
+```
+
+`form` prints every choice and a line to start with. `<folder>` is seen from your
+home folder. `start --wait` ends with exit code 2 when the job failed. A job that
+waits for a yes did not fail.
+
+## Your computers
+
+```bash
+vrooli-onboarding computers list
+vrooli-onboarding computers invite
+vrooli-onboarding computers knocks
+vrooli-onboarding computers answer <id> --level look_only|run_jobs|anything
+vrooli-onboarding computers answer <id> --no
+vrooli-onboarding computers queue --target <computer> --mode <app>=put_away
+vrooli-onboarding computers waiting
+vrooli-onboarding computers cancel <id>
+vrooli-onboarding computers plan-move <app> --to <computer>
+vrooli-onboarding computers move --plan-id <id> --plan-digest <digest>
+vrooli-onboarding computers moving <move> --wait
+vrooli-onboarding computers set-level <computer> --level look_only
+vrooli-onboarding computers give-back <computer> --name <its name>
+vrooli-onboarding computers forget <computer> --name <its name>
+```
+
+`invite` prints one line for Linux and macOS and one for Windows. It holds no
+secret: a person here compares three words and says yes. `queue` takes the same
+flags as `library plan`. `plan-move` ends with exit code 2 when something is in the
+way, and `moving` when the move went back. Repeat `give-back` without a name until it
+says that the computer is gone; only then has the bill ended.
+
+A computer that joined can be used from here for anything. `set-level` sets a limit,
+or lifts it with `--level anything`. A limit that a person set at that computer itself
+is lifted there: `ask-for-more` sends them the question, and `asked` says what they
+answered.
+
+`nearby`, `join` and `restart` exist, and say what to do instead until Vrooli Bridge
+can do them.
+
+## A list for another computer
+
+```bash
+vrooli-onboarding handoff apply --selection selection.json --json
+vrooli-onboarding handoff get --reference "<reference>" --json
+```
+
+`handoff apply` sets up what a file names. Bridge runs it on a computer that it sets
+up, and any script can:
 
 ```json
-{
-  "scenarios": ["swarm-manager", "browser-automation-studio"],
-  "optional_resources": ["ollama"],
-  "host": { "tools": ["scenario-tool"], "safeguards": ["kernel_config"] },
-  "operating_mode": { "swarm-manager": { "auto_restart": true } },
-  "apply": true
-}
+{"schema_version": "v1", "scenarios": ["<app>"], "optional_resources": ["<part>"], "operating_mode": {"<app>": "when_needed"}}
 ```
 
-This is the surface automation drives. It is stable, reviewable, and diffable,
-and it is what makes remote onboarding possible without hand-editing JSON over
-SSH.
+What the apps need comes along by itself. It prints one line of JSON with a row for
+each thing: `id`, `kind`, `name`, `disposition`, `error` and `remediation`. It ends
+with 0 when everything is there, also when it was there before, and with 1 when
+something is in the way or a step failed. Running it again is safe.
 
-`wizard support-export` writes a local mode-`0600`, metadata-only diagnostic.
-The `--include` flag is required and accepts only `selection`, `readiness`, and
-`session`; omitted sections are not collected. Credential values, credential
-diagnosis details, completion internals, and automatic outbound upload are not
-part of this export. Inspect the generated file before sharing it.
+A computer with an older Vrooli that still sends `wizard commit` is told to update
+first, and nothing is changed.
 
-## Inspecting the derived stack
-
-```bash
-vrooli-onboarding scenarios list
-vrooli-onboarding closure
-vrooli-onboarding resources list
-vrooli-onboarding union export --output "<output>"
-```
-
-`union export` is what bundle packaging, VPS provisioning, and vrooli-bridge
-consume to decide what to ship.
-
-## Capabilities
-
-```bash
-vrooli-onboarding capabilities list --json
-vrooli-onboarding capabilities preview --id "<capability-id>" --json
-vrooli-onboarding capabilities verify --capability-id "<capability-id>" --target "<target>" --json
-vrooli-onboarding capabilities apply --id "<capability-id>" --confirm --json
-```
-
-`capabilities verify` runs the provider-declared bounded verification for the
-selected target and returns typed evidence. `--operation`, `--environment`,
-and `--account-identity` provide non-secret context when the provider needs it.
-Secrets are never accepted as verification flags; providers obtain them through
-the credential authority.
+`handoff get` reads the choices that were left for a computer.
 
 ## Credentials
 
 ```bash
-vrooli-onboarding credentials list
 printf '%s' "$VALUE" | vrooli-onboarding credentials provision --logical-id "<logical-id>" --field "<field>"
 vrooli-onboarding credentials doctor
-vrooli-onboarding credentials reveal --logical-id "<logical-id>" --field "<field>" --confirm-reveal
 vrooli credentials store status                 # metadata-only encrypted-store status
 printf '%s' "$PASSPHRASE" | vrooli credentials store init
 printf '%s' "$PASSPHRASE" | vrooli credentials store unlock
@@ -104,17 +192,11 @@ printf '%s\n%s\n' "$CURRENT" "$NEW" | vrooli credentials store change-passphrase
 printf '%s' "$PASSPHRASE" | vrooli credentials store rewrap
 ```
 
-A value is read from standard input only. A value-bearing flag is **rejected**,
-not warned about — argv is visible in the process table and in shell history.
-The store commands follow the same rule for passphrases. Backend selection is
-metadata-only: `vrooli-onboarding store select --backend native` (or
-`encrypted-file`) never accepts a secret.
+A value is read from standard input only. There is no flag for one: other programs
+can read the arguments of a command, and the shell keeps them. The store commands
+follow the same rule.
 
-`credentials reveal` is the sole display exception. It resolves one configured
-value from the local authority and writes it only to an interactive terminal;
-it refuses `--json`, missing `--confirm-reveal`, and redirected or piped output.
-The API, UI, readiness, browser state, logs, and operator state remain
-write-only or metadata-only.
+No command shows a value. A person can see one key once, on its own page.
 
 `secrets-manager` owns credential lifecycle beyond provisioning: listing
 declarations, keyring inspect and repair, and recovery-bundle export and
@@ -129,7 +211,6 @@ provisioning anything. `doctor` names this condition explicitly; see
 
 ```bash
 vrooli-onboarding host list
-vrooli-onboarding host list
 vrooli-onboarding host set-config --name "<safeguard>" --key "<k>" --value-json "<json>"
 ```
 
@@ -138,39 +219,27 @@ a choice, because a safeguard modifies host state. `set-config` validates agains
 the safeguard manifest's own schema and rejects an invalid value with the failing
 path named.
 
-## Apply and readiness
+## Is it ready
 
 ```bash
-vrooli-onboarding apply start --target local
-vrooli-onboarding apply plan --target local --json
-vrooli-onboarding apply review --target local --json
-vrooli-onboarding apply status --target local --run-id "<run-id>" --json
-vrooli-onboarding apply cancel --target local --run-id "<run-id>" --json
-vrooli-onboarding readiness --target local --json
-vrooli-onboarding acknowledge-degraded --target local --digest "<digest>"
-vrooli-onboarding wizard status --json
+vrooli-onboarding readiness --json
 vrooli-onboarding status
 ```
 
-Top-level `status` is the cli-core API health check. `readiness` is the stable
-overall onboarding verdict and does not require an apply-run identifier.
-`apply status` and `apply cancel` inspect or cancel one apply run and reject a
-missing `--run-id` as a usage error before any request is sent. `--json` writes
-only the typed response to standard output so scripts can parse it; human
-diagnostics use the human renderer or standard error.
+`readiness` looks at everything that the chosen apps need: keys, tools, protections
+and the key store. It names each thing that is missing, why, and what to do. It ends
+with 2 while something needed is missing, or not known. Something optional is listed
+too, and does not count. `status` only says whether the server answers.
 
-`readiness` prints every blocker with its reason and remediation, then exits
-non-zero while one remains. Automation cannot branch on prose; the exit code is
-what lets bridge, cloud provisioning, and CI gate on a real result. The verdict
-comes from the API's typed blockers rather than from a second derivation in the
-CLI, so the wizard and the completion marker cannot disagree.
+## Questions from an engine
 
-Optional gaps do not block, but they do need an explicit acceptance before
-configuration is reported complete. `readiness` names the digest of the current
-degraded set and `readiness acknowledge-degraded` records it; with no `--digest`
-the command reads the current one. The acknowledgement is durable operator state
-and names the exact set it accepted, so accepting one gap never authorises
-completion over a different gap later.
+```bash
+vrooli-onboarding operator inputs
+vrooli-onboarding operator resolve-inputs
+```
+
+Some engines ask a person for one thing, such as a place for a backup. `inputs` lists
+what waits.
 
 ## Operator state
 
@@ -183,27 +252,33 @@ vrooli-onboarding operator patch --body-file "<patch-file>" --json
 Patch. Only the named fields change; everything else in the stored document is
 preserved, including fields this binary does not model. A `null` removes a key.
 
-This is the escape hatch for a decision the wizard has not surfaced yet. It is
-not the normal path — if you find yourself reaching for it routinely, the wizard
-is missing a step and that is the defect to file.
+Use it for a setting that has no screen and no other command. For how an app runs,
+use `library plan`: it says what else changes.
 
-## Glossary and status
+## Words, and where to change something
 
 ```bash
 vrooli-onboarding glossary --query "<query>"
-
-vrooli-onboarding configuration-search --query "<query>" --target "<target>"
-vrooli-onboarding readiness --json
+vrooli-onboarding configuration-search --query "<query>"
 ```
+
+`configuration-search` says on which screen something is changed.
 
 ## Retired
 
 | Command | Replacement |
 |---|---|
-| `setup-order` | `closure` |
-| `operator apply --body-file` (whole-document replace) | `operator patch --body-file` (merge patch) |
+| `wizard run`, `apply start` | `setup start`, or `library plan` and `library apply` |
+| `wizard commit`, `--auto-start --selection` | `handoff apply --selection <file>` |
+| `wizard export` | `setup export` |
+| `wizard core-set` | `library plan --mode <app>=always_on`. What is kept on follows from the modes |
+| `scenarios list`, `closure`, `union export`, `setup-order` | `library list`, `library show <app>`, `library parts` |
+| `profiles` | `setup wants` |
+| `capabilities` | `operator inputs` |
+| `apply status`, `apply cancel` | `library change <id>`. A plan says what it does before the yes |
+| `acknowledge-degraded` | Nothing. Something optional stops nothing |
+| `operator apply --body-file` | `operator patch --body-file` |
 | `operator set-safeguard-config` | `host set-config` |
-| `config generate` / `config validate` | None. Onboarding never authors `service.json`; use `readiness` to check an install |
 
 A command that targets a route the router does not register is a test failure,
 not a runtime surprise.

@@ -1,6 +1,8 @@
 package main
 
 import (
+	"errors"
+	"slices"
 	"sync"
 
 	"vrooli-onboarding/cli/domains"
@@ -27,7 +29,7 @@ type App struct {
 func NewApp() (*App, error) {
 	app := &App{}
 	commandGroups, subcommandGroups := cachedManifestGroupCallbacks(func(core *cliapp.ScenarioApp) ([]cliapp.CommandGroup, []cliapp.SubcommandGroup, error) {
-		return domains.ManifestCommandGroups(core, manifestBytes)
+		return domains.LoadManifestGroups(core, manifestBytes)
 	})
 	core, err := cliapp.NewStandardScenarioApp(cliapp.StandardScenarioOptions{
 		Name:              appName,
@@ -51,7 +53,14 @@ func NewApp() (*App, error) {
 	return app, nil
 }
 
+// errOlderSender answers a computer whose Vrooli still sends its choices the way it
+// did before "handoff apply". Nobody there can guess that from "unknown command".
+var errOlderSender = errors.New("nothing was changed here. The computer that sent this has an older Vrooli. Update Vrooli there first")
+
 func (a *App) Run(args []string) error {
+	if at := slices.Index(args, "wizard"); at >= 0 && len(args) > at+1 && args[at+1] == "commit" {
+		return errOlderSender
+	}
 	return a.core.CLI.Run(args)
 }
 

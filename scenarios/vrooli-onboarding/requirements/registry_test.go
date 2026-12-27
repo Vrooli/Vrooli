@@ -8,12 +8,8 @@ import (
 	"testing"
 )
 
-// TestValidationEntriesHaveEvidence prevents an implemented requirement from
-// silently becoming an untraceable claim. Planned entries still carry their
-// intended evidence target so the gap is visible to plan validation.
+// A requirement that names a test that is gone claims what nobody can check.
 func TestValidationEntriesHaveEvidence(t *testing.T) {
-	root := filepath.Dir(filepath.Dir(os.Args[0]))
-	_ = root // the test is also consumed by repository-level requirement tooling.
 	files, err := filepath.Glob(filepath.Join("*", "module.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -43,9 +39,8 @@ func TestValidationEntriesHaveEvidence(t *testing.T) {
 			for _, validation := range requirement.Validation {
 				if strings.TrimSpace(validation.Ref) == "" {
 					t.Errorf("%s/%s has no evidence ref", file, requirement.ID)
-				}
-				if strings.Contains(strings.ToLower(validation.Notes), "planned target") {
-					t.Errorf("%s/%s retains legacy planned-target wording", file, requirement.ID)
+				} else if _, err := os.Stat(filepath.Join("..", validation.Ref)); err != nil {
+					t.Errorf("%s/%s names a test that is not there: %s", file, requirement.ID, validation.Ref)
 				}
 			}
 		}

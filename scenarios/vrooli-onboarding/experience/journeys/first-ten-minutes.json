@@ -1,0 +1,62 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-journey",
+  "schemaVersion": "1.0.0",
+  "journey": {
+    "id": "first-ten-minutes",
+    "title": "The first ten minutes",
+    "purpose": "From an empty computer to a first job that worked.",
+    "prd_refs": [
+      "OT-P0-011",
+      "OT-P0-012"
+    ]
+  },
+  "steps": [
+    {
+      "page": "front-door",
+      "intent": "See what this is.",
+      "via": "the address"
+    },
+    {
+      "page": "look-around",
+      "intent": "See what the computer has.",
+      "via": "look around"
+    },
+    {
+      "page": "what-do-you-want",
+      "state": "picked",
+      "intent": "Pick what should be done.",
+      "via": "choose what moves in"
+    },
+    {
+      "page": "first-plan",
+      "state": "ready",
+      "intent": "Read one paragraph and say yes.",
+      "via": "next"
+    },
+    {
+      "page": "change",
+      "state": "success",
+      "intent": "See each app work.",
+      "via": "move in"
+    },
+    {
+      "page": "job-form",
+      "intent": "Give the first job.",
+      "via": "give it its first job"
+    },
+    {
+      "page": "job",
+      "intent": "See what came of it and keep it.",
+      "via": "start"
+    }
+  ],
+  "claims": [
+    {
+      "id": "few-presses",
+      "type": "custom",
+      "statement": "From the front door to a working house takes four presses besides the picks.",
+      "tier": "manual"
+    }
+  ]
+}

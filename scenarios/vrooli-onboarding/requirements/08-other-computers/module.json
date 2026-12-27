@@ -1,0 +1,497 @@
+{
+  "_metadata": {
+    "description": "The same answers from a repository, a desktop bundle and another computer.",
+    "module": "onboarding.computers",
+    "schema_version": "1.0.0"
+  },
+  "requirements": [
+    {
+      "id": "ONB-TIER-PARITY",
+      "title": "While the system runs on any supported deployment tier, every step shall resolve its data and no step shall return an error.",
+      "status": "in_progress",
+      "prd_ref": "OT-P1-001",
+      "category": "computers",
+      "description": "Compositional claim for the tier domain. The desktop bundle now carries the complete manifest-derived catalog and the browser-validated setup resolves every declared step without an error.",
+      "children": [
+        "ONB-TIER-BUNDLE-CATALOG",
+        "ONB-TIER-NO-STEP-ERROR",
+        "ONB-TIER-BUNDLE-COMPLETENESS"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/server/bundle_mode_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Evidence: boots the API with only the bundle root set and exercises every V2 endpoint."
+        }
+      ],
+      "depends_on": []
+    },
+    {
+      "id": "ONB-TIER-BUNDLE-CATALOG",
+      "title": "While the system runs from a desktop bundle, it shall resolve every manifest it reads from the bundled catalog.",
+      "status": "in_progress",
+      "prd_ref": "OT-P1-001",
+      "category": "computers",
+      "description": "The desktop runtime deliberately does not set a repository root, because a standalone app has no monorepo. Every manifest class the system reads — scenarios, resources, tools, safeguards — must therefore be present in the bundle catalog.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/server/bundle_mode_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Evidence: host requirements resolve from a bundle fixture containing tool and safeguard manifests."
+        }
+      ],
+      "depends_on": []
+    },
+    {
+      "id": "ONB-TIER-NO-STEP-ERROR",
+      "title": "If a manifest source is unavailable on the running tier, then the step shall present a named actionable state and shall not return an unhandled error.",
+      "status": "in_progress",
+      "prd_ref": "OT-P1-001",
+      "category": "computers",
+      "description": "A directory-read failure currently becomes a server error and the step renders a generic failure line. The target distinguishes 'this tier does not carry that catalog' from 'this host is broken', because the two have different operator responses.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/server/bundle_mode_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Evidence: an absent catalog yields a typed degraded response, not a 500."
+        }
+      ],
+      "depends_on": []
+    },
+    {
+      "id": "ONB-TIER-BUNDLE-COMPLETENESS",
+      "title": "If a desktop bundle omits a catalog path the system reads, then the bundle build check shall fail.",
+      "status": "in_progress",
+      "prd_ref": "OT-P1-001",
+      "category": "computers",
+      "description": "The bundle contract declares the catalog paths onboarding depends on, and the packaging step verifies them. This turns a silent runtime failure on an operator's machine into a build failure on ours.",
+      "depends_on": [
+        "ONB-SELECT-UNION-EXPORT"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/server/bundle_mode_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "The onboarding bundle fixture exercises the catalog read models and the desktop runtime catalog contract separately fails closed when a declared catalog path is missing."
+        }
+      ]
+    },
+    {
+      "id": "ONB-TIER-STATE-LOCATION",
+      "title": "The operator-state location shall be resolved from the deployment tier, and a desktop install shall not write the repository document.",
+      "status": "in_progress",
+      "prd_ref": "OT-P1-001",
+      "category": "computers",
+      "description": "A bundle resolves its state under the app data root supplied by the desktop runtime; a repository install resolves the repository document. A desktop app and a local install on one machine are separate installs by design.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/installation/store_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Asserts the storage-root fallback resolves outside the repository when no repository root is set."
+        }
+      ],
+      "depends_on": []
+    },
+    {
+      "id": "ONB-TIER-REMOTE-ONBOARDING",
+      "title": "vrooli-bridge shall configure a remote host through the non-interactive surface with no hand-edited file.",
+      "status": "in_progress",
+      "prd_ref": "OT-P1-001",
+      "category": "computers",
+      "description": "Bridge owns reaching the machine and holding the connection through the canonical `vrooli-bridge onboard connect --host <host> --user <user>` workflow; onboarding owns deciding what runs there. The identity-only handoff joins the two authorities without exposing operator-state internals. First touch may consume one SSH password, while reconnect reuses durable Bridge trust without prompting; real remote apply remains deployment evidence to be earned.",
+      "depends_on": [],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "../vrooli-bridge/api/internal/onboarding/client_test.go",
+          "phase": "integration",
+          "status": "planned",
+          "notes": "Evidence target: `scenarios/vrooli-bridge/api/internal/onboarding/client_test.go`; this requirement remains planned until a real remote target is available. The focused Bridge client tests cover capability-shaped selection transfer and authoritative readiness handling, but do not substitute for a real VPS run."
+        }
+      ]
+    },
+    {
+      "id": "ONB-TIER-SUBSET-SHIPPING",
+      "title": "A handoff shall carry the choices for another computer, and nothing about apps that were not chosen.",
+      "status": "in_progress",
+      "prd_ref": "OT-P1-001",
+      "category": "computers",
+      "description": "What a choice brings along is worked out over there, from the files of that release.",
+      "depends_on": [
+        "ONB-HANDOFF-DIGEST"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/server/handoff_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "What a handoff holds, and who may read it."
+        }
+      ]
+    },
+    {
+      "id": "ONB-REMOTE-GOVERNED-SURFACE",
+      "title": "A governed onboarding operation shall be invocable from another machine by an owner whose target node holds the matching namespace grant, and shall be refused with that scope named when the grant is absent.",
+      "status": "in_progress",
+      "prd_ref": "OT-P1-001",
+      "category": "computers",
+      "description": "Bridge admission is keyed by canonical Connect procedure identity and owner scope. The admission tests prove both the authorized path and refusal without the matching grant; a live remote apply remains deployment evidence to be earned.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "../vrooli-bridge/api/handlers/scenario/adapter_test.go",
+          "phase": "integration",
+          "status": "implemented",
+          "notes": "Bridge admission, grant, owner-write, parameterized, non-procedure, and owner-gate tests pass."
+        },
+        {
+          "type": "test",
+          "ref": "../vrooli-bridge/api/handlers/scenario/connect_handler_test.go",
+          "phase": "integration",
+          "status": "implemented",
+          "notes": "The handler owner-gate regression passes."
+        }
+      ],
+      "depends_on": []
+    },
+    {
+      "id": "ONB-TARGET-RIGHT-COMPUTER",
+      "title": "Every answer of the library shall carry the computer it came from, and that computer shall say whether the caller may change it.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-014",
+      "description": "",
+      "depends_on": [],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/handlers/library/library_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "A caller who may change one computer and not the other."
+        }
+      ],
+      "category": "computers"
+    },
+    {
+      "id": "ONB-TARGET-SWAPPED",
+      "title": "If another computer answers than the one that was asked, then the answer shall be refused and nothing of it shown.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-014",
+      "category": "computers",
+      "description": "Checked in the one place every answer passes. Services that were made before answers carried a computer cannot be checked.",
+      "depends_on": [],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/targetproxy/pair_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Two real servers, swapped: both refused."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/targetproxy/sender_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "An empty, other and passed-on sender."
+        }
+      ]
+    },
+    {
+      "id": "ONB-COMPUTERS-LIST",
+      "title": "The list shall show every computer, what a silent one said last and when, and one that fails shall cost only its own card.",
+      "status": "in_progress",
+      "prd_ref": "OT-P1-001",
+      "category": "computers",
+      "description": "",
+      "depends_on": [],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/computers/computers_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "One, two and thirty computers, with one off, one old and one that stops answering half way."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/neighbours/bridge_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "What Vrooli Bridge says, read into levels and systems."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/server/computers_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "The running API."
+        }
+      ]
+    },
+    {
+      "id": "ONB-COMPUTERS-PERSON",
+      "title": "Only a person at this computer shall let one in, forget one or give one back, and the last two only by its name.",
+      "status": "in_progress",
+      "prd_ref": "OT-P1-001",
+      "category": "computers",
+      "description": "",
+      "depends_on": [],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/server/computers_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "A stranger is refused on every changing call."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/computers/computers_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Forgetting and answering a knock."
+        }
+      ]
+    },
+    {
+      "id": "ONB-COMPUTERS-FULL-CONTROL",
+      "title": "A computer that joined shall do what the first computer asks without a question there, unless somebody limited that on purpose, and shall itself have no rights at the first.",
+      "status": "in_progress",
+      "prd_ref": "OT-P1-001",
+      "category": "computers",
+      "description": "Joining is the one yes. A limit still allows looking. One set from the first computer is lifted from there at once; one that a person set at the joined computer is lifted there, and Ask for more brings them the question.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/signin/callers_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Evidence: reading, changing, a level that is too low, and a caller that cannot be checked."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/server/computers_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Evidence: a change is made without a question there, refused under a limit, and made again once it is lifted."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/neighbours/bridge_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Evidence: the level shown is the lower one of both limits, and says where it was set."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/targetproxy/interceptor_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Evidence: the person at the first computer reaches the other one without a sign-in, and somebody unknown does not."
+        }
+      ],
+      "depends_on": []
+    },
+    {
+      "id": "ONB-COMPUTERS-WAITING",
+      "title": "While a computer sleeps, changes for it shall wait in order for at most seven days, and shall be planned again when it wakes.",
+      "status": "in_progress",
+      "prd_ref": "OT-P1-001",
+      "category": "computers",
+      "description": "A plan with a new warning is not made; the person reads it first.",
+      "depends_on": [],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/computers/waiting_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Order, a lost answer, a new warning, and the seventh day."
+        }
+      ]
+    },
+    {
+      "id": "ONB-COMPUTERS-BILL",
+      "title": "The product shall say that a bill has ended only after the provider confirmed the deletion.",
+      "status": "in_progress",
+      "prd_ref": "OT-P1-001",
+      "category": "computers",
+      "description": "",
+      "depends_on": [],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/computers/computers_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "A refused, a slow and a confirmed end."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/neighbours/rentals_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "What Compute Manager says, and that only the person's own proof ends a rental."
+        }
+      ]
+    },
+    {
+      "id": "ONB-MOVE-ONE-RUNS",
+      "title": "When a move is cut off at any moment, exactly one copy of the app shall run after it has gone on.",
+      "status": "in_progress",
+      "prd_ref": "OT-P1-006",
+      "category": "computers",
+      "description": "The old copy stops only after the new one has answered, and its data stays.",
+      "depends_on": [],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/computers/moves_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "A kill before and after every act, forwards and backwards."
+        },
+        {
+          "type": "test",
+          "ref": "../../internal/appdata/parcel_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "A kill while the data is copied and put in place."
+        },
+        {
+          "type": "test",
+          "ref": "../../internal/controlplane/carry_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "The door refuses a locked, a running and a kept-up app."
+        }
+      ]
+    },
+    {
+      "id": "ONB-MOVE-NOTHING-LOST",
+      "title": "What was saved in the old copy while it moved shall never be thrown away, and nothing that exists at the other computer shall be replaced.",
+      "status": "in_progress",
+      "prd_ref": "OT-P1-006",
+      "category": "computers",
+      "description": "",
+      "depends_on": [],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/computers/moves_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Things saved meanwhile, and things made there."
+        },
+        {
+          "type": "test",
+          "ref": "../../internal/appdata/parcel_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "A folder from elsewhere, a link that leads out, and an app that has data."
+        }
+      ]
+    },
+    {
+      "id": "ONB-MOVE-KEYS",
+      "title": "When an app moves away, each key it cannot work without that is stored here and missing there shall go to the key store of the other computer before the app starts there, named in the plan and never shown.",
+      "status": "in_progress",
+      "prd_ref": "OT-P1-006",
+      "category": "computers",
+      "description": "A move that goes back takes away only the keys that it brought. No key ever comes from another computer to this one.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/computers/moves_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "A kill before and after each key, forwards and backwards; a key that was there already stays."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/computers/keys_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "A key is asked for by its address, also for an app that is put away there."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/neighbours/bridge_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "The key counts as given only after the other computer said that it has it."
+        }
+      ],
+      "depends_on": []
+    },
+    {
+      "id": "ONB-HANDOFF-APPLY",
+      "title": "A program shall be able to set up a computer from one file, with a row for each thing and an exit code that is 0 only when everything is there.",
+      "status": "in_progress",
+      "prd_ref": "OT-P1-001",
+      "description": "Vrooli Bridge runs it on the other computer. Running it again is safe. An older computer that sends its choices the old way is told to update.",
+      "depends_on": [],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "cli/domains/handoff/register_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "One change, nothing to change, something in the way, a failed step, a plan that moved, and a file that cannot be read."
+        },
+        {
+          "type": "test",
+          "ref": "cli/app_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "An older computer is told to update, and nothing is asked."
+        }
+      ],
+      "category": "computers"
+    },
+    {
+      "id": "ONB-BRING-HOUSE",
+      "title": "When a person agrees to bring an old computer's apps, the system shall move them one at a time with the keys they use, remove nothing there, replace nothing here, and go on after a stop, a restart or a silence where it was.",
+      "status": "in_progress",
+      "prd_ref": "OT-P1-006",
+      "category": "computers",
+      "description": "Proven with computers in memory only. Keys need the control plane to take `export --record none` and `restore --only-missing`.",
+      "depends_on": [],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/computers/bring_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Stop and go on, cut off after every change, silence, a failed start, one house at a time."
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/flows/bring.test.tsx",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Plan before the yes, app after app, 0, 100 and 500 apps."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/wiring/sheet_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Keys are only added, the words are on input only, and the file is gone afterwards."
+        }
+      ]
+    }
+  ]
+}

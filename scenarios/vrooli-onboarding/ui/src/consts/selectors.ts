@@ -1,134 +1,45 @@
+import { createSelectorRegistry, type DynamicSelectorTree, type LiteralSelectorTree } from "@vrooli/ui-selectors";
 import { librarySelectors } from "./selectors.library";
-export { librarySelectors };
-/** Application selector definitions. Shared behavior lives in @vrooli/ui-selectors.
- * Run selector:manifest after editing these maps; UI builds regenerate the manifest.
+
+/** Where tests and browser flows take hold. Everything else is found by its words, as a person does.
+ * Run selector:manifest after editing. Builds do it by themselves.
  */
-
-import { createSelectorRegistry, defineDynamicSelector, type LiteralSelectorTree, type DynamicSelectorTree } from "@vrooli/ui-selectors";
-
 const literalSelectors = {
-  app: {
-    skipToContent: "skip-to-content",
-    nav: "app-nav",
+  shell: {
+    skip: "shell-skip",
+    nav: "shell-nav",
+    panel: "shell-panel",
+    computer: "shell-computer",
+    world: "shell-world",
   },
-  nav: {
-    wizard: "nav-wizard",
-    wizardBadge: "nav-wizard-badge",
-    dashboard: "nav-dashboard",
-    glossary: "nav-glossary",
+  apps: {
+    find: "apps-find",
+    more: "apps-more-find",
   },
-  wizard: {
-    shell: "wizard-shell",
-    prev: "wizard-prev",
-    next: "wizard-next",
-    welcome: "step-welcome",
-    scenarios: "step-select-scenarios",
-    integrations: "step-integrations-deferred",
-    operatingMode: "step-operating-mode",
-    resources: "step-derived-resources",
-    host: "step-host-requirements",
-    readiness: "step-readiness",
-    stepAnnouncement: "step-announcement",
+  first: {
+    next: "first-next",
   },
-  operatingMode: {
-    toggle: "keep-running-toggle",
+  keys: {
+    find: "keys-find",
+    paste: "keys-paste",
+    pick: "keys-pick-find",
+    starts: "keys-starts-find",
+    outside: "keys-outside-find",
   },
-  apply: {
-    plan: "apply-plan",
-    summary: "plan-summary",
-    privilegeWarning: "privilege-warning",
-    skippedNote: "skipped-note",
-    retry: "retry",
+  computers: {
+    answer: "computers-answer",
   },
-  readiness: {
-    summary: "readiness-summary",
-    item: "readiness-item",
-    remediation: "remediation",
-    recheck: "recheck",
-    continueDegraded: "readiness-continue-degraded",
+  rules: {
+    find: "rules-find",
   },
-  run: {
-    ladder: "run-ladder",
-    id: "run-id",
+  parts: {
+    find: "parts-find-tool",
   },
-  host: {
-    tools: "host-tools",
-    safeguards: "host-safeguards",
-    requirementEntry: "requirement-entry",
-    riskIndicator: "risk-indicator",
-    privilegeIndicator: "privilege-indicator",
-    changeSummary: "change-summary",
-  },
-  credentials: {
-    card: "credential-card",
-    purpose: "credential-purpose",
-    status: "credential-status",
-    input: "credential-input",
-    save: "credential-save",
-    obtainLink: "credential-obtain-link",
-  },
-  capabilities: {
-    actions: "capability-actions",
-  },
-  scenario: {
-    list: "scenario-list",
-    search: "scenario-search",
-    cascadeNote: "cascade-note",
-    resourceRollup: "resource-rollup",
-    catalogError: "catalog-error",
-    lockedBadge: "locked-badge",
-  },
-  dashboard: {
-    root: "health-dashboard",
-    summary: "health-summary",
-    grid: "health-grid",
-    loading: "health-loading",
-    error: "health-error",
-    lastChecked: "health-last-checked",
-    goToWizard: "health-go-to-wizard",
-  },
-  glossary: {
-    root: "glossary-panel",
-    search: "glossary-search",
-    clearSearch: "glossary-clear-search",
-    debounceIndicator: "glossary-debounce-indicator",
-    count: "glossary-count",
-    loading: "glossary-loading",
-    empty: "glossary-empty",
-    list: "glossary-list",
-  },
-} as const satisfies LiteralSelectorTree;
+} satisfies LiteralSelectorTree;
 
-const dynamicSelectorDefinitions = {
-  wizard: {
-    scenarioCard: defineDynamicSelector({
-      description: "Scenario card by scenario name",
-      testIdPattern: "scenario-card-${name}",
-      params: { name: { type: "string" } },
-    }),
-  },
-  dashboard: {
-    healthCard: defineDynamicSelector({
-      description: "Health card by resource name",
-      testIdPattern: "health-card-${name}",
-      params: { name: { type: "string" } },
-    }),
-    statusIndicator: defineDynamicSelector({
-      description: "Status indicator by resource name",
-      testIdPattern: "status-indicator-${name}",
-      params: { name: { type: "string" } },
-    }),
-  },
-  glossary: {
-    entry: defineDynamicSelector({
-      description: "Glossary entry by term",
-      testIdPattern: "glossary-entry-${term}",
-      params: { term: { type: "string" } },
-    }),
-  },
-} satisfies DynamicSelectorTree;
+const dynamicSelectors = {} satisfies DynamicSelectorTree;
 
-const registry = createSelectorRegistry(literalSelectors, dynamicSelectorDefinitions, librarySelectors);
+const registry = createSelectorRegistry(literalSelectors, dynamicSelectors, librarySelectors);
 
 export const selectors = registry.selectors;
 export type Selectors = typeof selectors;

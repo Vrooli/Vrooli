@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -21,6 +22,12 @@ type connectHandler struct {
 }
 
 const operatorInputsContractVersion = "1"
+
+// The question stays open in both cases.
+var (
+	errNotNow  = errors.New("Your answer could not be used just now. Try again in a while.")
+	errTooSlow = errors.New("That took too long. Try again in a while.")
+)
 
 func NewConnectHandler(service internaloperatorinputs.Service) *connectHandler {
 	return &connectHandler{service: service}
@@ -54,7 +61,12 @@ func (h *connectHandler) ResolveOperatorInputs(ctx context.Context, req *connect
 		}
 		answers = append(answers, operatorcapability.Answer{RequestID: answer.GetRequestId(), Value: answer.GetValue(), Declined: answer.GetDeclined()})
 	}
-	if err := h.service.Resolve(ctx, req.Msg.GetTarget(), req.Msg.GetExpectedRevision(), answers); err != nil {
+	err := h.service.Resolve(ctx, req.Msg.GetTarget(), req.Msg.GetExpectedRevision(), answers)
+	var refused *internaloperatorinputs.NotTaken
+	if errors.As(err, &refused) {
+		return connect.NewResponse(&operatorinputsv1.ResolveOperatorInputsResponse{Outcomes: notTaken(answers, refused)}), nil
+	}
+	if err != nil {
 		code := connect.CodeInternal
 		switch {
 		case errors.Is(err, internaloperatorinputs.ErrInvalidAnswer):
@@ -64,15 +76,15 @@ func (h *connectHandler) ResolveOperatorInputs(ctx context.Context, req *connect
 		case errors.Is(err, internaloperatorinputs.ErrRevisionConflict):
 			code = connect.CodeAborted
 		case errors.Is(err, internaloperatorinputs.ErrCapabilityUnavailable):
-			return nil, connect.NewError(connect.CodeUnavailable, errors.New("the selected target's capability provider is unavailable; the question remains pending, so retry with the same target and answers"))
+			return nil, connect.NewError(connect.CodeUnavailable, errNotNow)
 		default:
 			var applyErr *internaloperatorinputs.CapabilityApplyError
 			if errors.As(err, &applyErr) {
 				switch connect.CodeOf(applyErr.Err) {
 				case connect.CodeUnavailable:
-					return nil, connect.NewError(connect.CodeUnavailable, errors.New("the selected target's capability provider is unavailable; retry with the same target and answers"))
+					return nil, connect.NewError(connect.CodeUnavailable, errNotNow)
 				case connect.CodeDeadlineExceeded:
-					return nil, connect.NewError(connect.CodeDeadlineExceeded, errors.New("the selected target's capability provider did not finish; retry with the same target and answers"))
+					return nil, connect.NewError(connect.CodeDeadlineExceeded, errTooSlow)
 				}
 			}
 		}
@@ -87,6 +99,18 @@ func (h *connectHandler) ResolveOperatorInputs(ctx context.Context, req *connect
 		outcomes = append(outcomes, &operatorinputsv1.AnswerOutcome{RequestId: answer.RequestID, Status: status})
 	}
 	return connect.NewResponse(&operatorinputsv1.ResolveOperatorInputsResponse{Outcomes: outcomes}), nil
+}
+
+func notTaken(answers []operatorcapability.Answer, refused *internaloperatorinputs.NotTaken) []*operatorinputsv1.AnswerOutcome {
+	outcomes := make([]*operatorinputsv1.AnswerOutcome, 0, len(answers))
+	for _, answer := range answers {
+		outcome := &operatorinputsv1.AnswerOutcome{RequestId: answer.RequestID, Status: operatorinputsv1.AnswerOutcomeStatus_ANSWER_OUTCOME_STATUS_NOT_TAKEN}
+		if slices.Contains(refused.Requests, answer.RequestID) {
+			outcome.Remediation = refused.Say
+		}
+		outcomes = append(outcomes, outcome)
+	}
+	return outcomes
 }
 
 func requestToProto(request operatorcapability.Request) *setupv1.OperatorInputRequest {

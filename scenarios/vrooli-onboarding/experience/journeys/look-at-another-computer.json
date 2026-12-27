@@ -1,0 +1,40 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-journey",
+  "schemaVersion": "1.0.0",
+  "journey": {
+    "id": "look-at-another-computer",
+    "title": "Look at another computer",
+    "purpose": "A person looks at a computer where they may only look.",
+    "prd_refs": [
+      "OT-P0-014",
+      "OT-P1-001"
+    ]
+  },
+  "steps": [
+    {
+      "page": "computers",
+      "intent": "See which computers there are.",
+      "via": "Computers"
+    },
+    {
+      "page": "home",
+      "intent": "See its house and its name.",
+      "via": "the other computer"
+    },
+    {
+      "page": "your-apps",
+      "state": "permission-denied",
+      "intent": "See every app, with every control off.",
+      "via": "Apps"
+    }
+  ],
+  "claims": [
+    {
+      "id": "same-address-same-computer",
+      "type": "custom",
+      "statement": "Every address opened from there stays on that computer, also after a reload.",
+      "tier": "manual"
+    }
+  ]
+}

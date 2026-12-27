@@ -1,0 +1,114 @@
+// Package setup serves the one paragraph that describes this computer.
+package setup
+
+import (
+	"context"
+	"errors"
+	"net/http"
+
+	"connectrpc.com/connect"
+	libraryv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/library"
+	setupv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/setup"
+	setupconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/setup/setupv1connect"
+	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/authz"
+	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/module"
+	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/setup"
+	"google.golang.org/protobuf/types/known/timestamppb"
+)
+
+// Module mounts SetupService.
+func Module(service *setup.Service, targetInterceptors ...connect.Interceptor) module.Module {
+	interceptors := append([]connect.Interceptor{authz.MutationInterceptor()}, targetInterceptors...)
+	path, handler := setupconnect.NewSetupServiceHandler(&connectHandler{service: service}, connect.WithInterceptors(interceptors...))
+	return module.Connect("setup", path, handler, Endpoints)
+}
+
+func endpoint(id, procedure, summary, description string, errs ...module.ErrorDesc) module.EndpointDescriptor {
+	return module.EndpointDescriptor{ID: id, Path: procedure, Method: http.MethodPost, Summary: summary, Description: description, Category: "setup", Errors: errs}
+}
+
+// Endpoints describes every route of this module.
+var Endpoints = []module.EndpointDescriptor{
+	endpoint("setup_get", setupconnect.SetupServiceGetSetupProcedure, "Read the setup", "The paragraph with its rules, what was found on this computer, and the coding agents here."),
+	endpoint("setup_list_wants", setupconnect.SetupServiceListWantsProcedure, "List what a person may want", "The wishes of the first day, each with its app and whether it can be had."),
+	endpoint("setup_plan", setupconnect.SetupServicePlanSetupProcedure, "Plan a setup", "Turns apps, rules and wishes into one plan. LibraryService.ApplyChange makes it. Changes nothing.", module.ErrorDesc{Status: 400, Code: "invalid_argument", Description: "A wish that is not in the list"}),
+	endpoint("setup_export", setupconnect.SetupServiceExportSetupProcedure, "Export the setup", "This computer's apps and rules in the shape PlanSetup reads. Holds no key and no answer about a person."),
+	endpoint("setup_recovery", setupconnect.SetupServiceGetRecoveryProcedure, "Read whether this computer can be put back", "Where copies go, the last copy, and the last practice that worked."),
+	endpoint("setup_practice_restore", setupconnect.SetupServiceStartPracticeRestoreProcedure, "Practise putting a copy back", "Puts a copy back in a safe place and compares it. Touches nothing in use.", module.ErrorDesc{Status: 400, Code: "failed_precondition", Description: "There is no copy, or a practice is running"}),
+	endpoint("setup_recovery_sheet", setupconnect.SetupServiceMakeRecoverySheetProcedure, "Make the recovery sheet", "Locks the saved keys into a new file that only the given words open. The file is in the answer only. For a person, never an agent.", module.ErrorDesc{Status: 400, Code: "failed_precondition", Description: "The key store gave no file that opens"}),
+	endpoint("setup_leaving", setupconnect.SetupServiceGetLeavingProcedure, "Read what leaving would do", "What goes, what stays, what cannot be undone from here, and the line a person runs. Changes nothing."),
+}
+
+type connectHandler struct{ service *setup.Service }
+
+func answer[T any](message *T, err error) (*connect.Response[T], error) {
+	if err != nil {
+		return nil, wireError(err)
+	}
+	return connect.NewResponse(message), nil
+}
+
+func (h *connectHandler) GetSetup(ctx context.Context, _ *connect.Request[setupv1.GetSetupRequest]) (*connect.Response[setupv1.GetSetupResponse], error) {
+	return answer(h.service.Get(ctx))
+}
+
+func (h *connectHandler) ListWants(ctx context.Context, _ *connect.Request[setupv1.ListWantsRequest]) (*connect.Response[setupv1.ListWantsResponse], error) {
+	wants, err := h.service.Wants(ctx)
+	return answer(&setupv1.ListWantsResponse{Wants: wants}, err)
+}
+
+func (h *connectHandler) PlanSetup(ctx context.Context, request *connect.Request[setupv1.PlanSetupRequest]) (*connect.Response[libraryv1.PlanChangeResponse], error) {
+	return answer(h.service.Plan(ctx, request.Msg.GetSetup()))
+}
+
+func (h *connectHandler) ExportSetup(ctx context.Context, _ *connect.Request[setupv1.ExportSetupRequest]) (*connect.Response[setupv1.ExportSetupResponse], error) {
+	exported, err := h.service.Export(ctx)
+	return answer(&setupv1.ExportSetupResponse{Computer: h.service.Library.ThisComputer(), Setup: exported}, err)
+}
+
+func (h *connectHandler) GetRecovery(ctx context.Context, _ *connect.Request[setupv1.GetRecoveryRequest]) (*connect.Response[setupv1.GetRecoveryResponse], error) {
+	return answer(h.service.Recovery(ctx))
+}
+
+func (h *connectHandler) StartPracticeRestore(ctx context.Context, _ *connect.Request[setupv1.StartPracticeRestoreRequest]) (*connect.Response[setupv1.StartPracticeRestoreResponse], error) {
+	return answer(&setupv1.StartPracticeRestoreResponse{Started: true}, h.service.StartPractice(ctx))
+}
+
+// MakeRecoverySheet answers with every key, locked, which no cache may keep.
+func (h *connectHandler) MakeRecoverySheet(ctx context.Context, request *connect.Request[setupv1.MakeRecoverySheetRequest]) (*connect.Response[setupv1.MakeRecoverySheetResponse], error) {
+	sheet, err := h.service.MakeSheet(ctx, request.Msg.GetWords())
+	response, err := answer(&setupv1.MakeRecoverySheetResponse{
+		Computer: h.service.Library.ThisComputer(), File: sheet.File,
+		FileName: sheet.FileName, KeyCount: int32(sheet.Keys), MadeAt: timestamppb.New(sheet.MadeAt),
+	}, err)
+	if err == nil {
+		response.Header().Set("Cache-Control", "no-store")
+	}
+	return response, err
+}
+
+func (h *connectHandler) GetLeaving(ctx context.Context, _ *connect.Request[setupv1.GetLeavingRequest]) (*connect.Response[setupv1.GetLeavingResponse], error) {
+	return answer(h.service.GetLeaving(ctx))
+}
+
+// wireError gives an error its code. The words stay: they are for a person.
+func wireError(err error) error {
+	var already *connect.Error
+	if errors.As(err, &already) {
+		return err
+	}
+	code := connect.CodeInternal
+	switch {
+	case errors.Is(err, context.Canceled):
+		code = connect.CodeCanceled
+	case errors.Is(err, context.DeadlineExceeded):
+		code = connect.CodeDeadlineExceeded
+	case errors.Is(err, setup.ErrWords), errors.Is(err, setup.ErrUnknownWant):
+		code = connect.CodeInvalidArgument
+	case errors.Is(err, setup.ErrCopiesSilent):
+		code = connect.CodeUnavailable
+	case errors.Is(err, setup.ErrNoSheet), errors.Is(err, setup.ErrOldVrooli), errors.Is(err, setup.ErrNoCopies), errors.Is(err, setup.ErrPractisingNow), errors.Is(err, setup.ErrPracticeDenied):
+		code = connect.CodeFailedPrecondition
+	}
+	return connect.NewError(code, err)
+}

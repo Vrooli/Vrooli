@@ -1,10 +1,16 @@
-// Package glossary owns the static onboarding glossary.
+// Package glossary explains the words of Vrooli, and says on which screen something
+// is changed. Search Hub asks it.
 package glossary
 
 import (
 	"context"
+	_ "embed"
+	"encoding/json"
+	"slices"
 	"sort"
 	"strings"
+
+	"google.golang.org/protobuf/proto"
 
 	glossaryv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/glossary"
 )
@@ -26,19 +32,27 @@ var entries = []*glossaryv1.GlossaryEntry{
 	{Term: "endpoint", Description: "A specific URL where a service accepts requests", Category: "networking"},
 }
 
-// configurationDescriptors is the safe, display-oriented configuration index.
-// It intentionally contains routes and prerequisites, never current choices,
-// credential values, private endpoints, or other target-owned state.
-var configurationDescriptors = []*glossaryv1.ConfigurationDescriptor{
-	{Id: "setup.scenarios", Title: "Scenarios", Purpose: "Choose the applications and capabilities to make available on the target.", Route: "/setup/scenarios", StepId: "scenarios", TargetKinds: []string{"local", "remote"}, Tags: []string{"applications", "capabilities", "selection"}},
-	{Id: "setup.core-set", Title: "Core set", Purpose: "Choose the trusted base services that support the selected capabilities.", Route: "/setup/core-set", StepId: "core-set", TargetKinds: []string{"local", "remote"}, Tags: []string{"core", "services", "selection"}, Prerequisites: []string{"setup.scenarios"}},
-	{Id: "setup.resources", Title: "Resources", Purpose: "Review and enable the resources derived from the selected capabilities.", Route: "/setup/resources", StepId: "resources", TargetKinds: []string{"local", "remote"}, Tags: []string{"resources", "dependencies"}, Prerequisites: []string{"setup.scenarios"}},
-	{Id: "setup.credentials", Title: "Credentials", Purpose: "Provide operator-supplied credentials declared by the selected capabilities.", Route: "/setup/credentials", StepId: "credentials", TargetKinds: []string{"local", "remote"}, Tags: []string{"credentials", "access"}, Prerequisites: []string{"setup.scenarios"}},
-	{Id: "setup.host", Title: "Host safeguards", Purpose: "Review host tools and safeguards required by the selected capabilities.", Route: "/setup/host", StepId: "host", TargetKinds: []string{"local", "remote"}, Tags: []string{"host", "permissions", "safeguards"}, Prerequisites: []string{"setup.scenarios"}},
-	{Id: "setup.operating-mode", Title: "Operating mode", Purpose: "Choose restart and operating policies for selected capabilities.", Route: "/setup/operating-mode", StepId: "operating-mode", TargetKinds: []string{"local", "remote"}, Tags: []string{"policy", "restart", "operations"}, Prerequisites: []string{"setup.scenarios"}},
-	{Id: "setup.apply", Title: "Review and apply", Purpose: "Review the proposed changes and explicitly consent before applying them.", Route: "/setup/apply", StepId: "apply", TargetKinds: []string{"local", "remote"}, Tags: []string{"review", "consent", "apply"}, Prerequisites: []string{"setup.scenarios"}},
-	{Id: "setup.validation", Title: "Readiness", Purpose: "Verify the target state and inspect recovery actions after an apply.", Route: "/setup/validation", StepId: "validation", TargetKinds: []string{"local", "remote"}, Tags: []string{"health", "readiness", "verify"}, Prerequisites: []string{"setup.apply"}},
+// placesFile lists the screens on which a person changes something. It holds what a
+// screen is for and how to get there, and never a value that somebody chose.
+//
+//go:embed places.json
+var placesFile []byte
+
+type place struct {
+	ID      string   `json:"id"`
+	Title   string   `json:"title"`
+	Purpose string   `json:"purpose"`
+	Route   string   `json:"route"`
+	Tags    []string `json:"tags"`
 }
+
+var places = func() []place {
+	var list []place
+	if err := json.Unmarshal(placesFile, &list); err != nil {
+		panic("internal/glossary/places.json: " + err.Error())
+	}
+	return list
+}()
 
 func Search(_ context.Context, query string) (*glossaryv1.SearchGlossaryResponse, error) {
 	q := strings.ToLower(strings.TrimSpace(query))
@@ -50,8 +64,7 @@ func Search(_ context.Context, query string) (*glossaryv1.SearchGlossaryResponse
 	ranked := make([]rankedEntry, 0, len(entries))
 	for _, entry := range entries {
 		if q == "" || strings.Contains(strings.ToLower(entry.GetTerm()), q) || strings.Contains(strings.ToLower(entry.GetDescription()), q) {
-			copy := *entry
-			ranked = append(ranked, rankedEntry{entry: &copy, score: glossaryScore(entry, q)})
+			ranked = append(ranked, rankedEntry{entry: proto.CloneOf(entry), score: glossaryScore(entry, q)})
 		}
 	}
 	sort.SliceStable(ranked, func(i, j int) bool { return ranked[i].score > ranked[j].score })
@@ -80,27 +93,27 @@ func glossaryScore(entry *glossaryv1.GlossaryEntry, query string) int {
 func SearchConfiguration(_ context.Context, query, target string) (*glossaryv1.SearchConfigurationResponse, error) {
 	q := strings.ToLower(strings.TrimSpace(query))
 	result := &glossaryv1.SearchConfigurationResponse{Results: []*glossaryv1.ConfigurationDescriptor{}, Query: q, Target: strings.TrimSpace(target), Fallback: true}
-	for _, descriptor := range configurationDescriptors {
-		if q != "" && configurationScore(descriptor, q) == 0 {
+	for _, place := range places {
+		score := place.score(q)
+		if score == 0 {
 			continue
 		}
-		copy := *descriptor
-		copy.TargetKinds = append([]string(nil), descriptor.TargetKinds...)
-		copy.Tags = append([]string(nil), descriptor.Tags...)
-		copy.Prerequisites = append([]string(nil), descriptor.Prerequisites...)
-		copy.Score = configurationScore(descriptor, q)
-		result.Results = append(result.Results, &copy)
+		result.Results = append(result.Results, &glossaryv1.ConfigurationDescriptor{
+			Id: place.ID, Title: place.Title, Purpose: place.Purpose, Route: place.Route,
+			TargetKinds: []string{"local", "remote"}, Tags: slices.Clone(place.Tags), Score: score,
+		})
 	}
 	sort.SliceStable(result.Results, func(i, j int) bool { return result.Results[i].GetScore() > result.Results[j].GetScore() })
 	result.Count = int32(len(result.Results))
 	return result, nil
 }
 
-func configurationScore(descriptor *glossaryv1.ConfigurationDescriptor, query string) float32 {
+// score is how well a screen fits the words of a question: 0 is not at all.
+func (p place) score(query string) float32 {
 	if query == "" {
 		return 0.5
 	}
-	if strings.EqualFold(descriptor.GetId(), query) || strings.EqualFold(descriptor.GetStepId(), query) {
+	if strings.EqualFold(p.ID, query) || strings.EqualFold(p.Title, query) {
 		return 1
 	}
 	tokens := configurationQueryTokens(query)
@@ -111,10 +124,9 @@ func configurationScore(descriptor *glossaryv1.ConfigurationDescriptor, query st
 		values []string
 		weight float32
 	}{
-		{[]string{descriptor.GetId(), descriptor.GetStepId(), descriptor.GetTitle()}, 3},
-		{descriptor.GetTags(), 2},
-		{[]string{descriptor.GetPurpose()}, 1},
-		{descriptor.GetPrerequisites(), 1},
+		{[]string{p.ID, p.Title}, 3},
+		{p.Tags, 2},
+		{[]string{p.Purpose}, 1},
 	}
 	matchedWeight := float32(0)
 	for _, token := range tokens {

@@ -27,44 +27,38 @@ lifecycle markers, caches, and generated runtime state are not.
 
 ## The decision table
 
-| Decision | Truth | Written by | Wizard step |
-|---|---|---|---|
-| Scenario exists, and what it needs | `scenarios/<n>/.vrooli/service.json` | Scenario author | — |
-| Scenario is system-required | `service.system_required` | Scenario author | 1 (locked on) |
-| Scenario enabled on this install | `operator-state.scenarios.<n>.enabled` | Operator | 1 |
-| Supervision seed | `operator-state.core.seed` | Operator | 2 |
-| Trusted supervision base | `operator-state.core.trusted_base` | Control plane | 2 (visible, locked) |
-| Computed supervision closure | Declared scenario/resource dependencies | Control plane | 2 (preview) |
-| Scenario runtime shape | `runtime.kind` | Scenario author | 7 (hides the toggle for `on_demand`/`one_shot`) |
-| Auto-restart recommendation | `runtime.auto_restart_default` | Scenario author | 7 (pre-fills) |
-| Auto-restart on this install | `operator-state.scenarios.<n>.auto_restart` | Operator | 7 |
-| Scenario → scenario dependencies | `dependencies.scenarios` | Scenario author | 1 (cascade) |
-| Resource required by a scenario | `dependencies.resources` | Scenario author | 3 (locked on) |
-| Resource optional for a scenario | `optional_dependencies` | Scenario author | 3 (toggleable) |
-| **Resource enabled on this install** | `operator-state.resources.<n>.enabled` | Operator | 3 |
-| Credential declared | `credentials.descriptors[]` on a manifest | Author | 4 |
-| Credential **value** | Credential authority | Operator, write-only | 4 |
-| Host tool required | `hostTools[]` on a manifest | Author | 6 (locked on) |
-| Host tool opted in | `operator-state.host_tools.<n>.opted_in` | Operator | 6 |
-| Safeguard declared, with its risk | `internal/safeguards/<n>/safeguard.json` | Author | 6 |
-| Safeguard opted in | `operator-state.host_safeguards.<n>.opted_in` | Operator | 6 |
-| Safeguard config values | `operator-state.host_safeguards.<n>.config` | Operator | 6 |
-| Setup completed, and with what | `operator-state` completion marker | Apply | 8 |
-| Degraded acknowledgement | `operator-state` | Operator | 9 |
-| Trust posture | `operator-state.trust_posture` | Control plane | — *(preserved, never written here)* |
-| Active profile | `operator-state.active_profile` | Onboarding profile provenance | Welcome / goal intake |
-| Scenario integration requirement | `service.json#integrations[]` | Scenario author; Onboarding reports deferred readiness | 5 |
-| Hub scenario/context binding | Integration Hub connection metadata | Not managed by Onboarding | — |
+| Decision | Truth | Written by |
+|---|---|---|
+| Scenario exists, and what it needs | `scenarios/<n>/.vrooli/service.json` | Scenario author |
+| Scenario is system-required | `service.system_required` | Scenario author |
+| **How a scenario runs on this install** | `operator-state.apps.<n>.mode` | Operator, through the control plane |
+| What is kept on | Locked scenarios, `always_on` scenarios, and what those need | Computed by the control plane |
+| Scenario runtime shape | `runtime.kind` | Scenario author |
+| Scenario → scenario dependencies | `dependencies.scenarios` | Scenario author |
+| Resource required by a scenario | `dependencies.resources` | Scenario author |
+| Resource optional for a scenario | `optional_dependencies` | Scenario author |
+| **Resource enabled on this install** | `operator-state.resources.<n>.enabled` | Operator |
+| Credential declared | `credentials.descriptors[]` on a manifest | Author |
+| Credential **value** | Credential authority | Operator, write-only |
+| Host tool required | `hostTools[]` on a manifest | Author |
+| Host tool opted in | `operator-state.host_tools.<n>.opted_in` | Operator |
+| Safeguard declared, with its risk | `internal/safeguards/<n>/safeguard.json` | Author |
+| Safeguard opted in | `operator-state.host_safeguards.<n>.opted_in` | Operator |
+| Safeguard config values | `operator-state.host_safeguards.<n>.config` | Operator |
+| Setup completed, and with what | `operator-state` completion marker | Apply |
+| Trust posture | `operator-state.trust_posture` | Control plane |
+| Scenario integration requirement | `service.json#integrations[]` | Scenario author; Onboarding reports deferred readiness |
+| Hub scenario/context binding | Integration Hub connection metadata | Not managed by Onboarding |
 
-The bold row is the one that historically had two authorities. Resource
+`mode` is the one setting for how a scenario runs. Resource
 enablement lives in operator state and nowhere else: `vrooli resource enable`
-writes it there, the wizard writes it there, and the repository service manifest
+writes it there, the library writes it there, and the repository service manifest
 carries only declarative dependency data.
 
 ## One writer
 
 `internal/operatorstate` is the only component that writes
-`~/.vrooli/state/vrooli/vrooli-onboarding/operator-state.json`. Every other component — the wizard, the CLI,
+`~/.vrooli/state/vrooli/vrooli-onboarding/operator-state.json`. Every other component — this app,
 `vrooli resource enable`, setup, autoheal, vrooli-bridge — patches through it.
 
 Its write is: **load → merge the field-scoped patch → validate against the schema
@@ -81,38 +75,29 @@ context cancellation. Three consequences:
 
 Adding a writer that bypasses the service is a test failure.
 
-The core-set endpoint validates `trusted_base ⊆ seed` before it writes and
-computes the preview with the same supervision service consumed by the control
-plane. `scenarios.<name>.auto_restart` is deliberately absent from that
-calculation: it controls lifecycle restart preference, not supervision
-membership.
+What is kept on is never stored. It is worked out from the modes by the same
+supervision service the control plane uses, so the two cannot disagree.
 
 ## Resolution order
 
 To answer "what is the effective value of X", the service walks a fixed order
 per concern. These are the contract; no surface reimplements them.
 
-**Scenario enabled**
+**How a scenario runs**
 ```
-1. service.json → service.system_required = true   →  always enabled, no override
-2. operator-state → scenarios.<n>.enabled          →  if present
-3. manifest default
-```
-
-**Auto-restart**
-```
-1. operator-state → scenarios.<n>.auto_restart     →  if present
-2. service.json   → runtime.auto_restart_default   →  if present
-3. schema default (false)
+1. service.json   → service.system_required = true →  always_on, cannot be changed
+2. operator-state → apps.<n>.mode                 →  if present
+3. no mode                                         →  never set up on this install
 ```
 
-The Operating mode step reads scenario recommendations for the selected target.
-The scenario query cache is keyed by that target. If a refresh fails, cached
-rows stay visible but become read-only on failure and while an explicit retry
-is in progress. The step does not automatically repeat the failed read. Without
-a cached list, it shows a clear retry state and renders no guessed
-manifest defaults. A failed read does not patch operator state. The saved
-`scenarios.<n>.auto_restart` value remains authoritative after recovery.
+| Mode | What it means |
+|---|---|
+| `always_on` | Started with the computer, and started again when it stops |
+| `when_needed` | Asleep until somebody or something needs it |
+| `put_away` | Does not start. Its data stays |
+
+A scenario that is set up starts as `always_on`, unless it only comes along for
+another one: then it is `when_needed`.
 
 **Host tool / safeguard**
 ```
@@ -126,28 +111,34 @@ manifest defaults. A failed read does not patch operator state. The saved
 2. safeguard manifest's declared default
 ```
 
-## The operator surface feed
+## Where something is changed
 
-The typed V2 host-requirements endpoint returns every operator-controllable decision the **current
-catalog** declares — with its type, schema, risk, privilege, and default. The UI
-renders forms from it. The configuration-search provider in
-[`.vrooli/search.json`](../../.vrooli/search.json) indexes safe names, purposes, tags,
-stable wizard routes, target applicability, and prerequisites; it never indexes
-configured values, credential addresses, or secret fields. The API serves the same
-metadata locally when search-hub is unavailable.
+Tools, protections, parts and keys come from the files of what is installed. A new
+one appears on the screens by itself.
 
-This is what keeps the wizard hardcode-free. A safeguard that declares a new
-config field, or a resource that declares a new credential descriptor, appears in
-the UI with no code change. It also means the answer to "what can I configure?"
-is computed from manifests rather than maintained as a list that drifts.
+`api/internal/glossary/places.json` lists the screens on which a person changes
+something: what each is for, its address and the words people use for it. Search Hub
+asks for it through [`.vrooli/search.json`](../../.vrooli/search.json). It never holds
+a value or a key. A new screen of that sort gets a row; a test checks that every
+address exists.
 
-Search ownership is split deliberately: `.vrooli/search.json` owns the provider
-contract and evidence corpus, the typed `SearchConfiguration` RPC owns filtering
-and metadata redaction, and the UI owns only navigation. Add or change a safe
-descriptor in the provider feed when a supported setup route changes; keep
-credential values and target-private addresses out of the feed. Search results
-deep-link to the stable step route with `target`, `setting`, and draft context
-preserved in the URL.
+## Data files
+
+No app is named in code. These files are built into the API; a wrong one fails
+its tests.
+
+| File | Holds |
+|---|---|
+| `api/internal/setup/rules.json` | The paragraph, every rule with its words, the job behind "Updates", and for coding agents: how each kind of bill is said and the maker's page. Not which agents there are |
+| `api/internal/setup/wants.json` | The wishes of the first day and their apps |
+| `api/internal/glossary/places.json` | The screens on which something is changed |
+| `api/internal/firstjob/jobs.json` | The ready-made jobs: paragraph, choices and what the agent is told |
+| `api/internal/firstjob/toolkits.json` | Kinds of project: how their tests run and how the result is counted |
+| `api/internal/computers/apps.json` | Which app rents computers |
+| `.vrooli/agent-manager/first-job.json` | How a coding agent works on a first job |
+
+A new rule also needs a provider in `api/internal/wiring/setup.go`. A new kind of project
+needs only a row.
 
 ## Environment
 
@@ -164,16 +155,10 @@ The lifecycle exports these. Set them yourself only when running a piece by hand
 
 `VROOLI_ROOT` selects the repository catalog when set; unset it to select a
 bundle catalog through `BUNDLE_ROOT`. `VROOLI_STORAGE_ROOT` can keep operator
-state at the same location across that catalog transition. If a bundle catalog
-is unavailable, profile-session reconciliation returns `unavailable` with a
-retry action. If the catalog exists but no longer supplies the saved profile,
-it returns `profile_revoked` and asks the operator to choose a supported profile.
-Both read paths preserve the saved answers without rewriting the session. Once
-the profile is staged again, the same selection and answers reconcile without a
-new prompt write.
+state at the same location across that catalog transition.
 
 ## Cross-References
 
 - [`/docs/configuration/architecture.md`](../../../../docs/configuration/architecture.md) — the fleet-wide contract
 - [`/.vrooli/schemas/operator-state.schema.json`](../../../../.vrooli/schemas/operator-state.schema.json)
-- [Data](../concepts/DATA.md) · [Wizard flow](../WIZARD_FLOW.md)
+- [Data](../concepts/DATA.md) · [Screens](../SCREENS.md)

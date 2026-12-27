@@ -1,0 +1,11 @@
+{
+  "$comment": "What do you want? Six answers for the first day. An app without one still works; it is found by its name.",
+  "wants": [
+    {"id": "fix-code", "sentence": "Fix my code while I sleep", "app": "web-console", "stays_on": true},
+    {"id": "talk", "sentence": "Type by talking", "app": "audio-tools"},
+    {"id": "plan-day", "sentence": "Plan my day for me", "app": "personal-planner", "stays_on": true},
+    {"id": "email", "sentence": "Draft my email replies", "app": "vrooli-mail", "stays_on": true},
+    {"id": "dinner", "sentence": "Plan dinners and the shopping", "app": "nutrition-planner"},
+    {"id": "pictures", "sentence": "Make pictures offline", "app": "image-tools"}
+  ]
+}

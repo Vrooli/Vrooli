@@ -1,0 +1,283 @@
+{
+  "_metadata": {
+    "description": "Every change is first an exact plan, and one engine carries it out.",
+    "module": "onboarding.changes",
+    "schema_version": "1.0.0"
+  },
+  "requirements": [
+    {
+      "id": "ONB-LIB-PLAN",
+      "title": "The library shall turn wishes into one exact plan that lists what comes along, what is lost and what is in the way, before anything is done.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-005",
+      "category": "changes",
+      "description": "Refusals name the apps that would stop working.",
+      "depends_on": [],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/library/plan_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Helpers, parts, tools of the computer, refusals, warnings and order."
+        }
+      ]
+    },
+    {
+      "id": "ONB-LIB-YES",
+      "title": "When a person says yes, the system shall carry out that plan only once and only if it is still the same.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-005",
+      "category": "changes",
+      "description": "A plan that moved, is too old or is blocked is refused. The same yes twice is one change.",
+      "depends_on": [
+        "ONB-LIB-PLAN"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/engine/library_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Old, mixed, expired, blocked and repeated yeses."
+        }
+      ]
+    },
+    {
+      "id": "ONB-LIB-UNDO",
+      "title": "When a change is finished, the system shall offer the wishes that undo what was done, unless something was deleted for good.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-005",
+      "category": "changes",
+      "description": "One failure holds back only the steps that need it.",
+      "depends_on": [
+        "ONB-LIB-YES"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/engine/library_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Add and go back, one failure, and a deletion."
+        }
+      ]
+    },
+    {
+      "id": "ONB-LIB-HISTORY",
+      "title": "The library shall list earlier changes newest first, each in one sentence, with how many steps were not done and whether it can be undone.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-005",
+      "category": "changes",
+      "description": "Read from the journal. A damaged file costs its own row, never the list.",
+      "depends_on": [],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/engine/library_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Order, pages, failures, a damaged file, and runs that were not made in the library."
+        }
+      ]
+    },
+    {
+      "id": "ONB-APPLY-EXECUTES",
+      "title": "When the operator confirms setup, the system shall install opted-in host tools, apply opted-in safeguards, enable selected resources, and start selected scenarios.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-005",
+      "category": "changes",
+      "description": "Apply delegates each action to its owning control-plane handler. Onboarding orders the work and reports it; it does not carry a private host-repair implementation, which the repository contract reserves for the control plane.",
+      "depends_on": [
+        "ONB-STATE-COMPLETION-MARKER"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/engine/selection_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Evidence: each action reaches its control-plane handler in dependency order with a fake executor."
+        }
+      ]
+    },
+    {
+      "id": "ONB-APPLY-PER-ITEM-RESULT",
+      "title": "The apply report shall name every attempted item with its outcome and, for a failure, its remediation.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-005",
+      "category": "changes",
+      "description": "A single aggregate success or failure is unusable. The operator needs to know which safeguard needed a privilege it did not have, and what to do next.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/engine/selection_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Evidence: a mixed run reports per-item outcomes and a remediation on each failure."
+        }
+      ],
+      "depends_on": []
+    },
+    {
+      "id": "ONB-APPLY-IDEMPOTENT",
+      "title": "When apply runs twice with unchanged operator state, the second run shall change no host state and shall report every item as already satisfied.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-005",
+      "category": "changes",
+      "description": "Re-entry is the normal case, not the exception. A re-apply that reinstalls tools or restarts healthy scenarios makes operators avoid the system.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/engine/selection_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Evidence: the second run issues no mutating call against the fake executor."
+        }
+      ],
+      "depends_on": []
+    },
+    {
+      "id": "ONB-APPLY-PARTIAL-FAILURE",
+      "title": "If one apply item fails, then the system shall continue the remaining independent items and shall record the run as partially applied.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-005",
+      "category": "changes",
+      "description": "Stopping at the first failure leaves the host in a less-configured state than proceeding would. Items that depend on the failed one are skipped with the dependency named.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/engine/selection_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Evidence: an induced failure skips dependants, completes independents, and marks the run partial."
+        }
+      ],
+      "depends_on": []
+    },
+    {
+      "id": "ONB-LIB-CHANGED-COPY",
+      "title": "If an app was changed on this computer, then an update shall be refused unless the person says that the changed copy is set aside, and undoing shall never say it for them.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-010",
+      "description": "The installer keeps the changed copy beside the new one.",
+      "depends_on": [],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/library/plan_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "With and without the word of the person, and both ways back."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/engine/library_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "The installer gets exactly the wish that was agreed."
+        }
+      ],
+      "category": "changes"
+    },
+    {
+      "id": "ONB-LIB-EVERY-WORD",
+      "title": "Every kind of wish shall give a step or a reason, and every field of a wish shall count.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-005",
+      "description": "A field that nobody reads is a promise that is not kept: a wish to delete one old copy would remove the app.",
+      "depends_on": [
+        "ONB-LIB-PLAN"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/library/plan_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Changes each field of each wish of the contract, and expects another plan."
+        }
+      ],
+      "category": "changes"
+    },
+    {
+      "id": "ONB-LIB-PERSON",
+      "title": "A yes shall come from a person. A program shall get the page where a person can say it.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-005",
+      "description": "An agent may plan. The plan names its page, and a refused yes names the address. What only a person may allow is taken out of an agent's wish before it is planned.",
+      "depends_on": [
+        "ONB-LIB-YES"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/handlers/library/address_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "The page in a plan, here and for another computer, the refusal of an agent, and an agent's wish without what a person has to allow."
+        },
+        {
+          "type": "test",
+          "ref": "api/handlers/library/library_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Who may open and who may change."
+        }
+      ],
+      "category": "changes"
+    },
+    {
+      "id": "ONB-LIB-DATA-FIRST",
+      "title": "Before another release uses what was made with an app, the plan shall say whether a copy is made first, and without room for one it shall be refused.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-010",
+      "description": "How much there is may change while a person reads, so it does not change the plan.",
+      "depends_on": [
+        "ONB-LIB-PLAN"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/library/plan_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "What a plan says about the data, the warning when a person goes on without a copy, and that saving something does not spoil the yes."
+        }
+      ],
+      "category": "changes"
+    },
+    {
+      "id": "ONB-LIB-TRY-AGAIN",
+      "title": "When a release was used here and then failed, the library shall not try it again until a person says so, and shall say why each copy was kept and where it lies.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-010",
+      "category": "changes",
+      "description": "A newer release is tried as usual. Where a copy lies is told only to a person who may change that computer.",
+      "depends_on": [],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/library/plan_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "The yes, what it means, and the room the copies take."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/library/library_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Every reason, also one that is not known."
+        },
+        {
+          "type": "test",
+          "ref": "api/handlers/library/library_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "A person, somebody and an agent, here and at another computer."
+        }
+      ]
+    }
+  ]
+}

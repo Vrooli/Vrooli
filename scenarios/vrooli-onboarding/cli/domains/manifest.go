@@ -4,34 +4,35 @@ import (
 	"fmt"
 
 	"github.com/vrooli/cli-core/cliapp"
-	applyv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/apply"
-	capabilitiesv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/capabilities"
+	computersv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/computers"
 	credentialsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/credentials"
+	firstjobv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/firstjob"
 	glossaryv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/glossary"
 	hostv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/host"
+	housev1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/house"
+	keysv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/keys"
+	libraryv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/library"
 	operatorinputsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/operatorinputs"
 	operatorstatev1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/operatorstate"
 	permissionsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/permissions"
-	profilesv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/profiles"
 	readinessv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/readiness"
-	resourcesv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/resources"
 	selectionv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/selection"
-	sessionv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/session"
+	setupv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/setup"
+	supportv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/support"
 	"google.golang.org/protobuf/reflect/protoreflect"
-	capabilitiesdomain "vrooli-onboarding/cli/domains/capabilities"
-	controldomain "vrooli-onboarding/cli/domains/control"
+	accountdomain "vrooli-onboarding/cli/domains/account"
+	computersdomain "vrooli-onboarding/cli/domains/computers"
 	credentialsdomain "vrooli-onboarding/cli/domains/credentials"
+	handoffdomain "vrooli-onboarding/cli/domains/handoff"
+	hostdomain "vrooli-onboarding/cli/domains/host"
+	jobdomain "vrooli-onboarding/cli/domains/job"
+	keysdomain "vrooli-onboarding/cli/domains/keys"
+	librarydomain "vrooli-onboarding/cli/domains/library"
 	operatordomain "vrooli-onboarding/cli/domains/operator"
 	permissionsdomain "vrooli-onboarding/cli/domains/permissions"
 	readinessdomain "vrooli-onboarding/cli/domains/readiness"
-	selectiondomain "vrooli-onboarding/cli/domains/selection"
-	wizarddomain "vrooli-onboarding/cli/domains/wizard"
+	setupdomain "vrooli-onboarding/cli/domains/setup"
 )
-
-// cliSurfaceRouteReferences keeps the source-level route contract searchable
-// for the onboarding CLI surface audit. The actual command bindings remain
-// descriptor-driven from cli/manifest.json.
-const cliSurfaceRouteReferences = "/vrooli.vrooli_onboarding.v1.apply.ApplyService/ReviewApply /vrooli.vrooli_onboarding.v1.apply.ApplyService/CancelApply /vrooli.vrooli_onboarding.v1.session.SessionService/GetDraft /vrooli.vrooli_onboarding.v1.session.SessionService/SaveDraft /vrooli.vrooli_onboarding.v1.session.SessionService/DiscardDraft /vrooli.vrooli_onboarding.v1.session.SessionService/SaveProfileSession /vrooli.vrooli_onboarding.v1.session.SessionService/GetProfileSession /vrooli.vrooli_onboarding.v1.glossary.GlossaryService/SearchConfiguration /vrooli.vrooli_onboarding.v1.glossary.GlossaryService/SearchGlossary /vrooli.vrooli_onboarding.v1.capabilities.CapabilitiesService/VerifyCapability /vrooli.vrooli_onboarding.v1.permissions.PermissionRegistryService/ListPermissions /vrooli.vrooli_onboarding.v1.permissions.PermissionRegistryService/ReadPermission /vrooli.vrooli_onboarding.v1.permissions.PermissionRegistryService/WritePermission"
 
 // LoadManifestGroups is the one CLI registration point. It builds the
 // command tree from manifest bindings and uses cli-core's descriptor-backed
@@ -46,63 +47,39 @@ func LoadManifestGroups(core *cliapp.ScenarioApp, manifest []byte) ([]cliapp.Com
 	groups := []struct {
 		name     string
 		services []serviceSpec
-		flat     bool
+		// handlers are the commands that say more than their answer, by binding.
+		handlers map[string]cliapp.PrimitiveHandler
 	}{
-		{"glossary", []serviceSpec{{string(glossaryv1.File_vrooli_onboarding_v1_glossary_glossary_proto.Services().Get(0).FullName()), readMap("SearchGlossary", "SearchConfiguration")}}, true},
-		{"readiness", []serviceSpec{{string(readinessv1.File_vrooli_onboarding_v1_readiness_readiness_proto.Services().Get(0).FullName()), readMap("GetReadiness")}}, true},
-		{"apply", []serviceSpec{{string(applyv1.File_vrooli_onboarding_v1_apply_apply_proto.Services().Get(0).FullName()), readMap("GetApplyRun", "GetApplyPlan")}}, false},
-		{"resources", []serviceSpec{{string(resourcesv1.File_vrooli_onboarding_v1_resources_resources_proto.Services().Get(0).FullName()), readMap("ListResources", "GetResource", "GetResourceHealth", "ListDerivedResources")}}, false},
+		{"library", []serviceSpec{
+			{string(libraryv1.File_vrooli_onboarding_v1_library_library_proto.Services().Get(0).FullName()), readMap("GetOverview", "ListApps", "GetApp", "ListParts", "PlanChange", "GetChange", "ListChanges")},
+			{string(housev1.File_vrooli_onboarding_v1_house_house_proto.Services().Get(0).FullName()), readMap("GetHouse")},
+		}, librarydomain.ManifestHandlers(core)},
+		{"keys", []serviceSpec{{string(keysv1.File_vrooli_onboarding_v1_keys_keys_proto.Services().Get(0).FullName()), readMap("ListKeys")}}, keysdomain.ManifestHandlers(core)},
+		{"setup", []serviceSpec{
+			{string(setupv1.File_vrooli_onboarding_v1_setup_setup_proto.Services().Get(0).FullName()), readMap("GetSetup", "ListWants", "PlanSetup", "ExportSetup", "GetRecovery", "GetLeaving")},
+			{string(libraryv1.File_vrooli_onboarding_v1_library_library_proto.Services().Get(0).FullName()), readMap()},
+		}, setupdomain.ManifestHandlers(core)},
+		{"job", []serviceSpec{{string(firstjobv1.File_vrooli_onboarding_v1_firstjob_firstjob_proto.Services().Get(0).FullName()), readMap("GetJobForm", "GetJobRun", "ListRepeats")}}, jobdomain.ManifestHandlers(core)},
+		{"computers", []serviceSpec{{string(computersv1.File_vrooli_onboarding_v1_computers_computers_proto.Services().ByName("ComputersService").FullName()), readMap("ListComputers", "ListKnocks", "ListWaiting", "PlanMove", "GetMove", "ListNearby", "GetAsk")}}, computersdomain.ManifestHandlers(core)},
+		{"support", []serviceSpec{{string(supportv1.File_vrooli_onboarding_v1_support_support_proto.Services().ByName("SupportService").FullName()), readMap("GetSupport")}}, accountdomain.ManifestHandlers(core)},
+		{"account", []serviceSpec{{string(supportv1.File_vrooli_onboarding_v1_support_support_proto.Services().ByName("AccountService").FullName()), readMap("GetAccount", "GetSignIn")}}, accountdomain.ManifestHandlers(core)},
+		{"glossary", []serviceSpec{{string(glossaryv1.File_vrooli_onboarding_v1_glossary_glossary_proto.Services().Get(0).FullName()), readMap("SearchGlossary", "SearchConfiguration")}}, nil},
+		{"readiness", []serviceSpec{{string(readinessv1.File_vrooli_onboarding_v1_readiness_readiness_proto.Services().Get(0).FullName()), readMap("GetReadiness")}}, readinessdomain.ManifestHandlers(core)},
 		{"operator", []serviceSpec{
 			{string(operatorstatev1.File_vrooli_onboarding_v1_operatorstate_operatorstate_proto.Services().Get(0).FullName()), readMap("GetOperatorState")},
 			{string(operatorinputsv1.File_vrooli_onboarding_v1_operatorinputs_operatorinputs_proto.Services().Get(0).FullName()), readMap("ListOperatorInputs")},
 			{string(readinessv1.File_vrooli_onboarding_v1_readiness_readiness_proto.Services().Get(0).FullName()), readMap("GetReadiness")},
-			{string(selectionv1.File_vrooli_onboarding_v1_selection_selection_proto.Services().Get(0).FullName()), readMap("ListScenarios")},
-		}, false},
-		{"permissions", []serviceSpec{{string(permissionsv1.File_vrooli_onboarding_v1_permissions_permissions_proto.Services().Get(0).FullName()), readMap("ListPermissions", "ReadPermission", "WritePermission")}}, false},
-		{"capabilities", []serviceSpec{{string(capabilitiesv1.File_vrooli_onboarding_v1_capabilities_capabilities_proto.Services().Get(0).FullName()), readMap("ListCapabilities", "GetCapabilityStatus", "PreviewCapability", "VerifyCapability")}}, false},
-		{"profiles", []serviceSpec{{string(profilesv1.File_vrooli_onboarding_v1_profiles_profiles_proto.Services().Get(0).FullName()), readMap("ListProfiles", "EvaluateProfile")}}, false},
-		{"credentials", []serviceSpec{{string(credentialsv1.File_vrooli_onboarding_v1_credentials_credentials_proto.Services().Get(0).FullName()), readMap("ListCredentials", "DiagnoseCredentials")}}, false},
-		{"scenarios", []serviceSpec{{string(selectionv1.File_vrooli_onboarding_v1_selection_selection_proto.Services().Get(0).FullName()), readMap("ListScenarios")}}, false},
-		{"union", []serviceSpec{{string(selectionv1.File_vrooli_onboarding_v1_selection_selection_proto.Services().Get(0).FullName()), readMap("GetUnion")}}, false},
-		{"handoff", []serviceSpec{{string(selectionv1.File_vrooli_onboarding_v1_selection_selection_proto.Services().Get(0).FullName()), readMap("GetHandoff")}}, false},
-		{"control", []serviceSpec{{string(selectionv1.File_vrooli_onboarding_v1_selection_selection_proto.Services().Get(0).FullName()), readMap("GetClosure")}}, true},
-		{"host", []serviceSpec{{string(hostv1.File_vrooli_onboarding_v1_host_host_proto.Services().Get(0).FullName()), readMap("ListHostRequirements")}}, false},
-		{"wizard", []serviceSpec{
-			{string(sessionv1.File_vrooli_onboarding_v1_session_session_proto.Services().Get(0).FullName()), readMap("GetSession", "GetStepModel", "GetDraft", "GetProfileSession")},
-			{string(selectionv1.File_vrooli_onboarding_v1_selection_selection_proto.Services().Get(0).FullName()), readMap()},
-			{string(applyv1.File_vrooli_onboarding_v1_apply_apply_proto.Services().Get(0).FullName()), readMap("GetApplyRun", "GetApplyPlan")},
-		}, false},
+		}, operatordomain.ManifestHandlers(core)},
+		{"permissions", []serviceSpec{{string(permissionsv1.File_vrooli_onboarding_v1_permissions_permissions_proto.Services().Get(0).FullName()), readMap("ListPermissions", "ReadPermission", "WritePermission")}}, permissionsdomain.ManifestHandlers(core)},
+		{"credentials", []serviceSpec{{string(credentialsv1.File_vrooli_onboarding_v1_credentials_credentials_proto.Services().Get(0).FullName()), readMap("DiagnoseCredentials")}}, credentialsdomain.ManifestHandlers(core)},
+		{"handoff", []serviceSpec{{string(selectionv1.File_vrooli_onboarding_v1_selection_selection_proto.Services().Get(0).FullName()), readMap("GetHandoff")}}, handoffdomain.ManifestHandlers(core)},
+		{"host", []serviceSpec{{string(hostv1.File_vrooli_onboarding_v1_host_host_proto.Services().Get(0).FullName()), readMap("ListHostRequirements")}}, hostdomain.ManifestHandlers(core)},
 	}
 
 	var commandGroups []cliapp.CommandGroup
 	var subcommandGroups []cliapp.SubcommandGroup
 	for _, group := range groups {
-		extra := map[string]cliapp.PrimitiveHandler(nil)
-		if group.name == "credentials" {
-			extra = credentialsdomain.ManifestHandlers(core)
-		}
-		if group.name == "capabilities" {
-			extra = capabilitiesdomain.ManifestHandlers(core)
-		}
-		if group.name == "operator" {
-			extra = operatordomain.ManifestHandlers(core)
-		}
-		if group.name == "permissions" {
-			extra = permissionsdomain.ManifestHandlers(core)
-		}
-		if group.name == "host" {
-			extra = controldomain.ManifestHandlers(core)
-		}
-		if group.name == "readiness" {
-			extra = readinessdomain.ManifestHandlers(core)
-		}
-		if group.name == "union" {
-			extra = selectiondomain.ManifestHandlers(core)
-		}
-		if group.name == "wizard" {
-			extra = wizarddomain.ManifestHandlers(core)
-		}
-		loaded, err := loadGroup(core, manifest, group.name, group.services, extra)
+		loaded, err := loadGroup(core, manifest, group.name, group.services, group.handlers)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -158,12 +135,8 @@ func operationalMethods(service string) map[string]bool {
 	switch service {
 	case string(readinessv1.File_vrooli_onboarding_v1_readiness_readiness_proto.Services().Get(0).FullName()):
 		result["GetReadiness"] = true
-	case string(resourcesv1.File_vrooli_onboarding_v1_resources_resources_proto.Services().Get(0).FullName()):
-		result["GetResourceHealth"] = true
 	case string(credentialsv1.File_vrooli_onboarding_v1_credentials_credentials_proto.Services().Get(0).FullName()):
 		result["DiagnoseCredentials"] = true
-	case string(hostv1.File_vrooli_onboarding_v1_host_host_proto.Services().Get(0).FullName()):
-		result["GetHostFacts"] = true
 	}
 	return result
 }

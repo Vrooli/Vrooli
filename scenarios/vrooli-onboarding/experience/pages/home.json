@@ -1,0 +1,143 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "home",
+    "title": "Home",
+    "routes": [
+      "/"
+    ],
+    "purpose": "Say whether everything is fine, show what the person used last, and open an app in one press.",
+    "prd_refs": [
+      "OT-P0-007",
+      "OT-P0-008"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "If something needs the person, that is the title and the first row."
+    },
+    {
+      "statement": "The apps used last can be opened from here."
+    },
+    {
+      "statement": "There is a place to add another app."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "description": "All quiet. Up to six apps, and the way to all of them when there are more.",
+      "setup": {
+        "route": "/"
+      }
+    },
+    {
+      "id": "attention",
+      "description": "One yellow row for each cause, never one for each app."
+    },
+    {
+      "id": "empty",
+      "description": "No app yet. The first one is one press away."
+    },
+    {
+      "id": "loading",
+      "description": "The answer is on its way. The title says what is being fetched."
+    },
+    {
+      "id": "request-error",
+      "description": "The computer did not answer. The reason is said, with one button to ask again."
+    }
+  ],
+  "elements": [
+    {
+      "id": "title",
+      "role": "heading",
+      "description": "The one sentence that says where you are or what is going on."
+    },
+    {
+      "id": "places",
+      "role": "navigation",
+      "description": "Home, Apps, Keys, Rules, Computers."
+    },
+    {
+      "id": "computer",
+      "role": "link",
+      "description": "The name of the computer this is about."
+    },
+    {
+      "id": "get-another",
+      "role": "link",
+      "description": "The way to more apps.",
+      "name": "Get another app"
+    }
+  ],
+  "claims": [
+    {
+      "id": "says-where-you-are",
+      "type": "element-present",
+      "statement": "One title says in a whole sentence or a name what this screen is about.",
+      "tier": "machine",
+      "elements": [
+        "title"
+      ],
+      "states": [
+        "default"
+      ]
+    },
+    {
+      "id": "the-places-stay",
+      "type": "element-present",
+      "statement": "The five places and the name of the computer are in view on every screen.",
+      "tier": "machine",
+      "elements": [
+        "places",
+        "computer"
+      ],
+      "states": [
+        "default"
+      ]
+    },
+    {
+      "id": "never-more-than-six",
+      "type": "custom",
+      "statement": "At 500 apps the list on this screen is as short as at 100.",
+      "tier": "manual"
+    },
+    {
+      "id": "one-cause-one-row",
+      "type": "custom",
+      "statement": "When one cause stops many apps there is one row about the cause.",
+      "tier": "manual"
+    },
+    {
+      "id": "another-app",
+      "type": "element-present",
+      "statement": "The way to another app is on the screen.",
+      "tier": "machine",
+      "elements": [
+        "get-another"
+      ],
+      "states": [
+        "default"
+      ]
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "title": {
+        "selector": "main h1"
+      },
+      "places": {
+        "testid": "shell-nav"
+      },
+      "computer": {
+        "testid": "shell-computer"
+      },
+      "get-another": {
+        "selector": "main a[href*='apps/more']"
+      }
+    }
+  }
+}

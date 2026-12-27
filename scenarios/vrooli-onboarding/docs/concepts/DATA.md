@@ -6,10 +6,30 @@ it must never hold.
 
 ## Storage overview
 
-Onboarding has **no scenario-owned database and no scenario-owned file**. The
-one durable record it participates in is `~/.vrooli/state/vrooli/vrooli-onboarding/operator-state.json`, and that
-document is owned by `internal/operatorstate` in the control plane. Onboarding
-patches it through that service.
+Onboarding has **no database**. The record that matters is
+`~/.vrooli/state/vrooli/vrooli-onboarding/operator-state.json`. It is owned by
+`internal/operatorstate` in the control plane, and onboarding patches it through
+that service.
+
+Next to it are five things of onboarding's own:
+
+- `house.json`: where each room stands, which world was chosen, and which new
+  version of an app its owner said no to. Losing or damaging it costs the look
+  and a question that is asked once more. The next answer starts a new one.
+- `first-jobs/`: one file per first job, with its lines of work, the tests before and
+  after, and the changed files. Only this user can read it. Losing it loses the
+  history and the undo button, never the project.
+- the journal of changes, one file per run. It is how a change is followed, how
+  a yes that was sent twice stays one change, and what "what changed lately"
+  reads. Writers of one file wait for each other, so no step is lost.
+
+- `keys-tried.json`: when a key was tried, what its provider said, and for which
+  version of the key. Never a value. Losing it means that a key was not tried yet.
+- `computers/`: the last answer of each other computer, so a silent one can still
+  be shown; the changes that wait for one; every move, step by step; and rentals
+  that are ending. Losing the pictures costs nothing. Losing the waiting changes
+  means they are not made. While an app moves, its record says which copy runs, so
+  do not delete it then.
 
 ```mermaid
 flowchart LR
@@ -21,7 +41,7 @@ flowchart LR
     S[("operator-state.json")]
   end
   subgraph NONE["Held here"]
-    X["Nothing durable.<br/>Read models are recomputed per request."]
+    X["house.json, first jobs, tried keys, last answers<br/>of other computers, and a journal of changes.<br/>Everything else is worked out again."]
   end
   M --> X
   C -- "configured / unconfigured only" --> X
@@ -38,22 +58,34 @@ flowchart LR
 |---|---|---|
 | Scenario, resource, tool, safeguard declarations | Manifests | Reads |
 | Credential descriptors | Manifests | Reads |
-| Credential **values** | Credential authority | Relays once; never stores, reads, or returns |
-| Scenario enablement, auto-restart override | `operator-state.scenarios.*` | Patches |
+| Credential **values** | Credential authority | Passes a new one on. Reads one only to try it at its own provider, or to show it to the person who asks. Never stores one |
+| How each app runs: `always_on`, `when_needed`, `put_away` | `operator-state.apps.<id>.mode` | Asks the control plane, which stores it and makes it so |
+| What runs, and what was last seen of each engine | Control plane | Reads |
+| Offers and versions from vrooli.com, and added packages | `internal/appinstall` | Reads; asks it to change them |
+| Rooms and world | `house.json` | Owns |
+| What a provider said about a key | `keys-tried.json` | Owns |
+| How keys start, and how one is tried for free | `api/internal/keys/providers.json` | Owns |
+| Last answer of another computer, waiting changes, moves | `computers/` | Owns |
+| The copy of an app's data that travels | `internal/appdata`, in the apps folder | Asks the control plane |
+| Which computers are joined, and what they allow | Vrooli Bridge | Reads; asks it to add or forget |
+| Rentals and their bills | Compute Manager | Reads; asks it to end one |
+| Runs of first jobs | `first-jobs/` | Owns |
+| Times on the shared clock | `operator-state.jobs.*` | Asks the control plane |
+| Who gets the alerts | `operator-state.notifications.recipient` | Patches, only for a person who is signed in |
 | Resource enablement | `operator-state.resources.*` | Patches — and this is the only authority for it |
 | Host tool and safeguard opt-in, safeguard config | `operator-state.host_tools.*`, `host_safeguards.*` | Patches |
-| Completion marker and degraded acknowledgement | `operator-state` | Patches |
+| Whether this computer is set up | `operator-state.completion`, and the mark in `internal/projectstate` | Writes both when something was chosen and nothing needed is missing |
 | Trust posture | `operator-state.trust_posture` | Carries through; excluded from onboarding writes |
-| Core-set authority | `operator-state.core` | Carries through; excluded from onboarding writes |
-| Active profile | `operator-state.active_profile` | Patches the selected profile provenance |
 | Integration declarations | `service.json#integrations[]` | Reads; reports deferred readiness only |
 | Hub connection bindings | Integration Hub connection metadata | Not read or written by Onboarding |
 
 These rows record independent invariants. Trust posture selects token,
 break-glass, node-execution, and JWKS-cache defaults across the whole
-install; the core set grants control-plane fallback protection. Neither is an
-onboarding decision, and both live in a document onboarding writes — so the
-write path must be incapable of touching them.
+install. It is not an onboarding decision, and it lives in a document onboarding
+writes — so the write path must be incapable of touching it.
+
+An app without a mode was never set up on this computer. That is different from
+put away, which a person chose.
 
 ## Schema map
 
@@ -65,9 +97,13 @@ write path must be incapable of touching them.
 | `internal/tools/*/tool.json` | `tool.schema.json` | Tool authors |
 | `internal/safeguards/*/safeguard.json` | `safeguard.schema.json` | Safeguard authors |
 
-Read models — scenarios, host requirements, readiness, union — are derived views
-with no independent schema and no storage. They are recomputed per request, so a
-newly installed scenario appears without a migration or a cache flush.
+Read models — the library, scenarios, host requirements, readiness — are
+derived views with no independent schema and no storage. The library keeps its
+last look in memory for one second and parses only files that changed. The others
+are recomputed per request. A newly installed scenario appears by itself.
+
+Memory figures are measured by the control plane, at most every 20 seconds and
+only while somebody looks. A figure older than five minutes is not shown.
 
 The state schema sets `additionalProperties: false`. That makes an invalid write
 unrecoverable without hand repair, which is why validation happens **before** the
@@ -77,12 +113,16 @@ write rather than at read time.
 
 The document is versioned and additive. A field a binary does not model is
 preserved on write, so an older binary cannot truncate a newer document. This is
-the compatibility guarantee that lets the control plane, the wizard, the CLI, and
+the compatibility guarantee that lets the control plane, this app, and
 a bundled desktop binary of a different vintage share one file.
 
 The retired V1 progress database is not a fallback and is not read.
 
 ## Import, export, and retention
+
+`setup export` writes the apps and rules of a computer, and `setup plan --file`
+reads them on this or another one. It leaves out helpers, which come along by
+themselves, and answers about a person. It never holds a key.
 
 Operator state is inspectable configuration and is safe to read, diff, and copy
 between hosts. Deleting it resets onboarding choices and nothing else.
@@ -91,8 +131,9 @@ Credential material is never part of that copy. Recovery is an explicit
 credential-authority operation through the encrypted bundle export and restore
 commands, and deleting operator state does not delete a credential.
 
-The union export is a derived artifact describing what a target must carry. It
-is regenerated on demand and is never a stored authority.
+Whether the key store works is asked of the store this computer really uses: that of
+the desktop, or Vrooli's own locked file. A server without a desktop can therefore be
+ready. The mark "this computer is set up" asks again and never uses an older answer.
 
 ## Privacy
 

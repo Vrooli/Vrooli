@@ -1,5 +1,4 @@
-// Package host owns the transport-free host requirements, facts, fleet, and
-// host notification configuration contract.
+// Package host is what a computer needs of itself, and the settings that change it.
 package host
 
 import (
@@ -7,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/vrooli/api-core/targetmodel"
+	libraryv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/library"
 )
 
 type Requirement struct {
@@ -16,6 +15,8 @@ type Requirement struct {
 	Reason       string
 	Notes        string
 	Description  string
+	PlainName    string
+	PlainLine    string
 	Risk         string
 	Privilege    string
 	Bundling     string
@@ -29,21 +30,10 @@ type Requirement struct {
 	Remediation  string
 }
 
-type Facts struct {
-	Available            bool
-	Reason               string
-	CPUCount             *int
-	MemoryTotalBytes     *uint64
-	MemoryAvailableBytes *uint64
-	DiskFreeBytes        *uint64
-	GPUs                 []string
-	Platform             string
-}
-
 type Service struct {
+	// ThisComputer signs an answer, so a reader knows which computer it is about.
+	ThisComputer             func() *libraryv1.Computer
 	ListRequirementsFn       func(context.Context, string) ([]Requirement, []Requirement, error)
-	FactsFn                  func(context.Context, string) (Facts, error)
-	TargetsFn                func(context.Context) ([]targetmodel.Target, string, error)
 	PatchSafeguardConfigFn   func(context.Context, string, string, string, any) error
 	SetNotificationRecipient func(context.Context, string, string) error
 }
@@ -53,20 +43,6 @@ func (s Service) ListRequirements(ctx context.Context, target string) ([]Require
 		return nil, nil, fmt.Errorf("host requirements provider is not configured")
 	}
 	return s.ListRequirementsFn(ctx, strings.TrimSpace(target))
-}
-
-func (s Service) Facts(ctx context.Context, target string) (Facts, error) {
-	if s.FactsFn == nil {
-		return Facts{}, fmt.Errorf("host facts provider is not configured")
-	}
-	return s.FactsFn(ctx, strings.TrimSpace(target))
-}
-
-func (s Service) Targets(ctx context.Context) ([]targetmodel.Target, string, error) {
-	if s.TargetsFn == nil {
-		return nil, "", fmt.Errorf("target provider is not configured")
-	}
-	return s.TargetsFn(ctx)
 }
 
 func (s Service) PatchSafeguardConfig(ctx context.Context, target, name, key string, value any) error {

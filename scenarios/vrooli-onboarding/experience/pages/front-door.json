@@ -1,0 +1,82 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "front-door",
+    "title": "Front door",
+    "routes": [
+      "/welcome"
+    ],
+    "purpose": "The first thing anybody sees: what this is for, and one button.",
+    "prd_refs": [
+      "OT-P0-007"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "One button."
+    },
+    {
+      "statement": "What will be looked at is said before it is looked at."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "description": "A closed house, one sentence, one button.",
+      "setup": {
+        "route": "/welcome"
+      }
+    }
+  ],
+  "elements": [
+    {
+      "id": "title",
+      "role": "heading",
+      "description": "The one sentence that says where you are or what is going on."
+    },
+    {
+      "id": "look",
+      "role": "link",
+      "description": "Starts looking at the computer.",
+      "name": "Look around"
+    }
+  ],
+  "claims": [
+    {
+      "id": "says-where-you-are",
+      "type": "element-present",
+      "statement": "One title says in a whole sentence or a name what this screen is about.",
+      "tier": "machine",
+      "elements": [
+        "title"
+      ],
+      "states": [
+        "default"
+      ]
+    },
+    {
+      "id": "one-button",
+      "type": "element-present",
+      "statement": "There is one button.",
+      "tier": "machine",
+      "elements": [
+        "look"
+      ],
+      "states": [
+        "default"
+      ]
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "title": {
+        "selector": "main h1"
+      },
+      "look": {
+        "selector": "main a[href*='welcome/look']"
+      }
+    }
+  }
+}

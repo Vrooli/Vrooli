@@ -4,36 +4,43 @@
 package modules
 
 import (
+	accountH "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/account"
 	applyH "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/apply"
-	capabilitiesH "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/capabilities"
+	computersH "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/computers"
 	credentialsH "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/credentials"
+	firstjobH "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/firstjob"
 	glossaryH "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/glossary"
+	handoffH "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/handoff"
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/health"
 	hostH "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/host"
+	houseH "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/house"
+	keysH "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/keys"
+	libraryH "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/library"
 	operatorinputsH "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/operatorinputs"
 	operatorstateH "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/operatorstate"
 	permissionsH "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/permissions"
-	profilesH "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/profiles"
 	readinessH "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/readiness"
-	resourcesH "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/resources"
-	selectionH "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/selection"
-	sessionH "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/session"
+	setupH "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/setup"
+	supportH "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/support"
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/module"
 
 	apidb "github.com/vrooli/api-core/database"
 	applyv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/apply"
-	capabilitiesv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/capabilities"
+	computersv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/computers"
 	credentialsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/credentials"
+	firstjobv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/firstjob"
 	glossaryv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/glossary"
 	hostv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/host"
+	housev1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/house"
+	keysv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/keys"
+	libraryv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/library"
 	operatorinputsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/operatorinputs"
 	operatorstatev1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/operatorstate"
 	permissionsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/permissions"
-	profilesv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/profiles"
 	readinessv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/readiness"
-	resourcesv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/resources"
 	selectionv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/selection"
-	sessionv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/session"
+	setupv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/setup"
+	supportv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/support"
 	"google.golang.org/protobuf/reflect/protoreflect"
 )
 
@@ -46,32 +53,40 @@ func AllEndpoints() []module.EndpointDescriptor {
 	result := append(append([]module.EndpointDescriptor(nil), health.Endpoints...), operatorinputsH.Endpoints...)
 	result = append(result, readinessH.Endpoints...)
 	result = append(result, applyH.Endpoints...)
-	result = append(result, sessionH.Endpoints...)
-	result = append(result, selectionH.Endpoints...)
-	result = append(result, capabilitiesH.Endpoints...)
+	result = append(result, handoffH.Endpoints...)
 	result = append(result, credentialsH.Endpoints...)
 	result = append(result, hostH.Endpoints...)
 	result = append(result, operatorstateH.Endpoints...)
 	result = append(result, permissionsH.Endpoints...)
-	result = append(result, profilesH.Endpoints...)
-	result = append(result, resourcesH.Endpoints...)
+	result = append(result, libraryH.Endpoints...)
+	result = append(result, houseH.Endpoints...)
+	result = append(result, keysH.Endpoints...)
+	result = append(result, supportH.Endpoints...)
+	result = append(result, accountH.Endpoints...)
+	result = append(result, setupH.Endpoints...)
+	result = append(result, firstjobH.Endpoints...)
+	result = append(result, computersH.Endpoints...)
+	result = append(result, computersH.MovingEndpoints...)
 	return append(result, glossaryH.Endpoints...)
 }
 
 func AllProtoFiles() []ProtoFileEntry {
 	return []ProtoFileEntry{
+		{Module: "library", File: libraryv1.File_vrooli_onboarding_v1_library_library_proto},
+		{Module: "keys", File: keysv1.File_vrooli_onboarding_v1_keys_keys_proto},
+		{Module: "house", File: housev1.File_vrooli_onboarding_v1_house_house_proto},
+		{Module: "setup", File: setupv1.File_vrooli_onboarding_v1_setup_setup_proto},
+		{Module: "firstjob", File: firstjobv1.File_vrooli_onboarding_v1_firstjob_firstjob_proto},
+		{Module: "computers", File: computersv1.File_vrooli_onboarding_v1_computers_computers_proto},
+		{Module: "support", File: supportv1.File_vrooli_onboarding_v1_support_support_proto},
 		{Module: "operatorinputs", File: operatorinputsv1.File_vrooli_onboarding_v1_operatorinputs_operatorinputs_proto},
 		{Module: "readiness", File: readinessv1.File_vrooli_onboarding_v1_readiness_readiness_proto},
 		{Module: "apply", File: applyv1.File_vrooli_onboarding_v1_apply_apply_proto},
-		{Module: "session", File: sessionv1.File_vrooli_onboarding_v1_session_session_proto},
-		{Module: "selection", File: selectionv1.File_vrooli_onboarding_v1_selection_selection_proto},
-		{Module: "capabilities", File: capabilitiesv1.File_vrooli_onboarding_v1_capabilities_capabilities_proto},
+		{Module: "handoff", File: selectionv1.File_vrooli_onboarding_v1_selection_selection_proto},
 		{Module: "credentials", File: credentialsv1.File_vrooli_onboarding_v1_credentials_credentials_proto},
 		{Module: "host", File: hostv1.File_vrooli_onboarding_v1_host_host_proto},
 		{Module: "operatorstate", File: operatorstatev1.File_vrooli_onboarding_v1_operatorstate_operatorstate_proto},
 		{Module: "permissions", File: permissionsv1.File_vrooli_onboarding_v1_permissions_permissions_proto},
-		{Module: "profiles", File: profilesv1.File_vrooli_onboarding_v1_profiles_profiles_proto},
-		{Module: "resources", File: resourcesv1.File_vrooli_onboarding_v1_resources_resources_proto},
 		{Module: "glossary", File: glossaryv1.File_vrooli_onboarding_v1_glossary_glossary_proto},
 	}
 }

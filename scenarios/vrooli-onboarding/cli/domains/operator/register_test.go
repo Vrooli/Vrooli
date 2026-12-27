@@ -4,27 +4,15 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"net/http"
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/vrooli/cli-core/cliapp"
 	clitest "github.com/vrooli/cli-core/cliapptest"
 	operatorstatev1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/operatorstate"
-	localtest "vrooli-onboarding/cli/internal/testutil"
 )
-
-func TestRegisterAndPatchValidation(t *testing.T) {
-	group := Register(&cliapp.ScenarioApp{})
-	if group.Name != "operator" || len(group.Subcommands) != 5 {
-		t.Fatalf("unexpected operator group: %+v", group)
-	}
-	if err := group.Subcommands[1].Run([]string{"--body-file", "missing.json"}); err == nil {
-		t.Fatal("missing patch file should fail")
-	}
-	if err := group.Subcommands[2].Run([]string{"--mode", "own"}); err == nil {
-		t.Fatal("reserved own mode must be refused")
-	}
-}
 
 func TestGenericOperatorPatchRejectsPostureFieldsBeforeAnyRequest(t *testing.T) {
 	for _, field := range []string{"trust_posture", "update_control", "session_mode"} {
@@ -36,35 +24,34 @@ func TestGenericOperatorPatchRejectsPostureFieldsBeforeAnyRequest(t *testing.T) 
 	}
 }
 
-func TestCommandsUseV2ReadAndPatchRoutes(t *testing.T) {
+func TestAPatchNamesOnlyWhatIsInTheFile(t *testing.T) {
+	var asked struct {
+		State      map[string]any
+		UpdateMask string
+	}
 	core := clitest.NewTestApp(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodPost {
-			_, _ = w.Write([]byte(`{}`))
-			return
+		if err := json.NewDecoder(r.Body).Decode(&asked); err != nil {
+			t.Error(err)
 		}
-		if r.Method == http.MethodPatch {
-			w.WriteHeader(http.StatusOK)
-			_, _ = w.Write([]byte(`{"ok":true}`))
-			return
-		}
-		_, _ = w.Write([]byte(`{"status":"ready","scenarios":[],"host_safeguards":{}}`))
+		_, _ = w.Write([]byte(`{"state":{"apps":{"demo":{"mode":"always_on"}}}}`))
 	}))
-	group := Register(core)
-	if err := group.Subcommands[0].Run([]string{"--json"}); err != nil {
+	file := filepath.Join(t.TempDir(), "patch.json")
+	if err := os.WriteFile(file, []byte(`{"apps":{"demo":{"mode":"always_on"}}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	patchPath := filepath.Join(t.TempDir(), "patch.json")
-	if err := localtest.WriteJSON(patchPath, map[string]any{"scenarios": map[string]any{"demo": map[string]any{"enabled": true}}}); err != nil {
-		t.Fatal(err)
+	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "body-file"}}}
+	modes := clitest.RunPrimitiveHandlerModes(t, ManifestHandlers(core)["operator.patch"], schema, []string{"--body-file", file}, core)
+	if modes.HumanErr != nil || modes.JSONErr != nil || !strings.Contains(modes.JSON, "always_on") {
+		t.Fatalf("%v, %v, %s", modes.HumanErr, modes.JSONErr, modes.JSON)
 	}
-	if err := group.Subcommands[1].Run([]string{"--body-file", patchPath, "--json"}); err != nil {
-		t.Fatal(err)
+	if asked.UpdateMask != "apps" || len(asked.State) != 1 {
+		t.Errorf("asked = %+v", asked)
 	}
-	if err := group.Subcommands[3].Run([]string{"--json"}); err != nil {
-		t.Fatal(err)
-	}
-	if err := group.Subcommands[4].Run([]string{"--json"}); err != nil {
-		t.Fatal(err)
+}
+
+func TestOnlyObserveOrGuardCanBeChosen(t *testing.T) {
+	if err := writeUpdateControl(nil, "own", false); err == nil {
+		t.Fatal("the reserved mode was taken")
 	}
 }
 
@@ -96,8 +83,7 @@ func TestUpdateControlUsesFieldPermissionReadAndWrite(t *testing.T) {
 			t.Errorf("unexpected request path %s", r.URL.Path)
 		}
 	}))
-	group := Register(core)
-	if err := group.Subcommands[2].Run([]string{"--mode", "guard", "--json"}); err != nil {
+	if err := writeUpdateControl(core, "guard", true); err != nil {
 		t.Fatal(err)
 	}
 	if len(paths) != 2 || paths[0] != "/vrooli.vrooli_onboarding.v1.permissions.PermissionRegistryService/ReadPermission" || paths[1] != "/vrooli.vrooli_onboarding.v1.permissions.PermissionRegistryService/WritePermission" {

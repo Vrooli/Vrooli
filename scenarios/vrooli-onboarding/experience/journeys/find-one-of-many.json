@@ -1,0 +1,40 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-journey",
+  "schemaVersion": "1.0.0",
+  "journey": {
+    "id": "find-one-of-many",
+    "title": "Find one of 500",
+    "purpose": "A person with a full house finds one app, uses it, and returns to where they were.",
+    "prd_refs": [
+      "OT-P0-008"
+    ]
+  },
+  "steps": [
+    {
+      "page": "your-apps",
+      "state": "many",
+      "intent": "Type a few letters of what the app does.",
+      "via": "the search"
+    },
+    {
+      "page": "app",
+      "intent": "Read about it, and open it.",
+      "via": "the name of the app"
+    },
+    {
+      "page": "your-apps",
+      "state": "many",
+      "intent": "Come back to the same list, with the same words in the search.",
+      "via": "back"
+    }
+  ],
+  "claims": [
+    {
+      "id": "quick-to-type",
+      "type": "custom",
+      "statement": "The list follows the typing without a visible wait at 500 apps.",
+      "tier": "manual"
+    }
+  ]
+}

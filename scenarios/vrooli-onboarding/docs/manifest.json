@@ -1,7 +1,7 @@
 {
   "version": "2.0.0",
-  "title": "Vrooli Onboarding V2 Documentation",
-  "description": "Operator-facing documentation for the scenario-first onboarding control plane.",
+  "title": "Vrooli Onboarding documentation",
+  "description": "How the one list of apps works, how to change what runs, and how to work on it.",
   "defaultDocument": "START-HERE.md",
   "contract": {
     "kind": "scenario-docs",
@@ -9,12 +9,12 @@
     "schema": "scenario-docs-manifest/v2",
     "maturityValues": ["missing", "stub", "draft", "active", "not-applicable", "deferred", "retired"],
     "stages": ["generated", "oriented", "implemented", "validated", "deployable", "monetizable"],
-    "extensionRule": "Register every durable onboarding document here. Concepts describe the V2 model, reference records stable contracts, operations records runtime procedures, and internal documents preserve developer decisions."
+    "extensionRule": "Register every durable onboarding document here. Concepts describe the model, reference records stable contracts, operations records runtime procedures, and internal documents preserve developer decisions."
   },
   "sections": [
     {
-      "id": "onboarding-v2",
-      "title": "Onboarding V2",
+      "id": "onboarding",
+      "title": "Vrooli Onboarding",
       "documents": [
         {"path":"../README.md","docType":"readme","title":"README","maturity":"active","requiredBy":["generated"],"completion":"required"},
         {"path":"../PRD.md","docType":"prd","title":"Product Requirements","maturity":"active","requiredBy":["oriented"],"completion":"required"},
@@ -27,7 +27,7 @@
         {"path":"concepts/DOMAINS.md","docType":"domains","title":"Domains","maturity":"active","requiredBy":["implemented"],"completion":"required"},
         {"path":"concepts/FLOWS.md","docType":"flows","title":"Flows","maturity":"active","requiredBy":["implemented"],"completion":"required"},
         {"path":"concepts/INTEGRATIONS.md","docType":"integrations","title":"Integrations","maturity":"deferred","requiredBy":["implemented"],"completion":"required"},
-        {"path":"WIZARD_FLOW.md","docType":"wizard-flow","title":"Wizard Flow","maturity":"active","requiredBy":["implemented"],"completion":"required"},
+        {"path":"SCREENS.md","docType":"screens","title":"Screens","maturity":"active","requiredBy":["implemented"],"completion":"required"},
         {"path":"internal-coupling-allowlist.json","docType":"internal-allowlist","title":"Internal Coupling Allowlist","maturity":"active","requiredBy":["validated"],"completion":"required"},
         {"path":"internal/REST_EXCEPTIONS.md","docType":"rest-exceptions","title":"REST Exceptions","maturity":"active","requiredBy":["validated"],"completion":"required"},
         {"path":"internal/RETIREMENT-LEDGER.md","docType":"retirement-ledger","title":"Retirement Ledger","maturity":"active","requiredBy":["validated"],"completion":"required"},
@@ -54,7 +54,7 @@
   ],
   "documents": [
     "START-HERE.md", "QUICKSTART.md", "../README.md", "../PRD.md", "../DESIGN.md",
-    "concepts/ARCHITECTURE.md", "concepts/DATA.md", "concepts/DOMAINS.md", "concepts/FLOWS.md", "concepts/INTEGRATIONS.md", "WIZARD_FLOW.md", "internal-coupling-allowlist.json", "internal/REST_EXCEPTIONS.md", "internal/RETIREMENT-LEDGER.md",
+    "concepts/ARCHITECTURE.md", "concepts/DATA.md", "concepts/DOMAINS.md", "concepts/FLOWS.md", "concepts/INTEGRATIONS.md", "SCREENS.md", "internal-coupling-allowlist.json", "internal/REST_EXCEPTIONS.md", "internal/RETIREMENT-LEDGER.md",
     "reference/api-endpoints.md", "reference/cli-commands.md", "reference/presentation-capability-matrix.md", "reference/configuration.md",
     "operations/DEPLOYMENT.md", "operations/OBSERVABILITY.md", "operations/RUNBOOK.md", "guides/troubleshooting.md",
     "internal/DECISIONS.md", "internal/ERROR-HANDLING.md", "internal/PERFORMANCE.md", "internal/PROBLEMS.md", "internal/PROGRESS.md", "internal/SEAMS.md", "internal/SECURITY.md", "internal/TESTING.md",

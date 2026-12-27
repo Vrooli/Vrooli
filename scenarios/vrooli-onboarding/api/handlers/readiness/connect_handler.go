@@ -10,6 +10,7 @@ import (
 	"connectrpc.com/connect"
 	"github.com/vrooli/vrooli/internal/credentialspec"
 	readinessv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/readiness"
+	readinessconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/readiness/readinessv1connect"
 	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/shared"
 	"google.golang.org/protobuf/types/known/structpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -18,6 +19,7 @@ import (
 )
 
 type connectHandler struct {
+	readinessconnect.UnimplementedReadinessServiceHandler
 	service internalreadiness.Service
 }
 
@@ -35,28 +37,6 @@ func (h *connectHandler) GetReadiness(ctx context.Context, req *connect.Request[
 		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("compute readiness: %w", err))
 	}
 	return connect.NewResponse(toProto(result)), nil
-}
-
-func (h *connectHandler) AcknowledgeDegradedReadiness(ctx context.Context, req *connect.Request[readinessv1.AcknowledgeDegradedReadinessRequest]) (*connect.Response[readinessv1.AcknowledgeDegradedReadinessResponse], error) {
-	digest := ""
-	if req != nil && req.Msg != nil {
-		digest = strings.TrimSpace(req.Msg.GetReadinessDigest())
-	}
-	if digest == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("readiness_digest is required"))
-	}
-	result, err := h.service.Accept(ctx, digest)
-	if err != nil {
-		if strings.Contains(err.Error(), "not the current one") {
-			return nil, connect.NewError(connect.CodeAborted, err)
-		}
-		return nil, connect.NewError(connect.CodeInternal, err)
-	}
-	items := make([]*sharedv1.CompletionBlocker, 0, len(result.Degraded))
-	for _, item := range result.Degraded {
-		items = append(items, &sharedv1.CompletionBlocker{Kind: item.Kind, Name: item.Name, Reason: item.Reason, Remediation: item.Remediation})
-	}
-	return connect.NewResponse(&readinessv1.AcknowledgeDegradedReadinessResponse{Status: result.Status, ReadinessDigest: result.ReadinessDigest, Degraded: items}), nil
 }
 
 func toProto(result internalreadiness.Response) *readinessv1.GetReadinessResponse {
@@ -85,7 +65,6 @@ func toProto(result internalreadiness.Response) *readinessv1.GetReadinessRespons
 		Status: state(result.Status), Scenarios: result.Scenarios, Resources: result.Resources, Credentials: credentials,
 		Hosts: hosts, Integrations: items, CheckedAt: checkedAt(result.CheckedAt), CredentialDiagnosis: jsonStruct(result.CredentialDiagnosis),
 		Recovery: recoveryProto(result.Recovery), Blockers: blockersProto(result.Blockers), Degraded: blockersProto(result.Degraded),
-		DegradedDigest: result.DegradedDigest, DegradedAcknowledged: result.DegradedAcknowledged,
 		ManagedKeyConfigured: result.ManagedKeyConfigured, TrustAnchorMatch: result.TrustAnchorMatch,
 	}
 }
@@ -148,6 +127,8 @@ func state(value string) readinessv1.ReadinessState {
 		return readinessv1.ReadinessState_READINESS_STATE_DEFERRED
 	case "not_applicable":
 		return readinessv1.ReadinessState_READINESS_STATE_NOT_APPLICABLE
+	case "not_known":
+		return readinessv1.ReadinessState_READINESS_STATE_NOT_KNOWN
 	default:
 		return readinessv1.ReadinessState_READINESS_STATE_UNSPECIFIED
 	}

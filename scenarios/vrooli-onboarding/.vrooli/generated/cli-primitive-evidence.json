@@ -4,85 +4,181 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "vrooli-onboarding",
   "generator": "v1.0.0",
-  "manifest_hash": "98a755903499260ec157da22286bbb0d30224b02b39b847e7bd7619ef662d93a",
+  "manifest_hash": "a789185863b7ab0e467b7113f501e28d1c1dfcf4ba6071e6e7399fd7f44915a1",
   "commands": [
     {
-      "path": "apply cancel",
-      "group": "apply",
+      "path": "account show",
+      "group": "account",
+      "command": "show",
+      "binding": "AccountService.GetAccount",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "account sign-in",
+      "group": "account",
+      "command": "sign-in",
+      "binding": "AccountService.StartSignIn",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "account sign-in-state",
+      "group": "account",
+      "command": "sign-in-state",
+      "binding": "AccountService.GetSignIn",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "account sign-out",
+      "group": "account",
+      "command": "sign-out",
+      "binding": "AccountService.SignOut",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "computers answer",
+      "group": "computers",
+      "command": "answer",
+      "binding": "ComputersService.AnswerKnock",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "computers ask-for-more",
+      "group": "computers",
+      "command": "ask-for-more",
+      "binding": "ComputersService.AskForMore",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "computers asked",
+      "group": "computers",
+      "command": "asked",
+      "binding": "ComputersService.GetAsk",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "computers cancel",
+      "group": "computers",
       "command": "cancel",
-      "binding": "ApplyService.CancelApply",
+      "binding": "ComputersService.CancelWaiting",
       "declared_primitive": "proto_mutation",
       "observed_primitive": "proto_mutation"
     },
     {
-      "path": "apply plan",
-      "group": "apply",
-      "command": "plan",
-      "binding": "ApplyService.GetApplyPlan",
+      "path": "computers forget",
+      "group": "computers",
+      "command": "forget",
+      "binding": "ComputersService.ForgetComputer",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "computers give-back",
+      "group": "computers",
+      "command": "give-back",
+      "binding": "ComputersService.GiveBack",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "computers invite",
+      "group": "computers",
+      "command": "invite",
+      "binding": "ComputersService.CreateInvite",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "computers join",
+      "group": "computers",
+      "command": "join",
+      "binding": "ComputersService.AskToJoin",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "computers knocks",
+      "group": "computers",
+      "command": "knocks",
+      "binding": "ComputersService.ListKnocks",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
     },
     {
-      "path": "apply review",
-      "group": "apply",
-      "command": "review",
-      "binding": "ApplyService.ReviewApply",
-      "declared_primitive": "proto_mutation",
-      "observed_primitive": "proto_mutation"
-    },
-    {
-      "path": "apply start",
-      "group": "apply",
-      "command": "start",
-      "binding": "ApplyService.StartApply",
-      "declared_primitive": "proto_mutation",
-      "observed_primitive": "proto_mutation"
-    },
-    {
-      "path": "apply status",
-      "group": "apply",
-      "command": "status",
-      "binding": "ApplyService.GetApplyRun",
-      "declared_primitive": "proto_list",
-      "observed_primitive": "proto_list"
-    },
-    {
-      "path": "capabilities apply",
-      "group": "capabilities",
-      "command": "apply",
-      "binding": "CapabilitiesService.ApplyCapability",
-      "declared_primitive": "proto_mutation",
-      "observed_primitive": "proto_mutation"
-    },
-    {
-      "path": "capabilities list",
-      "group": "capabilities",
+      "path": "computers list",
+      "group": "computers",
       "command": "list",
-      "binding": "CapabilitiesService.ListCapabilities",
+      "binding": "ComputersService.ListComputers",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
     },
     {
-      "path": "capabilities preview",
-      "group": "capabilities",
-      "command": "preview",
-      "binding": "CapabilitiesService.PreviewCapability",
+      "path": "computers move",
+      "group": "computers",
+      "command": "move",
+      "binding": "ComputersService.StartMove",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "computers moving",
+      "group": "computers",
+      "command": "moving",
+      "binding": "ComputersService.GetMove",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
     },
     {
-      "path": "capabilities verify",
-      "group": "capabilities",
-      "command": "verify",
-      "binding": "CapabilitiesService.VerifyCapability",
-      "declared_exception": "external_delegation",
-      "observed_primitive": "external_delegation"
+      "path": "computers nearby",
+      "group": "computers",
+      "command": "nearby",
+      "binding": "ComputersService.ListNearby",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
     },
     {
-      "path": "control closure",
-      "group": "control",
-      "command": "closure",
-      "binding": "SelectionService.GetClosure",
+      "path": "computers plan-move",
+      "group": "computers",
+      "command": "plan-move",
+      "binding": "ComputersService.PlanMove",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "computers queue",
+      "group": "computers",
+      "command": "queue",
+      "binding": "ComputersService.QueueChange",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "computers restart",
+      "group": "computers",
+      "command": "restart",
+      "binding": "ComputersService.RestartComputer",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "computers set-level",
+      "group": "computers",
+      "command": "set-level",
+      "binding": "ComputersService.SetLevel",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "computers waiting",
+      "group": "computers",
+      "command": "waiting",
+      "binding": "ComputersService.ListWaiting",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
     },
@@ -95,14 +191,6 @@
       "observed_primitive": "operational"
     },
     {
-      "path": "credentials list",
-      "group": "credentials",
-      "command": "list",
-      "binding": "CredentialsService.ListCredentials",
-      "declared_primitive": "proto_list",
-      "observed_primitive": "proto_list"
-    },
-    {
       "path": "credentials provision",
       "group": "credentials",
       "command": "provision",
@@ -111,18 +199,9 @@
       "observed_primitive": "external_delegation"
     },
     {
-      "path": "credentials reveal",
-      "group": "credentials",
-      "command": "reveal",
-      "binding": ".",
-      "declared_exception": "external_delegation",
-      "observed_primitive": "external_delegation"
-    },
-    {
       "path": "glossary configuration-search",
       "group": "glossary",
       "command": "configuration-search",
-      "binding": "GlossaryService.SearchConfiguration",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
     },
@@ -130,9 +209,16 @@
       "path": "glossary glossary",
       "group": "glossary",
       "command": "glossary",
-      "binding": "GlossaryService.SearchGlossary",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
+    },
+    {
+      "path": "handoff apply",
+      "group": "handoff",
+      "command": "apply",
+      "binding": ".",
+      "declared_primitive": "action",
+      "observed_primitive": "action"
     },
     {
       "path": "handoff get",
@@ -165,6 +251,174 @@
       "binding": "HostService.SetNotificationRecipient",
       "declared_primitive": "proto_mutation",
       "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "job decide",
+      "group": "job",
+      "command": "decide",
+      "binding": "FirstJobService.DecideJob",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "job form",
+      "group": "job",
+      "command": "form",
+      "binding": "FirstJobService.GetJobForm",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "job remove-repeat",
+      "group": "job",
+      "command": "remove-repeat",
+      "binding": "FirstJobService.RemoveRepeat",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "job repeat",
+      "group": "job",
+      "command": "repeat",
+      "binding": "FirstJobService.SaveRepeat",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "job repeats",
+      "group": "job",
+      "command": "repeats",
+      "binding": "FirstJobService.ListRepeats",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "job show",
+      "group": "job",
+      "command": "show",
+      "binding": "FirstJobService.GetJobRun",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "job start",
+      "group": "job",
+      "command": "start",
+      "binding": "FirstJobService.StartJob",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "job stop",
+      "group": "job",
+      "command": "stop",
+      "binding": "FirstJobService.StopJob",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "keys check",
+      "group": "keys",
+      "command": "check",
+      "binding": "KeysService.CheckKey",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "keys list",
+      "group": "keys",
+      "command": "list",
+      "binding": "KeysService.ListKeys",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "library apply",
+      "group": "library",
+      "command": "apply",
+      "binding": "LibraryService.ApplyChange",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "library change",
+      "group": "library",
+      "command": "change",
+      "binding": "LibraryService.GetChange",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "library changes",
+      "group": "library",
+      "command": "changes",
+      "binding": "LibraryService.ListChanges",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "library list",
+      "group": "library",
+      "command": "list",
+      "binding": "LibraryService.ListApps",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "library open",
+      "group": "library",
+      "command": "open",
+      "binding": "LibraryService.OpenApp",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "library overview",
+      "group": "library",
+      "command": "overview",
+      "binding": "LibraryService.GetOverview",
+      "declared_primitive": "operational",
+      "observed_primitive": "operational"
+    },
+    {
+      "path": "library parts",
+      "group": "library",
+      "command": "parts",
+      "binding": "LibraryService.ListParts",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "library plan",
+      "group": "library",
+      "command": "plan",
+      "binding": "LibraryService.PlanChange",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "library set-world",
+      "group": "library",
+      "command": "set-world",
+      "binding": "HouseService.SetWorld",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "library show",
+      "group": "library",
+      "command": "show",
+      "binding": "LibraryService.GetApp",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "library world",
+      "group": "library",
+      "command": "world",
+      "binding": "HouseService.GetHouse",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
     },
     {
       "path": "operator inputs",
@@ -231,172 +485,107 @@
       "observed_primitive": "external_delegation"
     },
     {
-      "path": "profiles evaluate",
-      "group": "profiles",
-      "command": "evaluate",
-      "binding": "ProfileService.EvaluateProfile",
-      "declared_primitive": "proto_list",
-      "observed_primitive": "proto_list"
-    },
-    {
-      "path": "profiles list",
-      "group": "profiles",
-      "command": "list",
-      "binding": "ProfileService.ListProfiles",
-      "declared_primitive": "proto_list",
-      "observed_primitive": "proto_list"
-    },
-    {
-      "path": "readiness acknowledge-degraded",
-      "group": "readiness",
-      "command": "acknowledge-degraded",
-      "binding": "ReadinessService.AcknowledgeDegradedReadiness",
-      "declared_primitive": "proto_mutation",
-      "observed_primitive": "proto_mutation"
-    },
-    {
       "path": "readiness readiness",
       "group": "readiness",
       "command": "readiness",
-      "binding": "ReadinessService.GetReadiness",
       "declared_primitive": "operational",
       "observed_primitive": "operational"
     },
     {
-      "path": "resources get",
-      "group": "resources",
-      "command": "get",
-      "binding": "ResourcesService.GetResource",
-      "declared_primitive": "proto_list",
-      "observed_primitive": "proto_list"
-    },
-    {
-      "path": "resources health",
-      "group": "resources",
-      "command": "health",
-      "binding": "ResourcesService.GetResourceHealth",
-      "declared_primitive": "operational",
-      "observed_primitive": "operational"
-    },
-    {
-      "path": "resources list",
-      "group": "resources",
-      "command": "list",
-      "binding": "ResourcesService.ListResources",
-      "declared_primitive": "proto_list",
-      "observed_primitive": "proto_list"
-    },
-    {
-      "path": "scenarios list",
-      "group": "scenarios",
-      "command": "list",
-      "binding": "SelectionService.ListScenarios",
-      "declared_primitive": "proto_list",
-      "observed_primitive": "proto_list"
-    },
-    {
-      "path": "union export",
-      "group": "union",
+      "path": "setup export",
+      "group": "setup",
       "command": "export",
-      "binding": ".",
-      "declared_exception": "external_delegation",
-      "observed_primitive": "external_delegation"
-    },
-    {
-      "path": "wizard advance-step",
-      "group": "wizard",
-      "command": "advance-step",
-      "binding": "SessionService.AdvanceSessionStep",
-      "declared_primitive": "proto_mutation",
-      "observed_primitive": "proto_mutation"
-    },
-    {
-      "path": "wizard commit",
-      "group": "wizard",
-      "command": "commit",
-      "binding": ".",
-      "declared_exception": "external_delegation",
-      "observed_primitive": "external_delegation"
-    },
-    {
-      "path": "wizard core-set",
-      "group": "wizard",
-      "command": "core-set",
-      "binding": ".",
-      "declared_exception": "external_delegation",
-      "observed_primitive": "external_delegation"
-    },
-    {
-      "path": "wizard discard-draft",
-      "group": "wizard",
-      "command": "discard-draft",
-      "binding": "SessionService.DiscardDraft",
-      "declared_primitive": "proto_mutation",
-      "observed_primitive": "proto_mutation"
-    },
-    {
-      "path": "wizard draft",
-      "group": "wizard",
-      "command": "draft",
-      "binding": "SessionService.GetDraft",
+      "binding": "SetupService.ExportSetup",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
     },
     {
-      "path": "wizard export",
-      "group": "wizard",
-      "command": "export",
-      "binding": ".",
-      "declared_exception": "external_delegation",
-      "observed_primitive": "external_delegation"
-    },
-    {
-      "path": "wizard profile-session",
-      "group": "wizard",
-      "command": "profile-session",
-      "binding": "SessionService.GetProfileSession",
+      "path": "setup leaving",
+      "group": "setup",
+      "command": "leaving",
+      "binding": "SetupService.GetLeaving",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
     },
     {
-      "path": "wizard run",
-      "group": "wizard",
-      "command": "run",
-      "binding": ".",
-      "declared_exception": "external_delegation",
-      "observed_primitive": "external_delegation"
-    },
-    {
-      "path": "wizard save-draft",
-      "group": "wizard",
-      "command": "save-draft",
-      "binding": "SessionService.SaveDraft",
-      "declared_primitive": "proto_mutation",
-      "observed_primitive": "proto_mutation"
-    },
-    {
-      "path": "wizard save-profile-session",
-      "group": "wizard",
-      "command": "save-profile-session",
-      "binding": "SessionService.SaveProfileSession",
-      "declared_primitive": "proto_mutation",
-      "observed_primitive": "proto_mutation"
-    },
-    {
-      "path": "wizard status",
-      "group": "wizard",
-      "command": "status",
-      "binding": "SessionService.GetSession",
+      "path": "setup plan",
+      "group": "setup",
+      "command": "plan",
+      "binding": "SetupService.PlanSetup",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
     },
     {
-      "path": "wizard support-export",
-      "group": "wizard",
-      "command": "support-export",
+      "path": "setup practice",
+      "group": "setup",
+      "command": "practice",
+      "binding": "SetupService.StartPracticeRestore",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "setup recovery",
+      "group": "setup",
+      "command": "recovery",
+      "binding": "SetupService.GetRecovery",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "setup show",
+      "group": "setup",
+      "command": "show",
+      "binding": "SetupService.GetSetup",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "setup start",
+      "group": "setup",
+      "command": "start",
       "binding": ".",
-      "declared_exception": "external_delegation",
-      "observed_primitive": "external_delegation"
+      "declared_primitive": "action",
+      "observed_primitive": "action"
+    },
+    {
+      "path": "setup update-apps",
+      "group": "setup",
+      "command": "update-apps",
+      "binding": "LibraryService.ApplyChange",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "setup wants",
+      "group": "setup",
+      "command": "wants",
+      "binding": "SetupService.ListWants",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "support check",
+      "group": "support",
+      "command": "check",
+      "binding": "SupportService.RefreshSupport",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "support invitation",
+      "group": "support",
+      "command": "invitation",
+      "binding": "SupportService.SetInvitation",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "support show",
+      "group": "support",
+      "command": "show",
+      "binding": "SupportService.GetSupport",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
     }
   ]
 }

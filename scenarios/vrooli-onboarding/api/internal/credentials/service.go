@@ -17,7 +17,6 @@ import (
 var ErrInvalidProvisionRequest = errors.New("invalid credential provision request")
 
 type Service struct {
-	ListFn      func(context.Context) ([]readiness.Credential, error)
 	ProvisionFn func(context.Context, string, string, string) (credentialclient.ProvisionResponse, error)
 	DiagnoseFn  func(context.Context) (credentialclient.DoctorResponse, error)
 	// RevealFn returns exactly one credential value. It is the only function in
@@ -27,13 +26,6 @@ type Service struct {
 }
 
 type Credential = readiness.Credential
-
-func (s Service) List(ctx context.Context) ([]readiness.Credential, error) {
-	if s.ListFn == nil {
-		return nil, errors.New("credential listing is unavailable")
-	}
-	return s.ListFn(ctx)
-}
 
 func (s Service) Provision(ctx context.Context, logicalID, field, value string) (credentialclient.ProvisionResponse, error) {
 	logicalID = strings.TrimSpace(logicalID)

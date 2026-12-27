@@ -1,0 +1,96 @@
+import { type CallOptions, createClient, type Transport } from "@connectrpc/connect";
+import { HouseService, type World } from "@vrooli/proto-types/vrooli-onboarding/v1/house/house_pb";
+import {
+  LibraryService,
+  type App,
+  type KeptApp,
+  type KindInfo,
+  type ListAppsResponse,
+  type PlanChangeResponse,
+  type Shelf,
+  type Wish,
+} from "@vrooli/proto-types/vrooli-onboarding/v1/library/library_pb";
+import { LOCAL, ownAnswer } from "./answer";
+import { computersApi } from "./computers";
+import { jobsApi } from "./jobs";
+import { keysApi } from "./keys";
+import { questionsApi } from "./questions";
+import { setupApi } from "./setup";
+import { supportApi } from "./support";
+
+/** Largest page the library gives. */
+const FULL_PAGE = 500;
+
+export interface AppFilter {
+  shelves: Shelf[];
+  kind?: string;
+  query?: string;
+}
+
+export interface AppList {
+  apps: App[];
+  kinds: KindInfo[];
+  unreadable: ListAppsResponse["unreadable"];
+  /** Gone, with copies of what was made with them still here. */
+  kept: KeptApp[];
+  site?: ListAppsResponse["site"];
+}
+
+/** Every call of the screens, bound to one computer. */
+export function createApi(transport: Transport, target: string) {
+  const library = createClient(LibraryService, transport);
+  const house = createClient(HouseService, transport);
+
+  const own = ownAnswer(target);
+
+  const page = async (filter: AppFilter, size: number, token = "", options?: CallOptions) =>
+    own(await library.listApps(
+      { target, shelves: filter.shelves, kind: filter.kind ?? "", query: filter.query ?? "", pageSize: size, pageToken: token },
+      options,
+    ));
+
+  return {
+    target,
+    computers: computersApi(transport),
+    jobs: jobsApi(transport, target),
+    keys: keysApi(transport, target),
+    questions: questionsApi(transport),
+    setup: setupApi(transport, target),
+    support: supportApi(transport),
+    overview: async (options?: CallOptions) => own(await library.getOverview({ target }, options)),
+    /** The same of the computer this product runs on, wherever we are. */
+    overviewHere: async (options?: CallOptions) => ownAnswer(LOCAL)(await library.getOverview({ target: LOCAL }, options)),
+    page,
+    /** The whole list of what is set up here. Only for shelves a person filled. */
+    async all(filter: AppFilter, options?: CallOptions): Promise<AppList> {
+      const list: AppList = { apps: [], kinds: [], unreadable: [], kept: [] };
+      let token = "";
+      do {
+        const answer = await page(filter, FULL_PAGE, token, options);
+        list.apps.push(...answer.apps);
+        list.kinds = answer.kinds;
+        list.site = answer.site;
+        list.kept = answer.keptApps;
+        list.unreadable.push(...answer.unreadable);
+        token = answer.nextPageToken;
+      } while (token);
+      return list;
+    },
+    app: async (appId: string, options?: CallOptions) => own(await library.getApp({ target, appId }, options)),
+    parts: async (options?: CallOptions) => own(await library.listParts({ target }, options)),
+    awaitChange: async (revision: string, waitSeconds: number, options?: CallOptions) =>
+      own(await library.awaitChange({ target, revision, waitSeconds }, options)),
+    open: async (appId: string) => own(await library.openApp({ target, appId })),
+    /** An app of this computer, also while another computer is looked at. */
+    openHere: async (appId: string) => ownAnswer(LOCAL)(await library.openApp({ target: LOCAL, appId })),
+    plan: async (wishes: Wish[], options?: CallOptions) => own(await library.planChange({ target, wishes }, options)),
+    apply: async (plan: PlanChangeResponse, idempotencyKey: string) =>
+      own(await library.applyChange({ target, planId: plan.planId, planDigest: plan.planDigest, idempotencyKey })),
+    change: async (changeId: string, options?: CallOptions) => own(await library.getChange({ target, changeId }, options)),
+    past: async (pageSize: number, pageToken: string, options?: CallOptions) => own(await library.listChanges({ target, pageSize, pageToken }, options)),
+    house: async (options?: CallOptions) => own(await house.getHouse({ target }, options)),
+    setWorld: async (world: World, onlyTry: boolean) => own(await house.setWorld({ target, world, onlyTry })),
+  };
+}
+
+export type Api = ReturnType<typeof createApi>;

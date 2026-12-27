@@ -1,3 +1,4 @@
+import type { Transport } from "@connectrpc/connect";
 import { createScenarioConnectTransport, resolveApiBase } from "@vrooli/api-base";
 
 declare global {
@@ -10,22 +11,17 @@ declare global {
   }
 }
 
-/** One deployment-aware API base for every onboarding client. */
+/** One deployment-aware API base for every client. */
 export const API_BASE = resolveApiBase();
-export const REST_API_BASE = resolveApiBase({ appendSuffix: true });
 
-export async function onboardingFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
-  const token = typeof window !== "undefined"
-    ? await window.desktop?.auth?.getLocalSessionToken?.()
-    : null;
-  const requestInit: RequestInit = { ...init, credentials: init?.credentials ?? "include" };
-  if (!token) return fetch(input, requestInit);
-
-  const headers = new Headers(requestInit.headers);
+async function fetchWithSession(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const token = await window.desktop?.auth?.getLocalSessionToken?.();
+  const request: RequestInit = { ...init, credentials: init?.credentials ?? "include" };
+  if (!token) return fetch(input, request);
+  const headers = new Headers(request.headers);
   if (!headers.has("Authorization")) headers.set("Authorization", `LocalSession ${token}`);
-  return fetch(input, { ...requestInit, headers });
+  return fetch(input, { ...request, headers });
 }
 
-export function onboardingTransport() {
-  return createScenarioConnectTransport({ baseUrl: API_BASE, fetch: onboardingFetch });
-}
+export const onboardingTransport = (): Transport =>
+  createScenarioConnectTransport({ baseUrl: API_BASE, fetch: fetchWithSession });

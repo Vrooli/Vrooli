@@ -144,47 +144,38 @@ type CompletionBlocker struct {
 	Name        string `json:"name"`
 	Reason      string `json:"reason"`
 	Remediation string `json:"remediation"`
+	// NotKnown means a required check did not reach a verdict, as opposed to
+	// reaching a bad one.
+	NotKnown bool `json:"not_known,omitempty"`
 }
 
 type Response struct {
-	Target                string              `json:"target"`
-	ConfigurationRevision string              `json:"configuration_revision"`
-	ExpiresAt             string              `json:"expires_at"`
-	Status                string              `json:"status"`
-	Scenarios             []string            `json:"scenarios"`
-	Resources             []string            `json:"resources"`
-	Credentials           []Credential        `json:"credentials"`
-	Hosts                 []Host              `json:"hosts"`
-	Integrations          []Item              `json:"integrations"`
-	CheckedAt             string              `json:"checked_at"`
-	CredentialDiagnosis   json.RawMessage     `json:"credential_diagnosis,omitempty"`
-	Recovery              Recovery            `json:"recovery"`
-	Blockers              []CompletionBlocker `json:"blockers"`
-	Degraded              []CompletionBlocker `json:"degraded"`
-	DegradedDigest        string              `json:"degraded_digest,omitempty"`
-	DegradedAcknowledged  bool                `json:"degraded_acknowledged"`
-	ManagedKeyConfigured  bool                `json:"managed_key_configured"`
-	TrustAnchorMatch      bool                `json:"trust_anchor_match"`
+	Target                string          `json:"target"`
+	ConfigurationRevision string          `json:"configuration_revision"`
+	ExpiresAt             string          `json:"expires_at"`
+	Status                string          `json:"status"`
+	Scenarios             []string        `json:"scenarios"`
+	Resources             []string        `json:"resources"`
+	Credentials           []Credential    `json:"credentials"`
+	Hosts                 []Host          `json:"hosts"`
+	Integrations          []Item          `json:"integrations"`
+	CheckedAt             string          `json:"checked_at"`
+	CredentialDiagnosis   json.RawMessage `json:"credential_diagnosis,omitempty"`
+	// StillChecking says that a check of the keys has not answered yet.
+	StillChecking        bool                `json:"-"`
+	Recovery             Recovery            `json:"recovery"`
+	Blockers             []CompletionBlocker `json:"blockers"`
+	Degraded             []CompletionBlocker `json:"degraded"`
+	ManagedKeyConfigured bool                `json:"managed_key_configured"`
+	TrustAnchorMatch     bool                `json:"trust_anchor_match"`
 }
 
-// Service keeps readiness evaluation and mutation independent of the wire
-// protocol. It is also the seam used by the Connect handler and completion
-// checks, so both surfaces consume the same verdict.
+// Service is the one place that answers how ready this computer is. The Connect
+// handler and the end of a change both ask it.
 type Service struct {
-	Evaluate    func(context.Context, string) (Response, error)
-	Acknowledge func(context.Context, string) (AcknowledgeResult, error)
-}
-
-type AcknowledgeResult struct {
-	Status          string
-	ReadinessDigest string
-	Degraded        []CompletionBlocker
+	Evaluate func(context.Context, string) (Response, error)
 }
 
 func (s Service) Get(ctx context.Context, target string) (Response, error) {
 	return servicecall.Invoke(s.Evaluate != nil, func() (Response, error) { return s.Evaluate(ctx, target) }, Response{})
-}
-
-func (s Service) Accept(ctx context.Context, digest string) (AcknowledgeResult, error) {
-	return servicecall.Invoke(s.Acknowledge != nil, func() (AcknowledgeResult, error) { return s.Acknowledge(ctx, digest) }, AcknowledgeResult{})
 }

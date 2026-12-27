@@ -8,10 +8,49 @@ import (
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/servicecall"
 )
 
+// Action is one thing the engine can do. The setup flow and the library both
+// plan in these, and one engine carries them out.
+type Action string
+
+const (
+	InstallTool    Action = "install_tool"
+	ApplySafeguard Action = "apply_safeguard"
+	// SetEngine turns a shared part On or Off.
+	SetEngine Action = "set_engine"
+	// SetMode stores how an app runs and makes it so. Value is the mode.
+	SetMode Action = "set_mode"
+	// ClearMode takes the mode away, as if the app was never set up here.
+	ClearMode Action = "clear_mode"
+	// RestartApp starts an app again. Its mode stays.
+	RestartApp Action = "restart_app"
+	// AddPackage, UpdatePackage, GoBackPackage and RemovePackage change the files
+	// of an added app. Value is the AgreedPackage.
+	AddPackage    Action = "add_package"
+	UpdatePackage Action = "update_package"
+	GoBackPackage Action = "go_back_package"
+	RemovePackage Action = "remove_package"
+	// RemoveEngine takes a shared part away and keeps what is stored in it.
+	RemoveEngine Action = "remove_engine"
+	// GiveRoom makes an app one of yours. SetRoom picks its kind of room.
+	// TidyHouse gives every room a new place.
+	GiveRoom  Action = "give_room"
+	SetRoom   Action = "set_room"
+	TidyHouse Action = "tidy_house"
+	// KeepMine stops asking about one release of an app. Value is that release.
+	KeepMine Action = "keep_mine"
+	// SetRule changes one house rule.
+	SetRule Action = "set_rule"
+
+	On  = "on"
+	Off = "off"
+)
+
 type Item struct {
 	ID            string
 	Kind          string
 	Name          string
+	Action        Action
+	Value         string
 	Dependencies  []string
 	Required      bool
 	Privileged    bool
@@ -41,7 +80,6 @@ type Run struct {
 	Steps           []Step
 	Blockers        []Blocker
 	Degraded        []Blocker
-	DegradedDigest  string
 	RunnerPID       int
 	Heartbeat       string
 }

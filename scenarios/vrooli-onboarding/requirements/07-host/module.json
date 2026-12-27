@@ -1,0 +1,86 @@
+{
+  "_metadata": {
+    "description": "Changes to the computer itself are named before the yes.",
+    "module": "onboarding.host",
+    "schema_version": "1.0.0"
+  },
+  "requirements": [
+    {
+      "id": "ONB-HOST-CONSENT",
+      "title": "The system shall obtain explicit operator consent for every host change, with the declared risk visible before the choice.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-005",
+      "category": "host",
+      "description": "Compositional claim for the host domain. Derivation and risk disclosure hold today; schema-driven configuration is CLI-only, so the UI cannot express choices the operator can already make.",
+      "children": [
+        "ONB-HOST-DERIVED",
+        "ONB-HOST-RISK-DISCLOSURE",
+        "ONB-HOST-CONFIG-FORMS"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/server/host_requirements_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Derivation and disclosure proven; configuration forms covered by companion evidence."
+        }
+      ],
+      "depends_on": []
+    },
+    {
+      "id": "ONB-HOST-DERIVED",
+      "title": "The system shall derive host tools and safeguards from the selected scenario and resource manifests.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-005",
+      "category": "host",
+      "description": "Requirements merge across every selected manifest, with a required declaration winning over an optional one. No tool or safeguard inventory is held in code.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/server/host_requirements_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Asserts merge precedence and that an unknown fixture tool resolves from its manifest."
+        }
+      ],
+      "depends_on": []
+    },
+    {
+      "id": "ONB-HOST-SCOPE-PARITY",
+      "title": "On a repository install the host population shall include the project scope and shall equal the control-plane resolver's population for the same selection; in a desktop bundle it shall exclude the project scope.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-005",
+      "category": "host",
+      "description": "The consent step exists to obtain consent for the host changes setup performs. While onboarding read only scenario and resource manifests it showed a fraction of them, so consent was obtained for the wrong list. A desktop bundle stages no repository-root manifest by design and must not inherit a development machine's setup requirements, which is the same intent internal/hostreq states through ResolveOptions.ExcludeRoot.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/hostcheck/conformance_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Asserts the derived tool and safeguard name sets equal hostreq.Resolve output with ExcludeRoot false, and equal its ExcludeRoot true output for the bundle case."
+        }
+      ],
+      "depends_on": []
+    },
+    {
+      "id": "ONB-SELECT-NO-HARDCODED-INVENTORY",
+      "title": "If a manifest declares a scenario, resource, category, tool, or safeguard the binary does not know, then the system shall render it without a code change.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-002",
+      "category": "host",
+      "description": "Host requirements already meet this bar. Two code-owned inventories still violate it: the resource-category map and the glossary, both hard-coded in the Go API. Both move to manifest declarations.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/server/host_requirements_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Host half proven. covered by companion evidence companion asserts an unknown fixture resource renders with its manifest-declared category."
+        }
+      ],
+      "depends_on": []
+    }
+  ]
+}

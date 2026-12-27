@@ -1,150 +1,238 @@
 # Flows
 
 
-Record the lifecycle of an onboarding decision: how it is made, committed,
-applied, verified, and revised.
+How a wish becomes something that runs, and what happens when it does not.
 
 ## Flow inventory
 
 | Flow | Trigger | Ends when |
 |---|---|---|
-| First run | No completion marker | Apply succeeds and validation is ready or acknowledged degraded |
-| Re-entry | Completion marker present | The revised decision is committed and re-applied |
-| Credential provisioning | An unconfigured declared descriptor | The authority reports the value configured |
-| Host consent | A selected manifest declares a tool or safeguard | The operator opts in or declines |
-| Remote onboarding | vrooli-bridge reaches a host | That host reports a green readiness report |
-| Degraded continue | Optional items are not ready | The acknowledgement is recorded |
+| First day | Nobody chose anything yet | Something was chosen, and nothing needed is missing |
+| Changing what runs | A wish in the library | Every step is done, failed or held back, and the way back is known |
+| Setting up a computer | A paragraph, wishes, or a file | The library's change is done |
+| A first job | A person agrees to its paragraph, or the clock runs it | It is kept, thrown away, stopped or failed |
+| A computer joins | Its line was run there, and it knocks | A person compares three words and says yes with a level, or no |
+| Moving an app | A person agrees to one plan | The new copy has answered and the old one stopped, or it went back |
+| Recovery sheet | A person presses for it | The words and the locked file are in their window, or no sheet was made |
+| Bringing a house | A person agrees to one plan | Every app that can come has arrived or says why it stays |
+| Giving back | A person types the computer's name | The provider confirmed that it is gone |
+| Following | A screen shows the library | The screen closes |
+| Giving a key | An app asks for one that is not here | The key store has it, and it was tried when that is free |
+| Setting up another computer | Bridge brings the choices there | `readiness` there ends with 0 |
 
-## The decision lifecycle
+## A setting is written
 
-Every decision follows the same path, whichever surface makes it.
+Everybody who changes a setting names the fields and gives them to
+`internal/operatorstate`. It reads the file, puts the fields in, checks the whole and
+writes it in one step, under a lock.
+
+- A field that a program does not know stays as it is.
+- Two programs that change different fields at the same time both succeed.
+- A result that is not valid is refused, with the field, and the file stays the same.
+
+## A wish in the library
 
 ```mermaid
 sequenceDiagram
   autonumber
-  participant S as Surface (UI · CLI · API)
-  participant A as Onboarding API
-  participant O as internal/operatorstate
-  participant F as operator-state.json
+  participant P as Person (screen · terminal)
+  participant L as Library
+  participant E as Engine (own process)
+  participant C as Control plane
 
-  S->>A: read step data
-  A->>O: resolve effective values
-  O->>F: load
-  F-->>O: stored document
-  O-->>A: manifest defaults overlaid with operator choices
-  A-->>S: step read model
-
-  S->>O: patch (only the changed fields)
-  O->>F: load
-  O->>O: merge patch into loaded document
-  O->>O: validate against operator-state.schema.json
-  alt valid
-    O->>F: atomic write, secret permissions
-    O-->>S: committed
-  else invalid
-    O-->>S: reject, naming the failing path
-    Note over F: unchanged
+  P->>L: PlanChange (wishes)
+  L-->>P: changes, what is lost, what is in the way, digest
+  Note over P,L: Nothing has happened yet
+  P->>L: ApplyChange (plan, digest)
+  alt the plan is still the same
+    L->>E: journal, then start
+    L-->>P: change id
+    E->>C: one step at a time, what others need first
+    P->>L: GetChange until finished
+    L-->>P: each step, and the wishes that undo it
+  else something changed, 15 minutes passed, or something is in the way
+    L-->>P: refused, with the reason
   end
 ```
 
-Two properties fall out of this shape:
+- An app that Vrooli cannot run without stays on. An app or part that others
+  cannot work without is refused, and those others are named.
+- Several apps may go in one plan. The one that needs the other goes first.
+- What an app cannot work without comes along and is listed as such. Helpers
+  start `when_needed`; an app a person asks for starts `always_on`.
+- One change runs at a time on one computer.
+- A shared part can be removed when no app needs it. What is stored in it stays:
+  a wish to delete that too is refused, because nothing can do it yet.
+- "Keep mine" stops the question about one new version of an app that was changed
+  here. The next release is asked about again.
+- A release that was used here and then failed is not tried again by itself. What
+  was made with it stays as a kept copy until a person deletes it. A person may say
+  "try again" for that release; a newer one is tried as usual. Where a kept copy
+  lies is told only to a person who may change that computer.
+- `ListChanges` reads the journal back, newest first. A change sums up as what the
+  person asked for, never as what came along. A file that cannot be read is left
+  out and logged; the rest of the list stays.
 
-- A field the writing binary does not model is loaded, merged around, and
-  written back unchanged. Trust posture and the core-set authority survive a
-  wizard save because nothing in the write path enumerates the document.
-- Two surfaces patching disjoint fields at the same time both succeed, because
-  the merge happens under the lock rather than in the caller.
-
-## Intent becoming host state
-
-Recording a choice changes nothing on the host. Apply is the transition.
+## A first job
 
 ```mermaid
 stateDiagram-v2
-  [*] --> Recorded: operator commits a choice
-  Recorded --> Planned: apply plans items in dependency order
-  Planned --> Applying
-  Applying --> Applied: every item succeeded
-  Applying --> PartiallyApplied: an item failed
-  PartiallyApplied --> Planned: operator fixes and re-applies
-  Applied --> Verified: validation probes pass
-  Applied --> Degraded: optional probes fail, acknowledged
-  Verified --> Recorded: operator revises a decision
-  Degraded --> Recorded: operator revises a decision
-  Verified --> [*]
-  Degraded --> [*]
+  [*] --> Working: agreed, nothing is missing
+  Working --> Ready: the tests were run again
+  Working --> Failed: no fix, or no answer
+  Working --> Stopped: the person stops it
+  Ready --> Kept: yes
+  Ready --> Discarded: no
+  Kept --> Undone: undo
+  Kept --> Kept: undo refused, files changed since
 ```
 
-`Applied` is not `Verified`. An item can install cleanly and still fail its
-probe — a tool present but not on `PATH`, a safeguard written but not loaded, a
-resource enabled but not reachable. Keeping the two states distinct is what lets
-validation be a real gate rather than an echo of apply.
+- The project is not touched while it works. Everything happens on copies.
+- When every test passes already, no agent is used. "Tell me what fails" never
+  uses one.
+- When Agent Manager wants the yes itself, keep says where. An answer given there
+  moves the run on here.
+- "Save it, I will look later" saves only when every test passes, and can be
+  undone. Otherwise it waits for a yes.
+- A missing or signed-out agent is said before the start, with the free way first.
+- One job works on one project at a time. The same yes twice is one run.
+- Projects are looked for in the home folder only: changed lately, with a
+  repository and a test command we know, four folders deep at most. Links are not
+  followed. On macOS, folders that make the system ask a question are skipped.
+- A repeat is a job on the shared clock. It runs `vrooli-onboarding job start …
+  --wait`, so it needs no screen, and its exit says how it went. This works on a
+  computer for one person; on a shared one a start needs a signed-in person.
 
-### Detached apply-run lifecycle
+## Moving an app
 
-The host apply run is a durable JSON record owned by a detached runner. The API
-accepts it as `pending`; the runner claims it as `applying`, and only the
-transition owner in `api/apply_lifecycle.go` may change the run status. The
-terminal outcomes are `already_satisfied`, `cancelled`, `partially_applied`,
-`applied`, `configuration_incomplete`, `failed`, and `indeterminate`. An
-`applying` run with a dead executor is returned as `interrupted`; that is a
-read-time projection, not a persisted write. The lifecycle tests enumerate the
-legal edges and reject invalid transitions without mutating the record.
+```mermaid
+stateDiagram-v2
+  [*] --> Copied: put away, copied, back as it was
+  Copied --> Placed: carried there and put in place
+  Placed --> Answers: started there
+  Answers --> Finished: the old copy stops
+  Copied --> WentBack: any fault
+  Placed --> WentBack: any fault
+```
 
-`cancel_requested` remains an orthogonal command request. The detached runner
-honors it between host mutations, so the durable status remains `applying`
-until it can safely publish `cancelled`. Runner PID and heartbeat remain
-liveness evidence. Unknown persisted statuses are not treated as terminal and
-are retained for recovery instead of being eligible for routine cleanup.
+- Every step is written down before and after it is done, so a move that was cut
+  off goes on. Until the new copy has answered, a fault goes back; after that it
+  only goes on.
+- The old copy and its data stay. What was saved in it while it moved is named at
+  the end, and nothing is merged.
+- Nothing at the other computer is replaced. An app that keeps something there
+  already is refused.
+- An app that keeps things in a shared part, such as a database, cannot move yet.
 
-Each persisted run item also has an explicit outcome lifecycle: `pending` may
-become `applying`, `blocked`, `not_applicable`, `already_satisfied`, or
-`skipped_self`; `applying` may finish as `applied`, `failed`, `timed_out`, or
-`needs_elevation`. Its own transition owner prevents terminal item outcomes
-from being overwritten, and run persistence rejects unknown item outcomes.
+## Recovery sheet
 
-## Re-entry
+The window makes the words and sends them with the request. The computer runs
+`vrooli credentials recovery export --all --record sheet`, then `verify` on the file, and
+answers with the file. A file that does not open is not given. The words come in
+on standard input, are never part of an answer, and are kept nowhere. The file is
+deleted from the computer before the answer goes. For a joined computer the same
+call goes over Vrooli Bridge.
 
-Re-entry reads the completion marker and the committed selection, then resumes
-at the first unsatisfied step rather than the first step. Adding one scenario
-later does not mean re-answering every question, and no committed decision
-becomes read-only after the first pass.
+## Bringing a house
 
-Navigation is disposable; decisions are not. Closing the browser mid-flow loses
-the step pointer, never a committed choice.
+One plan for every app of a joined computer, then one move after another to this
+one, the helpers first. An app that is not here is added put away first.
 
-## Remote onboarding
+Keys come before the apps. Every key a coming app can use, that is on the old
+computer and not here, is asked for there (`MovingService.PackKeys`): locked
+into a file with words made here for this once, and put in here with
+`restore --only-missing`. A key that is here is never replaced, and is named. If
+they cannot come, they are named as missing and the apps still come. The file is
+deleted on both computers at once, and the words are kept nowhere.
+
+- What stays, and why, is in the plan: apps every computer has, apps that are
+  not in use there, apps that keep things in a shared part, apps in use here
+  already, and apps this computer cannot have.
+- The plan and what arrived are kept in `brought.json`, so a restart goes on
+  where it was. One house comes at a time.
+- Stop lets the app under way arrive or go back. No other one begins. The rest
+  keeps running on the old computer.
+- While the old computer does not answer, nothing is given up: it is asked
+  again.
+- Nothing is removed on the old computer and nothing here is replaced. An app
+  that did not arrive is put back into the mode it had here.
+
+## Changes that wait
+
+They are made in order when the computer wakes. Each is planned again there: one
+that would now do something else, or warns about something new, stops and asks to be
+read. After seven days a change is dropped, and the message stays until somebody
+clears it.
+
+## Staying fresh
+
+A screen asks `AwaitChange` with the revision it shows. The answer comes when
+the revision differs, or after at most 10 seconds. Memory and "last seen" change
+all the time and do not count as news. The site is asked for a new list only
+while somebody looks at what can be added, and at most every 15 minutes.
+
+## Is this computer set up
+
+A computer is set up when somebody chose something and nothing needed is missing.
+This is looked at when a change is done, and when a key was given. Once it was so,
+it stays so: an app that is added later with a missing key is one thing that needs
+you, not a new setup.
+
+- A check that could not run is `not known`. For something needed, that is not ready.
+- A check that is still running is waited for, at most a short while.
+- Something optional that is missing is told, and stops nothing.
+- A step that worked is not a check that passed. Both are said.
+
+There is no saved place in setup. The first day goes on with the first thing that is
+not there yet.
+
+## A question of the set-up
+
+`vrooli setup` never waits for a person. What it cannot decide, such as how to go on
+when the saved keys are locked, it leaves as a question. While one is open, Home has
+one item for each computer that asks, and it leads to the page of that computer,
+where `ListOperatorInputs` gives the questions and `ResolveOperatorInputs` takes the
+answers. A declined question is not open. A wrong passphrase is an answer that was
+not taken, with a sentence, and the question stays. An error means that the answer
+could not be tried. The answers of one call count together, or none does.
+
+Joined computers are asked when the list of computers is made, and only those that
+may be changed from here. One that is silent for a moment keeps the questions it had.
+
+## A change runs in its own process
+
+The change is a file, and a process that is not the server works through it. The
+server may restart, also because the change restarts it.
+
+- The process says every few seconds that it lives. When it does not, the change is
+  shown as interrupted, and the next one may begin.
+- Asking twice for the same change gives the same one.
+- A step ends once: done, there already, failed, timed out, not for this computer, or
+  held back by one that failed. `api/internal/engine/lifecycle.go` is the only place that
+  moves a change or a step from one state to the next.
+
+## Setting up another computer
 
 ```mermaid
 flowchart LR
-  Op(["Operator or agent"]) --> B["vrooli-bridge<br/>reaches and holds the connection"]
-  B --> R["Remote host"]
-  R --> W["vrooli-onboarding<br/>non-interactive surface"]
-  W --> RS[("that host's<br/>operator-state.json")]
-  W --> RH["that host"]
-  W -- "readiness report<br/>+ exit code" --> B
-  B --> Op
-
-  classDef store fill:none,stroke-dasharray:4 3
-  class RS store
+  C["who prepares it<br/>scenario-to-cloud"] -- "handoff" --> O["this app"]
+  B["Vrooli Bridge"] -- "reads the handoff" --> O
+  B -- "handoff apply, readiness" --> R["this app, over there"]
+  R -- "rows and an exit code" --> B
 ```
 
-Bridge owns reaching the machine; onboarding owns deciding what runs there. The
-boundary is the declarative selection document plus a machine-readable exit
-code, so automation can branch on a real readiness result instead of parsing
-prose.
+Bridge reaches the computer. This app over there decides what a choice brings along,
+and does it. Nothing of its settings is kept here.
 
-## Failure handling
+## When something fails
 
-| Failure | Behaviour |
+| What | Then |
 |---|---|
-| Manifest catalog unavailable on this tier | Typed degraded state naming the missing catalog; other steps continue |
-| Credential authority unreachable | Status reports `unsupported` with the backend condition and its fix, not `unconfigured` |
-| Host has no graphical session | The encrypted file store is offered as the path forward, not reported as an error |
-| Safeguard config fails its schema | Rejected at the write boundary with the failing path; nothing is written |
-| One apply item fails | Its dependants are skipped and named; independent items continue; the run is partially applied |
-| Required probe fails | Validation blocks and names the remediation |
-| Optional probe fails | Degraded continue is offered and the acknowledgement is recorded |
+| The files of the apps cannot be found | Said, with what to repair. The rest works |
+| The key store does not answer | Said, with the reason and the remedy. Not "no key" |
+| Nobody is signed in on a screen | The encrypted store is offered |
+| One step fails | What needs it is held back and named. The rest goes on |
+| One file cannot be read | That row is `not known`. The rest of the list stays |
 
 ## Deferred flows
 
@@ -157,5 +245,5 @@ manifest-to-connection flow has an explicit owner contract; see
 ## Cross-References
 
 - [Architecture](ARCHITECTURE.md) · [Data](DATA.md) · [Domains](DOMAINS.md)
-- [Wizard flow](../WIZARD_FLOW.md)
+- [Screens](../SCREENS.md)
 - [Runbook](../operations/RUNBOOK.md)

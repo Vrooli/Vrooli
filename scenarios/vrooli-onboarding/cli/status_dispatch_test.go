@@ -3,8 +3,6 @@ package main
 import (
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -38,39 +36,8 @@ func recordingAPI(t *testing.T) (*httptest.Server, func() []string) {
 	}
 }
 
-// TestWizardCommitSendsTheSelectionDocument pins the contract Bridge's remote
-// apply relies on: `wizard commit --selection <path>` reads the document and
-// sends it to AcceptRecommendation. Bound to the generic connect-rpc builder,
-// it failed before any request with "field selection has unsupported kind
-// message", so a re-onboarded node could never apply its selection.
-func TestWizardCommitSendsTheSelectionDocument(t *testing.T) {
-	server, requests := recordingAPI(t)
-	selectionPath := filepath.Join(t.TempDir(), "selection.json")
-	if err := os.WriteFile(selectionPath, []byte(`{"schema_version":"v1","scenarios":["system-monitor"]}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	app, err := NewApp()
-	if err != nil {
-		t.Fatalf("NewApp() error: %v", err)
-	}
-	err = app.Run([]string{"--api-base", server.URL, "wizard", "commit", "--selection", selectionPath, "--json"})
-	if err != nil && strings.Contains(err.Error(), "unsupported kind message") {
-		t.Fatalf("wizard commit is bound to the generic builder: %v", err)
-	}
-	sent := false
-	for _, path := range requests() {
-		if strings.Contains(path, "SelectionService/AcceptRecommendation") {
-			sent = true
-		}
-	}
-	if !sent {
-		t.Fatalf("wizard commit never sent the selection; err = %v, requests = %v", err, requests())
-	}
-}
-
 // TestTopLevelStatusRunsHealthCheck pins the help contract "status — Check API
-// health". The flat apply group once registered its GetApplyRun "status" after
-// cli-core's health command, and the later name won the lookup.
+// health". A flat group once had a "status" of its own, and the later name won.
 func TestTopLevelStatusRunsHealthCheck(t *testing.T) {
 	server, requests := recordingAPI(t)
 	app, err := NewApp()
@@ -94,33 +61,11 @@ func TestTopLevelStatusRunsHealthCheck(t *testing.T) {
 	}
 }
 
-// TestApplyRunIDIsAUsageError proves the commands that need an apply run id
-// reject a missing id before any RPC is made.
-func TestApplyRunIDIsAUsageError(t *testing.T) {
-	for _, sub := range []string{"status", "cancel"} {
-		server, requests := recordingAPI(t)
-		app, err := NewApp()
-		if err != nil {
-			t.Fatalf("NewApp() error: %v", err)
-		}
-		err = app.Run([]string{"--api-base", server.URL, "apply", sub, "--target", "local"})
-		if err == nil || !strings.Contains(err.Error(), "--run-id") {
-			t.Fatalf("apply %s without --run-id error = %v, want a usage error naming --run-id", sub, err)
-		}
-		// cli-core's API preflight may probe health; the apply RPC must not run.
-		for _, path := range requests() {
-			if strings.Contains(path, "ApplyService") {
-				t.Fatalf("apply %s without --run-id called %s; the usage error must come first", sub, path)
-			}
-		}
-	}
-}
-
 // TestTopLevelCommandNamesAreUnique guards the root cause: cli-core resolves
 // top-level names through a map, so a flat manifest group that repeats a name
 // silently shadows the earlier command (including the built-in health status).
 func TestTopLevelCommandNamesAreUnique(t *testing.T) {
-	commandGroups, subcommandGroups, err := domains.ManifestCommandGroups(nil, manifestBytes)
+	commandGroups, subcommandGroups, err := domains.LoadManifestGroups(nil, manifestBytes)
 	if err != nil {
 		t.Fatalf("assemble command tree: %v", err)
 	}

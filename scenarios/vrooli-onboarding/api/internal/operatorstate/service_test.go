@@ -33,14 +33,14 @@ func newService(t *testing.T) *sharedstate.Service {
 func TestServiceEvidenceRoutesChangesThroughOneMergePatchAuthority(t *testing.T) {
 	service := newService(t)
 	ctx := context.Background()
-	if _, err := service.Apply(ctx, []byte(`{"trust_posture":"shared","scenarios":{"alpha":{"enabled":true}}}`)); err != nil {
+	if _, err := service.Apply(ctx, []byte(`{"trust_posture":"shared","apps":{"alpha":{"mode":"always_on"}}}`)); err != nil {
 		t.Fatal(err)
 	}
-	updated, err := service.Apply(ctx, []byte(`{"scenarios":{"beta":{"enabled":true}}}`))
+	updated, err := service.Apply(ctx, []byte(`{"apps":{"beta":{"mode":"always_on"}}}`))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if updated.TrustPosture != "shared" || updated.Scenarios["alpha"].Enabled == nil || !*updated.Scenarios["alpha"].Enabled || updated.Scenarios["beta"].Enabled == nil || !*updated.Scenarios["beta"].Enabled {
+	if updated.TrustPosture != "shared" || updated.Scenarios["alpha"].Mode != sharedstate.ModeAlwaysOn || updated.Scenarios["beta"].Mode != sharedstate.ModeAlwaysOn {
 		t.Fatalf("merge patch lost prior state: %#v", updated)
 	}
 }

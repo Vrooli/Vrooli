@@ -119,3 +119,17 @@ func TestFailuresAreNeverSilent(t *testing.T) {
 		}
 	}
 }
+
+// An older Vrooli Bridge sends exactly this. It gets no old way in, and a sentence
+// that a person can act on.
+func TestAnOlderComputerIsToldToUpdate(t *testing.T) {
+	server, requests := recordingAPI(t)
+	var said strings.Builder
+	code := runExitCode([]string{"--api-base", server.URL, "--auto-start", "wizard", "commit", "--selection", "/tmp/x", "--json"}, &said)
+	if code == 0 || !strings.Contains(said.String(), "Update Vrooli there first") || strings.Contains(strings.ToLower(said.String()), "unknown command") {
+		t.Errorf("it ends with %d and says %q", code, said.String())
+	}
+	if len(requests()) != 0 {
+		t.Errorf("it asked %v", requests())
+	}
+}

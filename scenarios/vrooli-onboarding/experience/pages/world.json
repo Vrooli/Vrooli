@@ -1,0 +1,112 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "world",
+    "title": "Your world",
+    "routes": [
+      "/world"
+    ],
+    "purpose": "Choose the house, the place and the light. Any of them can be looked at, and tried for one night.",
+    "prd_refs": [
+      "OT-P1-004"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "What is chosen now is marked."
+    },
+    {
+      "statement": "What is free and what comes with supporting Vrooli is told apart in words."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "description": "Houses, places and lights.",
+      "setup": {
+        "route": "/world"
+      }
+    },
+    {
+      "id": "trying",
+      "description": "A guest for one night, with the hour it leaves."
+    },
+    {
+      "id": "no-picture",
+      "description": "This browser cannot draw. Everything else works."
+    },
+    {
+      "id": "loading",
+      "description": "The answer is on its way. The title says what is being fetched."
+    },
+    {
+      "id": "request-error",
+      "description": "The computer did not answer. The reason is said, with one button to ask again."
+    }
+  ],
+  "elements": [
+    {
+      "id": "title",
+      "role": "heading",
+      "description": "The one sentence that says where you are or what is going on."
+    },
+    {
+      "id": "places",
+      "role": "navigation",
+      "description": "Home, Apps, Keys, Rules, Computers."
+    },
+    {
+      "id": "computer",
+      "role": "link",
+      "description": "The name of the computer this is about."
+    }
+  ],
+  "claims": [
+    {
+      "id": "says-where-you-are",
+      "type": "element-present",
+      "statement": "One title says in a whole sentence or a name what this screen is about.",
+      "tier": "machine",
+      "elements": [
+        "title"
+      ],
+      "states": [
+        "default"
+      ]
+    },
+    {
+      "id": "the-places-stay",
+      "type": "element-present",
+      "statement": "The five places and the name of the computer are in view on every screen.",
+      "tier": "machine",
+      "elements": [
+        "places",
+        "computer"
+      ],
+      "states": [
+        "default"
+      ]
+    },
+    {
+      "id": "own-world-comes-back",
+      "type": "custom",
+      "statement": "After the night the chosen world is back without a press.",
+      "tier": "manual"
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "title": {
+        "selector": "main h1"
+      },
+      "places": {
+        "testid": "shell-nav"
+      },
+      "computer": {
+        "testid": "shell-computer"
+      }
+    }
+  }
+}

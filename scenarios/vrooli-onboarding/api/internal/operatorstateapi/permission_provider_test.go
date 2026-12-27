@@ -107,7 +107,7 @@ func TestOperatorStateProviderReturnsDurableReceiptOnExactRetry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	value, err := json.Marshal(PermissionPatch{State: json.RawMessage(`{"scenarios":{"demo":{"enabled":true}}}`), UpdateMask: []string{"scenarios.demo.enabled"}})
+	value, err := json.Marshal(PermissionPatch{State: json.RawMessage(`{"apps":{"demo":{"mode":"always_on"}}}`), UpdateMask: []string{"apps.demo.mode"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,7 +131,7 @@ func TestOperatorStateProviderReturnsDurableReceiptOnExactRetry(t *testing.T) {
 	}
 	changed := request
 	changed.Value = append([]byte(nil), request.Value...)
-	changed.Value = []byte(strings.Replace(string(changed.Value), `"enabled":true`, `"enabled":false`, 1))
+	changed.Value = []byte(strings.Replace(string(changed.Value), `"always_on"`, `"put_away"`, 1))
 	if _, err := restartedRegistry.Write(ctx, permissionID, changed); err == nil {
 		t.Fatal("request ID reuse with changed payload must refuse")
 	}
@@ -150,7 +150,7 @@ func TestOperatorStateProviderReturnsDurableReceiptOnExactRetry(t *testing.T) {
 	if err := json.Unmarshal(stored, &doc); err != nil {
 		t.Fatal(err)
 	}
-	if doc.Scenarios["demo"].Enabled == nil || !*doc.Scenarios["demo"].Enabled || len(doc.PermissionReceipts) != 1 {
+	if doc.Scenarios["demo"].Mode != operatorstate.ModeAlwaysOn || len(doc.PermissionReceipts) != 1 {
 		t.Fatalf("state/receipt ledger after refusal = %+v", doc)
 	}
 }

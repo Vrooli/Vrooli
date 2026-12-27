@@ -1,0 +1,165 @@
+{
+  "_metadata": {
+    "description": "Ready is only said after a check that ran and passed.",
+    "module": "onboarding.readiness",
+    "schema_version": "1.0.0"
+  },
+  "requirements": [
+    {
+      "id": "ONB-READY-UNKNOWN-IS-ONE-ROW",
+      "title": "If a tool or safeguard file is missing or cannot be read, then its own row shall say \"not known\" with the reason, and only a required unknown shall stop \"ready\".",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-001",
+      "category": "readiness",
+      "description": "One bad file costs one row. \"Ready\" is only said after a check that ran and passed.",
+      "depends_on": [],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/checkup/ready_hosts_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Optional tools without a file do not stop the check; a required one does."
+        }
+      ]
+    },
+    {
+      "id": "ONB-READY-COMPOSED",
+      "title": "The readiness report shall compose credential, host-tool, host-safeguard, and resource state into one status with a named remediation for every item that is not ready.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-001",
+      "category": "readiness",
+      "description": "Credentials and host requirements are probed today. Resource reachability is not, even though the scenario already exposes a resource-health endpoint.",
+      "children": [
+        "ONB-READY-RESOURCE-PROBE",
+        "ONB-READY-REMEDIATION",
+        "ONB-READY-RECHECK"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/checkup/checkup_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Credential and host composition proven; resource probe covered by companion evidence."
+        }
+      ],
+      "depends_on": []
+    },
+    {
+      "id": "ONB-READY-RESOURCE-PROBE",
+      "title": "The readiness report shall probe reachability for each resource derived from the selection.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-001",
+      "category": "readiness",
+      "description": "The validation step's whole purpose is answering 'will this install work'. Reporting credential state while ignoring whether Postgres is reachable answers a narrower question than the operator asked.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/checkup/checkup_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Evidence: an unreachable fixture resource degrades the composed status and names a remediation."
+        }
+      ],
+      "depends_on": []
+    },
+    {
+      "id": "ONB-READY-REMEDIATION",
+      "title": "The readiness report shall name a remediation for every item that is not ready.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-001",
+      "category": "readiness",
+      "description": "A status without a next action moves the diagnosis burden onto the operator. Remediation text is specific to the cause: an unset value, an unreachable store, a missing binary, and an unapplied safeguard each get a different instruction.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/checkup/checkup_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Host and credential remediations asserted; resource remediation covered by companion evidence."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/checkup/verdict_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Every blocker and every degraded item carries a remediation."
+        }
+      ],
+      "depends_on": []
+    },
+    {
+      "id": "ONB-COMPLETE-REQUIRES-READY",
+      "title": "The system shall write the configuration-complete marker only when readiness reports no unresolved required item, and shall name every blocker when it withholds it.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-001",
+      "category": "readiness",
+      "description": "Completion was a side effect of apply: every apply item succeeding wrote the marker, and no credential or readiness verdict was consulted. Setup then trusted that marker and reported success. The predicate now lives at the marker write, which is the one site common to the UI, the CLI wizard, and a direct API caller.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/engine/completion_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Covers the four cases: nothing unresolved writes the marker, a required credential withholds it, an optional-only gap withholds it until acknowledged, and an acknowledgement of a different degraded set does not authorise completion."
+        }
+      ],
+      "depends_on": []
+    },
+    {
+      "id": "ONB-HOST-PROBE-TRUTH",
+      "title": "The readiness probe shall not report a host item as missing or unsupported when it cannot verify the item, and shall resolve a declared verification path through the portable path vocabulary.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-001",
+      "category": "readiness",
+      "description": "A verification path declared as $USER_HOME/... was read literally, so every user-scoped safeguard reported missing while its file existed. A handler-owned safeguard with no declarative probe reported unsupported, claiming a host fault that did not exist. Both are false negatives on required items, and a completion gate built on a false negative would block a host that is correctly configured.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/hostcheck/conformance_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Covers portable-token expansion in both directions and the handler-owned deferral, including the genuine unsupported case where a safeguard declares neither a probe nor a handler."
+        }
+      ],
+      "depends_on": []
+    },
+    {
+      "id": "ONB-HOST-UNSUPPORTED-PLATFORM",
+      "title": "While the host platform is not declared by a requirement, the readiness report shall mark that requirement unsupported rather than missing.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-001",
+      "category": "readiness",
+      "description": "'Missing' invites an install attempt that cannot succeed. 'Unsupported' tells the operator to change target or deselect the capability.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/checkup/checkup_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Asserts a platform-scoped requirement reports unsupported on a non-declared host."
+        }
+      ],
+      "depends_on": []
+    },
+    {
+      "id": "ONB-CLI-EXIT-CODE",
+      "title": "If a required readiness item is not ready, then the readiness command shall exit with a non-zero status.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-001",
+      "category": "readiness",
+      "description": "Automation cannot branch on prose. A machine-readable exit code is what lets bridge, cloud provisioning, and CI gate on a real readiness result.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "cli/domains/readiness/register_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Readiness tests assert the machine-readable required-blocker exit contract."
+        }
+      ],
+      "depends_on": []
+    }
+  ]
+}

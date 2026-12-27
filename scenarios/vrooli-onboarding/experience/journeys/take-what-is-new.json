@@ -1,0 +1,39 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-journey",
+  "schemaVersion": "1.0.0",
+  "journey": {
+    "id": "take-what-is-new",
+    "title": "Take what is new",
+    "purpose": "A person takes the new versions, and keeps the app they changed.",
+    "prd_refs": [
+      "OT-P0-010"
+    ]
+  },
+  "steps": [
+    {
+      "page": "updates",
+      "intent": "See what is new.",
+      "via": "House rules"
+    },
+    {
+      "page": "updates",
+      "state": "empty",
+      "intent": "Take them all.",
+      "via": "update all"
+    },
+    {
+      "page": "changed-here",
+      "intent": "Keep the version they changed.",
+      "via": "choose"
+    }
+  ],
+  "claims": [
+    {
+      "id": "mine-is-mine",
+      "type": "custom",
+      "statement": "The app that was changed is the same before and after.",
+      "tier": "manual"
+    }
+  ]
+}

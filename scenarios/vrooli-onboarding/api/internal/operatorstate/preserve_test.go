@@ -9,7 +9,7 @@ import (
 func TestPreserveEvidenceRetainsFieldsOwnedByOtherWriters(t *testing.T) {
 	service := newService(t)
 	ctx := context.Background()
-	first, err := service.Apply(ctx, []byte(`{"trust_posture":"shared","core":{"seed":["alpha"],"trusted_base":["alpha"]},"future_permission":{"enabled":true}}`))
+	first, err := service.Apply(ctx, []byte(`{"trust_posture":"shared","apps":{"alpha":{"mode":"always_on"}},"future_permission":{"enabled":true}}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -20,7 +20,7 @@ func TestPreserveEvidenceRetainsFieldsOwnedByOtherWriters(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if current.TrustPosture != first.TrustPosture || current.Core == nil || current.Core.TrustedBase[0] != "alpha" {
+	if current.TrustPosture != first.TrustPosture || current.Scenarios["alpha"].Mode != first.Scenarios["alpha"].Mode || current.Scenarios["alpha"].Mode == "" {
 		t.Fatalf("owned fields were not preserved: %#v", current)
 	}
 	if string(current.RawFields["future_permission"]) != `{"enabled":true}` {

@@ -8,12 +8,12 @@
       "provider_group": "vrooli-onboarding",
       "bucket": "BUCKET_DO",
       "type": "configuration",
-      "description": "Safe onboarding configuration settings searchable by purpose, policy, resource, and setup step. Results contain metadata and stable routes only; configured values and credentials are never indexed.",
+      "description": "The screens where a person changes something in Vrooli: apps, shared parts, keys, rules, computers. Results say what a screen is for and how to get there; chosen values and keys are never in them.",
       "scope": "SCOPE_PROJECT",
       "class": "local_live",
       "routing_profile": {
-        "answer_spaces": ["configuration setting", "onboarding setup"],
-        "intents": ["find_setting", "revise_configuration", "understand_prerequisite"],
+        "answer_spaces": ["configuration setting", "where to change something"],
+        "intents": ["find_setting", "revise_configuration", "undo_change"],
         "positive_examples": ["where do I configure credentials", "find the setting for host safeguards"],
         "exclusions": ["configured values", "credential contents", "private machine inventory"]
       },
@@ -53,11 +53,11 @@
       },
       "tests": {
         "minimum": {"reviewed_positive": 2, "negative": 1},
-        "name": "onboarding configuration — stable settings corpus",
-        "description": "The provider exposes safe metadata and stable setup routes. It must not return configured values or credentials.",
+        "name": "onboarding configuration — the screens that exist",
+        "description": "The provider says which screen a question belongs to. It must not return chosen values or keys.",
         "cases": [
-          {"id": "find-credentials", "query": "where do I configure credentials", "expect_ids": ["setup.credentials"], "expect_within_top_k": 3, "tags": ["settings", "credentials"]},
-          {"id": "find-consent", "query": "review and consent before apply", "expect_ids": ["setup.apply"], "expect_within_top_k": 3, "tags": ["settings", "consent"]},
+          {"id": "find-credentials", "query": "where do I configure credentials", "expect_ids": ["keys"], "expect_within_top_k": 3, "tags": ["settings", "credentials"]},
+          {"id": "find-undo", "query": "undo a change", "expect_ids": ["changes"], "expect_within_top_k": 3, "tags": ["settings", "undo"]},
           {"id": "gibberish", "query": "florbnax zxcv nonsense", "expect_no_strong_hit": true, "expect_max_score": 0.6, "tags": ["gibberish"]}
         ]
       }

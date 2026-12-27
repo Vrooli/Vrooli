@@ -18,88 +18,303 @@
   "cli_commands": [
     {
       "name": "status",
-      "description": "Check API and dependency health",
+      "description": "Check that the server answers",
       "endpoint_id": "health"
     },
     {
-      "name": "wizard",
-      "description": "Interactive nine-step setup",
-      "endpoint_id": "session_get"
+      "name": "support show",
+      "description": "Whether you support Vrooli, and the amounts",
+      "endpoint_id": "support_get"
     },
     {
-      "name": "wizard apply",
-      "description": "Non-interactive setup from a selection document",
-      "endpoint_id": "apply_start"
+      "name": "support check",
+      "description": "Ask vrooli.com again, for example after paying",
+      "endpoint_id": "support_refresh"
     },
     {
-      "name": "wizard status",
-      "description": "Step pointer and satisfied steps",
-      "endpoint_id": "session_get"
+      "name": "support invitation",
+      "description": "Answer the request for support",
+      "endpoint_id": "support_set_invitation"
     },
     {
-      "name": "wizard advance-step",
-      "description": "Advance the shared onboarding step pointer",
-      "endpoint_id": "session_advance"
+      "name": "account show",
+      "description": "Who this computer is signed in as",
+      "endpoint_id": "account_get"
     },
     {
-      "name": "scenarios list",
-      "description": "List scenarios with filters",
-      "endpoint_id": "selection_scenarios"
+      "name": "account sign-in",
+      "description": "Get the page to sign in on",
+      "endpoint_id": "account_start_sign_in"
     },
     {
-      "name": "profiles list",
-      "description": "List supported onboarding profiles",
-      "endpoint_id": "profiles_list"
+      "name": "account sign-in-state",
+      "description": "Whether a sign-in is done",
+      "endpoint_id": "account_get_sign_in"
     },
     {
-      "name": "profiles evaluate",
-      "description": "Evaluate a purpose-driven onboarding profile",
-      "endpoint_id": "profiles_evaluate"
+      "name": "account sign-out",
+      "description": "Sign this computer out, here and on vrooli.com",
+      "endpoint_id": "account_sign_out"
     },
     {
-      "name": "closure",
-      "description": "Transitive closure of the selection",
-      "endpoint_id": "selection_closure"
+      "name": "library overview",
+      "description": "What needs you, what is on, and memory",
+      "endpoint_id": "library_overview"
     },
     {
-      "name": "resources list",
-      "description": "Required, optional, and standalone resources",
-      "endpoint_id": "selection_union"
+      "name": "library list",
+      "description": "Every app, and what can be added",
+      "endpoint_id": "library_list_apps"
     },
     {
-      "name": "union export",
-      "description": "What a target must carry",
-      "endpoint_id": "selection_union"
+      "name": "library show",
+      "description": "One app: what it uses, who needs it, and how it runs",
+      "endpoint_id": "library_get_app"
+    },
+    {
+      "name": "library parts",
+      "description": "The programs several apps share",
+      "endpoint_id": "library_list_parts"
+    },
+    {
+      "name": "library open",
+      "description": "Wake an app and print its address",
+      "endpoint_id": "library_open_app"
+    },
+    {
+      "name": "library plan",
+      "description": "Show what a change would do. Nothing is done",
+      "endpoint_id": "library_plan_change"
+    },
+    {
+      "name": "library apply",
+      "description": "Say yes to one plan",
+      "endpoint_id": "library_apply_change"
+    },
+    {
+      "name": "library change",
+      "description": "How far a change is, and how to go back",
+      "endpoint_id": "library_get_change"
+    },
+    {
+      "name": "library changes",
+      "description": "What was changed here, newest first",
+      "endpoint_id": "library_list_changes"
+    },
+    {
+      "name": "library world",
+      "description": "The house and the place around it",
+      "endpoint_id": "house_get"
+    },
+    {
+      "name": "library set-world",
+      "description": "Choose another house, place or light",
+      "endpoint_id": "house_set_world"
+    },
+    {
+      "name": "keys list",
+      "description": "The keys you bring, who wants them, and whether they are here",
+      "endpoint_id": "keys_list"
+    },
+    {
+      "name": "keys check",
+      "description": "Try a stored key once at its provider. It costs nothing",
+      "endpoint_id": "keys_check"
+    },
+    {
+      "name": "setup show",
+      "description": "The house rules, and what was found here",
+      "endpoint_id": "setup_get"
+    },
+    {
+      "name": "setup wants",
+      "description": "What can you want on the first day?",
+      "endpoint_id": "setup_list_wants"
+    },
+    {
+      "name": "setup plan",
+      "description": "Show what a whole setup would change. Nothing is done",
+      "endpoint_id": "setup_plan"
+    },
+    {
+      "name": "setup export",
+      "description": "This computer's setup, for a file or another computer",
+      "endpoint_id": "setup_export"
+    },
+    {
+      "name": "setup recovery",
+      "description": "Can this computer be put back?",
+      "endpoint_id": "setup_recovery"
+    },
+    {
+      "name": "setup practice",
+      "description": "Practise putting a copy back, in a safe place",
+      "endpoint_id": "setup_practice_restore"
+    },
+    {
+      "name": "setup leaving",
+      "description": "What taking Vrooli off would do. Nothing is done",
+      "endpoint_id": "setup_leaving"
+    },
+    {
+      "name": "setup update-apps",
+      "description": "Update the apps you added, one at a time. The clock runs this",
+      "endpoint_id": "library_apply_change"
+    },
+    {
+      "name": "job form",
+      "description": "An app's first job, and what you can choose",
+      "endpoint_id": "firstjob_form"
+    },
+    {
+      "name": "job start",
+      "description": "Start a job. Your project is not touched until you keep it",
+      "endpoint_id": "firstjob_start"
+    },
+    {
+      "name": "job show",
+      "description": "How far a job is, what it did, and the tests before and after",
+      "endpoint_id": "firstjob_get"
+    },
+    {
+      "name": "job decide",
+      "description": "Keep a job's changes, discard them, or undo what was kept",
+      "endpoint_id": "firstjob_decide"
+    },
+    {
+      "name": "job stop",
+      "description": "Stop a job and throw its copy away",
+      "endpoint_id": "firstjob_stop"
+    },
+    {
+      "name": "job repeats",
+      "description": "Jobs that repeat by themselves",
+      "endpoint_id": "firstjob_list_repeats"
+    },
+    {
+      "name": "job repeat",
+      "description": "Do a job again by itself, at a time",
+      "endpoint_id": "firstjob_save_repeat"
+    },
+    {
+      "name": "job remove-repeat",
+      "description": "Stop repeating a job",
+      "endpoint_id": "firstjob_remove_repeat"
+    },
+    {
+      "name": "computers list",
+      "description": "This computer and the others",
+      "endpoint_id": "computers_list"
+    },
+    {
+      "name": "computers invite",
+      "description": "The line to run on a computer that you want to add",
+      "endpoint_id": "computers_invite"
+    },
+    {
+      "name": "computers knocks",
+      "description": "Computers that ask to join",
+      "endpoint_id": "computers_knocks"
+    },
+    {
+      "name": "computers answer",
+      "description": "Let a computer in, or not",
+      "endpoint_id": "computers_answer_knock"
+    },
+    {
+      "name": "computers waiting",
+      "description": "Changes that wait for a computer to wake",
+      "endpoint_id": "computers_waiting"
+    },
+    {
+      "name": "computers queue",
+      "description": "Leave a change for a computer that sleeps. It waits 7 days",
+      "endpoint_id": "computers_queue"
+    },
+    {
+      "name": "computers cancel",
+      "description": "Take a waiting change away",
+      "endpoint_id": "computers_cancel_waiting"
+    },
+    {
+      "name": "computers plan-move",
+      "description": "Show what moving an app would do. Nothing is done",
+      "endpoint_id": "computers_plan_move"
+    },
+    {
+      "name": "computers move",
+      "description": "Say yes to one planned move",
+      "endpoint_id": "computers_start_move"
+    },
+    {
+      "name": "computers moving",
+      "description": "How far a move is",
+      "endpoint_id": "computers_get_move"
+    },
+    {
+      "name": "computers give-back",
+      "description": "Give a rented computer back. Ask again to see whether the bill has ended",
+      "endpoint_id": "computers_give_back"
+    },
+    {
+      "name": "computers nearby",
+      "description": "Computers near you that this one could join",
+      "endpoint_id": "computers_nearby"
+    },
+    {
+      "name": "computers join",
+      "description": "Ask another computer to take this one in",
+      "endpoint_id": "computers_ask_to_join"
+    },
+    {
+      "name": "computers asked",
+      "description": "The answer to what you asked another computer",
+      "endpoint_id": "computers_get_ask"
+    },
+    {
+      "name": "computers set-level",
+      "description": "Limit what may be done on a computer from here, or lift that limit",
+      "endpoint_id": "computers_set_level"
+    },
+    {
+      "name": "computers ask-for-more",
+      "description": "Ask a computer to allow more from here",
+      "endpoint_id": "computers_ask_for_more"
+    },
+    {
+      "name": "computers restart",
+      "description": "Restart a computer",
+      "endpoint_id": "computers_restart"
+    },
+    {
+      "name": "computers forget",
+      "description": "End the connection with a computer. Nothing on it is deleted",
+      "endpoint_id": "computers_forget"
+    },
+    {
+      "name": "glossary",
+      "description": "Search the onboarding glossary",
+      "endpoint_id": "glossary_search"
+    },
+    {
+      "name": "configuration-search",
+      "description": "Search safe onboarding configuration metadata",
+      "endpoint_id": "configuration_search"
+    },
+    {
+      "name": "readiness",
+      "description": "Validate required onboarding items",
+      "endpoint_id": "readiness_get"
     },
     {
       "name": "handoff get",
-      "description": "Resolve a target-bound onboarding handoff",
-      "endpoint_id": "selection_handoff_get"
-    },
-    {
-      "name": "credentials list",
-      "description": "Descriptors and configured status",
-      "endpoint_id": "credentials_list"
-    },
-    {
-      "name": "credentials provision",
-      "description": "Provision a value read from stdin",
-      "endpoint_id": "credentials_provision"
-    },
-    {
-      "name": "credentials doctor",
-      "description": "Diagnose the credential backend",
-      "endpoint_id": "credentials_diagnose"
+      "description": "Resolve a previously issued onboarding handoff",
+      "endpoint_id": "handoff_get"
     },
     {
       "name": "host list",
-      "description": "Host tools and safeguards with risk and privilege",
+      "description": "List host requirements",
       "endpoint_id": "host_requirements"
-    },
-    {
-      "name": "host set-config",
-      "description": "Set a validated safeguard config value",
-      "endpoint_id": "host_patch_safeguard_config"
     },
     {
       "name": "host set-recipient",
@@ -107,34 +322,44 @@
       "endpoint_id": "host_set_recipient"
     },
     {
-      "name": "apply",
-      "description": "Apply the committed selection",
-      "endpoint_id": "apply_start"
+      "name": "credentials provision",
+      "description": "Provision a credential from standard input",
+      "endpoint_id": "credentials_provision"
     },
     {
-      "name": "readiness",
-      "description": "Composed readiness; non-zero exit when a required item is not ready",
-      "endpoint_id": "readiness_get"
-    },
-    {
-      "name": "capabilities verify",
-      "description": "Run a bounded capability verification",
-      "endpoint_id": "capabilities_verify"
+      "name": "credentials doctor",
+      "description": "Diagnose the credential authority",
+      "endpoint_id": "credentials_diagnose"
     },
     {
       "name": "operator show",
-      "description": "Read committed operator state",
+      "description": "Show persisted operator state",
       "endpoint_id": "operator_state_get"
     },
     {
-      "name": "operator patch",
-      "description": "Apply a merge patch to operator state",
-      "endpoint_id": "operator_state_patch"
+      "name": "operator inputs",
+      "description": "List pending operator inputs",
+      "endpoint_id": "operatorinputs_list"
     },
     {
-      "name": "glossary",
-      "description": "Look up a term",
-      "endpoint_id": "glossary_search"
+      "name": "operator resolve-inputs",
+      "description": "Resolve pending operator inputs",
+      "endpoint_id": "operatorinputs_resolve"
+    },
+    {
+      "name": "permissions list",
+      "description": "List permissions from registered owners",
+      "endpoint_id": "permission_registry_list"
+    },
+    {
+      "name": "permissions read",
+      "description": "Read one owner-defined permission",
+      "endpoint_id": "permission_registry_read"
+    },
+    {
+      "name": "permissions write",
+      "description": "Write one owner-defined permission with a durable idempotency receipt",
+      "endpoint_id": "permission_registry_write"
     }
   ],
   "endpoints": [
@@ -195,36 +420,6 @@
       }
     },
     {
-      "id": "session_get",
-      "path": "/vrooli.vrooli_onboarding.v1.session.SessionService/GetSession",
-      "method": "POST",
-      "summary": "Read onboarding session",
-      "description": "Returns the durable cross-surface wizard pointer.",
-      "category": "session"
-    },
-    {
-      "id": "session_advance",
-      "path": "/vrooli.vrooli_onboarding.v1.session.SessionService/AdvanceSessionStep",
-      "method": "POST",
-      "summary": "Advance onboarding session",
-      "description": "Persists the stable onboarding step id.",
-      "category": "session",
-      "request": {
-        "type": "object",
-        "properties": {
-          "step_id": "string (required)"
-        }
-      }
-    },
-    {
-      "id": "session_model",
-      "path": "/vrooli.vrooli_onboarding.v1.session.SessionService/GetStepModel",
-      "method": "POST",
-      "summary": "Read onboarding step model",
-      "description": "Returns the stable cross-surface wizard step model.",
-      "category": "session"
-    },
-    {
       "id": "operatorinputs_list",
       "path": "/vrooli.vrooli_onboarding.v1.operatorinputs.OperatorInputsService/ListOperatorInputs",
       "method": "POST",
@@ -234,7 +429,8 @@
       "response": {
         "type": "object",
         "properties": {
-          "requests": "array<setup.OperatorInputRequest>"
+          "computer": "library.Computer",
+          "requests": "array\u003csetup.OperatorInputRequest\u003e"
         }
       }
     },
@@ -243,12 +439,12 @@
       "path": "/vrooli.vrooli_onboarding.v1.operatorinputs.OperatorInputsService/ResolveOperatorInputs",
       "method": "POST",
       "summary": "Resolve operator inputs",
-      "description": "Validates and applies the submitted operator answers.",
+      "description": "Tries the answers and uses them. One that is not right, such as a wrong passphrase, comes back as not taken with a sentence, and the question stays open.",
       "category": "operatorinputs",
       "request": {
         "type": "object",
         "properties": {
-          "answers": "array<Answer> (required)",
+          "answers": "array\u003cAnswer\u003e (required)",
           "expected_revision": "string",
           "target": "string (required)"
         }
@@ -256,8 +452,9 @@
       "response": {
         "type": "object",
         "properties": {
+          "computer": "library.Computer",
           "configuration_pending": "boolean",
-          "outcomes": "array<AnswerOutcome>"
+          "outcomes": "array\u003cAnswerOutcome\u003e"
         }
       },
       "errors": [
@@ -277,6 +474,16 @@
           "description": "The target configuration revision changed; reload before answering"
         },
         {
+          "status": 503,
+          "code": "unavailable",
+          "description": "The answer could not be tried. The question stays open"
+        },
+        {
+          "status": 504,
+          "code": "deadline_exceeded",
+          "description": "Trying the answer took too long. The question stays open"
+        },
+        {
           "status": 500,
           "code": "internal",
           "description": "Queue or control-plane failure"
@@ -290,27 +497,6 @@
       "summary": "Read onboarding readiness",
       "description": "Returns the typed metadata-safe readiness verdict.",
       "category": "readiness"
-    },
-    {
-      "id": "readiness_acknowledge",
-      "path": "/vrooli.vrooli_onboarding.v1.readiness.ReadinessService/AcknowledgeDegradedReadiness",
-      "method": "POST",
-      "summary": "Acknowledge degraded readiness",
-      "description": "Records acknowledgement for the exact current degraded readiness set.",
-      "category": "readiness",
-      "request": {
-        "type": "object",
-        "properties": {
-          "readiness_digest": "string (required)"
-        }
-      },
-      "errors": [
-        {
-          "status": 409,
-          "code": "aborted",
-          "description": "The digest does not identify the current degraded set"
-        }
-      ]
     },
     {
       "id": "apply_start",
@@ -343,122 +529,54 @@
       "category": "apply"
     },
     {
-      "id": "selection_scenarios",
-      "path": "/vrooli.vrooli_onboarding.v1.selection.SelectionService/ListScenarios",
+      "id": "apply_review",
+      "path": "/vrooli.vrooli_onboarding.v1.apply.ApplyService/ReviewApply",
       "method": "POST",
-      "summary": "List onboarding scenarios",
-      "description": "",
-      "category": "selection"
+      "summary": "Review onboarding apply",
+      "description": "Freezes the exact target, revision, and plan effects for explicit consent.",
+      "category": "apply"
     },
     {
-      "id": "selection_core_set",
-      "path": "/vrooli.vrooli_onboarding.v1.selection.SelectionService/GetCoreSet",
+      "id": "apply_cancel",
+      "path": "/vrooli.vrooli_onboarding.v1.apply.ApplyService/CancelApply",
       "method": "POST",
-      "summary": "Read onboarding core set",
-      "description": "",
-      "category": "selection",
+      "summary": "Cancel onboarding apply",
+      "description": "Requests cancellation at the next safe item boundary.",
+      "category": "apply",
       "request": {
         "type": "object",
         "properties": {
-          "seed": "array of strings"
+          "run_id": "string (required)"
         }
       }
     },
     {
-      "id": "selection_recommendation",
-      "path": "/vrooli.vrooli_onboarding.v1.selection.SelectionService/GetRecommendation",
-      "method": "POST",
-      "summary": "Read onboarding recommendation",
-      "description": "",
-      "category": "selection"
-    },
-    {
-      "id": "selection_accept_recommendation",
-      "path": "/vrooli.vrooli_onboarding.v1.selection.SelectionService/AcceptRecommendation",
-      "method": "POST",
-      "summary": "Accept onboarding recommendation",
-      "description": "",
-      "category": "selection"
-    },
-    {
-      "id": "selection_closure",
-      "path": "/vrooli.vrooli_onboarding.v1.selection.SelectionService/GetClosure",
-      "method": "POST",
-      "summary": "Read selection closure",
-      "description": "",
-      "category": "selection"
-    },
-    {
-      "id": "selection_union",
-      "path": "/vrooli.vrooli_onboarding.v1.selection.SelectionService/GetUnion",
-      "method": "POST",
-      "summary": "Read deployment union",
-      "description": "",
-      "category": "selection"
-    },
-    {
-      "id": "selection_handoff",
+      "id": "handoff",
       "path": "/vrooli.vrooli_onboarding.v1.selection.SelectionService/CreateHandoff",
       "method": "POST",
       "summary": "Create onboarding handoff",
       "description": "",
-      "category": "selection"
+      "category": "handoff"
     },
     {
-      "id": "selection_handoff_rest",
+      "id": "handoff_get",
+      "path": "/vrooli.vrooli_onboarding.v1.selection.SelectionService/GetHandoff",
+      "method": "POST",
+      "summary": "Resolve onboarding handoff",
+      "description": "",
+      "category": "handoff"
+    },
+    {
+      "id": "handoff_rest",
       "path": "/api/v2/handoff",
       "method": "POST",
       "summary": "Create bridge onboarding handoff",
-      "description": "Authenticated bridge adapter for the onboarding-owned selection handoff.",
-      "category": "selection"
-    },
-    {
-      "id": "capabilities_list",
-      "path": "/vrooli.vrooli_onboarding.v1.capabilities.CapabilitiesService/ListCapabilities",
-      "method": "POST",
-      "summary": "List operator capabilities",
-      "description": "Returns provider-owned capability descriptors, inputs, status, remediation, and secret-free evidence.",
-      "category": "capabilities"
-    },
-    {
-      "id": "capabilities_status",
-      "path": "/vrooli.vrooli_onboarding.v1.capabilities.CapabilitiesService/GetCapabilityStatus",
-      "method": "POST",
-      "summary": "Read operator capability status",
-      "description": "Returns the current provider capability statuses without action execution.",
-      "category": "capabilities"
-    },
-    {
-      "id": "capabilities_preview",
-      "path": "/vrooli.vrooli_onboarding.v1.capabilities.CapabilitiesService/PreviewCapability",
-      "method": "POST",
-      "summary": "Preview a capability action",
-      "description": "Validates typed inputs and returns the provider's declared mutations without applying them.",
-      "category": "capabilities"
-    },
-    {
-      "id": "capabilities_apply",
-      "path": "/vrooli.vrooli_onboarding.v1.capabilities.CapabilitiesService/ApplyCapability",
-      "method": "POST",
-      "summary": "Apply a confirmed capability action",
-      "description": "Applies a confirmed provider capability and returns secret-free evidence.",
-      "category": "capabilities"
-    },
-    {
-      "id": "capabilities_verify",
-      "path": "/vrooli.vrooli_onboarding.v1.capabilities.CapabilitiesService/VerifyCapability",
-      "method": "POST",
-      "summary": "Verify a capability",
-      "description": "Runs the owner verification adapter for one target-bound credential context and returns secret-free evidence.",
-      "category": "capabilities"
-    },
-    {
-      "id": "credentials_list",
-      "path": "/vrooli.vrooli_onboarding.v1.credentials.CredentialsService/ListCredentials",
-      "method": "POST",
-      "summary": "List credential descriptors",
-      "description": "Returns scoped credential metadata immediately without credential values; readiness supplies bounded storage status.",
-      "category": "credentials"
+      "description": "",
+      "category": "handoff",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Bridge posts a plain JSON handoff from a computer that has no generated client yet."
+      }
     },
     {
       "id": "credentials_provision",
@@ -547,22 +665,6 @@
       "category": "host"
     },
     {
-      "id": "host_facts",
-      "path": "/vrooli.vrooli_onboarding.v1.host.HostService/GetHostFacts",
-      "method": "POST",
-      "summary": "Read host facts",
-      "description": "Returns bounded, secret-free inventory facts for a selected target.",
-      "category": "host"
-    },
-    {
-      "id": "host_targets",
-      "path": "/vrooli.vrooli_onboarding.v1.host.HostService/ListTargets",
-      "method": "POST",
-      "summary": "List onboarding targets",
-      "description": "Returns the fleet target inventory and shared readiness checks.",
-      "category": "host"
-    },
-    {
       "id": "host_patch_safeguard_config",
       "path": "/vrooli.vrooli_onboarding.v1.host.HostService/PatchHostSafeguardConfig",
       "method": "POST",
@@ -591,47 +693,1018 @@
       "path": "/vrooli.vrooli_onboarding.v1.operatorstate.OperatorStateService/PatchOperatorState",
       "method": "POST",
       "summary": "Patch operator state",
-      "description": "Applies only the operator state fields named by the update mask and checks the optional optimistic-concurrency revision.",
+      "description": "Applies only the operator state fields named by the update mask, checks the optimistic-concurrency revision, and returns a durable secret-free mutation receipt.",
       "category": "operatorstate",
       "request": {
         "type": "object",
         "properties": {
           "expected_revision": "string (recommended for concurrent clients)",
+          "request_id": "string (stable across retries; server-derived if omitted)",
           "update_mask": "field mask (required)"
         }
       }
     },
     {
-      "id": "resources_list",
-      "path": "/vrooli.vrooli_onboarding.v1.resources.ResourcesService/ListResources",
+      "id": "permission_registry_list",
+      "path": "/vrooli.vrooli_onboarding.v1.permissions.PermissionRegistryService/ListPermissions",
       "method": "POST",
-      "summary": "List onboarding resources",
-      "description": "",
-      "category": "resources"
+      "summary": "List onboarding permissions",
+      "description": "Enumerates owner-defined permissions through the shared typed registry for the authenticated principal.",
+      "category": ""
     },
     {
-      "id": "resources_get",
-      "path": "/vrooli.vrooli_onboarding.v1.resources.ResourcesService/GetResource",
+      "id": "permission_registry_read",
+      "path": "/vrooli.vrooli_onboarding.v1.permissions.PermissionRegistryService/ReadPermission",
       "method": "POST",
-      "summary": "Read one onboarding resource",
-      "description": "",
-      "category": "resources"
+      "summary": "Read an onboarding permission",
+      "description": "Reads one permission through its owner authorization and target binding.",
+      "category": ""
     },
     {
-      "id": "resources_health",
-      "path": "/vrooli.vrooli_onboarding.v1.resources.ResourcesService/GetResourceHealth",
+      "id": "permission_registry_write",
+      "path": "/vrooli.vrooli_onboarding.v1.permissions.PermissionRegistryService/WritePermission",
       "method": "POST",
-      "summary": "Read onboarding resource health",
-      "description": "",
-      "category": "resources"
+      "summary": "Write an onboarding permission",
+      "description": "Writes one permission through its owner authorization, revision precondition and idempotent receipt.",
+      "category": ""
     },
     {
-      "id": "resources_derived",
-      "path": "/vrooli.vrooli_onboarding.v1.resources.ResourcesService/ListDerivedResources",
+      "id": "library_overview",
+      "path": "/vrooli.vrooli_onboarding.v1.library.LibraryService/GetOverview",
       "method": "POST",
-      "summary": "List derived onboarding resources",
-      "description": "",
-      "category": "resources"
+      "summary": "Read Home",
+      "description": "What needs a person, what is on, and measured memory.",
+      "category": "library"
+    },
+    {
+      "id": "library_list_apps",
+      "path": "/vrooli.vrooli_onboarding.v1.library.LibraryService/ListApps",
+      "method": "POST",
+      "summary": "List apps",
+      "description": "One page of the merged list, with counts for each kind. Without shelves it leaves out unfinished apps.",
+      "category": "library"
+    },
+    {
+      "id": "library_get_app",
+      "path": "/vrooli.vrooli_onboarding.v1.library.LibraryService/GetApp",
+      "method": "POST",
+      "summary": "Read one app",
+      "description": "Everything known about one app: what it uses, what needs it, and the keys it asks for by name.",
+      "category": "library",
+      "errors": [
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "No app or part has this id"
+        }
+      ]
+    },
+    {
+      "id": "library_list_parts",
+      "path": "/vrooli.vrooli_onboarding.v1.library.LibraryService/ListParts",
+      "method": "POST",
+      "summary": "List shared parts",
+      "description": "Engines with their last known state. Never asks every engine.",
+      "category": "library"
+    },
+    {
+      "id": "library_await_change",
+      "path": "/vrooli.vrooli_onboarding.v1.library.LibraryService/AwaitChange",
+      "method": "POST",
+      "summary": "Wait for a change",
+      "description": "Returns when the library differs from the given revision, or after at most 10 seconds.",
+      "category": "library"
+    },
+    {
+      "id": "library_open_app",
+      "path": "/vrooli.vrooli_onboarding.v1.library.LibraryService/OpenApp",
+      "method": "POST",
+      "summary": "Open an app",
+      "description": "Wakes the app when it sleeps and answers with its address.",
+      "category": "library",
+      "errors": [
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "No app or part has this id"
+        }
+      ]
+    },
+    {
+      "id": "library_plan_change",
+      "path": "/vrooli.vrooli_onboarding.v1.library.LibraryService/PlanChange",
+      "method": "POST",
+      "summary": "Plan a change",
+      "description": "Turns wishes into the exact changes they would cause. Changes nothing.",
+      "category": "library"
+    },
+    {
+      "id": "library_apply_change",
+      "path": "/vrooli.vrooli_onboarding.v1.library.LibraryService/ApplyChange",
+      "method": "POST",
+      "summary": "Make a planned change",
+      "description": "Accepts one exact plan. A plan that no longer matches is refused.",
+      "category": "library",
+      "errors": [
+        {
+          "status": 409,
+          "code": "aborted",
+          "description": "Something changed since the plan was made"
+        }
+      ]
+    },
+    {
+      "id": "library_get_change",
+      "path": "/vrooli.vrooli_onboarding.v1.library.LibraryService/GetChange",
+      "method": "POST",
+      "summary": "Follow a change",
+      "description": "Progress of each step, and the wishes that would undo it.",
+      "category": "library",
+      "errors": [
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "No app or part has this id"
+        }
+      ]
+    },
+    {
+      "id": "library_list_changes",
+      "path": "/vrooli.vrooli_onboarding.v1.library.LibraryService/ListChanges",
+      "method": "POST",
+      "summary": "List earlier changes",
+      "description": "What was changed here, newest first, and whether it can be undone.",
+      "category": "library"
+    },
+    {
+      "id": "library_icon",
+      "path": "/api/v1/library/icons/{app}",
+      "method": "GET",
+      "summary": "Read an app's picture",
+      "description": "The app's own icon as a PNG. `target` names another computer.",
+      "category": "library",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Image elements load a picture by address and cannot call a Connect procedure."
+      }
+    },
+    {
+      "id": "house_get",
+      "path": "/vrooli.vrooli_onboarding.v1.house.HouseService/GetHouse",
+      "method": "POST",
+      "summary": "Read the house",
+      "description": "The chosen world, the size of the house, and the name of this product.",
+      "category": "house"
+    },
+    {
+      "id": "house_set_world",
+      "path": "/vrooli.vrooli_onboarding.v1.house.HouseService/SetWorld",
+      "method": "POST",
+      "summary": "Choose a world",
+      "description": "Stores a house, a place and a light. A tried world goes home by itself in the morning.",
+      "category": "house"
+    },
+    {
+      "id": "keys_list",
+      "path": "/vrooli.vrooli_onboarding.v1.keys.KeysService/ListKeys",
+      "method": "POST",
+      "summary": "List keys",
+      "description": "The keys a person brings, who wants them, and whether they are here. With an address only that key, also when no app in use wants it. Never a value.",
+      "category": "keys",
+      "errors": [
+        {
+          "status": 400,
+          "code": "invalid_argument",
+          "description": "Only half of the address was given"
+        },
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "Nothing here knows this key"
+        }
+      ]
+    },
+    {
+      "id": "keys_check",
+      "path": "/vrooli.vrooli_onboarding.v1.keys.KeysService/CheckKey",
+      "method": "POST",
+      "summary": "Try a key",
+      "description": "Uses a stored key once at its own provider, with a question that costs nothing.",
+      "category": "keys",
+      "errors": [
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "No app here asks for this key"
+        },
+        {
+          "status": 503,
+          "code": "unavailable",
+          "description": "The provider or the key store gave no clear answer"
+        }
+      ]
+    },
+    {
+      "id": "support_get",
+      "path": "/vrooli.vrooli_onboarding.v1.support.SupportService/GetSupport",
+      "method": "POST",
+      "summary": "Read support",
+      "description": "Whether this person supports Vrooli, what can be paid, and whether the balloon may pass.",
+      "category": "support"
+    },
+    {
+      "id": "support_refresh",
+      "path": "/vrooli.vrooli_onboarding.v1.support.SupportService/RefreshSupport",
+      "method": "POST",
+      "summary": "Ask vrooli.com again",
+      "description": "Fetches the signed supporter record again, for example after a payment.",
+      "category": "support"
+    },
+    {
+      "id": "support_set_invitation",
+      "path": "/vrooli.vrooli_onboarding.v1.support.SupportService/SetInvitation",
+      "method": "POST",
+      "summary": "Answer the balloon",
+      "description": "Keeps that the balloon was seen, or that it must not pass again.",
+      "category": "support"
+    },
+    {
+      "id": "account_get",
+      "path": "/vrooli.vrooli_onboarding.v1.support.AccountService/GetAccount",
+      "method": "POST",
+      "summary": "Read the sign-in",
+      "description": "Whether this computer is signed in to vrooli.com, and as whom.",
+      "category": "account"
+    },
+    {
+      "id": "account_start_sign_in",
+      "path": "/vrooli.vrooli_onboarding.v1.support.AccountService/StartSignIn",
+      "method": "POST",
+      "summary": "Start signing in",
+      "description": "Gives the page of vrooli.com to sign in on, with a code for any device.",
+      "category": "account"
+    },
+    {
+      "id": "account_get_sign_in",
+      "path": "/vrooli.vrooli_onboarding.v1.support.AccountService/GetSignIn",
+      "method": "POST",
+      "summary": "Follow a sign-in",
+      "description": "Whether a started sign-in is waiting, done, refused or expired.",
+      "category": "account"
+    },
+    {
+      "id": "account_sign_out",
+      "path": "/vrooli.vrooli_onboarding.v1.support.AccountService/SignOut",
+      "method": "POST",
+      "summary": "Sign out",
+      "description": "Ends this computer's sign-in here and on vrooli.com.",
+      "category": "account"
+    },
+    {
+      "id": "setup_get",
+      "path": "/vrooli.vrooli_onboarding.v1.setup.SetupService/GetSetup",
+      "method": "POST",
+      "summary": "Read the setup",
+      "description": "The paragraph with its rules, what was found on this computer, and the coding agents here.",
+      "category": "setup"
+    },
+    {
+      "id": "setup_list_wants",
+      "path": "/vrooli.vrooli_onboarding.v1.setup.SetupService/ListWants",
+      "method": "POST",
+      "summary": "List what a person may want",
+      "description": "The wishes of the first day, each with its app and whether it can be had.",
+      "category": "setup"
+    },
+    {
+      "id": "setup_plan",
+      "path": "/vrooli.vrooli_onboarding.v1.setup.SetupService/PlanSetup",
+      "method": "POST",
+      "summary": "Plan a setup",
+      "description": "Turns apps, rules and wishes into one plan. LibraryService.ApplyChange makes it. Changes nothing.",
+      "category": "setup",
+      "errors": [
+        {
+          "status": 400,
+          "code": "invalid_argument",
+          "description": "A wish that is not in the list"
+        }
+      ]
+    },
+    {
+      "id": "setup_export",
+      "path": "/vrooli.vrooli_onboarding.v1.setup.SetupService/ExportSetup",
+      "method": "POST",
+      "summary": "Export the setup",
+      "description": "This computer's apps and rules in the shape PlanSetup reads. Holds no key and no answer about a person.",
+      "category": "setup"
+    },
+    {
+      "id": "setup_recovery",
+      "path": "/vrooli.vrooli_onboarding.v1.setup.SetupService/GetRecovery",
+      "method": "POST",
+      "summary": "Read whether this computer can be put back",
+      "description": "Where copies go, the last copy, and the last practice that worked.",
+      "category": "setup"
+    },
+    {
+      "id": "setup_practice_restore",
+      "path": "/vrooli.vrooli_onboarding.v1.setup.SetupService/StartPracticeRestore",
+      "method": "POST",
+      "summary": "Practise putting a copy back",
+      "description": "Puts a copy back in a safe place and compares it. Touches nothing in use.",
+      "category": "setup",
+      "errors": [
+        {
+          "status": 400,
+          "code": "failed_precondition",
+          "description": "There is no copy, or a practice is running"
+        }
+      ]
+    },
+    {
+      "id": "setup_recovery_sheet",
+      "path": "/vrooli.vrooli_onboarding.v1.setup.SetupService/MakeRecoverySheet",
+      "method": "POST",
+      "summary": "Make the recovery sheet",
+      "description": "Locks the saved keys into a new file that only the given words open. The file is in the answer only. For a person, never an agent.",
+      "category": "setup",
+      "errors": [
+        {
+          "status": 400,
+          "code": "failed_precondition",
+          "description": "The key store gave no file that opens"
+        }
+      ]
+    },
+    {
+      "id": "setup_leaving",
+      "path": "/vrooli.vrooli_onboarding.v1.setup.SetupService/GetLeaving",
+      "method": "POST",
+      "summary": "Read what leaving would do",
+      "description": "What goes, what stays, what cannot be undone from here, and the line a person runs. Changes nothing.",
+      "category": "setup"
+    },
+    {
+      "id": "firstjob_form",
+      "path": "/vrooli.vrooli_onboarding.v1.firstjob.FirstJobService/GetJobForm",
+      "method": "POST",
+      "summary": "Read an app's first job",
+      "description": "The paragraph to agree to, filled in for this computer, and what stands in the way. Empty for an app without a job.",
+      "category": "firstjob"
+    },
+    {
+      "id": "firstjob_start",
+      "path": "/vrooli.vrooli_onboarding.v1.firstjob.FirstJobService/StartJob",
+      "method": "POST",
+      "summary": "Start a first job",
+      "description": "Works on a copy. The project is not touched until it is kept.",
+      "category": "firstjob",
+      "errors": [
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "No job, run or repeat has this id"
+        },
+        {
+          "status": 400,
+          "code": "failed_precondition",
+          "description": "Something is missing, or the run is in another state. The message says what"
+        }
+      ]
+    },
+    {
+      "id": "firstjob_get",
+      "path": "/vrooli.vrooli_onboarding.v1.firstjob.FirstJobService/GetJobRun",
+      "method": "POST",
+      "summary": "Follow a first job",
+      "description": "The work in plain words, the changed files, and the project's own tests before and after.",
+      "category": "firstjob",
+      "errors": [
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "No job, run or repeat has this id"
+        }
+      ]
+    },
+    {
+      "id": "firstjob_decide",
+      "path": "/vrooli.vrooli_onboarding.v1.firstjob.FirstJobService/DecideJob",
+      "method": "POST",
+      "summary": "Keep, throw away or undo",
+      "description": "Undo is refused, with the names of the files, when they were changed after keeping.",
+      "category": "firstjob",
+      "errors": [
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "No job, run or repeat has this id"
+        },
+        {
+          "status": 400,
+          "code": "failed_precondition",
+          "description": "Something is missing, or the run is in another state. The message says what"
+        }
+      ]
+    },
+    {
+      "id": "firstjob_stop",
+      "path": "/vrooli.vrooli_onboarding.v1.firstjob.FirstJobService/StopJob",
+      "method": "POST",
+      "summary": "Stop a first job",
+      "description": "Ends the work and throws the copy away.",
+      "category": "firstjob",
+      "errors": [
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "No job, run or repeat has this id"
+        },
+        {
+          "status": 400,
+          "code": "failed_precondition",
+          "description": "Something is missing, or the run is in another state. The message says what"
+        }
+      ]
+    },
+    {
+      "id": "firstjob_list_repeats",
+      "path": "/vrooli.vrooli_onboarding.v1.firstjob.FirstJobService/ListRepeats",
+      "method": "POST",
+      "summary": "List repeats",
+      "description": "First jobs on the shared clock, with their next time and last result.",
+      "category": "firstjob"
+    },
+    {
+      "id": "firstjob_save_repeat",
+      "path": "/vrooli.vrooli_onboarding.v1.firstjob.FirstJobService/SaveRepeat",
+      "method": "POST",
+      "summary": "Do it again by itself",
+      "description": "Puts a first job on the shared clock, or changes one that is there.",
+      "category": "firstjob",
+      "errors": [
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "No job, run or repeat has this id"
+        },
+        {
+          "status": 400,
+          "code": "failed_precondition",
+          "description": "Something is missing, or the run is in another state. The message says what"
+        }
+      ]
+    },
+    {
+      "id": "firstjob_remove_repeat",
+      "path": "/vrooli.vrooli_onboarding.v1.firstjob.FirstJobService/RemoveRepeat",
+      "method": "POST",
+      "summary": "Stop repeating",
+      "description": "Takes a first job off the shared clock.",
+      "category": "firstjob",
+      "errors": [
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "No job, run or repeat has this id"
+        }
+      ]
+    },
+    {
+      "id": "computers_list",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.ComputersService/ListComputers",
+      "method": "POST",
+      "summary": "List your computers",
+      "description": "This one first. Each with when it was last heard, what may be done there, and what it costs.",
+      "category": "computers"
+    },
+    {
+      "id": "computers_invite",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.ComputersService/CreateInvite",
+      "method": "POST",
+      "summary": "Add a computer",
+      "description": "The line to run on the other computer, for Linux and macOS and for Windows. It holds no secret: a person here still says yes.",
+      "category": "computers",
+      "errors": [
+        {
+          "status": 400,
+          "code": "failed_precondition",
+          "description": "Something is in the way. The message says what"
+        },
+        {
+          "status": 401,
+          "code": "unauthenticated",
+          "description": "The person has to sign in first"
+        },
+        {
+          "status": 503,
+          "code": "unavailable",
+          "description": "Somebody who must answer does not. Nothing was done"
+        }
+      ]
+    },
+    {
+      "id": "computers_knocks",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.ComputersService/ListKnocks",
+      "method": "POST",
+      "summary": "List who asks to join",
+      "description": "Each with three words that the other computer shows too.",
+      "category": "computers",
+      "errors": [
+        {
+          "status": 503,
+          "code": "unavailable",
+          "description": "Somebody who must answer does not. Nothing was done"
+        }
+      ]
+    },
+    {
+      "id": "computers_answer_knock",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.ComputersService/AnswerKnock",
+      "method": "POST",
+      "summary": "Let a computer in, or not",
+      "description": "A yes lets this computer do anything there. A level sets a limit from the start.",
+      "category": "computers",
+      "errors": [
+        {
+          "status": 400,
+          "code": "failed_precondition",
+          "description": "Something is in the way. The message says what"
+        },
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "There is no such computer, or nothing with this id"
+        },
+        {
+          "status": 503,
+          "code": "unavailable",
+          "description": "Somebody who must answer does not. Nothing was done"
+        }
+      ]
+    },
+    {
+      "id": "computers_waiting",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.ComputersService/ListWaiting",
+      "method": "POST",
+      "summary": "List changes that wait",
+      "description": "Changes for a computer that sleeps, in order. After 7 days they are dropped, with a message.",
+      "category": "computers"
+    },
+    {
+      "id": "computers_queue",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.ComputersService/QueueChange",
+      "method": "POST",
+      "summary": "Keep a change until a computer wakes",
+      "description": "The other computer plans it again when it is awake, and a warning there stops it.",
+      "category": "computers",
+      "errors": [
+        {
+          "status": 400,
+          "code": "failed_precondition",
+          "description": "Something is in the way. The message says what"
+        },
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "There is no such computer, or nothing with this id"
+        },
+        {
+          "status": 501,
+          "code": "unimplemented",
+          "description": "Vrooli has no way to do this yet. The message says what to do instead"
+        },
+        {
+          "status": 503,
+          "code": "unavailable",
+          "description": "Somebody who must answer does not. Nothing was done"
+        },
+        {
+          "status": 409,
+          "code": "aborted",
+          "description": "It is no longer what was agreed to. Plan it again"
+        }
+      ]
+    },
+    {
+      "id": "computers_cancel_waiting",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.ComputersService/CancelWaiting",
+      "method": "POST",
+      "summary": "Take a waiting change away",
+      "description": "Also clears the message about one that was dropped.",
+      "category": "computers",
+      "errors": [
+        {
+          "status": 400,
+          "code": "failed_precondition",
+          "description": "Something is in the way. The message says what"
+        },
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "There is no such computer, or nothing with this id"
+        }
+      ]
+    },
+    {
+      "id": "computers_plan_move",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.ComputersService/PlanMove",
+      "method": "POST",
+      "summary": "Plan the move of an app",
+      "description": "What goes along, what the other computer lacks, and what is in the way. Changes nothing.",
+      "category": "computers",
+      "errors": [
+        {
+          "status": 400,
+          "code": "failed_precondition",
+          "description": "Something is in the way. The message says what"
+        },
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "There is no such computer, or nothing with this id"
+        },
+        {
+          "status": 503,
+          "code": "unavailable",
+          "description": "Somebody who must answer does not. Nothing was done"
+        }
+      ]
+    },
+    {
+      "id": "computers_start_move",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.ComputersService/StartMove",
+      "method": "POST",
+      "summary": "Move an app",
+      "description": "The old copy stays, and stops only after the new one has answered.",
+      "category": "computers",
+      "errors": [
+        {
+          "status": 400,
+          "code": "failed_precondition",
+          "description": "Something is in the way. The message says what"
+        },
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "There is no such computer, or nothing with this id"
+        },
+        {
+          "status": 409,
+          "code": "aborted",
+          "description": "It is no longer what was agreed to. Plan it again"
+        }
+      ]
+    },
+    {
+      "id": "computers_get_move",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.ComputersService/GetMove",
+      "method": "POST",
+      "summary": "Follow a move",
+      "description": "Every step, and whether it went back.",
+      "category": "computers",
+      "errors": [
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "There is no such computer, or nothing with this id"
+        }
+      ]
+    },
+    {
+      "id": "computers_give_back",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.ComputersService/GiveBack",
+      "method": "POST",
+      "summary": "Give a rented computer back",
+      "description": "Ask again to follow it. The bill has ended only when the provider confirmed it.",
+      "category": "computers",
+      "errors": [
+        {
+          "status": 400,
+          "code": "failed_precondition",
+          "description": "Something is in the way. The message says what"
+        },
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "There is no such computer, or nothing with this id"
+        },
+        {
+          "status": 503,
+          "code": "unavailable",
+          "description": "Somebody who must answer does not. Nothing was done"
+        },
+        {
+          "status": 401,
+          "code": "unauthenticated",
+          "description": "The person has to sign in first"
+        }
+      ]
+    },
+    {
+      "id": "computers_nearby",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.ComputersService/ListNearby",
+      "method": "POST",
+      "summary": "Look for computers near you",
+      "description": "Other computers that this one could join.",
+      "category": "computers",
+      "errors": [
+        {
+          "status": 501,
+          "code": "unimplemented",
+          "description": "Vrooli has no way to do this yet. The message says what to do instead"
+        }
+      ]
+    },
+    {
+      "id": "computers_ask_to_join",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.ComputersService/AskToJoin",
+      "method": "POST",
+      "summary": "Ask to join another computer",
+      "description": "A person there says yes.",
+      "category": "computers",
+      "errors": [
+        {
+          "status": 501,
+          "code": "unimplemented",
+          "description": "Vrooli has no way to do this yet. The message says what to do instead"
+        }
+      ]
+    },
+    {
+      "id": "computers_get_ask",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.ComputersService/GetAsk",
+      "method": "POST",
+      "summary": "Read the answer to an ask",
+      "description": "Waiting, yes, no, or too late.",
+      "category": "computers",
+      "errors": [
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "There is no such computer, or nothing with this id"
+        }
+      ]
+    },
+    {
+      "id": "computers_set_level",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.ComputersService/SetLevel",
+      "method": "POST",
+      "summary": "Limit a computer, or lift the limit",
+      "description": "At once. A limit that a person set at that computer itself is refused.",
+      "category": "computers",
+      "errors": [
+        {
+          "status": 400,
+          "code": "failed_precondition",
+          "description": "Something is in the way. The message says what"
+        },
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "There is no such computer, or nothing with this id"
+        },
+        {
+          "status": 503,
+          "code": "unavailable",
+          "description": "Somebody who must answer does not. Nothing was done"
+        }
+      ]
+    },
+    {
+      "id": "computers_ask_for_more",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.ComputersService/AskForMore",
+      "method": "POST",
+      "summary": "Ask for a higher level",
+      "description": "Only for a computer that a person limited over there. That person decides.",
+      "category": "computers",
+      "errors": [
+        {
+          "status": 400,
+          "code": "failed_precondition",
+          "description": "Something is in the way. The message says what"
+        },
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "There is no such computer, or nothing with this id"
+        },
+        {
+          "status": 501,
+          "code": "unimplemented",
+          "description": "Vrooli has no way to do this yet. The message says what to do instead"
+        },
+        {
+          "status": 503,
+          "code": "unavailable",
+          "description": "Somebody who must answer does not. Nothing was done"
+        }
+      ]
+    },
+    {
+      "id": "computers_restart",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.ComputersService/RestartComputer",
+      "method": "POST",
+      "summary": "Restart a computer",
+      "description": "Its name is the yes.",
+      "category": "computers",
+      "errors": [
+        {
+          "status": 400,
+          "code": "failed_precondition",
+          "description": "Something is in the way. The message says what"
+        },
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "There is no such computer, or nothing with this id"
+        },
+        {
+          "status": 501,
+          "code": "unimplemented",
+          "description": "Vrooli has no way to do this yet. The message says what to do instead"
+        }
+      ]
+    },
+    {
+      "id": "computers_forget",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.ComputersService/ForgetComputer",
+      "method": "POST",
+      "summary": "Forget a computer",
+      "description": "Its name is the yes. Ends the connection and deletes nothing there. Refused while it costs money.",
+      "category": "computers",
+      "errors": [
+        {
+          "status": 400,
+          "code": "failed_precondition",
+          "description": "Something is in the way. The message says what"
+        },
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "There is no such computer, or nothing with this id"
+        },
+        {
+          "status": 503,
+          "code": "unavailable",
+          "description": "Somebody who must answer does not. Nothing was done"
+        }
+      ]
+    },
+    {
+      "id": "computers_plan_bring",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.ComputersService/PlanBring",
+      "method": "POST",
+      "summary": "Plan bringing a house",
+      "description": "Which apps of another computer would come to this one, which stay and why, and which keys are not here. Changes nothing.",
+      "category": "computers",
+      "errors": [
+        {
+          "status": 400,
+          "code": "failed_precondition",
+          "description": "Something is in the way. The message says what"
+        },
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "There is no such computer, or nothing with this id"
+        },
+        {
+          "status": 503,
+          "code": "unavailable",
+          "description": "Somebody who must answer does not. Nothing was done"
+        }
+      ]
+    },
+    {
+      "id": "computers_start_bring",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.ComputersService/StartBring",
+      "method": "POST",
+      "summary": "Bring a house",
+      "description": "One move after another, to this computer. Nothing is removed over there and nothing here is replaced.",
+      "category": "computers",
+      "errors": [
+        {
+          "status": 400,
+          "code": "failed_precondition",
+          "description": "Something is in the way. The message says what"
+        },
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "There is no such computer, or nothing with this id"
+        },
+        {
+          "status": 409,
+          "code": "aborted",
+          "description": "It is no longer what was agreed to. Plan it again"
+        }
+      ]
+    },
+    {
+      "id": "computers_get_bring",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.ComputersService/GetBring",
+      "method": "POST",
+      "summary": "Follow the house that comes",
+      "description": "Every app: waiting, coming, arrived, or staying and why.",
+      "category": "computers"
+    },
+    {
+      "id": "computers_stop_bring",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.ComputersService/StopBring",
+      "method": "POST",
+      "summary": "Stop bringing",
+      "description": "The app under way arrives or goes back. No other one begins.",
+      "category": "computers",
+      "errors": [
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "There is no such computer, or nothing with this id"
+        }
+      ]
+    },
+    {
+      "id": "computers_continue_bring",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.ComputersService/ContinueBring",
+      "method": "POST",
+      "summary": "Go on bringing",
+      "description": "Goes on where it stopped.",
+      "category": "computers",
+      "errors": [
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "There is no such computer, or nothing with this id"
+        }
+      ]
+    },
+    {
+      "id": "moving_hand_over",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.MovingService/HandOver",
+      "method": "POST",
+      "summary": "Copy what an app keeps",
+      "description": "One whole copy, ready to be carried. The app is put away first.",
+      "category": "computers",
+      "errors": [
+        {
+          "status": 400,
+          "code": "failed_precondition",
+          "description": "Something is in the way. The message says what"
+        },
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "There is no such computer, or nothing with this id"
+        },
+        {
+          "status": 503,
+          "code": "unavailable",
+          "description": "Somebody who must answer does not. Nothing was done"
+        }
+      ]
+    },
+    {
+      "id": "moving_take_in",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.MovingService/TakeIn",
+      "method": "POST",
+      "summary": "Put a carried copy in its place",
+      "description": "Refused when the app already keeps things of its own there, or when the copy did not arrive whole.",
+      "category": "computers",
+      "errors": [
+        {
+          "status": 400,
+          "code": "failed_precondition",
+          "description": "Something is in the way. The message says what"
+        },
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "There is no such computer, or nothing with this id"
+        },
+        {
+          "status": 503,
+          "code": "unavailable",
+          "description": "Somebody who must answer does not. Nothing was done"
+        }
+      ]
+    },
+    {
+      "id": "moving_kept_sizes",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.MovingService/KeptSizes",
+      "method": "POST",
+      "summary": "Say how much apps keep",
+      "description": "How much each of these apps keeps on this computer. It changes nothing.",
+      "category": "computers"
+    },
+    {
+      "id": "moving_pack_keys",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.MovingService/PackKeys",
+      "method": "POST",
+      "summary": "Lock keys for a move",
+      "description": "Some of this computer's keys in a file that only the given words open, for the computer that brings its apps over. Nothing of it stays here.",
+      "category": "computers"
     },
     {
       "id": "glossary_search",
@@ -642,140 +1715,12 @@
       "category": "documentation"
     },
     {
-      "id": "apply_review",
-      "path": "/vrooli.vrooli_onboarding.v1.apply.ApplyService/ReviewApply",
-      "method": "POST",
-      "summary": "Review onboarding apply",
-      "description": "Freezes the exact target, revision, and plan effects for explicit consent.",
-      "category": "apply"
-    },
-    {
-      "id": "session_draft_get",
-      "path": "/vrooli.vrooli_onboarding.v1.session.SessionService/GetDraft",
-      "method": "POST",
-      "summary": "Read onboarding draft",
-      "description": "Returns the target-scoped non-secret draft owned by the verified session; the legacy actor field is ignored.",
-      "category": "session"
-    },
-    {
-      "id": "session_draft_save",
-      "path": "/vrooli.vrooli_onboarding.v1.session.SessionService/SaveDraft",
-      "method": "POST",
-      "summary": "Save onboarding draft",
-      "description": "Persists non-secret choices without changing effective host state; ownership comes from verified session context.",
-      "category": "session",
-      "request": {
-        "type": "object",
-        "properties": {
-          "actor": "ignored legacy field",
-          "base_revision": "string (required)",
-          "choices": "object",
-          "expected_revision": "string (recommended for concurrent clients)",
-          "target": "string (required)"
-        }
-      }
-    },
-    {
-      "id": "session_draft_discard",
-      "path": "/vrooli.vrooli_onboarding.v1.session.SessionService/DiscardDraft",
-      "method": "POST",
-      "summary": "Discard onboarding draft",
-      "description": "Removes the verified session's target-scoped draft without changing committed intent.",
-      "category": "session"
-    },
-    {
-      "id": "session_profile_get",
-      "path": "/vrooli.vrooli_onboarding.v1.session.SessionService/GetProfileSession",
-      "method": "POST",
-      "summary": "Read profile session",
-      "description": "Returns the verified actor's durable non-secret guided/manual purpose context.",
-      "category": "session"
-    },
-    {
-      "id": "session_profile_save",
-      "path": "/vrooli.vrooli_onboarding.v1.session.SessionService/SaveProfileSession",
-      "method": "POST",
-      "summary": "Save profile session",
-      "description": "Persists bounded profile answers, manual provenance, target context, and revisions without applying host changes.",
-      "category": "session",
-      "request": {
-        "type": "object",
-        "properties": {
-          "expected_revision": "string (recommended for concurrent clients)",
-          "session": "profile session (required; secrets rejected)",
-          "target": "string (required)"
-        }
-      }
-    },
-    {
-      "id": "apply_cancel",
-      "path": "/vrooli.vrooli_onboarding.v1.apply.ApplyService/CancelApply",
-      "method": "POST",
-      "summary": "Cancel onboarding apply",
-      "description": "Requests cancellation at the next safe item boundary.",
-      "category": "apply",
-      "request": {
-        "type": "object",
-        "properties": {
-          "run_id": "string (required)"
-        }
-      }
-    },
-    {
       "id": "configuration_search",
       "path": "/vrooli.vrooli_onboarding.v1.glossary.GlossaryService/SearchConfiguration",
       "method": "POST",
       "summary": "Search safe onboarding configuration metadata",
       "description": "",
       "category": "configuration"
-    },
-    {
-      "id": "selection_handoff_get",
-      "path": "/vrooli.vrooli_onboarding.v1.selection.SelectionService/GetHandoff",
-      "method": "POST",
-      "summary": "Resolve onboarding handoff",
-      "description": "",
-      "category": "selection"
-    },
-    {
-      "id": "profiles_evaluate",
-      "path": "/vrooli.vrooli_onboarding.v1.profiles.ProfileService/EvaluateProfile",
-      "method": "POST",
-      "summary": "Evaluate a declarative onboarding profile",
-      "description": "",
-      "category": "selection"
-    },
-    {
-      "id": "profiles_list",
-      "path": "/vrooli.vrooli_onboarding.v1.profiles.ProfileService/ListProfiles",
-      "method": "POST",
-      "summary": "List supported onboarding profiles",
-      "description": "",
-      "category": "selection"
-    },
-    {
-      "id": "permission_registry_list",
-      "path": "/vrooli.vrooli_onboarding.v1.permissions.PermissionRegistryService/ListPermissions",
-      "method": "POST",
-      "summary": "List onboarding permissions",
-      "description": "Enumerates owner-defined permissions through the shared typed registry for the authenticated principal.",
-      "category": "permissions"
-    },
-    {
-      "id": "permission_registry_read",
-      "path": "/vrooli.vrooli_onboarding.v1.permissions.PermissionRegistryService/ReadPermission",
-      "method": "POST",
-      "summary": "Read an onboarding permission",
-      "description": "Reads one permission through its owner authorization and target binding.",
-      "category": "permissions"
-    },
-    {
-      "id": "permission_registry_write",
-      "path": "/vrooli.vrooli_onboarding.v1.permissions.PermissionRegistryService/WritePermission",
-      "method": "POST",
-      "summary": "Write an onboarding permission",
-      "description": "Writes one permission through its owner authorization, revision precondition and idempotent receipt.",
-      "category": "permissions"
     }
   ]
 }

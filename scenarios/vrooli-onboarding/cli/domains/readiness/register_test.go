@@ -34,57 +34,22 @@ func TestManifestReadinessCarriesBlockersToBothProcessModes(t *testing.T) {
 	}
 }
 
-func TestManifestReadinessAcceptsReadyAndAcknowledgedDegradedStates(t *testing.T) {
+func TestOnlySomethingRequiredStopsReady(t *testing.T) {
 	for name, body := range map[string]string{
-		"ready":                 `{"status":"READINESS_STATE_READY","target":"local","blockers":[],"degraded":[]}`,
-		"acknowledged degraded": `{"status":"READINESS_STATE_DEGRADED","target":"local","blockers":[],"degraded":[{"kind":"credential","name":"optional:key"}],"degradedDigest":"digest-a","degradedAcknowledged":true}`,
+		"ready":             `{"status":"READINESS_STATE_READY","target":"local","blockers":[],"degraded":[]}`,
+		"something is less": `{"status":"READINESS_STATE_DEGRADED","target":"local","blockers":[],"degraded":[{"kind":"host","name":"optional-engine","reason":"not installed","remediation":"Install only if needed."}]}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			core := cliapptest.NewTestApp(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				_, _ = w.Write([]byte(body))
 			}))
-			handler := ManifestHandlers(core)["ReadinessService.GetReadiness"]
-			modes := cliapptest.RunPrimitiveHandlerModes(t, handler, cliapp.ArgSchema{}, nil, core)
+			modes := cliapptest.RunPrimitiveHandlerModes(t, ManifestHandlers(core)["ReadinessService.GetReadiness"], cliapp.ArgSchema{}, nil, core)
 			if modes.HumanErr != nil || modes.JSONErr != nil {
-				t.Fatalf("readiness errors: human=%v json=%v", modes.HumanErr, modes.JSONErr)
+				t.Errorf("human = %v, json = %v", modes.HumanErr, modes.JSONErr)
+			}
+			if strings.Contains(body, "optional-engine") != strings.Contains(modes.Human, "optional-engine") {
+				t.Errorf("what is less is not told:\n%s", modes.Human)
 			}
 		})
-	}
-}
-
-func TestManifestReadinessRequiresDegradedAcknowledgement(t *testing.T) {
-	core := cliapptest.NewTestApp(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte(`{"status":"READINESS_STATE_DEGRADED","target":"local","blockers":[],"degraded":[{"kind":"host","name":"optional-engine","reason":"not installed","remediation":"Install only if needed."}],"degradedDigest":"digest-b","degradedAcknowledged":false}`))
-	}))
-	modes := cliapptest.RunPrimitiveHandlerModes(t, ManifestHandlers(core)["ReadinessService.GetReadiness"], cliapp.ArgSchema{}, nil, core)
-	for name, err := range map[string]error{"human": modes.HumanErr, "json": modes.JSONErr} {
-		exit, ok := err.(*ExitError)
-		if !ok || exit.Code != 2 || !strings.Contains(exit.Error(), "optional-engine") {
-			t.Fatalf("%s mode error = %#v; want unacknowledged degradation exit 2", name, err)
-		}
-	}
-}
-
-func TestManifestAcknowledgeWithoutDegradedDigestRefusesBeforeMutation(t *testing.T) {
-	var mutations int
-	core := cliapptest.NewTestApp(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasSuffix(r.URL.Path, "/GetReadiness") {
-			_, _ = w.Write([]byte(`{"status":"READINESS_STATE_READY","target":"local","blockers":[],"degraded":[]}`))
-			return
-		}
-		mutations++
-		w.WriteHeader(http.StatusInternalServerError)
-	}))
-	handler := ManifestHandlers(core)["ReadinessService.AcknowledgeDegradedReadiness"]
-	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "target"}, {Name: "digest"}}}
-	modes := cliapptest.RunPrimitiveHandlerModes(t, handler, schema, nil, core)
-	for name, err := range map[string]error{"human": modes.HumanErr, "json": modes.JSONErr} {
-		exit, ok := err.(*ExitError)
-		if !ok || exit.Code != 2 || exit.Error() != "there is no degraded set to acknowledge" {
-			t.Fatalf("%s mode error = %#v; want no-degraded-set exit 2", name, err)
-		}
-	}
-	if mutations != 0 {
-		t.Fatalf("acknowledgement mutation calls = %d, want none", mutations)
 	}
 }

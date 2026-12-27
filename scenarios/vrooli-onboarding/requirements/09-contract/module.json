@@ -1,0 +1,120 @@
+{
+  "_metadata": {
+    "description": "The declared calls, commands and routes are the ones that exist.",
+    "module": "onboarding.contract",
+    "schema_version": "1.0.0"
+  },
+  "requirements": [
+    {
+      "id": "ONB-CLI-NO-DEAD-COMMANDS",
+      "title": "A CLI command's declared Connect binding shall name a service and method that exist in the generated descriptors.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-005",
+      "category": "contract",
+      "description": "The manifest is the CLI surface authority. Connect-bound commands are checked against every generated onboarding service descriptor; local file and workflow exceptions carry an explicit architecture exception and are checked separately.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "cli/manifest_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestCLIManifestMatchesGeneratedProtoSurface checks every Connect binding, every omission, and every local exception; TestCLIManifestProtoParityHasTeeth proves a nonexistent method fails."
+        }
+      ],
+      "depends_on": []
+    },
+    {
+      "id": "ONB-REST-EXCEPTION-BOUNDARY",
+      "title": "Every onboarding HTTP route that is not a Connect procedure shall carry one of the canonical REST exception reasons.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-005",
+      "category": "contract",
+      "description": "The onboarding API has only the health probe exceptions. The transport drift gate checks both UI HTTP calls and direct main.go route registrations against the tagged exception set.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/server/transport_drift_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestTransportDriftGate and TestTransportDriftGateHasTeeth pass."
+        }
+      ],
+      "depends_on": []
+    },
+    {
+      "id": "ONB-CONTRACT-ENDPOINT-DRIFT",
+      "title": "If the declared endpoint contract does not match the registered routes, then the test suite shall fail.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-005",
+      "category": "contract",
+      "description": "Three documents describe this API and all three are currently wrong, including the machine-readable one that a test phase already reads. Generating the declaration from the router turns a review habit into a gate.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/server/endpoints_contract_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Evidence: compares the declared endpoint set against the router's registered set in both directions."
+        }
+      ],
+      "depends_on": []
+    },
+    {
+      "id": "ONB-CONFIG-DISCOVERY",
+      "title": "The system shall publish its configuration surface to search-hub so an operator may find a setting by intent.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-002",
+      "category": "contract",
+      "description": "The onboarding service registers a production configuration provider with search-hub so an operator can ask for a setting by intent instead of knowing which file or setup step to open.",
+      "validation": [
+        {
+          "type": "manual",
+          "ref": "docs/reference/configuration.md",
+          "phase": "docs",
+          "status": "implemented",
+          "notes": "The configuration reference documents the declared operator surface; live provider registration and the reviewed Search Hub corpus are attested in coverage/manual-validations/log.jsonl."
+        }
+      ],
+      "depends_on": []
+    },
+    {
+      "id": "ONB-WHO-ASKS",
+      "title": "Only the person at this computer, its owner at their own address and the first computer shall change something or see a key. Everybody else shall look at this computer only, and be told where to go on.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-005",
+      "category": "contract",
+      "description": "The page server and a tunnel run on this computer, so every request seems to come from here. What the request says about who asked decides. The person here is never asked to sign in.",
+      "depends_on": [],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/server/who_asks_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Evidence: everybody who can ask, through the real page server, for looking, changing, seeing a key and another computer, on each way through it."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/signin/config_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Evidence: whose word counts in each mode, with the shared policy kept."
+        },
+        {
+          "type": "test",
+          "ref": "api/handlers/library/library_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Evidence: a joined computer may be changed only where that one and this one both say yes."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/authz/mutation_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Evidence: an agent never says yes, and following a rented computer on its way out is looking."
+        }
+      ]
+    }
+  ]
+}

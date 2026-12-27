@@ -133,7 +133,7 @@ func runProto(run applydomain.Run) *applyv1.GetApplyRunResponse {
 	return &applyv1.GetApplyRunResponse{
 		RunId: run.ID, Status: runState(run.Status), LegacyStatus: run.Status, SelectionDigest: run.SelectionDigest,
 		StartedAt: timestamp(run.StartedAt), CompletedAt: timestamp(run.CompletedAt), Error: run.Error, Steps: steps,
-		Blockers: blockers, Degraded: degraded, DegradedDigest: run.DegradedDigest, RunnerPid: int64(run.RunnerPID), Heartbeat: timestamp(run.Heartbeat),
+		Blockers: blockers, Degraded: degraded, RunnerPid: int64(run.RunnerPID), Heartbeat: timestamp(run.Heartbeat),
 	}
 }
 

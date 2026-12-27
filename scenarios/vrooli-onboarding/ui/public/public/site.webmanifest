@@ -1,10 +1,10 @@
 {
-  "background_color": "#f8fafc",
+  "background_color": "#16193f",
   "categories": [
     "productivity",
     "utilities"
   ],
-  "description": "Configure Vrooli scenarios, resources, credentials, and host safeguards.",
+  "description": "Your apps, in one house.",
   "display": "standalone",
   "icons": [
     {
@@ -15,9 +15,9 @@
     }
   ],
   "id": "/vrooli-onboarding",
-  "name": "Vrooli Onboarding",
+  "name": "Vrooli",
   "scope": "../",
   "short_name": "Vrooli",
   "start_url": "../",
-  "theme_color": "#f8fafc"
+  "theme_color": "#16193f"
 }

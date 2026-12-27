@@ -1,31 +1,23 @@
-# Error Handling
+# When something fails
 
-Handlers return actionable, metadata-safe Connect errors. Domain services keep
-sentinel errors transport-free; handlers map them at the boundary. The CLI and
-UI consume the same code, so callers can choose a recovery action without
-matching human message text.
+A sentence says what happened and what to do, for somebody who never saw Vrooli.
+The code is for programs. Domains return plain Go errors; `handlers/<domain>` gives
+them a code. Nobody has to read the sentence to choose what to do.
 
-## Sentinel-to-Connect mapping
+| Code | Means | Do |
+|---|---|---|
+| `invalid_argument` | the question itself is wrong | correct it |
+| `not_found` | no such app, change or key | read the list again |
+| `aborted` | something moved since it was read | plan again, and show the new plan |
+| `failed_precondition` | something is in the way, and the sentence names it | clear it first |
+| `unauthenticated` | nobody vouches for this caller, so they can only look | open the page on the computer itself or through your own address. Sign in, where this installation asks for that |
+| `permission_denied` | this caller may not. For an agent, `Vrooli-Way-Url` says where a person can | give the person that page |
+| `unavailable` | a key store, the control plane or another computer does not answer | repair or wake it, then try again |
+| `deadline_exceeded` | it took too long | try again |
+| `data_loss` | a record on the disk is damaged | look whether everything works |
+| `internal` | a fault of ours | read the log |
 
-| Domain | Sentinel or condition | Connect code | Recovery |
-|---|---|---|---|
-| operator inputs | invalid answer | `invalid_argument` | Correct the value and submit again. |
-| operator inputs | queue or state failure | `internal` | Inspect the API log and retry after the state store is available. |
-| readiness | missing digest | `invalid_argument` | Re-read readiness and acknowledge the returned digest. |
-| readiness | digest changed before acknowledgement | `aborted` | Re-read the current readiness report. |
-| apply | invalid or unknown run id | `invalid_argument` / `not_found` | Use the run id returned by `StartApply`. |
-| selection | missing required node identity | `invalid_argument` | Supply the target node identity. |
-| capabilities | invalid action or missing confirmation | `invalid_argument` | Review the preview and provide the required inputs or confirmation. |
-| capabilities | provider cannot perform the action | `failed_precondition` | Follow the provider remediation in the response. |
-| credentials | invalid identity or value | `invalid_argument` | Supply the logical id and value through the write-only path. |
-| credentials | authority cannot provision or diagnose | `unavailable` | Repair or unlock the credential authority. |
-| host | control-plane failure | `internal` / `failed_precondition` | Follow the host requirement remediation. |
-| resources and glossary | catalog or control-plane failure | `internal` | Repair the catalog or control-plane dependency, then retry. |
-| operator state | invalid patch or state encoding | `invalid_argument` | Correct the field-scoped patch; no write occurs on rejection. |
-| any target-aware call | missing namespace grant | `permission_denied` | Grant the scenario namespace to the owner on the target node. |
-| any target-aware call | node offline or unreachable | `unavailable` | Bring the node and Bridge connection online. |
-| any target-aware call | deadline exceeded | `deadline_exceeded` | Retry with a live target or a longer request deadline. |
+One thing that cannot be read costs its own row, never the whole answer. The row
+says `not known` and why. What is needed and not known is not ready.
 
-Authorization failures use `unauthenticated` when the owner token is missing
-or invalid. Internal errors preserve operation context but redact request
-values, especially credentials.
+No sentence and no log holds a key.

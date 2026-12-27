@@ -1,0 +1,136 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "get-more",
+    "title": "Get more apps",
+    "routes": [
+      "/apps/more"
+    ],
+    "purpose": "Find an app by what it does, see whether it fits this computer, and add it.",
+    "prd_refs": [
+      "OT-P0-009",
+      "OT-P0-008"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "What an app does for you is said before anything else."
+    },
+    {
+      "statement": "What a person already has is marked."
+    },
+    {
+      "statement": "Without the internet the last known list is shown, with its date."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "description": "Search, kinds and a dozen apps.",
+      "setup": {
+        "route": "/apps/more"
+      }
+    },
+    {
+      "id": "offline",
+      "description": "The list from an earlier day. Only what is already on this computer can be added."
+    },
+    {
+      "id": "no-match",
+      "description": "Nothing fits what was typed."
+    },
+    {
+      "id": "loading",
+      "description": "The answer is on its way. The title says what is being fetched."
+    },
+    {
+      "id": "request-error",
+      "description": "The computer did not answer. The reason is said, with one button to ask again."
+    }
+  ],
+  "elements": [
+    {
+      "id": "title",
+      "role": "heading",
+      "description": "The one sentence that says where you are or what is going on."
+    },
+    {
+      "id": "places",
+      "role": "navigation",
+      "description": "Home, Apps, Keys, Rules, Computers."
+    },
+    {
+      "id": "computer",
+      "role": "link",
+      "description": "The name of the computer this is about."
+    },
+    {
+      "id": "find",
+      "role": "searchbox",
+      "description": "Finds an app by what it does."
+    }
+  ],
+  "claims": [
+    {
+      "id": "says-where-you-are",
+      "type": "element-present",
+      "statement": "One title says in a whole sentence or a name what this screen is about.",
+      "tier": "machine",
+      "elements": [
+        "title"
+      ],
+      "states": [
+        "default"
+      ]
+    },
+    {
+      "id": "the-places-stay",
+      "type": "element-present",
+      "statement": "The five places and the name of the computer are in view on every screen.",
+      "tier": "machine",
+      "elements": [
+        "places",
+        "computer"
+      ],
+      "states": [
+        "default"
+      ]
+    },
+    {
+      "id": "search-is-there",
+      "type": "element-present",
+      "statement": "A search is at the top.",
+      "tier": "machine",
+      "elements": [
+        "find"
+      ],
+      "states": [
+        "default"
+      ]
+    },
+    {
+      "id": "unfinished-hidden",
+      "type": "custom",
+      "statement": "Unfinished apps are hidden until the person asks for them.",
+      "tier": "manual"
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "title": {
+        "selector": "main h1"
+      },
+      "places": {
+        "testid": "shell-nav"
+      },
+      "computer": {
+        "testid": "shell-computer"
+      },
+      "find": {
+        "testid": "apps-more-find"
+      }
+    }
+  }
+}

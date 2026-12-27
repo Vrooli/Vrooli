@@ -22,8 +22,8 @@ func TestPatchPreservesPermissionDeniedFromOwnerProvider(t *testing.T) {
 	handler := NewConnectHandler(operatorstateapi.New(store, nil))
 	ctx := identity.WithPrincipal(context.Background(), identity.Principal{Kind: identity.ActorHuman, Subject: "operator-a", Verified: true})
 	_, err := handler.PatchOperatorState(ctx, connect.NewRequest(&operatorstatev1.PatchOperatorStateRequest{
-		State:      &operatorstatev1.OperatorState{Scenarios: map[string]*operatorstatev1.ScenarioChoice{"demo": {Enabled: boolPointer(true)}}},
-		UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"scenarios.demo.enabled"}}, ExpectedRevision: "revision-1",
+		State:      &operatorstatev1.OperatorState{Apps: map[string]*operatorstatev1.AppChoice{"demo": {Mode: proto.String("always_on")}}},
+		UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"apps.demo.mode"}}, ExpectedRevision: "revision-1",
 	}))
 	if err == nil || connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Fatalf("patch error = %v, code = %s; want preserved permission_denied", err, connect.CodeOf(err))
@@ -45,32 +45,31 @@ func TestPatchReturnsDurableReceiptAndReplaysExactRequest(t *testing.T) {
 	}
 	handler := NewConnectHandler(service)
 	ctx := identity.WithPrincipal(context.Background(), identity.Principal{Kind: identity.ActorHuman, Subject: "operator-a", Verified: true, Scopes: []string{"vrooli-onboarding:read", "vrooli-onboarding:write"}})
-	makeRequest := func(value string) *connect.Request[operatorstatev1.PatchOperatorStateRequest] {
-		enabled := value == "true"
-		return connect.NewRequest(&operatorstatev1.PatchOperatorStateRequest{State: &operatorstatev1.OperatorState{Scenarios: map[string]*operatorstatev1.ScenarioChoice{"demo": {Enabled: &enabled}}}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"scenarios.demo.enabled"}}, ExpectedRevision: operatorstate.Revision(initial), RequestId: "stable-update-1"})
+	makeRequest := func(mode operatorstate.Mode) *connect.Request[operatorstatev1.PatchOperatorStateRequest] {
+		return connect.NewRequest(&operatorstatev1.PatchOperatorStateRequest{State: &operatorstatev1.OperatorState{Apps: map[string]*operatorstatev1.AppChoice{"demo": {Mode: proto.String(string(mode))}}}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"apps.demo.mode"}}, ExpectedRevision: operatorstate.Revision(initial), RequestId: "stable-update-1"})
 	}
-	first, err := handler.PatchOperatorState(ctx, makeRequest("true"))
+	first, err := handler.PatchOperatorState(ctx, makeRequest(operatorstate.ModeAlwaysOn))
 	if err != nil {
 		t.Fatalf("first patch: %v", err)
 	}
 	if first.Msg.GetReceipt() == nil || first.Msg.GetReceipt().GetRequestId() != "stable-update-1" || first.Msg.GetReceipt().GetExpectedRevision() != operatorstate.Revision(initial) || first.Msg.GetReceipt().GetResultRevision() == operatorstate.Revision(initial) {
 		t.Fatalf("receipt=%+v", first.Msg.GetReceipt())
 	}
-	replayed, err := handler.PatchOperatorState(ctx, makeRequest("true"))
+	replayed, err := handler.PatchOperatorState(ctx, makeRequest(operatorstate.ModeAlwaysOn))
 	if err != nil {
 		t.Fatalf("exact retry: %v", err)
 	}
 	if !proto.Equal(first.Msg.GetReceipt(), replayed.Msg.GetReceipt()) {
 		t.Fatalf("retry receipt=%+v, original=%+v", replayed.Msg.GetReceipt(), first.Msg.GetReceipt())
 	}
-	if _, err := handler.PatchOperatorState(ctx, makeRequest("false")); connect.CodeOf(err) != connect.CodeAlreadyExists {
+	if _, err := handler.PatchOperatorState(ctx, makeRequest(operatorstate.ModePutAway)); connect.CodeOf(err) != connect.CodeAlreadyExists {
 		t.Fatalf("changed payload request reuse error=%v code=%s", err, connect.CodeOf(err))
 	}
 	currentState, err := store.Load(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if currentState.Scenarios["demo"].Enabled == nil || !*currentState.Scenarios["demo"].Enabled || len(currentState.PermissionReceipts) != 1 {
+	if currentState.Scenarios["demo"].Mode != operatorstate.ModeAlwaysOn || len(currentState.PermissionReceipts) != 1 {
 		t.Fatalf("stored state after replay/conflict=%+v", currentState)
 	}
 	if _, err := os.Stat(filepath.Join(stateRoot, operatorstate.StateFile)); err != nil {

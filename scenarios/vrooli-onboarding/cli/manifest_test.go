@@ -31,67 +31,23 @@ type manifestCommand struct {
 	} `json:"governance"`
 }
 
-func TestReadinessManifestBindingPreservesExitCodeContract(t *testing.T) {
-	var manifest struct {
-		Groups []manifestGroup `json:"groups"`
-	}
-	if err := json.Unmarshal(onboardingCLIManifest, &manifest); err != nil {
+// A value on the command line is kept by the shell and seen by every program.
+func TestNoCommandTakesAKeyAsAnArgument(t *testing.T) {
+	manifest, err := cliapp.ParseManifest(onboardingCLIManifest)
+	if err != nil {
 		t.Fatal(err)
 	}
-	for _, group := range manifest.Groups {
-		if group.Name != "readiness" {
-			continue
-		}
-		// readiness is a flat group, so a "status" command here would shadow the
-		// cli-core health command at the top level. The verdict is `readiness`.
-		if len(group.Commands) != 2 || string(group.Commands[0].Binding) == "" || string(group.Commands[1].Binding) == "" {
-			t.Fatalf("readiness manifest commands = %+v", group.Commands)
-		}
-		var readBinding, ackBinding struct{ Kind, Service, Method string }
-		if err := json.Unmarshal(group.Commands[0].Binding, &readBinding); err != nil {
-			t.Fatal(err)
-		}
-		if err := json.Unmarshal(group.Commands[1].Binding, &ackBinding); err != nil {
-			t.Fatal(err)
-		}
-		if readBinding.Kind != "connect-rpc" || readBinding.Service != "ReadinessService" || readBinding.Method != "GetReadiness" || ackBinding.Kind != "connect-rpc" || ackBinding.Service != "ReadinessService" || ackBinding.Method != "AcknowledgeDegradedReadiness" {
-			t.Fatalf("readiness bindings = %+v / %+v", readBinding, ackBinding)
-		}
-		// The manifest binds the readiness command to the typed service; the
-		// command's existing exit contract is verified by the focused domain
-		// test that feeds a required blocker and expects exit code 2.
-		return
+	group := manifest.FindGroup("credentials")
+	if group == nil {
+		t.Fatal("the credentials group is missing")
 	}
-	t.Fatal("readiness group is missing")
-}
-
-func TestCapabilitiesManifestUsesTypedServiceBindings(t *testing.T) {
-	var manifest struct {
-		Groups []manifestGroup `json:"groups"`
-	}
-	if err := json.Unmarshal(onboardingCLIManifest, &manifest); err != nil {
-		t.Fatal(err)
-	}
-	for _, group := range manifest.Groups {
-		if group.Name != "capabilities" {
-			continue
-		}
-		if len(group.Commands) != 4 {
-			t.Fatalf("capabilities commands = %+v", group.Commands)
-		}
-		want := map[string]string{"list": "ListCapabilities", "preview": "PreviewCapability", "apply": "ApplyCapability", "verify": "VerifyCapability"}
-		for _, command := range group.Commands {
-			var binding struct{ Kind, Service, Method string }
-			if err := json.Unmarshal(command.Binding, &binding); err != nil {
-				t.Fatal(err)
-			}
-			if binding.Kind != "connect-rpc" || binding.Service != "CapabilitiesService" || binding.Method != want[command.Name] {
-				t.Fatalf("%s binding = %+v", command.Name, binding)
+	for _, command := range group.Commands {
+		for _, flag := range command.Flags {
+			if flag.Name == "value" {
+				t.Errorf("credentials %s takes --value", command.Name)
 			}
 		}
-		return
 	}
-	t.Fatal("capabilities group is missing")
 }
 
 func TestCredentialsManifestUsesTypedServiceBindings(t *testing.T) {
@@ -105,21 +61,8 @@ func TestCredentialsManifestUsesTypedServiceBindings(t *testing.T) {
 		if group.Name != "credentials" {
 			continue
 		}
-		want := map[string]string{"list": "ListCredentials", "provision": "ProvisionCredential", "doctor": "DiagnoseCredentials"}
+		want := map[string]string{"provision": "ProvisionCredential", "doctor": "DiagnoseCredentials"}
 		for _, command := range group.Commands {
-			if command.Name == "reveal" {
-				var binding struct {
-					Kind    string `json:"kind"`
-					Handler string `json:"handler"`
-				}
-				if err := json.Unmarshal(command.Binding, &binding); err != nil {
-					t.Fatal(err)
-				}
-				if binding.Kind != "local" || binding.Handler != "credentials.reveal" {
-					t.Fatalf("reveal binding = %+v", binding)
-				}
-				continue
-			}
 			var binding struct{ Kind, Service, Method string }
 			if err := json.Unmarshal(command.Binding, &binding); err != nil {
 				t.Fatal(err)

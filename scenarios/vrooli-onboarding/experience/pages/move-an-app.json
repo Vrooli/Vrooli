@@ -1,0 +1,118 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "move-an-app",
+    "title": "Move an app",
+    "routes": [
+      "/app/:id/move",
+      "/moves/:id"
+    ],
+    "purpose": "An app goes to another computer. The old one stays until the new one answers.",
+    "prd_refs": [
+      "OT-P1-006"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "What goes along and what is missing there."
+    },
+    {
+      "statement": "The old one stays until the new one answers."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "description": "Where to, what goes along, one yes."
+    },
+    {
+      "id": "working",
+      "description": "Each step as it is done."
+    },
+    {
+      "id": "success",
+      "description": "Where it lives now."
+    },
+    {
+      "id": "went-back",
+      "description": "It did not answer there. It runs here as before."
+    },
+    {
+      "id": "nowhere",
+      "description": "No computer it could move to."
+    },
+    {
+      "id": "loading",
+      "description": "The answer is on its way. The title says what is being fetched."
+    },
+    {
+      "id": "request-error",
+      "description": "The computer did not answer. The reason is said, with one button to ask again."
+    }
+  ],
+  "elements": [
+    {
+      "id": "title",
+      "role": "heading",
+      "description": "The one sentence that says where you are or what is going on."
+    },
+    {
+      "id": "places",
+      "role": "navigation",
+      "description": "Home, Apps, Keys, Rules, Computers."
+    },
+    {
+      "id": "computer",
+      "role": "link",
+      "description": "The name of the computer this is about."
+    }
+  ],
+  "claims": [
+    {
+      "id": "says-where-you-are",
+      "type": "element-present",
+      "statement": "One title says in a whole sentence or a name what this screen is about.",
+      "tier": "machine",
+      "elements": [
+        "title"
+      ],
+      "states": [
+        "default"
+      ]
+    },
+    {
+      "id": "the-places-stay",
+      "type": "element-present",
+      "statement": "The five places and the name of the computer are in view on every screen.",
+      "tier": "machine",
+      "elements": [
+        "places",
+        "computer"
+      ],
+      "states": [
+        "default"
+      ]
+    },
+    {
+      "id": "never-two",
+      "type": "custom",
+      "statement": "The app is never changed on both computers at once.",
+      "tier": "manual"
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "title": {
+        "selector": "main h1"
+      },
+      "places": {
+        "testid": "shell-nav"
+      },
+      "computer": {
+        "testid": "shell-computer"
+      }
+    }
+  }
+}

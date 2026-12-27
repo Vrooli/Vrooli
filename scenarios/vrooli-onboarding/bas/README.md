@@ -1,29 +1,18 @@
-# Browser workflows
+# The screens in a real browser
 
-Keep scenario-owned browser checks and their fixtures here.
-
-- `cases/<operational-target>/<surface>/` mirrors operational targets (rename folders as needed).
-- `flows/` contains multi-surface user flows.
-- `actions/` hosts fixtures referenced via `@fixture/<slug>`.
-- `seeds/` includes optional setup scripts when deterministic data is required.
-
-A read-only case can use this metadata.
-
-```json
-{
-  "metadata": {
-    "description": "What the workflow validates",
-    "requirement": "REQ-ID",
-    "version": "1",
-    "execution_mode": "observer"
-  }
-}
-```
-
-Use `@selector/<key>` from the UI selector manifest. Run this command in the scenario directory after changing a case.
+Two scripts use the built screens against a library in memory. They touch nothing on this computer.
 
 ```bash
-cli[old]: test-genie registry build
+cd ui
+node_modules/.bin/vite build --outDir /tmp/house --emptyOutDir
+node scripts/fixture-server.mjs 4600 /tmp/house
 ```
 
-Workflow Health validates `bas/cases/` and Device Control runs the browser. Mutating cases need an isolated lease. See [the browser workflow guide](../../../docs/testing/BROWSER-WORKFLOWS.md).
+| Script | What it does |
+|---|---|
+| `python3 bas/flow.py http://127.0.0.1:4600` | Uses the product as a person would, on a computer, on a phone, and with no picture |
+| `python3 bas/pictures.py http://127.0.0.1:4600 <folder> [<folder of the design's pictures>] [names...]` | Every screen at both sizes, beside its design. Also finds errors, words like "undefined", pages that scroll and targets under 44 px |
+
+To look at what a real computer answered, give the server a third argument: a folder with `overview.json`, `list.json`, `parts.json` and `app.json`. The pictures called `kept-...` use it, and are left out unless you name them.
+
+`cases/accessibility/all-screens.json` opens every screen of the running product and changes nothing. After an edit there, run `test-genie registry build` in the scenario's folder. How such cases work: [browser workflows](../../../docs/testing/BROWSER-WORKFLOWS.md).

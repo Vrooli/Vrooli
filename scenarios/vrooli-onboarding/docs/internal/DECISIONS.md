@@ -9,7 +9,7 @@ Onboarding internals, browser navigation, and any generated file are disposable.
 
 **Tradeoff**: two files must be read and reconciled for every effective value,
 instead of one. **Why it wins**: a single merged file would need onboarding to
-author manifest content, which makes the wizard a code generator and makes
+author manifest content, which makes this app a code generator and makes
 upgrades destructive.
 
 ## The write API is a field-scoped merge patch, not a document
@@ -33,25 +33,31 @@ wins**: that conversation is the point. Two authorities for one decision is how
 resource enablement ended up split between operator state and the repository
 service manifest.
 
-## Supervision membership is independent from auto-restart
+## One setting says how an app runs
 
-`core.seed` declares which scenarios enter the computed supervision closure.
-The per-scenario `auto_restart` flag remains a lifecycle preference and does not
-remove a member from that closure.
+`apps.<name>.mode` is `always_on`, `when_needed` or `put_away`. What is kept
+on is worked out from it and never stored. It replaced three settings: `enabled`,
+`auto_restart` and the core set.
 
-**Tradeoff**: an operator can ask the lifecycle not to restart a scenario that
-still appears in supervision reports. **Why it wins**: treating `auto_restart`
-as a second membership switch would create two competing authorities and make
-the declared core set conditional on an unrelated recommendation. The
-supervisor can report or act on the mismatch without changing what membership
-means.
+**Tradeoff**: "restart it, but do not count it as supervised" can no longer be
+said. **Why it wins**: nobody could tell which of the three decided, and an app
+could be supervised while it was told not to restart.
 
-## Apply is part of the wizard, not a follow-up
+## One engine carries out every plan
+
+A prepared selection and the library have their own planners and share admission,
+journal, runner and the table of actions.
+
+**Tradeoff**: a run record serves two kinds of plan, so it carries a source.
+**Why it wins**: a yes to one exact plan, a retry that does nothing twice, and a
+run that survives a restart are hard to get right. They are now right once.
+
+## A yes does it
 
 **Tradeoff**: onboarding becomes a mutating surface with real failure modes,
-rather than a safe read-and-record tool. **Why it wins**: a wizard that records
-preferences and never acts leaves the operator with no way to observe that setup
-happened, and no operator remembers a documented follow-up command.
+rather than a safe read-and-record tool. **Why it wins**: a choice that is only
+written down leaves a person with nothing that works, and nobody remembers a second
+command.
 
 ## Apply orders and reports; the control plane performs
 
@@ -70,12 +76,43 @@ An item can install cleanly and still fail its probe.
 them makes validation an echo of apply rather than an independent gate, which is
 where a tool on disk but not on `PATH` hides.
 
-## Required gaps block; optional gaps offer a recorded degraded continue
+## Setup brings what is needed, and nothing else
 
-**Tradeoff**: an operator can finish setup in a knowingly incomplete state.
-**Why it wins**: blocking on an optional gap trains operators to bypass the
-wizard entirely, which is strictly worse. Recording the acknowledgement keeps the
-degraded state visible to later diagnosis.
+What a chosen app can do without is not set up with it, and neither are the needs of
+such a thing. The library, `handoff apply` and readiness follow the same rule.
+
+**Tradeoff**: a person finds out later that an app could do more. The library says
+so. **Why it wins**: one small app counted as a wish for 26 parts and 13 keys of
+apps that nobody chose, and no new computer could ever be ready.
+
+The digest of a handoff still covers everything that is shipped, because
+scenario-to-cloud and Bridge compare that.
+
+## Something optional never stops setup
+
+A missing key that an app can live without is told, once, and nobody has to
+acknowledge it.
+
+**Tradeoff**: a person can finish without noticing it. **Why it wins**: a question
+about everything that could be better teaches people to say yes without reading.
+Until 25 December 2026 the exact list had to be acknowledged.
+
+## Setup does not judge Vrooli's own source code
+
+Readiness looked in the source code of every chosen app for the place that uses each
+key, and stopped when it found none.
+
+**Tradeoff**: a key that is declared and never used is asked for all the same. **Why
+it wins**: a person cannot repair source code, a packaged Vrooli has none, and
+looking took two minutes. It is a question for a test of the app.
+
+## Whether a computer is set up is worked out, not clicked
+
+It is looked at after every change and every key.
+
+**Tradeoff**: one more look at everything after each change. **Why it wins**: the
+screens, the terminal, Web Console and Bridge all end the same way, and nobody has to
+remember a last step.
 
 ## Native secure storage is the local credential authority; unsupported targets fail closed
 
@@ -94,15 +131,6 @@ OpenRouter metadata pilot, but fabricating a binding for an unsupported or
 unverified declaration would create state its consumer cannot honor. The Hub
 and the onboarding step have separate owners; see
 [concepts/INTEGRATIONS.md](../concepts/INTEGRATIONS.md).
-
-## Profiles use bounded repository-owned data
-
-**Decision**: Purpose intake is implemented with two reviewed JSON profiles and a
-bounded evaluator owned by onboarding. **Tradeoff**: profile authors can express
-recommendations but cannot add executable behavior. **Why it wins**: the UI,
-CLI, and API stay generic, evaluation is auditable, and profile additions do not
-create a second authority for operator state. `active_profile` records provenance
-only; explicit choices remain authoritative.
 
 ## The desktop bundle is a separate install
 

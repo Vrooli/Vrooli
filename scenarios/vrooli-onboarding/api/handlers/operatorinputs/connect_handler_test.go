@@ -16,7 +16,7 @@ import (
 
 func TestResolveMutationRequiresVerifiedPrincipal(t *testing.T) {
 	err := authz.RequireMutation(context.Background())
-	if connect.CodeOf(err) != connect.CodeUnauthenticated || !strings.Contains(err.Error(), "verified onboarding operator") {
+	if connect.CodeOf(err) != connect.CodeUnauthenticated || !errors.Is(err, authz.ErrOnlyLook) {
 		t.Fatalf("authorization error = %v", err)
 	}
 }

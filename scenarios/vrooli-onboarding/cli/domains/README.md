@@ -1,13 +1,11 @@
-# CLI Domains
+# Commands
 
-Start new command work here, not in `app.go`.
-This domain-package layout is the default greenfield architecture for scenario CLIs.
+`cli/manifest.json` describes every command. `manifest.go` binds each group to the
+services that it calls.
 
-Guidance:
-
-- Use one package per domain.
-- Register each domain from `domains/domains.go`.
-- Prefer `SubcommandGroup` for command-rich domains.
-- Keep API calling thin: argument parsing, request building, response formatting.
-- Use `cliapp.RenderOperationalReport`, `RenderListReport`, and `RenderMutationReport` for human-first output by default.
-- If a command has a `--json` mode, emit the same report structure with `cliapp.PrintReportJSON(...)`.
+- One call and its answer: name the method in the manifest. No code is needed.
+- More than that: a package here with `ManifestHandlers`, and its name in the
+  manifest as `handler`.
+- Print for a person first. `--json` prints the answer itself.
+- A command that fails says so and ends with 1. Say what to do next.
+- A key never comes as an argument.

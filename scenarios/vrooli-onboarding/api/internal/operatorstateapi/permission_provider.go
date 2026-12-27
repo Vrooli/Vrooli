@@ -35,10 +35,6 @@ func (s Service) PatchWithReceipt(ctx context.Context, stateJSON []byte, updateM
 	if err != nil {
 		return operatorstate.MutationReceipt{}, err
 	}
-	patch, err = normalizeCorePatch(patch)
-	if err != nil {
-		return operatorstate.MutationReceipt{}, err
-	}
 	_, receipt, _, err := s.store.ApplyAtRevisionWithReceipt(ctx, expectedRevision, patch, s.validate, binding)
 	return receipt, err
 }
@@ -140,7 +136,7 @@ func (p permissionProvider) Write(ctx context.Context, d permissions.Descriptor,
 			case "session_mode":
 				return permissions.Receipt{}, connect.NewError(connect.CodeFailedPrecondition, errors.New("session mode is enrollment-owned and cannot be changed through generic operator-state permissions"))
 			case "core":
-				return permissions.Receipt{}, connect.NewError(connect.CodeFailedPrecondition, errors.New("core authority must be changed through its typed permission"))
+				return permissions.Receipt{}, connect.NewError(connect.CodeFailedPrecondition, errors.New("core is gone: what is kept on follows from each scenario mode"))
 			}
 		}
 	}

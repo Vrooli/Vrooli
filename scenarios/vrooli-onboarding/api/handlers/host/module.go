@@ -17,8 +17,6 @@ func Module(service host.Service, targetInterceptors ...connect.Interceptor) mod
 
 var Endpoints = []module.EndpointDescriptor{
 	{ID: "host_requirements", Path: hostv1connect.HostServiceListHostRequirementsProcedure, Method: "POST", Summary: "List host requirements", Description: "Returns typed host tools and safeguards for a selected target.", Category: "host"},
-	{ID: "host_facts", Path: hostv1connect.HostServiceGetHostFactsProcedure, Method: "POST", Summary: "Read host facts", Description: "Returns bounded, secret-free inventory facts for a selected target.", Category: "host"},
-	{ID: "host_targets", Path: hostv1connect.HostServiceListTargetsProcedure, Method: "POST", Summary: "List onboarding targets", Description: "Returns the fleet target inventory and shared readiness checks.", Category: "host"},
 	{ID: "host_patch_safeguard_config", Path: hostv1connect.HostServicePatchHostSafeguardConfigProcedure, Method: "POST", Summary: "Patch safeguard configuration", Description: "Commits one typed safeguard configuration value.", Category: "host"},
 	{ID: "host_set_recipient", Path: hostv1connect.HostServiceSetNotificationRecipientProcedure, Method: "POST", Summary: "Set notification recipient", Description: "Commits the notification recipient for the selected host.", Category: "host"},
 }

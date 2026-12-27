@@ -2,6 +2,6 @@ import { scenarioViteConfig } from "../../../packages/react-component-library/to
 import react from "@vitejs/plugin-react";
 
 export default scenarioViteConfig([react()], {
-  test: { coverage: { reporter: ["json-summary", "json", "text"] } },
-  coverageExclude: ["src/**/*_test.{ts,tsx}", "src/test-utils.tsx"],
+  // Whole screens with 500 apps, on a computer that is often busy with other work.
+  test: { testTimeout: 30_000, coverage: { reporter: ["json-summary", "json", "text"] } },
 });

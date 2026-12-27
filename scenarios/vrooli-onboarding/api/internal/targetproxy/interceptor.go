@@ -7,14 +7,20 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
+	"net/http"
+	"net/url"
+	"slices"
 	"strings"
 	"time"
 
 	"connectrpc.com/connect"
-	"github.com/vrooli/api-core/identity"
 	"github.com/vrooli/api-core/nodereach"
-	"github.com/vrooli/vrooli/internal/clock"
-	hostv1connect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/host/hostv1connect"
+	credentialsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/credentials/credentialsv1connect"
+	libraryv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/library"
+	supportconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/support/supportv1connect"
+	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/authz"
+	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/house"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/types/dynamicpb"
@@ -24,70 +30,125 @@ type Reacher interface {
 	CallScenario(context.Context, nodereach.ScenarioRequest) ([]byte, error)
 }
 
-var now = clock.Real{}.Now
+const (
+	thisComputer = "local"
+	onboarding   = "vrooli-onboarding"
+	maxResponse  = 8 << 20
+	fetchTimeout = 10 * time.Second
+)
 
-func Interceptor(reacher Reacher) connect.Interceptor {
+var now = time.Now
+
+// Interceptor sends a request that names another computer there, and gives back
+// only an answer that came from it. An answer of this computer says so too.
+func Interceptor(reacher Reacher, here func() *libraryv1.Computer) connect.Interceptor {
 	return connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
 		return func(ctx context.Context, request connect.AnyRequest) (connect.AnyResponse, error) {
 			target := targetValue(request.Any())
-			if target == "" || target == "local" {
-				return next(ctx, request)
+			if target == "" || target == thisComputer {
+				response, err := next(ctx, request)
+				if err == nil {
+					signAnswer(response.Any(), here)
+				}
+				return response, err
 			}
-			if remoteTargetMutationUnsupported(request.Spec().Procedure) {
-				return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("procedure %s is supported only for the local host target", request.Spec().Procedure))
+			procedure := request.Spec().Procedure
+			if why := onlyAtThatComputer(procedure); why != nil {
+				return nil, connect.NewError(connect.CodeFailedPrecondition, why)
 			}
-			if reacher == nil {
-				return nil, connect.NewError(connect.CodeUnavailable, fmt.Errorf("node %q is unavailable", target))
+			if err := reachable(ctx, reacher); err != nil {
+				return nil, err
 			}
-			if principal, ok := identity.PrincipalFromContext(ctx); ok && principal.Source == identity.SourcePersonalLocal {
-				// The runtime-owned local session proves admission to this local
-				// process. It is intentionally not a portable node credential.
-				return nil, connect.NewError(connect.CodePermissionDenied, errors.New("remote target requires an explicit operator credential"))
-			}
-			authorization := strings.TrimSpace(request.Header().Get("Authorization"))
 			message, ok := request.Any().(proto.Message)
 			if !ok {
 				return nil, connect.NewError(connect.CodeInternal, errors.New("target request is not a protobuf message"))
-			}
-			body, err := marshalLocalTargetRequest(message)
-			if err != nil {
-				return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("marshal target request: %w", err))
-			}
-			timeout := 30 * time.Second
-			if deadline, ok := ctx.Deadline(); ok {
-				timeout = deadline.Sub(now())
-			}
-			responseBody, err := reacher.CallScenario(ctx, nodereach.ScenarioRequest{
-				NodeID: target, Scenario: "vrooli-onboarding", Procedure: request.Spec().Procedure,
-				Authorization: authorization, Body: body, Timeout: timeout, MaxResponse: 8 << 20,
-			})
-			if err != nil {
-				return nil, mapError(target, err)
 			}
 			method, ok := request.Spec().Schema.(protoreflect.MethodDescriptor)
 			if !ok || method.Output() == nil {
 				return nil, connect.NewError(connect.CodeInternal, errors.New("target procedure has no protobuf response descriptor"))
 			}
 			output := dynamicpb.NewMessage(method.Output())
-			if err := proto.Unmarshal(responseBody, output); err != nil {
-				return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("unmarshal target response: %w", err))
+			if err := forward(ctx, reacher, target, procedure, request.Header().Get("Authorization"), message, output); err != nil {
+				return nil, err
 			}
-			retargetResponse(output.ProtoReflect(), target)
 			return connect.NewResponse(output), nil
 		}
 	})
 }
 
-// These writes mutate local host/operator state. Keep them out of the remote
-// target proxy even though the node-local payload must be normalized to
-// target=local for procedures that are supported remotely.
-func remoteTargetMutationUnsupported(procedure string) bool {
+// Call asks another computer one question, under the same rules as a request that
+// a person sends there.
+func Call(ctx context.Context, reacher Reacher, target, procedure string, request, answer proto.Message) error {
+	if reacher == nil {
+		return errNoWay
+	}
+	return forward(ctx, reacher, target, procedure, "", request, answer)
+}
+
+func forward(ctx context.Context, reacher Reacher, target, procedure, authorization string, request, answer proto.Message) error {
+	body, err := marshalLocalTargetRequest(request)
+	if err != nil {
+		return connect.NewError(connect.CodeInternal, fmt.Errorf("marshal target request: %w", err))
+	}
+	timeout := 30 * time.Second
+	if deadline, ok := ctx.Deadline(); ok {
+		timeout = deadline.Sub(now())
+	}
+	said, err := reacher.CallScenario(ctx, nodereach.ScenarioRequest{
+		NodeID: target, Scenario: onboarding, Procedure: procedure,
+		Authorization: strings.TrimSpace(authorization), Body: body, Timeout: timeout, MaxResponse: maxResponse,
+	})
+	if err != nil {
+		return mapError(err)
+	}
+	if err := proto.Unmarshal(said, answer); err != nil {
+		return connect.NewError(connect.CodeInternal, fmt.Errorf("unmarshal target response: %w", err))
+	}
+	if err := checkSender(answer.ProtoReflect(), target); err != nil {
+		return err
+	}
+	retargetResponse(answer.ProtoReflect(), target)
+	return nil
+}
+
+// Fetch reads a plain address of this API on another computer, under the same
+// rules as a call.
+func Fetch(ctx context.Context, reacher Reacher, target, path, authorization string) ([]byte, error) {
+	if err := reachable(ctx, reacher); err != nil {
+		return nil, err
+	}
+	body, err := reacher.CallScenario(ctx, nodereach.ScenarioRequest{
+		NodeID: target, Scenario: onboarding, RESTPath: path, HTTPMethod: http.MethodGet,
+		Authorization: strings.TrimSpace(authorization), Timeout: fetchTimeout, MaxResponse: maxResponse,
+	})
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return body, nil
+}
+
+// reachable says whether whoever asks may go on to another computer. Bridge signs
+// for this one there, so somebody nobody knows gets no further than this computer.
+func reachable(ctx context.Context, reacher Reacher) error {
+	if reacher == nil {
+		return errNoWay
+	}
+	return authz.RequireSomebody(ctx)
+}
+
+// onlyAtThatComputer says why a call cannot be sent to another computer. A sign-in
+// returns to the computer the browser is on, and belongs to it. Bridge does not
+// carry the value of a key.
+func onlyAtThatComputer(procedure string) error {
 	switch procedure {
-	case hostv1connect.HostServicePatchHostSafeguardConfigProcedure,
-		hostv1connect.HostServiceSetNotificationRecipientProcedure:
-		return true
+	case supportconnect.AccountServiceStartSignInProcedure,
+		supportconnect.AccountServiceGetSignInProcedure,
+		supportconnect.AccountServiceSignOutProcedure:
+		return errOnlyThere
+	case credentialsconnect.CredentialsServiceRevealCredentialProcedure:
+		return errKeyThere
 	default:
-		return false
+		return nil
 	}
 }
 
@@ -101,7 +162,7 @@ func marshalLocalTargetRequest(message proto.Message) ([]byte, error) {
 	if field == nil || field.Kind() != protoreflect.StringKind {
 		return nil, errors.New("target request has no string target field")
 	}
-	forwarded.ProtoReflect().Set(field, protoreflect.ValueOfString("local"))
+	forwarded.ProtoReflect().Set(field, protoreflect.ValueOfString(thisComputer))
 	return proto.Marshal(forwarded)
 }
 
@@ -113,8 +174,14 @@ func retargetResponse(message protoreflect.Message, target string) {
 	fields := message.Descriptor().Fields()
 	for i := 0; i < fields.Len(); i++ {
 		field := fields.Get(i)
+		if field.Name() == "icon_path" && field.Kind() == protoreflect.StringKind && !field.IsList() {
+			if path := message.Get(field).String(); path != "" {
+				message.Set(field, protoreflect.ValueOfString(path+"?"+url.Values{"target": {target}}.Encode()))
+			}
+			continue
+		}
 		if field.Name() == "target" && field.Kind() == protoreflect.StringKind && !field.IsList() && !field.IsMap() {
-			if message.Get(field).String() == "local" {
+			if message.Get(field).String() == thisComputer {
 				message.Set(field, protoreflect.ValueOfString(target))
 			}
 			continue
@@ -146,31 +213,38 @@ func targetValue(value any) string {
 	return strings.TrimSpace(message.ProtoReflect().Get(field).String())
 }
 
-func mapError(target string, err error) error {
-	if errors.Is(err, context.DeadlineExceeded) {
-		return connect.NewError(connect.CodeDeadlineExceeded, fmt.Errorf("node %q request exceeded its deadline", target))
+var (
+	errNoWay     = connect.NewError(connect.CodeUnavailable, errors.New("other computers cannot be reached from here right now"))
+	errOnlyThere = errors.New("this can only be done at that computer itself")
+	errKeyThere  = errors.New("open " + house.ProductName + " on that computer to see this key")
+)
+
+// mapError says in plain words why another computer gave no answer. What the
+// relay said stays in the log.
+func mapError(err error) error {
+	said := func(code connect.Code, sentence string) error {
+		slog.Debug("another computer gave no answer", "error", err)
+		return connect.NewError(code, errors.New(sentence))
 	}
-	var reachErr *nodereach.Error
-	if errors.As(err, &reachErr) {
-		switch reachErr.Kind {
-		case nodereach.ErrMissingScope:
-			scope := strings.TrimSpace(reachErr.Scope)
-			if scope == "" {
-				scope = "vrooli-onboarding"
-			}
-			return connect.NewError(connect.CodePermissionDenied, fmt.Errorf("node %q is missing scope %q", target, scope))
-		case nodereach.ErrNodeUnavailable, nodereach.ErrNodeNotFound:
-			return connect.NewError(connect.CodeUnavailable, fmt.Errorf("node %q is unavailable", target))
-		case nodereach.ErrUnauthenticated:
-			return connect.NewError(connect.CodeUnauthenticated, fmt.Errorf("Bridge did not accept the owner credential used to reach node %q", target))
-		}
+	// The app over there explained itself in its own words.
+	var reach *nodereach.Error
+	if errors.As(err, &reach) && reach.Detail != "" {
+		return said(connect.CodeFailedPrecondition, reach.Detail)
 	}
 	message := strings.ToLower(err.Error())
-	if strings.Contains(message, "deadline exceeded") || strings.Contains(message, "timeout") {
-		return connect.NewError(connect.CodeDeadlineExceeded, fmt.Errorf("node %q request exceeded its deadline", target))
+	has := func(words ...string) bool {
+		return slices.ContainsFunc(words, func(word string) bool { return strings.Contains(message, word) })
 	}
-	if strings.Contains(message, "missing_scope") || strings.Contains(message, "missing scope") || strings.Contains(message, "grant") {
-		return connect.NewError(connect.CodePermissionDenied, fmt.Errorf("node %q is missing scope %q", target, "vrooli-onboarding"))
+	switch {
+	case errors.Is(err, context.DeadlineExceeded), has("deadline exceeded", "timeout"):
+		return said(connect.CodeDeadlineExceeded, "that computer did not answer in time")
+	case nodereach.IsKind(err, nodereach.ErrMissingScope), has("missing_scope", "missing scope", "grant"):
+		return said(connect.CodePermissionDenied, "that computer does not allow this")
+	case nodereach.IsKind(err, nodereach.ErrUnauthenticated):
+		return said(connect.CodeUnauthenticated, "Vrooli Bridge does not know you. Sign in again")
+	case has("target_incompatible", "unimplemented"):
+		return errTooOld
+	default:
+		return said(connect.CodeUnavailable, "that computer does not answer now")
 	}
-	return connect.NewError(connect.CodeUnavailable, fmt.Errorf("node %q is unavailable: %v", target, err))
 }

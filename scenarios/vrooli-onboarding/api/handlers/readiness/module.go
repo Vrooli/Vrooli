@@ -17,5 +17,4 @@ func Module(service readiness.Service, targetInterceptors ...connect.Interceptor
 
 var Endpoints = []module.EndpointDescriptor{
 	{ID: "readiness_get", Path: readinessconnect.ReadinessServiceGetReadinessProcedure, Method: "POST", Summary: "Read onboarding readiness", Description: "Returns the typed metadata-safe readiness verdict.", Category: "readiness"},
-	{ID: "readiness_acknowledge", Path: readinessconnect.ReadinessServiceAcknowledgeDegradedReadinessProcedure, Method: "POST", Summary: "Acknowledge degraded readiness", Description: "Records acknowledgement for the exact current degraded readiness set.", Category: "readiness", Request: &module.Schema{Type: "object", Properties: map[string]string{"readiness_digest": "string (required)"}}, Errors: []module.ErrorDesc{{Status: 409, Code: "aborted", Description: "The digest does not identify the current degraded set"}}},
 }

@@ -1,6 +1,6 @@
-// Command gen-endpoints validates the module-owned endpoint contract. During
-// the incremental migration it preserves legacy endpoint metadata until its
-// domain is replaced by a Connect module.
+// Command gen-endpoints writes the endpoint catalog from what the modules serve and
+// from the commands in cli/manifest.json. A row nobody serves disappears; a new one
+// appears by itself.
 package main
 
 import (
@@ -9,6 +9,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/module"
@@ -16,43 +17,56 @@ import (
 )
 
 type catalog struct {
-	Schema      string            `json:"$schema"`
-	Version     string            `json:"version"`
-	Service     string            `json:"service"`
-	Categories  []string          `json:"categories"`
-	CLICommands []json.RawMessage `json:"cli_commands"`
-	Endpoints   []json.RawMessage `json:"endpoints"`
+	Schema      string                      `json:"$schema"`
+	Version     string                      `json:"version"`
+	Service     string                      `json:"service"`
+	Categories  []string                    `json:"categories"`
+	CLICommands []cliCommand                `json:"cli_commands"`
+	Endpoints   []module.EndpointDescriptor `json:"endpoints"`
+}
+
+type cliCommand struct {
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	EndpointID  string `json:"endpoint_id"`
 }
 
 func main() {
 	output := flag.String("output", "../.vrooli/endpoints.json", "endpoint catalog to validate")
+	commands := flag.String("commands", "../cli/manifest.json", "manifest of the commands")
 	check := flag.Bool("check", false, "validate without writing")
 	flag.Parse()
-	if err := generate(*output, *check); err != nil {
+	if err := generate(*output, *commands, *check); err != nil {
 		fmt.Fprintf(os.Stderr, "gen-endpoints: %v\n", err)
 		os.Exit(1)
 	}
 }
 
-func generate(outputPath string, check bool) error {
-	if err := validateTransport(modules.AllEndpoints()); err != nil {
+func generate(outputPath, commandsPath string, check bool) error {
+	served := modules.AllEndpoints()
+	if err := validateTransport(served); err != nil {
 		return err
 	}
 	data, err := os.ReadFile(outputPath)
 	if err != nil {
 		return fmt.Errorf("read %s: %w", outputPath, err)
 	}
-	var current catalog
+	// The rows are replaced, so whatever shape they had does not matter.
+	var current struct {
+		catalog
+		Endpoints   json.RawMessage `json:"endpoints"`
+		CLICommands json.RawMessage `json:"cli_commands"`
+	}
 	if err := json.Unmarshal(data, &current); err != nil {
 		return fmt.Errorf("decode %s: %w", outputPath, err)
 	}
-	merged, err := mergeEndpoints(current.Endpoints, modules.AllEndpoints())
-	if err != nil {
+	next := current.catalog
+	next.Endpoints = served
+	if next.CLICommands, err = commandsFor(commandsPath, served); err != nil {
 		return err
 	}
-	current.Endpoints = merged
 	if check {
-		want, marshalErr := json.Marshal(current)
+		want, marshalErr := json.Marshal(next)
 		if marshalErr != nil {
 			return fmt.Errorf("encode generated endpoint catalog: %w", marshalErr)
 		}
@@ -68,122 +82,57 @@ func generate(outputPath string, check bool) error {
 		}
 		return nil
 	}
-	data, err = json.MarshalIndent(current, "", "  ")
+	data, err = json.MarshalIndent(next, "", "  ")
 	if err != nil {
 		return fmt.Errorf("encode %s: %w", outputPath, err)
 	}
 	return os.WriteFile(outputPath, append(data, '\n'), 0o644)
 }
 
-type endpointCatalogRow struct {
-	method string
-	path   string
-	raw    json.RawMessage
-}
-
-type endpointKey struct {
-	method string
-	path   string
-}
-
-var migratedEndpointIDs = []string{
-	"operatorinputs_list", "operatorinputs_resolve", "readiness_get", "readiness_acknowledge",
-	"apply_start", "apply_run", "apply_plan", "apply_review", "apply_cancel",
-	"session_get", "session_advance", "session_model",
-}
-
-var migratedEndpointPrefixes = []string{
-	"session_draft_", "selection_", "capabilities_", "credentials_", "host_", "operator_state_",
-	"resources_", "profiles_",
-}
-
-var retiredLegacyPathPrefixes = []string{
-	"/api/v2/operator-inputs", "/api/v2/readiness", "/api/v2/apply", "/api/v2/session",
-	"/api/v2/steps", "/api/v2/scenarios", "/api/v2/core-set", "/api/v2/recommendation",
-	"/api/v2/resources", "/api/v2/closure", "/api/v2/union", "/api/v2/handoff",
-	"/api/v2/capabilities", "/api/v2/credentials", "/api/v2/host-requirements",
-	"/api/v2/host-facts", "/api/v2/targets", "/api/v1/operator-state", "/api/v2/operator-state",
-	"/api/v1/resources", "/api/v1/glossary", "/vrooli.vrooli_onboarding.v1.profiles.ProfileService/",
-}
-
-func decodeCatalogRow(raw json.RawMessage) (endpointCatalogRow, error) {
-	var decoded struct {
-		Method string `json:"method"`
-		Path   string `json:"path"`
+// commandsFor lists each command that is one call, with the endpoint it calls. A
+// command that does more has no single endpoint and is left out.
+func commandsFor(path string, served []module.EndpointDescriptor) ([]cliCommand, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("read %s: %w", path, err)
 	}
-	if err := json.Unmarshal(raw, &decoded); err != nil {
-		return endpointCatalogRow{}, fmt.Errorf("decode endpoint: %w", err)
+	var manifest struct {
+		Groups []struct {
+			Name     string `json:"name"`
+			Flat     bool   `json:"flat"`
+			Commands []struct {
+				Name        string `json:"name"`
+				Description string `json:"description"`
+				Binding     struct {
+					Service string `json:"service"`
+					Method  string `json:"method"`
+				} `json:"binding"`
+			} `json:"commands"`
+		} `json:"groups"`
 	}
-	return endpointCatalogRow{method: decoded.Method, path: decoded.Path, raw: raw}, nil
-}
-
-func moduleOwnsEndpointMetadata(id string) bool {
-	for _, exact := range migratedEndpointIDs {
-		if id == exact {
-			return true
-		}
+	if err := json.Unmarshal(data, &manifest); err != nil {
+		return nil, fmt.Errorf("decode %s: %w", path, err)
 	}
-	for _, prefix := range migratedEndpointPrefixes {
-		if strings.HasPrefix(id, prefix) {
-			return true
-		}
-	}
-	return id == "glossary_search" || id == "configuration_search"
-}
-
-func isRetiredLegacyPath(path string) bool {
-	for _, prefix := range retiredLegacyPathPrefixes {
-		if strings.HasPrefix(path, prefix) {
-			return true
-		}
-	}
-	return false
-}
-
-func mergeEndpoints(current []json.RawMessage, modules []module.EndpointDescriptor) ([]json.RawMessage, error) {
-	merged := make([]endpointCatalogRow, 0, len(current)+len(modules))
-	for _, raw := range current {
-		row, err := decodeCatalogRow(raw)
-		if err != nil {
-			return nil, err
-		}
-		merged = append(merged, row)
-	}
-	for _, endpoint := range modules {
-		encoded, err := json.Marshal(endpoint)
-		if err != nil {
-			return nil, fmt.Errorf("encode module endpoint %q: %w", endpoint.ID, err)
-		}
-		key := endpointKey{method: endpoint.Method, path: endpoint.Path}
-		found := false
-		for index := range merged {
-			if (endpointKey{method: merged[index].method, path: merged[index].path}) == key {
-				merged[index].raw = encoded
-				found = true
+	// cli-core owns the one command that is not in the manifest.
+	commands := []cliCommand{{Name: "status", Description: "Check that the server answers", EndpointID: "health"}}
+	for _, group := range manifest.Groups {
+		for _, command := range group.Commands {
+			if command.Binding.Method == "" {
+				continue
 			}
-		}
-		if found {
-			continue
-		}
-		// As Connect modules replace domains, retire their old REST metadata only
-		// when the catalog does not already contain this endpoint's exact route.
-		if moduleOwnsEndpointMetadata(endpoint.ID) {
-			filtered := merged[:0]
-			for _, row := range merged {
-				if !isRetiredLegacyPath(row.path) {
-					filtered = append(filtered, row)
-				}
+			call := "." + command.Binding.Service + "/" + command.Binding.Method
+			at := slices.IndexFunc(served, func(endpoint module.EndpointDescriptor) bool { return strings.HasSuffix(endpoint.Path, call) })
+			if at < 0 {
+				return nil, fmt.Errorf("command %s %s calls %s, and nothing serves it", group.Name, command.Name, call[1:])
 			}
-			merged = append(filtered, endpointCatalogRow{method: endpoint.Method, path: endpoint.Path, raw: encoded})
-			continue
+			name := command.Name
+			if !group.Flat {
+				name = group.Name + " " + name
+			}
+			commands = append(commands, cliCommand{Name: name, Description: command.Description, EndpointID: served[at].ID})
 		}
-		return nil, fmt.Errorf("module endpoint %s %s has no endpoint metadata; regenerate the catalog", endpoint.Method, endpoint.Path)
 	}
-	result := make([]json.RawMessage, 0, len(merged))
-	for _, row := range merged {
-		result = append(result, row.raw)
-	}
-	return result, nil
+	return commands, nil
 }
 
 func mustJSON(value any) []byte {

@@ -1,0 +1,99 @@
+import type { GetSetupResponse, Piece, Want } from "@vrooli/proto-types/vrooli-onboarding/v1/setup/setup_pb";
+import { useState } from "react";
+import { useApi } from "../../api/context";
+import { useChange } from "../../hooks/useChange";
+import { useScene } from "../../hooks/usePicture";
+import { useReading } from "../../hooks/useReading";
+import { useSetup, useSetupPlan, useWants } from "../../hooks/useSetup";
+import { t } from "../../i18n";
+import { downloadOf } from "../../lib/plan";
+import { go, useHere } from "../../lib/router";
+import { and, sentence, size } from "../../lib/words";
+import { ChangedMeanwhile, Yes } from "../change/Yes";
+import { Go, Slot } from "../pieces/controls";
+import { Dozen } from "../pieces/lists";
+import { Marked, Pieces, sentencesOf, Told } from "../pieces/Paragraph";
+import { Back, Loaded, Note, Title, Words } from "../pieces/words";
+import { houseOf, type Picked } from "./Wants";
+
+/** The rule that what was picked answers. The title says it in its own words. */
+const STAYS_ON = "stays-on";
+
+/** The paragraph in two: what the first day asks about, and what stays as it is. */
+function firstDay({ paragraph, rules, moreRules }: GetSetupResponse): { asked: Piece[][]; rest: Piece[][] } {
+  const first = [...rules, ...moreRules].filter((rule) => rule.firstDay || rule.id === STAYS_ON);
+  // A rule nobody can change has no mark. Its own words stand in the sentence.
+  const about = (pieces: Piece[]): string | undefined => first.find(({ id, label }) => pieces.some(({ piece }) => piece.case === "ruleId" ? piece.value === id : label && piece.value?.includes(label)))?.id;
+  const all = sentencesOf(paragraph).map((pieces) => ({ pieces, id: about(pieces) })).filter(({ id }) => id !== STAYS_ON);
+  return { asked: all.filter(({ id }) => id).map(({ pieces }) => pieces), rest: all.filter(({ id }) => !id).map(({ pieces }) => pieces) };
+}
+
+/** The whole setup as one paragraph and one yes. Nothing is changed before that yes. */
+export function FirstPlan() {
+  const { data } = useHere();
+  const ids = (data as Picked | undefined)?.wants ?? [];
+  const wants = useWants();
+  const setup = useSetup();
+  const picked = wants.data?.filter((want) => ids.includes(want.id));
+  if (!ids.length) return <><Title sub={t("want.none")}>{t("firstPlan.nothing")}</Title><div className="acts"><Go to="/welcome/want" className="mainlink">{t("look.choose")}</Go></div></>;
+  return <Loaded query={wants}>{() => <Loaded query={setup}>{(now) => <OneParagraph setup={now} picked={picked ?? []} />}</Loaded>}</Loaded>;
+}
+
+function OneParagraph({ setup, picked }: { setup: GetSetupResponse; picked: Want[] }) {
+  const api = useApi();
+  const [rules, setRules] = useState<Record<string, string>>({});
+  const wants = picked.map((want) => want.id);
+  const query = useSetupPlan(wants, rules);
+  const { approve, busy } = useChange();
+  const plan = query.data;
+  const reading = useReading(plan);
+  useScene({ house: houseOf(picked) });
+  const names = picked.map((want) => want.appName);
+  const awake = picked.filter((want) => want.needsToStayOn).map((want) => want.appName);
+  const download = plan ? downloadOf(plan.changes) : 0;
+  const { asked, rest } = firstDay(setup);
+  // A plan buys and rents nothing. Only a coding agent that can work here may add to a bill later.
+  const free = !setup.helpers.some((helper) => helper.costsExtra && !helper.missing);
+  const change = (id: string, value: string): void => { setRules({ ...rules, [id]: value }); };
+  return (
+    <>
+      <Back to="/welcome/want">{t("act.back")}</Back>
+      <Title long>
+        {t("firstPlan.moveIn", { count: names.length, names: and(names) })}{" "}
+        {awake.length ? <>{t("firstPlan.vrooli")}{" "}<span className="keep"><StaysOn names={awake} />.</span></> : t("firstPlan.rests")}
+        {asked.map((pieces, at) => <span key={at}>{" "}<Pieces pieces={pieces} rules={setup.rules}>{(rule) => <Marked rule={rule} value={rules[rule.id]} onChoose={(value) => { change(rule.id, value); }} />}</Pieces></span>)}
+      </Title>
+      <ChangedMeanwhile reading={reading} />
+      {plan?.blockers.map((line) => <Note key={line} tone="bad" icon="mind">{sentence(line)}</Note>)}
+      {plan?.warnings.map((line) => <Note key={line} icon="mind">{sentence(line)}</Note>)}
+      {plan && !plan.blockers.length ? <Note>{!plan.changes.length ? t("firstPlan.already") : download ? t("firstPlan.download", { size: size(download) }) : t("firstPlan.noDownload")}{plan.changes.length && free ? ` ${t("firstPlan.free")}` : ""}</Note> : null}
+      {plan ? null : <Loaded query={query} inside>{() => null}</Loaded>}
+      <div className="acts">
+        <Yes reading={reading} look="main" big disabled={busy || !plan?.changes.length || plan.blockers.length > 0} onPress={() => {
+          if (plan) void approve(plan, [], t("firstPlan.done"), { watch: true, data: { moving: true }, again: () => api.setup.plan(wants, rules), onOld: () => { void query.refetch(); } });
+        }}>{t("firstPlan.yes")}</Yes>
+      </div>
+      <details className="more">
+        <summary>{t("firstPlan.whatChanges")}</summary>
+        {plan?.changes.length ? <Dozen name="first changes" className="changes" items={plan.changes} render={(one) => <li key={one.id}><Words name={one.subjectName} note={sentence(one.sentence)} /></li>} /> : null}
+        {rest.length ? <p className="fine">{t("firstPlan.asItIs")}{rest.map((pieces, at) => <span key={at}>{" "}<Pieces pieces={pieces} rules={setup.rules}>{(rule) => <Told>{rule.label}</Told>}</Pieces></span>)}</p> : null}
+      </details>
+    </>
+  );
+}
+
+/** What was picked decides this, so the mark says which app it is for, and leads back to the choice. */
+function StaysOn({ names }: { names: string[] }) {
+  return (
+    <Slot
+      question={t("firstPlan.staysOnAsk")}
+      value="on"
+      shown={t("firstPlan.staysOn")}
+      options={[
+        { id: "on", name: t("firstPlan.staysOnName"), hint: t("firstPlan.staysOnNote", { count: names.length, names: and(names) }) },
+        { id: "off", name: t("firstPlan.sleeps"), hint: t("firstPlan.sleepsNote", { names: and(names) }) },
+      ]}
+      onChoose={(id) => { if (id === "off") go("/welcome/want"); }}
+    />
+  );
+}

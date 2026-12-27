@@ -1,0 +1,39 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-journey",
+  "schemaVersion": "1.0.0",
+  "journey": {
+    "id": "let-a-computer-in",
+    "title": "Let a computer in",
+    "purpose": "Another computer asks to join. The person compares three words and says yes.",
+    "prd_refs": [
+      "OT-P1-001"
+    ]
+  },
+  "steps": [
+    {
+      "page": "computers",
+      "state": "knock",
+      "intent": "See who wants to join.",
+      "via": "Computers"
+    },
+    {
+      "page": "knock",
+      "intent": "Compare the words, say yes.",
+      "via": "the yellow row"
+    },
+    {
+      "page": "computers",
+      "intent": "Find it in the list.",
+      "via": "yes, same words"
+    }
+  ],
+  "claims": [
+    {
+      "id": "two-presses",
+      "type": "custom",
+      "statement": "From the list to the answer takes two presses.",
+      "tier": "manual"
+    }
+  ]
+}

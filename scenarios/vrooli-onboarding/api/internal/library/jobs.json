@@ -1,0 +1,12 @@
+{
+ "about": "What a shared part is for, in words. The ids are the job list of resource.schema.json.",
+ "jobs": [
+  {"id": "store", "label": "Storing things"},
+  {"id": "think", "label": "Thinking"},
+  {"id": "speech", "label": "Hearing and speaking"},
+  {"id": "make", "label": "Music and film"},
+  {"id": "read", "label": "Reading and finding"},
+  {"id": "link", "label": "Connecting"},
+  {"id": "whole", "label": "Whole programs"}
+ ]
+}

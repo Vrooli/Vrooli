@@ -5,118 +5,334 @@
     "kind": "scenario-experience",
     "schema": "scenario-experience-spec/v1"
   },
-  "schemaVersion": "1.0.0",
+  "schemaVersion": "2.0.0",
   "scenario": "vrooli-onboarding",
-  "description": "The UX contract for the ten-step operator setup flow and its health and glossary surfaces. Component specs land with the shared-component-library adoption that gives them catalog specimens to reference.",
+  "description": "What each screen of the house must say and do. Screens with an id in their address, and those of the next batch, are drafts: a capture without an id cannot reach them.",
   "pages": [
     {
-      "id": "setup-welcome",
-      "path": "pages/setup-welcome.json",
-      "title": "Welcome",
+      "id": "home",
+      "path": "pages/home.json",
+      "title": "Home",
       "status": "active"
     },
     {
-      "id": "setup-scenarios",
-      "path": "pages/setup-scenarios.json",
-      "title": "Choose capabilities",
+      "id": "front-door",
+      "path": "pages/front-door.json",
+      "title": "Front door",
       "status": "active"
     },
     {
-      "id": "setup-core-set",
-      "path": "pages/setup-core-set.json",
-      "title": "Core supervision set",
+      "id": "look-around",
+      "path": "pages/look-around.json",
+      "title": "Looking around",
+      "status": "active"
+    },
+    {
+      "id": "what-do-you-want",
+      "path": "pages/what-do-you-want.json",
+      "title": "What do you want from it?",
+      "status": "active"
+    },
+    {
+      "id": "first-plan",
+      "path": "pages/first-plan.json",
+      "title": "What moves in",
+      "status": "active"
+    },
+    {
+      "id": "job-form",
+      "path": "pages/job-form.json",
+      "title": "A ready-made job",
       "status": "draft"
     },
     {
-      "id": "setup-resources",
-      "path": "pages/setup-resources.json",
-      "title": "Resources",
+      "id": "job",
+      "path": "pages/job.json",
+      "title": "A job",
+      "status": "draft"
+    },
+    {
+      "id": "same-again",
+      "path": "pages/same-again.json",
+      "title": "Same again every night?",
+      "status": "draft"
+    },
+    {
+      "id": "needs-you",
+      "path": "pages/needs-you.json",
+      "title": "A light went out",
+      "status": "draft"
+    },
+    {
+      "id": "your-apps",
+      "path": "pages/your-apps.json",
+      "title": "Your apps",
       "status": "active"
     },
     {
-      "id": "setup-credentials",
-      "path": "pages/setup-credentials.json",
-      "title": "Credentials",
+      "id": "get-more",
+      "path": "pages/get-more.json",
+      "title": "Get more apps",
       "status": "active"
     },
     {
-      "id": "setup-integrations",
-      "path": "pages/setup-integrations.json",
-      "title": "Integrations",
+      "id": "shared-parts",
+      "path": "pages/shared-parts.json",
+      "title": "Under the floor",
       "status": "active"
     },
     {
-      "id": "setup-host",
-      "path": "pages/setup-host.json",
-      "title": "Host tools and safeguards",
+      "id": "app",
+      "path": "pages/app.json",
+      "title": "An app",
+      "status": "draft"
+    },
+    {
+      "id": "changed-here",
+      "path": "pages/changed-here.json",
+      "title": "You changed this one",
+      "status": "draft"
+    },
+    {
+      "id": "updates",
+      "path": "pages/updates.json",
+      "title": "Updates",
       "status": "active"
     },
     {
-      "id": "setup-operating-mode",
-      "path": "pages/setup-operating-mode.json",
-      "title": "Operating mode",
+      "id": "plan",
+      "path": "pages/plan.json",
+      "title": "Is this right?",
       "status": "active"
     },
     {
-      "id": "setup-apply",
-      "path": "pages/setup-apply.json",
-      "title": "Apply",
+      "id": "change",
+      "path": "pages/change.json",
+      "title": "A change at work",
+      "status": "draft"
+    },
+    {
+      "id": "world",
+      "path": "pages/world.json",
+      "title": "Your world",
       "status": "active"
     },
     {
-      "id": "setup-validation",
-      "path": "pages/setup-validation.json",
-      "title": "Validation",
+      "id": "support",
+      "path": "pages/support.json",
+      "title": "Support Vrooli",
       "status": "active"
     },
     {
-      "id": "health-dashboard",
-      "path": "pages/health-dashboard.json",
-      "title": "Health",
+      "id": "thanks",
+      "path": "pages/thanks.json",
+      "title": "Thank you",
       "status": "active"
     },
     {
-      "id": "glossary",
-      "path": "pages/glossary.json",
-      "title": "Glossary",
+      "id": "account",
+      "path": "pages/account.json",
+      "title": "Your account",
       "status": "active"
+    },
+    {
+      "id": "keys",
+      "path": "pages/keys.json",
+      "title": "Keys",
+      "status": "active"
+    },
+    {
+      "id": "paste-a-key",
+      "path": "pages/paste-a-key.json",
+      "title": "Paste a key",
+      "status": "active"
+    },
+    {
+      "id": "key",
+      "path": "pages/key.json",
+      "title": "One key",
+      "status": "draft"
+    },
+    {
+      "id": "key-store",
+      "path": "pages/key-store.json",
+      "title": "Where keys are kept",
+      "status": "active"
+    },
+    {
+      "id": "who-may-use-what",
+      "path": "pages/who-may-use-what.json",
+      "title": "Who may use what",
+      "status": "active"
+    },
+    {
+      "id": "rules",
+      "path": "pages/rules.json",
+      "title": "House rules",
+      "status": "active"
+    },
+    {
+      "id": "computer-changes",
+      "path": "pages/computer-changes.json",
+      "title": "Changes to this computer",
+      "status": "active"
+    },
+    {
+      "id": "past",
+      "path": "pages/past.json",
+      "title": "What changed lately",
+      "status": "active"
+    },
+    {
+      "id": "recovery",
+      "path": "pages/recovery.json",
+      "title": "If this computer dies",
+      "status": "active"
+    },
+    {
+      "id": "recovery-sheet",
+      "path": "pages/recovery-sheet.json",
+      "title": "The recovery sheet",
+      "status": "active"
+    },
+    {
+      "id": "terminal",
+      "path": "pages/terminal.json",
+      "title": "In the terminal",
+      "status": "active"
+    },
+    {
+      "id": "copy-setup",
+      "path": "pages/copy-setup.json",
+      "title": "Copy this setup",
+      "status": "active"
+    },
+    {
+      "id": "leaving",
+      "path": "pages/leaving.json",
+      "title": "Leaving",
+      "status": "active"
+    },
+    {
+      "id": "computers",
+      "path": "pages/computers.json",
+      "title": "Computers",
+      "status": "active"
+    },
+    {
+      "id": "bring-a-house",
+      "path": "pages/bring-a-house.json",
+      "title": "Bring the old house along",
+      "status": "active"
+    },
+    {
+      "id": "add-a-computer",
+      "path": "pages/add-a-computer.json",
+      "title": "Add a computer",
+      "status": "active"
+    },
+    {
+      "id": "join-a-computer",
+      "path": "pages/join-a-computer.json",
+      "title": "Join a computer",
+      "status": "active"
+    },
+    {
+      "id": "knock",
+      "path": "pages/knock.json",
+      "title": "Somebody wants to join",
+      "status": "draft"
+    },
+    {
+      "id": "about-a-computer",
+      "path": "pages/about-a-computer.json",
+      "title": "About a computer",
+      "status": "draft"
+    },
+    {
+      "id": "given-back",
+      "path": "pages/given-back.json",
+      "title": "Given back",
+      "status": "draft"
+    },
+    {
+      "id": "move-an-app",
+      "path": "pages/move-an-app.json",
+      "title": "Move an app",
+      "status": "draft"
     }
   ],
   "journeys": [
     {
-      "id": "first-run-to-applied-install",
-      "path": "journeys/first-run-to-applied-install.json",
-      "title": "First run: empty host to applied install",
+      "id": "add-an-app",
+      "path": "journeys/add-an-app.json",
+      "title": "Add an app",
       "status": "active"
     },
     {
-      "id": "re-entry-revise-and-reapply",
-      "path": "journeys/re-entry-revise-and-reapply.json",
-      "title": "Re-entry: add a capability",
+      "id": "first-ten-minutes",
+      "path": "journeys/first-ten-minutes.json",
+      "title": "The first ten minutes",
       "status": "active"
     },
     {
-      "id": "provision-credential-on-headless-host",
-      "path": "journeys/provision-credential-on-headless-host.json",
-      "title": "Provision a credential with no desktop session",
+      "id": "change-how-an-app-runs",
+      "path": "journeys/change-how-an-app-runs.json",
+      "title": "Put an app away, and think again",
       "status": "active"
     },
     {
-      "id": "consent-to-a-host-safeguard",
-      "path": "journeys/consent-to-a-host-safeguard.json",
-      "title": "Consent to a medium-risk safeguard",
+      "id": "a-light-went-out",
+      "path": "journeys/a-light-went-out.json",
+      "title": "A light went out",
       "status": "active"
     },
     {
-      "id": "continue-with-a-degraded-install",
-      "path": "journeys/continue-with-a-degraded-install.json",
-      "title": "Finish setup with an optional gap",
+      "id": "find-one-of-many",
+      "path": "journeys/find-one-of-many.json",
+      "title": "Find one of 500",
       "status": "active"
     },
     {
-      "id": "headless-parity-with-the-ui",
-      "path": "journeys/headless-parity-with-the-ui.json",
-      "title": "Configure the same install from a terminal",
+      "id": "add-what-does-not-fit",
+      "path": "journeys/add-what-does-not-fit.json",
+      "title": "Something that is too big",
+      "status": "active"
+    },
+    {
+      "id": "look-at-another-computer",
+      "path": "journeys/look-at-another-computer.json",
+      "title": "Look at another computer",
+      "status": "active"
+    },
+    {
+      "id": "let-a-computer-in",
+      "path": "journeys/let-a-computer-in.json",
+      "title": "Let a computer in",
+      "status": "active"
+    },
+    {
+      "id": "move-an-app-over",
+      "path": "journeys/move-an-app-over.json",
+      "title": "Move an app",
+      "status": "active"
+    },
+    {
+      "id": "bring-a-key",
+      "path": "journeys/bring-a-key.json",
+      "title": "Bring a key",
+      "status": "active"
+    },
+    {
+      "id": "change-a-rule",
+      "path": "journeys/change-a-rule.json",
+      "title": "Change a house rule",
+      "status": "active"
+    },
+    {
+      "id": "take-what-is-new",
+      "path": "journeys/take-what-is-new.json",
+      "title": "Take what is new",
       "status": "active"
     }
   ]

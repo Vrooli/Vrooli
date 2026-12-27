@@ -1,0 +1,18 @@
+{
+  "schemaVersion": "agent-profile/v1",
+  "name": "First job",
+  "profileKey": "vrooli-onboarding/first-job",
+  "description": "A person's own ready-made job, on a copy of their project. Nothing is saved until the person says so. Its role is the house rule \"Who does the work\".",
+  "roleRef": "code.default",
+  "roleReason": "It finds the cause of failing tests in a project it has never seen and fixes the code.",
+  "maxTurns": 60,
+  "timeout": "3600s",
+  "skipPermissionPrompt": true,
+  "sandboxConfig": {
+    "mode": "SANDBOX_MODE_PROTECTED",
+    "manualReview": true,
+    "autoApply": false,
+    "applyOnFailure": false
+  },
+  "createdBy": "vrooli-onboarding"
+}

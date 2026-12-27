@@ -121,7 +121,8 @@ func (p *Provider) snapshot(ctx context.Context) (Snapshot, error) {
 		return Snapshot{}, connect.NewError(connect.CodeUnavailable, fmt.Errorf("read scenario catalog: %w", err))
 	}
 	for _, entry := range entries {
-		if !entry.IsDir() {
+		// A name with a dot in front is a folder that is still being made.
+		if !entry.IsDir() || strings.HasPrefix(entry.Name(), ".") {
 			continue
 		}
 		path := filepath.Join(p.root, "scenarios", entry.Name(), "cli", "manifest.json")

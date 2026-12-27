@@ -1,36 +1,36 @@
 # Troubleshooting
 
-If the UI shows no scenarios, verify repository manifests are available to the
-scenario process. If credentials are unconfigured, provision the exact declared
-logical identity through onboarding or `vrooli credentials provision` on stdin.
+## I see no apps
 
-A missing or unreadable credential never blocks a scenario from starting. The
-scenario runs and the resources that declare the credential report unhealthy
-until it is provisioned, so onboarding can be completed after the fact without
-restarting anything. Run `vrooli credentials doctor` to see whether the cause is
-an unset value, an unreachable secure store, or a host with no backend — each
-has a different fix, and the command names it. Plaintext files and Vault
-fallback reads remain unsupported on every platform.
+The files of the apps are not where Vrooli looks. Start it from its own folder, or
+set `VROOLI_ROOT` to that folder. More: [Runbook](../operations/RUNBOOK.md).
 
-Onboarding works on a host with no desktop session. Every native credential
-store — libsecret on Linux, the macOS Keychain, the Windows Credential
-Manager — needs a logged-in graphical session, so a server, a CI runner, or a
-Raspberry Pi has none of them. There, Vrooli uses an **encrypted file store**
-instead, and `doctor` reports `Backend: encrypted-file` with the key wrap
-holding it open. Create it once before provisioning anything:
+## A key is missing
+
+An app starts without its key, and says what it cannot do. So you can give the key
+later, and start nothing again.
+
+`vrooli credentials doctor` tells apart a key that nobody gave, a store that does
+not answer, and a computer without a store. Each has its own remedy, and it is
+named.
+
+## This computer has no screen
+
+The key stores of Linux, macOS and Windows need somebody who is signed in on a
+screen. A server has nobody. There Vrooli uses an encrypted file. Set it up once:
 
 ```bash
 vrooli credentials store init
-printf '%s' "$PASSPHRASE" | vrooli credentials store init
 vrooli credentials store status
 ```
 
-A host with a TPM reaches a working state after a reboot with no human action.
-A host without one needs `vrooli credentials store unlock` once per login
-session; later commands in that session do not ask again, and
-`vrooli credentials store lock` ends it immediately.
+With a TPM it opens by itself after a restart. Without one, open it once after each
+sign-in with `vrooli credentials store unlock`.
 
-Where a native store works it stays the authority and none of this applies. A
-native store that is merely unreachable never falls back to the encrypted one,
-because credentials split across two backends by session health are worse than
-the degraded state `doctor` reports.
+Vrooli never changes from one store to the other by itself. Keys in two places are
+worse than a store that says it is closed.
+
+## Settings cannot be changed on my phone
+
+Sign in first. Being in the same network is not enough:
+[who may say yes](../internal/SECURITY.md).

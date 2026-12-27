@@ -5,14 +5,16 @@ import (
 	"fmt"
 
 	"connectrpc.com/connect"
-	"github.com/vrooli/api-core/targetmodel"
 	hostv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/host"
 	hostv1connect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/host/hostv1connect"
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/host"
 	"google.golang.org/protobuf/types/known/structpb"
 )
 
-type connectHandler struct{ service host.Service }
+type connectHandler struct {
+	hostv1connect.UnimplementedHostServiceHandler
+	service host.Service
+}
 
 func NewConnectHandler(service host.Service) hostv1connect.HostServiceHandler {
 	return &connectHandler{service: service}
@@ -23,37 +25,11 @@ func (h *connectHandler) ListHostRequirements(ctx context.Context, req *connect.
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("list host requirements: %w", err))
 	}
-	return connect.NewResponse(&hostv1.ListHostRequirementsResponse{Tools: requirementsToProto(tools), Safeguards: requirementsToProto(safeguards)}), nil
-}
-
-func (h *connectHandler) GetHostFacts(ctx context.Context, req *connect.Request[hostv1.GetHostFactsRequest]) (*connect.Response[hostv1.GetHostFactsResponse], error) {
-	facts, err := h.service.Facts(ctx, req.Msg.GetTarget())
-	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("get host facts: %w", err))
+	answer := &hostv1.ListHostRequirementsResponse{Tools: requirementsToProto(tools), Safeguards: requirementsToProto(safeguards)}
+	if h.service.ThisComputer != nil {
+		answer.Computer = h.service.ThisComputer()
 	}
-	response := &hostv1.GetHostFactsResponse{Available: facts.Available, Reason: facts.Reason, Gpus: facts.GPUs, Platform: facts.Platform}
-	if facts.CPUCount != nil {
-		value := int32(*facts.CPUCount)
-		response.CpuCount = &value
-	}
-	if facts.MemoryTotalBytes != nil {
-		response.MemoryTotalBytes = facts.MemoryTotalBytes
-	}
-	if facts.MemoryAvailableBytes != nil {
-		response.MemoryAvailableBytes = facts.MemoryAvailableBytes
-	}
-	if facts.DiskFreeBytes != nil {
-		response.DiskFreeBytes = facts.DiskFreeBytes
-	}
-	return connect.NewResponse(response), nil
-}
-
-func (h *connectHandler) ListTargets(ctx context.Context, _ *connect.Request[hostv1.ListTargetsRequest]) (*connect.Response[hostv1.ListTargetsResponse], error) {
-	targets, discoveryError, err := h.service.Targets(ctx)
-	if err != nil {
-		return nil, connect.NewError(connect.CodeUnavailable, fmt.Errorf("list targets: %w", err))
-	}
-	return connect.NewResponse(&hostv1.ListTargetsResponse{Targets: targetsToProto(targets), Error: discoveryError}), nil
+	return connect.NewResponse(answer), nil
 }
 
 func (h *connectHandler) PatchHostSafeguardConfig(ctx context.Context, req *connect.Request[hostv1.PatchHostSafeguardConfigRequest]) (*connect.Response[hostv1.PatchHostSafeguardConfigResponse], error) {
@@ -77,7 +53,7 @@ func (h *connectHandler) SetNotificationRecipient(ctx context.Context, req *conn
 func requirementsToProto(items []host.Requirement) []*hostv1.HostRequirement {
 	result := make([]*hostv1.HostRequirement, 0, len(items))
 	for _, item := range items {
-		result = append(result, &hostv1.HostRequirement{Name: item.Name, Required: item.Required, Reason: item.Reason, Notes: item.Notes, Description: item.Description, Risk: item.Risk, Privilege: item.Privilege, Bundling: item.Bundling, Platforms: item.Platforms, Commands: item.Commands, ConfigSchema: structValue(item.ConfigSchema), Config: structValue(item.Config), Status: item.Status, Disposition: disposition(item.Disposition), Detail: item.Detail, Remediation: item.Remediation})
+		result = append(result, &hostv1.HostRequirement{Name: item.Name, Required: item.Required, Reason: item.Reason, Notes: item.Notes, Description: item.Description, PlainName: item.PlainName, PlainLine: item.PlainLine, Risk: item.Risk, Privilege: item.Privilege, Bundling: item.Bundling, Platforms: item.Platforms, Commands: item.Commands, ConfigSchema: structValue(item.ConfigSchema), Config: structValue(item.Config), Status: item.Status, Disposition: disposition(item.Disposition), Detail: item.Detail, Remediation: item.Remediation})
 	}
 	return result
 }
@@ -112,16 +88,4 @@ func disposition(value string) hostv1.SafeguardDisposition {
 	default:
 		return hostv1.SafeguardDisposition_SAFEGUARD_DISPOSITION_UNSPECIFIED
 	}
-}
-
-func targetsToProto(items []targetmodel.Target) []*hostv1.Target {
-	result := make([]*hostv1.Target, 0, len(items))
-	for _, item := range items {
-		checks := make([]*hostv1.ReadinessCheck, 0, len(item.Readiness))
-		for _, check := range item.Readiness {
-			checks = append(checks, &hostv1.ReadinessCheck{Identity: check.Identity, Label: check.Label, Passed: check.Passed, State: string(check.State), Version: check.Version, Detail: check.Detail, RecoveryAction: check.RecoveryAction})
-		}
-		result = append(result, &hostv1.Target{Id: item.ID, Name: item.Label, Status: item.Health.Status, Os: item.OS, Architecture: item.Architecture, Kind: item.DeviceKind, Online: item.Transport.Available, Available: item.Available, Reason: item.Reason, NextAction: item.NextAction, Capabilities: item.Capabilities, Scopes: item.Scopes, Readiness: checks})
-	}
-	return result
 }

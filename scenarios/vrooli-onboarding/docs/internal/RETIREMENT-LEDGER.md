@@ -1,35 +1,49 @@
-# Configuration authority retirement ledger
+# What is kept where, and what was replaced
 
-This ledger records the phase 19 ownership audit. It distinguishes durable
-configuration from derived observations and from bootstrap markers so a future
-cleanup does not merge unrelated state into a new parallel authority.
+One place for each fact, so that a later change does not make a second one.
 
-| Concern | Current authority | Current readers/consumers | Retired or rejected path | Evidence |
-|---|---|---|---|---|
-| Operator choices and forward-compatible fields | `internal/operatorstate` writing `~/.vrooli/state/vrooli/vrooli-onboarding/operator-state.json` | onboarding API/UI/CLI, resource catalog, host requirements, capacity, trust posture, lifecycle readers | Direct file writes outside `internal/operatorstate` | `internal/operatorstate/operatorstate_test.go:TestOnlyOperatorStatePackageWrites` |
-| Scenario/resource enablement | `operator-state.resources.*` and `operator-state.scenarios.*` | `internal/resources/catalog`, lifecycle dependency resolution, autoheal supervision projection | Mutable `.vrooli/service.json` values after one-time adoption | `internal/resources/resources.go`, catalog tests |
-| Core supervision membership | `vrooli supervision-set` projection from `operator-state.core` | autoheal bootstrap/reconcile, CLI consumers | Autoheal-owned membership lists or duplicated scenario-specific sets | `internal/app/supervision`, `scenarios/vrooli-autoheal/api/internal/bootstrap/supervision.go` |
-| Apply operation and completion digest | onboarding apply service plus `operator-state.completion` | onboarding readiness/session, CLI/API/UI peers | Client-local completion flags or a second apply authority | onboarding completion and apply-plan tests |
-| Bootstrap completion | `internal/projectstate` `.bootstrap-complete` marker | setup status and setup readiness | Treating bootstrap completion as configuration completion | `internal/projectstate/setup_markers.go` |
-| Configuration completion handoff | `internal/projectstate` `.configuration-complete` marker, written only after onboarding’s verified apply | setup status/result and deployment handoff consumers | A bootstrap phase claiming configuration completion before readiness | `internal/setup/readiness_test.go`, `scenarios/vrooli-onboarding/api/apply.go` |
-| Remote handoff | typed `setup/v1.Selection` and Bridge target-aware onboarding procedure | vrooli-bridge and onboarding target proxy | Bridge-owned shadow operator state or onboarding-owned transport/session state | Bridge onboarding client/handler tests |
-| Draft/session pointer | operator-state service `drafts` and `session` fields | onboarding session API and UI/CLI re-entry | Browser-only progress or an independent CLI progress database | `internal/operatorstate/operatorstate_test.go` draft tests |
+| Fact | Kept by | Never again |
+|---|---|---|
+| How an app runs | `internal/operatorstate`: `apps.<name>.mode` | `enabled`, `auto_restart`, a stored core set, a value in the app's own file |
+| Which shared parts are on | `internal/operatorstate`: `resources` | a setting in the project's file |
+| What is kept on | worked out from the modes, every time | a stored list |
+| Whether a computer is set up | `internal/projectstate`: the mark of configuration | an answer kept by a screen, or by the bootstrap mark |
+| A change and how it went | the journal of the engine, one file per change | progress kept in a browser |
+| A plan | nowhere: its id carries the wishes, its digest says what was read | a stored plan |
+| Where a person is in setup | the first thing that is not there yet | a saved step |
+| What another computer should have | the handoff, until that computer took it | a copy of its settings here |
+| A key | the key store of the computer | any file, log or answer of this app |
 
-## Migration and recovery rules
+The bootstrap mark and the mark of configuration stay two facts: Vrooli can be
+installed without anybody having chosen anything.
 
-- Unknown operator-state fields are retained by `RawFields`; an older binary
-  cannot silently erase fields owned by a newer binary.
-- A stale revision fails with `ErrRevisionConflict`; the caller reloads the
-  authoritative document and retries a field-scoped patch.
-- Drafts are target- and actor-scoped, reject secret-like keys, and remain
-  inspectable after an interrupted save.
-- Bootstrap and configuration markers are intentionally separate. A missing,
-  malformed, or unreadable marker is reported as pending or degraded; it is not
-  inferred from a process exit or a partial apply.
-- A failed or interrupted migration remains retryable through the projectstate
-  migration ledger. No migration-only reader is retained as an undocumented
-  runtime fallback.
+## Gone on 25 December 2026
 
-No deletion is pending from this audit. The legacy paths above are either
-retired by the current typed readers or are explicitly retained as distinct
-bootstrap/configuration marker contracts with separate owners.
+| Was | Is now |
+|---|---|
+| wizard, session, drafts, step model | `setup start`, `SetupService` |
+| purposes and profiles | what a person wants, `setup wants` |
+| core set, union, recommendation, optional apps that came along | `library list`, `library plan` |
+| capabilities | `operator inputs`, for what an engine asks a person |
+| acknowledged gaps | something optional is told, and stops nothing |
+| the search in source code for who uses a key | a required key that is missing stops setup by itself |
+
+## Still here, and until when
+
+`ApplyService` and `OperatorInputsService` are a thin face on the one engine: they
+plan and apply what is already chosen, with the same journal and the same runner.
+Only the machines page of Web Console uses them, and its own contract carries their
+messages.
+
+**Gone when** that page works with these instead. Then both services, their
+handlers, `internal/engine/plan.go` and `readiness` for other apps' screens can go.
+
+| It calls | It will call |
+|---|---|
+| `GetApplyPlan`, `ReviewApply`, `StartApply` | `LibraryService.PlanChange`, `ApplyChange` |
+| `GetApplyRun` | `LibraryService.GetChange` |
+| `ListOperatorInputs` | `KeysService.ListKeys`, and what a plan says is in the way |
+| `ResolveOperatorInputs` | `CredentialsService` |
+
+When you replace something, delete the old way with its tests and docs, and add a
+row only when somebody could build it again by mistake.

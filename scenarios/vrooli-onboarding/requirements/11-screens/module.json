@@ -1,0 +1,99 @@
+{
+  "_metadata": {
+    "description": "What a person sees and can do, on a phone and on a computer.",
+    "module": "onboarding.screens",
+    "schema_version": "1.0.0"
+  },
+  "requirements": [
+    {
+      "id": "ONB-UX-WITHOUT-PICTURE",
+      "title": "Every action of the house shall also work without the picture, in the list and by keyboard.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-007",
+      "description": "",
+      "depends_on": [],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "ui/src/flows/library.test.tsx",
+          "phase": "unit",
+          "status": "planned",
+          "notes": "The test exists. Its result is not recorded yet."
+        }
+      ],
+      "category": "screens"
+    },
+    {
+      "id": "ONB-UX-ANY-SIZE",
+      "title": "The screens shall find one app of five hundred and never draw them all.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-008",
+      "description": "",
+      "depends_on": [],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "ui/src/flows/library.test.tsx",
+          "phase": "unit",
+          "status": "planned",
+          "notes": "The test exists. Its result is not recorded yet."
+        }
+      ],
+      "category": "screens"
+    },
+    {
+      "id": "ONB-UX-KEY-COVERED",
+      "title": "A pasted key shall be sent nowhere before the yes, and shall be forgotten after it.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-013",
+      "description": "",
+      "depends_on": [],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "ui/src/flows/keys.test.tsx",
+          "phase": "unit",
+          "status": "planned",
+          "notes": "The test exists. Its result is not recorded yet."
+        }
+      ],
+      "category": "screens"
+    },
+    {
+      "id": "ONB-UX-RIGHT-COMPUTER",
+      "title": "The screens shall refuse an answer that comes from another computer.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-014",
+      "description": "",
+      "depends_on": [],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "ui/src/flows/library.test.tsx",
+          "phase": "unit",
+          "status": "planned",
+          "notes": "The test exists. Its result is not recorded yet."
+        }
+      ],
+      "category": "screens"
+    },
+    {
+      "id": "ONB-UX-WCAG-AA",
+      "title": "Every screen shall pass an automated accessibility check.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-007",
+      "description": "",
+      "depends_on": [],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "bas/cases/accessibility/all-screens.json",
+          "phase": "unit",
+          "status": "planned",
+          "notes": "The test exists. Its result is not recorded yet."
+        }
+      ],
+      "category": "screens"
+    }
+  ]
+}

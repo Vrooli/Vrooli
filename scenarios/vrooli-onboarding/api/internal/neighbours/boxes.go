@@ -1,0 +1,192 @@
+package neighbours
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/url"
+	"time"
+
+	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/firstjob"
+)
+
+// Boxes keeps copies of folders to work on, in the app made for that.
+type Boxes struct{ App }
+
+// testTime is how long a person's own tests may take.
+const testTime = 20 * time.Minute
+
+type refusal struct {
+	Error   string `json:"error"`
+	Details struct {
+		ChangedFiles []string `json:"changedFiles"`
+	} `json:"details"`
+}
+
+func (b Boxes) call(ctx context.Context, method, path string, body, answer any) error {
+	base, err := b.base(ctx)
+	if err != nil {
+		return err
+	}
+	var content io.Reader
+	if body != nil {
+		data, err := json.Marshal(body)
+		if err != nil {
+			return err
+		}
+		content = bytes.NewReader(data)
+	}
+	request, err := http.NewRequestWithContext(ctx, method, base+"/api/v1"+path, content)
+	if err != nil {
+		return err
+	}
+	request.Header.Set("Content-Type", "application/json")
+	response, err := noLimit(b.client()).Do(request)
+	if err != nil {
+		return errors.Join(ErrSilent, err)
+	}
+	defer response.Body.Close()
+	data, err := io.ReadAll(io.LimitReader(response.Body, 64<<20))
+	if err != nil {
+		return err
+	}
+	if response.StatusCode >= 300 {
+		var said refusal
+		_ = json.Unmarshal(data, &said)
+		if len(said.Details.ChangedFiles) > 0 {
+			return &firstjob.ChangedSince{Files: said.Details.ChangedFiles}
+		}
+		return fmt.Errorf("%s %s: %s: %s", method, path, response.Status, said.Error)
+	}
+	if answer == nil || len(data) == 0 {
+		return nil
+	}
+	return json.Unmarshal(data, answer)
+}
+
+func box(id, more string) string { return "/sandboxes/" + url.PathEscape(id) + more }
+
+// Ready says whether a copy can be made. It wakes nothing.
+func (b Boxes) Ready(ctx context.Context) error {
+	if b.resting(ctx) {
+		return nil
+	}
+	b.Wake = nil
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	return b.call(ctx, http.MethodGet, "/driver/info", nil, nil)
+}
+
+func (b Boxes) Try(ctx context.Context, folder string, command []string, env map[string]string) (firstjob.Said, error) {
+	var made struct {
+		ID string `json:"id"`
+	}
+	// It only reads what is there, so it does not stand in anybody's way.
+	err := b.call(ctx, http.MethodPost, "/sandboxes", map[string]any{
+		"scopePath": folder, "projectRoot": folder, "noLock": true, "owner": actor, "tags": []string{"first-job-check"},
+	}, &made)
+	if err != nil {
+		return firstjob.Said{}, err
+	}
+	defer func() {
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
+		defer cancel()
+		if err := b.call(ctx, http.MethodDelete, box(made.ID, ""), nil, nil); err != nil {
+			slog.Default().Warn("a copy for a check was not thrown away", "copy", made.ID, "error", err)
+		}
+	}()
+	return b.exec(ctx, made.ID, command, env)
+}
+
+func (b Boxes) exec(ctx context.Context, id string, command []string, env map[string]string) (firstjob.Said, error) {
+	var ran struct {
+		ExitCode int    `json:"exitCode"`
+		Stdout   string `json:"stdout"`
+		Stderr   string `json:"stderr"`
+		TimedOut bool   `json:"timedOut"`
+	}
+	err := b.call(ctx, http.MethodPost, box(id, "/exec"), map[string]any{
+		"command": command[0], "args": command[1:], "env": env, "isolationLevel": "vrooli-aware", "timeoutSec": int(testTime.Seconds()),
+	}, &ran)
+	if err != nil {
+		return firstjob.Said{}, err
+	}
+	// The shell's own word for a program that is not there.
+	if ran.ExitCode == 127 {
+		return firstjob.Said{}, fmt.Errorf("%s is not on this computer: %s", command[0], ran.Stderr)
+	}
+	return firstjob.Said{ExitCode: ran.ExitCode, Output: ran.Stdout + "\n" + ran.Stderr, TimedOut: ran.TimedOut}, nil
+}
+
+type changedFiles map[string]string
+
+func (b Boxes) changed(ctx context.Context, id string) (changedFiles, error) {
+	var diff struct {
+		Files []struct {
+			FilePath   string `json:"filePath"`
+			ChangeType string `json:"changeType"`
+		} `json:"files"`
+	}
+	if err := b.call(ctx, http.MethodGet, box(id, "/diff"), nil, &diff); err != nil {
+		return nil, err
+	}
+	files := changedFiles{}
+	for _, file := range diff.Files {
+		files[file.FilePath] = file.ChangeType
+	}
+	return files, nil
+}
+
+// Again runs the command where the agent worked. What the tests themselves leave
+// behind is removed, so it does not end up among the person's files.
+func (b Boxes) Again(ctx context.Context, id, _ string, command []string, env map[string]string) (firstjob.Said, error) {
+	before, err := b.changed(ctx, id)
+	if err != nil {
+		return firstjob.Said{}, err
+	}
+	// The copy may rest since the agent ended. Waking one that is awake is fine.
+	if err := b.call(ctx, http.MethodPost, box(id, "/start"), nil, nil); err != nil {
+		slog.Default().Info("a copy was not started again", "copy", id, "error", err)
+	}
+	said, err := b.exec(ctx, id, command, env)
+	if err != nil {
+		return said, err
+	}
+	after, err := b.changed(ctx, id)
+	if err != nil {
+		return said, err
+	}
+	for path, kind := range after {
+		if before[path] != "" {
+			continue
+		}
+		if kind != "added" {
+			return said, fmt.Errorf("the tests themselves changed %s", path)
+		}
+		if err := b.call(ctx, http.MethodDelete, box(id, "/files/content?path=")+url.QueryEscape(path), nil, nil); err != nil {
+			return said, err
+		}
+	}
+	return said, nil
+}
+
+func (b Boxes) CanUndo(ctx context.Context, id string) (bool, error) {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	var state struct {
+		CanUndo bool `json:"canUndo"`
+	}
+	err := b.call(ctx, http.MethodGet, box(id, "/undo"), nil, &state)
+	return state.CanUndo, err
+}
+
+func (b Boxes) Undo(ctx context.Context, id string) error {
+	return b.call(ctx, http.MethodPost, box(id, "/undo"), map[string]string{"actor": actor}, nil)
+}
+
+var _ firstjob.Copies = Boxes{}

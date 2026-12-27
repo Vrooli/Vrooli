@@ -4,10 +4,14 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/module"
+	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/modules"
 )
+
+var manifest = filepath.Join("..", "..", "..", "cli", "manifest.json")
 
 func TestValidateTransportRejectsUnregisteredREST(t *testing.T) {
 	if err := validateTransport([]module.EndpointDescriptor{{ID: "bad", Path: "/api/v1/bad"}}); err == nil {
@@ -21,71 +25,50 @@ func TestGenerateCheckRequiresAllModuleMetadata(t *testing.T) {
 	if err := os.WriteFile(path, []byte(`{"endpoints":[]}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := generate(path, true); err == nil {
+	if err := generate(path, manifest, true); err == nil {
 		t.Fatal("expected missing module endpoint metadata to fail")
 	}
 }
 
-func TestMergeEndpointsReplacesOwnedRouteAndPreservesOtherCatalogRows(t *testing.T) {
-	current := []json.RawMessage{
-		json.RawMessage(`{"id":"legacy-health","path":"/health","method":"GET","summary":"old"}`),
-		json.RawMessage(`{"id":"custom","path":"/api/v1/custom","method":"GET","summary":"keep"}`),
+func TestGenerateWritesExactlyWhatIsServed(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "endpoints.json")
+	if err := os.WriteFile(path, []byte(`{"service":"demo","cli_commands":[{"name":"gone"}],"endpoints":[{"id":"gone","path":"/api/v1/gone","method":"GET"}]}`), 0o600); err != nil {
+		t.Fatal(err)
 	}
-
-	merged, err := mergeEndpoints(current, []module.EndpointDescriptor{{
-		ID: "health", Path: "/health", Method: "GET", Summary: "canonical",
-	}})
+	if err := generate(path, manifest, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := generate(path, manifest, true); err != nil {
+		t.Fatalf("a fresh catalog is stale: %v", err)
+	}
+	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(merged) != 2 {
-		t.Fatalf("merged endpoint count = %d, want 2", len(merged))
-	}
-	var first, second map[string]any
-	if err := json.Unmarshal(merged[0], &first); err != nil {
+	var written catalog
+	if err := json.Unmarshal(data, &written); err != nil {
 		t.Fatal(err)
 	}
-	if err := json.Unmarshal(merged[1], &second); err != nil {
-		t.Fatal(err)
+	if written.Service != "demo" {
+		t.Errorf("the rest of the catalog changed: %s", data[:200])
 	}
-	if first["summary"] != "canonical" || first["path"] != "/health" {
-		t.Fatalf("replacement row = %#v", first)
+	if at := slices.IndexFunc(written.CLICommands, func(command cliCommand) bool { return command.Name == "library list" }); at < 0 || written.CLICommands[at].EndpointID == "" {
+		t.Errorf("commands = %+v", written.CLICommands)
 	}
-	if second["id"] != "custom" || second["summary"] != "keep" {
-		t.Fatalf("unrelated row changed: %#v", second)
+	if slices.ContainsFunc(written.CLICommands, func(command cliCommand) bool { return command.Name == "gone" }) {
+		t.Error("a command that is not in the manifest is still listed")
+	}
+	if want := modules.AllEndpoints(); len(written.Endpoints) != len(want) || written.Endpoints[0].ID != want[0].ID {
+		t.Errorf("catalog has %d rows, the modules serve %d", len(written.Endpoints), len(want))
 	}
 }
 
-func TestMergeEndpointsRetiresOnlyMigratedOwnerLegacyPaths(t *testing.T) {
-	current := []json.RawMessage{
-		json.RawMessage(`{"id":"legacy-credentials","path":"/api/v2/credentials/list","method":"GET"}`),
-		json.RawMessage(`{"id":"legacy-apply","path":"/api/v2/apply/start","method":"POST"}`),
-		json.RawMessage(`{"id":"credential-policy","path":"/api/v2/credential-policy","method":"GET"}`),
-	}
-
-	merged, err := mergeEndpoints(current, []module.EndpointDescriptor{{
-		ID: "credentials_new", Path: "/vrooli.example.Credentials/List", Method: "POST",
-	}})
-	if err != nil {
+func TestACommandWithoutAnEndpointIsRefused(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "manifest.json")
+	if err := os.WriteFile(path, []byte(`{"groups":[{"name":"old","commands":[{"name":"run","binding":{"service":"GoneService","method":"Run"}}]}]}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	paths := make([]string, 0, len(merged))
-	for _, raw := range merged {
-		var endpoint struct {
-			Path string `json:"path"`
-		}
-		if err := json.Unmarshal(raw, &endpoint); err != nil {
-			t.Fatal(err)
-		}
-		paths = append(paths, endpoint.Path)
-	}
-	want := []string{"/api/v2/credential-policy", "/vrooli.example.Credentials/List"}
-	if len(paths) != len(want) {
-		t.Fatalf("merged paths = %v, want %v", paths, want)
-	}
-	for index := range want {
-		if paths[index] != want[index] {
-			t.Fatalf("merged paths = %v, want %v", paths, want)
-		}
+	if _, err := commandsFor(path, modules.AllEndpoints()); err == nil {
+		t.Error("a command calls something that nobody serves")
 	}
 }

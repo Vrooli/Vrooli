@@ -1,0 +1,302 @@
+{
+  "_metadata": {
+    "description": "The one list of every app and engine, and how each app runs.",
+    "module": "onboarding.library",
+    "schema_version": "1.0.0"
+  },
+  "requirements": [
+    {
+      "id": "ONB-LIB-ONE-LIST",
+      "title": "The library shall answer with every app from this computer and from the site as one list, joined by id, and each app shall stand on exactly one shelf.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-002",
+      "category": "library",
+      "description": "Follows the merge table in the design. An app of the same id from another publisher is named and left alone.",
+      "depends_on": [],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/library/library_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Every row of the merge table, helpers, locked apps, and both publishers named."
+        }
+      ]
+    },
+    {
+      "id": "ONB-LIB-SOURCES-FAIL-ALONE",
+      "title": "If one source of the library cannot be read, then the library shall still answer with the others and say what is missing.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-002",
+      "category": "library",
+      "description": "A damaged file costs one row. Without the site the list says how old the offers are.",
+      "depends_on": [],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/library/library_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "A damaged app file, a kept list that cannot be read, and memory that was not measured."
+        }
+      ]
+    },
+    {
+      "id": "ONB-LIB-FAST",
+      "title": "The library shall answer for 500 apps within one second.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-008",
+      "category": "library",
+      "description": "One shared look; files are parsed again only when they changed.",
+      "depends_on": [],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/library/library_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "500 made-up apps in a temporary root."
+        }
+      ]
+    },
+    {
+      "id": "ONB-LIB-MEASURED",
+      "title": "The library shall show measured memory, and nothing where nothing was measured.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-002",
+      "category": "library",
+      "description": "What a file asks for is shown only as a limit.",
+      "depends_on": [],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/library/library_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Process groups are counted for their owner; test copies are not."
+        }
+      ]
+    },
+    {
+      "id": "ONB-LIB-ONE-CAUSE",
+      "title": "When one cause stops several apps, the library shall give one message that names the cause and the apps.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-002",
+      "category": "library",
+      "description": "The first suggestion of each message is a wish that can be planned.",
+      "depends_on": [],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/library/library_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "An engine with 28 users, and an app that waits for one of them."
+        }
+      ]
+    },
+    {
+      "id": "ONB-LIB-QUESTIONS",
+      "title": "While a question of the set-up is open, Home shall say so once for each computer and lead to the page where it is answered.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-002",
+      "category": "library",
+      "description": "For this computer and for joined ones that may be changed from here. A declined question is not open.",
+      "depends_on": [],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/library/questions_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "This computer and a joined one, and a list that cannot be read."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/computers/questions_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Who is asked, and a computer that is silent for a moment."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/server/questions_test.go",
+          "phase": "integration",
+          "status": "implemented",
+          "notes": "Open, declined and answered, with the real list."
+        }
+      ]
+    },
+    {
+      "id": "ONB-LIB-LOCKED",
+      "title": "While Vrooli cannot run without an app, the library shall refuse to stop, put away or remove it, and say why.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-003",
+      "category": "library",
+      "description": "Locked is data in the app's own file.",
+      "depends_on": [],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/library/plan_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Put away, sleep and remove are refused."
+        }
+      ]
+    },
+    {
+      "id": "ONB-LIB-FRESH",
+      "title": "While a screen shows the library, it shall hear of a change without asking for the whole list, also on another computer.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-014",
+      "category": "library",
+      "description": "AwaitChange is an ordinary call of at most 25 seconds. Every answer names its computer.",
+      "depends_on": [],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/handlers/library/library_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "A change on another computer is heard through the relay."
+        }
+      ]
+    },
+    {
+      "id": "ONB-LIB-TERMINAL",
+      "title": "The terminal shall offer the same list, plans and yes as the screens, with typed JSON.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-005",
+      "category": "library",
+      "description": "A blocked plan and a failed step end with their own exit code.",
+      "depends_on": [],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "cli/domains/library/register_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Every wish can be typed, and what is typed says the same again."
+        }
+      ]
+    },
+    {
+      "id": "ONB-CORE-SUPERVISION-AUTHORITY",
+      "title": "The system shall work out what is kept on from how each scenario runs, and shall store no second list.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-003",
+      "category": "library",
+      "description": "Kept on are the locked scenarios, those whose mode is always_on, and everything those need. A seed in the question previews another answer and changes nothing. A locked scenario cannot be given another mode.",
+      "depends_on": [
+        "ONB-STATE-SCHEMA-VALIDATED"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/engine/plan_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "What is kept on follows the modes, a preview stores nothing, and a locked scenario stays as it is."
+        }
+      ]
+    },
+    {
+      "id": "ONB-SELECT-CLOSURE",
+      "title": "The system shall set up what the chosen apps cannot work without, and nothing else.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-002",
+      "category": "library",
+      "description": "What an app can do without is told, and a person adds it by its name. The needs of such a thing are not needed either.",
+      "depends_on": [],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/installation/closure_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Optional apps and their needs stay out, apps that need each other are set up, and a missing one is named."
+        }
+      ]
+    },
+    {
+      "id": "ONB-HANDOFF-DIGEST",
+      "title": "The digest of a handoff shall cover everything that is shipped, also what the chosen apps can do without.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-002",
+      "category": "library",
+      "description": "scenario-to-cloud ships that graph, and Vrooli Bridge refuses a shipment with another digest.",
+      "depends_on": [],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/handoff/shipping_digest_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "What changes the digest and what does not."
+        }
+      ]
+    },
+    {
+      "id": "ONB-LIB-REMEMBERED",
+      "title": "When another computer does not answer, the library shall show what it last said, with the time, and shall offer no change there.",
+      "status": "in_progress",
+      "prd_ref": "OT-P1-001",
+      "description": "Kept for each computer in one small file. Only a verified person sees it.",
+      "depends_on": [],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/handlers/library/library_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "A computer that answered once and then stopped."
+        }
+      ],
+      "category": "library"
+    },
+    {
+      "id": "ONB-LIB-WAKES",
+      "title": "When a person opens an app that sleeps, the library shall wake it and answer with its address on the device that asks, or with the reason it cannot.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-006",
+      "description": "The control plane wakes. How long that takes is measured there, and evidence/sleep-wake of the build holds the numbers.",
+      "depends_on": [],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/library/library_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "The address, or the reason."
+        },
+        {
+          "type": "test",
+          "ref": "api/handlers/library/address_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "An address that works on a phone, on this computer, and for an app on another one."
+        }
+      ],
+      "category": "library"
+    },
+    {
+      "id": "ONB-LIB-SITE",
+      "title": "The library shall join the list of the site with this computer by app id, shall work without internet, and shall ask the site when somebody looks.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-009",
+      "description": "The signature of the list and of each package is checked by the control plane, internal/appinstall.",
+      "depends_on": [],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/library/library_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Every row of the merge table, no site, and a list that was refused."
+        }
+      ],
+      "category": "library"
+    }
+  ]
+}

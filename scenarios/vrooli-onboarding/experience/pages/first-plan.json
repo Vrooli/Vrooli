@@ -1,0 +1,84 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "first-plan",
+    "title": "What moves in",
+    "routes": [
+      "/welcome/plan"
+    ],
+    "purpose": "The whole setup as one paragraph and one yes.",
+    "prd_refs": [
+      "OT-P0-011",
+      "OT-P0-005"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "Any marked part can be changed where it stands."
+    },
+    {
+      "statement": "Nothing happens before the yes."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "description": "Nothing was picked, and the way to the wishes.",
+      "setup": {
+        "route": "/welcome/plan"
+      }
+    },
+    {
+      "id": "ready",
+      "description": "The paragraph, what is downloaded, one yes."
+    },
+    {
+      "id": "blocked",
+      "description": "What is in the way, and the yes is off."
+    },
+    {
+      "id": "loading",
+      "description": "The answer is on its way. The title says what is being fetched."
+    },
+    {
+      "id": "request-error",
+      "description": "The computer did not answer. The reason is said, with one button to ask again."
+    }
+  ],
+  "elements": [
+    {
+      "id": "title",
+      "role": "heading",
+      "description": "The one sentence that says where you are or what is going on."
+    }
+  ],
+  "claims": [
+    {
+      "id": "says-where-you-are",
+      "type": "element-present",
+      "statement": "One title says in a whole sentence or a name what this screen is about.",
+      "tier": "machine",
+      "elements": [
+        "title"
+      ],
+      "states": [
+        "default"
+      ]
+    },
+    {
+      "id": "one-plan",
+      "type": "custom",
+      "statement": "The yes is good for the plan that is shown, with the rules that were changed.",
+      "tier": "manual"
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "title": {
+        "selector": "main h1"
+      }
+    }
+  }
+}

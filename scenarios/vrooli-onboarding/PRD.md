@@ -1,68 +1,65 @@
 # Product Requirements Document (PRD)
 
+People see this product as **Cepheus**. Its id stays `vrooli-onboarding`.
+
 ## 🎯 Overview
-- **Purpose**: Vrooli Onboarding is the permanent operator surface for helping a person configure a safe, understandable Vrooli installation for a purpose. It turns reviewed purpose profiles or complete manual choices into one explained capability selection, commits operator decisions through a single typed authority, applies them through owning control-plane operations, and reports honest readiness and recovery standing on a workstation, desktop bundle, or remote VPS.
-- **Primary users/verticals**: First-run operators installing Vrooli; returning operators changing a running install; agents and remote coordinators (vrooli-bridge, scenario-to-cloud) configuring a host they cannot see.
-- **Deployment surfaces**: Web UI, interactive CLI, non-interactive CLI, REST API, bundled desktop app.
-- **Value promise**: An operator reaches a configured, applied, verifiably ready install in under ten minutes on any deployment tier, and never has to hand-edit a JSON file to do it.
+- **Purpose**: One download puts Vrooli on any computer, gets a first result, and then looks after the apps there.
+- **Primary users/verticals**: Someone who has never seen Vrooli; the same person every day after; agents, Portal and other scenarios that need the list of apps or want to change it.
+- **Deployment surfaces**: Web UI, desktop app, terminal, API. All of them use the same list and the same plans.
+- **Value promise**: From download to a first finished job in ten minutes, without a terminal, and never a question whose answer Vrooli could have found itself.
+- **The number to watch**: Minutes from download to the first finished job, and the share of people who get there, on each kind of computer.
 
 ## 🎯 Operational Targets
 
 ### 🔴 P0 – Must ship for viability
-- [ ] OT-P0-001 | Scenario-first capability selection | When an operator selects a scenario, the wizard shall resolve its transitive scenario and resource dependencies from manifests and shall show the resulting stack before the operator continues.
-- [ ] OT-P0-002 | Non-destructive operator-state writes | When a surface commits a choice, the system shall merge only the changed fields into operator state and shall preserve every field it does not own.
-- [ ] OT-P0-003 | Single operator-state write authority | The system shall expose one typed operator-state service, and every writer shall write operator state only through it.
-- [ ] OT-P0-004 | Manifest-driven operator surface | The wizard shall render every operator-controllable choice from manifest declarations and shall hold no hard-coded inventory of scenarios, resources, categories, tools, safeguards, or safeguard config fields.
-- [ ] OT-P0-005 | Deployment-tier parity | While the wizard runs from a desktop bundle, every step shall resolve its data from the bundled catalog and no step shall return an error.
-- [ ] OT-P0-006 | Apply and completion | When the operator confirms setup, the system shall install opted-in host tools, apply opted-in safeguards, enable selected resources, start selected scenarios, report a per-item result, and record a durable completion marker.
-- [ ] OT-P0-007 | Credential provisioning without disclosure | If a credential value is submitted, then the system shall relay it to the credential authority and shall not write it to operator state, logs, URLs, browser storage, or any response body.
-- [ ] OT-P0-008 | Surface parity across UI, CLI, and API | The wizard shall be completable through the UI, an interactive CLI, and a non-interactive CLI or API call, and the three shall produce identical operator state for identical choices.
-- [ ] OT-P0-009 | Declared supervision authority | The wizard shall show the current `core.seed`, prevent removal of `core.trusted_base`, preview the computed supervision closure before confirmation, and commit membership only through the typed operator-state authority. Scenario `auto_restart` choices shall remain lifecycle recommendations and shall not alter supervision membership.
-- [ ] OT-P0-010 | Actionable readiness report | The readiness report shall probe declared credentials, host tools, host safeguards, and resource reachability, and shall name a remediation for every item that is not ready.
-- [ ] OT-P0-011 | Re-enterable setup | When an operator re-opens the wizard on a configured install, it shall load committed state, resume at the first unsatisfied step, and allow revision of any decision that is not deferred.
-- [ ] OT-P0-012 | Remote and headless onboarding | The non-interactive surface shall let vrooli-bridge and scenario-to-cloud configure a remote host or VPS with no hand-edited file.
-- [ ] OT-P0-013 | Accessible, themed operator experience | The wizard shall meet WCAG 2.1 AA, shall be operable by keyboard alone, and shall render correctly in light and dark themes.
-- [x] OT-P0-014 | Configuration discovery | The wizard shall publish its configuration surface to search-hub so an operator may find a setting by intent rather than by path.
-- [ ] OT-P0-015 | Purpose-led setup and profiles | When setup begins, the wizard shall offer reviewed local, general-purpose, development/publishing, and customer-preinstalled purpose profiles through the shared evaluator, while preserving complete manual selection and explicit overrides across UI, CLI, and API surfaces. The data-driven implementation exists; cross-interface semantic certification remains open.
+- [ ] OT-P0-001 | True answers | The system shall say "ready" only after a check that ran and passed, and one unreadable file shall cost one row and never the whole answer.
+- [ ] OT-P0-002 | One list | The system shall answer with every app and engine on a computer, with its state, within one second at 138 apps, from what the apps already declare. No app shall have to add or change anything.
+- [ ] OT-P0-003 | One setting for how an app runs | Every app shall have one mode: always on, when needed, or put away. The control plane shall enforce it also when this product is closed.
+- [ ] OT-P0-004 | One writer | Every wish of a person shall be written through the operator-state service, as a patch of the fields it names, and no other field shall change.
+- [ ] OT-P0-005 | Plan, then yes | Every change shall first be shown as an exact plan with what it brings, what is lost and what is in the way. A yes shall be good for that plan only. One failure shall stay one failure.
+- [ ] OT-P0-006 | Sleep and wake | An app that sleeps shall open within ten seconds from any door, engines shall sleep when no app needs them, and a job shall wake its app at its hour.
+- [ ] OT-P0-007 | The house | Every app shall have a room made from its name, tags and description. A room shall keep its place. Every action shall also work without the picture: in the list, by keyboard and by screen reader.
+- [ ] OT-P0-008 | Any size | Every screen shall hold at 6, 100 and 500 apps, on a phone and on a computer.
+- [ ] OT-P0-009 | Get more | The library shall join what is on this computer with the signed list from vrooli.com by app id, shall open without internet, and shall refuse a list or package that was altered.
+- [ ] OT-P0-010 | Safe updates | An added app shall survive a Vrooli update. An update that breaks an app shall go back by itself. An app a person changed shall never be overwritten.
+- [ ] OT-P0-011 | The paragraph | One description of a setup shall serve the first day, the house rules, the terminal and agents, and shall give the same setup from all of them.
+- [ ] OT-P0-012 | The first job | A first job shall run on a copy, show its work, and offer keep and undo.
+- [ ] OT-P0-013 | Keys are never shown | A key shall go from the person to the credential authority and appear in no answer, log, address or file of this product.
+- [ ] OT-P0-014 | The right computer | Every answer shall carry the computer it came from, and an answer from another computer shall be refused.
 
 ### 🟠 P1 – Should have post-launch
-- [ ] OT-P1-003 | Descriptor-complete credential guidance | Each credential card should present the declared purpose and the obtain link carried by the credential descriptor.
-- [ ] OT-P1-008 | Explicit local credential reveal | When an operator explicitly requests recovery of a configured credential from the onboarding CLI, the system shall require a confirmation flag, refuse machine-readable output and redirected output, resolve the value only from the local credential authority, and leave the UI, API, browser, logs, and operator state write-only/metadata-only.
-- [ ] OT-P1-005 | Deployment union export | The wizard should export the union of scenarios, resources, tools, and safeguards implied by a selection, for bundle, VPS, and bridge targets to consume.
-- [ ] OT-P1-007 | Declared-surface honesty | The published endpoint, CLI, and requirement contracts should match the running code, and drift should fail a test rather than wait for review.
+- [ ] OT-P1-001 | Other computers | Every screen should work on another computer as far as that computer allows. Changes should wait while it sleeps, for up to seven days.
+- [ ] OT-P1-002 | Recovery | The product should say a computer is safe only after a practice restore has worked.
+- [ ] OT-P1-003 | A clean way out | Leaving should list what goes, what is put back and what stays, and should offer to undo only what can be undone.
+- [ ] OT-P1-004 | Worlds | A person should be able to choose a house and a place, try any of them at once, and open all of them by supporting Vrooli once.
+- [ ] OT-P1-005 | Room for more | When something needs AI, or a part is larger than the computer, the free ways should be listed first.
+- [ ] OT-P1-006 | Moving an app | An app should move to another computer with its data, and the old copy should stay until the new one has answered.
 
 ### 🟢 P2 – Future / expansion
-- [ ] OT-P2-001 | Per-scenario operating mode | The wizard may expose the manifest-recommended auto-restart choice per scenario and may persist operator overrides.
-- [ ] OT-P2-002 | Deferred integrations contract | If a scenario declares an integration, then Onboarding shall present the requirement as deferred until it implements a supported manifest-to-connection flow, and shall create no placeholder binding. The current OpenRouter Hub pilot does not change this boundary.
+- [ ] OT-P2-001 | Copy a setup | A person may hand a setup to someone else. It holds apps and rules, never keys.
+- [ ] OT-P2-002 | From one app to all of Vrooli | A single app may grow into a full Vrooli with its data.
 
 ## 🧱 Tech Direction Snapshot
-- Preferred stacks: Go for the API, CLI, and the shared control-plane state service; React + TypeScript + Vite for the UI, consuming the shared component library and design tokens.
-- Data + storage expectations: No scenario-owned database. `~/.vrooli/state/vrooli/vrooli-onboarding/operator-state.json` is the sole durable record and is owned by a control-plane service, not by this scenario. Credential values live only in the credential authority.
-- Integration strategy: Manifest-derived read models and a field-scoped write API. Every other surface — CLI, bridge, cloud, desktop — is a client of the same service and evaluator.
-- Non-goals: Authoring `service.json`; owning Hub connection metadata or bindings (Integration Hub); provider OAuth lifecycles remain unimplemented; implementing host remediation itself (the control plane owns detection and repair); replacing `secrets-manager` for credential lifecycle.
+- Preferred stacks: Go for the API and the terminal; React, TypeScript and Vite for the screens, with the shared component library; `@vrooli/house-world` for the picture.
+- Data + storage expectations: No database. Wishes live in operator state. What is running and last opened live in the control plane's record. Rooms' places and the chosen world live in one small file here that can be lost without harm.
+- Integration strategy: This product decides and explains. The control plane starts, stops, wakes, installs and removes. Portal shows the same library in its own style.
+- Non-goals: Holding keys (Secrets Manager). Joining computers (Vrooli Bridge). Renting (Compute Manager). Repairs (Autoheal). Watching agents. Any field an app would have to fill in for this product.
 
 ## 🤝 Dependencies & Launch Plan
-- Required resources: none. The scenario reads manifests and delegates storage.
-- Scenario dependencies: secrets-manager and web-console (system-required peers); browser-automation-studio for journey evidence; experience-manager for the UX contract; plan-manager and test-genie for validation.
-- Control-plane dependencies: the operator-state service, the credential authority, and the host-requirement resolver.
-- Operational risks: silent operator-state field loss; deployment-tier drift between repo and bundle catalogs; a wizard that records intent but never applies it; declared contracts that drift from the running router.
-- Launch sequencing:
-  1. State integrity and deployment-tier parity.
-  2. Wizard contract completion, including apply and completion.
-  3. Configuration-substrate consolidation onto one write authority.
-  4. CLI and API surface parity.
-  5. Remote and bundled onboarding through vrooli-bridge.
-  6. Journey evidence, coverage floors, and contract-drift gates.
+- Required resources: none.
+- Scenario dependencies: secrets-manager for keys, vrooli-autoheal for repairs. Both are looked up and may be absent; the screen then says so. Vrooli Bridge, System Monitor, Data Backup Manager and Agent Manager add their part when they are there.
+- Operational risks: signing certificates for Windows and Mac depend on other companies; a graphics chip that was never tried; a wrong mode after moving old settings over.
+- Launch sequencing: true answers; one list and one setting; sleep and wake; the house; get more; the first ten minutes; other computers; support, and the old screens go.
 
 ## 🎨 UX & Branding
-- Look & feel: Calm, dense, instrument-like. Progressive disclosure over dialogs. Consequences of a choice are visible on the same screen as the choice.
-- Accessibility: WCAG 2.1 AA, complete keyboard operation, visible focus, announced step changes, and reduced-motion support.
-- Voice & messaging: Plain operator language. Every non-ready state names its cause and the next action. No apology copy and no unexplained failure.
-- Branding hooks: The shared design-token set and the Vrooli component library; light and dark themes are both first-class.
+- Look & feel: A house at night with its front open. Lit rooms are on, dim rooms sleep. Warm, playful, exact.
+- Accessibility: WCAG 2.1 AA. State is always also in words. Less motion gives still pictures. No graphics chip gives a flat drawing with the same rooms to press.
+- Voice & messaging: Few, short, plain words, for a person who has never seen Vrooli. No technical nouns on a screen. "Support", never "donate". Nothing is asked while something needs the person.
+- Branding hooks: The constellation Cepheus. The name is read from one place, because a trademark check is still owed.
 
 ## 📎 Appendix
-- **Configuration substrate**: [`/docs/configuration/`](../../docs/configuration/) — the source-of-truth contract this scenario implements. New configurability is documented there before it becomes a wizard step.
-- **Wizard flow + wireframes**: [`docs/WIZARD_FLOW.md`](docs/WIZARD_FLOW.md) — the step-by-step implementation contract.
-- **UX contract**: [`experience/`](experience/) — page, component, and journey specs validated by experience-manager.
-- **State schema**: [`/.vrooli/schemas/operator-state.schema.json`](../../.vrooli/schemas/operator-state.schema.json).
-- Operational targets carry RFC 2119 obligation by tier: P0 is `shall`/`must`, P1 is `should`, P2 is `may`. Checkboxes are flipped by requirement sync from passing evidence, never by hand.
+- **How it is meant to look and read**: [`docs/SCREENS.md`](docs/SCREENS.md)
+- **How it works**: [`DESIGN.md`](DESIGN.md), [`docs/concepts/ARCHITECTURE.md`](docs/concepts/ARCHITECTURE.md)
+- **UX contract**: [`experience/`](experience/)
+- **Settings**: [`/docs/configuration/`](../../docs/configuration/), [`/.vrooli/schemas/operator-state.schema.json`](../../.vrooli/schemas/operator-state.schema.json)
+- Checkboxes are set by requirement sync from passing evidence, never by hand.
