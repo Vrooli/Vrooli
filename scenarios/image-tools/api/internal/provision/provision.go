@@ -126,13 +126,7 @@ func (s *Service) Run(ctx context.Context, job jobs.Job, emit func(int, string))
 		_, err := s.install(ctx, id, job.ID+":"+id, prepare, func(p int, message string) {
 			emit((i*100+p)/len(request.ModelIDs), id+": "+message)
 		})
-		readCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-		state, stateErr := s.Installer.Lifecycle(readCtx, id)
-		cancel()
-		err = errors.Join(err, stateErr)
-		if err == nil && !state.Ready() {
-			err = fmt.Errorf("model %s remains %s: %s", id, state.State, state.Reason)
-		}
+		state, err := s.outcome(ctx, id, err)
 		result := ModelResult{Lifecycle: state, Seconds: time.Since(start).Seconds()}
 		if err != nil {
 			result.Error = err.Error()
@@ -157,6 +151,21 @@ func (s *Service) Run(ctx context.Context, job jobs.Job, emit func(int, string))
 	return jobs.Result{Meta: map[string]string{EvidenceKey: string(raw)}}, errors.Join(failures...)
 }
 
+// A successful download can still leave the backend unavailable. Both
+// one-model and batch jobs must report the same preparation outcome.
+func (s *Service) outcome(ctx context.Context, id string, installErr error) (models.ModelLifecycle, error) {
+	readCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	state, err := s.Installer.Lifecycle(readCtx, id)
+	if installErr != nil || err != nil {
+		return state, errors.Join(installErr, err)
+	}
+	if !state.Ready() {
+		return state, fmt.Errorf("model %s remains %s: %s", id, state.State, state.Reason)
+	}
+	return state, nil
+}
+
 // InstallModel is the single-model job from Toolkit and the CLI. Both it
 // and a provisioning plan check rights before touching a runtime or weights.
 func (s *Service) InstallModel(ctx context.Context, job jobs.Job, emit func(int, string)) (jobs.Result, error) {
@@ -174,6 +183,9 @@ func (s *Service) InstallModel(ctx context.Context, job jobs.Job, emit func(int,
 		return s.EnsureRuntime(ctx, emit)
 	}, emit)
 	if err != nil {
+		return jobs.Result{}, err
+	}
+	if _, err := s.outcome(ctx, input.ModelID, nil); err != nil {
 		return jobs.Result{}, err
 	}
 	return jobs.Result{Ref: record.Path}, nil

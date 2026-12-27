@@ -21,28 +21,42 @@ import (
 	"image-tools/internal/safety"
 )
 
+// Quotes must fit in the remaining budget. Allow one rounding step for
+// addition (e.g. 0.1 + 0.2), never an absolute allowance on a closed cap.
+func exceedsBudget(used, quote, limit float64) bool {
+	if !(used >= 0 && used < limit) || math.IsInf(limit, 0) {
+		return true
+	}
+	return quote > limit || used+quote > math.Nextafter(limit, math.Inf(1))
+}
+
 // Admission must verify every cap, including any lower deployment cap after recovery.
 func (e *Engine) checkSpend(ctx context.Context, self string, ref time.Time, estimate, maxJob float64) error {
 	cfg := e.deps.Route
 	maxJob = min(cfg.MaxJobUSD, maxJob)
-	if safety.OverBudget(estimate > maxJob+1e-9 || math.IsNaN(estimate) || estimate < 0 || math.IsNaN(maxJob)) {
+	if !(estimate > 0) || math.IsInf(estimate, 0) {
+		return ErrSpendUnavailable
+	}
+	if safety.OverBudget(exceedsBudget(0, estimate, maxJob)) {
 		return fmt.Errorf("%w: estimated cost $%.2f exceeds the per-job cap $%.2f", ErrSpendCap, estimate, maxJob)
 	}
-	recorded, committed, month, err := e.cloudSpend(ctx, self, ref)
+	ledger, err := e.cloudSpend(ctx, self, ref)
 	if err != nil {
-		return fmt.Errorf("%w: cannot verify the daily cap: %v", ErrSpendCap, err)
+		return ErrSpendUnavailable
 	}
 	if d := safety.FromContext(ctx); d != nil {
 		settings, err := d.Settings(ctx)
 		if err != nil {
-			return fmt.Errorf("%w: cannot verify the monthly cap", ErrSpendCap)
+			return ErrSpendUnavailable
 		}
-		if safety.OverBudget(month+estimate > settings.MonthlyUSD+1e-9) {
+		month := ledger.RecordedUSD + ledger.PendingUSD
+		if safety.OverBudget(exceedsBudget(month, estimate, settings.MonthlyUSD)) {
 			return fmt.Errorf("%w: $%.2f recorded or committed plus $%.2f exceeds the monthly limit of $%.2f", ErrSpendCap, month, estimate, settings.MonthlyUSD)
 		}
 	}
-	if safety.OverBudget(recorded+committed+estimate > cfg.MaxDailyUSD+1e-9) {
-		return fmt.Errorf("%w: $%.2f recorded + $%.2f committed + $%.2f estimated exceeds the rolling daily cap $%.2f (%s)", ErrSpendCap, recorded, committed, estimate, cfg.MaxDailyUSD, EnvCloudMaxDailyUSD)
+	recorded, committed := ledger.dailyRecorded, ledger.dailyPending
+	if safety.OverBudget(exceedsBudget(recorded+committed, estimate, cfg.MaxDailyUSD)) {
+		return fmt.Errorf("%w: the rolling daily cap of $%.2f leaves too little room for this step ($%.3f estimated)", ErrSpendCap, cfg.MaxDailyUSD, estimate)
 	}
 	return nil
 }
@@ -85,7 +99,7 @@ const MetaConsentBasis = "consent_basis"
 
 // ErrConsentRequired is returned when a route that leaves this machine needs the
 // caller's consent affirmation and the request does not carry one.
-var ErrConsentRequired = internaljobs.Kinded(internaljobs.FailureRefused, errors.New("ai: consent affirmation required for this route"))
+var ErrConsentRequired = internaljobs.Refused("consent", errors.New("ai: consent affirmation required for this route"))
 
 // cloudPreview uses the same confirmation fact and caller authority as the
 // eventual admission. A local fallback is possible while planning.
@@ -317,7 +331,7 @@ func (e *Engine) admitCloudSpend(ctx context.Context, job internaljobs.Job, pl P
 
 // ErrCloudCooldown is returned while automatic cloud routing is paused after a
 // cloud route was refused before billing.
-var ErrCloudCooldown = internaljobs.Kinded(internaljobs.FailureRefused, errors.New("ai: cloud routing is paused"))
+var ErrCloudCooldown = internaljobs.Refused("cooldown", errors.New("ai: cloud routing is paused"))
 
 const routeRefusalRowLimit = 50
 

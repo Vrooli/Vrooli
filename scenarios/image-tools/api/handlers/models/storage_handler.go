@@ -18,6 +18,7 @@ import (
 // read and drive (satisfied by *modelstorage.Service).
 type ModelStorage interface {
 	Config() modelstorage.Config
+	Remove(context.Context, string) error
 	Plan(ctx context.Context, trigger string, needBytes int64, requested []string) (modelstorage.Report, error)
 	Offload(ctx context.Context, trigger string, needBytes int64, requested []string, dryRun bool) (modelstorage.Report, []modelstorage.Receipt, error)
 	Receipts(ctx context.Context, limit int) ([]modelstorage.Receipt, error)

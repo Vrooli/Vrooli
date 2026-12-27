@@ -4,8 +4,8 @@ import { useGo } from "../app/navigation";
 import { useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "react-router-dom";
-import { ArrowRight, Brush, Film, GalleryHorizontalEnd, Lock, Plus, Trash2, Users } from "lucide-react";
-import { photoLibraryClient as library, type PhotoSubject } from "../api/photoLibrary";
+import { ArrowRight, Brush, Film, GalleryHorizontalEnd, Heart, Lock, Plus, Trash2, Users } from "lucide-react";
+import { photoLibraryClient as library, type PhotoSubject, type PhotoSavedSearch } from "../api/photoLibrary";
 import { Header, Problem, Sheet } from "../app/controls";
 import { useWorkspace } from "../app/workspace";
 import { useWords } from "../app/words";
@@ -21,13 +21,17 @@ import {
   type Photo,
 } from "./data";
 import { Thumb } from "./Timeline";
+import { galleryQuery } from "./search";
 import "./collections.css";
 
-type Summary = { active: number; private: number; trash: number; videos: number };
+type Summary = { active: number; private: number; trash: number; favorites: number; videos: number };
 type TidyPage = { groups: { reason: "similar" | "blurry"; assets: Photo[] }[]; next_cursor: string };
 
-function SavedCover({ query, label, id }: { query: string; label: string; id: string }) {
-  const result = useLibraryData("saved-cover/" + id, (key) => getPhotos(key, { q: query, limit: "1" }));
+function SavedCover(search: PhotoSavedSearch) {
+  const { label, id } = search;
+  const result = useLibraryData("saved-cover/" + id, (key) =>
+    getPhotos(key, { ...galleryQuery(search), limit: "1" }),
+  );
   const p = result.data?.assets[0];
   const w = useWords();
   return (
@@ -66,6 +70,9 @@ export function Collections() {
     <>
       <Header title={w("Collections")} />
       <div className="scroll tz-collections" data-testid={selectors.surface.collections}>
+        {(albums.isLoading || smart.isLoading || people.isLoading || totals.isLoading) && (
+          <p role="status">{w("Opening…")}</p>
+        )}
         {error && (
           <Problem
             error={error}
@@ -91,7 +98,7 @@ export function Collections() {
                   <b>{p.label}</b>
                 </Link>
               ))}
-              {!people.data?.subjects.length && (
+              {people.data && !people.data.subjects.length && (
                 <Link to="/settings" className="line">
                   <Users size={21} />
                   {w("Choose whether to look for people and pets")}
@@ -120,24 +127,27 @@ export function Collections() {
               <SavedCover key={s.id} {...s} />
             ))}
           </div>
-          {!albums.data?.albums.length && !smart.data?.saved_searches.length && (
-            <p className="soft">
-              {w(
-                guest
-                  ? "No albums yet"
-                  : "Choose photos to make an album, or keep a search to fill one automatically.",
-              )}
-            </p>
-          )}
+          {albums.data &&
+            !albums.data.albums.length &&
+            (guest || (smart.data && !smart.data.saved_searches.length)) && (
+              <p className="soft">
+                {w(
+                  guest
+                    ? "No albums yet"
+                    : "Choose photos to make an album, or keep a search to fill one automatically.",
+                )}
+              </p>
+            )}
         </section>
         {!guest && (
           <section className="tz-bins">
             {(
               [
+                ["/?favorite=true", Heart, "Favourites", totals.data?.favorites],
                 ["/videos", Film, "Videos", totals.data?.videos],
                 ["/tidy", Brush, "Tidy up", w("Similar and blurry photos")],
                 ["/private", Lock, "Private", w("Hidden from search and guests")],
-                ["/trash", Trash2, "Trash", totals.data?.trash || w("Empty")],
+                ["/trash", Trash2, "Trash", totals.data ? totals.data.trash || w("Empty") : null],
               ] as const
             ).map(([path, Icon, label, note]) => (
               <Link key={path} to={path}>
@@ -451,8 +461,9 @@ function Tidy() {
             </div>
           </section>
         ))}
+        {groups.isFetching && <p role="status">{w("Opening…")}</p>}
         {groups.hasNextPage && (
-          <button className="line" onClick={() => void groups.fetchNextPage()}>
+          <button className="line" disabled={groups.isFetching} onClick={() => void groups.fetchNextPage()}>
             {w("More photos")}
           </button>
         )}

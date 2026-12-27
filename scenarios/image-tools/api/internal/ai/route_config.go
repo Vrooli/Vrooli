@@ -70,9 +70,11 @@ const (
 	EditStyleStylized = "stylized"
 )
 
-// ErrSpendCap is returned when a cloud route would exceed the per-job or the
-// rolling daily spend cap. Nothing has been billed when it is returned.
-var ErrSpendCap = internaljobs.Kinded(internaljobs.FailureRefused, errors.New("ai: cloud spend cap"))
+var ErrSpendUnavailable = internaljobs.Refused("spending_unavailable", fmt.Errorf("%w: could not verify online spending", ErrSpendCap))
+
+// ErrSpendCap stops an online route before billing. A missing ledger is a
+// separate, retryable failure. Raising a limit cannot repair it.
+var ErrSpendCap = internaljobs.Refused("spending", errors.New("ai: cloud spend cap"))
 
 // RouteConfig governs automatic cloud use and spend checks. A zero value leaves routing inactive.
 type RouteConfig struct {
@@ -177,8 +179,8 @@ func (c *RouteConfig) readPrices(getenv func(string) string) error {
 		role, value, _ := strings.Cut(pair, "=")
 		role = strings.TrimSpace(role)
 		v, ok := dollars(value)
-		if role == "" || !ok {
-			return fmt.Errorf("%s: %q is not role=usd[,role=usd]", EnvCloudCostEstimates, pair)
+		if role == "" || !ok || v <= 0 {
+			return fmt.Errorf("%s: %q must be role=usd[,role=usd] with a positive cost", EnvCloudCostEstimates, pair)
 		}
 		c.CostEstimates[role] = v
 	}
@@ -200,8 +202,7 @@ func (c RouteConfig) estimate(role string, variations int) float64 {
 
 // JobSource supplies actual costs, queued commitments and refusals for the cooldown.
 type JobSource interface {
-	ListCostRecords(ctx context.Context, limit int) ([]internaljobs.Job, error)
-	ListActive(ctx context.Context) ([]internaljobs.Job, error)
+	CloudLedger(ctx context.Context, limit int) (finished, pending []internaljobs.Job, err error)
 	ListRouteRefusals(ctx context.Context, limit int) ([]internaljobs.Job, error)
 }
 
@@ -274,37 +275,60 @@ func (e *Engine) now() time.Time {
 	return time.Now()
 }
 
-// Charge the rolling host budget for all owners and the calendar-month
-// budget only for the caller. Skip this job and newer queued commitments.
-func (e *Engine) cloudSpend(ctx context.Context, self string, ref time.Time) (recorded, committed, month float64, err error) {
+// Spending contains only the caller's amounts and public service limits. The
+// daily ledger also includes other owners and stays inside the engine.
+type Spending struct {
+	RecordedUSD        float64   `json:"recorded_usd"`
+	PendingUSD         float64   `json:"pending_usd"`
+	ResetsAt           time.Time `json:"resets_at"`
+	DailyLimitUSD      float64   `json:"daily_limit_usd"`
+	DefaultJobLimitUSD float64   `json:"default_job_limit_usd"`
+}
+
+type spendingLedger struct {
+	Spending
+	dailyRecorded, dailyPending float64
+}
+
+// MonthlySpending uses the same UTC month and quotes that gate paid jobs.
+// The UI shows this separately from a household license or a provider bill.
+func (e *Engine) MonthlySpending(ctx context.Context) (Spending, error) {
+	ledger, err := e.cloudSpend(ctx, "", e.now())
+	return ledger.Spending, err
+}
+
+func (e *Engine) cloudSpend(ctx context.Context, self string, ref time.Time) (spendingLedger, error) {
+	var s spendingLedger
 	history := e.deps.Jobs
 	if history == nil {
-		return 0, 0, 0, errors.New("the job history that records cloud cost is not wired")
+		return s, errors.New("the job history that records cloud cost is not wired")
 	}
-	finished, err := history.ListCostRecords(ctx, routeLedgerRowLimit)
+	finished, active, err := history.CloudLedger(ctx, routeLedgerRowLimit)
 	if err != nil {
-		return 0, 0, 0, fmt.Errorf("read recorded cloud cost: %w", err)
+		return s, fmt.Errorf("read cloud costs: %w", err)
 	}
 	owner := access.Owner(ctx)
-	recorded, month, err = finishedSpend(finished, self, owner, e.now().UTC())
+	now := e.now().UTC()
+	s.dailyRecorded, s.RecordedUSD, err = finishedSpend(finished, self, owner, now)
 	if err != nil {
-		return 0, 0, 0, err
+		return spendingLedger{}, err
 	}
-	active, err := history.ListActive(ctx)
-	if err != nil {
-		return 0, 0, 0, fmt.Errorf("read in-flight cloud jobs: %w", err)
-	}
+	s.ResetsAt = time.Date(now.Year(), now.Month()+1, 1, 0, 0, 0, 0, time.UTC)
+	s.DailyLimitUSD = e.deps.Route.MaxDailyUSD
+	s.DefaultJobLimitUSD = e.deps.Route.MaxJobUSD
 	for _, job := range active {
-		if job.ID == self || job.CreatedAt.After(ref) {
+		// Queue priority only orders waiting work. A resumed job cannot
+		// reclaim money already committed by a newer admission or execution.
+		if job.ID == self || (self != "" && job.State == internaljobs.StateQueued && job.CreatedAt.After(ref)) {
 			continue
 		}
 		est := e.deps.Route.pendingCost(job.Payload)
-		committed += est
+		s.dailyPending += est
 		if billingOwner(job) == owner {
-			month += est
+			s.PendingUSD += est
 		}
 	}
-	return recorded, committed, month, nil
+	return s, nil
 }
 
 func billingOwner(job internaljobs.Job) string {
@@ -346,7 +370,7 @@ func (c RouteConfig) pendingCost(raw []byte) float64 {
 	if pl.Route != nil && pl.Route.EstimatedCostUSD > 0 {
 		return pl.Route.EstimatedCostUSD
 	}
-	return c.DefaultEstimateUSD
+	return c.estimate(pl.Params["openrouter_role"], pl.Variations)
 }
 
 // recordedJobCost is the cost a finished job recorded: its total on success, or

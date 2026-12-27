@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
+	sharedcapacity "github.com/vrooli/vrooli/packages/capacity"
 
 	"image-tools/internal/access"
 )
@@ -50,6 +51,7 @@ type Decisions struct {
 	PhotoFacts       func(context.Context, string, string) (string, map[string]string, error)
 	PhotoFactsByHash func(context.Context, string, string) (map[string]string, error)
 	HoldReview       func(context.Context, string, bool) (func(), error)
+	AcquireReview    func(context.Context, sharedcapacity.Work) (*sharedcapacity.Scope, error)
 	ModelFor         func(string) string
 	ModelFacts       func(context.Context, string) (Artifact, error)
 	AdapterFacts     func(context.Context, string) (Artifact, error)
@@ -78,24 +80,37 @@ func FromContext(ctx context.Context) *Decisions {
 func current(ctx context.Context) *execution { w, _ := ctx.Value(runKey{}).(*execution); return w }
 
 func (d *Decisions) Settings(ctx context.Context) (Settings, error) {
+	value, _, err := d.settingsSnapshot(ctx)
+	return value, err
+}
+
+// VersionedSettings ties browser writes to the settings the owner actually saw.
+// Keep the full serialized preferences private, including all app profiles.
+func (d *Decisions) VersionedSettings(ctx context.Context) (Settings, string, error) {
+	value, body, err := d.settingsSnapshot(ctx)
+	return value, settingsTag(body), err
+}
+func settingsTag(body string) string { return `"` + digest([]byte(body)) + `"` }
+
+func (d *Decisions) settingsSnapshot(ctx context.Context) (Settings, string, error) {
 	// The home preset retains existing local rights. The rolling deployment
 	// limits remain in force even when the owner sets a larger monthly budget.
 	settings := Settings{Adult: !access.Shared(ctx), Away: "ask", MonthlyUSD: 90, Apps: map[string]Profile{}}
 	if d.DB == nil {
-		return settings, nil
+		return settings, "", nil
 	}
 	var body []byte
 	err := d.DB.QueryRowContext(ctx, "SELECT settings FROM safety_settings WHERE owner_key=?", access.Owner(ctx)).Scan(&body)
 	if errors.Is(err, sql.ErrNoRows) {
-		return settings, nil
+		return settings, "", nil
 	}
 	if err != nil {
-		return Settings{}, err
+		return Settings{}, "", err
 	}
 	if err := json.Unmarshal(body, &settings); err != nil {
-		return Settings{}, err
+		return Settings{}, "", err
 	}
-	return settings, nil
+	return settings, string(body), nil
 }
 
 // Only a direct, non-guest owner can manage settings or named agreements.
@@ -103,12 +118,15 @@ func ownerControls(ctx context.Context) bool {
 	return access.Caller(ctx).Kind == "owner" && !access.Guest(ctx)
 }
 
-func (d *Decisions) SaveSettings(ctx context.Context, s Settings) error {
+var ErrSettingsChanged = errors.New("settings changed on another device")
+var ErrInvalidSettings = errors.New("invalid settings")
+
+func (d *Decisions) SaveSettings(ctx context.Context, s Settings, expected string) error {
 	if !ownerControls(ctx) {
 		return access.ErrPermissionDenied
 	}
 	if err := s.validate(); err != nil {
-		return err
+		return fmt.Errorf("%w: %w", ErrInvalidSettings, err)
 	}
 	if s.Apps == nil {
 		s.Apps = map[string]Profile{}
@@ -117,7 +135,28 @@ func (d *Decisions) SaveSettings(ctx context.Context, s Settings) error {
 	if err != nil {
 		return err
 	}
-	_, err = d.DB.ExecContext(ctx, "INSERT INTO safety_settings(owner_key,settings) VALUES (?,?) ON CONFLICT(owner_key) DO UPDATE SET settings=excluded.settings", access.Owner(ctx), string(body))
+	var previous string
+	if expected != "" {
+		_, previous, err = d.settingsSnapshot(ctx)
+		if err != nil {
+			return err
+		}
+		if settingsTag(previous) != expected {
+			return ErrSettingsChanged
+		}
+	}
+	// Keep the comparison in the SQL write too. A second device may complete
+	// a save after the read, including the first save in an empty library.
+	result, err := d.DB.ExecContext(ctx, `INSERT INTO safety_settings(owner_key,settings) VALUES (?,?)
+ ON CONFLICT(owner_key) DO UPDATE SET settings=excluded.settings
+ WHERE ?='' OR safety_settings.settings=?`, access.Owner(ctx), string(body), expected, previous)
+	if err != nil {
+		return err
+	}
+	changed, err := result.RowsAffected()
+	if err == nil && changed == 0 {
+		return ErrSettingsChanged
+	}
 	return err
 }
 

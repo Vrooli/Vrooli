@@ -33,7 +33,21 @@ class BatchTests(unittest.TestCase):
         self.work["purpose"] = "concept"
         self.assertEqual([r["action"] for r in self.rows()], ["create"])
 
+    def test_library_vote_guides_but_cannot_approve(self):
+        vote = dict(name="Punch", kind="Captions", score=5, note="Keep timing")
+        rows = list(plan([self.resource], [self.work], [], [vote]))
+        self.assertEqual(rows[0]["library_preferences"], [vote])
+        self.assertEqual(rows[0]["action"], "review")
+        self.assertEqual(rows[1]["library_preferences"], [])
+
     def test_catalog(self):
         rows = list(catalog())
         self.assertEqual(len(rows), len({r["tag"] for r in rows}))
         self.assertEqual({r["kind"] for r in rows}, {"caption", "skill", "style", "kit", "format"})
+
+    def test_targets_follow_the_requested_cut(self):
+        self.work["versions"].append(dict(id="v2"))
+        refs = [dict(items=["Studies/v1"]), dict(items=["Studies/v2"])]
+        rows = list(plan([], [self.work], [], targets=refs))
+        selected = select(rows, "study", "v2", None, 1)
+        self.assertEqual(selected["batch"][0]["targets"], [refs[1]])

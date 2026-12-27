@@ -101,7 +101,7 @@ def action(cuts, findings):
     return "revise"
 
 
-def plan(resources, records, findings):
+def plan(resources, records, findings, preferences=(), targets=()):
     records = [w for w in records if w["purpose"] == "showcase" and w["scope"] == "project"]
     studies = [dict(kind="study", id=w["id"], name=w["title"], test=TESTS["study"],
                     source="video-studio show " + w["id"]) for w in records]
@@ -117,7 +117,14 @@ def plan(resources, records, findings):
         open_rows = [f for f in findings
                      if f.get("status") not in ("fixed", "verified", "duplicate", "accepted", "wontfix")
                      and (f.get("version_id") in ids or (f.get("root_cause") or {}).get("shared_entity") in entities)]
-        yield dict(item, examples=cuts, findings=open_rows, action=action(cuts, open_rows),
+        # A poster or caption preference informs the next trial. It cannot approve a film.
+        kind = "Studies" if item["kind"] == "study" else item["kind"].title() + "s"
+        votes = [v for v in preferences if v.get("kind") == kind and
+                 (v.get("clip") in ids if kind == "Studies" else v.get("name") == item["name"])]
+        keys = ids if kind == "Studies" else {item["id"] if kind == "Skills" else item["name"]}
+        links = {kind + "/" + key for key in keys}
+        references = [t for t in targets if links.intersection(t["items"])]
+        yield dict(item, targets=references, examples=cuts, library_preferences=votes, findings=open_rows, action=action(cuts, open_rows),
                    work_ids=[w["id"] for w in linked])
 
 
@@ -131,6 +138,8 @@ def select(rows, kind, key, requested, count):
                 continue
             selected = sorted(row["examples"], key=lambda c: c["version_id"] != key)
             row = dict(row, requested_version_id=key, examples=selected,
+                       targets=[t for t in row["targets"] if "Studies/" + key in t["items"]],
+                       library_preferences=[v for v in row["library_preferences"] if v.get("clip") == key],
                        action=action(selected, row["findings"]))
         if requested and requested != row["action"]:
             continue
@@ -161,7 +170,8 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if not 1 <= args.count <= 100 or (args.id and not args.kind):
         parser.error("Use count 1–100 and supply --kind with --id")
-    rows = plan(catalog(), list(works()), studio("quality", "findings")["findings"])
+    rows = plan(catalog(), list(works()), studio("quality", "findings")["findings"],
+                studio("library-reviews").values(), studio("library-targets"))
     result = select(rows, args.kind, args.id, args.action, args.count)
     if args.id and result["total"] != 1:
         parser.error("Expected one matching resource. Check ID, kind and action.")

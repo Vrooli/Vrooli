@@ -89,6 +89,13 @@ func syncProductionRegistries(t *testing.T, env *testEnv) {
 	resp, raw := env.req(t, http.MethodPost, "/api/v1/registries/sync", map[string]any{
 		"stages": stages, "hooks": hooks, "ad_formats": adFormats, "variant_axes": axes, "adapters": adapters,
 		"capabilities": capabilities, "style_dimensions": styleDimensions,
+		"caption_kits": []map[string]any{
+			{"id": "clean-explainer", "name": "Clean Explainer Captions", "kind": "caption",
+				"caption_family": "word-rise-fade", "hook_lockup_family": "stacked-lockup",
+				"overlay_roles": []string{"title-reveal-slot", "callout-pointer"}, "reveals": []string{"reveal-per-letter-rise"}},
+			{"id": "fast-social", "name": "Fast Social Captions", "kind": "caption",
+				"caption_family": "fast-chunk-pop", "hook_lockup_family": "pop-word-caps"},
+		},
 	}, nil)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("registry sync status=%d body=%s", resp.StatusCode, raw)

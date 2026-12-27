@@ -38,6 +38,9 @@ func New(s *store.Store, r *library.Resolver) *Server {
 
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/v1/library", libraryResources)
+	mux.HandleFunc("GET /api/v1/workspace", s.workspace)
+	mux.HandleFunc("PUT /api/v1/workspace", s.workspace)
 	mux.HandleFunc("GET /api/v1/settings/review", s.reviewSettings)
 	mux.HandleFunc("POST /api/v1/settings/review", s.reviewSettings)
 	mux.HandleFunc("GET /health", health.New("video-studio").Handler())
@@ -76,6 +79,20 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/adapters/{id}", s.handleGetAdapter)
 	mux.HandleFunc("GET /api/v1/capabilities", s.handleListCapabilities)
 	mux.HandleFunc("GET /api/v1/capabilities/{id}", s.handleGetCapability)
+	mux.HandleFunc("GET /api/v1/channels", s.handleListChannels)
+	mux.HandleFunc("GET /api/v1/channels/{id}", s.handleGetChannel)
+	mux.HandleFunc("GET /api/v1/production-kits", s.handleListProductionKits)
+	mux.HandleFunc("GET /api/v1/production-kits/{id}", s.handleGetProductionKit)
+	mux.HandleFunc("GET /api/v1/styles", s.handleListStyles)
+	mux.HandleFunc("GET /api/v1/styles/{id}", s.handleGetStyle)
+	mux.HandleFunc("GET /api/v1/caption-kits", s.handleListCaptionKits)
+	mux.HandleFunc("GET /api/v1/caption-kits/{id}", s.handleGetCaptionKit)
+	mux.HandleFunc("GET /api/v1/library/coverage", s.handleLibraryCoverage)
+	mux.HandleFunc("GET /api/v1/library/item", s.handleLibraryReferences)
+	mux.HandleFunc("GET /api/v1/library/prompt", s.handleLibraryPrompt)
+	mux.HandleFunc("GET /api/v1/library/references", s.handleListLibraryReferences)
+	mux.HandleFunc("POST /api/v1/library/references", s.handleAttachLibraryReference)
+	mux.HandleFunc("DELETE /api/v1/library/references/{id}", s.handleDetachLibraryReference)
 	mux.HandleFunc("POST /api/v1/productions", s.handleCreateProduction)
 	mux.HandleFunc("GET /api/v1/productions", s.handleListProductions)
 	mux.HandleFunc("GET /api/v1/productions/{id}", s.handleGetProduction)
@@ -848,7 +865,19 @@ func (s *Server) streamLocation(w http.ResponseWriter, r *http.Request, loc stor
 	if r.URL.Query().Get("download") == "1" {
 		w.Header().Set("Content-Disposition", "attachment; filename="+filepath.Base(path))
 	}
-	http.ServeContent(w, r, filepath.Base(path), st.ModTime(), f)
+	http.ServeContent(mediaStream{w}, r, filepath.Base(path), st.ModTime(), f)
+}
+
+// Browsers pause reads when their playback buffer fills. Bound each write
+// independently so a film can outlive the API's ordinary response deadline.
+type mediaStream struct{ http.ResponseWriter }
+
+func (s mediaStream) Write(data []byte) (int, error) {
+	err := http.NewResponseController(s.ResponseWriter).SetWriteDeadline(time.Now().Add(2 * time.Minute))
+	if err != nil && !errors.Is(err, http.ErrNotSupported) {
+		return 0, err
+	}
+	return s.ResponseWriter.Write(data)
 }
 
 func (s *Server) handleLocationContent(w http.ResponseWriter, r *http.Request) {

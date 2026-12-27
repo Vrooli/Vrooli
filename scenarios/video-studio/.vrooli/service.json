@@ -138,7 +138,13 @@
     "improve": {
       "source": "skills/video-studio-improve/SKILL.md",
       "programs": []
-    }
+    },
+    "feature": [
+      {
+        "source": "skills/video-studio-capability/SKILL.md",
+        "programs": []
+      }
+    ]
   },
   "dependencies": {
     "resources": {},

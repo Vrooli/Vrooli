@@ -19,6 +19,12 @@
           "phase": "business",
           "status": "planned",
           "notes": "Verify purchase, transfer, disconnected restore, metered render and refund on a rights-cleared distribution."
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/house/LicenseSettings.test.tsx",
+          "phase": "unit",
+          "status": "implemented"
         }
       ]
     }

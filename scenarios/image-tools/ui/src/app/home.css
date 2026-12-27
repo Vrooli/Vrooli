@@ -79,7 +79,8 @@
 .tz-form label{gap:6px;font-weight:550}
 .tz-form :is(input:not([type=checkbox],[type=radio]),select,textarea),.tz-input{background:var(--field);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:8px 12px;width:100%;min-width:0}
 .tz-form label:has(input[type=checkbox]){display:flex;align-items:center;min-height:44px;gap:12px}
-.tz-toast{position:absolute;inset-inline:0;bottom:24px;z-index:100;margin-inline:auto;display:flex;align-items:center;gap:8px;background:#17181a;color:white;border-radius:12px;box-shadow:0 8px 35px #0004;width:max-content;max-width:min(500px,95%);min-height:52px;padding-inline:18px 4px;overflow-wrap:anywhere}
+.tz-notices{position:absolute;inset-inline:0;bottom:24px;z-index:100;display:grid;gap:6px;justify-items:center;pointer-events:none}
+.tz-toast{pointer-events:auto;display:flex;align-items:center;gap:8px;background:#17181a;color:white;border-radius:12px;box-shadow:0 8px 35px #0004;width:max-content;max-width:min(500px,95%);min-height:52px;padding-inline:18px 4px;overflow-wrap:anywhere}
 .tz-toast .plain:hover,.tz-toast .ico:hover{background:#ffffff24}
 .tz-danger{color:var(--ruby)}
 .tz-form [role=alert]{color:var(--ruby);overflow-wrap:anywhere}
@@ -95,7 +96,7 @@
   .tz-nav a[aria-current]{background:none;color:var(--ruby)}
   .lbar{padding:8px;padding-inline-start:16px;min-height:60px;gap:2px}
   .scroll{padding:0 16px 24px}
-  .tz-toast{bottom:calc(76px + env(safe-area-inset-bottom))}
+  .tz-notices{bottom:calc(76px + env(safe-area-inset-bottom))}
   .tz-sheet,.tz-sheet.tz-wide{border-end-start-radius:0;border-end-end-radius:0;width:100%;max-width:none;margin-block-end:0;padding-bottom:env(safe-area-inset-bottom)}
   .tz-sheet>section{padding-inline:16px}
 }
@@ -105,3 +106,9 @@
 html[data-reduced-motion=always] .app *{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 
 .tz-drop{position:absolute;inset:14px;display:grid;place-items:center;z-index:8;pointer-events:none;border-radius:18px;border:3px dashed var(--ruby);background:color-mix(in srgb,var(--card) 93%,transparent);color:var(--ink);font-size:1.35rem;font-weight:620}
+.tz-nav .tz-quick {
+  display:flex; gap:7px; padding:10px 7px 10px 10px; margin-top:auto; align-items:center;
+  color:var(--soft); min-height:44px; border-radius:10px; font-size:.86rem; text-align:start;
+}
+.tz-quick kbd { font:inherit; font-size:.70rem; padding:2px 4px; border:1px solid var(--line); border-radius:5px; margin-inline-start:auto; white-space:nowrap }
+.tz-nav .tz-quick:hover { background:var(--press); color:var(--ink) }

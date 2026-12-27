@@ -56,7 +56,7 @@ func (h *connectHandler) ListOperationModels(ctx context.Context, req *connect.R
 		h.deps.Logger.Printf("models.ListOperationModels state: %v", err)
 		return nil, connect.NewError(connect.CodeInternal, errors.New("load model state"))
 	}
-	host, registry, customIDs, overlay, installs := preview.Host, preview.Registry, preview.CustomIDs, st.overlay, st.installs
+	host, registry, customIDs := preview.Host, preview.Registry, preview.CustomIDs
 
 	providerStatus := h.deps.Backends.OperationReadiness(ctx, op)
 
@@ -94,16 +94,13 @@ func (h *connectHandler) ListOperationModels(ctx context.Context, req *connect.R
 			fit.Runnable = false
 		}
 		fitClass := internalmodels.FitClass(m, host, fit)
-		enabled := internalmodels.EffectiveEnabled(m, overlay)
-		record, found := installs[m.ID]
-		publicRecord, publicFound := h.publicInstallState(m, record, found)
-		installed := !m.RequiresWeights()
-		if publicFound && publicRecord.Installed {
-			installed = true
-		}
+		view := h.viewFor(m, customIDs[m.ID], st)
+		enabled := view.enabled
+		installed := !m.RequiresWeights() || view.install != nil && view.install.Installed
 		backend := h.backendReadiness(ctx, m, providerStatus, toolCache)
 		lifecycle := internalmodels.ModelLifecycle{State: internalmodels.ModelReady, Reason: "ready"}
 		if h.deps.Installer != nil {
+			record, found := st.installs[m.ID]
 			var err error
 			lifecycle, err = h.deps.Installer.LifecycleFromInstallList(ctx, m, record, found)
 			if err != nil {
@@ -115,6 +112,9 @@ func (h *connectHandler) ListOperationModels(ctx context.Context, req *connect.R
 		// (derived_pipeline_unproven) regardless of weights/backend/hardware — it is
 		// shown so the user understands the capability exists, never run.
 		ready := readyState(installed, enabled, fitClass, backend, lifecycle)
+		if enabled && !installed && m.Source.Manual && ready != "unsupported" && ready != "insufficient" {
+			ready = "manual_install"
+		}
 		if eo.Support == "derived" && !eo.Ready {
 			ready = "derived_pipeline_unproven"
 		}
@@ -122,7 +122,7 @@ func (h *connectHandler) ListOperationModels(ctx context.Context, req *connect.R
 			ready = "commercial_rights_review_required"
 		}
 		out.Candidates = append(out.Candidates, &modelsv1.CandidateModel{
-			Model:      domainToProto(m, h.viewFor(m, customIDs[m.ID], st)),
+			Model:      domainToProto(m, view),
 			Fit:        fitToProto(fit, fitClass),
 			Backend:    backend,
 			ReadyState: ready,
@@ -366,7 +366,7 @@ func readyState(installed, enabled bool, fitClass string, br *modelsv1.BackendRe
 	switch fitClass {
 	case "unsupported_os":
 		return "unsupported"
-	case "no_gpu", "insufficient_vram":
+	case "no_gpu", "insufficient_vram", "insufficient_ram":
 		return "insufficient"
 	}
 	if !enabled {

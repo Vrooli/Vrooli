@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"image-tools/internal/capability"
-	"sync"
 	"time"
 
 	aigateway "image-tools/internal/aigateway"
@@ -216,33 +215,10 @@ func providerSpecs() []providerSpec {
 // backends then report unavailable (no bare-"python3" PATH fallback), surfaced
 // before use via doctor/health/ready_state.
 func RegisterProviders(reg *backends.Registry, lookPath lookPathFunc, run commandRunner, pythonInterpreter string) error {
-	// Hardware presence alone does not prove the scenario's Torch wheel can use
-	// CUDA. Python providers share a bounded, short-lived cached runtime probe
-	// so native environment convergence can recover without another restart.
-	var torchProbeMu sync.Mutex
-	var torchProbeUntil time.Time
-	var torchCUDA bool
-	torchProbe := func(ctx context.Context, program string) bool {
-		torchProbeMu.Lock()
-		defer torchProbeMu.Unlock()
-		if !time.Now().Before(torchProbeUntil) {
-			torchCUDA = probeTorchCUDA(ctx, program)
-			torchProbeUntil = time.Now().Add(30 * time.Second)
-		}
-		return torchCUDA
-	}
-	var onnxProbeMu sync.Mutex
-	var onnxProbeUntil time.Time
-	var onnxCUDA bool
-	onnxProbe := func(ctx context.Context, program string) bool {
-		onnxProbeMu.Lock()
-		defer onnxProbeMu.Unlock()
-		if !time.Now().Before(onnxProbeUntil) {
-			onnxCUDA = probeONNXCUDA(ctx, program)
-			onnxProbeUntil = time.Now().Add(30 * time.Second)
-		}
-		return onnxCUDA
-	}
+	// ONNX requires both the CUDA provider and a working CUDA runtime.
+	// Reuse Torch's hardware check instead of importing it a second time.
+	torchProbe := cachedGPUProbe(probeTorchCUDA)
+	onnxProbe := cachedGPUProbe(probeONNXCUDA)
 	for _, s := range providerSpecs() {
 		p := &execProvider{backendProcess: backendProcess{name: s.name, program: s.program, programAliases: s.programAliases, gpuCapable: s.gpuCapable, provision: s.provision(), imports: s.imports, lookPath: lookPath, run: run}, techniques: technique.NewSet(s.techniques...), gpuOps: opSet(s.gpuQualifiedOps), cpuRetry: s.cpuRetryAfterOOM}
 		if s.isPython() {
@@ -255,11 +231,18 @@ func RegisterProviders(reg *backends.Registry, lookPath lookPathFunc, run comman
 		case "torch":
 			p.gpuProbe = torchProbe
 		case "onnx":
-			p.gpuProbe = onnxProbe
+			p.gpuProbe = func(ctx context.Context, program string) bool {
+				return torchProbe(ctx, program) && onnxProbe(ctx, program)
+			}
 		case "sd":
 			// The installed sd-cli may be a CPU-only prebuilt; probe the real binary
 			// so the tier is honest.
-			p.gpuProbe = probeStableDiffusionGPU
+			p.gpuProbe = cachedGPUProbe(func(ctx context.Context, program string) gpuResult {
+				if probeStableDiffusionGPU(ctx, program) {
+					return gpuReady
+				}
+				return gpuCPUOnly
+			})
 		}
 		if s.warmSidecar && run == nil {
 			p.warm = newWarmSidecarRunner()

@@ -1,8 +1,8 @@
 import { selectors } from "../consts/selectors";
-import { useState } from "react";
-import { Link2, List, LockKeyhole, Plus, Shield, Smartphone } from "lucide-react";
-import { Link } from "react-router-dom";
-import { Header, Sheet } from "../app/controls";
+import { useEffect, useState } from "react";
+import { CircleDollarSign, Search, Link2, List, LockKeyhole, Plus, Shield, Smartphone } from "lucide-react";
+import { Link, useLocation } from "react-router-dom";
+import { Header, IconButton, Sheet } from "../app/controls";
 import { useWorkspace } from "../app/workspace";
 import { useTheme } from "../theme/themeContext";
 import { useSettings } from "../features/settings/settingsContext";
@@ -15,19 +15,48 @@ import { useWords } from "../app/words";
 
 export function SettingsPage() {
   const w = useWords();
-  const { changeGuest, bringIn } = useWorkspace();
+  const { changeGuest, bringIn, phone, quickActions } = useWorkspace();
   const { data, update, error, refetch } = usePolicy();
   const [app, setApp] = useState<string>();
   const [adult, confirmAdult] = useState(false);
+  const { hash, key } = useLocation();
+  const ready = Boolean(data);
+  useEffect(() => {
+    if (!hash || hash === "#household") return;
+    const target = document.getElementById(hash.slice(1));
+    target?.scrollIntoView({ block: "start" });
+    target?.focus({ preventScroll: true });
+  }, [hash, key, ready]);
   return (
     <>
-      <Header title={w("Settings")} />
+      <Header title={w("Settings")}>
+        {phone && quickActions && <IconButton label={w("Quick actions")} onClick={quickActions}>
+          <Search size={19} />
+        </IconButton>}
+      </Header>
       <div className="scroll">
         <div className="ht-settings" data-testid={selectors.surface.settings}>
+          <Appearance />
+          <LicenseSettings />
+          <section id="privacy" tabIndex={-1}>
+            <h2>{w("Who can open your library")}</h2>
+            <button className="line" type="button" onClick={changeGuest}>
+              <Shield size={19} />
+              {w("Start Guest view")}
+            </button>
+            <p className="soft">
+              {w("Guests can see Photos and albums. Keep Private pictures, names and settings out of sight.")}
+            </p>
+            <button className="line" type="button" onClick={bringIn}>
+              <Smartphone size={18} />
+              {w("Bring in photos from a phone")}
+            </button>
+          </section>
+          {!data && !error && <p className="soft" role="status">{w("Checking permissions…")}</p>}
           <InlineError error={error} retry={() => void refetch()} />
           {data && (
             <>
-              <section>
+              <section id="permissions" tabIndex={-1}>
                 <h2>{w("What may be made")}</h2>
                 <Choice
                   name="Adult pictures"
@@ -49,7 +78,7 @@ export function SettingsPage() {
                   )}
                 </p>
               </section>
-              <section>
+              <section id="selling" tabIndex={-1}>
                 <h2>{w("Selling")}</h2>
                 <Choice
                   name="I sell what I make"
@@ -67,7 +96,7 @@ export function SettingsPage() {
                   change={(v) => update.mutate({ sell: v === "yes" })}
                 />
               </section>
-              <section>
+              <section id="online" tabIndex={-1}>
                 <h2>{w("Leaving your computers")}</h2>
                 <Choice
                   name="Send a photo to an online service"
@@ -81,12 +110,16 @@ export function SettingsPage() {
                   ]}
                   change={(away) => update.mutate({ away })}
                 />
+                <Link className="line" to="/computer#spending">
+                  <CircleDollarSign size={18} />
+                  {w("Monthly spending limit")}
+                </Link>
                 <Link className="line" to="/rules">
                   <List size={18} />
                   {w("See every rule, and try one")}
                 </Link>
               </section>
-              <section>
+              <section id="apps" tabIndex={-1}>
                 <h2>{w("Other apps")}</h2>
                 <p className="soft">{w("Each app says what it is for, and the same rules answer it.")}</p>
                 {Object.entries(data.apps).map(([name, p]) => (
@@ -138,23 +171,8 @@ export function SettingsPage() {
               )}
             </>
           )}
-          <section>
-            <h2>{w("Who can open your library")}</h2>
-            <button className="line" type="button" onClick={changeGuest}>
-              <Shield size={19} />
-              {w("Start Guest view")}
-            </button>
-            <p className="soft">
-              {w("Guests can see Photos and albums. Keep Private pictures, names and settings out of sight.")}
-            </p>
-            <button className="line" type="button" onClick={bringIn}>
-              <Smartphone size={18} />
-              {w("Bring in photos from a phone")}
-            </button>
-          </section>
           <LibrarySettings />
-          <Appearance />
-          <LicenseSettings />
+
         </div>
       </div>
     </>
@@ -232,7 +250,7 @@ function Appearance() {
   const { choice, setTheme } = useTheme();
   const { settings: s, setSettings: save } = useSettings();
   return (
-    <section>
+    <section id="appearance" tabIndex={-1}>
       <h2>{w("Appearance")}</h2>
       <Choice
         name="Theme"

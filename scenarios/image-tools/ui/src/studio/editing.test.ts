@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { stepsApi, type Step, type Picture } from "../api/steps";
+import { makeApiError } from "../api/client";
 import { EditSession, replayBatch, saveAsTool } from "./editing";
-import { explainFailure, isCheckerMissing, collageStep, duplicate, reorder, prepareCopy, remove, planWords } from "./model";
+import { explainFailure, stepProblem, collageStep, duplicate, reorder, prepareCopy, remove, planWords } from "./model";
 
 const input = { title: "Hill", photo_id: "hill", kind: "picture" as const, steps: [] };
 const picture = (revision: string, steps: Step[] = []): Picture => ({
@@ -18,10 +19,10 @@ const steps: Step[] = [
 describe("Safety review", () => {
   it("offers model setup only if the reviewer is unavailable", () => {
     const absent = 'step 1 (video_edit): model is not installed (needed for safety review): /home/private/cache';
-    expect(isCheckerMissing(absent)).toBe(true);
+    expect(stepProblem(absent).kind).toBe("checker");
     expect(explainFailure(absent)).toBe(explainFailure("reviewer_unavailable"));
     expect(explainFailure(absent)).not.toMatch(/private/);
-    expect(isCheckerMissing("review blocked")).toBe(false);
+    expect(stepProblem("review blocked").kind).toBe("blocked");
     expect(explainFailure("review blocked")).toContain("cannot be released");
   });
 });
@@ -73,10 +74,10 @@ describe("A safe return", () => {
     expect(update.mock.calls[0]?.[1]).toMatchObject({ base_revision: "original" });
     expect(render).not.toHaveBeenCalled();
     await session.undo();
-    expect(restore).toHaveBeenCalledWith("p", "original");
+    expect(restore).toHaveBeenCalledWith("p", "original", "next");
     expect(session.snapshot().steps).toEqual([]);
     await session.redo();
-    expect(restore).toHaveBeenLastCalledWith("p", "next");
+    expect(restore).toHaveBeenLastCalledWith("p", "next", "original");
   });
   it("finishes a quick draft on restore while leaving an AI draft unstarted",async()=>{
     const crop=picture("crop",[{id:"q",tool:"crop",params:{width:32,height:32},state:"quick"}]);
@@ -99,7 +100,7 @@ describe("A safe return", () => {
     await session.flush();
     expect(session.snapshot()).toMatchObject({ error: "offline", dirty: true });
     await session.undo();
-    expect(restore).toHaveBeenCalledWith("p", "start");
+    expect(restore).toHaveBeenCalledWith("p", "start", "recovered");
     expect(session.snapshot()).toMatchObject({ steps:[],error:"",dirty:false });
   });
   it("makes exactly the requested number of separate seeds on explicit action", async()=>{
@@ -156,6 +157,64 @@ describe("A safe return", () => {
 describe("Revision and job races",()=>{
   afterEach(()=>vi.restoreAllMocks());
 
+  it("requests a single render for rapid double taps and honors stop after current", async()=>{
+    const initial=picture("one",[{id:"a",tool:"text_to_image",state:"waiting"}]);
+    const session=new EditSession(input,initial);
+    const render=vi.spyOn(stepsApi,"render").mockImplementation(()=>{
+      session.stopAfterCurrent();
+      return Promise.resolve({...initial,status:"completed"});
+    });
+    await Promise.all([session.make("a",4),session.make("a",4)]);
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(session.snapshot().remaining).toBe(0);
+  });
+
+  it("leaves a paused take in Activity without reordering it or waiting to send more",async()=>{
+    const original=picture("make",[{id:"a",tool:"text_to_image",state:"waiting"}]);
+    const paused:Picture={...original,status:"running",active_job:{id:"j",state:"queued",progress:0,start_after:"paused"}};
+    const render=vi.spyOn(stepsApi,"render").mockResolvedValue(paused);
+    const load=vi.spyOn(stepsApi,"load").mockRejectedValue(new Error("Unexpected poll"));
+    const session=new EditSession(input,original);
+    await session.make("a",3);
+    expect(session.snapshot()).toMatchObject({picture:paused,remaining:0,error:""});
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(load).not.toHaveBeenCalled();
+  });
+
+  it("keeps a clip confirmation for one explicit render only",async()=>{
+    const step={id:"a",tool:"image_to_video",params:{prompt:"colored squares",consent_affirmed:true}};
+    const session=new EditSession(input,picture("a"));
+    const update=vi.spyOn(stepsApi,"update").mockImplementation((_id,input)=>Promise.resolve(picture("video",input.steps)));
+    const render=vi.spyOn(stepsApi,"render").mockResolvedValue({...picture("video",[step]),status:"failed"});
+    session.change([step],"a");
+    await session.play();
+    expect(update.mock.calls[0]?.[1].steps[0]?.params).toEqual(step.params);
+    expect(session.snapshot().affirmed).toBeUndefined();
+    await session.play();
+    expect(update.mock.calls[1]?.[1].steps[0]?.params).toEqual({prompt:"colored squares"});
+    expect(prepareCopy([step])[0]?.params).toEqual({prompt:"colored squares"});
+    expect(render).toHaveBeenCalledTimes(2);
+  });
+
+  it("never inherits permission to acquire models, fall back or spend from another client",async()=>{
+    const keep={prompt:"Harbor",sell:true,host:true,public:true,adapters:[{adapter_id:"ink",scale:.7}]};
+    const external={id:"a",tool:"text_to_image",params:{
+      ...keep,allow_byok:true,allowByok:true,auto_acquire:true,autoAcquire:true,fallback_policy:"any",fallbackPolicy:"any",
+      consent_affirmed:true,consentAffirmed:true,allow_reclaim:true,allowReclaim:true,privateOk:true,private_ok:true,
+      terms_ok:true,termsOk:true,awayOk:true,away_ok:true,costOk:true,cost_ok:true,
+      adapters:[{...keep.adapters[0],licenseTermsAccepted:true,license_terms_accepted:true}],
+    }};
+    const original=picture("external",[external]);
+    expect(prepareCopy(original.steps)[0]?.params).toEqual(keep);
+    const update=vi.spyOn(stepsApi,"update").mockImplementation((_id,input)=>Promise.resolve(picture("local",input.steps)));
+    const render=vi.spyOn(stepsApi,"render").mockResolvedValue({...original,status:"completed"});
+    const session=new EditSession(input,original);
+    await session.play();
+    expect(update.mock.calls[0]?.[1].steps[0]?.params).toEqual(keep);
+    expect(render).toHaveBeenCalledWith("p","local",false);
+    expect(external.params.allowByok).toBe(true);
+  });
+
   it("sends the latest gesture after a slow PUT using the acknowledged base revision",async()=>{
     let ack:(saved:Picture)=>void=()=>undefined;
     const first=new Promise<Picture>(resolve=>{ack=resolve;});
@@ -203,6 +262,23 @@ describe("Revision and job races",()=>{
     expect(session.snapshot()).toMatchObject({error:"",canUndo:false,canRedo:true,steps:[]});
   });
 
+  it("retries only entitlement denials, including concurrent ones, and still stops at the sample",async()=>{
+    const apply=vi.spyOn(stepsApi,"batch").mockImplementation(id=>Promise.resolve({before:"original",
+      picture:{...picture("after"),id,status:"completed",result_ref:"out/"+id}}))
+      .mockRejectedValueOnce(makeApiError("household_license_required","Denied",403))
+      .mockRejectedValueOnce(makeApiError("household_license_required","Denied",403))
+      .mockRejectedValueOnce(makeApiError("forbidden","Review required",403));
+    const batch=replayBatch(["a","b","c","d"],[{id:"s",tool:"adjust"}]);
+    await batch.tryThree();
+    expect(batch.blocked).toBe(true);
+    await batch.resume();
+    expect(apply.mock.calls.map(call=>call[0])).toEqual(["a","b","c","a","b"]);
+    expect(batch.blocked).toBe(false);
+    expect(batch.rows[2]?.error).toBe("Review required");
+    await batch.rest();
+    expect(apply.mock.calls.at(-1)?.[0]).toBe("d");
+  });
+
   it("stops a slow batch at the accepted picture and continues only after another request",async()=>{
     const started=vi.spyOn(stepsApi,"batch").mockImplementation(id=>Promise.resolve({before:"original",
       picture:{...picture("after"),id,status:"completed",result_ref:"out/"+id}}));
@@ -214,16 +290,21 @@ describe("Revision and job races",()=>{
     expect(batch.rows[0]?.ref).toBe("out/one");
     await batch.rest();
     expect(started).toHaveBeenCalledTimes(3);
-    const load=vi.spyOn(stepsApi,"load").mockImplementation(id=>Promise.resolve(picture(id==="three"?"later":"after")));
-    const restore=vi.spyOn(stepsApi,"restore").mockRejectedValueOnce(new Error("Offline")).mockResolvedValue(picture("original"));
+    const load=vi.spyOn(stepsApi,"load");
+    const restore=vi.spyOn(stepsApi,"restore").mockRejectedValueOnce(new Error("Offline")).mockImplementation(id=>{
+      if (id==="three") return Promise.reject(makeApiError("conflict","Changed",409));
+      return Promise.resolve(picture("original"));
+    });
     await batch.undo();
     expect(batch.rows[0]?.error).toBe("Offline");
     expect(batch.rows[2]?.error).toMatch(/newer edits/);
-    expect(restore).toHaveBeenCalledTimes(2);
+    expect(batch.rows[2]?.ref).toBeUndefined();
+    expect(restore).toHaveBeenCalledTimes(3);
+    expect(restore).toHaveBeenCalledWith("three","original","after");
     await batch.undo();
     expect(batch.rows[0]?.undone).toBe(true);
-    expect(load).toHaveBeenCalledTimes(5);
-    expect(restore).toHaveBeenCalledTimes(3);
+    expect(load).not.toHaveBeenCalled();
+    expect(restore).toHaveBeenCalledTimes(4);
   });
 });
 
@@ -241,3 +322,73 @@ it("keeps requested variations paused when a submitted take can no longer be che
   } finally {vi.restoreAllMocks();}
 });
 
+
+it.each(["paused","2999-01-01T00:00:00Z"])("stops at a held child (%s) and rechecks its revision before finishing the sample",async start_after=>{
+  const queued:Picture={...picture("changed"),id:"first",status:"running",active_job:{id:"job",state:"queued",start_after,progress:0}};
+  const submit=vi.spyOn(stepsApi,"batch").mockImplementation(id=>Promise.resolve({before:"old",picture:{
+    ...picture("next"),id,status:"completed",result_ref:"out/"+id,
+  }})).mockResolvedValueOnce({before:"original",picture:queued});
+  const load=vi.spyOn(stepsApi,"load").mockResolvedValueOnce({...queued,status:"completed",result_ref:"out/first",active_job:undefined});
+  try {
+    const run=replayBatch(["a","b","c","d"],[{id:"m",tool:"inpaint",slow:true}]);
+    await run.tryThree();
+    expect(submit).toHaveBeenCalledTimes(1);
+    expect(load).not.toHaveBeenCalled();
+    expect(run.rows[0]).toMatchObject({after:"changed",before:"original",job:queued.active_job});
+    await run.check();
+    expect(load).toHaveBeenCalledWith("first","changed",expect.any(AbortSignal));
+    expect(submit).toHaveBeenCalledTimes(1);
+    expect(run.paused).toBe(true);
+    await run.resume();
+    expect(submit.mock.calls.map(call=>call[0])).toEqual(["a","b","c"]);
+    expect(run.rows.map(row=>row.ref)).toEqual(["out/first","out/b","out/c"]);
+    await run.rest();
+    expect(submit.mock.calls.map(call=>call[0])).toEqual(["a","b","c","d"]);
+  } finally { submit.mockRestore(); load.mockRestore(); }
+});
+
+it("detaches pending poll timers, then rechecks the existing revision and stops at three",async()=>{
+  vi.useFakeTimers();
+  const pending:Picture={...picture("after"),id:"first",status:"running",active_job:{id:"job",state:"running",progress:50}};
+  const submit=vi.spyOn(stepsApi,"batch").mockImplementation(id=>Promise.resolve({before:"before",picture:{
+    ...picture("after"),id,status:"completed",result_ref:"out/"+id,
+  }})).mockResolvedValueOnce({before:"before",picture:pending});
+  const load=vi.spyOn(stepsApi,"load").mockResolvedValue({...pending,status:"completed",result_ref:"out/first",active_job:undefined});
+  try {
+    const run=replayBatch(["a","b","c","d"],[{id:"m",tool:"inpaint",slow:true}]);
+    const start=run.tryThree();
+    await vi.advanceTimersByTimeAsync(0);
+    run.pause();
+    await vi.advanceTimersByTimeAsync(300000);
+    await start;
+    expect(load).not.toHaveBeenCalled();
+    expect(submit).toHaveBeenCalledTimes(1);
+    await run.rest();
+    expect(submit.mock.calls.map(call=>call[0])).toEqual(["a","b","c"]);
+  } finally { vi.useRealTimers(); submit.mockRestore(); load.mockRestore(); }
+});
+
+it("aborts only the observation when the owner leaves mid-read and keeps a reversible receipt",async()=>{
+  vi.useFakeTimers();
+  const pending:Picture={...picture("new"),id:"first",status:"running",active_job:{id:"job",state:"running",progress:10}};
+  const submit=vi.spyOn(stepsApi,"batch").mockResolvedValue({before:"old",picture:pending});
+  const restore=vi.spyOn(stepsApi,"restore").mockResolvedValue(picture("old"));
+  const update=vi.fn();
+  const load=vi.spyOn(stepsApi,"load").mockImplementation((_id,_revision,signal)=>
+    new Promise((_resolve,reject)=>{ signal?.addEventListener("abort",()=>reject(new DOMException("Stopped","AbortError"))); }));
+  try {
+    const run=replayBatch(["a","b","c","d"],[{id:"s",tool:"inpaint",slow:true}],update);
+    const start=run.tryThree();
+    await vi.advanceTimersByTimeAsync(1300);
+    expect(load).toHaveBeenCalledTimes(1);
+    void run.dispose();
+    update.mockClear();
+    await start;
+    expect(load.mock.calls[0]?.[2]?.aborted).toBe(true);
+    expect(run.rows[0]?.error).toBeUndefined();
+    expect(submit).toHaveBeenCalledTimes(1);
+    await run.undo();
+    expect(restore).toHaveBeenCalledWith("first","old","new");
+    expect(update).not.toHaveBeenCalled();
+  } finally { vi.useRealTimers(); submit.mockRestore(); load.mockRestore(); restore.mockRestore(); }
+});

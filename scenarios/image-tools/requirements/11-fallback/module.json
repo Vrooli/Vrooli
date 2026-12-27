@@ -23,6 +23,42 @@
           "ref": "api/internal/safety/decision_test.go",
           "phase": "unit",
           "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/jobs/spending_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/ai/route_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/handlers/ai/spending_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/handlers/safety/decisions_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/house/Usage.test.tsx",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "scripts/browser/continuity.py",
+          "phase": "integration",
+          "status": "implemented"
         }
       ],
       "criticality": "P0"

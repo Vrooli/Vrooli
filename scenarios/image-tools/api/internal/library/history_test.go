@@ -140,3 +140,72 @@ func TestPortablePackageUsesPortableTrashState(t *testing.T) {
 	}
 	t.Fatal("missing portable state")
 }
+
+// Restoring to a different empty library on this computer must create
+// independent catalog identities, including references inside saved edits.
+func TestGalleryRestoreWithOriginalLibraryPresent(t *testing.T) {
+	source := newGalleryFixture(t)
+	a := source.upload("lane.png", solid(t, 1), 201, map[string]string{"album": "Trips"})
+	var subject Subject
+	source.call("POST", "/subjects", `{"kind":"pet","label":"Scout"}`, 201, &subject)
+	source.call("PUT", "/assets/"+a.ID+"/subjects/"+subject.ID, "", 204, nil)
+	source.seedEditHistory(a, solid(t, 2))
+	if _, err := source.db.Exec(`INSERT INTO step_annotation VALUES ('v2','{"id":"Portrait","description":"Portrait"}')`); err != nil {
+		t.Fatal(err)
+	}
+	var album string
+	if err := source.db.QueryRow("SELECT id FROM photo_album").Scan(&album); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := source.repo.CreateSavedSearch(source.ctx, source.owner, source.library, "Travels", "", "newest", subject.ID,
+		AssetReviewFilter{}, StructuralAssetFilter{AlbumID: album}); err != nil {
+		t.Fatal(err)
+	}
+	zip := source.call("GET", "/backup", "", 200, nil).Body
+	other, err := source.repo.CreateLibrary(source.ctx, source.owner, "Another library", "UTC")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dest := *source
+	dest.base = strings.TrimSuffix(source.base, source.library) + other.ID
+	dest.library = other.ID
+	dest.req("POST", "/restore", zip, "application/zip", 200, nil)
+	var views struct {
+		SavedSearches []SavedSearch `json:"saved_searches"`
+	}
+	dest.call("GET", "/saved-searches", "", 200, &views)
+	if len(views.SavedSearches) != 1 {
+		t.Fatalf("missing saved search: %v", views)
+	}
+	view := views.SavedSearches[0]
+	if view.SubjectID == subject.ID || view.StructuralFilters.AlbumID == album {
+		t.Fatal("restored view refers to the old library")
+	}
+	restored := dest.list("subject_id="+view.SubjectID+"&album_id="+view.StructuralFilters.AlbumID, 1)[0]
+	if restored.ID == a.ID || restored.ResultRef == "" {
+		t.Fatal("missing independent picture", restored)
+	}
+	var picID, revID string
+	if err := dest.db.QueryRow("SELECT id,head FROM step_picture WHERE photo_id=?", restored.ID).Scan(&picID, &revID); err != nil {
+		t.Fatal(err)
+	}
+	engine := steps.Engine{DB: dest.db, Photos: dest.repo}
+	picture, err := engine.Get(dest.ctx, picID, "")
+	if err != nil || picture.Revision != revID || picture.ID != picID || picture.PhotoID != restored.ID || len(picture.Steps) != 1 || picture.Steps[0].ResultRef != restored.ResultRef {
+		t.Fatalf("detached edit after restore: %+v %v", picture, err)
+	}
+	var alias string
+	if err := dest.db.QueryRow("SELECT name FROM step_alias WHERE picture_id<>'tool' AND archived=0").Scan(&alias); err != nil || !strings.HasPrefix(alias, "Portrait-") {
+		t.Fatal("missing independent named tool", alias, err)
+	}
+	var annotationID, description string
+	if err := dest.db.QueryRow(`SELECT json_extract(b.value,'$.id'), json_extract(b.value,'$.description')
+		 FROM step_alias a JOIN step_picture p ON a.picture_id=p.id JOIN step_annotation b ON b.revision_id=p.head WHERE a.name=?`, alias).Scan(&annotationID, &description); err != nil || annotationID != alias || description != "Portrait" {
+		t.Fatal("tool annotation changed or points to the old tool", annotationID, description, err)
+	}
+	dest.call("POST", "/assets/"+restored.ID+"/trash", "", 200, nil)
+	dest.call("DELETE", "/trash", "", 200, nil)
+	if !bytes.Equal(source.call("GET", "/assets/"+a.ID, "", 200, nil).Body.Bytes(), solid(t, 1)) || source.list("subject_id="+subject.ID, 1)[0].ResultRef != "out/edited" {
+		t.Fatal("changing the restored library affected the original")
+	}
+}

@@ -1,8 +1,8 @@
 // Package analysis is image-tools' image→data engine (IMG-P0-004): OCR /
 // text-extraction, NSFW / safety classification, and image info / probe. Unlike
 // the generation/enhancement ops these return STRUCTURED DATA rather than an
-// output image, and execute through the common durable scheduler. The multipart API waits
-// once for completion and returns the structured response with its job ID.
+// output image, and execute through the common durable scheduler. Clients can
+// wait for the report or request the job ID before admission.
 //
 // `probe` is pure-Go and always works headless (no model, no GPU). `ocr` and
 // `nsfw_classify` are model-backed standalone ops with CPU-capable defaults
@@ -16,11 +16,12 @@
 package analysis
 
 import (
-	"image-tools/internal/opid"
-
 	"context"
 	"errors"
 	"sort"
+
+	"image-tools/internal/jobs"
+	"image-tools/internal/opid"
 )
 
 // Operation names (match the registry operation vocabulary where model-backed).
@@ -35,7 +36,7 @@ const (
 
 // ErrBackendUnavailable is returned when a model-backed op's program/model is
 // not installed. Callers surface it as an actionable install hint.
-var ErrBackendUnavailable = errors.New("analysis: backend not available")
+var ErrBackendUnavailable = jobs.Refused("backend_unavailable", errors.New("analysis: backend not available"))
 
 // ErrUnknownOperation is returned for an op outside the analysis catalog.
 var ErrUnknownOperation = errors.New("analysis: unknown operation")

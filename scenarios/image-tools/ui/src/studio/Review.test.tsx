@@ -95,7 +95,7 @@ it("opens two versions and compares their pixel map with the same selected pair"
   tap("Close");
   more("Versions");inSheet("Copy this version");
   more("Versions");inSheet(/Version 1/);
-  await waitFor(()=>expect(stepsApi.restore).toHaveBeenCalledWith("p","v1"));
+  await waitFor(()=>expect(stepsApi.restore).toHaveBeenCalledWith("p","v1",expect.any(String)));
   more("Versions");inSheet("Start fresh");
   expect(await screen.findByText(/Every change becomes/)).toBeVisible();
 });
@@ -134,24 +134,46 @@ it("keeps the changed slider and blocks leaving or export until a failed save ca
   await screen.findByText(/^\/$/);
   const undo:unknown=workspace.notify.mock.calls.at(-1)?.[1];
   if(typeof undo==="function")undo();
-  await waitFor(()=>expect(stepsApi.restore).toHaveBeenCalledWith("p","v1"));
+  await waitFor(()=>expect(stepsApi.restore).toHaveBeenCalledWith("p","v1",expect.any(String)));
 });
 
 it.each([
   ["reviewer_unavailable","Manage models","safety checker", "/toolkit?tab=models"],
+  ["ai: selected model is not installed","Manage models","Open Models", "/toolkit?tab=models"],
+  ["spend_limit","Spending","spending limit", "/computer#spending"],
   ["GPU out of memory","This computer","more memory", "/computer"],
   ["forbidden","Review in Activity","not allowed", "/activity"],
+  ["review blocked","Review in Activity","cannot be released", "/activity"],
 ] as const)("shows a safe recovery path for %s without sending the original",async(error,action,message,path)=>{
   db.picture={...original,steps:[{id:"a",tool:"crop"}],status:"failed",error};
   const workspace=show();
   expect(await screen.findByRole("alert")).toHaveTextContent(message);
-  if(error==="forbidden")expect(screen.queryByRole("button",{name:"Try again"})).toBeNull();
+  if(!["reviewer_unavailable","GPU out of memory"].includes(error)) {
+    expect(screen.queryByRole("button",{name:"Try again"})).toBeNull();
+  }
   tap("Send out");
   await waitFor(()=>expect(workspace.notify).toHaveBeenCalledWith("Finish the steps before sending out."));
   expect(workspace.sendOut).not.toHaveBeenCalled();
   tap(action);
   await screen.findByText(path);
   expect(stepsApi.render).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["ai: selected model is not installed: checker (needed for safety review)", "safety checker", "Manage models"],
+  ["capacity: disk reservation denied: filesystem dev:29", "not enough space", "This computer"],
+] as const)("retries the same saved revision after resolving %s", async(error,message,action)=>{
+  db.picture={...original,steps:[{id:"a",tool:"crop"}],status:"failed",error};
+  vi.mocked(stepsApi.render).mockResolvedValue({...db.picture,status:"completed",error:undefined,result_ref:"out/fixed"});
+  show();
+  const warning=await screen.findByRole("alert");
+  expect(warning).toHaveTextContent(message);
+  expect(within(warning).getByRole("button",{name:action})).toBeVisible();
+  expect(stepsApi.render).not.toHaveBeenCalled();
+  tap("Try again");
+  await waitFor(()=>expect(screen.queryByRole("alert")).toBeNull());
+  expect(stepsApi.render).toHaveBeenCalledTimes(1);
+  expect(stepsApi.render).toHaveBeenCalledWith("p","v1",false);
 });
 
 it("reopens after an asset read error then retries a failed quick render in place",async()=>{
@@ -211,6 +233,10 @@ it("follows a pending slow render by revision, and leaves it running in Activity
 
 it.each([
   [{state:"queued",progress:0},"Waiting to start"],
+  [{state:"queued",progress:0,retrying:true,capacity_wait:true},"Waiting for memory to try again"],
+  [{state:"queued",progress:0,capacity_wait:true},"Waiting for capacity"],
+  [{state:"admitting",progress:0,capacity_wait:true},"Waiting for capacity"],
+  [{state:"queued",progress:0,start_after:"bad timestamp"},"Paused"],
   [{state:"queued",progress:0,start_after:"paused"},"Paused"],
   [{state:"queued",progress:0,start_after:"2999-01-01T00:00:00Z"},"Scheduled"],
   [{state:"admitting",progress:0},"Getting ready…"],

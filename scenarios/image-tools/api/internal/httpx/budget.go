@@ -1,6 +1,7 @@
 package httpx
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"time"
@@ -8,7 +9,7 @@ import (
 	apiserver "github.com/vrooli/api-core/server"
 )
 
-// SyncOperationBudget bounds a REST edge whose response waits for real work: a
+// SyncOperationBudget bounds a request whose response waits for real work: a
 // durable job behind capacity admission, a model load, an external tool. api-core
 // gives every request a 30 s response write deadline, which cuts such a connection
 // with a bare EOF at the client although the work finishes and the server logs a
@@ -18,7 +19,11 @@ import (
 // that only submits and returns 202 needs nothing.
 const SyncOperationBudget = 10 * time.Minute
 
-// SyncBudget gives h the SyncOperationBudget.
+type syncBudgetKey struct{}
+
+// SyncBudget bounds the outer HTTP operation. RunTool forwards its context
+// into an existing multipart handler, whose writer is an in-memory buffer.
+// That inner call inherits the real connection's deadline and cancellation.
 func SyncBudget(h http.Handler) http.Handler {
 	bounded, err := apiserver.WithOperationBudget(h, SyncOperationBudget)
 	if err != nil {
@@ -26,7 +31,14 @@ func SyncBudget(h http.Handler) http.Handler {
 		// compile time here, so this is a programming error.
 		panic(fmt.Sprintf("httpx: mount sync budget: %v", err))
 	}
-	return bounded
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Context().Value(syncBudgetKey{}) != nil {
+			h.ServeHTTP(w, r)
+			return
+		}
+		ctx := context.WithValue(r.Context(), syncBudgetKey{}, true)
+		bounded.ServeHTTP(w, r.WithContext(ctx))
+	})
 }
 
 // SyncBudgetFunc is SyncBudget for a handler function.

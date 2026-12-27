@@ -14,13 +14,17 @@ export interface ModelEvidence {
   reason: string;
   estimated_seconds: number;
   setup_bytes?: number;
+  model_bytes?: number;
+  peak_bytes?: number;
+  local_file?: boolean;
+  manual_install?: boolean;
   picks: number;
   wins: number;
 }
 
-export function getEvidence(operation: string, model?: string) {
+export function getEvidence(operation: string, model?: string, signal?: AbortSignal) {
   const query = model ? "?model=" + encodeURIComponent(model) : "";
-  return request<ModelEvidence>("/evidence/" + encodeURIComponent(operation) + query);
+  return request<ModelEvidence>("/evidence/" + encodeURIComponent(operation) + query, "GET", undefined, signal);
 }
 
 export function pick(left: string, right: string, winner: string) {

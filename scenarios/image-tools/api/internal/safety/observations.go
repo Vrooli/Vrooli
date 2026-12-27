@@ -54,7 +54,7 @@ func (d *Decisions) measureImages(ctx context.Context, images [][]byte) ([]Obser
 	if d.Gate == nil || d.Gate.minor == nil {
 		return nil, MinorVerdict{}, errors.New("the bundled checker is unavailable")
 	}
-	v, err := d.Gate.minor.Review(WithStrictReview(ctx), images)
+	v, err := d.reviewImages(ctx, images)
 	if err != nil {
 		return nil, v, err
 	}

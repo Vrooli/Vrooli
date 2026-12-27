@@ -120,7 +120,7 @@ func fitGPU(m Model, h capabilities.Host, capacityManaged bool) HardwareFit {
 	// host RAM), whatever its VRAM. Total RAM, not currently-available RAM:
 	// transient pressure is the capacity broker's admission decision. An
 	// unmeasured host (zero) is not penalised.
-	if ramNeed := uint64(m.Hardware.MinRAMGB) * bytesPerGB; ramNeed > 0 && h.TotalMemoryBytes > 0 && h.TotalMemoryBytes < ramNeed {
+	if m.needsMoreRAM(h) {
 		return HardwareFit{}
 	}
 	needBytes := uint64(m.Hardware.MinVRAMGB) * bytesPerGB
@@ -138,6 +138,10 @@ func fitGPU(m Model, h capabilities.Host, capacityManaged bool) HardwareFit {
 	return fit
 }
 
+func (m Model) needsMoreRAM(h capabilities.Host) bool {
+	return h.TotalMemoryBytes > 0 && h.TotalMemoryBytes < uint64(m.Hardware.MinRAMGB)*bytesPerGB
+}
+
 // SupportsHost reports whether the model declares a build for the host's
 // os/arch. An empty OSArch list means "no constraint declared" and is treated as
 // supported (the deterministic/built-in tiers omit it).
@@ -152,6 +156,7 @@ func (m Model) SupportsHost(h capabilities.Host) bool {
 //	"cpu"               will run on the CPU (no GPU acceleration / conservative fallback)
 //	"insufficient_vram" a GPU is present but free VRAM is short and there is no CPU path
 //	"no_gpu"            the model needs a GPU and none was detected
+//	"insufficient_ram" the installed RAM is below the declared minimum
 //	"unsupported_os"    no build for this host's os/arch
 //
 // Unlike the bare runnable/gpu_viable booleans, this lets the UI render an
@@ -160,6 +165,9 @@ func (m Model) SupportsHost(h capabilities.Host) bool {
 func FitClass(m Model, h capabilities.Host, fit HardwareFit) string {
 	if !m.SupportsHost(h) {
 		return "unsupported_os"
+	}
+	if m.needsMoreRAM(h) {
+		return "insufficient_ram"
 	}
 	if fit.GPUViable {
 		return "gpu"
@@ -431,6 +439,9 @@ func (r *Registry) selectOverride(req SelectRequest, isEnabled EnabledFunc) ([]S
 
 func (c candidate) overrideError(req SelectRequest) error {
 	m, fit := c.model, c.fit
+	if m.needsMoreRAM(req.Host) {
+		return fmt.Errorf("%w: model %q requires %d GB of RAM", ErrOverrideInvalid, req.OverrideID, m.Hardware.MinRAMGB)
+	}
 	if !req.ForceCPU && m.Hardware.GPURequired && m.Hardware.MinVRAMGB == 0 {
 		return fmt.Errorf("%w: model %q requires a declared minimum VRAM for GPU admission", ErrOverrideInvalid, req.OverrideID)
 	}

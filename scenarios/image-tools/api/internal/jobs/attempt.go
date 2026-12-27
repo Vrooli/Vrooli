@@ -56,6 +56,13 @@ func (m *Manager) beginAttempt(entry *jobEntry, cancel context.CancelFunc) (Job,
 	}
 	defer entry.mu.Unlock()
 	entry.cancel = cancel
+	// A previous admission's capacity hold and expired defer time no
+	// longer describe this attempt.
+	if entry.job.Meta["capacity_wait"] != "" || entry.job.Meta[scheduleKey] != "" {
+		entry.job.Meta = maps.Clone(entry.job.Meta)
+		delete(entry.job.Meta, "capacity_wait")
+		delete(entry.job.Meta, scheduleKey)
+	}
 	err := m.transitionLocked(entry, StateAdmitting, "waiting for capacity")
 	return entry.job, true, err
 }
@@ -170,6 +177,9 @@ func (m *Manager) startRunning(entry *jobEntry) error {
 		entry.pause = true
 		return errPausedForDrain
 	}
+	// Preparation can have its own progress (e.g. downloading a model).
+	// That percentage says nothing about the computation being started.
+	entry.job.Progress = 0
 	return m.transitionLocked(entry, StateRunning, "started")
 }
 

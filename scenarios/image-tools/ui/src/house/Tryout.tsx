@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { Header } from "../app/controls";
-import { listOperationModels, type CandidateModel, type Model } from "../api/models";
-import { jobsClient, JobState } from "../api/jobs";
+import { type CandidateModel, type Model } from "../api/models";
+import { followJob, JobState } from "../api/jobs";
 import { pick } from "../api/evidence";
 import { submitAI } from "../api/ai";
 import { blobUrl } from "../api/client";
@@ -11,8 +11,9 @@ import { stepsApi } from "../api/steps";
 import { toolById, type Tool } from "../api/tools.generated";
 import { TrialArea } from "./TrialArea";
 import { wordTool } from "../studio/model";
-import { refreshModels, useModels } from "./data";
+import { refreshModels, useModels, useOperation } from "./data";
 import { InlineError } from "./fields";
+import { jobPath } from "./jobs";
 import { useWords } from "../app/words";
 
 interface Entry {
@@ -37,6 +38,7 @@ async function picture(
   trial: Trial,
   signal: AbortSignal,
   progress: (value: number) => void,
+  track: (id: string) => void,
 ): Promise<Entry> {
   signal.throwIfAborted();
   const started = await submitAI(
@@ -54,11 +56,10 @@ async function picture(
   );
   // A render can outlive a unary proxy timeout. Watch the durable job
   // until its stream closes, then read the released result exactly once.
-  const request = { id: started.jobId };
-  for await (const event of jobsClient.watchJob(request, { signal })) progress(event.progress);
-  const { job } = await jobsClient.getJob(request, { signal });
-  if (!job || job.state !== JobState.SUCCEEDED || !job.resultRef)
-    throw new Error(job?.error || "The picture did not finish. See Activity for details.");
+  track(started.jobId);
+  const job = await followJob(started.jobId, signal, (event) => progress(event.progress));
+  if (job.state !== JobState.SUCCEEDED || !job.resultRef)
+    throw new Error(job.error || "The picture did not finish. See Activity for details.");
   if (job.resultMeta.cover === "true" || job.resultMeta.private === "true")
     throw new Error("A result needs review. Look in Activity before trying again.");
   return { job: job.id, ref: job.resultRef, model: model.id };
@@ -67,7 +68,12 @@ async function picture(
 export function Tryout() {
   const w = useWords();
   const client = useQueryClient();
-  const [selected, selectTool] = useState<Tool>();
+  const [params] = useSearchParams();
+  const state: unknown = useLocation().state;
+  const initial = params.get("operation");
+  const [selected, selectTool] = useState<Tool | undefined>(() => trialTools.find((t) => t.id === initial));
+  const [jobId, track] = useState("");
+  const [loadAttempt, retry] = useState(0);
   const [files, attach] = useState<File[]>([]);
   const [marking, mark] = useState(false);
   const [words, write] = useState("");
@@ -76,7 +82,7 @@ export function Tryout() {
   const [pair, show] = useState<Entry[]>([]);
   const [entrants, lock] = useState<[Model, Model]>();
   const [picks, vote] = useState<string[]>([]);
-  const [seen, loaded] = useState(0);
+  const [seen, loaded] = useState<string[]>([]);
   const [progress, measure] = useState(0);
   const [broken, unavailable] = useState(false);
   const controller = useRef<AbortController>();
@@ -94,13 +100,7 @@ export function Tryout() {
   const enough = !!tool && options.includes(tool);
   const isRepair = tool === repair;
   const usesFiles = tool !== wordTool;
-  const catalog = useQuery({
-    queryKey: ["models", "compare", tool?.id],
-    queryFn: () => listOperationModels(tool?.id ?? ""),
-    enabled: enough,
-    retry: false,
-    staleTime: 60_000,
-  });
+  const catalog = useOperation(tool?.id ?? "", enough);
   const candidates = enough ? (catalog.data?.candidates.filter(ready).map((item) => item.model) ?? []) : [];
   const left = entrants?.[0] ?? candidates.find((m) => m.id === first) ?? candidates[0];
   const right = entrants?.[1] ?? candidates.find((m) => m.id === second) ?? candidates.find((m) => m.id !== left?.id);
@@ -111,6 +111,7 @@ export function Tryout() {
       lock([left, right]);
       selectTool(tool);
       measure(0);
+      track("");
       const abort = new AbortController();
       controller.current = abort;
       const number = crypto.getRandomValues(new Uint32Array(1))[0] ?? 0;
@@ -120,17 +121,18 @@ export function Tryout() {
         seed: BigInt(number),
         maskRef,
         words: usesFiles ? "" : words.trim(),
-        inputRef: file ? (await stepsApi.upload(file)).ref : undefined,
+        inputRef: file ? (await stepsApi.upload(file, abort.signal)).ref : undefined,
       };
-      const one = await picture(left, trial, abort.signal, measure);
-      const two = await picture(right, trial, abort.signal, (value) => measure(100 + value));
+      const one = await picture(left, trial, abort.signal, measure, track);
+      measure(100);
+      const two = await picture(right, trial, abort.signal, (value) => measure(100 + value), track);
       return number % 2 ? [one, two] : [two, one];
     },
     onError: () => {
       if (!picks.length) lock(undefined);
     },
     onSuccess: (data) => {
-      loaded(0);
+      loaded([]);
       unavailable(false);
       show(data);
     },
@@ -179,7 +181,10 @@ export function Tryout() {
   );
   return (
     <>
-      <Header title={title} back="/toolkit?tab=models" />
+      <Header
+        title={title}
+        back={"/toolkit?tab=models" + (initial ? "&operation=" + encodeURIComponent(initial) : "")}
+      />
       {currentFile ? (
         <TrialArea
           file={currentFile}
@@ -195,14 +200,15 @@ export function Tryout() {
               <button
                 key={entry.job}
                 type="button"
-                disabled={seen !== 2 || choose.isPending}
+                disabled={seen.length !== 2 || broken || choose.isPending}
                 aria-label={w(i ? "The second is better" : "The first is better")}
                 onClick={() => choose.mutate(entry)}
               >
                 <img
+                  key={loadAttempt}
                   alt={`${w("Picture")} ${i + 1}`}
                   src={blobUrl(entry.ref)}
-                  onLoad={() => loaded((n) => n + 1)}
+                  onLoad={() => loaded((ids) => (ids.includes(entry.job) ? ids : [...ids, entry.job]))}
                   onError={() => unavailable(true)}
                 />
               </button>
@@ -216,8 +222,9 @@ export function Tryout() {
                 type="button"
                 className="line"
                 onClick={() => {
-                  show([]);
-                  begin(picks.length);
+                  loaded([]);
+                  unavailable(false);
+                  retry((n) => n + 1);
                 }}
               >
                 {w("Try again")}
@@ -227,7 +234,7 @@ export function Tryout() {
             <button
               type="button"
               className="line"
-              disabled={seen !== 2 || choose.isPending}
+              disabled={seen.length !== 2 || choose.isPending}
               onClick={() => choose.mutate(undefined)}
             >
               {w("No difference")}
@@ -246,6 +253,9 @@ export function Tryout() {
                     selectTool(trialTools.find((item) => item.id === e.currentTarget.value));
                     a("");
                     b("");
+                    attach([]);
+                    make.reset();
+                    track("");
                   }}
                 >
                   {trialTools.map((item) => (
@@ -266,7 +276,7 @@ export function Tryout() {
                 <>
                   <h2>{w("Two local models are needed")}</h2>
                   <p>{w("Choose two models for the same tool. Both must be ready on this computer.")}</p>
-                  <Link className="line" to={"/toolkit?tab=models&operation=" + (tool?.id ?? "")}>
+                  <Link className="line" state={state} to={"/toolkit?tab=models&operation=" + (tool?.id ?? "")}>
                     {w("See the models")}
                   </Link>
                 </>
@@ -297,7 +307,9 @@ export function Tryout() {
                         />
                         {files.length > 0 && (
                           <small role="status">
-                            {files.length} / {rounds}
+                            <bdi dir="ltr">
+                              {files.length} / {rounds}
+                            </bdi>
                           </small>
                         )}
                       </>
@@ -308,6 +320,7 @@ export function Tryout() {
                       </>
                     )}
                   </label>
+                  {left.id === right.id && <p role="status">{w("Choose two different models.")}</p>}
                   <button type="button" className="solid" disabled={!canStart} onClick={() => begin(picks.length)}>
                     {w("Start try-out")}
                   </button>
@@ -315,9 +328,16 @@ export function Tryout() {
               ))}
             {make.isPending && (
               <>
-                <p role="status">{w("Making two pictures here…")}</p>
-                <progress aria-label={w("Making two pictures here…")} max={200} value={progress} />
+                <p role="status">
+                  {w("Making two pictures here…")} <bdi dir="ltr">{progress < 100 ? "1" : "2"} / 2</bdi>
+                </p>
+                <progress aria-label={w("Making two pictures here…")} max={200} value={progress || undefined} />
               </>
+            )}
+            {(make.isPending || make.isError) && jobId && (
+              <Link className="line" to={jobPath(jobId)}>
+                {w("Open in Activity")}
+              </Link>
             )}
             <InlineError error={make.error} retry={!setup ? () => begin(picks.length) : undefined} />
             {done && (
@@ -325,9 +345,22 @@ export function Tryout() {
                 <h2>{w("Your picks")}</h2>
                 {models.map((m) => (
                   <div key={m.id} className="ht-score">
-                    <b>{m.name}</b>
+                    <Link
+                      className="line"
+                      state={state}
+                      to={
+                        "/toolkit?tab=models&operation=" +
+                        encodeURIComponent(tool?.id ?? "") +
+                        "&model=" +
+                        encodeURIComponent(m.id)
+                      }
+                    >
+                      <b>{m.name}</b>
+                    </Link>
                     <span>
-                      {score(m.id)} / {rounds}
+                      <bdi dir="ltr">
+                        {score(m.id)} / {rounds}
+                      </bdi>
                     </span>
                     <progress max={rounds} value={score(m.id)} />
                   </div>

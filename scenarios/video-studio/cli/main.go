@@ -35,6 +35,59 @@ func run(args []string) error {
 	switch args[0] {
 	case "health":
 		return cmdHealth(args[1:])
+	case "library-targets":
+		fs := newFS("library-targets")
+		fs.StringVar(&apiOverride, "api-url", "", "API base URL")
+		fs.Bool("json", true, "JSON output")
+		if err := parseArgs(fs, args[1:]); err != nil {
+			return err
+		}
+		type target struct {
+			Title string   `json:"title"`
+			URL   string   `json:"url"`
+			Note  string   `json:"note"`
+			Items []string `json:"items"`
+		}
+		var library struct {
+			Targets []target `json:"targets"`
+		}
+		if err := doJSON(http.MethodGet, "/api/v1/library", nil, &library); err != nil {
+			return err
+		}
+		var records []struct {
+			Key   string   `json:"key"`
+			Value []target `json:"value"`
+		}
+		if err := doJSON(http.MethodGet, "/api/v1/workspace?prefix=refs%3A", nil, &records); err != nil {
+			return err
+		}
+		for _, record := range records {
+			for _, ref := range record.Value {
+				ref.Items = []string{strings.TrimPrefix(record.Key, "refs:")}
+				library.Targets = append(library.Targets, ref)
+			}
+		}
+		printJSON(library.Targets)
+		return nil
+	case "library-reviews":
+		fs := newFS("library-reviews")
+		fs.StringVar(&apiOverride, "api-url", "", "API base URL")
+		fs.Bool("json", true, "JSON output")
+		if err := parseArgs(fs, args[1:]); err != nil {
+			return err
+		}
+		var records []struct {
+			Value map[string]json.RawMessage `json:"value"`
+		}
+		if err := doJSON(http.MethodGet, "/api/v1/workspace?key=studies", nil, &records); err != nil {
+			return err
+		}
+		reviews := map[string]json.RawMessage{}
+		if len(records) > 0 {
+			reviews = records[0].Value
+		}
+		printJSON(reviews)
+		return nil
 	case "stats":
 		return cmdStats(args[1:])
 	case "list":
@@ -81,6 +134,18 @@ func run(args []string) error {
 		return cmdAdapters(args[1:])
 	case "capabilities":
 		return cmdCapabilities(args[1:])
+	case "channels":
+		return cmdChannels(args[1:])
+	case "production-kits":
+		return cmdProductionKits(args[1:])
+	case "styles":
+		return cmdStyles(args[1:])
+	case "caption-kits":
+		return cmdCaptionKits(args[1:])
+	case "studio":
+		return cmdStudio(args[1:])
+	case "library":
+		return cmdLibrary(args[1:])
 	case "ad-formats":
 		return cmdAdFormats(args[1:])
 	case "quality":
@@ -96,6 +161,8 @@ func printHelp() {
 Usage:
   video-studio health
   video-studio stats [--json]
+  video-studio library-reviews [--json]
+  video-studio library-targets [--json]
   video-studio list [--purpose concept|showcase|supporting|unclassified] [--scope project|research|all] [--category X] [--lane X] [--status X]
                     [--format X] [--tag X] [--query X] [--sort title|rating|recent|duration]
                     [--limit N] [--offset N] [--json]
@@ -129,7 +196,7 @@ Usage:
   video-studio registries sync [--dir templates/video]
   video-studio productions list [--campaign X] [--status X] [--lane X] [--stage X] [--query X] [--json]
   video-studio productions show <id> [--json]
-  video-studio productions create --title <title> [--game minecraft|roblox] [--id slug] [--campaign X] [--category X]
+  video-studio productions create --title <title> [--game minecraft|roblox] [--kit X] [--id slug] [--campaign X] [--category X]
                      [--lane X] [--format X] [--ad-format X] [--hook X] [--objective X]
                      [--audience X] [--offer X] [--success-metric X] [--seed N]
                      [--pins JSON] [--posture strict|adaptive|open] [--research first|local|none] [--guidance file.json]
@@ -154,6 +221,32 @@ Usage:
   video-studio adapters show <id> [--json]
   video-studio capabilities list [--json]
   video-studio capabilities show <id> [--json]
+  video-studio channels list [--kind X] [--json]
+  video-studio channels show <id> [--json]
+  video-studio production-kits list [--kind X] [--json]
+  video-studio production-kits show <id> [--json]
+  video-studio styles list [--json]
+  video-studio styles show <id> [--json]
+  video-studio caption-kits list [--json]
+  video-studio caption-kits show <id> [--json]
+  video-studio library coverage [--kind format|style|kit|capability|caption] [--missing] [--json]
+  video-studio library item --kind X --id Y [--json]
+  video-studio library references [--kind X] [--id Y] [--json]
+  video-studio library attach --kind X --id Y --work W [--version V] [--role R] [--note N]
+  video-studio library detach <reference-id>
+  video-studio library prompt --kind X --id Y [--json]
+  video-studio studio sources [--json]
+  video-studio studio plan --channel X|--kit Y [--visual style|channel|kit] [--caption C] [--packaging P] [--topic T] [--seed N] [--json]
+  video-studio studio episode plan --channel X|--kit Y [--visual V] [--caption C] [--topic T] [--runtime N] [--out F] [--json]
+  video-studio studio episode validate <file.json> [--json]
+  video-studio studio film build --plan P --script S --composition DIR --out F --title T [--citations C] [--voice V]
+  video-studio studio film check --plan P --script S [--json]
+  video-studio studio film scaffold-script --plan P --out F
+  video-studio studio research new --topic T [--channel C] [--claims N] [--search] --out F
+  video-studio studio research from-episode --plan P [--out F]
+  video-studio studio research validate <dossier.json> [--allow-open] [--json]
+  video-studio studio research to-citations <dossier.json> [--out F]
+  video-studio studio validate
   video-studio ad-formats list [--family X] [--medium video|static] [--funnel X]
                      [--evidence-grade primary|directional] [--query X] [--json]
   video-studio ad-formats show <id> [--json]
@@ -991,14 +1084,33 @@ func cmdRegistries(args []string) error {
 	if err != nil && !os.IsNotExist(err) {
 		return fmt.Errorf("load capabilities: %w", err)
 	}
+	channels, err := loadJSONRecordsDir(filepath.Join(*dir, "channels"))
+	if err != nil && !os.IsNotExist(err) {
+		return fmt.Errorf("load channels: %w", err)
+	}
+	kits, err := loadJSONRecordsDir(filepath.Join(*dir, "kits"))
+	if err != nil && !os.IsNotExist(err) {
+		return fmt.Errorf("load kits: %w", err)
+	}
+	stylesRaw, err := readJSONFile(filepath.Join(*dir, "styles", "catalog.json"))
+	if err != nil {
+		return fmt.Errorf("load styles: %w", err)
+	}
 	styleDimensions, err := loadStyleDimensions(*dir)
 	if err != nil {
 		return fmt.Errorf("load style dimensions: %w", err)
 	}
+	captionKits, err := loadCaptionKits(*dir)
+	if err != nil {
+		return fmt.Errorf("load caption kits: %w", err)
+	}
 	body := map[string]any{
 		"stages": asArray(asObject(stagesRaw)["stages"]), "variant_axes": asArray(asObject(axesRaw)["axes"]),
 		"hooks": asArray(asObject(hooksRaw)["archetypes"]), "ad_formats": asArray(asObject(adFormatsRaw)["formats"]),
-		"adapters": adapters, "capabilities": capabilities, "style_dimensions": styleDimensions,
+		"adapters": adapters, "capabilities": capabilities, "channels": channels, "kits": kits,
+		"styles":           asArray(asObject(stylesRaw)["styles"]),
+		"caption_kits":     captionKits,
+		"style_dimensions": styleDimensions,
 	}
 	var out map[string]any
 	if err := doJSON(http.MethodPost, "/api/v1/registries/sync", body, &out); err != nil {
@@ -1073,6 +1185,7 @@ func cmdProductions(args []string) error {
 	case "create":
 		fs := newFS("productions create")
 		game := fs.String("game", "", "game production skill: minecraft or roblox")
+		kit := fs.String("kit", "", "production kit id (see production-kits list)")
 		fs.StringVar(&apiOverride, "api-url", "", "API base URL")
 		id := fs.String("id", "", "production id")
 		title := fs.String("title", "", "title")
@@ -1119,6 +1232,9 @@ func cmdProductions(args []string) error {
 		guidance, err := guidanceFromArgs(*guidancePath, *ambition, "")
 		if err == nil && *game != "" {
 			guidance["game"] = *game
+		}
+		if err == nil && *kit != "" {
+			guidance["kit"] = *kit
 		}
 		if err == nil && *research != "" {
 			guidance["research"] = *research
@@ -1706,6 +1822,194 @@ func cmdCapabilities(args []string) error {
 		return nil
 	default:
 		return fmt.Errorf("unknown capabilities command %q", args[0])
+	}
+}
+
+func cmdChannels(args []string) error {
+	if len(args) == 0 {
+		return errors.New("usage: video-studio channels list|show <id>")
+	}
+	switch args[0] {
+	case "list":
+		fs := newFS("channels list")
+		fs.StringVar(&apiOverride, "api-url", "", "API base URL")
+		kind := fs.String("kind", "", "kind filter")
+		asJSON := fs.Bool("json", false, "JSON output")
+		if err := parseArgs(fs, args[1:]); err != nil {
+			return err
+		}
+		q := url.Values{}
+		if *kind != "" {
+			q.Set("kind", *kind)
+		}
+		var out map[string]any
+		if err := doJSON(http.MethodGet, "/api/v1/channels?"+q.Encode(), nil, &out); err != nil {
+			return err
+		}
+		if *asJSON {
+			printJSON(out)
+			return nil
+		}
+		fmt.Printf("%d reference channel(s)\n", int(out["total"].(float64)))
+		for _, raw := range asArray(out["items"]) {
+			c := asObject(raw)
+			fmt.Printf("%-24s %-14s %v\n", c["id"], c["kind"], c["name"])
+		}
+		return nil
+	case "show":
+		fs := newFS("channels show")
+		fs.StringVar(&apiOverride, "api-url", "", "API base URL")
+		asJSON := fs.Bool("json", false, "JSON output")
+		if err := parseArgs(fs, args[1:]); err != nil {
+			return err
+		}
+		if fs.NArg() != 1 {
+			return errors.New("usage: video-studio channels show <id>")
+		}
+		var out map[string]any
+		if err := doJSON(http.MethodGet, "/api/v1/channels/"+url.PathEscape(fs.Arg(0)), nil, &out); err != nil {
+			return err
+		}
+		printJSON(out)
+		_ = asJSON
+		return nil
+	default:
+		return fmt.Errorf("unknown channels command %q", args[0])
+	}
+}
+
+func cmdProductionKits(args []string) error {
+	if len(args) == 0 {
+		return errors.New("usage: video-studio production-kits list|show <id>")
+	}
+	switch args[0] {
+	case "list":
+		fs := newFS("production-kits list")
+		fs.StringVar(&apiOverride, "api-url", "", "API base URL")
+		kind := fs.String("kind", "", "kind filter")
+		asJSON := fs.Bool("json", false, "JSON output")
+		if err := parseArgs(fs, args[1:]); err != nil {
+			return err
+		}
+		q := url.Values{}
+		if *kind != "" {
+			q.Set("kind", *kind)
+		}
+		var out map[string]any
+		if err := doJSON(http.MethodGet, "/api/v1/production-kits?"+q.Encode(), nil, &out); err != nil {
+			return err
+		}
+		if *asJSON {
+			printJSON(out)
+			return nil
+		}
+		fmt.Printf("%d production kit(s)\n", int(out["total"].(float64)))
+		for _, raw := range asArray(out["items"]) {
+			k := asObject(raw)
+			fmt.Printf("%-24s %-14s %v\n", k["id"], k["kind"], k["name"])
+		}
+		return nil
+	case "show":
+		fs := newFS("production-kits show")
+		fs.StringVar(&apiOverride, "api-url", "", "API base URL")
+		asJSON := fs.Bool("json", false, "JSON output")
+		if err := parseArgs(fs, args[1:]); err != nil {
+			return err
+		}
+		if fs.NArg() != 1 {
+			return errors.New("usage: video-studio production-kits show <id>")
+		}
+		var out map[string]any
+		if err := doJSON(http.MethodGet, "/api/v1/production-kits/"+url.PathEscape(fs.Arg(0)), nil, &out); err != nil {
+			return err
+		}
+		printJSON(out)
+		_ = asJSON
+		return nil
+	default:
+		return fmt.Errorf("unknown production-kits command %q", args[0])
+	}
+}
+
+func cmdStudio(args []string) error {
+	if len(args) == 0 {
+		return errors.New("usage: video-studio studio plan|episode ... ; studio sources ; studio validate")
+	}
+	tool := filepath.Join("tools", "media-production", "studio_plan.py")
+	if args[0] == "episode" {
+		tool = filepath.Join("tools", "media-production", "episode_plan.py")
+		args = args[1:]
+		if len(args) == 0 {
+			return errors.New("usage: video-studio studio episode plan --channel X|--kit Y [--runtime N] [--out F] | studio episode validate F")
+		}
+	}
+	if args[0] == "film" {
+		tool = filepath.Join("tools", "media-production", "film_assemble.py")
+		args = args[1:]
+		if len(args) == 0 {
+			return errors.New("usage: video-studio studio film build|check|scaffold-script ...")
+		}
+	}
+	if args[0] == "research" {
+		tool = filepath.Join("tools", "media-production", "research_dossier.py")
+		args = args[1:]
+		if len(args) == 0 {
+			return errors.New("usage: video-studio studio research new|from-episode|validate|to-citations ...")
+		}
+	}
+	if _, err := os.Stat(tool); err != nil {
+		return fmt.Errorf("studio tool not found at %q (run video-studio from the repository root)", tool)
+	}
+	command := exec.Command("python3", append([]string{tool}, args...)...)
+	command.Stdin, command.Stdout, command.Stderr = os.Stdin, os.Stdout, os.Stderr
+	return command.Run()
+}
+
+func cmdCaptionKits(args []string) error {
+	if len(args) == 0 {
+		return errors.New("usage: video-studio caption-kits list|show <id>")
+	}
+	switch args[0] {
+	case "list":
+		fs := newFS("caption-kits list")
+		fs.StringVar(&apiOverride, "api-url", "", "API base URL")
+		asJSON := fs.Bool("json", false, "JSON output")
+		if err := parseArgs(fs, args[1:]); err != nil {
+			return err
+		}
+		var out map[string]any
+		if err := doJSON(http.MethodGet, "/api/v1/caption-kits", nil, &out); err != nil {
+			return err
+		}
+		if *asJSON {
+			printJSON(out)
+			return nil
+		}
+		fmt.Printf("%d caption kit(s)\n", int(out["total"].(float64)))
+		for _, raw := range asArray(out["items"]) {
+			k := asObject(raw)
+			fmt.Printf("%-24s %-20s %v\n", k["id"], k["caption_family"], k["name"])
+		}
+		return nil
+	case "show":
+		fs := newFS("caption-kits show")
+		fs.StringVar(&apiOverride, "api-url", "", "API base URL")
+		asJSON := fs.Bool("json", false, "JSON output")
+		if err := parseArgs(fs, args[1:]); err != nil {
+			return err
+		}
+		if fs.NArg() != 1 {
+			return errors.New("usage: video-studio caption-kits show <id>")
+		}
+		var out map[string]any
+		if err := doJSON(http.MethodGet, "/api/v1/caption-kits/"+url.PathEscape(fs.Arg(0)), nil, &out); err != nil {
+			return err
+		}
+		printJSON(out)
+		_ = asJSON
+		return nil
+	default:
+		return fmt.Errorf("unknown caption-kits command %q", args[0])
 	}
 }
 
@@ -2583,6 +2887,44 @@ func loadJSONRecordsDir(dir string) ([]map[string]any, error) {
 	return records, nil
 }
 
+// loadCaptionKits reads the text/caption craft kits and normalizes them into
+// library records (with a synthesized name and kind) so captions can carry
+// reference evidence like formats, styles and kits.
+func loadCaptionKits(dir string) ([]map[string]any, error) {
+	raw, err := readJSONFile(filepath.Join(dir, "craft", "text", "kits.json"))
+	if err != nil {
+		if os.IsNotExist(err) {
+			return []map[string]any{}, nil
+		}
+		return nil, err
+	}
+	out := []map[string]any{}
+	for _, entry := range asArray(asObject(raw)["kits"]) {
+		rec := map[string]any{}
+		for k, v := range asObject(entry) {
+			rec[k] = v
+		}
+		if _, ok := rec["name"]; !ok {
+			rec["name"] = humanizeID(fmt.Sprintf("%v", rec["id"])) + " Captions"
+		}
+		rec["kind"] = "caption"
+		out = append(out, rec)
+	}
+	return out, nil
+}
+
+// humanizeID turns a slug (clean-explainer) into a label (Clean Explainer).
+func humanizeID(id string) string {
+	parts := strings.FieldsFunc(id, func(r rune) bool { return r == '-' || r == '_' })
+	for i, p := range parts {
+		if p == "" {
+			continue
+		}
+		parts[i] = strings.ToUpper(p[:1]) + p[1:]
+	}
+	return strings.Join(parts, " ")
+}
+
 func loadFormatRecords(dir string) ([]map[string]any, error) {
 	formatsDir := filepath.Join(dir, "formats")
 	if st, err := os.Stat(formatsDir); err != nil || !st.IsDir() {
@@ -2682,4 +3024,192 @@ func cmdLinkBaseline(args []string) error {
 	}
 	printJSON(result)
 	return nil
+}
+
+func cmdStyles(args []string) error {
+	if len(args) == 0 {
+		return errors.New("usage: video-studio styles list|show <id>")
+	}
+	switch args[0] {
+	case "list":
+		fs := newFS("styles list")
+		fs.StringVar(&apiOverride, "api-url", "", "API base URL")
+		asJSON := fs.Bool("json", false, "JSON output")
+		if err := parseArgs(fs, args[1:]); err != nil {
+			return err
+		}
+		var out map[string]any
+		if err := doJSON(http.MethodGet, "/api/v1/styles", nil, &out); err != nil {
+			return err
+		}
+		if *asJSON {
+			printJSON(out)
+			return nil
+		}
+		fmt.Printf("%d style(s)\n", int(out["total"].(float64)))
+		for _, raw := range asArray(out["items"]) {
+			s := asObject(raw)
+			fmt.Printf("%-24s %-18s %v\n", s["id"], s["category"], s["name"])
+		}
+		return nil
+	case "show":
+		fs := newFS("styles show")
+		fs.StringVar(&apiOverride, "api-url", "", "API base URL")
+		asJSON := fs.Bool("json", false, "JSON output")
+		if err := parseArgs(fs, args[1:]); err != nil {
+			return err
+		}
+		if fs.NArg() != 1 {
+			return errors.New("usage: video-studio styles show <id>")
+		}
+		var out map[string]any
+		if err := doJSON(http.MethodGet, "/api/v1/styles/"+url.PathEscape(fs.Arg(0)), nil, &out); err != nil {
+			return err
+		}
+		printJSON(out)
+		_ = asJSON
+		return nil
+	default:
+		return fmt.Errorf("unknown styles command %q", args[0])
+	}
+}
+
+func cmdLibrary(args []string) error {
+	if len(args) == 0 {
+		return errors.New("usage: video-studio library coverage|item|references|attach|detach|prompt")
+	}
+	switch args[0] {
+	case "coverage":
+		fs := newFS("library coverage")
+		fs.StringVar(&apiOverride, "api-url", "", "API base URL")
+		kind := fs.String("kind", "format", "item kind: format|style|kit|capability|caption")
+		missing := fs.Bool("missing", false, "only items with no reference")
+		asJSON := fs.Bool("json", false, "JSON output")
+		if err := parseArgs(fs, args[1:]); err != nil {
+			return err
+		}
+		q := url.Values{}
+		q.Set("kind", *kind)
+		var out map[string]any
+		if err := doJSON(http.MethodGet, "/api/v1/library/coverage?"+q.Encode(), nil, &out); err != nil {
+			return err
+		}
+		if *asJSON {
+			printJSON(out)
+			return nil
+		}
+		for _, raw := range asArray(out["items"]) {
+			it := asObject(raw)
+			if *missing && it["has_reference"].(bool) {
+				continue
+			}
+			fmt.Printf("%-18s %-30s refs=%-3v rated=%-3v best=%-4v %v\n",
+				it["item_kind"], it["item_id"], it["references"], it["rated_references"], it["best_rating"], it["name"])
+		}
+		summary := asObject(out["summary"])
+		fmt.Printf("summary: %v items, %v with reference, %v rated, %v missing\n",
+			summary["items"], summary["with_reference"], summary["rated"], summary["missing"])
+		return nil
+	case "item":
+		fs := newFS("library item")
+		fs.StringVar(&apiOverride, "api-url", "", "API base URL")
+		kind := fs.String("kind", "format", "item kind")
+		id := fs.String("id", "", "item id")
+		if err := parseArgs(fs, args[1:]); err != nil {
+			return err
+		}
+		if *id == "" {
+			return errors.New("--id is required")
+		}
+		q := url.Values{"kind": {*kind}, "id": {*id}}
+		var out map[string]any
+		if err := doJSON(http.MethodGet, "/api/v1/library/item?"+q.Encode(), nil, &out); err != nil {
+			return err
+		}
+		printJSON(out)
+		return nil
+	case "references":
+		fs := newFS("library references")
+		fs.StringVar(&apiOverride, "api-url", "", "API base URL")
+		kind := fs.String("kind", "", "item kind filter")
+		id := fs.String("id", "", "item id filter")
+		if err := parseArgs(fs, args[1:]); err != nil {
+			return err
+		}
+		q := url.Values{}
+		if *kind != "" {
+			q.Set("kind", *kind)
+		}
+		if *id != "" {
+			q.Set("id", *id)
+		}
+		var out map[string]any
+		if err := doJSON(http.MethodGet, "/api/v1/library/references?"+q.Encode(), nil, &out); err != nil {
+			return err
+		}
+		printJSON(out)
+		return nil
+	case "attach":
+		fs := newFS("library attach")
+		fs.StringVar(&apiOverride, "api-url", "", "API base URL")
+		kind := fs.String("kind", "", "item kind: format|style|kit|capability|caption")
+		id := fs.String("id", "", "item id")
+		work := fs.String("work", "", "work id")
+		version := fs.String("version", "", "exact version id")
+		role := fs.String("role", "reference", "reference role")
+		note := fs.String("note", "", "note")
+		if err := parseArgs(fs, args[1:]); err != nil {
+			return err
+		}
+		if *kind == "" || *id == "" || *work == "" {
+			return errors.New("--kind, --id and --work are required")
+		}
+		body := map[string]any{"item_kind": *kind, "item_id": *id, "work_id": *work, "version_id": *version, "role": *role, "note": *note}
+		var out map[string]any
+		if err := doJSON(http.MethodPost, "/api/v1/library/references", body, &out); err != nil {
+			return err
+		}
+		printJSON(out)
+		return nil
+	case "detach":
+		fs := newFS("library detach")
+		fs.StringVar(&apiOverride, "api-url", "", "API base URL")
+		if err := parseArgs(fs, args[1:]); err != nil {
+			return err
+		}
+		if fs.NArg() != 1 {
+			return errors.New("usage: video-studio library detach <reference-id>")
+		}
+		var out map[string]any
+		if err := doJSON(http.MethodDelete, "/api/v1/library/references/"+url.PathEscape(fs.Arg(0)), nil, &out); err != nil {
+			return err
+		}
+		printJSON(out)
+		return nil
+	case "prompt":
+		fs := newFS("library prompt")
+		fs.StringVar(&apiOverride, "api-url", "", "API base URL")
+		kind := fs.String("kind", "format", "item kind")
+		id := fs.String("id", "", "item id")
+		asJSON := fs.Bool("json", false, "JSON output")
+		if err := parseArgs(fs, args[1:]); err != nil {
+			return err
+		}
+		if *id == "" {
+			return errors.New("--id is required")
+		}
+		q := url.Values{"kind": {*kind}, "id": {*id}}
+		var out map[string]any
+		if err := doJSON(http.MethodGet, "/api/v1/library/prompt?"+q.Encode(), nil, &out); err != nil {
+			return err
+		}
+		if *asJSON {
+			printJSON(out)
+			return nil
+		}
+		fmt.Println(out["prompt"])
+		return nil
+	default:
+		return fmt.Errorf("unknown library command %q", args[0])
+	}
 }

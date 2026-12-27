@@ -50,10 +50,13 @@ func TestPreparedAnalysisUsesDeclaredBudgetAndRetainsClaimsUntilCleanup(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
+	if admission.Meta["analysis_models"] != "tesseract" {
+		t.Fatalf("wrong model receipt: %v", admission.Meta)
+	}
 	if _, err := service.OCR(admission.Context, []byte("synthetic")); err != nil {
 		t.Fatal(err)
 	}
-	if acquisitions.Load() != 1 || lease.releases.Load() != 0 {
+	if acquisitions.Load() != 1 || lease.releases.Load() != 0 || admission.Meta[jobs.MetaCapacityRelease] != "" {
 		t.Fatal("prepared analysis reacquired or prematurely released capacity")
 	}
 	cancel()
@@ -63,8 +66,8 @@ func TestPreparedAnalysisUsesDeclaredBudgetAndRetainsClaimsUntilCleanup(t *testi
 	if err := admission.Release(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if lease.releases.Load() != 1 {
-		t.Fatal("cleanup did not release exact claim")
+	if lease.releases.Load() != 1 || admission.Meta[jobs.MetaCapacityRelease] != "released" {
+		t.Fatalf("missing release receipt for the exact claim: %+v", admission.Meta)
 	}
 }
 
@@ -118,8 +121,8 @@ func TestAnalysisAdmissionDenialRollsBackModelReader(t *testing.T) {
 	if err := admission.Release(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if readers.Load() != 0 {
-		t.Fatal("failed admission leaked artifact readers")
+	if readers.Load() != 0 || admission.Meta[jobs.MetaCapacityRelease] != "" {
+		t.Fatalf("failed admission leaked readers or recorded a nonexistent lease: %+v", admission.Meta)
 	}
 }
 

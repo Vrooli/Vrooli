@@ -28,10 +28,10 @@ import { ZoomPhoto } from "./ZoomPhoto";
 import "./viewer.css";
 
 function dateOf(photo: Photo, phone: boolean) {
-  const format = new Intl.DateTimeFormat(
-    getCurrentLocale() === "en" ? "en-GB" : getCurrentLocale(),
-    phone ? { day: "numeric", month: "short" } : { dateStyle: "full" },
-  );
+  const format = new Intl.DateTimeFormat(getCurrentLocale() === "en" ? "en-GB" : getCurrentLocale(), {
+    timeZone: "UTC",
+    ...(phone ? { day: "numeric", month: "short" } : { dateStyle: "full" }),
+  });
   return format.format(new Date(taken(photo)));
 }
 
@@ -56,7 +56,7 @@ export function Viewer() {
   const reference = result || "library:" + id;
   const url = result ? blobUrl(result) : photoUrl(libraryId, id);
   const inTrash = photo?.lifecycle_state === "trashed";
-  const clip = photo && isVideo(photo);
+  const clip = photo && isVideo(photo) && !guest;
   const name = guest ? w("Photo") : photo ? titleOf(photo) : "";
   const direction = document.dir === "rtl" ? -1 : 1;
   const back = () =>
@@ -65,7 +65,13 @@ export function Viewer() {
     if (other) nav("/photo/" + other.id, { replace: true, state });
   };
   const edit = () => nav("/studio/" + id, { state });
-  const heart = () => change(() => favorite(libraryId, id, !photo?.favorite));
+  const [savingHeart, pendingHeart] = useState(false);
+  const heart = async () => {
+    if (savingHeart) return;
+    pendingHeart(true);
+    await change(() => favorite(libraryId, [id], !photo?.favorite));
+    pendingHeart(false);
+  };
   async function remove() {
     const ok = await change(
       () => (inTrash ? library.restoreAsset(libraryId, id) : library.trashAsset(libraryId, id)),
@@ -81,10 +87,11 @@ export function Viewer() {
     );
     if (ok) back();
   }
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } = list;
+  const { hasNextPage, isFetchingNextPage, fetchNextPage, isFetchNextPageError } = list;
   useEffect(() => {
-    if (hasNextPage && !isFetchingNextPage && index >= 0 && index > items.length - 10) void fetchNextPage();
-  }, [index, items.length, hasNextPage, isFetchingNextPage, fetchNextPage]);
+    if (hasNextPage && !isFetchNextPageError && !isFetchingNextPage && index >= 0 && index > items.length - 10)
+      void fetchNextPage();
+  }, [index, items.length, hasNextPage, isFetchingNextPage, fetchNextPage, isFetchNextPageError]);
   useEffect(() => {
     active.current?.scrollIntoView({ inline: "center", block: "nearest" });
   }, [id, index, open, items.length]);
@@ -166,6 +173,8 @@ export function Viewer() {
                 className={photo.favorite ? "full" : ""}
                 label={w("Favourite")}
                 aria-pressed={!!photo.favorite}
+                aria-busy={savingHeart}
+                disabled={savingHeart}
                 onClick={() => void heart()}
               >
                 <Heart size={18} />
@@ -203,9 +212,7 @@ export function Viewer() {
             </button>
           )
         ) : clip ? (
-          // An imported clip uses its own embedded tracks. There is no external caption file.
-          // eslint-disable-next-line jsx-a11y/media-has-caption
-          <video key={id} playsInline controls preload="metadata" src={url} />
+          <Clip key={id} src={url} />
         ) : (
           <ZoomPhoto
             key={reference}
@@ -243,6 +250,16 @@ export function Viewer() {
             <Thumb photo={p} />
           </button>
         ))}
+        {isFetchingNextPage && <span role="status">{w("Loading more photos…")}</span>}
+        {list.error && (
+          <button
+            type="button"
+            className="plain tz-film-retry"
+            onClick={() => void (isFetchNextPageError ? fetchNextPage() : list.refetch())}
+          >
+            {w("Try again")}
+          </button>
+        )}
       </nav>
       {open &&
         !guest &&
@@ -263,5 +280,38 @@ export function Viewer() {
           </aside>
         ))}
     </main>
+  );
+}
+
+function Clip({ src }: { src: string }) {
+  const [state, set] = useState<"opening" | "ready" | "unavailable">("opening");
+  const w = useWords();
+  return state === "unavailable" ? (
+    <div role="alert" className="tz-view-failed">
+      <p>{w("Couldn’t open this file. Check the drive and try again.")}</p>
+      <button className="solid" onClick={() => set("opening")}>
+        {w("Try again")}
+      </button>
+    </div>
+  ) : (
+    <>
+      {/* An imported clip carries its own tracks. There is no external caption file. */}
+      {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
+      <video
+        playsInline
+        controls
+        preload="metadata"
+        src={src}
+        onWaiting={() => set("opening")}
+        onLoadedMetadata={() => set("ready")}
+        onCanPlay={() => set("ready")}
+        onError={() => set("unavailable")}
+      />
+      {state === "opening" && (
+        <span role="status" className="tz-media-wait">
+          {w("Opening…")}
+        </span>
+      )}
+    </>
   );
 }

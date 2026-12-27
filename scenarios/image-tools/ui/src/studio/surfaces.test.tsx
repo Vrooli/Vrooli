@@ -108,7 +108,7 @@ it("paints at display scale and uploads the full-size corrected mask after inver
   await waitFor(()=>expect(done).toHaveBeenCalledWith("out/new"));
   expect(ctx.lineTo).toHaveBeenLastCalledWith(900,1200);
   expect(ctx.lineWidth).toBe(240);
-  expect(upload).toHaveBeenCalledWith(imageFile);
+  expect(upload).toHaveBeenCalledWith(imageFile,expect.any(AbortSignal));
   expect(ctx.encode).toHaveBeenCalledWith(expect.any(Function),"image/png");
 });
 

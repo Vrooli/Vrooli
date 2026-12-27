@@ -23,6 +23,12 @@
           "ref": "api/internal/steps/compound_test.go",
           "phase": "unit",
           "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/steps/batch_test.go",
+          "phase": "unit",
+          "status": "implemented"
         }
       ],
       "criticality": "P1"

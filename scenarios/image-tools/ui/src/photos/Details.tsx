@@ -2,6 +2,7 @@ import { Review } from "./Review";
 import { Agreements } from "./Agreements";
 import { useGo } from "../app/navigation";
 import { useState } from "react";
+import { formatNumber } from "../i18n/format";
 import { Lock, Plus, Unlock, X } from "lucide-react";
 import { photoLibraryClient as library } from "../api/photoLibrary";
 import { stepsApi } from "../api/steps";
@@ -10,6 +11,15 @@ import { useWords } from "../app/words";
 import { useWorkspace } from "../app/workspace";
 import { isVideo, type Photo, useChange, useLibraryData } from "./data";
 import { useDecision } from "./export";
+
+function fileSize(bytes: number) {
+  const unit = bytes < 1000 ? "byte" : bytes < 1e6 ? "kilobyte" : "megabyte";
+  return formatNumber(bytes / (unit === "byte" ? 1 : unit === "kilobyte" ? 1000 : 1e6), {
+    style: "unit",
+    unit,
+    maximumFractionDigits: 2,
+  });
+}
 
 export function Details({
   photo,
@@ -35,12 +45,14 @@ export function Details({
   const used = new Set(subjects.data?.subjects.map((p) => p.id));
   const labels = tags.data?.tags.filter((t) => !t.removed_at && t.review_state !== "rejected") || [];
   const other = people.data?.subjects.filter((p) => !used.has(p.id));
-  const error = subjects.error || tags.error || edits.error || sale.error;
+  const details = [subjects, tags, edits, sale, people];
+  const failed = details.filter((item) => item.error);
   const add = async (label: string) => {
     if (label.trim() && (await change(() => library.addTag(id, asset, label.trim())))) tag("");
   };
   return (
     <div className="tz-detail">
+      {details.some((item) => item.isLoading) && <p role="status">{w("Opening…")}</p>}
       <h3>{w("People and pets")}</h3>
       <div className="chips">
         {subjects.data?.subjects.map((p) => (
@@ -120,14 +132,17 @@ export function Details({
         </>
       )}
       <h3>{w("File")}</h3>
-      <p>{photo.relative_path}</p>
+      <p>
+        <bdi>{photo.relative_path}</bdi>
+      </p>
       <p className="soft">
-        {photo.width} × {photo.height} · {photo.format.toUpperCase()} ·{" "}
-        {Math.max(0.01, photo.size_bytes / 1048576).toFixed(2)} {w("MB")}
+        <bdi dir="ltr">
+          {photo.width} × {photo.height} · {photo.format.toUpperCase()} · {fileSize(photo.size_bytes)}
+        </bdi>
       </p>
       <Review asset={asset} />
       <h3>{w("Changes")}</h3>
-      {!edits.data?.length && <p>{w("Original")}</p>}
+      {edits.data?.length === 0 && <p>{w("Original")}</p>}
       {edits.data?.map((edit) => (
         <button key={edit.id} className="line" onClick={() => nav("/studio/" + asset + "?picture=" + edit.id)}>
           {edit.title} · {edit.steps.length} {w("steps")}
@@ -158,7 +173,7 @@ export function Details({
       ) : (
         <p>{photo.origin || w("Unknown")}</p>
       )}
-      {error && <Problem error={error} />}
+      {failed[0] && <Problem error={failed[0].error} retry={() => failed.forEach((item) => void item.refetch())} />}
       <button type="button" className="plain" onClick={onPrivate}>
         {photo.private ? <Unlock size={17} /> : <Lock size={17} />}
         {w(photo.private ? "Return to Photos" : "Move to Private")}

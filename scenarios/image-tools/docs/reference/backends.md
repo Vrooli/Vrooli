@@ -107,7 +107,7 @@ regenerate. A test (`TestBackendsDocHostToolMatrixUpToDate`) fails the build if
 it drifts. Host tools are declared as data in `internal/tools/<name>/tool.json`
 and surfaced (never auto-fetched) via `image-tools` `service.json` `hostTools`.
 
-<!-- BEGIN GENERATED HOST TOOL MATRIX source=api/internal/ai source_sha256=2f20145d14d45337c6b6a3a87cdd89ea35da148fa0908d9eb0ac3f5f6b5d58f3 block_sha256=fef2621b954207a7f19de4b76b195e1359f7f5f31c19fd61207d431149a08e9a -->
+<!-- BEGIN GENERATED HOST TOOL MATRIX source=api/internal/ai source_sha256=c10fb099d765a47af4cdb5f30a20fcfe4c2085a49328565017387798c94d3e2d block_sha256=fef2621b954207a7f19de4b76b195e1359f7f5f31c19fd61207d431149a08e9a -->
 | Backend (provider) | Host tool | Operations | Install / remediation |
 |---|---|---|---|
 | `diffusers` | `uv` | `text_to_image`, `image_to_image`, `inpaint`, `outpaint`, `background_replace`, `edit_instruct`, `face_swap`, `garment_replace` | `vrooli host install uv` |

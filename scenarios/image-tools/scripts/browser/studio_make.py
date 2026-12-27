@@ -1,5 +1,6 @@
 """Phone editing, pose input and blocked preflight, plus a real collage."""
 import re
+from playwright.sync_api import expect
 from browser import CHROME, URL, page_for, ready, sync_playwright
 from seed import request, seed
 from studio import press, shot, wait_picture
@@ -28,15 +29,17 @@ def exercise(page, ids):
     page.wait_for_url("**/studio/new?*")
     page.locator(".ts-run").wait_for()
     assert page.locator(".ts-run").is_disabled()
-    assert prompt.input_value()==words
+    expect(prompt).to_have_value(words)
     shot(page,"blank")
     press(page, "Done")
     page.wait_for_url(URL + "/make")
     page.get_by_role("heading",name="Unfinished").wait_for()
     page.get_by_role("button",name=re.compile(words)).click()
     page.wait_for_url("**/studio/new?picture=*")
-    page.locator("textarea").wait_for()
-    assert prompt.input_value()==words
+    # Make and Studio share the prompt label. The address can change while
+    # Make's empty field is still mounted and the saved revision is loading.
+    page.locator(".ts-run").wait_for()
+    expect(prompt).to_have_value(words)
     press(page, "Done")
     page.get_by_role("button",name=re.compile("A pose")).click()
     press(page.get_by_role("dialog"), "Cliff walk")

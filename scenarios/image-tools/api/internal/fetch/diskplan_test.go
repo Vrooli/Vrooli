@@ -334,3 +334,23 @@ func TestDiskGrowthCountsUnexpandedBytesAndIgnoresReplays(t *testing.T) {
 	require.Error(t, observe(t.Context(), "aux", math.MaxInt64, -1))
 	require.Nil(t, DiskGrowthObserver(nil))
 }
+
+func TestDeclaredInstallPreviewMatchesAdmissionAndNeverProbes(t *testing.T) {
+	source := Source{DownloadURL: "https://example.invalid/no-network"}
+	for _, expansion := range []int{1, 2} {
+		size, peak := source.DeclaredInstallBytes(123, expansion)
+		require.Equal(t, int64(123<<20), size)
+		plan, err := PlanInstallDiskJob(t.Context(), "owner", "job", t.TempDir(), 123, source, expansion)
+		require.NoError(t, err)
+		var actual int64
+		for _, path := range plan.Paths {
+			actual += path.PeakBytes
+		}
+		require.InDelta(t, actual, peak, 1) // the Hub and home cache can share a path
+	}
+	for _, unknown := range []Source{source, {LocalPath: "/external"}} {
+		size, peak := unknown.DeclaredInstallBytes(0, 1)
+		require.Zero(t, size)
+		require.Zero(t, peak)
+	}
+}

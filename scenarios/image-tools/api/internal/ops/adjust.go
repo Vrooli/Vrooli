@@ -14,16 +14,7 @@ import (
 // identity value (0 for percent deltas, 0 for gamma meaning "unchanged", 0 for
 // hue degrees).
 func Adjust(img image.Image, p *Settings) (image.Image, error) {
-	out := imaging.Clone(img)
-	if p.Brightness != 0 {
-		out = imaging.AdjustBrightness(out, p.Brightness)
-	}
-	if p.Contrast != 0 {
-		out = imaging.AdjustContrast(out, p.Contrast)
-	}
-	if p.Gamma != 0 && p.Gamma != 1 {
-		out = imaging.AdjustGamma(out, p.Gamma)
-	}
+	out := adjustLevels(img, p)
 	if p.Saturation != 0 {
 		out = imaging.AdjustSaturation(out, p.Saturation)
 	}
@@ -31,6 +22,49 @@ func Adjust(img image.Image, p *Settings) (image.Image, error) {
 		out = adjustHue(out, p.Hue)
 	}
 	return out, nil
+}
+
+// Brightness, contrast and gamma each map an 8-bit channel independently.
+// Send a 256-value ramp through the original functions, preserving their
+// exact rounding, then apply the combined table once to the full picture.
+func adjustLevels(img image.Image, p *Settings) image.Image {
+	type level struct {
+		apply func(image.Image, float64) *image.NRGBA
+		value float64
+	}
+	steps := make([]level, 0, 3)
+	if p.Brightness != 0 {
+		steps = append(steps, level{imaging.AdjustBrightness, p.Brightness})
+	}
+	if p.Contrast != 0 {
+		steps = append(steps, level{imaging.AdjustContrast, p.Contrast})
+	}
+	if p.Gamma != 0 && p.Gamma != 1 {
+		steps = append(steps, level{imaging.AdjustGamma, p.Gamma})
+	}
+	switch len(steps) {
+	case 0:
+		return img
+	case 1:
+		return steps[0].apply(img, steps[0].value)
+	}
+	ramp := image.NewNRGBA(image.Rect(0, 0, 256, 1))
+	for i := range 256 {
+		ramp.Pix[4*i], ramp.Pix[4*i+3] = byte(i), 255
+	}
+	for _, step := range steps {
+		ramp = step.apply(ramp, step.value)
+	}
+	var table [256]uint8
+	for i := range table {
+		table[i] = ramp.Pix[i*4]
+	}
+	out := imaging.Clone(img)
+	for i := 0; i < len(out.Pix); i += 4 {
+		pixel := out.Pix[i : i+3]
+		pixel[0], pixel[1], pixel[2] = table[pixel[0]], table[pixel[1]], table[pixel[2]]
+	}
+	return out
 }
 
 // Filter applies a single named effect: grayscale, sepia, invert, blur, or

@@ -128,3 +128,72 @@ func TestWatchJobUnknownIsNotFound(t *testing.T) {
 		t.Fatalf("code = %v, want NotFound (err=%v)", connect.CodeOf(err), err)
 	}
 }
+
+// A held job cannot send worker progress. The first snapshot must flush
+// immediately. Resuming must finish over the same connection.
+func TestWatchJobWhilePaused(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	d := db.NewSQLite(t)
+	if err := apidb.EnsureSchemas(ctx, d, apidb.SchemaProviderFunc(internaljobs.Schema)); err != nil {
+		t.Fatal(err)
+	}
+	mgr := internaljobs.New(d, internaljobs.Config{
+		Clock:     schedule.System(),
+		Resumable: func(string) bool { return true },
+		Runner: func(context.Context, internaljobs.Job, func(int, string)) (internaljobs.Result, error) {
+			return internaljobs.Result{}, nil
+		},
+	})
+	if err := mgr.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	defer mgr.Close()
+	if err := mgr.Quiesce(ctx); err != nil {
+		t.Fatal(err)
+	}
+	job, err := mgr.Submit(ctx, internaljobs.Spec{Operation: "resize", Lane: internaljobs.LaneCPU})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := mgr.Schedule(ctx, job.ID, "pause"); err != nil {
+		t.Fatal(err)
+	}
+	srv := server.New(server.Deps{Clock: schedule.System(), Logger: log.Default()}, jobsH.Module(mgr, nil, log.Default()))
+	live := httpxtest.NewLiveServer(t, srv)
+	client := jobsconnect.NewJobsServiceClient(live.Client, live.URL)
+	list, err := client.ListJobs(ctx, connect.NewRequest(&jobsv1.ListJobsRequest{Activity: true, Limit: 1}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list.Msg.Jobs) != 1 || list.Msg.Jobs[0].Id != job.ID || !list.Msg.Jobs[0].GetCanPause() || list.Msg.Jobs[0].ResultMeta["start_after"] != "paused" {
+		t.Fatalf("paused activity = %v", list.Msg)
+	}
+	stream, err := client.WatchJob(ctx, connect.NewRequest(&jobsv1.WatchJobRequest{Id: job.ID}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stream.Close()
+	if !stream.Receive() {
+		t.Fatalf("no queued event before release: %v", stream.Err())
+	}
+	if first := stream.Msg(); first.JobId != job.ID || first.State != jobsv1.JobState_JOB_STATE_QUEUED || first.Message != "Paused" {
+		t.Fatalf("queued replay = %v", first)
+	}
+	if err := mgr.Schedule(ctx, job.ID, "resume"); err != nil {
+		t.Fatal(err)
+	}
+	if err := mgr.Resume(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var final jobsv1.JobState
+	for stream.Receive() {
+		if stream.Msg().JobId != job.ID {
+			t.Fatalf("received a different job: %v", stream.Msg())
+		}
+		final = stream.Msg().State
+	}
+	if err := stream.Err(); err != nil || final != jobsv1.JobState_JOB_STATE_SUCCEEDED {
+		t.Fatalf("final = %v err = %v", final, err)
+	}
+}

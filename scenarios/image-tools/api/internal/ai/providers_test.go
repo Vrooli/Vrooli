@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"image-tools/internal/backends"
 	"image-tools/internal/capability"
@@ -786,12 +788,12 @@ func TestExecProvider_PrefersGPUAlias(t *testing.T) {
 func TestTorchCUDAProbeRejectsCPUOnlyAndBrokenRuntimes(t *testing.T) {
 	for _, tc := range []struct {
 		name, body string
-		want       bool
+		want       gpuResult
 	}{
-		{"cuda", "#!/bin/sh\nprintf 'cuda-ready\\n'\n", true},
-		{"cpu", "#!/bin/sh\nprintf 'cpu-only\\n'\n", false},
-		{"failed", "#!/bin/sh\nprintf 'cuda-ready\\n'\nexit 1\n", false},
-		{"unrecognized", "#!/bin/sh\nprintf 'unexpected\\n'\n", false},
+		{"cuda", "#!/bin/sh\nprintf 'cuda-ready\\n'\n", gpuReady},
+		{"cpu", "#!/bin/sh\nprintf 'cpu-only\\n'\n", gpuCPUOnly},
+		{"failed", "#!/bin/sh\nprintf 'cuda-ready\\n'\nexit 1\n", gpuUnknown},
+		{"unrecognized", "#!/bin/sh\nprintf 'unexpected\\n'\n", gpuUnknown},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			python := filepath.Join(t.TempDir(), "python")
@@ -803,30 +805,42 @@ func TestTorchCUDAProbeRejectsCPUOnlyAndBrokenRuntimes(t *testing.T) {
 			}
 		})
 	}
-	if probeTorchCUDA(context.Background(), "") {
+	if probeTorchCUDA(context.Background(), "") != gpuUnknown {
 		t.Fatal("missing runtime advertised CUDA")
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if probeTorchCUDA(ctx, "/bin/sh") {
+	if probeTorchCUDA(ctx, "/bin/sh") != gpuUnknown {
 		t.Fatal("cancelled probe advertised CUDA")
 	}
 }
 
 func TestPythonGPUCapabilityRecoversAfterEnvironmentConverges(t *testing.T) {
-	ready := false
-	probes := 0
-	p := execProvider{backendProcess: backendProcess{program: pythonProgram, pythonInterpreter: "/private/pyenv/bin/python", gpuCapable: true, gpuProbe: func(context.Context, string) bool { probes++; return ready }}}
-	if p.GPUCapable() {
-		t.Fatal("unprovisioned Torch runtime advertised CUDA")
-	}
-	ready = true
-	if !p.GPUCapable() {
-		t.Fatal("asynchronous environment convergence remained pinned to CPU until restart")
-	}
-	if !p.GPUCapable() || probes != 2 {
-		t.Fatalf("repeated operation checks caused %d probes, want one failure and one shared success", probes)
-	}
+	synctest.Test(t, func(t *testing.T) {
+		probes := 0
+		status := gpuUnknown
+		probe := cachedGPUProbe(func(ctx context.Context, path string) gpuResult {
+			probes++
+			return status
+		})
+		provider := func() *backendProcess {
+			return &backendProcess{program: pythonProgram, pythonInterpreter: "/private/pyenv/bin/python", gpuCapable: true, gpuProbe: probe}
+		}
+		first, second := provider(), provider()
+		if first.GPUCapable() || second.GPUCapable() || probes != 1 {
+			t.Fatal("unverified CUDA or repeated imports during setup")
+		}
+		status = gpuReady
+		time.Sleep(time.Second)
+		if !first.GPUCapable() || !second.GPUCapable() || probes != 2 {
+			t.Fatalf("failed probe did not recover once across both providers: %d", probes)
+		}
+		status = gpuCPUOnly
+		time.Sleep(30 * time.Second)
+		if second.GPUCapable() || first.GPUCapable() || probes != 3 {
+			t.Fatal("one provider retained stale GPU support")
+		}
+	})
 }
 
 // A GPU run that dies because another service took the GPU memory the lease

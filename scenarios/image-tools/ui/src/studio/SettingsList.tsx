@@ -23,7 +23,7 @@ export function SettingsList({settings, values, onChange, onTest, expert}: Setti
     const options=s.type==="pos"?["top-left","top","top-right","left","center","right","bottom-left","bottom","bottom-right"]:s.options;
     const name = <span>{label}{expert && <> <small>{s.id}</small></>}</span>;
     if (s.type === "slider") return <div key={s.id} className="ts-range">
-      <label>{name}<output>{value}{s.unit}</output>
+      <label>{name}<output dir="ltr">{value}{s.unit}</output>
         <input type="range" aria-label={label} {...range} value={value} onDoubleClick={() => change(s.default)} onChange={e => change(e.target.valueAsNumber)} />
       </label>
       {onTest && <button type="button" title={tr("Test strip")} aria-label={tr("Test strip")+" · "+label} onClick={() => onTest(s)}><Columns3 size={17}/></button>}
@@ -32,7 +32,7 @@ export function SettingsList({settings, values, onChange, onTest, expert}: Setti
       {s.type === "switch" ? <input type="checkbox" checked={raw === true} onChange={e => change(e.target.checked)}/>
         : options?.length ? <select value={value} aria-label={label} onChange={e => change(e.target.value)}>
           {options.map(option => <option key={option} value={option}>{tr(option)}</option>)}</select>
-        : s.type === "number" ? <span><input aria-label={label} type="number" {...range} value={value} onChange={e => change(e.target.value === "" ? "" : e.target.valueAsNumber)} onBlur={() => { if (value === "") change(s.default); }} /> {s.unit}</span>
+        : s.type === "number" ? <span dir="ltr"><input aria-label={label} type="number" {...range} value={value} onChange={e => change(e.target.value === "" ? "" : e.target.valueAsNumber)} onBlur={() => { if (value === "") change(s.default); }} /> {s.unit}</span>
         : s.type === "colour" ? <input aria-label={label} type="color" value={/^#[a-f\d]{6}$/i.test(String(value)) ? value : "#000000"} onChange={e => change(e.target.value)}/>
         : <input aria-label={label} type="text" value={value} onChange={e => change(e.target.value)} />}
     </label>;

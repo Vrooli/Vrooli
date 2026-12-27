@@ -36,6 +36,12 @@
           "ref": "scripts/browser/studio_clip.py",
           "phase": "integration",
           "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "scripts/browser/studio_recovery.py",
+          "phase": "integration",
+          "status": "implemented"
         }
       ]
     }

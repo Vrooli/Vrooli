@@ -41,10 +41,9 @@ func (f *fakeJobSource) ListRouteRefusals(context.Context, int) ([]internaljobs.
 	return f.refused, nil
 }
 
-func (f *fakeJobSource) ListCostRecords(context.Context, int) ([]internaljobs.Job, error) {
-	return f.finished, nil
+func (f *fakeJobSource) CloudLedger(context.Context, int) ([]internaljobs.Job, []internaljobs.Job, error) {
+	return f.finished, f.active, nil
 }
-func (f *fakeJobSource) ListActive(context.Context) ([]internaljobs.Job, error) { return f.active, nil }
 
 var (
 	routeNow     = time.Date(2026, 11, 21, 12, 0, 0, 0, time.UTC)
@@ -341,16 +340,16 @@ func TestSpendLedgerEnforcesTheRollingDailyCapFromRecordedCost(t *testing.T) {
 			t.Fatalf("err = %v", err)
 		}
 	})
-	t.Run("in-flight cloud jobs are committed, but only those created earlier", func(t *testing.T) {
+	t.Run("earlier queued cloud jobs reserve their estimate ahead of later queued work", func(t *testing.T) {
 		rig := newRouteRig(t, noGPUHost, nil)
 		cloud, _ := json.Marshal(Payload{Tier: backends.TierBYOK.String(), Route: &RouteState{EstimatedCostUSD: 2.9}})
-		rig.jobs.active = []internaljobs.Job{{ID: "in-flight", CreatedAt: routeNow.Add(-time.Minute), Payload: cloud}}
+		rig.jobs.active = []internaljobs.Job{{ID: "in-flight", State: internaljobs.StateQueued, CreatedAt: routeNow.Add(-time.Minute), Payload: cloud}}
 		if plan := rig.plan(t, PlanRequest{Prompt: hatPrompt}); plan.Tier == backends.TierBYOK.String() {
 			t.Fatalf("$2.90 already committed in flight: %+v", plan)
 		}
-		recorded, committed, _, err := rig.engine.cloudSpend(context.Background(), "me", routeNow.Add(-2*time.Minute))
-		if err != nil || recorded != 0 || committed != 0 {
-			t.Fatalf("a later job must not hold back an earlier one: %v %v %v", recorded, committed, err)
+		ledger, err := rig.engine.cloudSpend(context.Background(), "me", routeNow.Add(-2*time.Minute))
+		if err != nil || ledger.dailyRecorded != 0 || ledger.dailyPending != 0 {
+			t.Fatalf("a later job must not hold back an earlier one: %v %v", ledger, err)
 		}
 	})
 	t.Run("failed jobs count the attempt costs the gateway reported", func(t *testing.T) {
@@ -928,7 +927,7 @@ func TestOwnerMonthlyBudgetCountsPreviousDaysAndPendingJobs(t *testing.T) {
 	}
 	d := &safety.Decisions{DB: db}
 	ctx := safety.WithDecisions(access.WithOwner(t.Context(), "first"), d)
-	if err := d.SaveSettings(ctx, safety.Settings{MonthlyUSD: 1, Away: "ask"}); err != nil {
+	if err := d.SaveSettings(ctx, safety.Settings{MonthlyUSD: 1, Away: "ask"}, ""); err != nil {
 		t.Fatal(err)
 	}
 	before := routeNow.Add(-72 * time.Hour)
@@ -952,5 +951,91 @@ func TestOwnerMonthlyBudgetCountsPreviousDaysAndPendingJobs(t *testing.T) {
 	ledger.finished = make([]internaljobs.Job, routeLedgerRowLimit)
 	if err := check(); !errors.Is(err, ErrSpendCap) {
 		t.Fatalf("truncated spend ledger allowed %v", err)
+	}
+}
+
+func TestMonthlySpendingSeparatesOwnersAndCommitments(t *testing.T) {
+	r := newRouteRig(t, noGPUHost, nil)
+	ctx := access.WithOwner(t.Context(), "first")
+	at := routeNow.Add(-time.Hour)
+	old := routeNow.AddDate(0, -1, 0)
+	r.jobs.finished = []internaljobs.Job{
+		{ID: "other", Owner: "second", State: internaljobs.StateSucceeded, FinishedAt: &at, Meta: costProvened("1.50")},
+		{ID: "mine", Owner: "first", State: internaljobs.StateSucceeded, FinishedAt: &at, Meta: costProvened("0.005")},
+		{ID: "old", Owner: "first", State: internaljobs.StateSucceeded, FinishedAt: &old, Meta: costProvened("1.04")},
+	}
+	payload, _ := json.Marshal(Payload{Tier: backends.TierBYOK.String(), Route: &RouteState{EstimatedCostUSD: 0.70}})
+	r.jobs.active = []internaljobs.Job{{ID: "p", Owner: "first", CreatedAt: at, Payload: payload}, {ID: "q", Owner: "second", CreatedAt: at, Payload: payload}}
+	got, err := r.engine.MonthlySpending(ctx)
+	if err != nil || got.RecordedUSD != 0.005 || got.PendingUSD != 0.7 || got.ResetsAt.Format(time.RFC3339) != "2026-12-01T00:00:00Z" {
+		t.Fatalf("incorrect owner spend %+v %v", got, err)
+	}
+	err = r.engine.checkSpend(ctx, "new", routeNow, 0.2, 0.25)
+	if !errors.Is(err, ErrSpendCap) || strings.Contains(err.Error(), "1.50") || strings.Contains(err.Error(), "1.40") {
+		t.Fatalf("unaccounted or disclosed another owner's usage: %v", err)
+	}
+}
+
+func TestOnlineSpendingOffRefusesEvenSubCentEstimates(t *testing.T) {
+	for _, raw := range []string{"0", "NaN", "Inf", "-1"} {
+		_, err := RouteConfigFromEnv(func(k string) string {
+			if k == EnvCloudCostEstimates {
+				return RoleGenerateDefault + "=" + raw
+			}
+			return ""
+		})
+		if err == nil {
+			t.Errorf("accepted invalid price %s", raw)
+		}
+	}
+	db := dbtest.NewSQLite(t)
+	if _, err := db.Exec(safety.Schema()); err != nil {
+		t.Fatal(err)
+	}
+	d := &safety.Decisions{DB: db}
+	ctx := safety.WithDecisions(access.WithOwner(t.Context(), "owner"), d)
+	engine := &Engine{deps: Deps{Route: DefaultRouteConfig(), Jobs: &fakeJobSource{}}}
+	cfg := &engine.deps.Route
+	cfg.CostEstimates[RoleGenerateDefault] = 1e-10
+	for _, test := range []struct {
+		limit              string
+		perJob, day, month float64
+	}{
+		{"per-job", 0, 1, 1},
+		{"daily", 1, 0, 1},
+		{"monthly", 1, 1, 0},
+	} {
+		cfg.MaxJobUSD, cfg.MaxDailyUSD = test.perJob, test.day
+		if err := d.SaveSettings(ctx, safety.Settings{MonthlyUSD: test.month, Away: "ask"}, ""); err != nil {
+			t.Fatal(err)
+		}
+		pl := Payload{Tier: "byok-cloud", Params: map[string]string{"openrouter_role": RoleGenerateDefault}}
+		err := engine.admitCloudSpend(ctx, internaljobs.Job{ID: "new", CreatedAt: routeNow}, pl)
+		if !errors.Is(err, ErrSpendCap) || !strings.Contains(err.Error(), test.limit) {
+			t.Errorf("expected %s to stop online work, got %v", test.limit, err)
+		}
+	}
+	if err := engine.checkSpend(ctx, "new", routeNow, 0, 1); !errors.Is(err, ErrSpendUnavailable) {
+		t.Errorf("missing price did not fail closed: %v", err)
+	}
+	if !exceedsBudget(1, 1e-16, 1) || exceedsBudget(0.1, 0.2, 0.3) {
+		t.Error("a fully used allowance must stay closed, a matching quote must fit")
+	}
+}
+
+func TestSpendResumingAnOlderJobCountsNewerWorkAlreadyInProgress(t *testing.T) {
+	rig := newRouteRig(t, noGPUHost, nil)
+	later, err := json.Marshal(Payload{Tier: backends.TierBYOK.String(), Variations: 3, Params: map[string]string{"openrouter_role": RoleEditIdentity}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rig.engine.deps.Route.MaxDailyUSD = .5
+	job := internaljobs.Job{ID: "newer", CreatedAt: routeNow, Payload: later}
+	for _, state := range []internaljobs.State{internaljobs.StateAdmitting, internaljobs.StateRunning, internaljobs.StateCanceling} {
+		job.State = state
+		rig.jobs.active = []internaljobs.Job{job}
+		if err := rig.engine.checkSpend(t.Context(), "resumed", routeNow.Add(-time.Minute), .1, .25); !errors.Is(err, ErrSpendCap) {
+			t.Errorf("ignored newer %s commitment while resuming: %v", state, err)
+		}
 	}
 }

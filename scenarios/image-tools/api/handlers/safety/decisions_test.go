@@ -398,3 +398,30 @@ func TestPrivateOnlineAdmissionNeedsOwnerForThisRequest(t *testing.T) {
 		}
 	}
 }
+
+func TestStaleDeviceCannotRestoreAnOldBudgetOrPermission(t *testing.T) {
+	f := newFixture(t)
+	ctx := t.Context()
+	initial := f.request(ctx, "GET", "settings", "")
+	current := initial.Header().Get("ETag")
+	put := func(etag string, body string) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		req := httptest.NewRequestWithContext(ctx, "PUT", "/api/v1/safety/settings", strings.NewReader(body))
+		req.Header.Set("If-Match", etag)
+		f.router.ServeHTTP(w, req)
+		return w
+	}
+	a := put(current, `{"away":"no","monthly_usd":0}`)
+	b := put(current, `{"away":"yes","monthly_usd":99,"sell":true}`)
+	if current == "" || a.Code != 200 || b.Code != 412 || b.Header().Get("Cache-Control") != "private, no-store" {
+		t.Fatalf("stale write at %q after first %d returned %d %s", current, a.Code, b.Code, b.Body)
+	}
+	settings, err := f.d.Settings(ctx)
+	if err != nil || settings.MonthlyUSD != 0 || settings.Away != "no" {
+		t.Fatalf("stale policy leaked %+v %v", settings, err)
+	}
+	c := put(a.Header().Get("ETag"), `{"away":"no","monthly_usd":0,"sell":true}`)
+	if c.Code != 200 || c.Header().Get("ETag") == a.Header().Get("ETag") {
+		t.Fatalf("could not save after refreshing %d %s", c.Code, c.Body)
+	}
+}

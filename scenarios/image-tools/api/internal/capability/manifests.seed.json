@@ -855,6 +855,7 @@
     {
       "id": "denoise",
       "summary": "Reduce noise / deblur an image",
+      "keep_frame": true,
       "family": "enhance",
       "mechanism": "infer",
       "io": {"inputs": [{"name": "image", "kind": "image", "required": true}], "output": {"kind": "image"}},

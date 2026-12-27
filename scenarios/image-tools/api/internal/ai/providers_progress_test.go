@@ -174,8 +174,13 @@ func TestExecProvider_GPUCapableProbe(t *testing.T) {
 				name:       "stable-diffusion.cpp",
 				program:    "sd",
 				gpuCapable: typeCap,
-				gpuProbe:   probe,
-				lookPath:   func(string) (string, error) { return "/usr/bin/sd", nil },
+				gpuProbe: cachedGPUProbe(func(ctx context.Context, path string) gpuResult {
+					if probe(ctx, path) {
+						return gpuReady
+					}
+					return gpuCPUOnly
+				}),
+				lookPath: func(string) (string, error) { return "/usr/bin/sd", nil },
 			},
 		}
 	}
@@ -226,10 +231,13 @@ func TestStableDiffusionGPUCapabilityRecoversWhenPreferredExecutableAppears(t *t
 			}
 			return "", errors.New("not found")
 		},
-		gpuProbe: func(_ context.Context, program string) bool {
+		gpuProbe: cachedGPUProbe(func(_ context.Context, program string) gpuResult {
 			probeCalls++
-			return program == "/opt/vrooli/bin/sd-gpu"
-		},
+			if program == "/opt/vrooli/bin/sd-gpu" {
+				return gpuReady
+			}
+			return gpuCPUOnly
+		}),
 	}}
 	if p.GPUCapable() {
 		t.Fatal("CPU-only sd executable was reported GPU-capable")

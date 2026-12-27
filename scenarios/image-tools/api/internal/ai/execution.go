@@ -12,6 +12,7 @@ import (
 	"image-tools/internal/backends"
 	internaljobs "image-tools/internal/jobs"
 	"image-tools/internal/opid"
+	"image-tools/internal/safety"
 )
 
 // run accepts a scheduler-owned admission. Direct callers use the same
@@ -43,7 +44,7 @@ func (e *Engine) run(ctx context.Context, op string, job internaljobs.Job, emit 
 		return internaljobs.Result{}, errors.New("ai: execution was not admitted")
 	}
 	record.init(e.deps.Route, p.payload)
-	return e.execute(ctx, *p, op, job.ID, &record, emit)
+	return e.execute(ctx, *p, op, job, &record, emit)
 }
 
 func releaseDirect(ctx context.Context, a internaljobs.Admission, result *internaljobs.Result) error {
@@ -64,7 +65,7 @@ func releaseDirect(ctx context.Context, a internaljobs.Admission, result *intern
 
 // execute owns temporary files and unreviewed variations until the whole
 // batch is ready for review. No earlier output survives a later worker failure.
-func (e *Engine) execute(ctx context.Context, p preparedExecution, op, jobID string, r *executionRecord, emit func(int, string)) (result internaljobs.Result, runErr error) {
+func (e *Engine) execute(ctx context.Context, p preparedExecution, op string, job internaljobs.Job, r *executionRecord, emit func(int, string)) (result internaljobs.Result, runErr error) {
 	emit(5, fmt.Sprintf("selected %s on %s", p.model.ID, p.selection.Tier))
 	dir, err := os.MkdirTemp("", "imgtools-ai-*")
 	if err != nil {
@@ -92,14 +93,14 @@ func (e *Engine) execute(ctx context.Context, p preparedExecution, op, jobID str
 	if err != nil {
 		return result, err
 	}
-	pl.Adapters, err = e.materializeConditioningImages(ctx, dir, jobID, pl, in.image, emit)
+	pl.Adapters, err = e.materializeConditioningImages(ctx, dir, job.ID, pl, in.image, emit)
 	if err != nil {
 		return result, err
 	}
 	if err := e.produce(ctx, p, op, dir, in, r, emit); err != nil {
 		return result, errors.Join(err, e.deleteOutputs(ctx, r.keys))
 	}
-	return e.finish(ctx, p, op, jobID, r, emit)
+	return e.finish(ctx, p, op, job, r, emit)
 }
 
 func (e *Engine) produce(ctx context.Context, p preparedExecution, op, dir string, in inputFiles, r *executionRecord, emit func(int, string)) error {
@@ -150,7 +151,7 @@ func (p *preparedExecution) releaseModel(ctx context.Context) error {
 	return p.finishInference(cleanup)
 }
 
-func (e *Engine) finish(ctx context.Context, p preparedExecution, op, jobID string, r *executionRecord, emit func(int, string)) (internaljobs.Result, error) {
+func (e *Engine) finish(ctx context.Context, p preparedExecution, op string, job internaljobs.Job, r *executionRecord, emit func(int, string)) (internaljobs.Result, error) {
 	meta := r.completed(p.payload)
 	required, scan := e.outputChecks(op, p.payload.AutoScanNSFW)
 	if required || scan {
@@ -163,9 +164,10 @@ func (e *Engine) finish(ctx context.Context, p preparedExecution, op, jobID stri
 	}
 	keys := r.keys
 	if required {
-		emit(92, "reviewing output for the non-configurable safety boundary")
+		emit(92, "Checking the picture before release")
+		ctx = safety.WithReviewJob(ctx, job.Priority.Tier(), func(message string) { emit(92, message) })
 		source := ReviewSource{NSFWCapable: p.model.CapabilityLabels.NSFWCapable, InstalledOnly: p.payload.InstalledOnly}
-		report, allowed, err := e.reviewOutputs(ctx, jobID, keys, source, emit)
+		report, allowed, err := e.reviewOutputs(ctx, job.ID, keys, source, emit)
 		report.addTo(meta)
 		if err != nil {
 			return internaljobs.Result{Meta: meta}, err

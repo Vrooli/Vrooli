@@ -42,8 +42,7 @@ func TestVideoEditThroughDurableJobs(t *testing.T) {
 	if _, err := video.Discover(); err != nil {
 		t.Skip(err)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 35*time.Second)
-	defer cancel()
+	ctx := t.Context()
 	root := t.TempDir()
 	input := filepath.Join(root, "source.mp4")
 	cmd := exec.CommandContext(ctx, "ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=288x192:r=24,noise=alls=12:allf=t",
@@ -132,6 +131,17 @@ func TestVideoEditThroughDurableJobs(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer manager.Close()
+	// The suite limits this workflow. Bound and time each job separately
+	// so earlier FFmpeg work cannot spend the next job's entire budget.
+	wait := func(id string) (jobs.Job, error) {
+		t.Helper()
+		waitCtx, stop := context.WithTimeout(ctx, 35*time.Second)
+		defer stop()
+		started := time.Now()
+		job, err := manager.Wait(waitCtx, id)
+		t.Logf("%s %s waited %s (%s)", job.Operation, id, time.Since(started).Round(time.Millisecond), job.State)
+		return job, err
+	}
 	router := mux.NewRouter()
 	Module(store, manager, disk, log.Default(), face).Mount(router)
 
@@ -194,7 +204,7 @@ func TestVideoEditThroughDurableJobs(t *testing.T) {
 	if accepted.Code != 202 || id == "" {
 		t.Fatalf("submit: %d %s", accepted.Code, accepted.Body.String())
 	}
-	job, err := manager.Wait(ctx, id)
+	job, err := wait(id)
 	if err != nil || job.State != jobs.StateSucceeded || job.Meta["width"] != "128" || job.Meta["duration_ms"] != "1500" {
 		t.Fatalf("wait: %+v, %v", job, err)
 	}
@@ -248,7 +258,7 @@ func TestVideoEditThroughDurableJobs(t *testing.T) {
 	if watermarked.Code != http.StatusAccepted || markID == "" {
 		t.Fatalf("overlay submission: %d %s", watermarked.Code, watermarked.Body.String())
 	}
-	markedJob, err := manager.Wait(ctx, markID)
+	markedJob, err := wait(markID)
 	if err != nil || markedJob.State != jobs.StateSucceeded || markedJob.Meta["overlay_review_frames"] != "1" || markedJob.Meta["output_review_frames"] != "48" {
 		t.Fatalf("reviewed overlay job: %+v %v", markedJob, err)
 	}
@@ -273,7 +283,7 @@ func TestVideoEditThroughDurableJobs(t *testing.T) {
 	if refused.Code != http.StatusAccepted {
 		t.Fatalf("refusal fixture submission: %d %s", refused.Code, refused.Body.String())
 	}
-	refusedJob, err := manager.Wait(ctx, refused.Header().Get("X-Image-Tools-Job-Id"))
+	refusedJob, err := wait(refused.Header().Get("X-Image-Tools-Job-Id"))
 	if err != nil || refusedJob.State != jobs.StateFailed || refusedJob.ResultRef != "" || !strings.Contains(refusedJob.Error, "overlay review") {
 		t.Fatalf("refused overlay published or lost its refusal: %+v %v", refusedJob, err)
 	}
@@ -285,7 +295,7 @@ func TestVideoEditThroughDurableJobs(t *testing.T) {
 	if w.Code != http.StatusAccepted {
 		t.Fatalf("queue stills: %d %s", w.Code, w.Body.String())
 	}
-	stills, err := manager.Wait(ctx, w.Header().Get("X-Image-Tools-Job-Id"))
+	stills, err := wait(w.Header().Get("X-Image-Tools-Job-Id"))
 	if err != nil || stills.State != jobs.StateSucceeded || stills.Meta["mime"] != "image/png" ||
 		stills.Meta["source_review_frames"] != "48" || stills.Meta["requested_timestamps_ms"] != "[0,1000]" {
 		t.Fatalf("stills job: %+v, %v", stills, err)
@@ -304,7 +314,7 @@ func TestVideoEditThroughDurableJobs(t *testing.T) {
 	if w.Code != http.StatusAccepted {
 		t.Fatalf("queue analysis: %d %s", w.Code, w.Body.String())
 	}
-	assessment, err := manager.Wait(ctx, w.Header().Get("X-Image-Tools-Job-Id"))
+	assessment, err := wait(w.Header().Get("X-Image-Tools-Job-Id"))
 	if err != nil || assessment.State != jobs.StateSucceeded || assessment.Meta["sample_count"] != "2" ||
 		assessment.Meta["source_review_frames"] != "0" || assessment.Meta["mime"] != "application/json" {
 		t.Fatalf("analysis job: %+v, %v", assessment, err)
@@ -328,7 +338,7 @@ func TestVideoEditThroughDurableJobs(t *testing.T) {
 	if w.Code != http.StatusAccepted {
 		t.Fatalf("queue aggregate analysis: %d %s", w.Code, w.Body.String())
 	}
-	aggregateJob, err := manager.Wait(ctx, w.Header().Get("X-Image-Tools-Job-Id"))
+	aggregateJob, err := wait(w.Header().Get("X-Image-Tools-Job-Id"))
 	if err != nil || aggregateJob.State != jobs.StateSucceeded || aggregateJob.Meta["analyzed_frames"] != "48" || aggregateJob.Meta["mime"] != "application/json" {
 		t.Fatalf("aggregate analysis job: %+v, %v", aggregateJob, err)
 	}
@@ -349,7 +359,7 @@ func TestVideoEditThroughDurableJobs(t *testing.T) {
 	if w.Code != http.StatusAccepted {
 		t.Fatalf("queue comparison: %d %s", w.Code, w.Body.String())
 	}
-	compared, err := manager.Wait(ctx, w.Header().Get("X-Image-Tools-Job-Id"))
+	compared, err := wait(w.Header().Get("X-Image-Tools-Job-Id"))
 	if err != nil || compared.State != jobs.StateSucceeded || compared.Meta["analyzed_frames"] != "48" {
 		t.Fatalf("comparison job: %+v, %v", compared, err)
 	}
@@ -373,7 +383,7 @@ func TestVideoEditThroughDurableJobs(t *testing.T) {
 	if w.Code != http.StatusAccepted {
 		t.Fatalf("queue OCR: %d %s", w.Code, w.Body.String())
 	}
-	text, err := manager.Wait(ctx, w.Header().Get("X-Image-Tools-Job-Id"))
+	text, err := wait(w.Header().Get("X-Image-Tools-Job-Id"))
 	if err != nil || text.State != jobs.StateSucceeded || text.Meta["model_id"] != "tesseract" || text.Meta["sample_count"] != "2" {
 		t.Fatalf("OCR job: %+v, %v", text, err)
 	}
@@ -408,7 +418,7 @@ func TestVideoEditThroughDurableJobs(t *testing.T) {
 		t.Fatalf("queue joined clips: %d %s", w.Code, w.Body.String())
 	}
 	joinedID := w.Header().Get("X-Image-Tools-Job-Id")
-	joined, err := manager.Wait(ctx, joinedID)
+	joined, err := wait(joinedID)
 	if err != nil || joined.State != jobs.StateSucceeded || joined.Meta["source_review_frames"] != "58" ||
 		joined.Meta["output_review_frames"] != "87" || joined.Meta["has_audio"] != "true" || joined.Meta["duration_ms"] != "3000" {
 		t.Fatalf("joined job: %+v, %v", joined, err)
@@ -472,7 +482,7 @@ func TestVideoEditThroughDurableJobs(t *testing.T) {
 		if w.Code != http.StatusAccepted {
 			t.Fatalf("queue %s loop: %d %s", format, w.Code, w.Body.String())
 		}
-		loop, err := manager.Wait(ctx, w.Header().Get("X-Image-Tools-Job-Id"))
+		loop, err := wait(w.Header().Get("X-Image-Tools-Job-Id"))
 		if err != nil || loop.State != jobs.StateSucceeded || loop.Meta["mime"] != "image/"+format ||
 			loop.Meta["source_review_frames"] != "48" || loop.Meta["output_review_frames"] != "9" {
 			t.Fatalf("decode and review the %s loop: %+v, %v", format, loop, err)
@@ -502,7 +512,7 @@ func TestVideoEditThroughDurableJobs(t *testing.T) {
 	if a := submitTo(videoSegmentPath, "background-refused", cutout, pngBytes(t, 19, 19)); a.Code != http.StatusAccepted {
 		t.Fatalf("background refusal fixture: %d %s", a.Code, a.Body.String())
 	} else {
-		job, err := manager.Wait(ctx, a.Header().Get("X-Image-Tools-Job-Id"))
+		job, err := wait(a.Header().Get("X-Image-Tools-Job-Id"))
 		if err != nil || job.State != jobs.StateFailed || job.ResultRef != "" || !strings.Contains(job.Error, "background review") {
 			t.Fatalf("background refused after review: %+v %v", job, err)
 		}
@@ -510,7 +520,7 @@ func TestVideoEditThroughDurableJobs(t *testing.T) {
 	if a := submitTo(videoSegmentPath, "background-ok", cutout, pngBytes(t, 48, 64)); a.Code != http.StatusAccepted {
 		t.Fatalf("accepted background fixture: %d %s", a.Code, a.Body.String())
 	} else {
-		job, err := manager.Wait(ctx, a.Header().Get("X-Image-Tools-Job-Id"))
+		job, err := wait(a.Header().Get("X-Image-Tools-Job-Id"))
 		if err != nil || job.State != jobs.StateSucceeded || job.Meta["background_review_frames"] != "1" || job.Meta["output_review_frames"] != "16" {
 			t.Fatalf("background review and composite: %+v %v", job, err)
 		}
@@ -524,7 +534,7 @@ func TestVideoEditThroughDurableJobs(t *testing.T) {
 	if out := submitTo(videoDeblurPath, "clip-deblur", `{"fps":8}`); out.Code != http.StatusAccepted {
 		t.Fatalf("deblur submission: %d %s", out.Code, out.Body.String())
 	} else {
-		job, err := manager.Wait(ctx, out.Header().Get("X-Image-Tools-Job-Id"))
+		job, err := wait(out.Header().Get("X-Image-Tools-Job-Id"))
 		if err != nil || job.State != jobs.StateSucceeded || job.Meta["source_review_frames"] != "48" || job.Meta["output_review_frames"] != "16" {
 			t.Fatalf("deblur review and render: %+v %v", job, err)
 		}
@@ -538,7 +548,7 @@ func TestVideoEditThroughDurableJobs(t *testing.T) {
 	if w.Code != http.StatusAccepted {
 		t.Fatalf("consented face swap: %d %s", w.Code, w.Body.String())
 	}
-	job, err = manager.Wait(ctx, w.Header().Get("X-Image-Tools-Job-Id"))
+	job, err = wait(w.Header().Get("X-Image-Tools-Job-Id"))
 	if err != nil || job.State != jobs.StateSucceeded || job.Meta["source_review_frames"] != "48" ||
 		job.Meta["output_review_frames"] != "24" {
 		t.Fatalf("clip worker job: %+v, %v", job, err)
@@ -560,7 +570,7 @@ func TestVideoEditThroughDurableJobs(t *testing.T) {
 	if w.Code != http.StatusAccepted {
 		t.Fatalf("consented appearance transfer: %d %s", w.Code, w.Body.String())
 	}
-	job, err = manager.Wait(ctx, w.Header().Get("X-Image-Tools-Job-Id"))
+	job, err = wait(w.Header().Get("X-Image-Tools-Job-Id"))
 	if err != nil || job.State != jobs.StateSucceeded || job.Meta["source_review_frames"] != "48" ||
 		job.Meta["output_review_frames"] != "24" || job.Operation != video.AppearanceOperation {
 		t.Fatalf("appearance worker job: %+v, %v", job, err)
@@ -583,7 +593,7 @@ func TestVideoEditThroughDurableJobs(t *testing.T) {
 		t.Fatalf("generation submit: %d %s", w.Code, w.Body.String())
 	}
 	generatedID := w.Header().Get("X-Image-Tools-Job-Id")
-	job, err = manager.Wait(ctx, generatedID)
+	job, err = wait(generatedID)
 	if err != nil || job.State != jobs.StateSucceeded || job.Meta["source_review_frames"] != "0" ||
 		job.Meta["output_review_frames"] != "5" || job.Operation != video.GenerateOperation {
 		t.Fatalf("generation job: %+v, %v", job, err)
@@ -608,7 +618,7 @@ func TestVideoEditThroughDurableJobs(t *testing.T) {
 	if selected.Code != http.StatusAccepted {
 		t.Fatalf("generation model selection: %d %s", selected.Code, selected.Body.String())
 	}
-	selectedJob, err := manager.Wait(ctx, selected.Header().Get("X-Image-Tools-Job-Id"))
+	selectedJob, err := wait(selected.Header().Get("X-Image-Tools-Job-Id"))
 	if err != nil || selectedJob.State != jobs.StateSucceeded || selectedJob.Meta["output_review_frames"] != "5" {
 		t.Fatalf("selected generation: %+v, %v", selectedJob, err)
 	}
@@ -659,7 +669,7 @@ func TestVideoEditThroughDurableJobs(t *testing.T) {
 	if w.Code != http.StatusAccepted {
 		t.Fatalf("generate: %d %s", w.Code, w.Body.String())
 	}
-	job, err = manager.Wait(ctx, w.Header().Get("X-Image-Tools-Job-Id"))
+	job, err = wait(w.Header().Get("X-Image-Tools-Job-Id"))
 	if err != nil || job.State != jobs.StateSucceeded {
 		t.Fatalf("parallax job: %+v, %v", job, err)
 	}
@@ -676,7 +686,7 @@ func TestVideoEditThroughDurableJobs(t *testing.T) {
 	if w.Code != http.StatusAccepted {
 		t.Fatalf("submit assembly: %d %s", w.Code, w.Body.String())
 	}
-	job, err = manager.Wait(ctx, w.Header().Get("X-Image-Tools-Job-Id"))
+	job, err = wait(w.Header().Get("X-Image-Tools-Job-Id"))
 	if err != nil || job.State != jobs.StateSucceeded || job.Meta["frames"] != "3" ||
 		job.Meta["source_review_frames"] != "3" || job.Meta["output_review_frames"] != "3" {
 		t.Fatalf("assembled video: %+v, %v", job, err)

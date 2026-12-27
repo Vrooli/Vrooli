@@ -131,21 +131,41 @@ func (h *HTTPHandler) pairedImport(w http.ResponseWriter, r *http.Request, lib s
 		writeLibraryError(w, err)
 		return
 	}
-	imported := 0
+	// Every submitted file gets exactly one outcome. A duplicate can add a
+	// location without adding another picture. A retry needs a new grant.
+	imported, skipped := 0, 0
+	missed := []string{}
 	for _, item := range items {
-		file, err := item.Open()
-		if err != nil {
-			continue
-		}
-		media, err := h.inspectMedia(ctx, file)
-		file.Close()
-		if err != nil {
-			continue
-		}
-		_, _, err = h.storeMedia(ctx, owner, AssetInput{LibraryID: lib, SourceFolderID: folder.ID, RelativePath: item.Filename}, media, library.Timezone, folder.Settings.MetadataPolicy, "", "")
-		if err == nil {
+		duplicate, err := h.storePhoneFile(r, lib, folder, library.Timezone, item)
+		switch {
+		case err != nil:
+			missed = append(missed, item.Filename)
+		case duplicate:
+			skipped++
+		default:
 			imported++
 		}
 	}
-	writeJSON(w, 200, map[string]int{"imported": imported, "failed": len(items) - imported})
+	writeJSON(w, http.StatusOK, map[string]any{
+		"imported": imported, "skipped": skipped, "failed": len(missed), "missed": missed,
+	})
+}
+
+func (h *HTTPHandler) storePhoneFile(r *http.Request, lib string, folder SourceFolder, timezone string, item *multipart.FileHeader) (bool, error) {
+	file, err := item.Open()
+	if err != nil {
+		return false, err
+	}
+	defer file.Close()
+	media, err := h.inspectMedia(r.Context(), file)
+	if err != nil {
+		return false, err
+	}
+	if media.Format == "" || !folder.Settings.acceptsFormat(media.Format) {
+		return false, ErrInvalid
+	}
+	_, duplicate, err := h.storeMedia(r.Context(), localOwnerKey, AssetInput{
+		LibraryID: lib, SourceFolderID: folder.ID, RelativePath: item.Filename,
+	}, media, timezone, folder.Settings.MetadataPolicy, "", "")
+	return duplicate, err
 }

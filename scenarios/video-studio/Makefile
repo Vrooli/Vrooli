@@ -9,6 +9,8 @@
 
 SCENARIO_NAME := $(notdir $(CURDIR))
 
+# The UI has no format or lint script; a build is its check.
+SCENARIO_CUSTOM_TARGETS += fmt-ui lint-ui
 -include ../../mk/scenario.mk
 
 help: ## Show the supported scenario entrypoints
@@ -46,15 +48,10 @@ clean: ## Clean build artifacts
 	@rm -f api/$(SCENARIO_NAME)-api api/$(SCENARIO_NAME) 2>/dev/null || true
 
 fmt: fmt-go fmt-ui ## Format all code
-fmt-go:
-	@cd api && gofmt -w . && cd ../cli && gofmt -w .
 fmt-ui:
 	@cd ui && pnpm run build >/dev/null
 
 lint: lint-go lint-ui ## Lint all code
-lint-go:
-	@cd api && go vet ./...
-	@cd cli && go vet ./...
 lint-ui:
 	@cd ui && pnpm run build >/dev/null
 

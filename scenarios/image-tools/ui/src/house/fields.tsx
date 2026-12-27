@@ -1,4 +1,5 @@
 import { type ReactNode } from "react";
+import { explainError } from "../app/problems";
 import { useWords } from "../app/words";
 
 interface RowProps {
@@ -77,13 +78,7 @@ export function InlineError({ error, retry }: { error: unknown; retry?: () => vo
   if (!error) return null;
   return (
     <div className="ht-error" role="alert">
-      <span>
-        {error instanceof Error
-          ? w(error.message)
-          : typeof error === "string"
-            ? w(error)
-            : w("Something went wrong.")}
-      </span>
+      <span>{w(explainError(error).message)}</span>
       {retry && (
         <button type="button" className="line" onClick={retry}>
           {w("Try again")}

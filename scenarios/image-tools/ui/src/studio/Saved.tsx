@@ -1,16 +1,19 @@
 import { useEffect, useReducer, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, Undo2 } from "lucide-react";
+import { Check, Clock3, Undo2 } from "lucide-react";
+import { LicenseOptions } from "../house/LicenseSettings";
+import { jobPath } from "../house/jobs";
+import { formatTimestamp } from "../i18n/format";
 import { useLicense } from "../api/license";
 import { Sheet } from "../app/controls";
 import { toolById, type ToolSetting } from "../api/tools.generated";
 import { type Picture, type Step } from "../api/steps";
-import { errorText, explainFailure, prepareCopy, toolName, updateSetting } from "./model";
+import { errorText, explainFailure, held, prepareCopy, toolName, updateSetting } from "./model";
 import { replayBatch, saveAsTool } from "./editing";
 import { PhotoPicker } from "./PhotoPicker";
 import { SettingsList } from "./SettingsList";
 import { Preview } from "./Preview";
-import type { Editor } from "./useEditor";
+import { activityLabel, type Editor } from "./useEditor";
 
 function askable(step:Step) {
   const tool=toolById[step.tool];
@@ -80,54 +83,112 @@ export function BatchSheet({editor:e}:{editor:Editor}) {
   const license=useLicense();
   const [batch,setBatch]=useState<Batch>();
   const [count,setCount]=useState(0);
-  const [busy,setBusy]=useState(false);
+  const [busy,setBusy]=useState<"editing" | "pausing" | "undoing">();
   const [undone,setUndone]=useState(false);
   const [,redraw]=useReducer((n:number)=>n+1,0);
   const {tr}=e;
-  useEffect(()=>()=>batch?.pause(),[batch]);
+  useEffect(()=>()=>{ void batch?.dispose(); },[batch]);
+
+  async function run(next: Batch, action: "tryThree" | "rest" | "resume" | "check" | "undo") {
+    setBusy(action === "undo" ? "undoing" : "editing");
+    try {
+      await next[action]();
+      if (action === "undo") setUndone(true);
+      else if (next.blocked) await license.refetch();
+      await e.refreshLibrary();
+    } finally {
+      setBusy(undefined);
+    }
+  }
+
   function start(ids:string[]) {
     const next=replayBatch(ids,e.steps,redraw);
-    setBatch(next);setCount(ids.length);setBusy(true);
-    void next.tryThree().finally(()=>{setBusy(false);void e.refreshLibrary();});
+    setBatch(next);
+    setCount(ids.length);
+    void run(next, "tryThree");
+  }
+  function pause() {
+    batch?.pause();
+    if (busy === "editing") setBusy("pausing");
   }
   function close() {
-    if(busy) {batch?.pause();return;}
     e.setSheet(undefined);
-    if(batch && !undone) e.notify(tr("Changes kept"),()=>void batch.undo().then(e.refreshLibrary));
+    if (!batch) return;
+    const finish = batch.dispose();
+    if (undone || busy==="undoing") return;
+    function receipt(done:Batch) {
+      if(!done.rows.some(row=>row.after)) return;
+      e.notify(tr(done.rows.some(row=>row.pending) ? "Review in Activity" : "Changes kept"),async()=>{
+        await done.undo();
+        await e.refreshLibrary();
+        const failed=done.rows.find(row=>row.after && !row.undone && row.error);
+        if (failed?.error) throw new Error(explainFailure(failed.error));
+      });
+    }
+    if (finish) void finish.then(()=>receipt(batch));
+    else receipt(batch);
   }
-  if(!batch && !license.data?.batch) return <Sheet title={tr("Do this to more")} onClose={close}>
-    {license.data ? <>
-      <p>{tr("A household license lets you edit several photos at once. You can still edit one photo at a time for free.")}</p>
-      <button className="solid" onClick={()=>void e.leave("/settings#household")}>{tr("Open Settings")}</button>
-    </> : license.error ? <button className="line" onClick={()=>void license.refetch()}>{tr("Check again")}</button>
-      : <p role="status">{tr("Checking…")}</p>}
+  function leave(path:string) {
+    close();
+    void e.leave(path);
+  }
+  const options = <LicenseOptions license={license} context={batch ? "paused" : "studio"} onActivated={()=>e.notify(tr("Household license on this computer"))}/>;
+  if(!batch && (!license.data?.batch || license.error)) return <Sheet title={tr("Do this to more")} onClose={close}>
+    {options}
+    <div className="hh-back">
+      <button className="line" onClick={close}>{tr("Keep editing this photo for free")}</button>
+    </div>
   </Sheet>;
   if(!batch) return <PhotoPicker title={tr("Do this to more")} omit={e.source.photo_id} restrict={e.assetIds && e.assetIds.length>1 ? e.assetIds : undefined} multiple choose={start} action={tr("Try 3 first")} onClose={close}/>;
   const failed=batch.rows.filter(row=>row.error && !row.undone);
   const done=batch.rows.filter(row=>row.ref && !row.undone).length;
+  const restored=batch.rows.filter(row=>row.undone).length;
   const remaining=batch.rows.length<count;
+  const blocked=!undone && batch.blocked;
+  const paused=!undone && batch.paused;
+  const pending=batch.rows.find(row=>row.pending && held(row.job)) ?? batch.rows.find(row=>row.pending);
+  const hold=held(pending?.job);
+  const canResume=paused && (!blocked || (license.data?.batch && !license.error));
+  const progress=undone || busy==="undoing"
+    ? restored===1 ? tr("1 change undone") : <>{restored} {tr("changes undone")}</>
+    : <>{done} / {count} {tr(count===1 ? "photo done" : "photos done")}</>;
+  const canUndo=batch.rows.some(row=>row.after && !row.undone && !row.changedAgain);
   return <Sheet title={tr("Do this to more")} wide onClose={close}>
     <div className="ts-batch">
       <div className="ts-actions" role="status">
-        <strong>{done} / {count} {tr("photos done")}</strong>
+        <strong>{progress}</strong>
         {!!failed.length && <span>{failed.length} {tr("to look at")}</span>}
         <span className="gap"/>
-        {busy ? <button className="line" onClick={()=>batch.pause()}>{tr("Pause")}</button> : <>
-          {!undone && <button className="line" onClick={()=>{
-            setBusy(true);
-            void batch.undo().finally(()=>{setBusy(false);setUndone(true);void e.refreshLibrary();});
-          }}><Undo2 size={17}/>{tr("Undo all")}</button>}
-          {remaining && !undone ? <button className="solid" onClick={()=>{
-            setBusy(true);void batch.rest().finally(()=>{setBusy(false);void e.refreshLibrary();});
-          }}>{tr("Do the rest")}</button> : <button className="solid" onClick={close}>{tr("Done")}</button>}
+        {busy ? <button className="line" disabled={busy!=="editing"} onClick={pause}>
+          {tr(busy==="undoing" ? "Undoing…" : busy==="pausing" ? "Pausing…" : "Pause")}
+        </button> : <>
+          {canUndo && <button className="line" onClick={()=>void run(batch, "undo")}>
+            <Undo2 size={17}/>{tr(undone ? "Retry undo" : "Undo all")}
+          </button>}
+          {canResume ? <button className="solid" onClick={()=>void run(batch,hold ? "check" : "resume")}>{tr(hold ? "Check again" : "Resume selected photos")}</button>
+            : remaining && !blocked && !undone ? <button className="solid" onClick={()=>void run(batch, "rest")}>{tr("Do the rest")}</button>
+            : <button className="solid" onClick={close}>{tr("Done")}</button>}
         </>}
       </div>
-      {!undone && <progress value={done+failed.length} max={count}/>}
-      {failed.map(row=><button className="line" key={row.id} onClick={()=>void e.leave("/studio/"+row.id)}>
+      {!undone && <progress aria-label={tr("Do this to more")} value={done+failed.length} max={count}/>}
+      {pending && (pending.job || !busy) && <div className="ts-actions">
+        <span role="status">{activityLabel(pending.job,tr)}
+          {hold && <small> · {hold==="paused" ? tr("Resume in Activity") : formatTimestamp(hold)}</small>}
+        </span>
+        <button className="line" onClick={()=>leave(pending.job?.id ? jobPath(pending.job.id) : "/activity")}>
+          <Clock3 size={17}/>{tr("Open in Activity")}
+        </button>
+        {!busy && <p className="soft">{tr("Undo restores your photos. Stop any unfinished jobs in Activity.")}</p>}
+      </div>}
+      {blocked && !busy && <div className="hh-paused">
+        <p role="status">{tr("Batch paused. You can still undo the edits already made.")}</p>
+        {(!license.data?.batch || license.error) && options}
+      </div>}
+      {failed.map(row=><button className="line" key={row.id} onClick={()=>leave("/studio/"+row.id)}>
         <Preview source={"library:"+row.id}/>{tr(explainFailure(row.error??""))}
       </button>)}
       <div className="ts-grid">
-        {batch.rows.map(row=><button disabled={busy} key={row.id} onClick={()=>void e.leave("/studio/"+row.id)}>
+        {batch.rows.map(row=><button disabled={!!busy} key={row.id} onClick={()=>leave("/studio/"+row.id)}>
           {row.cover && !row.undone ? tr("Show this photo") : <Preview source={row.undone || !row.ref ? "library:"+row.id : row.ref} alt={row.id}/>}
           {row.ref && !row.undone && <i><Check size={18}/></i>}
         </button>)}

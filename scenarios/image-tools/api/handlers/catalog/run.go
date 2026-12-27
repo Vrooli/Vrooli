@@ -93,6 +93,9 @@ func (h *runner) RunTool(ctx context.Context, req *connect.Request[catalogv1.Run
 	}
 	request.Header.Set("Content-Type", content)
 	request.Header.Set("Idempotency-Key", key)
+	if m.Engine == capability.EngineAnalysis {
+		request.Header.Set("Prefer", req.Header().Get("Prefer"))
+	}
 	capture := &response{headers: make(http.Header)}
 	h.routes.ServeHTTP(capture, request)
 	if capture.status >= 400 {
@@ -112,7 +115,11 @@ func (h *runner) RunTool(ctx context.Context, req *connect.Request[catalogv1.Run
 	if err := protojson.Unmarshal(capture.Bytes(), target); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("invalid tool response: %w", err))
 	}
-	return connect.NewResponse(out), nil
+	reply := connect.NewResponse(out)
+	if applied := capture.Header().Get("Preference-Applied"); applied != "" {
+		reply.Header().Set("Preference-Applied", applied)
+	}
+	return reply, nil
 }
 
 type response struct {

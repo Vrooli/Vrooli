@@ -3,6 +3,7 @@ package analysis
 import (
 	"bytes"
 	"context"
+	"errors"
 	"image"
 	"image/color"
 	"image/png"
@@ -22,16 +23,23 @@ import (
 	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/shared"
 )
 
-type fakeRecorder struct{ jobs []internaljobs.Job }
+type fakeRecorder struct {
+	jobs   []internaljobs.Job
+	runner internaljobs.Runner
+}
 
-func (f *fakeRecorder) SubmitTask(ctx context.Context, spec internaljobs.Spec, runner internaljobs.Runner) (internaljobs.Job, error) {
-	j := internaljobs.Job{ID: "job-" + spec.Operation, Operation: spec.Operation, State: internaljobs.StateRunning, Priority: spec.Priority}
-	result, err := runner(ctx, j, func(int, string) {})
+func (f *fakeRecorder) Submit(ctx context.Context, spec internaljobs.Spec) (internaljobs.Job, error) {
+	j := internaljobs.Job{ID: "job-" + spec.Operation, Operation: spec.Operation, State: internaljobs.StateRunning, Priority: spec.Priority, Payload: spec.Payload}
+	result, err := f.runner(ctx, j, func(int, string) {})
 	j.State = internaljobs.StateSucceeded
 	j.ResultRef = result.Ref
 	if err != nil {
 		j.State = internaljobs.StateFailed
 		j.Error = err.Error()
+		j.Meta = map[string]string{internaljobs.MetaFailureKind: string(internaljobs.KindOf(err))}
+		if errors.Is(err, internalanalysis.ErrBackendUnavailable) {
+			j.Meta["refusal_reason"] = "backend_unavailable"
+		}
 	}
 	f.jobs = append(f.jobs, j)
 	return j, nil
@@ -48,10 +56,7 @@ func (f *fakeRecorder) Wait(_ context.Context, id string) (internaljobs.Job, err
 
 func newTestServer(t *testing.T, svc *internalanalysis.Service) (*mux.Router, *fakeRecorder) {
 	t.Helper()
-	rec := &fakeRecorder{}
-	deps := &Deps{Service: svc, Jobs: rec, Guard: storage.DefaultGuard()}
-	r := mux.NewRouter()
-	r.HandleFunc("/api/v1/analysis/{operation}", deps.analyzeHandler).Methods(http.MethodPost)
+	r, rec, _ := newTestServerWithStore(t, svc)
 	return r, rec
 }
 
@@ -59,7 +64,8 @@ func newTestServerWithStore(t *testing.T, svc *internalanalysis.Service) (*mux.R
 	t.Helper()
 	rec := &fakeRecorder{}
 	store := storage.NewWithBlobStore(blobstore.NewMemoryBlobStore(), t.TempDir())
-	deps := &Deps{Service: svc, Jobs: rec, Guard: storage.DefaultGuard(), Store: store}
+	rec.runner = (&Reporter{Service: svc, Store: store}).Run
+	deps := &Deps{Jobs: rec, Guard: storage.DefaultGuard(), Store: store}
 	r := mux.NewRouter()
 	r.HandleFunc("/api/v1/analysis/{operation}", deps.analyzeHandler).Methods(http.MethodPost)
 	return r, rec, store
@@ -221,5 +227,13 @@ func TestAnalyze_UnknownOperation(t *testing.T) {
 	w := postImage(t, r, "bogus", pngBytes(t, 8, 8))
 	if w.Code != http.StatusNotFound {
 		t.Fatalf("status = %d, want 404", w.Code)
+	}
+}
+
+func TestBadReportPixelsAreInvalidInput(t *testing.T) {
+	r, rec := newTestServer(t, nil)
+	w := postImage(t, r, "probe", []byte("damaged"))
+	if w.Code != http.StatusUnprocessableEntity || len(rec.jobs) != 1 || rec.jobs[0].Meta[internaljobs.MetaFailureKind] != string(internaljobs.FailureInvalidInput) {
+		t.Fatalf("status %v body %s jobs %+v", w.Code, w.Body, rec.jobs)
 	}
 }

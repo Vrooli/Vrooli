@@ -132,11 +132,11 @@ var Endpoints = []module.EndpointDescriptor{
 		Path:        jobsconnect.JobsServiceListJobsProcedure,
 		Method:      "POST",
 		Summary:     "List recent jobs",
-		Description: "Returns recent durable jobs, newest first. Pass the returned next_cursor to continue through older jobs.",
+		Description: "By default, lists newest jobs by submission. Set activity to include all active jobs on the first page, followed by results ordered by completion. Pass next_cursor with the same view to continue.",
 		Category:    "jobs",
 		Request: &module.Schema{
 			Type:       "object",
-			Properties: map[string]string{"limit": "int32 (0 = server default)", "cursor": "opaque cursor from the previous page"},
+			Properties: map[string]string{"limit": "int32 (0 = server default)", "cursor": "opaque cursor from the previous page", "activity": "boolean (all active work, then history)"},
 		},
 		Response: &module.Schema{
 			Type:       "object",

@@ -25,11 +25,10 @@ func Module(service *internalanalysis.Service, store *storage.Store, jobs *inter
 		logger = log.Default()
 	}
 	rest := &Deps{
-		Service: service,
-		Store:   store,
-		Jobs:    jobs,
-		Guard:   storage.DefaultGuard(),
-		Logger:  logger,
+		Store:  store,
+		Jobs:   jobs,
+		Guard:  storage.DefaultGuard(),
+		Logger: logger,
 	}
 	connectPath, connectHandler := analysisconnect.NewAnalysisServiceHandler(NewConnectHandler(service))
 	return module.Module{

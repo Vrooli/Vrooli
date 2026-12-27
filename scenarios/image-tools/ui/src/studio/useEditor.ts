@@ -10,11 +10,13 @@ import { useWorkspace } from "../app/workspace";
 import { isVideo, titleOf, type Photo } from "../photos/data";
 import { EditSession } from "./editing";
 import { newPaint, type Paint } from "./paint";
-import { before, crop, errorText, explainFailure, light, newStep, prepareCopy, previewRef, updateSetting, type Size, type Values } from "./model";
-import { loadImage, mediaBytes, mediaUrl, sample } from "./media";
+import { before, canvasSize, crop, explainFailure, held, light, newStep, prepareCopy, previewRef, sketch, wordTool, updateSetting, type Size, type Values } from "./model";
+import { explainError } from "../app/problems";
+import { loadImage, mediaBytes, mediaUrl } from "./media";
+import { useImageFacts } from "./useImageFacts";
 import { useWords } from "../app/words";
 
-export type SheetName = "more" | "versions" | "step" | "bring" | "source" | "area" | "model" | "save" | "batch" | "saved" | "photos";
+export type SheetName = "more" | "versions" | "step" | "bring" | "source" | "area" | "model" | "save" | "batch" | "saved" | "photos" | "cancel" | "discard";
 export type Panel = "home" | "step" | "shelf" | "search" | "area" | "brush" | "plan";
 interface Area {ref:string; name:string; suggestions?:SegmentResult["suggestedEdits"]}
 export interface Opening {
@@ -35,18 +37,22 @@ function initialSource(opening: Opening, state: Values, fallback: string): StepI
   return {
     photo_id: picture?.photo_id || photo?.id, input_ref: picture?.input_ref || input,
     title: picture?.title || (photo ? titleOf(photo) : prompt.slice(0,60) || fallback),
-    kind: picture?.kind ?? (photo || input ? "picture" : "draft"), steps: [],
+    kind: picture?.kind ?? (photo ? "picture" : "draft"), steps: [],
   };
 }
 
-function activityLabel(job: Picture["active_job"], tr: (text: string) => string) {
+export function activityLabel(job: Picture["active_job"], tr: (text: string) => string) {
+  const hold=held(job);
+  if (hold && job?.state!=="queued") return tr("Pausing…");
+  if (hold==="paused") return tr("Paused");
+  if (hold) return tr("Scheduled");
   if (job?.state === "queued") {
-    if (job.start_after === "paused") return tr("Paused");
-    if (job.start_after && Date.parse(job.start_after) > Date.now()) return tr("Scheduled");
+    if (job.retrying) return tr("Waiting for memory to try again");
+    if (job.capacity_wait) return tr("Waiting for capacity");
     return tr("Waiting to start");
   }
   if (job?.state === "canceling") return tr("Stopping…");
-  if (job?.state === "admitting") return tr("Getting ready…");
+  if (job?.state === "admitting") return tr(job.capacity_wait ? "Waiting for capacity" : "Getting ready…");
   return tr("Working…") + (job?.progress ? " " + String(job.progress) + "%" : "");
 }
 
@@ -62,9 +68,11 @@ export function useEditor(opening: Opening) {
   const [session] = useState(() => new EditSession(source, opening.picture));
   const view = useSyncExternalStore(session.subscribe,session.snapshot);
   const {steps,picture} = view;
-  const [index,setIndex] = useState(steps.length-1);
+  const [entry] = useState(()=>new URLSearchParams(location.search));
+  const openingIndex = steps.findIndex(step=>step.id===entry.get("step"));
+  const [index,setIndex] = useState(openingIndex<0 ? steps.length-1 : openingIndex);
   const [group,setGroup] = useState("");
-  const [panel,setPanel] = useState<Panel>(opening.picture?.kind==="draft" && steps.length ? "step":"home");
+  const [panel,setPanel] = useState<Panel>(openingIndex>=0 || opening.picture?.kind==="draft" && steps.length ? "step":"home");
   const [sheet,setSheet] = useState<SheetName>();
   const [expanded,setExpanded] = useState(false);
   const [board,setBoard] = useState(false);
@@ -80,8 +88,6 @@ export function useEditor(opening: Opening) {
   const [plan,setPlan] = useState<Step[]>([]);
   const [saved,setSaved] = useState(opening.saved);
   const video = opening.photo ? isVideo(opening.photo) : false;
-  const [tone,setTone]=useState<ReturnType<typeof sample>>();
-  const [size,setSize] = useState<Size>(opening.photo ? {width:opening.photo.width,height:opening.photo.height} : {width:1216,height:832});
   const original = source.photo_id ? "library:"+source.photo_id : source.input_ref ?? "";
   const selected = Math.min(steps.length-1,index);
   const step = steps[selected];
@@ -92,25 +98,37 @@ export function useEditor(opening: Opening) {
   const prior = before(steps,selected,original);
   const currentUrl = mediaUrl(libraryId,current);
   const blank = !current && !original;
-  const busy = picture?.status === "running";
+  const media=useImageFacts(video ? "" : currentUrl);
+  const known=media.data?.size ?? (current===original && opening.photo ?
+    {width:opening.photo.width,height:opening.photo.height} : undefined);
+  const sizing=!!currentUrl && !video && !known;
+  const tone=media.data?.tone;
+  const size = (blank ? canvasSize(step) : known) ?? {width:1216,height:832};
+  // The acknowledged head can still say "running" after someone has saved
+  // a different revision. Do not present that head as the pending edit.
+  const busy = picture?.status === "running" && view.problem!=="conflict";
   const old = steps.filter(s=>s.state==="old" && !s.off);
   const assetIds = Array.isArray(start.assetIds) ? start.assetIds.filter((id):id is string=>typeof id==="string") : undefined;
+  // The multi-take loop owns the wait between takes. Only its final job
+  // (or an early stop) needs the editor's regular progress subscription.
+  const watching=busy && !view.remaining;
   const check = useQuery({
-    queryKey:["render", picture?.id,picture?.revision],
-    queryFn:()=>stepsApi.load(picture?.id ?? "",picture?.revision), enabled:busy, retry:1,
-    refetchInterval:busy ? 650 : false, staleTime:0,
+    queryKey:["render", picture?.id,picture?.revision,view.attempt],
+    queryFn:()=>stepsApi.load(picture?.id ?? "",picture?.revision), enabled:watching, retry:1,
+    refetchInterval:watching ? (picture.active_job?.state==="queued" ? 2200 : 750) : false, staleTime:0,gcTime:0,
   });
-  useEffect(()=>{if(busy && check.data) session.refresh(check.data);},[busy,check.data,session]);
+  useEffect(()=>{if(watching && check.data) session.refresh(check.data);},[watching,check.data,session]);
   useEffect(()=>{
-    if (video || !currentUrl) return;
-    let valid = true;
-    void loadImage(currentUrl).then(img=>{if(valid) {setSize({width:img.naturalWidth,height:img.naturalHeight});setTone(sample(img));}}).catch(()=>{if(valid) notify(tr("This photo could not be opened."));});
-    return ()=>{valid=false;};
-  },[currentUrl,video,notify,tr]);
+    if (busy) void queries.invalidateQueries({queryKey:["jobs"]});
+  },[busy,queries,picture?.active_job?.id]);
   useEffect(()=>{
     function keep() { session.stopAfterCurrent(); if (session.snapshot().dirty) void session.flush(); }
+    function unsaved(event:BeforeUnloadEvent) {
+      if (session.snapshot().dirty) event.preventDefault();
+    }
     window.addEventListener("pagehide",keep);
-    return ()=>{window.removeEventListener("pagehide",keep);keep();};
+    window.addEventListener("beforeunload",unsaved);
+    return ()=>{window.removeEventListener("pagehide",keep);window.removeEventListener("beforeunload",unsaved);keep();};
   },[session]);
 
   function reset() {
@@ -134,8 +152,8 @@ export function useEditor(opening: Opening) {
     const added = newStep(next,values,size);
     add([{...added,mask_ref:area?.ref,...extra}]);
   }
-  function patch(edits: Partial<Step>) {
-    session.change(steps.map((s,i)=>i===selected ? {...s,use_ref:undefined,...edits} : s));
+  function patch(edits: Partial<Step>,affirmed?:string) {
+    session.change(steps.map((s,i)=>i===selected ? {...s,use_ref:undefined,...edits} : s),affirmed);
   }
   function chooseResult(result:StepResult) {
     const active=step?.results?.find(item=>item.ref===step.result_ref);
@@ -146,7 +164,7 @@ export function useEditor(opening: Opening) {
     setTakes(false);
   }
   function field(key:string,value:unknown) {
-    if (step && active) patch(updateSetting(step,key,value));
+    if (step && active) patch(updateSetting(step,key,value),key==="consent_affirmed" && value===true ? step.id : undefined);
     else if (light) addTool(light,{[key]:value});
   }
   function applyTool(savedTool:Picture) {
@@ -155,28 +173,48 @@ export function useEditor(opening: Opening) {
     else add(prepareCopy(savedTool.steps));
   }
   // Consume the entry action once, even when Strict Mode replays effects.
-  const launch = useRef<(() => void) | undefined>(()=>{
+  const launch = useRef<((bounds:Size) => void) | undefined>((bounds)=>{
     if (opening.saved) { applyTool(opening.saved);return; }
-    const entry = opening.tool;
-    if (!entry) return;
+    const model=entry.get("model") || undefined;
+    if (opening.picture && entry.has("step")) {
+      if (model && step && openingIndex>=0 && card?.engine==="ai" && model!==step.model) {
+        if (entry.has("base") && entry.get("base")!==opening.picture.revision) {
+          notify(tr("This picture changed. Choose the model again."));
+        } else patch({model});
+      }
+      navigate(location.pathname+"?picture="+encodeURIComponent(opening.picture.id),{replace:true});
+      return;
+    }
+    const initialTool = opening.tool;
+    if (!initialTool) return;
     const values: Values = record(start.settings) ? {...start.settings} : {};
     if (typeof start.prompt === "string" && start.prompt) values.prompt=start.prompt;
-    const adapter = new URLSearchParams(location.search).get("adapter") ?? start.adapter;
+    const adapter = entry.get("adapter") ?? start.adapter;
     if (typeof adapter === "string") values.adapters=[{adapter_id:adapter,scale:1}];
-    addTool(entry,values,{input_ref:typeof start.input === "string" ? start.input : undefined});
+    addTool(initialTool,initialTool===crop ? {...bounds,...values}:values,{model:initialTool.engine==="ai" ? model : undefined,input_ref:typeof start.input === "string" ? start.input : undefined});
     if (start.sketch) {setPaint(newPaint(undefined,true));setPanel("brush");}
   });
   useEffect(()=>{
-    launch.current?.();
+    if (opening.tool===crop && sizing) return;
+    launch.current?.({width:size.width,height:size.height});
     launch.current=undefined;
-  },[]);
+  },[opening.tool,sizing,size.width,size.height]);
   useEffect(()=>{
     if (!picture?.id || opening.picture || new URLSearchParams(location.search).has("picture")) return;
     navigate(location.pathname+"?picture="+encodeURIComponent(picture.id),{replace:true});
   },[picture?.id,opening.picture,location.search,location.pathname,navigate]);
 
   function brush(base?:string, sketch?:boolean) {
+    if (sketch && blank && !canvasSize(step)) {
+      notify(tr("The image dimensions exceed the limit."));
+      return;
+    }
     reset();setPaint(newPaint(base,sketch));setPanel("brush");setBoard(false);
+  }
+  function closePanel(discard=false) {
+    if (paint?.saving) return;
+    if (paint?.strokes.length && !discard) return setSheet("discard");
+    if ((blank || paint?.sketch) && step) select(selected);else home();
   }
   const [areaForStep,setAreaForStep] = useState(false);
   function findArea(onStep = false) {
@@ -212,11 +250,14 @@ export function useEditor(opening: Opening) {
         chooseArea({ref:mask.maskRef, name:name || target || mask.regionClass || tr("Area"), suggestions:mask.suggestedEdits});
       }
       setTarget("");
-    } catch(reason){notify(errorText(reason));}
+    } catch(reason){notify(tr(explainError(reason).message));}
     finally{setPendingArea(false);}
   }
   function finishBrush(ref:string) {
-    if (paint?.sketch && step) { patch({input_ref:ref,from:undefined});setPanel("step"); }
+    if (paint?.sketch && step) {
+      patch({input_ref:ref,from:undefined,...(tool===wordTool && sketch ? {tool:sketch.id,model:undefined} : {})});
+      setPanel("step");
+    }
     else chooseArea({ref,name:tr("Painted area")});
     setPaint(undefined);
   }
@@ -225,15 +266,23 @@ export function useEditor(opening: Opening) {
   }
   async function leave(path?:string) {
     session.stopAfterCurrent();
-    // Opening Jobs must still work when a normally quick operation is
-    // paused or waiting for capacity. Its accepted revision is already saved.
-    const savedPicture = path === "/activity" ? await session.flush() : await session.finishQuick();
+    // Navigation needs a durable revision. Export alone needs final pixels.
+    const savedPicture = await session.flush();
     const latest = session.snapshot();
-    if (latest.dirty || latest.error) { notify(tr(explainFailure(latest.error || "Try again")));return; }
+    if (latest.dirty) { notify(tr(explainFailure(latest.error || "Try again")));return; }
     await refreshLibrary();
-    if (savedPicture?.status==="failed") notify(tr(explainFailure(savedPicture.error || "Review in Activity")));
-    else if (savedPicture && latest.canUndo) notify(savedPicture.kind==="draft"?tr("Waiting in Make"):tr("Kept"),()=>{
-      void session.undo().then(refreshLibrary);
+    if (path?.startsWith("/toolkit") && savedPicture) {
+      const params=new URLSearchParams({picture:savedPicture.id,base:savedPicture.revision});
+      if (step) params.set("step",step.id);
+      navigate(path,{state:{studio:location.pathname+"?"+params.toString()}});
+      return;
+    }
+    if (savedPicture?.status==="failed" && !path) notify(tr(explainFailure(savedPicture.error || "Review in Activity")));
+    else if (savedPicture && latest.canUndo && savedPicture.revision!==opening.picture?.revision && !path?.startsWith("/activity")) notify(savedPicture.kind==="draft"?tr("Waiting in Make"):tr("Kept"),async()=>{
+      await session.undo();
+      await refreshLibrary();
+      const error=session.snapshot().error;
+      if (error) throw new Error(tr(explainFailure(error)));
     });
     navigate(path ?? (savedPicture?.kind==="draft" ? "/make" : "/"));
   }
@@ -249,7 +298,7 @@ export function useEditor(opening: Opening) {
     try {
       const image=await loadImage(url);
       sendOut({ref,url,width:image.width,height:image.height,name:source.title || tr("New picture")});
-    } catch (reason) {notify(errorText(reason));}
+    } catch (reason) {notify(tr(explainError(reason).message));}
   }
   const undo = async (redo=false) => {
     if (redo) await session.redo();else await session.undo();
@@ -262,15 +311,17 @@ export function useEditor(opening: Opening) {
     if(video && id==="light" && toolById.video_edit) return addTool(toolById.video_edit);
     shelf(id);
   };
-  const failure = view.error || check.error?.message || picture?.error;
+  const failure = view.error || (watching && check.error?.message) || (!view.dirty && picture?.error) || "";
   function retry() {
-    if (view.dirty) void session.flush();
+    if (view.problem==="conflict") void session.resolveConflict();
+    else if (view.dirty) void session.flush();
     else if (busy) void check.refetch();
     else void session.play();
   }
   return { ...workspace, ...view, progressLabel: activityLabel(picture?.active_job,tr), original, libraryId, size, tone, current, prior, blank, video, session, opening, source, busy, selected,
     group, panel, sheet, expanded, board, test, compare, takes, area, pendingArea, paint, query, plan, saved, assetIds, step, card, old, failure, retry,
-    reset, select, setPanel,setSheet,setExpanded,setBoard,setTest,setCompare,setTakes,setQuery,setPaint,setPlan,
+    sizing,imageError:media.isError,reloadImage:media.refetch,
+    checkStatus:check.refetch,reset, closePanel, select, setPanel,setSheet,setExpanded,setBoard,setTest,setCompare,setTakes,setQuery,setPaint,setPlan,
     add, addTool, field, patch, chooseResult, home, shelf, dock, tap, locate, target, chooseArea, findArea, brush, finishBrush, undo, applyTool, leave, send, refreshLibrary, navigate, tr };
 }
 

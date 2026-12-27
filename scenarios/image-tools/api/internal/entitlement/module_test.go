@@ -63,10 +63,10 @@ func TestHouseholdGate(t *testing.T) {
 		}
 		return token
 	}
-	exercise(t, public, sign("active", []string{Batch}), sign("refunded", nil))
+	exercise(t, public, sign("active", []string{Batch}), sign("refunded", nil), sign("active", []string{Teach}))
 }
 
-func exercise(t *testing.T, public []byte, purchase, refund string) {
+func exercise(t *testing.T, public []byte, purchase, refund, missingBatch string) {
 	t.Helper()
 	manifest, err := json.Marshal(map[string]any{"release": time.Now().UTC(), "jwks": json.RawMessage(public)})
 	if err != nil {
@@ -152,7 +152,16 @@ func exercise(t *testing.T, public []byte, purchase, refund string) {
 		t.Fatal(err)
 	}
 	check(ctx, corrupt, "", 200, "unavailable", false)
+	check(ctx, install(t.TempDir()), missingBatch, 200, "not_included", false)
 	check(ctx, first, purchase, 200, "active", true)
+	check(ctx, first, missingBatch, 409, "", false)
+	check(ctx, first, "", 200, "active", true)
+	broken := install(t.TempDir())
+	broken.Path = broken.Path + "/blocked"
+	if err := os.WriteFile(broken.Path, []byte("file"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	check(ctx, broken, purchase, 503, "", false)
 	if first.AllowsBatch(access.WithGuest(ctx)) || first.AllowsBatch(database.WithTestMode(ctx)) {
 		t.Fatal("guest or test called a paid command")
 	}

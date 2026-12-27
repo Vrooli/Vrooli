@@ -29,6 +29,20 @@ func queueMessage(j Job, now time.Time, fallback string) string {
 	return "Scheduled for " + j.Meta[scheduleKey]
 }
 
+// CanPause is a hint for controls. Schedule rechecks inside the lock.
+func (m *Manager) CanPause(ctx context.Context, id string) (bool, error) {
+	entry, ok := m.ownedEntry(ctx, id)
+	if !ok {
+		return false, nil
+	}
+	entry.mu.Lock()
+	defer entry.mu.Unlock()
+	if entry.job.State.Terminal() {
+		return false, entry.persistErr
+	}
+	return !entry.pause && entry.move == nil && (entry.job.State == StateQueued || m.canPauseActive(entry)), nil
+}
+
 // Schedule holds work in its own queue, reusing admission cleanup and the
 // restart contract. Stopping mid-run is safe only for restartable work.
 func (m *Manager) Schedule(ctx context.Context, id, action string) error {
@@ -49,6 +63,9 @@ func (m *Manager) Schedule(ctx context.Context, id, action string) error {
 	next, err := prior.scheduled(action, now)
 	if err != nil {
 		return err
+	}
+	if prior.State != StateQueued {
+		next.Message = "pausing"
 	}
 	if err := m.replaceLocked(entry, next); err != nil {
 		return err

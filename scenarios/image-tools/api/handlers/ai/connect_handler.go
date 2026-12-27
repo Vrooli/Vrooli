@@ -91,30 +91,33 @@ func (h *connectHandler) SubmitStoredAI(ctx context.Context, req *connect.Reques
 	}
 	result, err := h.admission.submitStored(ctx, req.Msg)
 	if err != nil {
-		code := connect.CodeInternal
-		var rejection *admissionError
-		if errors.As(err, &rejection) {
-			switch rejection.status {
-			case http.StatusBadRequest:
-				code = connect.CodeInvalidArgument
-			case http.StatusNotFound:
-				code = connect.CodeNotFound
-			case http.StatusForbidden:
-				code = connect.CodePermissionDenied
-			case http.StatusTooManyRequests:
-				code = connect.CodeResourceExhausted
-			case http.StatusConflict:
-				code = connect.CodeAlreadyExists
-			case http.StatusUnprocessableEntity:
-				code = connect.CodeFailedPrecondition
-			case http.StatusServiceUnavailable:
-				code = connect.CodeUnavailable
-			}
-		}
-		if errors.Is(err, internalai.ErrModelNotInstalled) {
-			code = connect.CodeFailedPrecondition
-		}
-		return nil, connect.NewError(code, err)
+		return nil, admissionRPCError(err)
 	}
 	return connect.NewResponse(result), nil
+}
+
+func admissionRPCError(err error) *connect.Error {
+	var rejection *admissionError
+	if !errors.As(err, &rejection) {
+		return connect.NewError(connect.CodeInternal, err)
+	}
+	code := map[int]connect.Code{
+		http.StatusBadRequest:          connect.CodeInvalidArgument,
+		http.StatusNotFound:            connect.CodeNotFound,
+		http.StatusForbidden:           connect.CodePermissionDenied,
+		http.StatusTooManyRequests:     connect.CodeResourceExhausted,
+		http.StatusPaymentRequired:     connect.CodeFailedPrecondition,
+		http.StatusConflict:            connect.CodeAlreadyExists,
+		http.StatusUnprocessableEntity: connect.CodeFailedPrecondition,
+		http.StatusServiceUnavailable:  connect.CodeUnavailable,
+	}[rejection.status]
+	if code == 0 {
+		code = connect.CodeInternal
+	}
+	if errors.Is(err, internalai.ErrModelNotInstalled) {
+		code = connect.CodeFailedPrecondition
+	}
+	result := connect.NewError(code, err)
+	result.Meta().Set("Image-Tools-Error", rejection.code)
+	return result
 }

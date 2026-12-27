@@ -36,7 +36,8 @@ func digest(data []byte) string {
 	return hex.EncodeToString(d[:])
 }
 
-func storeInput(ctx context.Context, blobs Blobs, data []byte) (string, error) {
+// StoreInput shares an immutable, owner-scoped upload across edits and reports.
+func StoreInput(ctx context.Context, blobs Blobs, data []byte) (string, error) {
 	ref := storage.InputPrefix + "steps/" + digest(data)
 	// Never rewrite an existing original. Identical multipart edits share the bytes.
 	if r, _, err := blobs.Get(ctx, ref); err == nil {
@@ -98,13 +99,13 @@ func (in Instant) payload(ctx context.Context, blobs Blobs, retain bool) ([]byte
 	}
 	if retain {
 		if p.InputRef == "" {
-			p.InputRef, err = storeInput(ctx, blobs, in.Input)
+			p.InputRef, err = StoreInput(ctx, blobs, in.Input)
 			if err != nil {
 				return nil, err
 			}
 		}
 		if p.OverlayRef == "" && len(in.Params.OverlayImage) > 0 {
-			p.OverlayRef, err = storeInput(ctx, blobs, in.Params.OverlayImage)
+			p.OverlayRef, err = StoreInput(ctx, blobs, in.Params.OverlayImage)
 			if err != nil {
 				return nil, err
 			}
@@ -114,7 +115,7 @@ func (in Instant) payload(ctx context.Context, blobs Blobs, retain bool) ([]byte
 				p.PlateRefs = append(p.PlateRefs, in.PlateRefs[i])
 				continue
 			}
-			key, err := storeInput(ctx, blobs, plate.Image)
+			key, err := StoreInput(ctx, blobs, plate.Image)
 			if err != nil {
 				return nil, err
 			}
@@ -164,6 +165,10 @@ func (in Instant) pixels(ctx context.Context) (ops.RunResult, string, error) {
 	}
 	var decision string
 	result.Bytes, decision, err = safety.FinishEdit(ctx, result.Bytes)
+	var review *safety.ReviewError
+	if errors.As(err, &review) {
+		err = jobs.Kinded(jobs.FailureSafetyUnavailable, err)
+	}
 	return result, decision, err
 }
 

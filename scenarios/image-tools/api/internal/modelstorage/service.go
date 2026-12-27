@@ -20,6 +20,8 @@ import (
 
 // Errors callers map to actionable responses.
 var (
+	ErrModelKept = errors.New("unpin the model before removing it")
+
 	// ErrAutoAcquireUnavailable: the model is not installed and cannot be
 	// acquired automatically (switch off, caller opt-out, source not governed,
 	// rights or enablement refusal). The wrapped message names the reason and
@@ -405,6 +407,31 @@ func (s *Service) Receipts(ctx context.Context, limit int) ([]Receipt, error) {
 	return s.deps.Store.Receipts(ctx, limit)
 }
 
+// Remove is explicit removal. Keep pins and active work still protect the
+// files, even if the user opened the confirmation before either changed.
+// Idle thresholds and automatic re-acquisition policy only apply to offload.
+func (s *Service) Remove(ctx context.Context, id string) error {
+	s.passMu.Lock()
+	defer s.passMu.Unlock()
+	kept, err := s.deps.Store.Kept(ctx)
+	if err != nil {
+		return err
+	}
+	if _, ok := kept[id]; ok {
+		return ErrModelKept
+	}
+	if s.deps.ActiveModelIDs != nil {
+		active, err := s.deps.ActiveModelIDs(ctx)
+		if err != nil {
+			return err
+		}
+		if active[id] {
+			return models.ErrModelInUse
+		}
+	}
+	return s.deps.Installer.Remove(ctx, id)
+}
+
 // SetKeep pins or unpins a model. Only installable catalog ids are accepted.
 func (s *Service) SetKeep(ctx context.Context, id string, keep bool, reason string) error {
 	id = strings.TrimSpace(id)
@@ -423,6 +450,8 @@ func (s *Service) SetKeep(ctx context.Context, id string, keep bool, reason stri
 			return fmt.Errorf("%w: %q", models.ErrModelNotFound, id)
 		}
 	}
+	s.passMu.Lock()
+	defer s.passMu.Unlock()
 	return s.deps.Store.SetKeep(ctx, id, keep, reason, s.deps.Now())
 }
 

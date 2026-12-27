@@ -8,20 +8,10 @@ import ReactDOM from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { initIframeBridgeChild } from "@vrooli/iframe-bridge";
 import { initSpatialNav } from "@vrooli/iframe-bridge/spatial";
+import { reloadForStaleChunk } from "@vrooli/api-base";
 import "./styles.css";
-
-// A deployment can replace lazy chunks while an old tab is still open. Reload
-// once per 30-second window; a still-stale deployment falls through to the
-// app-level ErrorBoundary instead of trapping the operator in a reload loop.
-const chunkReloadKey = "image-tools:chunk-reload-at";
-window.addEventListener("vite:preloadError", (event) => {
-  event.preventDefault();
-  const lastReload = Number(sessionStorage.getItem(chunkReloadKey) ?? "0");
-  if (!Number.isFinite(lastReload) || lastReload === 0 || Date.now() - lastReload > 30_000) {
-    sessionStorage.setItem(chunkReloadKey, String(Date.now()));
-    window.location.reload();
-  }
-});
+import "./app/home.css";
+import { Opening } from "./app/Opening";
 
 // INTEROP-CRITICAL: Embedded mounts identify themselves before React renders so
 // the parent shell can route iframe bridge events to this scenario.
@@ -40,7 +30,13 @@ if (!rootEl) {
 }
 const appRoot = rootEl;
 
-const queryClient = new QueryClient();
+// A browser can be offline while the loopback server is fully reachable.
+// Do not suspend local editing or replay an offline mutation later.
+const queryClient = new QueryClient({
+  defaultOptions: { queries: { networkMode: "always" }, mutations: { networkMode: "always" } },
+});
+
+const root = ReactDOM.createRoot(appRoot);
 
 async function bootstrap() {
   const [{ default: App }, { ErrorBoundary }, { onProfilerRender }] = await Promise.all([
@@ -49,7 +45,7 @@ async function bootstrap() {
     import("./lib/profiler"),
   ]);
 
-  ReactDOM.createRoot(appRoot).render(
+  root.render(
     // vrooli:library-strings-provider start
     <LibraryStringsProvider
       translate={(key, fallback) => {
@@ -76,4 +72,17 @@ async function bootstrap() {
   );
 }
 
-void bootstrap();
+// Before the editor mounts, refresh a stale entry point once. After startup
+// the person editing decides whether to reload a failed view.
+function retryStartup(event: Event) {
+  if (reloadForStaleChunk()) event.preventDefault();
+}
+window.addEventListener("vite:preloadError", retryStartup);
+root.render(<Providers><Opening /></Providers>);
+void bootstrap().catch(() => {
+  root.render(
+    <Providers>
+      <Opening error={{ code: "network" }} retry={() => window.location.reload()} />
+    </Providers>,
+  );
+}).finally(() => window.removeEventListener("vite:preloadError", retryStartup));

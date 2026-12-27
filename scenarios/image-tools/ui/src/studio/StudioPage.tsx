@@ -16,6 +16,8 @@ import { Stage } from "./Stage";
 import { Frames } from "./Frames";
 import { StudioPanel } from "./StudioPanel";
 import { StudioSheets } from "./StudioSheets";
+import { RenderProgress } from "./Progress";
+import { changeStroke } from "./paint";
 
 export function StudioPage() {
   const {id="new"} = useParams<{id:string}>();
@@ -52,11 +54,17 @@ function Bar({editor:e}: {editor:Editor}) {
   const versions=picture?.versions.length || 1;
   const countId=useId();
   const {t}=useTranslation();
+  if (e.paint) return <header className="ts-bar ts-drawing-title">
+    <IconButton label={tr("Back")} disabled={e.paint.saving} onClick={()=>e.closePanel()}><ChevronLeft size={20}/></IconButton>
+    <strong dir="auto">{e.source.title}</strong>
+    <span dir="ltr" className="soft">{String(e.size.width)+" × "+String(e.size.height)+" px"}</span>
+  </header>;
   return <header className="ts-bar">
     <IconButton label={tr("Back")} onClick={()=>void e.leave(e.source.photo_id?"/photo/"+e.source.photo_id:"/make")}><ChevronLeft size={20}/></IconButton>
     <button className="ts-title" onClick={()=>e.setSheet("versions")} aria-label={[e.source.title,tr("Versions")].filter(Boolean).join(" · ")}
       aria-describedby={e.blank?undefined:countId} aria-haspopup="dialog">
       <span dir="auto">{e.source.title}</span>
+      {e.blank && <small role="status">{tr(e.dirty || e.saving ? e.failure ? "Changes not saved" : "Saving…" : "Draft")}</small>}
       {!e.blank && <small>
         <bdi id={countId}>{t("studio.versionCount",{count:versions})}</bdi>
         <bdi aria-hidden="true">{versions}</bdi>
@@ -90,30 +98,42 @@ function Studio({opening}:{opening:Opening}) {
   const hidden=covered.some(ref=>e.guest || !shown.includes(ref));
   useEffect(()=>{
     function key(event:KeyboardEvent) {
-      if (hidden || e.sheet || !(event.target instanceof HTMLElement) || event.target.closest("input,textarea,select,dialog")) return;
-      if (event.key==="Escape") return e.home();
+      if (hidden || e.sheet || document.querySelector("dialog[open]") || !(event.target instanceof HTMLElement) || event.target.closest("input,textarea,select,dialog")) return;
+      if (event.key==="Escape") {
+        event.preventDefault();
+        return e.closePanel();
+      }
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase()==="z") {
         event.preventDefault();
-        void e.undo(event.shiftKey);
+        if (e.paint) e.setPaint(changeStroke(e.paint,event.shiftKey));
+        else if (!e.saving) void e.undo(event.shiftKey);
       }
     }
     document.addEventListener("keydown",key);
     return ()=>document.removeEventListener("keydown",key);
   },[e,hidden]);
+  const uncommitted=!!e.paint?.strokes.length;
+  useEffect(()=>{
+    if (!uncommitted) return;
+    const warn=(event:BeforeUnloadEvent)=>event.preventDefault();
+    window.addEventListener("beforeunload",warn);
+    return ()=>window.removeEventListener("beforeunload",warn);
+  },[uncommitted]);
   if (hidden) return <main className="ts-covered">
     <button className="line" onClick={()=>void e.leave()}>{tr("Back")}</button>
     {e.guest ? <p>{tr("Unavailable")}</p> : <button className="solid" onClick={()=>reveal(covered)}>{tr("Show this photo")}</button>}
   </main>;
   return <main className="ts-studio" data-panel={e.panel} data-blank={e.blank} data-board={e.board} data-tall={e.expanded}>
     <Bar editor={e}/>
-    {!e.blank && <nav className="ts-dock" aria-label={tr("Tools")}>
-      {(e.video?[["video","Video"],["light","Light"]] as const:groups).map(([id,name])=><button key={id} onClick={()=>e.dock(id)} aria-pressed={e.group===id || e.card?.group===id}>
+    {!e.blank && !e.paint && <nav className="ts-dock" aria-label={tr("Tools")}>
+      {(e.video?[["video","Video"],["light","Light"]] as const:groups).map(([id,name])=><button key={id} disabled={id==="cut" && e.sizing} onClick={()=>e.dock(id)} aria-pressed={e.group===id || e.card?.group===id}>
         <ToolIcon icon={id==="cut"?"crop":id==="video"?"film":id} size={20}/>{tr(name)}
       </button>)}
     </nav>}
     {e.board ? <Frames editor={e} board/> : <Stage editor={e}/>}
-    {!e.blank && !e.board && <Frames editor={e}/>}
-    {!e.blank && <form className="ts-command" onSubmit={event=>{
+    {!e.paint && <RenderProgress editor={e}/>}
+    {!e.blank && !e.paint && !e.board && <Frames editor={e}/>}
+    {!e.blank && !e.paint && <form className="ts-command" onSubmit={event=>{
       event.preventDefault();
       if (!e.query.trim()) {e.shelf("all");return;}
       e.setPlan(planWords(e.query));e.setPanel("plan");

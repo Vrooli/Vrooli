@@ -45,6 +45,10 @@ func Module(preview *models.Previewer, queue Queue, setupBytes func(models.Model
 }
 
 type explanation struct {
+	ModelBytes int64  `json:"model_bytes"`
+	PeakBytes  int64  `json:"peak_bytes"`
+	LocalFile  bool   `json:"local_file"`
+	Manual     bool   `json:"manual_install"`
 	SetupBytes int64  `json:"setup_bytes"`
 	Model      string `json:"model_id"`
 	Reason     string `json:"reason"`
@@ -80,8 +84,14 @@ func (h handler) explain(w http.ResponseWriter, r *http.Request) {
 	if _, why := history.Rank(); why != "" {
 		reason = why + "."
 	}
+	m := choice.Model
+	var size, peak int64
+	if m.RequiresWeights() && !m.Source.Manual {
+		size, peak = m.Source.DeclaredInstallBytes(m.SizeMBApprox, m.BuildExpansion())
+	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(explanation{
+		ModelBytes: size, PeakBytes: peak, LocalFile: m.Source.LocalPath != "", Manual: m.Source.Manual,
 		Model: id, Reason: reason, Wait: store.Wait(ctx, op, id, tier.String()),
 		Wins: history.Wins, Picks: history.Picks, SetupBytes: h.setupBytes(choice.Model),
 	})

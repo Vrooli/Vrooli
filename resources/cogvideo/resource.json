@@ -28,6 +28,9 @@
   },
   "description": "Local video generation resource",
   "display_name": "cogvideo",
+  "plain_name": "Film clips",
+  "job": "make",
+  "sleeps_when_unused": true,
   "driver": "managed-service",
   "ports": [
     {

@@ -5,13 +5,15 @@ import (
 	"encoding/binary"
 	"fmt"
 	"image"
+	"image/draw"
 	"image/png"
+	"slices"
 	"sort"
 
 	"github.com/disintegration/imaging"
 )
 
-// icnsTypeForSize maps an ICNS OSType to its pixel size. The types in use cover
+// icnsTypes maps an ICNS OSType to its pixel size. The types in use cover
 // the standard and @2x apple icon variants electron-builder expects.
 var icnsTypes = []struct {
 	Type string
@@ -36,24 +38,11 @@ func IconContainer(in RunInput) (RunResult, error) {
 	if len(sizes) == 0 {
 		return RunResult{}, fmt.Errorf("ops: icon_container requires at least one size")
 	}
-	isSVG := looksLikeSVG(in.Bytes)
-
-	render := func(size int) (image.Image, error) {
-		if size <= 0 || size > MaxSVGRasterDimension {
-			return nil, fmt.Errorf("ops: icon_container size %d out of range", size)
-		}
-		if isSVG {
-			return rasterizeSVG(in.Bytes, size, size)
-		}
-		img := imaging.Fit(in.Img, size, size, imaging.Lanczos)
-		return img, nil
-	}
-
 	switch format {
 	case FormatICO:
 		imgs := make([]image.Image, 0, len(sizes))
 		for _, s := range sizes {
-			img, err := render(s)
+			img, err := renderIcon(in, format, s)
 			if err != nil {
 				return RunResult{}, err
 			}
@@ -67,7 +56,7 @@ func IconContainer(in RunInput) (RunResult, error) {
 	case FormatICNS:
 		bySize := map[int]image.Image{}
 		for _, s := range sizes {
-			img, err := render(s)
+			img, err := renderIcon(in, format, s)
 			if err != nil {
 				return RunResult{}, err
 			}
@@ -83,11 +72,38 @@ func IconContainer(in RunInput) (RunResult, error) {
 	}
 }
 
+func renderIcon(in RunInput, format string, size int) (image.Image, error) {
+	if format == FormatICO && (size <= 0 || size > 256) {
+		return nil, fmt.Errorf("ops: ICO size %d must be between 1 and 256 pixels", size)
+	}
+	if format == FormatICNS && !slices.Contains(icnsSizes(), size) {
+		return nil, fmt.Errorf("ops: ICNS size %d must be one of %v", size, icnsSizes())
+	}
+	if looksLikeSVG(in.Bytes) {
+		return rasterizeSVG(in.Bytes, size, size)
+	}
+	// Keep the whole raster, even when the requested edge is larger
+	// than the source. Each icon directory entry promises a square.
+	w, h := in.Img.Bounds().Dx(), in.Img.Bounds().Dy()
+	if w > h {
+		w, h = size, 0
+	} else {
+		w, h = 0, size
+	}
+	img := imaging.Resize(in.Img, w, h, imaging.Lanczos)
+	if img.Bounds().Dx() == img.Bounds().Dy() {
+		return img, nil
+	}
+	out := image.NewNRGBA(image.Rect(0, 0, size, size))
+	at := out.Bounds().Size().Sub(img.Bounds().Size()).Div(2)
+	draw.Draw(out, img.Bounds().Add(at), img, image.Point{}, draw.Src)
+	return out, nil
+}
+
 // encodeICO writes an ICONDIR with one PNG-payload entry per image. A 256 px
 // entry uses width/height byte 0, per the ICO spec.
 func encodeICO(imgs []image.Image) ([]byte, error) {
 	type entry struct {
-		img    image.Image
 		width  int
 		height int
 		data   []byte
@@ -95,11 +111,14 @@ func encodeICO(imgs []image.Image) ([]byte, error) {
 	entries := make([]entry, 0, len(imgs))
 	for _, img := range imgs {
 		b := img.Bounds()
+		if b.Dx() < 1 || b.Dy() < 1 || b.Dx() > 256 || b.Dy() > 256 {
+			return nil, fmt.Errorf("ops: ICO dimensions must be between 1 and 256 pixels")
+		}
 		var buf bytes.Buffer
 		if err := png.Encode(&buf, img); err != nil {
 			return nil, err
 		}
-		entries = append(entries, entry{img: img, width: b.Dx(), height: b.Dy(), data: buf.Bytes()})
+		entries = append(entries, entry{width: b.Dx(), height: b.Dy(), data: buf.Bytes()})
 	}
 	var out bytes.Buffer
 	writeU16(&out, 0) // reserved
@@ -130,18 +149,11 @@ func icoDimByte(v int) byte {
 	return byte(v)
 }
 
-// encodeICNS writes the 'icns' body with one typed PNG entry per size that maps
-// to a known OSType. Only the canonical type per size is emitted, so a size
-// requested once produces one entry even though two types share it.
+// encodeICNS writes the standard and high-resolution variants for each size.
 func encodeICNS(bySize map[int]image.Image) ([]byte, error) {
-	sizes := make([]int, 0, len(bySize))
-	for s := range bySize {
-		sizes = append(sizes, s)
-	}
-	sort.Ints(sizes)
-	for _, s := range sizes {
-		if _, ok := bySize[s]; !ok {
-			return nil, fmt.Errorf("ops: no ICNS payload for size %d (allowed: %v)", s, icnsSizes())
+	for s, img := range bySize {
+		if !slices.Contains(icnsSizes(), s) || img.Bounds().Size() != image.Pt(s, s) {
+			return nil, fmt.Errorf("ops: ICNS requires a square image with edge length in %v", icnsSizes())
 		}
 	}
 	var body bytes.Buffer

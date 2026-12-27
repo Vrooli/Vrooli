@@ -35,6 +35,24 @@
           "ref": "api/internal/jobs/shutdown_test.go",
           "phase": "unit",
           "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "scripts/browser/activity.py",
+          "phase": "integration",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/jobs/activity_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/house/ActivityPage.test.tsx",
+          "phase": "unit",
+          "status": "implemented"
         }
       ],
       "criticality": "P0"

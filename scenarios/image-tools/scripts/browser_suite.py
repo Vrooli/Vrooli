@@ -25,8 +25,9 @@ def browser_cases():
 
 def case_env(parent, bundle, script):
     env = dict(parent)
-    for name in ("IMAGE_TOOLS_SCALE", "IMAGE_TOOLS_TRYOUT_ROOT", "IMAGE_TOOLS_TEST_LICENSES",
-                 "IMAGE_TOOLS_STUDIO_PROOF", "IMAGE_TOOLS_TEST_SHOTS"):
+    for name in ("IMAGE_TOOLS_SCALE", "IMAGE_TOOLS_COLD", "IMAGE_TOOLS_TRYOUT_ROOT",
+                 "IMAGE_TOOLS_TEST_LICENSES", "IMAGE_TOOLS_TEST_SHOP", "IMAGE_TOOLS_TEST_SHOP_UI",
+                 "IMAGE_TOOLS_STUDIO_PROOF", "IMAGE_TOOLS_TEST_SHOTS", "IMAGE_TOOLS_PHOTO_PROOF"):
         env.pop(name, None)
     env.update(IMAGE_TOOLS_TEST_BUNDLE=str(bundle), IMAGE_TOOLS_MODEL_AUTO_ACQUIRE="false",
                IMAGE_TOOLS_TEST_SCRIPT=str(ROOT / "scripts/browser" / script))
@@ -35,16 +36,30 @@ def case_env(parent, bundle, script):
     return env
 
 
+def build_suite(root):
+    # Pin all three executables to one source build. Every case still starts
+    # its own real API and UI, with a new storage namespace and boot deadline.
+    bundle = root / "dist"
+    api = root / "image-tools-api"
+    check = root / "image-tools.test"
+    for cwd, command in (
+        ("ui", ["pnpm", "exec", "vite", "build", "--outDir", str(bundle)]),
+        ("api", ["go", "build", "-o", str(api), "."]),
+        ("api", ["go", "test", "-c", "-tags=image_tools_browser", "-o", str(check), "."]),
+    ):
+        subprocess.run(command, cwd=ROOT / cwd, stdout=sys.stderr, check=True)
+    return bundle, [str(check), "-test.run=^TestImageToolsBrowser$", "-test.timeout=5m",
+                    "-test.v", "-browser-api", str(api)]
+
+
 def execute(cases):
     results = {}
     with TemporaryDirectory(prefix="tarazed-browser-") as root:
-        bundle = Path(root).resolve() / "dist"
-        subprocess.run(["pnpm", "exec", "vite", "build", "--outDir", str(bundle)],
-                       cwd=ROOT / "ui", stdout=sys.stderr, check=True)
+        bundle, command = build_suite(Path(root).resolve())
         for script, ids in cases.items():
             start = monotonic()
             print(f"Checking {script} for {', '.join(ids)}", file=sys.stderr, flush=True)
-            proc = subprocess.run(["make", "browser-test"], cwd=ROOT, stdout=sys.stderr,
+            proc = subprocess.run(command, cwd=ROOT / "api", stdout=sys.stderr,
                                   env=case_env(os.environ, bundle, script))
             results[script] = {"requirements": ids, "passed": proc.returncode == 0,
                                "seconds": round(monotonic() - start, 2)}

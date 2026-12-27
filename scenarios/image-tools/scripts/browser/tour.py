@@ -49,6 +49,49 @@ def visit(page, name):
     tap(page.get_by_role("link",name=name,exact=True))
 
 
+def quick(page, text):
+    page.keyboard.press("Control+k")
+    field = page.get_by_role("combobox", name="Find a tool or setting")
+    field.wait_for()
+    field.press_sequentially(text, delay=103)
+    shot(page, "find-" + text.lower(), 860)
+    tap(page.get_by_role("dialog", name="Quick actions").get_by_role("option").first)
+
+
+def tools_and_spending(page):
+    """Use the same public catalog and quote as setup, without fetching weights."""
+    if PHONE:
+        press(page, "Models")
+    else:
+        quick(page, "Models")
+    page.get_by_role("meter").wait_for()
+    search = page.get_by_role("searchbox")
+    page.locator(".ht-model").first.wait_for()
+    shot(page, "models")
+    search.press_sequentially("klein", delay=135)
+    row = page.locator(".ht-model").filter(has_text="FLUX.2 [klein] 4B")
+    tap(row.locator(".ht-open"))
+    page.get_by_role("dialog").wait_for()
+    shot(page, "storage", 1850)
+    press(page, "Close")
+    page.get_by_role("dialog").wait_for(state="hidden")
+    if PHONE:
+        visit(page, "Computer")
+        page.locator("#spending").scroll_into_view_if_needed()
+    else:
+        quick(page, "Spending")
+    page.locator(".tz-usage").wait_for()
+    tap(page.get_by_text("How these amounts work", exact=True))
+    shot(page, "spending", 1730)
+    press(page, "Nothing")
+    expect(page.get_by_role("spinbutton")).to_have_value("0")
+    shot(page, "confirm", 1220)
+    press(page, "Apply")
+    page.get_by_text("Paid work is off", exact=True).wait_for()
+    assert request("GET", "/safety/settings")["monthly_usd"] == 0
+    shot(page, "limit", 1350)
+
+
 def desktop(page, ids):
     search=page.get_by_role("searchbox")
     search.click()
@@ -132,6 +175,7 @@ def desktop(page, ids):
     visit(page,"Toolkit")
     button(page,"Models").wait_for()
     shot(page,"toolkit",1350)
+    tools_and_spending(page)
     visit(page,"Photos")
     pictures(page)
     shot(page,"finish",1300)
@@ -196,6 +240,7 @@ def phone(page, ids):
     visit(page,"Toolkit")
     button(page,"Models").wait_for()
     shot(page,"toolkit",1200)
+    tools_and_spending(page)
     visit(page,"Photos")
     pictures(page)
     shot(page,"finish",1200)

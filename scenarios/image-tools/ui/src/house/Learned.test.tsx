@@ -5,6 +5,10 @@ import { ToolkitPage } from "./ToolkitPage";
 
 const api = vi.hoisted(() => ({
   adapters: vi.fn(),
+  listModels: vi.fn().mockResolvedValue({ models: [] }),
+  getModelStorage: vi.fn().mockResolvedValue({}),
+  listJobs: vi.fn().mockResolvedValue({ jobs: [] }),
+  getJob: vi.fn().mockResolvedValue({ job: { id: "work", operation: "adapter_install", state: 2, progress: 25 } }),
   subjects: vi.fn(),
   move: vi.fn(),
   setAdapterEnabled: vi.fn(),
@@ -15,6 +19,10 @@ const api = vi.hoisted(() => ({
   inspectModelSource: vi.fn(),
   importModel: vi.fn(),
   addCustomModel: vi.fn(),
+}));
+vi.mock("../api/jobs", async (original) => ({
+  ...(await original<typeof import("../api/jobs")>()),
+  jobsClient: api,
 }));
 vi.mock("../api/models", () => ({ modelsClient: api, VerdictGrade: { RECOMMENDED: 1 } }));
 vi.mock("../api/evidence", () => ({ adaptersClient: api, listAdapters: api.adapters }));
@@ -27,6 +35,7 @@ const sheet = () => within(screen.getByRole("dialog"));
 const source = {
   repoId: "gallery/tile",
   license: "CC0",
+  kind: { kind: "lora" },
   sizeBytes: 10000000n,
   architecture: { architecture: "photo" },
   proposed: { id: "tile", name: "Tile" },
@@ -81,7 +90,7 @@ it("loads subjects, styles and helpers independently and filters without losing 
   api.adapters.mockRejectedValueOnce(new Error("Styles unavailable"));
   vi.mocked(fetch).mockResolvedValueOnce(new Response("Folders unavailable", { status: 503 }));
   const { user, click } = page(<ToolkitPage />, styles);
-  await screen.findByText(/^Folders unavailable$/);
+  await waitFor(() => expect(screen.getAllByRole("alert")).toHaveLength(3));
   for (const alert of screen.getAllByRole("alert")) await user.click(within(alert).getByRole("button"));
   expect((await screen.findByRole("link", { name: /Teapot/ })).getAttribute("href")).toMatch(
     /^\/studio\/teapot%20%231\?tool=/,
@@ -151,6 +160,7 @@ it("inspects a style before import, resets rights when the source changes and ne
   await waitFor(() => expect(workspace.notify).toHaveBeenCalledWith("Download started"));
   expect(api.importAdapter).toHaveBeenCalledWith({
     id: "tile-two",
+    kind: "lora",
     name: "Tile 2",
     architecture: "photo XL",
     source: "gallery/tile2",
@@ -173,12 +183,14 @@ it("shows missing terms, inspection errors and a model’s supported tools", asy
   expect(await screen.findByText(/Terms unknown/)).toBeInTheDocument();
   expect(screen.getByText(/Change the size, unlisted/)).toBeInTheDocument();
   await user.type(sheet().getByLabelText(/Identifier/), "local");
+  expect(sheet().getByRole("button", { name: /Add and download/ })).toBeDisabled();
+  await user.type(sheet().getByLabelText(/Model family/), "sdxl");
   await click(/^Add and download$/);
   await waitFor(() => expect(workspace.notify).toHaveBeenCalledWith("Added to the toolkit"));
   expect(api.importModel).toHaveBeenCalledWith({
     id: "local",
     name: "",
-    architecture: "",
+    architecture: "sdxl",
     source: "set",
     attestCommercialRights: false,
   });
@@ -191,7 +203,7 @@ it("registers an existing local artifact only for a personal install", async () 
   await click(/^Add$/);
   await click(/^Local file$/);
   await user.type(sheet().getByLabelText(/Path on/), "/cups/model");
-  await user.selectOptions(sheet().getByRole("combobox"), "object_removal");
+  await user.selectOptions(sheet().getByRole("combobox", { name: /For tool/ }), "object_removal");
   await user.type(sheet().getByLabelText(/Backend/), "onnx");
   await user.type(sheet().getByLabelText(/Identifier/), "cups");
   await click(/^Add model$/);
@@ -200,4 +212,17 @@ it("registers an existing local artifact only for a personal install", async () 
     localPath: "/cups/model",
   });
   expect(api.inspectModelSource).not.toHaveBeenCalled();
+  expect(await screen.findByRole("link", { name: /Open in Toolkit/ })).toHaveAttribute(
+    "href",
+    "/toolkit?tab=models&model=cups",
+  );
+});
+
+it("opens the exact style by link and keeps the search on dismissal", async () => {
+  const { click } = page(<ToolkitPage />, styles + "&q=paper&adapter=clay%2Bred");
+  expect(await screen.findByRole("dialog", { name: "Clay" })).toBeVisible();
+  await click("Close");
+  expect(screen.getByRole("searchbox")).toHaveValue("paper");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.getByRole("button", { name: /^paper/ })).toBeVisible();
 });

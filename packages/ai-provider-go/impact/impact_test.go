@@ -52,20 +52,28 @@ func TestRealRegistriesContextFlipAndRestore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	twentyMillionChanges := changedPaths(twentyMillionReport)
-	if len(twentyMillionChanges) != 2 {
-		t.Fatalf("$20M comparison changed %d paths, want the Stable Audio and MiniMax compose operations: %+v", len(twentyMillionChanges), twentyMillionChanges)
+	expectedChanges := map[string]string{
+		"image/ltx23-distilled-22b-q4":            "/operations/text_to_video",
+		"music/stabilityai/stable-audio-3-medium": "/operations/compose",
+		"music/MiniMaxAI/MiniMax-Music3":          "/operations/compose",
 	}
-	changedModels := map[string]bool{}
-	for _, changed := range twentyMillionChanges {
-		if changed.Provider != "music" || !strings.Contains(changed.Path, "/operations/compose") || changed.Before != policy.RightsAllowed || changed.After != policy.RightsDenied {
-			t.Errorf("$20M rights change = %+v; want a music compose path allowed -> denied", changed)
+	checkChanges := func(report Report, before, after policy.RightsStatus) {
+		t.Helper()
+		seen := make(map[string]bool)
+		for _, change := range changedPaths(report) {
+			key := change.Provider + "/" + change.ID
+			if suffix, ok := expectedChanges[key]; !ok || !strings.HasSuffix(change.Path, suffix) || seen[key] || change.Before != before || change.After != after {
+				t.Errorf("unexpected $20M change = %+v, expected %v to %v", change, before, after)
+			}
+			seen[key] = true
 		}
-		changedModels[changed.ID] = true
+		for key := range expectedChanges {
+			if !seen[key] {
+				t.Errorf("$20M change omitted %s", key)
+			}
+		}
 	}
-	if !changedModels["stabilityai/stable-audio-3-medium"] || !changedModels["MiniMaxAI/MiniMax-Music3"] {
-		t.Fatalf("$20M change omitted one of the sourced conditional models: %+v", changedModels)
-	}
+	checkChanges(twentyMillionReport, policy.RightsAllowed, policy.RightsDenied)
 
 	ctx.AnnualRevenueUSD = nil
 	restored, err := Load(DefaultRegistries(repo), ctx, time.Unix(1, 0).UTC())
@@ -87,9 +95,7 @@ func TestRealRegistriesContextFlipAndRestore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if changes := changedPaths(twentyMillionRestore); len(changes) != 2 {
-		t.Fatalf("restoring from $20M changed %d paths, want both sourced models restored: %+v", len(changes), changes)
-	}
+	checkChanges(twentyMillionRestore, policy.RightsDenied, policy.RightsAllowed)
 
 	providers := map[string]int{}
 	for _, m := range baseline.Models {
@@ -188,9 +194,9 @@ func TestRealOllamaMonthlyActiveUserPathsFlipAndRestore(t *testing.T) {
 	}
 	want := map[string]int{
 		"codellama:7b": 1,
-		"llama3.1:8b":  2,
+		"llama3.1:8b":  1,
 		"llama3.2:1b":  1,
-		"llama3.2:3b":  3,
+		"llama3.2:3b":  4,
 	}
 	changedPathCount := 0
 	changedRoutes := map[string]bool{}
@@ -272,14 +278,15 @@ func TestRealRegistriesCombinedContextFlipRestoresEveryAffectedRoute(t *testing.
 		t.Fatal(err)
 	}
 	// Route paths are produced from the real registry; assert the model/use
-	// identity and exact path set below, including the two music compose paths.
+	// identity and exact path set below, including the image and music revenue gates.
 	wantRoutes := map[string]bool{}
 	for _, item := range []struct {
 		provider, model string
 		count           int
 	}{
-		{"ollama", "codellama:7b", 1}, {"ollama", "llama3.1:8b", 2},
-		{"ollama", "llama3.2:1b", 1}, {"ollama", "llama3.2:3b", 3},
+		{"ollama", "codellama:7b", 1}, {"ollama", "llama3.1:8b", 1},
+		{"ollama", "llama3.2:1b", 1}, {"ollama", "llama3.2:3b", 4},
+		{"image", "ltx23-distilled-22b-q4", 1},
 		{"music", "MiniMaxAI/MiniMax-Music3", 1}, {"music", "stabilityai/stable-audio-3-medium", 1},
 	} {
 		seen := 0
@@ -302,8 +309,8 @@ func TestRealRegistriesCombinedContextFlipRestoresEveryAffectedRoute(t *testing.
 			t.Errorf("combined flip changed %d paths for %s/%s, want %d", seen, item.provider, item.model, item.count)
 		}
 	}
-	if len(wantRoutes) != 9 {
-		t.Fatalf("combined flip identified %d exact changed routes, want 9: %+v", len(wantRoutes), wantRoutes)
+	if len(wantRoutes) != 10 {
+		t.Fatalf("combined flip identified %d exact changed routes, want 10: %+v", len(wantRoutes), wantRoutes)
 	}
 	restoredRoutes := map[string]bool{}
 	for _, model := range restored.Models {

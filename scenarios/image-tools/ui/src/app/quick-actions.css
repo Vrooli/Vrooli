@@ -1,0 +1,26 @@
+.tz-actions { display:flex; flex-direction:column; gap:12px }
+.tz-actions .find { width:100%; flex:0 0 46px }
+.tz-actions [role=listbox] { overflow:auto; max-height:min(46dvh,24rem); overscroll-behavior:contain; scrollbar-width:thin }
+.tz-actions [role=option] {
+  display:flex; width:100%; text-align:start; font-weight:550; min-height:45px; padding:9px 12px;
+  align-items:center; gap:12px; border-radius:10px; overflow-wrap:anywhere;
+}
+.tz-actions [role=option] span { flex:1; min-width:0 }
+.tz-actions [role=option] svg,.tz-actions small,.tz-actions p { color:var(--soft) }
+.tz-actions [role=option] svg:last-child { opacity:0 }
+.tz-actions small { display:block; font-size:.83rem; font-weight:450; margin-top:2px }
+.tz-actions [aria-selected=true] { background:var(--field) }
+.tz-actions [role=option]:hover { background:var(--press) }
+.tz-actions [role=option]:is(:hover,[aria-selected=true]) svg:last-child { opacity:1 }
+[dir=rtl] .tz-actions svg:last-child { transform:scaleX(-1) }
+@media(max-height:520px) {
+  .tz-actions [role=listbox] {max-height:36dvh}
+}
+
+/* Keep the search field stationary as results narrow and leave the bottom
+   of a phone available for the keyboard. */
+.tz-sheet:has(.tz-actions) { margin-block:min(16dvh,10rem) auto; max-height:80dvh }
+@media(max-width:759px) {
+  .tz-sheet:has(.tz-actions) { margin-block:max(env(safe-area-inset-top),8px) auto; width:calc(100% - 16px); border-radius:18px; padding-bottom:0 }
+  .tz-actions [role=listbox] { max-height:min(38dvh,20rem) }
+}

@@ -112,6 +112,10 @@ func (d *Decisions) resultObservations(ctx context.Context, e *execution, raw []
 	}
 	measured, err := d.checkResult(ctx, e.before, raw)
 	if err != nil {
+		var failure *ReviewError
+		if !errors.As(err, &failure) {
+			err = &ReviewError{Kind: ReasonReviewerUnavailable, Cause: err}
+		}
 		return nil, fmt.Errorf("checking the result: %w", err)
 	}
 	return measured, nil

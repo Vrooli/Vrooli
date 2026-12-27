@@ -4,14 +4,16 @@ import { ChevronDown, ChevronUp, Ellipsis, Eye, EyeOff, Pen, Plus, Wand2, X } fr
 import { IconButton } from "../app/controls";
 import { stepsApi, type Step } from "../api/steps";
 import { toolById, toolGroups, type Tool } from "../api/tools.generated";
-import { asksFor, cardTools, clipTools, crop, ideas, wordTool, explainFailure, isCheckerMissing, isModel, light, newStep, promptOf, toolName, type Idea, type Values } from "./model";
+import { asksConsent, asksFor, cardTools, clipTools, crop, ideas, wordTool, stepProblem, isModel, light, newStep, promptOf, toolName, type Idea, type Values } from "./model";
 import { InPicture } from "./InPicture";
+import { CropControls } from "./CropFrame";
 import { BrushCard } from "./Brush";
 import { Preview } from "./Preview";
 import { SettingsList } from "./SettingsList";
 import { ToolIcon } from "./ToolIcon";
 import { Ingredients, ModelFields, Run } from "./Makers";
 import { useMaker } from "./useMaker";
+import { jobPath } from "../house/jobs";
 import type { Editor } from "./useEditor";
 
 function Ideas({editor:e,looks=false}:{editor:Editor;looks?:boolean}) {
@@ -41,7 +43,7 @@ function Home({editor:e}:{editor:Editor}) {
 }
 
 function ToolList({editor:e,tools}:{editor:Editor;tools:Tool[]}) {
-  return <div className="ts-list">{tools.map(tool=><button key={tool.id} className="line" onClick={()=>e.addTool(tool)}>
+  return <div className="ts-list">{tools.map(tool=><button key={tool.id} className="line" disabled={tool===crop && e.sizing} onClick={()=>e.addTool(tool)}>
     <ToolIcon icon={tool.icon}/><span>{e.tr(tool.name)}{e.expert && <small>{tool.id}</small>}</span>
   </button>)}</div>;
 }
@@ -114,7 +116,8 @@ function VideoFields({editor:e,tool,step}:{editor:Editor;tool:Tool;step:Step}) {
         if (numbers.length && numbers.every(n=>Number.isInteger(n) && n>=0 && n<=120000)) e.field("timestamps_ms",numbers);
       }} onBlur={()=>setText(undefined)}/>
     </label>}
-    <SettingsList settings={tool.settings.filter(s=>s.id!=="frame_operations" && s.id!=="timestamps_ms")} values={step.params??{}} onChange={e.field} expert={e.expert}/>
+    <SettingsList settings={tool.settings.filter(s=>s.id!=="frame_operations" && s.id!=="timestamps_ms")}
+      values={{...step.params,consent_affirmed:e.affirmed===step.id}} onChange={e.field} expert={e.expert}/>
   </>;
 }
 
@@ -130,18 +133,8 @@ function Shape({editor:e,step}:{editor:Editor;step:Step}) {
 }
 
 function CropFields({editor:e,step}:{editor:Editor;step:Step}) {
-  const dim=e.opening.photo??e.size;
-  const {width:w,height:h}=dim;
-  function choose(ratio:number) {
-    const width=ratio?Math.min(w,Math.floor(h*ratio)):w;
-    const height=ratio?Math.min(h,Math.floor(w/ratio)):h;
-    e.patch({params:{width,height,x:Math.floor((w-width)/2),y:Math.floor((h-height)/2)}});
-  }
   return <>
-    <div className="chips">
-      {([["As taken",0],["1:1",1],["4:3",4/3],["16:9",16/9],["3:4",.75],["9:16",9/16]] as const).map(([title,ratio])=>
-        <button key={title} className="chip" onClick={()=>choose(ratio)}>{e.tr(title)}</button>)}
-    </div>
+    <CropControls editor={e}/>
     {crop && <SettingsList settings={crop.settings.map(s=>({...s,more:false}))} values={step.params??{}} onChange={e.field}/>}
     <div className="ts-section"><ToolList editor={e} tools={cardTools.filter(t=>t.group==="cut" && t!==crop)}/></div>
   </>;
@@ -180,7 +173,7 @@ function Fields({editor:e,tool,step}:{editor:Editor;tool:Tool;step:Step}) {
       asksFor(tool,"overlay") && <button className="ts-bring" onClick={()=>e.setSheet("bring")}><Plus size={16}/>{tr("A picture")}</button>}
     {e.blank && tool.settings.some(s=>s.id==="width") && <Shape editor={e} step={step}/>}
     {!!tool.settings.length && <div className="ts-section"><SettingsList settings={tool.settings.filter(s=>s.id!=="variations" && !(step.generation_only && (s.id==="width_in" || s.id==="height_in")))}
-      values={{...step.params,seed:step.seed}} onChange={e.field} onTest={!isModel(tool)?e.setTest:undefined} expert={e.expert}/></div>}
+      values={{...step.params,seed:step.seed,consent_affirmed:e.affirmed===step.id}} onChange={e.field} onTest={!isModel(tool)?e.setTest:undefined} expert={e.expert}/></div>}
   </>;
 }
 
@@ -215,17 +208,25 @@ function Area({editor:e}:{editor:Editor}) {
 function Failure({editor:e}:{editor:Editor}) {
   const {failure,tr}=e;
   if(!failure)return null;
-  const offline=/fetch|network|connect|offline/i.test(failure);
-  const system=/disk|space|memory|capacity|cuda|computer|gpu/i.test(failure);
-  const checker=isCheckerMissing(failure);
-  const denied=/refused|forbidden|denied|not allowed/i.test(failure);
+  const {kind,message}=stepProblem(failure,e.problem);
+  const system=kind==="space" || kind==="memory";
+  const conflict=e.problem==="conflict";
+  const blocked=kind==="blocked" ||
+    (!e.dirty && !e.busy && !conflict && asksConsent(e.card) && !e.affirmed);
+  const needsModel=kind==="limit" || kind==="model";
+  const failed=e.steps.find(step=>step.error);
+  const job=failed?.job_id;
+  const msg=conflict ? (e.dirty ? "Someone edited this picture. Your changes can become a new version." : "Someone edited this picture. Open the latest version before continuing.") : message;
   return <div className="ts-fail" role="alert">
-    <strong>{tr("Your original is safe.")}</strong>
-    <p>{tr(explainFailure(failure))}</p>
-    {!denied && <button className="line" onClick={e.retry}>{tr("Try again")}</button>}
-    {checker && <button className="line" onClick={()=>void e.leave("/toolkit?tab=models")}>{tr("Manage models")}</button>}
-    {system && <button className="line" onClick={()=>void e.leave("/computer")}>{tr("This computer")}</button>}
-    {!system && !offline && <button className="line" onClick={()=>void e.leave("/activity")}>{tr("Review in Activity")}</button>}
+    <strong>{tr(e.dirty?"Changes not saved":e.blank?"Draft saved":"Your original is safe.")}</strong>
+    <p>{tr(msg)}</p>
+    {!blocked && !needsModel && <button className="line" disabled={e.saving} onClick={e.retry}>{tr(conflict ? e.dirty ? "Keep both versions" : "Open latest" : "Try again")}</button>}
+    {(kind==="checker" || kind==="model") && !e.dirty && <button className="line" onClick={()=>void e.leave("/toolkit?tab=models")}>{tr("Manage models")}</button>}
+    {kind==="limit" && !e.dirty && <button className="line" onClick={()=>void e.leave("/computer#spending")}>{tr("Spending")}</button>}
+    {!blocked && (system || needsModel) && e.card && isModel(e.card) &&
+      <button className="line" onClick={()=>e.setSheet("model")}>{tr("Change model")}</button>}
+    {system && !e.dirty && <button className="line" onClick={()=>void e.leave("/computer")}>{tr("This computer")}</button>}
+    {!system && kind!=="offline" && !needsModel && kind!=="checker" && !conflict && !e.dirty && <button className="line" onClick={()=>void e.leave(job?jobPath(job):"/activity")}>{tr("Review in Activity")}</button>}
   </div>;
 }
 
@@ -243,9 +244,9 @@ export function StudioPanel({editor:e}:{editor:Editor}) {
         <IconButton label={tr("Step options")} onClick={()=>e.setSheet("step")}><Ellipsis size={18}/></IconButton>
       </>}
       {phone && panel!=="home" && <IconButton label={tr(e.expanded?"Collapse":"Expand")} onClick={()=>e.setExpanded(!e.expanded)}>{e.expanded?<ChevronDown size={19}/>:<ChevronUp size={19}/>}</IconButton>}
-      {panel!=="home" && (!e.blank || panel==="brush") && <IconButton label={tr("Close")} onClick={()=>e.blank ? e.select(e.selected):e.home()}><X size={19}/></IconButton>}
+      {panel!=="home" && (!e.blank || panel==="brush") && <IconButton label={tr("Close")} disabled={e.paint?.saving} onClick={()=>e.closePanel()}><X size={19}/></IconButton>}
     </div>
-    <Failure editor={e}/>
+    {!e.paint && <Failure editor={e}/>}
     {lighting && light ? <div className="ts-body"><Light editor={e} tool={light} step={card?step:undefined}/></div> :
       panel==="brush" && e.paint ? <BrushCard paint={e.paint} size={e.size} change={e.setPaint} done={e.finishBrush}/> :
       step && card && isModel(card) ? <ModelCard editor={e} step={step} tool={card}/> : <>
@@ -259,7 +260,7 @@ export function StudioPanel({editor:e}:{editor:Editor}) {
           </div>}
           {step && card && <Fields editor={e} step={step} tool={card}/>}
         </div>
-        {e.video && e.card && step && <Run editor={e} step={step}/>}
+        {e.card && (e.video || e.card.engine==="video") && step && <Run editor={e} step={step}/>}
       </>}
   </aside>;
 }

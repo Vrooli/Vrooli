@@ -46,7 +46,10 @@ type QdrantGenerationOptions struct {
 	Namespace     string
 	Catalog       GenerationCatalog
 	AliasBoundary FleetAliasMutationBoundary
-	Client        interface {
+	// MaxUnfinishedCollections pauses new copies until the owner resolves its
+	// physical backlog of failures and candidates. Zero leaves admission to the caller.
+	MaxUnfinishedCollections int
+	Client                   interface {
 		Do(*http.Request) (*http.Response, error)
 	}
 }
@@ -68,15 +71,16 @@ type qdrantGenerationStore struct {
 	// candidates-minus-promoted from the retirement set.
 	promoted map[string]struct{}
 	// seedTimeout bounds awaitSeeded; tests shorten it.
-	seedTimeout   time.Duration
-	owner         string
-	namespace     string
-	catalog       GenerationCatalog
-	aliasBoundary FleetAliasMutationBoundary
-	now           func() time.Time
-	metricsMu     sync.Mutex
-	metrics       GenerationLifecycleMetrics
-	cleanupErrs   uint64
+	seedTimeout              time.Duration
+	maxUnfinishedCollections int
+	owner                    string
+	namespace                string
+	catalog                  GenerationCatalog
+	aliasBoundary            FleetAliasMutationBoundary
+	now                      func() time.Time
+	metricsMu                sync.Mutex
+	metrics                  GenerationLifecycleMetrics
+	cleanupErrs              uint64
 }
 
 func NewQdrantGenerationStore(options QdrantGenerationOptions) (GenerationStore, error) {
@@ -109,7 +113,55 @@ func NewQdrantGenerationStore(options QdrantGenerationOptions) (GenerationStore,
 	if namespace == "" {
 		namespace = options.Alias
 	}
-	return &qdrantGenerationStore{baseURL: strings.TrimRight(options.BaseURL, "/"), endpointID: endpointID, apiKey: options.APIKey, alias: options.Alias, spec: options.Spec, client: options.Client, candidates: map[string]string{}, promoted: map[string]struct{}{}, seedTimeout: initFromCommitTimeout, owner: owner, namespace: namespace, catalog: options.Catalog, aliasBoundary: options.AliasBoundary, now: time.Now}, nil
+	if options.MaxUnfinishedCollections < 0 || (options.MaxUnfinishedCollections > 0 && options.Catalog == nil) {
+		return nil, errors.New("unfinished collection limit requires a catalog and a nonnegative count")
+	}
+	return &qdrantGenerationStore{maxUnfinishedCollections: options.MaxUnfinishedCollections, baseURL: strings.TrimRight(options.BaseURL, "/"), endpointID: endpointID, apiKey: options.APIKey, alias: options.Alias, spec: options.Spec, client: options.Client, candidates: map[string]string{}, promoted: map[string]struct{}{}, seedTimeout: initFromCommitTimeout, owner: owner, namespace: namespace, catalog: options.Catalog, aliasBoundary: options.AliasBoundary, now: time.Now}, nil
+}
+
+// The catalog retains historical failures after physical cleanup and the
+// server may host many owners. Count an unfinished build only when both systems know it.
+// Admission has no effect on existing candidates, their leases or cleanup eligibility.
+func (s *qdrantGenerationStore) checkGenerationBacklog(ctx context.Context, active string) error {
+	if s.maxUnfinishedCollections == 0 {
+		return nil
+	}
+	names, err := s.listCollections(ctx)
+	if err != nil {
+		return fmt.Errorf("inspect generation backlog: %w", err)
+	}
+	physical := make(map[string]bool)
+	for _, name := range names {
+		if name != active && strings.HasPrefix(name, s.alias+generationNameSeparator) {
+			physical[name] = true
+		}
+	}
+	if len(physical) < s.maxUnfinishedCollections {
+		return nil
+	}
+	records, err := s.catalog.ListGenerationRecords(ctx, s.namespace, s.alias)
+	if err != nil {
+		return fmt.Errorf("inspect unfinished generations: %w", err)
+	}
+	failed, pending := 0, 0
+	for _, r := range records {
+		if !physical[r.CollectionName] {
+			continue
+		}
+		switch r.State {
+		case GenerationStateFailed:
+			failed++
+		case GenerationStateCandidate:
+			pending++
+		default:
+			continue
+		}
+		delete(physical, r.CollectionName)
+	}
+	if failed+pending >= s.maxUnfinishedCollections {
+		return fmt.Errorf("generation creation paused for %s: %d failed and %d candidate collections (limit %d), review ongoing builds and owner cleanup before retrying", s.alias, failed, pending, s.maxUnfinishedCollections)
+	}
+	return nil
 }
 
 func (s *qdrantGenerationStore) BeginGeneration(ctx context.Context, metadata GenerationMetadata) error {
@@ -134,6 +186,9 @@ func (s *qdrantGenerationStore) BeginGeneration(ctx context.Context, metadata Ge
 		if found {
 			return fmt.Errorf("%w: %q; migrate it explicitly before enabling shadow generations", ErrGenerationAliasConflict, s.alias)
 		}
+	}
+	if err := s.checkGenerationBacklog(ctx, active); err != nil {
+		return err
 	}
 	candidate := generationCollectionName(s.alias, metadata.ID)
 	spec := s.spec
@@ -662,7 +717,7 @@ func (s *qdrantGenerationStore) CleanupGenerations(ctx context.Context, keep int
 		if err := ctx.Err(); err != nil {
 			return errors.Join(append(failures, err)...)
 		}
-		if err := s.deleteGenerationCollection(ctx, name); err != nil {
+		if err := s.deleteGenerationCollection(ctx, name, ""); err != nil {
 			failures = append(failures, fmt.Errorf("delete retired generation %q: %w", name, err))
 		}
 	}
@@ -733,6 +788,12 @@ func (s *qdrantGenerationStore) candidate(id string) (string, error) {
 }
 
 func (s *qdrantGenerationStore) activeCollection(ctx context.Context) (string, bool, error) {
+	aliases, err := s.collectionAliases(ctx)
+	current, found := aliases[s.alias]
+	return current, found, err
+}
+
+func (s *qdrantGenerationStore) collectionAliases(ctx context.Context) (map[string]string, error) {
 	var response struct {
 		Result struct {
 			Aliases []struct {
@@ -742,14 +803,16 @@ func (s *qdrantGenerationStore) activeCollection(ctx context.Context) (string, b
 		} `json:"result"`
 	}
 	if err := s.readJSON(ctx, s.baseURL+"/aliases", &response, http.StatusOK); err != nil {
-		return "", false, err
+		return nil, err
 	}
-	for _, alias := range response.Result.Aliases {
-		if alias.AliasName == s.alias {
-			return alias.CollectionName, true, nil
+	aliases := make(map[string]string, len(response.Result.Aliases))
+	for _, a := range response.Result.Aliases {
+		if a.AliasName == "" || a.CollectionName == "" || aliases[a.AliasName] != "" {
+			return nil, errors.New("invalid Qdrant alias response")
 		}
+		aliases[a.AliasName] = a.CollectionName
 	}
-	return "", false, nil
+	return aliases, nil
 }
 
 func (s *qdrantGenerationStore) physicalCollectionExists(ctx context.Context, name string) (bool, error) {
@@ -956,7 +1019,12 @@ func (s *qdrantGenerationStore) InspectGenerationLifecycle(ctx context.Context, 
 		return GenerationInspection{}, err
 	}
 	now := s.clock()
-	active, _, err := s.activeCollection(ctx)
+	aliases, err := s.collectionAliases(ctx)
+	active := aliases[s.alias]
+	serving := map[string]bool{}
+	for _, name := range aliases {
+		serving[name] = true
+	}
 	if err != nil {
 		return GenerationInspection{}, err
 	}
@@ -1063,8 +1131,9 @@ func (s *qdrantGenerationStore) InspectGenerationLifecycle(ctx context.Context, 
 	}
 	protectedRollback := 0
 	for _, record := range inspection.Generations {
+		inspection.LogicalBytes += record.Bytes
 		_, locallyInflight := inflight[record.CollectionName]
-		protected := record.CollectionName == active || (record.State == GenerationStateCandidate && locallyInflight) || record.Lease.Active(now)
+		protected := serving[record.CollectionName] || record.State == GenerationStateProtected || record.State == GenerationStateBuilding || locallyInflight || record.Lease.Active(now)
 		catalogState := byCollection[record.CollectionName].State
 		rollbackEligible := record.State == GenerationStateRetired || (record.State == GenerationStateExpired && catalogState == GenerationStateRetired)
 		if !protected && protectedRollback < policy.KeepRollback && rollbackEligible {
@@ -1082,7 +1151,6 @@ func (s *qdrantGenerationStore) InspectGenerationLifecycle(ctx context.Context, 
 		if record.State == GenerationStateExpired || record.State == GenerationStateFailed {
 			inspection.Eligible = append(inspection.Eligible, record.CollectionName)
 		}
-		inspection.LogicalBytes += record.Bytes
 	}
 	if len(inspection.Generations) > policy.MaxGenerationCount {
 		for _, record := range inspection.Generations[policy.MaxGenerationCount:] {
@@ -1158,6 +1226,12 @@ func (s *qdrantGenerationStore) ApplyGenerationCleanup(ctx context.Context, plan
 		policy = DefaultGenerationRetentionPolicy()
 		policy.PolicyRevision = plan.PolicyRevision
 	}
+	if err := validateCleanupPolicy(policy); err != nil {
+		return GenerationCleanupReceipt{}, err
+	}
+	if plan.Namespace != s.namespace || plan.Alias != s.alias || policy.PolicyRevision != plan.PolicyRevision {
+		return GenerationCleanupReceipt{}, errors.New("cleanup scope or policy mismatch")
+	}
 	inspection, err := s.InspectGenerationLifecycle(ctx, policy)
 	if err != nil {
 		return GenerationCleanupReceipt{}, err
@@ -1178,20 +1252,29 @@ func (s *qdrantGenerationStore) ApplyGenerationCleanup(ctx context.Context, plan
 		if fresh.ActiveCollection != inspection.ActiveCollection {
 			return GenerationCleanupReceipt{}, errors.New("active generation changed during cleanup")
 		}
+		// Approval can narrow a preview, but cannot add a collection or
+		// substitute a different generation for the same catalog record.
+		current := make(map[string]GenerationRecord, len(fresh.Generations))
+		for _, record := range fresh.Generations {
+			current[record.CollectionName] = record
+		}
 		for _, candidate := range plan.Candidates[offset:end] {
-			if containsString(fresh.Protected, candidate.CollectionName) || containsString(fresh.Quarantined, candidate.CollectionName) {
+			observed, found := current[candidate.CollectionName]
+			if !found || observed.Metadata.ID != candidate.GenerationID || observed.State != candidate.State ||
+				!containsString(fresh.Eligible, candidate.CollectionName) || containsString(fresh.Protected, candidate.CollectionName) || containsString(fresh.Quarantined, candidate.CollectionName) {
 				receipt.SkippedCollections = append(receipt.SkippedCollections, candidate.CollectionName)
 				continue
 			}
-			if err := s.deleteGenerationCollection(ctx, candidate.CollectionName); err != nil {
+			if err := s.deleteGenerationCollection(ctx, candidate.CollectionName, inspection.ActiveCollection); err != nil {
 				s.metricsMu.Lock()
 				s.cleanupErrs++
 				s.metrics.CleanupErrors = s.cleanupErrs
 				s.metricsMu.Unlock()
 				return GenerationCleanupReceipt{}, err
 			}
+			delete(current, candidate.CollectionName)
 			receipt.DeletedCollections = append(receipt.DeletedCollections, candidate.CollectionName)
-			receipt.LogicalReclaimedBytes += candidate.Bytes
+			receipt.LogicalReclaimedBytes += observed.Bytes
 			if record, found, loadErr := s.loadRecord(ctx, candidate.GenerationID); loadErr == nil && found {
 				record.State = GenerationStateDeleted
 				record.CleanupOutcome = "owner-approved cleanup"
@@ -1206,22 +1289,32 @@ func (s *qdrantGenerationStore) ApplyGenerationCleanup(ctx context.Context, plan
 	return receipt, nil
 }
 
-func (s *qdrantGenerationStore) deleteGenerationCollection(ctx context.Context, collection string) error {
+func (s *qdrantGenerationStore) deleteGenerationCollection(ctx context.Context, collection, expectedActive string) error {
 	generationID := generationIDFromCollection(collection)
 	operation, fence, err := s.acquireAliasMutation(ctx, FleetCollect, generationID, collection)
 	if err != nil {
 		return err
 	}
-	active, exists, err := s.activeCollection(ctx)
-	if err != nil {
-		return err
+	// No mutation has been sent yet. Refusing an unsafe delete must not
+	// leave a live owner holding a fence that blocks subsequent recovery.
+	refuse := func(cause error) error {
+		return errors.Join(cause, releaseAliasMutation(context.WithoutCancel(ctx), fence, operation))
 	}
-	if exists && active == collection {
-		return errors.New("refusing to delete active Qdrant generation")
+	aliases, err := s.collectionAliases(ctx)
+	if err != nil {
+		return refuse(err)
+	}
+	if expectedActive != "" && aliases[s.alias] != expectedActive {
+		return refuse(errors.New("active generation changed before cleanup"))
+	}
+	for _, target := range aliases {
+		if target == collection {
+			return refuse(errors.New("refusing to delete active Qdrant generation"))
+		}
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, s.baseURL+"/collections/"+url.PathEscape(collection), nil)
 	if err != nil {
-		return err
+		return refuse(err)
 	}
 	resp, err := s.do(req)
 	if err != nil {

@@ -23,6 +23,13 @@ A photograph is the starting point. On a new computer the first question is wher
 | Activity | Find a result or continue interrupted work | Review a hold, retry or rate |
 | Settings and Rules | Set owner preferences | Inspect the reason for a decision or enter guest view |
 
+## Preserve the work in front of the user
+
+- A change of screen must leave an address for a pending job. Open the same receipt from the original control, Activity or the small status indicator. Use one observation of the queue. Show known progress, explain a hold and say when the connection is lost. Avoid assigning a percentage to an unknown wait.
+- Treat a missing tool, a refusal, a spending limit and a license requirement separately. Help the owner find a local option when possible. Ask for a purchase only where an installed edition requires the license and the shop has supplied a valid offer. Leave the free action and an existing license within reach.
+- A draft belongs to the person editing it. After a lost connection, check access again before uncovering the library. Preserve the draft if access is unchanged. When two devices set different limits, show the current value beside the new amount and let the owner choose.
+- One confirmation belongs to one operation. Reusing steps must preserve the target's existing work and ask again before downloading, spending or sending a picture. A batch result distinguishes changed, skipped and held photos. Undo cannot replace a newer edit.
+
 ## Visual language
 
 The v4.1 reference lives in Web Studio under `image-tools-redesign`. [The shell styles](ui/src/app/home.css) own the palette, type scale, rail and sheet dimensions. Use local Mona for Latin text and system fallbacks for other scripts. The default size is 16 px. All four sizes scale type without shrinking touch controls. Pages use a white or charcoal surface, fine separators and low-contrast fields. Near-black buttons carry primary actions. Ruby marks the active place, chosen result, favourite and destructive controls. Pair colour with a name, shape or pressed state.

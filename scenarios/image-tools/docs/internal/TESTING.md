@@ -13,6 +13,7 @@ Run make targets in `scenarios/image-tools`. Use a disposable installation for i
 | Check | Method | Passing observation |
 |---|---|---|
 | Documentation and traceability | `make requirements-check` | Every PRD target maps to an existing check. Registered browser selectors resolve. |
+| Package and test ownership | `architecture-cartographer domains extract image-tools --json`, then `architecture-cartographer audit run image-tools --json` | The [domain inventory](../concepts/DOMAINS.md) covers the code in each requirement. Check the audit for unowned paths, cycles and imports crossing boundaries. The audit exits with a nonzero status when it finds violations. |
 | Tool contracts | `make capability-check capability-e2e` | Catalog, bindings, generated clients and examples agree. A newly added tool executes by CLI and typed call. |
 | Access and consumers | `make access-check` | Local, tunnel identity, two shared owners and guest access obey boundaries. Caller fixtures reach the service. |
 | Running home installation | `make verify-running` | UI and API report the same ready build and start operation. The expected files are served and the home screen renders at both widths. |
@@ -26,18 +27,77 @@ Run make targets in `scenarios/image-tools`. Use a disposable installation for i
 
 After a home restart, `make verify-running` reads the lifecycle ports and compares the running client with `ui/dist`. For a recorded journey, pass its original Vite output directory to `python3 scripts/check_running.py --bundle "$bundle"`. The JSON receipt includes a digest per file. The comparison accounts for the base URL and experience script that Vrooli adds at request time. The check uses Chrome, Python Playwright and Requests. It opens the home screen in fresh browser contexts without writing fixtures, taking screenshots or collecting any photo text. An HTTP 200 response containing only health JSON fails this check.
 
-Run `make browser-suite` to build the application once and execute each registered browser check in an independent home. The command writes a JSON result to standard output and the test log to standard error. The scale case builds 200,000 temporary entries. Some checks need the invented v4.1 Web Studio collection and FFmpeg. The model comparison, license import and screen recordings have separate prerequisites.
+Run `make browser-suite` to build the client, API and browser test binary once. Each registered check gets a new home, storage namespace, ports and processes. The boot deadline measures service startup. The separate five-minute limit includes fixture preparation and teardown for each case. The command writes a JSON result to standard output and the test log to standard error.
+
+Choose a short temporary path with room for the 200,000-photo library and the installation's disk reserve. Chromium creates a Unix socket under that path. A small memory-backed filesystem can fit the library and still refuse a clip export. The registered scale check always uses indexed photos. Run the cold variant separately. Some checks need the invented v4.1 Web Studio collection and FFmpeg. The model comparison, license import and screen recordings have separate prerequisites.
 
 Use `python3 scripts/browser_suite.py --list` to see which requirements share a check. Pass an ID such as `IMG-P0-022` to run only its scripts. An unknown ID fails before the build begins. A failed script leaves the other checks runnable and makes the final exit status nonzero.
 
 The [scripts](../../scripts/browser) run against the same compiled service as the first-run check. Select a script with `IMAGE_TOOLS_TEST_SCRIPT=../scripts/browser/routes.py make browser-test`. Paths are relative to the Go package in `api`. Chrome, Python Playwright, Pillow and Requests must be available. Run the default build path for a final check. A cached bundle is only useful when its source identity is known.
 
+- `activity.py` opens a queued report from its receipt, checks display order in Arabic and observes exactly one download after the user asks for it.
+- `continuity.py` verifies one automatic refresh when the initial module is missing. After startup it interrupts Quick actions while a prompt is being edited, checks the text after closing the warning and recovers on explicit reload. It also tests a failed access refresh over a native modal and an HTTP 412 after an edit on another device. It reads back the effective settings after canceling and after applying a change.
+- `model_setup.py` checks transfer size, temporary space, offline defaults, availability and a refused installation. It uses a local fixture and makes no model purchase or provider download.
+- `photo_transfers.py` verifies a phone transfer, a rejected replay, recovery after a failed import and restoration into a separate library.
+- `studio_recovery.py` verifies sketch pixels, manual crop bounds, setup handoff and retaining both edits after a conflict.
+
+Run the [household exercise](../reference/license.md#replay-the-business-transition) separately with `python3 -B scripts/browser/purchase.py`. It uses a disposable shop, two isolated installations and a synthetic issuer. A successful exercise demonstrates product behavior up to the payment boundary. A live charge needs separate authorization and verification.
+
 - `scale.py` checks that all indexed items on each requested page have a miniature. It records any frame with no visible decoded image and reports the scroll offset and miniature count. The first full thumbnail has a separate one-second budget. `IMAGE_TOOLS_COLD=1 make browser-scale` omits the seeded miniatures while keeping the same frame and timing checks.
 - `routes.py` checks the seven main locations and populated screens at two widths. Check accessible names, keyboard use and contrast on meaningful page content.
-- `studio.py`, `studio_batch.py`, `studio_make.py` and `studio_clip.py` exercise pixel boundaries, replay, incompatible inputs and clip results. A refusal is evidence about error recovery only. A clip still queued after 15 seconds fails with the current job state. Check Jobs for the resource that held the run and repeat when capacity is available.
+- `studio.py`, `studio_batch.py`, `studio_make.py` and `studio_clip.py` exercise pixel boundaries, replay, incompatible inputs and clip results. Reopen a saved prompt in Studio. Check that a missing reviewer leaves an editable collage with both sources and that retry uses the same revision. A refusal is evidence about error recovery only. A clip still queued after 15 seconds fails with the current job state. Check Jobs for the resource that held the run and repeat when capacity is available.
 - `studio.py` also opens the versions dialog by touch. Check the English count at 390 pixels and Japanese and Arabic with larger type at 320. The button must remain at least 44 by 44 pixels, with the full count available to a screen reader.
 - `compare_design.py` captures ten v4.1 states at 1440 × 906 and 390 × 790. Set `IMAGE_TOOLS_COMPARISON` to a fresh absolute directory. It reads the invented reference collection from the local Web Studio work. The comparison and recording scripts wait for the Lino print preview to decode. Its first image is the original photograph, so checking for any loaded image can capture a misleading result.
-- `tour.py` records desktop or touch interactions. Set `IMAGE_TOOLS_RECORDING` to an empty absolute directory and `IMAGE_TOOLS_PHONE=1` for touch. Inspect the downloaded image, decision and saved version as well as the recording. Emulation leaves real iPhone testing open.
+- `tour.py` records desktop or touch interactions. Set `IMAGE_TOOLS_RECORDING` to an empty absolute directory and `IMAGE_TOOLS_PHONE=1` for touch. Inspect the downloaded image, decision and saved version as well as the recording. The tour also opens a setup quote and turns off paid work in its disposable home. It checks the setting through the API. Emulation leaves real iPhone testing open.
+
+### Check served image operations
+
+From `scenarios/image-tools`, run the groups that match the change. The check
+needs Go, Python 3, Pillow and Requests. It compiles the API in a disposable
+directory for each group. It creates test pictures and its own loopback server.
+No UI build or running installation is needed.
+
+```bash
+python3 scripts/qualify_capabilities.py pixels observe reports motion > checks.json
+```
+
+`pixels` runs the compute catalog with a missing-reviewer control. `reports`
+checks quality, duplicate fingerprints and image properties. `observe` retries
+a report, changes the input under the same ID, disconnects and reconnects.
+It attempts cancellation if still active. `motion` verifies the checksums and
+decoded dimensions of three distinct parallax frames.
+
+To exercise installed local models, pass an absolute path to the weights
+directory and the locked Image Tools interpreter. For a standard installation
+the following runs each group in sequence.
+
+```bash
+python3 scripts/qualify_capabilities.py \
+  --weights "$HOME/.vrooli/data/vrooli/image-tools/models" \
+  --python "$HOME/.vrooli/cache/vrooli/image-tools/pyenv/bin/python" \
+  read cutout isnet pose depth segment repair enlarge > local-checks.json
+```
+
+Select one group to investigate a failure. `read` covers OCR, classification
+and the two composed edits that require reviewers. `cutout` and `isnet` each
+repeat removal three times. `pose` reads a line drawing. `depth` derives
+normals from measured depth. `segment` locates a named object. `repair`
+checks changes inside a mask and requires an existing LaMa export. Only the
+disposable registry enables that export. `enlarge` uses the installed NCNN
+runtime and a software Vulkan device for enlargement and grain removal.
+
+The check copies local artifacts, validates them through the installer,
+smoke-tests eligible loads and requests CPU-only execution. Allow temporary
+space for the selected weights and their reviewers. A failed setup, unavailable
+capacity, missing tool, wrong result or incomplete run exits nonzero. Inspect
+`groups[].checks[]` for job events, elapsed milliseconds, verified hashes
+and execution details. Logs go to stderr. A successful refusal only tests the
+named hold. GPU, paid providers and arbitrary imported models are outside these groups.
+
+For repeatable pixel performance measurements use
+`(cd api && GOMAXPROCS=2 go test ./internal/ops -run '^$' -bench '^BenchmarkPhoto$' -benchtime=3x -count=3)`.
+Compare the same host and thread count across runs. The benchmark covers
+lighting and print preparation on 1800 × 1200 input without HTTP or disk time.
 
 ### Focused regressions
 

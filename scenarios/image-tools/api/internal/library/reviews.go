@@ -70,37 +70,77 @@ FROM photo_asset_review WHERE library_id=? AND asset_id=?`, libraryID, assetID).
 	return item, nil
 }
 
+// An omitted field keeps that photo's current value. A supplied false, zero
+// or empty note is an intentional edit. Existing PUT and POST callers replace
+// the entire review, including those zero values.
+type reviewFields struct {
+	Rating      *int    `json:"rating"`
+	Favorite    *bool   `json:"favorite"`
+	ReviewState *string `json:"review_state"`
+	Note        *string `json:"note"`
+}
+
+func fullReview(v AssetReview) reviewFields {
+	return reviewFields{Rating: &v.Rating, Favorite: &v.Favorite, ReviewState: &v.ReviewState, Note: &v.Note}
+}
+
+func (f reviewFields) validate() error {
+	if f == (reviewFields{}) {
+		return ErrInvalid
+	}
+	v := AssetReview{ReviewState: "unreviewed"}
+	if f.Rating != nil {
+		v.Rating = *f.Rating
+	}
+	if f.ReviewState != nil {
+		v.ReviewState = *f.ReviewState
+	}
+	if f.Note != nil {
+		v.Note = *f.Note
+	}
+	return validateAssetReview(v)
+}
+
 func (r *SQLRepository) SaveAssetReview(ctx context.Context, owner, library, asset string, review AssetReview) (AssetReview, error) {
-	return r.saveReviews(ctx, owner, library, onePhoto(asset), review)
+	at, err := r.writeReviews(ctx, owner, library, onePhoto(asset), fullReview(review))
+	if err != nil {
+		return AssetReview{}, err
+	}
+	review.LibraryID, review.AssetID, review.UpdatedAt = library, asset, &at
+	return review, nil
 }
 
 func (r *SQLRepository) BatchSaveAssetReview(ctx context.Context, owner, library string, ids []string, review AssetReview) (int, error) {
-	if _, err := r.saveReviews(ctx, owner, library, photoBatch(ids), review); err != nil {
+	if _, err := r.writeReviews(ctx, owner, library, photoBatch(ids), fullReview(review)); err != nil {
 		return 0, err
 	}
 	return len(ids), nil
 }
 
-func (r *SQLRepository) saveReviews(ctx context.Context, owner, library string, photos catalogPhotos, review AssetReview) (AssetReview, error) {
-	if err := validateAssetReview(review); err != nil {
-		return AssetReview{}, err
+func (r *SQLRepository) writeReviews(ctx context.Context, owner, library string, photos catalogPhotos, f reviewFields) (time.Time, error) {
+	if err := f.validate(); err != nil {
+		return time.Time{}, err
 	}
-	return withCatalogPhotos(ctx, r, owner, library, photos, func(tx *sql.Tx, ids string) (AssetReview, error) {
+	return withCatalogPhotos(ctx, r, owner, library, photos, func(tx *sql.Tx, ids string) (time.Time, error) {
 		now := time.Now().UTC()
+		// Resolve missing fields inside the write. A phone setting a favourite
+		// cannot overwrite a note just saved from another device.
 		_, err := tx.ExecContext(ctx, `INSERT INTO photo_asset_review(library_id,asset_id,rating,favorite,review_state,note,updated_at)
-   SELECT ?,value,?,?,?,?,? FROM json_each(?) WHERE true
-   ON CONFLICT(library_id,asset_id) DO UPDATE SET rating=excluded.rating,favorite=excluded.favorite,
-   review_state=excluded.review_state,note=excluded.note,updated_at=excluded.updated_at`,
-			library, review.Rating, review.Favorite, review.ReviewState, review.Note, now.Format(timestampFormat), ids)
+ SELECT ?1,value,COALESCE(?2,0),COALESCE(?3,0),COALESCE(?4,'unreviewed'),COALESCE(?5,''),?6 FROM json_each(?7) WHERE true
+ ON CONFLICT(library_id,asset_id) DO UPDATE SET rating=COALESCE(?2,rating),favorite=COALESCE(?3,favorite),
+ review_state=COALESCE(?4,review_state),note=COALESCE(?5,note),updated_at=excluded.updated_at`,
+			library, f.Rating, f.Favorite, f.ReviewState, f.Note, now.Format(timestampFormat), ids)
 		if err != nil {
-			return AssetReview{}, fmt.Errorf("photo library: save reviews: %w", err)
+			return time.Time{}, fmt.Errorf("photo library: save reviews: %w", err)
 		}
-		event := "asset_reviews_changed"
+		event, outcome := "asset_reviews_changed", ""
 		if photos.target != "" {
 			event = "asset_review_changed"
 		}
-		review.LibraryID, review.AssetID, review.UpdatedAt = library, photos.target, &now
-		return review, recordLibraryAudit(ctx, tx, library, event, photos.target, "", len(photos.ids), review.ReviewState)
+		if f.ReviewState != nil {
+			outcome = *f.ReviewState
+		}
+		return now, recordLibraryAudit(ctx, tx, library, event, photos.target, "", len(photos.ids), outcome)
 	})
 }
 

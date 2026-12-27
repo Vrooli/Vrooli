@@ -1,8 +1,10 @@
+import { useLocation } from "react-router-dom";
 import { useGo } from "../app/navigation";
 import { Pressable } from "@vrooli/react-component-library/Pressable/1";
 import { type ButtonHTMLAttributes, type ReactNode, useEffect, useId, useRef } from "react";
 import { ArrowLeft, Clock3, SlidersHorizontal, X } from "lucide-react";
 import { useWorkspace } from "./workspace";
+import { explainError } from "./problems";
 import { useWords } from "./words";
 
 type IconProps = ButtonHTMLAttributes<HTMLButtonElement> & { label: string };
@@ -31,6 +33,7 @@ export function IconButton({ label, children, className = "", ...props }: IconPr
 }
 
 export function Header({ title, children, back }: { title: string; children?: ReactNode; back?: string }) {
+  const { pathname } = useLocation();
   const navigate = useGo();
   const { phone, guest } = useWorkspace();
   const w = useWords();
@@ -46,12 +49,16 @@ export function Header({ title, children, back }: { title: string; children?: Re
       {children}
       {phone && !guest && !back && (
         <>
-          <IconButton label={w("Activity")} onClick={() => navigate("/activity")}>
-            <Clock3 size={20} />
-          </IconButton>
-          <IconButton label={w("Settings")} onClick={() => navigate("/settings")}>
-            <SlidersHorizontal size={20} />
-          </IconButton>
+          {pathname !== "/activity" && (
+            <IconButton label={w("Activity")} onClick={() => navigate("/activity")}>
+              <Clock3 size={20} />
+            </IconButton>
+          )}
+          {pathname !== "/settings" && (
+            <IconButton label={w("Settings")} onClick={() => navigate("/settings")}>
+              <SlidersHorizontal size={20} />
+            </IconButton>
+          )}
         </>
       )}
     </header>
@@ -116,7 +123,8 @@ export function Problem({ error, retry }: { error: unknown; retry?: () => void }
   const w = useWords();
   return (
     <section role="alert" className="tz-empty">
-      <p>{error instanceof Error ? error.message : String(error)}</p>
+      <h2>{w(explainError(error).title)}</h2>
+      <p>{w(explainError(error).message)}</p>
       {retry && (
         <button type="button" className="solid" onClick={retry}>
           {w("Try again")}

@@ -22,15 +22,20 @@ const (
 	current        = "image-tools:household"
 )
 
-var ErrRefunded = errors.New("this purchase was refunded")
+var (
+	ErrRefunded   = errors.New("this purchase was refunded")
+	errFile       = errors.New("could not verify this file")
+	errNotCovered = errors.New("keep the existing license for this release")
+)
 
 // Path is a dedicated private directory. Keys and Release come from the
 // trusted desktop package, independently of the transferred file.
 type Store struct {
-	Path    string
-	Keys    *consumeridentity.KeySet
-	Release time.Time
-	mu      sync.Mutex
+	Path       string
+	Keys       *consumeridentity.KeySet
+	Release    time.Time
+	shopOrigin string
+	mu         sync.Mutex
 }
 
 type License struct {
@@ -97,6 +102,10 @@ func (s *Store) Load() (License, error) {
 	if err != nil {
 		return License{}, err
 	}
+	return s.load(cache)
+}
+
+func (s *Store) load(cache client.LeaseStore) (License, error) {
 	record, err := cache.Load(current)
 	if err != nil {
 		return License{}, err
@@ -114,7 +123,7 @@ func (s *Store) Import(token string) (License, error) {
 	token = strings.TrimSpace(token)
 	l, err := s.verify(token)
 	if err != nil {
-		return License{}, err
+		return License{}, errors.Join(errFile, err)
 	}
 	cache, err := client.NewFileLeaseStore(s.Path)
 	if err != nil {
@@ -138,6 +147,13 @@ func (s *Store) Import(token string) (License, error) {
 	}
 	if checked.Status == "refunded" {
 		return checked, ErrRefunded
+	}
+	// A misplaced receipt must never disable a working purchase. An actual
+	// signed refund above still takes effect independently of release date.
+	if !l.Allows(Batch) {
+		if prior, err := s.load(cache); err == nil && prior.Allows(Batch) {
+			return prior, errNotCovered
+		}
 	}
 	return l, cache.Save(current, record)
 }

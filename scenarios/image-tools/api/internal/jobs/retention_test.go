@@ -118,7 +118,7 @@ func TestOutputUsageProjectsOnlyVisiblePins(t *testing.T) {
 	if err != nil || len(candidates) != 1 || candidates[0].Owner != access.Owner(sibling) {
 		t.Fatalf("candidates %v %v", candidates, err)
 	}
-	costs, err := m.ListCostRecords(t.Context(), 0)
+	costs, _, err := m.CloudLedger(t.Context(), 0)
 	if err != nil || len(costs) != 2 {
 		t.Fatalf("installation spend records %v %v", costs, err)
 	}

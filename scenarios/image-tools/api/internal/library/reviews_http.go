@@ -73,6 +73,19 @@ func (h *HTTPHandler) setAssetsTrash(w http.ResponseWriter, r *http.Request, lib
 	catalogResult(w, http.StatusOK, map[string]any{"updated_count": count, "lifecycle_state": assetLifecycle(trashed)}, err)
 }
 
+func (h *HTTPHandler) patchReviews(w http.ResponseWriter, r *http.Request, library string) {
+	var input struct {
+		AssetIDs []string `json:"asset_ids"`
+		reviewFields
+	}
+	owner, ok := h.catalogWrite(w, r, &input, 64<<10, "invalid batch asset review request")
+	if !ok {
+		return
+	}
+	_, err := h.repository.writeReviews(r.Context(), owner, library, photoBatch(input.AssetIDs), input.reviewFields)
+	catalogResult(w, http.StatusOK, map[string]int{"updated_count": len(input.AssetIDs)}, err)
+}
+
 func (h *HTTPHandler) batchSaveAssetReview(w http.ResponseWriter, r *http.Request, libraryID string) {
 	var input struct {
 		AssetIDs    []string `json:"asset_ids"`

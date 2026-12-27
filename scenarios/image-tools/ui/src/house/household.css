@@ -1,0 +1,49 @@
+.hh-panel {
+  display: grid;
+  gap: 12px;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+  min-width: 0;
+}
+.hh-prints {display: block; width: 100%; height: auto; max-height: 148px}
+.hh-print,.hh-file {filter: drop-shadow(0 2px 3px rgb(18 14 18 / .25))}
+.hh-print {animation: hh-develop .86s cubic-bezier(.22,.71,.36,1) both}
+.hh-left {--offset: 70px; --angle: 9deg}
+.hh-center {animation-delay: .11s}
+.hh-right {--offset: -70px; --angle: -9deg; animation-delay: .2s}
+.hh-file {animation: hh-arrive .3s ease-out}
+@keyframes hh-develop {
+  from {transform: translate(var(--offset, 0px), 8px) rotate(var(--angle, 0deg)); filter: saturate(0) brightness(.76)}
+  48% {filter: saturate(.15) brightness(.86)}
+}
+@keyframes hh-arrive {from {opacity:0; transform:translateY(-10px)}}
+.hh-panel h3,.hh-name {font-size: 1.15rem; line-height:1.25; font-weight: 680; letter-spacing:-.02em}
+.hh-panel h3 {margin:0}
+.hh-about {display:grid; gap:6px; align-content:center; min-width:0}
+.hh-name {display:flex; flex-wrap:wrap; gap:5px 12px; justify-content: space-between; align-items:baseline}
+.hh-price {display:inline-flex; gap:6px; align-items:baseline; flex-wrap:wrap; font-variant-numeric:tabular-nums}
+.hh-price small,.hh-panel .soft {font-size:.9rem; font-weight:460; color:var(--soft); letter-spacing:0}
+.hh-panel :is(.solid,.line) {white-space:normal; text-align:center; line-height:1.32; padding-block:9px; min-height:44px; justify-content:center}
+.hh-panel a.solid {color:var(--onsolid)}
+.hh-panel .line {text-align:start}
+.hh-actions {display:flex; align-items:center; gap:3px 8px; flex-wrap:wrap}
+.hh-actions>.solid {flex-basis:100%}
+.hh-actions>.line {flex:auto}
+.hh-panel [role="alert"] {display:flex; align-items:flex-start; gap:8px; color:var(--ink); font-size:.92rem}
+.hh-panel [role="alert"] svg {margin-top:.13rem; color:var(--ruby)}
+.hh-back {border-top:1px solid var(--line); margin-top:8px; padding-top:8px; display:grid}
+.hh-test {font-weight:630}
+.hh-summary {display:grid; gap:10px;min-width:0}
+.hh-wait {display:grid; gap:10px}
+@media(min-width:760px) {
+  .ht-settings .hh-panel {grid-template-columns:minmax(0,1fr) minmax(180px, .52fr); column-gap:20px}
+  .ht-settings .hh-panel>.hh-summary {grid-column:1;grid-row:1}
+  .ht-settings .hh-panel>.hh-prints {grid-column:2;grid-row:1;align-self:center}
+  .ht-settings .hh-panel>.hh-actions,.ht-settings .hh-panel>[role="alert"] {grid-column:1/-1}
+  .ht-settings .hh-actions>:is(.solid,.line) {flex:0 1 auto}
+}
+@media(max-height:560px) {
+  .hh-prints {max-height:90px}
+}
+.hh-paused {max-width:460px; width:100%; justify-self:center; display:grid; gap:10px}
+.hh-back .line {justify-content:center;white-space:normal;text-align:center}

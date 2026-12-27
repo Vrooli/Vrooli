@@ -30,6 +30,12 @@
           "ref": "api/internal/library/backup_test.go",
           "phase": "unit",
           "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "scripts/browser/photo_transfers.py",
+          "phase": "integration",
+          "status": "implemented"
         }
       ]
     }

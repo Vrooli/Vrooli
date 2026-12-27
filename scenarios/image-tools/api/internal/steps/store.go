@@ -90,7 +90,12 @@ func (e *Engine) edit(ctx context.Context, id string, input Input, request *Requ
 		input.Kind = "picture"
 	}
 	switch input.Kind {
-	case "picture", "draft", "tool":
+	case "picture", "draft":
+	case "tool":
+		input.Steps = slices.Clone(input.Steps)
+		for i, step := range input.Steps {
+			input.Steps[i], _ = withoutApprovals(step, false)
+		}
 	default:
 		return Picture{}, fmt.Errorf("kind must be picture, draft or tool")
 	}
@@ -217,6 +222,12 @@ func saveRevision(ctx context.Context, tx *sql.Tx, p Picture, parent string, spe
 }
 
 func (e *Engine) Restore(ctx context.Context, id, revision string) (Picture, error) {
+	return e.RestoreFrom(ctx, id, revision, "")
+}
+
+// RestoreFrom moves the head only if it still matches the version that was
+// visible when the user chose Undo. The comparison and the move are atomic.
+func (e *Engine) RestoreFrom(ctx context.Context, id, revision, base string) (Picture, error) {
 	if revision == "" {
 		return Picture{}, ErrNotFound
 	}
@@ -224,11 +235,22 @@ func (e *Engine) Restore(ctx context.Context, id, revision string) (Picture, err
 	if err != nil {
 		return Picture{}, err
 	}
-	_, err = e.DB.ExecContext(ctx, `UPDATE step_picture SET head=?,kind=?,updated_at=? WHERE id=? AND owner_key=?`, revision, p.Kind, now(), id, access.Owner(ctx))
+	result, err := e.DB.ExecContext(ctx, `UPDATE step_picture SET head=?,kind=?,updated_at=? WHERE id=? AND owner_key=? AND (?='' OR head=?)`, revision, p.Kind, now(), id, access.Owner(ctx), base, base)
+	if err == nil {
+		if n, _ := result.RowsAffected(); n != 1 {
+			return Picture{}, ErrConflict
+		}
+	}
 	return p, err
 }
 
 func (e *Engine) List(ctx context.Context, photo, kind string) ([]Picture, error) {
+	return e.ListForJob(ctx, photo, kind, "")
+}
+
+// ListForJob resolves a job back to its pictures, including failed attempts.
+// Always read the current head so opening Activity cannot undo later changes.
+func (e *Engine) ListForJob(ctx context.Context, photo, kind, jobID string) ([]Picture, error) {
 	query := `SELECT id FROM step_picture WHERE owner_key=? AND NOT EXISTS (SELECT 1 FROM step_alias WHERE picture_id=step_picture.id AND archived=1)`
 	args := []any{access.Owner(ctx)}
 	if photo != "" {
@@ -238,6 +260,11 @@ func (e *Engine) List(ctx context.Context, photo, kind string) ([]Picture, error
 	if kind != "" {
 		query += " AND kind=?"
 		args = append(args, kind)
+	}
+	if jobID != "" {
+		query += ` AND id IN (SELECT v.picture_id FROM step_attempt a
+			JOIN step_revision v ON v.id=a.revision_id WHERE a.job_id=?)`
+		args = append(args, jobID)
 	}
 	rows, err := e.DB.QueryContext(ctx, query+" ORDER BY updated_at DESC", args...)
 	if err != nil {
@@ -264,7 +291,7 @@ func (e *Engine) List(ctx context.Context, photo, kind string) ([]Picture, error
 		}
 		out = append(out, p)
 	}
-	if photo == "" && kind == "tool" {
+	if photo == "" && kind == "tool" && jobID == "" {
 		out = append(out, e.builtins...)
 	}
 	return out, nil
@@ -352,7 +379,11 @@ func (e *Engine) activeJob(ctx context.Context, status, id string) *ActiveJob {
 	if err != nil || job.State.Terminal() {
 		return nil
 	}
-	return &ActiveJob{State: job.State, Progress: job.Progress, StartAfter: job.Meta["start_after"]}
+	return &ActiveJob{
+		ID: job.ID, State: job.State, Progress: job.Progress, StartAfter: job.Meta["start_after"],
+		CapacityWait: job.Meta["capacity_wait"] == "true" || job.Message == "waiting for capacity",
+		Retrying:     job.State == jobs.StateQueued && job.Meta[jobs.MetaCapacityRetries] != "",
+	}
 }
 
 func (e *Engine) cached(ctx context.Context, p *Picture) error {

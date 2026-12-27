@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -71,6 +72,8 @@ func NewBundledReviewerWithProfile(cfg BundledReviewerConfig, profile ReviewProf
 	return r, nil
 }
 
+const reviewThreads = 4
+
 // bundledSidecarEnv validates the sidecar locations and builds the CPU-only
 // environment every bundled safety program (the reviewer, the face counter) runs
 // in, so neither can take VRAM from a generation.
@@ -84,9 +87,9 @@ func bundledSidecarEnv(who string, cfg BundledReviewerConfig) ([]string, error) 
 		"PYTHONPATH=" + cfg.SidecarPath,
 		"CUDA_VISIBLE_DEVICES=",
 		"IMAGE_TOOLS_DEVICE=cpu",
-		"IMAGE_TOOLS_CPU_THREADS=4",
-		"OMP_NUM_THREADS=4",
-		"MKL_NUM_THREADS=4",
+		"IMAGE_TOOLS_CPU_THREADS=" + strconv.Itoa(reviewThreads),
+		"OMP_NUM_THREADS=" + strconv.Itoa(reviewThreads),
+		"MKL_NUM_THREADS=" + strconv.Itoa(reviewThreads),
 	}
 	if len(cfg.Libraries) > 0 {
 		libs := strings.Join(cfg.Libraries, string(os.PathListSeparator))

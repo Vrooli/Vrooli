@@ -296,6 +296,11 @@ const validCases: Array<[string, ResponseDecoder<unknown>, unknown]> = [
     { locations: [sourceLocation], next_cursor: "" },
   ],
   ["import runs", isPhotoImportRunsResponse, { runs: [importRunRecord] }],
+  [
+    "oversized image",
+    isPhotoImportRepairQueueResponse,
+    { items: [{ ...repairItem, can_retry: false, outcome_code: "image_dimensions_limit" }], next_cursor: "" },
+  ],
   ["repair queue", isPhotoImportRepairQueueResponse, { items: [repairItem], next_cursor: "" }],
   ["face policy", isPhotoFacePolicyResponse, facePolicy],
   ["pet policy", isPhotoPetPolicyResponse, petPolicy],
@@ -377,6 +382,9 @@ describe("Photo Library response decoders", () => {
     expect(isPhotoImportRunsResponse({ runs: [{ ...importRunRecord, settings: { recursive: true } }] })).toBe(
       false,
     );
+    expect(
+      isPhotoImportRepairQueueResponse({ items: [{ ...repairItem, outcome_code: "unknown" }], next_cursor: "" }),
+    ).toBe(false);
     expect(
       isPhotoImportRepairQueueResponse({ items: [{ ...repairItem, run_status: "queued" }], next_cursor: "" }),
     ).toBe(false);

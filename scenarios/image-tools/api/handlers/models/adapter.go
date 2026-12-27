@@ -41,7 +41,7 @@ func domainToProto(m internalmodels.Model, v modelView) *modelsv1.Model {
 		Backend:          m.Backend,
 		AltBackends:      append([]string(nil), m.AltBackends...),
 		RequiresComfyui:  m.RequiresComfyUI,
-		SizeMbApprox:     int32(m.SizeMBApprox),
+		SizeMbApprox:     int32(m.EstimatedInstallMB()),
 		QuantVariants:    append([]string(nil), m.QuantVariants...),
 		Hardware:         hardwareToProto(m.Hardware),
 		CapabilityLabels: labelsToProto(m.CapabilityLabels),

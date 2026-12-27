@@ -266,18 +266,14 @@ func localAnalysis(t *testing.T) (string, *storage.Store, *jobs.Manager) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	queue := jobs.New(db, jobs.Config{
-		Admit: svc.Admit,
-		Runner: func(context.Context, jobs.Job, func(int, string)) (jobs.Result, error) {
-			return jobs.Result{}, fmt.Errorf("OCR must use the registered analysis runner")
-		},
-	})
+	blobs := storage.NewWithBlobStore(blobstore.NewMemoryBlobStore(), t.TempDir())
+	reporter := &analysis.Reporter{Service: svc, Store: blobs}
+	queue := jobs.New(db, jobs.Config{Admit: svc.Admit, Runner: reporter.Run})
 	if err := queue.Start(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(queue.Close)
 	router := mux.NewRouter()
-	blobs := storage.NewWithBlobStore(blobstore.NewMemoryBlobStore(), t.TempDir())
 	analysis.Module(svc, blobs, queue, nil).Mount(router)
 	server := httptest.NewServer(access.New(db, access.Home).Handler(router))
 	t.Cleanup(server.Close)

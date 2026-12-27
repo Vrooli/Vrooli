@@ -286,9 +286,11 @@ func planAdmissionError(err error) error {
 	status, code := http.StatusUnprocessableEntity, httpx.CodeInvalidRequest
 	switch {
 	case errors.Is(err, internalai.ErrModelNotInstalled):
-		status = http.StatusConflict
+		status, code = http.StatusConflict, httpx.CodeModelMissing
+	case errors.Is(err, internalai.ErrSpendUnavailable):
+		return &admissionError{status: http.StatusServiceUnavailable, code: httpx.CodeUnavailable, message: "Could not verify online spending.", cause: err}
 	case errors.Is(err, internalai.ErrSpendCap):
-		status = http.StatusPaymentRequired
+		status, code = http.StatusPaymentRequired, httpx.CodeSpendLimit
 	case errors.Is(err, backends.ErrNoneAvailable), errors.Is(err, backends.ErrNoProvider):
 		status, code = http.StatusServiceUnavailable, httpx.CodeInternal
 	case errors.Is(err, models.ErrUnknownOperation):

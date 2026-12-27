@@ -46,6 +46,12 @@ type Result struct {
 var (
 	// ErrNotFound is returned for an unknown job id.
 	ErrNotFound = errors.New("jobs: not found")
+	// ErrWaitInterrupted means a saved job has no current worker in this
+	// process. Clients can reconnect using the same durable job id.
+	ErrWaitInterrupted = errors.New("jobs: waiting interrupted before completion")
+	// ErrOutcomeUnavailable is returned if a job stopped but its final write
+	// failed. Its last stored state is no longer an actionable status.
+	ErrOutcomeUnavailable = errors.New("jobs: final status unavailable")
 	// ErrQueueFull is returned when the scheduler queue is saturated.
 	ErrQueueFull = errors.New("jobs: queue full")
 	// ErrNotStarted is returned when Submit is called before Start.
@@ -362,10 +368,14 @@ func (m *Manager) persistLocked(entry *jobEntry) error {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(m.baseCtx), 5*time.Second)
 	defer cancel()
 	err := m.st.update(valueOverlayContext{Context: ctx, values: entry.routeValues}, entry.job)
-	entry.persistErr = err
-	if err == nil {
-		m.changed(entry.job)
+	if err != nil && entry.job.State.Terminal() {
+		err = errors.Join(ErrOutcomeUnavailable, err)
 	}
+	entry.persistErr = err
+	if err != nil {
+		return err
+	}
+	m.changed(entry.job)
 	// Finalize sends and closes together. Publishing here too can duplicate
 	// completion or fill the subscriber buffer before the final event.
 	if entry.job.State.Terminal() {
@@ -393,7 +403,7 @@ const duplicateProgressInterval = 30 * time.Second
 func (m *Manager) updateProgress(entry *jobEntry, state State, progress int, message string) {
 	entry.mu.Lock()
 	defer entry.mu.Unlock()
-	if entry.job.State != state {
+	if entry.job.State != state || entry.pause || entry.move != nil {
 		return
 	}
 	progress = max(0, min(100, progress))
@@ -434,10 +444,7 @@ func (m *Manager) complete(entry *jobEntry, result Result, runErr error, cancele
 		job.Meta, job.ResultRef = failedExecutionEvidence(meta), ""
 		if state == StateFailed {
 			job.Error = message
-			if job.Meta == nil {
-				job.Meta = map[string]string{}
-			}
-			job.Meta[MetaFailureKind] = string(KindOf(runErr))
+			job.Meta = mergeMeta(job.Meta, failureMeta(runErr))
 		}
 	}
 	_ = m.transitionLocked(entry, state, message)
@@ -479,17 +486,18 @@ func (m *Manager) finalizeEntry(entry *jobEntry, final Job) {
 		return
 	default:
 	}
+	durable := final.State.Terminal() && entry.persistErr == nil
 	ev := m.event(final)
-	entry.last = &ev
 	for _, sub := range entry.subs {
-		trySend(sub, ev)
+		if durable {
+			trySend(sub, ev)
+		}
 		close(sub)
 	}
 	entry.waiters -= len(entry.subs)
 	entry.subs = nil
 	// Subscribers and existing waiters keep their own references. Only a failed
 	// write still needs the memory copy to expose its persistence error.
-	durable := final.State.Terminal() && entry.persistErr == nil
 	close(entry.done)
 	entry.mu.Unlock()
 	if durable {
@@ -498,7 +506,7 @@ func (m *Manager) finalizeEntry(entry *jobEntry, final Job) {
 		m.mu.Unlock()
 	}
 
-	if m.onComplete != nil && final.State.Terminal() {
+	if m.onComplete != nil && durable {
 		m.onComplete(final)
 	}
 }
@@ -535,8 +543,11 @@ func (m *Manager) ownedEntry(ctx context.Context, id string) (*jobEntry, bool) {
 // Use the owner's normal catalog lookup, including after a process restart.
 func (m *Manager) terminalRecord(ctx context.Context, id string) (Job, error) {
 	job, err := m.st.get(ctx, id)
-	if errors.Is(err, sql.ErrNoRows) || (err == nil && !job.State.Terminal()) {
+	if errors.Is(err, sql.ErrNoRows) {
 		return Job{}, fmt.Errorf("%w: %s", ErrNotFound, id)
+	}
+	if err == nil && !job.State.Terminal() {
+		return Job{}, ErrWaitInterrupted
 	}
 	return job, err
 }
@@ -552,15 +563,17 @@ func (m *Manager) Cancel(ctx context.Context, id string) error {
 	}
 	entry.mu.Lock()
 	if entry.job.State.Terminal() || entry.job.State == StateCanceling {
+		err := entry.persistErr
 		entry.mu.Unlock()
-		return nil
+		return err
 	}
 	active := entry.cancel != nil
 	state := StateCanceled
+	message := "canceled"
 	if active {
-		state = StateCanceling
+		state, message = StateCanceling, "canceling"
 	}
-	err := m.transitionLocked(entry, state, "canceled")
+	err := m.transitionLocked(entry, state, message)
 	cancel := entry.cancel
 	entry.mu.Unlock()
 	if cancel != nil {
@@ -579,12 +592,7 @@ func (m *Manager) Cancel(ctx context.Context, id string) error {
 func (m *Manager) Wait(ctx context.Context, id string) (Job, error) {
 	entry, ok := m.ownedEntry(ctx, id)
 	if !ok {
-		// Not in memory — maybe a terminal job from a prior process.
-		j, err := m.st.get(ctx, id)
-		if err != nil {
-			return Job{}, fmt.Errorf("%w: %s", ErrNotFound, id)
-		}
-		return j, nil
+		return m.terminalRecord(ctx, id)
 	}
 	entry.mu.Lock()
 	if !entry.job.State.Terminal() {
@@ -601,6 +609,9 @@ func (m *Manager) Wait(ctx context.Context, id string) (Job, error) {
 		entry.mu.Lock()
 		j, err := entry.job, entry.persistErr
 		entry.mu.Unlock()
+		if err == nil && !j.State.Terminal() {
+			return Job{}, ErrWaitInterrupted
+		}
 		return j, err
 	case <-ctx.Done():
 		return Job{}, ctx.Err()
@@ -612,8 +623,11 @@ func (m *Manager) Get(ctx context.Context, id string) (Job, error) {
 	entry, ok := m.ownedEntry(ctx, id)
 	if ok {
 		entry.mu.Lock()
-		j := entry.job
+		j, err := entry.job, entry.persistErr
 		entry.mu.Unlock()
+		if j.State.Terminal() && err != nil {
+			return Job{}, err
+		}
 		return j, nil
 	}
 	j, err := m.st.get(ctx, id)
@@ -637,6 +651,12 @@ func (m *Manager) ListPage(ctx context.Context, limit int, cursor string) ([]Job
 	return m.st.listPage(ctx, limit, cursor)
 }
 
+// ActivityPage includes all active jobs on the first page so a paused or
+// long-running job never disappears behind a batch of newer work.
+func (m *Manager) ActivityPage(ctx context.Context, limit int, cursor string) ([]Job, string, error) {
+	return m.st.page(ctx, limit, cursor, true)
+}
+
 // ListRetentionCandidates returns the oldest successful jobs with managed
 // output blobs older than before. It is intentionally separate from List so a
 // cleanup owner cannot accidentally treat arbitrary recent or caller-owned job
@@ -650,12 +670,6 @@ func (m *Manager) ListRetentionCandidates(ctx context.Context, before time.Time,
 // see every reference to a key before deciding the key is reclaimable.
 func (m *Manager) ListManagedOutputs(ctx context.Context, limit int) ([]Job, error) {
 	return m.st.listManagedOutputs(ctx, limit)
-}
-
-// ListCostRecords returns the newest finished jobs whose meta mentions a
-// recorded cost, for the cloud spend ledger.
-func (m *Manager) ListCostRecords(ctx context.Context, limit int) ([]Job, error) {
-	return m.st.listCostRecords(ctx, limit)
 }
 
 // ListRouteRefusals returns the newest jobs whose meta records a refused cloud
@@ -718,14 +732,26 @@ func (m *Manager) Subscribe(ctx context.Context, id string) (<-chan ProgressEven
 	}
 	entry.mu.Lock()
 	if entry.job.State.Terminal() {
-		job := entry.job
+		job, err := entry.job, entry.persistErr
 		entry.mu.Unlock()
+		if err != nil {
+			return nil, nil, err
+		}
 		return m.replayFinal(job)
+	}
+	select {
+	case <-entry.done:
+		entry.mu.Unlock()
+		return nil, nil, ErrWaitInterrupted
+	default:
 	}
 	sub := make(chan ProgressEvent, 64)
 	entry.waiters++
 	if entry.last != nil {
 		trySend(sub, *entry.last)
+	} else {
+		// Submitted and recovered jobs can sit behind a pause indefinitely.
+		trySend(sub, m.event(entry.job))
 	}
 	entry.subs = append(entry.subs, sub)
 	entry.mu.Unlock()

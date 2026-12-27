@@ -29,6 +29,18 @@
           "ref": "api/main_e2e_test.go",
           "phase": "integration",
           "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "scripts/browser/model_setup.py",
+          "phase": "integration",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/house/Models.test.tsx",
+          "phase": "unit",
+          "status": "implemented"
         }
       ],
       "criticality": "P0"

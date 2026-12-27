@@ -87,10 +87,17 @@ func newModelStorage(d modelStorageDeps) (*modelstorage.Service, error) {
 			out := map[string]bool{}
 			for _, job := range active {
 				var ref struct {
-					ModelID string `json:"model_id"`
+					ModelID  string   `json:"model_id"`
+					ModelIDs []string `json:"model_ids"`
 				}
-				if json.Unmarshal(job.Payload, &ref) == nil && ref.ModelID != "" {
+				if json.Unmarshal(job.Payload, &ref) != nil {
+					continue
+				}
+				if ref.ModelID != "" {
 					out[ref.ModelID] = true
+				}
+				for _, id := range ref.ModelIDs {
+					out[id] = true
 				}
 			}
 			return out, nil
@@ -114,10 +121,7 @@ func newModelStorage(d modelStorageDeps) (*modelstorage.Service, error) {
 		DiskAvail: fetch.DefaultDiskAvail,
 		Store:     modelstorage.NewStore(d.db),
 		AcquireNeedBytes: func(ctx context.Context, m internalmodels.Model) (int64, error) {
-			expansion := 1
-			if m.BuildProfile != nil {
-				expansion = 2
-			}
+			expansion := m.BuildExpansion()
 			request, err := fetch.PlanInstallDiskJob(ctx, "image-tools:model-install", "auto-acquire-plan-"+m.ID, d.root, m.SizeMBApprox, m.Source, expansion)
 			if err != nil {
 				return 0, err

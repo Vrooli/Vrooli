@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"strings"
+	"time"
 
 	internaljobs "image-tools/internal/jobs"
 	"image-tools/internal/verdicts"
@@ -23,7 +24,8 @@ import (
 type JobManager interface {
 	Get(ctx context.Context, id string) (internaljobs.Job, error)
 	Wait(ctx context.Context, id string) (internaljobs.Job, error)
-	List(ctx context.Context, limit int) ([]internaljobs.Job, error)
+	ActivityPage(ctx context.Context, limit int, cursor string) ([]internaljobs.Job, string, error)
+	CanPause(ctx context.Context, id string) (bool, error)
 	ListPage(ctx context.Context, limit int, cursor string) ([]internaljobs.Job, string, error)
 	Cancel(ctx context.Context, id string) error
 	Subscribe(ctx context.Context, id string) (<-chan internaljobs.ProgressEvent, func(), error)
@@ -50,12 +52,28 @@ func NewConnectHandler(d Deps) *connectHandler {
 	return &connectHandler{deps: d}
 }
 
+func (h *connectHandler) record(ctx context.Context, j internaljobs.Job) *jobsv1.Job {
+	record := domainToProto(j)
+	if !j.State.Terminal() {
+		canPause, err := h.deps.Manager.CanPause(ctx, j.ID)
+		if err != nil {
+			// Keep the rest of this owner's activity available. The previous
+			// durable row is stale, so suppress actions and old progress.
+			record.State = jobsv1.JobState_JOB_STATE_UNSPECIFIED
+			record.Progress, record.Message = 0, ""
+			record.ResultMeta = map[string]string{"outcome_unavailable": "true"}
+		}
+		record.CanPause = &canPause
+	}
+	return record
+}
+
 func (h *connectHandler) GetJob(ctx context.Context, req *connect.Request[jobsv1.GetJobRequest]) (*connect.Response[jobsv1.GetJobResponse], error) {
 	j, err := h.deps.Manager.Get(ctx, req.Msg.GetId())
 	if err != nil {
 		return nil, jobError(err, h.deps.Logger, "GetJob")
 	}
-	return connect.NewResponse(&jobsv1.GetJobResponse{Job: h.withRating(ctx, domainToProto(j))}), nil
+	return connect.NewResponse(&jobsv1.GetJobResponse{Job: h.withRating(ctx, h.record(ctx, j))}), nil
 }
 
 func (h *connectHandler) WaitJob(ctx context.Context, req *connect.Request[jobsv1.WaitJobRequest]) (*connect.Response[jobsv1.WaitJobResponse], error) {
@@ -73,11 +91,15 @@ func (h *connectHandler) WaitJob(ctx context.Context, req *connect.Request[jobsv
 		}
 		return nil, jobError(err, h.deps.Logger, "WaitJob")
 	}
-	return connect.NewResponse(&jobsv1.WaitJobResponse{Job: h.withRating(ctx, domainToProto(j))}), nil
+	return connect.NewResponse(&jobsv1.WaitJobResponse{Job: h.withRating(ctx, h.record(ctx, j))}), nil
 }
 
 func (h *connectHandler) ListJobs(ctx context.Context, req *connect.Request[jobsv1.ListJobsRequest]) (*connect.Response[jobsv1.ListJobsResponse], error) {
-	list, nextCursor, err := h.deps.Manager.ListPage(ctx, int(req.Msg.GetLimit()), req.Msg.GetCursor())
+	page := h.deps.Manager.ListPage
+	if req.Msg.GetActivity() {
+		page = h.deps.Manager.ActivityPage
+	}
+	list, nextCursor, err := page(ctx, int(req.Msg.GetLimit()), req.Msg.GetCursor())
 	if err != nil {
 		if errors.Is(err, internaljobs.ErrInvalidListCursor) {
 			return nil, connect.NewError(connect.CodeInvalidArgument, err)
@@ -86,7 +108,7 @@ func (h *connectHandler) ListJobs(ctx context.Context, req *connect.Request[jobs
 	}
 	resp := &jobsv1.ListJobsResponse{Jobs: make([]*jobsv1.Job, 0, len(list)), NextCursor: nextCursor}
 	for _, j := range list {
-		resp.Jobs = append(resp.Jobs, domainToProto(j))
+		resp.Jobs = append(resp.Jobs, h.record(ctx, j))
 	}
 	h.withRatings(ctx, resp.Jobs)
 	return connect.NewResponse(resp), nil
@@ -103,7 +125,7 @@ func (h *connectHandler) CancelJob(ctx context.Context, req *connect.Request[job
 	if err != nil {
 		return nil, jobError(err, h.deps.Logger, "CancelJob")
 	}
-	return connect.NewResponse(&jobsv1.CancelJobResponse{Job: h.withRating(ctx, domainToProto(j))}), nil
+	return connect.NewResponse(&jobsv1.CancelJobResponse{Job: h.withRating(ctx, h.record(ctx, j))}), nil
 }
 
 func (h *connectHandler) WatchJob(ctx context.Context, req *connect.Request[jobsv1.WatchJobRequest], stream *connect.ServerStream[jobsv1.ProgressEvent]) error {
@@ -113,7 +135,12 @@ func (h *connectHandler) WatchJob(ctx context.Context, req *connect.Request[jobs
 	}
 	defer unsub()
 	closing := lifecycle.Closing(ctx)
-
+	// Quiet work (a long admission or pause) can outlast proxy idle limits.
+	// Repeat the last event with its original timestamp, without a SQL read.
+	const idle = 15 * time.Second
+	heartbeat := time.NewTicker(idle)
+	defer heartbeat.Stop()
+	var last *jobsv1.ProgressEvent
 	for {
 		select {
 		case <-ctx.Done():
@@ -121,14 +148,29 @@ func (h *connectHandler) WatchJob(ctx context.Context, req *connect.Request[jobs
 			return nil
 		case <-closing:
 			return restartingError(req.Msg.GetId())
+		case <-heartbeat.C:
+			if last != nil {
+				if err := stream.Send(last); err != nil {
+					return err
+				}
+			}
 		case ev, ok := <-ch:
 			if !ok {
-				// Channel closed: job reached a terminal state.
-				return nil
+				// The server can detach a resumable queued job. A failed
+				// final write also closes the channel without a verdict.
+				if _, err := h.deps.Manager.Get(ctx, req.Msg.GetId()); err != nil {
+					return jobError(err, h.deps.Logger, "WatchJob")
+				}
+				return restartingError(req.Msg.GetId())
 			}
-			if err := stream.Send(progressToProto(ev)); err != nil {
+			last = progressToProto(ev)
+			if err := stream.Send(last); err != nil {
 				return err
 			}
+			if ev.State.Terminal() {
+				return nil
+			}
+			heartbeat.Reset(idle)
 		}
 	}
 }
@@ -159,6 +201,13 @@ func restartingError(id string) error {
 }
 
 func jobError(err error, logger *log.Logger, op string) error {
+	if errors.Is(err, internaljobs.ErrOutcomeUnavailable) {
+		logger.Printf("jobs.%s: %v", op, err)
+		return connect.NewError(connect.CodeUnavailable, errors.New("The final job status could not be saved."))
+	}
+	if errors.Is(err, internaljobs.ErrWaitInterrupted) {
+		return connect.NewError(connect.CodeUnavailable, err)
+	}
 	if errors.Is(err, internaljobs.ErrNotFound) {
 		return connect.NewError(connect.CodeNotFound, err)
 	}

@@ -14,13 +14,14 @@ CHROME = os.environ.get("CHROME", "/usr/bin/google-chrome")
 
 
 def ready():
-    for _ in range(80):
+    deadline = time.monotonic() + 20
+    while time.monotonic() < deadline:
         try:
             r = requests.get(API + "/access", timeout=2)
             if r.ok:
                 assert r.json()["guest"] is False
                 return
-        except requests.ConnectionError:
+        except (requests.ConnectionError, requests.Timeout):
             pass
         time.sleep(.1)
     raise RuntimeError("The home UI did not proxy the access check")

@@ -156,13 +156,13 @@ var Endpoints = []module.EndpointDescriptor{
 		Summary: "Import a configured folder", Description: "Queues resumable discovery and import. Linked originals are rechecked by digest on every read.", Category: "library",
 		RESTException: module.BrowserRESTException("Access is scoped to the current library owner and the active guest policy."),
 		Request:       &module.Schema{Type: "object", Properties: map[string]string{"id": "string", "kind": "folder|immich|takeout", "keep_copy": "boolean"}},
-		Response:      &module.Schema{Type: "object", Properties: map[string]string{"id": "string", "status": "string", "imported": "integer", "skipped": "integer", "failed": "integer", "pending": "integer"}},
+		Response:      &module.Schema{Type: "object", Properties: map[string]string{"id": "string", "status": "string", "imported": "integer", "skipped": "integer", "excluded": "integer, subset of skipped", "failed": "integer", "pending": "integer"}},
 	},
 	{
 		ID: "photo_source_progress", Path: "/api/v1/library/libraries/{library_id}/sources/{job_id}", Method: "GET",
 		Summary: "Check a folder import", Description: "Returns durable progress and errors for one folder import.", Category: "library",
 		RESTException: module.BrowserRESTException("Access is scoped to the current library owner and the active guest policy."),
-		Response:      &module.Schema{Type: "object", Properties: map[string]string{"id": "string", "status": "string", "imported": "integer", "skipped": "integer", "failed": "integer", "pending": "integer"}},
+		Response:      &module.Schema{Type: "object", Properties: map[string]string{"id": "string", "status": "string", "imported": "integer", "skipped": "integer", "excluded": "integer, subset of skipped", "failed": "integer", "pending": "integer"}},
 	},
 	{
 		ID: "photo_pair", Path: "/api/v1/library/libraries/{library_id}/pair", Method: "POST",
@@ -175,7 +175,7 @@ var Endpoints = []module.EndpointDescriptor{
 		Summary: "Receive phone pictures", Description: "Redeems a token for one multipart batch of files.", Category: "library",
 		RESTException: module.BrowserRESTException("Access is scoped to the current library owner and the active guest policy."),
 		Request:       &module.Schema{Type: "multipart/form-data", Properties: map[string]string{"token": "string", "file": "multipart"}},
-		Response:      &module.Schema{Type: "object", Properties: map[string]string{"imported": "integer", "failed": "integer"}},
+		Response:      &module.Schema{Type: "object", Properties: map[string]string{"imported": "integer", "skipped": "integer", "failed": "integer", "missed": "array<string>, failed file names"}},
 	},
 	{
 		ID: "photo_backup", Path: "/api/v1/library/libraries/{library_id}/backup", Method: "GET",
@@ -205,6 +205,14 @@ var Endpoints = []module.EndpointDescriptor{
 		Request:       &module.Schema{Type: "object", Properties: map[string]string{"asset_ids": "array<string>, 1–200 unique IDs", "rating": "integer, 0–5", "favorite": "boolean", "review_state": "unreviewed|keep|reject", "note": "string, max 2,000 Unicode characters"}},
 		Response:      &module.Schema{Type: "object", Properties: map[string]string{"updated_count": "integer"}},
 		Errors:        []module.ErrorDesc{{Status: 400, Code: "invalid_request", Description: "The selected IDs or review values are invalid"}, {Status: 404, Code: "not_found", Description: "One or more photos are absent or not owned by this identity"}},
+	},
+	{
+		ID: "photo_asset_review_batch_patch", Path: "/api/v1/library/libraries/{library_id}/assets/review/batch", Method: "PATCH",
+		Summary: "Change selected photo review fields", Description: "Changes only the supplied review fields on up to 200 owned photos in one transaction. Omitted fields retain each photo's values.", Category: "library",
+		RESTException: module.BrowserRESTException("The route requires the authenticated collection owner and write capability."),
+		Request:       &module.Schema{Type: "object", Properties: map[string]string{"asset_ids": "array<string>, 1–200 unique IDs", "rating": "optional integer, 0–5", "favorite": "optional boolean", "review_state": "optional unreviewed|keep|reject", "note": "optional string, max 2,000 Unicode characters"}},
+		Response:      &module.Schema{Type: "object", Properties: map[string]string{"updated_count": "integer"}},
+		Errors:        []module.ErrorDesc{{Status: 400, Code: "invalid_request", Description: "Supply at least one review field and valid photo IDs"}, {Status: 404, Code: "not_found", Description: "One or more photos are absent or not owned by this identity"}},
 	},
 	{
 		ID: "photo_asset_review_get", Path: "/api/v1/library/libraries/{library_id}/assets/{asset_id}/review", Method: "GET",

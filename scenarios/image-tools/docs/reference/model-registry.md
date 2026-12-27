@@ -36,7 +36,7 @@ the owner asks to remove it. No scheduled pass removes weights or makes room
 for a new model. The background sweep can reclaim incomplete, abandoned
 download directories after the staging grace period.
 
-Use **Toolkit → Models** or the following commands.
+Use [Toolkit → Models](house.md#set-up-try-and-manage-a-model) or the following commands.
 
 ```sh
 image-tools models storage
@@ -50,6 +50,26 @@ protections. Add `--apply` only to confirm. A named selection skips the idle
 threshold. Pins, active work and other protections still apply. A removal
 receipt records the model, reason and outcome. A receipt for an older
 automatic removal remains part of history.
+
+**Readiness and storage.** The operation picker considers system RAM, graphics
+memory, operating system, enablement, rights, backend and the result of the
+current model load check. Missing files stay missing in the catalog even if
+an old receipt remains. A failed backend check fails the setup job even when
+the model files reached disk. Recheck that model after repairing the backend.
+
+The catalog projects the disk plan into its integer MiB field. A pinned
+repository snapshot and declared asset sizes can supersede the seed estimate.
+The setup review uses the byte figures directly, separates temporary space and
+adds the shared runtime on first use. Admission checks actual disk capacity
+before acquisition.
+
+**Receipts.** For an asset bundle, the declared catalog checksum identifies
+the primary file even when a configuration file appears first. Adoption records
+the verified tree. The read path can match a pinned bundle to that receipt from
+the declared filenames and hashes. An explicit install checks the files before
+correcting a legacy receipt that recorded only the configuration digest.
+Revalidating an adopted bundle with no catalog pin checks the recorded tree
+before requesting another download.
 
 **Acquisition during a job** depends on owner settings, caller choice, a
 governed source, a known load contract, local rights and a ready backend.

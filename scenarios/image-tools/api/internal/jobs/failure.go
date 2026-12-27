@@ -94,3 +94,28 @@ func KindOf(err error) FailureKind {
 	}
 	return FailureFault
 }
+
+// Refused keeps a pre-execution policy or budget refusal distinct from an
+// output review. Both are excluded from model faults. Only the former
+// carries a routing-specific recovery code.
+func Refused(reason string, err error) error {
+	if err == nil {
+		return nil
+	}
+	return &refusal{kindedError{FailureRefused, err}, reason}
+}
+
+type refusal struct {
+	kindedError
+	reason string
+}
+
+func failureMeta(err error) map[string]string {
+	kind := KindOf(err)
+	meta := map[string]string{MetaFailureKind: string(kind)}
+	var r *refusal
+	if kind == FailureRefused && errors.As(err, &r) && r.reason != "" {
+		meta["refusal_reason"] = r.reason
+	}
+	return meta
+}

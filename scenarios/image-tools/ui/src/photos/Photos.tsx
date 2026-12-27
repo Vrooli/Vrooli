@@ -8,6 +8,7 @@ import {
   GalleryHorizontalEnd,
   Grid2X2,
   Heart,
+  ListFilter,
   Pencil,
   Plus,
   RotateCcw,
@@ -26,10 +27,13 @@ import { eachPhoto, favorite, readLibrary, setPrivate, useChange, useLibraryData
 import { Timeline } from "./Timeline";
 import { AddTo, PersonSheet } from "./Collections";
 import type { Scale } from "./layout";
+import { PhotoFilters } from "./PhotoFilters";
+import { galleryQuery, searchCriteria, orders } from "./search";
 import "./photos.css";
+import "./search.css";
 
 const scales: Scale[] = ["days", "months", "years"];
-type Overlay = "add" | "options" | "person" | "empty" | "remove";
+type Overlay = "filters" | "add" | "options" | "person" | "empty" | "remove";
 
 export function Photos() {
   const { libraryId: id, guest, phone, bringIn } = useWorkspace();
@@ -55,7 +59,11 @@ export function Photos() {
     album?.label ||
     smart?.label ||
     w(trash ? "Trash" : privateView ? "Private" : videos ? "Videos" : "Photos");
-  const term = guest ? "" : smart?.query || query.get("q") || "";
+  const criteria = smart || searchCriteria(guest || group ? new URLSearchParams() : query);
+  const term = criteria.query;
+  const filters = galleryQuery(criteria);
+  const filtered = !group && Object.keys(filters).some((k) => k !== "q");
+  const searching = !!term || filtered;
   const input = useRef<HTMLInputElement>(null);
   const [find, search] = useState(term);
   const [overlay, show] = useState<Overlay>();
@@ -64,15 +72,20 @@ export function Photos() {
   const picking = choosing || selected.size > 0;
   const [scale, setScale] = useState<Scale>(() => point?.scale || "days");
   const last = useRef<string>();
-  const filters: Record<string, string> = {};
-  if (term) filters.q = term;
   if (albumId) filters.album_id = albumId;
   if (personId) filters.subject_id = personId;
   if (videos) filters.media_kind = "video";
   if (trash || privateView) filters.state = trash ? "trash" : "private";
-  if (savedId && !smart) filters.q = savedId;
-  const list = usePhotos(filters);
-  const photos = useMemo(() => list.data?.pages.flatMap((p) => p.assets) ?? [], [list.data]);
+  const waitingForAlbum = !!savedId && !smart;
+  const list = usePhotos(filters, !waitingForAlbum);
+  const photos = useMemo(
+    () => (waitingForAlbum ? [] : (list.data?.pages.flatMap((p) => p.assets) ?? [])),
+    [list.data, waitingForAlbum],
+  );
+  const apply = (values: Record<string, string>) => {
+    setQuery(find ? { ...values, q: find } : values);
+    show(undefined);
+  };
   const ids = [...selected];
   function clear() {
     setSelected(new Set());
@@ -96,18 +109,24 @@ export function Photos() {
   useEffect(() => {
     clear();
     search(term);
-  }, [loc.pathname, term]);
+  }, [loc.pathname, loc.search, term]);
   useEffect(() => {
     if (group || guest || term === find) return;
-    const timer = window.setTimeout(() => setQuery(find ? { q: find } : {}, { replace: true }), 170);
+    const timer = window.setTimeout(() => {
+      const next = new URLSearchParams(query);
+      if (find) next.set("q", find);
+      else next.delete("q");
+      setQuery(next, { replace: true });
+    }, 170);
     return () => clearTimeout(timer);
-  }, [find, term, group, guest, setQuery]);
+  }, [find, term, group, guest, query, setQuery]);
   useEffect(() => {
     function keys(e: KeyboardEvent) {
       if (document.querySelector("dialog[open]")) return;
       if (e.key === "Escape") {
         if (picking) clear();
-        else if (find) search("");
+        else if (!group && find) search("");
+        else if (filtered) apply({});
         else if (group) nav("/collections");
       }
       if (e.key === "/" && e.target !== input.current && input.current) {
@@ -139,15 +158,13 @@ export function Photos() {
     );
     if (ok) finish();
   }
+  const [savingHearts, pendingHearts] = useState(false);
   async function hearts() {
+    pendingHearts(true);
     const next = photos.some((p) => selected.has(p.id) && !p.favorite);
-    if (
-      await change(
-        () => eachPhoto(ids, (k) => favorite(id, k, next)),
-        w(next ? "Added to favourites" : "Removed from favourites"),
-      )
-    )
+    if (await change(() => favorite(id, ids, next), w(next ? "Added to favourites" : "Removed from favourites")))
       finish();
+    pendingHearts(false);
   }
   const zoom = (
     <div className="sw3" role="group" aria-label={w("Zoom")}>
@@ -177,11 +194,26 @@ export function Photos() {
       <Check size={20} />
     </IconButton>
   );
-  const all = ids.length > 0;
-  const hints = Array.from(new Set(photos.flatMap((p) => p.things || [])))
-    .filter((h) => !term.toLowerCase().includes(h.toLowerCase()))
-    .slice(0, phone ? 3 : 6);
-  const error = albums.error || people.error || saved.error || list.error;
+  const all = ids.length > 0 && !savingHearts;
+  const hints =
+    term && !group
+      ? Array.from(new Set(photos.flatMap((p) => p.things || [])))
+          .filter((h) => !term.toLowerCase().includes(h.toLowerCase()))
+          .slice(0, phone ? 3 : 6)
+      : [];
+  const source =
+    albumId && albums.error ? albums : personId && people.error ? people : savedId && saved.error ? saved : list;
+  const error = source.error;
+  const activeFilterLabels = [
+    criteria.review_filters.favorite && w("Favourites"),
+    criteria.review_filters.min_rating && String(criteria.review_filters.min_rating) + " ★",
+    criteria.structural_filters.year,
+    criteria.structural_filters.media_kind &&
+      w(criteria.structural_filters.media_kind === "video" ? "Videos" : "Photos"),
+    criteria.sort !== "capture_desc" && w(orders.find(([key]) => key === criteria.sort)?.[1] || "Sort by"),
+  ]
+    .filter(Boolean)
+    .join(" · ");
   return (
     <>
       {picking ? (
@@ -189,8 +221,14 @@ export function Photos() {
           <IconButton label={w("Choose none")} onClick={clear}>
             <X size={20} />
           </IconButton>
-          <h1>
-            {ids.length} {w("chosen")}
+          <h1 aria-live="polite">
+            {savingHearts ? (
+              w("Saving…")
+            ) : (
+              <>
+                {ids.length} {w("chosen")}
+              </>
+            )}
           </h1>
           <span className="gap" />
           {(privateView || trash) && (
@@ -247,7 +285,7 @@ export function Photos() {
           {group || guest ? (
             <h1>{title}</h1>
           ) : (
-            <label className="find">
+            <div className="find">
               <Search size={19} />
               <input
                 type="search"
@@ -257,7 +295,12 @@ export function Photos() {
                 ref={input}
                 onChange={(e) => search(e.target.value)}
               />
-            </label>
+              {!phone && (
+                <IconButton label={w("Filter")} aria-pressed={filtered} onClick={() => show("filters")}>
+                  <ListFilter size={18} />
+                </IconButton>
+              )}
+            </div>
           )}
           <span className="gap" />
           {!group && !phone && zoom}
@@ -302,11 +345,23 @@ export function Photos() {
           )}
         </header>
       )}
-      {term && !group && !picking && (
+      {searching && !group && !picking && (
         <div className="photo-hints">
-          <b>
-            {photos.length}
-            {list.hasNextPage ? "+" : ""} {w("photos")}
+          {filtered && (
+            <button className="chip" onClick={() => show("filters")}>
+              <ListFilter size={16} />
+              {activeFilterLabels}
+            </button>
+          )}
+          <b role="status">
+            {!photos.length && list.isFetching ? (
+              w("Opening…")
+            ) : (
+              <>
+                {photos.length}
+                {list.hasNextPage ? "+" : ""} {w("photos")}
+              </>
+            )}
           </b>
           {hints.map((h) => (
             <button className="chip" key={h} onClick={() => search((find + " " + h).trim())}>
@@ -314,14 +369,23 @@ export function Photos() {
               {h}
             </button>
           ))}
-          {!!photos.length && (
+          {!!photos.length && !!term && (
             <button
               className="line"
               onClick={() =>
                 void (async () => {
                   if (
                     await change(
-                      () => library.createSavedSearch(id, term, term, "capture_desc"),
+                      () =>
+                        library.createSavedSearch(
+                          id,
+                          term,
+                          term,
+                          criteria.sort,
+                          "",
+                          criteria.review_filters,
+                          criteria.structural_filters,
+                        ),
                       w("New matching photos will add themselves"),
                     )
                   )
@@ -335,18 +399,28 @@ export function Photos() {
           )}
         </div>
       )}
-      {error && <Problem error={error} retry={() => void list.refetch()} />}
+      {error && (
+        <Problem
+          error={error}
+          retry={() => void (list.isFetchNextPageError ? list.fetchNextPage() : source.refetch())}
+        />
+      )}
+      {list.isFetchingNextPage && (
+        <p role="status" className="tz-more-photos">
+          {w("Loading more photos…")}
+        </p>
+      )}
       {trash && !!photos.length && (
         <p className="trash-note soft">{w("Photos stay here until you empty the trash.")}</p>
       )}
-      {!error && !!photos.length && (
+      {(!error || list.isFetchNextPageError) && !!photos.length && (
         <Timeline
           putBack={
             trash ? (key) => void change(() => library.restoreAssets(id, [key]), w("Back in Photos")) : undefined
           }
           key={JSON.stringify(filters) + scale}
           photos={photos}
-          flat={!!term || group}
+          flat={searching || group}
           scale={scale}
           changeScale={setScale}
           selected={selected}
@@ -354,7 +428,9 @@ export function Photos() {
           toggle={toggle}
           restore={Number(point?.at) || 0}
           focusId={point?.focusId}
-          more={list.hasNextPage && !list.isFetchingNextPage ? () => void list.fetchNextPage() : undefined}
+          more={
+            !error && list.hasNextPage && !list.isFetchingNextPage ? () => void list.fetchNextPage() : undefined
+          }
           open={(photo, at) =>
             nav("/photo/" + photo.id, { state: { from: loc.pathname + loc.search, at, filters, scale } })
           }
@@ -362,17 +438,33 @@ export function Photos() {
       )}
       {!error && !photos.length && (
         <section className="tz-empty">
-          {list.isFetching ? (
+          {list.isFetching || (waitingForAlbum && saved.isFetching) ? (
             <p role="status">{w("Opening…")}</p>
           ) : (
             <>
               <h2>
-                {term
-                  ? w("No photos match") + " “" + term + "”"
-                  : w(trash ? "The trash is empty" : group ? "Nothing here yet" : "Your photos, at home")}
+                {waitingForAlbum
+                  ? w("This album is unavailable.")
+                  : searching
+                    ? w("No photos match") + (term ? " “" + term + "”" : "")
+                    : w(trash ? "The trash is empty" : group ? "Nothing here yet" : "Your photos, at home")}
               </h2>
-              {term ? (
-                <p>{w("Search for a person, a thing, a month, or words on a sign.")}</p>
+              {searching ? (
+                <>
+                  <p>{w("Search for a person, a thing, a month, or words on a sign.")}</p>
+                  {!group && (
+                    <button
+                      className="plain"
+                      onClick={() => {
+                        search("");
+                        setQuery({});
+                        input.current?.focus();
+                      }}
+                    >
+                      {w("Clear search and filters")}
+                    </button>
+                  )}
+                </>
               ) : (
                 !guest &&
                 !group && (
@@ -386,10 +478,19 @@ export function Photos() {
           )}
         </section>
       )}
+      {overlay === "filters" && !guest && (
+        <PhotoFilters query={query} apply={apply} close={() => show(undefined)} />
+      )}
       {overlay === "options" && (
         <Sheet title={group ? title : w("Photos")} onClose={() => show(undefined)}>
           <div className="tz-menu">
             {!group && zoom}
+            {!group && (
+              <button className="line" onClick={() => show("filters")}>
+                <ListFilter size={18} />
+                {w("Filter")}
+              </button>
+            )}
             <button
               className="line"
               onClick={() => {

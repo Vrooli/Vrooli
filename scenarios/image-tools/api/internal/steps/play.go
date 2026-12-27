@@ -29,6 +29,14 @@ func (e *Engine) Render(ctx context.Context, id, revision string, remake bool) (
 	if p.Status == "running" || p.Status == "completed" {
 		return p, nil
 	}
+	for _, s := range p.Steps {
+		if s.Off || s.UseRef != "" || (s.State == "good" && s.ResultRef != "") {
+			continue
+		}
+		if _, granted := withoutApprovals(s.Step, p.Status == "draft"); granted {
+			return Picture{}, ErrApproval
+		}
+	}
 	actor := access.Caller(ctx)
 	res, err := e.DB.ExecContext(ctx, `UPDATE step_run SET status='running',cursor=CASE status WHEN 'failed' THEN cursor ELSE 0 END,remake=?,job_id='',error_text='',attempt=attempt+1,actor=?,app=?
 		WHERE revision_id=? AND status NOT IN ('running','completed')`, remake, actor.Kind, actor.App, p.Revision)
@@ -146,7 +154,7 @@ func (e *Engine) perform(ctx context.Context, rev string, index int, opID string
 	res := Result{Recipe: s.Recipe, Model: s.Model, Seed: *s.Seed}
 	err = e.DB.QueryRowContext(ctx, `SELECT ref,job_id,model,seed,cover FROM step_result WHERE owner_key=? AND recipe=?`, owner, s.Recipe).Scan(&res.Ref, &res.JobID, &res.Model, &res.Seed, &res.Cover)
 	if errors.Is(err, sql.ErrNoRows) {
-		if s.UseRef != "" {
+		if s.UseRef != "" || (s.State == "good" && s.ResultRef != "") {
 			return Result{}, errors.New("that version is unavailable. Choose another result")
 		}
 		prior, lookupErr := e.Jobs.GetByClientOperation(ctx, opID)

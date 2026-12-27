@@ -1,0 +1,17 @@
+.tz-export{border:0;padding:0;margin:0;min-width:0}
+.tz-output-preview{display:flex;align-items:center;gap:16px;margin-block:6px 16px}
+.tz-output-preview img{object-fit:cover;background:var(--field);flex:none;transition:width 150ms ease-out,height 150ms ease-out}
+.tz-output-preview figcaption{min-width:0;display:grid;gap:2px}
+.tz-output-preview figcaption>bdi{font-weight:650;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.tz-output-preview small{font-size:.875rem;color:var(--soft)}
+.tz-export .tz-size button:last-child{grid-column:1/-1;display:flex;gap:10px;align-items:center;justify-content:space-between;min-height:44px}
+.tz-export .tz-size button,.tz-export .tz-check{overflow-wrap:anywhere}
+.tz-export .tz-check :is(input[type=range],select){min-width:0;max-width:54%}
+.tz-sheet:has(.tz-export) .tz-empty{padding:10px 0;margin:0;gap:5px}
+.tz-export~.tz-deliver{position:sticky;bottom:0;align-items:center;background:var(--card);border-block-start:1px solid var(--line);padding-block:10px 4px;margin-top:6px}
+.tz-export~.tz-deliver [role=status]{flex:1;min-width:0;overflow-wrap:anywhere}
+.tz-export~.tz-deliver button{white-space:normal}
+.tz-export~.tz-deliver .solid{flex:auto}
+@media(max-width:759px){
+  .tz-export~.tz-deliver{padding-bottom:calc(6px + env(safe-area-inset-bottom))}
+}

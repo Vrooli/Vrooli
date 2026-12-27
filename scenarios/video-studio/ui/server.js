@@ -42,9 +42,11 @@ function proxy(req, res, upstreamPath) {
     },
     (proxyRes) => {
       res.writeHead(proxyRes.statusCode || 502, proxyRes.headers);
+      proxyRes.on("error", () => res.destroy());
       proxyRes.pipe(res);
     },
   );
+  res.on("close", () => proxyReq.destroy());
   proxyReq.on("error", (err) => {
     if (!res.headersSent) {
       res.writeHead(502, { "content-type": "application/json" });

@@ -130,7 +130,9 @@ func (h *Deps) runHandler(w http.ResponseWriter, r *http.Request) {
 		Operation: operation, Input: inputBytes, Params: params, OutputPath: r.URL.Query().Get("path"),
 	}).Run(r.Context(), h.Store, h.Jobs)
 	if err != nil {
-		if errors.Is(err, steps.ErrPersistence) {
+		if internaljobs.KindOf(err) == internaljobs.FailureSafetyUnavailable {
+			httpx.WriteError(w, http.StatusServiceUnavailable, httpx.CodeUnavailable, err.Error())
+		} else if errors.Is(err, steps.ErrPersistence) {
 			h.logf("ops.run: %v", err)
 			httpx.WriteError(w, http.StatusInternalServerError, httpx.CodeInternal, steps.ErrPersistence.Error())
 		} else {

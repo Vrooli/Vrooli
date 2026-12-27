@@ -215,6 +215,13 @@ func TestFiveStepsSurviveRestartAndEditOnlyTheirDependants(t *testing.T) {
 	if v2.Steps[2].State != "old" || v2.Steps[3].State != "good" || v2.Steps[2].ResultRef != done.Steps[2].ResultRef || len(v2.Versions) != 2 {
 		t.Fatalf("branch: %+v", v2)
 	}
+	pictures, err := e.ListForJob(ctx, "", "", done.Steps[2].JobID)
+	if err != nil || len(pictures) != 1 || pictures[0].ID != p.ID || pictures[0].Revision != v2.Revision {
+		t.Fatalf("the original job should resolve to the latest head: %+v %v", pictures, err)
+	}
+	if others, err := e.ListForJob(access.WithOwner(ctx, "second"), "", "", done.Steps[2].JobID); err != nil || len(others) != 0 {
+		t.Fatalf("another owner found the picture: %+v %v", others, err)
+	}
 	if _, err = e.Edit(ctx, p.ID, updated); !errors.Is(err, ErrConflict) {
 		t.Fatalf("concurrent edit: %v", err)
 	}
@@ -478,9 +485,11 @@ func TestActiveJobFollowsThisRevisionAndOwner(t *testing.T) {
 		job  jobs.Job
 		want string
 	}{
-		{"capacity wait", jobs.Job{State: jobs.StateQueued}, `{"state":"queued","progress":0}`},
-		{"paused", jobs.Job{State: jobs.StateQueued, Meta: map[string]string{"start_after": "paused", "other": "private"}}, `{"state":"queued","progress":0,"start_after":"paused"}`},
-		{"working", jobs.Job{State: jobs.StateRunning, Progress: 42}, `{"state":"running","progress":42}`},
+		{"queued", jobs.Job{State: jobs.StateQueued}, `{"id":"job","state":"queued","progress":0}`},
+		{"capacity wait", jobs.Job{State: jobs.StateQueued, Meta: map[string]string{"capacity_wait": "true"}}, `{"id":"job","state":"queued","progress":0,"capacity_wait":true}`},
+		{"retry", jobs.Job{State: jobs.StateQueued, Meta: map[string]string{"capacity_retries": "2", "capacity_wait": "true"}}, `{"id":"job","state":"queued","progress":0,"capacity_wait":true,"retrying":true}`},
+		{"paused", jobs.Job{State: jobs.StateQueued, Meta: map[string]string{"start_after": "paused", "other": "private"}}, `{"id":"job","state":"queued","progress":0,"start_after":"paused"}`},
+		{"working", jobs.Job{State: jobs.StateRunning, Progress: 42}, `{"id":"job","state":"running","progress":42}`},
 		{"other owner", jobs.Job{State: jobs.StateRunning, Owner: "different"}, ""},
 		{"finished", jobs.Job{State: jobs.StateFailed}, ""},
 	} {

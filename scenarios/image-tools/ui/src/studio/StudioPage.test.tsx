@@ -24,7 +24,7 @@ it("brings back the light with one tap, reveals those values, compares and resto
   await press("Look closer");
   expect(button("Look closer")).toHaveAttribute("aria-pressed","true");
   await press("Undo");
-  expect(stepsApi.restore).toHaveBeenCalledWith("p","v1");
+  expect(stepsApi.restore).toHaveBeenCalledWith("p","v1",expect.any(String));
 });
 
 it("keeps the same slider through the first gesture and offers a real test strip on a phone",async()=>{
@@ -217,9 +217,9 @@ it("moves frames by drag, keeps a meaningful automatic order and undoes via keyb
   await waitFor(()=>expect(stepsApi.update).toHaveBeenCalled());
   expect(db.picture.steps[0]?.id).toBe("cut");
   fireEvent.keyDown(document.body,{ctrlKey:true,key:"z"});
-  await waitFor(()=>expect(stepsApi.restore).toHaveBeenCalledWith("p","v1"));
+  await waitFor(()=>expect(stepsApi.restore).toHaveBeenCalledWith("p","v1",expect.any(String)));
   fireEvent.keyDown(document.body,{metaKey:true,shiftKey:true,key:"Z"});
-  await waitFor(()=>expect(stepsApi.restore).toHaveBeenLastCalledWith("p","v2"));
+  await waitFor(()=>expect(stepsApi.restore).toHaveBeenLastCalledWith("p","v2","v1"));
 });
 
 it("writes trim marks from playback, adjusts the look and saves a list of frames",async()=>{

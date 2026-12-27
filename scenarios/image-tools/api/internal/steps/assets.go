@@ -42,7 +42,7 @@ func (e *Engine) Upload(ctx context.Context, r io.Reader) (Asset, error) {
 	if a.Format != "" && !strings.HasPrefix(mime, "image/") {
 		mime = "image/" + a.Format
 	}
-	ref, err := storeInput(ctx, e.Blobs, a.Bytes)
+	ref, err := StoreInput(ctx, e.Blobs, a.Bytes)
 	return Asset{Ref: ref, Width: a.Width, Height: a.Height, MIME: mime}, err
 }
 

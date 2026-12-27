@@ -1,6 +1,6 @@
 import { titleOf } from "./photos/data";
 import en from "./i18n/locales/en.json";
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { renderWithProviders } from "./test-utils";
 import { i18n } from "./i18n";
@@ -78,6 +78,9 @@ beforeEach(async () => {
     vi.fn((input: RequestInfo | URL, init: RequestInit = {}) => {
       const url = new URL(input instanceof Request ? input.url : input, location.href);
       const path = url.pathname.replace(/^.*\/api\/v1/, "");
+      if (path.endsWith("/vrooli.image_tools.v1.jobs.JobsService/ListJobs")) {
+        return Promise.resolve(Response.json({ jobs: [] }));
+      }
       const method = init.method || "GET";
       const body: unknown = typeof init.body === "string" ? JSON.parse(init.body) : init.body;
       calls.push({ method, path, body });
@@ -129,13 +132,13 @@ it("waits for access and allows recovery before reading a library", async () => 
 
 it("keeps a paired phone outside the library, clears its token and retries a failed upload", async () => {
   const path = base + "/pair/import";
-  reply(path, new Response("Transfer expired", { status: 410 }));
+  reply(path, new Response("Choose a smaller batch of files.", { status: 413 }));
   start("/#pair=home&token=short-lived");
   const file = new File(["stored bytes"], "test.jpg", { type: "image/jpeg" });
   const add = () => fireEvent.change(screen.getByLabelText(en.ui.chooseFiles), { target: { files: [file] } });
   expect(location.hash).toBe("");
   add();
-  expect(await screen.findByRole("alert")).toHaveTextContent("Transfer expired");
+  expect(await screen.findByRole("alert")).toHaveTextContent("Choose a smaller batch of files.");
   reply(path, { imported: 1 });
   add();
   expect(await screen.findByText("1 " + en.ui.added)).toBeVisible();
@@ -319,9 +322,14 @@ it("keeps a note and star rating across a favourite and a category change", asyn
     review_state: "keep",
   };
   const override = { library_id: lib.id, asset_id: "one", categories: [], override_set: false };
-  replies.set(item + "/review", (method, body) => {
-    if (method === "PUT") Object.assign(review, body);
-    return { review };
+  replies.set(item + "/review", () => ({ review }));
+  replies.set(base + "/assets/review/batch", (method, body) => {
+    expect(method).toBe("PATCH");
+    const { asset_ids, ...fields } = body as Record<string,unknown>;
+    expect(asset_ids).toEqual(["one"]);
+    expect(Object.keys(fields)).toHaveLength(1);
+    Object.assign(review, fields);
+    return { updated_count: 1 };
   });
   replies.set(item + "/categories/override", (method, body) => {
     if (method === "PUT") Object.assign(override, body, { override_set: true });
@@ -486,4 +494,31 @@ it("sends no file or library mutation when a guest drops a picture", async () =>
   fireEvent.drop(area, { dataTransfer: { types: ["Files"], files } });
   expect(calls.every((c) => c.method === "GET")).toBe(true);
   expect(screen.queryByRole("progressbar")).toBeNull();
+});
+
+it("recovers a temporary loss of access without discarding the current search, then clears on guest switch", async () => {
+  const { queryClient } = start();
+  const field = await screen.findByRole("searchbox");
+  fireEvent.change(field, { target: { value: "sea" } });
+  reply("/access", new Response("gateway", { status: 502 }));
+  const refresh = () => act(() => queryClient.refetchQueries({ queryKey: ["access"] }));
+  await refresh();
+  expect(await screen.findByRole("alert")).toHaveTextContent("Connection lost");
+  expect(screen.queryByRole("searchbox")).toBeNull();
+  reply("/access", { mode: "personal_local", guest: false });
+  press("Try again");
+  expect(await screen.findByRole("searchbox")).toBe(field);
+  expect(field).toHaveValue("sea");
+  reply("/access", { mode: "personal_local", guest: true });
+  await refresh();
+  expect(await screen.findByRole("button", { name: "Leave guest view" })).toBeVisible();
+  expect(screen.queryByRole("searchbox")).toBeNull();
+  expect(queryClient.getQueryData(["libraries", false])).toBeUndefined();
+});
+
+it("rejects an incomplete access reply before library or Activity requests", async () => {
+  reply("/access", { guest: "no" });
+  start();
+  expect(await screen.findByRole("alert")).toHaveTextContent("Incomplete reply");
+  expect(calls.map(c => c.path)).toEqual(["/access"]);
 });

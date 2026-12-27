@@ -91,13 +91,27 @@ func (a Acquirer) ValidateInstalled(source Source, installed, pinned string) err
 		_, _, err := a.ValidateInstalledTree(ctx, source, installed)
 		return err
 	}
-	assets, err := source.installAssets(pinned)
+	assets, err := source.installAssets("")
 	if err != nil {
 		return err
 	}
 	if source.HasRepo() {
 		_, err = source.checkedTree(ctx, installed, pinned, assets)
 		return err
+	}
+	// Without a catalog pin, the first acquisition binds the primary
+	// file, while adoption binds every file in the tree. Check both forms
+	// against a single pass over the current files before considering a
+	// replacement. A catalog pin always takes precedence over either form.
+	if pinned != "" && len(assets) > 0 && strings.TrimSpace(assets[0].SHA256) == "" {
+		manifest, err := source.checkedTree(ctx, installed, "", assets)
+		if err != nil {
+			return err
+		}
+		if strings.EqualFold(manifest.checksum, pinned) {
+			return nil
+		}
+		return verifyChecksum(pinned, manifest.files[filepath.ToSlash(filepath.Clean(assets[0].Filename))])
 	}
 	for _, asset := range assets {
 		file := filepath.Join(installed, asset.Filename)
@@ -191,4 +205,34 @@ func (m treeManifest) fileDigest(ctx context.Context, root, name string) (string
 	}
 	digest, _, err := hashFileContext(ctx, file)
 	return digest, err
+}
+
+// MatchesCatalogPin compares a stored acquisition or adoption receipt without
+// rereading the model on every picker request. Acquisition records the primary
+// file for standalone bundles. Adoption records the entire tree, so accept that
+// digest only when the catalog can account for every path and hash in the tree.
+func (s Source) MatchesCatalogPin(receipt string) bool {
+	pin := s.Checksum.Value
+	if s.Checksum.Status != "pinned" || pin == "" {
+		return true
+	}
+	if s.HasRepo() || s.LocalPath != "" {
+		return strings.EqualFold(pin, receipt)
+	}
+	assets, err := s.installAssets("")
+	if err != nil || len(assets) == 0 || !strings.EqualFold(assets[0].SHA256, pin) {
+		return false
+	}
+	if strings.EqualFold(pin, receipt) {
+		return true
+	}
+	manifest := treeManifest{files: make(map[string]string, len(assets))}
+	for _, asset := range assets {
+		if !ValidSHA256(asset.SHA256) {
+			return false
+		}
+		manifest.files[filepath.ToSlash(filepath.Clean(asset.Filename))] = strings.ToLower(asset.SHA256)
+	}
+	digest := manifest.digest()
+	return strings.EqualFold(receipt, digest) && (s.TreeSHA256 == "" || strings.EqualFold(s.TreeSHA256, digest))
 }

@@ -8,9 +8,12 @@ const uiDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 test("built UI bundle exists and mounts the app root", () => {
   const indexPath = path.join(uiDir, "dist", "index.html");
-  assert.ok(fs.existsSync(indexPath), "run `pnpm run build` before UI smoke test");
+  assert.ok(
+    fs.existsSync(indexPath),
+    "run `pnpm run build` before UI smoke test",
+  );
   const html = fs.readFileSync(indexPath, "utf8");
-  assert.match(html, /id="root"/);
+  assert.match(html, /id="app"/);
   assert.match(html, /<title>Video Studio/);
 });
 
@@ -23,12 +26,20 @@ test("UI server refuses to start without lifecycle ports", () => {
 });
 
 test("built UI bundle includes the review desk controls, evidence and inputs panel", () => {
-  const assetsDir = path.join(uiDir, "dist", "assets");
-  const bundle = fs.readdirSync(assetsDir).filter((name) => name.endsWith(".js")).map((name) => fs.readFileSync(path.join(assetsDir, name), "utf8")).join("\n");
-  assert.match(bundle, /What went into this version/);
-  assert.match(bundle, /Mark in/);
-  assert.match(bundle, /Verdict/);
-  assert.match(bundle, /video-markup/);
-  assert.match(bundle, /Attached to this feedback|attached to this feedback/);
-  assert.match(bundle, /Send feedback/);
+  const read = (name) =>
+    fs.readFileSync(path.join(uiDir, "dist", name + ".js"), "utf8");
+  const app = read("main");
+  for (const panel of [
+    "Feedback",
+    "Inputs",
+    "Results",
+    "Layers",
+    "Storyboard",
+    "Covers",
+    "Export",
+  ])
+    assert.ok(app.includes(panel));
+  assert.match(read("feedback"), /video-markup/);
+  assert.match(read("review"), /Save feedback/);
+  assert.match(read("workspace"), /revision/);
 });

@@ -12,6 +12,8 @@ The same work can start in a browser, another Vrooli scenario, a program or a te
 
 The first useful session requires no model download or account on a home installation. Users choose when to involve another computer or pay a provider. A decision about an image can change when its audience changes. Delivery must honor the latest decision.
 
+When work takes time, the application should keep the operation, state, next action and eventual result together. A setup can finish after its sheet closes. An owner can check the monthly allowance without exposing another owner's spending. A lost connection, a safety decision and the household edition's license gate each have their own recovery. The household purchase covers the desktop feature described in the [offer](docs/reference/license.md). Online provider costs remain separate.
+
 ## 🎯 Operational Targets
 
 A checked row has an implementation with repeatable checks. Hardware, legal, usability and commercial acceptance remain separate release gates.

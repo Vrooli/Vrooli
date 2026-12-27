@@ -71,9 +71,10 @@ def private_and_trash(page, lib):
     photo=page.url.split("/")[-1]
     button(page, "Details").click()
     page.get_by_text("Notes, rating and categories").click()
-    page.get_by_label("Note",exact=True).fill("From the lake")
-    with page.expect_response(lambda r:r.request.method=="PUT" and r.url.endswith("/review")):
-        page.get_by_label("Note",exact=True).blur()
+    note = page.get_by_role("textbox", name="Note", exact=True)
+    note.fill("From the lake")
+    with page.expect_response(lambda r:r.request.method=="PATCH" and r.url.endswith("/assets/review/batch")):
+        note.blur()
     button(page, "Favourite").click()
     expect(button(page, "Favourite")).to_have_attribute("aria-pressed","true",timeout=10000)
     review=requests.get(lib+"/assets/"+photo+"/review",timeout=5).json()["review"]

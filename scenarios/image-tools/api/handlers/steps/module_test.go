@@ -121,13 +121,32 @@ func TestStudioRevisionLifecycle(t *testing.T) {
 	if got := picture(call("GET", path+"?revision="+edited.Revision, nil, 200)); got.ResultRef != done.ResultRef {
 		t.Fatal(got)
 	}
+	// Activity must reopen the latest edit, even if the job belongs to an
+	// older revision. Only the owner and the exact job can match.
+	if done.Steps[0].JobID == "" {
+		t.Fatal("missing job for rendered step")
+	}
+	if err := json.Unmarshal(call("GET", "?job_id="+done.Steps[0].JobID, nil, 200), &list); err != nil || len(list.Items) != 1 || list.Items[0].Revision != first.Revision {
+		t.Fatal(list, err)
+	}
+	if err := json.Unmarshal(call("GET", "?job_id=absent", nil, 200), &list); err != nil || len(list.Items) != 0 {
+		t.Fatal(list, err)
+	}
+	call("POST", path+"/restore", map[string]string{"revision": edited.Revision, "base_revision": edited.Revision}, 409)
+	if got := picture(call("GET", path, nil, 200)); got.Revision != first.Revision {
+		t.Fatal("a stale restore replaced the newer edit")
+	}
 	tile := call("POST", "/preview", map[string]any{"input_ref": upload.Ref, "step": step}, 200)
 	if _, err := png.Decode(bytes.NewReader(tile)); err != nil {
 		t.Fatal(err)
 	}
 	call("POST", "/preview", map[string]any{"input_ref": "quarantine/x", "step": step}, 422)
 	e.BatchAllowed = func(context.Context) bool { return false }
-	call("POST", "/batch", steps.Input{PhotoID: "a", Steps: []steps.Step{step}}, 403)
+	denial := call("POST", "/batch", steps.Input{PhotoID: "a", Steps: []steps.Step{step}}, 403)
+	var reason struct{ Code string }
+	if json.Unmarshal(denial, &reason) != nil || reason.Code != "household_license_required" {
+		t.Fatalf("missing reason for pause %s", denial)
+	}
 	call("POST", "/batch", "forged", 400)
 	call("POST", "/assets", "", 400)
 	call("POST", "", "{} {}", 400)

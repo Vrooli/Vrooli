@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -18,6 +19,7 @@ import (
 	"image-tools/internal/capabilities"
 	internaljobs "image-tools/internal/jobs"
 	internalmodels "image-tools/internal/models"
+	"image-tools/internal/provision"
 	"image-tools/internal/smoke"
 
 	db "github.com/vrooli/api-core/databasetest"
@@ -767,5 +769,62 @@ func TestAddCustomModelSeedCollisionInvalid(t *testing.T) {
 	}))
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("got %v, want InvalidArgument", connect.CodeOf(err))
+	}
+}
+
+func TestInstallJobFailsWhenBackendCannotServeInstalledWeights(t *testing.T) {
+	h, installer, sub := newInstallHandler(t, withONNXWeights)
+	ctx := t.Context()
+	_, _, _, python := prepareSmokeTestModel(t, installer, handlerInstallTestModelID)
+	installer.Smoke = &internalmodels.SmokeConfig{Python: python, LockHash: "test-lock", Run: func(context.Context, string, []string, []string) ([]byte, error) {
+		return []byte("load passed"), nil
+	}}
+	installer.BackendReadiness = func(context.Context, internalmodels.Model) error {
+		return errors.New("ONNX runtime unavailable")
+	}
+	request := connect.NewRequest(&modelsv1.InstallModelRequest{Id: handlerInstallTestModelID})
+	if _, err := h.InstallModel(ctx, request); err != nil {
+		t.Fatal(err)
+	}
+	worker := provision.Service{Installer: installer}
+	job := internaljobs.Job{ID: "job-1", Payload: sub.last.Payload}
+	if _, err := worker.InstallModel(ctx, job, nil); err == nil || !strings.Contains(err.Error(), "needs_backend") {
+		t.Fatalf("worker marked unusable weights ready: %v", err)
+	}
+	if !installer.Installed(ctx, handlerInstallTestModelID) {
+		t.Fatal("failed runtime check lost successful download")
+	}
+	installer.BackendReadiness = nil
+	installer.Download = downloaderTo(func(string) error { return errors.New("unexpected second download") })
+	retry, err := h.ProvisionModels(ctx, connect.NewRequest(&modelsv1.ProvisionModelsRequest{ModelIds: []string{handlerInstallTestModelID}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := worker.Run(ctx, internaljobs.Job{ID: retry.Msg.GetJobId(), Payload: sub.last.Payload}, nil); err != nil {
+		t.Fatalf("repair with existing weights failed: %v", err)
+	}
+	if ready, reason := installer.RuntimeReadiness(ctx, handlerInstallTestModelID); !ready {
+		t.Fatalf("repair did not yield runnable model: %s", reason)
+	}
+}
+
+func TestMissingInstallDirectoryDoesNotOfferRuntimeOnlyRepair(t *testing.T) {
+	h, installer, _ := newInstallHandler(t)
+	ctx := t.Context()
+	const id = "u2netp"
+	if err := installer.State.Set(ctx, internalmodels.InstallRecord{ID: id, Installed: true, Path: filepath.Join(t.TempDir(), "gone")}); err != nil {
+		t.Fatal(err)
+	}
+	catalog, err := h.GetModel(ctx, connect.NewRequest(&modelsv1.GetModelRequest{Id: id}))
+	if err != nil || catalog.Msg.GetModel().GetInstall().GetInstalled() {
+		t.Fatalf("catalog still advertises missing files: %v (%v)", catalog, err)
+	}
+	picker, err := h.ListOperationModels(ctx, connect.NewRequest(&modelsv1.ListOperationModelsRequest{Operation: "background_removal"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	item := findCandidate(picker.Msg, id)
+	if item == nil || item.GetModel().GetInstall().GetInstalled() || item.GetReadyState() == "ready" || item.GetReadyState() == "needs_backend" {
+		t.Fatalf("picker skipped missing files: %v", item)
 	}
 }

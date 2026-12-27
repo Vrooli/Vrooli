@@ -1,0 +1,178 @@
+.evbatch {
+  float: right;
+  font-size: 14px;
+}
+.evart {
+  padding: 0;
+  border: none;
+  width: 100%;
+  border-radius: 0;
+  display: block;
+  overflow: hidden;
+  background: #101115;
+}
+.evart:hover {
+  filter: brightness(1.1);
+}
+.evart.captionSample {
+  display: grid;
+  aspect-ratio: 16/9;
+}
+#vlgrid .vlpalette {
+  height: 9px;
+}
+.ev {
+  background: var(--panel);
+  border: 1px solid #41454d;
+  color: var(--text);
+  padding: 0;
+  border-radius: 22px;
+  width: min(1080px, 96vw);
+  max-height: 92dvh;
+  overscroll-behavior: contain;
+}
+.ev::backdrop {
+  background: #030407cf;
+  backdrop-filter: blur(10px);
+}
+.evclose {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  background: #111c !important;
+  z-index: 1;
+}
+.evgrid {
+  display: grid;
+  grid-template-columns: 1.65fr 1fr;
+}
+.evstage {
+  background: #090a0b;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 20px;
+  gap: 12px;
+  min-width: 0;
+}
+.evstage video:not([hidden]) {
+  width: 100%;
+  max-height: 64vh;
+}
+.evstage input {
+  flex: 1;
+  min-width: 50px;
+  accent-color: var(--accent);
+}
+.evpair {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+.evpair figure {
+  margin: 0;
+  min-width: 0;
+  text-align: center;
+}
+.evpair canvas {
+  width: 100%;
+  max-height: 58vh;
+  object-fit: contain;
+}
+.evpair figcaption {
+  font-size: 13px;
+  line-height: 44px;
+}
+.evpair select {
+  padding: 6px;
+  border-radius: 6px;
+  background: #22252c;
+}
+.ev form,
+.evplan {
+  padding: 40px 28px 30px;
+  min-width: 0;
+}
+.ev h2 {
+  font-size: 28px;
+  letter-spacing: -1px;
+  line-height: 1.1;
+  margin: 14px 0;
+}
+.ev p {
+  color: var(--muted);
+  margin: 0 0 24px;
+}
+.ev label {
+  display: block;
+  margin: 18px 0 8px;
+}
+.ev textarea {
+  resize: vertical;
+  width: 100%;
+  padding: 10px;
+  border: 1px solid var(--line);
+  background: #101114;
+  border-radius: 9px;
+}
+.ev form .row {
+  margin: 14px 0;
+}
+.evrating {
+  display: flex;
+  gap: 6px;
+  margin: 14px 0 6px;
+}
+.evrating button {
+  flex: 1;
+}
+.evrating [aria-pressed="true"] {
+  background: var(--accent);
+  color: #101114;
+}
+.ev:has(.evplan) {
+  max-width: 760px;
+}
+#evoptions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(255px, 100%), 1fr));
+  max-height: 26vh;
+  overflow: auto;
+  border-block: 1px solid var(--line);
+  margin-top: 16px;
+}
+#evoptions label {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  cursor: pointer;
+  min-height: 44px;
+  margin: 0;
+}
+#evoptions input {
+  accent-color: var(--accent);
+  width: 18px;
+  height: 18px;
+}
+#evhandoff {
+  font: 12px/1.6 var(--mono);
+  margin-bottom: 10px;
+}
+@media (max-width: 800px) {
+  .evgrid {
+    grid-template-columns: 1fr;
+  }
+  .evstage {
+    padding: 12px;
+  }
+  .ev form,
+  .evplan {
+    padding: 24px 16px;
+  }
+  .evpair figcaption {
+    font-size: 11px;
+  }
+  .evpair canvas {
+    max-height: 40vh;
+  }
+}

@@ -7,6 +7,7 @@ import { Preview } from "./Preview";
 import { ApplyTool, BatchSheet, SaveTool } from "./Saved";
 import { Bring } from "./Bring";
 import type { Editor } from "./useEditor";
+import { CancelJob } from "./Progress";
 
 function StepMenu({editor:e}:{editor:Editor}) {
   const {tr,step,steps,selected}=e;
@@ -103,6 +104,13 @@ function More({editor:e}:{editor:Editor}) {
 
 export function StudioSheets({editor:e}:{editor:Editor}) {
   switch(e.sheet) {
+    case "discard": return <Sheet title={e.tr("Discard these marks?")} onClose={()=>e.setSheet(undefined)}>
+      <div className="ts-actions">
+        <button className="solid" onClick={()=>e.setSheet(undefined)}>{e.tr("Keep working")}</button>
+        <button className="line" onClick={()=>e.closePanel(true)}>{e.tr("Discard")}</button>
+      </div>
+    </Sheet>;
+    case "cancel":return <CancelJob editor={e}/>;
     case "more":return <More editor={e}/>;
     case "area":return <AreaMenu editor={e}/>;
     case "model":return <ModelPicker editor={e}/>;

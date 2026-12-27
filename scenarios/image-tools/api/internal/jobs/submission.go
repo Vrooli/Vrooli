@@ -166,6 +166,7 @@ func (m *Manager) RecordContext(ctx context.Context, spec Spec, resultRef string
 	if runErr != nil {
 		job.State = StateFailed
 		job.Error = runErr.Error()
+		job.Meta = mergeMeta(job.Meta, failureMeta(runErr))
 		job.Progress = 0
 	} else {
 		job.State = StateSucceeded

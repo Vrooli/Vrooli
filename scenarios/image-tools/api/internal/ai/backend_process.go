@@ -14,10 +14,10 @@ import (
 	"sync"
 	"time"
 
+	corestorage "github.com/vrooli/api-core/storage"
 	"image-tools/internal/backends"
 	internaljobs "image-tools/internal/jobs"
 	"image-tools/internal/technique"
-	corestorage "github.com/vrooli/api-core/storage"
 )
 
 // commandRunner executes a resolved command. Injected so tests assert argument
@@ -59,14 +59,11 @@ type backendProcess struct {
 	checkONNX         onnxProviderChecker
 	run               commandRunner
 	warm              warmRunner
-	gpuProbe          func(context.Context, string) bool
-	gpuProbeMu        sync.Mutex
-	gpuProbeUntil     time.Time
-	gpuProbePath      string
-	gpuProbeValue     bool
-	progressScan      func(string) (float64, string, bool)
-	stream            streamRunner
-	probe             backends.AvailabilityCache
+	// Line-oriented progress is optional. Backends without a parser use run.
+	stream       streamRunner
+	progressScan func(string) (float64, string, bool)
+	gpuProbe     func(context.Context, string) bool
+	probe        backends.AvailabilityCache
 }
 
 // childPeakRSSKey carries a per-execution collector through the default command
@@ -152,21 +149,7 @@ func (p *backendProcess) GPUCapable() bool {
 		}
 		program = resolved
 	}
-	// Key the capability by the resolved executable so newly installed tools
-	// take effect. A successful Python probe is shared by all of its operations.
-	// Leave failed Python probes retryable while the sidecar is provisioning.
-	p.gpuProbeMu.Lock()
-	defer p.gpuProbeMu.Unlock()
-	if p.gpuProbePath == program && time.Now().Before(p.gpuProbeUntil) {
-		return p.gpuProbeValue
-	}
-	ready := p.gpuProbe(context.Background(), program)
-	if ready || p.program != pythonProgram {
-		p.gpuProbePath = program
-		p.gpuProbeValue = ready
-		p.gpuProbeUntil = time.Now().Add(30 * time.Second)
-	}
-	return ready
+	return p.gpuProbe(context.Background(), program)
 }
 
 // Available reports whether the backend program is resolvable on PATH.

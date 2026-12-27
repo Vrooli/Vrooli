@@ -49,16 +49,24 @@ func mountDecisions(r *mux.Router, d *safety.Decisions) {
 			if !decode(w, r, &settings) {
 				return
 			}
-			if err := d.SaveSettings(ctx, settings); err != nil {
-				httpx.WriteError(w, 400, httpx.CodeInvalidRequest, err.Error())
+			if err := d.SaveSettings(ctx, settings, r.Header.Get("If-Match")); err != nil {
+				switch {
+				case errors.Is(err, safety.ErrSettingsChanged):
+					httpx.WriteError(w, 412, httpx.CodeConflict, "Settings changed on another device. Review the latest settings before saving.")
+				case errors.Is(err, safety.ErrInvalidSettings):
+					httpx.WriteError(w, 400, httpx.CodeInvalidRequest, err.Error())
+				default:
+					httpx.WriteError(w, 500, httpx.CodeInternal, "Could not save permission settings.")
+				}
 				return
 			}
 		}
-		settings, err := d.Settings(ctx)
+		settings, tag, err := d.VersionedSettings(ctx)
 		if err != nil {
 			httpx.WriteError(w, 500, httpx.CodeInternal, "Could not read permission settings")
 			return
 		}
+		w.Header().Set("ETag", tag)
 		respond(w, 200, settings)
 	}).Methods("GET", "PUT")
 	api.HandleFunc("/agreements", func(w http.ResponseWriter, r *http.Request) {

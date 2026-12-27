@@ -1,0 +1,76 @@
+#cvPanel small {
+  font-size: 12px;
+  line-height: 1.55;
+}
+#cvPanel img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16/9;
+  object-fit: cover;
+}
+#cvPanel .cvPreview {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--bg);
+  padding-bottom: 12px;
+}
+#cvPanel .cvPreview div {
+  position: relative;
+  margin-bottom: 11px;
+}
+#cvPanel .cvPreview span {
+  position: absolute;
+  bottom: 8px;
+  right: 8px;
+  background: #000c;
+  color: white;
+  padding: 2px 5px;
+  font: 600 11px monospace;
+  border-radius: 4px;
+}
+#cvPanel .cvPreview :is(strong, small) {
+  display: block;
+  padding: 0 12px;
+  line-height: 1.5;
+}
+#cvPanel .cvGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+#cvPanel .cvGrid button {
+  display: flex;
+  flex-direction: column;
+  height: auto;
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+  font-size: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+#cvPanel .cvGrid button span {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px;
+}
+#cvPanel .cvGrid button:is(:hover, [aria-pressed="true"]) {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+#cvPanel #cvUpload {
+  border-style: dashed;
+  gap: 9px;
+  background: transparent;
+  justify-content: center;
+  align-items: center;
+}
+#cvPanel #cvFile {
+  display: none;
+}
+#cvPanel img[hidden] {
+  display: none;
+}

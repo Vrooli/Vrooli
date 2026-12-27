@@ -20,6 +20,8 @@ import (
 type payloadEcho struct {
 	Operation  string            `json:"operation"`
 	ModelID    string            `json:"model_id"`
+	ModelIDs   []string          `json:"model_ids"`
+	Tool       string            `json:"tool"`
 	AdapterID  string            `json:"adapter_id"`
 	Backend    string            `json:"backend"`
 	Tier       string            `json:"tier"`
@@ -76,6 +78,12 @@ func payloadToRequest(raw []byte) *jobsv1.JobRequest {
 
 		Role:   p.Params["openrouter_role"],
 		Prompt: p.Params["prompt"],
+	}
+	if len(p.ModelIDs) == 1 && req.ModelId == "" {
+		req.ModelId = p.ModelIDs[0]
+	}
+	if req.Backend == "" {
+		req.Backend = p.Tool
 	}
 	req.NegativePrompt = p.Params["negative_prompt"]
 	if p.Variations >= 0 && p.Variations <= math.MaxInt32 {

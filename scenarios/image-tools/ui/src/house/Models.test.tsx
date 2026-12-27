@@ -1,3 +1,4 @@
+import { Link, useLocation } from "react-router-dom";
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page } from "../test-utils/house";
@@ -9,6 +10,11 @@ import { ToolkitPage } from "./ToolkitPage";
 const api = vi.hoisted(() => ({
   getEvidence: vi.fn(),
   listModels: vi.fn(),
+  listOperationModels: vi.fn(),
+  provisionModels: vi.fn(),
+  offloadModels: vi.fn(),
+  getJob: vi.fn(),
+  cancelJob: vi.fn(),
   listDefaults: vi.fn(),
   getModelStorage: vi.fn(),
   setModelKeep: vi.fn(),
@@ -25,21 +31,26 @@ vi.mock("../api/evidence", () => ({ getEvidence: api.getEvidence }));
 vi.mock("../api/models", async (original) => ({
   ...(await original<typeof import("../api/models")>()),
   modelsClient: api,
+  listOperationModels: api.listOperationModels,
   getHostSummary: () => Promise.resolve({ host: { hasGpu: true, vramKnown: true, vramTotalGb: 4, ramGb: 16 } }),
 }));
 vi.mock("../api/jobs", async (original) => ({
   ...(await original<typeof import("../api/jobs")>()),
-  jobsClient: { listJobs: api.listJobs },
+  jobsClient: api,
 }));
 
-const base = { operations: ["object_removal"], backend: "onnx", sizeMbApprox: 400, enabled: true };
-const available = { ...base, verdict: { grade: VerdictGrade.RECOMMENDED, reason: "In-house test passed" } };
+const base = { verdicts: [], operations: ["object_removal"], backend: "onnx", sizeMbApprox: 400, enabled: true };
+const available = {
+  ...base,
+  verdict: { evidence: [], grade: VerdictGrade.RECOMMENDED, reason: "In-house test passed" },
+};
 const installed = { ...base, install: { installed: true, sizeBytes: 50000000n } };
 const models = [
   {
     ...installed,
     id: "clay",
     name: "Clay",
+    geometry: { nativeWidth: 720, nativeHeight: 480 },
     operations: ["object_removal", "resize"],
     hardware: { cpuCapable: true, minRamGb: 2, speedNote: "Fast on CPU" },
     capabilityLabels: { license: "CC0", commercialUseNotes: "No constraints" },
@@ -65,9 +76,26 @@ const route = "/toolkit?tab=models";
 const dialog = () => within(screen.getByRole("dialog"));
 beforeEach(() => {
   api.listModels.mockResolvedValue({ models });
+  api.listOperationModels.mockImplementation((op: string) =>
+    Promise.resolve({
+      candidates: models
+        .filter((m) => m.operations.includes(op))
+        .map((m) => ({
+          model: m,
+          readyState:
+            m.id === "giant" || m.id === "heavy"
+              ? "insufficient"
+              : !m.enabled
+                ? "disabled"
+                : "install" in m || !m.sizeMbApprox || m.backend === "gateway-vision"
+                  ? "ready"
+                  : "needs_model_install",
+        })),
+    }),
+  );
   api.listDefaults.mockResolvedValue({ defaults: [{ operation: "resize", modelId: "clay", source: "user" }] });
   api.listJobs.mockResolvedValue({
-    jobs: [{ state: JobState.RUNNING, operation: "model_install", request: { modelId: "blue" } }],
+    jobs: [{ id: "blue-1", state: JobState.RUNNING, operation: "model_install", request: { modelId: "blue" } }],
   });
   api.getModelStorage.mockResolvedValue({
     report: {
@@ -80,11 +108,14 @@ beforeEach(() => {
       ],
     },
   });
-  api.getEvidence.mockResolvedValue({
-    reason: "Preferred on this machine",
-    estimated_seconds: 14,
-    setup_bytes: 5300000000,
-  });
+  api.getEvidence.mockImplementation((_operation: string, id: string) =>
+    Promise.resolve({
+      model_id: id,
+      reason: "Preferred on this machine",
+      estimated_seconds: 14,
+      setup_bytes: 5300000000,
+    }),
+  );
 });
 afterEach(() => {
   vi.clearAllMocks();
@@ -96,7 +127,7 @@ it("sorts local and recommended items, identifies blocked installs and filters b
   const { click, user } = page(<ToolkitPage />, route);
   await click(/^Try again$/);
   await click(/^Show them$/);
-  expect(screen.getByRole("link", { name: /Getting it/ })).toHaveAttribute("href", "/activity");
+  expect(screen.getByRole("link", { name: /Downloading/ })).toHaveAttribute("href", "/activity?job=blue-1");
   expect(screen.getByRole("link", { name: /Which one/ })).toHaveAttribute("href", "/toolkit?tab=try");
   expect(screen.getAllByText(/Needs more memory/)).toHaveLength(2);
   expect(screen.getAllByRole("button", { name: /^Get$/ })).toHaveLength(1);
@@ -116,21 +147,28 @@ it("sorts local and recommended items, identifies blocked installs and filters b
 
 it("requires successful size lookup before download, including one-time Python storage", async () => {
   api.getEvidence.mockRejectedValueOnce(new Error("No estimate"));
-  api.installModel.mockRejectedValueOnce(new Error("No space")).mockResolvedValueOnce({ alreadyInstalled: false });
-  const { click, user, workspace } = page(<ToolkitPage />, route + "&q=amber");
+  api.installModel
+    .mockRejectedValueOnce(new Error("No space"))
+    .mockResolvedValueOnce({ alreadyInstalled: false, jobId: "setup" });
+  api.getJob.mockResolvedValue({
+    job: { id: "setup", state: JobState.RUNNING, operation: "model_install", progress: 42, resultMeta: {} },
+  });
+  const { click, user } = page(<ToolkitPage />, route + "&q=amber");
   await click(/^Get$/);
   expect(await screen.findByRole("alert")).toHaveTextContent("No estimate");
   const get = dialog().getByRole("button", { name: /^Get$/ });
   expect(get).toBeDisabled();
   expect(api.installModel).not.toHaveBeenCalled();
   await click(/^Try again$/);
-  expect(await screen.findByText(/Extra space for Python/)).toHaveTextContent("5.3 GB");
+  expect((await screen.findByText(/Extra space for Python/)).parentElement).toHaveTextContent("5.3 GB");
   await user.click(get);
   expect(await screen.findByRole("alert")).toHaveTextContent("No space");
   await user.click(get);
-  await waitFor(() => expect(workspace.notify).toHaveBeenCalledWith("Download started"));
+  expect(await screen.findByRole("progressbar")).toHaveValue(42);
   expect(api.installModel).toHaveBeenCalledWith({ id: "amber" });
-  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(dialog().getByRole("link", { name: "Open in Activity" })).toHaveAttribute("href", "/activity?job=setup");
+  await click("Close");
+  expect(api.cancelJob).not.toHaveBeenCalled();
 });
 
 it("keeps a pinned model safe and confirms removal separately", async () => {
@@ -153,16 +191,19 @@ it("keeps a pinned model safe and confirms removal separately", async () => {
 it("explains automatic choice and switches a default per operation without disabling the model", async () => {
   const { click, user } = page(<ToolkitPage />, route, { expert: true });
   await click(/^Clay /);
-  expect(await screen.findByText(/Preferred on this machine/)).toHaveTextContent("≈ 14 s");
+  const choice = await screen.findByText(/Preferred on this machine/);
+  expect(choice).toHaveTextContent("≈ 14 s");
+  expect(choice).toHaveAttribute("dir", "auto");
   expect(dialog().getByText(/CC0/)).toBeInTheDocument();
-  expect(dialog().getByText(/Fast on CPU/)).toBeInTheDocument();
+  expect(dialog().getByText(/720 × 480/)).toHaveAttribute("dir", "ltr");
+  expect(dialog().getByText(/Fast on CPU/).tagName).toBe("BDI");
   await click(/^Always use for this tool$/);
   expect(api.setDefaultModel).toHaveBeenCalledWith({ operation: "object_removal", modelId: "clay" });
   await click(/^Clay /);
   await user.selectOptions(dialog().getByRole("combobox"), "resize");
   await click(/^Choose automatically$/);
   expect(api.setDefaultModel).toHaveBeenLastCalledWith({ operation: "resize", modelId: "" });
-  expect(api.getEvidence).toHaveBeenCalledWith("resize", "clay");
+  expect(api.getEvidence).toHaveBeenCalledWith("resize", "clay", expect.any(AbortSignal));
   expect(api.setModelEnabled).not.toHaveBeenCalled();
   await click(/^Clay /);
   await user.click(dialog().getByRole("switch"));
@@ -182,7 +223,7 @@ it("explains special providers and memory limits without offering impossible dow
     [/^Mini /, /Built in/],
     [/^Cloud /, /Online/],
     [/^Vision /, /AI Gateway/],
-    [/^Off model /, /400 MB/],
+    [/^Off model /, /419\.4 MB/],
   ] as const) {
     await click(name);
     expect(dialog().getByText(detail)).toBeInTheDocument();
@@ -228,4 +269,177 @@ it("applies rapid text and tool edits together after opening a model link", asyn
   await user.type(search, "mini");
   expect(screen.queryByText(/^Clay$/)).toBeNull();
   expect(screen.getByText(/^Mini$/)).toBeInTheDocument();
+});
+
+it("respects the tool in a direct link and shows a repair before offering that model as a default", async () => {
+  api.listOperationModels.mockResolvedValue({
+    candidates: [{ model: models[0], readyState: "smoke_failed", fit: { runnable: true, fitClass: "cpu" } }],
+  });
+  api.provisionModels.mockResolvedValue({ jobId: "repair" });
+  api.getJob.mockResolvedValue({
+    job: { id: "repair", operation: "model_provision", state: JobState.FAILED, error: "Insufficient space" },
+  });
+  const { click } = page(<ToolkitPage />, route + "&operation=resize&model=clay", { phone: true });
+  expect(await screen.findByText(/Load check failed.*CPU/)).toBeVisible();
+  expect(dialog().getByRole("combobox")).toHaveValue("resize");
+  expect(dialog().getByRole("button", { name: "Choose automatically" })).toBeEnabled();
+  expect(api.provisionModels).not.toHaveBeenCalled();
+  await click("Set up");
+  expect(api.provisionModels).toHaveBeenCalledWith({ modelIds: ["clay"] });
+  expect(await screen.findByRole("alert")).toHaveTextContent("Insufficient space");
+  await click("Review setup");
+  expect(api.provisionModels).toHaveBeenCalledOnce();
+});
+
+it("requires confirmation to verify installed files and refreshes readiness on completion", async () => {
+  api.provisionModels.mockResolvedValue({ jobId: "verification" });
+  api.getJob.mockResolvedValue({
+    job: { id: "verification", operation: "model_provision", state: JobState.SUCCEEDED },
+  });
+  const { click } = page(<ToolkitPage />, route + "&model=clay");
+  await click("Check installation");
+  expect(api.provisionModels).not.toHaveBeenCalled();
+  await click("Run check");
+  expect(api.provisionModels).toHaveBeenCalledWith({ modelIds: ["clay"] });
+  await click("Continue");
+  expect(await screen.findByRole("button", { name: "Check installation" })).toBeVisible();
+  expect(api.listOperationModels.mock.calls.length).toBeGreaterThan(1);
+});
+
+it("keeps derived techniques discoverable without unlocking an unproven workflow", async () => {
+  api.listOperationModels.mockResolvedValue({
+    candidates: [{ model: models[3], readyState: "derived_pipeline_unproven", caveat: "Incomplete workflow" }],
+  });
+  const { click } = page(<ToolkitPage />, route + "&operation=resize");
+  await click(/^Amber /);
+  expect(dialog().getByText(available.verdict.reason)).toHaveAttribute("dir", "auto");
+  expect(dialog().getByText(/Incomplete workflow/)).toBeVisible();
+  expect(dialog().queryByRole("button", { name: "Get" })).toBeNull();
+  expect(dialog().queryByRole("button", { name: "Always use for this tool" })).toBeNull();
+});
+
+it("only removes individually selected, still eligible models after review", async () => {
+  const { user, click } = page(<ToolkitPage />, route);
+  await click("Free up space");
+  expect(dialog().getAllByRole("checkbox")).toHaveLength(1);
+  expect(dialog().getByRole("button", { name: /Review/ })).toBeDisabled();
+  await user.click(dialog().getByRole("checkbox", { name: /Clay/ }));
+  await click(/Review · 50 MB/);
+  expect(api.offloadModels).not.toHaveBeenCalled();
+  api.offloadModels.mockResolvedValue({ receipts: [{ modelId: "clay", outcome: "skipped" }] });
+  await click(/Remove downloads · 50 MB/);
+  expect(api.offloadModels).toHaveBeenCalledWith({ modelIds: ["clay"], apply: true });
+  expect(await screen.findByRole("alert")).toHaveTextContent("Clay");
+  expect(api.removeModel).not.toHaveBeenCalled();
+});
+
+function FromStudio() {
+  const location = useLocation();
+  if (location.pathname === "/toolkit") return <ToolkitPage />;
+  return (
+    <Link
+      to={route + "&operation=object_removal&model=clay"}
+      state={{ studio: "/studio/new?picture=abc%2Bdef&step=2&base=101&model=old" }}
+    >
+      {location.pathname}
+    </Link>
+  );
+}
+
+it("returns to the same Studio project and step with just the newly chosen model", async () => {
+  const { user } = page(<FromStudio />);
+  await user.click(screen.getByRole("link"));
+  expect(await screen.findByRole("link", { name: "Use in Studio" })).toHaveAttribute(
+    "href",
+    "/studio/new?picture=abc%2Bdef&step=2&base=101&model=clay",
+  );
+  expect(api.setDefaultModel).not.toHaveBeenCalled();
+});
+
+it("stays on the selected operation through a storage review and never submits a blank list", async () => {
+  const { user } = page(<ToolkitPage />, route + "&operation=object_removal&model=amber");
+  expect(await screen.findByText(/Space may run short/)).toBeVisible();
+  await user.click(dialog().getByRole("button", { name: "Free up space" }));
+  expect(dialog().getByRole("button", { name: /Review/ })).toBeDisabled();
+  await user.click(dialog().getByRole("button", { name: "Close" }));
+  expect(await screen.findByText(/Space may run short/)).toBeVisible();
+  expect(screen.getByRole("combobox")).toHaveValue("object_removal");
+  expect(api.offloadModels).not.toHaveBeenCalled();
+  expect(api.installModel).not.toHaveBeenCalled();
+});
+
+it("resumes a running setup, asks before canceling and waits for its terminal state", async () => {
+  const task = {
+    id: "blue-1",
+    state: JobState.RUNNING,
+    progress: 43,
+    operation: "model_install",
+    request: { modelId: "blue" },
+    resultMeta: {},
+  };
+  api.listJobs.mockResolvedValue({ jobs: [task] });
+  api.cancelJob.mockImplementationOnce(() => {
+    api.listJobs.mockResolvedValue({ jobs: [{ ...task, state: JobState.CANCELED }] });
+    return Promise.resolve({});
+  });
+  const { click, user } = page(<ToolkitPage />, route + "&q=blue", { phone: true });
+  await screen.findByRole("link", { name: /Downloading/ });
+  await click(/^Blue /);
+  expect(dialog().getByRole("progressbar")).toHaveValue(43);
+  await click("Cancel job");
+  const asking = screen.getByRole("dialog", { name: /Cancel this job/ });
+  expect(api.cancelJob).not.toHaveBeenCalled();
+  await user.click(within(asking).getByRole("button", { name: "Cancel job" }));
+  expect(api.cancelJob).toHaveBeenCalledWith({ id: "blue-1" });
+  await click("Review setup");
+  expect(await screen.findByText(/Extra space for Python/)).toBeVisible();
+  expect(api.installModel).not.toHaveBeenCalled();
+});
+
+it("cannot authorize an estimate for a different model", async () => {
+  api.getEvidence.mockResolvedValueOnce({ model_id: "tile", model_bytes: 3000000 });
+  const { click } = page(<ToolkitPage />, route + "&model=amber");
+  expect(await screen.findByRole("alert")).toHaveTextContent(/Refresh/);
+  expect(dialog().getByRole("button", { name: "Get" })).toBeDisabled();
+  expect(api.installModel).not.toHaveBeenCalled();
+  await click("Try again");
+  await waitFor(() => expect(dialog().getByRole("button", { name: "Get" })).toBeEnabled());
+  expect(api.installModel).not.toHaveBeenCalled();
+});
+
+it("keeps a lost terminal result unresolved without a completion mark or a retry", async () => {
+  api.provisionModels.mockResolvedValue({ jobId: "lost" });
+  api.getJob.mockResolvedValue({
+    job: {
+      id: "lost",
+      operation: "model_provision",
+      state: JobState.UNSPECIFIED,
+      resultMeta: { outcome_unavailable: "true" },
+    },
+  });
+  const { click } = page(<ToolkitPage />, route + "&model=clay");
+  await click("Check installation");
+  await click("Run check");
+  expect(await screen.findByRole("alert")).toHaveTextContent(/Final status unavailable/);
+  expect(dialog().getByRole("link", { name: "Open in Activity" })).toHaveAttribute("href", "/activity?job=lost");
+  expect(dialog().queryByRole("button", { name: /Continue|Review setup/ })).toBeNull();
+  expect(screen.getByRole("dialog").querySelector(".ht-illustration")).toBeNull();
+  expect(api.provisionModels).toHaveBeenCalledOnce();
+});
+
+it("cancels an obsolete model preview before switching the model off", async () => {
+  let reading: AbortSignal | undefined;
+  api.getEvidence.mockImplementationOnce((_op: string, _model: string, signal: AbortSignal) => {
+    reading = signal;
+    return new Promise<void>(() => undefined);
+  });
+  const duringChange = vi.fn();
+  api.setModelEnabled.mockImplementationOnce(() => {
+    duringChange(reading?.aborted);
+    return Promise.resolve({});
+  });
+  const { user } = page(<ToolkitPage />, route + "&model=clay");
+  await waitFor(() => expect(reading?.aborted).toBe(false));
+  await user.click(dialog().getByRole("switch"));
+  await waitFor(() => expect(duringChange).toHaveBeenCalledWith(true));
 });

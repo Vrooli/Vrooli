@@ -19,6 +19,7 @@ import (
 	internalhosttool "image-tools/internal/hosttool"
 	internaljobs "image-tools/internal/jobs"
 	internalmodels "image-tools/internal/models"
+	"image-tools/internal/modelstorage"
 	"image-tools/internal/verdicts"
 
 	"connectrpc.com/connect"
@@ -194,10 +195,14 @@ func (h *connectHandler) installStates(_ context.Context) (map[string]internalmo
 }
 
 func (h *connectHandler) publicInstallState(m internalmodels.Model, record internalmodels.InstallRecord, found bool) (internalmodels.InstallRecord, bool) {
-	if !found || m.BuildProfile == nil || h.deps.Installer == nil {
+	if !found || !m.RequiresWeights() {
 		return record, found
 	}
-	record.Installed = h.deps.Installer.BuildReadyForRecord(m, record)
+	if m.BuildProfile == nil {
+		record.Installed = m.InstalledAt(record)
+	} else {
+		record.Installed = h.deps.Installer.BuildReadyForRecord(m, record)
+	}
 	return record, true
 }
 
@@ -483,7 +488,7 @@ func (h *connectHandler) InstallModel(ctx context.Context, req *connect.Request[
 	if lifecycle.Ready() {
 		return connect.NewResponse(&modelsv1.InstallModelResponse{
 			AlreadyInstalled: true,
-			SizeMbApprox:     int32(m.SizeMBApprox),
+			SizeMbApprox:     int32(m.EstimatedInstallMB()),
 		}), nil
 	}
 	// An absent model or an interrupted install can retry through the normal
@@ -500,7 +505,7 @@ func (h *connectHandler) InstallModel(ctx context.Context, req *connect.Request[
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, errors.New("encode install request"))
 	}
-	eta := h.deps.EstimateInstallSeconds(m.SizeMBApprox)
+	eta := h.deps.EstimateInstallSeconds(m.EstimatedInstallMB())
 	job, err := h.deps.Jobs.Submit(ctx, internaljobs.Spec{
 		Operation:        internalmodels.InstallJobOperation,
 		Lane:             internaljobs.LaneCPU,
@@ -514,7 +519,7 @@ func (h *connectHandler) InstallModel(ctx context.Context, req *connect.Request[
 	return connect.NewResponse(&modelsv1.InstallModelResponse{
 		JobId:        job.ID,
 		EtaSeconds:   int32(eta),
-		SizeMbApprox: int32(m.SizeMBApprox),
+		SizeMbApprox: int32(m.EstimatedInstallMB()),
 	}), nil
 }
 
@@ -526,7 +531,14 @@ func (h *connectHandler) RemoveModel(ctx context.Context, req *connect.Request[m
 	if _, _, ok := h.resolve(ctx, id); !ok {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("model not found"))
 	}
-	if err := h.deps.Installer.Remove(ctx, id); err != nil {
+	remove := h.deps.Installer.Remove
+	if h.deps.Storage != nil {
+		remove = h.deps.Storage.Remove
+	}
+	if err := remove(ctx, id); err != nil {
+		if errors.Is(err, modelstorage.ErrModelKept) {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+		}
 		h.deps.Logger.Printf("models.RemoveModel: %v", err)
 		if errors.Is(err, internalmodels.ErrModelInUse) {
 			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("model is in use or being changed; retry after the current operation completes"))

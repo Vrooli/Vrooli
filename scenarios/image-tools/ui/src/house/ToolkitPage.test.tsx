@@ -2,6 +2,7 @@ import { screen, within } from "@testing-library/react";
 import { useLocation } from "react-router-dom";
 import { expect, it, vi } from "vitest";
 import { page } from "../test-utils/house";
+import { requireElement } from "../test-utils";
 import { ToolkitPage } from "./ToolkitPage";
 import { toolById } from "../api/tools.generated";
 
@@ -41,7 +42,9 @@ function Destination() {
 
 it("searches by user vocabulary or operation, including local size and online-only work", async () => {
   const { user } = page(<ToolkitPage />, "/toolkit");
-  expect(await screen.findByText(/^1\.2 GB$/)).toBeInTheDocument();
+  const newPicture = requireElement(screen.getByText(/^New picture$/).closest("button"), HTMLButtonElement);
+  expect(await within(newPicture).findByText(/1\.3 GB/)).toBeVisible();
+  expect(newPicture).toHaveAccessibleName(/New picture.*1\.3 GB/);
   expect(screen.getByText(/^Online$/)).toBeInTheDocument();
   expect(screen.getByText(/^Cut out$/)).toBeInTheDocument();
   const search = screen.getByRole("searchbox");
@@ -142,4 +145,20 @@ it("lists saved tools after retry, filters titles and opens a picture with the s
 it("opens the comparison from a direct URL with no eligible pair", async () => {
   page(<ToolkitPage />, "/toolkit?tab=try");
   expect(await screen.findByText(/Two local models are needed/)).toBeInTheDocument();
+});
+
+it("keeps the previous search when opening and dismissing a tool by link", async () => {
+  const { click } = page(
+    <>
+      <ToolkitPage />
+      <Destination />
+    </>,
+    "/toolkit?q=resize&tool=text_to_image",
+  );
+  expect(screen.getByRole("dialog")).toHaveAccessibleName(/New picture/);
+  await click(/^Close$/);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.getByRole("searchbox")).toHaveValue("resize");
+  expect(screen.getByRole("status")).toHaveTextContent("/toolkit?q=resize ");
+  expect(screen.getByRole("status")).not.toHaveTextContent("tool=");
 });

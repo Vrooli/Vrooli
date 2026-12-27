@@ -21,6 +21,10 @@ func (s *Server) handleSyncRegistries(w http.ResponseWriter, r *http.Request) {
 		VariantAxes     []store.VariantAxis          `json:"variant_axes"`
 		Adapters        []store.AdapterRecord        `json:"adapters"`
 		Capabilities    []map[string]any             `json:"capabilities"`
+		Channels        []map[string]any             `json:"channels"`
+		Kits            []map[string]any             `json:"kits"`
+		Styles          []map[string]any             `json:"styles"`
+		CaptionKits     []map[string]any             `json:"caption_kits"`
 		StyleDimensions []store.StyleDimensionRecord `json:"style_dimensions"`
 	}
 	if err := decodeJSON(r, &body); err != nil {
@@ -79,6 +83,46 @@ func (s *Server) handleSyncRegistries(w http.ResponseWriter, r *http.Request) {
 		}
 		counts["capabilities"]++
 	}
+	for _, channel := range body.Channels {
+		if mapString(channel, "id") == "" {
+			continue
+		}
+		if err := s.store.UpsertChannel(ctx, channel); err != nil {
+			writeError(w, http.StatusInternalServerError, "sync_failed", err.Error())
+			return
+		}
+		counts["channels"]++
+	}
+	for _, kit := range body.Kits {
+		if mapString(kit, "id") == "" {
+			continue
+		}
+		if err := s.store.UpsertProductionKit(ctx, kit); err != nil {
+			writeError(w, http.StatusInternalServerError, "sync_failed", err.Error())
+			return
+		}
+		counts["kits"]++
+	}
+	for _, style := range body.Styles {
+		if mapString(style, "id") == "" {
+			continue
+		}
+		if err := s.store.UpsertStyle(ctx, style); err != nil {
+			writeError(w, http.StatusInternalServerError, "sync_failed", err.Error())
+			return
+		}
+		counts["styles"]++
+	}
+	for _, kit := range body.CaptionKits {
+		if mapString(kit, "id") == "" {
+			continue
+		}
+		if err := s.store.UpsertCaptionKit(ctx, kit); err != nil {
+			writeError(w, http.StatusInternalServerError, "sync_failed", err.Error())
+			return
+		}
+		counts["caption_kits"]++
+	}
 	for _, axis := range body.VariantAxes {
 		if axis.ID == "" {
 			continue
@@ -114,11 +158,15 @@ func (s *Server) handleGetPipeline(w http.ResponseWriter, r *http.Request) {
 	axes, _ := s.store.ListVariantAxes(ctx)
 	adapters, _ := s.store.ListAdapters(ctx)
 	capabilities, _ := s.store.ListCapabilities(ctx)
+	channels, _ := s.store.ListChannels(ctx)
+	kits, _ := s.store.ListProductionKits(ctx)
+	captionKits, _ := s.store.ListCaptionKits(ctx)
 	styleDimensions, _ := s.store.ListStyleDimensions(ctx, "")
 	writeJSON(w, http.StatusOK, map[string]any{
 		"schema": "vrooli.video.pipeline-snapshot/v1",
 		"stages": stages, "hooks": hooks, "ad_formats": adFormats, "variant_axes": axes, "adapters": adapters,
-		"capabilities": capabilities, "style_dimensions": styleDimensions,
+		"capabilities": capabilities, "channels": channels, "kits": kits, "caption_kits": captionKits,
+		"style_dimensions": styleDimensions,
 	})
 }
 
@@ -241,6 +289,70 @@ func (s *Server) handleGetCapability(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, capability)
+}
+
+func (s *Server) handleListChannels(w http.ResponseWriter, r *http.Request) {
+	channels, err := s.store.ListChannels(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "list_failed", err.Error())
+		return
+	}
+	kind := r.URL.Query().Get("kind")
+	if kind != "" {
+		filtered := make([]map[string]any, 0, len(channels))
+		for _, channel := range channels {
+			if mapString(channel, "kind") == kind {
+				filtered = append(filtered, channel)
+			}
+		}
+		channels = filtered
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": channels, "total": len(channels)})
+}
+
+func (s *Server) handleGetChannel(w http.ResponseWriter, r *http.Request) {
+	channel, err := s.store.GetChannel(r.Context(), r.PathValue("id"))
+	if errors.Is(err, store.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "not_found", "channel not found")
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "read_failed", err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, channel)
+}
+
+func (s *Server) handleListProductionKits(w http.ResponseWriter, r *http.Request) {
+	kits, err := s.store.ListProductionKits(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "list_failed", err.Error())
+		return
+	}
+	kind := r.URL.Query().Get("kind")
+	if kind != "" {
+		filtered := make([]map[string]any, 0, len(kits))
+		for _, kit := range kits {
+			if mapString(kit, "kind") == kind {
+				filtered = append(filtered, kit)
+			}
+		}
+		kits = filtered
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": kits, "total": len(kits)})
+}
+
+func (s *Server) handleGetProductionKit(w http.ResponseWriter, r *http.Request) {
+	kit, err := s.store.GetProductionKit(r.Context(), r.PathValue("id"))
+	if errors.Is(err, store.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "not_found", "production kit not found")
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "read_failed", err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, kit)
 }
 
 func mapString(m map[string]any, key string) string {

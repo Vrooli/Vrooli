@@ -19,6 +19,18 @@ function reply(body: unknown) {
 
 afterEach(() => vi.unstubAllGlobals());
 
+it("reads the exact active job and rejects a malformed action target", async () => {
+  const job = {id:"j/1",state:"running",progress:42};
+  reply({items:[{...picture,status:"running",active_job:job}]});
+  const [loaded] = await stepsApi.list({job_id:job.id});
+  expect(fetch).toHaveBeenCalledWith("/steps?job_id=j%2F1",expect.anything());
+  expect(loaded?.active_job).toEqual(job);
+  for (const bad of [{id:false}, {id:""}, {state:"error"}, {progress:-2}, {start_after:[]}]){
+    reply({...picture,status:"running",active_job:{...job,...bad}});
+    await expect(stepsApi.load("p")).rejects.toThrow("saved picture");
+  }
+});
+
 describe("saved step responses", () => {
   it("reads pictures and matching keep receipts", async () => {
     reply(picture);
@@ -60,7 +72,9 @@ it("encodes graph commands and sends only editable choices", async () => {
   }));
   const step = { id:"one", tool:"adjust", params:{brightness:8}, result_ref:"out/old", cover:true, slow:false };
   await stepsApi.list({kind:"picture",photo_id:"path/a"});
-  await stepsApi.load("p/1","v+2");
+  const {signal}=new AbortController();
+  await stepsApi.load("p/1","v+2",signal);
+  expect(calls[1]?.options.signal).toBe(signal);
   await stepsApi.create({title:"Edited",steps:[step]});
   await stepsApi.update("p/1",{base_revision:"v2",steps:[]});
   await stepsApi.restore("p/1","v1");

@@ -2,11 +2,11 @@ package ops
 
 import (
 	"bytes"
+	"context"
 	"encoding/binary"
 	"fmt"
 	"hash/crc32"
 	"image"
-	"image/color"
 	"image/png"
 	"math"
 	"strings"
@@ -24,9 +24,6 @@ func printPrepRun(in RunInput) (RunResult, error) {
 	if err := ValidatePrintPrepParams(p); err != nil {
 		return RunResult{}, err
 	}
-	if p == nil {
-		p = &Settings{}
-	}
 	dpi := p.DPI
 	if dpi == 0 {
 		dpi = 300
@@ -41,51 +38,24 @@ func printPrepRun(in RunInput) (RunResult, error) {
 	if threshold == 0 {
 		threshold = 0.5
 	}
-	// Trim to the requested aspect ratio before resampling so print preparation
-	// never stretches artwork to fit a page box.
-	source := in.Img
-	sb := source.Bounds()
-	wantAspect := float64(width) / float64(height)
-	sourceAspect := float64(sb.Dx()) / float64(sb.Dy())
-	if sourceAspect > wantAspect {
-		cropWidth := int(math.Round(float64(sb.Dy()) * wantAspect))
-		if cropWidth < 1 {
-			cropWidth = 1
-		}
-		source = imaging.CropAnchor(source, cropWidth, sb.Dy(), anchorFor(p.Gravity))
-	} else if sourceAspect < wantAspect {
-		cropHeight := int(math.Round(float64(sb.Dx()) / wantAspect))
-		if cropHeight < 1 {
-			cropHeight = 1
-		}
-		source = imaging.CropAnchor(source, sb.Dx(), cropHeight, anchorFor(p.Gravity))
+	source := printCrop(in.Img, width, height, p.Gravity)
+	// An unscaled NRGBA colour page is ready to encode. Otherwise Resize
+	// returns a fresh buffer where we can threshold ink without copying the
+	// full page or changing the input.
+	out, ready := source.(*image.NRGBA)
+	if !ready || mode == "1bit" || out.Rect.Dx() != width || out.Rect.Dy() != height {
+		out = imaging.Resize(source, width, height, imaging.Lanczos)
 	}
-	resized := imaging.Resize(source, width, height, imaging.Lanczos)
-	out := image.NewNRGBA(image.Rect(0, 0, width, height))
+	if err := in.Context.Err(); err != nil {
+		return RunResult{}, err
+	}
 	ink := 0
-	for y := 0; y < height; y++ {
-		if err := in.Context.Err(); err != nil {
+	if mode == "1bit" {
+		var err error
+		ink, err = thresholdInk(in.Context, out, threshold)
+		if err != nil {
 			return RunResult{}, err
 		}
-		for x := 0; x < width; x++ {
-			c := color.NRGBAModel.Convert(resized.At(x, y)).(color.NRGBA)
-			if mode == "1bit" {
-				luma := (0.2126*float64(c.R) + 0.7152*float64(c.G) + 0.0722*float64(c.B)) / 255
-				if c.A != 0 && luma <= threshold {
-					out.SetNRGBA(x, y, color.NRGBA{R: 0, G: 0, B: 0, A: c.A})
-					ink++
-				} else {
-					out.SetNRGBA(x, y, color.NRGBA{})
-				}
-			} else {
-				out.SetNRGBA(x, y, c)
-				if c.A != 0 {
-					ink++
-				}
-			}
-		}
-	}
-	if mode == "1bit" {
 		pixels := width * height
 		switch ink {
 		case 0:
@@ -110,6 +80,50 @@ func printPrepRun(in RunInput) (RunResult, error) {
 		Bytes: data, Format: FormatPNG, Mime: MIMEFor(FormatPNG), Width: width, Height: height,
 		ResolvedParams: resolved,
 	}, nil
+}
+
+func printCrop(source image.Image, width, height int, gravity string) image.Image {
+	// Trim to the requested aspect ratio before resampling so print preparation
+	// never stretches artwork to fit a page box.
+	sb := source.Bounds()
+	wantAspect := float64(width) / float64(height)
+	sourceAspect := float64(sb.Dx()) / float64(sb.Dy())
+	if sourceAspect > wantAspect {
+		cropWidth := int(math.Round(float64(sb.Dy()) * wantAspect))
+		if cropWidth < 1 {
+			cropWidth = 1
+		}
+		source = imaging.CropAnchor(source, cropWidth, sb.Dy(), anchorFor(gravity))
+	} else if sourceAspect < wantAspect {
+		cropHeight := int(math.Round(float64(sb.Dx()) / wantAspect))
+		if cropHeight < 1 {
+			cropHeight = 1
+		}
+		source = imaging.CropAnchor(source, sb.Dx(), cropHeight, anchorFor(gravity))
+	}
+	return source
+}
+
+func thresholdInk(ctx context.Context, out *image.NRGBA, threshold float64) (int, error) {
+	width, height := out.Bounds().Dx(), out.Bounds().Dy()
+	ink := 0
+	for y := range height {
+		if err := ctx.Err(); err != nil {
+			return 0, err
+		}
+		row := out.Pix[y*out.Stride:][:width*4]
+		for i := 0; i < len(row); i += 4 {
+			c := row[i : i+4]
+			luma := (0.2126*float64(c[0]) + 0.7152*float64(c[1]) + 0.0722*float64(c[2])) / 255
+			if c[3] != 0 && luma <= threshold {
+				clear(c[:3])
+				ink++
+			} else {
+				clear(c)
+			}
+		}
+	}
+	return ink, nil
 }
 
 // ValidatePrintPrepParams validates every input-independent print constraint

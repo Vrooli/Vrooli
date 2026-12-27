@@ -81,6 +81,9 @@ operator. A film critic is `critic:film-viewer-v1`; the technical checks record 
 - A recurring craft defect belongs in the craft-review skill or the quality resolution loop, not in one film's cut.
 - Keep the master and its playback copy pinned; a review reads the recorded digests, not a re-encode.
 - A new format or genre is data: add a `kind`, a sensor and an owner before the first master.
+- To raise the studio's whole capability (reference channels, styles, formats, kits, adapters),
+  use [video-studio-capability](../video-studio-capability/SKILL.md); that loop changes the
+  records that generate films, not one film's cut.
 
 ### Evidence and stop rules
 

@@ -13,6 +13,7 @@ import (
 	"github.com/vrooli/api-core/connectx"
 
 	"image-tools/internal/capability"
+	"image-tools/internal/httpx"
 	"image-tools/internal/module"
 	"image-tools/internal/steps"
 
@@ -28,7 +29,7 @@ func Module(store blobs, engine *steps.Engine) module.Module {
 		Name: "catalog",
 		Mount: func(r *mux.Router) {
 			tpath, thandler := catalogconnect.NewToolServiceHandler(&runner{store: store, routes: r, engine: engine})
-			connectx.RegisterServices(r, connectx.ServiceMount{Path: path, Handler: handler}, connectx.ServiceMount{Path: tpath, Handler: thandler})
+			connectx.RegisterServices(r, connectx.ServiceMount{Path: path, Handler: handler}, connectx.ServiceMount{Path: tpath, Handler: httpx.SyncBudget(thandler)})
 			cards, _ := json.Marshal(capability.Default().Catalog())
 			r.HandleFunc("/api/v1/tools", func(w http.ResponseWriter, _ *http.Request) {
 				w.Header().Set("Content-Type", "application/json")

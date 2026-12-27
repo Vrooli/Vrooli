@@ -174,6 +174,7 @@ func (h *HTTPHandler) router() *http.ServeMux {
 	item("GET", "/assets/{id}/review", h.assetReview)
 	item("PUT", "/assets/{id}/review", h.saveAssetReview)
 	scope("POST", "/assets/review/batch", h.batchSaveAssetReview)
+	scope("PATCH", "/assets/review/batch", h.patchReviews)
 	mux.HandleFunc("GET "+library+"/assets/{id}/details", h.gallery("details"))
 	mux.HandleFunc("PUT "+library+"/assets/{id}/private", h.gallery("private"))
 	for _, action := range []string{"trash", "restore"} {

@@ -1,3 +1,4 @@
+import { PHOTO_IMPORT_OUTCOMES } from "./photoLibraryTypes";
 import type {
   PhotoAuditEvent,
   PhotoAsset,
@@ -196,16 +197,7 @@ function isPhotoImportRepairItem(value: unknown): value is PhotoImportRepairItem
     ] as const) &&
     hasBooleans(value, "source_folder_removed", "can_retry") &&
     hasNumbers(value, "size_bytes") &&
-    (value.outcome_code === undefined ||
-      isOneOf(value.outcome_code, [
-        "unsupported_media",
-        "unsupported_format",
-        "excluded_by_settings",
-        "too_large",
-        "invalid_image",
-        "upload_failed",
-        "duplicate_linked",
-      ] as const)) &&
+    (value.outcome_code === undefined || isOneOf(value.outcome_code, PHOTO_IMPORT_OUTCOMES)) &&
     (value.category_state === undefined ||
       isOneOf(value.category_state, ["not_requested", "pending", "running", "completed", "failed"] as const)) &&
     optionalString(value, "error") &&
@@ -306,9 +298,7 @@ function isPhotoPetDetection(value: unknown): value is PhotoPetDetection {
   );
 }
 
-export function isPhotoFaceDetectionsResponse(
-  value: unknown,
-): value is {
+export function isPhotoFaceDetectionsResponse(value: unknown): value is {
   faces: PhotoFaceDetection[];
   imported_evidence: PhotoImportedRegionEvidence[];
   imported_evidence_truncated: boolean;
@@ -321,9 +311,7 @@ export function isPhotoFaceDetectionsResponse(
   );
 }
 
-export function isPhotoPetDetectionsResponse(
-  value: unknown,
-): value is {
+export function isPhotoPetDetectionsResponse(value: unknown): value is {
   detections: PhotoPetDetection[];
   imported_evidence: PhotoImportedRegionEvidence[];
   imported_evidence_truncated: boolean;
@@ -404,7 +392,12 @@ function isPhotoAssetReviewFilters(value: unknown): value is PhotoAssetReviewFil
 function isPhotoAssetStructuralFilters(value: unknown): value is PhotoAssetStructuralFilters {
   return (
     isRecord(value) &&
-    ["min_width", "max_width", "min_height", "max_height"].every((key) => optionalNumber(value, key)) &&
+    ["min_width", "max_width", "min_height", "max_height", "year", "month"].every((key) =>
+      optionalNumber(value, key),
+    ) &&
+    optionalString(value, "album_id") &&
+    optionalString(value, "subject_id") &&
+    (value.media_kind === undefined || isOneOf(value.media_kind, ["image", "video"] as const)) &&
     optionalString(value, "format") &&
     optionalString(value, "media_type") &&
     (value.orientation_state === undefined || isOneOf(value.orientation_state, ["known", "unknown"] as const))
@@ -490,9 +483,7 @@ function isPhotoImportedTagEvidence(value: unknown): value is PhotoImportedTagEv
   );
 }
 
-export function isPhotoAssetTagsResponse(
-  value: unknown,
-): value is {
+export function isPhotoAssetTagsResponse(value: unknown): value is {
   tags: PhotoTag[];
   imported_evidence: PhotoImportedTagEvidence[];
   imported_evidence_truncated: boolean;

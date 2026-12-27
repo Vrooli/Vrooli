@@ -49,6 +49,13 @@ func (f *fakeModelStorage) Receipts(context.Context, int) ([]modelstorage.Receip
 	return nil, nil
 }
 
+func (f *fakeModelStorage) Remove(_ context.Context, id string) error {
+	if f.keep[id] {
+		return modelstorage.ErrModelKept
+	}
+	return nil
+}
+
 func (f *fakeModelStorage) SetKeep(_ context.Context, id string, keep bool, _ string) error {
 	if id == "missing" {
 		return internalmodels.ErrModelNotFound
@@ -101,5 +108,14 @@ func TestStorageRPCsUnavailableWithoutOwner(t *testing.T) {
 	var ce *connect.Error
 	if !errors.As(err, &ce) || ce.Code() != connect.CodeUnimplemented {
 		t.Fatalf("err=%v, want unimplemented", err)
+	}
+}
+
+func TestRemoveRechecksPinAfterConfirmation(t *testing.T) {
+	h, _, _ := newInstallHandler(t)
+	h.deps.Storage = &fakeModelStorage{keep: map[string]bool{handlerInstallTestModelID: true}}
+	_, err := h.RemoveModel(t.Context(), connect.NewRequest(&modelsv1.RemoveModelRequest{Id: handlerInstallTestModelID}))
+	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("removed pinned model: %v", err)
 	}
 }

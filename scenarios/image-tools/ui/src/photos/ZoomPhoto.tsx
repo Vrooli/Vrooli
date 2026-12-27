@@ -23,7 +23,7 @@ export function ZoomPhoto({
   const tap = useRef<{ p: Point; t: number }>();
   const start = useRef<Point>();
   const [pos, move] = useState(fit);
-  const [fail, setFail] = useState(false);
+  const [image, report] = useState<"opening" | "ready" | "unavailable">("opening");
   const [again, reload] = useState(0);
   const zoom = useCallback((factor: number, point = center, pan = center) => {
     const img = photo.current,
@@ -121,7 +121,12 @@ export function ZoomPhoto({
           start.current = undefined;
         }}
       >
-        {!fail && (
+        {image === "opening" && (
+          <span role="status" className="tz-media-wait">
+            {w("Opening…")}
+          </span>
+        )}
+        {image !== "unavailable" && (
           <img
             ref={photo}
             key={again}
@@ -132,19 +137,20 @@ export function ZoomPhoto({
             onLoad={(e) => {
               const img = e.currentTarget;
               img.style.setProperty("--ratio", String(img.naturalWidth / img.naturalHeight));
+              report("ready");
               loaded(img.naturalWidth, img.naturalHeight);
             }}
-            onError={() => setFail(true)}
+            onError={() => report("unavailable")}
           />
         )}
       </div>
-      {fail && (
+      {image === "unavailable" && (
         <div className="tz-view-failed" role="alert">
           <p>{w("Couldn’t open this file. Check the drive and try again.")}</p>
           <button
             className="solid"
             onClick={() => {
-              setFail(false);
+              report("opening");
               reload(again + 1);
             }}
           >

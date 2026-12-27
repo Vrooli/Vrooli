@@ -16,6 +16,13 @@ Open [Tarazed on this computer](http://127.0.0.1:20005). A home installation tru
 
 Choose **A folder on this computer**, **My phone**, **A Google Photos download** or **An Immich library**. For a quick try, choose a file you own. Open it, select **Edit**, try **Fix the light**, and adjust a slider. **Done** keeps your work. **Send out** creates a separate file. Photos, ordinary edits and local exports work before you install any models.
 
+## Pick up where you left off
+
+- **Find a tool.** Choose **Quick actions** in Settings or press **Ctrl K** or **⌘ K** in the library. Search for a tool by what it does. Open its card to check the inputs and makers.
+- **Understand a wait.** Open the activity indicator for current work. Activity keeps progress, the reason for a hold and the result when it is ready. Closing a setup sheet lets the work continue.
+- **Control online costs.** Open **This computer → Spending**. See recorded charges, pending estimates and the reset time. Set a monthly limit of zero to block paid work. A limit alone never authorizes a transfer.
+- **Repeat an edit.** Choose **Do this to more** in Studio and review the sample. A desktop edition with a [household license](docs/reference/license.md) can offer a purchase here. Regular Vrooli installations keep their existing capabilities.
+
 ## Build on it
 
 | Goal | Start here |

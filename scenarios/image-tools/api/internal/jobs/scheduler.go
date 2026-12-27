@@ -396,6 +396,7 @@ func (m *Manager) retryLocked(entry *jobEntry, err error) bool {
 func (m *Manager) waitForCapacityLocked(entry *jobEntry, message string) bool {
 	j := entry.job
 	j.Message = message
+	j.Meta = mergeMeta(j.Meta, map[string]string{"capacity_wait": "true"})
 	return m.queueLocked(entry, j, capacityBackoff(entry.capacityRefusals), entry.capacityRefusals+1)
 }
 

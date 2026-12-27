@@ -28,6 +28,10 @@ import (
 // The installer validates their contents and runs the ONNX load probe. It
 // has no downloader, disk acquisition broker, or access to a live catalog.
 func seedTryout(t *testing.T, ctx context.Context, root, namespace, weights string) error {
+	return seedLocalModels(t, ctx, root, namespace, weights, []string{"big-lama-1024-export"}, "")
+}
+
+func seedLocalModels(t *testing.T, ctx context.Context, root, namespace, weights string, ids []string, program string) error {
 	entries, err := os.ReadDir(root)
 	if err != nil || len(entries) != 0 || !filepath.IsAbs(root) || !filepath.IsAbs(weights) {
 		return errors.New("trial requires an empty test root and an absolute model source")
@@ -46,7 +50,15 @@ func seedTryout(t *testing.T, ctx context.Context, root, namespace, weights stri
 			return err
 		}
 	}
-	python, err := exec.LookPath("python3")
+	qualify := program != ""
+	// Qualification stages several GiB and runs separate admitted smoke
+	// checks for the two reviewers and the selected model.
+	timeout := 4 * time.Minute
+	if !qualify {
+		program = "python3"
+		timeout = 45 * time.Second
+	}
+	python, err := exec.LookPath(program)
 	if err != nil {
 		return err
 	}
@@ -56,6 +68,17 @@ func seedTryout(t *testing.T, ctx context.Context, root, namespace, weights stri
 	}
 	if err := os.Symlink(python, runtime); err != nil {
 		return err
+	}
+	// Linking only the interpreter loses its venv. Keep the pinned package
+	// root and interpreter configuration together. No provisioning runs.
+	if qualify {
+		for _, name := range []string{"lib", "pyvenv.cfg"} {
+			src := filepath.Join(filepath.Dir(filepath.Dir(python)), name)
+			dst := filepath.Join(filepath.Dir(filepath.Dir(runtime)), name)
+			if err := os.Symlink(src, dst); err != nil {
+				return err
+			}
+		}
 	}
 	sidecar, err := filepath.Abs("internal/sidecar/py")
 	if err != nil {
@@ -73,7 +96,7 @@ func seedTryout(t *testing.T, ctx context.Context, root, namespace, weights stri
 	if err != nil {
 		return err
 	}
-	ctx, cancel := context.WithTimeout(ctx, 45*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	broker, err := sharedcapacity.NewBroker(ctx, filepath.Join(root, "capacity.db"))
 	if err != nil {
@@ -99,22 +122,44 @@ func seedTryout(t *testing.T, ctx context.Context, root, namespace, weights stri
 	if err != nil {
 		return err
 	}
-	for _, check := range profiles[safety.ProfileLocal].ClassifierIDs() {
-		model, ok := registry.ByID(check)
-		if !ok {
-			return fmt.Errorf("unknown review model %q", check)
+	for _, id := range append(profiles[safety.ProfileLocal].ClassifierIDs(), ids...) {
+		if qualify {
+			t.Logf("%s copying and verifying installed files", id)
+		}
+		if id == "big-lama-1024-export" {
+			if err := seedRepair(ctx, db, weights, &installer); err != nil {
+				return fmt.Errorf("prepare %s: %w", id, err)
+			}
+			continue
+		}
+		model, ok := registry.ByID(id)
+		if !ok || !model.Enabled || !model.Hardware.CPUCapable || len(model.Source.Assets) == 0 {
+			return fmt.Errorf("expected an enabled CPU model with declared assets, got %q", id)
 		}
 		for _, asset := range model.Source.Assets {
-			if err := copyWeight(weights, installer.ModelDir(check), check, asset.Filename); err != nil {
+			if err := copyWeight(weights, installer.ModelDir(id), id, asset.Filename); err != nil {
 				return err
 			}
 		}
-		if _, err := installer.AdoptExisting(ctx, check); err != nil {
-			return err
+		if _, err := installer.AdoptExisting(ctx, id); err != nil {
+			return fmt.Errorf("verify %s: %w", id, err)
+		}
+		if !qualify {
+			continue // browser trial loads the classifiers only when it checks a result
+		}
+		if _, err := installer.Install(ctx, id, func(p int, msg string) { t.Logf("%s %d%% %s", id, p, msg) }); err != nil {
+			return fmt.Errorf("qualify %s: %w", id, err)
+		}
+		if ready, why := installer.RuntimeReadiness(ctx, id); !ready {
+			return fmt.Errorf("model %s unavailable: %s", id, why)
 		}
 	}
+	return nil
+}
+
+func seedRepair(ctx context.Context, db *sql.DB, weights string, installer *models.Installer) error {
 	const id = "big-lama-1024-export"
-	m, ok := registry.ByID(id)
+	m, ok := installer.Reg.ByID(id)
 	if !ok || m.BuildProfile == nil {
 		return errors.New("missing LaMa build profile")
 	}
@@ -131,8 +176,8 @@ func seedTryout(t *testing.T, ctx context.Context, root, namespace, weights stri
 		return fmt.Errorf("expected verified export needing only a load check, got %s", why)
 	}
 	installer.Build = &models.BuildConfig{
-		Python: runtime, PythonPath: sidecar,
-		ReferenceONNX: filepath.Join(paths.DataDir, "models", "big-lama", "lama_fp32.onnx"),
+		Python: installer.Smoke.Python, PythonPath: installer.Smoke.PythonPath,
+		ReferenceONNX: filepath.Join(installer.ModelDir("big-lama"), "lama_fp32.onnx"),
 		Operations:    models.NewPlatformBuildOperationOwner(),
 		Capacity: func(context.Context) (models.BuildCapacityBroker, error) {
 			return nil, errors.New("trial may only use a prebuilt export")
@@ -153,7 +198,7 @@ func copyWeight(src, dest, id, name string) error {
 		return err
 	}
 	defer f.Close()
-	if err := os.MkdirAll(dest, 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Dir(filepath.Join(dest, name)), 0o700); err != nil {
 		return err
 	}
 	out, err := os.OpenFile(filepath.Join(dest, name), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)

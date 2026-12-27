@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -54,7 +55,14 @@ func (s *Service) Admit(ctx context.Context, job jobs.Job) (jobs.Admission, erro
 			}
 		})
 		if scope != nil {
-			return scope.Release(cleanup)
+			if err := scope.Release(cleanup); err != nil {
+				return err
+			}
+			// The scheduler merges this receipt only after release. A
+			// failed or refused admission cannot claim confirmed cleanup.
+			if admission.Meta != nil {
+				admission.Meta[jobs.MetaCapacityRelease] = "released"
+			}
 		}
 		return nil
 	}
@@ -69,8 +77,8 @@ func (s *Service) Admit(ctx context.Context, job jobs.Job) (jobs.Admission, erro
 	}
 	threads := cpuThreadsFor(job.Operation)
 	var chosen *models.Model
+	var modelIDs []string
 	if job.Operation == OpNSFW || job.Operation == OpOCR || job.Operation == OpFaceDetection {
-		var modelIDs []string
 		if job.Operation == OpNSFW {
 			modelIDs = s.profile.ClassifierIDs()
 			if len(modelIDs) == 0 {
@@ -170,8 +178,17 @@ func (s *Service) Admit(ctx context.Context, job jobs.Job) (jobs.Admission, erro
 		admission.Meta = map[string]string{"ram_capacity_claim_bytes": strconv.FormatInt(ram, 10), "cpu_capacity_milli": strconv.FormatInt(cpuMilli, 10)}
 	}
 	admission.Context = context.WithValue(context.WithValue(ctx, admittedOperation{}, job.Operation), admittedThreads{}, threads)
-	if chosen != nil {
-		admission.Context = context.WithValue(admission.Context, admittedModel{}, *chosen)
+	if len(modelIDs) > 0 {
+		if admission.Meta == nil {
+			admission.Meta = make(map[string]string)
+		}
+		// Report the actual admitted selection, including both classifiers.
+		// Analysis jobs can be inspected even after a default model changes.
+		admission.Meta["analysis_models"] = strings.Join(modelIDs, ",")
+		if chosen != nil {
+			admission.Context = context.WithValue(admission.Context, admittedModel{}, *chosen)
+			admission.Meta["backend"] = string(chosen.Backend)
+		}
 	}
 	return admission, nil
 }

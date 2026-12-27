@@ -56,7 +56,7 @@ func PlanInstallDiskJob(ctx context.Context, ownerID, jobID, root string, sizeMB
 	if err != nil {
 		return capacity.DiskJobRequest{}, err
 	}
-	total, err := chargePaths(paths, size, size+max(size/10, 64<<20), int64(max(1, buildExpansion)))
+	total, err := installCharge(paths, size, buildExpansion)
 	if err != nil {
 		return capacity.DiskJobRequest{}, err
 	}
@@ -64,6 +64,26 @@ func PlanInstallDiskJob(ctx context.Context, ownerID, jobID, root string, sizeMB
 		return capacity.DiskJobRequest{}, fmt.Errorf("complete model/adapter install peak %d bytes exceeds the 25 GB owner planning ceiling", total)
 	}
 	return diskpolicy.Request(ownerID, jobID, paths), nil
+}
+
+// DeclaredInstallBytes previews the same staging, temp and cache charges as
+// admission, without probing a source, reserving disk or revealing paths.
+// Different volumes or aliased paths can change the final per-disk charge.
+func (s Source) DeclaredInstallBytes(sizeMB, buildExpansion int) (size, peak int64) {
+	size, err := s.declaredBytes(sizeMB)
+	if err != nil || size <= 0 || size > math.MaxInt64/2 {
+		return 0, 0
+	}
+	paths := []capacity.DiskJobPath{{Role: stagingRole}, {Role: temporaryRole}, {Role: hubRole}, {Role: homeRole}}
+	peak, err = installCharge(paths, size, buildExpansion)
+	if err != nil {
+		return 0, 0
+	}
+	return size, peak
+}
+
+func installCharge(paths []capacity.DiskJobPath, size int64, buildExpansion int) (int64, error) {
+	return chargePaths(paths, size, size+max(size/10, 64<<20), int64(max(1, buildExpansion)))
 }
 
 func (s Source) estimate(ctx context.Context, sizeMB int) (int64, bool, error) {

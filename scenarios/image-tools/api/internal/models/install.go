@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"math"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -250,6 +251,25 @@ func (in *Installer) installedRecord(ctx context.Context, id string) (InstallRec
 	return rec, pathExists(rec.Path)
 }
 
+// EstimatedInstallMB projects the disk plan into the catalog's integer MiB
+// field. A pinned snapshot or the sum of declared asset floors may supersede
+// the original catalog estimate. A missing size stays unknown.
+func (m Model) EstimatedInstallMB() int {
+	size, _ := m.Source.DeclaredInstallBytes(m.SizeMBApprox, m.BuildExpansion())
+	if size <= 0 || size > math.MaxInt32<<20 {
+		return m.SizeMBApprox
+	}
+	return max(1, int((size+(1<<19))>>20))
+}
+
+// BuildExpansion includes room for a native export alongside source files.
+func (m Model) BuildExpansion() int {
+	if m.BuildProfile != nil {
+		return 2
+	}
+	return 1
+}
+
 // Install downloads (or, for a custom local model, verifies) the weights for id,
 // checks free disk space first, verifies/pins the checksum, and records the
 // install. It is idempotent: an already-installed model returns its record
@@ -304,10 +324,7 @@ func (in *Installer) install(ctx context.Context, id, jobID string, emit func(in
 		if in.DiskAdmission == nil {
 			return rec, fmt.Errorf("models: shared host disk admission is unavailable; refusing acquisition")
 		}
-		buildExpansion := 1
-		if m.BuildProfile != nil {
-			buildExpansion = 2
-		}
+		buildExpansion := m.BuildExpansion()
 		request, planErr := fetch.PlanInstallDiskJob(ctx, "image-tools:model-install", jobID, in.Root, m.SizeMBApprox, m.Source, buildExpansion)
 		if planErr != nil {
 			return rec, fmt.Errorf("models: disk peak planning failed before acquisition: %w", planErr)
@@ -364,6 +381,15 @@ func (in *Installer) install(ctx context.Context, id, jobID string, emit func(in
 
 	if valid {
 		rec = validated
+		// Older acquisitions could store the digest of a preceding config
+		// file. An explicit check has now verified every declared asset,
+		// including the actual catalog pin. Correct only this stale receipt.
+		if !m.Source.MatchesCatalogPin(rec.Checksum) && in.State != nil {
+			rec.Checksum = m.Source.Checksum.Value
+			if err := in.State.Set(ctx, rec); err != nil {
+				return rec, err
+			}
+		}
 		emit(10, "installed weights verified; revalidating runtime")
 		// Weights are fine but a companion (a Hub config repo the runtime reads
 		// by id) may be missing from the managed cache: place it, nothing else.

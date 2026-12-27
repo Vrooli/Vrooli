@@ -10,12 +10,14 @@ export interface SendSource {
 
 export interface Workspace {
   libraryId: string;
+  selectLibrary?: (id: string) => void;
   phone: boolean;
   expert: boolean;
   setExpert: (enabled: boolean) => void;
   guest: boolean;
+  quickActions?: () => void;
   changeGuest: () => void;
-  notify: (message: string, undo?: () => void) => void;
+  notify: (message: string, undo?: () => unknown) => void;
   bringIn: () => void;
   sendOut: (source: SendSource) => void;
 }

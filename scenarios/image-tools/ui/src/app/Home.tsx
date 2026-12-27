@@ -1,5 +1,4 @@
 import { useGo } from "../app/navigation";
-import "./home.css";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
@@ -10,6 +9,7 @@ import {
   GalleryHorizontalEnd,
   Image as ImageIcon,
   LockOpen,
+  Search,
   SlidersHorizontal,
   Sparkles,
 } from "lucide-react";
@@ -22,10 +22,17 @@ import { Collections } from "../photos/Collections";
 import { useImports } from "../photos/useImports";
 import { BringIn } from "../photos/BringIn";
 import { SendOut } from "../photos/SendOut";
-import { IconButton, Problem, Sheet } from "./controls";
+import { Sheet } from "./controls";
+import { ErrorBoundary } from "../components/AppErrorBoundary";
+import { type Access, useAccess } from "./access";
+import { useNotifications } from "./notifications";
+import { explainError } from "./problems";
+import { Opening, Reconnecting } from "./Opening";
 import { WorkspaceContext, type SendSource } from "./workspace";
 import { brand, useWords } from "./words";
 
+const QuickActions = lazy(() => import("./QuickActions"));
+const ActivitySignal = lazy(() => import("./ActivitySignal"));
 const Studio = lazy(() => import("../studio").then((m) => ({ default: m.StudioPage })));
 const Make = lazy(() => import("../studio").then((m) => ({ default: m.MakePage })));
 const Toolkit = lazy(() => import("../house").then((m) => ({ default: m.ToolkitPage })));
@@ -42,12 +49,6 @@ const places = [
   ["/activity", "Activity", Clock3],
   ["/settings", "Settings", SlidersHorizontal],
 ] as const;
-
-interface Access {
-  mode: string;
-  guest: boolean;
-}
-type Message = { text: string; undo?: () => void };
 
 function usePhone() {
   const [phone, set] = useState(() => window.innerWidth < 760);
@@ -66,31 +67,34 @@ function usePhone() {
 // Access is established before mounting any component that can read a photo.
 // A changed owner mode discards every cached page and any open detail sheet.
 export function Home() {
-  const w = useWords();
-  const queryClient = useQueryClient();
-  const access = useQuery({
-    queryKey: ["access"],
-    queryFn: () => jsonRequest<Access>("/access"),
-    retry: false,
-    refetchOnWindowFocus: "always",
-    refetchInterval: 15_000,
-  });
-  const guest = access.data?.guest;
-  useEffect(() => {
-    const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel("tarazed-view") : null;
-    if (channel)
-      channel.onmessage = () => {
-        queryClient.clear();
-        window.location.replace(".");
-      };
-    return () => channel?.close();
-  }, [queryClient]);
-  if (access.error) return <Problem error={access.error} retry={() => void access.refetch()} />;
-  if (typeof guest !== "boolean") return <p role="status">{w("Opening your library…")}</p>;
-  return <LibraryShell key={String(guest)} guest={guest} />;
+  const access = useAccess();
+  // Take the device preference once. A switch in another tab must never
+  // change the library behind an open edit.
+  const [preferred, setPreferred] = useState(() => localStorage.getItem("tarazed.library") || "");
+  const navigate = useGo();
+  const selectLibrary = useCallback((id: string) => {
+    localStorage.setItem("tarazed.library", id);
+    navigate("/", { replace: true });
+    setPreferred(id);
+  }, [navigate]);
+  const locked = Boolean(access.error);
+  const state = access.data;
+  const denied = locked && !explainError(access.error).retryable;
+  const Recovery = state && !denied ? Reconnecting : Opening;
+  return (
+    <>
+      {state && !denied && (
+        <LibraryShell key={JSON.stringify([state.guest, state.mode, preferred])} guest={state.guest}
+          preferred={preferred} selectLibrary={selectLibrary} locked={locked} />
+      )}
+      {(locked || !state) && <Recovery error={access.error} busy={access.isFetching} retry={() => void access.refetch()} />}
+    </>
+  );
 }
 
-function LibraryShell({ guest }: { guest: boolean }) {
+function LibraryShell({ guest, locked, preferred, selectLibrary }: {
+  guest: boolean; locked: boolean; preferred: string; selectLibrary: (id: string) => void;
+}) {
   const client = useQueryClient();
   const { resolved } = useTheme();
   const phone = usePhone();
@@ -102,18 +106,12 @@ function LibraryShell({ guest }: { guest: boolean }) {
     changeExpert(v);
     localStorage.setItem("tarazed.expert", String(v));
   }, []);
-  const [message, setMessage] = useState<Message>();
+  const { notify, notification } = useNotifications(location.pathname.startsWith("/studio/") ? location.pathname : "");
   const [sending, sendOut] = useState<SendSource>();
   const [showGuest, setShowGuest] = useState(false);
   const [dropping, setDropping] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const [welcome, setWelcome] = useState<boolean>();
-  const notify = useCallback((text: string, undo?: () => void) => setMessage({ text, undo }), []);
-  useEffect(() => {
-    if (!message) return;
-    const id = setTimeout(() => setMessage(undefined), message.undo ? 10000 : 5500);
-    return () => clearTimeout(id);
-  }, [message]);
   const libraries = useQuery({
     queryKey: ["libraries", guest],
     queryFn: library.listLibraries,
@@ -121,7 +119,7 @@ function LibraryShell({ guest }: { guest: boolean }) {
     staleTime: 60_000,
   });
   const libraryId =
-    libraries.data?.libraries.find((l) => l.id === localStorage.getItem("tarazed.library"))?.id ||
+    libraries.data?.libraries.find((l) => l.id === preferred)?.id ||
     libraries.data?.libraries[0]?.id ||
     "";
   const ensure = useRef<Promise<string>>();
@@ -146,6 +144,19 @@ function LibraryShell({ guest }: { guest: boolean }) {
   }, [libraries.data, libraryId, welcome]);
   const first = (welcome ?? !libraryId) && !guest && location.pathname === "/";
   const low = /^\/(studio|photo)\//.test(location.pathname);
+  const [quick, showQuick] = useState(false);
+  const allowQuick = !guest && !locked && !first && !low;
+  useEffect(() => {
+    if (!allowQuick) return;
+    const open = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "k" ||
+          event.altKey || event.isComposing || event.defaultPrevented || document.querySelector("dialog[open]")) return;
+      event.preventDefault();
+      showQuick(true);
+    };
+    window.addEventListener("keydown", open);
+    return () => window.removeEventListener("keydown", open);
+  }, [allowQuick]);
   const resources = useMemo(
     () => ({
       libraryId,
@@ -154,15 +165,17 @@ function LibraryShell({ guest }: { guest: boolean }) {
       expert,
       setExpert,
       notify,
+      selectLibrary: guest || locked || imports.busy ? undefined : selectLibrary,
+      quickActions: () => showQuick(true),
       changeGuest: () => setShowGuest(true),
       bringIn: () => setShowImport(true),
       sendOut,
     }),
-    [libraryId, phone, guest, expert, setExpert, notify],
+    [libraryId, phone, guest, expert, setExpert, notify, locked, imports.busy, selectLibrary],
   );
   // Prevent a dropped file from replacing the app even when the library
   // cannot accept a transfer. The file chooser remains the keyboard path.
-  const canDrop = !!libraryId && !first && !guest && location.pathname === "/" && !imports.busy && !showImport;
+  const canDrop = !locked && !!libraryId && !first && !guest && location.pathname === "/" && !imports.busy && !showImport;
   useEffect(() => {
     function accepts(target: EventTarget | null) {
       return canDrop && target instanceof Element && !!target.closest(".main") && !document.querySelector("dialog[open]");
@@ -194,10 +207,18 @@ function LibraryShell({ guest }: { guest: boolean }) {
     };
   }, [canDrop, imports]);
 
-  if (libraries.error) return <Problem error={libraries.error} retry={() => void libraries.refetch()} />;
-  if (!libraries.data) return <p role="status">{w("Opening your library…")}</p>;
+  if (!libraries.data) {
+    return locked ? null : <Opening error={libraries.error} busy={libraries.isFetching} retry={() => void libraries.refetch()} />;
+  }
   const collection = /^\/(album|person|saved|private|trash|videos|tidy)(\/|$)/.test(location.pathname);
   const section = collection ? "/collections" : location.pathname;
+  const activity = !guest && !locked && (
+    <ErrorBoundary fallback={<Link to="/activity">{w("Activity")}</Link>}>
+      <Suspense fallback={null}>
+        <ActivitySignal silent={section === "/activity" || section === "/computer"} />
+      </Suspense>
+    </ErrorBoundary>
+  );
   const content = (
     <Suspense fallback={<p role="status">{w("Opening…")}</p>}>
       <Routes>
@@ -230,6 +251,7 @@ function LibraryShell({ guest }: { guest: boolean }) {
     <WorkspaceContext.Provider value={resources}>
       <div
         className="app"
+        hidden={locked}
         data-theme={resolved === "dark" ? "night" : "day"}
         data-dev={phone ? "phone" : "wide"}
         data-lights={low ? "low" : "high"}
@@ -253,6 +275,13 @@ function LibraryShell({ guest }: { guest: boolean }) {
                   {w("Leave guest view")}
                 </button>
               )}
+              {!phone && activity}
+              {!phone && !guest && (
+                <button type="button" className="tz-quick" onClick={resources.quickActions} aria-keyshortcuts="Control+k Meta+k">
+                  <Search size={18} /> {w("Quick actions")}
+                  <kbd dir="ltr" aria-hidden="true">{/Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘ K" : "Ctrl K"}</kbd>
+                </button>
+              )}
             </nav>
             <main className="main">
               {dropping && canDrop && (
@@ -260,8 +289,15 @@ function LibraryShell({ guest }: { guest: boolean }) {
                   {w("Drop to add a copy to Photos")}
                 </div>
               )}
+              {libraries.error && !guest && <div className="tz-reconnect" role="alert">
+                {w("Unable to refresh the library list.")}
+                <button type="button" className="line" disabled={libraries.isFetching} onClick={() => void libraries.refetch()}>
+                  {w(libraries.isFetching ? "Checking…" : "Try again")}
+                </button>
+              </div>}
               {imports.progress}
-              {content}
+              <ErrorBoundary resetKeys={[location.pathname]}>{content}</ErrorBoundary>
+              {phone && activity}
             </main>
           </div>
         )}
@@ -293,25 +329,21 @@ function LibraryShell({ guest }: { guest: boolean }) {
             }}
           />
         )}
-        {message && (
-          <div className="tz-toast" role="status">
-            <span>{message.text}</span>
-            {message.undo && (
-              <button
-                className="plain"
-                onClick={() => {
-                  message.undo?.();
-                  setMessage(undefined);
-                }}
-              >
-                {w("Undo")}
-              </button>
-            )}
-            <IconButton label={w("Dismiss")} onClick={() => setMessage(undefined)}>
-              ×
-            </IconButton>
-          </div>
+        {allowQuick && quick && (
+          <ErrorBoundary fallback={
+            <Sheet title={w("Quick actions")} onClose={() => showQuick(false)}>
+              <div className="tz-form">
+                <p role="alert">{w("Quick actions couldn’t open. Finish your changes before reloading.")}</p>
+                <button className="solid" onClick={() => window.location.reload()}>{w("Reload")}</button>
+              </div>
+            </Sheet>
+          }>
+            <Suspense fallback={<span className="tz-toast" role="status">{w("Opening…")}</span>}>
+              <QuickActions close={() => showQuick(false)} />
+            </Suspense>
+          </ErrorBoundary>
         )}
+        {notification}
       </div>
     </WorkspaceContext.Provider>
   );
@@ -336,7 +368,7 @@ function GuestPrompt({ guest, close, changed }: { guest: boolean; close: () => v
               if (state.guest === guest) throw new Error(w("Try again"));
               changed();
             } catch (e) {
-              setError(String(e));
+              setError(w(explainError(e).message));
               setPending(false);
             }
           })();

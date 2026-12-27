@@ -47,7 +47,7 @@ func TestSelectorAndComparisonsShareAnOwnerAndMeasuredWait(t *testing.T) {
 	}
 	reg, err := models.Parse([]byte(`{"schema_version":"1.0.0","models":[
   {"id":"amber","name":"Amber","operations":["text_to_image"],"default_for":["text_to_image"],"tier":"default","backend":"go-native","hardware":{"cpu_capable":true},"capability_labels":{"commercial_use":"yes"},"enabled":true},
-  {"id":"blue","name":"Blue","operations":["text_to_image"],"default_for":[],"tier":"quality","backend":"go-native","hardware":{"cpu_capable":true},"capability_labels":{"commercial_use":"yes"},"enabled":true}]}`))
+  {"id":"blue","name":"Blue","size_mb_approx":100,"operations":["text_to_image"],"default_for":[],"tier":"quality","backend":"go-native","hardware":{"cpu_capable":true},"capability_labels":{"commercial_use":"yes"},"enabled":true}]}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,7 +132,7 @@ func TestSelectorAndComparisonsShareAnOwnerAndMeasuredWait(t *testing.T) {
 	call(ctx, "evidence/pick", `{"left":"e","right":"f","winner":""}`, 204)
 	out := call(ctx, "evidence/text_to_image?model=blue", "", 200)
 	var choice explanation
-	if err := json.Unmarshal([]byte(out), &choice); err != nil || choice.Model != "blue" || choice.Wins != 1 || choice.Picks != 1 || choice.Wait != 7 || choice.SetupBytes != 12345 || choice.Reason != "You picked it in your first comparison." || strings.Contains(out, "teapot") {
+	if err := json.Unmarshal([]byte(out), &choice); err != nil || choice.Model != "blue" || choice.Wins != 1 || choice.Picks != 1 || choice.Wait != 7 || choice.ModelBytes != 100<<20 || choice.PeakBytes <= choice.ModelBytes || choice.SetupBytes != 12345 || choice.Reason != "You picked it in your first comparison." || strings.Contains(out, "teapot") {
 		t.Fatalf("choice=%s error=%v", out, err)
 	}
 	out = call(other, "evidence/text_to_image?model=blue", "", 200)

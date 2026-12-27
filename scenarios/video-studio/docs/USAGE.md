@@ -12,12 +12,11 @@ The UI is served by the scenario at `UI_PORT`; the Go API is at `API_PORT`. The 
 
 ## Finding Videos
 
-In the UI:
+**Works** shows production concepts. Search by title, format, work or version ID, owner, deliverable ID or checksum. Filter by verdict or sort by status, title, duration or number of cuts. The newest registered cut opens first. Copy its URL to return to that exact version.
 
-1. Choose **Scope**: Project works (deliverables/demos/ads), Research partials, or All material.
-2. Search by title, work/version ID, owner path, deliverable ID, or SHA-256.
-3. Filter by category, lane and status; sort by title, rating, recency or duration.
-4. Click a card to open the player and detail panel.
+**New work** assembles a brief with the selected direction, research posture, references, styles and skills. Create work saves the prompt in the catalog. Expand the commission under **Awaiting first cut** to copy the instructions for a production agent. Creation does not run a renderer or publish anything. An unfinished brief stays in the current browser.
+
+**Library** separates reviewable studies from commissions. Use **Plan batch** to prepare an agent handoff. Poster ratings concern the still composition. Caption comparisons use the same footage for both treatments. Replacing or withdrawing a review changes the current preference. **Quality** opens on Reviews, followed by Attribution, Picture, Sound and Library. Filter for productions before drawing conclusions about production quality. An unavailable measurement stays unknown.
 
 In the CLI:
 
@@ -96,11 +95,15 @@ video-studio review <version-id> --rating 9.5 --decision publish_as_is \
   --feedback "Strong hook; publishable after caption pass."
 ```
 
-In the UI, the detail panel shows existing reviews and lets you submit a rating (0–10), decision (`publish_as_is`, `revise`, `reject`, `baseline`) and feedback.
+### Review a cut
 
-### Review room
+Choose **Feedback** for time ranges, pins, drawing tools and ratings. The verdict menu records a decision independently. Preferred is an editorial choice and confers no release authority. **Inputs** shows the registered source and available quality snapshot. Expand Media locations to verify a location or promote a copy.
 
-The **Review room** tab lists the exact primary version of every project work, ordered by attention needed (`needs_investigation`, `needs_revision`, `unrated`, `rated`, `publish_ready`). Selecting a showing loads a large exact-version player, its full supply-chain dossier (direction/configuration, guidance posture with recorded skills/deviations, what was set vs seeded, stage evidence and floor reports, provenance inventory and honest unknowns), existing reviews, exact-version rating with "save & next unrated", facet finding composer with shared-entity datalist suggestions, open findings and related flags. High/blocker findings still auto-flag related work and block its review gate until resolved.
+**Storyboard** samples ten positions for shot notes. **Covers** stores a separate feed image for the work. **Layers** accepts timed captions and image overlays. Burned-in text stays in the source pixels. **Export** offers separate downloads and a browser render with the selected crop and enabled overlays. Codec support depends on the browser. Keep the tab open until recording finishes.
+
+Submitted findings and reviews use the version APIs. The shared workspace stores cover choices, editable layers, drafts, shot notes and library preferences in SQLite. Read records with `GET /api/v1/workspace`. To update one record use `PUT /api/v1/workspace` with key, revision and value. New records use revision 0. The request limit is 32 MiB. A stale write returns 409. Copy unsaved changes before reloading to reconcile a conflict.
+
+For the prioritized review and fix queues use the CLI.
 
 ```bash
 video-studio review-queue
@@ -221,7 +224,7 @@ Adding a format:
 1. Add/update the JSON record in `templates/video/formats/`.
 2. Validate/sync skills with the repository registry tool.
 3. Run `video-studio formats sync --dir templates/video`.
-4. The UI **Formats** tab and API immediately reflect the new record.
+4. Inspect the synced record through the formats API. Library presentations are curated separately.
 
 ## Verification and Maintenance
 
@@ -311,3 +314,11 @@ video-studio quality prompt --production river-crossing
 ```
 
 The API equivalent sets `guidance.game` on `POST /api/v1/productions`. Give the resulting prompt to the production agent. It includes the brief, review guidance and the scenario skill from [Minecraft](../skills/video-studio-minecraft/SKILL.md) or [Roblox](../skills/video-studio-roblox/SKILL.md) when the API can read the checkout. Otherwise it points to the file for the agent to open. Creating a brief does not start capture or publish anything.
+
+### Inspect a library item
+
+Open a kit, format, skill or study by title. Kit and study videos open on the overview. Review records a library preference for the sample. Open editor for timeline annotations on the cut itself. A library preference never approves the production.
+
+The References tab links research examples and stores additions per item. Research-first commissions include target links and observation notes. The other research modes omit these links. Format and kit guides read from the checkout at request time through `GET /api/v1/library`. The built-in associations live in `api/internal/server/targets.json`. Added links persist under `refs:<collection>/<name or study version ID>` in the revisioned workspace. A renamed item needs a reference migration.
+
+Use `video-studio library-targets --json` for the combined reference list and `video-studio library-reviews --json` for sample feedback. A comparison of two cuts can use different targets. Pass the exact version ID to the batch planner to isolate one.

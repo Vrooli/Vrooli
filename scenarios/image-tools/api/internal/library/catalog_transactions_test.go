@@ -34,7 +34,7 @@ func TestCatalogRejectsMixedOwnershipBeforeFirstChange(t *testing.T) {
 		{"POST", "/subjects/" + subject.ID + "/assets/batch"},
 		{"POST", "/subjects/" + subject.ID + "/split"},
 		{"POST", "/tags/batch"},
-		{"POST", "/assets/review/batch"},
+		{"POST", "/assets/review/batch"}, {"PATCH", "/assets/review/batch"},
 		{"POST", "/assets/trash/batch"},
 		{"PUT", "/assets/categories/override/batch"},
 	} {
@@ -197,7 +197,7 @@ func TestCatalogBoundariesAuthorizeBeforeReadingContent(t *testing.T) {
 		{"POST", "/configuration/import"}, {"POST", "/albums"}, {"POST", "/albums/missing/assets"}, {"DELETE", "/albums/missing"},
 		{"POST", "/folders"}, {"DELETE", "/folders/missing"}, {"POST", "/folders/missing/restore"},
 		{"POST", "/saved-searches"}, {"DELETE", "/saved-searches/missing"},
-		{"PUT", path + "/review"}, {"POST", "/assets/review/batch"}, {"POST", path + "/trash"}, {"POST", "/assets/trash/batch"},
+		{"PUT", path + "/review"}, {"POST", "/assets/review/batch"}, {"PATCH", "/assets/review/batch"}, {"POST", path + "/trash"}, {"POST", "/assets/trash/batch"},
 		{"POST", path + "/tags"}, {"DELETE", path + "/tags/missing"}, {"POST", path + "/tags/missing/restore"},
 		{"POST", "/tags/rename"}, {"POST", "/tags/batch"}, {"POST", "/tags/remove-all"},
 		{"POST", path + "/categories/suggestions"}, {"PATCH", path + "/categories/suggestions/missing"},
@@ -237,4 +237,39 @@ func TestCatalogMalformedCommandsKeepEarlierState(t *testing.T) {
 	f.call("POST", "/tags/batch-remove", `{}`, 400, nil)
 	f.changed("POST", "/tags/batch-remove", fmt.Sprintf(`{"label":"missing","asset_ids":[%q]}`, a.ID), "removed_count", 0)
 	f.expectAlbumCover("", 0)
+}
+
+func TestCatalogPartialReviewPreservesOtherFieldsInOneCommit(t *testing.T) {
+	f := newGalleryFixture(t)
+	a := f.upload("first.png", solid(t, 11), 201, nil)
+	b := f.upload("second.png", solid(t, 12), 201, nil)
+	f.call("PUT", "/assets/"+a.ID+"/review", `{"rating":4,"review_state":"keep","note":"Initial"}`, 200, nil)
+	read := func(id string) AssetReview {
+		t.Helper()
+		var response struct{ Review AssetReview }
+		f.call("GET", "/assets/"+id+"/review", "", 200, &response)
+		return response.Review
+	}
+	const path = "/assets/review/batch"
+	both := fmt.Sprintf(`{"asset_ids":[%q,%q],`, a.ID, b.ID)
+	first := fmt.Sprintf(`{"asset_ids":[%q],`, a.ID)
+	f.changed("PATCH", path, both+`"favorite":true}`, "updated_count", 2)
+	f.audit("asset_reviews_changed", "", "", 2, "")
+	if r := read(b.ID); !r.Favorite || r.Rating != 0 || r.ReviewState != "unreviewed" || r.Note != "" {
+		t.Fatalf("new review has the wrong defaults: %+v", r)
+	}
+	f.changed("PATCH", path, first+`"note":"Water"}`, "updated_count", 1)
+	f.changed("PATCH", path, first+`"rating":5}`, "updated_count", 1)
+	for _, bad := range []string{`"rating":7}`, `"favorite":null}`, `"note":8}`, `"review_state":"unknown"}`} {
+		f.call("PATCH", path, both+bad, 400, nil)
+	}
+	if r := read(a.ID); !r.Favorite || r.Rating != 5 || r.ReviewState != "keep" || r.Note != "Water" {
+		t.Fatalf("partial review lost an independent change: %+v", r)
+	}
+	f.list("q=Water&favorite=true&min_rating=5", 1)
+	f.changed("PATCH", path, both+`"favorite":false,"note":"","rating":0}`, "updated_count", 2)
+	if r := read(a.ID); r.Favorite || r.Rating != 0 || r.Note != "" || r.ReviewState != "keep" {
+		t.Fatalf("zero values were not applied: %+v", r)
+	}
+	f.list("q=Water", 0)
 }

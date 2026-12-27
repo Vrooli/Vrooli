@@ -21,6 +21,7 @@ var ErrInvalidListCursor = fmt.Errorf("jobs: invalid list cursor")
 type jobListCursor struct {
 	CreatedAt string `json:"created_at"`
 	ID        string `json:"id"`
+	Activity  bool   `json:"activity,omitempty"`
 }
 
 // SQLExecutor is the narrow database surface the store depends on. Both *sql.DB
@@ -69,6 +70,9 @@ func EnsureOwnerIndexes(ctx context.Context, db SQLExecutor) error {
 		`CREATE UNIQUE INDEX IF NOT EXISTS idx_jobs_owner_operation ON jobs(owner_key, client_operation_id) WHERE client_operation_id <> ''`,
 		`DROP INDEX IF EXISTS idx_jobs_client_operation`,
 		`CREATE INDEX IF NOT EXISTS idx_jobs_owner_created ON jobs(owner_key, created_at DESC)`,
+		`CREATE INDEX IF NOT EXISTS idx_jobs_active ON jobs(owner_key,test_mode,julianday(created_at),id) WHERE ` + activeRows,
+		`CREATE INDEX IF NOT EXISTS idx_jobs_charges ON jobs(julianday(finished_at) DESC,id) WHERE ` + chargeRows,
+		`CREATE INDEX IF NOT EXISTS idx_jobs_activity ON jobs(owner_key,test_mode,` + finishedOrder + ` DESC,id DESC) WHERE ` + terminalRows,
 	} {
 		if _, err := db.ExecContext(ctx, stmt); err != nil {
 			return fmt.Errorf("jobs: migrate owner index: %w", err)
@@ -199,7 +203,17 @@ func parseJobCursor(cursor string) (jobListCursor, error) {
 	return anchor, nil
 }
 
+const activeRows = "state IN ('queued','admitting','running','canceling')"
+const terminalRows = "state IN ('succeeded','failed','canceled')"
+
+// Pre-migration jobs can have an empty finish time.
+const finishedOrder = "julianday(coalesce(nullif(finished_at,''),created_at))"
+
 func (s *store) listPage(ctx context.Context, limit int, cursor string) ([]Job, string, error) {
+	return s.page(ctx, limit, cursor, false)
+}
+
+func (s *store) page(ctx context.Context, limit int, cursor string, activity bool) ([]Job, string, error) {
 	if limit <= 0 {
 		limit = 100
 	}
@@ -208,14 +222,30 @@ func (s *store) listPage(ctx context.Context, limit int, cursor string) ([]Job, 
 	if err != nil {
 		return nil, "", err
 	}
-	query := "SELECT " + selectJobColumns + " FROM jobs WHERE owner_key=? AND test_mode=?"
-	args := []any{access.Owner(ctx), database.IsTestMode(ctx)}
-	if cursor != "" {
-		query += " AND (julianday(created_at) < julianday(?) OR (julianday(created_at) = julianday(?) AND id < ?))"
-		args = append(args, anchor.CreatedAt, anchor.CreatedAt, anchor.ID)
+	if cursor != "" && activity != anchor.Activity {
+		return nil, "", ErrInvalidListCursor
 	}
-	query += " ORDER BY julianday(created_at) DESC, id DESC LIMIT ?"
+	const scoped = "SELECT " + selectJobColumns + " FROM jobs WHERE owner_key=? AND test_mode=?"
+	query, order := scoped, "julianday(created_at)"
+	partition := []any{access.Owner(ctx), database.IsTestMode(ctx)}
+	args := partition
+	if activity {
+		query += " AND " + terminalRows
+		order = finishedOrder
+	}
+	if cursor != "" {
+		query += " AND (" + order + ", id) < (julianday(?), ?)"
+		args = append(args, anchor.CreatedAt, anchor.ID)
+	}
+	query += " ORDER BY " + order + " DESC, id DESC LIMIT ?"
 	args = append(args, limit+1)
+	if activity && cursor == "" {
+		// One SQLite snapshot prevents a job finishing between two reads from
+		// disappearing or being returned twice. The live portion is bounded by
+		// queue capacity. Only the terminal portion spends the history limit.
+		query = "SELECT * FROM (" + scoped + " AND " + activeRows + " ORDER BY julianday(created_at), id) UNION ALL SELECT * FROM (" + query + ")"
+		args = append(partition, args...)
+	}
 	out, err := s.queryJobs(ctx, "list page", query, args...)
 	if err != nil {
 		return nil, "", err
@@ -223,12 +253,24 @@ func (s *store) listPage(ctx context.Context, limit int, cursor string) ([]Job, 
 	if out == nil {
 		return []Job{}, "", nil
 	}
+	if activity {
+		for _, j := range out {
+			if j.State.Terminal() {
+				break
+			}
+			limit++
+		}
+	}
 	if len(out) <= limit {
 		return out, "", nil
 	}
 	out = out[:limit]
 	last := out[len(out)-1]
-	encoded, err := json.Marshal(jobListCursor{CreatedAt: last.CreatedAt.UTC().Format(jobTimeFormat), ID: last.ID})
+	at := last.CreatedAt
+	if activity && last.FinishedAt != nil {
+		at = *last.FinishedAt
+	}
+	encoded, err := json.Marshal(jobListCursor{CreatedAt: at.UTC().Format(jobTimeFormat), ID: last.ID, Activity: activity})
 	if err != nil {
 		return nil, "", fmt.Errorf("jobs: encode list cursor: %w", err)
 	}
@@ -270,18 +312,6 @@ func (s *store) listManagedOutputs(ctx context.Context, limit int) ([]Job, error
 		limit = 200
 	}
 	return s.queryJobs(ctx, "list managed outputs", "SELECT "+selectJobColumns+" FROM jobs WHERE (? OR owner_key=?) AND state=? AND result_ref LIKE 'out/%' ORDER BY finished_at ASC LIMIT ?", !access.Shared(ctx), access.Owner(ctx), string(StateSucceeded), limit)
-}
-
-// listCostRecords returns the newest finished jobs whose meta mentions a
-// recorded cost. The spend ledger reads it: a succeeded job carries cost_usd,
-// and a failed one may carry known per-attempt costs in its gateway evidence.
-// The time window is applied by the caller on parsed timestamps because stored
-// offsets vary and a lexical SQL comparison is only approximate.
-func (s *store) listCostRecords(ctx context.Context, limit int) ([]Job, error) {
-	if limit <= 0 {
-		limit = 1000
-	}
-	return s.queryJobs(ctx, "list cost records", "SELECT "+selectJobColumns+" FROM jobs WHERE finished_at<>'' AND meta LIKE '%cost_usd%' ORDER BY julianday(finished_at) DESC LIMIT ?", limit)
 }
 
 // listRouteRefusals returns the newest jobs, in any state, whose meta records a

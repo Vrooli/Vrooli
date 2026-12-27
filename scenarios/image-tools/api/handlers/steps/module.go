@@ -90,7 +90,7 @@ func send(w http.ResponseWriter, status int, v any, err error) {
 		case errors.Is(err, steps.ErrNotFound):
 			status, code = 404, httpx.CodeNotFound
 		case errors.Is(err, steps.ErrLicense):
-			status, code = 403, httpx.CodeForbidden
+			status, code = 403, httpx.CodeHouseholdLicenseRequired
 		case errors.Is(err, steps.ErrConflict):
 			status = 409
 		case errors.Is(err, storage.ErrTooLarge):
@@ -105,7 +105,8 @@ func send(w http.ResponseWriter, status int, v any, err error) {
 }
 
 func list(e *steps.Engine, w http.ResponseWriter, r *http.Request) {
-	items, err := e.List(r.Context(), r.URL.Query().Get("photo_id"), r.URL.Query().Get("kind"))
+	q := r.URL.Query()
+	items, err := e.ListForJob(r.Context(), q.Get("photo_id"), q.Get("kind"), q.Get("job_id"))
 	send(w, 200, map[string]any{"items": items}, err)
 }
 
@@ -149,12 +150,13 @@ func render(e *steps.Engine, w http.ResponseWriter, r *http.Request) {
 
 func restore(e *steps.Engine, w http.ResponseWriter, r *http.Request) {
 	var input struct {
-		Revision string `json:"revision"`
+		Revision     string `json:"revision"`
+		BaseRevision string `json:"base_revision"`
 	}
 	if !decode(w, r, &input) {
 		return
 	}
-	p, err := e.Restore(r.Context(), mux.Vars(r)["id"], input.Revision)
+	p, err := e.RestoreFrom(r.Context(), mux.Vars(r)["id"], input.Revision, input.BaseRevision)
 	send(w, 200, p, err)
 }
 

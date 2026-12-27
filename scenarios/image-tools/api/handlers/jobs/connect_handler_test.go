@@ -18,12 +18,13 @@ import (
 
 // fakeManager is a hand-rolled JobManager for unary error-path coverage.
 type fakeManager struct {
-	job       internaljobs.Job
-	getErr    error
-	waitErr   error
-	list      []internaljobs.Job
-	cancelErr error
-	canceled  string
+	job        internaljobs.Job
+	getErr     error
+	controlErr error
+	waitErr    error
+	list       []internaljobs.Job
+	cancelErr  error
+	canceled   string
 }
 
 func (f *fakeManager) Get(context.Context, string) (internaljobs.Job, error) {
@@ -34,9 +35,11 @@ func (f *fakeManager) Wait(context.Context, string) (internaljobs.Job, error) {
 	return f.job, f.waitErr
 }
 
-func (f *fakeManager) List(context.Context, int) ([]internaljobs.Job, error) {
-	return f.list, nil
+func (f *fakeManager) ActivityPage(ctx context.Context, n int, cursor string) ([]internaljobs.Job, string, error) {
+	return f.ListPage(ctx, n, cursor)
 }
+
+func (f *fakeManager) CanPause(context.Context, string) (bool, error) { return false, f.controlErr }
 
 func (f *fakeManager) ListPage(_ context.Context, _ int, _ string) ([]internaljobs.Job, string, error) {
 	return f.list, "next-page", nil
@@ -256,5 +259,39 @@ func TestDownloadNamesAndPauseReachActivity(t *testing.T) {
 	})
 	if job.ResultMeta["start_after"] != "paused" || len(job.GetRequest().GetAdapters()) != 1 || job.Request.Adapters[0] != "ink" {
 		t.Fatalf("incomplete activity: %+v", job)
+	}
+}
+
+func TestSetupAssetEcho(t *testing.T) {
+	for _, c := range []struct{ payload, model, tool string }{
+		{`{"model_ids":["short"]}`, "short", ""},
+		{`{"model_ids":["first","second"]}`, "", ""},
+		{`{"tool":"renderer"}`, "", "renderer"},
+	} {
+		r := payloadToRequest([]byte(c.payload))
+		if r.GetModelId() != c.model || r.GetBackend() != c.tool {
+			t.Fatalf("got %+v for %s", r, c.payload)
+		}
+	}
+}
+
+func TestFailedOutcomeWriteDoesNotKeepShowingStaleProgress(t *testing.T) {
+	h := newHandler(&fakeManager{getErr: internaljobs.ErrOutcomeUnavailable, controlErr: internaljobs.ErrOutcomeUnavailable, list: []internaljobs.Job{
+		{ID: "unconfirmed", State: internaljobs.StateRunning, Progress: 97, Message: "working"},
+		{ID: "saved", State: internaljobs.StateSucceeded},
+	}})
+	page, err := h.ListJobs(t.Context(), connect.NewRequest(&jobsv1.ListJobsRequest{Activity: true}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page.Msg.Jobs) != 2 || page.Msg.Jobs[1].State != jobsv1.JobState_JOB_STATE_SUCCEEDED {
+		t.Fatalf("independent history hidden: %v", page.Msg)
+	}
+	j := page.Msg.Jobs[0]
+	if j.State != jobsv1.JobState_JOB_STATE_UNSPECIFIED || j.GetCanPause() || j.ResultMeta["outcome_unavailable"] != "true" || j.Message != "" || j.Progress != 0 {
+		t.Fatalf("showing stale progress: %v", j)
+	}
+	if _, err := h.GetJob(t.Context(), connect.NewRequest(&jobsv1.GetJobRequest{Id: j.Id})); connect.CodeOf(err) != connect.CodeUnavailable {
+		t.Fatalf("GetJob error %v", err)
 	}
 }

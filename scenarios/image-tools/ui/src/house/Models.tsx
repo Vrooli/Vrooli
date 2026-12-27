@@ -1,18 +1,33 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
-import { Columns2, Download, Pin, Trash2 } from "lucide-react";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { ArrowLeft, Columns2, Download, HardDrive, Pin, Trash2 } from "lucide-react";
 import { IconButton, Sheet } from "../app/controls";
+import { explainError } from "../app/problems";
 import { useWorkspace } from "../app/workspace";
-import { getEvidence } from "../api/evidence";
-import { modelsClient, VerdictGrade, type Model, type HostSummary, type BackendStatus } from "../api/models";
-import { toolById } from "../api/tools.generated";
+import { modelsClient, VerdictGrade, type Model, type BackendStatus } from "../api/models";
 import { useSettings } from "../features/settings/settingsContext";
 import { StorageBar } from "./ComputerPage";
-import { bytes, refreshModels, useHost, useModels, useStorage } from "./data";
+import { bytes, refreshModels, useHost, useModels, useOperation, useStorage } from "./data";
 import { InlineError, Switch } from "./fields";
 import { useWords } from "../app/words";
-import { active, useJobs } from "./jobs";
+import { active, assetName, jobPath, jobStatus, useJobs } from "./jobs";
+import {
+  busy,
+  kept,
+  localWeights,
+  managed,
+  readinessLabel,
+  remote,
+  requirement,
+  setupAction,
+  size,
+  studioReturn,
+  taskName,
+} from "./modelStatus";
+import { ModelDetail } from "./ModelDetail";
+import { FreeSpace } from "./ModelStorage";
+import { SetupProgress } from "./Setup";
 
 const grades = [
   "Not tried here yet",
@@ -23,132 +38,188 @@ const grades = [
   "Not recommended",
   "Broken",
 ];
-const size = (model: Model) => Number(model.install?.sizeBytes || 0) || model.sizeMbApprox * 1e6;
-const task = (op: string) => toolById[op]?.name || op.replace(/_/g, " ");
-const remote = (model: Model) => model.backend === "openrouter";
-const downloadable = (m: Model) => size(m) > 0 && !remote(m) && m.backend !== "gateway-vision";
-function tooLarge(m: Model, h?: HostSummary | null) {
-  const hw = m.hardware;
-  if (!hw || !h) return false;
-  return (
-    (hw.gpuRequired && !hw.cpuCapable && (!h.hasGpu || (h.vramKnown && hw.minVramGb > h.vramTotalGb))) ||
-    (h.ramGb > 0 && hw.minRamGb > h.ramGb)
-  );
-}
 
-type Action = "get" | "remove" | "details";
-export function Models({ query, operation, select }: {
+export function Models({
+  query,
+  operation,
+  select,
+  modelId,
+  closeModel,
+}: {
   query: string;
   operation: string;
   select: (op: string) => void;
+  modelId: string;
+  closeModel: () => void;
 }) {
   const w = useWords();
   const { expert, notify } = useWorkspace();
   const [expanded, show] = useState(false);
-  const [sheet, set] = useState<{ action: Action; model: Model }>();
+  const [sheet, set] = useState<{ id: string; remove?: boolean }>();
+  const state: unknown = useLocation().state;
+  const studio = studioReturn(state);
+  const [params, navigate] = useSearchParams();
+  const cleanup = params.get("manage") === "storage";
+  function manage(show: boolean) {
+    const next = new URLSearchParams(params);
+    if (show) next.set("manage", "storage");
+    else next.delete("manage");
+    navigate(next, { state, replace: true });
+  }
   const models = useModels();
   const host = useHost();
   const storage = useStorage();
+  const picker = useOperation(operation);
   const { settings, setSettings } = useSettings();
-  const { jobs } = useJobs();
+  const jobs = useJobs();
   const client = useQueryClient();
   const all = models.data ?? [];
-  const ops = [...new Set(all.flatMap((m) => m.operations))].sort((a, b) => w(task(a)).localeCompare(w(task(b))));
-  const matching = all.filter(
-    (m) =>
-      (!operation || m.operations.includes(operation)) &&
-      [m.id, m.name, m.backend, ...m.operations, ...m.operations.map((op) => w(task(op)))]
-        .join(" ")
-        .toLocaleLowerCase()
-        .includes(query),
+  const ops = [...new Set([...all.flatMap((m) => m.operations), ...(operation ? [operation] : [])])].sort((a, b) =>
+    w(taskName(a)).localeCompare(w(taskName(b))),
   );
-  const here = matching.filter((m) => m.install?.installed && downloadable(m)).sort((a, b) => size(b) - size(a));
-  const worth = matching
-    .filter(
-      (m) =>
-        !m.install?.installed &&
-        m.enabled &&
-        downloadable(m) &&
-        !tooLarge(m, host.data) &&
-        m.verdict?.grade === VerdictGrade.RECOMMENDED,
-    )
-    .sort((a, b) => size(a) - size(b));
-  const other = matching
-    .filter((m) => !here.includes(m) && !worth.includes(m))
-    .sort((a, b) => (a.verdict?.grade || 8) - (b.verdict?.grade || 8));
-  const groups: [string, Model[]][] = [
-    ["On this computer", here],
-    ["Worth getting", worth],
-    ["Everything else", other],
-  ];
-  const refresh = () => {
-    refreshModels(client);
-    void client.invalidateQueries({ queryKey: ["jobs"] });
+  const candidates = new Map(picker.data?.candidates.map((c) => [c.model?.id, c]));
+  const files = new Map(storage.data?.candidates.map((c) => [c.modelId, c]));
+  // Only the operation picker includes proven and experimental derived techniques.
+  const entries =
+    operation && picker.data
+      ? picker.data.candidates.flatMap((c) => (c.model ? [c.model] : []))
+      : operation
+        ? all.filter((m) => m.operations.includes(operation))
+        : all;
+  const matching = entries.filter((m) =>
+    [
+      m.id,
+      m.name,
+      m.backend,
+      m.capabilityLabels?.license,
+      ...m.operations,
+      ...m.operations.map((op) => w(taskName(op))),
+    ]
+      .join(" ")
+      .toLocaleLowerCase()
+      .includes(query),
+  );
+  const amount = (m: Model) => size(m, files.get(m.id));
+  const grade = (m: Model) => (candidates.get(m.id)?.verdict ?? m.verdict)?.grade ?? VerdictGrade.UNSPECIFIED;
+  const offered = (m: Model) => {
+    const candidate = candidates.get(m.id);
+    if (candidate) return setupAction(candidate) === "get";
+    return m.enabled && localWeights(m) && !m.install?.installed && !requirement(m, host.data);
   };
+  const here: Model[] = [],
+    worth: Model[] = [],
+    other: Model[] = [];
+  for (const m of matching) {
+    if (m.install?.installed && localWeights(m)) here.push(m);
+    else if (offered(m) && grade(m) === VerdictGrade.RECOMMENDED) worth.push(m);
+    else other.push(m);
+  }
+  here.sort((a, b) => amount(b) - amount(a));
+  worth.sort((a, b) => amount(a) - amount(b));
+  other.sort((a, b) => (grade(a) || 8) - (grade(b) || 8));
+  const groups: [string, Model[]][] =
+    operation && picker.data
+      ? [["Models", matching]]
+      : [
+          ["On this computer", here],
+          ["Worth getting", worth],
+          ["Everything else", other],
+        ];
+  const requested = sheet?.id || modelId;
+  const selected = entries.find((m) => m.id === requested) ?? all.find((m) => m.id === requested);
+  const close = () => {
+    set(undefined);
+    if (modelId) closeModel();
+  };
+  const ongoing = (id: string) =>
+    jobs.jobs.find(
+      (j) => active(j) && (j.operation === "model_install" || j.operation === "model_provision") && assetName(j) === id,
+    );
   const pin = useMutation({
     mutationFn: ({ id, keep }: { id: string; keep: boolean }) => modelsClient.setModelKeep({ id, keep }),
-    onSuccess: refresh,
-    onError: (error) => notify(error.message),
+    onSuccess: (_, { keep }) => {
+      refreshModels(client);
+      notify(w(keep ? "Pinned to this computer" : "Unpinned"));
+    },
+    onError: (error) => notify(w(explainError(error).message)),
   });
   function row(m: Model) {
-    const kept = storage.data?.candidates.find((c) => c.modelId === m.id)?.protected.includes("kept_by_operator");
-    const pending = jobs.some((j) => active(j) && j.operation === "model_install" && j.request?.modelId === m.id);
-    const out = tooLarge(m, host.data);
+    const stored = files.get(m.id);
+    const pinned = kept(stored);
+    const pending = ongoing(m.id);
+    const candidate = candidates.get(m.id);
+    const out = requirement(m, host.data);
     const purpose = m.operations
       .slice(0, 3)
-      .map((id) => w(task(id)))
+      .map((id) => w(taskName(id)))
       .join(", ");
+    const quality = w(grades[grade(m)] || "Not tried here yet");
     return (
       <div className="ht-model" key={m.id}>
-        <button className="ht-open" type="button" onClick={() => set({ model: m, action: "details" })}>
+        <button className="ht-open" type="button" onClick={() => set({ id: m.id })}>
           <b>{m.name || m.id}</b>
           <small>
             {expert
               ? m.id + " · " + m.backend
-              : purpose + (m.operations.length > 3 ? ` +${m.operations.length - 3}` : "")}
+              : operation && candidate
+                ? quality
+                : purpose + (m.operations.length > 3 ? " +" + String(m.operations.length - 3) : "")}
           </small>
         </button>
         <small>
-          {w(!m.enabled ? "Off" : out ? "Needs more memory" : grades[m.verdict?.grade ?? 0] || "Not tried here yet")}
+          {!m.enabled
+            ? w("Off")
+            : candidate && !remote(m)
+              ? [candidate.selected ? w("Current choice") : "", w(readinessLabel(candidate))]
+                  .filter(Boolean)
+                  .join(" · ")
+              : out
+                ? w(out)
+                : quality}
         </small>
         <small>
-          {remote(m)
-            ? w("Online")
-            : m.backend === "gateway-vision"
-              ? w("Managed by AI Gateway")
-              : size(m) > 0
-                ? bytes(size(m))
-                : w("Built in")}
+          {remote(m) ? (
+            w("Online")
+          ) : managed(m) ? (
+            w("Managed by AI Gateway")
+          ) : stored?.bytesBasis === "external_reference" || (m.custom && !amount(m)) ? (
+            w("Local file")
+          ) : amount(m) > 0 ? (
+            <bdi dir="ltr">
+              {!m.install?.installed && "≈ "}
+              {bytes(amount(m))}
+            </bdi>
+          ) : (
+            w("Built in")
+          )}
         </small>
         <div className="ht-actions">
           {pending ? (
-            <Link className="line" to="/activity">
-              {w("Getting it")}
+            <Link className="ht-mini" to={jobPath(pending.id)}>
+              <small>{w(jobStatus(pending))}</small>
+              {pending.progress > 0 && <progress aria-label={w("Setup progress")} value={pending.progress} max={100} />}
             </Link>
-          ) : here.includes(m) && storage.data?.candidates.some((c) => c.modelId === m.id) ? (
+          ) : m.install?.installed && stored ? (
             <>
               <IconButton
-                label={w(kept ? "Unpin" : "Keep") + " " + m.name}
-                aria-pressed={!!kept}
-                disabled={pin.isPending || !storage.data}
-                onClick={() => pin.mutate({ id: m.id, keep: !kept })}
+                label={w(pinned ? "Unpin" : "Keep") + " " + m.name}
+                aria-pressed={pinned}
+                disabled={pin.isPending || !!storage.error}
+                onClick={() => pin.mutate({ id: m.id, keep: !pinned })}
               >
                 <Pin size={17} />
               </IconButton>
               <IconButton
                 label={w("Remove") + " " + m.name}
-                disabled={kept}
-                onClick={() => set({ model: m, action: "remove" })}
+                disabled={pinned || busy(stored) || !!storage.error || pin.isPending}
+                onClick={() => set({ id: m.id, remove: true })}
               >
                 <Trash2 size={17} />
               </IconButton>
             </>
           ) : (
-            !out &&
-            downloadable(m) &&
-            m.enabled &&
-            !m.install?.installed && (
-              <button type="button" className="line" onClick={() => set({ model: m, action: "get" })}>
+            offered(m) && (
+              <button type="button" className="line" onClick={() => set({ id: m.id })}>
                 <Download size={16} />
                 {w("Get")}
               </button>
@@ -159,7 +230,13 @@ export function Models({ query, operation, select }: {
     );
   }
   return (
-    <>
+    <div className="ht-models">
+      {studio && (
+        <Link className="line" to={studio}>
+          <ArrowLeft size={17} />
+          {w("Back to Studio")}
+        </Link>
+      )}
       <StorageBar compact />
       <Switch
         name="Tell me when space runs short"
@@ -168,32 +245,46 @@ export function Models({ query, operation, select }: {
         note={w("Nothing is removed until you say. Pin the models you want to keep.")}
       />
       <div className="ht-filter">
-        <Link className="line" to="/toolkit?tab=try">
-          <Columns2 size={17} />
-          {w("Which one is better?")}
-        </Link>
         <label>
           {w("Show models for")}
-          <select
-            className="tz-input"
-            value={operation}
-            onChange={(e) => select(e.target.value)}
-          >
+          <select className="tz-input" value={operation} onChange={(e) => select(e.target.value)}>
             <option value="">{w("Everything")}</option>
             {ops.map((op) => (
               <option value={op} key={op}>
-                {w(task(op))}
+                {w(taskName(op))}
               </option>
             ))}
           </select>
         </label>
+        <div className="ht-actions">
+          {!!storage.data?.candidates.length && (
+            <button type="button" className="line" onClick={() => manage(true)}>
+              <HardDrive size={17} />
+              {w("Free up space")}
+            </button>
+          )}
+          <Link
+            className="line"
+            state={state}
+            to={"/toolkit?tab=try" + (operation ? "&operation=" + encodeURIComponent(operation) : "")}
+          >
+            <Columns2 size={17} />
+            {w("Which one is better?")}
+          </Link>
+        </div>
       </div>
       <InlineError error={models.error} retry={() => void models.refetch()} />
-      {models.isLoading && <p role="status">{w("Loading…")}</p>}
-      {models.data && !matching.length && <p className="soft">{w("No matching models.")}</p>}
-      {groups.map(([name, rows]) => {
-        if (!rows.length) return null;
-        return (
+      <InlineError error={host.error} retry={() => void host.refetch()} />
+      <InlineError error={jobs.error} retry={() => void jobs.refetch()} />
+      <InlineError error={picker.error} retry={() => void picker.refetch()} />
+      {(models.isLoading || picker.isLoading) && (
+        <p role="status">{w(picker.isLoading ? "Checking models…" : "Loading…")}</p>
+      )}
+      {models.data && !requested && !matching.length && !picker.isLoading && (
+        <p className="soft">{w("No matching models.")}</p>
+      )}
+      {groups.map(([name, rows]) =>
+        !rows.length ? null : (
           <section key={name} className="ht-group">
             <h2>
               {w(name)}
@@ -207,159 +298,28 @@ export function Models({ query, operation, select }: {
               rows.map(row)
             )}
           </section>
-        );
-      })}
+        ),
+      )}
       {expert && <Diagnostics query={query} />}
-      {sheet && <ModelSheet {...sheet} close={() => set(undefined)} refresh={refresh} />}
-    </>
-  );
-}
-
-function ModelSheet({
-  model: m,
-  action,
-  close,
-  refresh,
-}: {
-  model: Model;
-  action: Action;
-  close: () => void;
-  refresh: () => void;
-}) {
-  const w = useWords();
-  const { notify, expert } = useWorkspace();
-  const [op, select] = useState(m.operations[0] || "");
-  const evidence = useQuery({
-    queryKey: ["model-evidence", op, m.id],
-    queryFn: () => getEvidence(op, m.id),
-    retry: false,
-    enabled: !!op && m.enabled,
-  });
-  const { data: host } = useHost();
-  const setup = evidence.data?.setup_bytes ?? 0;
-  const defaults = useQuery({
-    queryKey: ["models", "defaults"],
-    queryFn: () => modelsClient.listDefaults({}),
-    retry: false,
-  });
-  const pinned = defaults.data?.defaults.some((d) => d.operation === op && d.modelId === m.id && d.source !== "seed");
-  const change = useMutation({
-    mutationFn: async (mode: Action | "enabled" | "default") => {
-      if (mode === "remove") await modelsClient.removeModel({ id: m.id });
-      if (mode === "get") {
-        const install = await modelsClient.installModel({ id: m.id });
-        notify(w(install.alreadyInstalled ? "Already installed" : "Download started"));
-      }
-      if (mode === "enabled")
-        await modelsClient.setModelEnabled({ id: m.id, enabled: !m.enabled, actor: "operator", reason: "Toolkit" });
-      if (mode === "default") await modelsClient.setDefaultModel({ operation: op, modelId: pinned ? "" : m.id });
-    },
-    onSuccess: () => {
-      refresh();
-      close();
-    },
-  });
-  return (
-    <Sheet title={m.name || m.id} onClose={close}>
-      <div className="tz-form">
-        <p>{m.operations.map((o) => w(task(o))).join(", ")}</p>
-        <p className="soft">
-          {[
-            expert ? m.id : "",
-            m.backend,
-            remote(m)
-              ? w("Online")
-              : m.backend === "gateway-vision"
-                ? w("Managed by AI Gateway")
-                : size(m) > 0
-                  ? bytes(size(m))
-                  : w("Built in"),
-            m.capabilityLabels?.license,
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-        </p>
-        {m.hardware && (
-          <p>
-            {m.hardware.minVramGb > 0 ? `${m.hardware.minVramGb} GB ${w("graphics memory")}` : ""}{" "}
-            {m.hardware.minRamGb > 0 ? `${m.hardware.minRamGb} GB RAM` : ""}{" "}
-            {tooLarge(m, host) ? w("Needs more memory") : m.hardware.speedNote}
-          </p>
-        )}
-        {m.verdict?.reason && <p className="soft">{m.verdict.reason}</p>}
-        {m.capabilityLabels?.commercialUseNotes && <p>{m.capabilityLabels.commercialUseNotes}</p>}
-        {action === "details" ? (
-          <>
-            <Switch
-              name="Available for work"
-              value={m.enabled}
-              disabled={change.isPending}
-              change={() => change.mutate("enabled")}
-            />
-            {m.operations.length > 1 && (
-              <label>
-                {w("For tool")}
-                <select value={op} onChange={(e) => select(e.target.value)}>
-                  {m.operations.map((o) => (
-                    <option value={o} key={o}>
-                      {w(task(o))}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-            <InlineError error={evidence.error || defaults.error} />
-            {evidence.data && (
-              <p>
-                {evidence.data.reason}{" "}
-                {evidence.data.estimated_seconds > 0 && `≈ ${evidence.data.estimated_seconds} s`}
-              </p>
-            )}
-            {m.enabled && !!op && (
-              <button
-                className="line"
-                type="button"
-                disabled={!defaults.data || change.isPending}
-                onClick={() => change.mutate("default")}
-              >
-                <Pin size={16} />
-                {w(pinned ? "Choose automatically" : "Always use for this tool")}
-              </button>
-            )}
-          </>
-        ) : (
-          <>
-            <p>
-              {w(
-                action === "remove"
-                  ? "Remove the downloaded model? Your photos and results stay here."
-                  : "Download this model to this computer?",
-              )}
-            </p>
-            {action === "get" && (
-              <>
-                {evidence.isLoading && <p role="status">{w("Checking setup size…")}</p>}
-                {evidence.error && <InlineError error={evidence.error} retry={() => void evidence.refetch()} />}
-                {setup > 0 && (
-                  <p>
-                    {w("Extra space for Python on first use")} ≈ <b>{bytes(setup)}</b>. {w("Size varies by system.")}
-                  </p>
-                )}
-              </>
-            )}
-            <button
-              type="button"
-              className="solid"
-              disabled={change.isPending || (action === "get" && !evidence.data)}
-              onClick={() => change.mutate(action)}
-            >
-              {w(action === "remove" ? "Remove" : "Get")}
-            </button>
-          </>
-        )}
-        <InlineError error={change.error} />
-      </div>
-    </Sheet>
+      {requested && !selected && models.data && !picker.isLoading && (
+        <Sheet title={w("No matching models.")} onClose={close}>
+          <p>{requested}</p>
+        </Sheet>
+      )}
+      {selected && !cleanup && (
+        <ModelDetail
+          key={selected.id}
+          model={selected}
+          operation={operation}
+          remove={sheet?.remove}
+          close={close}
+          freeSpace={() => manage(true)}
+          currentJob={ongoing(selected.id)?.id}
+          studio={studio}
+        />
+      )}
+      {cleanup && storage.data && <FreeSpace models={all} storage={storage.data} close={() => manage(false)} />}
+    </div>
   );
 }
 
@@ -381,6 +341,7 @@ function Diagnostics({ query }: { query: string }) {
   return (
     <details className="ht-group" onToggle={(e) => toggle(e.currentTarget.open)}>
       <summary>{w("Backends and blocked models")}</summary>
+      {backends.isFetching && <p role="status">{w("Checking models…")}</p>}
       <InlineError
         error={blocked.error || backends.error}
         retry={() => {
@@ -411,11 +372,19 @@ function Backend({ item }: { item: BackendStatus }) {
   const w = useWords();
   const { notify } = useWorkspace();
   const [confirm, set] = useState(false);
+  const [job, submitted] = useState("");
+  const client = useQueryClient();
   const setup = useMutation({
     mutationFn: () => modelsClient.ensureBackend({ tool: item.hostTool }),
     onSuccess: (r) => {
-      notify(r.detail || w("Download started"));
-      set(false);
+      if (r.jobId) {
+        submitted(r.jobId);
+        void client.invalidateQueries({ queryKey: ["jobs"] });
+      } else if (!r.manual) {
+        notify(r.detail || w("Already installed"));
+        refreshModels(client);
+        set(false);
+      }
     },
   });
   return (
@@ -433,11 +402,19 @@ function Backend({ item }: { item: BackendStatus }) {
           )}
       {confirm && (
         <Sheet title={item.name} onClose={() => set(false)}>
-          <p>{item.provision || item.remediation}</p>
-          <button className="solid" type="button" disabled={setup.isPending} onClick={() => setup.mutate()}>
-            {w("Install")} {item.hostTool}
-          </button>
-          <InlineError error={setup.error} />
+          {job ? (
+            <SetupProgress id={job} onRetry={() => submitted("")} />
+          ) : (
+            <div className="ht-preparation">
+              <p>{setup.data?.detail || item.provision || item.remediation}</p>
+              {!setup.data?.manual && (
+                <button className="solid" type="button" disabled={setup.isPending} onClick={() => setup.mutate()}>
+                  {w(setup.isPending ? "Working…" : "Install")} {item.hostTool}
+                </button>
+              )}
+              <InlineError error={setup.error} />
+            </div>
+          )}
         </Sheet>
       )}
     </div>

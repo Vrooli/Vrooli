@@ -123,7 +123,7 @@ func (h *connectHandler) ImportModel(ctx context.Context, req *connect.Request[m
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, errors.New("encode install request"))
 	}
-	eta := h.deps.EstimateInstallSeconds(entry.SizeMBApprox)
+	eta := h.deps.EstimateInstallSeconds(entry.EstimatedInstallMB())
 	job, err := h.deps.Jobs.Submit(ctx, internaljobs.Spec{
 		Operation:        internalmodels.InstallJobOperation,
 		Lane:             internaljobs.LaneCPU,

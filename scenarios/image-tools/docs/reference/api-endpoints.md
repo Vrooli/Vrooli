@@ -44,6 +44,14 @@ same code to exit. Guest view restricts the entire owner across devices.
 For listener addresses, service identities and reproducible checks, see the
 [access configuration](configuration.md#home-shared-installations-and-guest-view).
 
+## Owner controls and online spending
+
+Read `GET /api/v1/safety/settings` before editing. Keep the returned ETag with the settings and send it in `If-Match` on `PUT /api/v1/safety/settings`. The write replaces the whole document. A successful response includes the current document and ETag. On HTTP 412, read the current version, compare it with the pending edit and let the owner choose before writing again. Older callers that omit the header still perform an unconditional replacement.
+
+`GET /api/v1/ai/spending` returns an uncached owner summary. `recorded_usd` includes reported costs for failed attempts as well as completed work. `pending_usd` reserves estimates for unfinished online work. `resets_at` is the next UTC month boundary. `daily_limit_usd` and `default_job_limit_usd` are service limits. This call never returns another owner's amounts. A missing or incomplete ledger returns HTTP 503. Do not present it as zero.
+
+For an AI submission, `model_missing` (409) directs the caller to model setup. `spend_limit` (402) asks the owner to review a cap or choose a local tool. The equivalent Connect error carries the reason in `Image-Tools-Error`. A desktop `household_license_required` decision applies only to the licensed feature. [License recovery](license.md) and [provider routing](configuration.md) use separate authorities.
+
 ## Discover and run a tool
 
 | Call | Result |
@@ -83,6 +91,27 @@ Program Runtime exposes `image-tools/tools/list`, `image-tools/tools/run`
 and `image-tools/tools/get`.
 See the [CLI examples](cli-commands.md#run-a-tool-on-a-managed-file) and
 [complete tool list](tools.md).
+
+### Wait for an image report
+
+Analysis tools return the report directly by default. To watch a longer check,
+send the HTTP header `Prefer: respond-async` with `RunTool`. Check for
+`Preference-Applied: respond-async` and read `analysis.jobId`. Multipart
+clients can send the same preference to `POST /api/v1/analysis/{operation}`
+with either a `file` or an `input_ref`. The multipart response has HTTP status
+202 and carries `job_id` and the header `X-Image-Tools-Job-ID`.
+
+Call `WatchJob` with this ID for capacity, progress and completion messages.
+Reconnect using `GetJob` or wait once with `WaitJob`. On success, fetch
+`GET /api/v1/blobs/{resultRef}` as the same owner. The response is an
+`AnalyzeResponse` JSON document with `jobId` and one of `probe`, `quality`,
+`duplicate`, `ocr`, `nsfw` or `faceDetection`. Save it if it must outlive
+the output retention period. Canceled and failed jobs have no report.
+
+Retry the submission with the same `operationId` (multipart `Idempotency-Key`),
+operation and picture to recover the same job. Reusing the ID for a different
+request returns `failed_precondition` on Connect or HTTP 409 on multipart.
+A disconnected client leaves the job running. To stop work use `CancelJob`.
 
 ## System
 
@@ -150,8 +179,15 @@ identify the execution device; `Job.lane` is a deprecated compatibility field.
 Jobs move through queued, admitting, running and a terminal state. Active
 cancellation reports canceling until worker cleanup and lease release finish.
 A temporary admission refusal returns the job to queued without executing it.
+Look for `result_meta.capacity_wait=true` during admission backoff and
+`capacity_retries` after a run lost its resources. `can_pause` indicates that
+the scheduler can currently pause this job. A paused job has
+`result_meta.start_after=paused`. A scheduled job has an RFC 3339 start time
+there. During active pause cleanup, the previous state and a `pausing`
+message remain visible until work actually stops.
 `priority` records the requested scheduling tier. Analysis multipart responses
-wait once for this same durable scheduler and return their job ID.
+wait once for this same durable scheduler and return their job ID by default.
+Send `Prefer: respond-async` to receive the job ID while it runs.
 
 Proto: `packages/proto/schemas/image-tools/v1/jobs/jobs.proto`.
 
@@ -170,11 +206,19 @@ Return the current record for one job.
 `gateway_execution_evidence_v1` partial receipt record. It is not a successful
 result or complete cost total; `result_ref`/`result_refs` remain empty.
 
+`result_meta.failure_kind` groups failures into `invalid_input`, `interrupted`,
+`capacity`, `safety_unavailable`, `refused` and `fault`. For refusals,
+`refusal_reason` can identify a route constraint such as `spending`,
+`spending_unavailable`, `consent`, `backend_unavailable` or `cooldown`.
+A missing analysis backend needs local setup. Use the separate
+`safety_review` verdict to handle withheld outputs.
+
 ### `POST /vrooli.image_tools.v1.jobs.JobsService/WaitJob`
 
 Block server-side until the job reaches a terminal state, then return it.
 A client disconnect does NOT affect the job. This is the canonical wait
-verb — never poll `GetJob` in a loop.
+verb — never poll `GetJob` in a loop. A restart can interrupt the wait with
+`unavailable`. Reconnect using the same job ID.
 
 | | |
 |---|---|
@@ -187,9 +231,19 @@ verb — never poll `GetJob` in a loop.
 
 Read the current owner’s jobs, newest first. Use the opaque cursor to continue a page.
 
+Set `activity` to true to include every active job on the first page, then
+up to `limit` terminal jobs ordered by completion time, newest first.
+Subsequent pages contain only terminal jobs. Keep the same `activity`
+value when continuing from `next_cursor`.
+
+When a worker stops and the final status cannot be committed, the affected
+row reports `JOB_STATE_UNSPECIFIED` with `result_meta.outcome_unavailable=true`.
+Other jobs remain visible. Get, wait and watch return `unavailable` for the
+unconfirmed job. Check saved work and storage before starting again.
+
 | | |
 |---|---|
-| **Request** | `ListJobsRequest { limit: int32 (0 = 100, maximum 500), cursor: string }` |
+| **Request** | `ListJobsRequest { limit: int32 (0 = 100, maximum 500), cursor: string, activity: bool }` |
 | **Response** | `ListJobsResponse { jobs: Job[], next_cursor: string }` |
 | **CLI** | `image-tools jobs list [--limit <n>]` |
 
@@ -208,8 +262,11 @@ marked canceled immediately. Returns the post-cancel record.
 ### `POST /vrooli.image_tools.v1.jobs.JobsService/WatchJob` (server stream)
 
 Stream progress events for a job until it reaches a terminal state. The
-latest known event is replayed first so a late subscriber is never blind.
-Backs SSE-style live progress in the UI.
+first event reports current state even for a queued or paused job. During
+quiet periods a heartbeat repeats the last event with its original timestamp
+every 15 seconds. Only a terminal event signals completion. If a stream ends
+early, reconnect to `WaitJob` with the same ID. Disconnecting leaves work
+running.
 
 | | |
 |---|---|

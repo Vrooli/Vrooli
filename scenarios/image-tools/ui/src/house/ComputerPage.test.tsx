@@ -57,14 +57,29 @@ beforeEach(() => {
   api.getStorage.mockResolvedValue({ report });
   api.listJobs.mockResolvedValue({
     jobs: [
-      { id: "fetch", operation: "model_install", request: { modelId: "red" }, state: JobState.RUNNING, progress: 43 },
-      { id: "work", operation: "test_job", message: "Preparing", state: JobState.QUEUED, progress: 0 },
+      {
+        id: "fetch",
+        resultMeta: {},
+        operation: "model_install",
+        request: { modelId: "red" },
+        state: JobState.RUNNING,
+        progress: 43,
+      },
+      { id: "work", resultMeta: {}, operation: "test_job", message: "Preparing", state: JobState.QUEUED, progress: 0 },
     ],
   });
   api.save.mockImplementation((body: OwnerSettings) => Response.json(body));
   vi.stubGlobal(
     "fetch",
     vi.fn((path: string, init: RequestInit) => {
+      if (path.endsWith("/ai/spending"))
+        return Response.json({
+          recorded_usd: 0,
+          pending_usd: 0,
+          resets_at: "2027-01-01",
+          daily_limit_usd: 3,
+          default_job_limit_usd: 0.25,
+        });
       if (path.endsWith("/models/containment")) return Response.json({ disk: { floor_bytes: 50000000000 } });
       if (init.method === "PUT" && typeof init.body === "string") return api.save(JSON.parse(init.body));
       return Response.json(policy);
@@ -86,7 +101,7 @@ it("distinguishes running and incompatible jobs, pinned files and removable stor
   expect(screen.queryByText(/^Small$/)).toBeNull();
   expect(await screen.findByRole("link", { name: /Review idle model/ })).toHaveAttribute(
     "href",
-    "/toolkit?tab=models&q=idle%20model",
+    "/toolkit?tab=models&model=idle%20model",
   );
   expect(screen.queryByText(/in use ·/i)).toBeNull();
   expect(screen.getByRole("meter")).toHaveAttribute("aria-valuemax", "10002000");
@@ -160,6 +175,19 @@ it("never recommends removing a model when every installed item is protected", a
     report: { ...report, candidates: report.candidates.filter((item) => item.protected.length > 0) },
   });
   page(<StorageBar />);
-  expect(await screen.findByRole("status")).toHaveTextContent(/Free up some storage/);
+  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/Free up some storage/));
   expect(screen.queryByRole("link")).toBeNull();
+});
+
+it("lets the owner keep the latest limit after a competing settings write", async () => {
+  api.save.mockReturnValueOnce(new Response("Out of date", { status: 412 }));
+  const { click } = page(<ComputerPage />);
+  await click(/^\$10$/);
+  await click(/^Apply$/);
+  await screen.findByText(/^Current limit$/);
+  expect(screen.getByText(/^USD 7$/)).toBeVisible();
+  expect(screen.getByRole("spinbutton")).toHaveValue(10);
+  await click(/^Keep current limit$/);
+  expect(api.save).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole("dialog")).toBeNull();
 });

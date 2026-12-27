@@ -89,7 +89,7 @@ func TestReleaseInheritsNewPrivacyAndInstalledWeights(t *testing.T) {
 		require.Equal(t, "no", ImportFacts(data, facts)["source.sell"])
 		require.Equal(t, "ask", ImportFacts(data, nil)["model.sell"], "an external mark cannot grant rights")
 	}
-	require.NoError(t, d.SaveSettings(ctx, Settings{Away: "ask", Sell: true}))
+	require.NoError(t, d.SaveSettings(ctx, Settings{Away: "ask", Sell: true}, ""))
 	denied, data, _, err := d.Send(ctx, request, false)
 	require.NoError(t, err)
 	require.Equal(t, "refuse", denied.Verdict)

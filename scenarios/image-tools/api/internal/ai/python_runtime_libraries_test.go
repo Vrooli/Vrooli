@@ -45,7 +45,7 @@ func TestProbeONNXCUDAUsesPrivateNvidiaLibraryDirectories(t *testing.T) {
 	if err := os.WriteFile(python, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if !probeONNXCUDA(context.Background(), python) {
+	if probeONNXCUDA(context.Background(), python) != gpuReady {
 		t.Fatal("ONNX CUDA probe did not receive the venv's private CUDA library path")
 	}
 }

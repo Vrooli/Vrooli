@@ -1,0 +1,38 @@
+.work-row>.ht-open{padding-block:5px;min-width:0}
+.work-row>.ht-open b,.work-detail b{overflow-wrap:anywhere}
+.work-progress{display:block}
+.work-progress small,.work-detail small{display:block;color:var(--soft);font-size:.875rem;line-height:1.42;font-weight:450}
+.work-row .work-message{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.work-progress progress,.ht-settings .work-progress progress{appearance:none;background:var(--field);border:0;border-radius:8px;overflow:hidden;width:100%;height:4px;display:block;margin-top:7px}
+.work-progress progress::-moz-progress-bar{background:var(--ruby)}
+.work-progress progress::-webkit-progress-bar{background:var(--field)}
+.work-progress progress::-webkit-progress-value{background:var(--ruby);transition:width .28s}
+.work-progress progress:indeterminate{background:linear-gradient(90deg,var(--field),var(--ruby),var(--field)) 0 0/200% 100%; animation:work-scan 1.8s ease-in-out infinite alternate}
+.work-progress progress:indeterminate::-webkit-progress-bar{background:none}
+@keyframes work-scan {to {background-position:100% 0}}
+.work-actions{justify-content:flex-end}
+.work-older summary{padding-block:12px;cursor:pointer;color:var(--soft);min-height:44px}
+.work-detail{overflow-wrap:anywhere}
+.work-detail>*{min-width:0}
+.work-detail .work-actions{justify-content:flex-start}
+.work-detail .line,.work-detail .solid{white-space:normal}
+.work-detail .line{background:var(--field)}
+.work-detail .chip{min-width:44px;justify-content:center;min-height:44px}
+.work-detail .work-message{white-space:pre-line;margin-top:4px}
+[dir=rtl] :is(.work-row,.work-detail) :is(.lucide-chevron-left,.lucide-chevron-right){transform:scaleX(-1)}
+@media(max-width:759px){
+ .ht-activity .work-row{grid-template-columns:24px minmax(0,1fr) auto;gap:4px 10px}
+ .ht-activity .work-row>.ht-actions,.ht-activity .work-row>.line{grid-column:3}
+ .ht-activity .work-row>.line{padding-inline:9px}
+ .ht-activity .work-row>.line svg{display:none}
+ .ht-activity .work-row>.ht-open:last-child{grid-column:2 / -1}
+}
+@media(max-width:360px){
+ .ht-activity .work-row{grid-template-columns:24px minmax(0,1fr)}
+ .ht-activity .work-row>.ht-actions,.ht-activity .work-row>.line,.ht-activity .work-row>small{grid-column:2;justify-self:start}
+}
+.work-report{display:grid;gap:7px;font-variant-numeric:tabular-nums}
+.work-report>div{display:flex;align-items:center;gap:10px}
+.work-report i{display:inline-block;width:32px;height:20px;border-radius:5px;border:1px solid var(--line)}
+.work-detail [role=group]>span:first-child{flex-basis:100%;font-size:.875rem}
+.work-progress bdi{white-space:nowrap}

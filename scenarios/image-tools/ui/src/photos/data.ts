@@ -1,8 +1,10 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
-import { restApiUrl } from "../api/client";
+import { decodeApiError, makeApiError, restApiUrl } from "../api/client";
 import { photoLibraryClient as library, type PhotoAsset } from "../api/photoLibrary";
 import { isPhotoAsset, isPhotoAssetListResponse } from "../api/photoLibraryDecoders";
+import { explainError } from "../app/problems";
+import { useWords } from "../app/words";
 import { useWorkspace } from "../app/workspace";
 
 export type Photo = PhotoAsset;
@@ -37,17 +39,14 @@ export async function jsonRequest<T>(
     headers: body && !form ? { "Content-Type": "application/json" } : {},
     body: form ? body : JSON.stringify(body),
   });
-  if (!response.ok) {
-    const text = await response.text();
-    let message = text;
-    try {
-      message = (JSON.parse(text) as { message?: string }).message || text;
-    } catch {
-      /* Plain-text HTTP error. */
-    }
-    throw new Error(message.slice(0, 360) || response.statusText);
+  if (!response.ok) throw await decodeApiError(response);
+  if (response.status === 204) return undefined as T;
+  try {
+    return await response.json() as T;
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+    throw makeApiError("invalid_response", "Incomplete reply", response.status);
   }
-  return response.status === 204 ? (undefined as T) : (response.json() as Promise<T>);
 }
 
 export const readLibrary = <T>(
@@ -75,7 +74,7 @@ export async function getPhotos(
   return value;
 }
 
-export function usePhotos(filters: Record<string, string>) {
+export function usePhotos(filters: Record<string, string>, enabled = true) {
   const { libraryId, guest } = useWorkspace();
   return useInfiniteQuery({
     queryKey: ["library", libraryId, "photos", guest, filters],
@@ -84,7 +83,7 @@ export function usePhotos(filters: Record<string, string>) {
       getPhotos(libraryId, { limit: "200", preview: "true", ...filters, cursor: pageParam }, signal),
     getNextPageParam: (page) => page.next_cursor || undefined,
     staleTime: 15_000,
-    enabled: Boolean(libraryId),
+    enabled: Boolean(libraryId) && enabled,
     retry: false,
   });
 }
@@ -101,6 +100,7 @@ export function useLibraryData<T>(name: string, read: (id: string) => Promise<T>
 }
 
 export function useChange() {
+  const w = useWords();
   const { libraryId, notify } = useWorkspace();
   const client = useQueryClient();
   return useCallback(
@@ -108,33 +108,21 @@ export function useChange() {
       const refresh = () => client.invalidateQueries({ queryKey: ["library", libraryId] });
       try {
         await operation();
-        if (message)
-          notify(
-            message,
-            undo &&
-              (() => {
-                void undo()
-                  .then(refresh)
-                  .catch((e: unknown) => notify(String(e)));
-              }),
-          );
+        if (message) notify(message, undo && (() => undo().finally(refresh)));
         await refresh();
         return true;
       } catch (error) {
         await refresh();
-        notify(error instanceof Error ? error.message : String(error));
+        notify(w(explainError(error).message));
         return false;
       }
     },
-    [client, libraryId, notify],
+    [client, libraryId, notify, w],
   );
 }
 
-// Changing a heart must not replace a note, review status or star rating.
-export async function favorite(libraryId: string, photoId: string, value: boolean) {
-  const { rating, review_state, note } = await library.getAssetReview(libraryId, photoId);
-  return library.saveAssetReview(libraryId, photoId, { rating, review_state, note, favorite: value });
-}
+export const favorite = (libraryId: string, ids: string[], value: boolean) =>
+  library.updateReviews(libraryId, ids, { favorite: value });
 
 export const setPrivate = (libraryId: string, id: string, value: boolean) =>
   readLibrary<Photo>(libraryId, "/assets/" + encodeURIComponent(id) + "/private", "PUT", { private: value });

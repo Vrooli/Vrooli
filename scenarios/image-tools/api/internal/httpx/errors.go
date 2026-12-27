@@ -33,6 +33,11 @@ const (
 	// CodeUnauthenticated covers requests lacking an accepted identity.
 	CodeUnauthenticated = "unauthenticated"
 
+	// CodeSpendLimit blocks online work before a charge. It carries no
+	// purchase requirement. CodeModelMissing can lead to a local install.
+	CodeSpendLimit   = "spend_limit"
+	CodeModelMissing = "model_missing"
+
 	// CodeConflict means the requested change disagrees with current state.
 	CodeConflict = "conflict"
 
@@ -49,6 +54,10 @@ const (
 	// but policy refuses it (e.g. the Responsible-Use deployment gate requiring a
 	// consent affirmation for an identity-altering op on the public tier).
 	CodeForbidden = "forbidden"
+
+	// CodeHouseholdLicenseRequired means Studio can pause the batch before
+	// this row, retain completed changes and offer offline restoration.
+	CodeHouseholdLicenseRequired = "household_license_required"
 
 	// CodeRateLimited is the canonical 429 code. Use when a tier's abuse throttle
 	// rejects a request that would otherwise be allowed.

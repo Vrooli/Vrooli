@@ -1,8 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { adaptersClient, getEvidence, listAdapters } from "../api/evidence";
-import { listOperationModels } from "../api/models";
+import type { CandidateModel } from "../api/models";
 import { toolById } from "../api/tools.generated";
-import { type Step } from "../api/steps";
+import type { Step } from "../api/steps";
+import { readinessLabel, remote, size } from "../house/modelStatus";
+import { bytes, useOperation } from "../house/data";
+import { formatNumber } from "../i18n/format";
 import type { Editor } from "./useEditor";
 
 export type Ingredient = {adapter_id:string;scale:number;conditioning_image_key?:string};
@@ -13,54 +16,73 @@ export function ingredients(step:Step) {
     !!entry && typeof entry==="object" && "adapter_id" in entry && typeof entry.adapter_id==="string");
 }
 export function useStyles() {
-  return useQuery({queryKey:["studio-adapters"],queryFn:()=>listAdapters(), retry:false,staleTime:30000});
-}
-export function useModels(tool:string) {
-  const operation=toolById[tool]?.runs || tool;
-  return useQuery({queryKey:["operation-models",operation],queryFn:()=>listOperationModels(operation),retry:false,staleTime:15000});
-}
-export function local(backend?:string) {
-  return !/openrouter|byok|remote|cloud/i.test(backend ?? "");
+  return useQuery({queryKey:["studio-adapters"],queryFn:()=>listAdapters(), retry:false,staleTime:30000,gcTime:0});
 }
 
-function readiness(e:Editor, state?:string) {
-  if(state==="insufficient")return e.tr("This model needs more memory. Pick a smaller one.");
-  if(state==="disabled")return e.tr("Enable this model in Toolkit.");
-  if(state==="ready") return "";
-  return e.tr("Choose a ready model or get one in Toolkit.");
+export const localReady = (item:CandidateModel) =>
+  !!item.model?.id && item.readyState==="ready" && !remote(item.model);
+
+export function modelPath(operation:string,id?:string) {
+  const query=new URLSearchParams({tab:"models",operation});
+  if (id) query.set("model",id);
+  return "/toolkit?"+query.toString();
 }
 
 export function useMaker(e:Editor, step:Step) {
-  const models=useModels(step.tool);
   const catalog=useStyles();
   const tool=toolById[step.tool];
   const operation=tool?.runs || step.tool;
-  const pinned=step.model || tool?.model;
+  const pinned=step.model || (tool?.model!=="auto" ? tool?.model : undefined);
+  const models=useOperation(operation);
   const evidence=useQuery({
     queryKey:["model-evidence",operation,pinned],
     queryFn:()=>getEvidence(operation,pinned),retry:false,staleTime:60000,
   });
-  const model=pinned || evidence.data?.model_id || models.data?.selectedId;
-  const item=models.data?.candidates.find(c=>c.model?.id===model);
+  const candidates=models.data?.candidates ?? [];
+  const model=pinned || evidence.data?.model_id || models.data?.selectedId || candidates.find(localReady)?.model?.id;
+  const item=candidates.find(c=>c.model?.id===model);
   const added=ingredients(step);
   const required=[...(tool?.adapters??[]),...(step.reference_ref || step.reference_step ? tool?.optional_adapters?.reference??[]:[])];
   const needsAdapters=!!(added.length || required.length);
   const fit=useQuery({queryKey:["compatible",model],enabled:!!model && needsAdapters, retry:false,
-    queryFn:()=>adaptersClient.listCompatibleAdapters({modelId:model}),staleTime:30000});
+    queryFn:()=>adaptersClient.listCompatibleAdapters({modelId:model}),staleTime:30000,gcTime:0});
   const clash=fit.data && added.find(a=>!fit.data.adapters.some(candidate=>a.adapter_id===candidate.id));
   const unavailable=required.find(id=>{
     const entry=catalog.data?.find(a=>a.id===id);
     return !entry?.enabled || !entry.ready || !entry.install?.installed || !fit.data?.adapters.some(a=>a.id===id);
   });
-  const wait=evidence.data?.estimated_seconds;
-  const timing=wait ? (wait>90 ? String(Math.ceil(wait/60))+" min" : String(Math.ceil(wait))+" s") : e.tr("Time not measured yet");
-  const gate=models.isPending ? e.tr("Checking models…") : models.error?.message ||
-    (!local(item?.model?.backend)?e.tr("Choose a local model."):readiness(e,item?.readyState)) ||
-    (needsAdapters && (fit.isPending || catalog.isPending) ? e.tr("Checking what fits…") : "") ||
-    fit.error?.message ||
-    (unavailable ? (catalog.data?.find(a=>a.id===unavailable)?.name || unavailable)+" · "+e.tr("Get styles, outlines or depth in Toolkit") : "") ||
-    (clash ? e.tr("These do not work together. Remove the style or change the model.") : "");
-  return {name:item?.model?.name || model || e.tr("Choose a model"), timing,gate,clash,reason:evidence.data?.reason};
+  const measured=evidence.data?.model_id===model ? evidence.data : undefined;
+  const wait=measured?.estimated_seconds;
+  const timing=wait && wait>0 ? formatNumber(wait>90 ? Math.ceil(wait/60) : Math.ceil(wait),{
+    style:"unit",unit:wait>90?"minute":"second",unitDisplay:"short",
+  }) : e.tr("Time not measured yet");
+  const hosted=item?.model && remote(item.model);
+  const checking=models.isPending || (!pinned && evidence.isPending);
+  const failed=models.isError || (needsAdapters && (fit.isError || catalog.isError));
+  const status=item ? e.tr(readinessLabel(item)) : "";
+  const setup=item?.readyState==="needs_both" || item?.readyState==="needs_model_install";
+  const download=setup && item.model && !measured?.local_file ? measured?.model_bytes || size(item.model) : 0;
+  const name=item?.model?.name || model || e.tr("Choose a model");
+  const gate=checking ? e.tr("Checking models…") :
+    failed ? e.tr("Could not check which models are ready.") :
+    hosted ? e.tr("Choose a local model.") :
+    item?.readyState==="insufficient" && item.fit?.fitClass!=="no_gpu" ? e.tr("This model needs more memory. Pick a smaller one.") :
+    item?.readyState==="disabled" ? e.tr("Enable this model in Toolkit.") :
+    !item ? e.tr("Choose a ready model or get one in Toolkit.") :
+    !localReady(item) ? status :
+    needsAdapters && (fit.isPending || catalog.isPending) ? e.tr("Checking what fits…") :
+    unavailable ? (catalog.data?.find(a=>a.id===unavailable)?.name || unavailable)+" · "+e.tr("Get styles, outlines or depth in Toolkit") :
+    clash ? e.tr("These do not work together. Remove the style or change the model.") : "";
+  const alternative=candidates.find(c=>c.model?.id!==model && localReady(c))?.model;
+  function refresh() {
+    if (models.isError) void models.refetch();
+    if (catalog.isError) void catalog.refetch();
+    if (fit.isError) void fit.refetch();
+  }
+  return {
+    name,model,operation,candidates,ready:!!item && localReady(item),download,estimate:download && gate===status ? bytes(download) : "",
+    timing,gate,clash,hosted,checking,failed,status,refresh,alternative,unavailable,
+    checkingFit:needsAdapters && !!model && (fit.isPending || catalog.isPending),
+  };
 }
 export type Maker = ReturnType<typeof useMaker>;
-

@@ -1,5 +1,6 @@
-import type { Step } from "../api/steps";
+import type { Picture, Step } from "../api/steps";
 import { tools, toolById, type Tool, type ToolSetting } from "../api/tools.generated";
+import { explainError } from "../app/problems";
 
 export type Values = Record<string, unknown>;
 export type Size = { width: number; height: number };
@@ -21,7 +22,26 @@ export const asksFor = (tool: Tool, name: string) => tool.takes.some(p => p.name
 export const toolName = (step: Step) => toolById[step.tool]?.name ?? step.tool;
 export const promptOf = (step: Step) => typeof step.params?.prompt === "string" ? step.params.prompt : "";
 export const stillWaiting = (s: Step) => !s.off && !s.use_ref && (s.state === "waiting" || s.state === "old");
+export function held(job:Picture["active_job"]) {
+  const time=job?.start_after;
+  if (!time || job.state==="canceling") return;
+  const at=Date.parse(time);
+  if (!Number.isFinite(at)) return "paused";
+  return at>Date.now() ? time:undefined;
+}
 export const errorText = (reason: unknown) => reason instanceof Error ? reason.message : String(reason);
+
+// Number fields may temporarily contain invalid values. Never use one to
+// allocate a canvas. The upload guard checks the full decoded area as well.
+export function canvasSize(step?:Step):Size|undefined {
+  const setting=(axis:"width"|"height")=>{
+    const field=wordTool?.settings.find(s=>s.id===axis);
+    const value=Number(step?.params?.[axis] || field?.default);
+    return Number.isInteger(value) && value>0 && value<=(field?.max ?? 16384) ? value:0;
+  };
+  const width=setting("width"),height=setting("height");
+  if (width && height && width*height<=128_000_000) return {width,height};
+}
 
 export function newStep(tool: Tool, values: Values = {}, size?: Size, id=uid()): Step {
   const params: Values = {};
@@ -30,6 +50,11 @@ export function newStep(tool: Tool, values: Values = {}, size?: Size, id=uid()):
     params[item.id] = item.id==="timestamps_ms" ? [0] : item.default;
   }
   if (tool === crop && size) Object.assign(params, { x: 0, y: 0 }, size);
+  if (tool === wordTool) {
+    for (const setting of tool.settings) {
+      if (setting.id==="width" || setting.id==="height") params[setting.id]=setting.default;
+    }
+  }
   const {seed, ...rest} = values;
   return { id, tool: tool.id, params: {...params, ...rest}, seed: typeof seed === "number" ? seed : undefined };
 }
@@ -59,8 +84,36 @@ export function previewRef(steps: Step[], index: number, source: string) {
 }
 
 export function editable(step: Step): Step {
-  const {id, tool, params, seed, off, model, from, mask_ref, reference_ref, reference_step, input_ref, plates, generation_only} = step;
+  const {id, tool, params, seed, off, model, from, mask_ref, reference_ref, reference_step, input_ref, plates, generation_only} = localStep(step);
   return {id, tool, params, seed, off, model, from, mask_ref, reference_ref, reference_step, input_ref, plates, generation_only};
+}
+
+// A stored recipe can originate in another client. Permission to send it
+// away or acquire a missing model belonged to that request alone. Omitting
+// these options restores the steps service's local, no-acquisition defaults.
+const oneTimePermissions=new Set([
+  "allow_byok","allowByok","auto_acquire","autoAcquire","fallback_policy","fallbackPolicy",
+  "allow_reclaim","allowReclaim","private_ok","privateOk","terms_ok","termsOk","away_ok","awayOk",
+  "cost_ok","costOk","consent_affirmed","consentAffirmed",
+]);
+export const asksConsent = (tool?:Tool) =>
+  tool?.engine==="video" && tool.settings.some(field=>field.id==="consent_affirmed");
+
+export function localStep(step: Step, affirmed?:string): Step {
+  if (!step.params) return step;
+  const allowed=(key:string)=>!oneTimePermissions.has(key) ||
+    (key==="consent_affirmed" && step.id===affirmed && asksConsent(toolById[step.tool]));
+  const changes=Object.keys(step.params).some(key=>!allowed(key));
+  const {adapters}=step.params;
+  const stripTerms=Array.isArray(adapters) && adapters.some((item:unknown)=>!!item && typeof item==="object" &&
+    ("license_terms_accepted" in item || "licenseTermsAccepted" in item));
+  if (!changes && !stripTerms) return step;
+  const params:Values=Object.fromEntries(Object.entries(step.params).filter(([key])=>allowed(key)));
+  if (stripTerms) params.adapters=adapters.map((item:unknown)=>{
+    if (!item || typeof item!=="object" || Array.isArray(item)) return item;
+    return Object.fromEntries(Object.entries(item).filter(([key])=>key!=="license_terms_accepted" && key!=="licenseTermsAccepted"));
+  });
+  return {...step,params};
 }
 
 export function prepareCopy(steps: Step[]) {
@@ -136,7 +189,8 @@ export function planWords(request: string) {
 export function missing(step: Step, hasInput: boolean) {
   const tool = toolById[step.tool];
   if (!tool) return "Unavailable tool";
-  if (tool.takes.some(p=>p.name==="prompt" && p.required) && !promptOf(step).trim()) return "Describe the picture first.";
+  if ((tool===wordTool || tool===sketch) && !canvasSize(step)) return "The image dimensions exceed the limit.";
+  if ((tool===wordTool || tool.takes.some(p=>p.name==="prompt" && p.required)) && !promptOf(step).trim()) return "Describe the picture first.";
   if (tool.takes.some(p => p.kind === "mask" && p.required) && !step.mask_ref) return "Choose an area first.";
   if (tool.takes.some(p => p.name === "reference" && p.required) && !step.reference_ref && !step.reference_step) return "Choose a second photo.";
   if (tool.takes.some(p => p.name === "image" && p.required) && !hasInput && !step.input_ref) return "Choose a photo first.";
@@ -159,20 +213,38 @@ export function collageStep(images:(Size & {id:string})[], columns:number, gap:n
   return {id:uid(),tool:toolById.composite.id,params:{width:tile*columns,height:tile*rows,background:"#ffffff"},plates};
 }
 
-// Do not pass dependency traces or local paths through to a photo caption.
-export const isCheckerMissing = (message:string) =>
-  /reviewer_unavailable|reviewer failed|checker unavailable|needed for safety review|safety review.*not installed/i.test(message);
+// Saved revisions can outlive a server upgrade. Interpret their stored error
+// once so the explanation and offered action agree, even on older pictures.
+export function stepProblem(error:string, kind?:ReturnType<typeof explainError>["kind"]) {
+  if (!error) return {kind:"none", message:""};
+  if (kind==="refused" || kind==="access" || /refused|review blocked|forbidden|permission|not allowed/i.test(error)) {
+    return {kind:"blocked", message:/refused|review blocked/i.test(error) ?
+      "The required safety check refused this result. It cannot be released." : "This change is not allowed under your rules."};
+  }
+  if (kind==="limit" || /spend_limit|spending limit|out of credits|insufficient credits/i.test(error))
+    return {kind:"limit",message:"Check the spending limit or choose a local tool."};
+  if (/reviewer_unavailable|reviewer failed|checker unavailable|needed (?:for|by the) safety review|safety review.*not installed/i.test(error))
+    return {kind:"checker",message:"This computer needs the safety checker before it can finish the picture."};
+  if (/model.*not installed|choose an available model/i.test(error))
+    return {kind:"model",message:"Open Models to check what still needs to be installed."};
+  if (/cancelled|canceled/i.test(error))
+    return {kind:"stopped",message:"Stopped. Your edits and earlier results are still here."};
+  if (/crop.*(?:larger|outside|bounds)/i.test(error))
+    return {kind:"bounds",message:"The crop is larger than this photo. Choose a smaller area."};
+  if (kind==="space" || /disk|no space|ENOSPC/i.test(error))
+    return {kind:"space",message:"There is not enough space to finish the picture."};
+  if (/memory|capacity|cuda|gpu/i.test(error))
+    return {kind:"memory",message:"This model needs more memory. Pick a smaller one."};
+  if (/denied/i.test(error)) return {kind:"blocked",message:"This change is not allowed under your rules."};
+  if (/remote|other computer/i.test(error)) return {kind:"offline",message:"The other computer is offline."};
+  if (kind==="connection" || /fetch|network|connect|offline|timeout/i.test(error))
+    return {kind:"offline",message:"Check the connection. Keep this tab open until your changes are stored."};
+  if (/base revision|changed since|changed in another window|conflict|stale revision/i.test(error))
+    return {kind:"conflict",message:"The picture changed in another tab. Open it again before editing."};
+  // Do not pass dependency traces or local paths through to a photo caption.
+  return {kind:"other",message:/\/home\/|\/var\/|\/tmp\/|Traceback|[a-z]:\\/i.test(error) ? "Review in Activity" : explainError(error).message};
+}
 
 export function explainFailure(error:string) {
-  if (isCheckerMissing(error)) return "This computer needs the safety checker before it can finish the picture.";
-  if (/refused|review blocked/i.test(error)) return "The required safety check refused this result. It cannot be released.";
-  if (/permission|forbidden|denied|not allowed/i.test(error)) return "This change is not allowed under your rules.";
-  if (/crop.*(?:larger|outside|bounds)/i.test(error)) return "The crop is larger than this photo. Choose a smaller area.";
-  if (/disk|no space|ENOSPC/i.test(error)) return "There is not enough space to finish the picture.";
-  if (/memory|capacity|cuda|gpu/i.test(error)) return "This model needs more memory. Pick a smaller one.";
-  if (/remote|other computer/i.test(error)) return "The other computer is offline.";
-  if (/fetch|network|connect|offline|timeout/i.test(error)) return "Check the connection. Keep this tab open until your changes are stored.";
-  if (/base revision|changed since|conflict|stale revision/i.test(error)) return "The picture changed in another tab. Open it again before editing.";
-  if (/\/home\/|\/var\/|\/tmp\/|Traceback|[a-z]:\\/i.test(error)) return "Review in Activity";
-  return error;
+  return stepProblem(error).message;
 }

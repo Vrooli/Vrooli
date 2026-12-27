@@ -90,7 +90,7 @@ func TestQdrantOwnerCleanupProtectsActiveRollbackAndLeasedGenerations(t *testing
 	active := generationCollectionName(alias, "gen-active")
 	fake.aliases[alias] = active
 	records := []GenerationRecord{
-		{Metadata: GenerationMetadata{ID: "gen-active", CreatedAt: old, Owner: "agent-manager", Namespace: alias, Alias: alias}, CollectionName: active, State: GenerationStateActive, UpdatedAt: old},
+		{Metadata: GenerationMetadata{ID: "gen-active", CreatedAt: old, Owner: "agent-manager", Namespace: alias, Alias: alias}, CollectionName: active, State: GenerationStateActive, Bytes: 123, UpdatedAt: old},
 		{Metadata: GenerationMetadata{ID: "gen-rollback", CreatedAt: now.Add(-80 * time.Hour)}, CollectionName: generationCollectionName(alias, "gen-rollback"), State: GenerationStateRetired, UpdatedAt: now.Add(-80 * time.Hour)},
 		{Metadata: GenerationMetadata{ID: "gen-leased", CreatedAt: old}, CollectionName: generationCollectionName(alias, "gen-leased"), State: GenerationStateRetired, Lease: GenerationLease{ID: "lease-1", ExpiresAt: now.Add(time.Hour)}, UpdatedAt: old},
 		{Metadata: GenerationMetadata{ID: "gen-expired", CreatedAt: old}, CollectionName: generationCollectionName(alias, "gen-expired"), State: GenerationStateRetired, UpdatedAt: old},
@@ -109,6 +109,9 @@ func TestQdrantOwnerCleanupProtectsActiveRollbackAndLeasedGenerations(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
+	if inspection.LogicalBytes != 123 {
+		t.Fatalf("owner total excluded active bytes: %d", inspection.LogicalBytes)
+	}
 	if len(inspection.Eligible) != 2 || !containsString(inspection.Eligible, generationCollectionName(alias, "gen-expired")) || !containsString(inspection.Eligible, generationCollectionName(alias, "gen-failed")) {
 		t.Fatalf("eligible=%v, want expired and failed generations", inspection.Eligible)
 	}
@@ -126,9 +129,16 @@ func TestQdrantOwnerCleanupProtectsActiveRollbackAndLeasedGenerations(t *testing
 		t.Fatal(err)
 	}
 	plan.Approved = true
+	// A caller may submit a subset, but never a foreign collection or a mismatched ID.
+	mismatch := plan.Candidates[0]
+	mismatch.GenerationID = "gen-active"
+	plan.Candidates = append([]GenerationCleanupCandidate{mismatch, {GenerationID: "foreign", CollectionName: "other_search"}}, plan.Candidates...)
 	receipt, err := raw.ApplyGenerationCleanup(context.Background(), plan)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if len(receipt.SkippedCollections) != 2 {
+		t.Fatalf("skipped=%v", receipt.SkippedCollections)
 	}
 	if len(receipt.DeletedCollections) != 2 {
 		t.Fatalf("deleted=%v, want two approved collections", receipt.DeletedCollections)
@@ -196,5 +206,97 @@ func TestQdrantOwnerInspectionNormalizesStaleCatalogActiveState(t *testing.T) {
 	}
 	if len(inspection.Eligible) != 1 || inspection.Eligible[0] != stale {
 		t.Fatalf("eligible=%v, want stale collection %q", inspection.Eligible, stale)
+	}
+}
+
+func TestFailedBacklogPausesCopiesUntilPhysicalCleanup(t *testing.T) {
+	fake := newFakeQdrant()
+	const alias = "fixture_search"
+	_, s := newTestGenerationStore(t, fake, alias)
+	s.maxUnfinishedCollections = 1
+	active := generationCollectionName(alias, "active")
+	missing := generationCollectionName(alias, "historical")
+	failed := generationCollectionName(alias, "failed")
+	fake.aliases[alias] = active
+	for _, name := range []string{active, failed, generationCollectionName(alias, "retired"), generationCollectionName("other", "failed")} {
+		fake.collections[name] = &fakeCollection{points: 1}
+	}
+	s.catalog = newLifecycleCatalogFixture(
+		GenerationRecord{Metadata: GenerationMetadata{ID: "active"}, CollectionName: active, State: GenerationStateActive},
+		GenerationRecord{Metadata: GenerationMetadata{ID: "historical"}, CollectionName: missing, State: GenerationStateFailed},
+		GenerationRecord{Metadata: GenerationMetadata{ID: "failed"}, CollectionName: failed, State: GenerationStateFailed},
+	)
+	if err := s.BeginGeneration(context.Background(), GenerationMetadata{ID: "next", Full: true}); err == nil {
+		t.Fatal("allowed new copy at limit")
+	}
+	if len(s.candidates) != 0 || len(fake.deletes) != 0 {
+		t.Fatal("admission changed generations")
+	}
+	delete(fake.collections, failed)
+	if err := s.checkGenerationBacklog(context.Background(), active); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestCleanupChecksEveryServingAliasAtDeletion(t *testing.T) {
+	fake := newFakeQdrant()
+	const alias = "fixture_search"
+	_, s := newTestGenerationStore(t, fake, alias)
+	active := generationCollectionName(alias, "active")
+	other := generationCollectionName(alias, "other")
+	fake.aliases[alias] = active
+	fake.aliases["retained-reader"] = other
+	fake.collections[active] = &fakeCollection{points: 1}
+	fake.collections[other] = &fakeCollection{points: 1}
+	s.catalog = newLifecycleCatalogFixture(GenerationRecord{Metadata: GenerationMetadata{ID: "other", CreatedAt: time.Now().Add(-24 * time.Hour)}, CollectionName: other, State: GenerationStateFailed})
+	ctx := context.Background()
+	plan, err := s.PreviewGenerationCleanup(ctx, DefaultGenerationRetentionPolicy(), "multi")
+	if err != nil || len(plan.Candidates) != 0 || !containsString(plan.Protected, other) {
+		t.Fatalf("preview %+v %v", plan, err)
+	}
+	if err := s.deleteGenerationCollection(ctx, other, active); err == nil {
+		t.Fatal("allowed deletion of another serving alias")
+	}
+	delete(fake.aliases, "retained-reader")
+	delete(fake.aliases, alias)
+	if err := s.deleteGenerationCollection(ctx, other, active); err == nil {
+		t.Fatal("allowed deletion after serving alias disappeared")
+	}
+	if len(fake.deletes) != 0 {
+		t.Fatal(fake.deletes)
+	}
+}
+
+func TestCandidateAccumulationStopsNewCopiesWithoutChangingCandidates(t *testing.T) {
+	const alias = "fixture_search"
+	fake := newFakeQdrant()
+	_, s := newTestGenerationStore(t, fake, alias)
+	s.maxUnfinishedCollections = 6
+	active := generationCollectionName(alias, "live")
+	fake.aliases[alias] = active
+	fake.collections[active] = &fakeCollection{points: 7}
+	records := []GenerationRecord{}
+	for _, id := range []string{"a", "b", "c", "d", "e", "f", "g"} {
+		name := generationCollectionName(alias, id)
+		fake.collections[name] = &fakeCollection{}
+		records = append(records, GenerationRecord{Metadata: GenerationMetadata{ID: id, CreatedAt: time.Now()}, CollectionName: name, State: GenerationStateCandidate})
+	}
+	s.catalog = newLifecycleCatalogFixture(records...)
+	if err := s.BeginGeneration(context.Background(), GenerationMetadata{ID: "next", Full: true}); err == nil {
+		t.Fatal("created another candidate with seven already present")
+	}
+	if len(s.candidates) != 0 || len(fake.deletes) != 0 || len(fake.collections) != 8 || fake.aliases[alias] != active {
+		t.Fatal("pausing copies changed the live alias or its candidates")
+	}
+	delete(fake.collections, records[6].CollectionName)
+	records[5].State = GenerationStateFailed
+	s.catalog = newLifecycleCatalogFixture(records...)
+	if err := s.checkGenerationBacklog(context.Background(), active); err == nil {
+		t.Fatal("mixed backlog did not count toward limit")
+	}
+	records[5].State = GenerationStateRetired
+	s.catalog = newLifecycleCatalogFixture(records...)
+	if err := s.checkGenerationBacklog(context.Background(), active); err != nil {
+		t.Fatal(err)
 	}
 }

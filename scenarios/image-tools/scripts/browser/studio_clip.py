@@ -25,8 +25,14 @@ def test_clip():
 def finish(page, asset, count, operation):
     page.locator(".ts-run").click()
     deadline=time.monotonic()+15
+    doc = None
     while time.monotonic()<deadline:
-        doc=request("GET","/steps",params={"kind":"picture","photo_id":asset})["items"][0]
+        # The first click can return before the server publishes its revision.
+        docs = request("GET","/steps",params={"kind":"picture","photo_id":asset})["items"]
+        if not docs:
+            time.sleep(.16)
+            continue
+        doc = docs[0]
         if len(doc["steps"])==count and doc["steps"][-1]["tool"]==operation:
             if doc["status"]=="completed":
                 assert doc.get("result_ref") and not doc.get("error")
@@ -43,6 +49,8 @@ def finish(page, asset, count, operation):
         time.sleep(.16)
     # A queued frame has not rendered. Report which boundary held this check
     # so a capacity refusal does not get mistaken for an encoder error.
+    if doc is None:
+        raise AssertionError(f"No revision published for {operation} after 15s")
     state = doc.get("active_job") or {"state": doc["status"]}
     raise AssertionError(f"No terminal result for {operation} after 15s, latest state {state}")
 

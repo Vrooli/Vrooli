@@ -9,8 +9,16 @@ Photos automatically.
 
 ## Bring pictures in
 
-A browser can send a single file or the files selected in a folder. A computer
-running Image Tools can also read explicitly configured local folders. To
+Use **Choose files** on the welcome page to copy photos or videos into the
+library. In Photos, you can also drop files on the gallery. Leave this tab
+open until the transfer finishes. The progress strip shows files checked
+against the number selected. If the connection fails, open the list of missed
+files. **Retry missed files** sends just those files with their original dates
+and albums. If you stop an upload, **Resume import** also includes files that
+never started. After closing the tab, select the source files again.
+The library recognizes existing copies.
+
+A computer running Image Tools can also read explicitly configured local folders. To
 allow that access, set `IMAGE_TOOLS_LIBRARY_SOURCES` in the application's
 environment to a JSON map of labels and absolute folder paths.
 
@@ -35,10 +43,18 @@ using Immich's database or importing its account permissions.
 
 Configured imports keep a snapshot of folder settings when the job starts.
 The snapshot governs depth, inclusion and exclusion patterns, accepted media
-formats, hierarchy, metadata extraction and default tags. Skip counts include
-filtered files and duplicate locations. With hierarchy disabled a short suffix
+formats, hierarchy, metadata extraction and default tags. The API counts
+duplicates and excluded files in `skipped`. The `excluded` subset lets Photos
+report files kept out by folder rules separately. With hierarchy disabled a short suffix
 keeps similar filenames distinct. The CLI refuses a folder containing a
 symlink to avoid reporting a partial comparison.
+
+For a phone on the same protected connection, open **My phone** and show
+the code on the computer. Scan it on the phone. The upload page reports new
+pictures, duplicates and the names of missed files. A code allows a single
+transfer. If a reply is lost, check Photos on the computer before issuing
+a new code. If you already have the library open on the phone, **Choose
+files** also works directly.
 
 Each leased upload commits the picture, location, outcome and audit record
 together. A retry after a lost response returns the original receipt as a
@@ -75,6 +91,11 @@ is limited to 128 megapixels and 30,000 pixels on either side.
 
 ## Browse, search and organize
 
+Use **Filter** to narrow Photos by favourites, star rating, year and media
+type. A search keeps these choices when you open a picture and return.
+On a phone, find **Filter** under **More**. A saved search applies the
+same criteria to the cover and the pictures in the album.
+
 The paths below are relative to `/api/v1/library/libraries/{library_id}`.
 The server determines the owner. Start with `GET /api/v1/library/libraries`
 and select a collection ID.
@@ -94,14 +115,15 @@ and select a collection ID.
 | `GET /albums` and `GET /subjects` | Names, visible member counts and an eligible cover ID |
 | `PUT /subjects/{id}/cover` | Choose an assigned photo with `{"asset_id":"…","region":{"x":0.2,"y":0.1,"width":0.4,"height":0.5}}`. The optional crop uses normalized, display-oriented coordinates. Clear the choice with `{"asset_id":""}`. |
 | `PUT /subjects/{id}` | Rename with `{"label":"Sam"}`. `DELETE` forgets the subject and linked regions. |
+| `PATCH /assets/review/batch` | Supply 1–200 unique `asset_ids` and any of `favorite`, `rating`, `note` and `review_state`. The operation changes the supplied fields together and preserves the others on each photo. A false flag, zero rating or empty note clears the corresponding value. |
 | `PUT /assets/{id}/private` | Set `{"private":true}` to move a picture to Private. An enforced restriction prevents making it public again. |
 | `POST /assets/{id}/trash` or `POST /assets/{id}/restore` | Move a picture to trash or restore it to its previous visibility |
 | `DELETE /trash` | Permanently delete trashed catalog entries. The server retries incomplete file deletion after restart. Linked source files stay untouched. |
 | `GET /tidy` | Returns cursor pages of candidate groups with equal perceptual hashes or low sharpness. Review suggestions before deleting anything. |
 | `POST /import` | Multipart `file`, `source_folder_id`, `relative_path` and optional `source_modified_at`, `capture_time_utc` and `album`. Existing manifest and package leases remain supported. |
 | `GET /sources` and `POST /sources` | List configured roots or start with `{"id":"…","kind":"folder","keep_copy":true}`. Allowed kinds are `folder`, `immich` and `takeout`. |
-| `GET /sources/{job_id}` | Returns `status`, `imported`, `skipped`, `failed` and `pending` |
-| `POST /pair` and `POST /pair/import` | Issue a token, then send multipart `token` and repeated `file` entries |
+| `GET /sources/{job_id}` | Returns `status`, `imported`, `skipped`, `excluded`, `failed` and `pending` |
+| `POST /pair` and `POST /pair/import` | Issue a token, then send multipart `token` and repeated `file` entries. Check the returned `imported`, `skipped` and `failed` counts and the filenames in `missed`. |
 
 People and pets use the first assigned eligible photo unless the owner chooses
 another. The response supplies `cover_asset_id` and, when available,
@@ -150,6 +172,14 @@ observation that is already running can finish.
 
 ## Choose what to export
 
+For a finished picture, open **Send out**. Compare the preview, dimensions
+and format. Square posts and fixed paper sizes use a centre crop. Confirm
+the intended use, then save the picture. Copy and Share appear on devices
+that support them. Copy uses PNG. Downloads and shares use a neutral filename
+such as `picture.jpg` to keep the source name and prompt private. The server
+checks each export again at delivery. You can cancel preparation. Once the
+download starts, follow it in the browser's downloads list.
+
 Use a selection ZIP when you need the originals and their catalog notes.
 It can include camera metadata, source locations, names and detected regions.
 Keep it private. The limits are 128 MiB of originals, 5,000 source locations
@@ -172,6 +202,20 @@ editing history and requires an empty destination.
 
 ## Move to another disk or computer
 
+In **Settings**, open **Take everything with you** and choose **Download
+library**. Wait for the browser to finish saving the ZIP. On a fresh
+installation, **Restore library** on the welcome page opens the same controls.
+If you have photos here already, choose the ZIP, turn on **Restore to a new
+library** and give the copy a name. The new library appears in **Settings**
+under **Photo libraries**. To switch, select a library and choose **Open Photos**.
+If a transfer stalls, **Stop waiting** ends the request from this tab. The
+server may already have saved the changes. Check **Photos** and **Settings**
+before retrying. After a failed restore, reuse the empty destination.
+A settings JSON file merges preferences separately. You can choose
+whether to include detection settings for that file.
+
+To move a library through the API, follow these steps.
+
 1. Connect any disks holding linked originals. Download `GET /backup` to
    the destination disk. Keep the ZIP private. It includes private and
    trashed originals as well as active media.
@@ -193,7 +237,11 @@ and the restored originals.
 
 Restore checks every member before publishing the catalog. It rejects edit
 cycles, missing parents and revisions attached to a different picture.
-Matching originals already present on the destination are reused. A failed
+Matching originals already present on the destination are reused. When
+other libraries or saved edits exist here, the restored catalog receives
+independent IDs. References inside edits and saved searches follow those IDs.
+A duplicate saved tool gets a suffix on its internal name so the existing
+tool keeps its links. A failed
 or interrupted write leaves a durable cleanup request for newly created
 files. On startup, cleanup checks live references again before removing
 anything. After a failed restore, reopen the empty destination and retry
@@ -228,6 +276,7 @@ temporary space.
 (cd api && go test ./internal/library ./internal/database ./internal/storage)
 make library-benchmark
 make library-scale-fixture
+IMAGE_TOOLS_TEST_SCRIPT=../scripts/browser/photo_transfers.py make browser-test
 make browser-scale
 make library-recovery
 (cd cli && go test ./domains/library)

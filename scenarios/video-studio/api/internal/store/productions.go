@@ -286,6 +286,20 @@ func (s *Store) initProductions(ctx context.Context) error {
 			record_json TEXT NOT NULL DEFAULT '{}',
 			updated_at TEXT NOT NULL
 		);`,
+		`CREATE TABLE IF NOT EXISTS channels (
+			id TEXT PRIMARY KEY,
+			kind TEXT NOT NULL DEFAULT '',
+			name TEXT NOT NULL DEFAULT '',
+			record_json TEXT NOT NULL DEFAULT '{}',
+			updated_at TEXT NOT NULL
+		);`,
+		`CREATE TABLE IF NOT EXISTS production_kits (
+			id TEXT PRIMARY KEY,
+			kind TEXT NOT NULL DEFAULT '',
+			name TEXT NOT NULL DEFAULT '',
+			record_json TEXT NOT NULL DEFAULT '{}',
+			updated_at TEXT NOT NULL
+		);`,
 		`CREATE TABLE IF NOT EXISTS productions (
 			id TEXT PRIMARY KEY,
 			title TEXT NOT NULL,
@@ -1093,6 +1107,92 @@ func (s *Store) GetCapability(ctx context.Context, id string) (map[string]any, e
 		return nil, err
 	}
 	return rec, nil
+}
+
+// --- Generic record registries (reference channels, production kits) ---
+
+func (s *Store) upsertRecordJSON(ctx context.Context, table string, rec map[string]any) error {
+	id := capabilityString(rec, "id")
+	if id == "" {
+		return errors.New("record id required")
+	}
+	raw, err := json.Marshal(rec)
+	if err != nil {
+		return err
+	}
+	updated := now()
+	_, err = s.db.ExecContext(ctx,
+		`INSERT INTO `+table+`(id,kind,name,record_json,updated_at) VALUES(?,?,?,?,?)
+		 ON CONFLICT(id) DO UPDATE SET kind=excluded.kind, name=excluded.name, record_json=excluded.record_json, updated_at=excluded.updated_at`,
+		id, capabilityString(rec, "kind"), capabilityString(rec, "name"), string(raw), updated)
+	return err
+}
+
+func (s *Store) listRecordJSON(ctx context.Context, table, orderBy string) ([]map[string]any, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT record_json FROM `+table+` ORDER BY `+orderBy)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []map[string]any{}
+	for rows.Next() {
+		var raw string
+		if err := rows.Scan(&raw); err != nil {
+			return nil, err
+		}
+		rec := map[string]any{}
+		if err := json.Unmarshal([]byte(raw), &rec); err != nil {
+			return nil, err
+		}
+		out = append(out, rec)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) getRecordJSON(ctx context.Context, table, id string) (map[string]any, error) {
+	var raw string
+	err := s.db.QueryRowContext(ctx, `SELECT record_json FROM `+table+` WHERE id=?`, id).Scan(&raw)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	rec := map[string]any{}
+	if err := json.Unmarshal([]byte(raw), &rec); err != nil {
+		return nil, err
+	}
+	return rec, nil
+}
+
+// UpsertChannel stores a reference-channel decomposition record.
+func (s *Store) UpsertChannel(ctx context.Context, rec map[string]any) error {
+	return s.upsertRecordJSON(ctx, "channels", rec)
+}
+
+// ListChannels returns all reference-channel records ordered by kind then id.
+func (s *Store) ListChannels(ctx context.Context) ([]map[string]any, error) {
+	return s.listRecordJSON(ctx, "channels", "kind, id")
+}
+
+// GetChannel returns one reference-channel record.
+func (s *Store) GetChannel(ctx context.Context, id string) (map[string]any, error) {
+	return s.getRecordJSON(ctx, "channels", id)
+}
+
+// UpsertProductionKit stores a production-kit record.
+func (s *Store) UpsertProductionKit(ctx context.Context, rec map[string]any) error {
+	return s.upsertRecordJSON(ctx, "production_kits", rec)
+}
+
+// ListProductionKits returns all production-kit records ordered by kind then id.
+func (s *Store) ListProductionKits(ctx context.Context) ([]map[string]any, error) {
+	return s.listRecordJSON(ctx, "production_kits", "kind, id")
+}
+
+// GetProductionKit returns one production-kit record.
+func (s *Store) GetProductionKit(ctx context.Context, id string) (map[string]any, error) {
+	return s.getRecordJSON(ctx, "production_kits", id)
 }
 
 func (s *Store) ListCampaignStyleCards(ctx context.Context, campaign, excludeID string) ([]map[string]any, error) {

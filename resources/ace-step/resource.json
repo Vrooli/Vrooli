@@ -2,6 +2,9 @@
   "$schema": "../../.vrooli/schemas/resource.schema.json",
   "name": "ace-step",
   "display_name": "ACE-Step 1.5",
+  "plain_name": "Music",
+  "job": "make",
+  "sleeps_when_unused": true,
   "description": "Governed, headless ACE-Step 1.5 text-to-music generation with pinned source, wheels, and model artifacts.",
   "storage": {
     "entries": {

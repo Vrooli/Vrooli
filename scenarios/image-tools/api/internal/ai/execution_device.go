@@ -6,7 +6,6 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
-	"time"
 
 	"image-tools/internal/modelenv"
 	"image-tools/internal/models"
@@ -45,28 +44,6 @@ func pythonProbeCommand(ctx context.Context, python string, args ...string) *exe
 	cmd := exec.CommandContext(ctx, python, args...)
 	cmd.Env = inferenceEnvironment(pythonRuntimeEnv(python))
 	return cmd
-}
-
-func probeTorchCUDA(ctx context.Context, python string) bool {
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	if python == "" {
-		return false
-	}
-	cmd := pythonProbeCommand(ctx, python, "-c", "import torch; print('cuda-ready' if torch.cuda.is_available() else 'cpu-only')")
-	out, err := cmd.Output()
-	return err == nil && strings.TrimSpace(string(out)) == "cuda-ready"
-}
-
-func probeONNXCUDA(ctx context.Context, python string) bool {
-	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
-	defer cancel()
-	if python == "" {
-		return false
-	}
-	code := "import torch, onnxruntime as ort; print('cuda-ready' if torch.cuda.is_available() and 'CUDAExecutionProvider' in ort.get_available_providers() else 'cpu-only')"
-	out, err := pythonProbeCommand(ctx, python, "-c", code).Output()
-	return err == nil && strings.TrimSpace(string(out)) == "cuda-ready"
 }
 
 // SupportsGPUUUID names backends that can bind execution to the exact physical

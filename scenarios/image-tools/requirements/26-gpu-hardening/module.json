@@ -19,6 +19,18 @@
           "phase": "business",
           "status": "planned",
           "notes": "Gather release-specific evidence on each supported GPU and OS combination."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/ai/gpu_capability_live_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/ai/providers_test.go",
+          "phase": "unit",
+          "status": "implemented"
         }
       ],
       "criticality": "P2"

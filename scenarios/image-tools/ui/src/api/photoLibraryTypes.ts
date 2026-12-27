@@ -74,6 +74,11 @@ export interface PhotoAssetReviewFilters {
 }
 
 export interface PhotoAssetStructuralFilters {
+  album_id?: string;
+  subject_id?: string;
+  media_kind?: "image" | "video";
+  year?: number;
+  month?: number;
   min_width?: number;
   max_width?: number;
   min_height?: number;
@@ -296,18 +301,22 @@ export interface PhotoImportRun {
   updated_at: string;
 }
 
+export const PHOTO_IMPORT_OUTCOMES = [
+  "unsupported_media",
+  "unsupported_format",
+  "excluded_by_settings",
+  "too_large",
+  "image_dimensions_limit",
+  "invalid_image",
+  "upload_failed",
+  "duplicate_linked",
+] as const;
+
 export interface PhotoImportRunItem {
   relative_path: string;
   size_bytes: number;
   state: "pending" | "imported" | "skipped" | "failed";
-  outcome_code?:
-    | "unsupported_media"
-    | "unsupported_format"
-    | "excluded_by_settings"
-    | "too_large"
-    | "invalid_image"
-    | "upload_failed"
-    | "duplicate_linked";
+  outcome_code?: (typeof PHOTO_IMPORT_OUTCOMES)[number];
   error?: string;
   asset_id?: string;
   blob_ref?: string;

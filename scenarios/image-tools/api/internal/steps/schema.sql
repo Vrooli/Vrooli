@@ -94,6 +94,7 @@ CREATE TABLE IF NOT EXISTS step_attempt (
   error_text TEXT NOT NULL DEFAULT '',
   PRIMARY KEY(revision_id,position,attempt)
 );
+CREATE INDEX IF NOT EXISTS idx_step_attempt_job ON step_attempt(job_id,revision_id);
 
 -- A name belongs to a saved tool. Older clients use a slug while Studio uses
 -- the picture id. An archived alias prevents a legacy import from reviving it.

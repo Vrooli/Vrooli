@@ -557,7 +557,9 @@ func main() {
 		log.Fatalf("analysis service init failed: %v", err)
 	}
 
+	reporter := &analysisH.Reporter{Service: analysisService, Store: blobStore}
 	for _, op := range internalanalysis.List() {
+		dispatcher.Register(op.Name, reporter.Run)
 		dispatcher.RegisterAdmission(op.Name, analysisService.Admit)
 	}
 	qualityRunner := &internalquality.Runner{Evaluator: &internalquality.Evaluator{
@@ -699,6 +701,7 @@ func main() {
 		clipModels.Profiles[operation] = profile
 	}
 	decisions.HoldReview = aiEngine.HoldReview
+	decisions.AcquireReview = sharedcapacity.AcquireScoped
 	decisions.ModelFor = func(op string) string { return clipModels.Profiles[op].ModelID }
 	opsH.RegisterVideoRunner(dispatcher, blobStore, imageCapacity, safetyGate, clipModels, analysisService)
 	// Register the AI op runners on the dispatcher (the jobs Manager fans its

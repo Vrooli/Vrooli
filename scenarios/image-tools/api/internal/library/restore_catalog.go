@@ -12,7 +12,16 @@ func (s *restoreState) applyCatalog(ctx context.Context, tx *sql.Tx) error {
 	if err := requireEmpty(ctx, tx, s.Library); err != nil {
 		return err
 	}
-	if err := s.each(ctx, func(row archiveRow) error { return s.apply(ctx, tx, row) }); err != nil {
+	ids, err := destinationIDs(ctx, tx, s.Library)
+	if err != nil {
+		return err
+	}
+	if err := s.each(ctx, func(row archiveRow) error {
+		if err := ids.translate(ctx, tx, s, row); err != nil {
+			return err
+		}
+		return s.apply(ctx, tx, row)
+	}); err != nil {
 		return err
 	}
 	for picture, head := range s.heads {

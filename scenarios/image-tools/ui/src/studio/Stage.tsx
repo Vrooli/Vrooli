@@ -6,7 +6,7 @@ import type { Size } from "./model";
 import { BrushSurface } from "./Brush";
 import { Preview } from "./Preview";
 import { Compare, Results } from "./Compare";
-import { bandValues, updateSetting } from "./model";
+import { bandValues, updateSetting, wordTool, sketch } from "./model";
 import { mediaUrl } from "./media";
 import type { Editor } from "./useEditor";
 
@@ -33,6 +33,18 @@ function Blank({editor:e}:{editor:Editor}) {
   const input=step?.input_ref;
   const reference=step?.reference_ref;
   return <div className="ts-blank">
+    {!input && !reference && !e.paint && !e.busy && step && (e.card===wordTool || e.card===sketch) &&
+      <button className="ts-sketch" onClick={()=>e.brush(undefined,true)}>
+        <svg viewBox="0 0 228 112" aria-hidden="true" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M5 88q38-4 58 1m106-3q33 2 51-2M16 97l20-1m133 3 27-1M45 104l24-1m52 2 31-1" opacity=".5"/>
+          <path d="M42 94q14 0 23-10l12 1 11-7 29-6 22 5 13 11 18 4m-91 2 53 1m-39-9 17-2m-12-8 5-41 20-1 6 40M99 34l1-4 25-1 1 5m-22-5 1-12 16 1v11m-19-12 11-8 11 9m-11-9V4m-2 68V62q2-4 6 0v10m-5-31v3m2 6v3"/>
+          <path stroke="#c32e4d" strokeWidth="3" d="M102 47l20-6m-21 18 23-7"/>
+          <path className="ts-beam" d="M132 22l69-10m-69 13 59 6" stroke="#c32e4d"/>
+          <path d="M34 36q6-1 9 4 2-5 10-6m-1 17q5 0 7 3 3-4 7-4"/>
+        </svg>
+        <span>{e.tr("Sketch on this canvas")}</span>
+        <small dir="ltr">{String(e.size.width)+" × "+String(e.size.height)+" px"}</small>
+      </button>}
     {input && <img className="ts-guide" src={mediaUrl(e.libraryId,input)} alt={e.tr("The original")}/>}
     {reference && <img className="ts-pin" src={mediaUrl(e.libraryId,reference)} alt={e.tr("Reference photo")}/>}
   </div>;
@@ -71,7 +83,7 @@ function useZoom(size:Size, disabled:boolean) {
   function end(e:PointerEvent<HTMLButtonElement>) {pointers.current.delete(e.pointerId);}
   useEffect(()=>{
     function key(event:KeyboardEvent){
-      if(disabled || !(event.target instanceof HTMLElement) || event.target.closest("input,textarea,dialog,select") || event.ctrlKey || event.metaKey) return;
+      if(disabled || document.querySelector("dialog[open]") || !(event.target instanceof HTMLElement) || event.target.closest("input,textarea,dialog,select") || event.ctrlKey || event.metaKey) return;
       if(event.key==="+" || event.key==="=") more(1.3);
       if(event.key==="-") more(.77);
       if(event.key==="0") more(0);
@@ -93,8 +105,7 @@ export function Stage({editor:e}:{editor:Editor}) {
   useEffect(()=>()=>window.clearTimeout(delay.current),[]);
   const cropping=!held && !step?.off && step?.tool===toolById.crop?.id;
   const bounds=held && e.opening.photo ? e.opening.photo : size;
-  const ratio=e.blank || cropping ? (Number(step?.params?.width)||bounds.width)/(Number(step?.params?.height)||bounds.height) : bounds.width/bounds.height;
-  const slow=e.busy && (e.picture?.active_job || e.steps.some(s=>s.slow && !s.off && s.state!=="good"));
+  const ratio=cropping ? (Number(step?.params?.width)||bounds.width)/(Number(step?.params?.height)||bounds.height) : bounds.width/bounds.height;
   const draft = !!step && !step.off && (e.dirty || !step.result_ref) && !!prior;
   const media = held ? original : draft ? prior : current;
   const clip = video && !/\.(png|gif|jpg|webp|apng)$/i.test(media);
@@ -105,7 +116,7 @@ export function Stage({editor:e}:{editor:Editor}) {
   if(e.takes) return <Results editor={e}/>;
   return <div className="ts-stage" data-clip={clip}>
     <div className="ts-bounds">
-      <div className="ts-figure" ref={zoom.ref} aria-busy={e.busy || e.pendingArea}
+      <div className="ts-figure" ref={zoom.ref} aria-busy={e.busy || e.pendingArea || e.sizing}
         style={{...dimensions,transform:["translate(",x,"px,",y,"px) scale(",z,")"].join("")}}
         onWheel={event=>{if(!paint) zoom.more(event.deltaY<0?1.1:.91);}}>
         {clip ? <video src={currentURL} controls playsInline onTimeUpdate={event=>setTime(Math.round(event.currentTarget.currentTime*1000))}><track kind="captions"/></video> :
@@ -128,7 +139,7 @@ export function Stage({editor:e}:{editor:Editor}) {
         </Bands>}
       </div>
     </div>
-    {!e.blank && <div className="ts-under">
+    {!e.blank && !paint && <div className="ts-under">
       {test ? <>
         <strong>{tr(test.name)}</strong>{tr("Tap the band you like")}
         <IconButton label={tr("Close")} onClick={()=>e.setTest(undefined)}><X size={18}/></IconButton>
@@ -157,6 +168,8 @@ export function Stage({editor:e}:{editor:Editor}) {
       </>}
     </div>}
     {e.target && !e.pendingArea && <button className="ts-progress" onClick={()=>e.locate("")}>{tr("Tap in the photo")} · {e.target} <X size={16}/></button>}
-    {(slow || e.pendingArea) && <button className="ts-progress" title={tr("Jobs")} onClick={()=>void e.leave("/activity")}>{e.pendingArea ? tr("Finding the edge…") : e.progressLabel}</button>}
+    {e.pendingArea && <div role="status" className="ts-progress">{tr("Finding the edge…")}</div>}
+    {e.imageError ? <div role="alert" className="ts-progress">{tr("This photo could not be opened.")} <button className="line" onClick={()=>void e.reloadImage()}>{tr("Try again")}</button></div> :
+      e.sizing && !e.busy && <div role="status" className="ts-progress">{tr("Loading…")}</div>}
   </div>;
 }

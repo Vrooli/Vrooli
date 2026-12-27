@@ -36,18 +36,20 @@ it("loads a local preview only and frees it on failure", async () => {
 
 it("a single tap paints a round area in both the preview and uploaded mask", async () => {
   const done = vi.fn();
-  const arc = vi.fn();
-  const fill = vi.fn();
-  const ctx = { arc, fill, fillRect: vi.fn(), beginPath: vi.fn() };
+  const context = () => ({ arc: vi.fn(), fill: vi.fn(), fillRect: vi.fn(), beginPath: vi.fn() });
+  const preview = context();
+  const output = context();
   vi.stubGlobal("PointerEvent", MouseEvent);
-  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(ctx as unknown as CanvasRenderingContext2D);
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(function (this: HTMLCanvasElement) {
+    return (this.isConnected ? preview : output) as unknown as CanvasRenderingContext2D;
+  });
   vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation((fn) =>
     fn(new Blob(["mask"], { type: "image/png" })),
   );
   upload.mockResolvedValue({ ref: "selected" });
   const { container, click } = page(<TrialArea file={file} done={done} />);
   const image = await screen.findByRole("img");
-  Object.defineProperties(image, { naturalWidth: { value: 640 }, naturalHeight: { value: 480 } });
+  Object.defineProperties(image, { naturalWidth: { value: 3200 }, naturalHeight: { value: 2400 } });
   fireEvent.load(image);
   const canvas = container.querySelector("canvas");
   if (!canvas) throw new Error("Missing brush");
@@ -55,11 +57,12 @@ it("a single tap paints a round area in both the preview and uploaded mask", asy
   canvas.getBoundingClientRect = () => new DOMRect(0, 0, 320, 240);
   expect(screen.getByRole("button", { name: /Use this area/ })).toBeDisabled();
   fireEvent.pointerDown(canvas, { clientX: 100, clientY: 115 });
-  expect(arc).toHaveBeenCalledWith(200, 230, 38, 0, Math.PI * 2);
+  expect(preview.arc).toHaveBeenCalledWith(562.5, 646.875, 106.875, 0, Math.PI * 2);
+  expect(preview.fill).toHaveBeenCalled();
   await click(/^Use this area$/);
   await waitFor(() => expect(done).toHaveBeenCalledWith("selected"));
-  expect(arc).toHaveBeenCalledTimes(2);
-  expect(fill).toHaveBeenCalledTimes(2);
+  expect(output.arc).toHaveBeenCalledWith(1000, 1150, 190, 0, Math.PI * 2);
+  expect(output.fill).toHaveBeenCalledOnce();
   expect(upload).toHaveBeenCalledOnce();
-  expect(upload).toHaveBeenCalledWith(expect.any(Blob));
+  expect(upload).toHaveBeenCalledWith(expect.any(Blob), expect.any(AbortSignal));
 });

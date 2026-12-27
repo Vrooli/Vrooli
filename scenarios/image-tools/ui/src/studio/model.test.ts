@@ -4,6 +4,9 @@ import type { Step } from "../api/steps";
 import { before, bestOrder, duplicate, errorText, explainFailure, missing, newStep, planWords, prepareCopy, previewRef, remove, toolName, updateSetting } from "./model";
 
 describe("guidance before starting an edit",()=>{
+  it.each([[20000,320],[16384,16384],[-1,256],[328.3,768]])("keeps %i by %i out of the drawing buffer",(width,height)=>{
+    expect(missing({id:"m",tool:"text_to_image",params:{width,height,prompt:"Moon"}},false)).toBe("The image dimensions exceed the limit.");
+  });
   it.each([
     ["retired", "Unavailable tool"],
     ["pose_generate", "Describe the picture first."],

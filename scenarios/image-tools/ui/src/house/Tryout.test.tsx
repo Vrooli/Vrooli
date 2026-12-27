@@ -49,22 +49,17 @@ vi.mock("../api/ai", () => ({
     return Promise.resolve({ jobId: String(sample.batches.push(params)) });
   },
 }));
-vi.mock("../api/jobs", () => ({
-  JobState: { SUCCEEDED: 3 },
-  jobsClient: {
-    watchJob: async function* () {
-      yield await Promise.resolve({ progress: 100 });
-    },
-    getJob: ({ id }: { id: string }) =>
-      Promise.resolve({
-        job: {
-          id,
-          state: sample.failed ? 4 : 3,
-          error: sample.failed ? "Job stopped" : "",
-          resultRef: id + ".jpg",
-          resultMeta: { cover: String(sample.cover) },
-        },
-      }),
+vi.mock("../api/jobs", async (original) => ({
+  ...(await original<typeof import("../api/jobs")>()),
+  followJob: async (id: string, _signal: AbortSignal, progress: (event: { progress: number }) => void) => {
+    progress({ progress: 100 });
+    return Promise.resolve({
+      id,
+      state: sample.failed ? 4 : 3,
+      error: sample.failed ? "Job stopped" : "",
+      resultRef: id + ".jpg",
+      resultMeta: { cover: String(sample.cover) },
+    });
   },
 }));
 
@@ -177,7 +172,7 @@ it("retries broken images and interrupted rounds without recording extra votes",
   await user.click(screen.getByRole("button", { name: /Try again/ }));
   const choose = await screen.findByRole("button", { name: /second is better/ });
   expect(sample.pick).not.toHaveBeenCalled();
-  expect(sample.batches).toHaveLength(4);
+  expect(sample.batches).toHaveLength(2);
   for (const image of screen.getAllByRole("img")) fireEvent.load(image);
   sample.failed = true;
   await user.click(choose);
@@ -186,5 +181,5 @@ it("retries broken images and interrupted rounds without recording extra votes",
   await user.click(screen.getByRole("button", { name: /Try again/ }));
   await screen.findByRole("button", { name: /second is better/ });
   expect(sample.pick).toHaveBeenCalledOnce();
-  expect(sample.batches).toHaveLength(7);
+  expect(sample.batches).toHaveLength(5);
 });

@@ -679,3 +679,33 @@ func TestSelectModelHonoursTheCallersRoutingPolicy(t *testing.T) {
 		t.Fatalf("local model reported no geometry %v; the caller has nothing to size from", g)
 	}
 }
+
+// The catalog and operation picker expose approximate MiB, while the setup
+// review exposes bytes. A pinned snapshot must agree across both surfaces.
+func TestCatalogSizesTrackTheInstallationPlan(t *testing.T) {
+	h, reg := newTestHandler(t, cpuOnlyHost)
+	res, err := h.ListModels(t.Context(), connect.NewRequest(&modelsv1.ListModelsRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	checked := 0
+	for _, item := range res.Msg.GetModels() {
+		m, ok := reg.ByID(item.GetId())
+		if !ok || !m.RequiresWeights() || m.Source.Manual {
+			continue
+		}
+		expected, _ := m.Source.DeclaredInstallBytes(m.SizeMBApprox, m.BuildExpansion())
+		if expected == 0 {
+			continue
+		}
+		checked++
+		estimate := int64(item.GetSizeMbApprox()) << 20
+		if diff := estimate - expected; diff < -(1<<19) || diff > 1<<19 {
+			t.Errorf("%s catalog %.2f GB, plan %.2f GB", m.ID, float64(estimate)/1e9, float64(expected)/1e9)
+		}
+	}
+	if checked == 0 {
+		t.Fatal("no catalog entries checked")
+	}
+	t.Logf("compared %d catalog entries with disk planning", checked)
+}

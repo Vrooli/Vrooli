@@ -1,32 +1,48 @@
 import { useState } from "react";
-import { ChevronDown, Minus, Plus, X } from "lucide-react";
-import { ingredients, local, useModels, useStyles, type Maker } from "./useMaker";
+import { Check, ChevronDown, ChevronRight, CircleCheck, Download, Minus, Plus, X } from "lucide-react";
+import { ingredients, localReady, modelPath, useMaker, useStyles, type Maker } from "./useMaker";
 import { type Step } from "../api/steps";
-import { explainFailure, isModel, missing, pose } from "./model";
+import { readinessLabel, remote, size } from "../house/modelStatus";
+import { bytes } from "../house/data";
+import { asksConsent, isModel, missing, pose } from "./model";
 import { IconButton, Sheet } from "../app/controls";
 import type { Editor } from "./useEditor";
 import { Ring } from "./Compare";
 import { Preview } from "./Preview";
 
 export function ModelPicker({editor:e}:{editor:Editor}) {
+  return e.step ? <Choices editor={e} step={e.step}/> : null;
+}
+
+function Choices({editor:e,step}:{editor:Editor;step:Step}) {
   const {tr}=e;
-  const models=useModels(e.step?.tool ?? "");
+  const maker=useMaker(e,step);
   return <Sheet title={tr("Made by")} onClose={()=>e.setSheet(undefined)}>
-    <div className="ts-options">
-      {models.data?.candidates.map(item=>{
+    <div className="ts-maker-menu">
+      <p>{tr("Studio uses local models. No prompts or photos go to an online provider.")}</p>
+      {maker.checking && <p role="status">{tr("Checking models…")}</p>}
+      {maker.failed && <p role="alert">{tr("Could not check which models are ready.")} <button className="line" onClick={maker.refresh}>{tr("Check again")}</button></p>}
+      {maker.candidates.map(item=>{
         const m=item.model;
         if(!m)return null;
-        const ready=item.readyState==="ready" && local(m.backend);
-        return <button key={m.id} disabled={!ready} aria-pressed={(e.step?.model || models.data.selectedId)===m.id}
-          onClick={()=>{e.patch({model:m.id});e.setSheet(undefined);}}>
-          <b>{m.name || m.id}</b>
-          <small>{e.expert && m.id+" · "}{tr(local(m.backend)?item.readyState.replace(/_/g," "):"Online · choose a local model")}
-            {m.sizeMbApprox>0 && " · "+String(m.sizeMbApprox)+" MB"} {item.caveat}
-          </small>
+        const ready=localReady(item);
+        const away=remote(m);
+        const chosen=maker.model===m.id;
+        const amount=chosen && maker.download ? maker.download : size(m);
+        return <button key={m.id} disabled={away} aria-pressed={chosen}
+          onClick={()=>{
+            if (ready) {e.patch({model:m.id});e.setSheet(undefined);}
+            else void e.leave(modelPath(maker.operation,m.id));
+          }}>
+          <span><b dir="auto">{m.name || m.id}</b>
+            <small>{e.expert && m.id+" · "}{tr(away?"Online · choose a local model":readinessLabel(item))}
+              {amount>0 && <> · <bdi dir="ltr">{bytes(amount)}</bdi></>}
+            </small>
+          </span>
+          {ready ? chosen ? <Check size={19}/> : <CircleCheck size={17}/> : !away && <ChevronRight size={18}/>}
         </button>;
       })}
-      {models.error && <p role="alert">{models.error.message}</p>}
-      <button className="line" onClick={()=>void e.leave("/toolkit?tab=models&operation="+encodeURIComponent(e.card?.runs || e.step?.tool || ""))}>{tr("Manage models")}</button>
+      <button className="line" onClick={()=>void e.leave(modelPath(maker.operation))}>{tr("Manage models")}</button>
     </div>
   </Sheet>;
 }
@@ -64,11 +80,31 @@ export function Ingredients({editor:e,step}:{editor:Editor;step:Step}) {
   </div>;
 }
 
+function Recovery({editor:e,maker}:{editor:Editor;maker:Maker}) {
+  const {tr}=e;
+  const {alternative,unavailable}=maker;
+  if (maker.checking || (maker.checkingFit && !maker.failed)) return null;
+  if (maker.failed) return <button onClick={maker.refresh}>{tr("Check again")}</button>;
+  if (maker.clash) return <button onClick={()=>e.setSheet("model")}>{tr("Change model")}</button>;
+  const styles=unavailable && maker.candidates.some(c=>c.model?.id===maker.model && localReady(c));
+  return <div className="ts-next">
+    {styles ? <button onClick={()=>void e.leave("/toolkit?tab=learned&adapter="+encodeURIComponent(unavailable))}>
+      {tr("Manage styles")}
+    </button> : alternative ?
+      <button onClick={()=>e.patch({model:alternative.id})}>{tr("Use")} <bdi>{alternative.name || alternative.id}</bdi></button> :
+      <button onClick={()=>void e.leave(modelPath(maker.operation,maker.hosted?undefined:maker.model))}>
+        <Download size={16}/>{tr("Manage models")}
+      </button>}
+    <button onClick={()=>e.setSheet("model")}>{tr("Change model")}</button>
+  </div>;
+}
+
 export function Run({editor:e,step,maker}:{editor:Editor;step:Step;maker?:Maker}) {
   const {tr,card,prior}=e;
   const [n,setCount]=useState(Math.max(1,Math.min(4,Number(step.params?.variations)||1)));
-  if (!card || (!isModel(card) && !e.video)) return null;
-  const issue=maker?.gate || tr(missing(step,!!prior)) || tr(explainFailure(step.error??""));
+  if (!card || (!isModel(card) && card.engine!=="video" && !e.video)) return null;
+  const issue=maker?.gate || tr(missing(step,!!prior)) || (asksConsent(card) && e.affirmed!==step.id ?
+    tr("Confirm that everyone shown has agreed to this edit and where it will run.") : "");
   const others=e.steps.filter(s=>s!==step && !s.off && (s.state==="old" || s.state==="waiting"));
   const blocked=others.find(s=>s.error || missing(s,true));
   const hasMany=card.settings.some(s=>s.id==="variations");
@@ -83,19 +119,26 @@ export function Run({editor:e,step,maker}:{editor:Editor;step:Step;maker?:Maker}
         <button className="line" disabled={!e.original && step.results.length<2} onClick={()=>e.setCompare(true)}>{tr("Compare two")}</button>
       </div>
     </>}
-    {issue && !e.failure && <div className="ts-hint" role="status">{issue} {maker?.gate && <button onClick={()=>e.setSheet("model")}>{tr("Change model")}</button>}</div>}
+    {issue && !e.busy && !e.failure && <div className="ts-hint" role="status">
+      {maker && !maker.ready && maker.status && !maker.checking && !maker.failed && <strong><bdi>{maker.name}</bdi></strong>}
+      <span>{issue}</span>{maker?.estimate && <> · <bdi dir="ltr">≈{maker.estimate}</bdi></>}
+      {maker?.gate && <Recovery editor={e} maker={maker}/>}
+    </div>}
     {!!others.length && <div className="ts-hint">{tr("Steps")} · {others.length+1}
       {blocked && <button onClick={()=>e.select(e.steps.indexOf(blocked))}>{tr("Review before making")}</button>}
     </div>}
     {e.remaining>0 && <button className="line" onClick={()=>e.session.stopAfterCurrent()}>{tr("Stop after this picture")} · {e.remaining}</button>}
+    {!issue && !e.busy && !e.failure && <p className="ts-cost">
+      {tr("This computer")} · {tr("No usage fee")}{maker && <> · {maker.timing}{hasMany && n>1 && " "+tr("per picture")}</>}
+    </p>}
     <div className="ts-run-row">
-      <button className="ts-run" onClick={()=>void e.session.make(step.id,hasMany?n:1)} disabled={!!issue || !!blocked || e.busy || e.saving || !!step.off}>
+      <button className="ts-run" onClick={()=>void e.session.make(step.id,hasMany?n:1,maker?.model)} disabled={!!issue || !!blocked || e.busy || e.saving || !!step.off || !!e.failure}>
         {e.busy ? e.progressLabel : tr(step.state==="good"?"Make more":step.state==="old"?"Make again":"Make")}
-        {!e.busy && <>{hasMany && " "+String(n)}<small>{tr("free")}</small></>}
+        {!e.busy && hasMany && " "+String(n)}
       </button>
       {hasMany && <div className="ts-number">
-        <IconButton label={tr("Fewer pictures")} disabled={n<=1} onClick={()=>setCount(n-1)}><Minus size={17}/></IconButton>{n}
-        <IconButton label={tr("More pictures")} disabled={n>=4} onClick={()=>setCount(n+1)}><Plus size={17}/></IconButton>
+        <IconButton label={tr("Fewer pictures")} disabled={e.busy || n<=1} onClick={()=>setCount(n-1)}><Minus size={17}/></IconButton>{n}
+        <IconButton label={tr("More pictures")} disabled={e.busy || n>=4} onClick={()=>setCount(n+1)}><Plus size={17}/></IconButton>
       </div>}
     </div>
   </div>;
@@ -106,9 +149,11 @@ export function ModelFields({editor:e, step, maker}:{editor:Editor;step:Step;mak
   return <div className="ts-section">
     <h3>{tr("Made by")}</h3>
     <button className="ts-pick" onClick={()=>e.setSheet("model")}>
-      <span>{maker.name}<small>{tr("This computer")} · {maker.timing}</small></span><ChevronDown size={15}/>
+      <span><bdi>{maker.name}</bdi><small>
+        {maker.hosted ? tr("Online · choose a local model") : maker.checking ? tr("Checking models…") :
+          maker.ready ? <>{maker.status} · {maker.timing}</> : maker.status}
+      </small></span><ChevronDown size={15}/>
     </button>
-    {maker.reason && <small className="soft">{maker.reason}</small>}
     {maker.clash && <button className="line" onClick={()=>e.field("adapters",ingredients(step).filter(a=>a.adapter_id!==maker.clash?.adapter_id))}>{tr("Remove the style")}</button>}
   </div>;
 }

@@ -1,0 +1,17 @@
+.tz-house a.tz-signal {
+  display:flex; flex:0 0 auto; align-items:center; gap:10px; min-width:0; overflow:hidden;
+  border-radius:12px; min-height:54px; padding:10px 12px; position:relative;
+  color:var(--ink); background:var(--field); font-variant-numeric:tabular-nums;
+}
+.tz-signal:hover { background:var(--press) }
+.tz-signal > span { min-width:0; flex:1; display:grid; line-height:1.4; font-size:.82rem }
+.tz-signal strong { font-weight:640; font-size:.875rem }
+.tz-signal > span > span { color:var(--soft) }
+.tz-signal strong,.tz-signal > span > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.tz-signal > i { position:absolute; inset-block-end:0; inset-inline-start:0; height:3px; background:var(--ruby); transition:width .25s ease }
+.tz-nav .tz-signal { margin-block:10px }
+@media(max-width:759px) {
+  .tz-house a.tz-signal { border-radius:0; min-height:44px; padding:6px 16px }
+  .tz-signal > span { display:flex; gap:8px; align-items:center; justify-content:space-between }
+  .tz-signal strong { max-width:46% }
+}

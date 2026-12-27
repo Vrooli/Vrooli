@@ -37,12 +37,14 @@ export const transport = createScenarioConnectTransport({ baseUrl: API_BASE });
 export class ApiError extends Error {
   readonly code: string;
   readonly status: number;
+  readonly details: Readonly<Record<string, string>>;
 
   constructor(envelope: ErrorEnvelope, status: number) {
-    super(`${envelope.code}: ${envelope.message}`);
+    super(envelope.message);
     this.name = "ApiError";
     this.code = envelope.code;
     this.status = status;
+    this.details = envelope.details;
   }
 }
 
@@ -52,17 +54,18 @@ export function makeApiError(code: string, message: string, status = 500): ApiEr
 }
 
 export async function decodeApiError(res: Response): Promise<ApiError> {
-  let envelope: ErrorEnvelope;
+  const text = await res.text();
   try {
-    const json = toJsonValue(await res.json());
-    envelope = fromJson(ErrorEnvelopeSchema, json, PROTO_READ_OPTIONS);
+    const envelope = fromJson(ErrorEnvelopeSchema, toJsonValue(JSON.parse(text)), PROTO_READ_OPTIONS);
+    if (envelope.message) return new ApiError(envelope, res.status);
   } catch {
-    envelope = create(ErrorEnvelopeSchema, {
-      code: "internal",
-      message: `unexpected ${res.status} response (no envelope)`,
-    });
+    // Plain text still comes from older file transfer handlers. Never pass
+    // an HTML gateway response or a failed JSON decoder to the interface.
+    if ((res.status < 500 || res.status === 503) && text.trim() && !/^\s*[<{[]/.test(text)) {
+      return makeApiError("request_failed", text.trim().slice(0, 360), res.status);
+    }
   }
-  return new ApiError(envelope, res.status);
+  return makeApiError("internal", `unexpected ${res.status} response (no envelope)`, res.status);
 }
 
 export async function uploadFile(path: string, formData: FormData, options: { headers?: HeadersInit; signal?: AbortSignal } = {}): Promise<Response> {

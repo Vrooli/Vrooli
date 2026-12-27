@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { restApiUrl } from "../api/client";
+import { decodeApiError, restApiUrl } from "../api/client";
 import type { SendSource } from "../app/workspace";
 import { jsonRequest } from "./data";
 
@@ -33,26 +33,55 @@ export function useDecision(input: { ref: string; sell?: boolean }, enabled = tr
   return useQuery({
     queryKey: ["send", input],
     enabled,
-    queryFn: ({ signal }) => jsonRequest<Answer>("/safety/send/check", "POST", input, signal),
+    queryFn: async ({ signal }) => {
+      const answer = await jsonRequest<Answer | null>("/safety/send/check", "POST", input, signal);
+      if (
+        typeof answer?.id !== "string" ||
+        !answer.id.trim() ||
+        !["allow", "ask", "refuse"].includes(answer.verdict) ||
+        (answer.because != null &&
+          (!Array.isArray(answer.because) ||
+            !answer.because.every(
+              (reason: NonNullable<Answer["because"]>[number] | null) =>
+                typeof reason?.id === "string" && typeof reason.why === "string" && Number.isFinite(reason.level),
+            ))) ||
+        (answer.must != null && !Array.isArray(answer.must)) ||
+        (answer.verdict !== "allow" && !answer.because?.some((reason) => reason.why))
+      ) {
+        throw new Error("Couldn’t verify this export.");
+      }
+      return answer;
+    },
     retry: false,
     gcTime: 0,
   });
 }
 
-export async function exportFile(request: { ref: string; format: string }, name: string) {
+export async function exportFile(
+  request: { ref: string; format: string },
+  { signal }: { signal?: AbortSignal } = {},
+) {
   const res = await fetch(restApiUrl("/safety/send"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(request),
     cache: "no-store",
+    signal,
   });
-  if (!res.ok) {
+  if (res.status === 409) {
     const answer = (await res.json().catch(() => null)) as { because?: { why: string }[]; message?: string } | null;
     throw new Error(answer?.because?.[0]?.why || answer?.message || res.statusText);
   }
-  if (!res.headers.get("X-Decision-ID") || !res.headers.get("Content-Type")?.startsWith("image/"))
+  if (!res.ok) throw await decodeApiError(res);
+  if (
+    !res.headers.get("X-Decision-ID")?.trim() ||
+    res.headers.get("Content-Type")?.split(";")[0] !== "image/" + request.format
+  )
     throw new Error("The export has no release receipt.");
   const blob = await res.blob();
-  const base = name.replace(/\.[A-Za-z0-9]{2,5}$/, "").replace(/[/\\]/g, "-") || "photo";
-  return new File([blob], base + "." + (request.format === "jpeg" ? "jpg" : request.format), { type: blob.type });
+  signal?.throwIfAborted();
+  if (!blob.size) throw new Error("The exported file is empty.");
+  // The local title can be a prompt or private camera filename. Deliver the
+  // same neutral name as the server on disk, the clipboard and the share sheet.
+  return new File([blob], "picture." + (request.format === "jpeg" ? "jpg" : request.format), { type: blob.type });
 }

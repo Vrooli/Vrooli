@@ -2,7 +2,31 @@
 
 ## Progress Log
 
-### 26 December 2026
+### Production polish beginning 26 December 2026
+
+The same edit now survives a trip to model setup, an interrupted request and a second writer. Studio distinguishes access refusals, missing safety review, unavailable models, storage and spending. It can keep both edits after a conflict. A copied draft needs fresh approval for a new external operation. A failed render cannot silently export the original.
+
+| Journey | Observed behavior |
+|---|---|
+| Library | A single sparse batch review updates selected fields and preserves unrelated notes. Phone transfer, interruption, retry and restore into a separate library ran in isolated homes. |
+| Work | A queued report remained readable after completion. Active jobs lead the list. Held work stops asking for progress. Browser checks followed the receipt to the output and exercised loss of contact and cancellation. |
+| Setup | The model sheet separates files, first-use dependencies, temporary space and disk reserve. Selection, availability, defaults, failed setup and recovery ran with the real client. Japanese and Arabic checks included large type and 320-pixel layouts. |
+| Spending | The service includes pending work in admission and reports recorded cost separately. Saving a stale limit returned HTTP 412. The browser retained the proposed value, read the newer limit and exercised both choices. Zero blocked paid work. |
+| Commerce | A disposable shop issued a signed household file. Two installations exercised checkout cancellation, return, rejection, offline restoration and refund during a batch. The refund stopped further edits and preserved undo. The payment redirect and buyer were simulated. The ordinary installation remains free. |
+| Operations | Twelve isolated groups ran 63 checks with 60 inspected outputs across 52 operations. All 39 compute tools, five reports and eight AI operations produced checked results. The other checks covered two withheld outputs and reconnection followed by cancellation. Ten local model folders were exercised on CPU. |
+| Cost | At 1800 × 1200, median allocations for lighting fell from 34.61 to 8.66 MB. An unscaled color print fell from 26.86 to 0.92 MB and a one-bit print from 26.90 to 9.62 MB. Host load varied too much to infer a general latency gain. |
+
+All 13 registered browser journeys passed in sequence against one set of client, API and test binaries. The indexed 200,000-photo run used memory-backed storage. It decoded its first full thumbnail in 266 ms, received 400 previews for 400 requested items and kept 52 images mounted. No frame was blank or undecoded over 160 frames and 9,920 pixels of scrolling. Earlier runs took 731 ms and 1,907 ms. The latter missed the first-thumbnail budget. The 40-picture batch produced 38 edits and two expected bounds errors. Undo restored all 40. In a separate masked edit, 29,330 pixels changed inside and zero outside.
+
+The UI passed 552 tests in 56 files. Statement and line coverage reached 91.79%, branches 88.32% and functions 84.88%. Type checking, lint and all 80 API and 28 CLI packages with tests passed. The six recordings cover desktop and touch exports, conflict recovery, purchase review, cancellation, offline restoration, refund and undo. Local playback and file links were checked at widths of 1440, 390 and 320 pixels.
+
+The 27 December restart and readiness check passed. Both services reported the same build and all 40 client files matched the recording build. A forced startup download failure caused one automatic retry. A later failure left the draft intact until the person editing chose to reload. Test Genie `20261227-050351-4eec3165` passed 25 of 27 phases. The startup retry and a more precise Toolkit assertion cleared both failures. Run `20261227-052855-05510398` passed quality, unit and experience.
+
+Architecture Cartographer derived 12 domains. All 125 code references from 50 requirements resolve to one owner each. The other requirements include attended trials and release evidence. The package inventory covers 112 Go packages across API handlers, internal packages and CLI groups. The notification type belongs to the component that displays it, breaking its import cycle with the queue. Test Genie `20261227-054233-ce39a6ea` passed architecture and documentation with the findings recorded in the [open problems](PROBLEMS.md#architecture-drift).
+
+Use the [testing guide](TESTING.md) for repeatable checks and the [evidence limits](PROBLEMS.md) for remaining release work. The research topic `image-tools-foundation` retains the receipts under `work/tarazed/polish`, including `capabilities/qualification.json` and the commerce exercise.
+
+### First v4.1 release on 26 December 2026
 
 The home UI now opens Photos and the first import page. Studio and Make use the shared picture history. A saved tool, a batch and a one-photo edit read the same step definitions. The public scenario name and command remain `image-tools`.
 
@@ -17,7 +41,7 @@ The home UI now opens Photos and the first import page. Studio and Make use the 
 | Model choice | Six local CPU operations on three synthetic repairs. The next choice followed three controlled votes. The recorded effect establishes preference handling, independent of visual quality. |
 | Payment boundary | Two isolated installations accepted a signed test receipt. A signed refund blocked replay. No money moved. |
 
-The running home installation and the UI used for recording have matching client files. `make verify-running` also checks the service identity and actual browser rendering. The previous build was rejected when compared with the same running server. All eight [browser scripts](TESTING.md#browser-evidence) passed twice after capacity became available. The home restart and wait succeeded at the new 45% host memory pressure limit. The API and UI reported the same build and startup operation. The empty home library and all six installed models survived the restart.
+At the first release the running home installation matched the UI used for recording. `make verify-running` also checks the service identity and actual browser rendering. The previous build was rejected when compared with the same running server. The eight [browser scripts](TESTING.md#browser-evidence) registered then passed twice after capacity became available. The home restart and wait succeeded at the new 45% host memory pressure limit. The API and UI reported the same build and startup operation. The empty home library and all six installed models survived the restart.
 
 The wider Test Genie release run `20261226-172622-85a309f4` passed 26 phases. Security flagged three lease field descriptions, the media format pattern and two uses of a general-purpose random generator for inference seeds. The library now uses one name for the shared lease field and a descriptive media pattern name. The generated endpoint contract stayed byte-identical. Direct requests and Studio use one system randomness source in the same 31-bit range. Replaying an edit keeps explicit zero and the generated seed. The four affected Go packages passed, including three consecutive runs of the focused replay and seed tests.
 

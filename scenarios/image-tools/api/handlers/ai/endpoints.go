@@ -11,6 +11,7 @@ import (
 // — image bytes can't ride a proto field, but params and the submit result stay
 // proto-typed (see the proto_payloads declaration).
 var Endpoints = []module.EndpointDescriptor{
+	spendingEndpoint(),
 	{
 		ID: "ai_submit_stored", Path: aiconnect.AIServiceSubmitStoredAIProcedure, Method: "POST",
 		Summary:     "Admit one retry-safe AI job from owned source and mask blobs",

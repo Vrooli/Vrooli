@@ -96,3 +96,22 @@ func TestMatchSourceFrameWithoutASourceOrARaster(t *testing.T) {
 		t.Fatalf("non-raster: policy %q rewritten %v err %v", policy, rewritten, err)
 	}
 }
+
+func TestDenoiseKeepsSourceFrameWhenProviderEnlargesIt(t *testing.T) {
+	dir := t.TempDir()
+	src := writeFrameImage(t, dir, "source.png", 64, 48)
+	for _, op := range []string{"denoise", "upscale"} {
+		dst := writeFrameImage(t, dir, "output.png", 256, 192)
+		policy, _, err := matchSourceFrame(op, src, dst, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		w, h := frameSize(t, dst)
+		if op == "denoise" && (policy != framePolicyResample || w != 64 || h != 48) {
+			t.Fatalf("denoise enlarged input to %dx%d, %q", w, h, policy)
+		}
+		if op == "upscale" && (policy != framePolicyModel || w != 256 || h != 192) {
+			t.Fatalf("upscale lost requested size %dx%d, %q", w, h, policy)
+		}
+	}
+}

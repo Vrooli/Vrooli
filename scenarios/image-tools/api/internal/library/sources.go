@@ -79,6 +79,7 @@ type libraryJob struct {
 	Imported int    `json:"imported"`
 	Failed   int    `json:"failed"`
 	Skipped  int    `json:"skipped"`
+	Excluded int    `json:"excluded"`
 	Pending  int    `json:"pending"`
 }
 
@@ -440,8 +441,8 @@ func (r *SQLRepository) sourceStatus(ctx context.Context, lib, id string) (libra
 	var job libraryJob
 	err := r.read.QueryRowContext(ctx, `SELECT j.id,CASE WHEN j.status='completed' THEN 'complete' ELSE j.status END,
 COUNT(*) FILTER(WHERE state='imported'),COUNT(*) FILTER(WHERE state='failed'),
-COUNT(*) FILTER(WHERE state='skipped'),COUNT(*) FILTER(WHERE state='pending')
-FROM photo_ingest j LEFT JOIN photo_ingest_item i ON i.run_id=j.id WHERE j.source<>'' AND j.library_id=? AND j.id=? GROUP BY j.id`, lib, id).Scan(&job.ID, &job.Status, &job.Imported, &job.Failed, &job.Skipped, &job.Pending)
+COUNT(*) FILTER(WHERE state='skipped'), COUNT(*) FILTER(WHERE state='skipped' AND asset_id=''),COUNT(*) FILTER(WHERE state='pending')
+FROM photo_ingest j LEFT JOIN photo_ingest_item i ON i.run_id=j.id WHERE j.source<>'' AND j.library_id=? AND j.id=? GROUP BY j.id`, lib, id).Scan(&job.ID, &job.Status, &job.Imported, &job.Failed, &job.Skipped, &job.Excluded, &job.Pending)
 	if errors.Is(err, sql.ErrNoRows) {
 		err = ErrNotFound
 	}

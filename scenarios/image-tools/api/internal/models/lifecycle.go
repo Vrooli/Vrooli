@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 	"time"
 )
 
@@ -166,8 +165,8 @@ func (in *Installer) lifecycleFromInstallRecord(ctx context.Context, m Model, kn
 	return observed, nil
 }
 
-// An existing file is evidence only for the model named by the install row.
-func (m Model) installedAt(rec InstallRecord) bool {
+// InstalledAt checks the listed install claim against its model and filesystem path.
+func (m Model) InstalledAt(rec InstallRecord) bool {
 	return rec.ID == m.ID && rec.Installed && pathExists(rec.Path)
 }
 
@@ -178,7 +177,7 @@ func (in *Installer) installation(ctx context.Context, m Model, known *InstallRe
 		return rec, true
 	}
 	if known != nil {
-		return *known, m.installedAt(*known)
+		return *known, m.InstalledAt(*known)
 	}
 	return in.installedRecord(ctx, m.ID)
 }
@@ -199,8 +198,7 @@ func (in *Installer) observeLifecycle(ctx context.Context, m Model, r ModelLifec
 	// A catalog pin may change after a prior install was marked ready. Its
 	// recorded acquisition digest must still match the current pin before old
 	// smoke evidence can make the newly described artifact runnable.
-	if m.Source.Checksum.Status == "pinned" && m.Source.Checksum.Value != "" &&
-		!strings.EqualFold(installed.Checksum, m.Source.Checksum.Value) {
+	if !m.Source.MatchesCatalogPin(installed.Checksum) {
 		return r.observed(ModelStale, "artifact_pin_changed")
 	}
 	artifactHash := installed.Checksum

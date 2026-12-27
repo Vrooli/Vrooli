@@ -3,7 +3,7 @@ import { useGo } from "../app/navigation";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Cloud, Download, Image, Plus, Search } from "lucide-react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { useWorkspace } from "../app/workspace";
 import { IconButton, Sheet } from "../app/controls";
 import { tools, toolById, toolGroups, type Tool } from "../api/tools.generated";
@@ -18,6 +18,8 @@ import { InlineError } from "./fields";
 import { Models } from "./Models";
 import { ImportTools, Learned } from "./Learned";
 import { Tryout } from "./Tryout";
+import { catalogBytes, managed, remote } from "./modelStatus";
+import "./toolkit.css";
 
 const images = import.meta.glob<string>("../assets/toolkit/*.webp", {
   eager: true,
@@ -35,20 +37,23 @@ const groups = Array.from(new Set([...tools.map((t) => t.group)]));
 export function ToolkitPage() {
   const w = useWords();
   const [route, navigate] = useSearchParams();
+  const state: unknown = useLocation().state;
   // A router transition can lag behind typing. Commit both filters from
   // the same draft so choosing an operation cannot restore a cleared query.
   const [draft, edit] = useState<{ route: URLSearchParams; value: URLSearchParams }>();
   const params = draft?.route === route ? draft.value : route;
-  const filterBy = (key: "q" | "operation", value: string) => {
+  const filterBy = (key: "q" | "operation" | "model" | "adapter" | "tool", value: string) => {
     const next = new URLSearchParams(params);
     if (value) next.set(key, value);
     else next.delete(key);
     edit({ route, value: next });
-    navigate(next, { replace: key === "q" });
+    navigate(next, { state, replace: key !== "operation" });
   };
   const { phone } = useWorkspace();
   const [add, setAdd] = useState(false);
   const tab = params.get("tab") || "tools";
+  const currentModel = params.get("model") || "";
+  const currentAdapter = params.get("adapter") || "";
   const query = params.get("q") || "";
   const filter = query.trim().toLocaleLowerCase();
   if (tab === "try") return <Tryout />;
@@ -58,7 +63,7 @@ export function ToolkitPage() {
         {!phone && <h1>{w("Toolkit")}</h1>}
         <div role="group" aria-label={w("Show")} className="sw3">
           {tabs.map(([id, title]) => (
-            <button key={id} type="button" aria-pressed={tab === id} onClick={() => navigate({ tab: id })}>
+            <button key={id} type="button" aria-pressed={tab === id} onClick={() => navigate({ tab: id }, { state })}>
               {w(title)}
             </button>
           ))}
@@ -67,7 +72,8 @@ export function ToolkitPage() {
         <label className="find">
           <Search size={18} />
           <input
-            type="search" data-testid={selectors.surface.toolkit}
+            type="search"
+            data-testid={selectors.surface.toolkit}
             value={query}
             placeholder={w("Find")}
             aria-label={w("Find in the toolkit")}
@@ -87,13 +93,19 @@ export function ToolkitPage() {
       </header>
       <div key={tab} className="scroll ht-catalog">
         {tab === "models" ? (
-          <Models query={filter} operation={params.get("operation") || ""} select={(op) => filterBy("operation", op)} />
+          <Models
+            query={filter}
+            operation={params.get("operation") || ""}
+            select={(op) => filterBy("operation", op)}
+            modelId={currentModel}
+            closeModel={() => filterBy("model", "")}
+          />
         ) : tab === "learned" ? (
-          <Learned query={filter} />
+          <Learned query={filter} adapterId={currentAdapter} closeAdapter={() => filterBy("adapter", "")} />
         ) : tab === "mine" ? (
           <SavedTools query={filter} />
         ) : (
-          <Tools query={filter} />
+          <Tools query={filter} selectedId={params.get("tool")} select={(id) => filterBy("tool", id)} />
         )}
       </div>
       {add && <ImportTools close={() => setAdd(false)} styles={tab === "learned"} />}
@@ -101,16 +113,25 @@ export function ToolkitPage() {
   );
 }
 
-function Tools({ query }: { query: string }) {
+function Tools({
+  query,
+  selectedId,
+  select,
+}: {
+  query: string;
+  selectedId: string | null;
+  select: (id: string) => void;
+}) {
   const w = useWords();
   const models = useModels();
   const { expert } = useWorkspace();
-  const [selected, open] = useState<Tool>();
+  const selected = tools.find((tool) => tool.id === selectedId);
   const entries = tools.filter((t) =>
     [t.name, t.id, t.summary, t.line, w(t.name), w(t.line)].join(" ").toLocaleLowerCase().includes(query),
   );
   return (
     <>
+      <InlineError error={models.error} retry={() => void models.refetch()} />
       {groups.map((key) => {
         const section = entries.filter((t) => t.group === key);
         if (!section.length) return null;
@@ -123,13 +144,16 @@ function Tools({ query }: { query: string }) {
             <div className="ht-tool-grid">
               {section.map((tool) => {
                 const image = tool.preview && images["../assets/toolkit/" + tool.preview + ".webp"];
-                const available = models.data?.filter((m) => m.enabled && m.operations.includes(tool.id));
-                const local = available?.filter((m) => m.backend !== "openrouter");
+                const available = models.data?.filter(
+                  (m) =>
+                    m.enabled && m.operations.includes(tool.runs || tool.id) && (!tool.model || m.id === tool.model),
+                );
+                const local = available?.filter((m) => !remote(m));
                 const size = local?.length
-                  ? Math.min(...local.map((m) => (m.install?.installed ? 0 : m.sizeMbApprox)))
+                  ? Math.min(...local.map((m) => (m.install?.installed || managed(m) ? 0 : m.sizeMbApprox)))
                   : 0;
                 return (
-                  <button className="ht-tool" key={tool.id} type="button" onClick={() => open(tool)}>
+                  <button className="ht-tool" key={tool.id} type="button" onClick={() => select(tool.id)}>
                     <span className="ht-shot">
                       {image ? <img alt="" src={image} loading="lazy" /> : <ToolIcon icon={tool.icon} size={24} />}
                     </span>
@@ -138,7 +162,7 @@ function Tools({ query }: { query: string }) {
                       <small>{expert ? tool.id : w(tool.line || tool.summary)}</small>
                       {size > 0 ? (
                         <small>
-                          <Download size={13} /> {bytes(size * 1e6)}
+                          <Download size={13} /> <bdi dir="ltr">≈ {bytes(catalogBytes(size))}</bdi>
                         </small>
                       ) : available?.length && !local?.length ? (
                         <small>
@@ -154,7 +178,7 @@ function Tools({ query }: { query: string }) {
         );
       })}
       {!entries.length && <p className="soft">{w("No tool called that.")}</p>}
-      {selected && <ToolSheet tool={selected} close={() => open(undefined)} />}
+      {selected && <ToolSheet key={selected.id} tool={selected} close={() => select("")} />}
     </>
   );
 }
@@ -225,7 +249,14 @@ function ToolSheet({ tool, close }: { tool: Tool; close: () => void }) {
         )}
         {(!card || expert) && <code className="ht-code">{tool.cli}</code>}
         {tool.engine === "ai" && (
-          <Link className="line" to={"/toolkit?tab=models&operation=" + encodeURIComponent(tool.id)}>
+          <Link
+            className="line"
+            to={
+              "/toolkit?tab=models&operation=" +
+              encodeURIComponent(tool.runs || tool.id) +
+              (tool.model ? "&model=" + encodeURIComponent(tool.model) : "")
+            }
+          >
             {w("See the models")}
             <ArrowRight size={17} />
           </Link>
@@ -251,7 +282,9 @@ function SavedTools({ query }: { query: string }) {
         {w("A tool you made is a few steps saved together. It asks only for the parts you want to change.")}
       </p>
       <InlineError error={saved.error} retry={() => void saved.refetch()} />
-      {!list?.length && !saved.isLoading && (
+      {saved.isLoading && <p role="status">{w("Loading…")}</p>}
+      {!list?.length && !!saved.data?.length && <p className="soft">{w("No tool called that.")}</p>}
+      {!list?.length && !saved.isLoading && !saved.error && (
         <Link className="line" to="/">
           {w("Open a photo to make a tool")}
           <ArrowRight size={18} />

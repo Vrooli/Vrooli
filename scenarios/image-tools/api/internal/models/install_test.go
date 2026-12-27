@@ -745,6 +745,16 @@ func TestAdoptExistingRecordsAReceiptWithoutMovingBytes(t *testing.T) {
 	if !f.in.Installed(ctx, installTestModelID) {
 		t.Fatal("an adopted model must count as installed")
 	}
+	f.in.DiskAdmission = nil
+	if _, err := f.in.Install(ctx, installTestModelID, nil); err != nil || f.downloads != 0 {
+		t.Fatalf("revalidating adopted files requested another acquisition: %v (downloads %d)", err, f.downloads)
+	}
+	if err := os.WriteFile(file, append(f.payload, '!'), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.in.Install(ctx, installTestModelID, nil); err == nil {
+		t.Fatal("adopted content change should require acquisition")
+	}
 	if _, err := os.Stat(file); err != nil {
 		t.Fatalf("adoption must not move bytes: %v", err)
 	}
@@ -822,5 +832,90 @@ func TestAdoptExistingRejectsAssetOutsideReceiptTree(t *testing.T) {
 	}
 	if f.in.Installed(context.Background(), installTestModelID) {
 		t.Fatal("rejected adoption left an installed receipt")
+	}
+}
+
+func TestLifecycleHonoursPinnedAssetAfterAdoption(t *testing.T) {
+	f := newInstallFixture(t)
+	const id = "u2netp"
+	ctx := t.Context()
+	m, ok := f.in.Reg.ByID(id)
+	if !ok || len(m.Source.Assets) != 1 {
+		t.Fatal("expected a single catalog asset")
+	}
+	pin := sha256Hex(f.payload)
+	m.Source.Assets = []fetch.Asset{{URL: "https://example.test/weights.bin", Filename: "weights.bin", SHA256: pin}}
+	m.Source.Checksum.Value = pin
+	m.Source.Checksum.Status = "pinned"
+	f.in.Reg.byID[id] = m
+	dir := f.in.modelDir(id)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "weights.bin"), f.payload, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	rec, err := f.in.AdoptExisting(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rec.Checksum == pin || rec.Checksum == "" {
+		t.Fatal("adoption must retain the complete tree receipt")
+	}
+	state, err := f.in.Lifecycle(ctx, id)
+	if err != nil || state.Reason == "artifact_pin_changed" || state.ArtifactHash != rec.Checksum {
+		t.Fatalf("adoption made verified assets stale: %+v (%v)", state, err)
+	}
+	m.Source.Checksum.Value = strings.Repeat("a", 64)
+	state, err = f.in.LifecycleFromInstallList(ctx, m, rec, true)
+	if err != nil || state.Reason != "artifact_pin_changed" || state.State != ModelStale {
+		t.Fatalf("conflicting catalog pin: %+v (%v)", state, err)
+	}
+}
+
+// Older versions captured the first entry, which could be metadata instead
+// of the pinned model weights. Repair only after rechecking all the files.
+func TestExplicitCheckCorrectsVerifiedMetadataReceipt(t *testing.T) {
+	f := newInstallFixture(t)
+	const id = "metadata-model"
+	m, err := f.in.Resolve(t.Context(), installTestModelID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.ID = id
+	dir := f.in.modelDir(id)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	files := []struct {
+		name    string
+		content []byte
+	}{{"config.bin", bytes.Repeat([]byte("config"), 500)}, {"weights.bin", f.payload}}
+	m.Source = Source{}
+	for _, file := range files {
+		m.Source.Assets = append(m.Source.Assets, fetch.Asset{URL: "https://fixture.invalid/" + file.name, Filename: file.name, SHA256: sha256Hex(file.content)})
+		if err := os.WriteFile(filepath.Join(dir, file.name), file.content, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	m.Source.Checksum = fetch.Checksum{Status: "pinned", Value: m.Source.Assets[1].SHA256}
+	ctx := t.Context()
+	if err := f.in.AddCustom(ctx, m); err != nil {
+		t.Fatal(err)
+	}
+	f.in.DiskAdmission = nil
+	rec := InstallRecord{ID: id, Installed: true, Path: dir, Checksum: m.Source.Assets[0].SHA256}
+	if err := f.in.State.Set(ctx, rec); err != nil {
+		t.Fatal(err)
+	}
+	if state, err := f.in.Lifecycle(ctx, id); err != nil || state.Reason != "artifact_pin_changed" {
+		t.Fatalf("unverified receipt should be stale: %+v %v", state, err)
+	}
+	if _, err := f.in.Install(ctx, id, nil); err != nil {
+		t.Fatal(err)
+	}
+	got, ok, err := f.in.State.Get(ctx, id)
+	if err != nil || !ok || got.Checksum != m.Source.Checksum.Value || f.downloads != 0 {
+		t.Fatalf("expected corrected weights receipt without downloading: %+v %v", got, err)
 	}
 }

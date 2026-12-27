@@ -645,6 +645,42 @@
       ]
     },
     {
+      "id": "ai_spending",
+      "path": "/api/v1/ai/spending",
+      "method": "GET",
+      "summary": "Review online spending",
+      "description": "This computer shows the owner's recorded and pending online costs this UTC month and the service limits. Other owners' spending stays private.",
+      "category": "ai",
+      "response": {
+        "type": "object",
+        "properties": {
+          "daily_limit_usd": "number",
+          "default_job_limit_usd": "number",
+          "pending_usd": "number",
+          "recorded_usd": "number",
+          "resets_at": "string"
+        }
+      },
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "This computer shows the owner's recorded and pending online costs this UTC month and the service limits. Other owners' spending stays private.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
       "id": "ai_submit_stored",
       "path": "/vrooli.image_tools.v1.ai.AIService/SubmitStoredAI",
       "method": "POST",
@@ -811,7 +847,7 @@
       "path": "/api/v1/analysis/{operation}",
       "method": "POST",
       "summary": "Run an analysis operation on an uploaded image",
-      "description": "Executes one analysis op on a multipart-uploaded image. The `file` part carries the image bytes; the structured result is returned as AnalyzeResponse (protojson). `probe` is pure-Go; model-backed operations require their backend and selected model. `face_detection` returns anonymous geometry only and does not recognize identity.",
+      "description": "Submit `file` or `input_ref` for an AnalyzeResponse. Send Prefer: respond-async for a 202 job ID, then use WatchJob or WaitJob and fetch the JSON report from resultRef. Use Idempotency-Key for retries. Face detection returns anonymous geometry only.",
       "category": "analysis",
       "errors": [
         {
@@ -820,9 +856,19 @@
           "description": "Malformed multipart form or missing image part"
         },
         {
+          "status": 403,
+          "code": "forbidden",
+          "description": "The picture cannot be used for this operation"
+        },
+        {
           "status": 404,
           "code": "not_found",
-          "description": "Unknown analysis operation"
+          "description": "Unknown operation or missing input reference"
+        },
+        {
+          "status": 409,
+          "code": "conflict",
+          "description": "This idempotency key belongs to a different request"
         },
         {
           "status": 413,
@@ -836,8 +882,8 @@
         },
         {
           "status": 503,
-          "code": "internal",
-          "description": "Model-backed op's backend/model is not installed"
+          "code": "unavailable",
+          "description": "Analysis scheduling, model or report unavailable"
         }
       ],
       "examples": [
@@ -1134,11 +1180,12 @@
       "path": "/vrooli.image_tools.v1.jobs.JobsService/ListJobs",
       "method": "POST",
       "summary": "List recent jobs",
-      "description": "Returns recent durable jobs, newest first. Pass the returned next_cursor to continue through older jobs.",
+      "description": "By default, lists newest jobs by submission. Set activity to include all active jobs on the first page, followed by results ordered by completion. Pass next_cursor with the same view to continue.",
       "category": "jobs",
       "request": {
         "type": "object",
         "properties": {
+          "activity": "boolean (all active work, then history)",
           "cursor": "opaque cursor from the previous page",
           "limit": "int32 (0 = server default)"
         }
@@ -1713,6 +1760,7 @@
       "response": {
         "type": "object",
         "properties": {
+          "excluded": "integer, subset of skipped",
           "failed": "integer",
           "id": "string",
           "imported": "integer",
@@ -1750,6 +1798,7 @@
       "response": {
         "type": "object",
         "properties": {
+          "excluded": "integer, subset of skipped",
           "failed": "integer",
           "id": "string",
           "imported": "integer",
@@ -1828,7 +1877,9 @@
         "type": "object",
         "properties": {
           "failed": "integer",
-          "imported": "integer"
+          "imported": "integer",
+          "missed": "array<string>, failed file names",
+          "skipped": "integer"
         }
       },
       "rest_exception": {
@@ -2023,6 +2074,60 @@
           "status": 400,
           "code": "invalid_request",
           "description": "The selected IDs or review values are invalid"
+        },
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "One or more photos are absent or not owned by this identity"
+        }
+      ],
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "The route requires the authenticated collection owner and write capability.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "photo_asset_review_batch_patch",
+      "path": "/api/v1/library/libraries/{library_id}/assets/review/batch",
+      "method": "PATCH",
+      "summary": "Change selected photo review fields",
+      "description": "Changes only the supplied review fields on up to 200 owned photos in one transaction. Omitted fields retain each photo's values.",
+      "category": "library",
+      "request": {
+        "type": "object",
+        "properties": {
+          "asset_ids": "array<string>, 1–200 unique IDs",
+          "favorite": "optional boolean",
+          "note": "optional string, max 2,000 Unicode characters",
+          "rating": "optional integer, 0–5",
+          "review_state": "optional unreviewed|keep|reject"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "updated_count": "integer"
+        }
+      },
+      "errors": [
+        {
+          "status": 400,
+          "code": "invalid_request",
+          "description": "Supply at least one review field and valid photo IDs"
         },
         {
           "status": 404,
@@ -10074,6 +10179,32 @@
       "rest_exception": {
         "reason": "browser_surface",
         "note": "Studio revisions describe an ordered, manifest-defined graph of typed tool settings.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "license_offer",
+      "path": "/api/v1/license/offer",
+      "method": "POST",
+      "summary": "Check the household price",
+      "description": "Read the public shop catalog on request without sharing photos or license details.",
+      "category": "license",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "The desktop owner explicitly asks the packaged shop for a current offer.",
         "proto_payloads": {
           "request": {
             "transport": "json",

@@ -308,7 +308,24 @@ func (s Source) installAssets(pinned string) ([]Asset, error) {
 	if err != nil {
 		return nil, err
 	}
-	if !s.HasRepo() && strings.TrimSpace(assets[0].SHA256) == "" {
+	if s.HasRepo() {
+		return assets, nil
+	}
+	// The primary asset carries the catalog checksum. Florence and SigLIP,
+	// for example, list their small configuration files before the weights.
+	// ResolvedAssets returns a copy, so this does not reorder the catalog.
+	if pin := s.Checksum.Value; pin != "" {
+		for i, asset := range assets {
+			if strings.EqualFold(pin, asset.SHA256) {
+				assets[0], assets[i] = assets[i], assets[0]
+				return assets, nil
+			}
+		}
+		if strings.TrimSpace(assets[0].SHA256) != "" {
+			return nil, fmt.Errorf("%w: catalog checksum does not identify any declared asset", ErrChecksumMismatch)
+		}
+	}
+	if strings.TrimSpace(assets[0].SHA256) == "" {
 		assets[0].SHA256 = s.pin(pinned)
 	}
 	return assets, nil

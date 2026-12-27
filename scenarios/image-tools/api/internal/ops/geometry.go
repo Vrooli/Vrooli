@@ -3,6 +3,8 @@ package ops
 import (
 	"fmt"
 	"image"
+	"image/draw"
+	"math"
 
 	"github.com/disintegration/imaging"
 )
@@ -56,26 +58,22 @@ func Crop(img image.Image, p *Settings) (image.Image, error) {
 	return imaging.Crop(img, rect), nil
 }
 
-// Rotate rotates by p.Angle degrees counter-clockwise. Exact multiples of 90
-// use the lossless fast paths; arbitrary angles fill exposed corners with the
-// (optional) background color and expand the canvas.
+// Rotate preserves all pixels for quarter turns. At other angles, centre
+// the result on the original canvas unless the caller asks to expand it.
 func Rotate(img image.Image, p *Settings) (image.Image, error) {
 	bg, err := parseHexColor(p.Background)
 	if err != nil {
 		return nil, err
 	}
-	switch normAngle(p.Angle) {
-	case 0:
-		return imaging.Clone(img), nil
-	case 90:
-		return imaging.Rotate90(img), nil
-	case 180:
-		return imaging.Rotate180(img), nil
-	case 270:
-		return imaging.Rotate270(img), nil
-	default:
-		return imaging.Rotate(img, p.Angle, bg), nil
+	turned := imaging.Rotate(img, p.Angle, bg)
+	if p.Expand || math.Mod(p.Angle, 90) == 0 {
+		return turned, nil
 	}
+	size := img.Bounds().Size()
+	canvas := imaging.New(size.X, size.Y, bg)
+	at := size.Sub(turned.Bounds().Size()).Div(2)
+	draw.Draw(canvas, turned.Bounds().Add(at), turned, image.Point{}, draw.Src)
+	return canvas, nil
 }
 
 // Flip mirrors the image along p.Axis ("horizontal" | "vertical").
@@ -141,24 +139,6 @@ func dimOr(v, fallback int) int {
 		return fallback
 	}
 	return v
-}
-
-// normAngle returns the angle if it is an exact multiple of 90 within
-// [0,360), else -1 (signaling the arbitrary-angle path).
-func normAngle(a float64) int {
-	if a != float64(int(a)) {
-		return -1
-	}
-	n := int(a) % 360
-	if n < 0 {
-		n += 360
-	}
-	switch n {
-	case 0, 90, 180, 270:
-		return n
-	default:
-		return -1
-	}
 }
 
 // anchoredPoint computes the top-left paste point for an inner WxH box of size

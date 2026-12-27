@@ -48,3 +48,28 @@ describe("Bringing in an unpacked Google Photos download", () => {
     expect(read).not.toHaveBeenCalled();
   });
 });
+
+it("uses the album title once per folder, prefers the current Takeout metadata and ignores implausible dates", async () => {
+  const files = archive(["Coast", "Park"], (i) =>
+    Promise.resolve(JSON.stringify({ photoTakenTime: { timestamp: i === 0 ? "37" : "-15" } })),
+  );
+  const title = vi.fn(() => Promise.resolve(JSON.stringify({ title: "The old coast" })));
+  const metadata = Object.assign(new File(["{}"], "metadata.json"), {
+    webkitRelativePath: "Takeout/Google Photos/Coast/metadata.json",
+    text: title,
+  });
+  const old = Object.assign(new File(["{}"], "bay.jpeg.json"), {
+    webkitRelativePath: "Takeout/Google Photos/Coast/bay.jpeg.json",
+    text: () => Promise.resolve(JSON.stringify({ photoTakenTime: { timestamp: "40" } })),
+  });
+  const extra = Object.assign(new File(["x"], "bar.jpeg", { lastModified: 3 }), {
+    webkitRelativePath: "Takeout/Google Photos/Coast/bar.jpeg",
+  });
+  const planned = await planFiles([...files, old, metadata, extra], true);
+  expect(planned.map(({ album, date }) => [album, date])).toEqual([
+    ["The old coast", 37000],
+    ["Park", 0],
+    ["The old coast", 0],
+  ]);
+  expect(title).toHaveBeenCalledOnce();
+});

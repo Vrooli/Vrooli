@@ -46,9 +46,12 @@ export interface StepInput {
 }
 export interface Picture extends StepInput {
   active_job?: {
+    id?: string;
     state: "queued" | "admitting" | "running" | "canceling";
     progress: number;
     start_after?: string;
+    capacity_wait?: boolean;
+    retrying?: boolean;
   };
   builtin?: boolean;
   cover?: boolean;
@@ -76,10 +79,17 @@ function record(value: unknown): value is Record<string, unknown> {
 
 function isPicture(value: unknown): value is Picture {
   const covered = (v: unknown) => record(v) && (v.cover === undefined || typeof v.cover === "boolean");
+  const active = (v: unknown) => v === undefined || record(v) &&
+    typeof v.id === "string" && !!v.id && typeof v.state === "string" &&
+    ["queued", "admitting", "running", "canceling"].includes(v.state) &&
+    typeof v.progress === "number" && v.progress >= 0 && v.progress <= 100 &&
+    (v.capacity_wait === undefined || typeof v.capacity_wait === "boolean") &&
+    (v.retrying === undefined || typeof v.retrying === "boolean") &&
+    (v.start_after === undefined || typeof v.start_after === "string");
   return record(value) && covered(value) && (value.input_cover === undefined || typeof value.input_cover === "boolean") && typeof value.id === "string" && typeof value.title === "string" &&
     typeof value.created_at === "string" && typeof value.revision === "string" &&
     typeof value.kind === "string" && ["picture", "draft", "tool"].includes(value.kind) &&
-    typeof value.status === "string" && ["draft", "running", "completed", "failed", "stale"].includes(value.status) &&
+    typeof value.status === "string" && ["draft", "running", "completed", "failed", "stale"].includes(value.status) && active(value.active_job) &&
     Array.isArray(value.steps) && value.steps.every((s: unknown) =>
       record(s) && covered(s) && typeof s.id === "string" && typeof s.tool === "string" &&
       (s.results === undefined || Array.isArray(s.results) && s.results.every((r: unknown) =>
@@ -88,9 +98,9 @@ function isPicture(value: unknown): value is Picture {
       record(v) && covered(v) && typeof v.revision === "string" && typeof v.created_at === "string");
 }
 
-async function read(path: string, method = "GET", input?: unknown): Promise<unknown> {
+async function read(path: string, method = "GET", input?: unknown, signal?: AbortSignal): Promise<unknown> {
   const response = await fetch(restApiUrl(`/steps${path}`), {
-    method, cache: "no-store",
+    method, cache: "no-store", signal,
     headers: input ? { "Content-Type": "application/json" } : {},
     body: input ? JSON.stringify(input) : undefined,
   });
@@ -98,8 +108,8 @@ async function read(path: string, method = "GET", input?: unknown): Promise<unkn
   return response.json();
 }
 
-async function request(path: string, method = "GET", input?: unknown): Promise<Picture> {
-  const body = await read(path, method, input);
+async function request(path: string, method = "GET", input?: unknown, signal?: AbortSignal): Promise<Picture> {
+  const body = await read(path, method, input, signal);
   if (!isPicture(body)) throw new Error("Could not read the saved picture.");
   return body;
 }
@@ -114,10 +124,11 @@ function editBody({ photo_id, input_ref, title, kind, asks, steps, base_revision
 }
 const item = (id: string) => `/${encodeURIComponent(id)}`;
 export const stepsApi = {
-  async list(filters: { photo_id?: string; kind?: PictureKind } = {}): Promise<Picture[]> {
+  async list(filters: { photo_id?: string; kind?: PictureKind; job_id?: string } = {}): Promise<Picture[]> {
     const query = new URLSearchParams();
     if (filters.kind) query.set("kind", filters.kind);
     if (filters.photo_id) query.set("photo_id", filters.photo_id);
+    if (filters.job_id) query.set("job_id", filters.job_id);
     const body = await read(`?${query}`);
     if (!record(body) || !Array.isArray(body.items) || !body.items.every(isPicture)) {
       throw new Error("Could not read the saved pictures.");
@@ -131,11 +142,11 @@ export const stepsApi = {
     }
     return { before: body.before, picture: body.picture };
   },
-  load: (id: string, revision?: string) =>
-    request(item(id) + (revision ? `?revision=${encodeURIComponent(revision)}` : "")),
+  load: (id: string, revision?: string, signal?: AbortSignal) =>
+    request(item(id) + (revision ? `?revision=${encodeURIComponent(revision)}` : ""), "GET", undefined, signal),
   create: (input: StepInput) => request("", "POST", editBody(input)),
   update: (id: string, input: StepInput) => request(item(id), "PUT", editBody(input)),
-  restore: (id: string, revision: string) => request(`${item(id)}/restore`, "POST", { revision }),
+  restore: (id: string, revision: string, base_revision?: string) => request(`${item(id)}/restore`, "POST", { revision, base_revision }),
   render: (id: string, revision: string, remake = false) =>
     request(`${item(id)}/render`, "POST", { revision, remake }),
   async preview(input_ref: string, step: Step, max_edge = 256): Promise<Blob> {
@@ -151,10 +162,10 @@ export const stepsApi = {
     if (!record(body) || body.ref !== ref) throw new Error("Could not confirm the saved result.");
     return { ref };
   },
-  async upload(file: Blob): Promise<StepAsset> {
+  async upload(file: Blob, signal?: AbortSignal): Promise<StepAsset> {
     const data = new FormData();
     data.append("file", file);
-    const response = await uploadFile("/steps/assets", data);
+    const response = await uploadFile("/steps/assets", data, {signal});
     if (!response.ok) throw await decodeApiError(response);
     const body: unknown = await response.json();
     if (!record(body) || typeof body.ref !== "string" || typeof body.mime !== "string" ||

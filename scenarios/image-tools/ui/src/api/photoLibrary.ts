@@ -9,7 +9,7 @@ import type {
   PhotoSourcePathRelink,
 } from "./photoLibraryTypes";
 export type * from "./photoLibraryTypes";
-import { restApiUrl } from "./client";
+import { decodeApiError, restApiUrl } from "./client";
 import {
   isAuditEventsResponse,
   isAssetLifecycleResponse,
@@ -42,21 +42,7 @@ import {
   type ResponseDecoder,
 } from "./photoLibraryDecoders";
 
-export class PhotoLibraryHTTPError extends Error {
-  constructor(
-    message: string,
-    readonly status: number,
-  ) {
-    super(message);
-    this.name = "PhotoLibraryHTTPError";
-  }
-}
-
-async function requestResponse(
-  path: string,
-  init: RequestInit | undefined,
-  failureLabel: string,
-): Promise<Response> {
+async function requestResponse(path: string, init?: RequestInit): Promise<Response> {
   const headers = new Headers(init?.headers);
   if (!headers.has("Content-Type")) headers.set("Content-Type", "application/json");
   const response = await fetch(restApiUrl(path), {
@@ -64,15 +50,12 @@ async function requestResponse(
     cache: "no-store",
     headers,
   });
-  if (!response.ok) {
-    const body = await response.text();
-    throw new PhotoLibraryHTTPError(body || `${failureLabel} (${response.status})`, response.status);
-  }
+  if (!response.ok) throw await decodeApiError(response);
   return response;
 }
 
 async function requestDecodedJSON<T>(path: string, decode: ResponseDecoder<T>, init?: RequestInit): Promise<T> {
-  const response = await requestResponse(path, init, "Photo library request failed");
+  const response = await requestResponse(path, init);
   let payload: unknown;
   try {
     payload = await response.json();
@@ -95,11 +78,11 @@ class PhotoLibraryResponseError extends Error {
 }
 
 async function requestNoContent(path: string, init: RequestInit): Promise<void> {
-  await requestResponse(path, init, "Photo library request failed");
+  await requestResponse(path, init);
 }
 
 async function requestBlob(path: string, init: RequestInit): Promise<Blob> {
-  const response = await requestResponse(path, init, "Photo export failed");
+  const response = await requestResponse(path, init);
   return response.blob();
 }
 export const photoLibraryClient = {
@@ -109,26 +92,34 @@ export const photoLibraryClient = {
       `/library/libraries/${encodeURIComponent(libraryId)}/audit-events?limit=50${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
       isAuditEventsResponse,
     ),
-  createLibrary: (name: string, timezone: string) =>
+  createLibrary: (name: string, timezone: string, signal?: AbortSignal) =>
     requestDecodedJSON("/library/libraries", isPhotoLibrary, {
       method: "POST",
+      signal,
       body: JSON.stringify({ name, timezone }),
     }),
   exportConfiguration: (libraryId: string) =>
     requestBlob(`/library/libraries/${encodeURIComponent(libraryId)}/configuration/export`, { method: "GET" }),
-  importConfiguration: (libraryId: string, configuration: unknown, applyDetectionPolicies: boolean) =>
+  importConfiguration: (
+    libraryId: string,
+    configuration: unknown,
+    applyDetectionPolicies: boolean,
+    signal?: AbortSignal,
+  ) =>
     requestDecodedJSON(
       `/library/libraries/${encodeURIComponent(libraryId)}/configuration/import`,
       isPhotoLibraryConfigurationImportResult,
       {
         method: "POST",
+        signal,
         body: JSON.stringify({ configuration, apply_detection_policies: applyDetectionPolicies }),
       },
     ),
-  listFolders: (libraryId: string, state: "active" | "removed" = "active") =>
+  listFolders: (libraryId: string, state: "active" | "removed" = "active", signal?: AbortSignal) =>
     requestDecodedJSON(
       `/library/libraries/${encodeURIComponent(libraryId)}/folders?state=${state}`,
       isPhotoSourceFoldersResponse,
+      { signal },
     ),
   getFacePolicy: (libraryId: string) =>
     requestDecodedJSON(
@@ -161,10 +152,11 @@ export const photoLibraryClient = {
       `/library/libraries/${encodeURIComponent(libraryId)}/assets/${encodeURIComponent(assetId)}/pets`,
       isPhotoPetDetectionsResponse,
     ),
-  saveSourceFolder: (libraryId: string, label: string, settings: PhotoFolderSettings) =>
+  saveSourceFolder: (libraryId: string, label: string, settings: PhotoFolderSettings, signal?: AbortSignal) =>
     requestDecodedJSON(`/library/libraries/${encodeURIComponent(libraryId)}/folders`, isPhotoSourceFolderResponse, {
       method: "POST",
       body: JSON.stringify({ label, settings }),
+      signal,
     }),
   updateSourceFolder: (libraryId: string, folderId: string, label: string, settings: PhotoFolderSettings) =>
     requestDecodedJSON(
@@ -318,6 +310,22 @@ export const photoLibraryClient = {
       `/library/libraries/${encodeURIComponent(libraryId)}/assets/${encodeURIComponent(assetId)}/review`,
       isPhotoAssetReviewResponse,
     ).then((response) => response.review),
+  updateReviews: async (
+    libraryId: string,
+    assetIds: string[],
+    fields: Partial<Pick<PhotoAssetReview, "rating" | "favorite" | "review_state" | "note">>,
+  ) => {
+    const path = `/library/libraries/${encodeURIComponent(libraryId)}/assets/review/batch`;
+    for (let start = 0; start < assetIds.length; start += 200) {
+      const batch = assetIds.slice(start, start + 200);
+      const result = await requestDecodedJSON(path, (value) => isCountResponse(value, "updated_count"), {
+        method: "PATCH",
+        body: JSON.stringify({ ...fields, asset_ids: batch }),
+      });
+      if (result.updated_count !== batch.length)
+        throw new PhotoLibraryResponseError(path, "incomplete batch update");
+    }
+  },
   saveAssetReview: (
     libraryId: string,
     assetId: string,

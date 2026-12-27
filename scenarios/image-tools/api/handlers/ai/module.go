@@ -54,6 +54,7 @@ func ModuleWithDeps(previewer *models.Previewer, verdictSvc *verdicts.Service, r
 		Name: "ai",
 		Mount: func(r *mux.Router) {
 			connectx.RegisterServices(r, connectx.ServiceMount{Path: connectPath, Handler: connectHandler})
+			r.HandleFunc(spendingEndpoint().Path, rest.spending).Methods(http.MethodGet)
 			r.HandleFunc("/api/v1/ai/{operation}", rest.submitHandler).Methods(http.MethodPost)
 			r.HandleFunc("/api/v1/ai/operations/{operation_id}", rest.operationHandler).Methods(http.MethodGet)
 		},

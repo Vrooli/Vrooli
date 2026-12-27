@@ -1,4 +1,4 @@
-// Usage: node proofs/check.mjs /path/to/signal/quality.js
+// Usage: node proofs/check.mjs ui/public/quality.js
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
 import {readFileSync} from 'node:fs'
@@ -12,7 +12,7 @@ const browser = vm.createContext({})
 for (const name of ['audio.js', 'data.js']) {
   vm.runInContext(readFileSync(join(dirname(source), name), 'utf8'), browser)
 }
-const inputs = vm.runInContext('works.flatMap(w => w.cuts.map(c => levels[c.id]))', browser)
+const inputs = vm.runInContext('Object.values(levels)', browser)
 const args = inputs.map(row => (row ?? ['', '']).map(value => {
   if (!value || !Number.isFinite(Number(value))) return ''
   assert(Number.isInteger(Number(value)*10), 'Expected tenths')

@@ -46,6 +46,7 @@ func (s *Store) Init(ctx context.Context) error {
 	stmts := []string{
 		`PRAGMA journal_mode = WAL;`,
 		`PRAGMA foreign_keys = ON;`,
+		`CREATE TABLE IF NOT EXISTS workspace (key TEXT PRIMARY KEY, revision INTEGER NOT NULL, value BLOB NOT NULL)`,
 		`CREATE TABLE IF NOT EXISTS review_settings (id INTEGER PRIMARY KEY CHECK(id=1), value TEXT NOT NULL)`,
 		`CREATE TABLE IF NOT EXISTS works (
 			id TEXT PRIMARY KEY,
@@ -261,7 +262,10 @@ func (s *Store) Init(ctx context.Context) error {
 			return fmt.Errorf("add model attribution: %w", err)
 		}
 	}
-	return s.initProductions(ctx)
+	if err := s.initProductions(ctx); err != nil {
+		return err
+	}
+	return s.initLibraryRefs(ctx)
 }
 
 type Work struct {

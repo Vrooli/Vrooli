@@ -222,3 +222,17 @@ func TestListOperationModelsUnknownOperation(t *testing.T) {
 		t.Fatalf("unknown operation should be InvalidArgument, got %v", err)
 	}
 }
+
+func TestPickerRAMShortageCannotBeHiddenByCPUFallback(t *testing.T) {
+	host := cpuOnlyHost
+	host.TotalMemoryBytes = 1 << 30
+	h, _ := newTestHandler(t, host)
+	resp, err := h.ListOperationModels(t.Context(), connect.NewRequest(&modelsv1.ListOperationModelsRequest{Operation: "background_removal"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	item := findCandidate(resp.Msg, "isnet-general-use")
+	if item.GetReadyState() != "insufficient" || item.GetFit().GetRunnable() || item.GetFit().GetFitClass() != "insufficient_ram" {
+		t.Fatalf("1 GiB cannot run IS-Net even on CPU: %v (%s)", item.GetFit(), item.GetReadyState())
+	}
+}

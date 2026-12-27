@@ -98,7 +98,7 @@ func (r buildReceipt) matchesOutput(p BuildProfile, sum string, size int64) bool
 // has a complete, checksum-matching export receipt. Callers that have already
 // loaded the install record can project build readiness without a second query.
 func (in *Installer) BuildReadyForRecord(m Model, rec InstallRecord) bool {
-	if in == nil || m.BuildProfile == nil || !m.installedAt(rec) {
+	if in == nil || m.BuildProfile == nil || !m.InstalledAt(rec) {
 		return false
 	}
 	_, ready := buildOutputReady(m.BuildProfile, rec.Path)

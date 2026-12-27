@@ -189,3 +189,69 @@ func TestConfiguredFolderKeepsSettingsAcrossRestart(t *testing.T) {
 	}
 	f.call("GET", "/assets/"+a.ID, "", 200, nil)
 }
+
+func TestPairedPhoneSeparatesDuplicatesAndUnusableFiles(t *testing.T) {
+	f := newGalleryFixture(t)
+	var pair struct{ Token string }
+	f.call("POST", "/pair", "{}", 201, &pair)
+	var body bytes.Buffer
+	form := multipart.NewWriter(&body)
+	if err := form.WriteField("token", pair.Token); err != nil {
+		t.Fatal(err)
+	}
+	photo := solid(t, 35)
+	for _, file := range []struct {
+		name  string
+		bytes []byte
+	}{
+		{"bay.png", photo}, {"copy.png", photo}, {"torn.png", []byte("broken")},
+	} {
+		part, err := form.CreateFormFile("file", file.name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = part.Write(file.bytes); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := form.Close(); err != nil {
+		t.Fatal(err)
+	}
+	var result struct {
+		Imported, Skipped, Failed int
+		Missed                    []string
+	}
+	f.req("POST", "/pair/import", bytes.NewReader(body.Bytes()), form.FormDataContentType(), 200, &result)
+	if result.Imported != 1 || result.Skipped != 1 || result.Failed != 1 || strings.Join(result.Missed, ",") != "torn.png" {
+		t.Fatalf("wrong phone receipt: %+v", result)
+	}
+	f.list("", 1)
+	f.req("POST", "/pair/import", bytes.NewReader(body.Bytes()), form.FormDataContentType(), 403, nil)
+}
+
+func TestConfiguredFolderReceiptDistinguishesRulesAndDuplicates(t *testing.T) {
+	f := newGalleryFixture(t)
+	root := t.TempDir()
+	t.Setenv("IMAGE_TOOLS_LIBRARY_SOURCES", `{"Camera":"`+filepath.ToSlash(root)+`"}`)
+	photo := solid(t, 8)
+	for name, raw := range map[string][]byte{"bay.png": photo, "copy.png": photo, "ignore.png": photo, "missed.png": []byte("broken")} {
+		if err := os.WriteFile(filepath.Join(root, name), raw, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f.call("PUT", "/folders/"+f.folder, `{"label":"Camera","settings":{"exclude_patterns":["ignore.png"]}}`, 200, nil)
+	var list struct{ Sources []mediaSource }
+	f.call("GET", "/sources", "", 200, &list)
+	var job struct {
+		ID, Status                                   string
+		Imported, Skipped, Failed, Pending, Excluded int
+	}
+	f.call("POST", "/sources", `{"kind":"folder","id":"`+list.Sources[0].ID+`"}`, 202, &job)
+	if worked, err := f.h.runSource(f.ctx); err != nil || !worked {
+		t.Fatalf("did work: %v, err=%v", worked, err)
+	}
+	f.call("GET", "/sources/"+job.ID, "", 200, &job)
+	if job.Imported != 1 || job.Skipped != 2 || job.Excluded != 1 || job.Failed != 1 || job.Pending != 0 || job.Status != "complete" {
+		t.Fatalf("wrong folder receipt: %+v", job)
+	}
+}

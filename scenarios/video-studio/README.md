@@ -23,7 +23,7 @@ It exists because generated videos should not live in one physical folder under 
 - **Variant factory + outcome ledger** — add cheap one-axis variants (`hook`, `opening_frame`, `proof_order`, `caption_family`, `cover`, `length`, `cta`) to a production and record status/outcome; values are validated against the synced axes. `GET /api/v1/outcomes` aggregates only measured outcome rows from produced/published variants.
 - **Kit/proof pages** — `GET /api/v1/kits`, `GET /api/v1/kits/{format}` and the server-rendered `GET /kits/{format}` page build a dsrx-style public kit from the format record, hook mechanics, variant axes, operator-rated proof films and measured outcomes. A format carries derived proof status (`proven` after an exact-version operator rating ≥ 9.5 + publishable; otherwise `incubating`), and `GET /api/v1/formats/pick?proof=proven` filters to proven formats. No performance claims are fabricated.
 - **Asset Studio byte seam** — `POST /api/v1/locations/{id}/promote-asset` pushes local bytes into Asset Studio with provenance and adds an `asset://<id>` location (Asset Studio admits it `in_review` and keeps release authority). When `ASSET_STUDIO_API_URL` is configured, `asset://` locations verify and stream through Asset Studio's Range-capable `/api/v1/assets/{id}/content` edge; Asset Studio also exposes that edge for in-review/released video and image assets.
-- **Three interfaces** — REST API plus range-capable media reference surface, a Go CLI, and a React operator UI with a single professional **Review desk** (thumbnail queue, exact-version strip, stage, animated filmstrip timeline, keyboard-first markup/range/frame tools, unified feedback thread + minimal composer with optional verdict/ratings and automatic/manual attachment thumbnails, and a visual **Inputs** tab explaining brief/direction/skills/look/story/assets/checks with raw data behind a disclosure), library filters, location verify/promote, production pipeline, kits and formats. The legacy separate Quality & review tab is retired; quality ledger/fix queue/trust remain API/CLI.
+- **Operator workspace** — Works opens the newest registered version. Review, inspect inputs and results, plan shots, edit layers and covers, and export from the same desk. Library holds separate capability studies. Quality opens on Reviews and then Attribution. See [operator workflows](docs/USAGE.md).
 - **Storage Manager alignment** — uses `api-core/storage` and declares its runtime data surface in `.vrooli/service.json`; no video binaries are committed to the source tree.
 
 ## Choosing the next film
@@ -102,6 +102,8 @@ After migration the canonical library lives in the scenario's storage data direc
 - `GET /api/v1/formats`, `POST /api/v1/formats/sync`
 - `GET/POST /api/v1/collections`, `POST /api/v1/collections/{id}/items`
 - `POST /api/v1/registries/sync`, `GET /api/v1/pipeline`, `GET /api/v1/hooks`, `GET /api/v1/ad-formats[/{id}]`, `GET /api/v1/adapters[/{id}]`, `GET /api/v1/capabilities[/{id}]`
+- `GET /api/v1/channels[/{id}]`, `GET /api/v1/production-kits[/{id}]`, `GET /api/v1/styles[/{id}]`, `GET /api/v1/caption-kits[/{id}]` — reference channels, production kits, code-drawn styles and caption kits
+- `GET /api/v1/library/coverage`, `GET /api/v1/library/item`, `GET /api/v1/library/references`, `POST /api/v1/library/references`, `DELETE /api/v1/library/references/{id}`, `GET /api/v1/library/prompt` — reference evidence per format/style/kit/capability and the commission brief for anything missing one
 - `POST/GET /api/v1/productions`, `GET/PATCH /api/v1/productions/{id}`
 - `POST /api/v1/productions/{id}/format/pick`, `POST /api/v1/productions/{id}/directions`, `POST /api/v1/productions/{id}/directions/select`, `POST /api/v1/productions/{id}/stages/{stage}`
 - `GET/POST /api/v1/productions/{id}/variants`, `PATCH /api/v1/variants/{id}`
@@ -139,6 +141,17 @@ video-studio ad-formats list --family demo-teaching --medium video --json
 video-studio ad-formats show demo
 video-studio capabilities list
 video-studio capabilities show edit
+video-studio channels list
+video-studio production-kits list
+video-studio styles list
+video-studio caption-kits list
+video-studio library coverage --kind caption --missing
+video-studio library attach --kind format --id math-visual-essay --work format-ref-math-visual-essay-01
+video-studio library prompt --kind format --id ugc-native-ad
+video-studio studio plan --channel kurzgesagt --topic "the end of the universe"
+video-studio studio episode plan --channel pbs-space-time --topic "why time slows near mass" --out ep.json
+video-studio studio research from-episode --plan ep.json --out dossier.json
+video-studio studio validate
 video-studio review-queue --status unrated
 video-studio classify --file seeds/work-classifications.json
 video-studio quality config
@@ -159,7 +172,9 @@ video-studio quality trust
 
 Create or update a production's recorded guidance posture with `--posture strict|adaptive|open`, `--ambition "..."`, and optional `--guidance guidance.json`. The UI **Review** tab is the single Review desk: attention-ordered thumbnail queue, compact work header, exact-version thumbnail strip, stage with custom controls, animated filmstrip timeline with annotation/finding ticks and Mark in/out range, keyboard-first markup tools (`Space`, arrows, `V/Esc`, `B`, `P`, `D`, `F`, `I/O`, `1–4`, `A`, Enter), sticky **Feedback** rail (unified thread + minimal composer with optional Verdict, optional overall/aspect ratings, optional more detail, and identical thumbnail cards for automatic markup/frame/range evidence and manual attachments) and **Inputs** rail (visual brief/direction/skills/look/story/assets/checks + stage strip and focused inspector with raw records collapsed). The legacy Quality & review tab is retired; `quality fix-queue` and trust/ledger APIs remain for agent/CLI workflows.
 
-The CLI locates the running API from `VIDEO_STUDIO_API_URL`, `API_BASE_URL`, or `API_PORT`. The synced catalogue holds 37 format records, 17 code-drawn film styles and 11 capability records; generated Prompt Manager skills include type, launch, capability, category and `video-style-*` references plus the thin `launch-video` destination skill.
+The CLI locates the running API from `VIDEO_STUDIO_API_URL`, `API_BASE_URL`, or `API_PORT`. The synced catalogue holds 48 format records, 21 code-drawn film styles, 12 capability records and 20 technology adapters; `templates/video/channels/` holds 15 reference-channel decompositions and `templates/video/kits/` holds 9 production kits. Generated Prompt Manager skills include type, launch, capability, category, `video-style-*`, `video-channel-*` and `video-kit-*` references plus the thin `launch-video` destination skill.
+
+The **long-form education** slice adds a `longform-education` format category (`math-visual-essay`, `science-animation-explainer`, `desk-science-explainer`, `history-narrative-documentary`, `video-essay`, `archive-documentary`, `clip-commentary`, `engineering-breakdown`, `tech-explainer-short`, `guided-lesson`), the `manim`, `lean-proof`, `clip-harvest` and `ai-avatar` adapters (all `planned` until proven), and the `video-sourcing` capability. See [education-capability-plan](../../docs/research/video/education-capability-plan-2026-12-22.md) and the `video-studio-capability` skill.
 
 ## Documentation Map
 
@@ -184,6 +199,6 @@ Within that split, **Video Studio owns durable video-domain state and operations
 
 ## Review settings
 
-Open **Settings** (`/?tab=settings`) to configure Personal Planner sessions and Notification Hub reminders for the installation’s shared video library. The worker checks the Review tab’s project queue every five minutes and after a settings change. It counts unrated videos, revisions and flagged work among the same 500 recent projects shown there. Approved work drops out.
+Open **Review settings** using the gear (`/?tab=settings`) to configure Personal Planner sessions and Notification Hub reminders for the installation’s shared video library. The worker checks the project review queue every five minutes and after a settings change. It counts unrated videos, revisions and flagged work among the most recent 500 projects. Approved work drops out.
 
 By default Personal Planner gets one daily request when work is waiting, estimated at ten minutes per video and capped at thirty minutes per session. Choose up to three sessions. Notification Hub can send one fallback reminder between 8 am and 6 pm server time when Planner is not reminding you. Both features start enabled. Settings persist in the library SQLite database. Links open `/?tab=review` using the Tunnel Manager route when available. Set `VIDEO_STUDIO_PUBLIC_URL` to override the discovered origin.

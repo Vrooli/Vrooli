@@ -642,3 +642,26 @@ func TestPlanReadsTheHostFloorFromTheLedger(t *testing.T) {
 		t.Fatalf("plan after the floor was raised: floor=%d headroom=%d mode=%s", report.Policy.FloorBytes, report.Pressure.HeadroomBytes, report.Pressure.Mode)
 	}
 }
+
+func TestExplicitRemovalHonorsCurrentPinsAndQueuedWork(t *testing.T) {
+	h := newHarness(t, 50*gib, Config{})
+	h.install(governed("a", 10), 10*gib, time.Minute)
+	ctx := t.Context()
+	if err := h.svc.SetKeep(ctx, "a", true, "Toolkit"); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.svc.Remove(ctx, "a"); !errors.Is(err, ErrModelKept) {
+		t.Fatalf("remove pinned weights: %v", err)
+	}
+	if err := h.svc.SetKeep(ctx, "a", false, ""); err != nil {
+		t.Fatal(err)
+	}
+	h.active["a"] = true
+	if err := h.svc.Remove(ctx, "a"); !errors.Is(err, models.ErrModelInUse) || len(h.installer.removed) > 0 {
+		t.Fatalf("queued model removed: %v", err)
+	}
+	delete(h.active, "a")
+	if err := h.svc.Remove(ctx, "a"); err != nil || len(h.installer.removed) != 1 {
+		t.Fatalf("explicit removal after release: %v", err)
+	}
+}

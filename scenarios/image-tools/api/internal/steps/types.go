@@ -90,9 +90,12 @@ type Version struct {
 // ActiveJob is read with the revision. It is never part of a user's
 // declaration or cache key. Job payloads and host diagnostics stay in Jobs.
 type ActiveJob struct {
-	State      jobs.State `json:"state"`
-	Progress   int        `json:"progress"`
-	StartAfter string     `json:"start_after,omitempty"`
+	ID           string     `json:"id"`
+	State        jobs.State `json:"state"`
+	Progress     int        `json:"progress"`
+	StartAfter   string     `json:"start_after,omitempty"`
+	CapacityWait bool       `json:"capacity_wait,omitempty"`
+	Retrying     bool       `json:"retrying,omitempty"`
 }
 
 type Picture struct {

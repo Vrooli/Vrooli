@@ -1,0 +1,26 @@
+.tz-entryways{display:grid;gap:18px;width:100%;justify-items:start}
+.tz-entryways .tz-quick{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.tz-quick small{color:var(--soft);max-width:35ch;font-size:.9375rem}
+:where(.app) .tz-picker.solid{background:var(--solid);color:var(--onsolid);white-space:normal}
+.tz-picker[aria-disabled=true]{opacity:.55}
+.tz-picker[aria-disabled=true] input{cursor:default}
+.tz-entryways .tz-ways{gap:0 22px}
+.tz-entryways .tz-ways button{grid-template-columns:28px 1fr 16px;gap:2px 9px;border-block-start:1px solid var(--line);padding:17px 8px;background:none;border-radius:0}
+.tz-entryways .tz-ways button:hover{background:var(--field)}
+.tz-entryways .tz-ways svg{grid-row:1/3;align-self:center;margin:0}
+.tz-entryways .tz-ways svg:last-child{grid-column:3;color:var(--soft)}
+[dir=rtl] .tz-ways svg:last-child{transform:scaleX(-1)}
+.tz-first .tz-pair{max-width:30rem;display:grid;gap:12px;justify-items:center}
+.tz-pair svg{max-inline-size:100%;height:auto}
+.tz-source,.tz-source label{min-width:0}
+.tz-source{max-width:36rem}
+.tz-first>div,.tz-first h1{overflow-wrap:anywhere}
+@media(max-width:759px){
+  .tz-entryways{gap:12px}
+  .tz-entryways .tz-quick{display:grid;width:100%;gap:10px}
+  .tz-entryways .tz-ways button{padding:13px 0}
+  .tz-first{place-items:safe center;padding:24px 18px calc(24px + env(safe-area-inset-bottom))}
+  .tz-first h1{max-width:18ch;text-wrap:balance}
+}
+.tz-entryways .chips .plain{white-space:normal;text-align:start}
+.tz-first .tz-policy-choice button{white-space:normal;text-align:start}

@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"flag"
 	"fmt"
 	"net"
 	"net/url"
@@ -16,6 +17,8 @@ import (
 	"github.com/vrooli/api-core/boottest"
 	"image-tools/internal/library"
 )
+
+var browserAPI = flag.String("browser-api", "", "Absolute path to the API built by the browser suite")
 
 // Each run has disposable model, photo and process roots. Browser requests
 // travel through the same UI server and HTTP middleware as a home install.
@@ -52,7 +55,7 @@ func TestImageToolsBrowser(t *testing.T) {
 		seed = library.SeedBrowserCatalog
 	}
 	boottest.Run(t, boottest.Config{
-		Service: "image-tools-api", Variant: fmt.Sprintf("browser%d", os.Getpid()), StartupTimeout: 30 * time.Second,
+		Service: "image-tools-api", Binary: *browserAPI, Variant: fmt.Sprintf("browser%d", os.Getpid()), StartupTimeout: 30 * time.Second,
 		Env:            env,
 		PrepareStorage: seed,
 		AfterHealthy: func(ctx context.Context, api string) error {

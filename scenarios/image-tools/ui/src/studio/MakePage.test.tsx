@@ -54,7 +54,7 @@ function installed(id:string,name:string,kind="lora") {
 function localModels(selectedId="small") {
   const adapters=[installed("chalk","Chalk"),installed("depth","Depth","controlnet")];
   vi.mocked(evidence.listAdapters).mockResolvedValue(adapters);
-  vi.mocked(evidence.getEvidence).mockResolvedValue({model_id:selectedId,reason:"Your last pick",estimated_seconds:124,picks:2,wins:1});
+  vi.mocked(evidence.getEvidence).mockImplementation((_op,id)=>Promise.resolve({model_id:id || selectedId,reason:"Your last pick",estimated_seconds:124,picks:2,wins:1}));
   vi.spyOn(evidence.adaptersClient,"listCompatibleAdapters").mockImplementation(request=>
     Promise.resolve(create(ListCompatibleAdaptersResponseSchema,{adapters:request.modelId==="alt"?[]:adapters})));
   return vi.spyOn(models,"listOperationModels").mockResolvedValue(create(ListOperationModelsResponseSchema,{
@@ -73,7 +73,8 @@ it("makes one picture only after an explicit request, with the chosen local mode
   await open(/Swift.*3 min/);
   expect(lookup).toHaveBeenCalledWith("text_to_image");
   expect(sheet().getByRole("button",{name:/Hosted/})).toBeDisabled();
-  expect(sheet().getByRole("button",{name:/Swift.*120 MB/})).toHaveAttribute("aria-pressed","true");
+  // The catalog uses binary megabytes. Toolkit shows the same amount in decimal MB.
+  expect(sheet().getByRole("button",{name:/Swift.*125\.8 MB/})).toHaveAttribute("aria-pressed","true");
   inSheet(/Alternate/);
   tap(addIngredient);
   inSheet(/Chalk/);
@@ -122,9 +123,9 @@ it("retries a rejected upload, uses the image as the starting picture and keeps 
   const input=sheet().getByLabelText(/From this device/);
   fireEvent.change(input,{target:{files:[file]}});
   expect(await screen.findByRole("alert")).toHaveTextContent("Bad file");
-  fireEvent.change(input,{target:{files:[file]}});
+  fireEvent.change(sheet().getByLabelText(/From this device/),{target:{files:[file]}});
   await open("Use as the starting picture");
-  expect(upload).toHaveBeenCalledWith(file);
+  expect(upload).toHaveBeenCalledWith(file,expect.any(AbortSignal));
   expect(button("Remove Input photo")).toBeVisible();
   const pickSecond=async()=>{
     tap(addIngredient);

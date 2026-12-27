@@ -1,8 +1,8 @@
 package analysis
 
 import (
-	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -13,10 +13,9 @@ import (
 	internalanalysis "image-tools/internal/analysis"
 	"image-tools/internal/httpx"
 	internaljobs "image-tools/internal/jobs"
-	internalquarantine "image-tools/internal/quarantine"
+	"image-tools/internal/steps"
 	"image-tools/internal/storage"
 
-	"github.com/google/uuid"
 	"github.com/gorilla/mux"
 	"google.golang.org/protobuf/encoding/protojson"
 
@@ -26,25 +25,24 @@ import (
 // Scheduler owns analysis admission, execution and terminal persistence. The
 // multipart API waits once for the job while client disconnects leave it owned.
 type Scheduler interface {
-	SubmitTask(context.Context, internaljobs.Spec, internaljobs.Runner) (internaljobs.Job, error)
+	Submit(context.Context, internaljobs.Spec) (internaljobs.Job, error)
 	Wait(context.Context, string) (internaljobs.Job, error)
 }
 
 // Deps wires the analyze edge's seams.
 type Deps struct {
-	Service *internalanalysis.Service
-	Jobs    Scheduler
-	Guard   storage.Guard
-	Store   *storage.Store
-	Logger  *log.Logger
+	Jobs   Scheduler
+	Guard  storage.Guard
+	Store  *storage.Store
+	Logger *log.Logger
 }
 
 const maxMultipartMemory = 32 << 20
 
 // analyzeHandler is POST /api/v1/analysis/{operation}: the multipart edge for
 // the image→data ops (ocr / nsfw_classify / probe). The `file` part carries the
-// image; the result is the proto-typed AnalyzeResponse. The response waits for the common
-// scheduler and includes its durable job identity.
+// image. By default, wait for the common scheduler and return the report.
+// Prefer: respond-async returns the same job identity before admission.
 func (h *Deps) analyzeHandler(w http.ResponseWriter, r *http.Request) {
 	op := mux.Vars(r)["operation"]
 	if !internalanalysis.Has(op) {
@@ -61,128 +59,67 @@ func (h *Deps) analyzeHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Keep queued inputs in the blob owner rather than retaining large request
-	// byte slices for every waiting job.
-	inputRef := ""
-	if h.Store != nil {
-		inputRef = storage.InputPrefix + "analysis/" + uuid.NewString()
-		if err := h.Store.Put(r.Context(), inputRef, bytes.NewReader(img), "application/octet-stream"); err != nil {
-			httpx.WriteError(w, http.StatusInternalServerError, httpx.CodeInternal, "failed to retain analysis input")
-			return
-		}
-		img = nil
+	key := strings.TrimSpace(r.Header.Get("Idempotency-Key"))
+	if len(key) > 256 {
+		httpx.WriteError(w, http.StatusBadRequest, httpx.CodeInvalidRequest, "idempotency key exceeds 256 bytes")
+		return
 	}
-	type completion struct {
-		response *sharedv1.AnalyzeResponse
-		err      error
+	inputRef, err := steps.StoreInput(r.Context(), h.Store, img)
+	if err != nil {
+		httpx.WriteError(w, http.StatusInternalServerError, httpx.CodeInternal, "failed to retain analysis input")
+		return
 	}
-	completed := make(chan completion, 1)
-	job, err := h.Jobs.SubmitTask(r.Context(), internaljobs.Spec{Operation: op, Lane: internaljobs.LaneCPU, Priority: internaljobs.PriorityInteractive}, func(ctx context.Context, job internaljobs.Job, emit func(int, string)) (internaljobs.Result, error) {
-		source := img
-		if inputRef != "" {
-			rc, _, err := h.Store.Get(ctx, inputRef)
-			if err != nil {
-				return internaljobs.Result{}, err
-			}
-			source, err = io.ReadAll(io.LimitReader(rc, maxMultipartMemory+1))
-			_ = rc.Close()
-			if err != nil {
-				return internaljobs.Result{}, err
-			}
-		}
-		emit(10, "analyzing")
-		resp, runErr := h.analyze(ctx, op, source)
-		completed <- completion{resp, runErr}
-		if runErr != nil {
-			return internaljobs.Result{}, runErr
-		}
-		resp.JobId = job.ID
-		if h.Store == nil {
-			return internaljobs.Result{}, nil
-		}
-		encoded, err := protojson.Marshal(resp)
-		if err != nil {
-			return internaljobs.Result{}, err
-		}
-		ref := "outputs/" + job.ID + "/analysis.json"
-		err = h.Store.Put(ctx, ref, bytes.NewReader(encoded), "application/json")
-		return internaljobs.Result{Ref: ref}, err
+	payload, err := json.Marshal(reportInput{InputRef: inputRef})
+	if err != nil {
+		httpx.WriteError(w, http.StatusInternalServerError, httpx.CodeInternal, "failed to describe analysis input")
+		return
+	}
+	job, err := h.Jobs.Submit(r.Context(), internaljobs.Spec{
+		Operation: op, Payload: payload, Lane: internaljobs.LaneCPU, Priority: internaljobs.PriorityInteractive,
+		ClientOperationID: key, RequestFingerprint: op + "/" + inputRef,
 	})
+	if errors.Is(err, internaljobs.ErrIdempotencyConflict) {
+		httpx.WriteError(w, http.StatusConflict, httpx.CodeConflict, "this operation ID already belongs to a different request")
+		return
+	}
 	if err != nil {
 		h.logf("analysis submit: %v", err)
-		httpx.WriteError(w, http.StatusServiceUnavailable, httpx.CodeInternal, "failed to schedule analysis")
+		httpx.WriteError(w, http.StatusServiceUnavailable, httpx.CodeUnavailable, "failed to schedule analysis")
 		return
 	}
 	w.Header().Set("X-Image-Tools-Job-ID", job.ID)
-	job, err = h.Jobs.Wait(r.Context(), job.ID)
-	if err != nil {
-		httpx.WriteError(w, http.StatusServiceUnavailable, httpx.CodeInternal, err.Error())
+	if strings.EqualFold(strings.TrimSpace(r.Header.Get("Prefer")), "respond-async") {
+		w.Header().Set("Preference-Applied", "respond-async")
+		httpx.WriteProto(w, http.StatusAccepted, &sharedv1.AnalyzeResponse{JobId: job.ID})
 		return
 	}
-	var result completion
-	select {
-	case result = <-completed:
-	default:
-	}
-	if job.State != internaljobs.StateSucceeded {
-		if result.err == nil {
-			result.err = errors.New(job.Error)
-			if strings.Contains(job.Error, internalanalysis.ErrBackendUnavailable.Error()) {
-				result.err = fmt.Errorf("%w: %s", internalanalysis.ErrBackendUnavailable, job.Error)
-			}
-		}
-		h.writeAnalyzeError(w, result.err)
-		return
-	}
-	if result.response == nil {
-		httpx.WriteError(w, http.StatusInternalServerError, httpx.CodeInternal, "analysis completed without a response")
-		return
-	}
-	result.response.JobId = job.ID
-	httpx.WriteProto(w, http.StatusOK, result.response)
+	h.waitForReport(w, r, job.ID)
 }
 
-func (h *Deps) analyze(ctx context.Context, op string, img []byte) (*sharedv1.AnalyzeResponse, error) {
-	switch op {
-	case internalanalysis.OpProbe:
-		res, err := internalanalysis.Probe(img)
-		if err != nil {
-			return nil, err
-		}
-		return &sharedv1.AnalyzeResponse{Result: &sharedv1.AnalyzeResponse_Probe{Probe: probeToProto(res)}}, nil
-	case internalanalysis.OpOCR:
-		res, err := h.Service.OCR(ctx, img)
-		if err != nil {
-			return nil, err
-		}
-		return &sharedv1.AnalyzeResponse{Result: &sharedv1.AnalyzeResponse_Ocr{Ocr: ocrToProto(res)}}, nil
-	case internalanalysis.OpNSFW:
-		res, err := h.Service.NSFW(ctx, img)
-		if err != nil {
-			return nil, err
-		}
-		return &sharedv1.AnalyzeResponse{Result: &sharedv1.AnalyzeResponse_Nsfw{Nsfw: nsfwToProto(res)}}, nil
-	case internalanalysis.OpDuplicate:
-		res, err := internalanalysis.DuplicateDetect(img)
-		if err != nil {
-			return nil, err
-		}
-		return &sharedv1.AnalyzeResponse{Result: &sharedv1.AnalyzeResponse_Duplicate{Duplicate: duplicateToProto(res)}}, nil
-	case internalanalysis.OpQuality:
-		res, err := internalanalysis.QualityAssess(img)
-		if err != nil {
-			return nil, err
-		}
-		return &sharedv1.AnalyzeResponse{Result: &sharedv1.AnalyzeResponse_Quality{Quality: qualityToProto(res)}}, nil
-	case internalanalysis.OpFaceDetection:
-		res, err := h.Service.FaceDetection(ctx, img)
-		if err != nil {
-			return nil, err
-		}
-		return &sharedv1.AnalyzeResponse{Result: &sharedv1.AnalyzeResponse_FaceDetection{FaceDetection: faceDetectionToProto(res)}}, nil
-	default:
-		return nil, fmt.Errorf("unsupported analysis operation %q", op)
+func (h *Deps) waitForReport(w http.ResponseWriter, r *http.Request, id string) {
+	job, err := h.Jobs.Wait(r.Context(), id)
+	if err != nil {
+		httpx.WriteError(w, http.StatusServiceUnavailable, httpx.CodeUnavailable, err.Error())
+		return
 	}
+	if job.State != internaljobs.StateSucceeded {
+		h.writeAnalyzeError(w, job)
+		return
+	}
+	// The synchronous caller reads the same released report as a reconnected client.
+	rc, _, err := h.Store.Get(r.Context(), job.ResultRef)
+	if err != nil {
+		httpx.WriteError(w, http.StatusServiceUnavailable, httpx.CodeUnavailable, "analysis report unavailable")
+		return
+	}
+	defer rc.Close()
+	raw, err := io.ReadAll(rc)
+	var report sharedv1.AnalyzeResponse
+	if err != nil || protojson.Unmarshal(raw, &report) != nil || report.JobId != id || report.Result == nil {
+		httpx.WriteError(w, http.StatusInternalServerError, httpx.CodeInternal, "invalid analysis report")
+		return
+	}
+	httpx.WriteProto(w, http.StatusOK, &report)
 }
 
 func (h *Deps) readImage(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
@@ -194,12 +131,12 @@ func (h *Deps) readImage(w http.ResponseWriter, r *http.Request) ([]byte, bool) 
 		return nil, false
 	}
 	if inputRef != "" {
-		if internalquarantine.IsKey(inputRef) {
-			httpx.WriteError(w, http.StatusBadRequest, httpx.CodeInvalidRequest, "a quarantined refusal cannot be used as analysis input")
+		if !storage.CanReadArtifact(inputRef) {
+			httpx.WriteError(w, http.StatusBadRequest, httpx.CodeInvalidRequest, "unavailable input_ref")
 			return nil, false
 		}
 		if h.Store == nil {
-			httpx.WriteError(w, http.StatusServiceUnavailable, httpx.CodeInternal, "stored input references are unavailable")
+			httpx.WriteError(w, http.StatusServiceUnavailable, httpx.CodeUnavailable, "stored input references are unavailable")
 			return nil, false
 		}
 		rc, _, getErr := h.Store.Get(r.Context(), inputRef)
@@ -208,7 +145,7 @@ func (h *Deps) readImage(w http.ResponseWriter, r *http.Request) ([]byte, bool) 
 			return nil, false
 		}
 		defer func() { _ = rc.Close() }()
-		inspected, inspectErr := h.Guard.Inspect(io.LimitReader(rc, maxMultipartMemory+1))
+		inspected, inspectErr := h.Guard.Inspect(rc)
 		if inspectErr != nil {
 			httpx.WriteError(w, http.StatusUnprocessableEntity, httpx.CodeInvalidRequest, inspectErr.Error())
 			return nil, false
@@ -232,12 +169,26 @@ func (h *Deps) readImage(w http.ResponseWriter, r *http.Request) ([]byte, bool) 
 	return inspected.Bytes, true
 }
 
-func (h *Deps) writeAnalyzeError(w http.ResponseWriter, err error) {
-	if errors.Is(err, internalanalysis.ErrBackendUnavailable) {
-		httpx.WriteError(w, http.StatusServiceUnavailable, httpx.CodeInternal, err.Error())
+func (h *Deps) writeAnalyzeError(w http.ResponseWriter, job internaljobs.Job) {
+	if job.Meta["refusal_reason"] == "backend_unavailable" {
+		httpx.WriteError(w, http.StatusServiceUnavailable, httpx.CodeUnavailable, job.Error)
 		return
 	}
-	httpx.WriteError(w, http.StatusUnprocessableEntity, httpx.CodeInvalidRequest, err.Error())
+	if job.State == internaljobs.StateCanceled {
+		httpx.WriteError(w, http.StatusConflict, httpx.CodeConflict, "analysis canceled")
+		return
+	}
+	switch internaljobs.ParseFailureKind(job.Meta[internaljobs.MetaFailureKind]) {
+	case internaljobs.FailureRefused:
+		httpx.WriteError(w, http.StatusForbidden, httpx.CodeForbidden, job.Error)
+	case internaljobs.FailureInvalidInput:
+		httpx.WriteError(w, http.StatusUnprocessableEntity, httpx.CodeInvalidRequest, job.Error)
+	case internaljobs.FailureInterrupted, internaljobs.FailureCapacity, internaljobs.FailureSafetyUnavailable:
+		httpx.WriteError(w, http.StatusServiceUnavailable, httpx.CodeUnavailable, job.Error)
+	default:
+		h.logf("analysis %s failed: %s", job.ID, job.Error)
+		httpx.WriteError(w, http.StatusInternalServerError, httpx.CodeInternal, "analysis failed")
+	}
 }
 
 func (h *Deps) logf(format string, args ...any) {

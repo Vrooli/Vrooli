@@ -41,6 +41,11 @@ func (h *HTTPHandler) restoreBackup(ctx context.Context, owner, library string, 
 	if err := h.repository.requireOwnedLibrary(ctx, owner, library); err != nil {
 		return empty, err
 	}
+	// Avoid spooling a large upload to an occupied destination. The write
+	// transaction checks again before publishing in case an import raced us.
+	if err := requireEmpty(ctx, h.repository.db, library); err != nil {
+		return empty, err
+	}
 	tmp, err := corestorage.CreateScratchFile("image-tools-restore-")
 	if err != nil {
 		return empty, err
@@ -193,9 +198,6 @@ func requireEmpty(ctx context.Context, db SQLReader, lib string) error {
 // the catalog. Reuse the reference checks in startup erasure on any failure.
 func (s *restoreState) publish(ctx context.Context, h *HTTPHandler) (restoreCount, error) {
 	var empty restoreCount
-	if err := requireEmpty(ctx, h.repository.db, s.Library); err != nil {
-		return empty, err
-	}
 	files, err := s.pending(ctx, h)
 	if err != nil {
 		return empty, err

@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { compare } from "../api/diff";
 import { IconButton } from "../app/controls";
+import { explainError } from "../app/problems";
 import { mediaBytes, mediaUrl } from "./media";
 import { toolName } from "./model";
 import { Preview } from "./Preview";
@@ -69,8 +70,9 @@ export function Compare({editor:e}:{editor:Editor}) {
       {e.expert && <button className="line" aria-pressed={heat} onClick={()=>setHeat(!heat)}>{tr("Heat map")}</button>}
       <IconButton label={tr("Close")} onClick={()=>e.setCompare(false)}><X size={19}/></IconButton>
     </div>
-    {heat && <p role="status">{difference.error?.message || (stats ? stats.dimensionsMatch ?
-      stats.changedPixels.toString()+" / "+stats.totalPixels.toString()+" px · "+(stats.changedFraction*100).toFixed(2)+"% · SSIM "+stats.ssim.toFixed(4) :
-      tr("The sizes differ.") : tr("Loading…"))}</p>}
+    {heat && difference.error && <p role="alert">{tr(explainError(difference.error).message)} <button className="line" onClick={()=>void difference.refetch()}>{tr("Try again")}</button></p>}
+    {heat && !difference.error && <p role="status">{stats ? stats.dimensionsMatch ?
+      <bdi dir="ltr">{stats.changedPixels.toString()+" / "+stats.totalPixels.toString()+" px · "+(stats.changedFraction*100).toFixed(2)+"% · SSIM "+stats.ssim.toFixed(4)}</bdi> :
+      tr("The sizes differ.") : tr("Loading…")}</p>}
   </section>;
 }

@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useId, useState } from "react";
+import { useMutation } from "@tanstack/react-query";
 import { Star } from "lucide-react";
 import { photoLibraryClient as library, type PhotoAssetReview } from "../api/photoLibrary";
 import { PHOTO_CATEGORIES } from "../api/photoLibraryDecoders";
@@ -6,6 +7,7 @@ import { IconButton, Problem } from "../app/controls";
 import { useWorkspace } from "../app/workspace";
 import { useWords } from "../app/words";
 import { useChange, useLibraryData } from "./data";
+import "./review.css";
 
 export function Review({ asset }: { asset: string }) {
   const { libraryId: id } = useWorkspace();
@@ -21,36 +23,62 @@ export function Review({ asset }: { asset: string }) {
     await change(operation);
     setPending(false);
   };
-  const update = (patch: Partial<Pick<PhotoAssetReview, "note" | "rating" | "review_state">>) => {
-    void run(async () => {
-      const { note, rating, review_state, favorite } = await library.getAssetReview(id, asset);
-      return library.saveAssetReview(id, asset, { note, rating, review_state, favorite, ...patch });
-    });
-  };
+  const noteId = useId();
+  const [draft, edit] = useState<string>();
+  const [failed, remember] = useState<string>();
+  const update = useMutation({
+    scope: { id: "review/" + id + "/" + asset },
+    mutationFn: (patch: Partial<Pick<PhotoAssetReview, "note" | "rating" | "review_state">>) =>
+      change(() => library.updateReviews(id, [asset], patch)),
+    onSuccess: (saved, patch) => {
+      if (patch.note === undefined) return;
+      remember(saved ? undefined : patch.note);
+      if (saved) edit((current) => (current === patch.note ? undefined : current));
+    },
+  });
   return (
     <details className="tz-review" onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary>{w("Notes, rating and categories")}</summary>
-      {review.error || categories.error ? <Problem error={review.error || categories.error} /> : null}
+      {(review.isLoading || categories.isLoading) && <p role="status">{w("Opening…")}</p>}
+      {review.error || categories.error ? (
+        <Problem
+          error={review.error || categories.error}
+          retry={() => {
+            if (review.error) void review.refetch();
+            if (categories.error) void categories.refetch();
+          }}
+        />
+      ) : null}
       {review.data && (
         <fieldset disabled={pending}>
-          <label>
-            {w("Note")}
+          <div className="tz-review-note">
+            <label htmlFor={noteId}>{w("Note")}</label>
             <textarea
-              key={review.data.note}
+              id={noteId}
               rows={3}
-              defaultValue={review.data.note}
+              maxLength={2000}
+              value={draft ?? review.data.note}
+              onChange={(e) => edit(e.currentTarget.value)}
               onBlur={(e) => {
-                if (e.target.value !== review.data.note) update({ note: e.target.value });
+                if (e.target.value !== review.data.note) update.mutate({ note: e.target.value });
               }}
             />
-          </label>
+          </div>
+          {draft !== undefined && failed === draft && !update.isPending && (
+            <div role="alert">
+              {w("Your note has not been saved.")}
+              <button className="line" type="button" onClick={() => update.mutate({ note: draft })}>
+                {w("Try again")}
+              </button>
+            </div>
+          )}
           <div className="chips">
             {[1, 2, 3, 4, 5].map((star) => (
               <IconButton
                 key={star}
                 aria-pressed={star <= (review.data.rating || 0)}
                 label={w("Rating") + " " + String(star)}
-                onClick={() => update({ rating: review.data.rating === star ? 0 : star })}
+                onClick={() => update.mutate({ rating: review.data.rating === star ? 0 : star })}
               >
                 <Star size={18} />
               </IconButton>
@@ -63,7 +91,7 @@ export function Review({ asset }: { asset: string }) {
               onChange={(e) => {
                 const state = e.target.value;
                 if (state === "keep" || state === "unreviewed" || state === "reject")
-                  update({ review_state: state });
+                  update.mutate({ review_state: state });
               }}
             >
               <option value="unreviewed">{w("Not reviewed")}</option>
@@ -97,6 +125,7 @@ export function Review({ asset }: { asset: string }) {
           )}
         </fieldset>
       )}
+      {(pending || update.isPending) && <p role="status">{w("Saving…")}</p>}
     </details>
   );
 }

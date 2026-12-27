@@ -1,21 +1,27 @@
 import { selectors } from "../consts/selectors";
-import { useState } from "react";
+import { Spending } from "./Spending";
 import { Link } from "react-router-dom";
-import { BriefcaseBusiness, Cpu, Globe, HardDrive, Monitor } from "lucide-react";
-import { Header, Sheet } from "../app/controls";
+import { BriefcaseBusiness, Clock3, Globe, HardDrive, Monitor, RefreshCw, ChevronRight } from "lucide-react";
+import { Header, IconButton } from "../app/controls";
 import { FolderList } from "./LibrarySettings";
 import { Choice, InlineError } from "./fields";
-import { active, assetName, taskName, useJobs } from "./jobs";
+import { active, assetName, jobPath, taskName, useJobs } from "./jobs";
 import { bytes, useHost, useModels, usePolicy, useSpace, useStorage } from "./data";
 import { useSettings } from "../features/settings/settingsContext";
 import { useWords } from "../app/words";
+
+import { JobProgress } from "./ActivityPageControls";
+import { requirement } from "./modelStatus";
+import { formatNumber } from "../i18n/format";
+import "./ComputerPage.css";
 
 export function SpaceWarning() {
   const w = useWords();
   const { settings } = useSettings();
   const { data: report } = useStorage(settings.storageWarnings);
   if (!settings.storageWarnings || !report) return null;
-  const candidate = report.candidates.find((c) => !c.protected.length);
+  const eligible = report.candidates.filter((c) => !c.protected.length && c.bytes > 0n);
+  const candidate = eligible.find((c) => c.selected) ?? eligible[0];
   if (report.mode !== "reserve_deficit" && report.headroomBytes > 0n && !candidate?.selected) return null;
   return (
     <p className="tz-danger" role="status">
@@ -25,8 +31,8 @@ export function SpaceWarning() {
           : "Space is tight. Free up some storage before a large download.",
       )}{" "}
       {candidate && (
-        <Link className="plain" to={"/toolkit?tab=models&q=" + encodeURIComponent(candidate.modelId)}>
-          {w("Review")} {candidate.modelId} · {bytes(Number(candidate.bytes))}
+        <Link className="plain" to={"/toolkit?tab=models&model=" + encodeURIComponent(candidate.modelId)}>
+          {w("Review")} {candidate.modelId} · <bdi dir="ltr">{bytes(Number(candidate.bytes))}</bdi>
         </Link>
       )}
     </p>
@@ -40,14 +46,22 @@ export function StorageBar({ compact = false }: { compact?: boolean }) {
   const used = Number(report?.installedBytes ?? 0);
   const free = Number(report?.freeBytes ?? 0);
   const total = used + free;
-  const sizes = report?.candidates.map((item) => Number(item.bytes)).filter((n) => n > 0) ?? [];
   return (
     <>
       <InlineError error={storage.error} retry={() => void storage.refetch()} />
+      {storage.isLoading && <p role="status">{w("Checking storage…")}</p>}
       {report && (
         <>
-          <p className={compact ? "" : "soft"}>
-            <b>{bytes(used)}</b> {w("of models here")}, {bytes(free)} {w("free")}
+          <p className={compact ? "computer-storage" : "computer-storage soft"}>
+            <span>
+              {w("Models")}{" "}
+              <b>
+                <bdi dir="ltr">{bytes(used)}</bdi>
+              </b>
+            </span>
+            <span>
+              {w("Free")} <bdi dir="ltr">{bytes(free)}</bdi>
+            </span>
           </p>
           <div
             className="ht-space"
@@ -56,11 +70,15 @@ export function StorageBar({ compact = false }: { compact?: boolean }) {
             aria-valuemin={0}
             aria-valuemax={Math.max(1, total)}
             aria-label={w("Model storage")}
+            aria-valuetext={[w("Models"), bytes(used), w("Free"), bytes(free)].join(" ")}
           >
-            {(compact && sizes.length ? sizes : used ? [used] : []).map((n, i) => (
-              <i key={i} style={{ width: `${(100 * n) / (total || 1)}%`, opacity: 1 - (i % 5) * 0.09 }} />
-            ))}
+            {used > 0 && <i style={{ width: `${(100 * used) / total}%` }} />}
           </div>
+          {!compact && report.stagingBytes > 0n && (
+            <p className="soft">
+              <bdi dir="ltr">{bytes(Number(report.stagingBytes))}</bdi> {w("in partial downloads")}
+            </p>
+          )}
           <SpaceWarning />
         </>
       )}
@@ -71,25 +89,30 @@ export function StorageBar({ compact = false }: { compact?: boolean }) {
 export function ComputerPage() {
   const w = useWords();
   const { data: host, error, refetch } = useHost();
-  const { jobs } = useJobs();
+  const activity = useJobs();
+  const work = activity.jobs.filter(active);
   const models = useModels();
   const policy = usePolicy();
   const { data, update } = policy;
-  const { data: space } = useSpace();
-  const [limit, setLimit] = useState<number>();
+  const space = useSpace();
   const memory = host?.vramTotalGb || 0;
-  const incompatible = models.data?.filter((m) => m.hardware?.gpuRequired && m.hardware.minVramGb > memory) ?? [];
-  const caps = [5, 10, 25, 0];
-  if (data && !caps.includes(data.monthly_usd)) caps.unshift(data.monthly_usd);
+  const measured = host?.hasGpu && host.vramKnown && memory > 0 && host.vramFreeGb >= 0 && host.vramFreeGb <= memory;
+  const incompatible = models.data?.filter((m) => requirement(m, host)) ?? [];
   return (
     <>
-      <Header title={w("This computer")} />
+      <Header title={w("This computer")}>
+        <IconButton label={w("Refresh hardware")} onClick={() => void refetch()}>
+          <RefreshCw size={18} />
+        </IconButton>
+      </Header>
       <div className="scroll">
         <div className="ht-settings" data-testid={selectors.surface.computer}>
           <section>
             <h2>{w("Graphics card")}</h2>
             <InlineError error={error} retry={() => void refetch()} />
-            {!host && !error && (
+            <InlineError error={models.error} retry={() => void models.refetch()} />
+            {host === null && !error && <p className="soft">{w("Hardware details unavailable.")}</p>}
+            {host === undefined && !error && (
               <p role="status" className="soft">
                 {w("Checking hardware…")}
               </p>
@@ -100,58 +123,100 @@ export function ComputerPage() {
                   <span>
                     {host.hasGpu ? host.gpuName || w("Graphics card") : w("No card in this computer")}
                     <small>
-                      {host.ramGb} {w("GB")} · {host.cpuCores} {w("CPU cores")}
+                      {host.ramGb > 0 && (
+                        <bdi dir="ltr">
+                          {formatNumber(host.ramGb)} {w("GB")} {w("RAM")}
+                        </bdi>
+                      )}
+                      {host.ramGb > 0 && host.cpuCores > 0 && " · "}
+                      {host.cpuCores > 0 && (
+                        <>
+                          {formatNumber(host.cpuCores)} {w("CPU cores")}
+                        </>
+                      )}
                     </small>
                   </span>
-                  {host.vramKnown && (
+                  {measured && (
                     <b>
-                      {memory} {w("GB")}
+                      <bdi dir="ltr">
+                        {formatNumber(memory)} {w("GB")}
+                      </bdi>
                     </b>
                   )}
                 </div>
-                {host.vramKnown && memory > 0 && (
-                  <div className="ht-gauge">
-                    <span style={{ flexGrow: Math.max(0, memory - host.vramFreeGb) }}>
+                {measured && (
+                  <div className="computer-memory">
+                    <span>
                       {w("In use")}
                       <small>
-                        {memory - host.vramFreeGb} {w("GB")}
+                        <bdi dir="ltr">
+                          {formatNumber(memory - host.vramFreeGb)} {w("GB")}
+                        </bdi>
                       </small>
                     </span>
-                    <span style={{ flexGrow: host.vramFreeGb }}>
+                    <span>
                       {w("Free")}
                       <small>
-                        {host.vramFreeGb} {w("GB")}
+                        <bdi dir="ltr">
+                          {formatNumber(host.vramFreeGb)} {w("GB")}
+                        </bdi>
                       </small>
                     </span>
+                    <div className="ht-space" aria-hidden="true">
+                      {memory > host.vramFreeGb && (
+                        <i style={{ width: String((100 * (memory - host.vramFreeGb)) / memory) + "%" }} />
+                      )}
+                    </div>
                   </div>
                 )}
-                {host.hasGpu && !host.vramKnown && <p className="soft">{w("Card memory could not be measured.")}</p>}
-                {jobs.filter(active).map((j) => (
-                  <Link to="/activity" key={j.id} className="ht-row">
-                    <Cpu size={18} />
-                    <span>
-                      {w(taskName(j))}
-                      <small>{assetName(j) || j.message}</small>
-                    </span>
-                    {j.progress > 0 && <progress max={100} value={j.progress} />}
-                  </Link>
-                ))}
-                {!!incompatible.length && (!host.hasGpu || host.vramKnown) && (
+                {host.hasGpu && !measured && <p className="soft">{w("Card memory could not be measured.")}</p>}
+                {!!incompatible.length && (
                   <details>
                     <summary>
-                      {w("Models that need a bigger card")} · {incompatible.length}
+                      {w("Models that do not fit here")} · {incompatible.length}
                     </summary>
                     {incompatible.map((m) => (
-                      <div className="ht-row" key={m.id}>
-                        <span>{m.name}</span>
-                        {m.hardware?.minVramGb} {w("GB")}
-                      </div>
+                      <Link
+                        className="ht-row computer-link"
+                        key={m.id}
+                        to={"/toolkit?tab=models&model=" + encodeURIComponent(m.id)}
+                      >
+                        <span>
+                          <b>{m.name || m.id}</b>
+                          <small>{w(requirement(m, host))}</small>
+                        </span>
+                        {m.hardware?.gpuRequired && !m.hardware.cpuCapable && m.hardware.minVramGb > 0 && (
+                          <small>
+                            <bdi dir="ltr">
+                              {formatNumber(m.hardware.minVramGb)} {w("GB")}
+                            </bdi>{" "}
+                            {w("VRAM")}
+                          </small>
+                        )}
+                        <ChevronRight size={18} />
+                      </Link>
                     ))}
                   </details>
                 )}
               </>
             )}
           </section>
+          {(work.length > 0 || activity.error) && (
+            <section>
+              <h2>{w("Current jobs")}</h2>
+              <InlineError error={activity.error} retry={() => void activity.refetch()} />
+              {work.map((j) => (
+                <Link key={j.id} className="ht-row computer-link" to={jobPath(j.id)}>
+                  <Clock3 size={18} />
+                  <span>
+                    {[w(taskName(j)), assetName(j)].filter(Boolean).join(" · ")}
+                    <JobProgress job={j} compact />
+                  </span>
+                  <ChevronRight size={18} />
+                </Link>
+              ))}
+            </section>
+          )}
           <section>
             <h2>{w("Where things may run")}</h2>
             <div className="ht-row">
@@ -184,30 +249,16 @@ export function ComputerPage() {
             )}
             <p className="soft">{w("Other computers and rentals are unavailable on this installation.")}</p>
           </section>
-          {data && (
-            <section>
-              <h2>{w("Spending")}</h2>
-              <Choice
-                name="Never spend more than"
-                note={w("In a month. Lower service limits still apply.")}
-                value={data.monthly_usd}
-                options={caps.map((n) => [n, n ? `$${n}` : "Nothing"])}
-                disabled={update.isPending}
-                change={setLimit}
-              />
-              <button className="line" type="button" onClick={() => setLimit(data.monthly_usd)}>
-                {w("Set another limit")}
-              </button>
-            </section>
-          )}
+          <Spending {...policy} />
           <section>
             <h2>{w("Space")}</h2>
             <StorageBar />
-            {space && (
+            <InlineError error={space.error} retry={() => void space.refetch()} />
+            {space.data && (
               <div className="ht-row">
                 <HardDrive size={20} />
                 <span>
-                  {bytes(space.disk.floor_bytes)} {w("kept free for this computer")}
+                  <bdi dir="ltr">{bytes(space.data.disk.floor_bytes)}</bdi> {w("kept free for this computer")}
                 </span>
               </div>
             )}
@@ -219,34 +270,6 @@ export function ComputerPage() {
           <FolderList simple />
         </div>
       </div>
-      {limit !== undefined && (
-        <Sheet title={w("Monthly spending limit")} onClose={() => setLimit(undefined)}>
-          <form
-            className="tz-form"
-            onSubmit={(event) => {
-              event.preventDefault();
-              update.mutate({ monthly_usd: limit }, { onSuccess: () => setLimit(undefined) });
-            }}
-          >
-            <label>
-              {w("USD")}
-              <input
-                type="number"
-                min={0}
-                step={0.01}
-                required
-                value={limit}
-                onChange={(e) => setLimit(Number(e.currentTarget.value))}
-              />
-            </label>
-            <p className="soft">{w("Use zero to prevent paid work. This change does not buy anything.")}</p>
-            <InlineError error={update.error} />
-            <button className="solid" disabled={update.isPending}>
-              {w("Apply")}
-            </button>
-          </form>
-        </Sheet>
-      )}
     </>
   );
 }

@@ -15,6 +15,7 @@ it("runs an app example with the server's choices and never writes a real settin
         return Promise.resolve(
           Response.json({
             sell: false,
+            monthly_usd: 0,
             away: "ask",
             adult: false,
             apps: { store: { sell: true, host: false, public: false, adult: false } },
@@ -66,7 +67,7 @@ it("can retry the rule catalog and a decision separately without losing the owne
   vi.stubGlobal(
     "fetch",
     vi.fn((url: string, init: RequestInit) => {
-      if (url.endsWith("/settings")) return Response.json({ adult: true, sell: true, apps: {}, away: "ask" });
+      if (url.endsWith("/settings")) return Response.json({ adult: true, sell: true, apps: {}, monthly_usd: 12, away: "ask" });
       if (url.endsWith("/rules")) {
         if (offline) {
           offline = false;
