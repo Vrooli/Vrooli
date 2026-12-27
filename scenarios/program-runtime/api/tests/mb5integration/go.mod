@@ -4,13 +4,24 @@ go 1.26.0
 
 require (
 	connectrpc.com/connect v1.19.2
-	github.com/go-chi/chi/v5 v5.3.1
+	github.com/go-chi/chi/v5 v5.5.0
 	github.com/vrooli/api-core v0.0.0
-	github.com/vrooli/browser-automation-studio v0.0.0
 	github.com/vrooli/cli-core v0.0.0
 	github.com/vrooli/repo-contract-go v0.0.0
 	github.com/vrooli/vrooli/packages/proto v0.0.0
 	program-runtime v0.0.0
+)
+
+require (
+	buf.build/go/protovalidate v1.3.0 // indirect
+	cel.dev/expr v0.25.3 // indirect
+	github.com/antlr4-go/antlr/v4 v4.13.1 // indirect
+	github.com/google/cel-go v0.30.0 // indirect
+	github.com/vrooli/vrooli-cli-go v0.0.0 // indirect
+	go.yaml.in/yaml/v3 v3.0.6 // indirect
+	golang.org/x/exp v0.0.0-20261109185158-a52e3aef5920 // indirect
+	google.golang.org/genproto/googleapis/api v0.0.0-20261110000943-09e21b237f2c // indirect
+	google.golang.org/genproto/googleapis/rpc v0.0.0-20261110000943-09e21b237f2c // indirect
 )
 
 require (
@@ -34,7 +45,8 @@ require (
 	github.com/vrooli/envkit-go v0.0.0 // indirect
 	github.com/vrooli/platform-go v0.0.0 // indirect
 	github.com/vrooli/pyenv-go v0.0.0 // indirect
-	github.com/vrooli/vrooli v0.0.0 // indirect
+	github.com/vrooli/vrooli v3.2.0+incompatible // indirect
+	github.com/vrooli/vrooli/scenarios/device-control/api v0.0.0
 	go.uber.org/multierr v1.11.0 // indirect
 	golang.org/x/mod v0.42.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
@@ -48,8 +60,6 @@ require (
 )
 
 replace program-runtime => ../..
-
-replace github.com/vrooli/browser-automation-studio => ../../../../browser-automation-studio/api
 
 replace github.com/vrooli/api-core => ../../../../../packages/api-core
 
@@ -68,3 +78,7 @@ replace github.com/vrooli/repo-contract-go => ../../../../../packages/repo-contr
 replace github.com/vrooli/vrooli => ../../../../../
 
 replace github.com/vrooli/vrooli/packages/proto => ../../../../../packages/proto
+
+replace github.com/vrooli/vrooli/scenarios/device-control/api => ../../../../device-control/api
+
+replace github.com/vrooli/vrooli-cli-go => ../../../../../packages/vrooli-cli-go

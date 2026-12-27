@@ -66,7 +66,7 @@ fixture references; their status is maintained from those references.
 | LV-06 | Missing program dependencies produce `programs.dependency_undeclared`. | `api/handlers/programs-validation/module_test.go`; `schemas/program-contract.schema.json` |
 | LV-07 | Dependency analysis includes program-derived binding edges with file fallback. | `scenario-dependency-analyzer/api/internal/deployment/program_bindings.go`; P3 DAG artifact |
 | LV-08 | Memory, delivery, and blocked-receipt failures degrade with explicit reasons. | `api/internal/tasks/*_test.go`; `program-runtime-improve/SKILL.md` setpoint rows |
-| LV-09 | BAS and device-control execute the learning loop with stable operation keys. | `browser-automation-studio/.vrooli/program-runtime/tests/test_workflows.py`; `device-control/.vrooli/program-runtime/tests/test_workflows.py` |
+| LV-09 | Device Control browser and device programs execute the learning loop with stable operation keys. | `device-control/.vrooli/program-runtime/tests/test_workflows.py` |
 
 - [ ] OT-P1-001 | In-kernel capability discovery | The Program Runtime SHOULD expose capability discovery as an in-kernel call so a program resolves an operation by intent without the callable surface being preloaded into the submitting agent's context.
 - [ ] OT-P1-002 | Typed inference bindings | The Program Runtime SHOULD expose classify, extract, and judge operations resolved through ai-gateway, so a program performs bounded typed inference without spawning a delegated agent run.
@@ -92,7 +92,7 @@ fixture references; their status is maintained from those references.
 
 ## 🧱 Tech Direction Snapshot
 
-**Preferred stacks.** Go for the API, CLI, and proto contracts, matching the contract every scenario follows: proto-defined types, and a CLI that is a thin wrapper over the API. The kernel is a Python sidecar under `kernel/`, following the `browser-automation-studio/playwright-driver` precedent — a sidecar inside the scenario rather than a shared package, because it has exactly one consumer.
+**Preferred stacks.** Go for the API, CLI, and proto contracts, matching the contract every scenario follows: proto-defined types, and a CLI that is a thin wrapper over the API. The kernel is a Python sidecar under `kernel/`, following the `device-control/playwright-driver` precedent — a sidecar inside the scenario rather than a shared package, because it has exactly one consumer.
 
 Python is selected for the kernel on capability grounds, not consistency grounds. The value of this scenario depends on a model writing a correct program on the first attempt; model competence at Python in a REPL is materially higher than at the alternatives, and IPython supplies session persistence, async execution, and rich representations — the handle mechanism — without new code. The kernel is an execution substrate rather than a scenario, the same category as postgres or ollama, which are also not Go.
 

@@ -49,7 +49,7 @@
     "signals": {
       "program": "Selected identity and input names",
       "skill": "Up to 40,000 UTF-8 bytes of owning instructions and completeness",
-      "run_command": "Invocation template requiring caller inputs"
+      "run_command": "Digest-pinned template only after complete inspection. Execution requires separate authority."
     },
     "errors": {
       "classes": [

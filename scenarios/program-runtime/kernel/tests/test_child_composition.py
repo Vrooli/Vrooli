@@ -36,7 +36,7 @@ VALIDATION_DIGEST_OUTPUTS = json.loads((Path(__file__).resolve().parents[3] / "t
 FRICTION_DIGEST_OUTPUTS = json.loads((Path(__file__).resolve().parents[3] / "agent-manager/.vrooli/program-runtime/friction-digest.json").read_text())["outputs"]
 UNIT_HEALTH_SETPOINT_PROGRAMS = Path(__file__).resolve().parents[3] / "unit-health/.vrooli/program-runtime"
 MEMORY_CONSUMERS = {
-    "browser-automation-studio": Path(__file__).resolve().parents[3] / "browser-automation-studio/.vrooli/program-runtime/learning-read.py",
+    "device-control": Path(__file__).resolve().parents[3] / "device-control/.vrooli/program-runtime/browser-learning-read.py",
     "knowledge-observatory": Path(__file__).resolve().parents[3] / "knowledge-observatory/.vrooli/program-runtime/learning-read.py",
 }
 WEB_SEARCH_PROGRAMS = Path(__file__).resolve().parents[3] / "web-search/.vrooli/program-runtime"
@@ -279,7 +279,7 @@ def execute_setpoint_read(*, child):
 
 
 def execute_browser_setpoint_read(*, child):
-    contract_path = Path(__file__).resolve().parents[3] / "browser-automation-studio/.vrooli/program-runtime/setpoint-read.json"
+    contract_path = Path(__file__).resolve().parents[3] / "device-control/.vrooli/program-runtime/browser-setpoint-read.json"
     contract = json.loads(contract_path.read_text())
     friction = Handle([child], metadata={"program": "agent-manager.friction-digest", "version": "1", "digest": "fixture-digest", "output_contract": FRICTION_DIGEST_OUTPUTS})
     measures = SimpleNamespace(
@@ -291,7 +291,7 @@ def execute_browser_setpoint_read(*, child):
     browser = SimpleNamespace(executions=SimpleNamespace(list=lambda **_kwargs: Handle([]), screenshots=lambda **_kwargs: Handle([])), measures=measures)
     namespace = {
         "inputs": {"window": 10, "evidence_sample": 0},
-        "browser_automation_studio": browser,
+        "device_control": SimpleNamespace(browser=browser),
         "lib": SimpleNamespace(agent_manager=SimpleNamespace(friction_digest=lambda **_kwargs: friction)),
     }
     helper = ProgramHelper(contract["helpers"]["program"], contract["outputs"])
@@ -300,7 +300,7 @@ def execute_browser_setpoint_read(*, child):
     output = io.StringIO()
     with contextlib.redirect_stdout(output):
         source = (contract_path.with_suffix(".py")).read_text()
-        exec(compile(source, "browser-automation-studio/setpoint-read.py", "exec"), namespace)
+        exec(compile(source, "device-control/browser-setpoint-read.py", "exec"), namespace)
     return json.loads(output.getvalue())
 
 
@@ -436,7 +436,7 @@ def execute_device_control_setpoint(*, child):
     output = io.StringIO()
     with contextlib.redirect_stdout(output):
         source = (DEVICE_CONTROL_PROGRAMS / "setpoint-read.py").read_text()
-        exec(compile(source, "device-control/setpoint-read.py", "exec"), namespace)
+        exec(compile(source, "device-control/browser-setpoint-read.py", "exec"), namespace)
     return json.loads(output.getvalue())
 
 
@@ -734,7 +734,7 @@ def test_advisory_lockfile_refresh_uses_shared_envelope_without_apply():
     assert len(owner.calls) == 1
 
 
-@pytest.mark.parametrize("scenario", ["browser-automation-studio", "knowledge-observatory"])
+@pytest.mark.parametrize("scenario", ["device-control", "knowledge-observatory"])
 def test_memory_learning_read_preserves_child_status_and_reliability(scenario):
     child = {"program": "vrooli-memory.compare-outcomes", "version": "1", "status": "partial", "phase": "report", "signals": {"rows": [], "reliability": {"reliable": False, "reason": "fixture"}}, "errors": [], "evidence": ["memory:fixture"]}
     result = execute_memory_learning_read(scenario, child=child)
@@ -743,7 +743,7 @@ def test_memory_learning_read_preserves_child_status_and_reliability(scenario):
     assert result["evidence"] == child["evidence"]
 
 
-@pytest.mark.parametrize("scenario", ["browser-automation-studio", "knowledge-observatory"])
+@pytest.mark.parametrize("scenario", ["device-control", "knowledge-observatory"])
 def test_memory_learning_read_preserves_malformed_child_contract_error(scenario):
     child = {"program": "vrooli-memory.compare-outcomes", "version": "1", "status": "unknown", "phase": "report", "signals": {}, "errors": [], "evidence": []}
     result = execute_memory_learning_read(scenario, child=child)

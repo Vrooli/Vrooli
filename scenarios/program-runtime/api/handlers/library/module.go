@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	bindinghandlers "program-runtime/handlers/bindings"
 	programbindings "program-runtime/internal/bindings"
 	"program-runtime/internal/contracts"
 	"program-runtime/internal/library"
@@ -297,14 +298,7 @@ func (h *handler) prepareDeclared(ctx context.Context, req *connect.Request[libr
 			return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("declared program routes no longer match the pinned binding allowlist"))
 		}
 		for _, binding := range declared {
-			identity.DeclaredBindings = append(identity.DeclaredBindings, internalprograms.BindingSpec{
-				ContractDigest: h.bindings.ContractDigest(binding.GetId()),
-				ID:             binding.GetId(), Scenario: binding.GetScenario(), Group: binding.GetGroup(), Command: binding.GetCommand(),
-				Namespace: strings.ReplaceAll(binding.GetScenario(), "-", "_"), Effect: binding.GetEffect(),
-				Reachable: binding.GetReachable(), ReachabilityReason: binding.GetReachabilityReason(),
-				Signature: binding.GetSignature(), RowsField: binding.GetRowsField(), MetaFields: binding.GetMetaFields(),
-				RowFieldCandidates: binding.GetRowFieldCandidates(),
-			})
+			identity.DeclaredBindings = append(identity.DeclaredBindings, bindinghandlers.ProgramBindingSpec(binding, h.bindings.ContractDigest(binding.GetId())))
 		}
 	}
 	// The kernel receives the pinned declaration via the private execution

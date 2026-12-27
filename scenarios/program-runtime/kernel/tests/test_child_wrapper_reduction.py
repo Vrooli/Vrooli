@@ -133,10 +133,10 @@ def test_device_do_task_direct_child_helper_preserves_collect_error_location():
 
 
 def test_browser_do_task_direct_child_helper_uses_current_act_phase():
-    program = REPO / "scenarios/browser-automation-studio/.vrooli/program-runtime/do-task.py"
-    child_contract = REPO / "scenarios/browser-automation-studio/.vrooli/program-runtime/smoke-flow.json"
-    child = malformed_child("browser-automation-studio.smoke-flow", child_contract)
-    libraries = SimpleNamespace(browser_automation_studio=SimpleNamespace(smoke_flow=lambda **_kwargs: child))
+    program = REPO / "scenarios/device-control/.vrooli/program-runtime/browser-do-task.py"
+    child_contract = REPO / "scenarios/device-control/.vrooli/program-runtime/browser-smoke-flow.json"
+    child = malformed_child("device-control.browser-smoke-flow", child_contract)
+    libraries = SimpleNamespace(device_control=SimpleNamespace(browser_smoke_flow=lambda **_kwargs: child))
     result = execute(program, {"task": "open a page", "workflow_id": "workflow-1", "version": 1}, libraries)
     issue = next(error for error in result["errors"] if error["class"] == "invalid_response")
     assert issue["where"] == "act"
@@ -175,11 +175,11 @@ def test_learning_read_programs_adopt_child_fields_while_preserving_parent_proje
             {"row": "failure-recurrence", "reading": {"cohorts": [{"operation": "record_attempt", "context": "search", "attempts": 4, "failed": 1, "private": "dropped"}]}},
             {"row": "unselected", "reading": {"value": 99}},
         ]},
-        "errors": [{"class": "scenario_unreachable", "detail": "one measurement is unavailable", "where": "collect"}],
+        "errors": [{"class": "deadline_exceeded", "detail": "one measurement is unavailable", "where": "collect"}],
         "evidence": [{"program": "vrooli-memory.compare-outcomes"}],
     }
-    for scenario in ("browser-automation-studio", "knowledge-observatory"):
-        program = REPO / f"scenarios/{scenario}/.vrooli/program-runtime/learning-read.py"
+    for scenario, name in (("device-control", "browser-learning-read"), ("knowledge-observatory", "learning-read")):
+        program = REPO / f"scenarios/{scenario}/.vrooli/program-runtime/{name}.py"
         child = ChildHandle(child_data, child_contract)
         libraries = SimpleNamespace(vrooli_memory=SimpleNamespace(compare_outcomes=lambda **_kwargs: child))
         result = execute(program, {}, libraries)
@@ -324,21 +324,21 @@ def test_browser_author_flow_uses_shared_no_grant_refusal_without_acting():
 
     def validate(**_kwargs):
         calls.append("validate")
-        raise Refused("owner refused workflow validation", binding_id="browser-automation-studio/workflows/validate")
+        raise Refused("owner refused workflow validation", binding_id="device-control/browser/workflows/validate")
 
     def execute_adhoc(**_kwargs):
         calls.append("execute")
         raise AssertionError("an unvalidated flow must never execute")
 
     result = execute(
-        REPO / "scenarios/browser-automation-studio/.vrooli/program-runtime/author-flow.py",
+        REPO / "scenarios/device-control/.vrooli/program-runtime/browser-author-flow.py",
         {"flow": {"nodes": [{"id": "node-1"}]}, "project_id": "project-1"},
-        SimpleNamespace(browser_automation_studio=SimpleNamespace(workflows=SimpleNamespace(
+        SimpleNamespace(device_control=SimpleNamespace(workflows=SimpleNamespace(
             validate=validate, execute_adhoc=execute_adhoc,
         ))),
-        extra={"browser_automation_studio": SimpleNamespace(workflows=SimpleNamespace(
+        extra={"device_control": SimpleNamespace(browser=SimpleNamespace(workflows=SimpleNamespace(
             validate=validate, execute_adhoc=execute_adhoc,
-        ))},
+        )))},
     )
     issue = result["errors"][-1]
     assert calls == ["validate"]
@@ -357,21 +357,21 @@ def test_browser_find_flows_uses_shared_deadline_refusal_without_retry():
 
     def list_workflows(**_kwargs):
         calls.append("workflows.list")
-        raise DeadlineExceeded("workflow listing reached its deadline", binding_id="browser-automation-studio/workflows/list")
+        raise DeadlineExceeded("workflow listing reached its deadline", binding_id="device-control/browser/workflows/list")
 
     def search(**_kwargs):
         calls.append("search-hub.query")
         raise AssertionError("a failed primary owner read must stop the search")
 
     result = execute(
-        REPO / "scenarios/browser-automation-studio/.vrooli/program-runtime/find-flows.py",
+        REPO / "scenarios/device-control/.vrooli/program-runtime/browser-find-flows.py",
         {"task": "open settings"},
         SimpleNamespace(
-            browser_automation_studio=SimpleNamespace(workflows=SimpleNamespace(list=list_workflows)),
+            device_control=SimpleNamespace(workflows=SimpleNamespace(list=list_workflows)),
             search_hub=SimpleNamespace(query=SimpleNamespace(query=search)),
         ),
         extra={
-            "browser_automation_studio": SimpleNamespace(workflows=SimpleNamespace(list=list_workflows)),
+            "device_control": SimpleNamespace(browser=SimpleNamespace(workflows=SimpleNamespace(list=list_workflows))),
             "search_hub": SimpleNamespace(query=SimpleNamespace(query=search)),
         },
     )
@@ -399,14 +399,14 @@ def test_browser_find_flows_keeps_optional_no_grant_as_partial_with_shared_refus
         raise Refused("query permission missing", binding_id="search-hub/query/query")
 
     result = execute(
-        REPO / "scenarios/browser-automation-studio/.vrooli/program-runtime/find-flows.py",
+        REPO / "scenarios/device-control/.vrooli/program-runtime/browser-find-flows.py",
         {"task": "open settings"},
         SimpleNamespace(
-            browser_automation_studio=SimpleNamespace(workflows=SimpleNamespace(list=list_workflows)),
+            device_control=SimpleNamespace(workflows=SimpleNamespace(list=list_workflows)),
             search_hub=SimpleNamespace(query=SimpleNamespace(query=search)),
         ),
         extra={
-            "browser_automation_studio": SimpleNamespace(workflows=SimpleNamespace(list=list_workflows)),
+            "device_control": SimpleNamespace(browser=SimpleNamespace(workflows=SimpleNamespace(list=list_workflows))),
             "search_hub": SimpleNamespace(query=SimpleNamespace(query=search)),
         },
     )

@@ -315,10 +315,10 @@ func TestLearningCapabilityPolicyRequiresExplicitOwnerAndEffects(t *testing.T) {
 		policy map[string]any
 		valid  bool
 	}{
-		{"scoped read", map[string]any{"scenario": "browser-automation-studio", "effects": []string{"read"}}, true},
+		{"scoped read", map[string]any{"scenario": "device-control", "effects": []string{"read"}}, true},
 		{"missing owner", map[string]any{"effects": []string{"read"}}, false},
-		{"unknown effect", map[string]any{"scenario": "browser-automation-studio", "effects": []string{"everything"}}, false},
-		{"no effects", map[string]any{"scenario": "browser-automation-studio", "effects": []string{}}, false},
+		{"unknown effect", map[string]any{"scenario": "device-control", "effects": []string{"everything"}}, false},
+		{"no effects", map[string]any{"scenario": "device-control", "effects": []string{}}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var document map[string]any
@@ -331,7 +331,7 @@ func TestLearningCapabilityPolicyRequiresExplicitOwnerAndEffects(t *testing.T) {
 			got := readContract("demo", path, testSchema(t))
 			if tc.valid {
 				require.Empty(t, got.ValidationError)
-				require.Equal(t, []LearningCapability{{Scenario: "browser-automation-studio", Effects: []string{"read"}}}, got.Learning.Capabilities)
+				require.Equal(t, []LearningCapability{{Scenario: "device-control", Effects: []string{"read"}}}, got.Learning.Capabilities)
 			} else {
 				require.NotEmpty(t, got.ValidationError)
 			}

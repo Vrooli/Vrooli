@@ -33,6 +33,7 @@ import (
 
 	"github.com/vrooli/api-core/apihttp"
 	"github.com/vrooli/api-core/authn"
+	"github.com/vrooli/api-core/browserworkflow"
 	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/demand"
 	"github.com/vrooli/api-core/devrouting"
@@ -44,6 +45,7 @@ import (
 	apiserver "github.com/vrooli/api-core/server"
 	"github.com/vrooli/api-core/storage"
 	repocontract "github.com/vrooli/repo-contract-go"
+	credentialauthority "github.com/vrooli/vrooli/packages/credential-authority-go"
 	bindingsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/program-runtime/v1/bindings"
 	programsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/program-runtime/v1/programs"
 	_ "modernc.org/sqlite"
@@ -88,60 +90,6 @@ func verifiedAgentBridge(handler http.Handler, verifier provenance.Verifier) htt
 		}
 		handler.ServeHTTP(w, r)
 	}))
-}
-
-func declaredBindingNames(bindings []programs.BindingSpec) []string {
-	names := make([]string, 0, len(bindings))
-	for _, binding := range bindings {
-		namespace := binding.Namespace
-		if namespace == "" {
-			namespace = binding.Scenario
-		}
-		name := strings.ReplaceAll(namespace, "-", "_")
-		group := strings.ReplaceAll(binding.Group, "-", "_")
-		command := strings.ReplaceAll(strings.ReplaceAll(binding.Command, "-", "_"), "/", ".")
-		if name != "" && command != "" {
-			if group == "" {
-				names = append(names, name+"."+command)
-			} else {
-				names = append(names, name+"."+group+"."+command)
-			}
-		}
-	}
-	return names
-}
-
-func runtimeBindingSpec(binding *bindingsv1.Binding, registry *bindings.Registry) programs.BindingSpec {
-	scenario := binding.GetScenario()
-	group := binding.GetGroup()
-	command := binding.GetCommand()
-	namespace := strings.ReplaceAll(scenario, "-", "_")
-	if bindingsH.IsBrowserSessionBindingID(binding.GetId()) {
-		namespace = "browser"
-	}
-	if binding.GetId() == bindingsH.BrowserRunTaskBindingID {
-		// Keep the stable BAS binding ID while publishing this one operation at
-		// the documented browser.run_task root.
-		group, command = "", "run_task"
-	}
-	switch binding.GetId() {
-	case "browser-automation-studio/session/observe":
-		group, command = "", "observe"
-	case "browser-automation-studio/session/act":
-		group, command = "", "act"
-	case "browser-automation-studio/session/promote-trace":
-		group, command = "", "promote_trace"
-	case "browser-automation-studio/session/draft-trace":
-		group, command = "", "draft_trace"
-	case "browser-automation-studio/task/replay-flow":
-		group, command = "", "replay_flow"
-	}
-	return programs.BindingSpec{
-		ID: binding.GetId(), ContractDigest: registry.ContractDigest(binding.GetId()), Signature: binding.GetSignature(),
-		Namespace: namespace, Scenario: scenario, Group: group, Command: command, Effect: binding.GetEffect(),
-		Reachable: binding.GetReachable(), ReachabilityReason: binding.GetReachabilityReason(), DemandStart: scenario != "program-runtime",
-		RowsField: binding.GetRowsField(), MetaFields: binding.GetMetaFields(), RowFieldCandidates: binding.GetRowFieldCandidates(),
-	}
 }
 
 func taskBridgeWithProvenance(handler http.Handler, verifier provenance.Verifier) http.Handler {
@@ -276,8 +224,20 @@ func main() {
 	invocationRecorder := bindings.NewInvocationRepository(db.Primary())
 	bindingRegistry.SetDemandLeaseClient(demand.Client{})
 	bindingRegistry.SetExerciseReader(bindings.NewReceiptExerciseReader(discovery.ResolveScenarioURLDefault, http.DefaultClient))
+	role := browserworkflow.ProgramRuntimeRole
+	workflowTokens := role.NewTokens(browserworkflow.ProgramRuntime, func(context.Context) (string, error) {
+		authority, err := credentialauthority.Default()
+		if err != nil {
+			return "", err
+		}
+		identity, err := credentialauthority.ParseIdentity(role.CredentialIdentity(browserworkflow.ProgramRuntime))
+		if err != nil {
+			return "", err
+		}
+		return authority.Require(identity, "credential")
+	})
 	bindingRegistry.SetOutboundRequestPreparer(bindingsH.NewBrowserContextRequestPreparer(
-		&http.Client{Timeout: 5 * time.Second}, discovery.ResolveScenarioURLDefault,
+		&http.Client{Timeout: 5 * time.Second}, discovery.ResolveScenarioURLDefault, workflowTokens,
 	))
 	refusalRepository := bindings.NewRefusalRepository(db.Primary())
 	unresolvedRecorder, _ := refusalRepository.(bindings.UnresolvedRecorder)
@@ -294,7 +254,7 @@ func main() {
 	registryBindings := bindingRegistry.List("", "")
 	bindingSpecs := make([]programs.BindingSpec, 0, len(registryBindings))
 	for _, binding := range registryBindings {
-		bindingSpecs = append(bindingSpecs, runtimeBindingSpec(binding, bindingRegistry))
+		bindingSpecs = append(bindingSpecs, bindingsH.ProgramBindingSpec(binding, bindingRegistry.ContractDigest(binding.GetId())))
 	}
 	bridgeURL := ""
 	agentBridgeURL := ""
@@ -307,7 +267,7 @@ func main() {
 		current := bindingRegistry.List("", "")
 		out := make([]programs.BindingSpec, 0, len(current))
 		for _, binding := range current {
-			out = append(out, runtimeBindingSpec(binding, bindingRegistry))
+			out = append(out, bindingsH.ProgramBindingSpec(binding, bindingRegistry.ContractDigest(binding.GetId())))
 		}
 		return out
 	})
@@ -353,8 +313,8 @@ func main() {
 		current := bindingRegistry.List("", "")
 		known := programs.RuntimeSurfaceNames()
 		for _, binding := range current {
-			spec := runtimeBindingSpec(binding, bindingRegistry)
-			known = append(known, declaredBindingNames([]programs.BindingSpec{spec})...)
+			spec := bindingsH.ProgramBindingSpec(binding, bindingRegistry.ContractDigest(binding.GetId()))
+			known = append(known, programs.DeclaredBindingNames([]programs.BindingSpec{spec})...)
 			known = append(known, strings.ReplaceAll(spec.Namespace, "-", "_"))
 		}
 		known = appendLibraryPaths(context.Background(), known, libraryRepository, contractIndex)
@@ -363,8 +323,8 @@ func main() {
 		known := programs.RuntimeSurfaceNames()
 		if declaredBindings == nil {
 			for _, binding := range bindingRegistry.List("", "") {
-				spec := runtimeBindingSpec(binding, bindingRegistry)
-				known = append(known, declaredBindingNames([]programs.BindingSpec{spec})...)
+				spec := bindingsH.ProgramBindingSpec(binding, bindingRegistry.ContractDigest(binding.GetId()))
+				known = append(known, programs.DeclaredBindingNames([]programs.BindingSpec{spec})...)
 				known = append(known, strings.ReplaceAll(spec.Namespace, "-", "_"))
 			}
 		} else {
@@ -376,7 +336,7 @@ func main() {
 				name := strings.ReplaceAll(namespace, "-", "_")
 				if name != "" && name != "vrooli" {
 					known = append(known, name)
-					known = append(known, declaredBindingNames([]programs.BindingSpec{binding})...)
+					known = append(known, programs.DeclaredBindingNames([]programs.BindingSpec{binding})...)
 				}
 			}
 		}

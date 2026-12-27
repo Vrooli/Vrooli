@@ -33,7 +33,7 @@
       "top_ids": [
         "performance-health.packaged-experiment",
         "portal.do-task",
-        "browser-automation-studio.smoke-flow",
+        "device-control.browser-smoke-flow",
         "program-runtime.optimize",
         "program-runtime.scenario-wait",
         "program-runtime.validation-sweep"
@@ -51,7 +51,7 @@
       "status": "ok",
       "candidate_count": 20,
       "top_ids": [
-        "browser-automation-studio.author-flow",
+        "device-control.browser-author-flow",
         "device-control.check-app",
         "performance-health.packaged-experiment",
         "program-runtime.scenario-wait",
@@ -71,8 +71,8 @@
       "status": "ok",
       "candidate_count": 20,
       "top_ids": [
-        "browser-automation-studio.do-task",
-        "browser-automation-studio.navigate-intent",
+        "device-control.browser-do-task",
+        "device-control.browser-navigate-intent",
         "device-control.check-app",
         "plan-manager.plan-read",
         "program-runtime.scenario-wait",
@@ -92,7 +92,7 @@
       "candidate_count": 20,
       "top_ids": [
         "program-runtime.optimize",
-        "browser-automation-studio.smoke-flow",
+        "device-control.browser-smoke-flow",
         "performance-health.packaged-experiment",
         "portal.do-task",
         "program-runtime.scenario-wait",
@@ -173,7 +173,7 @@
       "candidate_count": 20,
       "top_ids": [
         "performance-health.packaged-experiment",
-        "browser-automation-studio.smoke-flow",
+        "device-control.browser-smoke-flow",
         "portal.do-task",
         "program-runtime.improvement-evidence",
         "program-runtime.optimize",
@@ -194,7 +194,7 @@
       "candidate_count": 20,
       "top_ids": [
         "program-runtime.scenario-wait",
-        "browser-automation-studio.navigate-intent",
+        "device-control.browser-navigate-intent",
         "performance-health.packaged-experiment",
         "program-runtime.optimize",
         "scenario-to-cloud.cloud-real-vps-qualification",
@@ -213,7 +213,7 @@
       "status": "ok",
       "candidate_count": 20,
       "top_ids": [
-        "browser-automation-studio.author-flow",
+        "device-control.browser-author-flow",
         "deployment-manager.readiness-review",
         "deployment-manager.release-observe",
         "performance-health.packaged-experiment",
@@ -233,7 +233,7 @@
       "status": "ok",
       "candidate_count": 20,
       "top_ids": [
-        "browser-automation-studio.find-flows",
+        "device-control.browser-find-flows",
         "command-center.vision-walk-prep",
         "device-control.check-app",
         "device-studio.launch-video-shot",
@@ -258,7 +258,7 @@
         "device-control.check-app",
         "program-runtime.optimize",
         "agent-manager.investigate",
-        "browser-automation-studio.author-flow"
+        "device-control.browser-author-flow"
       ],
       "expected_ranks": {
         "program-runtime.scenario-wait": 2
@@ -295,7 +295,7 @@
       "top_ids": [
         "performance-health.packaged-experiment",
         "test-genie.iterate",
-        "browser-automation-studio.smoke-flow",
+        "device-control.browser-smoke-flow",
         "device-control.check-app",
         "image-tools.scene-preparation-stage",
         "portal.do-task"
@@ -318,7 +318,7 @@
         "program-runtime.delegated-run",
         "program-runtime.research-tools-review",
         "agent-manager.conversation-recall",
-        "browser-automation-studio.author-flow"
+        "device-control.browser-author-flow"
       ],
       "expected_ranks": {
         "program-runtime.supervision-sweep": null
@@ -338,7 +338,7 @@
         "visited-tracker.attention-select",
         "agent-manager.friction-digest",
         "agent-manager.investigate",
-        "browser-automation-studio.author-flow"
+        "device-control.browser-author-flow"
       ],
       "expected_ranks": {
         "program-runtime.scenario-triage": null
@@ -354,11 +354,11 @@
       "status": "ok",
       "candidate_count": 20,
       "top_ids": [
-        "browser-automation-studio.smoke-flow",
+        "device-control.browser-smoke-flow",
         "device-control.check-app",
         "portal.do-task",
         "test-genie.iterate",
-        "browser-automation-studio.navigate-intent",
+        "device-control.browser-navigate-intent",
         "content-desk.board-read"
       ],
       "expected_ranks": {
@@ -397,7 +397,7 @@
       "top_ids": [
         "program-runtime.scenario-triage",
         "agent-manager.friction-digest",
-        "browser-automation-studio.smoke-flow",
+        "device-control.browser-smoke-flow",
         "content-desk.board-read",
         "deployment-manager.release-recover",
         "deployment-manager.setpoint-read"
@@ -416,7 +416,7 @@
       "candidate_count": 20,
       "top_ids": [
         "device-control.check-app",
-        "browser-automation-studio.author-flow",
+        "device-control.browser-author-flow",
         "offer-desk.attention-triage",
         "performance-health.packaged-experiment",
         "program-runtime.improve-cycle",
@@ -459,7 +459,7 @@
         "device-studio.launch-video-shot",
         "test-genie.iterate",
         "ai-gateway.setpoint-read",
-        "browser-automation-studio.author-flow",
+        "device-control.browser-author-flow",
         "deployment-manager.release-observe"
       ],
       "expected_ranks": {

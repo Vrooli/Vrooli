@@ -65,10 +65,10 @@ def test_foreign_scope_requires_a_declared_memory_write():
     assert allowed.task(scope="other-usage")["scope"] == "other-usage"
 
 
-def test_browser_automation_scope_alias_is_first_class():
-    context = contextvars.ContextVar("bas_scope_ctx", default={})
-    learn = Learn(object(), context, lambda: {}, "browser-automation-studio.do-task")
-    assert learn.task(scope="bas-usage")["scope"] == "bas-usage"
+def test_browser_program_uses_its_owner_learning_scope():
+    context = contextvars.ContextVar("browser_scope_ctx", default={})
+    learn = Learn(object(), context, lambda: {}, "device-control.browser-do-task")
+    assert learn.task(scope="device-control-usage")["scope"] == "device-control-usage"
 
 
 def test_analyzer_reports_learning_calls():
@@ -421,13 +421,13 @@ def test_feedback_grades_an_earlier_attempt_through_memory_observe():
         recall=SimpleNamespace(recall=lambda **_: Handle([])),
         learning=SimpleNamespace(observe=lambda **kwargs: observed.append(kwargs) or Handle([{"entryId": "entry-9"}])))
     owner = SimpleNamespace(_bridge_url="", vrooli_memory=memory)
-    context = contextvars.ContextVar("fb_ctx", default={"program_id": "browser-automation-studio.do-task", "provenance": "agent"})
-    learn = Learn(owner, context, lambda: {}, "browser-automation-studio.do-task")
-    learn.task(scope="bas-usage", operation="browser-automation-studio.do-task", key={"site": "example"})
+    context = contextvars.ContextVar("fb_ctx", default={"program_id": "device-control.browser-do-task", "provenance": "agent"})
+    learn = Learn(owner, context, lambda: {}, "device-control.browser-do-task")
+    learn.task(scope="device-control-usage", operation="device-control.browser-do-task", key={"site": "example"})
     receipt = learn.feedback("attempt-earlier", "supported", ["execution:1"])
     assert receipt["delivery"] == "delivered" and receipt["entry_id"] == "entry-9"
     observation = observed[0]["observation"]
-    assert observed[0]["scope"] == "bas-usage"
+    assert observed[0]["scope"] == "device-control-usage"
     assert observation["attempt_id"] == "attempt-earlier"
     assert observation["disposition"] == "supported"
     assert observation["evidence_refs"] == ["execution:1"]
@@ -682,7 +682,7 @@ def test_result_refs_preserve_exact_external_revision_and_later_feedback(monkeyp
     learn = Learn(SimpleNamespace(), contextvars.ContextVar('result-ref', default={}), lambda: {}, 'demo.program')
     sent = []
     monkeypatch.setattr(learn, '_learning_write', lambda action, request: sent.append((action, request)) or {'delivery': 'delivered'})
-    reference = learn.result('browser', artifact={'kind': 'workflow', 'owner': 'browser-automation-studio', 'id': 'flow-1', 'revision': '7'})
+    reference = learn.result('browser', artifact={'kind': 'workflow', 'owner': 'device-control', 'id': 'flow-1', 'revision': '7'})
     assert reference.startswith('prt_feedback_v1_')
     assert learn.result_ref('browser') == reference == learn.result_ref()
     assert sent[0][1]['artifact']['revision'] == '7'
@@ -839,7 +839,7 @@ def test_public_result_status_distinguishes_outage_from_eligible(monkeypatch):
     from host.learn import Tasks
     owner = SimpleNamespace(_bridge_url='http://fixture/bindings/invoke')
     learn = Learn(owner, contextvars.ContextVar('public-status', default={}), lambda: {})
-    artifact = {'kind': 'workflow', 'owner': 'browser-automation-studio', 'id': 'flow', 'revision': '2'}
+    artifact = {'kind': 'workflow', 'owner': 'device-control', 'id': 'flow', 'revision': '2'}
     monkeypatch.setattr(Tasks, '_bridge', lambda *args, **kwargs: {'found': False, 'eligible': True, 'contradicted': False})
     assert learn.result_status(artifact)['eligible'] is True
     def unavailable(*args, **kwargs):
@@ -982,3 +982,16 @@ def test_pending_evidence_still_permits_generation_because_it_is_not_reuse(monke
         verifier_revision='v1')
     assert result['fragment_source'] == 'model' and result['model_calls'] == 1
     assert result['cache_withheld'] is True
+
+def test_nested_browser_bindings_require_an_exact_depth_grant():
+    from host.learn import _binding_matches, _validate_binding_specs
+    target = "device-control/browser/workflows/execute"
+    _validate_binding_specs([target, "device-control/browser/workflows/*"], "act")
+    assert _binding_matches(target, target)
+    assert _binding_matches(target, "device-control/browser/workflows/*")
+    assert not _binding_matches(target, "device-control/browser/*")
+    assert not _binding_matches(target, "device-control/*/*")
+    for bad in ("device-control/browser//execute", "device-control/browser/../execute",
+                "device-control/browser", "*/browser/workflows/get", "device-control/browser/workflows/e*"):
+        with pytest.raises(ValueError):
+            _validate_binding_specs([bad], "act")

@@ -430,7 +430,7 @@ def _fixture_inputs(contract: dict, source_id: str, scratch: Path) -> dict:
         values.update(workspace_root=str(scratch), inventory_relative_path="TOOLS.md")
     if source_id == "web-search.record-attempt":
         values["attempt"] = {"attempt_id": "fixture-attempt", "outcome": "failure", "approach": "bounded fault injection"}
-    if source_id == "browser-automation-studio.do-task":
+    if source_id == "device-control.browser-do-task":
         values["task"] = "inspect current workspace"
     if source_id == "device-control.do-task":
         values.update(device="fixture-device", context_key="fixture-context", actor="fixture-actor")
@@ -488,12 +488,14 @@ def _nested_binding_tree(contract: dict) -> dict:
         scenario, _, path = binding_id.partition("/")
         segments = [scenario.replace("-", "_")]
         segments.extend(part.replace("-", "_") for part in path.split("/") if part)
+        if binding_id == "device-control/browser/sequence":
+            segments = ["browser", "run_task"]
         if len(segments) < 2:
             continue
         current = tree
         for segment in segments[:-1]:
             current = current.setdefault(segment, {})
-        current[segments[-1]] = successful_browser_fixture if binding_id == "browser-automation-studio/task/run-task" else inert
+        current[segments[-1]] = successful_browser_fixture if binding_id == "device-control/browser/sequence" else inert
     return tree
 
 

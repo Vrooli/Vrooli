@@ -8,7 +8,7 @@ import (
 )
 
 // ProgramAddress is the callable namespace exposed to Program Runtime source.
-// A binding's governed ID stays stable while selected BAS broker operations use
+// A binding's governed ID stays stable while browser session operations use
 // the shorter `browser` alias and root command paths.
 type ProgramAddress struct {
 	Namespace string
@@ -23,26 +23,13 @@ func ProgramBindingAddress(binding *bindingsv1.Binding) ProgramAddress {
 	if binding == nil {
 		return ProgramAddress{}
 	}
-	namespace := strings.ReplaceAll(binding.GetScenario(), "-", "_")
-	group, command := binding.GetGroup(), binding.GetCommand()
-	if IsBrowserSessionBindingID(binding.GetId()) {
-		namespace = "browser"
+	if b, ok := internalprograms.LookupBrowserBinding(binding.GetId()); ok {
+		return ProgramAddress{Namespace: "browser", Group: b.Group, Command: b.Command}
 	}
-	switch binding.GetId() {
-	case BrowserRunTaskBindingID:
-		group, command = "", "run_task"
-	case "browser-automation-studio/session/observe":
-		group, command = "", "observe"
-	case "browser-automation-studio/session/act":
-		group, command = "", "act"
-	case "browser-automation-studio/session/promote-trace":
-		group, command = "", "promote_trace"
-	case "browser-automation-studio/session/draft-trace":
-		group, command = "", "draft_trace"
-	case "browser-automation-studio/task/replay-flow":
-		group, command = "", "replay_flow"
+	return ProgramAddress{
+		Namespace: strings.ReplaceAll(binding.GetScenario(), "-", "_"),
+		Group:     binding.GetGroup(), Command: binding.GetCommand(),
 	}
-	return ProgramAddress{Namespace: namespace, Group: group, Command: command}
 }
 
 // ProgramBindingNames returns the root namespace and exact callable path that
@@ -63,4 +50,17 @@ func ProgramBindingNames(binding *bindingsv1.Binding) []string {
 	names := []string{strings.ReplaceAll(address.Namespace, "-", "_")}
 	names = append(names, internalprograms.DeclaredBindingNames([]internalprograms.BindingSpec{spec})...)
 	return names
+}
+
+// ProgramBindingSpec publishes one identical callable address and scope for
+// interactive cells and pinned, declared programs.
+func ProgramBindingSpec(binding *bindingsv1.Binding, digest string) internalprograms.BindingSpec {
+	scenario := binding.GetScenario()
+	address := ProgramBindingAddress(binding)
+	return internalprograms.BindingSpec{
+		ID: binding.GetId(), ContractDigest: digest, Signature: binding.GetSignature(),
+		Namespace: address.Namespace, Scenario: scenario, Group: address.Group, Command: address.Command, Effect: binding.GetEffect(),
+		Reachable: binding.GetReachable(), ReachabilityReason: binding.GetReachabilityReason(), DemandStart: scenario != "program-runtime",
+		RowsField: binding.GetRowsField(), MetaFields: binding.GetMetaFields(), RowFieldCandidates: binding.GetRowFieldCandidates(),
+	}
 }

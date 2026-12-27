@@ -327,3 +327,31 @@ saved_state = None
                 process.stdin.close()
                 process.stdout.close()
                 process.stderr.close()
+
+
+@pytest.mark.parametrize("binding", [
+    "device-control/browser/open", "device-control/browser/sequence",
+    "device-control/browser/workflows/validate", "device-control/browser/executions/timeline",
+])
+def test_scoped_browser_bindings_use_identity_relay_without_python_credentials(binding):
+    request = urllib.request.Request(
+        "http://127.0.0.1:1234/internal/program-runtime/bindings/execute",
+        data=json.dumps({"binding_id": binding}).encode(),
+        headers={"X-Agent-Identity-Token": "caller-injected", "X-Agent-Operation-Token": "operation"},
+    )
+    with patch.dict(os.environ, {"PROGRAM_RUNTIME_AUTHORITY_RELAY": "/tmp/owner.sock"}), \
+            patch.object(bridge_transport, "_open_relay", return_value=Response({})) as relay:
+        _open_bridge_request(request, timeout=1, owner_relay=True)
+    relay.assert_called_once_with(request, 1, "/tmp/owner.sock")
+    assert request.get_header("X-agent-identity-token") is None
+    assert request.get_header("X-agent-operation-token") is None
+
+def test_unavailable_binding_relay_does_not_fall_back_to_plain_http():
+    request = urllib.request.Request(
+        "http://127.0.0.1:1234/internal/program-runtime/bindings/execute", data=b"{}"
+    )
+    with patch.dict(os.environ, {"PROGRAM_RUNTIME_AUTHORITY_RELAY": ""}), \
+            patch.object(urllib.request, "build_opener") as fallback, \
+            pytest.raises(urllib.error.URLError, match="verified binding relay unavailable"):
+        _open_bridge_request(request, timeout=1, owner_relay=True)
+    fallback.assert_not_called()

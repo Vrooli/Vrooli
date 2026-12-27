@@ -170,9 +170,6 @@ func (s *Store) ApplyFeedback(ctx context.Context, f Feedback, provenance string
 		if artifactOwner, ok := target.Artifact["owner"].(string); ok && artifactOwner != "" {
 			owner = artifactOwner
 		}
-		if owner == "bas" {
-			owner = "browser-automation-studio"
-		}
 		if target.Owner != "" {
 			owner = target.Owner
 		}

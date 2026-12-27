@@ -450,7 +450,7 @@ func TestListLibraryWithoutQueryIncludesDeclaredContractRows(t *testing.T) {
 		}
 	}
 	require.True(t, found, "bare library list must include declared contract rows")
-	got, err := h.GetLibrary(context.Background(), connect.NewRequest(&programsv1.GetLibraryRequest{Name: "browser-automation-studio.smoke-flow"}))
+	got, err := h.GetLibrary(context.Background(), connect.NewRequest(&programsv1.GetLibraryRequest{Name: "device-control.browser-smoke-flow"}))
 	require.NoError(t, err)
 	require.Contains(t, got.Msg.GetProgram().GetSource(), "smoke-flow")
 	require.Equal(t, "contract", got.Msg.GetProgram().GetKind())
@@ -618,12 +618,12 @@ func TestRunDeclaredProgramResolvesDefaultsWaitsAndReclaimsSession(t *testing.T)
 	require.Equal(t, "dedicated_declared_session", retained.GetUsageBasis())
 }
 
-func TestOperatorPayloadAdmissionKeepsExactBASBindingScope(t *testing.T) {
+func TestOperatorPayloadAdmissionKeepsExactBrowserBindingScope(t *testing.T) {
 	root, err := filepath.Abs("../../../../..")
 	require.NoError(t, err)
 	index := contracts.NewIndex()
 	require.NoError(t, index.Load(root))
-	contract, ok := index.Get("browser-automation-studio", "do-task")
+	contract, ok := index.Get("device-control", "browser-do-task")
 	require.True(t, ok)
 
 	registry, err := internalbindings.Load(root)
@@ -633,7 +633,7 @@ func TestOperatorPayloadAdmissionKeepsExactBASBindingScope(t *testing.T) {
 	runner := &captureRunner{
 		source:   make(chan string, 1),
 		sessions: manager,
-		stdout:   `{"program":"browser-automation-studio.do-task","version":"6","status":"ok","phase":"report","inputs":{},"signals":{"result":null,"candidates":[],"search_degradations":[],"reused_workflow":false,"outcome":"unknown","learning":{}},"errors":[],"evidence":[]}`,
+		stdout:   `{"program":"device-control.browser-do-task","version":"6","status":"ok","phase":"report","inputs":{},"signals":{"result":null,"candidates":[],"search_degradations":[],"reused_workflow":false,"outcome":"unknown","learning":{}},"errors":[],"evidence":[]}`,
 	}
 	service := programs.NewService(programs.Options{Runner: runner, AuthorizeSession: manager.AuthorizeSubmission})
 	h := &handler{contracts: index, repoRoot: root, bindings: registry, sessions: manager, programs: service}
@@ -746,4 +746,54 @@ func TestDeclaredBriefingSelectsExpandedOutputTier(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, result.Msg.Terminal)
 	require.True(t, runner.materialized, "complete briefing must use the declared 64 KB output tier")
+}
+
+// All checked-in browser programs must resolve against the installed command
+// tree. Nested commands share a group with the native device commands.
+func TestBrowserProgramsResolveToExactOwnerEffects(t *testing.T) {
+	root, err := filepath.Abs("../../../../..")
+	require.NoError(t, err)
+	index := contracts.NewIndex()
+	require.NoError(t, index.Load(root))
+	registry, err := internalbindings.Load(root)
+	require.NoError(t, err)
+	registry.SetReachabilityResolver(func(context.Context, string) (string, error) { return "http://127.0.0.1", nil })
+	programs := map[string]bool{}
+	for _, contract := range index.List() {
+		if contract.Research {
+			continue
+		}
+		browser := strings.HasPrefix(contract.ID, "device-control.browser-")
+		for _, ref := range contract.Bindings {
+			if strings.HasPrefix(ref.ID, "device-control/browser/") {
+				browser = true
+			}
+		}
+		if !browser {
+			continue
+		}
+		programs[contract.ID] = true
+		t.Run(contract.ID, func(t *testing.T) {
+			require.Empty(t, contract.ValidationError)
+			for _, ref := range contract.Bindings {
+				binding, ok := registry.Binding(ref.ID)
+				if !ok {
+					t.Errorf("missing binding %q", ref.ID)
+					continue
+				}
+				require.Equal(t, ref.Effect, binding.GetEffect(), "effect mismatch for %s", ref.ID)
+				if strings.HasPrefix(ref.ID, "device-control/browser/") {
+					require.Equal(t, "device-control", binding.GetScenario())
+					require.Equal(t, "browser", binding.GetGroup())
+					require.Equal(t, strings.TrimPrefix(ref.ID, "device-control/browser/"), binding.GetCommand())
+				}
+			}
+		})
+	}
+	for _, name := range []string{"browser-author-flow", "browser-capture-surface", "browser-do-task", "browser-find-flows", "browser-learning-read", "browser-navigate-intent", "browser-setpoint-read", "browser-smoke-flow"} {
+		require.True(t, programs["device-control."+name], "missing %s", name)
+	}
+	require.True(t, programs["program-runtime.cross-surface-task"])
+	require.True(t, programs["portal.do-task"])
+	require.True(t, programs["react-component-library.capture-story"])
 }

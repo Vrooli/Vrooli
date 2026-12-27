@@ -8,7 +8,6 @@ import http.client
 import io
 import os
 import socket
-import json
 
 class _NoAgentRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -63,7 +62,7 @@ def _open_relay(request, timeout, socket_path):
         raise
 
 
-def open_bridge_request(request, timeout):
+def open_bridge_request(request, timeout, *, owner_relay=False):
     """Open a bridge call without carrying caller credentials into Python."""
     destination = urllib.parse.urlsplit(request.full_url)
     trusted = (
@@ -80,20 +79,18 @@ def open_bridge_request(request, timeout):
             "/internal/program-runtime/agent/start",
             "/internal/program-runtime/agent/collect",
         )
-        native_read = False
-        if destination.path == "/internal/program-runtime/bindings/execute":
-            try:
-                native_read = json.loads(request.data).get("binding_id") in (
-                    "web-console/session/native-thread-state", "web-console/session/native-usage",
-                )
-            except (TypeError, ValueError, AttributeError):
-                pass
+        if owner_relay:
+            if not socket_path or destination.path != "/internal/program-runtime/bindings/execute":
+                raise urllib.error.URLError("verified binding relay unavailable")
+            return _open_relay(request, timeout, socket_path)
         if (task_checkpoint or delegation) and os.environ.get("PROGRAM_RUNTIME_AUTHORITY_RELAY_UNAVAILABLE") == "1":
             kind = "task checkpoint" if task_checkpoint else "agent delegation"
             raise urllib.error.URLError(f"verified {kind} relay unavailable")
-        if socket_path and (task_checkpoint or delegation or native_read):
+        if socket_path and (task_checkpoint or delegation):
             return _open_relay(request, timeout, socket_path)
         return urllib.request.build_opener(
             urllib.request.ProxyHandler({}), _NoAgentRedirect()
         ).open(request, timeout=timeout)
+    if owner_relay:
+        raise urllib.error.URLError("verified binding relay requires local bridge")
     return urllib.request.urlopen(request, timeout=timeout)

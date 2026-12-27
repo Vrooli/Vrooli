@@ -57,6 +57,8 @@ type Invocation struct {
 }
 
 type BindingSpec struct {
+	// OwnerRelay selects a transport in sealed kernels. It carries no credentials.
+	OwnerRelay         bool   `json:"owner_relay,omitempty"`
 	ContractDigest     string `json:"contract_digest,omitempty"`
 	Signature          string `json:"signature,omitempty"`
 	ID                 string `json:"id"`
@@ -267,6 +269,11 @@ func (r *SubprocessRunner) process(sessionID, relayPath string, relayUnavailable
 	libraryPath := ""
 	if len(bindings) > 0 || len(r.libraries) > 0 {
 		if len(bindings) > 0 {
+			if relayPath != "" || relayUnavailable {
+				for i := range bindings {
+					_, bindings[i].OwnerRelay = relayBinding(bindings[i].ID)
+				}
+			}
 			encoded, err := json.Marshal(bindings)
 			if err != nil {
 				return nil, fmt.Errorf("encode kernel bindings: %w", err)

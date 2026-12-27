@@ -1250,7 +1250,7 @@ class _NamespaceGroup:
 class BridgeBinding:
     """A callable that can only reach the Go governance bridge."""
 
-    def __init__(self, binding_id: str, effect: str, session_id: str, bridge_url: str, invocations: list[dict[str, str]], reachable: bool = True, reachability_reason: str = "", rows_field: str = "", meta_fields: list[str] | None = None, row_field_candidates: list[str] | None = None, reachability_url: str = "", demand_start: bool = False) -> None:
+    def __init__(self, binding_id: str, effect: str, session_id: str, bridge_url: str, invocations: list[dict[str, str]], reachable: bool = True, reachability_reason: str = "", rows_field: str = "", meta_fields: list[str] | None = None, row_field_candidates: list[str] | None = None, reachability_url: str = "", demand_start: bool = False, *, owner_relay: bool = False) -> None:
         self.binding_id = binding_id
         self.effect = effect
         self.session_id = session_id
@@ -1263,6 +1263,7 @@ class BridgeBinding:
         self.row_field_candidates = list(row_field_candidates or [])
         self.reachability_url = reachability_url
         self.demand_start = demand_start
+        self.owner_relay = owner_relay
         self.invoke_timeout = _Budgets.binding_invokes.get(binding_id, _Budgets.invoke)
         self._records_invocation = True
 
@@ -1297,7 +1298,7 @@ class BridgeBinding:
             headers["X-Vrooli-Test-Mode"] = "1"
         http_request = urllib.request.Request(self.bridge_url, data=request, headers=headers, method="POST")
         try:
-            with _open_bridge_request(http_request, timeout=self.invoke_timeout) as response:
+            with _open_bridge_request(http_request, timeout=self.invoke_timeout, owner_relay=self.owner_relay) as response:
                 payload = json.loads(response.read().decode())
         except urllib.error.HTTPError as exc:
             # The bridge writes a structured body: error, class, status,
@@ -1429,7 +1430,13 @@ class SessionKernel:
                 leaf = command_segments[-1]
                 if leaf in commands:
                     raise ValueError(f"binding command path collides at {scenario}.{group}.{'.'.join(command_segments)}")
-                commands[leaf] = BridgeBinding(spec["id"], spec.get("effect", ""), session_id, bridge_url, self.invocations, reachable, reason, spec.get("rows_field", ""), spec.get("meta_fields", []), spec.get("row_field_candidates", []), reachability_url, bool(spec.get("demand_start", False)))
+                commands[leaf] = BridgeBinding(
+                    spec["id"], spec.get("effect", ""), session_id, bridge_url, self.invocations,
+                    reachable=reachable, reachability_reason=reason,
+                    rows_field=spec.get("rows_field", ""), meta_fields=spec.get("meta_fields"),
+                    row_field_candidates=spec.get("row_field_candidates"), reachability_url=reachability_url,
+                    demand_start=bool(spec.get("demand_start")), owner_relay=bool(spec.get("owner_relay")),
+                )
             bindings = mapped
         else:
             reachability = {scenario: {"reachable": True, "reason": ""} for scenario in bindings}

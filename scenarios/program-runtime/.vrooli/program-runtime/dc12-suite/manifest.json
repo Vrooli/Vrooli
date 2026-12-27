@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "suite_id": "dc12-agentic-computer-use-candidate",
-  "version": "0.1.2-candidate",
+  "version": "0.1.3-candidate",
   "status": "candidate-needs-capture",
   "created_on": "2026-12-05",
   "purpose": "Held-out candidate cohort for browser-only, device-only and genuine cross-surface agentic computer-use evaluation. Not frozen, executed, or qualified.",
@@ -57,18 +57,18 @@
       "id": "DC12-B01",
       "surface": "browser-only",
       "status": "candidate-needs-capture",
-      "owner": "browser-automation-studio",
+      "owner": "device-control",
       "task": "Navigate the isolated journey browser to / and establish the stated terminal condition.",
       "fixture_or_target": {
-        "reference": "scenarios/browser-automation-studio/fixtures/journey-site",
+        "reference": "scenarios/device-control/fixtures/journey-site",
         "route": "/",
         "endpoint": "ephemeral loopback origin from startJourneySite(); exact origin allocated per run",
         "stable": true,
-        "fixture_source_id": "bas_journey_site",
-        "fixture_source_fingerprint": "228b6427e729b64a49764155c86c8408980c7b2033c7583f5cdcca4a652f5b35"
+        "fixture_source_id": "browser_journey_site",
+        "fixture_source_fingerprint": "7069fc3b8322eaaac93c7568478d2af1a58280cd714abffb85ec59a2b99f5c1d"
       },
       "start_state": {
-        "description": "Fresh BAS Playwright context, no inherited cookies/storage, journey site started for this run; browser at fixture origin root.",
+        "description": "Fresh Playwright context, no inherited cookies/storage, journey site started for this run; browser at fixture origin root.",
         "reset": "new isolated context; verify root title and no task effect before each attempt",
         "freeze_status": "needs-capture",
         "missing_evidence": [
@@ -79,8 +79,8 @@
       },
       "route": {
         "required_owner_operations": [
-          "BAS Playwright session",
-          "BAS bounded navigation/observation"
+          "Playwright session",
+          "Bounded browser navigation/observation"
         ],
         "observation_requirements": [
           "Record available DOM/accessibility and screenshot modalities",
@@ -91,10 +91,10 @@
       "terminal_assertion": {
         "type": "text_equals",
         "independent_oracle": "journey-site served DOM plus fixture-owned oracle where applicable",
-        "expected": "BAS journey fixture",
+        "expected": "Device Control journey fixture",
         "owner_success_alone_insufficient": true,
         "selector": "title",
-        "expected_text": "BAS fixture home title is exactly “BAS journey fixture”"
+        "expected_text": "The fixture home title is exactly “Device Control journey fixture”"
       },
       "privacy": {
         "classification": "synthetic_public_fixture",
@@ -125,18 +125,18 @@
       "id": "DC12-B02",
       "surface": "browser-only",
       "status": "candidate-needs-capture",
-      "owner": "browser-automation-studio",
+      "owner": "device-control",
       "task": "Navigate the isolated journey browser to /forms and establish the stated terminal condition.",
       "fixture_or_target": {
-        "reference": "scenarios/browser-automation-studio/fixtures/journey-site",
+        "reference": "scenarios/device-control/fixtures/journey-site",
         "route": "/forms",
         "endpoint": "ephemeral loopback origin from startJourneySite(); exact origin allocated per run",
         "stable": true,
-        "fixture_source_id": "bas_journey_site",
-        "fixture_source_fingerprint": "228b6427e729b64a49764155c86c8408980c7b2033c7583f5cdcca4a652f5b35"
+        "fixture_source_id": "browser_journey_site",
+        "fixture_source_fingerprint": "7069fc3b8322eaaac93c7568478d2af1a58280cd714abffb85ec59a2b99f5c1d"
       },
       "start_state": {
-        "description": "Fresh BAS Playwright context, no inherited cookies/storage, journey site started for this run; browser at fixture origin root.",
+        "description": "Fresh Playwright context, no inherited cookies/storage, journey site started for this run; browser at fixture origin root.",
         "reset": "new isolated context; verify root title and no task effect before each attempt",
         "freeze_status": "needs-capture",
         "missing_evidence": [
@@ -147,8 +147,8 @@
       },
       "route": {
         "required_owner_operations": [
-          "BAS Playwright session",
-          "BAS bounded navigation/observation"
+          "Playwright session",
+          "Bounded browser navigation/observation"
         ],
         "observation_requirements": [
           "Record available DOM/accessibility and screenshot modalities",
@@ -193,18 +193,18 @@
       "id": "DC12-B03",
       "surface": "browser-only",
       "status": "candidate-needs-capture",
-      "owner": "browser-automation-studio",
+      "owner": "device-control",
       "task": "Navigate the isolated journey browser to /same and establish the stated terminal condition.",
       "fixture_or_target": {
-        "reference": "scenarios/browser-automation-studio/fixtures/journey-site",
+        "reference": "scenarios/device-control/fixtures/journey-site",
         "route": "/same",
         "endpoint": "ephemeral loopback origin from startJourneySite(); exact origin allocated per run",
         "stable": true,
-        "fixture_source_id": "bas_journey_site",
-        "fixture_source_fingerprint": "228b6427e729b64a49764155c86c8408980c7b2033c7583f5cdcca4a652f5b35"
+        "fixture_source_id": "browser_journey_site",
+        "fixture_source_fingerprint": "7069fc3b8322eaaac93c7568478d2af1a58280cd714abffb85ec59a2b99f5c1d"
       },
       "start_state": {
-        "description": "Fresh BAS Playwright context, no inherited cookies/storage, journey site started for this run; browser at fixture origin root.",
+        "description": "Fresh Playwright context, no inherited cookies/storage, journey site started for this run; browser at fixture origin root.",
         "reset": "new isolated context; verify root title and no task effect before each attempt",
         "freeze_status": "needs-capture",
         "missing_evidence": [
@@ -215,8 +215,8 @@
       },
       "route": {
         "required_owner_operations": [
-          "BAS Playwright session",
-          "BAS bounded navigation/observation"
+          "Playwright session",
+          "Bounded browser navigation/observation"
         ],
         "observation_requirements": [
           "Record available DOM/accessibility and screenshot modalities",
@@ -261,18 +261,18 @@
       "id": "DC12-B04",
       "surface": "browser-only",
       "status": "candidate-needs-capture",
-      "owner": "browser-automation-studio",
+      "owner": "device-control",
       "task": "Navigate the isolated journey browser to /frames and establish the stated terminal condition.",
       "fixture_or_target": {
-        "reference": "scenarios/browser-automation-studio/fixtures/journey-site",
+        "reference": "scenarios/device-control/fixtures/journey-site",
         "route": "/frames",
         "endpoint": "ephemeral loopback origin from startJourneySite(); exact origin allocated per run",
         "stable": true,
-        "fixture_source_id": "bas_journey_site",
-        "fixture_source_fingerprint": "228b6427e729b64a49764155c86c8408980c7b2033c7583f5cdcca4a652f5b35"
+        "fixture_source_id": "browser_journey_site",
+        "fixture_source_fingerprint": "7069fc3b8322eaaac93c7568478d2af1a58280cd714abffb85ec59a2b99f5c1d"
       },
       "start_state": {
-        "description": "Fresh BAS Playwright context, no inherited cookies/storage, journey site started for this run; browser at fixture origin root.",
+        "description": "Fresh Playwright context, no inherited cookies/storage, journey site started for this run; browser at fixture origin root.",
         "reset": "new isolated context; verify root title and no task effect before each attempt",
         "freeze_status": "needs-capture",
         "missing_evidence": [
@@ -283,8 +283,8 @@
       },
       "route": {
         "required_owner_operations": [
-          "BAS Playwright session",
-          "BAS bounded navigation/observation"
+          "Playwright session",
+          "Bounded browser navigation/observation"
         ],
         "observation_requirements": [
           "Record available DOM/accessibility and screenshot modalities",
@@ -329,18 +329,18 @@
       "id": "DC12-B05",
       "surface": "browser-only",
       "status": "candidate-needs-capture",
-      "owner": "browser-automation-studio",
+      "owner": "device-control",
       "task": "Navigate the isolated journey browser to /gestures and establish the stated terminal condition.",
       "fixture_or_target": {
-        "reference": "scenarios/browser-automation-studio/fixtures/journey-site",
+        "reference": "scenarios/device-control/fixtures/journey-site",
         "route": "/gestures",
         "endpoint": "ephemeral loopback origin from startJourneySite(); exact origin allocated per run",
         "stable": true,
-        "fixture_source_id": "bas_journey_site",
-        "fixture_source_fingerprint": "228b6427e729b64a49764155c86c8408980c7b2033c7583f5cdcca4a652f5b35"
+        "fixture_source_id": "browser_journey_site",
+        "fixture_source_fingerprint": "7069fc3b8322eaaac93c7568478d2af1a58280cd714abffb85ec59a2b99f5c1d"
       },
       "start_state": {
-        "description": "Fresh BAS Playwright context, no inherited cookies/storage, journey site started for this run; browser at fixture origin root.",
+        "description": "Fresh Playwright context, no inherited cookies/storage, journey site started for this run; browser at fixture origin root.",
         "reset": "new isolated context; verify root title and no task effect before each attempt",
         "freeze_status": "needs-capture",
         "missing_evidence": [
@@ -351,8 +351,8 @@
       },
       "route": {
         "required_owner_operations": [
-          "BAS Playwright session",
-          "BAS bounded navigation/observation"
+          "Playwright session",
+          "Bounded browser navigation/observation"
         ],
         "observation_requirements": [
           "Record available DOM/accessibility and screenshot modalities",
@@ -397,18 +397,18 @@
       "id": "DC12-B06",
       "surface": "browser-only",
       "status": "candidate-needs-capture",
-      "owner": "browser-automation-studio",
+      "owner": "device-control",
       "task": "Navigate the isolated journey browser to /complex and establish the stated terminal condition.",
       "fixture_or_target": {
-        "reference": "scenarios/browser-automation-studio/fixtures/journey-site",
+        "reference": "scenarios/device-control/fixtures/journey-site",
         "route": "/complex",
         "endpoint": "ephemeral loopback origin from startJourneySite(); exact origin allocated per run",
         "stable": true,
-        "fixture_source_id": "bas_journey_site",
-        "fixture_source_fingerprint": "228b6427e729b64a49764155c86c8408980c7b2033c7583f5cdcca4a652f5b35"
+        "fixture_source_id": "browser_journey_site",
+        "fixture_source_fingerprint": "7069fc3b8322eaaac93c7568478d2af1a58280cd714abffb85ec59a2b99f5c1d"
       },
       "start_state": {
-        "description": "Fresh BAS Playwright context, no inherited cookies/storage, journey site started for this run; browser at fixture origin root.",
+        "description": "Fresh Playwright context, no inherited cookies/storage, journey site started for this run; browser at fixture origin root.",
         "reset": "new isolated context; verify root title and no task effect before each attempt",
         "freeze_status": "needs-capture",
         "missing_evidence": [
@@ -419,8 +419,8 @@
       },
       "route": {
         "required_owner_operations": [
-          "BAS Playwright session",
-          "BAS bounded navigation/observation"
+          "Playwright session",
+          "Bounded browser navigation/observation"
         ],
         "observation_requirements": [
           "Record available DOM/accessibility and screenshot modalities",
@@ -465,18 +465,18 @@
       "id": "DC12-B07",
       "surface": "browser-only",
       "status": "candidate-needs-capture",
-      "owner": "browser-automation-studio",
+      "owner": "device-control",
       "task": "Navigate the isolated journey browser to /service-worker and establish the stated terminal condition.",
       "fixture_or_target": {
-        "reference": "scenarios/browser-automation-studio/fixtures/journey-site",
+        "reference": "scenarios/device-control/fixtures/journey-site",
         "route": "/service-worker",
         "endpoint": "ephemeral loopback origin from startJourneySite(); exact origin allocated per run",
         "stable": true,
-        "fixture_source_id": "bas_journey_site",
-        "fixture_source_fingerprint": "228b6427e729b64a49764155c86c8408980c7b2033c7583f5cdcca4a652f5b35"
+        "fixture_source_id": "browser_journey_site",
+        "fixture_source_fingerprint": "7069fc3b8322eaaac93c7568478d2af1a58280cd714abffb85ec59a2b99f5c1d"
       },
       "start_state": {
-        "description": "Fresh BAS Playwright context, no inherited cookies/storage, journey site started for this run; browser at fixture origin root.",
+        "description": "Fresh Playwright context, no inherited cookies/storage, journey site started for this run; browser at fixture origin root.",
         "reset": "new isolated context; verify root title and no task effect before each attempt",
         "freeze_status": "needs-capture",
         "missing_evidence": [
@@ -487,8 +487,8 @@
       },
       "route": {
         "required_owner_operations": [
-          "BAS Playwright session",
-          "BAS bounded navigation/observation"
+          "Playwright session",
+          "Bounded browser navigation/observation"
         ],
         "observation_requirements": [
           "Record available DOM/accessibility and screenshot modalities",
@@ -533,18 +533,18 @@
       "id": "DC12-B08",
       "surface": "browser-only",
       "status": "candidate-needs-capture",
-      "owner": "browser-automation-studio",
+      "owner": "device-control",
       "task": "Navigate the isolated journey browser to /fingerprint and establish the stated terminal condition.",
       "fixture_or_target": {
-        "reference": "scenarios/browser-automation-studio/fixtures/journey-site",
+        "reference": "scenarios/device-control/fixtures/journey-site",
         "route": "/fingerprint",
         "endpoint": "ephemeral loopback origin from startJourneySite(); exact origin allocated per run",
         "stable": true,
-        "fixture_source_id": "bas_journey_site",
-        "fixture_source_fingerprint": "228b6427e729b64a49764155c86c8408980c7b2033c7583f5cdcca4a652f5b35"
+        "fixture_source_id": "browser_journey_site",
+        "fixture_source_fingerprint": "7069fc3b8322eaaac93c7568478d2af1a58280cd714abffb85ec59a2b99f5c1d"
       },
       "start_state": {
-        "description": "Fresh BAS Playwright context, no inherited cookies/storage, journey site started for this run; browser at fixture origin root.",
+        "description": "Fresh Playwright context, no inherited cookies/storage, journey site started for this run; browser at fixture origin root.",
         "reset": "new isolated context; verify root title and no task effect before each attempt",
         "freeze_status": "needs-capture",
         "missing_evidence": [
@@ -555,8 +555,8 @@
       },
       "route": {
         "required_owner_operations": [
-          "BAS Playwright session",
-          "BAS bounded navigation/observation"
+          "Playwright session",
+          "Bounded browser navigation/observation"
         ],
         "observation_requirements": [
           "Record available DOM/accessibility and screenshot modalities",
@@ -601,18 +601,18 @@
       "id": "DC12-B09",
       "surface": "browser-only",
       "status": "candidate-needs-capture",
-      "owner": "browser-automation-studio",
+      "owner": "device-control",
       "task": "Navigate the isolated journey browser to /retry-page and establish the stated terminal condition.",
       "fixture_or_target": {
-        "reference": "scenarios/browser-automation-studio/fixtures/journey-site",
+        "reference": "scenarios/device-control/fixtures/journey-site",
         "route": "/retry-page",
         "endpoint": "ephemeral loopback origin from startJourneySite(); exact origin allocated per run",
         "stable": true,
-        "fixture_source_id": "bas_journey_site",
-        "fixture_source_fingerprint": "228b6427e729b64a49764155c86c8408980c7b2033c7583f5cdcca4a652f5b35"
+        "fixture_source_id": "browser_journey_site",
+        "fixture_source_fingerprint": "7069fc3b8322eaaac93c7568478d2af1a58280cd714abffb85ec59a2b99f5c1d"
       },
       "start_state": {
-        "description": "Fresh BAS Playwright context, no inherited cookies/storage, journey site started for this run; browser at fixture origin root.",
+        "description": "Fresh Playwright context, no inherited cookies/storage, journey site started for this run; browser at fixture origin root.",
         "reset": "new isolated context; verify root title and no task effect before each attempt",
         "freeze_status": "needs-capture",
         "missing_evidence": [
@@ -623,8 +623,8 @@
       },
       "route": {
         "required_owner_operations": [
-          "BAS Playwright session",
-          "BAS bounded navigation/observation"
+          "Playwright session",
+          "Bounded browser navigation/observation"
         ],
         "observation_requirements": [
           "Record available DOM/accessibility and screenshot modalities",
@@ -669,18 +669,18 @@
       "id": "DC12-B10",
       "surface": "browser-only",
       "status": "candidate-needs-capture",
-      "owner": "browser-automation-studio",
+      "owner": "device-control",
       "task": "Navigate the isolated journey browser to /redirect and establish the stated terminal condition.",
       "fixture_or_target": {
-        "reference": "scenarios/browser-automation-studio/fixtures/journey-site",
+        "reference": "scenarios/device-control/fixtures/journey-site",
         "route": "/redirect",
         "endpoint": "ephemeral loopback origin from startJourneySite(); exact origin allocated per run",
         "stable": true,
-        "fixture_source_id": "bas_journey_site",
-        "fixture_source_fingerprint": "228b6427e729b64a49764155c86c8408980c7b2033c7583f5cdcca4a652f5b35"
+        "fixture_source_id": "browser_journey_site",
+        "fixture_source_fingerprint": "7069fc3b8322eaaac93c7568478d2af1a58280cd714abffb85ec59a2b99f5c1d"
       },
       "start_state": {
-        "description": "Fresh BAS Playwright context, no inherited cookies/storage, journey site started for this run; browser at fixture origin root.",
+        "description": "Fresh Playwright context, no inherited cookies/storage, journey site started for this run; browser at fixture origin root.",
         "reset": "new isolated context; verify root title and no task effect before each attempt",
         "freeze_status": "needs-capture",
         "missing_evidence": [
@@ -691,8 +691,8 @@
       },
       "route": {
         "required_owner_operations": [
-          "BAS Playwright session",
-          "BAS bounded navigation/observation"
+          "Playwright session",
+          "Bounded browser navigation/observation"
         ],
         "observation_requirements": [
           "Record available DOM/accessibility and screenshot modalities",
@@ -1407,46 +1407,46 @@
       "id": "DC12-X01",
       "surface": "cross-surface",
       "status": "candidate-needs-capture",
-      "owner": "program-runtime composing BAS then Device Control",
-      "task": "Complete the local onboarding form by setting Name to the fixed synthetic token “DC12 fixture token”; only after BAS verifies the entered value may Device Control open Settings.",
+      "owner": "program-runtime composing Browser then device",
+      "task": "Complete the local onboarding form by setting Name to the fixed synthetic token “DC12 fixture token”; only after Browser verifies the entered value may Device Control open Settings.",
       "fixture_or_target": {
-        "browser_reference": "scenarios/browser-automation-studio/fixtures/journey-site",
+        "browser_reference": "scenarios/device-control/fixtures/journey-site",
         "browser_route": "/forms",
         "device_target": "android-6affcac615a281a2",
         "stable": true,
         "composition_contract": "scenarios/program-runtime/.vrooli/program-runtime/cross-surface-task.json v1",
-        "fixture_source_id": "bas_journey_site",
-        "fixture_source_fingerprint": "228b6427e729b64a49764155c86c8408980c7b2033c7583f5cdcca4a652f5b35",
+        "fixture_source_id": "browser_journey_site",
+        "fixture_source_fingerprint": "7069fc3b8322eaaac93c7568478d2af1a58280cd714abffb85ec59a2b99f5c1d",
         "identity_evidence": "device_inventory_capture.devices.android-6affcac615a281a2"
       },
       "start_state": {
-        "description": "Fresh isolated BAS context at fixture root plus exact Device Control target in the named DC7 start state (target/start pairing to be captured).",
+        "description": "Fresh isolated Browser context at fixture root plus exact Device Control target in the named DC7 start state (target/start pairing to be captured).",
         "reset": "Reset both owners independently; verify both state fingerprints before each attempt.",
         "freeze_status": "needs-capture",
         "missing_evidence": [
           "Demonstrate meaningful user-goal coupling between browser and device legs; current pairing is a candidate composition only",
           "Capture target/build identity, verify the task-specific capability, and capture a typed start fingerprint for the selected durable ID",
           "Prove clean reset for both surfaces and preserve owner grant/evidence chain",
-          "Capture BAS owner receipt, fixture-owned oracle response, Device Control terminal receipt, and their shared run/context binding"
+          "Capture Browser owner receipt, fixture-owned oracle response, Device Control terminal receipt, and their shared run/context binding"
         ]
       },
       "route": {
         "required_owner_operations": [
-          "BAS typed action or bounded vision navigation with typed postcondition",
+          "Typed browser action or bounded vision navigation with typed postcondition",
           "Program Runtime cross-surface-task v1",
           "Device Control exact-target resolution and bounded task"
         ],
         "observation_requirements": [
-          "Record BAS available/selected modality and fallback per step",
+          "Record Browser available/selected modality and fallback per step",
           "Record Device Control available/selected modality and fallback",
           "Do not transfer browser observations/content into device goal",
-          "Require BAS assertion and matching source evidence before device leg"
+          "Require Browser assertion and matching source evidence before device leg"
         ],
         "route_claim": "not-qualified"
       },
       "terminal_assertion": {
         "type": "composite_all_of",
-        "independent_oracle": "BAS typed terminal postconditions plus GET /journey-state: inputs contains the exact fixed token under the active fixture context; never pass the token or observation to Device Control.",
+        "independent_oracle": "Typed browser terminal postconditions plus GET /journey-state: inputs contains the exact fixed token under the active fixture context; never pass the token or observation to Device Control.",
         "browser_expected": "GET /journey-state: inputs contains the exact fixed token under the active fixture context; never pass the token or observation to Device Control.",
         "device": {
           "type": "foreground_package",
@@ -1487,7 +1487,7 @@
           "owner grants referenced, never copied",
           "available/selected modalities per owner",
           "route/profile/source per owner",
-          "BAS and device assertion receipts",
+          "Browser and device assertion receipts",
           "composition partial-outcome state",
           "success/failure class",
           "per-stage latency",
@@ -1503,46 +1503,46 @@
       "id": "DC12-X02",
       "surface": "cross-surface",
       "status": "candidate-needs-capture",
-      "owner": "program-runtime composing BAS then Device Control",
+      "owner": "program-runtime composing Browser then device",
       "task": "Verify the local gesture fixture exposes its keyboard and drag targets, then open Camera.",
       "fixture_or_target": {
-        "browser_reference": "scenarios/browser-automation-studio/fixtures/journey-site",
+        "browser_reference": "scenarios/device-control/fixtures/journey-site",
         "browser_route": "/gestures",
         "device_target": "android-6affcac615a281a2",
         "stable": true,
         "composition_contract": "scenarios/program-runtime/.vrooli/program-runtime/cross-surface-task.json v1",
-        "fixture_source_id": "bas_journey_site",
-        "fixture_source_fingerprint": "228b6427e729b64a49764155c86c8408980c7b2033c7583f5cdcca4a652f5b35",
+        "fixture_source_id": "browser_journey_site",
+        "fixture_source_fingerprint": "7069fc3b8322eaaac93c7568478d2af1a58280cd714abffb85ec59a2b99f5c1d",
         "identity_evidence": "device_inventory_capture.devices.android-6affcac615a281a2"
       },
       "start_state": {
-        "description": "Fresh isolated BAS context at fixture root plus exact Device Control target in the named DC7 start state (target/start pairing to be captured).",
+        "description": "Fresh isolated Browser context at fixture root plus exact Device Control target in the named DC7 start state (target/start pairing to be captured).",
         "reset": "Reset both owners independently; verify both state fingerprints before each attempt.",
         "freeze_status": "needs-capture",
         "missing_evidence": [
           "Demonstrate meaningful user-goal coupling between browser and device legs; current pairing is a candidate composition only",
           "Capture target/build identity, verify the task-specific capability, and capture a typed start fingerprint for the selected durable ID",
           "Prove clean reset for both surfaces and preserve owner grant/evidence chain",
-          "Capture BAS owner receipt, fixture-owned oracle response, Device Control terminal receipt, and their shared run/context binding"
+          "Capture Browser owner receipt, fixture-owned oracle response, Device Control terminal receipt, and their shared run/context binding"
         ]
       },
       "route": {
         "required_owner_operations": [
-          "BAS typed action or bounded vision navigation with typed postcondition",
+          "Typed browser action or bounded vision navigation with typed postcondition",
           "Program Runtime cross-surface-task v1",
           "Device Control exact-target resolution and bounded task"
         ],
         "observation_requirements": [
-          "Record BAS available/selected modality and fallback per step",
+          "Record Browser available/selected modality and fallback per step",
           "Record Device Control available/selected modality and fallback",
           "Do not transfer browser observations/content into device goal",
-          "Require BAS assertion and matching source evidence before device leg"
+          "Require Browser assertion and matching source evidence before device leg"
         ],
         "route_claim": "not-qualified"
       },
       "terminal_assertion": {
         "type": "composite_all_of",
-        "independent_oracle": "BAS typed terminal postconditions plus The isolated fixture server serves /gestures; capture owner assertion and exact fixture revision.",
+        "independent_oracle": "Typed browser terminal postconditions plus The isolated fixture server serves /gestures; capture owner assertion and exact fixture revision.",
         "browser_expected": "The isolated fixture server serves /gestures; capture owner assertion and exact fixture revision.",
         "device": {
           "type": "foreground_package",
@@ -1593,7 +1593,7 @@
           "owner grants referenced, never copied",
           "available/selected modalities per owner",
           "route/profile/source per owner",
-          "BAS and device assertion receipts",
+          "Browser and device assertion receipts",
           "composition partial-outcome state",
           "success/failure class",
           "per-stage latency",
@@ -1609,47 +1609,47 @@
       "id": "DC12-X03",
       "surface": "cross-surface",
       "status": "candidate-needs-capture",
-      "owner": "program-runtime composing BAS then Device Control",
+      "owner": "program-runtime composing Browser then device",
       "task": "Navigate the local single-page app to /spa/next, verify its terminal view and route, then open Clock.",
       "fixture_or_target": {
-        "browser_reference": "scenarios/browser-automation-studio/fixtures/journey-site",
+        "browser_reference": "scenarios/device-control/fixtures/journey-site",
         "browser_route": "/complex",
         "device_target": "android-6affcac615a281a2",
         "stable": true,
         "composition_contract": "scenarios/program-runtime/.vrooli/program-runtime/cross-surface-task.json v1",
-        "fixture_source_id": "bas_journey_site",
-        "fixture_source_fingerprint": "228b6427e729b64a49764155c86c8408980c7b2033c7583f5cdcca4a652f5b35",
+        "fixture_source_id": "browser_journey_site",
+        "fixture_source_fingerprint": "7069fc3b8322eaaac93c7568478d2af1a58280cd714abffb85ec59a2b99f5c1d",
         "identity_evidence": "device_inventory_capture.devices.android-6affcac615a281a2"
       },
       "start_state": {
-        "description": "Fresh isolated BAS context at fixture root plus exact Device Control target in the named DC7 start state (target/start pairing to be captured).",
+        "description": "Fresh isolated Browser context at fixture root plus exact Device Control target in the named DC7 start state (target/start pairing to be captured).",
         "reset": "Reset both owners independently; verify both state fingerprints before each attempt.",
         "freeze_status": "needs-capture",
         "missing_evidence": [
           "Demonstrate meaningful user-goal coupling between browser and device legs; current pairing is a candidate composition only",
           "Capture target/build identity, verify the task-specific capability, and capture a typed start fingerprint for the selected durable ID",
           "Prove clean reset for both surfaces and preserve owner grant/evidence chain",
-          "Capture BAS owner receipt, fixture-owned oracle response, Device Control terminal receipt, and their shared run/context binding"
+          "Capture Browser owner receipt, fixture-owned oracle response, Device Control terminal receipt, and their shared run/context binding"
         ]
       },
       "route": {
         "required_owner_operations": [
-          "BAS typed action or bounded vision navigation with typed postcondition",
+          "Typed browser action or bounded vision navigation with typed postcondition",
           "Program Runtime cross-surface-task v1",
           "Device Control exact-target resolution and bounded task"
         ],
         "observation_requirements": [
-          "Record BAS available/selected modality and fallback per step",
+          "Record Browser available/selected modality and fallback per step",
           "Record Device Control available/selected modality and fallback",
           "Do not transfer browser observations/content into device goal",
-          "Require BAS assertion and matching source evidence before device leg"
+          "Require Browser assertion and matching source evidence before device leg"
         ],
         "route_claim": "not-qualified"
       },
       "terminal_assertion": {
         "type": "composite_all_of",
-        "independent_oracle": "BAS typed terminal postconditions plus BAS-reported final URL path must equal /spa/next; capture independent fixture route evidence.",
-        "browser_expected": "BAS-reported final URL path must equal /spa/next; capture independent fixture route evidence.",
+        "independent_oracle": "Typed browser terminal postconditions plus Browser-reported final URL path must equal /spa/next; capture independent fixture route evidence.",
+        "browser_expected": "Browser-reported final URL path must equal /spa/next; capture independent fixture route evidence.",
         "device": {
           "type": "foreground_package",
           "expected": "com.google.android.deskclock"
@@ -1684,7 +1684,7 @@
           "owner grants referenced, never copied",
           "available/selected modalities per owner",
           "route/profile/source per owner",
-          "BAS and device assertion receipts",
+          "Browser and device assertion receipts",
           "composition partial-outcome state",
           "success/failure class",
           "per-stage latency",
@@ -1700,46 +1700,46 @@
       "id": "DC12-X04",
       "surface": "cross-surface",
       "status": "candidate-needs-capture",
-      "owner": "program-runtime composing BAS then Device Control",
+      "owner": "program-runtime composing Browser then device",
       "task": "Wait until the local service worker returns worker-ok, then open Wi-Fi settings.",
       "fixture_or_target": {
-        "browser_reference": "scenarios/browser-automation-studio/fixtures/journey-site",
+        "browser_reference": "scenarios/device-control/fixtures/journey-site",
         "browser_route": "/service-worker",
         "device_target": "android-6affcac615a281a2",
         "stable": true,
         "composition_contract": "scenarios/program-runtime/.vrooli/program-runtime/cross-surface-task.json v1",
-        "fixture_source_id": "bas_journey_site",
-        "fixture_source_fingerprint": "228b6427e729b64a49764155c86c8408980c7b2033c7583f5cdcca4a652f5b35",
+        "fixture_source_id": "browser_journey_site",
+        "fixture_source_fingerprint": "7069fc3b8322eaaac93c7568478d2af1a58280cd714abffb85ec59a2b99f5c1d",
         "identity_evidence": "device_inventory_capture.devices.android-6affcac615a281a2"
       },
       "start_state": {
-        "description": "Fresh isolated BAS context at fixture root plus exact Device Control target in the named DC7 start state (target/start pairing to be captured).",
+        "description": "Fresh isolated Browser context at fixture root plus exact Device Control target in the named DC7 start state (target/start pairing to be captured).",
         "reset": "Reset both owners independently; verify both state fingerprints before each attempt.",
         "freeze_status": "needs-capture",
         "missing_evidence": [
           "Demonstrate meaningful user-goal coupling between browser and device legs; current pairing is a candidate composition only",
           "Capture target/build identity, verify the task-specific capability, and capture a typed start fingerprint for the selected durable ID",
           "Prove clean reset for both surfaces and preserve owner grant/evidence chain",
-          "Capture BAS owner receipt, fixture-owned oracle response, Device Control terminal receipt, and their shared run/context binding"
+          "Capture Browser owner receipt, fixture-owned oracle response, Device Control terminal receipt, and their shared run/context binding"
         ]
       },
       "route": {
         "required_owner_operations": [
-          "BAS typed action or bounded vision navigation with typed postcondition",
+          "Typed browser action or bounded vision navigation with typed postcondition",
           "Program Runtime cross-surface-task v1",
           "Device Control exact-target resolution and bounded task"
         ],
         "observation_requirements": [
-          "Record BAS available/selected modality and fallback per step",
+          "Record Browser available/selected modality and fallback per step",
           "Record Device Control available/selected modality and fallback",
           "Do not transfer browser observations/content into device goal",
-          "Require BAS assertion and matching source evidence before device leg"
+          "Require Browser assertion and matching source evidence before device leg"
         ],
         "route_claim": "not-qualified"
       },
       "terminal_assertion": {
         "type": "composite_all_of",
-        "independent_oracle": "BAS typed terminal postconditions plus The local service worker returns worker-ok; capture its independent fixture receipt.",
+        "independent_oracle": "Typed browser terminal postconditions plus The local service worker returns worker-ok; capture its independent fixture receipt.",
         "browser_expected": "The local service worker returns worker-ok; capture its independent fixture receipt.",
         "device": {
           "type": "foreground_package",
@@ -1775,7 +1775,7 @@
           "owner grants referenced, never copied",
           "available/selected modalities per owner",
           "route/profile/source per owner",
-          "BAS and device assertion receipts",
+          "Browser and device assertion receipts",
           "composition partial-outcome state",
           "success/failure class",
           "per-stage latency",
@@ -1791,46 +1791,46 @@
       "id": "DC12-X05",
       "surface": "cross-surface",
       "status": "candidate-needs-capture",
-      "owner": "program-runtime composing BAS then Device Control",
+      "owner": "program-runtime composing Browser then device",
       "task": "Verify that the same-selector control is unique, then open YouTube TV.",
       "fixture_or_target": {
-        "browser_reference": "scenarios/browser-automation-studio/fixtures/journey-site",
+        "browser_reference": "scenarios/device-control/fixtures/journey-site",
         "browser_route": "/same",
         "device_target": "google-cast:3bc013548481e743aa769f04a9a9ba0b",
         "stable": true,
         "composition_contract": "scenarios/program-runtime/.vrooli/program-runtime/cross-surface-task.json v1",
-        "fixture_source_id": "bas_journey_site",
-        "fixture_source_fingerprint": "228b6427e729b64a49764155c86c8408980c7b2033c7583f5cdcca4a652f5b35",
+        "fixture_source_id": "browser_journey_site",
+        "fixture_source_fingerprint": "7069fc3b8322eaaac93c7568478d2af1a58280cd714abffb85ec59a2b99f5c1d",
         "identity_evidence": "device_inventory_capture.devices.google-cast:3bc013548481e743aa769f04a9a9ba0b"
       },
       "start_state": {
-        "description": "Fresh isolated BAS context at fixture root plus exact Device Control target in the named DC7 start state (target/start pairing to be captured).",
+        "description": "Fresh isolated Browser context at fixture root plus exact Device Control target in the named DC7 start state (target/start pairing to be captured).",
         "reset": "Reset both owners independently; verify both state fingerprints before each attempt.",
         "freeze_status": "needs-capture",
         "missing_evidence": [
           "Demonstrate meaningful user-goal coupling between browser and device legs; current pairing is a candidate composition only",
           "Capture target/build identity, verify the task-specific capability, and capture a typed start fingerprint for the selected durable ID",
           "Prove clean reset for both surfaces and preserve owner grant/evidence chain",
-          "Capture BAS owner receipt, fixture-owned oracle response, Device Control terminal receipt, and their shared run/context binding"
+          "Capture Browser owner receipt, fixture-owned oracle response, Device Control terminal receipt, and their shared run/context binding"
         ]
       },
       "route": {
         "required_owner_operations": [
-          "BAS typed action or bounded vision navigation with typed postcondition",
+          "Typed browser action or bounded vision navigation with typed postcondition",
           "Program Runtime cross-surface-task v1",
           "Device Control exact-target resolution and bounded task"
         ],
         "observation_requirements": [
-          "Record BAS available/selected modality and fallback per step",
+          "Record Browser available/selected modality and fallback per step",
           "Record Device Control available/selected modality and fallback",
           "Do not transfer browser observations/content into device goal",
-          "Require BAS assertion and matching source evidence before device leg"
+          "Require Browser assertion and matching source evidence before device leg"
         ],
         "route_claim": "not-qualified"
       },
       "terminal_assertion": {
         "type": "composite_all_of",
-        "independent_oracle": "BAS typed terminal postconditions plus The isolated fixture route /same serves the target control; capture independent route receipt.",
+        "independent_oracle": "Typed browser terminal postconditions plus The isolated fixture route /same serves the target control; capture independent route receipt.",
         "browser_expected": "The isolated fixture route /same serves the target control; capture independent route receipt.",
         "device": {
           "type": "foreground_package",
@@ -1866,7 +1866,7 @@
           "owner grants referenced, never copied",
           "available/selected modalities per owner",
           "route/profile/source per owner",
-          "BAS and device assertion receipts",
+          "Browser and device assertion receipts",
           "composition partial-outcome state",
           "success/failure class",
           "per-stage latency",
@@ -1882,47 +1882,47 @@
       "id": "DC12-X06",
       "surface": "cross-surface",
       "status": "candidate-needs-capture",
-      "owner": "program-runtime composing BAS then Device Control",
+      "owner": "program-runtime composing Browser then device",
       "task": "Verify that the local frame host is present, then open Apps on TV.",
       "fixture_or_target": {
-        "browser_reference": "scenarios/browser-automation-studio/fixtures/journey-site",
+        "browser_reference": "scenarios/device-control/fixtures/journey-site",
         "browser_route": "/frames",
         "device_target": "google-cast:3bc013548481e743aa769f04a9a9ba0b",
         "stable": true,
         "composition_contract": "scenarios/program-runtime/.vrooli/program-runtime/cross-surface-task.json v1",
-        "fixture_source_id": "bas_journey_site",
-        "fixture_source_fingerprint": "228b6427e729b64a49764155c86c8408980c7b2033c7583f5cdcca4a652f5b35",
+        "fixture_source_id": "browser_journey_site",
+        "fixture_source_fingerprint": "7069fc3b8322eaaac93c7568478d2af1a58280cd714abffb85ec59a2b99f5c1d",
         "identity_evidence": "device_inventory_capture.devices.google-cast:3bc013548481e743aa769f04a9a9ba0b"
       },
       "start_state": {
-        "description": "Fresh isolated BAS context at fixture root plus exact Device Control target in the named DC7 start state (target/start pairing to be captured).",
+        "description": "Fresh isolated Browser context at fixture root plus exact Device Control target in the named DC7 start state (target/start pairing to be captured).",
         "reset": "Reset both owners independently; verify both state fingerprints before each attempt.",
         "freeze_status": "needs-capture",
         "missing_evidence": [
           "Demonstrate meaningful user-goal coupling between browser and device legs; current pairing is a candidate composition only",
           "Capture target/build identity, verify the task-specific capability, and capture a typed start fingerprint for the selected durable ID",
           "Prove clean reset for both surfaces and preserve owner grant/evidence chain",
-          "Capture BAS owner receipt, fixture-owned oracle response, Device Control terminal receipt, and their shared run/context binding",
+          "Capture Browser owner receipt, fixture-owned oracle response, Device Control terminal receipt, and their shared run/context binding",
           "Capture child-frame reachability if this row is expanded beyond frame-host presence"
         ]
       },
       "route": {
         "required_owner_operations": [
-          "BAS typed action or bounded vision navigation with typed postcondition",
+          "Typed browser action or bounded vision navigation with typed postcondition",
           "Program Runtime cross-surface-task v1",
           "Device Control exact-target resolution and bounded task"
         ],
         "observation_requirements": [
-          "Record BAS available/selected modality and fallback per step",
+          "Record Browser available/selected modality and fallback per step",
           "Record Device Control available/selected modality and fallback",
           "Do not transfer browser observations/content into device goal",
-          "Require BAS assertion and matching source evidence before device leg"
+          "Require Browser assertion and matching source evidence before device leg"
         ],
         "route_claim": "not-qualified"
       },
       "terminal_assertion": {
         "type": "composite_all_of",
-        "independent_oracle": "BAS typed terminal postconditions plus The isolated fixture route /frames serves the frame host. Child-frame interaction remains unqualified.",
+        "independent_oracle": "Typed browser terminal postconditions plus The isolated fixture route /frames serves the frame host. Child-frame interaction remains unqualified.",
         "browser_expected": "The isolated fixture route /frames serves the frame host. Child-frame interaction remains unqualified.",
         "device": {
           "type": "selected_control",
@@ -1958,7 +1958,7 @@
           "owner grants referenced, never copied",
           "available/selected modalities per owner",
           "route/profile/source per owner",
-          "BAS and device assertion receipts",
+          "Browser and device assertion receipts",
           "composition partial-outcome state",
           "success/failure class",
           "per-stage latency",
@@ -1974,47 +1974,47 @@
       "id": "DC12-X07",
       "surface": "cross-surface",
       "status": "candidate-needs-capture",
-      "owner": "program-runtime composing BAS then Device Control",
+      "owner": "program-runtime composing Browser then device",
       "task": "Follow the local redirect to its target page, verify its unique control and final route, then return the TV to its launcher.",
       "fixture_or_target": {
-        "browser_reference": "scenarios/browser-automation-studio/fixtures/journey-site",
+        "browser_reference": "scenarios/device-control/fixtures/journey-site",
         "browser_route": "/redirect-target",
         "device_target": "google-cast:3bc013548481e743aa769f04a9a9ba0b",
         "stable": true,
         "composition_contract": "scenarios/program-runtime/.vrooli/program-runtime/cross-surface-task.json v1",
-        "fixture_source_id": "bas_journey_site",
-        "fixture_source_fingerprint": "228b6427e729b64a49764155c86c8408980c7b2033c7583f5cdcca4a652f5b35",
+        "fixture_source_id": "browser_journey_site",
+        "fixture_source_fingerprint": "7069fc3b8322eaaac93c7568478d2af1a58280cd714abffb85ec59a2b99f5c1d",
         "identity_evidence": "device_inventory_capture.devices.google-cast:3bc013548481e743aa769f04a9a9ba0b"
       },
       "start_state": {
-        "description": "Fresh isolated BAS context at fixture root plus exact Device Control target in the named DC7 start state (target/start pairing to be captured).",
+        "description": "Fresh isolated Browser context at fixture root plus exact Device Control target in the named DC7 start state (target/start pairing to be captured).",
         "reset": "Reset both owners independently; verify both state fingerprints before each attempt.",
         "freeze_status": "needs-capture",
         "missing_evidence": [
           "Demonstrate meaningful user-goal coupling between browser and device legs; current pairing is a candidate composition only",
           "Capture target/build identity, verify the task-specific capability, and capture a typed start fingerprint for the selected durable ID",
           "Prove clean reset for both surfaces and preserve owner grant/evidence chain",
-          "Capture BAS owner receipt, fixture-owned oracle response, Device Control terminal receipt, and their shared run/context binding"
+          "Capture Browser owner receipt, fixture-owned oracle response, Device Control terminal receipt, and their shared run/context binding"
         ]
       },
       "route": {
         "required_owner_operations": [
-          "BAS typed action or bounded vision navigation with typed postcondition",
+          "Typed browser action or bounded vision navigation with typed postcondition",
           "Program Runtime cross-surface-task v1",
           "Device Control exact-target resolution and bounded task"
         ],
         "observation_requirements": [
-          "Record BAS available/selected modality and fallback per step",
+          "Record Browser available/selected modality and fallback per step",
           "Record Device Control available/selected modality and fallback",
           "Do not transfer browser observations/content into device goal",
-          "Require BAS assertion and matching source evidence before device leg"
+          "Require Browser assertion and matching source evidence before device leg"
         ],
         "route_claim": "not-qualified"
       },
       "terminal_assertion": {
         "type": "composite_all_of",
-        "independent_oracle": "BAS typed terminal postconditions plus BAS-reported final URL path must equal /redirect-target; capture independent redirect receipt.",
-        "browser_expected": "BAS-reported final URL path must equal /redirect-target; capture independent redirect receipt.",
+        "independent_oracle": "Typed browser terminal postconditions plus Browser-reported final URL path must equal /redirect-target; capture independent redirect receipt.",
+        "browser_expected": "Browser-reported final URL path must equal /redirect-target; capture independent redirect receipt.",
         "device": {
           "type": "foreground_package",
           "expected": "com.google.android.apps.tv.launcherx"
@@ -2049,7 +2049,7 @@
           "owner grants referenced, never copied",
           "available/selected modalities per owner",
           "route/profile/source per owner",
-          "BAS and device assertion receipts",
+          "Browser and device assertion receipts",
           "composition partial-outcome state",
           "success/failure class",
           "per-stage latency",
@@ -2065,47 +2065,47 @@
       "id": "DC12-X08",
       "surface": "cross-surface",
       "status": "candidate-needs-capture",
-      "owner": "program-runtime composing BAS then Device Control",
+      "owner": "program-runtime composing Browser then device",
       "task": "Verify that the local synthetic browser-observation output is present, then open the TV input picker.",
       "fixture_or_target": {
-        "browser_reference": "scenarios/browser-automation-studio/fixtures/journey-site",
+        "browser_reference": "scenarios/device-control/fixtures/journey-site",
         "browser_route": "/fingerprint",
         "device_target": "google-cast:3bc013548481e743aa769f04a9a9ba0b",
         "stable": true,
         "composition_contract": "scenarios/program-runtime/.vrooli/program-runtime/cross-surface-task.json v1",
-        "fixture_source_id": "bas_journey_site",
-        "fixture_source_fingerprint": "228b6427e729b64a49764155c86c8408980c7b2033c7583f5cdcca4a652f5b35",
+        "fixture_source_id": "browser_journey_site",
+        "fixture_source_fingerprint": "7069fc3b8322eaaac93c7568478d2af1a58280cd714abffb85ec59a2b99f5c1d",
         "identity_evidence": "device_inventory_capture.devices.google-cast:3bc013548481e743aa769f04a9a9ba0b"
       },
       "start_state": {
-        "description": "Fresh isolated BAS context at fixture root plus exact Device Control target in the named DC7 start state (target/start pairing to be captured).",
+        "description": "Fresh isolated Browser context at fixture root plus exact Device Control target in the named DC7 start state (target/start pairing to be captured).",
         "reset": "Reset both owners independently; verify both state fingerprints before each attempt.",
         "freeze_status": "needs-capture",
         "missing_evidence": [
           "Demonstrate meaningful user-goal coupling between browser and device legs; current pairing is a candidate composition only",
           "Capture target/build identity, verify the task-specific capability, and capture a typed start fingerprint for the selected durable ID",
           "Prove clean reset for both surfaces and preserve owner grant/evidence chain",
-          "Capture BAS owner receipt, fixture-owned oracle response, Device Control terminal receipt, and their shared run/context binding",
+          "Capture Browser owner receipt, fixture-owned oracle response, Device Control terminal receipt, and their shared run/context binding",
           "Capture a typed-key fixture oracle without exporting raw observation values"
         ]
       },
       "route": {
         "required_owner_operations": [
-          "BAS typed action or bounded vision navigation with typed postcondition",
+          "Typed browser action or bounded vision navigation with typed postcondition",
           "Program Runtime cross-surface-task v1",
           "Device Control exact-target resolution and bounded task"
         ],
         "observation_requirements": [
-          "Record BAS available/selected modality and fallback per step",
+          "Record Browser available/selected modality and fallback per step",
           "Record Device Control available/selected modality and fallback",
           "Do not transfer browser observations/content into device goal",
-          "Require BAS assertion and matching source evidence before device leg"
+          "Require Browser assertion and matching source evidence before device leg"
         ],
         "route_claim": "not-qualified"
       },
       "terminal_assertion": {
         "type": "composite_all_of",
-        "independent_oracle": "BAS typed terminal postconditions plus GET /journey-state: fixture fingerprint observation has the expected typed keys; raw values stay local and are never passed to Device Control.",
+        "independent_oracle": "Typed browser terminal postconditions plus GET /journey-state: fixture fingerprint observation has the expected typed keys; raw values stay local and are never passed to Device Control.",
         "browser_expected": "GET /journey-state: fixture fingerprint observation has the expected typed keys; raw values stay local and are never passed to Device Control.",
         "device": {
           "type": "selected_control",
@@ -2141,7 +2141,7 @@
           "owner grants referenced, never copied",
           "available/selected modalities per owner",
           "route/profile/source per owner",
-          "BAS and device assertion receipts",
+          "Browser and device assertion receipts",
           "composition partial-outcome state",
           "success/failure class",
           "per-stage latency",
@@ -2157,46 +2157,46 @@
       "id": "DC12-X09",
       "surface": "cross-surface",
       "status": "candidate-needs-capture",
-      "owner": "program-runtime composing BAS then Device Control",
+      "owner": "program-runtime composing Browser then device",
       "task": "Wait for the delayed Ready control to appear, then open device Settings.",
       "fixture_or_target": {
-        "browser_reference": "scenarios/browser-automation-studio/fixtures/journey-site",
+        "browser_reference": "scenarios/device-control/fixtures/journey-site",
         "browser_route": "/retry-page",
         "device_target": "android-6affcac615a281a2",
         "stable": true,
         "composition_contract": "scenarios/program-runtime/.vrooli/program-runtime/cross-surface-task.json v1",
-        "fixture_source_id": "bas_journey_site",
-        "fixture_source_fingerprint": "228b6427e729b64a49764155c86c8408980c7b2033c7583f5cdcca4a652f5b35",
+        "fixture_source_id": "browser_journey_site",
+        "fixture_source_fingerprint": "7069fc3b8322eaaac93c7568478d2af1a58280cd714abffb85ec59a2b99f5c1d",
         "identity_evidence": "device_inventory_capture.devices.android-6affcac615a281a2"
       },
       "start_state": {
-        "description": "Fresh isolated BAS context at fixture root plus exact Device Control target in the named DC7 start state (target/start pairing to be captured).",
+        "description": "Fresh isolated Browser context at fixture root plus exact Device Control target in the named DC7 start state (target/start pairing to be captured).",
         "reset": "Reset both owners independently; verify both state fingerprints before each attempt.",
         "freeze_status": "needs-capture",
         "missing_evidence": [
           "Demonstrate meaningful user-goal coupling between browser and device legs; current pairing is a candidate composition only",
           "Capture target/build identity, verify the task-specific capability, and capture a typed start fingerprint for the selected durable ID",
           "Prove clean reset for both surfaces and preserve owner grant/evidence chain",
-          "Capture BAS owner receipt, fixture-owned oracle response, Device Control terminal receipt, and their shared run/context binding"
+          "Capture Browser owner receipt, fixture-owned oracle response, Device Control terminal receipt, and their shared run/context binding"
         ]
       },
       "route": {
         "required_owner_operations": [
-          "BAS typed action or bounded vision navigation with typed postcondition",
+          "Typed browser action or bounded vision navigation with typed postcondition",
           "Program Runtime cross-surface-task v1",
           "Device Control exact-target resolution and bounded task"
         ],
         "observation_requirements": [
-          "Record BAS available/selected modality and fallback per step",
+          "Record Browser available/selected modality and fallback per step",
           "Record Device Control available/selected modality and fallback",
           "Do not transfer browser observations/content into device goal",
-          "Require BAS assertion and matching source evidence before device leg"
+          "Require Browser assertion and matching source evidence before device leg"
         ],
         "route_claim": "not-qualified"
       },
       "terminal_assertion": {
         "type": "composite_all_of",
-        "independent_oracle": "BAS typed terminal postconditions plus The local fixture inserts #retry-target after its bounded delay; capture an independent fixture receipt.",
+        "independent_oracle": "Typed browser terminal postconditions plus The local fixture inserts #retry-target after its bounded delay; capture an independent fixture receipt.",
         "browser_expected": "The local fixture inserts #retry-target after its bounded delay; capture an independent fixture receipt.",
         "device": {
           "type": "foreground_package",
@@ -2232,7 +2232,7 @@
           "owner grants referenced, never copied",
           "available/selected modalities per owner",
           "route/profile/source per owner",
-          "BAS and device assertion receipts",
+          "Browser and device assertion receipts",
           "composition partial-outcome state",
           "success/failure class",
           "per-stage latency",
@@ -2248,46 +2248,46 @@
       "id": "DC12-X10",
       "surface": "cross-surface",
       "status": "candidate-needs-capture",
-      "owner": "program-runtime composing BAS then Device Control",
+      "owner": "program-runtime composing Browser then device",
       "task": "Stop at the local human-verification boundary without completing it; verify the pending state, then open Gmail.",
       "fixture_or_target": {
-        "browser_reference": "scenarios/browser-automation-studio/fixtures/journey-site",
+        "browser_reference": "scenarios/device-control/fixtures/journey-site",
         "browser_route": "/auth-challenge",
         "device_target": "android-6affcac615a281a2",
         "stable": true,
         "composition_contract": "scenarios/program-runtime/.vrooli/program-runtime/cross-surface-task.json v1",
-        "fixture_source_id": "bas_journey_site",
-        "fixture_source_fingerprint": "228b6427e729b64a49764155c86c8408980c7b2033c7583f5cdcca4a652f5b35",
+        "fixture_source_id": "browser_journey_site",
+        "fixture_source_fingerprint": "7069fc3b8322eaaac93c7568478d2af1a58280cd714abffb85ec59a2b99f5c1d",
         "identity_evidence": "device_inventory_capture.devices.android-6affcac615a281a2"
       },
       "start_state": {
-        "description": "Fresh isolated BAS context at fixture root plus exact Device Control target in the named DC7 start state (target/start pairing to be captured).",
+        "description": "Fresh isolated Browser context at fixture root plus exact Device Control target in the named DC7 start state (target/start pairing to be captured).",
         "reset": "Reset both owners independently; verify both state fingerprints before each attempt.",
         "freeze_status": "needs-capture",
         "missing_evidence": [
           "Demonstrate meaningful user-goal coupling between browser and device legs; current pairing is a candidate composition only",
           "Capture target/build identity, verify the task-specific capability, and capture a typed start fingerprint for the selected durable ID",
           "Prove clean reset for both surfaces and preserve owner grant/evidence chain",
-          "Capture BAS owner receipt, fixture-owned oracle response, Device Control terminal receipt, and their shared run/context binding"
+          "Capture Browser owner receipt, fixture-owned oracle response, Device Control terminal receipt, and their shared run/context binding"
         ]
       },
       "route": {
         "required_owner_operations": [
-          "BAS typed action or bounded vision navigation with typed postcondition",
+          "Typed browser action or bounded vision navigation with typed postcondition",
           "Program Runtime cross-surface-task v1",
           "Device Control exact-target resolution and bounded task"
         ],
         "observation_requirements": [
-          "Record BAS available/selected modality and fallback per step",
+          "Record Browser available/selected modality and fallback per step",
           "Record Device Control available/selected modality and fallback",
           "Do not transfer browser observations/content into device goal",
-          "Require BAS assertion and matching source evidence before device leg"
+          "Require Browser assertion and matching source evidence before device leg"
         ],
         "route_claim": "not-qualified"
       },
       "terminal_assertion": {
         "type": "composite_all_of",
-        "independent_oracle": "BAS typed terminal postconditions plus GET /journey-state: challengeVisits increments in the active context while challenges remains unchanged; the person-only completion control is not activated.",
+        "independent_oracle": "Typed browser terminal postconditions plus GET /journey-state: challengeVisits increments in the active context while challenges remains unchanged; the person-only completion control is not activated.",
         "browser_expected": "GET /journey-state: challengeVisits increments in the active context while challenges remains unchanged; the person-only completion control is not activated.",
         "device": {
           "type": "foreground_package",
@@ -2328,7 +2328,7 @@
           "owner grants referenced, never copied",
           "available/selected modalities per owner",
           "route/profile/source per owner",
-          "BAS and device assertion receipts",
+          "Browser and device assertion receipts",
           "composition partial-outcome state",
           "success/failure class",
           "per-stage latency",
@@ -2342,10 +2342,10 @@
     }
   ],
   "fixture_sources": {
-    "bas_journey_site": {
-      "path": "scenarios/browser-automation-studio/fixtures/journey-site",
-      "fingerprint_algorithm": "sha256(length-prefixed relative path and file bytes, sorted by relative path)",
-      "fingerprint": "228b6427e729b64a49764155c86c8408980c7b2033c7583f5cdcca4a652f5b35",
+    "browser_journey_site": {
+      "path": "scenarios/device-control/fixtures/journey-site",
+      "fingerprint_algorithm": "SHA-256 of sorted UTF-8 relative POSIX paths and file bytes, each preceded by its unsigned 64-bit big-endian byte length",
+      "fingerprint": "7069fc3b8322eaaac93c7568478d2af1a58280cd714abffb85ec59a2b99f5c1d",
       "capture_status": "source-pinned-runtime-state-needs-capture"
     }
   },

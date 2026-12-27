@@ -480,7 +480,7 @@ def test_run_preserves_no_grant_as_refusal_without_retry_or_permission_inference
         "program.run({'collect': step_collect, 'report': step_report}, 'collect')\n"
     )
     denial = http_error(403, {"error": "binding demo/work/run requires an explicit grant", "class": "no_grant", "status": "refused"})
-    def owner_denies(request, timeout=None):
+    def owner_denies(request, timeout=None, *, owner_relay=False):
         if request.full_url.endswith("/reachability"):
             return _Reachable()
         raise denial
@@ -510,7 +510,7 @@ def test_run_preserves_unreachable_scenario_as_unavailable_without_retry():
     outage = http_error(503, {"error": "binding demo/work/run is unreachable: owner API is offline",
                               "class": "scenario_unreachable", "status": "unavailable", "http_status": 503})
 
-    def owner_unreachable(request, timeout=None):
+    def owner_unreachable(request, timeout=None, *, owner_relay=False):
         if request.full_url.endswith("/reachability"):
             return _Reachable()
         raise outage
@@ -540,7 +540,7 @@ def test_run_preserves_deadline_owner_cause_without_retry_or_budget_extension():
     timeout = http_error(504, {"error": "deadline_exceeded: owner request deadline expired; commit status unknown",
                               "class": "deadline_exceeded", "status": "failed", "http_status": 504})
 
-    def owner_deadline(request, timeout=None):
+    def owner_deadline(request, timeout=None, *, owner_relay=False):
         if request.full_url.endswith("/reachability"):
             return _Reachable()
         raise timeout_error

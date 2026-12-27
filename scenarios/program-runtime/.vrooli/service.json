@@ -331,19 +331,9 @@
         "startup_policy": "ignore",
         "type": "scenario"
       },
-      "browser-automation-studio": {
-        "degraded_behavior": "The cross-surface task reports its browser branch unknown or unavailable while independent branches remain observable.",
-        "description": "Optional browser automation operations used by program-runtime.cross-surface-task.",
-        "enabled": true,
-        "required": false,
-        "runtime_only": true,
-        "runtime_only_rationale": "Program Runtime invokes Browser Automation Studio through declared governed bindings with no package import.",
-        "startup_policy": "ignore",
-        "type": "scenario"
-      },
       "device-control": {
-        "degraded_behavior": "The device branch reports its owner source as unknown or unavailable; no cross-surface device action is inferred or automatically accepted.",
-        "description": "Optional device enumeration and explicitly requested control operations used by program-runtime.cross-surface-task.",
+        "degraded_behavior": "The browser and device branches report unavailable operations while independent branches remain observable. No device action is inferred.",
+        "description": "Optional browser automation, device enumeration and explicitly requested controls used by program-runtime.cross-surface-task.",
         "enabled": true,
         "required": false,
         "runtime_only": true,

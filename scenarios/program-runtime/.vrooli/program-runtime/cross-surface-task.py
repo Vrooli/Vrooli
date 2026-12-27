@@ -1,4 +1,4 @@
-"""Sequential composition over BAS and Device Control owner operations."""
+"""Run a browser assertion before the selected Device Control device operation."""
 
 import json
 import time
@@ -311,7 +311,7 @@ def step_validate():
             envelope["errors"].append({"class": "invalid_input", "where": "validate", "detail": "browser_instructions exceed the 32768-byte plan limit"})
             return "report"
         if instructions[-1]["action"].get("type") != "ACTION_TYPE_ASSERT":
-            envelope["errors"].append({"class": "invalid_input", "where": "validate", "detail": "The final BAS instruction must be an assertion"})
+            envelope["errors"].append({"class": "invalid_input", "where": "validate", "detail": "The final browser instruction must be an assertion"})
             return "report"
     else:
         session_id = inputs.get("browser_session_id")
@@ -389,7 +389,7 @@ def step_browser():
     browser_source_violation = False
     try:
         if inputs.get("browser_mode", "typed-actions") == "vision-navigation":
-            started_handle = browser_automation_studio.vision_navigation.start(
+            started_handle = device_control.browser.vision_navigation.start(
                 session=inputs["browser_session_id"], prompt=inputs["browser_prompt"],
                 max_steps=inputs.get("browser_max_steps", 10), model=inputs.get("browser_model", "local_first"), navigator="playwright",
                 observation_mode=inputs.get("browser_observation_mode", "available"),
@@ -400,17 +400,17 @@ def step_browser():
             started_meta = started_handle.meta()
             navigation_id = started_meta.get("navigationId") if isinstance(started_meta, dict) else None
             if not isinstance(navigation_id, str) or not navigation_id.strip() or utf8_size(navigation_id) is None or utf8_size(navigation_id) > 128:
-                raise RuntimeError("BAS returned no navigation identifier")
+                raise RuntimeError("Device Control returned no navigation identifier")
             navigation_id = navigation_id.strip()
             envelope["signals"]["browser_navigation_id"] = str(navigation_id)[:128]
             envelope["evidence"].append("browser-navigation:" + str(navigation_id)[:128])
-            status_handle = browser_automation_studio.vision_navigation.status(
+            status_handle = device_control.browser.vision_navigation.status(
                 navigation_id=navigation_id, wait_millis=inputs.get("browser_wait_millis", 90000),
             )
             status_meta = status_handle.meta()
             status_steps = status_handle.head(25)
             if not isinstance(status_meta, dict) or not isinstance(status_meta.get("status"), str) or not isinstance(status_steps, list) or len(status_steps) > 25 or not all(isinstance(step, dict) for step in status_steps):
-                raise RuntimeError("BAS returned no structured navigation status")
+                raise RuntimeError("Device Control returned no structured navigation status")
             response = {"status": status_meta["status"], "verifiedSuccess": status_meta.get("verifiedSuccess") is True, "steps": status_steps}
             expected_path = inputs.get("browser_expected_path", "")
             if expected_path:
@@ -445,15 +445,15 @@ def step_browser():
             envelope["signals"]["browser_source_policy_verified"] = source_verified
             browser_source_violation = source_violation
             if source_violation:
-                envelope["errors"].append({"class": "source_policy_violation", "where": "browser", "detail": "BAS reported an inference source different from the requested source"})
+                envelope["errors"].append({"class": "source_policy_violation", "where": "browser", "detail": "The browser reported an inference source different from the requested source"})
         else:
-            handle = browser_automation_studio.task.run_task(
+            handle = browser.run_task(
                 session_id=inputs["browser_session_id"],
                 instructions=inputs["browser_instructions"],
             )
             response = handle.raw()
             if not isinstance(response, dict):
-                raise RuntimeError("BAS returned no structured task response")
+                raise RuntimeError("Device Control returned no structured task response")
     except Exception as exc:
         envelope["signals"]["browser_stage_ms"] = max(0, int((time.perf_counter() - started) * 1000))
         status, klass = program.classify(exc)
@@ -479,7 +479,7 @@ def step_browser():
         elif assertion_passed and envelope["signals"].get("browser_source_policy_verified") is not True:
             envelope["status"] = "partial"
             browser_source_unverified = True
-            envelope["errors"].append({"class": "source_evidence_unknown", "where": "browser", "detail": "BAS completed its assertion, but the requested inference source was not proven"})
+            envelope["errors"].append({"class": "source_evidence_unknown", "where": "browser", "detail": "The browser completed its assertion, but the requested inference source was not proven"})
             passed = False
         envelope["signals"]["browser_state"] = str(field(response, "status", "unknown"))[:64]
         if browser_source_violation or (field(response, "status", "") == "completed" and not assertion_passed) or field(response, "status", "") in ("failed", "aborted", "max_steps_reached", "loop_detected"):
@@ -505,7 +505,7 @@ def step_browser():
             envelope["status"] = "failed"
         elif not browser_source_unverified:
             envelope["status"] = "partial" if results else "failed"
-            envelope["errors"].append({"class": "agent_not_verified", "where": "browser", "detail": "BAS did not complete every instruction and the terminal assertion"})
+            envelope["errors"].append({"class": "agent_not_verified", "where": "browser", "detail": "The browser did not complete every instruction and the terminal assertion"})
         return "report"
     return "prepare_device"
 

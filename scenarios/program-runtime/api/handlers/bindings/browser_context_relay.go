@@ -1,7 +1,6 @@
 package bindings
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -11,9 +10,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/vrooli/api-core/browserworkflow"
+	"github.com/vrooli/api-core/discovery"
 	"github.com/vrooli/api-core/provenance"
 	"github.com/vrooli/cli-core/cliutil"
 	programbindings "program-runtime/internal/bindings"
+	"program-runtime/internal/programs"
 )
 
 const (
@@ -22,25 +24,8 @@ const (
 	maxBrowserContextBytes    = 16 << 10
 )
 
-// browserSessionBindingIDs is the only governed Program Runtime surface that
-// receives a browser grant receipt. Keep it synchronized with BAS's manifest.
-var browserSessionBindingIDs = map[string]struct{}{
-	"browser-automation-studio/session/open":          {},
-	"browser-automation-studio/session/observe":       {},
-	"browser-automation-studio/session/act":           {},
-	"browser-automation-studio/session/attach":        {},
-	"browser-automation-studio/session/read-trace":    {},
-	"browser-automation-studio/session/draft-trace":   {},
-	"browser-automation-studio/session/promote-trace": {},
-	"browser-automation-studio/session/close":         {},
-	"browser-automation-studio/task/run-task":         {},
-	"browser-automation-studio/task/replay-flow":      {},
-}
-
-const BrowserRunTaskBindingID = "browser-automation-studio/task/run-task"
-
 func IsBrowserSessionBindingID(id string) bool {
-	_, ok := browserSessionBindingIDs[id]
+	_, ok := programs.LookupBrowserBinding(id)
 	return ok
 }
 
@@ -53,7 +38,7 @@ type browserContext struct {
 }
 
 // browserCapability is the minimum persisted AM contract required to relay
-// the opaque receipt. The grant remains invocation-local and BAS revalidates
+// the opaque receipt. The grant remains invocation-local and Device Control revalidates
 // it on every call; this check prevents a generic or incomplete AM context
 // response from being treated as browser authority.
 type browserCapability struct {
@@ -66,31 +51,42 @@ type browserCapability struct {
 	} `json:"permissions"`
 }
 
-// NewBrowserContextRequestPreparer returns a Program Runtime invocation hook.
-// For one exact BAS binding ID it resolves a fresh grant from the verified
-// identity, then adds both values only to the outbound HTTP headers. The
-// resolver call has no identity or grant in its body and never follows redirects.
-func NewBrowserContextRequestPreparer(client *http.Client, resolveURL func(context.Context, string) (string, error)) programbindings.OutboundRequestPreparer {
+// WorkflowTokens supplies only the dedicated browser workflow service role.
+type WorkflowTokens interface {
+	Token(context.Context) (string, error)
+}
+
+// NewBrowserContextRequestPreparer resolves a fresh grant for each approved
+// browser binding. Only a typed workflow procedure at the discovered Device
+// Control origin can also receive Program Runtime's scoped service identity.
+func NewBrowserContextRequestPreparer(client *http.Client, resolveURL func(context.Context, string) (string, error), workflowTokens WorkflowTokens) programbindings.OutboundRequestPreparer {
 	if client == nil {
 		client = &http.Client{Timeout: 5 * time.Second}
 	}
-	if resolveURL == nil {
-		return func(_ context.Context, id string, _ *http.Request) error {
-			if IsBrowserSessionBindingID(id) {
-				return errors.New("browser grant resolver is unavailable")
-			}
-			return nil
-		}
-	}
 	return func(ctx context.Context, bindingID string, downstream *http.Request) error {
-		if !IsBrowserSessionBindingID(bindingID) {
+		workflow, scoped := browserworkflow.Lookup(bindingID)
+		if !scoped && !IsBrowserSessionBindingID(bindingID) {
 			return nil
 		}
-		if downstream == nil {
-			return errors.New("browser request is missing")
+		if resolveURL == nil || downstream == nil || downstream.URL == nil || downstream.Header == nil {
+			return errors.New("browser request or resolver is unavailable")
 		}
-		if len(downstream.Header.Values(cliutil.HeaderAgentIdentityToken)) != 0 || len(downstream.Header.Values(browserGrantReceiptHeader)) != 0 {
-			return errors.New("browser proof headers must be server-derived")
+		for _, name := range []string{cliutil.HeaderAgentIdentityToken, browserGrantReceiptHeader, "Authorization"} {
+			if len(downstream.Header.Values(name)) != 0 {
+				return errors.New("browser proof headers must be server-derived")
+			}
+		}
+		if scoped {
+			raw, err := resolveURL(ctx, "device-control")
+			origin, parseErr := discovery.ParseHTTPOrigin(raw)
+			if err != nil || parseErr != nil || downstream.Method != http.MethodPost ||
+				downstream.URL.String() != origin.String()+workflow.Procedure ||
+				(downstream.Host != "" && downstream.Host != origin.Host) {
+				return errors.New("browser workflow binding does not match Device Control procedure")
+			}
+			if workflowTokens == nil {
+				return errors.New("browser workflow service identity unavailable")
+			}
 		}
 		caller := provenance.FromContext(ctx)
 		token := provenance.ForwardedIdentityToken(ctx)
@@ -98,10 +94,11 @@ func NewBrowserContextRequestPreparer(client *http.Client, resolveURL func(conte
 			return errors.New("verified browser caller identity is required")
 		}
 		base, err := resolveURL(ctx, "agent-manager")
-		if err != nil || strings.TrimSpace(base) == "" {
+		origin, parseErr := discovery.ParseHTTPOrigin(base)
+		if err != nil || parseErr != nil {
 			return errors.New("Agent Manager browser context is unavailable")
 		}
-		resolveReq, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(base, "/")+browserContextPath, http.NoBody)
+		resolveReq, err := http.NewRequestWithContext(ctx, http.MethodPost, origin.String()+browserContextPath, http.NoBody)
 		if err != nil {
 			return errors.New("could not create Agent Manager browser context request")
 		}
@@ -122,12 +119,9 @@ func NewBrowserContextRequestPreparer(client *http.Client, resolveURL func(conte
 			return errors.New("Agent Manager browser context response is invalid")
 		}
 		var resolved browserContext
-		decoder := json.NewDecoder(bytes.NewReader(body))
-		decoder.DisallowUnknownFields()
-		if err := decoder.Decode(&resolved); err != nil {
-			return errors.New("Agent Manager browser context response is invalid")
-		}
-		if err := decoder.Decode(new(any)); err != io.EOF {
+		// Resolve-context also carries optional owner, expiry and console metadata.
+		// Project only the proof fields we verify below. Never forward the body.
+		if err := json.Unmarshal(body, &resolved); err != nil {
 			return errors.New("Agent Manager browser context response is invalid")
 		}
 		if strings.TrimSpace(resolved.CallerID) == "" || strings.TrimSpace(resolved.RunID) == "" || strings.TrimSpace(resolved.GrantReceipt) == "" {
@@ -142,6 +136,13 @@ func NewBrowserContextRequestPreparer(client *http.Client, resolveURL func(conte
 			capability.GrantReceipt != resolved.GrantReceipt || strings.TrimSpace(capability.Mode) == "" ||
 			strings.TrimSpace(capability.Permissions.ProfileID) == "" || strings.TrimSpace(capability.Permissions.ProfileMode) == "" {
 			return errors.New("Agent Manager browser capability is incomplete or mismatched")
+		}
+		if scoped {
+			bearer, err := workflowTokens.Token(ctx)
+			if err != nil || bearer == "" || strings.ContainsAny(bearer, ", \t\r\n") {
+				return errors.New("browser workflow service identity unavailable")
+			}
+			downstream.Header.Set("Authorization", "Bearer "+bearer)
 		}
 		downstream.Header.Set(cliutil.HeaderAgentIdentityToken, token)
 		downstream.Header.Set(browserGrantReceiptHeader, resolved.GrantReceipt)

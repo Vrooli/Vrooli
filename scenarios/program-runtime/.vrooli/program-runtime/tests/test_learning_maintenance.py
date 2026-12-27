@@ -33,14 +33,14 @@ class LearningMaintenanceTests(unittest.TestCase):
         return json.loads(output.getvalue()),calls
 
     def test_queue_reader_keeps_identity_but_not_feedback_authority(self):
-        result,calls=self.run_program({"owner":"browser-automation-studio"},queue={"findings":[{
-            "finding_id":"f1","owner":"browser-automation-studio","state":"routed",
+        result,calls=self.run_program({"owner":"device-control"},queue={"findings":[{
+            "finding_id":"f1","owner":"device-control","state":"routed",
             "feedback_ref":"do-not-export","claim_ref":"also-private","evidence":["run:1"]}]})
         self.assertEqual(result["status"],"ok")
         self.assertEqual(result["signals"]["findings"][0]["evidence"],["run:1"])
         self.assertNotIn("do-not-export",json.dumps(result))
         self.assertNotIn("also-private",json.dumps(result))
-        self.assertEqual(calls,[("read",{"owner":"browser-automation-studio"})])
+        self.assertEqual(calls,[("read",{"owner":"device-control"})])
 
     def test_unavailable_and_truncated_are_not_an_empty_healthy_queue(self):
         result,_=self.run_program({},error="offline")

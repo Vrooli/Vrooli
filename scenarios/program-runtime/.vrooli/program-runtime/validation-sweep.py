@@ -38,7 +38,7 @@ def step_validate():  # VALIDATE · parse the requested slug set
     raw = inputs.get("scenarios")
     if raw is None:
         raw = ("agent-manager,prompt-manager,web-console,workflow-health,"
-               "browser-automation-studio,scenario-to-desktop,"
+               "device-control,scenario-to-desktop,"
                "nutrition-planner,personal-planner")
     seen = set()
     for slug in str(raw).split(","):

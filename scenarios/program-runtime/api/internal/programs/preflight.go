@@ -224,7 +224,7 @@ func DeclaredBindingNames(bindings []BindingSpec) []string {
 			parts = append(parts, group)
 		}
 		if command := strings.ReplaceAll(strings.TrimSpace(binding.Command), "-", "_"); command != "" {
-			parts = append(parts, command)
+			parts = append(parts, strings.Split(command, "/")...)
 		}
 		if len(parts) == 1 {
 			continue

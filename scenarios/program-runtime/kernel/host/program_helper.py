@@ -390,13 +390,16 @@ class ProgramHelper:
                     dict({"operation": cohort.get("operation"), "context": cohort.get("context")},
                          **{key: cohort.get(key) for key in row_groups[source["row"]]})
                     for cohort in source["reading"].get("cohorts", [])[:1]])
-                    if source.get("reading") is not None else source)
+                    if source.get("reading") is not None else None)
                     for source in signals.get("rows", []) if source["row"] in row_groups]
                 child["signals"] = signals
             if adopt:
                 parent = self.current()
                 for field in adopt:
-                    parent[field] = child[field]
+                    # A parent may append receipts or errors. Adopting those
+                    # lists by reference also rewrites the child's evidence.
+                    value = child.get("inputs", {}) if field == "inputs" else child[field]
+                    parent[field] = value.copy() if isinstance(value, (dict, list)) else value
             return child
 
         parent_errors = self._enum(self._output_contract, "errors", "classes")

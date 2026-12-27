@@ -24,7 +24,7 @@ func TestDelayedFeedbackPersistsAndQuarantinesExactCandidate(t *testing.T) {
 	other, err := s.PutFragment(ctx, Fragment{StepKey: "example", Fragment: "def step(): return 2"}, 1, 0)
 	require.NoError(t, err)
 	ref := "prt_feedback_v1_" + strings.Repeat("a", 43)
-	r := LearningResult{FeedbackRef: ref, AttemptID: "attempt", Scope: "bas-usage", Provenance: "test", StepKey: f.StepKey, FragmentHash: f.FragmentHash}
+	r := LearningResult{FeedbackRef: ref, AttemptID: "attempt", Scope: "device-control-usage", Provenance: "test", StepKey: f.StepKey, FragmentHash: f.FragmentHash}
 	require.NoError(t, s.PutLearningResult(ctx, r))
 	require.NoError(t, s.PutLearningResult(ctx, r))
 	changed := r
@@ -35,7 +35,7 @@ func TestDelayedFeedbackPersistsAndQuarantinesExactCandidate(t *testing.T) {
 	require.Error(t, err)
 	finding, err := s.ApplyFeedback(ctx, feedback, "test")
 	require.NoError(t, err)
-	require.Equal(t, "browser-automation-studio", finding.Owner)
+	require.Equal(t, "device-control", finding.Owner)
 	_, err = s.ApplyFeedback(ctx, feedback, "test")
 	require.NoError(t, err)
 	reopened := NewStore(taskDB(t, path))
@@ -48,7 +48,7 @@ func TestDelayedFeedbackPersistsAndQuarantinesExactCandidate(t *testing.T) {
 	rejected, err := reopened.RejectedFragmentHashes(ctx, "example")
 	require.NoError(t, err)
 	require.Equal(t, []string{f.FragmentHash}, rejected)
-	findings, err := reopened.ListFindings(ctx, "browser-automation-studio")
+	findings, err := reopened.ListFindings(ctx, "device-control")
 	require.NoError(t, err)
 	require.Len(t, findings, 1)
 }
@@ -59,7 +59,7 @@ func TestContextFeedbackDoesNotCondemnCodeAndClaimsRequireReceipt(t *testing.T) 
 	f, err := s.PutFragment(ctx, Fragment{StepKey: "example", Fragment: "def step(): return 1"}, 1, 0)
 	require.NoError(t, err)
 	ref := "prt_feedback_v1_" + strings.Repeat("b", 43)
-	require.NoError(t, s.PutLearningResult(ctx, LearningResult{FeedbackRef: ref, AttemptID: "attempt", Scope: "bas-usage", Provenance: "test", StepKey: f.StepKey, FragmentHash: f.FragmentHash}))
+	require.NoError(t, s.PutLearningResult(ctx, LearningResult{FeedbackRef: ref, AttemptID: "attempt", Scope: "device-control-usage", Provenance: "test", StepKey: f.StepKey, FragmentHash: f.FragmentHash}))
 	finding, err := s.ApplyFeedback(ctx, Feedback{ObservationID: "context", FeedbackRef: ref, Disposition: "contradicted", Dimension: "context", Evidence: []string{"test://changed-requirement"}}, "test")
 	require.NoError(t, err)
 	_, err = s.BestFragment(ctx, "example")

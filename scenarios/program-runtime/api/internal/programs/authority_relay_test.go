@@ -45,15 +45,16 @@ func TestSealedKernelNativeReadForwardsVerifiedIdentityWithoutDisclosingIt(t *te
 	defer owner.Close()
 	kernel, err := filepath.Abs("../../../kernel/host/engine.py")
 	require.NoError(t, err)
-	runner := NewSubprocessRunnerWithBindings(kernel, nil, owner.URL+"/internal/program-runtime/bindings/execute")
+	runner := NewSubprocessRunnerWithBindings(kernel, []BindingSpec{
+		{ID: "web-console/session/native-thread-state", Scenario: "web-console", Group: "session", Command: "native-thread-state", Effect: "read", Reachable: true},
+		{ID: "device-control/browser/observe", Scenario: "device-control", Namespace: "browser", Command: "observe", Effect: "read", Reachable: true},
+	}, owner.URL+"/internal/program-runtime/bindings/execute")
 	defer runner.Close()
-	source := fmt.Sprintf(`import json, urllib.request, bridge_transport
-req = urllib.request.Request(%q, data=json.dumps({"session_id":"s","program_id":"p","binding_id":"web-console/session/native-thread-state"}).encode(), method="POST")
-with bridge_transport.open_bridge_request(req, 5) as response:
-    print(response.read().decode())`, owner.URL+"/internal/program-runtime/bindings/execute")
+	source := `print(web_console.session.native_thread_state().head(1)[0]["thread"])
+print(browser.observe(session_id="tab").head(1)[0]["thread"])`
 	result, err := runner.ExecuteWithMetadataAndLimitsAndCaller(ownerCtx, "s", "p", "PROVENANCE_AGENT", source, Caller{}, false, ExecutionLimits{})
 	require.NoError(t, err)
-	require.Contains(t, result.Stdout, `"active"`)
+	require.Equal(t, "active\nactive", strings.TrimSpace(result.Stdout))
 	require.NotContains(t, result.Stdout, "synthetic-proof")
 }
 
@@ -201,7 +202,7 @@ func TestSealedKernelPreservesNativeReadOwnerDenial(t *testing.T) {
 	source := fmt.Sprintf(`import json, urllib.request, urllib.error, bridge_transport
 req = urllib.request.Request(%q, data=json.dumps({"session_id":"s","program_id":"p","binding_id":"web-console/session/native-thread-state"}).encode(), method="POST")
 try:
-    bridge_transport.open_bridge_request(req, 5)
+    bridge_transport.open_bridge_request(req, 5, owner_relay=True)
 except urllib.error.HTTPError as exc:
     print(exc.code, exc.read().decode())`, owner.URL+"/internal/program-runtime/bindings/execute")
 	result, err := runner.ExecuteWithMetadataAndLimitsAndCaller(ownerCtx, "s", "p", "PROVENANCE_AGENT", source, Caller{}, false, ExecutionLimits{})
@@ -263,7 +264,7 @@ func TestAuthorityRelayRequiresExactPeerRouteAndLiveProof(t *testing.T) {
 	status, body = do(http.MethodPost, "/internal/program-runtime/bindings/execute", `{"session_id":"session-1","program_id":"program-1","binding_id":"web-console/session/native-thread-state"}`)
 	require.Equal(t, http.StatusOK, status)
 	require.NotContains(t, body, "synthetic-proof")
-	status, body = do(http.MethodPost, "/internal/program-runtime/bindings/execute", `{"session_id":"session-1","program_id":"program-1","binding_id":"browser-automation-studio/session/observe"}`)
+	status, body = do(http.MethodPost, "/internal/program-runtime/bindings/execute", `{"session_id":"session-1","program_id":"program-1","binding_id":"device-control/browser/observe"}`)
 	require.Equal(t, http.StatusOK, status)
 	require.NotContains(t, body, "synthetic-proof")
 	status, _ = do(http.MethodPost, "/internal/program-runtime/agent/start", good)
@@ -305,28 +306,23 @@ s=socket.socket(socket.AF_UNIX); s.connect(sys.argv[1]); s.sendall(b'POST /inter
 }
 
 func TestBrowserBindingRelayAllowlistAndEffectClassification(t *testing.T) {
-	for _, id := range []string{
-		"browser-automation-studio/session/open",
-		"browser-automation-studio/session/observe",
-		"browser-automation-studio/session/act",
-		"browser-automation-studio/session/attach",
-		"browser-automation-studio/session/read-trace",
-		"browser-automation-studio/session/promote-trace",
-		"browser-automation-studio/session/close",
-		"browser-automation-studio/task/run-task",
-		"browser-automation-studio/task/replay-flow",
-	} {
-		require.Truef(t, bindingAuthorityAllowed(id), "%s should be an exact relay member", id)
+	for _, op := range []string{"open", "observe", "act", "attach", "trace", "draft-trace", "promote-trace", "close", "sequence", "replay-flow", "workflows/execute", "executions/timeline"} {
+		read, allowed := relayBinding("device-control/browser/" + op)
+		require.True(t, allowed, op)
+		require.Equal(t, op == "observe" || op == "trace" || op == "draft-trace" || op == "executions/timeline", read, op)
 	}
-	require.True(t, bindingAuthorityAllowed("web-console/session/native-thread-state"))
-	require.False(t, bindingAuthorityAllowed("browser-automation-studio/workflows/execute"))
-	require.False(t, bindingAuthorityAllowed("browser-automation-studio/session/observe/extra"))
-
-	require.True(t, bindingAuthorityReadOnly([]byte(`{"binding_id":"browser-automation-studio/session/observe"}`)))
-	require.True(t, bindingAuthorityReadOnly([]byte(`{"binding_id":"browser-automation-studio/session/read-trace"}`)))
-	require.False(t, bindingAuthorityReadOnly([]byte(`{"binding_id":"browser-automation-studio/session/act"}`)))
-	require.False(t, bindingAuthorityReadOnly([]byte(`{"binding_id":"browser-automation-studio/task/run-task"}`)))
-	require.False(t, bindingAuthorityReadOnly([]byte(`{"binding_id":"browser-automation-studio/task/replay-flow"}`)))
+	for _, id := range []string{"web-console/session/native-thread-state", "web-console/session/native-usage"} {
+		read, allowed := relayBinding(id)
+		require.True(t, read && allowed, id)
+	}
+	for _, id := range []string{
+		"device-control/session/open", "device-control/browser/observe/extra", "device-control/browser/session/open",
+		"device-control/browser/workflows/execute/*", "device-control/browser/executions/resume", "device-control/browser/workflows/delete",
+		"device-control/browser/task", "device-control/browser/capture", "device-control/browser/vision-navigation/start",
+	} {
+		_, allowed := relayBinding(id)
+		require.False(t, allowed, id)
+	}
 }
 
 func TestAuthorityRelayClosesSaturatedConnections(t *testing.T) {
@@ -369,7 +365,9 @@ func TestUnavailableOneShotRelayPreservesReadsAndRefusesCheckpoint(t *testing.T)
 	defer owner.Close()
 	kernel, err := filepath.Abs("../../../kernel/host/engine.py")
 	require.NoError(t, err)
-	runner := NewSubprocessRunnerWithBindings(kernel, nil, owner.URL+"/internal/program-runtime/bindings/execute")
+	runner := NewSubprocessRunnerWithBindings(kernel, []BindingSpec{
+		{ID: "device-control/browser/open", Scenario: "device-control", Namespace: "browser", Group: "session", Command: "open", Effect: "write", Reachable: true},
+	}, owner.URL+"/internal/program-runtime/bindings/execute")
 	defer runner.Close()
 	runner.relayFactory = func(context.Context, string, string, string) (*authorityRelay, error) {
 		return nil, errors.New("unsupported platform")
@@ -380,6 +378,8 @@ func TestUnavailableOneShotRelayPreservesReadsAndRefusesCheckpoint(t *testing.T)
 	runner.KillSession("read-session")
 	_, err = runner.ExecuteWithMetadataAndLimitsAndCaller(ownerCtx, "task-session", "task-program", "PROVENANCE_AGENT", `learn.task(operation="fixture.checkpoint")`, Caller{}, false, ExecutionLimits{})
 	require.ErrorContains(t, err, "verified task checkpoint relay unavailable")
+	_, err = runner.ExecuteWithMetadataAndLimitsAndCaller(ownerCtx, "browser-read", "test-open", "PROVENANCE_AGENT", `browser.session.open(backend="managed")`, Caller{}, false, ExecutionLimits{})
+	require.ErrorContains(t, err, "verified binding relay unavailable")
 	require.Zero(t, ownerCalls.Load(), "a missing relay must not fall back to an anonymous owner request")
 }
 

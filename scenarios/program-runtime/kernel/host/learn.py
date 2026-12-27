@@ -11,9 +11,9 @@ import json
 import secrets
 import contextlib
 import contextvars
+import re
 import threading
 import time
-import fnmatch
 import datetime
 from typing import Any
 
@@ -143,7 +143,7 @@ class RecallResult(dict):
 class Learn:
     _fragment_cache = {}
     _fragment_stats = {}
-    _scope_scenario_aliases = {"bas": "browser-automation-studio"}
+
     def __init__(self, owner, invocation_context, input_getter, program_name: str = "", free_text_inputs=(), note_kinds=None, bindings=(), baselines=None):
         self.owner = owner
         self.baselines = dict(baselines or {})
@@ -268,7 +268,6 @@ class Learn:
             self._scope_explicit = True
             owner_scenario = self.operation.split(".", 1)[0]
             scope_scenario = self.scope.removesuffix("-usage")
-            scope_scenario = self._scope_scenario_aliases.get(scope_scenario, scope_scenario)
             if scope_scenario and scope_scenario != owner_scenario and scope_scenario + "/learning/record" not in self.writable_bindings:
                 raise ValueError("foreign learning scope requires a declared write binding")
         if key is not None:
@@ -305,7 +304,7 @@ class Learn:
         return self._result_refs.get(str(name), "")
 
     def result(self, name, artifact=None, *, verb="result", **attribution):
-        """Register externally verified artifacts, such as an exact BAS flow revision."""
+        """Register externally verified artifacts, such as an exact browser workflow revision."""
         name = _text(name, "name")
         if artifact is not None and (not isinstance(artifact, dict) or set(artifact) != {"kind", "owner", "id", "revision"}
                 or any(not isinstance(v, str) or not v or len(v) > 256 for v in artifact.values())):
@@ -669,9 +668,9 @@ class Learn:
             baseline = self.baselines.get(str(name))
         allowed = set(bindings)
         specifications = getattr(self.owner, "_binding_contract_specs", self.binding_contracts)
-        relevant = [item for item in specifications if isinstance(item, dict) and any(fnmatch.fnmatchcase(item.get("id", ""), pattern) for pattern in bindings)]
+        relevant = [item for item in specifications if isinstance(item, dict) and any(_binding_matches(item.get("id", ""), pattern) for pattern in bindings)]
         # Availability is deliberately excluded: outages do not change code compatibility.
-        relevant = [{k: v for k, v in item.items() if k not in ("reachable", "reachability_reason", "demand_start")} for item in relevant]
+        relevant = [{k: v for k, v in item.items() if k not in ("reachable", "reachability_reason", "demand_start", "owner_relay")} for item in relevant]
         contract = {"version": 2, "intent": intent, "schema": schema, "bindings": sorted(bindings),
                     "binding_contracts": sorted(relevant, key=lambda item: item.get("id", "")),
                     "verifier_revision": verifier_revision, "environment": compatibility or {}}
@@ -849,8 +848,7 @@ class Learn:
         return self.result_status(artifact).get("eligible", False)
 
     def _artifact_owner(self):
-        owner = self.program_name.split(".", 1)[0]
-        return self._scope_scenario_aliases.get(owner, owner)
+        return self.program_name.split(".", 1)[0]
 
     def _capture_failure(self, name, reason):
         reference = self.result(str(name), verb="act", artifact={"kind": "adaptation-failure", "owner": self._artifact_owner(),
@@ -878,7 +876,7 @@ class Learn:
             spec = specs.get(binding, {})
             effect = spec.get("effect", "")
             declared = [item if isinstance(item, str) else item.get("id", "") for item in self.binding_contracts]
-            explicit = any(fnmatch.fnmatchcase(binding, pattern) for pattern in declared if pattern)
+            explicit = any(_binding_matches(binding, pattern) for pattern in declared if pattern)
             scoped = any(isinstance(policy, dict) and policy.get("scenario") == spec.get("scenario", binding.split("/", 1)[0])
                          and effect in policy.get("effects", []) for policy in self.capability_policy)
             if not spec or effect not in effects or not (explicit or scoped):
@@ -1232,7 +1230,7 @@ class _AllowedBindings:
     def __getattr__(self, part):
         path = (self._path + "." + part).strip(".")
         binding_id = path.replace("_", "-").replace(".", "/")
-        if any(fnmatch.fnmatchcase(binding_id, pattern.replace("_", "-").replace(".", "/")) for pattern in self._allowed):
+        if any(_binding_matches(binding_id, pattern.replace("_", "-").replace(".", "/")) for pattern in self._allowed):
             target = self._owner
             for item in path.split("."):
                 target = getattr(target, item)
@@ -1269,6 +1267,13 @@ class _DryRunBinding:
         raise StepFailed("shadow_write_refused", binding=self.binding_id)
 
 
+def _binding_matches(binding_id, pattern):
+    # A command wildcard applies to exactly one path segment. In particular,
+    # an existing generic device grant cannot match nested browser operations.
+    route, allowed = binding_id.split("/"), pattern.split("/")
+    return len(route) == len(allowed) and all(spec in ("*", part) for part, spec in zip(route, allowed))
+
+
 def _validate_binding_specs(bindings, verb):
     if not isinstance(bindings, list) or (not bindings and verb != "act") or any(not isinstance(item, str) or not item.strip() for item in bindings):
         raise ValueError(verb + " bindings must be a non-empty list of binding ids")
@@ -1276,7 +1281,7 @@ def _validate_binding_specs(bindings, verb):
         if len(item.encode("utf-8")) > 256 or any(char.isspace() for char in item):
             raise ValueError(verb + " binding ids must be bounded and whitespace-free")
         parts = item.split("/")
-        if len(parts) != 3 or not all(parts) or "*" in parts[0] or any("*" in part and part != "*" for part in parts[1:]):
+        if len(parts) < 3 or "*" in parts[0] or any(not re.fullmatch(r"[a-z0-9-]+|\*", part) for part in parts):
             raise ValueError(verb + " binding ids must use scenario/group/command with optional group or command globs")
 
 

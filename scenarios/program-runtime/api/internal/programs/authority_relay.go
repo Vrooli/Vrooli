@@ -17,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/vrooli/api-core/browserworkflow"
 	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/localprincipal"
 	"github.com/vrooli/api-core/provenance"
@@ -117,40 +118,43 @@ var taskAuthorityReadOnlyRoutes = map[string]struct{}{
 	"/internal/program-runtime/tasks/get":                    {},
 }
 
-var browserBindingAuthorityIDs = map[string]struct{}{
-	"browser-automation-studio/session/open":          {},
-	"browser-automation-studio/session/observe":       {},
-	"browser-automation-studio/session/act":           {},
-	"browser-automation-studio/session/attach":        {},
-	"browser-automation-studio/session/read-trace":    {},
-	"browser-automation-studio/session/promote-trace": {},
-	"browser-automation-studio/session/close":         {},
-	"browser-automation-studio/task/run-task":         {},
-	"browser-automation-studio/task/replay-flow":      {},
+// BrowserBinding describes a broker session or task in the browser namespace.
+// The browserworkflow package owns project and execution procedures. Both
+// allowlists exclude unrelated Device Control calls.
+type BrowserBinding struct {
+	Group, Command string
+	ReadOnly       bool
 }
 
-func bindingAuthorityAllowed(id string) bool {
+var browserBindings = map[string]BrowserBinding{
+	"device-control/browser/open":          {Group: "session", Command: "open"},
+	"device-control/browser/attach":        {Group: "session", Command: "attach"},
+	"device-control/browser/close":         {Group: "session", Command: "close"},
+	"device-control/browser/observe":       {Command: "observe", ReadOnly: true},
+	"device-control/browser/act":           {Command: "act"},
+	"device-control/browser/trace":         {Group: "session", Command: "read_trace", ReadOnly: true},
+	"device-control/browser/draft-trace":   {Command: "draft_trace", ReadOnly: true},
+	"device-control/browser/promote-trace": {Command: "promote_trace"},
+	"device-control/browser/sequence":      {Command: "run_task"},
+	"device-control/browser/replay-flow":   {Command: "replay_flow"},
+}
+
+func LookupBrowserBinding(id string) (BrowserBinding, bool) {
+	binding, ok := browserBindings[id]
+	return binding, ok
+}
+
+// relayBinding is the only list of procedures routed through the owner.
+// The same decision selects the kernel transport and checks every request.
+func relayBinding(id string) (readOnly, allowed bool) {
 	if id == "web-console/session/native-thread-state" || id == "web-console/session/native-usage" {
-		return true
+		return true, true
 	}
-	_, ok := browserBindingAuthorityIDs[id]
-	return ok
-}
-
-func bindingAuthorityReadOnly(data []byte) bool {
-	var request struct {
-		BindingID string `json:"binding_id"`
+	if workflow, ok := browserworkflow.Lookup(id); ok {
+		return workflow.ReadOnly, true
 	}
-	if json.Unmarshal(data, &request) != nil {
-		return false
-	}
-	switch request.BindingID {
-	case "web-console/session/native-thread-state", "web-console/session/native-usage",
-		"browser-automation-studio/session/observe", "browser-automation-studio/session/read-trace":
-		return true
-	default:
-		return false
-	}
+	binding, ok := LookupBrowserBinding(id)
+	return binding.ReadOnly, ok
 }
 
 func strictObject(data []byte) (map[string]json.RawMessage, error) {
@@ -272,19 +276,14 @@ func (a *authorityRelay) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	path := r.URL.Path
-	allowed := map[string]bool{
-		"/internal/program-runtime/bindings/execute": true,
-		"/internal/program-runtime/agent/start":      true,
-		"/internal/program-runtime/agent/collect":    true,
-	}
-	for path := range taskAuthorityRoutes {
-		allowed[path] = true
-	}
-	if r.Method != http.MethodPost || !allowed[path] || r.URL.RawQuery != "" || r.URL.RawPath != "" {
+	const bindingPath = "/internal/program-runtime/bindings/execute"
+	delegationRoute := path == "/internal/program-runtime/agent/start" || path == "/internal/program-runtime/agent/collect"
+	_, taskRoute := taskAuthorityRoutes[path]
+	allowed := path == bindingPath || delegationRoute || taskRoute
+	if r.Method != http.MethodPost || !allowed || r.URL.RawQuery != "" || r.URL.RawPath != "" {
 		http.Error(w, "owner route not allowed", http.StatusForbidden)
 		return
 	}
-	delegationRoute := strings.HasPrefix(path, "/internal/program-runtime/agent/")
 	if delegationRoute && provenance.OperationProofOffered(a.owner) && provenance.ForwardedOperationToken(a.owner) == "" {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusForbidden)
@@ -301,36 +300,40 @@ func (a *authorityRelay) serve(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "owner request exceeds limit", http.StatusRequestEntityTooLarge)
 		return
 	}
-	if r.Method == http.MethodPost {
-		fields, err := strictObject(body)
-		if err != nil {
-			http.Error(w, "invalid owner request", http.StatusBadRequest)
+	_, readOnly := taskAuthorityReadOnlyRoutes[path]
+	fields, err := strictObject(body)
+	if err != nil {
+		http.Error(w, "invalid owner request", http.StatusBadRequest)
+		return
+	}
+	for name := range fields {
+		if (strings.EqualFold(name, "session_id") && name != "session_id") || (strings.EqualFold(name, "program_id") && name != "program_id") || (strings.EqualFold(name, "binding_id") && name != "binding_id") {
+			http.Error(w, "owner identity aliases forbidden", http.StatusBadRequest)
 			return
 		}
-		for name := range fields {
-			if (strings.EqualFold(name, "session_id") && name != "session_id") || (strings.EqualFold(name, "program_id") && name != "program_id") || (strings.EqualFold(name, "binding_id") && name != "binding_id") {
-				http.Error(w, "owner identity aliases forbidden", http.StatusBadRequest)
+	}
+	for name, expected := range map[string]string{"session_id": a.sessionID, "program_id": a.programID} {
+		if value, exists := fields[name]; exists {
+			var actual string
+			if json.Unmarshal(value, &actual) != nil || actual != expected {
+				http.Error(w, "owner identity mismatch", http.StatusForbidden)
 				return
 			}
+		} else {
+			http.Error(w, "owner identity missing", http.StatusForbidden)
+			return
 		}
-		for name, expected := range map[string]string{"session_id": a.sessionID, "program_id": a.programID} {
-			if value, exists := fields[name]; exists {
-				var actual string
-				if json.Unmarshal(value, &actual) != nil || actual != expected {
-					http.Error(w, "owner identity mismatch", http.StatusForbidden)
-					return
-				}
-			} else {
-				http.Error(w, "owner identity missing", http.StatusForbidden)
-				return
-			}
+	}
+	if path == bindingPath {
+		var binding string
+		if json.Unmarshal(fields["binding_id"], &binding) != nil {
+			http.Error(w, "binding id required", http.StatusForbidden)
+			return
 		}
-		if path == "/internal/program-runtime/bindings/execute" {
-			var binding string
-			if json.Unmarshal(fields["binding_id"], &binding) != nil || !bindingAuthorityAllowed(binding) {
-				http.Error(w, "binding is not allowed by this relay", http.StatusForbidden)
-				return
-			}
+		readOnly, allowed = relayBinding(binding)
+		if !allowed {
+			http.Error(w, "binding is not allowed by this relay", http.StatusForbidden)
+			return
 		}
 	}
 	request, err := http.NewRequestWithContext(ownerCtx, r.Method, target.String(), bytes.NewReader(body))
@@ -343,11 +346,6 @@ func (a *authorityRelay) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	uncertain := false
-	_, readOnlyTask := taskAuthorityReadOnlyRoutes[path]
-	readOnly := readOnlyTask
-	if path == "/internal/program-runtime/bindings/execute" {
-		readOnly = bindingAuthorityReadOnly(body)
-	}
 	defer func() { a.endFlight(uncertain) }()
 	request.Header.Set("Content-Type", r.Header.Get("Content-Type"))
 	if database.IsTestMode(a.owner) {

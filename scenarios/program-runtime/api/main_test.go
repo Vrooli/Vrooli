@@ -13,7 +13,7 @@ import (
 )
 
 func TestDeclaredPrivateBindingNamesMatchKernelNamespace(t *testing.T) {
-	names := declaredBindingNames([]programs.BindingSpec{{Scenario: "client-rehearsal", Group: "bounty-cases", Command: "resolve"}})
+	names := programs.DeclaredBindingNames([]programs.BindingSpec{{Scenario: "client-rehearsal", Group: "bounty-cases", Command: "resolve"}})
 	require.Equal(t, []string{"client_rehearsal.bounty_cases.resolve"}, names)
 }
 
@@ -41,7 +41,7 @@ func TestInferenceCallerCohortDeclaresDemandStartedAIService(t *testing.T) {
 			require.Contains(t, contract.Bindings, struct {
 				ID string `json:"id"`
 			}{ID: dependency}, "caller contract must declare its actual AI Gateway dependency")
-			spec := runtimeBindingSpec(binding, registry)
+			spec := bindings.ProgramBindingSpec(binding, registry.ContractDigest(binding.GetId()))
 			require.Equal(t, "ai-gateway", spec.Scenario)
 			require.True(t, spec.DemandStart, "the Go control plane owns demand start and lease handling")
 		})
@@ -49,55 +49,63 @@ func TestInferenceCallerCohortDeclaresDemandStartedAIService(t *testing.T) {
 }
 
 func TestDeclaredBrowserBindingsUseOnlyTheBrowserAlias(t *testing.T) {
-	names := declaredBindingNames([]programs.BindingSpec{
-		{ID: "browser-automation-studio/session/open", Scenario: "browser-automation-studio", Namespace: "browser", Group: "session", Command: "open"},
-		{ID: "browser-automation-studio/session/observe", Scenario: "browser-automation-studio", Namespace: "browser", Command: "observe"},
-		{ID: "browser-automation-studio/session/act", Scenario: "browser-automation-studio", Namespace: "browser", Command: "act"},
-		{ID: "browser-automation-studio/task/run-task", Scenario: "browser-automation-studio", Namespace: "browser", Command: "run_task"},
-		{ID: "browser-automation-studio/session/promote-trace", Scenario: "browser-automation-studio", Namespace: "browser", Command: "promote_trace"},
-		{ID: "browser-automation-studio/session/draft-trace", Scenario: "browser-automation-studio", Namespace: "browser", Command: "draft_trace"},
-		{ID: "browser-automation-studio/task/replay-flow", Scenario: "browser-automation-studio", Namespace: "browser", Command: "replay_flow"},
+	names := programs.DeclaredBindingNames([]programs.BindingSpec{
+		{ID: "device-control/browser/open", Scenario: "device-control", Namespace: "browser", Group: "session", Command: "open"},
+		{ID: "device-control/browser/observe", Scenario: "device-control", Namespace: "browser", Command: "observe"},
+		{ID: "device-control/browser/act", Scenario: "device-control", Namespace: "browser", Command: "act"},
+		{ID: "device-control/browser/sequence", Scenario: "device-control", Namespace: "browser", Command: "run_task"},
+		{ID: "device-control/browser/promote-trace", Scenario: "device-control", Namespace: "browser", Command: "promote_trace"},
+		{ID: "device-control/browser/draft-trace", Scenario: "device-control", Namespace: "browser", Command: "draft_trace"},
+		{ID: "device-control/browser/replay-flow", Scenario: "device-control", Namespace: "browser", Command: "replay_flow"},
 	})
 	require.Equal(t, []string{"browser.session.open", "browser.observe", "browser.act", "browser.run_task", "browser.promote_trace", "browser.draft_trace", "browser.replay_flow"}, names)
-	other := declaredBindingNames([]programs.BindingSpec{{ID: "browser-automation-studio/workflows/get", Scenario: "browser-automation-studio", Group: "workflows", Command: "get"}})
-	require.Equal(t, []string{"browser_automation_studio.workflows.get"}, other)
+	other := programs.DeclaredBindingNames([]programs.BindingSpec{{ID: "device-control/browser/workflows/get", Scenario: "device-control", Group: "browser", Command: "workflows/get"}})
+	require.Equal(t, []string{"device_control.browser.workflows.get"}, other)
 }
 
-func TestBASManifestPublishesOnlyGovernedSessionAliases(t *testing.T) {
+func TestDeviceControlManifestPublishesOnlyGovernedSessionAliases(t *testing.T) {
 	workingDirectory, err := os.Getwd()
 	require.NoError(t, err)
 	repoRoot := filepath.Clean(filepath.Join(workingDirectory, "../../.."))
 	registry, err := registrybindings.LoadFiles(
 		filepath.Join(repoRoot, "packages/proto/gen/descriptor/image.binpb"),
-		[]string{filepath.Join(repoRoot, "scenarios/browser-automation-studio/cli/manifest.json")},
+		[]string{filepath.Join(repoRoot, "scenarios/device-control/cli/manifest.json")},
 	)
 	require.NoError(t, err)
 
 	want := map[string]string{
-		"browser-automation-studio/session/open":          "browser.session.open",
-		"browser-automation-studio/session/observe":       "browser.observe",
-		"browser-automation-studio/session/act":           "browser.act",
-		"browser-automation-studio/session/attach":        "browser.session.attach",
-		"browser-automation-studio/session/read-trace":    "browser.session.read_trace",
-		"browser-automation-studio/session/promote-trace": "browser.promote_trace",
-		"browser-automation-studio/session/draft-trace":   "browser.draft_trace",
-		"browser-automation-studio/session/close":         "browser.session.close",
-		"browser-automation-studio/task/run-task":         "browser.run_task",
-		"browser-automation-studio/task/replay-flow":      "browser.replay_flow",
+		"device-control/browser/open":          "browser.session.open",
+		"device-control/browser/observe":       "browser.observe",
+		"device-control/browser/act":           "browser.act",
+		"device-control/browser/attach":        "browser.session.attach",
+		"device-control/browser/trace":         "browser.session.read_trace",
+		"device-control/browser/promote-trace": "browser.promote_trace",
+		"device-control/browser/draft-trace":   "browser.draft_trace",
+		"device-control/browser/close":         "browser.session.close",
+		"device-control/browser/sequence":      "browser.run_task",
+		"device-control/browser/replay-flow":   "browser.replay_flow",
 	}
 	for id, expectedName := range want {
 		binding, ok := registry.Binding(id)
-		require.Truef(t, ok, "BAS manifest binding %s must resolve to its descriptor", id)
-		require.Truef(t, bindings.IsBrowserSessionBindingID(id), "only declared BAS session IDs receive the invocation-local grant relay: %s", id)
-		spec := runtimeBindingSpec(binding, registry)
-		require.Equal(t, expectedName, declaredBindingNames([]programs.BindingSpec{spec})[0], "binding %s", id)
+		require.Truef(t, ok, "browser manifest binding %s must resolve to its descriptor", id)
+		require.Truef(t, bindings.IsBrowserSessionBindingID(id), "only declared browser session IDs receive the invocation-local grant relay: %s", id)
+		spec := bindings.ProgramBindingSpec(binding, registry.ContractDigest(binding.GetId()))
+		require.Equal(t, expectedName, programs.DeclaredBindingNames([]programs.BindingSpec{spec})[0], "binding %s", id)
+		switch binding.GetMethod() {
+		case "OpenSession", "AttachSession", "PromoteTrace", "DraftTrace":
+			require.Equal(t, "$response", binding.GetRowsField(), "a session or draft must be returned even when its list fields are empty")
+		case "RunTask", "ReplayWorkflow":
+			require.Equal(t, "results", binding.GetRowsField())
+		case "ReadTrace":
+			require.Equal(t, "events", binding.GetRowsField())
+		}
 		require.NotEmpty(t, spec.ContractDigest, "binding %s must have a descriptor-backed contract digest", id)
 	}
-	for _, binding := range registry.List("browser-automation-studio", "") {
+	for _, binding := range registry.List("device-control", "") {
 		if bindings.IsBrowserSessionBindingID(binding.GetId()) {
 			continue
 		}
-		spec := runtimeBindingSpec(binding, registry)
-		require.NotEqual(t, "browser", spec.Namespace, "non-session BAS binding %s must not receive browser authority", binding.GetId())
+		spec := bindings.ProgramBindingSpec(binding, registry.ContractDigest(binding.GetId()))
+		require.NotEqual(t, "browser", spec.Namespace, "non-session browser binding %s must not receive browser authority", binding.GetId())
 	}
 }

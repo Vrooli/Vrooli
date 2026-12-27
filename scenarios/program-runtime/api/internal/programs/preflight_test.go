@@ -131,9 +131,9 @@ func TestDeclaredNamesReturnsPersistentModuleBindings(t *testing.T) {
 
 func TestDeclaredBindingNamesUseCanonicalQualifiedPaths(t *testing.T) {
 	got := DeclaredBindingNames([]BindingSpec{
-		{Namespace: "browser", Scenario: "browser-automation-studio", Command: "run-task"},
-		{Namespace: "browser", Scenario: "browser-automation-studio", Group: "vision-navigation", Command: "start"},
-		{Namespace: "browser", Scenario: "browser-automation-studio", Group: "vision-navigation", Command: "start"},
+		{Namespace: "browser", Scenario: "device-control", Command: "run-task"},
+		{Namespace: "browser", Scenario: "device-control", Group: "vision-navigation", Command: "start"},
+		{Namespace: "browser", Scenario: "device-control", Group: "vision-navigation", Command: "start"},
 	})
 	want := []string{"browser.run_task", "browser.vision_navigation.start"}
 	if !slices.Equal(got, want) {
@@ -284,12 +284,12 @@ func TestOnlyUnresolvedCapabilitiesReachTheLedger(t *testing.T) {
 }
 
 func TestResolveSourceReportsMisspelledBindingPath(t *testing.T) {
-	known := []string{"browser_automation_studio", "browser_automation_studio.capture.run", "browser_automation_studio.capture.list"}
-	diagnostics := ResolveSource("browser_automation_studio.capture.rnu(url='u')", known, analyzerPath())
+	known := []string{"device_control", "device_control.browser.capture.run", "device_control.browser.capture.list"}
+	diagnostics := ResolveSource("device_control.browser.capture.rnu(url='u')", known, analyzerPath())
 	if len(diagnostics) == 0 {
 		t.Fatal("expected attribute-path diagnostic")
 	}
-	if diagnostics[0].GetNearestMatch() != "browser_automation_studio.capture.run" {
+	if diagnostics[0].GetNearestMatch() != "device_control.browser.capture.run" {
 		t.Fatalf("diagnostics=%+v", diagnostics)
 	}
 }

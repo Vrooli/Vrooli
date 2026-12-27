@@ -151,13 +151,13 @@
       "prd_ref": "OT-P1-012",
       "category": "learning.flagship-scenarios",
       "criticality": "P1",
-      "description": "Browser Automation Studio and Device Control MUST declare and exercise stable learning operation keys for their workflow artifacts.",
+      "description": "Device Control MUST declare and exercise stable learning operation keys for its device and browser workflow artifacts.",
       "validation": [
         {
           "type": "test",
           "phase": "integration",
           "status": "passing",
-          "notes": "Both scenario-owned workflow suites pass; a live BAS browser receipt remains unavailable in the current validation window."
+          "notes": "Verify device and browser learning operations through the Device Control integration suite. Retain the live browser receipt with the run."
         }
       ]
     },

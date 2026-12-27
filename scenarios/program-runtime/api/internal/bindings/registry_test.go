@@ -21,6 +21,7 @@ import (
 	repocontract "github.com/vrooli/repo-contract-go"
 	"github.com/vrooli/vrooli/packages/proto/descriptorimage"
 	routingv1 "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/routing"
+	catalogv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/catalog"
 	bindingsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/program-runtime/v1/bindings"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/reflect/protodesc"
@@ -410,7 +411,7 @@ func TestNestedManifestCommandsRetainTheirInvocationPath(t *testing.T) {
 }
 
 func TestOutboundRequestPreparerRunsAtTheGovernedConnectBoundary(t *testing.T) {
-	manifest := `{"name":"browser-automation-studio","groups":[{"name":"session","commands":[{"name":"observe","flags":[{"name":"session-id","bind":{"field":"session_id"}}],"binding":{"kind":"connect-rpc","service":"BrowserSessionService","method":"Observe"},"governance":{"effect":"read","run_eligible":true,"permissions":["network:internal"]}}]}]}`
+	manifest := `{"name":"device-control","groups":[{"name":"browser","commands":[{"name":"observe","flags":[{"name":"session","bind":{"field":"session_id"}}],"binding":{"kind":"connect-rpc","service":"BrowserSessionService","method":"Observe"},"governance":{"effect":"read","run_eligible":true,"permissions":["network:internal"]}}]}]}`
 	registry := fixtureRegistry(t, manifest)
 	var downstreamHeader string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -426,10 +427,10 @@ func TestOutboundRequestPreparerRunsAtTheGovernedConnectBoundary(t *testing.T) {
 		request.Header.Set("X-Invocation-Local-Proof", "trusted")
 		return nil
 	})
-	result, err := registry.Execute(context.Background(), "browser-automation-studio/session/observe", map[string]any{"session_id": "session-1"}, []string{"network:internal"}, false, InvocationMetadata{}, server.Client())
+	result, err := registry.Execute(context.Background(), "device-control/browser/observe", map[string]any{"session_id": "session-1"}, []string{"network:internal"}, false, InvocationMetadata{}, server.Client())
 	require.NoError(t, err)
 	require.Equal(t, "session-1", result["sessionId"])
-	require.Equal(t, []string{"browser-automation-studio/session/observe"}, prepared)
+	require.Equal(t, []string{"device-control/browser/observe"}, prepared)
 	require.Equal(t, "trusted", downstreamHeader)
 }
 
@@ -486,6 +487,74 @@ func TestImageToolsHandlerFamilyManifestAndProgramBindings(t *testing.T) {
 		_, ok := registry.Binding(binding.ID)
 		require.True(t, ok, "declared program binding %q must resolve", binding.ID)
 	}
+}
+
+// A program can discover the settings schema and use it with managed inputs.
+// A tool does not need a dedicated binding, a CLI subprocess or a local path.
+func TestImageToolInvocationPreservesControls(t *testing.T) {
+	root := repoRoot(t)
+	registry, err := LoadFiles(filepath.Join(root, "packages/proto/gen/descriptor/image.binpb"),
+		[]string{filepath.Join(root, "scenarios/image-tools/cli/manifest.json")})
+	require.NoError(t, err)
+	for _, id := range []string{"image-tools/tools/list", "image-tools/tools/run", "image-tools/tools/get"} {
+		_, ok := registry.Binding(id)
+		require.True(t, ok, "%s needs a typed binding", id)
+	}
+	requests := make(chan *catalogv1.RunToolRequest, 1)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/vrooli.image_tools.v1.catalog.ToolService/RunTool" {
+			t.Errorf("unexpected target %s", r.URL.Path)
+		}
+		data, err := io.ReadAll(r.Body)
+		if err != nil {
+			t.Error(err)
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		in := &catalogv1.RunToolRequest{}
+		if err := protojson.Unmarshal(data, in); err != nil {
+			t.Error(err)
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		requests <- in
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"result":{"jobId":"job1"}}`)
+	}))
+	defer server.Close()
+	registry.SetReachabilityResolver(func(context.Context, string) (string, error) { return server.URL, nil })
+	_, err = registry.Execute(context.Background(), "image-tools/tools/run", map[string]any{
+		"operation":    "resize",
+		"inputs":       map[string]any{"image": "input/swatch.png"},
+		"settings":     map[string]any{"width": float64(48), "height": float64(32), "fit": "stretch"},
+		"operation-id": "same-id",
+	}, nil, true, InvocationMetadata{ProgramID: "image-tool-test"}, server.Client())
+	require.NoError(t, err)
+	require.Len(t, requests, 1)
+	got := <-requests
+	require.Equal(t, "same-id", got.OperationId)
+	require.Equal(t, "resize", got.Operation)
+	require.Equal(t, "input/swatch.png", got.Inputs["image"])
+	require.Equal(t, map[string]any{"width": float64(48), "height": float64(32), "fit": "stretch"}, got.Settings.AsMap())
+
+	// The CLI declares inline JSON for the map, Struct and nested AIParams.
+	// Programs can supply those same fields as objects without string encoding.
+	_, err = registry.Execute(context.Background(), "image-tools/tools/run", map[string]any{
+		"operation":    "inpaint",
+		"inputs":       map[string]any{"image": "input/swatch.png", "mask": "input/region.png"},
+		"settings":     map[string]any{"prompt": "Green square", "inpaint_crop_to_mask": true},
+		"ai":           map[string]any{"model_override": "fixture", "seed": "0"},
+		"operation-id": "second-id",
+	}, nil, true, InvocationMetadata{ProgramID: "image-tool-test"}, server.Client())
+	require.NoError(t, err)
+	require.Len(t, requests, 1)
+	got = <-requests
+	require.Equal(t, "second-id", got.OperationId)
+	require.Equal(t, "input/region.png", got.Inputs["mask"])
+	require.Equal(t, true, got.GetSettings().AsMap()["inpaint_crop_to_mask"])
+	require.Equal(t, "fixture", got.GetAi().GetModelOverride())
+	require.NotNil(t, got.GetAi().Seed)
+	require.Zero(t, got.GetAi().GetSeed())
 }
 
 func TestMissingDescriptorImageRemainsFatal(t *testing.T) {
@@ -886,4 +955,37 @@ func TestOwnerMeasureProjectionCollisionPreservesCLIBinding(t *testing.T) {
 	require.Contains(t, r.skipped[0].ParseError, "conflicts")
 	_, ok = r.Binding("agent-manager/measures/run-volume")
 	require.False(t, ok)
+}
+
+func TestBrowserWireContractHasOnlyOneOwner(t *testing.T) {
+	for _, prefix := range []string{"", "schemas/", "scenarios/", "packages/proto/schemas/"} {
+		src := prefix + "browser-automation-studio/v1/actions/action.proto"
+		require.True(t, scenarioOwnsDescriptorSource("device-control", src))
+		for _, other := range []string{"browser-automation-studio", "device", "device-controller", "other"} {
+			require.False(t, scenarioOwnsDescriptorSource(other, src))
+		}
+	}
+	require.False(t, scenarioOwnsDescriptorSource("device-control", "browser-automation-studio-extra/v1/actions.proto"))
+}
+
+func TestOutboundRequestPreparerDoesNotRedirectAuthority(t *testing.T) {
+	manifest := `{"name":"device-control","groups":[{"name":"browser","commands":[{"name":"observe","flags":[{"name":"session","bind":{"field":"session_id"}}],"binding":{"kind":"connect-rpc","service":"BrowserSessionService","method":"Observe"},"governance":{"effect":"read","run_eligible":true,"permissions":["network:internal"]}}]}]}`
+	registry := fixtureRegistry(t, manifest)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/redirected" {
+			t.Error("delegated request followed redirect")
+			http.Error(w, "refused", 403)
+			return
+		}
+		http.Redirect(w, r, "/redirected", http.StatusTemporaryRedirect)
+	}))
+	defer server.Close()
+	registry.SetReachabilityResolver(func(context.Context, string) (string, error) { return server.URL, nil })
+	registry.SetOutboundRequestPreparer(func(_ context.Context, _ string, r *http.Request) error {
+		r.Header.Set("X-Agent-Identity-Token", "signed-token")
+		r.Header.Set("X-Vrooli-Browser-Grant-Receipt", "run-grant")
+		return nil
+	})
+	_, err := registry.Execute(context.Background(), "device-control/browser/observe", map[string]any{"session_id": "session-1"}, []string{"network:internal"}, false, InvocationMetadata{}, server.Client())
+	require.Error(t, err)
 }

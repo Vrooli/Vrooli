@@ -1,5 +1,3 @@
-import contextlib
-import io
 import json
 from pathlib import Path
 from types import SimpleNamespace as NS
@@ -8,26 +6,45 @@ import unittest
 ROOT = Path(__file__).parents[1]
 
 class PrepareTests(unittest.TestCase):
-    def invoke(self, content="owning instructions", validation_error=""):
+    def invoke(self, content="owning instructions", validation_error="", digest="a" * 64, missing=False, owner="fixture", inputs=("target",)):
         calls = []
         def get(**kw):
             calls.append(("program", kw))
-            return NS(head=lambda n: [{"name": "fixture.run", "ownerSkill": "fixture", "declaredInputs": ["target"], "contentDigest": "digest", "validationError": validation_error}])
+            return NS(head=lambda n: [{"name": "fixture.run", "ownerSkill": owner, "declaredInputs": list(inputs), "contentDigest": digest, "validationError": validation_error}])
         def read(**kw):
             calls.append(("skill", kw))
             self.assertEqual(kw["output"], "combined")
-            return NS(meta=lambda: {"combined": content, "combinedHash": "skill-digest"})
-        stream = io.StringIO()
-        with contextlib.redirect_stdout(stream):
-            exec(compile((ROOT / "prepare-operation.py").read_text(), "prepare-operation", "exec"), {
-                "program": NS(inputs=lambda: {"name": "fixture.run"}),
-                "program_runtime": NS(library=NS(get=get)), "prompt_manager": NS(skill=NS(read=read))})
-        return json.loads(stream.getvalue()), calls
+            if content is None:
+                raise RuntimeError("offline")
+            return NS(meta=lambda: {"combined": content, "missing": ["fixture"] if missing else [], "combinedHash": "skill-digest"})
+        reports = []
+        exec(compile((ROOT / "prepare-operation.py").read_text(), "prepare-operation", "exec"), {
+            "program": NS(inputs=lambda: {"name": "fixture.run"}, report=reports.append),
+            "program_runtime": NS(library=NS(get=get)), "prompt_manager": NS(skill=NS(read=read))})
+        self.assertEqual(len(reports), 1)
+        result = reports[0]
+        if result["status"] != "ok":
+            self.assertNotIn("run_command", result["signals"])
+        return result, calls
+
+    def test_incomplete_inspection_retains_program_without_invocation(self):
+        for options in (dict(digest=""), dict(digest="x" * 64), dict(missing=True),
+                        dict(content=None), dict(owner=""), dict(owner="fixture;exit"), dict(content="   ")):
+            with self.subTest(options=options):
+                result, _ = self.invoke(**options)
+                self.assertEqual(result["status"], "partial")
+                self.assertEqual(result["signals"]["program"]["name"], "fixture.run")
+
+    def test_no_inputs(self):
+        result, _ = self.invoke(inputs=())
+        self.assertEqual(result["signals"]["run_command"], "program-runtime library run fixture.run --expected-digest " + "a" * 64)
 
     def test_one_program_one_owner_skill_with_input_names_and_identity(self):
         result, calls = self.invoke()
         self.assertEqual(result["status"], "ok")
         self.assertEqual(len(calls), 2)
+        self.assertEqual(result["signals"]["run_command"],
+                         "program-runtime library run fixture.run --expected-digest " + "a" * 64 + " --input '<key=value,...>'")
         self.assertEqual(result["signals"]["program"]["declaredInputs"], ["target"])
         self.assertEqual(result["signals"]["skill"]["content"], "owning instructions")
 

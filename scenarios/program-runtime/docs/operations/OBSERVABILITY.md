@@ -87,7 +87,7 @@ their 90-second bridge/100-second kernel bounds. The owner-wait profile uses a
 the existing budgets package and its kernel envelope; do not duplicate literals,
 accept arbitrary caller timeout overrides, or raise global/default limits.
 
-The BAS composition uses at most an 11-minute terminal wait per retained receipt:
+The Device Control browser composition uses at most an 11-minute terminal wait per retained receipt:
 the declared producer can run for 10 minutes, so observing it needs terminalization
 headroom. Compatible admitted owner budgets (including queue and cleanup) and
 async execution must fit the declared wall allowance. Validate those bounds before

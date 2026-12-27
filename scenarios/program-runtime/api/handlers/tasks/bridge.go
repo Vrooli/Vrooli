@@ -129,11 +129,7 @@ func taskScope(c contracts.Contract, requested string) (string, error) {
 		return defaultScope, nil
 	}
 	requestedScenario := strings.TrimSuffix(requested, "-usage")
-	canonicalScenario := map[string]string{"bas": "browser-automation-studio"}[requestedScenario]
-	if canonicalScenario == "" {
-		canonicalScenario = requestedScenario
-	}
-	if canonicalScenario == c.Scenario {
+	if requestedScenario == c.Scenario {
 		return requested, nil
 	}
 	for _, binding := range c.Bindings {
@@ -254,9 +250,6 @@ func (b *Bridge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		owner := strings.TrimSuffix(req.Scope, "-usage")
 		if value, ok := req.Artifact["owner"].(string); ok && value != "" {
 			owner = value
-		}
-		if owner == "bas" {
-			owner = "browser-automation-studio"
 		}
 		if owner == "" || strings.ContainsAny(owner, "/\\.") {
 			owner = "program-runtime"

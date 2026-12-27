@@ -12,26 +12,26 @@ func TestProgramBindingAddressMatchesPublishedBrowserNamespaces(t *testing.T) {
 		want               ProgramAddress
 	}{
 		{
-			id: "browser-automation-studio/task/run-task", group: "task", command: "run-task",
+			id: "device-control/browser/sequence", group: "browser", command: "sequence",
 			want: ProgramAddress{Namespace: "browser", Command: "run_task"},
 		},
 		{
-			id: "browser-automation-studio/vision-navigation/start", group: "vision-navigation", command: "start",
-			want: ProgramAddress{Namespace: "browser_automation_studio", Group: "vision-navigation", Command: "start"},
+			id: "device-control/browser/vision-navigation/start", group: "browser", command: "vision-navigation/start",
+			want: ProgramAddress{Namespace: "device_control", Group: "browser", Command: "vision-navigation/start"},
 		},
 		{
-			id: "browser-automation-studio/vision-navigation/status", group: "vision-navigation", command: "status",
-			want: ProgramAddress{Namespace: "browser_automation_studio", Group: "vision-navigation", Command: "status"},
+			id: "device-control/browser/vision-navigation/status", group: "browser", command: "vision-navigation/status",
+			want: ProgramAddress{Namespace: "device_control", Group: "browser", Command: "vision-navigation/status"},
 		},
 		{
-			id: "browser-automation-studio/workflows/get", group: "workflows", command: "get",
-			want: ProgramAddress{Namespace: "browser_automation_studio", Group: "workflows", Command: "get"},
+			id: "device-control/browser/workflows/get", group: "browser", command: "workflows/get",
+			want: ProgramAddress{Namespace: "device_control", Group: "browser", Command: "workflows/get"},
 		},
 	}
 	for _, test := range tests {
 		t.Run(test.id, func(t *testing.T) {
 			got := ProgramBindingAddress(&bindingsv1.Binding{
-				Id: test.id, Scenario: "browser-automation-studio", Group: test.group, Command: test.command,
+				Id: test.id, Scenario: "device-control", Group: test.group, Command: test.command,
 			})
 			if got != test.want {
 				t.Fatalf("ProgramBindingAddress() = %+v, want %+v", got, test.want)
@@ -45,15 +45,15 @@ func TestProgramBindingNamesShareTheCallableProjection(t *testing.T) {
 		id, group, command string
 		want               []string
 	}{
-		{"browser-automation-studio/task/run-task", "task", "run-task", []string{"browser", "browser.run_task"}},
-		{"browser-automation-studio/vision-navigation/start", "vision-navigation", "start", []string{"browser_automation_studio", "browser_automation_studio.vision_navigation.start"}},
-		{"browser-automation-studio/vision-navigation/status", "vision-navigation", "status", []string{"browser_automation_studio", "browser_automation_studio.vision_navigation.status"}},
-		{"browser-automation-studio/workflows/get", "workflows", "get", []string{"browser_automation_studio", "browser_automation_studio.workflows.get"}},
+		{"device-control/browser/sequence", "browser", "task/run-task", []string{"browser", "browser.run_task"}},
+		{"device-control/browser/vision-navigation/start", "browser", "vision-navigation/start", []string{"device_control", "device_control.browser.vision_navigation.start"}},
+		{"device-control/browser/vision-navigation/status", "browser", "vision-navigation/status", []string{"device_control", "device_control.browser.vision_navigation.status"}},
+		{"device-control/browser/workflows/get", "browser", "workflows/get", []string{"device_control", "device_control.browser.workflows.get"}},
 	}
 	for _, test := range tests {
 		t.Run(test.id, func(t *testing.T) {
 			binding := &bindingsv1.Binding{
-				Id: test.id, Scenario: "browser-automation-studio", Group: test.group, Command: test.command,
+				Id: test.id, Scenario: "device-control", Group: test.group, Command: test.command,
 			}
 			got := ProgramBindingNames(binding)
 			if len(got) != len(test.want) {

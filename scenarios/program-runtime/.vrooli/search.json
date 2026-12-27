@@ -367,74 +367,74 @@
             "expect_within_top_k": 5
           },
           {
-            "id": "browser-automation-studio-author-flow",
+            "id": "device-control-browser-author-flow",
             "query": "Validate a draft V2 flow object, execute it once ad hoc, and report whether it is persistable into the candidates folder; never marks an unvalidated or failing draft persistable.",
             "tags": [
               "strong",
               "reuse"
             ],
             "expect_ids": [
-              "browser-automation-studio.author-flow"
+              "device-control.browser-author-flow"
             ],
             "expect_within_top_k": 5
           },
           {
-            "id": "browser-automation-studio-do-task",
+            "id": "device-control-browser-do-task",
             "query": "Orchestrate one browser task: recall prior attempts, rank persisted workflows, execute up to k with wait, fall back to one bounded vision-navigation, decide whether to author a candidate, and journal the attempt.",
             "tags": [
               "strong",
               "reuse"
             ],
             "expect_ids": [
-              "browser-automation-studio.do-task"
+              "device-control.browser-do-task"
             ],
             "expect_within_top_k": 5
           },
           {
-            "id": "browser-automation-studio-find-flows",
-            "query": "Rank persisted BAS workflows, scenario-owned bas/ assets, and search-hub workflow hits against a task with a deterministic fit label; one ai.classify call only to break a tie at the k boundary.",
+            "id": "device-control-browser-find-flows",
+            "query": "Rank saved Device Control browser workflows, scenario-owned bas/ assets, and search-hub workflow hits against a task with a deterministic fit label; one ai.classify call only to break a tie at the k boundary.",
             "tags": [
               "strong",
               "reuse"
             ],
             "expect_ids": [
-              "browser-automation-studio.find-flows"
+              "device-control.browser-find-flows"
             ],
             "expect_within_top_k": 5
           },
           {
-            "id": "browser-automation-studio-navigate-intent",
+            "id": "device-control-browser-navigate-intent",
             "query": "Start one bounded AI vision-navigation against an existing browser session, read its status exactly once, and classify it as reached, human_pause, budget, in_progress, or failed.",
             "tags": [
               "strong",
               "reuse"
             ],
             "expect_ids": [
-              "browser-automation-studio.navigate-intent"
+              "device-control.browser-navigate-intent"
             ],
             "expect_within_top_k": 5
           },
           {
-            "id": "browser-automation-studio-setpoint-read",
-            "query": "Read every row of browser-automation-studio's improve setpoint in one submission and report each as in band, out of band, or unavailable, without estimating.",
+            "id": "device-control-browser-setpoint-read",
+            "query": "Read every row of device-control's improve setpoint in one submission and report each as in band, out of band, or unavailable, without estimating.",
             "tags": [
               "strong",
               "reuse"
             ],
             "expect_ids": [
-              "browser-automation-studio.setpoint-read"
+              "device-control.browser-setpoint-read"
             ],
             "expect_within_top_k": 5
           },
           {
-            "id": "browser-automation-studio-smoke-flow",
-            "query": "Execute one persisted BAS workflow with wait and classify the outcome from the first failed timeline entry (action type and driver error code) into a closed failure vocabulary.",
+            "id": "device-control-browser-smoke-flow",
+            "query": "Execute one saved Device Control browser workflow with wait and classify the outcome from the first failed timeline entry (action type and driver error code) into a closed failure vocabulary.",
             "tags": [
               "strong",
               "reuse"
             ],
             "expect_ids": [
-              "browser-automation-studio.smoke-flow"
+              "device-control.browser-smoke-flow"
             ],
             "expect_within_top_k": 5
           },

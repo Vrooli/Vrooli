@@ -82,57 +82,46 @@ const projectionWholeResponse = "$response"
 // part of this contract: an ambiguous response is refused until its owner
 // declares which repeated field represents the operation's primary rows.
 func responseProjectionFor(output protoreflect.MessageDescriptor, declaredPrimary string) responseProjection {
-	repeated := make([]string, 0)
-	all := make([]string, 0, output.Fields().Len())
-	for i := 0; i < output.Fields().Len(); i++ {
-		field := output.Fields().Get(i)
-		name := string(field.JSONName())
-		all = append(all, name)
-		if field.IsList() && !field.IsMap() {
+	// A session with a capabilities list is still a session. Respect a
+	// declared primary scalar even when there is only one repeated field.
+	canonical := func(name string) string {
+		return strings.ReplaceAll(normalizeField(name), "_", "")
+	}
+	primary := canonical(declaredPrimary)
+	columns := output.Fields()
+	projection := responseProjection{metaFields: make([]string, 0, columns.Len())}
+	var repeated []string
+	for i := 0; i < columns.Len(); i++ {
+		field := columns.Get(i)
+		name := field.JSONName()
+		projection.metaFields = append(projection.metaFields, name)
+		list := field.IsList() && !field.IsMap()
+		if list {
 			repeated = append(repeated, name)
 		}
-	}
-	sort.Strings(repeated)
-	sort.Strings(all)
-	projection := responseProjection{metaFields: append([]string(nil), all...)}
-	switch {
-	case len(repeated) == 1:
-		projection.rowsField = repeated[0]
-	case len(repeated) > 1:
-		primary := normalizeField(declaredPrimary)
-		primaryCompact := strings.ReplaceAll(primary, "_", "")
-		for _, candidate := range repeated {
-			candidateName := normalizeField(candidate)
-			if candidateName == primary || strings.ReplaceAll(candidateName, "_", "") == primaryCompact {
-				projection.rowsField = candidate
-				break
-			}
-		}
-		if projection.rowsField == "" {
-			// A scalar primary field declares that the response itself is the
-			// record. This is useful for aggregate RPCs that also carry several
-			// optional/repeated distributions (for example RunCost). The
-			// declaration removes ambiguity without pretending one repeated
-			// field is the operation's row set.
-			for _, field := range all {
-				fieldName := normalizeField(field)
-				if fieldName == primary || strings.ReplaceAll(fieldName, "_", "") == primaryCompact {
-					projection.rowsField = projectionWholeResponse
-					break
-				}
-			}
-			if projection.rowsField == "" {
-				projection.candidateFields = repeated
+		if primary != "" && canonical(name) == primary {
+			if list {
+				projection.rowsField = name
+			} else {
+				projection.rowsField = projectionWholeResponse
 			}
 		}
 	}
-	filtered := projection.metaFields[:0]
-	for _, field := range projection.metaFields {
-		if field != projection.rowsField {
-			filtered = append(filtered, field)
+	if projection.rowsField == "" {
+		switch {
+		case len(repeated) == 1 && primary == "":
+			projection.rowsField = repeated[0]
+		case len(repeated) > 0:
+			sort.Strings(repeated)
+			projection.candidateFields = repeated
 		}
 	}
-	projection.metaFields = filtered
+	sort.Strings(projection.metaFields)
+	if projection.rowsField != "" {
+		projection.metaFields = slices.DeleteFunc(projection.metaFields, func(name string) bool {
+			return name == projection.rowsField
+		})
+	}
 	return projection
 }
 
@@ -880,6 +869,12 @@ func (r *Registry) Execute(ctx context.Context, id string, args map[string]any, 
 		client = &http.Client{}
 	}
 	client = apihttp.NewTestModeClient(client)
+	if req.Header.Get("Authorization") != "" || req.Header.Get("X-Agent-Identity-Token") != "" {
+		// Redirects must never replay a delegated identity or grant.
+		direct := *client
+		direct.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+		client = &direct
+	}
 	resp, err := client.Do(req)
 	if err != nil {
 		r.invalidateReachability(binding.GetScenario())
@@ -1038,10 +1033,11 @@ func (r *Registry) addManifest(path string, serviceMethods map[string][]methodIn
 			Permissions: append([]string(nil), command.Governance.Permissions...), Description: command.Description,
 			Signature: fmt.Sprintf("%s.%s(%s) -> %s", b.Service, b.Method, info.input.FullName(), info.output.FullName()),
 		}
-		projection := responseProjectionFor(info.output, "")
+		var primary string
 		if command.Architecture != nil {
-			projection = responseProjectionFor(info.output, command.Architecture.PrimaryField)
+			primary = command.Architecture.PrimaryField
 		}
+		projection := responseProjectionFor(info.output, primary)
 		binding.RowsField = projection.rowsField
 		binding.MetaFields = append([]string(nil), projection.metaFields...)
 		binding.RowFieldCandidates = append([]string(nil), projection.candidateFields...)
@@ -1887,17 +1883,22 @@ func (r *Registry) sourceBelongsTo(scenario, source string) bool {
 
 func scenarioOwnsDescriptorSource(scenario, source string) bool {
 	path := filepath.ToSlash(source)
-	for _, prefix := range []string{
-		scenario + "/",
-		"schemas/" + scenario + "/",
-		"packages/proto/schemas/" + scenario + "/",
-		"scenarios/" + scenario + "/",
-	} {
+	for _, prefix := range []string{"packages/proto/schemas/", "schemas/", "scenarios/"} {
 		if strings.HasPrefix(path, prefix) {
-			return true
+			path = strings.TrimPrefix(path, prefix)
+			break
 		}
 	}
-	return false
+	owner, _, ok := strings.Cut(path, "/")
+	if !ok || owner == "" {
+		return false
+	}
+	// The browser wire package is stable. Only its owning scenario changed.
+	// Never admit it as a shared contract or fall back to a method-name match.
+	if owner == "browser-automation-studio" {
+		owner = "device-control"
+	}
+	return owner == scenario
 }
 
 // Authorize is the last governance check before dispatch. The registry owns

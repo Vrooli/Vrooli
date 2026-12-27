@@ -11,7 +11,7 @@ Contract: read source on stdin, write one JSON object on stdout.
      "free": [{"name": "test_geni", "line": 3}],
      "imports": [{"name": "json", "line": 1}],
      "shadowed": [{"name": "search_hub", "line": 7}],
-     "attributes": [{"name": "browser_automation_studio.capture.run", "line": 4}],
+     "attributes": [{"name": "device_control.browser.capture.run", "line": 4}],
      "learn_calls": [{"verb": "note", "line": 8}]}
 
     {"ok": false, "syntax_error": {"message": "...", "line": 4}}

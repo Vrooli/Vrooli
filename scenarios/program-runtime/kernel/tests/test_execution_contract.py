@@ -42,8 +42,8 @@ def test_public_scenario_namespace_and_discovery():
 
 def test_browser_alias_keeps_broker_id_and_exposes_documented_run_task_root():
     kernel = SessionKernel([
-        {"id": "browser-automation-studio/session/open", "scenario": "browser-automation-studio", "namespace": "browser", "group": "session", "command": "open", "effect": "write"},
-        {"id": "browser-automation-studio/task/run-task", "scenario": "browser-automation-studio", "namespace": "browser", "group": "", "command": "run_task", "effect": "write"},
+        {"id": "device-control/browser/open", "scenario": "device-control", "namespace": "browser", "owner_relay": True, "group": "session", "command": "open", "effect": "write"},
+        {"id": "device-control/browser/sequence", "scenario": "device-control", "namespace": "browser", "owner_relay": True, "group": "", "command": "run_task", "effect": "write"},
     ], session_id="session-1", bridge_url="http://127.0.0.1:1/internal/program-runtime/bindings/execute")
     calls = []
 
@@ -57,16 +57,17 @@ def test_browser_alias_keeps_broker_id_and_exposes_documented_run_task_root():
         def read(self):
             return b'{"completed":true}'
 
-    def urlopen(request, timeout=None):
+    def urlopen(request, timeout=None, *, owner_relay=False):
+        assert owner_relay
         calls.append(json.loads(request.data.decode()))
         return Response()
 
     with patch("host.engine._open_bridge_request", side_effect=urlopen):
-        result = kernel.execute("browser.session.open(permission_ref='observe')\nbrowser.run_task(session_id='session-1', instructions=[])")
+        result = kernel.execute("browser.session.open(backend='managed')\nbrowser.run_task(session_id='session-1', instructions=[])")
     assert result["ok"]
     assert [call["binding_id"] for call in calls] == [
-        "browser-automation-studio/session/open",
-        "browser-automation-studio/task/run-task",
+        "device-control/browser/open",
+        "device-control/browser/sequence",
     ]
 
 
@@ -79,7 +80,7 @@ def test_reachable_reports_scenario_reason_and_blocks_unreachable_binding():
     assert reachability["ok"]
     assert "offline" in reachability["stdout"]
     assert "scenario API is not running" in reachability["stdout"]
-    def go_rejects_unreachable(request, timeout=None):
+    def go_rejects_unreachable(request, timeout=None, *, owner_relay=False):
         assert request.full_url.endswith("/bindings/execute")
         raise urllib.error.HTTPError(
             request.full_url,

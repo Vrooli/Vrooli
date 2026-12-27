@@ -128,7 +128,7 @@ cat > /tmp/requirements_context_program-runtime.md <<'EOF'
 Validation approach:
 - Unit:
 - Integration:
-- Business / BAS:
+- Business and browser workflows:
 - Performance:
 
 Technical constraints:

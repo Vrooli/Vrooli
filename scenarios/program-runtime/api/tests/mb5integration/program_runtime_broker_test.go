@@ -21,20 +21,21 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/vrooli/api-core/provenance"
 	"github.com/vrooli/api-core/schedule"
-	access "github.com/vrooli/browser-automation-studio/automation/agentaccess"
-	"github.com/vrooli/browser-automation-studio/automation/contracts"
-	"github.com/vrooli/browser-automation-studio/automation/driver"
-	"github.com/vrooli/browser-automation-studio/automation/session"
-	bashandlers "github.com/vrooli/browser-automation-studio/handlers/agentaccess"
-	basfixture "github.com/vrooli/browser-automation-studio/testsupport/agentaccess"
 	"github.com/vrooli/cli-core/cliutil"
 	repocontract "github.com/vrooli/repo-contract-go"
 	actionsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/actions"
 	agentaccessv1 "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/agentaccess"
 	agentaccessconnect "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/agentaccess/agentaccessv1connect"
-	basapi "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/api"
+	browserapi "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/api"
 	programsessions "github.com/vrooli/vrooli/packages/proto/gen/go/program-runtime/v1/sessions"
 	programsessionsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/program-runtime/v1/sessions/sessions_v1connect"
+	access "github.com/vrooli/vrooli/scenarios/device-control/api/browser/automation/agentaccess"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/automation/contracts"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/automation/driver"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/automation/drivertest"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/automation/session"
+	browserhandlers "github.com/vrooli/vrooli/scenarios/device-control/api/browser/handlers/agentaccess"
+	browserfixture "github.com/vrooli/vrooli/scenarios/device-control/api/browser/testsupport/agentaccess"
 
 	programhandlers "program-runtime/handlers/bindings"
 	programsessionhandlers "program-runtime/handlers/sessions"
@@ -61,16 +62,16 @@ func (staticVerifier) Verify(token string) (*cliutil.VerifyResult, error) {
 
 type fakeWorkflowCatalog struct{}
 
-func (fakeWorkflowCatalog) CreateWorkflow(context.Context, *basapi.CreateWorkflowRequest) (*basapi.CreateWorkflowResponse, error) {
+func (fakeWorkflowCatalog) CreateWorkflow(context.Context, *browserapi.CreateWorkflowRequest) (*browserapi.CreateWorkflowResponse, error) {
 	return nil, fmt.Errorf("unused")
 }
-func (fakeWorkflowCatalog) GetWorkflowAPI(context.Context, *basapi.GetWorkflowRequest) (*basapi.GetWorkflowResponse, error) {
+func (fakeWorkflowCatalog) GetWorkflowAPI(context.Context, *browserapi.GetWorkflowRequest) (*browserapi.GetWorkflowResponse, error) {
 	return nil, fmt.Errorf("unused")
 }
 
 // TestProgramRuntimeServerExecutesOverTheCLIOpenedBrokerSession composes the
 // production Program Runtime server/registry and its private execution route
-// with the real BAS REST + Connect handlers over one Broker. Only Agent
+// with the real Device Control REST + Connect handlers over one Broker. Only Agent
 // Manager and driver HTTP owners are fake; no browser process is started.
 func TestProgramRuntimeMCPAndCLIShareOneBrokerSessionAndTrace(t *testing.T) {
 	mcpCLI := buildVrooliBrowserCLI(t)
@@ -141,24 +142,17 @@ func TestProgramRuntimeMCPAndCLIShareOneBrokerSessionAndTrace(t *testing.T) {
 		case strings.HasSuffix(r.URL.Path, "/record/screenshot"):
 			_ = json.NewEncoder(w).Encode(driver.CaptureScreenshotResponse{MediaType: "image/png", Width: 1, Height: 1, CapturedAt: "2026-11-19T00:00:00Z"})
 		case strings.HasSuffix(r.URL.Path, "/run"):
-			body, _ := io.ReadAll(r.Body)
-			var request struct {
-				Instruction struct {
-					Action struct {
-						Type     actionsv1.ActionType `json:"type"`
-						Navigate struct {
-							URL string `json:"url"`
-						} `json:"navigate"`
-					} `json:"action"`
-				} `json:"instruction"`
+			request, err := drivertest.ReadRun(r)
+			if err != nil {
+				http.Error(w, "invalid run", http.StatusBadRequest)
+				return
 			}
-			if err := json.Unmarshal(body, &request); err == nil &&
-				request.Instruction.Action.Type == actionsv1.ActionType_ACTION_TYPE_NAVIGATE &&
-				request.Instruction.Action.Navigate.URL == "https://example.test/next" {
+			action := request.Instruction.Action
+			if action.Type == actionsv1.ActionType_ACTION_TYPE_NAVIGATE && action.GetNavigate().GetUrl() == "https://example.test/next" {
 				navigations.Add(1)
 			}
 			effects.Add(1)
-			_ = json.NewEncoder(w).Encode(contracts.StepOutcome{Success: true, StepType: "click"})
+			request.Reply(w, &contracts.ProtoStepOutcome{Success: true})
 		case strings.HasSuffix(r.URL.Path, "/close"):
 			closes.Add(1)
 			_ = json.NewEncoder(w).Encode(driver.CloseSessionResponse{Success: true})
@@ -170,38 +164,51 @@ func TestProgramRuntimeMCPAndCLIShareOneBrokerSessionAndTrace(t *testing.T) {
 
 	driverClient, err := driver.NewClientWithURL(driverServer.URL, driver.WithoutCircuitBreaker())
 	requireNoError(t, err)
-	basManager := session.NewManagerWithClient(driverClient)
+	browserManager := session.NewManagerWithClient(driverClient)
 	runContext := &access.AgentManagerRunContext{BaseURL: am.URL, Client: am.Client()}
 	openAuth := &access.AgentManagerOpenAuthorizer{BaseURL: am.URL, Client: am.Client(), Context: runContext}
-	broker, err := access.NewBroker(basManager, &access.AgentManagerProfileResolver{RunContext: runContext}, openAuth, runContext)
+	broker, err := access.NewBroker(browserManager, &access.AgentManagerProfileResolver{RunContext: runContext}, openAuth, runContext)
 	requireNoError(t, err)
 	broker.SetTrustedOpenContextResolver(runContext)
-	broker.SetCapabilityReporter(basfixture.QualifiedManagedAct())
-	broker.SetEvidenceRecorder(basfixture.NoopEvidenceRecorder())
+	broker.SetCapabilityReporter(browserfixture.QualifiedManagedAct())
+	broker.SetEvidenceRecorder(browserfixture.NoopEvidenceRecorder())
 
 	workflows := fakeWorkflowCatalog{}
-	basConnect := bashandlers.Module(bashandlers.Deps{Broker: broker, Workflows: workflows})
-	basMux := chi.NewRouter()
-	basMux.Route("/api/v1", func(r chi.Router) { (&access.HTTPHandler{Broker: broker, Workflows: workflows}).RegisterRoutes(r) })
-	basRoot := http.NewServeMux()
-	basRoot.Handle(basConnect.Path, basConnect.Handler)
-	basRoot.Handle("/api/v1/", basMux)
-	basServer := httptest.NewServer(basRoot)
-	defer basServer.Close()
-	basAPI := basServer.URL + "/api/v1"
+	browserConnect := browserhandlers.Module(browserhandlers.Deps{Broker: broker, Workflows: workflows})
+	browserMux := chi.NewRouter()
+	browserMux.Route("/api/v1/browser", func(r chi.Router) { (&access.HTTPHandler{Broker: broker, Workflows: workflows}).RegisterRoutes(r) })
+	browserRoot := http.NewServeMux()
+	browserRoot.Handle(browserConnect.Path, browserConnect.Handler)
+	browserRoot.Handle("/api/v1/browser/", browserMux)
+	browserServer := httptest.NewServer(browserRoot)
+	defer browserServer.Close()
+	browserAPI := browserServer.URL
 
-	// The actual `vrooli browser mcp` command fails closed when Agent Manager
-	// does not inject both credentials, before it can contact BAS.
-	if _, err := invokeBrowserMCP(t, mcpCLI, basAPI, identityToken, "", nil); err == nil || !strings.Contains(err.Error(), "VROOLI_BROWSER_GRANT_RECEIPT is required") {
-		t.Fatalf("MCP without injected grant err=%v", err)
+	// An absent identity must fail before discovery. With an identity and no
+	// receipt, the CLI now obtains a fresh grant from Agent Manager. Exercise
+	// the missing-receipt denial at the HTTP boundary without live discovery.
+	if _, err := invokeBrowserMCP(t, mcpCLI, browserAPI, "", grantReceipt, nil); err == nil || !strings.Contains(err.Error(), "VROOLI_AGENT_IDENTITY_TOKEN") {
+		t.Fatalf("MCP without identity err=%v", err)
 	}
 	if starts.Load() != 0 || amCalls.Load() != 0 {
-		t.Fatalf("missing MCP grant reached owners: starts=%d AM=%d", starts.Load(), amCalls.Load())
+		t.Fatal("unauthenticated MCP call reached a browser owner")
+	}
+	missing, err := http.NewRequest(http.MethodPost, browserAPI+"/api/v1/browser/sessions", strings.NewReader("{}"))
+	requireNoError(t, err)
+	missing.Header.Set("X-Agent-Identity-Token", identityToken)
+	missingReply, err := browserServer.Client().Do(missing)
+	requireNoError(t, err)
+	missingReply.Body.Close()
+	if missingReply.StatusCode != http.StatusUnauthorized && missingReply.StatusCode != http.StatusForbidden {
+		t.Fatalf("expected missing grant to fail closed, got %d", missingReply.StatusCode)
+	}
+	if starts.Load() != 0 {
+		t.Fatal("browser started without a grant")
 	}
 
-	// A wrong grant is rejected by the real BAS route and AM resolver before
+	// A wrong grant is rejected by the real Device Control route and AM resolver before
 	// the existing Session.Manager/driver lifecycle starts.
-	wrongGrantReplies, err := invokeBrowserMCP(t, mcpCLI, basAPI, identityToken, "forged-grant", []map[string]any{
+	wrongGrantReplies, err := invokeBrowserMCP(t, mcpCLI, browserAPI, identityToken, "forged-grant", []map[string]any{
 		{"name": "browser_open", "arguments": map[string]any{"start_url": "https://example.test/start"}},
 	})
 	requireNoError(t, err)
@@ -213,7 +220,7 @@ func TestProgramRuntimeMCPAndCLIShareOneBrokerSessionAndTrace(t *testing.T) {
 	// The MCP schema omits authority and executable controls, and the actual
 	// stdio path rejects attempted injection before making an HTTP request.
 	amCallsBeforeForgedArgs := amCalls.Load()
-	forgedReplies, err := invokeBrowserMCP(t, mcpCLI, basAPI, identityToken, grantReceipt, []map[string]any{
+	forgedReplies, err := invokeBrowserMCP(t, mcpCLI, browserAPI, identityToken, grantReceipt, []map[string]any{
 		{"name": "browser_open", "arguments": map[string]any{"start_url": "https://example.test/start", "permission_ref": "profile-forged"}},
 		{"name": "browser_open", "arguments": map[string]any{"start_url": "https://example.test/start", "executable_path": "/tmp/browser"}},
 		{"name": "browser_act", "arguments": map[string]any{"session_id": "nonexistent", "instruction": map[string]any{"action": map[string]any{"type": "ACTION_TYPE_EVALUATE", "evaluate": map[string]any{"expression": "document.cookie"}}}}},
@@ -228,10 +235,10 @@ func TestProgramRuntimeMCPAndCLIShareOneBrokerSessionAndTrace(t *testing.T) {
 
 	root, err := repocontract.ResolveRepoRoot()
 	requireNoError(t, err)
-	registry, err := bindings.LoadFiles(filepath.Join(root, "packages/proto/gen/descriptor/image.binpb"), []string{filepath.Join(root, "scenarios/browser-automation-studio/cli/manifest.json")})
+	registry, err := bindings.LoadFiles(filepath.Join(root, "packages/proto/gen/descriptor/image.binpb"), []string{filepath.Join(root, "scenarios/device-control/cli/manifest.json")})
 	requireNoError(t, err)
-	registry.SetReachabilityResolver(func(context.Context, string) (string, error) { return basServer.URL, nil })
-	registry.SetOutboundRequestPreparer(programhandlers.NewBrowserContextRequestPreparer(am.Client(), func(context.Context, string) (string, error) { return am.URL, nil }))
+	registry.SetReachabilityResolver(func(context.Context, string) (string, error) { return browserServer.URL, nil })
+	registry.SetOutboundRequestPreparer(programhandlers.NewBrowserContextRequestPreparer(am.Client(), func(context.Context, string) (string, error) { return am.URL, nil }, nil))
 
 	prSessions := programsessionstore.NewManager(programsessionstore.Options{})
 	prAPIServer := server.New(server.Deps{Clock: schedule.System(), Logger: log.New(io.Discard, "", 0), IdentityVerifier: staticVerifier{}},
@@ -252,7 +259,7 @@ func TestProgramRuntimeMCPAndCLIShareOneBrokerSessionAndTrace(t *testing.T) {
 	// An invalid Agent Manager identity is rejected by the Program Runtime
 	// provenance middleware before it calls AM or the Broker/session owner.
 	amCallsBeforeUnverifiedIdentity := amCalls.Load()
-	if _, err := programCallWithToken(t, prServer.Client(), prServer.URL, prSessionID, "browser-automation-studio/session/open", map[string]any{"backend": "managed", "start_url": "https://example.test/start", "reuse_mode": "fresh"}, "unverified-token"); err == nil {
+	if _, err := programCallWithToken(t, prServer.Client(), prServer.URL, prSessionID, "device-control/browser/open", map[string]any{"backend": "managed", "start_url": "https://example.test/start", "reuse_mode": "fresh"}, "unverified-token"); err == nil {
 		t.Fatal("Program Runtime accepted an unverified Agent Manager identity")
 	}
 	if amCalls.Load() != amCallsBeforeUnverifiedIdentity || starts.Load() != 0 {
@@ -262,7 +269,7 @@ func TestProgramRuntimeMCPAndCLIShareOneBrokerSessionAndTrace(t *testing.T) {
 	// An absent persisted AM grant fails during the server-side request
 	// preparer before the Broker's browser driver creates a session.
 	fullRevoke.Store(true)
-	if _, err := programCallError(t, prServer.Client(), prServer.URL, prSessionID, "browser-automation-studio/session/open", map[string]any{"backend": "managed", "start_url": "https://example.test/start", "reuse_mode": "fresh"}); err == nil {
+	if _, err := programCallError(t, prServer.Client(), prServer.URL, prSessionID, "device-control/browser/open", map[string]any{"backend": "managed", "start_url": "https://example.test/start", "reuse_mode": "fresh"}); err == nil {
 		t.Fatal("Program Runtime opened a browser without a current AM grant")
 	}
 	if starts.Load() != 0 {
@@ -271,18 +278,18 @@ func TestProgramRuntimeMCPAndCLIShareOneBrokerSessionAndTrace(t *testing.T) {
 	fullRevoke.Store(false)
 
 	// Program Runtime's declared open contract does not expose profile
-	// selection. A forged legacy field may reach BAS for compatibility, but
+	// selection. A forged legacy field may reach Device Control for compatibility, but
 	// Broker.Open resolves trusted AM context and denies the mismatch before a
 	// profile is used or the session owner starts.
 	amCallsBeforeProfileInjection := amCalls.Load()
-	if _, err := programCallError(t, prServer.Client(), prServer.URL, prSessionID, "browser-automation-studio/session/open", map[string]any{"permission_ref": "profile-forged", "backend": "managed", "start_url": "https://example.test/start", "reuse_mode": "fresh"}); err == nil {
+	if _, err := programCallError(t, prServer.Client(), prServer.URL, prSessionID, "device-control/browser/open", map[string]any{"permission_ref": "profile-forged", "backend": "managed", "start_url": "https://example.test/start", "reuse_mode": "fresh"}); err == nil {
 		t.Fatal("Program Runtime accepted caller-selected browser permission profile")
 	}
 	if amCalls.Load() <= amCallsBeforeProfileInjection || starts.Load() != 0 {
 		t.Fatalf("profile mismatch must resolve trusted AM context but stop before browser creation: AM before=%d after=%d driver starts=%d", amCallsBeforeProfileInjection, amCalls.Load(), starts.Load())
 	}
 
-	openResult := programCall(t, prServer.Client(), prServer.URL, prSessionID, "browser-automation-studio/session/open", map[string]any{"backend": "managed", "start_url": "https://example.test/start", "reuse_mode": "fresh"})
+	openResult := programCall(t, prServer.Client(), prServer.URL, prSessionID, "device-control/browser/open", map[string]any{"backend": "managed", "start_url": "https://example.test/start", "reuse_mode": "fresh"})
 	var opened struct {
 		SessionID string `json:"sessionId"`
 	}
@@ -297,11 +304,11 @@ func TestProgramRuntimeMCPAndCLIShareOneBrokerSessionAndTrace(t *testing.T) {
 	}
 	navigationsBeforeProgramAction := navigations.Load()
 
-	observeResult := programCall(t, prServer.Client(), prServer.URL, prSessionID, "browser-automation-studio/session/observe", map[string]any{"session_id": browserID})
+	observeResult := programCall(t, prServer.Client(), prServer.URL, prSessionID, "device-control/browser/observe", map[string]any{"session_id": browserID})
 	if observeResult["sessionId"] != browserID {
 		t.Fatalf("Program Runtime observe result=%v", observeResult)
 	}
-	programCall(t, prServer.Client(), prServer.URL, prSessionID, "browser-automation-studio/session/act", map[string]any{
+	programCall(t, prServer.Client(), prServer.URL, prSessionID, "device-control/browser/act", map[string]any{
 		"session_id": browserID,
 		"action":     map[string]any{"type": "ACTION_TYPE_NAVIGATE", "navigate": map[string]any{"url": "https://example.test/next"}},
 	})
@@ -312,15 +319,15 @@ func TestProgramRuntimeMCPAndCLIShareOneBrokerSessionAndTrace(t *testing.T) {
 		t.Fatalf("typed Program Runtime navigation dispatches=%d, want prior %d plus 1", navigations.Load(), navigationsBeforeProgramAction)
 	}
 	allowedNavigationCount := navigations.Load()
-	navigationTrace := programCall(t, prServer.Client(), prServer.URL, prSessionID, "browser-automation-studio/session/read-trace", map[string]any{"session_id": browserID})
+	navigationTrace := programCall(t, prServer.Client(), prServer.URL, prSessionID, "device-control/browser/trace", map[string]any{"session_id": browserID})
 	if err := assertProgramNavigationTrace(navigationTrace, browserID, "https://example.test"); err != nil {
 		t.Fatal(err)
 	}
 
-	// Run MCP through the real CLI stdio dispatcher and the production BAS REST
+	// Run MCP through the real CLI stdio dispatcher and the production Device Control REST
 	// handler. Observe succeeds under the active grant; action denial from
 	// observe-only/control-narrowed and URL redirect creates no driver effect.
-	mcpObserveAndTrace, err := invokeBrowserMCP(t, mcpCLI, basAPI, identityToken, grantReceipt, []map[string]any{
+	mcpObserveAndTrace, err := invokeBrowserMCP(t, mcpCLI, browserAPI, identityToken, grantReceipt, []map[string]any{
 		{"name": "browser_observe", "arguments": map[string]any{"session_id": browserID}},
 		{"name": "browser_trace", "arguments": map[string]any{"session_id": browserID}},
 	})
@@ -330,8 +337,8 @@ func TestProgramRuntimeMCPAndCLIShareOneBrokerSessionAndTrace(t *testing.T) {
 	}
 	assertMCPNoAuthority(t, mcpObserveAndTrace)
 	control.Store(false)
-	observeOnlyReply, err := invokeBrowserMCP(t, mcpCLI, basAPI, identityToken, grantReceipt, []map[string]any{
-		{"name": "browser_act", "arguments": map[string]any{"session_id": browserID, "instruction": map[string]any{"index": 0, "node_id": "mcp-observe-only", "action": map[string]any{"type": "ACTION_TYPE_CLICK", "click": map[string]any{"selector": "#mcp-button"}}}}},
+	observeOnlyReply, err := invokeBrowserMCP(t, mcpCLI, browserAPI, identityToken, grantReceipt, []map[string]any{
+		{"name": "browser_act", "arguments": map[string]any{"session_id": browserID, "operation": "click", "selector": "#mcp-button"}},
 	})
 	requireNoError(t, err)
 	assertMCPToolError(t, observeOnlyReply[1], "browser_act")
@@ -340,8 +347,8 @@ func TestProgramRuntimeMCPAndCLIShareOneBrokerSessionAndTrace(t *testing.T) {
 	}
 	control.Store(true)
 	currentURL.Store("https://blocked.test/redirect")
-	scopeReply, err := invokeBrowserMCP(t, mcpCLI, basAPI, identityToken, grantReceipt, []map[string]any{
-		{"name": "browser_act", "arguments": map[string]any{"session_id": browserID, "instruction": map[string]any{"index": 0, "node_id": "mcp-redirect", "action": map[string]any{"type": "ACTION_TYPE_CLICK", "click": map[string]any{"selector": "#mcp-button"}}}}},
+	scopeReply, err := invokeBrowserMCP(t, mcpCLI, browserAPI, identityToken, grantReceipt, []map[string]any{
+		{"name": "browser_act", "arguments": map[string]any{"session_id": browserID, "operation": "click", "selector": "#mcp-button"}},
 	})
 	requireNoError(t, err)
 	assertMCPToolError(t, scopeReply[1], "browser_act")
@@ -349,8 +356,8 @@ func TestProgramRuntimeMCPAndCLIShareOneBrokerSessionAndTrace(t *testing.T) {
 		t.Fatalf("redirected MCP action reached driver: effects=%d", effects.Load())
 	}
 	currentURL.Store("https://example.test/start")
-	mcpActionAndTrace, err := invokeBrowserMCP(t, mcpCLI, basAPI, identityToken, grantReceipt, []map[string]any{
-		{"name": "browser_act", "arguments": map[string]any{"session_id": browserID, "instruction": map[string]any{"index": 0, "node_id": "mcp-click", "action": map[string]any{"type": "ACTION_TYPE_CLICK", "click": map[string]any{"selector": "#mcp-button"}}}}},
+	mcpActionAndTrace, err := invokeBrowserMCP(t, mcpCLI, browserAPI, identityToken, grantReceipt, []map[string]any{
+		{"name": "browser_act", "arguments": map[string]any{"session_id": browserID, "operation": "click", "selector": "#mcp-button"}},
 		{"name": "browser_observe", "arguments": map[string]any{"session_id": browserID}},
 		{"name": "browser_trace", "arguments": map[string]any{"session_id": browserID}},
 	})
@@ -362,7 +369,7 @@ func TestProgramRuntimeMCPAndCLIShareOneBrokerSessionAndTrace(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertMCPNoAuthority(t, mcpActionAndTrace)
-	mcpDraft, err := invokeBrowserMCP(t, mcpCLI, basAPI, identityToken, grantReceipt, []map[string]any{
+	mcpDraft, err := invokeBrowserMCP(t, mcpCLI, browserAPI, identityToken, grantReceipt, []map[string]any{
 		{"name": "browser_draft_trace", "arguments": map[string]any{
 			"session_id": browserID, "name": "MCP preview",
 			"assertions": []any{
@@ -383,10 +390,10 @@ func TestProgramRuntimeMCPAndCLIShareOneBrokerSessionAndTrace(t *testing.T) {
 
 	// CLI REST can observe and act on the exact session opened by the Program
 	// Runtime registry. The resulting Broker trace is shared across both paths.
-	cliObserve(t, basServer.Client(), basServer.URL+"/api/v1/browser/sessions/"+browserID+"/observe")
-	cliCall(t, basServer.Client(), basServer.URL+"/api/v1/browser/sessions/"+browserID+"/task", `{"operation":"click","selector":"#continue"}`, http.StatusOK)
-	programCall(t, prServer.Client(), prServer.URL, prSessionID, "browser-automation-studio/session/observe", map[string]any{"session_id": browserID})
-	trace := programCall(t, prServer.Client(), prServer.URL, prSessionID, "browser-automation-studio/session/read-trace", map[string]any{"session_id": browserID})
+	cliObserve(t, browserServer.Client(), browserServer.URL+"/api/v1/browser/sessions/"+browserID+"/observe")
+	cliCall(t, browserServer.Client(), browserServer.URL+"/api/v1/browser/sessions/"+browserID+"/task", `{"operation":"click","selector":"#continue"}`, http.StatusOK)
+	programCall(t, prServer.Client(), prServer.URL, prSessionID, "device-control/browser/observe", map[string]any{"session_id": browserID})
+	trace := programCall(t, prServer.Client(), prServer.URL, prSessionID, "device-control/browser/trace", map[string]any{"session_id": browserID})
 	if trace["sessionId"] != browserID {
 		t.Fatalf("trace not bound to opened session: %v", trace)
 	}
@@ -402,7 +409,7 @@ func TestProgramRuntimeMCPAndCLIShareOneBrokerSessionAndTrace(t *testing.T) {
 		map[string]any{"type": "ACTION_TYPE_ASSERT", "assert": map[string]any{"selector": "#mcp-button", "mode": "ASSERTION_MODE_VISIBLE"}},
 		map[string]any{"type": "ACTION_TYPE_ASSERT", "assert": map[string]any{"selector": "#mcp-button", "mode": "ASSERTION_MODE_VISIBLE"}},
 	}
-	sharedMCPReplies, err := invokeBrowserMCP(t, mcpCLI, basAPI, identityToken, grantReceipt, []map[string]any{
+	sharedMCPReplies, err := invokeBrowserMCP(t, mcpCLI, browserAPI, identityToken, grantReceipt, []map[string]any{
 		{"name": "browser_draft_trace", "arguments": map[string]any{
 			"session_id": browserID, "name": "Shared trace draft", "assertions": sharedAssertions,
 		}},
@@ -413,7 +420,7 @@ func TestProgramRuntimeMCPAndCLIShareOneBrokerSessionAndTrace(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertMCPNoAuthority(t, sharedMCPReplies)
-	programDraft := programCall(t, prServer.Client(), prServer.URL, prSessionID, "browser-automation-studio/session/draft-trace", map[string]any{
+	programDraft := programCall(t, prServer.Client(), prServer.URL, prSessionID, "device-control/browser/draft-trace", map[string]any{
 		"session_id": browserID, "name": "Shared trace draft", "assertions": sharedAssertions,
 	})
 	if programDraft["sessionId"] != browserID || programDraft["draftDigest"] == "" || programDraft["draftDigest"] != sharedMCPDigest || programDraft["definition"] == nil || programDraft["workflowId"] != nil {
@@ -426,7 +433,7 @@ func TestProgramRuntimeMCPAndCLIShareOneBrokerSessionAndTrace(t *testing.T) {
 	// Scope loss and a full grant revocation are checked before any further
 	// driver effect. The profile-narrowing case still permits only owner cleanup.
 	currentURL.Store("https://example.test/start")
-	if _, err := programCallError(t, prServer.Client(), prServer.URL, prSessionID, "browser-automation-studio/session/act", map[string]any{
+	if _, err := programCallError(t, prServer.Client(), prServer.URL, prSessionID, "device-control/browser/act", map[string]any{
 		"session_id": browserID,
 		"action":     map[string]any{"type": "ACTION_TYPE_NAVIGATE", "navigate": map[string]any{"url": "https://blocked.test/private"}},
 	}); err == nil {
@@ -436,7 +443,7 @@ func TestProgramRuntimeMCPAndCLIShareOneBrokerSessionAndTrace(t *testing.T) {
 		t.Fatalf("out-of-scope navigation reached the driver: effects=%d navigations=%d", effects.Load(), navigations.Load())
 	}
 	currentURL.Store("https://blocked.test/redirect")
-	if _, err := programCallError(t, prServer.Client(), prServer.URL, prSessionID, "browser-automation-studio/session/act", map[string]any{"session_id": browserID, "action": map[string]any{"type": "ACTION_TYPE_CLICK"}}); err == nil {
+	if _, err := programCallError(t, prServer.Client(), prServer.URL, prSessionID, "device-control/browser/act", map[string]any{"session_id": browserID, "action": map[string]any{"type": "ACTION_TYPE_CLICK"}}); err == nil {
 		t.Fatal("Program Runtime action succeeded after out-of-scope redirect")
 	}
 	if effects.Load() != 3 {
@@ -444,7 +451,7 @@ func TestProgramRuntimeMCPAndCLIShareOneBrokerSessionAndTrace(t *testing.T) {
 	}
 	currentURL.Store("https://example.test/start")
 	control.Store(false)
-	if _, err := programCallError(t, prServer.Client(), prServer.URL, prSessionID, "browser-automation-studio/session/act", map[string]any{"session_id": browserID, "action": map[string]any{"type": "ACTION_TYPE_CLICK"}}); err == nil {
+	if _, err := programCallError(t, prServer.Client(), prServer.URL, prSessionID, "device-control/browser/act", map[string]any{"session_id": browserID, "action": map[string]any{"type": "ACTION_TYPE_CLICK"}}); err == nil {
 		t.Fatal("Program Runtime action succeeded after profile control was narrowed")
 	}
 	if effects.Load() != 3 {
@@ -452,7 +459,7 @@ func TestProgramRuntimeMCPAndCLIShareOneBrokerSessionAndTrace(t *testing.T) {
 	}
 
 	fullRevoke.Store(true)
-	mcpRevoked, err := invokeBrowserMCP(t, mcpCLI, basAPI, identityToken, grantReceipt, []map[string]any{
+	mcpRevoked, err := invokeBrowserMCP(t, mcpCLI, browserAPI, identityToken, grantReceipt, []map[string]any{
 		{"name": "browser_observe", "arguments": map[string]any{"session_id": browserID}},
 	})
 	requireNoError(t, err)
@@ -460,15 +467,15 @@ func TestProgramRuntimeMCPAndCLIShareOneBrokerSessionAndTrace(t *testing.T) {
 	if strings.Contains(fmt.Sprint(mcpRevoked), identityToken) || strings.Contains(fmt.Sprint(mcpRevoked), grantReceipt) || strings.Contains(fmt.Sprint(mcpRevoked), "profile-1") {
 		t.Fatalf("revoked MCP result leaked authority/profile: %v", mcpRevoked)
 	}
-	if _, err := programCallError(t, prServer.Client(), prServer.URL, prSessionID, "browser-automation-studio/session/observe", map[string]any{"session_id": browserID}); err == nil {
+	if _, err := programCallError(t, prServer.Client(), prServer.URL, prSessionID, "device-control/browser/observe", map[string]any{"session_id": browserID}); err == nil {
 		t.Fatal("Program Runtime call succeeded after full grant revocation")
 	}
-	staleGrantClient := agentaccessconnect.NewBrowserSessionServiceClient(basServer.Client(), basServer.URL, connect.WithProtoJSON())
+	staleGrantClient := agentaccessconnect.NewBrowserSessionServiceClient(browserServer.Client(), browserServer.URL, connect.WithProtoJSON())
 	staleGrantAct := connect.NewRequest(&agentaccessv1.ActRequest{SessionId: browserID})
 	staleGrantAct.Header().Set("X-Agent-Identity-Token", identityToken)
 	staleGrantAct.Header().Set("X-Vrooli-Browser-Grant-Receipt", grantReceipt)
 	if _, err := staleGrantClient.Act(context.Background(), staleGrantAct); err == nil {
-		t.Fatal("BAS Broker accepted a stale grant after full revocation")
+		t.Fatal("Device Control Broker accepted a stale grant after full revocation")
 	}
 	if effects.Load() != 3 {
 		t.Fatalf("revoked call caused an effect: effects=%d", effects.Load())
@@ -476,20 +483,20 @@ func TestProgramRuntimeMCPAndCLIShareOneBrokerSessionAndTrace(t *testing.T) {
 	fullRevoke.Store(false)
 	control.Store(false)
 	// An independent CLI/REST call owns cleanup after permission narrowing.
-	cliCall(t, basServer.Client(), basServer.URL+"/api/v1/browser/sessions/"+browserID+"/close", `{}`, http.StatusNoContent)
+	cliCall(t, browserServer.Client(), browserServer.URL+"/api/v1/browser/sessions/"+browserID+"/close", `{}`, http.StatusNoContent)
 	if closes.Load() != 1 {
 		t.Fatalf("profile-narrowed owner cleanup count=%d, want 1", closes.Load())
 	}
-	mcpStale, err := invokeBrowserMCP(t, mcpCLI, basAPI, identityToken, grantReceipt, []map[string]any{
+	mcpStale, err := invokeBrowserMCP(t, mcpCLI, browserAPI, identityToken, grantReceipt, []map[string]any{
 		{"name": "browser_observe", "arguments": map[string]any{"session_id": browserID}},
 	})
 	requireNoError(t, err)
 	assertMCPToolError(t, mcpStale[1], "browser_observe")
 	assertMCPNoAuthority(t, mcpStale)
-	if _, err := programCallError(t, prServer.Client(), prServer.URL, prSessionID, "browser-automation-studio/session/observe", map[string]any{"session_id": browserID}); err == nil {
+	if _, err := programCallError(t, prServer.Client(), prServer.URL, prSessionID, "device-control/browser/observe", map[string]any{"session_id": browserID}); err == nil {
 		t.Fatal("closed/replayed browser session remained usable")
 	}
-	programCall(t, prServer.Client(), prServer.URL, prSessionID, "browser-automation-studio/session/close", map[string]any{"session_id": browserID})
+	programCall(t, prServer.Client(), prServer.URL, prSessionID, "device-control/browser/close", map[string]any{"session_id": browserID})
 	if closes.Load() != 1 {
 		t.Fatalf("repeat CLI close redispatched driver close: %d", closes.Load())
 	}
@@ -600,12 +607,12 @@ func buildVrooliBrowserCLI(t *testing.T) string {
 }
 
 // invokeBrowserMCP runs the actual `vrooli browser mcp` binary with newline-
-// delimited MCP messages. It uses the same HTTP BAS endpoint as CLI REST and
+// delimited MCP messages. It uses the same HTTP Device Control endpoint as CLI REST and
 // Program Runtime; the subprocess owns no browser or session lifecycle.
-func invokeBrowserMCP(t *testing.T, binary, basAPI, token, grant string, calls []map[string]any) ([]map[string]any, error) {
+func invokeBrowserMCP(t *testing.T, binary, browserAPI, token, grant string, calls []map[string]any) ([]map[string]any, error) {
 	t.Helper()
 	var input strings.Builder
-	_, _ = input.WriteString(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}` + "\n")
+	_, _ = input.WriteString(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"program-runtime","version":"1"}}}` + "\n")
 	for index, call := range calls {
 		message := map[string]any{"jsonrpc": "2.0", "id": index + 2, "method": "tools/call", "params": call}
 		data, err := json.Marshal(message)
@@ -617,7 +624,7 @@ func invokeBrowserMCP(t *testing.T, binary, basAPI, token, grant string, calls [
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 	command := exec.CommandContext(ctx, binary, "browser", "mcp")
-	command.Env = isolatedCLIEnv(basAPI, token, grant)
+	command.Env = isolatedCLIEnv(browserAPI, token, grant)
 	command.Stdin = strings.NewReader(input.String())
 	command.Stdout, command.Stderr = &output, &stderr
 	err := command.Run()
@@ -637,9 +644,9 @@ func invokeBrowserMCP(t *testing.T, binary, basAPI, token, grant string, calls [
 	return replies, nil
 }
 
-func isolatedCLIEnv(basAPI, token, grant string) []string {
+func isolatedCLIEnv(browserAPI, token, grant string) []string {
 	blocked := map[string]struct{}{
-		"BAS_BROWSER_API_URL": {}, "VROOLI_AGENT_IDENTITY_TOKEN": {}, "VROOLI_BROWSER_GRANT_RECEIPT": {},
+		"DEVICE_CONTROL_API_BASE_URL": {}, "VROOLI_AGENT_IDENTITY_TOKEN": {}, "VROOLI_BROWSER_GRANT_RECEIPT": {},
 		"VROOLI_LOCAL_REFRESH": {},
 	}
 	env := make([]string, 0, len(os.Environ())+3)
@@ -653,15 +660,16 @@ func isolatedCLIEnv(basAPI, token, grant string) []string {
 	// Disable repository freshness self-refresh only for the subprocess so a
 	// concurrent shared-checkout edit cannot prevent the authorization path
 	// under test from running.
-	env = append(env, "BAS_BROWSER_API_URL="+basAPI, "VROOLI_AGENT_IDENTITY_TOKEN="+token,
+	env = append(env, "DEVICE_CONTROL_API_BASE_URL="+browserAPI, "VROOLI_AGENT_IDENTITY_TOKEN="+token,
 		"VROOLI_BROWSER_GRANT_RECEIPT="+grant, "VROOLI_LOCAL_REFRESH=off")
 	return env
 }
 
 func assertMCPToolError(t *testing.T, reply map[string]any, name string) {
 	t.Helper()
-	if reply["error"] == nil {
-		t.Fatalf("MCP %s unexpectedly succeeded: %v", name, reply)
+	result, _ := reply["result"].(map[string]any)
+	if reply["error"] != nil || result["isError"] != true {
+		t.Fatalf("MCP %s should report a tool error: %v", name, reply)
 	}
 	encoded, _ := json.Marshal(reply)
 	if strings.Contains(string(encoded), identityToken) || strings.Contains(string(encoded), grantReceipt) {

@@ -23,7 +23,7 @@ that composes governed capabilities:
 - **Bounded decision** — the program retrieves a bounded candidate set through
   its owning scenario, then applies deterministic rules or a declared AI
   decision to choose what matters. For example,
-  the `browser-automation-studio.find-flows` contract combines persisted
+  the `device-control.browser-find-flows` contract combines persisted
   workflow and asset candidates with Search Hub hits, then uses one
   classification only for an ambiguous boundary or lexical miss. Its
   `normalization_unavailable` error means an empty candidate list is not a
@@ -700,7 +700,7 @@ match an admitted binding contract and the effect allow-set. It does not grant
 new permissions. The generated implementation receives current binding schemas;
 the author does not copy argument shapes into the implementation prompt.
 A program can declare `learning.capabilities` as
-`[{"scenario":"browser-automation-studio","effects":["read"]}]` to authorize
+`[{"scenario":"device-control","effects":["read"]}]` to authorize
 intent resolution within one owner without enumerating methods. The per-call
 `allowed_effects` intersects this declaration; session grants still apply.
 An empty explicit `bindings=[]` remains pure computation. Discovery refusal and
@@ -715,8 +715,8 @@ receipt also retains result references and their delivery state. References are
 opaque feedback capabilities: preserve them with the returned task result, keep
 them out of public queue projections and portable assets, and do not parse them.
 
-Register an external artifact, such as a BAS workflow revision, with
-`learn.result("workflow", {"kind":"workflow", "owner":"browser-automation-studio",
+Register an external artifact, such as a Device Control workflow revision, with
+`learn.result("workflow", {"kind":"workflow", "owner":"device-control",
 "id":workflow_id, "revision":str(version)})`. This allocates attribution; it
 does not certify the artifact. `learn.result_status(artifact)` reads its current
 eligibility. Check `available` before using `eligible`; an unreadable result is
@@ -806,7 +806,7 @@ flowchart TD
 |---|---|---|
 | Program Runtime | Attempt tree, result references, candidate evidence, owner findings | Selects compatible implementations; adapts within budget; delivers evidence; exposes queue state. |
 | Memory | Recall and comparable outcome projections | Retains original-scope feedback and returns advisory knowledge. |
-| BAS | Task postconditions, navigation evidence, exact workflow revisions | Applies browser-specific checks, extracts task results, qualifies and repairs browser flows. |
+| Device Control | Task postconditions, navigation evidence, exact workflow revisions | Applies browser-specific checks, extracts task results, qualifies and repairs browser flows. |
 | Scenario improve worker | Claimed repair and validation evidence | Reads its owner queue; fixes domain behavior under its existing authority. |
 | Meta Optimization | Prioritized cross-owner gaps | Reads unresolved learning findings and runtime health; does not claim that ranking a gap repairs it. |
 

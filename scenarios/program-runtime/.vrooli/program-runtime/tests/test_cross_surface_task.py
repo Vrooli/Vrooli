@@ -83,10 +83,8 @@ class CrossSurfaceTask(unittest.TestCase):
                 "expect_selected": "Fixture",
                 "device_dry_run": True,
             },
-            browser=NS(vision_navigation=NS(start=start)),
-            browser_automation_studio=NS(vision_navigation=NS(status=status)),
             lib=NS(device_control=NS(prepare_task=prepare)),
-            device_control=NS(agent=NS(start=start_device)),
+            device_control=NS(browser=NS(vision_navigation=NS(start=start, status=status)), agent=NS(start=start_device)),
         )
         return envelope, calls
 

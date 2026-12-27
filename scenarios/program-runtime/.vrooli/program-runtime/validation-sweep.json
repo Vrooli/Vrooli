@@ -10,7 +10,7 @@
     "scenarios": {
       "type": "string",
       "required": false,
-      "default": "agent-manager,prompt-manager,web-console,workflow-health,browser-automation-studio,scenario-to-desktop,nutrition-planner,personal-planner",
+      "default": "agent-manager,prompt-manager,web-console,workflow-health,device-control,scenario-to-desktop,nutrition-planner,personal-planner",
       "description": "Comma-separated scenario slugs to read validation state for. Defaults to the delivery/product scenario set."
     }
   },
