@@ -101,6 +101,549 @@
         ]
       }
     },
+    "/api/v1/shops/source": {
+      "get": {
+        "operationId": "committed_source",
+        "summary": "Resolve the deployment server’s latest local commit, excluding working changes",
+        "tags": [
+          "shops"
+        ],
+        "responses": {
+          "200": {
+            "description": "A pinned source commit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "commit"
+                  ],
+                  "properties": {
+                    "commit": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{40}$"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Paste a full commit when a checkout is unavailable"
+          },
+          "default": {
+            "description": "Check workspace access"
+          }
+        },
+        "x-vrooli-requirements": [
+          "DM-P0-046"
+        ]
+      }
+    },
+    "/api/v1/shops/portfolio": {
+      "get": {
+        "operationId": "shop_portfolio",
+        "summary": "Read current shop states and follow-up tasks for exact profile IDs",
+        "tags": [
+          "shops"
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "profile",
+            "required": true,
+            "style": "form",
+            "explode": true,
+            "schema": {
+              "type": "array",
+              "uniqueItems": true,
+              "minItems": 1,
+              "maxItems": 50,
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Profile ID to app, listing name and shop summaries. Open the individual shop for available actions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "object",
+                    "required": [
+                      "app",
+                      "name",
+                      "shops"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Unknown or repeated profile ID"
+          },
+          "default": {
+            "description": "Check authorization, inputs and current workspace state"
+          }
+        },
+        "x-vrooli-requirements": [
+          "DM-P0-046"
+        ]
+      }
+    },
+    "/api/v1/shops/activity": {
+      "get": {
+        "operationId": "outstanding_release_activity",
+        "summary": "List active releases, unresolved attempts and pending readiness reviews",
+        "tags": [
+          "shops"
+        ],
+        "responses": {
+          "200": {
+            "description": "Newest reports first. Review IDs select a readiness review. Operations include a release ID.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "kind",
+                      "id",
+                      "app",
+                      "profile",
+                      "state",
+                      "channel",
+                      "revision",
+                      "updated"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "operation",
+                          "review"
+                        ]
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "app": {
+                        "type": "string"
+                      },
+                      "profile": {
+                        "type": "string"
+                      },
+                      "state": {
+                        "type": "string"
+                      },
+                      "channel": {
+                        "type": "string"
+                      },
+                      "revision": {
+                        "type": "string"
+                      },
+                      "stage": {
+                        "type": "string"
+                      },
+                      "release": {
+                        "type": "string"
+                      },
+                      "updated": {
+                        "type": "string",
+                        "format": "date-time"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Check workspace access and the availability of release history"
+          }
+        },
+        "x-vrooli-requirements": [
+          "DM-P0-046"
+        ]
+      }
+    },
+    "/api/v1/shops/dir/preparation": {
+      "get": {
+        "operationId": "plugin_preparation",
+        "summary": "Check plugin requirements and latest private draft for a profile",
+        "tags": [
+          "shops"
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "profile",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "download",
+            "description": "Download this rehearsed private package ID with its matching sha256.",
+            "schema": { "type": "string" }
+          },
+          {
+            "in": "query",
+            "name": "sha256",
+            "description": "Lowercase hexadecimal archive digest without the sha256 prefix.",
+            "schema": { "type": "string" }
+          }
+        ],
+        "x-vrooli-requirements": [
+          "DM-P0-046"
+        ],
+        "responses": {
+          "200": {
+            "description": "A download returns the verified gzip archive. Otherwise check blocker and candidate.blocker even on success. Only linked means the exact candidate is selected. No release is authorized."
+          },
+          "409": {
+            "description": "The profile changed or the request does not match its current draft."
+          },
+          "default": {
+            "description": "Check authentication, request and the connection to Scenario to Plugin."
+          }
+        }
+      },
+      "post": {
+        "operationId": "prepare_plugin",
+        "summary": "Compose or recheck a private package, or verify evidence and link it to the stable registry without publishing",
+        "tags": [
+          "shops"
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "profile",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "x-vrooli-requirements": [
+          "DM-P0-046"
+        ],
+        "responses": {
+          "200": {
+            "description": "Check blocker and candidate.blocker even on success. Only linked means the exact candidate is selected. No release is authorized."
+          },
+          "409": {
+            "description": "The profile changed or the request does not match its current draft."
+          },
+          "default": {
+            "description": "Check authentication, request and the connection to Scenario to Plugin."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "expected_version",
+                  "action"
+                ],
+                "properties": {
+                  "expected_version": {
+                    "type": "integer"
+                  },
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "compose",
+                      "verify",
+                      "qualify"
+                    ]
+                  },
+                  "source_revision": {
+                    "type": "string"
+                  },
+                  "package_id": {
+                    "type": "string"
+                  },
+                  "digest": {
+                    "type": "string"
+                  },
+                  "coordinate": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shops/submissions": {
+      "get": {
+        "operationId": "shop_submissions",
+        "summary": "Read dashboard reports, newest first",
+        "tags": [
+          "shops"
+        ],
+        "responses": {
+          "200": {
+            "description": "Manually recorded dashboard status. A record grants no authority to publish.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StoreRecord"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Check input, read access or human write permission"
+          }
+        },
+        "x-vrooli-requirements": [
+          "DM-P0-053",
+          "DM-P0-054"
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "profile",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "shop",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "win",
+                "ios",
+                "play"
+              ]
+            }
+          }
+        ]
+      },
+      "post": {
+        "operationId": "record_submission",
+        "summary": "Record a dashboard update without contacting a store",
+        "tags": [
+          "shops"
+        ],
+        "responses": {
+          "200": {
+            "description": "Manually recorded dashboard status. A record grants no authority to publish.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreRecord"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A stale revision or missing Windows package report"
+          },
+          "default": {
+            "description": "Check input, read access or human write permission"
+          }
+        },
+        "x-vrooli-requirements": [
+          "DM-P0-053",
+          "DM-P0-054"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StoreUpdate"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shops/website/destination": {
+      "post": {
+        "operationId": "prepare_desktop_destination",
+        "summary": "Read the current website revision and record the profile’s release destination",
+        "tags": ["shops"],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {
+            "type": "object",
+            "required": ["app", "profile", "profile_version"],
+            "properties": {
+              "app": {"type": "string"},
+              "profile": {"type": "string"},
+              "profile_version": {"type": "integer", "minimum": 1}
+            }
+          }}}
+        },
+        "responses": {
+          "200": {"description": "Site coordinates and immutable destination. No release is published."},
+          "409": {"description": "Profile changed or incomplete website configuration"},
+          "502": {"description": "Could not confirm the website revision"}
+        }
+      }
+    },
+    "/api/v1/shops/{shop}/installer": {
+      "get": {
+        "operationId": "shop_installer",
+        "summary": "Follow this profile’s private Linux build or download the verified AppImage",
+        "tags": [
+          "shops"
+        ],
+        "responses": {
+          "200": {
+            "description": "Build state or exact installer bytes. A private build is separate from release approval.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "state"
+                  ],
+                  "properties": {
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "none",
+                        "starting",
+                        "queued",
+                        "running",
+                        "unconfirmed",
+                        "completed",
+                        "cancelled",
+                        "failed",
+                        "expired",
+                        "changed",
+                        "restricted"
+                      ]
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "sha256": {
+                      "type": "string"
+                    },
+                    "bytes": {
+                      "type": "integer"
+                    },
+                    "remedy": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Check authentication, input and current shop state"
+          }
+        },
+        "x-vrooli-requirements": [
+          "DM-P0-047",
+          "DM-P0-053"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "shop",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "website",
+                "linux"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "profile",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "download",
+            "description": "Exact completed builder operation ID. Requires sha256.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sha256",
+            "description": "Exact SHA-256 returned by this build.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          }
+        ]
+      }
+    },
     "/api/v1/shops/{shop}/trial": {
       "get": {
         "operationId": "shop_trial",
@@ -1322,6 +1865,145 @@
   },
   "components": {
     "schemas": {
+      "StoreUpdate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "app",
+          "profile",
+          "shop",
+          "expected_revision",
+          "version",
+          "digest",
+          "stage"
+        ],
+        "properties": {
+          "app": {
+            "type": "string"
+          },
+          "profile": {
+            "type": "string"
+          },
+          "shop": {
+            "type": "string",
+            "enum": [
+              "win",
+              "ios",
+              "play"
+            ]
+          },
+          "expected_revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "version": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._+-]{0,63}$"
+          },
+          "digest": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "preparing",
+              "submitted",
+              "in_review",
+              "changes_requested",
+              "approved",
+              "release_requested",
+              "released",
+              "withdrawn"
+            ]
+          },
+          "reference": {
+            "type": "string",
+            "description": "Store submission ID or build number. Required after preparation.",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Required for changes_requested only.",
+            "enum": [
+              "access",
+              "listing",
+              "privacy",
+              "billing",
+              "build",
+              "other"
+            ]
+          },
+          "follow_up": {
+            "type": "string",
+            "format": "date",
+            "description": "When to check this submission again on the Street."
+          }
+        }
+      },
+      "StoreRecord": {
+        "type": "object",
+        "required": [
+          "revision",
+          "recorded_at",
+          "version",
+          "digest",
+          "stage"
+        ],
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "recorded_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._+-]{0,63}$"
+          },
+          "digest": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "preparing",
+              "submitted",
+              "in_review",
+              "changes_requested",
+              "approved",
+              "release_requested",
+              "released",
+              "withdrawn"
+            ]
+          },
+          "reference": {
+            "type": "string",
+            "description": "Store submission ID or build number. Required after preparation.",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Required for changes_requested only.",
+            "enum": [
+              "access",
+              "listing",
+              "privacy",
+              "billing",
+              "build",
+              "other"
+            ]
+          },
+          "follow_up": {
+            "type": "string",
+            "format": "date",
+            "description": "When to check this submission again on the Street."
+          }
+        }
+      },
       "SupportWalk": {
         "type": "object",
         "required": [

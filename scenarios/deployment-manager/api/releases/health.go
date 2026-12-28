@@ -41,6 +41,15 @@ func (s SigningExpiry) DaysToExpiry(now time.Time) int {
 }
 
 func AssessHealth(release *Release, now time.Time) ReleaseHealth {
+	// A publication receipt by itself never attests to service and journey
+	// success. Only the dossier loader has the operation-bound evidence.
+	if release != nil && len(release.PublicationReceipts) == 1 && strings.HasPrefix(release.PublicationReceipts[0].TargetID, "cloud:") {
+		return assessHealth(release, now, &cloudPublication{})
+	}
+	return assessHealth(release, now, nil)
+}
+
+func assessHealth(release *Release, now time.Time, cloud *cloudPublication) ReleaseHealth {
 	health := ReleaseHealth{ObservedAt: now.UTC(), SupportedControls: []string{"halt"}, UnsupportedControls: []string{"cohort_rollout"}, KnownDurationsMillis: map[string]int64{}}
 	if release == nil {
 		health.Status = "unknown"
@@ -56,6 +65,11 @@ func AssessHealth(release *Release, now time.Time) ReleaseHealth {
 		health.Status = "attention"
 		health.Alerts = append(health.Alerts, ReleaseAlert{Code: "failed_verification", Severity: "critical", Target: release.ID, Message: "Release verification or publication failed.", NextAction: "Inspect the failed stage and use an exact owner recovery action."})
 	}
+	if cloud != nil {
+		health.assessCloudPublication(release, cloud)
+		health.assessRecovery(release)
+		return health
+	}
 	if len(release.Platforms) > 0 {
 		health.assessPublication(release)
 	}
@@ -67,6 +81,38 @@ func AssessHealth(release *Release, now time.Time) ReleaseHealth {
 	health.assessRecovery(release)
 	health.summarizePublication(release)
 	return health
+}
+
+func (health *ReleaseHealth) assessCloudPublication(release *Release, cloud *cloudPublication) {
+	health.SupportedControls = nil
+	if release.Status != StatusPublished {
+		return
+	}
+	if alert := cloud.verificationAlert(release); alert != nil {
+		health.Status = "attention"
+		health.Alerts = append(health.Alerts, *alert)
+		return
+	}
+	health.PublicationVerified, health.Status = true, "healthy"
+}
+
+func (cloud *cloudPublication) verificationAlert(release *Release) *ReleaseAlert {
+	alert := ReleaseAlert{Severity: "high", Target: release.ID, NextAction: "Check the saved deployment and its receipts before promoting another release."}
+	switch {
+	case cloud.step == nil || cloud.step.State != "downstream_started":
+		alert.Code, alert.Message = "missing_cloud_operation", "The saved cloud operation does not confirm this release and server."
+	case !cloud.request.StandaloneCloud() ||
+		cloud.request.CloudTargetID == "" || cloud.request.CloudCandidateReleaseDigest == "" ||
+		len(release.PublicationReceipts) != 1 || !cloud.matches(release, release.PublicationReceipts[0]):
+		alert.Code, alert.Message = "missing_publication_receipt", "The cloud publication receipt is missing or does not match this deployment."
+	case !cloud.serviceVerified():
+		alert.Code, alert.Message = "missing_cloud_health", "The service check does not confirm the deployed bundle on this server."
+	case !cloud.journeyVerified(release):
+		alert.Code, alert.Message = "missing_cloud_journey", "Test Genie has no matching successful journey for this release and server."
+	default:
+		return nil
+	}
+	return &alert
 }
 
 func (health *ReleaseHealth) assessPublication(release *Release) {

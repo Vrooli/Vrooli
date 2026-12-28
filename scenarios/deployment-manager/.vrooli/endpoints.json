@@ -295,6 +295,14 @@
       "category": "releases"
     },
     {
+      "id": "reserve_candidate_intent",
+      "path": "/vrooli.deployment_manager.v1.releases.ReleasesService/ReserveCandidateIntent",
+      "method": "POST",
+      "summary": "Save a candidate intent before signing",
+      "description": "Save a candidate intent before signing through the generated Connect contract.",
+      "category": "releases"
+    },
+    {
       "id": "create_candidate_intent",
       "path": "/vrooli.deployment_manager.v1.releases.ReleasesService/CreateCandidateIntent",
       "method": "POST",
@@ -383,11 +391,51 @@
       "category": "releases"
     },
     {
+      "id": "close_unapproved_cloud_release",
+      "path": "/vrooli.deployment_manager.v1.releases.ReleasesService/CloseUnapprovedCloudRelease",
+      "method": "POST",
+      "summary": "Close a cloud release without promotion after a changed review, an inconclusive journey or a confirmed stop before testing",
+      "description": "Close a cloud release without promotion after a changed review, an inconclusive journey or a confirmed stop before testing through the generated Connect contract.",
+      "category": "releases"
+    },
+    {
+      "id": "resolve_staging_target",
+      "path": "/vrooli.deployment_manager.v1.releases.ReleasesService/ResolveStagingTarget",
+      "method": "POST",
+      "summary": "Read the enrolled server for an active staging handoff",
+      "description": "Read the enrolled server for an active staging handoff through the generated Connect contract.",
+      "category": "releases"
+    },
+    {
+      "id": "check_staging_order",
+      "path": "/vrooli.deployment_manager.v1.releases.ReleasesService/CheckStagingOrder",
+      "method": "POST",
+      "summary": "Check and record the original staging order without purchasing or deploying",
+      "description": "Check and record the original staging order without purchasing or deploying through the generated Connect contract.",
+      "category": "releases"
+    },
+    {
       "id": "resume_cloud_verification",
       "path": "/vrooli.deployment_manager.v1.releases.ReleasesService/ResumeCloudVerification",
       "method": "POST",
-      "summary": "Resume read-only cloud verification",
-      "description": "Resume read-only cloud verification through the generated Connect contract.",
+      "summary": "Resume interrupted cloud verification",
+      "description": "Resume interrupted cloud verification through the generated Connect contract.",
+      "category": "releases"
+    },
+    {
+      "id": "observe_cloud_health",
+      "path": "/vrooli.deployment_manager.v1.releases.ReleasesService/ObserveCloudHealth",
+      "method": "POST",
+      "summary": "Read current service health for a saved deployment",
+      "description": "Read current service health for a saved deployment through the generated Connect contract.",
+      "category": "releases"
+    },
+    {
+      "id": "prepare_cloud_destination",
+      "path": "/vrooli.deployment_manager.v1.releases.ReleasesService/PrepareCloudDestination",
+      "method": "POST",
+      "summary": "Register a versioned cloud destination without deploying",
+      "description": "Register a versioned cloud destination without deploying through the generated Connect contract.",
       "category": "releases"
     },
     {
@@ -412,6 +460,14 @@
       "method": "POST",
       "summary": "Report producer readiness evidence",
       "description": "Report producer readiness evidence through the generated Connect contract.",
+      "category": "readiness"
+    },
+    {
+      "id": "get_readiness_review_scope",
+      "path": "/vrooli.deployment_manager.v1.readiness.ReadinessService/GetReviewScope",
+      "method": "POST",
+      "summary": "Read build facts and declarations for an exact candidate",
+      "description": "Read build facts and declarations for an exact candidate through the generated Connect contract.",
       "category": "readiness"
     },
     {

@@ -3,19 +3,23 @@ package releases
 import (
 	"bytes"
 	"context"
+	"deployment-manager/profiles"
 	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
 )
 
+// ErrCloudAcquireUnsent means the adapter stopped before dispatch. A receipt
+// lookup on a previous order cannot establish that the order was never sent.
+var ErrCloudAcquireUnsent = fmt.Errorf("could not reach Compute Manager before ordering")
 var ErrCloudAcquireAmbiguous = fmt.Errorf("Compute Manager acquire outcome is ambiguous")
 var ErrCloudEnrollmentAmbiguous = fmt.Errorf("Compute Manager enrollment outcome is ambiguous")
 var ErrCloudEnrollmentPending = fmt.Errorf("Compute Manager enrollment is still pending")
 var ErrCloudEnrollmentInProgress = fmt.Errorf("Compute Manager enrollment is in progress")
 
 const (
-	CloudA2ProfileID       = "web-console/staging"
+	CloudA2ProfileID       = profiles.CloudStagingProfile
 	CloudA2Provider        = "hetzner"
 	CloudA2Size            = "cx23"
 	CloudA2CapCurrency     = "USD"
@@ -97,6 +101,9 @@ type releaseCloudTarget struct {
 // quote and exact manager-owned instance into its S2C manifest.
 func (h *Handler) validateCloudComputeRequest(ctx context.Context, profileID string, request StartRequest) error {
 	if request.CloudAcquireCompute {
+		if request.CloudExistingDeploymentID != "" {
+			return fmt.Errorf("an existing deployment cannot acquire a second server")
+		}
 		return validateCloudAcquireRequest(profileID, request)
 	}
 	if strings.TrimSpace(request.CloudAcquireRegion) != "" {
@@ -108,7 +115,7 @@ func (h *Handler) validateCloudComputeRequest(ctx context.Context, profileID str
 		}
 		return nil
 	}
-	if profileID != "web-console/staging" {
+	if profileID != CloudA2ProfileID {
 		return fmt.Errorf("cloud release profile %q has no configured quote and spend ceiling policy", profileID)
 	}
 	return h.validateExistingCompute(ctx, request)
@@ -140,7 +147,7 @@ func (h *Handler) validateExistingCompute(ctx context.Context, request StartRequ
 }
 
 func validateCloudAcquireRequest(profileID string, request StartRequest) error {
-	if profileID != "web-console/staging" {
+	if profileID != CloudA2ProfileID {
 		return fmt.Errorf("cloud acquire profile %q has no configured spend policy", profileID)
 	}
 	if strings.TrimSpace(request.IdempotencyKey) == "" {
@@ -219,19 +226,52 @@ func sameCloudOperationRequest(snapshot json.RawMessage, request StartRequest) b
 }
 
 func (previous durableDeployRequest) matchesCloudRequest(request StartRequest) bool {
-	if previous.CloudAcquireCompute != request.CloudAcquireCompute || previous.CloudAcquireRegion != request.CloudAcquireRegion {
+	if !previous.matchesRequestedBundle(request) {
 		return false
 	}
-	if previous.CloudReviewedPlanDigest != request.CloudReviewedPlanDigest || previous.CloudExistingDeploymentID != request.CloudExistingDeploymentID {
+	if previous.CloudQualificationReceiptID != request.CloudQualificationReceiptID || previous.CloudAcquireCompute != request.CloudAcquireCompute || previous.CloudAcquireRegion != request.CloudAcquireRegion {
+		return false
+	}
+	if previous.CloudReviewedPlanDigest != request.CloudReviewedPlanDigest || previous.CloudExistingDeploymentID != request.CloudExistingDeploymentID || previous.CloudDataCompatibility != request.CloudDataCompatibility || previous.CloudRunPreflight != request.CloudRunPreflight {
 		return false
 	}
 	if request.CloudAcquireCompute {
-		return strings.TrimSpace(request.CloudSpendQuoteIdempotencyKey) == "" && strings.TrimSpace(request.CloudComputeManagerInstanceID) == "" &&
-			bytes.Equal(bytes.TrimSpace(previous.CloudManifest), bytes.TrimSpace(request.CloudManifest))
+		if request.CloudSpendQuoteIdempotencyKey != "" || request.CloudComputeManagerInstanceID != "" || request.CloudTargetID != "" || previous.CloudBundleSHA256 != request.CloudBundleSHA256 || previous.CloudDeploymentName != request.CloudDeploymentName || request.CloudBundlePath != "" || request.CloudBundleSizeBytes != 0 {
+			return false
+		}
+		manifest := request.CloudManifest
+		if previous.CloudComputeManagerInstanceID != "" {
+			if validateAcquireManifest(request) != nil {
+				return false
+			}
+			bound, err := bindCloudManifestInstance(manifest, previous.CloudComputeManagerInstanceID)
+			if err != nil {
+				return false
+			}
+			manifest = bound
+		}
+		return bytes.Equal(bytes.TrimSpace(previous.CloudManifest), bytes.TrimSpace(manifest))
 	}
-	return previous.CloudSpendQuoteIdempotencyKey == request.CloudSpendQuoteIdempotencyKey &&
+	return previous.CloudTargetID == request.CloudTargetID && previous.CloudSpendQuoteIdempotencyKey == request.CloudSpendQuoteIdempotencyKey &&
 		previous.CloudComputeManagerInstanceID == request.CloudComputeManagerInstanceID &&
 		bytes.Equal(bytes.TrimSpace(previous.CloudManifest), bytes.TrimSpace(request.CloudManifest))
+}
+
+// A reviewed update fills omitted fields from the signed preview. Do not
+// let explicit overrides reuse the operation belonging to that preview.
+func (previous durableDeployRequest) matchesRequestedBundle(r StartRequest) bool {
+	if previous.CloudAcquireCompute {
+		// Only the staging owner may add the signed intent's source fields.
+		return r.CloudCandidateReleaseDigest == "" && r.CloudCandidateSourceRevision == ""
+	}
+	if previous.CloudBundlePath != r.CloudBundlePath || previous.CloudDeploymentName != r.CloudDeploymentName {
+		return false
+	}
+	fromPreview := previous.CloudExistingDeploymentID != ""
+	return (previous.CloudBundleSHA256 == r.CloudBundleSHA256 || fromPreview && r.CloudBundleSHA256 == "") &&
+		(previous.CloudBundleSizeBytes == r.CloudBundleSizeBytes || fromPreview && r.CloudBundleSizeBytes == 0) &&
+		(previous.CloudCandidateSourceRevision == r.CloudCandidateSourceRevision || fromPreview && r.CloudCandidateSourceRevision == "") &&
+		(previous.CloudCandidateReleaseDigest == r.CloudCandidateReleaseDigest || fromPreview && r.CloudCandidateReleaseDigest == "")
 }
 
 // validateCloudUpdateReview requires an exact owner-produced readiness preview
@@ -262,8 +302,16 @@ func validatePreviewIdentity(request StartRequest, preview *CloudUpdatePreview, 
 	if slices.Contains([]string{deploymentID, targetID, planDigest, dataCompatibility}, "") {
 		return fmt.Errorf("existing-cloud update requires deployment id, target id, data-compatibility declaration, and reviewed plan digest")
 	}
+	// An existing target may use the manifest in the immutable release.
+	// S2C verifies the bytes, resolves that manifest and rechecks the target
+	// and fence at apply. No caller-provided locator or new spend is involved.
 	if len(bytes.TrimSpace(request.CloudManifest)) == 0 {
-		return fmt.Errorf("existing-cloud update requires the reviewed manifest")
+		if request.CloudAcquireCompute || request.CloudBundlePath != "" || request.CloudComputeManagerInstanceID != "" || request.CloudSpendQuoteIdempotencyKey != "" || !request.CloudRunPreflight || strings.TrimSpace(request.IdempotencyKey) == "" {
+			return fmt.Errorf("a stored cloud release requires preflight and a stable key, with no machine or bundle override")
+		}
+		if preview == nil || preview.CandidateSourceDirty || preview.CandidateSourceRevision != request.GitCommitHash || preview.CandidateManifestDigest == "" || preview.CandidateBundleSHA256 == "" || preview.CandidateBundleSizeBytes <= 0 || preview.DeploymentFence == 0 || preview.TargetFingerprint == "" || preview.CurrentBundleSHA256 == "" || preview.CurrentReleaseDigest == "" {
+			return fmt.Errorf("the approved preview must bind the clean source, manifest, bundle and current target baseline")
+		}
 	}
 	if preview == nil {
 		return fmt.Errorf("approved readiness review has no owner-produced existing-cloud update preview")

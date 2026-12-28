@@ -31,10 +31,10 @@ func TestPopulateAssetMetadataAndExpandUIAssets(t *testing.T) {
 	if len(manifest.Services[1].Assets) != 2 {
 		t.Fatalf("expected UI assets, got %+v", manifest.Services[1].Assets)
 	}
-	if err := expandUIAssets(nil, root); err != nil {
+	if err := ExpandUIAssets(nil, root); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := hashFile(filepath.Join(root, "missing")); err == nil {
+	if _, _, err := hashFileAt(root, filepath.Join(root, "missing")); err == nil {
 		t.Fatal("missing file hash should fail")
 	}
 }

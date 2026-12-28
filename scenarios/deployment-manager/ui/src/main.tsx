@@ -9,6 +9,7 @@ import App from "./App";
 import "./design-tokens.css";
 import "./styles.css";
 import "./nashira/nashira.css";
+import "./nashira/deploy.css";
 import { onProfilerRender } from "./lib/profiler";
 
 installChunkReloadGuard();

@@ -37,8 +37,22 @@ func (l Ledger) Latest(ctx context.Context, app, shop, platform, channel, profil
 }
 
 func (l Ledger) Call(ctx context.Context, q Request, adapter ramp.ShopAdapter) (ramp.ShopReceipt, error) {
+	return l.CallTracked(ctx, q, func(ctx context.Context, q Request) (string, string, string, error) {
+		state, message, err := adapter.Call(ctx, q)
+		return state, message, "", err
+	})
+}
+
+type TrackedCall func(context.Context, Request) (state, message, operationID string, err error)
+
+// CallTracked binds the owner's durable job to this receipt. A private build
+// has no public effect and must never replace a release or observation.
+func (l Ledger) CallTracked(ctx context.Context, q Request, call TrackedCall) (ramp.ShopReceipt, error) {
 	r := ramp.ShopReceipt{ShopRequest: q, At: time.Now().UTC(), State: "not_sure", Message: "Check the public copy before trying again."}
 
+	if q.Action == "pack" {
+		r.Message = "Build request unconfirmed. Check the build history before retrying."
+	}
 	reservation, err := reservationFor(q)
 	if err != nil {
 		return r, err
@@ -63,7 +77,7 @@ func (l Ledger) Call(ctx context.Context, q Request, adapter ramp.ShopAdapter) (
 	if count == 0 {
 		return l.replay(ctx, r, string(request))
 	}
-	return l.execute(ctx, r, reservation, adapter)
+	return l.execute(ctx, r, reservation, call)
 }
 
 func reservationFor(q Request) (int, error) {
@@ -108,12 +122,13 @@ func publicObservation(state string) bool {
 	return state == "listed" || state == "partly_open" || state == "open"
 }
 
-func (l Ledger) execute(ctx context.Context, r ramp.ShopReceipt, reservation int, adapter ramp.ShopAdapter) (ramp.ShopReceipt, error) {
+func (l Ledger) execute(ctx context.Context, r ramp.ShopReceipt, reservation int, call TrackedCall) (ramp.ShopReceipt, error) {
 	q := r.ShopRequest
-	state, message, callErr := adapter.Call(ctx, q)
+	state, message, operationID, callErr := call(ctx, q)
 	if callErr == nil && state != "" && (!publicObservation(state) || q.Action == "observe") {
 		r.State = state
 		r.Message = message
+		r.OperationID = operationID
 	}
 
 	// Persist even if the caller disconnected after a successful response.
@@ -237,4 +252,25 @@ func (l Ledger) LastTransfer(ctx context.Context, q Request) (*ramp.ShopReceipt,
 	var result ramp.ShopReceipt
 	err = json.Unmarshal([]byte(raw), &result)
 	return &result, err
+}
+
+// LatestPrivateBuild follows one app and profile across the two views of
+// the Linux channel. Exclude a new request's own reservation on admission.
+func (l Ledger) LatestPrivateBuild(ctx context.Context, app, profile, before string) (*ramp.ShopReceipt, error) {
+	var raw string
+	err := l.DB.QueryRowContext(ctx, `SELECT receipt FROM shop_calls
+WHERE app=? AND shop IN ('linux','website') AND channel='stable' AND platform='linux'
+AND json_extract(request,'$.action')='pack' AND json_extract(request,'$.profile')=?
+AND json_extract(receipt,'$.state')!='refused'
+AND (?='' OR seq < (SELECT seq FROM shop_calls WHERE call_key=?))
+ORDER BY seq DESC LIMIT 1`, app, profile, before, before).Scan(&raw)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var receipt ramp.ShopReceipt
+	err = json.Unmarshal([]byte(raw), &receipt)
+	return &receipt, err
 }

@@ -12,6 +12,7 @@ interface DeviceTarget {
   os: string;
   desktop: boolean;
   packageRequired?: boolean;
+  releaseChannel?: keyof typeof channels;
   channels: (keyof typeof channels)[];
 }
 const targets = new Map<string, DeviceTarget>([
@@ -21,6 +22,7 @@ const targets = new Map<string, DeviceTarget>([
       label: "an iPhone",
       os: "iOS",
       desktop: false,
+      releaseChannel: "app_store",
       channels: ["testflight", "app_store"],
     },
   ],
@@ -30,6 +32,7 @@ const targets = new Map<string, DeviceTarget>([
       label: "an Android phone",
       os: "Android",
       desktop: false,
+      releaseChannel: "google_play",
       channels: ["play_test", "google_play"],
     },
   ],

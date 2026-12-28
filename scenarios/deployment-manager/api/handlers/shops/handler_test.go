@@ -116,7 +116,9 @@ func TestProjectionRequiresMatchingProfileFileAndPassingWalk(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dest, err := repo.RegisterDestinationRevision(t.Context(), releases.DestinationRevision{Kind: "lpbs", DestinationID: "site", Channel: "stable", ConfigurationDigest: "config", ExpectedChannelRevision: "7"})
+	config := &projectionConfig{remote: "site"}
+	cfg, _ := config.Get(t.Context(), "owner")
+	dest, err := repo.RegisterDestinationRevision(t.Context(), releases.DestinationRevision{Kind: "lpbs", DestinationID: "site", Channel: "stable", ConfigurationDigest: cfg.ConfigurationDigest(), ExpectedChannelRevision: "7"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,7 +132,6 @@ func TestProjectionRequiresMatchingProfileFileAndPassingWalk(t *testing.T) {
 	if _, err := db.Exec("UPDATE readiness_reviews SET status='approved' WHERE review_key=?", review.Key); err != nil {
 		t.Fatal(err)
 	}
-	config := &projectionConfig{remote: "site"}
 	walk := shopper.New(db, guest{})
 	candidate := shopper.Candidate{App: "hidden", Shop: "website", Platform: "linux", Version: "2", PreviousVersion: "1", Offer: ramp.ObservedOffer{Currency: "USD", AmountMinor: 300, Interval: "month", Audience: "new"}, Digest: dig, Action: "save", Expected: "saved"}
 	if _, err := walk.Run(t.Context(), candidate); err != nil {
@@ -318,4 +319,60 @@ type projectionProfiles struct{ profiles.Repository }
 
 func (projectionProfiles) Get(context.Context, string) (*profiles.Profile, error) {
 	return &profiles.Profile{ID: "owner", Scenario: "hidden"}, nil
+}
+
+func TestPortfolioProjectsExactProfilesWithoutReturningListingOrActions(t *testing.T) {
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	if err := modules.Initialize(t.Context(), db); err != nil {
+		t.Fatal(err)
+	}
+	_, err = db.Exec(`INSERT INTO profiles(id,name,scenario) VALUES('one','Clock','clock'),('two','Clock','clock');
+ INSERT INTO shop_calls(call_key,app,shop,platform,channel,request,receipt,effect,uncertain,current_state)
+ VALUES ('k','clock','website','linux','stable','{"profile":"two"}','{"state":"open","message":"receipt only"}',1,0,1)`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	catalog, err := ramp.Shops()
+	if err != nil {
+		t.Fatal(err)
+	}
+	router := mux.NewRouter()
+	(&shops.Handler{Office: office.New(db, catalog), Ledger: domain.Ledger{DB: db}, Listings: listing.New(db), Catalog: catalog}).RegisterRoutes(router)
+	get := func(q string, code int) string {
+		t.Helper()
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, httptest.NewRequest("GET", "/api/v1/shops/portfolio?"+q, nil))
+		if w.Code != code {
+			t.Fatalf("%s returned %d, %s", q, w.Code, w.Body.String())
+		}
+		return w.Body.String()
+	}
+	body := get("profile=one&profile=two", 200)
+	for _, field := range []string{`"actions":`, `"listing":`, `"receipt":`, "receipt only"} {
+		if strings.Contains(body, field) {
+			t.Fatalf("unexpected %s", field)
+		}
+	}
+	var rows map[string]struct {
+		App   string
+		Shops []shops.View
+	}
+	if err := json.Unmarshal([]byte(body), &rows); err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[string]string{"one": "none", "two": "open"} {
+		row := rows[id]
+		i := slices.IndexFunc(row.Shops, func(v shops.View) bool { return v.ID == "website" })
+		if row.App != "clock" || i < 0 || row.Shops[i].State != want {
+			t.Errorf("%s expected website %s, got %.500s", id, want, body)
+		}
+	}
+	get("", 400)
+	get("profile=Clock", 409)
+	get("profile=one&profile=one", 409)
 }

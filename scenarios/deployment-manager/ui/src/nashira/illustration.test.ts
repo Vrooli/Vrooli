@@ -56,3 +56,10 @@ it("marks a verified listing without claiming an open or closed shop", () => {
     expect(svg).not.toMatch(/>(OPEN|CLOSED)<\/text>|class="visit"/);
   }
 });
+
+it("labels a manual dashboard report without claiming availability or withdrawal", () => {
+  const place = { id: "win", name: "Windows", building: "step" };
+  const svg = closeup(place, { pose: "reported", apps: ["clock"] });
+  expect(svg).toContain(">CHECK</text>");
+  expect(svg).not.toMatch(/>(OPEN|CLOSED|LISTED)<\/text>|class="visit"/);
+});

@@ -10,7 +10,6 @@ import (
 
 	validationv1 "github.com/vrooli/vrooli/packages/proto/gen/go/test-genie/v1/validation"
 	"google.golang.org/protobuf/encoding/protojson"
-	"google.golang.org/protobuf/proto"
 )
 
 func buildCloudRecoveryHandoff(operation *Operation, step *CloudStep) *CloudRecoveryHandoff {
@@ -21,10 +20,11 @@ func buildCloudRecoveryHandoff(operation *Operation, step *CloudStep) *CloudReco
 		OperationID: operation.ID, ReleaseID: operation.ReleaseID, DeploymentID: step.DeploymentID,
 		RecoveryKey: step.RecoveryIdempotencyKey, State: "awaiting_human_decision", VerificationState: step.VerificationState,
 		EvidenceFreshness: "unknown", Available: false,
-		NextAction:    "Review this exact operation in Scenario-to-Cloud and provide its separate human start authorization.",
-		BlockedReason: "Deployment Manager cannot start recovery. Scenario-to-Cloud keeps recovery start human-only; no human start grant is recorded.",
+		NextAction:    "Inspect the failed deployment and verify data compatibility before previewing rollback with the Scenario to Cloud CLI.",
+		BlockedReason: "Only Scenario to Cloud can accept a separate human start authorization.",
 	}
 	if handoff.RecoveryKey != CloudRecoveryIdempotencyKey(operation.ID) {
+		handoff.RecoveryKey = ""
 		handoff.State = "handoff_incomplete"
 		handoff.BlockedReason = "The durable operation-bound recovery key is unavailable."
 		return handoff
@@ -33,60 +33,58 @@ func buildCloudRecoveryHandoff(operation *Operation, step *CloudStep) *CloudReco
 }
 
 type failedCloudHealth struct {
-	Healthy      bool      `json:"healthy"`
+	Healthy      *bool     `json:"healthy"`
 	DeploymentID string    `json:"deployment_id"`
 	ReasonCode   string    `json:"reason_code"`
 	Details      string    `json:"details"`
 	ObservedAt   time.Time `json:"observed_at"`
 }
-type handoffDeployment struct {
-	Receipt struct {
-		DeploymentID      string `json:"deployment_id"`
-		BundleSHA256      string `json:"bundle_sha256"`
-		ReleaseDigest     string `json:"release_digest"`
-		TargetKey         string `json:"target_key"`
-		ScenarioID        string `json:"scenario_id"`
-		DestinationDomain string `json:"destination_domain"`
-	} `json:"receipt"`
-	Publication struct {
-		ReleaseDigest            string `json:"release_digest"`
-		ActivatedReleaseDigest   string `json:"activated_release_digest"`
-		PredecessorReleaseDigest string `json:"predecessor_release_digest"`
-		State                    string `json:"state"`
-	} `json:"publication"`
+
+func failedHealthForStep(step *CloudStep) (failedCloudHealth, bool) {
+	var health failedCloudHealth
+	if len(step.VerificationReceipt) == 0 || json.Unmarshal(step.VerificationReceipt, &health) != nil {
+		return health, false
+	}
+	return health, health.Healthy != nil && !*health.Healthy && health.DeploymentID == step.DeploymentID
 }
 
 func (handoff *CloudRecoveryHandoff) bindFailure(step *CloudStep) *CloudRecoveryHandoff {
-	var deployment handoffDeployment
-	if json.Unmarshal(step.Receipt, &deployment) != nil || deployment.Receipt.DeploymentID != step.DeploymentID || deployment.Publication.State != "published" {
+	var deployment cloudPublication
+	if json.Unmarshal(step.Receipt, &deployment) != nil || step.DeploymentID == "" || deployment.Receipt.DeploymentID != step.DeploymentID || deployment.Publication == nil || deployment.Publication.State != "published" {
 		handoff.State = "handoff_incomplete"
 		handoff.BlockedReason = "The persisted deployment receipt does not prove current and last-good release identities for this target."
 		return handoff
 	}
-	handoff.CurrentReleaseDigest = deployment.Publication.ActivatedReleaseDigest
-	if handoff.CurrentReleaseDigest == "" {
-		handoff.CurrentReleaseDigest = deployment.Publication.ReleaseDigest
-	}
+	handoff.CurrentReleaseDigest = deployment.publicationDigest()
 	handoff.LastGoodReleaseDigest = deployment.Publication.PredecessorReleaseDigest
+	handoff.CurrentBundleSHA256 = deployment.Receipt.BundleSHA256
+	handoff.ReviewRef = deployment.Publication.ReviewRef
 	if handoff.CurrentReleaseDigest == "" || handoff.LastGoodReleaseDigest == "" {
 		handoff.State = "handoff_incomplete"
 		handoff.BlockedReason = "Current or last-good release identity is missing from the durable deployment receipt."
 		return handoff
 	}
-	return handoff.bindEvidence(step, deployment)
+	if _, err := deployment.identity(step); err != nil {
+		handoff.State = "handoff_incomplete"
+		handoff.BlockedReason = "The published review reference or the current bundle checksum is missing. Check the publication receipt in Scenario to Cloud."
+		return handoff
+	}
+	return handoff.bindEvidence(step, &deployment)
 }
 
-func (handoff *CloudRecoveryHandoff) bindEvidence(step *CloudStep, deployment handoffDeployment) *CloudRecoveryHandoff {
-	var health failedCloudHealth
-	failedHealth := false
-	if len(step.VerificationReceipt) > 0 && json.Unmarshal(step.VerificationReceipt, &health) == nil {
-		failedHealth = !health.Healthy && health.DeploymentID == step.DeploymentID
-	}
-	if failedHealth {
+func (handoff *CloudRecoveryHandoff) bindEvidence(step *CloudStep, deployment *cloudPublication) *CloudRecoveryHandoff {
+	if closure := step.PublicationClosure; closure != nil {
+		encoded, _ := json.Marshal(closure)
+		digest := sha256.Sum256(encoded)
+		handoff.FailureKind = "publication_approval"
+		handoff.EvidenceSHA256 = "sha256:" + hex.EncodeToString(digest[:])
+		handoff.VerificationReason = "The service and journey passed before publication. Confirm the current server and review any data changes before deciding on recovery."
+		handoff.EvidenceObservedAt = closure.ObservedAt
+	} else if health, failed := failedHealthForStep(step); failed {
 		handoff.FailureKind = "cloud_health"
 		digest := sha256.Sum256(step.VerificationReceipt)
 		handoff.EvidenceSHA256 = "sha256:" + hex.EncodeToString(digest[:])
-		handoff.VerificationReason = strings.TrimSpace(strings.Join([]string{health.ReasonCode, health.Details}, ": "))
+		handoff.VerificationReason = strings.Trim(strings.Join([]string{health.ReasonCode, health.Details}, ": "), ": ")
 		handoff.EvidenceObservedAt = health.ObservedAt.UTC()
 	} else if step.VerificationState == "passed" && step.TargetVerificationState == "failed" {
 		failure, err := targetJourneyFailure(step, deployment.Receipt.DeploymentID, handoff.CurrentReleaseDigest, deployment.Receipt.BundleSHA256, deployment.Receipt.TargetKey)
@@ -132,29 +130,22 @@ type targetJourneyFailureEvidence struct {
 	ObservedAt     time.Time
 }
 
-type failedJourneyRecord struct {
-	Binding              *validationv1.CloudTargetVerification      `json:"binding"`
-	ReleaseQualification *validationv1.ReleaseQualificationIdentity `json:"release_qualification"`
-	S2DCandidateArtifact *validationv1.S2DCandidateArtifactBinding  `json:"s2d_candidate_artifact"`
-	Receipt              json.RawMessage                            `json:"receipt"`
-}
-
 func targetJourneyFailure(step *CloudStep, deploymentID, releaseDigest, bundleSHA256, targetKey string) (targetJourneyFailureEvidence, error) {
 	if step == nil || step.TargetVerificationState != "failed" || step.TargetVerificationKey != CloudTargetVerificationIdempotencyKey(step.OperationID) || step.TargetVerificationRequestDigest == "" || len(step.TargetVerificationReceipt) == 0 {
 		return targetJourneyFailureEvidence{}, errors.New("durable failed target verification is incomplete")
 	}
-	var record failedJourneyRecord
+	var record CloudJourneyRecord
 	if !record.decode(step.TargetVerificationReceipt) {
 		return targetJourneyFailureEvidence{}, errors.New("target-verification binding or terminal receipt is missing")
 	}
 	return record.evidence(step, deploymentID, releaseDigest, bundleSHA256, targetKey)
 }
 
-func (record *failedJourneyRecord) decode(raw json.RawMessage) bool {
+func (record *CloudJourneyRecord) decode(raw json.RawMessage) bool {
 	return json.Unmarshal(raw, record) == nil && record.Binding != nil && record.ReleaseQualification != nil && record.S2DCandidateArtifact != nil && len(record.Receipt) > 0
 }
 
-func (record failedJourneyRecord) evidence(step *CloudStep, deploymentID, releaseDigest, bundleSHA256, targetKey string) (targetJourneyFailureEvidence, error) {
+func (record CloudJourneyRecord) evidence(step *CloudStep, deploymentID, releaseDigest, bundleSHA256, targetKey string) (targetJourneyFailureEvidence, error) {
 	if record.Binding.GetDeploymentId() != deploymentID || !sameSHA256(record.Binding.GetExpectedS2CReleaseDigest(), releaseDigest) || !sameSHA256(record.Binding.GetExpectedDeployedBundleSha256(), bundleSHA256) || targetKey != "" && record.Binding.GetTargetKey() != targetKey {
 		return targetJourneyFailureEvidence{}, errors.New("target-verification binding differs from the exact deployment")
 	}
@@ -175,10 +166,8 @@ func decodeFailedJourney(raw json.RawMessage, receipt *validationv1.ValidationRe
 	return true
 }
 
-func (record failedJourneyRecord) matches(receipt *validationv1.ValidationReceipt) bool {
-	return proto.Equal(receipt.GetCloudTargetVerification(), record.Binding) &&
-		proto.Equal(receipt.GetReleaseQualification(), record.ReleaseQualification) &&
-		proto.Equal(receipt.GetS2DCandidateArtifact(), record.S2DCandidateArtifact) &&
+func (record CloudJourneyRecord) matches(receipt *validationv1.ValidationReceipt) bool {
+	return record.MatchesBinding(receipt.GetCloudTargetVerification(), receipt.GetReleaseQualification(), receipt.GetS2DCandidateArtifact()) &&
 		receipt.GetReleaseQualification().GetCandidateId() != "" &&
 		receipt.GetAdmittedIdentity() != nil &&
 		receipt.GetObservedIdentity() != nil &&

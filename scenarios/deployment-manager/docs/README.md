@@ -10,6 +10,8 @@ commercial delivery tiers in `docs/monetization/strategy/TIERS.md`.
 
 ## Start here
 
+- [Choose a deployment and resume a review](QUICKSTART.md)
+
 - [Write release notes in Versions](guides/release-notes.md)
 
 - [Read Money and answer People](guides/money-people.md)

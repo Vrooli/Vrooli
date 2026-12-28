@@ -158,7 +158,11 @@ func (r *SQLRepository) RegisterCandidateIntent(ctx context.Context, intent Cand
 		return nil, fmt.Errorf("candidate intent destination revision %q is not registered", canonical.DestinationRevisionID)
 	}
 	kind := canonicalDestinationKind(destination.Revision.Kind)
-	if kind != "lpbs" && kind != "cloud" {
+	if kind == "cloud-provision" {
+		if canonical.Scenario != "web-console" || canonical.ProfileID != CloudA2ProfileID || canonical.Channel != "staging" {
+			return nil, fmt.Errorf("only Web Console staging may qualify a new cloud server")
+		}
+	} else if kind != "lpbs" && kind != "cloud" {
 		return nil, fmt.Errorf("candidate intent destination revision %q is not a supported LPBS or cloud destination", canonical.DestinationRevisionID)
 	}
 	if destination.Revision.Channel != canonical.Channel {

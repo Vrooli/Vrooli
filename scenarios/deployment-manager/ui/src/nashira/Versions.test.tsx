@@ -173,7 +173,8 @@ it("links recorded versions to their dossier and shows a failed trial separately
       visit={visit}
     />,
   );
-  expect(await screen.findByRole("link")).toHaveAttribute(
+  expect(screen.getByRole("link",{name:"Readiness checks"})).toHaveAttribute("href","/?page=checks&app=editor&profile=dev");
+  expect(await screen.findByRole("link", {name: /published/})).toHaveAttribute(
     "href",
     "/releases/a%2Fb",
   );

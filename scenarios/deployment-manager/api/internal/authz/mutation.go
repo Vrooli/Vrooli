@@ -142,3 +142,13 @@ func RequireDestructive(ctx context.Context) error {
 	_, err := authn.RequireOperation(ctx, DestructiveCapability, "deployment.manage", "deployment-manager:*")
 	return err
 }
+
+// HumanReporter identifies a signed-in person recording a device observation
+// or a store dashboard update. Local UI fallback cannot identify a reporter.
+func HumanReporter(ctx context.Context) string {
+	actor, err := authn.RequireIndependentHuman(ctx)
+	if err != nil || actor.Source == identity.SourceUIFailOpen || RequireWrite(ctx) != nil {
+		return ""
+	}
+	return strings.TrimSpace(actor.Subject)
+}

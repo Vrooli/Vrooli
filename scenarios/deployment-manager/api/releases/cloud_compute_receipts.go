@@ -25,8 +25,12 @@ func hydrateOperationCloudComputeRefs(operation *Operation) {
 	}
 	operation.CloudSpendQuoteIdempotencyKey = request.CloudSpendQuoteIdempotencyKey
 	operation.CloudComputeManagerInstanceID = request.CloudComputeManagerInstanceID
+	operation.CloudQualificationReceiptID = request.CloudQualificationReceiptID
+	operation.CloudExistingDeploymentID = request.CloudExistingDeploymentID
+	operation.CloudTargetID = request.CloudTargetID
 	operation.CloudAcquireCompute = request.CloudAcquireCompute
 	operation.CloudAcquireRegion = request.CloudAcquireRegion
+	operation.CloudAcquireIdempotencyKey = request.CloudAcquireIdempotencyKey
 	operation.CloudAcquireReceipt = cloneCloudAcquireReceipt(request.CloudAcquireReceipt)
 	operation.CloudTeardownReceipt = cloneCloudTeardownReceipt(request.CloudTeardownReceipt)
 	operation.CloudLeaseRenewalReceipt = cloneCloudLeaseRenewalReceipt(request.CloudLeaseRenewalReceipt)
@@ -65,12 +69,9 @@ func pendingCloudTeardown(operationID string, request durableDeployRequest, pers
 	if request.CloudAcquireReceipt == nil {
 		return nil, fmt.Errorf("exact typed Compute Manager acquisition receipt is unavailable")
 	}
-	if err := validateCloudAcquireReceipt(operationID, request); err != nil {
+	source, err := request.acquisitionSource(operationID)
+	if err != nil {
 		return nil, fmt.Errorf("exact acquisition target cannot authorize teardown: %w", err)
-	}
-	source := &instancev1.GetAcquireReceiptResponse{}
-	if err := protojson.Unmarshal(request.CloudAcquireReceipt.SourceReceipt, source); err != nil {
-		return nil, fmt.Errorf("decode exact acquisition source for teardown: %w", err)
 	}
 	instance := source.GetInstance()
 	if instance == nil || strings.TrimSpace(instance.GetProvider()) == "" || strings.TrimSpace(instance.GetProviderInstanceId()) == "" {
@@ -87,6 +88,9 @@ func pendingCloudTeardown(operationID string, request durableDeployRequest, pers
 func validateCloudTeardownReceipt(operationID string, request durableDeployRequest) error {
 	receipt := request.CloudTeardownReceipt
 	if receipt == nil {
+		if len(request.CloudRetirementObservation) > 0 {
+			return fmt.Errorf("retirement observation lacks the owner receipt")
+		}
 		return nil
 	}
 	acquire := request.CloudAcquireReceipt
@@ -98,10 +102,17 @@ func validateCloudTeardownReceipt(operationID string, request durableDeployReque
 		return fmt.Errorf("decode acquisition source in teardown receipt: %w", err)
 	}
 	instance := source.GetInstance()
-	if instance == nil || receipt.Provider != instance.GetProvider() || receipt.ProviderInstanceID != instance.GetProviderInstanceId() || receipt.ProviderInstanceID == "" {
+	if !receipt.matchesProvider(instance) {
 		return fmt.Errorf("cloud teardown receipt changed the provider-owned target identity")
 	}
+	if len(request.CloudRetirementObservation) > 0 {
+		return request.validateObservedRetirement(operationID, source)
+	}
 	return receipt.validateOwner(instance.GetTenant())
+}
+
+func (receipt *CloudTeardownReceipt) matchesProvider(instance *instancev1.Instance) bool {
+	return instance != nil && receipt.Provider == instance.GetProvider() && receipt.ProviderInstanceID != "" && receipt.ProviderInstanceID == instance.GetProviderInstanceId()
 }
 
 func (receipt *CloudTeardownReceipt) bindsAcquire(operationID string, request durableDeployRequest) bool {
@@ -111,7 +122,7 @@ func (receipt *CloudTeardownReceipt) bindsAcquire(operationID string, request du
 		receipt.OperationID == operationID &&
 		receipt.ReleaseID == request.ReleaseID &&
 		receipt.ProfileID == request.ProfileID &&
-		receipt.TeardownKey == "dm-release:"+operationID &&
+		receipt.TeardownKey == request.retirementKey(operationID) &&
 		receipt.AcquisitionReceiptFingerprint == acquire.SourceFingerprint &&
 		receipt.InstanceID == acquire.InstanceID &&
 		receipt.TargetManifestSHA256 == acquire.TargetManifestSHA256
@@ -140,7 +151,11 @@ func (receipt *CloudTeardownReceipt) validateOwner(tenant string) error {
 }
 
 func (receipt *CloudTeardownReceipt) matchesOwner(owner *instancev1.ReleaseReceipt, tenant string) bool {
-	return owner.GetIdempotencyKey() == receipt.TeardownKey &&
+	return receipt.matchesRelease(owner, tenant, receipt.TeardownKey)
+}
+
+func (receipt *CloudTeardownReceipt) matchesRelease(owner *instancev1.ReleaseReceipt, tenant, key string) bool {
+	return owner.GetIdempotencyKey() == key &&
 		owner.GetOwner() == tenant &&
 		owner.GetInstanceId() == receipt.InstanceID &&
 		owner.GetProvider() == receipt.Provider &&
@@ -148,47 +163,107 @@ func (receipt *CloudTeardownReceipt) matchesOwner(owner *instancev1.ReleaseRecei
 		owner.GetAction() == "release"
 }
 
-func newCloudAcquireReceipt(operationID string, request DeployRequest, sourceRaw json.RawMessage, persistedAt time.Time) (*CloudAcquireReceipt, error) {
-	source := &instancev1.GetAcquireReceiptResponse{}
+func (plan *CloudAcquirePlan) ownerRequest() CloudAcquireRequest {
+	return CloudAcquireRequest{IdempotencyKey: plan.AcquireIdempotencyKey, Provider: plan.Provider, Region: plan.Region,
+		Size: plan.Size, CapCurrency: plan.CapCurrency, CapMonthlyMinor: plan.CapMonthlyMinor, CapTaxBasis: plan.CapTaxBasis}
+}
+
+// Both the worker and a read after a lost response require one consistent
+// reservation. A receipt lookup never supplies execution authority.
+func (req *DeployRequest) bindOrderReceipt(acquired *CloudAcquireResult, at time.Time) error {
+	if acquired == nil || strings.TrimSpace(acquired.InstanceID) == "" || acquired.QuoteIdempotencyKey != req.CloudAcquireIdempotencyKey {
+		return fmt.Errorf("Compute Manager returned no exact acquisition receipt, quote, or instance reference")
+	}
+	bound, err := bindCloudManifestInstance(req.CloudManifest, acquired.InstanceID)
+	if err != nil {
+		return err
+	}
+	req.CloudManifest = bound
+	req.CloudSpendQuoteIdempotencyKey, req.CloudComputeManagerInstanceID = acquired.QuoteIdempotencyKey, acquired.InstanceID
+	if strings.TrimSpace(req.CloudEnrollmentIdempotencyKey) == "" {
+		req.CloudEnrollmentIdempotencyKey = "dm-enroll:" + req.OperationID
+	}
+	receipt, err := newCloudAcquireReceipt(req.OperationID, *req, acquired.Receipt, at)
+	if err != nil {
+		return err
+	}
+	req.CloudAcquireReceipt = receipt
+	return nil
+}
+
+// The acquire receipt is the immutable observation made at reservation.
+// Subsequent reads include live rental state and must never replace it.
+func newCloudAcquireReceipt(operationID string, request DeployRequest, sourceRaw json.RawMessage, observedAt time.Time) (*CloudAcquireReceipt, error) {
+	source := new(instancev1.GetAcquireReceiptResponse)
 	if err := protojson.Unmarshal(sourceRaw, source); err != nil {
 		return nil, fmt.Errorf("decode generated Compute Manager acquire receipt: %w", err)
 	}
-	if err := validateAcquireReadback(operationID, request, source); err != nil {
+	snapshot := request.acquisitionSnapshot()
+	if err := snapshot.validateAcquireReadback(operationID, source); err != nil {
 		return nil, err
 	}
-	if persistedAt.IsZero() {
+	if observedAt.IsZero() {
 		return nil, fmt.Errorf("DM receipt persistence time is required")
 	}
-	manifestDigest := sha256.Sum256(bytes.TrimSpace(request.CloudManifest))
-	wire, err := (proto.MarshalOptions{Deterministic: true}).Marshal(source)
-	if err != nil {
-		return nil, fmt.Errorf("fingerprint generated CM acquire receipt: %w", err)
+	if saved := request.CloudAcquireReceipt; saved != nil {
+		if err := snapshot.confirmAcquisition(operationID, source, observedAt); err != nil {
+			return nil, err
+		}
+		return saved, nil
 	}
-	fingerprint := sha256.Sum256(wire)
+	fingerprint, err := acquisitionFingerprint(source)
+	if err != nil {
+		return nil, err
+	}
 	return &CloudAcquireReceipt{
 		SchemaVersion: 1, OperationID: operationID, ReleaseID: request.ReleaseID, ProfileID: request.ProfileID,
 		AcquireKey: request.CloudAcquireIdempotencyKey, InstanceID: source.GetInstance().GetId(),
-		TargetManifestSHA256: "sha256:" + hex.EncodeToString(manifestDigest[:]),
-		SourceFingerprint:    "sha256:" + hex.EncodeToString(fingerprint[:]), PersistedAt: persistedAt.UTC(),
+		TargetManifestSHA256: acquisitionManifestDigest(request.CloudManifest), SourceFingerprint: fingerprint, PersistedAt: observedAt.UTC(),
 		SourceReceipt: append(json.RawMessage(nil), sourceRaw...),
 	}, nil
 }
 
-func validateAcquireReadback(operationID string, request DeployRequest, source *instancev1.GetAcquireReceiptResponse) error {
+func acquisitionManifestDigest(manifest json.RawMessage) string {
+	digest := sha256.Sum256(bytes.TrimSpace(manifest))
+	return "sha256:" + hex.EncodeToString(digest[:])
+}
+
+func acquisitionFingerprint(source *instancev1.GetAcquireReceiptResponse) (string, error) {
+	wire, err := (proto.MarshalOptions{Deterministic: true}).Marshal(source)
+	if err != nil {
+		return "", fmt.Errorf("fingerprint generated CM acquire receipt: %w", err)
+	}
+	fingerprint := sha256.Sum256(wire)
+	return "sha256:" + hex.EncodeToString(fingerprint[:]), nil
+}
+
+func (request durableDeployRequest) validateAcquireReadback(operationID string, source *instancev1.GetAcquireReceiptResponse) error {
 	if slices.Contains([]string{strings.TrimSpace(operationID), request.ReleaseID, request.ProfileID, request.CloudAcquireIdempotencyKey, request.CloudComputeManagerInstanceID}, "") {
 		return fmt.Errorf("DM operation, release, profile, acquire key and exact CM instance are required")
 	}
-	if source.GetState() != "acquired" || source.GetInstance() == nil || source.GetSpendReceipt() == nil {
-		return fmt.Errorf("generated CM acquire readback is not an acquired instance with a spend receipt")
+	if err := request.validateAcquisitionPolicy(); err != nil {
+		return err
 	}
-	if request.CloudAcquireCompute {
-		if err := validateCloudAcquirePlan(request.CloudAcquirePlan, request.ProfileID, request.CloudAcquireRegion, request.CloudAcquireIdempotencyKey, request.CloudSpendQuoteIdempotencyKey); err != nil {
-			return err
-		}
-	} else if request.CloudAcquirePlan != nil {
-		return fmt.Errorf("generated CM receipt does not bind the selected source, offer and target")
+	if strings.TrimSpace(source.GetInstance().GetProviderInstanceId()) == "" {
+		return fmt.Errorf("Compute Manager did not identify the exact provider server")
+	}
+	if key := source.GetInstance().GetSpendIdempotencyKey(); key != "" && key != request.CloudAcquireIdempotencyKey {
+		return fmt.Errorf("Compute Manager server points to a different order")
+	}
+	if state := source.GetSpendReceipt().GetRequestState(); state != "" && state != "fulfilled" {
+		return fmt.Errorf("Compute Manager has not confirmed this purchase")
 	}
 	return validateAcquireSource(source, request.CloudAcquirePlan, request.CloudComputeManagerInstanceID, request.CloudAcquireIdempotencyKey, request.CloudSpendQuoteIdempotencyKey)
+}
+
+func (request durableDeployRequest) validateAcquisitionPolicy() error {
+	if request.CloudAcquireCompute {
+		return validateCloudAcquirePlan(request.CloudAcquirePlan, request.ProfileID, request.CloudAcquireRegion, request.CloudAcquireIdempotencyKey, request.CloudSpendQuoteIdempotencyKey)
+	}
+	if request.CloudAcquirePlan != nil {
+		return fmt.Errorf("pre-existing Compute Manager target cannot carry a new-acquire plan")
+	}
+	return nil
 }
 
 func validateAcquireSource(source *instancev1.GetAcquireReceiptResponse, plan *CloudAcquirePlan, instanceID, key, quote string) error {
@@ -203,13 +278,10 @@ func validateAcquireSource(source *instancev1.GetAcquireReceiptResponse, plan *C
 
 func validateAcquiredOffer(source *instancev1.GetAcquireReceiptResponse, plan *CloudAcquirePlan) error {
 	instance, spend := source.GetInstance(), source.GetSpendReceipt()
+	if instance.GetProvider() == "" || spend.GetProvider() != instance.GetProvider() || spend.GetRegion() != instance.GetRegion() || spend.GetSize() != instance.GetSize() {
+		return fmt.Errorf("generated CM receipt does not bind the selected source, offer and target")
+	}
 	if plan == nil {
-		if instance.GetProvider() == "" ||
-			spend.GetProvider() != instance.GetProvider() ||
-			spend.GetRegion() != instance.GetRegion() ||
-			spend.GetSize() != instance.GetSize() {
-			return fmt.Errorf("generated CM receipt does not bind the selected source, offer and target")
-		}
 		return nil
 	}
 	return validateAcquiredPlan(source, plan)
@@ -238,25 +310,25 @@ func validateAcquiredTarget(source *instancev1.GetAcquireReceiptResponse, instan
 }
 
 func validateCloudAcquireReceipt(operationID string, request durableDeployRequest) error {
-	receipt := request.CloudAcquireReceipt
-	if receipt == nil {
+	if request.CloudAcquireReceipt == nil {
 		return nil
 	}
-	if !receipt.matchesOperation(operationID, request) || !receipt.matchesTarget(request) {
-		return fmt.Errorf("DM acquisition receipt does not bind operation, profile, acquire key, quote key and exact instance")
+	_, err := request.acquisitionSource(operationID)
+	return err
+}
+
+func (request durableDeployRequest) acquisitionSource(operationID string) (*instancev1.GetAcquireReceiptResponse, error) {
+	receipt := request.CloudAcquireReceipt
+	if receipt == nil || !receipt.matchesOperation(operationID, request) || !receipt.matchesTarget(request) {
+		return nil, fmt.Errorf("DM acquisition receipt does not bind operation, profile, acquire key, quote key and exact instance")
 	}
-	if request.CloudAcquireCompute {
-		if err := validateCloudAcquirePlan(request.CloudAcquirePlan, request.ProfileID, request.CloudAcquireRegion, request.CloudAcquireIdempotencyKey, request.CloudSpendQuoteIdempotencyKey); err != nil {
-			return err
-		}
-	} else if request.CloudAcquirePlan != nil {
-		return fmt.Errorf("pre-existing Compute Manager target cannot carry a new-acquire plan")
+	if err := request.validateAcquisitionPolicy(); err != nil {
+		return nil, err
 	}
-	manifestDigest := sha256.Sum256(bytes.TrimSpace(request.CloudManifest))
-	if receipt.TargetManifestSHA256 != "sha256:"+hex.EncodeToString(manifestDigest[:]) {
-		return fmt.Errorf("DM acquisition receipt target digest differs from the stored manifest")
+	if receipt.TargetManifestSHA256 != acquisitionManifestDigest(request.CloudManifest) {
+		return nil, fmt.Errorf("DM acquisition receipt target digest differs from the stored manifest")
 	}
-	return receipt.verifySource(request.CloudAcquirePlan)
+	return receipt.verifiedSource(request.CloudAcquirePlan)
 }
 
 func (receipt *CloudAcquireReceipt) matchesOperation(operationID string, request durableDeployRequest) bool {
@@ -276,21 +348,20 @@ func (receipt *CloudAcquireReceipt) matchesTarget(request durableDeployRequest) 
 		len(bytes.TrimSpace(receipt.SourceReceipt)) != 0
 }
 
-func (receipt *CloudAcquireReceipt) verifySource(plan *CloudAcquirePlan) error {
-	source := &instancev1.GetAcquireReceiptResponse{}
+func (receipt *CloudAcquireReceipt) verifiedSource(plan *CloudAcquirePlan) (*instancev1.GetAcquireReceiptResponse, error) {
+	source := new(instancev1.GetAcquireReceiptResponse)
 	if err := protojson.Unmarshal(receipt.SourceReceipt, source); err != nil {
-		return fmt.Errorf("decode persisted generated CM acquisition receipt: %w", err)
+		return nil, fmt.Errorf("decode persisted generated CM acquisition receipt: %w", err)
+	}
+	fingerprint, err := acquisitionFingerprint(source)
+	if err != nil {
+		return nil, err
+	}
+	if receipt.SourceFingerprint != fingerprint {
+		return nil, fmt.Errorf("persisted generated CM acquisition receipt fingerprint mismatch")
 	}
 	if err := validateAcquireSource(source, plan, receipt.InstanceID, receipt.AcquireKey, receipt.AcquireKey); err != nil {
-		return fmt.Errorf("persisted generated CM acquisition receipt does not match its DM envelope")
+		return nil, fmt.Errorf("persisted generated CM acquisition receipt does not match its DM envelope")
 	}
-	wire, err := (proto.MarshalOptions{Deterministic: true}).Marshal(source)
-	if err != nil {
-		return fmt.Errorf("fingerprint persisted generated CM acquisition receipt: %w", err)
-	}
-	fingerprint := sha256.Sum256(wire)
-	if receipt.SourceFingerprint != "sha256:"+hex.EncodeToString(fingerprint[:]) {
-		return fmt.Errorf("persisted generated CM acquisition receipt fingerprint mismatch")
-	}
-	return nil
+	return source, nil
 }

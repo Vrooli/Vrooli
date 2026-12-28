@@ -65,6 +65,9 @@ func (o *Orchestrator) RunDeploy(ctx context.Context, req releases.DeployRequest
 		internal.AppImageSignatures = candidateAppImageSignatures(candidate)
 	}
 
+	if req.CloudAcquireCompute {
+		internal.CloudStagingOperationID = req.OperationID
+	}
 	ds := &deployState{
 		req: internal,
 		response: &DeployDesktopResponse{
@@ -82,6 +85,18 @@ func (o *Orchestrator) RunDeploy(ctx context.Context, req releases.DeployRequest
 	if code := o.deployLoadProfile(ds); code != 0 {
 		return summarizeResult(ds), nil
 	}
+	standaloneCloud := req.StandaloneCloud()
+	if standaloneCloud {
+		if o.releasesRepo == nil {
+			return nil, fmt.Errorf("cloud deployment requires a durable release repository")
+		}
+		if !req.HasCloudTarget() || req.CandidateID == "" || req.CloudCandidateSourceRevision != req.GitCommitHash || req.CloudBundleSHA256 == "" || (req.CloudExpectedTargetFingerprint == "" && !req.CloudAcquireCompute) || !req.CloudRunPreflight {
+			return nil, fmt.Errorf("stored cloud release is missing its exact preview binding")
+		}
+		if err := o.releasesRepo.UpdateStatus(ctx, req.ReleaseID, releases.StatusPublishing); err != nil {
+			return nil, fmt.Errorf("record cloud update in progress: %w", err)
+		}
+	}
 	if code := o.deployCloud(ds); code != 0 {
 		return summarizeResult(ds), nil
 	}
@@ -90,6 +105,22 @@ func (o *Orchestrator) RunDeploy(ctx context.Context, req releases.DeployRequest
 		return summarizeResult(ds), nil
 	}
 	if code := o.deployVerifyCloudTarget(ds); code != 0 {
+		return summarizeResult(ds), nil
+	}
+	if standaloneCloud {
+		// The signed candidate qualifies the build. Only the verified server
+		// becomes current, and no desktop downloads are authorized here.
+		step := o.startStep("Record cloud publication")
+		err := releases.PublishVerifiedCloud(ctx, o.releasesRepo, req)
+		if err != nil {
+			o.failStep(&step, fmt.Sprintf("persist current cloud release: %v", err))
+			ds.response.Status = releases.StatusAmbiguous
+			o.persistReleaseStatus(ds, releases.StatusAmbiguous)
+		} else {
+			o.successStep(&step, "Verified release is current on this server")
+			ds.response.Status = releases.StatusPublished
+		}
+		ds.response.Steps = append(ds.response.Steps, step)
 		return summarizeResult(ds), nil
 	}
 	if code := o.markCloudDownstreamStarted(ds); code != 0 {
@@ -170,6 +201,12 @@ func (o *Orchestrator) validateReleaseDestination(ctx context.Context, req relea
 	}
 	if record.ID != req.DestinationRevisionID {
 		return fmt.Errorf("stored release destination identity %q does not match requested identity %q", record.ID, req.DestinationRevisionID)
+	}
+	if req.CloudExistingDeploymentID != "" && (record.Revision.Kind != "cloud" || record.Revision.DestinationID != req.CloudExistingDeploymentID) {
+		return fmt.Errorf("cloud deployment does not match the reviewed release destination")
+	}
+	if req.CloudAcquireCompute && record.Revision.Kind != "cloud-provision" {
+		return fmt.Errorf("cloud provisioning does not match the reviewed release destination")
 	}
 	channel := effectiveChannel(req.Channel, "")
 	if strings.TrimSpace(record.Revision.Channel) != channel {
@@ -278,8 +315,9 @@ func (o *Orchestrator) loadLPBSConfigForPublish(ctx context.Context, profileID s
 // result shape expected by the releases.Handler.
 func summarizeResult(ds *deployState) *releases.DeployResult {
 	result := &releases.DeployResult{
-		Status:    ds.response.Status,
-		ReleaseID: ds.req.ReleaseID,
+		Status:               ds.response.Status,
+		ReleaseID:            ds.req.ReleaseID,
+		CloudDispatchRefusal: ds.cloudDispatchRefusal,
 	}
 	if ds.response.CloudReceipt != nil {
 		result.CloudDeploymentID = ds.response.CloudReceipt.DeploymentID

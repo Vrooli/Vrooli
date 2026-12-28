@@ -13,11 +13,31 @@ import (
 	"deployment-manager/releases"
 )
 
+func (r DeployDesktopRequest) hasCloudTarget() bool {
+	return len(strings.TrimSpace(string(r.CloudManifest))) > 0 || r.CloudExistingDeploymentID != ""
+}
+
+// A later invocation can also fail authorization after an earlier request
+// reached the owner. Only an intact ledger with no prior intent proves a
+// first dispatch was refused.
+func (ds *deployState) refuseCloudDispatch(steps releases.CloudStepRepository) {
+	req := ds.req
+	if req.OperationID == "" || req.CloudExistingDeploymentID != "" || req.CloudComputeManagerInstanceID == "" || req.CloudTargetID == "" {
+		return
+	}
+	prior, err := steps.GetCloudStep(ds.ctx, req.OperationID)
+	if err == nil && prior == nil {
+		ds.cloudDispatchRefusal = &releases.CloudDispatchRefusal{
+			OperationID: req.OperationID, InstanceID: req.CloudComputeManagerInstanceID, TargetKey: req.CloudTargetID,
+		}
+	}
+}
+
 // deployCloud delegates the remote lifecycle to scenario-to-cloud and only
 // advances after its durable receipt validates. DM never reports the create
 // or execute response as a deployment effect.
 func (o *Orchestrator) deployCloud(ds *deployState) int {
-	if len(strings.TrimSpace(string(ds.req.CloudManifest))) == 0 {
+	if !ds.req.hasCloudTarget() {
 		return 0
 	}
 	step := o.startStep("Deploy cloud target")
@@ -62,6 +82,7 @@ func (o *Orchestrator) deployCloud(ds *deployState) int {
 			return http.StatusPreconditionFailed
 		}
 		if err := ds.req.AuthorizationCheck(ds.ctx); err != nil {
+			ds.refuseCloudDispatch(cloudSteps)
 			o.failStep(&step, fmt.Sprintf("current release authorization failed before cloud deployment: %v", err))
 			ds.response.Steps = append(ds.response.Steps, step)
 			ds.response.Status = "blocked"
@@ -143,12 +164,14 @@ func (o *Orchestrator) deployCloud(ds *deployState) int {
 	}
 	receipt, err := client.DeployCloud(ds.ctx, &CloudDeploymentRequest{
 		RequestKey: requestKey, ExistingDeploymentID: existingDeploymentID,
+		StagingOperationID:              ds.req.CloudStagingOperationID,
 		DeploymentCreatedForThisRelease: strings.TrimSpace(ds.req.CloudExistingDeploymentID) == "",
 		ExistingOperationID:             cloudStep.OwnerOperationID, OnProgress: progress,
 		Name: ds.req.CloudDeploymentName, Manifest: ds.req.CloudManifest,
 		BundlePath: ds.req.CloudBundlePath, BundleSHA256: ds.req.CloudBundleSHA256,
 		BundleSizeBytes: ds.req.CloudBundleSizeBytes, RunPreflight: ds.req.CloudRunPreflight,
 		ReviewedPlanDigest:      ds.req.CloudReviewedPlanDigest,
+		ExpectedReleaseDigest:   ds.req.CloudCandidateReleaseDigest,
 		CandidateReleaseDigest:  ds.req.CloudCandidateReleaseDigest,
 		CandidateSourceRevision: ds.req.CloudCandidateSourceRevision,
 		TargetID:                ds.req.CloudTargetID, DataCompatibility: ds.req.CloudDataCompatibility,
@@ -177,7 +200,12 @@ func (o *Orchestrator) deployCloud(ds *deployState) int {
 		o.markReleaseFailed(ds, releases.StatusFailed)
 		return http.StatusBadGateway
 	}
-	if err := validateCloudReceipt(*receipt, receipt.DeploymentID, &CloudDeploymentRequest{
+	expectedDeploymentID := ds.req.CloudExistingDeploymentID
+	if expectedDeploymentID == "" {
+		expectedDeploymentID = receipt.DeploymentID
+	}
+	if err := validateCloudReceipt(*receipt, expectedDeploymentID, &CloudDeploymentRequest{
+		TargetID: ds.req.CloudTargetID, ExpectedReleaseDigest: ds.req.CloudCandidateReleaseDigest,
 		Manifest: ds.req.CloudManifest, BundleSHA256: ds.req.CloudBundleSHA256,
 	}); err != nil {
 		o.failStep(&step, err.Error())
@@ -238,6 +266,8 @@ func cloudReviewIdentity(req DeployDesktopRequest) *CloudReviewIdentity {
 // owner's publication (target receipt) when one exists, otherwise the
 // receipt's own release binding, plus the predecessor the owner resolved
 // from its published history and the evidence drill-down reference.
+// DestinationObject is the owner's digest of the destination coordinates.
+// SetDeploymentID stores the assigned server separately for recovery.
 func cloudPublicationReceipt(req DeployDesktopRequest, receipt *CloudDeploymentReceipt) releases.PublicationReceipt {
 	artifact := receipt.ReleaseDigest
 	if artifact == "" {

@@ -79,47 +79,25 @@ func (p existingCloudUpdatePreviewProducer) collectDestination(ctx context.Conte
 }
 
 func (p existingCloudUpdatePreviewProducer) collectCandidate(ctx context.Context, identity readiness.ReviewIdentity, criterion readiness.Item, input *readiness.ExistingCloudUpdatePreviewInput) (readiness.EvidenceItem, error) {
-	candidate, err := p.identities.GetCandidate(ctx, identity.CandidateID)
-	if err != nil || candidate == nil || candidate.ID != identity.CandidateID || strings.TrimSpace(candidate.Candidate.SourceRevision) == "" {
-		return readiness.EvidenceItem{}, fmt.Errorf("exact S2C release source revision is unavailable from candidate %q", identity.CandidateID)
+	if _, err := reviewCandidate(ctx, p.identities, identity); err != nil {
+		return readiness.EvidenceItem{}, err
 	}
-
-	intent, err := p.sourceIntent(ctx, identity)
+	intent, err := reviewSourceIntent(ctx, p.intents, identity)
 	if err != nil {
 		return readiness.EvidenceItem{}, err
+	}
+	if intent == nil {
+		return readiness.EvidenceItem{}, fmt.Errorf("immutable source intent is unavailable for candidate %q", identity.CandidateID)
 	}
 	if strings.TrimSpace(input.CandidateReleaseDigest) == "" {
 		return readiness.EvidenceItem{}, fmt.Errorf("exact cloud update preview requires candidate_release_digest from the S2C release owner")
 	}
 
-	if !previewIntentMatches(intent, identity, candidate, input) {
+	if intent.SourceReleaseDigest != input.CandidateReleaseDigest {
 		return readiness.EvidenceItem{}, fmt.Errorf("selected S2C release and readiness identity do not match candidate %q immutable source intent", identity.CandidateID)
 	}
 
 	return p.requestPreview(ctx, identity, criterion, input)
-}
-
-func (p existingCloudUpdatePreviewProducer) sourceIntent(ctx context.Context, identity readiness.ReviewIdentity) (*releases.CandidateIntentRecord, error) {
-	if p.intents == nil {
-		return nil, fmt.Errorf("candidate intent repository is unavailable for exact cloud source binding")
-	}
-	intentID, err := p.intents.CandidateIntentForCandidate(ctx, identity.CandidateID)
-	if err != nil || strings.TrimSpace(intentID) == "" {
-		return nil, fmt.Errorf("immutable source intent is unavailable for candidate %q", identity.CandidateID)
-	}
-	intent, err := p.intents.GetCandidateIntent(ctx, intentID)
-	if err != nil || intent == nil || intent.ID != intentID || intent.SourceReleaseDigest == "" {
-		return nil, fmt.Errorf("immutable source intent %q is unavailable for candidate %q", intentID, identity.CandidateID)
-	}
-
-	return intent, nil
-}
-
-func previewIntentMatches(intent *releases.CandidateIntentRecord, identity readiness.ReviewIdentity, candidate *releases.CandidateRecord, input *readiness.ExistingCloudUpdatePreviewInput) bool {
-	if intent.SourceReleaseDigest != input.CandidateReleaseDigest || intent.CandidateCommit != candidate.Candidate.SourceRevision || candidate.ArtifactManifestDigest != identity.ArtifactDigest {
-		return false
-	}
-	return intentReviewMatches(intent, identity)
 }
 
 func intentReviewMatches(intent *releases.CandidateIntentRecord, identity readiness.ReviewIdentity) bool {

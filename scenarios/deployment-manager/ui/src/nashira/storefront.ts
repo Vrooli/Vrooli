@@ -1,3 +1,4 @@
+import { reviewSignal } from "./storeReview";
 import type { Front } from "./illustration";
 import { status, type Shop } from "./shops";
 import type { PreparationScope } from "./preparation";
@@ -13,7 +14,7 @@ export function summarize(shop: Shop, rows: Row[]) {
     return {
       row,
       history: receipt?.walk_history,
-      state: status(receiptState),
+      state: reviewSignal(receipt) ?? status(receiptState),
       open: receiptState === "open",
     };
   });

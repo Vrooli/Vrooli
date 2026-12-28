@@ -1,0 +1,225 @@
+.installer {
+  margin: 24px 40px 0;
+  max-width: 1100px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 12px;
+  container-type: inline-size;
+  overflow-wrap: anywhere;
+}
+.installer-head {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+.installer-art {
+  width: 136px;
+  flex: none;
+}
+.working .parcel {
+  animation: pack-parcel 2.2s ease-in-out infinite;
+}
+@keyframes pack-parcel {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  42% {
+    transform: translateY(-13px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .working .parcel {
+    animation: none;
+  }
+}
+.installer-copy {
+  flex: 1;
+  min-width: 0;
+}
+.installer-copy h2 {
+  margin: 2px 0 4px;
+  line-height: 1.16;
+}
+.installer-caption {
+  color: var(--mut);
+  font-weight: 650;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.installer [role="alert"] {
+  color: var(--bad);
+}
+.installer-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.installer a.b {
+  text-decoration: none;
+}
+.installer-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 4px;
+  margin-top: 16px;
+}
+.installer-steps li {
+  border-top: 4px solid var(--line);
+  color: var(--mut);
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 14px;
+  font-weight: 600;
+  padding-top: 4px;
+  flex: 1 0 auto;
+}
+.installer-steps li[data-state="completed"] {
+  color: var(--ok);
+  border-color: currentColor;
+}
+.installer-steps li[data-state="running"] {
+  color: var(--pri);
+  border-color: currentColor;
+}
+.installer-steps li[data-state="failed"] {
+  color: var(--bad);
+  border-color: currentColor;
+}
+.installer-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  column-gap: 22px;
+  margin: 6px 0 0 160px;
+}
+.installer-links > a,
+.installer summary {
+  line-height: 44px;
+  cursor: pointer;
+  color: var(--pri);
+  font-weight: 650;
+  font-size: 15px;
+  text-underline-offset: 4px;
+}
+.installer summary {
+  width: fit-content;
+}
+.installer details[open] {
+  width: 100%;
+  padding-bottom: 14px;
+}
+.installer details p {
+  margin-bottom: 6px;
+}
+.installer code {
+  font:
+    14px/1.5 ui-monospace,
+    monospace;
+}
+.installer-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 16px;
+  margin: 16px 0;
+}
+.installer-fields label {
+  font-weight: 650;
+  font-size: 15px;
+}
+.installer-fields input {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 8px 10px;
+  min-height: 44px;
+  background: var(--bg);
+  border-radius: 8px;
+  border: 1px solid var(--mut);
+  font-size: 16px;
+  font-weight: 400;
+}
+.phn .installer {
+  margin: 20px 18px 0;
+}
+@container (max-width: 780px) {
+  .installer-head {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 12px;
+  }
+  .installer-art {
+    grid-row: 1;
+    grid-column: 2;
+    width: 94px;
+  }
+  .installer-copy {
+    grid-row: 1;
+    grid-column: 1;
+  }
+  .installer-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+  .installer-links {
+    margin-left: 0;
+  }
+}
+@container (max-width: 520px) {
+  .installer-head {
+    display: block;
+  }
+  .installer-art {
+    float: right;
+    margin: 0 0 6px 8px;
+    width: 76px;
+  }
+  .installer-actions {
+    margin-top: 16px;
+  }
+  .installer-steps {
+    clear: both;
+  }
+  .installer-links {
+    column-gap: 16px;
+  }
+}
+
+@container (max-width: 399px) {
+  .installer-steps li {
+    font-size: 13px;
+  }
+  .installer-steps li svg {
+    display: none;
+  }
+}
+
+.desktop-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 14px;
+}
+.desktop-release {
+  width: 100%;
+  min-width: 0;
+  border-top: 1px solid var(--line);
+  padding: 16px 0;
+  overflow-wrap: anywhere;
+}
+.desktop-release .rd-build {
+  margin-top: 14px;
+  min-width: 0;
+}
+.desktop-release .rd-build :is(input, select) {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.installer-availability {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}

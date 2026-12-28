@@ -111,11 +111,22 @@ func (c *HTTPCloudHealthClient) generatedDeploymentClient(ctx context.Context) (
 	if httpClient == nil {
 		httpClient = http.DefaultClient
 	}
+	if operator, ok := cloudOperatorClient(ctx, baseURL, httpClient); ok {
+		return s2cdeploymentsconnect.NewDeploymentsServiceClient(operator, strings.TrimRight(baseURL, "/")), nil
+	}
 	options, err := c.scenarioToCloudClientOptions(ctx)
 	if err != nil {
 		return nil, err
 	}
 	return s2cdeploymentsconnect.NewDeploymentsServiceClient(httpClient, strings.TrimRight(baseURL, "/"), options...), nil
+}
+
+func (c *HTTPCloudHealthClient) cloudPollTicker() *time.Ticker {
+	interval := c.pollInterval
+	if interval <= 0 {
+		interval = cloudDeploymentPollInterval
+	}
+	return time.NewTicker(interval)
 }
 
 type cloudDeploymentStatus struct {
@@ -153,18 +164,29 @@ func (c *HTTPCloudHealthClient) cloudJSON(ctx context.Context, method, path stri
 	if payload != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	resp, err := c.httpClient.Do(req)
+	client, _ := cloudOperatorClient(ctx, baseURL, c.httpClient)
+	resp, err := client.Do(req)
 	if err != nil {
 		return err
 	}
 	defer resp.Body.Close()
-	responseBody, readErr := io.ReadAll(resp.Body)
+	return decodeCloudResponse(resp, expectedStatus, out)
+}
+
+func decodeCloudResponse(resp *http.Response, expectedStatus int, out any) error {
+	createReplay := expectedStatus == http.StatusCreated && resp.StatusCode == http.StatusOK
+	if resp.StatusCode != expectedStatus && !createReplay {
+		// Owner payloads can contain private manifest or transport diagnostics.
+		// Only return safe, actionable categories to durable operation history.
+		return cloudOwnerStatus(resp.StatusCode)
+	}
+	const maxResponse = 16 << 20
+	responseBody, readErr := io.ReadAll(io.LimitReader(resp.Body, maxResponse+1))
 	if readErr != nil {
 		return fmt.Errorf("read response: %w", readErr)
 	}
-	createReplay := expectedStatus == http.StatusCreated && resp.StatusCode == http.StatusOK
-	if resp.StatusCode != expectedStatus && !createReplay {
-		return fmt.Errorf("unexpected status %d: %s", resp.StatusCode, strings.TrimSpace(string(responseBody)))
+	if len(responseBody) > maxResponse {
+		return errors.New("Scenario to Cloud response exceeded the operation limit")
 	}
 	if out != nil && len(bytes.TrimSpace(responseBody)) > 0 {
 		if err := json.Unmarshal(responseBody, out); err != nil {
@@ -174,12 +196,16 @@ func (c *HTTPCloudHealthClient) cloudJSON(ctx context.Context, method, path stri
 	return nil
 }
 
+func validDeploymentScenarioID(scenarioID string) bool {
+	return scenarioID != "" && len(scenarioID) <= 200
+}
+
 // ListScenarioDeployments returns bounded exact target identities from S2C for
 // a scenario. It is a read-only owner projection; no SSH locator credentials
 // or deployment manifests are returned.
 func (c *HTTPCloudHealthClient) ListScenarioDeployments(ctx context.Context, scenarioID string) ([]CloudDeploymentOption, error) {
 	scenarioID = strings.TrimSpace(scenarioID)
-	if scenarioID == "" || len(scenarioID) > 200 {
+	if !validDeploymentScenarioID(scenarioID) {
 		return nil, errors.New("scenario_id is required and must be at most 200 characters")
 	}
 	client, err := c.generatedDeploymentClient(ctx)
@@ -188,7 +214,8 @@ func (c *HTTPCloudHealthClient) ListScenarioDeployments(ctx context.Context, sce
 	}
 	const pageSize = 100
 	const maxItems = 2000
-	var result []CloudDeploymentOption
+	result := make([]CloudDeploymentOption, 0)
+	seen := make(map[string]bool)
 	pageToken := ""
 	for {
 		response, err := client.ListDeployments(ctx, connect.NewRequest(&s2cdeploymentsv1.ListDeploymentsRequest{
@@ -197,35 +224,49 @@ func (c *HTTPCloudHealthClient) ListScenarioDeployments(ctx context.Context, sce
 		if err != nil {
 			return nil, fmt.Errorf("list scenario-to-cloud deployments for %q: %w", scenarioID, err)
 		}
-		if response.Msg == nil || response.Msg.GetSchemaVersion() != "1" {
+		if response.Msg.GetSchemaVersion() != "1" {
 			return nil, errors.New("scenario-to-cloud deployment list response is incomplete")
 		}
-		for _, deployment := range response.Msg.GetDeployments() {
-			if deployment == nil || deployment.GetRef() == nil || deployment.GetRef().GetTarget() == nil {
-				return nil, errors.New("scenario-to-cloud deployment list contains an incomplete target identity")
-			}
-			ref, target := deployment.GetRef(), deployment.GetRef().GetTarget()
-			targetID := s2cTargetKey(target.GetMachineId(), target.GetComputeManagerInstanceId(), target.GetLocator().GetHost())
-			if ref.GetId() == "" || ref.GetScenarioId() != scenarioID || targetID == "" {
-				return nil, errors.New("scenario-to-cloud deployment list contains an unbound deployment or target")
-			}
-			item := CloudDeploymentOption{
-				DeploymentID: ref.GetId(), ScenarioID: ref.GetScenarioId(), Environment: ref.GetEnvironment(),
-				TargetID: targetID, Name: deployment.GetName(), Status: deployment.GetStatus(), Domain: deployment.GetDomain(),
-			}
-			if timestamp := deployment.GetLastDeployedAt(); timestamp != nil {
-				value := timestamp.AsTime().UTC()
-				item.LastDeployed = &value
-			}
-			result = append(result, item)
-			if len(result) > maxItems {
-				return nil, fmt.Errorf("scenario-to-cloud deployment list exceeds the %d item review bound", maxItems)
-			}
+		result, err = appendDeploymentOptions(result, response.Msg.GetDeployments(), scenarioID, maxItems)
+		if err != nil {
+			return nil, err
 		}
 		pageToken = response.Msg.GetNextPageToken()
 		if pageToken == "" {
 			break
 		}
+		if seen[pageToken] || len(seen) >= maxItems {
+			return nil, errors.New("scenario-to-cloud deployment list did not advance")
+		}
+		seen[pageToken] = true
+	}
+	return result, nil
+}
+
+func appendDeploymentOptions(result []CloudDeploymentOption, page []*s2cdeploymentsv1.DeploymentSummary, scenarioID string, maxItems int) ([]CloudDeploymentOption, error) {
+	for _, deployment := range page {
+		ref := deployment.GetRef()
+		target := ref.GetTarget()
+		if target == nil {
+			return nil, errors.New("scenario-to-cloud deployment list contains an incomplete target identity")
+		}
+		targetID := s2cTargetKey(target.GetMachineId(), target.GetComputeManagerInstanceId(), target.GetLocator().GetHost())
+		if ref.GetId() == "" || ref.GetScenarioId() != scenarioID || targetID == "" {
+			return nil, errors.New("scenario-to-cloud deployment list contains an unbound deployment or target")
+		}
+		if len(result) >= maxItems {
+			return nil, fmt.Errorf("scenario-to-cloud deployment list exceeds the %d item review bound", maxItems)
+		}
+		item := CloudDeploymentOption{
+			instanceID:   target.GetComputeManagerInstanceId(),
+			DeploymentID: ref.GetId(), ScenarioID: ref.GetScenarioId(), Environment: ref.GetEnvironment(),
+			TargetID: targetID, Name: deployment.GetName(), Status: deployment.GetStatus(), Domain: deployment.GetDomain(),
+		}
+		if timestamp := deployment.GetLastDeployedAt(); timestamp != nil {
+			value := timestamp.AsTime().UTC()
+			item.LastDeployed = &value
+		}
+		result = append(result, item)
 	}
 	return result, nil
 }
@@ -257,4 +298,28 @@ func (c *HTTPCloudHealthClient) baseURLFor(ctx context.Context) (string, error) 
 		return "", fmt.Errorf("scenario-to-cloud URL: %w", err)
 	}
 	return validated, nil
+}
+
+type cloudOwnerHTTPError struct {
+	status int
+	detail string
+}
+
+func (e *cloudOwnerHTTPError) Error() string {
+	return fmt.Sprintf("Scenario to Cloud returned status %d. %s", e.status, e.detail)
+}
+
+func cloudOwnerStatus(status int) error {
+	detail := "Check the operation in Scenario to Cloud."
+	switch status {
+	case http.StatusUnauthorized, http.StatusForbidden:
+		detail = "Open Scenario to Cloud with an authorized session, then resume the saved operation."
+	case http.StatusPreconditionFailed, http.StatusConflict:
+		detail = "The reviewed target may have changed. Refresh deployment details and check the approved plan."
+	case http.StatusBadRequest, http.StatusUnprocessableEntity:
+		detail = "Check the app, source bundle and deployment settings in Scenario to Cloud."
+	case http.StatusTooManyRequests, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
+		detail = "Wait for Scenario to Cloud to recover, then refresh the saved operation."
+	}
+	return &cloudOwnerHTTPError{status: status, detail: detail}
 }

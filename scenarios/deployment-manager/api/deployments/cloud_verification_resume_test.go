@@ -27,7 +27,7 @@ func (c *verificationResumeCloud) CheckDeploymentHealth(_ context.Context, req D
 	return &result, nil
 }
 
-func TestResumeCloudVerificationPersistsAndReusesExactReadback(t *testing.T) {
+func TestResumeCloudVerificationPersistsAndStopsAtExactReadback(t *testing.T) {
 	const operationID, releaseID, bundle = "release-op-resume-verification", "rel-verification", "sha256:" + "ab" + "cd"
 	receipt, _ := json.Marshal(CloudDeploymentReceipt{DeploymentID: "dep-exact", OperationID: operationID, BundleSHA256: bundle, TargetKey: "target-key-1", DestinationID: "cm-instance-1", DestinationHost: "203.0.113.8"})
 	repo := newFakeReleasesRepo()
@@ -45,8 +45,8 @@ func TestResumeCloudVerificationPersistsAndReusesExactReadback(t *testing.T) {
 		t.Fatalf("TLS verification readback=%+v err=%v", verification, err)
 	}
 	step, err = o.ResumeCloudVerification(context.Background(), request)
-	if err != nil || step == nil || step.VerificationState != "passed" || cloud.calls != 1 {
-		t.Fatalf("retry should attach to persisted result: step=%+v calls=%d err=%v", step, cloud.calls, err)
+	if err == nil || step != nil || cloud.calls != 1 {
+		t.Fatalf("completed check must not resume: step=%+v calls=%d err=%v", step, cloud.calls, err)
 	}
 }
 

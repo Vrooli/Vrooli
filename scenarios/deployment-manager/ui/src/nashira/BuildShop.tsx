@@ -1,5 +1,5 @@
 import { flushSync } from "react-dom";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   ArrowLeft,
   Check,
@@ -89,7 +89,9 @@ export function BuildShop({
   back,
   listing,
   office,
+  children,
 }: {
+  children?: ReactNode;
   app: string;
   shop: BuildingShop;
   name: string;
@@ -166,6 +168,7 @@ export function BuildShop({
           </div>
         </div>
       </section>
+      {children}
       <section className="under bparts">
         <div>
           {groups.map(

@@ -36,7 +36,7 @@ func approvableReview(t *testing.T, repo *internalreadiness.SQLRepository, now t
 		}
 		evidence = append(evidence, domain.EvidenceItem{ReviewKey: review.Key, CriterionID: criterion.ID, Status: status, Applicability: "applicable", Producer: criterion.Owner, CandidateCommit: identity.CandidateCommit, ArtifactDigest: identity.ArtifactDigest, Target: "linux", Environment: identity.Channel, PolicyVersion: identity.PolicyVersion, ObservedAt: now, Reference: "evidence:" + criterion.ID})
 	}
-	if err := repo.ReplaceEvaluation(context.Background(), review.Key, domain.ReviewCollecting, evidence, nil, domain.ReviewAgentReview); err != nil {
+	if err := repo.ReplaceEvaluation(context.Background(), review, evidence, nil, domain.ReviewAgentReview); err != nil {
 		t.Fatal(err)
 	}
 	for _, criterion := range policy.Items {
@@ -203,7 +203,8 @@ func TestResolverRefusesRegressedEvidence(t *testing.T) {
 			break
 		}
 	}
-	if err := repo.ReplaceEvaluation(context.Background(), review.Key, domain.ReviewAgentReview, evidence, nil, domain.ReviewAgentReview); err != nil {
+	review.Status = domain.ReviewAgentReview
+	if err := repo.ReplaceEvaluation(context.Background(), review, evidence, nil, domain.ReviewAgentReview); err != nil {
 		t.Fatal(err)
 	}
 

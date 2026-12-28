@@ -11,32 +11,54 @@ import (
 	s2cdeploymentsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-cloud/v1/deployments"
 )
 
-// GetCloudRecoveryOperation reads one exact human-started S2C recovery. This
-// path is read-only: DM never invokes the owner's Start RPC.
+// Both the read-only preview and the reviewed apply identify the candidate
+// with the same owner request. The latter also binds the serving baseline.
+func (r CloudDeploymentUpdatePreviewRequest) ownerRequest() *s2cdeploymentsv1.PreviewDeploymentUpdateRequest {
+	if !cloudFieldsPresent(r.DeploymentID, r.TargetID, r.CandidateID, r.CandidateReleaseDigest, r.CandidateSourceRevision, r.DataCompatibility) {
+		return nil
+	}
+	return &s2cdeploymentsv1.PreviewDeploymentUpdateRequest{
+		DeploymentId: r.DeploymentID, TargetId: r.TargetID, CandidateId: r.CandidateID,
+		CandidateReleaseDigest: r.CandidateReleaseDigest, CandidateSourceRevision: r.CandidateSourceRevision,
+		ManifestJson: r.ManifestJSON, CandidateBundleSha256: r.CandidateBundleSHA256,
+		CandidateBundleSizeBytes: r.CandidateBundleSizeBytes, CandidateBundlePath: r.CandidateBundlePath,
+		DataCompatibility: r.DataCompatibility,
+	}
+}
+
+func (r CloudDeploymentUpdatePreviewRequest) matchesPreview(value *s2cdeploymentsv1.DeploymentUpdatePreview) bool {
+	return value.GetSchemaVersion() == "1" && value.GetDeploymentId() == r.DeploymentID && value.GetTargetId() == r.TargetID &&
+		value.GetCandidateId() == r.CandidateID && value.GetCandidateReleaseDigest() == r.CandidateReleaseDigest &&
+		value.GetCandidateSourceRevision() == r.CandidateSourceRevision && value.GetDataCompatibility() == r.DataCompatibility
+}
+
+func (r CloudDeploymentUpdatePreviewRequest) hasReviewedBundle(value *s2cdeploymentsv1.DeploymentUpdatePreview) bool {
+	// S2C can supply missing bundle facts but must echo any that DM already knows.
+	return cloudFieldsPresent(value.GetCandidateBundleSha256(), value.GetTargetFingerprint(),
+		value.GetCandidateManifestDigest(), value.GetPlanDigest(), value.GetPreviewJson()) &&
+		value.GetCandidateBundleSizeBytes() > 0 &&
+		(r.CandidateBundleSHA256 == "" || value.GetCandidateBundleSha256() == r.CandidateBundleSHA256) &&
+		(r.CandidateBundleSizeBytes <= 0 || value.GetCandidateBundleSizeBytes() == r.CandidateBundleSizeBytes)
+}
+
 // PreviewCloudDeploymentUpdate asks S2C to compile a proposed update against
 // an existing deployment. The call is read-only and returns owner-produced
 // target, candidate and plan identity for a later review flow.
 func (c *HTTPCloudHealthClient) PreviewCloudDeploymentUpdate(ctx context.Context, request CloudDeploymentUpdatePreviewRequest) (*CloudDeploymentUpdatePreview, error) {
-	if strings.TrimSpace(request.DeploymentID) == "" || strings.TrimSpace(request.TargetID) == "" || strings.TrimSpace(request.CandidateID) == "" || strings.TrimSpace(request.CandidateReleaseDigest) == "" || strings.TrimSpace(request.CandidateSourceRevision) == "" || strings.TrimSpace(request.DataCompatibility) == "" {
+	candidate := request.ownerRequest()
+	if candidate == nil {
 		return nil, errors.New("cloud update preview requires deployment, target, candidate, manifest, bundle facts and data compatibility")
 	}
 	client, err := c.generatedDeploymentClient(ctx)
 	if err != nil {
 		return nil, err
 	}
-	response, err := client.PreviewDeploymentUpdate(ctx, connect.NewRequest(&s2cdeploymentsv1.PreviewDeploymentUpdateRequest{
-		DeploymentId: request.DeploymentID, TargetId: request.TargetID, CandidateId: request.CandidateID,
-		CandidateReleaseDigest:  request.CandidateReleaseDigest,
-		CandidateSourceRevision: request.CandidateSourceRevision,
-		ManifestJson:            request.ManifestJSON, CandidateBundleSha256: request.CandidateBundleSHA256,
-		CandidateBundleSizeBytes: request.CandidateBundleSizeBytes, CandidateBundlePath: request.CandidateBundlePath,
-		DataCompatibility: request.DataCompatibility,
-	}))
+	response, err := client.PreviewDeploymentUpdate(ctx, connect.NewRequest(candidate))
 	if err != nil {
 		return nil, fmt.Errorf("preview S2C deployment update: %w", err)
 	}
 	value := response.Msg
-	if value == nil || value.GetSchemaVersion() != "1" || value.GetDeploymentId() != request.DeploymentID || value.GetTargetId() != request.TargetID || value.GetCandidateId() != request.CandidateID || value.GetCandidateReleaseDigest() != request.CandidateReleaseDigest || value.GetCandidateSourceRevision() != request.CandidateSourceRevision || (request.CandidateBundleSHA256 != "" && value.GetCandidateBundleSha256() != request.CandidateBundleSHA256) || (request.CandidateBundleSizeBytes > 0 && value.GetCandidateBundleSizeBytes() != request.CandidateBundleSizeBytes) || strings.TrimSpace(value.GetCandidateBundleSha256()) == "" || value.GetCandidateBundleSizeBytes() <= 0 || value.GetDataCompatibility() != request.DataCompatibility || strings.TrimSpace(value.GetTargetFingerprint()) == "" || strings.TrimSpace(value.GetCandidateManifestDigest()) == "" || strings.TrimSpace(value.GetPlanDigest()) == "" || strings.TrimSpace(value.GetPreviewJson()) == "" {
+	if !request.matchesPreview(value) || !request.hasReviewedBundle(value) {
 		return nil, errors.New("S2C deployment update preview is incomplete or does not match the requested identity")
 	}
 	observedAt, err := time.Parse(time.RFC3339Nano, strings.TrimSpace(value.GetCurrentDeploymentObservedAt()))
@@ -61,12 +83,35 @@ func (c *HTTPCloudHealthClient) PreviewCloudDeploymentUpdate(ctx context.Context
 	}, nil
 }
 
+func (r *CloudDeploymentRequest) reviewedCandidate() *s2cdeploymentsv1.PreviewDeploymentUpdateRequest {
+	if r == nil || r.Review == nil || r.ExpectedDeploymentFence == 0 ||
+		!cloudFieldsPresent(r.ReviewedPlanDigest, r.RequestKey, r.ExpectedTargetFingerprint, r.ExpectedCurrentBundleSHA256, r.ExpectedCurrentReleaseDigest) {
+		return nil
+	}
+	return CloudDeploymentUpdatePreviewRequest{
+		DeploymentID: r.ExistingDeploymentID, TargetID: r.TargetID, CandidateID: r.Review.CandidateID,
+		CandidateReleaseDigest: r.CandidateReleaseDigest, CandidateSourceRevision: r.CandidateSourceRevision,
+		ManifestJSON: string(r.Manifest), CandidateBundleSHA256: r.BundleSHA256,
+		CandidateBundleSizeBytes: r.BundleSizeBytes, CandidateBundlePath: r.BundlePath,
+		DataCompatibility: r.DataCompatibility,
+	}.ownerRequest()
+}
+
+func (r *CloudDeploymentRequest) matchesAdmission(value *s2cdeploymentsv1.DeploymentUpdateAdmission) bool {
+	return value.GetSchemaVersion() == "1" && value.GetDeploymentId() == r.ExistingDeploymentID &&
+		value.GetCandidateId() == r.Review.CandidateID && value.GetCandidateReleaseDigest() == r.CandidateReleaseDigest &&
+		value.GetTargetId() == r.TargetID && value.GetTargetFingerprint() == r.ExpectedTargetFingerprint &&
+		value.GetDeploymentFence() == r.ExpectedDeploymentFence && value.GetPlanDigest() == r.ReviewedPlanDigest &&
+		value.GetRequestKey() == r.RequestKey
+}
+
 // ApplyCloudDeploymentUpdate asks S2C to atomically stage the exact reviewed
 // candidate and admit its durable operation. S2C recomputes the plan and checks
 // the complete current baseline before persisting either the candidate or an
 // operation row.
 func (c *HTTPCloudHealthClient) ApplyCloudDeploymentUpdate(ctx context.Context, request *CloudDeploymentRequest) (*CloudDeploymentUpdateAdmission, error) {
-	if request == nil || strings.TrimSpace(request.ExistingDeploymentID) == "" || strings.TrimSpace(request.TargetID) == "" || strings.TrimSpace(request.ReviewedPlanDigest) == "" || strings.TrimSpace(request.CandidateReleaseDigest) == "" || strings.TrimSpace(request.CandidateSourceRevision) == "" || strings.TrimSpace(request.RequestKey) == "" || strings.TrimSpace(request.DataCompatibility) == "" || strings.TrimSpace(request.ExpectedTargetFingerprint) == "" || request.ExpectedDeploymentFence == 0 || strings.TrimSpace(request.ExpectedCurrentBundleSHA256) == "" || strings.TrimSpace(request.ExpectedCurrentReleaseDigest) == "" || request.Review == nil || strings.TrimSpace(request.Review.CandidateID) == "" {
+	candidate := request.reviewedCandidate()
+	if candidate == nil {
 		return nil, errors.New("reviewed cloud update apply requires exact candidate, target, baseline, bundle, and request identities")
 	}
 	client, err := c.generatedDeploymentClient(ctx)
@@ -74,14 +119,7 @@ func (c *HTTPCloudHealthClient) ApplyCloudDeploymentUpdate(ctx context.Context, 
 		return nil, err
 	}
 	response, err := client.ApplyDeploymentUpdate(ctx, connect.NewRequest(&s2cdeploymentsv1.ApplyDeploymentUpdateRequest{
-		Candidate: &s2cdeploymentsv1.PreviewDeploymentUpdateRequest{
-			DeploymentId: request.ExistingDeploymentID, TargetId: request.TargetID, CandidateId: request.Review.CandidateID,
-			CandidateReleaseDigest:  request.CandidateReleaseDigest,
-			CandidateSourceRevision: request.CandidateSourceRevision,
-			ManifestJson:            string(request.Manifest), CandidateBundleSha256: request.BundleSHA256,
-			CandidateBundleSizeBytes: request.BundleSizeBytes, CandidateBundlePath: request.BundlePath,
-			DataCompatibility: request.DataCompatibility,
-		},
+		Candidate:          candidate,
 		ReviewedPlanDigest: request.ReviewedPlanDigest, RequestKey: request.RequestKey, RunPreflight: request.RunPreflight,
 		ExpectedTargetFingerprint: request.ExpectedTargetFingerprint, ExpectedDeploymentFence: request.ExpectedDeploymentFence,
 		ExpectedCurrentBundleSha256: request.ExpectedCurrentBundleSHA256, ExpectedCurrentReleaseDigest: request.ExpectedCurrentReleaseDigest,
@@ -90,7 +128,7 @@ func (c *HTTPCloudHealthClient) ApplyCloudDeploymentUpdate(ctx context.Context, 
 		return nil, fmt.Errorf("apply reviewed S2C deployment update: %w", err)
 	}
 	value := response.Msg
-	if value == nil || value.GetSchemaVersion() != "1" || value.GetDeploymentId() != request.ExistingDeploymentID || value.GetCandidateId() != request.Review.CandidateID || value.GetCandidateReleaseDigest() != request.CandidateReleaseDigest || value.GetTargetId() != request.TargetID || value.GetTargetFingerprint() != request.ExpectedTargetFingerprint || value.GetDeploymentFence() != request.ExpectedDeploymentFence || value.GetPlanDigest() != request.ReviewedPlanDigest || value.GetRequestKey() != request.RequestKey || strings.TrimSpace(value.GetOperationId()) == "" || strings.TrimSpace(value.GetState()) == "" {
+	if !request.matchesAdmission(value) || !cloudFieldsPresent(value.GetOperationId(), value.GetState()) {
 		return nil, errors.New("S2C update admission is incomplete or does not match the reviewed candidate and baseline")
 	}
 	return &CloudDeploymentUpdateAdmission{

@@ -1,5 +1,6 @@
 import { create, fromJson, toJson, type DescMessage, type MessageShape } from "@bufbuild/protobuf";
 import { createClient } from "@connectrpc/connect";
+import type { CandidateIntentInput } from "./releaseContracts";
 import { scenarioTransport } from "./transport";
 import { ValueSchema, type Value } from "@bufbuild/protobuf/wkt";
 import { MigrationService } from "@vrooli/proto-types/deployment-manager/v1/migration/migration_pb";
@@ -8,18 +9,15 @@ import { LPBSService } from "@vrooli/proto-types/deployment-manager/v1/lpbs/lpbs
 import { CreateCandidateIntentRequestSchema, CreateCandidateIntentResponseSchema, GetCandidateIntentRequestSchema, GetCandidateIntentResponseSchema, GetCandidatePreparationContextRequestSchema, GetCandidateQualificationRequestSchema, GetCandidateQualificationResponseSchema, ReleasesService, StartCandidateQualificationRequestSchema, StartCandidateQualificationResponseSchema } from "@vrooli/proto-types/deployment-manager/v1/releases/releases_pb";
 import {
   GetReleaseRequestSchema,
-  GetReleaseResponseSchema,
   GetReleaseDossierRequestSchema,
   GetReleaseDossierResponseSchema,
-  GetReleaseOperationRequestSchema,
-  GetReleaseOperationResponseSchema,
   ListReleasesRequestSchema,
-  ListReleasesResponseSchema,
   ReverifyReleaseRequestSchema,
-  ReverifyReleaseResponseSchema,
   StartReleaseRequestSchema,
   StartReleaseResponseSchema,
   CandidateIntentSchema,
+  type ReleaseView,
+  ReleaseViewSchema,
   } from "@vrooli/proto-types/deployment-manager/v1/releases/contracts_pb";
 import {
   EvidenceService,
@@ -44,7 +42,14 @@ const objectValue = (payload: unknown): Record<string, unknown> => {
   return Object.fromEntries(Object.entries(payload));
 };
 
+function releaseView(release: ReleaseView) {
+  return { ...objectValue(typedPlain(ReleaseViewSchema,release)), id:release.releaseId };
+}
+
 export interface StartReleaseRequest {
+  cloud_qualification_receipt_id?: string;
+  cloud_acquire_compute?: boolean;
+  cloud_acquire_region?: string;
   channel?: string;
   git_commit_hash: string;
   release_version: string;
@@ -73,6 +78,15 @@ export interface StartReleaseRequest {
   cloud_compute_manager_instance_id?: string;
 }
 
+function candidateRequest(intent: CandidateIntentInput) {
+    const caps=intent.capabilityDeclaration;
+    const message=create(CandidateIntentSchema,{...intent,capabilityDeclaration: caps ? {
+      supportOwner:caps.support_owner, incidentOwner:caps.incident_owner,customerContact:caps.customer_contact,
+      releaseAuthority:caps.release_authority,rollbackAuthority:caps.rollback_authority,degradedModeAuthority:caps.degraded_mode_authority,
+    }:undefined});
+    return create(CreateCandidateIntentRequestSchema,{intent:message});
+}
+
 export const operatorApi = {
   migrationReport: (payload: unknown) => migrationClient.report(value(payload)).then((r) => plain(r)),
   migrationStatus: (name: string, kind: string) => migrationClient.status(value({ name, kind })).then((r) => plain(r)),
@@ -86,11 +100,16 @@ export const operatorApi = {
   evidenceReview: (profileId: string, commit: string) => evidenceClient.getEvidenceReview(create(GetEvidenceReviewRequestSchema, { profileId, gitCommitHash: commit })),
   lpbsConfig: (profileId: string) => lpbsClient.getConfig(value({ profile_id: profileId })).then((r) => plain(r)),
   saveLpbsConfig: (profileId: string, payload: unknown) => lpbsClient.saveConfig(value({ profile_id: profileId, ...(payload as object) })).then((r) => plain(r)),
-  releases: (profileId: string, limit: number) => releasesClient.list(create(ListReleasesRequestSchema, { profileId, limit })).then((r) => typedPlain(ListReleasesResponseSchema, r)),
-  release: (releaseId: string) => releasesClient.get(create(GetReleaseRequestSchema, { releaseId })).then((r) => objectValue(typedPlain(GetReleaseResponseSchema, r)).release),
-  releaseDossier: (releaseId: string) => releasesClient.dossier(create(GetReleaseDossierRequestSchema, { releaseId })).then((r) => objectValue(typedPlain(GetReleaseDossierResponseSchema, r)).dossier),
-  releaseOperation: (operationId: string) => releasesClient.getOperation(create(GetReleaseOperationRequestSchema, { operationId })).then((r) => objectValue(typedPlain(GetReleaseOperationResponseSchema, r)).operation),
-  reverify: (releaseId: string, deep: boolean) => releasesClient.reverify(create(ReverifyReleaseRequestSchema, { releaseId, deep })).then((r) => objectValue(typedPlain(ReverifyReleaseResponseSchema, r)).release),
+  releases: (profileId: string, limit: number) => releasesClient.list(create(ListReleasesRequestSchema, { profileId, limit })).then((r) => ({releases:r.releases.map(releaseView)})),
+  release: (releaseId: string) => releasesClient.get(create(GetReleaseRequestSchema, { releaseId })).then((r) => r.release ? releaseView(r.release) : null),
+  releaseDossier: (releaseId: string) => releasesClient.dossier(create(GetReleaseDossierRequestSchema, { releaseId })).then((r) => r.dossier?.release ? ({ ...objectValue(objectValue(typedPlain(GetReleaseDossierResponseSchema, r)).dossier),release:releaseView(r.dossier.release) }) : null),
+  operationIndex: (profileId:string, pageToken="", signal?:AbortSignal) =>
+    releasesClient.listOperationsByProfile({profileId,pageToken,pageSize:5},{signal,timeoutMs:15000}),
+  observeCloudHealth: (operationId: string) =>
+    releasesClient.observeCloudHealth({ operationId }, { timeoutMs: 45000 }),
+  prepareCloudDestination: (request:{profileId:string;expectedProfileVersion:number;environment:string;deploymentId?:string;targetId?:string;acquireRegion?:string}) =>
+    releasesClient.prepareCloudDestination(request,{timeoutMs:30000}),
+  reverify: (releaseId: string, deep: boolean) => releasesClient.reverify(create(ReverifyReleaseRequestSchema, { releaseId, deep })).then((r) => r.release ? releaseView(r.release) : null),
   startRelease: (profileId: string, request: StartReleaseRequest) => {
     return releasesClient.start(create(StartReleaseRequestSchema, {
       profileId,
@@ -105,6 +124,9 @@ export const operatorApi = {
       releaseVersion: request.release_version ?? "",
       releaseNotes: request.release_notes ?? "",
       platforms: request.platforms ?? [],
+      cloudQualificationReceiptId: request.cloud_qualification_receipt_id,
+      cloudAcquireCompute: request.cloud_acquire_compute,
+      cloudAcquireRegion: request.cloud_acquire_region,
       cloudManifestJson: typeof request.cloud_manifest === "string" ? request.cloud_manifest : request.cloud_manifest ? JSON.stringify(request.cloud_manifest) : "",
       cloudExistingDeploymentId: request.cloud_existing_deployment_id ?? "",
       cloudTargetId: request.cloud_target_id ?? "",
@@ -117,9 +139,14 @@ export const operatorApi = {
       cloudRunPreflight: Boolean(request.cloud_run_preflight),
       cloudSpendQuoteIdempotencyKey: request.cloud_spend_quote_idempotency_key ?? "",
       cloudComputeManagerInstanceId: request.cloud_compute_manager_instance_id ?? "",
-    })).then((r) => typedPlain(StartReleaseResponseSchema, r));
+    }),{timeoutMs:60000}).then((r) => typedPlain(StartReleaseResponseSchema, r));
   },
-  createCandidateIntent: (intent: Record<string, unknown>) => releasesClient.createCandidateIntent(create(CreateCandidateIntentRequestSchema, { intent: create(CandidateIntentSchema, intent) })).then((r) => typedPlain(CreateCandidateIntentResponseSchema, r)),
+  reserveCandidateIntent: (intent: CandidateIntentInput) => releasesClient.reserveCandidateIntent(
+    candidateRequest(intent), { timeoutMs: 30000 },
+  ).then((r) => typedPlain(GetCandidateIntentResponseSchema, r)),
+  createCandidateIntent: (intent: CandidateIntentInput) => releasesClient.createCandidateIntent(
+    candidateRequest(intent), { timeoutMs: 90 * 60 * 1000 },
+  ).then((r) => typedPlain(CreateCandidateIntentResponseSchema, r)),
   getCandidateIntent: (candidateIntentId: string) => releasesClient.getCandidateIntent(create(GetCandidateIntentRequestSchema, { candidateIntentId })).then((r) => typedPlain(GetCandidateIntentResponseSchema, r)),
   candidatePreparationContext: (profileId: string) => releasesClient.getCandidatePreparationContext(create(GetCandidatePreparationContextRequestSchema, { profileId })).then((r) => r.context),
   startCandidateQualification: (candidateId: string, candidateIntentId: string) => releasesClient.startCandidateQualification(create(StartCandidateQualificationRequestSchema, { candidateId, candidateIntentId })).then((r) => typedPlain(StartCandidateQualificationResponseSchema, r)),

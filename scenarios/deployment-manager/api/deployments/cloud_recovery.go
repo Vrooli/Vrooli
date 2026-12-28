@@ -1,13 +1,13 @@
 package deployments
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
-	"time"
 
 	"deployment-manager/releases"
 
@@ -15,8 +15,28 @@ import (
 	s2cdeploymentsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-cloud/v1/deployments"
 )
 
+type cloudRecoveryEnvelope struct {
+	Receipt CloudRecoveryReceipt `json:"receipt"`
+}
+
+func (r *CloudRecoveryReceipt) matches(request *CloudRecoveryRequest) bool {
+	return r.DeploymentID == request.DeploymentID && r.Action == request.Action
+}
+
+func (r *CloudRecoveryReceipt) inProgress() bool {
+	return r.Outcome == "pending" || r.Outcome == "running"
+}
+
+// Apply the same effect proof whether it arrived immediately or after polling.
+func (r *CloudRecoveryReceipt) effect(owner string) (*CloudRecoveryReceipt, error) {
+	if r.SchemaVersion != 1 || r.ExternalReceipt == "" || r.ObservedAt.IsZero() || r.DryRun || !validCloudRecoveryOutcome(r.Action, *r) {
+		return nil, fmt.Errorf("%s returned an incomplete effect receipt", owner)
+	}
+	return r, nil
+}
+
 func (c *HTTPCloudHealthClient) RecoverCloud(ctx context.Context, request *CloudRecoveryRequest) (*CloudRecoveryReceipt, error) {
-	if request == nil || strings.TrimSpace(request.DeploymentID) == "" || strings.TrimSpace(request.Action) == "" {
+	if request == nil || !cloudFieldsPresent(request.DeploymentID, request.Action) {
 		return nil, fmt.Errorf("cloud recovery requires deployment and action identity")
 	}
 	payload := map[string]interface{}{
@@ -31,13 +51,11 @@ func (c *HTTPCloudHealthClient) RecoverCloud(ctx context.Context, request *Cloud
 		"release_digest":         request.ReleaseDigest,
 		"preview_ref":            request.PreviewRef,
 	}
-	var envelope struct {
-		Receipt CloudRecoveryReceipt `json:"receipt"`
-	}
+	var envelope cloudRecoveryEnvelope
 	if err := c.cloudJSON(ctx, http.MethodPost, "/api/v1/deployments/"+url.PathEscape(request.DeploymentID)+"/recovery", payload, http.StatusOK, &envelope); err != nil {
 		return nil, fmt.Errorf("recover cloud deployment %s: %w", request.DeploymentID, err)
 	}
-	if envelope.Receipt.DeploymentID != request.DeploymentID || envelope.Receipt.Action != request.Action {
+	if !envelope.Receipt.matches(request) {
 		return nil, fmt.Errorf("cloud recovery receipt does not match requested identity")
 	}
 	if request.DryRun {
@@ -46,49 +64,32 @@ func (c *HTTPCloudHealthClient) RecoverCloud(ctx context.Context, request *Cloud
 		}
 		return &envelope.Receipt, nil
 	}
-	if envelope.Receipt.Outcome == "pending" || envelope.Receipt.Outcome == "running" {
+	if envelope.Receipt.inProgress() {
 		if strings.TrimSpace(envelope.Receipt.OperationID) == "" {
 			return nil, fmt.Errorf("cloud recovery returned an in-progress receipt without an operation identity")
 		}
 		return c.waitForCloudRecovery(ctx, request, envelope.Receipt.OperationID)
 	}
-	if envelope.Receipt.SchemaVersion != 1 || !validCloudRecoveryOutcome(request.Action, envelope.Receipt) || envelope.Receipt.ExternalReceipt == "" || envelope.Receipt.ObservedAt.IsZero() || envelope.Receipt.DryRun {
-		return nil, fmt.Errorf("cloud recovery returned an incomplete effect receipt")
-	}
-	return &envelope.Receipt, nil
+	return envelope.Receipt.effect("cloud recovery")
 }
 
 func (c *HTTPCloudHealthClient) waitForCloudRecovery(ctx context.Context, request *CloudRecoveryRequest, operationID string) (*CloudRecoveryReceipt, error) {
-	pollInterval := c.pollInterval
-	if pollInterval <= 0 {
-		pollInterval = cloudDeploymentPollInterval
-	}
-	ticker := time.NewTicker(pollInterval)
+	ticker := c.cloudPollTicker()
 	defer ticker.Stop()
+	path := "/api/v1/deployments/" + url.PathEscape(request.DeploymentID) + "/recovery/" + url.PathEscape(operationID)
 	for {
-		var envelope struct {
-			Receipt CloudRecoveryReceipt `json:"receipt"`
-		}
-		path := "/api/v1/deployments/" + url.PathEscape(request.DeploymentID) + "/recovery/" + url.PathEscape(operationID)
+		var envelope cloudRecoveryEnvelope
 		if err := c.cloudJSON(ctx, http.MethodGet, path, nil, http.StatusOK, &envelope); err != nil {
 			return nil, fmt.Errorf("read cloud recovery operation %s: %w", operationID, err)
 		}
-		if envelope.Receipt.DeploymentID != request.DeploymentID || envelope.Receipt.Action != request.Action || envelope.Receipt.OperationID != operationID {
+		if !envelope.Receipt.matches(request) || envelope.Receipt.OperationID != operationID {
 			return nil, fmt.Errorf("cloud recovery operation returned a mismatched receipt")
 		}
-		switch envelope.Receipt.Outcome {
-		case "pending", "running":
-		case "failed":
-			message := envelope.Receipt.Error
-			if message == "" {
-				message = "cloud recovery operation failed"
-			}
-			return nil, fmt.Errorf("%s", message)
-		default:
-			if envelope.Receipt.SchemaVersion != 1 || !validCloudRecoveryOutcome(request.Action, envelope.Receipt) || envelope.Receipt.ExternalReceipt == "" || envelope.Receipt.ObservedAt.IsZero() || envelope.Receipt.DryRun {
-				return nil, fmt.Errorf("cloud recovery operation returned an incomplete effect receipt")
-			}
-			return &envelope.Receipt, nil
+		if envelope.Receipt.Outcome == "failed" {
+			return nil, fmt.Errorf("%s", cmp.Or(envelope.Receipt.Error, "cloud recovery operation failed"))
+		}
+		if !envelope.Receipt.inProgress() {
+			return envelope.Receipt.effect("cloud recovery operation")
 		}
 		select {
 		case <-ctx.Done():
@@ -98,6 +99,7 @@ func (c *HTTPCloudHealthClient) waitForCloudRecovery(ctx context.Context, reques
 	}
 }
 
+// GetCloudRecoveryOperation reads one exact human-started S2C recovery.
 func (c *HTTPCloudHealthClient) GetCloudRecoveryOperation(ctx context.Context, deploymentID, operationID string) (*releases.CloudRecoveryOperation, error) {
 	client, err := c.generatedDeploymentClient(ctx)
 	if err != nil {

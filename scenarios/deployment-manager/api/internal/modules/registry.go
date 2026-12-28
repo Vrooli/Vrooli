@@ -48,6 +48,9 @@ func Initialize(ctx context.Context, db *sql.DB) error {
 	if err := coredb.EnsureSchemas(ctx, db, AllSchemas()...); err != nil {
 		return fmt.Errorf("ensure database schemas: %w", err)
 	}
+	if err := internalreadiness.MigrateLegacyReviewConstraints(ctx, db); err != nil {
+		return fmt.Errorf("migrate review identity constraints: %w", err)
+	}
 	if err := internalreleases.MigrateLegacyReleaseConstraints(ctx, db); err != nil {
 		return fmt.Errorf("migrate release identity constraints: %w", err)
 	}

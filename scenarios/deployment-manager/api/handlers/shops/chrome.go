@@ -1,7 +1,6 @@
 package shops
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
@@ -9,14 +8,13 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strings"
 
 	authority "github.com/vrooli/vrooli/packages/credential-authority-go"
 	ramp "github.com/vrooli/vrooli/packages/delivery-ramp-go"
 )
-
-const chromeOrigin = "https://chromewebstore.googleapis.com"
 
 type revision struct {
 	State                string
@@ -50,73 +48,44 @@ func chromeToken(publisher string) (string, error) {
 	return a.Require(id, "access_token")
 }
 
-func (a Destination) request(ctx context.Context, method, address, token, mime string, body []byte, result any) error {
-	req, err := http.NewRequestWithContext(ctx, method, address, bytes.NewReader(body))
-	if err != nil {
-		return err
-	}
-	if token != "" {
-		req.Header.Set("Authorization", "Bearer "+token)
-	}
-	if mime != "" {
-		req.Header.Set("Content-Type", mime)
-	}
-	r, err := a.client.Do(req)
-	if err != nil {
-		return err
-	}
-	defer r.Body.Close()
-	if r.StatusCode/100 != 2 {
-		return fmt.Errorf("destination returned HTTP %d", r.StatusCode)
-	}
-	if result == nil {
-		return nil
-	}
-	return json.NewDecoder(io.LimitReader(r.Body, 2<<20)).Decode(result)
-}
-
 // Ask the package owner to re-open the archive and verify the manifest key.
 // The browser item, the app and the hash must all match before an upload.
 func (a Destination) extension(ctx context.Context, c destinationConfig, app string, download bool) ([]byte, error) {
-	base, err := a.Resolve(ctx, "scenario-to-extension")
+	api, err := a.ownerAPI(ctx, "scenario-to-extension", "")
 	if err != nil {
 		return nil, err
 	}
-	base = strings.TrimRight(base, "/") + "/api/v1/extension/"
+
 	var status struct {
 		App string `json:"scenario_name"`
 		SHA string `json:"artifact_sha256"`
 	}
-	if err := a.request(ctx, "GET", base+"status/"+c.Build, "", "", nil, &status); err != nil || status.App != app || status.SHA != c.SHA {
+	if err := api.request(ctx, "GET", "/api/v1/extension/status/"+c.Build, nil, "", nil, &status); err != nil || status.App != app || status.SHA != c.SHA {
 		return nil, errors.New("wrong build")
 	}
 
-	return a.extensionArchive(ctx, base, c, download)
+	return api.extensionArchive(ctx, c, download)
 }
 
-func (a Destination) extensionArchive(ctx context.Context, base string, c destinationConfig, download bool) ([]byte, error) {
+func (api destinationAPI) extensionArchive(ctx context.Context, c destinationConfig, download bool) ([]byte, error) {
 	var meta struct {
 		Item    string `json:"extension_id"`
 		SHA     string `json:"artifact_sha256"`
 		Size    int64  `json:"artifact_bytes"`
 		Version string
 	}
-	if err := a.request(ctx, "GET", base+"artifact/"+c.Build+"/metadata?expected_digest="+c.SHA, "", "", nil, &meta); err != nil || meta.Item != c.Item || meta.Version != c.Version || meta.SHA != c.SHA || meta.Size < 1 || meta.Size > 128<<20 {
+	if err := api.request(ctx, "GET", "/api/v1/extension/artifact/"+c.Build+"/metadata", url.Values{"expected_digest": {c.SHA}}, "", nil, &meta); err != nil || meta.Item != c.Item || meta.Version != c.Version || meta.SHA != c.SHA || meta.Size < 1 || meta.Size > 128<<20 {
 		return nil, errors.New("wrong extension")
 	}
 	if !download {
 		return nil, nil
 	}
 
-	return a.downloadExtension(ctx, base, c, meta.Size)
+	return api.downloadExtension(ctx, c, meta.Size)
 }
 
-func (a Destination) downloadExtension(ctx context.Context, base string, c destinationConfig, size int64) ([]byte, error) {
-	req, err := http.NewRequestWithContext(ctx, "GET", base+"download/"+c.Build, nil)
-	if err != nil {
-		return nil, err
-	}
-	r, err := a.client.Do(req)
+func (api destinationAPI) downloadExtension(ctx context.Context, c destinationConfig, size int64) ([]byte, error) {
+	r, err := api.send(ctx, http.MethodGet, "/api/v1/extension/download/"+c.Build, nil, "", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -159,16 +128,17 @@ func (a Destination) chromeRemote(ctx context.Context, c destinationConfig, q ra
 		return refused("Connect the publisher’s Chrome Web Store account.")
 	}
 	name := "publishers/" + c.Publisher + "/items/" + c.Item
-	endpoint := chromeOrigin + "/v2/" + name + ":"
+	api := a.chromeAPI(token)
+	endpoint := "/v2/" + name + ":"
 	var s chromeStatus
-	if err := a.request(ctx, "GET", endpoint+"fetchStatus", token, "", nil, &s); err != nil || s.Name != name || s.ItemID != "" && s.ItemID != c.Item {
+	if err := api.request(ctx, "GET", endpoint+"fetchStatus", nil, "", nil, &s); err != nil || s.Name != name || s.ItemID != "" && s.ItemID != c.Item {
 		return refused("Could not verify the Chrome item or publisher.")
 	}
 	if s.TakenDown || s.Warned {
 		return "stuck", "Check the policy notice in the Chrome dashboard.", nil
 	}
 
-	return a.applyChrome(ctx, c, q, s, token, data)
+	return a.applyChrome(ctx, c, q, s, api, data)
 }
 
 func (s chromeStatus) active() bool {
@@ -176,18 +146,18 @@ func (s chromeStatus) active() bool {
 	return sub.State == "PENDING_REVIEW" || sub.State == "STAGED"
 }
 
-func (a Destination) applyChrome(ctx context.Context, c destinationConfig, q ramp.ShopRequest, s chromeStatus, token string, data []byte) (string, string, error) {
-	endpoint := chromeOrigin + "/v2/" + s.Name + ":"
+func (a Destination) applyChrome(ctx context.Context, c destinationConfig, q ramp.ShopRequest, s chromeStatus, api destinationAPI, data []byte) (string, string, error) {
+	endpoint := "/v2/publishers/" + c.Publisher + "/items/" + c.Item + ":"
 	switch q.Action {
 	case "put":
-		return a.uploadChrome(ctx, c, s, token, data)
+		return api.uploadChrome(ctx, c, s, data)
 	case "submit", "open":
-		return a.publishChrome(ctx, c, q, s, token, endpoint)
+		return a.publishChrome(ctx, c, q, s, api, endpoint)
 	case "halt":
 		if !s.active() || !s.SubmittedItemRevisionStatus.matches(c.Version) {
 			return refused("Only the pending submission for this version can be cancelled.")
 		}
-		if err := a.request(ctx, "POST", endpoint+"cancelSubmission", token, "application/json", []byte("{}"), nil); err != nil {
+		if err := api.request(ctx, "POST", endpoint+"cancelSubmission", nil, "application/json", []byte("{}"), nil); err != nil {
 			return "", "", err
 		}
 		return "halted", "Cancellation requested. Check the review status before submitting again.", nil
@@ -196,13 +166,13 @@ func (a Destination) applyChrome(ctx context.Context, c destinationConfig, q ram
 	return a.chromeVisibility(ctx, c, q, s)
 }
 
-func (a Destination) uploadChrome(ctx context.Context, c destinationConfig, s chromeStatus, token string, data []byte) (string, string, error) {
-	name := s.Name
+func (api destinationAPI) uploadChrome(ctx context.Context, c destinationConfig, s chromeStatus, data []byte) (string, string, error) {
+	name := "publishers/" + c.Publisher + "/items/" + c.Item
 	if s.active() || s.PublishedItemRevisionStatus.matches(c.Version) || s.LastAsyncUploadState == "IN_PROGRESS" {
 		return refused("A review, upload or published copy already exists. Check Chrome before uploading.")
 	}
 	var result struct{ Name, UploadState, CrxVersion string }
-	if err := a.request(ctx, "POST", chromeOrigin+"/upload/v2/"+name+":upload", token, "application/zip", data, &result); err != nil {
+	if err := api.request(ctx, "POST", "/upload/v2/"+name+":upload", nil, "application/zip", data, &result); err != nil {
 		return "", "", err
 	}
 	if result.Name != name || result.UploadState != "SUCCEEDED" || result.CrxVersion != c.Version {
@@ -211,7 +181,7 @@ func (a Destination) uploadChrome(ctx context.Context, c destinationConfig, s ch
 	return "ready_to_send", "Chrome accepted the exact ZIP. It has not been submitted for review.", nil
 }
 
-func (a Destination) publishChrome(ctx context.Context, c destinationConfig, q ramp.ShopRequest, s chromeStatus, token, endpoint string) (string, string, error) {
+func (a Destination) publishChrome(ctx context.Context, c destinationConfig, q ramp.ShopRequest, s chromeStatus, api destinationAPI, endpoint string) (string, string, error) {
 	last, err := a.Ledger.LastTransfer(ctx, q)
 	if err != nil || !sameChromeTransfer(last, q) {
 		return refused("Verify this version’s upload receipt first.")
@@ -229,7 +199,7 @@ func (a Destination) publishChrome(ctx context.Context, c destinationConfig, q r
 		mode = "DEFAULT_PUBLISH"
 	}
 	body, _ := json.Marshal(map[string]any{"publishType": mode, "blockOnWarnings": true})
-	if err := a.request(ctx, "POST", endpoint+"publish", token, "application/json", body, nil); err != nil {
+	if err := api.request(ctx, "POST", endpoint+"publish", nil, "application/json", body, nil); err != nil {
 		return "", "", err
 	}
 	if q.Action == "submit" {
@@ -247,8 +217,7 @@ func (s chromeStatus) canSubmit(last *ramp.ShopReceipt, version string) bool {
 }
 
 func (a Destination) chromeVisibility(ctx context.Context, c destinationConfig, q ramp.ShopRequest, s chromeStatus) (string, string, error) {
-	sub, pub := s.SubmittedItemRevisionStatus, s.PublishedItemRevisionStatus
-
+	pub := s.PublishedItemRevisionStatus
 	if pub.State == "PUBLISHED" && pub.matches(c.Version) {
 		if q.Action == "observe" {
 			if !a.publicItem(ctx, c.Item) {
@@ -262,29 +231,47 @@ func (a Destination) chromeVisibility(ctx context.Context, c destinationConfig, 
 	// transfer before exposing the next decision. Observation alone cannot
 	// authorize publishing someone else's staged upload.
 	last, err := a.Ledger.LastTransfer(ctx, q)
-	matched := err == nil && sameChromeTransfer(last, q)
-	if sub.matches(c.Version) {
+	if err != nil || !sameChromeTransfer(last, q) {
+		last = nil
+	}
+	return s.reviewStatus(last, c.Version)
+}
+
+func (s chromeStatus) reviewStatus(last *ramp.ShopReceipt, version string) (string, string, error) {
+	sub := s.SubmittedItemRevisionStatus
+	if sub.matches(version) {
 		switch sub.State {
 		case "PENDING_REVIEW":
 			return "in_review", "Chrome is reviewing this version.", nil
 		case "STAGED":
-			if matched && last.Action == "open" {
-				return "waiting", "Publication was requested. Check again when Chrome updates the public listing.", nil
-			}
-			if !matched || !sub.canPublish(last, c.Version) {
-				return "needs_you", "Chrome shows a staged version, but its submission receipt is missing. Check the publisher dashboard.", nil
-			}
-			return "ready", "Chrome approved this staged version. Public release needs confirmation.", nil
+			return sub.stagedStatus(last, version)
 		case "REJECTED":
 			return "stuck", "Chrome rejected the submission. Read the review and correct the extension.", nil
 		case "CANCELLED":
 			return "halted", "Chrome cancelled the submission.", nil
 		}
 	}
-	if matched && s.canSubmit(last, c.Version) && s.LastAsyncUploadState == "SUCCEEDED" && sub.State == "" {
+	if last != nil && s.canSubmit(last, version) && s.LastAsyncUploadState == "SUCCEEDED" && sub.State == "" {
 		return "ready_to_send", "Chrome accepted the private ZIP. Send it for review when the listing is complete.", nil
 	}
 	return "needs_you", "Check the publisher dashboard. Chrome did not confirm this version.", nil
+}
+
+func (sub revision) stagedStatus(last *ramp.ShopReceipt, version string) (string, string, error) {
+	if last != nil && last.Action == "open" {
+		return "waiting", "Publication was requested. Check again when Chrome updates the public listing.", nil
+	}
+	if last == nil || !sub.canPublish(last, version) {
+		return "needs_you", "Chrome shows a staged version, but its submission receipt is missing. Check the publisher dashboard.", nil
+	}
+	return "ready", "Chrome approved this staged version. Public release needs confirmation.", nil
+}
+
+func listingRedirect(next *http.Request, via []*http.Request) error {
+	if len(via) > 4 || next.URL.Scheme != "https" || next.URL.Host != "chromewebstore.google.com" || next.URL.User != nil {
+		return http.ErrUseLastResponse
+	}
+	return nil
 }
 
 // A publisher status is private evidence. Require an anonymous listing on
@@ -294,7 +281,10 @@ func (a Destination) publicItem(ctx context.Context, item string) bool {
 	if err != nil {
 		return false
 	}
-	response, err := a.public.Do(req)
+	client := *a.public
+	client.Jar = nil
+	client.CheckRedirect = listingRedirect
+	response, err := client.Do(req)
 	if err != nil {
 		return false
 	}

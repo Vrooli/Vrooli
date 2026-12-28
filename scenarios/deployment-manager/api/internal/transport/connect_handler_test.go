@@ -126,13 +126,21 @@ func TestTypedReleaseAdapterUsesCanonicalView(t *testing.T) {
 
 func TestTypedReleaseDossierAdapterUsesCanonicalView(t *testing.T) {
 	h := (&Handler{}).WithReleaseDossierHandler(func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte(`{"schema_version":1,"generated_at":"2026-09-08T00:00:00Z","release":{"id":"r1","profile_id":"p1","git_commit_hash":"abc","release_version":"1.2.3","channel":"stable","status":"published"},"health":{"release_id":"r1","status":"healthy","observed_at":"2026-09-08T00:00:00Z","publication_verified":true,"client_updates_healthy":true},"missing_proof":[]}`))
+		_, _ = w.Write([]byte(`{"schema_version":1,"generated_at":"2026-09-08T00:00:00Z","release":{"id":"r1","operation_id":"op1","profile_id":"p1","git_commit_hash":"abc","release_version":"1.2.3","channel":"stable","status":"published","verification_evidence":[{"platform":"linux","channel":"stable","expected_version":"1.2.3","observed_version":"1.2.3","sha512_match":true,"match":true,"checked_at":"2026-09-08T00:00:00Z"}]},"health":{"release_id":"r1","status":"healthy","observed_at":"2026-09-08T00:00:00Z","publication_verified":true,"client_updates_healthy":true},"missing_proof":[]}`))
 	}).WithReadAuthorization(func(context.Context) error { return nil })
 	response, err := (releasesService{h}).Dossier(context.Background(), connect.NewRequest(&releasesv1.GetReleaseDossierRequest{ReleaseId: "r1"}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if response.Msg.GetDossier().GetRelease().GetReleaseId() != "r1" || response.Msg.GetDossier().GetHealth().GetStatus() != "healthy" {
+	view := response.Msg.GetDossier().GetRelease()
+	if view.GetOperationId() != "op1" || len(view.GetVerificationEvidence()) != 1 {
+		t.Fatalf("missing release operation or checks: %+v", view)
+	}
+	check := view.VerificationEvidence[0]
+	if !check.Match || !check.Sha512Match || check.ObservedVersion != "1.2.3" || check.CheckedAt == nil {
+		t.Fatalf("missing check evidence: %+v", check)
+	}
+	if view.GetReleaseId() != "r1" || response.Msg.GetDossier().GetHealth().GetStatus() != "healthy" {
 		t.Fatalf("typed dossier response = %+v", response.Msg)
 	}
 }
@@ -347,6 +355,8 @@ func TestInvokeMapsHTTPAndDecodeFailures(t *testing.T) {
 		{"conflict", http.StatusConflict, `{"error":"duplicate"}`, connect.CodeAlreadyExists},
 		{"unauthorized", http.StatusUnauthorized, `{"error":"auth"}`, connect.CodeUnauthenticated},
 		{"forbidden", http.StatusForbidden, `{"error":"forbidden"}`, connect.CodePermissionDenied},
+		{"verification blocked", http.StatusPreconditionFailed, `{"error":"check service health"}`, connect.CodeFailedPrecondition},
+		{"owner unavailable", http.StatusServiceUnavailable, `{"error":"service unavailable"}`, connect.CodeUnavailable},
 		{"server error", http.StatusInternalServerError, `{"error":"broken"}`, connect.CodeInternal},
 	}
 	for _, tc := range tests {
@@ -391,5 +401,22 @@ func TestFieldAndStatusHelpers(t *testing.T) {
 		if got := codeForStatus(status); got != want {
 			t.Errorf("codeForStatus(%d) = %s, want %s", status, got, want)
 		}
+	}
+}
+
+func TestTypedCloseUnapprovedCloudReleaseReturnsDecisionAndOwnerProof(t *testing.T) {
+	h := &Handler{authorize: func(context.Context) error { return nil }}
+	var path string
+	h.WithReleaseOperationClosureHandler(func(w http.ResponseWriter, r *http.Request) {
+		path = r.URL.Path
+		_, _ = w.Write([]byte(`{"operation_id":"release-op-r1","release_id":"r1","profile_id":"p1","status":"failed","cloud_step":{"state":"recovery_decision_required","publication_closure":{"closed_by":"operator","original_evidence_digest":"old","current_evidence_digest":"fresh","observed_bundle_sha256":"owner-bundle","observed_healthy":true}}}`))
+	})
+	result, err := (releasesService{h}).CloseUnapprovedCloudRelease(context.Background(), connect.NewRequest(&releasesv1.CloseUnapprovedCloudReleaseRequest{OperationId: "release-op-r1"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	proof := result.Msg.GetOperation().GetCloudStep().GetPublicationClosure()
+	if path != "/api/v1/release-operations/release-op-r1/close-unapproved-cloud" || proof.GetClosedBy() != "operator" || proof.GetObservedBundleSha256() != "owner-bundle" || !proof.GetObservedHealthy() || proof.GetCurrentEvidenceDigest() != "fresh" || proof.GetOriginalEvidenceDigest() != "old" {
+		t.Fatalf("closure at %q: %+v", path, proof)
 	}
 }

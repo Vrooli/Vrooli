@@ -103,8 +103,11 @@ type Operation struct {
 	CompletedAt                   *time.Time                `json:"completed_at,omitempty"`
 	CloudStep                     *CloudStep                `json:"cloud_step,omitempty"`
 	CloudRecoveryHandoff          *CloudRecoveryHandoff     `json:"cloud_recovery_handoff,omitempty"`
+	CloudExistingDeploymentID     string                    `json:"cloud_existing_deployment_id,omitempty"`
+	CloudTargetID                 string                    `json:"cloud_target_id,omitempty"`
 	CloudSpendQuoteIdempotencyKey string                    `json:"cloud_spend_quote_idempotency_key,omitempty"`
 	CloudComputeManagerInstanceID string                    `json:"cloud_compute_manager_instance_id,omitempty"`
+	CloudQualificationReceiptID   string                    `json:"cloud_qualification_receipt_id,omitempty"`
 	CloudAcquireCompute           bool                      `json:"cloud_acquire_compute,omitempty"`
 	CloudAcquireRegion            string                    `json:"cloud_acquire_region,omitempty"`
 	CloudAcquireIdempotencyKey    string                    `json:"cloud_acquire_idempotency_key,omitempty"`
@@ -124,6 +127,7 @@ const (
 
 // Release is a canonical publish attempt for a profile at a given commit/channel.
 type Release struct {
+	OperationID           string                `json:"operation_id,omitempty"`
 	ID                    string                `json:"id"`
 	ProfileID             string                `json:"profile_id"`
 	DeploymentID          string                `json:"deployment_id,omitempty"`
@@ -377,17 +381,15 @@ type VerificationItem struct {
 
 // Repository is the storage seam for releases and their per-platform rows.
 type Repository interface {
-	// Insert creates a release with its per-platform rows. Must run inside a
-	// transaction that has acquired the profile-scoped advisory lock so that
-	// concurrent callers for the same profile observe the UNIQUE constraint
-	// correctly. The repository is also responsible for marking older
-	// releases as superseded on successful publish.
+	// Insert creates a release with its platform rows for inline execution.
 	Insert(ctx context.Context, release *Release) error
 
 	// Get retrieves a release by id, including its platform rows.
 	Get(ctx context.Context, releaseID string) (*Release, error)
 	GetByIdempotencyKey(ctx context.Context, profileID, key string) (*Release, error)
-	InsertOperation(ctx context.Context, operation *Operation) error
+	// InsertWithOperation atomically admits one active operation per profile
+	// and commits the release, platform rows and request snapshot together.
+	InsertWithOperation(ctx context.Context, release *Release, operation *Operation) error
 	GetOperation(ctx context.Context, operationID string) (*Operation, error)
 	ListActiveOperations(ctx context.Context) ([]*Operation, error)
 	UpdateOperation(ctx context.Context, operationID, status, stage, errMsg string) error
@@ -414,13 +416,12 @@ type Repository interface {
 	// platform row, without requiring an artifact id.
 	MarkPlatformStatus(ctx context.Context, releaseID, platform, status, errMsg string) error
 
-	// MarkSuperseded sets older releases for the same profile+channel to
+	// MarkSuperseded sets older releases for the same deployment, profile and channel to
 	// superseded once a newer release reaches published.
 	MarkSuperseded(ctx context.Context, profileID, channel, exceptReleaseID string) error
 
-	// AcquireProfileLock takes a transaction-scoped advisory lock for the
-	// given profile. Returns true if the lock was acquired, false if another
-	// release orchestration is already in flight.
+	// AcquireProfileLock serializes inline orchestration only. Durable launches
+	// are admitted atomically by InsertWithOperation.
 	AcquireProfileLock(ctx context.Context, profileID string) (bool, func(), error)
 
 	// RecordReadinessWaiver records an actor-bound exception for one exact
@@ -457,6 +458,7 @@ type StartRequest struct {
 	CloudRunPreflight             bool            `json:"cloud_run_preflight,omitempty"`
 	CloudSpendQuoteIdempotencyKey string          `json:"cloud_spend_quote_idempotency_key,omitempty"`
 	CloudComputeManagerInstanceID string          `json:"cloud_compute_manager_instance_id,omitempty"`
+	CloudQualificationReceiptID   string          `json:"cloud_qualification_receipt_id,omitempty"`
 	CloudAcquireCompute           bool            `json:"cloud_acquire_compute,omitempty"`
 	CloudAcquireRegion            string          `json:"cloud_acquire_region,omitempty"`
 	CloudAcquireIdempotencyKey    string          `json:"-"`

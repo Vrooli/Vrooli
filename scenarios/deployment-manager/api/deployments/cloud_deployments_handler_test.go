@@ -23,7 +23,7 @@ func (f *cloudDeploymentReaderFake) ListScenarioDeployments(_ context.Context, s
 func TestCloudDeploymentsRequiresReadAndExactScenario(t *testing.T) {
 	last := time.Date(2026, 12, 9, 1, 0, 0, 0, time.UTC)
 	reader := &cloudDeploymentReaderFake{items: []CloudDeploymentOption{{DeploymentID: "dep-1", ScenarioID: "landing-page-business-suite", Environment: "production", TargetID: "machine:node-1", Name: "LPBS", Status: "healthy", LastDeployed: &last}}}
-	h := NewCloudDeploymentsHandler(reader, func(*http.Request) error { return errors.New("denied") })
+	h := NewCloudDeploymentsHandler(CloudInventory{Reader: reader}, func(*http.Request) error { return errors.New("denied") })
 	request := httptest.NewRequest(http.MethodGet, "/api/v1/cloud/deployments?scenario_id=landing-page-business-suite", nil)
 	response := httptest.NewRecorder()
 	h.List(response, request)
@@ -31,7 +31,7 @@ func TestCloudDeploymentsRequiresReadAndExactScenario(t *testing.T) {
 		t.Fatalf("unauthorized list status=%d forwarded scenario=%q", response.Code, reader.sample)
 	}
 
-	h = NewCloudDeploymentsHandler(reader, nil)
+	h = NewCloudDeploymentsHandler(CloudInventory{Reader: reader}, nil)
 	request = httptest.NewRequest(http.MethodGet, "/api/v1/cloud/deployments", nil)
 	response = httptest.NewRecorder()
 	h.List(response, request)
@@ -55,5 +55,13 @@ func TestCloudDeploymentsRequiresReadAndExactScenario(t *testing.T) {
 		if strings.Contains(body, forbidden) {
 			t.Fatalf("response leaked forbidden locator detail %q: %s", forbidden, body)
 		}
+	}
+}
+
+func TestCloudSetupReceivesEmptyInventoryArray(t *testing.T) {
+	w := httptest.NewRecorder()
+	NewCloudDeploymentsHandler(CloudInventory{Reader: &cloudDeploymentReaderFake{}}, nil).List(w, httptest.NewRequest(http.MethodGet, "/api/v1/cloud/deployments?scenario_id=web-console", nil))
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"deployments":[]`) {
+		t.Fatalf("setup inventory %s", w.Body.String())
 	}
 }

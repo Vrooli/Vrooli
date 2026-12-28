@@ -75,9 +75,39 @@ def walk(browser, width, height, temp):
     try:
         page.goto(origin)
         expect(page.get_by_test_id("shop-door")).to_have_count(9)
-        if os.getenv("NASHIRA_BROWSER_PLUGIN"):
+        if os.getenv("NASHIRA_BROWSER_STORES") and os.getenv("NASHIRA_BROWSER_REVIEW"):
+            from store_tracking import exercise_tracking
+            exercise_tracking(page, tap, button, shot)
+        elif os.getenv("NASHIRA_BROWSER_PLUGIN"):
             tap(button("AI directories Not here"))
             expect(page.get_by_test_id("shop-heading")).to_have_text("AI directories")
+            tap(page.get_by_role("link",name="Review package"))
+            expect(button("Make local package")).to_be_enabled()
+            shot("plugin-setup")
+            revision=page.locator("#plugin-revision")
+            revision.fill("not-a-commit")
+            expect(button("Make release package")).to_be_disabled()
+            revision.fill("")
+            if width < 600:
+                tap(button("Make local package"))
+            else:
+                button("Make local package").press("Enter")
+            expect(page.get_by_text("Installed twice.",exact=False)).to_be_visible()
+            page.reload()
+            expect(page.get_by_text("fedcba9876543210", exact=True)).to_be_visible()
+            assert not any(r[1].endswith("/open") for r in calls)
+            shot("plugin-private")
+            page.evaluate("localStorage.setItem('nashira.theme','dark')")
+            page.reload()
+            expect(page.get_by_text("fedcba9876543210", exact=True)).to_be_visible()
+            tap(page.get_by_text("Try it in an assistant"))
+            expect(page.get_by_text("scenario-to-plugin package show fedcba9876543210")).to_be_visible()
+            shot("plugin-private-dark")
+            with page.expect_download() as saved:
+                tap(page.get_by_role("link", name="Download private package"))
+            assert saved.value.suggested_filename == "plugin-fedcba9876543210.tar.gz"
+            assert saved.value.path().read_bytes() == b"private test package"
+            tap(page.get_by_role("link",name="View AI directories"))
             tap(button("Check requirements"))
             expect(page.get_by_text("The saved package matches.",exact=False)).to_be_visible()
             publish = button("Hold to open")
@@ -100,7 +130,15 @@ def walk(browser, width, height, temp):
             expect(page.locator(".bigfac .tag")).to_contain_text("LISTED")
             expect(publish).to_have_count(0)
             expect(button("Hold to close")).to_have_count(0)
+            panel = page.get_by_role("region", name="Agent plugin")
+            for text in ("Registry listing confirmed", "Install the listed package", "Find the tool", "Verify a result"):
+                expect(panel.get_by_text(text, exact=True)).to_be_visible()
+            expect(page.get_by_text("Pays", exact=True)).to_have_count(0)
+            expect(page.get_by_text("separate test checkout", exact=False)).to_have_count(0)
+            assert not any(r[1].endswith("/shopper/walk") for r in calls), calls
             shot("listed")
+            panel.evaluate("e=>e.scrollIntoView({block:'start',behavior:'instant'})")
+            shot("assistant-checks")
             tap(button("The street"))
             expect(button("AI directories Listed")).to_be_visible()
             shot("listing-street")
@@ -141,6 +179,16 @@ def walk(browser, width, height, temp):
             shot("listed")
         elif os.getenv("NASHIRA_BROWSER_ACTIVITY"):
             heading = page.get_by_test_id("street-heading")
+
+            def expect_aquila(open_shops):
+                if os.getenv("NASHIRA_BROWSER_CAPTURES") == "1":
+                    expect(heading).to_have_text(f"Aquila is open in {open_shops} shops")
+                else:
+                    # Without the captured Linux walk, each open shop still
+                    # needs a first walk. Show the count under that warning.
+                    expect(heading).to_have_text("No shopper walk for Aquila")
+                    expect(page.locator(".hd p")).to_contain_text(f"Open in {open_shops} shops.")
+
             expect(heading).to_have_text("Open in 4 of 9 shops")
             sales = button("$39.21 after fees this month")
             expect(sales).to_be_visible()
@@ -360,7 +408,7 @@ def walk(browser, width, height, temp):
             shot("compose")
             tap(button("Cancel"))
             tab("Street")
-            expect(heading).to_have_text("Aquila is open in 3 shops")
+            expect_aquila(3)
             expect(button("$27.86 after fees this month")).to_be_visible()
             shot("aquila")
             tap(button("AI directories Building"))
@@ -503,13 +551,15 @@ def walk(browser, width, height, temp):
             with page.expect_response(lambda r: urlsplit(r.url).path == path) as changed:
                 hold(close)
             assert changed.value.json()["state"] == "closed"
-            expect(page.locator(".under [role=status]")).to_contain_text("withdrawn")
-            expect(page.locator(".under [role=status]")).to_be_in_viewport(ratio=1)
+            receipt = page.locator(".operation-receipt[role=status]")
+            expect(receipt).to_contain_text("withdrawn")
+            expect(receipt).to_be_focused()
+            expect(receipt).to_be_in_viewport(ratio=1)
             shot("withdrawn")
             page.reload()
             expect(page.locator(".ft p",has_text="Closed")).to_be_visible()
             tap(button("The street"))
-            expect(heading).to_have_text("Aquila is open in 2 shops")
+            expect_aquila(2)
             shot("after")
             if os.getenv("NASHIRA_BROWSER_CAPTURES") == "1":
                 tap(button("Linux Open"))
@@ -649,6 +699,7 @@ def walk(browser, width, height, temp):
                     tap(page.get_by_test_id("add-app"))
                     page.get_by_test_id("app-search").press_sequentially(name, delay=90)
                     tap(page.locator(".arow").filter(has_text=name).first)
+                    tap(page.get_by_text("Choose shops", exact=True))
                     expect(page.locator(".destinations button")).to_have_count(9)
                     tap(page.locator(".destinations button").last)
                     expect(page.locator(".destinations [aria-pressed=true]")).to_have_count(8)
@@ -787,9 +838,14 @@ def walk(browser, width, height, temp):
             expect(page.get_by_test_id("street-heading")).to_contain_text("Nooch")
             tap(page.get_by_test_id("shop-door").first)
             expect(page.get_by_test_id("shop-heading")).to_have_text("Your website")
-            tap(button("Check requirements"))
-            expect(page.locator(".under [role=status]")).to_be_visible()
-            expect(page.locator(".under [role=status]")).to_be_in_viewport(ratio=1)
+            with page.expect_response(lambda r: urlsplit(r.url).path == "/api/v1/shops/website/check") as checked:
+                tap(button("Check requirements"))
+            refused = checked.value.json()
+            assert refused["state"] == "refused" and "Web address" in refused["message"], refused
+            receipt = page.locator(".operation-receipt[role=alert]")
+            expect(receipt).to_contain_text(refused["message"])
+            expect(receipt).to_be_focused()
+            expect(receipt).to_be_in_viewport(ratio=1)
             shot("shop")
             tap(button("Edit listing"))
             expect(page.locator(".posters figure").first).to_be_visible()
@@ -988,7 +1044,10 @@ def encode_video(page, filename):
 
 with sync_playwright() as playwright, TemporaryDirectory() as tmp:
     chromium = playwright.chromium.launch(executable_path="/usr/bin/google-chrome",args=["--no-sandbox"])
-    if width := (os.getenv("NASHIRA_BROWSER_ACTIVITY") or os.getenv("NASHIRA_BROWSER_REVIEW") or os.getenv("NASHIRA_BROWSER_PLUGIN")):
+    if width := os.getenv("NASHIRA_BROWSER_SETUP"):
+        from deployment_setup import run
+        run(chromium, int(width), origin, tmp, out, encode_video)
+    elif width := (os.getenv("NASHIRA_BROWSER_ACTIVITY") or os.getenv("NASHIRA_BROWSER_REVIEW") or os.getenv("NASHIRA_BROWSER_PLUGIN")):
         width = int(width)
         walk(chromium, width, {1440:900,390:844}[width], tmp)
     elif os.getenv("NASHIRA_BROWSER_SCALE") == "populated":
@@ -998,6 +1057,8 @@ with sync_playwright() as playwright, TemporaryDirectory() as tmp:
             size = {"width":width, "height":height}
             page = chromium.new_page(viewport=size, has_touch=width==390, record_video_dir=tmp, record_video_size=size)
             page.route("**/*", lambda r: r.continue_() if r.request.url.startswith(origin + "/") else r.abort())
+            reads = []
+            page.on("request", lambda request: reads.append(request.url))
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.goto(origin, wait_until="commit")
@@ -1010,6 +1071,8 @@ with sync_playwright() as playwright, TemporaryDirectory() as tmp:
                 raise
             expect(page.get_by_test_id("shop-door").nth(1)).to_contain_text("23 apps")
             timings[width] = page.evaluate("performance.now()")
+            assert len([url for url in reads if "/shops/portfolio?" in url]) == 1
+            assert not any("/shops?app=" in url for url in reads)
             expect(page.get_by_test_id("app-tray").locator("img")).to_have_count(40)
             page.wait_for_timeout(500)
             expect(page.get_by_test_id("app-tray").locator("img[hidden]")).to_have_count(0)
@@ -1098,6 +1161,7 @@ with sync_playwright() as playwright, TemporaryDirectory() as tmp:
         preview.get_by_test_id("add-app").tap()
         preview.get_by_test_id("app-search").fill("Aquila")
         preview.locator(".arow").filter(has_text="Aquila").first.tap()
+        preview.get_by_text("Choose shops", exact=True).tap()
         expect(preview.locator(".destinations button")).to_have_count(9)
         expect(preview.get_by_text("Save opening plan")).to_be_in_viewport(ratio=1)
         expect(preview.get_by_text("Checking…",exact=True)).to_have_count(0)

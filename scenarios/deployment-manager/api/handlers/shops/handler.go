@@ -9,6 +9,7 @@ import (
 	"deployment-manager/internal/office"
 	"deployment-manager/internal/shopper"
 	"deployment-manager/internal/shops"
+	"deployment-manager/releases"
 	"deployment-manager/shared"
 	"encoding/json"
 	"errors"
@@ -29,17 +30,20 @@ type Handler struct {
 	Adapters map[string]ramp.ShopAdapter
 }
 type View struct {
-	WalkHistory     string                  `json:"walk_history,omitempty"`
-	StorePage       *listing.StorePage      `json:"store_page,omitempty"`
-	CompletedFields []string                `json:"completed_fields,omitzero"`
-	TrialProfile    string                  `json:"trial_profile,omitempty"`
-	ChromeItem      string                  `json:"chrome_item,omitempty"`
-	Platform        string                  `json:"platform"`
-	Opening         *office.Opening         `json:"opening,omitempty"`
-	Changes         []office.QuestionChange `json:"changes,omitempty"`
-	Profile         string                  `json:"profile,omitempty"`
-	ApprovalID      string                  `json:"approval_id,omitempty"`
-	ReleaseID       string                  `json:"release_id,omitempty"`
+	DesktopCandidate *releases.DesktopCandidate `json:"desktop_candidate,omitempty"`
+	PrivateInstaller bool                       `json:"private_installer,omitempty"`
+	StoreReview      *StoreReview               `json:"store_review,omitempty"`
+	WalkHistory      string                     `json:"walk_history,omitempty"`
+	StorePage        *listing.StorePage         `json:"store_page,omitempty"`
+	CompletedFields  []string                   `json:"completed_fields,omitzero"`
+	TrialProfile     string                     `json:"trial_profile,omitempty"`
+	ChromeItem       string                     `json:"chrome_item,omitempty"`
+	Platform         string                     `json:"platform"`
+	Opening          *office.Opening            `json:"opening,omitempty"`
+	Changes          []office.QuestionChange    `json:"changes,omitempty"`
+	Profile          string                     `json:"profile,omitempty"`
+	ApprovalID       string                     `json:"approval_id,omitempty"`
+	ReleaseID        string                     `json:"release_id,omitempty"`
 	ramp.Shop
 	State      string            `json:"state"`
 	Version    string            `json:"version"`
@@ -51,10 +55,16 @@ type View struct {
 }
 
 func (h *Handler) RegisterRoutes(r *mux.Router) {
+	r.HandleFunc("/api/v1/shops/activity", h.activity).Methods("GET")
+	r.HandleFunc("/api/v1/shops/source", committedSource).Methods("GET")
+	r.HandleFunc("/api/v1/shops/portfolio", h.portfolio).Methods("GET")
 	r.HandleFunc("/api/v1/apps/{app}/icon", Icon).Methods("GET")
+	r.HandleFunc("/api/v1/shops/website/destination", h.desktopDestination).Methods("POST")
+	r.HandleFunc("/api/v1/shops/{shop}/installer", h.installer).Methods("GET")
 	r.HandleFunc("/api/v1/shops/{shop}/trial", h.trial).Methods("GET")
 	r.HandleFunc("/api/v1/shops/{shop}/notes", h.notes).Methods("POST")
 	r.HandleFunc("/api/v1/shops", h.list).Methods("GET")
+	r.HandleFunc("/api/v1/shops/dir/preparation", h.pluginSetup).Methods("GET", "POST")
 	r.HandleFunc("/api/v1/shops/{shop}/{action}", h.call).Methods("POST")
 }
 
@@ -105,6 +115,7 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) shopViews(ctx context.Context, app, platform, channel, profile string, draft *ramp.Listing, settings office.State, papers []office.Paper) ([]View, string) {
+	reviews := h.storeReviews(ctx, app, profile)
 	views := make([]View, 0, len(h.Catalog))
 	now := time.Now()
 	for _, raw := range h.Catalog {
@@ -124,12 +135,7 @@ func (h *Handler) shopViews(ctx context.Context, app, platform, channel, profile
 				v.Parts = append(v.Parts, needs...)
 			}
 		}
-		if h.Adapters[shop.ID] == nil {
-			v.Parts = append(v.Parts, ramp.Part{What: "Connect this shop", Who: "agent", Proof: "A working shop adapter"})
-		} else if slices.Contains(shop.Accepts, platform) {
-			v.Actions = []string{"check", "pack"}
-		}
-
+		h.offeredActions(&v, reviews[shop.ID])
 		if reason := h.projectShop(ctx, &v, app, platform, channel); reason != "" {
 			return nil, reason
 		}
@@ -140,6 +146,17 @@ func (h *Handler) shopViews(ctx context.Context, app, platform, channel, profile
 	}
 
 	return views, ""
+}
+
+func (h *Handler) offeredActions(v *View, review *StoreReview) {
+	if review != nil && h.Adapters[v.ID] == nil {
+		v.StoreReview = review
+		v.Actions = []string{}
+	} else if h.Adapters[v.ID] == nil {
+		v.Parts = append(v.Parts, ramp.Part{What: "Connect this shop", Who: "agent", Proof: "A working shop adapter"})
+	} else if slices.Contains(v.Accepts, v.Platform) {
+		v.Actions = []string{"check", "pack"}
+	}
 }
 
 func (h *Handler) projectShop(ctx context.Context, v *View, app, platform, channel string) string {
@@ -175,32 +192,36 @@ type checkedAdapter struct {
 	adapter  ramp.ShopAdapter
 }
 
-func (a checkedAdapter) Call(ctx context.Context, q ramp.ShopRequest) (string, string, error) {
+func (a checkedAdapter) Call(ctx context.Context, q ramp.ShopRequest) (string, string, string, error) {
 	d, err := a.listings.Get(ctx, q.App)
 	if err != nil {
-		return "refused", "Check the app name and listing.", nil
+		return "refused", "Check the app name and listing.", "", nil
 	}
 
 	switch q.Action {
 	case "check", "open", "submit", "restore":
 		if a.office == nil {
-			return "refused", "Cannot check the seller.", nil
+			return "refused", "Cannot check the seller.", "", nil
 		}
 		parts, err := a.office.ReleaseParts(ctx, a.shop.ID, q.Platform, d)
 		if err != nil {
-			return "refused", "Cannot check the seller and listing.", nil
+			return "refused", "Cannot check the seller and listing.", "", nil
 		}
 		if len(parts) > 0 {
-			return "refused", parts[0].What, nil
+			return "refused", parts[0].What, "", nil
 		}
 	}
 	if a.adapter == nil {
-		return "refused", "This shop has no connected adapter.", nil
+		return "refused", "This shop has no connected adapter.", "", nil
 	}
 	if !slices.Contains(a.shop.Accepts, q.Platform) {
-		return "refused", "This shop does not accept that platform.", nil
+		return "refused", "This shop does not accept that platform.", "", nil
 	}
-	return a.adapter.Call(ctx, q)
+	if site, ok := a.adapter.(Website); ok && q.Action == "pack" {
+		return site.pack(ctx, q)
+	}
+	state, message, err := a.adapter.Call(ctx, q)
+	return state, message, "", err
 }
 
 func (h *Handler) call(w http.ResponseWriter, r *http.Request) {
@@ -258,7 +279,8 @@ func (h *Handler) execute(w http.ResponseWriter, r *http.Request, q ramp.ShopReq
 		if q.Shop == "vrooli" || q.Shop == "dir" {
 			ctx = context.WithValue(ctx, ownerSession{}, authn.SignedInBearer(r.Header))
 		}
-		receipt, err := h.Ledger.Call(ctx, q, checkedAdapter{h.Office, shop, h.Listings, h.Adapters[q.Shop]})
+		adapter := checkedAdapter{h.Office, shop, h.Listings, h.Adapters[q.Shop]}
+		receipt, err := h.Ledger.CallTracked(ctx, q, adapter.Call)
 		switch {
 		case errors.Is(err, shops.ErrInvalid):
 			shared.JSONError(w, err.Error(), 400)

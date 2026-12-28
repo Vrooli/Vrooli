@@ -84,6 +84,24 @@ func (c *Commands) reconcile(in input) (*pb.ReconcileReleaseResponse, error) {
 	return r, err
 }
 
+// A cloud reconciliation confirms the running bundle without changing
+// publication or recording download evidence. Keep desktop results separate.
+func renderReconciledRelease(response *pb.ReconcileReleaseResponse) error {
+	release := response.GetRelease()
+	kind := release.GetDestinationRevision().GetKind()
+	if (kind != "cloud" && kind != "cloud-provision") || release.GetDeploymentId() == "" || release.GetOperationId() == "" ||
+		len(release.GetVerificationEvidence()) > 0 || len(release.GetClientUpdateReceipts()) > 0 {
+		return display(release, renderReleaseDetail)
+	}
+	return cliapp.RenderListReport(os.Stdout, cliapp.ListReport{
+		Summary: []string{
+			fmt.Sprintf("Service check passed on %s. The running bundle matches this release.", release.DeploymentId),
+			fmt.Sprintf("Release %s remains %s on %s.", release.ReleaseId, release.Status, release.Channel),
+		},
+		RetrievalHints: []string{"For a fresh observation with bundle details, run deployment-manager releases observe-cloud-health " + release.OperationId},
+	})
+}
+
 // renderStartResult prints either the durable operation or the completed
 // release envelope returned by start.
 func renderStartResult(body []byte) error {
@@ -123,4 +141,16 @@ func renderStartResult(body []byte) error {
 		report.Changes = append(report.Changes, fmt.Sprintf("Steps: %d", len(env.Steps)))
 	}
 	return cliapp.RenderMutationReport(os.Stdout, report)
+}
+
+func (c *Commands) prepareCloudDestination(in input) (*pb.PrepareCloudDestinationResponse, error) {
+	version, err := strconv.ParseUint(in.Flag("expected-profile-version"), 10, 32)
+	if err != nil || version == 0 {
+		return nil, errors.New("expected-profile-version must be greater than zero")
+	}
+	resp, err := call(c.operationClient.PrepareCloudDestination, &pb.PrepareCloudDestinationRequest{ProfileId: in.Positional("profile_id"), ExpectedProfileVersion: uint32(version), Environment: in.Flag("environment"), DeploymentId: in.Flag("deployment-id"), TargetId: in.Flag("target-id"), AcquireRegion: in.Flag("acquire-region")})
+	if err == nil && resp.GetDestination().GetDestinationRevisionId() == "" {
+		return nil, errors.New("missing cloud destination revision")
+	}
+	return resp, err
 }

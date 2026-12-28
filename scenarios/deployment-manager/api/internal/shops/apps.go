@@ -19,6 +19,8 @@ type App struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
 	Brand       string `json:"brand,omitempty"`
+	Cloud       bool   `json:"cloud,omitempty"`
+	Plugin      bool   `json:"plugin,omitempty"`
 }
 
 func visibleScenario(entry os.DirEntry) bool {
@@ -77,8 +79,10 @@ func collectApps(root string, contract *repocontract.Contract, entries []os.DirE
 
 func parseApp(id string, raw []byte) (App, error) {
 	var doc struct {
-		Service  struct{ Name, DisplayName, Description string }
-		Branding struct{ Brand string }
+		Service    struct{ Name, DisplayName, Description string }
+		Branding   struct{ Brand string }
+		Deployment struct{ Listeners []json.RawMessage }
+		Plugin     map[string]json.RawMessage
 	}
 	if json.Unmarshal(raw, &doc) != nil || doc.Service.Name == "" {
 		return App{}, fmt.Errorf("invalid app manifest for %s", id)
@@ -87,5 +91,5 @@ func parseApp(id string, raw []byte) (App, error) {
 	if name == "" {
 		name = doc.Service.Name
 	}
-	return App{ID: id, Name: name, Description: doc.Service.Description, Brand: doc.Branding.Brand}, nil
+	return App{ID: id, Name: name, Description: doc.Service.Description, Brand: doc.Branding.Brand, Cloud: len(doc.Deployment.Listeners) > 0, Plugin: len(doc.Plugin) > 0}, nil
 }

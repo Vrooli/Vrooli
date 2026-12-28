@@ -12,13 +12,13 @@ vrooli scenario open deployment-manager
 
 Use your signed-in Vrooli workspace. The street is private, including the app directory, release history and shopper evidence. A local browser without a verified session shows **Check access**. Open the configured sign-in link when available and recheck access after returning. A signed-in account needs Deployment Manager read access. Saving changes and approving publication require separate permissions.
 
-1. Choose **Add an app** and search the scenario directory. The display name may differ from the scenario ID. For example, Aquila is `web-console`. Picking an app creates its desktop deployment profile.
+1. Choose **Deploy** to resume an app or add one. Search by name or scenario ID. Select **Cloud**, **Desktop** or **Agent plugin** for a private setup. **Choose shops** lets you plan several stores together. Selecting an app alone creates nothing.
 2. Choose **Listing** to prepare copy, pictures, facts and support links. **Office** holds seller details, papers, reminders and agent permissions. Only a person can make the seller’s declarations.
 3. Select a shop on the street. Check its requirements and the shopper’s record for the exact build. A missing check stays visible. A private build or a successful upload alone cannot establish availability.
 4. Review the version and scope before holding any public action. Let go or move off the button to cancel. Publication requires verified operator authority, the approved candidate, matching evidence and a destination revision.
 5. Check the public copy. Only an observation can establish **Open**. When the outcome is uncertain, reconcile the recorded attempt before asking for another change.
 
-**Versions** lists recorded releases and links to their operation details. Existing cloud verification, recovery and update review remain there. **Money** distinguishes test payments from real revenue. **People** keeps customer questions and draft responses.
+**In progress and waiting** links to the exact release or readiness review. **Deploy → Saved deployments** separates profiles for the same app. **Readiness** shows checks and independent observations for one profile. **Versions** links to release details, health and recovery. **Money** distinguishes test payments from real revenue. **People** keeps customer questions and draft responses.
 
 ## What runs where
 
@@ -30,6 +30,7 @@ Use your signed-in Vrooli workspace. The street is private, including the app di
 | [Landing Page Business Suite](../landing-page-business-suite/) | Download channels, update feeds and access checks |
 | [Device Control](../device-control/) | Device access, capture and evidence storage |
 | [Scenario to Plugin](../scenario-to-plugin/) | Agent plugin composition, signed release evidence and OCI registry checks |
+| [Compute Manager](../compute-manager/) | Provider connections, machine selection and server cost records |
 | [Cloud ramp](../scenario-to-cloud/) | Server execution and recovery |
 | [Scenario Dependency Analyzer](../scenario-dependency-analyzer/) | Dependency analysis and portability advice |
 

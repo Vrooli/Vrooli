@@ -38,10 +38,6 @@ CREATE INDEX IF NOT EXISTS idx_releases_profile_channel ON releases(profile_id, 
 CREATE INDEX IF NOT EXISTS idx_releases_status ON releases(status);
 CREATE INDEX IF NOT EXISTS idx_releases_commit ON releases(profile_id, git_commit_hash);
 CREATE INDEX IF NOT EXISTS idx_releases_deployment ON releases(deployment_id);
-CREATE TABLE IF NOT EXISTS release_profile_locks (
-    profile_id TEXT PRIMARY KEY,
-    acquired_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
 CREATE TABLE IF NOT EXISTS release_operations (
     id TEXT PRIMARY KEY,
     release_id TEXT NOT NULL REFERENCES releases(id) ON DELETE CASCADE,
@@ -116,6 +112,7 @@ CREATE TABLE IF NOT EXISTS release_operation_cloud_steps (
     target_verification_request_digest TEXT,
     target_verification_state TEXT,
     target_verification_attempted_at TIMESTAMP,
+    publication_closure_json TEXT,
     reason TEXT,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );

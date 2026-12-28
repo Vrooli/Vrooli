@@ -13,7 +13,6 @@ import (
 	profilesdomain "deployment-manager/profiles"
 
 	"connectrpc.com/connect"
-	"github.com/google/uuid"
 	ramp "github.com/vrooli/vrooli/packages/delivery-ramp-go"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 	profilesv1 "github.com/vrooli/vrooli/packages/proto/gen/go/deployment-manager/v1/profiles"
@@ -118,44 +117,6 @@ func (h *ConnectHandler) GetProfile(ctx context.Context, req *connect.Request[pr
 	return connect.NewResponse(&profilesv1.GetProfileResponse{Profile: profileToProto(*profile)}), nil
 }
 
-func (h *ConnectHandler) CreateProfile(ctx context.Context, req *connect.Request[profilesv1.CreateProfileRequest]) (*connect.Response[profilesv1.CreateProfileResponse], error) {
-	if err := h.requireAuthorization(ctx); err != nil {
-		return nil, err
-	}
-	if req == nil || req.Msg == nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("request is required"))
-	}
-	if strings.TrimSpace(req.Msg.GetName()) == "" || strings.TrimSpace(req.Msg.GetScenario()) == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("name and scenario are required"))
-	}
-	profile := &profilesdomain.Profile{
-		ID:       "profile-" + uuid.NewString(),
-		Name:     strings.TrimSpace(req.Msg.GetName()),
-		Scenario: strings.TrimSpace(req.Msg.GetScenario()),
-		Tiers:    int32SliceToJSON(req.Msg.GetTiers()),
-		Swaps:    jsonObjectToValue(req.Msg.GetSwaps()),
-		Secrets:  jsonObjectToValue(req.Msg.GetSecrets()),
-		Settings: profilesdomain.PlainSettings(req.Msg.GetSettings()),
-	}
-	profilesdomain.ApplyDefaults(profile)
-	profile.Version = 1
-	profileID, err := h.repo.Create(ctx, profile)
-	if err != nil {
-		return nil, internalError("create profile", err)
-	}
-	if strings.TrimSpace(profileID) != "" {
-		profile.ID = profileID
-	}
-	created, err := h.repo.Get(ctx, profile.ID)
-	if err != nil {
-		return nil, internalError("read created profile", err)
-	}
-	if created == nil {
-		created = profile
-	}
-	return connect.NewResponse(&profilesv1.CreateProfileResponse{Profile: profileToProto(*created)}), nil
-}
-
 func (h *ConnectHandler) UpdateProfile(ctx context.Context, req *connect.Request[profilesv1.UpdateProfileRequest]) (*connect.Response[profilesv1.UpdateProfileResponse], error) {
 	if err := h.requireAuthorization(ctx); err != nil {
 		return nil, err
@@ -165,32 +126,9 @@ func (h *ConnectHandler) UpdateProfile(ctx context.Context, req *connect.Request
 		return nil, err
 	}
 
-	updates := profileUpdates(req.Msg)
-	if req.Msg.ExpectedVersion != nil {
-		if req.Msg.GetExpectedVersion() < 1 {
-			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("expected version must be positive"))
-		}
-		updates["expected_version"] = int(req.Msg.GetExpectedVersion())
-	}
-	if plan := req.Msg.GetOpeningPlan(); plan != nil {
-		if req.Msg.ExpectedVersion == nil || len(updates) != 1 || len(plan.ShopIds) == 0 {
-			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("send only the opening plan and its expected profile version"))
-		}
-		catalog, err := ramp.Shops()
-		if err != nil {
-			return nil, internalError("read shop catalog", err)
-		}
-		available := make(map[string]bool, len(catalog))
-		for _, shop := range catalog {
-			available[shop.ID] = true
-		}
-		for _, id := range plan.ShopIds {
-			if !available[id] {
-				return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("choose distinct shops from the catalog"))
-			}
-			delete(available, id)
-		}
-		updates["opening_shops"] = plan.ShopIds
+	updates, err := checkedProfileUpdates(req.Msg)
+	if err != nil {
+		return nil, err
 	}
 	profile, err := h.repo.Update(ctx, id, updates)
 	if err != nil {
@@ -200,6 +138,47 @@ func (h *ConnectHandler) UpdateProfile(ctx context.Context, req *connect.Request
 		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("profile %q not found", id))
 	}
 	return connect.NewResponse(&profilesv1.UpdateProfileResponse{Profile: profileToProto(*profile)}), nil
+}
+
+func checkedProfileUpdates(msg *profilesv1.UpdateProfileRequest) (map[string]any, error) {
+	updates := profileUpdates(msg)
+	if msg.ExpectedVersion != nil {
+		if msg.GetExpectedVersion() < 1 {
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("expected version must be positive"))
+		}
+		updates["expected_version"] = int(msg.GetExpectedVersion())
+	}
+	if plan := msg.GetOpeningPlan(); plan != nil {
+		if msg.ExpectedVersion == nil || len(updates) != 1 || len(plan.ShopIds) == 0 {
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("send only the opening plan and its expected profile version"))
+		}
+		if err := validateOpeningShops(plan.ShopIds); err != nil {
+			return nil, err
+		}
+		updates["opening_shops"] = plan.ShopIds
+	}
+	return updates, nil
+}
+
+func validateOpeningShops(ids []string) error {
+	if len(ids) == 0 {
+		return connect.NewError(connect.CodeInvalidArgument, errors.New("choose at least one shop"))
+	}
+	catalog, err := ramp.Shops()
+	if err != nil {
+		return internalError("read shop catalog", err)
+	}
+	available := make(map[string]bool, len(catalog))
+	for _, shop := range catalog {
+		available[shop.ID] = true
+	}
+	for _, id := range ids {
+		if !available[id] {
+			return connect.NewError(connect.CodeInvalidArgument, errors.New("choose distinct shops from the catalog"))
+		}
+		delete(available, id)
+	}
+	return nil
 }
 
 func profileUpdates(msg *profilesv1.UpdateProfileRequest) map[string]any {

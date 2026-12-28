@@ -88,26 +88,15 @@ func (a Destination) Project(ctx context.Context, v *View, app, platform, channe
 	if v.State == "partly_open" && (v.ID == "chrome" || v.ID == "vrooli") {
 		v.State = "listed"
 	}
-	profiles, err := a.Profiles.List(ctx)
+	available, err := a.Profiles.List(ctx)
 	if err != nil {
 		return err
 	}
 	v.Actions = []string{"check"}
-	var chosen string
-	var c destinationConfig
-	for _, p := range profiles {
-		if p.Scenario != app || v.Profile != "" && v.Profile != p.ID {
-			continue
-		}
-		candidate, ok := configOf(p, v.ID)
-		if !ok {
-			continue
-		}
-		if chosen != "" {
-			v.Parts = append(v.Parts, ramp.Part{Who: "you", ShopAction: "choose-profile", What: "Choose one " + v.Name + " release profile", Proof: "The account and version to use"})
-			return nil
-		}
-		chosen, c = p.ID, candidate
+	chosen, c, ambiguous := destinationProfile(available, app, v.ID, v.Profile)
+	if ambiguous {
+		v.Parts = append(v.Parts, ramp.Part{Who: "you", ShopAction: "choose-profile", What: "Choose one " + v.Name + " release profile", Proof: "The account and version to use"})
+		return nil
 	}
 	if chosen == "" || channel != "stable" {
 		v.Parts = append(v.Parts, ramp.Part{Who: "agent", What: "Link the " + v.Name + " release profile", Proof: "A stable build, its SHA-256 and the destination"})
@@ -115,9 +104,33 @@ func (a Destination) Project(ctx context.Context, v *View, app, platform, channe
 	}
 
 	c.project(v, chosen)
+	if v.ID == "chrome" {
+		a.verifyChromeSubmission(ctx, v)
+	}
+	return nil
+}
+
+func destinationProfile(available []profiles.Profile, app, shop, selected string) (id string, config destinationConfig, ambiguous bool) {
+	for _, p := range available {
+		if p.Scenario != app || selected != "" && selected != p.ID {
+			continue
+		}
+		candidate, ok := configOf(p, shop)
+		if !ok {
+			continue
+		}
+		if id != "" {
+			return "", destinationConfig{}, true
+		}
+		id, config = p.ID, candidate
+	}
+	return id, config, false
+}
+
+func (a Destination) verifyChromeSubmission(ctx context.Context, v *View) {
 	// Historical observations may predate the exact submission check. Do
 	// not expose a public decision based on the remote version alone.
-	if v.ID == "chrome" && v.State == "ready" && v.Receipt != nil && v.Receipt.Action == "observe" {
+	if v.State == "ready" && v.Receipt != nil && v.Receipt.Action == "observe" {
 		last, err := a.Ledger.LastTransfer(ctx, v.Receipt.ShopRequest)
 		if err != nil || !sameChromeTransfer(last, v.Receipt.ShopRequest) || last.Action != "submit" || last.State != "in_review" {
 			v.State = "needs_you"
@@ -125,7 +138,6 @@ func (a Destination) Project(ctx context.Context, v *View, app, platform, channe
 			v.Parts = append(v.Parts, ramp.Part{What: "Verify the submission receipt in Chrome", Who: "you", Proof: "The same ZIP must have been submitted for staged review."})
 		}
 	}
-	return nil
 }
 
 func (c destinationConfig) project(v *View, chosen string) {

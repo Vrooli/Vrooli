@@ -8,24 +8,11 @@ import (
 	"io"
 	"mime"
 	"net/http"
-	"strings"
-
-	"github.com/vrooli/api-core/authn"
-	"github.com/vrooli/api-core/identity"
 )
-
-func deviceWriter(r *http.Request) string {
-	ctx := r.Context()
-	actor, err := authn.RequireIndependentHuman(ctx)
-	if err != nil || actor.Source == identity.SourceUIFailOpen || authz.RequireWrite(ctx) != nil {
-		return ""
-	}
-	return strings.TrimSpace(actor.Subject)
-}
 
 func deviceInput(w http.ResponseWriter, r *http.Request, in any) string {
 	w.Header().Set("Cache-Control", "no-store")
-	writer := deviceWriter(r)
+	writer := authz.HumanReporter(r.Context())
 	if writer == "" {
 		shared.JSONError(w, "Sign in with write permission to record a device check.", http.StatusForbidden)
 		return ""
@@ -60,7 +47,7 @@ func (h *Handler) deviceChecks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	scope := shopper.DeviceScope{App: q.Get("app"), Profile: q.Get("profile"), Shop: q.Get("shop")}
-	checks, err := h.service.DeviceChecks(r.Context(), scope, q.Get("id"), deviceWriter(r))
+	checks, err := h.service.DeviceChecks(r.Context(), scope, q.Get("id"), authz.HumanReporter(r.Context()))
 	deviceResult(w, checks, err)
 }
 

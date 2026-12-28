@@ -133,8 +133,8 @@ func releaseRows(id string) *sqlmock.Rows {
 
 func releaseRowsWithEvidence(id string, evidence []byte) *sqlmock.Rows {
 	now := time.Now()
-	return sqlmock.NewRows([]string{"id", "profile_id", "deployment_id", "profile_version", "git_commit_hash", "artifact_digest", "candidate_id", "destination_revision_id", "authorization_epoch", "idempotency_key", "readiness_review_key", "release_version", "channel", "status", "release_notes", "released_by", "promoted_from_release_id", "readiness_goal_ref", "approved_at_commit", "verification_evidence", "created_at", "published_at", "updated_at"}).
-		AddRow(id, "p1", nil, 1, "abc", "sha256:test", "candidate-test", "destination-test", 1, "idem-test", "rr-test", "1.0.0", "stable", StatusPending, nil, nil, nil, nil, nil, evidence, now, nil, now)
+	return sqlmock.NewRows([]string{"id", "profile_id", "deployment_id", "profile_version", "git_commit_hash", "artifact_digest", "candidate_id", "destination_revision_id", "authorization_epoch", "idempotency_key", "readiness_review_key", "release_version", "channel", "status", "release_notes", "released_by", "promoted_from_release_id", "readiness_goal_ref", "approved_at_commit", "verification_evidence", "created_at", "published_at", "updated_at", "operation_id"}).
+		AddRow(id, "p1", nil, 1, "abc", "sha256:test", "candidate-test", "destination-test", 1, "idem-test", "rr-test", "1.0.0", "stable", StatusPending, nil, nil, nil, nil, nil, evidence, now, nil, now, "op-test")
 }
 
 func releasePlatformRows(id string) *sqlmock.Rows {
@@ -152,19 +152,19 @@ func TestSQLRepositoryInsertGetAndList(t *testing.T) {
 	ctx := context.Background()
 	release := &Release{ID: "r1", ProfileID: "p1", ProfileVersion: 1, GitCommitHash: "abc", ReleaseVersion: "1.0.0", Platforms: []ReleasePlatform{{Platform: "linux-x64"}}}
 	mock.ExpectBegin()
-	mock.ExpectExec(regexp.QuoteMeta("INSERT INTO releases")).WithArgs("r1", "p1", sqlmock.AnyArg(), sqlmock.AnyArg(), "abc", sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), uint64(1), sqlmock.AnyArg(), sqlmock.AnyArg(), "1.0.0", "stable", StatusPending, sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg()).WillReturnResult(sqlmock.NewResult(1, 1))
+	mock.ExpectExec(regexp.QuoteMeta("INSERT INTO releases")).WithArgs("r1", "p1", sqlmock.AnyArg(), sqlmock.AnyArg(), "abc", sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), uint64(1), sqlmock.AnyArg(), sqlmock.AnyArg(), "1.0.0", "stable", StatusPending, sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), true, OperationQueued, OperationRunning, OperationAmbiguous).WillReturnResult(sqlmock.NewResult(1, 1))
 	mock.ExpectExec(regexp.QuoteMeta("INSERT INTO release_platforms")).WithArgs("r1", "linux-x64", PlatformStatusPending, sqlmock.AnyArg()).WillReturnResult(sqlmock.NewResult(1, 1))
 	mock.ExpectCommit()
 	if err := repo.Insert(ctx, release); err != nil || release.Channel != "stable" || release.Status != StatusPending {
 		t.Fatalf("insert = %#v, %v", release, err)
 	}
-	mock.ExpectQuery(regexp.QuoteMeta("SELECT id, profile_id, deployment_id, profile_version, git_commit_hash")).WithArgs("r1").WillReturnRows(releaseRows("r1"))
+	mock.ExpectQuery(regexp.QuoteMeta("SELECT r.id, r.profile_id, r.deployment_id, r.profile_version, r.git_commit_hash")).WithArgs("r1").WillReturnRows(releaseRows("r1"))
 	mock.ExpectQuery(regexp.QuoteMeta("SELECT release_id, platform, status, approval_id")).WithArgs("r1").WillReturnRows(releasePlatformRows("r1"))
 	got, err := repo.Get(ctx, "r1")
 	if err != nil || got == nil || len(got.Platforms) != 1 {
 		t.Fatalf("get = %#v, %v", got, err)
 	}
-	mock.ExpectQuery(regexp.QuoteMeta("SELECT id, profile_id, deployment_id, profile_version, git_commit_hash")).WithArgs("p1", 50).WillReturnRows(releaseRows("r1"))
+	mock.ExpectQuery(regexp.QuoteMeta("SELECT r.id, r.profile_id, r.deployment_id, r.profile_version, r.git_commit_hash")).WithArgs("p1", 50).WillReturnRows(releaseRows("r1"))
 	mock.ExpectQuery(regexp.QuoteMeta("SELECT release_id, platform, status, approval_id")).WithArgs("r1").WillReturnRows(releasePlatformRows("r1"))
 	list, err := repo.ListByProfile(ctx, "p1", 0)
 	if err != nil || len(list) != 1 || list[0].ID != "r1" {
@@ -248,7 +248,7 @@ func TestSQLRepositoryRejectsMalformedVerificationEvidence(t *testing.T) {
 	defer db.Close()
 
 	repo := NewSQLRepository(db)
-	mock.ExpectQuery(regexp.QuoteMeta("SELECT id, profile_id, deployment_id, profile_version, git_commit_hash")).WithArgs("r-corrupt").WillReturnRows(
+	mock.ExpectQuery(regexp.QuoteMeta("SELECT r.id, r.profile_id, r.deployment_id, r.profile_version, r.git_commit_hash")).WithArgs("r-corrupt").WillReturnRows(
 		releaseRowsWithEvidence("r-corrupt", []byte(`{"broken":`)),
 	)
 	if _, err := repo.Get(context.Background(), "r-corrupt"); err == nil {
@@ -256,5 +256,34 @@ func TestSQLRepositoryRejectsMalformedVerificationEvidence(t *testing.T) {
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestReleaseReadsOnlyAttachMatchingOperations(t *testing.T) {
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := db.Exec(internalreleases.Schema() + `
+		INSERT INTO releases (id, profile_id, git_commit_hash, release_version) VALUES
+		('bound','p','abc','1'), ('legacy','p','abc','2'), ('mismatch','p','abc','3');
+		INSERT INTO release_operations (id, release_id, profile_id) VALUES
+		('op','bound','p'), ('wrong','mismatch','other');
+	`); err != nil {
+		t.Fatal(err)
+	}
+	repo := NewSQLRepository(db)
+	ctx := context.Background()
+	list, err := repo.ListByProfile(ctx, "p", 3)
+	if err != nil || len(list) != 3 {
+		t.Fatalf("list = %v, %v", list, err)
+	}
+	want := map[string]string{"bound": "op", "legacy": "", "mismatch": ""}
+	for _, release := range list {
+		got, err := repo.Get(ctx, release.ID)
+		if err != nil || got.OperationID != want[release.ID] || release.OperationID != got.OperationID {
+			t.Fatalf("operation for %s: list %q, get %+v, err %v", release.ID, release.OperationID, got, err)
+		}
 	}
 }

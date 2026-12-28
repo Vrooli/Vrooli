@@ -2,6 +2,7 @@ package transport
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"net/http"
@@ -46,19 +47,31 @@ func (f *releaseIdentityFake) RegisterCandidate(_ context.Context, candidate rel
 	if err != nil {
 		return nil, err
 	}
-	f.candidate = &releases.CandidateRecord{ID: id, Candidate: candidate, ArtifactManifestDigest: "sha256:manifest", CreatedAt: time.Now().UTC()}
+	manifest, err := candidate.ArtifactManifestDigest()
+	if err != nil {
+		return nil, err
+	}
+	f.candidate = &releases.CandidateRecord{ID: id, Candidate: candidate, ArtifactManifestDigest: manifest, CreatedAt: time.Now().UTC()}
 	return f.candidate, nil
 }
 
 type candidateMaterializerFake struct {
-	response *pipelinev1.MaterializeCandidateArtifactResponse
-	intentID string
-	intent   *pipelinev1.CandidateIntent
+	response      *pipelinev1.MaterializeCandidateArtifactResponse
+	intentID      string
+	intent        *pipelinev1.CandidateIntent
+	bound         *pipelinev1.MaterializeCandidateArtifactRequest
+	ignoreBinding bool
 }
 
-func (f *candidateMaterializerFake) MaterializeCandidateArtifact(_ context.Context, id string, intent *pipelinev1.CandidateIntent) (*pipelinev1.MaterializeCandidateArtifactResponse, error) {
-	f.intentID, f.intent = id, intent
-	f.response.CandidateIntentId = id
+func (f *candidateMaterializerFake) MaterializeCandidateArtifact(_ context.Context, req *pipelinev1.MaterializeCandidateArtifactRequest) (*pipelinev1.MaterializeCandidateArtifactResponse, error) {
+	if req.Qualification != nil && !f.ignoreBinding {
+		f.bound = req
+		result := proto.Clone(f.response).(*pipelinev1.MaterializeCandidateArtifactResponse)
+		result.Qualification = req.Qualification
+		return result, nil
+	}
+	f.intentID, f.intent = req.CandidateIntentId, req.Intent
+	f.response.CandidateIntentId = req.CandidateIntentId
 	return f.response, nil
 }
 func (f *releaseIdentityFake) GetCandidate(context.Context, string) (*releases.CandidateRecord, error) {
@@ -93,7 +106,7 @@ func (f *releaseIdentityFake) BindCandidateIntent(_ context.Context, intentID, c
 }
 func (f *releaseIdentityFake) CandidateIntentCandidate(_ context.Context, intentID string) (string, error) {
 	if f.intent == nil || f.intent.ID != intentID || f.boundCandidate == "" {
-		return "", errors.New("candidate intent finalization not found")
+		return "", sql.ErrNoRows
 	}
 	return f.boundCandidate, nil
 }
@@ -279,8 +292,8 @@ func TestTypedReleaseServiceCreatesAndGetsPreBuildCandidateIntent(t *testing.T) 
 	materializer := &candidateMaterializerFake{response: &pipelinev1.MaterializeCandidateArtifactResponse{
 		Intent:              &pipelinev1.CandidateIntent{Scenario: intent.Scenario, ProfileId: intent.ProfileID, CandidateCommit: intent.CandidateCommit, Targets: []*pipelinev1.CandidateTargetIdentity{target}, Channel: intent.Channel, PolicyVersion: intent.PolicyVersion, DestinationRevisionId: intent.DestinationRevisionID, AuthorizationEpoch: intent.AuthorizationEpoch, SourceReleaseDigest: intent.SourceReleaseDigest, ProfileRevision: intent.ProfileRevision, ExpectedLinuxSignerRef: intent.ExpectedLinuxSignerRef, PolicyDigest: intent.PolicyDigest},
 		Source:              &pipelinev1.CandidateSourceProvenance{ReleaseDigest: intent.SourceReleaseDigest, SourceCommit: intent.CandidateCommit, SourceSnapshot: "pinned-git-commit", SourceContentManifestSha256: strings.Repeat("b", 64), BundleSha256: strings.Repeat("c", 64)},
-		SourceBuildIdentity: &pipelinev1.CandidateBuildIdentity{DependencyLockDigest: "sha256:source-lock", BuildInputs: map[string]string{"builder": "source-verified"}},
-		Artifacts:           []*pipelinev1.CandidateArtifactRef{{TargetIdentity: target, ObjectId: "obj-1", Sha256: strings.Repeat("d", 64), Size: 1234, SignatureDigest: "sha512:" + strings.Repeat("e", 128), SignerRef: "gpg:lpbs-key"}},
+		SourceBuildIdentity: &pipelinev1.CandidateBuildIdentity{DependencyLockDigest: "sha256:" + strings.Repeat("f", 64), BuildInputs: map[string]string{"builder": "source-verified", "source.scenario": intent.Scenario, "source.commit": intent.CandidateCommit, "source.release_digest": intent.SourceReleaseDigest, "source.bundle_sha256": strings.Repeat("c", 64), "linux_signer_ref": intent.ExpectedLinuxSignerRef}},
+		Artifacts:           []*pipelinev1.CandidateArtifactRef{{TargetIdentity: target, ObjectId: "obj-1", Sha256: "sha256:" + strings.Repeat("d", 64), Size: 1234, SignatureDigest: "sha512:" + strings.Repeat("e", 128), SignerRef: "gpg:lpbs-key"}},
 	}}
 	service := apiidentity.Principal{Kind: apiidentity.ActorService, Subject: "service:deployment-manager:preparation", Verified: true, Audience: "scenario-authenticator:deployment-manager", Scopes: []string{authz.ReleasePreparationCapability}}
 	ctx := apiidentity.WithPrincipal(context.Background(), service)
@@ -288,6 +301,14 @@ func TestTypedReleaseServiceCreatesAndGetsPreBuildCandidateIntent(t *testing.T) 
 	wire, err := intent.Proto()
 	if err != nil {
 		t.Fatal(err)
+	}
+	request := connect.NewRequest(&releasesv1.CreateCandidateIntentRequest{Intent: wire})
+	if _, err := (releasesService{h}).ReserveCandidateIntent(context.Background(), request); err == nil || identity.intent != nil {
+		t.Fatalf("anonymous reservation succeeded: %v", err)
+	}
+	saved, err := (releasesService{h}).ReserveCandidateIntent(ctx, request)
+	if err != nil || saved.Msg.GetCandidateIntent().GetCandidateIntentId() == "" || saved.Msg.GetCandidate() != nil || materializer.intentID != "" {
+		t.Fatalf("reservation must persist without signing: %v %v", saved, err)
 	}
 	created, err := (releasesService{h}).CreateCandidateIntent(ctx, connect.NewRequest(&releasesv1.CreateCandidateIntentRequest{Intent: wire}))
 	if err != nil {
@@ -300,8 +321,11 @@ func TestTypedReleaseServiceCreatesAndGetsPreBuildCandidateIntent(t *testing.T) 
 	if created.Msg.GetCandidate().GetCandidate() == nil || created.Msg.GetCandidate().GetCandidate().GetArtifacts()[0].GetSignerRef() != "gpg:lpbs-key" || materializer.intentID != record.GetCandidateIntentId() {
 		t.Fatalf("candidate was not finalized from exact S2D response: candidate=%v intent_id=%q", created.Msg.GetCandidate(), materializer.intentID)
 	}
+	if materializer.bound.GetRetainedObjectId() != "obj-1" || materializer.bound.GetQualification().GetCandidateId() != created.Msg.GetCandidate().GetCandidateId() || materializer.bound.GetQualification().GetArtifactManifestDigest() != created.Msg.GetCandidate().GetArtifactManifestDigest() {
+		t.Fatalf("final qualification was not retained: %v", materializer.bound)
+	}
 	finalCandidate := created.Msg.GetCandidate().GetCandidate()
-	if finalCandidate.GetDependencyLockDigest() != "sha256:source-lock" || finalCandidate.GetBuildInputs()["builder"] != "source-verified" {
+	if finalCandidate.GetDependencyLockDigest() != "sha256:"+strings.Repeat("f", 64) || finalCandidate.GetBuildInputs()["builder"] != "source-verified" {
 		t.Fatalf("final candidate did not use source-derived S2D build identity: %v", finalCandidate)
 	}
 	if record.GetIntent().ProtoReflect().Descriptor().Fields().ByName("artifact_manifest_digest") != nil {
@@ -326,12 +350,41 @@ func TestTypedReleaseServiceCreatesAndGetsPreBuildCandidateIntent(t *testing.T) 
 		t.Fatal("accepted S2D materialization without source-derived lock identity")
 	}
 	got, err := (releasesService{h}).GetCandidateIntent(ctx, connect.NewRequest(&releasesv1.GetCandidateIntentRequest{CandidateIntentId: record.GetCandidateIntentId()}))
-	if err != nil || got.Msg.GetCandidateIntent().GetCandidateIntentId() != record.GetCandidateIntentId() {
+	if err != nil || got.Msg.GetCandidateIntent().GetCandidateIntentId() != saved.Msg.GetCandidateIntent().GetCandidateIntentId() || !proto.Equal(got.Msg.GetCandidate(), created.Msg.GetCandidate()) {
 		t.Fatalf("candidate intent read = %v, %v", got, err)
+	}
+	identity.candidate.ID = "different-candidate"
+	if _, err := (releasesService{h}).GetCandidateIntent(ctx, connect.NewRequest(&releasesv1.GetCandidateIntentRequest{CandidateIntentId: record.GetCandidateIntentId()})); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("resumed an unrelated candidate: %v", err)
 	}
 	unauthorized := (&Handler{}).WithReleaseIdentityRepository(identity)
 	_, err = (releasesService{unauthorized}).CreateCandidateIntent(context.Background(), connect.NewRequest(&releasesv1.CreateCandidateIntentRequest{Intent: wire}))
 	if connect.CodeOf(err) != connect.CodeUnauthenticated {
 		t.Fatalf("unauthorized create code=%s err=%v", connect.CodeOf(err), err)
+	}
+}
+
+// The handlers wired by server/composition.go return a release directly.
+// Reading a saved result must not duplicate receipts the handler populated.
+func TestTypedReleaseReadsDirectHandlerResultOnce(t *testing.T) {
+	ctx := context.Background()
+	authorize := func(context.Context) error { return nil }
+	direct := func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"id":"r1","profile_id":"p1","operation_id":"o1","git_commit_hash":"abc","release_version":"1.2.3","channel":"stable","status":"verify_failed","client_update_receipts":[{"external_receipt":"receipt-1"}],"verification_evidence":[{"platform":"linux","expected_version":"1.2.3","observed_version":"1.2.2"}]}`))
+	}
+	h := (&Handler{releaseGet: direct, releaseVerify: direct}).WithReadAuthorization(authorize).WithAuthorization(authorize).WithReleaseIdentityRepository(&releaseIdentityFake{updates: []releases.ClientUpdateReceipt{{ExternalReceipt: "receipt-1"}}})
+	service := releasesService{h}
+	read, err := service.Get(ctx, connect.NewRequest(&releasesv1.GetReleaseRequest{ReleaseId: "r1"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	verify, err := service.Reverify(ctx, connect.NewRequest(&releasesv1.ReverifyReleaseRequest{ReleaseId: "r1", Deep: true}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range []*releasesv1.ReleaseView{read.Msg.Release, verify.Msg.Release} {
+		if row.GetOperationId() != "o1" || len(row.ClientUpdateReceipts) != 1 || len(row.VerificationEvidence) != 1 || row.VerificationEvidence[0].ObservedVersion != "1.2.2" {
+			t.Fatalf("unexpected release view: %+v", row)
+		}
 	}
 }

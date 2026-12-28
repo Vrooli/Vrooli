@@ -71,7 +71,10 @@ export function useShopperWalk({ app, shop }: Visit) {
     digest: shop.digest ?? "",
     include: "pictures",
   });
-  const enabled = Boolean(app && shop.version && shop.digest);
+  // A tool is checked in an assistant. Its listing cannot carry checkout
+  // evidence from a Linux application at the same version.
+  const assistant = shop.id === "dir" || shop.platform === "tool";
+  const enabled = !assistant && Boolean(app && shop.version && shop.digest);
   const client = useQueryClient();
   const queryKey = ["shops", app, "walk", params.toString()];
   const query = useQuery({
@@ -81,7 +84,7 @@ export function useShopperWalk({ app, shop }: Visit) {
     retry: false,
   });
 
-  const result = query.isError ? undefined : query.data;
+  const result = !enabled || query.isError ? undefined : query.data;
 
   const prepare = useMutation({
     retry: false,
@@ -129,6 +132,7 @@ export function useShopperWalk({ app, shop }: Visit) {
   return {
     app,
     shop,
+    assistant,
     enabled,
     query,
     result,

@@ -94,7 +94,9 @@ func (m *mockRepo) GetByIdempotencyKey(_ context.Context, profileID, key string)
 	return nil, nil
 }
 
-func (m *mockRepo) InsertOperation(_ context.Context, _ *Operation) error { return nil }
+func (m *mockRepo) InsertWithOperation(ctx context.Context, rel *Release, _ *Operation) error {
+	return m.Insert(ctx, rel)
+}
 func (m *mockRepo) GetOperation(_ context.Context, _ string) (*Operation, error) {
 	return nil, errors.New("not found")
 }

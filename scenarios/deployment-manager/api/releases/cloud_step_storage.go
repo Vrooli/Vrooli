@@ -8,6 +8,8 @@ import (
 	"slices"
 	"time"
 
+	"deployment-manager/shared"
+
 	instancev1 "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/instance"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
@@ -73,6 +75,10 @@ func sameCloudAcquireReceipt(a, b *CloudAcquireReceipt) bool {
 }
 
 func (r *SQLRepository) RecordCloudStep(ctx context.Context, step CloudStep) error {
+	return recordCloudStep(ctx, r.db, step)
+}
+
+func recordCloudStep(ctx context.Context, db shared.DBTX, step CloudStep) error {
 	if step.OperationID == "" || step.RequestKey == "" || step.RequestDigest == "" || step.State == "" {
 		return fmt.Errorf("cloud step operation, request key, digest and state are required")
 	}
@@ -83,7 +89,7 @@ func (r *SQLRepository) RecordCloudStep(ctx context.Context, step CloudStep) err
 		}
 		step.Fence = lease.Fence
 	}
-	result, err := r.db.ExecContext(ctx, `
+	result, err := db.ExecContext(ctx, `
 		INSERT INTO release_operation_cloud_steps
 			(operation_id, fence, request_key, request_digest, state, deployment_id, owner_operation_id, receipt_json, verification_receipt_json, verification_key, verification_request_digest, verification_state, verification_attempted_at, recovery_idempotency_key, recovery_owner_operation_id, recovery_state, recovery_preview_ref, recovery_receipt_json, recovery_reason, managed_dns_state, managed_dns_reason, managed_dns_evidence_sha256, target_verification_receipt_json, target_verification_key, target_verification_request_digest, target_verification_state, target_verification_attempted_at, recovery_release_digest, recovery_target_verification_receipt_json, recovery_target_verification_key, recovery_target_verification_request_digest, recovery_target_verification_state, recovery_target_verification_attempted_at, reason, updated_at)
 		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35)
@@ -153,12 +159,13 @@ func (r *SQLRepository) RecordCloudStep(ctx context.Context, step CloudStep) err
 
 func (r *SQLRepository) GetCloudStep(ctx context.Context, operationID string) (*CloudStep, error) {
 	step := &CloudStep{}
+	var closure sql.NullString
 	var deploymentID, ownerOperationID, receipt, verificationReceipt, verificationKey, verificationDigest, verificationState, recoveryKey, recoveryOperationID, recoveryState, recoveryPreview, recoveryReceipt, recoveryReleaseDigest, recoveryReason, managedDNSState, managedDNSReason, managedDNSEvidenceSHA256, targetVerificationReceipt, targetVerificationKey, targetVerificationDigest, targetVerificationState, recoveryTargetVerificationReceipt, recoveryTargetVerificationKey, recoveryTargetVerificationDigest, recoveryTargetVerificationState, reason sql.NullString
 	var verificationAttemptedAt, targetVerificationAttemptedAt, recoveryTargetVerificationAttemptedAt sql.NullTime
 	err := r.db.QueryRowContext(ctx, `
-		SELECT operation_id, fence, request_key, request_digest, state, deployment_id, owner_operation_id, receipt_json, verification_receipt_json, verification_key, verification_request_digest, verification_state, verification_attempted_at, recovery_idempotency_key, recovery_owner_operation_id, recovery_state, recovery_preview_ref, recovery_receipt_json, recovery_reason, managed_dns_state, managed_dns_reason, managed_dns_evidence_sha256, target_verification_receipt_json, target_verification_key, target_verification_request_digest, target_verification_state, target_verification_attempted_at, recovery_release_digest, recovery_target_verification_receipt_json, recovery_target_verification_key, recovery_target_verification_request_digest, recovery_target_verification_state, recovery_target_verification_attempted_at, reason, updated_at
+		SELECT operation_id, fence, request_key, request_digest, state, deployment_id, owner_operation_id, receipt_json, verification_receipt_json, verification_key, verification_request_digest, verification_state, verification_attempted_at, recovery_idempotency_key, recovery_owner_operation_id, recovery_state, recovery_preview_ref, recovery_receipt_json, recovery_reason, managed_dns_state, managed_dns_reason, managed_dns_evidence_sha256, target_verification_receipt_json, target_verification_key, target_verification_request_digest, target_verification_state, target_verification_attempted_at, recovery_release_digest, recovery_target_verification_receipt_json, recovery_target_verification_key, recovery_target_verification_request_digest, recovery_target_verification_state, recovery_target_verification_attempted_at, reason, updated_at, publication_closure_json
 		FROM release_operation_cloud_steps WHERE operation_id = $1
-	`, operationID).Scan(&step.OperationID, &step.Fence, &step.RequestKey, &step.RequestDigest, &step.State, &deploymentID, &ownerOperationID, &receipt, &verificationReceipt, &verificationKey, &verificationDigest, &verificationState, &verificationAttemptedAt, &recoveryKey, &recoveryOperationID, &recoveryState, &recoveryPreview, &recoveryReceipt, &recoveryReason, &managedDNSState, &managedDNSReason, &managedDNSEvidenceSHA256, &targetVerificationReceipt, &targetVerificationKey, &targetVerificationDigest, &targetVerificationState, &targetVerificationAttemptedAt, &recoveryReleaseDigest, &recoveryTargetVerificationReceipt, &recoveryTargetVerificationKey, &recoveryTargetVerificationDigest, &recoveryTargetVerificationState, &recoveryTargetVerificationAttemptedAt, &reason, &step.UpdatedAt)
+	`, operationID).Scan(&step.OperationID, &step.Fence, &step.RequestKey, &step.RequestDigest, &step.State, &deploymentID, &ownerOperationID, &receipt, &verificationReceipt, &verificationKey, &verificationDigest, &verificationState, &verificationAttemptedAt, &recoveryKey, &recoveryOperationID, &recoveryState, &recoveryPreview, &recoveryReceipt, &recoveryReason, &managedDNSState, &managedDNSReason, &managedDNSEvidenceSHA256, &targetVerificationReceipt, &targetVerificationKey, &targetVerificationDigest, &targetVerificationState, &targetVerificationAttemptedAt, &recoveryReleaseDigest, &recoveryTargetVerificationReceipt, &recoveryTargetVerificationKey, &recoveryTargetVerificationDigest, &recoveryTargetVerificationState, &recoveryTargetVerificationAttemptedAt, &reason, &step.UpdatedAt, &closure)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -183,6 +190,11 @@ func (r *SQLRepository) GetCloudStep(ctx context.Context, operationID string) (*
 	if recoveryTargetVerificationAttemptedAt.Valid {
 		value := recoveryTargetVerificationAttemptedAt.Time
 		step.RecoveryTargetVerificationAttemptedAt = &value
+	}
+	if closure.Valid {
+		if err := json.Unmarshal([]byte(closure.String), &step.PublicationClosure); err != nil {
+			return nil, fmt.Errorf("decode cloud publication closure: %w", err)
+		}
 	}
 	step.Receipt = optionalReceipt(receipt)
 	step.VerificationReceipt = optionalReceipt(verificationReceipt)
@@ -224,16 +236,13 @@ func renewalCanAdvance(a, b *CloudLeaseRenewalReceipt) bool {
 }
 
 func teardownCanAdvance(a, b *CloudTeardownReceipt) bool {
-	if a.State == "pending" && b.State == "pending" {
-		return pendingTeardownReceipt(a, b)
+	if !a.PersistedAt.Equal(b.PersistedAt) || (a.State != "pending" && a.State != "ambiguous") {
+		return false
 	}
-	if a.State == "pending" && slices.Contains([]string{"released", "refused", "failed", "ambiguous"}, b.State) {
-		return true
-	}
-	if a.State == "ambiguous" && slices.Contains([]string{"released", "failed", "ambiguous"}, b.State) {
-		return true
-	}
-	return false
+	// Only a lost initial reply can change standing without owner proof.
+	// validateCloudTeardownReceipt binds every new proof to the same target.
+	return len(b.OwnerReceipt) > 0 ||
+		(a.State == "pending" && len(a.OwnerReceipt) == 0 && b.State == "ambiguous")
 }
 
 func optionalReceipt(value sql.NullString) json.RawMessage {
@@ -241,8 +250,4 @@ func optionalReceipt(value sql.NullString) json.RawMessage {
 		return nil
 	}
 	return json.RawMessage(value.String)
-}
-
-func pendingTeardownReceipt(a, b *CloudTeardownReceipt) bool {
-	return len(a.OwnerReceipt) == 0 && len(b.OwnerReceipt) > 0 && b.Reason != "" && !b.PersistedAt.IsZero()
 }

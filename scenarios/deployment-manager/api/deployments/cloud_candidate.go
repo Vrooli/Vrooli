@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/api-core/provenance"
@@ -14,6 +15,46 @@ import (
 	s2creleasesv1 "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-cloud/v1/releases"
 	s2creleasesconnect "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-cloud/v1/releases/releasesv1connect"
 )
+
+// Read-only catalog calls use the scoped service identity. Only a build can
+// use the current human or a delegated agent's operation proof.
+func (c *HTTPCloudHealthClient) releaseClient(ctx context.Context, build bool) (s2creleasesconnect.ReleasesServiceClient, error) {
+	baseURL, err := c.baseURLFor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	httpClient := c.httpClient
+	if httpClient == nil {
+		httpClient = http.DefaultClient
+	}
+	if build {
+		if operator, ok := cloudOperatorClient(ctx, baseURL, httpClient); ok {
+			operator.Timeout = 10 * time.Minute
+			return s2creleasesconnect.NewReleasesServiceClient(operator, baseURL), nil
+		}
+		if provenance.ForwardedIdentityToken(ctx) != "" {
+			return s2creleasesconnect.NewReleasesServiceClient(candidateBuildHTTPClient(ctx, baseURL, httpClient), baseURL), nil
+		}
+	}
+	options, err := c.scenarioToCloudClientOptions(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return s2creleasesconnect.NewReleasesServiceClient(httpClient, baseURL, options...), nil
+}
+
+func (candidate CloudImmutableCandidate) matchesCleanSource(commit string) bool {
+	return candidate.Complete && candidate.SourceCommit == commit && strings.TrimSpace(candidate.ReleaseDigest) != ""
+}
+
+func (candidate CloudImmutableCandidate) matchesBuild(request CloudImmutableCandidateBuildRequest) bool {
+	return candidate.matchesCleanSource(request.SourceCommit) && candidate.SourceSnapshot == "pinned-git-commit" &&
+		candidate.ScenarioID == request.ScenarioID && candidate.GOOS == request.GOOS && candidate.GOARCH == request.GOARCH
+}
+
+func (request CloudImmutableCandidateBuildRequest) complete() bool {
+	return cloudFieldsPresent(request.SourceCommit, request.ScenarioID, request.GOOS, request.GOARCH)
+}
 
 // ListCleanCandidates asks S2C to filter its release-owner catalog by exact
 // source provenance. The result is deliberately only a safe review projection;
@@ -23,19 +64,10 @@ func (c *HTTPCloudHealthClient) ListCleanCandidates(ctx context.Context, sourceC
 	if sourceCommit == "" {
 		return nil, errors.New("source commit is required")
 	}
-	baseURL, err := c.baseURLFor(ctx)
+	client, err := c.releaseClient(ctx, false)
 	if err != nil {
 		return nil, err
 	}
-	httpClient := c.httpClient
-	if httpClient == nil {
-		httpClient = http.DefaultClient
-	}
-	options, err := c.scenarioToCloudClientOptions(ctx)
-	if err != nil {
-		return nil, err
-	}
-	client := s2creleasesconnect.NewReleasesServiceClient(httpClient, strings.TrimRight(baseURL, "/"), options...)
 	pageToken := ""
 	result := make([]CloudImmutableCandidate, 0)
 	seenDigests := make(map[string]struct{})
@@ -45,23 +77,10 @@ func (c *HTTPCloudHealthClient) ListCleanCandidates(ctx context.Context, sourceC
 		if err != nil {
 			return nil, fmt.Errorf("list S2C immutable releases: %w", err)
 		}
-		if response.Msg == nil || response.Msg.GetSchemaVersion() != "1" {
+		if response.Msg.GetSchemaVersion() != "1" {
 			return nil, errors.New("S2C immutable release list is incomplete")
 		}
-		for _, candidate := range response.Msg.GetReleases() {
-			if candidate == nil || !candidate.GetComplete() || candidate.GetSourceCommit() != sourceCommit || candidate.GetSourceDirty() || strings.TrimSpace(candidate.GetReleaseDigest()) == "" {
-				continue // Fail closed if an S2C implementation returns a filter mismatch.
-			}
-			if _, duplicate := seenDigests[candidate.GetReleaseDigest()]; duplicate {
-				continue
-			}
-			seenDigests[candidate.GetReleaseDigest()] = struct{}{}
-			result = append(result, CloudImmutableCandidate{
-				ReleaseDigest: candidate.GetReleaseDigest(), SourceCommit: candidate.GetSourceCommit(),
-				Complete: candidate.GetComplete(), BuiltAt: candidate.GetBuiltAt(),
-				BundleSHA256: candidate.GetBundleSha256(), GOOS: candidate.GetGoos(), GOARCH: candidate.GetGoarch(),
-			})
-		}
+		result = appendCleanCandidates(result, seenDigests, sourceCommit, response.Msg.GetReleases())
 		pageToken = response.Msg.GetNextPageToken()
 		if pageToken == "" {
 			break
@@ -74,6 +93,26 @@ func (c *HTTPCloudHealthClient) ListCleanCandidates(ctx context.Context, sourceC
 	return result, nil
 }
 
+// Fail closed on owner filter mismatches and deduplicate across pages.
+func appendCleanCandidates(result []CloudImmutableCandidate, seen map[string]struct{}, commit string, releases []*s2creleasesv1.ReleaseCandidate) []CloudImmutableCandidate {
+	for _, release := range releases {
+		candidate := CloudImmutableCandidate{
+			ScenarioID: release.GetScenarioId(), SourceSnapshot: release.GetSourceSnapshot(), ReleaseDigest: release.GetReleaseDigest(),
+			SourceCommit: release.GetSourceCommit(), Complete: release.GetComplete(), BuiltAt: release.GetBuiltAt(),
+			BundleSHA256: release.GetBundleSha256(), GOOS: release.GetGoos(), GOARCH: release.GetGoarch(),
+		}
+		if release.GetSourceDirty() || !candidate.matchesCleanSource(commit) {
+			continue
+		}
+		if _, duplicate := seen[candidate.ReleaseDigest]; duplicate {
+			continue
+		}
+		seen[candidate.ReleaseDigest] = struct{}{}
+		result = append(result, candidate)
+	}
+	return result
+}
+
 // BuildCandidateRelease asks S2C to materialize an immutable release from one
 // exact clean source commit. S2C owns source cloning, manifest resolution,
 // closure derivation, bundle creation, and provenance.
@@ -82,27 +121,13 @@ func (c *HTTPCloudHealthClient) BuildCandidateRelease(ctx context.Context, reque
 	request.ScenarioID = strings.TrimSpace(request.ScenarioID)
 	request.GOOS = strings.TrimSpace(request.GOOS)
 	request.GOARCH = strings.TrimSpace(request.GOARCH)
-	if request.SourceCommit == "" || request.ScenarioID == "" || request.GOOS == "" || request.GOARCH == "" {
+	if !request.complete() {
 		return CloudImmutableCandidate{}, errors.New("source commit, scenario, and native CLI platform are required")
 	}
-	baseURL, err := c.baseURLFor(ctx)
+	client, err := c.releaseClient(ctx, true)
 	if err != nil {
 		return CloudImmutableCandidate{}, err
 	}
-	httpClient := c.httpClient
-	if httpClient == nil {
-		httpClient = http.DefaultClient
-	}
-	if provenance.ForwardedIdentityToken(ctx) != "" {
-		httpClient = candidateBuildHTTPClient(ctx, baseURL, httpClient)
-		client := s2creleasesconnect.NewReleasesServiceClient(httpClient, strings.TrimRight(baseURL, "/"))
-		return c.buildAndVerifyCandidate(ctx, client, request)
-	}
-	options, err := c.scenarioToCloudClientOptions(ctx)
-	if err != nil {
-		return CloudImmutableCandidate{}, err
-	}
-	client := s2creleasesconnect.NewReleasesServiceClient(httpClient, strings.TrimRight(baseURL, "/"), options...)
 	return c.buildAndVerifyCandidate(ctx, client, request)
 }
 
@@ -113,29 +138,31 @@ func (c *HTTPCloudHealthClient) buildAndVerifyCandidate(ctx context.Context, cli
 	if err != nil {
 		return CloudImmutableCandidate{}, fmt.Errorf("build S2C release from pinned candidate source: %w", err)
 	}
-	if built.Msg == nil || built.Msg.GetSchemaVersion() != "1" || built.Msg.GetRelease() == nil {
+	if built.Msg.GetSchemaVersion() != "1" || built.Msg.GetRelease() == nil {
 		return CloudImmutableCandidate{}, errors.New("S2C pinned release build returned an incomplete response")
 	}
 	release := built.Msg.GetRelease()
 	inputs := release.GetInputs()
 	source := inputs.GetSource()
 	manifest := release.GetManifest()
-	if !release.GetComplete() || strings.TrimSpace(release.GetReleaseDigest()) == "" || inputs == nil || source == nil || source.GetCommit() != request.SourceCommit || source.GetDirty() || source.GetSnapshot() != "pinned-git-commit" || manifest == nil || manifest.GetNativeCli() == nil || manifest.GetNativeCli().GetGoos() != request.GOOS || manifest.GetNativeCli().GetGoarch() != request.GOARCH {
+	candidate := CloudImmutableCandidate{
+		ScenarioID: inputs.GetScenarioId(), SourceSnapshot: source.GetSnapshot(), ReleaseDigest: release.GetReleaseDigest(),
+		SourceCommit: source.GetCommit(), Complete: release.GetComplete(), BuiltAt: inputs.GetBuiltAt(),
+		BundleSHA256: manifest.GetBundleSha256(), GOOS: manifest.GetNativeCli().GetGoos(), GOARCH: manifest.GetNativeCli().GetGoarch(),
+	}
+	if source.GetDirty() || !candidate.matchesBuild(request) {
 		return CloudImmutableCandidate{}, errors.New("S2C pinned release does not match the requested clean source and native CLI platform")
 	}
 	verified, err := client.VerifyRelease(ctx, connect.NewRequest(&s2creleasesv1.VerifyReleaseRequest{
 		ReleaseDigest: release.GetReleaseDigest(), Goos: request.GOOS, Goarch: request.GOARCH,
 	}))
-	if err != nil || verified.Msg == nil || verified.Msg.GetSchemaVersion() != "1" || !verified.Msg.GetVerified() || verified.Msg.GetReleaseDigest() != release.GetReleaseDigest() {
-		if err != nil {
-			return CloudImmutableCandidate{}, fmt.Errorf("verify S2C pinned release: %w", err)
-		}
+	if err != nil {
+		return CloudImmutableCandidate{}, fmt.Errorf("verify S2C pinned release: %w", err)
+	}
+	if verified.Msg.GetSchemaVersion() != "1" || !verified.Msg.GetVerified() || verified.Msg.GetReleaseDigest() != candidate.ReleaseDigest {
 		return CloudImmutableCandidate{}, errors.New("S2C pinned release did not pass owner verification")
 	}
-	return CloudImmutableCandidate{
-		ReleaseDigest: release.GetReleaseDigest(), SourceCommit: source.GetCommit(), Complete: true,
-		BuiltAt: inputs.GetBuiltAt(), BundleSHA256: manifest.GetBundleSha256(), GOOS: request.GOOS, GOARCH: request.GOARCH,
-	}, nil
+	return candidate, nil
 }
 
 // candidateBuildHTTPClient forwards a verified agent proof only to the exact

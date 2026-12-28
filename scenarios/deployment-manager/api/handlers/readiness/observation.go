@@ -39,7 +39,7 @@ func (h *ConnectHandler) ReportEvidence(ctx context.Context, req *connect.Reques
 	if err != nil {
 		return nil, err
 	}
-	identity, err := (readiness.ReviewIdentity{Scenario: req.Msg.Scenario, ProfileID: req.Msg.ProfileId, CandidateCommit: req.Msg.CandidateCommit, ArtifactDigest: req.Msg.ArtifactDigest, Targets: req.Msg.Targets, Channel: req.Msg.Channel, PolicyVersion: int(req.Msg.PolicyVersion), CandidateID: req.Msg.CandidateId, DestinationRevisionID: req.Msg.DestinationRevisionId, AuthorizationEpoch: req.Msg.AuthorizationEpoch}).Canonical()
+	identity, key, err := (readiness.ReviewIdentity{Scenario: req.Msg.Scenario, ProfileID: req.Msg.ProfileId, CandidateCommit: req.Msg.CandidateCommit, ArtifactDigest: req.Msg.ArtifactDigest, Targets: req.Msg.Targets, Channel: req.Msg.Channel, PolicyVersion: int(req.Msg.PolicyVersion), CandidateID: req.Msg.CandidateId, DestinationRevisionID: req.Msg.DestinationRevisionId, AuthorizationEpoch: req.Msg.AuthorizationEpoch}).CanonicalWithKey()
 	if err != nil {
 		return nil, invalid(err)
 	}
@@ -50,10 +50,6 @@ func (h *ConnectHandler) ReportEvidence(ctx context.Context, req *connect.Reques
 
 	if err := h.authorizeObservation(ctx, criterion); err != nil {
 		return nil, err
-	}
-	key, err := identity.Key()
-	if err != nil {
-		return nil, invalid(err)
 	}
 	observation := readiness.EvidenceObservation{
 		Identity: identity, CriterionID: criterion.ID, ProducerBinding: req.Msg.ProducerBinding,

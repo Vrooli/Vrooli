@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
@@ -148,6 +149,10 @@ func (h *ApprovalsHandler) Decide(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := h.repo.UpdateDecision(r.Context(), id, req.Decision, reviewer, req.Notes); err != nil {
+		if errors.Is(err, ErrApprovalChanged) {
+			http.Error(w, `{"error":"This approval changed. Refresh before deciding."}`, http.StatusConflict)
+			return
+		}
 		http.Error(w, fmt.Sprintf(`{"error":"%v"}`, err), http.StatusInternalServerError)
 		return
 	}

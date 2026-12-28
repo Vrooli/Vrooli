@@ -20,8 +20,10 @@ func TestApprovalsRepositoryCRUDAndConfiguration(t *testing.T) {
 	repo := NewSQLApprovalsRepository(db)
 	now := time.Now()
 	approval := &DeploymentApproval{ID: "a1", ProfileID: "p", GitCommitHash: "c", Platform: "linux", Status: ApprovalStatusPending, CreatedAt: now, UpdatedAt: now}
+	mock.ExpectBegin()
 	mock.ExpectExec(regexp.QuoteMeta("UPDATE deployment_approvals")).WithArgs("p", "linux", "c").WillReturnResult(sqlmock.NewResult(0, 1))
 	mock.ExpectExec(regexp.QuoteMeta("INSERT INTO deployment_approvals")).WithArgs("a1", "p", "c", "linux", ApprovalStatusPending, sqlmock.AnyArg(), now).WillReturnResult(sqlmock.NewResult(1, 1))
+	mock.ExpectCommit()
 	if err := repo.Create(context.Background(), approval); err != nil {
 		t.Fatalf("create: %v", err)
 	}

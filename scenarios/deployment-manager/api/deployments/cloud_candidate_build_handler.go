@@ -4,15 +4,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
-	"strings"
 )
-
-type cloudCandidateBuildBody struct {
-	SourceCommit string `json:"source_commit"`
-	ScenarioID   string `json:"scenario_id"`
-	GOOS         string `json:"goos"`
-	GOARCH       string `json:"goarch"`
-}
 
 // CloudCandidateBuildHandler exposes the S2C pinned-source release builder
 // behind DM's write authorization. It creates immutable build artifacts only;
@@ -31,31 +23,27 @@ func (h *CloudCandidateBuildHandler) Build(w http.ResponseWriter, r *http.Reques
 		http.Error(w, `{"error":"S2C pinned release builder unavailable"}`, http.StatusServiceUnavailable)
 		return
 	}
-	if h.authorize != nil {
-		if err := h.authorize(r); err != nil {
-			http.Error(w, `{"error":"write authorization required"}`, http.StatusForbidden)
-			return
-		}
+	if h.authorize != nil && h.authorize(r) != nil {
+		http.Error(w, `{"error":"write authorization required"}`, http.StatusForbidden)
+		return
 	}
-	var body cloudCandidateBuildBody
+	var body CloudImmutableCandidateBuildRequest
 	decoder := json.NewDecoder(io.LimitReader(r.Body, 64*1024))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&body); err != nil {
 		http.Error(w, `{"error":"invalid pinned release build request"}`, http.StatusBadRequest)
 		return
 	}
-	if strings.TrimSpace(body.SourceCommit) == "" || len(body.SourceCommit) > 128 || strings.TrimSpace(body.ScenarioID) == "" || len(body.ScenarioID) > 128 || strings.TrimSpace(body.GOOS) == "" || strings.TrimSpace(body.GOARCH) == "" {
+	if !body.complete() || max(len(body.SourceCommit), len(body.ScenarioID)) > 128 {
 		http.Error(w, `{"error":"source_commit, scenario_id, goos, and goarch are required"}`, http.StatusBadRequest)
 		return
 	}
-	candidate, err := h.builder.BuildCandidateRelease(r.Context(), CloudImmutableCandidateBuildRequest{
-		SourceCommit: body.SourceCommit, ScenarioID: body.ScenarioID, GOOS: body.GOOS, GOARCH: body.GOARCH,
-	})
+	candidate, err := h.builder.BuildCandidateRelease(r.Context(), body)
 	if err != nil {
 		http.Error(w, `{"error":"S2C pinned release build failed"}`, http.StatusBadGateway)
 		return
 	}
-	if !candidate.Complete || candidate.SourceCommit != body.SourceCommit || candidate.ReleaseDigest == "" || candidate.GOOS != body.GOOS || candidate.GOARCH != body.GOARCH {
+	if !candidate.matchesBuild(body) {
 		http.Error(w, `{"error":"S2C pinned release build returned mismatched identity"}`, http.StatusBadGateway)
 		return
 	}

@@ -24,6 +24,9 @@ func prepareConsolePeers(m *Manifest, ready func() bool) {
 	skip := map[string]bool{}
 	peers := m.Peers[:0]
 	for _, p := range m.Peers {
+		if p.StartupPolicy == "ignore" {
+			optional[p.Scenario] = true
+		}
 		if p.StartupPolicy == "try_start" {
 			switch p.Scenario {
 			case "search-hub", "vrooli-memory", "workflow-health":

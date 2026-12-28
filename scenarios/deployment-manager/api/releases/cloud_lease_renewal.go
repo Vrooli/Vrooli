@@ -20,11 +20,11 @@ const cloudLeaseRenewalTerm = 30 * 24 * time.Hour
 
 func cloudLeaseRenewalDueStanding(operationID string, request durableDeployRequest, now time.Time) *CloudLeaseRenewalReceipt {
 	a := request.CloudAcquireReceipt
-	if a == nil || validateCloudAcquireReceipt(operationID, request) != nil {
+	if request.CloudTeardownReceipt != nil || a == nil {
 		return nil
 	}
-	source := &instancev1.GetAcquireReceiptResponse{}
-	if protojson.Unmarshal(a.SourceReceipt, source) != nil || source.GetInstance() == nil || source.GetInstance().GetExpiresAt() == nil || source.GetSpendReceipt() == nil {
+	source, err := request.acquisitionSource(operationID)
+	if err != nil || source.GetInstance().GetExpiresAt() == nil {
 		return nil
 	}
 	expires := source.GetInstance().GetExpiresAt().AsTime().UTC()
@@ -55,7 +55,7 @@ func (h *Handler) RequestCloudLeaseRenewal(w http.ResponseWriter, r *http.Reques
 	if lease == nil {
 		return
 	}
-	defer fenced.ReleaseOperationLease(context.WithoutCancel(ctx), lease)
+	defer func() { _ = fenced.ReleaseOperationLease(context.WithoutCancel(ctx), lease) }()
 	op, err := h.repo.GetOperation(ctx, operationID)
 	if err != nil || op == nil || op.ID != operationIDForRelease(op.ReleaseID) {
 		shared.JSONError(w, "release operation changed", http.StatusConflict)
@@ -63,6 +63,10 @@ func (h *Handler) RequestCloudLeaseRenewal(w http.ResponseWriter, r *http.Reques
 	}
 	request := op.computeSnapshot(w)
 	if request == nil {
+		return
+	}
+	if request.CloudTeardownReceipt != nil {
+		shared.JSONError(w, "A retirement request is already on file. Check its receipt in the saved operation.", http.StatusConflict)
 		return
 	}
 	h.reviewLeaseRenewal(w, ctx, operationID, op, *request)

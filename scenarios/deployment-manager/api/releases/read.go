@@ -83,13 +83,19 @@ func (h *Handler) GetOperation(w http.ResponseWriter, r *http.Request) {
 	if !h.requireReadAuthorization(w, r) {
 		return
 	}
-	id := mux.Vars(r)["operation_id"]
+	h.writeOperationStanding(w, r, mux.Vars(r)["operation_id"])
+}
+
+func (h *Handler) writeOperationStanding(w http.ResponseWriter, r *http.Request, id string) {
 	operation, err := h.repo.GetOperation(r.Context(), id)
 	if err != nil {
 		shared.JSONError(w, fmt.Sprintf("get operation: %v", err), http.StatusNotFound)
 		return
 	}
 	hydrateOperationCloudComputeRefs(operation)
+	if operation.CloudTeardownReceipt != nil && !operation.validRetirement(w, operation.computeSnapshot(w)) {
+		return
+	}
 	if cloudSteps, ok := h.repo.(CloudStepRepository); ok {
 		step, stepErr := cloudSteps.GetCloudStep(r.Context(), id)
 		if stepErr != nil {
@@ -97,7 +103,7 @@ func (h *Handler) GetOperation(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		operation.CloudStep = step
-		operation.CloudRecoveryHandoff = buildCloudRecoveryHandoff(operation, step)
+		operation.CloudRecoveryHandoff = h.recoveryHandoff(r.Context(), operation, step)
 	}
 	shared.JSONOK(w, operation)
 }
@@ -166,12 +172,11 @@ func (h *Handler) Dossier(w http.ResponseWriter, r *http.Request) {
 	if !h.requireReadAuthorization(w, r) {
 		return
 	}
-	release, health := h.loadHealth(w, r)
-	if release == nil {
+	dossier := h.loadHealth(w, r)
+	if dossier == nil {
 		return
 	}
-	dossier := ReleaseDossier{SchemaVersion: 1, GeneratedAt: health.ObservedAt, Release: release, Health: health}
-	h.addDossierProof(r.Context(), &dossier)
+	h.addDossierProof(r.Context(), dossier)
 	shared.JSONOK(w, dossier)
 }
 
@@ -183,7 +188,6 @@ func (h *Handler) addDossierProof(ctx context.Context, dossier *ReleaseDossier) 
 	}
 
 	dossier.Candidate = lookupProof(ctx, dossier, "candidate", release.CandidateID, h.identity.GetCandidate)
-	dossier.Destination = lookupProof(ctx, dossier, "destination", release.DestinationRevisionID, h.identity.GetDestinationRevision)
 	dossier.Review = lookupProof(ctx, dossier, "review", release.ReadinessReviewKey, h.identity.GetReview)
 }
 
@@ -204,30 +208,63 @@ func (h *Handler) Health(w http.ResponseWriter, r *http.Request) {
 	if !h.requireReadAuthorization(w, r) {
 		return
 	}
-	release, health := h.loadHealth(w, r)
-	if release == nil {
+	dossier := h.loadHealth(w, r)
+	if dossier == nil {
 		return
 	}
-	h.publishHealthAlerts(r.Context(), health)
-	shared.JSONOK(w, health)
+	h.publishHealthAlerts(r.Context(), dossier.Health)
+	shared.JSONOK(w, dossier.Health)
 }
 
-func (h *Handler) loadHealth(w http.ResponseWriter, r *http.Request) (*Release, ReleaseHealth) {
+func (h *Handler) loadHealth(w http.ResponseWriter, r *http.Request) *ReleaseDossier {
 	id := strings.TrimSpace(mux.Vars(r)["release_id"])
 	release, err := h.repo.Get(r.Context(), id)
 	if err != nil || release == nil {
 		shared.JSONError(w, "release was not found", http.StatusNotFound)
-		return nil, ReleaseHealth{}
+		return nil
 	}
 	if !h.loadReceipts(w, r, id, release) {
-		return nil, ReleaseHealth{}
+		return nil
 	}
 	now := time.Now().UTC()
-	health := AssessHealth(release, now)
+	dossier := &ReleaseDossier{SchemaVersion: 1, GeneratedAt: now, Release: release}
+	if h.identity != nil {
+		dossier.Destination = lookupProof(r.Context(), dossier, "destination", release.DestinationRevisionID, h.identity.GetDestinationRevision)
+	}
+	cloud := h.standaloneCloudPublication(r.Context(), release, dossier.Destination)
+	var health ReleaseHealth
+	if cloud == nil {
+		health = AssessHealth(release, now)
+	} else {
+		health = assessHealth(release, now, cloud)
+	}
 	h.applyRecoveryControls(r.Context(), release, &health)
 	h.addHealthDurationMeasurements(r.Context(), release, &health)
-	h.appendSigningExpiryAlerts(r.Context(), release, &health, now)
-	return release, health
+	if cloud == nil {
+		h.appendSigningExpiryAlerts(r.Context(), release, &health, now)
+	}
+	dossier.Health = health
+	return dossier
+}
+
+// A missing operation or receipt on a cloud destination must remain visible
+// as missing cloud proof. Only an explicit combined publication also needs
+// desktop download and installed-client evidence.
+func (h *Handler) standaloneCloudPublication(ctx context.Context, release *Release, destination *DestinationRevisionRecord) *cloudPublication {
+	if destination == nil || (destination.Revision.Kind != "cloud" && destination.Revision.Kind != "cloud-provision") {
+		return nil
+	}
+	cloud, err := loadCloudPublication(ctx, h.repo, release)
+	if err != nil || !release.MatchesCloudDeployment(destination) {
+		return &cloudPublication{}
+	}
+	if !cloud.request.StandaloneCloud() && len(cloud.request.CloudManifest) > 0 {
+		return nil
+	}
+	if (destination.Revision.Kind == "cloud-provision") != cloud.request.CloudAcquireCompute || !cloud.request.StandaloneCloud() {
+		return &cloudPublication{}
+	}
+	return cloud
 }
 
 func (h *Handler) loadReceipts(w http.ResponseWriter, r *http.Request, id string, release *Release) bool {

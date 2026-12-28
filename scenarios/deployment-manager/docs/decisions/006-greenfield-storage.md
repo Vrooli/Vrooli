@@ -13,7 +13,7 @@ Each domain under `api/internal` embeds its own `schema.sql` and exposes `Schema
 [The registry](../../api/internal/modules/registry.go) defines the complete set of providers. Both the API and the isolated browser server call `modules.Initialize` on a physical database before serving requests. A failed step stops startup.
 
 1. Apply domain schemas and reconcile additive columns through API Core.
-2. Inspect release indexes in one SQL statement. This works when SQLite has just one connection. A legacy unique constraint on profile, commit and channel prevents distinct builds of the same commit. In that case rebuild the table inside a transaction, reapply the canonical release schema and restore rows by column name. Unknown source columns abort the rebuild. Restore the connection’s original foreign key policy.
+2. Inspect release and review identity indexes one table at a time. The release ledger permits distinct builds of the same commit. The review key includes the signed candidate, destination revision and authorization epoch. An older uniqueness rule prevented the same bytes from being reviewed on two servers. Each domain declares its obsolete key. A [shared transaction](../../api/internal/database/identity_migration.go) rebuilds the affected table, restores history by column name and verifies foreign keys. Unknown columns abort the change. The connection retains its original foreign key policy.
 3. Apply release indexes that depend on reconciled columns. The idempotency index must be present after the first successful boot.
 
 A domain change must preserve existing records, including data from earlier local builds. Changes that require a transformation need an explicit upgrade in the owning domain, a populated prior-state test, a rollback check and a repeat-boot check. Never delete the database as a migration step.
@@ -25,7 +25,7 @@ Run from the scenario directory. The optional installed-copy check reads a SQLit
 ```sh
 cd api
 NASHIRA_UPGRADE_SOURCE="$PWD/../data/deployment-manager.db" \
-  go test -count=1 -v ./internal/modules ./internal/releases
+  go test -count=1 -v ./internal/modules ./internal/releases ./internal/readiness
 ```
 
 [The rehearsal](../../api/internal/modules/upgrade_test.go) runs initialization twice, checks database integrity, foreign keys and the release identity index, then compares the values and multiplicities of all original application rows projected onto their original columns. It reports table and row counts without printing contents. With no source configured, the suite still exercises a populated historical inbox and release ledger.

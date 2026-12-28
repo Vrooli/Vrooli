@@ -409,7 +409,7 @@ func newAcquireSQLRepo(t *testing.T) (*sql.DB, *SQLRepository) {
 }
 func acquireDeployRequest() DeployRequest {
 	plan, _ := canonicalCloudAcquirePlan("web-console/staging", "nbg1", "dm-acquire:release-op-release-acquire")
-	return DeployRequest{ProfileID: "web-console/staging", ReleaseID: "release-acquire", IdempotencyKey: "start-key", CloudAcquireCompute: true, CloudAcquireRegion: "nbg1", CloudAcquireIdempotencyKey: "dm-acquire:release-op-release-acquire", CloudSpendQuoteIdempotencyKey: "dm-acquire:release-op-release-acquire", CloudAcquirePlan: &plan, CloudEnrollmentIdempotencyKey: "dm-enroll:release-op-release-acquire", CloudManifest: json.RawMessage(`{"environment":"staging","scenario":{"id":"web-console"},"edge":{"domain":"staging.vrooli.com"},"target":{"type":"vps","vps":{}}}`)}
+	return DeployRequest{AuthorizationCheck: func(context.Context) error { return nil }, ProfileID: "web-console/staging", ReleaseID: "release-acquire", IdempotencyKey: "start-key", CloudAcquireCompute: true, CloudAcquireRegion: "nbg1", CloudAcquireIdempotencyKey: "dm-acquire:release-op-release-acquire", CloudSpendQuoteIdempotencyKey: "dm-acquire:release-op-release-acquire", CloudAcquirePlan: &plan, CloudEnrollmentIdempotencyKey: "dm-enroll:release-op-release-acquire", CloudManifest: json.RawMessage(`{"environment":"staging","scenario":{"id":"web-console"},"edge":{"domain":"staging.vrooli.com"},"target":{"type":"vps","vps":{}}}`)}
 }
 
 func fixtureAcquireResult(request DeployRequest) *CloudAcquireResult {

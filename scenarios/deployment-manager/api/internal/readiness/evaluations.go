@@ -128,12 +128,13 @@ func (r *SQLRepository) ListWaivers(ctx context.Context, key string, limit int) 
 	return result, rows.Err()
 }
 
-func (r *SQLRepository) ReplaceEvaluation(ctx context.Context, key string, expected domain.ReviewStatus, evidence []domain.EvidenceItem, findings []domain.ReviewFinding, status domain.ReviewStatus) error {
+func (r *SQLRepository) ReplaceEvaluation(ctx context.Context, review domain.Review, evidence []domain.EvidenceItem, findings []domain.ReviewFinding, status domain.ReviewStatus) error {
 	if r == nil || r.db == nil {
 		return errors.New("readiness repository is not configured")
 	}
-	if !domain.CanReplaceReviewEvaluation(expected, status) {
-		return domain.ErrInvalidReviewTransition{From: expected, To: status}
+	key, expected := review.Key, review.Status
+	if err := review.ApplyEvaluationStatus(status); err != nil {
+		return err
 	}
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -152,7 +153,11 @@ func (r *SQLRepository) ReplaceEvaluation(ctx context.Context, key string, expec
 		return err
 	}
 	result, err := tx.ExecContext(ctx, fmt.Sprintf(`UPDATE readiness_reviews SET status = %s,
-		goal_closed_at = NULL, approved_at = NULL, approved_by = NULL, updated_at = %s WHERE review_key = %s AND status = %s`, p(1), p(2), p(3), p(4)), status, time.Now().UTC(), key, expected)
+		comparison_mode = %s, predecessor_release_id = %s, predecessor_commit = %s, predecessor_artifact_digest = %s,
+		goal_closed_at = NULL, approved_at = NULL, approved_by = NULL, updated_at = %s
+		WHERE review_key = %s AND status = %s`, p(1), p(2), p(3), p(4), p(5), p(6), p(7), p(8)),
+		review.Status, review.ComparisonMode, nullString(review.PredecessorReleaseID), nullString(review.PredecessorCommit),
+		nullString(review.PredecessorArtifactDigest), time.Now().UTC(), key, expected)
 	if err != nil {
 		return err
 	}

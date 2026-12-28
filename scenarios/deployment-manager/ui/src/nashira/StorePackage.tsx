@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Waiting } from "./feedback";
 import { FileUp } from "lucide-react";
 import { request } from "./shops";
 
@@ -8,6 +9,7 @@ interface Props {
   app: string;
   shop: Shop;
   version?: string;
+  onReview?: () => void;
 }
 
 const fields = new Set([
@@ -124,14 +126,14 @@ export function StorePackage(props: Props) {
   const client = useQueryClient();
   const [pending, setPending] = useState<Report>();
   const [problem, setProblem] = useState("");
-  const { path, key, query } = usePackageReport(app, shop, version);
+  const { path, packageKey, query } = usePackageReport(app, shop, version);
   const save = useMutation({
     mutationFn: (report: Report) =>
       request<Report>(path(report.version), report),
     retry: false,
-    onSuccess: () => {
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: packageKey });
       setPending(undefined);
-      void client.invalidateQueries({ queryKey: key });
     },
   });
   const read = useMutation({
@@ -205,7 +207,7 @@ export function StorePackage(props: Props) {
           </details>
         </>
       ) : query.isPending ? (
-        <p>Checking package history…</p>
+        <Waiting>Checking package history…</Waiting>
       ) : (
         !query.error && (
           <p>
@@ -216,9 +218,18 @@ export function StorePackage(props: Props) {
       )}
       <p className="mut">
         {shop === "win"
-          ? "You submit the first MSIX in Partner Center. A Store installation still needs checking on a fresh PC."
+          ? "Use Partner Center for MSIX submission. Check the Store installation on a fresh PC."
           : "A fresh Mac still needs to open the public download."}
       </p>
+      {save.isSuccess && (
+        <p role="status">
+          {query.isError
+            ? "Imported. Refresh package history to check the current report."
+            : report?.sha256 === save.data.sha256
+              ? "Report imported. It stays local to this workspace."
+              : "Report imported. A newer result is still shown."}
+        </p>
+      )}
       {query.error && (
         <p role="alert">
           Couldn’t read package history.{" "}
@@ -248,6 +259,11 @@ export function StorePackage(props: Props) {
         }}
       />
       <div className="row">
+        {props.onReview && report && !pending && (
+          <button className="b pri" onClick={props.onReview}>
+            Back to store review ↑
+          </button>
+        )}
         {pending ? (
           <>
             <button
@@ -255,7 +271,11 @@ export function StorePackage(props: Props) {
               disabled={save.isPending}
               onClick={() => save.mutate(pending)}
             >
-              Import report
+              {save.isPending ? (
+                <Waiting since={save.submittedAt}>Importing report…</Waiting>
+              ) : (
+                "Import report"
+              )}
             </button>
             <button
               className="b"
@@ -275,7 +295,7 @@ export function StorePackage(props: Props) {
             onClick={() => input.current?.click()}
           >
             <FileUp size={18} />
-            Choose report
+            {read.isPending ? "Reading report…" : "Choose report"}
           </button>
         )}
       </div>

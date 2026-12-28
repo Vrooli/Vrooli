@@ -11,6 +11,14 @@ A shop on the Street represents a destination for an app. Its current state come
 
 The shopper records each attempt before it acquires a device. The newest attempt for an app, shop, platform, version and file digest supersedes every earlier result, even during a retry. The reader checks the attempt ID and candidate identity. For a pass it also checks the evidence format, plan, device disposal, downloaded bytes, six sequential steps, linked redacted captures and test payment decisions. A damaged pass stays in storage for diagnosis and reads as unavailable. The opening gate uses this same reader. These consistency checks depend on a trusted device provider.
 
+## Work in progress
+
+The app directory projects display metadata and declared destinations. The profiles service assigns a stable ID to each setup. The isolated `web-console/staging` identity is also the one checked by compute policy. A name can label several profiles, so the browser carries the selected ID and scenario through navigation. A conflicting identity stops the flow.
+
+The [activity query](../../api/releases/activity.go) reads releases, operations and reviews directly. An uncertain effect survives a newer successful release. Review history filters by scenario and profile before pagination. Reading one review adds current policy, waiver and human evidence to the recorded observations. The decision path revalidates the evidence. A follow-up goal, when assigned, must be closed.
+
+[Store reports](../../api/internal/storepackage/submissions.go) preserve what a person saw on an external dashboard. Their reminders do not grant publication rights. Only an owner receipt or a separately attributed device observation can answer what was actually published or installed.
+
 ## Release identity
 
 Release identity is owned by `api/releases` and has four separate immutable

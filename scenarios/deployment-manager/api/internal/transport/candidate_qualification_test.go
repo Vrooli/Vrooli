@@ -47,7 +47,7 @@ func TestStartCandidateQualificationBindsExactIntentCustodyAndStableReplayKey(t 
 	receipt := &validationv1.ValidationReceipt{ReceiptId: "receipt-1", State: validationv1.ReceiptState_RECEIPT_STATE_RUNNING}
 	tg := &qualificationClientFake{receipt: receipt}
 	h := (&Handler{}).WithReleaseIdentityRepository(store).WithCandidateQualificationClient(tg)
-	h.preparationAuthorize = func(context.Context) error { return nil }
+	h.candidateIntentAuthorize = func(context.Context) error { return nil }
 	for i := 0; i < 2; i++ {
 		got, callErr := (releasesService{h}).StartCandidateQualification(context.Background(), connect.NewRequest(&releasesv1.StartCandidateQualificationRequest{CandidateId: candidateID, CandidateIntentId: intentID}))
 		if callErr != nil || got.Msg.GetReceipt().GetReceiptId() != "receipt-1" {
@@ -74,11 +74,39 @@ func TestStartCandidateQualificationRejectsCandidateFromDifferentIntent(t *testi
 	tg := &qualificationClientFake{receipt: &validationv1.ValidationReceipt{ReceiptId: "unused"}}
 	store := &releaseIdentityFake{candidate: &releases.CandidateRecord{ID: candidateID, Candidate: candidate}, intent: &releases.CandidateIntentRecord{ID: intentID, CandidateIntent: intent}, boundCandidate: candidateID}
 	h := (&Handler{}).WithReleaseIdentityRepository(store).WithCandidateQualificationClient(tg)
-	h.preparationAuthorize = func(context.Context) error { return nil }
+	h.candidateIntentAuthorize = func(context.Context) error { return nil }
 	if _, err := (releasesService{h}).StartCandidateQualification(context.Background(), connect.NewRequest(&releasesv1.StartCandidateQualificationRequest{CandidateId: candidateID, CandidateIntentId: intentID})); err == nil {
 		t.Fatal("mismatched finalized candidate was accepted")
 	}
 	if len(tg.create) != 0 {
 		t.Fatal("Test Genie was called for a mismatched candidate")
+	}
+}
+
+func TestQualificationReadAndWaitKeepRequestedReceipt(t *testing.T) {
+	tg := &qualificationClientFake{}
+	svc := releasesService{(&Handler{}).WithCandidateQualificationClient(tg).WithReadAuthorization(func(context.Context) error { return nil })}
+	ctx := context.Background()
+	const id = "receipt-current"
+	for _, tc := range []struct {
+		receipt string
+		want    connect.Code
+	}{
+		{"another-receipt", connect.CodeDataLoss}, {"", connect.CodeUnavailable}, {id, 0},
+	} {
+		t.Run("returned-"+tc.receipt, func(t *testing.T) {
+			tg.receipt = &validationv1.ValidationReceipt{ReceiptId: tc.receipt, State: validationv1.ReceiptState_RECEIPT_STATE_SUCCEEDED}
+			read, readErr := svc.GetCandidateQualification(ctx, connect.NewRequest(&releasesv1.GetCandidateQualificationRequest{ReceiptId: id}))
+			waited, waitErr := svc.WaitCandidateQualification(ctx, connect.NewRequest(&releasesv1.WaitCandidateQualificationRequest{ReceiptId: id, WaitId: "wait-1"}))
+			if tc.want != 0 {
+				if read != nil || waited != nil || connect.CodeOf(readErr) != tc.want || connect.CodeOf(waitErr) != tc.want {
+					t.Errorf("expected %v with no receipt, got read=%v err=%v wait=%v err=%v", tc.want, read, readErr, waited, waitErr)
+				}
+				return
+			}
+			if readErr != nil || waitErr != nil || read.Msg.GetReceipt().GetReceiptId() != id || waited.Msg.GetReceipt().GetReceiptId() != id {
+				t.Fatalf("correct receipt was lost: read err=%v, wait err=%v", readErr, waitErr)
+			}
+		})
 	}
 }

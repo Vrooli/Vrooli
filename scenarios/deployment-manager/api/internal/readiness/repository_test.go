@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	ledger "deployment-manager/internal/releases"
+
 	"deployment-manager/internal/testutil"
 	domain "deployment-manager/readiness"
 )
@@ -12,7 +14,7 @@ import (
 func openRepository(t *testing.T) *SQLRepository {
 	t.Helper()
 	db := testutil.OpenSQLite(t)
-	if _, err := db.Exec(Schema()); err != nil {
+	if _, err := db.Exec(ledger.Schema() + Schema()); err != nil {
 		t.Fatalf("create readiness schema: %v", err)
 	}
 	return NewSQLRepository(db, "sqlite")
@@ -88,7 +90,7 @@ func TestEvaluationInvalidatesClosureAndApproval(t *testing.T) {
 	if err := repo.RecordGoalClosure(ctx, review.Key, closed); err != nil {
 		t.Fatal(err)
 	}
-	if err := repo.ReplaceEvaluation(ctx, review.Key, domain.ReviewCollecting, []domain.EvidenceItem{{
+	if err := repo.ReplaceEvaluation(ctx, review, []domain.EvidenceItem{{
 		ReviewKey: review.Key, CriterionID: "suite-state-known", Status: domain.SignalPassed,
 		Applicability: "applicable", Producer: "test-genie", CandidateCommit: "abc",
 		ArtifactDigest: "sha256:candidate", Target: "linux", Environment: "test",
@@ -118,13 +120,14 @@ func TestEvaluationReplacementPreservesPriorEvidenceForAudit(t *testing.T) {
 		ArtifactDigest: "sha256:candidate", Target: "linux", Environment: "test",
 		PolicyVersion: 2, ObservedAt: time.Now().UTC(), Reference: "run:first",
 	}
-	if err := repo.ReplaceEvaluation(ctx, review.Key, domain.ReviewCollecting, []domain.EvidenceItem{first}, nil, domain.ReviewAgentReview); err != nil {
+	if err := repo.ReplaceEvaluation(ctx, review, []domain.EvidenceItem{first}, nil, domain.ReviewAgentReview); err != nil {
 		t.Fatal(err)
 	}
 	second := first
 	second.Status = domain.SignalFailed
 	second.Reference = "run:second"
-	if err := repo.ReplaceEvaluation(ctx, review.Key, domain.ReviewAgentReview, []domain.EvidenceItem{second}, nil, domain.ReviewBlocked); err != nil {
+	review.Status = domain.ReviewAgentReview
+	if err := repo.ReplaceEvaluation(ctx, review, []domain.EvidenceItem{second}, nil, domain.ReviewBlocked); err != nil {
 		t.Fatal(err)
 	}
 	current, _, err := repo.ListEvaluation(ctx, review.Key)
@@ -150,7 +153,7 @@ func TestApprovalRequiresExactIdentityAndGoalClosure(t *testing.T) {
 	if _, err := repo.CreateOrGet(ctx, &review); err != nil {
 		t.Fatal(err)
 	}
-	if err := repo.ReplaceEvaluation(ctx, review.Key, domain.ReviewCollecting, nil, nil, domain.ReviewAgentReview); err != nil {
+	if err := repo.ReplaceEvaluation(ctx, review, nil, nil, domain.ReviewAgentReview); err != nil {
 		t.Fatal(err)
 	}
 	if err := repo.Approve(ctx, review.Key, review.Identity, "operator", time.Now().UTC()); err == nil {
@@ -187,7 +190,7 @@ func TestNotApplicableEvidenceRequiresReasonAndWaiverExpires(t *testing.T) {
 		t.Fatal(err)
 	}
 	evidence := domain.EvidenceItem{ReviewKey: review.Key, CriterionID: "migration-upgrade-proven", Status: domain.SignalPassed, Applicability: "not_applicable", Producer: "storage-manager", CandidateCommit: "abc", ArtifactDigest: "sha256:candidate", Target: "linux", Environment: "test", PolicyVersion: 2, ObservedAt: time.Now().UTC(), Reference: "schema:no-change"}
-	if err := repo.ReplaceEvaluation(ctx, review.Key, domain.ReviewCollecting, []domain.EvidenceItem{evidence}, nil, domain.ReviewAgentReview); err == nil {
+	if err := repo.ReplaceEvaluation(ctx, review, []domain.EvidenceItem{evidence}, nil, domain.ReviewAgentReview); err == nil {
 		t.Fatal("expected missing applicability reason refusal")
 	}
 	now := time.Now().UTC()
@@ -261,7 +264,7 @@ func TestOnlyApprovedReviewCanBeMarkedPromoted(t *testing.T) {
 	if err := repo.MarkPromoted(ctx, review.Key, time.Now().UTC()); err == nil {
 		t.Fatal("collecting review was marked promoted")
 	}
-	if err := repo.ReplaceEvaluation(ctx, review.Key, domain.ReviewCollecting, nil, nil, domain.ReviewAgentReview); err != nil {
+	if err := repo.ReplaceEvaluation(ctx, review, nil, nil, domain.ReviewAgentReview); err != nil {
 		t.Fatal(err)
 	}
 	if err := repo.SetGoal(ctx, review.Key, "goal-1"); err != nil {
@@ -290,12 +293,14 @@ func TestEvaluationStatusCASRejectsStaleRefreshWithoutReplacingEvidence(t *testi
 		t.Fatal(err)
 	}
 	first := domain.EvidenceItem{ReviewKey: review.Key, CriterionID: "suite-state-known", Status: domain.SignalPassed, Applicability: "applicable", Producer: "test-genie", CandidateCommit: "abc", ArtifactDigest: "sha256:candidate", Target: "linux", Environment: "test", PolicyVersion: 2, ObservedAt: time.Now().UTC(), Reference: "run:current"}
-	if err := repo.ReplaceEvaluation(ctx, review.Key, domain.ReviewCollecting, []domain.EvidenceItem{first}, nil, domain.ReviewAgentReview); err != nil {
+	if err := repo.ReplaceEvaluation(ctx, review, []domain.EvidenceItem{first}, nil, domain.ReviewAgentReview); err != nil {
 		t.Fatal(err)
 	}
 	stale := first
 	stale.Reference = "run:stale"
-	err := repo.ReplaceEvaluation(ctx, review.Key, domain.ReviewCollecting, []domain.EvidenceItem{stale}, nil, domain.ReviewBlocked)
+	review.ComparisonMode = domain.ComparisonComparable
+	review.PredecessorReleaseID = "stale"
+	err := repo.ReplaceEvaluation(ctx, review, []domain.EvidenceItem{stale}, nil, domain.ReviewBlocked)
 	if _, ok := err.(domain.ErrReviewStatusConflict); !ok {
 		t.Fatalf("stale refresh error = %v, want ErrReviewStatusConflict", err)
 	}
@@ -307,7 +312,7 @@ func TestEvaluationStatusCASRejectsStaleRefreshWithoutReplacingEvidence(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	if record.Status != domain.ReviewAgentReview || len(got) != 1 || got[0].Reference != "run:current" {
+	if record.Status != domain.ReviewAgentReview || record.ComparisonMode != domain.ComparisonFirstRelease || record.PredecessorReleaseID != "" || len(got) != 1 || got[0].Reference != "run:current" {
 		t.Fatalf("stale refresh changed persisted lifecycle/evidence: status=%q evidence=%+v", record.Status, got)
 	}
 }
@@ -336,7 +341,7 @@ func TestEvaluationCannotReopenPromotedReview(t *testing.T) {
 	if _, err := repo.CreateOrGet(ctx, &review); err != nil {
 		t.Fatal(err)
 	}
-	if err := repo.ReplaceEvaluation(ctx, review.Key, domain.ReviewCollecting, nil, nil, domain.ReviewAgentReview); err != nil {
+	if err := repo.ReplaceEvaluation(ctx, review, nil, nil, domain.ReviewAgentReview); err != nil {
 		t.Fatal(err)
 	}
 	if err := repo.SetGoal(ctx, review.Key, "goal-1"); err != nil {
@@ -351,7 +356,8 @@ func TestEvaluationCannotReopenPromotedReview(t *testing.T) {
 	if err := repo.MarkPromoted(ctx, review.Key, time.Now().UTC()); err != nil {
 		t.Fatal(err)
 	}
-	if err := repo.ReplaceEvaluation(ctx, review.Key, domain.ReviewPromoted, nil, nil, domain.ReviewAgentReview); err == nil {
+	review.Status = domain.ReviewPromoted
+	if err := repo.ReplaceEvaluation(ctx, review, nil, nil, domain.ReviewAgentReview); err == nil {
 		t.Fatal("promoted review accepted evaluation refresh")
 	}
 	got, err := repo.Get(ctx, review.Key)

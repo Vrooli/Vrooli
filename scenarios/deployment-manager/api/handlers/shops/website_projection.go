@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"deployment-manager/readiness"
+	"deployment-manager/releases"
 	ramp "github.com/vrooli/vrooli/packages/delivery-ramp-go"
 )
 
@@ -20,6 +21,19 @@ func (a Website) Project(ctx context.Context, v *View, app, platform, channel st
 		}
 	}
 
+	if err := a.projectTrial(ctx, v, app, channel); err != nil {
+		return err
+	}
+	v.PrivateInstaller = a.Profiles != nil && platform == "linux" && channel == "stable" && v.Profile != ""
+	if v.PrivateInstaller {
+		capability := releases.DesktopCandidateFor(app, v.Profile)
+		v.DesktopCandidate = &capability
+	}
+	defer websiteActions(v)
+	return a.projectWalk(ctx, v, app, platform, channel)
+}
+
+func (a Website) projectTrial(ctx context.Context, v *View, app, channel string) error {
 	// Website and Linux share the same limited channel. Advertise one
 	// observation per profile, and only after a trial upload was bound.
 	if v.ID == "linux" && v.Profile != "" && channel == "stable" {
@@ -31,8 +45,7 @@ func (a Website) Project(ctx context.Context, v *View, app, platform, channel st
 			v.TrialProfile = v.Profile
 		}
 	}
-	defer websiteActions(v)
-	return a.projectWalk(ctx, v, app, platform, channel)
+	return nil
 }
 
 func websiteActions(v *View) {
@@ -56,15 +69,24 @@ func websiteStateActions(v *View) {
 			v.Actions = append(v.Actions, "halt", "withdraw")
 		}
 	case "closed", "halted":
-		if v.ApprovalID != "" && len(v.Parts) == 0 {
-			v.Actions = append(v.Actions, "open")
-		}
-		if v.State == "halted" && v.ReleaseID != "" {
-			v.Actions = append(v.Actions, "withdraw")
-		}
+		reopenActions(v)
 	case "waiting", "not_sure":
+		return
 	default:
 		v.Actions = append(v.Actions, "pack")
+		return
+	}
+	if v.Profile != "" && v.Platform == "linux" {
+		v.Actions = append(v.Actions, "pack")
+	}
+}
+
+func reopenActions(v *View) {
+	if v.ApprovalID != "" && len(v.Parts) == 0 {
+		v.Actions = append(v.Actions, "open")
+	}
+	if v.State == "halted" && v.ReleaseID != "" {
+		v.Actions = append(v.Actions, "withdraw")
 	}
 }
 
@@ -140,7 +162,7 @@ func (a Website) projectApproval(ctx context.Context, v *View, app, platform, ch
 		return nil
 	}
 	v.State = "working"
-	if a.Reviews == nil || a.Config == nil || v.Profile == "" || len(v.Parts) > 0 {
+	if !a.canReview(v) {
 		return nil
 	}
 	var key string
@@ -159,15 +181,19 @@ func (a Website) projectApproval(ctx context.Context, v *View, app, platform, ch
 	return a.projectReview(ctx, v, app, platform, channel, key, readiness.ReviewApproved, previous)
 }
 
+func (a Website) canReview(v *View) bool {
+	return a.Reviews != nil && a.Config != nil && v.Profile != "" && len(v.Parts) == 0
+}
+
 func (a Website) projectReview(ctx context.Context, v *View, app, platform, channel, key string, required readiness.ReviewStatus, previous string) error {
-	if key == "" || a.Reviews == nil || a.Config == nil || v.Profile == "" || len(v.Parts) > 0 {
+	if key == "" || !a.canReview(v) {
 		return nil
 	}
 	review, err := a.Reviews.Get(ctx, key)
 	if err != nil {
 		return err
 	}
-	if review == nil || review.Status != required || review.Key != key {
+	if !matchesReview(review, required, key) {
 		return nil
 	}
 	cfg, err := a.Config.Get(ctx, v.Profile)
@@ -191,6 +217,10 @@ func (a Website) projectReview(ctx context.Context, v *View, app, platform, chan
 	v.ApprovalID = key
 	v.State = "ready"
 	return nil
+}
+
+func matchesReview(review *readiness.Review, required readiness.ReviewStatus, key string) bool {
+	return review != nil && review.Status == required && review.Key == key
 }
 
 // Resuming an existing file does not promote a new update. Reopen checks

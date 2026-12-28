@@ -15,6 +15,7 @@ import type {
 } from "../api/releaseContracts";
 export type * from "../api/releaseContracts";
 import { buildApiUrl } from "@vrooli/api-base";
+import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { scenarioApiBase } from "../api/transport";
 import {
   createProfile as createProfilesConnect,
@@ -45,6 +46,8 @@ interface FetchOptions {
   method?: "GET" | "POST" | "PUT" | "DELETE";
   body?: unknown;
   errorPrefix?: string;
+  timeoutMs?: number;
+  signal?: AbortSignal;
 }
 
 interface ApiErrorResponse {
@@ -62,6 +65,7 @@ async function apiFetch<T>(path: string, options: FetchOptions = {}): Promise<T>
     method,
     headers: { "Content-Type": "application/json" },
     cache: "no-store",
+    signal:options.signal || AbortSignal.timeout(options.timeoutMs ?? (method === "GET" ? 20000 : 60000)),
   };
 
   if (body !== undefined) {
@@ -73,6 +77,8 @@ async function apiFetch<T>(path: string, options: FetchOptions = {}): Promise<T>
   if (!res.ok) {
     const errorPayload: unknown = await res.json().catch(() => ({ error: "Unknown error" }));
     const message = isApiErrorResponse(errorPayload) ? errorPayload.error : undefined;
+    if (res.status === 401 || res.status === 403) throw new Error("Sign in to the workspace with permission for this action, then refresh.");
+    if (res.status === 502 || res.status === 503) throw new Error("The owner service is unavailable. Check its connection, then refresh the saved status.");
     throw new Error(message || `${errorPrefix}: ${res.status}`);
   }
 
@@ -129,6 +135,13 @@ export interface ReleaseGateStatus {
   git_commit_hash: string;
   ready: boolean;
   platforms: PlatformGateStatus[];
+  reason?: string;
+  targets?: {
+    target: Pick<EvidenceTarget, "ramp" | "platform" | "os">;
+    evidence_run_id?: string;
+    evidence_disposition: string;
+    approval_status: string;
+  }[];
 }
 
 export interface EvidenceRef {
@@ -327,6 +340,7 @@ export function listCloudCandidateReleases(sourceCommit: string): Promise<CloudC
 export async function buildCloudCandidateRelease(sourceCommit: string, scenarioId: string, goos: string, goarch: string): Promise<CloudCandidateRelease> {
   const response = await apiFetch<{ candidate?: CloudCandidateRelease }>("/api/v1/cloud/candidates/build", {
     method: "POST",
+    timeoutMs: 600000,
     body: { source_commit: sourceCommit, scenario_id: scenarioId, goos, goarch },
   });
   if (!response.candidate) throw new Error("Deployment Manager did not return the S2C candidate release");
@@ -348,6 +362,10 @@ export function getCandidatePreparationContext(profileId: string): Promise<Candi
   });
 }
 
+export function reserveCandidateIntent(intent: CandidateIntentInput): Promise<CandidateIntentRecordResponse> {
+  return operatorApi.reserveCandidateIntent(intent) as Promise<CandidateIntentRecordResponse>;
+}
+
 export function createCandidateIntent(intent: CandidateIntentInput): Promise<CandidateIntentCreateResponse> {
   return operatorApi.createCandidateIntent(intent) as Promise<CandidateIntentCreateResponse>;
 }
@@ -365,6 +383,7 @@ export function getCandidateQualification(receiptId: string): Promise<{ receipt?
 }
 
 export type CloudDeploymentOption = {
+  retired_by_operation_id?: string;
   deployment_id: string;
   scenario_id: string;
   environment: string;
@@ -376,6 +395,8 @@ export type CloudDeploymentOption = {
 };
 
 export type CloudDeploymentListResponse = {
+  staging_order_id?: string;
+  staging_order_retired?: boolean;
   scenario_id: string;
   deployments: CloudDeploymentOption[];
 };
@@ -390,12 +411,53 @@ export function getReleaseDossier(releaseId: string): Promise<ReleaseDossier> {
 }
 
 export function getReleaseOperation(operationId: string): Promise<ReleaseOperation> {
-  return operatorApi.releaseOperation(operationId) as Promise<ReleaseOperation>;
+  // The owner read model also contains the recovery handoff and decoded
+  // verification evidence required when a deployment needs intervention.
+  return apiFetch<ReleaseOperation>(`/api/v1/release-operations/${encodeURIComponent(operationId)}`);
+}
+
+export function checkStagingOrder(operationId: string): Promise<ReleaseOperation> {
+  return apiFetch(`/api/v1/release-operations/${encodeURIComponent(operationId)}/check-staging-order`, {
+    method: "POST",
+    timeoutMs: 65000,
+  });
+}
+
+export function resumeCloudOperation(operationId:string):Promise<ReleaseOperation>{
+  return apiFetch(`/api/v1/release-operations/${encodeURIComponent(operationId)}/resume-cloud`,{method:"POST"});
+}
+
+export function requestCloudTeardown(
+  operationId: string,
+  intent?: "cancel-reservation" | "check" | "retry" | "import-retirement",
+): Promise<ReleaseOperation> {
+  const action = intent ? "?intent=" + intent : "";
+  // A new request can require four owner calls. A check only reads one receipt.
+  return apiFetch(
+    `/api/v1/release-operations/${encodeURIComponent(operationId)}/request-cloud-teardown${action}`,
+    { method: "POST", timeoutMs: intent === "check" ? 45000 : 135000 },
+  );
 }
 
 export function resumeCloudVerification(operationId: string): Promise<ReleaseOperation> {
-  return apiFetch<ReleaseOperation>(`/api/v1/release-operations/${encodeURIComponent(operationId)}/resume-cloud-verification`, { method: "POST" });
+  // Test Genie can wait two minutes for the saved journey before we read back publication.
+  return apiFetch<ReleaseOperation>(`/api/v1/release-operations/${encodeURIComponent(operationId)}/resume-cloud-verification`, { method: "POST", timeoutMs: 150000 });
 }
+
+export function closeUnapprovedCloudRelease(operationId: string): Promise<ReleaseOperation> {
+  return apiFetch<ReleaseOperation>(`/api/v1/release-operations/${encodeURIComponent(operationId)}/close-unapproved-cloud`, { method: "POST" });
+}
+
+export async function observeCloudHealth(operationId: string) {
+  const { observedAt, operationId: id, releaseId, profileId, deploymentId, healthy, reasonCode,
+    details, tlsStatus, observedReleaseDigest, expectedReleaseDigest } = await operatorApi.observeCloudHealth(operationId);
+  if (!observedAt || id !== operationId || !deploymentId || !expectedReleaseDigest)
+    throw new Error("The service didn’t return a dated observation for this operation.");
+  return { observedAt: timestampDate(observedAt).toISOString(), operationId: id, releaseId, profileId,
+    deploymentId, healthy, reasonCode, details, tlsStatus, observedReleaseDigest, expectedReleaseDigest };
+}
+
+export type CloudServiceObservation = Awaited<ReturnType<typeof observeCloudHealth>>;
 
 export function reconcileCloudRecovery(operationId: string): Promise<ReleaseOperation> {
   return apiFetch<ReleaseOperation>(`/api/v1/release-operations/${encodeURIComponent(operationId)}/reconcile-cloud-recovery`, { method: "POST" });

@@ -10,6 +10,8 @@ import (
 	"strings"
 	"time"
 
+	ledger "deployment-manager/internal/releases"
+
 	domain "deployment-manager/readiness"
 	"deployment-manager/shared"
 )
@@ -42,10 +44,21 @@ func (r *SQLRepository) Approve(ctx context.Context, key string, identity domain
 	if !domain.CanTransitionReviewStatus(domain.ReviewAgentReview, domain.ReviewApproved) {
 		return domain.ErrInvalidReviewTransition{From: domain.ReviewAgentReview, To: domain.ReviewApproved}
 	}
+	// Preparation only creates an independent goal for findings. A first
+	// evaluation with no findings must still cover every active criterion.
+	// The handler revalidates freshness, identity and policy before this write.
+	policy := domain.DefaultChecklist()
 	p := r.placeholder
 	result, err := r.db.ExecContext(ctx, fmt.Sprintf(`UPDATE readiness_reviews SET status = %s,
-		approved_at = %s, approved_by = %s, updated_at = %s
-		WHERE review_key = %s AND status = %s AND goal_closed_at IS NOT NULL`, p(1), p(2), p(3), p(4), p(5), p(6)), domain.ReviewApproved, at.UTC(), actor, time.Now().UTC(), key, domain.ReviewAgentReview)
+        approved_at = %s, approved_by = %s, updated_at = %s
+        WHERE review_key = %s AND status = %s AND (
+          (goal_ref IS NOT NULL AND goal_closed_at IS NOT NULL) OR (
+           goal_ref IS NULL AND policy_version = %s AND
+           NOT EXISTS(SELECT 1 FROM readiness_findings f WHERE f.review_key=readiness_reviews.review_key) AND
+           NOT EXISTS(SELECT 1 FROM readiness_evidence e WHERE e.review_key=readiness_reviews.review_key AND e.status NOT IN ('passed','not_applicable')) AND
+           (SELECT COUNT(DISTINCT e.criterion_id) FROM readiness_evidence e WHERE e.review_key=readiness_reviews.review_key) = %s
+          )
+        )`, p(1), p(2), p(3), p(4), p(5), p(6), p(7), p(8)), domain.ReviewApproved, at.UTC(), actor, time.Now().UTC(), key, domain.ReviewAgentReview, policy.Version, len(policy.Items))
 	if err != nil {
 		return err
 	}
@@ -79,10 +92,12 @@ func (r *SQLRepository) MarkPromoted(ctx context.Context, key string, at time.Ti
 	if rows != 1 {
 		return domain.ErrReviewStatusConflict{ReviewKey: key, Expected: domain.ReviewApproved}
 	}
-	_, err = tx.ExecContext(ctx, fmt.Sprintf(`UPDATE readiness_reviews SET status = %s, updated_at = %s
-		WHERE status = %s AND review_key <> %s
-		AND (scenario, profile_id, channel, targets_json) =
-		(SELECT scenario, profile_id, channel, targets_json FROM readiness_reviews WHERE review_key = %s)`,
+	_, err = tx.ExecContext(ctx, fmt.Sprintf(`WITH `+ledger.ReviewScopes+`
+        UPDATE readiness_reviews SET status = %s, updated_at = %s
+        WHERE status = %s AND review_key <> %s AND review_key IN (
+           SELECT review_key FROM review_scopes
+           WHERE (scenario, profile_id, channel, targets_json, scope) =
+             (SELECT scenario, profile_id, channel, targets_json, scope FROM review_scopes WHERE review_key = %s))`,
 		p(1), p(2), p(3), p(4), p(5)), domain.ReviewSuperseded, at.UTC(), domain.ReviewPromoted, key, key)
 	if err != nil {
 		return err
@@ -97,15 +112,27 @@ func (r *SQLRepository) SaveHumanCheck(ctx context.Context, check domain.HumanCh
 	if check.Verdict != "passed" && check.Verdict != "failed" {
 		return errors.New("human check verdict must be passed or failed")
 	}
+	// A judgement belongs to an outstanding independent check on the
+	// current review. A stale screen cannot rewrite a completed release.
 	p := r.placeholder
-	_, err := r.db.ExecContext(ctx, fmt.Sprintf(`INSERT INTO readiness_human_checks
-		(review_key, criterion_id, verdict, actor, evidence_reference, reviewed_at)
-		VALUES (%s,%s,%s,%s,%s,%s)
-		ON CONFLICT (review_key, criterion_id) DO UPDATE SET verdict=excluded.verdict,
-		actor=excluded.actor, evidence_reference=excluded.evidence_reference,
-		reviewed_at=excluded.reviewed_at`, p(1), p(2), p(3), p(4), p(5), p(6)),
-		check.ReviewKey, check.CriterionID, check.Verdict, check.Actor, check.EvidenceReference, check.ReviewedAt.UTC())
-	return err
+	result, err := r.db.ExecContext(ctx, fmt.Sprintf(`INSERT INTO readiness_human_checks
+        (review_key,criterion_id,verdict,actor,evidence_reference,reviewed_at)
+        SELECT r.review_key,e.criterion_id,%s,%s,%s,%s
+        FROM readiness_reviews r JOIN readiness_evidence e ON e.review_key=r.review_key
+        WHERE r.review_key=%s AND e.criterion_id=%s AND e.status='unknown'
+          AND r.status IN ('agent_review','blocked') AND r.policy_version=%s
+        ON CONFLICT(review_key,criterion_id) DO UPDATE SET verdict=excluded.verdict,
+        actor=excluded.actor, evidence_reference=excluded.evidence_reference,
+        reviewed_at=excluded.reviewed_at WHERE excluded.reviewed_at > readiness_human_checks.reviewed_at`,
+		p(1), p(2), p(3), p(4), p(5), p(6), p(7)), check.Verdict, check.Actor, check.EvidenceReference, check.ReviewedAt.UTC(),
+		check.ReviewKey, check.CriterionID, domain.DefaultChecklist().Version)
+	if err != nil {
+		return err
+	}
+	if rows, _ := result.RowsAffected(); rows != 1 {
+		return errors.New("this check is no longer pending or has a newer result. Refresh the review")
+	}
+	return nil
 }
 
 func (r *SQLRepository) ListHumanChecks(ctx context.Context, key string) ([]domain.HumanCheck, error) {
@@ -195,7 +222,7 @@ func prepareReview(review *domain.Review) error {
 		return domain.ErrInvalidReviewStatus{Status: review.Status}
 	}
 	if review.ComparisonMode == "" {
-		review.ComparisonMode = domain.ComparisonFirstRelease
+		review.ComparisonMode = domain.ComparisonUnavailable
 	}
 	return nil
 }
@@ -242,24 +269,31 @@ func (r *SQLRepository) insertReview(ctx context.Context, review *domain.Review)
 	return false, nil
 }
 
+const reviewSelect = `SELECT r.review_key, r.scenario, r.profile_id, r.candidate_commit,
+ r.artifact_digest, r.targets_json, r.channel, r.policy_version, r.status, r.comparison_mode,
+ r.predecessor_release_id, r.predecessor_commit, r.predecessor_artifact_digest, r.goal_ref,
+ r.goal_closed_at, r.approved_at, r.approved_by, r.created_at, r.updated_at,
+ COALESCE(b.candidate_id,''), COALESCE(b.destination_revision_id,''), COALESCE(b.authorization_epoch,0)
+ FROM readiness_reviews AS r LEFT JOIN readiness_review_release_bindings AS b ON b.review_key = r.review_key`
+
 func (r *SQLRepository) Get(ctx context.Context, key string) (*domain.Review, error) {
 	if r == nil || r.db == nil {
 		return nil, errors.New("readiness repository is not configured")
 	}
-	p := r.placeholder
+	return scanReview(r.db.QueryRowContext(ctx, reviewSelect+" WHERE r.review_key = "+r.placeholder(1), key))
+}
+
+func scanReview(row interface{ Scan(...any) error }) (*domain.Review, error) {
 	var review domain.Review
 	var targets string
 	var predRelease, predCommit, predArtifact, goal, approvedBy sql.NullString
 	var goalClosed, approved sql.NullTime
-	err := r.db.QueryRowContext(ctx, fmt.Sprintf(`SELECT review_key, scenario, profile_id, candidate_commit,
-		artifact_digest, targets_json, channel, policy_version, status, comparison_mode,
-		predecessor_release_id, predecessor_commit, predecessor_artifact_digest, goal_ref,
-		goal_closed_at, approved_at, approved_by, created_at, updated_at
-		FROM readiness_reviews WHERE review_key = %s`, p(1)), key).Scan(
+	err := row.Scan(
 		&review.Key, &review.Identity.Scenario, &review.Identity.ProfileID, &review.Identity.CandidateCommit,
 		&review.Identity.ArtifactDigest, &targets, &review.Identity.Channel, &review.Identity.PolicyVersion,
 		&review.Status, &review.ComparisonMode, &predRelease, &predCommit, &predArtifact, &goal,
-		&goalClosed, &approved, &approvedBy, &review.CreatedAt, &review.UpdatedAt)
+		&goalClosed, &approved, &approvedBy, &review.CreatedAt, &review.UpdatedAt,
+		&review.Identity.CandidateID, &review.Identity.DestinationRevisionID, &review.Identity.AuthorizationEpoch)
 	if err != nil {
 		return nil, err
 	}
@@ -278,9 +312,6 @@ func (r *SQLRepository) Get(ctx context.Context, key string) (*domain.Review, er
 	if approved.Valid {
 		value := approved.Time
 		review.ApprovedAt = &value
-	}
-	if err := r.loadReleaseBinding(ctx, review.Key, &review.Identity); err != nil {
-		return nil, err
 	}
 	return &review, nil
 }
@@ -309,56 +340,45 @@ func (r *SQLRepository) saveReleaseBinding(ctx context.Context, key string, iden
 	return nil
 }
 
-func (r *SQLRepository) loadReleaseBinding(ctx context.Context, key string, identity *domain.ReviewIdentity) error {
-	var candidateID, destinationID string
-	var epoch uint64
-	err := r.db.QueryRowContext(ctx, fmt.Sprintf(`SELECT candidate_id, destination_revision_id, authorization_epoch
-		FROM readiness_review_release_bindings WHERE review_key = %s`, r.placeholder(1)), key).Scan(&candidateID, &destinationID, &epoch)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil
+func (r *SQLRepository) ListReviews(ctx context.Context, filter domain.ReviewQuery) ([]domain.Review, error) {
+	query := reviewSelect
+	var args []any
+	var conditions []string
+	bind := func(value any) string {
+		args = append(args, value)
+		return r.placeholder(len(args))
 	}
-	if err != nil {
-		return fmt.Errorf("read readiness release binding: %w", err)
+	if filter.Scenario != "" {
+		conditions = append(conditions, "r.scenario = "+bind(filter.Scenario))
 	}
-	identity.CandidateID, identity.DestinationRevisionID, identity.AuthorizationEpoch = candidateID, destinationID, epoch
-	return nil
-}
-
-func (r *SQLRepository) ListReviews(ctx context.Context, status domain.ReviewStatus, limit int) ([]domain.Review, error) {
-	if limit <= 0 || limit > 500 {
-		limit = 100
+	if filter.ProfileID != "" {
+		conditions = append(conditions, "r.profile_id = "+bind(filter.ProfileID))
 	}
-	query := `SELECT review_key FROM readiness_reviews`
-	args := []any{}
-	if status != "" {
-		query += fmt.Sprintf(" WHERE status = %s", r.placeholder(1))
-		args = append(args, status)
+	if filter.Status != "" {
+		conditions = append(conditions, "r.status = "+bind(filter.Status))
 	}
-	query += fmt.Sprintf(" ORDER BY created_at DESC LIMIT %s", r.placeholder(len(args)+1))
-	args = append(args, limit)
+	if filter.After != "" {
+		conditions = append(conditions, "(r.created_at, r.review_key) < (SELECT created_at, review_key FROM readiness_reviews WHERE review_key = "+bind(filter.After)+")")
+	}
+	if len(conditions) > 0 {
+		query += " WHERE " + strings.Join(conditions, " AND ")
+	}
+	if filter.Limit < 1 || filter.Limit > 501 {
+		filter.Limit = 100
+	}
+	query += " ORDER BY r.created_at DESC, r.review_key DESC LIMIT " + bind(filter.Limit)
 	rows, err := r.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var keys []string
+	var result []domain.Review
 	for rows.Next() {
-		var key string
-		if err := rows.Scan(&key); err != nil {
-			return nil, err
-		}
-		keys = append(keys, key)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	result := make([]domain.Review, 0, len(keys))
-	for _, key := range keys {
-		review, err := r.Get(ctx, key)
+		review, err := scanReview(rows)
 		if err != nil {
 			return nil, err
 		}
 		result = append(result, *review)
 	}
-	return result, nil
+	return result, rows.Err()
 }

@@ -358,6 +358,47 @@ no installation has begun applying it and nobody has stopped the trial.
 
 On a Linux desktop that supports [supervised updates](../../../scenario-to-desktop/docs/guides/AUTO_UPDATES.md), a trial executable that exits before startup completes automatically returns to the verified predecessor. A failed launch stops further offers once reported. Power loss can delay reporting until the next start. The server checks the launch deadline before serving another candidate. Repair uses a higher compatible version for the original group.
 
+## Track a store review
+
+Open **Windows**, **Google Play** or **App Store** on the app’s Street. Choose the deployment profile when prompted, then **Track store review**. The dashboard link goes to the store’s own site. Only a signed-in person with write permission can record updates.
+
+1. Check the opening checklist, listing, account and any closed test still in progress. For Windows import the MSIX package report. For a phone use the version and SHA-256 from the exact build receipt.
+2. Choose **Record store status**. Enter the current dashboard status. Use **Preparing** until there is a submission. After that include the submission ID or build number. Leave out credentials, private links and correspondence.
+3. Set an optional follow-up date. The Street shows an in-app reminder on that date in the device’s local time. **Update status** records a new observation of the same file. Check the store yourself. Nashira does not poll these dashboards or send external notifications.
+4. For **Changes requested**, choose the issue category. Read the reviewer’s response in the store. A [reviewer message in People](money-people.md#a-store-refused-a-submission) has its own reply and sign-in checks. Select **Track another build** for a different file. On Windows import its package report first.
+5. Approval, a release request and a reported release are separate milestones. Make release decisions in the store with the appropriate authorization. Record only observed milestones. Each shop tracks one build at a time for this app and profile. Changing builds replaces the Street reminder. **Store history** keeps every entry. Use **Update this build** to resume an earlier submission.
+6. After a reported release, choose **Review device checks**. Compare the digest and channel before creating a [check link](device-receipts.md). Counts cover public-store reports for the exact app, profile, shop, version and SHA-256. TestFlight and closed tests are excluded. Installed requires successful installation, launch and entitled access. Windows also requires all five desktop checks. A successful update includes saved work. Any failure stays visible even when other reports succeed. One person may submit multiple reports.
+
+For Windows, a previously used PC can demonstrate an update. A clean installation still needs a fresh PC. Only the latest MSIX for the reported version can receive new check links. If a rebuild changes the file, confirm the exact version in Partner Center. Earlier reports stay available.
+
+Manual updates never change release eligibility, public shop status or the shopper verdict. Recording a dashboard status cannot publish, withdraw or reply to a reviewer. Chrome has its own [connected review flow](#sending-a-chrome-extension-for-review). Mac Developer ID downloads have no store submission.
+
+### Store updates from the CLI
+
+```sh
+deployment-manager shops submissions my-app my-profile play
+deployment-manager shops record-submission update.json
+deployment-manager shops list my-app my-profile
+```
+
+Use zero for the first `expected_revision` and the latest revision from the first command thereafter. Stale updates return a conflict. After an interrupted save read the history before trying again. Here is an example `update.json` for an already submitted test fixture.
+
+```json
+{
+  "app": "my-app",
+  "profile": "my-profile",
+  "shop": "play",
+  "expected_revision": 0,
+  "version": "1.2.3",
+  "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "reference": "build-23",
+  "stage": "in_review",
+  "follow_up": "2027-01-04"
+}
+```
+
+The [HTTP inventory](../api/shops.openapi.json) lists stages, reason codes and endpoints. The profile-specific shops response includes `store_review.latest` and, after a reported release, `store_review.checks`. An absent checks summary on a reported release means the checks could not be read. If `store_review.unavailable` is true, reload before editing. An empty history alone gives no evidence of approval or publication.
+
 ## Chrome and the Vrooli app library
 
 Save public release coordinates under the deployment profile’s settings. Choose the profile explicitly if an app has several. Both destinations use the stable channel. The values below show the field names. Replace every placeholder with an owner receipt.
@@ -421,45 +462,71 @@ Observation verifies the site’s signed list against the installation’s relea
 
 ## AI directories
 
-The **AI directories** shop supports one Agent Plugin destination per
-profile. Its stable tag points to an OCI registry repository. A listing
-can be private to people with registry access.
+Each profile selects one Agent Plugin package and a stable tag at an HTTPS
+OCI registry. The registry can restrict access to a private group.
 
-1. Compose an archive with [Scenario to Plugin](../../../scenario-to-plugin/README.md).
-   Run `scenario-to-plugin package compose "$APP" "$COMMIT"` with the full
-   approved Git commit. Use `scenario-to-plugin package show "$PACKAGE_ID"`
-   to check the app, package ID, source revision and archive digest.
-2. Save the fields below in the same deployment profile chosen for the
-   app in `PLUGIN_DEPLOYMENT_PROFILES`. The version is a display label.
-   Use the archive SHA-256 without its `sha256:` prefix. The coordinate
-   must identify the configured repository's stable manifest over HTTPS.
-   Keep signing material and registry credentials with Scenario to Plugin.
-3. In **AI directories**, choose **Check requirements**. Compare the
-   registry address under **Your part**. **Hold to open** requests
-   publication for that exact profile, package, revision, digest and tag.
-   The plugin owner checks the release gate, archive and managed evidence.
-4. **Check the public copy** asks the owner to read the current manifest.
+1. Choose **Agent plugin** in deployment options or open **AI directories**
+   and choose **Set up plugin**. Nashira reads the declaration and the latest
+   private package from [Scenario to Plugin](../../../scenario-to-plugin/README.md).
+   Build the declared executable on the packaging computer first. For
+   [Vega](../../../system-monitor/plugin/INSTALL.md), run
+   `make -C scenarios/system-monitor plugin-client` on Linux.
+2. Choose **Make local package** to check the current files. The service
+   checks skills against the CLI manifest, validates the package and, for a
+   service client, installs twice in a clean offline Linux sandbox and
+   checks MCP discovery. Full applications need separate installation tests.
+   **Download private package** checks the current package ID and SHA-256.
+   Follow its `INSTALL.md` and try the tool in a fresh assistant session.
+   A local draft leaves any selected release alone.
+3. Build the exact source commit on the packaging computer. Enter the full
+   lowercase Git commit and choose **Make release package**. The entered
+   commit records the source claim. The packager reads local files and
+   cannot verify the checkout. Have the trusted build pipeline scan and
+   sign the exact archive and sign its [source record](../../../scenario-to-plugin/README.md#signed-source-record).
+   The app, commit and archive digest must match that record. Configure the [release service](../../../scenario-to-plugin/README.md#release-evidence)
+   and refresh the plugin page.
+4. Choose **Verify evidence and link**. This checks the scan and managed
+   files, records evidence for this package and selects the stable
+   destination. It adds a required Linux host target for the plugin and
+   keeps the profile’s other release requirements. **Request approval**
+   starts review of this package and commit. An independent operator
+   decides. Each commit and platform has one review per profile. A rejected
+   build or another package at the same commit needs a new commit.
+5. In **AI directories**, choose **Check requirements**. Compare the
+   address under **Your part**. **Hold to open** requests publication of
+   this profile, package, revision, digest and tag. The plugin owner checks
+   the release gate, archive and managed evidence again.
+6. **Check the public copy** reads the current registry manifest.
    **Listed** requires the saved publication, package identity and archive
-   layer to match. Older manifests without package annotations cannot
-   establish a match. If a reply is lost, check the registry before doing
-   anything else. A changed tag does not prove removal.
-5. Try finding and invoking the tool in a fresh assistant session.
-   Publishing does not verify installation. This adapter cannot withdraw a
-   plugin. Manage removal at the registry and check the result independently.
+   layer to match. If a reply is lost, check the registry before trying
+   again. A changed tag does not prove removal. To withdraw a plugin,
+   remove it at the registry and verify access independently.
+7. **Try the plugin in an assistant** shows the listed package’s digest.
+   Install that exact version, discover the tool in a fresh session and
+   compare a read-only result with the app. The listing remains distinct
+   from this manual check.
+
+### Prepare a plugin from the CLI
+
+```sh
+deployment-manager shops plugin "$APP" "$PROFILE"
+deployment-manager shops prepare-plugin "$APP" "$PROFILE" request.json
+deployment-manager shops download-plugin "$APP" "$PROFILE" "$PACKAGE_ID" "$SHA256" private.tar.gz
+```
+
+Use the latest `profile_version` in every request. A local package request
+looks like this.
 
 ```json
-{
-  "shops": {
-    "dir": {
-      "version": "1.2.0",
-      "package_id": "<16 lowercase hexadecimal characters>",
-      "source_revision": "<full Git commit>",
-      "sha256": "<64 lowercase hexadecimal characters>",
-      "coordinate": "https://registry.example/v2/team/app/manifests/stable"
-    }
-  }
-}
+{"action":"compose","expected_version":1}
 ```
+
+For a release, include `source_revision`. To check an existing package,
+send `action` set to `verify`, its `package_id`, `source_revision`, `digest`
+including `sha256:`, and `expected_version`. Use `qualify` and include the
+exact HTTPS `coordinate` for operator linking. Check both `blocker` and
+`candidate.blocker`. Only `linked` confirms selection. For the download
+command use the digest without the prefix and a new output path.
 
 The shop API uses `dir`, platform `tool` and channel `stable`. Read the
 current shop view before each decision. Use the returned approval ID and

@@ -170,7 +170,7 @@ func TestApprovalRevalidationRequiresPassingMechanicalAndHumanEvidence(t *testin
 		}
 		evidence = append(evidence, domain.EvidenceItem{ReviewKey: review.Key, CriterionID: criterion.ID, Status: status, Applicability: "applicable", Producer: criterion.Owner, CandidateCommit: identity.CandidateCommit, ArtifactDigest: identity.ArtifactDigest, Target: "linux", Environment: identity.Channel, PolicyVersion: identity.PolicyVersion, ObservedAt: now, Reference: "evidence:" + criterion.ID})
 	}
-	if err := repo.ReplaceEvaluation(context.Background(), review.Key, domain.ReviewCollecting, evidence, nil, domain.ReviewAgentReview); err != nil {
+	if err := repo.ReplaceEvaluation(context.Background(), review, evidence, nil, domain.ReviewAgentReview); err != nil {
 		t.Fatal(err)
 	}
 	if err := repo.SetGoal(context.Background(), review.Key, "goal-1"); err != nil {
@@ -196,7 +196,8 @@ func TestApprovalRevalidationRequiresPassingMechanicalAndHumanEvidence(t *testin
 		t.Fatalf("complete independent checks were rejected: %v", err)
 	}
 	evidence[0].Status = domain.SignalFailed
-	if err := repo.ReplaceEvaluation(context.Background(), review.Key, domain.ReviewAgentReview, evidence, nil, domain.ReviewAgentReview); err != nil {
+	review.Status = domain.ReviewAgentReview
+	if err := repo.ReplaceEvaluation(context.Background(), review, evidence, nil, domain.ReviewAgentReview); err != nil {
 		t.Fatal(err)
 	}
 	stored, _ = repo.Get(context.Background(), review.Key)
@@ -251,5 +252,215 @@ func TestCreateWaiverRequiresReasonAndFutureExpiry(t *testing.T) {
 	expired.Msg.ExpiresAt = timestamppb.New(time.Now().UTC().Add(-time.Minute))
 	if _, err := handler.CreateWaiver(ctx, expired); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("expired waiver code=%v err=%v", connect.CodeOf(err), err)
+	}
+}
+
+func TestReadinessHistoryPaginatesOneProfileBeforeLoadingEvidence(t *testing.T) {
+	db := testutil.OpenSQLite(t)
+	if _, err := db.Exec(internalreadiness.Schema()); err != nil {
+		t.Fatal(err)
+	}
+	repo := internalreadiness.NewSQLRepository(db, "sqlite")
+	handler := NewConnectHandler(nil, repo, nil)
+	ctx := identity.WithPrincipal(context.Background(), identity.Principal{Kind: identity.ActorHuman, Subject: "reader", Verified: true, Scopes: []string{authz.ReadCapability}})
+	insert := func(commit, app, profile string) string {
+		t.Helper()
+		r := domain.Review{Identity: domain.ReviewIdentity{Scenario: app, ProfileID: profile, CandidateCommit: commit, ArtifactDigest: "sha256:artifact", Targets: []string{"linux"}, Channel: "stable", PolicyVersion: 2, CandidateID: "candidate-" + commit, DestinationRevisionID: "rev", AuthorizationEpoch: 7}}
+		if _, err := repo.CreateOrGet(ctx, &r); err != nil {
+			t.Fatal(err)
+		}
+		if err := repo.ReplaceEvaluation(ctx, r, nil, []domain.ReviewFinding{{ReviewKey: r.Key, CriterionID: "suite-state-known", Status: "missing", Severity: "blocker", Message: "Check suite"}}, domain.ReviewBlocked); err != nil {
+			t.Fatal(err)
+		}
+		return r.Key
+	}
+	a := insert("a", "app", "p")
+	b := insert("b", "app", "p")
+	insert("c", "other", "p")
+	insert("d", "app", "other")
+	if _, err := db.Exec("UPDATE readiness_reviews SET created_at = ?", time.Now().UTC().Add(-time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if a > b {
+		a, b = b, a
+	}
+	req := connect.NewRequest(&readinessv1.ListReviewsRequest{Scenario: "app", ProfileId: "p", SummaryOnly: true, PageSize: 1, Status: "blocked"})
+	if _, err := handler.ListReviews(context.Background(), req); err == nil {
+		t.Fatal("anonymous history access")
+	}
+	page, err := handler.ListReviews(ctx, req)
+	if err != nil || page.Msg.Count != 1 || page.Msg.NextPageToken != b {
+		t.Fatalf("page one: %v %v", page, err)
+	}
+	got := page.Msg.Reviews[0]
+	if got.ReviewKey != b || got.Identity.AuthorizationEpoch != 7 || got.Identity.CandidateId == "" || got.CreatedAt == nil || got.UpdatedAt == nil || len(got.Findings) != 0 || len(got.NextActions) != 0 {
+		t.Fatalf("summary: %v", got)
+	}
+	insert("e", "app", "p")
+	req.Msg.PageToken = b
+	req.Msg.SummaryOnly = false
+	second, err := handler.ListReviews(ctx, req)
+	if err != nil || second.Msg.Count != 1 || second.Msg.NextPageToken != "" || second.Msg.Reviews[0].ReviewKey != a || len(second.Msg.Reviews[0].Findings) != 1 {
+		t.Fatalf("page two: %v %v", second, err)
+	}
+}
+
+func TestApprovalOfCleanEvaluationNeedsNoFabricatedGoal(t *testing.T) {
+	ctx := t.Context()
+	db := testutil.OpenSQLite(t)
+	if _, err := db.Exec(internalreadiness.Schema()); err != nil {
+		t.Fatal(err)
+	}
+	repo := internalreadiness.NewSQLRepository(db, "sqlite")
+	h := NewConnectHandler(nil, repo, nil)
+	now := time.Now().UTC()
+	for _, condition := range []string{"incomplete", "findings", "open task", "clean"} {
+		t.Run(condition, func(t *testing.T) {
+			review := domain.Review{Identity: domain.ReviewIdentity{Scenario: "demo", ProfileID: "release", CandidateCommit: strings.ReplaceAll(condition, " ", "-"), ArtifactDigest: "sha256:candidate", Targets: []string{"linux"}, Channel: "stable", PolicyVersion: h.policy.Version}, ComparisonMode: domain.ComparisonFirstRelease}
+			if _, err := repo.CreateOrGet(ctx, &review); err != nil {
+				t.Fatal(err)
+			}
+			var evidence []domain.EvidenceItem
+			for _, criterion := range h.policy.Items {
+				item := domain.EvidenceItem{ReviewKey: review.Key, CriterionID: criterion.ID, Status: domain.SignalPassed, Applicability: "applicable", Producer: criterion.Owner, CandidateCommit: review.Identity.CandidateCommit, ArtifactDigest: review.Identity.ArtifactDigest, Target: "linux", Environment: "stable", PolicyVersion: h.policy.Version, ObservedAt: now, Reference: "evidence:" + criterion.ID}
+				if criterion.HumanReview != nil {
+					item.Status = domain.SignalNotApplicable
+					item.Applicability = "not_applicable"
+					item.ApplicabilityReason = "no subscriptions"
+				}
+				evidence = append(evidence, item)
+			}
+			var findings []domain.ReviewFinding
+			switch condition {
+			case "incomplete":
+				evidence = evidence[1:]
+			case "findings":
+				findings = append(findings, domain.ReviewFinding{ReviewKey: review.Key, CriterionID: evidence[0].CriterionID, Severity: "warning", Message: "investigate"})
+			case "open task":
+				if err := repo.SetGoal(ctx, review.Key, "pending"); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := repo.ReplaceEvaluation(ctx, review, evidence, findings, domain.ReviewAgentReview); err != nil {
+				t.Fatal(err)
+			}
+			err := h.approveReviewCore(ctx, review.Key, review.Identity, "reviewer")
+			if (err == nil) != (condition == "clean") {
+				t.Fatalf("decision error = %v", err)
+			}
+		})
+	}
+}
+
+func TestHumanCheckUsesSignedInIdentityAndCannotChangeReleasedReview(t *testing.T) {
+	db := testutil.OpenSQLite(t)
+	if _, err := db.Exec(internalreadiness.Schema()); err != nil {
+		t.Fatal(err)
+	}
+	repo := internalreadiness.NewSQLRepository(db, "sqlite")
+	now := time.Now().UTC()
+	review, _ := approvableReview(t, repo, now.Add(-time.Minute))
+	ctx := identity.WithPrincipal(t.Context(), identity.Principal{Kind: identity.ActorHuman, Subject: "verified-reviewer", Verified: true, Scopes: []string{authz.WriteCapability}})
+	h := NewConnectHandler(nil, repo, nil)
+	req := connect.NewRequest(&readinessv1.RecordHumanCheckRequest{ReviewKey: review.Key, CriterionId: "subscription-sign-in", Verdict: "passed", EvidenceReference: "record:abc", ReviewedAt: timestamppb.New(now), Actor: "wrong-user"})
+	response, err := h.RecordHumanCheck(ctx, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var recorded bool
+	for _, row := range response.Msg.Evidence {
+		if row.Fields["criterion_id"].GetStringValue() == "subscription-sign-in" {
+			recorded = row.Fields["reviewer"].GetStringValue() == "verified-reviewer" && row.Fields["human_reference"].GetStringValue() == "record:abc"
+		}
+	}
+	if !recorded {
+		t.Fatal("missing independent check")
+	}
+	if err := h.approveReviewCore(ctx, review.Key, review.Identity, "reviewer"); err != nil {
+		t.Fatal(err)
+	}
+	req.Msg.ReviewedAt = timestamppb.New(now.Add(time.Second))
+	req.Msg.Verdict = "failed"
+	if _, err := h.RecordHumanCheck(ctx, req); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("updated approved review: %v", err)
+	}
+}
+
+type closedReviewGoal struct{}
+
+func (closedReviewGoal) Open(_ context.Context, spec domain.GoalSpec) (string, bool, error) {
+	return spec.Name, true, nil
+}
+
+func (closedReviewGoal) GoalClosed(context.Context, string) (bool, error) { return true, nil }
+
+func TestHumanCheckFreshnessSurvivesRepreparationAndRenewal(t *testing.T) {
+	db := testutil.OpenSQLite(t)
+	if _, err := db.Exec(internalreadiness.Schema()); err != nil {
+		t.Fatal(err)
+	}
+	ctx := identity.WithPrincipal(t.Context(), identity.Principal{Kind: identity.ActorHuman, Subject: "reviewer", Verified: true, Scopes: []string{authz.WriteCapability}})
+	repo := internalreadiness.NewSQLRepository(db, "sqlite")
+	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+	clock := func() time.Time { return now }
+	const contact = "paying-customer-contact"
+	policy := domain.DefaultChecklist()
+	policy.Items = []domain.Item{policy.ByID()[contact]}
+	preparer := &domain.Preparer{Policy: policy, Repository: repo, Goals: closedReviewGoal{}, Now: clock}
+	h := NewConnectHandler(preparer, repo, closedReviewGoal{})
+	h.policy, h.now = policy, clock
+	prepare := func() *readinessv1.ReviewResponse {
+		t.Helper()
+		result, err := h.PrepareReview(ctx, connect.NewRequest(&readinessv1.PrepareReviewRequest{
+			Scenario: "demo", ProfileId: "p1", CandidateCommit: "abc", ArtifactDigest: "sha256:candidate",
+			Targets: []string{"linux"}, Channel: "stable", PolicyVersion: domain.ChecklistVersion,
+			Facts: map[string]string{"paid_release": "true"},
+		}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		closed, err := h.SynchronizeGoalClosure(ctx, connect.NewRequest(&readinessv1.SynchronizeGoalClosureRequest{ReviewKey: result.Msg.ReviewKey}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return closed.Msg
+	}
+	initial := prepare()
+	if initial.ApprovalReady || initial.Evidence[0].Fields["expires_at"] != nil {
+		t.Errorf("a pending check has no observation to expire: %v", initial)
+	}
+	record := func(ref string) *readinessv1.ReviewResponse {
+		t.Helper()
+		result, err := h.RecordHumanCheck(ctx, connect.NewRequest(&readinessv1.RecordHumanCheckRequest{
+			ReviewKey: initial.ReviewKey, CriterionId: contact, Verdict: "passed", EvidenceReference: ref, ReviewedAt: timestamppb.New(now),
+		}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return result.Msg
+	}
+	if !record("contact-1").ApprovalReady {
+		t.Fatal("initial observation did not pass")
+	}
+	now = now.AddDate(0, 0, 15)
+	refreshed := prepare()
+	if refreshed.ReviewKey != initial.ReviewKey || refreshed.ApprovalReady {
+		t.Errorf("expired check passed a repeated preparation: %v", refreshed)
+	}
+	fields := refreshed.Evidence[0].Fields
+	if fields["observed_at"].GetStringValue() != "2026-12-25T12:00:00Z" || fields["reviewed_at"].GetStringValue() != "2026-12-10T12:00:00Z" || fields["expires_at"].GetStringValue() != "2026-12-17T12:00:00Z" {
+		t.Errorf("repeated preparation changed the human expiry: %v", fields)
+	}
+	approval := connect.NewRequest(&readinessv1.ApproveReviewRequest{ReviewKey: initial.ReviewKey, Identity: initial.Identity})
+	if _, err := h.ApproveReview(ctx, approval); connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "stale") {
+		t.Fatalf("approval ignored the expired observation: %v", err)
+	}
+	now = now.AddDate(0, 0, 10)
+	renewed := record("contact-2")
+	if !renewed.ApprovalReady || renewed.Evidence[0].Fields["expires_at"].GetStringValue() != "2027-01-11T12:00:00Z" {
+		t.Fatalf("fresh check on an older pending item: %v", renewed)
+	}
+	if _, err := h.ApproveReview(ctx, approval); err != nil {
+		t.Fatalf("renewed observation rejected: %v", err)
 	}
 }

@@ -19,6 +19,7 @@ type Handler struct{ store storepackage.Store }
 func New(db shared.RoutedDBTX) *Handler { return &Handler{storepackage.Store{DB: db}} }
 
 func (h *Handler) RegisterRoutes(router *mux.Router) {
+	router.HandleFunc("/api/v1/shops/submissions", h.submissions).Methods("GET", "POST")
 	router.HandleFunc("/api/v1/shops/{shop}/packages", h.handle).Methods("GET", "POST")
 }
 

@@ -3,6 +3,8 @@ package releases
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"time"
 )
 
@@ -42,6 +44,9 @@ type CloudLeaseRenewer interface {
 }
 
 type CloudReleaseRequest struct {
+	// Only initial confirmation and a separately authorized retry may
+	// permit dispatch after the exact key lookup returns NotFound.
+	AllowRelease       bool
 	IdempotencyKey     string
 	InstanceID         string
 	Provider           string
@@ -62,14 +67,36 @@ type CloudLeaseRenewalRequest struct {
 }
 type CloudLeaseRenewalResult struct{ Receipt json.RawMessage }
 
+// ComputeAuthorization is reconstructed from the release, never the queue payload.
+// Check before dispatch and again after receipt lookup, just before creating
+// anything. Reading an existing receipt requires no new release approval.
+type ComputeAuthorization func(context.Context) error
+
+var ErrComputeApproval = errors.New("check the release approval before continuing with this server")
+
+func (authorize ComputeAuthorization) Check(ctx context.Context) error {
+	if authorize == nil {
+		return ErrComputeApproval
+	}
+	if err := authorize(ctx); err != nil {
+		return fmt.Errorf("%w: %w", ErrComputeApproval, err)
+	}
+	return ctx.Err()
+}
+
 type CloudAcquireRequest struct {
-	IdempotencyKey  string
-	Provider        string
-	Region          string
-	Size            string
-	CapCurrency     string
-	CapMonthlyMinor int64
-	CapTaxBasis     string
+	// ObserveOnly verifies the original purchase even when a price has since
+	// expired. It requires ReceiptExpected and never carries dispatch authority.
+	ObserveOnly        bool
+	AuthorizationCheck ComputeAuthorization `json:"-"`
+	ReceiptExpected    bool
+	IdempotencyKey     string
+	Provider           string
+	Region             string
+	Size               string
+	CapCurrency        string
+	CapMonthlyMinor    int64
+	CapTaxBasis        string
 }
 
 type CloudAcquireResult struct {
@@ -78,9 +105,14 @@ type CloudAcquireResult struct {
 	// Receipt is the full protojson representation of CM's generated
 	// GetAcquireReceiptResponse, read by the stable acquisition key.
 	Receipt json.RawMessage
+	// InstanceRelease is the independent, unkeyed GetInstance release
+	// standing, when the read-only order check finds one.
+	InstanceRelease json.RawMessage
 }
 
 type CloudEnrollmentRequest struct {
+	AuthorizationCheck        ComputeAuthorization `json:"-"`
+	ReceiptExpected           bool
 	IdempotencyKey            string
 	AcquisitionIdempotencyKey string
 	InstanceID                string
@@ -134,6 +166,7 @@ type DeployRequest struct {
 	CloudRunPreflight                 bool
 	CloudSpendQuoteIdempotencyKey     string
 	CloudComputeManagerInstanceID     string
+	CloudQualificationReceiptID       string
 	CloudAcquireCompute               bool
 	CloudAcquireRegion                string
 	CloudAcquireIdempotencyKey        string
@@ -145,15 +178,29 @@ type DeployRequest struct {
 	CloudEnrollmentReceipt            json.RawMessage
 }
 
+// HasCloudTarget includes deployments whose signed manifest stays with S2C.
+func (r DeployRequest) HasCloudTarget() bool {
+	return len(r.CloudManifest) > 0 || (r.CloudExistingDeploymentID != "" && r.CloudTargetID != "" && r.CloudReviewedPlanDigest != "" && r.CloudCandidateReleaseDigest != "" && r.CloudExpectedDeploymentFence > 0)
+}
+
 // DeployResult is the minimal response surface the release handler needs
 // back from the orchestrator.
 type DeployResult struct {
-	Status            string
-	Steps             []Step
-	ReleaseID         string
-	CloudDeploymentID string
-	PublishedVersions []PublishedVersionRef
-	VerifyEvidence    []VerificationItem
+	Status               string
+	Steps                []Step
+	ReleaseID            string
+	CloudDeploymentID    string
+	CloudDispatchRefusal *CloudDispatchRefusal
+	PublishedVersions    []PublishedVersionRef
+	VerifyEvidence       []VerificationItem
+}
+
+// CloudDispatchRefusal is returned only when the final approval check
+// stopped this operation before its first durable cloud intent.
+type CloudDispatchRefusal struct {
+	OperationID string
+	InstanceID  string
+	TargetKey   string
 }
 
 // Step is a single orchestration step summary.

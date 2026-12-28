@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -120,7 +121,9 @@ func New() (*Server, error) {
 	})
 	profilesConnectPath, profilesConnectHandler := profilesconnect.NewProfilesServiceHandler(profilesConnectHandlerDomain)
 
-	cloudClient, cloudUpdatePreview, cloudCandidates, cloudDeployments, cloudCandidateBuild := cloudHandlers(logFn)
+	cloudClient, cloudUpdatePreview, cloudCandidates, cloudInventory, cloudCandidateBuild := cloudHandlers(logFn)
+	cloudInventory.StagingOrders = releasesRepo.StagingOrders
+	cloudDeployments := deployments.NewCloudDeploymentsHandler(cloudInventory, func(r *http.Request) error { return authz.RequireRead(r.Context()) })
 	// The LPBS destination may start after deployment-manager, so resolve the
 	// owner lazily. A failed discovery is retried on the next release request
 	// instead of disabling publication for the process lifetime.
@@ -166,8 +169,10 @@ func New() (*Server, error) {
 		return nil, fmt.Errorf("digest readiness policy: %w", err)
 	}
 	recoveryExecutor, _ := interface{}(srv.Orchestrator).(releases.RecoveryExecutor)
+	validateCandidate := currentCandidateIntentValidator(profilesRepo, signingRepo, readinessPolicy)
 	srv.ReadinessPreparer = &readiness.Preparer{
 		Policy: readinessPolicy, Repository: readinessRepo,
+		Scope: candidateScopeResolver{candidates: releasesRepo, intents: releasesRepo, validateIntent: validateCandidate},
 		Producers: map[string]readiness.EvidenceProducer{
 			"deployment-manager.policy.update":        readiness.PolicyProducer{Policy: readinessPolicy},
 			"deployment-manager.artifacts.provenance": readiness.CandidateProvenanceProducer{Resolver: candidateProvenanceResolver{repository: releasesRepo}, ExpectedPolicyDigest: policyDigest},
@@ -185,6 +190,7 @@ func New() (*Server, error) {
 		Goals: goalClient, Predecessor: readinessPredecessorResolver{releases: releasesRepo, reviews: readinessRepo},
 	}
 	compute := newCloudComputeLifecycle()
+	qualificationClient := deployments.NewTestGenieEvidenceClient()
 	srv.ReleasesHandler = releases.NewHandler(
 		releasesRepo, lpbsConfigRepo, releasesVerifierAdapter{inner: lpbsClient}, srv.Orchestrator, logFn,
 	).WithAuthorization(func(ctx context.Context) error {
@@ -197,7 +203,7 @@ func New() (*Server, error) {
 	}).WithActorResolver(writeActor).WithCloudComputeAdmissionVerifier(compute).WithCloudComputeAcquirer(compute).WithCloudComputeEnroller(compute).WithCloudComputeReleaser(compute).WithCloudLeaseRenewer(compute).WithReadAuthorization(func(ctx context.Context) error {
 		return authz.RequireRead(ctx)
 	}).WithAlertPublisher(eventbus.NewDiscoveredClient(context.Background())).WithSigningExpiryLookup(signingExpiryLookup{repo: signingRepo}).WithDurableOperations(true).WithRecoveryExecutor(srv.Orchestrator).WithReadinessLookup(readinessLookup(readinessRepo, releasesRepo, readinessPolicy)).WithReadinessPromoter(readinessRepo.MarkPromoted)
-	srv.ReleasesHandler.WithIdentityRepository(releasesRepo)
+	srv.ReleasesHandler.WithIdentityRepository(releasesRepo).WithCloudQualification(qualificationClient).WithClosureEvidenceLookup(closureEvidenceLookup(readinessRepo))
 
 	srv.ReleasesHandler.WithOperationProfileVisibility(profileVisibility(profilesRepo))
 	candidateMaterializer, err := deployments.NewDesktopCandidateArtifactMaterializer()
@@ -209,7 +215,7 @@ func New() (*Server, error) {
 		srv.MigrationTasksHandler.Report, srv.MigrationTasksHandler.Status,
 		srv.ApprovalsHandler, srv.LPBSConfigHandler.Get, srv.LPBSConfigHandler.Upsert,
 		srv.ReleasesHandler.ListByProfile, srv.ReleasesHandler.Get, srv.ReleasesHandler.Verify, srv.ReleasesHandler.Start,
-	).WithReleaseDossierHandler(srv.ReleasesHandler.Dossier).WithReleaseOperationHandler(srv.ReleasesHandler.GetOperation).WithReleaseOperationIndexHandler(srv.ReleasesHandler.ListOperationsByProfile).WithReleaseOperationResumeHandler(srv.ReleasesHandler.ResumeCloudOperation).WithReleaseOperationVerificationResumeHandler(srv.ReleasesHandler.ResumeCloudVerification).WithReleaseOperationTeardownHandler(srv.ReleasesHandler.RequestCloudTeardown).WithReleaseOperationLeaseRenewalHandler(srv.ReleasesHandler.RequestCloudLeaseRenewal).WithReleaseOperationRecoveryReconcileHandler(srv.ReleasesHandler.ReconcileCloudRecoveryOperation).WithReleaseReconcileHandler(srv.ReleasesHandler.Reconcile).WithReleaseRecoverHandler(srv.ReleasesHandler.Recover).WithAuthorization(func(ctx context.Context) error {
+	).WithReleaseDossierHandler(srv.ReleasesHandler.Dossier).WithReleaseOperationHandler(srv.ReleasesHandler.GetOperation).WithReleaseOperationIndexHandler(srv.ReleasesHandler.ListOperationsByProfile).WithReleaseOperationResumeHandler(srv.ReleasesHandler.ResumeCloudOperation).WithCheckStagingOrderHandler(srv.ReleasesHandler.CheckStagingOrder).WithStagingTargetResolver(srv.ReleasesHandler).WithReleaseOperationVerificationResumeHandler(srv.ReleasesHandler.ResumeCloudVerification).WithReleaseOperationClosureHandler(srv.ReleasesHandler.CloseUnapprovedCloudRelease).WithReleaseOperationTeardownHandler(srv.ReleasesHandler.RequestCloudTeardown).WithReleaseOperationLeaseRenewalHandler(srv.ReleasesHandler.RequestCloudLeaseRenewal).WithReleaseOperationRecoveryReconcileHandler(srv.ReleasesHandler.ReconcileCloudRecoveryOperation).WithReleaseReconcileHandler(srv.ReleasesHandler.Reconcile).WithReleaseRecoverHandler(srv.ReleasesHandler.Recover).WithAuthorization(func(ctx context.Context) error {
 		return authz.RequireWrite(ctx)
 	}).WithClientUpdateReceiptAuthorization(func(ctx context.Context) error {
 		return authz.RequireClientUpdateReceipt(ctx)
@@ -217,10 +223,10 @@ func New() (*Server, error) {
 		return authz.RequireProductionReleasePreparation(ctx)
 	}).WithReadAuthorization(func(ctx context.Context) error {
 		return authz.RequireRead(ctx)
-	}).WithReleaseIdentityRepository(releasesRepo).WithCandidateArtifactMaterializer(candidateMaterializer).WithCandidatePreparationContext(func(ctx context.Context, profileID string) (releases.CandidatePreparationContext, error) {
+	}).WithReleaseIdentityRepository(releasesRepo).WithCloudInventory(cloudInventory).WithCandidateArtifactMaterializer(candidateMaterializer).WithCandidatePreparationContext(func(ctx context.Context, profileID string) (releases.CandidatePreparationContext, error) {
 		return currentCandidatePreparationContext(ctx, profileID, profilesRepo, signingRepo, readinessPolicy)
 
-	}).WithCandidateIntentAuthorization(authorizeCandidateIntent).WithCandidateIntentValidator(currentCandidateIntentValidator(profilesRepo, signingRepo, readinessPolicy)).WithCandidateQualificationClient(deployments.NewTestGenieEvidenceClient())
+	}).WithCandidateIntentAuthorization(authorizeCandidateIntent).WithCandidateIntentValidator(validateCandidate).WithCandidateQualificationClient(qualificationClient)
 	srv.ConnectRoutes = transport.Routes(connectTransport)
 	readinessDomainHandler := readinesshandler.NewConnectHandler(srv.ReadinessPreparer, readinessRepo, goalClient).WithEvidenceBindingAuthorization(func(ctx context.Context, binding string) error {
 		return authz.RequireReadinessEvidenceForBinding(ctx, binding)
@@ -229,14 +235,14 @@ func New() (*Server, error) {
 	srv.ConnectRoutes = append(srv.ConnectRoutes, transport.Route{Path: readinessPath, Handler: readinessHandler})
 
 	srv.configureDecisions(readinessDomainHandler, approvalsRepo)
-	if err := srv.registerStreet(shophandler.Website{Profiles: profilesRepo, Config: lpbsConfigRepo, Reviews: readinessRepo, Releases: releasesRepo, Operations: srv.ReleasesHandler, Client: lpbsClient}); err != nil {
+	if err := srv.registerStreet(shophandler.Website{Auth: authConfig, Profiles: profilesRepo, Config: lpbsConfigRepo, Reviews: readinessRepo, Releases: releasesRepo, Operations: srv.ReleasesHandler, Client: lpbsClient}); err != nil {
 		return nil, err
 	}
 	srv.setupRoutes()
 	rootMux := http.NewServeMux()
 	devrouting.RegisterWithFileRoots(rootMux, routedDB, fileRoots)
 	rootMux.Handle("/", srv.Router)
-	srv.Handler = authn.Middleware(authConfig)(apihttp.TestModeMiddleware(SecurityHeadersMiddleware(rootMux)))
+	srv.Handler = authn.Middleware(authConfig)(deployments.WithCloudCaller(apihttp.TestModeMiddleware(SecurityHeadersMiddleware(rootMux))))
 	if err := srv.ReleasesHandler.ResumeOperations(context.Background()); err != nil {
 		_ = routedDB.Close()
 		return nil, fmt.Errorf("resume release operations: %w", err)
@@ -264,7 +270,7 @@ func openReleaseDatabase() (*database.RoutedDB, error) {
 }
 
 func approvalActor(ctx context.Context) (string, error) {
-	if err := authz.RequireWrite(ctx); err != nil {
+	if err := authz.RequireReleaseDecision(ctx); err != nil {
 		return "", err
 	}
 
@@ -279,7 +285,7 @@ func writeActor(ctx context.Context) (string, error) {
 	return principal.Subject, nil
 }
 
-func cloudHandlers(logFn func(string, map[string]any)) (deployments.CloudHealthClient, cloudUpdatePreviewClient, *deployments.CloudCandidatesHandler, *deployments.CloudDeploymentsHandler, *deployments.CloudCandidateBuildHandler) {
+func cloudHandlers(logFn func(string, map[string]any)) (deployments.CloudHealthClient, cloudUpdatePreviewClient, *deployments.CloudCandidatesHandler, deployments.CloudInventory, *deployments.CloudCandidateBuildHandler) {
 	// Best-effort inter-scenario clients; the orchestrator skips the matching
 	// step if a client is nil, and logs a warning on construction failure.
 	var cloudClient deployments.CloudHealthClient
@@ -296,16 +302,13 @@ func cloudHandlers(logFn func(string, map[string]any)) (deployments.CloudHealthC
 	if reader, ok := cloudClient.(deployments.CloudImmutableCandidateReader); ok {
 		cloudCandidates = deployments.NewCloudCandidatesHandler(reader, func(r *http.Request) error { return authz.RequireRead(r.Context()) })
 	}
-	var cloudDeployments *deployments.CloudDeploymentsHandler
-	if reader, ok := cloudClient.(deployments.CloudDeploymentReader); ok {
-		cloudDeployments = deployments.NewCloudDeploymentsHandler(reader, func(r *http.Request) error { return authz.RequireRead(r.Context()) })
-	}
+	reader, _ := cloudClient.(deployments.CloudDeploymentReader)
 	var cloudCandidateBuild *deployments.CloudCandidateBuildHandler
 	if builder, ok := cloudClient.(deployments.CloudImmutableCandidateBuilder); ok {
 		cloudCandidateBuild = deployments.NewCloudCandidateBuildHandler(builder, func(r *http.Request) error { return authz.RequireWrite(r.Context()) })
 	}
 
-	return cloudClient, cloudUpdatePreview, cloudCandidates, cloudDeployments, cloudCandidateBuild
+	return cloudClient, cloudUpdatePreview, cloudCandidates, deployments.CloudInventory{Reader: reader}, cloudCandidateBuild
 }
 
 func readinessLookup(readinessRepo *internalReadiness.SQLRepository, releasesRepo *releases.SQLRepository, readinessPolicy readiness.Checklist) func(context.Context, string) (*releases.ReadinessApproval, error) {
@@ -318,19 +321,15 @@ func readinessLookup(readinessRepo *internalReadiness.SQLRepository, releasesRep
 		if err != nil {
 			return nil, err
 		}
-		now := time.Now().UTC()
-		activeWaivers, err := readinessRepo.ListActiveWaivers(ctx, key, now)
+		var resolver readiness.PredecessorResolver
+		if releasesRepo != nil {
+			resolver = readinessPredecessorResolver{releases: releasesRepo, reviews: readinessRepo}
+		}
+		checks, err := readiness.LoadApprovalChecks(ctx, readinessRepo, *review, evidence, resolver, time.Now().UTC())
 		if err != nil {
 			return nil, err
 		}
-		humanChecks, err := readinessRepo.ListHumanChecks(ctx, key)
-		if err != nil {
-			return nil, err
-		}
-		if pendingGoalClosure(review) {
-			return nil, fmt.Errorf("independent goal closure has not been synchronized")
-		}
-		if err := readiness.ValidateCurrentEvidence(readinessPolicy, *review, evidence, activeWaivers, humanChecks, now); err != nil {
+		if err := checks.Validate(readinessPolicy, *review, evidence); err != nil {
 			return nil, err
 		}
 		evidenceDigest, err := readiness.EvidenceSetDigest(evidence, findings)
@@ -345,9 +344,39 @@ func readinessLookup(readinessRepo *internalReadiness.SQLRepository, releasesRep
 		if err != nil {
 			return nil, err
 		}
-		return &releases.ReadinessApproval{Key: review.Key, Scenario: review.Identity.Scenario, ProfileID: review.Identity.ProfileID, CandidateCommit: review.Identity.CandidateCommit, ArtifactDigest: review.Identity.ArtifactDigest, CandidateID: review.Identity.CandidateID, DestinationRevisionID: review.Identity.DestinationRevisionID, AuthorizationEpoch: review.Identity.AuthorizationEpoch, EvidenceSetDigest: evidenceDigest, PolicyDigest: policyDigest, Targets: review.Identity.Targets, Channel: review.Identity.Channel, PolicyVersion: review.Identity.PolicyVersion, Status: string(review.Status), ApprovedAt: review.ApprovedAt, CloudUpdatePreview: cloudUpdatePreview}, nil
+		approval := reviewEvidenceRecord(review, evidenceDigest)
+		approval.PolicyDigest, approval.CloudUpdatePreview = policyDigest, cloudUpdatePreview
+		return approval, nil
 
 	}
+}
+
+// A human may decline publication when updated evidence invalidates a
+// review. The digest can still be compared when the promotion gate rejects
+// the new evaluation, including a changed predecessor in the latest preview.
+func closureEvidenceLookup(repo *internalReadiness.SQLRepository) func(context.Context, string) (*releases.ReadinessApproval, error) {
+	return func(ctx context.Context, key string) (*releases.ReadinessApproval, error) {
+		review, err := repo.Get(ctx, key)
+		if err != nil {
+			return nil, err
+		}
+		evidence, findings, err := repo.ListEvaluation(ctx, key)
+		if err != nil {
+			return nil, err
+		}
+		if len(evidence) == 0 {
+			return nil, errors.New("review has no retained evaluation")
+		}
+		digest, err := readiness.EvidenceSetDigest(evidence, findings)
+		if err != nil {
+			return nil, err
+		}
+		return reviewEvidenceRecord(review, digest), nil
+	}
+}
+
+func reviewEvidenceRecord(review *readiness.Review, evidenceDigest string) *releases.ReadinessApproval {
+	return &releases.ReadinessApproval{Key: review.Key, Scenario: review.Identity.Scenario, ProfileID: review.Identity.ProfileID, CandidateCommit: review.Identity.CandidateCommit, ArtifactDigest: review.Identity.ArtifactDigest, CandidateID: review.Identity.CandidateID, DestinationRevisionID: review.Identity.DestinationRevisionID, AuthorizationEpoch: review.Identity.AuthorizationEpoch, EvidenceSetDigest: evidenceDigest, Targets: review.Identity.Targets, Channel: review.Identity.Channel, PolicyVersion: review.Identity.PolicyVersion, Status: string(review.Status), ApprovedAt: review.ApprovedAt}
 }
 
 func profileVisibility(profilesRepo profiles.Repository) func(context.Context, string) (bool, error) {
@@ -463,8 +492,4 @@ func (srv *Server) registerStreet(website shophandler.Website) error {
 	(&shophandler.Handler{Office: officeService, Ledger: ledger, Listings: listings, Catalog: catalog, Adapters: map[string]ramp.ShopAdapter{"website": website, "linux": website, "chrome": destination, "vrooli": destination, "dir": destination}}).RegisterRoutes(street)
 
 	return nil
-}
-
-func pendingGoalClosure(review *readiness.Review) bool {
-	return review.GoalRef != "" && review.GoalClosedAt == nil
 }

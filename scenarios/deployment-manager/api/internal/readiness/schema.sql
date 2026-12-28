@@ -17,9 +17,10 @@ CREATE TABLE IF NOT EXISTS readiness_reviews (
     approved_at TIMESTAMP,
     approved_by TEXT,
     created_at TIMESTAMP NOT NULL,
-    updated_at TIMESTAMP NOT NULL,
-    UNIQUE (scenario, profile_id, candidate_commit, artifact_digest, targets_json, channel, policy_version)
+    updated_at TIMESTAMP NOT NULL
 );
+
+CREATE INDEX IF NOT EXISTS readiness_profile_history ON readiness_reviews (scenario, profile_id, created_at DESC, review_key DESC);
 
 CREATE TABLE IF NOT EXISTS readiness_review_release_bindings (
     review_key TEXT PRIMARY KEY REFERENCES readiness_reviews(review_key) ON DELETE CASCADE,

@@ -2,7 +2,10 @@ package profiles
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/json"
+	"fmt"
 	"time"
 
 	"deployment-manager/shared"
@@ -19,6 +22,17 @@ type LPBSReleaseConfig struct {
 	UpdateURL         string    `json:"update_url"`
 	CreatedAt         time.Time `json:"created_at"`
 	UpdatedAt         time.Time `json:"updated_at"`
+}
+
+// ConfigurationDigest binds the public coordinates approved for this profile.
+// Edits to timestamps alone do not change release identity.
+func (cfg LPBSReleaseConfig) ConfigurationDigest() string {
+	channel := cfg.DefaultChannel
+	if channel == "" {
+		channel = "stable"
+	}
+	data, _ := json.Marshal([]string{cfg.ProfileID, cfg.LPBSDomain, cfg.LPBSRemoteProfile, cfg.LPBSAppKey, channel, cfg.UpdateURL})
+	return fmt.Sprintf("sha256:%x", sha256.Sum256(data))
 }
 
 // LPBSReleaseConfigRepository persists LPBS release config rows.

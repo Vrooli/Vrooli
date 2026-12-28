@@ -17,6 +17,7 @@ import (
 	pb "github.com/vrooli/vrooli/packages/proto/gen/go/deployment-manager/v1/releases"
 	service "github.com/vrooli/vrooli/packages/proto/gen/go/deployment-manager/v1/releases/releasesv1connect"
 	validation "github.com/vrooli/vrooli/packages/proto/gen/go/test-genie/v1/validation"
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 func runRelease(t *testing.T, client service.ReleasesServiceClient, args []string) error {
@@ -80,6 +81,18 @@ func observedCloud(kind, id string) (*connect.Response[pb.GetReleaseOperationRes
 func (releaseChecks) ResumeCloudOperation(_ context.Context, r *connect.Request[pb.ResumeCloudOperationRequest]) (*connect.Response[pb.GetReleaseOperationResponse], error) {
 	return observedCloud("resume", r.Msg.OperationId)
 }
+func (releaseChecks) CheckStagingOrder(_ context.Context, r *connect.Request[pb.CheckStagingOrderRequest]) (*connect.Response[pb.GetReleaseOperationResponse], error) {
+	return observedCloud("order-checked", r.Msg.OperationId)
+}
+func (releaseChecks) ObserveCloudHealth(_ context.Context, r *connect.Request[pb.ObserveCloudHealthRequest]) (*connect.Response[pb.ObserveCloudHealthResponse], error) {
+	observation := &pb.ObserveCloudHealthResponse{OperationId: "op1", ProfileId: "profile", ReleaseId: "r1", DeploymentId: "east", ObservedAt: timestamppb.New(time.Unix(1800000000, 0)), ReasonCode: "target_not_ready", Details: "The service is unavailable."}
+	if r.Msg.OperationId == "missing-time" {
+		observation.OperationId = r.Msg.OperationId
+		observation.ObservedAt = nil
+	}
+	return connect.NewResponse(observation), nil
+}
+
 func (releaseChecks) ResumeCloudVerification(_ context.Context, r *connect.Request[pb.ResumeCloudVerificationRequest]) (*connect.Response[pb.GetReleaseOperationResponse], error) {
 	return observedCloud("verify", r.Msg.OperationId)
 }
@@ -89,7 +102,14 @@ func (releaseChecks) ReconcileCloudRecoveryOperation(_ context.Context, r *conne
 func (releaseChecks) RequestCloudLeaseRenewal(_ context.Context, r *connect.Request[pb.RequestCloudLeaseRenewalRequest]) (*connect.Response[pb.GetReleaseOperationResponse], error) {
 	return observedCloud("renew", r.Msg.OperationId)
 }
+func (releaseChecks) CloseUnapprovedCloudRelease(_ context.Context, r *connect.Request[pb.CloseUnapprovedCloudReleaseRequest]) (*connect.Response[pb.GetReleaseOperationResponse], error) {
+	return observedCloud("closed", r.Msg.OperationId)
+}
+
 func (releaseChecks) RequestCloudTeardown(_ context.Context, r *connect.Request[pb.RequestCloudTeardownRequest]) (*connect.Response[pb.GetReleaseOperationResponse], error) {
+	if r.Msg.Intent != pb.CloudTeardownIntent_CLOUD_TEARDOWN_INTENT_UNSPECIFIED {
+		return observedCloud(r.Msg.Intent.String(), r.Msg.OperationId)
+	}
 	return observedCloud("teardown", r.Msg.OperationId)
 }
 
@@ -104,10 +124,17 @@ func TestTypedReleaseCommands(t *testing.T) {
 		{"qualification receipt", "receipt"},
 		{"wait-qualification receipt wait --timeout 5s --after-revision 8", "Wait timed out"},
 		{"resume-cloud op1", "resume"},
+		{"check-staging-order op1", "order-checked"},
 		{"resume-cloud-verification op1", "verify"},
+		{"observe-cloud-health op1", "target_not_ready"},
 		{"reconcile-cloud-recovery op1", "reconcile"},
 		{"request-cloud-lease-renewal op1", "renew"},
+		{"close-unapproved-cloud-release op1 --confirm op1", "closed"},
 		{"request-cloud-teardown op1 --confirm op1", "teardown"},
+		{"request-cloud-teardown op1 --intent retry --confirm op1", "TEARDOWN_INTENT_RETRY"},
+		{"request-cloud-teardown op1 --intent check --confirm op1", "TEARDOWN_INTENT_CHECK"},
+		{"request-cloud-teardown op1 --intent import-retirement --confirm op1", "TEARDOWN_INTENT_IMPORT_RETIREMENT"},
+		{"request-cloud-teardown op1 --intent cancel-reservation --confirm op1", "TEARDOWN_INTENT_CANCEL_RESERVATION"},
 	} {
 		t.Run(strings.Fields(tc.args)[0], func(t *testing.T) {
 			args := strings.Fields(tc.args)
@@ -129,7 +156,7 @@ func TestTypedReleaseCommands(t *testing.T) {
 			}
 		})
 	}
-	for _, args := range []string{"operations profile --page-size 101", "wait-qualification receipt wait --timeout 0s", "wait-qualification receipt wait --after-revision -1", "request-cloud-teardown op1", "request-cloud-teardown op1 --confirm op2"} {
+	for _, args := range []string{"observe-cloud-health other-operation", "observe-cloud-health missing-time", "operations profile --page-size 101", "wait-qualification receipt wait --timeout 0s", "wait-qualification receipt wait --after-revision -1", "close-unapproved-cloud-release op1", "close-unapproved-cloud-release op1 --confirm op2", "request-cloud-teardown op1 --intent retry", "request-cloud-teardown op1 --intent retry --confirm op2", "request-cloud-teardown op1 --intent cancel --confirm op1", "request-cloud-teardown op1 --intent cancel-reservation", "request-cloud-teardown op1", "request-cloud-teardown op1 --confirm op2"} {
 		if err := runRelease(t, client, strings.Fields(args)); err == nil {
 			t.Errorf("accepted %s", args)
 		}

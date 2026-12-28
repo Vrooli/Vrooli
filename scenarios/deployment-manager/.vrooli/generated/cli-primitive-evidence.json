@@ -4,7 +4,7 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "deployment-manager",
   "generator": "v1.0.0",
-  "manifest_hash": "0d224e70340cac37c6852b2d0229d3eab113a5e6e92b67492629f0b1df692c99",
+  "manifest_hash": "07074d2ded1332505b2bef4f9b75248c149318296c520f339ec642259a395ba3",
   "commands": [
     {
       "path": "evidence list",
@@ -220,10 +220,34 @@
       "observed_primitive": "proto_mutation"
     },
     {
+      "path": "readiness-reviews scope",
+      "group": "readiness-reviews",
+      "command": "scope",
+      "binding": "ReadinessService.GetReviewScope",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
       "path": "readiness-reviews sync",
       "group": "readiness-reviews",
       "command": "sync",
       "binding": "ReadinessService.SynchronizeGoalClosure",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "releases check-staging-order",
+      "group": "releases",
+      "command": "check-staging-order",
+      "binding": "ReleasesService.CheckStagingOrder",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "releases close-unapproved-cloud-release",
+      "group": "releases",
+      "command": "close-unapproved-cloud-release",
+      "binding": "ReleasesService.CloseUnapprovedCloudRelease",
       "declared_primitive": "proto_mutation",
       "observed_primitive": "proto_mutation"
     },
@@ -260,6 +284,14 @@
       "observed_primitive": "action"
     },
     {
+      "path": "releases observe-cloud-health",
+      "group": "releases",
+      "command": "observe-cloud-health",
+      "binding": "ReleasesService.ObserveCloudHealth",
+      "declared_primitive": "operational",
+      "observed_primitive": "operational"
+    },
+    {
       "path": "releases operation",
       "group": "releases",
       "command": "operation",
@@ -274,6 +306,14 @@
       "binding": "ReleasesService.ListOperationsByProfile",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
+    },
+    {
+      "path": "releases prepare-cloud-destination",
+      "group": "releases",
+      "command": "prepare-cloud-destination",
+      "binding": "ReleasesService.PrepareCloudDestination",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
     },
     {
       "path": "releases qualification",
@@ -406,6 +446,24 @@
       "binding": "."
     },
     {
+      "path": "shops download-installer",
+      "group": "shops",
+      "command": "download-installer",
+      "binding": "."
+    },
+    {
+      "path": "shops download-plugin",
+      "group": "shops",
+      "command": "download-plugin",
+      "binding": "."
+    },
+    {
+      "path": "shops installer",
+      "group": "shops",
+      "command": "installer",
+      "binding": "."
+    },
+    {
       "path": "shops list",
       "group": "shops",
       "command": "list",
@@ -424,9 +482,33 @@
       "binding": "."
     },
     {
+      "path": "shops plugin",
+      "group": "shops",
+      "command": "plugin",
+      "binding": "."
+    },
+    {
+      "path": "shops prepare-plugin",
+      "group": "shops",
+      "command": "prepare-plugin",
+      "binding": "."
+    },
+    {
+      "path": "shops record-submission",
+      "group": "shops",
+      "command": "record-submission",
+      "binding": "."
+    },
+    {
       "path": "shops repair",
       "group": "shops",
       "command": "repair",
+      "binding": "."
+    },
+    {
+      "path": "shops submissions",
+      "group": "shops",
+      "command": "submissions",
       "binding": "."
     },
     {

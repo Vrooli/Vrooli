@@ -47,7 +47,7 @@ func NewDesktopCandidateArtifactMaterializer() (*DesktopCandidateArtifactMateria
 func desktopCandidateBuilderTokens() *servicetoken.Tokens {
 	return servicetoken.New(servicetoken.Config{
 		Name:   "deployment-manager pre-build desktop candidate materialization",
-		Expect: servicetoken.ExpectIdentity(desktopCandidateBuilderPrincipal, "scenario-authenticator:default", "scenario-to-desktop:write"),
+		Expect: servicetoken.ExpectIdentity(desktopCandidateBuilderPrincipal, "scenario-authenticator:scenario-to-desktop", "scenario-to-desktop:candidate-artifacts:write"),
 		Credential: func(context.Context) (string, error) {
 			authority, err := credentialauthority.Default()
 			if err != nil {
@@ -67,11 +67,11 @@ func desktopCandidateBuilderTokens() *servicetoken.Tokens {
 	})))
 }
 
-func (c *DesktopCandidateArtifactMaterializer) MaterializeCandidateArtifact(ctx context.Context, intentID string, intent *pipelinev1.CandidateIntent) (*pipelinev1.MaterializeCandidateArtifactResponse, error) {
+func (c *DesktopCandidateArtifactMaterializer) MaterializeCandidateArtifact(ctx context.Context, request *pipelinev1.MaterializeCandidateArtifactRequest) (*pipelinev1.MaterializeCandidateArtifactResponse, error) {
 	if c == nil || c.client == nil || c.tokens == nil {
 		return nil, fmt.Errorf("scenario-to-desktop candidate materializer is unavailable")
 	}
-	if strings.TrimSpace(intentID) == "" || intent == nil {
+	if strings.TrimSpace(request.GetCandidateIntentId()) == "" || request.GetIntent() == nil {
 		return nil, fmt.Errorf("candidate intent ID and identity are required")
 	}
 	baseURL := strings.TrimSpace(c.baseURL)
@@ -97,7 +97,7 @@ func (c *DesktopCandidateArtifactMaterializer) MaterializeCandidateArtifact(ctx 
 		}
 	})
 	client := pipelineconnect.NewPipelineServiceClient(c.client, baseURL, connect.WithInterceptors(interceptor))
-	response, err := client.MaterializeCandidateArtifact(ctx, connect.NewRequest(&pipelinev1.MaterializeCandidateArtifactRequest{CandidateIntentId: intentID, Intent: intent}))
+	response, err := client.MaterializeCandidateArtifact(ctx, connect.NewRequest(request))
 	if err != nil {
 		return nil, fmt.Errorf("materialize candidate artifact through scenario-to-desktop: %w", err)
 	}

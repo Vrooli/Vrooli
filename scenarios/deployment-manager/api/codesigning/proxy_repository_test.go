@@ -1,8 +1,11 @@
 package codesigning
 
 import (
+	"connectrpc.com/connect"
 	"context"
 	"encoding/json"
+	desktop "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-desktop/v1/domain"
+	"github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-desktop/v1/domain/domainconnect"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -19,13 +22,26 @@ func (l proxyScenarioLookup) GetScenarioAndTier(context.Context, string) (string
 	return l.scenario, 1, l.err
 }
 
+type signingFixture struct {
+	domainconnect.UnimplementedSigningServiceHandler
+}
+
+func (signingFixture) GetSigningConfig(_ context.Context, req *connect.Request[desktop.SigningScenarioRequest]) (*connect.Response[desktop.SigningConfigResponse], error) {
+	if req.Msg.ScenarioName != "demo" {
+		return nil, connect.NewError(connect.CodeNotFound, ErrProfileNotFound)
+	}
+	id := "signing-test"
+	return connect.NewResponse(&desktop.SigningConfigResponse{Config: &desktop.SigningConfig{Enabled: true, Linux: &desktop.LinuxSigningConfig{GpgKeyId: &id, ManagedKey: &desktop.ManagedSigningKey{LogicalId: "test/signer"}}}}), nil
+}
+
 func TestProxyRepositoryRoundTripAndDelegatedOperations(t *testing.T) {
+	_, signing := domainconnect.NewSigningServiceHandler(signingFixture{})
 	var methods []string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		methods = append(methods, r.Method+" "+r.URL.Path)
 		switch {
-		case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/signing/demo"):
-			_ = json.NewEncoder(w).Encode(signingConfigResponse{Scenario: "demo", Config: &SigningConfig{Enabled: true}})
+		case r.URL.Path == domainconnect.SigningServiceGetSigningConfigProcedure:
+			signing.ServeHTTP(w, r)
 		case strings.HasSuffix(r.URL.Path, "/validate"):
 			_ = json.NewEncoder(w).Encode(ValidationResult{Valid: true})
 		case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/ready"):
@@ -42,7 +58,7 @@ func TestProxyRepositoryRoundTripAndDelegatedOperations(t *testing.T) {
 	repo := NewProxyRepository(proxyScenarioLookup{scenario: "demo"}, WithBaseURL(server.URL), WithHTTPClient(server.Client()))
 	ctx := context.Background()
 	config, err := repo.Get(ctx, "profile-1")
-	if err != nil || config == nil || !config.Enabled {
+	if err != nil || config == nil || !config.Enabled || config.Linux == nil || config.Linux.GPGKeyID != "signing-test" || !config.Linux.Managed {
 		t.Fatalf("get: %+v %v", config, err)
 	}
 	config.Windows = &WindowsSigningConfig{CertificateSource: CertSourceFile, CertificatePasswordEnv: "CERT_PASSWORD"}
@@ -110,11 +126,12 @@ func TestProxyRepositoryErrorsAndURLResolution(t *testing.T) {
 }
 
 func TestProxyRepositoryResolvesCurrentPeerPerOperation(t *testing.T) {
+	_, signing := domainconnect.NewSigningServiceHandler(signingFixture{})
 	var requestsA, requestsB atomic.Int32
 	response := func(counter *atomic.Int32) http.HandlerFunc {
-		return func(w http.ResponseWriter, _ *http.Request) {
+		return func(w http.ResponseWriter, r *http.Request) {
 			counter.Add(1)
-			_ = json.NewEncoder(w).Encode(signingConfigResponse{Scenario: "demo", Config: &SigningConfig{Enabled: true}})
+			signing.ServeHTTP(w, r)
 		}
 	}
 	serverA := httptest.NewServer(response(&requestsA))

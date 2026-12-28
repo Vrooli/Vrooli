@@ -18,6 +18,8 @@ type CloudRecoveryHandoff struct {
 	CandidateID           string    `json:"candidate_id,omitempty"`
 	EvidenceRunID         string    `json:"evidence_run_id,omitempty"`
 	CurrentReleaseDigest  string    `json:"current_release_digest,omitempty"`
+	CurrentBundleSHA256   string    `json:"current_bundle_sha256,omitempty"`
+	ReviewRef             string    `json:"review_ref,omitempty"`
 	LastGoodReleaseDigest string    `json:"last_good_release_digest,omitempty"`
 	VerificationState     string    `json:"verification_state"`
 	VerificationReason    string    `json:"verification_reason,omitempty"`
@@ -91,45 +93,46 @@ type CloudLeaseRenewalReceipt struct {
 // hand-off. The owner operation key and immutable digest bind every retry to
 // the same request; receipt is only populated after owner validation.
 type CloudStep struct {
-	OperationID                             string          `json:"operation_id"`
-	Fence                                   uint64          `json:"fence,omitempty"`
-	RequestKey                              string          `json:"request_key"`
-	RequestDigest                           string          `json:"request_digest"`
-	State                                   string          `json:"state"`
-	DeploymentID                            string          `json:"deployment_id,omitempty"`
-	OwnerOperationID                        string          `json:"owner_operation_id,omitempty"`
-	Receipt                                 json.RawMessage `json:"receipt,omitempty"`
-	VerificationReceipt                     json.RawMessage `json:"verification_receipt,omitempty"`
-	VerificationKey                         string          `json:"verification_key,omitempty"`
-	VerificationRequestDigest               string          `json:"verification_request_digest,omitempty"`
-	VerificationState                       string          `json:"verification_state,omitempty"`
-	VerificationAttemptedAt                 *time.Time      `json:"verification_attempted_at,omitempty"`
-	RecoveryIdempotencyKey                  string          `json:"recovery_idempotency_key,omitempty"`
-	RecoveryOwnerOperationID                string          `json:"recovery_owner_operation_id,omitempty"`
-	RecoveryState                           string          `json:"recovery_state,omitempty"`
-	RecoveryPreviewRef                      string          `json:"recovery_preview_ref,omitempty"`
-	RecoveryReceipt                         json.RawMessage `json:"recovery_receipt,omitempty"`
-	RecoveryReleaseDigest                   string          `json:"recovery_release_digest,omitempty"`
-	RecoveryReason                          string          `json:"recovery_reason,omitempty"`
-	RecoveryTargetVerificationReceipt       json.RawMessage `json:"recovery_target_verification_receipt,omitempty"`
-	RecoveryTargetVerificationKey           string          `json:"recovery_target_verification_key,omitempty"`
-	RecoveryTargetVerificationRequestDigest string          `json:"recovery_target_verification_request_digest,omitempty"`
-	RecoveryTargetVerificationState         string          `json:"recovery_target_verification_state,omitempty"`
-	RecoveryTargetVerificationAttemptedAt   *time.Time      `json:"recovery_target_verification_attempted_at,omitempty"`
-	Reason                                  string          `json:"reason,omitempty"`
-	ManagedDNSState                         string          `json:"managed_dns_state,omitempty"`
-	ManagedDNSReason                        string          `json:"managed_dns_reason,omitempty"`
-	ManagedDNSEvidenceSHA256                string          `json:"managed_dns_evidence_sha256,omitempty"`
-	TargetVerificationReceipt               json.RawMessage `json:"target_verification_receipt,omitempty"`
-	TargetVerificationKey                   string          `json:"target_verification_key,omitempty"`
-	TargetVerificationRequestDigest         string          `json:"target_verification_request_digest,omitempty"`
-	TargetVerificationState                 string          `json:"target_verification_state,omitempty"`
-	TargetVerificationAttemptedAt           *time.Time      `json:"target_verification_attempted_at,omitempty"`
-	UpdatedAt                               time.Time       `json:"updated_at"`
+	PublicationClosure                      *CloudPublicationClosure `json:"publication_closure,omitempty"`
+	OperationID                             string                   `json:"operation_id"`
+	Fence                                   uint64                   `json:"fence,omitempty"`
+	RequestKey                              string                   `json:"request_key"`
+	RequestDigest                           string                   `json:"request_digest"`
+	State                                   string                   `json:"state"`
+	DeploymentID                            string                   `json:"deployment_id,omitempty"`
+	OwnerOperationID                        string                   `json:"owner_operation_id,omitempty"`
+	Receipt                                 json.RawMessage          `json:"receipt,omitempty"`
+	VerificationReceipt                     json.RawMessage          `json:"verification_receipt,omitempty"`
+	VerificationKey                         string                   `json:"verification_key,omitempty"`
+	VerificationRequestDigest               string                   `json:"verification_request_digest,omitempty"`
+	VerificationState                       string                   `json:"verification_state,omitempty"`
+	VerificationAttemptedAt                 *time.Time               `json:"verification_attempted_at,omitempty"`
+	RecoveryIdempotencyKey                  string                   `json:"recovery_idempotency_key,omitempty"`
+	RecoveryOwnerOperationID                string                   `json:"recovery_owner_operation_id,omitempty"`
+	RecoveryState                           string                   `json:"recovery_state,omitempty"`
+	RecoveryPreviewRef                      string                   `json:"recovery_preview_ref,omitempty"`
+	RecoveryReceipt                         json.RawMessage          `json:"recovery_receipt,omitempty"`
+	RecoveryReleaseDigest                   string                   `json:"recovery_release_digest,omitempty"`
+	RecoveryReason                          string                   `json:"recovery_reason,omitempty"`
+	RecoveryTargetVerificationReceipt       json.RawMessage          `json:"recovery_target_verification_receipt,omitempty"`
+	RecoveryTargetVerificationKey           string                   `json:"recovery_target_verification_key,omitempty"`
+	RecoveryTargetVerificationRequestDigest string                   `json:"recovery_target_verification_request_digest,omitempty"`
+	RecoveryTargetVerificationState         string                   `json:"recovery_target_verification_state,omitempty"`
+	RecoveryTargetVerificationAttemptedAt   *time.Time               `json:"recovery_target_verification_attempted_at,omitempty"`
+	Reason                                  string                   `json:"reason,omitempty"`
+	ManagedDNSState                         string                   `json:"managed_dns_state,omitempty"`
+	ManagedDNSReason                        string                   `json:"managed_dns_reason,omitempty"`
+	ManagedDNSEvidenceSHA256                string                   `json:"managed_dns_evidence_sha256,omitempty"`
+	TargetVerificationReceipt               json.RawMessage          `json:"target_verification_receipt,omitempty"`
+	TargetVerificationKey                   string                   `json:"target_verification_key,omitempty"`
+	TargetVerificationRequestDigest         string                   `json:"target_verification_request_digest,omitempty"`
+	TargetVerificationState                 string                   `json:"target_verification_state,omitempty"`
+	TargetVerificationAttemptedAt           *time.Time               `json:"target_verification_attempted_at,omitempty"`
+	UpdatedAt                               time.Time                `json:"updated_at"`
 }
 
-// CloudVerificationResumer performs only a fresh, read-only health check for
-// an already persisted cloud deployment. It must not replay release effects.
+// CloudVerificationResumer finishes interrupted verification of an existing
+// deployment. It must not replay release effects.
 type CloudVerificationResumer interface {
 	ResumeCloudVerification(context.Context, DeployRequest) (*CloudStep, error)
 }
@@ -221,9 +224,19 @@ type OperationSnapshotRepository interface {
 // the full release would risk repeating unrelated effects.
 func ResumableCloudStepState(state string) bool {
 	switch state {
-	case "intent", "deployment_ready", "operation_admitted", "reconciliation_required", "receipt_verified":
+	case "intent", "deployment_ready", "operation_admitted", "waiting_input", "reconciliation_required", "receipt_verified":
 		return true
 	default:
 		return false
 	}
+}
+
+// A parked operation already exists at Scenario to Cloud. Missing identity
+// must never turn its readback into a new deployment or launch.
+func (step *CloudStep) canResumeFor(operationID string) bool {
+	if step.State == "waiting_input" {
+		return step.OperationID == operationID && step.RequestKey == "dm-cloud:"+operationID &&
+			step.OwnerOperationID != "" && step.DeploymentID != ""
+	}
+	return ResumableCloudStepState(step.State)
 }

@@ -10,3 +10,14 @@ CREATE TABLE IF NOT EXISTS shop_packages (
 
 CREATE INDEX IF NOT EXISTS shop_packages_latest
     ON shop_packages(app, shop, version, seq);
+
+-- Human reports of external milestones never participate in shop_calls.
+CREATE TABLE IF NOT EXISTS store_submissions (
+    app TEXT NOT NULL,
+    profile TEXT NOT NULL,
+    shop TEXT NOT NULL,
+    revision INTEGER NOT NULL CHECK (revision > 0),
+    actor TEXT NOT NULL,
+    entry TEXT NOT NULL,
+    PRIMARY KEY(app, profile, shop, revision)
+);

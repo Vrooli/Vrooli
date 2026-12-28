@@ -2,89 +2,28 @@ import {
   channels,
   deviceTarget,
   questions,
-  type Outcome,
   type Observations,
 } from "./deviceTargets";
 import { useState, type FormEvent } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Copy, Monitor, Smartphone } from "lucide-react";
 import { request } from "./shops";
+import { Waiting } from "./feedback";
+import { usePackageReport } from "./usePackageReport";
+import {
+  devicePath as path,
+  checkLink,
+  failedSteps,
+  useChecks,
+  type DeviceCheck,
+  type Scope,
+} from "./deviceReports";
+import {
+  OriginalCheck,
+  ObservationSummary,
+  ReportForm,
+} from "./DeviceObservations";
 import "./device-check.css";
-
-const path = "shopper/device-checks";
-const outcomes = {
-  unchecked: "Not checked",
-  passed: "Worked",
-  failed: "Failed",
-};
-
-function choices(key: keyof Observations) {
-  switch (key) {
-    case "no_warning":
-      return {
-        unchecked: "Not checked",
-        passed: "None",
-        failed: "Warning shown",
-      };
-    case "unattended":
-      return { unchecked: "Not checked", passed: "None", failed: "Needed" };
-    case "clean_start":
-      return {
-        unchecked: "Not checked",
-        passed: "Clean",
-        failed: "Previously used",
-      };
-    case "identity":
-      return {
-        unchecked: "Not checked",
-        passed: "Matched",
-        failed: "Different",
-      };
-    case "integrity":
-      return { unchecked: "Not checked", passed: "Verified", failed: "Failed" };
-    default:
-      return outcomes;
-  }
-}
-type Scope = { app: string; profile: string; shop: string };
-type Report = Observations & {
-  name: string;
-  system: string;
-  previous_version?: string;
-  reported_at: string;
-};
-type DeviceCheck = Scope & {
-  id: string;
-  version: string;
-  digest: string;
-  channel: keyof typeof channels;
-  created_at: string;
-  can_report: boolean;
-  recheck_of?: string;
-  report?: Report;
-};
-
-function useChecks(scope: Scope, id?: string) {
-  const search = new URLSearchParams(scope);
-  if (id) search.set("id", id);
-  return useQuery({
-    queryKey: [path, scope, id ?? ""],
-    queryFn: () => request<DeviceCheck[]>(path + "?" + search.toString()),
-    retry: false,
-  });
-}
-function checkLink(check: DeviceCheck) {
-  const url = new URL(location.href);
-  url.hash = "";
-  url.search = new URLSearchParams({
-    page: "device-check",
-    app: check.app,
-    shop: check.shop,
-    profile: check.profile,
-    check: check.id,
-  }).toString();
-  return url.href;
-}
 
 function Handoff({ check }: { check: DeviceCheck }) {
   const [status, setStatus] = useState("");
@@ -193,61 +132,14 @@ function RecurringIssues({ checks }: { checks: DeviceCheck[] }) {
   );
 }
 
-function failedSteps(check: DeviceCheck) {
-  return questions(check.shop).filter(
-    ([key]) => key !== "clean_start" && check.report?.[key] === "failed",
-  );
-}
-
-function OriginalCheck({ check, id }: { check: DeviceCheck; id: string }) {
-  const { app, profile, shop } = check;
-  const query = useChecks({ app, profile, shop }, id);
-  const original = query.data?.find((c) => c.id === id);
-  if (query.isPending) return <p role="status">Reading original report…</p>;
-  if (!original?.report)
-    return (
-      <button className="b" onClick={() => void query.refetch()}>
-        Retry original report
-      </button>
-    );
-  const report = original.report;
-  return (
-    <article>
-      <h3>Repair check</h3>
-      <p>
-        <a href={checkLink(original)}>Original report · {original.version}</a> ·{" "}
-        {report.name} · {report.system}
-      </p>
-      {report.previous_version && <p>Started from {report.previous_version}</p>}
-      {!check.report && (
-        <p>
-          Only the original tester can report. Use the same OS version and
-          repeat at least one failed step. For an update problem, start from the
-          same version.
-        </p>
-      )}
-      <dl>
-        {failedSteps(original).map(([key, label]) => (
-          <div key={key}>
-            <dt>{label}</dt>
-            <dd>
-              {choices(key).failed}
-              {check.report &&
-                " → " + choices(key)[check.report[key] ?? "unchecked"]}
-            </dd>
-          </div>
-        ))}
-      </dl>
-    </article>
-  );
-}
-
 function CheckList({
   scope,
   version,
   digest,
+  publicRelease,
 }: {
   scope: Scope;
+  publicRelease?: boolean;
   version?: string;
   digest?: string;
 }) {
@@ -262,6 +154,10 @@ function CheckList({
         check,
         ...(rows ?? []).filter((r) => r.id !== check.id),
       ]);
+      void client.invalidateQueries({
+        queryKey: ["shops", scope.app, scope.profile],
+        exact: true,
+      });
     },
   });
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -283,7 +179,20 @@ function CheckList({
     });
   }
   const target = deviceTarget(scope.shop);
-  const [channel, setChannel] = useState(target?.channels[0]);
+  // The newest package overall may be a different version. A Windows
+  // check requires the latest file for the particular reported version.
+  const verify = scope.shop === "win" && !!publicRelease && !!version;
+  const { query: release } = usePackageReport(
+    scope.app,
+    "win",
+    version,
+    verify,
+  );
+  const [channel, setChannel] = useState(
+    publicRelease && target?.releaseChannel
+      ? target.releaseChannel
+      : target?.channels[0],
+  );
   const failures = checks.data?.filter(
     (c) =>
       c.channel === channel &&
@@ -302,6 +211,26 @@ function CheckList({
       {target.packageRequired && (!version || !digest) ? (
         <p role="status">
           Import a completed desktop package report before creating a link.
+        </p>
+      ) : verify && release.isPending ? (
+        <Waiting>Checking the Windows package…</Waiting>
+      ) : verify && release.isError ? (
+        <p role="alert">
+          Couldn’t check the Windows package.{" "}
+          <button className="b" onClick={() => void release.refetch()}>
+            Retry package check
+          </button>
+        </p>
+      ) : verify &&
+        (release.data?.status !== "local_only" ||
+          release.data.shop !== "win" ||
+          release.data.app !== scope.app ||
+          release.data.version !== version ||
+          release.data.sha256 !== digest) ? (
+        <p role="status">
+          The latest MSIX for {version} doesn’t match the reported release. New
+          links require a matching package. Confirm the file in Partner Center
+          before updating the store status.
         </p>
       ) : (
         <form key={digest} className="device-form" onSubmit={submit}>
@@ -369,16 +298,18 @@ function CheckList({
             className="b pri"
             disabled={create.isPending || checks.isPending || checks.isError}
           >
-            Create check link
+            {create.isPending ? (
+              <Waiting since={create.submittedAt}>Creating check link…</Waiting>
+            ) : (
+              "Create check link"
+            )}
           </button>
           {create.isError && (
-            <p role="alert">
-              Couldn’t create the link. Check the build details and your write
-              access.
-            </p>
+            <p role="alert">Couldn’t create the link. {create.error.message}</p>
           )}
         </form>
       )}
+      {checks.isPending && <Waiting>Loading device checks…</Waiting>}
       {checks.isError && (
         <button className="b" onClick={() => void checks.refetch()}>
           Retry loading checks
@@ -397,6 +328,7 @@ function CheckList({
               : "Waiting for another person"}{" "}
             · {new Date(c.created_at).toLocaleDateString()}
           </small>
+          <small>SHA-256 · {c.digest.slice(0, 12)}…</small>
           <Handoff check={c} />
         </article>
       ))}
@@ -409,13 +341,16 @@ export function DeviceChecks({
   shop,
   version,
   digest,
-}: Scope & { version?: string; digest?: string }) {
+  publicRelease,
+}: Scope & { version?: string; digest?: string; publicRelease?: boolean }) {
   const [open, setOpen] = useState(false);
   const target = deviceTarget(shop);
   if (!target) return null;
   const Icon = target.desktop ? Monitor : Smartphone;
   return (
     <details
+      id="device-checks"
+      tabIndex={-1}
       className="device-check"
       onToggle={(e) => setOpen(e.currentTarget.open)}
     >
@@ -425,6 +360,15 @@ export function DeviceChecks({
       </summary>
       {open && (
         <CheckList
+          key={JSON.stringify([
+            app,
+            profile,
+            shop,
+            version,
+            digest,
+            publicRelease,
+          ])}
+          publicRelease={publicRelease}
           scope={{ app, profile, shop }}
           version={version}
           digest={digest}
@@ -434,132 +378,6 @@ export function DeviceChecks({
   );
 }
 
-function ReportForm({ check }: { check: DeviceCheck }) {
-  const [update, setUpdate] = useState<Outcome>("unchecked");
-  const client = useQueryClient();
-  const { id, app, profile, shop } = check;
-  const save = useMutation({
-    retry: false,
-    mutationFn: (form: FormData) =>
-      request<DeviceCheck>(path + "/report", {
-        ...Object.fromEntries(form),
-        id,
-        app,
-        profile,
-        shop,
-        previous_version:
-          update === "unchecked" ? "" : form.get("previous_version"),
-        retained: update === "passed" ? form.get("retained") : "unchecked",
-      }),
-    onSuccess: (result) => {
-      client.setQueryData([path, { app, profile, shop }, id], [result]);
-      void client.invalidateQueries({
-        queryKey: [path, { app, profile, shop }, ""],
-      });
-    },
-  });
-  return (
-    <form
-      className="device-form"
-      onSubmit={(event) => {
-        event.preventDefault();
-        save.mutate(new FormData(event.currentTarget));
-      }}
-    >
-      <p>
-        Use the approved installation source. Only record what you saw. Leave
-        anything you couldn’t try as Not checked.
-      </p>
-      <label>
-        Your display name
-        <input name="name" required maxLength={64} />
-      </label>
-      <label>
-        {deviceTarget(shop)?.desktop ? "Computer" : "Phone"} OS version
-        <input
-          name="system"
-          required
-          maxLength={64}
-          placeholder={deviceTarget(shop)?.os}
-        />
-      </label>
-      {questions(shop).map(([key, label]) =>
-        key === "retained" && update !== "passed" ? null : (
-          <label key={key}>
-            {label}
-            <select
-              name={key}
-              onChange={
-                key === "update"
-                  ? (e) => setUpdate(e.target.value as Outcome)
-                  : undefined
-              }
-            >
-              {Object.entries(choices(key)).map(([value, text]) => (
-                <option key={value} value={value}>
-                  {text}
-                </option>
-              ))}
-            </select>
-          </label>
-        ),
-      )}
-      {update !== "unchecked" && (
-        <label>
-          Version before updating
-          <input required name="previous_version" maxLength={64} />
-        </label>
-      )}
-      <p>
-        Your name and answers will be visible in this workspace. You can submit
-        once. This won’t approve a release.
-      </p>
-      <button className="b pri" disabled={save.isPending}>
-        Save my observations
-      </button>
-      {save.isError && (
-        <p role="alert">
-          Couldn’t save. Check the version and answers, then refresh to see
-          whether a report already exists.
-        </p>
-      )}
-    </form>
-  );
-}
-
-function ObservationSummary({
-  report,
-  shop,
-}: {
-  report: Report;
-  shop: string;
-}) {
-  return (
-    <article>
-      <h2>Checked by {report.name}</h2>
-      <p>
-        {report.system} · {new Date(report.reported_at).toLocaleString()}
-      </p>
-      {report.previous_version && (
-        <p>Before the update · {report.previous_version}</p>
-      )}
-      <dl>
-        {questions(shop).map(([key, label]) => (
-          <div key={key}>
-            <dt>{label}</dt>
-            <dd className={report[key]}>
-              {choices(key)[report[key] ?? "unchecked"]}
-            </dd>
-          </div>
-        ))}
-      </dl>
-      <p>
-        These are one person’s observations. Automatic checks and release
-        approval are separate.
-      </p>
-    </article>
-  );
-}
 export function DeviceCheckPage({
   scope,
   id,

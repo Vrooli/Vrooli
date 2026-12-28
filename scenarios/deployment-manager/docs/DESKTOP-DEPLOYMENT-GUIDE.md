@@ -5,6 +5,9 @@ workflow is maintained at [workflows/desktop-deployment.md](workflows/desktop-de
 The desktop packager’s implementation and runtime behavior are maintained in
 the [scenario-to-desktop documentation](../../scenario-to-desktop/docs/OVERVIEW.md).
 
+For an unsigned local AppImage, use the [private Linux installer](workflows/desktop-deployment.md#try-a-private-linux-installer).
+The shop tracks the build and verifies its download independently of publication.
+
 ## Quick path
 
 ```bash

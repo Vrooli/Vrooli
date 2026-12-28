@@ -233,8 +233,8 @@ func (f *fakeReleasesRepo) GetByIdempotencyKey(_ context.Context, _, _ string) (
 	return nil, nil
 }
 
-func (f *fakeReleasesRepo) InsertOperation(_ context.Context, _ *releases.Operation) error {
-	return nil
+func (f *fakeReleasesRepo) InsertWithOperation(ctx context.Context, rel *releases.Release, _ *releases.Operation) error {
+	return f.Insert(ctx, rel)
 }
 
 func (f *fakeReleasesRepo) GetOperation(_ context.Context, _ string) (*releases.Operation, error) {
@@ -439,29 +439,19 @@ func TestRecoveryControlsMatchConfiguredLPBSOwner(t *testing.T) {
 	}
 }
 
-type cloudObservationFake struct {
-	result *CloudHealthResult
-}
-
-func (f cloudObservationFake) CheckDeploymentHealth(context.Context, DeploymentHealthRequest) (*CloudHealthResult, error) {
-	return f.result, nil
-}
-
 func TestObserveReleaseRequiresExactCloudDeploymentObservation(t *testing.T) {
-	identity := &candidateIdentityFake{destination: &releases.DestinationRevisionRecord{ID: "destination-cloud", Revision: releases.DestinationRevision{Kind: "cloud", DestinationID: "staging", Channel: "stable"}}}
-	o := &Orchestrator{
-		releaseIdentity: identity,
-		cloudClient: cloudObservationFake{result: &CloudHealthResult{
-			DeploymentID: "cloud-deployment-1", ObservedReleaseDigest: "sha256:bundle", Healthy: true, ObservedAt: time.Now().UTC(),
-		}},
-	}
-	observation, err := o.ObserveRelease(context.Background(), &releases.Release{DeploymentID: "cloud-deployment-1", ArtifactDigest: "sha256:bundle", DestinationRevisionID: "destination-cloud"})
-	if err != nil || observation == nil || !observation.Healthy || observation.ObservedReleaseDigest != "sha256:bundle" {
+	fixture := prepareCloudReconciliation(t, false)
+	observation, err := fixture.orch.ObserveRelease(t.Context(), fixture.release)
+	if err != nil || observation == nil || !observation.Healthy || observation.ObservedReleaseDigest != fixture.owner.sample.ObservedReleaseDigest {
 		t.Fatalf("cloud observation = %#v, %v", observation, err)
 	}
-	o.cloudClient = cloudObservationFake{result: &CloudHealthResult{DeploymentID: "other-deployment", Healthy: true, ObservedAt: time.Now().UTC()}}
-	if _, err := o.ObserveRelease(context.Background(), &releases.Release{DeploymentID: "cloud-deployment-1", ArtifactDigest: "sha256:bundle", DestinationRevisionID: "destination-cloud"}); err == nil {
+	fixture.owner.sample.DeploymentID = "another-server"
+	if _, err := fixture.orch.ObserveRelease(t.Context(), fixture.release); err == nil {
 		t.Fatal("observation for a different deployment was accepted")
+	}
+	fixture.release.OperationID = ""
+	if _, err := fixture.orch.ObserveRelease(t.Context(), fixture.release); err == nil || len(fixture.owner.requests) != 2 {
+		t.Fatal("unbound release contacted the service owner")
 	}
 }
 
@@ -540,7 +530,7 @@ func TestDeployCheckCloudHealth_UnhealthyMarksFailedRelease(t *testing.T) {
 		t.Errorf("expected failed step naming the reason; got %+v", ds.response.Steps[0])
 	}
 	stored := relRepo.cloudSteps[ds.req.OperationID]
-	if stored.State != "recovery_decision_required" || !strings.Contains(stored.Reason, "human may start recovery in Scenario-to-Cloud") || stored.RecoveryState != "awaiting_human_recovery" || stored.RecoveryIdempotencyKey != releases.CloudRecoveryIdempotencyKey(ds.req.OperationID) || len(stored.VerificationReceipt) == 0 {
+	if stored.State != "recovery_decision_required" || ds.response.Status != releases.StatusFailed || !strings.Contains(stored.Reason, "status_not_healthy") || stored.RecoveryState != "awaiting_human_recovery" || stored.RecoveryIdempotencyKey != releases.CloudRecoveryIdempotencyKey(ds.req.OperationID) || len(stored.VerificationReceipt) == 0 {
 		t.Errorf("failed verification/recovery decision was not durable: %+v", stored)
 	}
 }

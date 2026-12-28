@@ -2,8 +2,10 @@ package releases
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -144,27 +146,66 @@ func (f *recoveredTargetVerifierFake) VerifyRecoveredCloudTarget(_ context.Conte
 	return f.result, f.err
 }
 
+func bindRecoveryPublication(t *testing.T, repo *cloudRecoveryReconcileRepo, scenario, domain, bundle string) {
+	t.Helper()
+	op := repo.operation
+	release := repo.store[op.ReleaseID]
+	release.OperationID, release.ReadinessReviewKey = op.ID, "review-current"
+	release.Channel, release.GitCommitHash, release.ArtifactDigest, release.AuthorizationEpoch = "staging", "commit-current", "manifest-current", 7
+	release.Platforms = []ReleasePlatform{{Platform: "linux-x64", Status: PlatformStatusPending}}
+	req := DeployRequest{
+		ReleaseID: release.ID, ProfileID: release.ProfileID, CandidateID: release.CandidateID, DestinationRevisionID: release.DestinationRevisionID,
+		ReadinessReviewKey: release.ReadinessReviewKey, GitCommitHash: release.GitCommitHash, ArtifactDigest: release.ArtifactDigest,
+		AuthorizationEpoch: release.AuthorizationEpoch, Channel: release.Channel, Platforms: releasePlatforms(release),
+		CloudExistingDeploymentID: release.DeploymentID, CloudTargetID: "linux-x64", CloudCandidateReleaseDigest: "sha256:current-release", CloudBundleSHA256: bundle,
+	}
+	var err error
+	op.RequestSnapshot, err = snapshotForDeployRequest(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo.step.OwnerOperationID = "s2c-deploy"
+	pub := &repo.publications[0]
+	pub.TargetID = "cloud:" + scenario
+	pub.DestinationObject = fmt.Sprintf("sha256:%x", sha256.Sum256([]byte(strings.Join([]string{scenario, "host.example", "/srv/app", domain}, "\x00"))))
+	repo.step.Receipt, err = json.Marshal(map[string]any{
+		"receipt": map[string]any{
+			"deployment_id": release.DeploymentID, "destination_id": pub.DestinationObject, "destination_host": "host.example", "destination_workdir": "/srv/app",
+			"destination_domain": domain, "scenario_id": scenario, "operation_id": repo.step.OwnerOperationID, "bundle_sha256": bundle, "release_digest": pub.ArtifactDigest,
+			"target_key": req.CloudTargetID, "outcome": "deployed", "health": "healthy", "producer_ref": pub.Producer, "external_receipt": pub.ExternalReceipt, "observed_at": pub.ObservedAt,
+		},
+		"publication": map[string]any{
+			"review_ref": pub.ReviewKey, "release_digest": pub.ArtifactDigest, "activated_release_digest": pub.ArtifactDigest,
+			"predecessor_release_digest": pub.PredecessorArtifactDigest, "state": "published", "target_key": req.CloudTargetID,
+		},
+		"evidence": map[string]any{"producer_ref": pub.Producer, "passed": true, "release_digest": pub.ArtifactDigest, "target_key": req.CloudTargetID, "required_cells": 1},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
 func validCloudRecoveryReconcileFixture(t *testing.T) (*cloudRecoveryReconcileRepo, string, *CloudRecoveryOperation) {
 	t.Helper()
 	releaseID := "release-human-cloud-rollback"
 	operationID := operationIDForRelease(releaseID)
-	cloudReceipt := json.RawMessage(`{"receipt":{"deployment_id":"dep-human","bundle_sha256":"sha256:current-bundle","release_digest":"sha256:current-release","target_key":"linux-x64"},"publication":{"review_ref":"review-current","release_digest":"sha256:current-release","activated_release_digest":"sha256:current-release","predecessor_release_digest":"sha256:last-good","state":"published"}}`)
 	repo := &cloudRecoveryReconcileRepo{
 		mockRepo:  newMockRepo(),
 		operation: &Operation{ID: operationID, ReleaseID: releaseID, ProfileID: "web-console/staging", Status: OperationFailed, ActiveStage: "cloud_health"},
 		step: &CloudStep{
 			OperationID: operationID, RequestKey: "dm-cloud:" + operationID, RequestDigest: "sha256:request", State: "recovery_decision_required",
-			DeploymentID: "dep-human", Receipt: cloudReceipt, VerificationReceipt: json.RawMessage(`{"healthy":false,"deployment_id":"dep-human","reason_code":"release_mismatch"}`),
+			DeploymentID: "dep-human", VerificationReceipt: json.RawMessage(`{"healthy":false,"deployment_id":"dep-human","reason_code":"release_mismatch"}`),
 			RecoveryIdempotencyKey: CloudRecoveryIdempotencyKey(operationID), RecoveryState: "awaiting_human_recovery", RecoveryReason: "health verification failed",
 		},
 	}
 	repo.store[releaseID] = &Release{ID: releaseID, ProfileID: "web-console/staging", CandidateID: "candidate-current", DestinationRevisionID: "destination-current", DeploymentID: "dep-human", Status: StatusFailed}
 	repo.publications = []PublicationReceipt{{
-		CandidateID: "candidate-current", DestinationRevisionID: "destination-current", TargetID: "cloud:demo",
-		ArtifactDigest: "sha256:current-release", DestinationObject: "dep-human", Producer: "scenario-to-cloud",
+		CandidateID: "candidate-current", DestinationRevisionID: "destination-current",
+		ArtifactDigest: "sha256:current-release", Producer: "scenario-to-cloud",
 		ExternalReceipt: "deploy-receipt", Outcome: ReceiptVerified, ObservedAt: time.Now().Add(-time.Minute), ReviewKey: "review-current",
 		PredecessorArtifactDigest: "sha256:last-good",
 	}}
+	bindRecoveryPublication(t, repo, "landing-page-business-suite", "lpbs.example", "sha256:current-bundle")
 	owner := &CloudRecoveryOperation{
 		DeploymentID: "dep-human", OperationID: "s2c-recovery-human", IdempotencyKey: CloudRecoveryIdempotencyKey(operationID),
 		Action: "rollback", Status: "pending", ExpectedCurrentBundleSHA256: "current-bundle",
@@ -187,22 +228,67 @@ func TestCloudRecoveryHandoffIsExactAndHumanAuthorized(t *testing.T) {
 	if handoff.Available || handoff.State != "awaiting_human_decision" || handoff.BlockedReason == "" || handoff.NextAction == "" {
 		t.Fatalf("handoff crossed human authorization boundary: %+v", handoff)
 	}
+	if handoff.CurrentBundleSHA256 != "sha256:current-bundle" || handoff.ReviewRef != "review-current" {
+		t.Fatalf("missing published rollback identity: %+v", handoff)
+	}
+}
+
+func TestCloudRecoveryHandoffRejectsForeignKeyOrMissingReview(t *testing.T) {
+	repo, _, _ := validCloudRecoveryReconcileFixture(t)
+	repo.step.Receipt = json.RawMessage(strings.ReplaceAll(string(repo.step.Receipt), "review-current", ""))
+	handoff := buildCloudRecoveryHandoff(repo.operation, repo.step)
+	if handoff == nil || handoff.State != "handoff_incomplete" || handoff.RecoveryKey == "" || handoff.ReviewRef != "" {
+		t.Fatalf("unbound publication: %+v", handoff)
+	}
+	repo.step.RecoveryIdempotencyKey = "dm-recovery:other-operation"
+	handoff = buildCloudRecoveryHandoff(repo.operation, repo.step)
+	if handoff == nil || handoff.State != "handoff_incomplete" || handoff.RecoveryKey != "" {
+		t.Fatalf("foreign key projected: %+v", handoff)
+	}
+}
+
+func TestCloudRecoveryRefusesConflictingPublicationHistory(t *testing.T) {
+	repo, id, _ := validCloudRecoveryReconcileFixture(t)
+	other := repo.publications[0]
+	other.DestinationObject = "dep-human"
+	repo.publications = append(repo.publications, other)
+	reader := &cloudRecoveryReadbackFake{}
+	orch := &cloudRecoveryReconcileOrchestrator{mockOrch: &mockOrch{}, cloudRecoveryReadbackFake: reader}
+	handler := NewHandler(repo, nil, nil, orch, nil).WithReadAuthorization(func(context.Context) error { return nil })
+	response := reconcileCloudRecoveryRequest(handler, id)
+	if response.Code != http.StatusConflict || reader.findCalls != 0 || reader.getCalls != 0 {
+		t.Fatalf("conflicting cloud history reached owner: status=%d reads=%d", response.Code, reader.findCalls+reader.getCalls)
+	}
+}
+
+func TestCloudRecoveryRefusesMissingHealthVerdict(t *testing.T) {
+	repo, _, _ := validCloudRecoveryReconcileFixture(t)
+	repo.step.VerificationReceipt = json.RawMessage(`{"deployment_id":"dep-human"}`)
+	handoff := buildCloudRecoveryHandoff(repo.operation, repo.step)
+	if handoff == nil || handoff.State != "handoff_incomplete" || handoff.FailureKind != "" {
+		t.Fatalf("missing health result projected as failure: %+v", handoff)
+	}
+	if _, err := NewHandler(repo, nil, nil, nil, nil).cloudRecoveryIdentity(context.Background(), repo.operation, repo.step, repo.store[repo.operation.ReleaseID]); err == nil {
+		t.Fatal("reconciliation accepted an unknown health verdict")
+	}
 }
 
 func TestGreenHealthWithFailedTargetJourneyCreatesExactRecoveryHandoff(t *testing.T) {
 	repo, operationID, _ := validCloudRecoveryReconcileFixture(t)
 	repo.step.VerificationState = "passed"
-	repo.step.VerificationReceipt = json.RawMessage(`{"healthy":true,"deployment_id":"dep-human","observed_release_digest":"sha256:current-bundle"}`)
+	repo.step.VerificationKey = CloudVerificationIdempotencyKey(operationID)
+	repo.step.VerificationRequestDigest = "sha256:health-request"
+	repo.step.VerificationReceipt = json.RawMessage(`{"healthy":true,"deployment_id":"dep-human","observed_release_digest":"sha256:current-bundle","observed_at":"2026-11-24T12:00:00Z"}`)
 	binding := &validationv1.CloudTargetVerification{DeploymentId: "dep-human", TargetKey: "linux-x64", HttpsOrigin: "https://lpbs.example", ExpectedS2CReleaseDigest: "sha256:current-release", ExpectedDeployedBundleSha256: "current-bundle"}
-	qualification := &validationv1.ReleaseQualificationIdentity{Scenario: "landing-page-business-suite", ProfileId: "web-console/staging", CandidateCommit: "commit-recovered", ArtifactDigest: "manifest-recovered", CandidateId: "candidate-recovered"}
-	s2d := &validationv1.S2DCandidateArtifactBinding{ObjectId: "custody-recovered", TargetArtifactDigest: "sha256:artifact", Target: "linux-x64", Qualification: &validationv1.S2DQualificationIdentity{CandidateId: "candidate-recovered"}}
+	qualification := &validationv1.ReleaseQualificationIdentity{Scenario: "landing-page-business-suite", ProfileId: "web-console/staging", DestinationRevisionId: "destination-current", Channel: "staging", AuthorizationEpoch: 7, CandidateCommit: "commit-current", ArtifactDigest: "manifest-current", CandidateId: "candidate-current"}
+	s2d := &validationv1.S2DCandidateArtifactBinding{ObjectId: "custody-recovered", TargetArtifactDigest: "sha256:artifact", Target: "linux-x64", Qualification: &validationv1.S2DQualificationIdentity{CandidateId: "candidate-current"}}
 	receipt := &validationv1.ValidationReceipt{
 		ReceiptId: "tg-receipt-failed", State: validationv1.ReceiptState_RECEIPT_STATE_FAILED,
 		ReasonCode: validationv1.ValidationReasonCode_VALIDATION_REASON_CODE_REQUIRED_EVIDENCE_FAILED,
 		Detail:     "public pricing journey returned 503", TerminalAt: timestamppb.Now(),
-		AdmittedIdentity:     &validationv1.SourceIdentity{Commit: "commit-recovered"},
-		ObservedIdentity:     &validationv1.SourceIdentity{Commit: "commit-recovered"},
-		ProducedEvidenceSet:  &scenariovalidationv1.RetainedEvidenceSet{ProducerReceiptId: "tg-receipt-failed", Producer: "target-journey-verification", Target: "linux-x64", RunId: "run-failed-1", CandidateIdentity: "candidate-recovered", CatalogDigest: "sha256:catalog", Artifacts: []*commonv1.EvidenceRef{{Producer: "target-journey-verification", ArtifactId: "journey-log", Kind: "journey-observation", Checksum: strings.Repeat("a", 64), SizeBytes: 20}}},
+		AdmittedIdentity:     &validationv1.SourceIdentity{Commit: "commit-current"},
+		ObservedIdentity:     &validationv1.SourceIdentity{Commit: "commit-current"},
+		ProducedEvidenceSet:  &scenariovalidationv1.RetainedEvidenceSet{ProducerReceiptId: "tg-receipt-failed", Producer: "target-journey-verification", Target: "landing-page-business-suite", RunId: "run-failed-1", CandidateIdentity: "candidate-current", CatalogDigest: "sha256:catalog", Artifacts: []*commonv1.EvidenceRef{{Producer: "target-journey-verification", ArtifactId: "journey-log", Kind: "journey-observation", Checksum: strings.Repeat("a", 64), SizeBytes: 20}}},
 		ReleaseQualification: qualification, S2DCandidateArtifact: s2d, CloudTargetVerification: binding,
 	}
 	receiptJSON, err := (protojson.MarshalOptions{UseProtoNames: true}).Marshal(receipt)
@@ -224,7 +310,7 @@ func TestGreenHealthWithFailedTargetJourneyCreatesExactRecoveryHandoff(t *testin
 	repo.step.TargetVerificationReceipt = recordJSON
 
 	handoff := buildCloudRecoveryHandoff(repo.operation, repo.step)
-	if handoff == nil || handoff.State != "awaiting_human_decision" || handoff.FailureKind != "target_journey" || handoff.CandidateID != "candidate-recovered" || handoff.EvidenceRunID != "run-failed-1" || handoff.EvidenceSHA256 == "" || !strings.Contains(handoff.VerificationReason, "503") {
+	if handoff == nil || handoff.State != "awaiting_human_decision" || handoff.FailureKind != "target_journey" || handoff.CandidateID != "candidate-current" || handoff.EvidenceRunID != "run-failed-1" || handoff.EvidenceSHA256 == "" || !strings.Contains(handoff.VerificationReason, "503") {
 		t.Fatalf("green health did not produce a precise human recovery handoff: %+v", handoff)
 	}
 	if handoff.Available || !strings.Contains(handoff.BlockedReason, "human start") {
@@ -308,7 +394,7 @@ func TestHumanCloudRecoveryCompletesOnlyAfterRecoveredCandidateJourneyPasses(t *
 	owner.ExpectedCurrentBundleSHA256 = strings.Repeat("b", 64)
 	owner.ReceiptJSON = json.RawMessage(`{"schema_version":1,"deployment_id":"dep-human","operation_id":"s2c-recovery-human","action":"rollback","outcome":"rolled_back","health":"healthy","bundle_sha256":"` + strings.Repeat("f", 64) + `","external_receipt":"s2c-recovery-receipt","observed_at":"2026-11-24T12:00:00Z","dry_run":false,"preview_ref":"preview-human","review_key":"review-current","release_digest":"sha256:last-good"}`)
 	owner.ReleaseDigest = "sha256:last-good"
-	repo.step.Receipt = json.RawMessage(`{"receipt":{"deployment_id":"dep-human","bundle_sha256":"` + strings.Repeat("b", 64) + `","release_digest":"sha256:current-release","target_key":"linux-x64","scenario_id":"unrelated-cloud-tool","destination_domain":"tool.example"},"publication":{"review_ref":"review-current","release_digest":"sha256:current-release","activated_release_digest":"sha256:current-release","predecessor_release_digest":"sha256:last-good","state":"published"}}`)
+	bindRecoveryPublication(t, repo, "unrelated-cloud-tool", "tool.example", strings.Repeat("b", 64))
 	reader := &cloudRecoveryReadbackFake{findResult: owner}
 	orch := &cloudRecoveryReconcileOrchestrator{mockOrch: &mockOrch{}, cloudRecoveryReadbackFake: reader}
 	digest := "last-good"
@@ -336,7 +422,7 @@ func TestHumanCloudRecoveryKeepsOperationAmbiguousWhileRecoveredJourneyIsPending
 	owner.Status = "succeeded"
 	owner.ExpectedCurrentBundleSHA256 = "current-bundle"
 	owner.ReceiptJSON = json.RawMessage(`{"schema_version":1,"deployment_id":"dep-human","operation_id":"s2c-recovery-human","action":"rollback","outcome":"rolled_back","health":"healthy","bundle_sha256":"repair-bundle","external_receipt":"s2c-recovery-receipt","observed_at":"2026-11-24T12:00:00Z","dry_run":false,"preview_ref":"preview-human","review_key":"review-current","release_digest":"sha256:last-good"}`)
-	repo.step.Receipt = json.RawMessage(`{"receipt":{"deployment_id":"dep-human","bundle_sha256":"current-bundle","release_digest":"sha256:current-release","target_key":"linux-x64","scenario_id":"landing-page-business-suite","destination_domain":"lpbs.example"},"publication":{"review_ref":"review-current","release_digest":"sha256:current-release","activated_release_digest":"sha256:current-release","predecessor_release_digest":"sha256:last-good","state":"published"}}`)
+	bindRecoveryPublication(t, repo, "landing-page-business-suite", "lpbs.example", "current-bundle")
 	reader := &cloudRecoveryReadbackFake{findResult: owner}
 	orch := &cloudRecoveryReconcileOrchestrator{mockOrch: &mockOrch{}, cloudRecoveryReadbackFake: reader}
 	target := TargetIdentity{ID: "linux-x64", Platform: "desktop", OS: "linux", Architecture: "amd64", Format: "AppImage"}
@@ -409,7 +495,7 @@ func TestHumanCloudRecoveryReadbackBlocksOperationReleaseProfileMismatch(t *test
 	orch := &cloudRecoveryReconcileOrchestrator{mockOrch: &mockOrch{}, cloudRecoveryReadbackFake: reader}
 	handler := NewHandler(repo, nil, nil, orch, nil).WithReadAuthorization(func(context.Context) error { return nil })
 	response := reconcileCloudRecoveryRequest(handler, operationID)
-	if response.Code != http.StatusOK || reader.findCalls != 0 || repo.step.RecoveryState != "identity_mismatch" || repo.operation.Status != OperationAmbiguous {
+	if response.Code != http.StatusConflict || reader.findCalls != 0 || repo.step.RecoveryState != "awaiting_human_recovery" || repo.operation.Status != OperationFailed {
 		t.Fatalf("profile mismatch was not blocked before owner readback: status=%d finds=%d step=%+v operation=%+v body=%s", response.Code, reader.findCalls, repo.step, repo.operation, response.Body.String())
 	}
 }

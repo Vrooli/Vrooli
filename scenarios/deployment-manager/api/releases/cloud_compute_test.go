@@ -263,3 +263,95 @@ func TestValidateCloudUpdateReviewRequiresExactOwnerPreview(t *testing.T) {
 		t.Fatalf("request without an existing-cloud update should remain valid: %v", err)
 	}
 }
+
+func TestCloudUpdateUsesOwnerReleaseWithoutNewComputeOrManifest(t *testing.T) {
+	body := StartRequest{
+		CloudExistingDeploymentID: "lpbs", CloudTargetID: "machine:bound",
+		CloudReviewedPlanDigest: "plan", CloudDataCompatibility: "compatible",
+		GitCommitHash: "commit", CandidateID: "candidate", CloudRunPreflight: true,
+		IdempotencyKey: "update:plan",
+	}
+	preview := CloudUpdatePreview{
+		DeploymentID: "lpbs", TargetID: body.CloudTargetID, PlanDigest: "plan",
+		DataCompatibility: "compatible", CandidateID: "candidate", CandidateSourceRevision: "commit",
+		CandidateManifestDigest: "manifest", CandidateBundleSHA256: "bundle", CandidateBundleSizeBytes: 99,
+		CandidateReleaseDigest: "signed", CurrentBundleSHA256: "previous", CurrentReleaseDigest: "baseline",
+		DeploymentFence: 3, TargetFingerprint: "fingerprint",
+	}
+	approval := ReadinessApproval{CloudUpdatePreview: &preview}
+	h := &Handler{}
+	if err := h.validateCloudComputeRequest(context.Background(), "lpbs-prod", body); err != nil {
+		t.Fatal(err)
+	}
+	if err := validateCloudUpdateReview(body, &approval); err != nil {
+		t.Fatal(err)
+	}
+	_, request := h.prepareRelease("lpbs-prod", body, &approval, "test")
+	if !request.HasCloudTarget() || request.CloudBundleSHA256 != "bundle" || request.CloudCandidateReleaseDigest != "signed" || request.CloudAcquireCompute || request.CloudExpectedDeploymentFence != 3 {
+		t.Fatalf("incorrect approved binding %+v", request)
+	}
+	raw, err := snapshotForDeployRequest(request)
+	if err != nil || !sameCloudOperationRequest(raw, body) {
+		t.Fatalf("exact retry lost its binding: %v", err)
+	}
+	for _, mutate := range []func(*StartRequest){
+		func(r *StartRequest) { r.CloudAcquireCompute = true },
+		func(r *StartRequest) { r.CloudBundlePath = "/unreviewed" },
+		func(r *StartRequest) { r.CloudRunPreflight = false },
+		func(r *StartRequest) { r.CloudTargetID = "machine:another" },
+		func(r *StartRequest) { r.GitCommitHash = "other" },
+		func(r *StartRequest) { r.CloudSpendQuoteIdempotencyKey = "new" },
+	} {
+		modified := body
+		mutate(&modified)
+		if err := validateCloudUpdateReview(modified, &approval); err == nil {
+			t.Fatalf("accepted drift %+v", modified)
+		}
+	}
+	preview.DeploymentFence = 0
+	if validateCloudUpdateReview(body, &approval) == nil {
+		t.Fatal("accepted missing owner fence")
+	}
+}
+
+func TestCloudStagingOrderReplayAfterEnrollment(t *testing.T) {
+	_, manifest, err := CloudStagingDestination("rev", "nbg1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := StartRequest{CloudAcquireCompute: true, CloudAcquireRegion: "nbg1", CloudManifest: json.RawMessage(manifest), CloudRunPreflight: true, CloudBundleSHA256: strings.Repeat("f", 64)}
+	bound, err := bindCloudManifestInstance(req.CloudManifest, "instance-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	previous := durableDeployRequest{CloudComputeManagerInstanceID: "instance-1", CloudSpendQuoteIdempotencyKey: "order", CloudManifest: bound, CloudAcquireCompute: true, CloudAcquireRegion: "nbg1", CloudTargetID: "machine:enrolled", CloudRunPreflight: true, CloudBundleSHA256: req.CloudBundleSHA256}
+	if !previous.matchesCloudRequest(req) {
+		t.Fatal("did not recognize replay of original server order")
+	}
+	for _, mutate := range []func(*StartRequest){
+		func(r *StartRequest) { r.CloudManifest = bound }, func(r *StartRequest) { r.CloudBundleSHA256 = strings.Repeat("e", 64) },
+		func(r *StartRequest) { r.CloudTargetID = "machine:enrolled" }, func(r *StartRequest) { r.CloudAcquireRegion = "fsn1" },
+	} {
+		changed := req
+		mutate(&changed)
+		if previous.matchesCloudRequest(changed) {
+			t.Fatal("replay accepted altered server or candidate")
+		}
+	}
+}
+
+func TestRecoveredPlatformRequiresExactCloudDestination(t *testing.T) {
+	dest := CloudDestinationRevision("rev", "land", "production", "deployment", "machine:server", "land.example")
+	id, err := dest.Identity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	intent := CandidateIntent{ProfileRevision: "rev", Scenario: "land", Channel: "stable", DestinationRevisionID: id}
+	intent.Targets = []TargetIdentity{{ID: "linux-x64", Platform: "linux", OS: "linux", Architecture: "x64", Format: "appimage"}}
+	if !intent.MatchesCloudDestination("deployment", "machine:server", "land.example") {
+		t.Fatal("exact production recovery could not find candidate")
+	}
+	if intent.MatchesCloudDestination("deployment", "machine:other", "land.example") || intent.MatchesCloudDestination("older", "machine:server", "land.example") || intent.MatchesCloudDestination("deployment", "machine:server", "other.example") {
+		t.Fatal("accepted a different deployment, server or domain")
+	}
+}

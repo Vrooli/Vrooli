@@ -9,57 +9,92 @@ import (
 
 	"connectrpc.com/connect"
 	releasesv1 "github.com/vrooli/vrooli/packages/proto/gen/go/deployment-manager/v1/releases"
+	pipelinev1 "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-desktop/v1/pipeline"
 	validationv1 "github.com/vrooli/vrooli/packages/proto/gen/go/test-genie/v1/validation"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
+
+func requireReleaseAccess(ctx context.Context, authorize func(context.Context) error, operation string) error {
+	if authorize == nil {
+		return connect.NewError(connect.CodeUnauthenticated, errors.New(operation+" authorization is not configured"))
+	}
+	if err := authorize(ctx); err != nil {
+		return connect.NewError(connect.CodePermissionDenied, err)
+	}
+	return nil
+}
+
+func candidateRecordProto(record *releases.CandidateRecord) (*releasesv1.CandidateRecord, error) {
+	value, err := record.Candidate.Proto()
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	return &releasesv1.CandidateRecord{
+		CandidateId: record.ID, Candidate: value, ArtifactManifestDigest: record.ArtifactManifestDigest,
+		CreatedAt: timestamppb.New(record.CreatedAt),
+	}, nil
+}
+
+func intentRecordProto(record *releases.CandidateIntentRecord) (*releasesv1.CandidateIntentRecord, error) {
+	value, err := record.CandidateIntent.Proto()
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	return &releasesv1.CandidateIntentRecord{CandidateIntentId: record.ID, Intent: value, CreatedAt: timestamppb.New(record.CreatedAt)}, nil
+}
 
 func (s releasesService) RegisterCandidate(ctx context.Context, req *connect.Request[releasesv1.RegisterCandidateRequest]) (*connect.Response[releasesv1.RegisterCandidateResponse], error) {
 	if req == nil || req.Msg == nil || req.Msg.GetCandidate() == nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("candidate is required"))
 	}
-	if s.preparationAuthorize == nil {
-		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("release preparation authorization is not configured"))
+	if err := requireReleaseAccess(ctx, s.preparationAuthorize, "release preparation"); err != nil {
+		return nil, err
 	}
-	if err := s.preparationAuthorize(ctx); err != nil {
-		return nil, connect.NewError(connect.CodePermissionDenied, err)
-	}
-	repository, ok := s.releaseIdentity.(releases.IdentityRepository)
-	if !ok {
+	if s.releaseIdentity == nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("release identity repository is unavailable"))
 	}
 	candidate, err := releases.CandidateFromProto(req.Msg.GetCandidate())
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
-	record, err := repository.RegisterCandidate(ctx, candidate)
+	record, err := s.releaseIdentity.RegisterCandidate(ctx, candidate)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
-	value, err := record.Candidate.Proto()
+	value, err := candidateRecordProto(record)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err)
+		return nil, err
 	}
-	return connect.NewResponse(&releasesv1.RegisterCandidateResponse{Candidate: &releasesv1.CandidateRecord{
-		CandidateId: record.ID, Candidate: value, ArtifactManifestDigest: record.ArtifactManifestDigest,
-		CreatedAt: timestamppb.New(record.CreatedAt),
-	}}), nil
+	return connect.NewResponse(&releasesv1.RegisterCandidateResponse{Candidate: value}), nil
 }
 
 func (s releasesService) CreateCandidateIntent(ctx context.Context, req *connect.Request[releasesv1.CreateCandidateIntentRequest]) (*connect.Response[releasesv1.CreateCandidateIntentResponse], error) {
+	record, err := s.registerIntent(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	return s.materializeIntent(ctx, s.releaseIdentity.(releases.CandidateIntentRepository), record)
+}
+
+// ReserveCandidateIntent records the canonical input without starting the
+// signing job. Its ID is safe to persist before the long call begins.
+func (s releasesService) ReserveCandidateIntent(ctx context.Context, req *connect.Request[releasesv1.CreateCandidateIntentRequest]) (*connect.Response[releasesv1.GetCandidateIntentResponse], error) {
+	record, err := s.registerIntent(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	return s.intentResult(ctx, record)
+}
+
+func (s releasesService) registerIntent(ctx context.Context, req *connect.Request[releasesv1.CreateCandidateIntentRequest]) (*releases.CandidateIntentRecord, error) {
 	if req == nil || req.Msg == nil || req.Msg.GetIntent() == nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("candidate intent is required"))
 	}
-	if s.candidateIntentAuthorize == nil {
-		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("candidate preparation authorization is not configured"))
-	}
-	if err := s.candidateIntentAuthorize(ctx); err != nil {
-		return nil, connect.NewError(connect.CodePermissionDenied, err)
+	if err := requireReleaseAccess(ctx, s.candidateIntentAuthorize, "candidate preparation"); err != nil {
+		return nil, err
 	}
 
-	return s.registerIntent(ctx, req.Msg)
-}
-
-func (s releasesService) registerIntent(ctx context.Context, msg *releasesv1.CreateCandidateIntentRequest) (*connect.Response[releasesv1.CreateCandidateIntentResponse], error) {
+	msg := req.Msg
 	repository, ok := s.releaseIdentity.(releases.CandidateIntentRepository)
 	if !ok {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("candidate intent repository is unavailable"))
@@ -79,58 +114,63 @@ func (s releasesService) registerIntent(ctx context.Context, msg *releasesv1.Cre
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
 
-	return s.materializeIntent(ctx, repository, record)
+	return record, nil
 }
 
 func (s releasesService) materializeIntent(ctx context.Context, repository releases.CandidateIntentRepository, record *releases.CandidateIntentRecord) (*connect.Response[releasesv1.CreateCandidateIntentResponse], error) {
-	value, err := record.CandidateIntent.Proto()
+	intent, err := intentRecordProto(record)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err)
+		return nil, err
 	}
+	materialized, err := s.buildCandidate(ctx, record)
+	if err != nil {
+		return nil, err
+	}
+	candidate, err := finalizeCandidateIntent(record, materialized)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+	}
+	candidateRecord, err := s.releaseIdentity.RegisterCandidate(ctx, candidate)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+	}
+	if err := s.bindRetainedCandidate(ctx, candidateRecord, materialized); err != nil {
+		return nil, err
+	}
+	if err := repository.BindCandidateIntent(ctx, record.ID, candidateRecord.ID); err != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+	}
+	value, err := candidateRecordProto(candidateRecord)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&releasesv1.CreateCandidateIntentResponse{CandidateIntent: intent, Candidate: value}), nil
+}
+
+func (s releasesService) buildCandidate(ctx context.Context, record *releases.CandidateIntentRecord) (*pipelinev1.MaterializeCandidateArtifactResponse, error) {
 	if s.candidateMaterializer == nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("scenario-to-desktop candidate materializer is unavailable"))
 	}
-	if _, ok := s.releaseIdentity.(releases.IdentityRepository); !ok {
+	if s.releaseIdentity == nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("finalized candidate repository is unavailable"))
 	}
 	pipelineIntent, err := candidateIntentForDesktop(record.CandidateIntent)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	materialized, err := s.candidateMaterializer.MaterializeCandidateArtifact(ctx, record.ID, pipelineIntent)
+	materialized, err := s.candidateMaterializer.MaterializeCandidateArtifact(ctx, &pipelinev1.MaterializeCandidateArtifactRequest{CandidateIntentId: record.ID, Intent: pipelineIntent})
 	if err != nil {
-		return nil, connect.NewError(connect.CodeUnavailable, err)
+		return nil, candidateOwnerError(err)
 	}
-	candidate, err := finalizeCandidateIntent(record, materialized)
-	if err != nil {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
-	}
-	candidateRecord, err := s.releaseIdentity.(releases.IdentityRepository).RegisterCandidate(ctx, candidate)
-	if err != nil {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
-	}
-	if err := repository.BindCandidateIntent(ctx, record.ID, candidateRecord.ID); err != nil {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
-	}
-	candidateProto, err := candidateRecord.Candidate.Proto()
-	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err)
-	}
-	return connect.NewResponse(&releasesv1.CreateCandidateIntentResponse{
-		CandidateIntent: &releasesv1.CandidateIntentRecord{CandidateIntentId: record.ID, Intent: value, CreatedAt: timestamppb.New(record.CreatedAt)},
-		Candidate:       &releasesv1.CandidateRecord{CandidateId: candidateRecord.ID, Candidate: candidateProto, ArtifactManifestDigest: candidateRecord.ArtifactManifestDigest, CreatedAt: timestamppb.New(candidateRecord.CreatedAt)},
-	}), nil
+	return materialized, nil
 }
 
 func (s releasesService) GetCandidateIntent(ctx context.Context, req *connect.Request[releasesv1.GetCandidateIntentRequest]) (*connect.Response[releasesv1.GetCandidateIntentResponse], error) {
 	if req == nil || req.Msg == nil || strings.TrimSpace(req.Msg.GetCandidateIntentId()) == "" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("candidate_intent_id is required"))
 	}
-	if s.preparationAuthorize == nil {
-		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("release preparation authorization is not configured"))
-	}
-	if err := s.preparationAuthorize(ctx); err != nil {
-		return nil, connect.NewError(connect.CodePermissionDenied, err)
+	if err := requireReleaseAccess(ctx, s.candidateIntentAuthorize, "release preparation"); err != nil {
+		return nil, err
 	}
 	repository, ok := s.releaseIdentity.(releases.CandidateIntentRepository)
 	if !ok {
@@ -140,22 +180,15 @@ func (s releasesService) GetCandidateIntent(ctx context.Context, req *connect.Re
 	if err != nil {
 		return nil, connect.NewError(connect.CodeNotFound, err)
 	}
-	value, err := record.CandidateIntent.Proto()
-	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err)
-	}
-	return connect.NewResponse(&releasesv1.GetCandidateIntentResponse{CandidateIntent: &releasesv1.CandidateIntentRecord{CandidateIntentId: record.ID, Intent: value, CreatedAt: timestamppb.New(record.CreatedAt)}}), nil
+	return s.intentResult(ctx, record)
 }
 
 func (s releasesService) GetCandidatePreparationContext(ctx context.Context, req *connect.Request[releasesv1.GetCandidatePreparationContextRequest]) (*connect.Response[releasesv1.GetCandidatePreparationContextResponse], error) {
 	if req == nil || req.Msg == nil || strings.TrimSpace(req.Msg.GetProfileId()) == "" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("profile_id is required"))
 	}
-	if s.readAuthorize == nil {
-		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("release read authorization is not configured"))
-	}
-	if err := s.readAuthorize(ctx); err != nil {
-		return nil, connect.NewError(connect.CodePermissionDenied, err)
+	if err := requireReleaseAccess(ctx, s.readAuthorize, "release read"); err != nil {
+		return nil, err
 	}
 	if s.candidatePreparationContext == nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("candidate preparation context provider is unavailable"))
@@ -174,11 +207,8 @@ func (s releasesService) StartCandidateQualification(ctx context.Context, req *c
 	if req == nil || req.Msg == nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("request is required"))
 	}
-	if s.preparationAuthorize == nil {
-		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("release preparation authorization is not configured"))
-	}
-	if err := s.preparationAuthorize(ctx); err != nil {
-		return nil, connect.NewError(connect.CodePermissionDenied, err)
+	if err := requireReleaseAccess(ctx, s.candidateIntentAuthorize, "release preparation"); err != nil {
+		return nil, err
 	}
 	if s.candidateQualification == nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("Test Genie qualification client is unavailable"))
@@ -192,15 +222,14 @@ func (s releasesService) StartCandidateQualification(ctx context.Context, req *c
 }
 
 func (s releasesService) boundCandidate(ctx context.Context, msg *releasesv1.StartCandidateQualificationRequest) (*releases.CandidateRecord, *releases.CandidateIntentRecord, error) {
-	identities, ok := s.releaseIdentity.(releases.IdentityRepository)
-	if !ok {
+	if s.releaseIdentity == nil {
 		return nil, nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("candidate repository is unavailable"))
 	}
 	intents, ok := s.releaseIdentity.(releases.CandidateIntentRepository)
 	if !ok {
 		return nil, nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("candidate intent repository is unavailable"))
 	}
-	candidate, err := identities.GetCandidate(ctx, msg.GetCandidateId())
+	candidate, err := s.releaseIdentity.GetCandidate(ctx, msg.GetCandidateId())
 	if err != nil {
 		return nil, nil, connect.NewError(connect.CodeNotFound, err)
 	}
@@ -243,30 +272,38 @@ func (s releasesService) qualifyCandidate(ctx context.Context, candidate *releas
 	if err := validateQualification(candidate, intent); err != nil {
 		return nil, err
 	}
-	a := candidate.Candidate.Artifacts[0]
-	release := &validationv1.ReleaseQualificationIdentity{Scenario: intent.Scenario, ProfileId: intent.ProfileID, CandidateCommit: intent.CandidateCommit, ArtifactDigest: candidate.ArtifactManifestDigest, Targets: []string{a.Target.ID}, Channel: intent.Channel, PolicyVersion: intent.PolicyVersion, CandidateId: candidate.ID, DestinationRevisionId: intent.DestinationRevisionID, AuthorizationEpoch: intent.AuthorizationEpoch}
-	s2d := &validationv1.S2DCandidateArtifactBinding{ObjectId: strings.TrimPrefix(a.ImmutableRef, custodyPrefix), TargetArtifactDigest: "sha256:" + strings.TrimPrefix(a.Digest, "sha256:"), Target: a.Target.ID, Platform: a.Target.Platform, SourceReleaseDigest: intent.SourceReleaseDigest,
-		Qualification: &validationv1.S2DQualificationIdentity{Scenario: intent.Scenario, ProfileId: intent.ProfileID, CandidateCommit: intent.CandidateCommit, ArtifactManifestDigest: candidate.ArtifactManifestDigest, Target: a.Target.ID, Channel: intent.Channel, PolicyVersion: intent.PolicyVersion, CandidateId: candidate.ID, DestinationRevisionId: intent.DestinationRevisionID, AuthorizationEpoch: intent.AuthorizationEpoch}}
-	key := "dm-lpbs-qualification:" + candidate.ID + ":" + intent.ID
-	created, err := s.candidateQualification.CreateEvidenceProduction(ctx, connect.NewRequest(&validationv1.CreateEvidenceProductionRequest{IdempotencyKey: key, Provider: "landing-page-business-suite", Producer: "journey-qualification", CandidateScenario: intent.Scenario, ExpectedCandidateIdentity: &validationv1.SourceIdentity{Commit: intent.CandidateCommit}, CallerScenario: "deployment-manager", CallerExecutionId: candidate.ID, PlanId: intent.ID, ReleaseQualification: release, S2DCandidateArtifact: s2d}))
+	created, err := s.candidateQualification.CreateEvidenceProduction(ctx, connect.NewRequest(releases.CandidateQualificationRequest(candidate, intent)))
 	if err != nil {
 		return nil, connect.NewError(connect.CodeUnavailable, err)
 	}
-	if created == nil || created.Msg == nil || created.Msg.GetReceipt() == nil {
-		return nil, connect.NewError(connect.CodeUnavailable, errors.New("Test Genie returned no durable qualification receipt"))
+	if created == nil || strings.TrimSpace(created.Msg.GetReceipt().GetReceiptId()) == "" {
+		return nil, missingQualificationReceipt()
 	}
 	return connect.NewResponse(&releasesv1.StartCandidateQualificationResponse{CandidateId: candidate.ID, CandidateIntentId: intent.ID, Receipt: created.Msg.GetReceipt()}), nil
 }
 
 func (s releasesService) requireQualificationRead(ctx context.Context) error {
-	if s.readAuthorize == nil {
-		return connect.NewError(connect.CodeUnauthenticated, errors.New("release read authorization is not configured"))
-	}
-	if err := s.readAuthorize(ctx); err != nil {
-		return connect.NewError(connect.CodePermissionDenied, err)
+	if err := requireReleaseAccess(ctx, s.readAuthorize, "release read"); err != nil {
+		return err
 	}
 	if s.candidateQualification == nil {
 		return connect.NewError(connect.CodeFailedPrecondition, errors.New("Test Genie qualification client is unavailable"))
+	}
+	return nil
+}
+
+func missingQualificationReceipt() error {
+	return connect.NewError(connect.CodeUnavailable, errors.New("Test Genie returned no durable qualification receipt"))
+}
+
+// A terminal state from another run must never appear here, even for the same build.
+func checkQualificationReceipt(requested string, receipt *validationv1.ValidationReceipt) error {
+	returned := receipt.GetReceiptId()
+	if strings.TrimSpace(returned) == "" {
+		return missingQualificationReceipt()
+	}
+	if returned != requested {
+		return connect.NewError(connect.CodeDataLoss, errors.New("Test Genie returned a different qualification receipt. Recheck the original request."))
 	}
 	return nil
 }
@@ -283,8 +320,11 @@ func (s releasesService) GetCandidateQualification(ctx context.Context, req *con
 	if err != nil {
 		return nil, connect.NewError(connect.CodeUnavailable, err)
 	}
-	if response == nil || response.Msg == nil || response.Msg.GetReceipt() == nil {
-		return nil, connect.NewError(connect.CodeUnavailable, errors.New("Test Genie returned no durable receipt"))
+	if response == nil {
+		return nil, missingQualificationReceipt()
+	}
+	if err := checkQualificationReceipt(req.Msg.GetReceiptId(), response.Msg.GetReceipt()); err != nil {
+		return nil, err
 	}
 	return connect.NewResponse(&releasesv1.GetCandidateQualificationResponse{Receipt: response.Msg.GetReceipt()}), nil
 }
@@ -301,8 +341,11 @@ func (s releasesService) WaitCandidateQualification(ctx context.Context, req *co
 	if err != nil {
 		return nil, connect.NewError(connect.CodeUnavailable, err)
 	}
-	if response == nil || response.Msg == nil || response.Msg.GetReceipt() == nil {
-		return nil, connect.NewError(connect.CodeUnavailable, errors.New("Test Genie returned no durable receipt"))
+	if response == nil {
+		return nil, missingQualificationReceipt()
+	}
+	if err := checkQualificationReceipt(req.Msg.GetReceiptId(), response.Msg.GetReceipt()); err != nil {
+		return nil, err
 	}
 	return connect.NewResponse(&releasesv1.WaitCandidateQualificationResponse{Receipt: response.Msg.GetReceipt(), TimedOut: response.Msg.GetTimedOut(), WaitCancelled: response.Msg.GetWaitCancelled()}), nil
 }
@@ -311,21 +354,17 @@ func (s releasesService) RegisterDestinationRevision(ctx context.Context, req *c
 	if req == nil || req.Msg == nil || req.Msg.GetRevision() == nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("destination revision is required"))
 	}
-	if s.preparationAuthorize == nil {
-		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("release preparation authorization is not configured"))
+	if err := requireReleaseAccess(ctx, s.preparationAuthorize, "release preparation"); err != nil {
+		return nil, err
 	}
-	if err := s.preparationAuthorize(ctx); err != nil {
-		return nil, connect.NewError(connect.CodePermissionDenied, err)
-	}
-	repository, ok := s.releaseIdentity.(releases.IdentityRepository)
-	if !ok {
+	if s.releaseIdentity == nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("release identity repository is unavailable"))
 	}
 	revision, err := releases.DestinationRevisionFromProto(req.Msg.GetRevision())
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
-	record, err := repository.RegisterDestinationRevision(ctx, revision)
+	record, err := s.releaseIdentity.RegisterDestinationRevision(ctx, revision)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}

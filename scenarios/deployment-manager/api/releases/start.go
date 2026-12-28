@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -26,10 +27,8 @@ func newReleaseID() string {
 	return hex.EncodeToString(b[:])
 }
 
-// Start handles POST /api/v1/profiles/{id}/releases/start. Allocates a
-// release_id under the profile-scoped advisory lock, inserts the record,
-// then queues durable execution or runs the inline orchestrator. Returns 409 if a
-// release is already in flight for the profile.
+// Start handles POST /api/v1/profiles/{id}/releases/start. Validate before
+// the durable transaction claims the profile and queues its operation.
 func (h *Handler) Start(w http.ResponseWriter, r *http.Request) {
 	if !h.authorizeStart(w, r) {
 		return
@@ -39,25 +38,22 @@ func (h *Handler) Start(w http.ResponseWriter, r *http.Request) {
 	if !h.decodeStart(w, r, &body) || !h.resolveStartDefaults(w, r, profileID, &body) {
 		return
 	}
-	// Acquire the profile-scoped advisory lock. A second caller sees 409.
-	acquired, release, err := h.repo.AcquireProfileLock(r.Context(), profileID)
-	if err != nil {
-		shared.JSONError(w, fmt.Sprintf("acquire profile lock: %v", err), http.StatusInternalServerError)
-		return
+	if !h.durable {
+		acquired, release, err := h.repo.AcquireProfileLock(r.Context(), profileID)
+		if err != nil {
+			shared.JSONError(w, fmt.Sprintf("acquire profile lock: %v", err), http.StatusInternalServerError)
+			return
+		}
+		if !acquired {
+			writeReleaseInFlight(w, profileID, nil)
+			return
+		}
+		defer release()
 	}
-	if !acquired {
-		shared.JSONErrorCode(w, http.StatusConflict, map[string]interface{}{
-			"error":      "release_in_flight",
-			"profile_id": profileID,
-			"message":    "a release is already in progress for this profile",
-		})
-		return
-	}
-	defer release()
 	if h.replayStart(w, r, profileID, body) || !h.canStart(w, r, profileID, body) {
 		return
 	}
-	h.startLocked(w, r, profileID, body)
+	h.validateAndStart(w, r, profileID, body)
 }
 
 func (h *Handler) authorizeStart(w http.ResponseWriter, r *http.Request) bool {
@@ -122,33 +118,32 @@ func (h *Handler) resolveStartDefaults(w http.ResponseWriter, r *http.Request, p
 }
 
 func (h *Handler) replayStart(w http.ResponseWriter, r *http.Request, profileID string, body StartRequest) bool {
-	if body.IdempotencyKey != "" {
-		existing, lookupErr := h.repo.GetByIdempotencyKey(r.Context(), profileID, body.IdempotencyKey)
-		if lookupErr != nil {
-			shared.JSONError(w, fmt.Sprintf("lookup idempotent release: %v", lookupErr), http.StatusInternalServerError)
-			return true
-		}
-		if existing != nil {
-			if !sameReleaseRequest(existing, body, body.Channel, body.Platforms) {
-				shared.JSONError(w, "idempotency_key is already bound to a different release identity", http.StatusConflict)
-				return true
-			}
-			if h.durable {
-				operation, lookupErr := h.repo.GetOperation(r.Context(), operationIDForRelease(existing.ID))
-				if lookupErr != nil || operation == nil || !sameCloudOperationRequest(operation.RequestSnapshot, body) {
-					shared.JSONError(w, "idempotency_key is already bound to a different cloud quote, target, or manifest", http.StatusConflict)
-					return true
-				}
-			}
-			response := map[string]interface{}{"release": existing, "idempotent_replay": true}
-			if h.durable {
-				response["operation_id"] = operationIDForRelease(existing.ID)
-			}
-			shared.JSONOK(w, response)
-			return true
-		}
+	if body.IdempotencyKey == "" {
+		return false
 	}
-	return false
+	existing, err := h.repo.GetByIdempotencyKey(r.Context(), profileID, body.IdempotencyKey)
+	if err != nil {
+		shared.JSONError(w, fmt.Sprintf("lookup idempotent release: %v", err), http.StatusInternalServerError)
+		return true
+	}
+	if existing == nil {
+		return false
+	}
+	if !sameReleaseRequest(existing, body, body.Channel, body.Platforms) {
+		shared.JSONError(w, "idempotency_key is already bound to a different release identity", http.StatusConflict)
+		return true
+	}
+	response := map[string]interface{}{"release": existing, "idempotent_replay": true}
+	if h.durable {
+		operation, err := h.repo.GetOperation(r.Context(), operationIDForRelease(existing.ID))
+		if err != nil || operation == nil || !operation.belongsTo(existing) || !sameCloudOperationRequest(operation.RequestSnapshot, body) {
+			shared.JSONError(w, "idempotency_key is already bound to a different cloud quote, target, or manifest", http.StatusConflict)
+			return true
+		}
+		response["operation_id"] = operation.ID
+	}
+	shared.JSONOK(w, response)
+	return true
 }
 
 func (h *Handler) canStart(w http.ResponseWriter, r *http.Request, profileID string, body StartRequest) bool {
@@ -156,30 +151,49 @@ func (h *Handler) canStart(w http.ResponseWriter, r *http.Request, profileID str
 		shared.JSONError(w, err.Error(), http.StatusPreconditionFailed)
 		return false
 	}
-	if body.CloudAcquireCompute && !h.durable {
+	cloudReady := h.durable && h.readiness != nil && h.identity != nil
+	if body.CloudExistingDeploymentID != "" && !cloudReady {
+		shared.JSONError(w, "an existing cloud deployment requires a durable operation, release identity and approved preview", http.StatusPreconditionFailed)
+		return false
+	}
+	if body.CloudAcquireCompute && !cloudReady {
 		shared.JSONError(w, "cloud acquisition requires durable release-operation storage; no acquire request was sent", http.StatusServiceUnavailable)
 		return false
 	}
-	if h.durable {
-		operations, listErr := h.repo.ListActiveOperations(r.Context())
-		if listErr != nil {
-			shared.JSONError(w, fmt.Sprintf("list active release operations: %v", listErr), http.StatusServiceUnavailable)
-			return false
-		}
-		for _, operation := range operations {
-			if operation != nil && operation.ProfileID == profileID {
-				shared.JSONErrorCode(w, http.StatusConflict, map[string]interface{}{
-					"error":        "release_in_flight",
-					"profile_id":   profileID,
-					"release_id":   operation.ReleaseID,
-					"operation_id": operation.ID,
-					"message":      "a queued, running, or ambiguous release operation must finish or reconcile before another release starts",
-				})
-				return false
+	return !h.durable || h.profileAvailable(w, r, profileID, body)
+}
+
+// This early check avoids unnecessary owner calls. The enqueue transaction
+// checks again after validation, when another process may have committed.
+func (h *Handler) profileAvailable(w http.ResponseWriter, r *http.Request, profileID string, body StartRequest) bool {
+	operations, err := h.repo.ListActiveOperations(r.Context())
+	if err != nil {
+		shared.JSONError(w, fmt.Sprintf("list active release operations: %v", err), http.StatusServiceUnavailable)
+		return false
+	}
+	for _, operation := range operations {
+		if operation != nil && operation.ProfileID == profileID {
+			if operation.IdempotencyKey != body.IdempotencyKey || !h.replayStart(w, r, profileID, body) {
+				writeReleaseInFlight(w, profileID, operation)
 			}
+			return false
 		}
 	}
 	return true
+}
+
+func writeReleaseInFlight(w http.ResponseWriter, profileID string, operation *Operation) {
+	reply := map[string]interface{}{
+		"error":      "release_in_flight",
+		"profile_id": profileID,
+		"message":    "a release is already in progress for this profile",
+	}
+	if operation != nil {
+		reply["release_id"] = operation.ReleaseID
+		reply["operation_id"] = operation.ID
+		reply["message"] = "a queued, running, or ambiguous release operation must finish or reconcile before another release starts"
+	}
+	shared.JSONErrorCode(w, http.StatusConflict, reply)
 }
 
 func (h *Handler) startReview(w http.ResponseWriter, r *http.Request, profileID string, body StartRequest) *ReadinessApproval {
@@ -255,7 +269,26 @@ func (h *Handler) bindStart(w http.ResponseWriter, r *http.Request, body StartRe
 	return true
 }
 
-func (h *Handler) createRelease(w http.ResponseWriter, r *http.Request, profileID string, body StartRequest, approvedReadiness *ReadinessApproval) {
+func (h *Handler) enqueueError(w http.ResponseWriter, r *http.Request, profileID string, submitted StartRequest, err error) {
+	if !errors.Is(err, errConcurrentStart) && !errors.Is(err, ErrStagingOrderExists) {
+		shared.JSONError(w, fmt.Sprintf("enqueue release: %v", err), http.StatusInternalServerError)
+		return
+	}
+	// Compare the caller's exact input, before qualification added any
+	// owner-supplied staging fields. A winner may already have finished.
+	if h.replayStart(w, r, profileID, submitted) {
+		return
+	}
+	if errors.Is(err, ErrStagingOrderExists) {
+		shared.JSONError(w, err.Error(), http.StatusConflict)
+		return
+	}
+	if h.profileAvailable(w, r, profileID, submitted) {
+		writeReleaseInFlight(w, profileID, nil)
+	}
+}
+
+func (h *Handler) createRelease(w http.ResponseWriter, r *http.Request, profileID string, body, submitted StartRequest, approvedReadiness *ReadinessApproval) {
 	releasedBy := body.ReleasedBy
 	if h.actor != nil {
 		actor, actorErr := h.actor(r.Context())
@@ -281,23 +314,23 @@ func (h *Handler) createRelease(w http.ResponseWriter, r *http.Request, profileI
 		shared.JSONError(w, fmt.Sprintf("snapshot release operation request: %v", snapshotErr), http.StatusBadRequest)
 		return
 	}
-	if err := h.repo.Insert(r.Context(), rel); err != nil {
-		shared.JSONError(w, fmt.Sprintf("insert release: %v", err), http.StatusInternalServerError)
-		return
-	}
 	if h.durable {
 		operationID := operationIDForRelease(releaseID)
-		if err := h.repo.InsertOperation(r.Context(), &Operation{
+		if err := h.repo.InsertWithOperation(r.Context(), rel, &Operation{
 			ID: operationID, ReleaseID: releaseID, ProfileID: profileID,
 			IdempotencyKey: body.IdempotencyKey, RequestSnapshot: requestSnapshot, Status: OperationQueued,
 		}); err != nil {
-			h.startFailure(w, r, releaseID, "insert release operation", "insert release operation failed", err)
+			h.enqueueError(w, r, profileID, submitted, err)
 			return
 		}
 		go h.executeRelease(context.WithoutCancel(r.Context()), operationID, releaseID, body.ReadinessReviewKey, request)
 		shared.JSONOK(w, map[string]interface{}{
 			"operation_id": operationID, "release_id": releaseID, "status": OperationQueued,
 		})
+		return
+	}
+	if err := h.repo.Insert(r.Context(), rel); err != nil {
+		shared.JSONError(w, fmt.Sprintf("insert release: %v", err), http.StatusInternalServerError)
 		return
 	}
 	h.runInline(w, r, request)
@@ -355,7 +388,7 @@ func (h *Handler) prepareRelease(profileID string, body StartRequest, approvedRe
 		CloudRunPreflight:             body.CloudRunPreflight,
 		CloudSpendQuoteIdempotencyKey: body.CloudSpendQuoteIdempotencyKey,
 		CloudComputeManagerInstanceID: body.CloudComputeManagerInstanceID,
-		CloudAcquireCompute:           body.CloudAcquireCompute, CloudAcquireRegion: strings.ToLower(strings.TrimSpace(body.CloudAcquireRegion)),
+		CloudQualificationReceiptID:   body.CloudQualificationReceiptID, CloudAcquireCompute: body.CloudAcquireCompute, CloudAcquireRegion: strings.ToLower(strings.TrimSpace(body.CloudAcquireRegion)),
 		CloudAcquireIdempotencyKey:    body.CloudAcquireIdempotencyKey,
 		CloudEnrollmentIdempotencyKey: enrollmentKey,
 	}
@@ -424,7 +457,7 @@ func (h *Handler) runInline(w http.ResponseWriter, r *http.Request, request Depl
 	})
 }
 
-func (h *Handler) startLocked(w http.ResponseWriter, r *http.Request, profileID string, body StartRequest) {
+func (h *Handler) validateAndStart(w http.ResponseWriter, r *http.Request, profileID string, body StartRequest) {
 	var review *ReadinessApproval
 	if h.readiness != nil {
 		review = h.startReview(w, r, profileID, body)
@@ -435,7 +468,20 @@ func (h *Handler) startLocked(w http.ResponseWriter, r *http.Request, profileID 
 	if !h.bindStart(w, r, body, review) {
 		return
 	}
-	h.createRelease(w, r, profileID, body, review)
+	submitted := body
+	if body.CloudAcquireCompute {
+		if err := h.bindCloudStaging(r.Context(), &body); err != nil {
+			shared.JSONError(w, err.Error(), http.StatusPreconditionFailed)
+			return
+		}
+	}
+	if body.CloudAcquireCompute || body.CloudExistingDeploymentID != "" && len(body.CloudManifest) == 0 {
+		if err := h.verifyCloudQualification(r.Context(), profileID, body); err != nil {
+			shared.JSONError(w, err.Error(), http.StatusPreconditionFailed)
+			return
+		}
+	}
+	h.createRelease(w, r, profileID, body, submitted, review)
 }
 
 func (h *Handler) requestStartDecision(w http.ResponseWriter, r *http.Request, profileID string, body StartRequest, review *ReadinessApproval) {

@@ -55,3 +55,12 @@ func TestDeviceControlDesktopHasOneDriverOwner(t *testing.T) {
 		t.Fatalf("invalid host tools: %v %v", svc.AssetDirs, svc.Env["DEVICE_CONTROL_TOOL_DIR"])
 	}
 }
+
+func TestConsoleDefersPhoneAccess(t *testing.T) {
+	required := true
+	m := Manifest{Peers: []manifest.Peer{{Scenario: "tunnel-manager", BundlePolicy: "embed", StartupPolicy: "ignore"}}, Services: []ServiceEntry{{ID: "api", Critical: &required}, {ID: "tunnel-manager--api", Critical: &required}}}
+	prepareConsolePeers(&m, func() bool { return true })
+	if len(m.Services) != 2 || !*m.Services[0].Critical || *m.Services[1].Critical {
+		t.Fatal("phone setup must not prevent private offline use")
+	}
+}

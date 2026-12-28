@@ -1,6 +1,14 @@
 {
   "principals": [
     {
+      "name": "deployment-manager-compute-lifecycle",
+      "resource": "compute-manager-deployment-lifecycle",
+      "audience": "scenario-authenticator:compute-manager-deployment-lifecycle",
+      "scopes": [
+        "compute-manager:deployment-lifecycle"
+      ]
+    },
+    {
       "name": "deployment-manager-ask-reader",
       "resource": "notification-hub-ask-reader",
       "audience": "scenario-authenticator:notification-hub-ask-reader",
@@ -31,6 +39,12 @@
       "scopes": ["scenario-to-android:read", "scenario-to-android:write"]
     },
     {
+      "name": "deployment-manager-test-genie-qualification",
+      "resource": "test-genie",
+      "audience": "scenario-authenticator:test-genie",
+      "scopes": ["test-genie:qualification"]
+    },
+    {
       "name": "deployment-manager-scenario-to-cloud-reader",
       "resource": "scenario-to-cloud",
       "audience": "scenario-authenticator:default",
@@ -39,7 +53,7 @@
     {
       "name": "deployment-manager-scenario-to-desktop-candidate-builder",
       "resource": "scenario-to-desktop",
-      "audience": "scenario-authenticator:default",
+      "audience": "scenario-authenticator:scenario-to-desktop",
       "scopes": ["scenario-to-desktop:candidate-artifacts:write"]
     }
   ]

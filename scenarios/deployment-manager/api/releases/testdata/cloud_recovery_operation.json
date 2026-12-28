@@ -1,0 +1,55 @@
+{
+  "operation_id": "release-op-rel-handoff",
+  "release_id": "rel-handoff",
+  "profile_id": "web-console/staging",
+  "status": "failed",
+  "active_stage": "cloud_health",
+  "created_at": "2025-07-01T11:55:00Z",
+  "updated_at": "2025-07-01T12:00:00Z",
+  "cloud_existing_deployment_id": "dep-handoff",
+  "cloud_step": {
+    "operation_id": "release-op-rel-handoff",
+    "deployment_id": "dep-handoff",
+    "request_key": "dm-cloud:release-op-rel-handoff",
+    "request_digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "state": "recovery_decision_required",
+    "verification_state": "failed",
+    "recovery_idempotency_key": "dm-recovery:release-op-rel-handoff",
+    "recovery_state": "awaiting_human_recovery",
+    "updated_at": "2025-07-01T12:00:00Z",
+    "receipt": {
+      "receipt": {
+        "deployment_id": "dep-handoff",
+        "bundle_sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "release_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "publication": {
+        "review_ref": "review-current",
+        "release_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "predecessor_release_digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "state": "published"
+      }
+    },
+    "verification_receipt": {"healthy":false,"deployment_id":"dep-handoff","reason_code":"release_mismatch","details":"wrong release","observed_at":"2025-07-01T12:00:00Z"}
+  },
+  "cloud_recovery_handoff": {
+    "operation_id": "release-op-rel-handoff",
+    "release_id": "rel-handoff",
+    "deployment_id": "dep-handoff",
+    "recovery_idempotency_key": "dm-recovery:release-op-rel-handoff",
+    "state": "awaiting_human_decision",
+    "failure_kind": "cloud_health",
+    "current_release_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "current_bundle_sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "review_ref": "review-current",
+    "last_good_release_digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "verification_state": "failed",
+    "verification_reason": "release_mismatch: wrong release",
+    "evidence_sha256": "sha256:bbfca2f9a1605196cbc99bd19f67e01869c68fe63e249e9817ad683270a91539",
+    "evidence_observed_at": "2025-07-01T12:00:00Z",
+    "evidence_freshness": "stale",
+    "available": false,
+    "next_action": "Inspect the failed deployment and verify data compatibility before previewing rollback with the Scenario to Cloud CLI.",
+    "blocked_reason": "Only Scenario to Cloud can accept a separate human start authorization."
+  }
+}

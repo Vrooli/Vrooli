@@ -49,13 +49,13 @@ func populateAssetMetadata(manifest *Manifest, scenarioRoot string) error {
 	if strings.TrimSpace(scenarioRoot) == "" {
 		return fmt.Errorf("populate asset metadata: scenario root is required")
 	}
-	if err := expandUIAssets(manifest, scenarioRoot); err != nil {
+	if err := ExpandUIAssets(manifest, scenarioRoot); err != nil {
 		return fmt.Errorf("expand UI assets: %w", err)
 	}
 
 	for svcIdx, svc := range manifest.Services {
 		for assetIdx, asset := range svc.Assets {
-			if asset.SHA256 != "" && asset.SHA256 != "pending" && asset.SizeBytes > 0 {
+			if asset.SHA256 != "" && asset.SHA256 != "pending" && (asset.SizeBytes > 0 || svc.Type == "ui-bundle") {
 				continue
 			}
 			abs := filepath.Join(scenarioRoot, filepath.FromSlash(asset.Path))
@@ -77,9 +77,6 @@ func populateAssetMetadata(manifest *Manifest, scenarioRoot string) error {
 	return nil
 }
 
-func hashFile(path string) (string, int64, error) {
-	return hashFileAt(filepath.Dir(path), path)
-}
 func hashFileAt(root, path string) (string, int64, error) {
 	f, err := releasefiles.Open(root, path)
 	if err != nil {
@@ -92,58 +89,6 @@ func hashFileAt(root, path string) (string, int64, error) {
 		return "", 0, err
 	}
 	return hex.EncodeToString(h.Sum(nil)), n, nil
-}
-
-func expandUIAssets(manifest *Manifest, scenarioRoot string) error {
-	if manifest == nil {
-		return nil
-	}
-	var firstErr error
-	for svcIdx, svc := range manifest.Services {
-		if !strings.EqualFold(svc.Type, "ui-bundle") {
-			continue
-		}
-		uiRoot := filepath.Join(scenarioRoot, "ui", "dist")
-		entries, err := os.ReadDir(uiRoot)
-		if err != nil {
-			if firstErr == nil {
-				firstErr = fmt.Errorf("read ui dist: %w", err)
-			}
-			continue
-		}
-		var assets []Asset
-		for _, entry := range entries {
-			err := filepath.WalkDir(filepath.Join(uiRoot, entry.Name()), func(path string, d os.DirEntry, werr error) error {
-				if werr != nil {
-					return werr
-				}
-				if d.IsDir() {
-					return nil
-				}
-				rel, _ := filepath.Rel(scenarioRoot, path)
-				hash, size, herr := hashFile(path)
-				if herr != nil {
-					if firstErr == nil {
-						firstErr = herr
-					}
-					return nil
-				}
-				assets = append(assets, Asset{
-					Path:      filepath.ToSlash(rel),
-					SHA256:    hash,
-					SizeBytes: size,
-				})
-				return nil
-			})
-			if err != nil && firstErr == nil {
-				firstErr = err
-			}
-		}
-		if len(assets) > 0 {
-			manifest.Services[svcIdx].Assets = assets
-		}
-	}
-	return firstErr
 }
 
 func stageBundleArtifacts(manifest *Manifest, scenarioRoot, outputDir string) (stageBundleResult, error) {

@@ -20,7 +20,7 @@ func populateAssetMetadata(manifest *bundles.Manifest, scenarioDir string) error
 	}
 
 	var firstErr error
-	if err := expandUIAssets(manifest, scenarioDir); err != nil {
+	if err := bundles.ExpandUIAssets(manifest, scenarioDir); err != nil {
 		firstErr = err
 	}
 	for si := range manifest.Services {
@@ -89,76 +89,6 @@ func hashFileSHA256(path string) (string, error) {
 		return "", err
 	}
 	return fmt.Sprintf("%x", h.Sum(nil)), nil
-}
-
-// expandUIAssets ensures ui-bundle services enumerate all built assets under ui/dist.
-func expandUIAssets(manifest *bundles.Manifest, scenarioDir string) error {
-	if manifest == nil {
-		return nil
-	}
-	var firstErr error
-	for si := range manifest.Services {
-		svc := &manifest.Services[si]
-		if !strings.EqualFold(svc.Type, "ui-bundle") {
-			continue
-		}
-
-		uiRoot := filepath.Join(scenarioDir, "ui", "dist")
-		entries, err := os.ReadDir(uiRoot)
-		if err != nil {
-			if firstErr == nil {
-				firstErr = fmt.Errorf("read ui dist: %w", err)
-			}
-			continue
-		}
-
-		var assets []bundles.Asset
-		for _, entry := range entries {
-			err := filepath.WalkDir(filepath.Join(uiRoot, entry.Name()), func(path string, d os.DirEntry, werr error) error {
-				if werr != nil {
-					return werr
-				}
-				if d.IsDir() {
-					return nil
-				}
-				rel, relErr := filepath.Rel(scenarioDir, path)
-				if relErr != nil {
-					if firstErr == nil {
-						firstErr = fmt.Errorf("relativize ui asset %s: %w", path, relErr)
-					}
-					return nil
-				}
-				info, statErr := os.Stat(path)
-				if statErr != nil {
-					if firstErr == nil {
-						firstErr = fmt.Errorf("stat ui asset %s: %w", path, statErr)
-					}
-					return nil
-				}
-				hash, herr := hashFileSHA256(path)
-				if herr != nil {
-					if firstErr == nil {
-						firstErr = herr
-					}
-					return nil
-				}
-				assets = append(assets, bundles.Asset{
-					Path:      filepath.ToSlash(rel),
-					SHA256:    hash,
-					SizeBytes: info.Size(),
-				})
-				return nil
-			})
-			if err != nil && firstErr == nil {
-				firstErr = err
-			}
-		}
-
-		if len(assets) > 0 {
-			svc.Assets = assets
-		}
-	}
-	return firstErr
 }
 
 // pruneNonCrossPlatformCLIs removes CLI services that are not cross-platform.

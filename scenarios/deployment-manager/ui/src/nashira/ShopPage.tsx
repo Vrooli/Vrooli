@@ -1,72 +1,22 @@
+import { ShopHeader } from "./ShopHeader";
+import { OperationReceipt, HeldActions } from "./ShopActions";
+import { useShopAction, labels } from "./useShopAction";
 import { DeviceChecks } from "./DeviceCheck";
+import { AssistantInstall, ChromeInstall } from "./ShopInstallation";
 import { trialOptions, stopDetail, automaticStop } from "./trial";
 import { ReviewDecision } from "./ReviewDecision";
+import { DesktopInstaller } from "./DesktopInstaller";
 import { BuildShop } from "./BuildShop";
-import { useEffect, useRef } from "react";
-import { AppIcon } from "./BusinessScope";
 import { PlayProgress } from "./OpeningDays";
 import { Message, type Question } from "./Message";
-import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
-import { ArrowLeft } from "lucide-react";
-import { closeup } from "./illustration";
+import { useQuery } from "@tanstack/react-query";
 import { useShopperWalk } from "./useShopperWalk";
 import { ShopperWalk } from "./ShopperWalk";
 import { usePackageReport } from "./usePackageReport";
+import { StoreReviewPanel } from "./StoreReviewPanel";
 import { StorePackage } from "./StorePackage";
-import { Hold } from "./Hold";
-import { reviewStage, request, status, type Receipt, type Shop } from "./shops";
+import { reviewStage, request, type Shop } from "./shops";
 import type { DeploymentProfile } from "../api/profiles";
-
-const labels: Record<string, string> = {
-  check: "Check requirements",
-  status: "Check status",
-  observe: "Check the public copy",
-  submit: "send for review",
-  halt: "pause updates",
-  open: "open",
-  withdraw: "close",
-  restore: "restore",
-  pack: "prepare files",
-  put: "upload privately",
-  report: "Get report",
-};
-
-export function ChromeInstall({
-  shop,
-}: {
-  shop: Pick<Shop, "id" | "state" | "chrome_item" | "version">;
-}) {
-  const item = shop.chrome_item;
-  if (
-    shop.id !== "chrome" ||
-    !["open", "listed"].includes(shop.state) ||
-    !item ||
-    !/^[a-p]{32}$/.test(item)
-  )
-    return null;
-  return (
-    <div className="install-check">
-      <p>
-        Use a fresh Chrome profile. Install from the store, then open Manage
-        extensions and check the ID and version.
-      </p>
-      <p>
-        Version <b>{shop.version}</b> · <code>{item}</code>
-      </p>
-      <a
-        href={"https://chromewebstore.google.com/detail/" + item}
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        Open Chrome Web Store ↗
-      </a>
-      <small>
-        Checking the public copy only verifies the listing. Installation stays
-        unverified until there’s independent evidence.
-      </small>
-    </div>
-  );
-}
 
 export function ShopPage({
   shop,
@@ -93,7 +43,6 @@ export function ShopPage({
   versions?: () => void;
   storePage?: () => void;
 }) {
-  const queryClient = useQueryClient();
   const trial = useQuery({
     ...trialOptions(profile.scenario, profile.id, trialSource ?? "linux"),
     enabled: !!trialSource,
@@ -102,7 +51,8 @@ export function ShopPage({
     trialSource && !trial.isError && trial.data?.state === "stopped"
       ? trial.data
       : undefined;
-  const state = status(shop.state);
+  const manual = shop.profile === profile.id ? shop.store_review : undefined;
+  const reported = manual?.latest;
   const decision = reviewStage(shop);
   const visit = useShopperWalk({ app: profile.scenario, shop });
   const stopped = visit.stopped;
@@ -110,7 +60,6 @@ export function ShopPage({
     stopped?.decision?.reason ||
     (update?.stable_version &&
       "The website lists " + update.stable_version + " as stable.");
-  const test = shop.opening?.play;
   const refusals = useQuery({
     queryKey: ["inbox", "refusals", profile.scenario, shop.name],
     queryFn: () =>
@@ -126,12 +75,17 @@ export function ShopPage({
   });
   const outstanding = refusals.data ?? [];
   const build =
-    shop.id === "ios" &&
-    shop.version &&
-    shop.digest &&
-    /^sha256:[0-9a-f]{64}$/.test(shop.digest)
-      ? { version: shop.version, digest: shop.digest }
-      : undefined;
+    shop.id !== "ios"
+      ? undefined
+      : shop.version && shop.digest && /^sha256:[0-9a-f]{64}$/.test(shop.digest)
+        ? { version: shop.version, digest: shop.digest }
+        : reported?.stage === "changes_requested" &&
+            reported.reason === "access" &&
+            outstanding.length === 1 &&
+            !shop.version &&
+            !shop.digest
+          ? { version: reported.version, digest: "sha256:" + reported.digest }
+          : undefined;
   const check =
     build && !refusals.error && outstanding.length === 1
       ? outstanding[0]?.sign_in
@@ -178,64 +132,51 @@ export function ShopPage({
   const install = shop.parts.find(
     (part) => part.shop_action === "verify-install",
   );
-  const preparation = shop.parts.filter((part) => part !== install);
-  const action = useMutation({
-    mutationFn: (verb: string) =>
-      request<Receipt>("shops/" + encodeURIComponent(shop.id) + "/" + verb, {
-        key: crypto.randomUUID(),
-        app: profile.scenario,
-        platform: shop.platform ?? "linux",
-        profile: profile.id,
-        version: shop.version,
-        digest: shop.digest,
-        approval_id: ["halt", "withdraw", "restore"].includes(verb)
-          ? shop.release_id || shop.approval_id
-          : shop.approval_id,
-        note:
-          (labels[verb] ?? verb) +
-          " " +
-          profile.scenario +
-          " " +
-          (shop.version ?? "") +
-          " on " +
-          shop.name,
-      }),
-    retry: false,
-    onSettled: () =>
-      queryClient.invalidateQueries({ queryKey: ["shops", profile.scenario] }),
-  });
-  const feedback = useRef<HTMLParagraphElement>(null);
-  useEffect(() => {
-    // A confirmed operation can remove its own button far below the
-    // receipt. Keep the result reachable for keyboard and touch users.
-    const result = feedback.current;
-    if (!result) return;
-    result.focus({ preventScroll: true });
-    result.scrollIntoView?.({ block: "center" });
-  }, [action.data, action.error]);
-
+  const preparation = shop.parts.filter(
+    (part) => part !== install && part.shop_action !== "verify-assistant",
+  );
+  const deviceBuild =
+    reported?.stage === "released"
+      ? reported
+      : packaged
+        ? archive && { version: archive.version, digest: archive.sha256 }
+        : (reported ?? { version: shop.version, digest: shop.digest });
+  const action = useShopAction(shop, profile);
   const canPlan = shop.state === "none" && !stopped && !outstanding.length;
   const building =
     !rejection &&
     ((canPlan && preparing) ||
       (shop.state === "working" && !stopped && !outstanding.length));
-  const responseLink = outstanding.length > 0 && (
-    <button
-      className={checked ? "b" : "refusal-link"}
-      onClick={() => {
-        const heading = document.getElementById("shop-refusals");
-        heading?.focus({ preventScroll: true });
-        heading?.scrollIntoView({ block: "start" });
-      }}
-    >
-      {outstanding.length === 1
-        ? checked
-          ? "Review reply"
-          : "Read store refusal"
-        : String(outstanding.length) + " store refusals"}{" "}
-      ↓
-    </button>
+  function jumpTo(id: string, block: ScrollLogicalPosition = "start") {
+    const panel = document.getElementById(id);
+    if (panel instanceof HTMLDetailsElement) panel.open = true;
+    panel?.focus({ preventScroll: true });
+    panel?.scrollIntoView?.({ block });
+  }
+  const installer = shop.private_installer && profile.tiers.includes(2) && (
+    <DesktopInstaller
+      key={JSON.stringify([profile.scenario, profile.id, shop.id])}
+      app={profile.scenario}
+      profile={profile.id}
+      shop={shop.id}
+      candidate={shop.desktop_candidate}
+      canBuild={shop.actions.includes("pack")}
+      icon={() => listing("brand")}
+    />
   );
+  const walk = !visit.assistant && (
+    <ShopperWalk
+      key={[profile.scenario, shop.id, shop.version, shop.digest].join(":")}
+      visit={visit}
+    />
+  );
+  // A failed step needs to stay beside the shopper’s warning on phones.
+  // Reorder keyed panels without resetting a private build in progress.
+  const privateBuild = !building && installer;
+  const panels =
+    stopped || shop.state === "stuck"
+      ? [walk, privateBuild]
+      : [privateBuild, walk];
   const checks = shop.actions
     .filter((v) => ["check", "status", "observe", "report"].includes(v))
     .map((v) => (
@@ -245,7 +186,7 @@ export function ShopPage({
         disabled={action.isPending}
         onClick={() => action.mutate(v)}
       >
-        {labels[v]}
+        {action.isPending && action.variables === v ? "Checking…" : labels[v]}
       </button>
     ));
   return (
@@ -258,140 +199,30 @@ export function ShopPage({
           back={back}
           listing={listing}
           office={office}
-        />
+        >
+          {installer}
+        </BuildShop>
       ) : (
-        <section className="sky front">
-          <div className="fw1">
-            <button className="back" onClick={back}>
-              <ArrowLeft size={20} />
-              The street
-            </button>
-            <div className="fcols">
-              <div
-                dangerouslySetInnerHTML={{
-                  __html: closeup(shop, {
-                    pose: state.pose,
-                    apps: [profile.scenario],
-                  }),
-                }}
-              />
-              <div className="ft">
-                <p className="who">
-                  <AppIcon id={profile.scenario} />
-                  <span>
-                    {name} {shop.version}
-                  </span>
-                </p>
-                <h1 data-testid="shop-heading">{shop.name}</h1>
-                <p>
-                  {outstanding.length > 0 &&
-                    shop.state !== "refused" &&
-                    !stopped &&
-                    "Last shop status · "}
-                  {decision === "open"
-                    ? "Google approved this version. You decide when it opens."
-                    : decision === "submit"
-                      ? "The ZIP is private. Google hasn’t reviewed it yet."
-                      : stopped && shop.state === "stuck"
-                        ? "The shopper turned back"
-                        : shop.state === "none" && test?.pending && test.day > 0
-                          ? "No public copy yet"
-                          : state.label}
-                </p>
-                {test?.pending && !published && (
-                  <button
-                    className="test-link"
-                    onClick={() => {
-                      const panel = document.getElementById("closed-test");
-                      panel?.focus({ preventScroll: true });
-                      panel?.scrollIntoView({ block: "start" });
-                    }}
-                  >
-                    {test.day
-                      ? `Closed test · Day ${test.day} of ${test.duration}`
-                      : `Closed test · ${test.minimum} people for ${test.duration} days`}{" "}
-                    ↓
-                  </button>
-                )}
-                {!checked && responseLink}
-                <div className="acts">
-                  {state.label !== "Not sure" &&
-                    !["listed", "partly_open"].includes(shop.state) && (
-                      <span
-                        aria-hidden="true"
-                        className={
-                          "plate " + (state.pose === "open" ? "on" : "")
-                        }
-                      >
-                        <b>
-                          <i>CLOSED</i>
-                          <i>OPEN</i>
-                        </b>
-                      </span>
-                    )}
-                  {checked && responseLink}
-                  {rejection && (
-                    <button
-                      className="b"
-                      onClick={() => {
-                        const panel =
-                          document.getElementById("desktop-package");
-                        panel?.focus({ preventScroll: true });
-                        panel?.scrollIntoView({ block: "center" });
-                      }}
-                    >
-                      See what to fix
-                    </button>
-                  )}
-                  {stopped ? (
-                    <button
-                      className="b"
-                      aria-haspopup="dialog"
-                      onClick={() => visit.inspect(stopped.id)}
-                    >
-                      See what happened
-                    </button>
-                  ) : (
-                    !checked && !rejection && checks
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-          {report && (
-            <div className="walk-report">
-              <svg
-                viewBox="0 0 38 64"
-                width="38"
-                height="64"
-                aria-hidden="true"
-              >
-                <path fill="#151943" d="M15 40h12v23H16v-3h7V49h-4v9H9v-3h6z" />
-                <circle cx="20" cy="17" r="9" fill="#c77946" />
-                <path
-                  fill="#151943"
-                  d="M7 12h26v4H7zm6-2 2-7h11l2 7zm-2 7h16v4H13z"
-                />
-                <path fill="#f49b35" d="M13 8h15v4H13z" />
-                <path fill="#b97428" d="M10 25h19l5 24H8z" />
-                <path fill="#edb44f" d="M10 24h19l-9 13z" />
-                <path
-                  fill="white"
-                  stroke="#151943"
-                  d="M2 32h10v14H2zM4 36h6m-6 4h5"
-                />
-              </svg>
-              <p>{report}</p>
-            </div>
-          )}
-          <div className="pave" />
-        </section>
+        <ShopHeader
+          shop={shop}
+          app={profile.scenario}
+          name={name}
+          back={back}
+          manual={manual}
+          report={report}
+          refusalCount={outstanding.length}
+          checked={!!checked}
+          rejection={!!rejection}
+          installer={!!installer}
+          inspect={stopped && (() => visit.inspect(stopped.id))}
+          jumpTo={jumpTo}
+        >
+          {checks}
+        </ShopHeader>
       )}
-      <ShopperWalk
-        key={[profile.scenario, shop.id, shop.version, shop.digest].join(":")}
-        visit={visit}
-      />
+      {panels}
       <section className="under">
+        {visit.assistant && <AssistantInstall shop={shop} profile={profile} />}
         {trialSource && versions && (update || shop.state === "ready") && (
           <section className="business" aria-label="Website updates">
             <h2>
@@ -440,32 +271,33 @@ export function ShopPage({
         {(stopped || building) && checks.length > 0 && (
           <div className="acts walk-checks">{checks}</div>
         )}
-        {action.error && (
-          <p
-            className="operation-receipt"
-            ref={feedback}
-            tabIndex={-1}
-            role="alert"
-          >
-            {action.error.message}
-          </p>
-        )}
-        {action.data && (
-          <p
-            className="operation-receipt"
-            ref={feedback}
-            tabIndex={-1}
-            role="status"
-          >
-            {action.data.message} · {new Date(action.data.at).toLocaleString()}
-          </p>
-        )}
+        <OperationReceipt
+          action={action}
+          shop={shop}
+          websiteSettings={
+            installer ? () => jumpTo("desktop-website") : undefined
+          }
+        />
         <ReviewDecision
           name={name}
           shop={shop}
           busy={action.isPending || profile.id !== shop.profile}
           confirm={(verb) => action.mutate(verb)}
         />
+        {manual && (
+          <StoreReviewPanel
+            key={JSON.stringify([profile.scenario, profile.id, shop.id])}
+            scope={{
+              app: profile.scenario,
+              profile: profile.id,
+              shop: shop.id,
+            }}
+            review={manual}
+            archive={archive}
+            onCheck={() => jumpTo("device-checks")}
+            onPackage={() => jumpTo("desktop-package")}
+          />
+        )}
         {shop.store_page && storePage && (
           <button className="b" onClick={storePage}>
             Prepare Google Play page
@@ -474,12 +306,16 @@ export function ShopPage({
         {shop.opening?.play && (
           <PlayProgress app={profile.scenario} test={shop.opening.play} />
         )}
-        {shop.opening && !published && !building && !decision && (
-          <p className="mut">
-            Estimated opening · {shop.opening.date} ·{" "}
-            {shop.opening.steps.map((s) => s.name).join(" → ")}
-          </p>
-        )}
+        {shop.opening &&
+          !published &&
+          !building &&
+          !decision &&
+          (!reported || reported.stage === "preparing") && (
+            <p className="mut">
+              Estimated opening · {shop.opening.date} ·{" "}
+              {shop.opening.steps.map((s) => s.name).join(" → ")}
+            </p>
+          )}
         {install && published && (
           <div className="line">
             <h2>{install.what}</h2>
@@ -488,18 +324,22 @@ export function ShopPage({
         )}
         {!building && (
           <>
-            {canPlan && (
-              <button className="b" onClick={prepare}>
-                See the opening checklist
-              </button>
-            )}{" "}
-            <h2>
-              {preparation.length
-                ? published
-                  ? "Before the next update"
-                  : "What’s left"
-                : "How this shop works"}
-            </h2>
+            <div className="shop-preparation-heading">
+              <h2>
+                {reported
+                  ? "Workspace checklist"
+                  : preparation.length
+                    ? published
+                      ? "Before the next update"
+                      : "What’s left"
+                    : "How this shop works"}
+              </h2>
+              {canPlan && (
+                <button className="b" onClick={prepare}>
+                  See the opening checklist
+                </button>
+              )}
+            </div>
             {preparation.length > 0 && (
               <ol className="line">
                 {preparation.map((part, i) => (
@@ -522,6 +362,7 @@ export function ShopPage({
         {rejection && !stopped && <div className="row">{checks}</div>}
         {(shop.id === "win" || shop.id === "mac") && (
           <StorePackage
+            onReview={manual ? () => jumpTo("store-title") : undefined}
             key={JSON.stringify([profile.scenario, shop.id, shop.version])}
             app={profile.scenario}
             shop={shop.id}
@@ -532,8 +373,9 @@ export function ShopPage({
           app={profile.scenario}
           profile={profile.id}
           shop={shop.id}
-          version={packaged ? archive?.version : shop.version}
-          digest={packaged ? archive?.sha256 : shop.digest}
+          version={deviceBuild?.version}
+          digest={deviceBuild?.digest}
+          publicRelease={reported?.stage === "released"}
         />
         <dl className="terms">
           {[
@@ -556,57 +398,12 @@ export function ShopPage({
         <button className="b" onClick={() => listing()}>
           Edit listing
         </button>
-        {shop.actions
-          .filter(
-            (v) =>
-              [
-                "submit",
-                "open",
-                "halt",
-                "withdraw",
-                "restore",
-                "pack",
-                "put",
-              ].includes(v) &&
-              decision !== v &&
-              !(
-                trialSource &&
-                versions &&
-                v === "open" &&
-                shop.state === "ready"
-              ),
-          )
-          .map((v) => (
-            <div
-              key={JSON.stringify([
-                v,
-                shop.version,
-                shop.digest,
-                shop.approval_id,
-                shop.release_id,
-                shop.platform,
-              ])}
-              className="holdr"
-            >
-              <Hold
-                disabled={
-                  action.isPending ||
-                  (v !== "pack" && (!shop.version || !shop.digest))
-                }
-                label={labels[v] ?? v}
-                confirm={() => action.mutate(v)}
-              />
-              <small>
-                {v === "pack"
-                  ? `Prepare a private build for ${shop.name}.`
-                  : !shop.version || !shop.digest
-                    ? "A verified build is required."
-                    : v === "open"
-                      ? `Publish ${name} ${shop.version} on ${shop.name}.`
-                      : name + " · " + shop.version}
-              </small>
-            </div>
-          ))}
+        <HeldActions
+          action={action}
+          shop={shop}
+          name={name}
+          viaVersions={!!(trialSource && versions)}
+        />
       </section>
     </>
   );

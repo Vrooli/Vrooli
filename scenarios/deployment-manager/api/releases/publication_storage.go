@@ -76,7 +76,7 @@ func (r *SQLRepository) RecordPublicationReceipt(ctx context.Context, releaseID 
 	if strings.TrimSpace(releaseID) == "" {
 		return fmt.Errorf("release id is required for publication receipt")
 	}
-	if err := r.validateReleaseReceiptIdentity(ctx, releaseID, receipt.CandidateID, receipt.DestinationRevisionID, receipt.TargetID); err != nil {
+	if err := r.validatePublicationIdentity(ctx, releaseID, receipt); err != nil {
 		return err
 	}
 	_, err := r.db.ExecContext(ctx, `
@@ -115,6 +115,26 @@ func (r *SQLRepository) RecordPublicationReceipt(ctx context.Context, releaseID 
 	return fmt.Errorf("conflicting publication receipt for release %q target %q external receipt %q", releaseID, receipt.TargetID, receipt.ExternalReceipt)
 }
 
+// A cloud receipt names the deployed scenario, while release_platforms holds
+// the signed qualification inputs. Never accept a target prefix on its own.
+func (r *SQLRepository) validatePublicationIdentity(ctx context.Context, releaseID string, receipt PublicationReceipt) error {
+	if receipt.Producer != "scenario-to-cloud" && !strings.HasPrefix(receipt.TargetID, "cloud:") {
+		return r.validateReleaseReceiptIdentity(ctx, releaseID, receipt.CandidateID, receipt.DestinationRevisionID, receipt.TargetID)
+	}
+	release, err := r.Get(ctx, releaseID)
+	if err != nil {
+		return err
+	}
+	publication, err := loadCloudPublication(ctx, r, release)
+	if err != nil {
+		return err
+	}
+	if !publication.matches(release, receipt) {
+		return fmt.Errorf("cloud publication does not match the saved owner receipt for release %q", releaseID)
+	}
+	return nil
+}
+
 func sameClientUpdateReceipt(left, right ClientUpdateReceipt) bool {
 	return left.CandidateID == right.CandidateID && left.PredecessorRef == right.PredecessorRef &&
 		left.SuccessorDigest == right.SuccessorDigest && left.TargetID == right.TargetID &&
@@ -127,6 +147,7 @@ func samePublicationReceipt(left, right PublicationReceipt) bool {
 	return left.CandidateID == right.CandidateID && left.DestinationRevisionID == right.DestinationRevisionID &&
 		left.TargetID == right.TargetID && left.ArtifactDigest == right.ArtifactDigest &&
 		left.DestinationObject == right.DestinationObject && left.Producer == right.Producer &&
+		left.ReviewKey == right.ReviewKey && left.PredecessorArtifactDigest == right.PredecessorArtifactDigest && left.EvidenceRef == right.EvidenceRef &&
 		left.ExternalReceipt == right.ExternalReceipt && left.Outcome == right.Outcome &&
 		left.ObservedAt.Equal(right.ObservedAt)
 }

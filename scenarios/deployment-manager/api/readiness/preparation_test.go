@@ -39,7 +39,7 @@ func (m *memoryReviewRepository) Get(_ context.Context, key string) (*Review, er
 	return &value, nil
 }
 
-func (m *memoryReviewRepository) ListReviews(context.Context, ReviewStatus, int) ([]Review, error) {
+func (m *memoryReviewRepository) ListReviews(context.Context, ReviewQuery) ([]Review, error) {
 	return []Review{m.review}, nil
 }
 
@@ -58,11 +58,14 @@ func (m *memoryReviewRepository) ListWaivers(context.Context, string, int) ([]Re
 	return nil, nil
 }
 
-func (m *memoryReviewRepository) ReplaceEvaluation(_ context.Context, key string, expected ReviewStatus, evidence []EvidenceItem, findings []ReviewFinding, status ReviewStatus) error {
-	if m.review.Status != expected || !CanReplaceReviewEvaluation(expected, status) {
-		return ErrInvalidReviewTransition{From: expected, To: status}
+func (m *memoryReviewRepository) ReplaceEvaluation(_ context.Context, review Review, evidence []EvidenceItem, findings []ReviewFinding, status ReviewStatus) error {
+	if m.review.Status != review.Status {
+		return ErrReviewStatusConflict{ReviewKey: review.Key, Expected: review.Status}
 	}
-	m.review.Status = status
+	if err := review.ApplyEvaluationStatus(status); err != nil {
+		return err
+	}
+	m.review = review
 	m.review.GoalClosedAt = nil
 	m.review.ApprovedAt = nil
 	m.evidence = evidence
@@ -117,7 +120,7 @@ type fixedPredecessor struct {
 	err   error
 }
 
-func (f fixedPredecessor) LatestDeployed(context.Context, ReviewIdentity) (*Predecessor, error) {
+func (f fixedPredecessor) LatestDeployed(context.Context, ReviewIdentity, []EvidenceItem) (*Predecessor, error) {
 	return f.value, f.err
 }
 
@@ -201,7 +204,7 @@ func TestUnavailableEvidenceUsesStableOwnerReferenceWithoutBinding(t *testing.T)
 func TestPreparePersistsFirstReleaseWithoutFabricatingApproval(t *testing.T) {
 	repo := &memoryReviewRepository{}
 	policy := Checklist{Version: ChecklistVersion, Items: []Item{validTestItem("suite", Required, SafetyBlocker, "Given a candidate, when tests run, then they pass")}}
-	decision, err := (&Preparer{Policy: policy, Repository: repo, Producers: map[string]EvidenceProducer{
+	decision, err := (&Preparer{Policy: policy, Repository: repo, Predecessor: fixedPredecessor{}, Producers: map[string]EvidenceProducer{
 		"deployment-manager.test.read": fixedEvidenceProducer{value: passedEvidence("suite")},
 	}}).Prepare(context.Background(), PrepareRequest{Identity: prepareIdentity()})
 	if err != nil {
@@ -680,5 +683,22 @@ func TestScenarioApplicabilityIsScopedToNamedScenario(t *testing.T) {
 	status, reason = resolveApplicability("scenario:landing-page-business-suite", nil, ComparisonFirstRelease, "another-scenario")
 	if status != "not_applicable" || reason == "" {
 		t.Fatalf("non-LPBS applicability = %q, %q; want not_applicable with reason", status, reason)
+	}
+}
+
+func TestPrepareMissingResolverDoesNotEstablishFirstRelease(t *testing.T) {
+	policy := DefaultChecklist()
+	items := policy.ByID()
+	policy.Items = []Item{items["compatibility-proven"], items["migration-upgrade-proven"]}
+	repo := &memoryReviewRepository{}
+	preparer := Preparer{Policy: policy, Repository: repo, Goals: &memoryGoals{}}
+	decision, err := preparer.Prepare(t.Context(), PrepareRequest{Identity: prepareIdentity()})
+	if err != nil || decision.Review.ComparisonMode != ComparisonUnavailable || decision.Review.Status != ReviewBlocked {
+		t.Fatalf("missing resolver: review=%+v err=%v", decision.Review, err)
+	}
+	for _, item := range repo.evidence {
+		if item.Status != SignalUnknown || item.Applicability != "unknown" {
+			t.Errorf("%s incorrectly exempted: %+v", item.CriterionID, item)
+		}
 	}
 }

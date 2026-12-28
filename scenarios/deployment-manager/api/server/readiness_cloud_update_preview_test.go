@@ -77,12 +77,14 @@ func (r cloudPreviewIdentityRepository) GetReview(context.Context, string) (*rel
 }
 
 type cloudUpdatePreviewClientFake struct {
+	calls   int
 	request deployments.CloudDeploymentUpdatePreviewRequest
 	result  *deployments.CloudDeploymentUpdatePreview
 	err     error
 }
 
 func (f *cloudUpdatePreviewClientFake) PreviewCloudDeploymentUpdate(_ context.Context, request deployments.CloudDeploymentUpdatePreviewRequest) (*deployments.CloudDeploymentUpdatePreview, error) {
+	f.calls++
 	f.request = request
 	return f.result, f.err
 }
@@ -98,8 +100,8 @@ func cloudPreviewIdentity() readiness.ReviewIdentity {
 func cloudPreviewFixture() *deployments.CloudDeploymentUpdatePreview {
 	return &deployments.CloudDeploymentUpdatePreview{
 		SchemaVersion: "1", DeploymentID: "dep-production", TargetID: "compute-manager:instance-9",
-		TargetFingerprint: "sha256:target", DeploymentFence: 8, CurrentBundleSHA256: "sha256:old-bundle",
-		CurrentReleaseDigest: "sha256:old-release", CandidateID: "candidate-2", CandidateReleaseDigest: cloudSourceDigest, CandidateSourceRevision: "commit-2", CandidateSourceDirty: false, CandidateReleaseTrustMode: "production", CandidateReleaseSignerKeyID: "signer-key-1", CandidateManifestDigest: "sha256:candidate-manifest",
+		TargetFingerprint: "sha256:target", DeploymentFence: 8, CurrentBundleSHA256: "sha256:" + strings.Repeat("c", 64),
+		CurrentReleaseDigest: "sha256:" + strings.Repeat("b", 64), CandidateID: "candidate-2", CandidateReleaseDigest: cloudSourceDigest, CandidateSourceRevision: "commit-2", CandidateSourceDirty: false, CandidateReleaseTrustMode: "production", CandidateReleaseSignerKeyID: "signer-key-1", CandidateManifestDigest: "sha256:candidate-manifest",
 		CandidateBundleSHA256: "sha256:new-bundle", CandidateBundleSizeBytes: 42, PlanDigest: "sha256:plan",
 		PreviewJSON: `{"steps":[{"id":"deploy"}]}`, ChangeSummary: "replace LPBS",
 		DataEffects: []string{"replace application bundle"}, DowntimeSummary: "30 seconds",

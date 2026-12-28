@@ -2,11 +2,14 @@ package releases
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
 	"time"
+
+	validationv1 "github.com/vrooli/vrooli/packages/proto/gen/go/test-genie/v1/validation"
 )
 
 func (h *Handler) resolveRecoveredCandidate(ctx context.Context, release *Release, identity cloudRecoveryIdentity, releaseDigest string) (*CandidateIntentRecord, *CandidateRecord, error) {
@@ -56,14 +59,13 @@ func (identity cloudRecoveryIdentity) matchesCandidate(match FinalizedCandidateI
 		intent.ProfileID != profileID ||
 		intent.Scenario != identity.ScenarioID ||
 		intent.SourceReleaseDigest != digest ||
-		len(intent.Targets) != 1 ||
-		intent.Targets[0].ID != identity.TargetKey {
+		!intent.MatchesCloudDestination(identity.DeploymentID, identity.TargetKey, identity.DestinationDomain) {
 		return false
 	}
-	return matchesRecoveredArtifact(intent, candidate)
+	return matchesFinalizedArtifact(intent, candidate)
 }
 
-func matchesRecoveredArtifact(intent CandidateIntent, candidate *CandidateRecord) bool {
+func matchesFinalizedArtifact(intent CandidateIntent, candidate *CandidateRecord) bool {
 	return len(candidate.Candidate.Artifacts) == 1 &&
 		candidate.Candidate.Artifacts[0].Target == intent.Targets[0] &&
 		strings.HasPrefix(candidate.Candidate.Artifacts[0].ImmutableRef, "s2d-custody:") &&
@@ -72,71 +74,34 @@ func matchesRecoveredArtifact(intent CandidateIntent, candidate *CandidateRecord
 		candidate.Candidate.PolicyDigest == intent.PolicyDigest
 }
 
-type recoveryDeployment struct {
-	Receipt struct {
-		DeploymentID      string `json:"deployment_id"`
-		BundleSHA256      string `json:"bundle_sha256"`
-		ReleaseDigest     string `json:"release_digest"`
-		TargetKey         string `json:"target_key"`
-		ScenarioID        string `json:"scenario_id"`
-		DestinationDomain string `json:"destination_domain"`
-	} `json:"receipt"`
-	Publication struct {
-		ReviewRef                string `json:"review_ref"`
-		ReleaseDigest            string `json:"release_digest"`
-		ActivatedReleaseDigest   string `json:"activated_release_digest"`
-		PredecessorReleaseDigest string `json:"predecessor_release_digest"`
-		State                    string `json:"state"`
-	} `json:"publication"`
-}
-
 func (h *Handler) cloudRecoveryIdentity(ctx context.Context, operation *Operation, step *CloudStep, release *Release) (cloudRecoveryIdentity, error) {
-	if operation == nil || step == nil || release == nil || step.DeploymentID == "" || release.DeploymentID != step.DeploymentID {
-		return cloudRecoveryIdentity{}, errors.New("DM release and cloud-step deployment identities do not match")
-	}
-	var deploymentReceipt recoveryDeployment
-	if err := json.Unmarshal(step.Receipt, &deploymentReceipt); err != nil {
-		return cloudRecoveryIdentity{}, fmt.Errorf("decode persisted S2C deployment receipt: %w", err)
-	}
-	currentDigest := deploymentReceipt.digest()
-	if !deploymentReceipt.failed(step, currentDigest) {
-		return cloudRecoveryIdentity{}, errors.New("no durable failed health observation or exact failed target journey is available to bind recovery")
-	}
-	if err := h.checkRecoveryPublication(ctx, release, deploymentReceipt, currentDigest); err != nil {
+	cloud, err := boundCloudPublication(operation, step, release)
+	if err != nil {
 		return cloudRecoveryIdentity{}, err
 	}
-	return deploymentReceipt.identity(step)
+	_, healthFailure := failedHealthForStep(step)
+	journeyFailure := cloud.serviceVerified() && step.TargetVerificationState == "failed" && cloud.matchesJourney(release, validationv1.ReceiptState_RECEIPT_STATE_FAILED)
+	if !healthFailure && !journeyFailure && !cloud.closedWithoutPromotion(release) {
+		return cloudRecoveryIdentity{}, errors.New("no durable failed health observation or exact failed target journey is available to bind recovery")
+	}
+	if err := h.checkRecoveryPublication(ctx, release, cloud); err != nil {
+		return cloudRecoveryIdentity{}, err
+	}
+	if cloud.directFailure(release) {
+		return cloudRecoveryIdentity{}, errors.New(directFailureAction)
+	}
+	return cloud.identity(step)
 }
 
-func (deploymentReceipt recoveryDeployment) digest() string {
+func (deploymentReceipt *cloudPublication) publicationDigest() string {
 	currentDigest := deploymentReceipt.Publication.ActivatedReleaseDigest
 	if currentDigest == "" {
 		currentDigest = deploymentReceipt.Publication.ReleaseDigest
 	}
-	if currentDigest == "" {
-		currentDigest = deploymentReceipt.Receipt.ReleaseDigest
-	}
 	return currentDigest
 }
 
-func (deploymentReceipt recoveryDeployment) failed(step *CloudStep, currentDigest string) bool {
-	healthFailure := false
-	var health struct {
-		Healthy      bool   `json:"healthy"`
-		DeploymentID string `json:"deployment_id"`
-	}
-	if len(step.VerificationReceipt) > 0 && json.Unmarshal(step.VerificationReceipt, &health) == nil {
-		healthFailure = !health.Healthy && health.DeploymentID == step.DeploymentID
-	}
-	journeyFailure := false
-	if !healthFailure && step.VerificationState == "passed" && step.TargetVerificationState == "failed" {
-		_, verifyErr := targetJourneyFailure(step, step.DeploymentID, currentDigest, deploymentReceipt.Receipt.BundleSHA256, deploymentReceipt.Receipt.TargetKey)
-		journeyFailure = verifyErr == nil
-	}
-	return healthFailure || journeyFailure
-}
-
-func (h *Handler) checkRecoveryPublication(ctx context.Context, release *Release, deploymentReceipt recoveryDeployment, currentDigest string) error {
+func (h *Handler) checkRecoveryPublication(ctx context.Context, release *Release, cloud *cloudPublication) error {
 	publications, ok := h.repo.(PublicationReceiptRepository)
 	if !ok {
 		return errors.New("DM publication receipt store is unavailable")
@@ -147,14 +112,13 @@ func (h *Handler) checkRecoveryPublication(ctx context.Context, release *Release
 	}
 	matched := false
 	for _, candidate := range stored {
-		if !deploymentReceipt.matchesPublication(candidate, release, currentDigest) {
+		if candidate.Producer != "scenario-to-cloud" && !strings.HasPrefix(candidate.TargetID, "cloud:") {
 			continue
 		}
-		if candidate.PredecessorArtifactDigest != deploymentReceipt.Publication.PredecessorReleaseDigest || candidate.ReviewKey != deploymentReceipt.Publication.ReviewRef {
-			return errors.New("stored DM publication receipt does not match the S2C predecessor or review binding")
+		if matched || !cloud.matches(release, candidate) {
+			return errors.New("conflicting DM and S2C publication receipts for the failed release")
 		}
 		matched = true
-		break
 	}
 	if !matched {
 		return errors.New("no exact trusted DM publication receipt binds the failed release to S2C publication history")
@@ -162,19 +126,8 @@ func (h *Handler) checkRecoveryPublication(ctx context.Context, release *Release
 	return nil
 }
 
-func (deploymentReceipt recoveryDeployment) matchesPublication(candidate PublicationReceipt, release *Release, currentDigest string) bool {
-	return candidate.Producer == "scenario-to-cloud" &&
-		candidate.DestinationObject != "" &&
-		candidate.ExternalReceipt != "" &&
-		candidate.Outcome == ReceiptVerified &&
-		candidate.DestinationRevisionID == release.DestinationRevisionID &&
-		candidate.CandidateID == release.CandidateID &&
-		candidate.DestinationObject == deploymentReceipt.Receipt.DeploymentID &&
-		candidate.ArtifactDigest == currentDigest
-}
-
-func (deploymentReceipt recoveryDeployment) identity(step *CloudStep) (cloudRecoveryIdentity, error) {
-	if deploymentReceipt.Receipt.DeploymentID != step.DeploymentID || deploymentReceipt.Receipt.BundleSHA256 == "" || deploymentReceipt.Publication.State != "published" || deploymentReceipt.Publication.PredecessorReleaseDigest == "" || deploymentReceipt.Publication.ReviewRef == "" {
+func (deploymentReceipt *cloudPublication) identity(step *CloudStep) (cloudRecoveryIdentity, error) {
+	if deploymentReceipt.Receipt.DeploymentID != step.DeploymentID || deploymentReceipt.Receipt.BundleSHA256 == "" || deploymentReceipt.Publication == nil || deploymentReceipt.Publication.State != "published" || deploymentReceipt.Publication.PredecessorReleaseDigest == "" || deploymentReceipt.Publication.ReviewRef == "" {
 		return cloudRecoveryIdentity{}, errors.New("persisted S2C publication lacks the exact current, last-good, or review binding")
 	}
 	return cloudRecoveryIdentity{DeploymentID: step.DeploymentID, CurrentBundleSHA256: deploymentReceipt.Receipt.BundleSHA256, LastGoodRelease: deploymentReceipt.Publication.PredecessorReleaseDigest, ReviewRef: deploymentReceipt.Publication.ReviewRef, TargetKey: deploymentReceipt.Receipt.TargetKey, ScenarioID: deploymentReceipt.Receipt.ScenarioID, DestinationDomain: deploymentReceipt.Receipt.DestinationDomain}, nil
@@ -276,4 +229,35 @@ func (receipt terminalRecoveryReceipt) matchesRelease(owner CloudRecoveryOperati
 		receipt.ReviewKey == expected.ReviewRef &&
 		sameSHA256(receipt.ReleaseDigest, owner.ReleaseDigest) &&
 		(owner.Action != "rollback" || sameSHA256(receipt.ReleaseDigest, expected.LastGoodRelease))
+}
+
+// CloudDestinationRevision binds the selected server, domain and environment
+// into the approved destination, independently of the artifact's platform.
+func CloudDestinationRevision(profile, scenario, environment, deployment, target, domain string) DestinationRevision {
+	channel := strings.ToLower(environment)
+	if channel == "production" {
+		channel = "stable"
+	}
+	digest := sha256.Sum256([]byte(strings.Join([]string{profile, scenario, environment, deployment, target, domain}, "\x00")))
+	return DestinationRevision{Kind: "cloud", DestinationID: deployment, Channel: channel, ConfigurationDigest: fmt.Sprintf("sha256:%x", digest)}
+}
+
+// MatchesCloudDestination supports both target-specific legacy artifacts
+// and platform artifacts with an exact server-specific destination.
+func (intent CandidateIntent) MatchesCloudDestination(deployment, target, domain string) bool {
+	if len(intent.Targets) != 1 || target == "" {
+		return false
+	}
+	if intent.Targets[0].ID == target {
+		return true
+	}
+	if deployment == "" || domain == "" {
+		return false
+	}
+	env := intent.Channel
+	if env == "stable" {
+		env = "production"
+	}
+	id, err := CloudDestinationRevision(intent.ProfileRevision, intent.Scenario, env, deployment, target, domain).Identity()
+	return err == nil && id == intent.DestinationRevisionID
 }

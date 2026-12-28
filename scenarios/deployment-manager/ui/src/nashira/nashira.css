@@ -4876,11 +4876,6 @@ h2 + table,
 h2 + .tw {
   margin-top: 10px;
 }
-.operations {
-  background: #0b0f33;
-  color: white;
-  padding: 24px;
-}
 .arow {
   width: 100%;
   text-align: left;
@@ -4889,8 +4884,7 @@ h2 + .tw {
   cursor: default;
   opacity: 0.6;
 }
-#app.dark,
-.operations {
+#app.dark {
   color-scheme: dark;
 }
 .tray img {

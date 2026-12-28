@@ -56,3 +56,56 @@ func TestListCleanCandidatesUsesOwnerFilterAndProjectionWithoutNPlusOne(t *testi
 		t.Fatalf("ListCleanCandidates made %d per-candidate detail calls", service.getCalls)
 	}
 }
+
+type cloudBuildOwner struct {
+	s2creleasesconnect.ReleasesServiceHandler
+	release        *s2creleasesv1.Release
+	verifiedDigest string
+}
+
+func (o *cloudBuildOwner) BuildRelease(context.Context, *connect.Request[s2creleasesv1.BuildReleaseRequest]) (*connect.Response[s2creleasesv1.BuildReleaseResponse], error) {
+	return connect.NewResponse(&s2creleasesv1.BuildReleaseResponse{SchemaVersion: "1", Release: o.release}), nil
+}
+
+func (o *cloudBuildOwner) VerifyRelease(context.Context, *connect.Request[s2creleasesv1.VerifyReleaseRequest]) (*connect.Response[s2creleasesv1.VerifyReleaseResponse], error) {
+	return connect.NewResponse(&s2creleasesv1.VerifyReleaseResponse{SchemaVersion: "1", ReleaseDigest: o.verifiedDigest, Verified: true}), nil
+}
+
+func TestCloudBuildRequiresExactCleanSourcePlatformAndOwnerVerification(t *testing.T) {
+	request := CloudImmutableCandidateBuildRequest{ScenarioID: "web-console", SourceCommit: "commit", GOOS: "linux", GOARCH: "amd64"}
+	for _, change := range []string{"none", "dirty", "missing source", "missing platform", "different platform", "different verified digest"} {
+		t.Run(change, func(t *testing.T) {
+			owner := &cloudBuildOwner{
+				release: &s2creleasesv1.Release{
+					ReleaseDigest: "release", Complete: true,
+					Inputs:   &s2creleasesv1.ReleaseInputs{ScenarioId: "web-console", Source: &s2creleasesv1.ReleaseSource{Commit: "commit", Snapshot: "pinned-git-commit"}},
+					Manifest: &s2creleasesv1.ReleaseManifest{NativeCli: &s2creleasesv1.NativeCLI{Goos: "linux", Goarch: "amd64"}},
+				},
+				verifiedDigest: "release",
+			}
+			switch change {
+			case "dirty":
+				owner.release.Inputs.Source.Dirty = true
+			case "missing source":
+				owner.release.Inputs = nil
+			case "missing platform":
+				owner.release.Manifest = nil
+			case "different platform":
+				owner.release.Manifest.NativeCli.Goarch = "arm64"
+			case "different verified digest":
+				owner.verifiedDigest = "other"
+			}
+			_, handler := s2creleasesconnect.NewReleasesServiceHandler(owner)
+			server := httptest.NewServer(handler)
+			defer server.Close()
+			candidate, err := NewHTTPCloudHealthClientAt(server.URL, nil).BuildCandidateRelease(t.Context(), request)
+			if change == "none" {
+				if err != nil || candidate.ReleaseDigest != "release" || candidate.ScenarioID != "web-console" {
+					t.Fatalf("clean candidate = %+v, err=%v", candidate, err)
+				}
+			} else if err == nil || candidate.ReleaseDigest != "" {
+				t.Fatalf("accepted %s: %+v", change, candidate)
+			}
+		})
+	}
+}

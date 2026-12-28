@@ -1,10 +1,14 @@
 package transport
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"strings"
 
 	"deployment-manager/releases"
+
+	"connectrpc.com/connect"
 	pipelinev1 "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-desktop/v1/pipeline"
 	"google.golang.org/protobuf/proto"
 )
@@ -30,10 +34,6 @@ func candidateIntentForDesktop(intent releases.CandidateIntent) (*pipelinev1.Can
 		CapabilityDeclaration: declaration}, nil
 }
 
-func candidateIntentsEqual(want, got *pipelinev1.CandidateIntent) bool {
-	return want != nil && got != nil && proto.Equal(want, got)
-}
-
 func finalizeCandidateIntent(record *releases.CandidateIntentRecord, response *pipelinev1.MaterializeCandidateArtifactResponse) (releases.Candidate, error) {
 	if record == nil || response == nil {
 		return releases.Candidate{}, fmt.Errorf("candidate intent and materialization response are required")
@@ -46,29 +46,45 @@ func finalizeCandidateIntent(record *releases.CandidateIntentRecord, response *p
 	if err := verifySource(intent, response); err != nil {
 		return releases.Candidate{}, err
 	}
-	byTarget, err := indexArtifacts(intent, response)
+	artifacts, err := signedArtifacts(intent, response)
 	if err != nil {
 		return releases.Candidate{}, err
 	}
-	buildIdentity := response.GetSourceBuildIdentity()
+	build := response.GetSourceBuildIdentity()
+	return (releases.Candidate{
+		SourceRevision: intent.CandidateCommit, ProfileRevision: intent.ProfileRevision,
+		BuildInputs: build.GetBuildInputs(), DependencyLockDigest: build.GetDependencyLockDigest(),
+		PolicyDigest: intent.PolicyDigest, CapabilityDeclaration: intent.CapabilityDeclaration, Artifacts: artifacts,
+	}).Canonical()
+}
+
+func signedArtifacts(intent releases.CandidateIntent, response *pipelinev1.MaterializeCandidateArtifactResponse) ([]releases.CandidateArtifact, error) {
+	byTarget, err := indexArtifacts(intent, response)
+	if err != nil {
+		return nil, err
+	}
 	artifacts := make([]releases.CandidateArtifact, 0, len(intent.Targets))
-	expectedSigner := strings.TrimSpace(intent.ExpectedLinuxSignerRef)
-	if expectedSigner == "" {
-		return releases.Candidate{}, fmt.Errorf("candidate intent must declare build_inputs.linux_signer_ref")
-	}
 	for _, target := range intent.Targets {
-		key := targetKey(&pipelinev1.CandidateTargetIdentity{Id: target.ID, Platform: target.Platform, Os: target.OS, Architecture: target.Architecture, Format: target.Format})
-		ref := byTarget[key]
+		ref := byTarget[target]
 		if ref == nil {
-			return releases.Candidate{}, fmt.Errorf("scenario-to-desktop omitted intended target %q", target.ID)
+			return nil, fmt.Errorf("scenario-to-desktop omitted intended target %q", target.ID)
 		}
-		if !signedArtifact(ref, expectedSigner) {
-			return releases.Candidate{}, fmt.Errorf("scenario-to-desktop artifact for target %q has incomplete bytes or signing identity", target.ID)
+		if !signedArtifact(ref, intent.ExpectedLinuxSignerRef) {
+			return nil, fmt.Errorf("scenario-to-desktop artifact for target %q has incomplete bytes or signing identity", target.ID)
 		}
-		artifacts = append(artifacts, releases.CandidateArtifact{Target: target, ImmutableRef: "s2d-custody:" + ref.GetObjectId(), Digest: ref.GetSha256(), SizeBytes: ref.GetSize(), SignatureDigest: ref.GetSignatureDigest(), SignerRef: ref.GetSignerRef()})
+		artifacts = append(artifacts, releases.CandidateArtifact{
+			Target: target, ImmutableRef: custodyPrefix + ref.GetObjectId(), Digest: ref.GetSha256(),
+			SizeBytes: ref.GetSize(), SignatureDigest: ref.GetSignatureDigest(), SignerRef: ref.GetSignerRef(),
+		})
 	}
-	return (releases.Candidate{SourceRevision: intent.CandidateCommit, ProfileRevision: intent.ProfileRevision, BuildInputs: buildIdentity.GetBuildInputs(),
-		DependencyLockDigest: buildIdentity.GetDependencyLockDigest(), PolicyDigest: intent.PolicyDigest, CapabilityDeclaration: intent.CapabilityDeclaration, Artifacts: artifacts}).Canonical()
+	if intent.ProfileID == releases.CloudA2ProfileID {
+		bundle := response.GetSource().GetBundleSha256()
+		if len(artifacts) != 1 || artifacts[0].Target.Format != "tar.gz" || artifacts[0].Digest != "sha256:"+bundle ||
+			response.GetSourceBuildIdentity().GetBuildInputs()["cloud_bundle_sha256"] != bundle {
+			return nil, fmt.Errorf("the signed Web Console staging artifact differs from the exact cloud bundle")
+		}
+	}
+	return artifacts, nil
 }
 
 func verifyIntent(record *releases.CandidateIntentRecord, response *pipelinev1.MaterializeCandidateArtifactResponse) error {
@@ -80,7 +96,7 @@ func verifyIntent(record *releases.CandidateIntentRecord, response *pipelinev1.M
 	if err != nil {
 		return err
 	}
-	if !candidateIntentsEqual(wantIntent, response.GetIntent()) {
+	if !proto.Equal(wantIntent, response.GetIntent()) {
 		return fmt.Errorf("scenario-to-desktop echoed a different candidate intent")
 	}
 	return nil
@@ -91,25 +107,33 @@ func verifySource(intent releases.CandidateIntent, response *pipelinev1.Material
 	if source == nil || source.GetReleaseDigest() != intent.SourceReleaseDigest || source.GetSourceCommit() != intent.CandidateCommit || source.GetSourceSnapshot() != "pinned-git-commit" || !isDigest(source.GetSourceContentManifestSha256()) || !isDigest(source.GetBundleSha256()) {
 		return fmt.Errorf("scenario-to-desktop source provenance does not match the exact candidate intent")
 	}
-	buildIdentity := response.GetSourceBuildIdentity()
-	if buildIdentity == nil || strings.TrimSpace(buildIdentity.GetDependencyLockDigest()) == "" || len(buildIdentity.GetBuildInputs()) == 0 {
+	return verifyBuildInputs(intent, source.GetBundleSha256(), response.GetSourceBuildIdentity())
+}
+
+func verifyBuildInputs(intent releases.CandidateIntent, bundle string, buildIdentity *pipelinev1.CandidateBuildIdentity) error {
+	if buildIdentity == nil || !isDigest(strings.TrimPrefix(buildIdentity.GetDependencyLockDigest(), "sha256:")) || len(buildIdentity.GetBuildInputs()) == 0 {
 		return fmt.Errorf("scenario-to-desktop omitted source-derived dependency lock or build inputs")
+	}
+	inputs := buildIdentity.GetBuildInputs()
+	if inputs["source.scenario"] != intent.Scenario || inputs["source.commit"] != intent.CandidateCommit || inputs["source.release_digest"] != intent.SourceReleaseDigest || inputs["source.bundle_sha256"] != bundle || inputs["linux_signer_ref"] != intent.ExpectedLinuxSignerRef {
+		return fmt.Errorf("scenario-to-desktop build inputs differ from the requested app, source or signer")
 	}
 	return nil
 }
 
-func indexArtifacts(intent releases.CandidateIntent, response *pipelinev1.MaterializeCandidateArtifactResponse) (map[string]*pipelinev1.CandidateArtifactRef, error) {
+func indexArtifacts(intent releases.CandidateIntent, response *pipelinev1.MaterializeCandidateArtifactResponse) (map[releases.TargetIdentity]*pipelinev1.CandidateArtifactRef, error) {
 	if len(response.GetArtifacts()) != len(intent.Targets) {
 		return nil, fmt.Errorf("scenario-to-desktop returned %d artifacts for %d intended targets", len(response.GetArtifacts()), len(intent.Targets))
 	}
-	byTarget := make(map[string]*pipelinev1.CandidateArtifactRef, len(response.GetArtifacts()))
+	byTarget := make(map[releases.TargetIdentity]*pipelinev1.CandidateArtifactRef, len(response.GetArtifacts()))
 	for _, ref := range response.GetArtifacts() {
-		if ref == nil || ref.GetTargetIdentity() == nil {
+		target := ref.GetTargetIdentity()
+		if target == nil {
 			return nil, fmt.Errorf("scenario-to-desktop returned an artifact without target identity")
 		}
-		key := targetKey(ref.GetTargetIdentity())
+		key := releases.TargetIdentity{ID: target.Id, Platform: target.Platform, OS: target.Os, Architecture: target.Architecture, Format: target.Format}
 		if _, exists := byTarget[key]; exists {
-			return nil, fmt.Errorf("scenario-to-desktop returned duplicate artifact target %q", ref.GetTargetIdentity().GetId())
+			return nil, fmt.Errorf("scenario-to-desktop returned duplicate artifact target %q", key.ID)
 		}
 		byTarget[key] = ref
 	}
@@ -117,38 +141,50 @@ func indexArtifacts(intent releases.CandidateIntent, response *pipelinev1.Materi
 	return byTarget, nil
 }
 
-func targetKey(target *pipelinev1.CandidateTargetIdentity) string {
-	if target == nil {
-		return ""
-	}
-	return strings.Join([]string{target.GetId(), target.GetPlatform(), target.GetOs(), target.GetArchitecture(), target.GetFormat()}, "\x00")
-}
-
 func isDigest(value string) bool {
-	if len(value) != 64 {
-		return false
-	}
-	for _, char := range value {
-		if !((char >= '0' && char <= '9') || (char >= 'a' && char <= 'f')) {
-			return false
-		}
-	}
-	return true
-}
-
-func isSignatureDigest(value string) bool {
-	const prefix = "sha512:"
-	if !strings.HasPrefix(value, prefix) || len(value) != len(prefix)+128 {
-		return false
-	}
-	for _, char := range value[len(prefix):] {
-		if !((char >= '0' && char <= '9') || (char >= 'a' && char <= 'f')) {
-			return false
-		}
-	}
-	return true
+	return len(value) == 64 && strings.Trim(value, "0123456789abcdef") == ""
 }
 
 func signedArtifact(ref *pipelinev1.CandidateArtifactRef, expectedSigner string) bool {
-	return isDigest(ref.GetSha256()) && ref.GetObjectId() != "" && ref.GetSize() > 0 && isSignatureDigest(ref.GetSignatureDigest()) && ref.GetSignerRef() == expectedSigner
+	digest, sha256 := strings.CutPrefix(ref.GetSha256(), "sha256:")
+	signature, sha512 := strings.CutPrefix(ref.GetSignatureDigest(), "sha512:")
+	return sha256 && isDigest(digest) && sha512 && len(signature) == 128 && strings.Trim(signature, "0123456789abcdef") == "" &&
+		ref.GetObjectId() != "" && !strings.ContainsAny(ref.GetObjectId(), "/\\?#") && ref.GetSize() > 0 && ref.GetSignerRef() == expectedSigner
+}
+
+func candidateOwnerError(err error) error {
+	switch code := connect.CodeOf(err); code {
+	case connect.CodeFailedPrecondition, connect.CodeInvalidArgument, connect.CodePermissionDenied, connect.CodeDeadlineExceeded, connect.CodeCanceled:
+		return connect.NewError(code, err)
+	default:
+		return connect.NewError(connect.CodeUnavailable, err)
+	}
+}
+
+// A prebuild has no final candidate ID. Record it in custody only after
+// computing it from the returned bytes. Retrying this call must never build.
+func (s releasesService) bindRetainedCandidate(ctx context.Context, record *releases.CandidateRecord, materialized *pipelinev1.MaterializeCandidateArtifactResponse) error {
+	if record == nil || len(materialized.GetArtifacts()) != 1 {
+		return connect.NewError(connect.CodeFailedPrecondition, errors.New("one finalized artifact is required for qualification"))
+	}
+	a := materialized.GetArtifacts()[0]
+	intent := materialized.GetIntent()
+	q := &pipelinev1.CandidateQualificationBinding{
+		Scenario: intent.GetScenario(), ProfileId: intent.GetProfileId(), CandidateCommit: intent.GetCandidateCommit(),
+		ArtifactManifestDigest: record.ArtifactManifestDigest, Targets: []string{a.GetTargetIdentity().GetId()},
+		Channel: intent.GetChannel(), PolicyVersion: intent.GetPolicyVersion(), CandidateId: record.ID,
+		DestinationRevisionId: intent.GetDestinationRevisionId(), AuthorizationEpoch: intent.GetAuthorizationEpoch(),
+	}
+	expected := proto.Clone(materialized).(*pipelinev1.MaterializeCandidateArtifactResponse)
+	expected.Qualification = q
+	response, err := s.candidateMaterializer.MaterializeCandidateArtifact(ctx, &pipelinev1.MaterializeCandidateArtifactRequest{
+		CandidateIntentId: materialized.GetCandidateIntentId(), Intent: intent, RetainedObjectId: a.GetObjectId(), Qualification: q,
+	})
+	if err != nil {
+		return candidateOwnerError(err)
+	}
+	if !proto.Equal(expected, response) {
+		return connect.NewError(connect.CodeFailedPrecondition, errors.New("scenario-to-desktop did not confirm qualification for this exact retained artifact"))
+	}
+	return nil
 }

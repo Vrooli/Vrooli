@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"crypto/sha256"
 	shophandler "deployment-manager/handlers/shops"
 	"deployment-manager/internal/listing"
 	"deployment-manager/internal/office"
@@ -98,9 +99,23 @@ const reviewRevision = "1234567890abcdef1234567890abcdef12345678"
 func seedDirectory(t *testing.T, repo *profiles.SQLRepository, h *shophandler.Handler) {
 	var writes atomic.Int32
 	endpoint := "/api/v1/package/" + reviewPluginID
+	archive := []byte("private test package")
+	archiveSHA := fmt.Sprintf("%x", sha256.Sum256(archive))
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		expected := map[string]string{"profile_id": "nooch", "scenario": "nutrition-planner", "source_revision": reviewRevision, "digest": streetDigest, "channel": "stable", "coordinate": reviewCoordinate}
 		switch r.Method + " " + r.URL.RequestURI() {
+		case "GET /api/v1/preparation/nutrition-planner?download=fedcba9876543210&profile=nooch&sha256=" + archiveSHA:
+			_, _ = w.Write(archive)
+		case "GET /api/v1/preparation/nutrition-planner?profile=nooch", "POST /api/v1/preparation/nutrition-planner?profile=nooch":
+			report := map[string]any{"scenario": "nutrition-planner", "version": "1.2.1", "eligible": true, "tool": "nooch-recipes", "service_client": true, "coordinate": reviewCoordinate}
+			if r.Method == "POST" {
+				var in map[string]string
+				if err := json.NewDecoder(r.Body).Decode(&in); err != nil || in["action"] != "compose" || in["source_revision"] != "" {
+					t.Error("invalid local package request", in, err)
+				}
+				report["candidate"] = map[string]any{"id": "fedcba9876543210", "version": "1.2.1", "source_revision": "working-tree", "digest": "sha256:" + archiveSHA, "checked_at": "2026-12-26T19:13:00Z", "conformant": true, "rehearsed": true}
+			}
+			json.NewEncoder(w).Encode(report)
 		case "GET " + endpoint:
 			json.NewEncoder(w).Encode(map[string]any{"package": map[string]string{"scenario": expected["scenario"], "source_revision": reviewRevision, "digest": streetDigest, "id": reviewPluginID}})
 		case "POST " + endpoint + "/publication":

@@ -3,7 +3,9 @@ package releases
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -13,28 +15,59 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 )
 
-// RequestCloudTeardown persists the exact CM release intent before calling the
-// owner. Retries use the same stable CM key and reconcile through exact receipt
-// readback; browser input supplies only the canonical operation ID.
+const (
+	checkRetirement   = "check"
+	cancelReservation = "cancel-reservation"
+	retryRetirement   = "retry"
+	importRetirement  = "import-retirement"
+)
+
+var (
+	ErrRetirementMissing = errors.New("retirement receipt not found")
+	ErrRetirementTarget  = errors.New("retirement target does not match")
+)
+
+// RequestCloudTeardown only authorizes dispatch on a first confirmation or
+// an explicit retry. Replaying a saved submission only reads its receipt.
 func (h *Handler) RequestCloudTeardown(w http.ResponseWriter, r *http.Request) {
 	if !h.requireExecutionAuthorization(w, r) {
 		return
 	}
-	operationID := strings.TrimSpace(mux.Vars(r)["operation_id"])
-	operation := h.computeOperation(w, r, operationID)
-	if operation == nil {
+	intent, ok := retirementIntent(r.URL.RawQuery)
+	if !ok || r.Method != http.MethodPost {
+		shared.JSONError(w, "unknown retirement action", http.StatusBadRequest)
 		return
 	}
-	if operation.Status != OperationComplete && operation.Status != OperationCanceled {
-		shared.JSONError(w, "teardown is available only for a completed or explicitly cancelled release", http.StatusConflict)
+	id := strings.TrimSpace(mux.Vars(r)["operation_id"])
+	if h.computeOperation(w, r, id) == nil {
 		return
 	}
-	leaseCtx, fenced, lease := h.claimCloudOperation(w, r, operationID, 30*time.Minute, "another release worker still owns this operation")
+	ctx, fenced, lease := h.claimCloudOperation(w, r, id, 30*time.Minute, "another release worker still owns this operation")
 	if lease == nil {
 		return
 	}
-	defer fenced.ReleaseOperationLease(context.WithoutCancel(leaseCtx), lease)
-	h.teardownUnderLease(w, leaseCtx, operationID)
+	defer func() { _ = fenced.ReleaseOperationLease(context.WithoutCancel(ctx), lease) }()
+	op := h.computeOperation(w, r.WithContext(ctx), id)
+	if op == nil {
+		return
+	}
+	request := op.computeSnapshot(w)
+	if request == nil {
+		return
+	}
+	h.teardownTarget(w, r.WithContext(ctx), op, request, intent)
+}
+
+func retirementIntent(raw string) (string, bool) {
+	if raw == "" {
+		return "", true
+	}
+	params, err := url.ParseQuery(raw)
+	if err != nil || len(params) != 1 || len(params["intent"]) != 1 {
+		return "", false
+	}
+	intent := params.Get("intent")
+	return intent, intent == checkRetirement || intent == cancelReservation || intent == retryRetirement || intent == importRetirement
 }
 
 func (h *Handler) computeOperation(w http.ResponseWriter, r *http.Request, operationID string) *Operation {
@@ -47,7 +80,7 @@ func (h *Handler) computeOperation(w http.ResponseWriter, r *http.Request, opera
 		shared.JSONError(w, "release operation was not found", http.StatusNotFound)
 		return nil
 	}
-	if operation.ID != operationIDForRelease(operation.ReleaseID) {
+	if operation.ID != operationID || operation.ID != operationIDForRelease(operation.ReleaseID) {
 		shared.JSONError(w, "release operation identity is not canonical", http.StatusConflict)
 		return nil
 	}
@@ -63,90 +96,127 @@ func (operation *Operation) computeSnapshot(w http.ResponseWriter) *durableDeplo
 	return &request
 }
 
-func (h *Handler) teardownUnderLease(w http.ResponseWriter, leaseCtx context.Context, operationID string) {
-	operation, err := h.repo.GetOperation(leaseCtx, operationID)
-	if err != nil || operation == nil || operation.ID != operationIDForRelease(operation.ReleaseID) || (operation.Status != OperationComplete && operation.Status != OperationCanceled) {
-		shared.JSONError(w, "release operation changed or is not teardown eligible", http.StatusConflict)
+func (h *Handler) teardownTarget(w http.ResponseWriter, r *http.Request, op *Operation, request *durableDeployRequest, intent string) {
+	if intent == importRetirement {
+		h.importRetirement(w, r, op, request)
 		return
 	}
-	request := operation.computeSnapshot(w)
+	fresh := request.CloudTeardownReceipt == nil
+	if fresh && !h.prepareRetirement(w, r, op, request, intent) {
+		return
+	}
+	if !op.validRetirement(w, request) {
+		return
+	}
+	switch request.CloudTeardownReceipt.State {
+	case "pending", "ambiguous":
+		if intent == retryRetirement && !h.confirmRetirementRetry(w, r, op, *request) {
+			return
+		}
+		if !h.releaseTarget(w, r.Context(), op, request, fresh, intent) {
+			return
+		}
+	}
+	hydrateOperationCloudComputeRefs(op)
+	shared.JSONOK(w, op)
+}
+
+func (op *Operation) validRetirement(w http.ResponseWriter, request *durableDeployRequest) bool {
 	if request == nil {
-		return
+		return false
 	}
-	h.teardownTarget(w, leaseCtx, operationID, operation, *request)
+	if validateCloudAcquireReceipt(op.ID, *request) != nil || validateCloudTeardownReceipt(op.ID, *request) != nil {
+		shared.JSONError(w, "The saved retirement does not match this server order. Check the original receipts in Compute Manager.", http.StatusConflict)
+		return false
+	}
+	return true
 }
 
-func (h *Handler) teardownTarget(w http.ResponseWriter, leaseCtx context.Context, operationID string, operation *Operation, request durableDeployRequest) {
-	receipt := request.CloudTeardownReceipt
-	if receipt == nil {
-		var buildErr error
-		receipt, buildErr = pendingCloudTeardown(operationID, request, time.Now().UTC())
-		if buildErr != nil {
-			shared.JSONError(w, "teardown refused before effect: "+buildErr.Error(), http.StatusConflict)
-			return
-		}
-		if !saveCloudTeardown(leaseCtx, h, operationID, &request, operation, receipt, w) {
-			return
-		}
+func (h *Handler) prepareRetirement(w http.ResponseWriter, r *http.Request, op *Operation, request *durableDeployRequest, intent string) bool {
+	if intent == checkRetirement || intent == retryRetirement {
+		shared.JSONError(w, "No retirement request is saved for this operation.", http.StatusConflict)
+		return false
 	}
-	if err := validateCloudTeardownReceipt(operationID, request); err != nil {
-		shared.JSONError(w, "persisted teardown standing is invalid", http.StatusConflict)
-		return
+	if !h.requireRecoveryAuthorization(w, r) {
+		return false
 	}
-	// A terminal receipt is immutable and replayed without another owner call.
-	if receipt.State == "released" || receipt.State == "refused" || receipt.State == "failed" {
-		hydrateOperationCloudComputeRefs(operation)
-		shared.JSONOK(w, operation)
-		return
+	if intent == cancelReservation {
+		return h.cancelReservation(w, r.Context(), op, request)
 	}
+	receipt, err := pendingCloudTeardown(op.ID, *request, time.Now().UTC())
+	if err != nil {
+		shared.JSONError(w, "teardown refused before effect: "+err.Error(), http.StatusConflict)
+		return false
+	}
+	// An adopted server only detaches from Compute Manager. A canceled
+	// managed order requires the explicit pre-deployment decision above.
+	if op.Status != OperationComplete && !(op.Status == OperationCanceled && receipt.Provider == "adopted-vps") {
+		shared.JSONError(w, "Only a completed release can retire a server here. For an unused staging server, confirm cancellation of its reservation.", http.StatusConflict)
+		return false
+	}
+	return saveCloudTeardown(r.Context(), h, op.ID, request, op, receipt, w)
+}
+
+func (h *Handler) releaseTarget(w http.ResponseWriter, ctx context.Context, op *Operation, request *durableDeployRequest, fresh bool, intent string) bool {
 	if h.cloudComputeReleaser == nil {
-		hydrateOperationCloudComputeRefs(operation)
-		shared.JSONOK(w, operation)
-		return
+		if intent == checkRetirement || intent == retryRetirement {
+			shared.JSONError(w, "Compute Manager is unavailable. Check the receipt again later.", http.StatusServiceUnavailable)
+			return false
+		}
+		return true
 	}
-	h.releaseTarget(w, leaseCtx, operationID, operation, request, receipt)
+	receipt := request.CloudTeardownReceipt
+	result, err := h.cloudComputeReleaser.ReleaseCloudCompute(ctx, CloudReleaseRequest{
+		AllowRelease: fresh || intent == retryRetirement, IdempotencyKey: receipt.TeardownKey, InstanceID: receipt.InstanceID,
+		Provider: receipt.Provider, ProviderInstanceID: receipt.ProviderInstanceID,
+	})
+	owner := &instancev1.ReleaseReceipt{}
+	if err != nil || result == nil || !decodeReleaseOwner(result.Receipt, owner, receipt) {
+		if !receipt.unconfirmed(w, err, fresh) {
+			return false
+		}
+	} else {
+		receipt.applyRetirement(owner, result.Receipt)
+	}
+	if err := validateCloudTeardownReceipt(op.ID, *request); err != nil {
+		shared.JSONError(w, "Compute Manager receipt failed exact validation: "+err.Error(), http.StatusConflict)
+		return false
+	}
+	return saveCloudTeardown(ctx, h, op.ID, request, op, receipt, w)
 }
 
-func (h *Handler) releaseTarget(w http.ResponseWriter, leaseCtx context.Context, operationID string, operation *Operation, request durableDeployRequest, receipt *CloudTeardownReceipt) {
-	finish := func() {
-		if !saveCloudTeardown(leaseCtx, h, operationID, &request, operation, receipt, w) {
-			return
+func (receipt *CloudTeardownReceipt) unconfirmed(w http.ResponseWriter, err error, fresh bool) bool {
+	message, status := "Compute Manager could not confirm retirement. Check the saved request before retrying.", http.StatusServiceUnavailable
+	switch {
+	case errors.Is(err, ErrRetirementMissing):
+		message, status = "Compute Manager has no retirement receipt for this request.", http.StatusConflict
+		if len(receipt.OwnerReceipt) > 0 {
+			message += " The earlier receipt is still saved. Check the server in Compute Manager."
 		}
-		hydrateOperationCloudComputeRefs(operation)
-		shared.JSONOK(w, operation)
+	case errors.Is(err, ErrRetirementTarget):
+		message, status = "The server details no longer match this order. Check the original server in Compute Manager.", http.StatusConflict
 	}
-	// Adopted VPS is passed through CM's release operation, whose owner contract
-	// is detach-only; DM never calls a provider or supplies a host-destroy action.
-	result, releaseErr := h.cloudComputeReleaser.ReleaseCloudCompute(leaseCtx, CloudReleaseRequest{IdempotencyKey: receipt.TeardownKey, InstanceID: receipt.InstanceID, Provider: receipt.Provider, ProviderInstanceID: receipt.ProviderInstanceID})
-	if releaseErr != nil || result == nil || len(result.Receipt) == 0 {
-		receipt.State = "ambiguous"
-		if releaseErr != nil {
-			receipt.Reason = "Compute Manager receipt readback is unavailable; release remains blocked: " + releaseErr.Error()
-		} else {
-			receipt.Reason = "Compute Manager returned no exact release receipt; release remains blocked"
-		}
-		finish()
-		return
+	// A failed read cannot supersede any earlier owner evidence.
+	if !fresh {
+		shared.JSONError(w, message, status)
+		return false
 	}
-	owner := &instancev1.ReleaseReceipt{}
-	if !decodeReleaseOwner(result.Receipt, owner, receipt) {
-		receipt.State, receipt.Reason = "ambiguous", "Compute Manager returned a mismatched release receipt; release remains blocked"
-		finish()
-		return
-	}
-	ownerState := map[instancev1.ReleaseState]string{instancev1.ReleaseState_RELEASE_STATE_PENDING: "pending", instancev1.ReleaseState_RELEASE_STATE_RELEASED: "released", instancev1.ReleaseState_RELEASE_STATE_REFUSED: "refused", instancev1.ReleaseState_RELEASE_STATE_FAILED: "failed", instancev1.ReleaseState_RELEASE_STATE_AMBIGUOUS: "ambiguous"}[owner.GetState()]
-	if ownerState == "" {
-		ownerState = "ambiguous"
-	}
-	receipt.State, receipt.Reason, receipt.OwnerReceipt = ownerState, owner.GetReason(), append(json.RawMessage(nil), result.Receipt...)
+	receipt.State, receipt.Reason = "ambiguous", message
+	return true
+}
+
+func (receipt *CloudTeardownReceipt) applyRetirement(owner *instancev1.ReleaseReceipt, raw json.RawMessage) {
+	state := map[instancev1.ReleaseState]string{
+		instancev1.ReleaseState_RELEASE_STATE_PENDING:   "pending",
+		instancev1.ReleaseState_RELEASE_STATE_RELEASED:  "released",
+		instancev1.ReleaseState_RELEASE_STATE_REFUSED:   "refused",
+		instancev1.ReleaseState_RELEASE_STATE_FAILED:    "failed",
+		instancev1.ReleaseState_RELEASE_STATE_AMBIGUOUS: "ambiguous",
+	}[owner.GetState()]
+	receipt.State, receipt.Reason, receipt.OwnerReceipt = state, owner.GetReason(), append(json.RawMessage(nil), raw...)
 	if receipt.Reason == "" {
-		receipt.Reason = "Compute Manager release state: " + ownerState
+		receipt.Reason = "Compute Manager release state: " + state
 	}
-	if err := validateCloudTeardownReceipt(operationID, request); err != nil {
-		shared.JSONError(w, "Compute Manager receipt failed exact validation: "+err.Error(), http.StatusConflict)
-		return
-	}
-	finish()
 }
 
 func decodeReleaseOwner(raw json.RawMessage, owner *instancev1.ReleaseReceipt, receipt *CloudTeardownReceipt) bool {

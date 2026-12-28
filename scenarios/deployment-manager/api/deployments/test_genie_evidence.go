@@ -15,7 +15,11 @@ import (
 	validationconnect "github.com/vrooli/vrooli/packages/proto/gen/go/test-genie/v1/validation/validation_v1connect"
 )
 
-const testGenieEvidencePrincipal = "deployment-manager-test-genie-qualification"
+const (
+	testGenieEvidencePrincipal = "deployment-manager-test-genie-qualification"
+	testGenieEvidenceAudience  = "scenario-authenticator:test-genie"
+	testGenieEvidenceScope     = "test-genie:qualification"
+)
 
 // TestGenieEvidenceClient uses the separately provisioned DM Test Genie identity.
 // Construction does not issue credentials; missing credentials fail closed when
@@ -30,7 +34,7 @@ func NewTestGenieEvidenceClient() *TestGenieEvidenceClient {
 		client: &http.Client{Timeout: 45 * time.Minute},
 		tokens: servicetoken.New(servicetoken.Config{
 			Name:   "deployment-manager Test Genie evidence production",
-			Expect: servicetoken.ExpectIdentity(testGenieEvidencePrincipal, "scenario-authenticator:default", "test-genie:write"),
+			Expect: servicetoken.ExpectIdentity(testGenieEvidencePrincipal, testGenieEvidenceAudience, testGenieEvidenceScope),
 			Credential: func(context.Context) (string, error) {
 				authority, err := credentialauthority.Default()
 				if err != nil {

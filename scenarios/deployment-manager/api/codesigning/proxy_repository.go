@@ -13,7 +13,10 @@ import (
 	"strings"
 	"time"
 
+	"connectrpc.com/connect"
 	"deployment-manager/shared"
+	desktop "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-desktop/v1/domain"
+	"github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-desktop/v1/domain/domainconnect"
 )
 
 // ScenarioLookup provides the ability to get scenario name from profile ID.
@@ -116,56 +119,44 @@ func (r *ProxyRepository) getScenarioName(ctx context.Context, profileID string)
 	return scenario, nil
 }
 
-// signingConfigResponse is the response format from scenario-to-desktop's signing API.
-type signingConfigResponse struct {
-	Scenario   string         `json:"scenario"`
-	Config     *SigningConfig `json:"config"`
-	ConfigPath string         `json:"config_path"`
-}
-
-// Get retrieves the signing config for a profile by calling scenario-to-desktop's API.
+// Get reads the same signing configuration used by the desktop owner.
+// The configuration is scenario-scoped. A profile never owns a copy of a key.
 func (r *ProxyRepository) Get(ctx context.Context, profileID string) (*SigningConfig, error) {
 	scenario, err := r.getScenarioName(ctx, profileID)
 	if err != nil {
-		// Translate scenario lookup errors to profile not found
 		return nil, ErrProfileNotFound
 	}
-
-	endpoint, err := r.endpoint(ctx, fmt.Sprintf("/api/v1/signing/%s", scenario))
+	base, err := r.endpoint(ctx, "")
 	if err != nil {
 		return nil, err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil) //nolint:gosec // baseURL is validated at discovery/override boundaries
-	if err != nil {
-		return nil, fmt.Errorf("create request: %w", err)
-	}
-
-	resp, err := r.httpClient.Do(req) //nolint:gosec // request target was built from the validated service base URL
-	if err != nil {
-		return nil, fmt.Errorf("call signing API: %w", err)
-	}
-	defer resp.Body.Close()
-
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, fmt.Errorf("read response: %w", err)
-	}
-
-	if resp.StatusCode == http.StatusNotFound {
-		// No signing config exists for this scenario
+	client := domainconnect.NewSigningServiceClient(r.httpClient, base)
+	response, err := client.GetSigningConfig(ctx, connect.NewRequest(&desktop.SigningScenarioRequest{ScenarioName: scenario}))
+	if connect.CodeOf(err) == connect.CodeNotFound {
 		return nil, nil
 	}
-
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("signing API returned status %d: %s", resp.StatusCode, string(body))
+	if err != nil {
+		return nil, fmt.Errorf("read signing status: %w", err)
 	}
-
-	var result signingConfigResponse
-	if err := json.Unmarshal(body, &result); err != nil {
-		return nil, fmt.Errorf("parse response: %w", err)
+	config := response.Msg.GetConfig()
+	if config == nil {
+		return nil, nil
 	}
-
-	return result.Config, nil
+	result := &SigningConfig{Enabled: config.GetEnabled()}
+	if linux := config.GetLinux(); linux != nil {
+		result.Linux = &LinuxSigningConfig{Managed: strings.TrimSpace(linux.GetManagedKey().GetLogicalId()) != "", GPGKeyID: linux.GetGpgKeyId(), GPGPassphraseEnv: linux.GetPassphraseEnv(), GPGHomedir: linux.GetKeyringPath()}
+	}
+	if w := config.GetWindows(); w != nil {
+		result.Windows = &WindowsSigningConfig{
+			CertificateSource: strings.ToLower(strings.TrimPrefix(w.GetCertificateSource().String(), "CERTIFICATE_SOURCE_")),
+			CertificateFile:   w.GetCertificatePath(), CertificatePasswordEnv: w.GetPasswordEnv(), CertificateThumbprint: w.GetCertificateThumbprint(), TimestampServer: w.GetTimestampServer(),
+			SignAlgorithm: strings.ToLower(strings.TrimPrefix(w.GetSignAlgorithm().String(), "SIGN_ALGORITHM_")),
+		}
+	}
+	if m := config.GetMacos(); m != nil {
+		result.MacOS = &MacOSSigningConfig{Identity: m.GetIdentity(), TeamID: m.GetTeamId(), HardenedRuntime: m.GetHardenedRuntime(), Notarize: m.GetNotarize(), EntitlementsFile: m.GetEntitlementsPath(), ProvisioningProfile: m.GetProvisioningProfile()}
+	}
+	return result, nil
 }
 
 // Save stores the signing config for a profile by calling scenario-to-desktop's API.

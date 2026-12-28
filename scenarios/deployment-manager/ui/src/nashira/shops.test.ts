@@ -3,7 +3,7 @@ import { request, readShops, status } from "./shops";
 afterEach(() => vi.unstubAllGlobals());
 it("orders registered shops first and scopes reads to an encoded destination", async () => {
   const fetcher = vi
-    .fn()
+    .fn<typeof fetch>()
     .mockResolvedValue(
       Response.json({ shops: [{ id: "future" }, { id: "ios" }] }),
     );
@@ -14,8 +14,9 @@ it("orders registered shops first and scopes reads to an encoded destination", a
   ]);
   expect(fetcher).toHaveBeenCalledWith(
     expect.stringContaining("shops?app=a%26b&platform=linux&profile=d%3F"),
-    { cache: "no-store" },
+    expect.objectContaining({ cache: "no-store" }),
   );
+  expect(fetcher.mock.calls[0]?.[1]?.signal).toBeInstanceOf(AbortSignal);
   expect(status("In review").label).toBe("In review");
   expect(status("unknown").label).toBe("Not sure");
 });

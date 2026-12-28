@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"hash/fnv"
+	"image"
 	"image/png"
 	"io"
 	"net/http"
@@ -72,8 +73,8 @@ func readIcon(dir string, display bool) []byte {
 			continue
 		}
 		data, err := io.ReadAll(io.LimitReader(f, 1<<20))
-		f.Close()
-		if err != nil || len(data) == 1<<20 {
+		closeErr := f.Close()
+		if err != nil || closeErr != nil || len(data) == 1<<20 {
 			continue
 		}
 
@@ -91,21 +92,8 @@ func cleanIcon(data []byte, display bool) []byte {
 		if err != nil {
 			return nil
 		}
-		if display {
-			// Scaffolding can supply a flat grey square or fully transparent PNG.
-			varied := false
-			first := img.At(0, 0)
-			for y := 0; y < info.Height && !varied; y++ {
-				for x := 0; x < info.Width; x++ {
-					if img.At(x, y) != first {
-						varied = true
-						break
-					}
-				}
-			}
-			if !varied {
-				return nil
-			}
+		if display && flatIcon(img) {
+			return nil
 		}
 		var clean bytes.Buffer
 		if png.Encode(&clean, img) == nil {
@@ -114,6 +102,20 @@ func cleanIcon(data []byte, display bool) []byte {
 	}
 
 	return nil
+}
+
+// A scaffold can supply a flat grey square or a fully transparent PNG.
+func flatIcon(img image.Image) bool {
+	bounds := img.Bounds()
+	first := img.At(bounds.Min.X, bounds.Min.Y)
+	for y := bounds.Min.Y; y < bounds.Max.Y; y++ {
+		for x := bounds.Min.X; x < bounds.Max.X; x++ {
+			if img.At(x, y) != first {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // Only ASCII letters and digits reach the SVG text node. No scenario

@@ -10,10 +10,12 @@ import (
 	"strconv"
 	"strings"
 
+	"deployment-manager/deployments"
 	"deployment-manager/releases"
 
 	"connectrpc.com/connect"
 	releasesv1 "github.com/vrooli/vrooli/packages/proto/gen/go/deployment-manager/v1/releases"
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 type releasesService struct{ *Handler }
@@ -111,6 +113,21 @@ func (s releasesService) ResumeCloudOperation(ctx context.Context, req *connect.
 	return connect.NewResponse(&releasesv1.GetReleaseOperationResponse{Operation: operation}), nil
 }
 
+func (s releasesService) CheckStagingOrder(ctx context.Context, req *connect.Request[releasesv1.CheckStagingOrderRequest]) (*connect.Response[releasesv1.GetReleaseOperationResponse], error) {
+	if req == nil || req.Msg == nil || strings.TrimSpace(req.Msg.GetOperationId()) == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("operation_id is required"))
+	}
+	response, err := s.invoke(ctx, http.MethodPost, "/api/v1/release-operations/"+url.PathEscape(req.Msg.GetOperationId())+"/check-staging-order", nil, s.checkStagingOrder, map[string]string{"operation_id": req.Msg.GetOperationId()}, nil)
+	if err != nil {
+		return nil, err
+	}
+	operation, err := releaseOperation(response.Msg.AsInterface())
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&releasesv1.GetReleaseOperationResponse{Operation: operation}), nil
+}
+
 func (s releasesService) ResumeCloudVerification(ctx context.Context, req *connect.Request[releasesv1.ResumeCloudVerificationRequest]) (*connect.Response[releasesv1.GetReleaseOperationResponse], error) {
 	if req == nil || req.Msg == nil || strings.TrimSpace(req.Msg.GetOperationId()) == "" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("operation_id is required"))
@@ -126,11 +143,67 @@ func (s releasesService) ResumeCloudVerification(ctx context.Context, req *conne
 	return connect.NewResponse(&releasesv1.GetReleaseOperationResponse{Operation: operation}), nil
 }
 
-func (s releasesService) RequestCloudTeardown(ctx context.Context, req *connect.Request[releasesv1.RequestCloudTeardownRequest]) (*connect.Response[releasesv1.GetReleaseOperationResponse], error) {
+func (s releasesService) CloseUnapprovedCloudRelease(ctx context.Context, req *connect.Request[releasesv1.CloseUnapprovedCloudReleaseRequest]) (*connect.Response[releasesv1.GetReleaseOperationResponse], error) {
 	if req == nil || req.Msg == nil || strings.TrimSpace(req.Msg.GetOperationId()) == "" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("operation_id is required"))
 	}
-	response, err := s.invoke(ctx, http.MethodPost, "/api/v1/release-operations/"+url.PathEscape(req.Msg.GetOperationId())+"/request-cloud-teardown", nil, s.releaseOperationTeardown, map[string]string{"operation_id": req.Msg.GetOperationId()}, nil)
+	response, err := s.invoke(ctx, http.MethodPost, "/api/v1/release-operations/"+url.PathEscape(req.Msg.GetOperationId())+"/close-unapproved-cloud", nil, s.releaseOperationCloseUnapproved, map[string]string{"operation_id": req.Msg.GetOperationId()}, nil)
+	if err != nil {
+		return nil, err
+	}
+	operation, err := releaseOperation(response.Msg.AsInterface())
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&releasesv1.GetReleaseOperationResponse{Operation: operation}), nil
+}
+
+func (s releasesService) ObserveCloudHealth(ctx context.Context, req *connect.Request[releasesv1.ObserveCloudHealthRequest]) (*connect.Response[releasesv1.ObserveCloudHealthResponse], error) {
+	if req == nil || req.Msg == nil || strings.TrimSpace(req.Msg.OperationId) == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("operation_id is required"))
+	}
+	// Initiating an owner probe requires the same execution capability as
+	// interrupted verification. It does not require a new promotion decision.
+	if err := s.authorizeMethod(ctx, http.MethodPost); err != nil {
+		return nil, err
+	}
+	if s.orchestrator == nil {
+		return nil, connect.NewError(connect.CodeUnavailable, deployments.ErrCloudObservationUnavailable)
+	}
+	sample, err := s.orchestrator.ObserveCloudHealth(ctx, req.Msg.OperationId)
+	if errors.Is(err, deployments.ErrCloudObservationUnavailable) {
+		return nil, connect.NewError(connect.CodeUnavailable, err)
+	}
+	if err != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+	}
+	return connect.NewResponse(&releasesv1.ObserveCloudHealthResponse{
+		OperationId: sample.OperationID, ReleaseId: sample.ReleaseID, ProfileId: sample.ProfileID,
+		DeploymentId: sample.DeploymentID, Healthy: sample.Healthy, ObservedAt: timestamppb.New(sample.ObservedAt),
+		ObservedReleaseDigest: sample.ObservedReleaseDigest, ExpectedReleaseDigest: sample.ExpectedReleaseDigest,
+		TlsStatus: sample.TLSStatus, ReasonCode: sample.ReasonCode, Details: sample.Details,
+	}), nil
+}
+
+func (s releasesService) RequestCloudTeardown(ctx context.Context, req *connect.Request[releasesv1.RequestCloudTeardownRequest]) (*connect.Response[releasesv1.GetReleaseOperationResponse], error) {
+	if req == nil || strings.TrimSpace(req.Msg.GetOperationId()) == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("operation_id is required"))
+	}
+	var query url.Values
+	switch req.Msg.GetIntent() {
+	case releasesv1.CloudTeardownIntent_CLOUD_TEARDOWN_INTENT_UNSPECIFIED:
+	case releasesv1.CloudTeardownIntent_CLOUD_TEARDOWN_INTENT_CHECK:
+		query = url.Values{"intent": {"check"}}
+	case releasesv1.CloudTeardownIntent_CLOUD_TEARDOWN_INTENT_CANCEL_RESERVATION:
+		query = url.Values{"intent": {"cancel-reservation"}}
+	case releasesv1.CloudTeardownIntent_CLOUD_TEARDOWN_INTENT_RETRY:
+		query = url.Values{"intent": {"retry"}}
+	case releasesv1.CloudTeardownIntent_CLOUD_TEARDOWN_INTENT_IMPORT_RETIREMENT:
+		query = url.Values{"intent": {"import-retirement"}}
+	default:
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("unknown retirement intent"))
+	}
+	response, err := s.invoke(ctx, http.MethodPost, "/api/v1/release-operations/"+url.PathEscape(req.Msg.GetOperationId())+"/request-cloud-teardown", nil, s.releaseOperationTeardown, map[string]string{"operation_id": req.Msg.GetOperationId()}, query)
 	if err != nil {
 		return nil, err
 	}
@@ -298,6 +371,7 @@ func releaseStartFields(message *releasesv1.StartReleaseRequest) (map[string]int
 		"cloud_spend_quote_idempotency_key": message.GetCloudSpendQuoteIdempotencyKey(),
 		"cloud_compute_manager_instance_id": message.GetCloudComputeManagerInstanceId(),
 		"cloud_acquire_compute":             message.GetCloudAcquireCompute(),
+		"cloud_qualification_receipt_id":    message.GetCloudQualificationReceiptId(),
 		"cloud_acquire_region":              message.GetCloudAcquireRegion(),
 	}
 	if raw := strings.TrimSpace(message.GetCloudManifestJson()); raw != "" {

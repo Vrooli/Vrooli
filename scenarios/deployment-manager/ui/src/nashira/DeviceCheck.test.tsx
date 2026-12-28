@@ -145,6 +145,48 @@ it("pins the Windows check to the imported MSIX and Store channel", async () => 
   });
 });
 
+it.each([true, false])(
+  "checks the latest MSIX for the exact reported Windows version before offering a link (matching %s)",
+  async (matching) => {
+    const old = {
+      ...check,
+      version: "2.0.0",
+      shop: "win",
+      channel: "microsoft_store",
+    };
+    vi.mocked(request).mockImplementation(async (path) =>
+      path.startsWith("shops/win/packages")
+        ? {
+            ...old,
+            status: "local_only",
+            sha256: matching ? old.digest : "b".repeat(64),
+          }
+        : [old],
+    );
+    renderWithProviders(
+      <DeviceChecks
+        {...scope}
+        shop="win"
+        publicRelease
+        version={old.version}
+        digest={old.digest}
+      />,
+    );
+    fireEvent.click(screen.getByText("Check on a Windows PC"));
+    expect(await screen.findByText("View check")).toBeVisible();
+    expect(request).toHaveBeenCalledWith(
+      "shops/win/packages?app=notes&version=2.0.0",
+    );
+    if (matching) {
+      expect(await screen.findByText("Create check link")).toBeEnabled();
+      expect(screen.getByLabelText("Build SHA-256")).toHaveValue(old.digest);
+    } else {
+      expect(await screen.findByText(/latest MSIX for 2.0.0/)).toBeVisible();
+      expect(screen.queryByText("Create check link")).toBeNull();
+    }
+  },
+);
+
 it("groups repeated failures by build, source and update path with links to the original reports", async () => {
   const report = {
     name: "Rosa",

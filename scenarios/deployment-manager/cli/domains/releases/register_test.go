@@ -30,7 +30,7 @@ func TestRegister(t *testing.T) {
 		}
 		names[cmd.Name] = true
 	}
-	for _, name := range []string{"list", "get", "operation", "dossier", "health", "start", "verify", "reconcile", "register-candidate", "register-destination", "recover", "operations", "qualify", "qualification", "wait-qualification", "resume-cloud", "resume-cloud-verification", "reconcile-cloud-recovery", "request-cloud-lease-renewal", "request-cloud-teardown"} {
+	for _, name := range []string{"list", "get", "operation", "dossier", "health", "start", "verify", "reconcile", "register-candidate", "register-destination", "recover", "operations", "qualify", "qualification", "wait-qualification", "resume-cloud", "check-staging-order", "resume-cloud-verification", "observe-cloud-health", "reconcile-cloud-recovery", "request-cloud-lease-renewal", "close-unapproved-cloud-release", "request-cloud-teardown"} {
 		if !names[name] {
 			t.Fatal(name)
 		}

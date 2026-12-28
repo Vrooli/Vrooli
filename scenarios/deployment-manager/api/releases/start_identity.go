@@ -82,6 +82,11 @@ func operationIDForRelease(releaseID string) string {
 	return "release-op-" + releaseID
 }
 
+func (op *Operation) belongsTo(release *Release) bool {
+	return op.ID == operationIDForRelease(release.ID) && op.ReleaseID == release.ID &&
+		op.ProfileID == release.ProfileID && op.IdempotencyKey == release.IdempotencyKey
+}
+
 func releasePlatforms(release *Release) []string {
 	platforms := make([]string, 0, len(release.Platforms))
 	for _, platform := range release.Platforms {
@@ -114,7 +119,10 @@ func sameReleaseRequest(existing *Release, body StartRequest, channel string, pl
 	if !existing.matchesCandidate(body) || existing.ReleaseVersion != body.ReleaseVersion || existing.Channel != channel || existing.ReleaseNotes != body.ReleaseNotes {
 		return false
 	}
-	if body.AuthorizationEpoch != 0 && existing.AuthorizationEpoch != body.AuthorizationEpoch {
+	if existing.ReadinessReviewKey != body.ReadinessReviewKey {
+		return false
+	}
+	if (body.AuthorizationEpoch != 0 || existing.CandidateID != "") && existing.AuthorizationEpoch != body.AuthorizationEpoch {
 		return false
 	}
 	return sameReleasePlatforms(existing.Platforms, platforms)

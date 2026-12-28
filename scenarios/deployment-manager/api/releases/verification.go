@@ -12,24 +12,77 @@ import (
 	"github.com/gorilla/mux"
 )
 
-// Verify handles POST /api/v1/releases/{release_id}/verify. Re-runs the
-// verify call for every platform row and persists the outcome on the release.
+// ErrCloudObservationUnavailable identifies a retryable health owner failure.
+var ErrCloudObservationUnavailable = errors.New("current cloud service health is unavailable")
+
+// Verify reruns the download verifier only for desktop publications.
 func (h *Handler) Verify(w http.ResponseWriter, r *http.Request) {
-	if !h.requireExecutionAuthorization(w, r) {
+	release, cloud := h.verificationRelease(w, r)
+	if release == nil {
 		return
 	}
-	h.verifyAuthorized(w, r)
+	if cloud != nil {
+		shared.JSONError(w, "This release publishes a cloud service. "+cloudObservationAction(release), http.StatusPreconditionFailed)
+		return
+	}
+	h.verifyDownloads(w, r, release)
 }
 
-func (h *Handler) verifyAuthorized(w http.ResponseWriter, r *http.Request) {
-	if h.verifier == nil {
-		shared.JSONError(w, "lpbs verify client not configured", http.StatusServiceUnavailable)
+// Reconcile checks what is serving now. A cloud observation can neither
+// replace the publication proof nor resolve an interrupted operation.
+func (h *Handler) Reconcile(w http.ResponseWriter, r *http.Request) {
+	release, cloud := h.verificationRelease(w, r)
+	if release == nil {
 		return
 	}
-	id := mux.Vars(r)["release_id"]
-	rel, err := h.repo.Get(r.Context(), id)
-	if err != nil || rel == nil {
-		shared.JSONError(w, fmt.Sprintf("release not found: %v", err), http.StatusNotFound)
+	if cloud != nil {
+		h.reconcileOwnerObservation(w, r, release, cloud)
+		return
+	}
+	h.verifyDownloads(w, r, release)
+}
+
+func (h *Handler) verificationRelease(w http.ResponseWriter, r *http.Request) (*Release, *cloudPublication) {
+	if !h.requireExecutionAuthorization(w, r) {
+		return nil, nil
+	}
+	id := strings.TrimSpace(mux.Vars(r)["release_id"])
+	release, err := h.repo.Get(r.Context(), id)
+	if err != nil || release == nil {
+		shared.JSONError(w, "release not found", http.StatusNotFound)
+		return nil, nil
+	}
+	return h.releaseVerificationTarget(w, r, release)
+}
+
+func (h *Handler) releaseVerificationTarget(w http.ResponseWriter, r *http.Request, release *Release) (*Release, *cloudPublication) {
+	if h.identity == nil || release.DestinationRevisionID == "" {
+		// Pre-ledger desktop releases have no destination revision.
+		if release.DeploymentID != "" {
+			shared.JSONError(w, "Restore the release destination before checking the server.", http.StatusPreconditionFailed)
+			return nil, nil
+		}
+		return release, nil
+	}
+	destination, err := h.identity.GetDestinationRevision(r.Context(), release.DestinationRevisionID)
+	if err != nil || destination == nil || destination.ID != release.DestinationRevisionID {
+		shared.JSONError(w, "Restore the saved destination revision before checking this release.", http.StatusPreconditionFailed)
+		return nil, nil
+	}
+	switch canonicalDestinationKind(destination.Revision.Kind) {
+	case "lpbs":
+		return release, nil
+	case "cloud", "cloud-provision":
+		return release, h.standaloneCloudPublication(r.Context(), release, destination)
+	default:
+		shared.JSONError(w, "This destination has no supported release verifier.", http.StatusPreconditionFailed)
+		return nil, nil
+	}
+}
+
+func (h *Handler) verifyDownloads(w http.ResponseWriter, r *http.Request, rel *Release) {
+	if h.verifier == nil || h.lpbsConfig == nil {
+		shared.JSONError(w, "lpbs verify client not configured", http.StatusServiceUnavailable)
 		return
 	}
 	cfg, err := h.lpbsConfig.Get(r.Context(), rel.ProfileID)
@@ -136,83 +189,35 @@ func (h *Handler) saveVerification(w http.ResponseWriter, r *http.Request, rel *
 	shared.JSONOK(w, rel)
 }
 
-// Reconcile performs the owner observation used to resolve an uncertain
-// release. It shares the verified observation path with reverify; the durable
-// release status is preserved when the observation cannot prove publication.
-func (h *Handler) Reconcile(w http.ResponseWriter, r *http.Request) {
-	if !h.requireExecutionAuthorization(w, r) {
-		return
+func cloudObservationAction(release *Release) string {
+	if release.OperationID != operationIDForRelease(release.ID) {
+		return "Restore the saved operation before checking service health."
 	}
-	if h.identity != nil {
-		releaseID := strings.TrimSpace(mux.Vars(r)["release_id"])
-		release, err := h.repo.Get(r.Context(), releaseID)
-		if err == nil && release != nil {
-			destination, destinationErr := h.identity.GetDestinationRevision(r.Context(), release.DestinationRevisionID)
-			if destinationErr == nil && destination != nil && !strings.EqualFold(destination.Revision.Kind, "lpbs") {
-				h.reconcileOwnerObservation(w, r, release)
-				return
-			}
-		}
-	}
-	h.verifyAuthorized(w, r)
+	return "For current service health, run deployment-manager releases observe-cloud-health " + release.OperationID
 }
 
-func (h *Handler) reconcileOwnerObservation(w http.ResponseWriter, r *http.Request, release *Release) {
+func (h *Handler) reconcileOwnerObservation(w http.ResponseWriter, r *http.Request, release *Release, cloud *cloudPublication) {
+	if cloud.step == nil {
+		shared.JSONError(w, "The release has no matching cloud operation. "+cloudObservationAction(release), http.StatusPreconditionFailed)
+		return
+	}
 	provider, ok := h.orch.(ReleaseObservationProvider)
 	if !ok {
-		shared.JSONError(w, "release observation owner is unavailable", http.StatusNotImplemented)
+		shared.JSONError(w, "The cloud health owner is unavailable. "+cloudObservationAction(release), http.StatusServiceUnavailable)
 		return
-	}
-	if receipts, receiptStore := h.repo.(PublicationReceiptRepository); receiptStore {
-		publicationReceipts, err := receipts.ListPublicationReceipts(r.Context(), release.ID)
-		if err != nil {
-			shared.JSONError(w, fmt.Sprintf("list publication receipts: %v", err), http.StatusServiceUnavailable)
-			return
-		}
-		release.PublicationReceipts = publicationReceipts
 	}
 	observation, err := provider.ObserveRelease(r.Context(), release)
-	if err != nil || observation == nil {
-		if err == nil {
-			err = errors.New("owner returned no observation")
+	if err != nil {
+		status := http.StatusPreconditionFailed
+		if errors.Is(err, ErrCloudObservationUnavailable) {
+			status = http.StatusServiceUnavailable
 		}
-		shared.JSONError(w, fmt.Sprintf("owner observation failed: %v", err), http.StatusConflict)
+		shared.JSONError(w, fmt.Sprintf("Service check failed (%v). %s", err, cloudObservationAction(release)), status)
 		return
 	}
-	h.saveObservation(w, r, release, ownerVerification(release, observation))
-}
-
-func ownerVerification(release *Release, observation *OwnerObservation) VerificationItem {
-	expected := strings.TrimSpace(observation.ExpectedReleaseDigest)
-	observed := strings.TrimSpace(observation.ObservedReleaseDigest)
-	digestMatch := expected != "" && observed != "" && strings.EqualFold(strings.TrimPrefix(observed, "sha256:"), strings.TrimPrefix(expected, "sha256:"))
-	item := VerificationItem{Platform: observation.TargetID, Channel: release.Channel, ExpectedVersion: release.ReleaseVersion, ObservedVersion: release.ReleaseVersion, Match: observation.Healthy && digestMatch, SHA512Match: digestMatch, CheckedAt: observation.ObservedAt}
-	if item.CheckedAt.IsZero() {
-		item.CheckedAt = time.Now().UTC()
-	}
-	if !item.Match {
-		item.Error = observation.Detail
-		if item.Error == "" {
-			item.Error = "owner observation is unhealthy or has a mismatched release digest"
-		}
-	}
-	return item
-}
-
-func (h *Handler) saveObservation(w http.ResponseWriter, r *http.Request, release *Release, item VerificationItem) {
-	if err := h.repo.SetVerificationEvidence(r.Context(), release.ID, []VerificationItem{item}); err != nil {
-		shared.JSONError(w, fmt.Sprintf("persist owner observation: %v", err), http.StatusServiceUnavailable)
+	if !cloud.confirmedBundle(observation) || !observation.Healthy {
+		shared.JSONError(w, "The service check could not confirm the published bundle on this server. "+cloudObservationAction(release), http.StatusPreconditionFailed)
 		return
 	}
-	status := release.Status
-	if !item.Match && status != StatusAmbiguous {
-		status = StatusVerifyFailed
-	}
-	if err := h.repo.UpdateStatus(r.Context(), release.ID, status); err != nil {
-		shared.JSONError(w, fmt.Sprintf("persist observation status: %v", err), http.StatusServiceUnavailable)
-		return
-	}
-	release.VerificationEvidence = []VerificationItem{item}
-	release.Status = status
 	shared.JSONOK(w, release)
 }

@@ -322,13 +322,21 @@ func (c *DesktopPackagerClient) SetSigningConfig(ctx context.Context, scenarioNa
 
 // Pack starts only the local build stages. Publishing is a separate human
 // decision and cannot be selected by scenario configuration.
-func (c *DesktopPackagerClient) Pack(ctx context.Context, app, platform string) (string, error) {
+func (c *DesktopPackagerClient) Pack(ctx context.Context, app, platform, key string) (string, error) {
 	base, err := c.endpoint(ctx, "")
 	if err != nil {
 		return "", err
 	}
 	config := &pipelinev1.PipelineConfig{
-		ScenarioName: app, Platforms: platformEnums([]string{platform}), Publish: boolPtr(false),
+		ScenarioName: app, Platforms: platformEnums([]string{platform}),
+		DeploymentMode: sharedv1.DeploymentMode_DEPLOYMENT_MODE_BUNDLED,
+		LocationMode:   stringPtr("staging"), ArtifactTrustMode: stringPtr("development-local"),
+		IdempotencyKey: stringPtr(privateBuildKey(key)),
+		// Match the installed runtime's startup gate to private preflight:
+		// optional peers can start in parallel and report their own status.
+		StrategyId:          "electron-optimized",
+		OptimizationProfile: &pipelinev1.ElectronOptimizationProfile{SharedRuntimeReadiness: true},
+		Sign:                boolPtr(false), Publish: boolPtr(false), Distribute: boolPtr(false),
 		Stages: []sharedv1.StageName{sharedv1.StageName_STAGE_NAME_BUNDLE, sharedv1.StageName_STAGE_NAME_PREFLIGHT, sharedv1.StageName_STAGE_NAME_GENERATE, sharedv1.StageName_STAGE_NAME_BUILD},
 	}
 	result, err := pipelineconnect.NewPipelineServiceClient(c.httpClient, base).Run(ctx, connect.NewRequest(&pipelinev1.PipelineRunRequest{Config: config}))
@@ -340,3 +348,4 @@ func (c *DesktopPackagerClient) Pack(ctx context.Context, app, platform string) 
 	}
 	return result.Msg.GetPipelineId(), nil
 }
+func privateBuildKey(key string) string { return "deployment-manager/private/" + key }

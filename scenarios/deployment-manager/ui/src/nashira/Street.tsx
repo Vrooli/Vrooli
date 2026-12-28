@@ -1,3 +1,4 @@
+import { reviewSignal, nextStep } from "./storeReview";
 import { questionDeadline } from "./questionDeadline";
 import { usePendingMessages } from "./pendingMessages";
 import { appName, appNames, matchesApp } from "./appNames";
@@ -20,16 +21,15 @@ import { Panorama } from "./Panorama";
 import { summarize, type Row } from "./storefront";
 import { status, type Shop } from "./shops";
 
-import {
-  preparation,
-  preparationWork,
-} from "./preparation";
+import { preparation, preparationWork } from "./preparation";
 interface Props {
+  activity?: React.ReactNode;
+  reviewRows?: { app: string; profile: string; shops: Shop[] }[];
   rows: Row[];
   catalog: Shop[];
   selected: string;
   choose: (id: string) => void;
-  visit: (id: string, app: string) => void;
+  visit: (id: string, app: string, profile?: string) => void;
   add: () => void;
   plan?: () => void;
   people?: (app: string) => void;
@@ -42,6 +42,8 @@ interface Props {
 }
 
 export function Street({
+  activity,
+  reviewRows,
   rows,
   catalog,
   selected,
@@ -95,7 +97,11 @@ export function Street({
       button: "Office",
       run: () => office(false),
     });
-  else if (settings.data && !settings.data.seller.kind)
+  else if (
+    settings.data &&
+    !settings.data.seller.kind &&
+    scope.some((r) => preparation(r).length)
+  )
     needs.unshift({
       title: "Who’s selling, you or a company?",
       detail: "Compare the paperwork and testing time for each choice.",
@@ -124,6 +130,40 @@ export function Street({
         button: "Renew",
         run: () => office(false),
       });
+  }
+  // A second deployment can have a separate deadline at the same store.
+  for (const { app, shops, profile } of reviewRows ??
+    scope.map((row) => ({
+      app: row.app,
+      shops: preparation(row),
+      profile: undefined,
+    }))) {
+    for (const shop of shops) {
+      const review = shop.store_review;
+      const signal = reviewSignal(shop);
+      if (review && signal?.action) {
+        const entry = review.latest;
+        needs.unshift({
+          title: [
+            appName(names, app),
+            profile &&
+            reviewRows?.some((p) => p.app === app && p.profile !== profile)
+              ? profile
+              : "",
+            shop.name,
+            entry?.version,
+            signal.label,
+          ]
+            .filter(Boolean)
+            .join(" · "),
+          detail: nextStep(review),
+          tone: signal.tone,
+          button: "Review",
+          run: () =>
+            profile ? visit(shop.id, app, profile) : visit(shop.id, app),
+        });
+      }
+    }
   }
   for (const row of scope)
     for (const shop of preparation(row)) {
@@ -296,7 +336,7 @@ export function Street({
               </h1>
               <p>
                 {empty ? (
-                  "Pick an app you made and open its first shop."
+                  "Choose an app to deploy or plan its first shop."
                 ) : (
                   <>
                     {noWalk && (
@@ -363,9 +403,9 @@ export function Street({
                         </button>
                       </th>
                       {catalog.map((s) => {
-                        const state = status(
-                          r.shops.find((x) => x.id === s.id)?.state,
-                        );
+                        const entry = r.shops.find((x) => x.id === s.id);
+                        const state =
+                          reviewSignal(entry) ?? status(entry?.state);
                         return (
                           <td key={s.id}>
                             <button
@@ -387,6 +427,7 @@ export function Street({
           <Panorama items={items} phone={phone} visit={visit} />
         )}
       </section>
+      {activity && <div className="needs work-pending">{activity}</div>}
       {selected &&
         scope.map((row) => (
           <OpeningDays
@@ -402,8 +443,8 @@ export function Street({
               <Store />
             </span>
             <div>
-              <b>Open your first shop</b>
-              <small>Start with your own website</small>
+              <b>Add your first app</b>
+              <small>Start with a private setup</small>
             </div>
             <button className="b pri" onClick={add}>
               <Plus size={18} />
@@ -418,7 +459,7 @@ export function Street({
                   ? "Checking your papers…"
                   : trials.some((t) => t.isPending)
                     ? "Checking trials…"
-                    : "Nothing needs you"
+                    : "No outstanding shop tasks"
                 : needs.length === 1
                   ? "One thing needs you"
                   : `${["", "", "Two", "Three", "Four", "Five", "Six"][needs.length] ?? needs.length} things need you`}

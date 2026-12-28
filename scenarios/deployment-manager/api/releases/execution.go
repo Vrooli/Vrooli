@@ -10,18 +10,20 @@ import (
 	"time"
 )
 
+func (release *Release) reviewRequest() StartRequest {
+	return StartRequest{Channel: release.Channel, Platforms: releasePlatforms(release),
+		GitCommitHash: release.GitCommitHash, ArtifactDigest: release.ArtifactDigest,
+		CandidateID: release.CandidateID, DestinationRevisionID: release.DestinationRevisionID,
+		AuthorizationEpoch: release.AuthorizationEpoch, ReadinessReviewKey: release.ReadinessReviewKey}
+}
+
 func (h *Handler) releaseAuthorizationCheck(releaseID string) func(context.Context) error {
 	return func(ctx context.Context) error {
 		release, err := h.repo.Get(ctx, releaseID)
 		if err != nil || release == nil {
 			return fmt.Errorf("release snapshot is unavailable")
 		}
-		platforms := releasePlatforms(release)
-		body := StartRequest{Channel: release.Channel, Platforms: platforms,
-			GitCommitHash: release.GitCommitHash, ArtifactDigest: release.ArtifactDigest,
-			CandidateID: release.CandidateID, DestinationRevisionID: release.DestinationRevisionID,
-			AuthorizationEpoch: release.AuthorizationEpoch, ReadinessReviewKey: release.ReadinessReviewKey,
-		}
+		body := release.reviewRequest()
 		if h.readiness != nil {
 			approval, lookupErr := h.readiness(ctx, release.ReadinessReviewKey)
 			if lookupErr != nil || approval == nil || !approval.approved() || !approval.matchesRelease(release.ProfileID, body) || !approval.matchesBinding(body) {
@@ -29,7 +31,7 @@ func (h *Handler) releaseAuthorizationCheck(releaseID string) func(context.Conte
 			}
 		}
 		if h.identity != nil {
-			return h.validateDurableIdentity(ctx, body, release.Channel, platforms)
+			return h.validateDurableIdentity(ctx, body, release.Channel, body.Platforms)
 		}
 		return nil
 	}
@@ -93,65 +95,62 @@ func (x *releaseExecution) acquire(ctx context.Context) bool {
 		x.recordOutcome(ctx, StatusFailed, OperationFailed, "acquire-blocked", err.Error())
 		return false
 	}
+	mayOrder, err := x.acquisitionAccess(ctx)
+	if err != nil {
+		x.logExecutionPersistenceFailure(x.OperationID, x.releaseID, "check saved staging order", err)
+		return false
+	}
 	plan := x.CloudAcquirePlan
 	if err := x.running(ctx, "acquire", "Requesting the approved compute profile through Compute Manager"); err != nil {
 		x.logExecutionPersistenceFailure(x.OperationID, x.releaseID, "mark compute acquisition", err)
 		return false
 	}
 	if x.cloudComputeAcquirer == nil {
-		x.recordOutcome(ctx, StatusFailed, OperationFailed, "acquire-blocked", "Compute Manager acquisition is unavailable; no deployment started")
+		x.acquisitionFailure(ctx, ErrCloudAcquireUnsent, mayOrder)
 		return false
 	}
-	acquired, acquireErr := x.cloudComputeAcquirer.AcquireCloudCompute(ctx, CloudAcquireRequest{
-		IdempotencyKey: plan.AcquireIdempotencyKey, Provider: plan.Provider, Region: plan.Region,
-		Size: plan.Size, CapCurrency: plan.CapCurrency, CapMonthlyMinor: plan.CapMonthlyMinor, CapTaxBasis: plan.CapTaxBasis,
-	})
+	auth := ComputeAuthorization(x.AuthorizationCheck)
+	if err := auth.Check(ctx); err != nil {
+		x.acquisitionFailure(ctx, err, mayOrder)
+		return false
+	}
+	order := plan.ownerRequest()
+	order.AuthorizationCheck, order.ReceiptExpected = auth, !mayOrder || x.CloudAcquireReceipt != nil
+	acquired, acquireErr := x.cloudComputeAcquirer.AcquireCloudCompute(ctx, order)
 	if acquireErr != nil {
-		if errors.Is(acquireErr, ErrCloudAcquireAmbiguous) {
-			x.recordOutcome(ctx, StatusAmbiguous, OperationAmbiguous, "acquire-reconcile", acquireErr.Error())
-		} else {
-			x.recordOutcome(ctx, StatusFailed, OperationFailed, "acquire-blocked", acquireErr.Error())
-		}
+		x.acquisitionFailure(ctx, acquireErr, mayOrder)
 		return false
 	}
 	return x.bindAcquisition(ctx, acquired)
 }
 
-func (x *releaseExecution) bindAcquisition(ctx context.Context, acquired *CloudAcquireResult) bool {
-	if acquired == nil || acquired.InstanceID == "" || acquired.QuoteIdempotencyKey != x.CloudAcquireIdempotencyKey || len(bytes.TrimSpace(acquired.Receipt)) == 0 || !json.Valid(acquired.Receipt) {
-		x.recordOutcome(ctx, StatusAmbiguous, OperationAmbiguous, "acquire-reconcile", "Compute Manager returned no exact acquisition receipt, quote, or instance reference")
-		return false
+func (x *releaseExecution) acquisitionFailure(ctx context.Context, err error, mayOrder bool) {
+	var refusal *CloudOrderRefusal
+	stopped := errors.Is(err, ErrComputeApproval) || errors.Is(err, ErrCloudAcquireUnsent)
+	switch {
+	case errors.As(err, &refusal):
+		if storeErr := x.saveOrderRefusal(ctx, refusal); storeErr != nil {
+			x.recordOutcome(ctx, StatusAmbiguous, OperationAmbiguous, "acquire-reconcile", "The owner refusal could not be verified. "+storeErr.Error())
+			return
+		}
+		x.recordOutcome(ctx, StatusFailed, OperationFailed, refusedStage, refusal.Error())
+	case stopped && mayOrder && x.CloudAcquireReceipt == nil:
+		x.recordOutcome(ctx, StatusFailed, OperationFailed, unsentStage, "Server order not sent. "+err.Error())
+	case stopped && x.CloudAcquireReceipt == nil, errors.Is(err, ErrCloudAcquireAmbiguous):
+		x.recordOutcome(ctx, StatusAmbiguous, OperationAmbiguous, "acquire-reconcile", err.Error())
+	case stopped:
+		x.recordOutcome(ctx, StatusFailed, OperationFailed, "cloud_admission", err.Error())
+	default:
+		x.recordOutcome(ctx, StatusFailed, OperationFailed, "acquire-blocked", err.Error())
 	}
-	x.CloudSpendQuoteIdempotencyKey = acquired.QuoteIdempotencyKey
-	x.CloudComputeManagerInstanceID = acquired.InstanceID
-	if strings.TrimSpace(x.CloudEnrollmentIdempotencyKey) == "" {
-		x.CloudEnrollmentIdempotencyKey = "dm-enroll:" + x.OperationID
-	}
-	var bindErr error
-	x.CloudManifest, bindErr = bindCloudManifestInstance(x.CloudManifest, acquired.InstanceID)
-	if bindErr != nil {
-		x.recordOutcome(ctx, StatusFailed, OperationFailed, "acquire-blocked", bindErr.Error())
-		return false
-	}
-	return x.recordAcquisition(ctx, acquired) && x.persistTarget(ctx, acquired)
 }
 
-func (x *releaseExecution) recordAcquisition(ctx context.Context, acquired *CloudAcquireResult) bool {
-	persistedAt := time.Now().UTC()
-	if x.CloudAcquireReceipt != nil {
-		persistedAt = x.CloudAcquireReceipt.PersistedAt
-	}
-	newReceipt, receiptErr := newCloudAcquireReceipt(x.OperationID, *x.DeployRequest, acquired.Receipt, persistedAt)
-	if receiptErr == nil && x.CloudAcquireReceipt != nil && !sameCloudAcquireReceipt(x.CloudAcquireReceipt, newReceipt) {
-		receiptErr = fmt.Errorf("Compute Manager returned a different persisted receipt for the existing acquisition key")
-	}
-
-	if receiptErr != nil {
-		x.recordOutcome(ctx, StatusAmbiguous, OperationAmbiguous, "acquire-reconcile", fmt.Sprintf("Compute Manager receipt could not be safely bound to the durable operation: %v", receiptErr))
+func (x *releaseExecution) bindAcquisition(ctx context.Context, acquired *CloudAcquireResult) bool {
+	if err := x.bindOrderReceipt(acquired, time.Now().UTC()); err != nil {
+		x.recordOutcome(ctx, StatusAmbiguous, OperationAmbiguous, "acquire-reconcile", fmt.Sprintf("Compute Manager receipt could not be safely bound to the durable operation: %v", err))
 		return false
 	}
-	x.CloudAcquireReceipt = newReceipt
-	return true
+	return x.persistTarget(ctx, acquired)
 }
 
 func (x *releaseExecution) persistTarget(ctx context.Context, acquired *CloudAcquireResult) bool {
@@ -185,7 +184,13 @@ func (x *releaseExecution) enroll(ctx context.Context) bool {
 		x.logExecutionPersistenceFailure(x.OperationID, x.releaseID, "mark Compute Manager enrollment", err)
 		return false
 	}
+	auth := ComputeAuthorization(x.AuthorizationCheck)
+	if err := auth.Check(ctx); err != nil {
+		x.enrollmentFailure(ctx, err)
+		return false
+	}
 	enrolled, enrollErr := x.cloudComputeEnroller.EnrollCloudCompute(ctx, CloudEnrollmentRequest{
+		AuthorizationCheck: auth, ReceiptExpected: len(x.CloudEnrollmentReceipt) > 0,
 		IdempotencyKey:            x.CloudEnrollmentIdempotencyKey,
 		AcquisitionIdempotencyKey: x.CloudAcquireIdempotencyKey,
 		InstanceID:                x.CloudComputeManagerInstanceID,
@@ -204,10 +209,24 @@ func (x *releaseExecution) enroll(ctx context.Context) bool {
 	return x.bridgeReady(ctx, enrolled)
 }
 
+func (enrolled *CloudEnrollmentResult) readyFor(instanceID string) bool {
+	return enrolled != nil && enrolled.State == "ready" && enrolled.InstanceID == instanceID && strings.TrimSpace(enrolled.BridgeMachineID) != "" && strings.TrimSpace(enrolled.BridgeOperationID) != ""
+}
+
 func (x *releaseExecution) saveEnrollment(ctx context.Context, enrolled *CloudEnrollmentResult) bool {
 	if len(bytes.TrimSpace(enrolled.Receipt)) == 0 || !json.Valid(enrolled.Receipt) {
 		x.recordOutcome(ctx, StatusAmbiguous, OperationAmbiguous, "enrollment-reconcile", "Compute Manager returned enrollment standing without a valid persisted receipt")
 		return false
+	}
+	if x.CloudAcquireCompute && enrolled.readyFor(x.CloudComputeManagerInstanceID) {
+		// Persist the enrolled machine before S2C creates the deployment.
+		// A different machine on replay cannot inherit this review.
+		target := "machine:" + enrolled.BridgeMachineID
+		if x.CloudTargetID != "" && x.CloudTargetID != target {
+			x.recordOutcome(ctx, StatusAmbiguous, OperationAmbiguous, "enrollment-reconcile", "Bridge machine changed after the initial enrollment")
+			return false
+		}
+		x.CloudTargetID = target
 	}
 	x.CloudEnrollmentReceipt = append(json.RawMessage(nil), enrolled.Receipt...)
 	snapshot, snapshotErr := snapshotForDeployRequest(*x.DeployRequest)
@@ -224,6 +243,10 @@ func (x *releaseExecution) saveEnrollment(ctx context.Context, enrolled *CloudEn
 }
 
 func (x *releaseExecution) enrollmentFailure(ctx context.Context, enrollErr error) {
+	if errors.Is(enrollErr, ErrComputeApproval) {
+		x.recordOutcome(ctx, StatusFailed, OperationFailed, "cloud_admission", "Server reserved. Enrollment paused. "+enrollErr.Error())
+		return
+	}
 	if errors.Is(enrollErr, ErrCloudEnrollmentPending) || errors.Is(enrollErr, ErrCloudEnrollmentInProgress) || errors.Is(enrollErr, ErrCloudEnrollmentAmbiguous) {
 		stage := "enrolling"
 		if errors.Is(enrollErr, ErrCloudEnrollmentPending) {
@@ -239,7 +262,7 @@ func (x *releaseExecution) enrollmentFailure(ctx context.Context, enrollErr erro
 }
 
 func (x *releaseExecution) bridgeReady(ctx context.Context, enrolled *CloudEnrollmentResult) bool {
-	if enrolled == nil || len(x.CloudEnrollmentReceipt) == 0 || enrolled.State != "ready" || enrolled.InstanceID != x.CloudComputeManagerInstanceID || strings.TrimSpace(enrolled.BridgeMachineID) == "" || strings.TrimSpace(enrolled.BridgeOperationID) == "" {
+	if enrolled == nil || len(x.CloudEnrollmentReceipt) == 0 || !enrolled.readyFor(x.CloudComputeManagerInstanceID) {
 		x.recordOutcome(ctx, StatusAmbiguous, OperationAmbiguous, "enrollment-reconcile", "Compute Manager did not return exact persisted Bridge readiness for the saved target")
 		return false
 	}
@@ -283,19 +306,43 @@ func (x *releaseExecution) orchestrate(ctx context.Context) bool {
 		x.recordOutcome(ctx, StatusTrial, OperationComplete, "trial", "The website accepted a limited trial. Stable downloads are unchanged.")
 		return false
 	}
+	if result.refusedBeforeDispatch(x.DeployRequest) {
+		x.recordOutcome(ctx, StatusFailed, OperationFailed, deploymentUnsent,
+			"Deployment stopped before dispatch because approval could not be confirmed. The server is still reserved. Open Server and lease to cancel and retire it.")
+		return false
+	}
 	return x.successful(ctx, result)
 }
 
 func (x *releaseExecution) successful(ctx context.Context, result *DeployResult) bool {
+	if result != nil && result.Status == "ambiguous" {
+		x.recordOutcome(ctx, StatusAmbiguous, OperationAmbiguous, "reconcile", "Release status is uncertain. Reconcile this operation before starting another release.")
+		return false
+	}
 	if result == nil || result.Status == "failed" || result.Status == "verify_failed" || result.Status == "blocked" {
-		message := "release execution did not reach a successful terminal state"
-		if result != nil && result.Status != "" {
-			message = "release execution ended with status " + result.Status
-		}
+		message := x.failureMessage(result)
 		x.recordOutcome(ctx, StatusFailed, OperationFailed, "orchestrate", message)
 		return false
 	}
 	return true
+}
+
+func (x *releaseExecution) failureMessage(result *DeployResult) string {
+	if result == nil || result.Status == "" {
+		return "release execution did not reach a successful terminal state"
+	}
+	if x.HasCloudTarget() {
+		for _, step := range result.Steps {
+			if step.Status != "failed" {
+				continue
+			}
+			if _, reason, ok := strings.Cut(step.Error, "Scenario to Cloud returned status "); ok && len(reason) < 200 {
+				return step.Name + " failed. Scenario to Cloud returned status " + reason
+			}
+			return step.Name + " failed. Check the saved operation and owner details before retrying."
+		}
+	}
+	return "release execution ended with status " + result.Status
 }
 
 func (x *releaseExecution) finish(ctx context.Context) {
@@ -402,15 +449,17 @@ func (h *Handler) ResumeOperations(ctx context.Context) error {
 
 func (h *Handler) interruptedOperation(ctx context.Context, operation *Operation, message string) error {
 	var resumeErr error
-	stage := "reconcile"
-	if request, err := deployRequestFromSnapshot(operation.RequestSnapshot, nil); err == nil && request.CloudAcquireCompute {
-		stage = "acquire-reconcile"
+	stage, status, releaseStatus := operation.interruptedStanding()
+	if stage == refusedStage {
+		message = "Compute Manager declined the original order without reserving a server."
+	} else if stage == reservationConfirmed {
+		message = "The server was reserved before restart. Check the original reservation before continuing."
 	}
-	if err := h.repo.UpdateOperation(context.WithoutCancel(ctx), operation.ID, OperationAmbiguous, stage, message); err != nil && resumeErr == nil {
-		resumeErr = fmt.Errorf("mark operation %q ambiguous after restart: %w", operation.ID, err)
+	if err := h.repo.UpdateOperation(context.WithoutCancel(ctx), operation.ID, status, stage, message); err != nil {
+		resumeErr = fmt.Errorf("restore operation %q after restart: %w", operation.ID, err)
 	}
-	if err := h.repo.UpdateStatus(context.WithoutCancel(ctx), operation.ReleaseID, StatusAmbiguous); err != nil && resumeErr == nil {
-		resumeErr = fmt.Errorf("mark release %q ambiguous after restart: %w", operation.ReleaseID, err)
+	if err := h.repo.UpdateStatus(context.WithoutCancel(ctx), operation.ReleaseID, releaseStatus); err != nil && resumeErr == nil {
+		resumeErr = fmt.Errorf("restore release %q after restart: %w", operation.ReleaseID, err)
 	}
 	return resumeErr
 }

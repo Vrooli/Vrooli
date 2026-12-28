@@ -61,6 +61,7 @@ type Handler struct {
 	orch                    Orchestrator
 	log                     func(string, map[string]interface{})
 	readiness               func(context.Context, string) (*ReadinessApproval, error)
+	closureEvidence         func(context.Context, string) (*ReadinessApproval, error)
 	identity                IdentityRepository
 	promoted                func(context.Context, string, time.Time) error
 	authorize               func(context.Context) error
@@ -75,6 +76,7 @@ type Handler struct {
 	durable                 bool
 	decisionRaiser          ReleaseDecisionRaiser
 	gateLookup              ReleaseGateLookup
+	cloudQualification      CloudQualificationReader
 	cloudComputeAdmission   CloudComputeAdmissionVerifier
 	cloudComputeAcquirer    CloudComputeAcquirer
 	cloudComputeEnroller    CloudComputeEnroller

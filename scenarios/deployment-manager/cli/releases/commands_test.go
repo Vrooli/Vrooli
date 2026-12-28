@@ -389,3 +389,24 @@ func TestRecoverRequiresExactFlags(t *testing.T) {
 		t.Fatalf("expected recovery identity error, got %v", err)
 	}
 }
+
+func (typedOperationService) PrepareCloudDestination(_ context.Context, req *connect.Request[releasesv1.PrepareCloudDestinationRequest]) (*connect.Response[releasesv1.PrepareCloudDestinationResponse], error) {
+	if req.Msg.ProfileId != "web-console/staging" || req.Msg.ExpectedProfileVersion != 2 || req.Msg.AcquireRegion != "nbg1" || req.Msg.Environment != "staging" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, nil)
+	}
+	return connect.NewResponse(&releasesv1.PrepareCloudDestinationResponse{Destination: &releasesv1.DestinationRevisionRecord{DestinationRevisionId: "cloud-destination-1"}}), nil
+}
+func TestCloudDestinationUsesTypedService(t *testing.T) {
+	_, handler := releasesconnect.NewReleasesServiceHandler(typedOperationService{})
+	srv := httptest.NewServer(handler)
+	defer srv.Close()
+	client := releasesconnect.NewReleasesServiceClient(srv.Client(), srv.URL)
+	out := captureOutput(t, func() {
+		if err := runRelease(t, client, []string{"prepare-cloud-destination", "web-console/staging", "--expected-profile-version", "2", "--environment", "staging", "--acquire-region", "nbg1"}); err != nil {
+			t.Fatal(err)
+		}
+	})
+	if !strings.Contains(out, "cloud-destination-1") {
+		t.Fatalf("expected saved destination, got %s", out)
+	}
+}

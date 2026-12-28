@@ -13,11 +13,10 @@ import (
 	"deployment-manager/releases"
 )
 
-// ResumeCloudVerification performs a read-only health observation for the
-// persisted deployment receipt. It never replays acquisition, enrollment,
-// deployment, publication, DNS, or recovery operations.
+// ResumeCloudVerification completes interrupted release checks under the
+// execution lease. Settled results are only observed through ObserveCloudHealth.
 func (o *Orchestrator) ResumeCloudVerification(ctx context.Context, req releases.DeployRequest) (*releases.CloudStep, error) {
-	if req.OperationID == "" || req.ReleaseID == "" || len(req.CloudManifest) == 0 || o.cloudClient == nil {
+	if req.OperationID == "" || req.ReleaseID == "" || !req.HasCloudTarget() || o.cloudClient == nil {
 		return nil, fmt.Errorf("canonical operation, release manifest, and cloud health client are required")
 	}
 	repository, ok := o.releasesRepo.(releases.CloudStepRepository)
@@ -28,33 +27,20 @@ func (o *Orchestrator) ResumeCloudVerification(ctx context.Context, req releases
 	if err != nil || step == nil {
 		return nil, fmt.Errorf("durable cloud-step standing is unavailable")
 	}
-	if step.OperationID != req.OperationID || step.RequestKey != "dm-cloud:"+req.OperationID || step.RequestDigest == "" || (step.State != "downstream_started" && step.State != "verification_pending" && step.State != "verification_ambiguous" && step.State != "verification_passed" && step.State != "recovery_decision_required") {
-		return nil, fmt.Errorf("cloud step is outside the read-only verification resume boundary")
+	if !step.CanResumeVerification() {
+		return nil, fmt.Errorf("no interrupted cloud verification to resume")
 	}
-	var receipt CloudDeploymentReceipt
-	if len(step.Receipt) == 0 || json.Unmarshal(step.Receipt, &receipt) != nil || receipt.DeploymentID == "" || receipt.DeploymentID != step.DeploymentID || receipt.OperationID != req.OperationID || receipt.BundleSHA256 == "" || receipt.BundleSHA256 != req.CloudBundleSHA256 || receipt.TargetKey == "" {
-		return nil, fmt.Errorf("persisted deployment receipt does not bind the canonical target and release")
-	}
-	verificationDigest, err := cloudVerificationRequestDigest(req, step, receipt)
+	receipt, verificationDigest, err := cloudVerificationReceipt(req, step)
 	if err != nil {
 		return nil, err
 	}
-	wantKey := releases.CloudVerificationIdempotencyKey(req.OperationID)
-	if step.VerificationKey != "" && step.VerificationKey != wantKey {
-		return nil, fmt.Errorf("stored verification key conflicts with canonical operation")
-	}
-	if step.VerificationRequestDigest != "" && step.VerificationRequestDigest != verificationDigest {
-		return nil, fmt.Errorf("stored verification request does not match immutable release and target")
-	}
-	if step.VerificationState == "failed" || step.State == "recovery_decision_required" {
-		return step, nil
-	}
 	if step.VerificationState == "passed" {
-		if requiresCloudTargetJourneyEvidence(req.CandidateID, req.CloudManifest) {
-			return o.resumeCloudTargetVerification(ctx, req, step, receipt)
+		if !requiresCloudTargetJourneyEvidence(req.CandidateID, req.CloudManifest, req.CloudExistingDeploymentID) {
+			return nil, fmt.Errorf("cloud verification is already complete")
 		}
-		return step, nil
+		return o.resumeCloudTargetVerification(ctx, req, step, receipt)
 	}
+	wantKey := releases.CloudVerificationIdempotencyKey(req.OperationID)
 	now := time.Now().UTC()
 	step.VerificationKey, step.VerificationRequestDigest, step.VerificationState, step.VerificationAttemptedAt = wantKey, verificationDigest, "pending", &now
 	step.State = "verification_pending"
@@ -80,7 +66,7 @@ func (o *Orchestrator) ResumeCloudVerification(ctx context.Context, req releases
 		return nil, err
 	}
 	step.VerificationReceipt = encoded
-	if result.Healthy && result.DeploymentID == receipt.DeploymentID && result.ObservedReleaseDigest == receipt.BundleSHA256 {
+	if result.Healthy && result.DeploymentID == receipt.DeploymentID && sameCloudDigest(result.ObservedReleaseDigest, receipt.BundleSHA256) {
 		step.VerificationState, step.State = "passed", "verification_passed"
 		step.Reason = "exact deployment passed the current health and release-digest checks"
 	} else {
@@ -97,7 +83,7 @@ func (o *Orchestrator) ResumeCloudVerification(ctx context.Context, req releases
 	if err := repository.RecordCloudStep(ctx, *step); err != nil {
 		return nil, fmt.Errorf("persist verification result: %w", err)
 	}
-	if step.VerificationState == "passed" && requiresCloudTargetJourneyEvidence(req.CandidateID, req.CloudManifest) {
+	if step.VerificationState == "passed" && requiresCloudTargetJourneyEvidence(req.CandidateID, req.CloudManifest, req.CloudExistingDeploymentID) {
 		return o.resumeCloudTargetVerification(ctx, req, step, receipt)
 	}
 	return step, nil
@@ -115,7 +101,7 @@ func (o *Orchestrator) resumeCloudTargetVerification(ctx context.Context, req re
 }
 
 func (o *Orchestrator) deployVerifyCloudTarget(ds *deployState) int {
-	if ds == nil || !requiresCloudTargetJourneyEvidence(ds.req.CandidateID, ds.req.CloudManifest) {
+	if ds == nil || !requiresCloudTargetJourneyEvidence(ds.req.CandidateID, ds.req.CloudManifest, ds.req.CloudExistingDeploymentID) {
 		return 0
 	}
 	step := o.startStep("Verify deployed cloud target evidence")
@@ -127,36 +113,24 @@ func (o *Orchestrator) deployVerifyCloudTarget(ds *deployState) int {
 		return http.StatusFailedDependency
 	}
 	targetRequest := releases.DeployRequest{
-		OperationID: ds.req.OperationID, ReleaseID: ds.req.ReleaseID, ProfileID: ds.req.ProfileID,
+		AuthorizationCheck: ds.req.AuthorizationCheck,
+		OperationID:        ds.req.OperationID, ReleaseID: ds.req.ReleaseID, ProfileID: ds.req.ProfileID,
 		Channel: ds.req.Channel, GitCommitHash: ds.req.GitCommitHash, ArtifactDigest: ds.req.ArtifactDigest,
 		CandidateID: ds.req.CandidateID, DestinationRevisionID: ds.req.DestinationRevisionID,
 		AuthorizationEpoch: ds.req.AuthorizationEpoch, CloudManifest: ds.req.CloudManifest,
-		CloudExistingDeploymentID: ds.req.CloudExistingDeploymentID, CloudBundleSHA256: ds.req.CloudBundleSHA256,
-		CloudCandidateReleaseDigest: ds.req.CloudCandidateReleaseDigest,
+		CloudExistingDeploymentID: ds.req.CloudExistingDeploymentID, CloudTargetID: ds.req.CloudTargetID, CloudBundleSHA256: ds.req.CloudBundleSHA256,
+		CloudCandidateReleaseDigest: ds.req.CloudCandidateReleaseDigest, CloudComputeManagerInstanceID: ds.req.CloudComputeManagerInstanceID,
 	}
 	verified, err := o.verifyCloudTarget(ds.ctx, targetRequest, *ds.response.CloudReceipt)
 	if err != nil {
 		o.failStep(&step, err.Error())
 		ds.response.Steps = append(ds.response.Steps, step)
 		status := releases.StatusFailed
-		if verified != nil && (verified.TargetVerificationState == "pending" || verified.TargetVerificationState == "ambiguous") {
+		if verified != nil && (verified.TargetVerificationState == "pending" || verified.TargetVerificationState == "ambiguous" || verified.JourneyNeedsDecision()) {
 			status = releases.StatusAmbiguous
 			ds.response.Status = "ambiguous"
 		} else {
 			ds.response.Status = "failed"
-		}
-		if verified != nil && verified.TargetVerificationState == "failed" {
-			if repository, ok := o.releasesRepo.(releases.CloudStepRepository); ok {
-				verified.State = "recovery_decision_required"
-				verified.RecoveryIdempotencyKey = releases.CloudRecoveryIdempotencyKey(ds.req.OperationID)
-				verified.RecoveryState = "awaiting_human_recovery"
-				verified.RecoveryReason = "Test Genie failed the exact target journey after cloud health passed; a human may review and start recovery in Scenario-to-Cloud"
-				verified.Reason = err.Error()
-				if persistErr := repository.RecordCloudStep(ds.ctx, *verified); persistErr != nil {
-					status = releases.StatusAmbiguous
-					ds.response.Status = "ambiguous"
-				}
-			}
 		}
 		o.markReleaseFailed(ds, status)
 		return http.StatusFailedDependency
@@ -169,8 +143,8 @@ func (o *Orchestrator) deployVerifyCloudTarget(ds *deployState) int {
 // Candidate-bound cloud releases require independent target journeys regardless
 // of scenario. Older cloud operations without a finalized candidate retain
 // their existing health-only behavior and cannot claim candidate verification.
-func requiresCloudTargetJourneyEvidence(candidateID string, cloudManifest json.RawMessage) bool {
-	return len(cloudManifest) > 0 && strings.TrimSpace(candidateID) != "" && strings.TrimSpace(cloudManifestScenario(cloudManifest)) != ""
+func requiresCloudTargetJourneyEvidence(candidateID string, cloudManifest json.RawMessage, existingDeploymentID string) bool {
+	return strings.TrimSpace(candidateID) != "" && (existingDeploymentID != "" || strings.TrimSpace(cloudManifestScenario(cloudManifest)) != "")
 }
 
 func cloudVerificationRequestDigest(req releases.DeployRequest, step *releases.CloudStep, receipt CloudDeploymentReceipt) (string, error) {
@@ -191,7 +165,7 @@ func cloudVerificationRequestDigest(req releases.DeployRequest, step *releases.C
 // publication/packaging effects. The resume endpoint may replay a release
 // only while the persisted owner step proves execution has not crossed here.
 func (o *Orchestrator) markCloudDownstreamStarted(ds *deployState) int {
-	if ds == nil || len(strings.TrimSpace(string(ds.req.CloudManifest))) == 0 {
+	if ds == nil || !ds.req.hasCloudTarget() {
 		return 0
 	}
 	repo, ok := o.releasesRepo.(releases.CloudStepRepository)
@@ -206,8 +180,7 @@ func (o *Orchestrator) markCloudDownstreamStarted(ds *deployState) int {
 		o.markReleaseFailed(ds, releases.StatusAmbiguous)
 		return http.StatusServiceUnavailable
 	}
-	step.State = "downstream_started"
-	step.Reason = "cloud deployment receipt verified; subsequent release steps may have effects"
+	step.MarkDownstreamStarted()
 	if err := repo.RecordCloudStep(ds.ctx, *step); err != nil {
 		ds.response.Status = "ambiguous"
 		o.markReleaseFailed(ds, releases.StatusAmbiguous)
@@ -241,21 +214,17 @@ func (o *Orchestrator) deployCheckCloudHealth(ds *deployState) {
 		ds.response.Steps = append(ds.response.Steps, step)
 		return
 	}
-	if o.cloudClient == nil {
-		if ds.req.ReleaseID != "" {
-			step := o.startStep(stepName)
-			o.failStep(&step, "cloud-health client is not configured for commercial publication")
-			ds.response.Steps = append(ds.response.Steps, step)
-			if err := o.persistCloudVerificationFailure(ds, nil, "cloud-health client is not configured for commercial publication"); err != nil {
-				ds.response.Status = "ambiguous"
-				o.markReleaseFailed(ds, releases.StatusAmbiguous)
-			} else {
-				o.markReleaseFailed(ds, releases.StatusFailed)
-			}
-		}
+	if o.cloudClient == nil && ds.req.ReleaseID == "" {
 		return
 	}
-	step := o.startStep(stepName)
+	o.checkDeploymentHealth(ds, request, o.startStep(stepName))
+}
+
+func (o *Orchestrator) checkDeploymentHealth(ds *deployState, request DeploymentHealthRequest, step OrchestrationStep) {
+	if o.cloudClient == nil {
+		o.stopCloudHealth(ds, step, nil, "cloud-health client is not configured for commercial publication")
+		return
+	}
 	if err := o.persistCloudVerification(ds, "verification_pending", nil, "requesting a fresh health observation for the exact deployment and release digest"); err != nil {
 		o.failStep(&step, "persist verification intent: "+err.Error())
 		ds.response.Steps = append(ds.response.Steps, step)
@@ -265,36 +234,15 @@ func (o *Orchestrator) deployCheckCloudHealth(ds *deployState) {
 	}
 	result, err := o.cloudClient.CheckDeploymentHealth(ds.ctx, request)
 	if err != nil {
-		o.failStep(&step, fmt.Sprintf("cloud-health probe failed: %v", err))
-		ds.response.Steps = append(ds.response.Steps, step)
-		if persistErr := o.persistCloudVerificationFailure(ds, nil, "cloud-health probe failed: "+err.Error()); persistErr != nil {
-			ds.response.Status = "ambiguous"
-			o.markReleaseFailed(ds, releases.StatusAmbiguous)
-		} else {
-			o.markReleaseFailed(ds, releases.StatusFailed)
-		}
+		o.stopCloudHealth(ds, step, nil, "cloud-health probe failed: "+err.Error())
 		return
 	}
 	if result == nil {
-		o.failStep(&step, "cloud-health probe returned no response")
-		ds.response.Steps = append(ds.response.Steps, step)
-		if persistErr := o.persistCloudVerificationFailure(ds, nil, "cloud-health probe returned no response"); persistErr != nil {
-			ds.response.Status = "ambiguous"
-			o.markReleaseFailed(ds, releases.StatusAmbiguous)
-		} else {
-			o.markReleaseFailed(ds, releases.StatusFailed)
-		}
+		o.stopCloudHealth(ds, step, nil, "cloud-health probe returned no response")
 		return
 	}
 	if !result.Healthy {
-		o.failStep(&step, "cloud deployment not proven healthy: "+result.Explain())
-		ds.response.Steps = append(ds.response.Steps, step)
-		if persistErr := o.persistCloudVerificationFailure(ds, result, "cloud deployment not proven healthy: "+result.Explain()); persistErr != nil {
-			ds.response.Status = "ambiguous"
-			o.markReleaseFailed(ds, releases.StatusAmbiguous)
-		} else {
-			o.markReleaseFailed(ds, releases.StatusFailed)
-		}
+		o.stopCloudHealth(ds, step, result, "cloud deployment not proven healthy: "+result.Explain())
 		return
 	}
 	if err := o.persistCloudVerification(ds, "verification_passed", result, "exact deployment passed the current health and release-digest checks"); err != nil {
@@ -312,15 +260,24 @@ func (o *Orchestrator) deployCheckCloudHealth(ds *deployState) {
 	ds.response.Steps = append(ds.response.Steps, step)
 }
 
-const cloudRollbackGeneratedContractGap = "rollback decision is required: a human may start recovery in Scenario-to-Cloud; Deployment Manager will only read back and settle the operation under this stable key"
-
-func (o *Orchestrator) persistCloudVerificationFailure(ds *deployState, result *CloudHealthResult, reason string) error {
-	reason = strings.TrimSpace(reason)
-	return o.persistCloudVerification(ds, "recovery_decision_required", result, reason+"; "+cloudRollbackGeneratedContractGap)
+// A missing reply can be checked again. Only an observed failure can
+// establish a recovery decision. Report the same outcome to both ledgers.
+func (o *Orchestrator) stopCloudHealth(ds *deployState, step OrchestrationStep, result *CloudHealthResult, reason string) {
+	o.failStep(&step, reason)
+	ds.response.Steps = append(ds.response.Steps, step)
+	state, status := "verification_ambiguous", releases.StatusAmbiguous
+	if result != nil {
+		state, status = "recovery_decision_required", releases.StatusFailed
+	}
+	if err := o.persistCloudVerification(ds, state, result, strings.TrimSpace(reason)); err != nil {
+		status = releases.StatusAmbiguous
+	}
+	ds.response.Status = status
+	o.markReleaseFailed(ds, status)
 }
 
 func (o *Orchestrator) persistCloudVerification(ds *deployState, state string, result *CloudHealthResult, reason string) error {
-	if ds == nil || ds.req.ReleaseID == "" || len(strings.TrimSpace(string(ds.req.CloudManifest))) == 0 {
+	if ds == nil || ds.req.ReleaseID == "" || !ds.req.hasCloudTarget() {
 		return nil
 	}
 	repository, ok := o.releasesRepo.(releases.CloudStepRepository)
@@ -331,41 +288,47 @@ func (o *Orchestrator) persistCloudVerification(ds *deployState, state string, r
 	if err != nil {
 		return fmt.Errorf("read durable cloud-step: %w", err)
 	}
+	if err := ds.bindHealthCheck(cloudStep); err != nil {
+		return err
+	}
+	if err := recordHealthOutcome(cloudStep, state, result); err != nil {
+		return err
+	}
+	cloudStep.State, cloudStep.Reason = state, reason
+	return repository.RecordCloudStep(ds.ctx, *cloudStep)
+}
+
+func (ds *deployState) bindHealthCheck(cloudStep *releases.CloudStep) error {
 	if cloudStep == nil || cloudStep.OperationID != ds.req.OperationID || cloudStep.RequestKey != "dm-cloud:"+ds.req.OperationID || cloudStep.RequestDigest == "" {
 		return fmt.Errorf("durable cloud-step identity is unavailable or mismatched")
 	}
-	expectedDeploymentID := ""
-	if ds.response.CloudReceipt != nil {
-		expectedDeploymentID = ds.response.CloudReceipt.DeploymentID
+	receipt := ds.response.CloudReceipt
+	if receipt == nil {
+		return nil
 	}
-	if expectedDeploymentID != "" && cloudStep.DeploymentID != expectedDeploymentID {
+	if receipt.DeploymentID != "" && cloudStep.DeploymentID != receipt.DeploymentID {
 		return fmt.Errorf("durable cloud-step deployment identity does not match the verified receipt")
 	}
-	if ds.response.CloudReceipt != nil {
-		verificationDigest, err := cloudVerificationRequestDigest(releases.DeployRequest{OperationID: ds.req.OperationID, ReleaseID: ds.req.ReleaseID, CloudManifest: ds.req.CloudManifest, CloudBundleSHA256: ds.req.CloudBundleSHA256, CloudComputeManagerInstanceID: ds.req.CloudComputeManagerInstanceID}, cloudStep, *ds.response.CloudReceipt)
-		if err != nil {
-			return err
-		}
-		key := releases.CloudVerificationIdempotencyKey(ds.req.OperationID)
-		if cloudStep.VerificationKey != "" && cloudStep.VerificationKey != key {
-			return fmt.Errorf("stored verification key conflicts with canonical operation")
-		}
-		if cloudStep.VerificationRequestDigest != "" && cloudStep.VerificationRequestDigest != verificationDigest {
-			return fmt.Errorf("stored verification request does not match immutable release and target")
-		}
-		cloudStep.VerificationKey, cloudStep.VerificationRequestDigest = key, verificationDigest
-		if state == "verification_pending" {
-			cloudStep.VerificationState = "pending"
-			now := time.Now().UTC()
-			cloudStep.VerificationAttemptedAt = &now
-		}
-		if state == "verification_passed" {
-			cloudStep.VerificationState = "passed"
-		}
-		if state == "recovery_decision_required" {
-			cloudStep.VerificationState = "failed"
-		}
+	return bindCloudVerificationRequest(ds.req, cloudStep, *receipt)
+}
+
+func bindCloudVerificationRequest(req DeployDesktopRequest, cloudStep *releases.CloudStep, receipt CloudDeploymentReceipt) error {
+	verificationDigest, err := cloudVerificationRequestDigest(releases.DeployRequest{OperationID: req.OperationID, ReleaseID: req.ReleaseID, CloudManifest: req.CloudManifest, CloudBundleSHA256: req.CloudBundleSHA256, CloudComputeManagerInstanceID: req.CloudComputeManagerInstanceID}, cloudStep, receipt)
+	if err != nil {
+		return err
 	}
+	key := releases.CloudVerificationIdempotencyKey(req.OperationID)
+	if cloudStep.VerificationKey != "" && cloudStep.VerificationKey != key {
+		return fmt.Errorf("stored verification key conflicts with canonical operation")
+	}
+	if cloudStep.VerificationRequestDigest != "" && cloudStep.VerificationRequestDigest != verificationDigest {
+		return fmt.Errorf("stored verification request does not match immutable release and target")
+	}
+	cloudStep.VerificationKey, cloudStep.VerificationRequestDigest = key, verificationDigest
+	return nil
+}
+
+func recordHealthOutcome(cloudStep *releases.CloudStep, state string, result *CloudHealthResult) error {
 	if result != nil {
 		encoded, err := json.Marshal(result)
 		if err != nil {
@@ -373,8 +336,18 @@ func (o *Orchestrator) persistCloudVerification(ds *deployState, state string, r
 		}
 		cloudStep.VerificationReceipt = encoded
 	}
-	if state == "recovery_decision_required" {
-		wantRecoveryKey := releases.CloudRecoveryIdempotencyKey(ds.req.OperationID)
+	switch state {
+	case "verification_pending":
+		cloudStep.VerificationState = "pending"
+		now := time.Now().UTC()
+		cloudStep.VerificationAttemptedAt = &now
+	case "verification_passed":
+		cloudStep.VerificationState = "passed"
+	case "verification_ambiguous":
+		cloudStep.VerificationState = "ambiguous"
+	case "recovery_decision_required":
+		cloudStep.VerificationState = "failed"
+		wantRecoveryKey := releases.CloudRecoveryIdempotencyKey(cloudStep.OperationID)
 		if cloudStep.RecoveryIdempotencyKey != "" && cloudStep.RecoveryIdempotencyKey != wantRecoveryKey {
 			return fmt.Errorf("stored cloud recovery key does not match this release operation")
 		}
@@ -384,7 +357,5 @@ func (o *Orchestrator) persistCloudVerification(ds *deployState, state string, r
 			cloudStep.RecoveryReason = "no human-started Scenario-to-Cloud recovery operation has been observed"
 		}
 	}
-	cloudStep.State = state
-	cloudStep.Reason = reason
-	return repository.RecordCloudStep(ds.ctx, *cloudStep)
+	return nil
 }

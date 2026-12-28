@@ -27,12 +27,12 @@ export function usePackageReport(
     shop +
     "/packages?" +
     new URLSearchParams({ app, ...(v ? { version: v } : {}) }).toString();
-  const key = ["shops", app, shop, "package", version ?? ""];
+  const packageKey = ["shops", app, shop, "package"];
   const query = useQuery({
-    queryKey: key,
+    queryKey: [...packageKey, version ?? ""],
     queryFn: () => request<Report | { status: "unverified" }>(path(version)),
     enabled,
     retry: false,
   });
-  return { query, key, path };
+  return { query, packageKey, path };
 }

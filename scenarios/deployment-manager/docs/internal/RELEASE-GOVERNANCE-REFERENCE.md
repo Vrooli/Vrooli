@@ -160,9 +160,14 @@ The report is accepted only for the criterion's policy-declared producer binding
 `readiness-reviews prepare` reads those exact observations, resolves the latest
 published predecessor for the same profile, targets, and channel, persists the
 decision, and opens only unresolved work in Swarm Manager.
-When release shape is not inferable from the profile, pass declared facts such
-as `--fact commercial_release=true`, `--fact paid_release=true`, or
-`--fact schema_changed=false`; omitted facts remain unknown and fail closed.
+For a signed candidate, `GetReviewScope` resolves product and target
+declarations from its exact source, current profile and finalized intent.
+Declare the remaining release choices in the [review form](../guides/evidence-contract.md#preparing-a-readiness-review)
+or pass explicit facts such as `--fact commercial_release=true` and
+`--fact paid_release=true`. Omitted facts without an owner declaration remain
+unknown and fail closed. The migration owner must compare the actual
+predecessor and candidate. A caller's `schema_changed` flag cannot exempt
+that check.
 
 Independent customer-journey results use `readiness-reviews human-check`. After
 the Swarm goal is actually archived, use `readiness-reviews sync`, then

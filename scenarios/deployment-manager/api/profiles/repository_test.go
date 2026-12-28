@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	schema "deployment-manager/internal/profiles"
+	"deployment-manager/internal/testutil"
 	"github.com/DATA-DOG/go-sqlmock"
 )
 
@@ -76,28 +78,6 @@ func TestSQLRepositoryRejectsMalformedProfileJSON(t *testing.T) {
 	}
 }
 
-func TestSQLRepositoryScenarioSwapsAndVersions(t *testing.T) {
-	db, mock := newSQLMock(t)
-	repo := NewSQLRepository(db)
-	ctx := context.Background()
-	mock.ExpectQuery(regexp.QuoteMeta("SELECT scenario, COALESCE(jsonb_array_length(tiers), 0)")).WithArgs("demo").WillReturnRows(sqlmock.NewRows([]string{"scenario", "tier_count"}).AddRow("demo", 2))
-	if scenario, tiers, err := repo.GetScenarioAndTier(ctx, "demo"); err != nil || scenario != "demo" || tiers != 2 {
-		t.Fatalf("scenario/tier: %q %d %v", scenario, tiers, err)
-	}
-	mock.ExpectQuery(regexp.QuoteMeta("SELECT scenario, COALESCE(jsonb_array_length(tiers), 0)")).WithArgs("missing").WillReturnError(sql.ErrNoRows)
-	if _, _, err := repo.GetScenarioAndTier(ctx, "missing"); err != ErrNotFound {
-		t.Fatalf("expected not found, got %v", err)
-	}
-	mock.ExpectQuery(regexp.QuoteMeta("SELECT COALESCE(swaps, '[]'::jsonb)")).WithArgs("demo").WillReturnRows(sqlmock.NewRows([]string{"swaps"}).AddRow([]byte(`[{"from":"postgres","to":"sqlite"}]`)))
-	got, err := repo.GetSwaps(ctx, "demo")
-	if err != nil || len(got) != 1 || got[0].To != "sqlite" {
-		t.Fatalf("swaps: %+v %v", got, err)
-	}
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Fatal(err)
-	}
-}
-
 func TestSQLRepositoryListUpdateAndVersions(t *testing.T) {
 	db, mock := newSQLMock(t)
 	repo := NewSQLRepository(db)
@@ -147,18 +127,6 @@ func TestSQLRepositoryRollsBackProfileUpdateWhenHistoryFails(t *testing.T) {
 	mock.ExpectRollback()
 	if _, err := repo.Update(context.Background(), "p1", map[string]interface{}{"settings": map[string]interface{}{"changed": true}}); err == nil {
 		t.Fatal("profile update succeeded after history persistence failure")
-	}
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func TestSQLRepositoryGetSwapsHandlesMissing(t *testing.T) {
-	db, mock := newSQLMock(t)
-	repo := NewSQLRepository(db)
-	mock.ExpectQuery(regexp.QuoteMeta("SELECT COALESCE(swaps, '[]'::jsonb)")).WithArgs("missing").WillReturnError(sql.ErrNoRows)
-	if _, err := repo.GetSwaps(context.Background(), "missing"); err != ErrNotFound {
-		t.Fatalf("missing GetSwaps error = %v", err)
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Fatal(err)
@@ -232,5 +200,54 @@ func TestPlanReadsLegacyAndPlainSettings(t *testing.T) {
 		if msg.Fields["opening_shops"].GetListValue().Values[0].GetStringValue() != "website" || !msg.Fields["other"].GetBoolValue() {
 			t.Fatal(msg)
 		}
+	}
+}
+
+func TestSetupProfilesUseExactIDsOnSQLite(t *testing.T) {
+	db := testutil.OpenSQLite(t)
+	if _, err := db.Exec(schema.Schema()); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	repo := NewSQLRepository(db)
+	for _, preset := range []string{"desktop", "cloud", "web-console/staging", "plugin"} {
+		profile, err := StartProfile("web-console", "Aquila", preset)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := repo.Create(ctx, profile); err != nil {
+			t.Fatal(err)
+		}
+		want := 1
+		if preset == "plugin" {
+			want = 0
+		}
+		if app, count, err := repo.GetScenarioAndTier(ctx, profile.ID); err != nil || app != "web-console" || count != want {
+			t.Fatalf("signing: %s %d %v", app, count, err)
+		}
+		if swaps, err := repo.GetSwaps(ctx, profile.ID); err != nil || len(swaps) != 0 {
+			t.Fatalf("new swaps: %+v %v", swaps, err)
+		}
+	}
+	if deleted, err := repo.Delete(ctx, "Aquila"); err != nil || deleted {
+		t.Fatalf("ambiguous delete %t %v", deleted, err)
+	}
+	if _, err := db.Exec("UPDATE profiles SET name=?, swaps=? WHERE id=?", CloudStagingProfile, `[{"from":"postgres","to":"sqlite"}]`, "profile-web-console-desktop"); err != nil {
+		t.Fatal(err)
+	}
+	if deleted, err := repo.Delete(ctx, CloudStagingProfile); err != nil || !deleted {
+		t.Fatalf("exact delete %t %v", deleted, err)
+	}
+	if profiles, err := repo.List(ctx); err != nil || len(profiles) != 3 {
+		t.Fatalf("namesake lost: %v %v", profiles, err)
+	}
+	if swaps, err := repo.GetSwaps(ctx, "profile-web-console-desktop"); err != nil || len(swaps) != 1 || swaps[0].To != "sqlite" {
+		t.Fatalf("legacy swaps: %v %v", swaps, err)
+	}
+	if _, err := repo.GetSwaps(ctx, "missing"); err != ErrNotFound {
+		t.Fatal(err)
+	}
+	if _, _, err := repo.GetScenarioAndTier(ctx, "missing"); err != ErrNotFound {
+		t.Fatal(err)
 	}
 }

@@ -10,7 +10,10 @@ export interface PreparationScope {
 export function preparation({ shops, planned }: PreparationScope) {
   return shops.filter(
     (shop) =>
-      !planned?.length || planned.includes(shop.id) || shop.state !== "none",
+      planned === undefined ||
+      planned.includes(shop.id) ||
+      shop.state !== "none" ||
+      !!shop.store_review?.latest,
   );
 }
 

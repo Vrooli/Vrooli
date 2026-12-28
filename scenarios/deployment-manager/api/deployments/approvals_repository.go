@@ -3,6 +3,7 @@ package deployments
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"time"
 
@@ -67,7 +68,19 @@ func (r *SQLApprovalsRepository) WithTx(tx *sql.Tx) *SQLApprovalsRepository {
 }
 
 func (r *SQLApprovalsRepository) Create(ctx context.Context, approval *DeploymentApproval) error {
-	// Mark previous approvals for same profile+platform as stale
+	// A duplicate or concurrent request must not stale another revision if
+	// the unique insert fails. Both changes belong to one transaction.
+	if r.db != nil {
+		tx, err := r.db.BeginTx(ctx, nil)
+		if err != nil {
+			return err
+		}
+		defer func() { _ = tx.Rollback() }()
+		if err := r.WithTx(tx).Create(ctx, approval); err != nil {
+			return err
+		}
+		return tx.Commit()
+	}
 	if err := r.MarkStale(ctx, approval.ProfileID, approval.Platform, approval.GitCommitHash); err != nil {
 		return fmt.Errorf("mark stale: %w", err)
 	}
@@ -123,13 +136,22 @@ func (r *SQLApprovalsRepository) ListByProfile(ctx context.Context, profileID st
 	return scanApprovals(rows)
 }
 
+var ErrApprovalChanged = errors.New("approval is no longer pending")
+
 func (r *SQLApprovalsRepository) UpdateDecision(ctx context.Context, id, decision, reviewer, notes string) error {
 	now := time.Now()
-	_, err := r.conn.ExecContext(ctx,
+	result, err := r.conn.ExecContext(ctx,
 		`UPDATE deployment_approvals
 		 SET status = $2, approved_by = $3, approved_at = $4, notes = $5, updated_at = $4
-		 WHERE id = $1`,
+		 WHERE id = $1 AND status = 'pending'`,
 		id, decision, reviewer, now, notes)
+	if err != nil {
+		return err
+	}
+	n, err := result.RowsAffected()
+	if err == nil && n != 1 {
+		return ErrApprovalChanged
+	}
 	return err
 }
 
@@ -244,44 +266,16 @@ func (r *SQLApprovalsRepository) CheckReleaseGate(ctx context.Context, profileID
 		}
 	}
 
+	var verdicts []*commonv1.TargetVerdict
+	if len(required) > 0 {
+		verdicts, err = r.evidenceRepo.List(ctx, profileID, commitHash, 1000)
+		if err != nil {
+			return nil, err
+		}
+	}
 	for _, target := range required {
-		platform := target.Platform
-		ps := PlatformGateStatus{
-			Platform: platform,
-			Required: true,
-		}
-		approvalStatus := "missing"
-		if a, ok := approvalByPlatform[platform]; ok {
-			ps.Status = a.Status
-			approvalStatus = a.Status
-		} else {
-			ps.Status = "missing"
-		}
-		targetStatus := TargetGateStatus{Target: target, ApprovalStatus: approvalStatus, EvidenceDisposition: "missing"}
-		if r.evidenceRepo != nil {
-			verdicts, evidenceErr := r.evidenceRepo.List(ctx, profileID, commitHash, 1000)
-			if evidenceErr != nil {
-				return nil, evidenceErr
-			}
-			for _, verdict := range verdicts {
-				if verdict.Target == nil || !sameTarget(target, verdict.Target) {
-					continue
-				}
-				if verdict.Disposition == commonv1.Disposition_DISPOSITION_PASSED {
-					if violations := conformance.Validate(verdict); len(violations) > 0 {
-						targetStatus.EvidenceDisposition = "invalid"
-						targetStatus.EvidenceRunID = verdict.RunId
-						break
-					}
-				}
-				targetStatus.EvidenceDisposition = verdict.Disposition.String()
-				targetStatus.EvidenceRunID = verdict.RunId
-				break
-			}
-		} else {
-			// Without an evidence repository, the gate must remain closed.
-			targetStatus.EvidenceDisposition = "missing"
-		}
+		targetStatus := assessTarget(target, approvalByPlatform[target.Platform], verdicts)
+		ps := PlatformGateStatus{Platform: target.Platform, Required: true, Status: targetStatus.ApprovalStatus}
 		gate.Targets = append(gate.Targets, targetStatus)
 		if targetStatus.EvidenceDisposition == commonv1.Disposition_DISPOSITION_FAILED.String() && !readinessBlocked {
 			gate.Ready = false
@@ -300,6 +294,30 @@ func (r *SQLApprovalsRepository) CheckReleaseGate(ctx context.Context, profileID
 	}
 
 	return gate, nil
+}
+
+func assessTarget(target RequiredTarget, approval *DeploymentApproval, verdicts []*commonv1.TargetVerdict) TargetGateStatus {
+	status := TargetGateStatus{Target: target, ApprovalStatus: "missing", EvidenceDisposition: "missing"}
+	if approval != nil {
+		status.ApprovalStatus = approval.Status
+	}
+	// List returns the newest verdict first. Never fall back to an older pass.
+	for _, verdict := range verdicts {
+		if verdict.Target == nil || !sameTarget(target, verdict.Target) {
+			continue
+		}
+		status.EvidenceRunID = verdict.RunId
+		status.EvidenceDisposition = verdict.Disposition.String()
+		if verdict.Disposition == commonv1.Disposition_DISPOSITION_PASSED && len(conformance.Validate(verdict)) > 0 {
+			status.EvidenceDisposition = "invalid"
+		}
+		// Multiple builds of one commit have different plugin package IDs.
+		if target.Ramp == "scenario-to-plugin" && approval != nil && approval.ValidationID != verdict.RunId {
+			status.ApprovalStatus = ApprovalStatusStale
+		}
+		break
+	}
+	return status
 }
 
 func toReadinessRecord(record *releases.ReadinessRecord) *readiness.ReleaseRecord {

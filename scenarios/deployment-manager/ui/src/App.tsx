@@ -1,12 +1,15 @@
+import * as Pages from "./workspacePages";
+import {
+  WorkspaceFrame,
+  WorkspaceLocked,
+  ProfilePicker,
+} from "./WorkspaceFrame";
+import { useWorkspaceData, usePhone } from "./useWorkspaceData";
 import { deviceTarget } from "./nashira/deviceTargets";
-import { DeviceCheckPage } from "./nashira/DeviceCheck";
-import { PlayPage } from "./nashira/PlayPage";
 import { AppPicker } from "./nashira/AppPicker";
 import { appNames } from "./nashira/appNames";
-import { AppShell } from "@vrooli/react-component-library/AppShell/1";
-import { Office } from "./nashira/Office";
 import { Money, People } from "./nashira/Money";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { Suspense, useState } from "react";
 import {
   BrowserRouter,
   Routes,
@@ -14,52 +17,12 @@ import {
   useSearchParams,
   useLocation,
 } from "react-router-dom";
-import { useQueries, useQuery } from "@tanstack/react-query";
 import { getProxyInfo } from "@vrooli/api-base";
-import {
-  Store,
-  Images,
-  Package,
-  Wallet,
-  MessageCircle,
-  FileBadge,
-  ArrowRight,
-} from "lucide-react";
-import { listProfiles } from "./api/profiles";
-import { Versions } from "./nashira/Versions";
-
-import { buildings, layout, panorama } from "./nashira/illustration";
-import { readShops, WorkspaceAccessError } from "./nashira/shops";
+import { WorkspaceAccessError } from "./nashira/shops";
 import { Street } from "./nashira/Street";
-import { AddApp } from "./nashira/AddApp";
-import { ShopPage } from "./nashira/ShopPage";
-
-const ReleaseDetail = lazy(async () => ({
-  default: (await import("./features/releases/ReleaseDetail")).ReleaseDetail,
-}));
-
-const Listing = lazy(async () => ({
-  default: (await import("./nashira/Listing")).Listing,
-}));
-
-const tabs = [
-  ["street", "Street", Store],
-  ["listing", "Listing", Images],
-  ["versions", "Versions", Package],
-  ["money", "Money", Wallet],
-  ["people", "People", MessageCircle],
-  ["office", "Office", FileBadge],
-] as const;
-
-function usePhone() {
-  const [phone, setPhone] = useState(() => window.innerWidth < 700);
-  useEffect(() => {
-    const update = () => setPhone(window.innerWidth < 700);
-    window.addEventListener("resize", update);
-    return () => window.removeEventListener("resize", update);
-  }, []);
-  return phone;
-}
+import { ReleaseActivity } from "./nashira/ReleaseActivity";
+import { Waiting, Retry } from "./nashira/feedback";
+import { destination } from "./nashira/destinations";
 
 export function Workspace() {
   const [params, navigate] = useSearchParams();
@@ -72,46 +35,22 @@ export function Workspace() {
     params.get("page") || (pathname === "/releases" ? "versions" : "street");
   const selected = params.get("app") || "";
   const shopId = params.get("shop") || "";
-  const profiles = useQuery({
-    queryKey: ["profiles"],
-    queryFn: listProfiles,
-    retry: false,
-  });
-  const needShops = page === "street" || page === "versions";
-  const catalog = useQuery({
-    queryKey: ["shops", ""],
-    queryFn: () => readShops(""),
-    retry: false,
-  });
-  const all = profiles.data ?? [];
   const profileId = params.get("profile");
-  const apps = Array.from(new Set(all.map((p) => p.scenario)), (scenario) => {
-    const choices = all.filter((p) => p.scenario === scenario);
-    return choices.find((p) => p.id === profileId) ?? choices[0];
-  }).filter((p) => p !== undefined);
-  const shops = useQueries({
-    queries: apps.map((p) => ({
-      queryKey: ["shops", p.scenario, p.id],
-      queryFn: () => readShops(p.scenario, p.id),
-      staleTime: 15000,
-      enabled: needShops && (!selected || selected === p.scenario),
-    })),
-  });
-  const rows = apps.map((profile, i) => ({
-    app: profile.scenario,
-    name: shops[i]?.data?.listing?.name || profile.name,
-    shops: shops[i]?.data?.shops ?? [],
-    planned: Array.isArray(profile.settings?.opening_shops)
-      ? profile.settings.opening_shops.filter(
-          (id): id is string => typeof id === "string",
-        )
-      : undefined,
-  }));
-  const profile =
-    apps.find((p) => p.scenario === selected) ??
-    (!selected && apps.length === 1 ? apps[0] : undefined);
-  const row = rows.find((r) => r.app === profile?.scenario);
-  const shop = row?.shops.find((s) => s.id === shopId);
+  const {
+    all,
+    profiles,
+    catalog,
+    apps,
+    rows,
+    profile,
+    row,
+    shop,
+    summary,
+    visible,
+    error,
+    loading,
+    retry,
+  } = useWorkspaceData({ page, selected, shopId, profileId });
   function go(tab: string, app = selected, shop = "") {
     const keepProfile =
       profileId && profile?.scenario === app && profile.id === profileId;
@@ -134,63 +73,44 @@ export function Workspace() {
         })
       : back();
   const add = () => go("add");
-  const inScope = shops.filter(
-    (_, i) => needShops && (!selected || apps[i]?.scenario === selected),
-  );
-  const error =
-    profiles.error ||
-    (page !== "listing" && catalog.error) ||
-    inScope.find((q) => q.error)?.error;
+  const deploy = (app = selected) =>
+    navigate({ page: "deploy", ...(app ? { pick: app } : {}) });
+  const pick = params.get("pick");
   function body() {
     if (catalog.error instanceof WorkspaceAccessError) {
-      const { signedOut, recovery, message } = catalog.error;
-      const art = layout(
-        buildings
-          .slice(0, phone ? 3 : buildings.length)
-          .map((b) => ({ ...b, building: b.roof })),
-      );
-      const width = art.reduce((w, p) => w + p.building.w + 24, 70);
       return (
-        <section className="sky locked">
-          <div className="sh">
-            <h1>{message}</h1>
-            <p>
-              {signedOut
-                ? "Open Nashira from your signed-in Vrooli workspace, then return here."
-                : "Ask the workspace owner for Deployment Manager read access."}
-            </p>
-            {signedOut && /^https:\/\//.test(recovery) && (
-              <a
-                className="b pri"
-                href={recovery}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Sign in
-              </a>
-            )}
-            <button
-              className="b"
-              disabled={catalog.isFetching}
-              onClick={() => {
-                void profiles.refetch();
-                void catalog.refetch();
-              }}
-            >
-              Check access
-            </button>
-          </div>
-          <div
-            className="locked-art"
-            aria-hidden="true"
-            dangerouslySetInnerHTML={{ __html: panorama(art, [], width) }}
-          />
+        <WorkspaceLocked
+          error={catalog.error}
+          phone={phone}
+          fetching={catalog.isFetching}
+          retry={() => {
+            void profiles.refetch();
+            void catalog.refetch();
+          }}
+        />
+      );
+    }
+    if (
+      !profiles.isPending &&
+      !profiles.error &&
+      profileId &&
+      (profile?.id !== profileId || profile.scenario !== selected)
+    ) {
+      return (
+        <section className="pg nar">
+          <h1>Deployment unavailable</h1>
+          <p>
+            This profile doesn’t belong to the selected app or has been removed.
+          </p>
+          <button className="b" onClick={() => deploy("")}>
+            Choose a deployment
+          </button>
         </section>
       );
     }
     if (page === "office" || page === "turn" || page === "seller")
       return (
-        <Office
+        <Pages.Office
           key={page + (params.get("paper") ?? "")}
           focusPaper={params.get("paper") ?? undefined}
           names={appNames(rows)}
@@ -231,30 +151,29 @@ export function Workspace() {
     }
     if (error)
       return (
-        <section className="pg" role="alert">
-          <h1>Couldn’t read the street</h1>
-          <p>{error.message}</p>
-          <button
-            className="b"
-            onClick={() => {
-              void profiles.refetch();
-              void catalog.refetch();
-              shops.forEach((q) => void q.refetch());
-            }}
-          >
-            Try again
-          </button>
+        <section className="pg">
+          <Retry
+            title={
+              profiles.error
+                ? "Couldn’t load deployment profiles"
+                : "Couldn’t read the street"
+            }
+            error={error}
+            retry={retry}
+          />
         </section>
       );
-    if (
-      !profiles.data ||
-      inScope.some((q) => q.isPending) ||
-      (page !== "listing" && !catalog.data)
-    )
+    if (loading)
       return (
-        <p role="status" className="pg">
-          Reading your shops…
-        </p>
+        <div className="pg">
+          <Waiting>
+            {!profiles.data
+              ? "Loading deployments…"
+              : !catalog.data
+                ? "Finding apps…"
+                : "Reading your shops…"}
+          </Waiting>
+        </div>
       );
     if (page === "device-check") {
       const id = params.get("check");
@@ -271,7 +190,7 @@ export function Workspace() {
           </p>
         );
       return (
-        <DeviceCheckPage
+        <Pages.DeviceCheckPage
           key={id}
           scope={{ app: selected, profile: profile.id, shop: shopId }}
           id={id}
@@ -280,15 +199,28 @@ export function Workspace() {
         />
       );
     }
-    if (page === "add" && catalog.data)
+    if ((page === "deploy" || page === "add") && catalog.data)
+      return <Pages.Deploy catalog={catalog.data} profiles={all} back={back} />;
+    if (page === "plan" && pick && catalog.data) {
+      const chosen = catalog.data.apps?.find((a) => a.id === pick);
+      if (chosen)
+        return (
+          <Pages.AddApp
+            app={chosen}
+            catalog={catalog.data}
+            done={(app, id) => navigate({ page: "street", app, profile: id })}
+            back={() => deploy(pick)}
+          />
+        );
       return (
-        <AddApp
-          catalog={catalog.data}
-          existing={rows.map((r) => r.app)}
-          done={(app) => go("street", app)}
-          back={back}
-        />
+        <section className="pg nar">
+          <h1>App unavailable</h1>
+          <button className="b" onClick={() => deploy("")}>
+            Choose another app
+          </button>
+        </section>
       );
+    }
     if (selected && !profile)
       return (
         <section className="pg">
@@ -298,25 +230,33 @@ export function Workspace() {
           </button>
         </section>
       );
-    if (page === "plan" && profile && catalog.data)
-      return (
-        <AddApp
-          key={profile.id}
-          catalog={catalog.data}
-          existing={[]}
-          edit={{ profile, planned: row?.planned }}
-          done={back}
-          back={back}
-        />
-      );
     if (page === "street" && !shopId && catalog.data)
       return (
         <Street
+          activity={
+            all.length ? (
+              <ReleaseActivity profiles={all} app={selected} />
+            ) : undefined
+          }
           catalog={catalog.data.shops}
+          reviewRows={
+            summary &&
+            visible.map((p) => ({
+              app: p.scenario,
+              profile: p.id,
+              shops: summary.get(p.id)?.shops ?? [],
+            }))
+          }
           rows={rows}
           selected={row && selected ? selected : ""}
           choose={(app) => go("street", app)}
-          visit={(id, app) => (rows.length ? go("street", app, id) : add())}
+          visit={(id, app, profile) =>
+            profile
+              ? navigate({ page: "street", app, profile, shop: id })
+              : rows.length
+                ? go("street", app, id)
+                : add()
+          }
           add={add}
           plan={() => go("plan")}
           money={() => go("money")}
@@ -340,49 +280,88 @@ export function Workspace() {
           add={add}
         />
       );
-    const choices = all.filter((p) => p.scenario === profile.scenario);
+    const requested =
+      page === "plugin" || page === "cloud"
+        ? page
+        : page === "plan"
+          ? "desktop"
+          : undefined;
+    const choices = all.filter(
+      (p) =>
+        p.scenario === profile.scenario &&
+        (!requested || !destination(p) || destination(p) === requested),
+    );
     if (
-      (shopId || page === "versions") &&
-      choices.length > 1 &&
-      profile.id !== profileId
-    )
+      !choices.length ||
+      (profileId && !choices.some((p) => p.id === profileId))
+    ) {
       return (
         <section className="pg nar">
-          <h1>Choose a deployment profile</h1>
+          <h1>Choose another destination</h1>
           <p>
-            {profile.scenario} has several destinations. Choose the one to
-            inspect.
+            This profile doesn’t support the selected destination. Choose a
+            setup for {row?.name || profile.name}.
           </p>
-          <div className="rows">
-            {choices.map((p) => (
-              <button
-                key={p.id}
-                className="arow"
-                onClick={() => {
-                  const next = new URLSearchParams(params);
-                  next.set("profile", p.id);
-                  next.set("app", p.scenario);
-                  navigate(next);
-                }}
-              >
-                <b>{p.name}</b>
-                <small>{p.id}</small>
-                <ArrowRight />
-              </button>
-            ))}
-          </div>
-          <button className="b" onClick={back}>
-            The street
+          <button
+            type="button"
+            className="b pri"
+            onClick={() => deploy(profile.scenario)}
+          >
+            Deployment options
           </button>
         </section>
       );
+    }
+    if (
+      (shopId ||
+        ["plan", "versions", "plugin", "cloud", "checks"].includes(page)) &&
+      (choices.length > 1 || choices[0]?.id !== profile.id) &&
+      profile.id !== profileId
+    )
+      return (
+        <ProfilePicker
+          name={row?.name || profile.scenario}
+          choices={choices}
+          back={back}
+        />
+      );
+    if (page === "plan" && profile && catalog.data)
+      return (
+        <Pages.AddApp
+          key={profile.id}
+          catalog={catalog.data}
+          app={{
+            id: profile.scenario,
+            name: row?.name || profile.name,
+            description: "",
+          }}
+          edit={{ profile, planned: row?.planned }}
+          done={back}
+          back={back}
+        />
+      );
+    if (page === "cloud" || page === "plugin" || page === "checks") {
+      const Page =
+        page === "cloud"
+          ? Pages.Cloud
+          : page === "plugin"
+            ? Pages.Plugin
+            : Pages.Checks;
+      return (
+        <Page
+          key={profile.id}
+          profile={profile}
+          back={() => deploy(profile.scenario)}
+        />
+      );
+    }
     if (
       shop?.store_page &&
       shop.id === "play" &&
       params.get("part") === "store-page"
     )
       return (
-        <PlayPage
+        <Pages.PlayPage
           name={row?.name || profile.name}
           app={profile.scenario}
           data={shop.store_page}
@@ -392,7 +371,7 @@ export function Workspace() {
       );
     if (shop)
       return (
-        <ShopPage
+        <Pages.ShopPage
           key={profile.id + shop.id}
           trialSource={
             ["website", "linux"].includes(shop.id)
@@ -444,7 +423,7 @@ export function Workspace() {
       );
     if (page === "listing")
       return (
-        <Listing
+        <Pages.Listing
           part={params.get("part") ?? undefined}
           app={profile.scenario}
           onBack={back}
@@ -454,7 +433,7 @@ export function Workspace() {
       );
     if (page === "versions" && row)
       return (
-        <Versions
+        <Pages.Versions
           key={profile.id}
           profile={profile}
           row={row}
@@ -477,81 +456,17 @@ export function Workspace() {
       </section>
     );
   }
-  function nav() {
-    return (
-      <nav className={phone ? "bot" : "side"} aria-label="Main">
-        {tabs
-          .filter(([id]) => !phone || id !== "office")
-          .map(([id, title, Icon]) => (
-            <button
-              key={id}
-              onClick={() => go(id)}
-              aria-current={page === id ? "page" : undefined}
-            >
-              <Icon size={20} />
-              <span>{title}</span>
-            </button>
-          ))}
-      </nav>
-    );
-  }
-  const brand = (
-    <div className="top">
-      <button
-        className="logo"
-        aria-label="Nashira, the street"
-        onClick={() => go("street", "")}
-      >
-        <svg viewBox="0 0 40 40" width="30" height="30" aria-hidden="true">
-          <path d="M4 16h32l-3 -9h-26z" fill="var(--sig)" />
-          <path
-            d="M4 16a4 4 0 0 0 8 0a4 4 0 0 0 8 0a4 4 0 0 0 8 0a4 4 0 0 0 8 0"
-            fill="var(--sig2)"
-          />
-          <path
-            d="M7 22v12h26v-12"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="3.500"
-          />
-          <path
-            d="M20 21l2 5l5 .4l-3.800 3.300l1.200 5l-4.400 -2.700l-4.400 2.700l1.200 -5l-3.800 -3.300l5 -.4z"
-            fill="var(--sig)"
-          />
-        </svg>
-        <b>Nashira</b>
-      </button>
-      {!phone && nav()}
-      <span className="sp0" />
-      {phone && (
-        <button className="offb" onClick={() => go("office")}>
-          <FileBadge size={20} />
-          Office
-        </button>
-      )}
-    </div>
-  );
   return (
-    <div id="stage">
-      <div id="app" className={(phone ? "phn" : "wid") + (dark ? " dark" : "")}>
-        <AppShell
-          key={
-            page === "money" || page === "people"
-              ? page
-              : JSON.stringify([page, selected, shopId, params.get("part")])
-          }
-          title="Nashira"
-          navigationMode="managed"
-          navigationLabel="Workspace"
-          navigation={phone ? nav() : brand}
-          headerMode={phone ? "visible" : "hidden"}
-          header={phone ? brand : undefined}
-          mainMode="flush"
-        >
-          {body()}
-        </AppShell>
-      </div>
-    </div>
+    <WorkspaceFrame
+      page={page}
+      phone={phone}
+      dark={dark}
+      go={go}
+      deploy={deploy}
+      disabled={!!catalog.error || !catalog.data}
+    >
+      {body()}
+    </WorkspaceFrame>
   );
 }
 
@@ -568,8 +483,8 @@ export default function App() {
           <Route
             path="/releases/:id"
             element={
-              <main className="operations">
-                <ReleaseDetail />
+              <main>
+                <Pages.ReleaseDetail />
               </main>
             }
           />

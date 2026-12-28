@@ -21,7 +21,11 @@ type Predecessor struct {
 }
 
 type PredecessorResolver interface {
-	LatestDeployed(context.Context, ReviewIdentity) (*Predecessor, error)
+	// Only confirmed absence returns (nil, nil). Missing history or an
+	// unavailable owner must return an error.
+	// The owner preview is collected before comparison. Errors must be
+	// suitable for the operator's readiness checklist.
+	LatestDeployed(context.Context, ReviewIdentity, []EvidenceItem) (*Predecessor, error)
 }
 
 type PrepareRequest struct {
@@ -31,6 +35,7 @@ type PrepareRequest struct {
 	// their owner or review repository and ignore request-supplied evidence.
 	ProvidedEvidence           []EvidenceItem                   `json:"evidence,omitempty"`
 	Facts                      map[string]string                `json:"facts,omitempty"`
+	DeclaredBy                 string                           `json:"-"`
 	Deliverable                string                           `json:"deliverable,omitempty"`
 	Trigger                    string                           `json:"trigger,omitempty"`
 	ExistingCloudUpdatePreview *ExistingCloudUpdatePreviewInput `json:"existing_cloud_update_preview,omitempty"`
@@ -76,6 +81,7 @@ type Preparer struct {
 	Repository  ReviewRepository
 	Goals       goalOpener
 	Predecessor PredecessorResolver
+	Scope       ScopeResolver
 	Producers   map[string]EvidenceProducer
 	Now         func() time.Time
 }
@@ -84,238 +90,156 @@ func (p *Preparer) Prepare(ctx context.Context, request PrepareRequest) (Prepare
 	if p == nil || p.Repository == nil {
 		return PrepareDecision{}, errors.New("readiness preparer is not configured")
 	}
+	eval, err := p.startEvaluation(ctx, request)
+	if err != nil {
+		return PrepareDecision{}, err
+	}
+	deduped, err := p.Repository.CreateOrGet(ctx, &eval.review)
+	if err != nil {
+		return PrepareDecision{}, err
+	}
+	if !CanPrepareReview(eval.review.Status) {
+		return PrepareDecision{}, ErrInvalidReviewTransition{From: eval.review.Status, To: ReviewAgentReview}
+	}
+	evidence, signals, err := eval.collect(ctx)
+	if err != nil {
+		return PrepareDecision{}, err
+	}
+	id := eval.review.Identity
+	verdict, err := aggregateValidated(id.Scenario, id.CandidateCommit, eval.policy, signals, eval.now)
+	if err != nil {
+		return PrepareDecision{}, err
+	}
+	return eval.record(ctx, verdict, evidence, deduped)
+}
+
+type reviewEvaluation struct {
+	preparer        *Preparer
+	request         PrepareRequest
+	policy          Checklist
+	review          Review
+	resolved        map[string]string
+	comparisonIssue string
+	target          string
+	now             time.Time
+}
+
+func (p *Preparer) startEvaluation(ctx context.Context, request PrepareRequest) (*reviewEvaluation, error) {
 	policy := p.Policy
 	if len(policy.Items) == 0 {
 		policy = DefaultChecklist()
 	}
 	if err := policy.Validate(); err != nil {
-		return PrepareDecision{}, err
+		return nil, err
 	}
 	identity, err := request.Identity.Canonical()
 	if err != nil {
-		return PrepareDecision{}, err
+		return nil, err
 	}
 	if identity.PolicyVersion != policy.Version {
-		return PrepareDecision{}, fmt.Errorf("candidate policy version %d does not match active version %d", identity.PolicyVersion, policy.Version)
+		return nil, fmt.Errorf("candidate policy version %d does not match active version %d", identity.PolicyVersion, policy.Version)
 	}
-	now := time.Now().UTC()
-	if p.Now != nil {
-		now = p.Now().UTC()
-	}
-	review := Review{Identity: identity, Status: ReviewCollecting, ComparisonMode: ComparisonFirstRelease}
-	if p.Predecessor != nil {
-		predecessor, resolveErr := p.Predecessor.LatestDeployed(ctx, identity)
-		switch {
-		case resolveErr != nil:
-			review.ComparisonMode = ComparisonUnavailable
-		case predecessor == nil:
-			review.ComparisonMode = ComparisonFirstRelease
-		case predecessor.Commit == "" || predecessor.ArtifactDigest == "" || predecessor.PolicyVersion <= 0:
-			review.ComparisonMode = ComparisonUnavailable
-			review.PredecessorReleaseID, review.PredecessorCommit, review.PredecessorArtifactDigest = predecessor.ReleaseID, predecessor.Commit, predecessor.ArtifactDigest
-		default:
-			review.ComparisonMode = ComparisonComparable
-			review.PredecessorReleaseID, review.PredecessorCommit, review.PredecessorArtifactDigest = predecessor.ReleaseID, predecessor.Commit, predecessor.ArtifactDigest
-		}
-	}
-	deduped, err := p.Repository.CreateOrGet(ctx, &review)
+	resolved, err := p.ReleaseFacts(ctx, identity)
 	if err != nil {
-		return PrepareDecision{}, err
+		return nil, err
 	}
-	if !CanPrepareReview(review.Status) {
-		return PrepareDecision{}, ErrInvalidReviewTransition{From: review.Status, To: ReviewAgentReview}
-	}
-	if review.ComparisonMode == ComparisonComparable {
-		request.ResolvedPredecessor = &Predecessor{
-			ReleaseID: review.PredecessorReleaseID, Commit: review.PredecessorCommit,
-			ArtifactDigest: review.PredecessorArtifactDigest,
-		}
-	} else {
-		request.ResolvedPredecessor = nil
-	}
-	expectedStatus := review.Status
-	provided := make(map[string]EvidenceItem, len(request.ProvidedEvidence))
-	for _, evidence := range request.ProvidedEvidence {
-		if _, exists := provided[evidence.CriterionID]; exists {
-			return PrepareDecision{}, fmt.Errorf("duplicate provided evidence for %q", evidence.CriterionID)
-		}
-		provided[evidence.CriterionID] = evidence
-	}
-	activeWaivers, err := p.Repository.ListActiveWaivers(ctx, review.Key, now)
+	request.Facts, err = mergeScope(request.Facts, resolved)
 	if err != nil {
-		return PrepareDecision{}, err
+		return nil, err
 	}
-	waivers := make(map[string]ReviewWaiver, len(activeWaivers))
-	for _, waiver := range activeWaivers {
-		waivers[waiver.CriterionID] = waiver
-	}
-	target := strings.Join(identity.Targets, ",")
-	// The owner-backed preview input is itself the applicability signal for an
-	// existing cloud update. Callers cannot submit this through the general
-	// facts map; the registered producer validates it against the durable
-	// destination before it can produce evidence.
+	// Only the typed preview input may request this check. The producer
+	// verifies applicability against the durable destination.
 	if request.ExistingCloudUpdatePreview != nil {
-		if request.Facts == nil {
-			request.Facts = make(map[string]string)
-		}
 		request.Facts["existing_cloud_update"] = "true"
 	}
-	evidence := make([]EvidenceItem, 0, len(policy.Items))
-	signals := make([]Signal, 0, len(policy.Items))
-	for _, criterion := range policy.Items {
-		applicability, reason := resolveApplicability(criterion.Applicability, request.Facts, review.ComparisonMode, identity.Scenario)
-		if applicability == "not_applicable" {
-			item := notApplicableEvidence(review.Key, identity, criterion, target, now, reason)
-			evidence = append(evidence, item)
-			signals = append(signals, Signal{ItemID: criterion.ID, Status: item.Status, Source: item.Producer, Commit: item.CandidateCommit, ObservedAt: item.ObservedAt, ArtifactDigest: item.ArtifactDigest, Target: item.Target, Environment: item.Environment, PolicyVersion: item.PolicyVersion, Reference: item.Reference, Applicability: item.Applicability, ApplicabilityReason: item.ApplicabilityReason})
-			continue
-		}
-		item, ok := provided[criterion.ID]
-		predecessorContextRequired := criterion.Applicability == "deployed_predecessor_with_schema_change" && review.ComparisonMode == ComparisonComparable
-		migrationInputProducerRan := false
-		// Request-supplied evidence is a compatibility seam for unbound
-		// mechanical criteria only. A declared producer or human review must
-		// execute through its owner/repository path; otherwise a caller could
-		// submit a passed signal and bypass an unavailable or failed owner.
-		if criterion.ProducerBinding() != "" || criterion.HumanReview != nil {
-			ok = false
-		}
-		if !ok {
-			binding := criterion.ProducerBinding()
-			if producer := p.Producers[binding]; producer != nil {
-				if inputProducer, ok := producer.(PrepareInputEvidenceProducer); ok {
-					migrationInputProducerRan = predecessorContextRequired
-					item, err = inputProducer.CollectForPrepare(ctx, identity, criterion, &request)
-				} else if predecessorContextRequired {
-					item = unavailableEvidence(review.Key, identity, criterion, target, now, "predecessor-dependent evidence requires an owner producer that consumes the exact resolved predecessor")
-				} else {
-					item, err = producer.Collect(ctx, identity, criterion)
-				}
-				if err != nil {
-					item = unavailableEvidence(review.Key, identity, criterion, target, now, err.Error())
-				}
-			} else if binding != "" {
-				if predecessorContextRequired {
-					item = unavailableEvidence(review.Key, identity, criterion, target, now, "predecessor-dependent evidence requires current owner execution with the exact resolved predecessor")
-				} else {
-					// Owner-reported observations are persisted by the readiness
-					// repository, but the repository is not itself a producer. Read
-					// the exact owner result here so a registry entry cannot imply
-					// that the owner ran or delivered evidence.
-					var observed *EvidenceItem
-					observed, err = p.Repository.FindObservation(ctx, identity, criterion.ID, binding)
-					if err != nil {
-						item = unavailableEvidence(review.Key, identity, criterion, target, now, fmt.Sprintf("read %s observation: %v", binding, err))
-					} else if observed == nil {
-						item = unavailableEvidence(review.Key, identity, criterion, target, now, fmt.Sprintf("read %s observation: owner returned no observation", binding))
-					} else {
-						item = *observed
-					}
-				}
-			} else if criterion.HumanReview != nil {
-				item = pendingHumanEvidence(review.Key, identity, criterion, target, now)
-			} else {
-				item = unavailableEvidence(review.Key, identity, criterion, target, now, "producer binding is unavailable")
-			}
-		}
-		item.ReviewKey = review.Key
-		if item.CriterionID != criterion.ID {
-			return PrepareDecision{}, fmt.Errorf("producer returned criterion %q for %q", item.CriterionID, criterion.ID)
-		}
-		if item.CandidateCommit != identity.CandidateCommit || item.ArtifactDigest != identity.ArtifactDigest || item.PolicyVersion != identity.PolicyVersion {
-			item.Status = SignalStale
-			item.Detail = "evidence identity does not match the candidate review"
-		}
-		if item.Target == "" {
-			item.Target = target
-		}
-		if item.Environment == "" {
-			item.Environment = identity.Channel
-		}
-		if item.Applicability == "" {
-			item.Applicability = "applicable"
-		}
-		if item.ObservedAt.IsZero() {
-			item.ObservedAt = now
-		}
-		if item.Reference == "" {
-			return PrepareDecision{}, fmt.Errorf("evidence for %q has no external reference", criterion.ID)
-		}
-		// The destination owner can resolve cloud-preview applicability, and the
-		// migration owner can resolve whether a comparable predecessor actually
-		// needs a schema migration. These are owner observations, not facts the
-		// review caller can assert in the request map.
-		ownerResolvedApplicability := (criterion.ID == "existing-cloud-update-preview" && item.Applicability == "not_applicable" && item.Status == SignalNotApplicable) ||
-			(migrationInputProducerRan && item.Producer == criterion.Owner &&
-				((item.Applicability == "not_applicable" && item.Status == SignalNotApplicable) ||
-					(item.Applicability == "applicable" && item.Status != SignalNotApplicable)))
-		if applicability == "unknown" && !ownerResolvedApplicability {
-			item.Status = SignalUnknown
-			item.Applicability = "unknown"
-			item.Detail = reason
-		}
-		if waiver, ok := waivers[criterion.ID]; ok && criterion.Waiver.Eligible && item.Status != SignalPassed && item.Status != SignalNotApplicable {
-			item.Status = SignalWaived
-			item.Detail = fmt.Sprintf("waived by %s until %s: %s", waiver.Actor, waiver.ExpiresAt.UTC().Format(time.RFC3339), waiver.Reason)
-		}
-		evidence = append(evidence, item)
-		signals = append(signals, Signal{ItemID: criterion.ID, Status: item.Status, Source: item.Producer, Commit: item.CandidateCommit, ObservedAt: item.ObservedAt, Detail: item.Detail, ProducerVersion: item.ProducerVersion, ArtifactDigest: item.ArtifactDigest, Target: item.Target, Environment: item.Environment, PolicyVersion: item.PolicyVersion, Reference: item.Reference, Applicability: item.Applicability, ApplicabilityReason: item.ApplicabilityReason})
+	clock := time.Now
+	if p.Now != nil {
+		clock = p.Now
 	}
-	verdict, err := Aggregate(identity.Scenario, identity.CandidateCommit, policy, signals, now)
+	return &reviewEvaluation{
+		preparer: p, request: request, policy: policy, resolved: resolved,
+		now: clock().UTC(), target: strings.Join(identity.Targets, ","),
+		review: Review{Identity: identity, Status: ReviewCollecting, ComparisonMode: ComparisonUnavailable},
+	}, nil
+}
+
+// A retry loads the previous evaluation in CreateOrGet. Resolve again only
+// after that lookup and persist the comparison together with its evidence.
+func (e *reviewEvaluation) resolveComparison(ctx context.Context, evidence []EvidenceItem) {
+	review := &e.review
+	review.ComparisonMode = ComparisonUnavailable
+	review.PredecessorReleaseID, review.PredecessorCommit, review.PredecessorArtifactDigest = "", "", ""
+	if e.preparer.Predecessor == nil {
+		return
+	}
+	predecessor, err := e.preparer.Predecessor.LatestDeployed(ctx, review.Identity, evidence)
 	if err != nil {
-		return PrepareDecision{}, err
+		e.comparisonIssue = err.Error()
+		return
 	}
+	if predecessor == nil {
+		review.ComparisonMode = ComparisonFirstRelease
+		return
+	}
+	review.PredecessorReleaseID = predecessor.ReleaseID
+	review.PredecessorCommit = predecessor.Commit
+	review.PredecessorArtifactDigest = predecessor.ArtifactDigest
+	if predecessor.ReleaseID != "" && predecessor.Commit != "" && predecessor.ArtifactDigest != "" && predecessor.PolicyVersion > 0 {
+		review.ComparisonMode = ComparisonComparable
+		e.request.ResolvedPredecessor = predecessor
+	}
+}
+
+func (e *reviewEvaluation) record(ctx context.Context, verdict Verdict, evidence []EvidenceItem, deduped bool) (PrepareDecision, error) {
 	findings := make([]ReviewFinding, 0, len(verdict.Findings))
-	mechanicalBlocker := false
-	byID := make(map[string]Item, len(policy.Items))
-	for _, item := range policy.Items {
-		byID[item.ID] = item
-	}
-	for _, finding := range verdict.Findings {
-		findings = append(findings, ReviewFinding{ReviewKey: review.Key, CriterionID: finding.ItemID, Severity: finding.Severity, Status: finding.Status, Message: finding.Message})
-		if finding.Severity == "error" && byID[finding.ItemID].CleanRequirement != Uncheckable {
-			mechanicalBlocker = true
-		}
-	}
 	status := ReviewAgentReview
-	if mechanicalBlocker {
-		status = ReviewBlocked
-	}
-	if err := review.ApplyEvaluationStatus(status); err != nil {
-		return PrepareDecision{}, err
-	}
-	if err := p.Repository.ReplaceEvaluation(ctx, review.Key, expectedStatus, evidence, findings, review.Status); err != nil {
-		return PrepareDecision{}, err
-	}
-	decision := PrepareDecision{Review: review, Verdict: verdict, Deduped: deduped}
-	if len(verdict.Findings) > 0 {
-		if p.Goals == nil {
-			return PrepareDecision{}, errors.New("readiness goal service is unavailable")
-		}
-		spec, err := BuildGoalSpec(identity.Scenario, identity.CandidateCommit, request.Deliverable, request.Trigger, policy, verdict)
-		if err != nil {
-			return PrepareDecision{}, err
-		}
-		spec.Name = "readiness-" + review.Key
-		goal, goalDeduped, err := p.Goals.Open(ctx, spec)
-		if err != nil {
-			return PrepareDecision{}, err
-		}
-		if err := p.Repository.SetGoal(ctx, review.Key, goal); err != nil {
-			return PrepareDecision{}, err
-		}
-		decision.GoalRef, decision.Deduped = goal, deduped && goalDeduped
-	}
+	byID := e.policy.ByID()
+	decision := PrepareDecision{Verdict: verdict, Deduped: deduped}
 	for _, finding := range verdict.Findings {
-		decision.Next = append(decision.Next, nextAction(byID[finding.ItemID], finding))
+		item := byID[finding.ItemID]
+		findings = append(findings, ReviewFinding{ReviewKey: e.review.Key, CriterionID: finding.ItemID, Severity: finding.Severity, Status: finding.Status, Message: finding.Message})
+		if finding.Severity == "error" && item.CleanRequirement != Uncheckable {
+			status = ReviewBlocked
+		}
+		decision.Next = append(decision.Next, nextAction(item, finding))
 	}
 	sort.Strings(decision.Next)
-	stored, err := p.Repository.Get(ctx, review.Key)
+	repo := e.preparer.Repository
+	if err := repo.ReplaceEvaluation(ctx, e.review, evidence, findings, status); err != nil {
+		return PrepareDecision{}, err
+	}
+	if len(findings) > 0 {
+		if err := e.openGoal(ctx, &decision); err != nil {
+			return PrepareDecision{}, err
+		}
+	}
+	stored, err := repo.Get(ctx, e.review.Key)
 	if err != nil {
 		return PrepareDecision{}, err
 	}
 	decision.Review = *stored
 	return decision, nil
+}
+
+func (e *reviewEvaluation) openGoal(ctx context.Context, decision *PrepareDecision) error {
+	if e.preparer.Goals == nil {
+		return errors.New("readiness goal service is unavailable")
+	}
+	id := e.review.Identity
+	spec, err := BuildGoalSpec(id.Scenario, id.CandidateCommit, e.request.Deliverable, e.request.Trigger, e.policy, decision.Verdict)
+	if err != nil {
+		return err
+	}
+	spec.Name = "readiness-" + e.review.Key
+	goal, goalDeduped, err := e.preparer.Goals.Open(ctx, spec)
+	if err != nil {
+		return err
+	}
+	if err := e.preparer.Repository.SetGoal(ctx, e.review.Key, goal); err != nil {
+		return err
+	}
+	decision.GoalRef, decision.Deduped = goal, decision.Deduped && goalDeduped
+	return nil
 }
 
 func nextAction(criterion Item, finding Finding) string {
@@ -350,37 +274,40 @@ func resolveApplicability(rule string, facts map[string]string, comparison Compa
 	switch rule {
 	case "all", "declared_targets":
 		return "applicable", ""
-	case "deployed_predecessor":
-		if comparison == ComparisonFirstRelease {
-			return "not_applicable", "no deployed predecessor exists"
-		}
-		if comparison == ComparisonComparable {
-			return "applicable", ""
-		}
-		return "unknown", "deployed predecessor evidence is unavailable"
-	case "deployed_predecessor_with_schema_change":
-		if comparison == ComparisonFirstRelease {
-			return "not_applicable", "first release has no deployed schema to migrate"
-		}
-		if comparison == ComparisonUnavailable {
-			return "unknown", "deployed predecessor evidence is unavailable"
-		}
-		return "unknown", "candidate and predecessor schema compatibility must be resolved by the migration owner"
-	default:
-		// Scenario-scoped criteria use scenario:<scenario-name> instead of
-		// pretending the scenario name is a caller-supplied release fact.
-		if requiredScenario, ok := strings.CutPrefix(rule, "scenario:"); ok {
-			if requiredScenario == scenario {
-				return "applicable", ""
+	case "deployed_predecessor", "deployed_predecessor_with_schema_change":
+		migration := rule == "deployed_predecessor_with_schema_change"
+		switch comparison {
+		case ComparisonFirstRelease:
+			if migration {
+				return "not_applicable", "first release has no deployed schema to migrate"
 			}
-			return "not_applicable", fmt.Sprintf("criterion applies only to scenario %s", requiredScenario)
+			return "not_applicable", "no deployed predecessor exists"
+		case ComparisonComparable:
+			if migration {
+				return "unknown", "candidate and predecessor schema compatibility must be resolved by the migration owner"
+			}
+			return "applicable", ""
+		default:
+			return "unknown", "The deployed predecessor could not be verified. Restore the matching release and review history, then prepare again"
 		}
-		if value, ok := facts[rule]; ok && value == "false" {
-			return "not_applicable", fmt.Sprintf("release fact %s=false", rule)
-		}
-		if facts[rule] == "true" {
+	default:
+		return releaseApplicability(rule, facts, scenario)
+	}
+}
+
+func releaseApplicability(rule string, facts map[string]string, scenario string) (string, string) {
+	if requiredScenario, ok := strings.CutPrefix(rule, "scenario:"); ok {
+		if requiredScenario == scenario {
 			return "applicable", ""
 		}
+		return "not_applicable", fmt.Sprintf("criterion applies only to scenario %s", requiredScenario)
+	}
+	switch facts[rule] {
+	case "false":
+		return "not_applicable", fmt.Sprintf("release fact %s=false", rule)
+	case "true":
+		return "applicable", ""
+	default:
 		return "unknown", fmt.Sprintf("release fact %s is unknown", rule)
 	}
 }

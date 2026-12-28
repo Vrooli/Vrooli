@@ -122,3 +122,29 @@ func TestOptionalString(t *testing.T) {
 		t.Fatalf("got %v, want %q", got, value)
 	}
 }
+
+func TestEvidenceLimitIncludesAllReferencesOnOneConnection(t *testing.T) {
+	db := testutil.OpenSQLite(t)
+	db.SetMaxOpenConns(1)
+	if _, err := db.Exec(Schema()); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 4*time.Second)
+	defer cancel()
+	repo := NewSQLRepository(db, "sqlite")
+	for _, id := range []string{"prior", "latest"} {
+		v := evidenceVerdict()
+		v.RunId = id
+		v.Refs = append(v.Refs, &commonv1.EvidenceRef{Producer: "scenario-to-desktop", ArtifactId: "capture-2", Kind: "recording", Checksum: "sha256:def", SizeBytes: 14, CreatedAt: timestamppb.New(time.Unix(11, 0))})
+		if err := repo.Save(ctx, "profile", "commit", v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := repo.List(ctx, "profile", "commit", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].RunId != "latest" || len(got[0].Refs) != 2 || got[0].Refs[1].ArtifactId != "capture-2" {
+		t.Fatalf("latest verdict or its references truncated: %v", got)
+	}
+}

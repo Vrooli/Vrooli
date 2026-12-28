@@ -2,10 +2,9 @@ package readinesshandler
 
 import (
 	"context"
-	"encoding/json"
+	"database/sql"
 	"errors"
 	"math"
-	"sort"
 	"strings"
 	"time"
 
@@ -16,7 +15,6 @@ import (
 	"github.com/vrooli/api-core/identity"
 	readinessv1 "github.com/vrooli/vrooli/packages/proto/gen/go/deployment-manager/v1/readiness"
 	readinessconnect "github.com/vrooli/vrooli/packages/proto/gen/go/deployment-manager/v1/readiness/readinessv1connect"
-	"google.golang.org/protobuf/types/known/structpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
@@ -39,8 +37,46 @@ func NewConnectHandler(preparer *readiness.Preparer, repo readiness.ReviewReposi
 	return &ConnectHandler{preparer: preparer, repo: repo, goals: goals, policy: readiness.DefaultChecklist(), now: time.Now}
 }
 
+func (h *ConnectHandler) GetReviewScope(ctx context.Context, req *connect.Request[readinessv1.GetReviewScopeRequest]) (*connect.Response[readinessv1.GetReviewScopeResponse], error) {
+	if err := requireRead(ctx); err != nil {
+		return nil, err
+	}
+	if req == nil || req.Msg.GetIdentity() == nil {
+		return nil, invalid(errors.New("candidate identity is required"))
+	}
+	id, key, err := toDomainIdentity(req.Msg.Identity).CanonicalWithKey()
+	if err != nil {
+		return nil, invalid(err)
+	}
+	if id.PolicyVersion != h.policy.Version || h.preparer == nil {
+		return nil, failed(errors.New("release policy is unavailable or has changed. Refresh this candidate"))
+	}
+	facts, err := h.preparer.ReleaseFacts(ctx, id)
+	if err != nil {
+		return nil, failed(err)
+	}
+	previous, err := h.previousDeclarations(ctx, key, facts)
+	if err != nil {
+		return nil, internal(err)
+	}
+	return connect.NewResponse(&readinessv1.GetReviewScopeResponse{Facts: facts, Declarations: previous}), nil
+}
+
+func (h *ConnectHandler) previousDeclarations(ctx context.Context, key string, facts map[string]string) (map[string]string, error) {
+	evidence, _, err := h.repo.ListEvaluation(ctx, key)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return nil, err
+	}
+	previous := readiness.EvaluatedFacts(h.policy, evidence)
+	for k := range facts {
+		delete(previous, k)
+	}
+	return previous, nil
+}
+
 func (h *ConnectHandler) PrepareReview(ctx context.Context, req *connect.Request[readinessv1.PrepareReviewRequest]) (*connect.Response[readinessv1.ReviewResponse], error) {
-	if _, err := requireVerifiedReviewer(ctx); err != nil {
+	actor, err := requireVerifiedReviewer(ctx)
+	if err != nil {
 		return nil, err
 	}
 	if req == nil || req.Msg == nil {
@@ -48,17 +84,18 @@ func (h *ConnectHandler) PrepareReview(ctx context.Context, req *connect.Request
 	}
 	decision, err := h.preparer.Prepare(ctx, readiness.PrepareRequest{
 		Identity: readiness.ReviewIdentity{Scenario: req.Msg.Scenario, ProfileID: req.Msg.ProfileId, CandidateCommit: req.Msg.CandidateCommit, ArtifactDigest: req.Msg.ArtifactDigest, Targets: req.Msg.Targets, Channel: req.Msg.Channel, PolicyVersion: int(req.Msg.PolicyVersion), CandidateID: req.Msg.CandidateId, DestinationRevisionID: req.Msg.DestinationRevisionId, AuthorizationEpoch: req.Msg.AuthorizationEpoch},
-		Facts:    req.Msg.Facts, Deliverable: req.Msg.Deliverable, Trigger: req.Msg.Trigger,
+		Facts:    req.Msg.Facts, DeclaredBy: actor, Deliverable: req.Msg.Deliverable, Trigger: req.Msg.Trigger,
 		ExistingCloudUpdatePreview: existingCloudUpdatePreviewFromProto(req.Msg.ExistingCloudUpdatePreview),
 	})
 	if err != nil {
 		return nil, failed(err)
 	}
-	evidence, findings, err := h.repo.ListEvaluation(ctx, decision.Review.Key)
+	result, err := h.response(ctx, decision.Review.Key)
 	if err != nil {
-		return nil, internal(err)
+		return nil, err
 	}
-	return connect.NewResponse(toResponse(&decision.Review, evidence, findings, decision.Next, decision.Deduped)), nil
+	result.Msg.NextActions, result.Msg.Deduped = decision.Next, decision.Deduped
+	return result, nil
 }
 
 func existingCloudUpdatePreviewFromProto(value *readinessv1.ExistingCloudUpdatePreviewInput) *readiness.ExistingCloudUpdatePreviewInput {
@@ -90,15 +127,26 @@ func (h *ConnectHandler) ListReviews(ctx context.Context, req *connect.Request[r
 	if req == nil || req.Msg == nil {
 		return nil, invalid(errors.New("request is required"))
 	}
-	reviews, err := h.repo.ListReviews(ctx, readiness.ReviewStatus(req.Msg.Status), int(req.Msg.PageSize))
+	query, err := reviewQuery(req.Msg)
+	if err != nil {
+		return nil, invalid(err)
+	}
+	size := query.Limit - 1
+	reviews, err := h.repo.ListReviews(ctx, query)
 	if err != nil {
 		return nil, internal(err)
 	}
-	if len(reviews) > math.MaxInt32 {
-		return nil, internal(errors.New("too many reviews"))
+	result := &readinessv1.ListReviewsResponse{}
+	if len(reviews) > size {
+		result.NextPageToken = reviews[size-1].Key
+		reviews = reviews[:size]
 	}
-	result := &readinessv1.ListReviewsResponse{Count: int32(len(reviews))}
+	result.Count = int32(len(reviews))
 	for index := range reviews {
+		if req.Msg.SummaryOnly {
+			result.Reviews = append(result.Reviews, toResponse(&reviews[index], nil, nil, nil, false))
+			continue
+		}
 		evidence, findings, err := h.repo.ListEvaluation(ctx, reviews[index].Key)
 		if err != nil {
 			return nil, internal(err)
@@ -106,6 +154,21 @@ func (h *ConnectHandler) ListReviews(ctx context.Context, req *connect.Request[r
 		result.Reviews = append(result.Reviews, toResponse(&reviews[index], evidence, findings, nextActions(h.policy, findings), false))
 	}
 	return connect.NewResponse(result), nil
+}
+
+func reviewQuery(msg *readinessv1.ListReviewsRequest) (readiness.ReviewQuery, error) {
+	size := int(msg.PageSize)
+	status := readiness.ReviewStatus(msg.Status)
+	if size < 0 || size > 500 || (status != "" && !readiness.ValidReviewStatus(status)) {
+		return readiness.ReviewQuery{}, errors.New("unknown review status or page size outside 0–500")
+	}
+	if size == 0 {
+		size = 100
+	}
+	return readiness.ReviewQuery{
+		Scenario: msg.Scenario, ProfileID: msg.ProfileId, Status: status,
+		After: msg.PageToken, Limit: size + 1,
+	}, nil
 }
 
 func (h *ConnectHandler) ListReviewWaivers(ctx context.Context, req *connect.Request[readinessv1.ListReviewWaiversRequest]) (*connect.Response[readinessv1.ListReviewWaiversResponse], error) {
@@ -153,7 +216,7 @@ func (h *ConnectHandler) SynchronizeGoalClosure(ctx context.Context, req *connec
 }
 
 func (h *ConnectHandler) confirmGoal(ctx context.Context, review *readiness.Review) error {
-	if review.GoalRef == "" || h.goals == nil {
+	if review == nil || review.GoalRef == "" || h.goals == nil {
 		return failed(errors.New("review has no configured independent goal"))
 	}
 	closed, err := h.goals.GoalClosed(ctx, review.GoalRef)
@@ -196,9 +259,8 @@ func (h *ConnectHandler) approveReviewCore(ctx context.Context, reviewKey string
 	if review == nil {
 		return failed(errors.New("readiness review was not found"))
 	}
-	canonical, err := requestIdentity.Canonical()
-	canonicalKey, keyErr := canonical.Key()
-	if err != nil || keyErr != nil || canonicalKey != review.Key {
+	canonical, canonicalKey, err := requestIdentity.CanonicalWithKey()
+	if err != nil || canonicalKey != review.Key {
 		return failed(errors.New("approval identity does not exactly match the stored review"))
 	}
 	if err := h.revalidate(ctx, review); err != nil {
@@ -254,7 +316,10 @@ func (h *ConnectHandler) RecordHumanCheck(ctx context.Context, req *connect.Requ
 	if !ok || criterion.HumanReview == nil {
 		return nil, failed(errors.New("criterion is not an independent human review criterion"))
 	}
-	if err := h.repo.SaveHumanCheck(ctx, readiness.HumanCheck{ReviewKey: req.Msg.ReviewKey, CriterionID: req.Msg.CriterionId, Verdict: verdict, Actor: actor, EvidenceReference: req.Msg.EvidenceReference, ReviewedAt: req.Msg.ReviewedAt.AsTime().UTC()}); err != nil {
+	if req.Msg.ReviewedAt.AsTime().After(h.now().Add(time.Minute)) {
+		return nil, invalid(errors.New("the review time cannot be in the future"))
+	}
+	if err := h.repo.SaveHumanCheck(ctx, readiness.HumanCheck{ReviewKey: req.Msg.ReviewKey, CriterionID: req.Msg.CriterionId, Verdict: verdict, Actor: actor, EvidenceReference: strings.TrimSpace(req.Msg.EvidenceReference), ReviewedAt: req.Msg.ReviewedAt.AsTime().UTC()}); err != nil {
 		return nil, failed(err)
 	}
 	return h.response(ctx, req.Msg.ReviewKey)
@@ -316,99 +381,24 @@ func (h *ConnectHandler) CheckPolicyProjection(ctx context.Context, req *connect
 	return connect.NewResponse(&readinessv1.CheckPolicyProjectionResponse{PolicyVersion: int32(h.policy.Version), CriterionCount: int32(len(h.policy.Items)), Matches: true}), nil
 }
 
-func (h *ConnectHandler) revalidate(ctx context.Context, review *readiness.Review) error {
-	if review.GoalClosedAt == nil {
-		if review.GoalRef != "" {
-			return errors.New("independent goal closure has not been synchronized")
-		}
+func (h *ConnectHandler) approvalChecks(ctx context.Context, review readiness.Review, evidence []readiness.EvidenceItem) (readiness.ApprovalChecks, error) {
+	var resolver readiness.PredecessorResolver
+	if h.preparer != nil {
+		resolver = h.preparer.Predecessor
 	}
+	return readiness.LoadApprovalChecks(ctx, h.repo, review, evidence, resolver, h.now().UTC())
+}
+
+func (h *ConnectHandler) revalidate(ctx context.Context, review *readiness.Review) error {
 	evidence, _, err := h.repo.ListEvaluation(ctx, review.Key)
 	if err != nil {
 		return err
 	}
-	now := h.now().UTC()
-	activeWaivers, err := h.repo.ListActiveWaivers(ctx, review.Key, now)
+	checks, err := h.approvalChecks(ctx, *review, evidence)
 	if err != nil {
 		return err
 	}
-	humanChecks, err := h.repo.ListHumanChecks(ctx, review.Key)
-	if err != nil {
-		return err
-	}
-	return readiness.ValidateCurrentEvidence(h.policy, *review, evidence, activeWaivers, humanChecks, now)
-}
-
-func (h *ConnectHandler) response(ctx context.Context, key string) (*connect.Response[readinessv1.ReviewResponse], error) {
-	review, err := h.repo.Get(ctx, key)
-	if err != nil {
-		return nil, internal(err)
-	}
-	evidence, findings, err := h.repo.ListEvaluation(ctx, key)
-	if err != nil {
-		return nil, internal(err)
-	}
-	return connect.NewResponse(toResponse(review, evidence, findings, nextActions(h.policy, findings), false)), nil
-}
-
-func toDomainIdentity(value *readinessv1.ReviewIdentity) readiness.ReviewIdentity {
-	return readiness.ReviewIdentity{Scenario: value.Scenario, ProfileID: value.ProfileId, CandidateCommit: value.CandidateCommit, ArtifactDigest: value.ArtifactDigest, Targets: value.Targets, Channel: value.Channel, PolicyVersion: int(value.PolicyVersion), CandidateID: value.CandidateId, DestinationRevisionID: value.DestinationRevisionId, AuthorizationEpoch: value.AuthorizationEpoch}
-}
-
-func toProtoIdentity(value readiness.ReviewIdentity) *readinessv1.ReviewIdentity {
-	if value.PolicyVersion < 0 || value.PolicyVersion > math.MaxInt32 {
-		return nil
-	}
-	return &readinessv1.ReviewIdentity{Scenario: value.Scenario, ProfileId: value.ProfileID, CandidateCommit: value.CandidateCommit, ArtifactDigest: value.ArtifactDigest, Targets: value.Targets, Channel: value.Channel, PolicyVersion: int32(value.PolicyVersion), CandidateId: value.CandidateID, DestinationRevisionId: value.DestinationRevisionID, AuthorizationEpoch: value.AuthorizationEpoch}
-}
-
-func toResponse(review *readiness.Review, evidence []readiness.EvidenceItem, findings []readiness.ReviewFinding, next []string, deduped bool) *readinessv1.ReviewResponse {
-	result := &readinessv1.ReviewResponse{ReviewKey: review.Key, Status: string(review.Status), Identity: toProtoIdentity(review.Identity), ComparisonMode: string(review.ComparisonMode), PredecessorReleaseId: review.PredecessorReleaseID, PredecessorCommit: review.PredecessorCommit, PredecessorArtifactDigest: review.PredecessorArtifactDigest, GoalRef: review.GoalRef, ApprovedBy: review.ApprovedBy, NextActions: next, Deduped: deduped}
-	if review.GoalClosedAt != nil {
-		result.GoalClosedAt = timestamppb.New(*review.GoalClosedAt)
-	}
-	if review.ApprovedAt != nil {
-		result.ApprovedAt = timestamppb.New(*review.ApprovedAt)
-	}
-	for _, value := range findings {
-		result.Findings = append(result.Findings, asStruct(value))
-	}
-	for _, value := range evidence {
-		result.Evidence = append(result.Evidence, asStruct(value))
-	}
-	return result
-}
-
-func asStruct(value any) *structpb.Struct {
-	data, _ := json.Marshal(value)
-	var mapped map[string]any
-	_ = json.Unmarshal(data, &mapped)
-	result, _ := structpb.NewStruct(mapped)
-	return result
-}
-
-func policyItem(policy readiness.Checklist, id string) (readiness.Item, bool) {
-	for _, item := range policy.Items {
-		if item.ID == id {
-			return item, true
-		}
-	}
-	return readiness.Item{}, false
-}
-
-func nextActions(policy readiness.Checklist, findings []readiness.ReviewFinding) []string {
-	if len(findings) == 0 {
-		return nil
-	}
-	actions := make([]string, 0, len(findings))
-	for _, finding := range findings {
-		criterion, ok := policyItem(policy, finding.CriterionID)
-		if !ok {
-			continue
-		}
-		actions = append(actions, readiness.ActionForFinding(criterion, finding.CriterionID, finding.Message))
-	}
-	sort.Strings(actions)
-	return actions
+	return checks.Validate(h.policy, *review, evidence)
 }
 
 func invalid(err error) error { return connect.NewError(connect.CodeInvalidArgument, err) }

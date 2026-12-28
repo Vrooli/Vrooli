@@ -103,6 +103,7 @@ type DeployDesktopRequest struct {
 	CloudReviewedPlanDigest           string          `json:"cloud_reviewed_plan_digest,omitempty"`
 	CloudCandidateReleaseDigest       string          `json:"cloud_candidate_release_digest,omitempty"`
 	CloudCandidateSourceRevision      string          `json:"cloud_candidate_source_revision,omitempty"`
+	CloudStagingOperationID           string          `json:"-"`
 	CloudComputeManagerInstanceID     string          `json:"cloud_compute_manager_instance_id,omitempty"`
 	CloudRunPreflight                 bool            `json:"cloud_run_preflight,omitempty"`
 }
@@ -199,17 +200,18 @@ func identityRepository(repository releases.Repository) releases.IdentityReposit
 
 // deployState holds mutable state threaded through the deployment phases.
 type deployState struct {
-	req              DeployDesktopRequest
-	response         *DeployDesktopResponse
-	profile          *profiles.Profile
-	manifest         *bundles.Manifest
-	ctx              context.Context
-	scenarioBaseDir  string
-	outputDir        string
-	deploymentMode   string
-	buildPlatforms   []string
-	installerTargets []string
-	effectiveTimeout time.Duration
+	cloudDispatchRefusal *releases.CloudDispatchRefusal
+	req                  DeployDesktopRequest
+	response             *DeployDesktopResponse
+	profile              *profiles.Profile
+	manifest             *bundles.Manifest
+	ctx                  context.Context
+	scenarioBaseDir      string
+	outputDir            string
+	deploymentMode       string
+	buildPlatforms       []string
+	installerTargets     []string
+	effectiveTimeout     time.Duration
 }
 
 // WithBuildPermission applies the same operator policy as the shop pack operation.

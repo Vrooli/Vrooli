@@ -431,7 +431,8 @@ func (c *HTTPCloudHealthClient) cloudGet(ctx context.Context, path string) ([]by
 		return nil, 0, fmt.Errorf("build request: %w", err)
 	}
 	req.Header.Set("Accept", "application/json")
-	resp, err := c.httpClient.Do(req)
+	client, _ := cloudOperatorClient(ctx, baseURL, c.httpClient)
+	resp, err := client.Do(req)
 	if err != nil {
 		return nil, 0, err
 	}

@@ -151,3 +151,41 @@ func TestResumeCloudVerificationUsesOnlyReadOnlyOrchestratorPath(t *testing.T) {
 		t.Fatalf("status=%d verify=%d run=%d request=%+v op=%+v body=%s", response.Code, orch.verifyCalls, orch.runCalls, orch.request, repo.operation, response.Body.String())
 	}
 }
+
+func TestResumeCloudVerificationRefusesTerminalEvidenceAndPromotedExecution(t *testing.T) {
+	const releaseID = "r"
+	req := DeployRequest{ProfileID: "p", ReleaseID: releaseID, ReadinessReviewKey: "review", CloudManifest: json.RawMessage(`{"scenario":{"id":"web-console"}}`)}
+	snapshot, err := snapshotForDeployRequest(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := newMockRepo()
+	base.store[releaseID] = &Release{ID: releaseID, ProfileID: req.ProfileID, Status: StatusFailed, ReadinessReviewKey: req.ReadinessReviewKey}
+	id := operationIDForRelease(releaseID)
+	step := &CloudStep{OperationID: id, RequestKey: "dm-cloud:" + id, RequestDigest: "request", DeploymentID: "east", Receipt: json.RawMessage(`{"deployment_id":"east"}`)}
+	repo := &resumableOperationRepoFake{mockRepo: base, operation: &Operation{ID: id, ReleaseID: releaseID, ProfileID: req.ProfileID, RequestSnapshot: snapshot}, step: step}
+	orch := &verifyOnlyOrchFake{}
+	now := time.Now()
+	handler := NewHandler(repo, nil, nil, orch, nil).
+		WithExecutionAuthorization(func(context.Context) error { return nil }).
+		WithReadinessLookup(func(context.Context, string) (*ReadinessApproval, error) {
+			return &ReadinessApproval{Key: req.ReadinessReviewKey, ProfileID: req.ProfileID, Status: "promoted", ApprovedAt: &now}, nil
+		})
+	for _, tc := range []struct {
+		op, step, service, journey string
+		want                       int
+	}{
+		{OperationComplete, "downstream_started", "", "", http.StatusConflict},
+		{OperationFailed, "recovery_decision_required", "failed", "", http.StatusConflict},
+		{OperationFailed, "verification_passed", "passed", "passed", http.StatusConflict},
+		{OperationAmbiguous, "verification_pending", "pending", "", http.StatusPreconditionFailed},
+	} {
+		repo.operation.Status = tc.op
+		step.State, step.VerificationState, step.TargetVerificationState = tc.step, tc.service, tc.journey
+		response := httptest.NewRecorder()
+		handler.ResumeCloudVerification(response, mux.SetURLVars(httptest.NewRequest(http.MethodPost, "/", nil), map[string]string{"operation_id": id}))
+		if response.Code != tc.want || orch.verifyCalls != 0 || orch.runCalls != 0 {
+			t.Fatalf("op=%s step=%s status=%d verify=%d deploy=%d", tc.op, tc.step, response.Code, orch.verifyCalls, orch.runCalls)
+		}
+	}
+}

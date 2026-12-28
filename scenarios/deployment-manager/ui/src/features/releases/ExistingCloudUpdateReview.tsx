@@ -1,201 +1,310 @@
 import { useEffect, useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { create } from "@bufbuild/protobuf";
-import { useNavigate, useSearchParams } from "react-router-dom";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
-import { Button } from "@vrooli/react-component-library/Button/2";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { create, equals } from "@bufbuild/protobuf";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Hold } from "../../nashira/Hold";
+import { Retry, Waiting } from "../../nashira/feedback";
+import { readyForApproval } from "../../nashira/checkResults";
+import { ReviewScope } from "./ReviewScope";
+import { useReviewScope } from "./useReviewScope";
+import { words } from "./releaseFormat";
+import { operatorApi } from "../../api/operator";
+
 import { readinessApi } from "../../api/readiness";
-import { getCandidateIntent, getCandidatePreparationContext, getCandidateQualification, getProfile, listCloudCandidateReleases, listCloudDeployments, startRelease } from "../../lib/api";
+import { startRelease } from "../../lib/api";
+import { useQualifiedCloudBuild, type ReviewSource } from "./useQualifiedCloudBuild";
 import { ReviewIdentitySchema } from "@vrooli/proto-types/deployment-manager/v1/readiness/readiness_pb";
-import type { Release } from "../../lib/api";
+
 import { getErrorMessage } from "../../lib/utils";
-import { candidatePreparationLinkEvent, candidatePreparationLinkFromSearchParams, hasCandidatePreparationSearchParams, readCandidatePreparationLink, writeCandidatePreparationLinkToSearchParams } from "./candidatePreparationLink";
+import {
+  candidatePreparationLinkEvent,
+  candidatePreparationLinkFromSearchParams,
+  hasCandidatePreparationSearchParams,
+  readCandidatePreparationLink,
+  writeCandidatePreparationLinkToSearchParams,
+} from "./candidatePreparationLink";
 
-type Preview = {
-  candidate_id?: unknown;
-  candidate_release_digest?: unknown;
-  candidate_source_revision?: unknown;
-  candidate_source_dirty?: unknown;
-  candidate_trust_mode?: unknown;
-  candidate_signer_key_id?: unknown;
-  deployment_id?: unknown;
-  target_id?: unknown;
-  plan_digest?: unknown;
-  target_fingerprint?: unknown;
-  deployment_fence?: unknown;
-  current_bundle_sha256?: unknown;
-  current_release_digest?: unknown;
-  candidate_manifest_digest?: unknown;
-  candidate_bundle_sha256?: unknown;
-  candidate_bundle_size_bytes?: unknown;
-  change_summary?: unknown;
-  data_compatibility?: unknown;
-  data_compatibility_evidence?: unknown;
-  data_effects?: unknown;
-  downtime_summary?: unknown;
-  recovery_summary?: unknown;
-  current_deployment_observed_at?: unknown;
-};
-const display = (value: unknown) => typeof value === "string" ? value : value == null ? "unavailable" : JSON.stringify(value);
+import { CloudUpdatePreview, type Preview } from "./CloudUpdatePreview";
 
-export function ExistingCloudUpdateReview({ release }: { release: Release }) {
+const display = (value: unknown) =>
+  typeof value === "string"
+    ? value
+    : value == null
+      ? "unavailable"
+      : JSON.stringify(value);
+
+function previewEvidence(review: Awaited<ReturnType<typeof readinessApi.getReview>>) {
+  return review.evidence?.find(
+    (item) => (item.criterionId ?? item.criterion_id) === "existing-cloud-update-preview",
+  );
+}
+
+export function ExistingCloudUpdateReview({
+  release,
+  acquireRegion = "",
+}: {
+  release: ReviewSource;
+  acquireRegion?: string;
+}) {
+  const cache = useQueryClient();
+  const provisioning =
+    release.destination_revision?.kind === "cloud-provision" &&
+    release.profile_id === "web-console/staging" &&
+    ["nbg1", "fsn1"].includes(acquireRegion) &&
+    release.destination_revision.destination_id === "staging.vrooli.com/" + acquireRegion;
+
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [dataCompatibility, setDataCompatibility] = useState("");
-  const [preparedReview, setPreparedReview] = useState<Awaited<ReturnType<typeof readinessApi.prepareReview>> | null>(null);
-  const [preparationLink, setPreparationLink] = useState(() => readCandidatePreparationLink(release.profile_id));
+  const [preparedReview, setPreparedReview] = useState<Awaited<
+    ReturnType<typeof readinessApi.prepareReview>
+  > | null>(null);
+  const [preparationLink, setPreparationLink] = useState(() =>
+    readCandidatePreparationLink(release.profile_id),
+  );
   const linkedPreparation = hasCandidatePreparationSearchParams(searchParams)
     ? candidatePreparationLinkFromSearchParams(searchParams)
     : preparationLink;
   const reviewKey = searchParams.get("readiness_review_key") ?? "";
   const persistedReviewQuery = useQuery({
-    queryKey: ["readiness-review", reviewKey],
+    queryKey: ["review", release.profile_id, reviewKey],
     queryFn: () => readinessApi.getReview(reviewKey),
+    retry: false,
+    refetchInterval: (query) =>
+      query.state.data?.status === "collecting" && !query.state.error ? 6000 : false,
     enabled: Boolean(reviewKey),
   });
   const review = persistedReviewQuery.data ?? preparedReview;
-  const evidence = review?.evidence?.find((item) => item.criterionId === "existing-cloud-update-preview");
+  const evidence = review ? previewEvidence(review) : undefined;
   const parsedPreview = (() => {
     if (typeof evidence?.detail !== "string") return null;
-    try { return JSON.parse(evidence.detail) as Preview; } catch { return null; }
+    try {
+      return JSON.parse(evidence.detail) as Preview;
+    } catch {
+      return null;
+    }
   })();
   const clearPreparedReview = () => {
     setPreparedReview(null);
-    setSearchParams((current) => {
-      const next = new URLSearchParams(current);
-      next.delete("readiness_review_key");
-      return next;
-    }, { replace: true });
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.delete("readiness_review_key");
+        return next;
+      },
+      { replace: true },
+    );
   };
   useEffect(() => {
     const refresh = (event: Event) => {
-      const profileId = (event as CustomEvent<{ profile_id?: string }>).detail?.profile_id;
-      if (profileId === release.profile_id) setPreparationLink(readCandidatePreparationLink(release.profile_id));
+      const profileId = (event as CustomEvent<{ profile_id?: string }>).detail
+        ?.profile_id;
+      if (profileId === release.profile_id)
+        setPreparationLink(readCandidatePreparationLink(release.profile_id));
     };
     window.addEventListener(candidatePreparationLinkEvent, refresh);
     return () => window.removeEventListener(candidatePreparationLinkEvent, refresh);
   }, [release.profile_id]);
-  useEffect(() => setPreparedReview(null), [linkedPreparation?.candidate_intent_id, reviewKey]);
-  const candidateIntentQuery = useQuery({
-    queryKey: ["candidate-intent", linkedPreparation?.candidate_intent_id],
-    queryFn: () => getCandidateIntent(linkedPreparation?.candidate_intent_id ?? ""),
-    enabled: Boolean(linkedPreparation?.candidate_intent_id),
-  });
-  const intentRecord = candidateIntentQuery.data?.candidate_intent;
-  const intent = intentRecord?.intent;
-  const preparationContext = useQuery({
-    queryKey: ["candidate-preparation-context", release.profile_id],
-    queryFn: () => getCandidatePreparationContext(release.profile_id),
-    enabled: Boolean(release.profile_id && linkedPreparation),
-  });
-  const qualificationQuery = useQuery({
-    queryKey: ["candidate-qualification", linkedPreparation?.receipt_id],
-    queryFn: () => getCandidateQualification(linkedPreparation?.receipt_id ?? ""),
-    enabled: Boolean(linkedPreparation?.receipt_id),
-    refetchInterval: (query) => {
-      const state = query.state.data?.receipt?.state;
-      return state === "RECEIPT_STATE_SUCCEEDED" || ["RECEIPT_STATE_FAILED", "RECEIPT_STATE_DEGRADED", "RECEIPT_STATE_CANCELLED", "RECEIPT_STATE_SUPERSEDED"].includes(state ?? "") ? false : 3000;
-    },
-  });
-  const qualification = qualificationQuery.data?.receipt;
-  const candidateSourceRevision = intent?.candidate_commit ?? release.candidate?.source_revision ?? release.git_commit_hash;
-  const profile = useQuery({
-    queryKey: ["profile", release.profile_id],
-    queryFn: () => getProfile(release.profile_id),
-    enabled: Boolean(release.profile_id),
-  });
-  const scenario = profile.data?.scenario ?? "";
-  const candidateList = useQuery({
-    queryKey: ["cloud-candidate-releases", candidateSourceRevision],
-    queryFn: () => listCloudCandidateReleases(candidateSourceRevision),
-    enabled: Boolean(candidateSourceRevision && intent),
-  });
-  const deploymentList = useQuery({
-    queryKey: ["cloud-deployments", scenario],
-    queryFn: () => listCloudDeployments(scenario),
-    enabled: Boolean(scenario),
-  });
-  const boundDeploymentId = release.destination_revision?.destination_id ?? "";
-  const selectedDeployment = deploymentList.data?.deployments.find((deployment) => deployment.deployment_id === boundDeploymentId);
-  const intentTargets = intent?.targets?.map((target) => target.id) ?? [];
-  const eligibleCandidates = candidateList.data?.candidates.filter((candidate) => candidate.complete && candidate.source_commit === candidateSourceRevision && candidate.release_digest === intent?.source_release_digest) ?? [];
-  const destinationRevisionId = release.destination_revision_id ?? release.destination_revision?.destination_revision_id ?? "";
-  const authorizationEpoch = String(release.authorization_epoch ?? release.review_binding?.authorization_epoch ?? "");
-  const receiptIdentity = qualification?.release_qualification;
-  const receiptS2D = qualification?.s2d_candidate_artifact;
-  const receiptS2DIdentity = receiptS2D?.qualification;
-  const receiptMatchesIntent = Boolean(linkedPreparation && intent && intentRecord?.candidate_intent_id === linkedPreparation.candidate_intent_id && qualification?.receipt_id === linkedPreparation.receipt_id && qualification?.state === "RECEIPT_STATE_SUCCEEDED" &&
-    linkedPreparation.candidate_id && linkedPreparation.artifact_manifest_digest &&
-    intent.profile_id === release.profile_id && intent.scenario === scenario &&
-    intent.candidate_commit === candidateSourceRevision && intent.destination_revision_id === destinationRevisionId &&
-    intent.channel === (release.destination_revision?.channel ?? release.channel) && String(intent.authorization_epoch) === authorizationEpoch &&
-    intent.profile_revision === preparationContext.data?.profile_revision && intent.policy_version === preparationContext.data?.policy_version &&
-    intent.policy_digest === preparationContext.data?.policy_digest && intent.expected_linux_signer_ref === preparationContext.data?.linux_signer_ref &&
-    receiptIdentity?.scenario === intent.scenario && receiptIdentity.profile_id === intent.profile_id &&
-    receiptIdentity.candidate_commit === intent.candidate_commit && receiptIdentity.artifact_digest === linkedPreparation.artifact_manifest_digest &&
-    receiptIdentity.candidate_id === linkedPreparation.candidate_id && receiptIdentity.destination_revision_id === intent.destination_revision_id &&
-    receiptIdentity.channel === intent.channel && receiptIdentity.policy_version === intent.policy_version &&
-    String(receiptIdentity.authorization_epoch) === String(intent.authorization_epoch) &&
-    receiptIdentity.targets.length === intentTargets.length && intentTargets.every((target) => receiptIdentity.targets.includes(target)) &&
-    receiptS2D?.source_release_digest === intent.source_release_digest && receiptS2D.target === intentTargets[0] &&
-    receiptS2DIdentity?.scenario === intent.scenario && receiptS2DIdentity.profile_id === intent.profile_id &&
-    receiptS2DIdentity.candidate_commit === intent.candidate_commit && receiptS2DIdentity.artifact_manifest_digest === linkedPreparation.artifact_manifest_digest &&
-    receiptS2DIdentity.candidate_id === linkedPreparation.candidate_id && receiptS2DIdentity.destination_revision_id === intent.destination_revision_id &&
-    receiptS2DIdentity.channel === intent.channel && receiptS2DIdentity.policy_version === intent.policy_version &&
-    String(receiptS2DIdentity.authorization_epoch) === String(intent.authorization_epoch));
-  const exactSourceAvailable = Boolean(intent && candidateList.data?.source_dirty === false && eligibleCandidates.some((candidate) => candidate.release_digest === intent.source_release_digest));
-  const canPrepareReview = Boolean(receiptMatchesIntent && exactSourceAvailable && selectedDeployment && scenario && dataCompatibility);
+  useEffect(
+    () => setPreparedReview(null),
+    [linkedPreparation?.candidate_intent_id, reviewKey],
+  );
+  const build = useQualifiedCloudBuild(release, linkedPreparation, provisioning);
+  const {
+    intent,
+    scenario,
+    receiptMatchesIntent,
+    intentTargets,
+    exactSourceAvailable,
+    fresh,
+    destinationReady,
+    selectedDeployment,
+    preparationContext,
+    profile,
+    eligibleCandidates,
+    candidateSourceRevision,
+    destinationRevisionId,
+    checking,
+    boundDeploymentId,
+  } = build;
+  const scope = useReviewScope(
+    receiptMatchesIntent && linkedPreparation && intent
+      ? {
+          scenario,
+          profileId: release.profile_id,
+          candidateCommit: intent.candidate_commit,
+          artifactDigest: linkedPreparation.artifact_manifest_digest,
+          targets: intentTargets,
+          channel: intent.channel,
+          policyVersion: intent.policy_version,
+          candidateId: linkedPreparation.candidate_id,
+          destinationRevisionId: intent.destination_revision_id,
+          authorizationEpoch: BigInt(intent.authorization_epoch),
+        }
+      : null,
+  );
+  const compatibility =
+    dataCompatibility ||
+    (typeof parsedPreview?.data_compatibility === "string"
+      ? parsedPreview.data_compatibility
+      : "");
+  const canPrepareReview = Boolean(
+    fresh &&
+      receiptMatchesIntent &&
+      exactSourceAvailable &&
+      destinationReady &&
+      !persistedReviewQuery.isFetching &&
+      !persistedReviewQuery.error &&
+      scenario &&
+      scope.complete &&
+      (provisioning || compatibility.trim()),
+  );
   const prepare = useMutation({
     mutationFn: () => {
-      if (!canPrepareReview || !intent || !linkedPreparation) throw new Error("An exact succeeded Test Genie receipt, source release, candidate intent, and cloud destination binding are required");
+      if (!canPrepareReview || !intent || !linkedPreparation || !scope.identity)
+        throw new Error(
+          "An exact succeeded Test Genie receipt, source release, candidate intent, and cloud destination binding are required",
+        );
       return readinessApi.prepareReview({
-      scenario,
-      profileId: release.profile_id,
-      candidateCommit: intent?.candidate_commit ?? "",
-      artifactDigest: linkedPreparation.artifact_manifest_digest,
-      targets: intentTargets,
-      channel: intent?.channel ?? "",
-      policyVersion: intent?.policy_version ?? 0,
-      deliverable: "cloud_update",
-      trigger: "operator_review",
-      candidateId: linkedPreparation.candidate_id,
-      destinationRevisionId: intent?.destination_revision_id ?? "",
-      authorizationEpoch: BigInt(intent?.authorization_epoch ?? 0),
-      existingCloudUpdatePreview: {
-        deploymentId: selectedDeployment?.deployment_id ?? "",
-        targetId: selectedDeployment?.target_id ?? "",
-        candidateReleaseDigest: intent?.source_release_digest ?? "",
-        dataCompatibility,
-      },
+        ...scope.identity,
+        facts: scope.facts,
+        deliverable: provisioning ? "cloud_deploy" : "cloud_update",
+        trigger: "operator_review",
+        existingCloudUpdatePreview: provisioning
+          ? undefined
+          : {
+              deploymentId: selectedDeployment?.deployment_id ?? "",
+              targetId: selectedDeployment?.target_id ?? "",
+              candidateReleaseDigest: intent?.source_release_digest ?? "",
+              dataCompatibility: compatibility,
+            },
       });
     },
     onSuccess: (nextReview) => {
       setPreparedReview(nextReview);
-      setSearchParams((current) => {
-        const next = new URLSearchParams(current);
-        if (linkedPreparation) writeCandidatePreparationLinkToSearchParams(next, linkedPreparation);
-        next.set("readiness_review_key", nextReview.reviewKey);
-        return next;
-      }, { replace: true });
+      cache.setQueryData(
+        ["review", release.profile_id, nextReview.reviewKey],
+        nextReview,
+      );
+      void cache.invalidateQueries({
+        queryKey: ["reviews", scenario, release.profile_id],
+      });
+      setSearchParams(
+        (current) => {
+          const next = new URLSearchParams(current);
+          if (linkedPreparation)
+            writeCandidatePreparationLinkToSearchParams(next, linkedPreparation);
+          next.set("readiness_review_key", nextReview.reviewKey);
+          return next;
+        },
+        { replace: true },
+      );
     },
   });
   const approve = useMutation({
     mutationFn: async () => {
-      if (!receiptMatchesIntent || !exactSourceAvailable || !intent || !linkedPreparation) throw new Error("The exact successful Test Genie receipt no longer matches this candidate intent and cloud destination");
-      if (!review?.identity || !review.reviewKey) throw new Error("Prepared review identity is unavailable");
-      let approved = review;
-      if (review.status !== "approved") {
-        approved = await readinessApi.approveReview({ reviewKey: review.reviewKey, identity: create(ReviewIdentitySchema, review.identity) });
+      if (
+        !canLaunch ||
+        !receiptMatchesIntent ||
+        !exactSourceAvailable ||
+        !intent ||
+        !linkedPreparation
+      )
+        throw new Error(
+          "The exact successful Test Genie receipt no longer matches this candidate intent and cloud destination",
+        );
+      if (!review?.identity || !review.reviewKey)
+        throw new Error("Prepared review identity is unavailable");
+      const latest = await readinessApi.getReview(review.reviewKey);
+      if (
+        !latest.identity ||
+        latest.reviewKey !== review.reviewKey ||
+        !equals(
+          ReviewIdentitySchema,
+          create(ReviewIdentitySchema, latest.identity),
+          create(ReviewIdentitySchema, review.identity),
+        )
+      ) {
+        throw new Error(
+          "The saved review no longer matches this build. Check the selected release again.",
+        );
       }
-      if (approved.status !== "approved") throw new Error("The exact cloud update review is not approved");
+      cache.setQueryData(["review", release.profile_id, latest.reviewKey], latest);
+      if (
+        !readyForApproval(latest, Date.now()) ||
+        !scope.matchesReview(latest.facts) ||
+        (!provisioning && previewEvidence(latest)?.detail !== evidence?.detail)
+      )
+        throw new Error(
+          "The checks or release details changed. Review the latest results before continuing.",
+        );
+      let manifest = "";
+      if (provisioning) {
+        const version = preparationContext.data?.profile_version;
+        if (
+          !version ||
+          version !== profile.data?.version ||
+          !eligibleCandidates[0]?.bundle_sha256
+        )
+          throw new Error("The staging binding or bundle needs a fresh review.");
+        const result = await operatorApi.prepareCloudDestination({
+          profileId: release.profile_id,
+          expectedProfileVersion: version,
+          environment: "staging",
+          acquireRegion,
+        });
+        if (
+          result.destination?.destinationRevisionId !== destinationRevisionId ||
+          !result.cloudManifestJson
+        )
+          throw new Error(
+            "The approved staging template has changed. Prepare another review.",
+          );
+        manifest = result.cloudManifestJson;
+      }
+      let approved = latest;
+      if (latest.status !== "approved") {
+        approved = await readinessApi.approveReview({
+          reviewKey: review.reviewKey,
+          identity: create(ReviewIdentitySchema, review.identity),
+          actor: "workspace",
+        });
+      }
+      if (
+        approved.status !== "approved" ||
+        !readyForApproval(approved, Date.now()) ||
+        !scope.matchesReview(approved.facts) ||
+        (!provisioning && previewEvidence(approved)?.detail !== evidence?.detail) ||
+        approved.reviewKey !== review.reviewKey ||
+        !approved.identity ||
+        !equals(
+          ReviewIdentitySchema,
+          create(ReviewIdentitySchema, approved.identity),
+          create(ReviewIdentitySchema, review.identity),
+        )
+      )
+        throw new Error("The exact cloud update review is not approved");
       setPreparedReview(approved);
-      const planDigest = typeof parsedPreview?.plan_digest === "string" ? parsedPreview.plan_digest : "";
-      const deploymentId = typeof parsedPreview?.deployment_id === "string" ? parsedPreview.deployment_id : "";
+      cache.setQueryData(["review", release.profile_id, approved.reviewKey], approved);
+      const planDigest =
+        typeof parsedPreview?.plan_digest === "string" ? parsedPreview.plan_digest : "";
+      const deploymentId =
+        typeof parsedPreview?.deployment_id === "string"
+          ? parsedPreview.deployment_id
+          : "";
       const candidateId = linkedPreparation.candidate_id;
       const selectedDestinationRevisionId = intent?.destination_revision_id ?? "";
       const manifestDigest = linkedPreparation.artifact_manifest_digest;
-      if (!planDigest || !deploymentId || !candidateId || !selectedDestinationRevisionId || !manifestDigest || !intent) {
-        throw new Error("The approved review is missing exact candidate or destination identity");
+      if (
+        (!provisioning && (!planDigest || !deploymentId)) ||
+        !candidateId ||
+        !selectedDestinationRevisionId ||
+        !manifestDigest ||
+        !intent
+      ) {
+        throw new Error(
+          "The approved review is missing exact candidate or destination identity",
+        );
       }
       const operation = await startRelease(release.profile_id, {
         channel: intent.channel,
@@ -204,119 +313,326 @@ export function ExistingCloudUpdateReview({ release }: { release: Release }) {
         candidate_id: candidateId,
         destination_revision_id: selectedDestinationRevisionId,
         authorization_epoch: Number(intent.authorization_epoch),
-        idempotency_key: `cloud-update:${release.id}:${planDigest}`,
+        idempotency_key: provisioning
+          ? `cloud-provision:web-console/staging:${review.reviewKey}`
+          : `cloud-update:${release.id}:${planDigest}`,
         readiness_review_key: review.reviewKey,
         release_version: release.release_version,
         platforms: intentTargets,
-        cloud_existing_deployment_id: deploymentId,
-        cloud_target_id: selectedDeployment?.target_id ?? "",
-        cloud_data_compatibility: dataCompatibility || (typeof parsedPreview?.data_compatibility === "string" ? parsedPreview.data_compatibility : ""),
-        cloud_candidate_release_digest: intent.source_release_digest,
-        cloud_candidate_source_revision: candidateSourceRevision,
-        cloud_reviewed_plan_digest: planDigest,
+        cloud_qualification_receipt_id: linkedPreparation.receipt_id,
+        ...(provisioning
+          ? {
+              cloud_manifest: manifest,
+              cloud_acquire_compute: true,
+              cloud_acquire_region: acquireRegion,
+              cloud_deployment_name: "Web Console staging",
+              cloud_bundle_sha256: eligibleCandidates[0]?.bundle_sha256,
+            }
+          : {
+              cloud_existing_deployment_id: deploymentId,
+              cloud_target_id: selectedDeployment?.target_id ?? "",
+              cloud_data_compatibility: compatibility,
+              cloud_candidate_release_digest: intent.source_release_digest,
+              cloud_candidate_source_revision: candidateSourceRevision,
+              cloud_reviewed_plan_digest: planDigest,
+            }),
         cloud_run_preflight: true,
       });
-      if (!operation.operation_id) throw new Error("Deployment Manager did not return a durable operation ID");
-      return {...operation,operation_id:operation.operation_id};
+      if (!operation.operation_id)
+        throw new Error("Deployment Manager did not return a durable operation ID");
+      return { ...operation, operation_id: operation.operation_id };
     },
-    onSuccess: (operation) => navigate(`/releases/${encodeURIComponent(release.id)}?operation_id=${encodeURIComponent(operation.operation_id)}`),
+    onSuccess: (operation) => {
+      void cache.invalidateQueries({
+        queryKey: ["cloud-operations", release.profile_id],
+      });
+      const next = new URLSearchParams({
+        page: "cloud",
+        app: scenario,
+        profile: release.profile_id,
+        operation_id: operation.operation_id,
+        environment: selectedDeployment?.environment || "staging",
+      });
+      if (selectedDeployment) next.set("deployment", selectedDeployment.deployment_id);
+      navigate({ pathname: "/", search: next.toString() });
+    },
   });
-  if (release.destination_revision?.kind.toLowerCase() !== "cloud") return null;
-  const reviewIdentityMatches = Boolean(review?.identity && linkedPreparation && intent &&
-    review.identity.candidateId === linkedPreparation.candidate_id && review.identity.artifactDigest === linkedPreparation.artifact_manifest_digest &&
-    review.identity.candidateCommit === intent.candidate_commit && review.identity.destinationRevisionId === intent.destination_revision_id &&
-    review.identity.channel === intent.channel && review.identity.policyVersion === intent.policy_version &&
-    String(review.identity.authorizationEpoch) === String(intent.authorization_epoch) &&
-    review.identity.targets.length === intentTargets.length && intentTargets.every((target) => review.identity?.targets.includes(target)));
-  const parsedPreviewMatches = Boolean(parsedPreview && linkedPreparation && intent && reviewIdentityMatches &&
-    parsedPreview.candidate_id === linkedPreparation.candidate_id &&
-    parsedPreview.candidate_release_digest === intent.source_release_digest &&
-    parsedPreview.candidate_source_revision === intent.candidate_commit);
-  return <Card aria-label="Existing cloud update readiness review">
-    <CardHeader><CardTitle>Existing cloud update review</CardTitle><CardDescription>PrepareReview compiles and persists the owner preview. The final action authorizes and starts the resumable operation for that exact reviewed plan.</CardDescription></CardHeader>
-    <CardContent className="space-y-4">
-      <div className="grid gap-3 md:grid-cols-2">
-        <div className="space-y-1 text-sm"><span className="text-slate-300">Immutable S2C source release from the candidate intent</span>
-          <p className="break-all rounded border border-white/15 bg-slate-950 p-2"><code>{intent?.source_release_digest ?? "unavailable"}</code>{exactSourceAvailable ? " · clean and complete in S2C" : " · exact clean S2C release unavailable"}</p>
-        </div>
-        <div className="space-y-1 text-sm"><span className="text-slate-300">Bound existing cloud destination</span>
-          {selectedDeployment ? <p className="rounded border border-white/15 bg-slate-950 p-2">{selectedDeployment.name || selectedDeployment.deployment_id} · {selectedDeployment.environment} · {selectedDeployment.status} · deployment <code>{selectedDeployment.deployment_id}</code> · target <code>{selectedDeployment.target_id}</code></p> : <p className="rounded border border-amber-500/30 bg-amber-500/5 p-2 text-amber-200">The release destination {boundDeploymentId || "is not set"} is not present in S2C’s inventory for {scenario || "the profile scenario"}.</p>}
-        </div>
-        <label className="space-y-1 text-sm">Data compatibility declaration <input className="w-full rounded border border-white/15 bg-slate-950 p-2" value={dataCompatibility || (typeof parsedPreview?.data_compatibility === "string" ? parsedPreview.data_compatibility : "")} onChange={(e) => { clearPreparedReview(); setDataCompatibility(e.target.value); }} required /></label>
+  if (!provisioning && release.destination_revision?.kind.toLowerCase() !== "cloud")
+    return null;
+  const reviewIdentityMatches = Boolean(
+    review?.identity &&
+      linkedPreparation &&
+      intent &&
+      review.identity.profileId === release.profile_id &&
+      review.identity.scenario === scenario &&
+      review.identity.candidateId === linkedPreparation.candidate_id &&
+      review.identity.artifactDigest === linkedPreparation.artifact_manifest_digest &&
+      review.identity.candidateCommit === intent.candidate_commit &&
+      review.identity.destinationRevisionId === intent.destination_revision_id &&
+      review.identity.channel === intent.channel &&
+      review.identity.policyVersion === intent.policy_version &&
+      String(review.identity.authorizationEpoch) === String(intent.authorization_epoch) &&
+      review.identity.targets.length === intentTargets.length &&
+      intentTargets.every((target) => review.identity?.targets.includes(target)),
+  );
+  const parsedPreviewMatches = Boolean(
+    parsedPreview &&
+      linkedPreparation &&
+      intent &&
+      reviewIdentityMatches &&
+      parsedPreview.candidate_id === linkedPreparation.candidate_id &&
+      parsedPreview.candidate_release_digest === intent.source_release_digest &&
+      parsedPreview.candidate_source_revision === intent.candidate_commit &&
+      parsedPreview.candidate_source_dirty === false &&
+      parsedPreview.deployment_id === selectedDeployment?.deployment_id &&
+      parsedPreview.target_id === selectedDeployment?.target_id &&
+      parsedPreview.plan_digest &&
+      parsedPreview.data_compatibility &&
+      (!dataCompatibility || parsedPreview.data_compatibility === dataCompatibility),
+  );
+  const goalPending = !!review?.goalRef && !review.goalClosedAt;
+  const evidencePending = !!review && !readyForApproval(review, Date.now());
+  const scopeMatches = scope.matchesReview(review?.facts);
+  const canLaunch = Boolean(
+    !prepare.isPending &&
+      scopeMatches &&
+      !goalPending &&
+      !evidencePending &&
+      fresh &&
+      receiptMatchesIntent &&
+      exactSourceAvailable &&
+      destinationReady &&
+      reviewIdentityMatches &&
+      reviewKey &&
+      reviewKey === review?.reviewKey &&
+      !persistedReviewQuery.error &&
+      !persistedReviewQuery.isFetching &&
+      ["approved", "agent_review"].includes(review.status) &&
+      (provisioning ? eligibleCandidates[0]?.bundle_sha256 : parsedPreviewMatches),
+  );
+  return (
+    <section
+      className="cc-stack cc-review"
+      aria-label="Existing cloud update readiness review"
+    >
+      {build.loading && !checking && (
+        <Waiting>Confirming the build, profile and destination…</Waiting>
+      )}
+      {checking && !build.error && (
+        <Waiting>Test Genie is checking the signed build…</Waiting>
+      )}
+      {persistedReviewQuery.isFetching && !review && !build.loading && (
+        <Waiting>Checking saved evidence…</Waiting>
+      )}
+      {receiptMatchesIntent && (
+        <p className="cc-success">Signed build passed customer journey checks</p>
+      )}
+      {intent && (
+        <details>
+          <summary>Build and destination</summary>
+          <p>Source release</p>
+          <code>{intent.source_release_digest}</code>
+          {!provisioning && (
+            <>
+              <p>Bound existing cloud destination</p>
+              <code>{boundDeploymentId}</code> ·{" "}
+              <code>{selectedDeployment?.target_id}</code>
+            </>
+          )}
+        </details>
+      )}
+      <ReviewScope
+        scope={scope}
+        disabled={prepare.isPending || approve.isPending}
+        onChange={() => {
+          setDataCompatibility(compatibility);
+          clearPreparedReview();
+        }}
+      />
+      {provisioning ? (
+        <p>
+          One Hetzner CX23 and IPv4 in {acquireRegion.toUpperCase()} · staging.vrooli.com
+          · $7.09/month ceiling before tax · one hour requested
+        </p>
+      ) : (
+        <label>
+          Data compatibility declaration
+          <select
+            disabled={prepare.isPending || approve.isPending}
+            value={compatibility}
+            onChange={(e) => {
+              clearPreparedReview();
+              setDataCompatibility(e.target.value);
+            }}
+            required
+          >
+            <option value="">Choose a declaration</option>
+            <option value="compatible">Compatible with the previous version</option>
+            <option value="incompatible">Incompatible with the previous version</option>
+          </select>
+        </label>
+      )}
+      {!linkedPreparation && (
+        <p>
+          Build and check a signed candidate for this profile before preparing a preview.
+        </p>
+      )}
+      {build.error?.error && (
+        <Retry
+          title={"Couldn’t read " + build.error.title}
+          error={build.error.error}
+          retry={() => void build.error?.retry()}
+        />
+      )}
+      {persistedReviewQuery.error && (
+        <Retry
+          title="Couldn’t confirm the saved review"
+          error={persistedReviewQuery.error}
+          retry={() => void persistedReviewQuery.refetch()}
+        />
+      )}
+      {build.problem && <p role="alert">{build.problem}</p>}
+      {build.qualification && !checking && !receiptMatchesIntent && (
+        <p>
+          Test Genie receipt <code>{build.qualification.receipt_id}</code> ·{" "}
+          {words(build.qualification.state)} · {build.qualification.detail}
+        </p>
+      )}
+      {reviewIdentityMatches && review?.status === "approved" && (
+        <p>Preparing another preview clears the previous approval for this build.</p>
+      )}
+      <div>
+        <button
+          className="b pri"
+          disabled={
+            approve.isPending ||
+            prepare.isPending ||
+            !canPrepareReview ||
+            !exactSourceAvailable
+          }
+          onClick={() => {
+            setDataCompatibility(compatibility);
+            clearPreparedReview();
+            prepare.mutate();
+          }}
+        >
+          {prepare.isPending
+            ? "Preparing preview…"
+            : reviewIdentityMatches
+              ? "Prepare another preview"
+              : "Prepare exact preview"}
+        </button>
       </div>
-      {!linkedPreparation && <p role="alert" className="text-amber-200">Prepare and qualify a signed candidate in this profile’s candidate preparation panel before creating a cloud update preview.</p>}
-      {candidateIntentQuery.error && <p role="alert" className="text-amber-200">The candidate intent could not be read from Deployment Manager: {getErrorMessage(candidateIntentQuery.error)}</p>}
-      {intent && (intent.destination_revision_id !== destinationRevisionId || String(intent.authorization_epoch) !== authorizationEpoch || intent.channel !== (release.destination_revision?.channel ?? release.channel)) && <p role="alert" className="text-amber-200">The candidate intent’s immutable destination, channel, or authorization epoch does not match this Cloud release.</p>}
-      {preparationContext.error && <p role="alert" className="text-amber-200">The current profile policy and signing identity could not be revalidated: {getErrorMessage(preparationContext.error)}</p>}
-      {linkedPreparation && !receiptMatchesIntent && !qualificationQuery.isLoading && !qualificationQuery.error && <p role="alert" className="text-amber-200">The Test Genie receipt is not a succeeded receipt bound to this exact candidate, manifest, intent, source release, profile, destination, channel, policy, and epoch.</p>}
-      {qualificationQuery.error && <p role="alert" className="text-amber-200">The durable Test Genie receipt could not be read: {getErrorMessage(qualificationQuery.error)}</p>}
-      {persistedReviewQuery.error && <p role="alert" className="text-amber-200">The durable readiness review could not be reloaded: {getErrorMessage(persistedReviewQuery.error)}</p>}
-      {qualification && <p className={receiptMatchesIntent ? "text-emerald-200" : "text-amber-200"}>Test Genie receipt <code>{qualification.receipt_id}</code>: {qualification.state} · {qualification.detail}</p>}
-      {candidateList.isLoading && <p className="text-sm text-slate-400">Loading clean S2C releases for the exact candidate source revision…</p>}
-      {candidateList.error && <p role="alert" className="text-amber-200">S2C candidate releases could not be loaded: {getErrorMessage(candidateList.error)}</p>}
-      {profile.isLoading && <p className="text-sm text-slate-400">Loading the deployment profile’s canonical scenario…</p>}
-      {profile.error && <p role="alert" className="text-amber-200">The deployment profile could not be loaded: {getErrorMessage(profile.error)}</p>}
-      {!profile.isLoading && !profile.error && !scenario && <p role="alert" className="text-amber-200">The deployment profile has no canonical scenario. An exact S2C destination cannot be selected.</p>}
-      {deploymentList.isLoading && <p className="text-sm text-slate-400">Loading exact deployment and target identities from S2C…</p>}
-      {deploymentList.error && <p role="alert" className="text-amber-200">S2C deployments could not be loaded: {getErrorMessage(deploymentList.error)}. The read-only service identity may need to be provisioned.</p>}
-      {!deploymentList.isLoading && !deploymentList.error && deploymentList.data?.deployments.length === 0 && <p role="alert" className="text-amber-200">S2C returned no deployments for this scenario. An exact destination is required before previewing.</p>}
-      {!deploymentList.isLoading && !deploymentList.error && deploymentList.data?.deployments.length && !selectedDeployment && <p role="alert" className="text-amber-200">The release’s bound destination does not match an S2C deployment for this scenario. Rebind the release destination before previewing an update.</p>}
-      {!candidateList.isLoading && !candidateList.error && eligibleCandidates.length === 0 && <p role="alert" className="text-amber-200">No complete clean S2C release matches this candidate source revision. Build and store that exact revision before previewing an update.</p>}
-      {!intentTargets.length && <p role="alert" className="text-amber-200">The candidate intent has no bound typed targets. Prepare a canonical candidate identity first.</p>}
-      <div className="flex flex-wrap gap-2"><Button disabled={prepare.isPending || !canPrepareReview || !exactSourceAvailable} onClick={() => { clearPreparedReview(); prepare.mutate(); }} variant="primary" size="lg" shape="pill">{prepare.isPending ? "Preparing preview…" : "Prepare exact preview"}</Button></div>
-      {prepare.error && <p role="alert" className="text-red-200">{getErrorMessage(prepare.error)}</p>}
-      {review && <section aria-label="Persisted cloud update preview" className="space-y-3 rounded border border-cyan-500/30 bg-cyan-500/5 p-4">
-        <h3 className="font-semibold text-cyan-100">Persisted preview · review {review.reviewKey}</h3>
-        {!parsedPreview ? <p role="alert" className="text-amber-200">The persisted owner preview evidence is missing or unreadable. Approval is disabled.</p> : !parsedPreviewMatches ? <p role="alert" className="text-amber-200">The persisted cloud preview or readiness identity does not match the prepared candidate ID and AppImage manifest, exact S2C source release, and source commit. Approval is disabled.</p> : <>
-          <div className="grid gap-3 text-sm sm:grid-cols-2">
-            <section role="group" aria-label="Candidate identity" className="min-w-0 space-y-1 rounded border border-white/10 p-3">
-              <h4 className="font-medium text-cyan-100">Candidate</h4>
-              <p className="break-words">ID <code>{display(parsedPreview.candidate_id)}</code></p>
-              <p className="break-words">Source revision <code>{display(parsedPreview.candidate_source_revision)}</code> · dirty {display(parsedPreview.candidate_source_dirty)}</p>
-              <p className="break-words">Change: {display(parsedPreview.change_summary)}</p>
-            </section>
-            <section role="group" aria-label="Destination identity" className="min-w-0 space-y-1 rounded border border-white/10 p-3">
-              <h4 className="font-medium text-cyan-100">Destination</h4>
-              <p className="break-words">Deployment <code>{display(parsedPreview.deployment_id)}</code></p>
-              <p className="break-words">Target <code>{display(parsedPreview.target_id)}</code></p>
-              <p className="break-words text-slate-300">{selectedDeployment?.name || selectedDeployment?.environment || "Existing cloud target"}</p>
-            </section>
-            <section role="group" aria-label="Data change and compatibility" className="min-w-0 space-y-1 rounded border border-white/10 p-3 sm:col-span-2">
-              <h4 className="font-medium text-cyan-100">Data change</h4>
-              <p>Compatibility: {display(parsedPreview.data_compatibility)}</p>
-              <p className="break-words">Evidence: {display(parsedPreview.data_compatibility_evidence)}</p>
-              <p className="break-words">Effects: {display(parsedPreview.data_effects)}</p>
-            </section>
-            <section role="group" aria-label="Expected interruption" className="min-w-0 space-y-1 rounded border border-white/10 p-3">
-              <h4 className="font-medium text-cyan-100">Expected interruption</h4>
-              <p className="break-words">{display(parsedPreview.downtime_summary)}</p>
-            </section>
-            <section role="group" aria-label="Recovery plan" className="min-w-0 space-y-1 rounded border border-white/10 p-3">
-              <h4 className="font-medium text-cyan-100">Recovery plan</h4>
-              <p className="break-words">{display(parsedPreview.recovery_summary)}</p>
-            </section>
-            <section role="group" aria-label="Recorded serving baseline" className="min-w-0 space-y-1 rounded border border-amber-500/20 bg-amber-500/5 p-3 sm:col-span-2">
-              <h4 className="font-medium text-amber-100">Last recorded serving baseline</h4>
-              <p className="break-words">Release <code>{display(parsedPreview.current_release_digest)}</code></p>
-              <p className="break-words">Bundle <code>{display(parsedPreview.current_bundle_sha256)}</code></p>
-              <p className="break-words text-amber-100">Recorded {display(parsedPreview.current_deployment_observed_at)} · deployment record only; not a live target observation.</p>
-            </section>
-          </div>
-          <details className="rounded border border-white/10 p-3 text-sm"><summary className="cursor-pointer text-cyan-100">Exact release and plan identities</summary>
-            <dl className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
-              <div><dt className="text-slate-400">Immutable candidate release</dt><dd className="break-all"><code>{display(parsedPreview.candidate_release_digest)}</code></dd></div>
-              <div><dt className="text-slate-400">Trust mode / signer key</dt><dd className="break-all"><code>{display(parsedPreview.candidate_trust_mode)} / {display(parsedPreview.candidate_signer_key_id)}</code></dd></div>
-              <div><dt className="text-slate-400">Candidate manifest / bundle</dt><dd className="break-all"><code>{display(parsedPreview.candidate_manifest_digest)} / {display(parsedPreview.candidate_bundle_sha256)} ({display(parsedPreview.candidate_bundle_size_bytes)} bytes)</code></dd></div>
-              <div><dt className="text-slate-400">Target fingerprint / deployment fence</dt><dd className="break-all"><code>{display(parsedPreview.target_fingerprint)} / {display(parsedPreview.deployment_fence)}</code></dd></div>
-              <div><dt className="text-slate-400">Plan digest</dt><dd className="break-all"><code>{display(parsedPreview.plan_digest)}</code></dd></div>
-            </dl>
-            <pre className="mt-3 max-h-72 overflow-auto whitespace-pre-wrap break-all text-xs text-slate-300">{JSON.stringify(parsedPreview, null, 2)}</pre>
-          </details>
-          <p className="text-xs text-amber-200">S2C verifies the selected immutable source release and reads the target’s active release pointer and bundle hash. The succeeded Test Genie receipt separately proves customer journey qualification for the exact signed AppImage. Data compatibility is the caller’s declaration; the preview does not independently prove compatibility. Editing any review input clears this preview and requires a new one.</p>
-          <Button disabled={approve.isPending || !receiptMatchesIntent || !parsedPreviewMatches} onClick={() => approve.mutate()} variant="primary" size="lg" shape="pill">{approve.isPending ? "Authorizing and starting…" : "Authorize and start this exact update"}</Button>
-          {approve.error && <p role="alert" className="text-red-200">{getErrorMessage(approve.error)}</p>}
-        </>}
-      </section>}
-    </CardContent>
-  </Card>;
+      {prepare.isPending && (
+        <Waiting>Gathering readiness evidence and checking the destination…</Waiting>
+      )}
+      {prepare.error && <p role="alert">{getErrorMessage(prepare.error)}</p>}
+      {review && (
+        <section
+          aria-label="Persisted cloud update preview"
+          className="cc-stack cc-preview"
+        >
+          <h3>Readiness · {words(review.status)}</h3>
+          {reviewIdentityMatches && (
+            <>
+              {goalPending && (
+                <p>Confirm that the independent review is complete before approval.</p>
+              )}
+              {evidencePending && !goalPending && (
+                <p>Open this review to resolve missing or expired evidence.</p>
+              )}
+              {!scopeMatches && scope.complete && (
+                <p>The release details changed. Prepare a new preview before approval.</p>
+              )}
+              <Link
+                className="b"
+                to={
+                  "/?" +
+                  new URLSearchParams({
+                    page: "checks",
+                    app: scenario,
+                    profile: release.profile_id,
+                    review: review.reviewKey,
+                  }).toString()
+                }
+              >
+                Open this readiness review
+              </Link>
+            </>
+          )}
+          {evidencePending &&
+            !!(review.nextActions?.length || review.findings?.length) && (
+              <details>
+                <summary>What needs attention</summary>
+                {review.nextActions?.length
+                  ? review.nextActions.map((action, i) => <p key={i}>{action}</p>)
+                  : review.findings.map((item, i) => (
+                      <p key={i}>
+                        {display(
+                          item.message ??
+                            item.detail ??
+                            item.title ??
+                            item.criterionId ??
+                            item.criterion_id,
+                        )}
+                      </p>
+                    ))}
+              </details>
+            )}
+          {provisioning ? (
+            <p>
+              Approval allows Compute Manager to order this server and Scenario to Cloud
+              to configure DNS and deploy this build to staging. This replaces any
+              earlier unsent order for a different review.
+            </p>
+          ) : !parsedPreview ? (
+            <p role="alert">
+              The saved preview is missing or unreadable. Approval is disabled.
+            </p>
+          ) : !parsedPreviewMatches ? (
+            <p role="alert">
+              The saved preview does not match this build and destination. Approval is
+              disabled.
+            </p>
+          ) : (
+            <CloudUpdatePreview
+              packet={parsedPreview}
+              destination={
+                selectedDeployment?.name ||
+                selectedDeployment?.environment ||
+                "Existing cloud target"
+              }
+            />
+          )}
+          {persistedReviewQuery.isFetching && <Waiting>Checking saved evidence…</Waiting>}
+          {!canLaunch &&
+            !goalPending &&
+            !evidencePending &&
+            !persistedReviewQuery.isFetching && (
+              <p>
+                Finish the current checks and confirm the same build and destination
+                before approval.
+              </p>
+            )}
+          <Hold
+            disabled={approve.isPending || !canLaunch}
+            label={
+              provisioning
+                ? "order and deploy staging"
+                : "authorize and start this exact update"
+            }
+            confirm={() => approve.mutate()}
+          />
+          {approve.isPending && (
+            <Waiting>Confirming approval and saving the operation…</Waiting>
+          )}
+          {approve.error && (
+            <p role="alert">
+              {getErrorMessage(approve.error)} Check release activity before trying again.
+            </p>
+          )}
+        </section>
+      )}
+    </section>
+  );
 }

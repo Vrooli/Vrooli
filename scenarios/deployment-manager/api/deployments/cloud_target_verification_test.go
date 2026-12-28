@@ -80,6 +80,7 @@ type targetVerificationClientFake struct {
 	timedOut      bool
 	createErr     error
 	getCalls      int
+	getReceiptID  string
 	waitCalls     int
 }
 
@@ -90,15 +91,16 @@ func (f *targetVerificationClientFake) CreateEvidenceProduction(_ context.Contex
 	}
 	return connect.NewResponse(&validationv1.CreateEvidenceProductionResponse{Receipt: f.createReceipt}), nil
 }
-func (f *targetVerificationClientFake) GetValidation(_ context.Context, _ *connect.Request[validationv1.GetValidationRequest]) (*connect.Response[validationv1.GetValidationResponse], error) {
+func (f *targetVerificationClientFake) GetValidation(_ context.Context, req *connect.Request[validationv1.GetValidationRequest]) (*connect.Response[validationv1.GetValidationResponse], error) {
 	f.getCalls++
+	f.getReceiptID = req.Msg.GetReceiptId()
 	return connect.NewResponse(&validationv1.GetValidationResponse{Receipt: f.getReceipt}), nil
 }
-func (f *targetVerificationClientFake) WaitValidation(_ context.Context, _ *connect.Request[validationv1.WaitValidationRequest]) (*connect.Response[validationv1.WaitValidationResponse], error) {
+func (f *targetVerificationClientFake) WaitValidation(_ context.Context, req *connect.Request[validationv1.WaitValidationRequest]) (*connect.Response[validationv1.WaitValidationResponse], error) {
 	f.waitCalls++
 	receipt := f.waitReceipt
 	if receipt == nil && len(f.created) > 0 {
-		receipt = terminalTargetReceipt(f.created[len(f.created)-1], f.waitState)
+		receipt = terminalTargetReceipt(f.created[len(f.created)-1], req.Msg.GetReceiptId(), f.waitState)
 	}
 	return connect.NewResponse(&validationv1.WaitValidationResponse{Receipt: receipt, TimedOut: f.timedOut}), nil
 }
@@ -125,18 +127,19 @@ func targetVerificationFixture(t *testing.T) (*Orchestrator, *targetVerification
 	client := &targetVerificationClientFake{}
 	o := &Orchestrator{releasesRepo: repo, releaseIdentity: &targetVerificationIdentityRepo{candidate: candidateRecord}, targetVerificationClient: client}
 	req := releases.DeployRequest{OperationID: operationID, ReleaseID: "release-1", ProfileID: intent.ProfileID, CandidateID: candidateRecord.ID, GitCommitHash: intent.CandidateCommit, ArtifactDigest: candidateRecord.ArtifactManifestDigest, DestinationRevisionID: intent.DestinationRevisionID, AuthorizationEpoch: intent.AuthorizationEpoch, Channel: intent.Channel, CloudManifest: json.RawMessage(`{"scenario":{"id":"landing-page-business-suite"}}`), CloudBundleSHA256: cloudReceipt.BundleSHA256, CloudCandidateReleaseDigest: source}
+	req.AuthorizationCheck = func(context.Context) error { return nil }
 	return o, repo, client, req, cloudReceipt
 }
 
-func terminalTargetReceipt(request *validationv1.CreateEvidenceProductionRequest, state validationv1.ReceiptState) *validationv1.ValidationReceipt {
+func terminalTargetReceipt(request *validationv1.CreateEvidenceProductionRequest, receiptID string, state validationv1.ReceiptState) *validationv1.ValidationReceipt {
 	return &validationv1.ValidationReceipt{
-		ReceiptId: "tg-receipt-1", State: state, Revision: 2,
+		ReceiptId: receiptID, State: state, Revision: 2,
 		AdmittedIdentity:        &validationv1.SourceIdentity{Commit: request.GetExpectedCandidateIdentity().GetCommit()},
 		ObservedIdentity:        &validationv1.SourceIdentity{Commit: request.GetExpectedCandidateIdentity().GetCommit()},
 		ReleaseQualification:    proto.Clone(request.GetReleaseQualification()).(*validationv1.ReleaseQualificationIdentity),
 		S2DCandidateArtifact:    proto.Clone(request.GetS2DCandidateArtifact()).(*validationv1.S2DCandidateArtifactBinding),
 		CloudTargetVerification: proto.Clone(request.GetCloudTargetVerification()).(*validationv1.CloudTargetVerification),
-		ProducedEvidenceSet:     &scenariovalidationv1.RetainedEvidenceSet{ProducerReceiptId: "tg-receipt-1", Producer: cloudTargetVerificationProducer, Target: request.GetCloudTargetVerification().GetTargetKey(), RunId: "run-1", CandidateIdentity: "candidate-identity-1", CatalogDigest: "sha256:catalog", Artifacts: []*commonv1.EvidenceRef{{Producer: cloudTargetVerificationProducer, ArtifactId: "artifact-1", Kind: "journey-observation", Checksum: strings.Repeat("e", 64), SizeBytes: 1}}},
+		ProducedEvidenceSet:     &scenariovalidationv1.RetainedEvidenceSet{ProducerReceiptId: receiptID, Producer: cloudTargetVerificationProducer, Target: request.GetCandidateScenario(), RunId: "run-1", CandidateIdentity: "candidate-identity-1", CatalogDigest: "sha256:catalog", Artifacts: []*commonv1.EvidenceRef{{Producer: cloudTargetVerificationProducer, ArtifactId: "artifact-1", Kind: "journey-observation", Checksum: strings.Repeat("e", 64), SizeBytes: 1}}},
 	}
 }
 
@@ -193,18 +196,35 @@ func TestTargetVerificationUsesCandidateScenarioProducerContract(t *testing.T) {
 	}
 }
 
-func TestVerifyRecoveredCloudTargetUsesSeparateDurableEvidenceIdentity(t *testing.T) {
-	o, repo, client, req, cloudReceipt := targetVerificationFixture(t)
+func recoveryVerificationRequest(o *Orchestrator, req releases.DeployRequest, cloudReceipt CloudDeploymentReceipt) releases.CloudRecoveryTargetVerificationRequest {
 	candidate := o.releaseIdentity.(*targetVerificationIdentityRepo).candidate
-	intent := repo.intent
-	client.createReceipt = &validationv1.ValidationReceipt{ReceiptId: "tg-recovery-1", State: validationv1.ReceiptState_RECEIPT_STATE_RUNNING, Revision: 1}
-	client.waitState = validationv1.ReceiptState_RECEIPT_STATE_SUCCEEDED
-	step, err := o.VerifyRecoveredCloudTarget(context.Background(), releases.CloudRecoveryTargetVerificationRequest{
+	intent := o.releasesRepo.(*targetVerificationReleaseRepo).intent
+	return releases.CloudRecoveryTargetVerificationRequest{
 		OperationID: req.OperationID, RecoveryOwnerOperationID: "s2c-recovery-op-1", ReleaseID: req.ReleaseID,
 		ProfileID: req.ProfileID, DeploymentID: cloudReceipt.DeploymentID, TargetKey: cloudReceipt.TargetKey,
 		DestinationDomain: cloudReceipt.DestinationDomain, ReleaseDigest: "sha256:" + intent.CandidateIntent.SourceReleaseDigest,
 		BundleSHA256: cloudReceipt.BundleSHA256, CandidateIntent: intent, Candidate: candidate,
-	})
+	}
+}
+
+func savedTargetReceipt(t *testing.T, raw json.RawMessage) *validationv1.ValidationReceipt {
+	t.Helper()
+	var record cloudTargetVerificationRecord
+	if err := json.Unmarshal(raw, &record); err != nil {
+		t.Fatal(err)
+	}
+	var receipt validationv1.ValidationReceipt
+	if err := protojson.Unmarshal(record.Receipt, &receipt); err != nil {
+		t.Fatal(err)
+	}
+	return &receipt
+}
+
+func TestVerifyRecoveredCloudTargetUsesSeparateDurableEvidenceIdentity(t *testing.T) {
+	o, repo, client, req, cloudReceipt := targetVerificationFixture(t)
+	client.createReceipt = &validationv1.ValidationReceipt{ReceiptId: "tg-recovery-1", State: validationv1.ReceiptState_RECEIPT_STATE_RUNNING, Revision: 1}
+	client.waitState = validationv1.ReceiptState_RECEIPT_STATE_SUCCEEDED
+	step, err := o.VerifyRecoveredCloudTarget(t.Context(), recoveryVerificationRequest(o, req, cloudReceipt))
 	if err != nil || step == nil || step.RecoveryTargetVerificationState != "passed" {
 		t.Fatalf("recovered cloud target journey did not pass: step=%+v err=%v", step, err)
 	}
@@ -216,16 +236,54 @@ func TestVerifyRecoveredCloudTargetUsesSeparateDurableEvidenceIdentity(t *testin
 	if err != nil || stored.RecoveryTargetVerificationState != "passed" || string(stored.RecoveryTargetVerificationReceipt) != string(step.RecoveryTargetVerificationReceipt) {
 		t.Fatalf("recovery journey receipt was not durable: step=%+v err=%v", stored, err)
 	}
+	saved := savedTargetReceipt(t, stored.RecoveryTargetVerificationReceipt)
+	if saved.GetReceiptId() != "tg-recovery-1" || saved.GetProducedEvidenceSet().GetProducerReceiptId() != "tg-recovery-1" {
+		t.Fatal("recovery lost its admitted Test Genie receipt identity")
+	}
+}
+
+func TestCloudRecoveryWaitRejectsOriginalDeploymentReceipt(t *testing.T) {
+	o, repo, client, req, receipt := targetVerificationFixture(t)
+	client.createReceipt = &validationv1.ValidationReceipt{ReceiptId: "tg-deploy", State: validationv1.ReceiptState_RECEIPT_STATE_RUNNING, Revision: 1}
+	client.waitState = validationv1.ReceiptState_RECEIPT_STATE_SUCCEEDED
+	original, err := o.verifyCloudTarget(t.Context(), req, receipt)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// All release, artifact and target bindings match, but deployment evidence
+	// cannot substitute for the receipt issued to the recovery operation.
+	input := recoveryVerificationRequest(o, req, receipt)
+	client.createReceipt = &validationv1.ValidationReceipt{ReceiptId: "tg-recovery", State: validationv1.ReceiptState_RECEIPT_STATE_RUNNING, Revision: 1}
+	client.waitReceipt = savedTargetReceipt(t, original.TargetVerificationReceipt)
+	step, err := o.VerifyRecoveredCloudTarget(t.Context(), input)
+	if err == nil || step == nil || step.RecoveryTargetVerificationState != "ambiguous" {
+		t.Fatalf("unrelated wait receipt did not leave recovery resumable: err=%v", err)
+	}
+	stored := repo.cloudSteps[req.OperationID]
+	if stored.RecoveryTargetVerificationState != "ambiguous" || !proto.Equal(savedTargetReceipt(t, stored.RecoveryTargetVerificationReceipt), client.createReceipt) {
+		t.Fatal("the untrusted wait response replaced the admitted recovery receipt")
+	}
+	if stored.TargetVerificationState != "passed" || string(stored.TargetVerificationReceipt) != string(original.TargetVerificationReceipt) {
+		t.Fatal("the recovery wait overwrote the original deployment evidence")
+	}
+
+	client.getReceipt = terminalTargetReceipt(client.created[1], "tg-recovery", validationv1.ReceiptState_RECEIPT_STATE_SUCCEEDED)
+	step, err = o.VerifyRecoveredCloudTarget(t.Context(), input)
+	if err != nil || step == nil || step.RecoveryTargetVerificationState != "passed" || client.getReceiptID != "tg-recovery" || len(client.created) != 2 {
+		t.Fatalf("recovery failed to reattach to its own receipt: get=%q create=%d err=%v", client.getReceiptID, len(client.created), err)
+	}
 }
 
 func TestVerifyCloudTargetRejectsMismatchedOrFailedTerminalReceipt(t *testing.T) {
 	for _, tc := range []struct {
-		name   string
-		mutate func(*validationv1.ValidationReceipt)
+		name, want string
+		mutate     func(*validationv1.ValidationReceipt)
 	}{
-		{name: "binding mismatch", mutate: func(r *validationv1.ValidationReceipt) { r.CloudTargetVerification.TargetKey = "other-target" }},
-		{name: "failed producer", mutate: func(r *validationv1.ValidationReceipt) { r.State = validationv1.ReceiptState_RECEIPT_STATE_FAILED }},
-		{name: "missing retained evidence", mutate: func(r *validationv1.ValidationReceipt) { r.ProducedEvidenceSet = nil }},
+		{name: "wrong scenario", want: "ambiguous", mutate: func(r *validationv1.ValidationReceipt) { r.ProducedEvidenceSet.Target = "other-scenario" }},
+		{name: "binding mismatch", want: "ambiguous", mutate: func(r *validationv1.ValidationReceipt) { r.CloudTargetVerification.TargetKey = "other-target" }},
+		{name: "failed producer", want: "failed", mutate: func(r *validationv1.ValidationReceipt) { r.State = validationv1.ReceiptState_RECEIPT_STATE_FAILED }},
+		{name: "missing retained evidence", want: releases.JourneyInconclusive, mutate: func(r *validationv1.ValidationReceipt) { r.ProducedEvidenceSet = nil }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			o, repo, client, req, receipt := targetVerificationFixture(t)
@@ -233,14 +291,17 @@ func TestVerifyCloudTargetRejectsMismatchedOrFailedTerminalReceipt(t *testing.T)
 			if err != nil {
 				t.Fatal(err)
 			}
-			terminal := terminalTargetReceipt(request.request, validationv1.ReceiptState_RECEIPT_STATE_SUCCEEDED)
+			terminal := terminalTargetReceipt(request.request, "tg-receipt-1", validationv1.ReceiptState_RECEIPT_STATE_SUCCEEDED)
 			tc.mutate(terminal)
 			client.createReceipt = terminal
-			if step, verifyErr := o.verifyCloudTarget(context.Background(), req, receipt); verifyErr == nil || step == nil || step.TargetVerificationState != "failed" {
+			if step, verifyErr := o.verifyCloudTarget(context.Background(), req, receipt); verifyErr == nil || step == nil || step.TargetVerificationState != tc.want {
 				t.Fatalf("invalid terminal evidence was accepted: step=%+v err=%v", step, verifyErr)
 			}
-			if repo.cloudSteps[req.OperationID].TargetVerificationState != "failed" {
-				t.Fatalf("failed evidence state was not persisted: %+v", repo.cloudSteps[req.OperationID])
+			if (repo.cloudSteps[req.OperationID].RecoveryState != "") != (tc.want == "failed") {
+				t.Fatal("only a confirmed journey failure should open recovery")
+			}
+			if repo.cloudSteps[req.OperationID].TargetVerificationState != tc.want {
+				t.Fatalf("expected journey disposition was not persisted: %+v", repo.cloudSteps[req.OperationID])
 			}
 		})
 	}
@@ -257,7 +318,7 @@ func TestVerifyCloudTargetReattachesPendingReceiptAfterRestart(t *testing.T) {
 	}
 	// Simulate a process restart by rebuilding the orchestrator over the same
 	// durable repo and making TG's exact receipt terminal.
-	client.getReceipt = terminalTargetReceipt(client.created[0], validationv1.ReceiptState_RECEIPT_STATE_SUCCEEDED)
+	client.getReceipt = terminalTargetReceipt(client.created[0], "tg-receipt-1", validationv1.ReceiptState_RECEIPT_STATE_SUCCEEDED)
 	client.timedOut = false
 	client.waitReceipt = nil
 	o = &Orchestrator{releasesRepo: repo, releaseIdentity: o.releaseIdentity, targetVerificationClient: client}
@@ -275,10 +336,93 @@ func TestVerifyCloudTargetPersistsAdmissionBeforeLostAckAndReusesStableKey(t *te
 		t.Fatalf("lost create acknowledgement was not durably attached: step=%+v err=%v", step, err)
 	}
 	client.createErr = nil
-	client.createReceipt = terminalTargetReceipt(client.created[0], validationv1.ReceiptState_RECEIPT_STATE_SUCCEEDED)
+	client.createReceipt = terminalTargetReceipt(client.created[0], "tg-receipt-1", validationv1.ReceiptState_RECEIPT_STATE_SUCCEEDED)
 	o = &Orchestrator{releasesRepo: repo, releaseIdentity: o.releaseIdentity, targetVerificationClient: client}
 	step, err = o.verifyCloudTarget(context.Background(), req, cloudReceipt)
 	if err != nil || step == nil || step.TargetVerificationState != "passed" || len(client.created) != 2 || client.created[0].GetIdempotencyKey() != client.created[1].GetIdempotencyKey() {
 		t.Fatalf("lost-ack replay did not reuse stable admission identity: step=%+v requests=%d err=%v", step, len(client.created), err)
+	}
+}
+
+func TestCloudOwnerEnvelopeResumesExactServerAndSignedArtifact(t *testing.T) {
+	o, repo, client, req, receipt := targetVerificationFixture(t)
+	req.CloudManifest = nil
+	req.CloudExistingDeploymentID = receipt.DeploymentID
+	req.CloudTargetID = "machine:production"
+	req.CloudReviewedPlanDigest = "reviewed"
+	req.CloudExpectedDeploymentFence = 4
+	receipt.TargetKey = req.CloudTargetID
+	receipt.OperationID = "s2c-operation"
+	step := repo.cloudSteps[req.OperationID]
+	step.OwnerOperationID = receipt.OperationID
+	step.Receipt, _ = json.Marshal(map[string]any{"receipt": receipt})
+	repo.cloudSteps[req.OperationID] = step
+	o.cloudClient = &verificationResumeCloud{}
+	client.createReceipt = &validationv1.ValidationReceipt{ReceiptId: "tg-receipt-1", State: validationv1.ReceiptState_RECEIPT_STATE_RUNNING, Revision: 1}
+	client.waitState = validationv1.ReceiptState_RECEIPT_STATE_SUCCEEDED
+	verified, err := o.ResumeCloudVerification(context.Background(), req)
+	if err != nil || verified.TargetVerificationState != "passed" || len(client.created) != 1 {
+		t.Fatalf("owner receipt resume: %v, step %+v", err, verified)
+	}
+	qualification := client.created[0].GetReleaseQualification()
+	if len(qualification.Targets) != 2 || qualification.Targets[0] != "linux-x64" || qualification.Targets[1] != receipt.TargetKey {
+		t.Fatalf("server and artifact binding missing %+v", qualification)
+	}
+	step.OwnerOperationID = "other"
+	repo.cloudSteps[req.OperationID] = step
+	if _, err := o.ResumeCloudVerification(context.Background(), req); err == nil {
+		t.Fatal("accepted unrelated owner operation")
+	}
+	step.OwnerOperationID = receipt.OperationID
+	repo.cloudSteps[req.OperationID] = step
+	req.CloudTargetID = "machine:other"
+	if _, err := o.ResumeCloudVerification(context.Background(), req); err == nil || len(client.created) != 1 {
+		t.Fatal("accepted another reviewed machine")
+	}
+}
+
+func TestCloudTargetVerificationUsesQualifiedReleaseAndArtifact(t *testing.T) {
+	o, repo, _, req, receipt := targetVerificationFixture(t)
+	candidate := o.releaseIdentity.(*targetVerificationIdentityRepo).candidate
+	expected := releases.CandidateQualificationRequest(candidate, repo.intent)
+	admission, err := o.cloudTargetVerificationAdmission(t.Context(), req, receipt, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	actual := admission.request
+	if !proto.Equal(actual.GetReleaseQualification(), expected.GetReleaseQualification()) ||
+		!proto.Equal(actual.GetS2DCandidateArtifact(), expected.GetS2DCandidateArtifact()) ||
+		!proto.Equal(actual.GetExpectedCandidateIdentity(), expected.GetExpectedCandidateIdentity()) || actual.GetPlanId() != expected.GetPlanId() {
+		t.Fatal("target verification changed the qualified release or artifact")
+	}
+	if actual.GetCallerExecutionId() != req.OperationID || actual.GetProducer() != "target-journey-verification" ||
+		actual.GetIdempotencyKey() == expected.GetIdempotencyKey() || actual.GetCloudTargetVerification().GetDeploymentId() != receipt.DeploymentID {
+		t.Fatal("target verification lost its independent operation or target")
+	}
+}
+
+func TestCloudTargetVerificationRejectsDriftBeforeEvidenceProduction(t *testing.T) {
+	for _, change := range []string{"intent binding", "policy", "destination", "bundle", "unreviewed machine", "multiple artifacts"} {
+		t.Run(change, func(t *testing.T) {
+			o, repo, client, req, receipt := targetVerificationFixture(t)
+			candidate := &o.releaseIdentity.(*targetVerificationIdentityRepo).candidate.Candidate
+			switch change {
+			case "intent binding":
+				repo.boundCandidate = "other"
+			case "policy":
+				candidate.PolicyDigest = "other"
+			case "destination":
+				req.DestinationRevisionID = "other"
+			case "bundle":
+				receipt.BundleSHA256 = strings.Repeat("d", 64)
+			case "unreviewed machine":
+				receipt.TargetKey = "machine:other"
+			case "multiple artifacts":
+				candidate.Artifacts = append(candidate.Artifacts, candidate.Artifacts[0])
+			}
+			if _, err := o.verifyCloudTarget(t.Context(), req, receipt); err == nil || len(client.created) != 0 {
+				t.Fatalf("verification accepted %s, created %d requests", change, len(client.created))
+			}
+		})
 	}
 }

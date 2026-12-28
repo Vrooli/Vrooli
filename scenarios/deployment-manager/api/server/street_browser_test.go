@@ -71,6 +71,9 @@ func TestStreetBrowser(t *testing.T) {
 	path, connect := profilesconnect.NewProfilesServiceHandler(domain)
 	router := mux.NewRouter()
 	router.PathPrefix(path).Handler(connect)
+	if os.Getenv("NASHIRA_BROWSER_SETUP") != "" {
+		mountSetupReviews(t, router, db)
+	}
 	releaseList := releases.NewHandler(releases.NewSQLRepository(db), nil, nil, nil, nil).WithReadAuthorization(authz.RequireRead)
 	readOnly := transport.NewHandler(nil, nil, nil, nil, nil, nil, releaseList.ListByProfile, nil, nil, nil).WithReadAuthorization(authz.RequireRead)
 	for _, route := range transport.Routes(readOnly) {
@@ -155,6 +158,15 @@ func TestStreetBrowser(t *testing.T) {
 	}
 	rows, err := repo.List(t.Context())
 	want := 2
+	if os.Getenv("NASHIRA_BROWSER_SETUP") != "" {
+		want = 4
+		for id, scenario := range map[string]string{"web-console/staging": "web-console", "profile-web-console-desktop": "web-console", "profile-landing-page-business-suite-cloud": "landing-page-business-suite", "profile-system-monitor-plugin": "system-monitor"} {
+			saved, e := repo.Get(t.Context(), id)
+			if e != nil || saved == nil || saved.Scenario != scenario || saved.Version != 1 {
+				t.Fatalf("setup %s: %+v %v", id, saved, e)
+			}
+		}
+	}
 	if os.Getenv("NASHIRA_BROWSER_REVIEW") != "" || os.Getenv("NASHIRA_BROWSER_PLUGIN") != "" {
 		want = 1
 	}

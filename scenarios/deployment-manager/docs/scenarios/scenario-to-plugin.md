@@ -6,10 +6,11 @@ install rehearsal, and the publication handoff to agent runtimes and skill
 registries. deployment-manager owns the profile, target decision, release gate,
 and release record.
 
-Status: implementation present. Local composition, conformance, attestation
-validation, clean-room rehearsal, governance handoff, OCI distribution, and
-revocation are wired; external publication still requires managed signing
-evidence, deployment approval, and registry credentials.
+Use the [AI directories guide](../guides/shops.md#ai-directories) to
+build a private archive, verify its installation and submit it for review.
+Nashira supports release qualification of Linux MCP service clients.
+External publication requires managed evidence, approval and registry
+access.
 
 ## Current route
 
@@ -64,10 +65,9 @@ The ramp must not:
 
 ## Revocation
 
-Revocation is a ramp responsibility with a governance record. When a published
-version is withdrawn, the ramp withdraws or flags the artifact in every channel
-it reached and records the per-channel outcome; deployment-manager holds the
-release record that the revocation supersedes.
+The owner lists known channels and reports that it cannot withdraw them.
+Remove the package at the registry and verify the public result there.
+A missing or changed tag cannot establish removal of every copy.
 
 Read the [scenario-to-plugin PRD](../../../scenario-to-plugin/PRD.md) for the
 operational targets and the

@@ -11,7 +11,12 @@ export function OpeningDays({
   visit: (id: string) => void;
 }) {
   const plans = shops.flatMap((shop) =>
-    shop.opening && shop.state !== "open" ? [{ shop, plan: shop.opening }] : [],
+    shop.opening &&
+    shop.state !== "open" &&
+    (!shop.store_review?.latest ||
+      shop.store_review.latest.stage === "preparing")
+      ? [{ shop, plan: shop.opening }]
+      : [],
   );
   if (!plans.length) return null;
   const span = Math.max(1, ...plans.map(({ plan }) => plan.days));

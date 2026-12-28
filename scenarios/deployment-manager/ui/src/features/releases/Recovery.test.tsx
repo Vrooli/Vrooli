@@ -1,4 +1,4 @@
-import { cleanup, screen } from "@testing-library/react";
+import { cleanup, screen, fireEvent } from "@testing-library/react";
 import { renderWithProviders } from "@vrooli/api-base/testing";
 import { Route, Routes } from "react-router-dom";
 import { it, expect, vi, afterEach } from "vitest";
@@ -27,15 +27,8 @@ it("rejects incomplete deep links and corrupt stored intents without reusing ano
   link.writeCandidatePreparationLink("", value);
   expect(link.readCandidatePreparationLink("")).toBeNull();
   expect(sessionStorage.length).toBe(0);
-  for (const input of [
-    "bad",
-    "{}",
-    JSON.stringify({ ...value, receipt_id: null }),
-  ]) {
-    sessionStorage.setItem(
-      "deployment-manager:candidate-qualification:p",
-      input,
-    );
+  for (const input of ["bad", "{}", JSON.stringify({ ...value, receipt_id: null })]) {
+    sessionStorage.setItem("deployment-manager:candidate-qualification:p", input);
     expect(link.readCandidatePreparationLink("p")).toBeNull();
   }
 });
@@ -139,6 +132,7 @@ it("exposes missing journey evidence and health actions during a failed recovery
     { initialEntries: ["/releases/r?operation_id=op"] },
   );
   await screen.findByText("No signed receipt");
+  fireEvent.click(screen.getByText("Candidate evidence"));
   expect(screen.getByText("Repair team")).toBeVisible();
   expect(screen.getByText(/Check host/)).toBeVisible();
   expect(await screen.findByText("No restored origin")).toBeVisible();

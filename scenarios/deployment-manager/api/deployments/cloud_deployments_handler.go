@@ -8,16 +8,16 @@ import (
 
 // CloudDeploymentsHandler exposes an exact, read-only S2C destination picker.
 type CloudDeploymentsHandler struct {
-	reader    CloudDeploymentReader
+	inventory CloudInventory
 	authorize func(*http.Request) error
 }
 
-func NewCloudDeploymentsHandler(reader CloudDeploymentReader, authorize func(*http.Request) error) *CloudDeploymentsHandler {
-	return &CloudDeploymentsHandler{reader: reader, authorize: authorize}
+func NewCloudDeploymentsHandler(inventory CloudInventory, authorize func(*http.Request) error) *CloudDeploymentsHandler {
+	return &CloudDeploymentsHandler{inventory: inventory, authorize: authorize}
 }
 
 func (h *CloudDeploymentsHandler) List(w http.ResponseWriter, r *http.Request) {
-	if h == nil || h.reader == nil {
+	if h == nil || h.inventory.Reader == nil {
 		http.Error(w, `{"error":"S2C deployment reader unavailable"}`, http.StatusServiceUnavailable)
 		return
 	}
@@ -28,15 +28,17 @@ func (h *CloudDeploymentsHandler) List(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	scenarioID := strings.TrimSpace(r.URL.Query().Get("scenario_id"))
-	if scenarioID == "" || len(scenarioID) > 200 {
+	if !validDeploymentScenarioID(scenarioID) {
 		http.Error(w, `{"error":"scenario_id is required"}`, http.StatusBadRequest)
 		return
 	}
-	deployments, err := h.reader.ListScenarioDeployments(r.Context(), scenarioID)
+	inventory, err := h.inventory.Load(r.Context(), scenarioID)
 	if err != nil {
 		http.Error(w, `{"error":"S2C deployment lookup failed"}`, http.StatusBadGateway)
 		return
 	}
+
+	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]interface{}{"scenario_id": scenarioID, "deployments": deployments})
+	_ = json.NewEncoder(w).Encode(inventory)
 }

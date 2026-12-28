@@ -4,9 +4,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
+
+	"deployment-manager/releases"
 
 	"github.com/vrooli/api-core/receiptsigning"
 )
@@ -71,30 +74,9 @@ type CloudEvidenceSummary struct {
 	EvaluatedAt   time.Time           `json:"evaluated_at"`
 }
 
-// CloudTargetReceipt is the target's own active-release pointer as the
-// cloud owner observed it after activation.
-type CloudTargetReceipt struct {
-	ActiveRelease   string `json:"active_release"`
-	PreviousRelease string `json:"previous_release,omitempty"`
-	ActivatedAt     string `json:"activated_at,omitempty"`
-	OperationID     string `json:"operation_id,omitempty"`
-	Fence           uint64 `json:"fence,omitempty"`
-	ReceiptDigest   string `json:"receipt_digest,omitempty"`
-}
-
-// CloudPublication is the cloud owner's governed publication record.
-type CloudPublication struct {
-	ID                       string              `json:"id"`
-	RequestKey               string              `json:"request_key"`
-	ReviewRef                string              `json:"review_ref,omitempty"`
-	ReleaseDigest            string              `json:"release_digest"`
-	State                    string              `json:"state"`
-	OperationID              string              `json:"operation_id,omitempty"`
-	ActivatedReleaseDigest   string              `json:"activated_release_digest,omitempty"`
-	PredecessorReleaseDigest string              `json:"predecessor_release_digest,omitempty"`
-	TargetKey                string              `json:"target_key"`
-	TargetReceipt            *CloudTargetReceipt `json:"target_receipt,omitempty"`
-}
+// The durable publication and the transport decode the same owner fields.
+type CloudPublication = releases.CloudPublication
+type CloudTargetReceipt = releases.CloudTargetReceipt
 
 // CloudDeploymentReceipt is the durable external-effect proof returned by
 // scenario-to-cloud. A deployment record or an HTTP 202 is not sufficient.
@@ -180,20 +162,41 @@ const cloudReceiptProducerRef = "scenario-to-cloud"
 // earlier effect and must be re-observed.
 const cloudReceiptMaxAge = 2 * time.Hour
 
+var errExpiredCloudReceipt = errors.New("receipt is older than the observation policy")
+
 // cloudReceiptNow is the DM clock used for receipt freshness (tests pin it).
 var cloudReceiptNow = func() time.Time { return time.Now().UTC() }
+
+func (r CloudDeploymentReceipt) healthyEffect() bool {
+	return r.SchemaVersion == 1 && strings.TrimSpace(r.TargetKind) == "vps" &&
+		strings.TrimSpace(r.Outcome) == "deployed" && strings.TrimSpace(r.Health) == "healthy" &&
+		!r.ObservedAt.IsZero() && cloudFieldsPresent(r.ScenarioID, r.DestinationID, r.DestinationHost,
+		r.DestinationWorkdir, r.DestinationDomain, r.BundleSHA256, r.ExternalReceipt)
+}
+
+func (r CloudDeploymentReceipt) matchesDeployment(id string, request *CloudDeploymentRequest) bool {
+	scenario := cloudManifestScenario(request.Manifest)
+	return r.DeploymentID == id && (scenario == "" || r.ScenarioID == scenario) &&
+		(strings.TrimSpace(request.BundleSHA256) == "" || sameCloudDigest(r.BundleSHA256, request.BundleSHA256))
+}
+
+func sameCloudDigest(a, b string) bool {
+	return strings.EqualFold(strings.TrimPrefix(a, "sha256:"), strings.TrimPrefix(b, "sha256:"))
+}
 
 // validateCloudReceipt refuses forged, mismatched or stale receipts: the
 // producer must be the cloud service principal, the receipt must be bound to
 // the deployment, the bundle and (when known) the release the caller asked
 // for, must name its target, and must have been observed within policy.
 func validateCloudReceipt(receipt CloudDeploymentReceipt, expectedID string, request *CloudDeploymentRequest) error {
-	expectedScenario := cloudManifestScenario(request.Manifest)
-	if receipt.SchemaVersion != 1 || receipt.DeploymentID != expectedID || (expectedScenario != "" && receipt.ScenarioID != expectedScenario) || strings.TrimSpace(receipt.ScenarioID) == "" || strings.TrimSpace(receipt.TargetKind) != "vps" || strings.TrimSpace(receipt.DestinationID) == "" || strings.TrimSpace(receipt.DestinationHost) == "" || strings.TrimSpace(receipt.DestinationWorkdir) == "" || strings.TrimSpace(receipt.DestinationDomain) == "" || strings.TrimSpace(receipt.BundleSHA256) == "" || (strings.TrimSpace(request.BundleSHA256) != "" && !strings.EqualFold(receipt.BundleSHA256, request.BundleSHA256)) || strings.TrimSpace(receipt.Outcome) != "deployed" || strings.TrimSpace(receipt.Health) != "healthy" || strings.TrimSpace(receipt.ExternalReceipt) == "" || receipt.ObservedAt.IsZero() {
+	if !receipt.healthyEffect() || !receipt.matchesDeployment(expectedID, request) {
 		return fmt.Errorf("cloud deployment %s returned an incomplete or unhealthy receipt", expectedID)
 	}
 	if receipt.ProducerRef != cloudReceiptProducerRef {
 		return fmt.Errorf("cloud deployment %s receipt producer %q is not the cloud service principal", expectedID, receipt.ProducerRef)
+	}
+	if request.TargetID != "" && request.TargetID != receipt.TargetKey {
+		return fmt.Errorf("cloud deployment %s receipt names a different target than the reviewed destination", expectedID)
 	}
 	if strings.TrimSpace(receipt.TargetKey) == "" {
 		return fmt.Errorf("cloud deployment %s receipt names no target", expectedID)
@@ -202,7 +205,7 @@ func validateCloudReceipt(receipt CloudDeploymentReceipt, expectedID string, req
 		return fmt.Errorf("cloud deployment %s receipt is bound to release %q, expected %q", expectedID, receipt.ReleaseDigest, request.ExpectedReleaseDigest)
 	}
 	if age := cloudReceiptNow().Sub(receipt.ObservedAt.UTC()); age > cloudReceiptMaxAge {
-		return fmt.Errorf("cloud deployment %s receipt observed %s ago is older than the %s policy", expectedID, age.Round(time.Second), cloudReceiptMaxAge)
+		return fmt.Errorf("cloud deployment %s observed %s ago (limit %s): %w", expectedID, age.Round(time.Second), cloudReceiptMaxAge, errExpiredCloudReceipt)
 	}
 	return nil
 }
@@ -222,12 +225,16 @@ func checkCloudEvidence(receipt *CloudDeploymentReceipt) error {
 	if summary.ProducerRef != cloudReceiptProducerRef {
 		return fmt.Errorf("cloud evidence producer %q is not the cloud service principal", summary.ProducerRef)
 	}
-	if receipt.ReleaseDigest != "" && !strings.EqualFold(strings.TrimPrefix(summary.ReleaseDigest, "sha256:"), strings.TrimPrefix(receipt.ReleaseDigest, "sha256:")) {
+	if receipt.ReleaseDigest != "" && !sameCloudDigest(summary.ReleaseDigest, receipt.ReleaseDigest) {
 		return fmt.Errorf("cloud evidence is for release %q, receipt is for %q: incompatible", summary.ReleaseDigest, receipt.ReleaseDigest)
 	}
 	if summary.TargetKey != "" && receipt.TargetKey != "" && summary.TargetKey != receipt.TargetKey {
 		return fmt.Errorf("cloud evidence is for target %q, receipt is for %q: incompatible", summary.TargetKey, receipt.TargetKey)
 	}
+	return summary.checkRequiredCells()
+}
+
+func (summary *CloudEvidenceSummary) checkRequiredCells() error {
 	if summary.RequiredCells == 0 {
 		return fmt.Errorf("cloud evidence declares no required cells; promotion refused")
 	}

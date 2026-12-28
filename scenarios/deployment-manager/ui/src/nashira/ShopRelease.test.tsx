@@ -68,6 +68,7 @@ function show(
     trial?: unknown;
     report?: unknown;
     operation?: Error;
+    receipt?: { state: string; message: string };
   } = {},
 ) {
   vi.mocked(request).mockImplementation(async (path) => {
@@ -78,11 +79,13 @@ function show(
     if (path.startsWith("shopper/walk?"))
       return data.walk ?? { disposition: "unknown" };
     if (path.includes("/packages?")) return data.report;
+    if (path.includes("/installer?")) return { state: "none" };
     if (path.includes("/trial?")) {
       if (data.trial instanceof Error) throw data.trial;
       return data.trial;
     }
     if (data.operation) throw data.operation;
+    if (data.receipt) return { ...data.receipt, at: "2026-12-25T00:00:00Z" };
     return { message: "Request accepted", at: "2026-12-25T00:00:00Z" };
   });
   const navigation = {
@@ -276,9 +279,9 @@ it("recovers a failed refusal lookup without resending the build", async () => {
     vi.mocked(request).mock.calls.every(([, body]) => body === undefined),
   ).toBe(true);
 });
-it("opens the failing walk step and keeps the public check available", async () => {
+it("puts a failed walk before the private installer and keeps the public check available", async () => {
   show(
-    { state: "stuck", actions: ["observe"] },
+    { state: "stuck", actions: ["observe"], private_installer: true },
     {
       walk: {
         disposition: "failed",
@@ -291,7 +294,13 @@ it("opens the failing walk step and keeps the public check available", async () 
       },
     },
   );
-  fireEvent.click(await screen.findByText("See what happened"));
+  const inspect = await screen.findByText("See what happened");
+  const walk = screen.getByRole("region", { name: "Shopper’s six steps" });
+  const installer = await screen.findByText("Try it on your computer");
+  expect(walk.compareDocumentPosition(installer)).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+  fireEvent.click(inspect);
   expect(screen.getByRole("dialog")).toHaveTextContent("Wrong installer");
   expect(screen.getByText("Check the public copy")).toBeVisible();
 });
@@ -370,6 +379,24 @@ it.each([0, 9])(
     expect(prepare).toHaveBeenCalledOnce();
   },
 );
+it.each([
+  ["refused", "Web address · missing", "alert"],
+  ["not_sure", "Couldn’t check the listing", "alert"],
+  ["ready", "Requirements met", "status"],
+])(
+  "announces and focuses a %s requirement receipt",
+  async (state, message, role) => {
+    show(
+      { state: "none", actions: ["check"] },
+      { receipt: { state, message } },
+    );
+    fireEvent.click(screen.getByText("Check requirements"));
+    const receipt = await screen.findByText(new RegExp(message));
+    expect(receipt).toHaveAttribute("role", role);
+    expect(receipt).toHaveFocus();
+  },
+);
+
 it("keeps requirement checks reachable during active preparation", async () => {
   show({ state: "working", actions: ["check"], parts: [step] });
   expect(
@@ -402,3 +429,44 @@ it("explains a changed predecessor despite a saved shopper pass", async () => {
     vi.mocked(request).mock.calls.every(([, body]) => body === undefined),
   ).toBe(true);
 });
+
+it.each(["prod", "other"])(
+  "offers the reported iOS access check only in its own profile (%s)",
+  async (id) => {
+    show(
+      {
+        id: "ios",
+        profile: id,
+        state: "none",
+        actions: [],
+        approval_id: undefined,
+        version: undefined,
+        digest: undefined,
+        store_review: {
+          dashboard: "App Store Connect",
+          url: "https://appstoreconnect.apple.com/apps",
+          latest: {
+            digest: digest.slice(7),
+            version,
+            stage: "changes_requested",
+            reason: "access",
+            reference: "review.12",
+            revision: 1,
+            recorded_at: "2026-12-25T01:00:00Z",
+          },
+        },
+      },
+      { refusals: [refusal] },
+    );
+    expect(
+      await screen.findByText(
+        id === "prod" ? /Review reply/ : /Read store refusal/,
+      ),
+    ).toBeVisible();
+    expect(!!screen.queryByText(/Manual sign-in confirmed ·/)).toBe(
+      id === "prod",
+    );
+    expect(!!screen.queryByText(/review\.12/)).toBe(id === "prod");
+    expect(screen.queryByText("Hold to open")).toBeNull();
+  },
+);

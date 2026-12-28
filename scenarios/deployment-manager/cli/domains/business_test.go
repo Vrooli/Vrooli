@@ -71,6 +71,15 @@ func TestStreetCommands(t *testing.T) {
 		"listing get --editor":         "",
 		"shops walk website a linux 1 sha256:abc --pictures": "GET shopper/walk?app=a&digest=sha256%3Aabc&include=pictures&platform=linux&shop=website&version=1",
 		"shops walk website a linux 1 --pictures":            "",
+		"shops installer notes owner":                        "GET shops/website/installer?app=notes&profile=owner",
+		"shops download-plugin notes owner":                  "",
+		"shops plugin notes owner":                           "GET shops/dir/preparation?app=notes&profile=owner",
+		"shops prepare-plugin notes owner FILE":              "POST shops/dir/preparation?app=notes&profile=owner",
+		"shops prepare-plugin notes owner":                   "",
+		"shops submissions notes owner ios":                  "GET shops/submissions?app=notes&profile=owner&shop=ios",
+		"shops submissions notes owner":                      "",
+		"shops record-submission FILE":                       "POST shops/submissions",
+		"shops record-submission":                            "",
 		"shops device-checks notes owner ios":                "GET shopper/device-checks?app=notes&profile=owner&shop=ios",
 		"shops device-checks notes owner play check5":        "GET shopper/device-checks?app=notes&id=check5&profile=owner&shop=play",
 		"shops device-checks notes owner":                    "",
@@ -134,7 +143,7 @@ func TestStreetGovernance(t *testing.T) {
 	}
 	writes := map[string]string{
 		"office edit": "write", "listing save": "write", "people add": "write", "people save": "write",
-		"shops repair": "write", "shops packages": "write", "shops call": "destructive",
+		"shops download-installer": "write", "shops download-plugin": "write", "shops prepare-plugin": "write", "shops repair": "write", "shops packages": "write", "shops record-submission": "write", "shops call": "destructive",
 	}
 	for _, name := range []string{"office", "listing", "people", "shops", "secrets", "business"} {
 		for _, c := range m.FindGroup(name).Commands {

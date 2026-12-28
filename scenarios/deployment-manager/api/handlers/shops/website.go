@@ -15,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/gorilla/mux"
+	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/targetmodel"
 	ramp "github.com/vrooli/vrooli/packages/delivery-ramp-go"
 	"net/http"
@@ -25,6 +26,7 @@ import (
 )
 
 type Website struct {
+	Auth     authn.Config
 	Office   *office.Service
 	Listings *listing.Service
 	Profiles profiles.Repository
@@ -75,15 +77,8 @@ func (a Website) Call(ctx context.Context, q ramp.ShopRequest) (string, string, 
 		return "working", "The website has no external review.", nil
 
 	case "pack":
-		client, err := deployments.NewDesktopPackagerClient(func(string, map[string]any) {})
-		if err != nil {
-			return "", "", err
-		}
-		result, err := client.Pack(ctx, q.App, q.Platform)
-		if err != nil || result == "" {
-			return "", "", errors.New("build request failed")
-		}
-		return "working", "Build started: " + result, nil
+		state, message, _, err := a.pack(ctx, q)
+		return state, message, err
 	}
 
 	return a.connected(ctx, q)
@@ -204,7 +199,7 @@ func (a Website) approvedFile(ctx context.Context, q ramp.ShopRequest, cfg *prof
 }
 
 func siteMatches(q ramp.ShopRequest, cfg *profiles.LPBSReleaseConfig, d releases.DestinationRevision) bool {
-	return cfg != nil && cfg.ProfileID == q.Profile && cfg.LPBSAppKey != "" && cfg.LPBSRemoteProfile != "" && d.Kind == "lpbs" && d.DestinationID == cfg.LPBSRemoteProfile && d.Channel == q.Channel
+	return cfg != nil && cfg.ProfileID == q.Profile && cfg.LPBSAppKey != "" && cfg.LPBSRemoteProfile != "" && d.Kind == "lpbs" && d.DestinationID == cfg.LPBSRemoteProfile && d.Channel == q.Channel && d.ConfigurationDigest == cfg.ConfigurationDigest()
 }
 
 // A failed lookup affects this shop alone. Keep the rest of the Street usable.

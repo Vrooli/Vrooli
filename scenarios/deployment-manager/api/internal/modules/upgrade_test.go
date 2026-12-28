@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"deployment-manager/internal/business"
+	internalreadiness "deployment-manager/internal/readiness"
+	domain "deployment-manager/readiness"
 )
 
 func openUpgradeDB(t *testing.T, path string) *sql.DB {
@@ -143,4 +145,124 @@ func TestInstalledSchemaCopy(t *testing.T) {
 		total += count
 	}
 	t.Logf("verified %d existing tables and %d rows across two boots", len(tables), total)
+}
+
+// Keep the historical constraint independent of the current domain schema.
+// Earlier databases have a different column order after additive repairs.
+func legacyReviewDB(t *testing.T) (*sql.DB, domain.Review) {
+	t.Helper()
+	db := openUpgradeDB(t, ":memory:")
+	if _, err := db.Exec(`
+ PRAGMA foreign_keys=ON;
+ CREATE TABLE readiness_reviews (
+ review_key TEXT PRIMARY KEY, scenario TEXT NOT NULL, profile_id TEXT NOT NULL,
+ candidate_commit TEXT NOT NULL, artifact_digest TEXT NOT NULL, targets_json TEXT NOT NULL,
+ channel TEXT NOT NULL, policy_version INTEGER NOT NULL, status TEXT NOT NULL, comparison_mode TEXT NOT NULL,
+ predecessor_release_id TEXT, predecessor_commit TEXT, predecessor_artifact_digest TEXT,
+ created_at TIMESTAMP NOT NULL, updated_at TIMESTAMP NOT NULL, goal_ref TEXT, goal_closed_at TIMESTAMP,
+ approved_at TIMESTAMP, approved_by TEXT,
+ UNIQUE (scenario, profile_id, candidate_commit, artifact_digest, targets_json, channel, policy_version));`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(internalreadiness.Schema()); err != nil {
+		t.Fatal(err)
+	}
+	review := domain.Review{Identity: domain.ReviewIdentity{
+		Scenario: "landing-page-business-suite", ProfileID: "cloud", CandidateCommit: "abc",
+		ArtifactDigest: "sha256:artifact", Targets: []string{"linux-x64"}, Channel: "stable", PolicyVersion: 2,
+		CandidateID: "build", DestinationRevisionID: "server-a", AuthorizationEpoch: 1,
+	}}
+	repo := internalreadiness.NewSQLRepository(db, "sqlite")
+	if _, err := repo.CreateOrGet(t.Context(), &review); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`UPDATE readiness_reviews SET status='approved', approved_by='operator', approved_at=created_at;
+ INSERT INTO readiness_human_checks VALUES(?, 'contact', 'passed', 'reviewer', 'proof', CURRENT_TIMESTAMP)`, review.Key); err != nil {
+		t.Fatal(err)
+	}
+	return db, review
+}
+
+func TestUpgradeReviewIdentity(t *testing.T) {
+	db, first := legacyReviewDB(t)
+	repo := internalreadiness.NewSQLRepository(db, "sqlite")
+	second := domain.Review{Identity: first.Identity}
+	second.Identity.DestinationRevisionID = "server-b"
+	if _, err := repo.CreateOrGet(t.Context(), &second); err == nil || !strings.Contains(err.Error(), "UNIQUE constraint failed") {
+		t.Fatalf("fixture should reject identical artifact on second server: %v", err)
+	}
+	if err := Initialize(t.Context(), db); err != nil {
+		t.Fatal(err)
+	}
+	var indexes int
+	if err := db.QueryRow(`SELECT count(*) FROM pragma_index_list('readiness_reviews')
+ WHERE name IN ('readiness_profile_history','idx_readiness_reviews_lineage')`).Scan(&indexes); err != nil || indexes != 2 {
+		t.Fatalf("missing review indexes after first boot: count=%d, err=%v", indexes, err)
+	}
+	if reused, err := repo.CreateOrGet(t.Context(), &second); err != nil || reused {
+		t.Fatalf("create second review after upgrade: reused=%t, err=%v", reused, err)
+	}
+	bootTwice(t, db)
+	for _, original := range []domain.Review{first, second} {
+		retry := domain.Review{Identity: original.Identity}
+		if reused, err := repo.CreateOrGet(t.Context(), &retry); err != nil || !reused || retry.Key != original.Key {
+			t.Fatalf("lookup after reboot: reused=%t, err=%v", reused, err)
+		}
+		checks, err := repo.ListHumanChecks(t.Context(), original.Key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if original.Key == first.Key {
+			if retry.Status != domain.ReviewApproved || retry.ApprovedBy != "operator" || retry.ApprovedAt == nil || !retry.ApprovedAt.Equal(first.CreatedAt) || len(checks) != 1 || checks[0].EvidenceReference != "proof" {
+				t.Fatal("original approval or independent evidence changed")
+			}
+		} else if retry.Status != domain.ReviewCollecting || retry.ApprovedAt != nil || len(checks) != 0 {
+			t.Fatal("second destination inherited the first destination's approval or evidence")
+		}
+	}
+	var enabled bool
+	if err := db.QueryRow("PRAGMA foreign_keys").Scan(&enabled); err != nil || !enabled {
+		t.Fatalf("foreign keys disabled after upgrade: %v", err)
+	}
+}
+
+func TestUpgradeReviewIdentityRollsBackUnknownColumns(t *testing.T) {
+	db, first := legacyReviewDB(t)
+	if _, err := db.Exec(`ALTER TABLE readiness_reviews ADD COLUMN imported_note TEXT;
+ UPDATE readiness_reviews SET imported_note='keep'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := Initialize(t.Context(), db); err == nil || !strings.Contains(err.Error(), "imported_note") {
+		t.Fatalf("expected rollback on unknown source column: %v", err)
+	}
+	var kept int
+	if err := db.QueryRow(`SELECT count(*) FROM readiness_reviews r
+ JOIN readiness_review_release_bindings b USING(review_key)
+ JOIN readiness_human_checks h USING(review_key)
+ WHERE r.review_key=? AND r.imported_note='keep' AND b.destination_revision_id='server-a' AND h.evidence_reference='proof'`, first.Key).Scan(&kept); err != nil || kept != 1 {
+		t.Fatalf("rollback changed review or dependent records: %v", err)
+	}
+	var enabled bool
+	if err := db.QueryRow("PRAGMA foreign_keys").Scan(&enabled); err != nil || !enabled {
+		t.Fatalf("foreign keys disabled after rollback: %v", err)
+	}
+}
+
+func TestUpgradeReviewIdentityRollsBackDependentForeignKey(t *testing.T) {
+	db, _ := legacyReviewDB(t)
+	if _, err := db.Exec(`
+ CREATE TABLE imported_reviews (
+ scenario TEXT, profile_id TEXT, candidate_commit TEXT, artifact_digest TEXT, targets_json TEXT, channel TEXT, policy_version INTEGER,
+ FOREIGN KEY(scenario, profile_id, candidate_commit, artifact_digest, targets_json, channel, policy_version)
+ REFERENCES readiness_reviews(scenario, profile_id, candidate_commit, artifact_digest, targets_json, channel, policy_version));
+ INSERT INTO imported_reviews SELECT scenario, profile_id, candidate_commit, artifact_digest, targets_json, channel, policy_version FROM readiness_reviews;`); err != nil {
+		t.Fatal(err)
+	}
+	if err := Initialize(t.Context(), db); err == nil || !strings.Contains(err.Error(), "foreign key") {
+		t.Fatalf("expected rollback before breaking an existing foreign key: %v", err)
+	}
+	var count int
+	if err := db.QueryRow("SELECT count(*) FROM pragma_foreign_key_check").Scan(&count); err != nil || count != 0 {
+		t.Fatalf("invalid foreign keys after rollback: count=%d, err=%v", count, err)
+	}
 }

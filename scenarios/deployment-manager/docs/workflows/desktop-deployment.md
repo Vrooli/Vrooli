@@ -23,7 +23,9 @@ services should be available:
 
 ```bash
 vrooli scenario start deployment-manager
+vrooli scenario wait deployment-manager
 vrooli scenario start scenario-to-desktop
+vrooli scenario wait scenario-to-desktop
 ```
 
 The dependency analyzer and credential services are started according to the
@@ -41,6 +43,86 @@ deployment-manager profiles show "$PROFILE_ID"
 ```
 
 The profile is operator intent. It is not a release approval.
+
+## Try a private Linux installer
+
+Choose **Deploy → Desktop → Your website → Build installer**. This builds
+one unsigned, bundled AppImage from the local workspace. It can include
+uncommitted development work. Test it only in an isolated environment.
+The public channel, approval and update history stay separate.
+
+You can close the page while it builds. Reopen **Your website** or **Linux**
+on the same profile to see the active stage, elapsed time, failure advice
+or the verified download. Both views use the same build receipt. If the
+connection drops, refresh the status before starting another job.
+
+Open **Build details** to see the exact service IDs. A service that was
+still starting when the check ended may work when you open the app. A
+skipped service may need separate setup, such as a phone tunnel. Check
+unavailable services in the build log before relying on those features.
+
+The CLI uses the same API. Create a new request file containing the exact
+profile ID and a unique request key. Reuse that file to replay a lost reply.
+
+```sh
+jq -n --arg profile "$PROFILE_ID" --arg key "$(uuidgen)" \
+  '{app:"web-console", profile:$profile, key:$key, platform:"linux"}' > private-build.json
+deployment-manager shops call website pack private-build.json
+deployment-manager shops installer web-console "$PROFILE_ID"
+```
+
+Use the returned `id` to follow the builder. When the shop reports
+`completed`, use the matching `sha256` and a new local output path.
+
+```sh
+scenario-to-desktop pipeline wait "$BUILD_ID" --timeout 1200
+deployment-manager shops installer web-console "$PROFILE_ID"
+deployment-manager shops download-installer web-console "$PROFILE_ID" "$BUILD_ID" "$SHA256" ./test.AppImage
+```
+
+A verified local session must have read access to the desktop builder for
+downloads. If the session lacks access, a finished job shows `restricted`.
+A changed file, removed file, superseded job or missing digest cannot be
+downloaded through this flow. Read the [builder checklist](../../../scenario-to-desktop/docs/guides/build-and-packaging.md#private-linux-inputs)
+and `scenario-to-desktop pipeline logs "$BUILD_ID"` for repairs.
+
+## Prepare a signed Linux release
+
+The signed AppImage workflow currently supports Landing Page Business Suite.
+Web Console supports signed cloud archives for `web-console/staging` only.
+System Monitor needs a signed Electron project before desktop publication.
+Both apps can build a private Linux installer. Check the optional services
+listed on the receipt before testing a feature that depends on them.
+
+On the Landing Page Business Suite profile, open **Website for releases**
+to save the destination. **Check status** asks the website for the current channel.
+Choose **Prepare a signed release** there to start from an empty release
+history or recheck the current destination. Enable a managed Linux GPG key
+in Scenario to Desktop if prompted. Return to this tab, choose **Check
+signing again** and identify the responsible team and support contact.
+**Confirm website and continue** reads the current channel head from the
+site and saves an immutable destination. Recheck the site after a change
+to the app key, domain, update URL, channel or remote profile.
+
+Select a complete Linux source build for the exact commit, confirm the
+displayed destination and build the signed candidate. Run the Test Genie
+customer journey and supply the review facts. **Open this readiness review**
+returns to the exact review under this app and profile. Human approval
+is separate. On a site with no previous version, signing and review are
+available. The current shop opening gate still requires a verified shopper
+journey from an existing version and blocks publication until then.
+
+For the same destination step in the CLI, use the current profile version.
+The resulting record includes the revision ID for candidate preparation.
+
+```sh
+jq -n --arg profile "$PROFILE_ID" --argjson version "$PROFILE_VERSION" \
+  '{app:"landing-page-business-suite", profile:$profile, profile_version:$version}' > website.json
+deployment-manager shops call website destination website.json
+```
+
+Use **Release readiness** for the evidence bound to a signed release.
+A private build supplies no publication approval or native launch evidence.
 
 ## 2. Inspect dependencies
 

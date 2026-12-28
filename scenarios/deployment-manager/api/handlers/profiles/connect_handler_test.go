@@ -285,3 +285,66 @@ func TestPlanRequiresKnownDistinctShopsAndVersion(t *testing.T) {
 		}
 	}
 }
+
+func TestDestinationSetupReopensSavedProfileAndSeparatesStaging(t *testing.T) {
+	repo := &fakeProfileRepository{profiles: map[string]*profilesdomain.Profile{}}
+	h := NewConnectHandler(repo).WithAuthorization(func(context.Context) error { return nil })
+	ctx := context.Background()
+	req := connect.NewRequest(&profilesv1.CreateProfileRequest{Scenario: "web-console", Name: "Aquila"})
+	for _, preset := range []string{"cloud", "web-console/staging", "desktop", "plugin"} {
+		req.Msg.Preset = preset
+		got, err := h.CreateProfile(ctx, req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p := got.Msg.Profile
+		if preset == "web-console/staging" && p.Id != preset {
+			t.Fatalf("staging policy lost: %v", p)
+		}
+		if preset == "plugin" && len(p.Tiers) != 0 {
+			t.Fatalf("plugin has numbered tier: %v", p)
+		}
+		repo.profiles[p.Id].Version = 7
+		repo.profiles[p.Id].Name = "Saved name"
+		again, err := h.CreateProfile(ctx, req)
+		if err != nil || again.Msg.Profile.Id != p.Id || again.Msg.Profile.Version != 7 || again.Msg.Profile.Name != "Saved name" {
+			t.Fatalf("replay: %v %v", again, err)
+		}
+	}
+	req.Msg.Scenario = "another"
+	req.Msg.Preset = "web-console/staging"
+	if _, err := h.CreateProfile(ctx, req); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("wrong app: %v", err)
+	}
+	req.Msg.Preset = "cloud"
+	req.Msg.Tiers = []int32{2}
+	if _, err := h.CreateProfile(ctx, req); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("mixed settings: %v", err)
+	}
+	if len(repo.profiles) != 4 {
+		t.Fatalf("wrong profile count: %d", len(repo.profiles))
+	}
+}
+
+func TestOpeningPlanRetryPreservesExistingDesktopSelection(t *testing.T) {
+	repo := &fakeProfileRepository{profiles: map[string]*profilesdomain.Profile{}}
+	h := NewConnectHandler(repo).WithAuthorization(func(context.Context) error { return nil })
+	req := connect.NewRequest(&profilesv1.CreateProfileRequest{Scenario: "web-console", Name: "Aquila", Preset: "desktop"})
+	for _, ids := range [][]string{{"ios", "website"}, {"website"}, {"website", "website"}, {"typo"}} {
+		req.Msg.Settings = profilesdomain.SettingsMessage(map[string]any{"opening_shops": ids})
+		res, err := h.CreateProfile(t.Context(), req)
+		if ids[0] == "typo" || len(ids) > 1 && ids[1] == ids[0] {
+			if connect.CodeOf(err) != connect.CodeInvalidArgument {
+				t.Fatalf("invalid plan %v: %v", ids, err)
+			}
+			continue
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		shops := res.Msg.Profile.Settings.Fields["opening_shops"].GetListValue().GetValues()
+		if len(shops) != 2 || shops[0].GetStringValue() != "ios" || len(repo.profiles) != 1 {
+			t.Fatalf("saved plan replaced on replay: %v", res.Msg)
+		}
+	}
+}

@@ -8,6 +8,7 @@ export type Pose =
   | "stuck"
   | "ready"
   | "wait"
+  | "reported"
   | "listed"
   | "held"
   | "shut"
@@ -282,6 +283,7 @@ function facade(
       "ready",
       "stuck",
       "wait",
+      "reported",
       "listed",
       "test",
       "no",
@@ -329,14 +331,14 @@ function facade(
   <rect y="${-G - 32}" width="${w}" height="${G + 32}" fill="${C[p.trim]}"/><text class="bg sg" x="${w / 2}" y="${-G - 8}" font-size="${Math.min(21, ((w - 22) / p.sign.length) * 1.36)}">${p.sign.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")}</text>
   <clipPath id="${id}"><rect x="10" y="${-G + 24}" width="${w - 20}" height="${G - 24}"/></clipPath>
   <rect class="glass" x="12" y="${-G + 26}" width="${gw}" height="${G - 48}"/><path class="gl" d="M${12 + gw * 0.12} ${-22}L${12 + gw * 0.34} ${-G + 26}h10L${12 + gw * 0.12 + 18} -22z"/><g class="goods">${goods}</g><rect x="12" y="-22" width="${gw}" height="22" fill="${C[p.body]}"/><path d="M12 -22h${gw}" stroke="#0003" stroke-width="3"/>
-  <rect class="inside" x="${dx}" y="${-G + 26}" width="40" height="${G - 26}"/><g class="leaf" style="transform-origin:${dx}px 0"><rect x="${dx}" y="${-G + 26}" width="40" height="${G - 26}" fill="${C[p.awn[0]]}" stroke="#131A54" stroke-width="2"/><rect class="glass" x="${dx + 7}" y="${-G + 34}" width="26" height="42"/><circle cx="${dx + 33}" cy="-36" r="3" fill="#131A54"/><g class="tag"><rect x="${dx + 2}" y="${-G + 47}" width="36" height="15" rx="2" fill="${opened ? "#0B7F54" : "#fff"}" stroke="#131A54"/><text class="bg" x="${dx + 20}" y="${-G + 58.5}" font-size="${opened ? 10 : 7.5}" fill="${opened ? "#fff" : "#131A54"}">${opened ? "OPEN" : st.s === "listed" ? "LISTED" : "CLOSED"}</text></g></g>
+  <rect class="inside" x="${dx}" y="${-G + 26}" width="40" height="${G - 26}"/><g class="leaf" style="transform-origin:${dx}px 0"><rect x="${dx}" y="${-G + 26}" width="40" height="${G - 26}" fill="${C[p.awn[0]]}" stroke="#131A54" stroke-width="2"/><rect class="glass" x="${dx + 7}" y="${-G + 34}" width="26" height="42"/><circle cx="${dx + 33}" cy="-36" r="3" fill="#131A54"/><g class="tag"><rect x="${dx + 2}" y="${-G + 47}" width="36" height="15" rx="2" fill="${opened ? "#0B7F54" : "#fff"}" stroke="#131A54"/><text class="bg" x="${dx + 20}" y="${-G + 58.5}" font-size="${opened ? 10 : 7.5}" fill="${opened ? "#fff" : "#131A54"}">${opened ? "OPEN" : st.s === "listed" ? "LISTED" : st.s === "reported" ? "CHECK" : "CLOSED"}</text></g></g>
   <g clip-path="url(#${id})"><g class="shut" style="${shut ? "" : `transform:translateY(${-G + 14}px)`}"><rect x="10" y="${-G + 24}" width="${w - 20}" height="${G - 24}" class="slat"/>${slats}<path d="M10 -3h${w - 20}" stroke="#131A54" stroke-width="5"/></g></g>
   ${awning(p)}${props(p, st, dx)}</g>`;
 }
 function props(p: Building, st: { s: Pose }, dx: number) {
   if (st.s === "work")
     return `<g transform="translate(${p.w - 26} 0)"><path d="M-14 0L4 -84M10 0L-2 -84M-11 -14h19M-8 -30h14M-5 -46h10M-3 -62h7" stroke="#131A54" stroke-width="4" fill="none"/><g transform="translate(0 -60)" class="painter">${person(9)}<path d="M8 -30l16 -8" stroke="#131A54" stroke-width="3"/><rect x="21" y="-46" width="9" height="13" fill="${C.yellow}" stroke="#131A54"/></g></g>`;
-  if (["wait", "listed", "test"].includes(st.s))
+  if (["wait", "reported", "listed", "test"].includes(st.s))
     return `<g transform="translate(${dx - 26} 0)" class="insp">${person(7)}<rect x="6" y="-34" width="13" height="17" fill="#fff" stroke="#131A54" stroke-width="1.500"/><path d="M9 -29h7M9 -25h7M9 -21h4" stroke="#131A54"/></g>`;
   if (["stuck", "no", "new"].includes(st.s))
     return `<g class="bell" transform="translate(${p.w - 30} ${-G - 40})"><path d="M0 -30l25 0a4 4 0 0 1 4 4v14a4 4 0 0 1 -4 4h-19l-6 8l-6 -8h-19a4 4 0 0 1 -4 -4v-14a4 4 0 0 1 4 -4z" fill="#D8321C"/><text class="bg" y="-13" font-size="14" fill="#fff">!</text></g>`;

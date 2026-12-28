@@ -101,14 +101,21 @@ func (d DeviceRequest) validBuild() bool {
 	return d.DeviceScope.valid() && label(d.Version) && len(d.Digest) == 64 && digestOK(d.Digest)
 }
 
-func (d DeviceRequest) validChannel() bool {
+func (d DeviceScope) releaseChannel() string {
 	switch d.Shop {
 	case "ios":
-		return d.Channel == "testflight" || d.Channel == "app_store"
+		return "app_store"
 	case "play":
-		return d.Channel == "play_test" || d.Channel == "google_play"
+		return "google_play"
+	default:
+		return d.desktopChannel()
 	}
-	return d.Channel != "" && d.Channel == d.desktopChannel()
+}
+
+func (d DeviceRequest) validChannel() bool {
+	return d.Channel != "" && d.Channel == d.releaseChannel() ||
+		d.Shop == "ios" && d.Channel == "testflight" ||
+		d.Shop == "play" && d.Channel == "play_test"
 }
 
 func (s *Service) OpenDeviceCheck(ctx context.Context, d DeviceRequest, actor string) (*DeviceCheck, error) {

@@ -13,8 +13,19 @@ const shops = "/api/v1/shops"
 
 func (api streetAPI) shops() handlers {
 	return handlers{
-		"list":          api.read(shops, "app", "profile"),
-		"device-checks": api.read("/api/v1/shopper/device-checks", "app", "profile", "shop", "id"),
+		"installer":          api.read(installerPath, "app", "profile"),
+		"download-installer": api.downloadInstaller,
+		"plugin":             api.read(shops+"/dir/preparation", "app", "profile"),
+		"download-plugin": func(ctx cliapp.RunContext) error {
+			return api.downloadBuild(ctx, shops+"/dir/preparation")
+		},
+		"prepare-plugin": func(ctx cliapp.RunContext) error {
+			return api.send(ctx, "POST", shops+"/dir/preparation", query(ctx, "app", "profile"), ctx.Positional("request"))
+		},
+		"submissions":       api.read(shops+"/submissions", "app", "profile", "shop"),
+		"record-submission": api.document("POST", shops+"/submissions", "update"),
+		"list":              api.read(shops, "app", "profile"),
+		"device-checks":     api.read("/api/v1/shopper/device-checks", "app", "profile", "shop", "id"),
 		"repair": func(ctx cliapp.RunContext) error {
 			data, err := api.app.APIClient.Request("POST", "/api/v1/shopper/repair", nil, map[string]string{"walk_id": ctx.Positional("walk_id")})
 			if err != nil {

@@ -2,7 +2,7 @@ import { ReviewDecision } from "./ReviewDecision";
 import { screen, cleanup } from "@testing-library/react";
 import { renderWithProviders } from "@vrooli/api-base/testing";
 import { it, expect, afterEach } from "vitest";
-import { ChromeInstall } from "./ShopPage";
+import { ChromeInstall } from "./ShopInstallation";
 
 afterEach(cleanup);
 const item = "abcdefghijklmnop".repeat(2);

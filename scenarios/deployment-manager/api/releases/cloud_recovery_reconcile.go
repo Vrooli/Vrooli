@@ -100,39 +100,31 @@ func (x *recoveryReadback) reload(ctx context.Context) {
 		shared.JSONError(x.w, "durable recovery identity is missing or mismatched", http.StatusConflict)
 		return
 	}
-	reader, ok := x.orch.(CloudRecoveryOperationReader)
-	if !ok {
-		if !x.persist(ctx, "readback_unavailable", "Scenario-to-Cloud recovery readback is not configured", OperationAmbiguous) {
-			return
-		}
-		shared.JSONError(x.w, "Scenario-to-Cloud recovery readback is not configured", http.StatusServiceUnavailable)
+	if operation.ID != x.operationID || operation.retirementRecorded() || !canCloseRelease(operation.Status) {
+		shared.JSONError(x.w, "release operation is no longer awaiting recovery", http.StatusConflict)
 		return
 	}
-	x.resolve(ctx, operation, reader)
+	x.resolve(ctx, operation)
 }
 
-func (x *recoveryReadback) resolve(ctx context.Context, operation *Operation, reader CloudRecoveryOperationReader) {
+// A refused local lookup says nothing about effects at Scenario to Cloud.
+// Only observations of an applicable recovery can change the operation.
+func (x *recoveryReadback) resolve(ctx context.Context, operation *Operation) {
 	release, err := x.repo.Get(ctx, operation.ReleaseID)
 	if err != nil || release == nil || (release.Status != StatusFailed && release.Status != StatusAmbiguous) {
 		shared.JSONError(x.w, "release status no longer permits recovery reconciliation", http.StatusConflict)
 		return
 	}
-	if operation.ProfileID == "" || operation.ProfileID != release.ProfileID {
-		if !x.persist(ctx, "identity_mismatch", "release operation profile does not match the persisted release profile", OperationAmbiguous) {
-			return
-		}
-		x.respond()
-		return
-	}
 	identity, err := x.cloudRecoveryIdentity(ctx, operation, x.step, release)
 	if err != nil {
-		if !x.persist(ctx, "identity_unavailable", err.Error(), OperationAmbiguous) {
-			return
-		}
 		shared.JSONError(x.w, err.Error(), http.StatusConflict)
 		return
 	}
-
+	reader, ok := x.orch.(CloudRecoveryOperationReader)
+	if !ok {
+		shared.JSONError(x.w, "Scenario-to-Cloud recovery readback is not configured", http.StatusServiceUnavailable)
+		return
+	}
 	x.observe(ctx, reader, release, identity)
 }
 

@@ -2,6 +2,26 @@ import { it, vi, expect, afterEach } from "vitest";
 import * as api from "./api";
 import { readinessApi } from "../api/readiness";
 afterEach(() => vi.unstubAllGlobals());
+it("requests an owner observation by operation ID and requires the sample time", async () => {
+  const sample = {
+    operationId: "op/1",
+    releaseId: "r",
+    profileId: "p",
+    deploymentId: "dep",
+    expectedReleaseDigest: "bundle",
+    observedAt: "2026-09-08T12:14:52.000Z",
+  };
+  const f = vi.fn(async (_url: string, _init: RequestInit) => Response.json(sample));
+  vi.stubGlobal("fetch", f);
+  expect(await api.observeCloudHealth("op/1")).toMatchObject(sample);
+  const call = f.mock.calls[0];
+  expect(call?.[0]).toMatch(/ReleasesService\/ObserveCloudHealth$/);
+  expect(JSON.parse(new TextDecoder().decode(call?.[1].body as Uint8Array))).toEqual({
+    operationId: "op/1",
+  });
+  f.mockResolvedValueOnce(Response.json({ ...sample, observedAt: undefined }));
+  await expect(api.observeCloudHealth("op/1")).rejects.toThrow("dated observation");
+});
 it("binds candidate builds to the selected commit and validates missing responses", async () => {
   const fetcher = vi
     .fn<(url: string, init: { body?: string }) => Promise<Response>>()
@@ -30,6 +50,7 @@ it("keeps recovery requests on the specified operation and uses POST", async () 
   );
   vi.stubGlobal("fetch", f);
   await api.listCloudDeployments("a+b");
+  await api.getReleaseOperation("op/1");
   await api.resumeCloudVerification("op/1");
   await api.reconcileCloudRecovery("op/1");
   await api.prepareLeaseRenewalReview("op/1");
@@ -37,6 +58,7 @@ it("keeps recovery requests on the specified operation and uses POST", async () 
     f.mock.calls.map(([url, init]) => [url.split("/api/v1/")[1], init.method]),
   ).toEqual([
     ["cloud/deployments?scenario_id=a%2Bb", "GET"],
+    ["release-operations/op%2F1", "GET"],
     ...[
       "resume-cloud-verification",
       "reconcile-cloud-recovery",
@@ -67,7 +89,7 @@ it("carries intent, review and receipt identities across Connect calls", async (
   await api.startCandidateQualification("candidate", "intent");
   await api.getCandidateQualification("receipt");
   await api.getReleaseDossier("release");
-  await api.getReleaseOperation("operation");
+
   await readinessApi.prepareReview({});
   await readinessApi.getReview("review");
   await readinessApi.approveReview({});
@@ -92,12 +114,12 @@ it("carries intent, review and receipt identities across Connect calls", async (
     profileId: "p",
     authorizationEpoch: "2",
   });
-  expect(bodies.slice(1, 6)).toEqual([
+  expect(bodies.slice(1, 5)).toEqual([
     { candidateIntentId: "intent" },
     { candidateId: "candidate", candidateIntentId: "intent" },
     { receiptId: "receipt" },
     { releaseId: "release" },
-    { operationId: "operation" },
+
   ]);
-  expect(bodies[7]).toEqual({ reviewKey: "review" });
+  expect(bodies[6]).toEqual({ reviewKey: "review" });
 });

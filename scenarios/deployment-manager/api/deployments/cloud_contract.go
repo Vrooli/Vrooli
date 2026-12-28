@@ -3,6 +3,7 @@ package deployments
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"time"
 )
 
@@ -19,6 +20,7 @@ type CloudHealthClient interface {
 // scenario-to-cloud. Secrets are intentionally absent: scenario-to-cloud and
 // its credential owner resolve those values at the deployment boundary.
 type CloudDeploymentRequest struct {
+	StagingOperationID   string
 	RequestKey           string
 	ExistingDeploymentID string
 	ExistingOperationID  string
@@ -48,9 +50,8 @@ type CloudDeploymentRequest struct {
 	// ExpectedReleaseDigest binds the receipt to one immutable release when
 	// the caller knows it; empty accepts whichever release the bundle maps to.
 	ExpectedReleaseDigest string
-	// Review is the exact readiness identity DM governs the release under.
-	// scenario-to-cloud evaluates its capability profile against it and
-	// reports coverage back; DM remains the only approver.
+	// Review binds the local deployment intent and identifies the approved
+	// candidate for reviewed updates. DM remains the approval authority.
 	Review *CloudReviewIdentity
 }
 
@@ -117,13 +118,15 @@ type CloudDeploymentUpdateAdmission struct {
 // CloudImmutableCandidate is the safe identity projection for a clean S2C
 // release whose source matches the DM candidate revision.
 type CloudImmutableCandidate struct {
-	ReleaseDigest string `json:"release_digest"`
-	SourceCommit  string `json:"source_commit"`
-	Complete      bool   `json:"complete"`
-	BuiltAt       string `json:"built_at,omitempty"`
-	BundleSHA256  string `json:"bundle_sha256,omitempty"`
-	GOOS          string `json:"goos,omitempty"`
-	GOARCH        string `json:"goarch,omitempty"`
+	SourceSnapshot string `json:"source_snapshot,omitempty"`
+	ScenarioID     string `json:"scenario_id,omitempty"`
+	ReleaseDigest  string `json:"release_digest"`
+	SourceCommit   string `json:"source_commit"`
+	Complete       bool   `json:"complete"`
+	BuiltAt        string `json:"built_at,omitempty"`
+	BundleSHA256   string `json:"bundle_sha256,omitempty"`
+	GOOS           string `json:"goos,omitempty"`
+	GOARCH         string `json:"goarch,omitempty"`
 }
 
 type CloudImmutableCandidateReader interface {
@@ -134,14 +137,16 @@ type CloudImmutableCandidateReader interface {
 // intentionally omits mutable SSH locator details other than the owner-issued
 // target key required to bind an update preview.
 type CloudDeploymentOption struct {
-	DeploymentID string     `json:"deployment_id"`
-	ScenarioID   string     `json:"scenario_id"`
-	Environment  string     `json:"environment"`
-	TargetID     string     `json:"target_id"`
-	Name         string     `json:"name,omitempty"`
-	Status       string     `json:"status"`
-	Domain       string     `json:"domain,omitempty"`
-	LastDeployed *time.Time `json:"last_deployed_at,omitempty"`
+	instanceID           string     // Local correlation only. Never expose the provider binding in the picker.
+	RetiredByOperationID string     `json:"retired_by_operation_id,omitempty"`
+	DeploymentID         string     `json:"deployment_id"`
+	ScenarioID           string     `json:"scenario_id"`
+	Environment          string     `json:"environment"`
+	TargetID             string     `json:"target_id"`
+	Name                 string     `json:"name,omitempty"`
+	Status               string     `json:"status"`
+	Domain               string     `json:"domain,omitempty"`
+	LastDeployed         *time.Time `json:"last_deployed_at,omitempty"`
 }
 
 type CloudDeploymentReader interface {
@@ -149,10 +154,10 @@ type CloudDeploymentReader interface {
 }
 
 type CloudImmutableCandidateBuildRequest struct {
-	SourceCommit string
-	ScenarioID   string
-	GOOS         string
-	GOARCH       string
+	SourceCommit string `json:"source_commit"`
+	ScenarioID   string `json:"scenario_id"`
+	GOOS         string `json:"goos"`
+	GOARCH       string `json:"goarch"`
 }
 
 type CloudImmutableCandidateBuilder interface {
@@ -204,4 +209,15 @@ type CloudRecoveryReceipt struct {
 
 type CloudRecoveryClient interface {
 	RecoverCloud(ctx context.Context, request *CloudRecoveryRequest) (*CloudRecoveryReceipt, error)
+}
+
+// cloudFieldsPresent checks required wire fields without changing any value
+// used for exact identity comparisons.
+func cloudFieldsPresent(fields ...string) bool {
+	for _, value := range fields {
+		if strings.TrimSpace(value) == "" {
+			return false
+		}
+	}
+	return true
 }

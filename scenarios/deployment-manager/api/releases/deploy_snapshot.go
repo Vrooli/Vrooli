@@ -10,47 +10,52 @@ import (
 // values and other process-local execution hooks are restored by the handler
 // after decoding this snapshot.
 type durableDeployRequest struct {
-	ProfileID                         string                    `json:"profile_id"`
-	ReleaseID                         string                    `json:"release_id"`
-	Channel                           string                    `json:"channel"`
-	Platforms                         []string                  `json:"platforms"`
-	GitCommitHash                     string                    `json:"git_commit_hash"`
-	ArtifactDigest                    string                    `json:"artifact_digest"`
-	ReleaseVersion                    string                    `json:"release_version"`
-	ReleaseNotes                      string                    `json:"release_notes,omitempty"`
-	CandidateID                       string                    `json:"candidate_id,omitempty"`
-	DestinationRevisionID             string                    `json:"destination_revision_id,omitempty"`
-	AuthorizationEpoch                uint64                    `json:"authorization_epoch,omitempty"`
-	IdempotencyKey                    string                    `json:"idempotency_key,omitempty"`
-	ReadinessReviewKey                string                    `json:"readiness_review_key,omitempty"`
-	ReadinessPolicyVersion            int                       `json:"readiness_policy_version,omitempty"`
-	CloudManifest                     json.RawMessage           `json:"cloud_manifest,omitempty"`
-	CloudExistingDeploymentID         string                    `json:"cloud_existing_deployment_id,omitempty"`
-	CloudTargetID                     string                    `json:"cloud_target_id,omitempty"`
-	CloudDataCompatibility            string                    `json:"cloud_data_compatibility,omitempty"`
-	CloudExpectedTargetFingerprint    string                    `json:"cloud_expected_target_fingerprint,omitempty"`
-	CloudExpectedDeploymentFence      uint64                    `json:"cloud_expected_deployment_fence,omitempty"`
-	CloudExpectedCurrentBundleSHA256  string                    `json:"cloud_expected_current_bundle_sha256,omitempty"`
-	CloudExpectedCurrentReleaseDigest string                    `json:"cloud_expected_current_release_digest,omitempty"`
-	CloudDeploymentName               string                    `json:"cloud_deployment_name,omitempty"`
-	CloudBundlePath                   string                    `json:"cloud_bundle_path,omitempty"`
-	CloudBundleSHA256                 string                    `json:"cloud_bundle_sha256,omitempty"`
-	CloudBundleSizeBytes              int64                     `json:"cloud_bundle_size_bytes,omitempty"`
-	CloudReviewedPlanDigest           string                    `json:"cloud_reviewed_plan_digest,omitempty"`
-	CloudCandidateReleaseDigest       string                    `json:"cloud_candidate_release_digest,omitempty"`
-	CloudCandidateSourceRevision      string                    `json:"cloud_candidate_source_revision,omitempty"`
-	CloudRunPreflight                 bool                      `json:"cloud_run_preflight,omitempty"`
-	CloudSpendQuoteIdempotencyKey     string                    `json:"cloud_spend_quote_idempotency_key,omitempty"`
-	CloudComputeManagerInstanceID     string                    `json:"cloud_compute_manager_instance_id,omitempty"`
-	CloudAcquireCompute               bool                      `json:"cloud_acquire_compute,omitempty"`
-	CloudAcquireRegion                string                    `json:"cloud_acquire_region,omitempty"`
-	CloudAcquireIdempotencyKey        string                    `json:"cloud_acquire_idempotency_key,omitempty"`
-	CloudAcquirePlan                  *CloudAcquirePlan         `json:"cloud_acquire_plan,omitempty"`
-	CloudEnrollmentIdempotencyKey     string                    `json:"cloud_enrollment_idempotency_key,omitempty"`
-	CloudAcquireReceipt               *CloudAcquireReceipt      `json:"cloud_acquire_receipt,omitempty"`
-	CloudTeardownReceipt              *CloudTeardownReceipt     `json:"cloud_teardown_receipt,omitempty"`
-	CloudLeaseRenewalReceipt          *CloudLeaseRenewalReceipt `json:"cloud_lease_renewal_receipt,omitempty"`
-	CloudEnrollmentReceipt            json.RawMessage           `json:"cloud_enrollment_receipt,omitempty"`
+	ProfileID                         string                `json:"profile_id"`
+	ReleaseID                         string                `json:"release_id"`
+	Channel                           string                `json:"channel"`
+	Platforms                         []string              `json:"platforms"`
+	GitCommitHash                     string                `json:"git_commit_hash"`
+	ArtifactDigest                    string                `json:"artifact_digest"`
+	ReleaseVersion                    string                `json:"release_version"`
+	ReleaseNotes                      string                `json:"release_notes,omitempty"`
+	CandidateID                       string                `json:"candidate_id,omitempty"`
+	DestinationRevisionID             string                `json:"destination_revision_id,omitempty"`
+	AuthorizationEpoch                uint64                `json:"authorization_epoch,omitempty"`
+	IdempotencyKey                    string                `json:"idempotency_key,omitempty"`
+	ReadinessReviewKey                string                `json:"readiness_review_key,omitempty"`
+	ReadinessPolicyVersion            int                   `json:"readiness_policy_version,omitempty"`
+	CloudManifest                     json.RawMessage       `json:"cloud_manifest,omitempty"`
+	CloudExistingDeploymentID         string                `json:"cloud_existing_deployment_id,omitempty"`
+	CloudTargetID                     string                `json:"cloud_target_id,omitempty"`
+	CloudDataCompatibility            string                `json:"cloud_data_compatibility,omitempty"`
+	CloudExpectedTargetFingerprint    string                `json:"cloud_expected_target_fingerprint,omitempty"`
+	CloudExpectedDeploymentFence      uint64                `json:"cloud_expected_deployment_fence,omitempty"`
+	CloudExpectedCurrentBundleSHA256  string                `json:"cloud_expected_current_bundle_sha256,omitempty"`
+	CloudExpectedCurrentReleaseDigest string                `json:"cloud_expected_current_release_digest,omitempty"`
+	CloudDeploymentName               string                `json:"cloud_deployment_name,omitempty"`
+	CloudBundlePath                   string                `json:"cloud_bundle_path,omitempty"`
+	CloudBundleSHA256                 string                `json:"cloud_bundle_sha256,omitempty"`
+	CloudBundleSizeBytes              int64                 `json:"cloud_bundle_size_bytes,omitempty"`
+	CloudReviewedPlanDigest           string                `json:"cloud_reviewed_plan_digest,omitempty"`
+	CloudCandidateReleaseDigest       string                `json:"cloud_candidate_release_digest,omitempty"`
+	CloudCandidateSourceRevision      string                `json:"cloud_candidate_source_revision,omitempty"`
+	CloudRunPreflight                 bool                  `json:"cloud_run_preflight,omitempty"`
+	CloudSpendQuoteIdempotencyKey     string                `json:"cloud_spend_quote_idempotency_key,omitempty"`
+	CloudComputeManagerInstanceID     string                `json:"cloud_compute_manager_instance_id,omitempty"`
+	CloudQualificationReceiptID       string                `json:"cloud_qualification_receipt_id,omitempty"`
+	CloudAcquireCompute               bool                  `json:"cloud_acquire_compute,omitempty"`
+	CloudAcquireRegion                string                `json:"cloud_acquire_region,omitempty"`
+	CloudAcquireIdempotencyKey        string                `json:"cloud_acquire_idempotency_key,omitempty"`
+	CloudAcquirePlan                  *CloudAcquirePlan     `json:"cloud_acquire_plan,omitempty"`
+	CloudEnrollmentIdempotencyKey     string                `json:"cloud_enrollment_idempotency_key,omitempty"`
+	CloudOrderRefusal                 json.RawMessage       `json:"cloud_order_refusal,omitempty"`
+	CloudAcquireReceipt               *CloudAcquireReceipt  `json:"cloud_acquire_receipt,omitempty"`
+	CloudTeardownReceipt              *CloudTeardownReceipt `json:"cloud_teardown_receipt,omitempty"`
+	// Original order read again after the rental ended. This audit evidence
+	// never enters an executable DeployRequest.
+	CloudRetirementObservation json.RawMessage           `json:"cloud_retirement_observation,omitempty"`
+	CloudLeaseRenewalReceipt   *CloudLeaseRenewalReceipt `json:"cloud_lease_renewal_receipt,omitempty"`
+	CloudEnrollmentReceipt     json.RawMessage           `json:"cloud_enrollment_receipt,omitempty"`
 }
 
 func snapshotForDeployRequest(request DeployRequest) (json.RawMessage, error) {
@@ -82,7 +87,7 @@ func snapshotForDeployRequest(request DeployRequest) (json.RawMessage, error) {
 		CloudRunPreflight:             request.CloudRunPreflight,
 		CloudSpendQuoteIdempotencyKey: request.CloudSpendQuoteIdempotencyKey,
 		CloudComputeManagerInstanceID: request.CloudComputeManagerInstanceID,
-		CloudAcquireCompute:           request.CloudAcquireCompute, CloudAcquireRegion: request.CloudAcquireRegion,
+		CloudQualificationReceiptID:   request.CloudQualificationReceiptID, CloudAcquireCompute: request.CloudAcquireCompute, CloudAcquireRegion: request.CloudAcquireRegion,
 		CloudAcquireIdempotencyKey:    request.CloudAcquireIdempotencyKey,
 		CloudAcquirePlan:              cloneCloudAcquirePlan(request.CloudAcquirePlan),
 		CloudEnrollmentIdempotencyKey: request.CloudEnrollmentIdempotencyKey,
@@ -121,7 +126,7 @@ func deployRequestFromSnapshot(snapshot json.RawMessage, authorize func(context.
 		CloudCandidateSourceRevision:  durable.CloudCandidateSourceRevision,
 		CloudSpendQuoteIdempotencyKey: durable.CloudSpendQuoteIdempotencyKey,
 		CloudComputeManagerInstanceID: durable.CloudComputeManagerInstanceID,
-		CloudAcquireCompute:           durable.CloudAcquireCompute, CloudAcquireRegion: durable.CloudAcquireRegion,
+		CloudQualificationReceiptID:   durable.CloudQualificationReceiptID, CloudAcquireCompute: durable.CloudAcquireCompute, CloudAcquireRegion: durable.CloudAcquireRegion,
 		CloudAcquireIdempotencyKey:    durable.CloudAcquireIdempotencyKey,
 		CloudAcquirePlan:              cloneCloudAcquirePlan(durable.CloudAcquirePlan),
 		CloudEnrollmentIdempotencyKey: durable.CloudEnrollmentIdempotencyKey,

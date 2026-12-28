@@ -82,7 +82,7 @@ it("includes apps beyond the first page and rejects a stalled cursor", async () 
     .mockResolvedValueOnce({profiles:[profile()], nextPageToken:"next"})
     .mockResolvedValueOnce({profiles:[profile({id:"second"})], nextPageToken:""});
   expect((await listProfiles()).map(p=>p.id)).toEqual(["profile-1","second"]);
-  expect(clients.listProfiles).toHaveBeenLastCalledWith(expect.objectContaining({pageToken:"next"}));
+  expect(clients.listProfiles).toHaveBeenLastCalledWith(expect.objectContaining({pageToken:"next"}),{timeoutMs:15000});
   clients.listProfiles.mockResolvedValue({profiles:[], nextPageToken:"same"});
   await expect(listProfiles()).rejects.toThrow("same page");
 });

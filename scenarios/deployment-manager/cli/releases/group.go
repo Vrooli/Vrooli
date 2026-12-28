@@ -24,14 +24,17 @@ type input = cliapp.OperationContext
 func (c *Commands) Group(manifest []byte) (cliapp.SubcommandGroup, error) {
 	client := c.operationClient
 	group, err := cliapp.LoadFromManifestPrimitives(manifest, "releases", map[string]cliapp.PrimitiveHandler{
-		"ReleasesService.List":                        legacyJSON(c.list, func(r *pb.ListReleasesResponse) error { return display(r, renderReleaseList) }),
-		"ReleasesService.Get":                         legacyJSON(c.get, func(r *pb.GetReleaseResponse) error { return display(r.Release, renderReleaseDetail) }),
-		"ReleasesService.Dossier":                     legacyJSON(c.dossier, func(r *pb.GetReleaseDossierResponse) error { return display(r.Dossier, renderDossier) }),
-		"ReleasesService.GetOperation":                legacyJSON(c.operation, func(r *pb.GetReleaseOperationResponse) error { return renderProtoOperationResult(r.Operation) }),
-		"ReleasesService.Start":                       legacyJSON(c.start, func(r *pb.StartReleaseResponse) error { return display(r, renderStartResult) }),
-		"ReleasesService.Reverify":                    legacyJSON(c.verify, func(r *pb.ReverifyReleaseResponse) error { return display(r.Release, renderReleaseDetail) }),
-		"ReleasesService.Reconcile":                   legacyJSON(c.reconcile, func(r *pb.ReconcileReleaseResponse) error { return display(r.Release, renderReleaseDetail) }),
-		"ReleasesService.RegisterCandidate":           legacyJSON(c.registerCandidate, renderCandidate),
+		"ReleasesService.List":              legacyJSON(c.list, func(r *pb.ListReleasesResponse) error { return display(r, renderReleaseList) }),
+		"ReleasesService.Get":               legacyJSON(c.get, func(r *pb.GetReleaseResponse) error { return display(r.Release, renderReleaseDetail) }),
+		"ReleasesService.Dossier":           legacyJSON(c.dossier, func(r *pb.GetReleaseDossierResponse) error { return display(r.Dossier, renderDossier) }),
+		"ReleasesService.GetOperation":      legacyJSON(c.operation, func(r *pb.GetReleaseOperationResponse) error { return renderProtoOperationResult(r.Operation) }),
+		"ReleasesService.Start":             legacyJSON(c.start, func(r *pb.StartReleaseResponse) error { return display(r, renderStartResult) }),
+		"ReleasesService.Reverify":          legacyJSON(c.verify, func(r *pb.ReverifyReleaseResponse) error { return display(r.Release, renderReleaseDetail) }),
+		"ReleasesService.Reconcile":         legacyJSON(c.reconcile, renderReconciledRelease),
+		"ReleasesService.RegisterCandidate": legacyJSON(c.registerCandidate, renderCandidate),
+		"ReleasesService.PrepareCloudDestination": cliapp.ProtoMutation(c.prepareCloudDestination, func(_ input, r *pb.PrepareCloudDestinationResponse) cliapp.MutationReport {
+			return cliapp.MutationReport{Result: []string{"Saved destination revision " + r.Destination.DestinationRevisionId}}
+		}),
 		"ReleasesService.RegisterDestinationRevision": legacyJSON(c.registerDestination, renderDestination),
 		"health":                  cliapp.ActionCustomRenderers(c.health, renderHealth, renderHealthJSON),
 		"ReleasesService.Recover": cliapp.ProtoMutationWithJSONRenderer(c.recovery, recoveryReport, connectJSON[*pb.RecoverReleaseResponse]),
@@ -46,6 +49,10 @@ func (c *Commands) Group(manifest []byte) (cliapp.SubcommandGroup, error) {
 		"ReleasesService.ResumeCloudOperation": cloud(client.ResumeCloudOperation, func(id string) *pb.ResumeCloudOperationRequest {
 			return &pb.ResumeCloudOperationRequest{OperationId: id}
 		}),
+		"ReleasesService.CheckStagingOrder": cloud(client.CheckStagingOrder, func(id string) *pb.CheckStagingOrderRequest {
+			return &pb.CheckStagingOrderRequest{OperationId: id}
+		}),
+		"ReleasesService.ObserveCloudHealth": cliapp.ProtoOperational(c.observeCloudHealth, observationReport),
 		"ReleasesService.ResumeCloudVerification": cloud(client.ResumeCloudVerification, func(id string) *pb.ResumeCloudVerificationRequest {
 			return &pb.ResumeCloudVerificationRequest{OperationId: id}
 		}),
@@ -55,9 +62,10 @@ func (c *Commands) Group(manifest []byte) (cliapp.SubcommandGroup, error) {
 		"ReleasesService.RequestCloudLeaseRenewal": cloud(client.RequestCloudLeaseRenewal, func(id string) *pb.RequestCloudLeaseRenewalRequest {
 			return &pb.RequestCloudLeaseRenewalRequest{OperationId: id}
 		}),
-		"ReleasesService.RequestCloudTeardown": cloud(client.RequestCloudTeardown, func(id string) *pb.RequestCloudTeardownRequest {
-			return &pb.RequestCloudTeardownRequest{OperationId: id}
+		"ReleasesService.CloseUnapprovedCloudRelease": cloud(client.CloseUnapprovedCloudRelease, func(id string) *pb.CloseUnapprovedCloudReleaseRequest {
+			return &pb.CloseUnapprovedCloudReleaseRequest{OperationId: id}
 		}),
+		"ReleasesService.RequestCloudTeardown": cloudCommand(client.RequestCloudTeardown, teardownRequest),
 	})
 	if err != nil {
 		return group, err
@@ -78,14 +86,42 @@ func call[Req, Resp any](rpc func(context.Context, *connect.Request[Req]) (*conn
 }
 
 func cloud[T any](rpc func(context.Context, *connect.Request[T]) (*connect.Response[pb.GetReleaseOperationResponse], error), request func(string) *T) cliapp.PrimitiveHandler {
+	return cloudCommand(rpc, func(_ input, id string) (*T, error) { return request(id), nil })
+}
+
+func teardownRequest(in input, id string) (*pb.RequestCloudTeardownRequest, error) {
+	req := &pb.RequestCloudTeardownRequest{OperationId: id}
+	if !in.FlagProvided("intent") {
+		return req, nil
+	}
+	switch in.Flag("intent") {
+	case "check":
+		req.Intent = pb.CloudTeardownIntent_CLOUD_TEARDOWN_INTENT_CHECK
+	case "retry":
+		req.Intent = pb.CloudTeardownIntent_CLOUD_TEARDOWN_INTENT_RETRY
+	case "import-retirement":
+		req.Intent = pb.CloudTeardownIntent_CLOUD_TEARDOWN_INTENT_IMPORT_RETIREMENT
+	case "cancel-reservation":
+		req.Intent = pb.CloudTeardownIntent_CLOUD_TEARDOWN_INTENT_CANCEL_RESERVATION
+	default:
+		return nil, errors.New("intent must be check, cancel-reservation, import-retirement or retry")
+	}
+	return req, nil
+}
+
+func cloudCommand[T any](rpc func(context.Context, *connect.Request[T]) (*connect.Response[pb.GetReleaseOperationResponse], error), request func(input, string) (*T, error)) cliapp.PrimitiveHandler {
 	return cliapp.ProtoMutation(func(in input) (*pb.GetReleaseOperationResponse, error) {
 		id := in.Positional("operation_id")
 		if in.FlagDeclared("confirm") && in.Flag("confirm") != id {
-			return nil, errors.New("confirm teardown with the exact operation ID")
+			return nil, errors.New("confirm this action with the exact operation ID")
 		}
-		r, err := call(rpc, request(id))
-		if err == nil && r.GetOperation() == nil {
-			return nil, errors.New("missing cloud operation")
+		req, err := request(in, id)
+		if err != nil {
+			return nil, err
+		}
+		r, err := call(rpc, req)
+		if err == nil && r.GetOperation().GetOperationId() != id {
+			return nil, errors.New("missing or mismatched cloud operation")
 		}
 		return r, err
 	}, func(_ input, r *pb.GetReleaseOperationResponse) cliapp.MutationReport {
@@ -231,4 +267,40 @@ func display(r proto.Message, render func([]byte) error) error {
 		return err
 	}
 	return render(body)
+}
+
+func (c *Commands) observeCloudHealth(in input) (*pb.ObserveCloudHealthResponse, error) {
+	id := in.Positional("operation_id")
+	r, err := call(c.operationClient.ObserveCloudHealth, &pb.ObserveCloudHealthRequest{OperationId: id})
+	if err != nil {
+		return nil, err
+	}
+	if r.OperationId != id || r.DeploymentId == "" || r.ReleaseId == "" || r.ProfileId == "" || !r.ObservedAt.IsValid() {
+		return nil, errors.New("service observation is incomplete or belongs to another operation")
+	}
+	return r, nil
+}
+
+func observationReport(_ input, r *pb.ObserveCloudHealthResponse) cliapp.OperationalReport {
+	status := "Needs attention"
+	if r.Healthy {
+		status = "Healthy"
+	}
+	lines := []string{status + " · " + r.DeploymentId, "Observed " + r.ObservedAt.AsTime().UTC().Format(time.RFC3339), "Operation " + r.OperationId + " · Release " + r.ReleaseId}
+	if r.TlsStatus != "" {
+		lines = append(lines, "TLS "+r.TlsStatus)
+	}
+	if r.ObservedReleaseDigest != "" {
+		lines = append(lines, "Running "+r.ObservedReleaseDigest)
+	}
+	if r.ExpectedReleaseDigest != "" && r.ExpectedReleaseDigest != r.ObservedReleaseDigest {
+		lines = append(lines, "Expected "+r.ExpectedReleaseDigest)
+	}
+	if r.ReasonCode != "" {
+		lines = append(lines, r.ReasonCode)
+	}
+	if r.Details != "" {
+		lines = append(lines, r.Details)
+	}
+	return cliapp.OperationalReport{Status: lines}
 }

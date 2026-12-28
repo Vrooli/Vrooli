@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"deployment-manager/shared"
+	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 )
 
 // SQLRepository implements Repository using a SQL database.
@@ -24,7 +25,7 @@ func (r *SQLRepository) List(ctx context.Context) ([]Profile, error) {
 	rows, err := r.db.QueryContext(ctx, `
 		SELECT id, name, scenario, tiers, swaps, secrets, settings, version, created_at, updated_at, created_by, updated_by
 		FROM profiles
-		ORDER BY created_at DESC
+		ORDER BY created_at DESC, id DESC
 	`)
 	if err != nil {
 		return nil, err
@@ -50,7 +51,14 @@ func (r *SQLRepository) List(ctx context.Context) ([]Profile, error) {
 	return profiles, rows.Err()
 }
 
-// Get retrieves a profile by ID or name.
+// Prefer an exact ID. A display name is usable only when it is unique.
+// In particular a delete must never match the ID and a namesake together.
+const profileLookup = `id = COALESCE(
+ (SELECT id FROM profiles WHERE id = $1),
+ (SELECT MIN(id) FROM profiles WHERE name = $1 HAVING COUNT(*) = 1)
+)`
+
+// Get retrieves a profile by ID or unambiguous name.
 func (r *SQLRepository) Get(ctx context.Context, idOrName string) (*Profile, error) {
 	var p Profile
 	var tiersJSON, swapsJSON, secretsJSON, settingsJSON []byte
@@ -58,8 +66,7 @@ func (r *SQLRepository) Get(ctx context.Context, idOrName string) (*Profile, err
 	err := r.db.QueryRowContext(ctx, `
 		SELECT id, name, scenario, tiers, swaps, secrets, settings, version, created_at, updated_at, created_by, updated_by
 		FROM profiles
-		WHERE id = $1 OR name = $1
-	`, idOrName).Scan(&p.ID, &p.Name, &p.Scenario, &tiersJSON, &swapsJSON, &secretsJSON, &settingsJSON, &p.Version, &p.CreatedAt, &p.UpdatedAt, &p.CreatedBy, &p.UpdatedBy)
+		WHERE `+profileLookup, idOrName).Scan(&p.ID, &p.Name, &p.Scenario, &tiersJSON, &swapsJSON, &secretsJSON, &settingsJSON, &p.Version, &p.CreatedAt, &p.UpdatedAt, &p.CreatedBy, &p.UpdatedBy)
 
 	if err == sql.ErrNoRows {
 		return nil, nil
@@ -180,6 +187,11 @@ func (r *SQLRepository) Update(ctx context.Context, idOrName string, updates map
 		return nil, ErrVersionConflict
 	}
 
+	if updates["require_plugin"] == true {
+		if err = requirePluginTarget(ctx, tx, current.ID); err != nil {
+			return nil, err
+		}
+	}
 	// Version history is part of the durable profile record.
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO profile_versions (profile_id, version, name, scenario, tiers, swaps, secrets, settings, created_by, change_description)
@@ -195,9 +207,23 @@ func (r *SQLRepository) Update(ctx context.Context, idOrName string, updates map
 	return current, nil
 }
 
+// Linking the plugin and requiring its protocol evidence are one decision.
+// Preserve the effective legacy platform set before adding the first target.
+func requirePluginTarget(ctx context.Context, tx shared.DBTX, id string) error {
+	host := int32(commonv1.DeviceKind_DEVICE_KIND_HOST)
+	if _, err := tx.ExecContext(ctx, `INSERT INTO profile_required_targets (profile_id,ramp,platform,os,device_kind)
+		SELECT profile_id,'release',platform,platform,$2 FROM profile_required_platforms WHERE profile_id=$1
+		AND NOT EXISTS(SELECT 1 FROM profile_required_targets WHERE profile_id=$1)`, id, host); err != nil {
+		return err
+	}
+	_, err := tx.ExecContext(ctx, `INSERT INTO profile_required_targets(profile_id,ramp,platform,os,device_kind)
+		VALUES($1,'scenario-to-plugin','tool','linux',$2) ON CONFLICT DO NOTHING`, id, host)
+	return err
+}
+
 // Delete removes a profile by ID or name. Returns true if a row was deleted.
 func (r *SQLRepository) Delete(ctx context.Context, idOrName string) (bool, error) {
-	result, err := r.db.ExecContext(ctx, `DELETE FROM profiles WHERE id = $1 OR name = $1`, idOrName)
+	result, err := r.db.ExecContext(ctx, `DELETE FROM profiles WHERE `+profileLookup, idOrName)
 	if err != nil {
 		return false, err
 	}
@@ -213,7 +239,7 @@ func (r *SQLRepository) Delete(ctx context.Context, idOrName string) (bool, erro
 func (r *SQLRepository) GetVersions(ctx context.Context, idOrName string) ([]Version, error) {
 	// Resolve to actual ID first
 	var actualID string
-	err := r.db.QueryRowContext(ctx, `SELECT id FROM profiles WHERE id = $1 OR name = $1`, idOrName).Scan(&actualID)
+	err := r.db.QueryRowContext(ctx, `SELECT id FROM profiles WHERE `+profileLookup, idOrName).Scan(&actualID)
 	if err == sql.ErrNoRows {
 		return []Version{}, nil
 	}
@@ -258,10 +284,9 @@ func (r *SQLRepository) GetScenarioAndTier(ctx context.Context, idOrName string)
 	var tierCount int
 
 	err := r.db.QueryRowContext(ctx, `
-		SELECT scenario, COALESCE(jsonb_array_length(tiers), 0)
+		SELECT scenario, COALESCE(json_array_length(tiers), 0)
 		FROM profiles
-		WHERE name = $1 OR id = $1
-	`, idOrName).Scan(&scenario, &tierCount)
+		WHERE `+profileLookup, idOrName).Scan(&scenario, &tierCount)
 
 	if err == sql.ErrNoRows {
 		return "", 0, ErrNotFound
@@ -277,10 +302,9 @@ func (r *SQLRepository) GetScenarioAndTier(ctx context.Context, idOrName string)
 func (r *SQLRepository) GetSwaps(ctx context.Context, idOrName string) ([]Swap, error) {
 	var swapsJSON []byte
 	err := r.db.QueryRowContext(ctx, `
-		SELECT COALESCE(swaps, '[]'::jsonb)
+		SELECT COALESCE(swaps, '[]')
 		FROM profiles
-		WHERE id = $1 OR name = $1
-	`, idOrName).Scan(&swapsJSON)
+		WHERE `+profileLookup, idOrName).Scan(&swapsJSON)
 
 	if err == sql.ErrNoRows {
 		return nil, ErrNotFound
@@ -289,6 +313,18 @@ func (r *SQLRepository) GetSwaps(ctx context.Context, idOrName string) ([]Swap, 
 		return nil, err
 	}
 
+	// New profiles start with an empty settings object. Older bundle
+	// profiles contain an ordered list of swaps.
+	if len(swapsJSON) > 0 && swapsJSON[0] == '{' {
+		var fields map[string]json.RawMessage
+		if err := json.Unmarshal(swapsJSON, &fields); err != nil {
+			return nil, err
+		}
+		if len(fields) == 0 {
+			return []Swap{}, nil
+		}
+		return nil, fmt.Errorf("profile swaps must be an ordered list")
+	}
 	var swaps []Swap
 	if err := json.Unmarshal(swapsJSON, &swaps); err != nil {
 		return nil, fmt.Errorf("decode profile swaps: %w", err)

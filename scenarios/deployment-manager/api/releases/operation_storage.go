@@ -6,15 +6,21 @@ import (
 	"encoding/json"
 	"fmt"
 	"time"
+
+	"deployment-manager/shared"
 )
 
 func (r *SQLRepository) InsertOperation(ctx context.Context, operation *Operation) error {
+	return insertOperation(ctx, r.db, operation)
+}
+
+func insertOperation(ctx context.Context, db shared.DBTX, operation *Operation) error {
 	now := time.Now().UTC()
 	operation.CreatedAt, operation.UpdatedAt = now, now
 	if operation.Status == "" {
 		operation.Status = OperationQueued
 	}
-	_, err := r.db.ExecContext(ctx, `
+	_, err := db.ExecContext(ctx, `
 		INSERT INTO release_operations
 			(id, release_id, profile_id, idempotency_key, request_snapshot, status, active_stage, created_at, updated_at)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8)
@@ -200,6 +206,10 @@ func (r *SQLRepository) ReleaseOperationLease(ctx context.Context, lease *Operat
 }
 
 func (r *SQLRepository) UpdateOperationFenced(ctx context.Context, lease *OperationLease, status, stage, errMsg string) error {
+	return updateOperationFenced(ctx, r.db, lease, status, stage, errMsg)
+}
+
+func updateOperationFenced(ctx context.Context, db shared.DBTX, lease *OperationLease, status, stage, errMsg string) error {
 	if lease == nil {
 		return fmt.Errorf("operation lease is required")
 	}
@@ -208,7 +218,7 @@ func (r *SQLRepository) UpdateOperationFenced(ctx context.Context, lease *Operat
 	if status == OperationComplete || status == OperationFailed || status == OperationCanceled || status == OperationAmbiguous {
 		completed = now
 	}
-	result, err := r.db.ExecContext(ctx, `
+	result, err := db.ExecContext(ctx, `
 		UPDATE release_operations
 		SET status = $2, active_stage = $3, error = $4, updated_at = $5,
 		    completed_at = CASE WHEN $2 IN ('queued', 'running') THEN NULL ELSE COALESCE($6, completed_at) END
@@ -231,11 +241,15 @@ func (r *SQLRepository) UpdateOperationFenced(ctx context.Context, lease *Operat
 }
 
 func (r *SQLRepository) AppendOperationEvent(ctx context.Context, lease *OperationLease, status, stage, message string) error {
+	return appendOperationEvent(ctx, r.db, lease, status, stage, message)
+}
+
+func appendOperationEvent(ctx context.Context, db shared.DBTX, lease *OperationLease, status, stage, message string) error {
 	if lease == nil {
 		return fmt.Errorf("operation lease is required")
 	}
 	eventID := fmt.Sprintf("%s-%d", lease.OperationID, time.Now().UnixNano())
-	result, err := r.db.ExecContext(ctx, `
+	result, err := db.ExecContext(ctx, `
 		INSERT INTO release_operation_events
 			(event_id, operation_id, fence, status, active_stage, message, created_at)
 		SELECT $1, $2, $3, $4, $5, $6, CURRENT_TIMESTAMP
@@ -257,7 +271,20 @@ func (r *SQLRepository) AppendOperationEvent(ctx context.Context, lease *Operati
 	return nil
 }
 
+func validateOrderEvidence(previous, nextRequest durableDeployRequest) error {
+	if len(previous.CloudRetirementObservation) != 0 && string(previous.CloudRetirementObservation) != string(nextRequest.CloudRetirementObservation) {
+		return fmt.Errorf("the original retirement observation cannot change")
+	}
+	if len(previous.CloudOrderRefusal) != 0 && string(previous.CloudOrderRefusal) != string(nextRequest.CloudOrderRefusal) {
+		return fmt.Errorf("the confirmed refusal of a server order cannot change")
+	}
+	return nil
+}
+
 func validateReceiptAdvance(previous, nextRequest durableDeployRequest) error {
+	if err := validateOrderEvidence(previous, nextRequest); err != nil {
+		return err
+	}
 	if previous.CloudAcquireReceipt != nil && !sameCloudAcquireReceipt(previous.CloudAcquireReceipt, nextRequest.CloudAcquireReceipt) {
 		return fmt.Errorf("persisted Compute Manager acquisition receipt is immutable")
 	}
@@ -271,7 +298,7 @@ func validateReceiptAdvance(previous, nextRequest durableDeployRequest) error {
 }
 
 func validateSnapshotAdvance(previous, nextRequest durableDeployRequest) error {
-	if previous.ReleaseID != nextRequest.ReleaseID || previous.ProfileID != nextRequest.ProfileID || previous.CloudAcquireCompute != nextRequest.CloudAcquireCompute || previous.CloudAcquireIdempotencyKey != nextRequest.CloudAcquireIdempotencyKey || previous.CloudAcquireRegion != nextRequest.CloudAcquireRegion {
+	if previous.CloudQualificationReceiptID != nextRequest.CloudQualificationReceiptID || previous.CloudTargetID != "" && previous.CloudTargetID != nextRequest.CloudTargetID || previous.ReleaseID != nextRequest.ReleaseID || previous.ProfileID != nextRequest.ProfileID || previous.CloudAcquireCompute != nextRequest.CloudAcquireCompute || previous.CloudAcquireIdempotencyKey != nextRequest.CloudAcquireIdempotencyKey || previous.CloudAcquireRegion != nextRequest.CloudAcquireRegion {
 		return fmt.Errorf("release operation identity or acquisition intent is immutable")
 	}
 	if err := validateReceiptAdvance(previous, nextRequest); err != nil {
@@ -284,6 +311,9 @@ func validateSnapshotUpdate(operationID string, current sql.NullString, snapshot
 	var nextRequest durableDeployRequest
 	if err := json.Unmarshal(snapshot, &nextRequest); err != nil {
 		return fmt.Errorf("decode updated release operation snapshot: %w", err)
+	}
+	if err := nextRequest.validateRefusal(operationID); err != nil {
+		return err
 	}
 	if err := validateCloudAcquireReceipt(operationID, nextRequest); err != nil {
 		return err

@@ -61,15 +61,14 @@ func TestManagedDNSConfiguredRequiresManifestOptIn(t *testing.T) {
 	}
 }
 
-func TestCloudOperationStandingNormalizesProtoJSONFieldNames(t *testing.T) {
-	standing := cloudOperationStanding{
-		OperationIDCamel: "op-exact", DeploymentIDCamel: "dep-exact", RequestKeyCamel: "dm-cloud:op-exact",
-		ActiveStepCamel:   "edge.dns.ensure",
-		StepReceiptsCamel: []cloudOperationStepReceipt{{Step: "edge.dns.ensure", Outcome: "succeeded"}},
-	}
-	standing.normalize()
-	if standing.OperationID != "op-exact" || standing.DeploymentID != "dep-exact" || standing.RequestKey != "dm-cloud:op-exact" || standing.ActiveStep != "edge.dns.ensure" || len(standing.StepReceipts) != 1 {
-		t.Fatalf("normalized standing = %+v", standing)
+func TestCloudOperationStandingReadsLegacyNumericFence(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"operation_id":"op-exact","deployment_id":"dep-exact","request_key":"dm-cloud:op-exact","active_step":"edge.dns.ensure","step_receipts":[{"step":"edge.dns.ensure","outcome":"succeeded","fence":12}]}`))
+	}))
+	defer server.Close()
+	standing, err := NewHTTPCloudHealthClientAt(server.URL, nil).cloudOperationStanding(t.Context(), "op-exact")
+	if err != nil || standing.OperationID != "op-exact" || standing.DeploymentID != "dep-exact" || standing.RequestKey != "dm-cloud:op-exact" || standing.ActiveStep != "edge.dns.ensure" || len(standing.StepReceipts) != 1 || standing.StepReceipts[0].Fence != 12 {
+		t.Fatalf("standing = %+v, error %v", standing, err)
 	}
 }
 

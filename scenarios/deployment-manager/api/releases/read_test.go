@@ -6,7 +6,9 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -77,13 +79,19 @@ func TestGetOperationIncludesDurableCloudStep(t *testing.T) {
 }
 
 func TestGetOperationIncludesRecoveryHandoffForDecisionRequired(t *testing.T) {
-	op := &Operation{ID: operationIDForRelease("rel-handoff"), ReleaseID: "rel-handoff", Status: OperationFailed}
-	step := &CloudStep{
-		OperationID: op.ID, State: "recovery_decision_required", DeploymentID: "dep-handoff",
-		RecoveryIdempotencyKey: CloudRecoveryIdempotencyKey(op.ID), VerificationState: "failed",
-		VerificationReceipt: json.RawMessage(`{"healthy":false,"deployment_id":"dep-handoff","reason_code":"release_mismatch"}`),
-		Receipt:             json.RawMessage(`{"receipt":{"deployment_id":"dep-handoff"},"publication":{"release_digest":"sha256:current","predecessor_release_digest":"sha256:last-good","state":"published"}}`),
+	// The cloud UI exercises this same HTTP response. Rebuild the projected
+	// fields from the private request and durable step before comparing them.
+	data, err := os.ReadFile("testdata/cloud_recovery_operation.json")
+	if err != nil {
+		t.Fatal(err)
 	}
+	op := &Operation{}
+	if err := json.Unmarshal(data, op); err != nil {
+		t.Fatal(err)
+	}
+	step := op.CloudStep
+	op.CloudStep, op.CloudRecoveryHandoff, op.CloudExistingDeploymentID = nil, nil, ""
+	op.RequestSnapshot = json.RawMessage(`{"cloud_existing_deployment_id":"dep-handoff"}`)
 	repo := cloudStepReadRepoFake{Repository: newMockRepo(), operation: op, step: step}
 	handler := NewHandler(repo, nil, nil, nil, nil).WithReadAuthorization(func(context.Context) error { return nil })
 	req := mux.SetURLVars(httptest.NewRequest(http.MethodGet, "/api/v1/release-operations/op-handoff", nil), map[string]string{"operation_id": op.ID})
@@ -96,8 +104,15 @@ func TestGetOperationIncludesRecoveryHandoffForDecisionRequired(t *testing.T) {
 	if err := json.NewDecoder(response.Body).Decode(&got); err != nil {
 		t.Fatal(err)
 	}
-	if got.CloudRecoveryHandoff == nil || got.CloudRecoveryHandoff.OperationID != op.ID || got.CloudRecoveryHandoff.State != "awaiting_human_decision" || got.CloudRecoveryHandoff.LastGoodReleaseDigest != "sha256:last-good" || got.CloudRecoveryHandoff.Available {
+	if got.CloudRecoveryHandoff == nil || got.CloudRecoveryHandoff.OperationID != op.ID || got.CloudRecoveryHandoff.State != "awaiting_human_decision" || got.CloudRecoveryHandoff.LastGoodReleaseDigest == "" || got.CloudRecoveryHandoff.Available {
 		t.Fatalf("recovery handoff = %+v", got.CloudRecoveryHandoff)
+	}
+	var expected Operation
+	if err := json.Unmarshal(data, &expected); err != nil {
+		t.Fatal(err)
+	}
+	if got.CloudExistingDeploymentID != "dep-handoff" || !reflect.DeepEqual(got.CloudRecoveryHandoff, expected.CloudRecoveryHandoff) {
+		t.Fatalf("cloud UI readback differs from the handler: %+v", got.CloudRecoveryHandoff)
 	}
 }
 
@@ -197,41 +212,52 @@ func TestHealthProjectionUsesOwnerRecoveryControls(t *testing.T) {
 	}
 }
 
-type ownerObservationFake struct{}
+type ownerObservationFake struct{ bundle string }
 
 func (ownerObservationFake) RunDeploy(context.Context, DeployRequest) (*DeployResult, error) {
 	return nil, errors.New("deployment is not used by this reconciliation test")
 }
 
-func (ownerObservationFake) ObserveRelease(context.Context, *Release) (*OwnerObservation, error) {
+func (f ownerObservationFake) ObserveRelease(context.Context, *Release) (*OwnerObservation, error) {
 	return &OwnerObservation{
-		DeploymentID:          "cloud-deployment-1",
-		TargetID:              "cloud:cloud-deployment-1",
-		ExpectedReleaseDigest: "sha256:bundle",
-		ObservedReleaseDigest: "sha256:bundle",
+		DeploymentID:          "dep-human",
+		TargetID:              "cloud:dep-human",
+		ExpectedReleaseDigest: f.bundle,
+		ObservedReleaseDigest: f.bundle,
 		Healthy:               true,
 		ObservedAt:            time.Now().UTC(),
 	}, nil
 }
 
 func TestReconcileRoutesCloudOwnerObservation(t *testing.T) {
-	repo := newMockRepo()
-	repo.store["cloud-release"] = &Release{ID: "cloud-release", Status: StatusAmbiguous, ProfileID: "p1", Channel: "stable", ReleaseVersion: "1.0.0", DeploymentID: "cloud-deployment-1", DestinationRevisionID: "destination-cloud"}
-	identity := &identityRepoFake{destination: &DestinationRevisionRecord{ID: "destination-cloud", Revision: DestinationRevision{Kind: "cloud", DestinationID: "cloud-deployment-1", Channel: "stable"}}}
-	handler := NewHandler(repo, nil, nil, ownerObservationFake{}, nil).WithAuthorization(func(context.Context) error { return nil }).WithIdentityRepository(identity)
-	req := mux.SetURLVars(httptest.NewRequest(http.MethodPost, "/api/v1/releases/cloud-release/reconcile", nil), map[string]string{"release_id": "cloud-release"})
-	response := httptest.NewRecorder()
-	handler.Reconcile(response, req)
-	if response.Code != http.StatusOK {
-		t.Fatalf("reconcile status=%d body=%s", response.Code, response.Body.String())
+	for _, tc := range []struct {
+		bundle string
+		status int
+	}{
+		{"sha256:" + strings.Repeat("b", 64), http.StatusOK},
+		{"sha256:current-bundle", http.StatusPreconditionFailed},
+	} {
+		repo, _, _ := validCloudRecoveryReconcileFixture(t)
+		bindRecoveryPublication(t, repo, "landing-page-business-suite", "lpbs.example", tc.bundle)
+		release := repo.store[repo.operation.ReleaseID]
+		release.Status = StatusAmbiguous
+		identity := &identityRepoFake{destination: &DestinationRevisionRecord{ID: release.DestinationRevisionID, Revision: DestinationRevision{Kind: "cloud", DestinationID: release.DeploymentID, Channel: release.Channel}}}
+		handler := NewHandler(repo, nil, nil, ownerObservationFake{bundle: tc.bundle}, nil).WithAuthorization(func(context.Context) error { return nil }).WithIdentityRepository(identity)
+		req := mux.SetURLVars(httptest.NewRequest(http.MethodPost, "/reconcile", nil), map[string]string{"release_id": release.ID})
+		response := httptest.NewRecorder()
+		handler.Reconcile(response, req)
+		if response.Code != tc.status {
+			t.Fatalf("reconcile status=%d want=%d body=%s", response.Code, tc.status, response.Body.String())
+		}
+		got, err := repo.Get(context.Background(), release.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Status != StatusAmbiguous || len(got.VerificationEvidence) != 0 {
+			t.Fatalf("cloud reconciliation standing = %#v", got)
+		}
 	}
-	got, err := repo.Get(context.Background(), "cloud-release")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got.Status != StatusAmbiguous || len(got.VerificationEvidence) != 1 || !got.VerificationEvidence[0].Match || !got.VerificationEvidence[0].SHA512Match {
-		t.Fatalf("cloud reconciliation standing = %#v", got)
-	}
+
 }
 
 func TestDossierMakesMissingIdentityProofExplicit(t *testing.T) {

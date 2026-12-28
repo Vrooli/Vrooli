@@ -130,6 +130,7 @@ export function Versions({ profile, row, rows, choose, visit }: Props) {
                   ? "Review the release before choosing who gets it."
                   : "Choose a shop to inspect its builds and customer checks."}
         </p>
+        <Link className="b txt" to={"?"+new URLSearchParams({page:"checks",app:profile.scenario,profile:profile.id}).toString()}>Readiness checks <ArrowRight size={17}/></Link>
       </div>
       <div className="two w">
         <div>

@@ -107,6 +107,7 @@ export interface CandidateIntentIdentity {
 }
 
 export interface CandidateIntentRecordResponse {
+  candidate?: CandidateIntentCreateResponse['candidate'];
   candidate_intent?: { candidate_intent_id: string; intent?: CandidateIntentIdentity; created_at: string };
 }
 
@@ -185,6 +186,9 @@ export interface ReleaseRecoveryReceipt {
   external_receipt: string;
   observed_at: string;
   dry_run: boolean;
+  bundle_sha256?: string;
+  release_digest?: string;
+  preview_ref?: string;
 }
 
 export interface ReleaseHealthAlert {
@@ -202,7 +206,7 @@ export interface ReleaseHealth {
   publication_verified: boolean;
   client_updates_healthy: boolean;
   recovery_standing?: string;
-  alerts: ReleaseHealthAlert[];
+  alerts?: ReleaseHealthAlert[];
   known_durations_millis: Record<string, number>;
   supported_controls: string[];
   unsupported_controls: string[];
@@ -216,7 +220,7 @@ export interface Release {
   git_commit_hash: string;
   release_version: string;
   channel: string;
-  status: "pending" | "trial" | "publishing" | "published" | "failed" | "superseded" | "verify_failed";
+  status: "pending" | "trial" | "publishing" | "published" | "failed" | "superseded" | "verify_failed" | "ambiguous";
   release_notes?: string;
   released_by?: string;
   promoted_from_release_id?: string;
@@ -244,7 +248,10 @@ export interface ReleaseDossier {
   generated_at: string;
   release: Release;
   health: ReleaseHealth;
-  missing_proof: string[];
+  candidate?: { candidate_id: string; candidate: ReleaseCandidate; artifact_manifest_digest: string };
+  destination?: { destination_revision_id: string; revision: ReleaseDestinationRevision };
+  review?: { review_id: string; binding: ReleaseReviewBinding; status: string; approved_at?: string; revoked_at?: string };
+  missing_proof?: string[];
 }
 
 export interface ReleaseOperation {
@@ -260,7 +267,38 @@ export interface ReleaseOperation {
   completed_at?: string;
   cloud_spend_quote_idempotency_key?: string;
   cloud_compute_manager_instance_id?: string;
+  cloud_acquire_compute?: boolean;
+  cloud_existing_deployment_id?: string;
+  cloud_target_id?: string;
+  cloud_qualification_receipt_id?: string;
+  cloud_acquire_region?: string;
+  cloud_acquire_receipt?: {instance_id:string;persisted_at:string};
+  cloud_teardown_receipt?: {
+    state: string;
+    reason: string;
+    persisted_at: string;
+    compute_manager_instance_id?: string;
+    teardown_idempotency_key?: string;
+    owner_receipt?: unknown;
+  };
   cloud_step?: {
+    operation_id?:string;
+    request_key?: string;
+    publication_closure?: {
+      review_key: string;
+      original_evidence_digest: string;
+      current_evidence_digest: string;
+      deployment_id: string;
+      observed_bundle_sha256: string;
+      observed_healthy: boolean;
+      observed_at: string;
+      closed_at: string;
+      closed_by: string;
+    };
+    managed_dns_state?: string;
+    managed_dns_reason?: string;
+    verification_receipt?: {healthy?:boolean;observed_at?:string;observed_release_digest?:string;tls_status?:string;certificate_not_after?:string};
+
     state?: string;
     deployment_id?: string;
     owner_operation_id?: string;
@@ -282,6 +320,7 @@ export interface ReleaseOperation {
       receipt?: {
         receipt_id?: string;
         state?: string;
+        reason_code?: string;
         produced_evidence_set?: {
           run_id?: string;
           catalog_digest?: string;
@@ -295,6 +334,8 @@ export interface ReleaseOperation {
       };
     };
     recovery_state?: string;
+    recovery_owner_operation_id?: string;
+    recovery_idempotency_key?: string;
     recovery_release_digest?: string;
     recovery_reason?: string;
     recovery_target_verification_state?: string;
@@ -335,6 +376,8 @@ export interface ReleaseOperation {
     candidate_id?: string;
     evidence_run_id?: string;
     current_release_digest?: string;
+    current_bundle_sha256?: string;
+    review_ref?: string;
     last_good_release_digest?: string;
     verification_state: string;
     verification_reason?: string;
@@ -351,6 +394,7 @@ export interface ReleaseOperation {
     compute_manager_provider: string;
     compute_manager_provider_instance_id: string;
     old_expires_at?: string;
+    new_expires_at?: string;
     requested_until?: string;
     quote_fingerprint: string;
     authorization_fact: string;
@@ -366,6 +410,8 @@ export interface ReleaseListResponse {
 }
 
 export interface CloudCandidateRelease {
+  scenario_id?: string;
+  source_snapshot?: string;
   release_digest: string;
   source_commit: string;
   complete: boolean;

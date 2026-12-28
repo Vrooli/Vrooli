@@ -63,6 +63,8 @@ func (s *Server) registerReleaseRoutes() {
 		s.Router.HandleFunc("/api/v1/profiles/{profile_id}/release-operations", s.ReleasesHandler.ListOperationsByProfile).Methods(http.MethodGet)
 		s.Router.HandleFunc("/api/v1/release-operations/{operation_id}", s.ReleasesHandler.GetOperation).Methods(http.MethodGet)
 		s.Router.HandleFunc("/api/v1/release-operations/{operation_id}/resume-cloud", s.ReleasesHandler.ResumeCloudOperation).Methods(http.MethodPost)
+		s.Router.HandleFunc("/api/v1/release-operations/{operation_id}/check-staging-order", s.ReleasesHandler.CheckStagingOrder).Methods(http.MethodPost)
+		s.Router.HandleFunc("/api/v1/release-operations/{operation_id}/close-unapproved-cloud", s.ReleasesHandler.CloseUnapprovedCloudRelease).Methods(http.MethodPost)
 		s.Router.HandleFunc("/api/v1/release-operations/{operation_id}/resume-cloud-verification", s.ReleasesHandler.ResumeCloudVerification).Methods(http.MethodPost)
 		s.Router.HandleFunc("/api/v1/release-operations/{operation_id}/request-cloud-teardown", s.ReleasesHandler.RequestCloudTeardown).Methods(http.MethodPost)
 		s.Router.HandleFunc("/api/v1/release-operations/{operation_id}/request-cloud-lease-renewal", s.ReleasesHandler.RequestCloudLeaseRenewal).Methods(http.MethodPost)

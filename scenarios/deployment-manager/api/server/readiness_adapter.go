@@ -2,13 +2,15 @@ package server
 
 import (
 	"context"
+	"errors"
 
 	"deployment-manager/readiness"
 	"deployment-manager/releases"
 )
 
 type readinessReleaseReader interface {
-	ListByProfile(context.Context, string, int) ([]*releases.Release, error)
+	releases.IdentityRepository
+	PublishedPredecessor(context.Context, releases.PredecessorQuery) (*releases.Release, error)
 }
 
 type readinessReviewReader interface {
@@ -20,43 +22,48 @@ type readinessPredecessorResolver struct {
 	reviews  readinessReviewReader
 }
 
-func (r readinessPredecessorResolver) LatestDeployed(ctx context.Context, identity readiness.ReviewIdentity) (*readiness.Predecessor, error) {
-	items, err := r.releases.ListByProfile(ctx, identity.ProfileID, 100)
+func (r readinessPredecessorResolver) LatestDeployed(ctx context.Context, identity readiness.ReviewIdentity, evidence []readiness.EvidenceItem) (*readiness.Predecessor, error) {
+	preview, err := cloudUpdatePreviewFromEvidence(ctx, r.releases, identity, evidence)
 	if err != nil {
-		return nil, err
+		return nil, errors.New("The cloud destination or its current release could not be verified. Refresh the owner preview and prepare again")
 	}
-	for _, item := range items {
-		if !isPredecessor(item, identity) {
-			continue
+	item, err := r.releases.PublishedPredecessor(ctx, releases.PredecessorQuery{
+		ProfileID: identity.ProfileID, Channel: identity.Channel, DestinationRevisionID: identity.DestinationRevisionID,
+		Commit: identity.CandidateCommit, ArtifactDigest: identity.ArtifactDigest, Targets: identity.Targets,
+		Scenario: identity.Scenario, Preview: preview,
+	})
+	if err != nil {
+		var conflict releases.PredecessorConflict
+		if errors.As(err, &conflict) {
+			return nil, conflict
 		}
-		predecessor := &readiness.Predecessor{ReleaseID: item.ID, Commit: item.GitCommitHash, ArtifactDigest: item.ArtifactDigest}
-		if item.ReadinessReviewKey != "" && r.reviews != nil {
-			if review, reviewErr := r.reviews.Get(ctx, item.ReadinessReviewKey); reviewErr == nil && review != nil {
-				predecessor.PolicyVersion = review.Identity.PolicyVersion
-			}
-		}
+		return nil, errors.New("The release history could not be read. Restore access to the ledger and prepare again")
+	}
+	if item == nil {
+		return nil, nil
+	}
+	predecessor := &readiness.Predecessor{ReleaseID: item.ID, Commit: item.GitCommitHash, ArtifactDigest: item.ArtifactDigest}
+	if item.ReadinessReviewKey == "" || r.reviews == nil {
 		return predecessor, nil
 	}
-	return nil, nil
-}
-
-func sameTargetSet(platforms []releases.ReleasePlatform, targets []string) bool {
-	if len(platforms) != len(targets) {
-		return false
+	review, err := r.reviews.Get(ctx, item.ReadinessReviewKey)
+	if err != nil || review == nil {
+		return predecessor, nil
 	}
-	counts := make(map[string]int, len(platforms))
-	for _, platform := range platforms {
-		counts[platform.Platform]++
+	// The published row and its readiness history must describe the same
+	// build. A dangling or unrelated key cannot supply a policy version.
+	expected := readiness.ReviewIdentity{
+		Scenario: identity.Scenario, ProfileID: item.ProfileID, Channel: item.Channel, Targets: identity.Targets,
+		CandidateCommit: item.GitCommitHash, ArtifactDigest: item.ArtifactDigest, PolicyVersion: review.Identity.PolicyVersion,
+		CandidateID: item.CandidateID, DestinationRevisionID: item.DestinationRevisionID,
 	}
-	for _, target := range targets {
-		if counts[target] == 0 {
-			return false
-		}
-		counts[target]--
+	if item.CandidateID != "" {
+		expected.AuthorizationEpoch = item.AuthorizationEpoch
 	}
-	return true
-}
-
-func isPredecessor(item *releases.Release, identity readiness.ReviewIdentity) bool {
-	return item != nil && item.Status == releases.StatusPublished && item.Channel == identity.Channel && item.GitCommitHash != identity.CandidateCommit && sameTargetSet(item.Platforms, identity.Targets)
+	key, err := expected.Key()
+	storedKey, storedErr := review.Identity.Key()
+	if err == nil && storedErr == nil && key == item.ReadinessReviewKey && storedKey == key {
+		predecessor.PolicyVersion = review.Identity.PolicyVersion
+	}
+	return predecessor, nil
 }

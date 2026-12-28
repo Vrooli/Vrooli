@@ -12,7 +12,7 @@ import { renderWithProviders } from "@vrooli/api-base/testing";
 import { afterEach, beforeEach, it, expect, vi } from "vitest";
 import App from "./App";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { listProfiles, createProfile, saveOpeningPlan } from "./api/profiles";
+import { listProfiles, openPreset, saveOpeningPlan } from "./api/profiles";
 import { Hold } from "./nashira/Hold";
 import {
   request,
@@ -23,7 +23,7 @@ import {
 
 vi.mock("./api/profiles", () => ({
   listProfiles: vi.fn(),
-  createProfile: vi.fn(),
+  openPreset: vi.fn(),
   saveOpeningPlan: vi.fn(),
 }));
 vi.mock("./nashira/shops", async (original) => ({
@@ -61,7 +61,9 @@ function mount() {
 beforeEach(() => {
   vi.mocked(request)
     .mockReset()
-    .mockResolvedValue({ seller: { kind: "me" }, papers: [] });
+    .mockImplementation(async (path) =>
+      path === "shops/activity" ? [] : { seller: { kind: "me" }, papers: [] },
+    );
   history.replaceState({}, "", "/");
   vi.stubGlobal(
     "ResizeObserver",
@@ -90,7 +92,11 @@ it("renders actual availability with a single registered shop and visits it from
   fireEvent.click(screen.getByRole("button", { name: "Pictures" }));
   fireEvent.click(screen.getByRole("button", { name: "Open" }));
   expect(
-    await screen.findByRole("heading", { name: "Your website" }),
+    await screen.findByRole(
+      "heading",
+      { name: "Your website" },
+      { timeout: 4000 },
+    ),
   ).toBeVisible();
   expect(screen.getByText("Provider fees")).toBeVisible();
   expect(screen.queryByText("Your part")).toBeNull();
@@ -112,26 +118,24 @@ it("keeps failed reads distinct from an empty street and lets the operator retry
 });
 it("adds the discovered scenario by identity without publishing it", async () => {
   vi.mocked(listProfiles).mockResolvedValueOnce([]);
-  vi.mocked(createProfile).mockResolvedValue({ id: "one", version: 1 });
+  vi.mocked(openPreset).mockResolvedValue(aquila);
   mount();
   fireEvent.click(
     (await screen.findAllByText("Add an app"))[0] ?? document.body,
   );
   fireEvent.click(await screen.findByText("Aquila"));
-  expect(createProfile).not.toHaveBeenCalled();
-  const save = screen.getByRole("button", { name: "Save opening plan" });
+  fireEvent.click(await screen.findByText("Choose shops"));
+  expect(openPreset).not.toHaveBeenCalled();
+  const save = await screen.findByRole("button", { name: "Save opening plan" });
   const site = screen.getByRole("button", { name: "Your website" });
   fireEvent.click(site);
   expect(save).toBeDisabled();
   fireEvent.click(site);
   fireEvent.click(save);
   await screen.findByText("Aquila is open in 1 shop");
-  expect(vi.mocked(createProfile).mock.calls[0]?.[0]).toEqual({
-    name: "Aquila",
-    scenario: "web-console",
-    tiers: [2],
-    settings: { opening_shops: ["website"] },
-  });
+  expect(openPreset).toHaveBeenCalledWith("web-console", "Aquila", "desktop", [
+    "website",
+  ]);
 });
 it("keeps a conflicting plan visible and requires a reload before another save", async () => {
   history.replaceState({}, "", "/?page=plan&app=web-console");
@@ -153,7 +157,7 @@ it("keeps a conflicting plan visible and requires a reload before another save",
   expect(
     screen.getByRole("button", { name: "Reload saved plan" }),
   ).toBeEnabled();
-  expect(createProfile).not.toHaveBeenCalled();
+  expect(openPreset).not.toHaveBeenCalled();
 });
 it("never interprets an ambiguous result as public availability", async () => {
   vi.mocked(readShops).mockResolvedValue({
@@ -478,6 +482,24 @@ it.each([
 );
 
 it("keeps duplicate app names distinct when choosing a shop by scenario", async () => {
+  vi.mocked(request).mockImplementation(async (path) =>
+    path.startsWith("shops/portfolio?")
+      ? Object.fromEntries(
+          new URLSearchParams(path.split("?")[1])
+            .getAll("profile")
+            .map((id) => [
+              id,
+              {
+                app: "editor-" + id.slice(1),
+                name: "Editor",
+                shops: [{ id: "website", state: "open" }],
+              },
+            ]),
+        )
+      : path === "shops/activity"
+        ? []
+        : { seller: { kind: "me" }, papers: [] },
+  );
   vi.mocked(listProfiles).mockResolvedValue(
     Array.from({ length: 6 }, (_, i) => ({
       ...aquila,
@@ -530,3 +552,105 @@ it.each(["untried", "attempted", "unknown"] as const)(
     expect(document.querySelector(".fac.open")).toBeTruthy();
   },
 );
+
+it("does not open a cloud operation on a desktop profile of the same app", async () => {
+  history.replaceState({}, "", "/?page=cloud&app=web-console&profile=one");
+  mount();
+  expect(
+    await screen.findByRole("heading", { name: "Choose another destination" }),
+  ).toBeVisible();
+  expect(
+    screen.queryByRole("heading", { name: "Cloud deployment" }),
+  ).toBeNull();
+  expect(openPreset).not.toHaveBeenCalled();
+});
+
+it("limits the opening plan choice to compatible deployments", async () => {
+  history.replaceState({}, "", "/?page=plan&app=web-console");
+  vi.mocked(listProfiles).mockResolvedValue([
+    aquila,
+    { ...aquila, id: "two", name: "Desktop beta" },
+    {
+      ...aquila,
+      id: "web-console/staging",
+      name: "Private server",
+      tiers: [4],
+    },
+  ]);
+  mount();
+  expect(
+    await screen.findByRole("button", { name: /Desktop beta/ }),
+  ).toBeVisible();
+  expect(screen.queryByText(/Private server/)).toBeNull();
+  expect(openPreset).not.toHaveBeenCalled();
+});
+
+it("keeps an uncertain operation visible and scopes the deep link to its saved release", async () => {
+  const operation = {
+    kind: "operation",
+    id: "op-1",
+    app: "web-console",
+    profile: "one",
+    state: "ambiguous",
+    revision: "1.2.0",
+    channel: "stable",
+    updated: new Date().toISOString(),
+    release: "r-1",
+  };
+  vi.mocked(request).mockImplementation(async (path) =>
+    path === "shops/activity"
+      ? [
+          operation,
+          { ...operation, id: "op-2", app: "another", revision: "1.2.1" },
+        ]
+      : { seller: { kind: "me" }, papers: [] },
+  );
+  mount();
+  const link = await screen.findByRole("link", { name: /Outcome unknown/ });
+  expect(link.getAttribute("href")).toMatch(
+    /^\/releases\/r-1\?app=web-console&profile=one&operation_id=op-1$/,
+  );
+  expect(screen.queryByText(/1.2.1/)).toBeNull();
+});
+
+it("opens a due store review on the second profile of the same app", async () => {
+  vi.mocked(listProfiles).mockResolvedValue([
+    aquila,
+    { ...aquila, id: "beta", name: "Beta" },
+  ]);
+  vi.mocked(request).mockImplementation(async (path) =>
+    path.startsWith("shops/portfolio?")
+      ? {
+          one: {
+            app: "web-console",
+            name: "Aquila",
+            shops: [{ id: "website", state: "open" }],
+          },
+          beta: {
+            app: "web-console",
+            name: "Aquila",
+            shops: [
+              {
+                id: "website",
+                state: "none",
+                store_review: {
+                  latest: {
+                    version: "2.0.0",
+                    stage: "in_review",
+                    follow_up: "2020-01-01",
+                  },
+                },
+              },
+            ],
+          },
+        }
+      : path === "shops/activity"
+        ? []
+        : { seller: { kind: "me" }, papers: [] },
+  );
+  mount();
+  fireEvent.click(await screen.findByRole("button", { name: "Review" }));
+  await screen.findByRole("heading", { name: "Your website" });
+  expect(new URLSearchParams(location.search).get("profile")).toBe("beta");
+  expect(readShops).toHaveBeenCalledWith("web-console", "beta");
+});

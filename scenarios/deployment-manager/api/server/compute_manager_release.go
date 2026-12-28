@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -11,6 +12,7 @@ import (
 	"connectrpc.com/connect"
 	"deployment-manager/releases"
 	"github.com/vrooli/api-core/discovery"
+	"github.com/vrooli/api-core/serviceprincipal"
 	"github.com/vrooli/api-core/servicetoken"
 	credentialauthority "github.com/vrooli/vrooli/packages/credential-authority-go"
 	instancev1 "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/instance"
@@ -19,7 +21,11 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
-const deploymentManagerComputeLifecyclePrincipal = "deployment-manager-compute-lifecycle"
+const (
+	deploymentManagerComputeLifecyclePrincipal = "deployment-manager-compute-lifecycle"
+	computeLifecycleResource                   = "compute-manager-deployment-lifecycle"
+	computeLifecycleScope                      = "compute-manager:deployment-lifecycle"
+)
 
 type cloudComputeLifecycle struct {
 	resolve func(context.Context) (string, error)
@@ -37,13 +43,13 @@ func newCloudComputeLifecycle() *cloudComputeLifecycle {
 	}
 	a.tokens = servicetoken.New(servicetoken.Config{
 		Name:   "deployment-manager Compute Manager lifecycle",
-		Expect: servicetoken.ExpectIdentity(deploymentManagerComputeLifecyclePrincipal, "scenario-authenticator:compute-manager-deployment-lifecycle", "compute-manager:deployment-lifecycle"),
+		Expect: servicetoken.ExpectIdentity(deploymentManagerComputeLifecyclePrincipal, serviceprincipal.AudiencePrefix+computeLifecycleResource, computeLifecycleScope),
 		Credential: func(context.Context) (string, error) {
 			authority, err := credentialauthority.Default()
 			if err != nil {
 				return "", err
 			}
-			id, err := credentialauthority.ParseIdentity("scenario-authenticator/service-principal/" + deploymentManagerComputeLifecyclePrincipal + "/compute-manager")
+			id, err := credentialauthority.ParseIdentity(serviceprincipal.CredentialIdentity(deploymentManagerComputeLifecyclePrincipal, computeLifecycleResource))
 			if err != nil {
 				return "", err
 			}
@@ -92,28 +98,48 @@ func (a *cloudComputeLifecycle) ReleaseCloudCompute(ctx context.Context, request
 }
 
 func destroyReceipt(ctx context.Context, service instanceconnect.InstanceServiceClient, request releases.CloudReleaseRequest) (*instancev1.GetDestroyReceiptResponse, error) {
-	var response *instancev1.GetDestroyReceiptResponse
-	prior, readErr := service.GetDestroyReceipt(ctx, connect.NewRequest(&instancev1.GetDestroyReceiptRequest{IdempotencyKey: request.IdempotencyKey}))
-	if readErr == nil && prior != nil {
-		response = prior.Msg
-	} else if connect.CodeOf(readErr) == connect.CodeNotFound {
-		_, destroyErr := service.DestroyInstance(ctx, connect.NewRequest(&instancev1.DestroyInstanceRequest{Id: request.InstanceID, IdempotencyKey: request.IdempotencyKey}))
-		// The immediate response is not proof. Always reconcile the exact key.
-		prior, readErr = service.GetDestroyReceipt(ctx, connect.NewRequest(&instancev1.GetDestroyReceiptRequest{IdempotencyKey: request.IdempotencyKey}))
-		if readErr != nil {
-			if destroyErr != nil {
-				return nil, fmt.Errorf("destroy reply uncertain (%v) and exact CM release readback unavailable: %w", destroyErr, readErr)
-			}
-			return nil, fmt.Errorf("exact CM release readback unavailable: %w", readErr)
+	read := func() (*instancev1.GetDestroyReceiptResponse, error) {
+		response, err := service.GetDestroyReceipt(ctx, connect.NewRequest(&instancev1.GetDestroyReceiptRequest{IdempotencyKey: request.IdempotencyKey}))
+		if connect.CodeOf(err) == connect.CodeNotFound {
+			return nil, releases.ErrRetirementMissing
 		}
-		if prior != nil {
-			response = prior.Msg
+		if err != nil {
+			return nil, fmt.Errorf("exact CM release receipt lookup failed: %w", err)
 		}
-	} else {
-		return nil, fmt.Errorf("exact CM release receipt lookup failed: %w", readErr)
+		if response == nil {
+			return nil, fmt.Errorf("CM release read returned no response")
+		}
+		return response.Msg, nil
 	}
+	prior, err := read()
+	if !request.AllowRelease || !errors.Is(err, releases.ErrRetirementMissing) {
+		return prior, err
+	}
+	if err := verifyRetirementTarget(ctx, service, request); err != nil {
+		return nil, err
+	}
+	_, destroyErr := service.DestroyInstance(ctx, connect.NewRequest(&instancev1.DestroyInstanceRequest{Id: request.InstanceID, IdempotencyKey: request.IdempotencyKey}))
+	// The immediate response is not proof. Always reconcile the exact key.
+	receipt, readErr := read()
+	if readErr != nil && destroyErr != nil {
+		return nil, fmt.Errorf("destroy reply uncertain (%v) and exact CM release readback unavailable: %w", destroyErr, readErr)
+	}
+	return receipt, readErr
+}
 
-	return response, nil
+// Check the current owner and provider identity before the first request.
+// No receipt lookup, including a lookup on an expired instance, enters here.
+func verifyRetirementTarget(ctx context.Context, service instanceconnect.InstanceServiceClient, request releases.CloudReleaseRequest) error {
+	current, err := service.GetInstance(ctx, connect.NewRequest(&instancev1.GetInstanceRequest{Id: request.InstanceID}))
+	if err != nil || current == nil {
+		return fmt.Errorf("could not verify the current server before retirement")
+	}
+	instance := current.Msg.GetInstance()
+	if instance.GetTenant() != "deployment-manager" || instance.GetId() != request.InstanceID ||
+		instance.GetProvider() != request.Provider || instance.GetProviderInstanceId() != request.ProviderInstanceID {
+		return releases.ErrRetirementTarget
+	}
+	return nil
 }
 
 func releaseResult(request releases.CloudReleaseRequest, response *instancev1.GetDestroyReceiptResponse) (*releases.CloudReleaseResult, error) {
@@ -122,7 +148,7 @@ func releaseResult(request releases.CloudReleaseRequest, response *instancev1.Ge
 	}
 	r := response.GetReceipt()
 	if r.GetIdempotencyKey() != request.IdempotencyKey || r.GetOwner() != "deployment-manager" || r.GetInstanceId() != request.InstanceID || r.GetProvider() != request.Provider || r.GetProviderInstanceId() != request.ProviderInstanceID || r.GetAction() != "release" {
-		return nil, fmt.Errorf("CM release receipt does not match exact operation owner and target")
+		return nil, releases.ErrRetirementTarget
 	}
 	encoded, err := protojson.Marshal(r)
 	if err != nil {

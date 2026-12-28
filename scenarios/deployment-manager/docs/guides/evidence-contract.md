@@ -73,3 +73,167 @@ continues to resolve through the producer's artifact route.
 The release gate matches required targets and evidence by profile and exact
 commit. Every required target must have a passed verdict and a human approval;
 missing, failed, or stale evidence keeps the gate closed.
+
+## Reading a saved release
+
+Open **Versions** and select the release. Its dossier supplies the release,
+review, current health, platform checks and receipts from one read. **Readiness
+checks** returns to that profile and opens its review when the release names
+one. **Prepare another release** opens the build tools without starting a
+build. A link ending in `?prepare=1` opens those tools directly.
+
+The `operation_id` on `ReleaseView` belongs to the same release and profile.
+Older records can have no operation. A conflicting operation in a link
+disables its actions. Queued and running operations refresh every three
+seconds while the page is visible. On completion the page reads the dossier
+again. After a lost response, **Refresh** reads the saved state without
+repeating the request.
+
+**Check downloads** records the expected and observed versions and the
+SHA-512 result for each supported website download. A mismatch can mark
+the release as failed. An installed client's relaunch has its own receipt.
+A publication receipt alone cannot prove the updated app opened.
+
+For cloud releases, **Check service health** asks Scenario to Cloud for a fresh
+sample of the saved deployment. The CLI equivalent is
+`deployment-manager releases observe-cloud-health <operation_id>`. Compare the
+sample time and serving bundle with the original release. A rollback or later
+deployment can change that bundle. The result stays separate from the release
+verdict, journey evidence and recovery decision. If the owner cannot supply a
+new sample, the page keeps the original check labeled with its release time.
+
+Use **Resume verification** for interrupted checks. If Test Genie already
+issued a receipt, use **Check saved journey**. An authorized operator can
+look up that exact receipt even after the original approval expires. Check
+again if the journey is still running. A confirmed failure opens recovery
+for a human decision. For a standalone cloud release, a pass can finish
+publication only while the original approval and evidence remain current.
+Starting a new journey also requires current approval.
+
+If Test Genie ended the run without a usable observation, the journey stays
+**unverified**. Inspect the recorded run outcome and reason. When approval
+lapsed before the request was sent, the operation shows that the check never
+started. Either case lets a release decision maker open **End this release
+without promotion** and hold **Close without promotion**. Deployment Manager
+confirms the exact serving bundle and records the decision. No rollback
+starts. The next reviewed build can compare against the confirmed server.
+
+A missing reply does not prove the check never started. A pending run,
+lost acknowledgment or conflicting receipt must be reconciled before closure.
+
+If the journey passed and evidence changed, open **If the review evidence
+changed** in cloud activity or the release details. A release decision maker
+can hold **Close without promotion**. Deployment Manager checks the serving
+bundle, saves both evidence digests and marks the publication attempt failed.
+This leaves the deployment unchanged and releases the profile for a new
+reviewed build. Inspect **Closure decision and serving bundle** for the
+recorded observation. Only an exact matching cloud preview can use this
+build as a baseline for the next comparison. A rollback still needs separate
+approval from Scenario to Cloud.
+
+The cloud activity panel keeps a different deployment’s operation visible
+and offers to select that deployment before enabling actions. A first
+server order interrupted before enrollment can resume on its staging profile.
+A renewal review records proposed terms and leaves the server expiry unchanged.
+
+If **Scenario to Cloud needs input**, open the deployment and supply the
+requested input directly to Scenario to Cloud under the original request
+key shown in activity. Return to cloud activity and hold **Resume this
+operation** to follow the same request. If the owner canceled it, inspect
+the deployment for any changes before preparing a new release. Cancellation
+does not retire a server.
+
+If approval expires after enrollment, check whether Deployment Manager
+confirmed that no deployment request was sent. Open **Server and lease**
+and hold **Cancel and retire** to release that unused server. This can
+delete server data. Confirm retirement before ordering again. If dispatch
+is uncertain, reconcile the saved deployment with Scenario to Cloud first.
+
+If a staging lease expired or someone already retired the server in Compute
+Manager, open the original order in activity. Choose **Check server order**
+first if the purchase reply was lost. Hold **Import retirement receipt** to
+record that the rental ended. Deployment Manager checks the original purchase,
+price, server and retirement with Compute Manager. It checks any unresolved
+deployment against its saved request in Scenario to Cloud. If the owner
+cannot confirm the outcome, the order stays open.
+
+Importing a receipt sends no shutdown request. It preserves the original
+failure, records who confirmed the decision and prevents further deployment
+or recovery on that server. An expired server cannot prove a healthy
+deployment. No promotion occurs. When no live staging server remains, use
+**Prepare another staging order** for a fresh review.
+
+If this build went live without a rollback target, choose **Inspect deployment**
+to check it in Scenario to Cloud. A release decision maker can hold **Close
+without promotion**. Deployment Manager checks the exact serving bundle again
+and saves the decision alongside the failed verification. The server stays
+unchanged. This also clears a stalled recovery lookup for that direct activation.
+Prepare a fix and review it against the current deployment.
+
+For a governed rollback, **Inspect failed deployment** opens Scenario to Cloud.
+Open **Publication and failure evidence** for the review, current bundle and
+previous release.
+Check the schema and migrations independently. A rollback replaces the
+bundle and leaves the current data in place. Stop if compatibility is uncertain.
+
+After confirming compatibility, copy the **Rollback preview** command into an
+authorized terminal. The Scenario to Cloud CLI returns a preview only. Compare
+the current bundle, deployment, review and last good release. Save
+`receipt.preview_ref`. Any separately approved rollback must keep the same
+deployment, request key, review, release digest, expected bundle checksum
+and data compatibility with that preview reference. Deployment Manager
+cannot authorize a rollback. **Check recovery** looks up that exact operation
+and records its result. Compare the original and recovered journeys separately.
+
+## Preparing a readiness review
+
+For a signed build, choose **Audience** and **Payment model** for this release.
+A private staging check may exercise a commercial product. Declare the model
+being reviewed even when the audience is internal. Expand **declarations from
+the build** to inspect the signed target and the app’s declarations at that
+commit. A missing declaration needs an explicit answer. Refreshing a page
+restores draft choices in this tab. The saved evaluation also records which
+checks applied to that exact candidate and destination.
+
+`GetReviewScope` checks the finalized intent, current profile, signer, target
+and policy. The service reads the local Git objects for the signed commit,
+so uncommitted edits cannot change applicability. A local history missing the
+signed commit needs to be restored. `PrepareReview` checks the same inputs
+again. A conflicting caller declaration is rejected. A declared feature,
+meter or enforcement path still needs its own owner observation.
+
+To see the same facts and earlier declarations from the CLI, use the identity
+of the signed candidate. This command only reads the scope. Include every
+target from the review in the same invocation.
+
+```bash
+deployment-manager readiness-reviews scope "$APP" "$PROFILE_ID" "$COMMIT" \
+  "$ARTIFACT_DIGEST" "$CHANNEL" "$TARGET" --candidate-id "$CANDIDATE_ID" \
+  --destination-revision-id "$DESTINATION_REVISION_ID" \
+  --authorization-epoch "$AUTHORIZATION_EPOCH"
+```
+
+Use **Open this readiness review** to see what remains. Record independent
+checks and confirm goal completion there. Refreshing reads the saved
+evaluation. Preparing again collects new evidence and clears prior approval.
+Approval requires complete current evidence and any active waivers. A cloud
+order or update also checks the exact destination and preview before starting.
+
+## Checks that need an independent owner
+
+Look at the **build and destination** in the review before following up. Compare
+the scenario, profile, commit, artifact, channel and destination with the
+release you intend to change. Keep the original receipt ID when checking an
+interrupted qualification. A result for a different run cannot clear it.
+
+| Check | Evidence needed | Current limit |
+| --- | --- | --- |
+| Database upgrade | Storage Manager must inspect the resolved predecessor and verify either that no migration is necessary or that the full migration preserves data and matches a fresh install. | The upgrade verifier is not connected. With a comparable predecessor this check blocks release and cannot be waived. A migration hygiene report cannot clear it. |
+| Compatibility | Compare the deployed predecessor with the candidate across APIs, configuration, events, persisted data and supported clients. | The comparison service is not configured. Collect the comparison and resolve material differences before requesting independent review. |
+| Monitoring | The target owner must report current health, readiness, logs, metrics, alerts and attribution for this destination. | The automatic check reads a registered cloud deployment. A new server request or a desktop package alone cannot supply that observation. |
+
+Only confirmed absence of a predecessor establishes a first release. Missing
+history leaves the comparison unresolved. Keep these checks visible until
+their owners supply current evidence or the recorded policy permits an
+authorized exception. A package download or a local rehearsal cannot certify
+public availability.

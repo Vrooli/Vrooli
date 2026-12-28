@@ -120,40 +120,43 @@ func (r *SQLRepository) List(ctx context.Context, profileID, commit string, limi
 		limit = 100
 	}
 	p := r.placeholder
-	rows, err := r.db.QueryContext(ctx, fmt.Sprintf(`SELECT id, target_ramp, target_platform,
-		target_os, device_kind, bridge_node_id, bridge_job_id, disposition, evidence_class, run_id, detail, created_at
-		FROM deployment_evidence_verdicts WHERE profile_id = %s AND git_commit_hash = %s
-		ORDER BY created_at DESC, id DESC LIMIT %s`, p(1), p(2), p(3)), profileID, commit, limit)
+	// Limit the verdicts before joining their references. One query keeps an
+	// entire page consistent and avoids waiting for a second SQLite connection.
+	rows, err := r.db.QueryContext(ctx, fmt.Sprintf(`WITH page AS (
+ SELECT id,target_ramp,target_platform,target_os,device_kind,bridge_node_id,bridge_job_id,
+ disposition,evidence_class,run_id,detail,created_at FROM deployment_evidence_verdicts
+ WHERE profile_id=%s AND git_commit_hash=%s ORDER BY created_at DESC,id DESC LIMIT %s
+ )
+ SELECT p.id,p.target_ramp,p.target_platform,p.target_os,p.device_kind,p.bridge_node_id,p.bridge_job_id,
+ p.disposition,p.evidence_class,p.run_id,p.detail,
+ r.producer,r.artifact_id,r.kind,r.checksum,r.size_bytes,r.created_at
+ FROM page p LEFT JOIN deployment_evidence_refs r ON p.id=r.verdict_id
+ ORDER BY p.created_at DESC,p.id DESC,r.created_at ASC,r.artifact_id ASC`, p(1), p(2), p(3)), profileID, commit, limit)
 	if err != nil {
 		return nil, fmt.Errorf("list evidence verdicts: %w", err)
 	}
 	defer rows.Close()
-
 	var out []*commonv1.TargetVerdict
+	var last string
 	for rows.Next() {
 		var id, ramp, platform, osName, evidenceClass, runID, detail string
 		var deviceKind, disposition int32
-		var nodeID, jobID sql.NullString
-		var created time.Time
-		if err := rows.Scan(&id, &ramp, &platform, &osName, &deviceKind, &nodeID, &jobID,
-			&disposition, &evidenceClass, &runID, &detail, &created); err != nil {
+		var nodeID, jobID, producer, artifactID, kind, checksum sql.NullString
+		var size sql.NullInt64
+		var created sql.NullTime
+		if err := rows.Scan(&id, &ramp, &platform, &osName, &deviceKind, &nodeID, &jobID, &disposition, &evidenceClass, &runID, &detail,
+			&producer, &artifactID, &kind, &checksum, &size, &created); err != nil {
 			return nil, fmt.Errorf("scan evidence verdict: %w", err)
 		}
-		refs, err := r.listRefs(ctx, id)
-		if err != nil {
-			return nil, err
+		if len(out) == 0 || last != id {
+			last = id
+			target := &commonv1.EvidenceTarget{Ramp: ramp, Platform: platform, Os: osName, DeviceKind: commonv1.DeviceKind(deviceKind), BridgeNodeId: optionalID(nodeID), BridgeJobId: optionalID(jobID)}
+			out = append(out, &commonv1.TargetVerdict{Target: target, Disposition: commonv1.Disposition(disposition), EvidenceClass: evidenceClass, RunId: runID, Detail: detail})
 		}
-		target := &commonv1.EvidenceTarget{
-			Ramp: ramp, Platform: platform, Os: osName,
-			DeviceKind: commonv1.DeviceKind(deviceKind),
+		if producer.Valid {
+			verdict := out[len(out)-1]
+			verdict.Refs = append(verdict.Refs, &commonv1.EvidenceRef{Producer: producer.String, ArtifactId: artifactID.String, Kind: kind.String, Checksum: checksum.String, SizeBytes: size.Int64, CreatedAt: timestamppb.New(created.Time)})
 		}
-
-		target.BridgeNodeId = optionalID(nodeID)
-		target.BridgeJobId = optionalID(jobID)
-		out = append(out, &commonv1.TargetVerdict{
-			Target: target, Disposition: commonv1.Disposition(disposition), Refs: refs,
-			EvidenceClass: evidenceClass, RunId: runID, Detail: detail,
-		})
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate evidence verdicts: %w", err)
@@ -166,31 +169,6 @@ func optionalID(id sql.NullString) *string {
 		return nil
 	}
 	return &id.String
-}
-
-func (r *SQLRepository) listRefs(ctx context.Context, verdictID string) ([]*commonv1.EvidenceRef, error) {
-	p := r.placeholder
-	rows, err := r.db.QueryContext(ctx, fmt.Sprintf(`SELECT producer, artifact_id, kind,
-		checksum, size_bytes, created_at FROM deployment_evidence_refs WHERE verdict_id = %s
-		ORDER BY created_at ASC`, p(1)), verdictID)
-	if err != nil {
-		return nil, fmt.Errorf("list evidence references: %w", err)
-	}
-	defer rows.Close()
-	var refs []*commonv1.EvidenceRef
-	for rows.Next() {
-		var producer, artifactID, kind, checksum string
-		var size int64
-		var created time.Time
-		if err := rows.Scan(&producer, &artifactID, &kind, &checksum, &size, &created); err != nil {
-			return nil, fmt.Errorf("scan evidence reference: %w", err)
-		}
-		refs = append(refs, &commonv1.EvidenceRef{
-			Producer: producer, ArtifactId: artifactID,
-			Kind: kind, Checksum: checksum, SizeBytes: size, CreatedAt: timestamppb.New(created),
-		})
-	}
-	return refs, rows.Err()
 }
 
 func optionalString(value *string) any {

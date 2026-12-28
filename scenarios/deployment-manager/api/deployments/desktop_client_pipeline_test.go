@@ -12,6 +12,36 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
+func TestPrivateInstallerRequestsSharedRuntimeReadiness(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var envelope pipelinev1.PipelineRunRequest
+		body, err := io.ReadAll(r.Body)
+		if err != nil || proto.Unmarshal(body, &envelope) != nil {
+			t.Error("invalid pipeline request")
+			http.Error(w, "bad input", http.StatusBadRequest)
+			return
+		}
+		cfg := envelope.GetConfig()
+		if cfg.GetStrategyId() != "electron-optimized" || !cfg.GetOptimizationProfile().GetSharedRuntimeReadiness() ||
+			cfg.GetLocationMode() != "staging" || cfg.GetArtifactTrustMode() != "development-local" ||
+			cfg.GetSign() || cfg.GetPublish() || cfg.GetDistribute() || cfg.GetDeploy() != nil {
+			t.Error("private runtime must launch on critical readiness without signing or publishing")
+		}
+		w.Header().Set("Content-Type", "application/proto")
+		response, err := proto.Marshal(&pipelinev1.PipelineRunResponse{PipelineId: "job-1"})
+		if err != nil {
+			t.Error(err)
+		}
+		_, _ = w.Write(response)
+	}))
+	defer server.Close()
+	client := &DesktopPackagerClient{httpClient: server.Client(), baseURL: server.URL}
+	id, err := client.Pack(t.Context(), "web-console", "linux", "key")
+	if id != "job-1" || err != nil {
+		t.Fatalf("private job %q: %v", id, err)
+	}
+}
+
 func TestRunPublishPipelineConnectRequestsDeployOnly(t *testing.T) {
 	signatures := candidateAppImageSignatures(&releases.CandidateRecord{Candidate: releases.Candidate{Artifacts: []releases.CandidateArtifact{
 		{Target: releases.TargetIdentity{ID: "linux-x64", OS: "linux", Format: "AppImage"}, SignatureDigest: "sha512:approved", SignerRef: "release-authority"},

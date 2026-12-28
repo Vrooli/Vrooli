@@ -51,8 +51,13 @@ func (s releasesService) releaseEnvelopeOne(ctx context.Context, value *structpb
 	if !ok {
 		return nil, connect.NewError(connect.CodeInternal, errors.New("release response is not an object"))
 	}
-	item, ok := raw[key].(map[string]interface{})
-	if !ok {
+	// Get, Verify and Reconcile write the release directly. Older adapters
+	// placed the same row inside a "release" envelope.
+	item := raw
+	if nested, present := raw[key]; present {
+		item, _ = nested.(map[string]interface{})
+	}
+	if stringValue(item["id"]) == "" || stringValue(item["profile_id"]) == "" {
 		return nil, connect.NewError(connect.CodeInternal, errors.New("release response is missing a release"))
 	}
 	view, err := releaseView(item)
@@ -117,35 +122,36 @@ func (s releasesService) loadReleaseIdentities(ctx context.Context, view *releas
 }
 
 func (s releasesService) loadReleaseReceipts(ctx context.Context, view *releasesv1.ReleaseView) error {
-	if receipts, ok := s.releaseIdentity.(releases.PublicationReceiptRepository); ok {
+	if receipts, ok := s.releaseIdentity.(releases.PublicationReceiptRepository); ok && len(view.PublicationReceipts) == 0 {
 		stored, err := receipts.ListPublicationReceipts(ctx, view.GetReleaseId())
 		if err != nil {
 			return connect.NewError(connect.CodeInternal, fmt.Errorf("load publication receipts for %q: %w", view.GetReleaseId(), err))
 		}
-		for _, receipt := range stored {
-			value := receipt.Proto()
-			view.PublicationReceipts = append(view.PublicationReceipts, value)
-		}
+		view.PublicationReceipts = receiptProtos(stored)
 	}
-	if receipts, ok := s.releaseIdentity.(releases.RecoveryReceiptRepository); ok {
+	if receipts, ok := s.releaseIdentity.(releases.RecoveryReceiptRepository); ok && len(view.RecoveryReceipts) == 0 {
 		stored, err := receipts.ListRecoveryReceipts(ctx, view.GetReleaseId())
 		if err != nil {
 			return connect.NewError(connect.CodeInternal, fmt.Errorf("load recovery receipts for %q: %w", view.GetReleaseId(), err))
 		}
-		for _, receipt := range stored {
-			view.RecoveryReceipts = append(view.RecoveryReceipts, receipt.Proto())
-		}
+		view.RecoveryReceipts = receiptProtos(stored)
 	}
-	if receipts, ok := s.releaseIdentity.(releases.ClientUpdateReceiptRepository); ok {
+	if receipts, ok := s.releaseIdentity.(releases.ClientUpdateReceiptRepository); ok && len(view.ClientUpdateReceipts) == 0 {
 		stored, err := receipts.ListClientUpdateReceipts(ctx, view.GetReleaseId())
 		if err != nil {
 			return connect.NewError(connect.CodeInternal, fmt.Errorf("load client update receipts for %q: %w", view.GetReleaseId(), err))
 		}
-		for _, receipt := range stored {
-			view.ClientUpdateReceipts = append(view.ClientUpdateReceipts, receipt.Proto())
-		}
+		view.ClientUpdateReceipts = receiptProtos(stored)
 	}
 	return nil
+}
+
+func receiptProtos[T any, R interface{ Proto() T }](receipts []R) []T {
+	var values []T
+	for _, receipt := range receipts {
+		values = append(values, receipt.Proto())
+	}
+	return values
 }
 
 func releaseView(value interface{}) (*releasesv1.ReleaseView, error) {
@@ -154,7 +160,8 @@ func releaseView(value interface{}) (*releasesv1.ReleaseView, error) {
 		return nil, connect.NewError(connect.CodeInternal, errors.New("release record is malformed"))
 	}
 	view := &releasesv1.ReleaseView{
-		ReleaseId: stringValue(raw["id"]), ProfileId: stringValue(raw["profile_id"]), DeploymentId: stringValue(raw["deployment_id"]), GitCommitHash: stringValue(raw["git_commit_hash"]),
+		OperationId: stringValue(raw["operation_id"]),
+		ReleaseId:   stringValue(raw["id"]), ProfileId: stringValue(raw["profile_id"]), DeploymentId: stringValue(raw["deployment_id"]), GitCommitHash: stringValue(raw["git_commit_hash"]),
 		ArtifactDigest: stringValue(raw["artifact_digest"]), CandidateId: stringValue(raw["candidate_id"]), DestinationRevisionId: stringValue(raw["destination_revision_id"]),
 		AuthorizationEpoch: uint64Value(raw["authorization_epoch"]), ReadinessReviewKey: stringValue(raw["readiness_review_key"]), ReleaseVersion: stringValue(raw["release_version"]),
 		Channel: stringValue(raw["channel"]), Status: stringValue(raw["status"]), ReleaseNotes: stringValue(raw["release_notes"]), ReleasedBy: stringValue(raw["released_by"]),
@@ -170,6 +177,20 @@ func releaseView(value interface{}) (*releasesv1.ReleaseView, error) {
 		}
 	}
 
+	if checks, ok := raw["verification_evidence"].([]interface{}); ok {
+		for _, item := range checks {
+			check, ok := item.(map[string]interface{})
+			if !ok {
+				return nil, connect.NewError(connect.CodeInternal, errors.New("release verification record is malformed"))
+			}
+			view.VerificationEvidence = append(view.VerificationEvidence, &releasesv1.ReleaseVerificationView{
+				Platform: stringValue(check["platform"]), Channel: stringValue(check["channel"]),
+				ExpectedVersion: stringValue(check["expected_version"]), ObservedVersion: stringValue(check["observed_version"]),
+				Sha512Match: boolValue(check["sha512_match"]), Match: boolValue(check["match"]),
+				CheckedAt: timestampValue(check["checked_at"]), Error: stringValue(check["error"]),
+			})
+		}
+	}
 	if err := decodeReceipts(raw, view); err != nil {
 		return nil, err
 	}

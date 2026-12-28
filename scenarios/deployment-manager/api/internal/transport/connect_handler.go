@@ -45,7 +45,10 @@ type Handler struct {
 	releaseOperation                   http.HandlerFunc
 	releaseOperationIndex              http.HandlerFunc
 	releaseOperationResume             http.HandlerFunc
+	checkStagingOrder                  http.HandlerFunc
+	stagingTargetResolver              stagingTargetResolver
 	releaseOperationVerificationResume http.HandlerFunc
+	releaseOperationCloseUnapproved    http.HandlerFunc
 	releaseOperationTeardown           http.HandlerFunc
 	releaseOperationLeaseRenewal       http.HandlerFunc
 	releaseOperationRecoveryReconcile  http.HandlerFunc
@@ -63,6 +66,7 @@ type Handler struct {
 	candidateIntentValidator           func(context.Context, releases.CandidateIntent) error
 	candidateIntentAuthorize           func(context.Context) error
 	candidatePreparationContext        func(context.Context, string) (releases.CandidatePreparationContext, error)
+	cloudInventory                     deployments.CloudDeploymentReader
 	candidateQualification             CandidateQualificationClient
 }
 
@@ -80,7 +84,7 @@ func (h *Handler) WithCandidateQualificationClient(client CandidateQualification
 // CandidateArtifactMaterializer is the owner API used after a DM intent is
 // durably allocated and before a finalized candidate is registered.
 type CandidateArtifactMaterializer interface {
-	MaterializeCandidateArtifact(context.Context, string, *pipelinev1.CandidateIntent) (*pipelinev1.MaterializeCandidateArtifactResponse, error)
+	MaterializeCandidateArtifact(context.Context, *pipelinev1.MaterializeCandidateArtifactRequest) (*pipelinev1.MaterializeCandidateArtifactResponse, error)
 }
 
 func (h *Handler) WithCandidateArtifactMaterializer(materializer CandidateArtifactMaterializer) *Handler {
@@ -169,6 +173,16 @@ func (h *Handler) WithReleaseOperationIndexHandler(handler http.HandlerFunc) *Ha
 // action to the typed release service.
 func (h *Handler) WithReleaseOperationResumeHandler(handler http.HandlerFunc) *Handler {
 	h.releaseOperationResume = handler
+	return h
+}
+
+func (h *Handler) WithCheckStagingOrderHandler(handler http.HandlerFunc) *Handler {
+	h.checkStagingOrder = handler
+	return h
+}
+
+func (h *Handler) WithReleaseOperationClosureHandler(handler http.HandlerFunc) *Handler {
+	h.releaseOperationCloseUnapproved = handler
 	return h
 }
 
@@ -408,6 +422,10 @@ func codeForStatus(status int) connect.Code {
 		return connect.CodeNotFound
 	case http.StatusConflict:
 		return connect.CodeAlreadyExists
+	case http.StatusPreconditionFailed:
+		return connect.CodeFailedPrecondition
+	case http.StatusServiceUnavailable:
+		return connect.CodeUnavailable
 	case http.StatusUnauthorized:
 		return connect.CodeUnauthenticated
 	case http.StatusForbidden:

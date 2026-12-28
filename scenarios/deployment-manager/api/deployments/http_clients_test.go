@@ -316,6 +316,8 @@ func TestHTTPCloudDeploymentClientAppliesTheReviewedPlanAndRequiresDurableReceip
 			} else {
 				_, _ = w.Write([]byte(`{"operations":[{"operationId":"op-1","requestKey":"dm-cloud:release-op-1"}]}`))
 			}
+		case "/vrooli.scenario_to_cloud.v1.operations.OperationsService/GetOperation":
+			_, _ = w.Write([]byte(`{"operationId":"op-1","deploymentId":"dep-1","requestKey":"dm-cloud:release-op-1","state":"succeeded"}`))
 		case "/api/v1/deployments/dep-1":
 			call := statusCalls.Add(1)
 			status := "deploying"
@@ -324,7 +326,7 @@ func TestHTTPCloudDeploymentClientAppliesTheReviewedPlanAndRequiresDurableReceip
 			}
 			_, _ = w.Write([]byte(`{"deployment":{"status":"` + status + `"}}`))
 		case "/api/v1/deployments/dep-1/receipt":
-			_, _ = w.Write([]byte(`{"receipt":{"schema_version":1,"deployment_id":"dep-1","scenario_id":"demo","target_kind":"vps","destination_id":"sha256:target","destination_host":"vps.example","destination_workdir":"/srv/demo","destination_domain":"demo.example","bundle_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","outcome":"deployed","health":"healthy","external_receipt":"scenario-to-cloud:dep-1","observed_at":"` + time.Now().UTC().Format(time.RFC3339) + `","producer_ref":"scenario-to-cloud","target_key":"host:vps.example","release_digest":"` + strings.Repeat("a", 64) + `"}}`))
+			_, _ = w.Write([]byte(`{"receipt":{"schema_version":1,"deployment_id":"dep-1","operation_id":"op-1","scenario_id":"demo","target_kind":"vps","destination_id":"sha256:target","destination_host":"vps.example","destination_workdir":"/srv/demo","destination_domain":"demo.example","bundle_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","outcome":"deployed","health":"healthy","external_receipt":"scenario-to-cloud:dep-1","observed_at":"` + time.Now().UTC().Format(time.RFC3339) + `","producer_ref":"scenario-to-cloud","target_key":"host:vps.example","release_digest":"` + strings.Repeat("a", 64) + `"}}`))
 		case "/api/v1/deployments/dep-1/health/observation":
 			observationCalls.Add(1)
 			_, _ = w.Write([]byte(healthyObservationJSON("dep-1", "sha256:"+strings.Repeat("a", 64), time.Now().UTC())))
@@ -334,7 +336,7 @@ func TestHTTPCloudDeploymentClientAppliesTheReviewedPlanAndRequiresDurableReceip
 			}
 			_, _ = w.Write([]byte(`{"schema_version":"1","evidence":{"schema_version":"1","profile_id":"cloud-launch-v1","release_digest":"` + strings.Repeat("a", 64) + `","target_key":"host:vps.example","cells":[{"case_id":"GOV-05","lane":"api","disposition":"passed","required":true,"record_id":"rec-1","receipt_refs":["cloud-target:op-1:GOV-05"]}],"required_cells":1,"passed":true,"producer_ref":"scenario-to-cloud"}}`))
 		case "/api/v1/deployments/dep-1/publication":
-			_, _ = w.Write([]byte(`{"schema_version":"1","publication":{"id":"pub-1","request_key":"req-1","review_ref":"rr-1","release_digest":"` + strings.Repeat("a", 64) + `","state":"published","activated_release_digest":"` + strings.Repeat("a", 64) + `","predecessor_release_digest":"` + strings.Repeat("9", 64) + `","target_key":"host:vps.example"}}`))
+			_, _ = w.Write([]byte(`{"schema_version":"1","publication":{"id":"pub-1","operation_id":"op-1","deployment_id":"dep-1","request_key":"req-1","review_ref":"rr-1","release_digest":"` + strings.Repeat("a", 64) + `","state":"published","activated_release_digest":"` + strings.Repeat("a", 64) + `","predecessor_release_digest":"` + strings.Repeat("9", 64) + `","target_key":"host:vps.example"}}`))
 		default:
 			http.NotFound(w, r)
 		}
@@ -383,10 +385,12 @@ func TestHTTPCloudDeploymentClientRejectsReceiptWithoutHealthyObservation(t *tes
 			_, _ = w.Write([]byte(`{"operation_id":"op-3"}`))
 		case "/vrooli.scenario_to_cloud.v1.operations.OperationsService/ListDeploymentOperations":
 			_, _ = w.Write([]byte(`{"operations":[]}`))
+		case "/vrooli.scenario_to_cloud.v1.operations.OperationsService/GetOperation":
+			_, _ = w.Write([]byte(`{"operationId":"op-3","deploymentId":"dep-3","requestKey":"dm-cloud:release-op-3","state":"succeeded"}`))
 		case "/api/v1/deployments/dep-3":
 			_, _ = w.Write([]byte(`{"deployment":{"status":"deployed"}}`))
 		case "/api/v1/deployments/dep-3/receipt":
-			_, _ = w.Write([]byte(`{"receipt":{"schema_version":1,"deployment_id":"dep-3","scenario_id":"demo","target_kind":"vps","destination_id":"sha256:target","destination_host":"vps.example","destination_workdir":"/srv/demo","destination_domain":"demo.example","bundle_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","outcome":"deployed","health":"healthy","external_receipt":"scenario-to-cloud:dep-3","observed_at":"` + time.Now().UTC().Format(time.RFC3339) + `","producer_ref":"scenario-to-cloud","target_key":"host:vps.example","release_digest":"` + strings.Repeat("a", 64) + `"}}`))
+			_, _ = w.Write([]byte(`{"receipt":{"schema_version":1,"deployment_id":"dep-3","operation_id":"op-3","scenario_id":"demo","target_kind":"vps","destination_id":"sha256:target","destination_host":"vps.example","destination_workdir":"/srv/demo","destination_domain":"demo.example","bundle_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","outcome":"deployed","health":"healthy","external_receipt":"scenario-to-cloud:dep-3","observed_at":"` + time.Now().UTC().Format(time.RFC3339) + `","producer_ref":"scenario-to-cloud","target_key":"host:vps.example","release_digest":"` + strings.Repeat("a", 64) + `"}}`))
 		case "/api/v1/deployments/dep-3/health/observation":
 			body := strings.Replace(healthyObservationJSON("dep-3", "sha256:"+strings.Repeat("a", 64), time.Now().UTC()), "HEALTH_STATUS_HEALTHY", "HEALTH_STATUS_UNHEALTHY", 1)
 			_, _ = w.Write([]byte(body))
@@ -426,6 +430,8 @@ func TestHTTPCloudDeploymentClientRetriesPreAdmissionFailureWithSameIdentity(t *
 			acceptedCalls.Add(1)
 			w.WriteHeader(http.StatusAccepted)
 			_, _ = w.Write([]byte(`{"operation_id":"s2c-op-retry"}`))
+		case "/vrooli.scenario_to_cloud.v1.operations.OperationsService/GetOperation":
+			_, _ = w.Write([]byte(`{"operationId":"s2c-op-retry","deploymentId":"dep-retry","requestKey":"dm-cloud:release-op-retry","state":"succeeded"}`))
 		case "/api/v1/deployments/dep-retry":
 			_, _ = w.Write([]byte(`{"deployment":{"status":"deployed"}}`))
 		case "/api/v1/deployments/dep-retry/receipt":
@@ -453,8 +459,8 @@ func TestHTTPCloudDeploymentClientRetriesPreAdmissionFailureWithSameIdentity(t *
 		t.Fatalf("persisted deployment identity = %q", deploymentID)
 	}
 	request.ExistingDeploymentID = deploymentID
-	if _, err := client.DeployCloud(context.Background(), request); err == nil {
-		t.Fatal("incomplete fixture receipt should be rejected after accepted retry")
+	if _, err := client.DeployCloud(context.Background(), request); err == nil || !strings.Contains(err.Error(), "incomplete or unhealthy receipt") {
+		t.Fatalf("expected receipt validation after accepted retry, got %v", err)
 	}
 	if createCalls.Load() != 1 || executeCalls.Load() != 2 || acceptedCalls.Load() != 1 || ownerOperationID != "s2c-op-retry" {
 		t.Fatalf("create/execute/accepted/owner-op = %d/%d/%d/%q", createCalls.Load(), executeCalls.Load(), acceptedCalls.Load(), ownerOperationID)
@@ -563,7 +569,7 @@ func TestHTTPCloudDeploymentClientReattachesToSavedPendingOperation(t *testing.T
 			return nil
 		},
 	})
-	if err == nil || operationReads.Load() < 2 {
+	if !errors.Is(err, context.Canceled) || operationReads.Load() != 1 {
 		t.Fatalf("DeployCloud error=%v, operation reads=%d", err, operationReads.Load())
 	}
 	if createCalls.Load() != 0 || executeCalls.Load() != 0 || listCalls.Load() != 0 {
@@ -588,6 +594,8 @@ func TestHTTPCloudDeploymentClientRejectsIncompleteReceipt(t *testing.T) {
 			_, _ = w.Write([]byte(`{"operation_id":"op-2"}`))
 		case "/vrooli.scenario_to_cloud.v1.operations.OperationsService/ListDeploymentOperations":
 			_, _ = w.Write([]byte(`{"operations":[]}`))
+		case "/vrooli.scenario_to_cloud.v1.operations.OperationsService/GetOperation":
+			_, _ = w.Write([]byte(`{"operationId":"op-2","deploymentId":"dep-2","requestKey":"dm-cloud:release-op-2","state":"succeeded"}`))
 		case "/api/v1/deployments/dep-2":
 			_, _ = w.Write([]byte(`{"deployment":{"status":"deployed"}}`))
 		case "/api/v1/deployments/dep-2/receipt":
@@ -598,8 +606,8 @@ func TestHTTPCloudDeploymentClientRejectsIncompleteReceipt(t *testing.T) {
 	}))
 	defer srv.Close()
 	client := &HTTPCloudHealthClient{httpClient: srv.Client(), baseURL: srv.URL, pollInterval: time.Millisecond}
-	if _, err := client.DeployCloud(context.Background(), &CloudDeploymentRequest{RequestKey: "dm-cloud:release-op-2", Manifest: json.RawMessage(`{"scenario":{"id":"demo"}}`)}); err == nil {
-		t.Fatal("incomplete receipt was accepted")
+	if _, err := client.DeployCloud(context.Background(), &CloudDeploymentRequest{RequestKey: "dm-cloud:release-op-2", Manifest: json.RawMessage(`{"scenario":{"id":"demo"}}`)}); err == nil || !strings.Contains(err.Error(), "incomplete or unhealthy receipt") {
+		t.Fatalf("expected incomplete receipt error, got %v", err)
 	}
 }
 

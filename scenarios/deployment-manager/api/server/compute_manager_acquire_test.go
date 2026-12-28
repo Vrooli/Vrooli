@@ -213,9 +213,21 @@ func TestCloudComputeAcquirerKeepsMissingReceiptReadbackAmbiguous(t *testing.T) 
 	server := acquireCMServer(t, fixture)
 	defer server.Close()
 	acquirer := &cloudComputeLifecycle{tokens: testComputeTokens(), resolve: func(context.Context) (string, error) { return server.URL, nil }, client: server.Client()}
-	_, err := acquirer.AcquireCloudCompute(context.Background(), approvedAcquireRequest("stable-key"))
-	if err == nil || !strings.Contains(err.Error(), "ambiguous") || fixture.acquireCalls != 0 {
-		t.Fatalf("err=%v calls=%d", err, fixture.acquireCalls)
+	for _, viaDiscovery := range []bool{false, true} {
+		if viaDiscovery {
+			acquirer.resolve = func(context.Context) (string, error) { return "", errors.New("discovery unavailable") }
+		}
+		for _, tc := range []struct {
+			expected bool
+			want     error
+		}{{false, releases.ErrCloudAcquireUnsent}, {true, releases.ErrCloudAcquireAmbiguous}} {
+			req := approvedAcquireRequest("stable-key")
+			req.ReceiptExpected = tc.expected
+			_, err := acquirer.AcquireCloudCompute(context.Background(), req)
+			if !errors.Is(err, tc.want) || fixture.acquireCalls != 0 {
+				t.Fatalf("discovery=%t previous=%t err=%v want=%v calls=%d", viaDiscovery, tc.expected, err, tc.want, fixture.acquireCalls)
+			}
+		}
 	}
 }
 
@@ -251,7 +263,7 @@ func TestCloudComputeEnrollerUsesStableReceiptAndAcceptsOnlyExactReadyEvidence(t
 			server := acquireCMServer(t, fixture)
 			defer server.Close()
 			adapter := &cloudComputeLifecycle{tokens: testComputeTokens(), resolve: func(context.Context) (string, error) { return server.URL, nil }, client: server.Client()}
-			result, err := adapter.EnrollCloudCompute(context.Background(), releases.CloudEnrollmentRequest{IdempotencyKey: "stable-enrollment", AcquisitionIdempotencyKey: "stable-acquire", InstanceID: "cm-fixture-1"})
+			result, err := adapter.EnrollCloudCompute(context.Background(), releases.CloudEnrollmentRequest{AuthorizationCheck: func(context.Context) error { return nil }, IdempotencyKey: "stable-enrollment", AcquisitionIdempotencyKey: "stable-acquire", InstanceID: "cm-fixture-1"})
 			if tc.wantError != nil {
 				if err == nil || !errors.Is(err, tc.wantError) || fixture.enrollCalls != 0 {
 					t.Fatalf("result=%+v err=%v enroll calls=%d", result, err, fixture.enrollCalls)
@@ -274,11 +286,11 @@ func TestCloudComputeEnrollerReconcilesLostEnrollReplyAndRejectsWrongTarget(t *t
 	server := acquireCMServer(t, fixture)
 	defer server.Close()
 	adapter := &cloudComputeLifecycle{tokens: testComputeTokens(), resolve: func(context.Context) (string, error) { return server.URL, nil }, client: server.Client()}
-	result, err := adapter.EnrollCloudCompute(context.Background(), releases.CloudEnrollmentRequest{IdempotencyKey: "stable-enrollment", AcquisitionIdempotencyKey: "stable-acquire", InstanceID: "cm-fixture-1"})
+	result, err := adapter.EnrollCloudCompute(context.Background(), releases.CloudEnrollmentRequest{AuthorizationCheck: func(context.Context) error { return nil }, IdempotencyKey: "stable-enrollment", AcquisitionIdempotencyKey: "stable-acquire", InstanceID: "cm-fixture-1"})
 	if err != nil || result == nil || result.State != "ready" || fixture.enrollCalls != 1 || fixture.enrollmentReads != 2 {
 		t.Fatalf("result=%+v err=%v calls=%d reads=%d", result, err, fixture.enrollCalls, fixture.enrollmentReads)
 	}
-	_, err = adapter.EnrollCloudCompute(context.Background(), releases.CloudEnrollmentRequest{IdempotencyKey: "stable-enrollment", AcquisitionIdempotencyKey: "stable-acquire", InstanceID: "cm-other"})
+	_, err = adapter.EnrollCloudCompute(context.Background(), releases.CloudEnrollmentRequest{AuthorizationCheck: func(context.Context) error { return nil }, IdempotencyKey: "stable-enrollment", AcquisitionIdempotencyKey: "stable-acquire", InstanceID: "cm-other"})
 	if err == nil || !errors.Is(err, releases.ErrCloudEnrollmentAmbiguous) || fixture.enrollCalls != 1 {
 		t.Fatalf("wrong target err=%v calls=%d", err, fixture.enrollCalls)
 	}
@@ -289,7 +301,7 @@ func readyOrPendingEnrollment(key string, state instancev1.EnrollmentState, mach
 }
 
 func approvedAcquireRequest(key string) releases.CloudAcquireRequest {
-	return releases.CloudAcquireRequest{IdempotencyKey: key, Provider: "hetzner", Region: "nbg1", Size: "cx23", CapCurrency: "USD", CapMonthlyMinor: 709, CapTaxBasis: "pre-tax"}
+	return releases.CloudAcquireRequest{AuthorizationCheck: func(context.Context) error { return nil }, IdempotencyKey: key, Provider: "hetzner", Region: "nbg1", Size: "cx23", CapCurrency: "USD", CapMonthlyMinor: 709, CapTaxBasis: "pre-tax"}
 }
 func newAcquireCMFixture() (*acquireCMFixture, time.Time) {
 	now := time.Now().UTC()

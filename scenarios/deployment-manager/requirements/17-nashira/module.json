@@ -292,6 +292,24 @@
       ],
       "validation": [
         {
+          "type": "test",
+          "ref": "api/handlers/storepackage/submissions_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/handlers/shops/store_review_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/nashira/StoreReviewPanel.test.tsx",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
           "type": "manual",
           "ref": "docs/guides/device-receipts.md",
           "phase": "business",
@@ -328,6 +346,24 @@
         "nashira"
       ],
       "validation": [
+        {
+          "type": "test",
+          "ref": "api/handlers/storepackage/submissions_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/handlers/shops/store_review_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/nashira/StoreReviewPanel.test.tsx",
+          "phase": "unit",
+          "status": "implemented"
+        },
         {
           "type": "manual",
           "ref": "docs/guides/device-receipts.md",
