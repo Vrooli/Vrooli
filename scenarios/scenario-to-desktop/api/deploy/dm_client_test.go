@@ -1,217 +1,78 @@
 package deploy
 
 import (
+	"connectrpc.com/connect"
 	"context"
-	"encoding/json"
+	"github.com/vrooli/api-core/servicetoken"
+	"google.golang.org/protobuf/types/known/structpb"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
+
+	approvals "github.com/vrooli/vrooli/packages/proto/gen/go/deployment-manager/v1/approvals/approvalsv1connect"
 )
 
-func newTestDMServer(t *testing.T, handler http.HandlerFunc) *httptest.Server {
-	t.Helper()
-	return httptest.NewServer(handler)
-}
-
-func newTestDMClient(serverURL string) *DMClient {
-	return NewDMClientWithResolver(
-		func(_ context.Context) (string, error) { return serverURL, nil },
-		http.DefaultClient,
-	)
-}
-
-func TestDMClient_CreateApproval_Success(t *testing.T) {
-	server := newTestDMServer(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != "POST" {
-			t.Errorf("expected POST, got %s", r.Method)
+func TestGateRefusesUnboundOrIncompleteDecisions(t *testing.T) {
+	for _, body := range []string{`{}`,
+		`{"ready":true}`,
+		`{"profile_id":"p","git_commit_hash":"other","ready":true,"platforms":[{"platform":"linux","required":true,"status":"approved"}]}`,
+		`{"profile_id":"p","git_commit_hash":"abc","ready":true,"platforms":[{"platform":"linux","required":true,"status":"pending"}]}`,
+		`{"profile_id":"p","git_commit_hash":"abc","ready":true,"platforms":[{"platform":"mac","required":true,"status":"approved"}]}`} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path != approvals.ApprovalsServiceCheckReleaseGateProcedure || r.Method != "POST" {
+				t.Errorf("unexpected route %s", r.URL.Path)
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = io.WriteString(w, body)
+		}))
+		client := NewDMClientWithResolver(func(context.Context) (string, error) { return server.URL, nil }, server.Client())
+		gate, err := client.CheckReleaseGate(t.Context(), "p", "abc")
+		server.Close()
+		if err == nil {
+			if _, err := gate.PlatformStatus("linux"); err == nil {
+				t.Fatalf("accepted %s", body)
+			}
 		}
-		if r.URL.Path != "/api/v1/profiles/prof-1/approvals" {
-			t.Errorf("unexpected path: %s", r.URL.Path)
-		}
+	}
+}
 
-		var body map[string]string
-		_ = json.NewDecoder(r.Body).Decode(&body)
-		if body["git_commit_hash"] != "abc123" {
-			t.Errorf("expected commit hash abc123, got %s", body["git_commit_hash"])
-		}
-		if body["platform"] != "linux" {
-			t.Errorf("expected platform linux, got %s", body["platform"])
-		}
+type approvalFixture struct {
+	approvals.UnimplementedApprovalsServiceHandler
+}
 
-		w.WriteHeader(http.StatusCreated)
-		_ = json.NewEncoder(w).Encode(Approval{
-			ID:            "appr-1",
-			ProfileID:     "prof-1",
-			GitCommitHash: "abc123",
-			Platform:      "linux",
-			Status:        "pending",
-		})
-	})
+func (approvalFixture) CheckReleaseGate(_ context.Context, req *connect.Request[structpb.Value]) (*connect.Response[structpb.Value], error) {
+	if req.Header().Get("Authorization") != "Bearer test-reader" {
+		return nil, connect.NewError(connect.CodeUnauthenticated, nil)
+	}
+	fields := req.Msg.GetStructValue().AsMap()
+	fields["ready"] = true
+	fields["platforms"] = []any{map[string]any{"platform": "linux", "status": "approved", "required": true}}
+	value, err := structpb.NewValue(fields)
+	return connect.NewResponse(value), err
+}
+
+func TestReadGateWithScopedServiceIdentity(t *testing.T) {
+	_, handler := approvals.NewApprovalsServiceHandler(approvalFixture{})
+	server := httptest.NewServer(handler)
 	defer server.Close()
-
-	client := newTestDMClient(server.URL)
-	approval, err := client.CreateApproval(context.Background(), "prof-1", "abc123", "linux")
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
+	client := NewDMClientWithResolver(func(context.Context) (string, error) { return server.URL, nil }, server.Client())
+	if _, err := client.CheckReleaseGate(t.Context(), "p", "abc"); connect.CodeOf(err) != connect.CodeUnauthenticated {
+		t.Fatalf("anonymous call: %v", err)
 	}
-	if approval.ID != "appr-1" {
-		t.Errorf("expected ID appr-1, got %s", approval.ID)
+	const subject = "scenario-to-desktop-deployment-reader"
+	const audience = "scenario-authenticator:deployment-manager"
+	const scope = "deployment-manager:read"
+	tokens := servicetoken.New(servicetoken.Config{Name: "fixture", Expect: servicetoken.ExpectIdentity(subject, audience, scope), Credential: func(context.Context) (string, error) { return "fixture", nil }}, servicetoken.WithExchanger(func(context.Context, string) (servicetoken.Exchanged, error) {
+		return servicetoken.Exchanged{AccessToken: "test-reader", ExpiresAt: time.Now().Add(time.Hour), Subject: subject, Audience: audience, Scopes: []string{scope}}, nil
+	}))
+	client.reader = tokens.Interceptor()
+	gate, err := client.CheckReleaseGate(t.Context(), "p", "abc")
+	if err != nil || !gate.Ready {
+		t.Fatalf("authenticated gate: %+v err=%v", gate, err)
 	}
-	if approval.Status != "pending" {
-		t.Errorf("expected status pending, got %s", approval.Status)
-	}
-}
-
-func TestDMClient_CreateApproval_409_Idempotent(t *testing.T) {
-	server := newTestDMServer(t, func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusConflict)
-		_ = json.NewEncoder(w).Encode(Approval{
-			ID:       "existing-1",
-			Status:   "pending",
-			Platform: "linux",
-		})
-	})
-	defer server.Close()
-
-	client := newTestDMClient(server.URL)
-	approval, err := client.CreateApproval(context.Background(), "prof-1", "abc123", "linux")
-	if err != nil {
-		t.Fatalf("409 should not return error: %v", err)
-	}
-	if approval.ID != "existing-1" {
-		t.Errorf("expected existing approval ID, got %s", approval.ID)
-	}
-}
-
-func TestDMClient_CreateApproval_500(t *testing.T) {
-	server := newTestDMServer(t, func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusInternalServerError)
-		_, _ = w.Write([]byte("internal error"))
-	})
-	defer server.Close()
-
-	client := newTestDMClient(server.URL)
-	_, err := client.CreateApproval(context.Background(), "prof-1", "abc123", "linux")
-	if err == nil {
-		t.Fatal("expected error for 500 response")
-	}
-}
-
-func TestDMClient_CreateApproval_ConnectionRefused(t *testing.T) {
-	client := NewDMClientWithResolver(
-		func(_ context.Context) (string, error) { return "http://127.0.0.1:1", nil },
-		&http.Client{},
-	)
-	_, err := client.CreateApproval(context.Background(), "prof-1", "abc123", "linux")
-	if err == nil {
-		t.Fatal("expected error for connection refused")
-	}
-}
-
-func TestDMClient_CheckReleaseGate_Ready(t *testing.T) {
-	server := newTestDMServer(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != "GET" {
-			t.Errorf("expected GET, got %s", r.Method)
-		}
-		if r.URL.Query().Get("commit") != "abc123" {
-			t.Errorf("expected commit=abc123, got %s", r.URL.Query().Get("commit"))
-		}
-		_ = json.NewEncoder(w).Encode(ReleaseGateStatus{
-			Ready: true,
-			Platforms: []PlatformGateStatus{
-				{Platform: "linux", Status: "approved", Ready: true},
-				{Platform: "win", Status: "approved", Ready: true},
-			},
-		})
-	})
-	defer server.Close()
-
-	client := newTestDMClient(server.URL)
-	status, err := client.CheckReleaseGate(context.Background(), "prof-1", "abc123")
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if !status.Ready {
-		t.Error("expected gate to be ready")
-	}
-	if len(status.Platforms) != 2 {
-		t.Errorf("expected 2 platforms, got %d", len(status.Platforms))
-	}
-}
-
-func TestDMClient_CheckReleaseGate_Blocked(t *testing.T) {
-	server := newTestDMServer(t, func(w http.ResponseWriter, _ *http.Request) {
-		_ = json.NewEncoder(w).Encode(ReleaseGateStatus{
-			Ready: false,
-			Platforms: []PlatformGateStatus{
-				{Platform: "linux", Status: "approved", Ready: true},
-				{Platform: "win", Status: "pending", Ready: false},
-			},
-		})
-	})
-	defer server.Close()
-
-	client := newTestDMClient(server.URL)
-	status, err := client.CheckReleaseGate(context.Background(), "prof-1", "abc123")
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if status.Ready {
-		t.Error("expected gate to be blocked")
-	}
-	blocked := status.BlockedPlatforms()
-	if len(blocked) != 1 || blocked[0] != "win" {
-		t.Errorf("expected [win] blocked, got %v", blocked)
-	}
-}
-
-func TestDMClient_CheckReleaseGate_500(t *testing.T) {
-	server := newTestDMServer(t, func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusInternalServerError)
-		_, _ = w.Write([]byte("error"))
-	})
-	defer server.Close()
-
-	client := newTestDMClient(server.URL)
-	_, err := client.CheckReleaseGate(context.Background(), "prof-1", "abc123")
-	if err == nil {
-		t.Fatal("expected error for 500")
-	}
-}
-
-func TestDMClient_ListApprovals(t *testing.T) {
-	server := newTestDMServer(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != "GET" {
-			t.Errorf("expected GET, got %s", r.Method)
-		}
-		_ = json.NewEncoder(w).Encode([]Approval{
-			{ID: "a1", Platform: "linux", Status: "approved"},
-			{ID: "a2", Platform: "win", Status: "pending"},
-		})
-	})
-	defer server.Close()
-
-	client := newTestDMClient(server.URL)
-	approvals, err := client.ListApprovals(context.Background(), "prof-1", "abc123")
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if len(approvals) != 2 {
-		t.Errorf("expected 2 approvals, got %d", len(approvals))
-	}
-}
-
-func TestReleaseGateStatus_BlockedPlatforms(t *testing.T) {
-	status := &ReleaseGateStatus{
-		Ready: false,
-		Platforms: []PlatformGateStatus{
-			{Platform: "linux", Ready: true},
-			{Platform: "win", Ready: false},
-			{Platform: "mac", Ready: false},
-		},
-	}
-	blocked := status.BlockedPlatforms()
-	if len(blocked) != 2 {
-		t.Errorf("expected 2 blocked, got %d", len(blocked))
+	if status, err := gate.PlatformStatus("linux"); err != nil || status != "approved" {
+		t.Fatalf("platform=%s err=%v", status, err)
 	}
 }

@@ -125,6 +125,8 @@ export interface PricingOverview {
   monthly: PlanOption[];
   yearly: PlanOption[];
   credit_topups?: PlanOption[];
+  supporter_contributions?: PlanOption[];
+  household_licenses?: PlanOption[];
   updated_at: string;
 }
 
@@ -464,6 +466,7 @@ export interface EntitlementPayload {
   price_id?: string;
   features?: string[];
   app_access?: { app_key: string; bundle_key: string; status: string }[];
+  household_licenses?: { app_key: string; bundle_key: string; status: string }[];
   credits?: CreditInfo;
   subscription?: SubscriptionInfo;
   billing_cycle_start?: number;

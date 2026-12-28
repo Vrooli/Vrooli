@@ -209,6 +209,23 @@
           "notes": "A TreasuryAdmin receipt check and readback survive a new API handler and reopening the SQLite database while preserving exact token units and provider finality claims. The test uses synthetic provider evidence. [REQ:TRS-P1-008]"
         }
       ]
+    },
+    {
+      "id": "TRS-P1-009",
+      "title": "What agents may spend on rented computers",
+      "status": "in_progress",
+      "prd_ref": "OT-P1-009",
+      "criticality": "P1",
+      "description": "Treasury shall verify the agent itself, count each approved rental against its week, hold what is above the owner's amount for the owner, and keep these records apart from every wallet and rail",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/handlers/compute/connect_handler_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Limits, the owner's sign-in, the freeze, sessions a person starts, and no way to money. [REQ:TRS-P1-009]"
+        }
+      ]
     }
   ]
 }

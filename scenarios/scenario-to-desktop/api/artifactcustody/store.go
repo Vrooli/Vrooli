@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"crypto/sha512"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -61,6 +62,7 @@ type ArtifactRef struct {
 	SourceSnapshot              string            `json:"source_snapshot,omitempty"`
 	SourceContentManifestSHA256 string            `json:"source_content_manifest_sha256,omitempty"`
 	SourceBundleSHA256          string            `json:"source_bundle_sha256,omitempty"`
+	DetachedSignature           string            `json:"detached_signature,omitempty"`
 	SignatureDigest             string            `json:"signature_digest,omitempty"`
 	SignerRef                   string            `json:"signer_ref,omitempty"`
 	Target                      string            `json:"target"`
@@ -200,13 +202,13 @@ func (s *Store) objectPath(digest string) string {
 // Import streams bytes to disk, validates an optional expected sha256:<hex>,
 // and atomically installs the content addressed object and candidate binding.
 func (s *Store) Import(ctx context.Context, c QualificationIdentity, src io.Reader, expectedDigest string) (ArtifactRef, error) {
-	return s.importArtifact(ctx, c, nil, SourceProvenance{}, src, expectedDigest, c.Target, "", "")
+	return s.importArtifact(ctx, c, nil, SourceProvenance{}, src, expectedDigest, c.Target, "", "", "")
 }
 
 // ImportPrebuild retains bytes against a DM-issued intent, before an artifact
 // manifest and final candidate identity exist. Retries are idempotent only for
 // identical intent, source provenance and bytes.
-func (s *Store) ImportPrebuild(ctx context.Context, p PrebuildIdentity, source SourceProvenance, target string, src io.Reader, expectedDigest, signatureDigest, signerRef string) (ArtifactRef, error) {
+func (s *Store) ImportPrebuild(ctx context.Context, p PrebuildIdentity, source SourceProvenance, target string, src io.Reader, expectedDigest, detachedSignature, signerRef string) (ArtifactRef, error) {
 	p.CandidateIntentID = strings.TrimSpace(p.CandidateIntentID)
 	p.Scenario = strings.TrimSpace(p.Scenario)
 	p.ProfileID = strings.TrimSpace(p.ProfileID)
@@ -218,7 +220,10 @@ func (s *Store) ImportPrebuild(ctx context.Context, p PrebuildIdentity, source S
 	p.ExpectedLinuxSignerRef = strings.TrimSpace(p.ExpectedLinuxSignerRef)
 	p.SourceBuildIdentity.DependencyLockDigest = strings.TrimSpace(p.SourceBuildIdentity.DependencyLockDigest)
 	p.PolicyDigest = strings.TrimSpace(p.PolicyDigest)
-	signatureDigest = strings.TrimSpace(signatureDigest)
+	if detachedSignature == "" || len(detachedSignature) > 64<<10 {
+		return ArtifactRef{}, errors.New("a detached candidate signature is required")
+	}
+	signatureDigest := fmt.Sprintf("sha512:%x", sha512.Sum512([]byte(detachedSignature)))
 	signerRef = strings.TrimSpace(signerRef)
 	inputs := make(map[string]string, len(p.SourceBuildIdentity.BuildInputs))
 	for key, value := range p.SourceBuildIdentity.BuildInputs {
@@ -234,21 +239,10 @@ func (s *Store) ImportPrebuild(ctx context.Context, p PrebuildIdentity, source S
 		p.CapabilityDeclaration = &clone
 	}
 	p.Targets = append([]TargetIdentity(nil), p.Targets...)
-	if source.ReleaseDigest != p.SourceReleaseDigest || source.SourceCommit != p.CandidateCommit || source.SourceSnapshot != "pinned-git-commit" || !validReleaseDigest(source.BundleSHA256) || !validReleaseDigest(source.SourceContentManifestSHA256) || !validDigest(expectedDigest) || !validSignatureDigest(signatureDigest) || signerRef == "" || signerRef != p.ExpectedLinuxSignerRef || p.SourceBuildIdentity.BuildInputs["linux_signer_ref"] != signerRef {
+	if source.ReleaseDigest != p.SourceReleaseDigest || source.SourceCommit != p.CandidateCommit || source.SourceSnapshot != "pinned-git-commit" || !validReleaseDigest(source.BundleSHA256) || !validReleaseDigest(source.SourceContentManifestSHA256) || !validDigest(expectedDigest) || signerRef == "" || signerRef != p.ExpectedLinuxSignerRef || p.SourceBuildIdentity.BuildInputs["linux_signer_ref"] != signerRef {
 		return ArtifactRef{}, errors.New("verified source provenance does not match the DM prebuild intent")
 	}
-	return s.importArtifact(ctx, QualificationIdentity{}, &p, source, src, expectedDigest, target, signatureDigest, signerRef)
-}
-
-func validSignatureDigest(value string) bool {
-	if strings.HasPrefix(value, "sha256:") {
-		return validDigest(value)
-	}
-	if !strings.HasPrefix(value, "sha512:") || len(value) != 135 {
-		return false
-	}
-	_, err := hex.DecodeString(value[7:])
-	return err == nil
+	return s.importArtifact(ctx, QualificationIdentity{}, &p, source, src, expectedDigest, target, signatureDigest, signerRef, detachedSignature)
 }
 
 func validDigest(value string) bool {
@@ -267,7 +261,7 @@ func validReleaseDigest(value string) bool {
 	return err == nil && strings.ToLower(value) == value
 }
 
-func (s *Store) importArtifact(ctx context.Context, c QualificationIdentity, prebuild *PrebuildIdentity, source SourceProvenance, src io.Reader, expectedDigest, target, signatureDigest, signerRef string) (ArtifactRef, error) {
+func (s *Store) importArtifact(ctx context.Context, c QualificationIdentity, prebuild *PrebuildIdentity, source SourceProvenance, src io.Reader, expectedDigest, target, signatureDigest, signerRef, detachedSignature string) (ArtifactRef, error) {
 	if (prebuild == nil && !validIdentity(c)) || src == nil {
 		return ArtifactRef{}, errors.New("complete candidate identity, target, and source are required")
 	}
@@ -336,7 +330,7 @@ func (s *Store) importArtifact(ctx context.Context, c QualificationIdentity, pre
 			return ArtifactRef{}, errors.New("existing content-addressed object failed digest verification")
 		}
 	}
-	ref := ArtifactRef{ObjectID: uuid.NewString(), Qualification: c, Prebuild: prebuild, SourceReleaseDigest: source.ReleaseDigest, SourceCommit: source.SourceCommit, SourceSnapshot: source.SourceSnapshot, SourceContentManifestSHA256: source.SourceContentManifestSHA256, SourceBundleSHA256: source.BundleSHA256, SignatureDigest: signatureDigest, SignerRef: signerRef, Target: target, SHA256: digest, Size: n, CreatedAt: s.now().UTC()}
+	ref := ArtifactRef{ObjectID: uuid.NewString(), Qualification: c, Prebuild: prebuild, SourceReleaseDigest: source.ReleaseDigest, SourceCommit: source.SourceCommit, SourceSnapshot: source.SourceSnapshot, SourceContentManifestSHA256: source.SourceContentManifestSHA256, SourceBundleSHA256: source.BundleSHA256, DetachedSignature: detachedSignature, SignatureDigest: signatureDigest, SignerRef: signerRef, Target: target, SHA256: digest, Size: n, CreatedAt: s.now().UTC()}
 	s.idx.Artifacts[ref.ObjectID] = ref
 	binding[k] = ref.ObjectID
 	if err = s.persist(); err != nil {
@@ -548,7 +542,8 @@ func (s *Store) PruneExpired(olderThan time.Duration) (int, error) {
 		delete(s.idx.Artifacts, id)
 		if r.Prebuild != nil {
 			delete(s.idx.ByIntentTarget, targetKey(r.Prebuild.CandidateIntentID, r.Target))
-		} else {
+		}
+		if r.Qualification.CandidateID != "" {
 			delete(s.idx.ByCandidateTarget, targetKey(r.Qualification.CandidateID, r.Target))
 		}
 		removedDigests[r.SHA256] = struct{}{}

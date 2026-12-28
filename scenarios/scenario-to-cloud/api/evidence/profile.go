@@ -14,14 +14,9 @@ import (
 const ProfileCloudLaunchV1 = "cloud-launch-v1"
 
 // CloudLaunchCases lists the matrix cases in the profile. Each case keeps the
-// lanes the matrix declares for it.
-var CloudLaunchCases = []string{
-	"RELEASE-07", "RELEASE-08",
-	"EDGE-07", "EDGE-08",
-	"GOV-01", "GOV-02", "GOV-03", "GOV-04", "GOV-05", "GOV-06", "GOV-07", "GOV-08",
-	"RUN-03", "RUN-04", "RUN-05",
-	"DATA-04", "DATA-05",
-}
+// lanes the matrix declares for it. The canonical list lives in certification
+// so tiered readiness and publication cannot drift.
+var CloudLaunchCases = certification.ReleaseValidationCases
 
 // CellID names one (case, lane) cell.
 type CellID struct {

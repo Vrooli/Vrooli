@@ -48,13 +48,15 @@ limitation:**
 
 ## Auth And Authorization
 
-**Two Connect services, two realms.** This is the load-bearing security
-decision in the scenario.
+**Agents and people have separate Connect services.** This is the load-bearing
+security decision in the scenario.
 
 | Service | Realm | May do | May not do |
 |---|---|---|---|
 | `AgentSpend` | agent | Request authorization, execute an automated approved charge, read its own attempt results and budget headroom. | Assert a rail outcome or manual receipt; mutate policy, budgets, gating, mandates, instruments or freeze state — **because no such method is declared on the service.** |
 | `TreasuryAdmin` | operator | Policy, budgets, mandates, instruments, approval resolution, freeze, evidence read, operator-attested manual settlement, and receive-only wallet custody. | — |
+| `ComputeSpendService` | agent | Report a rental and read its own allowance and answer. | Change an allowance, or reach a wallet, a rail or a mandate. |
+| `ComputeAllowanceAdminService` | owner | Choose allowances and answer what waits, with the [owner's sign-in](../../../scenario-authenticator/docs/internal/SECURITY.md#the-installations-owner). | Anything else in Treasury. |
 
 The guarantee is **structural, not a permission check**. `TRS-P0-004`
 asserts against the generated proto service descriptor that `AgentSpend`

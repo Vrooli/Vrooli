@@ -491,6 +491,9 @@ The proxy also permits these exact Connect settings procedures, always with
 - `/landing_page_business_suite.v1.AdministrationService/SetAPIKeyActive`
 - `/landing_page_business_suite.v1.StripeSettingsService/GetStripeSettings`
 - `/landing_page_business_suite.v1.StripeSettingsService/UpdateStripeSettings`
+- `/landing_page_business_suite.v1.AppListReleaseService/PrepareAppList`
+- `/landing_page_business_suite.v1.AppListReleaseService/PublishAppList`
+- `/landing_page_business_suite.v1.AppListReleaseService/WithdrawApp`
 
 Secret reveal procedures and arbitrary Connect methods remain unavailable. The
 remote profile identifies the target; credentials are never returned by profile
@@ -513,6 +516,41 @@ admin session with recent authentication.
 
 This endpoint is intended to be called through the deployment remote-profile
 proxy after the release producer uploads and commits the archive.
+
+An entry of kind `app` is a whole app that Vrooli can add. It is kept as a
+release and never appears in the component catalog. People see it when a list
+that names it is published.
+
+### The list of apps
+
+`AppListService.GetAppList` is public and cacheable. It returns the list exactly
+as the release key signed it. LPBS never holds that key, so it can store and
+serve the list but not change it.
+
+| Step | Who | What |
+|---|---|---|
+| 1 | an administrator | gives the app a record with a name, a tagline and an icon, and `app_price` in its metadata: `included`, `in_your_plan` or `buy` |
+| 2 | the release path | uploads the signed package and registers it (above) |
+| 3 | the release path | `PrepareAppList`: the list that the records describe now, unsigned |
+| 4 | the owner of the release key | `vrooli release-authority sign-app-list` |
+| 5 | the release path | `PublishAppList`: refused with `aborted` when the records changed after step 3 |
+
+An app without `app_price` is left off the list, and so is one that costs
+something, because this site cannot tell yet who paid for it. Neither stops the
+others: `PrepareAppList` names them in `left_out` with the reason. A paid app
+cannot become free by an omission. `WithdrawApp` stops offering an app; people
+who have it keep it. It also reaches people with the next published list.
+
+A release is served at `/api/v1/apps/<id>/releases/<sha256>`, its file at
+`.../file`. The file of an app that is not `included` answers 403. Older
+releases stay available, because a published list names one until a newer list
+is signed.
+
+**Authentication** for steps 3 and 5 and for `WithdrawApp`: the
+scenario-to-desktop deployment service principal, or an admin session with
+recent authentication. To check a signature the site reads
+`install/vrooli-release.pub` under `VROOLI_ROOT`, and refuses to publish when it
+is not there.
 
 ---
 

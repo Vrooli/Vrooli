@@ -1,7 +1,7 @@
 {
   "bundle": {
     "bundle_key": "business_suite",
-    "name": "Silent Founder OS",
+    "name": "Vrooli Business Suite",
     "stripe_product_id": "prod_VGmKQycfAJGNJP",
     "credits_per_usd": 1000000,
     "display_credits_multiplier": 0.001,
@@ -16,7 +16,7 @@
   "plans": [
     {
       "stripe_price_id": "price_1UmwolJq1sLW02CVkkIYVaxw",
-      "plan_name": "Web Console Plus",
+      "plan_name": "Aquila Plus",
       "plan_tier": "solo",
       "billing_interval": "month",
       "amount_cents": 1000,
@@ -30,10 +30,24 @@
       "intro_enabled": false,
       "is_variable_amount": false,
       "metadata": {
-        "app_entitlements": { "web-console": {} },
-        "cta_label": "Review Web Console Plus",
-        "features": ["AI credits added with each monthly payment", "Unused credits carry over", "Cancel anytime"],
-        "subtitle": "Web Console only"
+        "app_entitlements": {
+          "web-console": {
+            "features": [
+              "agent.session",
+              "web-console.command-generation"
+            ],
+            "limits": {
+              "ai_credits": 7000000
+            }
+          }
+        },
+        "cta_label": "Review Aquila Plus",
+        "features": [
+          "7,000 AI credits a month",
+          "Unused credits carry over",
+          "Cancel anytime"
+        ],
+        "subtitle": "Aquila only"
       }
     },
     {
@@ -55,12 +69,48 @@
       "metadata": {
         "cta_label": "Scale with Business",
         "features": [
-          "Everything in Studio",
-          "Highest usage limits across the suite",
-          "Priority support with onboarding help",
-          "Cancel anytime"
+          "Every app, on desktop and web",
+          "The highest limits",
+          "Priority support and help setting up"
         ],
-        "subtitle": "For a company running the suite at scale"
+        "subtitle": "For a company running the suite at scale",
+        "audience": "A company",
+        "app_entitlements": {
+          "agent-manager": {},
+          "ai-gateway": {},
+          "app-library": {},
+          "audio-tools": {
+            "features": [
+              "audio-tools.stt",
+              "audio-tools.tts.preset",
+              "audio-tools.summarize"
+            ]
+          },
+          "compute-manager": {},
+          "device-control": {
+            "features": [
+              "ai"
+            ]
+          },
+          "git-control-tower": {},
+          "notification-hub": {},
+          "portal": {},
+          "prompt-manager": {},
+          "scenario-to-plugin": {},
+          "swarm-manager": {},
+          "switchboard": {},
+          "system-monitor": {},
+          "treasury": {},
+          "vrooli-bridge": {},
+          "vrooli-memory": {},
+          "vrooli-onboarding": {},
+          "web-console": {
+            "features": [
+              "agent.session",
+              "web-console.command-generation"
+            ]
+          }
+        }
       }
     },
     {
@@ -82,12 +132,48 @@
       "metadata": {
         "cta_label": "Choose Studio",
         "features": [
-          "Everything in Pro",
-          "Studio-scale usage limits",
-          "Priority support",
-          "Cancel anytime"
+          "Every app, on desktop and web",
+          "Limits sized for client work",
+          "Every update"
         ],
-        "subtitle": "For teams shipping client work every week"
+        "subtitle": "For teams shipping client work every week",
+        "audience": "A team",
+        "app_entitlements": {
+          "agent-manager": {},
+          "ai-gateway": {},
+          "app-library": {},
+          "audio-tools": {
+            "features": [
+              "audio-tools.stt",
+              "audio-tools.tts.preset",
+              "audio-tools.summarize"
+            ]
+          },
+          "compute-manager": {},
+          "device-control": {
+            "features": [
+              "ai"
+            ]
+          },
+          "git-control-tower": {},
+          "notification-hub": {},
+          "portal": {},
+          "prompt-manager": {},
+          "scenario-to-plugin": {},
+          "swarm-manager": {},
+          "switchboard": {},
+          "system-monitor": {},
+          "treasury": {},
+          "vrooli-bridge": {},
+          "vrooli-memory": {},
+          "vrooli-onboarding": {},
+          "web-console": {
+            "features": [
+              "agent.session",
+              "web-console.command-generation"
+            ]
+          }
+        }
       }
     },
     {
@@ -110,13 +196,49 @@
         "badge": "Most popular",
         "cta_label": "Choose Pro",
         "features": [
-          "Everything in Solo",
-          "Usage limits sized for production work",
-          "Priority support",
-          "Cancel anytime"
+          "Every app, on desktop and web",
+          "Limits sized for daily work",
+          "Priority support"
         ],
         "highlight": true,
-        "subtitle": "For founders running real daily volume"
+        "subtitle": "For founders running real daily volume",
+        "audience": "Every day",
+        "app_entitlements": {
+          "agent-manager": {},
+          "ai-gateway": {},
+          "app-library": {},
+          "audio-tools": {
+            "features": [
+              "audio-tools.stt",
+              "audio-tools.tts.preset",
+              "audio-tools.summarize"
+            ]
+          },
+          "compute-manager": {},
+          "device-control": {
+            "features": [
+              "ai"
+            ]
+          },
+          "git-control-tower": {},
+          "notification-hub": {},
+          "portal": {},
+          "prompt-manager": {},
+          "scenario-to-plugin": {},
+          "swarm-manager": {},
+          "switchboard": {},
+          "system-monitor": {},
+          "treasury": {},
+          "vrooli-bridge": {},
+          "vrooli-memory": {},
+          "vrooli-onboarding": {},
+          "web-console": {
+            "features": [
+              "agent.session",
+              "web-console.command-generation"
+            ]
+          }
+        }
       }
     },
     {
@@ -138,12 +260,48 @@
       "metadata": {
         "cta_label": "Start with Solo",
         "features": [
-          "Every suite app on desktop and web",
-          "Linux, macOS, and Windows installers",
-          "All releases and updates included",
+          "Every app, on desktop and web",
+          "Every update",
           "Email support"
         ],
-        "subtitle": "For one founder shipping alone"
+        "subtitle": "For one founder shipping alone",
+        "audience": "Just me",
+        "app_entitlements": {
+          "agent-manager": {},
+          "ai-gateway": {},
+          "app-library": {},
+          "audio-tools": {
+            "features": [
+              "audio-tools.stt",
+              "audio-tools.tts.preset",
+              "audio-tools.summarize"
+            ]
+          },
+          "compute-manager": {},
+          "device-control": {
+            "features": [
+              "ai"
+            ]
+          },
+          "git-control-tower": {},
+          "notification-hub": {},
+          "portal": {},
+          "prompt-manager": {},
+          "scenario-to-plugin": {},
+          "swarm-manager": {},
+          "switchboard": {},
+          "system-monitor": {},
+          "treasury": {},
+          "vrooli-bridge": {},
+          "vrooli-memory": {},
+          "vrooli-onboarding": {},
+          "web-console": {
+            "features": [
+              "agent.session",
+              "web-console.command-generation"
+            ]
+          }
+        }
       }
     },
     {
@@ -166,13 +324,49 @@
         "badge": "Most popular",
         "cta_label": "Choose Pro",
         "features": [
-          "Everything in Solo",
-          "Usage limits sized for production work",
-          "Priority support",
-          "Cancel anytime"
+          "Every app, on desktop and web",
+          "Limits sized for daily work",
+          "Priority support"
         ],
         "highlight": true,
-        "subtitle": "For founders running real daily volume"
+        "subtitle": "For founders running real daily volume",
+        "audience": "Every day",
+        "app_entitlements": {
+          "agent-manager": {},
+          "ai-gateway": {},
+          "app-library": {},
+          "audio-tools": {
+            "features": [
+              "audio-tools.stt",
+              "audio-tools.tts.preset",
+              "audio-tools.summarize"
+            ]
+          },
+          "compute-manager": {},
+          "device-control": {
+            "features": [
+              "ai"
+            ]
+          },
+          "git-control-tower": {},
+          "notification-hub": {},
+          "portal": {},
+          "prompt-manager": {},
+          "scenario-to-plugin": {},
+          "swarm-manager": {},
+          "switchboard": {},
+          "system-monitor": {},
+          "treasury": {},
+          "vrooli-bridge": {},
+          "vrooli-memory": {},
+          "vrooli-onboarding": {},
+          "web-console": {
+            "features": [
+              "agent.session",
+              "web-console.command-generation"
+            ]
+          }
+        }
       }
     },
     {
@@ -194,12 +388,48 @@
       "metadata": {
         "cta_label": "Scale with Business",
         "features": [
-          "Everything in Studio",
-          "Highest usage limits across the suite",
-          "Priority support with onboarding help",
-          "Cancel anytime"
+          "Every app, on desktop and web",
+          "The highest limits",
+          "Priority support and help setting up"
         ],
-        "subtitle": "For a company running the suite at scale"
+        "subtitle": "For a company running the suite at scale",
+        "audience": "A company",
+        "app_entitlements": {
+          "agent-manager": {},
+          "ai-gateway": {},
+          "app-library": {},
+          "audio-tools": {
+            "features": [
+              "audio-tools.stt",
+              "audio-tools.tts.preset",
+              "audio-tools.summarize"
+            ]
+          },
+          "compute-manager": {},
+          "device-control": {
+            "features": [
+              "ai"
+            ]
+          },
+          "git-control-tower": {},
+          "notification-hub": {},
+          "portal": {},
+          "prompt-manager": {},
+          "scenario-to-plugin": {},
+          "swarm-manager": {},
+          "switchboard": {},
+          "system-monitor": {},
+          "treasury": {},
+          "vrooli-bridge": {},
+          "vrooli-memory": {},
+          "vrooli-onboarding": {},
+          "web-console": {
+            "features": [
+              "agent.session",
+              "web-console.command-generation"
+            ]
+          }
+        }
       }
     },
     {
@@ -221,12 +451,48 @@
       "metadata": {
         "cta_label": "Start with Solo",
         "features": [
-          "Every suite app on desktop and web",
-          "Linux, macOS, and Windows installers",
-          "All releases and updates included",
+          "Every app, on desktop and web",
+          "Every update",
           "Email support"
         ],
-        "subtitle": "For one founder shipping alone"
+        "subtitle": "For one founder shipping alone",
+        "audience": "Just me",
+        "app_entitlements": {
+          "agent-manager": {},
+          "ai-gateway": {},
+          "app-library": {},
+          "audio-tools": {
+            "features": [
+              "audio-tools.stt",
+              "audio-tools.tts.preset",
+              "audio-tools.summarize"
+            ]
+          },
+          "compute-manager": {},
+          "device-control": {
+            "features": [
+              "ai"
+            ]
+          },
+          "git-control-tower": {},
+          "notification-hub": {},
+          "portal": {},
+          "prompt-manager": {},
+          "scenario-to-plugin": {},
+          "swarm-manager": {},
+          "switchboard": {},
+          "system-monitor": {},
+          "treasury": {},
+          "vrooli-bridge": {},
+          "vrooli-memory": {},
+          "vrooli-onboarding": {},
+          "web-console": {
+            "features": [
+              "agent.session",
+              "web-console.command-generation"
+            ]
+          }
+        }
       }
     },
     {
@@ -248,12 +514,48 @@
       "metadata": {
         "cta_label": "Choose Studio",
         "features": [
-          "Everything in Pro",
-          "Studio-scale usage limits",
-          "Priority support",
-          "Cancel anytime"
+          "Every app, on desktop and web",
+          "Limits sized for client work",
+          "Every update"
         ],
-        "subtitle": "For teams shipping client work every week"
+        "subtitle": "For teams shipping client work every week",
+        "audience": "A team",
+        "app_entitlements": {
+          "agent-manager": {},
+          "ai-gateway": {},
+          "app-library": {},
+          "audio-tools": {
+            "features": [
+              "audio-tools.stt",
+              "audio-tools.tts.preset",
+              "audio-tools.summarize"
+            ]
+          },
+          "compute-manager": {},
+          "device-control": {
+            "features": [
+              "ai"
+            ]
+          },
+          "git-control-tower": {},
+          "notification-hub": {},
+          "portal": {},
+          "prompt-manager": {},
+          "scenario-to-plugin": {},
+          "swarm-manager": {},
+          "switchboard": {},
+          "system-monitor": {},
+          "treasury": {},
+          "vrooli-bridge": {},
+          "vrooli-memory": {},
+          "vrooli-onboarding": {},
+          "web-console": {
+            "features": [
+              "agent.session",
+              "web-console.command-generation"
+            ]
+          }
+        }
       }
     },
     {
@@ -350,7 +652,7 @@
       "amount_cents": 100,
       "currency": "usd",
       "display_weight": 30,
-      "display_enabled": true,
+      "display_enabled": false,
       "monthly_included_credits": 0,
       "one_time_bonus_credits": 0,
       "plan_rank": 6,
@@ -360,5 +662,5 @@
       "is_variable_amount": false
     }
   ],
-  "updated_at": "2026-11-19T16:41:15Z"
+  "updated_at": "2026-12-23T07:31:22Z"
 }

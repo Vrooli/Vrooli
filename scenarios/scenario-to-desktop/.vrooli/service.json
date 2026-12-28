@@ -125,6 +125,16 @@
         "runtime_only_rationale": "Scenario-to-desktop publishes facts through Offer Desk Connect at runtime without importing its implementation; an explicit OFFER_DESK_API_BASE_URL may select a deployed endpoint, otherwise local discovery is used.",
         "startup_policy": "ignore",
         "type": "scenario"
+      },
+      "scenario-authenticator": {
+        "degraded_behavior": "Packaging remains available. Staging or publication that needs an approval stops when no verified decision can be read.",
+        "description": "Read-only Deployment Manager approval identity",
+        "enabled": true,
+        "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "The release gate exchanges a declared service credential at runtime over Connect.",
+        "startup_policy": "ignore",
+        "type": "scenario"
       }
     }
   },

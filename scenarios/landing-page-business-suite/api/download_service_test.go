@@ -36,7 +36,7 @@ func TestDownloadServiceListAppsInitializesEmptyPlatformSlices(t *testing.T) {
 	}
 }
 
-func TestDownloadServiceDeleteAppRemovesAssets(t *testing.T) {
+func TestDownloadServiceSavePreservesReleaseAndAccessKeyUntilDeletion(t *testing.T) {
 	db := setupTestDB(t)
 
 	service := NewDownloadService(db)
@@ -44,18 +44,10 @@ func TestDownloadServiceDeleteAppRemovesAssets(t *testing.T) {
 	appKey := "delete_me_app"
 
 	created, err := service.UpsertApp(DownloadApp{
-		BundleKey: bundleKey,
-		AppKey:    appKey,
-		Name:      "Delete Me",
-		Platforms: []DownloadAsset{
-			{
-				BundleKey:      bundleKey,
-				AppKey:         appKey,
-				Platform:       "windows",
-				ArtifactURL:    "https://example.com/win.exe",
-				ReleaseVersion: "1.0.0",
-			},
-		},
+		BundleKey:    bundleKey,
+		AppKey:       appKey,
+		Name:         "Delete Me",
+		UpdateAPIKey: "test-only",
 	})
 	if err != nil {
 		t.Fatalf("failed to seed download app: %v", err)
@@ -64,6 +56,14 @@ func TestDownloadServiceDeleteAppRemovesAssets(t *testing.T) {
 		t.Fatalf("expected created download app to have an ID")
 	}
 
+	asset, err := service.UpsertAsset(t.Context(), DownloadAsset{BundleKey: bundleKey, AppKey: appKey, Platform: "windows", ArtifactSource: "direct", ArtifactURL: "https://example.com/win.exe", ReleaseVersion: "1.0.0"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved, err := service.UpsertApp(DownloadApp{BundleKey: bundleKey, AppKey: appKey, Name: "Renamed"})
+	if err != nil || saved.UpdateAPIKey != "test-only" || saved.Name != "Renamed" || len(saved.Platforms) != 1 || saved.Platforms[0].ID != asset.ID || saved.Platforms[0].ReleaseVersion != "1.0.0" {
+		t.Fatalf("saving details must preserve the release and update key: %v", err)
+	}
 	if err := service.DeleteApp(bundleKey, appKey); err != nil {
 		t.Fatalf("DeleteApp returned error: %v", err)
 	}

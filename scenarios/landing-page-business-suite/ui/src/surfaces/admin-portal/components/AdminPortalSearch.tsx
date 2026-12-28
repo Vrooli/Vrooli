@@ -107,15 +107,7 @@ export function AdminPortalSearch({ compact = false }: AdminPortalSearchProps) {
   };
 
   return (
-    <Dialog
-      open={open}
-      onClose={() => setOpen(false)}
-      title="Search admin portal"
-      description="Find a page in the administrator portal by name, section, or description."
-      closeLabel="Close admin search"
-      panelClassName="max-w-xl gap-0 overflow-hidden border-app-foreground/10 bg-app-surface p-0 shadow-2xl shadow-app-background/40"
-      contentClassName="p-0"
-    >
+    <>
       <button
         type="button"
         onClick={() => setOpen(true)}
@@ -129,6 +121,15 @@ export function AdminPortalSearch({ compact = false }: AdminPortalSearchProps) {
         {!compact && <span className="hidden flex-1 md:inline">Search admin portal</span>}
         {!compact && <kbd className="hidden rounded border border-app-foreground/10 px-1.5 py-0.5 text-[10px] font-medium text-app-muted-foreground sm:inline">⌘K</kbd>}
       </button>
+    <Dialog
+      open={open}
+      onClose={() => setOpen(false)}
+      title="Search admin portal"
+      description="Find a page in the administrator portal by name, section, or description."
+      closeLabel="Close admin search"
+      panelClassName="max-w-xl gap-0 overflow-hidden border-app-foreground/10 bg-app-surface p-0 shadow-2xl shadow-app-background/40"
+      contentClassName="p-0"
+    >
         <div className="flex items-center gap-3 border-b border-app-foreground/10 px-5 py-4">
           <Search className="h-5 w-5 shrink-0 text-app-info" />
           <Input
@@ -185,5 +186,6 @@ export function AdminPortalSearch({ compact = false }: AdminPortalSearchProps) {
           <span className="ml-auto hidden items-center gap-1.5 sm:inline-flex"><Command className="h-3 w-3" /> K to search anytime</span>
         </div>
     </Dialog>
+    </>
   );
 }

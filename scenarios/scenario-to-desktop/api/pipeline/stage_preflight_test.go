@@ -571,3 +571,56 @@ func TestPreflightRejectsMissingOrPendingRuntime(t *testing.T) {
 		})
 	}
 }
+
+func TestPreflightCriticalOnlyForPrivateStaging(t *testing.T) {
+	svc := &mockPreflightService{}
+	stage := NewPreflightStage(WithPreflightService(svc))
+	signed := true
+	shared := &generation.ElectronOptimizationProfile{SharedRuntimeReadiness: true}
+	for _, tc := range []struct {
+		name     string
+		config   PipelineConfig
+		critical bool
+	}{
+		{"private", PipelineConfig{ArtifactTrustMode: "development-local", LocationMode: "staging", OptimizationProfile: shared}, true},
+		{"serial runtime", PipelineConfig{ArtifactTrustMode: "development-local", LocationMode: "staging"}, false},
+		{"production", PipelineConfig{ArtifactTrustMode: "production", LocationMode: "staging", OptimizationProfile: shared}, false},
+		{"signed", PipelineConfig{ArtifactTrustMode: "development-local", LocationMode: "staging", Sign: &signed, OptimizationProfile: shared}, false},
+		{"publication", PipelineConfig{ArtifactTrustMode: "development-local", LocationMode: "staging", Publish: true, OptimizationProfile: shared}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			input := &StageInput{Config: &tc.config, BundleResult: &bundle.PackageResult{}}
+			if _, err := stage.runPreflight(input, &StageResult{}); err != nil {
+				t.Fatal(err)
+			}
+			if !svc.lastRequest.StartServices || svc.lastRequest.CriticalOnly != tc.critical {
+				t.Fatalf("unexpected startup scope %+v", svc.lastRequest)
+			}
+		})
+	}
+}
+
+func TestPrivateOptimizationCheckedBeforeStaging(t *testing.T) {
+	cfg := &PipelineConfig{
+		ScenarioName: "web-console", ArtifactTrustMode: "development-local",
+		LocationMode: "staging", Stages: []string{StageBundle, StagePreflight, StageGenerate, StageBuild},
+		OptimizationProfile: &generation.ElectronOptimizationProfile{SharedRuntimeReadiness: true},
+	}
+	if err := validatePipelineConfig(cfg); err == nil {
+		t.Fatal("runtime toggles were accepted with the baseline strategy")
+	}
+	cfg.StrategyID = generation.OptimizedStrategyID
+	if err := validatePipelineConfig(cfg); err != nil {
+		t.Fatal(err)
+	}
+	job := cloneConfigForExecution(cfg)
+	cfg.OptimizationProfile.SharedRuntimeReadiness = false
+	if !job.OptimizationProfile.SharedRuntimeReadiness {
+		t.Fatal("runtime readiness changed after accepting the job")
+	}
+	cfg.Stages = []string{StageSmokeTest}
+	cfg.OptimizationProfile = nil
+	if err := validatePipelineConfig(cfg); err != nil {
+		t.Fatalf("existing installer should not require generation settings for a probe: %v", err)
+	}
+}

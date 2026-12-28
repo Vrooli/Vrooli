@@ -150,7 +150,7 @@ func resolveExecutable(binary string, env []string) (string, error) {
 }
 
 func commandEnvironment(binary string) []string {
-	env := os.Environ()
+	env := append(os.Environ(), nodestate.CarriedEnv+"=1")
 	currentPath := os.Getenv("PATH")
 	paths := make([]string, 0, 8)
 	add := func(path string) {

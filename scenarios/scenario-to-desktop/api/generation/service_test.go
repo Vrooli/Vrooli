@@ -454,7 +454,7 @@ type recordingIconSyncer struct {
 	calls int
 }
 
-func (s *recordingIconSyncer) SyncIcons(_ string, _ string, _ func(string, map[string]interface{})) error {
+func (s *recordingIconSyncer) SyncIcons(_ string, _ string, _ string, _ func(string, map[string]interface{})) error {
 	s.calls++
 	return s.err
 }
@@ -520,7 +520,7 @@ func TestPostGenerateStepsAppliesPreStagedAppImageSettings(t *testing.T) {
 	}
 }
 
-func TestPostGenerateStepsCapturesIconWarningsAndBundleMetadata(t *testing.T) {
+func TestPostGenerateStepsRejectsIconFailureBeforePackaging(t *testing.T) {
 	iconSyncer := &recordingIconSyncer{err: errors.New("icon unavailable")}
 	packager := &recordingBundlePackager{result: &BundlePackageResult{
 		BundleDir: "bundle", ManifestPath: "bundle.json", RuntimeBinaries: []string{"runtime"}, TotalSizeBytes: 42, TotalSizeHuman: "42 B",
@@ -529,7 +529,13 @@ func TestPostGenerateStepsCapturesIconWarningsAndBundleMetadata(t *testing.T) {
 	service := NewService(WithIconSyncer(iconSyncer), WithBundlePackager(packager))
 	status := &BuildStatus{Status: "ready", Metadata: map[string]interface{}{}, BuildLog: []string{}}
 	service.postGenerateSteps(&DesktopConfig{ScenarioName: "demo", OutputPath: "out", DeploymentMode: "bundled", BundleManifestPath: "bundle.json", Platforms: []string{"linux"}}, status)
-	if iconSyncer.calls != 1 || packager.calls != 1 || status.Status != "ready" || status.Metadata["bundle_dir"] != "bundle" || !strings.Contains(strings.Join(status.BuildLog, "\n"), "Icon sync warning") {
+	if iconSyncer.calls != 1 || packager.calls != 0 || status.Status != "failed" || !strings.Contains(strings.Join(status.ErrorLog, " "), "icon unavailable") {
+		t.Fatalf("invalid icon passed: %#v", status)
+	}
+	iconSyncer.err = nil
+	status = &BuildStatus{Status: "ready", Metadata: map[string]interface{}{}}
+	service.postGenerateSteps(&DesktopConfig{DeploymentMode: "bundled", BundleManifestPath: "bundle.json"}, status)
+	if iconSyncer.calls != 2 || packager.calls != 1 || status.Status != "ready" || status.Metadata["bundle_dir"] != "bundle" {
 		t.Fatalf("post generation status = %#v; icon=%d package=%d", status, iconSyncer.calls, packager.calls)
 	}
 
@@ -709,6 +715,56 @@ func TestQueueBuildFailsWhenStagingResolutionFails(t *testing.T) {
 	status := service.QueueBuild(&DesktopConfig{AppName: "app", LocationMode: "staging"}, nil, false)
 	if status.Status != "failed" || status.OutputPath != "" || len(status.ErrorLog) == 0 {
 		t.Fatalf("status=%+v", status)
+	}
+}
+
+func TestHasLocalFeed(t *testing.T) {
+	generic := func(url string) *UpdateConfig {
+		return &UpdateConfig{Provider: "generic", Generic: &GenericUpdateConfig{URL: url}}
+	}
+	for name, tc := range map[string]struct {
+		config *UpdateConfig
+		want   bool
+	}{
+		"unset":            {nil, false},
+		"public":           {generic("https://example.com/api/v1/updates/app"), false},
+		"private network":  {generic("http://192.168.1.4/updates/app"), false},
+		"lookalike domain": {generic("https://localhost.example.com/updates/app"), false},
+		"ipv4 loopback":    {generic("http://127.0.0.1:39565/api/v1/updates/app"), true},
+		"ipv6 loopback":    {generic("http://[::1]:8080/updates/app"), true},
+		"localhost":        {generic("http://LOCALHOST:8080/updates/app"), true},
+		"default provider": {&UpdateConfig{Generic: &GenericUpdateConfig{URL: "http://127.0.0.1/app"}}, true},
+		"updates disabled": {&UpdateConfig{Provider: "none", Generic: &GenericUpdateConfig{URL: "http://127.0.0.1/app"}}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if got := tc.config.HasLocalFeed(); got != tc.want {
+				t.Fatalf("HasLocalFeed() = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestQueueBuildKeepsLocalUpdateFeedOutOfScenarioSource(t *testing.T) {
+	local := "http://127.0.0.1:39565/api/v1/updates/app"
+	for name, tc := range map[string]struct {
+		mode, url string
+		refused   bool
+	}{
+		"scenario folder by default": {"", local, true},
+		"scenario folder":            {"proper", local, true},
+		"custom without a path":      {"custom", local, true},
+		"staging":                    {"staging", local, false},
+		"public feed":                {"proper", "https://example.com/api/v1/updates/app", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			staging := t.TempDir()
+			service := NewService(WithVrooliRoot(t.TempDir()), WithStagingRoot(func() (string, error) { return staging, nil }))
+			status := service.QueueBuild(&DesktopConfig{AppName: "app", LocationMode: tc.mode, UpdateConfig: &UpdateConfig{Provider: "generic", Generic: &GenericUpdateConfig{URL: tc.url}}}, nil, false)
+			refused := status.Status == "failed" && len(status.ErrorLog) == 1 && strings.Contains(status.ErrorLog[0], "points at this computer")
+			if refused != tc.refused {
+				t.Fatalf("refused=%v, want %v; status=%+v", refused, tc.refused, status)
+			}
+		})
 	}
 }
 

@@ -38,6 +38,8 @@ func protoHealthToDomain(h *sharedv1.HealthSnapshot) presence.HealthSnapshot {
 		ToolchainPresent:   h.GetToolchainPresent(),
 		DiskHeadroomBytes:  h.GetDiskHeadroomBytes(),
 		ContainerRuntimeUp: h.GetContainerRuntimeUp(),
+		OwnLimit:           h.GetOwnLimit(),
+		ReadingsOnly:       h.GetReadingsOnly(),
 		Details:            h.GetDetails(),
 	}
 	if ts := h.GetReportedAt(); ts != nil {

@@ -1,11 +1,10 @@
-import type { ComponentType } from 'react';
 import type { SignInContext } from '../../../shared/api';
 import { presentationKey } from '../lib/signInContext';
-import { aquila } from './aquila/presentation';
+import { nightApp } from '../../public-landing/night/apps';
 
 /**
  * Why a person is signing in. A presentation hint carried by `purpose=`: it
- * changes the headline and the aside, never which checks run.
+ * changes the headline, never which checks run.
  */
 export type SignInPurpose = 'credits';
 const PURPOSES: readonly SignInPurpose[] = ['credits'];
@@ -14,14 +13,6 @@ const PURPOSES: readonly SignInPurpose[] = ['credits'];
 export interface PurposeCopy {
   headline: string;
   lede: string;
-}
-
-/** The aside drawn beside the card for one registered app. */
-export interface AppAsideProps {
-  app: AppPresentation;
-  purpose?: SignInPurpose;
-  /** The sign-in step on screen, so an aside can show where the person is. */
-  stage: 'start' | 'verify' | 'done';
 }
 
 /**
@@ -33,10 +24,8 @@ export interface AppPresentation {
   id: string;
   /** Display name. Replaces the free-text `app=` parameter for this client. */
   name: string;
-  /** The aside. Animated SVG painted from CSS custom properties. */
-  Aside: ComponentType<AppAsideProps>;
-  /** Accent tokens, scoped to the aside element. */
-  accent: Record<`--${string}`, string>;
+  /** Its own mark, drawn beside ours. */
+  icon: string;
   /** Card copy per purpose; falls back to the generic purpose copy. */
   purposes?: Partial<Record<SignInPurpose, Partial<PurposeCopy>>>;
 }
@@ -44,13 +33,17 @@ export interface AppPresentation {
 const GENERIC_PURPOSE_COPY: Record<SignInPurpose, PurposeCopy> = {
   credits: {
     headline: 'Sign in to add credits',
-    lede: 'Sign in or create your account to add credits.',
+    lede: 'New here? It works the same way.',
   },
 };
 
-/** Registered apps. Add an entry to give another client its own sign-in. */
+const app = (id: string, name: string, purposes?: AppPresentation['purposes']): AppPresentation => ({ id, name, icon: nightApp(id)?.icon ?? '', purposes });
+
+/** Registered apps, keyed as lpbsidentity hostedClients is. Add an entry to give another client its own sign-in. */
 export const APP_PRESENTATIONS: Readonly<Record<string, AppPresentation>> = {
-  [aquila.id]: aquila,
+  'web-console': app('web-console', 'Aquila', { credits: { lede: '{app} picks up where you left off.' } }),
+  'system-monitor': app('system-monitor', 'Vega'),
+  'prompt-manager': app('prompt-manager', 'Worlds'),
 };
 
 export function appPresentationFor(client: string | null | undefined): AppPresentation | undefined {

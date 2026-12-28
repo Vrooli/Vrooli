@@ -167,16 +167,9 @@ to be driven from a terminal or CI than from a browser.
 | `scenario-to-plugin rehearse show <rehearsal-id>` | `GetRehearsal` | Journey manifest and per-command results. |
 | `scenario-to-plugin rehearse cancel <rehearsal-id>` | `CancelRehearsal` | Cancel with guaranteed teardown. Result is `unavailable`. |
 
-### `publish` / `revoke` — distribution
+### Publication and withdrawal
 
-| Command | Calls | Purpose |
-|---|---|---|
-| `scenario-to-plugin publish <package-id>` | `Publish` | Publish to selected channels. Refuses without a release decision for the same commit. |
-| `scenario-to-plugin publish status <package-id>` | `GetPublication` | Per-channel state, including unconfirmed. |
-| `scenario-to-plugin revoke <package-id>` | `Revoke` | Withdraw from every channel that received it. |
-| `scenario-to-plugin revoke status <package-id>` | `GetRevocation` | Includes `revoked_partial` and the channels still carrying it. |
-| `scenario-to-plugin channels list` | `ListChannels` | Adapters and their capabilities, including withdrawal support. |
-| `scenario-to-plugin attribution <plugin>` | `GetAttribution` | Per-channel install and referrer counts. |
+The governed distribution workflow owns these operations. The CLI has no command that removes a registry package. Follow the [incident runbook](../operations/RUNBOOK.md) and verify each registry independently.
 
 ### Exit-code contract
 

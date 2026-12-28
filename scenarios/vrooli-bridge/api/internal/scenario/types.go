@@ -18,10 +18,14 @@ const (
 type Request struct {
 	CorrelationID string
 	Actor         string
-	NodeID        string
-	Scenario      string
-	Service       string
-	Method        string
+	// Subject is the verified person who asks, or with App the scenario that asks
+	// while no person is there. The scenario on the node checks it.
+	Subject  string
+	App      bool
+	NodeID   string
+	Scenario string
+	Service  string
+	Method   string
 	// HTTPPath and HTTPMethod are retained on the internal signed frame for
 	// compatibility with the node agent. Admission is keyed by Service/Method,
 	// which the HTTP edge obtains from one canonical Connect procedure.

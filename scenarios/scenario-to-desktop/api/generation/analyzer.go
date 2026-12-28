@@ -389,6 +389,23 @@ func (a *DefaultAnalyzer) CreateDesktopConfigFromMetadata(metadata *ScenarioMeta
 		apiEndpoint = externalAPIURL
 	}
 
+	// Carry the scenario's own installation notice into the desktop wrapper.
+	// An SPDX identifier alone is insufficient to reconstruct its terms.
+	var license []byte
+	if metadata.ScenarioPath != "" {
+		file := filepath.Join(metadata.ScenarioPath, "LICENSE")
+		if info, err := os.Lstat(file); err == nil {
+			if !info.Mode().IsRegular() || info.Size() > 1<<20 {
+				return nil, fmt.Errorf("expected a regular LICENSE of at most 1 MiB")
+			}
+			license, err = os.ReadFile(file)
+			if err != nil {
+				return nil, fmt.Errorf("read installer license: %w", err)
+			}
+		} else if !os.IsNotExist(err) {
+			return nil, err
+		}
+	}
 	config := &DesktopConfig{
 		AppName:        metadata.Name,
 		AppDisplayName: metadata.DisplayName,
@@ -396,6 +413,7 @@ func (a *DefaultAnalyzer) CreateDesktopConfigFromMetadata(metadata *ScenarioMeta
 		Version:        metadata.Version,
 		Author:         metadata.Author,
 		License:        metadata.License,
+		LicenseText:    string(license),
 		AppID:          metadata.AppID,
 
 		ServerType:        serverType,

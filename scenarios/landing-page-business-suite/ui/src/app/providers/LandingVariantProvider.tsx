@@ -45,11 +45,11 @@ export function LandingVariantProvider({ children }: { children: ReactNode }) {
   const params = new URLSearchParams(location.search);
   const variant = params.get('variant') || params.get('variant_slug') || '';
   const locale = params.get('locale') || '';
-  const download = /^\/apps\/[a-z0-9][a-z0-9-]*\/download$/.test(location.pathname);
-  const detail = download || /^\/apps\/[a-z0-9][a-z0-9-]*$/.test(location.pathname);
-  const active = location.pathname === '/' || detail || ['/checkout', '/feedback', '/contact', '/privacy', '/terms', '/thank-you'].includes(location.pathname);
-  // Download is a noindex workflow over the canonical detail document, not a new page mode.
-  const route = download ? location.pathname.slice(0, -9) : detail ? location.pathname : '/';
+  const detail = /^\/apps\/[a-z0-9][a-z0-9-]*$/.test(location.pathname);
+  const listingPage = /^\/apps\/[a-z0-9][a-z0-9-]*\/(privacy|terms|help|leaving)$/.test(location.pathname);
+  const active = listingPage || location.pathname === '/' || detail || ['/download', '/checkout', '/feedback', '/contact', '/privacy', '/terms', '/thank-you'].includes(location.pathname);
+  // Every other public page belongs to the suite, so it reads the front page's document.
+  const route = detail ? location.pathname : '/';
   const key = JSON.stringify([location.pathname, variant, locale]);
   const [initial] = useState(() => active ? readPresentationBootstrap({ route, locale, variant }) : undefined);
   const visitor = useRef<string>();

@@ -94,7 +94,6 @@ func TestAutohealScopeIsATypedDocument(t *testing.T) {
 	if doc["scenario_id"] != "my-app" || doc["desired_state"] != "runtime-owner" {
 		t.Fatalf("doc = %v", doc)
 	}
-	stubHealth(t)
 	target := newFakeTarget()
 	w := loadFixtures(t).Workloads["stateless-web"]
 	h := newHarness(t, target, w, "autoheal")

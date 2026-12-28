@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"compute-manager/internal/enroll"
 	"compute-manager/internal/plain"
 
 	"connectrpc.com/connect"
@@ -42,12 +43,7 @@ func (r *Remote) Connect(ctx context.Context, address string) (string, error) {
 	if err != nil {
 		return "", reason(err)
 	}
-	started, err := onboardconnect.NewOnboardServiceClient(bridge{r}, base).StartOnboarding(ctx, connect.NewRequest(&onboardv1.StartOnboardingRequest{
-		MachineId: machine.Msg.GetMachine().GetId(), Host: address, TargetRevision: "@cp", SetupPreset: "presence",
-		// This computer's own files, as Bridge's form sends them, so nothing
-		// has to be published first.
-		SourceMode: onboardv1.SourceMode_SOURCE_MODE_WORKING_TREE,
-	}))
+	started, err := onboardconnect.NewOnboardServiceClient(bridge{r}, base).StartOnboarding(ctx, connect.NewRequest(enroll.JoinRequest(enroll.Computer{Host: address, MachineID: machine.Msg.GetMachine().GetId()})))
 	if err != nil {
 		return "", reason(err)
 	}
@@ -69,7 +65,7 @@ func (r *Remote) Connecting(ctx context.Context, operationID string) (Progress, 
 
 func joinProgress(op *onboardv1.OnboardingOp) Progress {
 	switch op.GetState() {
-	case onboardv1.OnboardingState_ONBOARDING_STATE_SUCCEEDED:
+	case onboardv1.OnboardingState_ONBOARDING_STATE_SUCCEEDED, onboardv1.OnboardingState_ONBOARDING_STATE_PAIRED:
 		return Progress{State: progressDone, NodeID: op.GetNodeId()}
 	case onboardv1.OnboardingState_ONBOARDING_STATE_FAILED:
 		if op.GetFailureReason() == "ssh_setup_failed" {

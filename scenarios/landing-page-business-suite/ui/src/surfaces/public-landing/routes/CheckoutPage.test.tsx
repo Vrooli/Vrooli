@@ -6,7 +6,6 @@ import { listBusinessAccounts } from '../../../shared/api/auth';
 vi.mock('../../../shared/api/auth', async importOriginal => ({
   ...await importOriginal<typeof import('../../../shared/api/auth')>(), listBusinessAccounts: vi.fn(),
 }));
-import PricingPage from './PricingPage';
 import { CheckoutPage } from './CheckoutPage';
 import * as api from '../../../shared/api';
 import type { PricingOverview } from '../../../shared/api';
@@ -83,15 +82,6 @@ describe('CheckoutPage', () => {
     createCheckoutSession.mockImplementation(() => new Promise(() => undefined));
   });
 
-  it('links the individual offer from pricing to the exact checkout without starting payment', async () => {
-    const app = { ...pricing.monthly[0]!, bundle_key: pricing.bundle.bundle_key, metadata: { app_entitlements: { 'web-console': {} } } };
-    getPlans.mockResolvedValue({ ...pricing, monthly: [app], bundle: { ...pricing.bundle, metadata: { subscription_credits: true } } });
-    renderWithProviders(<PricingPage />, { route: '/pricing' });
-    expect(await screen.findByRole('link', { name: 'Review Solo Monthly' })).toHaveAttribute('href', '/checkout?price_id=price_solo');
-    expect(screen.getByText('100 credits per month')).toBeVisible();
-    expect(createCheckoutSession).not.toHaveBeenCalled();
-  });
-
   it('reviews monthly credits and binds the selected wallet before contacting Stripe', async () => {
     getPlans.mockResolvedValue({ ...pricing, bundle: { ...pricing.bundle, metadata: { subscription_credits: true } } });
     vi.mocked(listBusinessAccounts).mockResolvedValue([{ id: 'acct_test', display_name: 'Studio', role: 'owner' }]);
@@ -100,9 +90,9 @@ describe('CheckoutPage', () => {
     expect(screen.getByText(/100 credits with each monthly payment/)).toBeVisible();
     expect(createCheckoutSession).not.toHaveBeenCalled();
     fireEvent.click(confirm);
-    await waitFor(() => expect(createCheckoutSession).toHaveBeenCalledWith(expect.objectContaining({
+    await waitFor(() => { expect(createCheckoutSession).toHaveBeenCalledWith(expect.objectContaining({
       business_account_id: 'acct_test', price_id: 'price_solo',
-    })));
+    })); });
   });
 
   it.each(['Orion Workspace', ''])('uses commerce-owned bundle identity in terms, or generic copy when absent: %s', name => {
@@ -124,6 +114,66 @@ describe('CheckoutPage', () => {
         price_id: 'price_solo',
       }));
     });
+  });
+
+  it('reviews a household offer before creating a session and comes back to the license flow', async () => {
+    getPlans.mockResolvedValue({ ...pricing, household_licenses: [{
+      ...pricing.monthly[0]!, plan_name: 'Photo household', bundle_key: pricing.bundle.bundle_key, plan_tier: 'household', kind: 'household_license',
+      billing_interval: 'one_time', amount_cents: 7900, stripe_price_id: 'price_home', monthly_included_credits: 0,
+      metadata: { app_entitlements: { 'image-tools': { features: ['batch'] } } },
+    }] });
+    renderCheckout('/checkout?price_id=price_home&household_app=image-tools&feature=batch');
+    const confirm = await screen.findByRole('button', { name: /Continue to Stripe/ });
+    expect(screen.getByText('$79.00')).toBeVisible();
+    expect(screen.getByText(/Stripe test mode · Image Tools/)).toBeVisible();
+    expect(createCheckoutSession).not.toHaveBeenCalled();
+    fireEvent.click(confirm);
+    await waitFor(() => { expect(createCheckoutSession).toHaveBeenCalledWith(expect.objectContaining({
+      price_id: 'price_home', household: true,
+      success_url: window.location.origin + '/thank-you?type=household&app=image-tools&session_id={CHECKOUT_SESSION_ID}',
+      cancel_url: window.location.origin + '/checkout?price_id=price_home&household_app=image-tools&feature=batch&cancelled=1',
+    })); });
+    expect(screen.getByText(/year of updates/)).toBeVisible();
+    expect(screen.getByText(/one-time purchase with no automatic renewal/)).toBeVisible();
+    expect(screen.queryByText(/subscription is for/)).toBeNull();
+  });
+
+  it.each(['price_solo', 'price_home'])('refuses a changed household offer instead of sending the buyer to %s', async price => {
+    getPlans.mockResolvedValue({ ...pricing, household_licenses: [{
+      ...pricing.monthly[0]!, plan_name: 'Different app', bundle_key: pricing.bundle.bundle_key, plan_tier: 'household', kind: 'household_license',
+      billing_interval: 'one_time', amount_cents: 7900, stripe_price_id: 'price_home', monthly_included_credits: 0,
+      metadata: { app_entitlements: { 'another-app': { features: ['batch'] } } },
+    }] });
+    renderCheckout('/checkout?price_id=' + price + '&household_app=image-tools&feature=batch');
+    expect(await screen.findByRole('heading', { name: 'Plan unavailable' })).toBeVisible();
+    expect(createCheckoutSession).not.toHaveBeenCalled();
+  });
+
+  it('keeps a cancelled household checkout in review and catches a changed payment total', async () => {
+    getPlans.mockResolvedValue({ ...pricing, household_licenses: [{
+      ...pricing.monthly[0]!, plan_name: 'Photo household', bundle_key: pricing.bundle.bundle_key, plan_tier: 'household', kind: 'household_license',
+      billing_interval: 'one_time', amount_cents: 7900, stripe_price_id: 'price_home', monthly_included_credits: 0,
+      metadata: { app_entitlements: { 'image-tools': { features: ['batch'] } } },
+    }] });
+    createCheckoutSession.mockResolvedValue({ url: 'https://checkout.example.test/', session_id: 'cs_fake', stripe_price_id: 'price_home',
+      amount_cents: 8200, currency: 'usd', session_kind: 'household_license' });
+    renderCheckout('/checkout?price_id=price_home&household_app=image-tools&feature=batch&cancelled=1');
+    expect(await screen.findByText('Checkout cancelled')).toBeVisible();
+    expect(createCheckoutSession).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: /Continue to Stripe/ }));
+    expect(await screen.findByText(/offer changed/)).toBeVisible();
+    expect(createCheckoutSession).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes a support payment as a one-time payment, not a subscription', async () => {
+    getPlans.mockResolvedValue({ ...pricing, supporter_contributions: [{
+      ...pricing.monthly[0]!, plan_name: 'Support Vrooli', plan_tier: 'donation', kind: 'supporter_contribution',
+      billing_interval: 'one_time', amount_cents: 500, stripe_price_id: 'price_support', monthly_included_credits: 0, metadata: {},
+    }] });
+    renderCheckout('/checkout?price_id=price_support');
+    await waitFor(() => { expect(createCheckoutSession).toHaveBeenCalledWith(expect.objectContaining({ price_id: 'price_support' })); });
+    expect(screen.getByText(/one-time payment that supports Vrooli/)).toBeVisible();
+    expect(screen.queryByText(/subscription is for/)).toBeNull();
   });
 
   it('shows the scoped offer name and amount before signing the checkout terms', async () => {
@@ -152,7 +202,7 @@ describe('CheckoutPage', () => {
     renderCheckout();
 
     expect(await screen.findByText('Unable to load checkout')).toBeInTheDocument();
-    expect(screen.getByText('Catalog unavailable')).toBeInTheDocument();
+    expect(screen.getByText('Something went wrong. Please try again.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 
@@ -219,6 +269,18 @@ describe('CheckoutPage', () => {
     renderCheckout();
     expect(await screen.findByRole('heading', { name: 'Plan unavailable' })).toBeInTheDocument();
     expect(createCheckoutSession).not.toHaveBeenCalled();
+  });
+
+  // A transport's own words mean nothing to a buyer, and tell them nothing to do.
+  it.each([[Code.Unimplemented, 'HTTP 404', 'Payments are temporarily unavailable. Please try again later.'],
+    [Code.Internal, 'could not create checkout', 'Payments are temporarily unavailable. Please try again later.'],
+    [Code.Unavailable, 'fetch failed', 'Unable to connect. Please check your internet connection.']])('says what to do when checkout cannot start (%s)', async (code, raw, words) => {
+    createCheckoutSession.mockRejectedValue(new ConnectError(raw, code));
+    renderCheckout('/checkout?price_id=price_solo');
+
+    expect(await screen.findByText(words)).toBeVisible();
+    expect(document.body).not.toHaveTextContent(raw);
+    expect(screen.getByRole('button', { name: 'Retry checkout' })).toBeEnabled();
   });
 
   it('surfaces a missing Stripe redirect URL and retries session creation safely', async () => {
@@ -289,7 +351,7 @@ describe('CheckoutPage', () => {
     });
     renderCheckout('/checkout?plan=pro');
     expect(await screen.findByRole('heading', { name: 'Pro Monthly' })).toBeInTheDocument();
-    await waitFor(() => expect(createCheckoutSession).toHaveBeenCalledWith(expect.objectContaining({ price_id: 'price_pro' })));
+    await waitFor(() => { expect(createCheckoutSession).toHaveBeenCalledWith(expect.objectContaining({ price_id: 'price_pro' })); });
   });
 
   it('keeps the free plan outside Stripe checkout', async () => {

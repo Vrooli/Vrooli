@@ -126,6 +126,9 @@ type Target struct {
 	NodeID               string `json:"node_id,omitempty"`
 	EnrollmentGeneration uint64 `json:"enrollment_generation"`
 	Transport            string `json:"transport"`
+	// TargetKey is the immutable binding key (host:<host>, machine:<id>, or
+	// compute-manager:<id>) for transports without a Bridge enrollment.
+	TargetKey string `json:"target_key,omitempty"`
 }
 
 // Precondition is one material fact the plan was compiled against.

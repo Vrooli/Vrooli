@@ -23,6 +23,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/ecdh"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"io"
@@ -42,8 +43,10 @@ import (
 	"github.com/vrooli/cli-core/cliutil"
 	"github.com/vrooli/cliresolve"
 	"github.com/vrooli/platform-go/desktopowner"
+	"github.com/vrooli/platform-go/managedservice"
 	nodestate "github.com/vrooli/platform-go/nodestate"
 
+	"vrooli-bridge/agent/internal/access"
 	"vrooli-bridge/agent/internal/artifactdelivery"
 	"vrooli-bridge/agent/internal/buildinfo"
 	"vrooli-bridge/agent/internal/closureshipment"
@@ -52,19 +55,27 @@ import (
 	"vrooli-bridge/agent/internal/credentialgrant"
 	"vrooli-bridge/agent/internal/credentialpush"
 	"vrooli-bridge/agent/internal/exec"
+	"vrooli-bridge/agent/internal/foldercarry"
 	"vrooli-bridge/agent/internal/health"
+	"vrooli-bridge/agent/internal/limit"
+	"vrooli-bridge/agent/internal/managed"
 	"vrooli-bridge/agent/internal/nodecred"
 	"vrooli-bridge/agent/internal/privsep"
 	"vrooli-bridge/agent/internal/storeunlock"
+	"vrooli-bridge/agent/readings"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	"github.com/vrooli/vrooli/packages/capabilityprobe"
+	"github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/access/access_v1connect"
 	artifactsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/artifacts"
 	"github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/artifacts/artifacts_v1connect"
 	channelv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/channel"
 	cleanupv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/cleanup"
 	"github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/cleanup/cleanup_v1connect"
+	companionv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/companion"
 	credentialgrantv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/credentialgrant"
 	credentialgrantconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/credentialgrant/credentialgrant_v1connect"
 	presencev1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/presence"
@@ -115,6 +126,7 @@ type Client struct {
 	provisionRPC    provision_v1connect.ProvisionServiceClient
 	cleanupRPC      cleanup_v1connect.CleanupServiceClient
 	sampler         health.Sampler
+	readings        Readings
 	cred            *nodecred.Credential
 	encryption      *nodecred.EncryptionCredential
 	grantStore      credentialgrant.Store
@@ -152,16 +164,23 @@ type Client struct {
 	// context, so a control-plane AbortJob frame (OT-P1-004) stops the run's
 	// process instead of letting it run to completion as an ignored stale
 	// completion.
-	mu                      sync.Mutex
-	runningJobs             map[string]context.CancelFunc
-	runningRelays           map[string]*relayState
-	sessions                map[string]*nodeSession
-	desktopAdapter          DesktopAdapter
-	deviceMediaAdapter      DeviceMediaAdapter
+	mu                 sync.Mutex
+	runningJobs        map[string]context.CancelFunc
+	runningRelays      map[string]*relayState
+	sessions           map[string]*nodeSession
+	desktopAdapter     DesktopAdapter
+	deviceMediaAdapter DeviceMediaAdapter
+	folders            *foldercarry.Carrier
+	access             *access.Keeper
+	limit              limit.Guard
+	// limitChanged asks for a heartbeat, so that the control plane does not
+	// refuse or offer by the limit of a while ago.
+	limitChanged            chan struct{}
 	interactiveAdapter      InteractiveSignalAdapter
 	interactiveReporter     InteractiveSignalReporter
 	companionAdapter        CompanionLifecycleAdapter
 	companionReporter       CompanionLifecycleReporter
+	services                ServiceHost
 	relayReporter           RelayResponseReporter
 	commandRunner           exec.CommandRunner
 	resolveScenarioPortFunc func(context.Context, string) (int, error)
@@ -185,6 +204,17 @@ func WithControlHTTPClient(hc *http.Client) Option { return func(c *Client) { c.
 
 // WithSampler overrides the health sampler (tests inject a fixed snapshot).
 func WithSampler(s health.Sampler) Option { return func(c *Client) { c.sampler = s } }
+
+// Readings is the machine's four basics, sampled apart from the heartbeat.
+type Readings interface {
+	Run(context.Context)
+	Latest() *sharedv1.BasicReading
+	Pace() time.Duration
+	SetPace(time.Duration)
+}
+
+// WithReadings overrides the machine readings (tests inject fixed ones).
+func WithReadings(r Readings) Option { return func(c *Client) { c.readings = r } }
 
 // WithCredential sets the node's mutual-auth keypair. When set, the agent signs
 // every heartbeat (X-Bridge-* headers) and binds the dial-out SSE token to the
@@ -289,6 +319,16 @@ func WithCompanionLifecycleAdapter(adapter CompanionLifecycleAdapter) Option {
 	return func(c *Client) { c.companionAdapter = adapter }
 }
 
+// ServiceHost keeps the listed background programs of other apps running.
+type ServiceHost interface {
+	Handle(context.Context, *companionv1.CompanionCommand) *companionv1.CompanionResponse
+	// Observations says which of them this computer could host.
+	Observations(time.Time) []capabilityprobe.Observation
+}
+
+// WithServices lets this agent host listed programs.
+func WithServices(host ServiceHost) Option { return func(c *Client) { c.services = host } }
+
 func WithCompanionLifecycleReporter(reporter CompanionLifecycleReporter) Option {
 	return func(c *Client) { c.companionReporter = reporter }
 }
@@ -318,12 +358,19 @@ func NewClient(cfg config.Config, opts ...Option) *Client {
 		logger:      log.Default(),
 		now:         time.Now,
 		ephemeral:   credentialpush.NewEphemeralStore(),
-		sampler:     health.NewSystemSampler(cfg.StateDir, health.WithProvisioning(cfg.ProvisionSocket, cfg.WorkDir)),
+		readings:    readings.New(),
 		minBackoff:  defaultMinBackoff,
 		maxBackoff:  defaultMaxBackoff,
 	}
 	for _, opt := range opts {
 		opt(c)
+	}
+	if c.sampler == nil {
+		facts := []health.Option{health.WithProvisioning(cfg.ProvisionSocket, cfg.WorkDir)}
+		if c.services != nil {
+			facts = append(facts, health.WithObservations(c.services.Observations))
+		}
+		c.sampler = health.NewSystemSampler(cfg.StateDir, facts...)
 	}
 	base := strings.TrimRight(cfg.ControlPlaneURL, "/")
 	c.rpc = presence_v1connect.NewPresenceServiceClient(c.controlHTTP, base)
@@ -353,6 +400,22 @@ func NewClient(cfg config.Config, opts ...Option) *Client {
 	if c.desktopAdapter == nil && strings.TrimSpace(cfg.DesktopOwnerSocket) != "" {
 		c.desktopAdapter = NewUnixDesktopAdapter(cfg.DesktopOwnerSocket)
 	}
+	c.limit.StateDir, c.limit.Root, c.limit.Logger = cfg.StateDir, cfg.WorkDir, c.logger
+	c.limitChanged = make(chan struct{}, 1)
+	c.limit.Changed = func() {
+		select {
+		case c.limitChanged <- struct{}{}:
+		default: // One is asked for already.
+		}
+	}
+	c.folders = foldercarry.New(foldercarry.Config{
+		NodeID: cfg.NodeID, ControlPlaneURL: cfg.ControlPlaneURL, StateDir: cfg.StateDir, PresenceOnly: c.looksOnly, FullPaths: c.fullControl,
+		Credential: c.cred, ControlHTTP: c.controlHTTP, Logger: c.logger, Now: c.now,
+	})
+	c.access = access.New(access.Config{
+		NodeID: cfg.NodeID, StateDir: cfg.StateDir, Reporter: access_v1connect.NewAccessServiceClient(c.controlHTTP, base),
+		Headers: c.proof, Logger: c.logger, Now: c.now,
+	})
 	if c.deviceMediaAdapter == nil {
 		c.deviceMediaAdapter = newCommandDeviceMediaAdapter(cfg.VrooliBin, cfg.WorkDir, c.logger)
 	}
@@ -454,6 +517,13 @@ func (c *Client) Dial(ctx context.Context) error {
 		return ErrNotConfigured
 	}
 	c.baseCtx = ctx
+	// Before the first connection: a folder may have to leave this computer
+	// while the control plane is off.
+	c.folders.Start(ctx)
+	defer c.folders.Wait()
+	go c.readings.Run(ctx)
+	go c.access.Run(ctx)
+	go c.limit.Run(ctx)
 
 	backoff := c.minBackoff
 	for {
@@ -670,8 +740,8 @@ func (c *Client) handleServerFrame(payload string) {
 		c.handleSessionFrame(session)
 	}
 	if signal := frame.GetInteractiveSignal(); signal != nil {
-		if c.cfg.PresenceOnly && !c.desktopOwnerOptedIn() {
-			c.logger.Printf("channel: rejecting interactive signal channel_id=%q because agent is in presence-only posture", signal.GetChannelId())
+		if err := c.limit.Allows(c.desktopNeeds()); err != nil {
+			c.logger.Printf("channel: refusing interactive signal channel_id=%q: %v", signal.GetChannelId(), err)
 		} else {
 			go c.handleInteractiveSignal(signal)
 		}
@@ -690,10 +760,13 @@ func (c *Client) handleServerFrame(payload string) {
 		}
 	}
 	if command := frame.GetCompanionCommand(); command != nil {
-		// Companion lifecycle is a closed, signed control-plane vocabulary. It is
-		// intentionally available in presence-only posture; ordinary jobs,
-		// relays, and scenario requests remain denied below.
+		// Companion lifecycle is a closed, signed control-plane vocabulary. Under a
+		// limit it still answers how the companion is; handleCompanionCommand
+		// refuses to install one.
 		go c.handleCompanionCommand(command)
+	}
+	if command := frame.GetServiceCommand(); command != nil {
+		go c.handleServiceCommand(command)
 	}
 	if ack := frame.GetAck(); ack != nil {
 		if ack.GetCompatibility() == sharedv1.CompatibilityStatus_COMPATIBILITY_STATUS_NEEDS_UPDATE {
@@ -704,10 +777,6 @@ func (c *Client) handleServerFrame(payload string) {
 		}
 	}
 	if job := frame.GetJob(); job != nil {
-		if c.cfg.PresenceOnly {
-			c.logger.Printf("channel: rejecting job run_id=%q because agent is in presence-only posture", job.GetRunId())
-			return
-		}
 		// A typed job push (OT-P0-004). Run it as the non-privileged runner,
 		// anchored to the base (not session) context so it survives a reconnect.
 		// Errors are streamed back as RunEvents, not returned; a reporter
@@ -716,17 +785,17 @@ func (c *Client) handleServerFrame(payload string) {
 		go c.runJob(job)
 	}
 	if request := frame.GetScenarioRequest(); request != nil {
-		if c.cfg.PresenceOnly && !(c.desktopOwnerOptedIn() && desktopowner.AllowsRPC(
-			request.GetScenario(), request.GetService(), request.GetMethod(), request.GetHttpPath(), request.GetHttpMethod())) {
-			c.logger.Printf("channel: rejecting scenario request correlation_id=%q because agent is in presence-only posture", request.GetCorrelationId())
-			return
-		}
 		c.logger.Printf("channel: received scenario request correlation_id=%q scenario=%q service=%q method=%q", request.GetCorrelationId(), request.GetScenario(), request.GetService(), request.GetMethod())
 		go c.runScenarioRequest(request)
 	}
 	if delivery := frame.GetArtifactDelivery(); delivery != nil {
-		if c.cfg.PresenceOnly && !delivery.GetCompanionArtifact() {
-			c.logger.Printf("channel: rejecting artifact delivery item_id=%q because agent is in presence-only posture", delivery.GetItemId())
+		// It names any place on this computer, so it takes full control.
+		if err := c.limit.Allows(limit.Always(nodestate.LevelFull)); err != nil && !delivery.GetCompanionArtifact() {
+			c.logger.Printf("channel: refusing artifact delivery item_id=%q: %v", delivery.GetItemId(), err)
+			go c.reportArtifactReceipt(&sharedv1.ArtifactReceipt{
+				DistributionId: delivery.GetDistributionId(), NodeId: c.cfg.NodeID, ItemId: delivery.GetItemId(),
+				DestinationPath: delivery.GetDestinationPath(), Reason: err.Error(),
+			})
 			return
 		}
 		if delivery.GetCompanionArtifact() && !isApprovedCompanionArtifactPath(delivery.GetDestinationPath()) {
@@ -743,8 +812,12 @@ func (c *Client) handleServerFrame(payload string) {
 		go c.runArtifactDelivery(delivery)
 	}
 	if shipment := frame.GetClosureShipment(); shipment != nil {
-		if c.cfg.PresenceOnly {
-			c.logger.Printf("channel: rejecting closure shipment id=%q because agent is in presence-only posture", shipment.GetShipmentId())
+		if err := c.limit.Allows(limit.Always(nodestate.LevelFull)); err != nil {
+			c.logger.Printf("channel: refusing closure shipment id=%q: %v", shipment.GetShipmentId(), err)
+			go c.reportClosureShipmentReceipt(&channelv1.ClosureShipmentReceipt{
+				ShipmentId: shipment.GetShipmentId(), IdempotencyKey: shipment.GetIdempotencyKey(), TargetId: shipment.GetTargetId(),
+				State: channelv1.ClosureShipmentReceiptState_CLOSURE_SHIPMENT_RECEIPT_STATE_REJECTED, Error: err.Error(),
+			})
 			return
 		}
 		// Process the ordered shipment command stream inline. The coordinator
@@ -752,11 +825,15 @@ func (c *Client) handleServerFrame(payload string) {
 		// goroutines could otherwise reorder those effects on the target.
 		c.runClosureShipment(shipment)
 	}
+	if command := frame.GetFolder(); command != nil {
+		c.logger.Printf("channel: received folder command id=%q action=%s", command.GetTransferId(), command.GetAction())
+		c.folders.Handle(command)
+	}
+	// A question changes nothing here, so it is kept under every limit.
+	if ask := frame.GetAccessAsk(); ask != nil {
+		go c.access.Handle(c.baseCtxOrBackground(), ask)
+	}
 	if relayRequest := frame.GetRelay(); relayRequest != nil {
-		if c.cfg.PresenceOnly {
-			c.logger.Printf("channel: rejecting relay correlation_id=%q because agent is in presence-only posture", relayRequest.GetCorrelationId())
-			return
-		}
 		c.logger.Printf("channel: received relay correlation_id=%q command=%q scenario=%q", relayRequest.GetCorrelationId(), relayRequest.GetCommand(), relayRequest.GetScenario())
 		go c.runRelay(relayRequest)
 	}
@@ -767,10 +844,6 @@ func (c *Client) handleServerFrame(payload string) {
 		}
 	}
 	if prov := frame.GetProvision(); prov != nil {
-		if c.cfg.PresenceOnly {
-			c.logger.Printf("channel: rejecting provisioning op_id=%q because agent is in presence-only posture", prov.GetOpId())
-			return
-		}
 		// A privileged provisioning command (OT-P0-006). It is executed by the
 		// STRUCTURALLY SEPARATE privileged helper (internal/privsep), never the
 		// runner, and is anchored to the base context so it survives a reconnect.
@@ -779,10 +852,6 @@ func (c *Client) handleServerFrame(payload string) {
 		go c.runProvision(prov)
 	}
 	if cleanup := frame.GetCleanup(); cleanup != nil {
-		if c.cfg.PresenceOnly {
-			c.logger.Printf("channel: rejecting cleanup op_id=%q because agent is in presence-only posture", cleanup.GetOpId())
-			return
-		}
 		c.logger.Printf("channel: received typed cleanup op_id=%q operation=%s", cleanup.GetOpId(), cleanup.GetOperation().String())
 		go c.runCleanup(cleanup)
 	}
@@ -1146,13 +1215,26 @@ func (c *Client) runJob(job *channelv1.JobPush) {
 	// affecting others or the channel. Registered under the run id for the
 	// lifetime of the execution.
 	ctx, cancel := context.WithCancel(base)
-	c.registerJob(job.GetRunId(), cancel)
-	defer func() {
-		cancel()
-		c.unregisterJob(job.GetRunId())
-	}()
-
+	defer cancel()
 	reporter := &runEventReporter{rpc: c.runsRPC, cred: c.cred, nodeID: c.cfg.NodeID, now: c.now}
+	release, err := c.limit.Hold(c.limit.Command(job.GetScenario(), job.GetVerb(), job.GetArgs()), func(why error) {
+		c.logger.Printf("channel: stopping run %q: %v", job.GetRunId(), why)
+		cancel()
+	})
+	if err != nil {
+		c.logger.Printf("channel: refusing job run_id=%q: %v", job.GetRunId(), err)
+		if err := reporter.Report(base, &sharedv1.RunEvent{
+			RunId: job.GetRunId(), Kind: sharedv1.RunEventKind_RUN_EVENT_KIND_EXIT, Sequence: 1,
+			ExitCode: refusedExitCode, Status: "failed: " + err.Error(), EmittedAt: timestamppb.New(c.now().UTC()),
+		}); err != nil && base.Err() == nil {
+			c.logger.Printf("channel: run %q: reporting the refusal failed: %v", job.GetRunId(), err)
+		}
+		return
+	}
+	defer release()
+	c.registerJob(job.GetRunId(), cancel)
+	defer c.unregisterJob(job.GetRunId())
+
 	uploader := &artifactUploader{rpc: c.artifactsRPC, cred: c.cred, nodeID: c.cfg.NodeID, now: c.now}
 	runnerOpts := []exec.Option{
 		exec.WithClock(c.now), exec.WithArtifactUploader(uploader),
@@ -1299,6 +1381,9 @@ func (c *Client) reportArtifactReceipt(receipt *sharedv1.ArtifactReceipt) {
 	}
 }
 
+// refusedExitCode is what a shell answers for a command that may not run.
+const refusedExitCode = 126
+
 const (
 	defaultScenarioRequestTimeout = 30 * time.Second
 	maxScenarioRequestTimeout     = 5 * time.Minute
@@ -1309,6 +1394,32 @@ const (
 	desktopJSONContentType        = "application/json"
 	protobufContentType           = "application/proto"
 )
+
+// markCarried says that a call came from another computer, and who asks there.
+// The app checks that itself. Without it the app would take the call for a person
+// who sits here, because it comes from this computer's own address.
+func markCarried(header http.Header, caller *channelv1.SignedCaller) error {
+	header.Set(nodestate.CarriedHeader, "1")
+	if caller == nil {
+		return nil
+	}
+	signed, err := proto.Marshal(caller)
+	if err == nil {
+		header.Set(nodestate.CallerHeader, base64.RawURLEncoding.EncodeToString(signed))
+	}
+	return err
+}
+
+// proof are the headers with which this node shows who it is.
+func (c *Client) proof() http.Header {
+	header := http.Header{}
+	if c.cred != nil {
+		for name, value := range c.cred.Headers(c.cfg.NodeID, c.now().UTC()) {
+			header.Set(name, value)
+		}
+	}
+	return header
+}
 
 // runScenarioRequest resolves a scenario through the node's own three-rung
 // port ladder and performs one bounded unary HTTP call. The control plane
@@ -1327,14 +1438,29 @@ func (c *Client) runScenarioRequest(request *channelv1.ScenarioRequest) {
 	ctx, cancel := context.WithTimeout(base, timeout)
 	defer cancel()
 	response := &sharedv1.ScenarioResponse{CorrelationId: request.GetCorrelationId()}
+	ctx, stop := context.WithCancelCause(ctx)
+	defer stop(nil)
+	release, err := c.limit.Hold(c.requestNeeds(request), stop)
+	if err != nil {
+		c.logger.Printf("channel: refusing scenario request correlation_id=%q: %v", request.GetCorrelationId(), err)
+		response.Error = err.Error()
+		c.reportScenarioResponse(response)
+		return
+	}
+	defer release()
 	var endpointURL string
 	transport := c.directHTTP
-	var err error
 	if isDesktopSessionRequest(request) {
 		if !desktopowner.AllowsRPC(request.GetScenario(), request.GetService(), request.GetMethod(), request.GetHttpPath(), request.GetHttpMethod()) {
 			err = errors.New("desktop request does not match an admitted companion method")
 		} else {
 			endpointURL, transport, err = c.desktopEndpoint(ctx)
+		}
+	} else if row, allowed, claimed := managedservice.ForCall(request.GetScenario(), request.GetService(), request.GetMethod(), servicePath(request), request.GetHttpMethod()); claimed {
+		if !allowed {
+			err = errors.New("this call is not one the program answers")
+		} else {
+			transport, endpointURL = managed.Client(row)
 		}
 	} else {
 		var port int
@@ -1368,6 +1494,9 @@ func (c *Client) runScenarioRequest(request *channelv1.ScenarioRequest) {
 				}
 				httpRequest.Header.Set("Content-Type", contentType)
 				httpRequest.Header.Set("Accept", contentType)
+				if err := markCarried(httpRequest.Header, request.GetCaller()); err != nil {
+					c.logger.Printf("channel: scenario request correlation_id=%q names no usable caller: %v", request.GetCorrelationId(), err)
+				}
 				httpResponse, doErr := transport.Do(httpRequest)
 				if doErr != nil {
 					err = doErr
@@ -1393,10 +1522,46 @@ func (c *Client) runScenarioRequest(request *channelv1.ScenarioRequest) {
 		}
 	}
 	if err != nil {
+		if why := (limit.Refusal{}); errors.As(context.Cause(ctx), &why) {
+			err = why
+		}
 		response.Error = err.Error()
 		response.TimedOut = errors.Is(err, context.DeadlineExceeded) || errors.Is(ctx.Err(), context.DeadlineExceeded)
 	}
 	c.reportScenarioResponse(response)
+}
+
+// requestNeeds is the level that a call to an app here takes. The desktop has its
+// own yes, and the programs that Bridge keeps here are steered, not only read.
+func (c *Client) requestNeeds(request *channelv1.ScenarioRequest) limit.Need {
+	if isDesktopSessionRequest(request) {
+		return c.desktopNeeds()
+	}
+	if _, _, claimed := managedservice.ForCall(request.GetScenario(), request.GetService(), request.GetMethod(), servicePath(request), request.GetHttpMethod()); claimed {
+		return limit.Always(nodestate.LevelOperate)
+	}
+	return c.limit.Call(request.GetScenario(), servicePath(request), request.GetHttpMethod())
+}
+
+// desktopNeeds is the level that the screen of this computer takes. Whoever has it
+// can do anything, unless the person here turned it on by itself.
+func (c *Client) desktopNeeds() limit.Need {
+	if c.desktopOwnerOptedIn() {
+		return limit.Always(nodestate.LevelLook)
+	}
+	return limit.Always(nodestate.LevelFull)
+}
+
+func (c *Client) looksOnly() bool { return c.limit.Level() == nodestate.LevelLook }
+
+func (c *Client) fullControl() bool { return c.limit.Level() == nodestate.LevelFull }
+
+// servicePath is where the request goes when it names no path of its own.
+func servicePath(request *channelv1.ScenarioRequest) string {
+	if path := request.GetHttpPath(); path != "" {
+		return path
+	}
+	return strings.Trim(request.GetService(), "/") + "/" + strings.Trim(request.GetMethod(), "/")
 }
 
 func isDesktopSessionRequest(request *channelv1.ScenarioRequest) bool {
@@ -1481,6 +1646,15 @@ func (c *Client) runRelay(request *channelv1.RelayRequest) {
 			c.logger.Printf("channel: relay %q terminal %s report failed: %v", request.GetCorrelationId(), kind, err)
 		}
 	}
+	release, err := c.limit.Hold(c.limit.Command(request.GetScenario(), request.GetCommand(), request.GetArgs()), func(why error) {
+		c.cancelRelay(request.GetCorrelationId(), why.Error())
+	})
+	if err != nil {
+		c.logger.Printf("channel: refusing relay correlation_id=%q: %v", request.GetCorrelationId(), err)
+		reportTerminal(sharedv1.RelayResponseKind_RELAY_RESPONSE_KIND_FAILED, err.Error(), refusedExitCode, 0)
+		return
+	}
+	defer release()
 	if err := report(sharedv1.RelayResponseKind_RELAY_RESPONSE_KIND_ACCEPTED, nil, "", 0, 0); err != nil {
 		if base.Err() == nil {
 			c.logger.Printf("channel: relay %q acceptance report failed: %v", request.GetCorrelationId(), err)
@@ -1607,6 +1781,11 @@ func (c *Client) runProvision(cmd *channelv1.ProvisionCommand) {
 		ctx = context.Background()
 	}
 	reporter := &provisionEventReporter{rpc: c.provisionRPC, cred: c.cred, nodeID: c.cfg.NodeID, now: c.now}
+	// Once it began it goes on: half an update is worse than a whole one.
+	if err := c.limit.Allows(limit.Always(nodestate.LevelFull)); err != nil {
+		c.reportProvisionUnavailable(ctx, reporter, cmd, err.Error())
+		return
+	}
 	if strings.TrimSpace(c.cfg.ProvisionSocket) == "" {
 		c.reportProvisionUnavailable(ctx, reporter, cmd, "provisioning helper is not installed")
 		return
@@ -1628,8 +1807,14 @@ func (c *Client) reportProvisionUnavailable(ctx context.Context, reporter *provi
 func (c *Client) runCleanup(cmd *channelv1.CleanupCommand) {
 	ctx := c.baseCtxOrBackground()
 	reporter := &cleanupEventReporter{rpc: c.cleanupRPC, cred: c.cred, nodeID: c.cfg.NodeID, now: c.now}
-	if strings.TrimSpace(c.cfg.ProvisionSocket) == "" {
-		_ = reporter.Report(ctx, &cleanupv1.CleanupEvent{OperationId: cmd.GetOpId(), Kind: cleanupv1.CleanupEventKind_CLEANUP_EVENT_KIND_STATUS, Status: "blocked", Reason: "provisioning helper is not installed"})
+	blocked := ""
+	if err := c.limit.Allows(limit.Always(nodestate.LevelFull)); err != nil {
+		blocked = err.Error()
+	} else if strings.TrimSpace(c.cfg.ProvisionSocket) == "" {
+		blocked = "provisioning helper is not installed"
+	}
+	if blocked != "" {
+		_ = reporter.Report(ctx, &cleanupv1.CleanupEvent{OperationId: cmd.GetOpId(), Kind: cleanupv1.CleanupEventKind_CLEANUP_EVENT_KIND_STATUS, Status: "blocked", Reason: blocked})
 		_ = reporter.Report(ctx, &cleanupv1.CleanupEvent{OperationId: cmd.GetOpId(), Kind: cleanupv1.CleanupEventKind_CLEANUP_EVENT_KIND_EXIT, ExitCode: 127})
 		return
 	}
@@ -1744,22 +1929,30 @@ func (r *provisionEventReporter) Report(ctx context.Context, ev *provisionv1.Pro
 }
 
 // runHeartbeats sends a heartbeat immediately on connect and then on the
-// configured interval until ctx is cancelled. The sequence is per-connection
-// (reset each session), matching the proto's "monotonic per-connection counter".
+// configured interval until ctx is cancelled, and when the limit of this
+// computer changes. While readings are wanted more
+// often than that, it keeps their pace so each one is delivered. The sequence
+// is per-connection (reset each session), matching the proto's "monotonic
+// per-connection counter".
 func (c *Client) runHeartbeats(ctx context.Context) {
-	ticker := time.NewTicker(c.cfg.HeartbeatInterval)
-	defer ticker.Stop()
-
 	var seq uint64
 	c.sendHeartbeat(ctx, &seq)
+	timer := time.NewTimer(c.heartbeatWait())
+	defer timer.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case <-ticker.C:
-			c.sendHeartbeat(ctx, &seq)
+		case <-timer.C:
+		case <-c.limitChanged:
 		}
+		c.sendHeartbeat(ctx, &seq)
+		timer.Reset(c.heartbeatWait())
 	}
+}
+
+func (c *Client) heartbeatWait() time.Duration {
+	return min(c.cfg.HeartbeatInterval, c.readings.Pace())
 }
 
 // sendHeartbeat samples health and reports one heartbeat. A failure is logged
@@ -1770,6 +1963,9 @@ func (c *Client) sendHeartbeat(ctx context.Context, seq *uint64) {
 	*seq++
 	now := c.now().UTC()
 	health := snapshotToProto(c.sampler.Sample())
+	if level := c.limit.Level(); level != nodestate.LevelFull {
+		health.OwnLimit, health.ReadingsOnly = level, level == nodestate.LevelLook
+	}
 	// Surface the count of rejected (unsigned/mis-signed) control-plane pushes so
 	// an operator sees a node being fed impostor frames (SECURITY.md boundary 2).
 	// Only reported once non-zero so a healthy node's details stay clean.
@@ -1791,6 +1987,7 @@ func (c *Client) sendHeartbeat(ctx context.Context, seq *uint64) {
 		Health:                   health,
 		SentAt:                   timestamppb.New(now),
 		RejectedCredentialPushes: c.rejectedCredentialPushes.Load(),
+		Reading:                  c.readings.Latest(),
 	}
 	connReq := connect.NewRequest(&presencev1.ReportHeartbeatRequest{Heartbeat: hb})
 	if c.cred != nil {
@@ -1809,6 +2006,7 @@ func (c *Client) sendHeartbeat(ctx context.Context, seq *uint64) {
 	if c.connectionStatus != nil {
 		c.connectionStatus(true, "")
 	}
+	c.readings.SetPace(time.Duration(resp.Msg.GetNextReadingSeconds()) * time.Second)
 	if resp.Msg.GetCompatibility() == sharedv1.CompatibilityStatus_COMPATIBILITY_STATUS_NEEDS_UPDATE {
 		c.logger.Printf("channel: heartbeat verdict NEEDS_UPDATE — update the agent to receive jobs")
 	}

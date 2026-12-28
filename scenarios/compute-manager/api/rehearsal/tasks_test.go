@@ -227,6 +227,7 @@ func TestNoRentalForATaskItCouldNotRun(real *testing.T) {
 	p := ready(real)
 	p.startMonitor()
 	p.studio()
+	p.install.cannotSend.Store(true)
 	spec := hour("Train the voice model", &tasksv1.When{Start: &tasksv1.When_Now{Now: true}})
 	at := slices.IndexFunc(p.places(spec), func(place *tasksv1.Placement) bool { return place.GetOffer().GetProviderId() == hetzner })
 	if at < 0 {
@@ -257,7 +258,6 @@ func TestNoRentalForATaskItCouldNotRun(real *testing.T) {
 
 func TestATaskGetsItsOwnComputer(real *testing.T) {
 	p := ready(real)
-	p.rentsForTasks()
 	p.startMonitor()
 	p.studio()
 	task, seen := p.rentFor(hour("Train the voice model", &tasksv1.When{Start: &tasksv1.When_Now{Now: true}}))
@@ -278,7 +278,6 @@ func TestATaskGetsItsOwnComputer(real *testing.T) {
 // it, sets anything up or signs in there first.
 func TestAFreshRentalRunsACommand(real *testing.T) {
 	p := ready(real)
-	p.rentsForTasks()
 	p.startMonitor()
 	p.studio()
 	p.install.works.Store(true)
@@ -313,7 +312,6 @@ func TestRentalsThatCannotTakeTasks(real *testing.T) {
 	p.connect(hetzner)
 	p.setLimit("EUR", 50)
 	told := p.startHub()
-	p.rentsForTasks()
 	p.startMonitor()
 	studio := p.studio()
 	p.install.works.Store(true)
@@ -404,7 +402,6 @@ func TestRentalsThatCannotTakeTasks(real *testing.T) {
 // another computer.
 func TestEndingWhileATaskRuns(real *testing.T) {
 	p := ready(real)
-	p.rentsForTasks()
 	p.startMonitor()
 	p.studio()
 	p.install.works.Store(true)
@@ -426,7 +423,6 @@ func TestEndingWhileATaskRuns(real *testing.T) {
 // What is planned on a rental goes where the review says once it ends.
 func TestEndingWithPlans(real *testing.T) {
 	p := ready(real)
-	p.rentsForTasks()
 	p.startMonitor()
 	studio := p.studio()
 	p.install.works.Store(true)
@@ -463,7 +459,6 @@ func TestEndingWithPlans(real *testing.T) {
 
 func TestTheLimitStopsATasksComputer(real *testing.T) {
 	p := ready(real)
-	p.rentsForTasks()
 	p.startMonitor()
 	p.setLimit("EUR", 0.001)
 	spec := hour("Too much", &tasksv1.When{Start: &tasksv1.When_Now{Now: true}})
@@ -488,7 +483,6 @@ func TestTheLimitStopsATasksComputer(real *testing.T) {
 
 func TestARentalKeepsItsTasksTime(real *testing.T) {
 	p := ready(real)
-	p.rentsForTasks()
 	p.startMonitor()
 	p.studio()
 	tonight := time.Now().Add(6 * time.Hour).Truncate(time.Minute)

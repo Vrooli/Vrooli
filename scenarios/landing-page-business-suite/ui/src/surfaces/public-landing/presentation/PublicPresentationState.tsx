@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { updateMetaTags } from '../../../shared/lib/seo';
 import { NotFoundPage, UnavailablePage } from '../site/SitePages';
 import { presentationSystemUi as copy } from './systemUi';
-import './presentation.css';
+import '../site/site.css';
 
 export function PublicPresentationState({ state, retry }: { state: 'loading' | 'unavailable' | 'not-found'; retry?: () => void }) {
   const title = state === 'loading' ? copy.loading : state === 'not-found' ? copy.notFound : copy.unavailable;
@@ -22,7 +22,7 @@ export function PublicPresentationState({ state, retry }: { state: 'loading' | '
   if (state === 'unavailable') return <UnavailablePage retry={retry} />;
   // Loading keeps the night canvas the page is about to paint, so the first
   // frame never flashes a different surface before the presentation arrives.
-  return <main data-testid="landing-experience-surface" data-experience-surface="public-landing" data-experience-state={state} aria-busy="true" className="presentation-page theme-signal site-loading">
+  return <main data-testid="landing-experience-surface" data-experience-surface="public-landing" data-experience-state={state} aria-busy="true" className="site-loading">
     <div className="site-loading-mark" role="status"><span className="site-spinner" aria-hidden="true" /><span className="sr-only">{title}</span></div>
   </main>;
 }

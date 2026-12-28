@@ -132,19 +132,20 @@ type ResourceDeploymentArtifact struct {
 // bundled-service resource. It is separate from the resource controller so a
 // desktop runtime cannot accidentally launch a controller as a service.
 type ResourceDeploymentService struct {
-	ProviderPolicy resourcedeployment.ProviderPolicy    `json:"provider_policy"`
-	Artifact       string                               `json:"artifact"`
-	Layout         string                               `json:"layout"`
-	EntryPath      string                               `json:"entry_path,omitempty"`
-	Version        string                               `json:"version"`
-	SHA256         string                               `json:"sha256"`
-	Arguments      []string                             `json:"arguments,omitempty"`
-	Environment    map[string]string                    `json:"environment,omitempty"`
-	Bootstrap      *resourcedeployment.ServiceBootstrap `json:"bootstrap,omitempty"`
-	Config         *resourcedeployment.ServiceConfig    `json:"config,omitempty"`
-	Ports          []ResourceDeploymentServicePort      `json:"ports,omitempty"`
-	HealthChecks   []ResourceDeploymentHealthCheck      `json:"health_checks,omitempty"`
-	Files          []ResourceDeploymentArtifact         `json:"files"`
+	StartupDeferred bool                                 `json:"startup_deferred,omitempty"`
+	ProviderPolicy  resourcedeployment.ProviderPolicy    `json:"provider_policy"`
+	Artifact        string                               `json:"artifact"`
+	Layout          string                               `json:"layout"`
+	EntryPath       string                               `json:"entry_path,omitempty"`
+	Version         string                               `json:"version"`
+	SHA256          string                               `json:"sha256"`
+	Arguments       []string                             `json:"arguments,omitempty"`
+	Environment     map[string]string                    `json:"environment,omitempty"`
+	Bootstrap       *resourcedeployment.ServiceBootstrap `json:"bootstrap,omitempty"`
+	Config          *resourcedeployment.ServiceConfig    `json:"config,omitempty"`
+	Ports           []ResourceDeploymentServicePort      `json:"ports,omitempty"`
+	HealthChecks    []ResourceDeploymentHealthCheck      `json:"health_checks,omitempty"`
+	Files           []ResourceDeploymentArtifact         `json:"files"`
 }
 
 // ResourceDeploymentHealthCheck is the resolved readiness contract for a
@@ -186,7 +187,7 @@ func resolveResourceDeploymentPlanWithTrust(scenarioPath, artifactRoot, toolArti
 }
 
 func resolveResourceDeploymentPlanWithRights(ctx context.Context, scenarioPath, artifactRoot, toolArtifactRoot string, platformInputs []string, trustMode resourcedeployment.ArtifactTrustMode, rightsEvaluator ModelRightsEvaluator, rendererSelections ...[]string) (*ResourceDeploymentPlan, error) {
-	required, fallbacks, closureDigest, err := requiredBundleResources(scenarioPath)
+	required, fallbacks, deferred, closureDigest, err := requiredBundleResources(scenarioPath)
 	if err != nil {
 		return nil, err
 	}
@@ -214,6 +215,9 @@ func resolveResourceDeploymentPlanWithRights(ctx context.Context, scenarioPath, 
 			item, bundled, err := resolveResourceForTarget(root, requested, requested, fallbacks[requested], platform, map[string]bool{})
 			if err != nil {
 				return nil, err
+			}
+			if item.Service != nil && deferred[requested] {
+				item.Service.StartupDeferred = true
 			}
 			if err := applyBundledModelRights(ctx, root, &item, rightsEvaluator); err != nil {
 				return nil, err
@@ -277,10 +281,10 @@ func resolveResourceDeploymentPlanWithRights(ctx context.Context, scenarioPath, 
 // requiredBundleResources includes the active required resources owned by the
 // root scenario and every locally materialized embed/either peer. A discover
 // edge remains external and does not contribute local resources.
-func requiredBundleResources(scenarioPath string) ([]string, map[string][]string, string, error) {
+func requiredBundleResources(scenarioPath string) ([]string, map[string][]string, map[string]bool, string, error) {
 	abs, err := filepath.Abs(scenarioPath)
 	if err != nil {
-		return nil, nil, "", fmt.Errorf("resolve scenario path %s: %w", scenarioPath, err)
+		return nil, nil, nil, "", fmt.Errorf("resolve scenario path %s: %w", scenarioPath, err)
 	}
 	root := filepath.Dir(abs)
 	rootName := filepath.Base(abs)
@@ -301,7 +305,9 @@ func requiredBundleResources(scenarioPath string) ([]string, map[string][]string
 		var service struct {
 			Dependencies struct {
 				Scenarios map[string]struct {
-					BundlePolicy string `json:"bundle_policy"`
+					BundlePolicy  string `json:"bundle_policy"`
+					Required      bool   `json:"required"`
+					StartupPolicy string `json:"startup_policy"`
 				} `json:"scenarios"`
 			} `json:"dependencies"`
 		}
@@ -334,7 +340,12 @@ func requiredBundleResources(scenarioPath string) ([]string, map[string][]string
 			} else if statErr != nil {
 				return loadErr(fmt.Errorf("stat embedded peer service manifest %s: %w", peerServicePath, statErr))
 			}
-			edges = append(edges, apicoreset.DependencyEdge{To: apicoreset.ComponentID{Kind: "scenario", Name: name}, Relation: "bundle_peer", DeclaredBy: id.Name, Required: policy == "embed", Policy: policy})
+			peer := service.Dependencies.Scenarios[name]
+			detail := ""
+			if !peer.Required && peer.StartupPolicy == "ignore" {
+				detail = "startup_deferred"
+			}
+			edges = append(edges, apicoreset.DependencyEdge{To: apicoreset.ComponentID{Kind: "scenario", Name: name}, Relation: "bundle_peer", DeclaredBy: id.Name, Required: policy == "embed", Policy: policy, Detail: detail})
 		}
 		required, localFallbacks, err := requiredScenarioResources(servicePath)
 		if err != nil {
@@ -348,7 +359,7 @@ func requiredBundleResources(scenarioPath string) ([]string, map[string][]string
 	})
 	closure, err := apicoreset.ResolveFromSource(source, []apicoreset.ComponentID{{Kind: "scenario", Name: rootName}}, apicoreset.ResolveOptions{AllowCycles: true})
 	if err != nil {
-		return nil, nil, "", err
+		return nil, nil, nil, "", err
 	}
 	resources := make([]string, 0)
 	for _, member := range closure.Members {
@@ -358,7 +369,43 @@ func requiredBundleResources(scenarioPath string) ([]string, map[string][]string
 		}
 	}
 	sort.Strings(resources)
-	return resources, fallbacks, closure.Digest, nil
+	return resources, fallbacks, deferredResourceStartup(closure.Members), closure.Digest, nil
+}
+
+// A peer can ship in the bundle but explicitly opt out of automatic startup.
+// Its services still require verified artifacts. Follow every startup path so
+// a resource shared with the primary app or another active peer always starts.
+func deferredResourceStartup(members []apicoreset.ClosureMember) map[string]bool {
+	edges := make(map[apicoreset.ComponentID][]apicoreset.ComponentID)
+	var pending []apicoreset.ComponentID
+	deferred := make(map[string]bool)
+	for _, m := range members {
+		if m.Selected {
+			pending = append(pending, m.Component)
+		}
+		if m.Component.Kind == "resource" {
+			deferred[m.Component.Name] = true
+		}
+		for _, reason := range m.Reasons {
+			if reason.Detail != "startup_deferred" {
+				edges[reason.From] = append(edges[reason.From], reason.To)
+			}
+		}
+	}
+	seen := make(map[apicoreset.ComponentID]bool)
+	for len(pending) > 0 {
+		node := pending[0]
+		pending = pending[1:]
+		if seen[node] {
+			continue
+		}
+		seen[node] = true
+		if node.Kind == "resource" {
+			delete(deferred, node.Name)
+		}
+		pending = append(pending, edges[node]...)
+	}
+	return deferred
 }
 
 func dedupeSorted(values []string) []string {

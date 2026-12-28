@@ -23,9 +23,9 @@ function Consumer() {
     <button onClick={() => { navigate('/admin/presentation/control'); }}>Admin</button></>;
 }
 describe('route-owned public assignment', () => {
-  it('requests only the canonical detail document for the explicit download workflow', async () => {
+  it('selects nothing for an older per-app download address, which only redirects', () => {
     render(<MemoryRouter initialEntries={['/apps/example/download?variant=chosen&locale=fr']}><LandingVariantProvider><Consumer /></LandingVariantProvider></MemoryRouter>, { withoutRouter: true });
-    await waitFor(() => { expect(mocks.get).toHaveBeenCalledWith('chosen', expect.any(String), expect.objectContaining({ route: '/apps/example', locale: 'fr' })); });
+    expect(mocks.get).not.toHaveBeenCalled();
   });
   const bootstrap = (route = '/', preview = false) => {
     const config = publicConfig(route); if (!config.presentation.diagnostics) throw new Error('fixture');
@@ -47,15 +47,6 @@ describe('route-owned public assignment', () => {
     await act(async () => { await result.current.refresh(); });
     expect(mocks.get).toHaveBeenCalledWith(undefined, 'server_visitor', expect.objectContaining({ route: '/', locale: '' }));
     expect(result.current.config?.presentation.diagnostics?.resolvedRevision).toBe('revision-1');
-  });
-  it('consumes the detail-keyed server bootstrap on a download workflow refresh without reselecting', () => {
-    bootstrap('/apps/example');
-    const wrapper = ({ children }: { children: ReactNode }) => <MemoryRouter initialEntries={['/apps/example/download']}><LandingVariantProvider>{children}</LandingVariantProvider></MemoryRouter>;
-    const { result } = renderHook(useLandingVariant, { wrapper });
-    expect(result.current.request?.route).toBe('/apps/example');
-    expect(result.current.config?.presentation.diagnostics?.resolvedRevision).toBe('revision-1');
-    expect(result.current.canonicalBaseUrl).toBe('https://canonical.example/site');
-    expect(mocks.get).not.toHaveBeenCalled();
   });
   it.each(['wrong-route', 'preview'])('rejects %s bootstrap and requests current public scope', async kind => {
     bootstrap(kind === 'wrong-route' ? '/apps/example' : '/', kind === 'preview');

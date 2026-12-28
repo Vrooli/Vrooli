@@ -160,6 +160,7 @@ declare module '@vrooli/proto-types/landing-page-business-suite/v1/shared/commer
     SUBSCRIPTION = 1,
     CREDITS_TOPUP = 2,
     SUPPORTER_CONTRIBUTION = 3,
+    HOUSEHOLD_LICENSE = 4,
   }
 
   export interface SubscriptionStatus {

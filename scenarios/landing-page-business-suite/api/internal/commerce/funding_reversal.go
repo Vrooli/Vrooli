@@ -353,7 +353,7 @@ func (s *StripeWebhookService) matchFundingLot(ctx context.Context, payment, cha
 	// the signed charge reference through the existing authenticated Stripe edge;
 	// never infer an account from customer email or untrusted metadata.
 	if matches == 0 && payment == "" && charge != "" && s.provider != nil {
-		raw, err := s.provider.Request(ctx, http.MethodGet, "/charges/"+url.PathEscape(charge), nil, "")
+		raw, err := s.provider.Request(ctx, http.MethodGet, "/v1/charges/"+url.PathEscape(charge), nil, "")
 		if err != nil {
 			return "", "", err
 		}

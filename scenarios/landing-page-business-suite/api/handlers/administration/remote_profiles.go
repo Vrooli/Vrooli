@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 
 	admin "landing-page-business-suite-api/internal/administration"
 )
@@ -27,15 +28,16 @@ type RemoteProfileManager interface {
 // RemoteProfileDependencies makes framework and presentation concerns explicit
 // at the composition edge.
 type RemoteProfileDependencies struct {
-	Service       RemoteProfileManager
-	ResolveEmail  func(*http.Request) (string, bool)
-	DecodeJSON    func(http.ResponseWriter, *http.Request, any) bool
-	PathInt64     func(http.ResponseWriter, *http.Request, string) (int64, bool)
-	ValidateEmail func(http.ResponseWriter, string) (string, bool)
-	WriteData     func(http.ResponseWriter, any)
-	WriteSimple   func(http.ResponseWriter)
-	WriteError    func(http.ResponseWriter, int, string, string)
-	LogError      func(string, map[string]any)
+	AllowChannelWrite func(*http.Request) bool
+	Service           RemoteProfileManager
+	ResolveEmail      func(*http.Request) (string, bool)
+	DecodeJSON        func(http.ResponseWriter, *http.Request, any) bool
+	PathInt64         func(http.ResponseWriter, *http.Request, string) (int64, bool)
+	ValidateEmail     func(http.ResponseWriter, string) (string, bool)
+	WriteData         func(http.ResponseWriter, any)
+	WriteSimple       func(http.ResponseWriter)
+	WriteError        func(http.ResponseWriter, int, string, string)
+	LogError          func(string, map[string]any)
 }
 
 func ListRemoteProfiles(deps RemoteProfileDependencies) http.HandlerFunc {
@@ -155,6 +157,11 @@ func ProxyRemoteProfile(deps RemoteProfileDependencies) http.HandlerFunc {
 		r.Body = http.MaxBytesReader(w, r.Body, admin.RemoteProfileProxyBodyLimit)
 		var request admin.RemoteProfileProxyRequest
 		if !deps.DecodeJSON(w, r, &request) {
+			return
+		}
+		path, err := admin.NormalizeRemoteProxyPath(request.Path)
+		if err == nil && strings.HasPrefix(path, "/admin/download-channels/") && !strings.EqualFold(strings.TrimSpace(request.Method), "GET") && (deps.AllowChannelWrite == nil || !deps.AllowChannelWrite(r)) {
+			deps.WriteError(w, http.StatusForbidden, "Only the release owner can change download channels.", "forbidden")
 			return
 		}
 		result, err := deps.Service.Proxy(r.Context(), id, request)

@@ -25,7 +25,7 @@ export function DownloadAppsEmptyState({ onAddApp }: DownloadAppsEmptyStateProps
         <p className="text-xs uppercase tracking-[0.3em] text-app-muted-foreground mb-4">What you'll configure</p>
         <div className="grid gap-4 sm:grid-cols-3 text-sm">
           <DownloadSetupCapability icon={Package} title="App identity" description="Name, tagline, description, and install instructions" className="text-app-primary" />
-          <DownloadSetupCapability icon={Monitor} title="Desktop installers" description="Windows, Mac, and Linux artifact URLs with versions" className="text-app-success" />
+          <DownloadSetupCapability icon={Monitor} title="Desktop installers" description="Review versions published through Deployment Manager" className="text-app-success" />
           <DownloadSetupCapability icon={Smartphone} title="Mobile store links" description="App Store and Google Play URLs (optional)" className="text-app-accent" />
         </div>
       </div>

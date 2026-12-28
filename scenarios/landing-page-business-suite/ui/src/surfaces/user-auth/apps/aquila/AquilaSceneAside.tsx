@@ -1,6 +1,5 @@
 import { KeyRound, MoonStar, PanelsTopLeft } from 'lucide-react';
-import { AppAside } from '../../components/AppAside';
-import type { AppAsideProps } from '../registry';
+import { AppAside, type AppAsideProps } from '../../components/AppAside';
 import { AquilaScene } from './AquilaScene';
 import './aquila.css';
 

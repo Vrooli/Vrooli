@@ -10,7 +10,9 @@ import (
 // error codes at the transport edge:
 //
 //   - structural request errors → InvalidArgument
-//   - unknown node / unknown distribution → NotFound
+//   - unknown node / distribution / folder transfer → NotFound
+//   - a path the node's grant does not cover → PermissionDenied
+//   - a key reused for another folder → AlreadyExists
 //   - revoked node → FailedPrecondition
 //   - delivery failure → Unavailable (transient)
 //   - anything else → Internal
@@ -27,8 +29,18 @@ func ToConnectError(err error) error {
 		invalidProduced ErrInvalidProducedArtifact
 		mismatch        ErrArtifactNodeMismatch
 		producedNF      ErrProducedArtifactNotFound
+		invalidFolder   ErrInvalidFolder
+		notAllowed      ErrFolderNotAllowed
 	)
 	switch {
+	case errors.As(err, &invalidFolder):
+		return connect.NewError(connect.CodeInvalidArgument, invalidFolder)
+	case errors.As(err, &notAllowed):
+		return connect.NewError(connect.CodePermissionDenied, notAllowed)
+	case errors.Is(err, ErrFolderKeyReused):
+		return connect.NewError(connect.CodeAlreadyExists, err)
+	case errors.Is(err, ErrFolderTransferNotFound):
+		return connect.NewError(connect.CodeNotFound, err)
 	case errors.As(err, &invalid):
 		return connect.NewError(connect.CodeInvalidArgument, invalid)
 	case errors.As(err, &nodeNF):

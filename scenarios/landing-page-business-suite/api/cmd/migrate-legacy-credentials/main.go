@@ -14,7 +14,7 @@ import (
 	"strings"
 
 	"github.com/vrooli/api-core/database"
-	credentialauthority "github.com/vrooli/vrooli/packages/credential-authority-go"
+	"landing-page-business-suite-api/internal/administration"
 	"landing-page-business-suite-api/internal/credentialmigration"
 )
 
@@ -38,7 +38,7 @@ func run() error {
 		return errors.New("open local migration copy failed")
 	}
 	defer routed.Close()
-	authority, err := credentialauthority.Default()
+	authority, err := administration.OpenCredentialAuthority()
 	if err != nil {
 		return errors.New("credential authority is unavailable")
 	}

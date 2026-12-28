@@ -473,7 +473,7 @@ func runtimeBuildVersion() string {
 
 // handleReady returns readiness status for all services.
 func (s *Server) handleReady(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, s.readinessSnapshot(false))
+	writeJSON(w, http.StatusOK, s.readinessSnapshot(r.URL.Query().Get("critical_only") == "true"))
 }
 
 type readinessChangeSource interface{ StatusChanges() <-chan struct{} }

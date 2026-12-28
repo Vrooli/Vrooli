@@ -48,10 +48,12 @@ type Engine struct {
 	CreditWindow time.Duration
 	Now          func() time.Time
 
-	locks  sync.Map
-	wake   chan struct{}
-	once   sync.Once
-	market market
+	locks sync.Map
+	// leaving holds the computers Bridge has not let go of yet.
+	leaving sync.Map
+	wake    chan struct{}
+	once    sync.Once
+	market  market
 }
 
 const (
@@ -158,6 +160,13 @@ func (e *Engine) Tick(ctx context.Context) error {
 			}
 		})
 	}
+	wg.Go(func() {
+		if err := e.leaveBridge(ctx); err != nil {
+			mu.Lock()
+			failures = append(failures, err)
+			mu.Unlock()
+		}
+	})
 	wg.Go(func() {
 		if err := e.rentRounds(ctx); err != nil {
 			mu.Lock()

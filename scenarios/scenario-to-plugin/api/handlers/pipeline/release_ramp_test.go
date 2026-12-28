@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/gorilla/mux"
 	att "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-plugin/v1/attestation"
 	comp "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-plugin/v1/composition"
 	conf "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-plugin/v1/conformance"
@@ -263,9 +264,24 @@ func TestPublishFullLocalPipelineSuccessAndRegistryRefusal(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var gateRequests atomic.Int32
-			gate := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			gate := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				gateRequests.Add(1)
-				ready, _ := structpb.NewStruct(map[string]any{"ready": true})
+				if r.Header.Get("Authorization") != "Bearer fixture" {
+					t.Error("missing reader authorization")
+				}
+				raw, _ := io.ReadAll(r.Body)
+				var request structpb.Value
+				if err := proto.Unmarshal(raw, &request); err != nil {
+					t.Error(err)
+					w.WriteHeader(400)
+					return
+				}
+				fields := request.GetStructValue().AsMap()
+				if fields["profile_id"] != "profile-1" {
+					t.Errorf("wrong deployment profile %v", fields)
+				}
+				fields["ready"] = true
+				ready, _ := structpb.NewStruct(fields)
 				body, _ := proto.Marshal(structpb.NewStructValue(ready))
 				w.Header().Set("Content-Type", "application/proto")
 				_, _ = w.Write(body)
@@ -274,6 +290,7 @@ func TestPublishFullLocalPipelineSuccessAndRegistryRefusal(t *testing.T) {
 			registry, recorder := newLocalOCIRegistry(t, tc.omitReferrer)
 			defer registry.Close()
 			t.Setenv("DEPLOYMENT_MANAGER_API_BASE", gate.URL)
+			t.Setenv("PLUGIN_DEPLOYMENT_PROFILES", `{"fixture":"profile-1","hello-plugin":"profile-1"}`)
 			t.Setenv("PLUGIN_REGISTRY", registry.URL+"/local/plugins")
 			t.Setenv("PLUGIN_REGISTRY_USERNAME", "")
 			t.Setenv("PLUGIN_REGISTRY_TOKEN", "")
@@ -281,7 +298,18 @@ func TestPublishFullLocalPipelineSuccessAndRegistryRefusal(t *testing.T) {
 			t.Setenv("SCENARIO_TO_PLUGIN_ATTESTATION_DIR", managedEvidence)
 
 			repoRoot := scenarioRepoRoot(t)
-			h := &handler{root: repoRoot, packages: map[string]packageRecord{}}
+			db, err := sql.Open("sqlite", ":memory:")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer db.Close()
+			if _, err := db.Exec(Schema()); err != nil {
+				t.Fatal(err)
+			}
+			h := newHandler(repoRoot, db, func(context.Context) (string, error) { return t.TempDir(), nil })
+			h.gateAuthorization = fakeReader
+			router := mux.NewRouter()
+			h.Module().Mount(router)
 			composed, err := h.Compose(context.Background(), connect.NewRequest(&comp.ComposeRequest{Scenario: "hello-plugin", SourceRevision: "local-release-ramp"}))
 			if err != nil {
 				t.Fatal(err)
@@ -295,21 +323,64 @@ func TestPublishFullLocalPipelineSuccessAndRegistryRefusal(t *testing.T) {
 			if err != nil || !attested.Msg.Passed || len(attested.Msg.Evidence) != 3 {
 				t.Fatalf("local managed-shaped Attest = %+v, err=%v", attested, err)
 			}
-			published, err := h.Publish(context.Background(), connect.NewRequest(&dist.PublishRequest{
-				PackageId: composed.Msg.Package.Id, SourceRevision: "local-release-ramp", Channel: "0.1.0",
-			}))
+
+			pkg := composed.Msg.Package
+			endpoint := "/api/v1/package/" + pkg.Id + "/publication"
+			target := publicationRequest{ProfileID: "profile-1", publicationTarget: publicationTarget{Scenario: pkg.Scenario, Revision: pkg.SourceRevision, Channel: "0.1.0", Digest: pkg.Digest, Coordinate: registry.URL + "/v2/local/plugins/manifests/0.1.0"}}
+			missing, _ := json.Marshal(target.publicationTarget)
+			response := httptest.NewRecorder()
+			router.ServeHTTP(response, httptest.NewRequest("POST", endpoint, bytes.NewReader(missing)))
+			if response.Code != 400 || gateRequests.Load() != 0 {
+				t.Fatalf("missing profile: %d %s", response.Code, response.Body)
+			}
+			post := func(in publicationRequest) *dist.PublishResponse {
+				raw, _ := json.Marshal(in)
+				w := httptest.NewRecorder()
+				router.ServeHTTP(w, httptest.NewRequest("POST", endpoint, bytes.NewReader(raw)))
+				result := new(dist.PublishResponse)
+				if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), result) != nil {
+					t.Fatalf("POST %d: %s", w.Code, w.Body)
+				}
+				return result
+			}
+			for _, change := range []func(*publicationRequest){
+				func(p *publicationRequest) { p.ProfileID = "profile-2" },
+				func(p *publicationRequest) { p.Scenario = "other" },
+				func(p *publicationRequest) { p.Revision = "other" },
+				func(p *publicationRequest) { p.Digest = digestBytes(nil) },
+				func(p *publicationRequest) { p.Channel = "other" },
+				func(p *publicationRequest) { p.Coordinate += "-other" },
+			} {
+				wrong := target
+				change(&wrong)
+				if reply := post(wrong); reply.Refusal == "" || reply.Published || gateRequests.Load() != 0 || recorder.manifestPuts.Load() != 0 {
+					t.Fatalf("mismatched target reached release pipeline: %v", reply)
+				}
+			}
+			archive := filepath.Join(pkg.ArtifactRoot, ".agent-plugin.tar.gz")
+			originalBytes, err := os.ReadFile(archive)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if published.Msg.Published != tc.wantPublished {
-				t.Fatalf("Publish = %+v, want Published=%t", published.Msg, tc.wantPublished)
+			if err := os.WriteFile(archive, []byte("changed"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			if reply := post(target); reply.Refusal == "" || gateRequests.Load() != 0 || recorder.manifestPuts.Load() != 0 {
+				t.Fatalf("changed bytes reached release pipeline: %v", reply)
+			}
+			if err := os.WriteFile(archive, originalBytes, 0644); err != nil {
+				t.Fatal(err)
+			}
+			published := post(target)
+			if published.Published != tc.wantPublished {
+				t.Fatalf("Publish = %+v, want Published=%t", published, tc.wantPublished)
 			}
 			if tc.wantPublished {
-				if published.Msg.Digest != composed.Msg.Package.Digest || !strings.Contains(published.Msg.ConfirmationReference, "/manifests/0.1.0") {
-					t.Fatalf("published confirmation = %+v", published.Msg)
+				if published.Digest != composed.Msg.Package.Digest || !strings.Contains(published.ConfirmationReference, "/manifests/0.1.0") {
+					t.Fatalf("published confirmation = %+v", published)
 				}
-			} else if !strings.Contains(published.Msg.Refusal, "PLG-DIST-CONFIRM") {
-				t.Fatalf("registry refusal = %+v, want PLG-DIST-CONFIRM", published.Msg)
+			} else if !strings.Contains(published.Refusal, "PLG-DIST-CONFIRM") {
+				t.Fatalf("registry refusal = %+v, want PLG-DIST-CONFIRM", published)
 			}
 			if got := gateRequests.Load(); got != 1 {
 				t.Fatalf("local release gate requests = %d, want one", got)
@@ -327,6 +398,42 @@ func TestPublishFullLocalPipelineSuccessAndRegistryRefusal(t *testing.T) {
 			if got := recorder.manifestGets.Load(); got != wantManifestGets {
 				t.Fatalf("local registry manifest gets = %d, want %d", got, wantManifestGets)
 			}
+
+			// Read through a fresh handler to prove history survives a restart.
+			reader := mux.NewRouter()
+			NewWithDB(repoRoot, db).Mount(reader)
+			observe := func(channel string, status int, listed bool) {
+				w := httptest.NewRecorder()
+				reader.ServeHTTP(w, httptest.NewRequest("GET", endpoint+"?channel="+channel, nil))
+				var got publication
+				if w.Code != status || status == 200 && (json.Unmarshal(w.Body.Bytes(), &got) != nil || got.Listed != listed || got.PackageID != pkg.Id || got.publicationTarget != target.publicationTarget || strings.Contains(w.Body.String(), "profile_id")) {
+					t.Fatalf("GET %s: %d %s", channel, w.Code, w.Body)
+				}
+			}
+			observe("../escape", 400, false)
+			observe("other", 404, false)
+			if !tc.wantPublished {
+				observe(target.Channel, 404, false)
+				return
+			}
+			observe(target.Channel, 200, true)
+			recorder.mu.Lock()
+			original := recorder.manifests[target.Channel]
+			recorder.mu.Unlock()
+			for _, value := range []string{pkg.Id, pkg.SourceRevision, pkg.Scenario, pkg.Digest, target.Channel} {
+				recorder.mu.Lock()
+				recorder.manifests[target.Channel] = bytes.ReplaceAll(original, []byte(value), []byte("other"))
+				recorder.mu.Unlock()
+				observe(target.Channel, 200, false)
+			}
+			recorder.mu.Lock()
+			delete(recorder.manifests, target.Channel)
+			recorder.mu.Unlock()
+			observe(target.Channel, 200, false)
+			if _, err := db.Exec("UPDATE plugin_publications SET coordinate='https://invalid.example/'"); err != nil {
+				t.Fatal(err)
+			}
+			observe(target.Channel, 409, false)
 		})
 	}
 }
@@ -369,7 +476,8 @@ printf '%s %s %s\n' '-----END' 'PRIVATE' 'KEY-----'
 	}))
 	defer verdictServer.Close()
 	t.Setenv("DEPLOYMENT_MANAGER_API_BASE", verdictServer.URL)
-	h := &handler{root: root, packages: map[string]packageRecord{}}
+	t.Setenv("PLUGIN_DEPLOYMENT_PROFILES", `{"fixture":"profile-1"}`)
+	h := &handler{evidenceAuthorization: fakeReader, root: root, packages: map[string]packageRecord{}}
 	composed, err := h.Compose(context.Background(), connect.NewRequest(&comp.ComposeRequest{Scenario: "fixture", SourceRevision: "secret-output"}))
 	if err != nil {
 		t.Fatal(err)
@@ -412,8 +520,8 @@ printf '%s %s %s\n' '-----END' 'PRIVATE' 'KEY-----'
 	if strings.Count(captured, "[REDACTED]") < 7 {
 		t.Fatalf("expected every token and private-key block to be redacted, got %q", captured)
 	}
-	if verdict.Len() == 0 {
-		t.Fatal("local fake deployment manager did not receive the rehearsal verdict")
+	if verdict.Len() != 0 {
+		t.Fatal("a local dry run sent a release verdict")
 	}
 	for _, output := range []string{fmt.Sprint(composed.Msg), fmt.Sprint(checked.Msg), fmt.Sprint(attested.Msg), fmt.Sprint(rehearsal.Msg), verdict.String()} {
 		for _, token := range []string{"0123456789abcdef0123456789abcdef", "synthetic-private-key-material"} {
@@ -504,5 +612,45 @@ func writeLocalManagedEvidence(t *testing.T, destination, digest string) {
 		if err := os.WriteFile(filepath.Join(destination, name), contents, 0o600); err != nil {
 			t.Fatal(err)
 		}
+	}
+}
+
+func TestRevokeDoesNotClaimOrRecordRegistryRemoval(t *testing.T) {
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err = db.Exec(Schema()); err != nil {
+		t.Fatal(err)
+	}
+	registry, recorder := newLocalOCIRegistry(t, "")
+	defer registry.Close()
+	recorder.manifests["stable"] = []byte(`{"schemaVersion":2}`)
+	client, err := newOCIRegistry(registry.URL + "/local/plugins")
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, err := client.getManifest(t.Context(), "stable")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.Exec(`INSERT INTO plugin_publications(package_id,channel,digest,coordinate,withdrawn) VALUES ('p','stable','digest','local',0)`); err != nil {
+		t.Fatal(err)
+	}
+	h := &handler{db: db, packages: map[string]packageRecord{"p": {}}}
+	for i := 0; i < 2; i++ {
+		response, err := h.Revoke(t.Context(), connect.NewRequest(&dist.RevokeRequest{PackageId: "p"}))
+		if err != nil || response.Msg.Complete || len(response.Msg.Outcomes) != 1 || response.Msg.Outcomes[0].Withdrawn || response.Msg.Outcomes[0].Detail == "" {
+			t.Fatalf("response=%v err=%v", response, err)
+		}
+	}
+	after, err := client.getManifest(t.Context(), "stable")
+	if err != nil || !bytes.Equal(before, after) {
+		t.Fatalf("manifest changed: %v", err)
+	}
+	var withdrawn bool
+	if err := db.QueryRow(`SELECT withdrawn FROM plugin_publications WHERE package_id='p'`).Scan(&withdrawn); err != nil || withdrawn {
+		t.Fatalf("withdrawn=%v err=%v", withdrawn, err)
 	}
 }

@@ -61,11 +61,15 @@ type EdgeDNSProvider struct {
 // EdgeSpec is the declared listener visibility and edge configuration
 // contract for one deployment.
 type EdgeSpec struct {
-	SchemaVersion    string                `json:"schema_version"`
-	DeploymentID     string                `json:"deployment_id"`
-	ScenarioID       string                `json:"scenario_id"`
-	Domain           string                `json:"domain"`
-	Routes           []EdgeRoute           `json:"routes"`
+	SchemaVersion string      `json:"schema_version"`
+	DeploymentID  string      `json:"deployment_id"`
+	ScenarioID    string      `json:"scenario_id"`
+	Domain        string      `json:"domain"`
+	Routes        []EdgeRoute `json:"routes"`
+	// RedirectHosts are canonical alias hosts (for example www.<domain>) that
+	// permanently redirect to Domain. They terminate TLS at the same edge but
+	// never proxy to a listener.
+	RedirectHosts    []string              `json:"redirect_hosts,omitempty"`
 	PrivateListeners []EdgePrivateListener `json:"private_listeners"`
 	FirewallAllow    []int                 `json:"firewall_allow"`
 	IPPolicy         EdgeIPPolicy          `json:"ip_policy"`

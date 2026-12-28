@@ -21,6 +21,8 @@ describe('AccountCredits', () => {
     render(<MemoryRouter><AccountCredits /></MemoryRouter>, { withoutRouter: true });
     await waitFor(() => { expect(mocks.get).toHaveBeenCalledWith('/business-accounts'); });
     expect(await screen.findByRole('button', { name: 'Billing account' })).toHaveTextContent('My account');
+    expect(screen.getByText(/participating apps/)).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'Add credits' })).toBeNull();
   });
 
   it('buys a chosen amount within the catalog range and blocks amounts off a step', async () => {

@@ -183,7 +183,7 @@ and unavailable are terminal evidence states, not degraded passes. See the
 
 ## Ownership boundaries
 
-- `deployment-manager` owns profiles, fitness, approval gates, and release records.
+- `deployment-manager` owns profiles, approvals, shop visibility, and release records.
 - `scenario-dependency-analyzer` owns dependency graph and target-fitness inputs.
 - `scenario-to-desktop` owns Electron generation, packaging, runtime execution,
   smoke journeys, and desktop publication handoff.

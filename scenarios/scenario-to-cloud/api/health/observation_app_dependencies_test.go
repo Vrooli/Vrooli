@@ -13,11 +13,11 @@ import (
 
 // buildWithApp composes the observation from the same evidence as build, plus
 // the application's own health body.
-func buildWithApp(t *testing.T, app *apphealth.Report, now time.Time) *healthv1.HealthObservation {
+func buildWithApp(t *testing.T, answers apphealth.Answers, now time.Time) *healthv1.HealthObservation {
 	t.Helper()
 	dep := fixtureDeployment(domain.StatusDeployed)
 	live := fixtureLiveState(now, "running")
-	report := vps.ComputeHealth(dep, fixtureManifest(), fixtureIdentity(), live, fixtureDNS(), fixtureTLS(), nil, app)
+	report := vps.ComputeHealth(dep, fixtureManifest(), fixtureIdentity(), live, fixtureDNS(), fixtureTLS(), nil, answers)
 	report.Freshness = &domain.FreshnessStatus{Status: domain.FreshnessCurrent, Summary: "bundle matches"}
 	return Build(Input{Deployment: dep, Report: report, LiveState: live, Now: now}, DefaultPolicy())
 }
@@ -31,7 +31,7 @@ func TestObservationPublishesFailingAppDependencyAsWarned(t *testing.T) {
 	app := apphealth.Parse("https://example.com/health", []byte(
 		`{"status":"degraded","dependencies":{"sign_in_email":{"connected":false,"error":"smtp: 535 Authentication failed"}}}`), now)
 
-	obs := buildWithApp(t, &app, now)
+	obs := buildWithApp(t, apphealth.Answers{{Name: "example.com", Verdict: apphealth.Served, Report: app}}, now)
 
 	check := checkByID(obs, CheckApplicationDependencies)
 	if check == nil {
@@ -56,7 +56,7 @@ func TestObservationPassesWhenEveryAppDependencyWorks(t *testing.T) {
 	app := apphealth.Parse("https://example.com/health", []byte(
 		`{"status":"healthy","dependencies":{"database":{"connected":true}}}`), now)
 
-	obs := buildWithApp(t, &app, now)
+	obs := buildWithApp(t, apphealth.Answers{{Name: "example.com", Verdict: apphealth.Served, Report: app}}, now)
 
 	if check := checkByID(obs, CheckApplicationDependencies); check.GetStatus() != healthv1.CheckStatus_CHECK_STATUS_PASSED {
 		t.Errorf("status = %s, want PASSED", check.GetStatus())
@@ -107,5 +107,39 @@ func TestUnavailableChecksKeepTheDeploymentDegraded(t *testing.T) {
 
 	if got := statusFor(domain.HealthDegraded, true, checks); got != healthv1.HealthStatus_HEALTH_STATUS_DEGRADED {
 		t.Errorf("status = %s, want DEGRADED", got)
+	}
+}
+
+// The observation says who answered, so the page can tell a web server's empty
+// 200 from the app.
+func TestObservationSaysWhoAnswersUnderThePublicNames(t *testing.T) {
+	now := time.Date(2026, 9, 17, 12, 0, 0, 0, time.UTC)
+	served := apphealth.Answer{Name: "example.com", Verdict: apphealth.Served}
+	for name, tc := range map[string]struct {
+		second apphealth.Answer
+		check  healthv1.CheckStatus
+		whole  healthv1.HealthStatus
+		reason string
+	}{
+		"web server only":    {apphealth.Answer{Name: "shop.example.com", Verdict: apphealth.WebServerOnly, Detail: "why"}, healthv1.CheckStatus_CHECK_STATUS_FAILED, healthv1.HealthStatus_HEALTH_STATUS_UNHEALTHY, "answered_by_web_server"},
+		"release not known":  {apphealth.Answer{Name: "shop.example.com", Verdict: apphealth.ReleaseUnknown, Detail: "why"}, healthv1.CheckStatus_CHECK_STATUS_WARNED, healthv1.HealthStatus_HEALTH_STATUS_DEGRADED, "release_not_known"},
+		"behind a sign-in":   {apphealth.Answer{Name: "shop.example.com", Verdict: apphealth.BehindSignIn, Detail: "why"}, healthv1.CheckStatus_CHECK_STATUS_PASSED, healthv1.HealthStatus_HEALTH_STATUS_HEALTHY, ""},
+		"alias without DNS":  {apphealth.Answer{Name: "www.example.com", Verdict: apphealth.NotSetUp, Detail: "why"}, healthv1.CheckStatus_CHECK_STATUS_PASSED, healthv1.HealthStatus_HEALTH_STATUS_HEALTHY, ""},
+		"every name is fine": {apphealth.Answer{Name: "www.example.com", Verdict: apphealth.Served}, healthv1.CheckStatus_CHECK_STATUS_PASSED, healthv1.HealthStatus_HEALTH_STATUS_HEALTHY, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			served.Report = apphealth.Parse("https://example.com/health", []byte(`{"status":"healthy"}`), now)
+			obs := buildWithApp(t, apphealth.Answers{served, tc.second}, now)
+			check := checkByID(obs, CheckPublicAnswer)
+			if check.GetStatus() != tc.check || check.GetReasonCode() != tc.reason || obs.GetStatus() != tc.whole {
+				t.Fatalf("check = %+v, whole = %s", check, obs.GetStatus())
+			}
+			if failed := tc.check == healthv1.CheckStatus_CHECK_STATUS_FAILED; (len(obs.GetNextActions()) > 0) != failed {
+				t.Errorf("next actions = %+v", obs.GetNextActions())
+			}
+			if tc.reason != "" && check.GetDetail() != tc.second.String() {
+				t.Errorf("detail = %q, want %q", check.GetDetail(), tc.second)
+			}
+		})
 	}
 }

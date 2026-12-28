@@ -86,7 +86,7 @@ func isConnectProcedurePath(path string) bool {
 
 func isPublicSPARoute(path string) bool {
 	switch path {
-	case "/contact", "/privacy", "/terms", "/thank-you", "/account", "/account/security", "/account/credits":
+	case "/download", "/pricing", "/contact", "/privacy", "/terms", "/thank-you", "/account", "/account/security", "/account/credits":
 		return true
 	}
 	if path == "/" || path == "/checkout" || path == "/feedback" || path == "/services/company-market-scan" || strings.HasPrefix(path, "/auth/") || strings.HasPrefix(path, "/admin") {
@@ -109,7 +109,7 @@ func isVerificationDocument(path string) bool {
 	return path == "/services/website-verification/" || path == "/services/website-verification/agents/"
 }
 
-var publicDocument = regexp.MustCompile(`^/(?:apps/[a-z0-9][a-z0-9-]*|contact|privacy|terms)?$`)
+var publicDocument = regexp.MustCompile(`^/(?:apps/[a-z0-9][a-z0-9-]*|download|contact|privacy|terms)?$`)
 var placeholderHost = regexp.MustCompile(`(?i)(^|[.])example[.](com|net|org)[.]?$`)
 
 // Never construct crawler URLs from the request host or a template placeholder.
@@ -151,6 +151,8 @@ func serveSPAIndex(w http.ResponseWriter, r *http.Request, root string, status i
 		w.Header().Set("X-Robots-Tag", "noindex, nofollow")
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	// The document names hashed files, so a stale copy would ask for ones that are gone.
+	w.Header().Set("Cache-Control", "no-cache")
 	w.WriteHeader(status)
 	_, _ = io.WriteString(w, html)
 }
@@ -257,7 +259,7 @@ func newUIHandlerWithHealth(root string, apiProxy http.Handler, presentationChec
 // newUIHandlerWithOptions serves the UI. canonicalBase, when set, returns the
 // operator-configured public origin used to make social preview URLs absolute.
 func newUIHandlerWithOptions(root string, apiProxy http.Handler, presentationCheck func() error, canonicalBase func() string) http.Handler {
-	files := http.FileServer(http.Dir(root))
+	files := newStaticFiles(root)
 	serveIndex := func(w http.ResponseWriter, r *http.Request, status int) {
 		base := ""
 		if canonicalBase != nil {

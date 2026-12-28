@@ -139,39 +139,38 @@ type registryReader interface {
 	Get(context.Context, string) (registry.Node, error)
 }
 
-// existingPairingScopes carries only the grants currently approved on the
-// Machine's current, non-revoked Node. A re-pair must not silently replace
-// those grants with posture defaults, and a revoked Node must not regain them.
-func (h *connectHandler) existingPairingScopes(ctx context.Context, machine machines.Machine) ([]string, bool, error) {
+// existingPairingScopes is what the computer may do now, so that pairing it again
+// does not lift a limit. A computer that never joined, or was removed, joins anew.
+func (h *connectHandler) existingPairingScopes(ctx context.Context, machine machines.Machine) ([]string, error) {
 	var currentNodeID string
 	for _, item := range machine.Lineage {
 		if item.Current {
 			if currentNodeID != "" {
-				return nil, false, fmt.Errorf("machine %q has multiple current node identities", machine.ID)
+				return nil, fmt.Errorf("machine %q has multiple current node identities", machine.ID)
 			}
 			if strings.TrimSpace(item.NodeID) == "" {
-				return nil, false, fmt.Errorf("machine %q has an empty current node identity", machine.ID)
+				return nil, fmt.Errorf("machine %q has an empty current node identity", machine.ID)
 			}
 			currentNodeID = strings.TrimSpace(item.NodeID)
 		}
 	}
 	if currentNodeID == "" {
-		return nil, false, nil
+		return nil, nil
 	}
 	if h.deps.Registry == nil {
-		return nil, false, fmt.Errorf("registry unavailable while preserving current node grants for machine %q", machine.ID)
+		return nil, fmt.Errorf("registry unavailable while preserving current node grants for machine %q", machine.ID)
 	}
 	node, err := h.deps.Registry.Get(ctx, currentNodeID)
 	if err != nil {
-		return nil, false, fmt.Errorf("read current node grants before re-enrollment: %w", err)
+		return nil, fmt.Errorf("read current node grants before re-enrollment: %w", err)
 	}
 	if node.ID != currentNodeID {
-		return nil, false, fmt.Errorf("registry returned node %q when current machine identity %q was requested", node.ID, currentNodeID)
+		return nil, fmt.Errorf("registry returned node %q when current machine identity %q was requested", node.ID, currentNodeID)
 	}
 	if !node.RevokedAt.IsZero() {
-		return []string{}, true, nil
+		return nil, nil
 	}
-	return append([]string(nil), node.Scopes...), true, nil
+	return append([]string{}, node.Scopes...), nil
 }
 
 type machineResolver interface {
@@ -443,7 +442,9 @@ func (h *connectHandler) StartOnboarding(ctx context.Context, req *connect.Reque
 	if selectionErr != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, selectionErr)
 	}
-	if selected == nil {
+	// The Machine's usual selection is applied with tools a join-only setup does
+	// not install. There only a selection somebody asked for is applied.
+	if selected == nil && !onboard.JoinOnlyPreset(firstSetupValue(req.Msg.GetSetupPreset(), profile.Preset)) {
 		selected, err = selectionFromJSON(profile.SelectionJSON)
 		if err != nil {
 			return nil, connect.NewError(connect.CodeFailedPrecondition, err)
@@ -480,7 +481,7 @@ func (h *connectHandler) StartOnboarding(ctx context.Context, req *connect.Reque
 		DryRun:               dryRun,
 	}
 	if selectedMachine != nil {
-		input.PairingScopes, input.PairingScopesSet, err = h.existingPairingScopes(ctx, *selectedMachine)
+		input.PairingScopes, err = h.existingPairingScopes(ctx, *selectedMachine)
 		if err != nil {
 			return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 		}

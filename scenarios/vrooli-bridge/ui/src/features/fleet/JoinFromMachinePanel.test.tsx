@@ -19,7 +19,7 @@ const { firewallMutate, readiness } = vi.hoisted(() => ({
 
 function renderedCommands(input: { endpoint?: string; name?: string; profile?: string; installBase?: string }) {
   const base = (input.installBase ?? "https://raw.githubusercontent.com/Vrooli/Vrooli/main/install").replace(/\/$/, "");
-  const profile = input.profile || "minimal";
+  const profile = input.profile || "production";
   const name = (input.name ?? "").trim();
   return {
     data: {
@@ -61,7 +61,7 @@ describe("JoinFromMachinePanel", () => {
     const command = screen.getByTestId(s.command).textContent ?? "";
     expect(command).toContain("install/bridge-node.sh");
     expect(command).toContain("--control-plane-url 'http://swarminator:18767'");
-    expect(command).toContain("--profile 'minimal'");
+    expect(command).toContain("--profile 'production'");
     expect(command).toContain("--node-name 'my laptop'");
     expect(screen.getByTestId(s.copy)).toBeInTheDocument();
   });
@@ -87,7 +87,7 @@ describe("JoinFromMachinePanel", () => {
     const command = screen.getByTestId(s.command).textContent ?? "";
     expect(command).toContain("install/bridge-node.ps1");
     expect(command).toContain("-ControlPlaneUrl 'http://swarminator:18767'");
-    expect(command).toContain("-Profile 'minimal'");
+    expect(command).toContain("-Profile 'production'");
     expect(command).toContain("-NodeName 'win box'");
   });
 

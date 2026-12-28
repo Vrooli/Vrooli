@@ -27,6 +27,7 @@ import (
 	"scenario-to-cloud/execplan"
 	"scenario-to-cloud/persistence"
 	"scenario-to-cloud/reach/sshadapter"
+	"scenario-to-cloud/release"
 
 	deploymentsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-cloud/v1/deployments"
 	"github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-cloud/v1/deployments/deploymentsv1connect"
@@ -68,14 +69,38 @@ func TestReadBundleCloudManifestUsesOnlyUniqueFixedEntry(t *testing.T) {
 	}
 	const cloudManifest = `.vrooli/cloud/manifest.json`
 	path := makeArchive("elsewhere/manifest.json", cloudManifest)
-	got, err := readBundleCloudManifest(path)
+	got, err := release.ReadBundleCloudManifest(path)
 	if err != nil || got != `{"scenario":{"id":"suite"}}` {
 		t.Fatalf("read embedded manifest = %q, %v", got, err)
 	}
-	if _, err := readBundleCloudManifest(makeArchive("elsewhere/manifest.json")); err == nil {
+	var manifest domain.CloudManifest
+	if err := json.Unmarshal([]byte(got), &manifest); err != nil {
+		t.Fatal(err)
+	}
+	rel := release.Release{Dir: filepath.Dir(path)}
+	if err := os.Rename(path, rel.BundlePath()); err != nil {
+		t.Fatal(err)
+	}
+	rel.Manifest.ConfigurationDigest, err = release.ConfigurationDigest(manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if root, err := rel.ResolveRootScenario(); err != nil || root != "suite" {
+		t.Fatalf("legacy app lookup %q %v", root, err)
+	}
+	rel.Inputs.ScenarioID = "other"
+	if _, err := rel.ResolveRootScenario(); err == nil {
+		t.Fatal("accepted another app at the same source commit")
+	}
+	rel.Inputs.ScenarioID = "suite"
+	rel.Manifest.ConfigurationDigest = "other"
+	if _, err := rel.ResolveRootScenario(); err == nil {
+		t.Fatal("accepted mismatch with signed manifest configuration")
+	}
+	if _, err := release.ReadBundleCloudManifest(makeArchive("elsewhere/manifest.json")); err == nil {
 		t.Fatal("accepted archive without the fixed cloud manifest")
 	}
-	if _, err := readBundleCloudManifest(makeArchive(cloudManifest, cloudManifest)); err == nil {
+	if _, err := release.ReadBundleCloudManifest(makeArchive(cloudManifest, cloudManifest)); err == nil {
 		t.Fatal("accepted duplicate cloud manifests")
 	}
 }
@@ -92,10 +117,7 @@ func TestCandidateUpdateBindingDigestIncludesReleaseSource(t *testing.T) {
 
 func TestObservedTargetReleaseBindsActivePointerToBundle(t *testing.T) {
 	releaseDigest, bundleDigest := strings.Repeat("b", 64), strings.Repeat("a", 64)
-	active := &struct {
-		ActiveRelease   string `json:"active_release"`
-		PreviousRelease string `json:"previous_release"`
-	}{ActiveRelease: "sha256:" + releaseDigest}
+	active := &bundle.ActiveRelease{ActiveRelease: "sha256:" + releaseDigest}
 	valid := bundle.TargetReleaseListing{Active: active, Releases: []bundle.TargetRelease{{Digest: releaseDigest, BundleSHA256: bundleDigest}}}
 	gotRelease, gotBundle, ok := observedTargetRelease(valid, "sha256:"+releaseDigest, bundleDigest)
 	if !ok || gotRelease != active.ActiveRelease || gotBundle != bundleDigest {
@@ -547,6 +569,16 @@ func postPlan(t *testing.T, router http.Handler, path string, body any) (*httpte
 	return rec, decoded
 }
 
+func nonReadOnlyCalls(calls []string) []string {
+	var out []string
+	for _, call := range calls {
+		if !strings.Contains(call, "'cloud-target' 'release' 'list'") && !strings.Contains(call, "cloud-target release list") {
+			out = append(out, call)
+		}
+	}
+	return out
+}
+
 func errorCode(body map[string]any) string {
 	if e, ok := body["error"].(map[string]any); ok {
 		code, _ := e["code"].(string)
@@ -573,8 +605,8 @@ func TestDeploymentPlanPreviewIsPureAndStable(t *testing.T) {
 	if countOperations(t, db) != 0 {
 		t.Fatalf("preview must not create operation rows")
 	}
-	if len(fake.Calls) != 0 {
-		t.Fatalf("preview must not reach the target: %v", fake.Calls)
+	if unexpected := nonReadOnlyCalls(fake.Calls); len(unexpected) != 0 {
+		t.Fatalf("preview may only read the target's release listing: %v", unexpected)
 	}
 	if body1["closure_status"] != "derived" {
 		t.Fatalf("expected the fixture closure to be derived, got %v", body1["closure_status"])
@@ -608,7 +640,7 @@ func TestDeploymentPlanApplyConsumesReviewedDigest(t *testing.T) {
 	if rec.Code != http.StatusConflict || errorCode(body) != "plan_digest_mismatch" {
 		t.Fatalf("wrong digest: %d %s", rec.Code, rec.Body.String())
 	}
-	if countOperations(t, db) != 0 || len(fake.Calls) != 0 {
+	if countOperations(t, db) != 0 || len(nonReadOnlyCalls(fake.Calls)) != 0 {
 		t.Fatalf("a refused apply must have zero rows and zero effects")
 	}
 
@@ -662,7 +694,7 @@ func TestDeploymentPlanApplyRefusesStalePreconditions(t *testing.T) {
 	if len(reasons) == 0 || reasons[0].(map[string]any)["kind"] != execplan.PreconditionDeploymentRevision {
 		t.Fatalf("expected a deployment_revision reason, got %v", details)
 	}
-	if countOperations(t, db) != 0 || len(fake.Calls) != 0 {
+	if countOperations(t, db) != 0 || len(nonReadOnlyCalls(fake.Calls)) != 0 {
 		t.Fatalf("stale apply must have zero rows and zero effects")
 	}
 }

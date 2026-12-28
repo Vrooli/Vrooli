@@ -15,6 +15,7 @@ import (
 	"github.com/vrooli/vrooli/packages/credential-authority-go/eventpublishing"
 
 	"scenario-to-cloud/agentmanager"
+	"scenario-to-cloud/apphealth"
 	"scenario-to-cloud/authz"
 	"scenario-to-cloud/backup"
 	"scenario-to-cloud/bundle"
@@ -111,6 +112,8 @@ type Server struct {
 	tlsService tlsinfo.Service
 	// Seam: TLS ALPN runner (defaults to tlsinfo.DefaultALPNRunner)
 	tlsALPNRunner tlsinfo.ALPNRunner
+	// Seam: asks the public names who answers there (the zero value is ready)
+	asker apphealth.Asker
 	// Seam: Deployment repository (defaults to persistence.Repository)
 	deploymentRepo DeploymentRepository
 	// Reach: typed target access selected by the deployment binding.
@@ -121,7 +124,8 @@ type Server struct {
 	onboardingHandoff onboarding.Issuer
 	// Compute acquisition is delegated to Compute Manager. This client does not
 	// implement a provider lifecycle and persists only the manager-owned ID.
-	computeManager qemusvc.Manager
+	computeManager      qemusvc.Manager
+	resolveStagingOwner func(context.Context, string) (string, error)
 	// qemuReadiness configures the read-only host observation endpoint. It does
 	// not own or mutate the local-QEMU provider lifecycle.
 	qemuReadiness instance.ReadinessOptions
@@ -260,11 +264,13 @@ func NewServer() (*Server, error) {
 		dnsService:       dnsService,
 		tlsService:       tlsService,
 		tlsALPNRunner:    tlsALPNRunner,
+		asker:            apphealth.Asker{Timeout: appHealthTimeout, Patience: appHealthPatience},
 		computeManager:   capacityOwner,
 	}
 	if strings.EqualFold(strings.TrimSpace(os.Getenv("VROOLI_ONBOARDING_HANDOFF_ENABLED")), "true") {
 		srv.onboardingHandoff = onboarding.NewClient()
 	}
+	srv.taskSvc.Website = srv.websiteAnswers
 	authConfig.Logger = srv.log
 	enforcer, err := authz.New(authConfig, targetResolver{repo: repo})
 	if err != nil {
@@ -301,17 +307,11 @@ func NewServer() (*Server, error) {
 
 	// Reach: the deployment's target binding selects the transport. Bridge
 	// reach needs an operator token for the Bridge API; without one the
-	// bridge path is a typed reach_unavailable, never an SSH fallback. Every
-	// target effect of a plan (verbs and artifact delivery) goes through it.
-	targetReach := newProductionTargetReach(nil)
-	if token := strings.TrimSpace(os.Getenv("VROOLI_BRIDGE_API_TOKEN")); token != "" {
-		// Keep the owner request on the Bridge origin selected by discovery.
-		bridgeClient := nodereach.New(nodereach.Config{Token: token, HTTPClient: &http.Client{
-			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-		}})
-		capacityOwner.Bindings = bridgereach.NewBindingReader(bridgeClient)
-		targetReach.Bridge = &bridgereach.Adapter{Client: bridgeClient, Artifacts: bridgereach.NewArtifactClient(bridgeClient), Bindings: capacityOwner.Bindings}
-	}
+	// bridge path is a typed reach_unavailable, never an SSH fallback. An
+	// explicit ssh transport binding is served by the one bounded SSH
+	// adapter, whose connection policy resolves the deployment's
+	// credential-authority key binding. Every target effect of a plan (verbs
+	// and artifact delivery) goes through this router.
 	sshRunner := srv.sshRunner
 	if sshRunner == nil {
 		sshRunner = sshadapter.ExecRunner{}
@@ -320,9 +320,19 @@ func NewServer() (*Server, error) {
 	if scpRunner == nil {
 		scpRunner = sshadapter.ExecSCPRunner{}
 	}
+	sshAdapter := &sshadapter.Adapter{Runner: sshRunner, SCP: scpRunner, Config: srv.sshConfigForTarget}
+	targetReach := newProductionTargetReach(nil, sshAdapter)
+	if token := strings.TrimSpace(os.Getenv("VROOLI_BRIDGE_API_TOKEN")); token != "" {
+		// Keep the owner request on the Bridge origin selected by discovery.
+		bridgeClient := nodereach.New(nodereach.Config{Token: token, HTTPClient: &http.Client{
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		}})
+		capacityOwner.Bindings = bridgereach.NewBindingReader(bridgeClient)
+		targetReach.Bridge = &bridgereach.Adapter{Client: bridgeClient, Artifacts: bridgereach.NewArtifactClient(bridgeClient), Bindings: capacityOwner.Bindings}
+	}
 	targetReach.LocalQEMU = &computemanager.VerifiedLocalQEMUReach{
 		Manager: srv.computeManager,
-		SSH:     &sshadapter.Adapter{Runner: sshRunner, SCP: scpRunner, Config: srv.sshConfigForTarget},
+		SSH:     sshAdapter,
 	}
 	srv.reach = targetReach
 
@@ -367,11 +377,13 @@ func NewServer() (*Server, error) {
 	return srv, nil
 }
 
-// newProductionTargetReach installs no generic SSH adapter. Targets use an
-// enrolled Bridge binding unless the server adds its strictly manager-verified
-// loopback adapter for a Compute Manager-owned local-QEMU instance.
-func newProductionTargetReach(bridgeAdapter reach.Reach) *reach.Router {
-	return &reach.Router{Bridge: bridgeAdapter}
+// newProductionTargetReach installs the explicit-transport adapters a target
+// binding may name. A target selects exactly one transport; a transport whose
+// adapter or authority is unavailable is a typed reach_unavailable, never a
+// fallback to another transport. Compute Manager-owned local-QEMU targets are
+// routed separately through LocalQEMU and never reach the generic SSH adapter.
+func newProductionTargetReach(bridgeAdapter, sshAdapter reach.Reach) *reach.Router {
+	return &reach.Router{Bridge: bridgeAdapter, SSH: sshAdapter}
 }
 
 // DOC: docs/reference/api-endpoints.md — complete endpoint reference

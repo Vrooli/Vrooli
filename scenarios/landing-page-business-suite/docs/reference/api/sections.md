@@ -57,8 +57,8 @@ presentation. Standalone `/sections` CRUD is not a current registered API;
 use the endpoint inventory rather than historical examples.
 
 Browser Automation Studio recovery bytes, metadata and source digests are
-retained separately from improved draft copy. See
-[BAS preservation](../../internal/BAS-PRESERVATION.md). Retirement of the public
+retained separately from improved draft copy.
+Retirement of the public
 legacy reader does not remove that recovery material.
 
 ## See also

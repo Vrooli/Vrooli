@@ -40,6 +40,9 @@ func newScenarioTestService(t *testing.T, scopes []string) (internal.Service, *s
 		{Scenario: "vrooli-onboarding", Value: "vrooli-onboarding:read", Effect: scopecatalog.EffectRead, Service: "OperatorInputsService", Method: "ListOperatorInputs"},
 		{Scenario: "vrooli-onboarding", Value: "vrooli-onboarding:write", Effect: scopecatalog.EffectWrite, Service: "OperatorInputsService", Method: "ResolveOperatorInputs", RunEligible: false},
 		{Scenario: "vrooli-onboarding", Value: "vrooli-onboarding:read", Effect: scopecatalog.EffectRead, Service: "ApplyService", Method: "GetApplyRun"},
+	}, OmittedResolutions: []scopecatalog.OmittedResolution{
+		{Scenario: "vrooli-onboarding", Service: "MovingService", Method: "TakeIn", Scope: "vrooli-onboarding:write", Effect: scopecatalog.EffectWrite},
+		{Scenario: "vrooli-onboarding", Service: "MovingService", Method: "Private", Scope: "vrooli-onboarding:write"},
 	}}
 	return newServiceWithCatalog(nodes, scenarioTestPresence{}, pusher, broker, catalog, nil), pusher
 }
@@ -80,8 +83,10 @@ func TestScenarioProxyRefusesMissingNamespaceGrantByScopeName(t *testing.T) {
 		Method:  "ListOperatorInputs",
 	})
 
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "vrooli-onboarding:read")
+	var missing missingGrant
+	require.ErrorAs(t, err, &missing)
+	require.Equal(t, "vrooli-onboarding:read", missing.scope)
+	require.NotContains(t, err.Error(), "vrooli-onboarding", "a person reads this sentence")
 }
 
 // Finding P3: owner identity and the node grant authorize a proxy write;
@@ -97,6 +102,19 @@ func TestScenarioProxyAdmitsOwnerWriteWhenRunIsNotEligible(t *testing.T) {
 
 	require.NoError(t, err)
 	require.Len(t, pusher.requests, 1)
+}
+
+// A call without a command is carried when its manifest says what it does.
+func TestScenarioProxyCarriesACallWithoutACommandOnlyWhenTheAppDeclaresIt(t *testing.T) {
+	call := func(method string, scopes ...string) error {
+		svc, _ := newScenarioTestService(t, scopes)
+		_, err := svc.Call(context.Background(), internal.Request{Actor: "owner", NodeID: "node-1", Scenario: "vrooli-onboarding", Service: "vrooli.vrooli_onboarding.v1.computers.MovingService", Method: method})
+		return err
+	}
+	require.NoError(t, call("TakeIn", "vrooli-onboarding:write", "vrooli-bridge:write"))
+	var missing missingGrant
+	require.ErrorAs(t, call("TakeIn", "vrooli-onboarding:read", "vrooli-bridge:read"), &missing)
+	require.ErrorContains(t, call("Private", "vrooli-onboarding:write", "vrooli-bridge:write"), "not governed")
 }
 
 func TestScenarioProxyParameterisedRunIsAdmittedByProcedure(t *testing.T) {

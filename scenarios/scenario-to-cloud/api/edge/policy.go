@@ -99,6 +99,7 @@ func Derive(in PolicyInputs) (domain.EdgeSpec, error) {
 		ScenarioID:       strings.TrimSpace(in.ScenarioID),
 		Domain:           domainName,
 		Routes:           []domain.EdgeRoute{},
+		RedirectHosts:    CanonicalRedirectHosts(domainName),
 		PrivateListeners: []domain.EdgePrivateListener{},
 		FirewallAllow:    append([]int(nil), FirewallAllow...),
 		ACMEEnvironment:  acmeEnv,
@@ -194,6 +195,17 @@ func Digest(spec domain.EdgeSpec) (string, error) {
 	}
 	sum := sha256.Sum256(raw)
 	return "sha256:" + hex.EncodeToString(sum[:]), nil
+}
+
+// CanonicalRedirectHosts returns the alias hosts (currently the www sibling)
+// that should permanently redirect to the canonical deployment domain. A
+// deployment whose domain already starts with www has no sibling alias.
+func CanonicalRedirectHosts(domainName string) []string {
+	domainName = strings.ToLower(strings.TrimSpace(domainName))
+	if domainName == "" || strings.HasPrefix(domainName, "www.") {
+		return nil
+	}
+	return []string{"www." + domainName}
 }
 
 func routeHost(domainName, portName, pathPrefix string) string {

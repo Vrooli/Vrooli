@@ -115,6 +115,7 @@ func (o *DefaultOrchestrator) runPipelineAsync(ctx context.Context, pipelineID s
 
 	// Mark pipeline as completed
 	finalArtifacts := collectArtifacts(input)
+	installerSHA256 := privateInstallerDigest(pipelineID, input.Config, finalArtifacts)
 	o.store.Update(pipelineID, func(s *Status) {
 		if !o.transitionStatus(s, pipelineID, StatusCompleted) {
 			return
@@ -122,6 +123,7 @@ func (o *DefaultOrchestrator) runPipelineAsync(ctx context.Context, pipelineID s
 		s.CompletedAt = o.timeProvider.Now()
 		s.CurrentStage = ""
 		s.FinalArtifacts = finalArtifacts
+		s.InstallerSHA256 = installerSHA256
 		s.TransitionTo(PipelineStateCompleted, "Pipeline completed successfully")
 		s.UpdateProgress()
 	})
@@ -276,6 +278,7 @@ func (o *DefaultOrchestrator) restoreResumeInput(input *StageInput, config *Pipe
 // stopAfterStage marks the pipeline as completed after the specified stage and saves input for resumption.
 func (o *DefaultOrchestrator) stopAfterStage(pipelineID, stageName string, input *StageInput) {
 	finalArtifacts := collectArtifacts(input)
+	installerSHA256 := privateInstallerDigest(pipelineID, input.Config, finalArtifacts)
 
 	o.store.Update(pipelineID, func(s *Status) {
 		if !o.transitionStatus(s, pipelineID, StatusCompleted) {
@@ -285,6 +288,7 @@ func (o *DefaultOrchestrator) stopAfterStage(pipelineID, stageName string, input
 		s.CurrentStage = ""
 		s.StoppedAfterStage = stageName
 		s.FinalArtifacts = finalArtifacts
+		s.InstallerSHA256 = installerSHA256
 		// Save the input so it can be restored when resuming
 		s.ResumedInput = input
 		s.TransitionTo(PipelineStateCompleted, fmt.Sprintf("Pipeline stopped after stage: %s", stageName))

@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -81,7 +82,7 @@ func (a *App) rental() {
 	e.Tasks = &integration.SystemMonitor{Resolve: h.Resolve}
 	e.Allowance = a.treasury()
 	e.Copier = a.files()
-	e.Bridge = &integration.BridgeClient{Address: h.bridge, Authorization: h.Owner}
+	e.Bridge = h.joins()
 	e.Credits = a.credits()
 	e.OrderCap = rental.Cap{Currency: "USD", MonthlyMinor: h.Config.MonthlySpendCapMinor, TaxBasis: "pre-tax"}
 	e.CreditCeiling = h.Config.TenantCeilingMinutes
@@ -90,6 +91,11 @@ func (a *App) rental() {
 // treasury is where what agents may spend is kept.
 func (a *App) treasury() *integration.Treasury {
 	return &integration.Treasury{Resolve: a.Host.Resolve, Convert: a.Limit.Convert}
+}
+
+// joins asks Bridge to join rented computers.
+func (h *Host) joins() *integration.BridgeClient {
+	return &integration.BridgeClient{Address: h.bridge, Authorization: h.Owner}
 }
 
 // nodes reaches other computers through Bridge, as the person this one belongs
@@ -218,7 +224,7 @@ func (a *App) computers() {
 	remote := &computers.Remote{Resolve: h.Resolve, Owner: h.Owner}
 	a.remote = remote
 	a.Computers = computers.New(computers.Config{
-		DB: h.DB.Primary(), Fleet: remote, Readings: remote, Tasks: remote, Screens: remote, Forgetter: remote, Installer: remote, Monitored: remote, Apps: remote, Courier: courier(remote), Costs: a.Costs,
+		DB: h.DB.Primary(), Fleet: remote, Readings: remote, Tasks: remote, Screens: remote, Forgetter: remote, Installer: remote, Monitored: remote, Apps: remote, Courier: computers.Sent{Installer: remote, OS: runtime.GOOS, Arch: runtime.GOARCH, Sends: h.joins().SendsApps}, Costs: a.Costs,
 		Rentals: computers.Rented{From: a.Engine}, Found: computers.Reconciled{From: a.Reconcile}, Watcher: a.Watch, Names: a.Engine,
 		Links: &computers.BrowserLinks{Port: func(ctx context.Context, app string) (int, error) {
 			return discovery.ResolveScenarioPort(ctx, app, discovery.UIPortKey)

@@ -26,6 +26,7 @@ type Cell struct {
 type Readiness struct {
 	Ready            bool      `json:"ready"`
 	MatrixRevision   string    `json:"matrix_revision"`
+	Tier             Tier      `json:"tier,omitempty"`
 	Candidate        Candidate `json:"candidate"`
 	EvaluatedAt      time.Time `json:"evaluated_at"`
 	RequiredCells    int       `json:"required_cells"`
@@ -57,13 +58,24 @@ func (r Readiness) NotReadyCount() int {
 // re-running until green is not a certification path, the failed receipt must
 // be withdrawn by its owner with an explanation.
 func Evaluate(m *Matrix, receipts []Receipt, candidate Candidate, now time.Time) Readiness {
+	return evaluateCells(m, receipts, candidate, now, m.RequiredCells(), "")
+}
+
+// EvaluateTier evaluates only the cells owned by one evidence tier. The
+// release-validation tier is the fast per-candidate gate; platform
+// qualification is periodic and destination validation is live observation.
+func EvaluateTier(m *Matrix, receipts []Receipt, candidate Candidate, tier Tier, now time.Time) Readiness {
+	return evaluateCells(m, receipts, candidate, now, RequiredCellsForTier(m, tier), tier)
+}
+
+func evaluateCells(m *Matrix, receipts []Receipt, candidate Candidate, now time.Time, cells []CellID, tier Tier) Readiness {
 	out := Readiness{
 		MatrixRevision: m.MatrixRevision,
+		Tier:           tier,
 		Candidate:      candidate,
 		EvaluatedAt:    now.UTC(),
 	}
 	byCell := indexValidReceipts(m, receipts)
-	cells := m.RequiredCells()
 	out.RequiredCells = len(cells)
 	for _, id := range cells {
 		out.addCellResult(evaluateCell(id, byCell[id], candidate))
@@ -244,6 +256,12 @@ func summarize(r Readiness) string {
 // evidenceDir and returns the readiness decision as indented JSON. It is
 // CLI-free so both an HTTP handler and a command can serve it unchanged.
 func Report(evidenceDir string, candidate Candidate, now time.Time) ([]byte, error) {
+	return ReportTier(evidenceDir, candidate, "", now)
+}
+
+// ReportTier returns the readiness decision. An empty tier evaluates the full
+// matrix; a named tier evaluates only that tier's matrix cells.
+func ReportTier(evidenceDir string, candidate Candidate, tier Tier, now time.Time) ([]byte, error) {
 	m, err := LoadEmbedded()
 	if err != nil {
 		return nil, err
@@ -252,6 +270,11 @@ func Report(evidenceDir string, candidate Candidate, now time.Time) ([]byte, err
 	if err != nil {
 		return nil, err
 	}
-	readiness := Evaluate(m, receipts, candidate, now)
+	var readiness Readiness
+	if tier == "" {
+		readiness = Evaluate(m, receipts, candidate, now)
+	} else {
+		readiness = EvaluateTier(m, receipts, candidate, tier, now)
+	}
 	return json.MarshalIndent(readiness, "", "  ")
 }

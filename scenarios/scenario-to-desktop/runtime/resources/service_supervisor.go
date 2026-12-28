@@ -95,6 +95,15 @@ func (s *ServiceSupervisor) Start(ctx context.Context, plan *Plan) error {
 		if item.OS != runtimeOS() || item.Architecture != runtime.GOARCH || item.Mode != "bundled-service" {
 			continue
 		}
+		if item.Service != nil && item.Service.StartupDeferred {
+			if err := verifyService(s.bundleRoot, item); err != nil {
+				return err
+			}
+			s.mu.Lock()
+			s.statuses[item.Resource] = ServiceStatus{Resource: item.Resource, Message: "Optional service packaged. Start it during setup.", Observation: ProviderObservation{DeploymentMode: "bundled", ServiceIdentity: item.Resource, Readiness: "deferred", ArtifactDigest: "sha256:" + item.Service.SHA256}}
+			s.mu.Unlock()
+			continue
+		}
 		if s.tryShared(ctx, item) {
 			continue
 		}

@@ -4,11 +4,15 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -21,11 +25,11 @@ import (
 // git for a working-tree ship; the transport (tar-over-ssh) lives in the
 // SSHDriver.
 //
-// The tree it ships is exactly `git ls-files -z -c -o --exclude-standard`:
-// tracked files (committed state) PLUS modified-but-uncommitted PLUS
-// untracked-but-not-gitignored files. That is the operator's actual working state
-// minus ignored build junk — the whole point of the mode is that uncommitted work
-// onboards without a commit. Required offline source inputs, such as the Proto
+// The tree it ships is every committed file in its present state, plus the new
+// files that belong to the product (ship_policy.go). That is the operator's
+// actual working state without build junk and without private work kept beside
+// it — the whole point of the mode is that uncommitted work onboards without a
+// commit. Required offline source inputs, such as the Proto
 // vendor snapshots, are explicitly unignored and checked by the source-closure
 // validator below. The .git directory is never shipped and never touched on the
 // node: a node checkout may carry its own git base (for branch updates), and
@@ -33,6 +37,7 @@ import (
 // records. The ship itself is an in-place delta (tree_delta.go).
 type gitWorkingTreeSource struct {
 	repoDir      string
+	copies       checkoutCopies
 	run          func(ctx context.Context, dir, name string, args ...string) ([]byte, error)
 	materializes sync.Mutex
 }
@@ -40,22 +45,64 @@ type gitWorkingTreeSource struct {
 // NewWorkingTreeSource constructs the production WorkingTreeSource over the
 // control-plane checkout root. An empty repoDir lets git discover the repository
 // from the process working directory (inside the monorepo in production); main.go
-// passes the same dir the cprev resolver uses (BRIDGE_CP_REPO_DIR).
-func NewWorkingTreeSource(repoDir string) WorkingTreeSource {
+// passes the same dir the cprev resolver uses (BRIDGE_CP_REPO_DIR). copyDir is
+// where the copy that is sent stays; it can be deleted while nothing is sent.
+func NewWorkingTreeSource(repoDir, copyDir string) WorkingTreeSource {
 	return &gitWorkingTreeSource{
 		repoDir: strings.TrimSpace(repoDir),
+		copies:  checkoutCopies{dir: copyDir},
 		run:     execGit,
 	}
 }
 
 var _ WorkingTreeSource = (*gitWorkingTreeSource)(nil)
 
-// offlineProtoSourceRoots are source inputs to the repository's offline Buf
-// workspace. Unlike dist/ and node_modules/, these files cannot be regenerated
-// without contacting BSR, so a working-tree ship must include them.
+// offlineProtoSourceRoots hold the Buf sources kept beside Go's vendor tree.
 var offlineProtoSourceRoots = []string{
 	"packages/proto/vendor/googleapis",
 	"packages/proto/vendor/protovalidate",
+}
+
+// validateGenerators refuses a list without a program that setup runs over there
+// to generate a package. An ignore rule for build output can hide one.
+func validateGenerators(root string, files []string, listed map[string]struct{}) error {
+	for _, manifest := range files {
+		if matched, _ := path.Match("packages/*/.vrooli/package.json", manifest); !matched {
+			continue
+		}
+		data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(manifest)))
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		var pkg struct {
+			Package struct {
+				Lifecycle struct {
+					Generate []struct {
+						Run []string `json:"run"`
+					} `json:"generate"`
+				} `json:"lifecycle"`
+			} `json:"package"`
+		}
+		if err := json.Unmarshal(data, &pkg); err != nil {
+			return fmt.Errorf("read %s: %w", manifest, err)
+		}
+		for _, command := range pkg.Package.Lifecycle.Generate {
+			for _, word := range command.Run {
+				program := path.Join(path.Dir(path.Dir(manifest)), word)
+				info, err := os.Stat(filepath.Join(root, filepath.FromSlash(program)))
+				if err != nil || !info.Mode().IsRegular() {
+					continue
+				}
+				if _, ok := listed[program]; !ok {
+					return fmt.Errorf("%s is needed to set up a computer, but Git ignores it, so it would not be sent; make an exception for it in .gitignore", program)
+				}
+			}
+		}
+	}
+	return nil
 }
 
 // bridgeSourceClosureFiles are small control-plane contracts that every plain
@@ -86,21 +133,21 @@ func execGit(ctx context.Context, dir, name string, args ...string) ([]byte, err
 	return out, nil
 }
 
-func (g *gitWorkingTreeSource) Snapshot(ctx context.Context, desktop *NodePlatform) (WorkingTreeSnapshot, error) {
+func (g *gitWorkingTreeSource) Snapshot(ctx context.Context, desktop *NodePlatform) (_ WorkingTreeSnapshot, release func(), err error) {
 	// Resolve the repo root so the returned RepoDir is absolute and the file list
 	// is relative to a stable base (the SSHDriver tars from RepoDir).
 	rootOut, err := g.run(ctx, g.repoDir, "git", "rev-parse", "--show-toplevel")
 	if err != nil {
-		return WorkingTreeSnapshot{}, fmt.Errorf("resolve control-plane repo root: %w", err)
+		return WorkingTreeSnapshot{}, nil, fmt.Errorf("resolve control-plane repo root: %w", err)
 	}
 	root := strings.TrimSpace(string(rootOut))
 	if root == "" {
-		return WorkingTreeSnapshot{}, fmt.Errorf("control-plane repo root is empty")
+		return WorkingTreeSnapshot{}, nil, fmt.Errorf("control-plane repo root is empty")
 	}
 
 	headOut, err := g.run(ctx, root, "git", "rev-parse", "HEAD")
 	if err != nil {
-		return WorkingTreeSnapshot{}, fmt.Errorf("resolve control-plane HEAD: %w", err)
+		return WorkingTreeSnapshot{}, nil, fmt.Errorf("resolve control-plane HEAD: %w", err)
 	}
 	base := strings.TrimSpace(string(headOut))
 	branch := ""
@@ -110,35 +157,80 @@ func (g *gitWorkingTreeSource) Snapshot(ctx context.Context, desktop *NodePlatfo
 		}
 	}
 
-	var files []string
-	if desktop != nil {
-		files, err = desktopSources(ctx, root, *desktop)
-	} else {
-		var listed []byte
-		listed, err = g.run(ctx, root, "git", "ls-files", "-z", "-c", "-o", "--exclude-standard")
-		files = splitNUL(listed)
+	gitDir := ""
+	if out, gitErr := g.run(ctx, root, "git", "rev-parse", "--absolute-git-dir"); gitErr == nil {
+		gitDir = strings.TrimSpace(string(out))
 	}
+
+	policy, err := loadShipPolicy(root)
 	if err != nil {
-		return WorkingTreeSnapshot{}, fmt.Errorf("enumerate working tree: %w", err)
+		return WorkingTreeSnapshot{}, nil, err
 	}
-	files = appendRequiredSourceFiles(root, dedupeSorted(files), bridgeSourceClosureFiles)
-	if desktop == nil {
-		if err := validateWorkingTreeSourceClosure(root, files); err != nil {
-			return WorkingTreeSnapshot{}, err
+	files, committed, err := g.sources(ctx, root, policy)
+	if err != nil {
+		return WorkingTreeSnapshot{}, nil, fmt.Errorf("enumerate working tree: %w", err)
+	}
+	files, held := policy.withoutSecrets(root, files, committed)
+	dir, release, err := g.copies.take()
+	if err != nil {
+		return WorkingTreeSnapshot{}, nil, err
+	}
+	defer func() {
+		if err != nil {
+			release()
+			release = nil
 		}
+	}()
+	if err := copyCheckout(ctx, root, dir, files); err != nil {
+		return WorkingTreeSnapshot{}, release, err
 	}
-	digest, entries, err := digestFileEntries(root, files)
+	if desktop != nil {
+		if files, err = desktopSources(ctx, dir, *desktop); err != nil {
+			return WorkingTreeSnapshot{}, release, fmt.Errorf("enumerate working tree: %w", err)
+		}
+		files, held = appendRequiredSourceFiles(dir, files, bridgeSourceClosureFiles), nil
+	} else if err := validateWorkingTreeSourceClosure(dir, files); err != nil {
+		return WorkingTreeSnapshot{}, release, err
+	}
+	// A file can have got a secret between the look and the copy. What is sent
+	// is the copy, so the copy decides.
+	files, late := policy.withoutSecrets(dir, files, committed)
+	held = append(held, late...)
+	digest, entries, err := digestFileEntries(dir, files)
 	if err != nil {
-		return WorkingTreeSnapshot{}, err
+		return WorkingTreeSnapshot{}, release, err
 	}
+	// Git still lists a file that was deleted here and not yet committed. It is
+	// not part of this copy, so a computer that has it loses it.
+	files = slices.DeleteFunc(files, func(file string) bool { return entries[file] == "" })
 	return WorkingTreeSnapshot{
 		BaseHEAD:   base,
 		BaseBranch: branch,
 		Digest:     digest,
-		RepoDir:    root,
+		RepoDir:    dir,
+		GitDir:     gitDir,
 		Files:      files,
+		Held:       held,
 		Entries:    entries,
-	}, nil
+	}, release, nil
+}
+
+// sources lists what a copy of this checkout consists of, and which of it is
+// committed.
+func (g *gitWorkingTreeSource) sources(ctx context.Context, root string, policy shipPolicy) (files, committed []string, err error) {
+	list := func(args ...string) ([]string, error) {
+		out, err := g.run(ctx, root, "git", append([]string{"ls-files", "-z"}, args...)...)
+		return splitNUL(out), err
+	}
+	if committed, err = list("-c"); err != nil {
+		return nil, nil, err
+	}
+	others, err := list("-o", "--exclude-standard")
+	if err != nil {
+		return nil, nil, err
+	}
+	files = appendRequiredSourceFiles(root, dedupeSorted(policy.source(committed, others)), bridgeSourceClosureFiles)
+	return files, committed, nil
 }
 
 // Materialize checks out an exact commit in a temporary Git worktree so pinned
@@ -233,6 +325,10 @@ func validateWorkingTreeSourceClosure(root string, files []string) error {
 		}
 	}
 
+	if err := validateGenerators(root, files, listed); err != nil {
+		return err
+	}
+
 	protoRoot := filepath.Join(root, "packages", "proto")
 	if _, err := os.Stat(filepath.Join(protoRoot, "buf.yaml")); os.IsNotExist(err) {
 		// A non-Vrooli repository is allowed through this generic source seam;
@@ -240,6 +336,9 @@ func validateWorkingTreeSourceClosure(root string, files []string) error {
 		return nil
 	} else if err != nil {
 		return fmt.Errorf("inspect Proto workspace: %w", err)
+	}
+	if err := validateProtoVendor(root, listed); err != nil {
+		return err
 	}
 
 	var missing []string
@@ -286,6 +385,55 @@ func validateWorkingTreeSourceClosure(root string, files []string) error {
 		detail = append(append([]string(nil), detail[:maxReported]...), fmt.Sprintf("... and %d more", len(missing)-maxReported))
 	}
 	return fmt.Errorf("working-tree source is incomplete: required offline Proto inputs were not enumerated: %s; restore packages/proto/vendor/googleapis and packages/proto/vendor/protovalidate (run 'cd packages/proto && make refresh-vendor' only when a BSR refresh is intended)", strings.Join(detail, ", "))
+}
+
+// The receiving host runs the Proto generator with Go's default vendor mode.
+// Check the packages named by Go itself. A blanket ignore rule for a CLI name
+// once hid the entire directory containing both local replacement modules.
+func validateProtoVendor(root string, listed map[string]struct{}) error {
+	const base = "packages/proto/vendor/"
+	index := base + "modules.txt"
+	raw, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(index)))
+	if errors.Is(err, os.ErrNotExist) {
+		if _, err := os.Stat(filepath.Join(root, "packages", "proto", "go.mod")); errors.Is(err, os.ErrNotExist) {
+			return nil // A schema-only workspace has no Go generator.
+		}
+	}
+	if err != nil {
+		return fmt.Errorf("inspect offline Proto generator dependencies: %w", err)
+	}
+	if _, ok := listed[index]; !ok {
+		return fmt.Errorf("working-tree source is incomplete: %s is required for offline Proto generation", index)
+	}
+	for line := range strings.SplitSeq(string(raw), "\n") {
+		pkg := strings.TrimSpace(line)
+		if pkg == "" || strings.HasPrefix(pkg, "#") {
+			continue
+		}
+		if !filepath.IsLocal(filepath.FromSlash(pkg)) || path.Clean(pkg) != pkg {
+			return fmt.Errorf("invalid package path %q in %s", pkg, index)
+		}
+		dir := base + pkg
+		entries, err := os.ReadDir(filepath.Join(root, filepath.FromSlash(dir)))
+		if err != nil {
+			return fmt.Errorf("inspect offline Proto generator dependency %s: %w", dir, err)
+		}
+		found := false
+		for _, entry := range entries {
+			if !entry.Type().IsRegular() || !strings.HasSuffix(entry.Name(), ".go") {
+				continue
+			}
+			found = true
+			file := dir + "/" + entry.Name()
+			if _, ok := listed[file]; !ok {
+				return fmt.Errorf("working-tree source is incomplete: %s is needed for offline Proto generation but would not be sent. Check .gitignore", file)
+			}
+		}
+		if !found {
+			return fmt.Errorf("working-tree source is incomplete: %s has no Go sources for offline Proto generation", dir)
+		}
+	}
+	return nil
 }
 
 func appendRequiredSourceFiles(root string, files, required []string) []string {
@@ -351,6 +499,18 @@ func dedupeSorted(in []string) []string {
 func digestFiles(root string, files []string) (string, error) {
 	digest, _, err := digestFileEntries(root, files)
 	return digest, err
+}
+
+// fingerprint is how one file is known: its kind, executable bit and content.
+func fingerprint(info os.FileInfo, link string, content []byte) string {
+	kind, exec := byte('f'), byte('-')
+	if info.Mode()&os.ModeSymlink != 0 {
+		kind, content = 'l', []byte(link)
+	} else if info.Mode()&0o111 != 0 {
+		exec = 'x'
+	}
+	sum := sha256.Sum256(content)
+	return string([]byte{kind, exec}) + ":" + hex.EncodeToString(sum[:])
 }
 
 // digestFileEntries returns the snapshot digest and, for every file present on

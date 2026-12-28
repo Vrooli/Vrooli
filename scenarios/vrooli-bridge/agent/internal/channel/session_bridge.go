@@ -24,10 +24,12 @@ import (
 
 	"github.com/creack/pty/v2"
 	"github.com/vrooli/api-core/bridgemedia"
+	"github.com/vrooli/platform-go/nodestate"
 	presencev1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/presence"
 	sessionv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/session"
 	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/shared"
 	"google.golang.org/protobuf/proto"
+	"vrooli-bridge/agent/internal/limit"
 
 	"connectrpc.com/connect"
 )
@@ -51,6 +53,8 @@ type nodeSession struct {
 	ctx          context.Context
 	cancel       context.CancelFunc
 	mu           sync.Mutex
+	// release ends the hold of the limit on this session.
+	release func()
 }
 
 const sessionReportRetryWindow = 2 * time.Minute
@@ -87,6 +91,30 @@ func (c *Client) openNodeSession(id string, open *sessionv1.Open) {
 	if open == nil {
 		return
 	}
+	// A terminal, a phone at this computer and its screen can do anything.
+	needs := limit.Always(nodestate.LevelFull)
+	if open.GetBinding().GetTransport() == "desktop" {
+		needs = c.desktopNeeds()
+	}
+	end := func(why error) {
+		_ = c.reportSessionFrame(id, &sessionv1.Frame{Payload: &sessionv1.Frame_Close{Close: &sessionv1.Close{Code: "limited", Reason: why.Error()}}})
+	}
+	release, err := c.limit.Hold(needs, func(why error) { end(why); c.closeNodeSession(id, "limited") })
+	if err != nil {
+		end(err)
+		return
+	}
+	defer func() {
+		c.mu.Lock()
+		s := c.sessions[id]
+		if s != nil && s.release == nil {
+			s.release, release = release, nil
+		}
+		c.mu.Unlock()
+		if release != nil {
+			release()
+		}
+	}()
 	if binding := open.GetBinding(); binding != nil && binding.GetTransport() == "desktop" {
 		// The PTY session is a terminal transport. Desktop bindings use the
 		// explicit Device Control owner adapter, never a shell masquerading as
@@ -492,6 +520,9 @@ func (c *Client) closeNodeSession(id, _ string) {
 	c.mu.Unlock()
 	if s == nil {
 		return
+	}
+	if s.release != nil {
+		s.release()
 	}
 	if s.desktop {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

@@ -56,7 +56,11 @@ func TestJourneyBrowserServer(t *testing.T) {
 		runJourneyBrowserFixture(t, db, dist, "bundle-first")
 		return
 	}
-	runJourneyBrowserFixture(t, db, "../ui/dist", "")
+	dist := os.Getenv("VROOLI_AT7_BROWSER_UI_DIST")
+	if dist == "" {
+		dist = "../ui/dist"
+	}
+	runJourneyBrowserFixture(t, db, dist, "")
 }
 
 func TestScopedSubscriptionBrowserJourney(t *testing.T) {
@@ -198,7 +202,7 @@ func runJourneyBrowserFixture(t *testing.T, db *sql.DB, uiDist, journey string) 
 		           {"stripe_price_id":"price_at7_browser_bundle","plan_name":"Business Suite","plan_tier":"pro","billing_interval":"month","amount_cents":2900,"currency":"usd","kind":"subscription","display_enabled":true,"plan_rank":3,"metadata":{"app_entitlements":{"audio-tools":{"features":["transcribe","enhanced_export"]},"web-console":{"features":["agents"]}}}}]
 		}`)
 	}
-	if secondApp {
+	if secondApp || !scopedOffer {
 		var catalog struct {
 			Bundle json.RawMessage   `json:"bundle"`
 			Plans  []json.RawMessage `json:"plans"`
@@ -235,7 +239,7 @@ func runJourneyBrowserFixture(t *testing.T, db *sql.DB, uiDist, journey string) 
 	plans := commerce.NewPlanServiceWithOptions(commerce.PlanServiceOptions{PlanStore: store, DefaultBundle: "business_suite", DisplayEnv: "test"})
 	var topup *commerce.PlanOption
 	for _, plan := range store.GetPlans() {
-		if plan.GetKind().String() == "PLAN_KIND_CREDITS_TOPUP" && plan.GetDisplayEnabled() {
+		if plan.GetKind().String() == "PLAN_KIND_CREDITS_TOPUP" && plan.GetDisplayEnabled() && !plan.GetIsVariableAmount() && plan.GetAmountCents() == 1000 {
 			topup = plan
 			break
 		}
@@ -247,6 +251,8 @@ func runJourneyBrowserFixture(t *testing.T, db *sql.DB, uiDist, journey string) 
 	server := httptest.NewUnstartedServer(s.router)
 	defer server.Close()
 	fixtureOrigin := "http://" + server.Listener.Addr().String()
+	// Keep checkout success and cancel return validation on this isolated UI.
+	t.Setenv("PUBLIC_BASE_URL", fixtureOrigin)
 	auth := administration.NewUserAuthService(administration.UserAuthServiceOptions{Store: db, JWTIssuer: "j15-isolated", BaseURL: fixtureOrigin + "/auth/verify", AppName: "Vrooli", OutboxEnabled: true, SenderIdentity: "signin@example.invalid"})
 	s.userAuthService = auth
 	s.magicLinkLimiter = NewRateLimiter(5, 15*time.Minute)
@@ -358,13 +364,12 @@ func runJourneyBrowserFixture(t *testing.T, db *sql.DB, uiDist, journey string) 
 			values := checkout
 			amount := checkoutAmount
 			checkoutMu.Unlock()
-			paid := map[string]any{"id": sessionID, "customer_email": values.Get("customer_email"), "payment_intent": "pi_j15_mock", "payment_status": "paid", "amount_total": amount}
+			paid := map[string]any{"id": sessionID, "customer_email": values.Get("customer_email"), "payment_intent": "pi_j15_mock", "payment_status": "paid", "amount_total": amount, "currency": "usd"}
 			if scopedOffer {
 				paid["subscription"] = "sub_at7_browser_audio"
 				paid["customer"] = "cus_at7_browser_audio"
 			}
 			if bundleFirst || secondApp {
-				paid["currency"] = "usd"
 				runID := "py1-j15-browser-bundle"
 				if secondApp {
 					runID = "at7-browser-second-app"
@@ -452,7 +457,19 @@ func runJourneyBrowserFixture(t *testing.T, db *sql.DB, uiDist, journey string) 
 	varianthttp.RegisterBrandingConnectRoutes(s.router, s.configStore, s.requireAdminStepUp)
 	pricinghttp.RegisterRoutes(s.router, plans.GetPricingOverview)
 	if !scopedOffer {
-		registerAIDoorRoutes(s, &aidoor.Door{Keys: aidoor.KeyStore{DB: db}, Wallet: commerce.NewBusinessAccountUsageService(commerce.BusinessAccountUsageOptions{DB: db, Limits: limits, Dialect: "postgres", LiveMode: &live}), GatewayURL: os.Getenv("VROOLI_J15_GATEWAY")})
+		// The fixture inserts the separate subscription directly in its own DB.
+		s.accountService.SetCacheTTL(0)
+		registerAIDoorRoutes(s, &aidoor.Door{
+			Keys: aidoor.KeyStore{DB: db},
+			Wallet: commerce.NewBusinessAccountUsageService(commerce.BusinessAccountUsageOptions{
+				DB: db, Limits: limits, Dialect: "postgres", LiveMode: &live,
+			}),
+			GatewayURL: os.Getenv("VROOLI_J15_GATEWAY"),
+			// Only the isolated journey gateway accepts this fixture assertion.
+			SignCreditAssertion: func(aidoor.Key, string, string) (string, error) {
+				return "fixture-credit-assertion", nil
+			},
+		})
 	}
 	dist, err := filepath.Abs(uiDist)
 	if err != nil {

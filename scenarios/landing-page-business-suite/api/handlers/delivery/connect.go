@@ -7,13 +7,14 @@ import (
 	"net/http"
 	"strings"
 
+	internal "landing-page-business-suite-api/internal/delivery"
+
 	"connectrpc.com/connect"
 	"github.com/gorilla/mux"
 	lpbsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/landing-page-business-suite/v1"
 	lpbsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/landing-page-business-suite/v1/landing_page_business_suite_v1connect"
 	shared "github.com/vrooli/vrooli/packages/proto/gen/go/landing-page-business-suite/v1/shared"
 	"google.golang.org/protobuf/types/known/structpb"
-	internal "landing-page-business-suite-api/internal/delivery"
 )
 
 // ConnectCatalog remains a named alias for callers of the former interface;
@@ -24,19 +25,11 @@ type ConnectHandler struct {
 	lpbsconnect.UnimplementedDownloadServiceHandler
 	bundleKey     func() string
 	catalog       ConnectCatalog
-	getArtifact   func(context.Context, string, int64) (*internal.Artifact, error)
 	authorization *ConnectAuthorizationDependencies
 }
 
 func NewConnectHandler(bundleKey func() string, catalog ConnectCatalog) *ConnectHandler {
 	return &ConnectHandler{bundleKey: bundleKey, catalog: catalog}
-}
-
-// WithArtifactLookup binds Connect app saves to the same immutable managed
-// artifact owner records that REST app saves validate before persistence.
-func (h *ConnectHandler) WithArtifactLookup(lookup func(context.Context, string, int64) (*internal.Artifact, error)) *ConnectHandler {
-	h.getArtifact = lookup
-	return h
 }
 
 // ConnectAuthorizationDependencies isolates entitlement authorization from
@@ -151,12 +144,12 @@ func (h *ConnectHandler) ListDownloadApps(_ context.Context, _ *connect.Request[
 	return connect.NewResponse(&lpbsv1.ListDownloadAppsResponse{Apps: result}), nil
 }
 
-func (h *ConnectHandler) CreateDownloadApp(ctx context.Context, request *connect.Request[lpbsv1.CreateDownloadAppRequest]) (*connect.Response[lpbsv1.DownloadAppResponse], error) {
-	return h.save(ctx, request.Msg.GetApp(), "")
+func (h *ConnectHandler) CreateDownloadApp(_ context.Context, request *connect.Request[lpbsv1.CreateDownloadAppRequest]) (*connect.Response[lpbsv1.DownloadAppResponse], error) {
+	return h.save(request.Msg.GetApp(), "")
 }
 
-func (h *ConnectHandler) SaveDownloadApp(ctx context.Context, request *connect.Request[lpbsv1.SaveDownloadAppRequest]) (*connect.Response[lpbsv1.DownloadAppResponse], error) {
-	return h.save(ctx, request.Msg.GetApp(), request.Msg.GetAppKey())
+func (h *ConnectHandler) SaveDownloadApp(_ context.Context, request *connect.Request[lpbsv1.SaveDownloadAppRequest]) (*connect.Response[lpbsv1.DownloadAppResponse], error) {
+	return h.save(request.Msg.GetApp(), request.Msg.GetAppKey())
 }
 
 func (h *ConnectHandler) DeleteDownloadApp(_ context.Context, request *connect.Request[lpbsv1.DeleteDownloadAppRequest]) (*connect.Response[lpbsv1.DeleteDownloadAppResponse], error) {
@@ -173,30 +166,18 @@ func (h *ConnectHandler) DeleteDownloadApp(_ context.Context, request *connect.R
 	return connect.NewResponse(&lpbsv1.DeleteDownloadAppResponse{}), nil
 }
 
-func (h *ConnectHandler) save(ctx context.Context, message *shared.DownloadApp, overrideKey string) (*connect.Response[lpbsv1.DownloadAppResponse], error) {
+func (h *ConnectHandler) save(message *shared.DownloadApp, overrideKey string) (*connect.Response[lpbsv1.DownloadAppResponse], error) {
+	if len(message.GetPlatforms()) > 0 {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("platforms are read-only. Promote releases through Deployment Manager"))
+	}
 	payload := appRequestFromProto(message)
-	saved, err := upsertAppFromPayload(ctx, payload, h.bundleKey(), overrideKey, h.getArtifact, h.catalog)
+	saved, err := upsertAppFromPayload(payload, h.bundleKey(), overrideKey, h.catalog)
 	if err != nil {
 		var payloadErr *appPayloadValidationError
 		if errors.As(err, &payloadErr) {
 			return nil, connect.NewError(connect.CodeInvalidArgument, payloadErr)
 		}
-		var artifactErr *AppArtifactValidationError
-		if !errors.As(err, &artifactErr) {
-			return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("save download app: %w", err))
-		}
-		code := connect.CodeInternal
-		switch artifactErr.Status {
-		case http.StatusBadRequest:
-			code = connect.CodeInvalidArgument
-		case http.StatusServiceUnavailable:
-			code = connect.CodeUnavailable
-		case http.StatusNotFound:
-			code = connect.CodeNotFound
-		case http.StatusConflict:
-			code = connect.CodeFailedPrecondition
-		}
-		return nil, connect.NewError(code, artifactErr)
+		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("save download app: %w", err))
 	}
 	result, err := appProto(*saved)
 	if err != nil {
@@ -217,15 +198,6 @@ func appRequestFromProto(app *shared.DownloadApp) AppRequest {
 	result.DisplayOrder = &order
 	for _, store := range app.GetStorefronts() {
 		result.Storefronts = append(result.Storefronts, internal.Storefront{Store: store.GetStore(), Label: store.GetLabel(), URL: store.GetUrl(), Badge: store.GetBadge()})
-	}
-	for _, asset := range app.GetPlatforms() {
-		item := AssetRequest{Platform: asset.GetPlatform(), ArtifactURL: asset.GetArtifactUrl(), ArtifactSource: asset.GetArtifactSource(), ArtifactID: asset.ArtifactId, ReleaseVersion: asset.GetReleaseVersion(), ReleaseNotes: asset.GetReleaseNotes(), Checksum: asset.GetChecksum()}
-		required := asset.GetRequiresEntitlement()
-		item.RequiresEntitlement = &required
-		if asset.Metadata != nil {
-			item.Metadata = asset.Metadata.AsMap()
-		}
-		result.Platforms = append(result.Platforms, item)
 	}
 	return result
 }
@@ -290,8 +262,8 @@ func int32FromInt(value int, field string) (int32, error) {
 }
 
 // RegisterConnectAppRoutes mounts only the fully implemented app catalog RPCs.
-func RegisterConnectAppRoutes(router *mux.Router, bundleKey func() string, catalog ConnectCatalog, getArtifact func(context.Context, string, int64) (*internal.Artifact, error), requireAdmin func(http.HandlerFunc) http.HandlerFunc) {
-	_, service := lpbsconnect.NewDownloadServiceHandler(NewConnectHandler(bundleKey, catalog).WithArtifactLookup(getArtifact))
+func RegisterConnectAppRoutes(router *mux.Router, bundleKey func() string, catalog ConnectCatalog, requireAdmin func(http.HandlerFunc) http.HandlerFunc) {
+	_, service := lpbsconnect.NewDownloadServiceHandler(NewConnectHandler(bundleKey, catalog))
 	for _, path := range []string{lpbsconnect.DownloadServiceListDownloadAppsProcedure, lpbsconnect.DownloadServiceCreateDownloadAppProcedure, lpbsconnect.DownloadServiceSaveDownloadAppProcedure, lpbsconnect.DownloadServiceDeleteDownloadAppProcedure} {
 		router.Handle(path, requireAdmin(service.ServeHTTP)).Methods(http.MethodPost)
 	}

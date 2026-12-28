@@ -14,7 +14,6 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -212,12 +211,9 @@ func startBatchRecoveryWorker(t *testing.T, dsn string) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	t.Cleanup(cancel)
-	binary := filepath.Join(t.TempDir(), "batch-recovery.test")
-	build := exec.CommandContext(ctx, "go", "test", "-c", "-o", binary, "./journeytest")
-	build.Dir = ".."
-	build.Env = append(os.Environ(), "GOWORK=off")
-	buildOutput, err := build.CombinedOutput()
-	require.NoError(t, err, string(buildOutput))
+	// Relaunch the admitted test binary to preserve build tags and peer versions.
+	binary, err := os.Executable()
+	require.NoError(t, err)
 	cmd := exec.CommandContext(ctx, binary, "-test.run=^TestHostedBatchRecoveryWorkerProcess$", "-test.v", "-test.timeout=2m")
 	cmd.Env = append(os.Environ(), "VROOLI_JOURNEY_BATCH_RECOVERY_DSN="+dsn)
 	input, err := cmd.StdinPipe()

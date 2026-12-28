@@ -18,6 +18,8 @@ import (
 	"google.golang.org/protobuf/types/known/structpb"
 )
 
+const monetizationVersion = "1.4.0"
+
 // Handler owns static trust-boundary checks and live reconciliation against
 // the LPBS catalog. The live reader is injected at the composition root so
 // the provider never invents a second catalog authority.
@@ -118,19 +120,8 @@ func (h Handler) ValidateScenario(ctx context.Context, req *connect.Request[scen
 	if path == "" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("scenario path is required"))
 	}
-	findings := scan(path)
-	status := scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_PASSED
-	if liveFindings, liveErr := h.liveFindings(ctx, path); liveErr != nil {
-		findings = append(findings, finding("money.live_catalog_unavailable", "LPBS monetization catalog is unavailable", path, liveErr.Error()))
-		status = scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_DEGRADED
-	} else {
-		findings = append(findings, liveFindings...)
-	}
+	findings, status, native := h.assess(ctx, path, req.Msg.GetScenario())
 	assessment := buildAssessment(req.Msg.GetScenario(), findings)
-	native, _ := anypb.New(nativeStruct(req.Msg.GetScenario(), findings))
-	if status != scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_DEGRADED && len(findings) > 0 {
-		status = scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_FAILED
-	}
 	return connect.NewResponse(&scenariovalidationv1.ValidateScenarioResponse{Scenario: req.Msg.GetScenario(), Status: status, Assessment: assessment, NativeDetail: native, FailureClassification: failureClass(status)}), nil
 }
 
@@ -142,19 +133,8 @@ func (h Handler) ValidateTarget(ctx context.Context, req *connect.Request[scenar
 	if path == "" {
 		path = req.Msg.GetTarget().GetRoot()
 	}
-	findings := scan(path)
-	status := scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_PASSED
-	if liveFindings, liveErr := h.liveFindings(ctx, path); liveErr != nil {
-		findings = append(findings, finding("money.live_catalog_unavailable", "LPBS monetization catalog is unavailable", path, liveErr.Error()))
-		status = scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_DEGRADED
-	} else {
-		findings = append(findings, liveFindings...)
-	}
-	if status != scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_DEGRADED && len(findings) > 0 {
-		status = scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_FAILED
-	}
+	findings, status, native := h.assess(ctx, path, req.Msg.GetTarget().GetId())
 	assessment := buildAssessment(req.Msg.GetTarget().GetId(), findings)
-	native, _ := anypb.New(nativeStruct(req.Msg.GetTarget().GetId(), findings))
 	return connect.NewResponse(&scenariovalidationv1.ValidateTargetResponse{Target: req.Msg.GetTarget(), Status: status, Assessment: assessment, NativeDetail: native, FailureClassification: failureClass(status)}), nil
 }
 
@@ -166,7 +146,7 @@ func (Handler) DescribeProvider(_ context.Context, req *connect.Request[scenario
 	}
 	switch phase {
 	case "monetization-conformance":
-		response.SpecVersion = "1.3.0"
+		response.SpecVersion = monetizationVersion
 		response.Capabilities.SupportsExecution = false
 	case "stripe-test-outcomes":
 		response.SpecVersion = "0.1.1"
@@ -210,20 +190,32 @@ func (h Handler) liveFindings(ctx context.Context, root string) ([]*commonv1.Ass
 	return findings, nil
 }
 
-func (h Handler) catalogSnapshot(ctx context.Context) (CatalogSnapshot, error) {
+// Resolve the bundle once so the inventory and tier queries describe the
+// same catalog even if the active bundle changes during validation.
+func (h Handler) catalogApps(ctx context.Context) (string, map[string]bool, error) {
 	bundleKey := "business_suite"
-	if h.bundleKey != nil && strings.TrimSpace(h.bundleKey()) != "" {
-		bundleKey = strings.TrimSpace(h.bundleKey())
+	if h.bundleKey != nil {
+		if configured := strings.TrimSpace(h.bundleKey()); configured != "" {
+			bundleKey = configured
+		}
 	}
-	snapshot := CatalogSnapshot{Bundles: map[string]BundleSnapshot{bundleKey: {Apps: map[string]bool{}, Tiers: map[string]map[string]bool{}}}}
-	bundle := snapshot.Bundles[bundleKey]
-	appKeys, err := h.catalog.ListAppKeysContext(ctx, bundleKey)
+	keys, err := h.catalog.ListAppKeysContext(ctx, bundleKey)
 	if err != nil {
-		return CatalogSnapshot{}, fmt.Errorf("query LPBS download catalog: %w", err)
+		return "", nil, fmt.Errorf("query LPBS download catalog: %w", err)
 	}
-	for _, appKey := range appKeys {
-		bundle.Apps[appKey] = true
+	apps := make(map[string]bool, len(keys))
+	for _, key := range keys {
+		apps[key] = true
 	}
+	return bundleKey, apps, nil
+}
+
+func (h Handler) catalogSnapshot(ctx context.Context) (CatalogSnapshot, error) {
+	bundleKey, apps, err := h.catalogApps(ctx)
+	if err != nil {
+		return CatalogSnapshot{}, err
+	}
+	bundle := BundleSnapshot{Apps: apps, Tiers: map[string]map[string]bool{}}
 	limits, err := h.catalog.ListTierLimitKeys(ctx, bundleKey)
 	if err != nil {
 		return CatalogSnapshot{}, fmt.Errorf("query LPBS tier limits: %w", err)
@@ -236,8 +228,7 @@ func (h Handler) catalogSnapshot(ctx context.Context) (CatalogSnapshot, error) {
 			bundle.Tiers[tierID][limitKey] = true
 		}
 	}
-	snapshot.Bundles[bundleKey] = bundle
-	return snapshot, nil
+	return CatalogSnapshot{Bundles: map[string]BundleSnapshot{bundleKey: bundle}}, nil
 }
 
 func liveFindingTitle(code string) string {
@@ -265,30 +256,67 @@ func readDeclaration(root string) (declaration, error) {
 	return result, nil
 }
 
-func nativeStruct(scenario string, findings []*commonv1.AssessmentFinding) *structpb.Struct {
+// Both scenario and target validation use the same inventory and catalog.
+func (h Handler) assess(ctx context.Context, root, scenario string) ([]*commonv1.AssessmentFinding, scenariovalidationv1.ValidationStatus, *anypb.Any) {
+	publisher := releaseOnly(root)
+	if publisher != scenario {
+		publisher = ""
+	}
+	findings := scanInventory(root, publisher)
+	status := scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_PASSED
+	var live []*commonv1.AssessmentFinding
+	var err error
+	if publisher != "" {
+		live, err = h.publisherFindings(ctx, root, publisher)
+	} else {
+		live, err = h.liveFindings(ctx, root)
+	}
+	if err != nil {
+		findings = append(findings, finding("money.live_catalog_unavailable", "LPBS monetization catalog is unavailable", root, err.Error()))
+		status = scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_DEGRADED
+	} else {
+		findings = append(findings, live...)
+		if len(findings) > 0 {
+			status = scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_FAILED
+		}
+	}
 	items := make([]any, 0, len(findings))
 	for _, f := range findings {
 		items = append(items, map[string]any{"code": f.Code, "severity": f.Severity, "location": f.Location, "message": f.Message})
 	}
-	value, _ := structpb.NewStruct(map[string]any{"scenario": scenario, "findings": items})
-	return value
+	detail := map[string]any{"scenario": scenario, "findings": items}
+	if publisher != "" {
+		detail["dependency_role"] = "release_management"
+	}
+	value, _ := structpb.NewStruct(detail)
+	native, _ := anypb.New(value)
+	return findings, status, native
 }
 
 func scan(root string) []*commonv1.AssessmentFinding {
+	return scanInventory(root, releaseOnly(root))
+}
+
+func scanInventory(root, publisher string) []*commonv1.AssessmentFinding {
 	manifest := filepath.Join(root, ".vrooli", "monetization.json")
 	var findings []*commonv1.AssessmentFinding
 	var declarationData declaration
 	manifestBytes, manifestErr := os.ReadFile(manifest)
 	if manifestErr != nil {
-		findings = append(findings, finding("money.undeclared_monetization", "Monetization is undeclared", manifest, "Add .vrooli/monetization.json using the governed schema."))
+		if publisher == "" || !os.IsNotExist(manifestErr) {
+			findings = append(findings, finding("money.undeclared_monetization", "Monetization is undeclared", manifest, "Declare paid features or metering in .vrooli/monetization.json. Release servers must declare their LPBS uses and scoped release principal."))
+		}
 	} else if err := json.Unmarshal(manifestBytes, &declarationData); err != nil {
 		findings = append(findings, finding("money.undeclared_monetization", "Monetization declaration is invalid", manifest, "Fix .vrooli/monetization.json to conform to the governed schema."))
 	} else {
 		findings = append(findings, validateDeclaration(root, manifest, declarationData)...)
+		findings = append(findings, scanLiveReconciliation(root, declarationData)...)
 	}
 	findings = append(findings, scanServiceSecrets(root)...)
-	findings = append(findings, scanLiveReconciliation(root, declarationData)...)
 	_ = filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
+		if info != nil && info.IsDir() && buildSnapshot(root, path) {
+			return filepath.SkipDir
+		}
 		if err != nil || info == nil || info.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
 			return nil
 		}
@@ -590,7 +618,7 @@ func finding(code, title, location, remediation string) *commonv1.AssessmentFind
 }
 
 func buildAssessment(scenario string, findings []*commonv1.AssessmentFinding) *commonv1.MaturityAssessment {
-	return buildAssessmentIdentity(scenario, "monetization-conformance", "1.1.0", findings)
+	return buildAssessmentIdentity(scenario, "monetization-conformance", monetizationVersion, findings)
 }
 
 func buildAssessmentIdentity(scenario, phase, version string, findings []*commonv1.AssessmentFinding) *commonv1.MaturityAssessment {

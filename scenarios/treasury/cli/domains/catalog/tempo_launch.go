@@ -62,7 +62,16 @@ func launchTempo(args []string, trial *commission) error {
 	checkScopes := func() error {
 		auth := func(args ...string) ([]byte, error) {
 			argv := append([]string{"auth"}, args...)
-			cmd := exec.CommandContext(ctx, "scenario-authenticator", append(argv, "--local-owner", "--json")...)
+			// Reading this account's scopes needs no password. Changing them
+			// does, so the person types it to the authenticator on this terminal.
+			proof := "--local-owner"
+			if args[0] == "grant-scope" {
+				proof = "--sign-in"
+			}
+			cmd := exec.CommandContext(ctx, "scenario-authenticator", append(argv, proof, "--json")...)
+			if proof == "--sign-in" {
+				cmd.Stdin = os.Stdin
+			}
 			cmd.Stderr = os.Stderr
 			raw, err := cmd.Output()
 			if trial != nil && err == nil {

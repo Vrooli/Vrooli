@@ -4,7 +4,10 @@ Owner control plane for a trusted fleet of Vrooli nodes across Linux, macOS,
 and Windows.
 
 Bridge owns durable node identity, pairing, presence, scope-gated dispatch, run
-history, provisioning gates, and the operator surfaces that use them:
+history, provisioning gates, and the operator surfaces that use them. It also keeps
+each node's [last hour of readings](docs/concepts/DOMAINS.md#readings), carries
+[whole folders](docs/concepts/FLOWS.md#folder-transfer) there and back, and keeps
+[small programs of other apps](docs/operations/DEPLOYMENT.md#managed-services) running:
 
 - Go API (`api/`)
 - React + TypeScript + Vite UI (`ui/`)
@@ -40,8 +43,8 @@ is carried in DNS-SD TXT data.
 The terminal-free request/approve path is used when an installed agent has a
 control-plane URL but no node id. It submits public facts, displays three
 key-derived confirmation words, and waits. The owner sees the same words,
-chooses a catalog-derived permission preset (read-only by default), and must
-confirm the match before approval. The agent persists its assigned id and the
+and must confirm the match before approval. That gives the first computer full
+control of the new one, unless a person chooses less. The agent persists its assigned id and the
 pinned control-plane public key.
 
 Presence survives a Bridge restart as durable registry state, while online and

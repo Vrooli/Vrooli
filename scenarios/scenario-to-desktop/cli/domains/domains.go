@@ -1,6 +1,7 @@
 package domains
 
 import (
+	"scenario-to-desktop/cli/domains/apprelease"
 	"scenario-to-desktop/cli/domains/build"
 	"scenario-to-desktop/cli/domains/bundle"
 	"scenario-to-desktop/cli/domains/deploytarget"
@@ -28,6 +29,7 @@ func CommandGroups(deps support.Dependencies) []cliapp.CommandGroup {
 
 func SubcommandGroups(deps support.Dependencies) []cliapp.SubcommandGroup {
 	return []cliapp.SubcommandGroup{
+		apprelease.Register(deps),
 		build.Register(deps),
 		pipeline.Register(deps),
 		matrix.Register(deps),

@@ -1,5 +1,5 @@
 {
-  "$schema": "../../../../scripts/scenarios/schemas/endpoints.schema.json",
+  "$schema": "../../test-genie/schemas/endpoints.schema.json",
   "version": "1.0.0",
   "endpoints": [
     {
@@ -56,6 +56,94 @@
       }
     },
     {
+      "id": "preparation_read",
+      "path": "/api/v1/preparation/{scenario}",
+      "method": "GET",
+      "summary": "Check the named scenario’s plugin prerequisites and public destination for a profile.",
+      "description": "With download and sha256, return the matching private service-client archive.",
+      "category": "distribution",
+      "request": {
+        "type": "PreparationQuery",
+        "properties": {
+          "download": "string",
+          "profile": "string",
+          "sha256": "string"
+        }
+      },
+      "response": {
+        "type": "Preparation",
+        "properties": {
+          "blocker": "string",
+          "coordinate": "string",
+          "eligible": "boolean",
+          "provenance_configured": "boolean",
+          "scenario": "string"
+        }
+      },
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Nashira reads a sanitized preparation view without receiving credentials, paths or installer logs.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "preparation_run",
+      "path": "/api/v1/preparation/{scenario}",
+      "method": "POST",
+      "summary": "Compose, verify or qualify an exact plugin without publishing.",
+      "description": "",
+      "category": "distribution",
+      "request": {
+        "type": "PreparationRequest",
+        "properties": {
+          "action": "string",
+          "coordinate": "string",
+          "digest": "string",
+          "package_id": "string",
+          "source_revision": "string"
+        }
+      },
+      "response": {
+        "type": "Preparation",
+        "properties": {
+          "blocker": "string",
+          "candidate": "object",
+          "scenario": "string"
+        }
+      },
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Nashira checks an immutable package with no caller-supplied filesystem paths.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
       "id": "declaration_get",
       "path": "/vrooli.scenario_to_plugin.v1.declaration.DeclarationService/GetDeclaration",
       "method": "POST",
@@ -88,10 +176,150 @@
       "category": ""
     },
     {
+      "id": "distribution_report",
+      "path": "/api/v1/distributability",
+      "method": "POST",
+      "summary": "Report skills distributable to a target CLI surface.",
+      "description": "Compare scenario skills with a target CLI manifest.",
+      "category": "distribution",
+      "request": {
+        "type": "DistributionCheck",
+        "properties": {
+          "scenario": "string",
+          "targetCliManifest": "string"
+        }
+      },
+      "response": {
+        "type": "DistributabilityReport",
+        "properties": {
+          "scenario": "string",
+          "skills": "array",
+          "target": "string"
+        }
+      },
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Preserve the existing distribution check JSON contract with targetCliManifest and per-skill missingCommands.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "publication_read",
+      "path": "/api/v1/package/{id}/publication",
+      "method": "GET",
+      "summary": "Verify the current OCI channel against a saved package publication.",
+      "description": "Supply one channel query parameter. A missing or replaced tag returns listed=false. Missing local publication history returns 404.",
+      "category": "distribution",
+      "request": {
+        "type": "PublicationQuery",
+        "properties": {
+          "channel": "string"
+        }
+      },
+      "response": {
+        "type": "Publication",
+        "properties": {
+          "channel": "string",
+          "coordinate": "string",
+          "digest": "string",
+          "listed": "boolean",
+          "package_id": "string",
+          "scenario": "string",
+          "source_revision": "string"
+        }
+      },
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Deployment Manager distinguishes missing history, registry failures and changed tags using HTTP status and the listed field.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "publication_publish",
+      "path": "/api/v1/package/{id}/publication",
+      "method": "POST",
+      "summary": "Publish an exact package to the configured OCI channel after governance approval.",
+      "description": "All six fields are required. Check published and refusal even on HTTP 200.",
+      "category": "distribution",
+      "request": {
+        "type": "PublicationRequest",
+        "properties": {
+          "channel": "string",
+          "coordinate": "string",
+          "digest": "string",
+          "profile_id": "string",
+          "scenario": "string",
+          "source_revision": "string"
+        }
+      },
+      "response": {
+        "type": "PublishResponse",
+        "properties": {
+          "confirmation_reference": "string",
+          "coordinate": "string",
+          "digest": "string",
+          "published": "boolean",
+          "refusal": "string"
+        }
+      },
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Deployment Manager binds the package URL to the approved profile, scenario, source revision, digest, channel and coordinate before Publish.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
       "id": "conformance_check",
       "path": "/vrooli.scenario_to_plugin.v1.conformance.ConformanceService/Check",
       "method": "POST",
       "summary": "Run fail-closed conformance.",
+      "description": "",
+      "category": ""
+    },
+    {
+      "id": "conformance_history",
+      "path": "/vrooli.scenario_to_plugin.v1.conformance.ConformanceService/GetHistory",
+      "method": "POST",
+      "summary": "Read bounded package conformance history.",
       "description": "",
       "category": ""
     },

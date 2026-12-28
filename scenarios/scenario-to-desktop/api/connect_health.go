@@ -4,9 +4,11 @@ import (
 	"context"
 	"net/http"
 	"os"
+	"path/filepath"
 	"time"
 
 	"scenario-to-desktop-api/build"
+	"scenario-to-desktop-api/componentrelease"
 	"scenario-to-desktop-api/deploy"
 	"scenario-to-desktop-api/desktopoptimize"
 	"scenario-to-desktop-api/evidence"
@@ -60,6 +62,9 @@ func (s *Server) registerConnectHandlers() {
 	path, handler = pipelineconnect.NewPipelineServiceHandler(pipeline.NewConnectService(s.pipelineHandler, s.candidateArtifacts), options...)
 	pipelineConnectHandler := handler
 	authConfig, authErr := authn.FromEnvironment(os.Getenv)
+	// Personal-local profiles omit the bearer provider. The DM builder
+	// still authenticates with its declared service-token audience.
+	authConfig = authConfig.WithScenarioAuthenticator("scenario-to-desktop")
 	pipelineHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != pipelineconnect.PipelineServiceMaterializeCandidateArtifactProcedure {
 			pipelineConnectHandler.ServeHTTP(w, r)
@@ -117,6 +122,21 @@ func (s *Server) registerConnectHandlers() {
 	}
 
 	if s.deployHandler != nil {
+		path, handler = domainconnect.NewAppReleaseServiceHandler(componentrelease.NewConnectService(componentrelease.Deps{
+			Target:      s.deployHandler.Target,
+			Website:     func(target *deploy.DeployTarget) componentrelease.Website { return deploy.Website(target) },
+			Signer:      componentrelease.VrooliSigner{},
+			TrustAnchor: filepath.Join(detectVrooliRoot(), "install", "vrooli-release.pub"),
+		}), options...)
+		appReleaseHandler := handler
+		s.router.PathPrefix(path).HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if authErr != nil {
+				http.Error(w, "nobody can be recognized right now, so nothing can be published", http.StatusServiceUnavailable)
+				return
+			}
+			authn.Middleware(authConfig)(appReleaseHandler).ServeHTTP(w, r)
+		})
+
 		path, handler = domainconnect.NewDeployTargetServiceHandler(deploy.NewConnectService(s.deployHandler), options...)
 		s.router.PathPrefix(path).Handler(handler)
 	}

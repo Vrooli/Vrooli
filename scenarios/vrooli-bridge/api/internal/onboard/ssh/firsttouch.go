@@ -135,6 +135,19 @@ func (s *Service) FirstTouch(ctx context.Context, req FirstTouchRequest) (FirstT
 
 	// 2. Initial passwordless test — already-working hosts short-circuit here.
 	initial := s.TestConnection(ctx, testReq)
+	// Without a password nothing can be installed there, but a host may have been
+	// started knowing the key Bridge publishes (GetOnboardingPublicKey), as a
+	// rented server is. That key is then the one to use.
+	if published := filepath.Join(s.stateDir, defaultKeyName); !initial.OK && len(req.Password) == 0 && published != keyPath {
+		if _, err := os.Stat(published); err == nil {
+			other := testReq
+			other.KeyPath = published
+			if known := s.TestConnection(ctx, other); known.OK {
+				initial, testReq, result.KeyPath = known, other, published
+				result.PublicKey, result.Fingerprint, _ = s.ReadPublicKey(published)
+			}
+		}
+	}
 	if initial.OK {
 		result.HostKeyFingerprint = initial.Fingerprint
 		result.OK = true

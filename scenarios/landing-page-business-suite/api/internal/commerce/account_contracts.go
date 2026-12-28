@@ -23,6 +23,7 @@ type EntitlementPayload struct {
 	AppEntitlements   []entitlementclient.AppEntitlement `json:"app_entitlements,omitempty"`
 	NotAfter          time.Time                          `json:"not_after,omitempty"`
 	Lease             string                             `json:"lease,omitempty"`
+	Supporter         string                             `json:"supporter,omitempty"`
 	BillingCycleStart int                                `json:"billing_cycle_start,omitempty"`
 	Credits           *shared.CreditsBalance             `json:"credits,omitempty"`
 	Subscription      *shared.SubscriptionStatus         `json:"subscription,omitempty"`
@@ -48,7 +49,7 @@ func (p *EntitlementPayload) LeaseClaims(userIdentity string) entitlementclient.
 	return entitlementclient.Payload{
 		UserIdentity: userIdentity, Status: p.Status, PlanTier: p.PlanTier, PlanRank: p.PlanRank,
 		PriceID: p.PriceID, Features: p.Features, Limits: p.Limits, AppEntitlements: p.AppEntitlements,
-		NotAfter: p.NotAfter, BillingCycleStart: p.BillingCycleStart, Credits: p.Credits, Subscription: p.Subscription,
+		Supporter: p.Supporter, NotAfter: p.NotAfter, BillingCycleStart: p.BillingCycleStart, Credits: p.Credits, Subscription: p.Subscription,
 	}
 }
 

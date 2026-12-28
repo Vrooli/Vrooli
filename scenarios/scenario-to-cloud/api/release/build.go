@@ -151,11 +151,12 @@ func Build(ctx context.Context, in BuildInputs) (Release, error) {
 }
 
 type releaseBuildArtifacts struct {
-	spec    bundle.MiniBundleSpec
-	bundle  domain.BundleArtifact
-	content []bundle.ContentEntry
-	native  domain.ReleaseNativeCLI
-	repro   domain.ReleaseReproducibility
+	spec             bundle.MiniBundleSpec
+	bundle           domain.BundleArtifact
+	content          []bundle.ContentEntry
+	native           domain.ReleaseNativeCLI
+	repro            domain.ReleaseReproducibility
+	scenarioBinaries []domain.ReleaseScenarioBinary
 }
 
 func buildReleaseInDirectory(ctx context.Context, in BuildInputs, store Store, work string) (Release, error) {
@@ -190,7 +191,21 @@ func buildReleaseArtifacts(ctx context.Context, in BuildInputs, work string) (re
 	if err != nil {
 		return releaseBuildArtifacts{}, apierrors.Internal("resolve bundle spec", err)
 	}
-	built, err := bundle.BuildMiniVrooliBundle(in.RepoRoot, work, in.Manifest)
+	binaries, modes, records, err := releaseScenarioBinaries(ctx, in, work)
+	if err != nil {
+		return releaseBuildArtifacts{}, err
+	}
+	if spec.ExtraFiles == nil {
+		spec.ExtraFiles = map[string][]byte{}
+	}
+	if spec.ExtraFileModes == nil {
+		spec.ExtraFileModes = map[string]int64{}
+	}
+	for path, contents := range binaries {
+		spec.ExtraFiles[path] = contents
+		spec.ExtraFileModes[path] = modes[path]
+	}
+	built, err := bundle.BuildMiniVrooliBundleSpec(in.RepoRoot, work, in.Manifest.Scenario.ID, spec)
 	if err != nil {
 		return releaseBuildArtifacts{}, apierrors.Internal("build bundle", err)
 	}
@@ -207,7 +222,7 @@ func buildReleaseArtifacts(ctx context.Context, in BuildInputs, work string) (re
 	if err != nil {
 		return releaseBuildArtifacts{}, apierrors.Internal("build native control plane", err)
 	}
-	return releaseBuildArtifacts{spec: spec, bundle: built, content: content, native: native, repro: repro}, nil
+	return releaseBuildArtifacts{spec: spec, bundle: built, content: content, native: native, repro: repro, scenarioBinaries: records}, nil
 }
 
 func releaseManifest(in BuildInputs, artifacts releaseBuildArtifacts) (cloudrelease.Manifest, error) {
@@ -242,6 +257,11 @@ func renewExistingRelease(store Store, digest string, in BuildInputs, now time.T
 	if err != nil {
 		return Release{}, err
 	}
+	if existing.Inputs.ScenarioID != "" && existing.Inputs.ScenarioID != in.Manifest.Scenario.ID {
+		return Release{}, apierrors.New(apierrors.CodeReleaseVerificationFailed, "stored release root app differs from the build")
+	}
+	// The requested manifest produced this exact content-addressed digest.
+	existing.Inputs.ScenarioID = in.Manifest.Scenario.ID
 	if _, err := store.Protect(existing.Digest, in.Manifest.Scenario.ID, in.LeaseTTL, now); err != nil {
 		return Release{}, apierrors.Internal("renew release lease", err)
 	}
@@ -287,7 +307,7 @@ func writeReleaseProvenance(ctx context.Context, in BuildInputs, work string, ma
 }
 
 func writeReleaseInputs(ctx context.Context, in BuildInputs, manifest cloudrelease.Manifest, artifacts releaseBuildArtifacts, provenance domain.ReleaseProvenance, now time.Time, work string) error {
-	inputs := buildInputsRecord(ctx, in, manifest, artifacts.bundle, artifacts.content, artifacts.spec, artifacts.native, artifacts.repro, provenance, now)
+	inputs := buildInputsRecord(ctx, in, manifest, artifacts.bundle, artifacts.content, artifacts.spec, artifacts.native, artifacts.repro, artifacts.scenarioBinaries, provenance, now)
 	encoded, err := json.MarshalIndent(inputs, "", "  ")
 	if err != nil {
 		return apierrors.Internal("encode inputs", err)
@@ -316,7 +336,7 @@ func promoteRelease(store Store, manifest cloudrelease.Manifest, in BuildInputs,
 	return store.Load(manifest.ReleaseDigest)
 }
 
-func buildInputsRecord(ctx context.Context, in BuildInputs, manifest cloudrelease.Manifest, artifact domain.BundleArtifact, content []bundle.ContentEntry, spec bundle.MiniBundleSpec, native domain.ReleaseNativeCLI, repro domain.ReleaseReproducibility, provenance domain.ReleaseProvenance, now time.Time) domain.ReleaseInputs {
+func buildInputsRecord(ctx context.Context, in BuildInputs, manifest cloudrelease.Manifest, artifact domain.BundleArtifact, content []bundle.ContentEntry, spec bundle.MiniBundleSpec, native domain.ReleaseNativeCLI, repro domain.ReleaseReproducibility, scenarioBinaries []domain.ReleaseScenarioBinary, provenance domain.ReleaseProvenance, now time.Time) domain.ReleaseInputs {
 	limitations := []string{}
 	commit, dirty, dirtyPaths, sourceLimits := sourceFacts(ctx, in.RepoRoot, spec.IncludeRoots)
 	limitations = append(limitations, sourceLimits...)
@@ -342,6 +362,7 @@ func buildInputsRecord(ctx context.Context, in BuildInputs, manifest cloudreleas
 	owner := currentOwner()
 	return domain.ReleaseInputs{
 		SchemaVersion: domain.ReleaseInputsSchemaVersion,
+		ScenarioID:    in.Manifest.Scenario.ID,
 		ReleaseDigest: manifest.ReleaseDigest,
 		BuiltAt:       now.Format(time.RFC3339Nano),
 		Builder:       domain.ReleaseBuilder{Identity: in.Builder, Node: owner.Node, User: owner.User},
@@ -357,6 +378,7 @@ func buildInputsRecord(ctx context.Context, in BuildInputs, manifest cloudreleas
 			Scenarios: sortedCopy(in.Manifest.Dependencies.Scenarios), Resources: sortedCopy(in.Manifest.Dependencies.Resources),
 		},
 		NativeCLI:         native,
+		ScenarioBinaries:  scenarioBinaries,
 		ResourceArtifacts: artifacts,
 		Toolchain:         domain.ReleaseToolchain{GoVersion: native.GoVersion, HostGOOS: runtime.GOOS, HostGOARCH: runtime.GOARCH, GoFlags: strings.Fields(goFlags)},
 		Configuration:     domain.ReleaseConfiguration{Digest: manifest.ConfigurationDigest, Schema: ConfigurationSchema(in.Manifest), Rule: ConfigurationDigestRule},

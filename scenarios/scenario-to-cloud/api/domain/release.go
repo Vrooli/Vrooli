@@ -21,6 +21,7 @@ const (
 // release (inputs.json). It records references and digests only: credential
 // entries are descriptor references, never values.
 type ReleaseInputs struct {
+	ScenarioID        string                    `json:"scenario_id,omitempty"`
 	SchemaVersion     int                       `json:"schema_version"`
 	ReleaseDigest     string                    `json:"release_digest"`
 	BuiltAt           string                    `json:"built_at"`
@@ -29,6 +30,7 @@ type ReleaseInputs struct {
 	Bundle            ReleaseBundle             `json:"bundle"`
 	Dependencies      ReleaseDependencies       `json:"dependencies"`
 	NativeCLI         ReleaseNativeCLI          `json:"native_cli"`
+	ScenarioBinaries  []ReleaseScenarioBinary   `json:"scenario_binaries,omitempty"`
 	ResourceArtifacts []ReleaseResourceArtifact `json:"resource_artifacts"`
 	Toolchain         ReleaseToolchain          `json:"toolchain"`
 	Configuration     ReleaseConfiguration      `json:"configuration"`
@@ -98,6 +100,20 @@ type ReleaseNativeCLI struct {
 	// Env lists only the pinned build variables (never the inherited
 	// environment).
 	Env []string `json:"env"`
+}
+
+// ReleaseScenarioBinary records one scenario API/UI executable embedded in the
+// release bundle for the target platform.
+type ReleaseScenarioBinary struct {
+	Scenario  string `json:"scenario"`
+	Component string `json:"component"`
+	Path      string `json:"path"`
+	SHA256    string `json:"sha256"`
+	SizeBytes int64  `json:"size_bytes"`
+	GOOS      string `json:"goos"`
+	GOARCH    string `json:"goarch"`
+	Package   string `json:"package"`
+	ModuleDir string `json:"module_dir,omitempty"`
 }
 
 // ReleaseResourceArtifact is one platform artifact a resource contributes.

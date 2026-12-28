@@ -50,7 +50,7 @@ func TestDefaultDownloadSeedPreservesExactFallbackCatalog(t *testing.T) {
 
 	// The platform catalog row is the subscription authority, not the Aquila
 	// product itself; it must not reuse the Aquila name.
-	if platform := apps[1]; platform.AppKey != "landing-page-business-suite" || platform.Name != "Silent Founder OS" {
+	if platform := apps[1]; platform.AppKey != "landing-page-business-suite" || platform.Name != "Vrooli Business Suite" {
 		t.Fatalf("platform catalog row is misbranded: %#v", platform)
 	}
 

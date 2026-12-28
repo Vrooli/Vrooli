@@ -27,13 +27,13 @@ import (
 
 // Invoked by TestVerifiedServiceCapacityHandoff in Compute Manager.
 func TestLocalCapacityHandoff(t *testing.T) {
-	var cfg struct{ Base, Bridge, Token, Want, Machine string }
+	var cfg struct{ Base, Bridge, Token, Want, Instance, Address, Machine string }
 	if err := json.NewDecoder(os.Stdin).Decode(&cfg); err != nil {
 		t.Skip("requires Compute Manager's isolated capacity fixture")
 	}
 	for _, endpoint := range []string{cfg.Base, cfg.Bridge} {
 		u, err := url.Parse(endpoint)
-		if err != nil || u.Scheme != "http" || u.Hostname() != "127.0.0.1" || u.Port() == "" || u.Path != "" || u.RawQuery != "" || u.User != nil || u.Fragment != "" || cfg.Token == "" || cfg.Want == "" {
+		if err != nil || u.Scheme != "http" || u.Hostname() != "127.0.0.1" || u.Port() == "" || u.Path != "" || u.RawQuery != "" || u.User != nil || u.Fragment != "" || cfg.Token == "" || cfg.Want == "" || cfg.Instance == "" || cfg.Address == "" {
 			t.Fatal("invalid loopback fixture")
 		}
 	}
@@ -41,7 +41,7 @@ func TestLocalCapacityHandoff(t *testing.T) {
 	bridgeClient := nodereach.New(nodereach.Config{BridgeURL: cfg.Bridge, Token: "fixture-cloud-owner"})
 	client.Bindings = bridgereach.NewBindingReader(bridgeClient)
 	svc := &Server{computeManager: client}
-	request := httptest.NewRequest(http.MethodGet, "http://127.0.0.1/api/v1/preflight/capacity?offer_id=website-verification&instance_id=42", nil)
+	request := httptest.NewRequest(http.MethodGet, "http://127.0.0.1/api/v1/preflight/capacity?offer_id=website-verification&instance_id="+cfg.Instance, nil)
 	request.RemoteAddr = "127.0.0.1:1111"
 	request.Header.Set("X-Vrooli-Local-Session", cfg.Token)
 	unauthorized := httptest.NewRecorder()
@@ -83,7 +83,7 @@ func TestLocalCapacityHandoff(t *testing.T) {
 	if got.Code != 200 || got.Header().Get("Cache-Control") != "no-store" || json.Unmarshal(got.Body.Bytes(), &review) != nil || review.State != cfg.Want {
 		t.Fatalf("wanted %s, status=%d body=%s", cfg.Want, got.Code, got.Body.String())
 	}
-	for _, private := range []string{owner.Subject, cfg.Token, "192.0.2.4", "private-checkout-key", cfg.Machine} {
+	for _, private := range []string{owner.Subject, cfg.Token, cfg.Address, cfg.Machine} {
 		if private != "" && strings.Contains(got.Body.String(), private) {
 			t.Fatal("exposed private instance facts")
 		}

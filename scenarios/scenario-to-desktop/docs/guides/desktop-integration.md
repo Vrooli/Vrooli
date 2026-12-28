@@ -398,35 +398,14 @@ gpg --list-secret-keys
 ```
 Point `certificate_file` to `test-desktop.pfx` and set the password env var; use the GPG key ID from `--list-secret-keys`. Expect OS warnings until you swap to trusted certs.
 
-**macOS:**
-```bash
-# Set environment variables
-export APPLE_ID="your-apple-id@example.com"
-export APPLE_ID_PASSWORD="app-specific-password"
-export CSC_NAME="Developer ID Application: Your Name"
+### Preparing store packages
 
-# Build with signing
-npm run dist:mac
-```
-
-**Windows:**
-```bash
-# Set certificate path
-export CSC_LINK="/path/to/certificate.pfx"
-export CSC_KEY_PASSWORD="$WINDOWS_CERTIFICATE_PASSWORD"
-
-# Build with signing
-npm run dist:win
-```
-
-### App Store Submission
-
-The generated desktop app can be submitted to:
-- **Microsoft Store** (Windows)
-- **Mac App Store** (macOS)
-- **Snap Store** (Linux)
-
-See [Electron Builder documentation](https://www.electron.build/) for platform-specific requirements.
+Follow [Microsoft Store and Mac website packages](build-and-packaging.md#microsoft-store-and-mac-website-packages)
+to stage an x64 MSIX or check an Apple silicon Developer ID download. The
+generated commands keep signing, local assessment and public acceptance
+separate. Import the resulting local report from the shop page. Account
+setup, the first Partner Center submission and public opening remain human
+decisions.
 
 ## Testing
 

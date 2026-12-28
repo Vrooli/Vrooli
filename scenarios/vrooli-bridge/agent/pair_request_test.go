@@ -80,7 +80,7 @@ func TestRunPairRequestSurfacesApprovalDetailsAndPersistsIdentity(t *testing.T) 
 		"Pairing request: req-42",
 		"Key fingerprint: fp-42",
 		"Confirmation words: amber orbit cedar",
-		"vrooli-bridge pair approve req-42 --preset read-only --confirm amber --confirm orbit --confirm cedar",
+		"vrooli-bridge pair approve req-42 --confirm amber --confirm orbit --confirm cedar",
 		"Paired as node node-42",
 	} {
 		require.Contains(t, output, expected)
@@ -107,8 +107,7 @@ func TestRunPairRequestRequiresControlPlaneURL(t *testing.T) {
 	require.ErrorContains(t, err, "--pair-request requires --control-plane-url")
 }
 
-func TestPairApprovalCommandNamesPresetAndConfirmationWords(t *testing.T) {
+func TestPairApprovalCommandLimitsNothing(t *testing.T) {
 	got := pairApprovalCommand(pairingclient.Result{RequestID: "req-1", ConfirmationWords: []string{"one", "two", "three"}})
-	require.Contains(t, got, "vrooli-bridge pair approve req-1 --preset read-only")
-	require.Contains(t, got, "--confirm one --confirm two --confirm three")
+	require.Equal(t, "vrooli-bridge pair approve req-1 --confirm one --confirm two --confirm three", got)
 }

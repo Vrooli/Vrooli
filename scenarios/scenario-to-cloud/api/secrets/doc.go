@@ -1,6 +1,6 @@
 // Package secrets provides secret management for scenario-to-cloud workflows.
 // It handles:
-//   - fetching deployment secret manifests from secrets-manager
+//   - fetching deployment secret manifests from deployment-manager
 //   - validating and mutating local plaintext secrets files through api-core/secrets
 //   - generating per-install secrets
 //   - writing secrets to remote VPS targets

@@ -19,6 +19,7 @@ import (
 	"github.com/vrooli/api-core/eventbus"
 	"github.com/vrooli/api-core/operatordecision"
 	accountsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/accounts"
+	rentalv1 "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/rental"
 	_ "modernc.org/sqlite"
 )
 
@@ -41,6 +42,14 @@ func (k keys) Resolve(_ context.Context, field string) (string, error) {
 func (k keys) Configured(_ context.Context, field string) (bool, error) { return k[field] != "", nil }
 
 type rentals []reconcile.Rented
+
+func (r *rentals) OutOfSight(_ context.Context, _ string, others []string) ([]*rentalv1.Consequence, error) {
+	out := []*rentalv1.Consequence{{Kind: "task_unseen", Subject: "Checks"}}
+	for range others {
+		out = append(out, &rentalv1.Consequence{Kind: "task_unseen", Subject: "on a found server"})
+	}
+	return out, nil
+}
 
 func (r *rentals) Rented(context.Context) ([]reconcile.Rented, error) {
 	return slices.Clone([]reconcile.Rented(*r)), nil
@@ -293,7 +302,7 @@ func TestDisconnectAndReturn(t *testing.T) {
 
 	(*r.rentals)[0].Kept, (*r.rentals)[0].EndsAt = true, time.Time{}
 	consequences, blocked, err := r.ReviewDisconnect(ctx, "digitalocean")
-	if err != nil || blocked != "" || len(consequences) != 2 {
+	if err != nil || blocked != "" || len(consequences) != 4 || consequences[2].Kind != "task_unseen" || consequences[3].Subject != "on a found server" {
 		t.Fatalf("review: %v %q %v", consequences, blocked, err)
 	}
 	if last := consequences[1]; last.Kind != "keeps_charging" || last.Subject != "shop-db" || last.Monthly.GetMicros() != 24_000_000 {

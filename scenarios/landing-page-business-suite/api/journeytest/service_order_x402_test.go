@@ -25,6 +25,10 @@ type serviceOrderJourneyToken string
 
 func (t serviceOrderJourneyToken) Token(context.Context) (string, error) { return string(t), nil }
 
+// The HTTP settlement receipt requires a canonical payer address even in
+// local-fork mode. No key or payment service is associated with this fixture.
+const x402JourneyPayer = "0x4444444444444444444444444444444444444444"
+
 type x402JourneyAdmission struct {
 	priceID, payer, network, resourceID, orderID, jobID, paymentDigest string
 	settlement                                                         *commerce.TreasuryX402Settlement
@@ -78,10 +82,10 @@ func (h *x402JourneyTreasury) ServeHTTP(w http.ResponseWriter, r *http.Request) 
 		} else {
 			admissionID = "admission:" + digest[:16]
 			h.byDigest[digest] = admissionID
-			h.admissions[admissionID] = &x402JourneyAdmission{priceID: input.PriceID, payer: "0xtest-buyer", network: "eip155:8453", resourceID: input.ResourceID, orderID: input.OrderID, jobID: input.JobID, paymentDigest: digest}
+			h.admissions[admissionID] = &x402JourneyAdmission{priceID: input.PriceID, payer: x402JourneyPayer, network: "eip155:8453", resourceID: input.ResourceID, orderID: input.OrderID, jobID: input.JobID, paymentDigest: digest}
 		}
 		h.mu.Unlock()
-		writeX402JourneyJSON(w, map[string]any{"admission_id": admissionID, "status": "authorized", "mode": "local-fork", "payer": "0xtest-buyer", "network": "eip155:8453", "price_id": input.PriceID, "resource_id": input.ResourceID, "order_id": input.OrderID, "job_id": input.JobID})
+		writeX402JourneyJSON(w, map[string]any{"admission_id": admissionID, "status": "authorized", "mode": "local-fork", "payer": x402JourneyPayer, "network": "eip155:8453", "price_id": input.PriceID, "resource_id": input.ResourceID, "order_id": input.OrderID, "job_id": input.JobID})
 	case r.Method == http.MethodPost && strings.HasPrefix(r.URL.Path, "/api/v1/x402/authorizations/") && strings.HasSuffix(r.URL.Path, "/settle"):
 		var input commerce.TreasuryX402SettleRequest
 		if json.NewDecoder(r.Body).Decode(&input) != nil {
@@ -222,7 +226,7 @@ func TestServiceOrderTreasuryX402LinksOneAcceptedSellerPostingAfterVerification(
 		t.Fatal(err)
 	}
 	var persistedRunID, persistedPriceID, persistedPayer, persistedNetwork string
-	if err := spine.db.QueryRow(`SELECT agent_manager_run_id,x402_price_id,x402_payer,x402_network FROM service_orders WHERE id=$1`, order.ID).Scan(&persistedRunID, &persistedPriceID, &persistedPayer, &persistedNetwork); err != nil || persistedRunID != request.AgentManagerRunID || persistedPriceID != offer.X402PriceID || persistedPayer != "0xtest-buyer" || persistedNetwork != "eip155:8453" {
+	if err := spine.db.QueryRow(`SELECT agent_manager_run_id,x402_price_id,x402_payer,x402_network FROM service_orders WHERE id=$1`, order.ID).Scan(&persistedRunID, &persistedPriceID, &persistedPayer, &persistedNetwork); err != nil || persistedRunID != request.AgentManagerRunID || persistedPriceID != offer.X402PriceID || persistedPayer != x402JourneyPayer || persistedNetwork != "eip155:8453" {
 		t.Fatalf("durable run and x402 binding = (%q,%q,%q,%q), err=%v", persistedRunID, persistedPriceID, persistedPayer, persistedNetwork, err)
 	}
 	replay, err := service.Begin(ctx, request)
@@ -246,7 +250,7 @@ func TestServiceOrderTreasuryX402LinksOneAcceptedSellerPostingAfterVerification(
 	if verified.State != commerce.ServiceOrderLedgerPending || verified.TreasuryExternalID == "" || treasury.settlementExecutions != 1 {
 		t.Fatalf("verification did not precede exactly one Treasury settlement: order=%+v settlements=%d", verified, treasury.settlementExecutions)
 	}
-	settlementReplay, err := orderClient.SettleAuthorization(ctx, commerce.TreasuryX402SettleRequest{AdmissionID: order.AuthorizationID, PriceID: "company-market-scan-v1", Payer: "0xtest-buyer", Network: "eip155:8453", ResourceID: "company-market-scan:v1", OrderID: order.ID, JobID: order.JobID})
+	settlementReplay, err := orderClient.SettleAuthorization(ctx, commerce.TreasuryX402SettleRequest{AdmissionID: order.AuthorizationID, PriceID: "company-market-scan-v1", Payer: x402JourneyPayer, Network: "eip155:8453", ResourceID: "company-market-scan:v1", OrderID: order.ID, JobID: order.JobID})
 	if err != nil || settlementReplay.Transaction == "" || treasury.settlementExecutions != 1 {
 		t.Fatalf("Treasury settlement replay charged twice: response=%+v executions=%d err=%v", settlementReplay, treasury.settlementExecutions, err)
 	}

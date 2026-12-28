@@ -204,7 +204,7 @@
         },
         {
           "name": "update",
-          "description": "Update a node's editable fields",
+          "description": "Change a node's record. What is left out stays",
           "positionals": [
             {
               "name": "id",
@@ -215,7 +215,6 @@
           "flags": [
             {
               "name": "name",
-              "required": true,
               "description": "Human-friendly node label"
             },
             {
@@ -228,7 +227,7 @@
             },
             {
               "name": "scopes",
-              "description": "Comma-separated catalog grants (<namespace>:<effect>, with catalog wildcards)"
+              "description": "What it may be told to do. * is full control, *:read,*:write runs jobs, *:read only looks"
             },
             {
               "name": "revision",
@@ -815,6 +814,11 @@
             {
               "name": "ttl",
               "description": "Code TTL in seconds (default server policy)"
+            },
+            {
+              "name": "short",
+              "bool": true,
+              "description": "A six-character code to type on a computer that is not on this network"
             }
           ],
           "binding": {
@@ -942,7 +946,7 @@
             },
             {
               "name": "preset",
-              "description": "Catalog-derived permission preset to grant (read-only | operate | full-control). Defaults to read-only when neither --preset nor --scopes is supplied."
+              "description": "Limit the computer to a level (read-only | operate). Without it a computer that joins gets full-control, and one that joins again keeps what it has."
             },
             {
               "name": "scopes",
@@ -951,6 +955,10 @@
             {
               "name": "confirm",
               "description": "Confirmation word from pair list; repeat three times when approving"
+            },
+            {
+              "name": "same-computer-as",
+              "description": "The node this computer is again, when pair list says it looks like one that is off the line"
             }
           ],
           "binding": {
@@ -1054,13 +1062,14 @@
     },
     {
       "name": "companion",
-      "description": "Install, inspect, upgrade, revoke, and remove the Device Control desktop companion",
+      "description": "Install, inspect, upgrade, revoke, and remove the programs Bridge keeps running on a computer: the Device Control desktop companion, or a listed managed service",
       "commands": [
         {
           "name": "install",
-          "description": "Install the user-scoped Device Control companion",
+          "description": "Install the desktop companion, or the managed service named by --service",
           "positionals": [{ "name": "node-id", "required": true, "description": "Target node id" }],
           "flags": [
+            { "name": "service", "description": "Managed service id, such as compute-watcher. Leave out for the Device Control desktop companion", "bind": { "field": "service_id" } },
             { "name": "version", "description": "Companion version" },
             { "name": "display", "description": "Selected display id", "bind": { "field": "display_id" } },
             { "name": "artifact-source", "description": "Artifact source path or URI", "bind": { "field": "artifact_source_ref" } },
@@ -1072,16 +1081,18 @@
         },
         {
           "name": "inspect",
-          "description": "Inspect companion installation and LaunchAgent readiness",
+          "description": "Inspect whether it is installed, running and ready",
           "positionals": [{ "name": "node-id", "required": true, "description": "Target node id" }],
+          "flags": [{ "name": "service", "description": "Managed service id, such as compute-watcher. Leave out for the Device Control desktop companion", "bind": { "field": "service_id" } }],
           "binding": { "kind": "connect-rpc", "service": "CompanionService", "method": "Inspect" },
           "governance": { "effect": "read", "run_eligible": false, "permissions": ["network:internal"] }
         },
         {
           "name": "upgrade",
-          "description": "Upgrade the user-scoped Device Control companion",
+          "description": "Replace it with a newer version",
           "positionals": [{ "name": "node-id", "required": true, "description": "Target node id" }],
           "flags": [
+            { "name": "service", "description": "Managed service id, such as compute-watcher. Leave out for the Device Control desktop companion", "bind": { "field": "service_id" } },
             { "name": "version", "description": "Companion version" },
             { "name": "artifact-source", "description": "Artifact source path or URI", "bind": { "field": "artifact_source_ref" } },
             { "name": "artifact-name", "description": "Artifact logical name", "bind": { "field": "artifact_name" } },
@@ -1092,16 +1103,17 @@
         },
         {
           "name": "revoke",
-          "description": "Revoke the companion LaunchAgent before removal",
+          "description": "Stop it from starting, before removal",
           "positionals": [{ "name": "node-id", "required": true, "description": "Target node id" }],
-          "flags": [{ "name": "reason", "description": "Revocation reason" }],
+          "flags": [{ "name": "service", "description": "Managed service id, such as compute-watcher. Leave out for the Device Control desktop companion", "bind": { "field": "service_id" } }, { "name": "reason", "description": "Revocation reason" }],
           "binding": { "kind": "connect-rpc", "service": "CompanionService", "method": "Revoke" },
           "governance": { "effect": "destructive", "run_eligible": false, "requires_confirmation": true, "permissions": ["network:internal", "admin"] }
         },
         {
           "name": "remove",
-          "description": "Remove the companion artifact and user LaunchAgent",
+          "description": "Remove its files and its user service",
           "positionals": [{ "name": "node-id", "required": true, "description": "Target node id" }],
+          "flags": [{ "name": "service", "description": "Managed service id, such as compute-watcher. Leave out for the Device Control desktop companion", "bind": { "field": "service_id" } }],
           "binding": { "kind": "connect-rpc", "service": "CompanionService", "method": "Remove" },
           "governance": { "effect": "destructive", "run_eligible": false, "requires_confirmation": true, "permissions": ["network:internal", "admin"] }
         }
@@ -1109,7 +1121,7 @@
     },
     {
       "name": "artifacts",
-      "description": "Ship non-git artifacts (installers, fixtures) to nodes via device-sync-hub directed delivery",
+      "description": "Ship files to nodes, and send or return whole folders",
       "commands": [
         {
           "name": "distribute",
@@ -1252,6 +1264,555 @@
               "network:internal"
             ]
           }
+        },
+        {
+          "name": "send-folder",
+          "description": "Send a folder from this computer to a node, checked file by file",
+          "positionals": [
+            {
+              "name": "node-id",
+              "required": true,
+              "description": "Node id",
+              "bind": {
+                "field": "node_id"
+              }
+            },
+            {
+              "name": "folder",
+              "required": true,
+              "description": "Folder on this computer",
+              "bind": {
+                "field": "here_path"
+              }
+            },
+            {
+              "name": "there",
+              "required": true,
+              "description": "Name in the node's files folder, or a full path",
+              "bind": {
+                "field": "there_path"
+              }
+            }
+          ],
+          "flags": [
+            {
+              "name": "if-there",
+              "description": "refuse, replace or keep_both, when the folder exists",
+              "bind": {
+                "field": "if_there"
+              }
+            },
+            {
+              "name": "key",
+              "description": "Asking twice with one key does it once",
+              "bind": {
+                "field": "idempotency_key"
+              }
+            },
+            {
+              "name": "wait",
+              "bool": true,
+              "description": "Wait until it is settled, and fail if it failed",
+              "local_only": true
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ArtifactsService",
+            "method": "SendFolder"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "return-folder",
+          "description": "Bring a folder back from a node, checked file by file",
+          "positionals": [
+            {
+              "name": "node-id",
+              "required": true,
+              "description": "Node id",
+              "bind": {
+                "field": "node_id"
+              }
+            },
+            {
+              "name": "there",
+              "required": true,
+              "description": "Name in the node's files folder, a full path, or . for everything in it",
+              "bind": {
+                "field": "there_path"
+              }
+            },
+            {
+              "name": "folder",
+              "required": true,
+              "description": "Folder on this computer",
+              "bind": {
+                "field": "here_path"
+              }
+            }
+          ],
+          "flags": [
+            {
+              "name": "if-there",
+              "description": "refuse, replace or keep_both, when the folder exists",
+              "bind": {
+                "field": "if_there"
+              }
+            },
+            {
+              "name": "leave-at",
+              "description": "When the folder leaves on its own (RFC 3339), if nobody starts it earlier",
+              "bind": {
+                "field": "leave_at"
+              }
+            },
+            {
+              "name": "standby",
+              "description": "Node that holds the files when this computer is off or full",
+              "bind": {
+                "field": "standby_node_id"
+              }
+            },
+            {
+              "name": "expect-bytes",
+              "description": "The most the folder is expected to hold",
+              "bind": {
+                "field": "expect_bytes"
+              }
+            },
+            {
+              "name": "leave-out-home",
+              "bool": true,
+              "description": "With . as the folder there: leave out folders that were sent, came home and have not changed since",
+              "bind": {
+                "field": "leave_out_home"
+              }
+            },
+            {
+              "name": "key",
+              "description": "Asking twice with one key does it once",
+              "bind": {
+                "field": "idempotency_key"
+              }
+            },
+            {
+              "name": "wait",
+              "bool": true,
+              "description": "Wait until it is settled, and fail if it failed",
+              "local_only": true
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ArtifactsService",
+            "method": "ReturnFolder"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "start-return",
+          "description": "Start a prepared return now",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "Transfer id"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ArtifactsService",
+            "method": "StartFolderReturn"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "change-return",
+          "description": "Change when a prepared return leaves and who holds it meanwhile",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "Transfer id"
+            }
+          ],
+          "flags": [
+            {
+              "name": "leave-at",
+              "description": "When the folder leaves on its own (RFC 3339), if nobody starts it earlier",
+              "bind": {
+                "field": "leave_at"
+              }
+            },
+            {
+              "name": "standby",
+              "description": "Node that holds the files when this computer is off or full",
+              "bind": {
+                "field": "standby_node_id"
+              }
+            },
+            {
+              "name": "expect-bytes",
+              "description": "The most the folder is expected to hold",
+              "bind": {
+                "field": "expect_bytes"
+              }
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ArtifactsService",
+            "method": "ChangeFolderReturn"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "get-folder",
+          "description": "Show one folder transfer and where its files are",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "Transfer id"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ArtifactsService",
+            "method": "GetFolderTransfer"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "list-folders",
+          "description": "List folder transfers, newest first",
+          "flags": [
+            {
+              "name": "node",
+              "description": "Only this node",
+              "bind": {
+                "field": "node_id"
+              }
+            },
+            {
+              "name": "unfinished",
+              "bool": true,
+              "description": "Only those not settled yet"
+            },
+            {
+              "name": "limit",
+              "description": "Most to show"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ArtifactsService",
+            "method": "ListFolderTransfers"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "remove-folder",
+          "description": "Remove from a node the folder a finished send made there",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "Transfer id"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ArtifactsService",
+            "method": "RemoveSentFolder"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "cancel-folder",
+          "description": "Stop a transfer and remove what arrived only in part",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "Transfer id"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ArtifactsService",
+            "method": "CancelFolderTransfer"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "check-folder",
+          "description": "Say where a folder of this size could go",
+          "positionals": [
+            {
+              "name": "bytes",
+              "required": true,
+              "description": "Size in bytes"
+            },
+            {
+              "name": "folder",
+              "required": true,
+              "description": "Folder on this computer it would come to",
+              "bind": {
+                "field": "here_path"
+              }
+            }
+          ],
+          "flags": [
+            {
+              "name": "standby",
+              "description": "Node that holds the files when this computer is off or full",
+              "bind": {
+                "field": "standby_node_id"
+              }
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ArtifactsService",
+            "method": "CheckFolderPlaces"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "access",
+      "description": "Limit what the first computer may do here, and ask a computer to lift its own limit",
+      "commands": [
+        {
+          "name": "ask",
+          "description": "Ask a person at a joined computer to lift the limit they set there",
+          "positionals": [
+            {
+              "name": "node",
+              "required": true,
+              "description": "Node id of that computer"
+            }
+          ],
+          "flags": [
+            {
+              "name": "level",
+              "description": "operate or full-control",
+              "required": true
+            },
+            {
+              "name": "reason",
+              "description": "What it is for, in plain words",
+              "required": true
+            },
+            {
+              "name": "as",
+              "description": "Who asks, as a person knows them. Empty means this terminal"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "AccessService",
+            "method": "AskForMore"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "show",
+          "description": "Read what became of a question",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "Id of the question"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "AccessService",
+            "method": "GetAsk"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "list",
+          "description": "List what was asked from here",
+          "flags": [
+            {
+              "name": "node",
+              "description": "Only this node id"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "AccessService",
+            "method": "ListAsks"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "received",
+          "description": "List what other computers ask of this one",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "AccessService",
+            "method": "ListReceivedAsks"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "limit",
+          "description": "Limit what the first computer may do here, or lift the limit. Counts at once. Only a person at this computer may",
+          "positionals": [
+            {
+              "name": "level",
+              "required": true,
+              "description": "look-only, operate, or full-control for no limit"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "AccessService",
+            "method": "SetLimit"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "answer",
+          "description": "Say yes or no to another computer. Only a person may",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "Id of the question"
+            }
+          ],
+          "flags": [
+            {
+              "name": "yes",
+              "bool": true,
+              "description": "Allow what was asked"
+            },
+            {
+              "name": "no",
+              "bool": true,
+              "description": "Refuse it"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "AccessService",
+            "method": "AnswerReceivedAsk"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "readings",
+      "description": "Processor, memory, graphics memory and storage of joined machines",
+      "commands": [
+        {
+          "name": "list",
+          "description": "List the newest reading of each joined machine",
+          "flags": [
+            { "name": "node", "description": "Only this node id" },
+            { "name": "history", "bool": true, "description": "Include the last hour" }
+          ],
+          "binding": { "kind": "connect-rpc", "service": "ReadingsService", "method": "ListReadings" },
+          "governance": { "effect": "read", "run_eligible": true, "permissions": ["network:internal"] }
         }
       ]
     },
@@ -2121,7 +2682,7 @@
             },
             {
               "name": "preset",
-              "description": "Named node setup preset (empty = node default)"
+              "description": "What the computer is set up for: production runs apps, presence only connects it (empty = production for a new computer, unchanged for a known one)"
             },
             {
               "name": "provision-service-user",
@@ -2584,6 +3145,11 @@
   },
   "omitted": [
     {
+      "service": "AccessService",
+      "method": "ReportAnswer",
+      "reason": "Node-facing. The agent of the asked computer calls it with its node proof."
+    },
+    {
       "service": "CleanupService",
       "method": "PrepareCleanup",
       "reason": "Internal typed preparation used by onboarding protection and cleanup provisioning to resolve the target and publish its sealing key; operators invoke the resulting protected workflow rather than a standalone preparation command."
@@ -2686,22 +3252,22 @@
     {
       "service": "CredentialGrantService",
       "method": "CreateGrant",
-      "reason": "Owner-facing grant authoring is exposed by the secrets-manager grants CLI and Trust console, not the bridge fleet transport CLI."
+      "reason": "Owner-facing grant authoring is exposed by the secrets-manager node-delivery CLI and Trust console, not the bridge fleet transport CLI."
     },
     {
       "service": "CredentialGrantService",
       "method": "ListGrants",
-      "reason": "Owner-facing grant inventory is exposed by the secrets-manager grants CLI and Trust console, not the bridge fleet transport CLI."
+      "reason": "Owner-facing grant inventory is exposed by the secrets-manager node-delivery CLI and Trust console, not the bridge fleet transport CLI."
     },
     {
       "service": "CredentialGrantService",
       "method": "RevokeGrant",
-      "reason": "Owner-facing grant revocation is exposed by the secrets-manager grants CLI and Trust console, not the bridge fleet transport CLI."
+      "reason": "Owner-facing grant revocation is exposed by the secrets-manager node-delivery CLI and Trust console, not the bridge fleet transport CLI."
     },
     {
       "service": "CredentialGrantService",
       "method": "RotateAddress",
-      "reason": "Owner-facing address rotation is exposed by the secrets-manager grants CLI and root credential provisioning fanout, not the bridge fleet transport CLI."
+      "reason": "Owner-facing address rotation is exposed by the secrets-manager node-delivery CLI and root credential provisioning fanout, not the bridge fleet transport CLI."
     },
     {
       "service": "RelayService",
@@ -2732,6 +3298,56 @@
       "service": "DispatchService",
       "method": "ReleaseDeviceLease",
       "reason": "Device Control drops a device's reach record when a device-scoped dispatch returns. It is a control-plane-to-control-plane call, not an operator CLI command."
+    },
+    {
+      "service": "DispatchService",
+      "method": "GetDeviceLease",
+      "reason": "A node asks Bridge whether a lease is held before it runs a routed actuation. It is a machine call, not an operator CLI command."
+    },
+    {
+      "service": "CredentialGrantService",
+      "method": "CreateGrantWithReceipt",
+      "reason": "Used by programs that need a replayable receipt; an operator creates grants with the credentials commands."
+    },
+    {
+      "service": "CredentialGrantService",
+      "method": "GetGrant",
+      "reason": "An app that gave a key waits with it for the node's receipt; operators list grants with the credentials commands."
+    },
+    {
+      "service": "CredentialGrantService",
+      "method": "GetGrantMetadata",
+      "reason": "A status projection other scenarios read; operators list grants with the credentials commands."
+    },
+    {
+      "service": "CredentialGrantService",
+      "method": "ListGrantMetadata",
+      "reason": "A status projection other scenarios read; operators list grants with the credentials commands."
+    },
+    {
+      "service": "CredentialGrantService",
+      "method": "RevokeGrantWithReceipt",
+      "reason": "Used by programs that need a replayable receipt; an operator revokes grants with the credentials commands."
+    },
+    {
+      "service": "PresenceService",
+      "method": "ReadServiceBinary",
+      "reason": "Called by a node's agent or by Bridge itself over the channel; it is not an operator command."
+    },
+    {
+      "service": "PresenceService",
+      "method": "ReportClosureShipmentReceipt",
+      "reason": "Called by a node's agent or by Bridge itself over the channel; it is not an operator command."
+    },
+    {
+      "service": "PresenceService",
+      "method": "ReportCompanionResponse",
+      "reason": "Called by a node's agent or by Bridge itself over the channel; it is not an operator command."
+    },
+    {
+      "service": "PresenceService",
+      "method": "ReportInteractiveSignalResponse",
+      "reason": "Called by a node's agent or by Bridge itself over the channel; it is not an operator command."
     }
   ]
 }

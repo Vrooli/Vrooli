@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	setup "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/setup"
+	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/shared"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"
@@ -61,7 +61,7 @@ func reviewFixture(now time.Time) CapacityReview {
 	return CapacityReview{
 		State: "eligible_for_deployment_review", NextAction: "Review the worker.", TargetSHA256: strings.Repeat("a", 64),
 		ReviewedAt: now.Format(time.RFC3339Nano), BindingSHA256: strings.Repeat("b", 64),
-		Workload:    &setup.Workload{Scenario: "device-control", OfferId: "website-verification", BrowserSlots: 1, DrainSeconds: 120, LeaseSeconds: 3600},
+		Workload:    &sharedv1.Workload{Scenario: "device-control", OfferId: "website-verification", BrowserSlots: 1, DrainSeconds: 120, LeaseSeconds: 3600},
 		LeaseEndsAt: end.Format(time.RFC3339Nano), AdmitBefore: cutoff,
 		WorkerEnvironment: map[string]string{"DEVICE_CONTROL_VERIFICATION_SLOTS": "1", "DEVICE_CONTROL_VERIFICATION_DRAIN_AT": cutoff},
 	}

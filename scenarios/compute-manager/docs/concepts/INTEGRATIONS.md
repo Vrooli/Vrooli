@@ -52,12 +52,15 @@ one is never the answer. Only a free place is named. Without one the review says
 task goes back to waiting.
 
 System Monitor's own small part runs on each rental. A rented computer has nothing to build it
-with, so a finished one has to be sent there through Bridge once the computer has joined, as a
-step of the rental (`computers.Courier`). A failure is named and tried again. Where a person
-limited what may run there, it isn't sent. **Nothing fills `Courier` yet.** Only the
-rehearsal's program (`-tags rehearsal`) has one, and it refuses to start without pretend
-providers. Until Bridge can carry a finished program, a rental for a task is refused before the press, and a person can still rent
-a computer for themselves.
+with, so Bridge sends it finished while the computer joins (its `rental` preset), and a step of
+the rental starts it (`computers.Courier`). A failed start is named and tried again. Where a
+person limited what may run there, it isn't started. A rental for a task is refused before the
+press unless the rented computer has the same system and processor as this one and the Bridge
+running now says, by a dry run, that it can send the package. A person can still rent such a
+computer for themselves. A package that fails to arrive is asked for again, by itself (Bridge's
+`rental-apps` preset), a minute apart, for 7 minutes after the computer joined. If it still does
+not arrive, a computer rented only for tasks ends about 10 minutes after it joined and the task
+waits again; a person's own stays, without System Monitor.
 
 An answer that can't be had is "not known". The review says so, nothing ends for tasks, and
 the end time still counts.
@@ -92,7 +95,7 @@ catalogue is wrong: see [PROBLEMS.md](../internal/PROBLEMS.md).
 | Provider | Rents | Ends a rental by itself |
 |---|---|---|
 | DigitalOcean, Hetzner | Servers | No. A watcher needs a key of its own |
-| RunPod | Graphics computers | No. A watcher needs a key of its own |
+| RunPod | Nothing yet: its graphics computers are containers, which can't join | No. A watcher needs a key of its own |
 | Shadeform | Graphics computers of several clouds | Yes, at the time it was given |
 | This computer (`local-qemu`) | Small test machines, for free | No |
 

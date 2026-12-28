@@ -234,6 +234,7 @@ func registerReaderTokenRoutes(s *Server) {
 }
 
 func registerBusinessDigestRoutes(s *Server) {
+	s.router.HandleFunc("/api/v1/metrics/shop-sales", s.requireMetricsReader(s.shopSales)).Methods(http.MethodGet)
 	_, handler := lpbsconnect.NewBusinessDigestServiceHandler(digesthttp.New(s.metricsService))
 	s.router.Handle(lpbsconnect.BusinessDigestServiceGetBusinessDigestProcedure, s.requireMetricsReader(http.HandlerFunc(handler.ServeHTTP))).Methods(http.MethodPost)
 }
@@ -400,6 +401,7 @@ func registerHealthRoutes(s *Server) {
 
 func registerLandingRoutes(s *Server) {
 	s.router.HandleFunc("/api/v1/components", downloadhttp.Components(s.planService.BundleKey, s.downloadService, s.downloadHosting)).Methods("GET")
+	downloadhttp.RegisterAppListRoutes(s.router, appListDependencies(s.downloadService, s.downloadHosting, s.planService), s.requireScenarioToDesktopDeployment)
 	landinghttp.RegisterLandingConfigConnectRoutes(s.router, s.landingConfigService)
 	pricinghandler.RegisterRoutes(s.router, s.planService.GetPricingOverview)
 	variantspacehttp.RegisterRoutes(s.router, s.variantSpace.JSONBytes)
@@ -445,6 +447,10 @@ func registerAuthRoutes(s *Server) {
 	// Only an authenticated website session may review or decide an existing request.
 	if s.nativeGrants != nil {
 		s.router.HandleFunc("/api/v1/auth/hosted/consent", s.requireRecentUserAuth(adminhttp.HostedConsent(deps, s.nativeGrants, getUserEmail))).Methods("POST")
+		// A computer asks for a code, its person approves it, the computer collects.
+		s.router.HandleFunc("/api/v1/auth/device", adminhttp.StartDeviceSignIn(deps, s.nativeGrants)).Methods("POST")
+		s.router.HandleFunc("/api/v1/auth/device/token", adminhttp.PollDeviceSignIn(deps, s.nativeGrants)).Methods("POST")
+		s.router.HandleFunc("/api/v1/auth/device/consent", s.requireRecentUserAuth(adminhttp.DeviceConsent(deps, s.nativeGrants, getUserEmail))).Methods("POST")
 	}
 	// Protected auth endpoints (require user auth)
 	s.router.HandleFunc("/api/v1/auth/logout", s.requireUserAuth(adminhttp.LogoutUser(deps))).Methods("POST")
@@ -458,7 +464,7 @@ func registerAccountRoutes(s *Server) {
 			return "", err
 		}
 		return account.ID, nil
-	}), getUserEmail, s.requireUserAuth)
+	}, s.userAuthService.SignEntitlementLease), getUserEmail, s.requireUserAuth)
 	securityDeps := accountsecurityhttp.Dependencies{
 		Service: s.accountSecurityService, UserID: getUserID, UserEmail: getUserEmail, SessionID: getSessionID,
 		ClientIP: getClientIP, SecureCookies: isSecureCookiesEnabled, Now: time.Now,
@@ -555,6 +561,10 @@ func registerEntitlementRoute(s *Server) {
 			writeJSONError(w, http.StatusForbidden, "Business account access is not available", ApiErrorTypeForbidden)
 			return
 		}
+		// "Look again": a payment we have not heard about yet is asked for now.
+		confirmWaitingCheckouts(r.Context(), func(ctx context.Context) error {
+			return s.stripeService.ConfirmBuyerCheckouts(ctx, identity, account.ID)
+		})
 		payload, err := s.accountService.GetEntitlementsForBusinessAccountContext(r.Context(), identity, account.ID)
 		if err != nil {
 			writeJSONError(w, http.StatusServiceUnavailable, "entitlement service unavailable", ApiErrorTypeServerError)
@@ -586,6 +596,7 @@ func registerBillingRoutes(s *Server) {
 
 	// Stripe webhook remains Stripe's signed HTTP callback, not a browser RPC.
 	s.router.HandleFunc("/api/v1/webhooks/stripe", billinghttp.Webhook(billingWebhookDependencies(s.stripeService))).Methods("POST")
+	s.router.HandleFunc("/api/v1/checkout/confirm", s.confirmCheckoutReturn).Methods("POST")
 	// SendGrid owns this signed REST callback shape; it is intentionally not a Connect procedure.
 	s.router.HandleFunc("/api/v1/webhooks/sendgrid", emaileventhttp.Handler(emaileventhttp.Dependencies{
 		Store: &emailevents.Repository{DB: s.db}, PublicKey: func() string { return resolveSecret("SENDGRID_WEBHOOK_PUBLIC_KEY") },
@@ -619,6 +630,7 @@ func registerAdminCoreRoutes(s *Server) {
 func registerRemoteProfileRoutes(s *Server) {
 	// Remote-profile machine access uses per-owner scoped principals.
 	deps := remoteProfileHandlerDependencies(s.remoteProfileService, s.sessionAdminEmail)
+	deps.AllowChannelWrite = s.canWriteDownloadChannel
 	s.router.HandleFunc("/api/v1/admin/remote-profiles", s.requireRemoteProfileReader(adminhttp.ListRemoteProfiles(deps))).Methods("GET")
 	// The local LPBS service identity is used by scenario-to-cloud during a
 	// governed deployment to reconcile a sealed target credential. It is not a
@@ -639,8 +651,8 @@ func registerRemoteProfileRoutes(s *Server) {
 
 func registerCommerceAdminRoutes(s *Server) {
 	// Download hosting + assets
-	downloadhttp.RegisterConnectAppRoutes(s.router, s.planService.BundleKey, s.downloadService, s.downloadHosting.GetArtifact, s.requireAdminStepUp)
-	downloadAppDependencies := deliveryAppDependencies(s.planService, s.downloadHosting)
+	downloadhttp.RegisterConnectAppRoutes(s.router, s.planService.BundleKey, s.downloadService, s.requireAdminStepUp)
+	downloadAppDependencies := deliveryAppDependencies(s.planService)
 	s.router.HandleFunc("/api/v1/admin/download-apps", s.requireDeploymentPrincipal(downloadhttp.ListApps(downloadAppDependencies, s.downloadService))).Methods("GET")
 	s.router.HandleFunc("/api/v1/admin/download-apps", s.requireAdminStepUp(downloadhttp.CreateApp(downloadAppDependencies, s.downloadService))).Methods("POST")
 	s.router.HandleFunc("/api/v1/admin/download-apps/{app_key}", s.requireScenarioToDesktopDeployment(downloadhttp.SaveApp(downloadAppDependencies, s.downloadService))).Methods("PUT")
@@ -656,12 +668,10 @@ func registerCommerceAdminRoutes(s *Server) {
 	s.router.HandleFunc("/api/v1/admin/download-artifacts/commit", s.requireDeploymentPrincipal(downloadhttp.CommitArtifact(downloadAdminDependencies))).Methods("POST")
 	s.router.HandleFunc("/api/v1/admin/download-components/register", s.requireScenarioToDesktopDeployment(downloadhttp.RegisterComponent(componentRegistrationDependencies(s.downloadService, s.downloadHosting, s.planService)))).Methods("POST")
 	s.router.HandleFunc("/api/v1/admin/download-artifacts/{artifact_id}/presign-get", s.requireAdmin(downloadhttp.PresignGet(downloadAdminDependencies))).Methods("GET")
-	s.router.HandleFunc("/api/v1/admin/download-assets/apply", s.requireDeploymentPrincipal(downloadhttp.ApplyArtifact(downloadAdminAssetDependencies))).Methods("POST")
-	s.router.HandleFunc("/api/v1/admin/download-assets/set-current", s.requireAdminStepUp(downloadhttp.SetArtifactCurrent(downloadAdminAssetDependencies))).Methods("POST")
-	s.router.HandleFunc("/api/v1/admin/download-channels/promote", s.requireDeploymentPrincipal(downloadhttp.PromoteChannel(downloadAdminAssetDependencies))).Methods("POST")
+	s.router.HandleFunc("/api/v1/admin/download-channels/promote", s.requireReleaseOwner(downloadhttp.PromoteChannel(downloadAdminAssetDependencies))).Methods("POST")
 	s.router.HandleFunc("/api/v1/admin/download-channels/head", s.requireDeploymentPrincipal(downloadhttp.GetChannelHead(downloadAdminAssetDependencies))).Methods("GET")
-	s.router.HandleFunc("/api/v1/admin/download-channels/halt", s.requireDeploymentPrincipal(downloadhttp.SetChannelHalt(downloadAdminAssetDependencies))).Methods("POST")
-	s.router.HandleFunc("/api/v1/admin/download-channels/recover", s.requireDeploymentPrincipal(downloadhttp.RecoverChannel(downloadAdminAssetDependencies))).Methods("POST")
+	s.router.HandleFunc("/api/v1/admin/download-channels/halt", s.requireReleaseOwner(downloadhttp.SetChannelHalt(downloadAdminAssetDependencies))).Methods("POST")
+	s.router.HandleFunc("/api/v1/admin/download-channels/recover", s.requireReleaseOwner(downloadhttp.RecoverChannel(downloadAdminAssetDependencies))).Methods("POST")
 
 	// Bundles + pricing
 	registerBundleAdminConnectRoutes(s.router, s.planService, s.stripeService, s.requireAdminStepUp)

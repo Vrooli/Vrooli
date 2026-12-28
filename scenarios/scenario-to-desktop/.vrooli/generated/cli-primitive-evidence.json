@@ -4,8 +4,36 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "scenario-to-desktop",
   "generator": "v1.0.0",
-  "manifest_hash": "644b2850711b295973ee642c108d17ea28cb02ba36a3a411b362b77689390241",
+  "manifest_hash": "3aff3b568534fd69357fb0472743d281b0d6d9fbcbdf79ff2272001481fa1281",
   "commands": [
+    {
+      "path": "app-release plan",
+      "group": "app-release",
+      "command": "plan",
+      "binding": "AppReleaseService.PlanApp",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "app-release plan-list",
+      "group": "app-release",
+      "command": "plan-list",
+      "binding": "AppReleaseService.PlanAppList",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "app-release publish",
+      "group": "app-release",
+      "command": "publish",
+      "binding": "AppReleaseService.PublishApp",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "app-release publish-list",
+      "group": "app-release",
+      "command": "publish-list",
+      "binding": "AppReleaseService.PublishAppList",
+      "observed_primitive": "proto_mutation"
+    },
     {
       "path": "build get",
       "group": "build",

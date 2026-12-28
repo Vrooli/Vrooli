@@ -79,6 +79,27 @@ export function safeNextPath(raw: string | null): string {
   return raw;
 }
 
+const NEXT_KEY = 'lpbs.sign-in.next';
+const NEXT_KEPT_MS = 30 * 60 * 1000;
+
+/**
+ * The emailed link opens without the page's `next`, so the destination is kept
+ * in this browser while the email is on its way.
+ */
+export function rememberNextPath(path: string): void {
+  try {
+    if (path === '/account') localStorage.removeItem(NEXT_KEY);
+    else localStorage.setItem(NEXT_KEY, JSON.stringify({ path, at: Date.now() }));
+  } catch { /* Without storage the link lands on the account page. */ }
+}
+
+export function rememberedNextPath(): string | null {
+  try {
+    const kept = JSON.parse(localStorage.getItem(NEXT_KEY) ?? 'null') as { path?: unknown; at?: unknown } | null;
+    return typeof kept?.path === 'string' && typeof kept.at === 'number' && Date.now() - kept.at < NEXT_KEPT_MS ? kept.path : null;
+  } catch { return null; }
+}
+
 /** Human names for requested capabilities, e.g. "demo:read" → "Read demo". */
 export function describeScope(scope: string): string {
   const [resource, action] = scope.split(':');

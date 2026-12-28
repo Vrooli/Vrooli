@@ -51,7 +51,7 @@ func TestProviderCredentialEndpointUsesVersionCASAndRedactedReceipts(t *testing.
 		t.Fatal(err)
 	}
 	administration.SetCredentialAuthorityProvider(func() (*credentialauthority.Authority, error) { return authority, nil })
-	t.Cleanup(func() { administration.SetCredentialAuthorityProvider(nil) })
+	t.Cleanup(useThrowawayCredentialStore)
 	first, err := administration.PutAuthorityCredentialIfVersion("MAILGUN_API_KEY", "sentinel-first-secret", "")
 	if err != nil {
 		t.Fatal(err)

@@ -264,7 +264,11 @@ func (c *HTTPRuntimeClient) collectLogTails(request Request) []LogTail {
 // fetchReadyWithPolling polls the readiness endpoint until ready or timeout.
 func (c *HTTPRuntimeClient) fetchReadyWithPolling(request Request, timeout time.Duration) (Ready, int, error) {
 	var ready Ready
-	if _, err := c.fetchJSON("/readyz", http.MethodGet, nil, &ready, nil); err != nil {
+	endpoint := "/readyz"
+	if request.CriticalOnly {
+		endpoint += "?critical_only=true"
+	}
+	if _, err := c.fetchJSON(endpoint, http.MethodGet, nil, &ready, nil); err != nil {
 		return ready, 0, err
 	}
 	if !request.StartServices || request.StatusOnly {
@@ -287,7 +291,7 @@ func (c *HTTPRuntimeClient) fetchReadyWithPolling(request Request, timeout time.
 			break
 		}
 		time.Sleep(1 * time.Second)
-		if _, err := c.fetchJSON("/readyz", http.MethodGet, nil, &ready, nil); err != nil {
+		if _, err := c.fetchJSON(endpoint, http.MethodGet, nil, &ready, nil); err != nil {
 			return ready, int(time.Since(start).Seconds()), err
 		}
 	}

@@ -1,7 +1,7 @@
-import type { Presentation, BlockKind } from './types';
+import type { BlockKind, Design, Presentation } from './types';
 import { assertProductDemo } from './videoPlayback';
-/** Only implemented visual variants are accepted; unknown layouts never silently fall back. */
-export const supportedVariants: Record<BlockKind, readonly string[]> = {
+type Variants = Readonly<Partial<Record<BlockKind, readonly string[]>>>;
+const studioVariants: Variants = {
   'product-hero': ['centered'], 'bundle-hero': ['editorial'],
   'capability-strip': ['inline'], 'product-story': ['three-column'],
   'product-demo': ['static', 'interactive', 'recorded'], 'app-spotlights': ['grid'],
@@ -9,6 +9,14 @@ export const supportedVariants: Record<BlockKind, readonly string[]> = {
   'device-story': ['phone', 'desktop'], 'capability-roadmap': ['roadmap', 'stacked'],
   pricing: ['compact'], 'closing-action': ['plain', 'artwork'],
   faq: ['accordion', 'defined'], footer: ['defined', 'minimal'],
+};
+/** Only implemented layouts are accepted, per design; unknown ones never silently fall back. Mirrors designVariants in Go. */
+export const designVariants: Readonly<Record<Design, Variants>> = {
+  signal: studioVariants, studio: studioVariants,
+  night: {
+    'product-hero': ['scene'], 'bundle-hero': ['scene'], 'product-story': ['statement', 'ledger'],
+    'product-demo': ['live'], pricing: ['catalog'], 'closing-action': ['scene'], faq: ['plain'],
+  },
 };
 export function assertRendererContract(presentation: Presentation): void {
   if (presentation.schema_version !== 1) throw new Error('Unsupported presentation schema');
@@ -18,8 +26,8 @@ export function assertRendererContract(presentation: Presentation): void {
   for (const block of presentation.page.blocks) {
     if (ids.has(block.id)) throw new Error('Duplicate presentation block id');
     ids.add(block.id);
-    const variants = supportedVariants[block.kind];
-    if (block.version !== 1 || !variants.includes(block.variant)) {
+    const variants = designVariants[theme.variant][block.kind];
+    if (block.version !== 1 || !variants?.includes(block.variant)) {
       throw new Error(`Unsupported presentation block: ${block.kind}@${String(block.version)}/${block.variant}`);
     }
     if (block.kind === 'bundle-hero') {

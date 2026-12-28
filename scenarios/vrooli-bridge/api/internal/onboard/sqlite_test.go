@@ -3,6 +3,8 @@ package onboard_test
 import (
 	"context"
 	"database/sql"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -37,13 +39,15 @@ func TestSQLiteRepository_CreateGetRoundTrip(t *testing.T) {
 	ctx := context.Background()
 
 	created, err := repo.Create(ctx, onboard.Op{
-		Host:           "web-01",
-		Port:           2222,
-		User:           "deploy",
-		NodeName:       "web-01",
-		TargetRevision: "a1b2c3d",
-		RepoURL:        "https://example.com/repo.git",
-		SourceMode:     onboard.SourceModeWorkingTree,
+		Host:              "web-01",
+		Port:              2222,
+		User:              "deploy",
+		NodeName:          "web-01",
+		TargetRevision:    "a1b2c3d",
+		RepoURL:           "https://example.com/repo.git",
+		SourceMode:        onboard.SourceModeWorkingTree,
+		BaseRevision:      "a1b2c3d",
+		WorkingTreeDigest: strings.Repeat("cd", 32),
 	})
 	require.NoError(t, err)
 	require.NotEmpty(t, created.ID)
@@ -56,6 +60,8 @@ func TestSQLiteRepository_CreateGetRoundTrip(t *testing.T) {
 	require.Equal(t, "deploy", got.User)
 	require.Equal(t, "a1b2c3d", got.TargetRevision)
 	require.Equal(t, onboard.SourceModeWorkingTree, got.SourceMode)
+	require.Equal(t, created.BaseRevision, got.BaseRevision)
+	require.Equal(t, created.WorkingTreeDigest, got.WorkingTreeDigest)
 	require.Equal(t, clk.Now().UTC(), got.CreatedAt)
 }
 
@@ -179,4 +185,89 @@ func TestSQLiteSchema_ReappliesOverExistingData(t *testing.T) {
 	events, err := repo.ListEvents(ctx, created.ID)
 	require.NoError(t, err)
 	require.Len(t, events, 1)
+}
+
+func TestSQLiteRepository_WorkingTreeShipmentSurvivesRestart(t *testing.T) {
+	ctx := t.Context()
+	path := filepath.Join(t.TempDir(), "bridge.db")
+	open := func() *sql.DB {
+		t.Helper()
+		d, err := sql.Open("sqlite", path)
+		require.NoError(t, err)
+		t.Cleanup(func() { d.Close() })
+		require.NoError(t, onboard.Migrate(ctx, d))
+		require.NoError(t, apidb.EnsureSchemas(ctx, d, apidb.SchemaProviderFunc(onboard.Schema)))
+		return d
+	}
+	clk := scheduletest.New(time.Date(2026, 12, 27, 8, 0, 0, 0, time.UTC))
+	d := open()
+	repo := onboard.NewSQLiteRepository(d, clk)
+	base := strings.Repeat("ab", 20)
+	digest := strings.Repeat("ef", 32)
+	op, err := repo.Create(ctx, onboard.Op{Host: "build", SourceMode: onboard.SourceModeWorkingTree, TargetRevision: base + "+dirty", BaseRevision: base})
+	require.NoError(t, err)
+	op, err = repo.Get(ctx, op.ID)
+	require.NoError(t, err)
+	require.Equal(t, base, op.BaseRevision)
+	require.Empty(t, op.WorkingTreeDigest)
+
+	op.WorkingTreeDigest = digest
+	op.State = onboard.StateBootstrapping
+	saved, err := repo.Update(ctx, op)
+	require.NoError(t, err)
+	require.Equal(t, digest, saved.WorkingTreeDigest)
+	require.NoError(t, d.Close())
+
+	repo = onboard.NewSQLiteRepository(open(), clk)
+	got, err := repo.Get(ctx, op.ID)
+	require.NoError(t, err)
+	require.Equal(t, base, got.BaseRevision)
+	require.Equal(t, digest, got.WorkingTreeDigest)
+	require.Equal(t, saved.State, got.State)
+	listed, err := repo.List(ctx, onboard.ListFilter{Host: "build"})
+	require.NoError(t, err)
+	require.Equal(t, []onboard.Op{got}, listed)
+	pending, err := repo.ListNonTerminal(ctx)
+	require.NoError(t, err)
+	require.Equal(t, listed, pending)
+}
+
+func TestSQLiteRepository_MigrateWorkingTreeShipment(t *testing.T) {
+	ctx := t.Context()
+	d := db.NewSQLite(t)
+	// The previous schema recorded the display marker, not which bytes shipped.
+	_, err := d.ExecContext(ctx, `CREATE TABLE onboarding_ops (
+        id TEXT PRIMARY KEY, host TEXT, port INTEGER, user_name TEXT, node_name TEXT,
+        target_revision TEXT, source_mode TEXT, repo_url TEXT, state INTEGER, node_id TEXT,
+        correlation_id TEXT, failure_reason TEXT, failure_detail TEXT, control_plane_url TEXT,
+        reachability_mode TEXT, exit_code INTEGER, created_at TEXT, started_at TEXT,
+        finished_at TEXT, configuration_dispositions TEXT
+    );
+    INSERT INTO onboarding_ops VALUES (
+        'existing', 'build', 22, 'owner', 'remote', 'abc+dirty', 'working-tree', '', 1,
+        'machine', 'join', '', '', '', '', 0, '2026-12-26T10:00:00Z', '', '', '[]'
+    )`)
+	require.NoError(t, err)
+	require.NoError(t, onboard.Migrate(ctx, d))
+	require.NoError(t, apidb.EnsureSchemas(ctx, d, apidb.SchemaProviderFunc(onboard.Schema)))
+	var base, digest string
+	require.NoError(t, d.QueryRowContext(ctx, `SELECT base_revision, working_tree_digest FROM onboarding_ops WHERE id = 'existing'`).Scan(&base, &digest))
+	require.Empty(t, base)
+	require.Empty(t, digest)
+	repo := onboard.NewSQLiteRepository(d, scheduletest.New(time.Time{}))
+	op, err := repo.Get(ctx, "existing")
+	require.NoError(t, err)
+	require.Equal(t, "abc+dirty", op.TargetRevision)
+	require.Equal(t, "join", op.CorrelationID)
+	require.Equal(t, onboard.SourceModeWorkingTree, op.SourceMode)
+	op.BaseRevision = strings.Repeat("01", 20)
+	op.WorkingTreeDigest = strings.Repeat("23", 32)
+	updated, err := repo.Update(ctx, op)
+	require.NoError(t, err)
+	require.Equal(t, op.BaseRevision, updated.BaseRevision)
+	require.Equal(t, op.WorkingTreeDigest, updated.WorkingTreeDigest)
+	require.NoError(t, onboard.Migrate(ctx, d))
+	got, err := repo.Get(ctx, "existing")
+	require.NoError(t, err)
+	require.Equal(t, op, got)
 }

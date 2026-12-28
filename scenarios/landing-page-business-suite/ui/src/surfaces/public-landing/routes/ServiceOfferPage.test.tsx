@@ -8,7 +8,7 @@ describe('ServiceOfferPage', () => {
   afterEach(() => document.head.querySelector('link[rel="alternate"][type="application/ld+json"]')?.remove());
 
   it('publishes the stable offer terms, trust limits, guest checkout, and metadata link', async () => {
-    renderWithProviders(<MemoryRouter initialEntries={['/services/company-market-scan']}><ServiceOfferPage /></MemoryRouter>);
+    renderWithProviders(<MemoryRouter initialEntries={['/services/company-market-scan']}><ServiceOfferPage /></MemoryRouter>, { withoutRouter: true });
 
     expect(screen.getByRole('heading', { name: 'Company Market Scan' })).toBeVisible();
     expect(screen.getByText('$49.00 USD')).toBeVisible();

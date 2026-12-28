@@ -108,7 +108,7 @@ func TestPresentationLegacyRecoveryPersistsPrivatelyWithoutPublication(t *testin
 	document.Strings["en"][prefix+"receipt"] = "PRIVATE-MIGRATION-RECEIPT"
 	recoveryPageID := ""
 	for _, app := range document.Apps {
-		if app.Key == "browser-automation-studio" {
+		if app.Key == "graphics-studio" {
 			recoveryPageID = app.PageID
 		}
 	}
@@ -149,7 +149,7 @@ func TestPresentationLegacyRecoveryPersistsPrivatelyWithoutPublication(t *testin
 	if _, err := handler.SaveDraft(ctx, connect.NewRequest(&lpbsv1.SavePresentationDraftRequest{VariantSlug: "control", Document: wire, ExpectedGeneration: 0})); connect.CodeOf(err) != connect.CodeAborted {
 		t.Fatalf("stale recovery save bypassed generation guard: %v", err)
 	}
-	preview, err := handler.Preview(ctx, connect.NewRequest(&lpbsv1.PreviewPresentationRequest{VariantSlug: "control", Revision: saved.Msg.Revision, Route: "/apps/browser-automation-studio"}))
+	preview, err := handler.Preview(ctx, connect.NewRequest(&lpbsv1.PreviewPresentationRequest{VariantSlug: "control", Revision: saved.Msg.Revision, Route: "/apps/graphics-studio"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -168,7 +168,7 @@ func TestPresentationLegacyRecoveryPersistsPrivatelyWithoutPublication(t *testin
 			t.Fatalf("renderer projection leaked administrative recovery %q", private)
 		}
 	}
-	if _, err := presentation.Resolve(document, presentation.ResolveRequest{Route: "/apps/browser-automation-studio"}); !errors.Is(err, presentation.ErrNotFound) {
+	if _, err := presentation.Resolve(document, presentation.ResolveRequest{Route: "/apps/graphics-studio"}); !errors.Is(err, presentation.ErrNotFound) {
 		t.Fatalf("disabled recovery profile acquired a public route: %v", err)
 	}
 }

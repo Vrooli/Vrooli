@@ -27,7 +27,7 @@ type ScenarioAnalyzer interface {
 // IconSyncer syncs scenario icons into desktop assets.
 type IconSyncer interface {
 	// SyncIcons copies the best-available scenario icon into the Electron assets.
-	SyncIcons(scenario, outputDir string, logf func(string, map[string]interface{})) error
+	SyncIcons(scenario, outputDir, custom string, logf func(string, map[string]interface{})) error
 }
 
 // TemplateExecutor executes the template generator.

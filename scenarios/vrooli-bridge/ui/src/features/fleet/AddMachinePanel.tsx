@@ -15,9 +15,9 @@ import { PendingPairingPanel } from "./PendingPairingPanel";
  * one tab away for servers the operator can reach remotely. Retry of a saved
  * onboarding failure switches straight to the SSH tab.
  */
-export function AddMachinePanel({ retryTarget }: { retryTarget?: OnboardingOp | null } = {}) {
+export function AddMachinePanel({ retryTarget, host = "" }: { retryTarget?: OnboardingOp | null; host?: string } = {}) {
   const { t } = useTranslation();
-  const [mode, setMode] = useState<"join" | "ssh">("join");
+  const [mode, setMode] = useState<"join" | "ssh">(host ? "ssh" : "join");
 
   useEffect(() => {
     if (retryTarget) setMode("ssh");
@@ -65,7 +65,7 @@ export function AddMachinePanel({ retryTarget }: { retryTarget?: OnboardingOp | 
       </div>
 
       <div role="tabpanel" className="mt-3">
-        {mode === "join" ? <JoinFromMachinePanel embedded /> : <OnboardNodeForm retryTarget={retryTarget} embedded />}
+        {mode === "join" ? <JoinFromMachinePanel embedded /> : <OnboardNodeForm retryTarget={retryTarget} initialHost={host} embedded />}
       </div>
 
       <PendingPairingPanel />

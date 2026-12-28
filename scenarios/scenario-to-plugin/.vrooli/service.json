@@ -110,7 +110,7 @@
         "required": true,
         "startup_policy": "must_start",
         "description": "Governance plane: release-gate decisions and TargetVerdict ingest.",
-        "degraded_behavior": "Composition, conformance, attestation, and rehearsal remain available; publication and revocation are refused until deployment-manager is healthy, because no release decision can be obtained."
+        "degraded_behavior": "Publication waits for a verified release decision. Composition, conformance, attestation and rehearsal remain available. Registry withdrawal requires manual removal."
       },
       "workspace-sandbox": {
         "type": "scenario",
@@ -160,6 +160,16 @@
         "startup_policy": "ignore",
         "description": "Indexes published skill documentation for fleet-wide search.",
         "degraded_behavior": "Published packages are unaffected; indexing is deferred until the service returns."
+      },
+      "scenario-authenticator": {
+        "degraded_behavior": "Packaging remains available. Staging or publication that needs an approval stops when no verified decision can be read.",
+        "description": "Read-only Deployment Manager approval identity",
+        "enabled": true,
+        "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "The release gate exchanges a declared service credential at runtime over Connect.",
+        "startup_policy": "ignore",
+        "type": "scenario"
       }
     }
   },

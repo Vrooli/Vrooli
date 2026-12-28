@@ -66,6 +66,9 @@ type Config struct {
 	// keypair, print the base64 public key (for the `pair redeem --public-key`
 	// bootstrap step), and exit without dialing.
 	PrintPublicKey bool
+	// FindControlPlane prints the address of a Bridge found on the local
+	// network, for `vrooli node join`, and exits.
+	FindControlPlane bool
 
 	// PrintServiceUnit, when true, makes the agent render the platform-native
 	// background-service unit (systemd unit / launchd plist / Windows Task
@@ -98,12 +101,6 @@ type Config struct {
 	// NodeEndpoint is an explicit reachable address hint reported in pairing
 	// requests. Empty infers the route-selected local IP toward the control plane.
 	NodeEndpoint string
-
-	// PresenceOnly denies all pushed job and provisioning frames after pairing.
-	// It defaults true so a newly enrolled agent can heartbeat without gaining
-	// remote execution authority. An explicit policy-approved upgrade must opt
-	// in to control actions.
-	PresenceOnly bool
 
 	// ProvisionHelper makes the binary run only the privileged provisioning IPC
 	// server. It never dials the control plane and is installed as a distinct
@@ -181,6 +178,7 @@ func Load(args []string) (Config, error) {
 		capabilities     = fs.String("capabilities", envOr("BRIDGE_CAPABILITIES", ""), "Comma-separated verb-namespace allowlist the node advertises")
 		workDir          = fs.String("work-dir", envOr("BRIDGE_WORK_DIR", ""), "Directory the runner executes jobs in (default: current working directory)")
 		vrooliBin        = fs.String("vrooli-bin", envOr("BRIDGE_VROOLI_BIN", "vrooli"), "Path/name of the local vrooli CLI the runner shells to as an argv")
+		findControlPlane = fs.Bool("find-control-plane", false, "Print the address of a Bridge found on the local network and exit")
 		printPublicKey   = fs.Bool("print-public-key", false, "Load-or-generate the node keypair, print its base64 public key, and exit (bootstrap helper)")
 		pairRequest      = fs.Bool("pair-request", envBoolOr("BRIDGE_PAIR_REQUEST", false), "Submit a no-code pairing request, print its approval details, persist identity on approval, and exit")
 		nodeName         = fs.String("node-name", envOr("BRIDGE_NODE_NAME", ""), "Fleet label for pairing requests (default: OS hostname)")
@@ -188,7 +186,6 @@ func Load(args []string) (Config, error) {
 		printServiceUnit = fs.Bool("print-service-unit", false, "Render this binary's platform-native background-service unit and exit (bootstrap helper)")
 		serviceUser      = fs.String("service-user", envOr("BRIDGE_SERVICE_USER", ""), "OS principal the rendered service runs as (with --print-service-unit)")
 		discover         = fs.Bool("discover", envBoolOr("BRIDGE_DISCOVER", true), "Try mDNS LAN auto-discovery of the control plane when no --control-plane-url is set (manual URL stays the cross-network default)")
-		presenceOnly     = fs.Bool("presence-only", envBoolOr("BRIDGE_PRESENCE_ONLY", true), "Hold presence only; reject pushed jobs and provisioning commands (default true)")
 		provisionHelper  = fs.Bool("provision-helper", envBoolOr("BRIDGE_PROVISION_HELPER", false), "Run the privileged provisioning IPC helper instead of the node agent")
 		provisionSocket  = fs.String("provision-socket", envOr("BRIDGE_PROVISION_SOCKET", ""), "Local IPC socket shared by the runner and provisioning helper")
 		clientUID        = fs.Int("provision-client-uid", envIntOr("BRIDGE_PROVISION_CLIENT_UID", -1), "Unix uid permitted to call the provisioning helper")
@@ -202,6 +199,10 @@ func Load(args []string) (Config, error) {
 		deviceSyncURL    = fs.String("device-sync-url", envOr("BRIDGE_DEVICE_SYNC_URL", ""), "Device Sync Hub API base used for target artifact placement")
 		deviceSyncToken  = fs.String("device-sync-token", envOr("BRIDGE_DEVICE_SYNC_DEVICE_TOKEN", ""), "Target node's Device Sync Hub device token")
 	)
+
+	// Older service files carry this flag. It means nothing any more: a
+	// limit is a record that a person sets, see nodestate.LimitAccess.
+	fs.Bool("presence-only", false, "Ignored")
 
 	if err := fs.Parse(args); err != nil {
 		return Config{}, err
@@ -252,6 +253,7 @@ func Load(args []string) (Config, error) {
 		Capabilities:             splitCapabilities(*capabilities),
 		WorkDir:                  strings.TrimSpace(*workDir),
 		VrooliBin:                strings.TrimSpace(*vrooliBin),
+		FindControlPlane:         *findControlPlane,
 		PrintPublicKey:           *printPublicKey,
 		PairRequest:              *pairRequest,
 		NodeName:                 strings.TrimSpace(*nodeName),
@@ -259,7 +261,6 @@ func Load(args []string) (Config, error) {
 		PrintServiceUnit:         *printServiceUnit,
 		ServiceUser:              strings.TrimSpace(*serviceUser),
 		Discover:                 *discover,
-		PresenceOnly:             *presenceOnly,
 		ProvisionHelper:          *provisionHelper,
 		ProvisionSocket:          strings.TrimSpace(*provisionSocket),
 		ProvisionClientUID:       *clientUID,

@@ -30,6 +30,7 @@ import * as fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { autoUpdater } from "electron-updater";
+import { createUpdateTrial } from "./storage/update-trial";
 import { createDesktopUpdater } from "./storage/desktop-updater";
 import { createUpdateReceiptHandlers } from "./storage/update-receipt";
 
@@ -172,7 +173,8 @@ const APP_CONFIG = {
     ENABLE_SPLASH: {{ENABLE_SPLASH}},
     ENABLE_MENU: {{ENABLE_MENU}},
     ENABLE_SYSTEM_TRAY: {{ENABLE_SYSTEM_TRAY}},
-    ENABLE_AUTO_UPDATER: {{ENABLE_AUTO_UPDATER}},
+    // Store installations receive updates from Windows.
+    ENABLE_AUTO_UPDATER: {{ENABLE_AUTO_UPDATER}} && !process.windowsStore,
     ENABLE_SINGLE_INSTANCE: {{ENABLE_SINGLE_INSTANCE}},
     ENABLE_DEV_TOOLS: {{ENABLE_DEV_TOOLS}},
     SERVER_CHECK_INTERVAL_MS: 500,
@@ -493,17 +495,23 @@ function getUpdateStatePath(): string {
 }
 
 const recoveryFS = createUpdateRecoveryFileSystem(fs.promises);
-const installedExecutable = process.env.APPIMAGE || process.execPath;
+let installedExecutable = process.env.APPIMAGE || process.execPath;
 const {
     installedExecutableDigest,
     installedExecutableArtifactRef,
     persistUpdateReceipt,
 } = createUpdateReceiptHandlers({
     appID: APP_CONFIG.APP_ID, installedExecutable,
-    openExecutable: file => fs.createReadStream(file),
+    openExecutable: () => fs.createReadStream(installedExecutable),
     env: process.env, fetch, recoveryFS, getUpdateReceiptPath, recordTelemetry,
 });
+const updateTrial = process.platform === "linux" && process.env.APPIMAGE &&
+    UPDATE_CONFIG.PROVIDER === "generic" && UPDATE_CONFIG.CHANNEL === "stable" &&
+    /^https:\/\/[^/]+\/.*updates\/[^/]+\/stable\/?$/.test(UPDATE_CONFIG.SERVER_URL)
+    ? createUpdateTrial({ userData: app.getPath("userData"), image: process.env.APPIMAGE, version: APP_CONFIG.APP_VERSION, server: UPDATE_CONFIG.SERVER_URL })
+    : undefined;
 const desktopUpdater = createDesktopUpdater({
+    trial: updateTrial,
     appConfig: APP_CONFIG, updateConfig: UPDATE_CONFIG, isUpdateApplyTest,
     getMainWindow: () => mainWindow,
     getUpdater: () => autoUpdater,
@@ -1704,7 +1712,7 @@ app.whenReady().then(async () => {
         console.log(`[Desktop App] Version: ${APP_CONFIG.APP_VERSION}`);
         updateSplashStatus("initializing");
         systemTrayAvailable = installDesktopMenus({
-            appConfig: APP_CONFIG, updatesEnabled: desktopUpdater.enabled, updateChannel: UPDATE_CONFIG.CHANNEL,
+            updateTrial, appConfig: APP_CONFIG, updatesEnabled: desktopUpdater.enabled, updateChannel: UPDATE_CONFIG.CHANNEL,
             fileCommands: !isDeviceControl,
             revealWindow: mode => { void activateMainWindow(mode); },
             companion: Boolean(NATIVE_EXTENSION_CONFIG), diagnosticsEnabled: RUNTIME_CONTROL.ENABLED,
@@ -1884,15 +1892,29 @@ app.whenReady().then(async () => {
         }
 
         console.log(`[Desktop App] ${APP_CONFIG.APP_DISPLAY_NAME} ready!`);
+        if (updateTrial) {
+            try {
+                await updateTrial.finish(true);
+            } catch {
+                await recordTelemetry("trial_confirmation_unavailable", {}, "warn");
+                // The supervisor returns to the verified predecessor when
+                // the candidate exits without committing its rename.
+                if (updateTrial.awaitingCommit) { app.quit(); return; }
+            }
+            installedExecutable = updateTrial.installedPath;
+            process.env.APPIMAGE = installedExecutable;
+        }
         await finalizeUpdateReceipt();
         setupAutoUpdater();
         void recordTelemetry("app_ready", { serverUrl: targetUrl, bundled: isBundledMode });
     } catch (error) {
+        await updateTrial?.finish(false).catch(() => undefined);
         console.error("[Desktop App] Startup error:", error);
         if (runtimeProcess) await shutdownRuntime();
         if (serverProcess) { serverProcess.kill(); serverProcess = null; }
         void recordTelemetry("startup_error", { message: String(error) }, "error");
         await telemetryRecorder?.recordSessionOutcome(String(error));
+        if (updateTrial?.awaitingCommit) { app.quit(); return; }
         const exitInfo = exitTracker?.info;
         showSplashError("Startup Error", `Failed to start ${APP_CONFIG.APP_DISPLAY_NAME}: ${error}`, { recoverable: true, suggestion: "Try restarting the application.", logs: buildStartupErrorLogs(), ...(exitInfo?.stderr ? { stderr: exitInfo.stderr } : {}), ...(exitInfo && exitInfo.code != null ? { exitCode: exitInfo.code } : {}) });
         setupSplashErrorHandlers({ recoverable: true, includeStderr: true });

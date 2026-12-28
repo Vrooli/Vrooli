@@ -108,6 +108,11 @@ var remoteProfileProxyAllowlist = []string{
 	"/landing_page_business_suite.v1.MetricsService/GetTrafficBreakdown",
 	"/landing_page_business_suite.v1.AdminRevenueService/GetRevenueSummary",
 	"/landing_page_business_suite.v1.BusinessDigestService/GetBusinessDigest",
+	// The release path publishes the signed list of apps through the same
+	// profile that uploads packages.
+	"/landing_page_business_suite.v1.AppListReleaseService/PrepareAppList",
+	"/landing_page_business_suite.v1.AppListReleaseService/PublishAppList",
+	"/landing_page_business_suite.v1.AppListReleaseService/WithdrawApp",
 }
 
 var remoteProfileProxyAllowedHeaders = map[string]bool{

@@ -1,24 +1,22 @@
-// Package apphealth reads the deployed scenario's own health endpoint body.
+// Package apphealth asks a deployed scenario's public names for its own health
+// answer, and says who gave it: see Verdict. It is the only place that decides
+// whether a website works.
 //
-// A 2xx status code proves the application answers; it does not prove the
-// application can do its job. A scenario that cannot reach its mail provider,
+// A 2xx status code proves neither that the application answers nor that it
+// can do its job. A scenario that cannot reach its mail provider,
 // its payment provider or any other declared dependency still answers 200
 // with "status": "degraded" and a failing dependency. Discarding that body is
 // how a deployment whose customer sign-in is broken reports clean.
 //
-// This package never fails a deployment. A failing dependency is an operator
-// warning: the deployment is running, one declared capability is not. The
+// A failing dependency never fails a deployment. It is an operator warning: the deployment is running, one declared capability is not. The
 // report carries an Unavailable reason when the body could not be read or
 // parsed, which is distinct from "every dependency passes" and must never be
 // rendered as a pass.
 package apphealth
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
-	"io"
-	"net/http"
 	"sort"
 	"strings"
 	"time"
@@ -204,42 +202,4 @@ func firstNonEmpty(values ...string) string {
 		}
 	}
 	return ""
-}
-
-// Fetch reads one health endpoint. Transport and status-code problems are
-// Unavailable, never a pass: the reachability verdict belongs to the
-// readiness and transport checks, which observe it directly.
-func Fetch(ctx context.Context, client *http.Client, url string, timeout time.Duration) Report {
-	now := time.Now().UTC()
-	url = strings.TrimSpace(url)
-	if url == "" {
-		return unavailable(url, "no application health URL is known for this deployment", now)
-	}
-	if client == nil {
-		client = &http.Client{Timeout: timeout}
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	if err != nil {
-		return unavailable(url, "the application health URL could not be requested", now)
-	}
-	resp, err := client.Do(req)
-	if err != nil {
-		return unavailable(url, "the application health endpoint could not be reached", now)
-	}
-	defer resp.Body.Close()
-	body, readErr := io.ReadAll(io.LimitReader(resp.Body, maxBodyBytes))
-	if readErr != nil {
-		return unavailable(url, "the application health body could not be read", now)
-	}
-	report := Parse(url, body, now)
-	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
-		// A non-2xx health response is the readiness check's verdict to give.
-		// Keep whatever dependencies the body disclosed, but never let this
-		// path look like a successful observation.
-		if report.Unavailable {
-			return unavailable(url, fmt.Sprintf("the application health endpoint returned %s", resp.Status), now)
-		}
-		report.Reason = fmt.Sprintf("the application health endpoint returned %s", resp.Status)
-	}
-	return report
 }

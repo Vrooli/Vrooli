@@ -6,6 +6,7 @@ import (
 	"errors"
 	"time"
 
+	"compute-manager/internal/enroll"
 	"compute-manager/internal/meter"
 	"compute-manager/internal/plain"
 	"compute-manager/internal/provider"
@@ -266,14 +267,23 @@ type Allowance interface {
 
 // Bridge joins a rented computer.
 type Bridge interface {
+	// JoinsRented says that the Bridge running now would join a rented server.
+	// Not knowing is no.
+	JoinsRented(ctx context.Context) bool
 	// FirstBoot is the start-up script that lets Bridge in.
 	FirstBoot(ctx context.Context) (string, error)
 	// RegisterRental finds or makes Bridge's entry for this address, and
 	// refuses one that belonged to an earlier computer there.
-	RegisterRental(ctx context.Context, host string, since time.Time) (string, error)
+	RegisterRental(ctx context.Context, host string, port int, since time.Time) (string, error)
 	FindOnboarding(ctx context.Context, host, machineID string) (Onboarding, bool, error)
-	StartOnboarding(ctx context.Context, host, user, machineID string) (string, error)
+	StartOnboarding(ctx context.Context, computer enroll.Computer) (string, error)
 	GetOnboarding(ctx context.Context, operationID string) (Onboarding, error)
+	// Delivery says whether the apps a rented computer is sent arrived there, as
+	// the latest join of it tells.
+	Delivery(ctx context.Context, host, machineID string) (Delivery, error)
+	// Leave takes a computer that no longer exists out of Bridge: its node is
+	// revoked and its entry removed. Asking again after it is done succeeds.
+	Leave(ctx context.Context, machineID string) error
 }
 
 // Programs puts System Monitor on a joined computer, which is what runs tasks
@@ -307,6 +317,14 @@ const (
 // Onboarding is what Bridge says about one join.
 type Onboarding struct{ OperationID, MachineID, Host, User, State string }
 
+// Delivery is what the latest join of a computer did with its apps. Running
+// means it is not over, Missing that it is and they are not there. Ended says
+// when it was over.
+type Delivery struct {
+	Running, Missing bool
+	Ended            time.Time
+}
+
 // Credits holds and settles Vrooli credit. Only rentals marked with that
 // payer use it.
 type Credits interface {
@@ -329,6 +347,8 @@ func (r *Refusal) Error() string { return r.Reason }
 
 var (
 	ErrNotFound = errors.New("no such rental or operation")
+	// ErrRefused is Bridge saying that it started nothing.
+	ErrRefused = errors.New("Bridge refused to start")
 	// ErrReviewChanged means what was shown is no longer what would happen, or
 	// that it happened already.
 	ErrReviewChanged = errors.New("something changed since you looked, or this was already done. Look again before you decide")

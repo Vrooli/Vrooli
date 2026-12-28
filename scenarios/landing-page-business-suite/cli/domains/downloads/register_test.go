@@ -15,9 +15,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vrooli/cli-core/cliapp"
 	"landing-page-business-suite/cli/internal/support"
 	testutil "landing-page-business-suite/cli/internal/testutil"
+
+	"github.com/vrooli/cli-core/cliapp"
 )
 
 func TestRegisterExposesValidCommandGroup(t *testing.T) {
@@ -31,7 +32,6 @@ func TestRunUploadManagedCommitsDigestsFromPresignedPut(t *testing.T) {
 	payload := []byte("the exact managed release artifact")
 	var uploaded []byte
 	var commit map[string]any
-	var applied map[string]any
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/api/v1/admin/download-artifacts/presign-upload":
@@ -49,13 +49,8 @@ func TestRunUploadManagedCommitsDigestsFromPresignedPut(t *testing.T) {
 			}
 			w.Header().Set("Content-Type", "application/json")
 			io.WriteString(w, `{"id":41}`)
-		case "/api/v1/admin/download-assets/apply":
-			if err := json.NewDecoder(r.Body).Decode(&applied); err != nil {
-				t.Errorf("decode apply payload: %v", err)
-			}
-			w.Header().Set("Content-Type", "application/json")
-			io.WriteString(w, `{}`)
 		default:
+			t.Errorf("unexpected request during upload: %s", r.URL.Path)
 			http.NotFound(w, r)
 		}
 	}))
@@ -96,9 +91,7 @@ func TestRunUploadManagedCommitsDigestsFromPresignedPut(t *testing.T) {
 	if got := commit["sha512"]; got != base64.StdEncoding.EncodeToString(expectedSHA512[:]) {
 		t.Fatalf("commit sha512 = %v", got)
 	}
-	if got := applied["artifact_id"]; got != float64(41) {
-		t.Fatalf("applied artifact id = %v, want 41", got)
-	}
+
 }
 
 func TestArtifactDigestReaderHashesExactlyTheStreamedBytes(t *testing.T) {

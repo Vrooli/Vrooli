@@ -37,7 +37,7 @@ describe('userAuthRoutes', () => {
   it('loads the customer login route through the route error and profiler boundary', async () => {
     renderRoute('/auth/login');
     expect(await screen.findByTestId('email-input')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Sign in to /);
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Sign in$/);
   });
 
   it('loads the administrator login route', async () => {

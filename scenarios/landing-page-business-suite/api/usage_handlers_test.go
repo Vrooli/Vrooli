@@ -40,8 +40,11 @@ func usageReportHandler(svc *commerce.UsageService) http.HandlerFunc {
 	return billinghttp.ReportUsage(svc, deps)
 }
 
-func usageCheckHandler(svc *commerce.UsageService) http.HandlerFunc {
-	return billinghttp.CheckLimit(svc, usageHTTPDependencies())
+// The tier comes from the subscription authority, never from the request.
+func usageCheckHandler(svc *commerce.UsageService, tier string) http.HandlerFunc {
+	deps := usageHTTPDependencies()
+	deps.SubscriptionTier = func(context.Context, string) (string, error) { return tier, nil }
+	return billinghttp.CheckLimit(svc, deps)
 }
 
 func usageSummaryHandler(svc *commerce.UsageService) http.HandlerFunc {
@@ -218,9 +221,9 @@ func TestHandleCheckLimit_ValidCheck_ReturnsCanProceedAndRemaining(t *testing.T)
 		t.Fatalf("Failed to seed usage: %v", err)
 	}
 
-	handler := usageCheckHandler(svc)
+	handler := usageCheckHandler(svc, "solo")
 
-	req := requestWithUserAuth(http.MethodGet, "/api/v1/usage/check?tier=solo&limit_key=compute_minutes", nil, "user@example.com")
+	req := requestWithUserAuth(http.MethodGet, "/api/v1/usage/check?limit_key=compute_minutes", nil, "user@example.com")
 	w := httptest.NewRecorder()
 	handler(w, req)
 
@@ -254,9 +257,9 @@ func TestHandleCheckLimit_UserAtLimit_ReturnsCanProceedFalse(t *testing.T) {
 		t.Fatalf("Failed to seed usage: %v", err)
 	}
 
-	handler := usageCheckHandler(svc)
+	handler := usageCheckHandler(svc, "solo")
 
-	req := requestWithUserAuth(http.MethodGet, "/api/v1/usage/check?tier=solo&limit_key=compute_minutes", nil, "user@example.com")
+	req := requestWithUserAuth(http.MethodGet, "/api/v1/usage/check?limit_key=compute_minutes", nil, "user@example.com")
 	w := httptest.NewRecorder()
 	handler(w, req)
 
@@ -278,9 +281,9 @@ func TestHandleCheckLimit_MissingParams_Returns400(t *testing.T) {
 		svc, _, db := createTestUsageService(t)
 		defer db.Close()
 
-		handler := usageCheckHandler(svc)
+		handler := usageCheckHandler(svc, "solo")
 
-		req := requestWithUserAuth(http.MethodGet, "/api/v1/usage/check?tier=solo", nil, "user@example.com")
+		req := requestWithUserAuth(http.MethodGet, "/api/v1/usage/check", nil, "user@example.com")
 		w := httptest.NewRecorder()
 		handler(w, req)
 
@@ -292,10 +295,10 @@ func TestHandleCheckLimit_Unauthenticated_Returns401(t *testing.T) {
 	svc, _, db := createTestUsageService(t)
 	defer db.Close()
 
-	handler := usageCheckHandler(svc)
+	handler := usageCheckHandler(svc, "solo")
 
 	// Request without auth context
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/usage/check?tier=solo&limit_key=compute_minutes", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/usage/check?limit_key=compute_minutes", nil)
 	w := httptest.NewRecorder()
 	handler(w, req)
 
@@ -308,9 +311,9 @@ func TestHandleCheckLimit_UnlimitedTier_ReturnsNegativeOneRemaining(t *testing.T
 
 	seedTestUsageTierLimits(t, db)
 
-	handler := usageCheckHandler(svc)
+	handler := usageCheckHandler(svc, "business")
 
-	req := requestWithUserAuth(http.MethodGet, "/api/v1/usage/check?tier=business&limit_key=compute_minutes", nil, "user@example.com")
+	req := requestWithUserAuth(http.MethodGet, "/api/v1/usage/check?limit_key=compute_minutes", nil, "user@example.com")
 	w := httptest.NewRecorder()
 	handler(w, req)
 
@@ -567,9 +570,9 @@ func TestHandleCheckLimit_ResponseFormat(t *testing.T) {
 
 	seedTestUsageTierLimits(t, db)
 
-	handler := usageCheckHandler(svc)
+	handler := usageCheckHandler(svc, "solo")
 
-	req := requestWithUserAuth(http.MethodGet, "/api/v1/usage/check?tier=solo&limit_key=compute_minutes", nil, "user@example.com")
+	req := requestWithUserAuth(http.MethodGet, "/api/v1/usage/check?limit_key=compute_minutes", nil, "user@example.com")
 	w := httptest.NewRecorder()
 	handler(w, req)
 

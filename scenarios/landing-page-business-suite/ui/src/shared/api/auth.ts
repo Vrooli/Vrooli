@@ -433,3 +433,21 @@ export function reviewHostedAccount(requestId: string) {
 export function decideHostedAccount(requestId: string, revision: string, action: 'approve' | 'deny') {
   return apiPost<void>('/auth/hosted/consent', { action, request_id: requestId, revision });
 }
+
+/** The computer that holds a sign-in code, as the approval page shows it. */
+export interface DeviceReview {
+  computer: string;
+  address: string;
+  country: string;
+  account: string;
+  expires_at: string;
+  revision: string;
+}
+
+export function reviewDeviceSignIn(userCode: string) {
+  return apiPost<DeviceReview>('/auth/device/consent', { action: 'review', user_code: userCode });
+}
+
+export function decideDeviceSignIn(userCode: string, revision: string, action: 'approve' | 'deny') {
+  return apiPost<void>('/auth/device/consent', { action, user_code: userCode, revision });
+}

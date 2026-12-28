@@ -383,7 +383,7 @@ func TestStart_OnboardingHandoffReceivesIdentityAndAppliesReturnedSelection(t *t
 	require.Equal(t, onboard.StateSucceeded, op.State)
 	require.Equal(t, onboarding.HandoffRequest{Target: testNodeID, MachineID: "machine-1", NodeID: testNodeID, NodeKind: "agent"}, handoff.request)
 	require.Len(t, driver.commands, 2)
-	require.Contains(t, driver.commands[0], "wizard commit --selection")
+	require.Contains(t, driver.commands[0], "handoff apply --selection")
 	require.Contains(t, driver.commands[0], "$HOME/.vrooli/bin/vrooli-onboarding")
 	require.Contains(t, driver.commands[1], "readiness --json")
 	require.Contains(t, driver.commands[1], "$HOME/.vrooli/bin/vrooli-onboarding")
@@ -399,14 +399,13 @@ func TestStart_OnboardingHandoffReceivesIdentityAndAppliesReturnedSelection(t *t
 	require.True(t, applied, "returned onboarding selection must be represented in durable operation history")
 }
 
-func TestStart_ThreadsPostureDefaultScopesIntoPairing(t *testing.T) {
+func TestStart_AComputerThatJoinsIsNotLimited(t *testing.T) {
 	repo := mocks.NewFakeRepository()
 	driver := &mocks.FakeSSHDriver{RunBootstrapMarkers: successMarkers(testNodeID)}
 	issuer := &mocks.FakeCodeIssuer{Code: testCode}
 	confirmer := &mocks.FakeOnlineConfirmer{Online: true}
 	svc := onboard.NewService(repo, driver, issuer, confirmer, schedule.System(),
 		onboard.WithEnrollmentResolver(fixedEnrollmentResolver{nodeID: testNodeID, paired: true}),
-		onboard.WithDefaultScopes([]string{"vrooli-bridge:read", "vrooli-bridge:write"}),
 		onboard.WithRevisionResolver(&fakeRevResolver{}),
 	)
 
@@ -414,30 +413,31 @@ func TestStart_ThreadsPostureDefaultScopesIntoPairing(t *testing.T) {
 	require.NoError(t, err)
 	op := waitTerminal(t, svc, dec.OpID)
 	require.Equal(t, onboard.StatePaired, op.State)
-	require.Equal(t, []string{"vrooli-bridge:read", "vrooli-bridge:write"}, issuer.LastParams.Scopes)
-	requireArgPair(t, driver.CapturedArgs, "--presence-only", "false")
+	require.Empty(t, issuer.LastParams.Scopes, "pairing gives a computer that joins full control")
+	for _, arg := range driver.CapturedArgs {
+		require.NotContains(t, arg, "limit")
+	}
 }
 
-func TestStart_ReEnrollmentUsesExistingApprovedScopesInsteadOfPostureDefaults(t *testing.T) {
-	repo := mocks.NewFakeRepository()
-	driver := &mocks.FakeSSHDriver{RunBootstrapMarkers: successMarkers(testNodeID)}
-	issuer := &mocks.FakeCodeIssuer{Code: testCode}
-	confirmer := &mocks.FakeOnlineConfirmer{Online: true}
-	svc := onboard.NewService(repo, driver, issuer, confirmer, schedule.System(),
-		onboard.WithEnrollmentResolver(fixedEnrollmentResolver{nodeID: testNodeID, paired: true}),
-		onboard.WithDefaultScopes([]string{"vrooli-bridge:read", "vrooli-bridge:write"}),
-		onboard.WithRevisionResolver(&fakeRevResolver{}),
-	)
+func TestStart_JoiningAgainKeepsWhatTheComputerMayDo(t *testing.T) {
+	for _, scopes := range [][]string{nil, {}, {"vrooli-bridge:read", "scenario-to-cloud:read"}} {
+		repo := mocks.NewFakeRepository()
+		driver := &mocks.FakeSSHDriver{RunBootstrapMarkers: successMarkers(testNodeID)}
+		issuer := &mocks.FakeCodeIssuer{Code: testCode}
+		confirmer := &mocks.FakeOnlineConfirmer{Online: true}
+		svc := onboard.NewService(repo, driver, issuer, confirmer, schedule.System(),
+			onboard.WithEnrollmentResolver(fixedEnrollmentResolver{nodeID: testNodeID, paired: true}),
+			onboard.WithRevisionResolver(&fakeRevResolver{}),
+		)
 
-	in := validInput()
-	in.PairingScopesSet = true
-	in.PairingScopes = []string{"vrooli-bridge:read", "scenario-to-cloud:read"}
-	dec, err := svc.Start(context.Background(), in)
-	require.NoError(t, err)
-	op := waitTerminal(t, svc, dec.OpID)
-	require.Equal(t, onboard.StatePaired, op.State)
-	require.Equal(t, in.PairingScopes, issuer.LastParams.Scopes)
-	requireArgPair(t, driver.CapturedArgs, "--presence-only", "false")
+		in := validInput()
+		in.PairingScopes = scopes
+		dec, err := svc.Start(context.Background(), in)
+		require.NoError(t, err)
+		op := waitTerminal(t, svc, dec.OpID)
+		require.Equal(t, onboard.StatePaired, op.State)
+		require.Equal(t, in.PairingScopes, issuer.LastParams.Scopes)
+	}
 }
 
 func TestStart_ProvisionSudoThreadsAndNamesOutcome(t *testing.T) {
@@ -935,4 +935,79 @@ func TestStart_RemoteFailureWithoutBlockersStillFails(t *testing.T) {
 	op := waitTerminal(t, svc, dec.OpID)
 	require.Equal(t, onboard.StateFailed, op.State)
 	require.Equal(t, onboard.FailureOnboarding, op.FailureReason)
+}
+
+// A later check may find a missing credential on the same machine where an
+// application failed. That does not turn the failed change into an applied one.
+func TestStart_FailedChangeCannotBeHiddenByReadinessBlockers(t *testing.T) {
+	blocked := "configuration is not complete: 1 blocking item(s) remain; blockers: readiness credential_store — still checking"
+	for _, tc := range []struct {
+		name  string
+		apply onboarding.Result
+	}{
+		{"start failed", onboarding.Result{ExitCode: 1, Stderr: "1 of 3 steps were not done", Stdout: `{"items":[{"name":"system-monitor","disposition":"done"},{"name":"vrooli-bridge","disposition":"failed","error":"dependency did not start"}]}`}},
+		{"setup refused", onboarding.Result{ExitCode: 1, Stderr: strings.Repeat("building packages\n", 1024) + "scenario setup failed"}},
+		{"reported failed step", onboarding.Result{ExitCode: onboarding.ExitConfigurationIncomplete, Stderr: blocked, Stdout: `{"items":[{"name":"vrooli-bridge","disposition":"failed"}]}`}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			driver := &onboardingRunnerDriver{
+				FakeSSHDriver: &mocks.FakeSSHDriver{RunBootstrapMarkers: successMarkers(testNodeID)},
+				results:       []onboarding.Result{tc.apply, {ExitCode: onboarding.ExitConfigurationIncomplete, Stderr: blocked, Stdout: `{"diagnostic":"full readiness report"}`}},
+			}
+			svc := onboard.NewService(mocks.NewFakeRepository(), driver, &mocks.FakeCodeIssuer{Code: testCode}, &mocks.FakeOnlineConfirmer{Online: true}, schedule.System(),
+				onboard.WithEnrollmentResolver(fixedEnrollmentResolver{nodeID: testNodeID, paired: true}),
+				onboard.WithOnboardingHandoff(&recordingHandoff{selection: onboarding.Selection{Scenarios: []string{"vrooli-bridge"}, Apply: true}}),
+				onboard.WithRevisionResolver(&fakeRevResolver{}),
+			)
+			in := validInput()
+			in.MachineID = "machine-1"
+			dec, err := svc.Start(context.Background(), in)
+			require.NoError(t, err)
+			op := waitTerminal(t, svc, dec.OpID)
+			require.Equal(t, onboard.StateFailed, op.State)
+			require.Equal(t, onboard.FailureOnboarding, op.FailureReason)
+			require.Equal(t, testNodeID, op.NodeID)
+			require.LessOrEqual(t, len(op.FailureDetail), 8*1024)
+			require.NotContains(t, op.FailureDetail, "full readiness report")
+			if tc.name == "setup refused" {
+				require.Contains(t, op.FailureDetail, "scenario setup failed")
+			}
+			_, events, err := svc.GetOp(t.Context(), dec.OpID)
+			require.NoError(t, err)
+			for _, event := range events {
+				if event.Status == onboard.StepStatusFailed {
+					require.NotEmpty(t, event.Detail)
+					require.Less(t, len(event.Detail), 512)
+					require.NotContains(t, event.Detail, "\n")
+					require.NotContains(t, event.Detail, "full readiness report")
+				}
+			}
+			if tc.apply.Stdout != "" {
+				require.NotEmpty(t, op.ConfigurationDispositions)
+				require.Equal(t, "failed", op.ConfigurationDispositions[len(op.ConfigurationDispositions)-1].Disposition)
+			}
+		})
+	}
+}
+
+// A join-only setup installs nothing that could apply a selection, so what the
+// control plane itself would choose is not asked for either.
+func TestStart_JoinOnlySetupAsksForNoSelection(t *testing.T) {
+	repo := mocks.NewFakeRepository()
+	driver := &mocks.FakeSSHDriver{RunBootstrapMarkers: successMarkers(testNodeID)}
+	handoff := &recordingHandoff{selection: onboarding.Selection{Scenarios: []string{"vrooli-bridge"}, Apply: true}}
+	svc := onboard.NewService(repo, driver, &mocks.FakeCodeIssuer{Code: testCode}, &mocks.FakeOnlineConfirmer{Online: true}, schedule.System(),
+		onboard.WithEnrollmentResolver(fixedEnrollmentResolver{nodeID: testNodeID, paired: true}),
+		onboard.WithOnboardingHandoff(handoff),
+		onboard.WithRevisionResolver(&fakeRevResolver{}),
+		onboard.WithWorkingTreeSource(&mocks.FakeWorkingTreeSource{}),
+		onboard.WithArtifactBuilder(&mocks.FakeArtifactBuilder{}),
+	)
+	in := validInput()
+	in.SetupPreset = "presence"
+	in.SourceMode = onboard.SourceModeWorkingTree
+	dec, err := svc.Start(context.Background(), in)
+	require.NoError(t, err)
+	require.Equal(t, onboard.StatePaired, waitTerminal(t, svc, dec.OpID).State)
+	require.Empty(t, handoff.request)
 }

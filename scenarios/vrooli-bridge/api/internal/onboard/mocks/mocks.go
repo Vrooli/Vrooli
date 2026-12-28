@@ -129,6 +129,7 @@ func (f *FakeRepository) Update(_ context.Context, op onboard.Op) (onboard.Op, e
 	existing.NodeID = op.NodeID
 	existing.FailureReason = op.FailureReason
 	existing.FailureDetail = op.FailureDetail
+	existing.ConfigurationDispositions = append([]onboarding.Disposition(nil), op.ConfigurationDispositions...)
 	existing.ExitCode = op.ExitCode
 	existing.StartedAt = op.StartedAt
 	existing.FinishedAt = op.FinishedAt
@@ -210,6 +211,11 @@ type FakeSSHDriver struct {
 	RemoteArtifacts     onboard.RemoteArtifacts
 	PushArtifactsCalls  int
 	CapturedArtifacts   onboard.ArtifactPushParams
+	// OtherSourceTimes is how often the staged program answers that the files
+	// beside it are of another version.
+	OtherSourceTimes      int
+	BuiltFromCalls        int
+	DiscardArtifactsCalls int
 
 	// Captured for assertions.
 	CapturedPairingCode   []byte
@@ -223,6 +229,7 @@ type FakeSSHDriver struct {
 	AdmissionResults      []onboard.AdmissionResult
 	AdmissionErr          error
 	AdmissionCalls        int
+	SentApps              []SentApp
 }
 
 var _ onboard.SSHDriver = (*FakeSSHDriver)(nil)
@@ -290,6 +297,25 @@ func (d *FakeSSHDriver) ProbeEndpoint(_ context.Context, _ onboard.Conn, endpoin
 	return result, nil
 }
 
+// SentApp is one package the fake was given.
+type SentApp struct{ App, Archive, TreeDir string }
+
+func (d *FakeSSHDriver) SendApp(_ context.Context, _ onboard.Conn, _ onboard.NodePlatform, app, archive, treeDir string) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.SentApps = append(d.SentApps, SentApp{app, archive, treeDir})
+	return nil
+}
+
+// FakeAppPackager makes packages out of nothing.
+type FakeAppPackager struct{ ReadyErr, PackageErr error }
+
+func (p *FakeAppPackager) Ready(context.Context, string) error { return p.ReadyErr }
+
+func (p *FakeAppPackager) Package(_ context.Context, app string, _ onboard.NodePlatform) (string, func(), error) {
+	return app + ".tar.gz", func() {}, p.PackageErr
+}
+
 func (d *FakeSSHDriver) SyncTree(ctx context.Context, p onboard.SyncParams) (onboard.SyncResult, error) {
 	d.mu.Lock()
 	d.SyncTreeCalls++
@@ -311,6 +337,20 @@ func (d *FakeSSHDriver) SyncTree(ctx context.Context, p onboard.SyncParams) (onb
 		}
 	}
 	return res, nil
+}
+
+func (d *FakeSSHDriver) BuiltFrom(context.Context, onboard.Conn, onboard.NodePlatform, string, string) (bool, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.BuiltFromCalls++
+	return d.BuiltFromCalls > d.OtherSourceTimes, nil
+}
+
+func (d *FakeSSHDriver) DiscardArtifacts(context.Context, onboard.Conn, onboard.NodePlatform, onboard.RemoteArtifacts) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.DiscardArtifactsCalls++
+	return nil
 }
 
 func (d *FakeSSHDriver) DetectPlatform(_ context.Context, _ onboard.Conn) (onboard.NodePlatform, error) {
@@ -429,17 +469,23 @@ func (f *FakeCodeIssuer) Issue(_ context.Context, p onboard.IssueParams) ([]byte
 type FakeWorkingTreeSource struct {
 	Snapshot_ onboard.WorkingTreeSnapshot
 	Err       error
-	Calls     int
+	// Digests are those of one snapshot after the other; the last one stays.
+	Digests         []string
+	Calls, Released int
 }
 
 var _ onboard.WorkingTreeSource = (*FakeWorkingTreeSource)(nil)
 
-func (f *FakeWorkingTreeSource) Snapshot(_ context.Context, _ *onboard.NodePlatform) (onboard.WorkingTreeSnapshot, error) {
+func (f *FakeWorkingTreeSource) Snapshot(_ context.Context, _ *onboard.NodePlatform) (onboard.WorkingTreeSnapshot, func(), error) {
 	f.Calls++
 	if f.Err != nil {
-		return onboard.WorkingTreeSnapshot{}, f.Err
+		return onboard.WorkingTreeSnapshot{}, nil, f.Err
 	}
-	return f.Snapshot_, nil
+	snapshot := f.Snapshot_
+	if len(f.Digests) > 0 {
+		snapshot.Digest = f.Digests[min(f.Calls, len(f.Digests))-1]
+	}
+	return snapshot, func() { f.Released++ }, nil
 }
 
 // FakeArtifactBuilder records the one target/root requested by working-tree
@@ -447,8 +493,10 @@ func (f *FakeWorkingTreeSource) Snapshot(_ context.Context, _ *onboard.NodePlatf
 type FakeArtifactBuilder struct {
 	Result onboard.PrebuiltArtifacts
 	Err    error
-	Calls  int
-	Last   onboard.ArtifactBuildParams
+	// ErrTimes is how many builds fail; 0 is every one.
+	ErrTimes int
+	Calls    int
+	Last     onboard.ArtifactBuildParams
 }
 
 var _ onboard.ArtifactBuilder = (*FakeArtifactBuilder)(nil)
@@ -456,7 +504,7 @@ var _ onboard.ArtifactBuilder = (*FakeArtifactBuilder)(nil)
 func (f *FakeArtifactBuilder) Build(_ context.Context, p onboard.ArtifactBuildParams) (onboard.PrebuiltArtifacts, error) {
 	f.Calls++
 	f.Last = p
-	if f.Err != nil {
+	if f.Err != nil && (f.ErrTimes == 0 || f.Calls <= f.ErrTimes) {
 		return onboard.PrebuiltArtifacts{}, f.Err
 	}
 	if f.Result.Vrooli == "" {

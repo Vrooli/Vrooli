@@ -57,6 +57,7 @@ func (s *Server) startAuthJanitor() func() {
 					purges = append(purges,
 						purgeTask{"native_auth_grants", s.nativeGrants.PurgeExpired},
 						purgeTask{"hosted_account_approvals", s.nativeGrants.PurgeExpiredHosted},
+						purgeTask{"device_sign_ins", s.nativeGrants.PurgeExpiredDevices},
 					)
 				}
 				purges = append(purges, purgeTask{"auth_email_payloads", func(ctx context.Context) (int64, error) {

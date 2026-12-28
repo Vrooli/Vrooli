@@ -180,6 +180,9 @@ func TestEventSequencesAreReconciledAcrossTypedCommands(t *testing.T) {
 
 	_, err = svc.AppendEvent(ctx, cleanup.Event{OperationID: op.ID, Kind: cleanup.EventExit, Sequence: 2, ExitCode: 0})
 	require.NoError(t, err)
+	// Nothing completes until the frozen plan is confirmed and applying.
+	_, err = svc.Confirm(ctx, cleanup.ConfirmInput{ID: op.ID, Target: op.Target, PlanHash: parsed.PlanHash, SealedPassphrase: []byte("opaque"), OperatorID: "operator-1"})
+	require.NoError(t, err)
 	receipt, err := json.Marshal(map[string]any{
 		"plan_id": op.ID, "plan_hash": parsed.PlanHash, "target": op.Target, "scope": op.Scope,
 		"authorizing_user": "operator-1", "removed": []any{}, "preserved": []any{},
@@ -304,6 +307,13 @@ func TestWaitWakesFromSharedOperationCoordinator(t *testing.T) {
 	ctx := context.Background()
 	op, err := svc.Start(ctx, cleanup.StartInput{MachineID: "machine-wait", NodeID: "node-1", Target: "minimouse", Scope: "all"}, "operator-1")
 	require.NoError(t, err)
+	plan := []byte(`{"remove":[],"keep":[],"cannot_attribute":[]}`)
+	parsed, err := cleanup.ParseFrozenPlan(plan)
+	require.NoError(t, err)
+	_, err = svc.AppendEvent(ctx, cleanup.Event{OperationID: op.ID, Kind: cleanup.EventPlan, Sequence: 1, PlanJSON: plan, Status: "planned"})
+	require.NoError(t, err)
+	_, err = svc.Confirm(ctx, cleanup.ConfirmInput{ID: op.ID, Target: op.Target, PlanHash: parsed.PlanHash, SealedPassphrase: []byte("opaque"), OperatorID: "operator-1"})
+	require.NoError(t, err)
 	result := make(chan cleanup.Operation, 1)
 	go func() {
 		finished, timedOut, waitErr := svc.Wait(ctx, op.ID, time.Second)
@@ -313,7 +323,7 @@ func TestWaitWakesFromSharedOperationCoordinator(t *testing.T) {
 		}
 		result <- finished
 	}()
-	_, err = svc.AppendEvent(ctx, cleanup.Event{OperationID: op.ID, Kind: cleanup.EventExit, Sequence: 1, ExitCode: 0})
+	_, err = svc.AppendEvent(ctx, cleanup.Event{OperationID: op.ID, Kind: cleanup.EventExit, Sequence: 2, ExitCode: 0})
 	require.NoError(t, err)
 	require.Equal(t, cleanup.StatusCompleted, (<-result).Status)
 }

@@ -4,6 +4,7 @@ package rehearsal
 
 import (
 	"database/sql"
+	"fmt"
 	"math"
 	"slices"
 	"strings"
@@ -14,6 +15,7 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
+	activityv1 "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/activity"
 	computersv1 "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/computers"
 	rentalv1 "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/rental"
 	tasksv1 "github.com/vrooli/vrooli/packages/proto/gen/go/system-monitor/v1/tasks"
@@ -43,7 +45,6 @@ func (p person) spentUp() (untouched func(what string)) {
 // busy is a joined rental for an hour, with a task running on it.
 func (p person) busy(expected time.Duration) (id string, task *tasksv1.Task) {
 	p.Helper()
-	p.rentsForTasks()
 	p.startMonitor()
 	p.otherApps()
 	p.studio()
@@ -75,7 +76,7 @@ func (p person) ends(id string) time.Time {
 
 // Its task needs nearly the whole hour, so ending after it can take longer than
 // it is rented for. That time costs money too.
-func TestEndingAfterTasksStopsAtTheLimitWithCourier(real *testing.T) { // [REQ:COMPUTEM-P0-008]
+func TestEndingAfterTasksStopsAtTheLimit(real *testing.T) { // [REQ:COMPUTEM-P0-008]
 	p := ready(real)
 	id, _ := p.busy(55 * time.Minute)
 	ends := p.ends(id)
@@ -97,7 +98,7 @@ func TestEndingAfterTasksStopsAtTheLimitWithCourier(real *testing.T) { // [REQ:C
 }
 
 // A task that needs longer than the rental has left makes it longer.
-func TestALongerTaskStopsAtTheLimitWithCourier(real *testing.T) { // [REQ:COMPUTEM-P0-008]
+func TestALongerTaskStopsAtTheLimit(real *testing.T) { // [REQ:COMPUTEM-P0-008]
 	p := ready(real)
 	id, _ := p.busy(time.Minute)
 	ends := p.ends(id)
@@ -134,9 +135,8 @@ func TestALongerTaskStopsAtTheLimitWithCourier(real *testing.T) { // [REQ:COMPUT
 
 // A computer rented for one task goes with it. When the task is slow, its own
 // button keeps both for longer.
-func TestKeepingForASlowTaskStopsAtTheLimitWithCourier(real *testing.T) { // [REQ:COMPUTEM-P0-008]
+func TestKeepingForASlowTaskStopsAtTheLimit(real *testing.T) { // [REQ:COMPUTEM-P0-008]
 	p := ready(real)
-	p.rentsForTasks()
 	p.startMonitor()
 	p.studio()
 	p.install.works.Store(true)
@@ -197,9 +197,8 @@ func TestBringingBackAnEndedOneStopsAtTheLimit(real *testing.T) { // [REQ:COMPUT
 }
 
 // Both are paid for while the files move, so it can cost more before it saves.
-func TestMovingToASmallerOneStopsAtTheLimitWithCourier(real *testing.T) { // [REQ:COMPUTEM-P0-008]
+func TestMovingToASmallerOneStopsAtTheLimit(real *testing.T) { // [REQ:COMPUTEM-P0-008]
 	p := ready(real)
-	p.rentsForTasks()
 	p.startMonitor()
 	p.otherApps()
 	p.studio()
@@ -256,7 +255,14 @@ func (p person) began(id string, then time.Time) {
 // A new month counts from its first day, and nobody pressed anything. What is
 // on stays on, also over the limit, and nothing new is rented.
 func TestAComputerThatStaysOnIntoTheNextMonth(real *testing.T) { // [REQ:COMPUTEM-P0-008]
-	p := ready(real)
+	p := person{town: buildTown(real, true)}
+	p.hands = byAPI{p.town}
+	p.connect(hetzner)
+	p.setLimit("EUR", 50)
+	told := p.startHub()
+	p.startMonitor()
+	p.otherApps()
+	p.startKeeper()
 	review := must[*rentalv1.Review](p)(p.review(keep(small, "Shop")))
 	shop := must[*rentalv1.Operation](p)(p.apply(review.GetDigest(), uuid.NewString())).GetComputerId()
 	p.until("the shop's server to exist", 20*time.Second, func() bool { return p.computer(shop).GetState() == computersv1.ComputerState_COMPUTER_STATE_ON })
@@ -278,6 +284,38 @@ func TestAComputerThatStaysOnIntoTheNextMonth(real *testing.T) { // [REQ:COMPUTE
 	}
 	if all := p.cloud(hetzner).Writes; len(all) != writes {
 		p.Errorf("nobody pressed anything, and the provider was asked for %v", all[writes:])
+	}
+
+	// While something can't be read, the app forgets nothing it has told.
+	var unread string
+	defer func() {
+		if p.Failed() {
+			p.Logf("last not readable: %s", unread)
+		}
+	}()
+	p.until("everything to be readable", 60*time.Second, func() bool {
+		seen := must[*connect.Response[activityv1.ListActivityResponse]](p)(p.activity.ListActivity(p.Context(), connect.NewRequest(&activityv1.ListActivityRequest{})))
+		unread = fmt.Sprint(seen.Msg.GetProblems())
+		return len(seen.Msg.GetProblems()) == 0
+	})
+	const over = "This month is over your limit"
+	due := p.due()
+	p.until("the notice", 90*time.Second, func() bool { return len(told.about(over)) > 0 })
+	time.Sleep(65 * time.Second) // Compute Manager looks once a minute.
+	says := fmt.Sprintf("the month comes to %.2f EUR. Still there: Shop, until you end it.", float64(due.GetDue().GetMicros())/1e6)
+	if all := told.about(over); len(all) != 1 || !strings.Contains(all[0], says) {
+		p.Errorf("the person should be told once that %q, and was told %q", says, all)
+	}
+	// Room for a while, and then the same limit again.
+	p.setLimit("EUR", 50)
+	time.Sleep(65 * time.Second)
+	p.setLimit("EUR", (float64(due.GetMonthly().GetMicros())+0.5)/1e6)
+	time.Sleep(65 * time.Second)
+	if !p.noticesWork() {
+		p.Error("the app says that its notices do not work")
+	}
+	if all := told.about(over); len(all) != 1 {
+		p.Errorf("the same limit within the hour, and the person was told %q", all)
 	}
 
 	p.do(endNow(shop))

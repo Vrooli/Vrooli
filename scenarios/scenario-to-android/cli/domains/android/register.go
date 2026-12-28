@@ -47,6 +47,8 @@ func buildRequest() (map[string]string, error) {
 	}
 	return map[string]string{
 		"source_ref":             source,
+		"store_prep":             strings.TrimSpace(getenv("ANDROID_STORE_PREP")),
+		"distribution":           strings.TrimSpace(getenv("ANDROID_DISTRIBUTION")),
 		"project_kind":           strings.TrimSpace(getenv("ANDROID_PROJECT_KIND")),
 		"native_profile":         strings.TrimSpace(getenv("ANDROID_NATIVE_PROFILE")),
 		"preview_cleartext_host": strings.TrimSpace(getenv("ANDROID_PREVIEW_CLEARTEXT_HOST")),

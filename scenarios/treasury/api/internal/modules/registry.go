@@ -23,6 +23,7 @@ import (
 	bookH "treasury/handlers/book"
 	budgetH "treasury/handlers/budget"
 	capsH "treasury/handlers/capabilities"
+	computeH "treasury/handlers/compute"
 	evidenceH "treasury/handlers/evidence"
 	fundingH "treasury/handlers/funding"
 	instrumentH "treasury/handlers/instrument"
@@ -58,6 +59,7 @@ func AllEndpoints() []module.EndpointDescriptor {
 	out = append(out, healthH.Endpoints...)
 	out = append(out, capsH.Endpoints...)
 	out = append(out, agentspendH.Endpoints...)
+	out = append(out, computeH.Endpoints...)
 	out = append(out, budgetH.Endpoints...)
 	out = append(out, bookH.Endpoints...)
 	out = append(out, fundingH.Endpoints...)
@@ -127,5 +129,6 @@ func AllSchemas() []apidb.SchemaProvider {
 		apidb.SchemaProviderFunc(treasuryadminH.Schema),
 		apidb.SchemaProviderFunc(x402gateH.Schema),
 		apidb.SchemaProviderFunc(evidenceH.Schema),
+		apidb.SchemaProviderFunc(computeH.Schema),
 	}
 }

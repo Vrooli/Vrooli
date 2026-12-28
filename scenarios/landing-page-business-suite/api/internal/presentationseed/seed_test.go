@@ -12,7 +12,7 @@ import (
 func TestRecommendedSignalStudioSeedDecodesAndValidates(t *testing.T) {
 	document, err := Recommended()
 	require.NoError(t, err)
-	require.Equal(t, []string{"web-console", "system-monitor", "browser-automation-studio", "graphics-studio"}, document.Bundle.AppOrder)
+	require.Equal(t, []string{"web-console", "system-monitor", "graphics-studio"}, document.Bundle.AppOrder)
 
 	apps := make(map[string]struct {
 		enabled     bool
@@ -40,29 +40,11 @@ func TestRecommendedSignalStudioSeedDecodesAndValidates(t *testing.T) {
 		enabled     bool
 		visibility  string
 		publication string
-	}{false, "private", "draft"}, apps["browser-automation-studio"])
-	require.Equal(t, struct {
-		enabled     bool
-		visibility  string
-		publication string
 	}{false, "private", "draft"}, apps["graphics-studio"])
 
-	require.Contains(t, document.Strings["en"]["bas.preservation.source_ref"], "presentation-preservation/inventory.json#after.profile")
-	require.Equal(t, "bas-disabled-profile-migration-v1", document.Strings["en"]["bas.preservation.inventory_id"])
-	require.Equal(t, "11411b7923ceb2564935ea09710fc0c9c3655471efcaf89a41899b237d827c6e", document.Strings["en"]["bas.preservation.profile_digest_sha256"])
-	require.Contains(t, document.Strings["en"]["bas.preservation.fallback_source_ref"], "fallback/fallback.json#browser-automation-studio")
-	preservationRef := ""
-	for _, app := range document.Apps {
-		if app.Key == "browser-automation-studio" {
-			preservationRef = app.PreservationRef
-		}
-	}
-	require.Equal(t, "bas-disabled-profile-migration-v1", preservationRef)
-	require.Contains(t, document.Strings["en"]["bas.preservation.asset_ledger_ref"], "inventory.json#assetLedger")
-	require.Contains(t, document.Strings["en"]["bas.preservation.unlocated_artifacts_ref"], "inventory.json#unlocatedArtifacts")
-	require.Contains(t, document.Strings["en"]["bas.preservation.platforms"], "downloads.vrooli.local")
-	require.Contains(t, document.Strings["en"]["bas.preservation.asset_note"], "never public Asset.public_url")
-	require.NotContains(t, document.Strings["en"]["bas.preservation.testimonials"], "already using")
+	// A retired app is not offered anywhere in the seed.
+	require.NotContains(t, apps, "browser-automation-studio")
+	require.NotContains(t, string(recommendedJSON), "browser-automation-studio")
 	for _, asset := range document.Assets {
 		require.Empty(t, asset.PublicURL, "candidate review assets must not be treated as released public assets")
 	}
@@ -180,7 +162,7 @@ func TestRecommendedSignalStudioSeedResolvesAquilaAndVega(t *testing.T) {
 
 func TestRecommendedSignalStudioSeedPrivateDetailPreviewRoundTrips(t *testing.T) {
 	document := loadSeed(t)
-	for _, appKey := range []string{"browser-automation-studio", "graphics-studio"} {
+	for _, appKey := range []string{"graphics-studio"} {
 		route := "/apps/" + appKey
 		_, err := presentation.Resolve(document, presentation.ResolveRequest{Route: route})
 		require.ErrorIs(t, err, presentation.ErrNotFound)
@@ -200,7 +182,7 @@ func TestRecommendedSignalStudioSeedPrivateDetailPreviewRoundTrips(t *testing.T)
 	}
 
 	_, err := presentation.Resolve(document, presentation.ResolveRequest{
-		Route:           "/apps/browser-automation-studio",
+		Route:           "/apps/graphics-studio",
 		PreviewRevision: "recommended-draft-v1",
 	})
 	require.True(t, errors.Is(err, presentation.ErrPreviewUnauthorized))

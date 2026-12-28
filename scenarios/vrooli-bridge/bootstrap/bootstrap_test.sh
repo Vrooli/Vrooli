@@ -35,6 +35,7 @@ set -euo pipefail
 [ -n "${FAKE_VROOLI_LOG:-}" ] && printf 'argv=%s\n' "$*" >>"$FAKE_VROOLI_LOG"
 [ -n "${FAKE_VROOLI_LOG:-}" ] && printf 'source=%s\n' "${VROOLI_SOURCE_ROOT:-}" >>"$FAKE_VROOLI_LOG"
 [ -n "${FAKE_VROOLI_LOG:-}" ] && printf 'code=%s\n' "${BRIDGE_PAIRING_CODE:-}" >>"$FAKE_VROOLI_LOG"
+[ -n "${FAKE_VROOLI_LOG:-}" ] && printf 'refresh=%s\n' "${VROOLI_LOCAL_REFRESH:-}" >>"$FAKE_VROOLI_LOG"
 printf 'VBOOTSTRAP v=1 event=run-start detail="vrooli-bridge node bootstrap"\n'
 printf 'VBOOTSTRAP v=1 event=run-ok detail="node test-node paired and online"\n'
 exit "${FAKE_VROOLI_EXIT:-0}"
@@ -87,6 +88,7 @@ check "release CLI delegation exits 0" "$([ "$RC" -eq 0 ] && echo 0 || echo 1)"
 check "delegates to node join with original argv" "$(grep -Fq 'argv=node join --control-plane-url http://cp:18767 --setup-profile minimal --node-name my-node' "$RELEASE_LOG" && echo 0 || echo 1)"
 check "passes through VBOOTSTRAP markers" "$(grep -q 'event=run-ok' "$OUT" && echo 0 || echo 1)"
 check "keeps pairing code in the environment" "$(grep -Fq 'code=env-secret' "$RELEASE_LOG" && echo 0 || echo 1)"
+check "leaves vrooli's check of itself switched on" "$(grep -Fxq 'refresh=' "$RELEASE_LOG" && echo 0 || echo 1)"
 check "pairing code never appears in argv" "$(grep -Fq 'argv=node join' "$RELEASE_LOG" && ! grep -Fq 'env-secret' <(grep '^argv=' "$RELEASE_LOG") && echo 0 || echo 1)"
 
 make_fake_vrooli "${HOME_DIR}/.vrooli/bin/vrooli"

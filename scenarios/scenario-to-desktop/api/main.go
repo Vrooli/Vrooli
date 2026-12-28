@@ -717,6 +717,9 @@ func (s *Server) registerDomainHandlers() {
 
 	// Build domain: /api/v1/desktop/download/*, /api/v1/desktop/webhook/*
 	s.buildHandler.RegisterRoutes(s.router)
+	if config, err := authn.FromEnvironment(os.Getenv); err == nil && s.pipelineHandler != nil {
+		s.router.Handle("/api/v1/desktop/installers/{id}/{target}/{operation:inspect|download}", authn.Middleware(config)(http.HandlerFunc(s.pipelineHandler.ServePrivateInstaller))).Methods(http.MethodPost)
+	}
 	performanceHealthURL := strings.TrimRight(strings.TrimSpace(os.Getenv("PERFORMANCE_HEALTH_API_URL")), "/")
 	if performanceHealthURL == "" {
 		if port, err := strconv.Atoi(cliutil.DetectPortFromVrooli("performance-health", "API_PORT")()); err == nil && port > 0 {
@@ -789,7 +792,7 @@ func (s *Server) Router() http.Handler {
 			}))
 		} else {
 			artifactMux := mux.NewRouter()
-			artifactcustody.RegisterReadRoute(artifactMux, s.artifactCustody, authn.Middleware(authConfig))
+			artifactcustody.RegisterReadRoute(artifactMux, s.artifactCustody, authn.Middleware(authConfig.WithScenarioAuthenticator("scenario-to-desktop")))
 			rootMux.Handle("/api/v1/release-artifacts/", artifactMux)
 		}
 	}

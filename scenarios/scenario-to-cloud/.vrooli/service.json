@@ -229,13 +229,6 @@
         "description": "Optional investigation and task orchestration backend",
         "startup_policy": "try_start"
       },
-      "secrets-manager": {
-        "required": false,
-        "startup_policy": "try_start",
-        "runtime_only": true,
-        "runtime_only_rationale": "Secret resolution uses the secrets-manager HTTP boundary through discovery.",
-        "degraded_behavior": "Operations requiring secret resolution fail explicitly while secrets-manager is unavailable."
-      },
       "compute-manager": {
         "enabled": true,
         "required": false,
@@ -243,6 +236,13 @@
         "runtime_only": true,
         "runtime_only_rationale": "The QEMU qualification lane delegates local guest lifecycle and instance identity to Compute Manager through its generated API; Compute Manager is not part of deployed workload closure.",
         "degraded_behavior": "QEMU acquire/get/release is unavailable while Compute Manager is unavailable; other Scenario-to-Cloud operations remain available."
+      },
+      "deployment-manager": {
+        "required": false,
+        "startup_policy": "ignore",
+        "runtime_only": true,
+        "runtime_only_rationale": "Reads deployment plans from deployment-manager through discovery.",
+        "degraded_behavior": "Cloud deployment fails explicitly if its deployment plan cannot be read."
       }
     }
   },
@@ -285,15 +285,6 @@
         "tiers": [
           "tier-1-local"
         ]
-      },
-      {
-        "logical_id": "vrooli/secrets-manager/deployment",
-        "field": "service-token",
-        "label": "Secrets Manager deployment service token",
-        "description": "Scoped service credential used to retrieve deployment manifest metadata from Secrets Manager.",
-        "required": false,
-        "provisioning": "operator",
-        "obtain_url": "https://github.com/Vrooli/Vrooli/tree/master/scenarios/scenario-to-cloud/docs/reference/credential-lifecycle.md"
       }
     ],
     "consumers": [
@@ -311,14 +302,6 @@
         "kind": "dynamic",
         "consumer": "local-QEMU guest bootstrap public-key resolver",
         "source_ref": "api/main.go:774",
-        "required": false
-      },
-      {
-        "logical_id": "vrooli/secrets-manager/deployment",
-        "field": "service-token",
-        "kind": "authority",
-        "consumer": "Secrets Manager deployment client",
-        "source_ref": "api/secrets/client.go:210",
         "required": false
       }
     ]

@@ -18,7 +18,8 @@ async function signIn(p, { email, password }) {
   await door.getByLabel("Email").fill(email);
   await door.getByLabel("Password").fill("not the password");
   await p.tap("Sign in", { where: door, exact: true });
-  await p.see("a wrong one says so", ["not accepted"], { where: door, within: 3000 });
+  // Checking a password is slow on purpose, and slower on a busy computer.
+  await p.see("a wrong one says so", ["not accepted"], { where: door, within: 20_000 });
   await door.getByLabel("Password").fill(password);
   await p.tap("Sign in", { where: door, exact: true });
   await door.waitFor({ state: "hidden" });
@@ -170,6 +171,40 @@ export const STORIES = {
     },
   },
 
+  "a rental never starts": {
+    expects: [ASKED],
+    walk: async (p, given) => {
+      await pick(p);
+      await p.tap("Sign in to rent", { where: offers(p) });
+      await signIn(p, given);
+      await p.see("the offer", ["At most €0.04", "Rent it"], { where: offers(p) });
+      // It sells out between the price and the press.
+      await given.tell({ provider: "hetzner", sold_out: { "cx33@fsn1": true } });
+      await p.tap("Rent it", { where: offers(p) });
+      await p.page.getByRole("dialog").waitFor({ state: "hidden" }).catch(() => {});
+      await p.goTo("Computers");
+      await p.see("never started, not charged", ["never started", "You weren't charged"], { where: main(p), within: 30_000 });
+      await p.see("the next best, by name, with its price on the press", ["Try ", "at most €"], { where: main(p), within: 20_000 });
+      await p.tap(/^Try .+, at most €/, { where: main(p) });
+      await p.see("it is rented", ["is starting"], { within: 20_000 });
+    },
+  },
+
+  "a task runs long": {
+    expects: [ASKED],
+    walk: async (p, given) => {
+      await p.see("a task runs long", ["is running long", "unless you keep it"], { where: main(p), within: 150_000 });
+      await p.tap("Decide");
+      await p.see("a choice with a price", ["Running long", "Keep it 1 h more, up to"], { where: p.front, within: 20_000 });
+      await p.tap("Sign in", { where: p.front });
+      await signIn(p, given);
+      await p.tap(/^Keep it 1 h more/, { where: p.front });
+      await p.page.getByRole("dialog").waitFor({ state: "hidden" });
+      await p.see("kept", ["Website tests keeps going"]);
+      await p.see("and the choice is made", ["Your computers"], { where: main(p), never: ["is running long"], within: 40_000 });
+    },
+  },
+
   "two tabs press the same button": {
     expects: [ASKED, REFUSED],
     walk: async (p, given) => {
@@ -272,6 +307,55 @@ export const STORIES = {
       await p.neverWith("it counts as rented while it starts", "3 computers", "Nothing rented", { where: main(p), within: 20_000 });
       await p.see("nothing is left waiting", ["Train the voice model"], { where: main(p), never: ["It needs a computer."], within: 20_000 });
       await given.picture(p, "rented");
+    },
+  },
+
+  "undo is exact": {
+    expects: [ASKED],
+    walk: async (p, given) => {
+      const remove = async (signedIn = true) => {
+        await p.open("Attic");
+        await p.page.getByTestId("computer-end").click();
+        await p.tap(/^Remove it/, { where: p.front });
+        if (!signedIn) {
+          await signIn(p, given);
+          await p.tap(/^Remove it/, { where: p.front });
+        }
+        await p.see("it goes later, and that can be taken back", ["Attic goes when its last task is done", "Undo"]);
+      };
+      await remove(false);
+      await p.tap("Undo", { where: p.page, exact: true });
+      await p.see("taken back", ["Attic"], { never: ["Attic goes when", "Removes when"], within: 20_000 });
+      await remove();
+      // Something else changes, so the older way back is gone and undoes nothing.
+      await p.open("Studio PC");
+      await p.tap("Plan a task");
+      await p.tap("Something else");
+      await p.front.getByRole("textbox", { name: "Command or app" }).fill("/bin/true");
+      await p.tap("Plan on Studio PC");
+      await p.page.getByRole("dialog").waitFor({ state: "hidden" });
+      // The way back is now the plan's: it takes the plan back, and Attic is
+      // still on its way out.
+      await p.tap("Undo", { where: p.page, exact: true });
+      await p.see("a plan can be undone", [], { never: ["/bin/true"], where: main(p), within: 20_000 });
+    },
+  },
+
+  "a computer stops answering": {
+    walk: async (p) => {
+      await p.see("said, with what to do", ["Attic isn't answering", "Move its tasks"], { where: main(p), within: 60_000 });
+      await p.tap("Move its tasks");
+      await p.see("every task on it, and where it goes", ["Website tests", "Studio PC", "It starts over"], { where: p.front, within: 20_000 });
+      await p.tap("Move it", { where: p.front, exact: true });
+      await p.see("moved", ["1 task moved"]);
+    },
+  },
+
+  "a provider locks us out": {
+    walk: async (p) => {
+      await p.see("on the first page", ["Hetzner no longer lets us in", "our own count until this is fixed"], { where: main(p), within: 20_000 });
+      await p.goTo("Accounts");
+      await p.see("a dead key", ["Won't let us in"], { where: main(p) });
     },
   },
 

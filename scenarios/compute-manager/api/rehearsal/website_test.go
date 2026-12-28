@@ -43,7 +43,6 @@ func page(url string) string {
 // again with everything it had after its computer was parked.
 func TestAWebsiteIsParkedAndBack(real *testing.T) { // [REQ:COMPUTEM-P2-002]
 	p := ready(real)
-	p.rentsForTasks()
 	p.startMonitor()
 	p.studio()
 	p.install.works.Store(true)
@@ -111,7 +110,6 @@ func TestAWebsiteIsParkedAndBack(real *testing.T) { // [REQ:COMPUTEM-P2-002]
 // made. Otherwise the image would bring them back a second time.
 func TestTasksOfAParkedComputer(real *testing.T) { // [REQ:COMPUTEM-P2-002]
 	p := ready(real)
-	p.rentsForTasks()
 	p.startMonitor()
 	p.studio()
 	p.install.works.Store(true)
@@ -200,7 +198,6 @@ func (t *town) otherApps() {
 // until it is there.
 func TestParkingThatWaitsHasSpentNothingYet(real *testing.T) { // [REQ:COMPUTEM-P2-002]
 	p := ready(real)
-	p.rentsForTasks()
 	p.startMonitor()
 	p.otherApps()
 	p.studio()
@@ -258,7 +255,6 @@ func TestMovingToASmallerComputer(real *testing.T) {
 	p.hands = byAPI{p.town}
 	p.connect(hetzner)
 	p.setLimit("EUR", 50)
-	p.rentsForTasks()
 	p.startMonitor()
 	p.studio()
 	p.install.works.Store(true)

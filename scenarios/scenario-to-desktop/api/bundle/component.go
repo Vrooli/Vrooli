@@ -1,10 +1,6 @@
 package bundle
 
 import (
-	"archive/tar"
-	"compress/gzip"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -12,9 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 
-	"github.com/vrooli/binaryfetch"
 	component "github.com/vrooli/vrooli/packages/desktop-component"
 	"github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/manifest"
 )
@@ -148,77 +142,9 @@ func PackageComponent(source, archivePath string, entry component.Entry) (compon
 		return entry, err
 	}
 	entry.Manifest = encoded
-	entry.TreeSHA256, err = binaryfetch.TreeDigest(tree)
-	if err != nil {
+	if entry, err = component.Pack(tree, archivePath, entry); err != nil {
 		return entry, err
 	}
-	archive, err := os.OpenFile(archivePath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
-	if err != nil {
-		return entry, err
-	}
-	hash := sha256.New()
-	gzipWriter := gzip.NewWriter(io.MultiWriter(archive, hash))
-	tarWriter := tar.NewWriter(gzipWriter)
-	err = filepath.WalkDir(tree, func(path string, d fs.DirEntry, walkErr error) error {
-		if walkErr != nil {
-			return walkErr
-		}
-		if path == tree {
-			return nil
-		}
-		info, err := d.Info()
-		if err != nil {
-			return err
-		}
-		rel, err := filepath.Rel(tree, path)
-		if err != nil {
-			return err
-		}
-		header, err := tar.FileInfoHeader(info, "")
-		if err != nil {
-			return err
-		}
-		header.Name = filepath.ToSlash(rel)
-		// Component archives are release identities. Filesystem timestamps and
-		// host ownership are not component content and made identical packages
-		// hash differently on retries.
-		header.ModTime = time.Unix(0, 0).UTC()
-		header.AccessTime = time.Time{}
-		header.ChangeTime = time.Time{}
-		header.Uid, header.Gid = 0, 0
-		header.Uname, header.Gname = "", ""
-		if err = tarWriter.WriteHeader(header); err != nil {
-			return err
-		}
-		if d.IsDir() {
-			return nil
-		}
-		in, err := os.Open(path)
-		if err != nil {
-			return err
-		}
-		defer in.Close()
-		_, err = io.Copy(tarWriter, in)
-		return err
-	})
-	if closeErr := tarWriter.Close(); err == nil {
-		err = closeErr
-	}
-	if closeErr := gzipWriter.Close(); err == nil {
-		err = closeErr
-	}
-	if closeErr := archive.Close(); err == nil {
-		err = closeErr
-	}
-	if err != nil {
-		return entry, err
-	}
-	stat, err := os.Stat(archivePath)
-	if err != nil {
-		return entry, err
-	}
-	entry.Size = stat.Size()
-	entry.SHA256 = hex.EncodeToString(hash.Sum(nil))
 	for i := range entry.Provides {
 		if !strings.HasPrefix(entry.Provides[i].Service, entry.Owner+"--") {
 			entry.Provides[i].Service = entry.Owner + "--" + entry.Provides[i].Service

@@ -123,6 +123,22 @@
       "category": "admin"
     },
     {
+      "id": "get-api-v1-admin-download-apps-app-key-update-policy",
+      "path": "/api/v1/admin/download-apps/{app_key}/update-policy",
+      "method": "GET",
+      "summary": "GET /api/v1/admin/download-apps/{app_key}/update-policy",
+      "description": "Generated from API mux registrations; update the registration, then run make endpoints.",
+      "category": "admin"
+    },
+    {
+      "id": "put-api-v1-admin-download-apps-app-key-update-policy",
+      "path": "/api/v1/admin/download-apps/{app_key}/update-policy",
+      "method": "PUT",
+      "summary": "PUT /api/v1/admin/download-apps/{app_key}/update-policy",
+      "description": "Generated from API mux registrations; update the registration, then run make endpoints.",
+      "category": "admin"
+    },
+    {
       "id": "get-api-v1-admin-download-artifacts",
       "path": "/api/v1/admin/download-artifacts",
       "method": "GET",
@@ -163,22 +179,6 @@
       "category": "admin"
     },
     {
-      "id": "post-api-v1-admin-download-assets-apply",
-      "path": "/api/v1/admin/download-assets/apply",
-      "method": "POST",
-      "summary": "POST /api/v1/admin/download-assets/apply",
-      "description": "Generated from API mux registrations; update the registration, then run make endpoints.",
-      "category": "admin"
-    },
-    {
-      "id": "post-api-v1-admin-download-assets-set-current",
-      "path": "/api/v1/admin/download-assets/set-current",
-      "method": "POST",
-      "summary": "POST /api/v1/admin/download-assets/set-current",
-      "description": "Generated from API mux registrations; update the registration, then run make endpoints.",
-      "category": "admin"
-    },
-    {
       "id": "post-api-v1-admin-download-channels-halt",
       "path": "/api/v1/admin/download-channels/halt",
       "method": "POST",
@@ -207,6 +207,22 @@
       "path": "/api/v1/admin/download-channels/recover",
       "method": "POST",
       "summary": "POST /api/v1/admin/download-channels/recover",
+      "description": "Generated from API mux registrations; update the registration, then run make endpoints.",
+      "category": "admin"
+    },
+    {
+      "id": "get-api-v1-admin-download-channels-trial",
+      "path": "/api/v1/admin/download-channels/trial",
+      "method": "GET",
+      "summary": "GET /api/v1/admin/download-channels/trial",
+      "description": "Generated from API mux registrations; update the registration, then run make endpoints.",
+      "category": "admin"
+    },
+    {
+      "id": "post-api-v1-admin-download-channels-trial",
+      "path": "/api/v1/admin/download-channels/trial",
+      "method": "POST",
+      "summary": "POST /api/v1/admin/download-channels/trial",
       "description": "Generated from API mux registrations; update the registration, then run make endpoints.",
       "category": "admin"
     },
@@ -635,6 +651,22 @@
       "category": "ai"
     },
     {
+      "id": "get-api-v1-apps-id-releases-sha256",
+      "path": "/api/v1/apps/{id}/releases/{sha256}",
+      "method": "GET",
+      "summary": "GET /api/v1/apps/{id}/releases/{sha256}",
+      "description": "Generated from API mux registrations; update the registration, then run make endpoints.",
+      "category": "system"
+    },
+    {
+      "id": "get-api-v1-apps-id-releases-sha256-file",
+      "path": "/api/v1/apps/{id}/releases/{sha256}/file",
+      "method": "GET",
+      "summary": "GET /api/v1/apps/{id}/releases/{sha256}/file",
+      "description": "Generated from API mux registrations; update the registration, then run make endpoints.",
+      "category": "system"
+    },
+    {
       "id": "get-api-v1-auth-authorize",
       "path": "/api/v1/auth/authorize",
       "method": "GET",
@@ -647,6 +679,30 @@
       "path": "/api/v1/auth/authorize",
       "method": "POST",
       "summary": "POST /api/v1/auth/authorize",
+      "description": "Generated from API mux registrations; update the registration, then run make endpoints.",
+      "category": "auth"
+    },
+    {
+      "id": "post-api-v1-auth-device",
+      "path": "/api/v1/auth/device",
+      "method": "POST",
+      "summary": "POST /api/v1/auth/device",
+      "description": "Generated from API mux registrations; update the registration, then run make endpoints.",
+      "category": "auth"
+    },
+    {
+      "id": "post-api-v1-auth-device-consent",
+      "path": "/api/v1/auth/device/consent",
+      "method": "POST",
+      "summary": "POST /api/v1/auth/device/consent",
+      "description": "Generated from API mux registrations; update the registration, then run make endpoints.",
+      "category": "auth"
+    },
+    {
+      "id": "post-api-v1-auth-device-token",
+      "path": "/api/v1/auth/device/token",
+      "method": "POST",
+      "summary": "POST /api/v1/auth/device/token",
       "description": "Generated from API mux registrations; update the registration, then run make endpoints.",
       "category": "auth"
     },
@@ -721,6 +777,14 @@
       "summary": "POST /api/v1/auth/verify-code",
       "description": "Generated from API mux registrations; update the registration, then run make endpoints.",
       "category": "auth"
+    },
+    {
+      "id": "post-api-v1-checkout-confirm",
+      "path": "/api/v1/checkout/confirm",
+      "method": "POST",
+      "summary": "POST /api/v1/checkout/confirm",
+      "description": "Generated from API mux registrations; update the registration, then run make endpoints.",
+      "category": "system"
     },
     {
       "id": "get-api-v1-components",
@@ -807,6 +871,38 @@
       "path": "/api/v1/presentation-media/{variant}/{revision}/{hash}",
       "method": "HEAD",
       "summary": "HEAD /api/v1/presentation-media/{variant}/{revision}/{hash}",
+      "description": "Generated from API mux registrations; update the registration, then run make endpoints.",
+      "category": "system"
+    },
+    {
+      "id": "get-api-v1-updates-app-key-channels",
+      "path": "/api/v1/updates/{app_key}/channels",
+      "method": "GET",
+      "summary": "GET /api/v1/updates/{app_key}/channels",
+      "description": "Generated from API mux registrations; update the registration, then run make endpoints.",
+      "category": "system"
+    },
+    {
+      "id": "get-api-v1-updates-app-key-verify",
+      "path": "/api/v1/updates/{app_key}/verify",
+      "method": "GET",
+      "summary": "GET /api/v1/updates/{app_key}/verify",
+      "description": "Generated from API mux registrations; update the registration, then run make endpoints.",
+      "category": "system"
+    },
+    {
+      "id": "post-api-v1-updates-app-key-channel-trial",
+      "path": "/api/v1/updates/{app_key}/{channel}/trial",
+      "method": "POST",
+      "summary": "POST /api/v1/updates/{app_key}/{channel}/trial",
+      "description": "Generated from API mux registrations; update the registration, then run make endpoints.",
+      "category": "system"
+    },
+    {
+      "id": "get-api-v1-updates-app-key-channel-file",
+      "path": "/api/v1/updates/{app_key}/{channel}/{file}",
+      "method": "GET",
+      "summary": "GET /api/v1/updates/{app_key}/{channel}/{file}",
       "description": "Generated from API mux registrations; update the registration, then run make endpoints.",
       "category": "system"
     },
@@ -1095,6 +1191,38 @@
       "path": "/landing_page_business_suite.v1.AdministrationService/TestAPIKey",
       "method": "POST",
       "summary": "POST /landing_page_business_suite.v1.AdministrationService/TestAPIKey",
+      "description": "Generated from API mux registrations; update the registration, then run make endpoints.",
+      "category": "system"
+    },
+    {
+      "id": "post-landing-page-business-suite-v1-applistreleaseservice-prepareapplist",
+      "path": "/landing_page_business_suite.v1.AppListReleaseService/PrepareAppList",
+      "method": "POST",
+      "summary": "POST /landing_page_business_suite.v1.AppListReleaseService/PrepareAppList",
+      "description": "Generated from API mux registrations; update the registration, then run make endpoints.",
+      "category": "system"
+    },
+    {
+      "id": "post-landing-page-business-suite-v1-applistreleaseservice-publishapplist",
+      "path": "/landing_page_business_suite.v1.AppListReleaseService/PublishAppList",
+      "method": "POST",
+      "summary": "POST /landing_page_business_suite.v1.AppListReleaseService/PublishAppList",
+      "description": "Generated from API mux registrations; update the registration, then run make endpoints.",
+      "category": "system"
+    },
+    {
+      "id": "post-landing-page-business-suite-v1-applistreleaseservice-withdrawapp",
+      "path": "/landing_page_business_suite.v1.AppListReleaseService/WithdrawApp",
+      "method": "POST",
+      "summary": "POST /landing_page_business_suite.v1.AppListReleaseService/WithdrawApp",
+      "description": "Generated from API mux registrations; update the registration, then run make endpoints.",
+      "category": "system"
+    },
+    {
+      "id": "post-landing-page-business-suite-v1-applistservice-getapplist",
+      "path": "/landing_page_business_suite.v1.AppListService/GetAppList",
+      "method": "POST",
+      "summary": "POST /landing_page_business_suite.v1.AppListService/GetAppList",
       "description": "Generated from API mux registrations; update the registration, then run make endpoints.",
       "category": "system"
     },

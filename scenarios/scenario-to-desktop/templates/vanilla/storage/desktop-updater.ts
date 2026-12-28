@@ -1,3 +1,6 @@
+import { relaunchAppImage, relaunchTrial } from "./appimage-relaunch";
+import type { OutgoingHttpHeaders } from "node:http";
+import type { UpdateTrial } from "./update-trial";
 import { randomUUID } from "node:crypto";
 import { app, dialog, type BrowserWindow, type MessageBoxOptions } from "electron";
 import type { TelemetryLevel } from "../telemetry/types";
@@ -11,6 +14,7 @@ import {
 // The generated entry supplies electron-updater. Tests use the same event
 // boundary without loading Electron or opening a real release feed.
 export interface DesktopUpdateClient {
+    requestHeaders?: OutgoingHttpHeaders | null;
     autoInstallOnAppQuit: boolean;
     autoDownload: boolean;
     allowPrerelease: boolean;
@@ -25,6 +29,7 @@ export interface DesktopUpdateClient {
 }
 
 interface DesktopUpdaterDependencies {
+    trial?: UpdateTrial | undefined;
     appConfig: { ENABLE_AUTO_UPDATER: boolean; APP_ID: string; APP_VERSION: string };
     updateConfig: { PROVIDER: string; CHANNEL: string; SERVER_URL: string; AUTO_CHECK: boolean };
     isUpdateApplyTest: boolean;
@@ -38,7 +43,7 @@ interface DesktopUpdaterDependencies {
 }
 
 export function createDesktopUpdater({
-    appConfig, updateConfig, isUpdateApplyTest, getMainWindow, getUpdater,
+    trial, appConfig, updateConfig, isUpdateApplyTest, getMainWindow, getUpdater,
     recoveryFS, getUpdateIntentPath, getUpdateStatePath, installedExecutableDigest, recordTelemetry,
 }: DesktopUpdaterDependencies) {
     const { APP_ID: applicationId, APP_VERSION: fromVersion } = appConfig;
@@ -49,6 +54,7 @@ export function createDesktopUpdater({
     let client: DesktopUpdateClient | undefined;
     let writer: ReturnType<typeof createUpdateStateWriter> | undefined;
     let checking = false;
+    let pendingTrial = false;
 
     async function persistUpdateState(state: UpdateStateName, fields: Partial<UpdateState> = {}, required = false): Promise<void> {
         try {
@@ -96,6 +102,7 @@ export function createDesktopUpdater({
         if (!enabled || client) return;
         const updater = getUpdater();
         client = updater;
+        trial?.attach(updater);
         updater.autoDownload = true;
         // The default stable feed is latest-<platform>.yml. Explicitly
         // assigning stable would request a file electron-builder never emits.
@@ -104,6 +111,13 @@ export function createDesktopUpdater({
         const install = createUpdateApplyTransition({
             updater, target: { ...target, serverURL: updateConfig.SERVER_URL }, prepare, onFailure,
             install: async (restart, update) => {
+                if (update.trialId) {
+                    if (!trial || !restart) throw new Error("Trial needs a supervised restart");
+                    const staged = await trial.stage(update);
+                    relaunchTrial(staged, options => app.relaunch(options));
+                    app.quit();
+                    return;
+                }
                 if (process.platform === "linux" && process.env.APPIMAGE) {
                     if (!update.downloadedFile) throw new Error("verified AppImage download path is unavailable");
                     // Replace the existing shortcut target atomically. The default
@@ -112,7 +126,7 @@ export function createDesktopUpdater({
                         currentPath: process.env.APPIMAGE,
                         downloadedFile: update.downloadedFile, artifactRef: update.artifactRef,
                     });
-                    if (restart) app.relaunch({ execPath: successor, args: process.argv.slice(1) });
+                    if (restart) relaunchAppImage(successor, options => app.relaunch(options));
                     app.quit();
                     return;
                 }
@@ -159,12 +173,27 @@ export function createDesktopUpdater({
                 void recordTelemetry("update_rejected", { version: info.version, channel, reason: result.reason }, "error");
                 return;
             }
+            pendingTrial = !!result.update.trialId;
             const { version, artifactRef } = result.update;
             void persistUpdateState("verified", { ...target, toVersion: version, artifactRef });
             void recordTelemetry("update_verified", {
                 version, channel, application_id: applicationId, platform: target.platform, arch: target.arch, to_artifact_ref: artifactRef,
             });
             const restart = () => { void install.apply(true).catch(onFailure); };
+            if (result.update.trialId) {
+                // Never apply a trial silently at quit. The user must be present
+                // for its first launch and can decline even after download.
+                void prompt({
+                    type: "question", title: "Try this update?",
+                    message: `Restart to try version ${version}?`,
+                    detail: "Save your work first. Your current app stays in place until the new version opens. This sends an anonymous startup result.",
+                    buttons: ["Restart and Try", "Skip"], defaultId: 1, cancelId: 1,
+                }).then(response => {
+                    if (response === 0 && ticket === confirmation && trial?.enabled) restart();
+                    else if (ticket === confirmation) install.failed();
+                });
+                return;
+            }
             if (isUpdateApplyTest) { restart(); return; }
             void prompt({
                 type: "info", title: "Update Ready", message: `Version ${version} is ready.`,
@@ -204,6 +233,6 @@ export function createDesktopUpdater({
 
     return {
         enabled, setupAutoUpdater, checkForUpdatesManually, persistUpdateState,
-        beforeQuit: (event: { preventDefault(): void }) => transition?.beforeQuit(event) ?? false,
+        beforeQuit: (event: { preventDefault(): void }) => pendingTrial && transition?.phase === "pending" ? false : transition?.beforeQuit(event) ?? false,
     };
 }

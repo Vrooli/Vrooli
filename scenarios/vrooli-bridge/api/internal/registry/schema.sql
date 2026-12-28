@@ -20,6 +20,8 @@ CREATE TABLE IF NOT EXISTS nodes (
   endpoint     TEXT NOT NULL DEFAULT '',
   capabilities TEXT NOT NULL DEFAULT '[]',
   scopes       TEXT NOT NULL DEFAULT '[]',
+  -- First observation of the owner-side limit. Empty with full control.
+  limited_at   TEXT NOT NULL DEFAULT '',
   pairing_correlation_id TEXT NOT NULL DEFAULT '',
   created_at   TEXT NOT NULL,
   updated_at   TEXT NOT NULL,

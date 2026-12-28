@@ -91,6 +91,13 @@ func (b *pretendBridge) CreateMachine(_ context.Context, req *connect.Request[ma
 }
 
 func (b *pretendBridge) StartOnboarding(_ context.Context, req *connect.Request[onboard.StartOnboardingRequest]) (*connect.Response[onboard.StartOnboardingResponse], error) {
+	// Asked whether it could, before anything is bought: it changes nothing.
+	if req.Header().Get("X-Dry-Run") == "true" {
+		if err := fromOwner(req.Header()); err != nil {
+			return nil, err
+		}
+		return connect.NewResponse(&onboard.StartOnboardingResponse{DryRun: true}), nil
+	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	m := req.Msg

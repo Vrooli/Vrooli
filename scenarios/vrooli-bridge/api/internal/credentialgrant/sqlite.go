@@ -154,7 +154,16 @@ func (r *SQLiteRepository) RecordReceipt(ctx context.Context, id string, generat
 		return err
 	}
 	if count == 0 {
-		return sql.ErrNoRows
+		// A key sent again overtakes the receipt for the one before. That
+		// receipt is true but says nothing about the value the node gets now.
+		var current int64
+		if err := tx.QueryRowContext(ctx, `SELECT generation FROM credential_grants WHERE id=? AND COALESCE(revoked_at,'')=''`, id).Scan(&current); err != nil {
+			return fmt.Errorf("record credential receipt: %w", err)
+		}
+		if generation < current {
+			return nil
+		}
+		return fmt.Errorf("credential receipt names generation %d, and generation %d is the newest sent", generation, current)
 	}
 	state := "refused"
 	if accepted {
@@ -240,7 +249,7 @@ func (r *SQLiteRepository) BumpGeneration(ctx context.Context, logicalID, field 
 	if initial < 1 {
 		initial = 1
 	}
-	_, err := r.db.ExecContext(ctx, `INSERT INTO credential_generations (logical_id,field,generation,updated_at) VALUES (?,?,?,?) ON CONFLICT(logical_id,field) DO UPDATE SET generation=credential_generations.generation+1, updated_at=excluded.updated_at`, logicalID, field, initial, r.now().UTC().Format(time.RFC3339Nano))
+	_, err := r.db.ExecContext(ctx, `INSERT INTO credential_generations (logical_id,field,generation,updated_at) VALUES (?,?,?,?) ON CONFLICT(logical_id,field) DO UPDATE SET generation=MAX(credential_generations.generation+1,excluded.generation), updated_at=excluded.updated_at`, logicalID, field, initial, r.now().UTC().Format(time.RFC3339Nano))
 	if err != nil {
 		return 0, fmt.Errorf("bump credential generation: %w", err)
 	}
@@ -252,7 +261,7 @@ func (r *SQLiteRepository) BumpGeneration(ctx context.Context, logicalID, field 
 }
 
 func (r *SQLiteRepository) SetGrantGeneration(ctx context.Context, id, nodeID string, generation int64) error {
-	_, err := r.db.ExecContext(ctx, `UPDATE credential_grants SET generation=?, acked_generation=0, revision=revision+1 WHERE id=? AND node_id=? AND COALESCE(revoked_at,'')=''`, generation, id, nodeID)
+	_, err := r.db.ExecContext(ctx, `UPDATE credential_grants SET generation=?, acked_generation=0, receipt_at='', receipt_accepted=0, receipt_reason='', revision=revision+1 WHERE id=? AND node_id=? AND COALESCE(revoked_at,'')=''`, generation, id, nodeID)
 	if err != nil {
 		return fmt.Errorf("set grant generation: %w", err)
 	}
@@ -260,7 +269,7 @@ func (r *SQLiteRepository) SetGrantGeneration(ctx context.Context, id, nodeID st
 }
 
 func (r *SQLiteRepository) ReactivateGrant(ctx context.Context, id, nodeID string, generation int64) error {
-	_, err := r.db.ExecContext(ctx, `UPDATE credential_grants SET revoked_at='', purge_state='', purge_receipt_at='', purge_accepted=0, purge_reason='', generation=?, acked_generation=0, revision=revision+1 WHERE id=? AND node_id=? AND COALESCE(revoked_at,'')<>''`, generation, id, nodeID)
+	_, err := r.db.ExecContext(ctx, `UPDATE credential_grants SET revoked_at='', purge_state='', purge_receipt_at='', purge_accepted=0, purge_reason='', generation=?, acked_generation=0, receipt_at='', receipt_accepted=0, receipt_reason='', revision=revision+1 WHERE id=? AND node_id=? AND COALESCE(revoked_at,'')<>''`, generation, id, nodeID)
 	if err != nil {
 		return fmt.Errorf("reactivate credential grant: %w", err)
 	}

@@ -46,6 +46,25 @@ func desktopJourneyNextVersion() string {
 // S3 provider against isolated PostgreSQL and digest-verified native MinIO. No live channel
 // or operator storage is used. The desktop journey owns its process lifetime.
 func TestDesktopUpdateJourneyServer(t *testing.T) {
+	if os.Getenv("J10_SERVER_READY") == "" {
+		t.Skip("the two-version Scenario to Desktop journey owns this server")
+	}
+	runDesktopJourney(t, false)
+}
+
+// TestCandidateDeliveryRoundTrip proves LPBS can serve this exact candidate.
+// A two-version upgrade additionally requires the S2D desktop client and base image.
+func TestCandidateDeliveryRoundTrip(t *testing.T) {
+	if os.Getenv("VROOLI_LPBS_QUALIFICATION") != "1" {
+		t.Skip("single-candidate delivery requires a Test Genie qualification")
+	}
+	t.Setenv("TEST_DATABASE_URL", "")
+	t.Setenv("J10_APP_KEY", "landing-page-business-suite")
+	runDesktopJourney(t, true)
+}
+
+func runDesktopJourney(t *testing.T, qualify bool) {
+	t.Helper()
 	artifactPath := os.Getenv("J10_NEXT_APPIMAGE")
 	if artifactPath == "" {
 		if os.Getenv("VROOLI_LPBS_QUALIFICATION") == "1" {
@@ -55,7 +74,8 @@ func TestDesktopUpdateJourneyServer(t *testing.T) {
 	}
 	db := setupTestDB(t)
 	endpoint, access, secret, minioHTTP, serverPin := setupDesktopJourneyMinIO(t)
-	ctx := t.Context()
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Minute)
+	defer cancel()
 	const bundle = "desktop-journey"
 	const bucket = "desktop-journey-downloads"
 	createTestBucket(t, ctx, endpoint, access, secret, bucket)
@@ -142,6 +162,15 @@ func TestDesktopUpdateJourneyServer(t *testing.T) {
 		}
 		json.NewEncoder(w).Encode(counts)
 	})
+	if qualify {
+		server := httptest.NewServer(router)
+		defer server.Close()
+		expected := candidateDelivery{appKey: appKey, version: nextVersion, name: filepath.Base(artifactPath), size: stat.Size(), digest: base64.StdEncoding.EncodeToString(h512.Sum(nil))}
+		if err := expected.verify(ctx, server.URL, endpoint, minioHTTP); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
 	listener, err := net.Listen("tcp", "127.0.0.1:39565")
 	if err != nil {
 		t.Fatal(err)

@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"strings"
@@ -14,7 +13,6 @@ import (
 	"scenario-to-cloud/evidence"
 	"scenario-to-cloud/evidencesvc"
 	"scenario-to-cloud/internal/httputil"
-	"scenario-to-cloud/internal/shellutil"
 	"scenario-to-cloud/ramp"
 
 	"github.com/google/uuid"
@@ -59,7 +57,7 @@ func (s *Server) publication() *publicationDeps {
 		d.signer, d.signerProduction = defaultReceiptSigner(s.log)
 	}
 	if d.target == nil {
-		d.target = sshTargetReader{server: s}
+		d.target = releaseTargetReader{server: s}
 	}
 	if d.releaseFor == nil {
 		d.releaseFor = s.releaseForBundle
@@ -139,34 +137,6 @@ func (s *Server) bundleForRelease(releaseDigest string) string {
 		return ""
 	}
 	return rel.Manifest.BundleSHA256
-}
-
-// sshTargetReader reads the target's active-release pointer over the
-// deployment's SSH binding. The command is built by policy code from the
-// manifest workdir; it reads one file and changes nothing.
-type sshTargetReader struct{ server *Server }
-
-func (r sshTargetReader) ReadActiveRelease(ctx context.Context, deploymentID string) (evidence.TargetReceipt, error) {
-	dc, lerr := r.server.loadDeploymentContext(ctx, deploymentID)
-	if lerr != nil {
-		return evidence.TargetReceipt{}, lerr
-	}
-	pointer := shellutil.SafeRemoteJoin(dc.Workdir, ".vrooli", "cloud", "active-release.json")
-	result, err := r.server.proberFor(dc).Observe(ctx, "cat", "--", pointer)
-	if err != nil {
-		return evidence.TargetReceipt{}, fmt.Errorf("read active-release pointer: %w", err)
-	}
-	if result.ExitCode != 0 {
-		return evidence.TargetReceipt{}, fmt.Errorf("read active-release pointer: exit %d: %s", result.ExitCode, strings.TrimSpace(result.Stderr))
-	}
-	var receipt evidence.TargetReceipt
-	if err := json.Unmarshal([]byte(result.Stdout), &receipt); err != nil {
-		return evidence.TargetReceipt{}, fmt.Errorf("decode active-release pointer: %w", err)
-	}
-	if strings.TrimSpace(receipt.ActiveRelease) == "" {
-		return evidence.TargetReceipt{}, fmt.Errorf("active-release pointer names no release")
-	}
-	return receipt, nil
 }
 
 // registerPublicationRoutes mounts the evidence and publication surface.
@@ -470,21 +440,38 @@ func (s *Server) admitPublicationActivation(ctx context.Context, d *publicationD
 // GetPublication implements evidencesvc.Publisher. It reconciles an
 // activating publication against the target receipt before answering.
 func (s *Server) GetPublication(ctx context.Context, deploymentID, requestKey string) (*evidence.Publication, *evidence.Summary, error) {
-	var pub *evidence.Publication
-	if strings.TrimSpace(requestKey) != "" {
-		stored, err := s.repo.GetPublicationByRequestKey(ctx, deploymentID, strings.TrimSpace(requestKey))
+	return s.getPublication(ctx, deploymentID, requestKey, "")
+}
+
+// Select before reconciliation. Looking up an ordinary deployment operation
+// must never reconcile or attach a different review from the same target.
+func (s *Server) selectedPublication(ctx context.Context, deploymentID, requestKey, operationID string) (*evidence.Publication, error) {
+	if requestKey != "" {
+		pub, err := s.repo.GetPublicationByRequestKey(ctx, deploymentID, requestKey)
 		if err != nil {
-			return nil, nil, apierrors.Internal("Failed to read publication", err)
+			return nil, apierrors.Internal("Failed to read publication", err)
 		}
-		pub = stored
-	} else {
-		list, err := s.repo.ListPublications(ctx, deploymentID)
-		if err != nil {
-			return nil, nil, apierrors.Internal("Failed to list publications", err)
+		if pub != nil && operationID != "" && pub.OperationID != operationID {
+			return nil, nil
 		}
-		if len(list) > 0 {
-			pub = &list[0]
+		return pub, nil
+	}
+	list, err := s.repo.ListPublications(ctx, deploymentID)
+	if err != nil {
+		return nil, apierrors.Internal("Failed to list publications", err)
+	}
+	for i := range list {
+		if operationID == "" || list[i].OperationID == operationID {
+			return &list[i], nil
 		}
+	}
+	return nil, nil
+}
+
+func (s *Server) getPublication(ctx context.Context, deploymentID, requestKey, operationID string) (*evidence.Publication, *evidence.Summary, error) {
+	pub, err := s.selectedPublication(ctx, deploymentID, strings.TrimSpace(requestKey), operationID)
+	if err != nil {
+		return nil, nil, err
 	}
 	if pub == nil {
 		return nil, nil, apierrors.New(apierrors.CodeOperationNotFound, "No publication exists for this deployment").WithDetail("deployment_id", deploymentID)
@@ -670,7 +657,8 @@ func (s *Server) handleGetPublication(w http.ResponseWriter, r *http.Request) {
 	if dep == nil {
 		return
 	}
-	pub, summary, err := s.GetPublication(r.Context(), id, r.URL.Query().Get("request_key"))
+	query := r.URL.Query()
+	pub, summary, err := s.getPublication(r.Context(), id, query.Get("request_key"), query.Get("operation_id"))
 	if err != nil {
 		apierrors.Write(w, err)
 		return
@@ -679,21 +667,25 @@ func (s *Server) handleGetPublication(w http.ResponseWriter, r *http.Request) {
 }
 
 // signedDeploymentReceipt builds, binds and signs the deployment receipt.
-func (s *Server) signedDeploymentReceipt(ctx context.Context, dep *domain.Deployment) (*domain.CloudDeploymentReceipt, error) {
+func (s *Server) signedDeploymentReceipt(ctx context.Context, dep *domain.Deployment, observation *domain.ReceiptExpectation) (*domain.CloudDeploymentReceipt, error) {
 	d := s.publication()
 	rel := domain.ReceiptRelease{}
 	if dep.BundleSHA256 != nil {
 		rel = d.releaseFor(*dep.BundleSHA256)
 	}
-	if list, err := s.repo.ListPublications(ctx, dep.ID); err == nil {
-		for _, pub := range list {
-			if pub.State == evidence.StatePublished && pub.OperationID != "" {
-				rel.OperationID = pub.OperationID
-				break
-			}
+	op, err := s.repo.DeployedOperation(ctx, dep)
+	if err != nil || !deploymentActivation(op, dep, rel) {
+		return nil, fmt.Errorf("deployment has no matching successful activation at its current fence")
+	}
+	rel.OperationID = op.ID
+	at := *op.TerminalAt
+	if observation != nil {
+		at, err = s.observeDeploymentActivation(ctx, dep, op, rel, *observation)
+		if err != nil {
+			return nil, err
 		}
 	}
-	receipt, err := domain.BuildCloudDeploymentReceipt(dep, dep.UpdatedAt, rel)
+	receipt, err := domain.BuildCloudDeploymentReceipt(dep, at, rel)
 	if err != nil {
 		return nil, err
 	}

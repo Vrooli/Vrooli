@@ -11,14 +11,17 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
 	"compute-manager/internal/pretend"
 
 	"connectrpc.com/connect"
+	accountsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/accounts"
 	authv1 "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-authenticator/v1/accounts"
 	authconnect "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-authenticator/v1/accounts/accounts_v1connect"
 	tasksv1 "github.com/vrooli/vrooli/packages/proto/gen/go/system-monitor/v1/tasks"
@@ -135,10 +138,17 @@ func (p person) endsAll(most int) {
 	}
 	for _, c := range p.list() {
 		if c.GetRental() != nil {
-			p.do(endNow(c.GetId()))
-			p.receipt(c.GetId(), 40*time.Second)
+			p.over(c.GetId(), 40*time.Second)
 		}
 	}
+	// A server that is gone is not left listed in Bridge.
+	p.until("Bridge has let go of what ended", time.Minute, func() bool {
+		db := p.database("bridge")
+		defer db.Close()
+		var listed int
+		check(p, db.QueryRow(`SELECT COUNT(*) FROM machines WHERE lifecycle<>'removed'`).Scan(&listed))
+		return listed == 0
+	})
 	p.agree()
 }
 
@@ -163,7 +173,7 @@ func TestAnUnusualLanguage(real *testing.T) {
 }
 
 func TestARentalThatRepeats(real *testing.T) {
-	browse(real, "a rental that repeats", func(p person) { p.rentsForTasks(); p.mayRent() }, func(p person) { p.endsAll(1) })
+	browse(real, "a rental that repeats", person.mayRent, func(p person) { p.endsAll(1) })
 }
 
 func TestATaskOfYourOwnOnThePage(real *testing.T) {
@@ -177,11 +187,120 @@ func TestATaskOfYourOwnOnThePage(real *testing.T) {
 	})
 }
 
+// The design's `undo_is_exact`: what undo takes back is what was done, and
+// only until something else changes.
+func TestUndoIsExactOnThePage(real *testing.T) {
+	var attic, task string
+	browse(real, "undo is exact", func(p person) {
+		attic, task = p.busyAttic()
+	}, func(p person) {
+		// The second Remove was not taken back.
+		if p.computer(attic).GetLeaving() == nil {
+			p.Errorf("Attic is not on its way out")
+		}
+		if now := p.task(task); now.GetState() != tasksv1.TaskState_TASK_STATE_RUNNING || now.GetComputerId() != attic {
+			p.Errorf("removing later and undoing changed the task: %v", now)
+		}
+	})
+}
+
+// From the design's `when_things_break`: every task on a silent computer is
+// named, with where it would go, and one press starts it over there. The run
+// left behind is ended when its computer is back.
+func TestAComputerStopsAnsweringOnThePage(real *testing.T) {
+	var attic, task string
+	var old int
+	browse(real, "a computer stops answering", func(p person) {
+		// The command leaves its process id where it runs.
+		spec := command("Website tests", little(), "/bin/sh", "-c", "echo $$ > $HOME/pid; exec /bin/sleep 600")
+		attic, task = p.startedOnAttic(spec)
+		p.until("the run on Attic to have said who it is", time.Minute, func() bool {
+			raw, err := os.ReadFile(filepath.Join(p.home("attic"), "pid"))
+			old, _ = strconv.Atoi(strings.TrimSpace(string(raw)))
+			return err == nil && old > 0
+		})
+		p.agent.kill()
+		p.until("Attic to be known as off", time.Minute, func() bool { return p.computer(attic).GetState() != computersv1.ComputerState_COMPUTER_STATE_ON })
+	}, func(p person) {
+		p.becomes(task, tasksv1.TaskState_TASK_STATE_RUNNING, time.Minute)
+		if now := p.task(task); now.GetComputerId() != p.studio() || !strings.Contains(now.GetHoldDetail(), "Attic") {
+			p.Errorf("after the press: on %q, saying %q", now.GetComputerId(), now.GetHoldDetail())
+		}
+		if syscall.Kill(old, 0) != nil {
+			p.Errorf("the run on Attic ended before anything could reach it")
+		}
+		p.comeOn()
+		p.until("the run left on Attic to be ended", 2*time.Minute, func() bool { return syscall.Kill(old, 0) != nil })
+		if now := p.task(task); now.GetComputerId() != p.studio() || now.GetState() != tasksv1.TaskState_TASK_STATE_RUNNING {
+			p.Errorf("ending the old run changed the new one: %v", now)
+		}
+	})
+}
+
+func TestAProviderLocksUsOutOnThePage(real *testing.T) {
+	browse(real, "a provider locks us out", func(p person) {
+		p.mayRent()
+		p.tell(pretend.Control{Provider: hetzner, Keys: map[string]pretend.Key{pretend.FullKey: {}, pretend.LookKey: {}}})
+		_, _ = p.accounts.CheckAccount(p.Context(), connect.NewRequest(&accountsv1.CheckAccountRequest{ProviderId: hetzner}))
+	}, func(person) {})
+}
+
+func TestARentalNeverStartsOnThePage(real *testing.T) {
+	browse(real, "a rental never starts", person.mayRent, func(p person) {
+		// The one that took its place is ended.
+		for _, c := range p.list() {
+			if c.GetRental() != nil && c.GetState() != computersv1.ComputerState_COMPUTER_STATE_NEVER_STARTED {
+				p.over(c.GetId(), 40*time.Second)
+			}
+		}
+		p.agree()
+	})
+}
+
+// From the design's `when_things_break`: a task that runs past its time is a
+// choice with a price, and keeping it keeps the computer.
+func TestATaskRunsLongOnThePage(real *testing.T) {
+	var id, task string
+	var ends time.Time
+	browse(real, "a task runs long", func(p person) {
+		p.studio()
+		p.install.works.Store(true)
+		p.mayRent()
+		planned, _ := p.rentFor(command("Website tests", little(), "/bin/sleep", "900"))
+		task = planned.GetId()
+		p.becomes(task, tasksv1.TaskState_TASK_STATE_RUNNING, 90*time.Second)
+		id = planned.GetComputerId()
+		ends = p.ends(id)
+	}, func(p person) {
+		if now := p.ends(id); !now.After(ends) {
+			p.Errorf("its computer ended at %v and still ends at %v", ends, now)
+		}
+		if kept := p.task(task); kept.GetState() != tasksv1.TaskState_TASK_STATE_RUNNING || kept.TimeLeft != nil {
+			p.Errorf("kept, it is still a choice to make: %v", kept)
+		}
+		p.endsAll(1)
+	})
+}
+
+// busyAttic is a second computer of the person's own with a long task running.
+func (p person) busyAttic() (attic, task string) {
+	p.Helper()
+	return p.startedOnAttic(command("Website tests", little(), "/bin/sleep", "600"))
+}
+
+// startedOnAttic joins that computer and starts this task there.
+func (p person) startedOnAttic(spec *tasksv1.TaskSpec) (attic, task string) {
+	p.Helper()
+	attic = p.atticTakes(spec)
+	task = p.plan(&tasksv1.PlanTaskRequest{Spec: spec, ComputerId: attic}).GetId()
+	p.becomes(task, tasksv1.TaskState_TASK_STATE_RUNNING, time.Minute)
+	return attic, task
+}
+
 // A task nobody has room for gets a computer from the page, runs there, and
 // that computer ends by itself.
 func TestAWaitingTaskOnThePage(real *testing.T) {
 	browse(real, "a task that waits", func(p person) {
-		p.rentsForTasks()
 		p.mayRent()
 		task := command("Train the voice model", little(), "/bin/true")
 		// A computer of the person's own that is set to run none.

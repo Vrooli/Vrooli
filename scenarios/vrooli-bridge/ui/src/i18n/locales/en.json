@@ -199,7 +199,7 @@
       "revisionLabel": "Revision",
       "savedFailureDetail": "{{name}} ({{host}}) needs attention. Your SSH password was not saved.",
       "savedFailuresHeading": "Saved onboarding targets",
-      "setupPresetHelp": "Named setup preset applied on the node. Blank = the node default.",
+      "setupPresetHelp": "production runs apps (the usual choice). presence only connects it.",
       "setupPresetLabel": "Setup preset",
       "setupPresetPlaceholder": "presence | minimal | development | production",
       "sourceModeHelp": "Includes changes you haven't committed or pushed, so setup works without a git push. This computer only reads your files — it never commits, pushes, or alters your git history. Uncheck to have the new machine download a published version from git instead.",
@@ -286,8 +286,6 @@
       "permissionLabel": "Permission preset",
       "permissionOperate": "Operate",
       "permissionReadOnly": "Read-only",
-      "permissionScopes": "Granted scopes",
-      "permissionWithholds": "Withholds",
       "publicKeyLabel": "Control-plane public key",
       "reject": "Reject",
       "rejecting": "Rejecting…",
@@ -298,6 +296,7 @@
       "submit": "Generate pairing code",
       "submitting": "Generating…",
       "wordsMatch": "I verified that the words match",
+      "sameComputer": "This is {{name}} again: give it that computer's place and permissions",
       "nodeCommandHeading": "Run this on the new node with the code",
       "nodeCommandHelp": "Choose the command for the node operating system. The pairing code is passed through the environment, not command arguments.",
       "linuxMacLabel": "Linux or macOS",
@@ -471,5 +470,23 @@
       "system": "System"
     },
     "switcherLabel": "Theme"
+  },
+  "trust": {
+    "asks": {
+      "heading": "Another computer asks for more",
+      "anything": "{{who}} asks to do anything on this computer",
+      "jobs": "{{who}} asks to run jobs on this computer",
+      "allow": "Allow",
+      "refuse": "Don't allow"
+    },
+    "limit": {
+      "heading": "What the first computer may do here",
+      "anything": "Everything",
+      "jobs": "Look and run jobs",
+      "look": "Only look",
+      "setBy": "Limited by {{who}}.",
+      "note": "A change counts at once. What was already handed over still arrives.",
+      "unreadable": "The limit cannot be read, so the first computer may only look. Choose again."
+    }
   }
 }

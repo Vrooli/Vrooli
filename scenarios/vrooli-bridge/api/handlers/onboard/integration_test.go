@@ -272,8 +272,9 @@ func assertNoSecretLeak(t *testing.T, d *sql.DB, opID, secret string) {
 // without a full clone+build+setup.
 func writeStubBootstrap(t *testing.T, nodeID, codeOut string) string {
 	t.Helper()
-	script := `#!/usr/bin/env bash
-set -uo pipefail
+	// POSIX sh, as the real launcher is: the node runs it with sh.
+	script := `#!/bin/sh
+set -u
 # Prove env-only pairing-code injection: persist the received code to a
 # test-readable file (never to stdout/stderr) then emit a value-free marker.
 printf '%s' "${BRIDGE_PAIRING_CODE:-}" > '` + codeOut + `'

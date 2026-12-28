@@ -39,6 +39,8 @@ func Run(client *Client, args []string) error {
 		return runDelete(client, args[1:])
 	case "plan":
 		return runPlan(client, args[1:])
+	case "update":
+		return runUpdate(client, args[1:])
 	case "apply":
 		return runApply(client, args[1:])
 	case "execute":
@@ -77,6 +79,8 @@ Commands:
   get <selector>                  Read a deployment record
   delete <selector>               Delete a deployment record (--stop, --cleanup)
   plan <selector>                 Preview the executable plan (--scope, --force-bundle, --show-commands)
+  update preview <selector>       Preview a reviewed candidate update for an existing deployment
+  update apply <selector>         Admit the reviewed candidate update as a durable operation
   apply <selector> --plan-digest  Admit a reviewed plan as a durable operation (--preflight, --no-wait)
   execute <selector>              Plan, print the review, apply and wait once (--yes, --force-bundle, --preflight, --no-wait)
   start <selector>                Plan and apply the start scope (--yes, --no-wait)

@@ -5,7 +5,44 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/health"
+	"scenario-to-desktop-api/preflight"
 )
+
+func TestFileStoreReloadPreservesPreflight(t *testing.T) {
+	dir := t.TempDir()
+	store, err := NewFileStore(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store.Save(&Status{
+		PipelineID: "desktop", Status: StatusCompleted,
+		Stages: map[string]*StageResult{
+			StagePreflight: {
+				Stage: StagePreflight, Status: StatusCompleted,
+				Details: &preflight.Response{Ready: &preflight.Ready{
+					Ready:   true,
+					Details: map[string]health.Status{"worker": {Message: "unavailable"}},
+				}},
+			},
+		},
+	})
+	reopened, err := NewFileStore(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	job, ok := reopened.Get("desktop")
+	if !ok || job.Stages[StagePreflight] == nil {
+		t.Fatal("lost the saved preflight stage")
+	}
+	ready := stageResultToProto(job.Stages[StagePreflight]).GetDetails().GetPreflight().GetReady()
+	if !ready.GetReady() || len(ready.GetDetails()) != 1 ||
+		ready.GetDetails()[0].GetServiceId() != "worker" ||
+		ready.GetDetails()[0].GetMessage() != "unavailable" {
+		t.Fatalf("lost readiness evidence after restart: %+v", ready)
+	}
+}
 
 func TestFileStoreCreation(t *testing.T) {
 	tempDir := t.TempDir()

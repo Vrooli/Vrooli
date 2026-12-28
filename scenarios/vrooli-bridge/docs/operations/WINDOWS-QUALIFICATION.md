@@ -1,13 +1,13 @@
 # Windows Node Qualification — Vrooli Bridge
 
 This checklist records the real Windows host acceptance run required before
-promoting the Windows presence-node path from cross-build/CI evidence to
+promoting the Windows node path from cross-build/CI evidence to
 supported. Automated CI already parses the PowerShell scripts, runs
 Windows-tagged node-bootstrap tests and agent-service tests, and executes the
 installer/`bridge-node.ps1` fixture tests; this document covers what only a
 real Windows machine can prove.
 
-Scope: a **presence-only Bridge node** joining a Linux control plane (the
+Scope: a Bridge node joining a Linux control plane (the
 default `minimal` profile). Native Windows development/control-plane support,
 dispatch/provisioning, desktop capture, ConPTY, and managed-service resources
 have separate qualification gates.
@@ -78,7 +78,7 @@ On the control plane:
 
 ```bash
 vrooli-bridge pair list
-vrooli-bridge pair approve <request-id> --preset read-only \
+vrooli-bridge pair approve <request-id> \
   --confirm <word1> --confirm <word2> --confirm <word3>
 vrooli-bridge nodes list
 vrooli-bridge nodes get <node-id>

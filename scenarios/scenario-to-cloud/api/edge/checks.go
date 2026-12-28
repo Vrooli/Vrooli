@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"scenario-to-cloud/apphealth"
 	"scenario-to-cloud/dns"
 	"scenario-to-cloud/domain"
 )
@@ -27,7 +28,6 @@ const (
 	ReasonEdgePortOwned     = "edge_port_owned_by_edge"
 	ReasonFirewallClosed    = "edge_firewall_closed"
 	ReasonLocalUnready      = "local_readiness_failed"
-	ReasonExternalUnready   = "external_readiness_failed"
 	ReasonExternalBlocked   = "external_readiness_blocked_by_dns"
 	ReasonRenewalFailed     = "renewal_failed"
 	ReasonCertExpiringSoon  = "certificate_expiring_soon"
@@ -186,20 +186,38 @@ func HasConflict(issues []PortIssue) bool {
 }
 
 // Readiness combines the local and external probes. External readiness is
-// blocked, not merely failed, while DNS does not bind the host to the
-// target: a wrong record can never yield an external-ready claim.
-func Readiness(localErr, externalErr error, dnsBound bool) domain.EdgeReadiness {
+// blocked, not merely failed, while it cannot be claimed: DNS does not bind the
+// host to the target, a sign-in is in front, or nobody can tell which release
+// answers.
+func Readiness(localErr error, answers apphealth.Answers, dnsBound bool) domain.EdgeReadiness {
 	out := domain.EdgeReadiness{Local: domain.EdgeReadinessCheck{Status: "passed"}, External: domain.EdgeReadinessCheck{Status: "passed"}}
 	if localErr != nil {
 		out.Local = domain.EdgeReadinessCheck{Status: "failed", ReasonCode: ReasonLocalUnready, Detail: localErr.Error()}
 	}
+	broken := answers.Broken()
 	switch {
 	case !dnsBound:
 		out.External = domain.EdgeReadinessCheck{Status: "blocked", ReasonCode: ReasonExternalBlocked, Detail: "DNS does not bind the public host to this target; external readiness cannot be claimed"}
-	case externalErr != nil:
-		out.External = domain.EdgeReadinessCheck{Status: "failed", ReasonCode: ReasonExternalUnready, Detail: externalErr.Error()}
+	case broken != nil:
+		out.External = domain.EdgeReadinessCheck{Status: "failed", ReasonCode: string(broken.Verdict), Detail: broken.String()}
+	default:
+		if verdict, detail := unproven(answers); verdict != "" {
+			out.External = domain.EdgeReadinessCheck{Status: "blocked", ReasonCode: string(verdict), Detail: detail}
+		}
 	}
 	return out
+}
+
+func unproven(answers apphealth.Answers) (apphealth.Verdict, string) {
+	for _, a := range answers {
+		if a.Verdict == apphealth.ReleaseUnknown || a.Verdict == apphealth.BehindSignIn {
+			return a.Verdict, a.String()
+		}
+	}
+	if !answers.Proven() {
+		return apphealth.ReleaseUnknown, "no public name was asked"
+	}
+	return "", ""
 }
 
 // ExternallyReady is the only predicate a caller may use to claim public

@@ -49,7 +49,13 @@ func post(core *cliapp.ScenarioApp, path, env string) func(cliapp.RunContext) er
 		if source == "" {
 			return fmt.Errorf("%s is required", env)
 		}
-		body, err := core.Request("POST", path, nil, map[string]string{"source_ref": source})
+		params := map[string]string{}
+		for _, key := range []string{"app_name", "bundle_id", "version_name", "version_code", "team_id", "store_prep", "distribution"} {
+			if v := strings.TrimSpace(os.Getenv("IOS_" + strings.ToUpper(key))); v != "" {
+				params[key] = v
+			}
+		}
+		body, err := core.Request("POST", path, nil, map[string]any{"source_ref": source, "parameters": params})
 		if err != nil {
 			return fmt.Errorf("post %s: %w", path, err)
 		}

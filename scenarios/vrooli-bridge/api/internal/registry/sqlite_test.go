@@ -260,3 +260,123 @@ func TestSQLiteRepository_AppliesSchemaIdempotently(t *testing.T) {
 	require.NoError(t, apply())
 	require.NoError(t, apply())
 }
+
+// An upgrade is never authority to change a stored grant. Check the stored
+// bytes as well as the repository view, including its own first-read migration.
+func TestMigratePreservesNodeGrants(t *testing.T) {
+	const at = "2026-12-01T00:00:00Z"
+	for _, row := range []struct {
+		name, kind, scopes, revoked string
+		limited                     bool
+	}{
+		{"read", "agent", `["*:read"]`, "", true},
+		{"specific", "agent", `[ "vrooli-bridge:read", "vrooli:read" ]`, "", true},
+		{"none", "agent", `[]`, "", true},
+		{"empty", "agent", ``, "", true},
+		{"full", "agent", `["*"]`, "", false},
+		{"mixed", "agent", `[ "demo:read", "*" ]`, "", false},
+		{"revoked", "agent", `["demo:read"]`, at, false},
+		{"local", "control_plane", `["demo:read"]`, "", false},
+		{"ssh", "ssh", `[]`, "", false},
+		{"attached", "attached", `[]`, "", false},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			d, clock := newSchemaDB(t)
+			ctx := t.Context()
+			_, err := d.ExecContext(ctx, "ALTER TABLE nodes DROP COLUMN limited_at")
+			require.NoError(t, err)
+			_, err = d.ExecContext(ctx, `INSERT INTO nodes
+				(id,name,kind,scopes,revoked_at,created_at,updated_at,owner_revision,enrollment_generation,revision)
+				VALUES('one','office',?,?,?,?,?,17,3,'rev')`, row.kind, row.scopes, row.revoked, at, at)
+			require.NoError(t, err)
+			var first time.Time
+			for pass := range 2 {
+				require.NoError(t, registry.Migrate(ctx, d))
+				require.NoError(t, apidb.EnsureSchemas(ctx, d, apidb.SchemaProviderFunc(registry.Schema)))
+				node, err := registry.NewSQLiteRepository(d, clock).Get(ctx, "one")
+				require.NoError(t, err)
+				var raw string
+				require.NoError(t, d.QueryRowContext(ctx, "SELECT scopes FROM nodes WHERE id='one'").Scan(&raw))
+				require.Equal(t, row.scopes, raw)
+				require.Equal(t, int64(17), node.OwnerRevision)
+				require.Equal(t, int64(3), node.EnrollmentGeneration)
+				require.Equal(t, "rev", node.Revision)
+				require.Equal(t, row.revoked != "", node.Revoked())
+				require.Equal(t, at, node.UpdatedAt.Format(time.RFC3339Nano))
+				require.Equal(t, row.limited, !node.LimitedAt.IsZero())
+				if pass == 0 {
+					first = node.LimitedAt
+				} else {
+					require.Equal(t, first, node.LimitedAt)
+				}
+			}
+		})
+	}
+}
+
+func TestMigrateResumesInterruptedLimitBackfill(t *testing.T) {
+	d, clock := newSchemaDB(t)
+	ctx := t.Context()
+	_, err := d.ExecContext(ctx, `ALTER TABLE nodes DROP COLUMN limited_at;
+		ALTER TABLE nodes DROP COLUMN owner_revision;
+		ALTER TABLE nodes DROP COLUMN deployment_tier;
+		ALTER TABLE nodes DROP COLUMN kind;
+		INSERT INTO nodes(id,name,scopes,created_at,updated_at)
+		VALUES('old','office','["*:read"]','2026-01-01T00:00:00Z','2026-01-02T00:00:00Z');
+		CREATE TRIGGER interrupted BEFORE UPDATE ON nodes
+		BEGIN SELECT RAISE(ABORT, 'stop after ALTER'); END`)
+	require.NoError(t, err)
+	require.ErrorContains(t, registry.Migrate(ctx, d), "stop after ALTER")
+	var scopes, marker string
+	require.NoError(t, d.QueryRowContext(ctx, "SELECT scopes,limited_at FROM nodes").Scan(&scopes, &marker))
+	require.Equal(t, `["*:read"]`, scopes)
+	require.Empty(t, marker)
+	_, err = d.ExecContext(ctx, "DROP TRIGGER interrupted")
+	require.NoError(t, err)
+	require.NoError(t, registry.Migrate(ctx, d))
+	require.NoError(t, apidb.EnsureSchemas(ctx, d, apidb.SchemaProviderFunc(registry.Schema)))
+	node, err := registry.NewSQLiteRepository(d, clock).Get(ctx, "old")
+	require.NoError(t, err)
+	require.Equal(t, []string{"*:read"}, node.Scopes)
+	require.Equal(t, int64(1), node.OwnerRevision)
+	require.NotZero(t, node.LimitedAt)
+}
+
+func TestMigrateLeavesUnreadableGrantsClosed(t *testing.T) {
+	d, clock := newSchemaDB(t)
+	ctx := t.Context()
+	_, err := d.ExecContext(ctx, `ALTER TABLE nodes DROP COLUMN limited_at;
+		INSERT INTO nodes(id,name,scopes,created_at,updated_at)
+		VALUES('bad','office','["*"','2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')`)
+	require.NoError(t, err)
+	require.NoError(t, registry.Migrate(ctx, d))
+	_, err = registry.NewSQLiteRepository(d, clock).Get(ctx, "bad")
+	require.ErrorContains(t, err, "decode scopes")
+}
+
+func TestOwnerLimitPersistsUntilLifted(t *testing.T) {
+	d, clock := newSchemaDB(t)
+	repo := registry.NewSQLiteRepository(d, clock)
+	svc := registry.NewService(repo, registry.WithGrantValidator(func([]string) error { return nil }))
+	node, err := svc.Register(t.Context(), registry.RegisterInput{Name: "office", OS: "linux", Arch: "amd64", Scopes: []string{"*"}})
+	require.NoError(t, err)
+	require.Zero(t, node.LimitedAt)
+	update := registry.UpdateInput{ID: node.ID, Name: node.Name, Scopes: []string{"*:read"}}
+	first := clock.Now()
+	_, err = svc.UpdateCAS(t.Context(), registry.UpdateCASInput{ActorID: "me", RequestID: "one", ExpectedRevision: node.OwnerRevision, Update: update})
+	require.NoError(t, err)
+	clock.Advance(time.Hour)
+	update.Name = "study"
+	_, err = svc.Update(t.Context(), update)
+	require.NoError(t, err)
+
+	require.NoError(t, registry.Migrate(t.Context(), d))
+	node, err = registry.NewSQLiteRepository(d, clock).Get(t.Context(), node.ID)
+	require.NoError(t, err)
+	require.Equal(t, []string{"*:read"}, node.Scopes, "a restart must keep the owner's limit")
+	require.True(t, node.LimitedAt.Equal(first), node.LimitedAt)
+	update.Scopes = []string{"*"}
+	node, err = svc.Update(t.Context(), update)
+	require.NoError(t, err)
+	require.Zero(t, node.LimitedAt)
+}

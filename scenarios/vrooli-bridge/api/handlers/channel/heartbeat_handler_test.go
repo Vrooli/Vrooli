@@ -14,6 +14,7 @@ import (
 	auditmocks "vrooli-bridge/internal/audit/mocks"
 	"vrooli-bridge/internal/nodeauth"
 	"vrooli-bridge/internal/presence"
+	"vrooli-bridge/internal/readings"
 	"vrooli-bridge/internal/relay"
 	"vrooli-bridge/internal/runs"
 
@@ -338,4 +339,21 @@ func TestReportRelayResponse_RevokedNodeCannotDeliverDelayedResult(t *testing.T)
 	_, err = h.ReportRelayResponse(context.Background(), req)
 	require.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
 	require.Empty(t, sink.responses, "revocation must prevent a delayed result from reaching the broker")
+}
+
+func TestReportHeartbeat_KeepsTheReadingAndAsksForThePace(t *testing.T) {
+	store := readings.NewStore(nil)
+	h := NewHeartbeatHandler(HeartbeatDeps{Hub: newHub(), Readings: store})
+	now := time.Now()
+	beat := func() int32 {
+		resp, err := h.ReportHeartbeat(context.Background(), connect.NewRequest(&presencev1.ReportHeartbeatRequest{Heartbeat: &sharedv1.Heartbeat{
+			NodeId: "n1", SentAt: timestamppb.New(now), Reading: &sharedv1.BasicReading{TakenAt: timestamppb.New(now)},
+		}}))
+		require.NoError(t, err)
+		return resp.Msg.GetNextReadingSeconds()
+	}
+	require.EqualValues(t, 60, beat())
+	require.True(t, store.Read("n1", true).Current)
+	store.Look(nil)
+	require.EqualValues(t, 10, beat())
 }

@@ -14,7 +14,7 @@ import (
 )
 
 var allowedPlanTiers = map[string]int32{
-	"free": 0, "solo": 1, "pro": 2, "studio": 3, "business": 4, "credits": 5, "donation": 6,
+	"free": 0, "solo": 1, "pro": 2, "studio": 3, "business": 4, "credits": 5, "donation": 6, "household": 7,
 }
 
 func EnsureStripePriceMatchesBundle(bundle *shared.Bundle, price *StripePriceImport) error {
@@ -44,6 +44,8 @@ func MapPlanKind(kind string) shared.PlanKind {
 		return shared.PlanKind_PLAN_KIND_SUBSCRIPTION
 	case "credits_topup", "credits-topup", "credits":
 		return shared.PlanKind_PLAN_KIND_CREDITS_TOPUP
+	case checkoutSessionHousehold:
+		return shared.PlanKind_PLAN_KIND_HOUSEHOLD_LICENSE
 	case "supporter_contribution", "supporter-contribution", "supporter":
 		return shared.PlanKind_PLAN_KIND_SUPPORTER_CONTRIBUTION
 	default:
@@ -103,9 +105,9 @@ func normalizeAppEntitlementPlanSpecs(input map[string]AppEntitlementPlanSpec) (
 			}
 			limits[key] = value
 		}
-		if len(features) == 0 && len(limits) == 0 {
-			return nil, fmt.Errorf("app %s must declare at least one feature or limit", appKey)
-		}
+		// An empty declaration still grants the app: its effective limits come
+		// from the tier's configured limits. Feature/limit-specific overrides
+		// are optional.
 		result[appKey] = AppEntitlementPlanSpec{Features: features, Limits: limits}
 	}
 	return result, nil
@@ -115,6 +117,8 @@ func PlanKindForTier(tier string) shared.PlanKind {
 	switch tier {
 	case "credits":
 		return shared.PlanKind_PLAN_KIND_CREDITS_TOPUP
+	case "household":
+		return shared.PlanKind_PLAN_KIND_HOUSEHOLD_LICENSE
 	case "donation":
 		return shared.PlanKind_PLAN_KIND_SUPPORTER_CONTRIBUTION
 	default:
@@ -216,6 +220,8 @@ func PlanKindString(kind shared.PlanKind) string {
 	switch kind {
 	case shared.PlanKind_PLAN_KIND_CREDITS_TOPUP:
 		return "credits_topup"
+	case shared.PlanKind_PLAN_KIND_HOUSEHOLD_LICENSE:
+		return checkoutSessionHousehold
 	case shared.PlanKind_PLAN_KIND_SUPPORTER_CONTRIBUTION:
 		return "supporter_contribution"
 	default:
@@ -274,6 +280,10 @@ func IntroPricingTypeString(pricingType shared.IntroPricingType) string {
 func ValidatePlanTierConstraints(plan *shared.PlanOption) error {
 	if plan == nil {
 		return nil
+	}
+	if plan.PlanTier == "household" || plan.Kind == shared.PlanKind_PLAN_KIND_HOUSEHOLD_LICENSE {
+		_, err := householdFeatures(plan)
+		return err
 	}
 	switch plan.PlanTier {
 	case "free":
@@ -518,6 +528,7 @@ func BuildPricingOverview(bundle *shared.Bundle, plans []*shared.PlanOption) (*s
 		return nil, fmt.Errorf("bundle not configured")
 	}
 	monthly, yearly, creditTopups, supporterContributions := make([]*shared.PlanOption, 0), make([]*shared.PlanOption, 0), make([]*shared.PlanOption, 0), make([]*shared.PlanOption, 0)
+	var household []*shared.PlanOption
 	for _, plan := range plans {
 		if !plan.DisplayEnabled && strings.ToLower(strings.TrimSpace(plan.PlanTier)) != "free" {
 			continue
@@ -529,6 +540,11 @@ func BuildPricingOverview(bundle *shared.Bundle, plans []*shared.PlanOption) (*s
 			yearly = append(yearly, proto.Clone(plan).(*shared.PlanOption))
 		case shared.BillingInterval_BILLING_INTERVAL_ONE_TIME:
 			switch {
+			case plan.Kind == shared.PlanKind_PLAN_KIND_HOUSEHOLD_LICENSE:
+				if _, err := householdFeatures(plan); err != nil {
+					return nil, err
+				}
+				household = append(household, proto.Clone(plan).(*shared.PlanOption))
 			case (plan.Kind == shared.PlanKind_PLAN_KIND_CREDITS_TOPUP || strings.EqualFold(plan.PlanTier, "credits")) &&
 				creditTopupPurchasable(plan):
 				creditTopups = append(creditTopups, proto.Clone(plan).(*shared.PlanOption))
@@ -542,7 +558,8 @@ func BuildPricingOverview(bundle *shared.Bundle, plans []*shared.PlanOption) (*s
 	sortPlanOptions(yearly)
 	sortPlanOptions(creditTopups)
 	sortPlanOptions(supporterContributions)
-	return &shared.PricingOverview{Bundle: proto.Clone(bundle).(*shared.Bundle), Monthly: monthly, Yearly: yearly, CreditTopups: creditTopups, SupporterContributions: supporterContributions, UpdatedAt: timestamppb.Now()}, nil
+	sortPlanOptions(household)
+	return &shared.PricingOverview{Bundle: proto.Clone(bundle).(*shared.Bundle), Monthly: monthly, Yearly: yearly, CreditTopups: creditTopups, SupporterContributions: supporterContributions, HouseholdLicenses: household, UpdatedAt: timestamppb.Now()}, nil
 }
 
 // creditTopupPurchasable admits fixed packs with a positive catalog price and

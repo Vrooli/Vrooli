@@ -28,10 +28,12 @@ These are bridge's intended stateful flows. None is modeled yet — this is the 
 | Flow | Domain | Trigger | Outcome | Statefulness | Validation |
 |---|---|---|---|---|---|
 | Node bootstrap & pairing | pairing | Operator runs the one-touch installer with a pairing token. | A paired, mutually-authenticated, online node. | issued → installing → dialed-out → redeemed → trusted; failure/expiry paths. | Target Level 4–5. |
+| Asking for more | access | A person at a node limited it, and an app or a person here needs more. | A person there says yes or no; a yes lifts that limit to the level asked for. | waiting → allowed, refused or expired (7 days). Survives a restart of either side, and an answer given while the agent is off. | `api/internal/access/service_test.go`, `agent/internal/access/keeper_test.go` |
 | One-shot node onboarding | onboard | Operator points the control plane at a raw SSH host. | A paired, ONLINE, auto-starting node — driven end-to-end from bare OS. | pending → ssh_setup → pushing_script → bootstrapping → verifying → (succeeded \| failed \| cancelled); durable, cancellable, restart-reconciled. | **Level 3 (built, tested).** |
 | Job dispatch & durable run | dispatch + runs | Operator/automation dispatches a typed job to a node. | A terminal run verdict with logs/artifacts, re-attachable by id. | queued → dispatched → running → (passed/failed/aborted); survives disconnect; stale-completion risk on reconnect. | Target Level 5. |
 | Provisioning / sync-to-revision | provisioning | Control plane brings a node to revision R (or updates the fleet). | Node at revision R with reported version, or rolled back. | requested → fetching → setup → verify → (ready/rolled-back); idempotent re-runs. | Target Level 5. |
 | Cross-OS deployment gate | gate | deployment-manager requests a cross-OS validation. | Aggregated per-OS verdict → single pass/fail. | fan-out → per-node runs → aggregate → terminal; any-OS-fails-fails-gate. | Target Level 4. |
+| Folder transfer | artifacts | An owner sends a folder to a node, or wants one back. | The same files at the other end, each read back. | sending → sent, or waiting → returning → home; failed. Survives a dropped connection and a restart of either side. | `api/folder_roundtrip_test.go`, `api/internal/artifacts/folder_*_test.go`, `agent/internal/foldercarry/`, `packages/api-core/folders/`. |
 | Node presence | presence | Agent dial-out connect/disconnect/heartbeat. | Accurate online/offline + readiness state. | offline → online → (heartbeat) → offline; ephemeral. | Target Level 2–3. |
 
 ## Flow Details
@@ -39,6 +41,75 @@ These are bridge's intended stateful flows. None is modeled yet — this is the 
 Document each real flow here with its owner domain, trigger, inputs,
 ordered steps, outputs, failure modes, retry/cancel behavior, tests, and
 generated subpackages. The worked example below shows the expected shape.
+
+### Folder transfer
+
+Owner domain: artifacts. The engine is `packages/api-core/folders`, and the
+node's half is `agent/internal/foldercarry`.
+
+1. The side that has the folder reads it once. It writes a manifest (path,
+   kind, permissions, size and hash of every file) and joins all contents into
+   one stream, cut into pieces of 2 MiB with a hash each. Many small files so
+   cost no more requests than one large file.
+2. The control plane sends a signed `FolderCommand`. The node makes the
+   requests itself, over its own outbound connection.
+3. The receiving side checks room first, then writes into
+   `.vrooli-incoming-<id>` beside the destination. A piece with a wrong hash is
+   asked for again. After a dropped connection only missing pieces travel.
+4. It reads every file back and compares it with the manifest, then renames
+   the folder into place. Nothing half done is ever at the destination.
+
+**Replacing a folder** (`if_there: replace`). The old folder steps aside to
+`replaced-<id>`, beside its place. It is deleted only once the new one stands
+there. When placing fails it goes back at once, and after a restart in between
+when the transfer is taken up again. If it cannot go back, for example because
+something else is there now, both stay, and `reason_detail` names the path, also for
+a folder on a node after a cancelled send. An agent that is not up to date
+names it only in its log. Never clear such a folder away without looking: it can be the only copy.
+
+Paths that leave the folder, and names the receiving system cannot hold, are
+refused. Links that lead out of the folder and special files are left out and
+counted in `left_out_count`.
+
+**When the control plane is off.** A return can be prepared with `leave_at` and
+a standby node. The node keeps that order on disk. At that time it tries home
+first. After a minute without an answer, or when home has no room, the files go
+straight to the standby node and wait there (`waiting`, `place_name`). They come
+home by themselves once the control plane is back. A prepared return reports how
+large the folder is, so its owner can move `leave_at` as the folder grows.
+
+A computer that only shares its readings is never a place for files. The agent
+refuses, and the control plane does not offer it as a standby (`not_allowed`, with
+what would change it in `reason_detail`). The return itself stands, so the files
+still come home when home is on. A computer limited to readings later drops its
+open order. Only files it had accepted before still go home, because they may be
+the only copy.
+
+**When a limit is set during a transfer.** It counts at once, in either direction,
+wherever it was [set](../internal/SECURITY.md). The transfer fails with
+`not_allowed`, `reason_detail` names the limit, nothing half done stays, and the
+original is untouched. A folder the limit still allows goes on: `operate` keeps the
+files folder and ends full paths. Lifting the limit does not revive a transfer that
+failed; it has to be started again. Three cases differ:
+
+- A prepared return waits until its time (`waiting`, `not_allowed`) and is prepared
+  again once the limit is lifted. After a limit set from here, the node gets the
+  order anew.
+- Once its time has come, a return with a standby node that agreed is not given up
+  at once for a limit set from here. That node must first have reported again, more
+  than ten minutes after that time, without having the files.
+- Files a standby node holds already still come home.
+
+**What the state says.** A return is `home` as soon as its folder stands here, also
+when nobody asked, when this computer restarted, or when the node was deleted
+meanwhile. Cancelling it in that moment is too late and changes nothing. A send can
+be `sent` with a reason: `cancelled`, or `not_allowed` for a limit set from here. It
+was ended in the moment the node put it in place, so the whole folder is there. Read
+the reason before going on with it. Nothing removes that folder by itself;
+`RemoveSentFolder` does.
+
+`digest` covers names, contents and links, but not permissions or times, which
+some disks do not keep. So the same files have one digest on every computer.
 
 ### Remote run
 

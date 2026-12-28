@@ -595,7 +595,7 @@ func TestFlow_MultipleCheckouts_SameUser(t *testing.T) {
 	resetStripeTestData(t, db)
 
 	productID := upsertTestBundleProduct(t, db, "business_suite", "Business Suite", "prod_multi", "production", 1000000, 0.001, "credits")
-	insertBundlePrice(t, db, productID, "price_multi_test", "Pro Plan", "pro", "month", "usd", 2900, false, "", 0, 0, "", 1000000, 0, 1, 10, "none", sessionTypeSubscription, map[string]interface{}{})
+	insertBundlePrice(t, db, productID, "price_multi_test", "Pro Plan", "pro", "month", "usd", 2900, false, "", 0, 0, "", 0, 0, 1, 10, "none", sessionTypeSubscription, map[string]interface{}{})
 
 	checkoutCount := 0
 	stripeServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

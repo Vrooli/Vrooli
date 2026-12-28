@@ -3,8 +3,11 @@ package exec
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/vrooli/platform-go/nodestate"
 )
 
 func TestCommandEnvironmentPrependsConfiguredBinaryAndKeepsExistingPath(t *testing.T) {
@@ -13,6 +16,9 @@ func TestCommandEnvironmentPrependsConfiguredBinaryAndKeepsExistingPath(t *testi
 	t.Setenv("PATH", oldDir)
 
 	env := commandEnvironment(filepath.Join(binDir, "vrooli"))
+	if !slices.Contains(env, nodestate.CarriedEnv+"=1") {
+		t.Error("the command does not know that another computer asks")
+	}
 	var pathValue string
 	for _, value := range env {
 		if strings.HasPrefix(value, "PATH=") {

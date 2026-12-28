@@ -35,6 +35,7 @@ import (
 	accountsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/accounts"
 	accountsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/accounts/accounts_v1connect"
 	costsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/costs/costs_v1connect"
+	rentalv1 "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/rental"
 	_ "modernc.org/sqlite"
 )
 
@@ -46,6 +47,10 @@ func (k keys) Configured(_ context.Context, field string) (bool, error) {
 }
 
 type none struct{}
+
+func (none) OutOfSight(context.Context, string, []string) ([]*rentalv1.Consequence, error) {
+	return nil, nil
+}
 
 func (none) Rented(context.Context) ([]reconcile.Rented, error) { return nil, nil }
 

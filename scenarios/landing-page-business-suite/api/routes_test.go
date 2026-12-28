@@ -7,6 +7,7 @@ import (
 
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/gorilla/mux"
+	"github.com/vrooli/api-core/database"
 	intelligencehandler "landing-page-business-suite-api/handlers/intelligence"
 )
 
@@ -19,6 +20,7 @@ func TestAIRoutesKeepStandardInferenceAheadOfCodingDoorFallback(t *testing.T) {
 	server := &Server{
 		router:                  mux.NewRouter(),
 		db:                      db,
+		routedDB:                database.NewFromPrimary(db), // the coding door registers only with one
 		meteredInferenceHandler: intelligencehandler.New(intelligencehandler.Dependencies{}),
 	}
 	registerAIRoutes(server)

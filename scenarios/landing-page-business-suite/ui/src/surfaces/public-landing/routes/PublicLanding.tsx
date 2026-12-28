@@ -4,12 +4,13 @@ import { useLandingVariant } from '../../../app/providers/useLandingVariant';
 import { useMetrics } from '../../../shared/hooks/useMetricsHook';
 import { getAttributionContext } from '../../../shared/lib/attribution';
 import { updateMetaTags, updateThemeColor } from '../../../shared/lib/seo';
-import { PresentationPage, type PresentationPageProps } from '../presentation';
+import { usePageDesign, type PageDesign } from '../presentation';
+import type { NightPageProps } from '../night/nightModel';
 import { canonicalPresentationHref, publicHref, resolvePublicPresentation } from '../presentation/publicIntegration';
 import { PublicPresentationState } from '../presentation/PublicPresentationState';
 import { resolvePricing } from '../presentation/commerce';
 import { canRecordPresentationExposure, presentationExposureKey, usePresentationExposure, type PresentationExposureCheck } from '../presentation/usePresentationExposure';
-import { useSiteIdentity } from '../site/useSiteIdentity';
+import { useSiteLinks } from '../site/useSiteIdentity';
 import { socialImageUrl } from '../site/siteMeta';
 import type { PresentationDiagnostics } from '@vrooli/proto-types/landing-page-business-suite/v1/shared/product_presentation_pb';
 
@@ -24,15 +25,13 @@ function isAquilaCampaignVisit(variant: string, visitorId: string | undefined): 
     && attribution.utm_campaign === 'aquila-launch-2026-09-17';
 }
 
-// These are the locally shipped families declared by presentation.css, not the
-// application's global/admin fonts. Inspect rendered styles to select used faces.
-const PRESENTATION_FONT_FAMILIES = new Set(['PresentationArchivo', 'PresentationSans', 'Presentation Mono']);
-function presentationFontRequests(root: HTMLElement | null) {
+/** The faces the page actually uses, read from rendered styles. */
+function presentationFontRequests(root: HTMLElement | null, families: ReadonlySet<string>) {
   const requests = new Map<string, { family: string; text: string }>();
-  for (const node of root?.querySelectorAll<HTMLElement>('.presentation-page, .presentation-page *') ?? []) {
+  for (const node of root?.querySelectorAll<HTMLElement>('*') ?? []) {
     const style = getComputedStyle(node);
     const family = style.fontFamily.split(',')[0]?.trim().replace(/^['"]|['"]$/g, '');
-    if (!family || !PRESENTATION_FONT_FAMILIES.has(family)) continue;
+    if (!family || !families.has(family)) continue;
     const request = `${style.fontStyle || 'normal'} ${style.fontWeight || '400'} 16px "${family}"`;
     requests.set(request, { family, text: node.textContent || 'BESbswy' });
   }
@@ -43,7 +42,7 @@ export function PublicLanding() {
   const { config, loading, notFound, refresh, refreshable, request, canonicalBaseUrl, visitorId } = useLandingVariant();
   const location = useLocation();
   const base = useHref('/');
-  const identity = useSiteIdentity();
+  const siteLinks = useSiteLinks(base);
   const resolved = useMemo(() => {
     if (!config?.presentation || !request) return undefined;
     try { return resolvePublicPresentation(config.presentation, request, base, config.downloads); }
@@ -54,22 +53,24 @@ export function PublicLanding() {
       return undefined;
     }
   }, [config, request, base]);
-  const siteLinks = { verificationHref: publicHref('/services/website-verification/', base), privacyHref: publicHref('/privacy', base), termsHref: publicHref('/terms', base), contactHref: publicHref('/contact', base), contactEmail: identity.contactEmail, address: identity.addressLines.join(', ') || undefined };
+  const resolvedPricing = useMemo(() => resolved ? resolvePricing(resolved.presentation, config?.pricing) : undefined, [resolved, config]);
+  const design = usePageDesign(resolved?.presentation.page.theme.variant);
   if (location.pathname !== '/' && !/^\/apps\/[a-z0-9][a-z0-9-]*$/.test(location.pathname)) return <PublicPresentationState state="not-found" />;
   if (loading) return <PublicPresentationState state="loading" />;
   if (notFound) return <PublicPresentationState state="not-found" />;
   const diagnostics = config?.presentation.diagnostics;
-  if (!resolved || !diagnostics) return <PublicPresentationState state="unavailable" retry={refreshable === false ? undefined : () => { void refresh(); }} />;
+  if (resolved && design === 'loading') return <PublicPresentationState state="loading" />;
+  if (!resolved || !diagnostics || typeof design === 'string') return <PublicPresentationState state="unavailable" retry={refreshable === false ? undefined : () => { void refresh(); }} />;
   const { pathname } = location;
   const campaignScope = pathname === AQUILA_CAMPAIGN_ROUTE
     && canRecordPresentationExposure(diagnostics, visitorId, pathname)
     && isAquilaCampaignVisit(diagnostics.resolvedVariant, visitorId)
     ? presentationExposureKey(diagnostics, visitorId, pathname) : undefined;
   const pageKey = campaignScope ?? JSON.stringify([pathname, diagnostics.resolvedVariant, diagnostics.resolvedRevision, diagnostics.locale]);
-  return <ReadyPresentation key={pageKey} {...resolved} authHref={publicHref('/auth/login', base)} siteLinks={siteLinks} resolvedPricing={resolvePricing(resolved.presentation, config.pricing)} diagnostics={diagnostics} canonicalBaseUrl={canonicalBaseUrl} campaignScope={campaignScope} />;
+  return <ReadyPresentation key={pageKey} {...resolved} authHref={publicHref('/auth/login', base)} siteLinks={siteLinks} resolvedPricing={resolvedPricing} catalog={config.pricing} downloads={config.downloads} base={base} design={design} diagnostics={diagnostics} canonicalBaseUrl={canonicalBaseUrl} campaignScope={campaignScope} />;
 }
 
-function ReadyPresentation({ diagnostics: d, canonicalBaseUrl, campaignScope, ...props }: PresentationPageProps & { diagnostics: PresentationDiagnostics; canonicalBaseUrl?: string; campaignScope?: string }) {
+function ReadyPresentation({ design, diagnostics: d, canonicalBaseUrl, campaignScope, ...props }: NightPageProps & { design: PageDesign; diagnostics: PresentationDiagnostics; canonicalBaseUrl?: string; campaignScope?: string }) {
   const root = useRef<HTMLDivElement>(null);
   const [pixels, setPixels] = useState<'loading' | 'ready' | 'unavailable'>('loading');
   const failed = useRef(false);
@@ -118,7 +119,7 @@ function ReadyPresentation({ diagnostics: d, canonicalBaseUrl, campaignScope, ..
     const cleanups: (() => void)[] = [];
     const fonts = document.fonts;
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- Test DOMs may omit the Font Loading API.
-    const fontRequests = fonts ? presentationFontRequests(root.current) : new Map<string, { family: string; text: string }>();
+    const fontRequests = fonts ? presentationFontRequests(root.current, design.fontFamilies) : new Map<string, { family: string; text: string }>();
     const usedFont = (face: FontFace) => [...fontRequests.values()].some(({ family }) => family === face.family.replace(/^['"]|['"]$/g, ''));
     const requiredFontFailed = () => {
       let failed = false;
@@ -176,7 +177,7 @@ function ReadyPresentation({ diagnostics: d, canonicalBaseUrl, campaignScope, ..
       document.querySelector('meta[property="og:url"]')?.remove();
       for (const key of ['presentationRevision', 'presentationMode', 'presentationDigest', 'variantSlug', 'presentationRequestedRoute', 'presentationResolvedRoute', 'presentationRequestedVariant', 'presentationLocale', 'experienceState', 'captureReady']) Reflect.deleteProperty(element.dataset, key);
     };
-  }, [d, page, canonicalBaseUrl, props.presentation.mode]);
+  }, [d, page, design, canonicalBaseUrl, props.presentation.mode]);
   const click = (event: MouseEvent<HTMLDivElement>) => {
     if (!(event.target instanceof Element)) return;
     const target = event.target.closest('a,button');
@@ -194,6 +195,6 @@ function ReadyPresentation({ diagnostics: d, canonicalBaseUrl, campaignScope, ..
     data-presentation-digest={d.blockDigest} data-variant-slug={d.resolvedVariant}
     data-presentation-route={d.resolvedRoute} data-presentation-locale={d.locale}
     data-capture-landmark={props.presentation.mode === 'app_detail' ? 'app-detail' : undefined}>
-    <PresentationPage {...props} onArtifactSelect={campaignScope ? artifactSelected : undefined} />
+    <design.Page {...props} onArtifactSelect={campaignScope ? artifactSelected : undefined} />
   </div>;
 }

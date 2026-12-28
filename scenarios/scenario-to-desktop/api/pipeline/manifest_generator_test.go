@@ -89,3 +89,41 @@ func TestDeploymentManagerGeneratorUsesProvidedPathAndReportsFailures(t *testing
 		t.Fatalf("resolver error = %v", err)
 	}
 }
+
+func TestGeneratedCatalogIncludesOnlyLocalOwners(t *testing.T) {
+	const app = "scenario-to-desktop"
+	path := filepath.Join(t.TempDir(), "bundle.json")
+	data := []byte(`{"catalog_requirements":["catalog/resources/runner", "catalog/scenarios/scenario-to-desktop"],
+		"peers":[{"scenario":"device-control","bundle_policy":"embed"},{"scenario":"external","bundle_policy":"discover"}]}`)
+	if err := os.WriteFile(path, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	g := &DeploymentManagerGenerator{}
+	for i := 0; i < 2; i++ {
+		if err := g.requireScenarioServiceManifest(path, app); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var catalog struct {
+		Requirements []string `json:"catalog_requirements"`
+	}
+	if err := json.Unmarshal(got, &catalog); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(catalog.Requirements, ",") != "catalog/resources/runner,catalog/scenarios/scenario-to-desktop,catalog/scenarios/device-control" {
+		t.Fatalf("service manifest selection: %v", catalog.Requirements)
+	}
+	for _, invalid := range []string{"../owner", "other/owner", ".", "/tmp", "C:private"} {
+		unsafe := strings.Replace(string(data), "device-control", invalid, 1)
+		if err := os.WriteFile(path, []byte(unsafe), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := g.requireScenarioServiceManifest(path, app); err == nil {
+			t.Fatalf("accepted invalid catalog owner %q", invalid)
+		}
+	}
+}

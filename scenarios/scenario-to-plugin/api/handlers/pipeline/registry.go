@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -13,6 +14,7 @@ import (
 	"os"
 	"path"
 	"strings"
+	"time"
 )
 
 type ociRegistry struct {
@@ -32,13 +34,14 @@ func newOCIRegistry(raw string) (*ociRegistry, error) {
 		raw = "https://" + raw
 	}
 	u, err := url.Parse(raw)
-	if err != nil || u.Host == "" || strings.Trim(u.Path, "/") == "" {
-		return nil, fmt.Errorf("PLUGIN_REGISTRY must be a registry host and repository, got %q", raw)
+	if err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") ||
+		u.User != nil || u.RawQuery != "" || u.Fragment != "" || strings.Trim(u.Path, "/") == "" || path.Clean(u.Path) != strings.TrimRight(u.Path, "/") {
+		return nil, errors.New("PLUGIN_REGISTRY must be a registry host and repository")
 	}
 	return &ociRegistry{
 		base:       u.Scheme + "://" + u.Host,
 		repository: strings.Trim(u.Path, "/"),
-		client:     http.DefaultClient,
+		client:     &http.Client{Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
 		username:   strings.TrimSpace(getenv("PLUGIN_REGISTRY_USERNAME")),
 		token:      strings.TrimSpace(getenv("PLUGIN_REGISTRY_TOKEN")),
 	}, nil
@@ -67,7 +70,12 @@ func (r *ociRegistry) request(ctx context.Context, method, endpoint string, body
 		return nil, err
 	}
 	if contentType != "" {
-		req.Header.Set("Content-Type", contentType)
+		if method == http.MethodGet {
+			req.Header.Set("Accept", contentType)
+			req.Header.Set("Cache-Control", "no-cache")
+		} else {
+			req.Header.Set("Content-Type", contentType)
+		}
 	}
 	if r.username != "" || r.token != "" {
 		req.SetBasicAuth(r.username, r.token)
@@ -95,6 +103,10 @@ func (r *ociRegistry) pushBlob(ctx context.Context, blob []byte) (string, error)
 	}
 	if strings.HasPrefix(location, "/") {
 		location = r.base + location
+	}
+	upload, err := url.Parse(location)
+	if err != nil || upload.User != nil || upload.Scheme+"://"+upload.Host != r.base {
+		return "", errors.New("registry returned an upload location outside the configured origin")
 	}
 	separator := "?"
 	if strings.Contains(location, "?") {
@@ -126,6 +138,12 @@ func (r *ociRegistry) putManifest(ctx context.Context, reference string, manifes
 	return nil
 }
 
+var errManifestMissing = errors.New("registry manifest missing")
+
+func (r *ociRegistry) coordinate(tag string) string {
+	return r.base + "/v2/" + r.repository + "/manifests/" + tag
+}
+
 func (r *ociRegistry) getManifest(ctx context.Context, reference string) ([]byte, error) {
 	endpoint := r.base + path.Join("/v2", r.repository, "manifests", reference)
 	resp, err := r.request(ctx, http.MethodGet, endpoint, nil, "application/vnd.oci.image.manifest.v1+json")
@@ -133,17 +151,25 @@ func (r *ociRegistry) getManifest(ctx context.Context, reference string) ([]byte
 		return nil, err
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+	if resp.StatusCode == 404 {
+		return nil, errManifestMissing
+	}
+	if resp.StatusCode != 200 {
 		return nil, fmt.Errorf("manifest retrieval returned %s", resp.Status)
 	}
-	return io.ReadAll(resp.Body)
+	body, err := io.ReadAll(io.LimitReader(resp.Body, (1<<20)+1))
+	if len(body) > 1<<20 {
+		return nil, errors.New("oversized manifest")
+	}
+	return body, err
 }
 
 func descriptor(mediaType, digest string, size int64) map[string]any {
 	return map[string]any{"mediaType": mediaType, "digest": digest, "size": size}
 }
 
-func (r *ociRegistry) pushPackage(ctx context.Context, tag string, artifact, signature, provenance, sbom []byte) (string, error) {
+func (r *ociRegistry) pushPackage(ctx context.Context, p publication, artifact, signature, provenance, sbom []byte) (string, error) {
+	tag := p.Channel
 	artifactDigest, err := r.pushBlob(ctx, artifact)
 	if err != nil {
 		return "", err
@@ -154,6 +180,7 @@ func (r *ociRegistry) pushPackage(ctx context.Context, tag string, artifact, sig
 		return "", err
 	}
 	manifest := map[string]any{
+		"annotations":   p.annotations(),
 		"schemaVersion": 2,
 		"mediaType":     "application/vnd.oci.image.manifest.v1+json",
 		"artifactType":  "application/vnd.agent-plugin+tar",
@@ -171,19 +198,9 @@ func (r *ociRegistry) pushPackage(ctx context.Context, tag string, artifact, sig
 	if err != nil {
 		return "", fmt.Errorf("PLG-DIST-CONFIRM: %w", err)
 	}
-	var fetched map[string]any
-	if err := json.Unmarshal(confirmed, &fetched); err != nil {
-		return "", fmt.Errorf("PLG-DIST-CONFIRM: invalid retrieved manifest: %w", err)
+	if ok, err := p.matches(confirmed); err != nil || !ok {
+		return "", fmt.Errorf("PLG-DIST-CONFIRM: retrieved manifest does not match publication")
 	}
-	layers, ok := fetched["layers"].([]any)
-	firstLayer, layerOK := map[string]any(nil), false
-	if ok && len(layers) > 0 {
-		firstLayer, layerOK = layers[0].(map[string]any)
-	}
-	if !ok || !layerOK || firstLayer["digest"] != artifactDigest {
-		return "", fmt.Errorf("PLG-DIST-CONFIRM: retrieved layer digest does not match uploaded artifact")
-	}
-
 	for _, evidence := range []struct {
 		kind string
 		body []byte
@@ -215,7 +232,7 @@ func (r *ociRegistry) pushPackage(ctx context.Context, tag string, artifact, sig
 	if err := r.confirmReferrers(ctx, artifactDigest, referrers); err != nil {
 		return "", fmt.Errorf("PLG-DIST-CONFIRM: %w", err)
 	}
-	return r.base + "/v2/" + r.repository + "/manifests/" + tag, nil
+	return r.coordinate(tag), nil
 }
 
 type ociReferrerDescriptor struct {

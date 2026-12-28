@@ -5,10 +5,13 @@ import { setTimeout as delay } from "node:timers/promises";
 
 const availabilityChannel = "native:pan-insertion:available";
 const insertionChannel = "native:pan-insertion:request";
+const limitsChannel = "native:pan-insertion:limits";
+const undoChannel = "native:pan-insertion:undo";
 const switchTime = 2500;
-const maxTranscriptBytes = 1024;
+const legacyLimit = 1024;
+const maxTranscriptBytes = 16 * 1024;
 
-type Result = "inserted" | "cancelled" | "refused" | "unconfirmed";
+type Result = "inserted" | "undone" | "cancelled" | "refused" | "unconfirmed";
 
 interface Destination {
     id: string;
@@ -19,8 +22,9 @@ interface Destination {
 
 interface InsertionOwner {
     available(): boolean;
+    limit(): Promise<number>;
     select(): Promise<Destination>;
-    insert(destination: Destination, text: string): Promise<Result>;
+    edit(destination: Destination, text: string | null): Promise<Result>;
     release(): Promise<void>;
 }
 
@@ -72,6 +76,10 @@ export function inheritedPanInsertionOwner(args: readonly string[]): InsertionOw
     });
     return {
         available: () => !socket.destroyed,
+        limit: async () => {
+            const bytes = await call("capabilities").catch(() => legacyLimit);
+            return bytes === maxTranscriptBytes ? bytes : legacyLimit;
+        },
         select: async () => {
             const value = await call("select");
             const now = Date.now();
@@ -80,54 +88,102 @@ export function inheritedPanInsertionOwner(args: readonly string[]): InsertionOw
                 !Number.isSafeInteger(value.expiresAt) || value.expiresAt <= now || value.expiresAt > now + 15000) throw unavailable();
             return { id: value.id, application: value.application, field: value.field, expiresAt: value.expiresAt };
         },
-        insert: async (target, text) => {
-            const value = await call("insert", { selectionId: target.id, text });
-            if (value !== "inserted" && value !== "refused" && value !== "unconfirmed") return "unconfirmed";
-            return value;
+        edit: async (target, text) => {
+            const value = text === null ? await call("undo", { selectionId: target.id })
+                : await call("insert", { selectionId: target.id, text });
+            if (value === "refused" || value === "unconfirmed") return value;
+            const expected = text === null ? "undone" : "inserted";
+            return value === expected ? expected : "unconfirmed";
         },
         release: async () => { await call("release"); },
     };
+}
+
+// Long text gets a bounded native review before selecting a destination.
+// Only the review is paginated. The authorized mutation is always atomic.
+function reviewPages(text: string) {
+    const pages: string[] = [];
+    let page = "", bytes = 0, lines = 1;
+    for (const character of text) {
+        const size = Buffer.byteLength(character);
+        if (bytes + size > legacyLimit || lines > 12) {
+            pages.push(page);
+            page = "";
+            bytes = 0;
+            lines = 1;
+        }
+        page += character;
+        bytes += size;
+        if (character === "\n") lines++;
+    }
+    pages.push(page);
+    return pages;
 }
 
 /** Only the packaged application's trusted main frame may request the native
  * interaction. The owner receives transcript bytes only after native approval. */
 export function installPanInsertion(window: BrowserWindow, authorized: (event: IpcMainInvokeEvent) => boolean, owner: InsertionOwner | undefined): void {
     let pending = false;
+    let undoUntil = 0;
+    let limit: Promise<number> | undefined;
+    const maximum = () => limit ??= owner?.limit() ?? Promise.resolve(legacyLimit);
     ipcMain.handle(availabilityChannel, event => authorized(event) && owner?.available() === true);
-    ipcMain.handle(insertionChannel, async (event, value: unknown): Promise<Result> => {
-        if (!authorized(event) || !owner?.available() || pending || typeof value !== "string" || !value.trim() ||
-            Buffer.byteLength(value) > maxTranscriptBytes || Buffer.from(value).toString("utf8") !== value ||
-            /[\0\p{Cf}]/u.test(value)) return "refused";
-
+    ipcMain.handle(limitsChannel, event => authorized(event) && owner?.available() ? maximum() : 0);
+    ipcMain.handle(insertionChannel, (event, value: unknown) => typeof value === "string" ? edit(event, value) : "refused");
+    ipcMain.handle(undoChannel, event => edit(event, null));
+    async function edit(event: IpcMainInvokeEvent, value: string | null): Promise<Result> {
+        const undo = value === null;
+        if (!authorized(event) || !owner?.available() || pending) return "refused";
+        if (undo ? Date.now() >= undoUntil : !value.trim() || Buffer.byteLength(value) > maxTranscriptBytes ||
+            Buffer.from(value).toString("utf8") !== value || /[\p{Cc}\p{Cf}]/u.test(value.replace(/[\n\t]/g, ""))) return "refused";
         pending = true;
         let selected = false;
         let attempted = false;
         const current = () => !window.isDestroyed() && authorized(event);
+        const cancelFirst = { type: "question" as const, defaultId: 0, cancelId: 0, noLink: true };
         try {
+            if (!undo && Buffer.byteLength(value) > await maximum() || !current()) return "refused";
+            const pages = undo ? [] : reviewPages(value);
+            if (pages.length > 1) {
+                for (const [index, detail] of pages.entries()) {
+                    const review = await dialog.showMessageBox(window, {
+                        ...cancelFirst, title: "Review transcript",
+                        message: `Review part ${index + 1} of ${pages.length}`, detail, buttons: ["Cancel", "Continue"],
+                    });
+                    if (review.response !== 1 || !current()) return "cancelled";
+                }
+            }
             const start = await dialog.showMessageBox(window, {
-                type: "question", title: "Choose a text field", message: "Choose where Pan should insert this transcript",
+                ...cancelFirst, title: "Choose a text field",
+                message: undo ? "Return to the field where Pan inserted the transcript" : "Choose where Pan should insert this transcript",
                 detail: "After you choose Continue, you have a moment to focus a text field in another application.",
-                buttons: ["Cancel", "Continue"], defaultId: 0, cancelId: 0, noLink: true,
+                buttons: ["Cancel", "Continue"],
             });
             if (start.response !== 1 || !current()) return "cancelled";
             window.minimize();
             await delay(switchTime);
             if (!current()) return "cancelled";
-            selected = true; // Release even if the owner lost the selection reply.
+            selected = true;
             const target = await owner.select();
             if (!current()) return "cancelled";
+            const destination = `${target.field || "the selected field"} in ${target.application}`;
             const confirmation = await dialog.showMessageBox({
-                type: "question", title: "Confirm transcript insertion",
-                message: target.field ? `Insert into ${target.field} in ${target.application}?` : `Insert into the selected field in ${target.application}?`,
-                detail: `Review the exact transcript below. After approving, return to the same field.\n\n${value}`,
-                buttons: ["Cancel", "Insert transcript"], defaultId: 0, cancelId: 0, noLink: true,
+                ...cancelFirst, title: undo ? "Undo transcript insertion" : "Confirm transcript insertion",
+                message: undo ? `Remove Pan’s last insertion from ${destination}?` : `Insert into ${destination}?`,
+                detail: undo ? "Return to the original field after approval. Changes to its contents will prevent undo."
+                    : pages.length > 1 ? `Insert the ${pages.length} parts you reviewed as one edit. Return to the same field after approval.`
+                    : `Review the exact transcript below. After approving, return to the same field.\n\n${value}`,
+                buttons: ["Cancel", undo ? "Undo insertion" : "Insert transcript"],
                 signal: AbortSignal.timeout(Math.max(1, target.expiresAt - Date.now() - switchTime)),
             });
             if (confirmation.response !== 1 || !current()) return "cancelled";
             await delay(switchTime);
             if (!current() || Date.now() >= target.expiresAt) return "refused";
             attempted = true;
-            return await owner.insert(target, value);
+            undoUntil = 0;
+            const result = await owner.edit(target, value);
+            if (result === "inserted") undoUntil = Date.now() + 5 * 60_000;
+            return result;
         } catch {
             return attempted ? "unconfirmed" : "refused";
         } finally {
@@ -136,9 +192,8 @@ export function installPanInsertion(window: BrowserWindow, authorized: (event: I
             }
             pending = false;
         }
-    });
+    }
     window.once("closed", () => {
-        ipcMain.removeHandler(availabilityChannel);
-        ipcMain.removeHandler(insertionChannel);
+        for (const channel of [availabilityChannel, limitsChannel, insertionChannel, undoChannel]) ipcMain.removeHandler(channel);
     });
 }

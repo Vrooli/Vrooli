@@ -52,7 +52,9 @@ import (
 	"vrooli-bridge/agent/internal/credentialgrant"
 	"vrooli-bridge/agent/internal/credentialpush"
 	"vrooli-bridge/agent/internal/discovery"
+	"vrooli-bridge/agent/internal/limit"
 	"vrooli-bridge/agent/internal/logging"
+	"vrooli-bridge/agent/internal/managed"
 	"vrooli-bridge/agent/internal/nodecred"
 	"vrooli-bridge/agent/internal/pairingclient"
 	"vrooli-bridge/agent/internal/platform"
@@ -156,11 +158,20 @@ func runWithContext(ctx context.Context, args []string) (returnErr error) {
 	// The node's Ed25519 keypair is generated once (at first run / bootstrap)
 	// and held for the node's lifetime; the public key is registered with the
 	// control plane at pairing, and every dial/heartbeat is signed with it.
+	if cfg.FindControlPlane {
+		// Looking changes nothing here, so it comes before a key is made.
+		name := discoverControlPlane(ctx, &cfg, logger)
+		if cfg.ControlPlaneURL != "" {
+			fmt.Println(cfg.ControlPlaneURL + "\t" + name)
+		}
+		return nil
+	}
 	cred, err := nodecred.LoadOrCreate(cfg.CredentialPath)
 	if err != nil {
 		return fmt.Errorf("load node credential: %w", err)
 	}
 	if cfg.PairRequest {
+		discoverControlPlane(ctx, &cfg, logger)
 		return runPairRequest(ctx, cfg, cred, logger, os.Stdout)
 	}
 	// Encryption identity is deliberately generated and persisted independently
@@ -198,21 +209,7 @@ func runWithContext(ctx context.Context, args []string) (returnErr error) {
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	// LAN auto-discovery (OT-P1-006): when no control-plane URL is configured and
-	// --discover is set, browse the trusted LAN (mDNS) for the advertised control
-	// plane. The manual URL always wins (so off-LAN bootstrap never depends on
-	// mDNS); a browse that finds nothing or errors falls back cleanly to the
-	// manual path.
-	if cfg.ControlPlaneURL == "" && cfg.Discover {
-		res, derr := discovery.Resolve(ctx, cfg.ControlPlaneURL, &discovery.MDNSBrowser{}, 0)
-		if derr != nil {
-			logger.Printf("mDNS discovery error (falling back to a manual control-plane URL): %v", derr)
-		}
-		if res.Found() {
-			cfg.ControlPlaneURL = res.URL
-			logger.Printf("discovered control plane via %s: %s", res.Source, cfg.ControlPlaneURL)
-		}
-	}
+	discoverControlPlane(ctx, &cfg, logger)
 
 	// A fresh installed agent has a local key but no node credential or pinned
 	// control-plane key. Use the open request/approve flow so an operator can
@@ -269,7 +266,8 @@ func runWithContext(ctx context.Context, args []string) (returnErr error) {
 	}
 
 	storeUnlock := &storeunlock.Holder{}
-	client := channel.NewClient(cfg, channel.WithControlHTTPClient(controlHTTP), channel.WithLogger(logger), channel.WithCredential(cred), channel.WithEncryptionCredential(encryption), channel.WithCredentialGrants(grants), channel.WithCredentialSink(cliCredentialSink{binary: cfg.VrooliBin, workDir: cfg.WorkDir}), channel.WithCPVerifier(cpVerifier), channel.WithShutdown(stop), channel.WithStoreUnlock(storeUnlock),
+	services := newServiceHost(cfg)
+	client := channel.NewClient(cfg, channel.WithControlHTTPClient(controlHTTP), channel.WithServices(services), channel.WithLogger(logger), channel.WithCredential(cred), channel.WithEncryptionCredential(encryption), channel.WithCredentialGrants(grants), channel.WithCredentialSink(cliCredentialSink{binary: cfg.VrooliBin, workDir: cfg.WorkDir}), channel.WithCPVerifier(cpVerifier), channel.WithShutdown(stop), channel.WithStoreUnlock(storeUnlock),
 		channel.WithConnectionStatus(func(connected bool, detail string) {
 			if connected {
 				_ = statusWriter.Connected()
@@ -277,6 +275,7 @@ func runWithContext(ctx context.Context, args []string) (returnErr error) {
 				_ = statusWriter.Disconnected(detail)
 			}
 		}))
+	services.Read = client.ReadServiceBinary
 	startStoreUnlockServer(ctx, logger, storeUnlock)
 	if err := prepareChannel(ctx, statusWriter, logger, "grants", client.SyncCredentialGrants); err != nil {
 		return err
@@ -298,6 +297,39 @@ func runWithContext(ctx context.Context, args []string) (returnErr error) {
 
 	logger.Printf("channel closed (shutdown signal received)")
 	return nil
+}
+
+// discoverControlPlane fills a missing control-plane URL from the local
+// network when --discover is set, and returns the name that Bridge announces. A
+// configured URL always wins, so joining from elsewhere never depends on mDNS,
+// and a browse that finds nothing leaves the URL empty.
+func discoverControlPlane(ctx context.Context, cfg *config.Config, logger *log.Logger) string {
+	if cfg.ControlPlaneURL != "" || !cfg.Discover {
+		return ""
+	}
+	res, err := discovery.Resolve(ctx, cfg.ControlPlaneURL, &discovery.MDNSBrowser{}, 0)
+	if err != nil {
+		logger.Printf("mDNS discovery error (falling back to a manual control-plane URL): %v", err)
+	}
+	if !res.Found() {
+		return ""
+	}
+	cfg.ControlPlaneURL = res.URL
+	name := strings.Join(strings.Fields(res.Instance.Name), " ")
+	logger.Printf("found Bridge %q at %s; %s", name, cfg.ControlPlaneURL, allowed(cfg.StateDir))
+	return name
+}
+
+// allowed says what a Bridge this computer joins will be able to do on it.
+func allowed(stateDir string) string {
+	switch level, _ := nodestate.AllowedLevel(stateDir); level {
+	case nodestate.LevelFull:
+		return "it will have full control of this computer"
+	case nodestate.LevelOperate:
+		return "it will be able to run jobs on this computer, and may not take it over"
+	default:
+		return "it will see that this computer is on and how busy it is, and may not run jobs or change it"
+	}
 }
 
 // configureAgentLogging gives Windows service runs an agent-owned bounded log
@@ -356,6 +388,7 @@ func joinPairing(ctx context.Context, cfg config.Config, cred *nodecred.Credenti
 		BinaryArch:   runtime.GOARCH,
 		Endpoint:     pairingEndpoint(cfg.ControlPlaneURL, cfg.NodeEndpoint),
 		Capabilities: cfg.Capabilities,
+		MachineID:    nodestate.MachineID(),
 	})
 }
 
@@ -403,7 +436,7 @@ func writePairRequestPrompt(stdout io.Writer, result pairingclient.Result) {
 }
 
 func pairApprovalCommand(result pairingclient.Result) string {
-	parts := []string{"vrooli-bridge", "pair", "approve", result.RequestID, "--preset", "read-only"}
+	parts := []string{"vrooli-bridge", "pair", "approve", result.RequestID}
 	for _, word := range result.ConfirmationWords {
 		parts = append(parts, "--confirm", word)
 	}
@@ -529,6 +562,18 @@ func transientControlPlaneError(err error) bool {
 	return errors.As(err, &networkErr) || errors.Is(err, io.EOF)
 }
 
+// newServiceHost keeps other apps' listed programs under this agent's user.
+func newServiceHost(cfg config.Config) *managed.Host {
+	home, _ := os.UserHomeDir()
+	guard := &limit.Guard{StateDir: cfg.StateDir}
+	return &managed.Host{Home: home, ReadingsOnly: func() bool { return guard.Level() == nodestate.LevelLook }, Services: service.NewManager(),
+		StoreStatus: func(ctx context.Context) ([]byte, error) {
+			cmd := exec.CommandContext(ctx, cfg.VrooliBin, "credentials", "store", "status", "--format", "json") // #nosec G204 -- fixed arguments; the binary comes from this agent's own configuration.
+			cmd.Dir = cfg.WorkDir
+			return cmd.Output()
+		}}
+}
+
 // cliCredentialSink is the node-side authority adapter. It delegates to the
 // node's own vrooli credential command, which selects that host's configured
 // backend (Keychain, encrypted-file, or another supported authority). The
@@ -647,7 +692,7 @@ func registerEncryptionKey(ctx context.Context, cfg config.Config, cred *nodecre
 		return fmt.Errorf("register encryption key: paired agent identity is incomplete")
 	}
 	client := pairing_v1connect.NewPairingServiceClient(controlHTTP, strings.TrimRight(cfg.ControlPlaneURL, "/"))
-	req := connect.NewRequest(&pairingv1.RegisterEncryptionKeyRequest{NodeId: cfg.NodeID, EncryptionPublicKey: encryption.PublicKeyBase64()})
+	req := connect.NewRequest(&pairingv1.RegisterEncryptionKeyRequest{NodeId: cfg.NodeID, EncryptionPublicKey: encryption.PublicKeyBase64(), MachineId: nodestate.MachineID()})
 	for k, v := range cred.Headers(cfg.NodeID, time.Now().UTC()) {
 		req.Header().Set(k, v)
 	}
@@ -729,11 +774,8 @@ func serviceDefinition(cfg config.Config) (service.Definition, error) {
 	if cfg.WorkDir != "" {
 		args = append(args, "--work-dir", cfg.WorkDir)
 	}
-	// Persist the runner policy in the native service unit. The bootstrap
-	// installer supplies these flags while installing the service; dropping
-	// them here would make a reboot silently restore the safe presence-only
-	// default and would also make the runner fall back to PATH, which is not
-	// reliable for launchd/systemd services.
+	// The service unit names the binary, because the runner would otherwise fall
+	// back to PATH, which is not reliable for launchd/systemd services.
 	if cfg.VrooliBin != "" {
 		args = append(args, "--vrooli-bin", cfg.VrooliBin)
 	}
@@ -746,14 +788,8 @@ func serviceDefinition(cfg config.Config) (service.Definition, error) {
 	if !cfg.ProvisionHelper && len(cfg.Capabilities) > 0 {
 		args = append(args, "--capabilities", strings.Join(cfg.Capabilities, ","))
 	}
-	// Keep the boolean value in one argv token. Go's flag package treats a bare
-	// --presence-only as true, so the separated form would silently turn a
-	// granted execution node back into presence-only when rendering its service.
-	if !cfg.ProvisionHelper {
-		args = append(args, "--presence-only="+strconv.FormatBool(cfg.PresenceOnly))
-		if cfg.DesktopCompanion {
-			args = append(args, "--desktop-companion")
-		}
+	if !cfg.ProvisionHelper && cfg.DesktopCompanion {
+		args = append(args, "--desktop-companion")
 	}
 	stdout, stderr := nodestate.StdoutLogPath(cfg.StateDir), nodestate.StderrLogPath(cfg.StateDir)
 	if cfg.ProvisionHelper {

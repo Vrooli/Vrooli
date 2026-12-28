@@ -1,7 +1,7 @@
 package preflight
 
 import (
-	setup "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/setup"
+	shared "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/shared"
 	"github.com/vrooli/vrooli/scenarios/compute-manager/workloads"
 )
 
@@ -46,7 +46,7 @@ func RequiredDiskFreeKB(bundleSizeBytes int64) int64 {
 
 // RequirementsResponse is returned by GET /api/v1/preflight/requirements.
 type RequirementsResponse struct {
-	Workloads []*setup.Workload `json:"workloads"`
+	Workloads []*shared.Workload `json:"workloads"`
 	VPS       struct {
 		OS struct {
 			RequiredID            string   `json:"required_id"`
@@ -78,7 +78,7 @@ type RequirementsResponse struct {
 // BuildRequirementsResponse returns the canonical requirement contract.
 func BuildRequirementsResponse() RequirementsResponse {
 	var resp RequirementsResponse
-	resp.Workloads = []*setup.Workload{workloads.Verification()}
+	resp.Workloads = []*shared.Workload{workloads.Verification()}
 
 	resp.VPS.OS.RequiredID = SupportedOSID
 	resp.VPS.OS.RequiredFamily = "ubuntu-lts"

@@ -59,8 +59,6 @@ func pause() { time.Sleep(100 * time.Millisecond) }
 // and "attic" keeps watch.
 type town struct {
 	*testing.T
-	// program is the Compute Manager that runs here.
-	program string
 	dir     string
 	urls    map[string]string
 	control string
@@ -129,7 +127,7 @@ func buildTown(real *testing.T, signsIn bool) *town {
 	}
 	dir := must[string](real)(os.MkdirTemp(box, "town-"))
 	real.Cleanup(func() { os.RemoveAll(dir) })
-	t := &town{T: real, dir: dir, session: "the-person-at-this-computer", program: "compute-manager-api"}
+	t := &town{T: real, dir: dir, session: "the-person-at-this-computer"}
 	real.Cleanup(t.noted)
 
 	// The first line says where everything is.
@@ -267,22 +265,13 @@ func (t *town) packaged() []string {
 	return []string{"VROOLI_AUTH_LOCAL_TOKEN_FILE=" + filepath.Join(t.home("home"), "session")}
 }
 
-// rentsForTasks goes on with the Compute Manager that can bring System Monitor
-// to a rental. Until Bridge can, only a story that says so has that.
-func (t *town) rentsForTasks() {
-	t.Helper()
-	t.program = withCourier
-	t.manager.kill()
-	t.startManager()
-}
-
 func (t *town) startManager() {
 	t.Helper()
 	env := append(append(t.common("home", t.apiPort), t.packaged()...),
 		"COMPUTE_MANAGER_BRIDGE_BASE_URL="+t.installer(),
 		"COMPUTE_MANAGER_PRETEND_PROVIDERS="+string(must[[]byte](t)(json.Marshal(t.urls))),
 		"COMPUTE_MANAGER_EXPIRY_INTERVAL=1s", "COMPUTE_MANAGER_RECONCILE_INTERVAL=3s")
-	t.manager = t.start("compute manager", filepath.Join(t.home("home"), "app"), env, bin+"/"+t.program)
+	t.manager = t.start("compute manager", filepath.Join(t.home("home"), "app"), env, bin+"/compute-manager-api")
 	t.healthy(t.manager, t.api)
 	t.publish("home", "compute-manager", t.manager.cmd.Process.Pid, map[string]int{"api": t.apiPort})
 }
@@ -311,8 +300,10 @@ func (t *town) startBridge() {
 	root := filepath.Join(os.Getenv("VROOLI_ROOT"), "scenarios", "vrooli-bridge")
 	env := append(t.common("home", port), "BRIDGE_CONTROL_PLANE_URL="+t.bridge, "BRIDGE_MDNS_ADVERTISE=false",
 		"BRIDGE_BOOTSTRAP_SCRIPT="+root+"/bootstrap/bootstrap.sh", "VROOLI_SCENARIO_DIR="+root)
+	env = append(env, proofBridge()...)
 	p := t.start("bridge", t.home("home"), env, bin+"/vrooli-bridge-api")
 	t.healthy(p, t.bridge)
+	proofKeep(p, env, port)
 	t.publish("home", "vrooli-bridge", p.cmd.Process.Pid, map[string]int{"api": port})
 
 	public, private, err := ed25519.GenerateKey(rand.Reader)
@@ -349,7 +340,9 @@ func (t *town) rates() {
 	t.Helper()
 	db := t.database("compute-manager")
 	defer db.Close()
-	_, err := db.Exec(`INSERT INTO exchange_rates(day,currency,per_euro) VALUES(?,'USD',?)`, time.Now().UTC().Format(time.DateOnly), strconv.FormatFloat(dollarsPerEuro, 'f', -1, 64))
+	// Yesterday's, as on every morning. Today's in UTC is tomorrow's here at night.
+	yesterday := time.Now().UTC().AddDate(0, 0, -1).Format(time.DateOnly)
+	_, err := db.Exec(`INSERT INTO exchange_rates(day,currency,per_euro) VALUES(?,'USD',?)`, yesterday, strconv.FormatFloat(dollarsPerEuro, 'f', -1, 64))
 	check(t, err)
 }
 
@@ -404,6 +397,15 @@ func (t *town) join(at, name string) (string, func() *program) {
 	check(t, os.WriteFile(nodestate.NodeIDPath(state), []byte(joined.Msg.GetNodeId()), 0o600))
 	check(t, os.WriteFile(nodestate.ControlPlaneKeyPath(state), []byte(joined.Msg.GetControlPlanePublicKey()), 0o600))
 	t.Cleanup(func() {
+		// Its service manager outlives a story, and all watchers in here share
+		// one address, so the next story's could not start.
+		running, _ := filepath.Glob(home + "/.config/systemd/user/*.pid")
+		for _, file := range running {
+			raw, _ := os.ReadFile(file)
+			if pid, _ := strconv.Atoi(string(raw)); pid > 1 {
+				_ = syscall.Kill(pid, syscall.SIGKILL)
+			}
+		}
 		logs, _ := filepath.Glob(home + "/.config/systemd/user/*.log")
 		for _, file := range logs {
 			if raw, _ := os.ReadFile(file); t.Failed() {

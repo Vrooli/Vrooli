@@ -214,13 +214,13 @@ func (f *DecisionFlow) Apply(ctx context.Context, resolution operatordecision.De
 
 // DecisionWebhookModule mounts the shared, signature-checked and Hub-read-back
 // verified operator-decision endpoint.
-func DecisionWebhookModule(secret string, reader operatordecision.AskReader, flow *DecisionFlow) module.Module {
+func DecisionWebhookModule(secret string, reader operatordecision.AskReader, flow *DecisionFlow, others ...operatordecision.DomainEffect) module.Module {
 	return module.Module{Name: "approval-decision-webhook", Mount: func(router *mux.Router) {
 		if strings.TrimSpace(secret) == "" || reader == nil || flow == nil {
 			return
 		}
 		router.Handle(DecisionWebhookPath, operatordecision.NewWebhook(operatordecision.WebhookConfig{
-			Secret: operatordecision.StaticSecret(secret), Source: DecisionSource, Reader: reader, Effects: []operatordecision.DomainEffect{flow},
+			Secret: operatordecision.StaticSecret(secret), Source: DecisionSource, Reader: reader, Effects: append([]operatordecision.DomainEffect{flow}, others...),
 		})).Methods("POST")
 	}}
 }

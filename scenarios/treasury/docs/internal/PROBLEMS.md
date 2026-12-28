@@ -275,6 +275,44 @@ requirements and PRD targets to planned. Business Health returns clean L3.
 
 **Refs:** `requirements/03-future/module.json`, `PRD.md`.
 
+### 2026-12-25 — A restored or second Compute Manager can free an agent's allowance
+
+**Symptom:** An agent's week counts less than it really spent.
+
+**Root cause:** Treasury asks Compute Manager what each agent spend cost. A
+Compute Manager whose database was restored from an older copy, or a second
+named copy of it, does not know a newer review digest and answers "never used".
+Treasury keeps that answer. The monthly limit is Compute Manager's own and is
+not touched by this.
+
+**Workaround:** After restoring a Compute Manager database, switch agents'
+spending off until the month is compared with the provider.
+
+**Real fix:** Compute Manager answers "open" for a spend dated before its own
+database could have known it, if it can tell that.
+
+**Owner:** unassigned.
+
+**Refs:** `api/internal/compute/costs.go`,
+`../compute-manager/api/internal/rental/spendcost.go`.
+
+### 2026-12-25 — A later, higher provider bill does not change an agent's count
+
+**Symptom:** An agent's week can count less than the provider finally charged.
+
+**Root cause:** A final cost is Compute Manager's own count unless the
+provider's bill has already arrived. Treasury asks once and keeps the answer.
+
+**Workaround:** none for the allowance. The monthly limit and the costs page are
+Compute Manager's.
+
+**Real fix:** undecided. It would need a final answer that may be raised.
+
+**Owner:** unassigned.
+
+**Refs:** `api/internal/compute/store.go` (`keepCost`),
+`../compute-manager/api/internal/rental/spendcost.go`.
+
 ## Architecture Drift
 
 Use this section for deferred findings from `architecture-lenses`.

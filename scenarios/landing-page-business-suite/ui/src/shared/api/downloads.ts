@@ -22,18 +22,6 @@ import type { DownloadApp, DownloadArtifact, DownloadAsset, DownloadStorageSetti
 
 const downloadClient = createClient(DownloadService, createScenarioConnectTransport({ baseUrl: CONNECT_API_BASE }));
 
-export interface DownloadAssetInput {
-  platform: string;
-  artifact_url: string;
-  artifact_source?: 'direct' | 'managed';
-  artifact_id?: number;
-  release_version: string;
-  release_notes?: string;
-  checksum?: string;
-  requires_entitlement?: boolean;
-  metadata?: Record<string, unknown>;
-}
-
 export interface DownloadAppInput {
   app_key?: string;
   name: string;
@@ -46,7 +34,6 @@ export interface DownloadAppInput {
   storefronts?: DownloadStorefront[];
   metadata?: Record<string, unknown>;
   display_order?: number;
-  platforms: DownloadAssetInput[];
 }
 
 /** Delivery Asset.ID, not the managed storage ArtifactID. */
@@ -115,7 +102,6 @@ function downloadAppToProto(app: DownloadAppInput) {
     iconUrl: app.icon_url ?? '', screenshotUrl: app.screenshot_url ?? '', installOverview: app.install_overview ?? '',
     installSteps: app.install_steps ?? [], storefronts: app.storefronts?.map((store) => ({ store: store.store, label: store.label, url: store.url, badge: store.badge ?? '' })) ?? [],
     metadata: downloadMetadataToProto(app.metadata), displayOrder: app.display_order ?? 0,
-    platforms: app.platforms.map((asset) => ({ platform: asset.platform, artifactUrl: asset.artifact_url, artifactSource: asset.artifact_source ?? 'direct', artifactId: asset.artifact_id === undefined ? undefined : BigInt(asset.artifact_id), releaseVersion: asset.release_version, releaseNotes: asset.release_notes ?? '', checksum: asset.checksum ?? '', requiresEntitlement: asset.requires_entitlement ?? false, metadata: downloadMetadataToProto(asset.metadata) })),
   };
 }
 
@@ -263,7 +249,6 @@ export function commitDownloadArtifactAdmin(payload: {
   release_version?: string;
   sha256?: string;
   metadata?: Record<string, unknown>;
-  set_as_current?: boolean;
 }) {
   return apiCall<DownloadArtifact>('/admin/download-artifacts/commit', {
     method: 'POST',
@@ -285,51 +270,6 @@ export function presignDownloadArtifactGetAdmin(artifactId: number) {
     const validated = parseOrNull(PresignGetResponseSchema, resp, 'PresignGetResponse');
     if (!validated) {
       throw new Error('Invalid presign get response from API');
-    }
-    return validated;
-  });
-}
-
-export function applyDownloadArtifactAdmin(payload: {
-  app_key: string;
-  platform: string;
-  artifact_id: number;
-  release_version?: string;
-  release_notes?: string;
-  checksum?: string;
-  requires_entitlement?: boolean;
-  metadata?: Record<string, unknown>;
-}) {
-  return apiCall<DownloadAsset>('/admin/download-assets/apply', {
-    method: 'POST',
-    body: JSON.stringify(payload),
-    headers: {
-      'Content-Type': 'application/json',
-    },
-  }).then((resp) => {
-    const validated = parseOrNull(DownloadAssetSchema, resp, 'DownloadAsset');
-    if (!validated) {
-      throw new Error('Invalid download asset response from API');
-    }
-    return validated;
-  });
-}
-
-export function setArtifactAsCurrentAdmin(payload: {
-  artifact_id: number;
-  app_key: string;
-  platform: string;
-}) {
-  return apiCall<DownloadAsset>('/admin/download-assets/set-current', {
-    method: 'POST',
-    body: JSON.stringify(payload),
-    headers: {
-      'Content-Type': 'application/json',
-    },
-  }).then((resp) => {
-    const validated = parseOrNull(DownloadAssetSchema, resp, 'DownloadAsset');
-    if (!validated) {
-      throw new Error('Invalid download asset response from API');
     }
     return validated;
   });

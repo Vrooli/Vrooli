@@ -163,11 +163,17 @@ func TestStageEmbeddedPeerSourceInputsCopiesDeclaredInputsWithoutMutatingSources
 		Peers: []bundlemanifest.Peer{{Scenario: "helper", BundlePolicy: "embed"}},
 		Services: []bundlemanifest.Service{
 			{ID: "helper--api", Type: "api", Build: &bundlemanifest.BuildConfig{SourceDir: "peers/helper/api"}, Assets: []bundlemanifest.Asset{{Path: "peers/helper/config/rules.json"}}},
-			{ID: "helper--ui", Type: "ui-bundle", DistRoot: "peers/helper/ui/dist", Binaries: map[string]bundlemanifest.Binary{"linux-amd64": {Path: "peers/helper/ui/dist/index.html"}}},
+			{ID: "helper--ui", Type: "ui-bundle", Build: &bundlemanifest.BuildConfig{SourceDir: "peers/helper/ui"}, DistRoot: "peers/helper/ui/dist", Binaries: map[string]bundlemanifest.Binary{"linux-amd64": {Path: "peers/helper/ui/dist/index.html"}}},
 		},
+	}
+	if err := os.WriteFile(filepath.Join(peer, "ui", "package.json"), []byte("{}"), 0600); err != nil {
+		t.Fatal(err)
 	}
 	if err := NewPackager().stageEmbeddedPeerSourceInputs(manifest, app, staging); err != nil {
 		t.Fatalf("stageEmbeddedPeerSourceInputs: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(staging, "peers", "helper", "ui", "package.json")); !os.IsNotExist(err) {
+		t.Fatal("embedded UI workspace was copied alongside its distribution")
 	}
 	for _, path := range []string{"peers/helper/api", "peers/helper/ui/dist", "peers/helper/ui/dist/index.html", "peers/helper/config/rules.json"} {
 		if _, err := os.Stat(filepath.Join(staging, filepath.FromSlash(path))); err != nil {
@@ -183,6 +189,46 @@ func TestStageEmbeddedPeerSourceInputsCopiesDeclaredInputsWithoutMutatingSources
 		if err != nil || string(got) != want {
 			t.Errorf("source %s mutated: contents=%q err=%v", path, got, err)
 		}
+	}
+}
+
+func TestStageEmbeddedPeerModuleResolvesParentScenarioPackages(t *testing.T) {
+	repo := t.TempDir()
+	for path, body := range map[string]string{
+		"go.mod":                            "module example.org/repo\n\ngo 1.23\n",
+		"scenarios/helper/api/go.mod":       "module example.org/repo/scenarios/helper/api\n\ngo 1.23\nrequire example.org/repo v0.0.0\nreplace example.org/repo => ../../..\n",
+		"scenarios/helper/api/main.go":      "package main\nimport _ \"example.org/repo/scenarios/helper/shared\"\nfunc main(){}\n",
+		"scenarios/helper/shared/bundle.go": "package shared\n",
+		"scenarios/other/private.go":        "package other\n",
+	} {
+		path = filepath.Join(repo, path)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	manifest := &bundlemanifest.Manifest{
+		Peers:    []bundlemanifest.Peer{{Scenario: "helper", BundlePolicy: "embed"}},
+		Services: []bundlemanifest.Service{{ID: "helper--api", Type: "api", Build: &bundlemanifest.BuildConfig{SourceDir: "peers/helper/api"}}},
+	}
+	staging := t.TempDir()
+	if err := NewPackager().stageEmbeddedPeerSourceInputs(manifest, filepath.Join(repo, "scenarios", "app"), staging); err != nil {
+		t.Fatal(err)
+	}
+	root, err := goPolicySource(staging, manifest.Services[0])
+	if err != nil || root != filepath.Join(repo, "scenarios", "helper") {
+		t.Fatalf("native policy source %s, want original helper: %v", root, err)
+	}
+	cmd := exec.Command("go", "list", "-deps", ".")
+	cmd.Dir = filepath.Join(staging, "peers", "helper", "api")
+	cmd.Env = append(os.Environ(), "GOWORK=off", "GOPROXY=off")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("resolve embedded peer imports: %v\n%s", err, out)
+	}
+	if _, err := os.Stat(filepath.Join(staging, "scenarios", "other")); !os.IsNotExist(err) {
+		t.Fatal("unrelated scenario exposed to peer compile overlay")
 	}
 }
 
@@ -477,13 +523,11 @@ func TestStageManifestCatalogCopiesOnlyDeclarativeManifests(t *testing.T) {
 	repo := t.TempDir()
 	app := filepath.Join(repo, "scenarios", "onboarding")
 	for path, content := range map[string]string{
-		"scenarios/onboarding/.vrooli/service.json":           `{"service":{"name":"onboarding"}}`,
-		"scenarios/vrooli-onboarding/.vrooli/service.json":    `{"service":{"name":"vrooli-onboarding"}}`,
-		"scenarios/vrooli-onboarding/profiles/local-use.json": `{"id":"local-use"}`,
-		"scenarios/vrooli-onboarding/profiles/README.txt":     "must not ship",
-		"scenarios/other/.vrooli/service.json":                `{"service":{"name":"other"}}`,
-		"resources/openrouter/resource.json":                  `{"credentials":{"descriptors":[]}}`,
-		"resources/openrouter/config/private.json":            `{"must_not_ship":true}`,
+		"scenarios/onboarding/.vrooli/service.json":        `{"service":{"name":"onboarding"}}`,
+		"scenarios/vrooli-onboarding/.vrooli/service.json": `{"service":{"name":"vrooli-onboarding"}}`,
+		"scenarios/other/.vrooli/service.json":             `{"service":{"name":"other"}}`,
+		"resources/openrouter/resource.json":               `{"credentials":{"descriptors":[]}}`,
+		"resources/openrouter/config/private.json":         `{"must_not_ship":true}`,
 	} {
 		full := filepath.Join(repo, path)
 		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
@@ -499,22 +543,18 @@ func TestStageManifestCatalogCopiesOnlyDeclarativeManifests(t *testing.T) {
 	if err != nil {
 		t.Fatalf("stage manifest catalog: %v", err)
 	}
-	if len(copied) != 6 {
-		t.Fatalf("copied %d catalog files and marker, want 6: %v", len(copied), copied)
+	if len(copied) != 5 {
+		t.Fatalf("copied %d catalog files and marker, want 5: %v", len(copied), copied)
 	}
 	for _, path := range []string{
 		filepath.Join(bundleDir, "catalog", filepath.FromSlash(harness.CatalogRootMarkerPath)),
 		filepath.Join(bundleDir, "catalog", "scenarios", "onboarding", ".vrooli", "service.json"),
 		filepath.Join(bundleDir, "catalog", "scenarios", "other", ".vrooli", "service.json"),
 		filepath.Join(bundleDir, "catalog", "resources", "openrouter", "resource.json"),
-		filepath.Join(bundleDir, "catalog", "scenarios", "vrooli-onboarding", "profiles", "local-use.json"),
 	} {
 		if _, err := os.Stat(path); err != nil {
 			t.Fatalf("expected catalog file %s: %v", path, err)
 		}
-	}
-	if _, err := os.Stat(filepath.Join(bundleDir, "catalog", "scenarios", "vrooli-onboarding", "profiles", "README.txt")); !os.IsNotExist(err) {
-		t.Fatalf("non-declarative onboarding profile file shipped: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(bundleDir, "catalog", "resources", "openrouter", "config", "private.json")); !os.IsNotExist(err) {
 		t.Fatalf("non-manifest configuration shipped in catalog: %v", err)

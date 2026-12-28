@@ -177,17 +177,35 @@ Two sanctioned entry surfaces exist:
   On Darwin, the bootstrap then rebuilds the Vrooli CLI and Device Control
   companion on the target with CGO and the Apple SDK; the native companion is
   verified as Mach-O with ScreenCaptureKit/CoreGraphics linkage before pairing.
+  After pairing, Bridge verifies the agent and the final SSH identity. A
+  machine profile can still request configuration, even if the initial setup
+  selected no workloads. For a configuration handoff over a POSIX shell,
+  Bridge looks for `vrooli-onboarding` in the account's runtime directory and
+  on its command path. If the command is missing after Bridge has decoded
+  the selection into a temporary file, the installed `vrooli` CLI
+  runs `VROOLI_SETUP_COMPONENTS=api vrooli scenario setup vrooli-onboarding`
+  to prepare the command and API. Onboarding then starts as needed, applies
+  the selection and reports readiness. A readiness check cannot install a
+  missing command. An online agent alone proves pairing.
+  Startup checks tools for the environment saved by the joining account's
+  completed setup. A production node can therefore accept a selection over
+  a new SSH session without installing development-only code generators.
+  A failed application change fails the operation even if the subsequent
+  readiness check also finds a pending credential or safeguard. Once all
+  changes have applied, outstanding readiness items appear separately as
+  `configuration_incomplete` in the node registry. Inspect the operation's
+  per-item results before retrying the same machine.
 - **Manual bootstrap (fallback / air-gapped first touch).** Run
   `bootstrap/bootstrap.sh` directly on the node with
   `BRIDGE_PAIRING_CODE` in the environment (or run `vrooli node join`). The
   launcher uses an explicit `--vrooli-bin` or the signed release CLI, installing
   only that CLI from the authenticated release (`install.sh --cli-only`) when
-  absent, and delegates orchestration to the shared Go engine; `vrooli setup`
-  is the **sole machine-provisioning authority**. It clones Vrooli at a pinned revision, runs `vrooli setup` (**elevated** when
-  passwordless sudo is available — the one-shot path provisions a
-  `sudoers.d` drop-in at first touch; otherwise setup runs unprivileged and
-  names the skipped root-required requirements loudly), builds the agent +
-  CLI, generates the node key, redeems the pairing code (pinning the
+  absent, and delegates orchestration to the shared Go engine. The engine
+  clones Vrooli at a pinned revision. On Linux and macOS, the joining account
+  runs `vrooli setup` so it owns the resulting tools and package snapshots.
+  System operations can use passwordless sudo when available. Setup reports
+  any root-required requirements it had to skip. The engine then builds the
+  agent and CLI, generates the node key, redeems the pairing code (pinning the
   control-plane key **before** the code is burned), installs the OS-native
   service, enables headless auto-start, and verifies the dial-out channel
   is live. It is idempotent — a re-run after a partial failure converges,
@@ -206,6 +224,14 @@ and verifies the native Vrooli CLI and Device Control companion from the exact
 tree sent over SSH. If pinned prebuild is unavailable, profiles that install Go
 fall back to a node-side source build; low-resource profiles fail early because
 they require prebuilt artifacts.
+
+For a working-tree transfer, Bridge checks that the offline Proto sources
+will travel with the checkout. That includes the Go packages listed in
+`packages/proto/vendor/modules.txt` and both Buf source trees. If the error
+names a missing file, check the ignore rules and follow the
+[Proto package instructions](../../../../packages/proto/README.md).
+The new computer verifies the committed contracts and publishes its own
+first snapshot during **Generate packages**.
 
 After onboarding, a Mac with restricted outbound access can use the
 [verified SSH link](RUNBOOK.md#macos-desktop-activation). A green presence
@@ -311,6 +337,30 @@ readiness, Screen Recording status, Accessibility status, and companion
 health as typed facts. A release is not desktop-ready until a control-plane
 probe can collect those facts from minimouse and the node can be revoked
 without leaving an input-capable process behind.
+
+## Managed services
+
+Bridge can keep a small background program of another scenario running on a node.
+`packages/platform-go/managedservice` lists each one: its file, its folder, the
+owner-only socket it answers on and the only calls passed on to it. Bridge, the
+agent and the owning scenario read the same row, and an unlisted program is
+refused. Adding one means adding a row.
+
+- `vrooli-bridge companion install <node-id> --service <id> --artifact-source
+  <file>` installs or replaces it as a service of the node's own user: systemd,
+  launchd or Task Scheduler. `inspect` and `remove` take the same `--service`.
+- The agent fetches the program over its signed channel and replaces the old one
+  only when size and SHA-256 are exactly what was announced.
+- `remove` deletes the service, the program and its folder.
+- The agent reports whether the node can host each one. `needs_full_access`: the
+  node only sends readings. `store_needs_a_person`: its credential store does not
+  open by itself after a restart. `starts_after_sign_in`: programs there belong to
+  a desktop session, as on a Mac whose agent isn't a system daemon.
+- On Linux, installing one lets the node's user run services without a login
+  (`loginctl enable-linger`) if they don't yet. The node says so beforehand with
+  the detail `will_start_without_sign_in`. Removing the last one puts it back,
+  unless another unit was set up to start by itself since. With nobody signed in
+  the agent waits, because the change would end it too.
 
 ### Control plane
 

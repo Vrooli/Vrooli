@@ -182,6 +182,8 @@ func TestLinkedCancellationOfflineLeaseDeadline(t *testing.T) {
 	require.Equal(t, monetization.ReasonLeaseExpired, expired.Reason)
 	_, err = restartOffline().CachedForAt(email, binding, issued.NotAfter.Add(time.Nanosecond))
 	require.ErrorIs(t, err, entitlementclient.ErrLeaseExpired)
+	_, err = restartOffline().CachedForAt(email, binding, start.Add(8*24*time.Hour))
+	require.ErrorIs(t, err, entitlementclient.ErrLeaseExpired)
 	require.Zero(t, blocked.attempts.Load())
 
 	current.Store(beforeCancellation.NotAfter.UnixNano())

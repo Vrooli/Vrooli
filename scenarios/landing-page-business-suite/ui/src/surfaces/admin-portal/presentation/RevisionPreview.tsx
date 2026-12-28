@@ -1,6 +1,6 @@
 import { Component, type ReactNode } from 'react';
 import { decodeProductPresentation, type ResolvedProductPresentation } from '../../../shared/api/productPresentation';
-import { PresentationPage, type Presentation } from '../../public-landing/presentation';
+import { usePageDesign, type Presentation } from '../../public-landing/presentation';
 import { withPresentationBase, resolveNavigationActions } from '../../public-landing/presentation/publicIntegration';
 
 function PreviewFailure() {
@@ -23,8 +23,15 @@ function MappedPreview({ value, linkBase }: { value: ResolvedProductPresentation
     if (!value.diagnostics?.preview || !value.diagnostics.noindex || !value.diagnostics.noStore) return <PreviewFailure />;
     presentation = decodeProductPresentation(value);
   } catch { return <PreviewFailure />; }
+  return <DrawnPreview presentation={presentation} linkBase={linkBase} />;
+}
+
+function DrawnPreview({ presentation, linkBase }: { presentation: Presentation; linkBase: string }) {
+  const design = usePageDesign(presentation.page.theme.variant);
+  if (design === 'loading') return <p role="status" className="p-6 text-app-muted-foreground">Loading the design…</p>;
+  if (design === 'failed') return <PreviewFailure />;
   // No document, review fixture, or owner transaction crosses this boundary.
-  return <PresentationPage presentation={withPresentationBase(presentation, linkBase)} resolvedActions={resolveNavigationActions(presentation, linkBase)} />;
+  return <design.Page presentation={withPresentationBase(presentation, linkBase)} resolvedActions={resolveNavigationActions(presentation, linkBase)} />;
 }
 
 export function RevisionPreview({ value, linkBase = '', ephemeral = false }: { value: ResolvedProductPresentation; linkBase?: string; ephemeral?: boolean }) {

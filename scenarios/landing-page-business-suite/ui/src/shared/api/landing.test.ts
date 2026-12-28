@@ -236,7 +236,7 @@ describe('landing API', () => {
 
       const result = await getPlans();
 
-      expect(pricingClient.getPricing).toHaveBeenCalledWith({});
+      expect(pricingClient.getPricing).toHaveBeenCalledWith({}, { timeoutMs: 12000 });
       expect(result.bundle.bundle_key).toBe('main');
       expect(result.bundle.name).toBe('Main Bundle');
       expect(result.monthly).toHaveLength(1);

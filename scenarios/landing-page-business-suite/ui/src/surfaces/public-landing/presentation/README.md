@@ -281,8 +281,8 @@ DOM_PRINT_LIMIT=200 ./node_modules/.bin/vitest run src/surfaces/public-landing/p
 ./node_modules/.bin/tsc --noEmit
 ./node_modules/.bin/eslint src/shared/api/productPresentation.ts src/surfaces/admin-portal/presentation src/surfaces/admin-portal/components/AdminLayout.test.tsx src/surfaces/admin-portal/routes/SectionEditor.test.tsx src/surfaces/public-landing/presentation src/surfaces/public-landing/routes/CheckoutPage.tsx src/surfaces/public-landing/routes/CheckoutPage.test.tsx
 git diff --check
-PRESENTATION_EDITOR_ONLY=1 PRESENTATION_PLAYWRIGHT_MODULE=/home/matthalloran8/Vrooli/node_modules/.pnpm/playwright@1.62.1/node_modules/playwright node src/surfaces/public-landing/presentation/visual-check.mjs
-PRESENTATION_VIDEO_ONLY=1 PRESENTATION_PLAYWRIGHT_MODULE=/home/matthalloran8/Vrooli/node_modules/.pnpm/playwright@1.62.1/node_modules/playwright node src/surfaces/public-landing/presentation/visual-check.mjs
+PRESENTATION_EDITOR_ONLY=1 PRESENTATION_PLAYWRIGHT_MODULE=~/Vrooli/node_modules/.pnpm/playwright@1.62.1/node_modules/playwright node src/surfaces/public-landing/presentation/visual-check.mjs
+PRESENTATION_VIDEO_ONLY=1 PRESENTATION_PLAYWRIGHT_MODULE=~/Vrooli/node_modules/.pnpm/playwright@1.62.1/node_modules/playwright node src/surfaces/public-landing/presentation/visual-check.mjs
 ```
 
 ```text
@@ -420,7 +420,7 @@ parent-owned complete Test Genie/unit-policy suite or its global branch threshol
 Bounded isolated Chromium command:
 
 ```text
-PRESENTATION_VIDEO_ONLY=1 PRESENTATION_PLAYWRIGHT_MODULE=/home/matthalloran8/Vrooli/node_modules/.pnpm/playwright@1.62.1/node_modules/playwright node src/surfaces/public-landing/presentation/visual-check.mjs
+PRESENTATION_VIDEO_ONLY=1 PRESENTATION_PLAYWRIGHT_MODULE=~/Vrooli/node_modules/.pnpm/playwright@1.62.1/node_modules/playwright node src/surfaces/public-landing/presentation/visual-check.mjs
 PRESENTATION_EVIDENCE=/tmp/lpbs-presentation-review-MnybAZ
 16 provider/layout/viewport cases passed; no pre-click provider requests;
 keyboard activation/focus, caption persistence, failed-poster isolation passed;
@@ -1102,7 +1102,7 @@ From `ui/`:
 ./node_modules/.bin/vitest run src/surfaces/public-landing/presentation src/surfaces/public-landing/routes/PublicLanding.test.tsx src/app/providers/LandingVariantProvider.test.tsx src/app/routes/publicRoutes.test.tsx src/surfaces/admin-portal/presentation/RevisionPreview.test.tsx src/shared/api/downloads.test.ts src/surfaces/public-landing/services/downloads.service.test.ts
 ./node_modules/.bin/tsc --noEmit
 ./node_modules/.bin/eslint src/surfaces/public-landing/presentation src/surfaces/public-landing/routes/PublicLanding.tsx src/app/providers/LandingVariantProvider.tsx src/app/providers/LandingVariantProvider.test.tsx src/app/routes/publicRoutes.tsx src/app/routes/publicRoutes.test.tsx
-PRESENTATION_PLAYWRIGHT_MODULE=/home/matthalloran8/Vrooli/node_modules/.pnpm/playwright@1.62.1/node_modules/playwright node src/surfaces/public-landing/presentation/visual-check.mjs
+PRESENTATION_PLAYWRIGHT_MODULE=~/Vrooli/node_modules/.pnpm/playwright@1.62.1/node_modules/playwright node src/surfaces/public-landing/presentation/visual-check.mjs
 ```
 
 ```text
@@ -1344,7 +1344,7 @@ From ui/:
 ./node_modules/.bin/tsc --noEmit -p src/surfaces/public-landing/presentation/tsconfig.json
 ./node_modules/.bin/tsc --noEmit -p src/surfaces/admin-portal/presentation/tsconfig.json
 ./node_modules/.bin/eslint src/surfaces/public-landing/presentation src/surfaces/admin-portal/presentation src/shared/api/productPresentation.ts
-PRESENTATION_PLAYWRIGHT_MODULE=/home/matthalloran8/Vrooli/node_modules/.pnpm/playwright@1.62.1/node_modules/playwright node src/surfaces/public-landing/presentation/visual-check.mjs
+PRESENTATION_PLAYWRIGHT_MODULE=~/Vrooli/node_modules/.pnpm/playwright@1.62.1/node_modules/playwright node src/surfaces/public-landing/presentation/visual-check.mjs
 ```
 
 Final focused output (03:24:39 local, 2026-09-15):
@@ -1380,7 +1380,7 @@ Remaining parent work: production/router mounting, public config and owner-actio
 integration, real authenticated server preview/publication validation, and released
 asset qualification. No dependencies, descendants, team activation or deployment.
 The PM team was observed disabled. The separate branding inventory/output remains
-/home/matthalloran8/.vrooli/plan-artifacts/efforts/aquila-configurable-product-presentation/findings/web-console-ui-branding.md.
+~/.vrooli/plan-artifacts/efforts/aquila-configurable-product-presentation/findings/web-console-ui-branding.md.
 
 ## Real brand logo images with finite-mark fallback — 2026-09-16
 
@@ -1445,5 +1445,5 @@ known SPA routes. Anonymous downloads: delivery transports use
 Evidence: `visual-check.mjs` 12/12 audits with zero axe violations
 (CommerceReview now exercises the full four-tier catalog with metadata and
 top-ups), vitest 2671 passed, Go API 55/55 packages, zero-console-error live
-captures in `/home/matthalloran8/lpbs-vega-launch-videos/` (07-pricing,
+captures in `~/lpbs-vega-launch-videos/` (07-pricing,
 08-account-hub, plus PNG stills).

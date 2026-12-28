@@ -127,8 +127,8 @@ func TestLP_PRES_004_014_DisplayValidationRejectsUnrenderableConfiguration(t *te
 		}, "safe"},
 		{"unknown block", func(d *Document) { d.Pages[2].Display.Blocks["missing"] = BlockDisplay{Note: "Orphan"} }, "reference a block"},
 		{"missing fixture display", func(d *Document) { delete(d.Pages[2].Display.FixtureDisplay, "workspace-demo") }, "requires configured display"},
-		{"unsupported renderer variant", func(d *Document) { d.Pages[2].Blocks[0].Variant = "split" }, "not registered"},
-		{"unsupported theme", func(d *Document) { d.Pages[2].Theme.Variant = "dark" }, "signal or studio"},
+		{"unsupported renderer variant", func(d *Document) { d.Pages[2].Blocks[0].Variant = "split" }, "does not draw this variant"},
+		{"unsupported theme", func(d *Document) { d.Pages[2].Theme.Variant = "dark" }, "signal, studio, or night"},
 		{"invalid heading offsets", func(d *Document) { d.Pages[2].Display.Blocks["hero"] = BlockDisplay{HeadingBreaks: []int{10, 2}} }, "strictly increasing"},
 	}
 	for _, tt := range tests {

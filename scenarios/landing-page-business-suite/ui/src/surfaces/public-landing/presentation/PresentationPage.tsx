@@ -62,7 +62,7 @@ export function PresentationPage({ presentation, resolvedActions, resolvedPricin
   const id = useId();
   const page = presentation.page;
   const resources = resolveResources(presentation);
-  if (presentation.schema_version !== 1 || !['signal', 'studio'].includes(page.theme.variant)) throw new Error('Unsupported presentation schema or theme');
+  if (presentation.schema_version !== 1 || page.theme.variant === 'night') throw new Error('Unsupported presentation schema or theme');
   assertRendererContract(presentation);
   const shell = resources.shell;
   const colors = [page.theme.primary, page.theme.background, page.theme.accent];

@@ -20,6 +20,7 @@ import (
 	"scenario-to-cloud/closure"
 	"scenario-to-cloud/deploymentsvc"
 	"scenario-to-cloud/domain"
+	"scenario-to-cloud/manifest"
 	"scenario-to-cloud/release"
 
 	releasesv1 "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-cloud/v1/releases"
@@ -128,7 +129,14 @@ func (s *Service) Build(ctx context.Context, req BuildRequest) (release.Release,
 			if platformArch == "" {
 				platformArch = template.DefaultPlatform.Arch
 			}
-			resolved, err := resolver.Derive(ctx, closure.Request{ScenarioID: req.ScenarioID, Environment: req.Manifest.Environment, OS: platformOS, Arch: platformArch, Scope: string(closure.ScopeBundle)})
+			resolved, err := resolver.Derive(ctx, closure.Request{
+				ScenarioID:  req.ScenarioID,
+				Environment: req.Manifest.Environment,
+				OS:          platformOS,
+				Arch:        platformArch,
+				Scope:       string(closure.ScopeBundle),
+				Overrides:   closure.RequestOverride{DeselectOptional: append([]string(nil), req.Manifest.Dependencies.DeselectOptional...)},
+			})
 			if err != nil {
 				return release.Release{}, apierrors.Internal("resolve pinned source closure", err)
 			}
@@ -137,6 +145,12 @@ func (s *Service) Build(ctx context.Context, req BuildRequest) (release.Release,
 		}
 	}
 	native.VerifyReproducible = req.VerifyReproducible
+	// The release bundle's generated case service manifest must use the same
+	// normalized fixed ports as the reviewed execution plan. Without this a
+	// manifest with omitted ports builds a range-based service manifest while
+	// the plan activates fixed 3000/3001 listeners.
+	normalized, _ := manifest.ValidateAndNormalize(req.Manifest)
+	req.Manifest = normalized
 	return release.Build(ctx, release.BuildInputs{
 		RepoRoot:      repoRoot,
 		StoreDir:      s.cfg.StoreDir,
@@ -257,15 +271,23 @@ func (s *Service) Verify(ctx context.Context, digest string, req VerifyRequest) 
 // BuildRelease implements the Connect RPC.
 func (s *Service) BuildRelease(ctx context.Context, req *connect.Request[releasesv1.BuildReleaseRequest]) (*connect.Response[releasesv1.BuildReleaseResponse], error) {
 	var manifest domain.CloudManifest
-	if req.Msg.GetManifest() == nil {
-		return nil, deploymentsvc.ConnectError(apierrors.New(apierrors.CodeManifestInvalid, "manifest is required"))
-	}
-	raw, err := req.Msg.GetManifest().MarshalJSON()
-	if err != nil {
-		return nil, deploymentsvc.ConnectError(apierrors.Newf(apierrors.CodeManifestInvalid, "encode manifest: %v", err))
-	}
-	if err := json.Unmarshal(raw, &manifest); err != nil {
-		return nil, deploymentsvc.ConnectError(apierrors.Newf(apierrors.CodeManifestInvalid, "decode manifest: %v", err))
+	// Pinned builds resolve their own manifest from the immutable checkout.
+	// The caller must not supply a workspace manifest or override its closure.
+	if strings.TrimSpace(req.Msg.GetSourceCommit()) != "" {
+		if strings.TrimSpace(req.Msg.GetScenarioId()) == "" || req.Msg.GetManifest() != nil || req.Msg.GetClosureDigest() != "" {
+			return nil, deploymentsvc.ConnectError(apierrors.New(apierrors.CodeInvalidRequest, "a pinned build requires a scenario and no manifest or closure override"))
+		}
+	} else {
+		if req.Msg.GetManifest() == nil {
+			return nil, deploymentsvc.ConnectError(apierrors.New(apierrors.CodeManifestInvalid, "manifest is required"))
+		}
+		raw, err := req.Msg.GetManifest().MarshalJSON()
+		if err != nil {
+			return nil, deploymentsvc.ConnectError(apierrors.Newf(apierrors.CodeManifestInvalid, "encode manifest: %v", err))
+		}
+		if err := json.Unmarshal(raw, &manifest); err != nil {
+			return nil, deploymentsvc.ConnectError(apierrors.Newf(apierrors.CodeManifestInvalid, "decode manifest: %v", err))
+		}
 	}
 	rel, err := s.Build(ctx, BuildRequest{Manifest: manifest, ClosureDigest: req.Msg.GetClosureDigest(), GOOS: req.Msg.GetGoos(), GOARCH: req.Msg.GetGoarch(), TrustMode: req.Msg.GetTrustMode(), VerifyReproducible: req.Msg.GetVerifyReproducible(), SourceCommit: req.Msg.GetSourceCommit(), ScenarioID: req.Msg.GetScenarioId()})
 	if err != nil {
@@ -279,6 +301,13 @@ func (s *Service) GetRelease(_ context.Context, req *connect.Request[releasesv1.
 	rel, err := s.Get(req.Msg.GetReleaseDigest())
 	if err != nil {
 		return nil, deploymentsvc.ConnectError(err)
+	}
+	if rel.Inputs.Source.Snapshot == domain.ReleaseSnapshotPinnedGitCommit {
+		scenario, err := rel.ResolveRootScenario()
+		if err != nil {
+			return nil, deploymentsvc.ConnectError(apierrors.New(apierrors.CodeReleaseVerificationFailed, "unverified release root scenario"))
+		}
+		rel.Inputs.ScenarioID = scenario
 	}
 	return connect.NewResponse(&releasesv1.GetReleaseResponse{SchemaVersion: SchemaVersion, Release: ReleaseProto(rel)}), nil
 }
@@ -296,7 +325,7 @@ func (s *Service) ListReleases(_ context.Context, req *connect.Request[releasesv
 			ReleaseDigest: rel.Digest, Complete: rel.Complete, BuiltAt: rel.Inputs.BuiltAt,
 			BundleSha256: m.BundleSHA256, ClosureDigest: m.ClosureDigest, ConfigurationDigest: m.ConfigurationDigest,
 			Goos: m.NativeCLI.GOOS, Goarch: m.NativeCLI.GOARCH, Policy: m.Provenance.Policy,
-			SourceCommit: rel.Inputs.Source.Commit, SourceDirty: rel.Inputs.Source.Dirty,
+			SourceCommit: rel.Inputs.Source.Commit, SourceDirty: rel.Inputs.Source.Dirty, ScenarioId: rel.Inputs.ScenarioID, SourceSnapshot: rel.Inputs.Source.Snapshot,
 		})
 	}
 	return connect.NewResponse(out), nil
@@ -325,7 +354,7 @@ func ReleaseProto(rel release.Release) *releasesv1.Release {
 			Limits:     &releasesv1.Limits{MaxEntries: m.Limits.MaxEntries, MaxExpandedBytes: m.Limits.MaxExpandedBytes, MaxEntryBytes: m.Limits.MaxEntryBytes},
 		},
 		Inputs: &releasesv1.ReleaseInputs{
-			SchemaVersion: int32(in.SchemaVersion), ReleaseDigest: in.ReleaseDigest, BuiltAt: in.BuiltAt,
+			SchemaVersion: int32(in.SchemaVersion), ScenarioId: in.ScenarioID, ReleaseDigest: in.ReleaseDigest, BuiltAt: in.BuiltAt,
 			Builder: &releasesv1.ReleaseBuilder{Identity: in.Builder.Identity, Node: in.Builder.Node, User: in.Builder.User},
 			Source: &releasesv1.ReleaseSource{
 				Commit: in.Source.Commit, Dirty: in.Source.Dirty, DirtyPaths: int32(in.Source.DirtyPaths), Snapshot: in.Source.Snapshot,

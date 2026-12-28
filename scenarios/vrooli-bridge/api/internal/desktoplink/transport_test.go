@@ -19,27 +19,27 @@ func TestDesktopLinkBindsApprovedLogin(t *testing.T) {
 	m := machines.Machine{ID: e.MachineID, Lifecycle: machines.LifecycleActive, EnrollmentGeneration: 6, Lineage: []machines.NodeLineage{{NodeID: e.NodeID, Current: true, EnrollmentGeneration: 6}}, Locators: []machines.Locator{{Kind: "hostname", Value: "mac.local"}}}
 	n := registry.Node{ID: e.NodeID, OS: "darwin", EnrollmentGeneration: 6}
 	trust := machines.TrustRecord{MachineID: e.MachineID, SSHUser: "owner", ClientKeyRef: "ssh-key://mac", ClientKeyFingerprint: "client", HostKeyFingerprint: "host", HostKeyState: machines.HostKeyVerified, ConnectionState: machines.ConnectionTrusted}
-	correct, err := peer(e, m, n, trust)
+	correct, err := peer(e, m, n, trust, viaDesktop)
 	if err != nil || correct.User != "owner" {
 		t.Fatalf("verified machine refused: %v", err)
 	}
 	changed := trust
 	changed.SSHUser = "someone-else"
-	other, err := peer(e, m, n, changed)
+	other, err := peer(e, m, n, changed, viaDesktop)
 	if err != nil || identity(other) == identity(correct) {
 		t.Fatal("a new user inherited the prior link")
 	}
 	changed.SSHUser = "root"
-	if _, err := peer(e, m, n, changed); err == nil {
+	if _, err := peer(e, m, n, changed, viaDesktop); err == nil {
 		t.Fatal("system login accepted")
 	}
 	m.Lineage[0].EnrollmentGeneration++
-	if _, err := peer(e, m, n, trust); err == nil {
+	if _, err := peer(e, m, n, trust, viaDesktop); err == nil {
 		t.Fatal("new pairing inherited existing authorization")
 	}
 	m.Lineage[0].EnrollmentGeneration--
 	n.RevokedAt = time.Now()
-	if _, err := peer(e, m, n, trust); err == nil {
+	if _, err := peer(e, m, n, trust, viaDesktop); err == nil {
 		t.Fatal("revoked node accepted")
 	}
 }

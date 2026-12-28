@@ -22,10 +22,11 @@ const dryRunHeader = "X-Dry-Run"
 // Deps wires the seams the Connect artifacts handler needs. All verbs are
 // owner-gated via auth.RequireOwner.
 type Deps struct {
-	Service  artifacts.Service
+	Service          artifacts.Service
 	ClosureShipments *artifacts.ClosureShipmentCoordinator
-	Verifier *nodeauth.Verifier
-	Logger   *log.Logger
+	Folders          *artifacts.FolderService
+	Verifier         *nodeauth.Verifier
+	Logger           *log.Logger
 }
 
 type connectHandler struct {

@@ -2,6 +2,7 @@ package nodes
 
 import (
 	"context"
+	"crypto/rand"
 	"fmt"
 	"strings"
 	"time"
@@ -12,6 +13,7 @@ import (
 	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/shared"
 
 	"github.com/vrooli/cli-core/cliapp"
+	"google.golang.org/protobuf/proto"
 	"vrooli-bridge/cli/internal/session"
 )
 
@@ -149,17 +151,38 @@ func (h *handlers) doctor(ctx cliapp.RunContext) error {
 	})
 }
 
+// updated is a node's record with what the flags change.
+func updated(node *registryv1.Node, flag func(string) string) *registryv1.UpdateNodeRequest {
+	change := &registryv1.UpdateNodeRequest{
+		Id: node.GetId(), Name: node.GetName(), Endpoint: node.GetEndpoint(), Capabilities: node.GetCapabilities(),
+		Scopes: node.GetScopes(), Revision: node.GetRevision(), Kind: node.GetKind(),
+		ExpectedRevision: proto.Int64(node.GetOwnerRevision()), RequestId: rand.Text(),
+	}
+	for name, field := range map[string]*string{"name": &change.Name, "endpoint": &change.Endpoint, "revision": &change.Revision} {
+		if value := flag(name); value != "" {
+			*field = value
+		}
+	}
+	for name, field := range map[string]*[]string{"capabilities": &change.Capabilities, "scopes": &change.Scopes} {
+		if values := splitCSV(flag(name)); len(values) > 0 {
+			*field = values
+		}
+	}
+	if kind := flag("kind"); kind != "" {
+		change.Kind = nodeKind(kind)
+	}
+	return change
+}
+
 func (h *handlers) update(ctx cliapp.RunContext) error {
 	id := ctx.Positional("id")
-	resp, err := h.client.UpdateNode(context.Background(), connect.NewRequest(&registryv1.UpdateNodeRequest{
-		Id:           id,
-		Name:         ctx.Flag("name"),
-		Endpoint:     ctx.Flag("endpoint"),
-		Capabilities: splitCSV(ctx.Flag("capabilities")),
-		Scopes:       splitCSV(ctx.Flag("scopes")),
-		Revision:     ctx.Flag("revision"),
-		Kind:         nodeKind(ctx.Flag("kind")),
-	}))
+	// The call replaces the record, so what is left out is sent back as it is.
+	// Without this a new name alone would take every right away.
+	current, err := h.client.GetNode(context.Background(), connect.NewRequest(&registryv1.GetNodeRequest{Id: id}))
+	if err != nil {
+		return cliapp.WrapAPIError(fmt.Sprintf("read node %q", id), err, nil)
+	}
+	resp, err := h.client.UpdateNode(context.Background(), connect.NewRequest(updated(current.Msg.GetNode(), ctx.Flag)))
 	if err != nil {
 		return cliapp.WrapAPIError(fmt.Sprintf("update node %q", id), err, nil)
 	}

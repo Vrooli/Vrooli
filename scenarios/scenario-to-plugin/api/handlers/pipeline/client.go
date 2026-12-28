@@ -158,7 +158,7 @@ func (p packageRecord) artifactIntact() bool {
 // Install twice in a private tmpfs. Network, workspace, home and owner
 // IPC are all absent. Discovery must work without credentials.
 func (h *handler) rehearseClient(ctx context.Context, p packageRecord, c *serviceClient) *connect.Response[reh.RunResponse] {
-	if !p.artifactIntact() || len(h.conformance(p)) > 0 {
+	if !p.artifactIntact() || !h.conformance(p).Passed {
 		return clientFailure("PLG-REHEARSE-CLEAN", "client package changed or failed conformance")
 	}
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
@@ -200,9 +200,8 @@ exec "$bin" "$@"`
 		return clientFailure("PLG-REHEARSE-COMMANDS", "offline install, repeat install or MCP discovery failed")
 	}
 	journey := "capture-store://rehearsal/" + p.Package.Id + "?profile=protocol&redacted=true"
-	if err := h.reportRehearsalVerdict(ctx, p, journey); err != nil {
-		return clientFailure("PLG-REHEARSE-EVIDENCE", err.Error())
-	}
+	// A local install is useful without signing or changing any release.
+	// The managed qualification step reports this only after attestation.
 	return connect.NewResponse(&reh.RunResponse{Passed: true, JourneyManifest: journey, Commands: []*reh.CommandResult{
 		{Command: "install twice", RedactedOutput: "installed bytes match archive"},
 		{Command: "initialize + tools/list", RedactedOutput: fmt.Sprintf("%d tools, declared service available", tools)},

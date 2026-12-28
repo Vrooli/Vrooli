@@ -191,6 +191,19 @@ func (p person) rented(offer, name string, d time.Duration) string {
 	return id
 }
 
+// over ends a computer, or lets it end when its tasks being over was first.
+func (p person) over(id string, within time.Duration) *rentalv1.Receipt {
+	p.Helper()
+	seen, err := p.review(endNow(id))
+	if err == nil {
+		_, err = p.apply(seen.GetDigest(), uuid.NewString())
+	}
+	if ends := p.computer(id).GetState() == computersv1.ComputerState_COMPUTER_STATE_ENDING; err != nil && !ends {
+		check(p, err)
+	}
+	return p.receipt(id, within)
+}
+
 func (p person) receipt(id string, within time.Duration) *rentalv1.Receipt {
 	p.Helper()
 	var found *rentalv1.Receipt

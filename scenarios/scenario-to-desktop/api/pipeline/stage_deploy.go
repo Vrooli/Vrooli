@@ -23,8 +23,8 @@ import (
 // credential resolver used only if the scoped service principal is unissued.
 type LPBSClientFactory func(scenarioName string, resolveLegacy func() string) *deploy.LPBSClient
 
-// DMClientFactory creates a DMClient for the legacy profile approval gate used
-// by non-release-bound local preparation.
+// DMClientFactory creates a DMClient for the profile approval gate required
+// for standalone artifact staging.
 type DMClientFactory func(ctx context.Context) (*deploy.DMClient, error)
 
 // DeployStage implements the deploy stage of the pipeline.
@@ -195,25 +195,6 @@ func (s *DeployStage) Execute(ctx context.Context, input *StageInput) *StageResu
 		return result
 	}
 
-	// The legacy profile approval gate remains available for local preparation.
-	// A commercial release is already authorized by deployment-manager's exact
-	// readiness/release binding; consulting or creating a second approval record
-	// here would create a competing release authority.
-	if cfg.DeploymentManagerProfileID != "" && !releaseBound {
-		platforms := collectBuiltPlatforms(input)
-		if err := s.handleApprovalGate(ctx, input, result, cfg, platforms); err != nil {
-			failStage(result, s.timeProvider, errors.New(errors.CodeServiceHealthError, err.Error()).
-				WithRecovery(errors.RecoveryRetry, "Approve the release in deployment-manager or increase --gate-timeout").
-				InDomain("deploy"))
-			return result
-		}
-		if checkCancellation(ctx, result, s.timeProvider) {
-			return result
-		}
-	} else if releaseBound && cfg.DeploymentManagerProfileID != "" {
-		appendInfo(result, "Release-bound deploy uses the canonical readiness review; legacy profile approval gate is skipped")
-	}
-
 	// Commercial releases always bind the updater destination to the active
 	// owner profile. A configured URL may be retained for local packaging, but
 	// it cannot override the owner-derived destination for a governed release.
@@ -256,6 +237,22 @@ func (s *DeployStage) Execute(ctx context.Context, input *StageInput) *StageResu
 		return result
 	}
 
+	// The packaged app only ever checks the feed it was built with, so publishing
+	// to a different destination strands every installed copy.
+	if feed := input.Config.UpdateConfig.FeedURL(); feed != "" {
+		destination := strings.TrimRight(strings.TrimSpace(updateURL), "/")
+		mismatch := destination != "" && feed != destination
+		if input.Config.UpdateConfig.HasLocalFeed() || (releaseBound && mismatch) {
+			failStage(result, s.timeProvider, errors.New(errors.CodeValidation, fmt.Sprintf("packaged app checks %q for updates, but this deploy targets %q", feed, destination)).
+				WithRecovery(errors.RecoveryFixInput, "Rebuild with --update-url set to the destination's update URL.").
+				InDomain("deploy"))
+			return result
+		}
+		if mismatch {
+			appendWarn(result, "Packaged app checks %s for updates, but this deploy targets %s", feed, destination)
+		}
+	}
+
 	// Collect artifacts from build result
 	artifacts := s.collectArtifacts(input)
 	if len(artifacts) == 0 {
@@ -290,6 +287,27 @@ func (s *DeployStage) Execute(ctx context.Context, input *StageInput) *StageResu
 			}
 		}
 	}
+	// Standalone staging needs a decision for every artifact. A release
+	// already binds its approvals to a candidate and destination. Neither
+	// path changes public visibility.
+	if !releaseBound {
+		platforms := make([]string, 0, len(artifacts))
+		for platform := range artifacts {
+			platforms = append(platforms, platform)
+		}
+		if err := s.handleApprovalGate(ctx, input, result, cfg, platforms); err != nil {
+			failStage(result, s.timeProvider, errors.New(errors.CodeServiceHealthError, err.Error()).
+				WithRecovery(errors.RecoveryRetry, "Approve the release in deployment-manager or increase --gate-timeout").
+				InDomain("deploy"))
+			return result
+		}
+		if checkCancellation(ctx, result, s.timeProvider) {
+			return result
+		}
+	} else if cfg.DeploymentManagerProfileID != "" {
+		appendInfo(result, "Release-bound staging uses the approved candidate and destination")
+	}
+
 	appendInfo(result, "Found %d artifact(s) to deploy", len(artifacts))
 	var custodyRefs map[string]string
 	if releaseBound {
@@ -448,27 +466,6 @@ func (s *DeployStage) uploadArtifacts(ctx context.Context, client *deploy.LPBSCl
 			CustodyObjectID:   custodyRefs[platform],
 		})
 	}
-	if cfg.ReleaseID != "" {
-		staged := make([]deploy.UploadResult, 0, len(uploadResults))
-		for _, artifact := range uploadResults {
-			staged = append(staged, deploy.UploadResult{ArtifactID: artifact.ArtifactID, Platform: artifact.Platform, SHA512: artifact.SHA512})
-		}
-		if err := client.PromoteChannel(ctx, &deploy.UploadRequest{
-			RemoteProfile:          remoteProfile,
-			AppKey:                 cfg.AppKey,
-			ReleaseID:              cfg.ReleaseID,
-			CandidateID:            cfg.CandidateID,
-			DestinationRevisionID:  cfg.DestinationRevisionID,
-			AuthorizationEpoch:     cfg.AuthorizationEpoch,
-			ReadinessReviewKey:     cfg.ReadinessReviewKey,
-			Channel:                cfg.Channel,
-			ArtifactManifestDigest: input.Config.ArtifactManifestDigest,
-		}, staged); err != nil {
-			failStage(result, s.timeProvider, errors.ErrDeployFailed(fmt.Errorf("promote complete artifact set: %w", err), remoteProfile))
-			return nil, err
-		}
-		appendInfo(result, "Promoted complete artifact set to channel %s", cfg.Channel)
-	}
 	return uploadResults, nil
 }
 
@@ -532,45 +529,21 @@ func parseDurationOr(s string, fallback time.Duration) time.Duration {
 	return fallback
 }
 
-// handleApprovalGate creates pending approvals and polls until the legacy gate
-// clears or times out. Release-bound publication already carries the exact
-// candidate, destination and approved readiness identity from deployment-manager
-// and must never create a second approval path.
+// handleApprovalGate waits only on existing review records. A missing
+// approval must be requested in Deployment Manager by an authorized operator.
 func (s *DeployStage) handleApprovalGate(ctx context.Context, input *StageInput, result *StageResult, cfg *DeployConfig, platforms []string) error {
+	if strings.TrimSpace(cfg.DeploymentManagerProfileID) == "" || input.Provenance == nil || strings.TrimSpace(input.Provenance.GitCommitHash) == "" || len(platforms) == 0 {
+		return fmt.Errorf("deployment-manager profile, commit and artifact platforms are required for approval")
+	}
 	dmClient, err := s.dmClientFactory(ctx)
 	if err != nil {
 		return fmt.Errorf("create deployment-manager client: %w", err)
 	}
 
-	gitHash := ""
-	if input.Provenance != nil {
-		gitHash = input.Provenance.GitCommitHash
-	}
-
-	if err := s.createPlatformApprovals(ctx, dmClient, result, cfg, gitHash, platforms); err != nil {
-		return err
-	}
-
+	gitHash := input.Provenance.GitCommitHash
 	gateTimeout := parseDurationOr(cfg.GateTimeout, DefaultGateTimeout)
-	pollInterval := parseDurationOr(cfg.GatePollInterval, DefaultGatePollInterval)
-
-	return s.pollGate(ctx, dmClient, input, result, cfg, gitHash, gateTimeout, pollInterval)
-}
-
-func (s *DeployStage) createPlatformApprovals(ctx context.Context, dmClient *deploy.DMClient, result *StageResult, cfg *DeployConfig, gitHash string, platforms []string) error {
-	appendInfo(result, "Creating approval requests for %d platform(s)...", len(platforms))
-	for _, platform := range platforms {
-		if _, err := dmClient.CreateApproval(ctx, cfg.DeploymentManagerProfileID, gitHash, platform); err != nil {
-			return fmt.Errorf("create approval for %s: %w", platform, err)
-		}
-	}
-	appendInfo(result, "Approval requests created, checking gate status...")
-	return nil
-}
-
-func (s *DeployStage) pollGate(ctx context.Context, dmClient *deploy.DMClient, input *StageInput, result *StageResult, cfg *DeployConfig, gitHash string, gateTimeout, pollInterval time.Duration) error {
+	currentInterval := parseDurationOr(cfg.GatePollInterval, DefaultGatePollInterval)
 	deadline := time.Now().Add(gateTimeout)
-	currentInterval := pollInterval
 
 	for {
 		gate, err := dmClient.CheckReleaseGate(ctx, cfg.DeploymentManagerProfileID, gitHash)
@@ -578,8 +551,23 @@ func (s *DeployStage) pollGate(ctx context.Context, dmClient *deploy.DMClient, i
 			return fmt.Errorf("check release gate: %w", err)
 		}
 
-		blocked := gate.BlockedPlatforms()
-		if len(blocked) == 0 {
+		var blocked []string
+		for _, platform := range platforms {
+			status, err := gate.PlatformStatus(platform)
+			if err != nil {
+				return err
+			}
+			if status == "missing" {
+				return fmt.Errorf("missing deployment-manager approval for %s at %s", platform, gitHash)
+			}
+			if status != "approved" {
+				blocked = append(blocked, platform)
+			}
+		}
+		if !gate.Ready && len(blocked) == 0 {
+			blocked = append(blocked, "deployment-manager readiness "+gate.Reason)
+		}
+		if gate.Ready && len(blocked) == 0 {
 			appendInfo(result, "All approval gates cleared")
 			if input.GateStateReporter != nil {
 				input.GateStateReporter(false)
@@ -592,14 +580,13 @@ func (s *DeployStage) pollGate(ctx context.Context, dmClient *deploy.DMClient, i
 		}
 		appendInfo(result, "Gate blocked for: %s (polling every %s)", strings.Join(blocked, ", "), currentInterval)
 
-		if time.Now().After(deadline) {
-			return fmt.Errorf("approval gate timed out after %s; blocked platforms: %s", gateTimeout, strings.Join(blocked, ", "))
-		}
-
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
-		case <-time.After(currentInterval):
+		case <-time.After(min(currentInterval, time.Until(deadline))):
+			if !time.Now().Before(deadline) {
+				return fmt.Errorf("approval gate timed out after %s; blocked platforms: %s", gateTimeout, strings.Join(blocked, ", "))
+			}
 		}
 
 		currentInterval *= 2
@@ -607,18 +594,4 @@ func (s *DeployStage) pollGate(ctx context.Context, dmClient *deploy.DMClient, i
 			currentInterval = DefaultGatePollCap
 		}
 	}
-}
-
-// collectBuiltPlatforms returns the list of platforms with ready artifacts.
-func collectBuiltPlatforms(input *StageInput) []string {
-	if input.BuildResult == nil {
-		return nil
-	}
-	var platforms []string
-	for platform, pr := range input.BuildResult.PlatformResults {
-		if pr != nil && pr.Status == BuildStatusReady {
-			platforms = append(platforms, platform)
-		}
-	}
-	return platforms
 }

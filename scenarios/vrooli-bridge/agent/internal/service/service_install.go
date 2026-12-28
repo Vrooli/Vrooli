@@ -9,6 +9,7 @@ import (
 	"os/user"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -66,10 +67,101 @@ func errRenderOnly(goos string) error {
 type systemdManager struct {
 	unitDir func() (string, error)
 	runner  commandRunner
+	// lingers says whether this user's services run without a login.
+	lingers func() bool
 }
 
 func newSystemdManager() systemdManager {
-	return systemdManager{unitDir: systemdUserUnitDir, runner: execRunner{}}
+	return systemdManager{unitDir: systemdUserUnitDir, runner: execRunner{}, lingers: userLingers}
+}
+
+// userLingers reads the mark logind keeps for a user whose services start at
+// boot and stay after the last logout.
+func userLingers() bool {
+	u, err := user.Current()
+	if err != nil {
+		return false
+	}
+	_, err = os.Stat(filepath.Join("/var/lib/systemd/linger", u.Username))
+	return err == nil
+}
+
+func (m systemdManager) BootStart(d Definition) BootStart {
+	if d.System || m.lingers() {
+		return BootStartOn
+	}
+	return BootStartOff
+}
+
+// StartAtBoot lets this user's services run without a login. logind allows
+// every user to ask that for themselves, without an administrator. The receipt
+// comes first, so a crash can't leave the setting on with nobody knowing.
+func (m systemdManager) StartAtBoot(ctx context.Context, d Definition, receipt string) error {
+	if m.BootStart(d) == BootStartOn {
+		return nil
+	}
+	starting, err := m.starting()
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(receipt), 0o700); err != nil {
+		return err
+	}
+	if err := platformgo.WriteFileAtomic(receipt, []byte(strings.Join(starting, "\n")), 0o600); err != nil {
+		return err
+	}
+	if _, err := m.runner.run(ctx, "loginctl", "enable-linger"); err != nil {
+		return errors.Join(fmt.Errorf("let services start before anybody signs in: %w", err), os.Remove(receipt))
+	}
+	return nil
+}
+
+func (m systemdManager) UndoStartAtBoot(ctx context.Context, receipt string) error {
+	raw, err := os.ReadFile(receipt) // #nosec G304 -- a path compiled into this agent.
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	starting, err := m.starting()
+	if err != nil {
+		return err
+	}
+	before := strings.Split(string(raw), "\n")
+	for _, unit := range starting {
+		if !slices.Contains(before, unit) {
+			// It was set up while services started by themselves, so the
+			// setting is no longer only ours to take back.
+			return os.Remove(receipt)
+		}
+	}
+	if m.lingers() {
+		out, err := m.runner.run(ctx, "loginctl", "show-user", strconv.Itoa(os.Getuid()), "--property=State")
+		if err != nil {
+			return err
+		}
+		if state := parseSystemctlShow(out)["State"]; state != "active" && state != "online" {
+			return ErrNobodySignedIn
+		}
+		if _, err := m.runner.run(ctx, "loginctl", "disable-linger"); err != nil {
+			return err
+		}
+	}
+	return os.Remove(receipt)
+}
+
+// starting lists the units this user's service manager starts by itself.
+func (m systemdManager) starting() ([]string, error) {
+	dir, err := m.unitDir()
+	if err != nil {
+		return nil, err
+	}
+	links, err := filepath.Glob(filepath.Join(dir, "*.wants", "*"))
+	for i, link := range links {
+		links[i] = filepath.Base(link)
+	}
+	return links, err
 }
 
 func (systemdManager) Kind() platform.ServiceManagerKind { return platform.ServiceManagerSystemd }
@@ -282,6 +374,24 @@ func (m launchdManager) launchDefinition(d Definition) (Definition, error) {
 	}
 	return d, nil
 }
+
+// BootStart is never for a service in somebody's desktop session, which launchd
+// starts only after that person signs in.
+func (m launchdManager) BootStart(d Definition) BootStart {
+	if m.machineScope(d, m.domainTarget()) {
+		return BootStartOn
+	}
+	return BootStartNever
+}
+
+func (m launchdManager) StartAtBoot(_ context.Context, d Definition, _ string) error {
+	if m.BootStart(d) == BootStartNever {
+		return errors.New("it belongs to a desktop session, so it starts only after somebody signs in")
+	}
+	return nil
+}
+
+func (launchdManager) UndoStartAtBoot(context.Context, string) error { return nil }
 
 func (m launchdManager) domainTarget() string {
 	if m.domain != nil {
@@ -607,6 +717,13 @@ func defaultWindowsTaskDefinitionPath(d Definition) (string, error) {
 
 func (windowsManager) Kind() platform.ServiceManagerKind { return platform.ServiceManagerWindows }
 
+// Every task has a boot trigger and runs as its user without a login.
+func (windowsManager) BootStart(Definition) BootStart { return BootStartOn }
+
+func (windowsManager) StartAtBoot(context.Context, Definition, string) error { return nil }
+
+func (windowsManager) UndoStartAtBoot(context.Context, string) error { return nil }
+
 func (windowsManager) Render(d Definition) (string, error) {
 	return WindowsTask(d)
 }
@@ -757,6 +874,14 @@ func (m windowsManager) Uninstall(ctx context.Context, d Definition) (UninstallR
 type unsupportedManager struct{}
 
 func (unsupportedManager) Kind() platform.ServiceManagerKind { return platform.ServiceManagerUnknown }
+
+func (unsupportedManager) BootStart(Definition) BootStart { return BootStartNever }
+
+func (unsupportedManager) StartAtBoot(context.Context, Definition, string) error {
+	return errRenderOnly(runtime.GOOS)
+}
+
+func (unsupportedManager) UndoStartAtBoot(context.Context, string) error { return nil }
 
 func (unsupportedManager) Render(Definition) (string, error) {
 	return "", fmt.Errorf("no native service manager for GOOS %q; run the agent in the foreground", runtime.GOOS)

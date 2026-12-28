@@ -10,11 +10,12 @@ import (
 	"errors"
 	"fmt"
 	"github.com/google/uuid"
+	"github.com/vrooli/api-core/lpbsidentity"
 	"strings"
 	"time"
 )
 
-const ScopeMetricsRead = "metrics:read"
+const ScopeMetricsRead = lpbsidentity.ReaderScopeMetricsRead
 
 var ErrReaderTokenRejected = errors.New("reader token rejected")
 

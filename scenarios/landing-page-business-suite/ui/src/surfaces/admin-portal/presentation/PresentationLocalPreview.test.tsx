@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { renderWithProviders as render } from '@vrooli/api-base/testing';
 import { create } from '@bufbuild/protobuf';
@@ -26,6 +26,8 @@ async function mount(client = clientFixture()) {
 function noWrites(client: ReturnType<typeof clientFixture>) {
   expect(client.saveDraft).not.toHaveBeenCalled(); expect(client.publish).not.toHaveBeenCalled(); expect(client.rollback).not.toHaveBeenCalled();
 }
+// Loaded ahead, so a test waits for the page and not for the compiler.
+beforeAll(() => Promise.all([import('../../public-landing/presentation/PresentationPage')]), 60_000);
 describe('mounted unsaved private preview', () => {
   it('sends the complete local document after 300ms, renders it beside editing, and never saves automatically', async () => {
     const storage = vi.spyOn(Storage.prototype, 'setItem');

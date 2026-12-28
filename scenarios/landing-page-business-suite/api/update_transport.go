@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	updatehttp "landing-page-business-suite-api/handlers/delivery"
+	"landing-page-business-suite-api/internal/delivery"
 )
 
 func updateDependencies(bundles interface{ BundleKey() string }, db StartupStore) updatehttp.UpdateDependencies {
@@ -28,8 +29,16 @@ func updateDependencies(bundles interface{ BundleKey() string }, db StartupStore
 
 func registerUpdateRoutes(s *Server) {
 	deps := updateDependencies(s.planService, s.db)
+	deps.Trials = s.downloadService
+	deps.AuthorizeUpdate = func(ctx context.Context, asset *delivery.Asset) error {
+		_, err := s.downloadAuthorizer.AuthorizeAsset(ctx, asset, asset.AppKey, asset.Platform, getUserEmail(ctx))
+		return err
+	}
 	updateAPIKeyMiddleware := updatehttp.RequireUpdateAPIKey(deps, s.downloadService)
-	s.router.HandleFunc("/api/v1/updates/{app_key}/{channel}/{file}", updateAPIKeyMiddleware(updatehttp.UpdateFile(deps, s.downloadService, s.downloadHosting))).Methods("GET")
+	s.router.HandleFunc("/api/v1/admin/download-channels/trial", s.requireDeploymentPrincipal(updatehttp.TrialAdmin(deps))).Methods("GET")
+	s.router.HandleFunc("/api/v1/admin/download-channels/trial", s.requireReleaseOwner(updatehttp.TrialAdmin(deps))).Methods("POST")
+	s.router.HandleFunc("/api/v1/updates/{app_key}/{channel}/trial", updateAPIKeyMiddleware(updatehttp.TrialSignal(deps))).Methods("POST")
+	s.router.HandleFunc("/api/v1/updates/{app_key}/{channel}/{file}", s.optionalUserAuth(updateAPIKeyMiddleware(updatehttp.UpdateFile(deps, s.downloadService, s.downloadHosting)))).Methods("GET")
 	s.router.HandleFunc("/api/v1/updates/{app_key}/channels", updateAPIKeyMiddleware(updatehttp.ChannelDiscovery(deps, s.downloadService))).Methods("GET")
 	s.router.HandleFunc("/api/v1/updates/{app_key}/verify", updateAPIKeyMiddleware(updatehttp.VerifyUpdate(deps, s.downloadService, s.downloadHosting))).Methods("GET")
 	s.router.HandleFunc("/api/v1/admin/download-apps/{app_key}/update-policy", s.requireAdmin(updatehttp.GetUpdatePolicy(deps, s.downloadService))).Methods("GET")

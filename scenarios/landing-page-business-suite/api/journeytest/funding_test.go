@@ -63,13 +63,14 @@ func checkoutOnSpine(t *testing.T, s *spine) *checkoutFixture {
 	plans := commerce.NewPlanServiceWithOptions(commerce.PlanServiceOptions{PlanStore: store, DefaultBundle: "business_suite", DisplayEnv: "test"})
 	var price *commerce.PlanOption
 	for _, plan := range store.GetPlans() {
-		if plan.Kind == shared.PlanKind_PLAN_KIND_CREDITS_TOPUP {
+		// Reversal fixtures bind an exact $10 charge. Custom-amount offers have a zero base price.
+		if plan.Kind == shared.PlanKind_PLAN_KIND_CREDITS_TOPUP && plan.AmountCents == 1000 {
 			price = plan
 			break
 		}
 	}
 	if price == nil {
-		t.Fatal("catalog has no credit topup")
+		t.Fatal("catalog has no fixed $10 credit topup")
 	}
 	if _, err := s.db.Exec(`INSERT INTO checkout_sessions(session_id,customer_email,price_id,status,session_type,amount_cents,business_account_id) VALUES('checkout','actor@example.invalid',$1,'pending','credits_topup',$2,'account')`, price.StripePriceId, price.AmountCents); err != nil {
 		t.Fatal(err)
@@ -265,7 +266,7 @@ func TestJ1_ParallelStreamsNeverGoNegative(t *testing.T) {
 type journeyStripeCharge struct{}
 
 func (journeyStripeCharge) Request(ctx context.Context, method, path string, body io.Reader, contentType string) ([]byte, error) {
-	if method != "GET" || path != "/charges/ch_fixture" {
+	if method != "GET" || path != "/v1/charges/ch_fixture" {
 		return nil, fmt.Errorf("unexpected fake Stripe request %s %s", method, path)
 	}
 	return []byte(`{"id":"ch_fixture","payment_intent":"pi_fixture","livemode":false}`), nil

@@ -22,7 +22,6 @@ import (
 	"fmt"
 	"os"
 	osuser "os/user"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -249,7 +248,6 @@ func (h *Helper) Provision(ctx context.Context, cmd *channelv1.ProvisionCommand)
 	// control plane's record of the last working-tree ship no longer matches
 	// the node: drop the marker whether the provision succeeds, rolls back, or
 	// fails, so the next ship is a full one.
-	defer h.forgetShipDigest()
 
 	owner, err := checkoutPrincipal(h.workDir, h.clientUID)
 	if err != nil {
@@ -378,19 +376,6 @@ func jsonObject(output string) string {
 		return ""
 	}
 	return output[start : end+1]
-}
-
-// forgetShipDigest drops the marker recording the last working-tree ship into
-// this checkout. A provision replaces the tree out of band, so leaving the
-// marker would let the control plane believe the node still holds the shipped
-// files and send nothing on the next ship (tree_delta.go).
-func (h *Helper) forgetShipDigest() {
-	dir := strings.TrimSpace(h.workDir)
-	if dir == "" {
-		return
-	}
-	dir = filepath.Clean(dir)
-	_ = os.Remove(filepath.Join(filepath.Dir(dir), "."+filepath.Base(dir)+".bridge-ship-digest"))
 }
 
 // finishSuccess resolves and reports the node's resulting revision, then emits a

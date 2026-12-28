@@ -6,6 +6,7 @@ import { create } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import type { ListComputersResponse } from "@vrooli/proto-types/compute-manager/v1/computers/computers_pb";
 import { ComputerState, SourceProblemSchema } from "@vrooli/proto-types/compute-manager/v1/computers/computers_pb";
+import { ReviewDisconnectResponseSchema } from "@vrooli/proto-types/compute-manager/v1/accounts/accounts_pb";
 import { EvidenceSchema } from "@vrooli/proto-types/compute-manager/v1/costs/costs_pb";
 
 import { createFixture } from "@vrooli/compute-ui/fixtures";
@@ -500,6 +501,33 @@ describe("what only a person can settle", () => {
     await user.click(await button("Change Northline"));
     await user.click(await button(/^Disconnect/));
     expect(await screen.findByText(/Web server \(\$14 a month\) will keep running and charging/)).toBeInTheDocument();
+  });
+
+  it("names the tasks, later rentals and watcher that go out of sight with a provider", async () => {
+    const { user } = await openApp("accounts", {
+      adjust: ({ clients }) => {
+        const said = [["task_unseen", "Product photos in 3D"], ["rounds_stop", "Night render"], ["watcher_lost", ""]];
+        vi.spyOn(clients.accounts, "reviewDisconnect").mockResolvedValue(create(ReviewDisconnectResponseSchema, { consequences: said.map(([kind, subject]) => ({ kind, subject })) }));
+      },
+    });
+    await user.click(await button("Change Northline"));
+    await user.click(await button(/^Disconnect/));
+    const shown = await screen.findByText(/The same goes for Product photos in 3D\./);
+    expect(shown).toHaveTextContent("Night render would get no more rented computers there.");
+    expect(shown).toHaveTextContent("It keeps watch over your rentals");
+    expect(shown).not.toHaveTextContent("Nothing");
+  });
+
+  it("shows that a disconnect does something it has no words for", async () => {
+    const { user } = await openApp("accounts", {
+      adjust: ({ clients }) => {
+        vi.spyOn(clients.accounts, "reviewDisconnect").mockResolvedValue(create(ReviewDisconnectResponseSchema, { consequences: [{ kind: "something_new" }] }));
+      },
+    });
+    await user.click(await button("Change Northline"));
+    await user.click(await button(/^Disconnect/));
+    expect(await screen.findByText(/There is something else this app can’t show yet/)).toBeInTheDocument();
+    expect(screen.queryByText(/Nothing is running there/)).not.toBeInTheDocument();
   });
 
   it("asks who it is when the limit is changed without a sign-in, and changes nothing yet", async () => {

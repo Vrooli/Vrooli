@@ -61,7 +61,7 @@ func TestJoinedHostedSpeechComposers(t *testing.T) {
 	administration.SetCredentialAuthorityProvider(func() (*credentialauthority.Authority, error) { return authority, nil })
 	t.Cleanup(func() {
 		administration.SetCredentialWitness(nil)
-		administration.SetCredentialAuthorityProvider(nil)
+		useThrowawayCredentialStore()
 	})
 
 	dsn := startTestContainerDB(t)

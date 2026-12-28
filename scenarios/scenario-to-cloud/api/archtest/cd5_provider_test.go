@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"scenario-to-cloud/computemanager"
 )
 
 var computeLifecycleMethods = map[string]struct{}{
@@ -80,6 +82,11 @@ func assertNoScenarioOwnedComputeProvider(t *testing.T, root string, sources []s
 		t.Fatalf("CD5 no-second-provider gate failed:\n%s", strings.Join(violations, "\n"))
 	}
 
+	// Check the value used by the client. Alignment within the const block
+	// changes whenever another provider is added or removed.
+	if computemanager.QEMUProvider != "local-qemu" {
+		t.Errorf("unexpected Compute Manager provider %q", computemanager.QEMUProvider)
+	}
 	clientPath := filepath.Join(root, "computemanager", "client.go")
 	client, err := os.ReadFile(clientPath)
 	if err != nil {
@@ -89,7 +96,6 @@ func assertNoScenarioOwnedComputeProvider(t *testing.T, root string, sources []s
 		"compute-manager/v1/instance/instance_v1connect",
 		"instancev1connect.NewInstanceServiceClient",
 		"service.RequestInstance",
-		`QEMUProvider  = "local-qemu"`,
 	} {
 		if !strings.Contains(string(client), required) {
 			t.Errorf("generated Compute Manager consumer %s is missing %q", clientPath, required)

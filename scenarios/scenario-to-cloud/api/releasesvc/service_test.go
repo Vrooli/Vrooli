@@ -287,3 +287,18 @@ func assertConnectCode(t *testing.T, err error, code string) {
 	}
 	t.Fatalf("no typed error detail on %v", err)
 }
+
+func TestPinnedRPCResolvesManifestOnlyFromApprovedSource(t *testing.T) {
+	svc := New(Config{RepoRoot: t.TempDir(), StoreDir: t.TempDir()})
+	for _, tt := range []struct{ commit, scenario, closure, expected string }{
+		{"", "app", "", "manifest is required"},
+		{"invalid", "app", "", "full hexadecimal source commit"},
+		{strings.Repeat("f", 40), "../app", "", "simple scenario_id"},
+		{strings.Repeat("f", 40), "app", "override", "no manifest or closure override"},
+	} {
+		_, err := svc.BuildRelease(context.Background(), connect.NewRequest(&releasesv1.BuildReleaseRequest{SourceCommit: tt.commit, ScenarioId: tt.scenario, ClosureDigest: tt.closure}))
+		if err == nil || !strings.Contains(err.Error(), tt.expected) {
+			t.Fatalf("expected %s, got %v", tt.expected, err)
+		}
+	}
+}

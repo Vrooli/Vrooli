@@ -1,22 +1,25 @@
 import { useEffect, useState } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { useUserAuth } from '../../app/providers/useUserAuth';
+import { accountFor, householdApp, householdName } from '../../shared/lib/household';
 import { getEntitlements } from '../../shared/api/account';
 import { createBillingPortalSession } from '../../shared/api/billing';
-import { getLandingConfig } from '../../shared/api/landing';
 import type { EntitlementPayload } from '../../shared/api/types';
 import { decodeProductPresentation } from '../public-landing/presentation/decode';
 import type { Spotlight } from '../public-landing/presentation/types';
+import { nightApp } from '../public-landing/night/apps';
+import { loadFrontPage } from '../public-landing/site/siteBrandingSource';
 import { SiteShell } from '../public-landing/site/SiteShell';
+import { HouseholdPurchase } from './HouseholdPurchase';
 import './account-hub.css';
 
 const copy = {
   title: 'Your account',
-  eyebrow: 'Account',
   intro: 'Your plan, credits, apps, and security in one place.',
   plan: 'Plan',
   planNone: 'No subscription yet',
-  planNoneDetail: 'See current subscription options for desktop and web.',
+  planNoneDetail: 'See which apps and features each subscription covers.',
+  planHousehold: 'Household licenses are one-time purchases. No subscription is needed.',
   planError: 'We could not load your plan right now. Try again in a moment.',
   planLoading: 'Checking your plan…',
   seePlans: 'See plans',
@@ -25,17 +28,17 @@ const copy = {
   billingFailed: 'The billing portal could not be opened. If this keeps happening, verify your identity under Security and try again.',
   billingCycle: (day: number) => `Billing cycle starts on day ${String(day)} of each month.`,
   credits: 'Credits',
-  creditsDetail: 'Review available credits, holds, and usage across the suite.',
+  creditsName: 'For participating apps',
+  creditsDetail: 'Check your balance and see which AI features used credits.',
+  creditsImageTools: 'Image Tools does not use Vrooli credits.',
   buyCredits: 'Manage credits',
   apps: 'Your apps',
-  appsDetail: 'Explore apps in the suite.',
-  openApp: 'View',
   downloadApp: 'Download',
   security: 'Security',
-  securityDetail: 'Review signed-in devices, add passkeys, and sign out other sessions.',
+  securityName: 'No password',
+  securityDetail: 'Add a passkey, or sign out a device.',
   securityOpen: 'Manage security',
-  profile: 'Profile',
-  signedInAs: 'Signed in as',
+  profile: 'Email',
   verified: 'Verified',
   unverified: 'Unverified',
   signOut: 'Sign out',
@@ -55,6 +58,9 @@ type PlanRead = { userID: string } & (
 
 export function AccountHub() {
   const auth = useUserAuth();
+  const [params] = useSearchParams();
+  const requested = householdApp(params.get('household'));
+  const [attempt, setAttempt] = useState(0);
   const navigate = useNavigate();
   const userID = auth.isAuthenticated ? auth.user?.id : undefined;
   const [planRead, setPlanRead] = useState<PlanRead | null>(null);
@@ -62,17 +68,15 @@ export function AccountHub() {
   const [message, setMessage] = useState('');
   const [spotlights, setSpotlights] = useState<Spotlight[]>([]);
 
-  // The suite's public app list comes from the homepage document, read
-  // without a visitor identity: account views never join experiments.
+  // The suite's public app list is the one the front page shows.
   useEffect(() => {
     if (!auth.isAuthenticated) return;
     let live = true;
-    getLandingConfig(undefined, undefined, { route: '/' })
+    void loadFrontPage()
       .then(config => {
-        if (!live) return;
+        if (!live || !config) return;
         try { setSpotlights((decodeProductPresentation(config.presentation).spotlights ?? []).filter(app => app.slug && app.detail_route)); } catch { /* apps list stays empty */ }
-      })
-      .catch(() => undefined);
+      });
     return () => { live = false; };
   }, [auth.isAuthenticated]);
 
@@ -84,16 +88,18 @@ export function AccountHub() {
       .then(entitlements => { if (live) setPlanRead({ userID, status: 'ready', entitlements }); })
       .catch(() => { if (live) setPlanRead({ userID, status: 'error' }); });
     return () => { live = false; };
-  }, [userID]);
+  }, [userID, attempt]);
 
   if (auth.isSessionLoading) {
     return <SiteShell meta={{ title: copy.title, description: copy.intro, noindex: true }}><p role="status">{copy.loading}</p></SiteShell>;
   }
-  if (!auth.isAuthenticated) return <Navigate to="/auth/login?next=%2Faccount" replace />;
+  if (!auth.isAuthenticated) return <Navigate to={'/auth/login?next=' + encodeURIComponent(accountFor(requested))} replace />;
 
   const currentPlan = planRead?.userID === userID ? planRead : null;
   const entitlementsState = currentPlan?.status ?? 'loading';
   const entitlements = currentPlan?.status === 'ready' ? currentPlan.entitlements : null;
+  const purchases = [...(entitlements?.household_licenses ?? [])].sort((a, b) => Number(b.app_key === requested) - Number(a.app_key === requested));
+  const imageTools = requested === 'image-tools' || purchases.some(item => item.app_key === 'image-tools');
   const subscription = entitlements?.subscription;
   const hasPlan = subscription && ['active', 'trialing', 'past_due'].includes(subscription.status);
   const sources = new Set(entitlements?.billing_sources);
@@ -117,28 +123,43 @@ export function AccountHub() {
     }
   };
 
-  return <SiteShell meta={{ title: copy.title, description: copy.intro, noindex: true }} width="wide">
-    <header className="account-hub-header">
-      <p className="account-hub-eyebrow">{copy.eyebrow}</p>
+  return <SiteShell meta={{ title: copy.title, description: copy.intro, noindex: true }} width="wide" signedIn>
+    <header className="account-head">
       <h1>{copy.title}</h1>
-      <p className="account-hub-intro">{copy.intro}</p>
-      {message && <p role="status" className="account-hub-status">{message}</p>}
+      <button type="button" className="button button-secondary" onClick={() => { void auth.logout().then(() => { navigate('/', { replace: true }); }); }}>{copy.signOut}</button>
     </header>
-    <div className="account-hub-grid">
-      <section className="account-card" aria-labelledby="account-plan-title">
+    {message && <p role="status" className="account-say">{message}</p>}
+    <div className="account-grid">
+      {requested && !purchases.some(item => item.app_key === requested) && (
+        <section className="account-card account-card-big" aria-label="Household license">
+          <h2>{householdName(requested)}</h2>
+          <p role="status">{entitlementsState === 'loading' ? 'Checking for your license…'
+            : entitlementsState === 'error' ? 'We couldn’t check your purchase.'
+            : 'No file for this app yet. If you paid recently, check that you used the same email, then try again in a moment.'}</p>
+          {entitlementsState !== 'loading' && <div className="account-actions">
+            <button type="button" className="button button-primary" onClick={() => { setAttempt(n => n + 1); }}>Check again</button>
+            <Link className="button button-secondary" to="/contact">Contact support</Link>
+          </div>}
+        </section>
+      )}
+      {purchases.map(({ app_key, status }) => <HouseholdPurchase
+        key={`${userID ?? ''}-${app_key}-${status}`} app={app_key} status={status}
+        name={spotlights.find(item => item.app_key === app_key)?.name ?? householdName(app_key)}
+      />)}
+      <section className="account-card account-card-big" aria-labelledby="account-plan-title">
         <h2 id="account-plan-title">{copy.plan}</h2>
         {entitlementsState === 'loading' && <p role="status">{copy.planLoading}</p>}
         {entitlementsState === 'error' && <p role="status">{copy.planError}</p>}
         {entitlementsState === 'ready' && (hasPlan
           ? <>
-            <p className="account-plan-name">{tierName(subscription.plan_tier) || 'Subscription'}
+            <p className="account-value">{tierName(subscription.plan_tier) || 'Subscription'}
               <span className="account-chip" data-status={subscription.status}>{copy.statuses[subscription.status] ?? subscription.status}</span></p>
             {includedAppNames.length > 0 && <p className="account-fine">Includes {includedAppNames.join(', ')}.</p>}
             {webBilling && sources.size === 1 && billingCycleStart > 0 && <p className="account-fine">{copy.billingCycle(billingCycleStart)}</p>}
             {webBilling && sources.size === 1 && <p className="account-fine">{copy.billingNote}</p>}
             {sources.size > 1 && <p className="account-fine">Each provider bills separately. Manage each subscription where you bought it.</p>}
             {unknownBilling && <p className="account-fine">Check your purchase receipt to find the billing provider.</p>}
-            <div className="account-card-actions">
+            <div className="account-actions">
               {webBilling && <button type="button" className="button button-primary" onClick={() => { void openBillingPortal(); }} disabled={portalBusy}>{sources.size > 1 ? 'Manage Stripe billing' : copy.manageBilling}</button>}
               {sources.has('apple') && <a className="button button-secondary" href="https://support.apple.com/en-us/118428">Apple subscription help</a>}
               {sources.has('google') && <a className="button button-secondary" href="https://play.google.com/store/account/subscriptions">Manage in Google Play</a>}
@@ -146,48 +167,40 @@ export function AccountHub() {
             </div>
           </>
           : <>
-            <p className="account-plan-name">{copy.planNone}</p>
-            <p className="account-fine">{copy.planNoneDetail}</p>
-            <div className="account-card-actions">
+            <p className="account-value">{copy.planNone}</p>
+            <p className="account-fine">{requested || purchases.length ? copy.planHousehold : copy.planNoneDetail}</p>
+            <div className="account-actions">
               <Link className="button button-primary" to="/#plans">{copy.seePlans}</Link>
             </div>
           </>)}
       </section>
-      <section className="account-card" aria-labelledby="account-credits-title">
+      <section className="account-card account-card-big" aria-labelledby="account-credits-title">
         <h2 id="account-credits-title">{copy.credits}</h2>
-        <p className="account-fine">{copy.creditsDetail}</p>
-        <div className="account-card-actions">
+        <p className="account-value">{copy.creditsName}</p>
+        <p className="account-fine">{imageTools ? copy.creditsImageTools : copy.creditsDetail}</p>
+        <div className="account-actions">
           <Link className="button button-secondary" to="/account/credits">{copy.buyCredits}</Link>
         </div>
       </section>
-      <section className="account-card account-card-apps" aria-labelledby="account-apps-title">
+      <section className="account-card" aria-labelledby="account-apps-title">
         <h2 id="account-apps-title">{copy.apps}</h2>
-        <p className="account-fine">{copy.appsDetail}</p>
-        <ul className="account-app-list">
-          {spotlights.map(app => <li key={app.app_key}>
-            <div className="account-app-copy"><b>{app.name}</b>{app.tagline && <span>{app.tagline}</span>}</div>
-            <div className="account-app-actions">
-              <Link className="button button-quiet" to={app.detail_route}>{copy.openApp}</Link>
-              <Link className="button button-secondary" to={`${app.detail_route}/download`}>{copy.downloadApp}</Link>
-            </div>
-          </li>)}
+        <ul className="account-apps">
+          {spotlights.map(app => { const icon = nightApp(app.app_key)?.icon; return <li key={app.app_key}><Link to={app.detail_route}>{icon ? <img src={icon} alt="" width={32} height={32} /> : <span />}{app.name}</Link></li>; })}
         </ul>
+        <div className="account-actions"><Link className="button button-secondary" to="/download">{copy.downloadApp}</Link></div>
       </section>
       <section className="account-card" aria-labelledby="account-security-title">
         <h2 id="account-security-title">{copy.security}</h2>
+        <p className="account-value">{copy.securityName}</p>
         <p className="account-fine">{copy.securityDetail}</p>
-        <div className="account-card-actions">
+        <div className="account-actions">
           <Link className="button button-secondary" to="/account/security">{copy.securityOpen}</Link>
         </div>
       </section>
       <section className="account-card" aria-labelledby="account-profile-title">
         <h2 id="account-profile-title">{copy.profile}</h2>
-        <p className="account-fine">{copy.signedInAs}</p>
-        <p className="account-profile-email">{auth.user?.email}
-          <span className="account-chip" data-status={auth.user?.email_verified ? 'active' : 'inactive'}>{auth.user?.email_verified ? copy.verified : copy.unverified}</span></p>
-        <div className="account-card-actions">
-          <button type="button" className="button button-quiet" onClick={() => { void auth.logout().then(() => { navigate('/', { replace: true }); }); }}>{copy.signOut}</button>
-        </div>
+        <p className="account-value">{auth.user?.email}</p>
+        <p><span className="account-chip" data-status={auth.user?.email_verified ? 'active' : 'inactive'}>{auth.user?.email_verified ? copy.verified : copy.unverified}</span></p>
       </section>
     </div>
   </SiteShell>;

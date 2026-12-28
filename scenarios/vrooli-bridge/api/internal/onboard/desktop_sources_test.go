@@ -25,12 +25,13 @@ func TestDesktopSourceBundle(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(root, ".vrooli/repo-contract.json")); os.IsNotExist(err) {
 		t.Skip("outside the Vrooli workspace")
 	}
-	snapshot, err := NewWorkingTreeSource(root).Snapshot(t.Context(), &NodePlatform{OS: "darwin", Arch: "amd64"})
+	snapshot, release, err := NewWorkingTreeSource(root, t.TempDir()).Snapshot(t.Context(), &NodePlatform{OS: "darwin", Arch: "amd64"})
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer release()
 	var buf bytes.Buffer
-	if err := writeTarStream(&buf, root, snapshot.Files); err != nil {
+	if _, err := writeTarStream(&buf, snapshot.RepoDir, snapshot.Files); err != nil {
 		t.Fatal(err)
 	}
 	entries := map[string]bool{}

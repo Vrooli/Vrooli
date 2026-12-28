@@ -27,7 +27,7 @@ func TestGenerateDeterministicCapacitorProject(t *testing.T) {
 	if a.ProjectPath != c.ProjectPath {
 		t.Fatalf("project paths differ: %q %q", a.ProjectPath, c.ProjectPath)
 	}
-	for _, path := range []string{"capacitor.config.json", "ios/Podfile", "ios/App/Info.plist", "ios/App/App.entitlements", "ios/App.xcodeproj/project.pbxproj", "public/index.html"} {
+	for _, path := range []string{"capacitor.config.json", "ios/App/App.swift", "ios/App/Info.plist", "ios/ExportOptions.plist", "ios/App.xcodeproj/xcshareddata/xcschemes/App.xcscheme", "ios/App.xcodeproj/project.pbxproj", "public/index.html"} {
 		if _, err := os.Stat(filepath.Join(a.ProjectPath, path)); err != nil {
 			t.Fatalf("missing generated %s: %v", path, err)
 		}

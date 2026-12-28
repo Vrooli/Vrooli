@@ -28,10 +28,22 @@ var policyOnlyPresets = map[string]struct {
 	setupProfile  string
 	machinePolicy string
 }{
+	"rental":             {setupcontract.ProfileMinimal, "presence"},
+	presetRentalApps:     {setupcontract.ProfileMinimal, "presence"},
 	"deployment-target":  {setupcontract.ProfileProduction, "deployment-target"},
 	"production-runtime": {setupcontract.ProfileProduction, "production-runtime"},
 	"development-runner": {setupcontract.ProfileDevelopment, "development-runner"},
 	"custom":             {setupcontract.ProfileDevelopment, "custom"},
+}
+
+// presetRentalApps is for a rented computer that joined and did not get its
+// apps: it has its files, so only the apps are sent.
+const presetRentalApps = "rental-apps"
+
+// presetPackages are the apps a preset's computer is sent finished.
+var presetPackages = map[string][]string{
+	"rental":         {"system-monitor"},
+	presetRentalApps: {"system-monitor"},
 }
 
 func resolveSetupPreset(name string) (profile string, machinePolicy string, ok bool) {
@@ -55,6 +67,13 @@ func resolveSetupPreset(name string) (profile string, machinePolicy string, ok b
 func knownSetupPreset(name string) bool {
 	_, _, ok := resolveSetupPreset(name)
 	return ok
+}
+
+// JoinOnlyPreset says the preset installs what a node needs to be joined and
+// nothing that could apply a selection there.
+func JoinOnlyPreset(name string) bool {
+	profile, _ := profileForSetupPreset(name)
+	return profile == setupcontract.ProfileMinimal
 }
 
 func profileForSetupPreset(name string) (string, bool) {

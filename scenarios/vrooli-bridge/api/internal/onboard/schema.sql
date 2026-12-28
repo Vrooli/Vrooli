@@ -21,6 +21,9 @@ CREATE TABLE IF NOT EXISTS onboarding_ops (
   node_name       TEXT NOT NULL DEFAULT '',
   target_revision TEXT NOT NULL DEFAULT '',
   source_mode     TEXT NOT NULL DEFAULT 'pinned',
+  -- Empty when pinned or when the working-tree evidence was never recorded.
+  base_revision   TEXT NOT NULL DEFAULT '',
+  working_tree_digest TEXT NOT NULL DEFAULT '',
   repo_url        TEXT NOT NULL DEFAULT '',
   state           INTEGER NOT NULL DEFAULT 0,
   node_id         TEXT NOT NULL DEFAULT '',

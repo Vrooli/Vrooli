@@ -18,6 +18,7 @@ import (
 	"github.com/vrooli/api-core/identity"
 	"github.com/vrooli/api-core/scheduletest"
 	"github.com/vrooli/vrooli/packages/proto/sealing"
+	"google.golang.org/protobuf/proto"
 
 	grantv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/credentialgrant"
 	_ "modernc.org/sqlite"
@@ -153,6 +154,21 @@ func TestListGrantMetadataHasNoDeliverySideEffectOrSecretFields(t *testing.T) {
 	require.Error(t, err)
 	_, err = h.ListGrantMetadata(ctx, connect.NewRequest(&grantv1.ListGrantMetadataRequest{NodeId: "node-1"}))
 	require.Error(t, err)
+	one := &grantv1.GetGrantRequest{NodeId: "node-1", LogicalId: "service/api", Field: "token"}
+	got, err := h.GetGrant(ctx, connect.NewRequest(one))
+	require.NoError(t, err)
+	require.Equal(t, grant.ID, got.Msg.GetId())
+	require.EqualValues(t, 2, got.Msg.GetAckedGeneration())
+	require.True(t, got.Msg.GetReceiptAccepted())
+	require.Zero(t, resolveCalls)
+	require.Empty(t, conn.Out(), "reading a grant sent a frame")
+	_, err = h.GetGrant(context.Background(), connect.NewRequest(one))
+	require.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
+	_, err = h.GetGrant(ctx, connect.NewRequest(&grantv1.GetGrantRequest{NodeId: "node-1", LogicalId: "service/api"}))
+	require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+	_, err = h.GetGrant(ctx, connect.NewRequest(&grantv1.GetGrantRequest{NodeId: "node-2", LogicalId: "service/api", Field: "token"}))
+	require.Equal(t, connect.CodeNotFound, connect.CodeOf(err))
+
 	staleSvc := internalgrant.NewService(repo, metadataNodeResolver{generation: 9}, func() time.Time { return now })
 	h.service = staleSvc
 	_, err = h.ListGrantMetadata(ctx, connect.NewRequest(&grantv1.ListGrantMetadataRequest{NodeId: "node-1", EnrollmentGeneration: 8}))
@@ -224,9 +240,9 @@ func TestOwnerGrantMutationReceiptsReplayWithoutRedispatchAfterRestart(t *testin
 		t.Fatalf("create replay dispatched another frame: %x", frame)
 	default:
 	}
-	changed := *createReq
+	changed := proto.CloneOf(createReq)
 	changed.LogicalId = "other/service"
-	if _, err = h.CreateGrantWithReceipt(ownerCtx, connect.NewRequest(&changed)); connect.CodeOf(err) != connect.CodeAlreadyExists {
+	if _, err = h.CreateGrantWithReceipt(ownerCtx, connect.NewRequest(changed)); connect.CodeOf(err) != connect.CodeAlreadyExists {
 		t.Fatalf("changed request binding=%v", err)
 	}
 	select {
@@ -317,16 +333,16 @@ func TestOwnerGrantMutationReplayResumesUnconfirmedDelivery(t *testing.T) {
 	default:
 	}
 
-	refusedReq := *createReq
+	refusedReq := proto.CloneOf(createReq)
 	refusedReq.LogicalId = "service/refused"
 	refusedReq.RequestId = "refused-create"
-	refused, err := h.CreateGrantWithReceipt(ownerCtx, connect.NewRequest(&refusedReq))
+	refused, err := h.CreateGrantWithReceipt(ownerCtx, connect.NewRequest(refusedReq))
 	require.NoError(t, err)
 	grantID := refused.Msg.GetGrant().GetId()
 	<-conn.Out()
 	<-conn.Out()
 	require.NoError(t, repo.RecordReceipt(context.Background(), grantID, 1, false, "synthetic refusal reason", now.Add(3*time.Second)))
-	refusedReplay, err := h.CreateGrantWithReceipt(ownerCtx, connect.NewRequest(&refusedReq))
+	refusedReplay, err := h.CreateGrantWithReceipt(ownerCtx, connect.NewRequest(refusedReq))
 	require.NoError(t, err)
 	require.Equal(t, "refused", refusedReplay.Msg.GetDeliveryState())
 	refusedWire, _ := json.Marshal(refusedReplay.Msg)

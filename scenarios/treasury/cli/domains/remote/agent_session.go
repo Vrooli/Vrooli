@@ -77,9 +77,6 @@ func treasurySessionRequestHeadersWithDependencies(core *cliapp.ScenarioApp, key
 		case "AgentSpend.ListMandates":
 			// The server checks the authenticated subject, run and budget per row.
 			// Never ask for wildcard authority to enumerate mandates.
-			if budget, ok := dependencies.Environment.LookupEnv("TREASURY_BUDGET_ID"); ok && strings.TrimSpace(budget) != "" {
-				return treasuryBudgetReadHeaders(dependencies, "")
-			}
 			token, _ := dependencies.Environment.LookupEnv(cliutil.EnvIdentityToken)
 			if strings.TrimSpace(token) == "" {
 				return nil, nil

@@ -50,6 +50,7 @@ func Module(hub *presence.Hub, lastSeen LastSeenRecorder, verifier *nodeauth.Ver
 		ScenarioResponses:                     heartbeatDeps.ScenarioResponses,
 		InteractiveSignals:                    heartbeatDeps.InteractiveSignals,
 		CompanionResponses:                    heartbeatDeps.CompanionResponses,
+		Readings:                              heartbeatDeps.Readings,
 	}))
 	return module.Module{
 		Name: "channel",

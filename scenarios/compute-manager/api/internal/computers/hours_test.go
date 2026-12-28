@@ -70,10 +70,18 @@ func (r rentalsFor) FilesPlan(one *rental.Rental) *computersv1.FilesPlan {
 	return &computersv1.FilesPlan{What: "copy", Place: one.ID}
 }
 
+func (r rentalsFor) ServerPage(_, serverID string) string {
+	if serverID == "" {
+		return ""
+	}
+	return "https://pages.example/servers/" + serverID
+}
+
 func TestOnlyARentalThatWaitsForTasksEndsWithThem(t *testing.T) {
 	end := at.Add(time.Hour)
 	// The engine records an expected end for every rental that has an end.
 	plain := &rental.Rental{ID: "plain", State: rental.On, EndsAt: end}
+	plain.ServerID = "17"
 	withTasks := &rental.Rental{ID: "tasks", State: rental.On, EndsAt: end.Add(time.Hour)}
 	withTasks.TaskIDs = []string{"render"}
 	leaving := &rental.Rental{ID: "leaving", State: rental.Leaving, EndsAt: end.Add(time.Hour)}
@@ -88,5 +96,8 @@ func TestOnlyARentalThatWaitsForTasksEndsWithThem(t *testing.T) {
 		assert.Equal(t, end, r.EndsAt, r.ID)
 		assert.Equal(t, r.ID, r.Files.GetPlace(), "the plan of another computer")
 		assert.Equal(t, r.ID != "plain", r.EndsWhenTasksFinish, r.ID)
+		if r.ID == "plain" {
+			assert.Equal(t, "https://pages.example/servers/17", r.ProviderURL, "the server's own page")
+		}
 	}
 }

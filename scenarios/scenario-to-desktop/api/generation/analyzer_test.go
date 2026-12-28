@@ -475,3 +475,14 @@ func TestScenarioMetadata_Fields(t *testing.T) {
 		t.Errorf("expected Ports[api].Port 3000")
 	}
 }
+
+func TestDesktopInstallerCarriesApplicationLicense(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "LICENSE"), []byte("Application terms\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := NewAnalyzer(dir).CreateDesktopConfigFromMetadata(&ScenarioMetadata{ScenarioPath: dir, HasUI: true, License: "AGPL-3.0-only"}, "basic")
+	if err != nil || cfg.LicenseText != "Application terms\n" || cfg.License != "AGPL-3.0-only" {
+		t.Fatalf("application license lost: %+v err %v", cfg, err)
+	}
+}

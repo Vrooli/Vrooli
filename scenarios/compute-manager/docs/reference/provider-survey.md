@@ -8,8 +8,9 @@ It matters only for selling. Renting on a person's own account is between them a
 provider. Nothing in the app sells capacity, and a row here permits nothing: see the
 [launch checklist](../business/GO-TO-MARKET.md#launch-gating-checklist).
 
-**Not surveyed: RunPod and Shadeform.** Both can be rented from, and nobody has read
-whether their terms allow resale. Shadeform passes on other providers' servers, so theirs
+**Not surveyed: RunPod and Shadeform.** Both can be connected, and nobody has read
+whether their terms allow resale. Renting from RunPod is refused, because its containers can't
+join. Shadeform passes on other providers' servers, so theirs
 count too.
 
 ## How To Read Terms

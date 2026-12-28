@@ -12,7 +12,11 @@ import (
 func manifestFilenameToPlatform(v string) string { return downloadhttp.ManifestFilenameToPlatform(v) }
 func channelToVariantKey(v string) string        { return downloadhttp.ChannelToVariantKey(v) }
 func buildElectronManifest(a *delivery.Artifact, notes string) []byte {
-	return downloadhttp.BuildElectronManifest(a, notes)
+	body, err := downloadhttp.BuildElectronManifest(a, notes)
+	if err != nil {
+		panic(err)
+	}
+	return body
 }
 
 type updateAppLookup interface {

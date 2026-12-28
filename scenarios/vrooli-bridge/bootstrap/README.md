@@ -141,7 +141,7 @@ default; `VROOLI_INSTALL_SCRIPT_URL` overrides the installer URL directly.
   --revision <git-sha>
 
 # Owner approval on the control plane (or use the Bridge Pairing requests panel):
-vrooli-bridge pair approve <request-id> --preset read-only \
+vrooli-bridge pair approve <request-id> \
   --confirm <word> --confirm <word> --confirm <word>
 
 # Optional code-based path — the code is read ONLY from the environment.
@@ -177,7 +177,7 @@ irm https://raw.githubusercontent.com/Vrooli/Vrooli/main/install/bridge-node.ps1
 
 Both entrypoints pass the selected setup profile to the installer as well as to
 `node join`. With the default `minimal` profile the signed installer skips
-managed-service resource artifacts, so a presence-only node downloads and
+managed-service resource artifacts, so a `minimal` node downloads and
 stages only the CLI, matching source tree, node bundle, and host-safeguard
 support binaries. Set `BRIDGE_SETUP_PROFILE` (or `--profile`) to
 `development`/`production`, or pass `--no-resources` (also accepted by the
@@ -242,10 +242,19 @@ builds the agent and Bridge CLI from the target revision.
 | *(none — env only)* | `BRIDGE_SETUP_FINALIZE_TIMEOUT` | `1800` | Seconds the Darwin native `vrooli setup` (`setup-finalize`) may run before it is stopped and the step fails with its last output line. |
 | *(none — env only)* | `BRIDGE_SETUP_HEARTBEAT_SECONDS` | `60` | Interval of the `setup-finalize` step-start heartbeat, which carries the latest setup output line to Bridge. |
 
-For Darwin nodes receiving prebuilt bootstrap artifacts, omitted resource and
-scenario selections are finalized as `none`. This prevents the target checkout
-from installing enabled workloads before the paired node's typed onboarding
-selection is applied. Explicit selections remain authoritative.
+When a `production` join requests no scenarios, no resources and no optional
+safeguards, both the plan and setup pass `--resources none`. This keeps a new
+machine from installing every enabled engine before it receives its selection.
+Darwin nodes receiving prebuilt bootstrap artifacts also finalize omitted
+resource and scenario selections as `none`. Explicit selections remain
+authoritative.
+
+For a working-tree update, include the generated files and their owner locks
+alongside any changed schemas. During setup the
+[Proto generator](../../../packages/proto/README.md) verifies the shipped
+files and checks the active snapshot against the new inputs. This lets a
+returning computer adopt a complete source update without development-only
+compiler plugins.
 
 Finalization runs with `--onboarding none` and stdin from `/dev/null` (unless the
 credential passphrase is piped on purpose), so nothing in it can open the
@@ -257,27 +266,23 @@ onboarding silent. The usual causes are a package compiled from source (on
 with no bottle) and a macOS permission dialog on the node's screen; the
 heartbeat's last output line tells them apart.
 
-### Elevated, profile-driven setup
+### Setup profile and privileges
 
 The **setup** step treats project-level `vrooli setup` as the **sole
-machine-provisioning authority** on the node:
+machine-provisioning authority** on the node.
 
-- **Elevation.** When passwordless sudo is available (already root, or `sudo -n`
-  succeeds — the onboarding orchestrator provisions this at first touch, see the
-  `--provision-sudo` handover), setup runs **under sudo** so root-required
-  requirements are actually applied rather than skipped. When it is not, setup
-  runs unprivileged and the **skipped** root-required requirements are named
-  **loudly** in the step detail (`… N root-required requirement(s) skipped for
-  privilege: …`) — a warning surfaced in the op step events / CLI watch / UI, not
-  a failure. In headless runs `prereqs` and `autostart` likewise use
-  non-interactive `sudo -n` only, so they degrade loudly instead of hanging on a
-  password prompt. An interactive one-command join on an operator terminal may
-  use one native sudo prompt (`--sudo-mode ask` for setup, plus bounded
-  prompts for prereqs/linger); SSH and other unattended onboarding stays
-  non-interactive. `VROOLI_NONINTERACTIVE=1` forces that unattended posture even
-  inside a terminal. macOS setup stays under the SSH user because Homebrew
-  refuses root; individual requirements use the provisioned sudo capability
-  when needed.
+- **Account.** On Linux and macOS the joining account runs setup and owns the
+  checkout, generated packages and installed tools. Running the whole CLI under
+  sudo can put the first generated snapshot in the administrator's home, where
+  the joining account cannot use it. Homebrew also requires an ordinary user.
+- **Privileges.** Individual system operations can use sudo. For unattended
+  joins, a successful `sudo -n` probe enables `--sudo-mode ask`. The Linux
+  setup helper uses `sudo -n` in this case so it cannot block on a password
+  prompt. See `--provision-sudo` for the optional first-touch grant. Without
+  sudo, setup names skipped root-required requirements in the step detail.
+  The CLI and UI display the warning. An interactive join can use native
+  sudo prompts for setup, prerequisites and linger. Set
+  `VROOLI_NONINTERACTIVE=1` to force unattended operation in a terminal.
 - **Profile.** The setup-profile flags above are threaded into the `vrooli
   setup` invocation for every path (the engine invokes the CLI directly as argv,
   never through a shell). The Bridge boundary validates the onboarding preset
@@ -285,6 +290,12 @@ machine-provisioning authority** on the node:
   canonical profile before `vrooli node join` forwards it to `vrooli setup`.
   The Bridge UI defaults to the `presence` preset (`minimal` profile); an
   explicit empty profile leaves setup's own default posture untouched.
+- **Later commands.** Setup records the resolved host environment for this
+  account and checkout. An explicit `--setup-environment` takes precedence over
+  the profile's default. A fresh login uses the recorded environment for
+  scenario startup unless the caller sets `VROOLI_ENVIRONMENT`. Older
+  installations without that record continue to use `development` until
+  setup runs again.
 - **Sentinel.** The setup sentinel is keyed on the **profile** and the exact
   **source identity** — working-tree content digest, release source digest,
   pinned commit, or prebuilt bundle fingerprint — plus target OS/architecture.
@@ -444,7 +455,7 @@ argv too.
   a second code is never spent. Because the key is pinned *before* the code is
   burned, a redeem that cannot reach the server leaves **nothing** spent.
 - **join-config** persists only non-secret relationship/posture choices
-  (`control-plane-url`, node name, setup profile/selectors, presence posture,
+  (`control-plane-url`, node name, setup profile/selectors,
   capabilities, service user, work dir, verify timeout). Pairing codes,
   credential passphrases, and source identity (revision, checkout dir, source
   dir/digest) are never written, so a bare re-run converges the currently

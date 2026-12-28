@@ -2,12 +2,20 @@ import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { AlertTriangle, CheckCircle2, RefreshCw, ShieldCheck, WifiOff } from 'lucide-react';
 import { SiteShell } from '../site/SiteShell';
+import { isApiError } from '../../../shared/api';
 import { beginServiceOrder, getServiceOfferQuote, reconcileServiceOrder, serviceOrderResultURL, verifyCaptureServiceOrder, type ServiceOfferQuote, type ServiceOrder, type ServiceOrderDoor } from '../services/serviceOrders.service';
 
 const META = { title: 'Service checkout', description: 'Review the service offer and submit a test mode order.', noindex: true };
 
 function money(amountMinor: number, currency: string) {
   return new Intl.NumberFormat('en-US', { style: 'currency', currency: currency.toUpperCase() }).format(amountMinor / 100);
+}
+
+// Only words written for a buyer are shown. An error's own text is for logs.
+function failureWords(error: unknown, words: string) {
+  return isApiError(error, 'network') || isApiError(error, 'timeout')
+    ? `We could not reach the server. Check your connection. ${words}`
+    : words;
 }
 
 function newIdempotencyKey() {
@@ -63,12 +71,13 @@ export function ServiceCheckoutPage() {
         if (result.offer_id !== offerID || result.offer_version !== offerVersion
           || !Number.isSafeInteger(result.amount_minor) || result.amount_minor < 1
           || !/^[A-Z]{3}$/i.test(result.currency)) {
-          throw new Error('The offer terms could not be verified. Please reopen checkout from the service page.');
+          setQuoteError('The offer terms could not be verified. Please reopen checkout from the service page.');
+          return;
         }
         setQuote(result);
       })
       .catch((error: unknown) => {
-        if (requestRef.current === id) setQuoteError(error instanceof Error ? error.message : 'The offer is unavailable. Please try again.');
+        if (requestRef.current === id) setQuoteError(failureWords(error, 'We could not load this offer. Try again, or go back to the service page.'));
       })
       .finally(() => { if (requestRef.current === id) setLoading(false); });
     return () => { if (requestRef.current === id) requestRef.current += 1; };
@@ -96,7 +105,7 @@ export function ServiceCheckoutPage() {
       });
       setOrder(result);
     } catch (error) {
-      setSubmitError(error instanceof Error ? error.message : 'We could not start the order. You can safely retry.');
+      setSubmitError(failureWords(error, 'We could not start the order. Try again: the same request is not ordered twice.'));
     } finally {
       setSubmitting(false);
     }
@@ -111,11 +120,12 @@ export function ServiceCheckoutPage() {
         ? await verifyCaptureServiceOrder(order.order_id)
         : await reconcileServiceOrder(order.order_id);
       if (updated.order_id !== order.order_id || updated.job_id !== order.job_id) {
-        throw new Error('The order response did not match this request. Check order status before retrying.');
+        setSubmitError('The answer did not match this order. Check the order status before you try again.');
+        return;
       }
       setOrder(updated);
     } catch (error) {
-      setSubmitError(error instanceof Error ? error.message : 'The test order step did not finish. You can safely retry.');
+      setSubmitError(failureWords(error, 'This step did not finish. Your order is kept, so you can try again.'));
     } finally {
       setActionBusy(false);
     }
@@ -123,10 +133,9 @@ export function ServiceCheckoutPage() {
 
   return (
     <SiteShell meta={META} width="narrow" chrome="minimal">
-      <main className="site-service-checkout" aria-labelledby="service-checkout-title">
+      <div role="group" className="site-service-checkout" aria-labelledby="service-checkout-title">
         <div className="site-service-checkout-banner" role="note"><ShieldCheck aria-hidden="true" />Test mode · no live payment</div>
         <header className="site-hero">
-          <p className="eyebrow">Service order</p>
           <h1 id="service-checkout-title">Review and continue</h1>
           <p className="site-lede">Your request is reviewed before any test capture. The final amount comes from the current service offer.</p>
         </header>
@@ -175,7 +184,7 @@ export function ServiceCheckoutPage() {
             <p className="site-service-checkout-subtle">No live payment is collected. Test checkout is available only when the service-order route is running in test mode.</p>
           </form>}
         </>}
-      </main>
+      </div>
     </SiteShell>
   );
 }

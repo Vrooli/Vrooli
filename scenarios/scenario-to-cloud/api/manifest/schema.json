@@ -88,6 +88,10 @@
       "properties": {
         "include_packages": { "type": "boolean" },
         "include_autoheal": { "type": "boolean" },
+        "ui_scenarios": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
         "scenarios": {
           "type": "array",
           "items": { "type": "string" }

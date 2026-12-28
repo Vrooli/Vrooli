@@ -2,6 +2,8 @@ package machines
 
 import (
 	"fmt"
+	"net"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -232,6 +234,29 @@ type ErrAmbiguous struct{ Evidence string }
 
 func (e ErrAmbiguous) Error() string {
 	return fmt.Sprintf("machine identity is ambiguous for %s; use an explicit machine id or machines merge", e.Evidence)
+}
+
+// claimLocator splits a submitted locator into what the Machine keeps and what
+// it claims. Several servers can share one public address and answer on
+// different ports, so an address given with its port claims both, while the
+// Machine keeps the plain address. The usual SSH port claims the address alone,
+// as an address without a port does.
+func claimLocator(kind, value string) (keep, claim string, err error) {
+	port := ""
+	switch strings.ToLower(strings.TrimSpace(kind)) {
+	case "hostname", "ip":
+		if host, p, splitErr := net.SplitHostPort(strings.TrimSpace(value)); splitErr == nil {
+			if n, numberErr := strconv.Atoi(p); numberErr != nil || n < 1 || n > 65535 {
+				return "", "", ErrInvalid{"locator.value", "port must be 1 to 65535"}
+			}
+			value, port = host, p
+		}
+	}
+	claim, err = normalizeLocator(kind, value)
+	if err != nil || port == "" || port == "22" {
+		return value, claim, err
+	}
+	return value, net.JoinHostPort(claim, port), nil
 }
 
 func normalizeLocator(kind, value string) (string, error) {

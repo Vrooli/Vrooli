@@ -22,6 +22,7 @@ const VerifyMagicLink = lazy(() =>
   }))
 );
 const HostedConsent = lazy(() => import('../../surfaces/user-auth/routes/HostedConsent'));
+const DeviceConsent = lazy(() => import('../../surfaces/user-auth/routes/DeviceConsent'));
 const AccountSecurity = lazy(() => import('../../surfaces/account-security/AccountSecurity'));
 const AccountHub = lazy(() => import('../../surfaces/account-hub/AccountHub'));
 const AccountCredits = lazy(() => import('../../surfaces/account-hub/AccountCredits'));
@@ -42,7 +43,7 @@ function CustomerSession() {
   const { sessionError, refreshSession } = useUserAuth();
   if (!sessionError) return <Outlet />;
   return (
-    <AuthPageLayout title="We couldn’t check your session" chrome="minimal">
+    <AuthPageLayout title="We couldn’t check your session">
       <div className="auth-step">
         <p role="alert">Check your connection and try again. You don’t need to request another code.</p>
         <button type="button" className="button button-primary auth-submit" onClick={() => void refreshSession()}>
@@ -60,6 +61,7 @@ export const userAuthRoutes = (
     <Route path="/auth/verify" element={<AppRoute name="VerifyMagicLink"><VerifyMagicLink /></AppRoute>} />
     <Route element={<CustomerSession />}>
       <Route path="/auth/hosted" element={<AppRoute name="HostedConsent"><HostedConsent /></AppRoute>} />
+      <Route path="/auth/device" element={<AppRoute name="DeviceConsent"><DeviceConsent /></AppRoute>} />
       <Route path="/account" element={<AppRoute name="AccountHub"><AccountHub /></AppRoute>} />
       <Route path="/account/credits" element={<AppRoute name="AccountCredits"><AccountCredits /></AppRoute>} />
       <Route path="/account/security" element={<AppRoute name="AccountSecurity"><AccountSecurity /></AppRoute>} />

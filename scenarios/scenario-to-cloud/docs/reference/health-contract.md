@@ -96,6 +96,7 @@ checks:
 | `transport_reach` | Is the pinned transport identity authorized? | SSH key authorization state |
 | `application_readiness` | Are the scenario and its resources running? | Process inspection |
 | `application_dependencies` | Do the capabilities the application declares actually work? | The application's own `/health` body |
+| `public_answer` | Do visitors get this app, in the release that was put there, under every public name? | The app's own health answer, asked from outside, against the build the target says it runs |
 | `release_freshness` | Does the deployed bundle match local scenario state? | Version and bundle fingerprint parity |
 | `edge_dns` | Do the edge records point at the target? | DNS evaluation |
 | `edge_tls` | Is the certificate valid and renewable? | TLS probe and ALPN check |
@@ -120,12 +121,39 @@ deployment `HEALTHY`.
 |---|---|---|
 | Every dependency connected | `PASSED` | unchanged |
 | One or more dependencies failing | `WARNED` (`app_dependency_failing`) | `DEGRADED` |
-| Body unreadable, absent or non-JSON | `SKIPPED` (`app_dependencies_not_observed`) | unchanged |
+| The app did not answer, or its answer tells nothing | `SKIPPED` (`app_dependencies_not_observed`) | unchanged |
 
 A failing dependency is `WARNED`, never `FAILED`: the deployment serves, so it
 is not broken, but a capability is unavailable and the operator must be told.
 A body that could not be read is `SKIPPED`, because an unread body is not
 evidence of health and must never render as a pass.
+
+#### public_answer
+
+A status code cannot say who answered. Caddy answers a name it does not know
+with an empty 200, and another release, app or computer can answer as well.
+`apphealth.Asker` asks each name for the app's health and compares the build in
+the answer with `runtime.build_identity` from `vrooli scenario status` on the
+target. It is the one rule for this check, for `verify.readiness`, for the
+external readiness of the edge observation and for the repair loop.
+
+| Verdict (`reason_code`) | Meaning | Check | `verify.readiness` | Edge external readiness |
+|---|---|---|---|---|
+| `served` | The app, in the right release. An alias leads to the website. | `PASSED` | passes | `passed` |
+| `release_not_known` | The app answers, but the app or the target does not say which release it is. Neither healthy nor broken. | `WARNED` | passes and says so | `blocked` |
+| `behind_sign_in` | Visitors have to sign in first (Cloudflare Access, or a password asked for by a web server), so the name can't be checked from outside. The target was asked directly and gives the right release; otherwise its answer decides. | does not count, and is named | passes and says so | `blocked` |
+| `name_not_set_up` | An alias without a DNS record. | left out | passes and says so | left out |
+| `answered_by_web_server` | A 2xx that does not come from the app, empty or not. | `FAILED` | fails | `failed` |
+| `app_not_answering` | An error from something in front of the app, such as a 502. | `FAILED` | fails | `failed` |
+| `app_reports_unhealthy` | The app answers with an error of its own. | `FAILED` | fails | `failed` |
+| `other_release`, `other_app` | Another build or another app answers. | `FAILED` | fails | `failed` |
+| `other_server` | The right release, on a computer other than the target. | not compared | fails | not compared |
+| `leads_elsewhere` | The name sends visitors to another address. | `FAILED` | fails | `failed` |
+| `no_answer` | No DNS record, connection or valid certificate. | `FAILED` | fails | `failed` |
+
+`other_server` compares the `start_operation_id` that the target gives when it
+is asked directly with the one visitors get. Only `verify.readiness` asks the
+target directly.
 
 ### Status and freshness are independent
 

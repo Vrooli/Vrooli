@@ -252,6 +252,7 @@ func (s *PreflightStage) runPreflight(input *StageInput, result *StageResult) (*
 	)
 
 	request := preflight.Request{
+		CriticalOnly:       privateStage(input.Config) && input.Config.OptimizationProfile != nil && input.Config.OptimizationProfile.SharedRuntimeReadiness,
 		BundleManifestPath: manifestPath,
 		BundleRoot:         bundleRoot,
 		Secrets:            input.Config.PreflightSecrets,

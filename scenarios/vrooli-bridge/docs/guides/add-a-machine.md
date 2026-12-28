@@ -51,11 +51,12 @@ curl -fsSL https://raw.githubusercontent.com/Vrooli/Vrooli/main/install/bridge-n
 
 This downloads the signed rolling `edge` release from `main`, installs the
 Vrooli CLI, matching source tree, Bridge CLI, node agent, and safeguard
-binaries, applies the low-resource `minimal` setup profile, requests pairing,
-installs the native service, and waits for ONLINE proof. The default
-`minimal` profile skips resources, scenarios, generated packages, scenario CLI
-builds, onboarding UI, and managed-service resource artifacts; no Go, Node,
-pnpm, buf, or Docker toolchain is required.
+binaries, sets the machine up to run apps (the `production` profile), requests
+pairing, installs the native service, and waits for ONLINE proof. The toolchains
+that needs are installed on the way. With `--profile minimal` the machine is only
+connected: no resources, scenarios, generated packages, scenario CLI builds,
+onboarding UI or managed-service resource artifacts, and no Go, Node, pnpm, buf,
+or Docker toolchain.
 
 Requirements on the new machine: a POSIX `sh`, `curl`, and network access to
 the control plane. On Linux, installing host tools may ask for `sudo`; set
@@ -70,10 +71,10 @@ From a normal PowerShell window, run:
 ```powershell
 $env:VROOLI_INSTALL_SCRIPT_URL = 'https://raw.githubusercontent.com/Vrooli/Vrooli/main/install/install.ps1'
 irm https://raw.githubusercontent.com/Vrooli/Vrooli/main/install/bridge-node.ps1 -OutFile "$env:TEMP\vrooli-bridge-node.ps1"
-& "$env:TEMP\vrooli-bridge-node.ps1" -ControlPlaneUrl 'http://swarminator:18767' -Profile 'minimal' -NodeName 'my-windows-node'
+& "$env:TEMP\vrooli-bridge-node.ps1" -ControlPlaneUrl 'http://swarminator:18767' -NodeName 'my-windows-node'
 ```
 
-Windows 10/11 with PowerShell is required. The minimal setup installs missing
+Windows 10/11 with PowerShell is required. The setup installs missing
 host tools through a supported package manager (winget ships with App Installer;
 choco/scoop are also recognized), so on images without one either install a
 package manager or preinstall `git`, `curl`, and `jq`. Windows may show one UAC
@@ -91,14 +92,26 @@ confirmation words, and the exact approval command. In Bridge:
 1. Open **Add a machine → Pairing requests** on the Fleet dashboard, or run
    `vrooli-bridge pair list`.
 2. Compare the three words with the joining machine.
-3. Choose a permission preset. **Read-only** is the narrow default; choose
-   `operate` or `full-control` only when the node should accept more work.
-4. Approve (or copy the exact owner CLI command shown in the panel):
+3. Approve (or copy the exact owner CLI command shown in the panel):
 
 ```bash
-vrooli-bridge pair approve <request-id> --preset read-only \
+vrooli-bridge pair approve <request-id> \
   --confirm <word1> --confirm <word2> --confirm <word3>
 ```
+
+If this computer was here before and lost its key, `vrooli-bridge pair list --json`
+names the node it looks like. Add `--same-computer-as <node-id>` only when you know it is the same one.
+Without it the computer joins as a new node
+([why](../concepts/DOMAINS.md#machine-identity-and-joining-again)).
+
+For a new computer, this approval gives the first computer full control by
+default. An upgrade or restart keeps existing permissions. To give it less, join with
+`vrooli node join --limit look-only` (or `operate`), or limit it later:
+
+| Who limits | Where | Who lifts it |
+|---|---|---|
+| You, from the first computer | The computer's page, or `vrooli-bridge nodes update <id> --scopes '*:read'` | You, in the same place (`--scopes '*'`) |
+| A person at the joined computer | The Trust page there, or `vrooli node limit look-only` | Only a person there (`vrooli node limit full-control`) |
 
 The request id is not a credential; approval still requires the words derived
 from the joining machine's key. Once approved, the agent pins the
@@ -131,17 +144,17 @@ From the control plane, for a machine you can reach over SSH:
 vrooli-bridge onboard start \
   --host mini-01.local \
   --user admin \
-  --prompt-password \
-  --preset presence
+  --prompt-password
 vrooli-bridge onboard watch <operation-id>
 ```
 
 Bridge runs one durable operation: SSH first-touch, candidate admission probe,
 prebuilt bundle transfer, single-use pairing, node join, and ONLINE
-verification. Use `--preset minimal` (alias `presence`) for a low-resource
-node; use `development`/`production` only when the target should build or run
-heavier workloads. `--source working-tree` ships your current local tree
-(including uncommitted changes) instead of a pushed revision. Retry a failed
+verification. A new computer is set up to run apps (`production`), so that the
+first computer can do everything with it. `--preset presence` only connects a
+small one. `--source working-tree` sends your current source (including
+uncommitted changes, without private files kept beside it) instead of a pushed
+revision, and only what differs from what the computer has. Retry a failed
 operation with `onboard start --machine-id <machine-id>`; every step is
 idempotent.
 
@@ -216,12 +229,11 @@ immediately; local removal is a separate bounded step.
   Windows-host clean-install, reboot, upgrade, and removal qualification is
   still required before claiming full support; WSL2 remains the fallback for
   the full development stack.
-- A fresh `minimal` node is **presence-only** by default. It reports health and
-  accepts no jobs or provisioning until the owner grants execution scopes and
-  the agent configuration enables them.
+- New nodes, including `minimal` installations, default to full control unless a
+  narrower level was selected. Older nodes keep their existing permissions.
 - Managed-service resource artifacts, the privileged provisioning helper, and
   Windows privileged-helper IPC remain keyed to their own qualification gates;
-  none are required for a presence-only node to come ONLINE.
+  none are required for a node to come ONLINE.
 
 ## Troubleshooting
 

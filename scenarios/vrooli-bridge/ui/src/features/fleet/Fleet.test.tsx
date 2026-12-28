@@ -74,7 +74,7 @@ function renderFleet() {
   fetchBridgeJoinCommands.mockImplementation(async (input: { endpoint?: string; name?: string; profile?: string; installBase?: string; pairingCode?: string }) => {
     const code = input.pairingCode ?? "";
     const name = input.name ?? "";
-    const profile = input.profile ?? "minimal";
+    const profile = input.profile ?? "production";
     const codeEnv = code ? ` BRIDGE_PAIRING_CODE='${code}'` : "";
     const nameUnix = name ? ` --node-name '${name}'` : "";
     const codeWin = code ? `$env:BRIDGE_PAIRING_CODE = '${code}'; ` : "";
@@ -200,6 +200,7 @@ describe("[REQ:BRG-P1-005] Fleet dashboard", () => {
         presets: [
           { name: "read-only", description: "Read status and telemetry", scopes: ["vrooli:read"], withholds: ["write", "destructive"] },
           { name: "operate", description: "Read and operate", scopes: ["vrooli:read", "vrooli:write"], withholds: ["destructive"] },
+          { name: "full-control", description: "Full control", scopes: ["*"], withholds: [] },
         ],
       });
       approvePairing.mockResolvedValue({ status: 2, nodeId: "node-1" });
@@ -210,7 +211,7 @@ describe("[REQ:BRG-P1-005] Fleet dashboard", () => {
       expect(within(row).getByTestId(selectors.fleet.pairingRequests.id({ id: "req-1" }))).toHaveTextContent("req-1");
       expect(within(row).getByTestId(selectors.fleet.pairingRequests.words({ id: "req-1" }))).toHaveTextContent("amber orbit cedar");
       expect(within(row).getByTestId(selectors.fleet.pairingRequests.approvalCommand({ id: "req-1" }))).toHaveTextContent(
-        "vrooli-bridge pair approve req-1 --preset read-only --confirm amber --confirm orbit --confirm cedar",
+        "vrooli-bridge pair approve req-1 --preset full-control --confirm amber --confirm orbit --confirm cedar",
       );
 
       await user.click(within(row).getByTestId(selectors.fleet.pairingRequests.wordsMatch({ id: "req-1" })));
@@ -225,7 +226,25 @@ describe("[REQ:BRG-P1-005] Fleet dashboard", () => {
         approve: true,
         scopes: ["vrooli:read", "vrooli:write"],
         confirmationWords: ["amber", "orbit", "cedar"],
+        sameComputerAsNodeId: "",
       }));
+    });
+
+    it("hands over an existing computer only when the person says it is that computer", async () => {
+      const user = userEvent.setup();
+      listPairingRequests.mockResolvedValue({
+        requests: [{ id: "req-2", name: "box", os: "linux", arch: "amd64", endpoint: "", confirmationWords: ["amber", "orbit", "cedar"], looksLikeNodeId: "node-7", looksLikeNodeName: "studio" }],
+        presets: [{ name: "read-only", description: "Read", scopes: ["vrooli:read"], withholds: [] }],
+      });
+      approvePairing.mockResolvedValue({ status: 2, nodeId: "node-7" });
+      renderWithProviders(<PendingPairingPanel />);
+
+      const row = await screen.findByTestId(selectors.fleet.pairingRequests.row({ id: "req-2" }));
+      await user.click(within(row).getByTestId(selectors.fleet.pairingRequests.wordsMatch({ id: "req-2" })));
+      await user.click(within(row).getByTestId(selectors.fleet.pairingRequests.sameComputer({ id: "req-2" })));
+      await user.click(within(row).getByTestId(selectors.fleet.pairingRequests.approve({ id: "req-2" })));
+
+      await waitFor(() => expect(approvePairing).toHaveBeenCalledWith(expect.objectContaining({ requestId: "req-2", sameComputerAsNodeId: "node-7" })));
     });
 
     it("renders sparse requests and catalog labels, then approves the selected full-control preset", async () => {
@@ -245,7 +264,7 @@ describe("[REQ:BRG-P1-005] Fleet dashboard", () => {
       expect(row).toHaveTextContent("unknown / unknown");
       expect(within(row).getByTestId(selectors.fleet.pairingRequests.words({ id: "req-sparse" }))).toHaveTextContent("—");
       expect(within(row).getByTestId(selectors.fleet.pairingRequests.preset({ id: "req-sparse" }))).toHaveValue("full-control");
-      expect(row).toHaveTextContent("none");
+      expect(row).toHaveTextContent("All permitted operations");
 
       await user.selectOptions(within(row).getByTestId(selectors.fleet.pairingRequests.preset({ id: "req-sparse" })), "custom");
       await user.click(within(row).getByTestId(selectors.fleet.pairingRequests.wordsMatch({ id: "req-sparse" })));
@@ -255,7 +274,7 @@ describe("[REQ:BRG-P1-005] Fleet dashboard", () => {
         requestId: "req-sparse",
         approve: true,
         scopes: [],
-        confirmationWords: [],
+        confirmationWords: [], sameComputerAsNodeId: ""
       }));
     });
 

@@ -45,6 +45,18 @@
       "testId": "health-refresh-count",
       "selector": "[data-testid=\"health-refresh-count\"]"
     },
+    "trust.asks.panel": {
+      "testId": "trust-asks",
+      "selector": "[data-testid=\"trust-asks\"]"
+    },
+    "trust.limit.panel": {
+      "testId": "trust-limit",
+      "selector": "[data-testid=\"trust-limit\"]"
+    },
+    "trust.limit.level": {
+      "testId": "trust-limit-level",
+      "selector": "[data-testid=\"trust-limit-level\"]"
+    },
     "fleet.panel": {
       "testId": "fleet-panel",
       "selector": "[data-testid=\"fleet-panel\"]"
@@ -503,6 +515,39 @@
     }
   },
   "dynamicSelectors": {
+    "trust.asks.row": {
+      "description": "Question from another computer by id",
+      "selectorPattern": "[data-testid=\"trust-ask-row-${id}\"]",
+      "testIdPattern": "trust-ask-row-${id}",
+      "params": [
+        {
+          "name": "id",
+          "type": "string"
+        }
+      ]
+    },
+    "trust.asks.allow": {
+      "description": "Say yes to a question by id",
+      "selectorPattern": "[data-testid=\"trust-ask-allow-${id}\"]",
+      "testIdPattern": "trust-ask-allow-${id}",
+      "params": [
+        {
+          "name": "id",
+          "type": "string"
+        }
+      ]
+    },
+    "trust.asks.refuse": {
+      "description": "Say no to a question by id",
+      "selectorPattern": "[data-testid=\"trust-ask-refuse-${id}\"]",
+      "testIdPattern": "trust-ask-refuse-${id}",
+      "params": [
+        {
+          "name": "id",
+          "type": "string"
+        }
+      ]
+    },
     "fleet.row": {
       "description": "Fleet node row by id",
       "selectorPattern": "[data-testid=\"fleet-row-${id}\"]",
@@ -650,6 +695,17 @@
       "description": "Pairing request word match by id",
       "selectorPattern": "[data-testid=\"fleet-pairing-request-words-match-${id}\"]",
       "testIdPattern": "fleet-pairing-request-words-match-${id}",
+      "params": [
+        {
+          "name": "id",
+          "type": "string"
+        }
+      ]
+    },
+    "fleet.pairingRequests.sameComputer": {
+      "description": "Pairing request same-computer choice by id",
+      "selectorPattern": "[data-testid=\"fleet-pairing-request-same-computer-${id}\"]",
+      "testIdPattern": "fleet-pairing-request-same-computer-${id}",
       "params": [
         {
           "name": "id",
@@ -820,7 +876,7 @@
   },
   "sources": {
     "ui/src/consts/selectors.library.ts": "11bd40692d6bcc12a17d5d226a3a398211e7fe994f86443929a8bd1e54a3bd80",
-    "ui/src/consts/selectors.ts": "d5362610d42f032c5306a1cac47a6e5cd9aa34ebef2625d23bf44f7c4bf58b19",
+    "ui/src/consts/selectors.ts": "56b7a96d1afdd5cb020b02284dd3cc157c29966c68aa8f99703d29e380e29158",
     "ui/src/i18n/locales.ts": "1c6b3983d8b3b59460629079f96c0982b6b6d341add5acbddb3db845919d1ca6"
   }
 }

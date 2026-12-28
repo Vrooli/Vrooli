@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/vrooli/api-core/database"
 )
@@ -69,6 +70,36 @@ func NewDownloadAuthorizer(downloads AssetLookup, entitlements EntitlementStatus
 	return &DownloadAuthorizer{downloads: downloads, entitlements: entitlements, bundleKey: bundleKey}
 }
 
+// A withdrawn installer is outside the public catalog. Both the retained
+// offer and a subscription predating its withdrawal must be proven.
+type withdrawnCatalog interface {
+	withdrawnAsset(context.Context, string, string, string, int64) (*Asset, time.Time, error)
+}
+
+type priorBuyer interface {
+	SubscribedBefore(context.Context, string, string, time.Time) (bool, error)
+}
+
+func (a *DownloadAuthorizer) priorPurchase(ctx context.Context, app, platform, user string, id int64) (*Asset, error) {
+	catalog, ok := a.downloads.(withdrawnCatalog)
+	buyer, configured := a.entitlements.(priorBuyer)
+	if !ok || !configured || strings.TrimSpace(user) == "" {
+		return nil, ErrAssetNotFound
+	}
+	asset, cutoff, err := catalog.withdrawnAsset(ctx, a.bundleKey, app, platform, id)
+	if err != nil {
+		return nil, err
+	}
+	allowed, err := buyer.SubscribedBefore(ctx, user, a.bundleKey, cutoff)
+	if err != nil {
+		return nil, err
+	}
+	if !allowed {
+		return nil, ErrAssetNotFound
+	}
+	return asset, nil
+}
+
 // Authorize validates a request and returns its resolved delivery asset.
 func (a *DownloadAuthorizer) Authorize(ctx context.Context, appKey, platform, userIdentity string) (*Asset, error) {
 	trimmedApp := strings.TrimSpace(appKey)
@@ -94,10 +125,13 @@ func (a *DownloadAuthorizer) Authorize(ctx context.Context, appKey, platform, us
 		// that have not adopted ContextAssetLookup yet.
 		asset, err = a.downloads.GetAsset(a.bundleKey, trimmedApp, trimmedPlatform)
 	}
+	if errors.Is(err, ErrAssetNotFound) {
+		asset, err = a.priorPurchase(ctx, trimmedApp, trimmedPlatform, userIdentity, 0)
+	}
 	if err != nil {
 		return nil, err
 	}
-	return a.authorizeAsset(ctx, asset, trimmedApp, trimmedPlatform, userIdentity)
+	return a.AuthorizeAsset(ctx, asset, trimmedApp, trimmedPlatform, userIdentity)
 }
 
 // AuthorizeSelected authorizes the exact catalog row requested by the caller.
@@ -116,16 +150,19 @@ func (a *DownloadAuthorizer) AuthorizeSelected(ctx context.Context, appKey, plat
 		return nil, ErrAssetSelectorUnavailable
 	}
 	asset, err := selector.GetAssetByIDContext(ctx, a.bundleKey, trimmedApp, trimmedPlatform, assetID)
+	if errors.Is(err, ErrAssetNotFound) && assetID > 0 {
+		asset, err = a.priorPurchase(ctx, trimmedApp, trimmedPlatform, userIdentity, assetID)
+	}
 	if err != nil {
 		return nil, err
 	}
 	if asset == nil || asset.ID != assetID || asset.BundleKey != a.bundleKey || asset.AppKey != trimmedApp || asset.Platform != trimmedPlatform {
 		return nil, ErrAssetNotFound
 	}
-	return a.authorizeAsset(ctx, asset, trimmedApp, trimmedPlatform, userIdentity)
+	return a.AuthorizeAsset(ctx, asset, trimmedApp, trimmedPlatform, userIdentity)
 }
 
-func (a *DownloadAuthorizer) authorizeAsset(ctx context.Context, asset *Asset, appKey, platform, userIdentity string) (*Asset, error) {
+func (a *DownloadAuthorizer) AuthorizeAsset(ctx context.Context, asset *Asset, appKey, platform, userIdentity string) (*Asset, error) {
 	if asset == nil {
 		return nil, ErrAssetNotFound
 	}

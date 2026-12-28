@@ -284,11 +284,11 @@ describe('UserLogin', () => {
       expect(screen.getByTestId('resend-button')).toBeEnabled();
       vi.setSystemTime(start + 901000);
       fireEvent(window, new Event('pageshow'));
-      expect(screen.getByText(/This code has expired/)).toBeVisible();
+      expect(screen.getByText(/That code ran out/)).toBeVisible();
       expect(screen.queryByText('Delivered to your mail server')).toBeNull();
       fireEvent.click(screen.getByTestId('resend-button'));
       await waitFor(() => expect(screen.getByTestId('resend-button')).toBeDisabled());
-      expect(screen.queryByText(/This code has expired/)).toBeNull();
+      expect(screen.queryByText(/That code ran out/)).toBeNull();
     } finally {
       vi.useRealTimers();
     }

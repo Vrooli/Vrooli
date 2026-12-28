@@ -6,15 +6,15 @@ function shellToken(value: string): string {
 
 /**
  * Exact owner CLI command for approving one pending pairing request. The
- * three confirmation words come from the joining machine; the preset resolves
- * to catalog scopes server-side. Kept here so the UI and docs render one
+ * three confirmation words come from the joining machine; the preset is
+ * the level the joining computer gets. Kept here so the UI and docs render one
  * command shape (node-side join commands come from the control-plane
  * `/readiness/join-command` contract instead).
  */
 export function buildPairApprovalCommand(
   requestId: string,
   confirmationWords: string[],
-  preset = "read-only",
+  preset: string,
 ): string {
   const parts = ["vrooli-bridge", "pair", "approve", shellToken(requestId)];
   const selectedPreset = preset.trim();

@@ -5,13 +5,14 @@ import os
 import re
 import sys
 from playwright.sync_api import expect, sync_playwright
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import parse_qs, urljoin, urlsplit
 
 from journey_video import hold, save, video_options
 
 url, result_path, screenshot_path = sys.argv[1:4]
 storefront = sys.argv[4] if len(sys.argv) > 4 else ""
-video_output = os.getenv("LPBS_PS2_PHONE_VIDEO")
+agent = parse_qs(urlsplit(url).query).get("door") == ["browsing_agent"]
+video_output = None if agent else os.getenv("LPBS_PS2_PHONE_VIDEO")
 viewport = {"width": 390, "height": 844}
 responses = []
 browser_errors = []
@@ -60,21 +61,26 @@ with sync_playwright() as playwright, video_options(video_output, viewport) as v
         page.wait_for_url(url)
     else:
         page.goto(url, wait_until="domcontentloaded")
-    try:
-        expect(page.get_by_role("heading", name="Company Market Scan")).to_be_visible()
-    except AssertionError:
-        print("Browser diagnostics:", json.dumps({"errors": browser_errors, "failed_requests": failed_requests, "body": page.locator("body").inner_text()[:2000]}))
-        raise
-    expect(page.get_by_text("$49.00 USD", exact=True)).to_be_visible()
-    expect(page.get_by_text("Target delivery: 60 minutes")).to_be_visible()
-    expect(page.get_by_text("Legal review is open and operator approval is pending", exact=False)).to_be_visible()
-    expect(page.get_by_role("link", name="JSON metadata")).to_have_attribute("href", "/services/company-market-scan.json")
-    hold(page, video_output, page.get_by_role("heading", name="Company Market Scan"))
-    page.get_by_role("link", name="Continue without an account").click()
+    if not agent:
+        try:
+            expect(page.get_by_role("heading", name="Company Market Scan")).to_be_visible()
+        except AssertionError:
+            print("Browser diagnostics:", json.dumps({"errors": browser_errors, "failed_requests": failed_requests, "body": page.locator("body").inner_text()[:2000]}))
+            raise
+        expect(page.get_by_text("$49.00 USD", exact=True)).to_be_visible()
+        expect(page.get_by_text("Target delivery: 60 minutes")).to_be_visible()
+        expect(page.get_by_text("Legal review is open and operator approval is pending", exact=False)).to_be_visible()
+        expect(page.get_by_role("link", name="JSON metadata")).to_have_attribute("href", "/services/company-market-scan.json")
+        hold(page, video_output, page.get_by_role("heading", name="Company Market Scan"))
+        page.get_by_role("link", name="Continue without an account").click()
     expect(page.get_by_role("heading", name="Review and continue")).to_be_visible()
     expect(page.get_by_text("Test mode · no live payment")).to_be_visible()
-    expect(page.get_by_text("$49.00", exact=True)).to_be_visible()
-    expect(page.get_by_role("region", name="Selected test checkout channel")).to_contain_text("Person in browser")
+    try:
+        expect(page.get_by_role("region", name="Offer summary").get_by_text("$49.00", exact=True)).to_be_visible()
+    except AssertionError:
+        print("Checkout diagnostics:", json.dumps({"errors": browser_errors, "responses": responses[-4:], "body": page.locator("body").inner_text()[:1000]}))
+        raise
+    expect(page.get_by_role("region", name="Selected test checkout channel")).to_contain_text("Browsing agent" if agent else "Person in browser")
     page.get_by_role("textbox", name="Market or vendor category").fill("Apple FY2026 public filings")
     page.get_by_role("checkbox", name=re.compile("No funds move")).check()
     hold(page, video_output, page.get_by_role("button", name="Create $49.00 test authorization"))
@@ -129,21 +135,22 @@ with sync_playwright() as playwright, video_options(video_output, viewport) as v
     assert any(item["method"] == "POST" and item["url"].endswith("/service-orders") and item["status"] == 200 for item in relevant), relevant
     assert any(item["url"].endswith(f"/service-orders/{order_id}/verify-capture") and item["status"] == 200 for item in relevant), relevant
     assert any(item["url"].endswith(f"/service-orders/{order_id}/reconcile") and item["status"] == 200 for item in relevant), relevant
-    # A second browser visit leaves without touching the CTA.
-    bounce = browser.new_page(viewport=viewport, is_mobile=True, has_touch=True, service_workers="block")
-    bounce.route("**/*", loopback_only)
-    with bounce.expect_response(lambda response: response.url.endswith("/MetricsService/TrackEvent") or response.url.endswith(".MetricsService/TrackEvent")) as bounce_event:
-        bounce.goto(url, referer="http://localhost/preview-referral", wait_until="domcontentloaded")
-        expect(bounce.get_by_role("heading", name="Company Market Scan")).to_be_visible()
-    assert bounce_event.value.ok, bounce_event.value.status
-    bounce.close()
+    if not agent:
+        # A second browser visit leaves without touching the CTA.
+        bounce = browser.new_page(viewport=viewport, is_mobile=True, has_touch=True, service_workers="block")
+        bounce.route("**/*", loopback_only)
+        with bounce.expect_response(lambda response: response.url.endswith("/MetricsService/TrackEvent") or response.url.endswith(".MetricsService/TrackEvent")) as bounce_event:
+            bounce.goto(url, referer="http://localhost/preview-referral", wait_until="domcontentloaded")
+            expect(bounce.get_by_role("heading", name="Company Market Scan")).to_be_visible()
+        assert bounce_event.value.ok, bounce_event.value.status
+        bounce.close()
     page.evaluate("window.scrollTo(0, 0)")
     page.wait_for_timeout(100)
     page.screenshot(path=screenshot_path, full_page=True)
     with open(result_path, "w", encoding="utf-8") as result_file:
         json.dump({
             "viewport": dimensions, "offer_id": "company-market-scan", "offer_version": 1,
-            "amount_minor": 4900, "currency": "USD", "door": "browser",
+            "amount_minor": 4900, "currency": "USD", "door": "browsing_agent" if agent else "browser",
             "entry_storefront": storefront or None,
             "entry_storefront_sha256": storefront_digest,
             "order_id": order_id, "job_id": job_id, "ledger_receipt_id": receipt_id,

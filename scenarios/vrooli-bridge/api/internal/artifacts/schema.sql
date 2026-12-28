@@ -69,3 +69,24 @@ CREATE TABLE IF NOT EXISTS produced_artifacts (
 );
 
 CREATE INDEX IF NOT EXISTS idx_produced_artifacts_created_at ON produced_artifacts(created_at DESC);
+
+-- One row for each folder sent to a computer or brought back from one. The
+-- contents are never here: they are read from and written to the folders at
+-- both ends. The state is what callers see; the rest is what it takes to go on
+-- after a restart, on either side.
+CREATE TABLE IF NOT EXISTS folder_transfers (
+  id              TEXT PRIMARY KEY,
+  idempotency_key TEXT NOT NULL UNIQUE,
+  node_id         TEXT NOT NULL,
+  direction       TEXT NOT NULL,
+  state           TEXT NOT NULL,
+  standby_node_id TEXT NOT NULL DEFAULT '',
+  -- 1 while something still has to happen, on this computer or another.
+  open            INTEGER NOT NULL DEFAULT 1,
+  detail_json     TEXT NOT NULL,
+  created_at      TEXT NOT NULL,
+  updated_at      TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_folder_transfers_open ON folder_transfers(open, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_folder_transfers_node ON folder_transfers(node_id, created_at DESC);

@@ -341,7 +341,7 @@ func (c *Client) handleCompanionCommand(command *companionv1.CompanionCommand) {
 		return
 	}
 	response := &companionv1.CompanionResponse{OperationId: command.GetOperationId(), NodeId: c.cfg.NodeID, Version: command.GetVersion(), State: companionv1.CompanionState_COMPANION_STATE_FAILED, ReasonCode: "companion_unavailable", Recovery: "inspect_companion_health", ObservedAt: timestamppb.Now()}
-	if c.cfg.PresenceOnly && !c.desktopOwnerOptedIn() && (command.GetKind() == companionv1.CompanionOperationKind_COMPANION_OPERATION_KIND_INSTALL || command.GetKind() == companionv1.CompanionOperationKind_COMPANION_OPERATION_KIND_UPGRADE) {
+	if c.looksOnly() && !c.desktopOwnerOptedIn() && (command.GetKind() == companionv1.CompanionOperationKind_COMPANION_OPERATION_KIND_INSTALL || command.GetKind() == companionv1.CompanionOperationKind_COMPANION_OPERATION_KIND_UPGRADE) {
 		response.ReasonCode = "desktop_opt_in_required"
 		response.Recovery = "enable_desktop_companion_on_the_approved_agent"
 	} else if c.companionAdapter != nil {

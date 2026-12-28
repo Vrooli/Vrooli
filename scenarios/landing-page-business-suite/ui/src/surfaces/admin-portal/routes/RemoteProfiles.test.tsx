@@ -3,6 +3,7 @@ import { renderWithProviders as render } from "@vrooli/api-base/testing";
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { RemoteProfiles } from './RemoteProfiles';
 import * as profilesHook from '../hooks/useRemoteProfilesForm';
+vi.mock('../../../shared/ui/ActionDialogProvider', () => import('../../../shared/test/answeredDialogs'));
 
 vi.mock('../hooks/useRemoteProfilesForm');
 vi.mock('../components/AdminLayout', () => ({ AdminLayout: ({ children }: { children: React.ReactNode }) => <main>{children}</main> }));

@@ -88,6 +88,7 @@ func domainToProto(n registry.Node, online, dispatchable bool, staleAfter time.D
 		ChannelHeld:           readiness.ChannelHeld,
 		ProtocolCompatible:    readiness.ProtocolCompatible,
 		Dispatchable:          effectiveDispatchable,
+		OwnLimit:              readiness.OwnLimit,
 		ConfigurationOpId:     n.ConfigurationOpID,
 		ConfigurationState:    n.ConfigurationState,
 		ConfigurationUnmet:    append([]string(nil), n.ConfigurationUnmet...),

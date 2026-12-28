@@ -60,14 +60,15 @@ describe('download API transport', () => {
     const app = create(DownloadAppSchema, { appKey: 'desktop', bundleKey: 'bundle', name: 'Desktop', metadata,
       platforms: [{ id: 13n, appKey: 'desktop', bundleKey: 'bundle', platform: 'linux', releaseVersion: '2', artifactUrl: '/authorized', metadata: assetMetadata }] });
     downloadClient.saveDownloadApp.mockResolvedValue({ app });
-    const result = await downloads.saveDownloadAppAdmin('desktop', { name: 'Desktop', metadata, platforms: [{ platform: 'linux', release_version: '2', artifact_url: '/authorized', metadata: assetMetadata }] });
-    expect(downloadClient.saveDownloadApp.mock.calls[0]).toMatchObject([{ app: { metadata, platforms: [{ metadata: assetMetadata }] } }]);
+    const result = await downloads.saveDownloadAppAdmin('desktop', { name: 'Desktop', metadata });
+    expect(downloadClient.saveDownloadApp.mock.calls[0]).toMatchObject([{ app: { metadata } }]);
+    expect(downloadClient.saveDownloadApp.mock.calls[0]?.[0].app).not.toHaveProperty('platforms');
     expect(result.metadata).toEqual(metadata); expect(result.platforms[0]?.metadata).toEqual(assetMetadata);
     expect(toJson(DownloadAppSchema, app)).toMatchObject({ metadata, platforms: [{ metadata: assetMetadata }] });
   });
 
   it('uses public/app/storage endpoints and rejects malformed required payloads', async () => {
-    const app = { name: 'Desktop', platforms: [] };
+    const app = { name: 'Desktop' };
     await expect(downloads.requestDownload('desktop', 'windows', 'customer')).rejects.toThrow('Invalid download asset response');
     await expect(downloads.saveDownloadAppAdmin('desktop', app)).rejects.toThrow('Invalid download app response');
     await expect(downloads.createDownloadAppAdmin(app)).rejects.toThrow('Invalid download app response');
@@ -80,7 +81,7 @@ describe('download API transport', () => {
     expect(mockApiCall).toHaveBeenCalledWith('/admin/download-storage', expect.objectContaining({ method: 'PUT' }));
   });
 
-  it('uses artifact list, upload, commit, retrieval, apply, and current-version endpoints with safe fallbacks', async () => {
+  it('uses artifact list, upload, commit, and retrieval endpoints with safe fallbacks', async () => {
     await expect(downloads.listDownloadAppsAdmin()).resolves.toEqual({ apps: [] });
     await expect(downloads.listDownloadArtifactsAdmin()).resolves.toEqual({ artifacts: [], page: 1, page_size: 10, total: 0 });
     await expect(downloads.listDownloadArtifactsAdmin({ query: 'desktop', platform: 'windows', app_key: 'desktop', page: 2, page_size: 25 })).resolves.toEqual({ artifacts: [], page: 1, page_size: 10, total: 0 });
@@ -88,16 +89,12 @@ describe('download API transport', () => {
     await expect(downloads.presignDownloadArtifactUploadAdmin({ filename: 'desktop.exe' })).rejects.toThrow('Invalid presign upload response');
     await expect(downloads.commitDownloadArtifactAdmin({ bucket: 'installers', object_key: 'desktop.exe' })).rejects.toThrow('Invalid download artifact response');
     await expect(downloads.presignDownloadArtifactGetAdmin(9)).rejects.toThrow('Invalid presign get response');
-    await expect(downloads.applyDownloadArtifactAdmin({ app_key: 'desktop', platform: 'windows', artifact_id: 9 })).rejects.toThrow('Invalid download asset response');
-    await expect(downloads.setArtifactAsCurrentAdmin({ app_key: 'desktop', platform: 'windows', artifact_id: 9 })).rejects.toThrow('Invalid download asset response');
     expect(mockApiCall).toHaveBeenCalledWith('/admin/download-artifacts');
     expect(mockApiCall).toHaveBeenCalledWith('/admin/download-artifacts?query=desktop&platform=windows&app_key=desktop&page=2&page_size=25');
     expect(mockApiCall).toHaveBeenCalledWith('/admin/download-artifacts/by-app?app_key=desktop&platform=windows&page=2&page_size=25');
     expect(mockApiCall).toHaveBeenCalledWith('/admin/download-artifacts/presign-upload', expect.objectContaining({ method: 'POST' }));
     expect(mockApiCall).toHaveBeenCalledWith('/admin/download-artifacts/commit', expect.objectContaining({ method: 'POST' }));
     expect(mockApiCall).toHaveBeenCalledWith('/admin/download-artifacts/9/presign-get');
-    expect(mockApiCall).toHaveBeenCalledWith('/admin/download-assets/apply', expect.objectContaining({ method: 'POST' }));
-    expect(mockApiCall).toHaveBeenCalledWith('/admin/download-assets/set-current', expect.objectContaining({ method: 'POST' }));
   });
 
   it('accepts generic success envelopes for destructive/storage probes', async () => {
@@ -124,7 +121,7 @@ describe('download API transport', () => {
 
     await expect(downloads.requestDownload('desktop', 'windows')).resolves.toMatchObject(asset);
     await expect(downloads.listDownloadAppsAdmin()).resolves.toMatchObject({ apps: [app] });
-    await expect(downloads.createDownloadAppAdmin({ name: 'Desktop', platforms: [] })).resolves.toMatchObject(app);
+    await expect(downloads.createDownloadAppAdmin({ name: 'Desktop' })).resolves.toMatchObject(app);
     await expect(downloads.getDownloadStorageAdmin()).resolves.toEqual({ settings });
     await expect(downloads.listDownloadArtifactsAdmin({ page: 2, page_size: 25 })).resolves.toEqual({ artifacts: [artifact], page: 2, page_size: 25, total: 1 });
     await expect(downloads.presignDownloadArtifactUploadAdmin({ filename: 'app.exe' })).resolves.toMatchObject({ bucket: 'releases' });
@@ -132,22 +129,18 @@ describe('download API transport', () => {
     await expect(downloads.presignDownloadArtifactGetAdmin(1)).resolves.toEqual({ url: 'https://storage.example.test/get' });
   });
 
-  it('preserves valid app, storage, and applied-artifact responses for operator workflows', async () => {
+  it('preserves valid app and storage responses for operator workflows', async () => {
     const asset = { bundle_key: 'bundle', app_key: 'desktop', platform: 'windows', artifact_url: 'https://cdn.example.test/app.exe', release_version: '1.0.0', requires_entitlement: false };
     const app = { bundle_key: 'bundle', app_key: 'desktop', name: 'Desktop', platforms: [asset] };
     const settings = { provider: 's3', force_path_style: true, signed_url_ttl_seconds: 600, access_key_id_set: false, secret_access_key_set: false, session_token_set: false, credentials_from_authority: false, settings_row_available: true };
     downloadClient.saveDownloadApp.mockResolvedValueOnce({ app: generatedApp({ ...app, platforms: [generatedAsset(asset)] }) });
     mockApiCall
       .mockResolvedValueOnce({ settings })
-      .mockResolvedValueOnce({ success: true })
-      .mockResolvedValueOnce(asset)
-      .mockResolvedValueOnce(asset);
+      .mockResolvedValueOnce({ success: true });
 
-    await expect(downloads.saveDownloadAppAdmin('desktop', { name: 'Desktop', platforms: [] })).resolves.toMatchObject(app);
+    await expect(downloads.saveDownloadAppAdmin('desktop', { name: 'Desktop' })).resolves.toMatchObject(app);
     await expect(downloads.updateDownloadStorageAdmin({ bucket: 'releases', force_path_style: true })).resolves.toEqual({ settings });
     await expect(downloads.testDownloadStorageAdmin()).resolves.toEqual({ success: true });
-    await expect(downloads.applyDownloadArtifactAdmin({ app_key: 'desktop', platform: 'windows', artifact_id: 1 })).resolves.toEqual(asset);
-    await expect(downloads.setArtifactAsCurrentAdmin({ app_key: 'desktop', platform: 'windows', artifact_id: 1 })).resolves.toEqual(asset);
   });
 
   it('preserves optional app, storefront, and managed-artifact metadata through the Connect boundary', async () => {
@@ -172,7 +165,6 @@ describe('download API transport', () => {
       icon_url: 'https://cdn.example.test/icon.svg', screenshot_url: 'https://cdn.example.test/screenshot.png', install_overview: 'Install and sign in',
       install_steps: ['Download', 'Open'], storefronts: [{ store: 'windows', label: 'Windows Store', url: 'https://store.example.test', badge: 'Recommended' }],
       metadata: { channel: 'stable' }, display_order: 7,
-      platforms: [{ platform: 'windows', artifact_url: 'https://cdn.example.test/app.exe', artifact_source: 'managed', artifact_id: 8, release_version: '2.0.0', release_notes: 'Improved delivery', checksum: 'sha256', requires_entitlement: true, metadata: { signed: true } }],
     });
 
     expect(downloadClient.createDownloadApp).toHaveBeenCalledWith({
@@ -181,7 +173,6 @@ describe('download API transport', () => {
         iconUrl: 'https://cdn.example.test/icon.svg', screenshotUrl: 'https://cdn.example.test/screenshot.png', installOverview: 'Install and sign in',
         installSteps: ['Download', 'Open'], storefronts: [{ store: 'windows', label: 'Windows Store', url: 'https://store.example.test', badge: 'Recommended' }],
         metadata: { channel: 'stable' }, displayOrder: 7,
-        platforms: [{ platform: 'windows', artifactUrl: 'https://cdn.example.test/app.exe', artifactSource: 'managed', artifactId: 8n, releaseVersion: '2.0.0', releaseNotes: 'Improved delivery', checksum: 'sha256', requiresEntitlement: true, metadata: { signed: true } }],
       },
     });
     expect(result).toMatchObject({

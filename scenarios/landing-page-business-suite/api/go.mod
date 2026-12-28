@@ -136,7 +136,7 @@ require (
 	github.com/tklauser/numcpus v0.11.0 // indirect
 	github.com/vrooli/ai-go v0.0.0 // indirect
 	github.com/vrooli/cli-core v0.0.0
-	github.com/vrooli/repo-contract-go v0.0.0 // indirect
+	github.com/vrooli/repo-contract-go v0.0.0
 	github.com/vrooli/vrooli v0.0.0
 	github.com/yusufpapurcu/wmi v1.2.4 // indirect
 	go.opentelemetry.io/auto/sdk v1.2.1 // indirect

@@ -114,6 +114,25 @@ func (c *Client) ApplyPlan(ctx context.Context, id, digest string, opts ApplyOpt
 	return resp.Msg, nil
 }
 
+// PreviewDeploymentUpdate compiles a read-only candidate update preview for an
+// existing deployment and target.
+func (c *Client) PreviewDeploymentUpdate(ctx context.Context, req *deploymentsv1.PreviewDeploymentUpdateRequest) (*deploymentsv1.DeploymentUpdatePreview, error) {
+	resp, err := c.Deployments.PreviewDeploymentUpdate(ctx, connect.NewRequest(req))
+	if err != nil {
+		return nil, err
+	}
+	return resp.Msg, nil
+}
+
+// ApplyDeploymentUpdate atomically admits the exact reviewed candidate update.
+func (c *Client) ApplyDeploymentUpdate(ctx context.Context, req *deploymentsv1.ApplyDeploymentUpdateRequest) (*deploymentsv1.DeploymentUpdateAdmission, error) {
+	resp, err := c.Deployments.ApplyDeploymentUpdate(ctx, connect.NewRequest(req))
+	if err != nil {
+		return nil, err
+	}
+	return resp.Msg, nil
+}
+
 // HealthObservation returns the typed health observation.
 func (c *Client) HealthObservation(ctx context.Context, id string) (*healthv1.GetHealthObservationResponse, error) {
 	resp, err := c.Health.GetHealthObservation(ctx, connect.NewRequest(&healthv1.GetHealthObservationRequest{DeploymentId: id}))

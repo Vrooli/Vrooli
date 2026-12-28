@@ -97,6 +97,13 @@ func (h *ConnectHandler) CreateCheckoutSession(ctx context.Context, request *con
 	}
 	item := commerce.CheckoutItem{PriceID: priceID, AmountCents: input.GetAmountCents()}
 	email := strings.TrimSpace(input.GetCustomerEmail())
+	// A signed-in buyer pays as their account, so what they buy is found there.
+	// A buyer who is not signed in gives their address to the payment provider.
+	if h.deps.UserEmail != nil {
+		if signedIn := strings.TrimSpace(h.deps.UserEmail(ctx)); signedIn != "" {
+			email = signedIn
+		}
+	}
 	businessAccountID := strings.TrimSpace(input.GetBusinessAccountId())
 	// A selected business account supplies the authoritative billing email
 	// below; only an account-less credit purchase must name its buyer.
@@ -127,7 +134,7 @@ func (h *ConnectHandler) CreateCheckoutSession(ctx context.Context, request *con
 		// email cannot redirect a purchase to another commercial subject.
 		email = account.BillingEmail
 	}
-	successURL, err := h.billingReturn(input.GetSuccessUrl(), "/thank-you?type=checkout")
+	successURL, err := h.billingReturn(input.GetSuccessUrl(), "/thank-you?type=checkout&session_id={CHECKOUT_SESSION_ID}")
 	if err != nil {
 		return nil, invalidArgument("invalid success_url: %v", err)
 	}

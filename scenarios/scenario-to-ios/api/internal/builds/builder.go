@@ -3,9 +3,11 @@
 package builds
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -25,7 +27,7 @@ const MinimumSDK = 26
 // RunCommand is injectable for build tests.
 type RunCommand func(context.Context, string, ...string) ([]byte, error)
 
-// Builder generates a complete Capacitor-compatible iOS project before
+// Builder generates a native SwiftUI iOS project before
 // delegating Apple-only compilation to xcodebuild on a qualifying host.
 type Builder struct {
 	BuildRoot string
@@ -37,6 +39,10 @@ type Builder struct {
 // GeneratedProject describes deterministic source output and contains no
 // credentials or signing material.
 type GeneratedProject struct {
+	AppName     string    `json:"app_name"`
+	VersionName string    `json:"version_name"`
+	VersionCode string    `json:"version_code"`
+	Branded     bool      `json:"branded_icon"`
 	ProjectPath string    `json:"project_path"`
 	SourceRef   string    `json:"source_ref"`
 	BundleID    string    `json:"bundle_id"`
@@ -56,7 +62,7 @@ func (e UnavailableError) Error() string {
 
 var _ deliveryramp.Builder = Builder{}
 
-// Generate renders a deterministic Capacitor iOS project on any host.
+// Generate renders a deterministic SwiftUI iOS project on any host.
 func (b Builder) Generate(ctx context.Context, request deliveryramp.BuildRequest) (GeneratedProject, error) {
 	if ctx == nil {
 		return GeneratedProject{}, fmt.Errorf("iOS generation context is required")
@@ -67,6 +73,10 @@ func (b Builder) Generate(ctx context.Context, request deliveryramp.BuildRequest
 	info, err := os.Stat(request.SourceRef)
 	if err != nil || !info.IsDir() {
 		return GeneratedProject{}, fmt.Errorf("iOS web bundle %q is unavailable", request.SourceRef)
+	}
+	icon, err := deliveryramp.MobileIdentity(request, "bundle_id")
+	if err != nil {
+		return GeneratedProject{}, err
 	}
 	bundleDigest, err := digest(request.SourceRef)
 	if err != nil {
@@ -94,9 +104,18 @@ func (b Builder) Generate(ctx context.Context, request deliveryramp.BuildRequest
 	if err != nil {
 		return GeneratedProject{}, err
 	}
-	hash := sha256.Sum256([]byte(channel + "\x00" + bundleDigest + "\x00" + bundleID + "\x00" + strconv.Itoa(sdk)))
+	p := request.Parameters
+	id := identity{bundleID, cmp.Or(strings.TrimSpace(p["app_name"]), filepath.Base(request.SourceRef)), cmp.Or(p["version_name"], "1.0.0"), cmp.Or(p["version_code"], "1"), sdk}
+	if strings.Contains(id.Name, "$(") || strings.Contains(id.Name, "${") {
+		return GeneratedProject{}, fmt.Errorf("invalid display name")
+	}
+	data, err := json.Marshal(id)
+	if err != nil {
+		return GeneratedProject{}, err
+	}
+	hash := sha256.Sum256([]byte(channel + "\x00" + bundleDigest + "\x00" + string(data)))
 	projectRoot := filepath.Join(root, hex.EncodeToString(hash[:8]))
-	if err := render(projectRoot, request.SourceRef, bundleID, sdk); err != nil {
+	if err := render(projectRoot, request.SourceRef, id, icon); err != nil {
 		return GeneratedProject{}, err
 	}
 	now := time.Now
@@ -106,7 +125,7 @@ func (b Builder) Generate(ctx context.Context, request deliveryramp.BuildRequest
 	if err := deliveryramp.StampMobileDistribution(filepath.Join(projectRoot, "public"), channel); err != nil {
 		return GeneratedProject{}, err
 	}
-	return GeneratedProject{ProjectPath: projectRoot, SourceRef: request.SourceRef, BundleID: bundleID, SDK: sdk, GeneratedAt: now().UTC()}, nil
+	return GeneratedProject{AppName: id.Name, VersionName: id.Version, VersionCode: id.Build, Branded: icon != nil, ProjectPath: projectRoot, SourceRef: request.SourceRef, BundleID: bundleID, SDK: sdk, GeneratedAt: now().UTC()}, nil
 }
 
 // Build generates the project and reports an explicit unavailable error until
@@ -129,45 +148,10 @@ func (b Builder) Build(ctx context.Context, request deliveryramp.BuildRequest) (
 			return exec.CommandContext(ctx, name, args...).CombinedOutput()
 		}
 	}
-	if _, err := run(ctx, "xcodebuild", "-project", filepath.Join(generated.ProjectPath, "ios", "App.xcodeproj"), "-scheme", "App", "-sdk", "iphoneos", "build"); err != nil {
-		return deliveryramp.Artifact{}, fmt.Errorf("xcodebuild iOS project: %w", err)
+	if request.Parameters["store_prep"] != "true" {
+		return deliveryramp.Artifact{}, fmt.Errorf("IPA export requires store_prep=true and a complete store identity")
 	}
-	return deliveryramp.Artifact{ImmutableRef: "ios-build:" + generated.BundleID, Kind: "ipa", LocalPath: filepath.Join(generated.ProjectPath, "ios", "build", "App.ipa"), Metadata: map[string]string{"sdk": strconv.Itoa(generated.SDK), "bundle_id": generated.BundleID}, CreatedAt: time.Now().UTC()}, nil
-}
-
-func render(root, webRoot, bundleID string, sdk int) error {
-	if err := os.MkdirAll(filepath.Join(root, "ios", "App.xcodeproj"), 0o755); err != nil {
-		return err
-	}
-	if err := os.MkdirAll(filepath.Join(root, "ios", "App"), 0o755); err != nil {
-		return err
-	}
-	files := map[string]string{
-		"capacitor.config.json":             fmt.Sprintf("{\n  \"appId\": %q,\n  \"appName\": \"Vrooli App\",\n  \"webDir\": \"public\"\n}\n", bundleID),
-		"ios/Podfile":                       "platform :ios, '26.0'\nproject 'App/App.xcodeproj'\n\ntarget 'App' do\n  # Capacitor dependencies are resolved on the macOS build host.\nend\n",
-		"ios/App/Info.plist":                fmt.Sprintf("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\"><dict><key>CFBundleIdentifier</key><string>%s</string><key>MinimumOSVersion</key><string>%d.0</string></dict></plist>\n", bundleID, sdk),
-		"ios/App/App.entitlements":          "<?xml version=\"1.0\" encoding=\"UTF-8\"?><plist version=\"1.0\"><dict></dict></plist>\n",
-		"ios/App.xcodeproj/project.pbxproj": fmt.Sprintf("// Deterministic Vrooli Capacitor iOS project\n// IPHONEOS_DEPLOYMENT_TARGET = %d.0\n// PRODUCT_BUNDLE_IDENTIFIER = %s\n", sdk, bundleID),
-	}
-	paths := make([]string, 0, len(files))
-	for path := range files {
-		paths = append(paths, path)
-	}
-	sort.Strings(paths)
-	for _, path := range paths {
-		full := filepath.Join(root, path)
-		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
-			return err
-		}
-		if err := os.WriteFile(full, []byte(files[path]), 0o644); err != nil {
-			return err
-		}
-	}
-	public := filepath.Join(root, "public")
-	if err := copyDir(public, webRoot); err != nil {
-		return fmt.Errorf("copy iOS web bundle: %w", err)
-	}
-	return nil
+	return archive(ctx, run, generated, request.Parameters["team_id"])
 }
 
 func copyDir(dst, src string) error {
@@ -212,6 +196,9 @@ func digest(root string) (string, error) {
 			return err
 		}
 		if !info.IsDir() {
+			if !info.Mode().IsRegular() {
+				return fmt.Errorf("web assets must be regular files: %s", path)
+			}
 			rel, relErr := filepath.Rel(root, path)
 			if relErr != nil {
 				return relErr
@@ -246,7 +233,7 @@ func validBundleID(value string) bool {
 			return false
 		}
 		for _, r := range part {
-			if !(r == '_' || r == '-' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9') {
+			if !(r == '-' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9') {
 				return false
 			}
 		}

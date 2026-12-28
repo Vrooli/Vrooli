@@ -182,6 +182,10 @@ var Endpoints = []module.EndpointDescriptor{
 		Response:    &module.Schema{Type: "object", Properties: map[string]string{"accepted": "boolean"}},
 	},
 	{
+		ID: "presence_read_service_binary", Path: presenceconnect.PresenceServiceReadServiceBinaryProcedure, Method: "POST",
+		Summary: "Give a node the program it was told to install", Description: "Node-facing: returns up to 1 MiB of the program named by a pending service command. Requires the node proof, and serves only the node that command was sent to.", Category: "channel",
+	},
+	{
 		ID: "channel_session_frame", Path: presenceconnect.PresenceServiceReportSessionFrameProcedure, Method: "POST",
 		Summary: "Receive an authenticated node session frame", Description: "Node-facing Connect-RPC for bounded session output, evidence metadata, revoke, and close events. Requires the node proof and binds the frame to its Bridge session.", Category: "channel",
 	},

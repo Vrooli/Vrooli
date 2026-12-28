@@ -64,7 +64,7 @@ func deriveEdgeSpec(in CompileInputs, uiPort int) domain.EdgeSpec {
 			return spec
 		}
 	}
-	spec := domain.EdgeSpec{SchemaVersion: "1", DeploymentID: in.Deployment.ID, ScenarioID: in.Deployment.ScenarioID, Domain: domainName, Routes: []domain.EdgeRoute{{Host: domainName, UpstreamPort: uiPort, ListenerID: listenerID}}, FirewallAllow: []int{80, 443}, ACMEEnvironment: in.Manifest.Edge.ACMEEnvironment, ACMEEmail: strings.TrimSpace(in.Manifest.Edge.Caddy.Email)}
+	spec := domain.EdgeSpec{SchemaVersion: "1", DeploymentID: in.Deployment.ID, ScenarioID: in.Deployment.ScenarioID, Domain: domainName, Routes: []domain.EdgeRoute{{Host: domainName, UpstreamPort: uiPort, ListenerID: listenerID}}, RedirectHosts: edge.CanonicalRedirectHosts(domainName), FirewallAllow: []int{80, 443}, ACMEEnvironment: in.Manifest.Edge.ACMEEnvironment, ACMEEmail: strings.TrimSpace(in.Manifest.Edge.Caddy.Email)}
 	if releaseDigest != "" && in.ReleaseArtifacts.BundleSHA256 != "" {
 		spec.PublicRelease = &domain.PublicReleaseIdentity{ReleaseDigest: releaseDigest, BundleSHA256: strings.TrimPrefix(in.ReleaseArtifacts.BundleSHA256, "sha256:")}
 		spec.Digest, _ = edge.Digest(spec)

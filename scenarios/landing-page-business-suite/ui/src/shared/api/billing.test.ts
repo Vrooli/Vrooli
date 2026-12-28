@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { create, fromBinary, toBinary } from '@bufbuild/protobuf';
+import { create, fromBinary, toBinary, type MessageInitShape } from '@bufbuild/protobuf';
 import { CreateCheckoutSessionRequestSchema } from '@vrooli/proto-types/landing-page-business-suite/v1/billing_pb';
 import * as billing from './billing';
 import { apiCall } from './common';
 
-const paymentsClient = vi.hoisted(() => ({ createCheckoutSession: vi.fn(), getBillingPortal: vi.fn() }));
+const paymentsClient = vi.hoisted(() => ({ createCheckoutSession: vi.fn<(request: MessageInitShape<typeof CreateCheckoutSessionRequestSchema>) => Promise<unknown>>(), getBillingPortal: vi.fn() }));
 const stripeSettingsClient = vi.hoisted(() => ({ getStripeSettings: vi.fn(), updateStripeSettings: vi.fn(), revealStripeSecret: vi.fn() }));
 const bundleAdminClient = vi.hoisted(() => ({ listBundleCatalog: vi.fn(), updateBundlePrice: vi.fn() }));
 const couponAdminClient = vi.hoisted(() => ({ listCoupons: vi.fn(), createCoupon: vi.fn(), getCoupon: vi.fn(), updateCoupon: vi.fn(), deleteCoupon: vi.fn(), listCouponUsage: vi.fn(), getCouponMappings: vi.fn(), setCouponForPlan: vi.fn(), removeCouponFromPlan: vi.fn(), getCouponImportPreview: vi.fn() }));
@@ -109,7 +109,7 @@ describe('billing API transport', () => {
     await expect(billing.createBillingPortalSession()).resolves.toEqual({ url: 'https://billing.stripe.example/portal' });
     await expect(billing.createBillingPortalSession('https://app.example/return')).resolves.toEqual({ url: 'https://billing.stripe.example/portal' });
 
-    expect(paymentsClient.createCheckoutSession).toHaveBeenCalledWith(expect.objectContaining({ priceId: 'price_1' }));
+    expect(paymentsClient.createCheckoutSession).toHaveBeenCalledWith(expect.objectContaining({ priceId: 'price_1' }), { timeoutMs: 30000 });
     expect(paymentsClient.createCheckoutSession).toHaveBeenCalledWith(expect.objectContaining({ priceId: 'price_credits' }));
     expect(paymentsClient.getBillingPortal).toHaveBeenCalledWith({ returnUrl: '' });
     expect(paymentsClient.getBillingPortal).toHaveBeenCalledWith({ returnUrl: 'https://app.example/return' });

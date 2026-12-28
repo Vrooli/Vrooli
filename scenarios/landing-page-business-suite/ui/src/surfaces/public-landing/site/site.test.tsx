@@ -158,8 +158,15 @@ describe('contact page', () => {
 });
 
 describe('thank-you page', () => {
+  it('directs a desktop buyer to the matching account file without asserting payment on return', async () => {
+    renderAt('/thank-you?type=household&app=image-tools');
+    await settle();
+    expect(screen.getByText(/Save license/)).toBeVisible();
+    expect(screen.getByRole('link', { name: /Find my license/ })).toHaveAttribute('href', '/account?household=image-tools');
+    expect(screen.queryByText(/payment went through/)).toBeNull();
+  });
   it.each([
-    ['/thank-you?type=checkout', 'Check your subscription.'],
+    ['/thank-you?type=checkout', 'Connect your payment.'],
     ['/thank-you?type=credits', 'Your credits are on the way.'],
     ['/thank-you?type=credits&origin=app', 'Your credits are added.'],
     ['/thank-you?type=message', 'Message received.'],

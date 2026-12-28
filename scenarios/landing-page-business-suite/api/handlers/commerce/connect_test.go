@@ -93,8 +93,34 @@ func TestCreateCheckoutBindsExplicitBusinessAccount(t *testing.T) {
 	}
 }
 
+// What a signed-in person pays for belongs to their account. Otherwise a
+// different address typed at the payment provider would hide it from them.
+func TestCreateCheckoutBindsTheSignedInPersonsAccount(t *testing.T) {
+	for _, test := range []struct{ signedIn, asked, want string }{
+		{"user@example.test", "", "user@example.test"},
+		{"user@example.test", "other@example.test", "user@example.test"},
+		{"", "", ""},
+		{"", "buyer@example.test", "buyer@example.test"},
+	} {
+		got := "unset"
+		deps := testConnectDependencies(fakePayments{checkout: func(_, _, _, email string) (*lpbsv1.CheckoutSession, error) {
+			got = email
+			return &lpbsv1.CheckoutSession{SessionId: "cs"}, nil
+		}})
+		deps.UserEmail = func(context.Context) string { return test.signedIn }
+		if _, err := NewConnectHandler(deps).CreateCheckoutSession(t.Context(), connect.NewRequest(&lpbsv1.CreateCheckoutSessionRequest{PriceId: "price_support", CustomerEmail: test.asked})); err != nil {
+			t.Fatal(err)
+		}
+		if got != test.want {
+			t.Errorf("signed in as %q, asked %q: paid as %q, want %q", test.signedIn, test.asked, got, test.want)
+		}
+	}
+}
+
 func TestCreateCheckoutRequiresEmailForCreditTopup(t *testing.T) {
-	handler := NewConnectHandler(testConnectDependencies(fakePayments{}))
+	deps := testConnectDependencies(fakePayments{})
+	deps.UserEmail = func(context.Context) string { return "" }
+	handler := NewConnectHandler(deps)
 	_, err := handler.CreateCheckoutSession(context.Background(), connect.NewRequest(&lpbsv1.CreateCheckoutSessionRequest{
 		PriceId: "price_credits", SessionKind: lpbsv1.SessionKind_SESSION_KIND_CREDITS_TOPUP,
 	}))
@@ -187,12 +213,16 @@ func TestGetBillingPortalUsesAuthenticatedIdentityAndTypedReturnURL(t *testing.T
 
 func TestRegisterConnectRoutesServesGeneratedCheckoutProcedure(t *testing.T) {
 	router := mux.NewRouter()
-	RegisterConnectRoutes(router, testConnectDependencies(fakePayments{checkout: func(price, success, cancel, email string) (*lpbsv1.CheckoutSession, error) {
+	// The public route: nobody is signed in.
+	deps := testConnectDependencies(fakePayments{})
+	deps.UserEmail = func(context.Context) string { return "" }
+	deps.Payments = fakePayments{checkout: func(price, success, cancel, email string) (*lpbsv1.CheckoutSession, error) {
 		if price != "price_1" || email != "buyer@example.test" || success != "https://app.example.test/success" || cancel != "https://app.example.test/cancel" {
 			t.Fatalf("checkout inputs price=%q email=%q success=%q cancel=%q", price, email, success, cancel)
 		}
 		return &lpbsv1.CheckoutSession{SessionId: "cs_1", Url: "https://checkout.example.test/cs_1"}, nil
-	}}), func(next http.HandlerFunc) http.HandlerFunc { return next }, func(next http.HandlerFunc) http.HandlerFunc { return next })
+	}}
+	RegisterConnectRoutes(router, deps, func(next http.HandlerFunc) http.HandlerFunc { return next }, func(next http.HandlerFunc) http.HandlerFunc { return next })
 	server := httptest.NewServer(router)
 	defer server.Close()
 	client := lpbsconnect.NewLandingPagePaymentsServiceClient(server.Client(), server.URL)

@@ -31,6 +31,10 @@ type CandidateIntent struct {
 type TargetIdentity = artifactcustody.TargetIdentity
 
 type ReleaseMetadata struct {
+	Scenario                 string
+	GOOS                     string
+	GOARCH                   string
+	ClosureDigest            string
 	ReleaseDigest            string
 	Complete                 bool
 	SourceCommit             string
@@ -47,13 +51,9 @@ type SourceProvider interface {
 }
 
 type Builder interface {
-	Build(context.Context, string, string, string) (BuildResult, error) // scenario, desktop path, concrete target -> signed artifact identity
-}
-
-type BuildResult struct {
-	ArtifactPath    string
-	SignatureDigest string
-	SignerRef       string
+	CheckSigner(ctx context.Context, scenario, expected string) error
+	Build(ctx context.Context, scenario, desktopPath, target string) (string, error)
+	Sign(ctx context.Context, scenario, expected, path string) ([]byte, error)
 }
 
 type UIBuilder interface {
@@ -62,6 +62,7 @@ type UIBuilder interface {
 
 type Custody interface {
 	ImportPrebuild(context.Context, artifactcustody.PrebuildIdentity, artifactcustody.SourceProvenance, string, io.Reader, string, string, string) (artifactcustody.ArtifactRef, error)
+	BindQualification(string, string, artifactcustody.QualificationIdentity) (artifactcustody.ArtifactRef, error)
 	LookupIntent(string, string) (artifactcustody.ArtifactRef, error)
 }
 

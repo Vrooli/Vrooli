@@ -19,6 +19,7 @@ type DesktopConfig struct {
 	Icon           string `json:"icon,omitempty"`
 	Homepage       string `json:"homepage"`
 	License        string `json:"license"`
+	LicenseText    string `json:"license_text,omitempty"`
 	AppID          string `json:"app_id" validate:"required"`
 	AppURL         string `json:"app_url"`
 

@@ -15,12 +15,14 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"connectrpc.com/connect"
 	credentialauthority "github.com/vrooli/vrooli/packages/credential-authority-go"
 	inferencev1 "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/inference"
 	inferenceconnect "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/inference/inference_v1connect"
+	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/shared"
 	"landing-page-business-suite-api/internal/aidoor"
 )
 
@@ -44,7 +46,8 @@ func startEmbeddedGateway(t *testing.T, door, key string) inferenceconnect.Infer
 	}
 	cmd := exec.Command("go", "test", "./handlers/inference", "-run", "^TestJourneyEmbeddedGatewayServer$", "-count=1", "-v", "-timeout", "10m")
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "GOWORK=off", "VROOLI_JOURNEY_DOOR="+door, "VROOLI_JOURNEY_CREDENTIALS="+path)
+	cmd.Env = append(os.Environ(), "GOWORK=off", "VROOLI_JOURNEY_DOOR="+door, "VROOLI_JOURNEY_CREDENTIALS="+path,
+		"VROOLI_JOURNEY_LEDGER="+filepath.Join(t.TempDir(), "attempts.sqlite"))
 	input, err := cmd.StdinPipe()
 	if err != nil {
 		t.Fatal(err)
@@ -84,19 +87,33 @@ func startEmbeddedGateway(t *testing.T, door, key string) inferenceconnect.Infer
 }
 
 func TestJ12_FallsBackToHostedDoorWithDeviceKey(t *testing.T) {
-	var calls int
+	var calls atomic.Int32
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		calls++
+		calls.Add(1)
 		w.Header().Set("Content-Type", "text/event-stream")
 		fmt.Fprint(w, "data: {\"choices\":[{\"delta\":{\"content\":\"{\\\"answer\\\":\\\"ok\\\"}\"}}]}\n\ndata: {\"choices\":[],\"usage\":{\"prompt_tokens\":4,\"completion_tokens\":3,\"cost\":0.000002}}\n\ndata: [DONE]\n\n")
 	}))
 	defer upstream.Close()
 	t.Setenv("VROOLI_JOURNEY_ROUTER_URL", upstream.URL)
-	t.Setenv("VROOLI_JOURNEY_REAL_DECISIONS", "1")
+	t.Setenv("VROOLI_JOURNEY_FIXTURE_HUB", "1")
 	s := newSpine(t)
 	client := startEmbeddedGateway(t, s.server.URL, s.key.Token)
-	request := connect.NewRequest(&inferencev1.RunRequest{Source: "Return ok", Instruction: "Return an object with answer ok", SchemaJson: `{"type":"object","properties":{"answer":{"type":"string"}},"required":["answer"],"additionalProperties":false}`, Role: "extract.structured", MaxOutputTokens: 32})
+	request := connect.NewRequest(&inferencev1.RunRequest{
+		Source: "Return ok", Instruction: "Return an object with answer ok",
+		SchemaJson: `{"type":"object","properties":{"answer":{"type":"string"}},"required":["answer"],"additionalProperties":false}`,
+		Role:       "extract.structured", MaxOutputTokens: 32, RootOperationId: "337ad94a899242f99ee773f32ec471f0",
+		PrivacyClass: sharedv1.PrivacyClass_PRIVACY_CLASS_PUBLIC,
+	})
 	response, err := client.Run(t.Context(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if response.Msg.GetError().GetConstruct() != "privacy_provenance" || calls.Load() != 0 {
+		t.Fatalf("missing provenance reached inference: %v calls=%d", response.Msg.GetError(), calls.Load())
+	}
+	assertUncharged(t, s)
+	request.Msg.PrivacyProvenance = "lpbs_journey.synthetic_public_instruction"
+	response, err = client.Run(t.Context(), request)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,12 +132,27 @@ func TestJ12_FallsBackToHostedDoorWithDeviceKey(t *testing.T) {
 	if err := (aidoor.KeyStore{DB: s.db}).Revoke(context.Background(), s.key, s.key.ID); err != nil {
 		t.Fatal(err)
 	}
+	// A new operation forces a fresh authorization check instead of replaying
+	// the first answer's ledger entry.
+	request.Msg.RootOperationId = "e7be5662e34148d58db1424912899fb8"
 	response, err = client.Run(t.Context(), request)
 	if err == nil && response.Msg.GetError() == nil {
 		t.Fatal("revoked device key answered")
 	}
-	if calls != 1 {
-		t.Fatalf("upstream calls=%d after revoked-key refusal", calls)
+	if calls.Load() != 1 {
+		t.Fatalf("upstream calls=%d after revoked-key refusal", calls.Load())
 	}
 	assertCharged(t, s, 200)
+}
+
+func TestJ12_HostedDoorRequiresMatchingHubDecision(t *testing.T) {
+	t.Setenv("VROOLI_JOURNEY_FIXTURE_HUB", "1")
+	t.Setenv("VROOLI_JOURNEY_CHANGED_CLAUSE", "1")
+	var calls atomic.Int32
+	s := newSpine(t, func([]byte) { calls.Add(1) })
+	resp := s.request(t, s.key.Token, "missing-hub-decision", "hello")
+	if resp.StatusCode != http.StatusForbidden || calls.Load() != 0 {
+		t.Fatalf("unapproved supplier status=%d calls=%d", resp.StatusCode, calls.Load())
+	}
+	assertUncharged(t, s)
 }

@@ -65,7 +65,8 @@
         "field": "operator-token",
         "env": "TREASURY_OPERATOR_TOKEN",
         "label": "Treasury operator API token",
-        "description": "Authenticates the local operator realm. Agent credentials are always rejected at this boundary.",
+        "description": "Authenticates the local operator realm. Treasury makes one when it first starts; provision your own to type it in the browser. Agent credentials are always rejected at this boundary.",
+        "provisioning": "generated",
         "required": true
       },
       {
@@ -73,7 +74,8 @@
         "field": "mandate-signing-key",
         "env": "TREASURY_MANDATE_SIGNING_KEY",
         "label": "Treasury mandate signing key",
-        "description": "Signs canonical immutable mandate payloads and is intentionally independent from the operator API credential.",
+        "description": "Signs canonical immutable mandate payloads, independent of the operator API credential. Treasury makes it when it first starts.",
+        "provisioning": "generated",
         "required": true
       },
       {
@@ -191,6 +193,16 @@
         "required": false,
         "runtime_only": true,
         "runtime_only_rationale": "The scenario uses the shared api-core eventbus client over runtime HTTP and imports no Vrooli Events package.",
+        "startup_policy": "ignore",
+        "type": "scenario"
+      },
+      "compute-manager": {
+        "degraded_behavior": "Every approved spend keeps counting at its full amount.",
+        "description": "Says what an agent's rental really cost, so that its allowance counts no more than that. Treasury only reads.",
+        "enabled": true,
+        "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "Runtime call to one read; only generated contracts from packages/proto are imported.",
         "startup_policy": "ignore",
         "type": "scenario"
       }

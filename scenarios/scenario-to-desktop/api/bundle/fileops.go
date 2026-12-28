@@ -68,12 +68,15 @@ func (f *defaultFileOperations) CopyFile(src, dst string) error {
 	if err != nil {
 		return err
 	}
-	defer out.Close()
-
-	if _, err := io.Copy(out, in); err != nil {
-		return err
+	// These are intermediate bundle inputs. Flush failures must reach the
+	// caller, but a disk journal barrier for every browser asset can stall
+	// the whole build. Artifact custody owns durable publication.
+	_, copyErr := io.Copy(out, in)
+	closeErr := out.Close()
+	if copyErr != nil {
+		return copyErr
 	}
-	return out.Sync()
+	return closeErr
 }
 
 // CopyPath copies a file or directory from src to dst.

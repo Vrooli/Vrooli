@@ -28,6 +28,7 @@ type Facts struct {
 	BinaryArch   string
 	Endpoint     string
 	Capabilities []string
+	MachineID    string
 }
 
 type Result struct {
@@ -68,6 +69,7 @@ func (c Client) Join(ctx context.Context, cred *nodecred.Credential, facts Facts
 		Name:          facts.Name, Os: facts.OS, Arch: facts.Arch, Endpoint: facts.Endpoint,
 		MachineArch: facts.MachineArch, BinaryArch: facts.BinaryArch,
 		Capabilities: append([]string(nil), facts.Capabilities...),
+		MachineId:    facts.MachineID,
 	}))
 	if err != nil {
 		return Result{}, fmt.Errorf("request pairing: %w", err)

@@ -130,16 +130,20 @@ func TestStripeService_ConfigLoaderOverride(t *testing.T) {
 
 // [REQ:STRIPE-ROUTES] Test checkout session creation
 func TestCreateCheckoutSession(t *testing.T) {
+	t.Setenv("LPBS_TEST_CHECKOUT_TAX", "stripe")
 	db := setupTestDB(t)
 
 	// setupTestDB applies the embedded checkout_sessions schema.
 	var err error
 
 	productID := upsertTestBundleProduct(t, db, "business_suite", "Business Suite", "prod_business_suite", "production", 1000000, 0.001, "credits")
-	insertBundlePrice(t, db, productID, "price_123", "Test Plan", "pro", "month", "usd", 5000, true, "flat_amount", 100, 1, "test_intro_lookup", 1000000, 0, 1, 10, "none", sessionTypeSubscription, map[string]interface{}{})
+	insertBundlePrice(t, db, productID, "price_123", "Test Plan", "pro", "month", "usd", 5000, true, "flat_amount", 100, 1, "test_intro_lookup", 0, 0, 1, 10, "none", sessionTypeSubscription, map[string]interface{}{})
 
 	stripeServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/v1/checkout/sessions" && r.Method == http.MethodPost {
+			if r.FormValue("automatic_tax[enabled]") != "" {
+				t.Error("test tax rehearsal leaked into ordinary checkout")
+			}
 			w.Header().Set("Content-Type", "application/json")
 			fmt.Fprint(w, `{"id":"cs_test_created","url":"https://checkout.stripe.test/cs_test_created","status":"open","customer_email":"test@example.com","customer":"cus_123","subscription":"sub_123","amount_total":5000,"mode":"subscription","currency":"usd"}`)
 			return
@@ -285,7 +289,7 @@ func TestHandleWebhook_CheckoutCompleted(t *testing.T) {
 	var err error
 
 	productID := upsertTestBundleProduct(t, db, "business_suite", "Business Suite", "prod_business_suite", "production", 1000000, 0.001, "credits")
-	insertBundlePrice(t, db, productID, "price_123", "Test Plan", "pro", "month", "usd", 5000, true, "flat_amount", 100, 1, "test_intro_lookup", 1000000, 0, 1, 10, "none", sessionTypeSubscription, map[string]interface{}{})
+	insertBundlePrice(t, db, productID, "price_123", "Test Plan", "pro", "month", "usd", 5000, true, "flat_amount", 100, 1, "test_intro_lookup", 0, 0, 1, 10, "none", sessionTypeSubscription, map[string]interface{}{})
 
 	// Insert initial checkout session
 	_, err = db.Exec(`

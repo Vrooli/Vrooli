@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net/http"
 	"strings"
 	"time"
 
@@ -49,6 +50,12 @@ type HeartbeatDeps struct {
 		RecordDeliveryAck(context.Context, runs.DeliveryAck) error
 	}
 	Audit audit.Sink
+	// Readings keeps the four basics a heartbeat carries and says how soon the
+	// next one is wanted.
+	Readings interface {
+		Record(string, *sharedv1.BasicReading, time.Time)
+		NextPace(string) time.Duration
+	}
 	// Verifier, when set, enforces mutual auth: every heartbeat must carry a
 	// valid X-Bridge-* signature from the node, verified against its stored
 	// credential. Nil disables enforcement (pre-pairing / Phase-1 stub).
@@ -82,14 +89,27 @@ type HeartbeatDeps struct {
 	InteractiveSignals interface {
 		Deliver(*channelv1.InteractiveSignalResponse) bool
 	}
-	CompanionResponses interface {
-		Deliver(*companionv1.CompanionResponse) bool
-	}
+	CompanionResponses CompanionSink
+}
+
+// CompanionSink takes a node's lifecycle receipts and hands it the program a
+// pending command named.
+type CompanionSink interface {
+	Deliver(*companionv1.CompanionResponse) bool
+	ReadBinary(node, operation string, offset int64) ([]byte, error)
 }
 
 // HeartbeatOption adds a production side effect without forcing focused
 // channel tests to construct the complete runs and audit stack.
 type HeartbeatOption func(*HeartbeatDeps)
+
+func WithReadings(readings interface {
+	Record(string, *sharedv1.BasicReading, time.Time)
+	NextPace(string) time.Duration
+},
+) HeartbeatOption {
+	return func(d *HeartbeatDeps) { d.Readings = readings }
+}
 
 func WithDeliveryAckRecorder(recorder interface {
 	RecordDeliveryAck(context.Context, runs.DeliveryAck) error
@@ -156,9 +176,7 @@ func WithInteractiveSignalSink(sink interface {
 	return func(d *HeartbeatDeps) { d.InteractiveSignals = sink }
 }
 
-func WithCompanionResponseSink(sink interface {
-	Deliver(*companionv1.CompanionResponse) bool
-}) HeartbeatOption {
+func WithCompanionResponseSink(sink CompanionSink) HeartbeatOption {
 	return func(d *HeartbeatDeps) { d.CompanionResponses = sink }
 }
 
@@ -230,9 +248,12 @@ func (h *heartbeatHandler) ReportHeartbeat(ctx context.Context, req *connect.Req
 		}
 	}
 
-	return connect.NewResponse(&presencev1.ReportHeartbeatResponse{
-		Compatibility: compatToProto(h.deps.Hub.Compatibility(nodeID)),
-	}), nil
+	resp := &presencev1.ReportHeartbeatResponse{Compatibility: compatToProto(h.deps.Hub.Compatibility(nodeID))}
+	if h.deps.Readings != nil {
+		h.deps.Readings.Record(nodeID, hb.GetReading(), hb.GetSentAt().AsTime())
+		resp.NextReadingSeconds = int32(h.deps.Readings.NextPace(nodeID) / time.Second)
+	}
+	return connect.NewResponse(resp), nil
 }
 
 // ReportDeliveryAck records a node receipt after authenticating the node and
@@ -583,26 +604,54 @@ func (h *heartbeatHandler) ReportCompanionResponse(ctx context.Context, req *con
 	if response == nil || response.GetOperationId() == "" || response.GetNodeId() == "" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("companion response requires operation_id and node_id"))
 	}
-	nodeID := req.Header().Get(nodeauth.HeaderNode)
-	if nodeID == "" {
-		return nil, connect.NewError(connect.CodeUnauthenticated, nodeauth.ErrMissingProof)
-	}
-	if nodeID != response.GetNodeId() {
-		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("companion response node mismatch"))
-	}
-	if h.deps.Verifier != nil {
-		proof, err := nodeauth.ParseHeaders(nodeID, req.Header().Get(nodeauth.HeaderTS), req.Header().Get(nodeauth.HeaderSig))
-		if err != nil {
-			return nil, connect.NewError(connect.CodeUnauthenticated, err)
-		}
-		if err := h.deps.Verifier.VerifyProof(ctx, proof); err != nil {
-			return nil, connect.NewError(connect.CodeUnauthenticated, err)
-		}
+	if err := h.provenNode(ctx, req.Header(), response.GetNodeId()); err != nil {
+		return nil, err
 	}
 	if h.deps.CompanionResponses == nil || !h.deps.CompanionResponses.Deliver(response) {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("companion response is not pending"))
 	}
 	return connect.NewResponse(&presencev1.ReportCompanionResponseResponse{Accepted: true}), nil
+}
+
+// ReadServiceBinary gives a node the program its own pending command named.
+func (h *heartbeatHandler) ReadServiceBinary(ctx context.Context, req *connect.Request[presencev1.ReadServiceBinaryRequest]) (*connect.Response[presencev1.ReadServiceBinaryResponse], error) {
+	m := req.Msg
+	if m.GetNodeId() == "" || m.GetOperationId() == "" || m.GetOffset() < 0 {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("operation_id, node_id and a positive offset are required"))
+	}
+	if err := h.provenNode(ctx, req.Header(), m.GetNodeId()); err != nil {
+		return nil, err
+	}
+	if h.deps.Verifier == nil || h.deps.CompanionResponses == nil {
+		return nil, connect.NewError(connect.CodeUnavailable, errors.New("programs are not served here"))
+	}
+	data, err := h.deps.CompanionResponses.ReadBinary(m.GetNodeId(), m.GetOperationId(), m.GetOffset())
+	if err != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("no program is waiting for this node"))
+	}
+	return connect.NewResponse(&presencev1.ReadServiceBinaryResponse{Data: data}), nil
+}
+
+// provenNode checks that the caller is the node it speaks for.
+func (h *heartbeatHandler) provenNode(ctx context.Context, header http.Header, claimed string) error {
+	nodeID := header.Get(nodeauth.HeaderNode)
+	if nodeID == "" {
+		return connect.NewError(connect.CodeUnauthenticated, nodeauth.ErrMissingProof)
+	}
+	if nodeID != claimed {
+		return connect.NewError(connect.CodePermissionDenied, errors.New("the node in the request is not the one that signed it"))
+	}
+	if h.deps.Verifier == nil {
+		return nil
+	}
+	proof, err := nodeauth.ParseHeaders(nodeID, header.Get(nodeauth.HeaderTS), header.Get(nodeauth.HeaderSig))
+	if err != nil {
+		return connect.NewError(connect.CodeUnauthenticated, err)
+	}
+	if err := h.deps.Verifier.VerifyProof(ctx, proof); err != nil {
+		return connect.NewError(connect.CodeUnauthenticated, err)
+	}
+	return nil
 }
 
 func (h *heartbeatHandler) auditRejectedDeliveryAck(ctx context.Context, nodeID string, ack *sharedv1.DeliveryAck, reason error) {

@@ -184,6 +184,20 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (Grant, error) {
 	if strings.TrimSpace(kind) == "control_plane" {
 		return Grant{}, fmt.Errorf("control-plane node cannot receive credential grants")
 	}
+	// An address has one row per node, also after its grant was taken back.
+	// Asking for a grant that is there sends the value again: the node may have
+	// lost it since.
+	if again, found, err := s.Reactivate(ctx, nodeID, logicalID, field, in.Class, in.Retention); err != nil || found {
+		return again, err
+	}
+	if active, found, err := s.Active(ctx, nodeID, logicalID, field); err != nil {
+		return Grant{}, err
+	} else if found {
+		if active.Class != in.Class || active.Retention != in.Retention {
+			return Grant{}, fmt.Errorf("this address is granted to the node as %s, %s; revoke that grant first", active.Class, active.Retention)
+		}
+		return s.next(ctx, active)
+	}
 	generation := in.Generation
 	if generation <= 0 {
 		generation = 1
@@ -318,6 +332,12 @@ func (s *Service) RefreshEphemeral(ctx context.Context, grant Grant) (Grant, err
 	if grant.Retention != RetentionEphemeral {
 		return Grant{}, fmt.Errorf("credential grant %q is not ephemeral", grant.ID)
 	}
+	return s.next(ctx, grant)
+}
+
+// next opens the next generation of an active grant. A node takes a value only
+// once per generation, and no receipt for an earlier one counts for it.
+func (s *Service) next(ctx context.Context, grant Grant) (Grant, error) {
 	generations, ok := s.repo.(GenerationRepository)
 	if !ok {
 		return Grant{}, fmt.Errorf("credential generation repository is unavailable")
@@ -337,10 +357,10 @@ func (s *Service) RefreshEphemeral(ctx context.Context, grant Grant) (Grant, err
 	return grant, nil
 }
 
-// ReactivateEphemeral reuses the unique durable row after a prior one-shot
-// grant was purged. The row identity is retained for audit continuity while
-// its generation and active status are reset for the new answered value.
-func (s *Service) ReactivateEphemeral(ctx context.Context, nodeID, logicalID, field string, class Class) (Grant, bool, error) {
+// Reactivate reuses the unique row of a grant that was taken back. The row
+// identity is retained for audit continuity. The next generation makes the
+// node accept the value again after it purged the last one.
+func (s *Service) Reactivate(ctx context.Context, nodeID, logicalID, field string, class Class, retention Retention) (Grant, bool, error) {
 	revokedRepo, ok := s.repo.(RevokedRepository)
 	if !ok {
 		return Grant{}, false, nil
@@ -350,7 +370,7 @@ func (s *Service) ReactivateEphemeral(ctx context.Context, nodeID, logicalID, fi
 		return Grant{}, false, err
 	}
 	for _, grant := range grants {
-		if grant.LogicalID != strings.TrimSpace(logicalID) || grant.Field != strings.TrimSpace(field) || grant.Retention != RetentionEphemeral {
+		if grant.LogicalID != strings.TrimSpace(logicalID) || grant.Field != strings.TrimSpace(field) || grant.Retention != retention {
 			continue
 		}
 		if class != "" && grant.Class != class {
@@ -553,13 +573,11 @@ func (s *Service) RecordCredentialReceipt(ctx context.Context, id, nodeID string
 		}
 		return nil
 	}
-	if err := s.Ack(ctx, id, generation); err != nil {
-		return err
-	}
+	// The receipt acknowledges too, and only for a generation that was sent.
 	if receipts, ok := s.repo.(ReceiptRepository); ok {
 		return receipts.RecordReceipt(ctx, id, generation, true, "", s.now().UTC())
 	}
-	return nil
+	return s.Ack(ctx, id, generation)
 }
 
 func validClass(class Class) bool {

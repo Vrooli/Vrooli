@@ -50,6 +50,32 @@ describe('DesktopTemplateGenerator update configuration', () => {
         } as DesktopConfig;
     }
 
+    it('uses the application license instead of granting MIT rights to every installer', async () => {
+        const notice = 'Full terms supplied by this application';
+        const file = path.join(tempDir, 'assets', 'license.txt');
+        for (const license_text of [undefined, notice]) {
+            const config = {...createMinimalConfig({license: 'AGPL-3.0-only'}), license_text};
+            await (new DesktopTemplateGenerator(config) as any).setupAssets();
+            expect(await fs.readFile(file, 'utf8')).toBe(license_text ?? 'AGPL-3.0-only');
+        }
+    });
+
+    it.each([
+        ['darwin-amd64', ['x64']], ['darwin-arm64', ['arm64']], ['mac', ['x64', 'arm64']],
+    ] as const)('builds the declared Mac architectures for %s', (target, expected) => {
+        const config = createMinimalConfig({platforms: [target]});
+        const variables = (new DesktopTemplateGenerator(config) as any).buildTemplateVariables({});
+        expect(JSON.parse(variables.MAC_ARCHITECTURES)).toEqual(expected);
+    });
+
+    it('preserves Brand Manager artwork and leaves missing sizes for generation', async () => {
+        const asset = path.join(tempDir, 'assets', 'icon.png');
+        await fs.outputFile(asset, 'existing artwork');
+        await (new DesktopTemplateGenerator(createMinimalConfig()) as any).setupAssets();
+        expect(await fs.readFile(asset, 'utf8')).toBe('existing artwork');
+        expect(await fs.pathExists(path.join(tempDir, 'assets', 'icon-16x16.png'))).toBe(false);
+    });
+
     describe('explicit configuration precedence', () => {
         const templateDefaults = {
             WINDOW_WIDTH: 1200, WINDOW_HEIGHT: 800, WINDOW_BACKGROUND: '#ffffff',
@@ -375,6 +401,31 @@ describe('DesktopTemplateGenerator update configuration', () => {
         expect(template).toContain('defeat the bundle allocator\'s role bands');
         expect(template).not.toContain('WC_SESSION_STATE_ROOT');
         expect(template).not.toContain('web-console-sessions');
+    });
+
+    it('keeps the development lock out of new projects and preserves an existing app lock', async () => {
+        const template = path.join(tempDir, 'template');
+        const output = path.join(tempDir, 'app');
+        const lock = path.join(output, 'package-lock.json');
+        await fs.outputJson(path.join(template, 'package.json.template'), { name: '{{APP_NAME}}-desktop' });
+        await fs.outputJson(path.join(template, 'package-lock.json'), { name: 'template-dependency-staging' });
+        await fs.outputJson(path.join(template, 'worker', 'package-lock.json'), { name: 'worker' });
+
+        const generator = new DesktopTemplateGenerator(createMinimalConfig({ output_path: output }));
+        const render = async () => {
+            for (const file of await (generator as any).getTemplateFiles(template)) {
+                await (generator as any).processTemplateFile(file, {});
+            }
+        };
+        await render();
+        expect(await fs.readJson(path.join(output, 'package.json'))).toEqual({ name: 'test-app-desktop' });
+        expect(await fs.pathExists(lock)).toBe(false);
+        expect(await fs.readJson(path.join(output, 'worker', 'package-lock.json'))).toEqual({ name: 'worker' });
+
+        const existing = '{"name":"test-app-desktop","lockfileVersion":3}\n';
+        await fs.writeFile(lock, existing);
+        await render();
+        expect(await fs.readFile(lock, 'utf8')).toBe(existing);
     });
 
     it('pins generated projects to the governed Electron runtime version', async () => {

@@ -34,6 +34,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 	_ "modernc.org/sqlite"
 
+	"compute-manager/internal/enroll"
 	"compute-manager/internal/limit"
 	"compute-manager/internal/pretend"
 	"compute-manager/internal/provider"
@@ -271,15 +272,20 @@ func (mine) Convert(_ context.Context, m *sharedv1.Money, currency string) (*sha
 }
 func (mine) AllowsMutation(string) bool                { return true }
 func (mine) FirstBoot(context.Context) (string, error) { return "#!/bin/sh\n", nil }
-func (mine) RegisterRental(_ context.Context, host string, _ time.Time) (string, error) {
+func (mine) Delivery(context.Context, string, string) (rental.Delivery, error) {
+	return rental.Delivery{}, nil
+}
+func (mine) RegisterRental(_ context.Context, host string, _ int, _ time.Time) (string, error) {
 	return "machine-" + host, nil
 }
 func (mine) FindOnboarding(_ context.Context, host, machine string) (rental.Onboarding, bool, error) {
 	return rental.Onboarding{OperationID: "join-" + host, Host: host, MachineID: machine, State: "ONBOARDING_STATE_SUCCEEDED"}, true, nil
 }
-func (mine) StartOnboarding(_ context.Context, host, _, _ string) (string, error) {
-	return "join-" + host, nil
+func (mine) StartOnboarding(_ context.Context, computer enroll.Computer) (string, error) {
+	return "join-" + computer.Host, nil
 }
+func (mine) Leave(context.Context, string) error { return nil }
+func (mine) JoinsRented(context.Context) bool    { return true }
 func (mine) GetOnboarding(_ context.Context, id string) (rental.Onboarding, error) {
 	host := strings.TrimPrefix(id, "join-")
 	return rental.Onboarding{OperationID: id, Host: host, MachineID: "machine-" + host, State: "ONBOARDING_STATE_SUCCEEDED"}, nil

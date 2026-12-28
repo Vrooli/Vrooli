@@ -1343,6 +1343,7 @@ func TestIsAllowedRemoteProxyPath(t *testing.T) {
 	for _, path := range []string{
 		"/admin/download-channels/head",
 		"/admin/download-channels/promote",
+		"/admin/download-channels/trial",
 		"/admin/download-channels/halt",
 		"/admin/download-channels/recover",
 	} {

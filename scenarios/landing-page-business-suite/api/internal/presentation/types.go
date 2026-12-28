@@ -905,7 +905,12 @@ var validKinds = map[BlockKind]bool{
 	BlockFAQ: true, BlockFooter: true,
 }
 
-var validVariants = map[BlockKind]map[string]bool{
+// DesignNight is the scroll-driven night design. Its product demos are the
+// products' own components, so it needs no fixtures or released artwork.
+const DesignNight = "night"
+
+// studioVariants are the block layouts drawn by the signal and studio designs.
+var studioVariants = map[BlockKind]map[string]bool{
 	BlockProductHero:       {"centered": true},
 	BlockBundleHero:        {"editorial": true},
 	BlockCapabilityStrip:   {"inline": true},
@@ -920,6 +925,24 @@ var validVariants = map[BlockKind]map[string]bool{
 	BlockClosingAction:     {"plain": true, "artwork": true},
 	BlockFAQ:               {"defined": true, "accordion": true},
 	BlockFooter:            {"defined": true, "minimal": true},
+}
+
+// nightVariants are the block layouts drawn by the night design. "live" mounts
+// a product's own component; "catalog" shows whatever plans the owner sells.
+var nightVariants = map[BlockKind]map[string]bool{
+	BlockProductHero:   {"scene": true},
+	BlockBundleHero:    {"scene": true},
+	BlockProductStory:  {"statement": true, "ledger": true},
+	BlockProductDemo:   {"live": true},
+	BlockPricing:       {"catalog": true},
+	BlockClosingAction: {"scene": true},
+	BlockFAQ:           {"plain": true},
+}
+
+// designVariants is the one place that says which design can draw which
+// layout. A page may only use the layouts of its own design.
+var designVariants = map[string]map[BlockKind]map[string]bool{
+	"signal": studioVariants, "studio": studioVariants, DesignNight: nightVariants,
 }
 
 var validArtifactKinds = map[ArtifactKind]bool{

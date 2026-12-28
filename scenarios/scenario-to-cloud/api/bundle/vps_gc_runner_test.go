@@ -36,10 +36,7 @@ func (f *fakeOwner) Exec(_ context.Context, _ identity.TargetRef, cmd reach.Comm
 	case "cloud-target release list":
 		listing := TargetReleaseListing{DeploymentID: "dep"}
 		if f.active != "" {
-			listing.Active = &struct {
-				ActiveRelease   string `json:"active_release"`
-				PreviousRelease string `json:"previous_release"`
-			}{ActiveRelease: f.active, PreviousRelease: f.previous}
+			listing.Active = &ActiveRelease{ActiveRelease: f.active, PreviousRelease: f.previous}
 		}
 		for _, rel := range f.releases {
 			rel.Role = "staged"

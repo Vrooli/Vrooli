@@ -292,17 +292,17 @@ describe("OnboardNodeForm submission", () => {
     await toReview(user);
     await openAdvanced(user);
     await user.clear(screen.getByTestId(s.setupPreset));
-	await user.type(screen.getByTestId(s.setupPreset), "production");
+	await user.type(screen.getByTestId(s.setupPreset), "presence");
 	await user.type(screen.getByTestId(s.controlPlaneUrl), "http://control-plane.example.com:8080");
     await user.click(screen.getByTestId(s.submit));
 
     await waitFor(() => expect(startOnboarding).toHaveBeenCalledTimes(1));
     const input = startOnboarding.mock.calls[0]?.[0];
-	expect(input?.setupPreset).toBe("production");
+	expect(input?.setupPreset).toBe("presence");
 	expect(input?.controlPlaneUrl).toBe("http://control-plane.example.com:8080");
   });
 
-  it("defaults to the low-resource presence profile and server-side endpoint", async () => {
+  it("sets a new computer up to run apps, with the server-side endpoint", async () => {
     startOnboarding.mockResolvedValue({ opId: "op-def" });
     getOnboarding.mockResolvedValue(
       makeGetOnboardingResponse({ id: "op-def", state: OnboardingState.BOOTSTRAPPING }, [makeStepEvent()]),
@@ -312,7 +312,7 @@ describe("OnboardNodeForm submission", () => {
     await startOnboard();
     await waitFor(() => expect(startOnboarding).toHaveBeenCalledTimes(1));
     const input = startOnboarding.mock.calls[0]?.[0];
-    expect(input?.setupPreset).toBe("presence");
+    expect(input?.setupPreset).toBe("production");
     // Blank control-plane URL falls through to the server-side default.
     expect(input?.controlPlaneUrl).toBe("");
   });

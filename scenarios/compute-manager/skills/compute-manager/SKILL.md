@@ -32,9 +32,13 @@ Every change to a rental is a review first. It shows the cost and changes nothin
 | Providers and their keys | `compute-manager accounts list`, `compute-manager accounts check <provider>` |
 | What ends rentals while this computer is off | `compute-manager watcher status` |
 | What needs a person | `compute-manager activity` |
+| Add a computer the person already has | `compute-manager computers connect`, then `computers waiting` and `computers approve <request>` |
+| Never suggest it, never run tasks there, let agents use it | `compute-manager computers mark <computer> --agents on` |
+| What is sent to the person's phone | `compute-manager notices`, `compute-manager set-notices` |
 
 `--json` gives the API's own answer, and `--help` the flags.
 
+- **Who joins, and what a computer is marked for, is the person's choice.** Compare the words with them; never approve a computer they did not ask you to add.
 - **Look for a computer the person already owns first.** It costs nothing.
 - **An agent spends only inside the allowance a person gave it.** Above it, the ask goes to that person. Never look for another way to rent, and never raise a limit.
 - **Renting for a task is refused for now.** `rental rent --task` needs System Monitor on the rented computer, and nothing puts it there yet. Rent for a time instead.

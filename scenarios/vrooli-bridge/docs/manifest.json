@@ -713,7 +713,7 @@
             "windows-qualification",
             "windows-node-acceptance"
           ],
-          "description": "Real Windows host acceptance checklist, evidence receipt, and promotion criteria for a presence-only Bridge node",
+          "description": "Real Windows host acceptance checklist, evidence receipt, and promotion criteria for a Bridge node",
           "audience": [
             "operators",
             "developers",

@@ -694,3 +694,22 @@ type testError struct {
 func (e *testError) Error() string {
 	return e.msg
 }
+
+type failingSessionStore struct {
+	SessionStore
+	stopID string
+}
+
+func (s *failingSessionStore) Create(m *bundlemanifest.Manifest, root string, _ int) (*Session, error) {
+	return &Session{ID: "new-session", BaseURL: "://unavailable", Manifest: m, BundleDir: root}, nil
+}
+func (s *failingSessionStore) Stop(id string) bool { s.stopID = id; return true }
+
+func TestFailedPreflightReleasesNewSession(t *testing.T) {
+	store := &failingSessionStore{}
+	s := NewService(WithSessionStore(store))
+	_, err := s.RunBundlePreflight(Request{BundleManifestPath: "../../runtime/testdata/fixture-bundle/bundle.json", StartServices: true})
+	if err == nil || store.stopID != "new-session" {
+		t.Fatalf("failed request left a runtime without a usable session ID: %v, stopped %q", err, store.stopID)
+	}
+}

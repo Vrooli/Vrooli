@@ -159,22 +159,17 @@ describe("operator orchestration surfaces", () => {
     expect(screen.getByText(/needs scenario-to-cloud:destructive/)).toBeInTheDocument();
   });
 
-  // [REQ:STC-P0-039] The legacy pipeline is previewed, confirmed by typing
-  // the short id, and its durable operation is handed to the console.
-  it("runs the legacy pipeline through the destructive preview and attaches the operation", async () => {
+  // The legacy execute path is retired from the Scenario-to-Cloud console:
+  // existing-deployment updates are reviewed and applied in Deployment Manager,
+  // while this console remains the diagnostics and recovery surface.
+  it("routes existing-deployment updates to the Deployment Manager front door", () => {
     renderWithProviders(<DeploymentDetails deploymentId="dep-1" onBack={vi.fn()} />);
     fireEvent.click(screen.getByTestId("console-advanced-toggle"));
-    fireEvent.click(screen.getByRole("switch", { name: "Build a new bundle" }));
-    fireEvent.click(screen.getByTestId("console-run-pipeline"));
-    const dialog = screen.getByRole("dialog");
-    expect(dialog).toHaveTextContent("machine:m-1");
-    expect(dialog).toHaveTextContent("build new bundle");
-    expect(screen.getByTestId("console-destructive-confirm")).toBeDisabled();
-    fireEvent.change(screen.getByTestId("console-destructive-confirm-input"), { target: { value: "dep-1".slice(0, 8) } });
-    fireEvent.click(screen.getByTestId("console-destructive-confirm"));
-    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ id: "dep-1", options: { forceBundleBuild: true, runPreflight: false } }));
-    await waitFor(() => expect(screen.getByTestId("console-stub")).toHaveTextContent("attached op-2"));
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByTestId("console-stop")).toBeInTheDocument();
+    expect(screen.getByTestId("console-start")).toBeInTheDocument();
+    expect(screen.getByTestId("console-update-front-door")).toHaveTextContent("reviewed and applied in Deployment Manager");
+    expect(screen.queryByTestId("console-run-pipeline")).not.toBeInTheDocument();
+    expect(screen.queryByRole("switch", { name: "Build a new bundle" })).not.toBeInTheDocument();
   });
 
   it("covers detail loading and not-found states", () => {

@@ -421,12 +421,12 @@ function OnboardSurface({ embedded, children }: { embedded: boolean; children: R
   );
 }
 
-export function OnboardNodeForm({ retryTarget, embedded = false }: { retryTarget?: OnboardingOp | null; embedded?: boolean } = {}) {
+export function OnboardNodeForm({ retryTarget, initialHost = "", embedded = false }: { retryTarget?: OnboardingOp | null; initialHost?: string; embedded?: boolean } = {}) {
   const { t } = useTranslation();
   const start = useStartOnboardingMutation();
 
   const [step, setStep] = useState(0);
-  const [host, setHost] = useState("");
+  const [host, setHost] = useState(initialHost);
   const [user, setUser] = useState("");
   const [port, setPort] = useState("");
   const [nodeName, setNodeName] = useState("");
@@ -440,10 +440,9 @@ export function OnboardNodeForm({ retryTarget, embedded = false }: { retryTarget
   // $BRIDGE_CONTROL_PLANE_URL or the control plane's own derived address.
   const [controlPlaneUrl, setControlPlaneUrl] = useState("");
   const [reachabilityMode, setReachabilityMode] = useState("lan");
-  // Default to the canonical low-resource presence posture. Operators may
-  // change it (for example, "production" or "development") or clear it to use
-  // the node's own `vrooli setup` defaults.
-  const [setupPreset, setSetupPreset] = useState("presence");
+  // A new computer is set up to run apps, so that this one can do everything
+  // with it. "presence" only connects it.
+  const [setupPreset, setSetupPreset] = useState("production");
   // Source mode: default working-tree — ship THIS computer's current files
   // (uncommitted work included) over SSH, so onboarding your own machines needs no
   // git push. Unchecking switches to pinned (the node downloads a pushed revision),

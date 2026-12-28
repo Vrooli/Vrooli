@@ -1,11 +1,11 @@
 /** Neutral site vocabulary. Business facts come from Branding, never from here. */
 export const siteCopy = {
-  skip: 'Skip to content', menu: 'Menu', primaryNavLabel: 'Site', footerLabel: 'Site footer', footerNavLabel: 'Company',
-  home: 'Home', contact: 'Contact', privacy: 'Privacy', terms: 'Terms', signIn: 'Sign in',
-  company: 'Company', reachUs: 'Reach us', sendMessage: 'Send us a message',
+  skip: 'Skip to content', menu: 'Menu', primaryNavLabel: 'Site', footerLabel: 'Site footer',
+  home: 'Home', download: 'Download', contact: 'Contact', privacy: 'Privacy', terms: 'Terms', signIn: 'Sign in', account: 'Account',
+  sendMessage: 'Send us a message',
 
   contactPage: {
-    title: 'Contact', eyebrow: 'Contact',
+    title: 'Contact',
     heading: 'How can we help?',
     lede: 'Questions, bug reports, refund requests, ideas — every message is read by a person.',
     description: 'Get in touch for support, refunds, bug reports, or feature requests.',
@@ -38,10 +38,10 @@ export const siteCopy = {
 
   thankYou: {
     title: 'Thank you', description: 'Thank you for getting in touch.',
-    eyebrow: 'All set',
     message: { heading: 'Message received.', body: 'Thanks for writing in. We reply within 1–2 business days — keep an eye on your inbox.' },
     refund: { heading: 'Refund request received.', body: 'We will confirm by email within 1–2 business days. Approved refunds reach your account in 5–7 business days.' },
-    checkout: { heading: 'Check your subscription.', body: 'Open your account to see your current plan and app access.' },
+    household: { heading: 'Collect your household license', body: 'Sign in with your checkout email. Once the purchase appears, choose Save license. Return to the app and choose that file on each computer at home.' },
+    checkout: { heading: 'Connect your payment.', body: 'Sign in with the email you paid with. Your account and your apps then show what you bought.' },
     waitlist: { heading: 'You are on the list.', body: 'We will email you once — when it is ready.' },
     credits: { heading: 'Your credits are on the way.', body: 'Your payment went through. Your credits will show in your account within a minute or two.' },
     creditsFromApp: { heading: 'Your credits are added.', body: 'Your payment went through. You can close this tab and go back to the app — it will carry on by itself.' },
@@ -52,13 +52,13 @@ export const siteCopy = {
   legal: {
     privacy: { title: 'Privacy Policy', description: 'How we collect, use, and protect your information.' },
     terms: { title: 'Terms and Conditions', description: 'The terms that govern use of our website, apps, and subscriptions.' },
-    eyebrow: 'Legal', effective: 'Effective', contents: 'On this page', questions: 'Questions about this document?', contact: 'Contact us',
+    effective: 'Effective', contents: 'On this page', questions: 'Questions about this document?', contact: 'Contact us',
   },
 
   notFound: {
     title: 'Page not found', description: 'The page you were looking for does not exist.',
-    code: '404', heading: 'Page not found',
-    body: 'This page drifted out of orbit — the link may be broken, or the page may have moved. Here are some places to start instead.',
+    heading: 'Page not found',
+    body: 'The link may be broken, or the page may have moved.',
     home: 'Go to home', contact: 'Contact us',
   },
   unavailable: {

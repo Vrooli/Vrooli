@@ -39,7 +39,7 @@ func TestGitWorkingTreeMaterializesExactRevisionInCleanWorktree(t *testing.T) {
 	run("add", "-A")
 	run("commit", "-qm", "later")
 
-	source, ok := NewWorkingTreeSource(repo).(PinnedTreeSource)
+	source, ok := NewWorkingTreeSource(repo, t.TempDir()).(PinnedTreeSource)
 	require.True(t, ok)
 	dir, cleanup, err := source.Materialize(context.Background(), first)
 	require.NoError(t, err)
@@ -97,7 +97,7 @@ func TestGitWorkingTreeMaterializeFallsBackToRemoteRefspecFetch(t *testing.T) {
 	second := runGit(publisher, "rev-parse", "HEAD")
 	runGit(publisher, "push", "-q", "origin", "HEAD")
 
-	source, ok := NewWorkingTreeSource(controlPlane).(PinnedTreeSource)
+	source, ok := NewWorkingTreeSource(controlPlane, t.TempDir()).(PinnedTreeSource)
 	require.True(t, ok)
 	gitSource, ok := source.(*gitWorkingTreeSource)
 	require.True(t, ok)
@@ -147,7 +147,7 @@ func TestGitWorkingTreeMaterializeFetchesCommitFromOrigin(t *testing.T) {
 	second := runGit(publisher, "rev-parse", "HEAD")
 	runGit(publisher, "push", "-q", "origin", "HEAD")
 
-	source, ok := NewWorkingTreeSource(controlPlane).(PinnedTreeSource)
+	source, ok := NewWorkingTreeSource(controlPlane, t.TempDir()).(PinnedTreeSource)
 	require.True(t, ok)
 	dir, cleanup, err := source.Materialize(context.Background(), second)
 	require.NoError(t, err)

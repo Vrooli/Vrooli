@@ -1,0 +1,43 @@
+{
+  "_metadata": {
+    "description": "Small programs of other apps, kept running on a node.",
+    "module": "background-programs",
+    "prd_ref": "OT-P1-008",
+    "priority": "P1",
+    "schema_version": "1.0.0"
+  },
+  "requirements": [
+    {
+      "id": "BRG-PROGRAMS-001",
+      "title": "Only listed programs and calls",
+      "status": "in_progress",
+      "prd_ref": "OT-P1-008",
+      "category": "security",
+      "criticality": "P1",
+      "description": "Bridge MUST refuse a program or a call that is not listed, and MUST say beforehand when a node cannot keep one running by itself. On Linux it MUST put the start without a login back when the last one is removed.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "agent/internal/channel/services_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Calls reach only the program's own socket"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/companion/manager_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "The program is readable only by the node it was sent to"
+        },
+        {
+          "type": "test",
+          "ref": "agent/internal/service/service_install_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Starting without a login, on Linux and on a Mac"
+        }
+      ]
+    }
+  ]
+}

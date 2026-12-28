@@ -102,24 +102,6 @@ export function validateStorefrontLinks(values: AppFormValues): string | null {
   return null;
 }
 
-/** Prevent whole-app saves from silently dropping an enabled incomplete asset. */
-export function validateDownloadAssets(values: AppFormValues): string | null {
-  for (const key of PLATFORM_KEYS) {
-    const platform = values.platforms[key];
-    if (!platform.enabled) continue;
-    if (!platform.releaseVersion.trim()) return `${key} download needs a release version or must be disabled.`;
-    if (platform.artifactSource === 'managed') {
-      if (!Number.isSafeInteger(Number(platform.artifactId)) || Number(platform.artifactId) <= 0) {
-        return `${key} managed download needs a valid artifact ID or must be disabled.`;
-      }
-      if (!platform.checksum?.trim()) return `${key} managed download needs its checksum or must be disabled.`;
-    } else if (!platform.artifactUrl.trim()) {
-      return `${key} direct download needs a URL or must be disabled.`;
-    }
-  }
-  return null;
-}
-
 /**
  * All platform keys in order
  */
@@ -402,40 +384,6 @@ export function serializeApp(values: AppFormValues): DownloadAppInput {
     .map((step) => step.trim())
     .filter(Boolean);
 
-  // Only include platforms that are enabled AND have required fields
-  const platforms = PLATFORM_KEYS.map((key) => {
-    const entry = values.platforms[key];
-    const artifactSource = entry.artifactSource;
-    const platformMetadata: Record<string, unknown> = { enabled: entry.enabled };
-    if (entry.signingNoticeMode === 'hide') {
-      platformMetadata.signing_notice = { enabled: false };
-    } else if (entry.signingNoticeMode === 'override') {
-      const notice = serializeSigningNotice({ title: entry.signingNoticeTitle, body: entry.signingNoticeBody, linkLabel: entry.signingNoticeLinkLabel, linkUrl: entry.signingNoticeLinkUrl, severity: entry.signingNoticeSeverity });
-      if (notice) platformMetadata.signing_notice = notice;
-    }
-    return {
-      platform: entry.platform,
-      artifact_source: artifactSource,
-      artifact_id: artifactSource === 'managed' ? Number(entry.artifactId) || undefined : undefined,
-      checksum: entry.checksum?.trim() ?? '',
-      artifact_url: artifactSource === 'direct' ? entry.artifactUrl.trim() : '',
-      release_version: entry.releaseVersion.trim(),
-      release_notes: entry.releaseNotes.trim(),
-      requires_entitlement: entry.requiresEntitlement,
-      metadata: platformMetadata,
-    };
-  }).filter((platform) => {
-    if (!platform.metadata.enabled) return false;
-    if (!platform.release_version.length) return false;
-    return isDownloadAssetConfigured({
-      artifact_source: platform.artifact_source,
-      artifact_id: platform.artifact_id,
-      artifact_url: platform.artifact_url,
-      release_version: platform.release_version,
-      checksum: platform.checksum,
-    });
-  });
-
   const metadata: Record<string, unknown> = { ...(values.metadata ?? {}) };
   metadata.enabled = values.enabled !== false;
   const webUrl = values.webUrl.trim();
@@ -468,7 +416,6 @@ export function serializeApp(values: AppFormValues): DownloadAppInput {
     install_steps: installSteps,
     display_order: values.displayOrder,
     storefronts,
-    platforms,
     metadata,
   };
 }

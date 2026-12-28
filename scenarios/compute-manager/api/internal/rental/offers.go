@@ -113,8 +113,9 @@ func (e *Engine) ListOffers(ctx context.Context, q OfferQuery) (*rentalv1.ListOf
 			if q.ForTasks != nil {
 				_, tasks = e.takesTasks(ctx, o)
 			}
+			_, container := from.(provider.ContainerHost)
 			switch {
-			case !tasks:
+			case !tasks, container:
 				offer.Gate = rentalv1.Gate_GATE_CANNOT
 			case refusal != nil:
 				offer.Gate = refusal.Gate

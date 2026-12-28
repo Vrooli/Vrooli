@@ -30,3 +30,28 @@ CREATE TABLE IF NOT EXISTS stripe_checkout_payment_evidence (
   currency CHAR(3) NOT NULL,
   payment_intent_id TEXT
 );
+
+-- The original charge's processing fee, separate from refunds and payouts.
+-- A transaction and payment may each contribute to only one checkout per mode.
+CREATE TABLE IF NOT EXISTS stripe_checkout_fees (
+  session_id TEXT NOT NULL,
+  livemode BOOLEAN NOT NULL,
+  payment_intent_id TEXT NOT NULL,
+  transaction_id TEXT NOT NULL,
+  currency CHAR(3) NOT NULL,
+  amount_minor BIGINT NOT NULL CHECK (amount_minor > 0),
+  fee_minor BIGINT NOT NULL CHECK (fee_minor BETWEEN 0 AND amount_minor),
+  PRIMARY KEY (session_id,livemode),
+  UNIQUE (transaction_id,livemode),
+  UNIQUE (payment_intent_id,livemode)
+);
+
+-- Cross-process retry schedule for missing fees. Claims expire even if the
+-- process exits during a provider read. Customer access never waits on it.
+CREATE TABLE IF NOT EXISTS stripe_checkout_fee_checks (
+  session_id TEXT NOT NULL,
+  livemode BOOLEAN NOT NULL,
+  attempts INTEGER NOT NULL CHECK (attempts > 0),
+  next_check TIMESTAMPTZ NOT NULL,
+  PRIMARY KEY (session_id, livemode)
+);

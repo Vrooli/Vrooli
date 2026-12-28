@@ -57,6 +57,18 @@ afterEach(() => {
 });
 
 describe("the generated shell updater", () => {
+    it("never installs a trial on ordinary quit or without consent", async () => {
+        const { desktop, updater } = fixture({ visible: true });
+        desktop.setupAutoUpdater();
+        show.mockResolvedValueOnce({ response: 0 });
+        updater.emit("update-downloaded", { ...offer, vrooli: { trialId: "73" } });
+        const quit = { preventDefault: vi.fn() };
+        expect(desktop.beforeQuit(quit)).toBe(false);
+        await vi.waitFor(() => expect(show).toHaveBeenCalledOnce());
+        expect(quit.preventDefault).not.toHaveBeenCalled();
+        expect(updater.quitAndInstall).not.toHaveBeenCalled();
+    });
+
     it("routes ordinary quit through verified update application and records intent before install", async () => {
         vi.stubEnv("APPIMAGE", "");
         const { desktop, updater, files } = fixture();

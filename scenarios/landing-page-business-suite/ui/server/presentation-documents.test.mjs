@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { JSDOM } from 'jsdom';
 import { canonicalBase, createPresentationDocuments, injectPresentationHead, presentationHead, presentationVisitor } from './presentation-documents.mjs';
@@ -361,4 +362,22 @@ test('website verification indexes only configured public documents and canonica
   const sample = await harness().request(route+'sample/after/report.zip');
   assert(sample.next);
   assert.equal(sample.headers['X-Robots-Tag'], 'noindex');
+});
+
+// A computer checks a supporter's signed proof against these keys. They live at
+// the standard address, outside /api, so the public server must pass it on.
+test('the public server serves the keys that verify what the website signs', async t => {
+  const priorEnvironment = process.env.NODE_ENV;
+  process.env.NODE_ENV = 'test';
+  t.after(() => { if (priorEnvironment === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = priorEnvironment; });
+  const asked = [];
+  const api = createServer((req, res) => { asked.push(req.url); res.setHeader('content-type', 'application/json'); res.end('{"keys":[{"kid":"owner"}]}'); });
+  api.listen(0, '127.0.0.1'); await once(api, 'listening');
+  const server = createLandingServer({ uiPort: '9875', apiPort: String(api.address().port) }).listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => Promise.all([server, api].map(s => new Promise(resolve => { s.closeAllConnections(); s.close(resolve); }))));
+  const response = await fetch(`http://127.0.0.1:${server.address().port}/.well-known/jwks.json`);
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { keys: [{ kid: 'owner' }] });
+  assert.deepEqual(asked, ['/.well-known/jwks.json']);
 });

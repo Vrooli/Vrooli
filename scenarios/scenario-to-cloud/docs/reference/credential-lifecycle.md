@@ -256,3 +256,7 @@ revokes, and reads are metadata only.
   consumer process memory.
 - The Bridge dispatch path assumes the node agent honours `CredentialInjection`
   by exporting the named variable to the dispatched process.
+
+## Deployment planning
+
+The cloud client discovers Deployment Manager and reads its [tier plan](../../../deployment-manager/docs/api/deployment-secrets.md) before building the bundle. It sends the scenario, tier and resource names. The retired Secrets Manager deployment bearer is no longer used. SSH and managed credential bindings continue to use their existing authority paths.

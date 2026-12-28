@@ -58,7 +58,8 @@ func TestRegisterComponentRequiresExactCommittedArtifact(t *testing.T) {
 		GetArtifact: func(context.Context, string, int64) (*internal.Artifact, error) {
 			return &internal.Artifact{ID: 8, BundleKey: "bundle", AppKey: signed.Entry.ID, Platform: "linux", Metadata: map[string]interface{}{"architecture": "amd64"}, ReleaseVersion: signed.Entry.Version, SHA256: strings.Repeat("b", 64), SizeBytes: signed.Entry.Size, ContentType: "application/gzip"}, nil
 		},
-		UpsertAsset: func(context.Context, internal.Asset) (*internal.Asset, error) { assetWrites++; return nil, nil },
+		UpsertAsset:    func(context.Context, internal.Asset) (*internal.Asset, error) { assetWrites++; return nil, nil },
+		SaveAppRelease: func(context.Context, string, int64, component.SignedEntry) error { assetWrites++; return nil },
 	}
 	body, _ := json.Marshal(map[string]any{"artifact_id": 8, "platform": "linux", "entry": signed})
 	response := httptest.NewRecorder()
@@ -107,6 +108,10 @@ func TestRegisterComponentStoresSignedEntryWithoutSigning(t *testing.T) {
 				t.Fatalf("signed entry not stored: %#v", asset.Metadata)
 			}
 			return &asset, nil
+		},
+		SaveAppRelease: func(context.Context, string, int64, component.SignedEntry) error {
+			t.Fatal("a component was stored as an app")
+			return nil
 		},
 	}
 	body, _ := json.Marshal(map[string]any{"artifact_id": 8, "platform": "linux-x64", "entry": signed})

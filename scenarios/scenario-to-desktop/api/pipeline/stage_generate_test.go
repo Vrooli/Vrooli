@@ -199,6 +199,14 @@ func TestWaitForGeneration_ImmediateSuccess(t *testing.T) {
 	}
 }
 
+func TestWaitForGenerationReportsWhyInputWasRefused(t *testing.T) {
+	stage := NewGenerateStage(WithGenerateBuildStore(newTrackingBuildStore()))
+	_, err := stage.waitForGeneration(context.Background(), "never-stored", &generation.BuildStatus{Status: BuildStatusFailed, ErrorLog: []string{"update URL points at this computer"}})
+	if err == nil || !strings.Contains(err.Error(), "points at this computer") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
 func TestWaitForGeneration_BuildNotFound(t *testing.T) {
 	store := newTrackingBuildStore()
 	// Don't create any status - simulate missing build

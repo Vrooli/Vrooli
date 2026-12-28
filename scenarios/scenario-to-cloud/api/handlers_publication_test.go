@@ -91,13 +91,23 @@ func (a *fakeActivator) activate(ctx context.Context, deploymentID, planDigest, 
 	if a.err != nil {
 		return nil, a.err
 	}
-	if err := a.repo.BeginDeploymentRun(ctx, deploymentID, domain.StatusSetupRunning); err != nil {
-		return nil, apierrors.Internal("begin deployment run", err)
+	dep, err := a.repo.GetDeployment(ctx, deploymentID)
+	if err != nil {
+		return nil, apierrors.Internal("read deployment", err)
 	}
-	if err := a.repo.UpdateDeploymentStatus(ctx, deploymentID, domain.StatusDeployed, nil, nil); err != nil {
-		return nil, apierrors.Internal("update deployment status", err)
+	plan := receiptActivationPlan(dep, pubBundle, pubRelease)
+	raw, err := json.Marshal(plan)
+	if err != nil {
+		return nil, apierrors.Internal("encode publication plan", err)
 	}
-	return &PlanApplyResult{SchemaVersion: "1", OperationID: "op-publish-" + requestKey, PlanDigest: planDigest, State: "admitted"}, nil
+	op, err := a.repo.CreateOperation(ctx, &domain.CloudOperation{ID: "op-publish-" + requestKey, DeploymentID: deploymentID, RequestKey: requestKey, Plan: raw, PlanDigest: plan.MustDigest()})
+	if err != nil {
+		return nil, apierrors.Internal("admit publication", err)
+	}
+	if err := finishReceiptOperation(ctx, a.repo, op, "release.activate"); err != nil {
+		return nil, apierrors.Internal("activate publication", err)
+	}
+	return &PlanApplyResult{SchemaVersion: "1", OperationID: op.ID, PlanDigest: planDigest, State: "admitted"}, nil
 }
 
 func snapshot(key, status, artifact string, targets ...string) *evidence.ReviewSnapshot {
@@ -380,15 +390,6 @@ func TestPublicationRecordsTheTargetReceiptAndReconcilesLostReplies(t *testing.T
 	}
 	// The signed deployment receipt now binds the release, target and the
 	// publishing operation; asking for another release is refused.
-	if err := repo.BeginDeploymentRun(context.Background(), "dep-pub", domain.StatusSetupRunning); err != nil {
-		t.Fatal(err)
-	}
-	if err := repo.UpdateDeploymentDeployResult(context.Background(), "dep-pub", json.RawMessage(`{"ok":true}`)); err != nil {
-		t.Fatal(err)
-	}
-	if err := repo.UpdateDeploymentStatus(context.Background(), "dep-pub", domain.StatusDeployed, nil, nil); err != nil {
-		t.Fatal(err)
-	}
 	rec, decoded = callJSON(t, srv, http.MethodGet, "/api/v1/deployments/dep-pub/receipt?release_digest="+pubRelease, nil)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("receipt = %d %s", rec.Code, rec.Body.String())

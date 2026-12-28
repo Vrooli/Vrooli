@@ -44,7 +44,7 @@ func TestVerificationEnrollmentPeer(t *testing.T) {
 	h := NewConnectHandler(Deps{Service: svc, Projection: composedProjection{registry: reg, presence: live},
 		NodeRevoker: nodeRevoker{registry: reg, pairing: access, interactive: access.disconnectInteractive, presence: live}})
 	in, out := json.NewDecoder(os.Stdin), json.NewEncoder(os.Stdout)
-	var host, node string
+	var host, address, node string
 	var revoked time.Time
 	for {
 		var command struct {
@@ -65,7 +65,7 @@ func TestVerificationEnrollmentPeer(t *testing.T) {
 			require.Empty(t, host)
 			r, err := h.CreateMachine(ctx, connect.NewRequest(msg))
 			require.NoError(t, err)
-			host = r.Msg.Machine.Id
+			host, address = r.Msg.Machine.Id, msg.GetLocators()[0].GetValue()
 			response = r.Msg
 		case "StartOnboardingRequest":
 			msg := &onboard.StartOnboardingRequest{}
@@ -106,7 +106,7 @@ func TestVerificationEnrollmentPeer(t *testing.T) {
 				require.Empty(t, r.Msg.GetDrift())
 				require.Equal(t, r.Msg.GetMachine().GetEnrollmentGeneration(), r.Msg.GetCurrentNode().GetEnrollmentGeneration())
 				require.Len(t, r.Msg.GetMachine().GetLocators(), 2)
-				require.Equal(t, "192.0.2.4", r.Msg.GetMachine().GetLocators()[0].GetValue())
+				require.Equal(t, address, r.Msg.GetMachine().GetLocators()[0].GetValue())
 				require.Equal(t, "ssh-host-key", r.Msg.GetMachine().GetLocators()[1].GetKind())
 			}
 			response = r.Msg

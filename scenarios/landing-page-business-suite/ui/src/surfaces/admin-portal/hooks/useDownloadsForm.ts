@@ -13,11 +13,8 @@ import {
   serializeApp,
   isFormDirty,
   validateStorefrontLinks,
-  validateDownloadAssets,
   computeDownloadHealthFromForms,
   type AppFormValues,
-  type PlatformKey,
-  type PlatformFormValues,
 } from '../services/downloads.service';
 
 /**
@@ -52,13 +49,6 @@ export interface UseDownloadsFormReturn {
   loadApps: () => Promise<void>;
   /** Handle field change for an app */
   handleFieldChange: (key: string, field: keyof AppFormValues, value: string | number | boolean) => void;
-  /** Handle platform-specific field change */
-  handlePlatformChange: (
-    key: string,
-    platformKey: PlatformKey,
-    field: keyof PlatformFormValues,
-    value: string | boolean
-  ) => void;
   /** Add a new app form */
   handleAddApp: () => void;
   /** Reset an app form to original values */
@@ -155,42 +145,6 @@ export function useDownloadsForm(): UseDownloadsFormReturn {
     []
   );
 
-  /**
-   * Handle platform-specific field change
-   */
-  const handlePlatformChange = useCallback(
-    (
-      key: string,
-      platformKey: PlatformKey,
-      field: keyof PlatformFormValues,
-      value: string | boolean
-    ) => {
-      setForms((prev) =>
-        prev.map((form) =>
-          form.key === key
-            ? {
-                ...form,
-                values: {
-                  ...form.values,
-                  platforms: {
-                    ...form.values.platforms,
-                    [platformKey]: {
-                      ...form.values.platforms[platformKey],
-                      [field]: value,
-                    },
-                  },
-                },
-              }
-            : form
-        )
-      );
-    },
-    []
-  );
-
-  /**
-   * Add a new app form
-   */
   const handleAddApp = useCallback(() => {
     const tempKey = `app-${String(Date.now())}`;
     const nextValues = {
@@ -272,7 +226,7 @@ export function useDownloadsForm(): UseDownloadsFormReturn {
       return;
     }
 
-    const validationError = validateStorefrontLinks(target.values) ?? validateDownloadAssets(target.values);
+    const validationError = validateStorefrontLinks(target.values);
     if (validationError) {
       setForms((prev) => prev.map((form) => form.key === key ? { ...form, error: validationError } : form));
       return;
@@ -330,7 +284,7 @@ export function useDownloadsForm(): UseDownloadsFormReturn {
 
     const invalid = new Map<string, string>();
     for (const form of dirtyForms) {
-      const validationError = validateStorefrontLinks(form.values) ?? validateDownloadAssets(form.values);
+      const validationError = validateStorefrontLinks(form.values);
       if (validationError) invalid.set(form.key, validationError);
     }
     const saveableForms = dirtyForms.filter((form) => !invalid.has(form.key));
@@ -481,7 +435,6 @@ export function useDownloadsForm(): UseDownloadsFormReturn {
     downloadHealth,
     loadApps,
     handleFieldChange,
-    handlePlatformChange,
     handleAddApp,
     handleReset,
     handleDelete,

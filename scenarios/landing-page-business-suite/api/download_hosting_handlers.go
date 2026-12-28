@@ -2,7 +2,9 @@ package main
 
 import (
 	"context"
-	"errors"
+	"os"
+	"path/filepath"
+	"time"
 
 	downloadhttp "landing-page-business-suite-api/handlers/delivery"
 	"landing-page-business-suite-api/internal/commerce"
@@ -28,17 +30,6 @@ func downloadAdminAssetDependencies(downloads *delivery.CatalogService, hosting 
 	deps.GetChannelHead = downloads.GetChannelHead
 	deps.SetChannelHalt = downloads.SetChannelHalt
 	deps.RecoverChannel = downloads.RecoverChannel
-	deps.GetManagedAsset = func(bundleKey, appKey, platform string) (*downloadhttp.ManagedAsset, error) {
-		asset, err := downloads.GetAsset(bundleKey, appKey, platform)
-		if asset == nil || err != nil {
-			return nil, err
-		}
-		return &downloadhttp.ManagedAsset{BundleKey: asset.BundleKey, AppKey: asset.AppKey, Platform: asset.Platform, VariantKey: asset.VariantKey, ArtifactURL: asset.ArtifactURL, ArtifactSource: asset.ArtifactSource, ArtifactID: asset.ArtifactID, ReleaseVersion: asset.ReleaseVersion, ReleaseNotes: asset.ReleaseNotes, Checksum: asset.Checksum, RequiresEntitlement: asset.RequiresEntitlement, Metadata: asset.Metadata}, nil
-	}
-	deps.UpsertManagedAsset = func(ctx context.Context, asset downloadhttp.ManagedAsset) (any, error) {
-		return downloads.UpsertAsset(ctx, delivery.Asset{BundleKey: asset.BundleKey, AppKey: asset.AppKey, Platform: asset.Platform, VariantKey: asset.VariantKey, ArtifactURL: asset.ArtifactURL, ArtifactSource: asset.ArtifactSource, ArtifactID: asset.ArtifactID, ReleaseVersion: asset.ReleaseVersion, ReleaseNotes: asset.ReleaseNotes, Checksum: asset.Checksum, RequiresEntitlement: asset.RequiresEntitlement, Metadata: asset.Metadata})
-	}
-	deps.IsAssetNotFound = func(err error) bool { return errors.Is(err, delivery.ErrAssetNotFound) }
 	return deps
 }
 
@@ -48,6 +39,17 @@ func componentRegistrationDependencies(downloads *delivery.CatalogService, hosti
 		UpsertAsset: func(ctx context.Context, asset delivery.Asset) (*delivery.Asset, error) {
 			return downloads.UpsertAsset(ctx, asset)
 		},
-		DecodeJSON: decodeJSONBody, WriteError: writeJSONError, WriteData: writeJSONSuccessData,
+		SaveAppRelease: downloads.SaveAppRelease,
+		DecodeJSON:     decodeJSONBody, WriteError: writeJSONError, WriteData: writeJSONSuccessData,
+	}
+}
+
+// appListDependencies is the production composition of the list of apps.
+func appListDependencies(downloads *delivery.CatalogService, hosting *delivery.Service, plans *commerce.PlanService) downloadhttp.AppListDependencies {
+	return downloadhttp.AppListDependencies{
+		BundleKey: plans.BundleKey, Catalog: downloads, Storage: hosting, Now: time.Now,
+		PublicKey: func() ([]byte, error) {
+			return os.ReadFile(filepath.Join(os.Getenv("VROOLI_ROOT"), "install", "vrooli-release.pub"))
+		},
 	}
 }

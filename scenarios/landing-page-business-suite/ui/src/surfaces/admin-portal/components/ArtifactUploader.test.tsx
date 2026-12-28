@@ -54,9 +54,9 @@ describe('ArtifactUploader', () => {
 
     await waitFor(() => { expect(api.presignDownloadArtifactUploadAdmin).toHaveBeenCalledWith(expect.objectContaining({ app_key: 'desktop-app', platform: 'windows', release_version: '1.2.3' })); });
     expect(fetch).toHaveBeenCalledWith('https://storage.example.test/upload', expect.objectContaining({ method: 'PUT', body: installer }));
-    await waitFor(() => { expect(api.commitDownloadArtifactAdmin).toHaveBeenCalledWith(expect.objectContaining({ bucket: 'releases', set_as_current: true })); });
+    await waitFor(() => { expect(api.commitDownloadArtifactAdmin).toHaveBeenCalledWith(expect.objectContaining({ bucket: 'releases' })); });
     expect(onUploadComplete).toHaveBeenCalledWith(42);
-    expect(await screen.findByText(/Uploaded desktop-win-v1.2.3.exe and set as latest version/)).toBeInTheDocument();
+    expect(await screen.findByText(/Uploaded desktop-win-v1.2.3.exe.*Promote it in Deployment Manager/)).toBeInTheDocument();
   });
 
   it('retains the selected file and surfaces storage upload errors for correction', async () => {
@@ -69,14 +69,14 @@ describe('ArtifactUploader', () => {
     expect(api.commitDownloadArtifactAdmin).not.toHaveBeenCalled();
   });
 
-  it('allows release managers to override detected metadata and avoid replacing the current artifact', async () => {
+  it('allows release managers to override detected metadata before staging an upload', async () => {
     vi.mocked(fetch).mockResolvedValue(new Response('', { status: 200 }));
     render(<ArtifactUploader apps={apps} />);
     selectInstaller();
     const [, platform] = screen.getAllByRole('combobox');
     fireEvent.change(platform!, { target: { value: 'linux' } });
     fireEvent.change(screen.getByPlaceholderText('e.g. 2.1.0'), { target: { value: '1.2.4' } });
-    fireEvent.click(screen.getByRole('checkbox'));
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     expect(screen.getByText('Detected: WINDOWS (changed)')).toBeInTheDocument();
     expect(screen.getByText('Detected: v1.2.3 (changed)')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Upload' }));
@@ -85,7 +85,7 @@ describe('ArtifactUploader', () => {
       platform: 'linux', release_version: '1.2.4',
     })); });
     await waitFor(() => { expect(api.commitDownloadArtifactAdmin).toHaveBeenCalledWith(expect.objectContaining({
-      platform: 'linux', release_version: '1.2.4', set_as_current: false,
+      platform: 'linux', release_version: '1.2.4',
     })); });
   });
 

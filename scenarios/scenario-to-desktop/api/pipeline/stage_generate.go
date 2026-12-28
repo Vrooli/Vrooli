@@ -369,6 +369,10 @@ func (s *GenerateStage) waitForGeneration(ctx context.Context, buildID string, i
 	if initialStatus.Status == BuildStatusReady && initialStatus.OutputPath != "" {
 		return initialStatus.OutputPath, nil
 	}
+	// Input refused before the build was stored has no store entry to poll.
+	if initialStatus.Status == BuildStatusFailed && len(initialStatus.ErrorLog) > 0 {
+		return "", fmt.Errorf("generation failed: %s", initialStatus.ErrorLog[len(initialStatus.ErrorLog)-1])
+	}
 
 	// If still building, wait with timeout
 	timeout := time.After(DefaultGenerationTimeout)

@@ -74,6 +74,55 @@ func TestSQLiteRepositoryPersistsCredentialReceiptMetadata(t *testing.T) {
 	}
 }
 
+type anyNode struct{}
+
+func (anyNode) NodeKind(context.Context, string) (string, error) { return "worker", nil }
+
+func TestAReceiptCountsOnlyForTheNewestKeySent(t *testing.T) {
+	db, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "grants.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	if _, err := db.Exec(schemaSQL); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	service := NewService(NewSQLiteRepository(db, time.Now), anyNode{}, time.Now)
+	grant, err := service.Create(ctx, CreateInput{NodeID: "node-1", LogicalID: "vrooli/test", Field: "token", Class: ClassUserPrompt, Retention: RetentionDurable})
+	if err != nil {
+		t.Fatal(err)
+	}
+	newest, _, err := service.Rotate(ctx, "vrooli/test", "token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	acknowledged := func() int64 {
+		t.Helper()
+		now, err := service.Get(ctx, grant.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return now.AckedGeneration
+	}
+
+	if err := service.RecordCredentialReceipt(ctx, grant.ID, "node-1", grant.Generation, true, ""); err != nil {
+		t.Errorf("a receipt that was overtaken is refused: %v", err)
+	}
+	if err := service.RecordCredentialReceipt(ctx, grant.ID, "node-1", newest+1, true, ""); err == nil {
+		t.Error("a receipt for a key that was never sent is taken")
+	}
+	if got := acknowledged(); got != 0 {
+		t.Errorf("generation %d counts as arrived before the newest key did", got)
+	}
+	if err := service.RecordCredentialReceipt(ctx, grant.ID, "node-1", newest, true, ""); err != nil {
+		t.Fatal(err)
+	}
+	if got := acknowledged(); got != newest {
+		t.Errorf("generation %d counts as arrived, not %d", got, newest)
+	}
+}
+
 func TestSQLiteRepositoryTracksPendingAndAcknowledgedPurge(t *testing.T) {
 	db, err := sql.Open("sqlite", ":memory:")
 	if err != nil {
@@ -185,5 +234,83 @@ func TestSQLiteMutationReceiptsReplayAcrossRestartAndRefuseChangedBindings(t *te
 	staleRevoke.ExpectedRevision = 1
 	if _, _, err = repo.RevokeWithReceipt(context.Background(), grant.ID, staleRevoke); !errors.Is(err, ErrGrantRevisionConflict) {
 		t.Fatalf("stale revision=%v", err)
+	}
+}
+
+func TestAnAddressCanBeGrantedAgainAfterItWasTakenBack(t *testing.T) {
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	db.SetMaxOpenConns(1)
+	t.Cleanup(func() { _ = db.Close() })
+	if _, err := db.Exec(schemaSQL); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	service := NewService(NewSQLiteRepository(db, nil), fakeNodes{kind: "worker"}, nil)
+	ask := CreateInput{NodeID: "attic", LogicalID: "vrooli/test", Field: "token", Class: ClassUserPrompt, Retention: RetentionDurable}
+	last := int64(0)
+	for range 4 {
+		grant, err := service.Create(ctx, ask)
+		if err != nil {
+			t.Fatal(err)
+		}
+		active, found, err := service.Active(ctx, "attic", "vrooli/test", "token")
+		if err != nil || !found || active.ID != grant.ID || active.Generation != grant.Generation {
+			t.Fatalf("active=%+v found=%v err=%v want %+v", active, found, err, grant)
+		}
+		// A node ignores a generation it has already purged.
+		if grant.Generation <= last {
+			t.Fatalf("generation %d after %d", grant.Generation, last)
+		}
+		rotated, _, err := service.Rotate(ctx, "vrooli/test", "token")
+		if err != nil || rotated <= grant.Generation {
+			t.Fatalf("rotated to %d from %d: %v", rotated, grant.Generation, err)
+		}
+		last = rotated
+		if err := service.Revoke(ctx, grant.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// A key that was deleted on the other computer can be sent again, and what that
+// computer said about the last one is not taken for an answer about this one.
+func TestAskingAgainForAGrantSendsTheKeyAgain(t *testing.T) {
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	db.SetMaxOpenConns(1)
+	t.Cleanup(func() { _ = db.Close() })
+	if _, err := db.Exec(schemaSQL); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	repo := NewSQLiteRepository(db, nil)
+	service := NewService(repo, fakeNodes{kind: "worker"}, nil)
+	ask := CreateInput{NodeID: "attic", LogicalID: "vrooli/test", Field: "token", Class: ClassUserPrompt, Retention: RetentionDurable}
+	first, err := service.Create(ctx, ask)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, accepted := range []bool{true, false} {
+		if err := repo.RecordReceipt(ctx, first.ID, first.Generation, accepted, "said about the last one", time.Now()); err != nil {
+			t.Fatal(err)
+		}
+		again, err := service.Create(ctx, ask)
+		if err != nil || again.ID != first.ID || again.Generation != first.Generation+1 {
+			t.Fatalf("asked again: %+v, %v", again, err)
+		}
+		stored, found, err := service.Active(ctx, "attic", "vrooli/test", "token")
+		if err != nil || !found || stored.Generation != again.Generation || stored.AckedGeneration != 0 || !stored.ReceiptAt.IsZero() || stored.ReceiptAccepted || stored.ReceiptReason != "" {
+			t.Fatalf("it is stored as %+v, %v", stored, err)
+		}
+		first = again
+	}
+	ask.Retention = RetentionEphemeral
+	if _, err := service.Create(ctx, ask); err == nil {
+		t.Error("a grant changed its kind without being taken back")
 	}
 }

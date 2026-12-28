@@ -1,18 +1,20 @@
 {
   "name": "landing-page-business-suite-desktop",
   "version": "1.1.0",
-  "description": "Generated landing page scenario from template 'landing-page-business-suite'",
-  "main": "dist/main.js",
+  "description": "Access your Silent Founder OS account on vrooli.com",
+  "main": "dist/website.js",
+  "desktop": { "mode": "external-server" },
   "author": "Vrooli Team <noreply@vrooli.com>",
   "homepage": "https://vrooli.com",
   "license": "MIT",
   "private": true,
   "scripts": {
     "build": "tsc",
+    "test:website": "npm run build && node --test tests/website.test.cjs",
     "build:watch": "tsc -w",
     "start": "electron .",
     "dev": "npm run build && electron .",
-    "dev:watch": "concurrently \"npm run build:watch\" \"wait-on dist/main.js && electron .\"",
+    "dev:watch": "concurrently \"npm run build:watch\" \"wait-on dist/website.js && electron .\"",
     "clean": "rimraf dist",
     "pack": "electron-builder --dir",
     "dist": "npm run build && electron-builder",
@@ -47,29 +49,14 @@
     "productName": "Silent Founder OS",
     "copyright": "Copyright © 2026 Vrooli Team",
     "afterPack": "scripts/post-build-windows.js",
-    "afterAllArtifactBuild": "scripts/sign-linux-artifacts.js",
     "directories": {
       "output": "dist-electron",
       "buildResources": "assets"
     },
     "files": [
-      "dist/**/*",
-      "native-extension.json",
-      "assets/**/*",
-      "src/splash.html",
-      "!**/*.ts",
-      "!**/tsconfig.json",
-      "!**/*.map"
-    ],
-    "beforePack": null,
-    "extraResources": [
-      {
-        "from": "../../ui/dist",
-        "to": "ui/dist",
-        "filter": [
-          "**/*"
-        ]
-      }
+      "dist/website.js",
+      "assets/icon.png",
+      "src/connection.html"
     ],
     "mac": {
       "category": "public.app-category.productivity",
@@ -127,7 +114,7 @@
       "desktop": {
         "entry": {
           "Name": "Silent Founder OS",
-          "Comment": "Generated landing page scenario from template 'landing-page-business-suite'",
+          "Comment": "Access your Silent Founder OS account on vrooli.com",
           "Categories": "Utility;",
           "StartupNotify": "true"
         }

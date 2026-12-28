@@ -302,3 +302,21 @@ func TestValidateKeyPathRejectsTraversal(t *testing.T) {
 		t.Errorf("expected in-dir path to be accepted, got %v", err)
 	}
 }
+
+// A rented server is started knowing only the key Bridge publishes. Enrolling it
+// as a Machine asks for that Machine's own key, which the server never saw.
+func TestFirstTouchWithoutPasswordUsesThePublishedKeyTheHostAlreadyKnows(t *testing.T) {
+	dir := t.TempDir()
+	seedKeypair(t, dir, "bridge-onboard")
+	seedKeypair(t, dir, "machine-m1")
+	runner := &scriptedRunner{queue: []runResult{
+		{res: Result{ExitCode: 255}, err: &SSHError{Category: ErrAuth, Message: "Permission denied"}}, // the Machine's key
+		{res: Result{Stdout: "ok"}}, // the published one
+	}}
+	svc := NewService(dir, WithRunner(runner), WithKeyCopier(&recordingCopier{}))
+
+	res, err := svc.FirstTouch(context.Background(), FirstTouchRequest{Host: "h", User: "root", KeyName: "machine-m1"})
+	if err != nil || !res.OK || res.KeyPath != filepath.Join(dir, "bridge-onboard") {
+		t.Fatalf("%v %+v", err, res)
+	}
+}

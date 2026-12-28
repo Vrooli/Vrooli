@@ -27,7 +27,8 @@ func (n *NullRawMessage) Scan(value interface{}) error {
 	n.Valid = true
 	switch v := value.(type) {
 	case []byte:
-		n.Data = v
+		// The driver uses v again for the next row, also for another query.
+		n.Data = append([]byte(nil), v...)
 	case string:
 		n.Data = []byte(v)
 	default:
@@ -60,7 +61,8 @@ func (n *NullRawMessage) UnmarshalJSON(data []byte) error {
 		n.Valid = false
 		return nil
 	}
-	n.Data = data
+	// A decoder uses data again for what it reads next.
+	n.Data = append([]byte(nil), data...)
 	n.Valid = true
 	return nil
 }
@@ -277,12 +279,16 @@ type ListFilter struct {
 
 // CreateDeploymentRequest is the request body for creating a new deployment.
 type CreateDeploymentRequest struct {
-	Name            string            `json:"name,omitempty"`              // Optional, auto-generated if empty
-	Manifest        json.RawMessage   `json:"manifest"`                    // Required: deployment manifest
-	BundlePath      string            `json:"bundle_path,omitempty"`       // Optional: path to pre-built bundle
-	BundleSHA256    string            `json:"bundle_sha256,omitempty"`     // Optional: bundle checksum
-	BundleSizeBytes int64             `json:"bundle_size_bytes,omitempty"` // Optional: bundle size
-	ProvidedSecrets map[string]string `json:"provided_secrets,omitempty"`  // Optional: user-provided secrets (user_prompt class)
+	StagingOperationID      string            `json:"staging_operation_id,omitempty"`
+	StagingTargetID         string            `json:"staging_target_id,omitempty"`
+	CandidateReleaseDigest  string            `json:"candidate_release_digest,omitempty"`
+	CandidateSourceRevision string            `json:"candidate_source_revision,omitempty"`
+	Name                    string            `json:"name,omitempty"`              // Optional, auto-generated if empty
+	Manifest                json.RawMessage   `json:"manifest"`                    // Required: deployment manifest
+	BundlePath              string            `json:"bundle_path,omitempty"`       // Optional: path to pre-built bundle
+	BundleSHA256            string            `json:"bundle_sha256,omitempty"`     // Optional: bundle checksum
+	BundleSizeBytes         int64             `json:"bundle_size_bytes,omitempty"` // Optional: bundle size
+	ProvidedSecrets         map[string]string `json:"provided_secrets,omitempty"`  // Optional: user-provided secrets (user_prompt class)
 }
 
 // ExecuteDeploymentRequest is the request body for executing a deployment.

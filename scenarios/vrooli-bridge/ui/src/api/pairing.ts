@@ -23,6 +23,9 @@ export interface PairingRequest {
   arch: string;
   endpoint: string;
   confirmationWords: string[];
+  /** A node this computer may already be. A hint, never proof. */
+  looksLikeNodeId: string;
+  looksLikeNodeName: string;
 }
 
 export interface PermissionPreset {

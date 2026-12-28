@@ -172,11 +172,11 @@ type pinnedTreeStub struct {
 	err            error
 }
 
-func (p *pinnedTreeStub) Snapshot(context.Context, *onboard.NodePlatform) (onboard.WorkingTreeSnapshot, error) {
+func (p *pinnedTreeStub) Snapshot(context.Context, *onboard.NodePlatform) (onboard.WorkingTreeSnapshot, func(), error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.snapshotCalls++
-	return onboard.WorkingTreeSnapshot{}, errors.New("pinned mode must not snapshot the working tree")
+	return onboard.WorkingTreeSnapshot{}, nil, errors.New("pinned mode must not snapshot the working tree")
 }
 
 func (p *pinnedTreeStub) Materialize(_ context.Context, revision string) (string, func(), error) {
@@ -313,4 +313,45 @@ func TestStart_PinnedDevelopmentFallsBackToSourceBuildWhenArtifactsUnavailable(t
 		}
 	}
 	require.True(t, sawSkip)
+}
+
+// A computer without Go runs what it was given, so files and program go together.
+func TestStart_WorkingTreeSendsFilesAndProgramTogetherOrNothing(t *testing.T) {
+	broken := errors.New("syntax error")
+	for name, tc := range map[string]struct {
+		buildErr                 error
+		buildErrTimes            int
+		digests                  []string
+		otherSource              int
+		state                    onboard.State
+		copies, ships, discarded int
+	}{
+		"both belong together":                          {state: onboard.StatePaired, copies: 1, ships: 1},
+		"copied halfway through somebody's change":      {buildErr: broken, buildErrTimes: 1, digests: []string{"half", "whole"}, state: onboard.StatePaired, copies: 2, ships: 1},
+		"these files don't build":                       {buildErr: broken, state: onboard.StateFailed, copies: 2},
+		"other files each time, and none of them do":    {buildErr: broken, digests: []string{"1", "2", "3", "4"}, state: onboard.StateFailed, copies: 3},
+		"other files arrived than those it is built of": {otherSource: 1, state: onboard.StateFailed, copies: 1, ships: 1, discarded: 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			driver := &mocks.FakeSSHDriver{RunBootstrapMarkers: successMarkers(testNodeID), OtherSourceTimes: tc.otherSource}
+			source := &mocks.FakeWorkingTreeSource{Digests: tc.digests, Snapshot_: onboard.WorkingTreeSnapshot{BaseHEAD: wtBase, Digest: "digest", RepoDir: "/cp/copy"}}
+			svc := onboard.NewService(mocks.NewFakeRepository(), driver, &mocks.FakeCodeIssuer{Code: testCode}, &mocks.FakeOnlineConfirmer{Online: true}, schedule.System(),
+				onboard.WithRevisionResolver(&fakeRevResolver{resolved: wtBase}),
+				onboard.WithWorkingTreeSource(source),
+				onboard.WithArtifactBuilder(&mocks.FakeArtifactBuilder{Err: tc.buildErr, ErrTimes: tc.buildErrTimes}),
+				onboard.WithNodeRevisionRecorder(&mocks.FakeNodeRevisionRecorder{}),
+				onboard.WithEnrollmentResolver(fixedEnrollmentResolver{nodeID: testNodeID, paired: true}),
+			)
+			in := validInput()
+			in.SourceMode = onboard.SourceModeWorkingTree
+			in.TargetRevision = ""
+			dec, err := svc.Start(context.Background(), in)
+			require.NoError(t, err)
+			require.Equal(t, tc.state, waitTerminal(t, svc, dec.OpID).State)
+			require.Equal(t, tc.copies, source.Calls)
+			require.Equal(t, tc.copies, source.Released, "every copy is given back")
+			require.Equal(t, tc.ships, driver.SyncTreeCalls)
+			require.Equal(t, tc.discarded, driver.DiscardArtifactsCalls)
+		})
+	}
 }

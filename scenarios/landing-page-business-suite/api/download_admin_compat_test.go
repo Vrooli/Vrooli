@@ -9,8 +9,7 @@ import (
 )
 
 type (
-	downloadAppRequest   = downloadhttp.AppRequest
-	downloadAssetRequest = downloadhttp.AssetRequest
+	downloadAppRequest = downloadhttp.AppRequest
 )
 
 func handleAdminListDownloadApps(d *delivery.CatalogService, p *commerce.PlanService) http.HandlerFunc {

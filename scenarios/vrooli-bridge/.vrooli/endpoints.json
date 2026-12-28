@@ -1,5 +1,5 @@
 {
-  "$schema": "../../../../scripts/scenarios/schemas/endpoints.schema.json",
+  "$schema": "../../test-genie/schemas/endpoints.schema.json",
   "version": "1.0.0",
   "endpoints": [
     {
@@ -43,6 +43,349 @@
           }
         }
       }
+    },
+    {
+      "id": "access_ask_for_more",
+      "path": "/vrooli.vrooli_bridge.v1.access.AccessService/AskForMore",
+      "method": "POST",
+      "summary": "Ask a computer to lift its own limit",
+      "description": "Sends one question to a person at a computer that limits itself. Without such a limit there is nothing to ask, and the message says so. Everybody known to Bridge may ask, an agent too. While one is open for this computer and level, that one is answered. After a no the same question waits a day.",
+      "category": "access",
+      "request": {
+        "type": "object",
+        "properties": {
+          "asked_by": "string (the app or person that asks)",
+          "level": "string (operate or full-control)",
+          "node_id": "string",
+          "reason": "string (plain words)"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "ask": "Ask"
+        }
+      },
+      "errors": [
+        {
+          "status": 400,
+          "code": "invalid_argument",
+          "description": "A field is missing or not known"
+        },
+        {
+          "status": 400,
+          "code": "failed_precondition",
+          "description": "It cannot be asked or answered now; the message says why"
+        },
+        {
+          "status": 401,
+          "code": "unauthenticated",
+          "description": "The caller is not known, or may not do this"
+        },
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "There is no such computer or question"
+        }
+      ],
+      "examples": [
+        {
+          "name": "Ask a computer to lift its own limit",
+          "curl": "curl http://localhost:${API_PORT}/vrooli.vrooli_bridge.v1.access.AccessService/AskForMore -H 'Authorization: Bearer <token>' -H 'Content-Type: application/json' -d '{}'"
+        }
+      ]
+    },
+    {
+      "id": "access_get_ask",
+      "path": "/vrooli.vrooli_bridge.v1.access.AccessService/GetAsk",
+      "method": "POST",
+      "summary": "Read what became of a question",
+      "description": "Waiting, allowed, refused or expired, and whether it reached that computer.",
+      "category": "access",
+      "request": {
+        "type": "object",
+        "properties": {
+          "id": "string"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "ask": "Ask"
+        }
+      },
+      "errors": [
+        {
+          "status": 400,
+          "code": "invalid_argument",
+          "description": "A field is missing or not known"
+        },
+        {
+          "status": 400,
+          "code": "failed_precondition",
+          "description": "It cannot be asked or answered now; the message says why"
+        },
+        {
+          "status": 401,
+          "code": "unauthenticated",
+          "description": "The caller is not known, or may not do this"
+        },
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "There is no such computer or question"
+        }
+      ],
+      "examples": [
+        {
+          "name": "Read what became of a question",
+          "curl": "curl http://localhost:${API_PORT}/vrooli.vrooli_bridge.v1.access.AccessService/GetAsk -H 'Authorization: Bearer <token>' -H 'Content-Type: application/json' -d '{}'"
+        }
+      ]
+    },
+    {
+      "id": "access_list_asks",
+      "path": "/vrooli.vrooli_bridge.v1.access.AccessService/ListAsks",
+      "method": "POST",
+      "summary": "List what was asked from here",
+      "description": "Newest first, of one computer or of all.",
+      "category": "access",
+      "request": {
+        "type": "object",
+        "properties": {
+          "node_id": "string (empty means all)"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "asks": "array<Ask>"
+        }
+      },
+      "errors": [
+        {
+          "status": 400,
+          "code": "invalid_argument",
+          "description": "A field is missing or not known"
+        },
+        {
+          "status": 400,
+          "code": "failed_precondition",
+          "description": "It cannot be asked or answered now; the message says why"
+        },
+        {
+          "status": 401,
+          "code": "unauthenticated",
+          "description": "The caller is not known, or may not do this"
+        },
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "There is no such computer or question"
+        }
+      ],
+      "examples": [
+        {
+          "name": "List what was asked from here",
+          "curl": "curl http://localhost:${API_PORT}/vrooli.vrooli_bridge.v1.access.AccessService/ListAsks -H 'Authorization: Bearer <token>' -H 'Content-Type: application/json' -d '{}'"
+        }
+      ]
+    },
+    {
+      "id": "access_list_received",
+      "path": "/vrooli.vrooli_bridge.v1.access.AccessService/ListReceivedAsks",
+      "method": "POST",
+      "summary": "List what other computers ask of this one",
+      "description": "Only what waits for an answer, and the limit of this computer: who set it, and when.",
+      "category": "access",
+      "request": {
+        "type": "object"
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "allowed_level": "string (look-only, operate or full-control)",
+          "asks": "array<Ask>",
+          "joined": "bool",
+          "limit_set_at": "timestamp",
+          "limit_set_by": "string",
+          "limit_unreadable": "bool"
+        }
+      },
+      "errors": [
+        {
+          "status": 400,
+          "code": "invalid_argument",
+          "description": "A field is missing or not known"
+        },
+        {
+          "status": 400,
+          "code": "failed_precondition",
+          "description": "It cannot be asked or answered now; the message says why"
+        },
+        {
+          "status": 401,
+          "code": "unauthenticated",
+          "description": "The caller is not known, or may not do this"
+        },
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "There is no such computer or question"
+        }
+      ],
+      "examples": [
+        {
+          "name": "List what other computers ask of this one",
+          "curl": "curl http://localhost:${API_PORT}/vrooli.vrooli_bridge.v1.access.AccessService/ListReceivedAsks -H 'Authorization: Bearer <token>' -H 'Content-Type: application/json' -d '{}'"
+        }
+      ]
+    },
+    {
+      "id": "access_answer_received",
+      "path": "/vrooli.vrooli_bridge.v1.access.AccessService/AnswerReceivedAsk",
+      "method": "POST",
+      "summary": "Say yes or no to another computer",
+      "description": "Only a verified person, never an agent. A yes lifts the limit as far as was asked.",
+      "category": "access",
+      "request": {
+        "type": "object",
+        "properties": {
+          "allow": "bool",
+          "id": "string"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "ask": "Ask"
+        }
+      },
+      "errors": [
+        {
+          "status": 400,
+          "code": "invalid_argument",
+          "description": "A field is missing or not known"
+        },
+        {
+          "status": 400,
+          "code": "failed_precondition",
+          "description": "It cannot be asked or answered now; the message says why"
+        },
+        {
+          "status": 401,
+          "code": "unauthenticated",
+          "description": "The caller is not known, or may not do this"
+        },
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "There is no such computer or question"
+        }
+      ],
+      "examples": [
+        {
+          "name": "Say yes or no to another computer",
+          "curl": "curl http://localhost:${API_PORT}/vrooli.vrooli_bridge.v1.access.AccessService/AnswerReceivedAsk -H 'Authorization: Bearer <token>' -H 'Content-Type: application/json' -d '{}'"
+        }
+      ]
+    },
+    {
+      "id": "access_set_limit",
+      "path": "/vrooli.vrooli_bridge.v1.access.AccessService/SetLimit",
+      "method": "POST",
+      "summary": "Limit what the first computer may do here",
+      "description": "Counts at once, also for what is running. full-control takes the limit away. Only a verified person at this computer, never an agent and never through the first computer.",
+      "category": "access",
+      "request": {
+        "type": "object",
+        "properties": {
+          "level": "string (look-only, operate or full-control)"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "allowed_level": "string"
+        }
+      },
+      "errors": [
+        {
+          "status": 400,
+          "code": "invalid_argument",
+          "description": "A field is missing or not known"
+        },
+        {
+          "status": 400,
+          "code": "failed_precondition",
+          "description": "It cannot be asked or answered now; the message says why"
+        },
+        {
+          "status": 401,
+          "code": "unauthenticated",
+          "description": "The caller is not known, or may not do this"
+        },
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "There is no such computer or question"
+        }
+      ],
+      "examples": [
+        {
+          "name": "Limit what the first computer may do here",
+          "curl": "curl http://localhost:${API_PORT}/vrooli.vrooli_bridge.v1.access.AccessService/SetLimit -H 'Authorization: Bearer <token>' -H 'Content-Type: application/json' -d '{\"level\":\"operate\"}'"
+        }
+      ]
+    },
+    {
+      "id": "access_report_answer",
+      "path": "/vrooli.vrooli_bridge.v1.access.AccessService/ReportAnswer",
+      "method": "POST",
+      "summary": "Bring an answer back",
+      "description": "Called by the node agent with its node proof.",
+      "category": "access",
+      "request": {
+        "type": "object",
+        "properties": {
+          "allowed": "bool",
+          "answered_at": "timestamp (absent means that it only arrived)",
+          "answered_by": "string",
+          "ask_id": "string",
+          "node_id": "string"
+        }
+      },
+      "response": {
+        "type": "object"
+      },
+      "errors": [
+        {
+          "status": 400,
+          "code": "invalid_argument",
+          "description": "A field is missing or not known"
+        },
+        {
+          "status": 400,
+          "code": "failed_precondition",
+          "description": "It cannot be asked or answered now; the message says why"
+        },
+        {
+          "status": 401,
+          "code": "unauthenticated",
+          "description": "The caller is not known, or may not do this"
+        },
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "There is no such computer or question"
+        }
+      ],
+      "examples": [
+        {
+          "name": "Bring an answer back",
+          "curl": "curl http://localhost:${API_PORT}/vrooli.vrooli_bridge.v1.access.AccessService/ReportAnswer -H 'Authorization: Bearer <token>' -H 'Content-Type: application/json' -d '{}'"
+        }
+      ]
     },
     {
       "id": "artifacts_distribute_artifact",
@@ -273,6 +616,860 @@
           "curl": "curl http://localhost:${API_PORT}/vrooli.vrooli_bridge.v1.artifacts.ArtifactsService/GetRunArtifact -H 'Authorization: Bearer <token>' -H 'Content-Type: application/json' -d '{\"run_id\":\"run-123\",\"name\":\"screenshot.png\"}'"
         }
       ]
+    },
+    {
+      "id": "artifacts_start_closure_shipment",
+      "path": "/vrooli.vrooli_bridge.v1.artifacts.ArtifactsService/StartClosureShipment",
+      "method": "POST",
+      "summary": "Ship one selected dependency closure to a Bridge node",
+      "description": "Owner-gated closure shipment bound to an owner-issued onboarding handoff. Bridge resolves the same owner's durable selection receipt and current Machine/Node generation, verifies exact archive inventory, persists intent, and advances one authenticated target state transition at a time. Retries reattach to the same receipt.",
+      "category": "artifacts",
+      "request": {
+        "type": "object",
+        "properties": {
+          "closure": "canonical api-core/coreset dependency closure",
+          "deployment_id": "handoff deployment fence",
+          "desired_revision": "handoff desired revision",
+          "destination": "relative target checkout path",
+          "enrollment_generation": "handoff enrollment fence",
+          "files": "exact path/hash/mode/size manifest",
+          "idempotency_key": "string",
+          "inventory_digest": "sha256 of exact file inventory",
+          "machine_id": "handoff machine fence",
+          "new_revision": "decimal onboarding desired_revision",
+          "node_id": "handoff node fence",
+          "prior_revision": "expected target revision",
+          "selection_digest": "onboarding selection digest",
+          "selection_receipt_ref": "vrooli-onboarding handoff reference",
+          "source_ref": "tar or tar.gz file/http source",
+          "target_id": "registered Bridge node and onboarding handoff node ID"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "closure_digest": "BR1 canonical graph digest",
+          "inventory_digest": "source file inventory digest",
+          "shipment_id": "durable Bridge shipment id",
+          "state": "prepared or observed target state"
+        }
+      },
+      "errors": [
+        {
+          "status": 400,
+          "code": "invalid_argument",
+          "description": "Invalid closure, manifest, or source archive"
+        },
+        {
+          "status": 401,
+          "code": "unauthenticated",
+          "description": "Owner token required"
+        },
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "Unknown target node"
+        },
+        {
+          "status": 409,
+          "code": "failed_precondition",
+          "description": "Revoked/stale target, digest mismatch, or policy rejection"
+        },
+        {
+          "status": 503,
+          "code": "unavailable",
+          "description": "Target channel is not connected or shipment coordinator is unavailable"
+        }
+      ]
+    },
+    {
+      "id": "artifacts_get_closure_shipment",
+      "path": "/vrooli.vrooli_bridge.v1.artifacts.ArtifactsService/GetClosureShipment",
+      "method": "POST",
+      "summary": "Read a durable closure shipment receipt",
+      "description": "Owner-gated receipt lookup by shipment ID or idempotency key, including destination-observed file inventory and active revision.",
+      "category": "artifacts",
+      "request": {
+        "type": "object",
+        "properties": {
+          "id": "shipment id or idempotency key (required)"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "receipt": "durable target-bound closure shipment receipt"
+        }
+      },
+      "errors": [
+        {
+          "status": 401,
+          "code": "unauthenticated",
+          "description": "Owner token required"
+        },
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "No closure shipment with that ID"
+        }
+      ]
+    },
+    {
+      "id": "artifacts_reconcile_closure_shipment",
+      "path": "/vrooli.vrooli_bridge.v1.artifacts.ArtifactsService/ReconcileClosureShipment",
+      "method": "POST",
+      "summary": "Reconcile a closure shipment with its target",
+      "description": "Owner-gated request for the bound target to re-report its durable shipment receipt after an ambiguous response. Read GetClosureShipment before advancing.",
+      "category": "artifacts",
+      "request": {
+        "type": "object",
+        "properties": {
+          "id": "shipment ID (required)"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "action": "reconcile",
+          "observed_state": "last persisted Bridge state",
+          "queued": "bool",
+          "shipment_id": "durable shipment ID"
+        }
+      },
+      "errors": [
+        {
+          "status": 401,
+          "code": "unauthenticated",
+          "description": "Owner token required"
+        },
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "No closure shipment with that ID"
+        },
+        {
+          "status": 409,
+          "code": "failed_precondition",
+          "description": "Target binding is stale, revoked, or unavailable"
+        }
+      ]
+    },
+    {
+      "id": "artifacts_rollback_closure_shipment",
+      "path": "/vrooli.vrooli_bridge.v1.artifacts.ArtifactsService/RollbackClosureShipment",
+      "method": "POST",
+      "summary": "Restore a closure shipment's prior target revision",
+      "description": "Owner-gated target request that compare-and-swaps the active revision back to the shipment's prior revision; the authenticated target receipt is the result authority.",
+      "category": "artifacts",
+      "request": {
+        "type": "object",
+        "properties": {
+          "id": "shipment ID (required)"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "action": "rollback",
+          "observed_state": "last persisted Bridge state",
+          "queued": "bool",
+          "shipment_id": "durable shipment ID"
+        }
+      },
+      "errors": [
+        {
+          "status": 401,
+          "code": "unauthenticated",
+          "description": "Owner token required"
+        },
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "No closure shipment with that ID"
+        },
+        {
+          "status": 409,
+          "code": "failed_precondition",
+          "description": "No rollbackable state or target binding is stale/revoked"
+        }
+      ]
+    },
+    {
+      "id": "artifacts_send_folder",
+      "path": "/vrooli.vrooli_bridge.v1.artifacts.ArtifactsService/SendFolder",
+      "method": "POST",
+      "summary": "Send a folder to a computer",
+      "description": "Copies a folder on this computer to a joined one, resuming after a lost connection. Every file is read back there before it appears. Answers at once; read the transfer by id. The same key returns the same transfer.",
+      "category": "artifacts",
+      "request": {
+        "type": "object",
+        "properties": {
+          "here_path": "full path on this computer (required)",
+          "idempotency_key": "string (required)",
+          "if_there": "refuse (default), replace or keep_both",
+          "node_id": "string (required)",
+          "there_path": "name in the node's files folder, or a full path with full control (required)"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "transfer": "FolderTransfer: id, state (sending, sent, returning, home, waiting, failed), reason, place, bytes, done_bytes"
+        }
+      },
+      "errors": [
+        {
+          "status": 400,
+          "code": "invalid_argument",
+          "description": "A path, time or id cannot be used. The message names the field"
+        },
+        {
+          "status": 401,
+          "code": "unauthenticated",
+          "description": "A person, or an app with vrooli-bridge:dispatch, is required"
+        },
+        {
+          "status": 403,
+          "code": "permission_denied",
+          "description": "The computer has not allowed files at that path"
+        },
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "Unknown computer or transfer"
+        },
+        {
+          "status": 409,
+          "code": "already_exists",
+          "description": "The key was used for another folder"
+        },
+        {
+          "status": 412,
+          "code": "failed_precondition",
+          "description": "The computer was removed"
+        }
+      ]
+    },
+    {
+      "id": "artifacts_return_folder",
+      "path": "/vrooli.vrooli_bridge.v1.artifacts.ArtifactsService/ReturnFolder",
+      "method": "POST",
+      "summary": "Bring a folder back from a computer",
+      "description": "Copies a folder from a joined computer to this one. With leave_at it is only prepared: at that time the node sends it by itself, to standby_node_id when this computer does not answer.",
+      "category": "artifacts",
+      "request": {
+        "type": "object",
+        "properties": {
+          "expect_bytes": "int64",
+          "here_path": "full path on this computer (required)",
+          "idempotency_key": "string (required)",
+          "if_there": "refuse (default), replace or keep_both",
+          "leave_at": "timestamp",
+          "leave_out_home": "bool, for . as there_path: leave out folders that were sent, came home and have not changed since",
+          "node_id": "string (required)",
+          "standby_node_id": "string",
+          "there_path": "string (required)"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "transfer": "FolderTransfer: id, state (sending, sent, returning, home, waiting, failed), reason, place, bytes, done_bytes"
+        }
+      },
+      "errors": [
+        {
+          "status": 400,
+          "code": "invalid_argument",
+          "description": "A path, time or id cannot be used. The message names the field"
+        },
+        {
+          "status": 401,
+          "code": "unauthenticated",
+          "description": "A person, or an app with vrooli-bridge:dispatch, is required"
+        },
+        {
+          "status": 403,
+          "code": "permission_denied",
+          "description": "The computer has not allowed files at that path"
+        },
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "Unknown computer or transfer"
+        },
+        {
+          "status": 409,
+          "code": "already_exists",
+          "description": "The key was used for another folder"
+        },
+        {
+          "status": 412,
+          "code": "failed_precondition",
+          "description": "The computer was removed"
+        }
+      ]
+    },
+    {
+      "id": "artifacts_start_folder_return",
+      "path": "/vrooli.vrooli_bridge.v1.artifacts.ArtifactsService/StartFolderReturn",
+      "method": "POST",
+      "summary": "Bring a prepared folder back now",
+      "description": "Starts a return that was prepared with leave_at.",
+      "category": "artifacts",
+      "request": {
+        "type": "object",
+        "properties": {
+          "id": "string (required)"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "transfer": "FolderTransfer: id, state (sending, sent, returning, home, waiting, failed), reason, place, bytes, done_bytes"
+        }
+      },
+      "errors": [
+        {
+          "status": 400,
+          "code": "invalid_argument",
+          "description": "A path, time or id cannot be used. The message names the field"
+        },
+        {
+          "status": 401,
+          "code": "unauthenticated",
+          "description": "A person, or an app with vrooli-bridge:dispatch, is required"
+        },
+        {
+          "status": 403,
+          "code": "permission_denied",
+          "description": "The computer has not allowed files at that path"
+        },
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "Unknown computer or transfer"
+        },
+        {
+          "status": 409,
+          "code": "already_exists",
+          "description": "The key was used for another folder"
+        },
+        {
+          "status": 412,
+          "code": "failed_precondition",
+          "description": "The computer was removed"
+        }
+      ]
+    },
+    {
+      "id": "artifacts_change_folder_return",
+      "path": "/vrooli.vrooli_bridge.v1.artifacts.ArtifactsService/ChangeFolderReturn",
+      "method": "POST",
+      "summary": "Change when a prepared folder leaves",
+      "description": "Moves the time, or names another computer to hold the files. Both computers learn it when they next answer.",
+      "category": "artifacts",
+      "request": {
+        "type": "object",
+        "properties": {
+          "expect_bytes": "int64",
+          "id": "string (required)",
+          "leave_at": "timestamp (required)",
+          "standby_node_id": "string, empty for none"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "transfer": "FolderTransfer: id, state (sending, sent, returning, home, waiting, failed), reason, place, bytes, done_bytes"
+        }
+      },
+      "errors": [
+        {
+          "status": 400,
+          "code": "invalid_argument",
+          "description": "A path, time or id cannot be used. The message names the field"
+        },
+        {
+          "status": 401,
+          "code": "unauthenticated",
+          "description": "A person, or an app with vrooli-bridge:dispatch, is required"
+        },
+        {
+          "status": 403,
+          "code": "permission_denied",
+          "description": "The computer has not allowed files at that path"
+        },
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "Unknown computer or transfer"
+        },
+        {
+          "status": 409,
+          "code": "already_exists",
+          "description": "The key was used for another folder"
+        },
+        {
+          "status": 412,
+          "code": "failed_precondition",
+          "description": "The computer was removed"
+        }
+      ]
+    },
+    {
+      "id": "artifacts_get_folder_transfer",
+      "path": "/vrooli.vrooli_bridge.v1.artifacts.ArtifactsService/GetFolderTransfer",
+      "method": "POST",
+      "summary": "Read a folder transfer",
+      "description": "State, progress, and where the files are.",
+      "category": "artifacts",
+      "request": {
+        "type": "object",
+        "properties": {
+          "id": "string (required)"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "transfer": "FolderTransfer: id, state (sending, sent, returning, home, waiting, failed), reason, place, bytes, done_bytes"
+        }
+      },
+      "errors": [
+        {
+          "status": 400,
+          "code": "invalid_argument",
+          "description": "A path, time or id cannot be used. The message names the field"
+        },
+        {
+          "status": 401,
+          "code": "unauthenticated",
+          "description": "A person, or an app with vrooli-bridge:dispatch, is required"
+        },
+        {
+          "status": 403,
+          "code": "permission_denied",
+          "description": "The computer has not allowed files at that path"
+        },
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "Unknown computer or transfer"
+        },
+        {
+          "status": 409,
+          "code": "already_exists",
+          "description": "The key was used for another folder"
+        },
+        {
+          "status": 412,
+          "code": "failed_precondition",
+          "description": "The computer was removed"
+        }
+      ]
+    },
+    {
+      "id": "artifacts_cancel_folder_transfer",
+      "path": "/vrooli.vrooli_bridge.v1.artifacts.ArtifactsService/CancelFolderTransfer",
+      "method": "POST",
+      "summary": "Cancel a folder transfer",
+      "description": "Stops it and removes what was staged on every computer, including files another computer holds. A folder that already arrived stays.",
+      "category": "artifacts",
+      "request": {
+        "type": "object",
+        "properties": {
+          "id": "string (required)"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "transfer": "FolderTransfer: id, state (sending, sent, returning, home, waiting, failed), reason, place, bytes, done_bytes"
+        }
+      },
+      "errors": [
+        {
+          "status": 400,
+          "code": "invalid_argument",
+          "description": "A path, time or id cannot be used. The message names the field"
+        },
+        {
+          "status": 401,
+          "code": "unauthenticated",
+          "description": "A person, or an app with vrooli-bridge:dispatch, is required"
+        },
+        {
+          "status": 403,
+          "code": "permission_denied",
+          "description": "The computer has not allowed files at that path"
+        },
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "Unknown computer or transfer"
+        },
+        {
+          "status": 409,
+          "code": "already_exists",
+          "description": "The key was used for another folder"
+        },
+        {
+          "status": 412,
+          "code": "failed_precondition",
+          "description": "The computer was removed"
+        }
+      ]
+    },
+    {
+      "id": "artifacts_remove_sent_folder",
+      "path": "/vrooli.vrooli_bridge.v1.artifacts.ArtifactsService/RemoveSentFolder",
+      "method": "POST",
+      "summary": "Remove a sent folder from the node",
+      "description": "Removes the folder a finished send made in the node's files folder, with all that is in it now. It stays when it was there before, replaced another one, or no longer carries the transfer's mark; stays_because says so.",
+      "category": "artifacts",
+      "request": {
+        "type": "object",
+        "properties": {
+          "id": "string (required)"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "transfer": "FolderTransfer: id, state (sending, sent, returning, home, waiting, failed), reason, place, bytes, done_bytes"
+        }
+      },
+      "errors": [
+        {
+          "status": 400,
+          "code": "invalid_argument",
+          "description": "A path, time or id cannot be used. The message names the field"
+        },
+        {
+          "status": 401,
+          "code": "unauthenticated",
+          "description": "A person, or an app with vrooli-bridge:dispatch, is required"
+        },
+        {
+          "status": 403,
+          "code": "permission_denied",
+          "description": "The computer has not allowed files at that path"
+        },
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "Unknown computer or transfer"
+        },
+        {
+          "status": 409,
+          "code": "already_exists",
+          "description": "The key was used for another folder"
+        },
+        {
+          "status": 412,
+          "code": "failed_precondition",
+          "description": "The computer was removed"
+        }
+      ]
+    },
+    {
+      "id": "artifacts_list_folder_transfers",
+      "path": "/vrooli.vrooli_bridge.v1.artifacts.ArtifactsService/ListFolderTransfers",
+      "method": "POST",
+      "summary": "List folder transfers",
+      "description": "Newest first.",
+      "category": "artifacts",
+      "request": {
+        "type": "object",
+        "properties": {
+          "limit": "int32",
+          "node_id": "string",
+          "unfinished": "bool"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "transfers": "array<FolderTransfer>"
+        }
+      },
+      "errors": [
+        {
+          "status": 400,
+          "code": "invalid_argument",
+          "description": "A path, time or id cannot be used. The message names the field"
+        },
+        {
+          "status": 401,
+          "code": "unauthenticated",
+          "description": "A person, or an app with vrooli-bridge:dispatch, is required"
+        },
+        {
+          "status": 403,
+          "code": "permission_denied",
+          "description": "The computer has not allowed files at that path"
+        },
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "Unknown computer or transfer"
+        },
+        {
+          "status": 409,
+          "code": "already_exists",
+          "description": "The key was used for another folder"
+        },
+        {
+          "status": 412,
+          "code": "failed_precondition",
+          "description": "The computer was removed"
+        }
+      ]
+    },
+    {
+      "id": "artifacts_check_folder_places",
+      "path": "/vrooli.vrooli_bridge.v1.artifacts.ArtifactsService/CheckFolderPlaces",
+      "method": "POST",
+      "summary": "Check where files could go",
+      "description": "Says whether files of this size fit on this computer and on another one, before anything is rented or ended.",
+      "category": "artifacts",
+      "request": {
+        "type": "object",
+        "properties": {
+          "bytes": "int64",
+          "here_path": "string (required)",
+          "standby_node_id": "string"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "places": "array<FolderPlace>: kind (here, standby), usable, reason, needs_bytes, has_bytes"
+        }
+      },
+      "errors": [
+        {
+          "status": 400,
+          "code": "invalid_argument",
+          "description": "A path, time or id cannot be used. The message names the field"
+        },
+        {
+          "status": 401,
+          "code": "unauthenticated",
+          "description": "A person, or an app with vrooli-bridge:dispatch, is required"
+        },
+        {
+          "status": 403,
+          "code": "permission_denied",
+          "description": "The computer has not allowed files at that path"
+        },
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "Unknown computer or transfer"
+        },
+        {
+          "status": 409,
+          "code": "already_exists",
+          "description": "The key was used for another folder"
+        },
+        {
+          "status": 412,
+          "code": "failed_precondition",
+          "description": "The computer was removed"
+        }
+      ]
+    },
+    {
+      "id": "artifacts_folder_hello",
+      "path": "/api/v1/channel/folders/hello",
+      "method": "GET",
+      "summary": "Check that a node is recognised",
+      "description": "Answers 204 to a joined node.",
+      "category": "artifacts",
+      "errors": [
+        {
+          "status": 401,
+          "code": "unauthenticated",
+          "description": "The X-Bridge-* proof of a joined node is required"
+        },
+        {
+          "status": 409,
+          "code": "refused",
+          "description": "JSON {reason, detail}; the reasons are listed in api-core/folders"
+        }
+      ],
+      "rest_exception": {
+        "reason": "ops_probe",
+        "note": "Node-facing. Contents travel as raw 2 MiB blocks with their hash in a header, which a generated client cannot stream or resume.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "artifacts_folder_block_get",
+      "path": "/api/v1/channel/folders/{id}/{part}/{block}",
+      "method": "GET",
+      "summary": "Collect one block of a folder",
+      "description": "part is manifest, pieces or content.",
+      "category": "artifacts",
+      "errors": [
+        {
+          "status": 401,
+          "code": "unauthenticated",
+          "description": "The X-Bridge-* proof of a joined node is required"
+        },
+        {
+          "status": 409,
+          "code": "refused",
+          "description": "JSON {reason, detail}; the reasons are listed in api-core/folders"
+        }
+      ],
+      "rest_exception": {
+        "reason": "ops_probe",
+        "note": "Node-facing. Contents travel as raw 2 MiB blocks with their hash in a header, which a generated client cannot stream or resume.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "binary",
+            "conformance": "transport_only"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "artifacts_folder_block_put",
+      "path": "/api/v1/channel/folders/{id}/{part}/{block}",
+      "method": "PUT",
+      "summary": "Bring one block of a folder",
+      "description": "A block that does not match its hash is refused and asked for again.",
+      "category": "artifacts",
+      "errors": [
+        {
+          "status": 401,
+          "code": "unauthenticated",
+          "description": "The X-Bridge-* proof of a joined node is required"
+        },
+        {
+          "status": 409,
+          "code": "refused",
+          "description": "JSON {reason, detail}; the reasons are listed in api-core/folders"
+        }
+      ],
+      "rest_exception": {
+        "reason": "ops_probe",
+        "note": "Node-facing. Contents travel as raw 2 MiB blocks with their hash in a header, which a generated client cannot stream or resume.",
+        "proto_payloads": {
+          "request": {
+            "transport": "binary",
+            "conformance": "transport_only"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "artifacts_folder_ask",
+      "path": "/api/v1/channel/folders/{id}/{verb}",
+      "method": "GET",
+      "summary": "Ask what is still wanted",
+      "description": "verb is progress.",
+      "category": "artifacts",
+      "errors": [
+        {
+          "status": 401,
+          "code": "unauthenticated",
+          "description": "The X-Bridge-* proof of a joined node is required"
+        },
+        {
+          "status": 409,
+          "code": "refused",
+          "description": "JSON {reason, detail}; the reasons are listed in api-core/folders"
+        }
+      ],
+      "rest_exception": {
+        "reason": "ops_probe",
+        "note": "Node-facing. Contents travel as raw 2 MiB blocks with their hash in a header, which a generated client cannot stream or resume.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "artifacts_folder_tell",
+      "path": "/api/v1/channel/folders/{id}/{verb}",
+      "method": "POST",
+      "summary": "Offer, finish or report a folder",
+      "description": "verb is offer, finish or report.",
+      "category": "artifacts",
+      "errors": [
+        {
+          "status": 401,
+          "code": "unauthenticated",
+          "description": "The X-Bridge-* proof of a joined node is required"
+        },
+        {
+          "status": 409,
+          "code": "refused",
+          "description": "JSON {reason, detail}; the reasons are listed in api-core/folders"
+        }
+      ],
+      "rest_exception": {
+        "reason": "ops_probe",
+        "note": "Node-facing. Contents travel as raw 2 MiB blocks with their hash in a header, which a generated client cannot stream or resume.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
     },
     {
       "id": "attached_pair",
@@ -614,6 +1811,43 @@
       ]
     },
     {
+      "id": "presence_report_closure_shipment_receipt",
+      "path": "/vrooli.vrooli_bridge.v1.presence.PresenceService/ReportClosureShipmentReceipt",
+      "method": "POST",
+      "summary": "Report dependency closure shipment state",
+      "description": "Node-facing: persists an authenticated receipt bound to the selected closure, exact file inventory and prior/new target revision.",
+      "category": "channel",
+      "request": {
+        "type": "object",
+        "properties": {
+          "receipt": "ClosureShipmentReceipt (shipment, target, graph+inventory digests, revisions, stage, state, actual files)"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accepted": "boolean"
+        }
+      },
+      "errors": [
+        {
+          "status": 400,
+          "code": "invalid_argument",
+          "description": "Missing closure shipment identity or invalid state"
+        },
+        {
+          "status": 401,
+          "code": "unauthenticated",
+          "description": "Missing or invalid target node proof"
+        },
+        {
+          "status": 412,
+          "code": "failed_precondition",
+          "description": "Receipt binding, transition or actual inventory digest is invalid"
+        }
+      ]
+    },
+    {
       "id": "presence_report_relay_response",
       "path": "/vrooli.vrooli_bridge.v1.presence.PresenceService/ReportRelayResponse",
       "method": "POST",
@@ -686,6 +1920,71 @@
           "description": "Correlation does not belong to this node"
         }
       ]
+    },
+    {
+      "id": "presence_report_interactive_signal_response",
+      "path": "/vrooli.vrooli_bridge.v1.presence.PresenceService/ReportInteractiveSignalResponse",
+      "method": "POST",
+      "summary": "Receive an authenticated interactive signal response",
+      "description": "Node-facing: returns bounded opaque SDP/ICE response bytes from the node-local Device Control companion to the waiting owner signal call.",
+      "category": "channel",
+      "request": {
+        "type": "object",
+        "properties": {
+          "response": "InteractiveSignalResponse (channel_id, node_id, lease_epoch, request_id, accepted, payload)"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accepted": "boolean"
+        }
+      },
+      "errors": [
+        {
+          "status": 400,
+          "code": "invalid_argument",
+          "description": "Missing interactive signal response identity"
+        },
+        {
+          "status": 401,
+          "code": "unauthenticated",
+          "description": "Missing or invalid node proof"
+        },
+        {
+          "status": 403,
+          "code": "permission_denied",
+          "description": "Response node identity does not match node proof"
+        }
+      ]
+    },
+    {
+      "id": "presence_report_companion_response",
+      "path": "/vrooli.vrooli_bridge.v1.presence.PresenceService/ReportCompanionResponse",
+      "method": "POST",
+      "summary": "Receive an authenticated companion lifecycle response",
+      "description": "Node-facing: returns the metadata-only observation for a Bridge-managed Device Control companion operation.",
+      "category": "channel",
+      "request": {
+        "type": "object",
+        "properties": {
+          "response": "CompanionResponse (operation_id, node_id, state, reason_code)"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "accepted": "boolean"
+        }
+      }
+    },
+    {
+      "id": "presence_read_service_binary",
+      "path": "/vrooli.vrooli_bridge.v1.presence.PresenceService/ReadServiceBinary",
+      "method": "POST",
+      "summary": "Give a node the program it was told to install",
+      "description": "Node-facing: returns up to 1 MiB of the program named by a pending service command. Requires the node proof, and serves only the node that command was sent to.",
+      "category": "channel"
     },
     {
       "id": "channel_session_frame",
@@ -976,6 +2275,46 @@
       }
     },
     {
+      "id": "companion_install",
+      "path": "/vrooli.vrooli_bridge.v1.companion.CompanionService/Install",
+      "method": "POST",
+      "summary": "Install a listed background program",
+      "description": "",
+      "category": "companion"
+    },
+    {
+      "id": "companion_inspect",
+      "path": "/vrooli.vrooli_bridge.v1.companion.CompanionService/Inspect",
+      "method": "POST",
+      "summary": "Inspect a listed background program",
+      "description": "",
+      "category": "companion"
+    },
+    {
+      "id": "companion_upgrade",
+      "path": "/vrooli.vrooli_bridge.v1.companion.CompanionService/Upgrade",
+      "method": "POST",
+      "summary": "Upgrade a listed background program",
+      "description": "",
+      "category": "companion"
+    },
+    {
+      "id": "companion_revoke",
+      "path": "/vrooli.vrooli_bridge.v1.companion.CompanionService/Revoke",
+      "method": "POST",
+      "summary": "Revoke a listed background program",
+      "description": "",
+      "category": "companion"
+    },
+    {
+      "id": "companion_remove",
+      "path": "/vrooli.vrooli_bridge.v1.companion.CompanionService/Remove",
+      "method": "POST",
+      "summary": "Remove a listed background program",
+      "description": "",
+      "category": "companion"
+    },
+    {
       "id": "credentialgrant_create",
       "path": "/vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService/CreateGrant",
       "method": "POST",
@@ -997,6 +2336,46 @@
       "method": "POST",
       "summary": "List credential grants",
       "description": "Owner-gated grant inventory with generation receipts.",
+      "category": "credential-grants"
+    },
+    {
+      "id": "credentialgrant_get",
+      "path": "/vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService/GetGrant",
+      "method": "POST",
+      "summary": "Get a credential grant",
+      "description": "Owner-authenticated, side-effect-free read of the active grant of one address on one node, with the node's receipt; never delivers credential values.",
+      "category": "credential-grants"
+    },
+    {
+      "id": "credentialgrant_metadata_list",
+      "path": "/vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService/ListGrantMetadata",
+      "method": "POST",
+      "summary": "List credential grant metadata",
+      "description": "Owner-authenticated, side-effect-free status projection for a node and expected enrollment generation; never delivers credential values.",
+      "category": "credential-grants"
+    },
+    {
+      "id": "credentialgrant_metadata_get",
+      "path": "/vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService/GetGrantMetadata",
+      "method": "POST",
+      "summary": "Get credential grant metadata",
+      "description": "Owner-authenticated, side-effect-free status projection for one opaque grant; never delivers credential values.",
+      "category": "credential-grants"
+    },
+    {
+      "id": "credentialgrant_create_receipt",
+      "path": "/vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService/CreateGrantWithReceipt",
+      "method": "POST",
+      "summary": "Create a credential grant with receipt",
+      "description": "Owner-authorized create with expected absence, stable request ID, enrollment binding, durable replay receipt, and retryable idempotent delivery until a target receipt is persisted.",
+      "category": "credential-grants"
+    },
+    {
+      "id": "credentialgrant_revoke_receipt",
+      "path": "/vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService/RevokeGrantWithReceipt",
+      "method": "POST",
+      "summary": "Revoke a credential grant with receipt",
+      "description": "Owner-authorized revoke with expected grant revision, stable request ID, enrollment binding, durable replay receipt, and retryable idempotent purge until a target receipt is persisted.",
       "category": "credential-grants"
     },
     {
@@ -1028,7 +2407,7 @@
       "path": "/vrooli.vrooli_bridge.v1.dispatch.DispatchService/DispatchJob",
       "method": "POST",
       "summary": "Dispatch a typed job to a node",
-      "description": "Validates {scenario, verb, args} against the manifest allowlist + the node's granted scopes, then creates a durable run, audits the dispatch, and pushes the typed job to the node. An undeclared/out-of-scope verb is rejected (and audited) before any run is created. Honours X-Dry-Run. Owner-gated.",
+      "description": "Validates {scenario, verb, args} against the manifest allowlist + the node's granted scopes, then creates a durable run, audits the dispatch, and pushes the typed job to the node. Human owners may dispatch directly; configured service principals need the exact vrooli-bridge:dispatch scope. An undeclared/out-of-scope verb is rejected (and audited) before any run is created. Honours X-Dry-Run.",
       "category": "dispatch",
       "request": {
         "type": "object",
@@ -1056,7 +2435,7 @@
         {
           "status": 401,
           "code": "unauthenticated",
-          "description": "Owner token required"
+          "description": "Authenticated owner or configured dispatch service principal required"
         },
         {
           "status": 403,
@@ -1083,6 +2462,89 @@
         {
           "name": "Dispatch a scenario test",
           "curl": "curl http://localhost:${API_PORT}/vrooli.vrooli_bridge.v1.dispatch.DispatchService/DispatchJob -H 'Authorization: Bearer <token>' -H 'Content-Type: application/json' -d '{\"node_id\":\"abc123\",\"scenario\":\"web-search\",\"verb\":\"scenario test\",\"args\":[\"web-search\"]}'"
+        }
+      ]
+    },
+    {
+      "id": "dispatch_hold_device_lease",
+      "path": "/vrooli.vrooli_bridge.v1.dispatch.DispatchService/HoldDeviceLease",
+      "method": "POST",
+      "summary": "Record a held device lease",
+      "description": "Records the short-lived reach record that lets a device-scoped dispatch run while the caller holds the lease token. Owner-gated.",
+      "category": "dispatch",
+      "request": {
+        "type": "object",
+        "properties": {
+          "device_id": "string (required)",
+          "lease_token": "string (required)",
+          "node_id": "string (required)",
+          "ttl_seconds": "int64"
+        }
+      },
+      "errors": [
+        {
+          "status": 400,
+          "code": "invalid_argument",
+          "description": "A required field is missing"
+        },
+        {
+          "status": 401,
+          "code": "unauthenticated",
+          "description": "Authenticated owner required"
+        }
+      ]
+    },
+    {
+      "id": "dispatch_release_device_lease",
+      "path": "/vrooli.vrooli_bridge.v1.dispatch.DispatchService/ReleaseDeviceLease",
+      "method": "POST",
+      "summary": "Drop a device's reach record",
+      "description": "Removes the reach record for a device. A token that does not match is a no-op, so teardown can always release. Owner-gated.",
+      "category": "dispatch",
+      "request": {
+        "type": "object",
+        "properties": {
+          "device_id": "string (required)",
+          "lease_token": "string (required)"
+        }
+      },
+      "errors": [
+        {
+          "status": 400,
+          "code": "invalid_argument",
+          "description": "A required field is missing"
+        },
+        {
+          "status": 401,
+          "code": "unauthenticated",
+          "description": "Authenticated owner required"
+        }
+      ]
+    },
+    {
+      "id": "dispatch_get_device_lease",
+      "path": "/vrooli.vrooli_bridge.v1.dispatch.DispatchService/GetDeviceLease",
+      "method": "POST",
+      "summary": "Check a held device lease",
+      "description": "Answers whether a token is currently held for a device, so a node can authorize a routed actuation against Bridge's record. Owner-gated.",
+      "category": "dispatch",
+      "request": {
+        "type": "object",
+        "properties": {
+          "device_id": "string (required)",
+          "lease_token": "string (required)"
+        }
+      },
+      "errors": [
+        {
+          "status": 400,
+          "code": "invalid_argument",
+          "description": "A required field is missing"
+        },
+        {
+          "status": 401,
+          "code": "unauthenticated",
+          "description": "Authenticated owner required"
         }
       ]
     },
@@ -1561,6 +3023,32 @@
       ]
     },
     {
+      "id": "machines_mac_login",
+      "path": "/api/v1/machines/mac-login",
+      "method": "POST",
+      "summary": "Check or open Apple Screen Sharing on a linked Mac",
+      "description": "A human owner can check availability, request one short-lived sign-in ticket or exchange it for the paired Apple stream.",
+      "category": "machines",
+      "rest_exception": {
+        "reason": "ops_probe",
+        "note": "An authenticated HTTP upgrade carries the Apple Remote Desktop protocol.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "binary",
+            "conformance": "transport_only"
+          },
+          "error": {
+            "transport": "none",
+            "conformance": "none"
+          }
+        }
+      }
+    },
+    {
       "id": "machines_create",
       "path": "/vrooli.vrooli_bridge.v1.machines.MachineService/CreateMachine",
       "method": "POST",
@@ -2026,6 +3514,22 @@
           "drift": "array<MachineDrift>"
         }
       }
+    },
+    {
+      "id": "machines_desktop_link",
+      "path": "/vrooli.vrooli_bridge.v1.machines.MachineService/SetDesktopLink",
+      "method": "POST",
+      "summary": "Use verified SSH for one enrolled Mac desktop",
+      "description": "Enable or stop a desktop link for a reviewed machine, node and generation. Owner only.",
+      "category": "machines"
+    },
+    {
+      "id": "machines_update_agent",
+      "path": "/vrooli.vrooli_bridge.v1.machines.MachineService/UpdatePairedAgent",
+      "method": "POST",
+      "summary": "Update the paired Mac agent",
+      "description": "Build on this controller, refresh the existing managed app and confirm reconnection without re-enrollment. Owner only.",
+      "category": "machines"
     },
     {
       "id": "machines_revoke_node",
@@ -3070,6 +4574,46 @@
       ]
     },
     {
+      "id": "readings_list_readings",
+      "path": "/vrooli.vrooli_bridge.v1.readings.ReadingsService/ListReadings",
+      "method": "POST",
+      "summary": "Read the four basics of joined machines",
+      "description": "Processor, memory, graphics memory and storage for each joined machine over the last hour. Owner-gated.",
+      "category": "readings",
+      "request": {
+        "type": "object",
+        "properties": {
+          "latest_only": "bool",
+          "looking": "bool (ask agents for a quicker pace)",
+          "node_ids": "array<string> (empty means every machine)"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "nodes": "array<NodeReadings>"
+        }
+      },
+      "errors": [
+        {
+          "status": 401,
+          "code": "unauthenticated",
+          "description": "Owner token required"
+        },
+        {
+          "status": 500,
+          "code": "internal",
+          "description": "Registry read failure"
+        }
+      ],
+      "examples": [
+        {
+          "name": "Newest readings",
+          "curl": "curl http://localhost:${API_PORT}/vrooli.vrooli_bridge.v1.readings.ReadingsService/ListReadings -H 'Authorization: Bearer <token>' -H 'Content-Type: application/json' -d '{\"latestOnly\":true}'"
+        }
+      ]
+    },
+    {
       "id": "relay_call",
       "path": "/vrooli.vrooli_bridge.v1.relay.RelayService/Call",
       "method": "POST",
@@ -3479,6 +5023,7 @@
           "last_candidate": "object",
           "local_api": "boolean",
           "port": "integer",
+          "profiles": "array",
           "reachability_mode": "string",
           "status": "string"
         }
@@ -3490,6 +5035,54 @@
           "request": {
             "transport": "none",
             "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "bridge-readiness-join-command",
+      "path": "/api/v1/readiness/join-command",
+      "method": "POST",
+      "summary": "Render exact machine-side node join commands",
+      "description": "Owner-only canonical rendering of the POSIX and Windows Bridge node join commands for the selected setup profile, node name, and endpoint. Pairing codes ride environment assignments, never join argv.",
+      "category": "system",
+      "request": {
+        "type": "BridgeJoinCommandRequest",
+        "properties": {
+          "endpoint": "string",
+          "install_base": "string",
+          "name": "string",
+          "os": "string",
+          "pairing_code": "string",
+          "profile": "string"
+        }
+      },
+      "response": {
+        "type": "BridgeJoinCommandResult",
+        "properties": {
+          "commands": "object",
+          "control_plane_url": "string",
+          "install_base_url": "string",
+          "os": "string",
+          "profile": "string",
+          "version": "string"
+        }
+      },
+      "rest_exception": {
+        "reason": "ops_probe",
+        "note": "Owner-only instruction rendering; no mutation or host contact.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
           },
           "response": {
             "transport": "json",
@@ -3732,6 +5325,54 @@
           }
         }
       }
+    },
+    {
+      "id": "runs_get_local_target_receipt",
+      "path": "/vrooli.vrooli_bridge.v1.runs.RunsService/GetLocalTargetReceipt",
+      "method": "POST",
+      "summary": "Reattach an explicitly local target receipt",
+      "description": "Projects a terminal durable Bridge run and persisted exit event into a local-fixture receipt. The response is always lane_eligible=false and cannot certify a QEMU, VPS, desktop, or mobile target. Owner-gated.",
+      "category": "runs",
+      "request": {
+        "type": "object",
+        "properties": {
+          "id": "string (required)"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "lane": "string",
+          "lane_eligible": "bool",
+          "provenance": "string",
+          "run_id": "string",
+          "status": "string",
+          "target_id": "string"
+        }
+      },
+      "errors": [
+        {
+          "status": 401,
+          "code": "unauthenticated",
+          "description": "Owner token required"
+        },
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "No run with that id"
+        },
+        {
+          "status": 500,
+          "code": "internal",
+          "description": "Repository read failure or incomplete terminal history"
+        }
+      ],
+      "examples": [
+        {
+          "name": "Reattach local receipt",
+          "curl": "curl http://localhost:${API_PORT}/vrooli.vrooli_bridge.v1.runs.RunsService/GetLocalTargetReceipt -H 'Authorization: Bearer <token>' -H 'Content-Type: application/json' -d '{\"id\":\"run-123\"}'"
+        }
+      ]
     },
     {
       "id": "runs_get_run",

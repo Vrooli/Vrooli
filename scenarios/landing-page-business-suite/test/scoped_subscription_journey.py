@@ -86,7 +86,7 @@ def sign_out(page, context):
 
 
 def show_account_from_return(page):
-    expect(page.get_by_role("heading", name="Check your subscription.")).to_be_visible()
+    expect(page.locator('[data-thank-you="checkout"]').get_by_role("heading", level=1)).to_be_visible()
     page.get_by_role("link", name="View your account", exact=True).click()
     expect(page.get_by_role("heading", name="Your account", exact=True)).to_be_visible()
 
@@ -151,7 +151,7 @@ def choose_workspace_pending_checkout(page, context, workspace, account):
     mail = context.request.get(base + "/__j15/mail")
     assert mail.ok, mail.status
     page.get_by_test_id("code-input").fill(mail.json()["code"])
-    expect(page.get_by_role("heading", name="Choose an account", exact=True)).to_be_visible()
+    expect(page.get_by_test_id("desktop-account-selection").get_by_role("heading", level=1)).to_be_visible()
     expect(page.get_by_role("button", name=re.compile("Personal account"))).to_be_visible()
     screenshot(page, "workspace-chooser")
     page.get_by_role("button", name=re.compile("Fixture workspace")).click()
@@ -300,6 +300,9 @@ with sync_playwright() as pw, video_options(video_output, viewport) as video:
     # This is the normal LPBS checkout deep link with the selected account.
     checkout_url = base + "/checkout?" + urlencode({"price_id": "price_at7_browser_bundle" if bundle_first else standalone_price, "business_account_id": account})
     payment = context.new_page() if switch_accounts or switch_workspace else page
+    checkout_results = []
+    payment.on("response", lambda response: checkout_results.append(response.status)
+               if response.url.endswith("/CreateCheckoutSession") else None)
     payment.goto(checkout_url)
     offer = payment.get_by_role("region", name="Plan details")
     expect(offer.get_by_role("heading", name="Business Suite" if bundle_first else standalone_name, exact=True)).to_be_visible()
@@ -314,7 +317,11 @@ with sync_playwright() as pw, video_options(video_output, viewport) as video:
     hold(payment, video_output, offer)
     assert context.request.post(base + "/__j15/checkout-proceed").status == 204
 
-    expect(payment.get_by_role("heading", name="Mock Stripe · test only")).to_be_visible()
+    try:
+        expect(payment.get_by_role("heading", name="Mock Stripe · test only")).to_be_visible(timeout=15000)
+    except AssertionError:
+        print("Checkout response statuses", checkout_results, "alerts", payment.get_by_role("alert").all_inner_texts())
+        raise
     if switch_accounts:
         start = time.monotonic()
         sign_out(page, context)
@@ -359,10 +366,10 @@ with sync_playwright() as pw, video_options(video_output, viewport) as video:
     hold(payment, video_output, payment.get_by_role("heading", name="Mock Stripe · test only"))
     start = time.monotonic()
     payment.get_by_role("button", name="Pay with test card").click()
-    expect(payment.get_by_role("heading", name="Check your subscription.")).to_be_visible()
+    expect(payment.locator('[data-thank-you="checkout"]').get_by_role("heading", level=1)).to_be_visible()
     provider_return = payment.url
     times["provider_return_ms"] = elapsed(start)
-    hold(payment, video_output, payment.get_by_role("heading", name="Check your subscription."))
+    hold(payment, video_output, payment.locator('[data-thank-you="checkout"]').get_by_role("heading", level=1))
     start = time.monotonic()
     show_account_from_return(payment)
     if switch_accounts and not pay_after_switch_back:

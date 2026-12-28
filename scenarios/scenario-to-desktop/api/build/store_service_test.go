@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"image"
+	"image/png"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -334,6 +336,7 @@ func buildLogContains(log []string, substr string) bool {
 
 func TestPerformScenarioDesktopBuild_ENOTEMPTYRecoveryEndToEnd(t *testing.T) {
 	service, buildID, desktopPath, nodeModulesPath, artifactPath, runner, logger := setupENOTEMPTYRecoveryTest(t)
+	writeBuildIcon(t, desktopPath, false)
 
 	service.PerformScenarioDesktopBuild(context.Background(), buildID, ScenarioBuildRequest{ScenarioName: "test-scenario", DesktopPath: desktopPath, Platforms: []string{"linux"}})
 
@@ -447,7 +450,7 @@ func TestPerformDesktopBuildRecordsSuccessfulAndFailedSteps(t *testing.T) {
 		}}
 		service := NewService(WithStore(store), WithCommandRunner(runner))
 
-		service.PerformDesktopBuild(context.Background(), "success", &BuildRequest{DesktopPath: t.TempDir()})
+		service.PerformDesktopBuild(context.Background(), "success", &BuildRequest{DesktopPath: writeBuildIcon(t, t.TempDir(), false)})
 		status, _ := store.Get("success")
 		if status.Status != "ready" || status.CompletedAt == nil || len(status.BuildLog) != 3 {
 			t.Fatalf("successful build status = %#v", status)
@@ -462,7 +465,7 @@ func TestPerformDesktopBuildRecordsSuccessfulAndFailedSteps(t *testing.T) {
 		}}
 		service := NewService(WithStore(store), WithCommandRunner(runner))
 
-		service.PerformDesktopBuild(context.Background(), "failure", &BuildRequest{DesktopPath: t.TempDir()})
+		service.PerformDesktopBuild(context.Background(), "failure", &BuildRequest{DesktopPath: writeBuildIcon(t, t.TempDir(), false)})
 		status, _ := store.Get("failure")
 		if status.Status != "failed" || status.CompletedAt == nil || len(status.ErrorLog) != 1 || len(runner.calls) != 1 {
 			t.Fatalf("failed build status = %#v; calls=%v", status, runner.calls)
@@ -484,7 +487,7 @@ func TestPerformScenarioDesktopBuildMarksCommonFailureForEveryPlatform(t *testin
 	}}}
 	service := NewService(WithStore(store), WithCommandRunner(runner))
 
-	service.PerformScenarioDesktopBuild(context.Background(), "common-failure", ScenarioBuildRequest{ScenarioName: "fixture", DesktopPath: t.TempDir(), Platforms: []string{"linux-amd64", "macos-arm64"}})
+	service.PerformScenarioDesktopBuild(context.Background(), "common-failure", ScenarioBuildRequest{ScenarioName: "fixture", DesktopPath: writeBuildIcon(t, t.TempDir(), false), Platforms: []string{"linux-amd64", "macos-arm64"}})
 	status, _ := store.Get("common-failure")
 	if status.Status != "failed" || status.CompletedAt == nil {
 		t.Fatalf("build status = %#v", status)
@@ -599,5 +602,39 @@ func TestWindowsBuildRequiresHostWineForIncompleteManagedBundle(t *testing.T) {
 	status, _ := store.Get("missing-wine")
 	if result := status.PlatformResults["windows-amd64"]; result == nil || result.Status != "skipped" {
 		t.Fatalf("missing host Wine must be reported before execution, got %+v", result)
+	}
+}
+
+func writeBuildIcon(t *testing.T, dir string, flat bool) string {
+	t.Helper()
+	img := image.NewGray(image.Rect(0, 0, 512, 512))
+	for i := range img.Pix {
+		if flat || i%512 < 256 {
+			img.Pix[i] = 123
+		}
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "assets"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	file, err := os.Create(filepath.Join(dir, "assets", "icon.png"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	if err := png.Encode(file, img); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+func TestScenarioBuildRejectsFlatIconBeforeRunningCommands(t *testing.T) {
+	store := NewStore()
+	store.Save(&Status{BuildID: "grey", Status: "building"})
+	runner := &mockCommandRunner{}
+	service := NewService(WithStore(store), WithCommandRunner(runner))
+	service.PerformScenarioDesktopBuild(context.Background(), "grey", ScenarioBuildRequest{DesktopPath: writeBuildIcon(t, t.TempDir(), true), Platforms: []string{"linux"}})
+	status, _ := store.Get("grey")
+	if status.Status != "failed" || !strings.Contains(strings.Join(status.ErrorLog, " "), "flat desktop icon") || len(runner.calls) != 0 {
+		t.Fatalf("flat icon reached packaging: %#v", status)
 	}
 }

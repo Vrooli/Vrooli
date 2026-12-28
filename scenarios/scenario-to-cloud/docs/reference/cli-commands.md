@@ -130,6 +130,22 @@ scenario-to-cloud deployment health [deployment_id] [--deployment "<value>"] [--
 scenario-to-cloud deployment rollback [deployment_id] [--deployment "<value>"] [--scenario "<value>"] [--environment "<value>"] [--domain "<value>"] [--host "<value>"] [--dry-run] [--confirm] [--preview-ref "<value>"] [--review-ref "<value>"] [--release-digest "<value>"] [--repair-bundle-sha256 "<value>"] [--expected-bundle-sha256 "<value>"] [--data-compatibility "<value>"] [--request-key "<value>"] [--json]
 ```
 
+### deployment update
+
+Reviewed candidate update preview and apply for an existing deployed target
+
+| Command | Effect | Agent-runnable | Binding | Description |
+|---|---|---|---|---|
+| `deployment update preview` | read | true | local | Compile a read-only candidate update preview bound to the existing deployment and target |
+| `deployment update apply` | destructive | true | local | Atomically admit the exact reviewed candidate update as a durable operation |
+
+Examples:
+
+```bash
+scenario-to-cloud deployment update preview [deployment_id] [--deployment "<value>"] [--scenario "<value>"] [--environment "<value>"] [--domain "<value>"] [--host "<value>"] [--manifest "<value>"] [--release-digest "<value>"] [--source-revision "<value>"] [--bundle "<value>"] [--candidate-id "<value>"] [--data-compatibility "<value>"] [--json]
+scenario-to-cloud deployment update apply [deployment_id] [--deployment "<value>"] [--scenario "<value>"] [--environment "<value>"] [--domain "<value>"] [--host "<value>"] [--manifest "<value>"] [--release-digest "<value>"] [--source-revision "<value>"] [--bundle "<value>"] [--candidate-id "<value>"] [--data-compatibility "<value>"] [--plan-digest "<value>"] [--request-key "<value>"] [--preflight] [--no-wait] [--timeout "<value>"] [--json]
+```
+
 ### deployment recovery-points
 
 Consistent recovery points and restore

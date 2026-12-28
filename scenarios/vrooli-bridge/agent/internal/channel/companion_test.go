@@ -15,6 +15,7 @@ import (
 	"connectrpc.com/connect"
 	"github.com/vrooli/api-core/localhttp"
 	"github.com/vrooli/platform-go/desktopowner"
+	"github.com/vrooli/platform-go/nodestate"
 	desktopv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop"
 	desktopconnect "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop/desktopv1connect"
 	channelv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/channel"
@@ -210,7 +211,10 @@ func TestCompanionSignedBridgeRequestRequiresOptInAndLiveOwner(t *testing.T) {
 	adapter := fixtureCompanion(t, "display-1", desktopv1.ReadinessState_READINESS_STATE_READY)
 	client, key := signedClient(t)
 	client.cfg.NodeID = "test-peer"
-	client.cfg.PresenceOnly = true
+	client.limit.StateDir = t.TempDir()
+	if err := nodestate.LimitAccess(client.limit.StateDir, nodestate.LevelLook, "me", time.Now()); err != nil {
+		t.Fatal(err)
+	}
 	client.baseCtx = t.Context()
 	client.desktopEndpoint = adapter.endpoint
 	replies := scenarioResponseCollector{response: make(chan *sharedv1.ScenarioResponse, 3)}
@@ -227,6 +231,9 @@ func TestCompanionSignedBridgeRequestRequiresOptInAndLiveOwner(t *testing.T) {
 	}
 	t.Setenv(desktopowner.OptInEnvironment, "")
 	client.handleServerFrame(signFrame(t, key, frame("unapproved")))
+	if reply := <-replies.response; reply.GetCorrelationId() != "unapproved" || !strings.HasPrefix(reply.GetError(), nodestate.LimitedHere) {
+		t.Fatalf("a limited computer shows its screen: %v", reply)
+	}
 	t.Setenv(desktopowner.OptInEnvironment, "1")
 	client.handleServerFrame(signFrame(t, key, frame("approved")))
 	select {
@@ -254,7 +261,10 @@ func TestCompanionWrongAccountPlacementReturnsNegativeReceipt(t *testing.T) {
 	c, key := signedClient(t)
 	c.cfg.NodeID = "approved-node"
 	c.now = time.Now
-	c.cfg.PresenceOnly = true
+	c.limit.StateDir = t.TempDir()
+	if err := nodestate.LimitAccess(c.limit.StateDir, nodestate.LevelLook, "me", time.Now()); err != nil {
+		t.Fatal(err)
+	}
 	collector := &companionPlacementCollector{rejected: make(chan *sharedv1.ArtifactReceipt, 1)}
 	c.rpc = collector
 	d := &channelv1.ArtifactDelivery{DistributionId: "dist", ItemId: "fixture", DestinationPath: newCompanionPaths(t.TempDir()).artifact, CompanionArtifact: true, Executable: true}

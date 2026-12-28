@@ -115,7 +115,8 @@ would actually commit to.
 ### Supplier and channel eligibility
 
 Hetzner, DigitalOcean, RunPod and Shadeform can be
-[connected](../../api/internal/provider/rentable/rentable.go) and bill the person directly. A successful
+[connected](../../api/internal/provider/rentable/rentable.go) and bill the person directly. RunPod can only be
+looked at: [renting there is refused](../internal/PROBLEMS.md#runpod-cannot-be-rented-from). A successful
 technical probe establishes connectivity only. Keep managed offers unavailable
 until the commercial owner records eligibility for the actual service, region,
 channel and billing account.

@@ -148,6 +148,41 @@ setup profiles so generated UI/CLI guidance stays in sync. See the
 [Add a Machine guide](../guides/add-a-machine.md) for the end-to-end flow and
 `vrooli-bridge pair list` / `pair approve` for owner approval.
 
+### Asking for more
+
+```bash
+vrooli-bridge access limit look-only       # on a joined computer, by a person: what the first one may do
+vrooli-bridge access ask <node> --level full-control --reason "To change apps there."
+vrooli-bridge access list                  # what was asked from here, and the answers
+vrooli-bridge access received              # on the asked computer: its limit, and what others ask
+vrooli-bridge access answer <id> --yes     # on the asked computer, by a person
+```
+
+### Folders
+
+| Command | Does |
+|---|---|
+| `artifacts check-folder` | Say whether files of a size fit here, and on a standby node |
+| `artifacts send-folder` | Send a folder to a node |
+| `artifacts return-folder` | Bring one back, now or at a time by itself |
+| `artifacts change-return`, `start-return` | Change a prepared return, or let it leave now |
+| `artifacts get-folder`, `list-folders` | State and progress |
+| `artifacts cancel-folder` | Stop one. What arrived only in part is removed; a folder that is in its place stays |
+| `artifacts remove-folder` | Remove from the node the folder a send made in its files folder, also when the send was cancelled as it arrived. One that was there before, replaced another, or lost its mark, stays |
+
+With `--wait` a command returns when the transfer settles, and its exit code is
+not zero when it failed. A name such as `films` is inside the node's own files
+folder and needs the node scope `vrooli-bridge:write`. A full path needs
+`vrooli-bridge:destructive`. `.` is the whole files folder. A limit set while a
+folder is on its way [ends it](../concepts/FLOWS.md#folder-transfer).
+
+### Readings and background programs
+
+| Command | Does |
+|---|---|
+| `readings list` | The newest reading of each joined machine. `--history` adds the last hour, `--node` picks one |
+| `companion install`, `inspect`, `remove` with `--service <id>` | Keep a [listed program](../operations/DEPLOYMENT.md#managed-services) of another app running on a node |
+
 ## Output contracts
 
 Every scenario command should render through one of three human

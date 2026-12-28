@@ -214,11 +214,11 @@ to control DNS responses.
 
 | Interface | Implementation | Purpose |
 |-----------|---------------|---------|
-| `secrets.Fetcher` | `secrets.Client` | Fetch secrets from secrets-manager service |
+| `secrets.Fetcher` | `secrets.Client` | Fetch secrets from deployment-manager service |
 
 **Methods:**
 - `FetchBundleSecrets(ctx, scenario, tier, resources)` - Retrieve secrets manifest
-- `HealthCheck(ctx)` - Verify secrets-manager is reachable
+- `HealthCheck(ctx)` - Verify deployment-manager is reachable
 
 **Usage in tests:** Implement `secrets.Fetcher` to return test secrets without HTTP calls.
 
@@ -390,7 +390,7 @@ type (
 Added explicit interfaces for external integrations to enable testing without live services:
 
 **New interfaces:**
-- `secrets.Fetcher` in `secrets/client.go` - Abstracts secrets-manager HTTP calls
+- `secrets.Fetcher` in `secrets/client.go` - Abstracts deployment-manager HTTP calls
 - `secrets.GeneratorFunc` in `secrets/generator.go` - Abstracts crypto/rand secret generation
 
 **Pattern:**
@@ -470,7 +470,7 @@ Added `test_fakes.go` with reusable fake implementations for all seams:
 | `FakeResolver` | `dns.Resolver` | Control DNS lookup responses |
 | `FakeSSHRunner` | `ssh.Runner` | Control SSH command responses, track calls |
 | `FakeSCPRunner` | `ssh.SCPRunner` | Control SCP copy results, track calls |
-| `FakeSecretsFetcher` | `secrets.Fetcher` | Control secrets-manager responses |
+| `FakeSecretsFetcher` | `secrets.Fetcher` | Control deployment-manager responses |
 | `FakeSecretsGenerator` | `secrets.GeneratorFunc` | Return deterministic secret values |
 
 **Features of all fakes:**

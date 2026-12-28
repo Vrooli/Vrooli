@@ -132,7 +132,7 @@ func (o *Orchestrator) RefreshManifest(ctx context.Context, base domain.CloudMan
 	return o.manifestRefresher.RefreshManifest(ctx, base)
 }
 
-// ensureSecretsAvailable fetches secrets from secrets-manager and validates user_prompt secrets.
+// ensureSecretsAvailable fetches secrets from deployment-manager and validates user_prompt secrets.
 // Returns an error if secrets cannot be fetched or validated (error already logged and emitted).
 func (o *Orchestrator) ensureSecretsAvailable(
 	ctx context.Context,
@@ -141,7 +141,7 @@ func (o *Orchestrator) ensureSecretsAvailable(
 	deploymentID string,
 	emitError func(step, stepTitle, errMsg string),
 ) error {
-	// Fetch secrets from secrets-manager BEFORE building bundle. Treat an
+	// Fetch secrets from deployment-manager BEFORE building bundle. Treat an
 	// explicitly empty secrets object as unhydrated too: older manifests and
 	// hand-authored manifests commonly carry `{secrets:{bundle_secrets:[]}}`,
 	// which must not suppress the current declaration-derived secret plan.
@@ -162,11 +162,11 @@ func (o *Orchestrator) ensureSecretsAvailable(
 		secretsCancel()
 
 		if err != nil {
-			o.log("secrets-manager fetch failed", map[string]interface{}{
+			o.log("deployment-manager fetch failed", map[string]interface{}{
 				"scenario_id": manifest.Scenario.ID,
 				"error":       err.Error(),
 			})
-			errMsg := fmt.Sprintf("secrets-manager unavailable: %v", err)
+			errMsg := fmt.Sprintf("deployment-manager unavailable: %v", err)
 			setDeploymentError(ctx, o.repo, deploymentID, "secrets_fetch", errMsg)
 			emitError("secrets_fetch", "Fetching secrets", err.Error())
 			o.appendHistoryEvent(ctx, deploymentID, domain.HistoryEvent{
@@ -183,7 +183,7 @@ func (o *Orchestrator) ensureSecretsAvailable(
 		hydrated := secrets.BuildManifestSecrets(secretsResp)
 		// Merge explicit handoff plans retained from the cloud manifest into
 		// the declaration-derived plans. They are scenario-owned credentials,
-		// so secrets-manager cannot discover them from resource rows.
+		// so deployment-manager cannot discover them from resource rows.
 		if manifest.Secrets != nil && len(manifest.Secrets.BundleSecrets) > 0 {
 			seen := make(map[string]struct{}, len(hydrated.BundleSecrets))
 			for _, plan := range hydrated.BundleSecrets {

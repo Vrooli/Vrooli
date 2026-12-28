@@ -3,8 +3,8 @@ package candidateartifact
 import (
 	"context"
 	"crypto/sha256"
+	"crypto/sha512"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -30,7 +30,7 @@ type Service struct {
 	custody  Custody
 	tempRoot string
 	mu       sync.Mutex
-	locks    map[string]*sync.Mutex
+	locks    map[string]chan struct{}
 }
 
 func New(source SourceProvider, ui UIBuilder, builder Builder, custody Custody, tempRoot string) (*Service, error) {
@@ -40,19 +40,36 @@ func New(source SourceProvider, ui UIBuilder, builder Builder, custody Custody, 
 	if err := os.MkdirAll(tempRoot, 0700); err != nil {
 		return nil, fmt.Errorf("create candidate workspace root: %w", err)
 	}
-	return &Service{source: source, ui: ui, builder: builder, custody: custody, tempRoot: tempRoot, locks: map[string]*sync.Mutex{}}, nil
+	return &Service{source: source, ui: ui, builder: builder, custody: custody, tempRoot: tempRoot, locks: map[string]chan struct{}{}}, nil
 }
 
-func (s *Service) intentLock(key string) func() {
-	s.mu.Lock()
-	lock := s.locks[key]
-	if lock == nil {
-		lock = &sync.Mutex{}
-		s.locks[key] = lock
+// Serialize one signing job per intent. A duplicate RPC may time out while
+// the original build is running. A canceled waiter must never start work.
+func (s *Service) intentLock(ctx context.Context, key string) (func(), error) {
+	for {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		s.mu.Lock()
+		done := s.locks[key]
+		if done == nil {
+			done = make(chan struct{})
+			s.locks[key] = done
+			s.mu.Unlock()
+			return func() {
+				s.mu.Lock()
+				delete(s.locks, key)
+				close(done)
+				s.mu.Unlock()
+			}, nil
+		}
+		s.mu.Unlock()
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-done:
+		}
 	}
-	s.mu.Unlock()
-	lock.Lock()
-	return lock.Unlock
 }
 
 func (s *Service) Materialize(ctx context.Context, intent CandidateIntent) (Result, error) {
@@ -60,7 +77,10 @@ func (s *Service) Materialize(ctx context.Context, intent CandidateIntent) (Resu
 	if err := validateIntent(intent); err != nil {
 		return Result{}, err
 	}
-	unlock := s.intentLock(intent.CandidateIntentID)
+	unlock, err := s.intentLock(ctx, intent.CandidateIntentID)
+	if err != nil {
+		return Result{}, err
+	}
 	defer unlock()
 	prebuild := toPrebuildIdentity(intent, artifactcustody.BuildIdentity{})
 	targetID := intent.Targets[0].ID
@@ -71,6 +91,9 @@ func (s *Service) Materialize(ctx context.Context, intent CandidateIntent) (Resu
 		return Result{Intent: intent, Source: sourceFromRef(ref), SourceBuildIdentity: ref.Prebuild.SourceBuildIdentity, Artifacts: []Artifact{artifactFromRef(ref)}}, nil
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return Result{}, fmt.Errorf("look up candidate intent artifact: %w", err)
+	}
+	if err := s.builder.CheckSigner(ctx, intent.Scenario, intent.ExpectedLinuxSignerRef); err != nil {
+		return Result{}, err
 	}
 	metadata, err := s.source.GetRelease(ctx, intent.SourceReleaseDigest)
 	if err != nil {
@@ -95,47 +118,41 @@ func (s *Service) Materialize(ctx context.Context, intent CandidateIntent) (Resu
 	if strings.TrimPrefix(gotSHA, "sha256:") != metadata.BundleSHA256 || gotSize != metadata.BundleSize {
 		return Result{}, errors.New("S2C source bundle bytes do not match immutable release metadata")
 	}
-	sourceRoot := filepath.Join(work, "source")
-	if err := extractBundle(ctx, archivePath, sourceRoot); err != nil {
-		return Result{}, fmt.Errorf("extract pinned S2C source bundle: %w", err)
+	artifactPath, artifactDigest := archivePath, gotSHA
+	var buildIdentity artifactcustody.BuildIdentity
+	if intent.Targets[0].Format == "tar.gz" {
+		buildIdentity, err = stagingBuildIdentity(ctx, archivePath, metadata)
+	} else {
+		artifactPath, buildIdentity, err = s.buildAppImage(ctx, filepath.Join(work, "source"), archivePath, intent, metadata)
+		if err == nil {
+			artifactDigest, _, err = digestFile(artifactPath)
+		}
 	}
-	scenarioRoot := filepath.Join(sourceRoot, "scenarios", LPBSScenario)
-	if err := verifyLPBSSourceTree(scenarioRoot); err != nil {
+	if err != nil {
 		return Result{}, err
 	}
-	buildIdentity, err := deriveBuildIdentity(scenarioRoot, intent.ExpectedLinuxSignerRef, metadata)
-	if err != nil {
-		return Result{}, fmt.Errorf("derive exact source build identity: %w", err)
-	}
-	if err := s.ui.Build(ctx, scenarioRoot); err != nil {
-		return Result{}, fmt.Errorf("rebuild LPBS UI from the pinned lockfile: %w", err)
-	}
-	desktopPath := filepath.Join(scenarioRoot, "platforms", "electron")
-	buildResult, err := s.builder.Build(ctx, LPBSScenario, desktopPath, targetID)
-	if err != nil {
-		return Result{}, fmt.Errorf("build LPBS Electron candidate with S2D build owner: %w", err)
-	}
-	if strings.TrimSpace(buildResult.SignatureDigest) == "" || strings.TrimSpace(buildResult.SignerRef) == "" {
-		return Result{}, errors.New("S2D build owner did not return the required signature identity")
-	}
-	if expectedSigner := intent.ExpectedLinuxSignerRef; expectedSigner == "" || expectedSigner != buildResult.SignerRef {
-		return Result{}, errors.New("S2D signer identity does not match DM candidate intent build_inputs.linux_signer_ref")
-	}
-	buildIdentity.BuildInputs["linux_signer_ref"] = buildResult.SignerRef
+	buildIdentity.BuildInputs["source.scenario"] = intent.Scenario
+	buildIdentity.BuildInputs["linux_signer_ref"] = intent.ExpectedLinuxSignerRef
 	prebuild = toPrebuildIdentity(intent, buildIdentity)
-	artifactFile, err := openRegularFile(buildResult.ArtifactPath)
+	artifactFile, err := openRegularFile(artifactPath)
 	if err != nil {
-		return Result{}, fmt.Errorf("open S2D-built AppImage: %w", err)
+		return Result{}, fmt.Errorf("open candidate artifact: %w", err)
 	}
 	defer artifactFile.Close()
-	artifactDigest, _, err := digestFile(buildResult.ArtifactPath)
+	if err := ctx.Err(); err != nil {
+		return Result{}, err
+	}
+	signature, err := s.builder.Sign(ctx, intent.Scenario, intent.ExpectedLinuxSignerRef, artifactPath)
 	if err != nil {
-		return Result{}, fmt.Errorf("digest S2D-built AppImage: %w", err)
+		return Result{}, fmt.Errorf("sign %s candidate: %w", intent.Scenario, err)
+	}
+	if len(signature) == 0 {
+		return Result{}, errors.New("the managed signer did not return a detached signature")
 	}
 	provenance := artifactcustody.SourceProvenance{ReleaseDigest: metadata.ReleaseDigest, SourceCommit: metadata.SourceCommit, SourceSnapshot: metadata.SourceSnapshot, SourceContentManifestSHA256: metadata.SourceContentManifestSHA, BundleSHA256: metadata.BundleSHA256}
-	ref, err := s.custody.ImportPrebuild(ctx, prebuild, provenance, targetID, artifactFile, artifactDigest, buildResult.SignatureDigest, buildResult.SignerRef)
+	ref, err := s.custody.ImportPrebuild(ctx, prebuild, provenance, targetID, artifactFile, artifactDigest, string(signature), intent.ExpectedLinuxSignerRef)
 	if err != nil {
-		return Result{}, fmt.Errorf("retain candidate AppImage in artifact custody: %w", err)
+		return Result{}, fmt.Errorf("retain signed candidate in artifact custody: %w", err)
 	}
 	if !refMatchesIntent(ref, prebuild) || ref.SourceReleaseDigest != intent.SourceReleaseDigest {
 		return Result{}, errors.New("artifact custody returned a reference bound to a different candidate intent")
@@ -158,6 +175,7 @@ func canonicalIntent(intent CandidateIntent) CandidateIntent {
 		clone := *intent.CapabilityDeclaration
 		intent.CapabilityDeclaration = &clone
 	}
+	intent.Targets = append([]TargetIdentity(nil), intent.Targets...)
 	for i := range intent.Targets {
 		intent.Targets[i].ID = strings.TrimSpace(intent.Targets[i].ID)
 		intent.Targets[i].Platform = strings.TrimSpace(intent.Targets[i].Platform)
@@ -168,28 +186,43 @@ func canonicalIntent(intent CandidateIntent) CandidateIntent {
 	return intent
 }
 
-func validateIntent(intent CandidateIntent) error {
-	if intent.CandidateIntentID == "" || intent.Scenario != LPBSScenario || intent.ProfileID == "" || intent.CandidateCommit == "" || intent.Channel == "" || intent.PolicyVersion <= 0 || intent.DestinationRevisionID == "" || intent.AuthorizationEpoch == 0 || intent.ProfileRevision == "" || intent.ExpectedLinuxSignerRef == "" || intent.PolicyDigest == "" {
-		return errors.New("complete DM candidate intent is required")
+func (s *Service) buildAppImage(ctx context.Context, sourceRoot, archivePath string, intent CandidateIntent, metadata ReleaseMetadata) (string, artifactcustody.BuildIdentity, error) {
+	var empty artifactcustody.BuildIdentity
+	if err := extractBundle(ctx, archivePath, sourceRoot); err != nil {
+		return "", empty, fmt.Errorf("extract pinned source bundle: %w", err)
 	}
-	if !validReleaseDigest(intent.SourceReleaseDigest) {
-		return errors.New("source_release_digest must be a lowercase S2C release SHA256")
+	scenarioRoot := filepath.Join(sourceRoot, "scenarios", intent.Scenario)
+	if err := verifyLPBSSourceTree(scenarioRoot); err != nil {
+		return "", empty, err
 	}
-	want := TargetIdentity{ID: TargetLinuxX64, Platform: "linux", OS: "linux", Architecture: "x64", Format: "appimage"}
-	if len(intent.Targets) != 1 || intent.Targets[0] != want {
-		return fmt.Errorf("candidate artifact target set must be exactly [%+v]", want)
+	identity, err := deriveBuildIdentity(scenarioRoot, intent.ExpectedLinuxSignerRef, metadata)
+	if err != nil {
+		return "", empty, fmt.Errorf("derive exact source build identity: %w", err)
 	}
-	return nil
+	if err := s.ui.Build(ctx, scenarioRoot); err != nil {
+		return "", empty, fmt.Errorf("rebuild %s UI from the pinned lockfile: %w", intent.Scenario, err)
+	}
+	path, err := s.builder.Build(ctx, intent.Scenario, filepath.Join(scenarioRoot, "platforms", "electron"), intent.Targets[0].ID)
+	if err != nil {
+		return "", empty, fmt.Errorf("build %s AppImage: %w", intent.Scenario, err)
+	}
+	return path, identity, nil
 }
 
-func validateRelease(intent CandidateIntent, metadata ReleaseMetadata) error {
-	if metadata.ReleaseDigest != intent.SourceReleaseDigest || !metadata.Complete || metadata.SourceCommit != intent.CandidateCommit || metadata.SourceSnapshot != "pinned-git-commit" || metadata.SourceDirty {
-		return errors.New("S2C release is not complete clean pinned source for this candidate intent")
+func (s *Service) BindQualification(intent CandidateIntent, objectID string, q artifactcustody.QualificationIdentity) (Result, error) {
+	intent = canonicalIntent(intent)
+	if err := validateIntent(intent); err != nil {
+		return Result{}, err
 	}
-	if !validRawDigest(metadata.BundleSHA256) || metadata.BundleSize <= 0 || metadata.BundleSize > maxBundleBytes || !validRawDigest(metadata.SourceContentManifestSHA) {
-		return errors.New("S2C release has invalid or unsupported bundle provenance")
+	ref, err := s.custody.LookupIntent(intent.CandidateIntentID, intent.Targets[0].ID)
+	if err != nil || ref.ObjectID != objectID || !refMatchesIntent(ref, toPrebuildIdentity(intent, artifactcustody.BuildIdentity{})) {
+		return Result{}, errors.New("the retained object does not match the signed candidate intent")
 	}
-	return nil
+	ref, err = s.custody.BindQualification(intent.CandidateIntentID, objectID, q)
+	if err != nil {
+		return Result{}, err
+	}
+	return Result{Intent: intent, Source: sourceFromRef(ref), SourceBuildIdentity: ref.Prebuild.SourceBuildIdentity, Artifacts: []Artifact{artifactFromRef(ref)}}, nil
 }
 
 func toPrebuildIdentity(intent CandidateIntent, sourceBuild artifactcustody.BuildIdentity) artifactcustody.PrebuildIdentity {
@@ -200,13 +233,9 @@ func refMatchesIntent(ref artifactcustody.ArtifactRef, intent artifactcustody.Pr
 	if ref.Prebuild == nil || ref.Prebuild.CandidateIntentID != intent.CandidateIntentID || ref.Prebuild.Scenario != intent.Scenario || ref.Prebuild.ProfileID != intent.ProfileID || ref.Prebuild.CandidateCommit != intent.CandidateCommit || ref.Prebuild.Channel != intent.Channel || ref.Prebuild.PolicyVersion != intent.PolicyVersion || ref.Prebuild.DestinationRevisionID != intent.DestinationRevisionID || ref.Prebuild.AuthorizationEpoch != intent.AuthorizationEpoch || ref.Prebuild.SourceReleaseDigest != intent.SourceReleaseDigest || ref.Prebuild.ProfileRevision != intent.ProfileRevision || ref.Prebuild.ExpectedLinuxSignerRef != intent.ExpectedLinuxSignerRef || ref.Prebuild.PolicyDigest != intent.PolicyDigest || !reflect.DeepEqual(ref.Prebuild.CapabilityDeclaration, intent.CapabilityDeclaration) || !reflect.DeepEqual(ref.Prebuild.Targets, intent.Targets) || ref.SourceReleaseDigest != intent.SourceReleaseDigest || ref.SourceCommit != intent.CandidateCommit {
 		return false
 	}
-	return ref.Target == TargetLinuxX64
-}
-
-func samePrebuildRef(a, b *artifactcustody.PrebuildIdentity) bool {
-	left, _ := json.Marshal(a)
-	right, _ := json.Marshal(b)
-	return string(left) == string(right)
+	return ref.Target == TargetLinuxX64 && ref.SignerRef == intent.ExpectedLinuxSignerRef && ref.DetachedSignature != "" &&
+		ref.SignatureDigest == fmt.Sprintf("sha512:%x", sha512.Sum512([]byte(ref.DetachedSignature))) &&
+		ref.Prebuild.SourceBuildIdentity.BuildInputs["source.scenario"] == intent.Scenario
 }
 
 func sourceFromRef(ref artifactcustody.ArtifactRef) artifactcustody.SourceProvenance {

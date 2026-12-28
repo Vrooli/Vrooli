@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"sync"
 	"testing"
+	"time"
 )
 
 func TestMonthlyCreditInvoices(t *testing.T) {
@@ -32,7 +33,7 @@ func TestMonthlyCreditInvoices(t *testing.T) {
 	if apply(first) == nil {
 		t.Fatal("unbound payment must retry")
 	}
-	if _, err := db.Exec("INSERT INTO subscriptions(subscription_id,customer_id,customer_email,business_account_id,status,price_id) VALUES('sub_fixture','cus_fixture','owner@example.com','acct_fixture','active',$1)", price); err != nil {
+	if _, err := db.Exec("INSERT INTO subscriptions(subscription_id,customer_id,customer_email,business_account_id,status,price_id,bundle_key) VALUES('sub_fixture','cus_fixture','owner@example.com','acct_fixture','active',$1,'business_suite')", price); err != nil {
 		t.Fatal(err)
 	}
 	if err := apply(first); err != nil {
@@ -63,6 +64,19 @@ func TestMonthlyCreditInvoices(t *testing.T) {
 		t.Fatalf("lots=%d total=%d err=%v", count, total, err)
 	}
 
+	accounts := NewService(db, NewPlanServiceWithPlanStore(store), Runtime{})
+	checkAccess := func(want bool) {
+		t.Helper()
+		eligible, err := accounts.SubscribedBefore(t.Context(), "owner@example.com", "business_suite", time.Now().Add(time.Hour))
+		if err != nil || eligible != want {
+			t.Fatalf("withdrawal access=%v want %v, err=%v", eligible, want, err)
+		}
+		snapshot, err := accounts.subscriptions(t.Context(), "owner@example.com", "acct_fixture")
+		if err != nil || (len(snapshot.active) > 0) != want {
+			t.Fatalf("want access=%v got %d active subscriptions, err=%v", want, len(snapshot.active), err)
+		}
+	}
+	checkAccess(true)
 	refund := map[string]any{"id": "ch_fixture", "payment_intent": "pi_1", "amount_refunded": float64(1000)}
 	if err := svc.handleFundingReversal(t.Context(), "evt_refund", "charge.refunded", refund, false); err != nil {
 		t.Fatal(err)
@@ -70,6 +84,23 @@ func TestMonthlyCreditInvoices(t *testing.T) {
 	if err := db.QueryRow("SELECT SUM(remaining) FROM credit_funding_lots WHERE business_account_id='acct_fixture'").Scan(&total); err != nil || total != 7000000 {
 		t.Fatalf("refund left %d credits: %v", total, err)
 	}
+	checkAccess(true)
+	refund["id"] = "ch_current"
+	refund["payment_intent"] = "pi_2"
+	refund["amount_refunded"] = float64(200)
+	if err := svc.handleFundingReversal(t.Context(), "evt_partial", "charge.refunded", refund, false); err != nil {
+		t.Fatal(err)
+	}
+	checkAccess(true)
+	refund["amount_refunded"] = float64(1000)
+	if err := svc.handleFundingReversal(t.Context(), "evt_current", "charge.refunded", refund, false); err != nil {
+		t.Fatal(err)
+	}
+	checkAccess(false)
+	if err := apply(invoice(3)); err != nil {
+		t.Fatal(err)
+	}
+	checkAccess(true)
 }
 
 func TestSubscriptionInvoicePaymentLookup(t *testing.T) {

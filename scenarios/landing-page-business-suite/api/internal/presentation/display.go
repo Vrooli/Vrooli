@@ -192,7 +192,11 @@ func validateDisplay(page Page, path string, apps map[string]App, capabilities m
 			issues.add(p+".logo", "unsafe_display_target", "must be a same-origin asset path")
 		}
 		validateText(value.LogoAlt, p+".logo_alt", issues, false)
-		if (value.FixtureRef == "") == (value.VisualRef == "") {
+		if page.Theme.Variant == DesignNight {
+			if value.FixtureRef != "" || value.VisualRef != "" {
+				issues.add(p, "invalid_exhibit_ref", "the night design shows the product itself and takes no app exhibit")
+			}
+		} else if (value.FixtureRef == "") == (value.VisualRef == "") {
 			issues.add(p, "invalid_exhibit_ref", "select exactly one fixture or released visual")
 		}
 		if value.FixtureRef != "" {

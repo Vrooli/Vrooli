@@ -288,8 +288,12 @@ func (e *Engine) buy(ctx context.Context, p *proposal, offerID string) (provider
 	if !e.allowsMutation(providerID) {
 		p.cannot(whyRentingOff.of(account.Name))
 	}
-	if e.Bridge == nil {
+	if _, container := from.(provider.ContainerHost); container {
+		p.cannot(whyContainer.of(account.Name))
+	} else if e.Bridge == nil {
 		p.cannot(whyBridgeNotSetUp)
+	} else if !e.Bridge.JoinsRented(ctx) {
+		p.cannot(whyBridgeCannotJoin)
 	}
 	offer, err := e.findOffer(ctx, providerID, region, size, p.priceAge)
 	if errors.Is(err, provider.ErrSoldOut) {
@@ -313,6 +317,9 @@ func (e *Engine) buy(ctx context.Context, p *proposal, offerID string) (provider
 	}
 	if price.Unit >= time.Hour {
 		p.say("billed_by_full_hour", func(c *rentalv1.Consequence) { c.Subject, c.Takes = account.Name, durationpb.New(price.Unit) })
+	}
+	if !offer.TrafficFree {
+		p.say("traffic_extra", func(c *rentalv1.Consequence) { c.Subject = account.Name })
 	}
 	return from, offer, price, account, nil
 }
@@ -621,6 +628,7 @@ func (e *Engine) proposeEndAfterTasks(ctx context.Context, p *proposal, r *Renta
 		if !e.canSaveImage(p, r) {
 			return nil
 		}
+		p.sayAddressChanges(r)
 		if err := e.priceImage(ctx, p, r); err != nil {
 			return err
 		}
@@ -699,6 +707,14 @@ func (e *Engine) proposeStay(p *proposal, r *Rental) error {
 
 // ---- parking and coming back ----
 
+// sayAddressChanges says that the address a computer has, or had, is not kept:
+// whatever comes back is a new server with an address of its own.
+func (p *proposal) sayAddressChanges(r *Rental) {
+	if r.Address != "" {
+		p.say("address_changes", func(c *rentalv1.Consequence) { c.Subject, c.SubjectId = r.Address, r.ComputerID() })
+	}
+}
+
 func (e *Engine) canSaveImage(p *proposal, r *Rental) bool {
 	from, err := e.provider(r.Provider)
 	if _, ok := from.(provider.ImageKeeper); err != nil || !ok {
@@ -750,6 +766,7 @@ func (e *Engine) proposePark(ctx context.Context, p *proposal, r *Rental) error 
 		return err
 	}
 	bare := e.sayRests(ctx, p, r)
+	p.sayAddressChanges(r)
 	t := term{about: e.now(), latest: latest(r.EndsAt, e.now().Add(parkTime)), kept: r.Kept}
 	e.retime(ctx, p, r, t, Parking, "")
 	p.backIn = setupTime(r.Offer)
@@ -784,6 +801,7 @@ func (e *Engine) proposeBringBack(ctx context.Context, p *proposal, r *Rental, c
 	if err != nil {
 		return err
 	}
+	p.sayAddressChanges(r)
 	start := e.now()
 	var t term
 	switch {

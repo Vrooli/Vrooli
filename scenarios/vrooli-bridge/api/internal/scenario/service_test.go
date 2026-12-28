@@ -16,18 +16,15 @@ type fakePresence struct{ online, dispatchable bool }
 func (f fakePresence) IsOnline(string) bool     { return f.online }
 func (f fakePresence) Dispatchable(string) bool { return f.dispatchable }
 
-type fakePusher struct {
-	request   Request
-	delivered int
-}
+type fakePusher struct{ pushed chan Request }
 
-func (f *fakePusher) Push(_ context.Context, _ string, request Request) (int, error) {
-	f.request = request
-	return f.delivered, nil
+func (f fakePusher) Push(_ context.Context, _ string, request Request) (int, error) {
+	f.pushed <- request
+	return 1, nil
 }
 
 func TestServiceCallBindsResponseToNodeAndBoundsIt(t *testing.T) {
-	pusher := &fakePusher{delivered: 1}
+	pusher := fakePusher{pushed: make(chan Request, 1)}
 	broker := NewBroker()
 	svc := NewService(fakeNodes{node: TargetNode{ID: "node-1", Scopes: []string{"onboarding:read"}}}, fakePresence{online: true, dispatchable: true}, pusher, broker, WithAdmission(func(request Request, node TargetNode) error {
 		if request.Service != "demo.Service" || node.ID != "node-1" {
@@ -43,16 +40,13 @@ func TestServiceCallBindsResponseToNodeAndBoundsIt(t *testing.T) {
 		resultCh <- result
 		errCh <- err
 	}()
-	deadline := time.After(time.Second)
-	for pusher.request.CorrelationID == "" {
-		select {
-		case <-deadline:
-			t.Fatal("request was not pushed")
-		default:
-			time.Sleep(time.Millisecond)
-		}
+	var pushed Request
+	select {
+	case pushed = <-pusher.pushed:
+	case <-time.After(time.Second):
+		t.Fatal("request was not pushed")
 	}
-	if err := broker.Deliver("node-1", Response{CorrelationID: pusher.request.CorrelationID, Body: []byte("12345")}); err != nil {
+	if err := broker.Deliver("node-1", Response{CorrelationID: pushed.CorrelationID, Body: []byte("12345")}); err != nil {
 		t.Fatal(err)
 	}
 	result := <-resultCh

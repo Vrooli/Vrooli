@@ -11,6 +11,19 @@ import (
 // Migrate evolves the pre-correlation pairing table before EnsureSchemas checks
 // its declared shape. It never recreates or deletes pairing history.
 func Migrate(ctx context.Context, db database.SQLExecutor) error {
+	if exists, err := pairingTableExists(ctx, db, "node_credentials"); err != nil {
+		return err
+	} else if exists {
+		present, err := pairingColumnExists(ctx, db, "node_credentials", "machine_id")
+		if err != nil {
+			return err
+		}
+		if !present {
+			if _, err = db.ExecContext(ctx, "ALTER TABLE node_credentials ADD COLUMN machine_id TEXT NOT NULL DEFAULT ''"); err != nil {
+				return fmt.Errorf("add node_credentials.machine_id: %w", err)
+			}
+		}
+	}
 	exists, err := pairingTableExists(ctx, db, "pairing_codes")
 	if err != nil || !exists {
 		return err
@@ -35,6 +48,7 @@ func Migrate(ctx context.Context, db database.SQLExecutor) error {
 		for _, column := range []struct{ name, ddl string }{
 			{"machine_arch", "TEXT NOT NULL DEFAULT ''"},
 			{"binary_arch", "TEXT NOT NULL DEFAULT ''"},
+			{"machine_id", "TEXT NOT NULL DEFAULT ''"},
 		} {
 			present, err := pairingColumnExists(ctx, db, "pairing_requests", column.name)
 			if err != nil {

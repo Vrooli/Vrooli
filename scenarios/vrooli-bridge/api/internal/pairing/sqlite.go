@@ -44,14 +44,16 @@ func (s *sqliteRepository) CreateCode(ctx context.Context, c PairingCode) (Pairi
 	if c.CreatedAt.IsZero() {
 		c.CreatedAt = s.clock.Now().UTC()
 	}
-	scopes, err := marshalStrings(c.Scopes)
+	// JSON null leaves first-enrollment defaults available. An empty
+	// array explicitly preserves a machine with no execution rights.
+	scopes, err := json.Marshal(c.Scopes)
 	if err != nil {
 		return PairingCode{}, fmt.Errorf("encode scopes: %w", err)
 	}
 	_, err = s.db.ExecContext(ctx,
 		`INSERT INTO pairing_codes (id, code_hash, name, scopes, correlation_id, created_at, expires_at, claimed_at, redeemed_at, redeemed_node_id)
 		 VALUES (?, ?, ?, ?, ?, ?, ?, '', '', '')`,
-		c.ID, c.CodeHash, c.Name, scopes, c.CorrelationID,
+		c.ID, c.CodeHash, c.Name, string(scopes), c.CorrelationID,
 		c.CreatedAt.Format(timeFormat), c.ExpiresAt.UTC().Format(timeFormat),
 	)
 	if err != nil {
@@ -245,12 +247,33 @@ func (s *sqliteRepository) StoreCredential(ctx context.Context, c Credential) er
 		c.CreatedAt = s.clock.Now().UTC()
 	}
 	_, err := s.db.ExecContext(ctx,
-		`INSERT INTO node_credentials (node_id, public_key, created_at, revoked_at)
-		 VALUES (?, ?, ?, '')
-		 ON CONFLICT(node_id) DO UPDATE SET public_key = excluded.public_key, created_at = excluded.created_at, revoked_at = ''`,
-		c.NodeID, c.PublicKey, c.CreatedAt.Format(timeFormat))
+		`INSERT INTO node_credentials (node_id, public_key, created_at, revoked_at, machine_id)
+		 VALUES (?, ?, ?, '', ?)
+		 ON CONFLICT(node_id) DO UPDATE SET public_key = excluded.public_key, created_at = excluded.created_at, revoked_at = '',
+		   machine_id = CASE WHEN excluded.machine_id = '' THEN node_credentials.machine_id ELSE excluded.machine_id END`,
+		c.NodeID, c.PublicKey, c.CreatedAt.Format(timeFormat), c.MachineID)
 	if err != nil {
 		return fmt.Errorf("store credential: %w", err)
+	}
+	return nil
+}
+
+func (s *sqliteRepository) RecoverCredential(ctx context.Context, c Credential) error {
+	_, err := s.db.ExecContext(ctx,
+		`INSERT INTO node_credentials (node_id, public_key, created_at, revoked_at, machine_id)
+		 VALUES (?, ?, ?, '', ?) ON CONFLICT(node_id) DO NOTHING`,
+		c.NodeID, c.PublicKey, c.CreatedAt.UTC().Format(timeFormat), c.MachineID)
+	if err != nil {
+		return fmt.Errorf("recover credential: %w", err)
+	}
+	var active bool
+	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS (
+		SELECT 1 FROM node_credentials WHERE node_id = ? AND public_key = ? AND revoked_at = ''
+	)`, c.NodeID, c.PublicKey).Scan(&active); err != nil {
+		return fmt.Errorf("verify recovered credential: %w", err)
+	}
+	if !active {
+		return errPairingRetryRequired
 	}
 	return nil
 }
@@ -374,10 +397,10 @@ func (s *sqliteRepository) CreateRequest(ctx context.Context, r PairingRequest) 
 		return PairingRequest{}, fmt.Errorf("encode capabilities: %w", err)
 	}
 	_, err = s.db.ExecContext(ctx,
-		`INSERT INTO pairing_requests (id, public_key, name, os, arch, machine_arch, binary_arch, endpoint, capabilities, status, node_id, created_at, decided_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, '')`,
+		`INSERT INTO pairing_requests (id, public_key, name, os, arch, machine_arch, binary_arch, endpoint, capabilities, status, node_id, created_at, decided_at, machine_id)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, '', ?)`,
 		r.ID, r.PublicKey, r.Name, r.OS, r.Arch, r.MachineArch, r.BinaryArch, r.Endpoint, caps, string(r.Status),
-		r.CreatedAt.Format(timeFormat))
+		r.CreatedAt.Format(timeFormat), r.MachineID)
 	if err != nil {
 		return PairingRequest{}, fmt.Errorf("insert pairing request: %w", err)
 	}
@@ -389,7 +412,7 @@ func (s *sqliteRepository) GetRequest(ctx context.Context, id string) (PairingRe
 		return PairingRequest{}, err
 	}
 	row := s.db.QueryRowContext(ctx,
-		`SELECT id, public_key, name, os, arch, machine_arch, binary_arch, endpoint, capabilities, status, node_id, created_at, decided_at
+		`SELECT id, public_key, name, os, arch, machine_arch, binary_arch, endpoint, capabilities, status, node_id, created_at, decided_at, machine_id
 		 FROM pairing_requests WHERE id = ?`, id)
 	r, err := scanRequest(row)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -432,7 +455,7 @@ func (s *sqliteRepository) ListRequests(ctx context.Context, includeDecided bool
 	if err := s.ensureColumns(ctx); err != nil {
 		return nil, err
 	}
-	query := `SELECT id, public_key, name, os, arch, machine_arch, binary_arch, endpoint, capabilities, status, node_id, created_at, decided_at
+	query := `SELECT id, public_key, name, os, arch, machine_arch, binary_arch, endpoint, capabilities, status, node_id, created_at, decided_at, machine_id
 		FROM pairing_requests `
 	if !includeDecided {
 		query += `WHERE status = 'pending' `
@@ -465,6 +488,7 @@ func (s *sqliteRepository) ensureColumns(ctx context.Context) error {
 			`ALTER TABLE pairing_requests ADD COLUMN machine_arch TEXT NOT NULL DEFAULT ''`,
 			`ALTER TABLE pairing_requests ADD COLUMN binary_arch TEXT NOT NULL DEFAULT ''`,
 			`ALTER TABLE pairing_requests ADD COLUMN claimed_at TEXT NOT NULL DEFAULT ''`,
+			`ALTER TABLE pairing_requests ADD COLUMN machine_id TEXT NOT NULL DEFAULT ''`,
 			`ALTER TABLE pairing_enrollment_sagas ADD COLUMN request_id TEXT NOT NULL DEFAULT ''`,
 		} {
 			_, s.migrateErr = s.db.ExecContext(ctx, stmt)
@@ -496,7 +520,7 @@ func scanCode(s rowScanner) (PairingCode, error) {
 		return PairingCode{}, err
 	}
 	var err error
-	if c.Scopes, err = unmarshalStrings(scopesRaw); err != nil {
+	if err = json.Unmarshal([]byte(scopesRaw), &c.Scopes); err != nil {
 		return PairingCode{}, fmt.Errorf("decode scopes: %w", err)
 	}
 	if c.CreatedAt, err = time.Parse(timeFormat, createdRaw); err != nil {
@@ -545,7 +569,7 @@ func scanRequest(s rowScanner) (PairingRequest, error) {
 		decidedRaw string
 	)
 	if err := s.Scan(&r.ID, &r.PublicKey, &r.Name, &r.OS, &r.Arch, &r.MachineArch, &r.BinaryArch, &r.Endpoint,
-		&capsRaw, &statusRaw, &r.NodeID, &createdRaw, &decidedRaw); err != nil {
+		&capsRaw, &statusRaw, &r.NodeID, &createdRaw, &decidedRaw, &r.MachineID); err != nil {
 		return PairingRequest{}, err
 	}
 	var err error
@@ -602,4 +626,47 @@ func formatNullableTime(t time.Time) string {
 		return ""
 	}
 	return t.UTC().Format(timeFormat)
+}
+
+// ActiveNodesByMachine lists the nodes that stated this machine id, newest
+// first.
+func (s *sqliteRepository) ActiveNodesByMachine(ctx context.Context, machineID string) ([]Credential, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT node_id, public_key FROM node_credentials WHERE machine_id = ? AND revoked_at = '' ORDER BY created_at DESC`, machineID)
+	if err != nil {
+		return nil, fmt.Errorf("lookup nodes by machine: %w", err)
+	}
+	defer rows.Close()
+	var out []Credential
+	for rows.Next() {
+		var c Credential
+		if err := rows.Scan(&c.NodeID, &c.PublicKey); err != nil {
+			return nil, fmt.Errorf("lookup nodes by machine: %w", err)
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
+// OlderNodeOnMachine is the node that stated the same machine id before this
+// one did. Empty when there is none.
+func (s *sqliteRepository) OlderNodeOnMachine(ctx context.Context, nodeID string) (string, error) {
+	var older string
+	err := s.db.QueryRowContext(ctx,
+		`SELECT other.node_id FROM node_credentials me JOIN node_credentials other
+		   ON other.machine_id = me.machine_id AND other.node_id <> me.node_id AND other.rowid < me.rowid
+		 WHERE me.node_id = ? AND me.machine_id <> '' AND me.revoked_at = '' AND other.revoked_at = ''
+		 ORDER BY other.rowid DESC LIMIT 1`, nodeID).Scan(&older)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return older, err
+}
+
+// RecordMachine notes which computer a node runs on.
+func (s *sqliteRepository) RecordMachine(ctx context.Context, nodeID, machineID string) error {
+	if _, err := s.db.ExecContext(ctx, `UPDATE node_credentials SET machine_id = ? WHERE node_id = ? AND revoked_at = ''`, machineID, nodeID); err != nil {
+		return fmt.Errorf("record node machine: %w", err)
+	}
+	return nil
 }

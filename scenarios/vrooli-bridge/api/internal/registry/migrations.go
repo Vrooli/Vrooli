@@ -6,8 +6,8 @@ import (
 	"fmt"
 )
 
-// Migrate adds the opaque pairing correlation without altering historic Node
-// identity. Existing Nodes remain uncorrelated and are therefore never adopted.
+// Migrate brings an older table up to date without altering identity or grants.
+// Existing nodes stay without a pairing correlation, so none is ever adopted.
 func Migrate(ctx context.Context, db SQLExecutor) error {
 	var one int
 	err := db.QueryRowContext(ctx, "SELECT 1 FROM sqlite_master WHERE type='table' AND name='nodes'").Scan(&one)
@@ -35,7 +35,12 @@ func Migrate(ctx context.Context, db SQLExecutor) error {
 	if err := rows.Err(); err != nil {
 		return err
 	}
-	for _, column := range []string{"pairing_correlation_id", "machine_arch", "binary_arch", "capability_inventory", "capability_probed_at", "configuration_op_id", "configuration_state", "configuration_at", "configuration_unmet"} {
+	if !columns["kind"] {
+		if _, err = db.ExecContext(ctx, "ALTER TABLE nodes ADD COLUMN kind TEXT NOT NULL DEFAULT 'agent'"); err != nil {
+			return fmt.Errorf("add nodes.kind: %w", err)
+		}
+	}
+	for _, column := range []string{"deployment_tier", "pairing_correlation_id", "machine_arch", "binary_arch", "capability_inventory", "capability_probed_at", "configuration_op_id", "configuration_state", "configuration_at", "configuration_unmet"} {
 		if columns[column] {
 			continue
 		}
@@ -59,6 +64,22 @@ func Migrate(ctx context.Context, db SQLExecutor) error {
 		if _, err = db.ExecContext(ctx, "ALTER TABLE nodes ADD COLUMN owner_revision INTEGER NOT NULL DEFAULT 1"); err != nil {
 			return fmt.Errorf("add nodes.owner_revision: %w", err)
 		}
+	}
+	if !columns["limited_at"] {
+		if _, err = db.ExecContext(ctx, "ALTER TABLE nodes ADD COLUMN limited_at TEXT NOT NULL DEFAULT ''"); err != nil {
+			return fmt.Errorf("add nodes.limited_at: %w", err)
+		}
+	}
+	// Legacy scopes are authoritative, including an empty list. Record when
+	// Bridge first observed the limit. Retrying after the ALTER is safe even
+	// if the previous process stopped before this backfill.
+	if _, err = db.ExecContext(ctx, `UPDATE nodes SET limited_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+		WHERE kind IN ('agent', '') AND revoked_at = '' AND limited_at = ''
+		AND NOT EXISTS (
+			SELECT 1 FROM json_each(CASE WHEN json_valid(nodes.scopes) THEN nodes.scopes ELSE '[]' END)
+			WHERE value = '*'
+		)`); err != nil {
+		return fmt.Errorf("record existing node limits: %w", err)
 	}
 	return nil
 }

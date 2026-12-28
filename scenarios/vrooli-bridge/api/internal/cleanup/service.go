@@ -191,7 +191,7 @@ func (s *service) resolveTarget(ctx context.Context, in StartInput) (TargetNode,
 	if len(node.SealingPublicKey) == 0 {
 		return TargetNode{}, TransportSelection{}, ErrBlocked{Field: "sealing_key", Reason: "paired node has no published sealing key"}
 	}
-	selection, selectErr := SelectTransport(TransportFacts{AgentOnline: s.presence.IsOnline(in.NodeID), SSHManagement: contains(node.Capabilities, privilegedops.CapabilitySSHManagement), SSHScopeApproved: contains(node.Scopes, privilegedops.CapabilitySSHManagement), TargetReachable: strings.TrimSpace(node.Endpoint) != ""})
+	selection, selectErr := SelectTransport(TransportFacts{AgentOnline: s.presence.IsOnline(in.NodeID), SSHManagement: contains(node.Capabilities, privilegedops.CapabilitySSHManagement), SSHScopeApproved: contains(node.Scopes, "*") || contains(node.Scopes, privilegedops.CapabilitySSHManagement), TargetReachable: strings.TrimSpace(node.Endpoint) != ""})
 	if selectErr != nil {
 		return TargetNode{}, TransportSelection{}, selectErr
 	}

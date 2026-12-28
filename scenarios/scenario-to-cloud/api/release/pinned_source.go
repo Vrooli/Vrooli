@@ -3,6 +3,7 @@ package release
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -50,6 +51,9 @@ func CheckoutPinnedSource(ctx context.Context, repoRoot, commit, scenarioID, nat
 	if scenarioID == "" || scenarioID == "." || scenarioID == ".." || filepath.Base(scenarioID) != scenarioID || strings.ContainsAny(scenarioID, `/\\`) {
 		return nil, fmt.Errorf("pinned build requires a simple scenario_id")
 	}
+	if (len(commit) != 40 && len(commit) != 64) || strings.Trim(commit, "abcdefABCDEF0123456789") != "" {
+		return nil, fmt.Errorf("pinned build requires a full hexadecimal source commit")
+	}
 	clone, err := os.MkdirTemp("", "s2c-pinned-source-")
 	if err != nil {
 		return nil, fmt.Errorf("create pinned source directory: %w", err)
@@ -78,17 +82,9 @@ func CheckoutPinnedSource(ctx context.Context, repoRoot, commit, scenarioID, nat
 	if err != nil || strings.TrimSpace(status) != "" {
 		return nil, fmt.Errorf("pinned source checkout is not clean")
 	}
-	manifestPath := filepath.Join(clone, "scenarios", scenarioID, "cloud-manifest.json")
-	raw, err := os.ReadFile(manifestPath)
+	manifest, err := pinnedManifest(clone, scenarioID)
 	if err != nil {
-		return nil, &PinnedSourceError{Manifest: true, Err: fmt.Errorf("read pinned scenario manifest: %w", err)}
-	}
-	var manifest domain.CloudManifest
-	if err := json.Unmarshal(raw, &manifest); err != nil {
-		return nil, &PinnedSourceError{Manifest: true, Err: fmt.Errorf("decode pinned scenario manifest: %w", err)}
-	}
-	if manifest.Scenario.ID != scenarioID {
-		return nil, &PinnedSourceError{Manifest: true, Err: fmt.Errorf("pinned cloud manifest scenario id does not match scenario_id")}
+		return nil, &PinnedSourceError{Manifest: true, Err: err}
 	}
 	moduleDir, err := resolvePinnedModuleDir(repoRoot, clone, nativeModuleDir)
 	if err != nil {
@@ -149,4 +145,43 @@ func pinnedGitOutput(ctx context.Context, dir string, args ...string) (string, e
 	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...)
 	out, err := cmd.Output()
 	return string(out), err
+}
+
+// A staging-only scenario can carry its source manifest in the deployment
+// profile, before Compute Manager has assigned a server. Read the same pinned
+// checkout as the rest of the build. Never fall back on malformed input.
+func pinnedManifest(clone, scenarioID string) (domain.CloudManifest, error) {
+	var manifest domain.CloudManifest
+	root, err := os.OpenRoot(clone)
+	if err != nil {
+		return manifest, err
+	}
+	defer root.Close()
+	dir := filepath.Join("scenarios", scenarioID)
+	raw, err := root.ReadFile(filepath.Join(dir, "cloud-manifest.json"))
+	if errors.Is(err, os.ErrNotExist) {
+		raw, err = root.ReadFile(filepath.Join(dir, "api", "staging_profile.json"))
+		if err != nil {
+			return manifest, fmt.Errorf("read pinned scenario manifest: %w", err)
+		}
+		var profile struct {
+			Schema      string               `json:"schema_version"`
+			ID          string               `json:"id"`
+			Scenario    string               `json:"scenario"`
+			Environment string               `json:"environment"`
+			Template    domain.CloudManifest `json:"cloud_manifest_template"`
+		}
+		if json.Unmarshal(raw, &profile) != nil || profile.Schema != "vrooli.deployment-profile/v1" || profile.ID != scenarioID+"/staging" || profile.Scenario != scenarioID || profile.Environment != "staging" || profile.Template.Environment != "staging" {
+			return manifest, fmt.Errorf("invalid pinned staging profile")
+		}
+		manifest = profile.Template
+	} else if err != nil {
+		return manifest, fmt.Errorf("read pinned scenario manifest: %w", err)
+	} else if err = json.Unmarshal(raw, &manifest); err != nil {
+		return manifest, fmt.Errorf("decode pinned scenario manifest: %w", err)
+	}
+	if manifest.Scenario.ID != scenarioID {
+		return manifest, fmt.Errorf("pinned cloud manifest scenario id does not match scenario_id")
+	}
+	return manifest, nil
 }

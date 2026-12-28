@@ -83,7 +83,6 @@ export function ContactPage() {
   return <SiteShell meta={{ title: copy.title, description: copy.description }} identity={identity}>
     <div className="site-contact">
       <section className="site-hero site-contact-intro" aria-labelledby={`${id}-heading`}>
-        <p className="eyebrow">{copy.eyebrow}</p>
         <h1 id={`${id}-heading`}>{copy.heading}</h1>
         <p className="site-lede">{copy.lede}</p>
         <ul className="site-contact-facts">

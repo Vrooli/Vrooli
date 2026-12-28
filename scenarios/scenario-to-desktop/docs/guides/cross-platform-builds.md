@@ -2,6 +2,23 @@
 
 This guide explains how to build Electron desktop applications for Windows, macOS, and Linux from a single machine.
 
+## Electron artwork
+
+Apply Brand Manager's `electron-v1` profile to populate
+`platforms/electron/assets`. Generation keeps valid size-specific artwork.
+When the desktop source is absent, it looks for the `web-public-v1` mark at
+`ui/public/public/icon-512.png`, then staged and legacy renderer icons.
+An explicit custom PNG replaces all sizes. Supply a square PNG up to 4096 pixels
+on each side. Generation stops on a missing source, a corrupt file, a known
+placeholder, or a single visible color with uniform opacity.
+
+Both desktop build entry points check `assets/icon.png` again before running
+Electron build commands. The master must be a 512 × 512 PNG. To verify a local
+Linux AppImage, inspect its SquashFS directory with
+`unsquashfs -o "$("$app" --appimage-offset)" -ll "$app"` for a trusted local
+build. Follow the `.DirIcon` link and extract its target using `-cat` in
+place of `-ll`. Compare the result with the intended master.
+
 ## Validation claims by target
 
 Build output and visual qualification are separate claims. The current

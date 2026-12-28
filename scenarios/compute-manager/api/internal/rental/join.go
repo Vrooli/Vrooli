@@ -4,9 +4,11 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"log/slog"
 	"slices"
 	"time"
 
+	"compute-manager/internal/enroll"
 	"compute-manager/internal/plain"
 )
 
@@ -28,8 +30,17 @@ const (
 	JoinReady   = "ready"
 	JoinBlocked = "blocked"
 
-	joinTries = 5
+	// joinWindow is how long after it started a server is knocked at every
+	// minute. Some need most of it before they let anyone in.
+	joinWindow = 15 * time.Minute
+	// Some need longer still. Then each is knocked at this often, later only
+	// this often, until the rental ends.
+	joinLater  = joinWindow
+	joinRarely = time.Hour
+	rarelyFrom = joinWindow + 2*time.Hour
 )
+
+func (e *Engine) stillStarting(r *Rental) bool { return e.now().Before(r.StartedAt.Add(joinWindow)) }
 
 // joins reports whether the engine joins this computer by itself. For a
 // deployment, Deployment Manager says when.
@@ -86,21 +97,32 @@ func (e *Engine) join(ctx context.Context, r *Rental) (joined, changed bool, err
 	case JoinBlocked:
 		return false, false, nil
 	}
-	if e.now().Before(j.UpdatedAt.Add(joinWait(j))) {
+	if e.now().Before(j.UpdatedAt.Add(e.joinWait(r, j))) {
 		return false, false, nil
 	}
 	if err := e.advanceJoin(ctx, r, &j); err != nil {
 		return false, false, err
 	}
-	return false, true, e.finishJoin(ctx, r, &j)
+	// Until it is settled only the join was written, and what else is due for the
+	// rental, such as ending with its tasks, does not wait for it.
+	settled := j.State == JoinReady || j.State == JoinBlocked
+	return false, settled, e.finishJoin(ctx, r, &j)
 }
 
+// knockFailed reports that the last knock is over and did not get in.
+func (j Join) knockFailed() bool { return j.Tries > 0 && j.OperationID == "" && !j.Asked }
+
 // joinWait gives a new server time to start before Bridge knocks again.
-func joinWait(j Join) time.Duration {
-	if j.Tries > 0 && j.OperationID == "" && !j.Asked {
+func (e *Engine) joinWait(r *Rental, j Join) time.Duration {
+	switch age := e.now().Sub(r.StartedAt); {
+	case !j.knockFailed():
+		return 0
+	case age < joinWindow:
 		return time.Minute
+	case age < rarelyFrom:
+		return joinLater
 	}
-	return 0
+	return joinRarely
 }
 
 // advanceJoin asks Bridge once and from then on only reads. A lost answer is
@@ -115,7 +137,7 @@ func (e *Engine) advanceJoin(ctx context.Context, r *Rental, j *Join) error {
 		return unclear("Bridge does not answer.")
 	}
 	if j.MachineID == "" {
-		machine, err := e.Bridge.RegisterRental(ctx, r.Address, r.StartedAt)
+		machine, err := e.Bridge.RegisterRental(ctx, r.Address, r.Spec.SSHPort, r.StartedAt)
 		if err != nil || machine == "" {
 			return unclear("Bridge has no fresh entry for this computer yet.")
 		}
@@ -141,7 +163,16 @@ func (e *Engine) advanceJoin(ctx context.Context, r *Rental, j *Join) error {
 		if err := e.putJoin(ctx, j); err != nil {
 			return err
 		}
-		op, err := e.Bridge.StartOnboarding(ctx, r.Address, user, j.MachineID)
+		op, err := e.Bridge.StartOnboarding(ctx, r.computer(j.MachineID))
+		if errors.Is(err, ErrRefused) {
+			// Nothing was started, so asking again repeats nothing.
+			j.Asked, j.State, j.Reason = false, JoinWorking, whyJoinFailed.Reason
+			if !e.joins(r) && !e.stillStarting(r) {
+				// The app that asked for this join waits for a last word.
+				j.State = JoinBlocked
+			}
+			return nil
+		}
 		if err != nil || op == "" {
 			return unclear("Bridge may have started joining it, and its answer was lost.")
 		}
@@ -153,12 +184,12 @@ func (e *Engine) advanceJoin(ctx context.Context, r *Rental, j *Join) error {
 	}
 	j.State, j.Reason = JoinWorking, ""
 	switch seen.State {
-	case "ONBOARDING_STATE_SUCCEEDED":
+	case "ONBOARDING_STATE_SUCCEEDED", "ONBOARDING_STATE_PAIRED":
 		j.State = JoinReady
 	case "ONBOARDING_STATE_FAILED", "ONBOARDING_STATE_CANCELLED":
 		j.State, j.Reason = JoinBlocked, whyJoinFailed.Reason
-		if e.joins(r) && seen.State == "ONBOARDING_STATE_FAILED" && j.Tries < joinTries {
-			// A new server often refuses the first knock. This attempt is known
+		if e.joins(r) && seen.State == "ONBOARDING_STATE_FAILED" {
+			// A new server often refuses the first knocks. This attempt is known
 			// to be over, so another one repeats nothing.
 			j.State, j.OperationID = JoinWorking, ""
 		}
@@ -187,7 +218,12 @@ func (e *Engine) finishJoin(ctx context.Context, r *Rental, j *Join) error {
 	case JoinBlocked:
 		ops.mark(stepJoin, stepFailed, whyJoinFailed, now)
 	default:
-		return e.putJoin(ctx, j)
+		// Past the time a server usually needs, the person is told, once.
+		late := j.State == JoinWorking && j.knockFailed() && !e.stillStarting(r)
+		if !late || slices.ContainsFunc(ops, func(op *Operation) bool { return op.shows(stepJoin, stepFailed, whyJoinFailed) }) {
+			return e.putJoin(ctx, j)
+		}
+		ops.mark(stepJoin, stepFailed, whyJoinFailed, now)
 	}
 	return e.commit(ctx, r, change{ops: ops, join: j})
 }
@@ -213,6 +249,58 @@ func (e *Engine) monitorSteps(ctx context.Context, r *Rental) ([]Step, error) {
 	return out, err
 }
 
+// computer is what Bridge joins: this rented server, under its entry there.
+func (r *Rental) computer(machineID string) enroll.Computer {
+	return enroll.Computer{Host: r.Address, Port: r.Spec.SSHPort, User: r.Spec.SSHUser, MachineID: machineID, Rented: true}
+}
+
+const (
+	// resendAfter is left between a join that did not bring its apps and the
+	// next.
+	resendAfter = time.Minute
+	// resendWithin is how long after a computer joined they are still sent.
+	// Later there is no time left to set System Monitor up.
+	resendWithin = monitorSetup - 3*time.Minute
+)
+
+// awaitPackage holds back the start of System Monitor while it is not on the
+// computer. Bridge sends it with the join; what did not arrive is asked for
+// again by itself.
+func (e *Engine) awaitPackage(ctx context.Context, r *Rental) (held bool, state string, why Why, err error) {
+	j, err := e.readJoin(ctx, `WHERE run_id=?`, r.runID())
+	if errors.Is(err, ErrNotFound) {
+		return false, "", Why{}, nil
+	}
+	if err != nil || e.Bridge == nil {
+		return false, "", Why{}, err
+	}
+	got, err := e.Bridge.Delivery(ctx, r.Address, j.MachineID)
+	switch {
+	case err != nil:
+		// Not known: the start itself says whether it is there.
+		slog.Warn("whether System Monitor arrived cannot be read", "rental", r.ID, "error", err)
+		return false, "", Why{}, nil
+	case got.Running:
+		return true, stepWorking, Why{}, nil
+	case !got.Missing:
+		return false, "", Why{}, nil
+	}
+	// A join's time of becoming ready is the last change of its record.
+	if _, can := e.takesTasks(ctx, r.Offer); !can || !e.now().Before(j.UpdatedAt.Add(resendWithin)) {
+		return true, stepFailed, whyMonitorNotArrived, nil
+	}
+	if e.now().Before(got.Ended.Add(resendAfter)) {
+		return true, stepWorking, Why{}, nil
+	}
+	// A lost answer shows next time as a join that is running.
+	again := r.computer(j.MachineID)
+	again.AppsOnly = true
+	if _, err := e.Bridge.StartOnboarding(ctx, again); err != nil {
+		slog.Warn("Bridge was not asked to send System Monitor again", "rental", r.ID, "error", err)
+	}
+	return true, stepWorking, Why{}, nil
+}
+
 // startMonitor has System Monitor started on a computer that joined, as a step
 // of the change that rented it. It reports whether the record changed. A
 // failure is tried again and holds nothing else up.
@@ -226,7 +314,18 @@ func (e *Engine) startMonitor(ctx context.Context, r *Rental) (bool, error) {
 		return false, nil
 	}
 	state, why := stepFailed, whyMonitorUnready
+	held := false
 	if e.Programs != nil {
+		var heldState string
+		var heldWhy Why
+		if held, heldState, heldWhy, err = e.awaitPackage(ctx, r); err != nil {
+			return false, err
+		}
+		if held {
+			state, why = heldState, heldWhy
+		}
+	}
+	if e.Programs != nil && !held {
 		got, err := e.Programs.Monitor(ctx, r.ComputerID(), r.MachineID, r.StartedAt)
 		switch {
 		case err != nil:
@@ -289,4 +388,57 @@ func (e *Engine) Enroll(ctx context.Context, key, digest string, r *Rental) (Joi
 // JoinByKey reads one join by the key it was asked for with.
 func (e *Engine) JoinByKey(ctx context.Context, key string) (Join, error) {
 	return e.readJoin(ctx, `WHERE request_key=?`, key)
+}
+
+// leaveBridge takes each computer that no longer exists out of Bridge, which
+// also ends the way back Bridge holds open to it. It is asked again until
+// Bridge has done it, so an end never waits for Bridge.
+func (e *Engine) leaveBridge(ctx context.Context) error {
+	if e.Bridge == nil {
+		return nil
+	}
+	rows, err := e.DB.QueryContext(ctx, `SELECT run_id,rental_id,bridge_machine_id FROM rental_joins WHERE bridge_machine_id<>''`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	var joins []Join
+	for rows.Next() {
+		var j Join
+		if err := rows.Scan(&j.RunID, &j.RentalID, &j.MachineID); err != nil {
+			return err
+		}
+		joins = append(joins, j)
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return err
+	}
+	var failures []error
+	for _, j := range joins {
+		r, err := e.load(ctx, e.DB, j.RentalID)
+		if err != nil {
+			failures = append(failures, err)
+			continue
+		}
+		if r.runID() == j.RunID && !r.State.Over() && r.State != Parked {
+			continue
+		}
+		if err := e.Bridge.Leave(ctx, j.MachineID); err != nil {
+			// Said when it starts to fail, not at every look.
+			if _, said := e.leaving.LoadOrStore(j.MachineID, true); !said {
+				slog.Warn("a computer that is gone is still entered at Bridge", "rental", r.ID, "error", err)
+			}
+			continue
+		}
+		if _, waited := e.leaving.LoadAndDelete(j.MachineID); waited {
+			slog.Info("a computer that is gone has now left Bridge", "rental", r.ID)
+		}
+		if err := e.write(ctx, func(tx txn) error {
+			_, err := tx.ExecContext(ctx, `UPDATE rental_joins SET bridge_machine_id='' WHERE run_id=?`, j.RunID)
+			return err
+		}); err != nil {
+			failures = append(failures, err)
+		}
+	}
+	return errors.Join(failures...)
 }

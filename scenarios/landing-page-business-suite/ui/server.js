@@ -2,7 +2,7 @@
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { createScenarioServer } from '@vrooli/api-base/server';
+import { createScenarioServer, proxyToApi } from '@vrooli/api-base/server';
 import { createPresentationDocuments } from './server/presentation-documents.mjs';
 
 export function createLandingServer({ uiPort, apiPort, distDir = './dist', fetchImplementation = fetch, verbose = false, allowedOrigins = [] }) {
@@ -13,6 +13,9 @@ export function createLandingServer({ uiPort, apiPort, distDir = './dist', fetch
     uiPort, apiPort, distDir, serviceName: 'landing-page-business-suite', version: '1.0.0',
     verbose, allowedOrigins,
     setupRoutes: app => {
+      // The keys that verify what this website signs. Computers fetch them from
+      // the standard address, which is outside the /api proxy.
+      app.get('/.well-known/jwks.json', (req, res) => proxyToApi(req, res, req.originalUrl, { apiPort: Number(apiPort) }));
       // Handle HTML before express.static: its root index uses sendFile, which
       // bypasses send-interception and previously skipped root-page SEO entirely.
       app.use(createPresentationDocuments({

@@ -14,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	computersv1 "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/computers"
+	rentalv1 "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/rental"
 	tasksv1 "github.com/vrooli/vrooli/packages/proto/gen/go/system-monitor/v1/tasks"
 	"google.golang.org/protobuf/types/known/durationpb"
 )
@@ -86,7 +88,6 @@ func awkward(t testing.TB, dir string) {
 // before that computer ends.
 func TestFilesThereAndBack(real *testing.T) {
 	p := ready(real)
-	p.rentsForTasks()
 	p.startMonitor()
 	p.studio()
 	p.install.works.Store(true)
@@ -113,5 +114,72 @@ func TestFilesThereAndBack(real *testing.T) {
 	}
 	p.same("what came home", tree(p, copied), tree(p, home))
 	p.same("the folder that was sent", before, tree(p, sent))
+	p.agree()
+}
+
+// This computer goes off before a rental's time. Its files go to the computer
+// that keeps watch, the watcher ends it, and they come home when this computer
+// is back (PLAN "When your computer is off", step 2). The copy leaves ten
+// minutes before the end, so the story waits about a quarter of an hour.
+func TestFilesWaitOnTheWatcherWhileThisComputerIsOff(real *testing.T) { // [REQ:COMPUTEM-P0-006]
+	p := ready(real)
+	p.startMonitor()
+	p.startKeeper()
+	p.install.works.Store(true)
+	p.watched()
+	id := p.rented(small, "Graphics box", 13*time.Minute)
+	first := p.joined(id)
+	awkward(p, p.files(first))
+	want := tree(p, p.files(first))
+	var leaves, ends time.Time
+	p.until("the copy to be ordered, with the watcher to take it", 2*time.Minute, func() bool {
+		c := p.computer(id)
+		plan, end := c.GetRental().GetFiles(), c.GetRental().GetEndsAt()
+		if plan.GetWhileOff().GetWhere() != "watcher" || !plan.GetMeasuredAt().IsValid() || !plan.GetStartsAt().IsValid() {
+			return false
+		}
+		leaves, ends = plan.GetStartsAt().AsTime(), end.AsTime()
+		return true
+	})
+	p.listed()
+	// Off from just before the files leave.
+	time.Sleep(time.Until(leaves.Add(-15 * time.Second)))
+	p.manager.kill()
+	keptBridge.program.kill()
+
+	waiting := func() bool {
+		found := false
+		_ = filepath.WalkDir(p.home("attic"), func(path string, d fs.DirEntry, err error) error {
+			if err == nil && d.Name() == "noise.bin" {
+				found = true
+			}
+			return nil
+		})
+		return found
+	}
+	p.until("the files to wait on Attic", time.Until(leaves)+3*time.Minute, waiting)
+	p.until("the watcher to end it", time.Until(ends)+3*time.Minute, func() bool { return len(p.cloud(hetzner).Machines) == 0 })
+	p.install.deleted()
+
+	p.restartBridge()
+	p.startManager()
+	// It isn't really gone while its files are still on the way home.
+	r := p.receipt(id, 8*time.Minute)
+	p.until("the files to be home and kept", 6*time.Minute, func() bool {
+		r = p.receipt(id, time.Minute)
+		return r.GetFiles().GetState() == "copied" && r.GetCanBringBack()
+	})
+	if r.GetEndedBy() != "watcher" {
+		p.Errorf("ended by %q", r.GetEndedBy())
+	}
+	p.agree()
+
+	back := p.do(&rentalv1.Change{ComputerId: id, Action: &rentalv1.Change_BringBack{BringBack: &rentalv1.BringBack{Duration: durationpb.New(time.Hour)}}}).GetComputerId()
+	second := p.joined(back)
+	p.until("its files to be back", 3*time.Minute, func() bool { return len(tree(p, p.files(second))) >= len(want) })
+	p.until("the copy to be done", time.Minute, func() bool { return p.computer(back).GetState() == computersv1.ComputerState_COMPUTER_STATE_ON })
+	p.same("what came back", want, tree(p, p.files(second)))
+	p.do(endNow(back))
+	p.receipt(back, time.Minute)
 	p.agree()
 }

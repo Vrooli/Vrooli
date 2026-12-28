@@ -43,6 +43,8 @@ type ServiceInstance struct {
 	Host string
 	Port int
 	URL  string
+	// Name is what that control plane calls itself, for a person to recognise.
+	Name string
 }
 
 // Browser browses the LAN for advertised instances of a DNS-SD service within

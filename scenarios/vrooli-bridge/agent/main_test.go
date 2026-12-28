@@ -77,7 +77,6 @@ func TestServiceDefinition_EmbedsDialArgs(t *testing.T) {
 		StateDir:        dir,
 		VrooliBin:       "/Users/test/.vrooli/bin/vrooli",
 		Capabilities:    []string{"scenario status*", "scenario test*"},
-		PresenceOnly:    false,
 	}
 	def, err := serviceDefinition(cfg)
 	require.NoError(t, err)
@@ -89,7 +88,6 @@ func TestServiceDefinition_EmbedsDialArgs(t *testing.T) {
 		"--state-dir", dir,
 		"--vrooli-bin", "/Users/test/.vrooli/bin/vrooli",
 		"--capabilities", "scenario status*,scenario test*",
-		"--presence-only=false",
 	}, def.Args)
 }
 
@@ -135,8 +133,8 @@ func TestServiceDefinition_ProvisionerCarriesWindowsClientPrincipal(t *testing.T
 	require.NotContains(t, def.Args, "--provision-client-uid")
 }
 
-func TestDesktopOptInSurvivesServiceInstallWithoutJobAccess(t *testing.T) {
-	cfg := config.Config{NodeID: "fixture", ControlPlaneURL: "https://cp.example", StateDir: t.TempDir(), PresenceOnly: true}
+func TestDesktopOptInSurvivesServiceInstall(t *testing.T) {
+	cfg := config.Config{NodeID: "fixture", ControlPlaneURL: "https://cp.example", StateDir: t.TempDir()}
 	service, err := serviceDefinition(cfg)
 	require.NoError(t, err)
 	require.NotContains(t, service.Args, "--desktop-companion")
@@ -144,5 +142,4 @@ func TestDesktopOptInSurvivesServiceInstallWithoutJobAccess(t *testing.T) {
 	service, err = serviceDefinition(cfg)
 	require.NoError(t, err)
 	require.Contains(t, service.Args, "--desktop-companion")
-	require.Contains(t, service.Args, "--presence-only=true")
 }

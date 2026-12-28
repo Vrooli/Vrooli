@@ -11,6 +11,7 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	"scenario-to-cloud/apphealth"
 	"scenario-to-cloud/domain"
 
 	edgev1 "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-cloud/v1/edge"
@@ -29,9 +30,8 @@ type HostLookup func(ctx context.Context, host string) ([]string, error)
 // CertificateProbe reads the live certificate of a host.
 type CertificateProbe func(ctx context.Context, host string) (CertificateFacts, error)
 
-// ReadinessProbe answers whether the workload is reachable; local runs on
-// the target against the loopback listener, external from the producer
-// against the public host.
+// ReadinessProbe answers whether the workload listens on the target's loopback
+// address.
 type ReadinessProbe func(ctx context.Context, host string, port int) error
 
 // ObserveInputs is everything Observe reads. Probes are optional: an absent
@@ -42,8 +42,9 @@ type ObserveInputs struct {
 	Certificate CertificateProbe
 	Journal     RenewalEvidence
 	Local       ReadinessProbe
-	External    ReadinessProbe
-	Now         time.Time
+	// External asks every public name the way a visitor does.
+	External func(ctx context.Context) apphealth.Answers
+	Now      time.Time
 }
 
 // Observe evaluates every route of the spec. It never records a secret: the
@@ -119,8 +120,11 @@ func observeCertificate(ctx context.Context, probe CertificateProbe, host string
 func observeRouteReadiness(ctx context.Context, in ObserveInputs, allBound bool) domain.EdgeReadiness {
 	localChecked, externalChecked := in.Local != nil, in.External != nil
 	localErr := probeLocalRoutes(ctx, in.Local, in.Spec.Routes)
-	externalErr := probeExternalRoutes(ctx, in.External, in.Spec.Routes, allBound)
-	readiness := Readiness(localErr, externalErr, allBound)
+	var answers apphealth.Answers
+	if externalChecked && allBound {
+		answers = in.External(ctx)
+	}
+	readiness := Readiness(localErr, answers, allBound)
 	if !localChecked {
 		readiness.Local = domain.EdgeReadinessCheck{Status: "not_checked"}
 	}
@@ -136,18 +140,6 @@ func probeLocalRoutes(ctx context.Context, probe ReadinessProbe, routes []domain
 	}
 	for _, route := range routes {
 		if err := probe(ctx, route.Host, route.UpstreamPort); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func probeExternalRoutes(ctx context.Context, probe ReadinessProbe, routes []domain.EdgeRoute, allBound bool) error {
-	if probe == nil || !allBound {
-		return nil
-	}
-	for _, route := range routes {
-		if err := probe(ctx, route.Host, 443); err != nil {
 			return err
 		}
 	}

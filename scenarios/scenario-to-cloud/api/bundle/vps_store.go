@@ -30,13 +30,19 @@ type TargetRelease struct {
 	BundleSHA256 string `json:"bundle_sha256"`
 }
 
+// ActiveRelease is the target owner's committed activation pointer.
+type ActiveRelease struct {
+	ActiveRelease   string `json:"active_release"`
+	PreviousRelease string `json:"previous_release"`
+	OperationID     string `json:"operation_id"`
+	ActivatedAt     string `json:"activated_at"`
+	Fence           uint64 `json:"fence"`
+}
+
 // TargetReleaseListing is the owner's durable release view.
 type TargetReleaseListing struct {
-	DeploymentID string `json:"deployment_id"`
-	Active       *struct {
-		ActiveRelease   string `json:"active_release"`
-		PreviousRelease string `json:"previous_release"`
-	} `json:"active,omitempty"`
+	DeploymentID          string         `json:"deployment_id"`
+	Active                *ActiveRelease `json:"active,omitempty"`
 	InterruptedActivation *struct {
 		Candidate string `json:"candidate"`
 		Previous  string `json:"previous"`

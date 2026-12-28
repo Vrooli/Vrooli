@@ -15,6 +15,7 @@ import (
 	"vrooli-bridge/agent/internal/config"
 
 	"connectrpc.com/connect"
+	"github.com/vrooli/platform-go/nodestate"
 	channelv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/channel"
 	presencev1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/presence"
 	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/shared"
@@ -42,6 +43,10 @@ func TestRunScenarioRequestUsesBoundedNodeLocalHTTP(t *testing.T) {
 		if r.URL.Path != "/demo.Service/Get" || r.Header.Get("Content-Type") != "application/proto" {
 			t.Fatalf("request = %s %s", r.Method, r.URL.Path)
 		}
+		// The app can tell this call from one that a person here makes.
+		if r.Header.Get(nodestate.CarriedHeader) == "" || r.Header.Get(nodestate.CallerHeader) == "" {
+			t.Errorf("the app is not told where the call comes from: %v", r.Header)
+		}
 		body, _ := io.ReadAll(r.Body)
 		if string(body) != "request" {
 			t.Fatalf("request body = %q", body)
@@ -55,7 +60,7 @@ func TestRunScenarioRequestUsesBoundedNodeLocalHTTP(t *testing.T) {
 	collector := scenarioResponseCollector{response: make(chan *sharedv1.ScenarioResponse, 1)}
 	client := NewClient(config.Config{NodeID: "node-1"}, WithControlHTTPClient(&http.Client{Transport: controllerOnly{}}), WithScenarioPortResolver(func(context.Context, string) (int, error) { return port, nil }), WithScenarioResponseReporter(collector))
 	client.baseCtx = context.Background()
-	client.runScenarioRequest(&channelv1.ScenarioRequest{CorrelationId: "corr-1", Scenario: "demo", Service: "demo.Service", Method: "Get", Request: []byte("request"), MaxResponseBytes: 32})
+	client.runScenarioRequest(&channelv1.ScenarioRequest{CorrelationId: "corr-1", Scenario: "demo", Service: "demo.Service", Method: "Get", Request: []byte("request"), MaxResponseBytes: 32, Caller: &channelv1.SignedCaller{Caller: []byte("who"), Signature: []byte("proof")}})
 
 	select {
 	case response := <-collector.response:

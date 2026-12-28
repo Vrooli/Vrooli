@@ -31,6 +31,7 @@
     {"service": "CompositionService", "method": "Compose", "reason": "The package CLI uses the REST operator projection for transport portability."},
     {"service": "CompositionService", "method": "GetPackage", "reason": "The package CLI uses the REST operator projection for transport portability."},
     {"service": "ConformanceService", "method": "Check", "reason": "Conformance is invoked by the governed pipeline and is not exposed as an unscoped operator command."},
+    {"service": "ConformanceService", "method": "GetHistory", "reason": "Per-package conformance history is available through the authenticated Connect API only."},
     {"service": "AttestationService", "method": "Attest", "reason": "Attestation is invoked by the governed pipeline and is not exposed as an unscoped operator command."},
     {"service": "RehearsalService", "method": "Run", "reason": "Rehearsal requires workspace-sandbox orchestration and is invoked by the governed pipeline."},
     {"service": "DistributionService", "method": "Publish", "reason": "Publication requires the governed release handshake and is exposed through the publish command's REST projection."},

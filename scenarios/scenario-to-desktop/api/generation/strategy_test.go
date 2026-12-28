@@ -250,7 +250,7 @@ func TestOptimizedProfileToggleAttributionIsIndependentAndBaselineUnchanged(t *t
 	}
 	identities := map[string]bool{}
 	for _, profile := range profiles {
-		if err := validateOptimizationProfile(OptimizedStrategyID, &profile); err != nil {
+		if err := ValidateOptimizationProfile(OptimizedStrategyID, &profile); err != nil {
 			t.Fatalf("single toggle rejected: %+v: %v", profile, err)
 		}
 		if identities[profile.Identity()] {
@@ -258,13 +258,13 @@ func TestOptimizedProfileToggleAttributionIsIndependentAndBaselineUnchanged(t *t
 		}
 		identities[profile.Identity()] = true
 	}
-	if err := validateOptimizationProfile(DefaultStrategyID, nil); err != nil {
+	if err := ValidateOptimizationProfile(DefaultStrategyID, nil); err != nil {
 		t.Fatalf("sidecar default rejected: %v", err)
 	}
-	if err := validateOptimizationProfile(DefaultStrategyID, &profiles[0]); err == nil {
+	if err := ValidateOptimizationProfile(DefaultStrategyID, &profiles[0]); err == nil {
 		t.Fatal("sidecar accepted an optimization toggle")
 	}
-	if err := validateOptimizationProfile(OptimizedStrategyID, nil); err == nil {
+	if err := ValidateOptimizationProfile(OptimizedStrategyID, nil); err == nil {
 		t.Fatal("optimized profile accepted unspecified toggles")
 	}
 	if got, err := StrategyOutputName(DefaultStrategyID); err != nil || got != "electron" {

@@ -62,16 +62,28 @@ func (o *Orchestrator) Execute(ctx context.Context, ec *operations.ExecutionCont
 }
 
 // verifyAdmittedTargetBinding prevents a durable operation from being
-// resumed against a deployment whose Bridge enrollment changed after admission.
+// resumed against a deployment whose target binding changed after admission.
 func verifyAdmittedTargetBinding(dep *domain.Deployment, plan *execplan.Plan) error {
-	if dep == nil || plan == nil || plan.DeploymentID != dep.ID || plan.Target.MachineID == "" || plan.Target.NodeID == "" || plan.Target.EnrollmentGeneration == 0 || plan.Target.Transport != string(identity.TransportBridge) {
-		return fmt.Errorf("immutable Bridge target binding unavailable in admitted operation plan")
-	}
-	t := dep.Target
-	if string(t.Transport) != plan.Target.Transport || t.MachineID != plan.Target.MachineID || t.NodeID != plan.Target.NodeID || t.EnrollmentGeneration != plan.Target.EnrollmentGeneration {
-		return fmt.Errorf("deployment target binding changed since operation admission")
+	if dep == nil || plan == nil || plan.DeploymentID != dep.ID || !admittedTargetBindingMatches(dep.Target, plan.Target) {
+		return fmt.Errorf("immutable target binding unavailable or changed in admitted operation plan")
 	}
 	return nil
+}
+
+// admittedTargetBindingMatches binds an admitted plan to the deployment's
+// target identity. Bridge targets carry their enrollment tuple; SSH and
+// manager-bound targets carry transport plus the immutable target key.
+func admittedTargetBindingMatches(target identity.TargetRef, planTarget execplan.Target) bool {
+	if planTarget.Transport == "" || string(target.Transport) != planTarget.Transport {
+		return false
+	}
+	if planTarget.Transport == string(identity.TransportBridge) {
+		return planTarget.MachineID != "" && planTarget.NodeID != "" && planTarget.EnrollmentGeneration != 0 &&
+			target.MachineID == planTarget.MachineID && target.NodeID == planTarget.NodeID &&
+			target.EnrollmentGeneration == planTarget.EnrollmentGeneration
+	}
+	key := target.Key()
+	return key != "" && planTarget.TargetKey != "" && planTarget.TargetKey == key
 }
 
 func (o *Orchestrator) loadOperationManifest(ctx context.Context, op *domain.CloudOperation) (*domain.Deployment, domain.CloudManifest, sshidentity.DeploymentSSHIdentity, error) {

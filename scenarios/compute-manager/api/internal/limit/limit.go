@@ -172,6 +172,25 @@ func (g *Gate) Weigh(ctx context.Context, q Querier, e Edit) (Check, error) {
 	if limit != nil && next > limit.Micros {
 		out.OverBy = Money(currency, next-limit.Micros)
 	}
+	// Money agreed for a later month is held to the same limit there. The answer
+	// is that month's when it is the one that does not fit.
+	for _, put := range e.Put {
+		if limit == nil || out.Refusal() != nil || put.From.Before(month.End) {
+			continue
+		}
+		later := MonthOf(put.From)
+		was, err := g.total(ctx, rows, now, later, currency)
+		if err != nil {
+			return Check{}, err
+		}
+		will, err := g.total(ctx, append(after, e.Put...), now, later, currency)
+		if err != nil {
+			return Check{}, err
+		}
+		if will > was && will > limit.Micros {
+			out.Month, out.Due, out.Adds, out.OverBy = later, Money(currency, was), Money(currency, will-was), Money(currency, will-limit.Micros)
+		}
+	}
 	return out, nil
 }
 
@@ -190,7 +209,7 @@ func (g *Gate) Commit(ctx context.Context, tx *sql.Tx, e Edit) (Check, error) {
 }
 
 // Refusal says why the change behind this check may not go ahead. A change
-// that adds nothing this month always may.
+// that adds nothing to its month always may.
 func (c Check) Refusal() error {
 	switch {
 	case c.Adds.GetMicros() <= 0:

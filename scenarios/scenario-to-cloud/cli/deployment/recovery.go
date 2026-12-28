@@ -306,7 +306,9 @@ func runRollback(client *Client, args []string) error {
 	}
 	if r.DryRun {
 		fmt.Printf("  preview ref: %s\n", r.PreviewRef)
-		fmt.Printf("  execute with: scenario-to-cloud deployment rollback --deployment %s --confirm --preview-ref %s --review-ref %s\n", ref.GetId(), r.PreviewRef, *reviewRef)
+		fmt.Println("  Preview only. Verify data compatibility independently before a human authorizes rollback.")
+		fmt.Println("  For a separately approved rollback, retain every preview argument including --deployment, --request-key, --review-ref, --release-digest, --expected-bundle-sha256 and --data-compatibility.")
+		fmt.Println("  Replace --dry-run with --confirm and supply the issued reference with --preview-ref.")
 		return nil
 	}
 	if r.Error != "" {

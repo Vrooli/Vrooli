@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"slices"
+	"time"
 
 	"compute-manager/internal/provider"
 )
@@ -216,7 +217,8 @@ func (e *Engine) takesTasks(ctx context.Context, o provider.Offer) (Why, bool) {
 }
 
 // endUnused ends a computer that was rented only for tasks when none can run
-// there some minutes after it joined, or could not join. It has nothing to lose
+// there some minutes after it joined, or could not join in the time a server
+// usually needs. It has nothing to lose
 // and only costs. Where anything ran, and where anything is not known, the end
 // time stands.
 func (e *Engine) endUnused(ctx context.Context, r *Rental) (bool, error) {
@@ -227,8 +229,20 @@ func (e *Engine) endUnused(ctx context.Context, r *Rental) (bool, error) {
 	if errors.Is(err, ErrNotFound) {
 		return false, nil
 	}
-	if err != nil || j.State != JoinReady && j.State != JoinBlocked || e.now().Before(j.UpdatedAt.Add(monitorSetup)) {
+	if err != nil {
 		return false, err
+	}
+	var since time.Time
+	switch {
+	case j.State == JoinReady || j.State == JoinBlocked:
+		since = j.UpdatedAt
+	case j.State == JoinWorking && j.knockFailed():
+		since = r.StartedAt.Add(joinWindow)
+	default:
+		return false, nil
+	}
+	if e.now().Before(since.Add(monitorSetup)) {
+		return false, nil
 	}
 	steps, err := e.monitorSteps(ctx, r)
 	// Once it ran there, something may have come of it.

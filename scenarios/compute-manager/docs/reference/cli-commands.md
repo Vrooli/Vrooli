@@ -207,7 +207,13 @@ Only for servers paid with Vrooli credit.
 | `list`, `get <id>` | read | Every computer, owned and rented, and what could not be read |
 | `rename <id> <name>` | write | |
 | `set-up <id> <what>` | write | Installs what it needs to run tasks, or System Monitor |
-| `remove <id>` | write | Forgets a computer you own, once nothing is on it |
+| `remove <id>` | write | Forgets a computer you own, once nothing is on it; `--after-tasks` waits for its running tasks |
+| `stay <id>` | write | Keeps a computer that was to leave after its tasks |
+| `mark <id>` | write | `--never-suggest`, `--never-run-tasks`, `--agents`, each `on` or `off` |
+| `connect` | write | A code for a computer you already have to join with |
+| `waiting` | read | Who asks to join, with the words to compare |
+| `approve <request>` | write | `--word` once for each word; `--only-look`; `--same-as-before` or `--another` |
+| `refuse <request>` | write | Turns it away |
 
 ### `compute-manager watcher ...`
 
@@ -221,6 +227,9 @@ Only for servers paid with Vrooli credit.
 ### `compute-manager activity`
 
 What needs you and what happened. `--limit` says how many past entries.
+
+`compute-manager notices` shows what is sent to your phone, and
+`compute-manager set-notices --needs-you|--rental-ended|--savings on|off` chooses it.
 
 ### Verbs that will never exist
 

@@ -485,7 +485,7 @@ func validatePage(page Page, path string, issues *ValidationError) {
 	spotlightCollections := 0
 	for i, block := range page.Blocks {
 		path := fmt.Sprintf("%s.blocks[%d]", path, i)
-		validateBlock(block, path, issues)
+		validateBlock(block, page.Theme.Variant, path, issues)
 		if seen[block.ID] {
 			issues.add(path+".id", "duplicate_block_id", "block IDs must be unique within a page")
 		}
@@ -500,9 +500,8 @@ func validatePage(page Page, path string, issues *ValidationError) {
 }
 
 func validateTheme(theme Theme, path string, issues *ValidationError) {
-	validTheme := map[string]bool{"signal": true, "studio": true}
-	if !validTheme[theme.Variant] {
-		issues.add(path+".variant", "invalid_theme_variant", "must be signal or studio")
+	if designVariants[theme.Variant] == nil {
+		issues.add(path+".variant", "invalid_theme_variant", "must be signal, studio, or night")
 	}
 	values := map[string]string{"primary": theme.Primary, "background": theme.Background, "accent": theme.Accent}
 	for _, name := range sortedStringKeys(values) {
@@ -535,7 +534,7 @@ func validateNavigationItem(item NavigationItem, path string, issues *Validation
 	}
 }
 
-func validateBlock(block Block, path string, issues *ValidationError) {
+func validateBlock(block Block, design string, path string, issues *ValidationError) {
 	validateID(block.ID, path+".id", issues)
 	if !validKinds[block.Kind] {
 		issues.add(path+".kind", "unsupported_block_kind", "kind is not registered for schema version 1")
@@ -544,15 +543,16 @@ func validateBlock(block Block, path string, issues *ValidationError) {
 	if block.Version != SchemaVersion {
 		issues.add(path+".version", "unsupported_block_version", "must be 1")
 	}
-	if !validVariants[block.Kind][block.Variant] {
-		issues.add(path+".variant", "unsupported_block_variant", "variant is not registered for this block kind")
+	// An unknown design is already reported on the theme.
+	if layouts := designVariants[design]; layouts != nil && !layouts[block.Kind][block.Variant] {
+		issues.add(path+".variant", "unsupported_block_variant", fmt.Sprintf("the %s design does not draw this variant of the block", design))
 	}
 	content, err := contentMap(block.Content)
 	if err != nil {
 		issues.add(path+".content", "invalid_content", err.Error())
 		return
 	}
-	validateContent(block.Kind, block.Variant, content, path+".content", issues)
+	validateContent(block.Kind, block.Variant, design, content, path+".content", issues)
 }
 
 var contentFields = map[BlockKind]map[string]bool{
@@ -586,7 +586,11 @@ var requiredContentFields = map[BlockKind][]string{
 	BlockClosingAction:     {"heading", "description", "actions"}, BlockFAQ: {"heading", "items"}, BlockFooter: {"label", "links"},
 }
 
-func validateContent(kind BlockKind, variant string, content map[string]any, path string, issues *ValidationError) {
+// The night design says each thing once: the heading and the live product do
+// the explaining, so a second sentence is optional there.
+var nightOptionalFields = map[string]bool{"description": true, "body": true}
+
+func validateContent(kind BlockKind, variant string, design string, content map[string]any, path string, issues *ValidationError) {
 	allowed := contentFields[kind]
 	for _, key := range sortedStringKeys(content) {
 		if unsafeContentKey(key) {
@@ -598,6 +602,9 @@ func validateContent(kind BlockKind, variant string, content map[string]any, pat
 		}
 	}
 	for _, key := range requiredContentFields[kind] {
+		if design == DesignNight && nightOptionalFields[key] {
+			continue
+		}
 		value, exists := content[key]
 		if !exists || value == nil || (isString(value) && strings.TrimSpace(value.(string)) == "") {
 			issues.add(path+"."+key, "missing_content_field", "field is required")
@@ -609,17 +616,17 @@ func validateContent(kind BlockKind, variant string, content map[string]any, pat
 			validateText(value.(string), path+"."+key, issues, false)
 		}
 	}
-	validateContentShapes(kind, variant, content, path, issues)
+	validateContentShapes(kind, variant, design, content, path, issues)
 }
 
-func validateContentShapes(kind BlockKind, variant string, content map[string]any, path string, issues *ValidationError) {
+func validateContentShapes(kind BlockKind, variant string, design string, content map[string]any, path string, issues *ValidationError) {
 	validateActions(content["actions"], path+".actions", issues)
 	validateAssetRefs(content, path, issues)
 	switch kind {
 	case BlockProductHero:
 		validateOptionalID(content["app_key"], path+".app_key", issues)
 		validateOptionalID(content["fixture_ref"], path+".fixture_ref", issues)
-		if strings.TrimSpace(stringValue(content["visual_ref"])) == "" && strings.TrimSpace(stringValue(content["fixture_ref"])) == "" {
+		if design != DesignNight && strings.TrimSpace(stringValue(content["visual_ref"])) == "" && strings.TrimSpace(stringValue(content["fixture_ref"])) == "" {
 			issues.add(path, "missing_visual_source", "a product hero requires a released visual_ref or an illustrative fixture_ref")
 		}
 	case BlockProductDemo:
@@ -640,7 +647,7 @@ func validateContentShapes(kind BlockKind, variant string, content map[string]an
 		}
 	case BlockProductStory:
 		for i, raw := range arrayValue(content["items"]) {
-			validateStoryItem(raw, fmt.Sprintf("%s.items[%d]", path, i), issues)
+			validateStoryItem(raw, design, fmt.Sprintf("%s.items[%d]", path, i), issues)
 		}
 	case BlockAppSpotlights:
 		validateStringArray(content["app_keys"], path+".app_keys", issues, true)
@@ -708,6 +715,16 @@ func validateProductDemo(variant string, content map[string]any, path string, is
 	rendererRef := strings.TrimSpace(stringValue(content["renderer_ref"]))
 	playback, hasPlayback := content["playback"]
 
+	if variant == "live" {
+		// The component is the content: nothing else may stand in for it.
+		if rendererRef == "video" {
+			issues.add(path+".renderer_ref", "invalid_live_renderer", "live product demos name one of the product's own components")
+		}
+		if fixtureRef != "" || posterRef != "" || mediaRef != "" || hasPlayback && playback != nil {
+			issues.add(path, "forbidden_live_media", "live product demos cannot carry a fixture, poster, media, or playback")
+		}
+		return
+	}
 	if recorded {
 		if rendererRef != "video" {
 			issues.add(path+".renderer_ref", "invalid_recorded_renderer", "recorded product demos must use renderer_ref video")
@@ -1101,14 +1118,14 @@ func validateCapabilityItem(value any, path string, issues *ValidationError) {
 	validateTextValue(item["description"], path+".description", issues, true)
 }
 
-func validateStoryItem(value any, path string, issues *ValidationError) {
+func validateStoryItem(value any, design string, path string, issues *ValidationError) {
 	item, ok := value.(map[string]any)
 	if !ok {
 		issues.add(path, "invalid_story_item", "items must be objects")
 		return
 	}
 	validateTextValue(item["title"], path+".title", issues, true)
-	validateTextValue(item["description"], path+".description", issues, true)
+	validateTextValue(item["description"], path+".description", issues, design != DesignNight)
 }
 
 func validateFAQItem(value any, path string, issues *ValidationError) {

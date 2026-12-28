@@ -141,7 +141,7 @@ export function PairNodeForm() {
   const { t } = useTranslation();
   const issue = useIssuePairingCodeMutation();
   const [name, setName] = useState("");
-  const [profile, setProfile] = useState("minimal");
+  const [profile, setProfile] = useState("production");
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();

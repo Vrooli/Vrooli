@@ -122,6 +122,39 @@ func browserPurchase(t *testing.T) *purchasedBrowser {
 	return &selected
 }
 
+// The top-up must not authorize an app. Only the journeys needing device
+// access now add an independent subscription to this isolated account.
+func subscribedBrowser(t *testing.T) *purchasedBrowser {
+	t.Helper()
+	p := browserPurchase(t)
+	if _, err := p.db.ExecContext(t.Context(), `INSERT INTO subscription_tier_limits
+  (tier_id,limit_type,limit_key,limit_value) VALUES ('pro','cost_based','ai_credits',10000)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.db.ExecContext(t.Context(), `INSERT INTO subscriptions
+  (subscription_id,customer_id,customer_email,business_account_id,status,plan_tier,price_id,bundle_key)
+  VALUES ('sub_j15_web','cus_j15_web','buyer@example.invalid',$1,'active','pro','price_at7_web','business_suite')`, p.Account); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.CommandContext(t.Context(), "python3", "../../test/credits_journey.py", p.Base, t.Name(), p.Result, j15EvidenceRoot(), "subscriber")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("subscriber verification: %v\n%s", err, out)
+	}
+	payload, err := os.ReadFile(p.Result)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var result struct {
+		Account string
+		Device  string
+	}
+	if err := json.Unmarshal(payload, &result); err != nil || result.Account != p.Account || result.Device == "" {
+		t.Fatal("expected a device key for the same subscriber")
+	}
+	p.Device = result.Device
+	return p
+}
+
 func TestJ15_SignInAndAddCreditsInBrowser(t *testing.T) { browserPurchase(t) }
 
 func buyThenRunAgent(t *testing.T) *purchasedBrowser {
@@ -139,7 +172,7 @@ func buyThenRunAgent(t *testing.T) *purchasedBrowser {
 	}))
 	defer router.Close()
 	t.Setenv("VROOLI_JOURNEY_ROUTER_URL", router.URL)
-	purchased := browserPurchase(t)
+	purchased := subscribedBrowser(t)
 	if purchased.Device == "" {
 		t.Fatal("browser did not issue a real account device key")
 	}
@@ -162,11 +195,11 @@ func buyThenRunAgent(t *testing.T) *purchasedBrowser {
 	}
 	home := t.TempDir()
 	source := cliutil.ModelSource{ID: "Vrooli credits", Kind: "vrooli_credits", Model: "fixture-model", BaseURL: purchased.Base + "/api/v1/ai", SecretEnv: "VROOLI_CODING_SESSION_KEY"}
-	environment := []string{"HOME=" + home, "PATH=" + os.Getenv("PATH"), "XDG_CONFIG_HOME=" + filepath.Join(home, "config"), "XDG_DATA_HOME=" + filepath.Join(home, "data"), "XDG_STATE_HOME=" + filepath.Join(home, "state"), "VROOLI_CODING_SESSION_KEY=" + session.Key}
+	environment := []string{"OPENCODE_DISABLE_AUTOUPDATE=true", "OPENCODE_DISABLE_MODELS_FETCH=true", "HOME=" + home, "PATH=" + os.Getenv("PATH"), "XDG_CONFIG_HOME=" + filepath.Join(home, "config"), "XDG_DATA_HOME=" + filepath.Join(home, "data"), "XDG_STATE_HOME=" + filepath.Join(home, "state"), "VROOLI_CODING_SESSION_KEY=" + session.Key}
 	ctx, cancel := context.WithTimeout(t.Context(), 90*time.Second)
 	defer cancel()
 	var output bytes.Buffer
-	err = cliutil.LaunchCodingAgent(ctx, cliutil.AgentLaunchRequest{Agent: "opencode", WorkingDir: home, Environment: environment, ModelSource: &source, APIBase: "http://127.0.0.1:1", Args: []string{"run", "--pure", "--auto", "--dir", home, "--format", "json", "Say hello."}, Stdout: &output, Stderr: &output, RunChild: func(ctx context.Context, path string, args, env []string, stdin io.Reader, stdout, stderr io.Writer) error {
+	err = cliutil.LaunchCodingAgent(ctx, cliutil.AgentLaunchRequest{Agent: "opencode", WorkingDir: home, Environment: environment, ModelSource: &source, APIBase: "http://127.0.0.1:1", Args: []string{"run", "--standalone", "--format", "json", "Say hello."}, Stdout: &output, Stderr: &output, RunChild: func(ctx context.Context, path string, args, env []string, stdin io.Reader, stdout, stderr io.Writer) error {
 		child := exec.CommandContext(ctx, path, args...)
 		child.Dir = home
 		child.Env = env
@@ -235,7 +268,7 @@ func purchasedWallet(t *testing.T, p *purchasedBrowser) (*commerce.BusinessAccou
 }
 
 func TestJ15_BalanceShownAvailableAndOnHold(t *testing.T) {
-	p := browserPurchase(t)
+	p := subscribedBrowser(t)
 	wallet, actor, granted := purchasedWallet(t, p)
 	// An isolated policy proposal creates a real age hold; no production trust
 	// values or approvals are written by this fixture.
@@ -248,7 +281,7 @@ func TestJ15_BalanceShownAvailableAndOnHold(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	reservation, err := wallet.ReserveCredits(t.Context(), p.Account, actor, "free", "ai_credits", 500)
+	reservation, err := wallet.ReserveCredits(t.Context(), p.Account, actor, "pro", "ai_credits", 500)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -270,13 +303,13 @@ func TestJ15_BalanceShownAvailableAndOnHold(t *testing.T) {
 	assertView(liveWallet, 7000, 1000)
 	// Admission uses the same mode-bound hold reader: all 7000 live credits
 	// remain reservable while the independent 500-credit test hold is pending.
-	liveReservation, err := liveWallet.ReserveCredits(t.Context(), p.Account, actor, "free", "ai_credits", 7000)
+	liveReservation, err := liveWallet.ReserveCredits(t.Context(), p.Account, actor, "pro", "ai_credits", 7000)
 	if err != nil {
 		t.Fatal(err)
 	}
 	assertView(wallet, granted-500, 1500)
 	assertView(liveWallet, 0, 8000)
-	if _, _, err := liveWallet.ReserveCreditsWithID(t.Context(), p.Account, actor, "free", "ai_credits", 500, reservation); err == nil {
+	if _, _, err := liveWallet.ReserveCreditsWithID(t.Context(), p.Account, actor, "pro", "ai_credits", 500, reservation); err == nil {
 		t.Fatal("reservation replay changed its funding mode")
 	}
 	if err := liveWallet.FinalizeReservationWithCost(t.Context(), p.Account, reservation, 500, "", "fixture-model", 5, 1, 1, "fixture"); err == nil {
@@ -302,7 +335,7 @@ func TestJ15_BalanceShownAvailableAndOnHold(t *testing.T) {
 		t.Fatal(err)
 	}
 	verifyWalletBrowser(t, p, map[string]any{"available": granted, "on_hold": 1000, "reasons": []string{"Safety hold"}})
-	unknown, err := wallet.ReserveCredits(t.Context(), p.Account, actor, "free", "ai_credits", 100)
+	unknown, err := wallet.ReserveCredits(t.Context(), p.Account, actor, "pro", "ai_credits", 100)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -313,7 +346,7 @@ func TestJ15_BalanceShownAvailableAndOnHold(t *testing.T) {
 		if _, err := service.WalletView(t.Context(), p.Account); err == nil {
 			t.Fatal("wallet guessed mode of an untagged active hold")
 		}
-		if _, err := service.ReserveCredits(t.Context(), p.Account, actor, "free", "ai_credits", 100); err == nil {
+		if _, err := service.ReserveCredits(t.Context(), p.Account, actor, "pro", "ai_credits", 100); err == nil {
 			t.Fatal("admission ignored an untagged active hold")
 		}
 	}
@@ -327,7 +360,7 @@ func TestJ15_BalanceShownAvailableAndOnHold(t *testing.T) {
 func TestJ15_HistoryByFeature(t *testing.T) {
 	p := buyThenRunAgent(t)
 	wallet, actor, granted := purchasedWallet(t, p)
-	reservation, err := wallet.ReserveCredits(t.Context(), p.Account, actor, "free", "ai_credits", 100)
+	reservation, err := wallet.ReserveCredits(t.Context(), p.Account, actor, "pro", "ai_credits", 100)
 	if err != nil {
 		t.Fatal(err)
 	}

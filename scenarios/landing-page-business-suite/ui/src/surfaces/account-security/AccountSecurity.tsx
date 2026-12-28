@@ -7,6 +7,10 @@ import { useUserAuth } from '../../app/providers/useUserAuth';
 import { ResponsiveDialog } from '@vrooli/react-component-library/ResponsiveDialog/1';
 import { Button } from '../../shared/ui/button';
 import { Input } from '../../shared/ui/input';
+import { SiteShell } from '../public-landing/site/SiteShell';
+import '../account-hub/account-hub.css';
+
+const META = { title: 'Security', description: 'Passkeys and signed-in devices.', noindex: true };
 
 function passkeyOptions(raw: string): Record<string, unknown> {
   const value: unknown = JSON.parse(raw);
@@ -17,7 +21,7 @@ function passkeyOptions(raw: string): Record<string, unknown> {
 export function AccountSecurity() {
   const { isAuthenticated, isSessionLoading, user } = useUserAuth();
   const accountId = user?.id ?? null;
-  if (isSessionLoading) return <main className="auth-shell"><p>Loading your account…</p></main>;
+  if (isSessionLoading) return <SiteShell meta={META}><p role="status">Loading your account…</p></SiteShell>;
   if (!isAuthenticated) return <Navigate to="/auth/login?next=%2Faccount%2Fsecurity" replace />;
 
   if (!accountId) return <main role="alert">We could not identify your account. Please sign in again.</main>;
@@ -127,42 +131,42 @@ function SecuritySettings() {
   };
 
   return (
-    <main className="mx-auto max-w-xl px-5 py-8" aria-labelledby="account-security-title">
-      <section className="space-y-4 [overflow-wrap:anywhere]">
-        <Link to="/" className="auth-back-link">Back to home</Link>
-        <p className="auth-eyebrow">Account</p>
-        <h1 id="account-security-title" className="text-3xl font-semibold">Security</h1>
-        <p className="auth-subtitle">Manage your passkeys and sign out devices you no longer use.</p>
-        {message && <p role="status" className="auth-status">{message}</p>}
-        <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" onClick={() => void revokeOthers()} disabled={busy}>Sign out elsewhere</Button>
-          <Button variant="secondary" onClick={() => { void openReauthentication(); }} disabled={busy}>Verify identity</Button>
-        </div>
+    <SiteShell meta={META} width="narrow" signedIn>
+      <Link className="account-back" to="/account">Your account</Link>
+      <header className="account-head"><div><h1 id="account-security-title">Security</h1><p>Your passkeys, and the devices signed in as you.</p></div></header>
+      {message && <p role="status" className="account-say">{message}</p>}
+      <div className="security">
         <PasskeySettings busy={busy} setBusy={setBusy} />
-        {providers.length > 0 && <section aria-labelledby="linked-title" className="space-y-2">
-          <h2 className="text-xl font-semibold" id="linked-title">Linked sign-in methods</h2>
-          <ul className="divide-y">
-            {providers.map(provider => <li key={provider.id} className="flex items-center justify-between gap-3 py-3">
+        {providers.length > 0 && <section aria-labelledby="linked-title" className="site-card">
+          <h2 id="linked-title">Linked sign-in methods</h2>
+          <ul>
+            {providers.map(provider => <li key={provider.id} >
               <div><strong>{providerLabel(provider)}</strong>
-                {provider.linkedAt && <p className="text-sm">Linked {new Date(Number(provider.linkedAt.seconds) * 1000).toLocaleString()}</p>}
+                {provider.linkedAt && <p>Linked {new Date(Number(provider.linkedAt.seconds) * 1000).toLocaleString()}</p>}
               </div>
-              <Button variant="outline" disabled={busy} aria-label={`Disconnect ${providerLabel(provider)}`} onClick={() => void openReauthentication(provider)}>Disconnect</Button>
+              <button type="button" className="button button-secondary" disabled={busy} aria-label={`Disconnect ${providerLabel(provider)}`} onClick={() => void openReauthentication(provider)}>Disconnect</button>
             </li>)}
           </ul>
         </section>}
-        <h2 className="text-xl font-semibold" id="sessions-title">Active sessions</h2>
+        <section className="site-card" aria-labelledby="sessions-title">
+        <h2 id="sessions-title">Active sessions</h2>
         <ul aria-labelledby="sessions-title">
           {sessions.map((session) => (
-            <li key={session.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-app-border py-3">
+            <li key={session.id}>
               <div>
                 <strong>{session.deviceLabel || 'Unknown device'}{session.current ? ' · This device' : ''}</strong>
-                <span className="block text-sm">{session.ipHint && session.ipHint !== 'unknown' ? session.ipHint + ' · ' : ''}{session.authMethod === 'email_code' ? 'Email code' : session.authMethod === 'email_link' ? 'Email link' : session.authMethod === 'passkey' ? 'Passkey' : session.authMethod === 'hosted_read' ? 'Connected app' : session.authMethod === 'hosted_connect' ? 'Connected computer' : 'Other sign-in'}</span>
+                <span>{session.ipHint && session.ipHint !== 'unknown' ? session.ipHint + ' · ' : ''}{session.authMethod === 'email_code' ? 'Email code' : session.authMethod === 'email_link' ? 'Email link' : session.authMethod === 'passkey' ? 'Passkey' : session.authMethod === 'hosted_read' ? 'Connected app' : session.authMethod === 'hosted_connect' ? 'Connected computer' : 'Other sign-in'}</span>
               </div>
-              {!session.current && <Button variant="outline" onClick={() => void revoke(session)} disabled={busy}>Revoke</Button>}
+              {!session.current && <button type="button" className="button button-secondary" onClick={() => void revoke(session)} disabled={busy}>Revoke</button>}
             </li>
           ))}
         </ul>
         {sessions.length === 0 && <p>No active sessions were found.</p>}
+        <div className="site-actions">
+          <button type="button" className="button button-secondary" onClick={() => void revokeOthers()} disabled={busy}>Sign out elsewhere</button>
+          <button type="button" className="button button-secondary" onClick={() => { void openReauthentication(); }} disabled={busy}>Verify identity</button>
+        </div>
+        </section>
         {verification && <ResponsiveDialog
           open
           onClose={() => { if (!busy) closeVerification(); }}
@@ -187,8 +191,8 @@ function SecuritySettings() {
             </div>
           </form>
         </ResponsiveDialog>}
-      </section>
-    </main>
+      </div>
+    </SiteShell>
   );
 }
 
@@ -275,30 +279,30 @@ function PasskeySettings({ busy, setBusy }: { busy: boolean; setBusy: (busy: boo
   };
 
   return (
-    <section aria-labelledby="passkeys-title" className="space-y-3 border-y border-app-border py-5">
-      <h2 id="passkeys-title" ref={heading} tabIndex={-1} className="text-xl font-semibold">Passkeys</h2>
+    <section aria-labelledby="passkeys-title" className="site-card">
+      <h2 id="passkeys-title" ref={heading} tabIndex={-1}>Passkeys</h2>
       {load === 'loading' && <p role="status">Loading passkeys…</p>}
       {load === 'failed' && <>
         <p role="alert">We couldn’t load your passkeys.</p>
-        <Button variant="outline" onClick={() => { setLoad('loading'); }}>Try again</Button>
+        <div className="site-actions"><button type="button" className="button button-secondary" onClick={() => { setLoad('loading'); }}>Try again</button></div>
       </>}
       {load === 'ready' && <>
         {passkeys.length === 0 && <p>No passkeys saved.</p>}
-        {isPasskeySupported()
-          ? <Button variant="secondary" onClick={() => void addPasskey()} disabled={busy}>Add a passkey</Button>
-          : <p>To add a passkey, open this page in a browser that supports passkeys.</p>}
         {message && <p role="status">{message}</p>}
         <ul aria-label="Saved passkeys">
           {passkeys.map((passkey) => (
-            <li key={passkey.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-              <strong id={`key-${passkey.id}`} className="[overflow-wrap:anywhere]">{passkey.nickname || 'Passkey'}</strong>
-              <div className="flex flex-wrap gap-2">
-                <Button variant="outline" aria-describedby={`key-${passkey.id}`} disabled={busy} onClick={() => { open('rename', passkey); }}>Rename</Button>
-                <Button variant="outline" aria-describedby={`key-${passkey.id}`} disabled={busy} onClick={() => { open('remove', passkey); }}>Remove</Button>
+            <li key={passkey.id}>
+              <strong id={`key-${passkey.id}`}>{passkey.nickname || 'Passkey'}</strong>
+              <div className="security-actions">
+                <button type="button" className="button button-secondary" aria-describedby={`key-${passkey.id}`} disabled={busy} onClick={() => { open('rename', passkey); }}>Rename</button>
+                <button type="button" className="button button-secondary" aria-describedby={`key-${passkey.id}`} disabled={busy} onClick={() => { open('remove', passkey); }}>Remove</button>
               </div>
             </li>
           ))}
         </ul>
+        {isPasskeySupported()
+          ? <div className="site-actions"><button type="button" className="button button-primary" onClick={() => void addPasskey()} disabled={busy}>Add a passkey</button></div>
+          : <p>To add a passkey, open this page in a browser that supports passkeys.</p>}
       </>}
       {action && <ResponsiveDialog
         open

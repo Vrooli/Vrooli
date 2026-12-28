@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	rentalv1 "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/rental"
 	"math"
 	"math/big"
 	"path/filepath"
@@ -55,6 +56,10 @@ type rentals []reconcile.Rented
 
 func (r *rentals) Rented(context.Context) ([]reconcile.Rented, error) {
 	return slices.Clone([]reconcile.Rented(*r)), nil
+}
+
+func (r *rentals) OutOfSight(context.Context, string, []string) ([]*rentalv1.Consequence, error) {
+	return nil, nil
 }
 
 // fixed is a rate that never changes, or none at all.

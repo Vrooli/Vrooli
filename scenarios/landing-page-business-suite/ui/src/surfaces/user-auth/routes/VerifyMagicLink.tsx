@@ -13,11 +13,10 @@ import {
 } from '../../../shared/api';
 import { useUserAuth } from '../../../app/providers/useUserAuth';
 import { useSiteIdentity } from '../../public-landing/site/useSiteIdentity';
-import { SignInAsideFor } from '../components/SignInAsideFor';
 import { resolveSignInPresentation } from '../apps/registry';
 import { AccountChooser } from '../components/AccountChooser';
 import { getBrowserBinding } from '../lib/browserBinding';
-import { contextProblem, safeNextPath } from '../lib/signInContext';
+import { contextProblem, rememberedNextPath, safeNextPath } from '../lib/signInContext';
 import { continueDesktopLink, finishDesktopLink, redirectBrowser, type Redirect } from '../lib/completeSignIn';
 
 export { isAllowedCallbackUrl } from '../lib/signInContext';
@@ -72,7 +71,7 @@ function LinkConfirmation({ redirectTo }: { redirectTo: Redirect }) {
   const navigate = useNavigate();
   const identity = useSiteIdentity();
   const { refreshSession, user } = useUserAuth();
-  const nextPath = safeNextPath(searchParams.get('next'));
+  const nextPath = safeNextPath(searchParams.get('next') ?? rememberedNextPath());
   const proofs = [...new URLSearchParams(hash.slice(1)).getAll('token'), ...searchParams.getAll('token')];
   const token = proofs.length === 1 ? proofs[0]?.trim() ?? '' : '';
 
@@ -214,12 +213,11 @@ function LinkConfirmation({ redirectTo }: { redirectTo: Redirect }) {
     }
   };
 
-  const stage = state.status === 'done' ? 'done' : 'verify';
-  const aside = useMemo(() => <SignInAsideFor presentation={presentation} siteName={siteName} stage={stage} />, [presentation, siteName, stage]);
+  const { app } = presentation;
 
   if (state.status === 'loading') {
     return (
-      <AuthPageLayout pageTitle="Checking your link" aside={aside} stepKey="loading">
+      <AuthPageLayout pageTitle="Checking your link" app={app} stepKey="loading">
         <div className="auth-step auth-status" role="status" aria-live="polite" data-testid="verify-loading">
           <span className="auth-status-mark auth-status-pending" aria-hidden="true"><span className="site-spinner" /></span>
           <h1>Checking your link…</h1>
@@ -234,20 +232,16 @@ function LinkConfirmation({ redirectTo }: { redirectTo: Redirect }) {
     const working = state.status === 'working';
     const otherBrowserApp = preview.flow !== 'browser' && !preview.same_browser;
     return (
-      <AuthPageLayout pageTitle="Confirm sign-in" aside={aside} stepKey="confirm">
+      <AuthPageLayout pageTitle="Confirm sign-in" app={app} lights={6} stepKey="confirm">
         <div className="auth-step" aria-busy={working}>
-          <span className="auth-badge" aria-hidden="true"><LinkIcon /></span>
           <header className="auth-head">
             <h1>{preview.flow === 'browser' || otherBrowserApp ? `Sign in to ${siteName}` : `Continue to ${appName}`}</h1>
             <p>Confirm it’s you to finish signing in.</p>
           </header>
 
           <div className="auth-identity" data-testid="verify-identity">
-            <span className="auth-identity-avatar" aria-hidden="true"><UserRound /></span>
-            <span className="auth-identity-text">
-              <small>Signing in as</small>
-              <strong>{preview.email_hint}</strong>
-            </span>
+            <small>Signing in as</small>
+            <strong>{preview.email_hint}</strong>
           </div>
 
           {otherBrowserApp && (
@@ -274,7 +268,7 @@ function LinkConfirmation({ redirectTo }: { redirectTo: Redirect }) {
             onClick={() => { void requestConfirmation(preview, otherBrowserApp); }}
             data-testid="confirm-sign-in"
           >
-            {working ? <><span className="site-spinner" aria-hidden="true" />Signing in…</> : <>{otherBrowserApp ? 'Sign in to the website' : 'Confirm and sign in'}<ArrowRight aria-hidden="true" /></>}
+            {working ? <><span className="site-spinner" aria-hidden="true" />Signing in…</> : <>{otherBrowserApp ? 'Sign in to the website' : 'Confirm and sign in'}</>}
           </button>
           <p className="auth-fineprint">
             <Clock3 aria-hidden="true" />Link expires {new Date(preview.expires_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}. Not you? <Link to="/auth/login">Use a different email</Link>
@@ -286,7 +280,7 @@ function LinkConfirmation({ redirectTo }: { redirectTo: Redirect }) {
 
   if (state.status === 'choose-account') {
     return (
-      <AuthPageLayout pageTitle="Choose an account" aside={aside} stepKey="choose">
+      <AuthPageLayout pageTitle="Choose an account" app={app} lights={7} stepKey="choose">
         <AccountChooser appName={state.context.app || 'the app'} accounts={state.accounts} busyId={choosingId} onChoose={(id) => { void chooseAccount(state.context, id); }} />
         {chooseError && <p className="auth-alert" role="alert"><AlertCircle aria-hidden="true" />{chooseError}</p>}
       </AuthPageLayout>
@@ -295,7 +289,7 @@ function LinkConfirmation({ redirectTo }: { redirectTo: Redirect }) {
 
   if (state.status === 'done') {
     return (
-      <AuthPageLayout pageTitle="Signed in" aside={aside} stepKey="done">
+      <AuthPageLayout pageTitle="Signed in" app={app} day stepKey="done">
         <div className="auth-step auth-status" role="status" aria-live="polite">
           <span className="auth-status-mark auth-status-success" aria-hidden="true"><CheckCircle2 /></span>
           <h1>You’re signed in</h1>
@@ -306,7 +300,7 @@ function LinkConfirmation({ redirectTo }: { redirectTo: Redirect }) {
   }
 
   return (
-    <AuthPageLayout pageTitle={FAILURE_TITLES[state.failure]} aside={aside} stepKey={`error-${state.failure}`}>
+    <AuthPageLayout pageTitle={FAILURE_TITLES[state.failure]} app={app} stepKey={`error-${state.failure}`}>
       <div className="auth-step auth-status" role="alert" data-testid="verify-error">
         <span className={`auth-status-mark ${state.failure === 'network' ? 'auth-status-warning' : 'auth-status-danger'}`} aria-hidden="true">
           {state.failure === 'expired' ? <Clock3 /> : <AlertCircle />}
@@ -315,14 +309,14 @@ function LinkConfirmation({ redirectTo }: { redirectTo: Redirect }) {
         <p>{state.message}</p>
         {state.accountHref && user && <p>Current browser account: <strong>{user.email}</strong></p>}
         <div className="auth-status-actions">
-          {state.accountHref && <Link className="button button-primary" to={state.accountHref}>Check your current account<ArrowRight aria-hidden="true" /></Link>}
+          {state.accountHref && <Link className="button button-primary" to={state.accountHref}>Check your current account</Link>}
           {state.retry && (
             <button type="button" className="button button-primary" onClick={state.retry}>
-              <RefreshCw aria-hidden="true" />Try again
+              Try again
             </button>
           )}
           <Link className={`button ${state.retry ? 'button-secondary' : 'button-primary'}`} to="/auth/login">
-            Get a new code<ArrowRight aria-hidden="true" />
+            Get a new code
           </Link>
         </div>
       </div>

@@ -51,6 +51,7 @@ type CloudDeploymentReceipt struct {
 // ReceiptExpectation is what a consumer already knows about the receipt it
 // asked for. Empty fields are not compared; ProducerRef always is.
 type ReceiptExpectation struct {
+	OperationID   string
 	DeploymentID  string
 	ReleaseDigest string
 	BundleSHA256  string
@@ -88,6 +89,7 @@ func (r CloudDeploymentReceipt) checkProducer() error {
 func (r CloudDeploymentReceipt) checkExpectedIdentity(expect ReceiptExpectation) error {
 	checks := []struct{ actual, expected, label string }{
 		{r.DeploymentID, expect.DeploymentID, "deployment"},
+		{r.OperationID, expect.OperationID, "operation"},
 		{r.BundleSHA256, expect.BundleSHA256, "bundle"},
 		{r.TargetKey, expect.TargetKey, "target"},
 	}
@@ -272,8 +274,7 @@ type RecoveryOperation struct {
 type ReceiptRelease struct {
 	ReleaseDigest       string
 	ConfigurationDigest string
-	// OperationID names the operation that produced the deployed state when
-	// the caller can resolve it (the latest succeeded operation).
+	// OperationID names the successful activation at the deployment fence.
 	OperationID string
 }
 

@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -76,12 +78,18 @@ func (c *BridgeClient) FirstBoot(ctx context.Context) (string, error) {
 // RegisterRental checks the actual returned Machine. Bridge deduplicates
 // active locator claims, so a successful CreateMachine may describe another
 // customer's previous rental of the same address.
-func (c *BridgeClient) RegisterRental(ctx context.Context, host string, since time.Time) (string, error) {
+func (c *BridgeClient) RegisterRental(ctx context.Context, host string, port int, since time.Time) (string, error) {
 	ip, err := netip.ParseAddr(host)
 	if err != nil || !ip.Is4() || !ip.IsGlobalUnicast() || ip.IsPrivate() || netip.MustParsePrefix("100.64.0.0/10").Contains(ip) || since.IsZero() {
 		return "", fmt.Errorf("public rental IPv4 and creation time are required")
 	}
-	machine, err := c.createMachine(ctx, host)
+	// Several servers can share one address and answer on different ports. The
+	// port is part of what Bridge claims; its Machine keeps the plain address.
+	at := host
+	if port != 0 && port != 22 {
+		at = net.JoinHostPort(host, strconv.Itoa(port))
+	}
+	machine, err := c.createMachine(ctx, at)
 	if err != nil {
 		return "", err
 	}
@@ -132,6 +140,57 @@ func (c *BridgeClient) GetOnboarding(ctx context.Context, operationID string) (r
 	return rental.Onboarding{OperationID: op.GetId(), MachineID: op.GetMachineId(), Host: op.GetHost(), User: op.GetUser(), State: op.GetState().String()}, nil
 }
 
+// Delivery reads what the latest join of this computer did with the apps it is
+// sent. A join that failed brought none.
+func (c *BridgeClient) Delivery(ctx context.Context, host, machineID string) (rental.Delivery, error) {
+	var none rental.Delivery
+	onboard, _, err := c.clients(ctx)
+	if err != nil {
+		return none, err
+	}
+	list := connect.NewRequest(&onboardv1.ListOnboardingsRequest{Host: strings.TrimSpace(host), Limit: 100})
+	if err := c.authorize(ctx, list.Header()); err != nil {
+		return none, err
+	}
+	all, err := onboard.ListOnboardings(ctx, list)
+	if err != nil {
+		return none, fmt.Errorf("read bridge onboarding history failed")
+	}
+	var latest *onboardv1.OnboardingOp
+	for _, op := range all.Msg.GetOps() {
+		if op.GetMachineId() == machineID && (latest == nil || op.GetCreatedAt().AsTime().After(latest.GetCreatedAt().AsTime())) {
+			latest = op
+		}
+	}
+	if latest == nil {
+		return none, nil
+	}
+	req := connect.NewRequest(&onboardv1.GetOnboardingRequest{Id: latest.GetId()})
+	if err := c.authorize(ctx, req.Header()); err != nil {
+		return none, err
+	}
+	got, err := onboard.GetOnboarding(ctx, req)
+	if err != nil || got.Msg.GetOp() == nil {
+		return none, fmt.Errorf("read bridge onboarding evidence failed")
+	}
+	op := got.Msg.GetOp()
+	missing := false
+	for _, event := range got.Msg.GetEvents() {
+		// Bridge's name for the step that sends them.
+		if event.GetStepId() == "packaged-apps" {
+			missing = event.GetStatus() == onboardv1.OnboardingStepStatus_ONBOARDING_STEP_STATUS_FAILED
+		}
+	}
+	switch op.GetState() {
+	case onboardv1.OnboardingState_ONBOARDING_STATE_SUCCEEDED, onboardv1.OnboardingState_ONBOARDING_STATE_PAIRED:
+	case onboardv1.OnboardingState_ONBOARDING_STATE_FAILED, onboardv1.OnboardingState_ONBOARDING_STATE_CANCELLED:
+		missing = true
+	default:
+		return rental.Delivery{Running: true}, nil
+	}
+	return rental.Delivery{Missing: missing, Ended: op.GetFinishedAt().AsTime()}, nil
+}
+
 // FindOnboarding reattaches to a durable operation after a lost response. It
 // only returns an exact host and MachineID match; callers must reject any
 // ambiguous result before advancing their local state.
@@ -162,20 +221,100 @@ func (c *BridgeClient) FindOnboarding(ctx context.Context, host, machineID strin
 	return match, match.OperationID != "", nil
 }
 
-func (c *BridgeClient) StartOnboarding(ctx context.Context, host, user, machineID string) (string, error) {
+func (c *BridgeClient) StartOnboarding(ctx context.Context, computer enroll.Computer) (string, error) {
 	onboard, _, err := c.clients(ctx)
 	if err != nil {
 		return "", err
 	}
-	req := connect.NewRequest(&onboardv1.StartOnboardingRequest{Host: host, User: user, MachineId: machineID})
+	req := connect.NewRequest(enroll.JoinRequest(computer))
 	if err := c.authorize(ctx, req.Header()); err != nil {
 		return "", err
 	}
 	resp, err := onboard.StartOnboarding(ctx, req)
+	// These two are Bridge's checks of the request, before it starts anything.
+	if code := connect.CodeOf(err); code == connect.CodeInvalidArgument || code == connect.CodeFailedPrecondition {
+		return "", fmt.Errorf("%w: %w", rental.ErrRefused, err)
+	}
 	if err != nil || strings.TrimSpace(resp.Msg.GetOpId()) == "" {
 		return "", fmt.Errorf("start bridge onboarding failed")
 	}
 	return resp.Msg.GetOpId(), nil
+}
+
+// JoinsRented asks the Bridge that is running whether it would join a rented
+// server, with the request a join makes, as a try that changes nothing. Only a
+// clear yes counts: an older Bridge refuses the way back, and one that does not
+// answer is not known to join.
+func (c *BridgeClient) JoinsRented(ctx context.Context) bool { return c.tries(ctx, "presence") }
+
+// SendsApps asks the same about a rented computer that also gets the apps it is
+// rented for.
+func (c *BridgeClient) SendsApps(ctx context.Context) bool { return c.tries(ctx, "rental") }
+
+func (c *BridgeClient) tries(ctx context.Context, preset string) bool {
+	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	onboard, _, err := c.clients(ctx)
+	if err != nil {
+		return false
+	}
+	// An address kept for examples and a machine nobody has: nothing is touched.
+	join := enroll.JoinRequest(enroll.Computer{Host: "203.0.113.1", User: "root", MachineID: "can-you-join", Rented: true})
+	join.SetupPreset = preset
+	req := connect.NewRequest(join)
+	req.Header().Set("X-Dry-Run", "true")
+	if err := c.authorize(ctx, req.Header()); err != nil {
+		return false
+	}
+	resp, err := onboard.StartOnboarding(ctx, req)
+	return err == nil && resp.Msg.GetDryRun()
+}
+
+// Leave revokes the node of a computer that is gone and removes its entry, so
+// that Bridge stops reaching for it and the address is free for the next one.
+func (c *BridgeClient) Leave(ctx context.Context, machineID string) error {
+	_, machines, err := c.clients(ctx)
+	if err != nil {
+		return err
+	}
+	read := func() (*machinesv1.Machine, error) {
+		req := connect.NewRequest(&machinesv1.GetMachineRequest{Id: machineID})
+		if err := c.authorize(ctx, req.Header()); err != nil {
+			return nil, err
+		}
+		resp, err := machines.GetMachine(ctx, req)
+		if connect.CodeOf(err) == connect.CodeNotFound {
+			return nil, nil
+		}
+		if err != nil {
+			return nil, fmt.Errorf("read bridge machine: %w", err)
+		}
+		return resp.Msg.GetMachine(), nil
+	}
+	machine, err := read()
+	if err != nil || machine == nil || machine.GetLifecycle() == "removed" {
+		return err
+	}
+	if slices.ContainsFunc(machine.GetNodeLineage(), func(n *machinesv1.NodeLineage) bool { return n.GetCurrent() }) {
+		req := connect.NewRequest(&machinesv1.RevokeMachineNodeRequest{MachineId: machineID})
+		if err := c.authorize(ctx, req.Header()); err != nil {
+			return err
+		}
+		if _, err := machines.RevokeMachineNode(ctx, req); err != nil {
+			return fmt.Errorf("revoke bridge node: %w", err)
+		}
+		if machine, err = read(); err != nil || machine == nil {
+			return err
+		}
+	}
+	req := connect.NewRequest(&machinesv1.RemoveMachineRequest{Id: machineID, Version: machine.GetVersion()})
+	if err := c.authorize(ctx, req.Header()); err != nil {
+		return err
+	}
+	if _, err := machines.RemoveMachine(ctx, req); err != nil {
+		return fmt.Errorf("remove bridge machine: %w", err)
+	}
+	return nil
 }
 
 var _ rental.Bridge = (*BridgeClient)(nil)

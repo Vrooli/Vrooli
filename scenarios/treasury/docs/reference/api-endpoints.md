@@ -137,6 +137,13 @@ fields. CLI mirrors are listed under `treasury mandate`.
 
 ---
 
+## Compute allowances
+
+`ComputeSpendService` (`GetOwnAllowance`, `ProposeSpend`, `GetSpend`) is for agents and
+`ComputeAllowanceAdminService` (`ListAllowances`, `SetAllowance`, `ResolveSpend`) for the
+owner. Compute Manager calls both; neither has a CLI command. The rules are in
+[DOMAINS.md](../concepts/DOMAINS.md#compute).
+
 ## Deferred x402 service orders
 
 The [approved verification checkout](../../../landing-page-business-suite/docs/reference/WEBSITE_VERIFICATION.md#release-the-agent-checkout) and its local rehearsal share one settlement contract. LPBS sends `X-Vrooli-X402-Order-Mode` on authorization operations. A production runtime requires the exact value `production`. The rehearsal uses `local-fork`. The price declaration requires the operator. Admission and receipt lookup require their respective scoped service identities. A local test declaration does not authorize a live price, charge or deployment.

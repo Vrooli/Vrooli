@@ -5,19 +5,15 @@ import * as api from '../../../shared/api';
 
 vi.mock('../../../shared/api', async () => ({
   ...(await vi.importActual('../../../shared/api')),
-  applyDownloadArtifactAdmin: vi.fn(),
   commitDownloadArtifactAdmin: vi.fn(),
   getDownloadStorageAdmin: vi.fn(),
   listDownloadArtifactsAdmin: vi.fn(),
   listDownloadArtifactsByAppAdmin: vi.fn(),
   presignDownloadArtifactUploadAdmin: vi.fn(),
-  setArtifactAsCurrentAdmin: vi.fn(),
   testDownloadStorageAdmin: vi.fn(),
   updateDownloadStorageAdmin: vi.fn(),
 }));
 
-const loadApps = vi.fn().mockResolvedValue(undefined);
-const getFirstAppKey = vi.fn(() => 'desktop-app');
 const artifact = {
   id: 42,
   bucket: 'releases',
@@ -37,7 +33,7 @@ const storageSettings = {
 };
 
 function renderHosting(activeTab: 'apps' | 'hosting' = 'apps') {
-  return renderHook(({ tab }) => useDownloadHosting({ activeTab: tab, loadApps, getFirstAppKey }), {
+  return renderHook(({ tab }) => useDownloadHosting({ activeTab: tab }), {
     initialProps: { tab: activeTab },
   });
 }
@@ -49,14 +45,11 @@ describe('useDownloadHosting', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    loadApps.mockResolvedValue(undefined);
     vi.mocked(api.getDownloadStorageAdmin).mockResolvedValue({ settings: storageSettings } as Awaited<ReturnType<typeof api.getDownloadStorageAdmin>>);
     vi.mocked(api.listDownloadArtifactsAdmin).mockResolvedValue({ artifacts: [artifact] } as Awaited<ReturnType<typeof api.listDownloadArtifactsAdmin>>);
     vi.mocked(api.listDownloadArtifactsByAppAdmin).mockResolvedValue({ artifacts: [artifact] } as Awaited<ReturnType<typeof api.listDownloadArtifactsByAppAdmin>>);
     vi.mocked(api.updateDownloadStorageAdmin).mockResolvedValue({ settings: storageSettings } as Awaited<ReturnType<typeof api.updateDownloadStorageAdmin>>);
     vi.mocked(api.testDownloadStorageAdmin).mockResolvedValue({});
-    vi.mocked(api.applyDownloadArtifactAdmin).mockResolvedValue({} as Awaited<ReturnType<typeof api.applyDownloadArtifactAdmin>>);
-    vi.mocked(api.setArtifactAsCurrentAdmin).mockResolvedValue({} as Awaited<ReturnType<typeof api.setArtifactAsCurrentAdmin>>);
   });
 
   it('loads storage and artifacts only when the hosting tab becomes active', async () => {
@@ -103,30 +96,6 @@ describe('useDownloadHosting', () => {
     });
   });
 
-  it('requires an app before applying an artifact and preserves a clear error', async () => {
-    const { result } = renderHosting();
-    act(() => { result.current.setSelectedArtifact(artifact as typeof result.current.selectedArtifact); });
-
-    await act(async () => { await result.current.handleApplyArtifact(); });
-    expect(api.applyDownloadArtifactAdmin).not.toHaveBeenCalled();
-    expect(result.current.artifactsError).toBe('Select an app to apply to.');
-  });
-
-  it('applies an artifact, refreshes apps, and reports completion', async () => {
-    const { result } = renderHosting();
-    act(() => {
-      result.current.setSelectedArtifact(artifact as typeof result.current.selectedArtifact);
-      result.current.setApplyTarget((target) => ({ ...target, appKey: 'desktop-app', releaseVersion: '1.2.3' }));
-    });
-
-    await act(async () => { await result.current.handleApplyArtifact(); });
-    expect(api.applyDownloadArtifactAdmin).toHaveBeenCalledWith(expect.objectContaining({
-      app_key: 'desktop-app', artifact_id: 42, platform: 'windows', release_version: '1.2.3',
-    }));
-    expect(loadApps).toHaveBeenCalledOnce();
-    expect(result.current.storageSuccess).toBe('Applied artifact to download asset.');
-  });
-
   it('does not start an upload until a file has been selected', async () => {
     const { result } = renderHosting();
     await act(async () => { await result.current.handleUploadArtifact(); });
@@ -135,31 +104,24 @@ describe('useDownloadHosting', () => {
     expect(result.current.uploadState.error).toBe('Choose a file first.');
   });
 
-  it('surfaces storage, artifact, and current-version operation failures without leaving loading state behind', async () => {
+  it('surfaces storage and artifact failures without leaving loading state behind', async () => {
     vi.mocked(api.getDownloadStorageAdmin).mockRejectedValueOnce(new Error('Storage unavailable'));
     vi.mocked(api.listDownloadArtifactsAdmin).mockRejectedValueOnce(new Error('Artifact listing unavailable'));
-    vi.mocked(api.setArtifactAsCurrentAdmin).mockRejectedValueOnce(new Error('Current version rejected'));
     const { result } = renderHosting();
 
     await act(async () => { await result.current.loadStorage(); });
     await act(async () => { await result.current.loadArtifacts(); });
-    await act(async () => { await result.current.handleSetArtifactAsCurrent(artifact as never, 'desktop-app', 'windows'); });
 
     expect(result.current.storageError).toBe('Storage unavailable');
-    expect(result.current.artifactsError).toBe('Current version rejected');
+    expect(result.current.artifactsError).toBe('Artifact listing unavailable');
     expect(result.current.storageLoading).toBe(false);
     expect(result.current.artifactsLoading).toBe(false);
   });
 
-  it('keeps save, connection-test, and apply failures visible to the operator', async () => {
+  it('keeps save and connection-test failures visible to the operator', async () => {
     vi.mocked(api.updateDownloadStorageAdmin).mockRejectedValueOnce('save unavailable');
     vi.mocked(api.testDownloadStorageAdmin).mockRejectedValueOnce('test unavailable');
-    vi.mocked(api.applyDownloadArtifactAdmin).mockRejectedValueOnce(new Error('Apply rejected'));
     const { result } = renderHosting();
-    act(() => {
-      result.current.setSelectedArtifact(artifact as typeof result.current.selectedArtifact);
-      result.current.setApplyTarget((target) => ({ ...target, appKey: 'desktop-app' }));
-    });
 
     await act(async () => { await result.current.handleSaveStorage(); });
     expect(result.current.storageError).toBe('Failed to save settings');
@@ -167,21 +129,6 @@ describe('useDownloadHosting', () => {
 
     await act(async () => { await result.current.handleTestStorage(); });
     expect(result.current.storageError).toBe('Connection test failed');
-
-    await act(async () => { await result.current.handleApplyArtifact(); });
-    expect(result.current.artifactsError).toBe('Apply rejected');
-  });
-
-  it('sets a current artifact and refreshes both artifact history and app state', async () => {
-    const { result } = renderHosting();
-
-    await act(async () => {
-      await result.current.handleSetArtifactAsCurrent(artifact as never, 'desktop-app', 'windows');
-    });
-
-    expect(api.setArtifactAsCurrentAdmin).toHaveBeenCalledWith({ artifact_id: 42, app_key: 'desktop-app', platform: 'windows' });
-    expect(loadApps).toHaveBeenCalledOnce();
-    expect(result.current.storageSuccess).toBe('Set app.exe as the latest version.');
   });
 
   it('uploads a selected installer with safe headers, commits it, and refreshes artifact history', async () => {

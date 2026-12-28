@@ -92,6 +92,21 @@ func ValidateDirectArtifactURL(raw string) error {
 	return nil
 }
 
+// A public button and a direct lookup must see the same stable channel.
+// Legacy direct downloads can have no head. Once promoted, a stale asset
+// cannot be served in place of the head, even by its exact catalog ID.
+const openChannelSQL = `
+	AND NOT EXISTS (
+		SELECT 1 FROM download_channel_halts h
+		WHERE h.bundle_key=da.bundle_key AND h.app_key=da.app_key AND h.variant_key=da.variant_key AND h.halted
+	)
+	AND NOT EXISTS (
+		SELECT 1 FROM download_channel_heads ch
+		WHERE ch.bundle_key=da.bundle_key AND ch.app_key=da.app_key AND ch.variant_key=da.variant_key
+		AND (da.artifact_id IS NULL OR COALESCE(CAST(ch.artifact_set ->> da.platform AS BIGINT),0) <> da.artifact_id)
+	)`
+const publicAssetSQL = ` AND da.variant_key = 'default' ` + openChannelSQL
+
 // ListAssets returns all download assets for a bundle with artifact info.
 func (s *CatalogService) ListAssets(bundleKey string) ([]Asset, error) {
 	return s.ListAssetsContext(context.Background(), bundleKey)
@@ -108,7 +123,7 @@ func (s *CatalogService) ListAssetsContext(ctx context.Context, bundleKey string
 		       (SELECT COUNT(*) FROM download_artifacts WHERE bundle_key = da.bundle_key AND app_key = da.app_key AND platform = da.platform) AS artifact_count
 		FROM download_assets da
 		LEFT JOIN download_artifacts art ON da.artifact_id = art.id
-		WHERE da.bundle_key = $1
+		WHERE da.bundle_key = $1 ` + publicAssetSQL + `
 		ORDER BY da.app_key, da.platform, COALESCE(da.display_order, 0), da.id
 	`
 
@@ -226,8 +241,8 @@ func (s *CatalogService) GetApp(bundleKey, appKey string) (*App, error) {
 	assetRows, err := s.db.Query(`
 		SELECT id, bundle_key, app_key, platform, artifact_url, artifact_source, artifact_id, release_version,
 		       release_notes, checksum, requires_entitlement, metadata
-		FROM download_assets
-		WHERE bundle_key = $1 AND app_key = $2
+		FROM download_assets da
+		WHERE bundle_key = $1 AND app_key = $2 `+publicAssetSQL+`
 		ORDER BY platform, COALESCE(display_order, 0), id
 	`, bundleKey, appKey)
 	if err != nil {
@@ -246,7 +261,7 @@ func (s *CatalogService) GetApp(bundleKey, appKey string) (*App, error) {
 	return &app, nil
 }
 
-// UpsertApp creates or updates an app definition along with its platform installers.
+// UpsertApp saves listing details. Channel promotion owns installer versions.
 func (s *CatalogService) UpsertApp(app App) (*App, error) {
 	app.BundleKey = strings.TrimSpace(app.BundleKey)
 	app.AppKey = strings.TrimSpace(app.AppKey)
@@ -262,23 +277,9 @@ func (s *CatalogService) UpsertApp(app App) (*App, error) {
 		return nil, err
 	}
 	app.Storefronts = storefronts
-	for _, asset := range app.Platforms {
-		if strings.EqualFold(strings.TrimSpace(asset.ArtifactSource), "managed") {
-			if asset.ArtifactID == nil || *asset.ArtifactID <= 0 {
-				return nil, fmt.Errorf("artifact_id is required when artifact_source is managed")
-			}
-			if strings.TrimSpace(asset.Checksum) == "" {
-				return nil, fmt.Errorf("checksum is required when artifact_source is managed")
-			}
-		}
+	if len(app.Platforms) > 0 {
+		return nil, fmt.Errorf("platforms are read-only on app saves")
 	}
-
-	tx, err := s.db.BeginTx(context.Background(), nil)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = tx.Rollback() }()
-
 	installStepsBytes, err := json.Marshal(app.InstallSteps)
 	if err != nil {
 		return nil, fmt.Errorf("marshal install steps: %w", err)
@@ -304,7 +305,7 @@ func (s *CatalogService) UpsertApp(app App) (*App, error) {
 		updateAPIKey = app.UpdateAPIKey
 	}
 
-	_, err = tx.Exec(`
+	_, err = s.db.Exec(`
 		INSERT INTO download_apps (
 			bundle_key, app_key, name, tagline, description,
 			icon_url, screenshot_url, install_overview, install_steps, storefronts, metadata, display_order, update_api_key
@@ -320,81 +321,10 @@ func (s *CatalogService) UpsertApp(app App) (*App, error) {
 			storefronts = EXCLUDED.storefronts,
 			metadata = EXCLUDED.metadata,
 			display_order = EXCLUDED.display_order,
-			update_api_key = EXCLUDED.update_api_key,
 			updated_at = NOW()
 	`, app.BundleKey, app.AppKey, app.Name, app.Tagline, app.Description, iconURL, screenshotURL, app.InstallOverview, installStepsBytes, storefrontBytes, metadataBytes, app.DisplayOrder, updateAPIKey)
 	if err != nil {
 		return nil, fmt.Errorf("upsert download app: %w", err)
-	}
-
-	if _, err := tx.Exec(`DELETE FROM download_assets WHERE bundle_key = $1 AND app_key = $2`, app.BundleKey, app.AppKey); err != nil {
-		return nil, fmt.Errorf("clear existing assets: %w", err)
-	}
-
-	if len(app.Platforms) > 0 {
-		stmt, err := tx.Prepare(`
-			INSERT INTO download_assets (
-				bundle_key, app_key, platform, artifact_url, artifact_source, artifact_id,
-				release_version, release_notes, checksum, requires_entitlement, metadata
-			) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
-		`)
-		if err != nil {
-			return nil, fmt.Errorf("prepare asset insert: %w", err)
-		}
-		defer stmt.Close()
-
-		for _, asset := range app.Platforms {
-			platform := strings.TrimSpace(asset.Platform)
-			if platform == "" {
-				return nil, fmt.Errorf("platform is required for all assets")
-			}
-			osPlatform, _, normalizeErr := NormalizeCatalogPlatform(platform)
-			if normalizeErr != nil {
-				return nil, normalizeErr
-			}
-			platform = osPlatform
-			assetSource := strings.TrimSpace(asset.ArtifactSource)
-			if assetSource == "" {
-				assetSource = "direct"
-			}
-			if assetSource != "direct" && assetSource != "managed" {
-				return nil, fmt.Errorf("artifact_source must be 'direct' or 'managed'")
-			}
-			if assetSource == "direct" {
-				if err := ValidateDirectArtifactURL(asset.ArtifactURL); err != nil {
-					return nil, err
-				}
-			} else if asset.ArtifactID == nil || *asset.ArtifactID <= 0 {
-				return nil, fmt.Errorf("artifact_id is required when artifact_source is managed")
-			}
-			metadataBytes, err := json.Marshal(asset.Metadata)
-			if err != nil {
-				return nil, fmt.Errorf("marshal asset metadata: %w", err)
-			}
-			var artifactID interface{}
-			if asset.ArtifactID != nil && *asset.ArtifactID > 0 {
-				artifactID = *asset.ArtifactID
-			}
-			if _, err := stmt.Exec(
-				app.BundleKey,
-				app.AppKey,
-				platform,
-				strings.TrimSpace(asset.ArtifactURL),
-				assetSource,
-				artifactID,
-				strings.TrimSpace(asset.ReleaseVersion),
-				strings.TrimSpace(asset.ReleaseNotes),
-				strings.TrimSpace(asset.Checksum),
-				asset.RequiresEntitlement,
-				metadataBytes,
-			); err != nil {
-				return nil, fmt.Errorf("insert asset for platform %s: %w", platform, err)
-			}
-		}
-	}
-
-	if err := tx.Commit(); err != nil {
-		return nil, fmt.Errorf("commit download app upsert: %w", err)
 	}
 
 	return s.GetApp(app.BundleKey, app.AppKey)
@@ -439,29 +369,7 @@ func (s *CatalogService) DeleteApp(bundleKey, appKey string) error {
 
 // GetAsset fetches a download artifact by platform.
 func (s *CatalogService) GetAsset(bundleKey, appKey, platform string) (*Asset, error) {
-	platform, err := lookupCatalogPlatform(platform)
-	if err != nil {
-		return nil, err
-	}
-	query := `
-		SELECT id, bundle_key, app_key, platform, artifact_url, artifact_source, artifact_id, release_version,
-		       release_notes, checksum, requires_entitlement, metadata
-		FROM download_assets
-		WHERE bundle_key = $1 AND app_key = $2 AND platform = $3
-		LIMIT 1
-	`
-
-	row := s.db.QueryRow(query, bundleKey, appKey, platform)
-	var t AssetScanTargets
-	if err := row.Scan(t.ScanDest()...); err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, fmt.Errorf("%w: %s/%s/%s", ErrAssetNotFound, bundleKey, appKey, platform)
-		}
-		return nil, err
-	}
-	asset := t.Hydrate()
-
-	return &asset, nil
+	return s.GetAssetContext(context.Background(), bundleKey, appKey, platform)
 }
 
 // GetAssetContext fetches the legacy platform-selected asset from the pool
@@ -475,8 +383,8 @@ func (s *CatalogService) GetAssetContext(ctx context.Context, bundleKey, appKey,
 	query := `
 		SELECT id, bundle_key, app_key, platform, artifact_url, artifact_source, artifact_id, release_version,
 		       release_notes, checksum, requires_entitlement, metadata
-		FROM download_assets
-		WHERE bundle_key = $1 AND app_key = $2 AND platform = $3
+		FROM download_assets da
+		WHERE bundle_key = $1 AND app_key = $2 AND platform = $3 ` + publicAssetSQL + `
 		LIMIT 1
 	`
 	rows, err := s.db.QueryContext(ctx, query, bundleKey, appKey, platform)
@@ -509,8 +417,8 @@ func (s *CatalogService) GetAssetByIDContext(ctx context.Context, bundleKey, app
 	query := `
 		SELECT id, bundle_key, app_key, platform, artifact_url, artifact_source, artifact_id, release_version,
 		       release_notes, checksum, requires_entitlement, metadata
-		FROM download_assets
-		WHERE id = $1 AND bundle_key = $2 AND app_key = $3 AND platform = $4
+		FROM download_assets da
+		WHERE id = $1 AND bundle_key = $2 AND app_key = $3 AND platform = $4 ` + publicAssetSQL + `
 		LIMIT 1
 	`
 	rows, err := s.db.QueryContext(ctx, query, assetID, bundleKey, appKey, platform)
@@ -541,8 +449,8 @@ func (s *CatalogService) GetAssetByVariant(bundleKey, appKey, platform, variantK
 	query := `
 		SELECT id, bundle_key, app_key, platform, artifact_url, artifact_source, artifact_id, release_version,
 		       release_notes, checksum, requires_entitlement, metadata
-		FROM download_assets
-		WHERE bundle_key = $1 AND app_key = $2 AND platform = $3 AND variant_key = $4
+		FROM download_assets da
+		WHERE bundle_key = $1 AND app_key = $2 AND platform = $3 AND variant_key = $4 ` + openChannelSQL + `
 		LIMIT 1
 	`
 
@@ -555,16 +463,6 @@ func (s *CatalogService) GetAssetByVariant(bundleKey, appKey, platform, variantK
 		return nil, err
 	}
 	asset := t.Hydrate()
-	if artifactID, hasHead, err := s.currentChannelArtifactID(bundleKey, appKey, variantKey, platform); err != nil {
-		return nil, err
-	} else if hasHead {
-		if artifactID <= 0 {
-			return nil, fmt.Errorf("%w: channel head has no artifact for platform %q", ErrAssetNotFound, platform)
-		}
-		asset.ArtifactID = &artifactID
-		asset.ArtifactSource = "managed"
-	}
-
 	return &asset, nil
 }
 
@@ -641,7 +539,7 @@ func (s *CatalogService) UpsertAsset(ctx context.Context, asset Asset) (*Asset, 
 		return nil, fmt.Errorf("upsert download asset: %w", err)
 	}
 
-	return s.GetAsset(asset.BundleKey, asset.AppKey, asset.Platform)
+	return s.GetAssetByVariant(asset.BundleKey, asset.AppKey, asset.Platform, asset.VariantKey)
 }
 
 // ListChannels returns available channels with latest version per platform for an app.
@@ -712,4 +610,40 @@ func (s *CatalogService) UpdateAppPolicy(bundleKey, appKey string, policy Update
 		return ErrAppNotFound
 	}
 	return nil
+}
+
+// withdrawnAsset is private to the authorizer. No list, anonymous fetch or
+// update feed can recover a hidden version by guessing its file or row ID.
+func (s *CatalogService) withdrawnAsset(ctx context.Context, bundle, app, platform string, id int64) (*Asset, time.Time, error) {
+	os, err := lookupCatalogPlatform(platform)
+	if err != nil {
+		return nil, time.Time{}, err
+	}
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT da.id, da.bundle_key, da.app_key, da.platform, da.artifact_url, da.artifact_source, da.artifact_id, da.release_version,
+			da.release_notes, da.checksum, da.requires_entitlement, da.metadata, h.withdrawn_at
+		FROM download_assets da
+		JOIN download_channel_heads ch USING (bundle_key,app_key,variant_key)
+		JOIN download_channel_halts h USING (bundle_key,app_key,variant_key)
+		WHERE da.bundle_key=$1 AND da.app_key=$2 AND da.platform=$3 AND da.variant_key='default'
+		AND ($4::bigint=0 OR da.id=$4) AND da.requires_entitlement AND da.artifact_source='managed'
+		AND h.halted AND h.withdrawn_at IS NOT NULL AND h.revision=ch.current_revision
+		AND da.artifact_id=(ch.artifact_set ->> da.platform)::bigint`, bundle, app, os, id)
+	if err != nil {
+		return nil, time.Time{}, err
+	}
+	defer rows.Close()
+	if !rows.Next() {
+		if err := rows.Err(); err != nil {
+			return nil, time.Time{}, err
+		}
+		return nil, time.Time{}, ErrAssetNotFound
+	}
+	var targets AssetScanTargets
+	var cutoff time.Time
+	if err := rows.Scan(append(targets.ScanDest(), &cutoff)...); err != nil {
+		return nil, time.Time{}, err
+	}
+	asset := targets.Hydrate()
+	return &asset, cutoff, nil
 }

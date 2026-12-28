@@ -236,8 +236,12 @@ func (p *DefaultPackager) stageEmbeddedPeerSourceInputs(m *bundlemanifest.Manife
 			return nil
 		}
 		destination := filepath.Join(stagingRoot, filepath.FromSlash(bundlePath))
-		if _, exists := staged[destination]; exists {
-			return nil
+		// Copying a distribution also stages its individual hashed files.
+		// Keep the containment and existence checks above for every entry.
+		for entry := destination; entry != stagingRoot && entry != filepath.Dir(entry); entry = filepath.Dir(entry) {
+			if _, exists := staged[entry]; exists {
+				return nil
+			}
 		}
 		if err := os.MkdirAll(filepath.Dir(destination), 0o755); err != nil {
 			return fmt.Errorf("create peer input directory for %s: %w", bundlePath, err)
@@ -249,37 +253,61 @@ func (p *DefaultPackager) stageEmbeddedPeerSourceInputs(m *bundlemanifest.Manife
 		return nil
 	}
 
+	linkedPeers := make(map[string]bool)
 	for _, service := range m.Services {
-		peerName, embedded := embeddedPeerForService(peers, service.ID)
-		if !embedded {
-			continue
-		}
-		if service.Build != nil && strings.TrimSpace(service.Build.SourceDir) != "" {
-			if err := copyInput(peerName, service.Build.SourceDir, true); err != nil {
+		peer, embedded := embeddedPeerForService(peers, service.ID)
+		if embedded {
+			if err := stagePeerService(peer, service, copyInput); err != nil {
 				return err
 			}
-		}
-		for _, binary := range service.Binaries {
-			if strings.HasPrefix(filepath.ToSlash(binary.Path), "peers/") {
-				if err := copyInput(peerName, binary.Path, isUIService(service.Type)); err != nil {
-					return err
+			// An API module can import packages in its parent scenario via
+			// replace <root module> => ../../.. . Retain the canonical Go
+			// import path in the compiler's temporary overlay only, scoped
+			// to peers whose source directory passed validation above.
+			if !isUIService(service.Type) && service.Build != nil && strings.TrimSpace(service.Build.SourceDir) != "" && !linkedPeers[peer] {
+				link := filepath.Join(stagingRoot, "scenarios", peer)
+				if err := os.MkdirAll(filepath.Dir(link), 0o755); err != nil {
+					return fmt.Errorf("create peer compile overlay: %w", err)
 				}
+				if err := os.Symlink(filepath.Join(scenariosRoot, peer), link); err != nil {
+					return fmt.Errorf("link scenario %s into peer compile overlay: %w", peer, err)
+				}
+				linkedPeers[peer] = true
 			}
 		}
-		if service.DistRoot != "" && strings.HasPrefix(filepath.ToSlash(service.DistRoot), "peers/") {
-			if err := copyInput(peerName, service.DistRoot, true); err != nil {
+	}
+	return nil
+}
+
+func stagePeerService(peerName string, service bundlemanifest.Service, copyInput func(string, string, bool) error) error {
+	// UI services consume the prebuilt distribution, never the source
+	// tree. A pnpm workspace can contain platform-specific links and
+	// development dependencies outside that distribution.
+	if !isUIService(service.Type) && service.Build != nil && strings.TrimSpace(service.Build.SourceDir) != "" {
+		if err := copyInput(peerName, service.Build.SourceDir, true); err != nil {
+			return err
+		}
+	}
+	for _, binary := range service.Binaries {
+		if strings.HasPrefix(filepath.ToSlash(binary.Path), "peers/") {
+			if err := copyInput(peerName, binary.Path, isUIService(service.Type)); err != nil {
 				return err
 			}
 		}
-		for _, asset := range service.Assets {
-			if err := copyInput(peerName, asset.Path, true); err != nil {
-				return err
-			}
+	}
+	if service.DistRoot != "" && strings.HasPrefix(filepath.ToSlash(service.DistRoot), "peers/") {
+		if err := copyInput(peerName, service.DistRoot, true); err != nil {
+			return err
 		}
-		for _, assetDir := range service.AssetDirs {
-			if err := copyInput(peerName, assetDir, true); err != nil {
-				return err
-			}
+	}
+	for _, asset := range service.Assets {
+		if err := copyInput(peerName, asset.Path, true); err != nil {
+			return err
+		}
+	}
+	for _, assetDir := range service.AssetDirs {
+		if err := copyInput(peerName, assetDir, true); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -473,6 +501,12 @@ func (p *DefaultPackager) Package(appPath, manifestPath, framework string, reque
 	manifestRoot := filepath.Dir(paths.manifestAbs)
 	copied := []string{destManifest}
 
+	carried, err := p.stageCarriedPrograms(m, paths.appAbs, bundleDir, peerSourceRoot)
+	if err != nil {
+		return nil, err
+	}
+	copied = append(copied, carried...)
+
 	svcCopied, stagedServices, err := p.stageAllServices(m, platforms, paths.appAbs, bundleDir, manifestRoot, peerSourceRoot)
 	if err != nil {
 		return nil, err
@@ -615,27 +649,6 @@ func (p *DefaultPackager) stageManifestCatalogForRequirements(appPath, bundleDir
 				return nil, fmt.Errorf("copy manifest catalog entry %s: %w", src, err)
 			}
 			copied = append(copied, dst)
-			if root.dest == "scenarios" && entry.Name() == "vrooli-onboarding" {
-				profileDir := filepath.Join(root.source, entry.Name(), "profiles")
-				profileEntries, profileErr := os.ReadDir(profileDir)
-				if os.IsNotExist(profileErr) {
-					continue
-				}
-				if profileErr != nil {
-					return nil, fmt.Errorf("read onboarding profile catalog %s: %w", profileDir, profileErr)
-				}
-				for _, profile := range profileEntries {
-					if profile.IsDir() || filepath.Ext(profile.Name()) != ".json" {
-						continue
-					}
-					profileSrc := filepath.Join(profileDir, profile.Name())
-					profileDst := filepath.Join(bundleDir, "catalog", "scenarios", entry.Name(), "profiles", profile.Name())
-					if err := p.fileOps.CopyFile(profileSrc, profileDst); err != nil {
-						return nil, fmt.Errorf("copy onboarding profile %s: %w", profileSrc, err)
-					}
-					copied = append(copied, profileDst)
-				}
-			}
 		}
 	}
 	// Identify this as a shipped manifest catalog without copying the whole

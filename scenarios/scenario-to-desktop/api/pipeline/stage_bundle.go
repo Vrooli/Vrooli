@@ -110,8 +110,9 @@ func (s *BundleStage) Execute(ctx context.Context, input *StageInput) *StageResu
 	if strategyID == "" {
 		strategyID = generation.DefaultStrategyID
 	}
-	strategy, _ := generation.PackagingStrategies().Resolve(strategyID)
-	framework := strategy.Shell
+	// The generated app uses its bundle's parent directory. Resolve it by
+	// strategy here too, so optimized and baseline Electron have separate
+	// outputs and installer verification reads the same directory.
 	outputName, _ := generation.StrategyOutputName(strategyID)
 	outputRoot, desktopPath := resolvePipelineOutputPaths(input.Config, scenarioPath, input.PipelineID, strategyID)
 
@@ -128,7 +129,7 @@ func (s *BundleStage) Execute(ctx context.Context, input *StageInput) *StageResu
 	}
 
 	// Resolve or generate the bundle manifest
-	manifestPath, manifestErr := s.resolveManifest(ctx, result, input.Config, scenarioPath, framework, outputRoot)
+	manifestPath, manifestErr := s.resolveManifest(ctx, result, input.Config, scenarioPath, outputName, outputRoot)
 	if manifestErr != nil {
 		failStage(result, s.timeProvider, manifestErr)
 		return result
@@ -144,7 +145,7 @@ func (s *BundleStage) Execute(ctx context.Context, input *StageInput) *StageResu
 	}
 
 	// Run the packager
-	packageResult, err := s.packager.Package(scenarioPath, manifestPath, framework, input.Config.Platforms, outputRoot)
+	packageResult, err := s.packager.Package(scenarioPath, manifestPath, outputName, input.Config.Platforms, outputRoot)
 	if err != nil {
 		failStage(result, s.timeProvider, errors.ErrBundlePackagingFailed(err, scenarioPath))
 		return result

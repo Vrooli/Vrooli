@@ -66,7 +66,9 @@ func TestTheCostsPageTheLimitAndTheNoticeSayOneAmount(t *testing.T) { // [REQ:CO
 	if err != nil {
 		t.Fatal(err)
 	}
-	said := func(m *sharedv1.Money) string { return fmt.Sprintf("%.2f %s", float64(m.GetMicros())/1e6, m.GetCurrency()) }
+	said := func(m *sharedv1.Money) string {
+		return fmt.Sprintf("%.2f %s", float64(m.GetMicros())/1e6, m.GetCurrency())
+	}
 	if said(page) != said(check.Due) {
 		t.Fatalf("the page says %s, and the limit counts %s", said(page), said(check.Due))
 	}

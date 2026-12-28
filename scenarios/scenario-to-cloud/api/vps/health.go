@@ -27,7 +27,7 @@ func ComputeHealth(
 	dnsEval *dns.Evaluation,
 	tlsSnap *tlsinfo.Snapshot,
 	tlsErr error,
-	app *apphealth.Report,
+	answers apphealth.Answers,
 ) domain.HealthResponse {
 	resp := domain.HealthResponse{
 		OK:             true,
@@ -62,7 +62,12 @@ func ComputeHealth(
 	allSections = append(allSections, buildSystemSection(liveState))
 
 	// --- Application dependencies section ---
-	allSections = append(allSections, buildAppDependenciesSection(app))
+	allSections = append(allSections, buildAppDependenciesSection(answers))
+
+	// --- Who answers under the public names ---
+	if len(answers) > 0 {
+		allSections = append(allSections, buildPublicAnswerSection(answers))
+	}
 
 	resp.Sections = allSections
 
@@ -565,6 +570,32 @@ func diskHealthCheck(disk domain.DiskInfo) domain.HealthCheck {
 	return domain.HealthCheck{ID: "system_disk", Title: "Disk", Status: status, Message: message, Details: details}
 }
 
+// PublicAnswerCategory is the section for who answers under the public names.
+const PublicAnswerCategory = "public_answer"
+
+// buildPublicAnswerSection has one check for each public name. A website that
+// answers without saying which release it is counts as a warning: it is not
+// broken, and nothing proves that it is right.
+func buildPublicAnswerSection(answers apphealth.Answers) domain.HealthSection {
+	sec := domain.HealthSection{Category: PublicAnswerCategory, Title: "Public website"}
+	for _, a := range answers {
+		status := domain.HealthCheckPass
+		switch {
+		case a.Broken():
+			status = domain.HealthCheckFail
+		case a.Verdict == apphealth.ReleaseUnknown:
+			status = domain.HealthCheckWarn
+		case a.Verdict != apphealth.Served:
+			status = domain.HealthCheckSkip
+		}
+		addCheckToSection(&sec, domain.HealthCheck{
+			ID: "public_answer_" + a.Name, Title: a.Name, Status: status, Message: a.String(),
+			Details: map[string]string{"name": a.Name, "verdict": string(a.Verdict)},
+		})
+	}
+	return sec
+}
+
 // appDependenciesCategory is the section category for what the deployed
 // application says about its own dependencies.
 const appDependenciesCategory = "app_dependencies"
@@ -578,13 +609,13 @@ const appDependencyCheckID = "app_dependency_"
 // the operator paid for is unavailable and nothing else in this report would
 // say so. A report that could not be observed is a skip, so "not observed"
 // never renders as "everything passes".
-func buildAppDependenciesSection(app *apphealth.Report) domain.HealthSection {
+func buildAppDependenciesSection(answers apphealth.Answers) domain.HealthSection {
 	sec := domain.HealthSection{
 		Category: appDependenciesCategory,
 		Title:    "Application Dependencies",
 	}
 
-	if app == nil {
+	if len(answers) == 0 {
 		addCheckToSection(&sec, domain.HealthCheck{
 			ID:      "app_dependencies_unavailable",
 			Title:   "Application dependencies",
@@ -593,6 +624,8 @@ func buildAppDependenciesSection(app *apphealth.Report) domain.HealthSection {
 		})
 		return sec
 	}
+	// The deployment's own name comes first.
+	app := answers[0].Report
 	if app.Unavailable {
 		addCheckToSection(&sec, domain.HealthCheck{
 			ID:      "app_dependencies_unavailable",
@@ -823,6 +856,9 @@ func systemRecommendation(deploymentID string, check domain.HealthCheck) *domain
 func deploymentRecommendation(deploymentID, category string, check domain.HealthCheck) *domain.Recommendation {
 	if category == "deployment" && check.Status == domain.HealthCheckFail {
 		return &domain.Recommendation{Priority: 1, Category: "deployment", Summary: "Deployment in failed state", Command: fmt.Sprintf("scenario-to-cloud deployment history %s", deploymentID)}
+	}
+	if category == PublicAnswerCategory && check.Status == domain.HealthCheckFail {
+		return &domain.Recommendation{Priority: 1, Category: PublicAnswerCategory, Summary: "Visitors do not get this release. " + check.Message, Command: fmt.Sprintf("scenario-to-cloud edge status %s", deploymentID)}
 	}
 	if category == appDependenciesCategory && check.Status == domain.HealthCheckWarn {
 		return &domain.Recommendation{Priority: 2, Category: appDependenciesCategory, Summary: "The deployed application reports a failing dependency: " + strings.TrimPrefix(check.ID, appDependencyCheckID), Command: fmt.Sprintf("scenario-to-cloud deployment health %s", deploymentID)}

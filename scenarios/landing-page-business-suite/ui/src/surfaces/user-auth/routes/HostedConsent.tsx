@@ -4,18 +4,13 @@ import { useUserAuth } from '../../../app/providers/useUserAuth';
 import { decideHostedAccount, isApiError, reviewHostedAccount, type HostedReview } from '../../../shared/api';
 import { AuthPageLayout } from '../../../shared/ui/AuthPageLayout';
 import { hostedReturnPath } from '../lib/signInContext';
+import { appPresentationFor } from '../apps/registry';
 
 // account:connect is the only grant that lets an app spend. Keep this list in
 // step with lpbsidentity.HostedScopeAllowed; the server enforces it as well.
 const connectClients = new Set(['web-console']);
 const readScope = 'account:read';
 const connectScope = 'account:connect';
-
-const products = new Map([
-  ['web-console', 'Aquila'],
-  ['system-monitor', 'Vega'],
-  ['prompt-manager', 'Prompt Manager'],
-]);
 
 type Decision = 'approve' | 'deny';
 type Phase = 'loading' | 'review' | 'sending' | 'approved' | 'denied' | 'unavailable' | 'signin' | 'retry' | 'uncertain';
@@ -62,7 +57,7 @@ function Review({ id, login }: { id: string; login: string }) {
       void reviewHostedAccount(id).then((data) => {
         if (request !== generation) return;
         const scopeOK = data.scope === readScope || (data.scope === connectScope && connectClients.has(data.client));
-        if (!products.has(data.client) || !scopeOK ||
+        if (!appPresentationFor(data.client) || !scopeOK ||
           !data.revision || !data.account || !data.tenant || !data.installation || !data.principal || !data.workspace ||
           !(Date.parse(data.expires_at) > Date.now())) {
           setPhase('unavailable');
@@ -102,14 +97,14 @@ function Review({ id, login }: { id: string; login: string }) {
   }
 
   const done = phase === 'approved' || phase === 'denied';
-  const product = review && products.get(review.client);
+  const app = appPresentationFor(review?.client), product = app?.name;
   const connect = review?.scope === connectScope;
   const title = done
     ? (phase === 'approved' ? (connect ? 'Computer connected' : 'Access approved') : 'Access declined')
     : review ? (connect ? `Let ${product} on this computer use your credits?` : `Connect ${product}?`) : 'Review account access';
   const reference = id.slice(0, 8);
   return (
-    <AuthPageLayout title={title} chrome="minimal">
+    <AuthPageLayout title={title} app={app} day={phase === 'approved'} lights={7} wide={phase === 'review'}>
       <div className="auth-step">
         {phase === 'loading' && <p role="status">Checking this request…</p>}
         {phase === 'sending' && <p role="status">Saving your decision…</p>}
@@ -133,7 +128,7 @@ function Review({ id, login }: { id: string; login: string }) {
             ? <p>Approve only if you started this on your own computer just now and {product} shows the reference <code>{reference}</code>. If someone sent you this link, decline it.</p>
             : <p>Only approve if you started this request and the reference matches {product}.</p>}
           <button className="button button-primary auth-submit" onClick={() => { void decide('approve'); }}>{connect ? `Allow ${product} to use credits` : 'Allow read-only access'}</button>
-          <button className="button button-secondary" onClick={() => { void decide('deny'); }}>Decline</button>
+          <button className="button button-secondary auth-submit" onClick={() => { void decide('deny'); }}>Decline</button>
           <Link className="auth-link" to={login} replace>Use a different account</Link>
         </>}
         {phase === 'approved' && <p>Approved request <code>{reference}</code></p>}

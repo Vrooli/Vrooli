@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
+	internalreconcile "compute-manager/internal/reconcile"
 	"compute-manager/internal/rental"
 	"compute-manager/internal/server"
 	"compute-manager/internal/store"
-	internalreconcile "compute-manager/internal/reconcile"
 	"github.com/stretchr/testify/require"
 	"github.com/vrooli/api-core/askreader"
 	"github.com/vrooli/api-core/authn"

@@ -59,6 +59,7 @@ registration and health never imply payment readiness.
 | `notification-hub` | optional (P0) | Approval must work when it is down, so it is an enhancement rather than a dependency. | Relay attempt with recorded outcome. |
 | `browser-automation-studio` | optional (P2) | Counterparties without an API. | Driven checkout under a pre-scoped instrument. |
 | `offer-desk` | optional (P2) | Joins what should earn to what a call costs. | One-way read. `offer-desk` gains no knowledge of this scenario. |
+| `compute-manager` | consumer | Asks before an agent rents, and shows the owner what waits. | `ComputeSpendService` with the agent's own identity, `ComputeAllowanceAdminService` with the owner's own sign-in. See [compute](DOMAINS.md#compute). |
 | `document-manager` | not-applicable | Identity documents belong there, but this scenario never touches them — `persona` holds that binding. | Explicitly no contract. Recorded so a later reader sees this was decided, not overlooked. |
 
 ## Third-Party Services

@@ -11,10 +11,12 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/vrooli/api-core/schedule"
+	"golang.org/x/sync/singleflight"
 )
 
 // Code/TTL policy. Codes are single-use and short-lived: a live code can enrol a
@@ -29,14 +31,24 @@ const (
 // registers redeeming nodes (via the NodeRegistrar seam), stores their Ed25519
 // public keys, and runs the request/approve fallback.
 type Service struct {
+	// guesses bounds wrong short codes across all callers.
+	guesses              guessLimit
 	repo                 Repository
 	registrar            NodeRegistrar
 	clock                schedule.Clock
 	validateScopes       func([]string) error
+	connected            func(nodeID string) bool
+	redeeming            singleflight.Group
 	validateConfirmation func(PairingRequest, []string) error
 }
 
 type Option func(*Service)
+
+// WithConnected says whether a node is on the line right now. A node on the
+// line cannot be taken over.
+func WithConnected(connected func(nodeID string) bool) Option {
+	return func(s *Service) { s.connected = connected }
+}
 
 func WithGrantValidator(validate func([]string) error) Option {
 	return func(s *Service) { s.validateScopes = validate }
@@ -73,6 +85,17 @@ func (s *Service) IssueCode(ctx context.Context, name string, scopes []string, t
 	return s.issueCode(ctx, name, scopes, ttl, "")
 }
 
+// IssueShortCode mints a code short enough to read from one screen and type on
+// another. Its small space is protected by single use, the TTL and the limit
+// on wrong guesses in Redeem.
+func (s *Service) IssueShortCode(ctx context.Context, name string, scopes []string, ttl time.Duration) (IssuedCode, error) {
+	code, err := generateShortCode()
+	if err != nil {
+		return IssuedCode{}, fmt.Errorf("generate pairing code: %w", err)
+	}
+	return s.storeCode(ctx, code, name, scopes, ttl, "")
+}
+
 // IssueCodeForEnrollment issues a code bound to one opaque EnrollmentAttempt
 // correlation. The plaintext remains transient, while the correlation survives
 // redemption and every later bootstrap failure.
@@ -84,6 +107,14 @@ func (s *Service) IssueCodeForEnrollment(ctx context.Context, name string, scope
 }
 
 func (s *Service) issueCode(ctx context.Context, name string, scopes []string, ttl time.Duration, correlationID string) (IssuedCode, error) {
+	code, err := generateCode()
+	if err != nil {
+		return IssuedCode{}, fmt.Errorf("generate pairing code: %w", err)
+	}
+	return s.storeCode(ctx, code, name, scopes, ttl, correlationID)
+}
+
+func (s *Service) storeCode(ctx context.Context, code, name string, scopes []string, ttl time.Duration, correlationID string) (IssuedCode, error) {
 	if err := s.validateGrantScopes(scopes); err != nil {
 		return IssuedCode{}, err
 	}
@@ -93,16 +124,12 @@ func (s *Service) issueCode(ctx context.Context, name string, scopes []string, t
 	if ttl > maxCodeTTL {
 		ttl = maxCodeTTL
 	}
-	code, err := generateCode()
-	if err != nil {
-		return IssuedCode{}, fmt.Errorf("generate pairing code: %w", err)
-	}
 	now := s.clock.Now().UTC()
 	expires := now.Add(ttl)
 	if _, err := s.repo.CreateCode(ctx, PairingCode{
 		CodeHash:      hashCode(code),
 		Name:          strings.TrimSpace(name),
-		Scopes:        normalizeScopes(scopes),
+		Scopes:        codeScopes(correlationID, scopes),
 		CorrelationID: correlationID,
 		CreatedAt:     now,
 		ExpiresAt:     expires,
@@ -121,6 +148,16 @@ func (s *Service) issueCode(ctx context.Context, name string, scopes []string, t
 // second identity. An expired/unknown/already-used code is rejected before any
 // node is created.
 func (s *Service) Redeem(ctx context.Context, code, nodePublicKeyB64 string, facts NodeFacts) (nodeID string, err error) {
+	// Callers redeeming one code with one key at once share one outcome. A
+	// later call finds the code used.
+	out, err, _ := s.redeeming.Do(hashCode(code)+" "+nodePublicKeyB64, func() (any, error) {
+		return s.redeem(ctx, code, nodePublicKeyB64, facts)
+	})
+	nodeID, _ = out.(string)
+	return nodeID, err
+}
+
+func (s *Service) redeem(ctx context.Context, code, nodePublicKeyB64 string, facts NodeFacts) (nodeID string, err error) {
 	if strings.TrimSpace(code) == "" {
 		return "", ErrInvalid{Field: "code", Reason: "is required"}
 	}
@@ -128,10 +165,17 @@ func (s *Service) Redeem(ctx context.Context, code, nodePublicKeyB64 string, fac
 		return "", err
 	}
 
+	short := isShortCode(code)
+	if short && !s.guesses.allowed(s.clock.Now()) {
+		return "", ErrTooManyAttempts
+	}
 	presented := hashCode(code)
 	stored, err := s.repo.GetCodeByHash(ctx, presented)
 	if err != nil {
 		if errors.Is(err, ErrCodeNotFound) {
+			if short {
+				s.guesses.wrong(s.clock.Now())
+			}
 			// The presented code matched no row. Log a short prefix of its
 			// hash (never the code) so an operator can compare it with the
 			// row this control plane stored for the op; the alternative is a
@@ -170,7 +214,7 @@ func (s *Service) Redeem(ctx context.Context, code, nodePublicKeyB64 string, fac
 	if stored.Name != "" {
 		regFacts.Name = stored.Name
 	}
-	regFacts.Scopes = normalizeScopes(stored.Scopes)
+	regFacts.Scopes = codeScopes(stored.CorrelationID, stored.Scopes)
 	return s.enrollCodeThroughSaga(ctx, stored, nodePublicKeyB64, regFacts)
 }
 
@@ -212,7 +256,7 @@ func (s *Service) enrollCodeThroughSaga(ctx context.Context, code PairingCode, p
 	if err != nil {
 		return "", err
 	}
-	return s.continueEnrollment(ctx, saga)
+	return s.continueEnrollment(ctx, saga, requestedEnrollment)
 }
 
 // claimEnrollment atomically reserves the owner-issued authority (code or
@@ -266,19 +310,93 @@ func (s *Service) claimEnrollment(ctx context.Context, saga EnrollmentSaga) (Enr
 	return saga, nil
 }
 
+// reconcileNodeScopes adds what a rejoin brings. A join never takes a
+// permission away: only a person editing the node does that.
 func (s *Service) reconcileNodeScopes(ctx context.Context, nodeID string, scopes []string) error {
-	// An onboarding reconnect can be issued while the control plane is in the
-	// shared/presence-only posture, whose pairing code intentionally carries no
-	// grants. Empty scopes must not turn that posture into an implicit revocation
-	// of an operator-approved node; explicit grant changes belong to the node
-	// update API. Non-empty owner-issued scopes still replace the prior grant.
+	// A join with no grants of its own leaves a limit that somebody set.
 	if len(scopes) == 0 {
 		return nil
 	}
-	if err := s.registrar.UpdateNodeScopes(ctx, nodeID, normalizeScopes(scopes)); err != nil {
-		return fmt.Errorf("reconcile node scopes: %w", err)
+	if err := s.registrar.AddNodeScopes(ctx, nodeID, normalizeScopes(scopes)); err != nil {
+		return fmt.Errorf("add node scopes: %w", err)
 	}
 	return nil
+}
+
+type machineLookup interface {
+	ActiveNodesByMachine(context.Context, string) ([]Credential, error)
+	OlderNodeOnMachine(context.Context, string) (string, error)
+}
+
+// sameMachine lists the other nodes that stated this machine id. The same key
+// is left out: it already proves which node it is.
+func (s *Service) sameMachine(ctx context.Context, machineID, publicKey string) ([]string, error) {
+	lookup, ok := s.repo.(machineLookup)
+	if !ok || machineID == "" {
+		return nil, nil
+	}
+	found, err := lookup.ActiveNodesByMachine(ctx, machineID)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, credential := range found {
+		if credential.PublicKey == publicKey {
+			return nil, nil
+		}
+		out = append(out, credential.NodeID)
+	}
+	return out, nil
+}
+
+func (s *Service) offLine(nodeID string) bool { return s.connected != nil && !s.connected(nodeID) }
+
+// LooksLike is the node a waiting request may already be, preferring one that
+// is off the line. It suggests and decides nothing.
+func (s *Service) LooksLike(ctx context.Context, request PairingRequest) (LooksLike, error) {
+	nodes, err := s.sameMachine(ctx, request.MachineID, request.PublicKey)
+	if err != nil || len(nodes) == 0 {
+		return LooksLike{}, err
+	}
+	hint := LooksLike{NodeID: nodes[0]}
+	for _, id := range nodes {
+		if s.offLine(id) {
+			hint.NodeID = id
+			break
+		}
+	}
+	hint.Name, err = s.registrar.NodeName(ctx, hint.NodeID)
+	return hint, err
+}
+
+// OlderSelf is the older node an enrolled node may be the same computer as.
+func (s *Service) OlderSelf(ctx context.Context, nodeID string) (string, error) {
+	lookup, ok := s.repo.(machineLookup)
+	if !ok {
+		return "", nil
+	}
+	return lookup.OlderNodeOnMachine(ctx, nodeID)
+}
+
+// ApproveAsSameComputer approves a request as a node it replaces the key of.
+func (s *Service) ApproveAsSameComputer(ctx context.Context, requestID string, scopes, confirmationWords []string, nodeID string) (RequestStatus, string, error) {
+	request, err := s.repo.GetRequest(ctx, requestID)
+	if err != nil {
+		return "", "", err
+	}
+	matches, err := s.sameMachine(ctx, request.MachineID, request.PublicKey)
+	if err != nil {
+		return "", "", err
+	}
+	if request.Status == RequestPending {
+		if !slices.Contains(matches, nodeID) {
+			return "", "", ErrInvalid{Field: "same_computer_as_node_id", Reason: "this request does not look like that node"}
+		}
+		if !s.offLine(nodeID) {
+			return "", "", ErrInvalid{Field: "same_computer_as_node_id", Reason: "that node is connected, so this is another computer"}
+		}
+	}
+	return s.approve(ctx, requestID, true, scopes, confirmationWords, true, nodeID)
 }
 
 func (s *Service) existingNodeByPublicKey(ctx context.Context, publicKey string) (string, bool, error) {
@@ -295,7 +413,16 @@ func (s *Service) existingNodeByPublicKey(ctx context.Context, publicKey string)
 	return nodeID, found, nil
 }
 
-func (s *Service) continueEnrollment(ctx context.Context, saga EnrollmentSaga) (string, error) {
+type enrollmentMode int
+
+const (
+	recoverEnrollment enrollmentMode = iota
+	requestedEnrollment
+)
+
+var errPairingRetryRequired = errors.New("interrupted pairing has no matching active identity and needs an explicit retry")
+
+func (s *Service) continueEnrollment(ctx context.Context, saga EnrollmentSaga, mode enrollmentMode) (string, error) {
 	if saga.State == "completed" {
 		return saga.NodeID, nil
 	}
@@ -311,23 +438,35 @@ func (s *Service) continueEnrollment(ctx context.Context, saga EnrollmentSaga) (
 			nodeID = known
 		}
 	}
-	// A correlated onboarding reconnect for an intact node key reuses the
-	// existing Registry identity instead of minting a duplicate node.
-	if nodeID == "" && saga.CodeID != "" {
+	// Only a requested rejoin may add grants. At boot the saved request may
+	// predate a tighter owner limit, so preserve the registry exactly.
+	if nodeID == "" {
 		if existing, ok, err := s.existingNodeByPublicKey(ctx, saga.PublicKey); err != nil {
 			return "", err
 		} else if ok {
 			nodeID = existing
-			// The newly issued code's scopes are authoritative. Empty scopes
-			// preserve an existing explicit grant instead of revoking it.
+		} else {
+			nodeID = saga.Facts.SameAsNodeID
+		}
+		if nodeID != "" && mode == requestedEnrollment {
 			if err := s.reconcileNodeScopes(ctx, nodeID, saga.Facts.Scopes); err != nil {
 				return "", err
 			}
 		}
 	}
 	if nodeID == "" {
+		// An unmatched key could belong to a rejoin that was revoked while
+		// the service was down. Only a live pairing request may create a node
+		// and apply first-enrollment defaults.
+		if mode == recoverEnrollment {
+			return "", errPairingRetryRequired
+		}
+		facts := saga.Facts
+		if facts.Scopes == nil {
+			facts.Scopes = JoinScopes()
+		}
 		var err error
-		nodeID, err = s.registrar.RegisterNodeWithCorrelation(ctx, saga.Facts, saga.CorrelationID)
+		nodeID, err = s.registrar.RegisterNodeWithCorrelation(ctx, facts, saga.CorrelationID)
 		if err != nil {
 			// A concurrent enrollment may have won the Registry unique-index
 			// race between Find and Register. The correlation is the identity;
@@ -347,7 +486,11 @@ func (s *Service) continueEnrollment(ctx context.Context, saga EnrollmentSaga) (
 			return "", err
 		}
 	}
-	if err := s.repo.StoreCredential(ctx, Credential{NodeID: nodeID, PublicKey: saga.PublicKey, CreatedAt: s.clock.Now().UTC()}); err != nil {
+	store := s.repo.RecoverCredential
+	if mode == requestedEnrollment {
+		store = s.repo.StoreCredential
+	}
+	if err := store(ctx, Credential{NodeID: nodeID, PublicKey: saga.PublicKey, MachineID: saga.Facts.MachineID, CreatedAt: s.clock.Now().UTC()}); err != nil {
 		saga.LastError = err.Error()
 		_ = s.repo.UpdateEnrollmentSaga(ctx, saga)
 		return "", fmt.Errorf("store credential: %w", err)
@@ -391,9 +534,8 @@ func (s *Service) finalizeSagaSource(ctx context.Context, saga EnrollmentSaga, n
 	}
 }
 
-// ReconcileEnrollments resumes every incomplete correlated pairing saga after a
-// restart. Registry correlation makes the operation idempotent even if the
-// prior process died after creating the Node and before recording its ID.
+// ReconcileEnrollments resumes pairings with an established identity. Registry
+// correlation survives a crash after node creation but before recording its ID.
 func (s *Service) ReconcileEnrollments(ctx context.Context) (int, error) {
 	sagas, err := s.repo.ListIncompleteEnrollmentSagas(ctx)
 	if err != nil {
@@ -408,7 +550,12 @@ func (s *Service) ReconcileEnrollments(ctx context.Context) (int, error) {
 			}
 			return resumed, claimErr
 		}
-		if _, err := s.continueEnrollment(ctx, next); err != nil {
+		if _, err := s.continueEnrollment(ctx, next, recoverEnrollment); err != nil {
+			if errors.Is(err, errPairingRetryRequired) {
+				// Leave the claim available for an explicit retry.
+				log.Printf("pairing: %v", errPairingRetryRequired)
+				continue
+			}
 			return resumed, err
 		}
 		resumed++
@@ -434,6 +581,17 @@ func (s *Service) RequestPairing(ctx context.Context, nodePublicKeyB64 string, f
 	if err := validatePublicKey(nodePublicKeyB64); err != nil {
 		return PairingRequest{}, err
 	}
+	// A machine that asks again, after a restart or a second click, is the same
+	// ask: it keeps one request, with one set of words.
+	pending, err := s.repo.ListRequests(ctx, false)
+	if err != nil {
+		return PairingRequest{}, err
+	}
+	for _, request := range pending {
+		if request.PublicKey == nodePublicKeyB64 {
+			return request, nil
+		}
+	}
 	return s.repo.CreateRequest(ctx, PairingRequest{
 		PublicKey:    nodePublicKeyB64,
 		Name:         strings.TrimSpace(facts.Name),
@@ -443,6 +601,7 @@ func (s *Service) RequestPairing(ctx context.Context, nodePublicKeyB64 string, f
 		BinaryArch:   facts.BinaryArch,
 		Endpoint:     facts.Endpoint,
 		Capabilities: facts.Capabilities,
+		MachineID:    facts.MachineID,
 		Status:       RequestPending,
 		CreatedAt:    s.clock.Now().UTC(),
 	})
@@ -461,17 +620,17 @@ func (s *Service) GetRequest(ctx context.Context, requestID string) (PairingRequ
 // Approve approves (or rejects) a pending request. On approval it registers the
 // node and stores its credential, then records the decision atomically.
 func (s *Service) Approve(ctx context.Context, requestID string, approve bool, scopes []string) (status RequestStatus, nodeID string, err error) {
-	return s.approve(ctx, requestID, approve, scopes, nil, false)
+	return s.approve(ctx, requestID, approve, scopes, nil, false, "")
 }
 
 // ApproveWithConfirmation approves a request only after the operator supplies
 // the key-derived confirmation words. Rejection does not require a
 // confirmation because it creates no node or credential.
 func (s *Service) ApproveWithConfirmation(ctx context.Context, requestID string, approve bool, scopes, confirmationWords []string) (status RequestStatus, nodeID string, err error) {
-	return s.approve(ctx, requestID, approve, scopes, confirmationWords, approve)
+	return s.approve(ctx, requestID, approve, scopes, confirmationWords, approve, "")
 }
 
-func (s *Service) approve(ctx context.Context, requestID string, approve bool, scopes, confirmationWords []string, requireConfirmation bool) (status RequestStatus, nodeID string, err error) {
+func (s *Service) approve(ctx context.Context, requestID string, approve bool, scopes, confirmationWords []string, requireConfirmation bool, sameAs string) (status RequestStatus, nodeID string, err error) {
 	if approve {
 		if err := s.validateGrantScopes(scopes); err != nil {
 			return "", "", err
@@ -521,6 +680,8 @@ func (s *Service) approve(ctx context.Context, requestID string, approve bool, s
 			Endpoint:     req.Endpoint,
 			Capabilities: req.Capabilities,
 			Scopes:       normalizeScopes(scopes),
+			MachineID:    req.MachineID,
+			SameAsNodeID: sameAs,
 		},
 	})
 	if err != nil {
@@ -536,7 +697,7 @@ func (s *Service) approve(ctx context.Context, requestID string, approve bool, s
 	if err != nil {
 		return "", "", err
 	}
-	nodeID, err = s.continueEnrollment(ctx, saga)
+	nodeID, err = s.continueEnrollment(ctx, saga, requestedEnrollment)
 	if err != nil {
 		return "", "", err
 	}
@@ -624,11 +785,11 @@ func generateCode() (string, error) {
 	return base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(buf), nil
 }
 
-// hashCode hashes a plaintext code with SHA-256; only the hash is stored. A code
-// is a high-entropy random token (160 bits), so a plain hash is sufficient —
-// there is nothing to brute-force as with a low-entropy password.
+// hashCode hashes a plaintext code with SHA-256; only the hash is stored. A
+// long code is a 160-bit random token and a short one lives minutes under a
+// guess limit, so neither needs a slow hash.
 func hashCode(code string) string {
-	sum := sha256.Sum256([]byte(strings.TrimSpace(code)))
+	sum := sha256.Sum256([]byte(normalizeCode(code)))
 	return hex.EncodeToString(sum[:])
 }
 
@@ -643,6 +804,16 @@ func validatePublicKey(b64 string) error {
 	return nil
 }
 
+// A server-issued enrollment code can carry an existing machine's empty
+// grant list. Public pairing requests still treat omitted and empty alike.
+func codeScopes(correlationID string, scopes []string) []string {
+	normalized := normalizeScopes(scopes)
+	if correlationID != "" && scopes != nil && normalized == nil {
+		return []string{}
+	}
+	return normalized
+}
+
 func normalizeScopes(scopes []string) []string {
 	out := make([]string, 0, len(scopes))
 	for _, s := range scopes {
@@ -654,4 +825,15 @@ func normalizeScopes(scopes []string) []string {
 		return nil
 	}
 	return out
+}
+
+// RecordMachine notes which computer an authenticated node runs on.
+func (s *Service) RecordMachine(ctx context.Context, nodeID, machineID string) error {
+	recorder, ok := s.repo.(interface {
+		RecordMachine(context.Context, string, string) error
+	})
+	if !ok || machineID == "" {
+		return nil
+	}
+	return recorder.RecordMachine(ctx, nodeID, machineID)
 }

@@ -1,17 +1,13 @@
 package main
 
 import (
-	"archive/tar"
-	"compress/gzip"
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
-	"os"
 	"strings"
 	"time"
 
@@ -86,25 +82,24 @@ func (s *Server) compileCandidateUpdate(ctx context.Context, in *deploymentsv1.P
 	if dep.Status != domain.StatusDeployed || dep.LastDeployedAt == nil {
 		return nil, apierrors.New(apierrors.CodeReceiptInvalid, "Current deployment serving observation is unavailable")
 	}
-	currentRelease := s.publication().releaseFor(*dep.BundleSHA256).ReleaseDigest
-	if strings.TrimSpace(currentRelease) == "" {
-		return nil, apierrors.New(apierrors.CodeReceiptInvalid, "Current serving release identity is unavailable")
-	}
-	// Bind the review to the target owner's active pointer. The deployment
-	// record is only desired state; it cannot establish what is serving now.
+	// Bind the review to the target owner's active pointer and its release
+	// inventory. The deployment record is desired-state bookkeeping only; a
+	// stale record bundle identity must not masquerade as the serving
+	// baseline or block a reviewed update. The target is the authority.
 	runtime := s.executionRuntime(domain.CloudManifest{}, dep.ID, "")
 	listing, observeErr := bundle.ListTargetReleases(ctx, runtime.Reach, runtime.Target, dep.ID)
 	if observeErr != nil {
 		return nil, apierrors.New(apierrors.CodeReachUnavailable, "Current target release could not be observed")
 	}
-	targetRelease, targetBundleSHA, consistent := observedTargetRelease(listing, currentRelease, *dep.BundleSHA256)
+	targetRelease, targetBundleSHA, consistent := observedActiveTargetRelease(listing)
 	if !consistent {
 		active := ""
 		if listing.Active != nil {
 			active = listing.Active.ActiveRelease
 		}
-		return nil, apierrors.New(apierrors.CodeReceiptInvalid, "Target active release or bundle differs from the deployment record").WithDetail("target_active_release", active).WithDetail("recorded_release", currentRelease).WithDetail("recorded_bundle_sha256", *dep.BundleSHA256)
+		return nil, apierrors.New(apierrors.CodeReceiptInvalid, "Target active release identity is unavailable").WithDetail("target_active_release", active)
 	}
+	targetRelease = "sha256:" + strings.TrimPrefix(targetRelease, "sha256:")
 	releaseDigest := strings.TrimSpace(in.GetCandidateReleaseDigest())
 	var candidateRelease *release.Release
 	if releaseDigest != "" {
@@ -136,7 +131,7 @@ func (s *Server) compileCandidateUpdate(ctx context.Context, in *deploymentsv1.P
 	}
 	manifestJSONInput := strings.TrimSpace(in.GetManifestJson())
 	if candidateRelease != nil {
-		bundleManifestJSON, readErr := readBundleCloudManifest(candidateRelease.BundlePath())
+		bundleManifestJSON, readErr := release.ReadBundleCloudManifest(candidateRelease.BundlePath())
 		if readErr != nil {
 			return nil, apierrors.New(apierrors.CodeReleaseVerificationFailed, "Verified release does not contain a readable cloud manifest").WithDetail("cause", readErr.Error())
 		}
@@ -156,6 +151,13 @@ func (s *Server) compileCandidateUpdate(ctx context.Context, in *deploymentsv1.P
 	var proposed domain.CloudManifest
 	if err := json.Unmarshal([]byte(manifestJSONInput), &proposed); err != nil {
 		return nil, apierrors.New(apierrors.CodeManifestInvalid, "Candidate manifest is invalid JSON").WithDetail("cause", err.Error())
+	}
+	if candidateRelease != nil {
+		var bound domain.CloudManifest
+		if err := json.Unmarshal(dep.Manifest, &bound); err != nil {
+			return nil, apierrors.Internal("Stored deployment manifest is invalid", err)
+		}
+		bindUnassignedManager(&proposed, bound)
 	}
 	proposed, issues := manifest.ValidateAndNormalize(proposed)
 	for _, issue := range issues {
@@ -222,7 +224,14 @@ func (s *Server) compileCandidateUpdate(ctx context.Context, in *deploymentsv1.P
 		req.BundlePath = *clone.BundlePath
 	}
 	if svc, svcErr := s.closureService(); svcErr == nil && svc != nil {
-		derived, derr := svc.Derive(ctx, closure.Request{ScenarioID: proposed.Scenario.ID, Environment: dep.Environment, OS: svc.DefaultPlatform.OS, Arch: svc.DefaultPlatform.Arch, Scope: string(closure.ScopeBundle)})
+		derived, derr := svc.Derive(ctx, closure.Request{
+			ScenarioID:  proposed.Scenario.ID,
+			Environment: dep.Environment,
+			OS:          svc.DefaultPlatform.OS,
+			Arch:        svc.DefaultPlatform.Arch,
+			Scope:       string(closure.ScopeBundle),
+			Overrides:   closure.RequestOverride{DeselectOptional: append([]string(nil), proposed.Dependencies.DeselectOptional...)},
+		})
 		if derr == nil {
 			req.Closure = &derived
 		}
@@ -237,13 +246,16 @@ func (s *Server) compileCandidateUpdate(ctx context.Context, in *deploymentsv1.P
 		return nil, apierrors.New(apierrors.CodeManifestInvalid, "Unable to compile candidate update plan").WithDetail("cause", err.Error())
 	}
 	targetFingerprint := deploymentTargetFingerprint(dep)
-	plan.CandidateUpdateBindingDigest = candidateUpdateBindingDigest(dep.ID, targetFingerprint, dep.Fence, *dep.BundleSHA256, currentRelease, in.GetCandidateId(), releaseDigest, in.GetCandidateSourceRevision(), "sha256:"+hex.EncodeToString(manifestHash[:]), "sha256:"+sha, in.GetCandidateBundleSizeBytes(), in.GetDataCompatibility())
+	plan.CandidateUpdateBindingDigest = candidateUpdateBindingDigest(dep.ID, targetFingerprint, dep.Fence, targetBundleSHA, targetRelease, in.GetCandidateId(), releaseDigest, in.GetCandidateSourceRevision(), "sha256:"+hex.EncodeToString(manifestHash[:]), "sha256:"+sha, in.GetCandidateBundleSizeBytes(), in.GetDataCompatibility())
 	preview := vps.RenderPreview(plan, proposed)
 	previewRaw, err := json.Marshal(preview)
 	if err != nil {
 		return nil, apierrors.Internal("Failed to encode candidate preview", err)
 	}
 	var changeSummary, dataEffects []string
+	if strings.TrimSpace(*dep.BundleSHA256) != strings.TrimSpace(targetBundleSHA) {
+		changeSummary = append(changeSummary, fmt.Sprintf("record drift: deployment record bundle %s differs from target active bundle %s; this review binds the target-observed baseline", strings.TrimSpace(*dep.BundleSHA256), strings.TrimSpace(targetBundleSHA)))
+	}
 	for _, change := range preview.Changes {
 		changeSummary = append(changeSummary, change.Summary)
 	}
@@ -260,6 +272,27 @@ func (s *Server) compileCandidateUpdate(ctx context.Context, in *deploymentsv1.P
 		previewMessage.CandidateReleaseSignerKeyId = candidateRelease.Inputs.Provenance.SignerKeyID
 	}
 	return &candidateUpdateCompilation{Preview: previewMessage, Plan: plan, Deployment: dep, Manifest: proposed, ManifestJSON: manifestRaw, BundlePath: clone.BundlePath, BundleSHA256: "sha256:" + sha, BundleSizeBytes: in.GetCandidateBundleSizeBytes()}, nil
+}
+
+// observedActiveTargetRelease reads the target owner's active pointer and
+// resolves its owned release row to the bundle identity it is serving.
+func observedActiveTargetRelease(listing bundle.TargetReleaseListing) (string, string, bool) {
+	if listing.Active == nil || strings.TrimSpace(listing.Active.ActiveRelease) == "" {
+		return "", "", false
+	}
+	active := strings.TrimSpace(listing.Active.ActiveRelease)
+	want := strings.TrimPrefix(active, "sha256:")
+	for _, release := range listing.Releases {
+		if !strings.EqualFold(strings.TrimPrefix(strings.TrimSpace(release.Digest), "sha256:"), want) {
+			continue
+		}
+		bundleSHA := strings.TrimSpace(release.BundleSHA256)
+		if len(strings.TrimPrefix(bundleSHA, "sha256:")) != 64 {
+			return "", "", false
+		}
+		return active, bundleSHA, true
+	}
+	return "", "", false
 }
 
 func observedTargetRelease(listing bundle.TargetReleaseListing, expectedRelease, expectedBundle string) (string, string, bool) {
@@ -284,55 +317,6 @@ func observedTargetRelease(listing bundle.TargetReleaseListing, expectedRelease,
 		return active, strings.TrimSpace(expectedBundle), true
 	}
 	return "", "", false
-}
-
-// readBundleCloudManifest reads only the fixed manifest entry from the
-// already-verified release archive. It never extracts arbitrary archive paths.
-func readBundleCloudManifest(path string) (string, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return "", err
-	}
-	defer f.Close()
-	zr, err := gzip.NewReader(f)
-	if err != nil {
-		return "", err
-	}
-	defer zr.Close()
-	tr := tar.NewReader(zr)
-	const target = ".vrooli/cloud/manifest.json"
-	var result string
-	found := false
-	for {
-		h, nextErr := tr.Next()
-		if nextErr == io.EOF {
-			break
-		}
-		if nextErr != nil {
-			return "", nextErr
-		}
-		if h.Name != target {
-			continue
-		}
-		if found {
-			return "", fmt.Errorf("duplicate %s entries", target)
-		}
-		if h.Typeflag != tar.TypeReg || h.Size <= 0 || h.Size > 1<<20 {
-			return "", fmt.Errorf("cloud manifest entry has invalid type or size")
-		}
-		data, readErr := io.ReadAll(io.LimitReader(tr, (1<<20)+1))
-		if readErr != nil {
-			return "", readErr
-		}
-		if len(data) > 1<<20 {
-			return "", fmt.Errorf("cloud manifest exceeds size limit")
-		}
-		result, found = string(data), true
-	}
-	if !found {
-		return "", fmt.Errorf("%s is missing", target)
-	}
-	return result, nil
 }
 
 func deploymentTargetFingerprint(dep *domain.Deployment) string {
@@ -464,7 +448,13 @@ func (s *Server) replayCandidateUpdate(ctx context.Context, request *deployments
 		return nil, true, apierrors.New(apierrors.CodeDeploymentIdentityConflict, "Candidate replay target does not match the operation deployment")
 	}
 	var proposed domain.CloudManifest
-	if err := json.Unmarshal([]byte(candidate.GetManifestJson()), &proposed); err != nil {
+	raw := []byte(candidate.GetManifestJson())
+	// Successful admission staged the exact normalized manifest. On a digest-only
+	// replay, recheck those bytes against both the owner release and stored plan.
+	if candidate.GetCandidateReleaseDigest() != "" && len(raw) == 0 {
+		raw = dep.Manifest
+	}
+	if err := json.Unmarshal(raw, &proposed); err != nil {
 		return nil, true, apierrors.New(apierrors.CodeManifestInvalid, "Candidate manifest is invalid JSON").WithDetail("cause", err.Error())
 	}
 	proposed, issues := manifest.ValidateAndNormalize(proposed)
@@ -660,12 +650,52 @@ var capabilityCredentialClient = func() (credentialclient.Client, error) {
 	return credentialclient.NewClient(credentialclient.ClientOptions{Authority: authority})
 }
 
+// targetObserver extends the record observer with the target owner's durable
+// active-release pointer. The deployment record describes desired state; only
+// the target establishes what is actually serving, so update planning,
+// backup/predecessor retention and no-op detection depend on this read.
+type targetObserver struct {
+	base    PlanObserver
+	runtime func(domain.CloudManifest, string) vps.Runtime
+}
+
+func (o targetObserver) Observe(ctx context.Context, dep *domain.Deployment, manifest domain.CloudManifest, closure *domain.Closure) (execplan.Observations, error) {
+	obs, err := o.base.Observe(ctx, dep, manifest, closure)
+	if err != nil {
+		return obs, err
+	}
+	if dep == nil || dep.Target.IsZero() || o.runtime == nil {
+		return obs, nil
+	}
+	rt := o.runtime(manifest, dep.ID)
+	if rt.Reach == nil {
+		if dep.Status == domain.StatusDeployed {
+			return obs, fmt.Errorf("target active release cannot be observed: reach transport is unavailable")
+		}
+		return obs, nil
+	}
+	listing, observeErr := bundle.ListTargetReleases(ctx, rt.Reach, rt.Target, dep.ID)
+	if observeErr != nil {
+		if dep.Status == domain.StatusDeployed {
+			return obs, fmt.Errorf("observe target active release: %w", observeErr)
+		}
+		return obs, nil
+	}
+	if listing.Active != nil && strings.TrimSpace(listing.Active.ActiveRelease) != "" {
+		obs.ActiveReleaseDigest = strings.TrimSpace(listing.Active.ActiveRelease)
+	}
+	return obs, nil
+}
+
 func planObserver(s *Server) PlanObserver {
 	if planObserverOverride != nil {
 		return planObserverOverride
 	}
-	return recordObserver{listBindings: func(ctx context.Context, deploymentID string) ([]credentials.BindingView, error) {
+	base := recordObserver{listBindings: func(ctx context.Context, deploymentID string) ([]credentials.BindingView, error) {
 		return s.credentialLifecycle().ListBindings(ctx, deploymentID)
+	}}
+	return targetObserver{base: base, runtime: func(manifest domain.CloudManifest, deploymentID string) vps.Runtime {
+		return s.executionRuntime(manifest, deploymentID, "")
 	}}
 }
 
@@ -786,6 +816,7 @@ func (s *Server) compileDeploymentPlanWith(ctx context.Context, deploymentID, sc
 			OS:          svc.DefaultPlatform.OS,
 			Arch:        svc.DefaultPlatform.Arch,
 			Scope:       string(closure.ScopeBundle),
+			Overrides:   closure.RequestOverride{DeselectOptional: append([]string(nil), dctx.Manifest.Dependencies.DeselectOptional...)},
 		})
 		if derr != nil {
 			closureStatus = "unavailable: " + derr.Error()

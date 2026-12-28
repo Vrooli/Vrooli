@@ -148,12 +148,12 @@ If either is missing and you want to add it to your human account, run once from
 treasury rail tempo-launch --grant-owner-scopes
 ```
 
-This adds only missing account scopes through Scenario Authenticator, verifies
+This adds only missing account scopes through Scenario Authenticator, which asks for your email and password on the terminal for each one. It verifies
 the returned owner and scope list, and launches the readiness check. The
 permissions persist even if launch fails. Each grant is separate, so a retry
 can finish partial setup. Inspect them with
 `scenario-authenticator auth list-scopes --local-owner`. To remove a permission
-you added, run `scenario-authenticator auth revoke-scope --local-owner --scope treasury:write`
+you added, run `scenario-authenticator auth revoke-scope --sign-in --scope treasury:write`
 or use `treasury:read` for the read permission. This affects other uses of the same account.
 The fixed task runs both checks directly on swarminator. It uses the local
 shell for `treasury rail tempo-status --json` and `treasury mandate list --json`.

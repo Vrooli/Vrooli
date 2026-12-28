@@ -55,7 +55,9 @@ func (s *sqliteRepository) Create(ctx context.Context, in CreateInput) (Machine,
 	}
 	locators := make([]preparedLocator, 0, len(in.Locators))
 	for i, l := range in.Locators {
-		normalized, e := normalizeLocator(l.Kind, l.Value)
+		var normalized string
+		var e error
+		l.Value, normalized, e = claimLocator(l.Kind, l.Value)
 		if e != nil {
 			return Machine{}, e
 		}

@@ -123,7 +123,7 @@ Build a desktop application project.
 |------|-------------|
 | `--platforms` | Platforms to build for (win, mac, linux or 'all') |
 | `--sign` | Code sign the applications (requires certificates) |
-| `--publish` | Publish to configured distribution channels |
+| `--publish` | Run configured distribution steps. Website uploads remain private until Deployment Manager promotes them. |
 
 **Output**: Built application package paths.
 

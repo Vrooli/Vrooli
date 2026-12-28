@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 	"strings"
 	"sync"
@@ -28,15 +27,14 @@ import (
 // typed unknown/degraded observation within a bounded interactive interval.
 const healthInspectionTimeout = 15 * time.Second
 
-// appHealthTimeout bounds the application health-body read. It is short: the
-// body is an advisory warning source, so a slow application must not consume
-// the whole inspection budget the reachability checks depend on.
+// appHealthTimeout bounds one request to a public name. It is short: a slow
+// application must not consume the whole inspection budget the reachability
+// checks depend on.
 const appHealthTimeout = 5 * time.Second
 
-// appHealthFetch is the application health seam; tests replace it.
-var appHealthFetch = func(ctx context.Context, url string, timeout time.Duration) apphealth.Report {
-	return apphealth.Fetch(ctx, nil, url, timeout)
-}
+// appHealthPatience lets a name be asked again before it counts as broken, so
+// that one lost request raises no alert.
+const appHealthPatience = 5 * time.Second
 
 // registerHealthRoutes mounts the typed observation surface beside the
 // legacy report. The legacy GET /deployments/{id}/health route stays where
@@ -125,7 +123,7 @@ func (s *Server) inspectDeploymentHealth(parent context.Context, dc *DeploymentC
 		tlsSnap       *tlsinfo.Snapshot
 		tlsErr        error
 		tlsObservedAt time.Time
-		appReport     *apphealth.Report
+		answers       apphealth.Answers
 		wg            sync.WaitGroup
 	)
 
@@ -166,17 +164,18 @@ func (s *Server) inspectDeploymentHealth(parent context.Context, dc *DeploymentC
 		}
 	}()
 
-	// 4. The application's own health body. A 2xx proves it answers; the body
-	// is the only place a working-but-degraded capability is visible.
+	// 4. Who answers under the public names, and what the application says about
+	// itself there. The names come from the manifest: resolving every listener
+	// is too slow for a check that runs each minute.
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		edgeDomain := strings.TrimSpace(dc.Manifest.Edge.Domain)
-		if edgeDomain == "" {
+		if strings.TrimSpace(dc.Manifest.Edge.Domain) == "" {
 			return
 		}
-		report := appHealthFetch(ctx, fmt.Sprintf("https://%s%s", edgeDomain, dc.Manifest.Edge.AppHealthPath()), appHealthTimeout)
-		appReport = &report
+		if spec, err := s.edgeSpecWith(ctx, dc, nil, nil); err == nil {
+			answers = s.publicAnswers(ctx, dc, spec)
+		}
 	}()
 
 	wg.Wait()
@@ -191,7 +190,7 @@ func (s *Server) inspectDeploymentHealth(parent context.Context, dc *DeploymentC
 	}
 
 	// Compute the legacy report
-	report := vps.ComputeHealth(dc.Deployment, dc.Manifest, identity, liveState, dnsEval, tlsSnap, tlsErr, appReport)
+	report := vps.ComputeHealth(dc.Deployment, dc.Manifest, identity, liveState, dnsEval, tlsSnap, tlsErr, answers)
 	report.Freshness = evaluateFreshnessForHealth(s, ctx, dc.Deployment, dc.Manifest)
 	if report.Freshness != nil && report.Freshness.Status == domain.FreshnessOutdated {
 		report.Recommendations = append(report.Recommendations, domain.Recommendation{

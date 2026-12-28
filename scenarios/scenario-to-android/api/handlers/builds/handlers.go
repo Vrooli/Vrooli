@@ -21,6 +21,8 @@ type Surface struct {
 }
 
 type request struct {
+	StorePrep            string `json:"store_prep,omitempty"`
+	Distribution         string `json:"distribution,omitempty"`
 	ProjectKind          string `json:"project_kind,omitempty"`
 	NativeProfile        string `json:"native_profile,omitempty"`
 	PreviewCleartextHost string `json:"preview_cleartext_host,omitempty"`
@@ -111,7 +113,7 @@ func ProvisionSigningHandler(surface Surface) http.HandlerFunc {
 }
 
 func parameters(input request) map[string]string {
-	return map[string]string{"native_profile": input.NativeProfile, "preview_cleartext_host": input.PreviewCleartextHost, "project_kind": input.ProjectKind, "scenario_name": input.ScenarioName, "package_name": input.PackageName, "app_name": input.AppName, "version_name": input.VersionName, "version_code": input.VersionCode, "target_sdk": input.TargetSDK, "signing": input.Signing, "signing_identity": input.SigningIdentity}
+	return map[string]string{"store_prep": input.StorePrep, "distribution": input.Distribution, "native_profile": input.NativeProfile, "preview_cleartext_host": input.PreviewCleartextHost, "project_kind": input.ProjectKind, "scenario_name": input.ScenarioName, "package_name": input.PackageName, "app_name": input.AppName, "version_name": input.VersionName, "version_code": input.VersionCode, "target_sdk": input.TargetSDK, "signing": input.Signing, "signing_identity": input.SigningIdentity}
 }
 
 func writeJSON(w http.ResponseWriter, value any) {

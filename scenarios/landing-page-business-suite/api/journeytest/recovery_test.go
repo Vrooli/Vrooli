@@ -54,7 +54,12 @@ func TestJourneyRecoveryServer(t *testing.T) {
 
 func startRecoveryDoor(t *testing.T, s *spine) (string, func()) {
 	t.Helper()
-	cmd := exec.Command("go", "test", ".", "-run", "^TestJourneyRecoveryServer$", "-count=1", "-v", "-timeout", "2m")
+	// Use the same tagged binary for both sides of the simulated restart.
+	binary, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(binary, "-test.run=^TestJourneyRecoveryServer$", "-test.v", "-test.timeout=2m")
 	cmd.Env = append(os.Environ(), "GOWORK=off", "VROOLI_JOURNEY_RECOVERY_DB="+s.dbURL, "VROOLI_JOURNEY_RECOVERY_GATEWAY="+s.gateway)
 	output, err := cmd.StdoutPipe()
 	if err != nil {
@@ -110,7 +115,8 @@ func startRecoveryDoor(t *testing.T, s *spine) (string, func()) {
 			}
 		}
 	}
-	t.Fatalf("recovery helper did not start: %s", stderr.String())
+	waitErr := cmd.Wait()
+	t.Fatalf("recovery helper did not start: %v %s", waitErr, stderr.String())
 	return "", nil
 }
 

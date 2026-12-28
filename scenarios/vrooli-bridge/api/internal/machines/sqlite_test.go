@@ -566,3 +566,27 @@ func TestMigrateReconcilesDuplicateActiveLocatorClaims(t *testing.T) {
 	require.Equal(t, 1, claims)
 	require.Equal(t, 1, audits)
 }
+
+// Two servers behind one public address answer on different ports and are two
+// computers. A locator may carry the port; the Machine keeps the plain address,
+// and address plus port is what it claims.
+func TestAddressAndPortIdentifyAMachine(t *testing.T) { // [REQ:BRG-MEC-001]
+	d, clk := newDB(t)
+	repo := machines.NewSQLiteRepository(d, clk)
+	create := func(value string) machines.Machine {
+		m, err := repo.Create(context.Background(), machines.CreateInput{Locators: []machines.Locator{{Kind: "ip", Value: value}}})
+		require.NoError(t, err)
+		return m
+	}
+	usual := create("203.0.113.5")
+	first, second := create("203.0.113.5:40022"), create("203.0.113.5:40023")
+	require.NotEqual(t, usual.ID, first.ID)
+	require.NotEqual(t, first.ID, second.ID)
+	for _, m := range []machines.Machine{usual, first, second} {
+		require.Equal(t, "203.0.113.5", m.Locators[0].Value)
+	}
+	require.Equal(t, first.ID, create("203.0.113.5:40022").ID)
+	require.Equal(t, usual.ID, create("203.0.113.5:22").ID, "the usual port is what an address without one means")
+	require.Equal(t, usual.ID, create("203.0.113.5").ID)
+	require.Equal(t, "2001:db8::1", create("2001:db8::1").Locators[0].Value)
+}

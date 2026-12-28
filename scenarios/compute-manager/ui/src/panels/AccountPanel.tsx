@@ -1,4 +1,4 @@
-import { Button, Locked, Note, Panel, PanelLoading, Spinner, TextButton, explain, isLocked, useAccounts, useCompute, useRefresh, useProblem } from "@vrooli/compute-ui";
+import { AlsoKnow, Button, Locked, Note, Panel, PanelLoading, Spinner, TextButton, explain, isLocked, useAccounts, useCompute, useRefresh, useProblem } from "@vrooli/compute-ui";
 import type { Account, FoundComputer } from "@vrooli/proto-types/compute-manager/v1/accounts/accounts_pb";
 import { Permission } from "@vrooli/proto-types/compute-manager/v1/accounts/accounts_pb";
 import { useQuery } from "@tanstack/react-query";
@@ -178,13 +178,26 @@ function Disconnect({ account }: { account: Account }) {
   if (review.isPending) return <Spinner>{w.common.loading}</Spinner>;
   const names = review.data?.consequences.filter((one) => one.kind === "keeps_charging")
     .map((one) => (one.monthly ? t(strings.account.stillCosts, { name: one.subject, price: w.computer.aMonth(f.money(one.monthly)) }) : one.subject)) ?? [];
+  // What else goes out of sight: tasks, later rounds, and the watcher.
+  const said = (kind: string) => review.data?.consequences.filter((one) => one.kind === kind) ?? [];
+  const tasks = said("task_unseen").map((one) => one.subject);
+  const also = [
+    tasks.length > 0 && t(strings.account.tasksThere, { names: f.list(tasks) }),
+    said("tasks_unknown").length > 0 && t(strings.account.tasksThereUnknown),
+    ...said("rounds_stop").map((one) => t(strings.account.roundsStop, { name: one.subject })),
+    said("watcher_lost").length > 0 && t(strings.account.watcherThere),
+  ].filter(Boolean).join(" ");
   const failed = problem || (review.isError ? explain(review.error, w) : "");
+  // The kinds said above, in one sentence. Anything else the review says is shown below it.
+  const worded = ["keeps_charging", "task_unseen", "tasks_unknown", "rounds_stop", "watcher_lost"];
+  const more = review.data?.consequences.some((one) => !worded.includes(one.kind)) ?? false;
   return (
     <div role="alert">
       <Note hot>
         {failed || review.data?.blockedReason
-          || (names.length ? t(names.length > 1 ? strings.account.unseenMany : strings.account.unseen, { names: f.list(names) }) : t(strings.account.nothingThere))}
+          || [names.length ? t(names.length > 1 ? strings.account.unseenMany : strings.account.unseen, { names: f.list(names) }) : !also && !more && t(strings.account.nothingThere), also].filter(Boolean).join(" ")}
       </Note>
+      <AlsoKnow items={review.data?.consequences ?? []} worded={worded} />
       <Button
         look="danger"
         wide

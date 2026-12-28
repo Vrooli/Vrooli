@@ -1497,6 +1497,191 @@
       ],
       "groups": [
         {
+          "name": "update",
+          "description": "Reviewed candidate update preview and apply for an existing deployed target",
+          "commands": [
+            {
+              "name": "preview",
+              "description": "Compile a read-only candidate update preview bound to the existing deployment and target",
+              "positionals": [
+                {
+                  "name": "deployment_id",
+                  "description": "Deployment id (alternative to --deployment)"
+                }
+              ],
+              "flags": [
+                {
+                  "name": "deployment",
+                  "description": "Deployment id (or pass the id as the positional argument)",
+                  "local_only": true
+                },
+                {
+                  "name": "scenario",
+                  "description": "Scenario id; pair with exactly one of --environment, --domain, --host",
+                  "local_only": true
+                },
+                {
+                  "name": "environment",
+                  "description": "Environment name (with --scenario)",
+                  "local_only": true
+                },
+                {
+                  "name": "domain",
+                  "description": "Edge domain (with --scenario)",
+                  "local_only": true
+                },
+                {
+                  "name": "host",
+                  "description": "Target host (with --scenario)",
+                  "local_only": true
+                },
+                {
+                  "name": "manifest",
+                  "description": "Path to the proposed cloud manifest; defaults to the current deployment manifest"
+                },
+                {
+                  "name": "release-digest",
+                  "description": "Immutable verified release digest to deploy instead of a local bundle"
+                },
+                {
+                  "name": "source-revision",
+                  "description": "Pinned source commit for --release-digest"
+                },
+                {
+                  "name": "bundle",
+                  "description": "Path to a local release bundle (hashed and sized by the CLI)"
+                },
+                {
+                  "name": "candidate-id",
+                  "description": "Candidate identity shown in the reviewed preview"
+                },
+                {
+                  "name": "data-compatibility",
+                  "description": "Explicit caller-declared data compatibility (default: unknown)"
+                },
+                {
+                  "name": "json",
+                  "description": "Machine output (proto JSON)",
+                  "bool": true,
+                  "local_only": true
+                }
+              ],
+              "binding": {
+                "kind": "local"
+              },
+              "governance": {
+                "effect": "read",
+                "run_eligible": true,
+                "permissions": [
+                  "network:internal"
+                ]
+              }
+            },
+            {
+              "name": "apply",
+              "description": "Atomically admit the exact reviewed candidate update as a durable operation",
+              "positionals": [
+                {
+                  "name": "deployment_id",
+                  "description": "Deployment id (alternative to --deployment)"
+                }
+              ],
+              "flags": [
+                {
+                  "name": "deployment",
+                  "description": "Deployment id (or pass the id as the positional argument)",
+                  "local_only": true
+                },
+                {
+                  "name": "scenario",
+                  "description": "Scenario id; pair with exactly one of --environment, --domain, --host",
+                  "local_only": true
+                },
+                {
+                  "name": "environment",
+                  "description": "Environment name (with --scenario)",
+                  "local_only": true
+                },
+                {
+                  "name": "domain",
+                  "description": "Edge domain (with --scenario)",
+                  "local_only": true
+                },
+                {
+                  "name": "host",
+                  "description": "Target host (with --scenario)",
+                  "local_only": true
+                },
+                {
+                  "name": "manifest",
+                  "description": "Path to the proposed cloud manifest; defaults to the current deployment manifest"
+                },
+                {
+                  "name": "release-digest",
+                  "description": "Immutable verified release digest to deploy instead of a local bundle"
+                },
+                {
+                  "name": "source-revision",
+                  "description": "Pinned source commit for --release-digest"
+                },
+                {
+                  "name": "bundle",
+                  "description": "Path to a local release bundle (hashed and sized by the CLI)"
+                },
+                {
+                  "name": "candidate-id",
+                  "description": "Candidate identity shown in the reviewed preview"
+                },
+                {
+                  "name": "data-compatibility",
+                  "description": "Explicit caller-declared data compatibility (default: unknown)"
+                },
+                {
+                  "name": "plan-digest",
+                  "description": "The exact plan digest reviewed from update preview"
+                },
+                {
+                  "name": "request-key",
+                  "description": "Stable idempotency key (reuse on retry)"
+                },
+                {
+                  "name": "preflight",
+                  "description": "Run target preflight checks before any effect",
+                  "bool": true
+                },
+                {
+                  "name": "no-wait",
+                  "description": "Return after admission",
+                  "bool": true
+                },
+                {
+                  "name": "timeout",
+                  "description": "Observer bound for the wait",
+                  "default": "5m0s"
+                },
+                {
+                  "name": "json",
+                  "description": "Machine output (proto JSON)",
+                  "bool": true,
+                  "local_only": true
+                }
+              ],
+              "binding": {
+                "kind": "local"
+              },
+              "governance": {
+                "effect": "destructive",
+                "run_eligible": true,
+                "requires_confirmation": true,
+                "permissions": [
+                  "network:internal",
+                  "network:external"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "recovery-points",
           "description": "Consistent recovery points and restore",
           "commands": [

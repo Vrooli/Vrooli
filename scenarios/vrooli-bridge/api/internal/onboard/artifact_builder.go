@@ -96,7 +96,11 @@ func (b *controlPlaneArtifactBuilder) Build(ctx context.Context, p ArtifactBuild
 		// CLI natively with CGO and the macOS SDK before installing the agent.
 		args = append(args, "--allow-missing-darwin-keychain")
 	}
-	if err := b.run(ctx, root, args, "go", nil); err != nil {
+	var env []string
+	if p.GitDir != "" {
+		env = append(os.Environ(), "GIT_DIR="+p.GitDir, "GOFLAGS="+strings.TrimSpace(os.Getenv("GOFLAGS")+" -buildvcs=false"))
+	}
+	if err := b.run(ctx, root, args, "go", env); err != nil {
 		return PrebuiltArtifacts{}, fmt.Errorf("cross-build node artifacts: %w", err)
 	}
 

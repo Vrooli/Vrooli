@@ -97,7 +97,6 @@ type CommitArtifactRequest struct {
 	ReleaseID        string                 `json:"release_id"`
 	GitCommitHash    string                 `json:"git_commit_hash"`
 	Metadata         map[string]interface{} `json:"metadata"`
-	SetAsCurrent     bool                   `json:"set_as_current"`
 }
 
 // BuildObjectKey creates a traversal-safe, collision-resistant object key for

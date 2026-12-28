@@ -4,7 +4,6 @@ import { API_BASE } from "./api";
 const outcomes = {
   eligible_for_deployment_review: "Ready for deployment review",
   enrollment_required: "Check Bridge enrollment",
-  unverified_spend: "Check the purchase receipt",
   unsupported_target: "Choose a supported host",
   unavailable: "Rental unavailable",
   unbounded: "Check the lease deadline",

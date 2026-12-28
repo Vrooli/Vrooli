@@ -102,7 +102,7 @@ func (h *handler) AnswerSecret(ctx context.Context, req *connect.Request[grantv1
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	if !found {
-		grant, found, err = h.service.ReactivateEphemeral(ctx, req.Msg.GetNodeId(), req.Msg.GetLogicalId(), req.Msg.GetField(), internalgrant.Class(req.Msg.GetClass()))
+		grant, found, err = h.service.Reactivate(ctx, req.Msg.GetNodeId(), req.Msg.GetLogicalId(), req.Msg.GetField(), internalgrant.Class(req.Msg.GetClass()), internalgrant.RetentionEphemeral)
 		if err != nil {
 			return nil, connect.NewError(connect.CodeInternal, err)
 		}
@@ -155,6 +155,25 @@ func (h *handler) ListGrants(ctx context.Context, req *connect.Request[grantv1.L
 		}
 	}
 	return connect.NewResponse(response), nil
+}
+
+// GetGrant reads one active grant. A caller that gave a key waits with it for
+// the node's receipt, so it must not send the value again.
+func (h *handler) GetGrant(ctx context.Context, req *connect.Request[grantv1.GetGrantRequest]) (*connect.Response[grantv1.CredentialGrant], error) {
+	if _, err := auth.RequireOwner(ctx); err != nil {
+		return nil, auth.ToConnectError(err)
+	}
+	if req.Msg.GetNodeId() == "" || req.Msg.GetLogicalId() == "" || req.Msg.GetField() == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("node_id, logical_id and field are required"))
+	}
+	grant, found, err := h.service.Active(ctx, req.Msg.GetNodeId(), req.Msg.GetLogicalId(), req.Msg.GetField())
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	if !found {
+		return nil, connect.NewError(connect.CodeNotFound, errors.New("no active grant for this address on the node"))
+	}
+	return connect.NewResponse(toProto(grant)), nil
 }
 
 // ListGrantMetadata is the read-only owner projection used by permission

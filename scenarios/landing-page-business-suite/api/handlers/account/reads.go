@@ -6,8 +6,11 @@ package account
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 
 	"connectrpc.com/connect"
 	"github.com/gorilla/mux"
@@ -19,6 +22,7 @@ import (
 
 // seam: Reader keeps Connect account transport independent from commerce.
 type Reader interface {
+	GetHouseholdLicenseContext(context.Context, string, string) (*lpbsv1.GetHouseholdLicenseResponse, error)
 	GetSubscriptionContext(context.Context, string) (*shared.SubscriptionStatus, error)
 	GetCreditsContext(context.Context, string) (*Credits, error)
 	GetEntitlementsContext(context.Context, string) (*Entitlements, error)
@@ -47,6 +51,7 @@ type Credits struct {
 }
 
 type Entitlements struct {
+	HouseholdLicenses []*lpbsv1.AccountAppAccess
 	BillingSources    []string
 	Status            string
 	PlanTier          string
@@ -111,7 +116,28 @@ func (h *Handler) GetEntitlements(ctx context.Context, _ *connect.Request[lpbsv1
 	if payload.BillingCycleStart < -1<<31 || payload.BillingCycleStart > 1<<31-1 {
 		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("billing cycle start is outside the protocol range"))
 	}
-	return connect.NewResponse(&lpbsv1.GetEntitlementsResponse{Status: payload.Status, PlanTier: payload.PlanTier, PriceId: payload.PriceID, Features: payload.Features, Credits: payload.Credits, Subscription: payload.Subscription, BillingCycleStart: int32(payload.BillingCycleStart), AppAccess: payload.AppAccess, BillingSources: payload.BillingSources}), nil
+	return connect.NewResponse(&lpbsv1.GetEntitlementsResponse{HouseholdLicenses: payload.HouseholdLicenses, Status: payload.Status, PlanTier: payload.PlanTier, PriceId: payload.PriceID, Features: payload.Features, Credits: payload.Credits, Subscription: payload.Subscription, BillingCycleStart: int32(payload.BillingCycleStart), AppAccess: payload.AppAccess, BillingSources: payload.BillingSources}), nil
+}
+
+func (h *Handler) GetHouseholdLicense(ctx context.Context, req *connect.Request[lpbsv1.GetHouseholdLicenseRequest]) (*connect.Response[lpbsv1.GetHouseholdLicenseResponse], error) {
+	user, err := h.user(ctx)
+	if err != nil {
+		return nil, err
+	}
+	app := strings.TrimSpace(req.Msg.GetAppKey())
+	if app == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("choose an app"))
+	}
+	receipt, err := h.reader.GetHouseholdLicenseContext(ctx, user, app)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, connect.NewError(connect.CodeNotFound, errors.New("no completed purchase found for this app"))
+	}
+	if err != nil {
+		return nil, connect.NewError(connect.CodeUnavailable, errors.New("could not verify this purchase"))
+	}
+	response := connect.NewResponse(receipt)
+	response.Header().Set("Cache-Control", "private, no-store")
+	return response, nil
 }
 
 // GetCommercialContext returns account facts plus server-selected,

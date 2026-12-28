@@ -26,7 +26,7 @@ func Register(core *cliapp.ScenarioApp, _ []byte) (cliapp.SubcommandGroup, error
 		{Name: "join-command", Description: "Print the exact copyable machine-side join command for a new node", NeedsAPI: true, DryRun: cliapp.DryRunUnsupported, Args: cliapp.ArgSchema{Flags: []cliapp.Flag{
 			{Name: "os", Default: "unix", Description: "Target machine OS: unix (Linux/macOS) or windows"},
 			{Name: "name", Description: "Optional node name embedded in the command"},
-			{Name: "profile", Default: "minimal", Description: "Setup profile embedded in the command"},
+			{Name: "profile", Default: "production", Description: "Setup profile embedded in the command"},
 			{Name: "install-base", Description: "Override the install script base URL"},
 		}}, RunCtx: joinCommand},
 		{Name: "configure", Description: "Persist the default advertised endpoint for future onboarding", NeedsAPI: true, DryRun: cliapp.DryRunUnsupported, Args: cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "endpoint", Required: true, Description: "Absolute http(s) Bridge base URL"}, {Name: "reachability-mode", Required: true, Description: "lan, tunnel, or manual"}}}, RunCtx: configure},

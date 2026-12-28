@@ -9,10 +9,13 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/vrooli/api-core/discovery"
 	"github.com/vrooli/vrooli/packages/resource-deployment"
+	"github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/manifest"
 	sharedpath "scenario-to-desktop-api/shared/path"
 )
 
@@ -216,13 +219,33 @@ func (g *DeploymentManagerGenerator) requireScenarioServiceManifest(manifestPath
 			return fmt.Errorf("decode generated catalog requirements: %w", err)
 		}
 	}
-	requiredPath := filepath.ToSlash(filepath.Join("catalog", "scenarios", scenarioName))
-	for _, existing := range requirements {
-		if existing == requiredPath {
-			return nil
+	// Each embedded API reads its own installed capability declaration.
+	// Discovery-only peers remain outside this installation's catalog.
+	var peers []manifest.Peer
+	if raw := document["peers"]; len(raw) > 0 {
+		if err := json.Unmarshal(raw, &peers); err != nil {
+			return fmt.Errorf("decode generated peer declarations: %w", err)
 		}
 	}
-	requirements = append(requirements, requiredPath)
+	previous := len(requirements)
+	owners := []string{scenarioName}
+	for _, peer := range peers {
+		if peer.BundlePolicy == "embed" {
+			owners = append(owners, peer.Scenario)
+		}
+	}
+	for _, owner := range owners {
+		if !filepath.IsLocal(owner) || owner == "." || strings.ContainsAny(owner, "/\\:") {
+			return fmt.Errorf("invalid scenario name for dependency catalog")
+		}
+		entry := "catalog/scenarios/" + owner
+		if !slices.Contains(requirements, entry) {
+			requirements = append(requirements, entry)
+		}
+	}
+	if len(requirements) == previous {
+		return nil
+	}
 	document["catalog_requirements"], err = json.Marshal(requirements)
 	if err != nil {
 		return fmt.Errorf("encode generated catalog requirements: %w", err)

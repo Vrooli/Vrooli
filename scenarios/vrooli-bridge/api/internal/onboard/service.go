@@ -88,13 +88,14 @@ type service struct {
 	resolver    EnrollmentResolver
 	linker      MachineLinker
 	desktopLink func(context.Context, string, string) error
+	returnPath  ReturnPath
+	packager    AppPackager
 	confirmer   OnlineConfirmer
 	clock       schedule.Clock
 	coord       *coordinator
 
 	defaultControlPlaneURL string
 	endpointResolver       EndpointResolver
-	defaultScopes          []string
 	revResolver            RevisionResolver
 	worktree               WorkingTreeSource
 	artifacts              ArtifactBuilder
@@ -110,6 +111,9 @@ type service struct {
 
 // Option customises the service.
 type Option func(*service)
+
+// WithReturnPath enables ssh reachability mode.
+func WithReturnPath(path ReturnPath) Option { return func(s *service) { s.returnPath = path } }
 
 // WithDefaultControlPlaneURL sets the control-plane URL used when a request
 // omits one (phase 6 wires the real @cp default; phase 5 leaves it empty).
@@ -143,14 +147,6 @@ func WithEndpointResolver(resolver EndpointResolver) Option {
 	return func(s *service) { s.endpointResolver = resolver }
 }
 
-// WithDefaultScopes sets the posture-selected execution scopes carried by a
-// newly issued onboarding pairing code. The slice is copied so the policy
-// remains immutable after service construction; an explicit narrower grant is
-// still owned by the pairing API and can replace these defaults.
-func WithDefaultScopes(scopes []string) Option {
-	return func(s *service) { s.defaultScopes = append([]string(nil), scopes...) }
-}
-
 // WithRevisionResolver wires the control-plane revision resolver. It defaults
 // the target revision (empty/"@cp" → the control plane's commit),
 // metacharacter-validates it, and preflights it against the clone remote.
@@ -166,6 +162,9 @@ func WithRevisionResolver(r RevisionResolver) Option {
 func WithWorkingTreeSource(w WorkingTreeSource) Option {
 	return func(s *service) { s.worktree = w }
 }
+
+// WithAppPackager lets a preset's apps be sent finished.
+func WithAppPackager(p AppPackager) Option { return func(s *service) { s.packager = p } }
 
 // WithArtifactBuilder wires the control-plane cross-builder used to transfer
 // prebuilt node executables for both working-tree and pinned onboarding. It is
@@ -244,6 +243,20 @@ func (s *service) Start(ctx context.Context, in StartInput) (Decision, error) {
 	}
 	cpURL := trimField(in.ControlPlaneURL)
 	configuredMode := ""
+	if strings.EqualFold(trimField(in.ReachabilityMode), string(ReachabilitySSH)) {
+		reason := ""
+		switch {
+		case cpURL != "":
+			reason = "leave it empty in ssh mode: Bridge sets the address"
+		case s.returnPath == nil || in.MachineID == "":
+			reason = "ssh mode needs an enrolled machine on a Bridge that can hold the way back"
+		}
+		if reason != "" {
+			zeroBytes(in.Password)
+			return Decision{}, ErrInvalid{Field: "control_plane_url", Reason: reason}
+		}
+		cpURL = SSHReturnURL
+	}
 	if cpURL == "" {
 		if s.endpointResolver != nil {
 			var resolveErr error
@@ -337,6 +350,9 @@ func (s *service) Start(ctx context.Context, in StartInput) (Decision, error) {
 	// op and touch no host. The transient password is not needed — zero it.
 	if in.DryRun {
 		zeroBytes(in.Password)
+		if err := s.packagesReady(ctx, in); err != nil {
+			return Decision{}, ErrInvalid{Field: "setup_preset", Reason: err.Error()}
+		}
 		return Decision{DryRun: true, Host: host, Port: port, User: user}, nil
 	}
 

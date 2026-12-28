@@ -558,11 +558,9 @@ Current identity/delegation work remains on the typed Mode-A ladder:
 
 1. Keep the control-plane manifest derived from CLI governance and enforce the
    registry-owned execution scopes before run creation.
-2. Keep presence-only equivalent to an empty execution-scope grant; the agent
-   flag is only the bootstrap alias and must be serialized as an explicit
-   boolean value.
-3. Use the existing SSH onboarding path to converge a node when its agent is
-   presence-only; do not weaken the signed-frame gate or add a shell path.
+2. An agent older than 2026-12-25 that was started with `--presence-only` refuses
+   an update sent over the channel. Update it over SSH, or there, once.
+3. Do not weaken the signed-frame gate or add a shell path.
 4. Treat macOS screenshot proof as hardware evidence only when a real GUI
    login/window-server session exists. An SSH-only launchd domain is a recorded
    environment finding, not a reason to fabricate an artifact or broaden Mode A.
@@ -758,7 +756,7 @@ readiness, answer, and re-apply journey with independent remote evidence.
 **Refs:** `local:web-console/minimouse-get-configuration-20260910`,
 `vrooli-bridge://minimouse/6a43fa2a-5749-4c79-a4b2-c464cb8bfc02`,
 scenario-qa bug `knw-1789036207323889110`, and the certification index under
-`/home/matthalloran8/.vrooli/plan-artifacts/vrooli-bridge-deployment-foundation-certification/evidence/`.
+`~/.vrooli/plan-artifacts/vrooli-bridge-deployment-foundation-certification/evidence/`.
 
 ### 2026-09-10 — Scenario proxy now preserves target compatibility failures
 
@@ -884,8 +882,9 @@ an authorized refresh or redeployment supplies the missing procedure.
      rollback reported "tracked processes did not exit". platform-go now reads
      `kern.procargs2` and the zombie state on darwin; ownership falls back to
      the executable-identity proof when the environment is unobservable.
-     Open: `packages/proto/vendor/github.com/vrooli/platform-go` needs a
-     re-vendor through `scenario-dependency-analyzer deps vendor`; kopia is
+     On 26 December the dependency gateway refreshed the Proto vendor tree.
+     The working-tree check now verifies each listed Go package before transfer.
+     Open: kopia is
      still a manual host tool (data-backup-manager); scenario-authenticator's
      API wrote no output before its 15s readiness bound on minimouse — cause
      not yet established.
@@ -1091,3 +1090,19 @@ an authorized refresh or redeployment supplies the missing procedure.
   - Side effect worth knowing: widening the probe's PATH can change *which* install a tool resolves to. `claude` moved from 2.1.185 to 2.1.236 on this node, because `exec.LookPath` now finds an install earlier in the new PATH than `~/.local/bin`.
 - Blocker: minimouse runs the shipped agent build, so the probe and service-unit fixes reach it only on the next ship or service reinstall — at which point the rendered unit supersedes the hand-applied plist key (the intended outcome, not a conflict).
 - Measured: 2026-09-16
+
+### 2026-12-25 — Folder transfers: what is not tested yet
+
+**Symptom:** None known. These cases are only reasoned from the code:
+
+- A destination that is itself a mounted disk. Moving the old folder aside fails
+  there and nothing changes. A destination on a second disk is tested.
+- Replacing a folder on real Windows, where an open file blocks a rename. The code
+  is only built for Windows, and the failing rename is simulated.
+- Replacing a folder with the real agent on two computers.
+
+**Real fix:** Try each once on a real computer, with a folder nobody needs.
+
+**Owner:** Bridge, artifacts.
+
+**Refs:** `packages/api-core/folders/replaced.go`, `agent/internal/foldercarry/`.

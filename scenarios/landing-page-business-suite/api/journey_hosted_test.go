@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	repocontract "github.com/vrooli/repo-contract-go"
 	credentialauthority "github.com/vrooli/vrooli/packages/credential-authority-go"
 )
 
@@ -38,7 +39,17 @@ func TestJourneyHostedSignInServer(t *testing.T) {
 	if output, err := initialize.CombinedOutput(); err != nil {
 		t.Fatalf("initialize isolated encrypted authority: %v: %s", err, output)
 	}
-	authority, err := credentialauthority.Default()
+	// Open the target's encrypted file by name: the default authority could pick
+	// the key store of whoever is signed in to this machine.
+	home, err := os.UserHomeDir()
+	if err != nil || filepath.Clean(home) != filepath.Clean(root) {
+		t.Fatalf("this fixture runs with HOME set to its target, not %q (%v)", home, err)
+	}
+	store, err := repocontract.RuntimeHomeEntryPath(home, repocontract.HomeKeySecretsEnc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	authority, err := credentialauthority.OpenEncryptedFile(store, "J13-isolated-store-passphrase")
 	if err != nil {
 		t.Fatal(err)
 	}

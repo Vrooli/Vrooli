@@ -2,7 +2,7 @@
 //
 // The client discovers the local LPBS instance via api-core/discovery, authenticates
 // with a service bearer token, and orchestrates the artifact upload flow
-// (presign → S3 upload → commit → apply) through LPBS's remote profile proxy.
+// (presign → S3 upload → commit) through LPBS's remote profile proxy.
 package deploy
 
 import (
@@ -24,9 +24,13 @@ import (
 	"github.com/vrooli/api-core/discovery"
 	"github.com/vrooli/api-core/lpbsidentity"
 	"github.com/vrooli/api-core/servicetoken"
-	"github.com/vrooli/api-core/targetmodel"
 	credentialauthority "github.com/vrooli/vrooli/packages/credential-authority-go"
+	ramp "github.com/vrooli/vrooli/packages/delivery-ramp-go"
 	component "github.com/vrooli/vrooli/packages/desktop-component"
+	listv1 "github.com/vrooli/vrooli/packages/proto/gen/go/landing-page-business-suite/v1"
+	listconnect "github.com/vrooli/vrooli/packages/proto/gen/go/landing-page-business-suite/v1/landing_page_business_suite_v1connect"
+	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
 )
 
 // BaseURLResolver abstracts URL resolution for testability.
@@ -180,12 +184,7 @@ func resolveScenarioToDesktopLPBSAuthorizationLazy(ctx context.Context, tokens s
 }
 
 // RemoteProfile represents an LPBS remote profile.
-type RemoteProfile struct {
-	ID      int64  `json:"id"`
-	Tag     string `json:"tag"`
-	APIBase string `json:"api_base"`
-	Status  string `json:"status"`
-}
+type RemoteProfile = ramp.RemoteProfile
 
 // ServiceAuthStatus describes LPBS service-to-service auth readiness.
 type ServiceAuthStatus struct {
@@ -238,26 +237,11 @@ type ComponentPublishResult struct {
 
 // ListRemoteProfiles returns all remote profiles from the local LPBS.
 func (c *LPBSClient) ListRemoteProfiles(ctx context.Context) ([]RemoteProfile, error) {
-	body, err := c.adminRequest(ctx, "GET", "/api/v1/admin/remote-profiles", nil)
-	if err != nil {
-		return nil, fmt.Errorf("list remote profiles: %w", err)
-	}
-	var profiles []RemoteProfile
-	if err := json.Unmarshal(body, &profiles); err == nil {
-		return profiles, nil
-	}
-	var wrapped struct {
-		Profiles []RemoteProfile `json:"profiles"`
-	}
-	if err := json.Unmarshal(body, &wrapped); err != nil {
-		return nil, fmt.Errorf("decode remote profiles: %w", err)
-	}
-	return wrapped.Profiles, nil
+	return (ramp.WebsiteClient{Request: c.adminRequest}).ListRemoteProfiles(ctx)
 }
 
-// TestRemoteProfile validates that a remote profile has an active session.
 func (c *LPBSClient) TestRemoteProfile(ctx context.Context, profileTag string) error {
-	profileID, err := c.resolveProfileID(ctx, profileTag)
+	profileID, err := (ramp.WebsiteClient{Request: c.adminRequest}).ResolveProfileID(ctx, profileTag)
 	if err != nil {
 		return err
 	}
@@ -283,29 +267,8 @@ func (c *LPBSClient) GetServiceAuthStatus(ctx context.Context) (*ServiceAuthStat
 }
 
 // ProxyRequest forwards an admin API call through a remote profile.
-func (c *LPBSClient) ProxyRequest(ctx context.Context, profileTag, method, path string, payload interface{}) ([]byte, error) {
-	profileID, err := c.resolveProfileID(ctx, profileTag)
-	if err != nil {
-		return nil, err
-	}
-
-	proxyPayload := map[string]interface{}{
-		"method": method,
-		"path":   path,
-	}
-	if payload != nil {
-		payloadBytes, err := json.Marshal(payload)
-		if err != nil {
-			return nil, fmt.Errorf("encode proxy body: %w", err)
-		}
-		headers := map[string]string{"Content-Type": "application/json"}
-		proxyPayload["headers"] = headers
-		proxyPayload["body"] = json.RawMessage(payloadBytes)
-	}
-
-	return c.adminRequest(ctx, "POST",
-		"/api/v1/admin/remote-profiles/"+url.PathEscape(profileID)+"/proxy",
-		proxyPayload)
+func (c *LPBSClient) ProxyRequest(ctx context.Context, tag, method, path string, payload any) ([]byte, error) {
+	return (ramp.WebsiteClient{Request: c.adminRequest}).ProxyRequest(ctx, tag, method, path, payload)
 }
 
 // PublishComponent stores an already signed component through LPBS's managed
@@ -343,7 +306,7 @@ func (c *LPBSClient) PublishComponent(ctx context.Context, req ComponentPublishR
 	presignBody, err := c.ProxyRequest(ctx, req.RemoteProfile, http.MethodPost, "/admin/download-artifacts/presign-upload", map[string]any{
 		"filename": filename, "content_type": "application/gzip", "app_key": entry.ID, "platform": req.Platform, "release_version": entry.Version,
 		"idempotency_key": digest,
-		"metadata": map[string]any{"kind": "component"},
+		"metadata":        map[string]any{"kind": "component"},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("presign component artifact: %w", err)
@@ -392,6 +355,31 @@ func (c *LPBSClient) PublishComponent(ctx context.Context, req ComponentPublishR
 	}
 	result := ComponentPublishResult{ArtifactID: response.ArtifactID, SHA256: response.SHA256, Size: response.Size}
 	return &result, nil
+}
+
+// PrepareAppList asks a remote LPBS for the list of apps that its records
+// describe now, encoded and unsigned.
+func (c *LPBSClient) PrepareAppList(ctx context.Context, remoteProfile string) (*listv1.PrepareAppListResponse, error) {
+	response := &listv1.PrepareAppListResponse{}
+	return response, c.appListProcedure(ctx, remoteProfile, listconnect.AppListReleaseServicePrepareAppListProcedure, &listv1.PrepareAppListRequest{}, response)
+}
+
+// PublishAppList serves an already signed list from a remote LPBS.
+func (c *LPBSClient) PublishAppList(ctx context.Context, remoteProfile string, signed *listv1.SignedAppList) (*listv1.PublishAppListResponse, error) {
+	response := &listv1.PublishAppListResponse{}
+	return response, c.appListProcedure(ctx, remoteProfile, listconnect.AppListReleaseServicePublishAppListProcedure, &listv1.PublishAppListRequest{Signed: signed}, response)
+}
+
+func (c *LPBSClient) appListProcedure(ctx context.Context, remoteProfile, procedure string, request, response proto.Message) error {
+	body, err := protojson.Marshal(request)
+	if err != nil {
+		return err
+	}
+	answer, err := c.ProxyRequest(ctx, remoteProfile, http.MethodPost, procedure, json.RawMessage(body))
+	if err != nil {
+		return err
+	}
+	return protojson.Unmarshal(answer, response)
 }
 
 // UploadArtifact orchestrates staging for one artifact:
@@ -478,143 +466,12 @@ func (c *LPBSClient) UploadArtifact(ctx context.Context, req *UploadRequest) (*U
 		return nil, err
 	}
 
-	// Local packaging keeps the legacy single-asset apply behavior. A release
-	// identity selects the atomic channel promotion path in DeployStage.
-	if req.ReleaseID == "" {
-		if err := c.proxyApply(ctx, req, artifactID, sha256Hex, requiresEntitlement, manifest, sha512Hex); err != nil {
-			return nil, err
-		}
-	}
-
 	return &UploadResult{
 		ArtifactID:        artifactID,
 		Platform:          req.Platform,
 		SHA512:            sha512Hex,
 		DestinationObject: fmt.Sprintf("s3://%s/%s", presignResp.Bucket, presignResp.ObjectKey),
 	}, nil
-}
-
-type ChannelHead struct {
-	Revision int64 `json:"revision"`
-}
-
-// ChannelPromotionReceipt is the destination-owned proof that the complete
-// artifact set advanced from the revision S2D observed. Release-bound
-// promotion also echoes the exact identity that authorized the effect.
-type ChannelPromotionReceipt struct {
-	AppKey                 string           `json:"app_key"`
-	VariantKey             string           `json:"variant_key"`
-	Revision               int64            `json:"revision"`
-	PredecessorRevision    int64            `json:"predecessor_revision"`
-	ArtifactIDs            map[string]int64 `json:"artifact_ids"`
-	ReleaseID              string           `json:"release_id,omitempty"`
-	ArtifactManifestDigest string           `json:"artifact_manifest_digest,omitempty"`
-	CandidateID            string           `json:"candidate_id,omitempty"`
-	DestinationRevisionID  string           `json:"destination_revision_id,omitempty"`
-	AuthorizationEpoch     uint64           `json:"authorization_epoch,omitempty"`
-	ReadinessReviewKey     string           `json:"readiness_review_key,omitempty"`
-}
-
-// GetChannelHead returns the current destination revision. A missing head is
-// the initial revision zero and is safe for the first commercial promotion.
-func (c *LPBSClient) GetChannelHead(ctx context.Context, req *UploadRequest) (*ChannelHead, error) {
-	variantKey := req.Channel
-	if variantKey == "" || variantKey == "stable" {
-		variantKey = "default"
-	}
-	path := "/admin/download-channels/head?app_key=" + url.QueryEscape(req.AppKey) + "&variant_key=" + url.QueryEscape(variantKey)
-	body, err := c.ProxyRequest(ctx, req.RemoteProfile, "GET", path, nil)
-	if err != nil {
-		if strings.Contains(strings.ToLower(err.Error()), "status 404") {
-			return &ChannelHead{}, nil
-		}
-		return nil, fmt.Errorf("get channel head: %w", err)
-	}
-	var head ChannelHead
-	if err := json.Unmarshal(body, &head); err != nil {
-		return nil, fmt.Errorf("decode channel head: %w", err)
-	}
-	return &head, nil
-}
-
-func (c *LPBSClient) PromoteChannel(ctx context.Context, req *UploadRequest, artifacts []UploadResult) error {
-	if req == nil || req.ReleaseID == "" {
-		return fmt.Errorf("release-bound upload request is required")
-	}
-	if strings.TrimSpace(req.ArtifactManifestDigest) == "" || strings.TrimSpace(req.CandidateID) == "" || strings.TrimSpace(req.DestinationRevisionID) == "" || req.AuthorizationEpoch == 0 || strings.TrimSpace(req.ReadinessReviewKey) == "" {
-		return fmt.Errorf("release-bound promotion requires manifest, candidate, destination, authorization epoch, and readiness review identity")
-	}
-	head, err := c.GetChannelHead(ctx, req)
-	if err != nil {
-		return err
-	}
-	variantKey := req.Channel
-	if variantKey == "" || variantKey == "stable" {
-		variantKey = "default"
-	}
-	artifactIDs, err := projectPromotionArtifacts(artifacts)
-	if err != nil {
-		return err
-	}
-	if len(artifactIDs) == 0 {
-		return fmt.Errorf("promotion requires at least one artifact")
-	}
-	body, err := c.ProxyRequest(ctx, req.RemoteProfile, "POST", "/admin/download-channels/promote", map[string]interface{}{
-		"app_key": req.AppKey, "variant_key": variantKey,
-		"expected_revision": head.Revision, "artifact_ids": artifactIDs,
-		"release_id":               req.ReleaseID,
-		"artifact_manifest_digest": req.ArtifactManifestDigest,
-		"candidate_id":             req.CandidateID,
-		"destination_revision_id":  req.DestinationRevisionID,
-		"authorization_epoch":      req.AuthorizationEpoch,
-		"readiness_review_key":     req.ReadinessReviewKey,
-	})
-	if err != nil {
-		return fmt.Errorf("promote channel: %w", err)
-	}
-	var receipt ChannelPromotionReceipt
-	if err := json.Unmarshal(body, &receipt); err != nil {
-		return fmt.Errorf("decode channel promotion receipt: %w", err)
-	}
-	if receipt.AppKey != req.AppKey || receipt.VariantKey != variantKey || receipt.PredecessorRevision != head.Revision || receipt.Revision != head.Revision+1 {
-		return fmt.Errorf("channel promotion receipt does not match observed predecessor")
-	}
-	if len(receipt.ArtifactIDs) != len(artifactIDs) {
-		return fmt.Errorf("channel promotion receipt does not contain the complete artifact set")
-	}
-	for platform, artifactID := range artifactIDs {
-		if receipt.ArtifactIDs[platform] != artifactID {
-			return fmt.Errorf("channel promotion receipt artifact %q does not match request", platform)
-		}
-	}
-	if receipt.ReleaseID != req.ReleaseID || receipt.ArtifactManifestDigest != req.ArtifactManifestDigest || receipt.CandidateID != req.CandidateID || receipt.DestinationRevisionID != req.DestinationRevisionID || receipt.AuthorizationEpoch != req.AuthorizationEpoch || receipt.ReadinessReviewKey != req.ReadinessReviewKey {
-		return fmt.Errorf("channel promotion receipt does not match release identity")
-	}
-	return nil
-}
-
-// projectPromotionArtifacts maps each uploaded target identifier to the
-// operating-system platform the LPBS catalog keys on. It refuses an unknown
-// target and refuses two architectures colliding on one platform, so a
-// promotion can never silently drop an architecture.
-func projectPromotionArtifacts(artifacts []UploadResult) (map[string]int64, error) {
-	artifactIDs := make(map[string]int64, len(artifacts))
-	resolvedTargets := make(map[string]string, len(artifacts))
-	for _, artifact := range artifacts {
-		if artifact.Platform == "" || artifact.ArtifactID <= 0 {
-			return nil, fmt.Errorf("promotion artifact identity is incomplete")
-		}
-		osPlatform, _, err := targetmodel.ProjectDesktopPlatform(artifact.Platform)
-		if err != nil {
-			return nil, fmt.Errorf("promotion artifact platform %q: %w", artifact.Platform, err)
-		}
-		if prior, exists := resolvedTargets[osPlatform]; exists && prior != artifact.Platform {
-			return nil, fmt.Errorf("promotion maps targets %q and %q to platform %q; one architecture per platform is supported", prior, artifact.Platform, osPlatform)
-		}
-		resolvedTargets[osPlatform] = artifact.Platform
-		artifactIDs[osPlatform] = artifact.ArtifactID
-	}
-	return artifactIDs, nil
 }
 
 func hashArtifact(path string) (string, string, error) {
@@ -760,39 +617,6 @@ func (c *LPBSClient) proxyCommit(ctx context.Context, req *UploadRequest, presig
 	return resp.ID, nil
 }
 
-func (c *LPBSClient) proxyApply(ctx context.Context, req *UploadRequest, artifactID int64, checksum string, requiresEntitlement bool, manifest *MonetizationManifest, sha512Hex string) error {
-	payload := map[string]interface{}{
-		"app_key":              req.AppKey,
-		"platform":             req.Platform,
-		"artifact_id":          artifactID,
-		"release_version":      req.ReleaseVersion,
-		"checksum":             checksum,
-		"requires_entitlement": requiresEntitlement,
-		"metadata":             artifactMetadata(req, manifest, checksum, sha512Hex, requiresEntitlement),
-	}
-	if strings.TrimSpace(req.ReleaseNotes) != "" {
-		payload["release_notes"] = strings.TrimSpace(req.ReleaseNotes)
-	}
-	if req.Channel != "" {
-		variantKey := req.Channel
-		if variantKey == "stable" {
-			variantKey = "default"
-		}
-		payload["variant_key"] = variantKey
-	}
-
-	_, err := c.ProxyRequest(ctx, req.RemoteProfile, "POST",
-		"/admin/download-assets/apply", payload)
-	if err != nil {
-		return fmt.Errorf("apply asset: %w", err)
-	}
-	return nil
-}
-
-// artifactMetadata is the release manifest carried with the managed asset. It
-// is derived from the built file and the scenario declaration in the same
-// upload transaction, so LPBS does not need a second hand-typed release
-// registration step.
 func artifactMetadata(req *UploadRequest, manifest *MonetizationManifest, sha256Hex, sha512Hex string, requiresEntitlement bool) map[string]interface{} {
 	metadata := map[string]interface{}{
 		"app_key":              req.AppKey,
@@ -867,20 +691,6 @@ func (c *LPBSClient) adminRequest(ctx context.Context, method, path string, payl
 	}
 
 	return respBody, nil
-}
-
-// resolveProfileID looks up a remote profile by tag and returns its ID as a string.
-func (c *LPBSClient) resolveProfileID(ctx context.Context, profileTag string) (string, error) {
-	profiles, err := c.ListRemoteProfiles(ctx)
-	if err != nil {
-		return "", err
-	}
-	for _, p := range profiles {
-		if p.Tag == profileTag {
-			return fmt.Sprintf("%d", p.ID), nil
-		}
-	}
-	return "", fmt.Errorf("remote profile %q not found", profileTag)
 }
 
 // inferContentType returns a MIME type based on the file extension.

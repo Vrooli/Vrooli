@@ -81,6 +81,25 @@ Use this document to answer:
 - How do I pin a fleet revision, revoke a node, or prune history?
 - Where should operational issues be recorded and escalated?
 
+### A rented server (`ssh` mode)
+
+A server that cannot reach this computer joins with reachability mode `ssh`
+(Compute Manager chooses it for what it rents). Leave the endpoint URL empty and
+name the machine. Bridge holds the way back open for as long as the machine is
+registered, and reopens it after a dropped line or a restart of either side.
+
+When such a node shows offline:
+
+- Bridge's log says `way back from <machine> is down: <why>`.
+- `the port is still in use there, or its SSH service does not allow
+  forwarding`: right after a lost line, wait a minute; if it stays, check
+  `AllowTcpForwarding` on the server.
+- `would open the way back to its network`: turn off `GatewayPorts` there.
+- `host key no longer matches`: the server was rebuilt. Remove the machine and
+  join the new one.
+
+Removing the machine closes the way back and forgets the server's host keys.
+
 ## Start / Stop / Status
 
 ### Control plane
@@ -174,8 +193,7 @@ Onboarding turns a raw, SSH-reachable host into a paired, ONLINE,
 auto-starting fleet node in **one durable operation**. A machine can also join
 itself with the signed `bridge-node.sh` / `bridge-node.ps1` one-command
 entrypoint, which submits a no-code pairing request and prints the confirmation
-words for approval with `vrooli-bridge pair approve <id> --preset read-only
---confirm ...`. Generate an exact machine-side command with
+words for approval with `vrooli-bridge pair approve <id> --confirm ...`. Generate an exact machine-side command with
 `vrooli-bridge readiness join-command --os unix|windows --name <node>`.
 On Windows, `vrooli node join` needs an elevated Administrator token: use the
 interactive self-elevating `bridge-node.ps1` path, or ensure the non-interactive
@@ -215,8 +233,8 @@ visible as incomplete in both CLI output and fleet readiness.
 On Linux, provision the same-user systemd service and owner socket through the
 [Device Control Linux runbook](../../../device-control/ops/desktop-companion/README.md).
 Bridge companion inspect, install, upgrade, and revoke operate on those
-provisioned units. The node agent keeps general execution disabled in
-presence-only mode and accepts the exact opt-in desktop routes. The owner UI
+provisioned units. A node that a person limited to looking still accepts the exact
+opt-in desktop routes. The owner UI
 shows ready only after Device Control verifies the bound graphical session.
 
 When a node is online but desktop calls time out, inspect its Bridge agent
@@ -233,8 +251,8 @@ SSE connection can therefore release its ingress admission during restart.
 Use the [Mac qualification checklist](../../../device-control/ops/desktop-companion/README.md#macos-and-minimouse-qualification)
 with the owner of the approved GUI account. The Bridge node agent and the
 Device Control companion upgrade separately and use an owner-only local socket.
-There is no companion TCP port to expose or configure. An agent running in
-presence-only mode can use this desktop without gaining execution scopes.
+There is no companion TCP port to expose or configure. The desktop also works on a
+node that a person limited to looking.
 
 Use `vrooli-bridge onboard connect` with the approved host and login. Choose
 one option during installation or an intended upgrade.
@@ -332,8 +350,8 @@ vrooli-bridge companion install "$NODE_ID" --display main --version "$VERSION"
 ```
 
 For a separate delivery, build on a Mac with the Apple SDK and matching target
-architecture. Set `TARGET_HOME` to the approved GUI account's full home on the
-target such as `/Users/approved-user`. Use the chosen release in `VERSION`.
+architecture. Set `TARGET_HOME` to the absolute path of the approved GUI
+account's home directory on the target Mac. Use the chosen release in `VERSION`.
 
 ```bash
 cd scenarios/device-control
@@ -394,10 +412,10 @@ key and do not resolve or prompt for the password.
 
 When Bridge must pair a replacement Node for that same durable Machine, it
 reads the current non-revoked Node's registry-approved execution scopes and
-copies those exact grants into the new pairing request. This preserves the
-Machine's identity and authorization across a repair without upgrading it to
-the current posture defaults. A revoked Node's grants are not restored; the
-replacement starts presence-only until the owner explicitly approves scopes.
+copies those exact grants into the new pairing request. An empty list keeps
+the replacement at zero execution permissions even if it needs a new key.
+A revoked Node's replacement joins like a new computer, with full control
+by default.
 The `machines repair <machine-id>` recovery command follows the same rule.
 
 #### Wallet recovery reconnect contract
@@ -480,8 +498,7 @@ else the control plane's own derived LAN address — zero configuration
 required), `--verify-timeout`, `--skip-setup`, `--skip-prereqs`. A non-empty
 `--capabilities` value during onboarding enables the agent's typed control
 frame handler; it does not grant authority. The registry's approved execution
-scopes still decide which jobs may run, and an empty scope grant remains
-presence-only. The UI path
+scopes still decide which jobs may run. The UI path
 is the **OnboardNodeForm** on the fleet dashboard (same durable op, live step
 states, failure-taxonomy rendering), including the same password,
 control-plane-URL, setup-preset, and source-mode inputs.
@@ -500,15 +517,31 @@ reaches the node's `vrooli node join` flags and then `vrooli setup` directly:
 |------|---------|--------|
 | `--preset` | `vrooli setup --profile` | `presence` \| `minimal` \| `development` \| `production` (plus registered policy presets) |
 
-**Default:** the Bridge UI preselects the `presence` preset, which maps to the
-low-resource `minimal` setup profile; callers that leave the preset empty fall
-through to `vrooli setup`'s own defaults. Presets are validated and resolved
+**Default:** `production` for a new computer, in the UI and in the CLI, so that
+it can run apps and the first computer can do everything with it. A computer that
+is already known keeps what it is set up for. `presence` (setup profile
+`minimal`) only connects it. Presets are validated and resolved
 through the shared `packages/setup-contract` registry, then passed as argv to
 `vrooli setup` without shell interpolation. The setup sentinel is keyed on the profile **and** exact source
 identity (working-tree digest, release source digest, pinned commit, or prebuilt
 fingerprint), so a new release/commit or profile change re-runs setup while an
 identical re-run no-ops. Re-running the machine command preserves pairing and
 converges the service onto the new binaries.
+
+`rental` is for a rented server that another app joins: it is set up like
+`presence`, and then receives the apps it is rented for (System Monitor) as
+finished packages, so it needs no Go, Node or build. This computer makes each
+package with `vrooli scenario package` and sends it over the join's SSH
+connection (step `packaged-apps`). It needs that command in the installed CLI,
+the app's screens already built here, and a server with the same system and
+processor. A dry run of a `rental` join says whether all that holds. A package
+that fails to arrive leaves the computer joined and named in the step.
+`rental-apps` then sends only the packages: it logs in, puts them into the
+checkout that is there and changes nothing else, so files changing here don't
+matter to it.
+
+A server's address and SSH port together are what a Machine claims, so several
+servers behind one address are separate Machines.
 
 Preview the resolved work with `vrooli node plan` (`--json` for the
 schema-versioned machine-readable form): it reports platform, setup profile and
@@ -563,12 +596,18 @@ bundle.
 A working-tree node records **dirty provenance** — its revision renders
 `"<base>+dirty"` in `nodes list`, node detail, and the fleet UI.
 
-**A ship updates the node's checkout in place.** It writes only the files that
-changed since the previous ship and removes only files an earlier ship
-delivered that the tree no longer has. Everything the node owns is left alone:
-gitignored scenario data (`scenarios/*/data`), build output, `node_modules`,
-and `.git`. The first ship to a node sends every file; later ships are
-incremental (the `sync-tree` step says `full ship` or `incremental ship`).
+**A ship updates the node's checkout in place.** The node reports which files it
+already has, by content, and only the others are sent, so a ship that breaks off
+goes on where it stopped (the `sync-tree` step says `sent N of M file(s)`).
+Afterwards a file is removed only if an earlier ship delivered it, or the
+checkout there has it committed, and the tree no longer has it. Everything else
+stays: a new file somebody made on that computer, gitignored scenario data
+(`scenarios/*/data`), build output, `node_modules`, and `.git`.
+
+**Private work is never sent.** A ship carries what is committed, and new files
+in the product's folders or beside a committed file. It leaves out what the
+repository contract leaves out of a copy (`mini_vrooli_bundle`), and everything
+else kept in the checkout, such as `output/`, `artifacts/` or a note at the top.
 After setup, running scenarios whose build is stale are restarted
 (`restart-stale` step), and earlier onboarding artifact directories are pruned
 (`prune-artifacts`).

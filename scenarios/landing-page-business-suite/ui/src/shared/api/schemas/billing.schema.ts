@@ -83,6 +83,7 @@ export const EntitlementPayloadSchema = z.object({
   price_id: z.string().optional(),
   features: z.array(z.string()).optional(),
   app_access: z.array(z.object({ app_key: z.string().min(1), bundle_key: z.string(), status: z.string() })).optional(),
+  household_licenses: z.array(z.object({ app_key: z.string().min(1), bundle_key: z.string(), status: z.string() })).optional(),
   credits: CreditInfoSchema.optional(),
   subscription: SubscriptionInfoSchema.optional(),
   billing_cycle_start: z.number().int().optional(),

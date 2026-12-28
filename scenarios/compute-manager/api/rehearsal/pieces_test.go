@@ -327,6 +327,8 @@ func TestParkingWithoutSystemMonitor(real *testing.T) { // [REQ:COMPUTEM-P2-002]
 	p.otherApps()
 	p.studio()
 	p.install.works.Store(true)
+	// It joins, and System Monitor never starts there.
+	p.install.fails.Store(-1)
 	seen := must[*rentalv1.Review](p)(p.review(keep(small, "Old staging")))
 	id := must[*rentalv1.Operation](p)(p.apply(seen.GetDigest(), uuid.NewString())).GetComputerId()
 	p.joins(id)
@@ -392,32 +394,34 @@ func TestEndingWhileItParks(real *testing.T) {
 			time.Sleep(time.Second)
 			p.tell(pretend.Control{Provider: hetzner, ClearFaults: true, Advance: 300})
 			// After a reply that may be lost, an image is looked for during 15
-			// minutes. That is fine once nothing is left and the person is told.
-			var ending *rentalv1.Operation
-			waits := false
+			// minutes. No program here can be given another time, so the app's own
+			// record of when it asked is put that far back.
 			p.until("nothing to be left at the provider", 100*time.Second, func() bool {
 				cloud := p.cloud(hetzner)
 				return len(cloud.Machines)+len(cloud.Images) == 0
 			})
-			for range 20 {
+			ending := func() *rentalv1.Operation {
 				ops := must[*connect.Response[rentalv1.ListOperationsResponse]](p)(p.rentals.ListOperations(p.Context(), connect.NewRequest(&rentalv1.ListOperationsRequest{ComputerId: id}))).Msg.GetOperations()
 				at := slices.IndexFunc(ops, func(o *rentalv1.Operation) bool { return o.GetChange().GetEndNow() != nil })
 				if at < 0 {
 					p.Fatalf("the end is not among %v", ops)
 				}
-				if ending = ops[at]; ending.GetState() != rentalv1.OperationState_OPERATION_STATE_WORKING {
-					waits = false
-					break
-				}
-				waits = true
-				time.Sleep(time.Second)
+				return ops[at]
 			}
-			if waits {
-				if ending.GetReason() == "" {
-					p.Errorf("nothing is left, it still says it is ending, and not why")
-				}
-				p.skip("the receipt after an image request that failed", "It comes after 15 minutes. That nothing is left was checked")
-				return
+			if now := ending(); now.GetState() == rentalv1.OperationState_OPERATION_STATE_WORKING {
+				p.until("why it still says it is ending", 20*time.Second, func() bool {
+					now = ending()
+					return now.GetState() != rentalv1.OperationState_OPERATION_STATE_WORKING || now.GetReason() != ""
+				})
+				db := p.database("compute-manager")
+				defer db.Close()
+				p.until("the end to be said once the image is no longer looked for", time.Minute, func() bool {
+					// Again each time, because a pass that read the rental before may write over it.
+					_, err := db.Exec(`UPDATE rentals SET detail_json=json_set(detail_json,'$.saved.asked_at',?) WHERE json_extract(detail_json,'$.saved.asked_at') IS NOT NULL`,
+						time.Now().UTC().Add(-time.Hour).Format(time.RFC3339Nano))
+					check(p, err)
+					return ending().GetState() != rentalv1.OperationState_OPERATION_STATE_WORKING
+				})
 			}
 			p.receipt(id, 30*time.Second)
 			p.agree()
@@ -429,7 +433,6 @@ func TestEndingWhileItParks(real *testing.T) {
 // the limit stands before every way to spend.
 func TestPaidAndSaid(real *testing.T) { // [REQ:COMPUTEM-P0-008]
 	p := ready(real)
-	p.rentsForTasks()
 	p.startMonitor()
 	p.studio()
 	adds := func(what string, said int64, do func()) {
@@ -489,8 +492,7 @@ func TestPaidAndSaid(real *testing.T) { // [REQ:COMPUTEM-P0-008]
 	p.change(task.GetId(), &tasksv1.UpdateTaskRequest{Action: &tasksv1.UpdateTaskRequest_StopRepeating{StopRepeating: true}})
 	for _, c := range p.list() {
 		if c.GetRental() != nil {
-			p.do(endNow(c.GetId()))
-			p.receipt(c.GetId(), time.Minute)
+			p.over(c.GetId(), time.Minute)
 		}
 	}
 	p.allow(hetzner, accountsv1.Permission_PERMISSION_LOOK)

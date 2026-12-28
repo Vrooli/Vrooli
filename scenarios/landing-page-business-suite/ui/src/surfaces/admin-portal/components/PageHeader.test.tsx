@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { renderWithProviders as render } from "@vrooli/api-base/testing";
 import type { ComponentProps, ReactElement } from 'react';
-import { screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { Users } from 'lucide-react';
 import { MemoryRouter } from 'react-router-dom';
 import { PageHeader } from './PageHeader';

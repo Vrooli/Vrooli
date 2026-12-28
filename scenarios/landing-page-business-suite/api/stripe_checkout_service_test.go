@@ -11,11 +11,12 @@ import (
 
 func TestCreateTestOutcomeCheckoutSessionUsesTheRealCheckoutPathWithScopedMetadata(t *testing.T) {
 	t.Setenv("VROOLI_ENVIRONMENT", "test")
+	t.Setenv("LPBS_TEST_CHECKOUT_TAX", "stripe")
 	t.Setenv("LPBS_ENVIRONMENT", "development")
 	t.Setenv("STRIPE_MODE", "test")
 	db := setupTestDB(t)
 	productID := upsertTestBundleProduct(t, db, "business_suite", "Business Suite", "prod_py1_checkout", "test", 1000000, 0.001, "credits")
-	insertBundlePrice(t, db, productID, "price_py1_checkout", "PY1 Test Checkout", "solo", "month", "usd", 2900, false, "", 0, 0, "", 0, 0, 1, 10, "none", sessionTypeSubscription, map[string]interface{}{})
+	insertBundlePrice(t, db, productID, "price_py1_checkout", "PY1 Test Checkout", "solo", "month", "usd", 2900, false, "", 0, 0, "", 0, 0, 1, 10, "none", sessionTypeSubscription, map[string]any{"app_entitlements": map[string]any{"hidden": map[string]any{"features": []any{"hidden-access"}}}})
 
 	stripeServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost || r.URL.Path != "/v1/checkout/sessions" {
@@ -26,6 +27,12 @@ func TestCreateTestOutcomeCheckoutSessionUsesTheRealCheckoutPathWithScopedMetada
 			t.Errorf("parse Checkout request: %v", err)
 			w.WriteHeader(http.StatusBadRequest)
 			return
+		}
+		if r.Form.Get("automatic_tax[enabled]") != "true" || r.Form.Get("billing_address_collection") != "required" || r.Form.Has("customer_update[address]") {
+			t.Error("tax rehearsal must collect a new buyer billing address")
+		}
+		if r.Form.Get("metadata[app_key]") != "hidden" || r.Form.Get("metadata[shop]") != "website" {
+			t.Error("provider did not receive the website offer identity")
 		}
 		if got := r.Form.Get("metadata[lpbs_py1_test_run_id]"); got != "py1-run-checkout" {
 			t.Errorf("checkout run metadata = %q", got)
@@ -54,6 +61,12 @@ func TestCreateTestOutcomeCheckoutSessionUsesTheRealCheckoutPathWithScopedMetada
 	var metadata map[string]interface{}
 	if err := json.Unmarshal([]byte(raw), &metadata); err != nil {
 		t.Fatalf("decode local checkout metadata: %v", err)
+	}
+	if metadata["stripe_live"] != false || metadata["stripe_amount_due"] != float64(2900) {
+		t.Fatal("missing provider checkout mode or amount due")
+	}
+	if metadata["app_key"] != "hidden" || metadata["shop"] != "website" || metadata["currency"] != "usd" {
+		t.Fatal("missing checkout offer identity")
 	}
 	if metadata["lpbs_py1_test_run_id"] != "py1-run-checkout" || metadata["lpbs_py1_test_outcome"] != "checkout_success" {
 		t.Fatalf("stored checkout metadata = %+v", metadata)

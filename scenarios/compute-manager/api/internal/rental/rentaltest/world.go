@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"compute-manager/internal/enroll"
 	"compute-manager/internal/limit"
 	"compute-manager/internal/provider"
 	"compute-manager/internal/rental"
@@ -70,14 +71,21 @@ func (Full) AllowsMutation(string) bool { return true }
 
 // Bridge joins at once, with the outcome State names.
 type Bridge struct {
+	Old    bool
+	Left   []string
 	State  string
 	Starts int
 	joins  []rental.Onboarding
 }
 
+// JoinsRented is yes unless Old says the running Bridge is from before.
+func (b *Bridge) JoinsRented(context.Context) bool        { return !b.Old }
 func (*Bridge) FirstBoot(context.Context) (string, error) { return "#!/bin/sh\n", nil }
-func (*Bridge) RegisterRental(_ context.Context, host string, _ time.Time) (string, error) {
+func (*Bridge) RegisterRental(_ context.Context, host string, _ int, _ time.Time) (string, error) {
 	return "machine-" + host, nil
+}
+func (*Bridge) Delivery(context.Context, string, string) (rental.Delivery, error) {
+	return rental.Delivery{}, nil
 }
 func (b *Bridge) FindOnboarding(_ context.Context, host, machine string) (rental.Onboarding, bool, error) {
 	for _, j := range b.joins {
@@ -88,7 +96,12 @@ func (b *Bridge) FindOnboarding(_ context.Context, host, machine string) (rental
 	}
 	return rental.Onboarding{}, false, nil
 }
-func (b *Bridge) StartOnboarding(_ context.Context, host, user, machine string) (string, error) {
+func (b *Bridge) Leave(_ context.Context, machine string) error {
+	b.Left = append(b.Left, machine)
+	return nil
+}
+func (b *Bridge) StartOnboarding(_ context.Context, computer enroll.Computer) (string, error) {
+	host, user, machine := computer.Host, computer.User, computer.MachineID
 	b.Starts++
 	b.joins = append(b.joins, rental.Onboarding{OperationID: fmt.Sprintf("join-%d", b.Starts), Host: host, User: user, MachineID: machine})
 	return b.joins[len(b.joins)-1].OperationID, nil

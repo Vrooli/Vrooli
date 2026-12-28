@@ -9,7 +9,7 @@
 
 - **Purpose**: Turn a `deployment-manager` profile + `scenario-dependency-analyzer` graph into a deployable “mini Vrooli” bundle, then deploy it to cloud targets (VPS first).
 - **Primary users/verticals**: Vrooli operator deploying scenarios to production infrastructure.
-- **Deployment surfaces**: `deployment-manager` orchestration plus equivalent `scenario-to-cloud` UI, CLI, and API surfaces. The UI is a required professional operator surface for P0; it cannot be treated as optional evidence.
+- **Deployment surfaces**: `deployment-manager` is the operator front door for cloud deployment review, updates, recovery authorization and publication. `scenario-to-cloud` owns execution, release identity and recovery, and exposes its UI, CLI and API as deep diagnostics and recovery surfaces. The Scenario-to-Cloud UI is a required professional operator surface for P0; it cannot be treated as optional evidence, and its legacy execute pipeline is retired from the normal UI flow.
 - **Value promise**: Repeatable deployments with strong preflight checks, explicit manifests, and predictable health verification.
 
 ## 🎯 Operational Targets

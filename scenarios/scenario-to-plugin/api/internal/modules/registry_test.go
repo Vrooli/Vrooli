@@ -134,3 +134,23 @@ func TestProtoConnectParity(t *testing.T) {
 		}
 	}
 }
+
+func TestPluginDistributionDiscovery(t *testing.T) {
+	expected := map[string]string{
+		"distribution_report": "POST /api/v1/distributability",
+		"publication_read":    "GET /api/v1/package/{id}/publication",
+		"publication_publish": "POST /api/v1/package/{id}/publication",
+	}
+	for _, endpoint := range modules.AllEndpoints() {
+		route, ok := expected[endpoint.ID]
+		if !ok {
+			continue
+		}
+		require.Equal(t, route, endpoint.Method+" "+endpoint.Path)
+		require.NotNil(t, endpoint.RESTException)
+		require.NotNil(t, endpoint.Request)
+		require.NotNil(t, endpoint.Response)
+		delete(expected, endpoint.ID)
+	}
+	require.Empty(t, expected)
+}

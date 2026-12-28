@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"encoding/base64"
 	"errors"
+	"slices"
 	"strconv"
 	"sync"
 	"testing"
@@ -38,6 +39,8 @@ type testRegistrar struct {
 	updates map[string][]string
 	nodes   map[string]string
 	nextID  int
+	// onRegister runs before a node is made, to hold a redemption open.
+	onRegister func()
 }
 
 func newTestRegistrar() *testRegistrar {
@@ -45,6 +48,9 @@ func newTestRegistrar() *testRegistrar {
 }
 
 func (r *testRegistrar) RegisterNodeWithCorrelation(_ context.Context, facts pairing.NodeFacts, correlation string) (string, error) {
+	if r.onRegister != nil {
+		r.onRegister()
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if id := r.nodes[correlation]; id != "" {
@@ -54,6 +60,8 @@ func (r *testRegistrar) RegisterNodeWithCorrelation(_ context.Context, facts pai
 	r.nextID++
 	id := "node-" + strconv.Itoa(r.nextID)
 	r.nodes[correlation] = id
+	// What the node holds, so that a later join can be seen to keep it.
+	r.updates[id] = slices.Clone(facts.Scopes)
 	return id, nil
 }
 
@@ -66,11 +74,19 @@ func (r *testRegistrar) FindNodeByPairingCorrelation(_ context.Context, correlat
 	return "", pairing.ErrCodeNotFound
 }
 
-func (r *testRegistrar) UpdateNodeScopes(_ context.Context, nodeID string, scopes []string) error {
+func (r *testRegistrar) AddNodeScopes(_ context.Context, nodeID string, scopes []string) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.updates[nodeID] = append([]string(nil), scopes...)
+	for _, scope := range scopes {
+		if !slices.Contains(r.updates[nodeID], scope) {
+			r.updates[nodeID] = append(r.updates[nodeID], scope)
+		}
+	}
 	return nil
+}
+
+func (r *testRegistrar) NodeName(_ context.Context, nodeID string) (string, error) {
+	return "name of " + nodeID, nil
 }
 
 type pairingFixture struct {
@@ -292,13 +308,19 @@ func TestService_UncorrelatedRedeemConcurrentConverges(t *testing.T) {
 		id  string
 		err error
 	}
+	entered, release := make(chan struct{}), make(chan struct{})
+	f.reg.onRegister = func() { close(entered); <-release }
 	results := make(chan outcome, 2)
-	for range 2 {
-		go func() {
-			id, err := f.svc.Redeem(f.ctx, code, key, pairing.NodeFacts{Name: "ignored", OS: "linux", Arch: "amd64"})
-			results <- outcome{id, err}
-		}()
+	redeem := func() {
+		id, err := f.svc.Redeem(f.ctx, code, key, pairing.NodeFacts{Name: "ignored", OS: "linux", Arch: "amd64"})
+		results <- outcome{id, err}
 	}
+	go redeem()
+	<-entered
+	go redeem()
+	// The second caller has nothing to signal while it waits on the first.
+	time.Sleep(100 * time.Millisecond)
+	close(release)
 	first, second := <-results, <-results
 	require.NoError(t, first.err)
 	require.NoError(t, second.err)

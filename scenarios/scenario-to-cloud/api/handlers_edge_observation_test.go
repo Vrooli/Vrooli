@@ -12,6 +12,7 @@ import (
 
 	"google.golang.org/protobuf/encoding/protojson"
 
+	"scenario-to-cloud/apphealth/apphealthtest"
 	"scenario-to-cloud/domain"
 	"scenario-to-cloud/edge"
 	"scenario-to-cloud/reach/sshadapter"
@@ -70,11 +71,9 @@ func newEdgeTestServer(t *testing.T, dep *domain.Deployment, dnsAnswers map[stri
 			{ID: "postgres/server", Owner: "resource:postgres", PortName: "server", Visibility: ""},
 		}, map[string]bool{"postgres": true}, nil
 	}
-	previousExternal := externalReadinessProbe
-	externalReadinessProbe = func(context.Context, string, int) error { return nil }
-	t.Cleanup(func() {
-		externalReadinessProbe = previousExternal
-	})
+	web := apphealthtest.New(t)
+	web.Computer("203.0.113.10", apphealthtest.Sites{"app.example.test": apphealthtest.App("app-ui", "sha256:running", "start-1")})
+	web.Point("app.example.test", "203.0.113.10")
 	runner := &FakeSSHRunner{Handler: func(command string) (sshadapter.Result, error, bool) {
 		if strings.Contains(command, "journalctl") {
 			return sshadapter.Result{ExitCode: 0, Stdout: journal}, nil, true
@@ -82,13 +81,14 @@ func newEdgeTestServer(t *testing.T, dep *domain.Deployment, dnsAnswers map[stri
 		if strings.Contains(command, "'ss' '-ltnH'") {
 			return sshadapter.Result{ExitCode: 0, Stdout: "LISTEN"}, nil, true
 		}
-		if strings.Contains(command, "curl") {
-			return sshadapter.Result{ExitCode: 0}, nil, true
+		if strings.Contains(command, "scenario") && strings.Contains(command, "status") {
+			return sshadapter.Result{ExitCode: 0, Stdout: `{"runtime":{"build_identity":"sha256:running"}}`}, nil, true
 		}
 		return sshadapter.Result{}, errors.New("unexpected command: " + command), true
 	}}
 	srv := newTLSHandlerServer(&FakeDeploymentRepo{Deployment: dep}, runner, fakeTLSService{result: probe}, func(context.Context, string) tlsinfo.ALPNCheck { return tlsinfo.ALPNCheck{Status: tlsinfo.ALPNPass} })
 	srv.edgeListenersOverride = listenersOverride
+	srv.asker = web.Asker()
 	srv.repo = nil
 	srv.dnsService = fakeEdgeDNS{answers: dnsAnswers}
 	srv.registerEdgeRoutes(srv.router.PathPrefix("/api/v1").Subrouter())

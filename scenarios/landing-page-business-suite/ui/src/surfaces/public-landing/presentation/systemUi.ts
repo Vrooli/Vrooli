@@ -32,10 +32,10 @@ export const downloadSystemUi = {
   perInterval: { month: '/ month', year: '/ year', one_time: '' },
   standardPrice: 'Standard price shown. Any applicable introductory terms are confirmed at checkout.',
   includedApps: 'Includes',
-  oneApp: 'One app subscription', appsIncluded: (count: number) => `${count} apps included`,
+  oneApp: 'One app subscription', appsIncluded: (count: number) => `${String(count)} apps included`,
   singleAppPlans: 'Single-app subscriptions', otherPlans: 'Multi-app and other subscriptions',
   billingIntervalLabel: 'Billing interval', monthly: 'Monthly', yearly: 'Yearly', save: 'Save', saveUpTo: 'Save up to',
   topupsTitle: 'Pay-as-you-go credits',
-  topupsNote: 'Credits cover metered AI usage across the suite. They are a one-time purchase and never expire.',
+  topupsNote: 'Credits cover metered AI use in participating apps. Each top-up is a one-time purchase.',
   trust: 'Secure checkout through Stripe. Cancel anytime from the billing portal.',
 };

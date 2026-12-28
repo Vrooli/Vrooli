@@ -115,6 +115,9 @@ type Client struct {
 	doer             httpc.Doer
 	authScenario     string
 	normalVerifier   *authn.JWTVerifier
+	// signInVerifier reads the installation's one owner sign-in, made in
+	// another app, which is accepted only as proof of the owner.
+	signInVerifier *authn.JWTVerifier
 	dispatchVerifier *authn.JWTVerifier
 
 	now                func() time.Time
@@ -213,6 +216,23 @@ func NewClient(cfg ClientConfig) *Client {
 			return base + "/.well-known/jwks.json", nil
 		},
 	})
+	client.signInVerifier = authn.NewJWTVerifier(authn.JWTConfig{
+		Source:     identity.SourceScenarioAuthenticator,
+		Issuer:     AuthScenarioSlug,
+		Audience:   AuthExpectedAudience,
+		Kind:       identity.ActorHuman,
+		Doer:       doer,
+		Now:        now,
+		CacheTTL:   grace,
+		StaleGrace: grace,
+		ResolveJWKS: func(ctx context.Context) (string, error) {
+			base, err := client.baseURL(ctx)
+			if err != nil {
+				return "", err
+			}
+			return base + "/.well-known/jwks.json", nil
+		},
+	})
 	client.dispatchVerifier = authn.NewJWTVerifier(authn.JWTConfig{
 		Source:     identity.SourceScenarioAuthenticator,
 		Issuer:     AuthScenarioSlug,
@@ -281,6 +301,11 @@ func (c *Client) Validate(ctx context.Context, bearerToken string) (Identity, er
 		return Identity{}, ErrUnauthenticated
 	}
 	principal, humanErr := c.normalVerifier.Verify(ctx, token)
+	if humanErr != nil {
+		if owner, err := c.signInVerifier.Verify(ctx, token); err == nil && authn.ProvenOwner(owner, "vrooli-bridge:write") {
+			principal, humanErr = owner, nil
+		}
+	}
 	if humanErr == nil {
 		return Identity{OwnerID: principal.Subject, Kind: identity.ActorHuman, Email: principal.Email, Roles: append([]string(nil), principal.Roles...), Scopes: append([]string(nil), principal.Scopes...), ExpiresAt: principal.ExpiresAt, AuthMethod: AuthMethodNormal}, nil
 	}

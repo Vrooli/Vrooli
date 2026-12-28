@@ -23,8 +23,9 @@ type StripePriceInfo struct {
 	ProductName string `json:"product_name,omitempty"`
 }
 
-func (s *StripeService) checkoutService() *commerce.CheckoutService {
-	return commerce.NewCheckoutService(commerce.CheckoutServiceOptions{Store: s.db, Plans: s.planService, Requester: stripeCouponRequester{service: s}, IntroOffers: s.introOfferService(), IntroCoupon: s.introCouponForTier, PublicKey: s.publishableKey, Log: logx.Info})
+func (s *StripeService) checkoutService() *commerce.CheckoutService { return s.checkoutWithTax(nil) }
+func (s *StripeService) checkoutWithTax(tax commerce.CheckoutTax) *commerce.CheckoutService {
+	return commerce.NewCheckoutService(commerce.CheckoutServiceOptions{Tax: tax, Store: s.db, Plans: s.planService, Requester: stripeCouponRequester{service: s}, IntroOffers: s.introOfferService(), IntroCoupon: s.introCouponForTier, PublicKey: s.publishableKey, Log: logx.Info})
 }
 
 func (s *StripeService) introCouponForTier(tier string) string {
@@ -90,7 +91,12 @@ func (s *StripeService) CreateTestOutcomeCheckoutSession(ctx context.Context, pr
 	if !strings.HasPrefix(config.secretKey, "sk_test_") && !strings.HasPrefix(config.secretKey, "rk_test_") {
 		return nil, fmt.Errorf("test outcome checkout requires an authority-resolved Stripe test key")
 	}
-	return s.checkoutService().CreateWithAttribution(ctx, commerce.CheckoutItem{PriceID: priceID}, successURL, cancelURL, customerEmail, commerce.Attribution{
+	// Tax rehearsal is opt-in and confined to the guarded test checkout.
+	var tax commerce.CheckoutTax
+	if envx.Get("LPBS_TEST_CHECKOUT_TAX") == "stripe" {
+		tax = commerce.StripeAutomaticTax{}
+	}
+	return s.checkoutWithTax(tax).CreateWithAttribution(ctx, commerce.CheckoutItem{PriceID: priceID}, successURL, cancelURL, customerEmail, commerce.Attribution{
 		StripeTestRunID: runID, StripeTestOutcome: outcome,
 	})
 }
@@ -109,4 +115,51 @@ func (s *StripeService) CreateCheckoutSessionForBusinessAccountContext(ctx conte
 
 func (s *StripeService) CreateCheckoutSessionForBusinessAccountWithAttributionContext(ctx context.Context, item commerce.CheckoutItem, successURL, cancelURL, customerEmail, businessAccountID string, attribution commerce.Attribution) (*lpbsv1.CheckoutSession, error) {
 	return s.checkoutService().CreateForBusinessAccountWithAttribution(ctx, item, successURL, cancelURL, customerEmail, businessAccountID, attribution)
+}
+
+// ConfirmCheckout asks Stripe about the checkout a buyer just returned from.
+func (s *StripeService) ConfirmCheckout(ctx context.Context, sessionID string) error {
+	if s == nil || !s.getConfig().hasSecret {
+		return nil
+	}
+	return s.checkouts.ConfirmSession(ctx, sessionID)
+}
+
+// ConfirmBuyerCheckouts asks Stripe about one buyer's open checkouts.
+func (s *StripeService) ConfirmBuyerCheckouts(ctx context.Context, email, businessAccountID string) error {
+	if s == nil || !s.getConfig().hasSecret {
+		return nil
+	}
+	return s.checkouts.ConfirmBuyer(ctx, email, businessAccountID)
+}
+
+// ConfirmDueCheckouts is one round of the quiet regular check.
+func (s *StripeService) ConfirmDueCheckouts(ctx context.Context) error {
+	if s == nil || !s.getConfig().hasSecret {
+		return nil
+	}
+	return s.checkouts.ConfirmDue(ctx)
+}
+
+// PaymentQuestionRefusal says, for the owner, that Stripe will not answer about
+// payments with this key. It is learned from a question already asked.
+func (s *StripeService) PaymentQuestionRefusal() string {
+	if s == nil || s.checkouts == nil {
+		return ""
+	}
+	return s.checkouts.Refusal()
+}
+
+// ReconcileCheckoutFees only inspects the configured bundle and key mode.
+// Unknown modes cannot select either test or live receipts.
+func (s *StripeService) ReconcileCheckoutFees(ctx context.Context) error {
+	if s == nil || s.planService == nil {
+		return nil
+	}
+	cfg := s.getConfig()
+	mode := commerce.StripeKeyMode(cfg.secretKey)
+	if !cfg.hasSecret || mode == "" {
+		return nil
+	}
+	return s.webhookService().ReconcileCheckoutFees(ctx, s.planService.BundleKey(), mode == "live")
 }

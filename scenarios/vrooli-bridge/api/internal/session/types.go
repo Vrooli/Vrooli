@@ -515,12 +515,7 @@ func (m *Manager) record(ctx context.Context, s *State, action audit.Action, out
 }
 
 func hasScope(scopes []string) bool {
-	for _, scope := range scopes {
-		if scope == TransportScope {
-			return true
-		}
-	}
-	return false
+	return scopecatalog.Resolve(scopes, TransportScope)
 }
 
 func boundedWindow(v uint32) uint32 {

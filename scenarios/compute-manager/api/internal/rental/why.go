@@ -53,6 +53,8 @@ var (
 	whyChangesOffAt     = Why{Code: "changes_off", Reason: "Changes at % are switched off."}
 	whyChangesOff       = Why{Code: "changes_off", Reason: "Changes at this provider are switched off."}
 	whyBridgeNotSetUp   = Why{Code: "bridge_not_set_up", Reason: "A rented computer cannot be joined yet, because Bridge is not set up."}
+	whyBridgeCannotJoin = Why{Code: "bridge_cannot_join", Reason: "A rented computer cannot be joined yet, because the Bridge app on this computer is too old or does not answer."}
+	whyContainer        = Why{Code: "container_cannot_join", Reason: "% rents containers, not whole computers, and Vrooli cannot join a container. Rent from another provider."}
 	whyNoPriceAt        = Why{Code: "no_price", Reason: "% publishes no price for this, so it cannot be rented safely."}
 	whyNoPrice          = Why{Code: "no_price", Reason: "This provider publishes no price, so it cannot be rented safely."}
 	whyPersonOnlyKeep   = Why{Code: "person_only_keep", Reason: "Only a person can keep a computer on without an end."}
@@ -92,38 +94,39 @@ var (
 
 // Reasons a change ended without doing what it was for.
 var (
-	whyReplaced         = Why{Code: "replaced", Reason: "Something newer replaced this."}
-	whyWatcherEndedIt   = Why{Code: "watcher_ended_it", Reason: "The watcher ended it at its end time."}
-	whyEndedFirst       = Why{Code: "ended_first", Reason: "It ended first."}
-	whyLeftOut          = Why{Code: "left_out", Reason: "It was left out."}
-	whyWasOffAtStart    = Why{Code: "was_off_at_start", Reason: "This computer was off when it should have started."}
-	whyPriceUnread      = Why{Code: "price_unread", Reason: "The provider did not say what it costs."}
-	whyProviderUnread   = Why{Code: "provider_unread", Reason: "The provider or its account could not be read."}
-	whyLastRoundOn      = Why{Code: "last_round_on", Reason: "The computer of the round before was still on."}
-	whyJoinFailed       = Why{Code: "join_failed", Reason: "Bridge could not join this computer."}
-	whyMonitorUnready   = Why{Code: "monitor_failed", Reason: "System Monitor cannot be started there yet, so no task runs on it."}
-	whyMonitorFailed    = Why{Code: "monitor_failed", Reason: "System Monitor does not run there yet, so no task can. We try again:"}
-	whyMonitorLimited   = Why{Code: "monitor_limited", Reason: "That computer is limited, so System Monitor was not started there and no task runs on it."}
-	whyTookNoTasks      = Why{Code: "took_no_tasks", Reason: "It could not take tasks, so it ended again."}
-	whyEndedBeforeStart = Why{Code: "ended_before_start", Reason: "Ended before it started."}
-	whyEndBeforeStart   = Why{Code: "end_before_start", Reason: "Its end came before it could start."}
-	whyNotInTime        = Why{Code: "not_in_time", Reason: "It could not start in time."}
-	whyReplacedNotOn    = Why{Code: "replaced_not_on", Reason: "The computer it should replace is not on any more."}
-	whyPriceWentUp      = Why{Code: "price_went_up", Reason: "The price went up after you agreed to it."}
-	whyProviderRefused  = Why{Code: "provider_refused", Reason: "The provider refused:"}
-	whyNoSuchComputer   = Why{Code: "no_such_computer", Reason: "The provider has no such computer."}
-	whyReplyLost        = Why{Code: "reply_lost", Reason: "The provider's answer was lost, and it has no such computer."}
-	whyTasksEnding      = Why{Code: "tasks_ending", Reason: "\"%\" is still saving its work."}
-	whyTasksNotOff      = Why{Code: "tasks_not_off", Reason: "Its tasks could not be taken off it yet, and they could run twice:"}
-	whyParkGaveUp       = Why{Code: "park_gave_up", Reason: "Its tasks could not be taken off it, so it was not parked and is still on."}
-	whyImageRefused     = Why{Code: "image_refused", Reason: "The provider refused to save an image."}
-	whyImageLost        = Why{Code: "image_lost", Reason: "The provider lost the image before it was ready."}
-	whyImageReplyLost   = Why{Code: "image_lost", Reason: "The provider's answer was lost, and there is no image."}
-	whyWatcherSilent    = Why{Code: "watcher_silent", Reason: "The computer that keeps watch did not answer, so the old end stands."}
-	whyLaterEndRefused  = Why{Code: "later_end_refused", Reason: "The provider did not take the later end, so the old one stands."}
-	whyCopyTooLate      = Why{Code: "copy_too_late", Reason: "Its end time came before the copy was done."}
-	whyCopyFailed       = Why{Code: "copy_failed", Reason: "The copy did not work yet:"}
-	whyRestoreFailed    = Why{Code: "restore_failed", Reason: "The files are not back yet:"}
+	whyReplaced          = Why{Code: "replaced", Reason: "Something newer replaced this."}
+	whyWatcherEndedIt    = Why{Code: "watcher_ended_it", Reason: "The watcher ended it at its end time."}
+	whyEndedFirst        = Why{Code: "ended_first", Reason: "It ended first."}
+	whyLeftOut           = Why{Code: "left_out", Reason: "It was left out."}
+	whyWasOffAtStart     = Why{Code: "was_off_at_start", Reason: "This computer was off when it should have started."}
+	whyPriceUnread       = Why{Code: "price_unread", Reason: "The provider did not say what it costs."}
+	whyProviderUnread    = Why{Code: "provider_unread", Reason: "The provider or its account could not be read."}
+	whyLastRoundOn       = Why{Code: "last_round_on", Reason: "The computer of the round before was still on."}
+	whyJoinFailed        = Why{Code: "join_failed", Reason: "Bridge could not join this computer."}
+	whyMonitorUnready    = Why{Code: "monitor_failed", Reason: "System Monitor cannot be started there yet, so no task runs on it."}
+	whyMonitorFailed     = Why{Code: "monitor_failed", Reason: "System Monitor does not run there yet, so no task can. We try again:"}
+	whyMonitorLimited    = Why{Code: "monitor_limited", Reason: "That computer is limited, so System Monitor was not started there and no task runs on it."}
+	whyMonitorNotArrived = Why{Code: "monitor_not_arrived", Reason: "No task can run there."}.said("System Monitor did not arrive there.")
+	whyTookNoTasks       = Why{Code: "took_no_tasks", Reason: "It could not take tasks, so it ended again."}
+	whyEndedBeforeStart  = Why{Code: "ended_before_start", Reason: "Ended before it started."}
+	whyEndBeforeStart    = Why{Code: "end_before_start", Reason: "Its end came before it could start."}
+	whyNotInTime         = Why{Code: "not_in_time", Reason: "It could not start in time."}
+	whyReplacedNotOn     = Why{Code: "replaced_not_on", Reason: "The computer it should replace is not on any more."}
+	whyPriceWentUp       = Why{Code: "price_went_up", Reason: "The price went up after you agreed to it."}
+	whyProviderRefused   = Why{Code: "provider_refused", Reason: "The provider refused:"}
+	whyNoSuchComputer    = Why{Code: "no_such_computer", Reason: "The provider has no such computer."}
+	whyReplyLost         = Why{Code: "reply_lost", Reason: "The provider's answer was lost, and it has no such computer."}
+	whyTasksEnding       = Why{Code: "tasks_ending", Reason: "\"%\" is still saving its work."}
+	whyTasksNotOff       = Why{Code: "tasks_not_off", Reason: "Its tasks could not be taken off it yet, and they could run twice:"}
+	whyParkGaveUp        = Why{Code: "park_gave_up", Reason: "Its tasks could not be taken off it, so it was not parked and is still on."}
+	whyImageRefused      = Why{Code: "image_refused", Reason: "The provider refused to save an image."}
+	whyImageLost         = Why{Code: "image_lost", Reason: "The provider lost the image before it was ready."}
+	whyImageReplyLost    = Why{Code: "image_lost", Reason: "The provider's answer was lost, and there is no image."}
+	whyWatcherSilent     = Why{Code: "watcher_silent", Reason: "The computer that keeps watch did not answer, so the old end stands."}
+	whyLaterEndRefused   = Why{Code: "later_end_refused", Reason: "The provider did not take the later end, so the old one stands."}
+	whyCopyTooLate       = Why{Code: "copy_too_late", Reason: "Its end time came before the copy was done."}
+	whyCopyFailed        = Why{Code: "copy_failed", Reason: "The copy did not work yet:"}
+	whyRestoreFailed     = Why{Code: "restore_failed", Reason: "The files are not back yet:"}
 )
 
 // Reasons something at a provider did not work.

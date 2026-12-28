@@ -146,7 +146,7 @@ this route adds only the browser beforeunload guard itself.
 | DISPLAY-FIELD-HANDOFF.md, README.md | Canonical field decision, integration and evidence handoff |
 
 The separately authorized report correction is in
-`/home/matthalloran8/.vrooli/plan-artifacts/efforts/aquila-configurable-product-presentation/findings/web-console-ui-branding.md`.
+`~/.vrooli/plan-artifacts/efforts/aquila-configurable-product-presentation/findings/web-console-ui-branding.md`.
 It now records the parent-requested native `gpt-6-astra` override and unverified
 runtime attestation. Capability discovery cannot establish native model availability.
 

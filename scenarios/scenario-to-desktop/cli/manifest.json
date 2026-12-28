@@ -1466,6 +1466,154 @@
       ]
     },
     {
+      "name": "app-release",
+      "description": "Plan and publish packaged apps and the list of apps",
+      "commands": [
+        {
+          "name": "plan",
+          "description": "Say what publishing a packaged app would do",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "AppReleaseService",
+            "method": "PlanApp"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          },
+          "positionals": [
+            {
+              "name": "target",
+              "required": true,
+              "description": "Saved deploy target"
+            }
+          ],
+          "flags": [
+            {
+              "name": "stage",
+              "required": true,
+              "description": "Folder that `vrooli scenario package` filled",
+              "bind": {
+                "field": "stage_dir"
+              }
+            }
+          ]
+        },
+        {
+          "name": "publish",
+          "description": "Sign and upload a packaged app as planned",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "AppReleaseService",
+            "method": "PublishApp"
+          },
+          "governance": {
+            "effect": "destructive",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          },
+          "positionals": [
+            {
+              "name": "target",
+              "required": true,
+              "description": "Saved deploy target"
+            }
+          ],
+          "flags": [
+            {
+              "name": "stage",
+              "required": true,
+              "description": "Folder that `vrooli scenario package` filled",
+              "bind": {
+                "field": "stage_dir"
+              }
+            },
+            {
+              "name": "plan",
+              "required": true,
+              "description": "Digest of the plan you agree to",
+              "bind": {
+                "field": "plan_digest"
+              }
+            }
+          ]
+        },
+        {
+          "name": "plan-list",
+          "description": "Say how the list of apps would change",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "AppReleaseService",
+            "method": "PlanAppList"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          },
+          "positionals": [
+            {
+              "name": "target",
+              "required": true,
+              "description": "Saved deploy target"
+            }
+          ]
+        },
+        {
+          "name": "publish-list",
+          "description": "Sign and publish the list of apps as planned",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "AppReleaseService",
+            "method": "PublishAppList"
+          },
+          "governance": {
+            "effect": "destructive",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          },
+          "positionals": [
+            {
+              "name": "target",
+              "required": true,
+              "description": "Saved deploy target"
+            }
+          ],
+          "flags": [
+            {
+              "name": "plan",
+              "required": true,
+              "description": "Digest of the plan you agree to",
+              "bind": {
+                "field": "plan_digest"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "deploy-target",
       "description": "Manage durable desktop deployment targets",
       "commands": [

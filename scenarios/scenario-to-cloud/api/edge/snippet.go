@@ -83,6 +83,27 @@ func RenderSnippetForOperation(spec domain.EdgeSpec, operationID string) string 
 		b.WriteString("}\n")
 		i = j
 	}
+	redirectHosts := append([]string(nil), spec.RedirectHosts...)
+	sort.Strings(redirectHosts)
+	for _, host := range redirectHosts {
+		host = strings.TrimSpace(host)
+		if host == "" {
+			continue
+		}
+		fmt.Fprintf(&b, "%s {\n", host)
+		if strings.TrimSpace(spec.ACMEEmail) != "" {
+			fmt.Fprintf(&b, "  tls %s {\n", strings.TrimSpace(spec.ACMEEmail))
+		} else {
+			b.WriteString("  tls {\n")
+		}
+		fmt.Fprintf(&b, "    ca %s\n", ACMECA(spec.ACMEEnvironment))
+		if spec.DNSProvider != nil && spec.DNSProvider.Provider != "" && spec.DNSProvider.EnvVar != "" {
+			fmt.Fprintf(&b, "    dns %s {env.%s}\n", spec.DNSProvider.Provider, spec.DNSProvider.EnvVar)
+		}
+		b.WriteString("  }\n")
+		fmt.Fprintf(&b, "  redir https://%s{uri} permanent\n", strings.TrimSpace(spec.Domain))
+		b.WriteString("}\n")
+	}
 	return b.String()
 }
 
@@ -94,6 +115,7 @@ type TargetSpec struct {
 	DeploymentID       string                        `json:"deployment_id"`
 	Domain             string                        `json:"domain"`
 	Routes             []domain.EdgeRoute            `json:"routes"`
+	RedirectHosts      []string                      `json:"redirect_hosts,omitempty"`
 	Snippet            string                        `json:"snippet"`
 	ACMEEnvironment    string                        `json:"acme_environment"`
 	PublicRelease      *domain.PublicReleaseIdentity `json:"public_release,omitempty"`
@@ -106,7 +128,7 @@ func TargetSpecJSON(spec domain.EdgeSpec, operationID ...string) ([]byte, error)
 	if len(operationID) > 0 {
 		op = operationID[0]
 	}
-	return json.Marshal(TargetSpec{SchemaVersion: 1, DeploymentID: spec.DeploymentID, Domain: spec.Domain, Routes: spec.Routes, Snippet: RenderSnippetForOperation(spec, op), ACMEEnvironment: spec.ACMEEnvironment, PublicRelease: spec.PublicRelease, ReleaseOperationID: op})
+	return json.Marshal(TargetSpec{SchemaVersion: 1, DeploymentID: spec.DeploymentID, Domain: spec.Domain, Routes: spec.Routes, RedirectHosts: spec.RedirectHosts, Snippet: RenderSnippetForOperation(spec, op), ACMEEnvironment: spec.ACMEEnvironment, PublicRelease: spec.PublicRelease, ReleaseOperationID: op})
 }
 
 // RouteHosts lists the public hosts in sorted order.

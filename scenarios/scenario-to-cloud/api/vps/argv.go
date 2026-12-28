@@ -148,17 +148,39 @@ func hostActionCommands(action execplan.Action, cc CommandContext, timeout time.
 		return []TargetCommand{effectful(action.ID, "cloud-target host repair", args, timeout)}, true, nil
 	case execplan.OpConfigApply:
 		// A cloud release is a sealed artifact, not a full source checkout.
+		// Setup reads the sealed release's generated mini service manifest,
+		// not the mutable workdir's full repository manifest, so it runs in
+		// the staged release tree delivered by release.stage.
 		args := []string{"--yes", "yes", "--environment", in["environment"], "--bootstrap-only"}
 		command := effectful(action.ID, "setup", args, timeout)
-		command.Command.Workdir = strings.TrimSpace(in["workdir"])
+		workdir := strings.TrimSpace(in["setup_workdir"])
+		if workdir == "" {
+			workdir = strings.TrimSpace(in["workdir"])
+		}
+		command.Command.Workdir = workdir
 		return []TargetCommand{command}, true, nil
 	case execplan.OpRuntimeStartDeps:
+		// Dependencies start from the staged candidate release: the mutable
+		// workdir may not yet carry a newly added dependency's source or its
+		// matching workspace modules before activation.
+		depWorkdir := strings.TrimSpace(in["setup_workdir"])
+		if depWorkdir == "" {
+			depWorkdir = strings.TrimSpace(in["workdir"])
+		}
 		var out []TargetCommand
 		for _, res := range csv(in["resources"]) {
-			out = append(out, effectful(action.ID+".resource."+res, "resource start", []string{res}, timeout))
+			command := effectful(action.ID+".resource."+res, "resource start", []string{res}, timeout)
+			command.Command.Workdir = depWorkdir
+			out = append(out, command)
 		}
 		for _, scen := range csv(in["scenarios"]) {
-			out = append(out, effectful(action.ID+".scenario."+scen, "scenario start", []string{scen}, timeout))
+			args := []string{scen}
+			if strings.TrimSpace(depWorkdir) != "" {
+				args = append(args, "--path", strings.TrimRight(depWorkdir, "/")+"/scenarios/"+scen)
+			}
+			command := effectful(action.ID+".scenario."+scen, "scenario start", args, timeout)
+			command.Command.Workdir = depWorkdir
+			out = append(out, command)
 		}
 		return out, true, nil
 	default:
@@ -460,6 +482,7 @@ func EdgeSpecFor(cc CommandContext, in map[string]string) (domain.EdgeSpec, erro
 		ScenarioID:      cc.ScenarioID,
 		Domain:          domainName,
 		Routes:          []domain.EdgeRoute{{Host: routeHost, UpstreamPort: port, ListenerID: listenerID}},
+		RedirectHosts:   edge.CanonicalRedirectHosts(domainName),
 		FirewallAllow:   []int{80, 443},
 		ACMEEnvironment: environment,
 		ACMEEmail:       strings.TrimSpace(in["tls_email"]),
@@ -501,12 +524,16 @@ func ShellPreviewFor(action execplan.Action, cc CommandContext, remote func(argv
 		lines = append(lines, remote(command.Command.Argv()[1:]))
 	}
 	if action.OwnerOperation == execplan.OpVerifyReadiness {
+		healthPath := in["health_path"]
+		if healthPath == "" {
+			healthPath = domain.DefaultHealthPath
+		}
 		for _, check := range csv(in["checks"]) {
 			switch check {
 			case "https", "public":
-				lines = append(lines, fmt.Sprintf("curl -fsS https://%s/health", in["domain"]))
+				lines = append(lines, fmt.Sprintf("curl -fsS https://%s%s", in["domain"], healthPath))
 			case "origin":
-				lines = append(lines, fmt.Sprintf("curl -fsS --resolve %s:443:%s https://%s/health", in["domain"], in["host"], in["domain"]))
+				lines = append(lines, fmt.Sprintf("curl -fsS --resolve %s:443:%s https://%s%s", in["domain"], in["host"], in["domain"], healthPath))
 			}
 		}
 	}

@@ -1,6 +1,7 @@
 package domains
 
 import (
+	"vrooli-bridge/cli/domains/access"
 	"vrooli-bridge/cli/domains/artifacts"
 	"vrooli-bridge/cli/domains/attached"
 	"vrooli-bridge/cli/domains/audit"
@@ -19,6 +20,7 @@ import (
 	"vrooli-bridge/cli/domains/provision"
 	"vrooli-bridge/cli/domains/queue"
 	"vrooli-bridge/cli/domains/readiness"
+	"vrooli-bridge/cli/domains/readings"
 	"vrooli-bridge/cli/domains/relay"
 	"vrooli-bridge/cli/domains/runs"
 	"vrooli-bridge/cli/domains/session"
@@ -65,6 +67,7 @@ func SubcommandGroups(core *cliapp.ScenarioApp, manifest []byte) ([]cliapp.Subco
 		machines.Register,
 		machines.RegisterConfiguration,
 		pairing.Register,
+		access.Register,
 		dispatch.Register,
 		fleet.Register,
 		gate.Register,
@@ -79,6 +82,7 @@ func SubcommandGroups(core *cliapp.ScenarioApp, manifest []byte) ([]cliapp.Subco
 		artifacts.Register,
 		onboard.Register,
 		readiness.Register,
+		readings.Register,
 		follow.Register,
 		session.Register,
 	}

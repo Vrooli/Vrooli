@@ -67,6 +67,7 @@ func TestHomeForVrooliBinaryStripsInstalledLayout(t *testing.T) {
 // handler (which records what the agent reports). It is the in-process double
 // the live-dial test drives — no real control plane needed.
 type fakeControlPlane struct {
+	presence_v1connect.UnimplementedPresenceServiceHandler
 	mu              sync.Mutex
 	heartbeats      []*sharedv1.Heartbeat
 	hbAuthSig       string // X-Bridge-Sig of the most recent heartbeat
@@ -84,6 +85,8 @@ type fakeControlPlane struct {
 	// SignedServerFrame envelope) the control plane pushes down a held stream, so
 	// a test can deliver a real server frame over the actual dial-out transport.
 	pushFrames chan string
+	// nextReading is the pace the heartbeat reply asks for, in seconds.
+	nextReading int32
 }
 
 func newFakeControlPlane() *fakeControlPlane {
@@ -98,7 +101,8 @@ func (f *fakeControlPlane) ReportHeartbeat(_ context.Context, req *connect.Reque
 	f.hbAuthTS = req.Header().Get("X-Bridge-Ts")
 	f.mu.Unlock()
 	return connect.NewResponse(&presencev1.ReportHeartbeatResponse{
-		Compatibility: sharedv1.CompatibilityStatus_COMPATIBILITY_STATUS_OK,
+		Compatibility:      sharedv1.CompatibilityStatus_COMPATIBILITY_STATUS_OK,
+		NextReadingSeconds: f.nextReading,
 	}), nil
 }
 
@@ -387,4 +391,50 @@ func TestDial_VerifiesSignedFramesOverTheWire(t *testing.T) {
 	require.Eventually(t, func() bool { return cancelled(runCtx) }, 2*time.Second, 5*time.Millisecond,
 		"a validly signed AbortJob reaches the dispatch handler over the real transport")
 	require.Equal(t, uint64(1), client.rejectedFrames.Load(), "the valid frame is not counted as rejected")
+}
+
+type fixedReadings struct {
+	mu   sync.Mutex
+	pace time.Duration
+}
+
+func (*fixedReadings) Run(context.Context) {}
+
+func (*fixedReadings) Latest() *sharedv1.BasicReading {
+	percent := 12.5
+	return &sharedv1.BasicReading{CpuPercent: &percent}
+}
+
+func (f *fixedReadings) Pace() time.Duration {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.pace
+}
+
+func (f *fixedReadings) SetPace(pace time.Duration) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.pace = pace
+}
+
+func TestHeartbeatCarriesTheReadingAndFollowsTheAskedPace(t *testing.T) {
+	fcp := newFakeControlPlane()
+	fcp.nextReading = 10
+	srv := httptest.NewServer(fcp.handler())
+	defer srv.Close()
+
+	readings := &fixedReadings{pace: time.Hour}
+	client := NewClient(config.Config{ControlPlaneURL: srv.URL, NodeID: "node-7", HeartbeatInterval: 10 * time.Millisecond},
+		WithControlHTTPClient(srv.Client()), WithSampler(health.Fixed{}), WithReadings(readings))
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- client.Dial(ctx) }()
+
+	require.Eventually(t, func() bool { return readings.Pace() == 10*time.Second }, 2*time.Second, 5*time.Millisecond)
+	fcp.mu.Lock()
+	require.InDelta(t, 12.5, fcp.heartbeats[0].GetReading().GetCpuPercent(), 0.001)
+	fcp.mu.Unlock()
+
+	cancel()
+	require.NoError(t, <-done)
 }

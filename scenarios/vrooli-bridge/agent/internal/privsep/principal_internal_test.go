@@ -2,8 +2,6 @@ package privsep
 
 import (
 	"context"
-	"os"
-	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
@@ -70,20 +68,4 @@ func TestRestartStaleScenariosRestartsOnlyStaleRunningScenarios(t *testing.T) {
 	require.NotContains(t, step.ran, "vrooli scenario restart code-facts")
 	require.NotContains(t, strings.Join(step.ran, "\n"), "idle-app")
 	require.Contains(t, events, "restarting stale scenario web-console")
-}
-
-// A provision replaces the checkout out of band, so the marker recording the
-// last working-tree ship is dropped: the next ship must send everything again.
-func TestProvisionForgetsTheShipDigestMarker(t *testing.T) {
-	home := t.TempDir()
-	workDir := filepath.Join(home, "vrooli")
-	require.NoError(t, os.MkdirAll(workDir, 0o755))
-	marker := filepath.Join(home, ".vrooli.bridge-ship-digest")
-	require.NoError(t, os.WriteFile(marker, []byte("digest"), 0o644))
-
-	h := NewHelper("vrooli", workDir, nil, WithStepRunner(&scriptedStep{}))
-	h.forgetShipDigest()
-
-	_, err := os.Stat(marker)
-	require.True(t, os.IsNotExist(err), "the ship marker must be gone after a provision")
 }

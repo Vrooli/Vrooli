@@ -9,9 +9,9 @@ security, and customer/administrator WebAuthn passkeys.
 
 Evidence includes focused Go and Vitest suites, the BAS workflow run
 `20260917-011223-9f0aaff9`, customer browser proof in
-`/home/matthalloran8/.vrooli/plan-artifacts/lpbs-signin-session-hardening/evidence/phase-12/customer-passkey-proof.json`,
+`~/.vrooli/plan-artifacts/lpbs-signin-session-hardening/evidence/phase-12/customer-passkey-proof.json`,
 and administrator browser proof in
-`/home/matthalloran8/.vrooli/plan-artifacts/lpbs-signin-session-hardening/evidence/phase-12/admin-passkey-proof.json`.
+`~/.vrooli/plan-artifacts/lpbs-signin-session-hardening/evidence/phase-12/admin-passkey-proof.json`.
 
 Operator actions before production rollout: configure sending-domain DNS and
 SendGrid authentication/webhook credentials, disable account-level click

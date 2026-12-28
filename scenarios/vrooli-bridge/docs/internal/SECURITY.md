@@ -36,13 +36,31 @@ Bridge has three distinct authorization boundaries, all enforced at the API/serv
    **Status: built + tested (Phase 3 / G7).** CP→node: the control plane signs every server frame with its long-lived Ed25519 key and wraps it in a `SignedServerFrame` envelope (`api/internal/channelsign`, signature over the exact serialized frame bytes); the agent verifies each frame against the pinned control-plane key (`agent/internal/cpverify`) before acting on it. The pin is written to `<state-dir>/control_plane.pub` (0600, dir 0700) by `vrooli-bridge pair redeem --state-dir …`, **before** the single-use pairing code is burned; a redeem that cannot pin surfaces the key so the operator can pin by hand. At startup a paired agent that finds **no pin fails hard** (`cpverify.ErrNoPin`, no TOFU fallback), and any frame that fails verification is dropped and surfaced in the `rejected_cp_frames` health counter on the agent heartbeat. Node→CP: node calls carry an Ed25519 signature verifiable against the public key stored in `node_credentials` at pairing.
 3. **Per-node execution scopes + trust tiers.** Authorization for *what a node will run* is the manifest-validated typed-verb allowlist intersected with two registry-owned grants: the transport grant `vrooli-bridge:<effect>` and the owning command catalog grant `<namespace>:<effect>`. Catalog grants support `*`, `<namespace>:*`, and `*:<effect>`; command-name grants are rejected. The node's self-reported `capabilities` are evidence only and are never consulted by admission. `secrets` and `scenario deploy` remain absent from the Bridge binding manifest. **Trust-tier mechanism (decided 2026-06-18, see `DECISIONS.md`): the runner executes as a dedicated non-privileged service user with no escalation path; a structurally separate privileged provisioning helper (a distinct root/admin process installed at bootstrap) performs only whitelisted provisioning ops over a local typed IPC boundary the runner cannot forge.** The two tiers are different OS principals, not a flag. Linux and Darwin bind the IPC to kernel-reported peer UIDs. The non-privileged runner cannot invoke the privileged provisioning tier from an arbitrary local process. Revocation is atomic and kills both job and provisioning rights immediately.
 
-   New enrollments hold no execution scopes by default on shared and hosted
-   posture. That scope-less state is the presence-only behavior: signed
-   heartbeats continue while correctly signed job and provisioning frames are
-   refused. `--presence-only` remains an alias that grants no execution
-   scopes, and observed capabilities never approve registry grants.
+   **A new computer grants the first computer full control by default.**
+   A first enrollment uses `pairing.JoinScopes` (`*`) unless narrower scopes were
+   chosen. Protect the first computer's account, disk, and control-plane key.
+   Joining gives a node no rights over the first computer or its neighbours.
 
-### Trust posture and execution scopes
+   Upgrades keep every existing scope list and owner revision, including an empty
+   list. On older databases Bridge records when it first observes a limit on an
+   active agent. Only the scopes determine the owner's permission. Restarting
+   cannot apply an older pairing request's grants to an existing node, replace
+   its signing key, or reactivate a revoked credential.
+
+   A person can limit a node on purpose. There are two limits, and the lower counts:
+
+   | Limit | Set and lifted | Kept in |
+   |---|---|---|
+   | From the first computer | on that computer's page here, or `vrooli-bridge nodes update <id> --scopes` | the registry (`scopes`, `limited_at`) |
+   | At the node itself | only there: the Trust page, `vrooli node limit`, or a yes to a question for more | `access/limit.json` in the agent's state folder |
+
+   Both count at once, without a restart. What a limit no longer allows is refused at
+   its next step, and terminals, jobs and [folders on their way](../concepts/FLOWS.md#folder-transfer)
+   that need more end. A missing agent-side `access/limit.json` adds no local
+   restriction. An unreadable file limits the agent to look only.
+   What a node reports about its own `capabilities` never gives or takes a right.
+
+### Trust posture
 
 The installation declares its trust stance in `~/.vrooli/state/vrooli/vrooli-onboarding/operator-state.json` as
 `trust_posture`. The typed reader defaults a missing field to `personal` and
@@ -53,13 +71,13 @@ workflow.
 
 The shared defaults table is:
 
-| Posture | Access-token TTL | Break-glass | Default node execution scopes | JWKS cache grace |
-|---|---:|---|---|---:|
-| `personal` | 60 minutes | available, 15-minute credential | `vrooli-bridge:read`, `vrooli-bridge:write` | 24 hours |
-| `shared` | 15 minutes | available, 10-minute credential | none | 4 hours |
-| `hosted` | 10 minutes | unavailable | none | 1 hour |
+| Posture | Access-token TTL | Break-glass | JWKS cache grace |
+|---|---:|---|---:|
+| `personal` | 60 minutes | available, 15-minute credential | 24 hours |
+| `shared` | 4 hours | available, 10-minute credential | 4 hours |
+| `hosted` | 10 minutes | unavailable | 1 hour |
 
-These values tune duration and newly enrolled-node defaults only. Every
+These values tune duration only. Every
 posture verifies normal tokens. A cached JWKS is usable only within its
 posture-selected grace window; an unavailable authenticator never grants
 access.
@@ -110,13 +128,10 @@ are not admitted through the no-shell typed-job allowlist. The no-shell typed
 argv path remains Mode A, while session backends remain independently scoped
 and auditable.
 
-Presence-only is represented by an empty execution-scope grant. The
-`--presence-only` configuration remains a compatibility alias for that empty
-grant. On personal posture a newly enrolled node may receive operational and
-test scopes; shared and hosted posture receive none by default. Gap G8 stays
-open: the live onboarding path has not installed a separate privileged helper
-under a second operating-system principal. The implementation now has native
-Linux and Darwin peer-UID checks; only host evidence can close the gap.
+Gap G8 stays open: the live onboarding path has not installed a separate
+privileged helper under a second operating-system principal. The implementation
+now has native Linux and Darwin peer-UID checks; only host evidence can close
+the gap.
 
 The reserved `scenario screenshot` verb is a typed Mode-A job. On macOS it
 requires an active GUI login/window-server session; an SSH-only launchd user
@@ -137,6 +152,34 @@ transport to device-sync-hub and sends only a signed destination-path
 instruction to the target agent. The agent's separate node-local device token
 authorizes the pull, and placement uses a temporary file plus atomic rename.
 
+### Who may change an app on a node
+
+The first computer may, unless a person limited it. Bridge checks the scopes of the
+node and signs each call it passes on: which control plane, which person or app,
+which app and call there, and a digest of the body. The signature is good for two
+minutes and for one use. The app there checks it against the control-plane key its own
+agent pinned (`packages/api-core/nodecaller`). This costs nobody a click, and keeps out
+whoever is not the first computer.
+
+- Bridge names the caller itself, from the identity it verified, never from the
+  request. A caller is a person or an app, and an app counts as an app: it never
+  passes a check that wants a person. A kind that is not named is refused.
+- A call from another computer never counts as the person at this one. The agent marks
+  it, and the mark also reaches commands it runs (`VROOLI_CARRIED`).
+- So a limit that a person set at a node cannot be lifted through Bridge.
+- **Known limit**: whoever may run any command on a node can also act as its person
+  there, and so can lift that limit. "Look only" keeps this out. "Run
+  jobs" is only as narrow as what the apps there declare as a job: an app whose job
+  starts a program of the caller's choice opens this way again.
+
+### Owner sign-in from another app
+
+Besides its own audience, Bridge accepts the installation's one owner sign-in
+(`scenario-authenticator:default`) when `authn.ProvenOwner` holds, so pairing
+from Compute Manager or System Monitor needs no second sign-in. A token without
+a typed password is refused on that audience. Bridge does not verify
+Cloudflare Access, so pairing through the tunnel on Access alone is refused.
+
 ## Secrets
 
 Credential values are never dispatch arguments, dispatch verbs, audit fields,
@@ -154,6 +197,31 @@ the operator must rotate the source credential after a lost-node event.
 | Pairing code | issued out-of-band by owner (`pair issue`), or server-side during one-shot onboarding | yes (onboarding) | Single-use, short TTL; burned on redeem. During onboarding it is injected over SSH **stdin → `BRIDGE_PAIRING_CODE`**, never argv/logs/DB. |
 | SSH first-touch password | transient, owner-supplied for one named host | onboarding only | Held in memory for the single key-install dial, then **zeroed**; never written to disk, logs, or the DB. See Transient-Credential Posture. |
 | Node-bound secrets (for jobs that need them) | secrets-manager | optional (P2) | Bridge never ships secrets ad hoc; validation jobs prefer fixtures over real secrets. |
+
+### What a ship never sends
+
+The working-tree ship (full copy, delta and desktop list) holds back files that
+may hold a secret, by the rules in `api/internal/onboard/never_sent.json`:
+key stores, private keys and `.env` files always; broader names such as
+`*.pem` or `*credential*.json` when they are not committed; an `.npmrc` with a
+token and a `.pem` with a private key by content. The onboarding operation names
+what was kept here. The rules are by name and a few contents, not a scanner: a
+secret inside an ordinary source file is still sent.
+
+### The way back from a rented server
+
+In `ssh` reachability mode the server reaches Bridge over the SSH connection
+Bridge opens to it (pinned host key, Bridge's own key for that server):
+
+- The server listens on its loopback only. Bridge reads the server's socket
+  table and refuses a server that would expose the port (`GatewayPorts`).
+- Only Bridge's HTTP handler is served. Bridge dials nothing on request.
+- Requests carry the server's address and a `Forwarded` header, so none counts
+  as coming from this computer. The test-pool switch is not served.
+- Every user of the server can open the port and gets what an unsigned caller
+  on the LAN gets.
+- A server that stops hearing from Bridge for 45 seconds ends the SSH session,
+  which frees the port.
 
 ### Transient-Credential Posture
 
@@ -284,6 +352,8 @@ the process. The named future fix is changing the `KeyCopier` interface to take 
 | Compromised / malicious node | A bad node returns false verdicts or attacks the control plane. | Nodes are the owner's own trusted machines; least-privilege control-plane API; audit of all exchanges; revocation. | partial (trust model) |
 | Provisioning tampering | A malicious revision R or setup step. | Provisioning fetches source from the owner's own repo at a pinned revision; privileged, consented, audited; idempotent with rollback. | **built + tested (Phase 4)**: `api/internal/provision/provision_test.go` (audited op lifecycle, idempotent re-sync, rollback outcome) + `agent/internal/privsep/privsep_test.go` (rollback-on-failed-setup, no-shell typed step plan) |
 | Node-agent supply chain | Tampered agent binary. | Agent is bridge-built and distributed by the owner; checksums on bootstrap; no third-party binary fetch. | designed, unbuilt |
+| A folder writes outside its place | A hostile node or folder overwrites other files. | Every path is checked against Linux, macOS and Windows rules, and opened inside a rooted directory. Links that lead out are never created. Files are staged, read back and renamed. The control plane asks for `vrooli-bridge:write` for a node's files folder and `vrooli-bridge:destructive` for any other path, before a transfer and at every block. A limit set at the node is kept by its agent, whatever the control plane asks. | **built + tested**: `packages/api-core/folders`, `agent/internal/foldercarry` |
+| Another computer reaches the standby link | Someone on the network reads or adds files. | A standby node listens on port 47615, or a free one, only while a signed order names a node that may bring files. TLS 1.3 with both node keys pinned from that order. It takes only the folder whose signed offer matches, and keeps at most what was announced. A computer that is limited to looking refuses and never listens. | **built + tested**: `agent/internal/foldercarry` |
 | Log/artifact exfiltration | Sensitive command output leaks. | Logs inherit run-record access controls + retention; no broadcast; owner-scoped. | designed, unbuilt |
 
 ## Security Gaps

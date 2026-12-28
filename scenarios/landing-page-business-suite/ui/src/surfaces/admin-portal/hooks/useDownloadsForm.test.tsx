@@ -9,6 +9,7 @@ import type {
 } from '../../../shared/api';
 import { useDownloadsForm } from './useDownloadsForm';
 import { assertDefined } from '../../../shared/test-utils/api-mocks';
+vi.mock('../../../shared/ui/ActionDialogProvider', () => import('../../../shared/test/answeredDialogs'));
 
 // Mock API functions
 type ListDownloadAppsAdminFn = typeof listDownloadAppsAdmin;
@@ -72,6 +73,7 @@ const mockApp2: DownloadApp = {
 type DownloadAppInputPayload = Parameters<CreateDownloadAppAdminFn>[0];
 
 const buildDownloadApp = (appKey: string, payload: DownloadAppInputPayload): DownloadApp => ({
+  platforms: [],
   bundle_key: mockApp.bundle_key,
   app_key: appKey,
   name: payload.name,
@@ -84,19 +86,6 @@ const buildDownloadApp = (appKey: string, payload: DownloadAppInputPayload): Dow
   storefronts: payload.storefronts ?? [],
   metadata: payload.metadata,
   display_order: payload.display_order ?? 0,
-  platforms: payload.platforms.map((platform) => ({
-    bundle_key: mockApp.bundle_key,
-    app_key: appKey,
-    platform: platform.platform,
-    artifact_url: platform.artifact_url,
-    artifact_source: platform.artifact_source,
-    artifact_id: platform.artifact_id,
-    release_version: platform.release_version,
-    release_notes: platform.release_notes,
-    checksum: platform.checksum,
-    requires_entitlement: platform.requires_entitlement ?? false,
-    metadata: platform.metadata,
-  })),
 });
 
 describe('useDownloadsForm', () => {
@@ -202,40 +191,6 @@ describe('useDownloadsForm', () => {
       const form0 = result.current.forms[0];
       assertDefined(form0, 'forms[0]');
       expect(form0.values.displayOrder).toBe(5);
-    });
-  });
-
-  describe('handlePlatformChange', () => {
-    it('updates platform field value', async () => {
-      const { result } = renderHook(() => useDownloadsForm());
-
-      await waitFor(() => {
-        expect(result.current.loading).toBe(false);
-      });
-
-      act(() => {
-        result.current.handlePlatformChange('test-app', 'windows', 'releaseVersion', '2.0.0');
-      });
-
-      const form0 = result.current.forms[0];
-      assertDefined(form0, 'forms[0]');
-      expect(form0.values.platforms.windows.releaseVersion).toBe('2.0.0');
-    });
-
-    it('updates platform enabled state', async () => {
-      const { result } = renderHook(() => useDownloadsForm());
-
-      await waitFor(() => {
-        expect(result.current.loading).toBe(false);
-      });
-
-      act(() => {
-        result.current.handlePlatformChange('test-app', 'mac', 'enabled', true);
-      });
-
-      const form0 = result.current.forms[0];
-      assertDefined(form0, 'forms[0]');
-      expect(form0.values.platforms.mac.enabled).toBe(true);
     });
   });
 
@@ -422,7 +377,7 @@ describe('useDownloadsForm', () => {
         error: 'App Store URL must be an HTTPS listing on apps.apple.com or itunes.apple.com.',
       });
     });
-    it('blocks unrelated edits when an enabled managed asset has no checksum', async () => {
+    it('saves listing details when an enabled managed asset has no checksum', async () => {
       listDownloadAppsAdminMock.mockResolvedValue({ apps: [{
         ...mockApp,
         platforms: [{ ...mockApp.platforms[0]!, artifact_source: 'managed', artifact_id: 42, checksum: '', artifact_url: 'https://stale.example/app.exe' }],
@@ -431,8 +386,8 @@ describe('useDownloadsForm', () => {
       await waitFor(() => { expect(result.current.loading).toBe(false); });
       act(() => { result.current.handleFieldChange('test-app', 'name', 'Edited'); });
       await act(async () => { await result.current.handleSave('test-app'); });
-      expect(saveDownloadAppAdminMock).not.toHaveBeenCalled();
-      expect(result.current.forms[0]).toMatchObject({ saving: false, error: 'windows managed download needs its checksum or must be disabled.' });
+      expect(saveDownloadAppAdminMock).toHaveBeenCalledOnce();
+      expect(saveDownloadAppAdminMock.mock.calls[0]?.[1]).not.toHaveProperty('platforms');
     });
     it('saves existing app', async () => {
       const { result } = renderHook(() => useDownloadsForm());
@@ -581,7 +536,7 @@ describe('useDownloadsForm', () => {
       });
     });
 
-    it('keeps incomplete managed rows untouched and saves valid siblings', async () => {
+    it('saves both listings without writing versions', async () => {
       const incompleteManaged = {
         ...mockApp,
         platforms: [{ ...mockApp.platforms[0]!, artifact_source: 'managed' as const, artifact_id: 42, checksum: '', artifact_url: 'https://stale.example/app.exe' }],
@@ -594,13 +549,8 @@ describe('useDownloadsForm', () => {
         result.current.handleFieldChange('test-app-2', 'name', 'Valid updated app');
       });
       await act(async () => { await result.current.handleSaveAll(); });
-      expect(saveDownloadAppAdminMock).toHaveBeenCalledTimes(1);
-      expect(saveDownloadAppAdminMock.mock.calls[0]?.[0]).toBe('test-app-2');
-      expect(result.current.forms.find((form) => form.key === 'test-app')).toMatchObject({
-        values: { name: 'Managed edited' },
-        saving: false,
-        error: 'windows managed download needs its checksum or must be disabled.',
-      });
+      expect(saveDownloadAppAdminMock).toHaveBeenCalledTimes(2);
+      for (const [, payload] of saveDownloadAppAdminMock.mock.calls) expect(payload).not.toHaveProperty('platforms');
     });
 
     it('saves all dirty forms', async () => {

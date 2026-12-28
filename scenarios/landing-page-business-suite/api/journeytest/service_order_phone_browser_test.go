@@ -12,6 +12,8 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/http/httputil"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -169,13 +171,19 @@ func TestServiceOrderReactPhoneCheckoutBrowserJourney(t *testing.T) {
 	metricsService := metrics.NewService(spine.db)
 	metricshttp.RegisterConnectRoutes(apiRouter, metricshttp.ConnectDependencies{Tracker: metricsService, TestCommerce: true}, func(next http.HandlerFunc) http.HandlerFunc { return next })
 	handler.RegisterRoutes(apiRouter)
-	apiServer := httptest.NewServer(apiRouter)
-	defer apiServer.Close()
-	apiPort, err := loopbackServerPort(apiServer.URL)
+	// Test-mode payment routes require direct, same-origin loopback requests.
+	// Let the API serve them first. Only UI routes and assets go to the UI server.
+	uiPort, err := findFreeTCPPort()
 	if err != nil {
 		t.Fatal(err)
 	}
-	uiPort, err := findFreeTCPPort()
+	uiOrigin := &url.URL{Scheme: "http", Host: fmt.Sprintf("127.0.0.1:%d", uiPort)}
+	apiRouter.PathPrefix("/api/").Handler(http.NotFoundHandler())
+	apiRouter.PathPrefix("/landing_page_business_suite.").Handler(http.NotFoundHandler())
+	apiRouter.PathPrefix("/").Handler(httputil.NewSingleHostReverseProxy(uiOrigin))
+	apiServer := httptest.NewServer(apiRouter)
+	defer apiServer.Close()
+	apiPort, err := loopbackServerPort(apiServer.URL)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -183,24 +191,27 @@ func TestServiceOrderReactPhoneCheckoutBrowserJourney(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	uiBuild := exec.CommandContext(ctx, "pnpm", "exec", "vite", "build")
-	uiBuild.Dir = uiRoot
-	if buildOutput, err := uiBuild.CombinedOutput(); err != nil {
-		t.Fatalf("build maintained LPBS React UI: %v\n%s", err, buildOutput)
+	distRoot := os.Getenv("VROOLI_AT7_BROWSER_UI_DIST")
+	if distRoot == "" {
+		uiBuild := exec.CommandContext(ctx, "pnpm", "exec", "vite", "build")
+		uiBuild.Dir = uiRoot
+		if buildOutput, err := uiBuild.CombinedOutput(); err != nil {
+			t.Fatalf("build maintained LPBS React UI: %v\n%s", err, buildOutput)
+		}
+		distRoot = filepath.Join(uiRoot, "dist")
 	}
-	distRoot := filepath.Join(uiRoot, "dist")
 	if info, err := os.Stat(filepath.Join(distRoot, "index.html")); err != nil || info.IsDir() {
 		t.Fatalf("LPBS UI build artifact is unavailable; run the supported UI build before this journey: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(uiRoot, "node_modules", "@vrooli", "api-base")); err != nil {
 		t.Fatalf("LPBS UI runtime dependencies are unavailable: %v", err)
 	}
-	uiServer, err := startPhoneJourneyUIServer(t, uiRoot, uiPort, apiPort)
+	uiServer, err := startPhoneJourneyUIServer(t, uiRoot, distRoot, uiPort, apiPort)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer uiServer.stop(t)
-	if err := waitForPhoneJourneyUI(ctx, fmt.Sprintf("http://127.0.0.1:%d/services/%s", uiPort, offer.ID)); err != nil {
+	if err := waitForPhoneJourneyUI(ctx, apiServer.URL+"/services/"+offer.ID); err != nil {
 		t.Fatalf("LPBS UI server did not become ready: %v; server output: %s", err, uiServer.output.String())
 	}
 
@@ -239,23 +250,11 @@ func TestServiceOrderReactPhoneCheckoutBrowserJourney(t *testing.T) {
 		}
 		scriptPath := filepath.Join("..", "test", "service_checkout_phone_journey.py")
 		browserCmd := exec.CommandContext(ctx, "python3", scriptPath,
-			fmt.Sprintf("http://127.0.0.1:%d/services/%s", uiPort, offer.ID),
+			apiServer.URL+"/services/"+offer.ID,
 			resultPath, screenshotPath, strings.TrimSpace(os.Getenv("LPBS_PS2_STOREFRONT_URL")),
 		)
 		browserCmd.Dir = uiRoot
-		pythonHome, xdgHome := os.Getenv("HOME"), t.TempDir()
-		browserCmd.Env = []string{
-			"PATH=" + os.Getenv("PATH"), "HOME=" + pythonHome,
-			"XDG_CONFIG_HOME=" + filepath.Join(xdgHome, "config"),
-			"XDG_CACHE_HOME=" + filepath.Join(xdgHome, "cache"),
-			"XDG_DATA_HOME=" + filepath.Join(xdgHome, "data"),
-		}
-		if videoPath := os.Getenv("LPBS_PS2_PHONE_VIDEO"); videoPath != "" {
-			browserCmd.Env = append(browserCmd.Env, "LPBS_PS2_PHONE_VIDEO="+videoPath)
-			if browserCache := os.Getenv("PLAYWRIGHT_BROWSERS_PATH"); browserCache != "" {
-				browserCmd.Env = append(browserCmd.Env, "PLAYWRIGHT_BROWSERS_PATH="+browserCache)
-			}
-		}
+		browserCmd.Env = phoneBrowserEnv(t)
 		browserOutput, err := browserCmd.CombinedOutput()
 		if err != nil {
 			t.Fatalf("real phone viewport checkout failed: %v\n%s\nUI server output: %s", err, browserOutput, uiServer.output.String())
@@ -332,22 +331,47 @@ func TestServiceOrderReactPhoneCheckoutBrowserJourney(t *testing.T) {
 	}) {
 		return
 	}
-	t.Run("managed_browser_agent", func(t *testing.T) {
-		// Use Browser Automation Studio's managed Playwright driver as an actual
-		// browser client for the second checkout door. The page and API remain the
-		// same disposable composition used above; this does not use a live account
-		// or payment rail.
+	t.Run("browsing_agent", func(t *testing.T) {
+		// The managed Device Control workflow and isolated qualification both
+		// drive a distinct browsing-agent checkout against this private fixture.
 		basArtifactRoot := strings.TrimSpace(os.Getenv("LPBS_PS2_BROWSING_AGENT_ARTIFACTS"))
 		if basArtifactRoot == "" {
 			basArtifactRoot = filepath.Join(t.TempDir(), "bas-browsing-agent-checkout")
 		} else if !filepath.IsAbs(basArtifactRoot) || filepath.Clean(basArtifactRoot) != basArtifactRoot {
-			t.Fatalf("BAS artifact root must be absolute and clean: %q", basArtifactRoot)
+			t.Fatalf("Browser artifact root must be absolute and clean: %q", basArtifactRoot)
 		}
 		if err := os.MkdirAll(basArtifactRoot, 0o700); err != nil {
-			t.Fatalf("create BAS artifact root: %v", err)
+			t.Fatalf("create Browser artifact root: %v", err)
 		}
-		flowPath := filepath.Join(t.TempDir(), "browsing-agent-checkout-flow.json")
-		flow := `{
+		basURL := fmt.Sprintf("%s/service-checkout?offer_id=%s&offer_version=%d&door=browsing_agent", apiServer.URL, offer.ID, offer.Version)
+		var proof struct {
+			Door    string `json:"door"`
+			Order   string `json:"order_id"`
+			Job     string `json:"job_id"`
+			Receipt string `json:"ledger_receipt_id"`
+			Posting string `json:"ledger_posting_id"`
+		}
+		isolated := os.Getenv("VROOLI_LPBS_QUALIFICATION") == "1"
+		if isolated {
+			// A qualification container has no operator session. Run a second
+			// Playwright browser and verify its network, download and ledger proof.
+			result := filepath.Join(basArtifactRoot, "agent.json")
+			cmd := exec.CommandContext(ctx, "python3", filepath.Join("..", "test", "service_checkout_phone_journey.py"), basURL, result, filepath.Join(basArtifactRoot, "agent.png"))
+			cmd.Dir = uiRoot
+			cmd.Env = phoneBrowserEnv(t)
+			if output, err := cmd.CombinedOutput(); err != nil {
+				t.Fatalf("isolated browser checkout: %v\n%s", err, output)
+			}
+			payload, err := os.ReadFile(result)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err = json.Unmarshal(payload, &proof); err != nil {
+				t.Fatal(err)
+			}
+		} else {
+			flowPath := filepath.Join(t.TempDir(), "browsing-agent-checkout-flow.json")
+			flow := `{
   "metadata":{"name":"PS2 browsing-agent test checkout","version":"1"},
   "settings":{"viewport_width":390,"viewport_height":844},
   "edges":[
@@ -374,28 +398,31 @@ func TestServiceOrderReactPhoneCheckoutBrowserJourney(t *testing.T) {
     {"id":"capture-result","action":{"type":"ACTION_TYPE_SCREENSHOT","screenshot":{"full_page":true}}}
   ]
 }`
-		if err := os.WriteFile(flowPath, []byte(flow), 0o600); err != nil {
-			t.Fatalf("write BAS browsing-agent flow: %v", err)
+			if err := os.WriteFile(flowPath, []byte(flow), 0o600); err != nil {
+				t.Fatalf("write Device Control browsing-agent flow: %v", err)
+			}
+			basCmd := exec.CommandContext(ctx, "device-control", "browser", "capture", "--url", basURL,
+				"--capture", "screenshot,network", "--dimensions", "mobile",
+				"--wait-for", ".site-service-checkout-summary", "--interaction-flow-file", flowPath,
+				"--out", basArtifactRoot, "--label", "lpbs-ps2-browsing-agent-test-checkout", "--json")
+			basOutput, err := basCmd.CombinedOutput()
+			if err != nil {
+				t.Fatalf("Device Control browsing-agent checkout failed: %v\n%s", err, basOutput)
+			}
+			if len(strings.TrimSpace(string(basOutput))) == 0 {
+				t.Fatal("Device Control browsing-agent checkout returned no execution evidence")
+			}
+			t.Logf("Device Control browsing-agent checkout evidence: %s", strings.TrimSpace(string(basOutput)))
 		}
-		basURL := fmt.Sprintf("http://127.0.0.1:%d/service-checkout?offer_id=%s&offer_version=%d&door=browsing_agent", uiPort, offer.ID, offer.Version)
-		basCmd := exec.CommandContext(ctx, "browser-automation-studio", "capture", "--url", basURL,
-			"--capture", "screenshot,network", "--dimensions", "mobile",
-			"--wait-for", ".site-service-checkout-summary", "--interaction-flow-file", flowPath,
-			"--out", basArtifactRoot, "--label", "lpbs-ps2-browsing-agent-test-checkout", "--json")
-		basOutput, err := basCmd.CombinedOutput()
-		if err != nil {
-			t.Fatalf("BAS browsing-agent checkout failed: %v\n%s", err, basOutput)
-		}
-		if len(strings.TrimSpace(string(basOutput))) == 0 {
-			t.Fatal("BAS browsing-agent checkout returned no execution evidence")
-		}
-		t.Logf("BAS browsing-agent checkout evidence: %s", strings.TrimSpace(string(basOutput)))
 		var agentOrderID, agentJobID, agentReceiptID, agentPostingID string
 		if err := spine.db.QueryRowContext(ctx, `SELECT id::text,job_id::text,ledger_receipt_id,ledger_posting_id FROM service_orders WHERE door=$1 AND state='reconciled'`, commerce.ServiceOrderDoorBrowserAgent).Scan(&agentOrderID, &agentJobID, &agentReceiptID, &agentPostingID); err != nil {
-			t.Fatalf("BAS browser did not reconcile a browsing-agent order: %v", err)
+			t.Fatalf("Browser did not reconcile a browsing-agent order: %v", err)
+		}
+		if isolated && (proof.Door != "browsing_agent" || proof.Order != agentOrderID || proof.Job != agentJobID || proof.Receipt != agentReceiptID || proof.Posting != agentPostingID) {
+			t.Fatal("isolated browser receipt does not match the reconciled browsing-agent order")
 		}
 		if (humanOrderID != "" && agentOrderID == humanOrderID) || (humanJobID != "" && agentJobID == humanJobID) || agentReceiptID == "" || agentPostingID == "" {
-			t.Fatalf("BAS browsing-agent receipt is not a distinct reconciled durable order: order=%s job=%s receipt=%s posting=%s", agentOrderID, agentJobID, agentReceiptID, agentPostingID)
+			t.Fatalf("Device Control browsing-agent receipt is not a distinct reconciled durable order: order=%s job=%s receipt=%s posting=%s", agentOrderID, agentJobID, agentReceiptID, agentPostingID)
 		}
 		postingsAfterBAS, err := listJourneyLedgerPostings(ctx, ledgerConfig, 10)
 		if err != nil {
@@ -410,10 +437,10 @@ func TestServiceOrderReactPhoneCheckoutBrowserJourney(t *testing.T) {
 		}
 		for _, posting := range postingsAfterBAS.Msg.Postings {
 			if posting.Id == agentPostingID && (posting.Event.Category != "test.service_order.sandbox" || posting.Event.AmountMinor != offer.ProposedPrice.AmountMinor) {
-				t.Fatalf("BAS browsing-agent posting does not match the canonical $49 test offer: %+v", posting)
+				t.Fatalf("Device Control browsing-agent posting does not match the canonical $49 test offer: %+v", posting)
 			}
 		}
-		t.Logf("BAS browsing-agent reconciled order=%s job=%s accepted test receipt=%s posting=%s artifacts=%s", agentOrderID, agentJobID, agentReceiptID, agentPostingID, basArtifactRoot)
+		t.Logf("Device Control browsing-agent reconciled order=%s job=%s accepted test receipt=%s posting=%s artifacts=%s", agentOrderID, agentJobID, agentReceiptID, agentPostingID, basArtifactRoot)
 	})
 }
 
@@ -446,16 +473,37 @@ func assertPhoneOrderAcquisition(t *testing.T, spine *spine, service *metrics.Se
 	}
 }
 
+// Both browser contexts must write under the producer's private scratch.
+// Preserve the short scratch path. A test-named TempDir exceeds the Unix
+// socket limit for Chromium while the default /tmp is read-only.
+func phoneBrowserEnv(t *testing.T) []string {
+	t.Helper()
+	pythonHome, xdgHome := os.Getenv("HOME"), t.TempDir()
+	env := []string{
+		"PATH=" + os.Getenv("PATH"), "HOME=" + pythonHome,
+		"TMPDIR=" + os.TempDir(),
+		"XDG_CONFIG_HOME=" + filepath.Join(xdgHome, "config"),
+		"XDG_CACHE_HOME=" + filepath.Join(xdgHome, "cache"),
+		"XDG_DATA_HOME=" + filepath.Join(xdgHome, "data"),
+	}
+	for _, key := range []string{"LPBS_PS2_PHONE_VIDEO", "PLAYWRIGHT_BROWSERS_PATH", "PYTHONUSERBASE"} {
+		if value := os.Getenv(key); value != "" {
+			env = append(env, key+"="+value)
+		}
+	}
+	return env
+}
+
 type phoneJourneyUIServer struct {
 	cmd    *exec.Cmd
 	output *strings.Builder
 }
 
-func startPhoneJourneyUIServer(t *testing.T, uiRoot string, uiPort, apiPort int) (*phoneJourneyUIServer, error) {
+func startPhoneJourneyUIServer(t *testing.T, uiRoot, distRoot string, uiPort, apiPort int) (*phoneJourneyUIServer, error) {
 	t.Helper()
 	program := `import { createLandingServer } from './server.js';
 const app = createLandingServer({
-  uiPort: process.env.UI_PORT, apiPort: process.env.API_PORT, verbose: true,
+  uiPort: process.env.UI_PORT, apiPort: process.env.API_PORT, distDir: process.env.UI_DIST_DIR, verbose: true,
   allowedOrigins: ['http://127.0.0.1:' + process.env.UI_PORT],
 });
 const server = app.listen(Number(process.env.UI_PORT), '127.0.0.1');
@@ -465,8 +513,8 @@ process.on('SIGTERM', () => server.close(() => process.exit(0)));`
 	cmd.Dir = uiRoot
 	tempHome := t.TempDir()
 	cmd.Env = []string{
-		"PATH=" + os.Getenv("PATH"), "HOME=" + tempHome, "NODE_ENV=test",
-		"UI_PORT=" + strconv.Itoa(uiPort), "API_PORT=" + strconv.Itoa(apiPort),
+		"PATH=" + os.Getenv("PATH"), "HOME=" + tempHome, "TMPDIR=" + tempHome, "NODE_ENV=test",
+		"UI_DIST_DIR=" + distRoot, "UI_PORT=" + strconv.Itoa(uiPort), "API_PORT=" + strconv.Itoa(apiPort),
 	}
 	output := &strings.Builder{}
 	cmd.Stdout = output

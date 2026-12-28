@@ -26,6 +26,10 @@ type Repository interface {
 	// StoreCredential persists (or replaces) a node's Ed25519 public key.
 	StoreCredential(ctx context.Context, c Credential) error
 
+	// RecoverCredential completes an interrupted first insert. A restart may
+	// never replace an existing key or reactivate a revoked credential.
+	RecoverCredential(ctx context.Context, c Credential) error
+
 	// ActiveNodeByPublicKey returns the existing node identity for an active
 	// credential. It lets a re-run of Bridge-owned onboarding converge an
 	// interrupted local install without registering a duplicate node.

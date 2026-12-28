@@ -61,7 +61,7 @@ describe('owner-backed web-only launch', () => {
     expect(document.body).not.toHaveTextContent('Unrelated delivery marketing');
   });
   it('enables every configured web-launch CTA while keeping installer CTAs unavailable', async () => {
-    mount(fixture(), false); const links = screen.getAllByRole('link', { name: 'Configured web launch' }); expect(links).toHaveLength(2);
+    mount(fixture(), false); const links = await screen.findAllByRole('link', { name: 'Configured web launch' }); expect(links).toHaveLength(2);
     for (const link of links) expect(link).toHaveAttribute('href', '/proxy/app/example-app');
     expect(screen.getByRole('button', { name: 'Configured installer' })).toBeDisabled();
     await waitFor(() => { expect(document.documentElement.dataset.captureReady).toBe('true'); });

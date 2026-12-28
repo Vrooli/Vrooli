@@ -205,9 +205,8 @@
       "permissionReadOnly": "読み取り専用",
       "permissionOperate": "操作",
       "permissionFull": "フルコントロール",
-      "permissionScopes": "付与するスコープ",
-      "permissionWithholds": "拒否する権限",
       "wordsMatch": "単語が一致することを確認しました",
+      "sameComputer": "これは {{name}} と同じコンピューターです。その場所と権限を引き継ぎます",
       "approve": "要求を承認",
       "reject": "拒否",
       "approving": "承認中…",
@@ -261,7 +260,7 @@
       "advancedHelp": "ほとんどの場合は不要です。名前、ソースリビジョン、セットアップの詳細を制御します。",
       "setupPresetLabel": "セットアッププリセット",
       "setupPresetPlaceholder": "presence | minimal | development | production",
-      "setupPresetHelp": "ノードに適用する名前付きセットアッププリセット。空欄はノードの既定値です。",
+      "setupPresetHelp": "production はアプリを実行します（通常の選択）。presence は接続するだけです。",
       "sourceModeLabel": "このコンピューターの現在の Vrooli ファイルを送信（推奨）",
       "sourceModeHelp": "コミットやプッシュをしていない変更も含めて送信するため、git のプッシュなしでセットアップできます。このコンピューターはファイルを読み取るだけで、コミット・プッシュ・git 履歴の変更は一切行いません。チェックを外すと、新しいマシンが git から公開済みのバージョンをダウンロードします。",
       "sourceModeWarning": "新しいマシンは以下のリビジョンを git リモートからダウンロードするため、そのコミットは事前にプッシュされている必要があります。",
@@ -467,6 +466,24 @@
       "submitting": "作成しています…",
       "emailTaken": "このメールアドレスは既に登録されています。代わりにサインインしてください。",
       "invalidInput": "{{detail}}"
+    }
+  },
+  "trust": {
+    "asks": {
+      "heading": "別のコンピューターが権限の追加を求めています",
+      "anything": "{{who}} がこのコンピューターですべての操作を行う許可を求めています",
+      "jobs": "{{who}} がこのコンピューターでジョブを実行する許可を求めています",
+      "allow": "許可する",
+      "refuse": "許可しない"
+    },
+    "limit": {
+      "heading": "最初のコンピューターがここでできること",
+      "anything": "すべて",
+      "jobs": "閲覧とジョブの実行",
+      "look": "閲覧のみ",
+      "setBy": "{{who}} が制限しました。",
+      "note": "変更はすぐに有効になります。すでに渡されたものは届きます。",
+      "unreadable": "制限を読み取れないため、最初のコンピューターは閲覧のみできます。もう一度選んでください。"
     }
   }
 }

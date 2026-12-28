@@ -54,12 +54,14 @@ type UpdatePolicyLookup interface {
 // UpdateDependencies holds the small edge adapters required to keep the
 // delivery transport independent from the API root's mux and response package.
 type UpdateDependencies struct {
-	BundleKey   func() string
-	PathParam   func(*http.Request, string) (string, bool)
-	WriteError  func(http.ResponseWriter, int, string, string)
-	WriteData   func(http.ResponseWriter, any)
-	DecodeJSON  func(http.ResponseWriter, *http.Request, any) bool
-	RecordEvent func(context.Context, string, string, string, string) error
+	Trials          TrialStore
+	BundleKey       func() string
+	PathParam       func(*http.Request, string) (string, bool)
+	WriteError      func(http.ResponseWriter, int, string, string)
+	WriteData       func(http.ResponseWriter, any)
+	DecodeJSON      func(http.ResponseWriter, *http.Request, any) bool
+	AuthorizeUpdate func(context.Context, *internal.Asset) error
+	RecordEvent     func(context.Context, string, string, string, string) error
 }
 
 func (d UpdateDependencies) appKey(r *http.Request) (string, bool) { return d.PathParam(r, "app_key") }
@@ -147,16 +149,52 @@ func UpdateFile(deps UpdateDependencies, assets UpdateAssetLookup, artifacts Upd
 					return
 				}
 			}
+			notes := asset.ReleaseNotes
+			var trialID int64
+			if platform == "linux" && channel == "stable" {
+				candidate, offer, lookupErr := trialArtifact(r, deps, artifacts, appKey, internal.TrialVisit{Event: "offer"})
+				if lookupErr != nil {
+					deps.WriteError(w, 503, "Trial state unavailable.", "server_error")
+					return
+				}
+				if offer != nil {
+					artifact = candidate
+					notes = offer.Notes
+					trialID = offer.ID
+				}
+			}
+			body, err := buildManifest(artifact, notes, trialID, channel, appKey)
+			if err != nil {
+				deps.WriteError(w, http.StatusInternalServerError, "cannot encode update manifest", "server_error")
+				return
+			}
 			w.Header().Set("Content-Type", "application/x-yaml")
-			w.Header().Set("Cache-Control", "no-cache")
+			w.Header().Set("Cache-Control", "private, no-store")
 			w.WriteHeader(http.StatusOK)
-			_, _ = w.Write(BuildElectronManifest(artifact, asset.ReleaseNotes, channel, appKey))
+			_, _ = w.Write(body)
 			return
 		}
-		artifact, err := artifacts.GetCurrentArtifactByFilename(r.Context(), bundleKey, appKey, variantKey, file)
-		if err != nil || artifact == nil {
-			deps.WriteError(w, http.StatusNotFound, "artifact not found", "not_found")
+		artifact, asset, err := downloadTarget(r, deps, assets, artifacts, appKey, channel, variantKey, file)
+		if err != nil {
+			deps.WriteError(w, 404, "installer is no longer current", "not_found")
 			return
+		}
+		if asset.RequiresEntitlement {
+			if deps.AuthorizeUpdate == nil {
+				deps.WriteError(w, http.StatusServiceUnavailable, "entitlement check unavailable", "server_error")
+				return
+			}
+			if err := deps.AuthorizeUpdate(r.Context(), asset); err != nil {
+				switch {
+				case errors.Is(err, internal.ErrIdentityRequired):
+					deps.WriteError(w, http.StatusUnauthorized, "sign in to download", "unauthorized")
+				case errors.Is(err, internal.ErrRequiresActiveSubscription):
+					deps.WriteError(w, http.StatusForbidden, "active subscription required", "forbidden")
+				default:
+					deps.WriteError(w, http.StatusServiceUnavailable, "entitlement check unavailable", "server_error")
+				}
+				return
+			}
 		}
 		signedURL, err := artifacts.PresignGetArtifact(r.Context(), bundleKey, *artifact)
 		if err != nil {
@@ -171,7 +209,7 @@ func UpdateFile(deps UpdateDependencies, assets UpdateAssetLookup, artifacts Upd
 		// intermediary cache that credential-bearing location after expiry.
 		w.Header().Set("Cache-Control", "no-store")
 		if deps.RecordEvent != nil {
-			if err := deps.RecordEvent(r.Context(), bundleKey, appKey, ManifestFilenameToPlatform(file), "update_download"); err != nil {
+			if err := deps.RecordEvent(r.Context(), bundleKey, appKey, artifact.Platform, "update_download"); err != nil {
 				deps.WriteError(w, http.StatusInternalServerError, "Update download could not be recorded", "server_error")
 				return
 			}

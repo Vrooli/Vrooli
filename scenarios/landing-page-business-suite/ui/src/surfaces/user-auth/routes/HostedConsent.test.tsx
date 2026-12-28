@@ -63,7 +63,7 @@ describe('hosted consent', () => {
     await waitFor(() => { expect(screen.getByRole('status')).toHaveTextContent(action === 'approve' ? 'Return to' : 'No access'); });
   });
 
-  it.each([['system-monitor', 'Vega'], ['prompt-manager', 'Prompt Manager']])('names %s in review and return', async (client, product) => {
+  it.each([['system-monitor', 'Vega'], ['prompt-manager', 'Worlds']])('names %s in review and return', async (client, product) => {
     review.mockResolvedValueOnce({ ...request, client });
     open();
     expect(await screen.findByText(new RegExp(product + " cannot spend credits"))).toBeInTheDocument();

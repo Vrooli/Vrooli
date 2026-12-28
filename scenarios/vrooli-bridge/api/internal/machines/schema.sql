@@ -172,5 +172,8 @@ CREATE TABLE IF NOT EXISTS machine_desktop_links (
   machine_id TEXT PRIMARY KEY REFERENCES machines(id) ON DELETE CASCADE,
   node_id TEXT NOT NULL,
   generation INTEGER NOT NULL CHECK (generation > 0),
-  trust_digest TEXT NOT NULL
+  trust_digest TEXT NOT NULL,
+  -- how Bridge carries the link: 'desktop' over the paired Mac's app, 'ssh'
+  -- over a port on the server's own loopback.
+  via TEXT NOT NULL DEFAULT 'desktop'
 );

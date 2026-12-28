@@ -202,7 +202,7 @@ type ManifestSecrets struct {
 	Summary       SecretsSummary     `json:"summary"`
 }
 
-// BundleSecretPlan represents a secret from secrets-manager.
+// BundleSecretPlan represents a secret from deployment-manager.
 // This is included in the manifest so the deploy target can generate/prompt for secrets.
 type BundleSecretPlan struct {
 	ID               string                 `json:"id"`

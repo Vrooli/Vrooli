@@ -42,23 +42,32 @@ func TestRegisterRentalRequiresFreshUnclaimedMachine(t *testing.T) {
 			}
 			mux := http.NewServeMux()
 			var creates atomic.Int32
+			var asked atomic.Value
 			mux.Handle(rpc.MachineServiceCreateMachineProcedure, connect.NewUnaryHandler(rpc.MachineServiceCreateMachineProcedure, func(_ context.Context, r *connect.Request[v1.CreateMachineRequest]) (*connect.Response[v1.CreateMachineResponse], error) {
 				creates.Add(1)
+				asked.Store(r.Msg.GetLocators()[0].GetValue())
 				return connect.NewResponse(&v1.CreateMachineResponse{Machine: m}), nil
 			}))
 			srv := httptest.NewServer(mux)
 			defer srv.Close()
 			client := &BridgeClient{Address: func(context.Context) (string, error) { return srv.URL, nil }, Client: srv.Client(), Authorization: func(context.Context) (string, error) { return "Bearer fixture-owner", nil }}
-			id, err := client.RegisterRental(context.Background(), host, since)
+			id, err := client.RegisterRental(context.Background(), host, 0, since)
 			if (err == nil) != (tc.edit == nil) || (err == nil && id != eligible.Id) {
 				t.Fatalf("id=%s err=%v", id, err)
 			}
+			// Bridge is told the port where it is not the usual one.
+			for port, want := range map[int]string{22: host, 40022: host + ":40022"} {
+				_, _ = client.RegisterRental(context.Background(), host, port, since)
+				if asked.Load() != want {
+					t.Fatalf("port %d: asked Bridge about %v", port, asked.Load())
+				}
+			}
 			for _, address := range []string{"10.0.0.2", "127.0.0.1", "100.64.1.1", "169.254.169.254", "localhost", "::1", ""} {
-				if _, err := client.RegisterRental(context.Background(), address, since); err == nil {
+				if _, err := client.RegisterRental(context.Background(), address, 0, since); err == nil {
 					t.Fatalf("accepted non-public rental %q", address)
 				}
 			}
-			if creates.Load() != 1 {
+			if creates.Load() != 3 {
 				t.Fatalf("asked Bridge %d times", creates.Load())
 			}
 		})

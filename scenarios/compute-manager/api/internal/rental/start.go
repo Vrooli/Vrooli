@@ -218,6 +218,10 @@ func (e *Engine) order(ctx context.Context, r *Rental, from provider.Provider) (
 		if e.Bridge == nil {
 			return spec, &Refusal{rentalv1.Gate_GATE_CANNOT, whyBridgeNotSetUp}
 		}
+		// Asked again here: a start may be hours after the press.
+		if e.joins(r) && !e.Bridge.JoinsRented(ctx) {
+			return spec, &Refusal{rentalv1.Gate_GATE_CANNOT, whyBridgeCannotJoin}
+		}
 		script, err := e.Bridge.FirstBoot(ctx)
 		if err != nil {
 			return spec, fmt.Errorf("prepare first start: %w", err)

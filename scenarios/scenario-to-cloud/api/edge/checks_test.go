@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"scenario-to-cloud/apphealth"
 	"scenario-to-cloud/domain"
 )
 
@@ -50,20 +51,35 @@ func TestBindDNSHandlesFamiliesIndependently(t *testing.T) {
 // [REQ:STC-P0-036] P14-A05: wrong DNS blocks the external claim even when
 // the public probe would pass; local readiness is reported separately.
 func TestReadinessSeparatesLocalFromExternalAndBlocksOnDNS(t *testing.T) {
-	r := Readiness(nil, nil, false)
+	served := apphealth.Answers{{Name: "app.example.test", Verdict: apphealth.Served}}
+	r := Readiness(nil, served, false)
 	if r.Local.Status != "passed" || r.External.Status != "blocked" || r.External.ReasonCode != ReasonExternalBlocked || ExternallyReady(r) {
 		t.Fatalf("wrong dns readiness = %+v", r)
 	}
-	r = Readiness(errors.New("connection refused"), nil, true)
+	r = Readiness(errors.New("connection refused"), served, true)
 	if r.Local.Status != "failed" || r.Local.ReasonCode != ReasonLocalUnready || r.External.Status != "passed" || ExternallyReady(r) {
 		t.Fatalf("local failure readiness = %+v", r)
 	}
-	r = Readiness(nil, errors.New("tls handshake"), true)
-	if r.External.Status != "failed" || r.External.ReasonCode != ReasonExternalUnready || ExternallyReady(r) {
-		t.Fatalf("external failure readiness = %+v", r)
-	}
-	if !ExternallyReady(Readiness(nil, nil, true)) {
+	if !ExternallyReady(Readiness(nil, served, true)) {
 		t.Fatal("bound dns with passing probes must be ready")
+	}
+}
+
+// An empty 200 is a failure with its own reason, and an app that doesn't say
+// its release is neither ready nor failed.
+func TestExternalReadinessNamesWhoAnswered(t *testing.T) {
+	for verdict, want := range map[apphealth.Verdict]string{
+		apphealth.WebServerOnly: "failed", apphealth.OtherRelease: "failed", apphealth.AppDown: "failed",
+		apphealth.ReleaseUnknown: "blocked", apphealth.BehindSignIn: "blocked",
+	} {
+		answers := apphealth.Answers{{Name: "app.example.test", Verdict: apphealth.Served}, {Name: "shop.example.test", Verdict: verdict, Detail: "why"}}
+		r := Readiness(nil, answers, true)
+		if r.External.Status != want || r.External.ReasonCode != string(verdict) || r.External.Detail != "shop.example.test: why" || ExternallyReady(r) {
+			t.Errorf("%s: readiness = %+v", verdict, r.External)
+		}
+	}
+	if r := Readiness(nil, nil, true); r.External.Status != "blocked" || ExternallyReady(r) {
+		t.Errorf("without an answer: %+v", r.External)
 	}
 }
 

@@ -210,6 +210,9 @@ type Result struct {
 	Stdout       string
 	Stderr       string
 	Dispositions []Disposition
+	// Preserve the outcome of applying a change before merging the diagnostic
+	// readiness response, which can name unrelated outstanding checks.
+	applyFailed bool
 }
 
 type Disposition struct {
@@ -260,6 +263,10 @@ type Runner interface {
 	Run(ctx context.Context, target Target, command string) (Result, error)
 }
 
+// handoffApply is the command of vrooli-onboarding that makes a selection document
+// so. Its own manifest lists it, and a test here reads that manifest.
+const handoffApply = "handoff apply --selection"
+
 // Apply sends the selection through the remote CLI without putting JSON in
 // argv. The temporary file is private, removed on every exit path, and the
 // selection contains no credential values.
@@ -269,14 +276,13 @@ func Apply(ctx context.Context, runner Runner, target Target, selection Selectio
 		return Result{}, fmt.Errorf("encode onboarding selection: %w", err)
 	}
 	payload := base64.StdEncoding.EncodeToString(data)
-	// The target onboarding service is already installed and the CLI's
-	// --auto-start path owns any service convergence it needs. Restarting the
+	// The CLI's --auto-start path owns service convergence. Restarting the
 	// scenario here is unsafe: the restart can include the very onboarding API
 	// that owns the durable apply, leaving this SSH request waiting before the
 	// actual commit starts. Keep the transport to one bounded typed operation.
-	command := "tmp=$(mktemp); trap 'rm -f \"$tmp\"' EXIT; printf '%s' " + shellQuote(payload) +
-		" | base64 --decode > \"$tmp\"; " +
-		onboardingCLICommand("wizard commit --selection \"$tmp\" --json")
+	command := "tmp=$(mktemp) || exit 1; trap 'rm -f \"$tmp\"' EXIT; printf '%s' " + shellQuote(payload) +
+		" | base64 --decode > \"$tmp\" || exit 1; " +
+		onboardingCLICommand(handoffApply+" \"$tmp\" --json", true)
 	return runner.Run(ctx, target, command)
 }
 
@@ -284,15 +290,28 @@ func Apply(ctx context.Context, runner Runner, target Target, selection Selectio
 // intentionally produced by onboarding itself so Bridge never reimplements
 // credential, host-tool, or safeguard readiness rules.
 func Readiness(ctx context.Context, runner Runner, target Target) (Result, error) {
-	return runner.Run(ctx, target, onboardingCLICommand("readiness --json"))
+	return runner.Run(ctx, target, onboardingCLICommand("readiness --json", false))
 }
 
-// onboardingCLICommand resolves the scenario CLI explicitly because bootstrap
-// and setup install scenario CLIs under the runtime home, while non-interactive
-// SSH shells do not necessarily source the operator's login PATH. The PATH
-// fallback preserves manually installed or older nodes.
-func onboardingCLICommand(args string) string {
-	return `PATH="$HOME/.vrooli/bin:$HOME/.local/bin:$PATH"; export PATH; cli="${VROOLI_ONBOARDING_BIN:-$HOME/.vrooli/bin/vrooli-onboarding}"; if [ ! -x "$cli" ]; then cli="$(command -v vrooli-onboarding || true)"; fi; [ -n "$cli" ] || { echo "vrooli-onboarding CLI not found in $HOME/.vrooli/bin or PATH" >&2; exit 127; }; "$cli" --auto-start ` + args
+// A fresh connected node can have the root CLI without any application
+// commands. Only an apply with a staged selection may install the command
+// and API. A readiness probe, including one after a failed apply, may only
+// use an existing command. The CLI owns auto-start.
+func onboardingCLICommand(args string, prepare bool) string {
+	command := `PATH="$HOME/.vrooli/bin:$HOME/.local/bin:$PATH"
+export PATH
+cli="${VROOLI_ONBOARDING_BIN:-$HOME/.vrooli/bin/vrooli-onboarding}"
+if [ ! -x "$cli" ]; then cli="$(command -v vrooli-onboarding || true)"; fi
+`
+	if prepare {
+		command += `if [ -z "$cli" ] && [ -x "$HOME/.vrooli/bin/vrooli" ]; then
+    VROOLI_SETUP_COMPONENTS=api "$HOME/.vrooli/bin/vrooli" scenario setup vrooli-onboarding >&2 || exit 1
+    cli="$HOME/.vrooli/bin/vrooli-onboarding"
+fi
+`
+	}
+	return command + `[ -x "$cli" ] || { echo "vrooli-onboarding CLI not found in $HOME/.vrooli/bin or PATH" >&2; exit 127; }
+"$cli" --auto-start ` + args
 }
 
 // ApplyAndReadiness is the complete remote contract exposed to Bridge: apply
@@ -305,10 +324,20 @@ func ApplyAndReadiness(ctx context.Context, runner Runner, target Target, select
 	}
 	applyDispositions := parseDispositions(result.Stdout)
 	if result.ExitCode != 0 {
-		// wizard commit performs the apply and may already have fetched
-		// readiness, but its exit path is allowed to contain only the concise
-		// failure in stderr. Run the authoritative readiness command once more
-		// so the bridge failure record retains the named metadata-only blockers.
+		result.applyFailed = !result.ConfigurationIncomplete()
+		for _, item := range applyDispositions {
+			if item.Disposition == "failed" {
+				result.applyFailed = true
+				break
+			}
+		}
+		if olderThanHandoff(result) {
+			result.applyFailed = true
+			result.Stderr = tooOld
+			return result, nil
+		}
+		// The command says in stderr what was not done. Readiness names what is
+		// still missing, so the record of a failure keeps both.
 		readiness, readinessErr := Readiness(ctx, runner, target)
 		result = mergeResults(result, readiness)
 		result.Dispositions = append(applyDispositions, parseDispositions(readiness.Stdout)...)
@@ -320,6 +349,16 @@ func ApplyAndReadiness(ctx context.Context, runner Runner, target Target, select
 	readiness, readinessErr := Readiness(ctx, runner, target)
 	readiness.Dispositions = append(applyDispositions, parseDispositions(readiness.Stdout)...)
 	return readiness, readinessErr
+}
+
+// tooOld is what a person reads when the other computer cannot take a selection.
+const tooOld = "nothing was changed there: the Vrooli on that computer is older than this one. Update Vrooli there first, then set it up again"
+
+// olderThanHandoff reports a computer whose vrooli-onboarding does not know the
+// command yet. Its other answers are about something else, so it is not asked more.
+func olderThanHandoff(result Result) bool {
+	said := strings.ToLower(result.Stderr + "\n" + result.Stdout)
+	return strings.Contains(said, "unknown command") || strings.Contains(said, "unknown subcommand")
 }
 
 func parseDispositions(output string) []Disposition {
@@ -339,7 +378,13 @@ func parseDispositions(output string) []Disposition {
 func mergeResults(first, second Result) Result {
 	merged := first
 	merged.Stdout = joinOutput(first.Stdout, second.Stdout)
-	merged.Stderr = joinOutput(first.Stderr, second.Stderr)
+	// Bridge retains a bounded tail. Keep the direct cause of an apply
+	// failure after any supplemental diagnostics from the readiness check.
+	if first.applyFailed {
+		merged.Stderr = joinOutput(second.Stderr, first.Stderr)
+	} else {
+		merged.Stderr = joinOutput(first.Stderr, second.Stderr)
+	}
 	return merged
 }
 
@@ -360,6 +405,14 @@ func joinOutput(first, second string) string {
 // (a credential to provide) or are still being checked. The node itself is
 // updated; it is not a failed apply.
 const ExitConfigurationIncomplete = 2
+
+// ConfigurationIncomplete reports a completed change that still needs
+// operator input or checks. Older self-refreshing commands surfaced the same
+// named blockers with a different exit code.
+func (r Result) ConfigurationIncomplete() bool {
+	return !r.applyFailed && r.ExitCode != 0 &&
+		(r.ExitCode == ExitConfigurationIncomplete || len(IncompleteBlockers(r.Stderr+"\n"+r.Stdout)) != 0)
+}
 
 // IncompleteBlockers names the items behind an ExitConfigurationIncomplete
 // result, from vrooli-onboarding's "configuration is not complete: …;

@@ -433,3 +433,19 @@ CREATE TABLE IF NOT EXISTS hosted_account_approvals (
   CHECK ((status IN ('approved','consumed')) = (consent_session_id IS NOT NULL))
 );
 CREATE INDEX IF NOT EXISTS hosted_account_approvals_expiry ON hosted_account_approvals(expires_at);
+
+-- A computer signing in with a short code (RFC 8628). Only code hashes.
+CREATE TABLE IF NOT EXISTS device_sign_ins (
+  device_hash CHAR(64) PRIMARY KEY,
+  user_hash CHAR(64) NOT NULL UNIQUE,
+  computer TEXT NOT NULL,
+  address TEXT NOT NULL,
+  country TEXT NOT NULL,
+  expires_at TIMESTAMPTZ NOT NULL,
+  poll_after TIMESTAMPTZ NOT NULL,
+  interval_seconds INTEGER NOT NULL,
+  consent_session_id UUID REFERENCES user_sessions(id) ON DELETE CASCADE,
+  status TEXT NOT NULL CHECK(status IN ('pending','approved','denied','consumed')),
+  CHECK ((status IN ('approved','consumed')) = (consent_session_id IS NOT NULL))
+);
+CREATE INDEX IF NOT EXISTS device_sign_ins_expiry ON device_sign_ins(expires_at);

@@ -91,7 +91,11 @@ func (c *defaultServiceCompiler) Compile(svc bundlemanifest.Service, platform, s
 	// Build based on type
 	switch strings.ToLower(build.Type) {
 	case "go":
-		return absOutput, compileGoBinary(srcDir, absOutput, goos, goarch, build)
+		policyDir, err := goPolicySource(scenarioRoot, svc)
+		if err != nil {
+			return "", err
+		}
+		return absOutput, compileGoBinary(policyDir, srcDir, absOutput, goos, goarch, build)
 	case "rust":
 		return absOutput, compileRustBinary(srcDir, absOutput, goos, goarch, build, c.fileOps)
 	case "npm", "node":
@@ -103,9 +107,24 @@ func (c *defaultServiceCompiler) Compile(svc bundlemanifest.Service, platform, s
 	}
 }
 
+// Embedded peers build in a temporary overlay. Resolve their canonical
+// scenario for native build policy so the binary carries the same compiled
+// runtime-home layout as the primary API, without copying workspace state.
+func goPolicySource(root string, svc bundlemanifest.Service) (string, error) {
+	peer, _, embedded := strings.Cut(svc.ID, "--")
+	if _, ok := embeddedPeerSourceRelative(peer, svc.Build.SourceDir); !embedded || !ok {
+		return filepath.Join(root, svc.Build.SourceDir), nil
+	}
+	policyRoot, err := filepath.EvalSymlinks(filepath.Join(root, "scenarios", peer))
+	if err != nil {
+		return "", fmt.Errorf("resolve native build policy for %s: %w", peer, err)
+	}
+	return policyRoot, nil
+}
+
 // compileGoBinary builds a platform binary without requiring VCS metadata in exported source trees.
-func compileGoBinary(srcDir, outPath, goos, goarch string, build *bundlemanifest.BuildConfig) error {
-	args, err := nativebuild.GoArgs(srcDir, outPath, build.EntryPoint, build.Args)
+func compileGoBinary(policyDir, srcDir, outPath, goos, goarch string, build *bundlemanifest.BuildConfig) error {
+	args, err := nativebuild.GoArgs(policyDir, outPath, build.EntryPoint, build.Args)
 	if err != nil {
 		return err
 	}

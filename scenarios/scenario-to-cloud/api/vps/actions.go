@@ -6,12 +6,14 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
 	repocontract "github.com/vrooli/repo-contract-go"
 	"scenario-to-cloud/apierrors"
 	"scenario-to-cloud/apphealth"
+	"scenario-to-cloud/credentials"
 	"scenario-to-cloud/domain"
 	"scenario-to-cloud/execplan"
 	"scenario-to-cloud/faultinject"
@@ -292,15 +294,47 @@ func runCredentialsProvision(ctx context.Context, e *executor, action execplan.A
 		return "", err
 	}
 	if e.rt.LocalHandoff != nil && len(e.manifest.LocalCredentialHandoffs) > 0 {
+		// Hand off only credentials this operation actually materialized.
+		// A preserved binding keeps the target's existing value, which is
+		// not the fresh candidate generated above; handing that unused value
+		// to a local consumer would make local and target disagree.
+		materializedBindings := make(map[string]bool, len(result.Materialized))
+		for _, id := range result.Materialized {
+			materializedBindings[id] = true
+		}
+		plansByID := map[string]domain.BundleSecretPlan{}
+		if e.manifest.Secrets != nil {
+			for _, plan := range e.manifest.Secrets.BundleSecrets {
+				plansByID[plan.ID] = plan
+			}
+		}
+		handoffs := make([]domain.LocalCredentialHandoff, 0, len(e.manifest.LocalCredentialHandoffs))
 		values := make(map[string]string, len(generatedValues)+len(operatorValues))
-		for key, value := range generatedValues {
-			values[key] = value
+		for _, handoff := range e.manifest.LocalCredentialHandoffs {
+			plan, ok := plansByID[handoff.SecretID]
+			if !ok || plan.Descriptor == nil {
+				handoffs = append(handoffs, handoff)
+				continue
+			}
+			bindingID := credentials.BindingID(e.deploymentID, domain.CredentialDescriptor{LogicalID: plan.Descriptor.LogicalID, Field: plan.Descriptor.Field})
+			if !materializedBindings[bindingID] {
+				continue
+			}
+			handoffs = append(handoffs, handoff)
+			if value := generatedValues[handoff.SecretID]; value != "" {
+				values[handoff.SecretID] = value
+			} else if value := operatorValues[plan.Target.Name]; value != "" {
+				values[handoff.SecretID] = value
+			} else if value := operatorValues[handoff.SecretID]; value != "" {
+				values[handoff.SecretID] = value
+			}
 		}
-		for key, value := range operatorValues {
-			values[key] = value
-		}
-		if err := e.rt.LocalHandoff(ctx, e.manifest, e.deploymentID, values); err != nil {
-			return "", fmt.Errorf("local credential handoff: %w", err)
+		if len(handoffs) > 0 {
+			hydrated := e.manifest
+			hydrated.LocalCredentialHandoffs = handoffs
+			if err := e.rt.LocalHandoff(ctx, hydrated, e.deploymentID, values); err != nil {
+				return "", fmt.Errorf("local credential handoff: %w", err)
+			}
 		}
 	}
 	return fmt.Sprintf("%d materialized, %d preserved, %d skipped", len(result.Materialized), len(result.Preserved), len(result.Skipped)), nil
@@ -373,81 +407,130 @@ func runWorkloadStart(ctx context.Context, e *executor, action execplan.Action) 
 	return detail, nil
 }
 
-var checkPublicHealthFunc = checkPublicHealth
+// website asks the public names after a release. Its patience stays within the
+// step's own time.
+func (e *executor) website() apphealth.Asker {
+	if e.rt.Website != nil {
+		return *e.rt.Website
+	}
+	return apphealth.Asker{Timeout: 5 * time.Second, Patience: 10 * time.Second}
+}
 
 // runVerifyReadiness proves the target runs the plan's release (the runtime
-// and the pointer agree, no interrupted switch) and then the public path.
+// and the pointer agree, no interrupted switch) and then that this release is
+// what visitors get, under every name it serves.
 func runVerifyReadiness(ctx context.Context, e *executor, action execplan.Action) (string, error) {
-	domainName := action.Inputs["domain"]
+	healthPath := strings.TrimSpace(action.Inputs["health_path"])
+	if healthPath == "" {
+		healthPath = domain.DefaultHealthPath
+	}
 	checks := csv(action.Inputs["checks"])
 	for _, check := range checks {
 		switch check {
 		case "local":
-			listing, err := e.listReleases(ctx, action.ID+".observe")
-			if err != nil {
-				return "", fmt.Errorf("local: %w", err)
+			if err := e.verifyActiveRelease(ctx, action); err != nil {
+				return "", err
 			}
-			if listing.Interrupted != nil {
-				return "", apierrors.New(apierrors.CodeHealthUnknown, "local: the target reports an interrupted activation").WithDetail("candidate", listing.Interrupted.Candidate)
-			}
-			if listing.Active == nil {
-				return "", apierrors.New(apierrors.CodeHealthUnknown, "local: no release is active on the target")
-			}
-			if want := action.Inputs["release_id"]; want != "" && listing.Active.ActiveRelease != want {
-				return "", apierrors.New(apierrors.CodeHealthUnknown, "local: the active release is not the one this plan deployed").
-					WithDetail("expected", want).WithDetail("observed", listing.Active.ActiveRelease)
-			}
-		case "https":
-			if err := checkPublicHealthFunc(ctx, fmt.Sprintf("https://%s/health", domainName), 10*time.Second); err != nil {
-				return "", fmt.Errorf("https: %w", err)
-			}
-		case "origin":
-			if err := checkOriginHealthFunc(ctx, domainName, action.Inputs["host"], 10*time.Second); err != nil {
-				return "", fmt.Errorf("origin: %w", err)
-			}
-		case "public":
-			if err := checkPublicHealthFunc(ctx, fmt.Sprintf("https://%s/health", domainName), 10*time.Second); err != nil {
-				return "", fmt.Errorf("public: %w", err)
-			}
+		case "https", "origin", "public":
 		default:
 			return "", fmt.Errorf("unknown readiness check %q", check)
 		}
 	}
 	detail := "checks passed: " + strings.Join(checks, ",")
-	if warning := appDependencyWarning(ctx, domainName, action.Inputs["health_path"], checks); warning != "" {
-		detail += "; " + warning
+	public := slices.Contains(checks, "https") || slices.Contains(checks, "public")
+	origin := slices.Contains(checks, "origin")
+	if !public && !origin {
+		return detail, nil
+	}
+	questions, err := e.publicQuestions(ctx, action, healthPath)
+	if err != nil {
+		return "", err
+	}
+	if len(questions) == 0 {
+		return "", apierrors.New(apierrors.CodeHealthUnknown, "public: this deployment has no public name to ask")
+	}
+	answers, err := askPublicNames(ctx, e.website(), questions, action.Inputs["host"], origin, public)
+	if err != nil {
+		return "", err
+	}
+	for _, a := range answers {
+		if a.Verdict != apphealth.Served {
+			detail += "; " + a.String()
+		}
+	}
+	if public {
+		if warning := appDependencyWarning(answers[0].Report); warning != "" {
+			detail += "; " + warning
+		}
 	}
 	return detail, nil
 }
 
-// appHealthFetchForReadiness is the application health seam; tests replace it.
-var appHealthFetchForReadiness = func(ctx context.Context, url string) apphealth.Report {
-	return apphealth.Fetch(ctx, nil, url, 5*time.Second)
+func (e *executor) verifyActiveRelease(ctx context.Context, action execplan.Action) error {
+	listing, err := e.listReleases(ctx, action.ID+".observe")
+	if err != nil {
+		return fmt.Errorf("local: %w", err)
+	}
+	if listing.Interrupted != nil {
+		return apierrors.New(apierrors.CodeHealthUnknown, "local: the target reports an interrupted activation").WithDetail("candidate", listing.Interrupted.Candidate)
+	}
+	if listing.Active == nil {
+		return apierrors.New(apierrors.CodeHealthUnknown, "local: no release is active on the target")
+	}
+	if want := action.Inputs["release_id"]; want != "" && listing.Active.ActiveRelease != want {
+		return apierrors.New(apierrors.CodeHealthUnknown, "local: the active release is not the one this plan deployed").
+			WithDetail("expected", want).WithDetail("observed", listing.Active.ActiveRelease)
+	}
+	return nil
 }
 
-// appDependencyWarning reads the application's own health body after the
-// readiness checks pass and reports failing dependencies as a warning on the
-// step receipt. It never returns an error: the deployment answered, so it is
-// not this step's place to fail it. Without this, a deployment whose mail or
-// payment provider is unusable records "checks passed" and nothing else.
-func appDependencyWarning(ctx context.Context, domainName, healthPath string, checks []string) string {
-	probed := false
-	for _, check := range checks {
-		if check == "https" || check == "public" {
-			probed = true
-			break
+// askPublicNames asks the target itself first, then every name the way a
+// visitor does. An alias has a certificate only once its DNS works, so it is
+// only asked from outside.
+func askPublicNames(ctx context.Context, website apphealth.Asker, questions []apphealth.Question, host string, origin, public bool) (apphealth.Answers, error) {
+	atTarget := make([]apphealth.Question, 0, len(questions))
+	if origin {
+		address, err := resolveHostIP(ctx, host)
+		if err != nil {
+			return nil, fmt.Errorf("origin: resolve the target %q: %w", host, err)
+		}
+		for _, q := range questions {
+			if q.LeadsTo == "" {
+				q.Address = address
+				atTarget = append(atTarget, q)
+			}
 		}
 	}
-	if !probed || strings.TrimSpace(domainName) == "" {
-		return ""
+	direct := website.AskAll(ctx, atTarget)
+	if broken := direct.Broken(); broken != nil {
+		return nil, notServed("origin", *broken)
 	}
-	if strings.TrimSpace(healthPath) == "" {
-		healthPath = domain.DefaultHealthPath
+	if !public {
+		return direct, nil
 	}
-	report := appHealthFetchForReadiness(ctx, fmt.Sprintf("https://%s%s", domainName, healthPath))
+	answers := website.AskAll(ctx, questions)
+	for i, q := range atTarget {
+		// The names come before their aliases in both lists.
+		answers[i] = website.SameServer(ctx, q, direct[i], answers[i])
+	}
+	if broken := answers.Broken(); broken != nil {
+		return nil, notServed("public", *broken)
+	}
+	return answers, nil
+}
+
+func notServed(check string, a apphealth.Answer) error {
+	return apierrors.New(apierrors.CodeHealthUnknown, check+": "+a.String()).
+		WithDetail("name", a.Name).WithDetail("verdict", string(a.Verdict))
+}
+
+// appDependencyWarning names the dependencies the app reports as failing. It
+// never returns an error: the deployment answered, so it is not this step's
+// place to fail it. Without this, a deployment whose mail or payment provider
+// is unusable records "checks passed" and nothing else.
+func appDependencyWarning(report apphealth.Report) string {
 	if report.Unavailable {
-		// The readiness checks above already proved reachability, so silence
-		// here would be misleading; say the body was not readable.
+		// The app answered, so silence here would be misleading.
 		return "warning: " + report.Summary()
 	}
 	warnings := report.Warnings()

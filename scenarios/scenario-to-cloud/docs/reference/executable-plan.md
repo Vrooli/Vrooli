@@ -69,7 +69,7 @@ because each appears at most once per plan.
 | `workload.stop` | runtime_stop | `cloud-target host repair --action process.stop.scoped` | workdir, scenario, ports; declares downtime under `maintenance` | runtime (maintenance), stop, retire |
 | `release.activate` | deployment_write | `cloud-target release activate` | release_digest, release_id, release_dir, scenarios, strategy, ports, data_bindings, legacy_carry, legacy_root, predecessor_digest | runtime |
 | `edge.route.apply` | edge_write | `cloud-target edge route-apply` (typed spec) | domain, upstream_port, tls_email, tls_enabled, config_path, release_id | runtime |
-| `verify.readiness` | none | `cloud-target release list` + public probes | checks `local[,https,origin,public]`, domain, ui_port, host, release_id | runtime, start |
+| `verify.readiness` | none | `cloud-target release list`, `vrooli scenario status` + who answers under each public name | checks `local[,https,origin,public]`, domain, ui_port, host, release_id | runtime, start |
 | `release.retain_predecessor` | none | `cloud-target release list` | predecessor_digest, release_id, rollback_eligible, rollback_reason | runtime, when a predecessor is observed |
 | `workload.start` | runtime_start | `cloud-target release activate --restart` of the active pointer | workdir, scenario, scenarios, ports, ui_port, release_id, data_bindings | start |
 | `edge.route.retire` | edge_write | `cloud-target edge route-rollback` | domain | retire |

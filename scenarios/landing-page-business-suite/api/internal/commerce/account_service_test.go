@@ -21,7 +21,8 @@ type testPlanCatalog struct{}
 
 const accountHoldsFixture = `CREATE TABLE business_account_credit_reservations (
  business_account_id TEXT NOT NULL, livemode BOOLEAN, reserved_amount INTEGER NOT NULL,
- status TEXT NOT NULL, expires_at DATETIME NOT NULL)`
+ status TEXT NOT NULL, expires_at DATETIME NOT NULL);
+ CREATE TABLE checkout_sessions (session_id TEXT, customer_email TEXT, customer_id TEXT, status TEXT, session_type TEXT, metadata TEXT)`
 
 func (testPlanCatalog) BundleKey() string { return "business_suite" }
 
@@ -58,7 +59,7 @@ func TestHasCompletedSupporterContributionUsesCompletedReceiptOnly(t *testing.T)
 		t.Fatalf("open sqlite: %v", err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	if _, err := db.Exec(`CREATE TABLE checkout_sessions (session_id TEXT, customer_email TEXT, customer_id TEXT, status TEXT, session_type TEXT)`); err != nil {
+	if _, err := db.Exec(`CREATE TABLE checkout_sessions (session_id TEXT, customer_email TEXT, customer_id TEXT, status TEXT, session_type TEXT, metadata TEXT)`); err != nil {
 		t.Fatal(err)
 	}
 	for _, row := range []struct {
@@ -68,7 +69,7 @@ func TestHasCompletedSupporterContributionUsesCompletedReceiptOnly(t *testing.T)
 		{"topup", "buyer@example.test", "", "complete", "credits_topup"},
 		{"other", "other@example.test", "", "complete", "supporter_contribution"},
 	} {
-		if _, err := db.Exec(`INSERT INTO checkout_sessions VALUES (?, ?, ?, ?, ?)`, row.id, row.email, row.customer, row.status, row.kind); err != nil {
+		if _, err := db.Exec(`INSERT INTO checkout_sessions (session_id, customer_email, customer_id, status, session_type) VALUES (?, ?, ?, ?, ?)`, row.id, row.email, row.customer, row.status, row.kind); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -77,12 +78,19 @@ func TestHasCompletedSupporterContributionUsesCompletedReceiptOnly(t *testing.T)
 	if err != nil || got {
 		t.Fatalf("uncompleted contribution = %v, %v; want false", got, err)
 	}
-	if _, err := db.Exec(`INSERT INTO checkout_sessions VALUES ('paid', 'buyer@example.test', '', 'complete', 'supporter_contribution')`); err != nil {
+	if _, err := db.Exec(`INSERT INTO checkout_sessions (session_id, customer_email, customer_id, status, session_type) VALUES ('paid', 'buyer@example.test', '', 'complete', 'supporter_contribution')`); err != nil {
 		t.Fatal(err)
 	}
 	got, err = service.HasCompletedSupporterContribution(context.Background(), "BUYER@example.test")
 	if err != nil || !got {
 		t.Fatalf("completed contribution = %v, %v; want true", got, err)
+	}
+	if _, err := db.Exec(`UPDATE checkout_sessions SET metadata = '{"refunded":"true"}' WHERE session_id = 'paid'`); err != nil {
+		t.Fatal(err)
+	}
+	refunded, err := service.HasCompletedSupporterContribution(context.Background(), "buyer@example.test")
+	if err != nil || refunded {
+		t.Fatalf("refunded contribution = %v, %v; want false", refunded, err)
 	}
 	empty, err := service.HasCompletedSupporterContribution(context.Background(), "  ")
 	if err != nil || empty {

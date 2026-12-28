@@ -2,32 +2,42 @@ package candidateartifact
 
 import (
 	"context"
-	"crypto/sha512"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/vrooli/envkit-go"
+	"github.com/vrooli/repo-contract-go/uibuild"
+	"github.com/vrooli/vrooli/packages/delivery-ramp-go/desktopicon"
 	"scenario-to-desktop-api/build"
 	"scenario-to-desktop-api/signing"
+	"scenario-to-desktop-api/signing/validation"
 )
 
 type CommandRunner interface {
-	Run(context.Context, string, ...string) ([]byte, error)
+	Run(context.Context, string, string, ...string) ([]byte, error)
 }
 
 type ExecCommandRunner struct{}
 
-func (ExecCommandRunner) Run(ctx context.Context, dir string, args ...string) ([]byte, error) {
+func (ExecCommandRunner) Run(ctx context.Context, sourceRoot, dir string, args ...string) ([]byte, error) {
+	rel, err := filepath.Rel(sourceRoot, dir)
+	if err != nil || !filepath.IsLocal(rel) || len(args) == 0 || args[0] != "pnpm" && args[0] != "node" {
+		return nil, errors.New("invalid package command or directory outside the pinned source")
+	}
 	cmd := exec.CommandContext(ctx, args[0], args[1:]...)
 	cmd.Dir = dir
+	cmd.WaitDelay = 5 * time.Second
+	cmd.Env = envkit.WithOverlay(cmd.Environ(), envkit.ForeignScenario, envkit.Env{
+		"VROOLI_ROOT=" + sourceRoot, "VROOLI_SOURCE_ROOT=" + sourceRoot,
+		"VROOLI_RCL_ARTIFACT_ROOT=" + filepath.Join(sourceRoot, ".vrooli", "artifacts", "react-component-library"),
+	})
 	return cmd.CombinedOutput()
 }
 
@@ -37,9 +47,17 @@ func (b PinnedUIBuilder) Build(ctx context.Context, scenarioRoot string) error {
 	if b.Runner == nil {
 		return errors.New("LPBS UI command runner unavailable")
 	}
+	// The desktop owner validates this before packaging, but doing it here
+	// also prevents a long dependency build for a known-invalid project.
+	if _, err := desktopicon.Read(filepath.Join(scenarioRoot, "platforms", "electron", "assets", "icon.png"), 512); err != nil {
+		return fmt.Errorf("select a commit containing LPBS desktop artwork: %w", err)
+	}
+	sourceRoot := filepath.Dir(filepath.Dir(scenarioRoot))
 	uiRoot := filepath.Join(scenarioRoot, "ui")
 	var pkg struct {
-		PackageManager string `json:"packageManager"`
+		PackageManager  string            `json:"packageManager"`
+		Dependencies    map[string]string `json:"dependencies"`
+		DevDependencies map[string]string `json:"devDependencies"`
 	}
 	raw, err := os.ReadFile(filepath.Join(uiRoot, "package.json"))
 	if err != nil {
@@ -51,17 +69,31 @@ func (b PinnedUIBuilder) Build(ctx context.Context, scenarioRoot string) error {
 	if !strings.HasPrefix(pkg.PackageManager, "pnpm@10.34.9+") || !strings.Contains(pkg.PackageManager, "sha512.") {
 		return fmt.Errorf("pinned LPBS UI package manager is not the expected integrity-pinned pnpm 10.34.9: %q", pkg.PackageManager)
 	}
-	version, err := b.Runner.Run(ctx, uiRoot, "pnpm", "--version")
+	version, err := b.Runner.Run(ctx, sourceRoot, uiRoot, "pnpm", "--version")
 	if err != nil {
 		return fmt.Errorf("check pnpm version: %w: %s", err, strings.TrimSpace(string(version)))
 	}
 	if strings.TrimSpace(string(version)) != "10.34.9" {
 		return fmt.Errorf("pnpm version %q does not match source lock metadata", strings.TrimSpace(string(version)))
 	}
-	if output, err := b.Runner.Run(ctx, uiRoot, "pnpm", "install", "--frozen-lockfile"); err != nil {
+	packages, err := uibuild.Requirements(sourceRoot, pkg.Dependencies, pkg.DevDependencies)
+	if err != nil {
+		return err
+	}
+	// Run the package-owned lifecycle from this source snapshot. Keep
+	// generated outputs entirely inside the candidate workspace.
+	for _, dependency := range packages {
+		dir := filepath.Join(sourceRoot, "packages", dependency.Name)
+		for _, command := range dependency.Build {
+			if output, err := b.Runner.Run(ctx, sourceRoot, dir, command...); err != nil {
+				return fmt.Errorf("build pinned shared package %s: %w: %s", dependency.Name, err, strings.TrimSpace(string(output)))
+			}
+		}
+	}
+	if output, err := b.Runner.Run(ctx, sourceRoot, uiRoot, "pnpm", "install", "--frozen-lockfile"); err != nil {
 		return fmt.Errorf("install pinned UI dependencies: %w: %s", err, strings.TrimSpace(string(output)))
 	}
-	if output, err := b.Runner.Run(ctx, uiRoot, "pnpm", "run", "build"); err != nil {
+	if output, err := b.Runner.Run(ctx, sourceRoot, uiRoot, "pnpm", "run", "build"); err != nil {
 		return fmt.Errorf("build pinned LPBS UI: %w: %s", err, strings.TrimSpace(string(output)))
 	}
 	info, err := os.Stat(filepath.Join(uiRoot, "dist"))
@@ -79,25 +111,59 @@ type ExistingBuildOwner struct {
 	Timeout time.Duration
 }
 
-func (b ExistingBuildOwner) Build(ctx context.Context, scenarioName, desktopPath, target string) (BuildResult, error) {
+func candidateSigner(ctx context.Context, scenario, expected string) (*signing.SigningConfig, error) {
+	config, err := signing.NewFileRepository().Get(ctx, scenario)
+	if err != nil {
+		return nil, fmt.Errorf("read %s Linux signing configuration: %w", scenario, err)
+	}
+	if config == nil || !config.Enabled || config.Linux == nil || config.Linux.ManagedKey == nil || strings.TrimSpace(config.Linux.ManagedKey.LogicalID) == "" {
+		return nil, fmt.Errorf("configure managed Linux signing for %s before preparing a candidate", scenario)
+	}
+	key := strings.TrimSpace(config.Linux.GPGKeyID)
+	if (len(key) != 40 && len(key) != 64) || strings.Trim(key, "0123456789abcdefABCDEF") != "" {
+		return nil, fmt.Errorf("configure the full managed Linux signing fingerprint for %s", scenario)
+	}
+	if "gpg:"+key != expected {
+		return nil, fmt.Errorf("the managed Linux signer for %s differs from the reviewed identity", scenario)
+	}
+	return config, nil
+}
+
+func (b ExistingBuildOwner) CheckSigner(ctx context.Context, scenario, expected string) error {
+	cfg, err := candidateSigner(ctx, scenario, expected)
+	if err != nil {
+		return err
+	}
+	result := validation.NewValidator().ValidateForPlatform(cfg, "linux")
+	if result.Valid {
+		// This checks the signing tool and key custody status without
+		// materializing the private key or passphrase.
+		result = validation.NewPrerequisiteChecker().CheckPlatformPrerequisites(ctx, cfg, "linux")
+	}
+	if !result.Valid {
+		if len(result.Errors) > 0 {
+			problem := result.Errors[0]
+			return fmt.Errorf("%s signing is unavailable: %s. %s", scenario, problem.Message, problem.Remediation)
+		}
+		return fmt.Errorf("%s signing prerequisites are unavailable", scenario)
+	}
+	return nil
+}
+
+func (b ExistingBuildOwner) Sign(ctx context.Context, scenario, expected, path string) ([]byte, error) {
+	config, err := candidateSigner(ctx, scenario, expected)
+	if err != nil {
+		return nil, err
+	}
+	return build.SignLinuxCandidate(ctx, config, path)
+}
+
+func (b ExistingBuildOwner) Build(ctx context.Context, scenarioName, desktopPath, target string) (string, error) {
 	if b.Service == nil || b.Store == nil {
-		return BuildResult{}, errors.New("S2D build owner unavailable")
+		return "", errors.New("S2D build owner unavailable")
 	}
 	if target != TargetLinuxX64 {
-		return BuildResult{}, fmt.Errorf("unsupported candidate target %q", target)
-	}
-	config, err := signing.NewFileRepository().Get(ctx, scenarioName)
-	if err != nil || config == nil || !config.Enabled || config.Linux == nil || strings.TrimSpace(config.Linux.GPGKeyID) == "" || config.Linux.ManagedKey == nil {
-		return BuildResult{}, errors.New("configured managed Linux signer is required for candidate materialization")
-	}
-	scriptPath := filepath.Join(desktopPath, "scripts", "sign-linux-artifacts.js")
-	script, err := os.ReadFile(scriptPath)
-	if err != nil {
-		return BuildResult{}, fmt.Errorf("read pinned LPBS signer script: %w", err)
-	}
-	match := regexp.MustCompile(`const GPG_KEY_ID = ["']([^"']+)["']`).FindSubmatch(script)
-	if len(match) != 2 || !strings.EqualFold(strings.TrimSpace(string(match[1])), strings.TrimSpace(config.Linux.GPGKeyID)) {
-		return BuildResult{}, errors.New("pinned LPBS signer script key does not match the configured S2D managed signer")
+		return "", fmt.Errorf("unsupported candidate target %q", target)
 	}
 	id := uuid.NewString()
 	status := build.NewBuildStatus(id, scenarioName, desktopPath, []string{target}, time.Now().UTC())
@@ -109,78 +175,30 @@ func (b ExistingBuildOwner) Build(ctx context.Context, scenarioName, desktopPath
 	}
 	buildCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	status, err = build.ExecuteScenarioBuild(buildCtx, b.Service, b.Store, id, build.ScenarioBuildRequest{ScenarioName: scenarioName, DesktopPath: desktopPath, Platforms: []string{target}, Clean: true, Unsigned: false})
+	status, err := build.ExecuteScenarioBuild(buildCtx, b.Service, b.Store, id, build.ScenarioBuildRequest{ScenarioName: scenarioName, DesktopPath: desktopPath, Platforms: []string{target}, Clean: true, Unsigned: true})
 	if err != nil {
 		if errors.Is(buildCtx.Err(), context.DeadlineExceeded) {
-			return BuildResult{}, errors.New("S2D candidate build timed out")
+			return "", fmt.Errorf("S2D candidate build timed out: %w", context.DeadlineExceeded)
 		}
-		return BuildResult{}, err
+		return "", err
 	}
 	if err := buildCtx.Err(); err != nil {
 		if errors.Is(err, context.DeadlineExceeded) {
-			return BuildResult{}, errors.New("S2D candidate build timed out")
+			return "", fmt.Errorf("S2D candidate build timed out: %w", context.DeadlineExceeded)
 		}
-		return BuildResult{}, err
+		return "", err
 	}
 	if status.Status != "ready" {
-		return BuildResult{}, fmt.Errorf("S2D candidate build status %s: %v", status.Status, status.ErrorLog)
+		return "", fmt.Errorf("S2D candidate build status %s: %v", status.Status, status.ErrorLog)
 	}
 	platform := status.PlatformResults[target]
 	if platform == nil || platform.Status != build.PlatformBuildReady || strings.TrimSpace(platform.Artifact) == "" {
-		return BuildResult{}, errors.New("S2D build owner completed without the requested AppImage")
+		return "", errors.New("S2D build owner completed without the requested AppImage")
 	}
-	return verifyBuiltSignature(platform.Artifact, "gpg:"+strings.TrimSpace(config.Linux.GPGKeyID))
-}
-
-type linuxSigningMetadata struct {
-	Schema    string                         `json:"schema_version"`
-	Platform  string                         `json:"platform"`
-	Artifacts []linuxSigningMetadataArtifact `json:"artifacts"`
-}
-type linuxSigningMetadataArtifact struct {
-	Artifact        string `json:"artifact"`
-	Signature       string `json:"signature"`
-	Platform        string `json:"platform"`
-	Architecture    string `json:"architecture"`
-	SHA512          string `json:"sha512"`
-	SignatureSHA512 string `json:"signature_sha512"`
-}
-
-func verifyBuiltSignature(artifactPath, signerRef string) (BuildResult, error) {
-	artifact, err := os.ReadFile(artifactPath)
-	if err != nil {
-		return BuildResult{}, err
+	if filepath.Dir(platform.Artifact) != filepath.Join(desktopPath, "dist-electron") || filepath.Ext(platform.Artifact) != ".AppImage" {
+		return "", errors.New("the AppImage is outside the isolated candidate build")
 	}
-	signaturePath := artifactPath + ".asc"
-	signature, err := os.ReadFile(signaturePath)
-	if err != nil {
-		return BuildResult{}, fmt.Errorf("signed candidate AppImage signature is unavailable: %w", err)
-	}
-	metadataPath := filepath.Join(filepath.Dir(artifactPath), "linux-update-metadata.json")
-	metadataBytes, err := os.ReadFile(metadataPath)
-	if err != nil {
-		return BuildResult{}, fmt.Errorf("signed candidate AppImage metadata is unavailable: %w", err)
-	}
-	var metadata linuxSigningMetadata
-	if err := json.Unmarshal(metadataBytes, &metadata); err != nil || metadata.Schema != "vrooli.linux-update-metadata.v1" || metadata.Platform != "linux" {
-		return BuildResult{}, errors.New("signed candidate AppImage metadata is invalid")
-	}
-	artifactHash := sha512.Sum512(artifact)
-	signatureHash := sha512.Sum512(signature)
-	artifactSHA, signatureSHA := hex.EncodeToString(artifactHash[:]), hex.EncodeToString(signatureHash[:])
-	matched := 0
-	for _, row := range metadata.Artifacts {
-		if row.Artifact == filepath.Base(artifactPath) {
-			matched++
-			if row.Signature != filepath.Base(signaturePath) || row.Platform != "linux" || row.Architecture != "x64" || row.SHA512 != artifactSHA || row.SignatureSHA512 != signatureSHA {
-				return BuildResult{}, errors.New("signed candidate AppImage metadata does not match the exact bytes or target")
-			}
-		}
-	}
-	if matched != 1 || signerRef == "gpg:" {
-		return BuildResult{}, errors.New("signed candidate AppImage requires one exact metadata row and signer identity")
-	}
-	return BuildResult{ArtifactPath: artifactPath, SignatureDigest: "sha512:" + signatureSHA, SignerRef: signerRef}, nil
+	return platform.Artifact, nil
 }
 
 var _ UIBuilder = PinnedUIBuilder{}

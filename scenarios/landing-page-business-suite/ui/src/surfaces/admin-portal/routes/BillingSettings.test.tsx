@@ -1,12 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { renderWithProviders as render } from "@vrooli/api-base/testing";
 import { BrowserRouter } from 'react-router-dom';
-import { screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from '@testing-library/user-event';
 import { BillingSettings } from './BillingSettings';
 import { AdminAuthProvider } from '../../../app/providers/AdminAuthProvider';
 import { getStripeSettings, updateStripeSettings, getBundleCatalog } from '../../../shared/api';
 import type { BundleCatalogEntry, StripeSettingsResponse } from '../../../shared/api';
+import { getProviderCredentialVersions } from '../../../shared/api/emailReadiness';
 
 vi.mock('../../../app/providers/LandingVariantProvider', () => ({
   useLandingVariant: () => ({
@@ -20,6 +20,8 @@ vi.mock('../../../app/providers/LandingVariantProvider', () => ({
     refresh: vi.fn(),
   }),
 }));
+
+vi.mock('../../../shared/api/emailReadiness', () => ({ getProviderCredentialVersions: vi.fn(() => Promise.resolve({ credential_versions: [], payment_question_refusal: '' })) }));
 
 vi.mock('../../../shared/api', async () => {
   const actual = await vi.importActual<typeof import('../../../shared/api')>('../../../shared/api');
@@ -154,5 +156,11 @@ describe('BillingSettings', () => {
     expect(mockedGetStripeSettings).toHaveBeenCalledTimes(2);
     expect(open).toHaveBeenCalledWith('https://dashboard.stripe.com/test', '_blank', 'noopener,noreferrer');
     expect(window.location.pathname).toBe('/admin/tiers');
+  });
+
+  it('tells the owner when Stripe refuses to answer about payments', async () => {
+    vi.mocked(getProviderCredentialVersions).mockResolvedValueOnce({ credential_versions: [], payment_question_refusal: 'Stripe refuses to answer about payments: the key lacks the right to read Charges' });
+    render(wrap(<BillingSettings />));
+    expect(await screen.findByText(/lacks the right to read Charges/)).toBeInTheDocument();
   });
 });

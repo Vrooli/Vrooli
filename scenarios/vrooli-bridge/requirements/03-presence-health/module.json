@@ -10,7 +10,7 @@
   "requirements": [
     {
       "id": "BRG-P0-003",
-      "title": "Dial-Out Presence \u0026 Health",
+      "title": "Dial-Out Presence & Health",
       "status": "in_progress",
       "prd_ref": "OT-P0-003",
       "category": "core",
@@ -43,6 +43,29 @@
           "phase": "business",
           "status": "implemented",
           "notes": "A node behind NAT/firewall stays reachable for dispatch with no inbound configuration."
+        }
+      ]
+    },
+    {
+      "id": "BRG-READINGS-001",
+      "title": "Readings for every machine",
+      "status": "complete",
+      "prd_ref": "OT-P0-003",
+      "category": "core",
+      "criticality": "P1",
+      "description": "Bridge shall keep the last hour of four basics for each machine and answer its owner",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/readings/store_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/handlers/readings/module_test.go",
+          "phase": "unit",
+          "status": "implemented"
         }
       ]
     }

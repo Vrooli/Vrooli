@@ -100,7 +100,13 @@ func TestHandleCheckoutCreateAndWebhookEndToEnd(t *testing.T) {
 	cfg := DefaultStripeTestConfig().WithKeys("pk_test_handlers", "sk_test_handlers", "whsec_handlers")
 	stripeService := ConfigureStripeService(t, db, cfg, stripeServer)
 
-	session, err := stripeService.CreateCheckoutSession("price_handlers_sub", "/ok", "/cancel", "handler@example.com")
+	// A plan with monthly credits needs an account to put them in: a buyer who
+	// has not signed in and chosen one is refused before Stripe is asked.
+	if _, err := stripeService.CreateCheckoutSession("price_handlers_sub", "/ok", "/cancel", "handler@example.com"); err == nil || !strings.Contains(err.Error(), "included credits") {
+		t.Fatalf("checkout without an account = %v", err)
+	}
+	seedBusinessAccountCreditEmail(t, db, "acct-handler-sub", "handler@example.com")
+	session, err := stripeService.CreateCheckoutSessionForBusinessAccount("price_handlers_sub", "/ok", "/cancel", "handler@example.com", "acct-handler-sub")
 	if err != nil {
 		t.Fatalf("checkout create failed: %v", err)
 	}
@@ -142,6 +148,38 @@ func TestHandleCheckoutCreateAndWebhookEndToEnd(t *testing.T) {
 	_, err = payments.VerifySubscription(context.Background(), connect.NewRequest(&landing_page_business_suite_v1.VerifySubscriptionRequest{UserIdentity: "handler@example.com"}))
 	if err != nil {
 		t.Fatalf("verify subscription: %v", err)
+	}
+}
+
+func TestSignedOutCheckoutBelongsToTheAddressTypedOnThePaymentPage(t *testing.T) {
+	db := setupTestDB(t)
+	stripeServer := newMockStripeServer(t)
+	resetStripeTestData(t, db)
+	productID := upsertTestBundleProduct(t, db, "guest_bundle", "Guest Bundle", "prod_guest", "production", 1000000, 0.001, "credits")
+	insertBundlePrice(t, db, productID, "price_guest_sub", "Guest", "pro", "month", "usd", 5000, false, "", 0, 0, "", 0, 0, 1, 0, "none", sessionTypeSubscription, map[string]interface{}{})
+	cfg := DefaultStripeTestConfig().WithKeys("pk_test_handlers", "sk_test_handlers", "whsec_handlers")
+	stripeService := ConfigureStripeService(t, db, cfg, stripeServer)
+	session, err := stripeService.CreateCheckoutSession("price_guest_sub", "/ok", "/cancel", "")
+	if err != nil {
+		t.Fatalf("checkout create failed: %v", err)
+	}
+	payload, _ := json.Marshal(map[string]interface{}{
+		"id": "evt_guest_checkout", "type": "checkout.session.completed",
+		"data": map[string]interface{}{"object": map[string]interface{}{
+			"id": session.SessionId, "customer_email": nil, "customer_details": map[string]interface{}{"email": "Guest@Example.com"},
+			"subscription": "sub_guest", "amount_total": 5000,
+		}},
+	})
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/webhooks/stripe", bytes.NewReader(payload))
+	req.Header.Set("Stripe-Signature", signStripePayload(t, payload, "", "whsec_handlers"))
+	rec := httptest.NewRecorder()
+	billinghttp.Webhook(billingWebhookDependencies(stripeService)).ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("webhook handler returned %d: %s", rec.Code, rec.Body.String())
+	}
+	var email string
+	if err := db.QueryRow(`SELECT customer_email FROM subscriptions WHERE subscription_id = $1`, "sub_guest").Scan(&email); err != nil || email != "guest@example.com" {
+		t.Fatalf("subscription belongs to %q (%v)", email, err)
 	}
 }
 

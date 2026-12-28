@@ -13,6 +13,7 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/encoding/protojson"
 
+	"scenario-to-cloud/apphealth/apphealthtest"
 	"scenario-to-cloud/domain"
 	"scenario-to-cloud/health"
 	"scenario-to-cloud/persistence"
@@ -32,6 +33,7 @@ func newHealthTestServer(t *testing.T, name string) (*Server, *persistence.Repos
 	srv.sshRunner = &FakeSSHRunner{DefaultErr: errors.New("dial tcp 203.0.113.10:22: connection refused")}
 	srv.dnsService = nil
 	srv.tlsService = nil
+	srv.asker = apphealthtest.New(t).Asker()
 	previous := evaluateFreshnessForHealth
 	evaluateFreshnessForHealth = func(*Server, context.Context, *domain.Deployment, domain.CloudManifest) *domain.FreshnessStatus {
 		return &domain.FreshnessStatus{Status: domain.FreshnessUnknown, Summary: "not evaluated in tests"}

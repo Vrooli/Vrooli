@@ -36,7 +36,8 @@ func (fakeRegistrar) FindNodeByPairingCorrelation(context.Context, string) (stri
 	return "", internalpairing.ErrCodeNotFound
 }
 
-func (fakeRegistrar) UpdateNodeScopes(context.Context, string, []string) error { return nil }
+func (fakeRegistrar) AddNodeScopes(context.Context, string, []string) error { return nil }
+func (fakeRegistrar) NodeName(context.Context, string) (string, error)      { return "node", nil }
 
 func newHandler(t *testing.T) *connectHandler {
 	t.Helper()

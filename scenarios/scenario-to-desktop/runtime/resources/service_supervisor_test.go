@@ -52,6 +52,14 @@ func TestServiceSupervisorStartsOnlyVerifiedPlanService(t *testing.T) {
 		},
 	}}}
 	supervisor := NewServiceSupervisor(root, filepath.Join(root, "app-data"))
+	plan.Resources[0].Service.StartupDeferred = true
+	if err := supervisor.Start(context.Background(), plan); err != nil {
+		t.Fatal(err)
+	}
+	if s := supervisor.Statuses()["fixture"]; s.Running || s.PID != 0 || s.Observation.Readiness != "deferred" {
+		t.Fatalf("optional resource unexpectedly active %+v", s)
+	}
+	plan.Resources[0].Service.StartupDeferred = false
 	if err := supervisor.Start(context.Background(), plan); err != nil {
 		t.Fatalf("Start: %v", err)
 	}

@@ -61,6 +61,7 @@ const capacitorVersion = "6.1.0"
 
 type projectConfig struct {
 	NativeProfile string
+	Branded       bool
 	PackageName   string
 	AppName       string
 	VersionName   string
@@ -84,6 +85,7 @@ type GeneratedProject struct {
 	ProjectPath  string    `json:"project_path"`
 	SourceRef    string    `json:"source_ref"`
 	SourceDigest string    `json:"source_digest,omitempty"`
+	Branded      bool      `json:"branded_icon"`
 	PackageName  string    `json:"package_name"`
 	AppName      string    `json:"app_name"`
 	TargetSDK    int       `json:"target_sdk"`
@@ -99,6 +101,9 @@ func (b Builder) Generate(ctx context.Context, request deliveryramp.BuildRequest
 }
 
 func (b Builder) Build(ctx context.Context, request deliveryramp.BuildRequest) (deliveryramp.Artifact, error) {
+	if request.Parameters["store_prep"] == "true" && request.Parameters["signing"] != "required" {
+		return deliveryramp.Artifact{}, fmt.Errorf("store preparation requires signing=required for builds")
+	}
 	generated, config, err := b.prepareProject(ctx, request)
 	if err != nil {
 		return deliveryramp.Artifact{}, err
@@ -217,10 +222,17 @@ func (b Builder) prepareProject(ctx context.Context, request deliveryramp.BuildR
 		return GeneratedProject{}, projectConfig{}, fmt.Errorf("Android build context is required")
 	}
 	if request.Parameters["project_kind"] == "native" {
+		if request.Parameters["store_prep"] == "true" {
+			return GeneratedProject{}, projectConfig{}, fmt.Errorf("store_prep accepts web bundles only. Native projects own their launcher artwork")
+		}
 		return b.prepareNativeProject(ctx, request)
 	}
 	if kind := request.Parameters["project_kind"]; kind != "" && kind != "web" {
 		return GeneratedProject{}, projectConfig{}, fmt.Errorf("unknown Android project_kind %q", kind)
+	}
+	icon, err := deliveryramp.MobileIdentity(request, "package_name")
+	if err != nil {
+		return GeneratedProject{}, projectConfig{}, err
 	}
 	parameters := cloneParameters(request.Parameters)
 	loadAssignedBrand(ctx, parameters)
@@ -245,10 +257,22 @@ func (b Builder) prepareProject(ctx context.Context, request deliveryramp.BuildR
 	if err != nil {
 		return GeneratedProject{}, projectConfig{}, err
 	}
-	digest := sha256.Sum256([]byte(channel + "\x00" + request.SourceRef + "\x00" + bundleDigest + "\x00" + config.PackageName + "\x00" + strconv.Itoa(config.TargetSDK) + "\x00" + config.BrandID + "\x00" + config.Primary))
+	config.Branded = icon != nil
+	identity, err := json.Marshal(config)
+	if err != nil {
+		return GeneratedProject{}, projectConfig{}, err
+	}
+	digest := sha256.Sum256([]byte(channel + "\x00" + request.SourceRef + "\x00" + bundleDigest + "\x00" + string(identity)))
 	projectRoot := filepath.Join(root, hex.EncodeToString(digest[:8]))
 	if err := renderProject(projectRoot, request.SourceRef, config); err != nil {
 		return GeneratedProject{}, projectConfig{}, err
+	}
+	if icon != nil {
+		for path, size := range map[string]int{"app/src/main/res/drawable-xxxhdpi/ic_launcher_legacy.png": 192, "store/google-play-icon.png": 512} {
+			if err := deliveryramp.WriteMobileIcon(filepath.Join(projectRoot, path), icon, size); err != nil {
+				return GeneratedProject{}, projectConfig{}, err
+			}
+		}
 	}
 	if err := deliveryramp.StampMobileDistribution(filepath.Join(projectRoot, "app/src/main/assets/public"), channel); err != nil {
 		return GeneratedProject{}, projectConfig{}, err
@@ -256,7 +280,7 @@ func (b Builder) prepareProject(ctx context.Context, request deliveryramp.BuildR
 	if err := deliveryramp.StampMobileDistribution(filepath.Join(projectRoot, "web"), channel); err != nil {
 		return GeneratedProject{}, projectConfig{}, err
 	}
-	return GeneratedProject{ProjectPath: projectRoot, SourceRef: request.SourceRef, PackageName: config.PackageName, AppName: config.AppName, TargetSDK: config.TargetSDK, BrandID: config.BrandID, BrandName: config.BrandName, BrandSource: config.BrandSource, GeneratedAt: b.now()}, config, nil
+	return GeneratedProject{Branded: config.Branded, ProjectPath: projectRoot, SourceRef: request.SourceRef, PackageName: config.PackageName, AppName: config.AppName, TargetSDK: config.TargetSDK, BrandID: config.BrandID, BrandName: config.BrandName, BrandSource: config.BrandSource, GeneratedAt: b.now()}, config, nil
 }
 
 func RenderProject(projectRoot, webRoot, packageName, appName string, targetSDK int) error {
@@ -341,10 +365,10 @@ func renderProject(projectRoot, webRoot string, config projectConfig) error {
 		"gradle.properties":                                    "android.useAndroidX=true\nandroid.nonTransitiveRClass=true\nandroid.suppressUnsupportedCompileSdk=36\n",
 		"app/build.gradle":                                     fmt.Sprintf("plugins { id 'com.android.application' }\n\nandroid { namespace '%s'; compileSdk %d; buildToolsVersion '35.0.0'\n defaultConfig { applicationId '%s'; minSdk 26; targetSdk %d; versionCode %d; versionName '%s' }\n signingConfigs { release { def path = System.getProperty('vrooli.android.signing.properties', '') ; if (path) { def p = new Properties(); file(path).withInputStream { p.load(it) }; storeFile file(p['storeFile']); storePassword p['storePassword']; keyAlias p['keyAlias']; keyPassword p['keyPassword'] } } }\n buildTypes { release { signingConfig signingConfigs.release; minifyEnabled false } }\n compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }\n}\n\ndependencies { implementation 'com.capacitorjs:core:%s'; implementation 'androidx.appcompat:appcompat:1.7.0' }\n", config.PackageName, config.TargetSDK, config.PackageName, config.TargetSDK, config.VersionCode, config.VersionName, capacitorVersion),
 		"app/src/main/AndroidManifest.xml":                     fmt.Sprintf("<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\"><uses-permission android:name=\"android.permission.INTERNET\"/><uses-permission android:name=\"android.permission.POST_NOTIFICATIONS\"/><application android:usesCleartextTraffic=\"true\" android:theme=\"@style/AppTheme\" android:label=\"%s\" android:icon=\"@drawable/ic_launcher_legacy\"><activity android:name=\".MainActivity\" android:exported=\"true\"><intent-filter><action android:name=\"android.intent.action.MAIN\"/><category android:name=\"android.intent.category.LAUNCHER\"/></intent-filter><intent-filter><action android:name=\"android.intent.action.VIEW\"/><category android:name=\"android.intent.category.DEFAULT\"/><category android:name=\"android.intent.category.BROWSABLE\"/><data android:scheme=\"vrooli-hello\" android:host=\"home\"/></intent-filter><intent-filter><action android:name=\"android.intent.action.SEND\"/><category android:name=\"android.intent.category.DEFAULT\"/><data android:mimeType=\"text/plain\"/></intent-filter><meta-data android:name=\"android.app.shortcuts\" android:resource=\"@xml/shortcuts\"/></activity></application></manifest>\n", xmlEscape(config.AppName)),
-		"app/src/main/res/values/styles.xml":                   fmt.Sprintf("<resources><style name=\"AppTheme\" parent=\"android:style/Theme.Material.Light.NoActionBar\"><item name=\"android:fontFamily\">sans</item><item name=\"android:colorAccent\">%s</item><item name=\"android:windowSplashScreenBackground\">%s</item><item name=\"android:windowSplashScreenAnimatedIcon\">@drawable/ic_launcher_legacy</item></style></resources>\n", config.Accent, config.Background),
+		"app/src/main/res/values/styles.xml":                   fmt.Sprintf("<resources><style name=\"AppTheme\" parent=\"Theme.AppCompat.Light.NoActionBar\"><item name=\"android:fontFamily\">sans</item><item name=\"android:colorAccent\">%s</item><item name=\"android:windowSplashScreenBackground\">%s</item><item name=\"android:windowSplashScreenAnimatedIcon\">@drawable/ic_launcher_legacy</item></style></resources>\n", config.Accent, config.Background),
 		"app/src/main/res/values/colors.xml":                   fmt.Sprintf("<resources><color name=\"brand_primary\">%s</color><color name=\"brand_secondary\">%s</color><color name=\"brand_accent\">%s</color><color name=\"brand_background\">%s</color><color name=\"brand_text\">%s</color></resources>\n", config.Primary, config.Secondary, config.Accent, config.Background, config.TextColor),
-		"app/src/main/res/values/branding.xml":                 fmt.Sprintf("<resources><string name=\"brand_source\">%s</string><string name=\"brand_name\">%s</string></resources>\n", xmlEscape(config.BrandSource), xmlEscape(config.BrandName)),
-		"app/src/main/res/values/strings.xml":                  fmt.Sprintf("<resources><string name=\"shortcut_home_short\">%s</string><string name=\"shortcut_home_long\">Open %s</string></resources>\n", xmlEscape(config.AppName), xmlEscape(config.AppName)),
+		"app/src/main/res/values/branding.xml":                 fmt.Sprintf("<resources><string name=\"brand_source\">%s</string><string name=\"brand_name\">%s</string></resources>\n", resourceString(config.BrandSource), resourceString(config.BrandName)),
+		"app/src/main/res/values/strings.xml":                  fmt.Sprintf("<resources><string name=\"shortcut_home_short\">%s</string><string name=\"shortcut_home_long\">Open %s</string></resources>\n", resourceString(config.AppName), resourceString(config.AppName)),
 		"app/src/main/res/drawable/ic_launcher_foreground.xml": fmt.Sprintf("<vector xmlns:android=\"http://schemas.android.com/apk/res/android\" android:width=\"108dp\" android:height=\"108dp\" android:viewportWidth=\"108\" android:viewportHeight=\"108\"><path android:fillColor=\"%s\" android:pathData=\"M54,8A46,46 0,1 0,54 100A46,46 0,1 0,54 8\"/><path android:fillColor=\"%s\" android:pathData=\"M30,54L48,72L80,36L73,29L48,58L37,47Z\"/></vector>\n", config.Primary, config.Accent),
 		"app/src/main/res/drawable/ic_launcher_legacy.xml":     fmt.Sprintf("<vector xmlns:android=\"http://schemas.android.com/apk/res/android\" android:width=\"48dp\" android:height=\"48dp\" android:viewportWidth=\"48\" android:viewportHeight=\"48\"><path android:fillColor=\"%s\" android:pathData=\"M24,2A22,22 0,1 0,24 46A22,22 0,1 0,24 2\"/><path android:fillColor=\"%s\" android:pathData=\"M11,24L20,33L37,14L33,10L20,25L15,20Z\"/></vector>\n", config.Primary, config.Accent),
 		"app/src/main/res/drawable/ic_notification.xml":        "<vector xmlns:android=\"http://schemas.android.com/apk/res/android\" android:width=\"24dp\" android:height=\"24dp\" android:viewportWidth=\"24\" android:viewportHeight=\"24\"><path android:fillColor=\"#FFFFFFFF\" android:pathData=\"M12,2A10,10 0,1 0,12 22A10,10 0,1 0,12 2\"/></vector>\n",
@@ -356,6 +380,14 @@ import com.getcapacitor.BridgeActivity;
 
 public final class MainActivity extends BridgeActivity {}
 `, config.PackageName),
+	}
+	if config.Branded {
+		delete(files, "app/src/main/res/drawable/ic_launcher_legacy.xml")
+		delete(files, "app/src/main/res/drawable/ic_launcher_foreground.xml")
+		scheme := strings.ReplaceAll(config.PackageName, "_", "-")
+		for _, path := range []string{"app/src/main/AndroidManifest.xml", "app/src/main/res/xml/shortcuts.xml"} {
+			files[path] = strings.ReplaceAll(files[path], "vrooli-hello", scheme)
+		}
 	}
 	if sdkRoot := governedSDKRoot(); sdkRoot != "" {
 		files["local.properties"] = "sdk.dir=" + strings.ReplaceAll(filepath.ToSlash(sdkRoot), "\\", "\\\\") + "\n"
@@ -494,6 +526,9 @@ func digestBundle(source string) (string, error) {
 		if info.IsDir() {
 			return nil
 		}
+		if !info.Mode().IsRegular() {
+			return fmt.Errorf("bundle assets must be regular files: %s", path)
+		}
 		relative, err := filepath.Rel(source, path)
 		if err != nil {
 			return err
@@ -548,6 +583,10 @@ func (b Builder) now() time.Time {
 		return b.Now().UTC()
 	}
 	return time.Now().UTC()
+}
+
+func resourceString(value string) string {
+	return xmlEscape(strings.NewReplacer("\\", "\\\\", "'", "\\'", "\"", "\\\"", "@", "\\@", "?", "\\?").Replace(value))
 }
 
 func xmlEscape(value string) string {

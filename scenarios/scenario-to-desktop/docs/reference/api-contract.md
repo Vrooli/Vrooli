@@ -23,6 +23,7 @@ file or WebSocket payload; their metadata and lifecycle operations are RPCs.
 | Signing | prerequisites, certificate discovery, Linux key generation, config CRUD, platform patch/delete, validate, readiness | `domain.SigningService` |
 | Preflight/config | bundle preflight, manifest generation, scenario metadata/config generation | `domain.PreflightService`, `domain.ConfigService` |
 | Deployment integration | No REST administration routes. Deploy-target configuration, connectivity checks, and readiness evidence are unary RPCs; pipeline release work uses the same durable repository internally. | `domain.DeployTargetService`; deployment-manager owns cross-ramp distribution and promotion |
+| App releases | No REST routes. Planning and publishing a packaged app, and the list of apps, are unary RPCs. A plan changes nothing. Publishing carries out one plan by its digest, and only for a signed-in person with `scenario-to-desktop:destructive`; agents and services are refused. An app that has not started from its package cannot be published. | `domain.AppReleaseService` |
 | Scenario/state | No REST state administration routes. Desktop status and state load/save/delete/check/log/invalidate operations are unary RPCs. | `domain.OperationsService.ListDesktopScenarioStatus`, `StateService` |
 | Telemetry | No REST administration routes. Ingest, summary, insights, tail, and deletion are unary RPCs; raw JSONL download remains HTTP streaming. | `TelemetryService` |
 | Evidence | local desktop session start/list/get/heartbeat/launch/artifact/control/stop and capture list/summary/delete | `domain.EvidenceService`; capture file/download and VNC WebSocket remain HTTP streams |
@@ -178,20 +179,19 @@ Relationships: Tracks builds per scenario.
 
 ## Release Authority
 
-scenario-to-desktop holds no release authority. It builds, packages, signs, and publishes; `deployment-manager` decides whether publishing is allowed and records what shipped. See [ADR-005](../../../deployment-manager/docs/decisions/005-governance-plane-boundary.md).
-
-This scenario calls deployment-manager. deployment-manager does not drive this pipeline.
+Desktop builds, signs and stages installer bytes. Deployment Manager owns public visibility and records what shipped. A staged upload alone leaves the website unchanged.
 
 ### Outbound Calls To deployment-manager
 
 | Endpoint | When | Purpose |
 |----------|------|---------|
-| `POST /api/v1/profiles/{id}/approvals` | After a platform build is validated | Record an approval decision |
-| `GET /api/v1/profiles/{id}/release-gate?commit=` | Before publishing | Ask whether publishing is allowed for this commit |
+| `ApprovalsService.CheckReleaseGate` (Connect) | Before standalone upload and while awaiting a decision | Verify profile, commit, overall readiness and approval of every artifact platform |
 | `POST /api/v1/bundles/export` | During manifest generation | Generate a bundle manifest for the target tier |
 | `EvidenceService.ReportTargetVerdict` (Connect) | After a desktop journey settles, when reporting is configured | Send the target disposition and producer-held capture references; no artifact bytes or local paths cross the boundary |
 
-The gate response is authoritative. When the gate refuses, the pipeline stops and reports the named missing gate. Do not publish on a gate error, and do not treat an unreachable deployment-manager as an implicit allow.
+Standalone uploads require a deployment profile, source commit and existing approval records. The operator must provision the declared `scenario-to-desktop-deployment-reader` service identity for read access. Only Deployment Manager can create and decide reviews. A missing platform, rejected decision, unavailable service or expired wait stops the upload. Release-bound staging uses the existing candidate, destination, qualification and readiness binding. Only the website adapter can promote a staged set.
+
+Preview setup with `scenario-authenticator service-principals sync --only scenario-to-desktop-deployment-reader`. This scope requires a password-authenticated administrator under the current issuance policy. The builder checks the credential authority on the next request after issuance. No builder restart is required.
 
 The generated bundle carries scenario peer policies and versions without
 static port bindings. The runtime shim resolves a peer at call time, preferring

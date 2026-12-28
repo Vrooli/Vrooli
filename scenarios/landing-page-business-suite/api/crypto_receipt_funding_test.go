@@ -149,6 +149,9 @@ func TestDeploymentAndAnalyticsRoutesRequireTheirOwnServiceRole(t *testing.T) {
 	principalFor := func(role principalrole.Role, source string) apiidentity.Principal {
 		return apiidentity.Principal{Kind: apiidentity.ActorService, Subject: role.Principal(source), Verified: true, Audience: role.Audience, Scopes: []string{role.Scope}}
 	}
+	owner := func(s *Server, next http.HandlerFunc) http.HandlerFunc { return s.requireReleaseOwner(next) }
+	require.Equal(t, http.StatusForbidden, request(staticServicePrincipalVerifier{principal: principalFor(lpbsidentity.ScenarioToDesktopDeployment, "scenario-to-desktop")}, owner))
+	require.Equal(t, http.StatusNoContent, request(staticServicePrincipalVerifier{principal: principalFor(lpbsidentity.DeploymentManagerRelease, "deployment-manager")}, owner))
 	deployment := func(s *Server, next http.HandlerFunc) http.HandlerFunc { return s.requireDeploymentPrincipal(next) }
 	metrics := func(s *Server, next http.HandlerFunc) http.HandlerFunc { return s.requireMetricsReader(next) }
 	recovery := func(s *Server, next http.HandlerFunc) http.HandlerFunc { return s.requireAdminRecovery(next) }

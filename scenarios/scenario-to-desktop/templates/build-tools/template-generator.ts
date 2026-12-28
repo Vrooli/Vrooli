@@ -24,6 +24,7 @@ interface DesktopConfig {
     homepage?: string;
     icon?: string;
     license: string;
+    license_text?: string;
     app_id: string;
     app_url?: string;
 
@@ -85,7 +86,7 @@ interface DesktopConfig {
     };
 
     // Platform targets
-    platforms: ('win' | 'mac' | 'linux')[];
+    platforms: string[]; // OS names or concrete targets, e.g. darwin-arm64.
 
     // Output configuration
     output_path: string;
@@ -327,6 +328,7 @@ class DesktopTemplateGenerator {
         // but generated desktop apps don't need them - they get their own configs via generation.
         const devOnlyFiles = new Set([
             'package.json',        // Dev-only package (distinct from package.json.template)
+            'package-lock.json',   // npm owns the app's lock for the rendered manifest.
             'tsconfig.dev.json',   // Dev-only tsconfig for template development (uses rootDir: ".")
             'vitest.config.ts',    // Dev-only test config for template module unit tests
             'eslint.config.js',    // Dev-only ESLint config
@@ -436,6 +438,12 @@ class DesktopTemplateGenerator {
     
     private buildTemplateVariables(templateConfig: any): Record<string, any> {
         const currentYear = new Date().getFullYear();
+        // A cross-build must not claim a second architecture whose service
+        // binaries were never staged. Keep both for unspecified Mac targets.
+        const mac = new Set((this.config.platforms ?? []).flatMap(target => {
+            const match = /^(?:darwin|mac|macos)-(arm64|amd64|x64)$/.exec(target);
+            return match ? [match[1] === 'arm64' ? 'arm64' : 'x64'] : [];
+        }));
         const templateVariables = templateConfig.template_variables ?? {};
         const channel = this.config.distribution_channel === undefined ? 'direct' : this.config.distribution_channel;
         if (!['direct', 'apple-store', 'google-play', 'microsoft-store'].includes(channel)) {
@@ -447,6 +455,7 @@ class DesktopTemplateGenerator {
             // values below remain authoritative. Configurable presentation
             // fields use explicit caller > selected template > safe fallback.
             ...templateVariables,
+            MAC_ARCHITECTURES: JSON.stringify(mac.size ? [...mac] : ['x64', 'arm64']),
             MAC_USAGE_DESCRIPTIONS: JSON.stringify(this.config.features?.microphone === true || this.config.scenario_name === 'portal'
                 ? { NSMicrophoneUsageDescription: 'Use the microphone for voice commands and dictation when you start voice input.' }
                 : {}),
@@ -986,72 +995,10 @@ exports.default = async function notarizing(context) {
 
         await fs.mkdir(assetsDir, { recursive: true });
 
-        // Create placeholder icon files (fixed size list prevents injection)
-        const iconSizes = [16, 32, 48, 128, 256, 512, 1024];
-        let usedCustomIcon = false;
-
-        // Attempt to use a custom icon if provided
-        if (this.config.icon) {
-            const customIconPath = path.resolve(this.config.icon);
-            try {
-                const stat = await fs.stat(customIconPath);
-                if (!stat.isFile()) {
-                    throw new Error('Custom icon is not a file');
-                }
-                if (!customIconPath.toLowerCase().endsWith('.png')) {
-                    throw new Error('Custom icon must be a .png file');
-                }
-
-                for (const size of iconSizes) {
-                    const targetPath = path.join(assetsDir, `icon-${size}x${size}.png`);
-                    if (!targetPath.startsWith(assetsDir)) {
-                        throw new Error('Invalid icon path detected');
-                    }
-                    if (path.resolve(customIconPath) !== path.resolve(targetPath)) {
-                        await fs.copyFile(customIconPath, targetPath);
-                    }
-                }
-
-                const mainIconPath = path.join(assetsDir, 'icon.png');
-                if (!mainIconPath.startsWith(assetsDir)) {
-                    throw new Error('Invalid platform icon path detected');
-                }
-                if (path.resolve(customIconPath) !== path.resolve(mainIconPath)) {
-                    await fs.copyFile(customIconPath, mainIconPath);
-                }
-
-                usedCustomIcon = true;
-                console.log(`🎨 Copied custom icon from ${customIconPath}`);
-            } catch (error) {
-                console.log(`⚠️  Custom icon unusable, falling back to placeholder icons (${error})`);
-            }
-        }
-
-        if (!usedCustomIcon) {
-            for (const size of iconSizes) {
-                const iconData = this.generatePlaceholderIcon(size);
-                const iconPath = path.join(assetsDir, `icon-${size}x${size}.png`);
-
-                // Verify the icon path is still within assetsDir
-                if (!iconPath.startsWith(assetsDir)) {
-                    throw new Error('Invalid icon path detected');
-                }
-
-                await fs.writeFile(iconPath, iconData);
-            }
-
-            // Create main icon.png (512x512) - electron-builder will convert to ICO/ICNS as needed
-            // We don't generate .ico or .icns placeholders because electron-builder requires
-            // specific multi-resolution formats that are complex to generate properly
-            const mainIconPath = path.join(assetsDir, 'icon.png');
-            if (!mainIconPath.startsWith(assetsDir)) {
-                throw new Error('Invalid platform icon path detected');
-            }
-            await fs.writeFile(mainIconPath, this.generatePlaceholderIcon(512));
-        }
-        
+        // Brand Manager owns existing artwork. Go generation handles custom
+        // sources and missing sizes before handing the wrapper to the builder.
         // Create license file
-        const licenseContent = `${this.config.app_display_name}
+        const mit = `${this.config.app_display_name}
 Copyright (c) ${new Date().getFullYear()} ${this.config.author}
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -1072,100 +1019,12 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.`;
 
-        await fs.writeFile(path.join(assetsDir, 'license.txt'), licenseContent);
+        const notice = this.config.license_text || (this.config.license === 'MIT' ? mit : this.config.license);
+        await fs.writeFile(path.join(assetsDir, 'license.txt'), notice);
         
-        console.log('🎨 Generated assets and icons');
+        console.log('🎨 Prepared assets directory and license');
     }
     
-    private generatePlaceholderIcon(size: number): Buffer {
-        // Emit a placeholder at the EXACT requested size. Using one size for every
-        // name (the old Math.max(size, 256)) shipped a 256x256 file under a
-        // 16x16 name, which brand-manager's declared-icon-targets rule rejects and
-        // which looks like a real icon. The placeholder bytes are registered in
-        // brand-manager's placeholder-hash registry so validation flags them.
-        return this.createMinimalPNG(size, size);
-    }
-
-    private createMinimalPNG(width: number, height: number): Buffer {
-        // Create a minimal PNG file with specified dimensions
-        // This generates a solid gray image that's valid for electron-builder
-
-        // PNG uses scanlines with a filter byte, so each row is (width * 4 + 1) bytes for RGBA
-        const bytesPerPixel = 4; // RGBA
-        const bytesPerRow = width * bytesPerPixel + 1; // +1 for filter byte
-        const rawData = Buffer.alloc(height * bytesPerRow);
-
-        // Fill with filter byte 0 (None) and gray pixels (0x80808080 = medium gray, opaque)
-        for (let y = 0; y < height; y++) {
-            const rowStart = y * bytesPerRow;
-            rawData[rowStart] = 0; // Filter byte: None
-
-            for (let x = 0; x < width; x++) {
-                const pixelStart = rowStart + 1 + x * bytesPerPixel;
-                rawData[pixelStart] = 0x80;     // R: medium gray
-                rawData[pixelStart + 1] = 0x80; // G: medium gray
-                rawData[pixelStart + 2] = 0x80; // B: medium gray
-                rawData[pixelStart + 3] = 0xFF; // A: fully opaque
-            }
-        }
-
-        // Compress the raw data using deflate (zlib)
-        const zlib = require('zlib');
-        const compressedData = zlib.deflateSync(rawData, { level: 9 });
-
-        // Build PNG file structure
-        const chunks: Buffer[] = [];
-
-        // PNG signature
-        chunks.push(Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]));
-
-        // IHDR chunk
-        chunks.push(this.createPNGChunk('IHDR', this.createIHDR(width, height)));
-
-        // IDAT chunk (compressed image data)
-        chunks.push(this.createPNGChunk('IDAT', compressedData));
-
-        // IEND chunk
-        chunks.push(this.createPNGChunk('IEND', Buffer.alloc(0)));
-
-        return Buffer.concat(chunks);
-    }
-
-    private createIHDR(width: number, height: number): Buffer {
-        const ihdr = Buffer.alloc(13);
-        ihdr.writeUInt32BE(width, 0);       // Width
-        ihdr.writeUInt32BE(height, 4);      // Height
-        ihdr.writeUInt8(8, 8);              // Bit depth
-        ihdr.writeUInt8(6, 9);              // Color type: RGBA
-        ihdr.writeUInt8(0, 10);             // Compression method
-        ihdr.writeUInt8(0, 11);             // Filter method
-        ihdr.writeUInt8(0, 12);             // Interlace method
-        return ihdr;
-    }
-
-    private createPNGChunk(type: string, data: Buffer): Buffer {
-        const length = Buffer.alloc(4);
-        length.writeUInt32BE(data.length, 0);
-
-        const typeBuffer = Buffer.from(type, 'ascii');
-        const crc = this.crc32(Buffer.concat([typeBuffer, data]));
-        const crcBuffer = Buffer.alloc(4);
-        crcBuffer.writeUInt32BE(crc >>> 0, 0);
-
-        return Buffer.concat([length, typeBuffer, data, crcBuffer]);
-    }
-
-    private crc32(data: Buffer): number {
-        let crc = 0xFFFFFFFF;
-        for (let i = 0; i < data.length; i++) {
-            crc = crc ^ data[i];
-            for (let j = 0; j < 8; j++) {
-                crc = (crc >>> 1) ^ (0xEDB88320 & -(crc & 1));
-            }
-        }
-        return crc ^ 0xFFFFFFFF;
-    }
-
     private async copyUIDistFiles(): Promise<void> {
         // Check if scenario_dist_path is provided and valid
         const configured = this.config.scenario_dist_path;

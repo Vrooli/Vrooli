@@ -95,6 +95,63 @@ func TestSystemdInstall_WritesUnitAndConvergesState(t *testing.T) {
 	}, runner.argvStrings())
 }
 
+func TestALinuxServiceStartsWithoutALoginAndThatIsPutBack(t *testing.T) {
+	ctx := context.Background()
+	rig := func(t *testing.T, lingers bool) (systemdManager, *fakeRunner, *bool, string) {
+		runner, dir := &fakeRunner{outputs: map[string]string{"show-user": "State=active\n"}}, t.TempDir()
+		return systemdManager{runner: runner, unitDir: func() (string, error) { return dir, nil }, lingers: func() bool { return lingers }}, runner, &lingers, filepath.Join(dir, "state", "receipt")
+	}
+	const on, off = "loginctl enable-linger", "loginctl disable-linger"
+
+	t.Run("switched on by us", func(t *testing.T) {
+		m, runner, lingers, receipt := rig(t, false)
+		require.Equal(t, BootStartOff, m.BootStart(installDef()))
+		require.NoError(t, m.StartAtBoot(ctx, installDef(), receipt))
+		// Naming no user asks only for oneself, which needs no administrator.
+		require.Equal(t, []string{on}, runner.argvStrings())
+		*lingers = true
+		require.Equal(t, BootStartOn, m.BootStart(installDef()))
+		runner.outputs["show-user"] = "State=lingering\n"
+		require.ErrorIs(t, m.UndoStartAtBoot(ctx, receipt), ErrNobodySignedIn)
+		require.NotContains(t, runner.argvStrings(), off)
+		runner.outputs["show-user"] = "State=active\n"
+		require.NoError(t, m.UndoStartAtBoot(ctx, receipt))
+		require.Contains(t, runner.argvStrings(), off)
+		require.NoFileExists(t, receipt)
+	})
+	t.Run("already on", func(t *testing.T) {
+		m, runner, _, receipt := rig(t, true)
+		require.NoError(t, m.StartAtBoot(ctx, installDef(), receipt))
+		require.NoError(t, m.UndoStartAtBoot(ctx, receipt))
+		require.Empty(t, runner.calls)
+	})
+	t.Run("needed by something newer", func(t *testing.T) {
+		m, runner, lingers, receipt := rig(t, false)
+		require.NoError(t, m.StartAtBoot(ctx, installDef(), receipt))
+		*lingers = true
+		dir, _ := m.unitDir()
+		require.NoError(t, os.MkdirAll(filepath.Join(dir, "default.target.wants"), 0o700))
+		require.NoError(t, os.WriteFile(filepath.Join(dir, "default.target.wants", "other.service"), nil, 0o600))
+		require.NoError(t, m.UndoStartAtBoot(ctx, receipt))
+		require.NotContains(t, runner.argvStrings(), off)
+		require.NoFileExists(t, receipt)
+	})
+	t.Run("not allowed", func(t *testing.T) {
+		m, runner, _, receipt := rig(t, false)
+		runner.errors = map[string]error{"enable-linger": errors.New("not allowed")}
+		require.Error(t, m.StartAtBoot(ctx, installDef(), receipt))
+		require.NoFileExists(t, receipt)
+	})
+}
+
+func TestAMacServiceStartsWithoutALoginOnlyAsADaemon(t *testing.T) {
+	for domain, want := range map[string]BootStart{"gui/501": BootStartNever, "user/501": BootStartOn} {
+		m := launchdManager{domain: func() string { return domain }, runner: &fakeRunner{}}
+		require.Equal(t, want, m.BootStart(installDef()), domain)
+		require.Equal(t, want == BootStartOn, m.StartAtBoot(context.Background(), installDef(), "") == nil, domain)
+	}
+}
+
 func TestSystemdSystemScopeUsesMachineUnitAndManager(t *testing.T) {
 	d := installDef()
 	d.Name = "vrooli-bridge-provisioner"

@@ -14,8 +14,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"connectrpc.com/connect"
 	"landing-page-business-suite/cli/internal/support"
+
+	"connectrpc.com/connect"
 
 	"github.com/vrooli/cli-core/cliapp"
 	"github.com/vrooli/cli-core/cliutil"
@@ -35,14 +36,12 @@ func Register(deps support.Dependencies) cliapp.CommandGroup {
 		{Name: "admin-download-artifacts-presign-upload", Method: "POST", Path: "/admin/download-artifacts/presign-upload", Description: "Presign upload for artifact"},
 		{Name: "admin-download-artifacts-commit", Method: "POST", Path: "/admin/download-artifacts/commit", Description: "Commit download artifact"},
 		{Name: "admin-download-artifacts-presign-get", Method: "GET", Path: "/admin/download-artifacts/{artifact_id}/presign-get", Description: "Presign get for artifact"},
-		{Name: "admin-download-assets-apply", Method: "POST", Path: "/admin/download-assets/apply", Description: "Apply download artifact"},
-		{Name: "admin-download-assets-set-current", Method: "POST", Path: "/admin/download-assets/set-current", Description: "Set artifact as current"},
 	})
 	commands = append(commands, listAppsCommand(deps), createAppCommand(deps), saveAppCommand(deps), deleteAppCommand(deps))
 	commands = append(commands, cliapp.Command{
 		Name:        "admin-downloads-upload-managed",
 		NeedsAPI:    true,
-		Description: "Upload + apply managed artifact (presign → upload → commit → apply)",
+		Description: "Stage a managed artifact for promotion in Deployment Manager",
 		Run:         func(args []string) error { return runUploadManaged(deps, args) },
 	})
 	return cliapp.CommandGroup{Title: "Admin Commerce - Downloads", Commands: commands}
@@ -179,14 +178,9 @@ func runUploadManaged(deps support.Dependencies, args []string) error {
 	appKey := fs.String("app-key", "", "Download app key")
 	platform := fs.String("platform", "", "Platform (windows, mac, linux)")
 	releaseVersion := fs.String("release-version", "", "Release version (e.g., 1.2.3)")
-	releaseNotes := fs.String("release-notes", "", "Release notes")
-	checksum := fs.String("checksum", "", "Checksum string (optional)")
-	requiresEntitlement := fs.Bool("requires-entitlement", false, "Require entitlement to download")
-	metadata := fs.String("metadata", "", "Asset metadata JSON or @file.json")
 	sha512Flag := fs.String("sha512", "", "Precomputed base64-encoded SHA512 (computed automatically if omitted)")
 	contentType := fs.String("content-type", "", "Override content-type for upload")
 	remoteProfile := fs.String("remote-profile", "", "Remote profile ID for proxying admin calls")
-	skipApply := fs.Bool("skip-apply", false, "Skip apply step (upload + commit only)")
 	jsonOut := cliutil.JSONFlag(fs)
 	if err := cliutil.ParseInterspersed(fs, args); err != nil {
 		return err
@@ -213,17 +207,6 @@ func runUploadManaged(deps support.Dependencies, args []string) error {
 
 	contentTypeValue := support.ResolveContentType(pathValue, strings.TrimSpace(*contentType))
 	remoteProfileID := strings.TrimSpace(*remoteProfile)
-
-	var assetMetadata map[string]interface{}
-	if strings.TrimSpace(*metadata) != "" {
-		metadataBytes, err := support.ParseBody(*metadata)
-		if err != nil {
-			return err
-		}
-		if err := json.Unmarshal(metadataBytes, &assetMetadata); err != nil {
-			return fmt.Errorf("metadata must be a JSON object: %w", err)
-		}
-	}
 
 	presignRespBytes, err := deps.RequestAdminJSON(remoteProfileID, "POST", "/admin/download-artifacts/presign-upload", map[string]interface{}{
 		"filename":        filepath.Base(pathValue),
@@ -327,37 +310,8 @@ func runUploadManaged(deps support.Dependencies, args []string) error {
 		return fmt.Errorf("commit response missing artifact id")
 	}
 
-	var applyRespBytes []byte
-	if !*skipApply {
-		applyPayload := map[string]interface{}{
-			"app_key":         appKeyValue,
-			"platform":        platformValue,
-			"artifact_id":     artifactResp.ID,
-			"release_version": releaseVersionValue,
-		}
-		if strings.TrimSpace(*releaseNotes) != "" {
-			applyPayload["release_notes"] = strings.TrimSpace(*releaseNotes)
-		}
-		if strings.TrimSpace(*checksum) != "" {
-			applyPayload["checksum"] = strings.TrimSpace(*checksum)
-		}
-		if *requiresEntitlement {
-			applyPayload["requires_entitlement"] = true
-		}
-		if assetMetadata != nil {
-			applyPayload["metadata"] = assetMetadata
-		}
-		applyRespBytes, err = deps.RequestAdminJSON(remoteProfileID, "POST", "/admin/download-assets/apply", applyPayload)
-		if err != nil {
-			return err
-		}
-	}
-
 	if *jsonOut {
 		result := map[string]json.RawMessage{"artifact": json.RawMessage(commitRespBytes)}
-		if !*skipApply && len(applyRespBytes) > 0 {
-			result["asset"] = json.RawMessage(applyRespBytes)
-		}
 		out, err := json.Marshal(result)
 		if err != nil {
 			return fmt.Errorf("encode response: %w", err)
@@ -367,16 +321,8 @@ func runUploadManaged(deps support.Dependencies, args []string) error {
 	}
 
 	return cliapp.RenderMutationReport(os.Stdout, cliapp.MutationReport{
-		Result: []string{fmt.Sprintf("Uploaded artifact %s (id: %d)", filepath.Base(pathValue), artifactResp.ID)},
-		Changes: func() []string {
-			if *skipApply {
-				return []string{"Upload and commit completed", "Apply step skipped"}
-			}
-			return []string{
-				"Upload and commit completed",
-				fmt.Sprintf("Applied artifact to %s/%s", appKeyValue, platformValue),
-			}
-		}(),
+		Result:      []string{fmt.Sprintf("Uploaded artifact %s (id: %d)", filepath.Base(pathValue), artifactResp.ID)},
+		Changes:     []string{"Stored for review. Public downloads are unchanged."},
 		NextCommand: []string{"landing-page-business-suite admin-download-artifacts-list --json"},
 	})
 }

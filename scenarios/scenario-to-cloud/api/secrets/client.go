@@ -15,7 +15,6 @@ import (
 	"scenario-to-cloud/internal/httputil"
 
 	"github.com/vrooli/api-core/discovery"
-	credentialauthority "github.com/vrooli/vrooli/packages/credential-authority-go"
 )
 
 const (
@@ -24,19 +23,19 @@ const (
 )
 
 // Fetcher defines the interface for fetching deployment secrets.
-// This seam enables testing without requiring a live secrets-manager service.
+// This seam enables testing without requiring a live deployment-manager service.
 type Fetcher interface {
 	FetchBundleSecrets(ctx context.Context, scenario, tier string, resources []string) (*ManagerResponse, error)
 	HealthCheck(ctx context.Context) error
 }
 
-// Client interfaces with the secrets-manager service to fetch deployment secrets.
-// It uses dynamic service discovery to resolve the secrets-manager URL.
+// Client interfaces with the deployment-manager service to fetch deployment secrets.
+// It uses dynamic service discovery to resolve the deployment-manager URL.
 // Client implements Fetcher.
 type Client struct {
-	httpClient   *http.Client
-	serviceToken string
-	resolver     interface {
+	httpClient *http.Client
+
+	resolver interface {
 		ResolveScenarioURLDefault(context.Context, string) (string, error)
 	}
 }
@@ -44,7 +43,7 @@ type Client struct {
 // Ensure Client implements Fetcher at compile time.
 var _ Fetcher = (*Client)(nil)
 
-// ManagerSecret represents a secret as returned by secrets-manager API.
+// ManagerSecret represents a secret as returned by deployment-manager API.
 type ManagerSecret struct {
 	ID                string                 `json:"id"`
 	ResourceName      string                 `json:"resource_name"`
@@ -61,10 +60,10 @@ type ManagerSecret struct {
 	HandlingStrategy  string                 `json:"handling_strategy"` // unspecified, generate, prompt, fetch, strip
 	RequiresUserInput bool                   `json:"requires_user_input"`
 	TierStrategies    map[string]string      `json:"tier_strategies"`
-	GeneratorTemplate map[string]interface{} `json:"generator_template,omitempty"` // Generator config from secrets-manager
+	GeneratorTemplate map[string]interface{} `json:"generator_template,omitempty"` // Generator config from deployment-manager
 }
 
-// ManagerResponse matches the actual response from secrets-manager deployment API.
+// ManagerResponse matches the actual response from deployment-manager deployment API.
 type ManagerResponse struct {
 	Scenario    string          `json:"scenario"`
 	Tier        string          `json:"tier"`
@@ -81,7 +80,7 @@ type ManagerResponse struct {
 	BundleSecrets []domain.BundleSecretPlan `json:"-"`
 }
 
-// NewClient creates a new secrets-manager client.
+// NewClient creates a new deployment-manager client.
 // The URL is resolved dynamically on each request using service discovery.
 func NewClient() *Client {
 	return &Client{
@@ -92,26 +91,26 @@ func NewClient() *Client {
 	}
 }
 
-// resolveBaseURL resolves the secrets-manager URL using discovery at call
+// resolveBaseURL resolves the deployment-manager URL using discovery at call
 // time so peer restarts are reflected without a process restart.
 func (c *Client) resolveBaseURL(ctx context.Context) (string, error) {
 	resolver := c.resolver
 	if resolver == nil {
 		resolver = discovery.DefaultResolver()
 	}
-	baseURL, err := resolver.ResolveScenarioURLDefault(ctx, "secrets-manager")
+	baseURL, err := resolver.ResolveScenarioURLDefault(ctx, "deployment-manager")
 	if err != nil {
-		return "", fmt.Errorf("resolve secrets-manager URL: %w", err)
+		return "", fmt.Errorf("resolve deployment-manager URL: %w", err)
 	}
 
 	return httputil.ValidateServiceBaseURL(baseURL)
 }
 
-// HealthCheck verifies that secrets-manager is reachable and healthy.
+// HealthCheck verifies that deployment-manager is reachable and healthy.
 func (c *Client) HealthCheck(ctx context.Context) error {
 	baseURL, err := c.resolveBaseURL(ctx)
 	if err != nil {
-		return fmt.Errorf("secrets-manager health check failed: %w", err)
+		return fmt.Errorf("deployment-manager health check failed: %w", err)
 	}
 
 	endpoint := fmt.Sprintf("%s/health", baseURL)
@@ -123,20 +122,20 @@ func (c *Client) HealthCheck(ctx context.Context) error {
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return fmt.Errorf("secrets-manager health check failed: %w", err)
+		return fmt.Errorf("deployment-manager health check failed: %w", err)
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
-		return fmt.Errorf("secrets-manager health check returned %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
+		return fmt.Errorf("deployment-manager health check returned %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
 	}
 
 	return nil
 }
 
 // FetchBundleSecrets retrieves the secrets manifest for a scenario.
-// This calls the secrets-manager deployment API to get tier-specific secret strategies.
+// This calls the deployment-manager deployment API to get tier-specific secret strategies.
 func (c *Client) FetchBundleSecrets(ctx context.Context, scenario, tier string, resources []string) (*ManagerResponse, error) {
 	if tier == "" {
 		tier = DefaultDeploymentTier
@@ -144,7 +143,7 @@ func (c *Client) FetchBundleSecrets(ctx context.Context, scenario, tier string, 
 
 	baseURL, err := c.resolveBaseURL(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("secrets-manager request failed: %w", err)
+		return nil, fmt.Errorf("deployment-manager request failed: %w", err)
 	}
 
 	endpoint := fmt.Sprintf("%s/api/v1/deployment/secrets/%s", baseURL, url.PathEscape(scenario))
@@ -162,24 +161,21 @@ func (c *Client) FetchBundleSecrets(ctx context.Context, scenario, tier string, 
 	q.Set("include_optional", "false")
 	u.RawQuery = q.Encode()
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil) // #nosec G704 -- URL is built from the validated secrets-manager service base and path-escaped scenario input.
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil) // #nosec G704 -- URL is built from the validated deployment-manager service base and path-escaped scenario input.
 	if err != nil {
 		return nil, fmt.Errorf("create secrets request: %w", err)
 	}
 	req.Header.Set("Accept", "application/json")
-	if token := c.token(ctx); token != "" {
-		req.Header.Set("Authorization", "Bearer "+token)
-	}
 
-	resp, err := c.httpClient.Do(req) // #nosec G704 -- request target is the validated secrets-manager service.
+	resp, err := c.httpClient.Do(req) // #nosec G704 -- request target is the validated deployment-manager service.
 	if err != nil {
-		return nil, fmt.Errorf("secrets-manager request failed: %w", err)
+		return nil, fmt.Errorf("deployment-manager request failed: %w", err)
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
-		return nil, fmt.Errorf("secrets-manager returned %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
+		return nil, fmt.Errorf("deployment-manager returned %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
 	}
 
 	var result ManagerResponse
@@ -187,29 +183,10 @@ func (c *Client) FetchBundleSecrets(ctx context.Context, scenario, tier string, 
 		return nil, fmt.Errorf("decode secrets response: %w", err)
 	}
 
-	// Transform secrets from secrets-manager format to domain.BundleSecretPlan format
+	// Transform secrets from deployment-manager format to domain.BundleSecretPlan format
 	result.BundleSecrets = transformSecrets(result.Secrets, tier)
 
 	return &result, nil
-}
-
-func (c *Client) token(ctx context.Context) string {
-	if c.serviceToken != "" {
-		return c.serviceToken
-	}
-	identity, err := credentialauthority.ParseIdentity("vrooli/secrets-manager/deployment")
-	if err != nil {
-		return ""
-	}
-	authority, err := credentialauthority.Default()
-	if err != nil {
-		return ""
-	}
-	token, err := authority.Require(identity, "service-token")
-	if err != nil {
-		return ""
-	}
-	return strings.TrimSpace(token)
 }
 
 // transformSecrets converts ManagerSecret slice to domain.BundleSecretPlan slice.
@@ -269,7 +246,7 @@ func transformSecrets(secrets []ManagerSecret, tier string) []domain.BundleSecre
 
 		// Add generator config for per_install_generated secrets
 		if class == "per_install_generated" {
-			// Use generator_template from secrets-manager if available
+			// Use generator_template from deployment-manager if available
 			if len(s.GeneratorTemplate) > 0 {
 				plan.Generator = s.GeneratorTemplate
 			} else {
@@ -296,7 +273,7 @@ func determineSecretClass(s ManagerSecret, strategy string) string {
 		return "per_install_generated"
 	case "prompt":
 		return "user_prompt"
-	case "fetch":
+	case "fetch", "delegate":
 		return "remote_fetch"
 	}
 

@@ -8,11 +8,164 @@ Centralize prerequisites and failure points before cutting installers.
 - **electron-builder** bundled via template dependencies (no global install required).
 - **Wine (Linux → Windows builds)**: provide working host Wine; see `docs/guides/wine-installation.md`.
 
+## Private Linux inputs
+
+A single-platform `development-local` build in staging can reuse the
+resource release in the scenario’s cache under
+`private-resources/<platform>`. An explicit resource artifact root takes
+precedence. Production releases require their own reviewed inputs.
+
+For Web Console on Linux x64, prepare the pinned cloudflared bytes from
+the repository root. This example uses the default storage root.
+
+```sh
+go run ./cmd/vrooli-dist --resource-artifacts --resource cloudflared \
+  --platform linux-amd64 --root "$PWD" \
+  --out-dir "$HOME/.vrooli/cache/vrooli/scenario-to-desktop/private-resources/linux-amd64"
+```
+
+The resolver checks release provenance, file sizes and SHA-256 pins.
+The distributor can reuse an already verified uncompressed service binary
+when both the acquisition and executable pins match. A mismatched file
+never counts as a cache hit.
+
+Embedded UI services need their built `dist` directory. Development
+dependencies are excluded. The generated catalog includes the root app
+and each embedded peer's declarative service manifest. Discovery-only
+peers keep their own manifests. For Device Control, follow the
+[managed browser and host tools instructions](../../../device-control/bundle/README.md)
+to stage and verify the browser runtime, Android and media tools.
+
+Deployment Manager selects shared runtime readiness for private Linux
+builds. The installed app and unsigned private preflight then both wait for
+critical services. Serial startup, signed builds, publishing and production
+keep full preflight checks. The build receipt distinguishes services that
+failed (`unavailable`), services still starting when the check ended
+(`starting`) and skipped services (`deferred`). The builder still verifies
+artifacts needed only by optional peers with `startup_policy: ignore`.
+The runtime defers those peers’ managed services until setup. A service
+needed by any active dependency must start. For example, Web Console can
+start without a phone tunnel. Private packaging does not configure a tunnel
+or provide a connector credential.
+
+The [private installer workflow](../../../deployment-manager/docs/workflows/desktop-deployment.md#try-a-private-linux-installer)
+uses the exact completed job. The builder checks the retained AppImage
+against its recorded digest before reporting availability and again before
+streaming. The inspection and download endpoints require a verified
+`scenario-to-desktop:read` capability.
+
 ## Build Commands (inside generated `platforms/electron/`)
 - Dev: `npm run dev`
 - Current platform: `npm run dist`
 - Targets: `npm run dist:win | dist:mac | dist:linux | dist:all`
 - Debug unpacked Windows build: `npm run dist:win:debug` then run from `dist-electron/win-unpacked/`.
+
+## Microsoft Store and Mac website packages
+
+Regenerate the Electron project first. These commands live in the generated
+`platforms/electron` directory. Use a different, new output directory for each
+attempt, outside the staged app. A successful local check does not submit an
+app, attest to a store decision or open the shop.
+
+### Windows x64
+
+On Windows with the Windows SDK's MakeAppx.exe on PATH, run
+`npm run store:stage:win`. It produces an unpacked application and a sibling
+`.store.json` file binding the app ID and version to the archive fingerprint.
+Keep those together. The ordinary NSIS installer and builds made with Wine
+cannot satisfy this preflight.
+
+Use the identity, publisher and publisher display name from the same Partner
+Center reservation. The assets folder must contain three branded PNGs named
+`StoreLogo.png` (50 × 50), `Square44x44Logo.png` and `Square150x150Logo.png`.
+The local profile contains public package metadata only. For example, save
+the following as `store-win.json` after replacing the sample values.
+
+```json
+{
+  "shop": "win",
+  "source": "dist-electron/win-unpacked",
+  "assets": "assets/store",
+  "identity": "Example.ReservedName",
+  "publisher": "CN=Example",
+  "publisherDisplayName": "Example"
+}
+```
+
+```sh
+npm run store:check -- store-win.json
+npm run store:pack -- store-win.json output-win
+npm run store:verify -- output-win
+```
+
+The packer validates the executable architecture, archive, version and PNG
+headers, constructs a full-trust desktop manifest and runs MakeAppx. The
+result is an unsigned `package.msix` for the operator's first submission.
+Have the operator review the restricted capability and complete Partner Center.
+The Store owns updates for packaged installs. Certification and a clean-PC
+installation must be checked separately.
+
+### Mac with Apple silicon
+
+Use a generated project with Mac signing configured and
+`entitlements.mac.plist` prepared. On the authorized Mac, run
+`npm run store:stage:mac`. The staging build requires a signing identity and
+enables hardened runtime. It disables automatic submission to Apple. An
+authorized signing owner must obtain and staple the notarization ticket before
+the local package check. Keep credentials out of the profile.
+
+Save a profile such as `store-mac.json` with the actual app path and team.
+
+```json
+{
+  "shop": "mac",
+  "source": "dist-electron/mac-arm64/Example.app",
+  "team": "ABCDE12345"
+}
+```
+
+```sh
+npm run store:check -- store-mac.json
+npm run store:pack -- store-mac.json output-mac
+npm run store:verify -- output-mac
+```
+
+The local checks read the bundle identifier and version, verify the arm64
+binary, inspect the Developer ID signature and team, and require hardened
+runtime, staple validation and Gatekeeper acceptance. A failed check stops
+packaging. The output is a website download called `package.zip`. The Mac
+App Store uses a separate distribution process. Check an actual quarantined
+download on a fresh Mac before drawing conclusions about the customer experience.
+
+If Gatekeeper explicitly rejects the signed application, `store:pack` exits
+with a failure and writes only `refusal.json` in the new output directory.
+The `gatekeeper_refused` report identifies the inspected main executable by
+byte count and SHA-256. The `main-executable` label keeps its path private.
+The checks list includes `stapled` only when staple validation passed.
+A failed staple check alone or an unavailable assessment produces no report.
+Resolve the failed checks and pack again into a new directory. Run
+`store:verify` only after successful packaging.
+
+### Record the checks in Nashira
+
+Check returns `inputs_checked`. Successful packaging emits `receipt.json` with the
+`vrooli.desktop-package.v1` schema and `local_only` status. Verify compares
+the adjacent artifact's byte count and SHA-256 with the report. It cannot
+establish who supplied those bytes.
+
+Open the Windows or Mac shop, choose the report, inspect the version and
+fingerprint and import it. The equivalent authenticated operation is
+`POST /api/v1/shops/{shop}/packages?app={scenario}&version={version}` with
+the JSON report as the body. GET on the same path reads the latest import,
+optionally filtered by version. An absent report returns `unverified`.
+The import rejects mismatched identities, incomplete check lists, conflicting
+metadata and public status claims. Only report metadata is transferred.
+A report never changes approval, shopper or public availability records.
+
+The focused test uses fixture files and simulated native tool responses.
+Run `node --test templates/vanilla/scripts/__tests__/store-package.test.cjs`
+from the scenario root. Native packaging and provider review require separate
+verification on the respective platforms.
 
 ## Common Issues
 - **App won’t start (Windows)**: run the unpacked exe from PowerShell to see logs; see `docs/guides/debugging-windows.md`.
@@ -90,6 +243,18 @@ itself; dist/node_modules/test sources are excluded. JS producer and Go verifier
 use the same byte-ordered path/content framing. Run `test:stamp` for isolated
 read-only/stale-input regressions; the normal build-tools test entry includes them.
 A valid input stamp is a freshness check, not a native packaging/release verdict.
+
+### Programs an app installs on other computers
+
+Some apps put a small program on another computer. Compute Manager's watcher is
+one. An installed app has no source to build it from, so packaging builds it for
+every kind of computer it runs on, whichever platforms are being packaged. The
+list is `packages/platform-go/managedservice`: a row with `Carried` names the
+folder, the Go package and the targets.
+
+Packaging stops if one of them can't be built, or if the app has no service to
+hand them out. The staged `bundle.json` names each file under that service's
+`assets`, so the installed app refuses to start the service without them.
 
 ### Bundle Device Control
 

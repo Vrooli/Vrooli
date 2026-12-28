@@ -311,7 +311,7 @@ sessions. It does not capture pixels, inject OS input, own clipboard content,
 or decide which desktop is active. Those semantics belong to Device Control.
 Web Console is a presentation client. The complete ownership map, protocol
 lanes, readiness states, and first-release decisions are canonical in
-[`/home/matthalloran8/Vrooli/docs/architecture/remote-desktop-control.md`](../../../docs/architecture/remote-desktop-control.md).
+[Remote desktop control](../../../../docs/architecture/remote-desktop-control.md).
 
 ```mermaid
 flowchart LR
@@ -340,6 +340,16 @@ input code in Bridge is an architectural defect.
 - [`../internal/ERROR-HANDLING.md`](../internal/ERROR-HANDLING.md) — error semantics
 - [`../internal/PROBLEMS.md`](../internal/PROBLEMS.md) — known issues / tech debt
 - [`../internal/PROGRESS.md`](../internal/PROGRESS.md) — lifecycle log
+
+## The way back from a rented server
+
+The node agent always dials Bridge. A rented server cannot reach a home address,
+so in `ssh` reachability mode it dials `127.0.0.1:47767` on itself, and Bridge's
+SSH connection to the server carries that here (`onboard/ssh/return.go`).
+`desktoplink` owns its life: the same kept link as a desktop machine, marked
+`via=ssh`, held during onboarding and then for as long as the machine is
+registered. There is no separate status: a lost way back shows as the node
+being offline.
 
 ## Browser desktop transport
 

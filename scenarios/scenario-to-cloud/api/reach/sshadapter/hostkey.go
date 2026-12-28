@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/vrooli/api-core/storage"
 	sshcore "github.com/vrooli/ssh-core"
 	gossh "golang.org/x/crypto/ssh"
 )
@@ -14,7 +15,7 @@ import (
 func KnownHostsFile() string {
 	stateDir := os.Getenv("VROOLI_STATE_DIR")
 	if stateDir == "" {
-		stateDir = filepath.Join("data", "ssh")
+		stateDir = filepath.Join(storage.AppDataDir("scenario-to-cloud", "data"), "ssh")
 	}
 	return filepath.Join(stateDir, "known_hosts")
 }

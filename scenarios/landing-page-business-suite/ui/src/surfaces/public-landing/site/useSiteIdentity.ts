@@ -1,13 +1,12 @@
 import { canonicalBase } from '../presentation/canonicalBase.js';
 import { useContext, useEffect, useMemo, useState } from 'react';
 import { useHref } from 'react-router-dom';
-import type { PublicBranding } from '../../../shared/api/types';
+import type { LandingConfigResponse, PublicBranding } from '../../../shared/api/types';
 import { LandingVariantContext } from '../../../app/providers/LandingVariantContext';
-import { resolvePublicPresentation } from '../presentation/publicIntegration';
+import { publicHref, resolvePublicPresentation } from '../presentation/publicIntegration';
 import { resolveResources } from '../presentation/resolvedResources';
 import { safeHref } from '../presentation/links';
-import { loadSiteBranding } from './siteBrandingSource';
-import type { Action, ResolvedActions } from '../presentation/types';
+import { loadFrontPage, loadSiteBranding } from './siteBrandingSource';
 
 /** Everything the site chrome and site-owned pages need to identify the business. */
 export interface SiteIdentity {
@@ -27,15 +26,15 @@ export interface SiteIdentity {
   termsMarkdown?: string;
   privacyEffectiveDate?: string;
   termsEffectiveDate?: string;
-  /** The landing page's header action, when the published presentation supplies one. */
-  headerAction?: { action: Action; resolvedActions: ResolvedActions; reason: string };
+  /** The published site's own navigation, so every page offers the same ways on. */
+  links?: { label: string; href: string }[];
   /** True while public branding is still loading. */
   loading: boolean;
 }
 
-type ChromeSnapshot = Pick<SiteIdentity, 'brandName' | 'brandLogo' | 'tagline' | 'copyright'>;
+type ChromeSnapshot = Pick<SiteIdentity, 'brandName' | 'brandLogo' | 'tagline' | 'copyright' | 'links'>;
 
-const CHROME_KEY = 'lpbs:site-chrome';
+const CHROME_KEY = 'lpbs:site-chrome:2';
 function readChrome(): ChromeSnapshot | undefined {
   try {
     const raw = window.sessionStorage.getItem(CHROME_KEY);
@@ -47,6 +46,8 @@ function readChrome(): ChromeSnapshot | undefined {
 function writeChrome(value: ChromeSnapshot) {
   try { window.sessionStorage.setItem(CHROME_KEY, JSON.stringify(value)); } catch { /* storage is a convenience only */ }
 }
+
+const FRONT_PAGE = { route: '/', locale: '', variant: '' };
 
 const trimmed = (value?: string | null) => value?.trim() || undefined;
 
@@ -60,9 +61,19 @@ export function useSiteIdentity(): SiteIdentity {
   const [branding, setBranding] = useState<PublicBranding | null | undefined>(undefined);
   // Optional: sign-in and embedded surfaces render without the public presentation provider.
   const landing = useContext(LandingVariantContext);
-  const config = landing?.config;
-  const request = landing?.request;
+  // Only the landing experience has a visitor. Elsewhere this reads the front page itself.
+  const visiting = Boolean(landing?.visitorId);
+  const [frontPage, setFrontPage] = useState<LandingConfigResponse | null>(null);
+  const config = visiting ? landing?.config : frontPage;
+  const request = visiting ? landing?.request : FRONT_PAGE;
   const base = useHref('/');
+
+  useEffect(() => {
+    if (visiting) return;
+    let live = true;
+    void loadFrontPage().then(value => { if (live) setFrontPage(value); });
+    return () => { live = false; };
+  }, [visiting]);
 
   useEffect(() => {
     let live = true;
@@ -74,11 +85,12 @@ export function useSiteIdentity(): SiteIdentity {
     if (!config?.presentation || request?.route !== '/') return undefined;
     try {
       const resolved = resolvePublicPresentation(config.presentation, request, base, config.downloads);
-      // This header comes from home. Its section links must leave the utility page.
-      const resolvedActions = Object.fromEntries(Object.entries(resolved.resolvedActions).map(([key, owner]) =>
-        [key, owner.status === 'ready' && owner.href?.startsWith('#') ? { ...owner, href: base + owner.href } : owner],
-      ));
-      return { resolvedActions, shell: resolveResources(resolved.presentation).shell };
+      // This navigation comes from home, so its section links must leave the page we are on.
+      const links = resolved.presentation.page.navigation.items.flatMap(item => {
+        const href = item.target.startsWith('#') ? base + item.target : safeHref(item.target);
+        return href ? [{ label: item.label, href }] : [];
+      });
+      return { links, shell: resolveResources(resolved.presentation).shell };
     } catch { return undefined; }
   }, [config, request, base]);
 
@@ -87,7 +99,7 @@ export function useSiteIdentity(): SiteIdentity {
     const siteName = trimmed(branding?.site_name);
     const logo = [shell?.footer_brand_logo, branding?.logo_icon_url, branding?.logo_url].map(value => trimmed(value)).find(value => value && safeHref(value)?.startsWith('/'));
     const fromPresentation: ChromeSnapshot | undefined = shell ? {
-      brandName: shell.footer_brand_name, brandLogo: logo, tagline: shell.footer_tagline, copyright: shell.copyright,
+      brandName: shell.footer_brand_name, brandLogo: logo, tagline: shell.footer_tagline, copyright: shell.copyright, links: presentation?.links,
     } : undefined;
     if (fromPresentation) writeChrome(fromPresentation);
     const year = new Date().getFullYear();
@@ -106,8 +118,16 @@ export function useSiteIdentity(): SiteIdentity {
       termsMarkdown: trimmed(branding?.terms_markdown),
       privacyEffectiveDate: trimmed(branding?.privacy_effective_date),
       termsEffectiveDate: trimmed(branding?.terms_effective_date),
-      headerAction: shell?.header_action && presentation ? { action: shell.header_action, resolvedActions: presentation.resolvedActions, reason: shell.unavailable_reason } : undefined,
       loading: branding === undefined,
     };
   }, [branding, presentation]);
+}
+
+/** Where the site's own pages are, for the foot of a published page. */
+export function useSiteLinks(base: string) {
+  const { contactEmail, addressLines } = useSiteIdentity(), address = addressLines.join(', ') || undefined;
+  return useMemo(() => ({
+    verificationHref: publicHref('/services/website-verification/', base), privacyHref: publicHref('/privacy', base),
+    termsHref: publicHref('/terms', base), contactHref: publicHref('/contact', base), contactEmail, address,
+  }), [base, contactEmail, address]);
 }

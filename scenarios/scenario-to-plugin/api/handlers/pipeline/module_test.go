@@ -346,7 +346,8 @@ func TestHelloPluginCompositionConformanceAndRehearsal(t *testing.T) {
 
 func TestWorkspaceSandboxCompositionConformanceAndRehearsal(t *testing.T) {
 	repoRoot := scenarioRepoRoot(t)
-	h := &handler{root: repoRoot, packages: map[string]packageRecord{}}
+	artifacts := t.TempDir()
+	h := newHandler(repoRoot, nil, func(context.Context) (string, error) { return artifacts, nil })
 	resp, err := h.Compose(context.Background(), connect.NewRequest(&comp.ComposeRequest{Scenario: "workspace-sandbox", SourceRevision: "test-revision"}))
 	if err != nil {
 		t.Fatal(err)
@@ -634,15 +635,31 @@ func TestReleaseChecklistSelfTestCarriesBrokenFixturesThroughLocalGates(t *testi
 		{name: "credential-literal", source: "install.sh", want: "PLG-COMPOSE-SECRET", secret: true},
 	}
 	var releaseGateRequests atomic.Int32
-	gate := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	gate := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		releaseGateRequests.Add(1)
-		ready, _ := structpb.NewStruct(map[string]any{"ready": true})
+		if r.Header.Get("Authorization") != "Bearer fixture" {
+			t.Error("missing reader authorization")
+		}
+		raw, _ := io.ReadAll(r.Body)
+		var request structpb.Value
+		if err := proto.Unmarshal(raw, &request); err != nil {
+			t.Error(err)
+			w.WriteHeader(400)
+			return
+		}
+		fields := request.GetStructValue().AsMap()
+		if fields["profile_id"] != "profile-1" {
+			t.Errorf("wrong deployment profile %v", fields)
+		}
+		fields["ready"] = true
+		ready, _ := structpb.NewStruct(fields)
 		response, _ := proto.Marshal(structpb.NewStructValue(ready))
 		w.Header().Set("Content-Type", "application/proto")
 		_, _ = w.Write(response)
 	}))
 	defer gate.Close()
 	t.Setenv("DEPLOYMENT_MANAGER_API_BASE", gate.URL)
+	t.Setenv("PLUGIN_DEPLOYMENT_PROFILES", `{"fixture":"profile-1","hello-plugin":"profile-1"}`)
 	t.Setenv("PLUGIN_REGISTRY", "")
 	t.Setenv("SCENARIO_TO_PLUGIN_ATTESTATION_DIR", "")
 
@@ -663,7 +680,7 @@ func TestReleaseChecklistSelfTestCarriesBrokenFixturesThroughLocalGates(t *testi
 				t.Fatal(err)
 			}
 
-			h := &handler{root: root, packages: map[string]packageRecord{}}
+			h := &handler{gateAuthorization: fakeReader, root: root, packages: map[string]packageRecord{}}
 			composed, composeErr := h.Compose(context.Background(), connect.NewRequest(&comp.ComposeRequest{Scenario: "fixture", SourceRevision: tc.name}))
 			if tc.secret {
 				if composeErr == nil || !strings.Contains(composeErr.Error(), tc.want) {
@@ -900,5 +917,30 @@ func TestPackageCarriesPortableProgramAssetsWithoutRuntimeState(t *testing.T) {
 	}
 	if _, ok := files[".vrooli/program-runtime/runtime.sqlite"]; ok {
 		t.Fatal("runtime state must not be packaged")
+	}
+}
+
+func fakeReader(context.Context) (string, error) { return "Bearer fixture", nil }
+
+func TestPluginGateRejectsMissingProfileAndMismatchedCommit(t *testing.T) {
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		value, _ := structpb.NewValue(map[string]any{"ready": true, "profile_id": "actual", "git_commit_hash": "different"})
+		body, _ := proto.Marshal(value)
+		w.Header().Set("Content-Type", "application/proto")
+		_, _ = w.Write(body)
+	}))
+	defer server.Close()
+	t.Setenv("DEPLOYMENT_MANAGER_API_BASE", server.URL)
+	t.Setenv("PLUGIN_DEPLOYMENT_PROFILES", `{"fixture":"actual"}`)
+	h := &handler{gateAuthorization: fakeReader}
+	for _, scenario := range []string{"unbound", "fixture"} {
+		if allowed, err := h.releaseGate(t.Context(), scenario, "expected", "", ""); allowed || err == nil {
+			t.Fatalf("accepted %s", scenario)
+		}
+	}
+	if calls.Load() != 1 {
+		t.Fatalf("expected only bound request, got %d", calls.Load())
 	}
 }

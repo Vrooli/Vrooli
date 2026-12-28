@@ -24,6 +24,10 @@ const literalSelectors = {
     refreshButton: "health-refresh-button",
     refreshCount: "health-refresh-count",
   },
+  trust: {
+    asks: { panel: "trust-asks" },
+    limit: { panel: "trust-limit", level: "trust-limit-level" },
+  },
     fleet: {
     panel: "fleet-panel",
     loading: "fleet-loading",
@@ -182,6 +186,13 @@ const literalSelectors = {
 // is a TypeScript error when "fr" isn't a supported locale. The runtime enum
 // validation in `normalizeParams` provides the same guarantee at call time.
 const dynamicSelectorDefinitions = {
+  trust: {
+    asks: {
+      row: defineDynamicSelector({ description: "Question from another computer by id", testIdPattern: "trust-ask-row-${id}", params: { id: { type: "string" } } }),
+      allow: defineDynamicSelector({ description: "Say yes to a question by id", testIdPattern: "trust-ask-allow-${id}", params: { id: { type: "string" } } }),
+      refuse: defineDynamicSelector({ description: "Say no to a question by id", testIdPattern: "trust-ask-refuse-${id}", params: { id: { type: "string" } } }),
+    },
+  },
   fleet: {
     row: defineDynamicSelector({ description: "Fleet node row by id", testIdPattern: "fleet-row-${id}", params: { id: { type: "string" } } }),
     jobs: defineDynamicSelector({ description: "Fleet node jobs by id", testIdPattern: "fleet-jobs-${id}", params: { id: { type: "string" } } }),
@@ -198,6 +209,7 @@ const dynamicSelectorDefinitions = {
       approvalCommand: defineDynamicSelector({ description: "Pairing request owner approval command by id", testIdPattern: "fleet-pairing-request-approval-command-${id}", params: { id: { type: "string" } } }),
       approvalCommandCopy: defineDynamicSelector({ description: "Pairing request owner approval command copy action by id", testIdPattern: "fleet-pairing-request-approval-command-copy-${id}", params: { id: { type: "string" } } }),
       wordsMatch: defineDynamicSelector({ description: "Pairing request word match by id", testIdPattern: "fleet-pairing-request-words-match-${id}", params: { id: { type: "string" } } }),
+      sameComputer: defineDynamicSelector({ description: "Pairing request same-computer choice by id", testIdPattern: "fleet-pairing-request-same-computer-${id}", params: { id: { type: "string" } } }),
       preset: defineDynamicSelector({ description: "Pairing request preset by id", testIdPattern: "fleet-pairing-request-preset-${id}", params: { id: { type: "string" } } }),
       approve: defineDynamicSelector({ description: "Pairing request approve action by id", testIdPattern: "fleet-pairing-request-approve-${id}", params: { id: { type: "string" } } }),
       reject: defineDynamicSelector({ description: "Pairing request reject action by id", testIdPattern: "fleet-pairing-request-reject-${id}", params: { id: { type: "string" } } }),

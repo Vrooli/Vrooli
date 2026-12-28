@@ -210,7 +210,7 @@ func (s *DefaultService) QueueBuild(config *DesktopConfig, metadata *ScenarioMet
 	if config.StrategyID == "" {
 		config.StrategyID = DefaultStrategyID
 	}
-	if err := validateOptimizationProfile(config.StrategyID, config.OptimizationProfile); err != nil {
+	if err := ValidateOptimizationProfile(config.StrategyID, config.OptimizationProfile); err != nil {
 		return &BuildStatus{Status: "failed", ErrorLog: []string{err.Error()}, Metadata: map[string]interface{}{}}
 	}
 	strategy, strategyOK := PackagingStrategies().Resolve(config.StrategyID)
@@ -257,6 +257,11 @@ func (s *DefaultService) QueueBuild(config *DesktopConfig, metadata *ScenarioMet
 
 	if pathErr == nil {
 		pathErr = config.ValidateNativeExtension()
+	}
+	if pathErr == nil && config.UpdateConfig.HasLocalFeed() && filepath.Clean(outputPath) == filepath.Clean(destinationPath) {
+		// The scenario's own platforms folder is what later builds ship from, so a
+		// validation feed left there reaches customers.
+		pathErr = fmt.Errorf("update URL %q points at this computer and cannot be written to %s: use location mode staging for validation, or the public update URL", config.UpdateConfig.FeedURL(), destinationPath)
 	}
 	if pathErr != nil {
 		buildStatus.Status = "failed"
@@ -331,7 +336,8 @@ func (s *DefaultService) QueueBuild(config *DesktopConfig, metadata *ScenarioMet
 	return buildStatus
 }
 
-func validateOptimizationProfile(strategyID string, profile *ElectronOptimizationProfile) error {
+// ValidateOptimizationProfile rejects a strategy and toggles that cannot run together.
+func ValidateOptimizationProfile(strategyID string, profile *ElectronOptimizationProfile) error {
 	if strategyID == OptimizedStrategyID && (profile == nil || profile.Empty()) {
 		return fmt.Errorf("electron-optimized requires at least one explicit optimization toggle")
 	}
@@ -740,10 +746,12 @@ func templateTreeHash(root string) (string, error) {
 // postGenerateSteps runs icon sync and bundle packaging after successful generation.
 func (s *DefaultService) postGenerateSteps(config *DesktopConfig, status *BuildStatus) {
 	if s.iconSyncer != nil {
-		if err := s.iconSyncer.SyncIcons(config.ScenarioName, config.OutputPath, func(msg string, fields map[string]interface{}) {
+		if err := s.iconSyncer.SyncIcons(s.signingScenarioName(config), config.OutputPath, config.Icon, func(msg string, fields map[string]interface{}) {
 			s.logger.Info(msg, "fields", fields)
 		}); err != nil {
-			status.BuildLog = append(status.BuildLog, fmt.Sprintf("Icon sync warning: %v", err))
+			status.Status = "failed"
+			status.ErrorLog = append(status.ErrorLog, fmt.Sprintf("Desktop icon: %v", err))
+			return
 		}
 	}
 

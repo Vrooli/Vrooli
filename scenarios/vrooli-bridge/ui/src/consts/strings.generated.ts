@@ -298,8 +298,6 @@ export const strings = {
       permissionLabel: "fleet.pairing.permissionLabel",
       permissionOperate: "fleet.pairing.permissionOperate",
       permissionReadOnly: "fleet.pairing.permissionReadOnly",
-      permissionScopes: "fleet.pairing.permissionScopes",
-      permissionWithholds: "fleet.pairing.permissionWithholds",
       publicKeyLabel: "fleet.pairing.publicKeyLabel",
       reject: "fleet.pairing.reject",
       rejecting: "fleet.pairing.rejecting",
@@ -310,6 +308,7 @@ export const strings = {
       submit: "fleet.pairing.submit",
       submitting: "fleet.pairing.submitting",
       wordsMatch: "fleet.pairing.wordsMatch",
+      sameComputer: "fleet.pairing.sameComputer",
       nodeCommandHeading: "fleet.pairing.nodeCommandHeading",
       nodeCommandHelp: "fleet.pairing.nodeCommandHelp",
       linuxMacLabel: "fleet.pairing.linuxMacLabel",
@@ -483,6 +482,24 @@ export const strings = {
       system: "theme.choice.system",
     },
     switcherLabel: "theme.switcherLabel",
+  },
+  trust: {
+    asks: {
+      heading: "trust.asks.heading",
+      anything: "trust.asks.anything",
+      jobs: "trust.asks.jobs",
+      allow: "trust.asks.allow",
+      refuse: "trust.asks.refuse",
+    },
+    limit: {
+      heading: "trust.limit.heading",
+      anything: "trust.limit.anything",
+      jobs: "trust.limit.jobs",
+      look: "trust.limit.look",
+      setBy: "trust.limit.setBy",
+      note: "trust.limit.note",
+      unreadable: "trust.limit.unreadable",
+    },
   },
 } as const;
 

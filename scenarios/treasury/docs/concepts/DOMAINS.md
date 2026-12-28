@@ -42,6 +42,7 @@ belong in [`DATA.md`](DATA.md).
 | identity | Verify the calling agent and resolve its authority. | Refuse spend that cannot be attributed, rather than recording it at a weaker grade. | No durable data; caches nothing across requests. | gateway | policy | Verified Claims, Fail Closed | `api/internal/identity/` |
 | wallet | Bind a receive-only EVM address to the operator custody book. | Allow research funding setup without granting spending or exposing keys. | Public address/network/book/operator metadata, credential mint witness, encrypted recovery metadata. | service | custody, query | Research Wallet, Address Control | `api/internal/wallet/`, `api/handlers/wallet/`, `schemas/treasury/v1/wallet/wallet.proto`, operator-only WalletAdminService RPCs |
 | baseusdc | Verify and retain operator-requested Base native-USDC receipt observations. | Preserve provider evidence for later accounting review without assigning USD value or spending authority. | Append-only check attempts and exact provider-reported transfer observations, linked by wallet ID. | service | query | Base Receipt Evidence | `api/internal/baseusdc/`, `api/handlers/wallet/`, operator-only WalletAdminService RPCs |
+| compute | Count what each agent spends on rented computers. | Let an agent rent inside an amount the owner chose, without any payment authority. | Allowances, reported spends. | policy | workflow | Compute Allowance | `api/internal/compute/`, `api/handlers/compute/`, `packages/proto/schemas/treasury/v1/compute/` |
 | health | Report runtime readiness and dependency reachability. | Expose API/database readiness and show the UI can read live backend state. | No product data. | reporting | query | HealthHandler | `api/handlers/health/`, `ui/src/features/health/`, `packages/proto/schemas/treasury/v1/shared/health.proto` |
 
 ## Domain Details
@@ -356,3 +357,28 @@ The operator-authorized research extension binds an independently generated secp
 Only the wallet-owned WalletAdminService may create, read, prove control or qualify recovery. The proof signs a fixed domain-separated EIP191 non-payment message including wallet/book/operator/network and a bounded nonce. No arbitrary typed data, transaction or spend signing, broadcast, mandate creation or automatic budget credit is added. AgentSpend remains structurally without these operations.
 
 Recovery qualification uses Credential Authority authenticated encrypted export for this wallet only and retains the bundle in Treasury-owned restricted data storage. An owner-held recovery passphrase supports a same-host encrypted recovery check; it is explicitly not independent off-host/operator recovery. The operator must establish a separately recoverable passphrase and off-host encrypted copy before treating disaster recovery as qualified. Public control proof, chain observation, authoritative fiat accounting and spend authorization remain distinct.
+
+## compute
+
+What each agent may spend on rented computers. A person sets a weekly amount and
+an "ask above" amount for one agent; another app reports what a rental costs at
+most, with the agent's own identity token, and Treasury counts it or holds it
+for the person.
+
+- **It is a count, not a payment.** Its two tables are read by nothing else, so
+  no id in them can settle, sign, fund, withdraw or reach a wallet or a rail.
+- **Who an agent is:** its Agent Manager launch profile, from the verified token.
+  A new run keeps it. A profile nobody switched on has no allowance. Sessions a
+  person starts themselves (Agent Manager: attached) have no launch profile:
+  each harness kind is one agent of its own, `sessions:<kind>`, apart from any
+  launch profile of the same name.
+- **What counts against the week:** every approved spend at its full "at most"
+  for seven days, also when the rental never started or cost less. It errs on
+  the safe side; screens say "at most".
+- **Off by default.** Without an allowance each ask waits for the person, at
+  most three at a time. Over the week is refused. The global freeze stops both
+  new spends and yeses.
+- **Who chooses and answers:** the installation's owner, proven by their owner
+  sign-in (`scenario-authenticator:default`), or their answer to the approval
+  notice. This sign-in opens these records and nothing else in Treasury.
+- Surfaces: `ComputeSpendService` (agent), `ComputeAllowanceAdminService` (owner).

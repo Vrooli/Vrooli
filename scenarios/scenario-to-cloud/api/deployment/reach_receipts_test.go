@@ -97,3 +97,19 @@ func TestAdmittedTargetBindingMustStillMatchBeforeRecovery(t *testing.T) {
 		t.Fatal("recovery must refuse a changed enrollment generation")
 	}
 }
+
+func TestAdmittedTargetBindingSupportsExplicitSSHTransport(t *testing.T) {
+	dep := &domain.Deployment{ID: "dep-ssh", Target: identity.TargetRef{Transport: identity.TransportSSH, Locator: identity.TargetLocator{Host: "203.0.113.10", Port: 22, User: "root", Workdir: "/root/Vrooli"}}}
+	plan := &execplan.Plan{DeploymentID: "dep-ssh", Target: execplan.Target{Transport: string(identity.TransportSSH), TargetKey: dep.Target.Key()}}
+	if err := verifyAdmittedTargetBinding(dep, plan); err != nil {
+		t.Fatalf("matching SSH target should pass: %v", err)
+	}
+	plan.Target.TargetKey = ""
+	if err := verifyAdmittedTargetBinding(dep, plan); err == nil {
+		t.Fatal("SSH target without an admitted target key must be refused")
+	}
+	plan.Target.TargetKey = "host:203.0.113.11"
+	if err := verifyAdmittedTargetBinding(dep, plan); err == nil {
+		t.Fatal("changed SSH target must be refused")
+	}
+}

@@ -51,7 +51,7 @@ func (h HubSender) Send(ctx context.Context, n Notice) error {
 	}
 	req := connect.NewRequest(&v1.SendScopedRequest{
 		ExpectedRecipient: n.Recipient, Category: "compute",
-		ExpiresAt: time.Now().Add(recentEnd).UTC().Format(time.RFC3339),
+		ExpiresAt: n.Expires.UTC().Format(time.RFC3339),
 		Notice:    &v1.SendRequest{Title: n.Title, Body: n.Body, SensitivityLabel: "private", IdempotencyKey: n.Key},
 	})
 	req.Header().Set("Authorization", auth)

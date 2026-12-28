@@ -36,8 +36,16 @@ func runReleaseDeliver(ctx context.Context, e *executor, action execplan.Action)
 		local = e.bundlePath
 	}
 	delivery := reach.Delivery{Files: []reach.ArtifactFile{{Role: "bundle", LocalPath: local, RemotePath: in["destination"], SHA256: in["bundle_sha256"]}}}
+	var cleanup []string
+	defer func() {
+		for _, path := range cleanup {
+			_ = os.Remove(path)
+		}
+	}()
 	if in["release_id"] != "" {
-		if err := appendBuiltReleaseDelivery(ctx, e, in, local, &delivery); err != nil {
+		paths, err := appendBuiltReleaseDelivery(ctx, e, in, local, &delivery)
+		cleanup = append(cleanup, paths...)
+		if err != nil {
 			return "", err
 		}
 	}
@@ -52,33 +60,33 @@ func runReleaseDeliver(ctx context.Context, e *executor, action execplan.Action)
 	return "delivered " + strings.Join(parts, ","), nil
 }
 
-func appendBuiltReleaseDelivery(ctx context.Context, e *executor, in map[string]string, bundlePath string, delivery *reach.Delivery) error {
+func appendBuiltReleaseDelivery(ctx context.Context, e *executor, in map[string]string, bundlePath string, delivery *reach.Delivery) ([]string, error) {
 	rel, err := release.LoadDir(filepath.Dir(bundlePath))
 	if err != nil {
-		return err
+		return nil, err
 	}
 	caps, err := e.reach.Negotiate(ctx, e.rt.Target)
 	if err != nil && !reach.IsKind(err, reach.KindProtocolUnsupported) {
-		return err
+		return nil, err
 	}
 	declared := rel.Manifest.NativeCLI.GOOS + "/" + rel.Manifest.NativeCLI.GOARCH
 	if caps.Platform != "" && caps.Platform != declared {
-		return apierrors.Newf(apierrors.CodeUnsupportedCapability, "release %s carries a %s control plane; the target is %s", rel.Digest, declared, caps.Platform).
+		return nil, apierrors.Newf(apierrors.CodeUnsupportedCapability, "release %s carries a %s control plane; the target is %s", rel.Digest, declared, caps.Platform).
 			WithDetail("artifact", filepath.Base(rel.NativeCLIPath())).WithDetail("declared", declared).WithDetail("required", caps.Platform)
 	}
 	repoRoot, err := repocontract.FindRepoRootFromEnvOrCWD()
 	if err != nil {
-		return err
+		return nil, err
 	}
 	appendReleaseFiles(e, in, rel, repoRoot, delivery)
 	if err := appendScenarioManifests(e, repoRoot, delivery); err != nil {
-		return err
+		return nil, err
 	}
 	if err := appendWatchdogSource(e, repoRoot, delivery); err != nil {
-		return err
+		return nil, err
 	}
 	if err := appendResourceFiles(e, repoRoot, delivery); err != nil {
-		return err
+		return nil, err
 	}
 	return appendWorkspaceDelivery(e, bundlePath, repoRoot, delivery)
 }
@@ -152,33 +160,38 @@ func appendResourceFiles(e *executor, repoRoot string, delivery *reach.Delivery)
 	return nil
 }
 
-func appendWorkspaceDelivery(e *executor, bundlePath, repoRoot string, delivery *reach.Delivery) error {
+func appendWorkspaceDelivery(e *executor, bundlePath, repoRoot string, delivery *reach.Delivery) ([]string, error) {
 	workdir := e.rt.Target.Locator.Workdir
+	var cleanup []string
 	goWorkPath, err := appendBundleFile(delivery, bundlePath, "go.work", filepath.Join(workdir, "go.work"))
+	if goWorkPath != "" {
+		cleanup = append(cleanup, goWorkPath)
+	}
 	if err != nil || goWorkPath == "" {
-		return err
+		return cleanup, err
 	}
-	defer os.Remove(goWorkPath)
 	goWorkSumPath, err := appendBundleFile(delivery, bundlePath, "go.work.sum", filepath.Join(workdir, "go.work.sum"))
-	if err != nil {
-		return err
-	}
 	if goWorkSumPath != "" {
-		defer os.Remove(goWorkSumPath)
+		cleanup = append(cleanup, goWorkSumPath)
+	}
+	if err != nil {
+		return cleanup, err
 	}
 	if err := appendWorkspaceModuleManifests(delivery, goWorkPath, repoRoot, workdir); err != nil {
-		return err
+		return cleanup, err
 	}
 	if err := appendWorkspaceSources(delivery, repoRoot, workdir); err != nil {
-		return err
+		return cleanup, err
 	}
 	watchdog, err := prepareWatchdogArtifact(repoRoot)
-	if err != nil {
-		return err
+	if watchdog != "" {
+		cleanup = append(cleanup, watchdog)
 	}
-	defer os.Remove(watchdog)
+	if err != nil {
+		return cleanup, err
+	}
 	delivery.Files = append(delivery.Files, reach.ArtifactFile{Role: "emergency_watchdog_release_build", LocalPath: watchdog, RemotePath: filepath.Join(remoteUserHome(e.rt.Target.Locator.User), ".vrooli", "libexec", "vrooli-watchdog"), Mode: 0o755})
-	return nil
+	return cleanup, nil
 }
 
 func appendWorkspaceSources(delivery *reach.Delivery, repoRoot, workdir string) error {

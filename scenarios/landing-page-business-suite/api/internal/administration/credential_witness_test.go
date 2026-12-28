@@ -67,7 +67,7 @@ func TestOperatorCredentialWriteUsesAuthorityCandidateActivation(t *testing.T) {
 		t.Fatal(err)
 	}
 	SetCredentialAuthorityProvider(func() (*credentialauthority.Authority, error) { return authority, nil })
-	t.Cleanup(func() { SetCredentialAuthorityProvider(nil) })
+	t.Cleanup(useThrowawayCredentialStore)
 	if err := PutAuthorityCredential("SENDGRID_API_KEY", "synthetic-first-version"); err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +91,7 @@ func TestVersionBoundCredentialRotationReturnsMetadataOnlyReceipt(t *testing.T) 
 		t.Fatal(err)
 	}
 	SetCredentialAuthorityProvider(func() (*credentialauthority.Authority, error) { return authority, nil })
-	t.Cleanup(func() { SetCredentialAuthorityProvider(nil) })
+	t.Cleanup(useThrowawayCredentialStore)
 	first, err := PutAuthorityCredentialIfVersion("MAILGUN_API_KEY", "sentinel-provider-value-v1", "")
 	if err != nil {
 		t.Fatal(err)
@@ -134,7 +134,7 @@ func TestCredentialBindingsAcrossCustodyCategoriesCarryVersionAndScope(t *testin
 		t.Fatal(err)
 	}
 	SetCredentialAuthorityProvider(func() (*credentialauthority.Authority, error) { return authority, nil })
-	t.Cleanup(func() { SetCredentialAuthorityProvider(nil) })
+	t.Cleanup(useThrowawayCredentialStore)
 	cases := []struct{ key, scope string }{
 		{"STRIPE_TEST_SECRET_KEY", "stripe:test:payments"},
 		{"STRIPE_LIVE_SECRET_KEY", "stripe:live:payments"},
@@ -733,7 +733,7 @@ func TestResolveSecretRetiredStripeFallbackLogsNoValue(t *testing.T) {
 func TestResolveSecretDoesNotUseLegacyEnvironmentWhenAuthorityIsUnavailable(t *testing.T) {
 	t.Setenv("LPBS_TEST_CREDENTIAL_FALLBACK", "0")
 	SetCredentialAuthorityProvider(func() (*credentialauthority.Authority, error) { return nil, errors.New("isolated authority outage") })
-	t.Cleanup(func() { SetCredentialAuthorityProvider(nil) })
+	t.Cleanup(useThrowawayCredentialStore)
 	for _, key := range []string{"SENDGRID_API_KEY", "MAILGUN_API_KEY", "SMTP_PASSWORD", "STRIPE_TEST_SECRET_KEY", "DELIVERY_S3_SECRET_ACCESS_KEY", "LPBS_SERVICE_SECRET"} {
 		t.Setenv(key, "synthetic-legacy-environment-value")
 		value := ResolveSecret(key, nil)

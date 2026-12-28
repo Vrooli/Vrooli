@@ -275,5 +275,5 @@ func (s *Server) providerVerificationReport(w http.ResponseWriter, r *http.Reque
 			"scope": administration.AuthorityScopeForField(status.Field),
 		})
 	}
-	writeJSON(w, map[string]any{"results": results, "credential_versions": versions})
+	writeJSON(w, map[string]any{"results": results, "credential_versions": versions, "payment_question_refusal": s.stripeService.PaymentQuestionRefusal()})
 }

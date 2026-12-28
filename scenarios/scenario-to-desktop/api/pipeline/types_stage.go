@@ -1,6 +1,8 @@
 package pipeline
 
 import (
+	"encoding/json"
+
 	validationmatrix "github.com/vrooli/vrooli/packages/delivery-ramp-go/validationmatrix"
 	"scenario-to-desktop-api/build"
 	"scenario-to-desktop-api/bundle"
@@ -89,6 +91,46 @@ type StageResult struct {
 
 	// Logs contains log messages from stage execution.
 	Logs []string `json:"logs,omitempty"`
+}
+
+// UnmarshalJSON restores the same concrete details consumed by follow-up
+// stages and the Connect API. Decoding Details as a map loses readiness
+// warnings and other evidence as soon as the builder restarts.
+func (r *StageResult) UnmarshalJSON(data []byte) error {
+	type result StageResult
+	var saved struct {
+		result
+		Details json.RawMessage `json:"details"`
+	}
+	if err := json.Unmarshal(data, &saved); err != nil {
+		return err
+	}
+	*r = StageResult(saved.result)
+	if len(saved.Details) == 0 || string(saved.Details) == "null" {
+		return nil
+	}
+	switch r.Stage {
+	case StageResolveDeployment:
+		r.Details = &ResourceDeploymentPlan{}
+	case StageBundle:
+		r.Details = &bundle.PackageResult{}
+	case StagePreflight:
+		r.Details = &preflight.Response{}
+	case StageGenerate:
+		r.Details = &generation.GenerateResponse{}
+	case StageBuild:
+		r.Details = &build.Status{}
+	case StageSmokeTest:
+		r.Details = &smoketest.Status{}
+	case StageDeploy:
+		r.Details = &DeployResult{}
+	}
+	// Keep the receipt readable across builder versions, even when this
+	// version doesn't recognize a stage's payload.
+	if r.Details == nil || json.Unmarshal(saved.Details, r.Details) != nil {
+		r.Details = saved.Details
+	}
+	return nil
 }
 
 // IsComplete returns true if the stage has finished executing.

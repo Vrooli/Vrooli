@@ -185,3 +185,30 @@ func TestWhatFitsAndWhatNeedsNoRoom(t *testing.T) {
 		t.Fatalf("a cheaper swap needs no room: %v", err)
 	}
 }
+
+// A yes may be for money of a later month, and that month has the same limit.
+func TestWhatIsAgreedForALaterMonthMustFitThatMonth(t *testing.T) { // [REQ:COMPUTEM-P0-008]
+	g := gate(t, Money("USD", 1_000_000))
+	next := MonthOf(noon).Next()
+	night := func(id string, micros int64) Commitment {
+		at := next.Start.Add(48 * time.Hour)
+		return Commitment{ID: id, Price: Price{Currency: "USD", OnceMicros: micros}, From: at, Until: at.Add(time.Second)}
+	}
+	put(t, g, night("agreed", 600_000))
+	fits, err := g.Weigh(t.Context(), g.DB, Edit{Put: []Commitment{night("small", 400_000)}})
+	if err != nil || fits.Refusal() != nil || fits.Adds.GetMicros() != 0 {
+		t.Fatalf("it fits next month: %+v, %v", fits, err)
+	}
+	over, err := g.Weigh(t.Context(), g.DB, Edit{Put: []Commitment{night("big", 500_000)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !errors.Is(over.Refusal(), ErrOver) || over.Month != next || over.Due.GetMicros() != 600_000 || over.Adds.GetMicros() != 500_000 || over.OverBy.GetMicros() != 100_000 {
+		t.Fatalf("it does not fit next month: %+v", over)
+	}
+	// Making next month cheaper never needs room.
+	less, err := g.Weigh(t.Context(), g.DB, Edit{Put: []Commitment{night("agreed", 100_000)}})
+	if err != nil || less.Refusal() != nil {
+		t.Fatalf("less is always allowed: %+v, %v", less, err)
+	}
+}

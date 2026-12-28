@@ -2,9 +2,7 @@ package main
 
 import (
 	"context"
-	"crypto/tls"
 	"fmt"
-	"io"
 	"net"
 	"net/http"
 	"os"
@@ -15,6 +13,7 @@ import (
 	"github.com/gorilla/mux"
 
 	"scenario-to-cloud/apierrors"
+	"scenario-to-cloud/apphealth"
 	"scenario-to-cloud/dns"
 	"scenario-to-cloud/domain"
 	"scenario-to-cloud/edge"
@@ -78,6 +77,10 @@ func (s *Server) edgeSpecFor(ctx context.Context, dc *DeploymentContext) (domain
 	if err != nil {
 		listeners, databases = nil, nil
 	}
+	return s.edgeSpecWith(ctx, dc, listeners, databases)
+}
+
+func (s *Server) edgeSpecWith(ctx context.Context, dc *DeploymentContext, listeners []domain.ClosureListener, databases map[string]bool) (domain.EdgeSpec, error) {
 	environment := ""
 	if dc.Deployment != nil {
 		environment = dc.Deployment.Environment
@@ -154,7 +157,7 @@ func (s *Server) inspectEdge(parent context.Context, dc *DeploymentContext) (*ed
 		}
 		return nil
 	}
-	in.External = externalReadinessProbe
+	in.External = func(ctx context.Context) apphealth.Answers { return s.publicAnswers(ctx, dc, spec) }
 	observation := edge.Observe(ctx, in)
 	return edge.ToProto(observation), nil
 }
@@ -182,24 +185,32 @@ func certificateFacts(probe tlsinfo.ProbeResult) edge.CertificateFacts {
 	return facts
 }
 
-// externalReadinessProbe is the producer-side HTTPS probe of a public host.
-// Tests replace it; it never disables certificate verification.
-var externalReadinessProbe = func(ctx context.Context, host string, port int) error {
-	client := &http.Client{Timeout: 10 * time.Second, Transport: &http.Transport{TLSClientConfig: &tls.Config{ServerName: host, MinVersion: tls.VersionTLS12}}}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://"+net.JoinHostPort(host, strconv.Itoa(port))+"/health", nil)
+// publicAnswers asks every public name of a deployment who answers there.
+func (s *Server) publicAnswers(ctx context.Context, dc *DeploymentContext, spec domain.EdgeSpec) apphealth.Answers {
+	prober := s.proberFor(dc)
+	target := ""
+	if dc.Manifest.Target.VPS != nil {
+		target = strings.TrimSpace(dc.Manifest.Target.VPS.Host)
+	}
+	return s.asker.AskAll(ctx, vps.PublicQuestions(spec, target, dc.Manifest.Edge.AppHealthPath(), func(app string) string {
+		// A target that doesn't say what it runs leaves the release unknown.
+		res, _ := prober.Verb(ctx, "scenario status", app, "--json")
+		return vps.RunningBuild([]byte(res.Stdout))
+	}))
+}
+
+// websiteAnswers asks a deployment's public names. It has no answers when the
+// deployment has none to ask.
+func (s *Server) websiteAnswers(ctx context.Context, deploymentID string) apphealth.Answers {
+	dc, notFound := s.loadDeploymentContext(ctx, deploymentID)
+	if notFound != nil {
+		return nil
+	}
+	spec, err := s.edgeSpecFor(ctx, dc)
 	if err != nil {
-		return err
+		return nil
 	}
-	resp, err := client.Do(req)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1024))
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return fmt.Errorf("public health returned %s", resp.Status)
-	}
-	return nil
+	return s.publicAnswers(ctx, dc, spec)
 }
 
 // ObserveEdge implements edgesvc.Producer.

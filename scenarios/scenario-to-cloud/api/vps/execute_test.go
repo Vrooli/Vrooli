@@ -7,11 +7,12 @@ import (
 	"sort"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/vrooli/api-core/database"
 
 	"scenario-to-cloud/apierrors"
+	"scenario-to-cloud/apphealth"
+	"scenario-to-cloud/apphealth/apphealthtest"
 	"scenario-to-cloud/domain"
 	"scenario-to-cloud/execplan"
 	"scenario-to-cloud/faultinject"
@@ -20,13 +21,10 @@ import (
 	"scenario-to-cloud/reach"
 )
 
-func stubHealth(t *testing.T) {
-	t.Helper()
-	prevOrigin, prevPublic := checkOriginHealthFunc, checkPublicHealthFunc
-	checkOriginHealthFunc = func(context.Context, string, string, time.Duration) error { return nil }
-	checkPublicHealthFunc = func(context.Context, string, time.Duration) error { return nil }
-	t.Cleanup(func() { checkOriginHealthFunc, checkPublicHealthFunc = prevOrigin, prevPublic })
-}
+const (
+	runningBuild  = "sha256:running"
+	targetAddress = "203.0.113.10"
+)
 
 type failedReceiptReach struct{}
 
@@ -207,12 +205,15 @@ type harness struct {
 	bundle   string
 	release  string
 	depID    string
+	// website is what visitors get: the app the fake target runs.
+	website *apphealth.Asker
 }
 
 func newHarness(t *testing.T, target *fakeTarget, w *fixtures.Workload, content string) *harness {
 	t.Helper()
 	bundle, release := fixtureRelease(t, content)
-	return &harness{t: t, target: target, manifest: fixtureManifest(w), closure: fixtureClosure(w), bundle: bundle, release: release, depID: "dep-" + w.ID}
+	return &harness{t: t, target: target, manifest: fixtureManifest(w), closure: fixtureClosure(w), bundle: bundle, release: release, depID: "dep-" + w.ID,
+		website: apphealthtest.Website(t, targetAddress, apphealthtest.App("", runningBuild, "start-1"))}
 }
 
 func (h *harness) compile(scope string, obs execplan.Observations) *execplan.Plan {
@@ -226,7 +227,7 @@ func (h *harness) compile(scope string, obs execplan.Observations) *execplan.Pla
 
 func (h *harness) execute(ctx context.Context, plan *execplan.Plan, id Identity) (Trace, *ExecutionError) {
 	h.target.scenario = h.manifest.Scenario.ID
-	return ExecutePlan(ctx, ExecuteRequest{Plan: plan, Manifest: h.manifest, BundlePath: h.bundle, DeploymentID: h.depID, Runtime: Runtime{Reach: h.target, Target: targetRef(), Identity: id, Credentials: fakeCredentials{}, Backups: recordingBackups{}}})
+	return ExecutePlan(ctx, ExecuteRequest{Plan: plan, Manifest: h.manifest, BundlePath: h.bundle, DeploymentID: h.depID, Runtime: Runtime{Website: h.website, Reach: h.target, Target: targetRef(), Identity: id, Credentials: fakeCredentials{}, Backups: recordingBackups{}}})
 }
 
 type fakeCredentials struct{}
@@ -259,7 +260,6 @@ func indexOf(list []string, prefix string) int {
 // a previewed action, and every argument the target receives passes the
 // argv policy: no shell syntax rides in any command.
 func TestPreviewAndApplyAgreeForEveryFixture(t *testing.T) {
-	stubHealth(t)
 	cat := loadFixtures(t)
 	for _, w := range sortedWorkloads(cat) {
 		t.Run(w.ID, func(t *testing.T) {
@@ -363,7 +363,6 @@ func TestActionCommandsCarryNoShellSyntaxForEveryFixture(t *testing.T) {
 // is reconciled from the target's durable state and the final active release
 // is the candidate.
 func TestActivationOrderingAndCrashRecovery(t *testing.T) {
-	stubHealth(t)
 	cat := loadFixtures(t)
 	w := cat.Workloads["sql-uploads"]
 
@@ -460,7 +459,6 @@ func TestActivationOrderingAndCrashRecovery(t *testing.T) {
 // survives a code update and a failed activation; the persistent root is
 // never part of a release tree.
 func TestSeededDataSurvivesUpdateAndFailedActivation(t *testing.T) {
-	stubHealth(t)
 	target := newFakeTarget()
 	w := loadFixtures(t).Workloads["sql-uploads"]
 	scenario := w.Declaration.PrimaryScenario
@@ -506,7 +504,6 @@ func TestSeededDataSurvivesUpdateAndFailedActivation(t *testing.T) {
 // [REQ:STC-P0-028] P11-A03/P15-A02: two deployments sharing postgres on one
 // host; stopping (and retiring) one keeps the resource the other demands.
 func TestSharedResourceDemandSurvivesSiblingStop(t *testing.T) {
-	stubHealth(t)
 	target := newFakeTarget()
 	cat := loadFixtures(t)
 	a := newHarness(t, target, cat.Workloads["sql-uploads"], "a")
@@ -551,7 +548,6 @@ func TestSharedResourceDemandSurvivesSiblingStop(t *testing.T) {
 // directories; the heuristic applies only to unmapped ones and nothing
 // unmapped is deleted.
 func TestLegacyConversionRefusesDeletionOfUnmapped(t *testing.T) {
-	stubHealth(t)
 	target := newFakeTarget()
 	w := loadFixtures(t).Workloads["stateless-web"]
 	scenario := w.Declaration.PrimaryScenario
@@ -588,7 +584,6 @@ func TestLegacyConversionRefusesDeletionOfUnmapped(t *testing.T) {
 // until it is reconciled, and a plan naming a release that is not the
 // active one is stale.
 func TestWorkloadStartUsesActivePointerAndRefusesInterruptedActivation(t *testing.T) {
-	stubHealth(t)
 	target := newFakeTarget()
 	w := loadFixtures(t).Workloads["stateless-web"]
 	h := newHarness(t, target, w, "v1")
@@ -616,7 +611,6 @@ func TestWorkloadStartUsesActivePointerAndRefusesInterruptedActivation(t *testin
 // [REQ:STC-P0-016] Execution refuses needs_input plans and a verification
 // mismatch stops before any later effect.
 func TestExecutePlanRefusesNeedsInputAndStopsOnVerifyMismatch(t *testing.T) {
-	stubHealth(t)
 	target := newFakeTarget()
 	w := loadFixtures(t).Workloads["stateless-web"]
 	h := newHarness(t, target, w, "v1")
@@ -640,7 +634,7 @@ func TestExecutePlanRefusesNeedsInputAndStopsOnVerifyMismatch(t *testing.T) {
 	hooks := Hooks{Before: func(_ context.Context, action execplan.Action) (bool, error) {
 		return action.ID == execplan.OpReleaseDeliver, nil
 	}}
-	trace, execErr = ExecutePlan(context.Background(), ExecuteRequest{Plan: plan, Manifest: h.manifest, BundlePath: h.bundle, DeploymentID: h.depID, Runtime: Runtime{Reach: target, Target: targetRef(), Identity: Identity{OperationID: "op-2", Fence: 2}}, Hooks: hooks})
+	trace, execErr = ExecutePlan(context.Background(), ExecuteRequest{Plan: plan, Manifest: h.manifest, BundlePath: h.bundle, DeploymentID: h.depID, Runtime: Runtime{Website: h.website, Reach: target, Target: targetRef(), Identity: Identity{OperationID: "op-2", Fence: 2}}, Hooks: hooks})
 	if execErr == nil || execErr.ActionID != execplan.OpReleaseVerify {
 		t.Fatalf("expected release.verify to fail, got %v", execErr)
 	}

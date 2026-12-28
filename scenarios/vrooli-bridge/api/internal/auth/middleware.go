@@ -84,6 +84,14 @@ func RequireDispatchCaller(ctx context.Context) (Identity, error) {
 	return id, nil
 }
 
+// App is the scenario that a service principal stands for, by its verified
+// subject "service:<scenario>[:<part>]".
+func (id Identity) App() (string, bool) {
+	name, ok := strings.CutPrefix(id.OwnerID, "service:")
+	name, _, _ = strings.Cut(name, ":")
+	return name, ok && name != "" && id.Kind == identity.ActorService
+}
+
 // BearerToken extracts the raw token from an "Authorization: Bearer <token>"
 // header value, or "" if absent/malformed.
 func BearerToken(header string) string {

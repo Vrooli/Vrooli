@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"compute-manager/internal/enroll"
 	"compute-manager/internal/limit"
 	"compute-manager/internal/meter"
 	"compute-manager/internal/plain"
@@ -76,6 +77,7 @@ func newWorld(t *testing.T) *world {
 
 // restart is a new process on the same records.
 func (w *world) restart(db *sql.DB) *Engine {
+	w.bridge.now = w.clock
 	next := &Engine{DB: db, Providers: provider.NewRegistry(w.fake), Limit: &limit.Gate{DB: db, Now: w.clock}, Accounts: accounts{}, Effects: everything{}, Bridge: w.bridge, Programs: w.setup, Now: w.clock}
 	if w.Engine != nil {
 		next.Watch, next.Tasks, next.Copier = w.Watch, w.Tasks, w.Copier
@@ -226,12 +228,22 @@ type fakeBridge struct {
 	mu        sync.Mutex
 	state     string
 	loseStart bool
+	away      bool
+	old       bool
+	left      []string
+	asked     enroll.Computer
+	refuse    bool
 	starts    int
 	ops       []Onboarding
+	// undelivered is how many joins, from the first, end without the package.
+	undelivered int
+	now         func() time.Time
+	lastStart   time.Time
 }
 
+func (b *fakeBridge) JoinsRented(context.Context) bool        { return !b.old }
 func (*fakeBridge) FirstBoot(context.Context) (string, error) { return "#!/bin/sh\n", nil }
-func (*fakeBridge) RegisterRental(_ context.Context, host string, _ time.Time) (string, error) {
+func (*fakeBridge) RegisterRental(_ context.Context, host string, _ int, _ time.Time) (string, error) {
 	return "machine-" + host, nil
 }
 func (b *fakeBridge) FindOnboarding(_ context.Context, host, machine string) (Onboarding, bool, error) {
@@ -245,10 +257,33 @@ func (b *fakeBridge) FindOnboarding(_ context.Context, host, machine string) (On
 	}
 	return Onboarding{}, false, nil
 }
-func (b *fakeBridge) StartOnboarding(_ context.Context, host, user, machine string) (string, error) {
+func (b *fakeBridge) Delivery(context.Context, string, string) (Delivery, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	return Delivery{Missing: b.starts > 0 && b.starts <= b.undelivered, Ended: b.lastStart}, nil
+}
+func (b *fakeBridge) Leave(_ context.Context, machine string) error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.away {
+		return errors.New("Bridge does not answer")
+	}
+	b.left = append(b.left, machine)
+	return nil
+}
+
+func (b *fakeBridge) StartOnboarding(_ context.Context, computer enroll.Computer) (string, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.asked = computer
+	host, user, machine := computer.Host, computer.User, computer.MachineID
 	b.starts++
+	if b.now != nil {
+		b.lastStart = b.now()
+	}
+	if b.refuse {
+		return "", ErrRefused
+	}
 	op := Onboarding{OperationID: fmt.Sprintf("join-%d", b.starts), Host: host, User: user, MachineID: machine}
 	b.ops = append(b.ops, op)
 	if b.loseStart {

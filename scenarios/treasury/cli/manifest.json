@@ -1710,6 +1710,36 @@
       "service": "TreasuryAdmin",
       "method": "ResolveUnknownSettlement",
       "reason": "No CLI command is defined for rail unknown-outcome reconciliation."
+    },
+    {
+      "service": "ComputeSpendService",
+      "method": "GetOwnAllowance",
+      "reason": "Compute Manager calls it with the agent's own identity while it rents."
+    },
+    {
+      "service": "ComputeSpendService",
+      "method": "ProposeSpend",
+      "reason": "Compute Manager calls it with the agent's own identity while it rents."
+    },
+    {
+      "service": "ComputeSpendService",
+      "method": "GetSpend",
+      "reason": "Compute Manager calls it with the agent's own identity while it rents."
+    },
+    {
+      "service": "ComputeAllowanceAdminService",
+      "method": "ListAllowances",
+      "reason": "A person chooses and answers on Compute Manager's screens or the approval notice, never at a terminal."
+    },
+    {
+      "service": "ComputeAllowanceAdminService",
+      "method": "SetAllowance",
+      "reason": "A person chooses and answers on Compute Manager's screens or the approval notice, never at a terminal."
+    },
+    {
+      "service": "ComputeAllowanceAdminService",
+      "method": "ResolveSpend",
+      "reason": "A person chooses and answers on Compute Manager's screens or the approval notice, never at a terminal."
     }
   ]
 }

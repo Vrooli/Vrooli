@@ -64,10 +64,9 @@ export function ServiceOfferPage() {
 
   return (
     <SiteShell meta={{ title: offer.title, description: offer.description }} width="reading" chrome="minimal">
-      <main className="site-service-checkout" aria-labelledby="company-market-scan-title">
+      <div role="group" className="site-service-checkout" aria-labelledby="company-market-scan-title">
         <div className="site-service-checkout-banner" role="note"><ShieldCheck aria-hidden="true" />Test showcase · no live payment</div>
         <header className="site-hero">
-          <p className="eyebrow">One-time research service · Offer v{offer.version}</p>
           <h1 id="company-market-scan-title">{offer.title}</h1>
           <p className="site-lede">{offer.description} For small teams deciding whether to evaluate a market or vendor.</p>
         </header>
@@ -95,7 +94,7 @@ export function ServiceOfferPage() {
           <Link className="button button-primary" to={checkout} onClick={openCheckout}><ArrowRight aria-hidden="true" />Continue without an account</Link>
         </nav>
         <p className="site-service-checkout-subtle">Machine-readable offer: <a href={metadataHref}>JSON metadata</a></p>
-      </main>
+      </div>
     </SiteShell>
   );
 }

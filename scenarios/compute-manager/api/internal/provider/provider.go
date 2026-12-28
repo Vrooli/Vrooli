@@ -235,6 +235,13 @@ func DestroyAndVerify(ctx context.Context, p AbsenceVerifier, id string) error {
 	return errors.Join(errors.New("provider absence unconfirmed"), destroyErr, readErr)
 }
 
+// ContainerHost identifies a provider that rents containers, not computers.
+// Nothing in one runs services, so Bridge cannot join it.
+type ContainerHost interface {
+	Provider
+	RentsContainers()
+}
+
 // AbsenceVerifier identifies adapters whose exact Describe can distinguish
 // resource absence from permission, routing and availability errors.
 type AbsenceVerifier interface {

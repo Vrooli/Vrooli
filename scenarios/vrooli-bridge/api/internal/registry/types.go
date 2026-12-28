@@ -47,6 +47,9 @@ type Node struct {
 	Endpoint     string
 	Capabilities []string
 	Scopes       []string
+	// LimitedAt records when Bridge first observed the current owner-side
+	// limit. It is zero with full control. Scopes determine access.
+	LimitedAt time.Time
 	// PairingCorrelationID is an opaque enrollment correlation written only by
 	// the pairing saga. It makes a post-registration crash recoverable without
 	// inferring identity from a hostname, IP, or display name.

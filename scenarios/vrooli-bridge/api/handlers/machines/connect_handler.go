@@ -74,7 +74,7 @@ type projectionReader interface {
 // known_hosts so the normal strict first-touch path can pin it again. It is not
 // a remote execution capability.
 type HostKeyResetter interface {
-	ForgetHostKey(host string, port int) error
+	ForgetHost(host string, port int) error
 }
 
 // NodeRevoker revokes the registry identity before shutting down the
@@ -252,11 +252,26 @@ func (h *connectHandler) RemoveMachine(ctx context.Context, req *connect.Request
 	if _, err := auth.RequireOwner(ctx); err != nil {
 		return nil, auth.ToConnectError(err)
 	}
+	// Read before removal: the port this computer answered on, so that only its
+	// own pin goes. Without one, every pin of its addresses goes.
+	trust, _ := h.deps.Service.GetTrust(ctx, req.Msg.Id)
 	machine, err := h.deps.Service.Remove(ctx, req.Msg.Id, req.Msg.Version)
 	if err != nil {
 		return nil, h.error("RemoveMachine", err)
 	}
 	h.record(ctx, machine.ID, "remove", "history preserved")
+	// The address is free for another computer now, with its own host key. A
+	// pin left behind would refuse it; failing to drop it only repeats that.
+	if h.deps.HostKeyResetter != nil {
+		for _, locator := range machine.Locators {
+			if locator.Kind != "hostname" && locator.Kind != "ip" {
+				continue
+			}
+			if err := h.deps.HostKeyResetter.ForgetHost(locator.Value, trust.SSHPort); err != nil {
+				h.deps.Logger.Printf("machines.RemoveMachine(%q): forget host key: %v", machine.ID, err)
+			}
+		}
+	}
 	return connect.NewResponse(&machinesv1.RemoveMachineResponse{Machine: domainToProto(machine)}), nil
 }
 
@@ -292,7 +307,8 @@ func (h *connectHandler) ReviewMachineHostKey(ctx context.Context, req *connect.
 	if host == "" {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("Machine has no hostname or IP locator for trust review"))
 	}
-	if err := h.deps.HostKeyResetter.ForgetHostKey(host, 22); err != nil {
+	pinned, _ := h.deps.Service.GetTrust(ctx, req.Msg.MachineId)
+	if err := h.deps.HostKeyResetter.ForgetHost(host, pinned.SSHPort); err != nil {
 		h.deps.Logger.Printf("machines.ReviewMachineHostKey(%q): reset known host: %v", req.Msg.MachineId, err)
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}

@@ -262,3 +262,13 @@ func writeFixtureFile(t *testing.T, root, relative string, value any) {
 		t.Fatalf("write fixture %s: %v", relative, err)
 	}
 }
+
+func TestPlanCatalogDefinesLimitsAndIsNotACopyOfThem(t *testing.T) {
+	root := writeFixture(t, fixtureOptions{})
+	writeFixtureFile(t, root, ".vrooli/plans.json", `{"limits": {"workflow_executions": 10}}`)
+	for _, found := range scan(root) {
+		if found.Code == "money.limits_from_local_config" {
+			t.Fatalf("plan catalog flagged as a local copy: %s", found.Location)
+		}
+	}
+}

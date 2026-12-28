@@ -26,6 +26,12 @@ type HealthSnapshot struct {
 	DiskHeadroomBytes int64
 	// ContainerRuntimeUp reports a container runtime some jobs need is up.
 	ContainerRuntimeUp bool
+	// OwnLimit is the limit that a person set at that computer: "look-only" or
+	// "operate". Empty without one.
+	OwnLimit string
+	// ReadingsOnly means that the agent itself refuses work and files. An older
+	// agent says so without an OwnLimit.
+	ReadingsOnly bool
 	// Details carries free-form extra readiness facts (e.g. "go" -> "1.25.0").
 	Details map[string]string
 	// ReportedAt is when the agent sampled the snapshot.
@@ -53,6 +59,8 @@ type ReadinessFacts struct {
 	ChannelHeld        bool
 	ProtocolCompatible bool
 	Dispatchable       bool
+	// OwnLimit is the last one that this computer reported.
+	OwnLimit string
 }
 
 // Ready reports whether the node is in a state dispatch can target: the

@@ -586,7 +586,7 @@ func TestStart_SetupProfileFlagsReachRequest(t *testing.T) {
 	require.Equal(t, "production", svc.startReq.SetupPreset)
 	require.Equal(t, "root", svc.startReq.ProvisionServiceUser)
 
-	// Omitted profile flags default to empty (the node uses its own setup defaults).
+	// Nobody chose: a new computer is set up to run apps.
 	svcEmpty := &fakeOnboard{startResp: &onboardv1.StartOnboardingResponse{OpId: "op-e", Host: "h", Port: 22, User: "root"}}
 	coreEmpty := clitest.NewTestApp(t, connectAPI(svcEmpty))
 	hEmpty := newHandlers(coreEmpty)
@@ -595,7 +595,14 @@ func TestStart_SetupProfileFlagsReachRequest(t *testing.T) {
 		Flags: map[string]string{"host": "h"},
 	})
 	require.NoError(t, hEmpty.start(ctxEmpty))
-	require.Empty(t, svcEmpty.startReq.SetupPreset)
+	require.Equal(t, "production", svcEmpty.startReq.SetupPreset)
+}
+
+func TestANewComputerIsSetUpToRunApps(t *testing.T) {
+	first, again := onboardv1.ConnectDecision_CONNECT_DECISION_FIRST_TOUCH, onboardv1.ConnectDecision_CONNECT_DECISION_RECONNECT
+	require.Equal(t, "production", setupPreset("", first))
+	require.Equal(t, "presence", setupPreset(" presence ", first))
+	require.Empty(t, setupPreset("", again), "joining again must not change what a computer is for")
 }
 
 func TestStart_SourceModeFlag(t *testing.T) {

@@ -3,17 +3,13 @@ package delivery
 import (
 	"context"
 	"errors"
-	"net/http"
-	"net/http/httptest"
-	"strings"
 	"testing"
 
-	"connectrpc.com/connect"
-	"github.com/gorilla/mux"
-	lpbsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/landing-page-business-suite/v1"
-	lpbsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/landing-page-business-suite/v1/landing_page_business_suite_v1connect"
-	shared "github.com/vrooli/vrooli/packages/proto/gen/go/landing-page-business-suite/v1/shared"
 	internal "landing-page-business-suite-api/internal/delivery"
+
+	"connectrpc.com/connect"
+	lpbsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/landing-page-business-suite/v1"
+	shared "github.com/vrooli/vrooli/packages/proto/gen/go/landing-page-business-suite/v1/shared"
 )
 
 type connectCatalogStub struct {
@@ -22,8 +18,6 @@ type connectCatalogStub struct {
 	saved     internal.App
 	upserts   int
 }
-
-type connectAppLookupContextKey struct{}
 
 func (s *connectCatalogStub) ListApps(string) ([]internal.App, error) { return s.apps, nil }
 func (s *connectCatalogStub) UpsertApp(app internal.App) (*internal.App, error) {
@@ -49,88 +43,12 @@ func TestConnectSaveDownloadAppRejectsMissingName(t *testing.T) {
 	}
 }
 
-func TestConnectSaveDownloadAppValidatesManagedArtifactBeforePersistence(t *testing.T) {
-	artifactID := int64(91)
-	checksum := strings.Repeat("a", 64)
-	artifact := &internal.Artifact{BundleKey: "bundle", AppKey: "desktop", Platform: "windows", ReleaseVersion: "1.2.3", SHA256: checksum}
-	app := &shared.DownloadApp{
-		AppKey: "desktop", Name: "Desktop",
-		Platforms: []*shared.DownloadAsset{{
-			Platform: "windows", ArtifactSource: "managed", ArtifactId: &artifactID,
-			ReleaseVersion: "1.2.3", Checksum: checksum,
-		}},
-	}
-
-	t.Run("matching record saves", func(t *testing.T) {
-		catalog := &connectCatalogStub{}
-		lookupCalls := 0
-		h := NewConnectHandler(func() string { return "bundle" }, catalog).WithArtifactLookup(
-			func(ctx context.Context, bundle string, id int64) (*internal.Artifact, error) {
-				lookupCalls++
-				if bundle != "bundle" || id != artifactID {
-					t.Fatalf("artifact lookup bundle=%q id=%d", bundle, id)
-				}
-				if ctx.Value(connectAppLookupContextKey{}) != "connect-request" {
-					t.Fatalf("artifact lookup context value = %#v", ctx.Value(connectAppLookupContextKey{}))
-				}
-				return artifact, nil
-			},
-		)
-		requestContext := context.WithValue(context.Background(), connectAppLookupContextKey{}, "connect-request")
-		response, err := h.CreateDownloadApp(requestContext, connect.NewRequest(&lpbsv1.CreateDownloadAppRequest{App: app}))
-		if err != nil || response == nil || lookupCalls != 1 || catalog.upserts != 1 {
-			t.Fatalf("response=%v err=%v lookups=%d upserts=%d", response, err, lookupCalls, catalog.upserts)
-		}
-	})
-
-	t.Run("mismatch refuses before persistence", func(t *testing.T) {
-		catalog := &connectCatalogStub{}
-		wrong := *artifact
-		wrong.SHA256 = strings.Repeat("b", 64)
-		h := NewConnectHandler(func() string { return "bundle" }, catalog).WithArtifactLookup(
-			func(context.Context, string, int64) (*internal.Artifact, error) { return &wrong, nil },
-		)
-		_, err := h.CreateDownloadApp(context.Background(), connect.NewRequest(&lpbsv1.CreateDownloadAppRequest{App: app}))
-		if connect.CodeOf(err) != connect.CodeFailedPrecondition || catalog.upserts != 0 {
-			t.Fatalf("code=%s err=%v upserts=%d", connect.CodeOf(err), err, catalog.upserts)
-		}
-	})
-
-	t.Run("missing lookup fails closed", func(t *testing.T) {
-		catalog := &connectCatalogStub{}
-		h := NewConnectHandler(func() string { return "bundle" }, catalog)
-		_, err := h.CreateDownloadApp(context.Background(), connect.NewRequest(&lpbsv1.CreateDownloadAppRequest{App: app}))
-		if connect.CodeOf(err) != connect.CodeUnavailable || catalog.upserts != 0 {
-			t.Fatalf("code=%s err=%v upserts=%d", connect.CodeOf(err), err, catalog.upserts)
-		}
-	})
-}
-
-func TestRegisterConnectAppRoutesBindsManagedArtifactLookup(t *testing.T) {
-	artifactID := int64(42)
-	checksum := strings.Repeat("c", 64)
-	lookups, catalog := 0, &connectCatalogStub{}
-	router := mux.NewRouter()
-	RegisterConnectAppRoutes(router, func() string { return "bundle" }, catalog,
-		func(ctx context.Context, bundle string, id int64) (*internal.Artifact, error) {
-			lookups++
-			if bundle != "bundle" || id != artifactID {
-				t.Fatalf("lookup bundle=%q id=%d", bundle, id)
-			}
-			return &internal.Artifact{BundleKey: bundle, AppKey: "desktop", Platform: "windows", ReleaseVersion: "2.0", SHA256: checksum}, nil
-		},
-		func(next http.HandlerFunc) http.HandlerFunc { return next },
-	)
-	server := httptest.NewServer(router)
-	defer server.Close()
-	client := lpbsconnect.NewDownloadServiceClient(server.Client(), server.URL)
-	_, err := client.CreateDownloadApp(context.Background(), connect.NewRequest(&lpbsv1.CreateDownloadAppRequest{App: &shared.DownloadApp{
-		AppKey: "desktop", Name: "Desktop", Platforms: []*shared.DownloadAsset{{
-			Platform: "windows", ArtifactSource: "managed", ArtifactId: &artifactID, ReleaseVersion: "2.0", Checksum: checksum,
-		}},
-	}}))
-	if err != nil || lookups != 1 || catalog.upserts != 1 {
-		t.Fatalf("err=%v lookups=%d upserts=%d", err, lookups, catalog.upserts)
+func TestConnectSaveDownloadAppRejectsVersions(t *testing.T) {
+	catalog := &connectCatalogStub{}
+	h := NewConnectHandler(func() string { return "bundle" }, catalog)
+	_, err := h.SaveDownloadApp(context.Background(), connect.NewRequest(&lpbsv1.SaveDownloadAppRequest{AppKey: "app", App: &shared.DownloadApp{Name: "App", Platforms: []*shared.DownloadAsset{{Platform: "linux", ReleaseVersion: "1.0.0"}}}}))
+	if connect.CodeOf(err) != connect.CodeInvalidArgument || catalog.upserts != 0 {
+		t.Fatalf("err=%v saves=%d", err, catalog.upserts)
 	}
 }
 

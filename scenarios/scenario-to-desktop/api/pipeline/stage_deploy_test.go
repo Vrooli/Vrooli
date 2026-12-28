@@ -17,6 +17,7 @@ import (
 	"scenario-to-desktop-api/artifactcustody"
 	"scenario-to-desktop-api/build"
 	"scenario-to-desktop-api/deploy"
+	"scenario-to-desktop-api/generation"
 )
 
 // testDeployFactory creates a factory that returns clients pointed at the test server.
@@ -303,18 +304,20 @@ func TestDeployStage_Execute_InlineConfig(t *testing.T) {
 	artifactPath := filepath.Join(tmpDir, "app.exe")
 	_ = os.WriteFile(artifactPath, []byte("binary"), 0o644)
 
-	stage := newTestDeployStage(t, lpbsServer.URL)
+	dm := newTestDMServer(t, true)
+	defer dm.Close()
+	stage := newTestDeployStage(t, lpbsServer.URL, WithDeployDMClientFactory(testDMClientFactory(dm.URL)))
 
 	result := stage.Execute(context.Background(), &StageInput{
 		Config: &PipelineConfig{
 			Version: "1.0.0",
 			DeployConfig: &DeployConfig{
 				ScenarioName:  "lpbs",
-				RemoteProfile: "prod",
-				AppKey:        "my-app",
+				RemoteProfile: "prod", DeploymentManagerProfileID: "profile-1",
+				AppKey: "my-app",
 			},
 		},
-		BuildResult: &build.Status{
+		Provenance: &BuildProvenance{GitCommitHash: "abc123"}, BuildResult: &build.Status{
 			PlatformResults: map[string]*build.PlatformResult{
 				"win": {Status: BuildStatusReady, Artifact: artifactPath},
 			},
@@ -400,6 +403,46 @@ func TestDeployStage_ReleaseBoundDeployRejectsConfiguredURLOutsideOwnerDestinati
 	}})
 	if result.Status != StatusFailed || !strings.Contains(result.Error, "does not match owner-derived destination") {
 		t.Fatalf("release-bound URL mismatch result = %#v", result)
+	}
+}
+
+func TestDeployStageRejectsPackageThatChecksAnotherFeed(t *testing.T) {
+	const owner = "https://prod.example.com/api/v1/updates/my-app"
+	for name, tc := range map[string]struct {
+		feed     string
+		release  bool
+		rejected bool
+	}{
+		"local feed, plain deploy":  {"http://127.0.0.1:39565/api/v1/updates/my-app", false, true},
+		"local feed, release":       {"http://127.0.0.1:39565/api/v1/updates/my-app", true, true},
+		"other feed, release":       {"https://other.example/updates/my-app", true, true},
+		"other feed, plain deploy":  {"https://other.example/updates/my-app", false, false},
+		"destination feed, release": {owner + "/", true, false},
+		"destination feed, plain":   {owner, false, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			server := newTestDeployServer(t, "http://unused.example")
+			defer server.Close()
+			deployConfig := &DeployConfig{ScenarioName: "lpbs", RemoteProfile: "prod", AppKey: "my-app"}
+			if tc.release {
+				deployConfig.ReleaseID, deployConfig.CandidateID, deployConfig.DestinationRevisionID = "release-1", "candidate-1", "destination-1"
+				deployConfig.AuthorizationEpoch, deployConfig.ReadinessReviewKey, deployConfig.Channel = 1, "review-1", "stable"
+			}
+			result := newTestDeployStage(t, server.URL).Execute(context.Background(), &StageInput{Config: &PipelineConfig{
+				Version:                 "1.0.0",
+				ArtifactManifestDigest:  "sha256:" + strings.Repeat("0", 64),
+				ExpectedArtifactDigests: map[string]string{"win": "sha256:" + strings.Repeat("0", 64)},
+				UpdateConfig:            &generation.UpdateConfig{Provider: "generic", Generic: &generation.GenericUpdateConfig{URL: tc.feed}},
+				DeployConfig:            deployConfig,
+			}})
+			// Without artifacts every accepted case still stops, but later and for that reason.
+			if result.Status != StatusFailed {
+				t.Fatalf("result = %#v", result)
+			}
+			if rejected := strings.Contains(result.Error, "packaged app checks"); rejected != tc.rejected {
+				t.Fatalf("rejected=%v, want %v: %s", rejected, tc.rejected, result.Error)
+			}
+		})
 	}
 }
 
@@ -501,10 +544,12 @@ func TestDeployStage_Execute_SavedTarget(t *testing.T) {
 	_ = repo.Save("production", &deploy.DeployTarget{
 		Label:         "Production",
 		ScenarioName:  "lpbs",
-		RemoteProfile: "prod",
+		RemoteProfile: "prod", DeploymentManagerProfileID: "profile-1",
 	})
 
-	stage := newTestDeployStage(t, lpbsServer.URL, WithDeployTargetRepo(repo))
+	dm := newTestDMServer(t, true)
+	defer dm.Close()
+	stage := newTestDeployStage(t, lpbsServer.URL, WithDeployDMClientFactory(testDMClientFactory(dm.URL)), WithDeployTargetRepo(repo))
 
 	result := stage.Execute(context.Background(), &StageInput{
 		Config: &PipelineConfig{
@@ -514,7 +559,7 @@ func TestDeployStage_Execute_SavedTarget(t *testing.T) {
 				AppKey:     "my-app",
 			},
 		},
-		BuildResult: &build.Status{
+		Provenance: &BuildProvenance{GitCommitHash: "abc123"}, BuildResult: &build.Status{
 			PlatformResults: map[string]*build.PlatformResult{
 				"linux": {Status: BuildStatusReady, Artifact: artifactPath},
 			},
@@ -692,41 +737,32 @@ func testDMClientFactory(serverURL string) DMClientFactory {
 	}
 }
 
-// newTestDMServer creates a deployment-manager test server.
-// gateReady controls whether the release gate is immediately ready or blocked.
-func newTestDMServer(t *testing.T, gateReady bool) *httptest.Server {
-	t.Helper()
-	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch {
-		case strings.Contains(r.URL.Path, "/approvals") && r.Method == "POST":
-			_ = json.NewEncoder(w).Encode(deploy.Approval{
-				ID:       "appr-1",
-				Platform: "win",
-				Status:   "pending",
-			})
-		case strings.Contains(r.URL.Path, "/release-gate") && r.Method == "GET":
-			if gateReady {
-				_ = json.NewEncoder(w).Encode(deploy.ReleaseGateStatus{
-					Ready: true,
-					Platforms: []deploy.PlatformGateStatus{
-						{Platform: "win", Status: "approved", Ready: true},
-					},
-				})
-			} else {
-				_ = json.NewEncoder(w).Encode(deploy.ReleaseGateStatus{
-					Ready: false,
-					Platforms: []deploy.PlatformGateStatus{
-						{Platform: "win", Status: "pending", Ready: false},
-					},
-				})
-			}
-		default:
-			t.Errorf("unexpected DM request: %s %s", r.Method, r.URL.Path)
-			w.WriteHeader(http.StatusNotFound)
+func newTestDMServer(t *testing.T, ready bool) *httptest.Server {
+	return gateServer(t, func() string {
+		if ready {
+			return "approved"
 		}
+		return "pending"
+	})
+}
+func gateServer(t *testing.T, status func() string) *httptest.Server {
+	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]string
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body["profile_id"] != "profile-1" || body["git_commit_hash"] != "abc123" || r.Method != "POST" {
+			t.Errorf("invalid gate request %v %v", body, err)
+			w.WriteHeader(400)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		if !strings.HasSuffix(r.URL.Path, "/CheckReleaseGate") {
+			t.Errorf("unexpected route %s", r.URL.Path)
+			w.WriteHeader(404)
+			return
+		}
+		state := status()
+		_ = json.NewEncoder(w).Encode(map[string]any{"profile_id": "profile-1", "git_commit_hash": "abc123", "ready": state == "approved", "platforms": []map[string]any{{"platform": "win", "required": true, "status": state}, {"platform": "linux", "required": true, "status": state}}})
 	}))
 }
-
 func TestDeployStage_Execute_GateReady(t *testing.T) {
 	s3Server := newTestS3Server()
 	defer s3Server.Close()
@@ -846,7 +882,7 @@ func TestDeployStage_Execute_DMUnreachable(t *testing.T) {
 	}
 }
 
-func TestDeployStage_Execute_NoProfileID_SkipsGate(t *testing.T) {
+func TestDeployStage_Execute_NoProfileID_Refused(t *testing.T) {
 	s3Server := newTestS3Server()
 	defer s3Server.Close()
 
@@ -875,8 +911,8 @@ func TestDeployStage_Execute_NoProfileID_SkipsGate(t *testing.T) {
 		},
 	})
 
-	if result.Status != StatusCompleted {
-		t.Fatalf("expected completed (gate skipped), got %s: %s", result.Status, result.Error)
+	if result.Status != StatusFailed || !strings.Contains(result.Error, "deployment-manager profile") {
+		t.Fatalf("expected missing approval refusal, got %s: %s", result.Status, result.Error)
 	}
 }
 
@@ -888,36 +924,15 @@ func TestDeployStage_Execute_GateBlocked_ThenClears(t *testing.T) {
 	defer lpbsServer.Close()
 
 	var callCount int
-	dmServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch {
-		case strings.Contains(r.URL.Path, "/approvals") && r.Method == "POST":
-			_ = json.NewEncoder(w).Encode(deploy.Approval{
-				ID:       "appr-1",
-				Platform: "win",
-				Status:   "pending",
-			})
-		case strings.Contains(r.URL.Path, "/release-gate") && r.Method == "GET":
-			callCount++
-			if callCount >= 3 {
-				_ = json.NewEncoder(w).Encode(deploy.ReleaseGateStatus{
-					Ready: true,
-					Platforms: []deploy.PlatformGateStatus{
-						{Platform: "win", Status: "approved", Ready: true},
-					},
-				})
-			} else {
-				_ = json.NewEncoder(w).Encode(deploy.ReleaseGateStatus{
-					Ready: false,
-					Platforms: []deploy.PlatformGateStatus{
-						{Platform: "win", Status: "pending", Ready: false},
-					},
-				})
-			}
+	dmServer := gateServer(t, func() string {
+		callCount++
+		switch callCount {
+		case 1, 2:
+			return "pending"
 		default:
-			t.Errorf("unexpected DM request: %s %s", r.Method, r.URL.Path)
-			w.WriteHeader(http.StatusNotFound)
+			return "approved"
 		}
-	}))
+	})
 	defer dmServer.Close()
 
 	tmpDir := t.TempDir()
@@ -957,4 +972,15 @@ func TestDeployStage_Execute_GateBlocked_ThenClears(t *testing.T) {
 		t.Errorf("expected at least 3 gate checks, got %d", callCount)
 	}
 	_ = gateBlocked
+}
+
+func TestStandaloneStagingRefusesMissingReview(t *testing.T) {
+	server := gateServer(t, func() string { return "missing" })
+	defer server.Close()
+	stage := NewDeployStage(WithDeployDMClientFactory(testDMClientFactory(server.URL)))
+	input := &StageInput{Provenance: &BuildProvenance{GitCommitHash: "abc123"}}
+	err := stage.handleApprovalGate(t.Context(), input, &StageResult{}, &DeployConfig{DeploymentManagerProfileID: "profile-1", GateTimeout: "500ms"}, []string{"win"})
+	if err == nil || !strings.Contains(err.Error(), "missing deployment-manager approval for win") {
+		t.Fatalf("missing review: %v", err)
+	}
 }

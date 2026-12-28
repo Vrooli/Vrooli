@@ -1,0 +1,263 @@
+
+/* Worlds' page: one sea, four live islands. */
+.nx-worlds {
+  --ink:#22334a;
+  --sea:#6fd6ea;
+  --sun:#ffcc56;
+  --paper:#fffdf4;
+}
+html:has(.nx-worlds) {
+  background:#6fd6ea;
+}
+.nx-worlds {
+  color:var(--ink);
+  font:700 20px/1.45 NightNunito,system-ui,sans-serif;
+}
+:where(.nx-worlds) h1,
+:where(.nx-worlds) h2 {
+  font-family:NightBaloo,sans-serif;
+  font-weight:800;
+  letter-spacing:-.045em;
+  line-height:.8;
+  word-spacing:.04em;
+}
+:where(.nx-worlds) h1 {
+  font-size:clamp(64px,8.7vw,168px);
+}
+:where(.nx-worlds) h2 {
+  font-size:clamp(52px,7.6vw,128px);
+}
+:where(.nx-worlds) .txt {
+  position:relative;
+  z-index:3;
+  pointer-events:none;
+}
+:where(.nx-worlds) .txt a,
+:where(.nx-worlds) .txt button,
+:where(.nx-worlds) .txt .card {
+  pointer-events:auto;
+}
+:where(.nx-worlds) .txt>p {
+  margin-top:24px;
+  max-width:22em;
+  font-size:clamp(20px,1.7vw,25px);
+}
+:where(.nx-worlds) .btn {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-height:60px;
+  margin-top:26px;
+  padding:0 30px;
+  border:2.5px solid var(--ink);
+  border-radius:32px;
+  background:var(--sun);
+  color:var(--ink);
+  font-weight:850;
+  font-size:20px;
+  text-decoration:none;
+  box-shadow:0 6px 0 var(--ink);
+  transition:transform .12s,box-shadow .12s;
+}
+:where(.nx-worlds) .btn:hover {
+  background:#ffd97e;
+}
+:where(.nx-worlds) .btn:active {
+  transform:translateY(5px);
+  box-shadow:0 1px 0 var(--ink);
+}
+:where(.nx-worlds) .home {
+  position:relative;
+  padding:clamp(170px,28vh,300px) 0 40px;
+}
+:where(.nx-worlds) .home .txt {
+  padding:clamp(108px,16vh,160px) var(--gut) 0;
+  position:absolute;
+  left:0;
+  right:0;
+  top:0;
+}
+:where(.nx-worlds) .p-sea {
+  --tall:min(860px,92vh);
+  margin-right:300px;
+  color:#fff;
+  -webkit-mask:linear-gradient(90deg,#000 86%,transparent);
+  mask:linear-gradient(90deg,#000 86%,transparent);
+}
+:where(.nx-worlds) .roster {
+  --tall:560px;
+  position:absolute;
+  z-index:4;
+  right:var(--gut);
+  bottom:0;
+  width:340px;
+}
+:where(.nx-worlds) .ask .txt>p,
+:where(.nx-worlds) .walk .txt>p {
+  max-width:15em;
+}
+:where(.nx-worlds) .ask {
+  position:relative;
+  display:grid;
+  grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);
+  align-items:center;
+  gap:0;
+  padding-left:var(--gut);
+  background:linear-gradient(var(--sea),#9fe3dc 30%,#bfeccf 70%,var(--sea));
+}
+:where(.nx-worlds) .p-garden,
+:where(.nx-worlds) .p-stroll {
+  -webkit-mask:linear-gradient(#000 88%,transparent);
+  mask:linear-gradient(#000 88%,transparent);
+}
+:where(.nx-worlds) .p-garden {
+  --tall:min(780px,94vh);
+  margin-left:-9vw;
+}
+:where(.nx-worlds) .walk {
+  position:relative;
+}
+:where(.nx-worlds) .walk .txt {
+  position:absolute;
+  left:var(--gut);
+  top:90px;
+  max-width:min(560px,80vw);
+}
+:where(.nx-worlds) .p-stroll {
+  --tall:min(820px,94vh);
+  margin-left:22vw;
+}
+:where(.nx-worlds) .night {
+  position:relative;
+  color:#fff;
+  background:linear-gradient(var(--sea),#3d5fae 12%,#1b1c4e 34%,#120f38);
+  padding-top:200px;
+}
+:where(.nx-worlds) .night .txt {
+  padding:0 var(--gut);
+}
+:where(.nx-worlds) .night .txt p {
+  max-width:31em;
+}
+:where(.nx-worlds) .p-orbit {
+  --tall:min(820px,94vh);
+  margin-top:-60px;
+  -webkit-mask:linear-gradient(transparent,#000 24%);
+  mask:linear-gradient(transparent,#000 24%);
+}
+:where(.nx-worlds) [data-piece]:not([data-piece-ready])::before {
+  display:none;
+}
+:where(.nx-worlds) .shore {
+  position:relative;
+  z-index:3;
+  background:#ffe3a1;
+  padding:120px var(--gut) 90px;
+  display:flex;
+  flex-wrap:wrap;
+  gap:26px 60px;
+  align-items:center;
+  justify-content:space-between;
+}
+:where(.nx-worlds) .shore::before {
+  content:"";
+  position:absolute;
+  left:-4%;
+  right:-4%;
+  top:-44px;
+  height:100px;
+  background:inherit;
+  border-radius:50%;
+}
+:where(.nx-worlds) .shore>* {
+  position:relative;
+}
+:where(.nx-worlds) .shore>div {
+  width:100%;
+}
+:where(.nx-worlds) .fare {
+  --rule:#22334a;
+  --face:#fffdf4;
+  --hover:#ffe9b5;
+  --fr:28px;
+  margin:clamp(28px,4vh,48px) 0 40px;
+  border-width:2.5px;
+}
+:where(.nx-worlds) .fare b {
+  font-family:NightBaloo,sans-serif;
+  font-weight:800;
+}
+:where(.nx-worlds) .big {
+  min-height:72px;
+  font-size:23px;
+}
+@media(max-width:1080px) {
+  :where(.nx-worlds) .roster {
+    position:relative;
+    right:auto;
+    margin:0 auto;
+    width:min(440px,92vw);
+  }
+  :where(.nx-worlds) .ask {
+    grid-template-columns:1fr;
+    padding:60px 0 0;
+  }
+  :where(.nx-worlds) .ask .txt {
+    padding:0 var(--gut);
+  }
+  :where(.nx-worlds) .p-garden {
+    margin:0;
+  }
+}
+@media(max-width:860px) {
+  :where(.nx-worlds) .home {
+    padding-top:0;
+  }
+  :where(.nx-worlds) .home .txt,
+  :where(.nx-worlds) .walk .txt {
+    position:relative;
+    left:auto;
+    top:auto;
+    padding:118px 20px 0;
+    max-width:none;
+  }
+  :where(.nx-worlds) .walk .txt {
+    padding-top:90px;
+  }
+  :where(.nx-worlds) .p-sea {
+    margin:-30px 0 0;
+    --tall:400px;
+    -webkit-mask:none;
+    mask:none;
+  }
+  :where(.nx-worlds) .txt>p {
+    max-width:none;
+  }
+  :where(.nx-worlds) .p-stroll,
+  :where(.nx-worlds) .p-orbit {
+    --tall:430px;
+    margin:0;
+  }
+  :where(.nx-worlds) .p-garden {
+    --tall:600px;
+    margin:0;
+  }
+  :where(.nx-worlds) .ask .txt {
+    padding:0 20px;
+  }
+  :where(.nx-worlds) .night {
+    padding-top:150px;
+  }
+  :where(.nx-worlds) h1 {
+    font-size:21vw;
+  }
+  :where(.nx-worlds) h2 {
+    font-size:17vw;
+  }
+  :where(.nx-worlds) .btn {
+    width:100%;
+  }
+  :where(.nx-worlds) .shore {
+    padding:90px 20px 70px;
+  }
+}

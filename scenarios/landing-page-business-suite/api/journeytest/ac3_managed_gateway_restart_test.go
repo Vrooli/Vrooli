@@ -1,4 +1,4 @@
-//go:build lpbs_qualification && (journey)
+//go:build lpbs_qualification && journey
 
 package journeytest
 
@@ -46,8 +46,95 @@ const (
 // journey. Vrooli still builds, supervises, health-checks and restarts the
 // actual Gateway executable; no test helper acts as the Gateway process.
 func TestAC3_ManagedGatewayScenarioRestartRecoversPendingReceiptThroughFundedDoor(t *testing.T) {
+	runAC3GatewayRestart(t, managedAC3Gateway)
+}
+
+// Keep both launchers on one set of assertions, including tenant separation,
+// private response filtering, durable receipt recovery and provider counts.
+type ac3GatewayFactory func(t *testing.T, ctx context.Context, door string) (signer *consumeridentity.Signer, start func() string, stop func())
+
+func managedAC3Gateway(t *testing.T, ctx context.Context, door string) (*consumeridentity.Signer, func() string, func()) {
+	t.Helper()
+	repoRoot := ac3RepositoryRoot(t)
+	variants := filepath.Join(repoRoot, "scenarios")
+	scenarioRoot, err := os.MkdirTemp(variants, ".ai-gateway-ac3-managed-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	storageRoot := filepath.Join(scenarioRoot, "runtime-storage")
+	if err := copyAC3GatewaySource(filepath.Join(repoRoot, "scenarios", "ai-gateway"), scenarioRoot); err != nil {
+		_ = os.RemoveAll(scenarioRoot)
+		t.Fatal(err)
+	}
+	signer, jwksPath := ac3ManagedSigner(t, scenarioRoot)
+	if err := prepareAC3GatewayVariant(scenarioRoot, storageRoot, door, jwksPath); err != nil {
+		_ = os.RemoveAll(scenarioRoot)
+		t.Fatal(err)
+	}
+	started := false
+	t.Cleanup(func() {
+		if started {
+			stopCtx, stopCancel := context.WithTimeout(context.Background(), 45*time.Second)
+			defer stopCancel()
+			if output, stopErr := ac3Vrooli(stopCtx, "scenario", "stop", ac3ManagedGatewayScenario, "--json"); stopErr != nil {
+				t.Errorf("stop managed Gateway instance during cleanup: %v: %s", stopErr, output)
+			}
+		}
+		_ = os.RemoveAll(scenarioRoot)
+	})
+
+	startManaged := func() string {
+		t.Helper()
+		startOutput, startErr := ac3Vrooli(ctx, "scenario", "start", ac3ManagedGatewayScenario, "--path", scenarioRoot, "--timeout", "600", "--json")
+		if startErr != nil {
+			t.Fatalf("start managed Gateway scenario: %v: %s", startErr, startOutput)
+		}
+		t.Logf("managed Gateway start: %s", startOutput)
+		started = true
+		if waitOutput, waitErr := ac3Vrooli(ctx, "scenario", "wait", ac3ManagedGatewayScenario); waitErr != nil {
+			t.Fatalf("wait for managed Gateway scenario: %v: %s", waitErr, waitOutput)
+		}
+		var portReport struct {
+			Ports []struct {
+				Key  string `json:"key"`
+				Port int    `json:"port"`
+			} `json:"ports"`
+		}
+		portOutput, portErr := ac3Vrooli(ctx, "scenario", "port", ac3ManagedGatewayScenario, "--path", scenarioRoot, "--json")
+		if portErr != nil {
+			t.Fatalf("read managed Gateway port: %v: %s", portErr, portOutput)
+		}
+		if err := json.Unmarshal([]byte(portOutput), &portReport); err != nil {
+			t.Fatalf("decode managed Gateway port response %q: %v", portOutput, err)
+		}
+		apiPort := 0
+		for _, port := range portReport.Ports {
+			if port.Key == "API_PORT" {
+				apiPort = port.Port
+				break
+			}
+		}
+		if apiPort <= 0 {
+			t.Fatalf("managed Gateway has no API_PORT: %s", portOutput)
+		}
+		return fmt.Sprintf("http://127.0.0.1:%d", apiPort)
+	}
+
+	stopManaged := func() {
+		t.Helper()
+		stopOutput, err := ac3Vrooli(ctx, "scenario", "stop", ac3ManagedGatewayScenario, "--json")
+		if err != nil {
+			t.Fatalf("stop managed Gateway scenario: %v: %s", err, stopOutput)
+		}
+		started = false
+	}
+	return signer, startManaged, stopManaged
+}
+
+func runAC3GatewayRestart(t *testing.T, launch ac3GatewayFactory) {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Minute)
-	defer cancel()
+	t.Cleanup(cancel)
 
 	var mu sync.Mutex
 	modelReads, providerPosts := 0, 0
@@ -87,67 +174,7 @@ func TestAC3_ManagedGatewayScenarioRestartRecoversPendingReceiptThroughFundedDoo
 	}))
 	defer fakeLPBS.Close()
 
-	repoRoot := ac3RepositoryRoot(t)
-	scenarioRoot, err := os.MkdirTemp(filepath.Join(repoRoot, "scenarios"), ".ai-gateway-ac3-managed-")
-	if err != nil {
-		t.Fatal(err)
-	}
-	storageRoot := filepath.Join(scenarioRoot, "runtime-storage")
-	if err := copyAC3GatewaySource(filepath.Join(repoRoot, "scenarios", "ai-gateway"), scenarioRoot); err != nil {
-		_ = os.RemoveAll(scenarioRoot)
-		t.Fatal(err)
-	}
-	signer, jwksPath := ac3ManagedSigner(t, scenarioRoot)
-	if err := prepareAC3GatewayVariant(scenarioRoot, storageRoot, fakeLPBS.URL, jwksPath); err != nil {
-		_ = os.RemoveAll(scenarioRoot)
-		t.Fatal(err)
-	}
-	started := false
-	t.Cleanup(func() {
-		if started {
-			stopCtx, stopCancel := context.WithTimeout(context.Background(), 45*time.Second)
-			defer stopCancel()
-			if output, stopErr := ac3Vrooli(stopCtx, "scenario", "stop", ac3ManagedGatewayScenario, "--json"); stopErr != nil {
-				t.Errorf("stop managed Gateway instance during cleanup: %v: %s", stopErr, output)
-			}
-		}
-		_ = os.RemoveAll(scenarioRoot)
-	})
-
-	startManaged := func() string {
-		t.Helper()
-		startOutput, startErr := ac3Vrooli(ctx, "scenario", "start", ac3ManagedGatewayScenario, "--path", scenarioRoot, "--timeout", "600", "--json")
-		if startErr != nil {
-			t.Fatalf("start managed Gateway scenario: %v: %s", startErr, startOutput)
-		}
-		t.Logf("managed Gateway start: %s", startOutput)
-		started = true
-		var portReport struct {
-			Ports []struct {
-				Key  string `json:"key"`
-				Port int    `json:"port"`
-			} `json:"ports"`
-		}
-		portOutput, portErr := ac3Vrooli(ctx, "scenario", "port", ac3ManagedGatewayScenario, "--path", scenarioRoot, "--json")
-		if portErr != nil {
-			t.Fatalf("read managed Gateway port: %v: %s", portErr, portOutput)
-		}
-		if err := json.Unmarshal([]byte(portOutput), &portReport); err != nil {
-			t.Fatalf("decode managed Gateway port response %q: %v", portOutput, err)
-		}
-		apiPort := 0
-		for _, port := range portReport.Ports {
-			if port.Key == "API_PORT" {
-				apiPort = port.Port
-				break
-			}
-		}
-		if apiPort <= 0 {
-			t.Fatalf("managed Gateway has no API_PORT: %s", portOutput)
-		}
-		return fmt.Sprintf("http://127.0.0.1:%d", apiPort)
-	}
-
+	signer, start, stop := launch(t, ctx, fakeLPBS.URL)
 	dbFixture := newSpineDB(t)
 	keys := aidoor.KeyStore{DB: dbFixture.db}
 	for _, query := range []string{
@@ -167,7 +194,7 @@ func TestAC3_ManagedGatewayScenarioRestartRecoversPendingReceiptThroughFundedDoo
 	}
 	live := false
 	wallet := commerce.NewBusinessAccountUsageService(commerce.BusinessAccountUsageOptions{DB: dbFixture.db, Limits: commerce.NewLimitsService(dbFixture.db, "postgres", nil), Dialect: "postgres", LiveMode: &live})
-	door := &aidoor.Door{Keys: keys, Wallet: wallet, SignCreditAssertion: func(key aidoor.Key, operation, featureID string) (string, error) {
+	door := &aidoor.Door{Keys: keys, Wallet: wallet, Client: &http.Client{Transport: ac3GatewayObserver{t}}, SignCreditAssertion: func(key aidoor.Key, operation, featureID string) (string, error) {
 		return func() (string, error) {
 			token, _, signErr := signer.SignCreditAssertion(consumeridentity.CreditAssertionExpectation{
 				BusinessAccountID: key.Account, ActorID: key.Actor, AppKey: key.App, FeatureID: featureID,
@@ -178,7 +205,7 @@ func TestAC3_ManagedGatewayScenarioRestartRecoversPendingReceiptThroughFundedDoo
 		}()
 	}}
 
-	baseURL := startManaged()
+	baseURL := start()
 	door.GatewayURL = baseURL
 	doorServer := httptest.NewServer(door)
 	defer doorServer.Close()
@@ -313,12 +340,8 @@ func TestAC3_ManagedGatewayScenarioRestartRecoversPendingReceiptThroughFundedDoo
 	}
 	mu.Unlock()
 
-	stopOutput, err := ac3Vrooli(ctx, "scenario", "stop", ac3ManagedGatewayScenario, "--json")
-	if err != nil {
-		t.Fatalf("stop managed Gateway scenario: %v: %s", err, stopOutput)
-	}
-	started = false
-	baseURL = startManaged()
+	stop()
+	baseURL = start()
 	door.GatewayURL = baseURL
 	retry, err := http.NewRequestWithContext(ctx, http.MethodPost, doorServer.URL+"/api/v1/ai/run", bytes.NewReader(requestBody))
 	if err != nil {
@@ -337,7 +360,7 @@ func TestAC3_ManagedGatewayScenarioRestartRecoversPendingReceiptThroughFundedDoo
 		t.Fatal(err)
 	}
 	if retryResponse.StatusCode != http.StatusOK || !bytes.Contains(retryBody, []byte(`"status":"settled"`)) || !bytes.Contains(retryBody, []byte(`"charged_credits":7`)) || bytes.Contains(retryBody, []byte(ac3ManagedPrivateReceipt)) {
-		t.Fatalf("managed Gateway did not recover through the funded LPBS Door: status=%d body=%s", retryResponse.StatusCode, retryBody)
+		t.Fatalf("Gateway did not recover through the funded LPBS Door: status=%d body=%s", retryResponse.StatusCode, retryBody)
 	}
 
 	var accountAState, accountBState, accountAOwner, accountAActor, accountBOwner, accountBActor string
@@ -411,7 +434,7 @@ func TestAC3_ManagedGatewayScenarioRestartRecoversPendingReceiptThroughFundedDoo
 	mu.Lock()
 	defer mu.Unlock()
 	if providerPosts != 2 {
-		t.Fatalf("managed Gateway redispatched after restart: provider POST count=%d models=%d receipts=%v", providerPosts, modelReads, receiptReads)
+		t.Fatalf("Gateway redispatched after restart: provider POST count=%d models=%d receipts=%v", providerPosts, modelReads, receiptReads)
 	}
 	// Provider-door calls are keyed by Gateway attempt IDs (SHA-256 strings),
 	// while the funded LPBS responses expose per-account root operation IDs
@@ -433,6 +456,29 @@ func TestAC3_ManagedGatewayScenarioRestartRecoversPendingReceiptThroughFundedDoo
 			t.Fatalf("Gateway attempt %q dispatched %d times across concurrent runs and restart; want one: %v", attemptKey, count, providerPostsByKey)
 		}
 	}
+}
+
+// The public Door deliberately returns a non-sensitive pending response on
+// a Gateway RPC error. Record the Gateway refusal for the private test only.
+type ac3GatewayObserver struct{ t *testing.T }
+
+func (o ac3GatewayObserver) RoundTrip(req *http.Request) (*http.Response, error) {
+	response, err := http.DefaultTransport.RoundTrip(req)
+	if err != nil || response.StatusCode < 400 {
+		return response, err
+	}
+	var observed bytes.Buffer
+	original := response.Body
+	_, _ = io.Copy(&observed, io.LimitReader(original, 4096))
+	response.Body = struct {
+		io.Reader
+		io.Closer
+	}{io.MultiReader(bytes.NewReader(observed.Bytes()), original), original}
+	var reason struct{ Code, Message string }
+	if json.Unmarshal(observed.Bytes(), &reason) == nil {
+		o.t.Logf("Gateway Run returned HTTP %d (%s): %s", response.StatusCode, reason.Code, reason.Message)
+	}
+	return response, nil
 }
 
 func ac3ManagedSigner(t *testing.T, scenarioRoot string) (*consumeridentity.Signer, string) {
@@ -463,6 +509,9 @@ func ac3RepositoryRoot(t *testing.T) string {
 		t.Fatal(err)
 	}
 	for dir := current; ; dir = filepath.Dir(dir) {
+		if _, err := os.Stat(filepath.Join(dir, ".vrooli", "repo-contract.json")); err == nil {
+			return dir
+		}
 		if _, err := os.Stat(filepath.Join(dir, "VISION.md")); err == nil {
 			return dir
 		}

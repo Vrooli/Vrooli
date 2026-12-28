@@ -35,6 +35,7 @@ func TestSensitiveAdminRouteInventoryUsesStepUp(t *testing.T) {
 		"RegisterConnectRoutes(s.router, docsConnectDependencies(), s.requireAdminStepUp)",
 		"RegisterConnectRoutes(s.router, s.feedbackService, feedbackEmailNotifier{configStore: s.configStore, emailService: s.emailService}, s.requireAdminStepUp)",
 		"RegisterProfileConnectRoutes(s.router, profileDeps, s.requireAdminProfile)",
+		"RegisterAppListRoutes(s.router, appListDependencies(s.downloadService, s.downloadHosting, s.planService), s.requireScenarioToDesktopDeployment)",
 		"/api/v1/admin/mfa/disable", "s.requireAdminStepUp(adminhttp.DisableAdminMFA",
 		"/api/v1/admin/mfa/recovery-codes", "s.requireAdminStepUp(adminhttp.RegenerateAdminRecoveryCodes",
 		"/api/v1/admin/admin-credentials/reset", "s.requireAdminRecovery(adminhttp.ResetAdminCredential",

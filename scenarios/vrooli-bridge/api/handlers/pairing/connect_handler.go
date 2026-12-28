@@ -22,9 +22,8 @@ type Deps struct {
 	// ControlPlanePublicKey is the standard-base64 CP Ed25519 public key handed
 	// to nodes to pin (from internal/cpkeys).
 	ControlPlanePublicKey string
-	// DefaultScopes are the posture-selected scopes applied when the owner does
-	// not provide a narrower grant at enrollment time.
-	DefaultScopes     []string
+	// ControlPlaneURL is the address a joining computer connects to.
+	ControlPlaneURL   string
 	PermissionPresets []pairing.PermissionPreset
 	Logger            *log.Logger
 	NodeVerifier      *nodeauth.Verifier
@@ -42,6 +41,9 @@ func (h *connectHandler) RegisterEncryptionKey(ctx context.Context, req *connect
 		return nil, connect.NewError(connect.CodeUnauthenticated, err)
 	}
 	if err := h.deps.Service.RegisterEncryptionKeyAuthenticated(ctx, proof.NodeID, req.Msg.GetEncryptionPublicKey()); err != nil {
+		return nil, h.toConnectError("RegisterEncryptionKey", err)
+	}
+	if err := h.deps.Service.RecordMachine(ctx, proof.NodeID, req.Msg.GetMachineId()); err != nil {
 		return nil, h.toConnectError("RegisterEncryptionKey", err)
 	}
 	return connect.NewResponse(&pairingv1.RegisterEncryptionKeyResponse{NodeId: proof.NodeID, Algorithm: "x25519", Registered: true}), nil
@@ -65,11 +67,11 @@ func (h *connectHandler) IssuePairingCode(ctx context.Context, req *connect.Requ
 		return nil, auth.ToConnectError(err)
 	}
 	ttl := time.Duration(req.Msg.GetTtlSeconds()) * time.Second
-	scopes := req.Msg.GetScopes()
-	if len(scopes) == 0 {
-		scopes = append([]string(nil), h.deps.DefaultScopes...)
+	issue := h.deps.Service.IssueCode
+	if req.Msg.GetShort() {
+		issue = h.deps.Service.IssueShortCode
 	}
-	issued, err := h.deps.Service.IssueCode(ctx, req.Msg.GetName(), scopes, ttl)
+	issued, err := issue(ctx, req.Msg.GetName(), req.Msg.GetScopes(), ttl)
 	if err != nil {
 		return nil, h.toConnectError("IssuePairingCode", err)
 	}
@@ -77,6 +79,7 @@ func (h *connectHandler) IssuePairingCode(ctx context.Context, req *connect.Requ
 		Code:                  issued.Code,
 		ControlPlanePublicKey: h.deps.ControlPlanePublicKey,
 		ExpiresAt:             timeToProto(issued.ExpiresAt),
+		ControlPlaneUrl:       h.deps.ControlPlaneURL,
 	}), nil
 }
 
@@ -91,6 +94,7 @@ func (h *connectHandler) RedeemPairingCode(ctx context.Context, req *connect.Req
 		BinaryArch:   req.Msg.GetBinaryArch(),
 		Endpoint:     req.Msg.GetEndpoint(),
 		Capabilities: req.Msg.GetCapabilities(),
+		MachineID:    req.Msg.GetMachineId(),
 	})
 	if err != nil {
 		return nil, h.toConnectError("RedeemPairingCode", err)
@@ -111,6 +115,7 @@ func (h *connectHandler) RequestPairing(ctx context.Context, req *connect.Reques
 		BinaryArch:   req.Msg.GetBinaryArch(),
 		Endpoint:     req.Msg.GetEndpoint(),
 		Capabilities: req.Msg.GetCapabilities(),
+		MachineID:    req.Msg.GetMachineId(),
 	})
 	if err != nil {
 		return nil, h.toConnectError("RequestPairing", err)
@@ -146,7 +151,9 @@ func (h *connectHandler) ApprovePairing(ctx context.Context, req *connect.Reques
 	var status pairing.RequestStatus
 	var nodeID string
 	var err error
-	if req.Msg.GetApprove() {
+	if same := req.Msg.GetSameComputerAsNodeId(); req.Msg.GetApprove() && same != "" {
+		status, nodeID, err = h.deps.Service.ApproveAsSameComputer(ctx, req.Msg.GetRequestId(), req.Msg.GetScopes(), req.Msg.GetConfirmationWords(), same)
+	} else if req.Msg.GetApprove() {
 		status, nodeID, err = h.deps.Service.ApproveWithConfirmation(ctx, req.Msg.GetRequestId(), true, req.Msg.GetScopes(), req.Msg.GetConfirmationWords())
 	} else {
 		status, nodeID, err = h.deps.Service.Approve(ctx, req.Msg.GetRequestId(), false, req.Msg.GetScopes())
@@ -174,7 +181,15 @@ func (h *connectHandler) ListPairingRequests(ctx context.Context, req *connect.R
 		Presets:  make([]*pairingv1.PermissionPreset, 0, len(h.deps.PermissionPresets)),
 	}
 	for _, r := range reqs {
-		out.Requests = append(out.Requests, requestToProto(r, h.confirmationWords(r)))
+		item := requestToProto(r, h.confirmationWords(r))
+		if r.Status == pairing.RequestPending {
+			hint, err := h.deps.Service.LooksLike(ctx, r)
+			if err != nil {
+				return nil, h.toConnectError("ListPairingRequests", err)
+			}
+			item.LooksLikeNodeId, item.LooksLikeNodeName = hint.NodeID, hint.Name
+		}
+		out.Requests = append(out.Requests, item)
 	}
 	for _, preset := range h.deps.PermissionPresets {
 		out.Presets = append(out.Presets, &pairingv1.PermissionPreset{
@@ -206,6 +221,8 @@ func (h *connectHandler) toConnectError(op string, err error) error {
 	switch {
 	case errors.Is(err, pairing.ErrCodeNotFound), errors.Is(err, pairing.ErrCodeExpired), errors.Is(err, pairing.ErrCodeUsed):
 		return connect.NewError(connect.CodeUnauthenticated, err)
+	case errors.Is(err, pairing.ErrTooManyAttempts):
+		return connect.NewError(connect.CodeResourceExhausted, err)
 	case errors.Is(err, pairing.ErrRequestNotFound):
 		return connect.NewError(connect.CodeNotFound, err)
 	case errors.Is(err, pairing.ErrRequestDecided):

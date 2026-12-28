@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"sort"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/vrooli/vrooli/packages/cloudrelease"
 
+	"scenario-to-cloud/apphealth/apphealthtest"
 	"scenario-to-cloud/identity"
 	"scenario-to-cloud/reach"
 	"scenario-to-cloud/vps"
@@ -340,6 +342,8 @@ func (t *fakeTarget) Exec(_ context.Context, _ identity.TargetRef, cmd reach.Com
 		t.running[positional[0]] = true
 		t.events = append(t.events, "scenario:start:"+positional[0])
 		return reach.Result{ExitCode: 0, Stdout: "{}"}, nil
+	case "scenario status":
+		return reply(map[string]any{"runtime": map[string]any{"build_identity": t.build()}}), nil
 	case "stop":
 		t.running = map[string]bool{}
 		return reach.Result{ExitCode: 0, Stdout: "{}"}, nil
@@ -514,5 +518,25 @@ func isolateOperatorHome(t *testing.T) {
 		if err := os.WriteFile(path, []byte("fixture\n"), mode); err != nil {
 			t.Fatal(err)
 		}
+	}
+}
+
+// build is what the running app says it is: the active release.
+func (t *fakeTarget) build() string {
+	if t.active == nil {
+		return ""
+	}
+	return "sha256:" + t.active.Active
+}
+
+// ServeHTTP is the target's website. Like Caddy, it answers an empty 200 for a
+// name without a route.
+func (t *fakeTarget) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	t.mu.Lock()
+	_, routed := t.routes[r.Host]
+	build := t.build()
+	t.mu.Unlock()
+	if routed {
+		apphealthtest.App("", build, "start-1").ServeHTTP(w, r)
 	}
 }

@@ -1382,6 +1382,187 @@
           },
           "architecture": {
             "primitive": "proto_mutation"
+          },
+          "flags": [
+            {
+              "name": "after-tasks",
+              "type": "bool",
+              "description": "Once its running tasks are done"
+            }
+          ]
+        },
+        {
+          "name": "stay",
+          "description": "Keep a computer that was to leave after its tasks",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "Computer id"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        },
+        {
+          "name": "mark",
+          "description": "Never suggest it, never run tasks there, or let agents use it",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "Computer id"
+            }
+          ],
+          "flags": [
+            {
+              "name": "never-suggest",
+              "description": "on or off: no advice about it"
+            },
+            {
+              "name": "never-run-tasks",
+              "description": "on or off"
+            },
+            {
+              "name": "agents",
+              "description": "on or off: agents may use it"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "requires_confirmation": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        },
+        {
+          "name": "connect",
+          "description": "Get a code for a computer you already have to join with",
+          "needs_api": true,
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        },
+        {
+          "name": "waiting",
+          "description": "See who asks to join, with the words to compare",
+          "needs_api": true,
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "approve",
+          "description": "Let a computer join, after comparing its words",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "request",
+              "required": true,
+              "description": "Id from the waiting command"
+            }
+          ],
+          "flags": [
+            {
+              "name": "word",
+              "repeatable": true,
+              "description": "One of the words the other computer shows; give each"
+            },
+            {
+              "name": "only-look",
+              "type": "bool",
+              "description": "It may be seen but runs no tasks"
+            },
+            {
+              "name": "same-as-before",
+              "type": "bool",
+              "description": "It is the computer it looks like"
+            },
+            {
+              "name": "another",
+              "type": "bool",
+              "description": "It is not the computer it looks like"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "requires_confirmation": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        },
+        {
+          "name": "refuse",
+          "description": "Turn a computer that asks to join away",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "request",
+              "required": true,
+              "description": "Id from the waiting command"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
           }
         }
       ]
@@ -1414,6 +1595,58 @@
           },
           "architecture": {
             "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "notices",
+          "description": "Show which things are sent to your phone",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ActivityService",
+            "method": "GetNotices"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "operational"
+          }
+        },
+        {
+          "name": "set-notices",
+          "description": "Choose which things are sent to your phone",
+          "flags": [
+            {
+              "name": "needs-you",
+              "description": "on or off"
+            },
+            {
+              "name": "rental-ended",
+              "description": "on or off"
+            },
+            {
+              "name": "savings",
+              "description": "on or off"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ActivityService",
+            "method": "SetNotices"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
           }
         }
       ]
@@ -1532,16 +1765,6 @@
       "service": "RentalService",
       "method": "GetSpendCosts",
       "reason": "Treasury asks this about its own allowances. A receipt says what one rental cost."
-    },
-    {
-      "service": "ActivityService",
-      "method": "GetNotices",
-      "reason": "Notice choices are made on the Accounts page."
-    },
-    {
-      "service": "ActivityService",
-      "method": "SetNotices",
-      "reason": "Notice choices are made on the Accounts page."
     },
     {
       "service": "InstanceService",

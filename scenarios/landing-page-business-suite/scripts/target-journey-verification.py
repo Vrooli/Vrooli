@@ -22,9 +22,9 @@ def _get(url, method="GET", data=None):
             return None
     try:
         response = build_opener(NoRedirect).open(request, timeout=15)
-    except HTTPError as response:
+    except HTTPError as error:
         # Authorization failures are evidence for the negative customer probes.
-        pass
+        response = error
     with response:
         return response.status, response.headers, response.read(4 * 1024 * 1024 + 1)
 
@@ -80,7 +80,7 @@ def verify(env=None, fetch=_get):
         # Exercise actual customer-facing routes without credentials or writes.
         # These are deliberately distinct from API health: broken serving fails.
         for name, path, markers in (
-            ("public_landing_page", "/", (b"Silent Founder OS", b"<html")),
+            ("public_landing_page", "/", (b"Vrooli", b"<html")),
             ("public_admin_sign_in_entry", "/admin/login", (b"<html", b"/assets/")),
         ):
             route_status, route_headers, route_body = fetch(origin + path)

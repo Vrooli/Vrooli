@@ -144,6 +144,10 @@ func (l *Locator) ArtifactCustodyDir() (string, error) {
 	return ensurePath(path)
 }
 
+func (l *Locator) PrivateResourceRoot() (string, error) {
+	return l.path(storage.ClassCache, "private-resources")
+}
+
 func (l *Locator) StagingRoot() (string, error) {
 	return l.path(storage.ClassCache, "staging")
 }

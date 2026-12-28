@@ -250,3 +250,32 @@ func TestRenderSnippetNeverInlinesSecretsOrGlobalOptions(t *testing.T) {
 		t.Fatalf("snippet path = %s", SnippetPath("dep-1"))
 	}
 }
+
+// A deployment domain gets a canonical www redirect site block that terminates
+// TLS at the same edge without proxying to any listener. Domains already on
+// www have no synthetic sibling alias.
+func TestDeriveRendersCanonicalWWWRedirect(t *testing.T) {
+	spec, err := Derive(declaredInputs())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(spec.RedirectHosts) != 1 || spec.RedirectHosts[0] != "www.app.example.test" {
+		t.Fatalf("redirect hosts = %v", spec.RedirectHosts)
+	}
+	snippet := RenderSnippet(spec)
+	for _, want := range []string{"www.app.example.test {", "redir https://app.example.test{uri} permanent"} {
+		if !strings.Contains(snippet, want) {
+			t.Fatalf("snippet lacks %q:\n%s", want, snippet)
+		}
+	}
+	raw, err := TargetSpecJSON(spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(raw), `"redirect_hosts":["www.app.example.test"]`) {
+		t.Fatalf("target spec = %s", raw)
+	}
+	if got := CanonicalRedirectHosts("www.example.test"); len(got) != 0 {
+		t.Fatalf("www domain redirect hosts = %v", got)
+	}
+}

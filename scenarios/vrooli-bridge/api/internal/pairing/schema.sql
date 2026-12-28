@@ -55,7 +55,9 @@ CREATE TABLE IF NOT EXISTS node_credentials (
   node_id     TEXT PRIMARY KEY,
   public_key  TEXT NOT NULL,
   created_at  TEXT NOT NULL,
-  revoked_at  TEXT NOT NULL DEFAULT ''
+  revoked_at  TEXT NOT NULL DEFAULT '',
+  -- A digest naming the computer, for a node that joins again with a new key.
+  machine_id  TEXT NOT NULL DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS node_encryption_keys (
@@ -82,7 +84,8 @@ CREATE TABLE IF NOT EXISTS pairing_requests (
   node_id      TEXT NOT NULL DEFAULT '',
   created_at   TEXT NOT NULL,
   decided_at   TEXT NOT NULL DEFAULT '',
-  claimed_at   TEXT NOT NULL DEFAULT ''
+  claimed_at   TEXT NOT NULL DEFAULT '',
+  machine_id   TEXT NOT NULL DEFAULT ''
 );
 
 CREATE INDEX IF NOT EXISTS idx_pairing_requests_status ON pairing_requests(status, created_at DESC);

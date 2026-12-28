@@ -42,7 +42,7 @@ func (b *MDNSBrowser) Browse(ctx context.Context, service string, timeout time.D
 		}
 		result = append(result, ServiceInstance{
 			Host: host, Port: instance.Port,
-			URL: serviceInstanceURL(instance, host),
+			URL: serviceInstanceURL(instance, host), Name: instance.TXT["name"],
 		})
 	}
 	return result, nil

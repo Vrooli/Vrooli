@@ -92,12 +92,9 @@ type SyncParams struct {
 	RepoDir  string
 	Files    []string
 	DestDir  string
-	// Entries fingerprints each file (see WorkingTreeSnapshot.Entries); nil
-	// transfers every file.
+	// Entries fingerprints each file (see WorkingTreeSnapshot.Entries); a file
+	// without one is always sent.
 	Entries map[string]string
-	// Digest identifies the whole snapshot; the node records it once the ship
-	// completes so the next ship can be incremental.
-	Digest string
 }
 
 // SyncResult is the outcome of a working-tree ship.
@@ -112,11 +109,20 @@ type SyncResult struct {
 	// `--checkout-dir` so the script verifies exactly where the tree was unpacked.
 	ResolvedDestDir string
 
-	// FilesTransferred and FilesDeleted count what the ship changed on the node;
-	// Incremental reports that only changed files were sent.
+	// FilesTransferred and FilesDeleted count what the ship changed on the node.
 	FilesTransferred int
 	FilesDeleted     int
-	Incremental      bool
+
+	// Kept are files of an earlier version that were changed over there since,
+	// so they were left alone.
+	Kept []string
+	// Replaced are files changed over there that this version has too. Their
+	// versions were copied to the folder KeptIn first.
+	Replaced []string
+	KeptIn   string
+	// Unrecorded are folders over there that this checkout doesn't send, when no
+	// earlier ship is on record: they may hold copies nobody can vouch for.
+	Unrecorded []string
 }
 
 // NodePlatform is the cross-compile target reported by the node over the
@@ -130,7 +136,10 @@ type NodePlatform struct {
 // control plane must build. RepoDir is the same snapshotted tree SyncTree ships.
 type ArtifactBuildParams struct {
 	RepoDir string
-	Target  NodePlatform
+	// GitDir names the commit to put into the programs when RepoDir is a copy
+	// without a history of its own.
+	GitDir string
+	Target NodePlatform
 	// CacheKey identifies the immutable source snapshot being built. The
 	// orchestrator supplies the working-tree digest, so cached artifacts never
 	// silently outlive the source revision that produced them.
@@ -225,6 +234,10 @@ type SSHDriver interface {
 	// source mode. It returns the number of bytes transferred.
 	SyncTree(ctx context.Context, p SyncParams) (SyncResult, error)
 
+	// SendApp puts the package in archive in the place of the app's folder
+	// under treeDir on the node.
+	SendApp(ctx context.Context, conn Conn, target NodePlatform, app, archive, treeDir string) error
+
 	// DetectPlatform resolves the one GOOS/GOARCH pair to cross-compile. It is
 	// called only after passwordless SSH is established.
 	DetectPlatform(ctx context.Context, conn Conn) (NodePlatform, error)
@@ -232,6 +245,13 @@ type SSHDriver interface {
 	// PushArtifacts stages the executables and their freshness sidecars in a
 	// private node-side directory and returns their executable paths.
 	PushArtifacts(ctx context.Context, p ArtifactPushParams) (RemoteArtifacts, error)
+
+	// BuiltFrom asks the staged vrooli whether it was built from exactly the
+	// files in treeDir over there.
+	BuiltFrom(ctx context.Context, conn Conn, target NodePlatform, vrooli, treeDir string) (bool, error)
+
+	// DiscardArtifacts removes a staged set that will not be used.
+	DiscardArtifacts(ctx context.Context, conn Conn, target NodePlatform, staged RemoteArtifacts) error
 
 	// RunBootstrap runs the bootstrap script remotely, injecting the pairing code
 	// over stdin, and invokes onMarker for every parsed VBOOTSTRAP stdout marker
@@ -265,11 +285,15 @@ type WorkingTreeSnapshot struct {
 	// Digest is a deterministic hash over the file list + per-file content, so
 	// re-shipping changed work is detectable (it re-keys the node's setup sentinel).
 	Digest string
-	// RepoDir is the control-plane checkout root the Files are relative to.
+	// RepoDir is the copy of the control plane's checkout that the Files are
+	// relative to. Nothing changes in it until the snapshot is released.
 	RepoDir string
-	// Files are the repo-relative paths to ship (tracked + modified +
-	// untracked-non-ignored), from `git ls-files -z -c -o --exclude-standard`.
+	// GitDir is where Git keeps the history of the checkout; the copy has none.
+	GitDir string
+	// Files are the repo-relative paths to ship (see shipPolicy).
 	Files []string
+	// Held are the files that stay here because they can hold a secret.
+	Held []string
 	// Entries maps each file to a fingerprint of its kind, executable bit, and
 	// content, so the next ship can send only what changed.
 	Entries map[string]string
@@ -279,10 +303,11 @@ type WorkingTreeSnapshot struct {
 // working-tree-mode ship. Production (worktree.go) drives git + the filesystem;
 // unit tests fake it.
 type WorkingTreeSource interface {
-	// Snapshot enumerates the control plane's working tree and computes its base
-	// HEAD and content digest. It reads only; it never mutates the checkout.
-	// An explicit desktop target requests the minimal native build inputs.
-	Snapshot(ctx context.Context, desktop *NodePlatform) (WorkingTreeSnapshot, error)
+	// Snapshot copies the control plane's working tree and computes its base HEAD
+	// and content digest. It never changes the checkout. The copy stays as it is
+	// until release is called. An explicit desktop target requests the minimal
+	// native build inputs.
+	Snapshot(ctx context.Context, desktop *NodePlatform) (snapshot WorkingTreeSnapshot, release func(), err error)
 }
 
 // PinnedTreeSource is the optional capability that materializes a clean tree at
@@ -382,4 +407,13 @@ type OnlineConfirmer interface {
 // implemented.
 type ProtectionProvisioner interface {
 	ProvisionProtection(context.Context, ProtectionInput) (status, operationID, detail string, err error)
+}
+
+// ReturnPath is the way from a server back to this Bridge over Bridge's SSH
+// connection to it (ssh reachability mode).
+type ReturnPath interface {
+	// Carry holds it open for one onboarding; release ends that hold.
+	Carry(ctx context.Context, machineID string, conn Conn) (release func(), err error)
+	// Keep holds it open for the paired machine from then on.
+	Keep(ctx context.Context, machineID, correlationID string) error
 }

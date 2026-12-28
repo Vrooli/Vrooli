@@ -15,7 +15,7 @@ func TestAccountTransportReaderMapsCommerceDTOs(t *testing.T) {
 	subscription := &shared.SubscriptionStatus{UserIdentity: "customer@example.test"}
 	credits := &commerce.CreditsEnvelope{DisplayCreditsLabel: "tokens", DisplayCreditsMultiplier: 2}
 	entitlements := &commerce.EntitlementPayload{Status: "active", PlanTier: "pro", PriceID: "price_123", Features: []string{"downloads"}, BillingCycleStart: 42, Subscription: subscription}
-	reader := accounthttp.NewCommerceReader(fakeAccountTransportSource{subscription: subscription, credits: credits, entitlements: entitlements}, resolveD8TestAccount)
+	reader := accounthttp.NewCommerceReader(fakeAccountTransportSource{subscription: subscription, credits: credits, entitlements: entitlements}, resolveD8TestAccount, nil)
 
 	gotSubscription, err := reader.GetSubscriptionContext(context.Background(), "customer@example.test")
 	if err != nil || gotSubscription != subscription {
@@ -33,7 +33,7 @@ func TestAccountTransportReaderMapsCommerceDTOs(t *testing.T) {
 
 func TestAccountTransportReaderPropagatesSourceErrors(t *testing.T) {
 	want := errors.New("store unavailable")
-	reader := accounthttp.NewCommerceReader(fakeAccountTransportSource{err: want}, resolveD8TestAccount)
+	reader := accounthttp.NewCommerceReader(fakeAccountTransportSource{err: want}, resolveD8TestAccount, nil)
 	if _, err := reader.GetCreditsContext(context.Background(), "customer@example.test"); !errors.Is(err, want) {
 		t.Fatalf("credits error=%v, want %v", err, want)
 	}
@@ -43,7 +43,7 @@ func TestAccountTransportReaderPropagatesSourceErrors(t *testing.T) {
 }
 
 func TestAccountTransportReaderRejectsNilCommercePayloads(t *testing.T) {
-	reader := accounthttp.NewCommerceReader(fakeAccountTransportSource{}, resolveD8TestAccount)
+	reader := accounthttp.NewCommerceReader(fakeAccountTransportSource{}, resolveD8TestAccount, nil)
 	if _, err := reader.GetCreditsContext(context.Background(), "customer@example.test"); err == nil {
 		t.Fatal("expected nil credits payload to fail closed")
 	}
@@ -58,7 +58,7 @@ func TestAccountTransportReaderRejectsNilCommercePayloads(t *testing.T) {
 func TestAccountTransportReaderScopesCommercialContentToEligibleContext(t *testing.T) {
 	reader := accounthttp.NewCommerceReader(fakeAccountTransportSource{
 		entitlements: &commerce.EntitlementPayload{Status: "active", PlanTier: "free"},
-	}, resolveD8TestAccount)
+	}, resolveD8TestAccount, nil)
 	got, err := reader.GetCommercialContext(context.Background(), "customer@example.test", "integrations", "github")
 	if err != nil || len(got.Content) != 1 || got.Content[0].ContentId != "integrations-capability-account-github" {
 		t.Fatalf("context=%#v err=%v", got, err)
@@ -101,9 +101,13 @@ func resolveD8TestAccount(context.Context, string) (string, error) { return "acc
 
 func TestAccountTransportReaderRequiresVerifiedAccount(t *testing.T) {
 	for _, resolve := range []func(context.Context, string) (string, error){nil, func(context.Context, string) (string, error) { return "", nil }, func(context.Context, string) (string, error) { return "", errors.New("not a member") }} {
-		reader := accounthttp.NewCommerceReader(fakeAccountTransportSource{credits: &commerce.CreditsEnvelope{}}, resolve)
+		reader := accounthttp.NewCommerceReader(fakeAccountTransportSource{credits: &commerce.CreditsEnvelope{}}, resolve, nil)
 		if _, err := reader.GetCreditsContext(context.Background(), "customer@example.test"); err == nil {
 			t.Fatal("credits must fail without a verified account")
 		}
 	}
+}
+
+func (f fakeAccountTransportSource) HouseholdLicenses(context.Context, string, string) ([]commerce.HouseholdGrant, error) {
+	return nil, f.err
 }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { AlertCircle, ArrowLeft, ArrowRight, CheckCircle2, ExternalLink, Laptop, Mail, RotateCw, ShieldCheck } from 'lucide-react';
+import { AlertCircle, Check, CheckCircle2, ExternalLink, KeyRound } from 'lucide-react';
 import { AuthPageLayout } from '../../../shared/ui/AuthPageLayout';
 import {
   authorizeNativeApp,
@@ -17,11 +17,10 @@ import {
 import { useUserAuth } from '../../../app/providers/useUserAuth';
 import { useSiteIdentity } from '../../public-landing/site/useSiteIdentity';
 import { CodeInput } from '../components/CodeInput';
-import { SignInAsideFor } from '../components/SignInAsideFor';
 import { resolveSignInPresentation } from '../apps/registry';
 import { AccountChooser } from '../components/AccountChooser';
 import { getBrowserBinding } from '../lib/browserBinding';
-import { contextProblem, describeScope, flowForContext, hostedReturnPath, safeNextPath, signInContextFromSearch } from '../lib/signInContext';
+import { contextProblem, describeScope, flowForContext, hostedReturnPath, rememberNextPath, safeNextPath, signInContextFromSearch } from '../lib/signInContext';
 import { continueDesktopLink, finishDesktopLink, redirectBrowser, type Redirect } from '../lib/completeSignIn';
 import { mailShortcutFor } from '../lib/mailProviders';
 import { credentialToJSON, isConditionalAvailable, isPasskeySupported, toCreationOptions, toRequestOptions } from '../lib/webauthn';
@@ -61,7 +60,7 @@ export function UserLogin({ redirectTo = redirectBrowser }: { redirectTo?: Redir
   const problem = context ? contextProblem(context) : null;
   const nextPath = hostedReturnPath(safeNextPath(searchParams.get('next')), useLocation().hash);
   const siteName = identity.brandName || 'your account';
-  // Which app sent the person here and why: chooses the aside and headline,
+  // Which app sent the person here and why: chooses the mark and headline,
   // never the checks below.
   const presentation = useMemo(() => resolveSignInPresentation({ context, search: searchParams, fallbackName: siteName }), [context, searchParams, siteName]);
   const appName = presentation.appName;
@@ -94,7 +93,7 @@ export function UserLogin({ redirectTo = redirectBrowser }: { redirectTo?: Redir
 
   // A visitor returning to an app approval goes straight back to it; the
   // optional passkey offer would be an extra screen in the middle of consent.
-  const returningToApproval = nextPath.startsWith('/auth/hosted#');
+  const returningToApproval = nextPath.startsWith('/auth/hosted#') || nextPath === '/auth/device';
   // The same holds for a visit with a purpose (adding credits): the person is
   // mid-task, so the offer would only stand between them and it.
   const midTask = returningToApproval || Boolean(presentation.purpose);
@@ -191,6 +190,7 @@ export function UserLogin({ redirectTo = redirectBrowser }: { redirectTo?: Redir
     setBusy(true);
     setError(null);
     setNotice(null);
+    rememberNextPath(nextPath);
     try {
       const started = await requestMagicLink(address, { browserBinding: getBrowserBinding(), context });
       if (attempt !== codeAttempt.current) return;
@@ -210,7 +210,7 @@ export function UserLogin({ redirectTo = redirectBrowser }: { redirectTo?: Redir
     } finally {
       if (attempt === codeAttempt.current) setBusy(false);
     }
-  }, [context]);
+  }, [context, nextPath]);
 
   useEffect(() => {
     if (step !== 'code' || !email || expired) return;
@@ -391,12 +391,12 @@ export function UserLogin({ redirectTo = redirectBrowser }: { redirectTo?: Redir
     return `The code expires at ${time.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.`;
   }, [challenge]);
 
-  const aside = <SignInAsideFor presentation={presentation} siteName={siteName} stage={step === 'done' ? 'done' : step === 'code' ? 'verify' : 'start'} />;
+  const { app } = presentation;
   const mailShortcut = mailShortcutFor(email);
 
   if (problem) {
     return (
-      <AuthPageLayout pageTitle="Sign in" aside={aside} stepKey="problem">
+      <AuthPageLayout pageTitle="Sign in" app={app} stepKey="problem">
         <div className="auth-step auth-status" role="alert">
           <span className="auth-status-mark auth-status-danger" aria-hidden="true"><AlertCircle /></span>
           <h1>We can’t continue this sign-in</h1>
@@ -409,14 +409,14 @@ export function UserLogin({ redirectTo = redirectBrowser }: { redirectTo?: Redir
 
   if (step === 'done') {
     return (
-      <AuthPageLayout pageTitle="Signed in" aside={aside} stepKey="done">
+      <AuthPageLayout pageTitle="Signed in" app={app} day stepKey="done">
         <div className="auth-step auth-status" role="status" aria-live="polite">
           <span className="auth-status-mark auth-status-success" aria-hidden="true"><CheckCircle2 /></span>
           <h1>You’re signed in</h1>
           {savePasskeyPrompt ? <>
-            <p>Sign in faster next time with a passkey saved on this device.</p>
+            <p>Skip the code next time? Save a passkey on this device.</p>
             <button type="button" className="button button-primary" onClick={() => { void savePasskey(); }} disabled={passkeyBusy} data-testid="save-passkey-button">Save a passkey</button>
-            <button type="button" className="button button-quiet" onClick={dismissSavePasskey} disabled={passkeyBusy}>Not now</button>
+            <button type="button" className="button button-secondary" onClick={dismissSavePasskey} disabled={passkeyBusy}>Not now</button>
           </> : <p>{flow === 'browser' ? 'Taking you there now…' : `Returning you to ${appName}. You can close this tab once it opens.`}</p>}
           {error && <p className="auth-alert" role="alert"><AlertCircle aria-hidden="true" />{error}</p>}
         </div>
@@ -426,13 +426,13 @@ export function UserLogin({ redirectTo = redirectBrowser }: { redirectTo?: Redir
 
   if (step === 'session-retry') {
     return (
-      <AuthPageLayout pageTitle="Finish signing in" aside={aside} stepKey="session-retry">
+      <AuthPageLayout pageTitle="Finish signing in" app={app} lights={6} stepKey="session-retry">
         <div className="auth-step auth-status" role="alert">
           <span className="auth-status-mark auth-status-warning" aria-hidden="true"><AlertCircle /></span>
           <h1>Finish signing in</h1>
           <p>{error}</p>
           <button type="button" className="button button-primary" disabled={busy} onClick={() => { void completeBrowserSignIn(sessionRetry.offerPasskey, sessionRetry.verificationUncertain); }}>
-            <RotateCw aria-hidden="true" />{busy ? 'Checking your session…' : 'Try again'}
+            {busy ? 'Checking your session…' : 'Try again'}
           </button>
           <Link className="button button-secondary" to="/auth/login" reloadDocument>Start a new sign-in</Link>
         </div>
@@ -442,13 +442,13 @@ export function UserLogin({ redirectTo = redirectBrowser }: { redirectTo?: Redir
 
   if (step === 'link-retry') {
     return (
-      <AuthPageLayout pageTitle={`Connect ${appName}`} aside={aside} stepKey="link-retry">
+      <AuthPageLayout pageTitle={`Connect ${appName}`} app={app} lights={7} stepKey="link-retry">
         <div className="auth-step auth-status" role="alert">
           <span className="auth-status-mark auth-status-warning" aria-hidden="true"><AlertCircle /></span>
           <h1>You’re signed in, but {appName} isn’t connected yet</h1>
           <p>{error}</p>
           <button type="button" className="button button-primary" disabled={busy} onClick={() => { setBusy(true); setError(null); void connectDesktop().finally(() => { setBusy(false); }); }}>
-            <RotateCw aria-hidden="true" />Try connecting again
+            Try connecting again
           </button>
         </div>
       </AuthPageLayout>
@@ -457,7 +457,7 @@ export function UserLogin({ redirectTo = redirectBrowser }: { redirectTo?: Redir
 
   if (step === 'choose-account') {
     return (
-      <AuthPageLayout pageTitle="Choose an account" aside={aside} stepKey="choose">
+      <AuthPageLayout pageTitle="Choose an account" app={app} lights={7} stepKey="choose">
         <AccountChooser appName={appName} accounts={accounts} busyId={choosingId} onChoose={(id) => { void chooseAccount(id); }} />
         {error && <p className="auth-alert" role="alert"><AlertCircle aria-hidden="true" />{error}</p>}
       </AuthPageLayout>
@@ -466,27 +466,16 @@ export function UserLogin({ redirectTo = redirectBrowser }: { redirectTo?: Redir
 
   if (step === 'code') {
     return (
-      <AuthPageLayout pageTitle="Check your email" aside={aside} stepKey="code">
+      <AuthPageLayout pageTitle="Check your email" app={app} lights={code.length} below={<Link className="auth-link" to="/contact">Can’t open that email?</Link>} stepKey="code">
         <form
           className="auth-step"
           noValidate
           aria-busy={busy}
           onSubmit={(event) => { event.preventDefault(); void submitCode(code); }}
         >
-          <button type="button" className="auth-back" onClick={() => {
-            codeAttempt.current += 1;
-            setBusy(submittingCode.current);
-            setChallenge(undefined);
-            setStep('email');
-            setError(null);
-            setNotice(null);
-          }}>
-            <ArrowLeft aria-hidden="true" />Use a different email
-          </button>
-          <span className="auth-badge" aria-hidden="true"><Mail /></span>
           <header className="auth-head">
             <h1>Check your email</h1>
-            <p>Enter the 6-digit code we sent to <strong className="auth-email">{email}</strong></p>
+            <p>We sent six digits to <strong className="auth-email">{email}</strong></p>
           </header>
 
           <CodeInput
@@ -496,7 +485,7 @@ export function UserLogin({ redirectTo = redirectBrowser }: { redirectTo?: Redir
             disabled={busy}
             invalid={Boolean(error)}
             autoFocus
-            label="6-digit sign-in code"
+            label="Six-digit sign-in code"
             describedBy="auth-code-feedback"
             testId="code-input"
           />
@@ -505,7 +494,7 @@ export function UserLogin({ redirectTo = redirectBrowser }: { redirectTo?: Redir
             {error
               ? <p className="auth-alert" role="alert"><AlertCircle aria-hidden="true" />{error}</p>
               : expired
-                ? <p className="auth-alert" role="status"><AlertCircle aria-hidden="true" />This code has expired. Request another code to continue.</p>
+                ? <p className="auth-alert" role="status"><AlertCircle aria-hidden="true" />That code ran out. Send a new one.</p>
               : notice && !['delivered', 'rejected', 'deferred'].includes(deliveryStatus)
                 ? <p className="auth-notice"><CheckCircle2 aria-hidden="true" />{notice}</p>
                 : deliveryStatus === 'delivered'
@@ -514,72 +503,63 @@ export function UserLogin({ redirectTo = redirectBrowser }: { redirectTo?: Redir
                     ? <p className="auth-alert" role="status"><AlertCircle aria-hidden="true" />We couldn’t deliver this code. Check the address or request another code.</p>
                     : deliveryStatus === 'deferred'
                       ? <p className="auth-alert" role="status"><AlertCircle aria-hidden="true" />Your mail server is delaying this message.</p>
-                      : <p className="auth-hint">{expiryText} You can also open the link in the email on this device.</p>}
+                      : <p className="auth-hint">{expiryText} The link in the email works too.</p>}
           </div>
 
           <button type="submit" className="button button-primary auth-submit" disabled={busy || code.length !== 6} data-testid="verify-code-button">
-            {busy ? <><span className="site-spinner" aria-hidden="true" />Checking…</> : <>Continue<ArrowRight aria-hidden="true" /></>}
+            {busy ? <><span className="site-spinner" aria-hidden="true" />Checking…</> : <>Continue</>}
           </button>
 
-          <div className="auth-secondary-actions">
-            {mailShortcut && (
-              <a className="auth-link" href={mailShortcut.href} target="_blank" rel="noreferrer noopener">
-                {mailShortcut.label}<ExternalLink aria-hidden="true" />
-              </a>
-            )}
-            <button
-              type="button"
-              className="auth-link"
-              disabled={busy || cooldown > 0}
-              onClick={() => { void sendCode(email, true); }}
-              data-testid="resend-button"
-            >
-              <RotateCw aria-hidden="true" />
-              {cooldown > 0 ? <>Resend code in <span className="auth-tabular">{formatCountdown(cooldown)}</span></> : 'Resend code'}
+          {mailShortcut && (
+            <a className="button button-secondary auth-submit" href={mailShortcut.href} target="_blank" rel="noreferrer noopener">
+              {mailShortcut.label}<ExternalLink aria-hidden="true" />
+            </a>
+          )}
+          <div className="auth-links">
+            <button type="button" className="auth-link" disabled={busy || cooldown > 0} onClick={() => { void sendCode(email, true); }} data-testid="resend-button">
+              {cooldown > 0 ? <span className="auth-tabular">New code in {formatCountdown(cooldown)}</span> : 'Send a new code'}
+            </button>
+            <button type="button" className="auth-link" onClick={() => {
+              codeAttempt.current += 1;
+              setBusy(submittingCode.current);
+              setChallenge(undefined);
+              setStep('email');
+              setError(null);
+              setNotice(null);
+            }}>
+              Use a different email
             </button>
           </div>
-          <p className="auth-fineprint">No email? Check spam or promotions, or make sure the address above is right.</p>
         </form>
       </AuthPageLayout>
     );
   }
 
   return (
-    <AuthPageLayout pageTitle={flow === 'desktop_link' ? `Connect ${appName}` : 'Sign in'} aside={aside} stepKey="email">
+    <AuthPageLayout pageTitle={flow === 'desktop_link' ? `Connect ${appName}` : 'Sign in'} app={app} below={<Link className="auth-link" to="/contact">Can’t get in?</Link>} wide={flow === 'desktop_link'} stepKey="email">
       <form className="auth-step" onSubmit={handleEmailSubmit} noValidate aria-busy={busy}>
         <header className="auth-head">
-          <h1>{purposeCopy ? purposeCopy.headline : flow === 'browser' ? `Sign in to ${siteName}` : `Continue to ${appName}`}</h1>
-          <p>{purposeCopy ? purposeCopy.lede : flow === 'browser' ? 'Enter your email. We’ll send a code. New here? This creates your account.' : `Sign in with your ${siteName} account to continue.`}</p>
+          <h1>{purposeCopy ? purposeCopy.headline : flow === 'browser' ? 'Sign in' : `Continue to ${appName}`}</h1>
+          <p>{purposeCopy ? purposeCopy.lede : flow === 'browser' ? 'We’ll email you a code. New here? It works the same way.' : 'Sign in to your account first.'}</p>
         </header>
 
         {context && flow === 'desktop_link' && (
-          <div className="auth-request" data-testid="desktop-link-consent">
-            <div className="auth-request-head">
-              <span className="auth-request-icon" aria-hidden="true"><Laptop /></span>
-              <p><strong>{appName}</strong> wants to connect to your account on this computer.</p>
-            </div>
-            <p className="auth-request-label">It will be able to:</p>
+          <div data-testid="desktop-link-consent">
+            <p><strong>{appName}</strong> wants to connect to your account on this computer. It will be able to:</p>
             <ul className="auth-scopes">
               {(context.scopes ?? []).map((scope) => (
-                <li key={scope}><ShieldCheck aria-hidden="true" />{describeScope(scope)}<code>{scope}</code></li>
+                <li key={scope}><Check aria-hidden="true" />{describeScope(scope)}</li>
               ))}
             </ul>
           </div>
         )}
         {context && flow === 'native_app' && (
-          <div className="auth-request auth-request-compact">
-            <div className="auth-request-head">
-              <span className="auth-request-icon" aria-hidden="true"><Laptop /></span>
-              <p>After you sign in, you’ll return to <strong>{appName}</strong> on this computer.</p>
-            </div>
-          </div>
+          <p className="auth-fineprint">After you sign in, you’ll return to <strong>{appName}</strong> on this computer.</p>
         )}
 
         {error && <p className="auth-alert" role="alert"><AlertCircle aria-hidden="true" />{error}</p>}
         <div className="site-field auth-field" data-invalid={Boolean(emailError)}>
           <label htmlFor="email">Email address</label>
-          <div className="site-input-icon">
-            <Mail aria-hidden="true" />
             <input
               ref={emailRef}
               id="email"
@@ -598,22 +578,22 @@ export function UserLogin({ redirectTo = redirectBrowser }: { redirectTo?: Redir
               aria-describedby={emailError ? 'email-error' : undefined}
               data-testid="email-input"
             />
-          </div>
           {emailError && <p className="site-field-error" id="email-error" role="alert"><AlertCircle aria-hidden="true" />{emailError}</p>}
         </div>
 
         <button type="submit" disabled={busy} data-testid="submit-button" className="button button-primary auth-submit">
-          {busy ? <><span className="site-spinner" aria-hidden="true" />Sending code…</> : <>Continue with email<ArrowRight aria-hidden="true" /></>}
+          {busy ? <><span className="site-spinner" aria-hidden="true" />Sending code…</> : <>Email me a code</>}
         </button>
 
-        {isPasskeySupported() && (
+        {isPasskeySupported() && <>
+          <p className="auth-or">or</p>
           <button type="button" disabled={busy || passkeyBusy} className="button button-secondary auth-submit" onClick={() => { void signInWithPasskey(); }} data-testid="passkey-sign-in-button">
-            {passkeyBusy ? <><span className="site-spinner" aria-hidden="true" />Checking passkey…</> : 'Continue with a passkey'}
+            {passkeyBusy ? <><span className="site-spinner" aria-hidden="true" />Checking passkey…</> : <><KeyRound aria-hidden="true" />Use a passkey</>}
           </button>
-        )}
+        </>}
 
         <p className="auth-fineprint">
-          By continuing you agree to the <Link to="/terms">Terms</Link> and <Link to="/privacy">Privacy Policy</Link>.
+          By continuing, you agree to the <Link to="/terms">Terms</Link> and <Link to="/privacy">Privacy Policy</Link>.
         </p>
       </form>
     </AuthPageLayout>

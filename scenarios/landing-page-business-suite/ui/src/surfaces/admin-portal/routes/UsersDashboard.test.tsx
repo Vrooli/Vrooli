@@ -1,5 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
-import { renderWithProviders as render } from "@vrooli/api-base/testing";
+import { render, fireEvent, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { UsersDashboard } from './UsersDashboard';
 import { fetchFeedbackList } from '../../../shared/api/feedback';

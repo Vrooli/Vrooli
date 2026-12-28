@@ -9,7 +9,7 @@ import (
 	"github.com/gorilla/mux"
 )
 
-// HandleGetSecrets returns an HTTP handler that proxies to secrets-manager
+// HandleGetSecrets returns an HTTP handler that proxies to deployment-manager
 // to fetch deployment secrets for a scenario.
 //
 // GET /api/v1/secrets/{scenario}?tier={tier}&resources={resources}
@@ -55,12 +55,12 @@ func HandleGetSecrets(fetcher Fetcher) http.HandlerFunc {
 			}
 		}
 
-		// Fetch from secrets-manager (uses dynamic service discovery)
+		// Fetch from deployment-manager (uses dynamic service discovery)
 		resp, err := fetcher.FetchBundleSecrets(r.Context(), scenario, tier, resources)
 		if err != nil {
 			httputil.WriteAPIError(w, http.StatusBadGateway, httputil.APIError{
 				Code:    "secrets_fetch_failed",
-				Message: "Failed to fetch secrets from secrets-manager",
+				Message: "Failed to fetch secrets from deployment-manager",
 				Hint:    err.Error(),
 			})
 			return

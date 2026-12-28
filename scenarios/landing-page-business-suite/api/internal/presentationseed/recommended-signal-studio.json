@@ -6,7 +6,6 @@
     "app_order": [
       "web-console",
       "system-monitor",
-      "browser-automation-studio",
       "graphics-studio"
     ],
     "max_app_slides": 3,
@@ -199,18 +198,6 @@
           "status_label": "COMING SOON"
         }
       ]
-    },
-    {
-      "key": "browser-automation-studio",
-      "slug": "browser-automation-studio",
-      "name": "Browser Automation Studio",
-      "enabled": false,
-      "visibility": "private",
-      "publication": "draft",
-      "page_id": "browser-automation-studio",
-      "tagline": "Browser workflows and replay evidence",
-      "description": "A separate staged product for visual browser workflows, testing, and replay evidence.",
-      "preservation_ref": "bas-disabled-profile-migration-v1"
     },
     {
       "key": "graphics-studio",
@@ -1320,178 +1307,6 @@
     {
       "display": {
         "shell": {
-          "brand_name": "Browser Automation Studio",
-          "brand_mark": "play",
-          "brand_target": "/apps/browser-automation-studio",
-          "brand_subtitle": "PRIVATE STAGED PREVIEW",
-          "skip_label": "Skip to content",
-          "menu_label": "Toggle navigation",
-          "footer_brand_name": "Vrooli",
-          "footer_brand_mark": "suite",
-          "footer_brand_target": "/",
-          "footer_tagline": "Tools for people with things to make.",
-          "copyright": "Vrooli © 2026",
-          "footer_note": "Design fixture. Product UI and release availability require owner validation.",
-          "unavailable_reason": "Release availability is not connected in this draft.",
-          "preview_label": "Draft fixture. Illustrative content is not a release receipt.",
-          "footer_brand_logo": "/public/logo.webp"
-        },
-        "asset_labels": {},
-        "fixture_display": {
-          "bas-workspace": {
-            "mark": "play",
-            "avatar": "M",
-            "time": "9:41",
-            "tabs_label": "Explore the workspace",
-            "terminal_label": "Terminal",
-            "messages_label": "Conversation",
-            "file_changes": {
-              "Hero.tsx": "+24",
-              "ProductStory.tsx": "+48",
-              "design-tokens.css": "+16"
-            }
-          }
-        },
-        "blocks": {
-          "demo": {
-            "eyebrow": "FINITE WORKFLOW EXHIBIT",
-            "note": "Illustrative fixture data · release integration pending"
-          },
-          "details": {
-            "eyebrow": "REPLAY EVIDENCE"
-          },
-          "get-started": {
-            "eyebrow": "OWNER VERIFICATION REQUIRED"
-          }
-        },
-        "apps": {
-          "browser-automation-studio": {
-            "fixture_ref": "bas-workspace",
-            "mark": "play",
-            "tone": "sage",
-            "detail_label": "Preview the studio"
-          }
-        }
-      },
-      "id": "browser-automation-studio",
-      "locale": "en",
-      "title": "Browser Automation Studio",
-      "description": "A separate staged product for visual browser workflows, testing, and replay evidence.",
-      "theme": {
-        "variant": "studio",
-        "primary": "#eef4fb",
-        "background": "#0b1728",
-        "accent": "#22d3ee"
-      },
-      "navigation": {
-        "label": "Main navigation",
-        "items": [
-          {
-            "label": "The workflow",
-            "accessible_label": "The workflow",
-            "target": "#hero"
-          },
-          {
-            "label": "Replay evidence",
-            "accessible_label": "Replay evidence",
-            "target": "#details"
-          }
-        ]
-      },
-      "blocks": [
-        {
-          "id": "hero",
-          "kind": "product-hero",
-          "version": 1,
-          "variant": "centered",
-          "content": {
-            "app_key": "browser-automation-studio",
-            "eyebrow": "STAGED BROWSER WORKFLOWS",
-            "title": "Browser workflows and replay evidence",
-            "description": "A separate staged product for visual browser workflows, testing, and replay evidence.",
-            "visual_ref": "",
-            "fixture_ref": "bas-workspace",
-            "accessibility_label": "Illustrative Browser Automation Studio workspace",
-            "actions": [
-              {
-                "kind": "app-detail",
-                "label": "Preview the studio",
-                "accessible_label": "Preview Browser Automation Studio",
-                "app_key": "browser-automation-studio"
-              }
-            ]
-          }
-        },
-        {
-          "id": "details",
-          "kind": "product-story",
-          "version": 1,
-          "variant": "three-column",
-          "content": {
-            "heading": "A replay you can review.",
-            "body": "Record browser steps, inspect the result, and keep the evidence attached to the workflow.",
-            "items": [
-              {
-                "title": "Build the flow.",
-                "description": "Keep browser actions in a readable, repeatable sequence."
-              },
-              {
-                "title": "Review the replay.",
-                "description": "See the run and its evidence together while it is still fresh."
-              },
-              {
-                "title": "Hand off carefully.",
-                "description": "Release integration and entitlement checks remain owner work."
-              }
-            ]
-          }
-        },
-        {
-          "id": "demo",
-          "kind": "product-demo",
-          "version": 1,
-          "variant": "interactive",
-          "content": {
-            "heading": "The workflow, in view.",
-            "description": "An illustrative workflow fixture shows the finite renderer shape without claiming a released browser runner.",
-            "renderer_ref": "workflow",
-            "fixture_ref": "bas-workflow",
-            "alt_text": "Illustrative Browser Automation Studio workflow"
-          }
-        },
-        {
-          "id": "get-started",
-          "kind": "closing-action",
-          "version": 1,
-          "variant": "plain",
-          "content": {
-            "heading": "Browser workflows, staged for review.",
-            "description": "This private draft preserves the source record while release ownership completes the verification.",
-            "actions": [
-              {
-                "kind": "unavailable",
-                "label": "Release availability pending",
-                "accessible_label": "Release availability is pending owner verification",
-                "reason": "The preserved source contains placeholder download URLs and no owner release receipt."
-              }
-            ]
-          }
-        }
-      ],
-      "footer": {
-        "label": "Footer",
-        "links": [
-          {
-            "label": "Explore the suite",
-            "accessible_label": "Explore the suite",
-            "target": "/"
-          }
-        ]
-      }
-    },
-    {
-      "display": {
-        "shell": {
           "brand_name": "Graphics Studio",
           "brand_mark": "landscape",
           "brand_target": "/apps/graphics-studio",
@@ -1779,99 +1594,6 @@
       }
     },
     {
-      "id": "bas-workspace",
-      "kind": "workspace",
-      "workspace": {
-        "title": "Browser Automation Studio",
-        "group": "Replay evidence",
-        "group_label": "YOUR WORKFLOWS",
-        "groups": [
-          "Replay evidence",
-          "Browser tests",
-          "Saved runs"
-        ],
-        "sessions_label": "SESSIONS",
-        "sessions": [
-          "Record the workflow",
-          "Review the replay",
-          "Share the evidence"
-        ],
-        "role": "Automation builder",
-        "model": "Local browser runner",
-        "reviewer": "Review owner",
-        "reviewer_model": "Release review",
-        "branch": "browser-flow / main",
-        "prompt": "Replay the checkout flow and keep the evidence close to the run.",
-        "answer": "I’ll record the browser steps, keep the replay deterministic, and surface the evidence for review.",
-        "files": [
-          "checkout-flow.yaml",
-          "replay-summary.md",
-          "release-notes.md"
-        ],
-        "file_label": "CHANGES IN THIS SESSION",
-        "diff": [
-          "+  A repeatable browser flow",
-          "+  Evidence attached to each replay",
-          "+  A handoff ready for review"
-        ],
-        "command": "$ vrooli browser replay checkout-flow",
-        "checks": [
-          "✓ Browser steps are recorded",
-          "✓ Replay evidence is attached",
-          "✓ Review handoff is ready"
-        ],
-        "ready": "Replay ready for review",
-        "composer": "What should this workflow do?",
-        "return_label": "AI RESPONSE SUMMARY",
-        "return_title": "The replay, with its evidence.",
-        "review_message": "The checkout replay is recorded. Evidence is attached. Release-owner review is still required.",
-        "message_label": "YOU",
-        "reply_label": "CLAUDE CODE",
-        "status": "Replay staged",
-        "today": "Today",
-        "keyboard": [
-          "esc",
-          "ctrl",
-          "tab",
-          "↑",
-          "↓",
-          "↵"
-        ]
-      }
-    },
-    {
-      "id": "bas-workflow",
-      "kind": "workflow",
-      "workflow": {
-        "title": "Checkout replay",
-        "label": "BROWSER WORKFLOW",
-        "steps": [
-          {
-            "number": "01",
-            "title": "Open the checkout",
-            "description": "Start from the staged storefront route."
-          },
-          {
-            "number": "02",
-            "title": "Complete the form",
-            "description": "Enter the review fixture values."
-          },
-          {
-            "number": "03",
-            "title": "Capture the replay",
-            "description": "Save the run and its evidence for review."
-          }
-        ],
-        "browser_title": "Checkout · staged replay",
-        "browser_rows": [
-          "Open checkout",
-          "Enter review values",
-          "Capture evidence"
-        ],
-        "note": "Illustrative native fixture. Release integration and owner qualification are pending."
-      }
-    },
-    {
       "id": "backdrop-studies",
       "kind": "backdrop",
       "backdrop": {
@@ -2021,26 +1743,6 @@
     }
   ],
   "strings": {
-    "en": {
-      "bas.preservation.app_key": "browser-automation-studio",
-      "bas.preservation.asset_ledger_ref": "scenarios/landing-page-business-suite/.vrooli/presentation-preservation/inventory.json#assetLedger",
-      "bas.preservation.asset_note": "The preserved source has no released BAS assets. Its .local artifact URLs are source placeholders only and are never public Asset.public_url values.",
-      "bas.preservation.assets": "[]",
-      "bas.preservation.bundle_key": "business_suite",
-      "bas.preservation.description": "A separate staged product for visual browser workflows, testing, and replay evidence.",
-      "bas.preservation.fallback_source_ref": "scenarios/landing-page-business-suite/.vrooli/fallback/fallback.json#browser-automation-studio",
-      "bas.preservation.install_overview": "Pick your OS, download the installer, and sign in with the email tied to your plan to unlock entitlement-gated downloads.",
-      "bas.preservation.install_steps": "[\"Download the installer for your OS\",\"Launch the setup wizard and finish the install\",\"Sign in with your subscription email to unlock the workspace\"]",
-      "bas.preservation.inventory_id": "bas-disabled-profile-migration-v1",
-      "bas.preservation.metadata": "{\"enabled\":false,\"catalog_status\":\"planned\",\"source\":\"offer-desk\"}",
-      "bas.preservation.name": "Browser Automation Studio",
-      "bas.preservation.platforms": "[{\"bundle_key\":\"business_suite\",\"app_key\":\"browser-automation-studio\",\"platform\":\"windows\",\"artifact_url\":\"https://downloads.vrooli.local/business-suite/win/VrooliBusinessSuiteSetup.exe\",\"release_version\":\"1.0.0\",\"release_notes\":\"Initial Browser Automation Studio release.\",\"requires_entitlement\":true,\"metadata\":{\"size_mb\":210}},{\"bundle_key\":\"business_suite\",\"app_key\":\"browser-automation-studio\",\"platform\":\"mac\",\"artifact_url\":\"https://downloads.vrooli.local/business-suite/mac/VrooliBusinessSuite.dmg\",\"release_version\":\"1.0.0\",\"release_notes\":\"Universal build for Apple Silicon and Intel.\",\"requires_entitlement\":true,\"metadata\":{\"size_mb\":190}},{\"bundle_key\":\"business_suite\",\"app_key\":\"browser-automation-studio\",\"platform\":\"linux\",\"artifact_url\":\"https://downloads.vrooli.local/business-suite/linux/vrooli-business-suite.tar.gz\",\"release_version\":\"1.0.0\",\"release_notes\":\"AppImage bundle tested on Ubuntu/Debian.\",\"requires_entitlement\":true,\"metadata\":{\"size_mb\":205}}]",
-      "bas.preservation.profile_digest_sha256": "11411b7923ceb2564935ea09710fc0c9c3655471efcaf89a41899b237d827c6e",
-      "bas.preservation.source_ref": "scenarios/landing-page-business-suite/.vrooli/presentation-preservation/inventory.json#after.profile",
-      "bas.preservation.storefronts": "[]",
-      "bas.preservation.tagline": "Browser workflows and replay evidence",
-      "bas.preservation.testimonials": "No testimonials or customer endorsements are carried into this native draft; historical claims remain only in the immutable private preservation ledger.",
-      "bas.preservation.unlocated_artifacts_ref": "scenarios/landing-page-business-suite/.vrooli/presentation-preservation/inventory.json#unlocatedArtifacts"
-    }
+    "en": {}
   }
 }

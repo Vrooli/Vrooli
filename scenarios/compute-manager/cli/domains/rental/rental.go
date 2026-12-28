@@ -302,7 +302,9 @@ var consequences = map[string]string{
 	"tasks_unknown": "Not everything that runs there is known", "no_tasks": "No tasks run on this computer", "stays_yours": "Stays at the provider and goes on charging:", "price_unknown": "Costs an unknown amount, which the limit leaves out:",
 	"task_stays": "Waits there until the computer is back: the task", "task_starts_over": "Runs now, and starts over when the computer is back: the task",
 	"task_may_repeat": "Planned on that computer itself, so it may run twice: the task", "ends_without_tasks": "Ends again when it cannot take tasks after joining",
-	"task_misses": "Starts late if the computer is not back in time: the task",
+	"task_misses":     "Starts late if the computer is not back in time: the task",
+	"traffic_extra":   "Heavy traffic may be charged on top, outside these figures, by",
+	"address_changes": "Its address changes and is not kept:",
 }
 
 func consequence(c *rentalv1.Consequence) string {

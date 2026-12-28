@@ -14,6 +14,9 @@ import (
 
 // Request asks the API to dry-run the bundle runtime.
 type Request struct {
+	// Match the desktop startup gate in private development builds only.
+	// External preflight requests always check every bundled service.
+	CriticalOnly       bool              `json:"-"`
 	BundleManifestPath string            `json:"bundle_manifest_path"`
 	BundleRoot         string            `json:"bundle_root,omitempty"`
 	Secrets            map[string]string `json:"secrets,omitempty"`

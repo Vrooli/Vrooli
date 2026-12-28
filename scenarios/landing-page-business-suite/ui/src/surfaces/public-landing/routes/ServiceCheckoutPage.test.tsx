@@ -71,7 +71,8 @@ describe('ServiceCheckoutPage', () => {
     getQuote.mockRejectedValueOnce(new Error('Offer route unavailable')).mockResolvedValueOnce(quote);
     renderCheckout();
     expect(await screen.findByRole('heading', { name: 'Checkout unavailable' })).toBeVisible();
-    expect(screen.getByText('Offer route unavailable')).toBeVisible();
+    expect(screen.getByText(/could not load this offer/i)).toBeVisible();
+    expect(screen.queryByText(/route unavailable/i)).toBeNull();
     expect(beginOrder).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('$49.00')).toBeVisible();
@@ -99,7 +100,8 @@ describe('ServiceCheckoutPage', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Market or vendor category' }), { target: { value: 'Research Example Co.' } });
     fireEvent.click(screen.getByRole('checkbox', { name: /test-only authorization record/i }));
     fireEvent.click(screen.getByRole('button', { name: 'Create $49.00 test authorization' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Network interrupted');
+    expect(await screen.findByRole('alert')).toHaveTextContent('We could not start the order');
+    expect(screen.queryByText(/Network interrupted/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Create $49.00 test authorization' }));
     await waitFor(() => { expect(beginOrder).toHaveBeenCalledTimes(2); });
     expect(beginOrder.mock.calls[0]![0].door).toBe('browsing_agent');
@@ -116,7 +118,8 @@ describe('ServiceCheckoutPage', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: /test-only authorization record/i }));
     fireEvent.click(screen.getByRole('button', { name: 'Create $49.00 test authorization' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Verify delivery and capture test authorization' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Verifier temporarily unavailable');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your order is kept');
+    expect(screen.queryByText(/Verifier/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Verify delivery and capture test authorization' }));
     await waitFor(() => { expect(verifyCapture).toHaveBeenCalledTimes(2); });
     expect(verifyCapture).toHaveBeenNthCalledWith(1, 'ord_123');

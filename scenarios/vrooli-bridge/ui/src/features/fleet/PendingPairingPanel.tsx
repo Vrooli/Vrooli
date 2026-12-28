@@ -30,7 +30,7 @@ function presetLabel(name: string, t: TFunction): string {
  * Owner-side approval for request/approve pairing. The request id is not a
  * credential: approval still requires the key-derived words shown by the
  * joining machine. Permission choices come from the server's catalog-derived
- * presets, with the narrow read-only preset selected by default.
+ * levels. A computer that joins gets full control; less is a choice.
  */
 export function PendingPairingPanel() {
   const { t } = useTranslation();
@@ -38,11 +38,12 @@ export function PendingPairingPanel() {
   const approve = useApprovePairingMutation();
   const [selectedPreset, setSelectedPreset] = useState<Record<string, string>>({});
   const [confirmed, setConfirmed] = useState<Record<string, boolean>>({});
+  const [sameComputer, setSameComputer] = useState<Record<string, boolean>>({});
   const [copiedCommand, setCopiedCommand] = useState<string | null>(null);
 
   const presets = query.data?.presets ?? [];
   const defaultPreset = useMemo(
-    () => presets.find((preset) => preset.name === "read-only") ?? presets[0],
+    () => presets.find((preset) => preset.name === "full-control") ?? presets[0],
     [presets],
   );
 
@@ -72,7 +73,7 @@ export function PendingPairingPanel() {
 
       <ul className="mt-3 flex flex-col gap-3">
         {(query.data?.requests ?? []).map((request) => {
-          const presetName = selectedPreset[request.id] ?? defaultPreset?.name ?? "read-only";
+          const presetName = selectedPreset[request.id] ?? defaultPreset?.name ?? "full-control";
           const preset = presets.find((candidate) => candidate.name === presetName) ?? defaultPreset;
           const isConfirmed = confirmed[request.id] === true;
           const isPending = approve.isPending && approve.variables?.requestId === request.id;
@@ -165,12 +166,15 @@ export function PendingPairingPanel() {
                   ></RclSelect>
                 </label>
                 <div className="text-xs text-app-muted-foreground">
-                  <p>{t(strings.fleet.pairing.permissionScopes)}: {preset?.scopes.join(", ") || "none"}</p>
-                  {preset && preset.withholds.length > 0 ? <p className="mt-1">{t(strings.fleet.pairing.permissionWithholds)}: {preset.withholds.join(", ")}</p> : null}
+                  <p>{preset?.description}</p>
                 </div>
               </div>
 
               <RclCheckbox className="mt-3 flex items-start gap-2 text-xs text-app-foreground" label={<>{t(strings.fleet.pairing.wordsMatch)}</>} data-testid={selectors.fleet.pairingRequests.wordsMatch({ id: request.id })} checked={isConfirmed} onChange={(event) => setConfirmed((current) => ({ ...current, [request.id]: event.target.checked }))} disabled={isPending} />
+
+              {request.looksLikeNodeId ? (
+                <RclCheckbox className="mt-2 flex items-start gap-2 text-xs text-app-foreground" label={<>{t(strings.fleet.pairing.sameComputer, { name: request.looksLikeNodeName || request.looksLikeNodeId })}</>} data-testid={selectors.fleet.pairingRequests.sameComputer({ id: request.id })} checked={sameComputer[request.id] === true} onChange={(event) => setSameComputer((current) => ({ ...current, [request.id]: event.target.checked }))} disabled={isPending} />
+              ) : null}
 
               <div className="mt-3 flex flex-wrap gap-2">
                 <Button
@@ -178,7 +182,7 @@ export function PendingPairingPanel() {
                   size="sm"
                   data-testid={selectors.fleet.pairingRequests.approve({ id: request.id })}
                   disabled={!isConfirmed || !preset || isPending}
-                  onClick={() => approve.mutate({ requestId: request.id, approve: true, scopes: preset?.scopes, confirmationWords: request.confirmationWords })}
+                  onClick={() => approve.mutate({ requestId: request.id, approve: true, scopes: preset?.scopes, confirmationWords: request.confirmationWords, sameComputerAsNodeId: sameComputer[request.id] ? request.looksLikeNodeId : "" })}
                 >
                   {isPending ? t(strings.fleet.pairing.approving) : t(strings.fleet.pairing.approve)}
                 </Button>

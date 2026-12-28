@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -27,6 +28,10 @@ const stripeWebhookPath = "/api/v1/webhooks/stripe"
 // gate, which nothing reads after a deploy: a live-mode site carrying test
 // keys served a cheerful 200.
 func (s *Server) stripePaymentsConfigured(ctx context.Context) error {
+	// Learned from a question already asked; no request is made here.
+	if refusal := s.stripeService.PaymentQuestionRefusal(); refusal != "" {
+		return errors.New(refusal)
+	}
 	mode := strings.ToLower(strings.TrimSpace(envx.Get("STRIPE_MODE")))
 	if mode != "test" && mode != "live" {
 		return fmt.Errorf("STRIPE_MODE must be explicitly set to test or live")

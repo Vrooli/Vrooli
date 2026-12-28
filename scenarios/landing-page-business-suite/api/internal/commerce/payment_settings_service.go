@@ -47,23 +47,25 @@ type StripeSettingsInput struct {
 	AnomalyRateLimits     *string
 }
 
+// StripeKeyMode returns an empty mode for unrecognized keys.
+func StripeKeyMode(value string) string {
+	value = strings.TrimSpace(value)
+	switch {
+	case strings.HasPrefix(value, "pk_test_"), strings.HasPrefix(value, "sk_test_"), strings.HasPrefix(value, "rk_test_"):
+		return "test"
+	case strings.HasPrefix(value, "pk_live_"), strings.HasPrefix(value, "sk_live_"), strings.HasPrefix(value, "rk_live_"):
+		return "live"
+	default:
+		return ""
+	}
+}
+
 // ValidateStripeKeyModePair rejects a recognizable test/live mismatch while
 // leaving provider-specific or fixture keys that do not carry a Stripe mode
 // untouched. A publishable key and server key must address the same account
 // mode before checkout can be considered configured.
 func ValidateStripeKeyModePair(publishableKey, secretKey string) error {
-	mode := func(value string) string {
-		value = strings.TrimSpace(value)
-		switch {
-		case strings.HasPrefix(value, "pk_test_"), strings.HasPrefix(value, "sk_test_"), strings.HasPrefix(value, "rk_test_"):
-			return "test"
-		case strings.HasPrefix(value, "pk_live_"), strings.HasPrefix(value, "sk_live_"), strings.HasPrefix(value, "rk_live_"):
-			return "live"
-		default:
-			return ""
-		}
-	}
-	publicMode, secretMode := mode(publishableKey), mode(secretKey)
+	publicMode, secretMode := StripeKeyMode(publishableKey), StripeKeyMode(secretKey)
 	if publicMode != "" && secretMode != "" && publicMode != secretMode {
 		return fmt.Errorf("Stripe publishable and server keys use different modes (%s and %s)", publicMode, secretMode)
 	}

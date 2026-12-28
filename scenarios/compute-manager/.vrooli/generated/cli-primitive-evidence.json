@@ -4,7 +4,7 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "compute-manager",
   "generator": "v1.0.0",
-  "manifest_hash": "fd6b395a9f82ea1797699ade0cc864f5d79707a7fe1c5dcfc52c1c13cc6c538b",
+  "manifest_hash": "d652cc4ea095fb3c1d356c2c8bd4ae208ee14029664c1caf85a18b4eb6b8935d",
   "commands": [
     {
       "path": "accounts check",
@@ -54,6 +54,36 @@
       "observed_primitive": "proto_list"
     },
     {
+      "path": "activity notices",
+      "group": "activity",
+      "command": "notices",
+      "declared_primitive": "operational",
+      "observed_primitive": "operational"
+    },
+    {
+      "path": "activity set-notices",
+      "group": "activity",
+      "command": "set-notices",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "computers approve",
+      "group": "computers",
+      "command": "approve",
+      "binding": ".",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "computers connect",
+      "group": "computers",
+      "command": "connect",
+      "binding": ".",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
       "path": "computers get",
       "group": "computers",
       "command": "get",
@@ -68,6 +98,22 @@
       "binding": "ComputersService.ListComputers",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
+    },
+    {
+      "path": "computers mark",
+      "group": "computers",
+      "command": "mark",
+      "binding": ".",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "computers refuse",
+      "group": "computers",
+      "command": "refuse",
+      "binding": ".",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
     },
     {
       "path": "computers remove",
@@ -92,6 +138,22 @@
       "binding": "ComputersService.SetUpComputer",
       "declared_primitive": "proto_mutation",
       "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "computers stay",
+      "group": "computers",
+      "command": "stay",
+      "binding": ".",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "computers waiting",
+      "group": "computers",
+      "command": "waiting",
+      "binding": ".",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
     },
     {
       "path": "costs month",

@@ -82,11 +82,11 @@ func TestNewApp_AllCommandGroupsRegistered(t *testing.T) {
 	}
 
 	expectedTitles := map[string]bool{
-		"Templates":  false,
-		"Records":    false,
-		"Download":   false,
-		"Scenarios":  false,
-		"Validation": false,
+		"Templates":       false,
+		"Records":         false,
+		"Download":        false,
+		"Scenarios":       false,
+		"Validation":      false,
 		"Build readiness": false,
 	}
 	for _, g := range groups {
@@ -110,8 +110,8 @@ func TestNewApp_AllSubcommandGroupsRegistered(t *testing.T) {
 	}
 
 	subgroups := domains.SubcommandGroups(app.dependencies())
-	if len(subgroups) != 16 {
-		t.Errorf("NewApp subcommand callback returned %d groups, want 16", len(subgroups))
+	if len(subgroups) != 17 {
+		t.Errorf("NewApp subcommand callback returned %d groups, want 17", len(subgroups))
 	}
 
 	expectedNames := map[string]int{
@@ -121,6 +121,7 @@ func TestNewApp_AllSubcommandGroupsRegistered(t *testing.T) {
 		"build":         1,
 		"bundle":        1,
 		"docs":          1,
+		"app-release":   4,
 		"deploy-target": 6,
 		"evidence":      8,
 		"signing":       8,

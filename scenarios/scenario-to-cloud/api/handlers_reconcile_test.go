@@ -35,6 +35,10 @@ type inventoryReach struct {
 
 func (r *inventoryReach) Exec(_ context.Context, _ identity.TargetRef, cmd reach.Command) (reach.Result, error) {
 	r.commands = append(r.commands, cmd)
+	if cmd.Verb == "cloud-target release list" {
+		raw, _ := json.Marshal(map[string]any{"deployment_id": "dep-1", "active": map[string]any{"active_release": "sha256:" + strings.Repeat("b", 64)}, "releases": []map[string]any{{"digest": strings.Repeat("b", 64), "bundle_sha256": strings.Repeat("a", 64)}}})
+		return reach.Result{ExitCode: 0, Stdout: string(raw)}, nil
+	}
 	if cmd.Verb != "cloud-target data inventory" {
 		return reach.Result{ExitCode: 2, Stdout: `{"error":{"code":"unexpected_verb","message":"` + cmd.Verb + `"}}`}, nil
 	}

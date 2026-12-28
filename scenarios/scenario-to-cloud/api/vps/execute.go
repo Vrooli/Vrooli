@@ -12,6 +12,7 @@ import (
 
 	"github.com/vrooli/api-core/textutil"
 	"scenario-to-cloud/apierrors"
+	"scenario-to-cloud/apphealth"
 	"scenario-to-cloud/domain"
 	"scenario-to-cloud/execplan"
 	"scenario-to-cloud/faultinject"
@@ -163,6 +164,8 @@ type Runtime struct {
 	Credentials CredentialProvisioner
 	Backups     RecoveryPointRecorder
 	ManagedDNS  ManagedDNSProvisioner
+	// Website asks the public names who answers there. Nil asks the internet.
+	Website *apphealth.Asker
 	// SecretsGen mints per-install generated values; nil selects the
 	// default generator.
 	SecretsGen      secrets.GeneratorFunc
@@ -565,13 +568,22 @@ func (e *executor) runCommands(ctx context.Context, action execplan.Action) (str
 }
 
 func mayDegradeOptionalStart(ctx context.Context, action execplan.Action, tc TargetCommand, result reach.Result, err error) bool {
-	if ctx.Err() != nil || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) || err == nil || !optionalDependencyStart(action, tc.Step) {
+	if ctx.Err() != nil || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) || err == nil {
 		return false
 	}
 	// Only a completed local CLI invocation returning nonzero is a known
 	// startup refusal. Transport errors and cloud-target receipts have
 	// different outcome semantics and must remain fatal/unknown.
 	if strings.HasPrefix(tc.Command.Verb, "cloud-target") || (tc.Command.Verb != "scenario start" && tc.Command.Verb != "resource start") || result.ExitCode == 0 {
+		return false
+	}
+	// A required scenario whose optional dependencies are absent starts in
+	// degraded mode and reports that with exit code 2. The core dependency is
+	// running, so activation may proceed with its optional capabilities off.
+	if result.ExitCode == 2 && (strings.Contains(err.Error(), `"status":"degraded"`) || strings.Contains(result.Stdout, `"status":"degraded"`)) {
+		return true
+	}
+	if !optionalDependencyStart(action, tc.Step) {
 		return false
 	}
 	typed := apierrors.As(err)

@@ -1,5 +1,5 @@
 {
-  "$schema": "../../../../scripts/scenarios/schemas/endpoints.schema.json",
+  "$schema": "../../test-genie/schemas/endpoints.schema.json",
   "version": "1.0.0",
   "endpoints": [
     {
@@ -192,6 +192,162 @@
           "status": 500,
           "code": "internal",
           "description": "Settlement execution or durable outcome recording failed"
+        }
+      ]
+    },
+    {
+      "id": "treasury_compute_own_allowance",
+      "path": "/vrooli.treasury.v1.compute.ComputeSpendService/GetOwnAllowance",
+      "method": "POST",
+      "summary": "Read the asking agent's compute allowance",
+      "description": "",
+      "category": "compute",
+      "request": {
+        "type": "GetOwnAllowanceRequest"
+      },
+      "response": {
+        "type": "GetOwnAllowanceResponse"
+      },
+      "errors": [
+        {
+          "status": 401,
+          "code": "unauthenticated",
+          "description": "No proof of who is asking"
+        },
+        {
+          "status": 403,
+          "code": "permission_denied",
+          "description": "Not the person who runs this installation"
+        }
+      ]
+    },
+    {
+      "id": "treasury_compute_propose_spend",
+      "path": "/vrooli.treasury.v1.compute.ComputeSpendService/ProposeSpend",
+      "method": "POST",
+      "summary": "Count an agent's compute spend or hold it for the person",
+      "description": "",
+      "category": "compute",
+      "request": {
+        "type": "ProposeSpendRequest"
+      },
+      "response": {
+        "type": "ProposeSpendResponse"
+      },
+      "errors": [
+        {
+          "status": 401,
+          "code": "unauthenticated",
+          "description": "No proof of who is asking"
+        },
+        {
+          "status": 403,
+          "code": "permission_denied",
+          "description": "Not the person who runs this installation"
+        }
+      ]
+    },
+    {
+      "id": "treasury_compute_get_spend",
+      "path": "/vrooli.treasury.v1.compute.ComputeSpendService/GetSpend",
+      "method": "POST",
+      "summary": "Read one of the agent's compute spends",
+      "description": "",
+      "category": "compute",
+      "request": {
+        "type": "GetSpendRequest"
+      },
+      "response": {
+        "type": "GetSpendResponse"
+      },
+      "errors": [
+        {
+          "status": 401,
+          "code": "unauthenticated",
+          "description": "No proof of who is asking"
+        },
+        {
+          "status": 403,
+          "code": "permission_denied",
+          "description": "Not the person who runs this installation"
+        }
+      ]
+    },
+    {
+      "id": "treasury_compute_list_allowances",
+      "path": "/vrooli.treasury.v1.compute.ComputeAllowanceAdminService/ListAllowances",
+      "method": "POST",
+      "summary": "List what agents may spend on computers",
+      "description": "",
+      "category": "compute",
+      "request": {
+        "type": "ListAllowancesRequest"
+      },
+      "response": {
+        "type": "ListAllowancesResponse"
+      },
+      "errors": [
+        {
+          "status": 401,
+          "code": "unauthenticated",
+          "description": "No proof of who is asking"
+        },
+        {
+          "status": 403,
+          "code": "permission_denied",
+          "description": "Not the person who runs this installation"
+        }
+      ]
+    },
+    {
+      "id": "treasury_compute_set_allowance",
+      "path": "/vrooli.treasury.v1.compute.ComputeAllowanceAdminService/SetAllowance",
+      "method": "POST",
+      "summary": "Choose what one agent may spend on computers",
+      "description": "",
+      "category": "compute",
+      "request": {
+        "type": "SetAllowanceRequest"
+      },
+      "response": {
+        "type": "SetAllowanceResponse"
+      },
+      "errors": [
+        {
+          "status": 401,
+          "code": "unauthenticated",
+          "description": "No proof of who is asking"
+        },
+        {
+          "status": 403,
+          "code": "permission_denied",
+          "description": "Not the person who runs this installation"
+        }
+      ]
+    },
+    {
+      "id": "treasury_compute_resolve_spend",
+      "path": "/vrooli.treasury.v1.compute.ComputeAllowanceAdminService/ResolveSpend",
+      "method": "POST",
+      "summary": "Answer an agent's ask to spend",
+      "description": "",
+      "category": "compute",
+      "request": {
+        "type": "ResolveSpendRequest"
+      },
+      "response": {
+        "type": "ResolveSpendResponse"
+      },
+      "errors": [
+        {
+          "status": 401,
+          "code": "unauthenticated",
+          "description": "No proof of who is asking"
+        },
+        {
+          "status": 403,
+          "code": "permission_denied",
+          "description": "Not the person who runs this installation"
         }
       ]
     },

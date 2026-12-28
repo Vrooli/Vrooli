@@ -1,4 +1,4 @@
-import { AlertCircle, ArrowRight, CheckCircle2, Download, GripVertical, ImageIcon, RefreshCw, Save, Star, Trash2, Upload } from 'lucide-react';
+import { AlertCircle, ArrowRight, CheckCircle2, Download, GripVertical, ImageIcon, RefreshCw, Save, Trash2, Upload } from 'lucide-react';
 import { Button } from '../../../shared/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../../shared/ui/card';
 import { ImageUploader } from '../../../shared/ui/ImageUploader';
@@ -9,18 +9,13 @@ import { type AppFormState } from '../hooks/useDownloadsForm';
 import {
   isFormDirty,
   PLATFORM_KEYS,
-  type PlatformKey,
   type AppFormValues,
-  type PlatformFormValues,
 } from '../services/downloads.service';
 
 const inputLargeClassName = `${inputBaseClassName} rounded-xl px-4 py-3`;
 const inputLargeDisabledClassName = `${inputLargeClassName} disabled:opacity-60`;
 const textareaLargeClassName = 'rounded-xl px-4 py-3';
 const surfacePanelClassName = 'rounded-2xl border border-app-foreground/10 bg-surface-darker p-4';
-
-const isArtifactSource = (value: string): value is PlatformFormValues['artifactSource'] =>
-  value === 'direct' || value === 'managed';
 
 type SigningNoticeField = 'signingNoticeTitle' | 'signingNoticeBody' | 'signingNoticeLinkLabel' | 'signingNoticeLinkUrl' | 'signingNoticeSeverity';
 
@@ -79,7 +74,6 @@ interface AppCardProps {
   draggingKey: string | null;
   dragOverKey: string | null;
   onFieldChange: (key: string, field: keyof AppFormValues, value: string | number | boolean) => void;
-  onPlatformChange: (key: string, platformKey: PlatformKey, field: keyof PlatformFormValues, value: string | boolean) => void;
   onSave: (key: string) => Promise<void>;
   onReset: (key: string) => void;
   onDelete: (key: string) => Promise<void>;
@@ -97,7 +91,6 @@ export function DownloadAppCard({
   draggingKey,
   dragOverKey,
   onFieldChange,
-  onPlatformChange,
   onSave,
   onReset,
   onDelete,
@@ -400,7 +393,7 @@ export function DownloadAppCard({
                 className="gap-2 text-app-primary border-app-primary/30 hover:bg-app-primary/10"
               >
                 <Upload className="h-3.5 w-3.5" />
-                Manage Downloads
+                Browse uploads
                 <ArrowRight className="h-3.5 w-3.5" />
               </Button>
             )}
@@ -408,179 +401,17 @@ export function DownloadAppCard({
           <div className="grid gap-4 md:grid-cols-3">
             {PLATFORM_KEYS.map((platformKey) => {
               const platform = form.values.platforms[platformKey];
-              const isDisabled = !platform.enabled;
-              const hasArtifact = platform.artifactSource === 'managed' && platform.artifactId;
-              const formatBytes = (bytes: number) => {
-                if (bytes === 0) return '0 B';
-                const k = 1024;
-                const sizes = ['B', 'KB', 'MB', 'GB'];
-                const i = Math.floor(Math.log(bytes) / Math.log(k));
-                return `${String(parseFloat((bytes / Math.pow(k, i)).toFixed(1)))} ${sizes[i] ?? 'B'}`;
-              };
               return (
-                <div
-                  key={`${form.key}-${platformKey}`}
-                  className={`space-y-3 rounded-2xl border p-4 transition-opacity ${
-                    platform.enabled
-                      ? 'border-app-foreground/10 bg-surface-darker'
-                      : 'border-app-foreground/5 bg-surface-darker/50 opacity-60'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <p className="text-sm font-semibold text-app-foreground">{platformKey.toUpperCase()}</p>
-                      {platform.releaseVersion && platform.enabled && (
-                        <span className="rounded-full bg-app-accent/20 px-2 py-0.5 text-xs text-app-accent">
-                          v{platform.releaseVersion}
-                        </span>
-                      )}
-                    </div>
-                    <label className="flex items-center gap-2 text-xs text-app-muted-foreground">
-                      <input
-                        type="checkbox"
-                        checked={platform.enabled}
-                        onChange={(event) =>
-                          { onPlatformChange(form.key, platformKey, 'enabled', event.target.checked); }
-                        }
-                        className="rounded border-app-foreground/20 bg-transparent text-app-success focus:ring-app-success"
-                      />
-                      Enabled
-                    </label>
-                  </div>
-
-                  {/* Artifact summary for managed source */}
-                  {platform.artifactSource === 'managed' && hasArtifact && platform.artifactFilename && (
-                    <div className="rounded-lg bg-app-success/10 border border-app-success/20 p-2.5 space-y-1">
-                      <div className="flex items-center gap-2">
-                        <Star className="h-3.5 w-3.5 text-app-success" />
-                        <span className="text-xs font-medium text-app-success">Current artifact</span>
-                      </div>
-                      <p className="text-xs text-app-muted-foreground truncate" title={platform.artifactFilename}>
-                        {platform.artifactFilename}
-                      </p>
-                      <div className="flex flex-wrap gap-2 text-xs text-app-muted-foreground">
-                        {platform.artifactSizeBytes && (
-                          <span>{formatBytes(platform.artifactSizeBytes)}</span>
-                        )}
-                        {platform.artifactCount && platform.artifactCount > 1 && (
-                          <span className="text-app-primary">
-                            {platform.artifactCount} version{platform.artifactCount !== 1 ? 's' : ''} available
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="space-y-2">
-                    <label className="text-xs text-app-muted-foreground">Source</label>
-                    <select
-                      value={platform.artifactSource}
-                      disabled={isDisabled}
-                      onChange={(event) => {
-                        const nextValue = event.target.value;
-                        if (isArtifactSource(nextValue)) {
-                          onPlatformChange(form.key, platformKey, 'artifactSource', nextValue);
-                        }
-                      }}
-                      className="w-full rounded-lg border border-app-foreground/10 bg-transparent px-3 py-2 text-sm text-app-foreground disabled:opacity-50"
-                    >
-                      <option value="managed">Managed artifact (recommended)</option>
-                      <option value="direct">External URL (advanced)</option>
-                    </select>
-                  </div>
-                  {platform.artifactSource === 'direct' ? (
-                    <div className="space-y-2">
-                      <label className="text-xs text-app-muted-foreground">Artifact URL</label>
-                      <input
-                        type="text"
-                        value={platform.artifactUrl}
-                        disabled={isDisabled}
-                        onChange={(event) =>
-                          { onPlatformChange(form.key, platformKey, 'artifactUrl', event.target.value); }
-                        }
-                        className="w-full rounded-lg border border-app-foreground/10 bg-transparent px-3 py-2 text-sm text-app-foreground disabled:opacity-50"
-                        placeholder="https://example.com/app.exe"
-                      />
-                    </div>
-                  ) : (
-                    <div className="space-y-2">
-                      {!hasArtifact && (
-                        <p className="text-xs text-app-warning">
-                          No artifact set. Use "Manage Downloads" to upload and apply one.
-                        </p>
-                      )}
-                    </div>
-                  )}
-                  <div className="space-y-2">
-                    <label className="text-xs text-app-muted-foreground">Release version</label>
-                    <input
-                      type="text"
-                      value={platform.releaseVersion}
-                      disabled={isDisabled}
-                      onChange={(event) =>
-                        { onPlatformChange(form.key, platformKey, 'releaseVersion', event.target.value); }
-                      }
-                      className="w-full rounded-lg border border-app-foreground/10 bg-transparent px-3 py-2 text-sm text-app-foreground disabled:opacity-50"
-                      placeholder="e.g. 2.1.0"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-xs text-app-muted-foreground">Release notes</label>
-                    <Textarea
-                      value={platform.releaseNotes}
-                      disabled={isDisabled}
-                      onChange={(event) =>
-                        { onPlatformChange(form.key, platformKey, 'releaseNotes', event.target.value); }
-                      }
-                      rows={2}
-                      className="w-full bg-transparent text-sm disabled:opacity-50"
-                      placeholder="What's new in this version..."
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <label className="flex items-center gap-2 text-xs text-app-muted-foreground">
-                      <input
-                        type="checkbox"
-                        checked={platform.requiresEntitlement}
-                        disabled={isDisabled}
-                        onChange={(event) =>
-                          { onPlatformChange(form.key, platformKey, 'requiresEntitlement', event.target.checked); }
-                        }
-                        className="rounded border-app-foreground/20 bg-transparent text-app-success focus:ring-app-success disabled:opacity-50"
-                      />
-                      Requires entitlement
-                    </label>
-                  </div>
-                  <div className="space-y-2 border-t border-app-foreground/5 pt-3">
-                    <label className="text-xs text-app-muted-foreground" htmlFor={`${form.key}-${platformKey}-notice-mode`}>Signing notice</label>
-                    <select
-                      id={`${form.key}-${platformKey}-notice-mode`}
-                      value={platform.signingNoticeMode}
-                      disabled={isDisabled}
-                      onChange={(event) => { onPlatformChange(form.key, platformKey, 'signingNoticeMode', event.target.value); }}
-                      className="w-full rounded-lg border border-app-foreground/10 bg-transparent px-3 py-2 text-sm text-app-foreground disabled:opacity-50"
-                    >
-                      <option value="inherit">Inherit app default</option>
-                      <option value="override">Custom for this platform</option>
-                      <option value="hide">Hide for this platform</option>
-                    </select>
-                    {platform.signingNoticeMode === 'override' && (
-                      <SigningNoticeEditor
-                        idPrefix={`${form.key}-${platformKey}-notice`}
-                        title={platform.signingNoticeTitle}
-                        body={platform.signingNoticeBody}
-                        linkLabel={platform.signingNoticeLinkLabel}
-                        linkUrl={platform.signingNoticeLinkUrl}
-                        severity={platform.signingNoticeSeverity}
-                        disabled={isDisabled}
-                        onChange={(field, value) => { onPlatformChange(form.key, platformKey, field, value); }}
-                      />
-                    )}
-                  </div>
+                <div key={platformKey} className={surfacePanelClassName}>
+                  <p className="text-sm capitalize">{platformKey}</p>
+                  <p className="text-xs text-app-muted-foreground">
+                    {platform.releaseVersion || 'No release'}
+                  </p>
                 </div>
               );
             })}
           </div>
+          <p className="text-sm text-app-muted-foreground">Manage releases in Deployment Manager.</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">

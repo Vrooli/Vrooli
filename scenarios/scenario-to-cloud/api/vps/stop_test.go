@@ -61,7 +61,6 @@ func TestWorkloadStopIsAScopedLifecycleStop(t *testing.T) {
 // missing owner and the retained disposition leaves every binding in place;
 // active and previous artifacts are reported as retained.
 func TestRetireOrderAndDataDisposition(t *testing.T) {
-	stubHealth(t)
 	target := newFakeTarget()
 	w := loadFixtures(t).Workloads["sql-uploads"]
 	h := newHarness(t, target, w, "v1")

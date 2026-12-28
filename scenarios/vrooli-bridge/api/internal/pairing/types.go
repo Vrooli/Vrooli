@@ -46,6 +46,7 @@ type Credential struct {
 	PublicKey string
 	CreatedAt time.Time
 	RevokedAt time.Time
+	MachineID string
 }
 
 type EncryptionKey struct {
@@ -113,6 +114,7 @@ type PairingRequest struct {
 	BinaryArch   string
 	Endpoint     string
 	Capabilities []string
+	MachineID    string
 	Status       RequestStatus
 	NodeID       string
 	CreatedAt    time.Time
@@ -131,6 +133,16 @@ type NodeFacts struct {
 	Endpoint     string
 	Capabilities []string
 	Scopes       []string
+	// MachineID is what the joining computer says it is. It is stated, not
+	// proven, so it only ever suggests.
+	MachineID string
+	// SameAsNodeID is the node a person confirmed this computer to be.
+	SameAsNodeID string
+}
+
+// LooksLike is a node a joining computer may already be.
+type LooksLike struct {
+	NodeID, Name string
 }
 
 // NodeRegistrar is the seam pairing creates durable node records through (owned
@@ -140,7 +152,9 @@ type NodeFacts struct {
 type NodeRegistrar interface {
 	RegisterNodeWithCorrelation(context.Context, NodeFacts, string) (string, error)
 	FindNodeByPairingCorrelation(context.Context, string) (string, error)
-	UpdateNodeScopes(context.Context, string, []string) error
+	// AddNodeScopes grants scopes without taking any away.
+	AddNodeScopes(context.Context, string, []string) error
+	NodeName(context.Context, string) (string, error)
 }
 
 // EnrollmentSaga is the durable, replayable record for exactly one node

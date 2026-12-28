@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -17,6 +18,7 @@ import (
 	"connectrpc.com/connect"
 	sharedsession "github.com/vrooli/api-core/operatorsession"
 	"github.com/vrooli/cli-core/cliapp"
+	"github.com/vrooli/platform-go/nodestate"
 	identityv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/identity"
 	identityconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/identity/identity_v1connect"
 )
@@ -109,6 +111,9 @@ func (c *client) retarget(req *http.Request) {
 
 func (c *client) Do(req *http.Request) (*http.Response, error) {
 	c.retarget(req)
+	if os.Getenv(nodestate.CarriedEnv) != "" {
+		req.Header.Set(nodestate.CarriedHeader, "1")
+	}
 	if token, err := BreakGlassTokenFile(); err != nil {
 		return nil, err
 	} else if strings.TrimSpace(token) != "" {

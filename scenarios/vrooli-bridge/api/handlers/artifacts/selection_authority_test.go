@@ -16,31 +16,11 @@ import (
 )
 
 type fakeSelectionService struct {
+	selectionconnect.UnimplementedSelectionServiceHandler
 	receipt       *selectionv1.GetHandoffResponse
 	authorization string
 }
 
-func (f fakeSelectionService) ListScenarios(context.Context, *connect.Request[selectionv1.ListScenariosRequest]) (*connect.Response[selectionv1.ListScenariosResponse], error) {
-	return connect.NewResponse(&selectionv1.ListScenariosResponse{}), nil
-}
-func (f fakeSelectionService) GetCoreSet(context.Context, *connect.Request[selectionv1.GetCoreSetRequest]) (*connect.Response[selectionv1.GetCoreSetResponse], error) {
-	return connect.NewResponse(&selectionv1.GetCoreSetResponse{}), nil
-}
-func (f fakeSelectionService) GetRecommendation(context.Context, *connect.Request[selectionv1.GetRecommendationRequest]) (*connect.Response[selectionv1.GetRecommendationResponse], error) {
-	return connect.NewResponse(&selectionv1.GetRecommendationResponse{}), nil
-}
-func (f fakeSelectionService) AcceptRecommendation(context.Context, *connect.Request[selectionv1.AcceptRecommendationRequest]) (*connect.Response[selectionv1.AcceptRecommendationResponse], error) {
-	return connect.NewResponse(&selectionv1.AcceptRecommendationResponse{}), nil
-}
-func (f fakeSelectionService) GetClosure(context.Context, *connect.Request[selectionv1.GetClosureRequest]) (*connect.Response[selectionv1.GetClosureResponse], error) {
-	return connect.NewResponse(&selectionv1.GetClosureResponse{}), nil
-}
-func (f fakeSelectionService) GetUnion(context.Context, *connect.Request[selectionv1.GetUnionRequest]) (*connect.Response[selectionv1.GetUnionResponse], error) {
-	return connect.NewResponse(&selectionv1.GetUnionResponse{}), nil
-}
-func (f fakeSelectionService) CreateHandoff(context.Context, *connect.Request[selectionv1.CreateHandoffRequest]) (*connect.Response[selectionv1.CreateHandoffResponse], error) {
-	return connect.NewResponse(&selectionv1.CreateHandoffResponse{}), nil
-}
 func (f fakeSelectionService) GetHandoff(_ context.Context, req *connect.Request[selectionv1.GetHandoffRequest]) (*connect.Response[selectionv1.GetHandoffResponse], error) {
 	if req.Header().Get("Authorization") != f.authorization {
 		return nil, connect.NewError(connect.CodePermissionDenied, context.Canceled)

@@ -1,7 +1,7 @@
 import { fromJsonString } from '@bufbuild/protobuf';
 import { ResolvedProductPresentationSchema } from '@vrooli/proto-types/landing-page-business-suite/v1/shared/product_presentation_pb';
 import type * as Wire from '@vrooli/proto-types/landing-page-business-suite/v1/shared/product_presentation_pb';
-import type { Presentation, Block, ContentByKind, Action, ArtifactExample, HeroItem, NavigationItem, Footer, Capability, Spotlight } from './types';
+import { DESIGNS, type Presentation, type Block, type ContentByKind, type Action, type ArtifactExample, type Design, type HeroItem, type NavigationItem, type Footer, type Capability, type Spotlight } from './types';
 import type { PresentationDisplay, Mark } from './resources';
 import type { ConfiguredFixture, CanonicalWorkspace, CanonicalBackdrop, CanonicalWorkflow, CanonicalMonitor, ResolvedAsset } from './resolvedResources';
 import { assertRendererContract } from './contract';
@@ -545,7 +545,7 @@ export function decodeProductPresentation(value: Wire.ResolvedProductPresentatio
     capabilities: value.capabilities.map(capability), fixtures: value.fixtures.map(fixture), assets: value.assets.map(asset),
     page: {
       id: p.id, locale: p.locale, title: p.title, description: p.description,
-      theme: { variant: oneOf<'signal' | 'studio'>(theme.variant, ['signal', 'studio']), primary: theme.primary, background: theme.background, accent: theme.accent },
+      theme: { variant: oneOf<Design>(theme.variant, DESIGNS), primary: theme.primary, background: theme.background, accent: theme.accent },
       navigation: { label: nav.label, items: nav.items.map(navigationItem) },
       blocks: p.blocks.map(block), footer: footer(required(p.footer, 'page.footer')),
       display: display(required(p.display, 'page.display')),

@@ -34,6 +34,32 @@ The auto-update system uses [electron-updater](https://www.electron.build/docs/a
 | **github** | GitHub Releases | Open source projects with public releases |
 | **none** | Disabled | Development or manual-update-only builds |
 
+### Trying early Linux updates
+
+Packaged AppImages using the stable HTTPS LPBS feed can offer **Try early
+updates and share anonymous startup results** beside **Check for Updates**.
+Participation starts off. Turning it on creates a random installation token
+in the app profile. Turning it off removes the token and stops sending
+trial signals. Participation requires a build with the menu enabled.
+
+The first ten eligible installations can download a trial. A trial always
+asks before restarting, even if the normal updater installs on quit.
+The app checks for `/bin/sh` and `/usr/bin/sha512sum` before staging a trial.
+A Linux supervisor verifies the sibling AppImage and starts it in
+extract-and-run mode. If it exits before committing, the supervisor checks
+the original executable against the pre-trial digest and reopens it.
+It never launches a changed predecessor. If the computer loses power,
+open the original shortcut when the machine returns. A failed launch report
+that could not reach the server stays pending for the next startup.
+After a successful launch the candidate verifies both files, checks that
+the trial is still allowed and replaces the old executable atomically.
+The app keeps the existing profile. Releases must be compatible with
+its saved data. Already updated copies receive a higher repair version.
+
+See the [LPBS trial contract](../../../landing-page-business-suite/docs/contracts/linux-update-trials.md)
+for stop conditions and test coverage. Older builds that point to an
+unreachable local feed need a one-time manual installation.
+
 ### Manual AppImage replacement on Linux
 
 For a build configured with provider `none`, quit the installed application and
@@ -186,6 +212,10 @@ For private repos, set `private: true` and ensure the `GH_TOKEN` environment var
 }
 ```
 
+## Testing against a local update server
+
+An update URL on this computer (`localhost`, `127.0.0.1`) is accepted only with `--location-mode staging`. Generation refuses to write one into the scenario's own `platforms/` folder, because later builds ship from there. Deploy refuses a package that checks a local feed, and a release whose feed differs from its destination.
+
 ## Provider: None
 
 To explicitly disable auto-updates:
@@ -310,3 +340,13 @@ electron-builder artifacts + updater metadata (latest*.yml)
 - [electron-updater documentation](https://www.electron.build/docs/api/)
 - [LPBS Deployment](./DEPLOYMENT.md)
 - [Pipeline Stages](../reference/smoke-test-pipeline.md)
+
+### Check the packaged Linux recovery path
+
+The [offline guest check](../../../device-control/verification/shopper/README.md#packaged-linux-trial)
+uses Electron’s relauncher and three locally built AppImages. It deliberately
+exits the first candidate before startup, then checks the original app
+reopens with its document and the repair takes over the original shortcut.
+The app downloads both candidates through the LPBS update handlers on guest
+loopback. PostgreSQL records the failure and the successful repair. The test
+substitutes local immutable files for object storage and never contacts a public site.

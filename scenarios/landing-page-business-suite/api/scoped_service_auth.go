@@ -64,7 +64,7 @@ func (s *Server) legacyServiceBearerMatches(r *http.Request) bool {
 }
 
 func (s *Server) legacyServiceBearerMatchesForUnissuedRole(r *http.Request, role principalrole.Role, source string) bool {
-	authority, err := credentialauthority.Default()
+	authority, err := administration.OpenCredentialAuthority()
 	if err != nil {
 		return false
 	}
@@ -165,5 +165,24 @@ func (s *Server) requireAdminRecovery(next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 		s.requireAdmin(next)(w, r)
+	}
+}
+
+// canWriteDownloadChannel runs after the remote profile reader check.
+// A desktop uploader may stage private files but cannot advance a channel.
+func (s *Server) canWriteDownloadChannel(r *http.Request) bool {
+	return strings.TrimSpace(r.Header.Get("Authorization")) == "" || s.verifiedLPBSRoleExact(r, lpbsidentity.DeploymentManagerRelease, "deployment-manager") || s.legacyServiceBearerMatchesForUnissuedRole(r, lpbsidentity.DeploymentManagerRelease, "deployment-manager")
+}
+func (s *Server) requireReleaseOwner(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if strings.TrimSpace(r.Header.Get("Authorization")) == "" {
+			s.requireAdminStepUp(next)(w, r)
+			return
+		}
+		if !s.canWriteDownloadChannel(r) {
+			writeJSONError(w, http.StatusForbidden, "The release owner must change this channel.", "forbidden")
+			return
+		}
+		next(w, r)
 	}
 }

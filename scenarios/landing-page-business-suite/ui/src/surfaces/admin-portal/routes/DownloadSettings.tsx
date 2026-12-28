@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState } from 'react';
 import { AdminLayout } from '../components/AdminLayout';
 import { DownloadAppCard } from '../components/DownloadAppCard';
 import { DownloadAppsEmptyState } from '../components/DownloadAppsEmptyState';
@@ -33,7 +33,6 @@ export function DownloadSettings() {
     downloadHealth,
     loadApps,
     handleFieldChange,
-    handlePlatformChange,
     handleAddApp,
     handleReset,
     handleDelete,
@@ -51,8 +50,6 @@ export function DownloadSettings() {
 
   const [activeTab, setActiveTab] = useState<'apps' | 'hosting'>('apps');
 
-  const getFirstAppKey = useCallback(() => forms[0]?.values.appKey ?? '', [forms]);
-
   const {
     storageSettings,
     storageSuccess,
@@ -66,14 +63,8 @@ export function DownloadSettings() {
     artifactsAppKey,
     setArtifactsAppKey,
     artifacts,
-    selectedArtifact,
-    setSelectedArtifact,
-    applyTarget,
-    setApplyTarget,
     loadArtifacts,
-    handleApplyArtifact,
-    handleSetArtifactAsCurrent,
-  } = useDownloadHosting({ activeTab, loadApps, getFirstAppKey });
+  } = useDownloadHosting({ activeTab });
 
   // Build apps list for ArtifactUploader (convert form values to DownloadApp shape)
   const appsForUploader: DownloadApp[] = forms.map(form => ({
@@ -91,8 +82,8 @@ export function DownloadSettings() {
     <AdminLayout maxWidth="default">
       <div className={LAYOUT.pageSpacing}>
         <PageHeader
-          title="Configure apps and installers for your landing page"
-          description="Set up bundled apps with desktop installers and mobile store links. These appear in your landing page's download section for verified distribution."
+          title="Manage your download listings"
+          description="Edit app details and store links here. Use Deployment Manager to publish installers."
           icon={Download}
           iconBgClass="bg-app-success/10"
           iconColorClass="text-app-success"
@@ -196,7 +187,6 @@ export function DownloadSettings() {
                 draggingKey={draggingKey}
                 dragOverKey={dragOverKey}
                 onFieldChange={handleFieldChange}
-                onPlatformChange={handlePlatformChange}
                 onSave={handleSave}
                 onReset={handleReset}
                 onDelete={handleDelete}
@@ -247,7 +237,7 @@ export function DownloadSettings() {
 
             <FormSection
               title="Artifact history"
-              description="Browse all uploaded artifacts. Set any version as the current download for an app."
+              description="Uploads are staged here. Promote a release in Deployment Manager to change public downloads."
               icon={Download}
               iconColorClass="text-app-success"
               testId="downloads-artifacts-section"
@@ -353,25 +343,6 @@ export function DownloadSettings() {
                           </td>
                           <td className="px-4 py-3 text-right">
                             <div className="flex flex-wrap justify-end gap-2">
-                              {!artifact.is_current && artifact.platform && artifact.app_key && (
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  className="gap-1 text-app-success border-app-success/30 hover:bg-app-success/10"
-                                  onClick={() => {
-                                    if (artifact.app_key && artifact.platform) {
-                                      void handleSetArtifactAsCurrent(
-                                        artifact,
-                                        artifact.app_key,
-                                        artifact.platform as PlatformKey
-                                      );
-                                    }
-                                  }}
-                                >
-                                  <Star className="h-3 w-3" />
-                                  Set as Latest
-                                </Button>
-                              )}
                               <Button
                                 size="sm"
                                 variant="outline"
@@ -382,22 +353,6 @@ export function DownloadSettings() {
                                 }}
                               >
                                 Download
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => {
-                                  setSelectedArtifact(artifact);
-                                  setApplyTarget({
-                                    appKey: artifact.app_key ?? (forms[0]?.values.appKey ?? ''),
-                                    platform: artifact.platform as PlatformKey,
-                                    requiresEntitlement: false,
-                                    releaseVersion: artifact.release_version ?? '',
-                                    releaseNotes: '',
-                                  });
-                                }}
-                              >
-                                Apply to App…
                               </Button>
                             </div>
                           </td>
@@ -414,82 +369,6 @@ export function DownloadSettings() {
                   </table>
                 </div>
 
-                {/* Apply Artifact Dialog */}
-                {selectedArtifact && (
-                  <div className="rounded-2xl border border-app-foreground/10 bg-app-foreground/5 p-4 space-y-3">
-                    <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
-                      <div>
-                        <p className="text-sm font-semibold text-app-foreground">Apply artifact to app</p>
-                        <p className="text-xs text-app-muted-foreground">{selectedArtifact.original_filename || selectedArtifact.object_key}</p>
-                      </div>
-                      <Button variant="outline" size="sm" onClick={() => { setSelectedArtifact(null); }}>
-                        Cancel
-                      </Button>
-                    </div>
-                    <div className="grid gap-4 md:grid-cols-3">
-                      <div className="space-y-2 md:col-span-2">
-                        <label className="text-xs text-app-muted-foreground">Target app</label>
-                        <select
-                          value={applyTarget.appKey}
-                          onChange={(e) => { setApplyTarget((prev) => ({ ...prev, appKey: e.target.value })); }}
-                          className={inputBaseClassName}
-                        >
-                          {forms.map((form) => (
-                            <option key={form.values.appKey} value={form.values.appKey}>
-                              {form.values.name} ({form.values.appKey})
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                      <div className="space-y-2">
-                        <label className="text-xs text-app-muted-foreground">Platform</label>
-                        <select
-                          value={applyTarget.platform}
-                          onChange={(e) => { setApplyTarget((prev) => ({ ...prev, platform: e.target.value as PlatformKey })); }}
-                          className={inputBaseClassName}
-                        >
-                          <option value="windows">Windows</option>
-                          <option value="mac">macOS</option>
-                          <option value="linux">Linux</option>
-                        </select>
-                      </div>
-                      <div className="space-y-2">
-                        <label className="text-xs text-app-muted-foreground">Release version</label>
-                        <input
-                          value={applyTarget.releaseVersion}
-                          onChange={(e) => { setApplyTarget((prev) => ({ ...prev, releaseVersion: e.target.value })); }}
-                          className={inputBaseClassName}
-                        />
-                      </div>
-                      <div className="space-y-2 md:col-span-2">
-                        <label className="text-xs text-app-muted-foreground">Release notes (optional)</label>
-                        <input
-                          value={applyTarget.releaseNotes}
-                          onChange={(e) => { setApplyTarget((prev) => ({ ...prev, releaseNotes: e.target.value })); }}
-                          className={inputBaseClassName}
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <label className="flex items-center gap-2 text-xs text-app-muted-foreground">
-                          <input
-                            type="checkbox"
-                            checked={applyTarget.requiresEntitlement}
-                            onChange={(e) => { setApplyTarget((prev) => ({ ...prev, requiresEntitlement: e.target.checked })); }}
-                            className="rounded border-app-foreground/20 bg-transparent text-app-success focus:ring-app-success"
-                          />
-                          Requires entitlement
-                        </label>
-                      </div>
-                    </div>
-                    <Button
-                      onClick={() => { void handleApplyArtifact(); }}
-                      className="gap-2"
-                    >
-                      <Save className="h-4 w-4" />
-                      Apply to app
-                    </Button>
-                  </div>
-                )}
               </div>
             </FormSection>
           </div>

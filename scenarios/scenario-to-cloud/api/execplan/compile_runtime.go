@@ -83,6 +83,7 @@ func runtimeActions(in CompileInputs, startOnly bool) []Action {
 			RequiredCapability: "vrooli:resource.start,scenario.start",
 			Inputs: map[string]string{
 				"workdir":            lay.workdir,
+				"setup_workdir":      lay.setupWorkdir,
 				"resources":          strings.Join(resources, ","),
 				"scenarios":          strings.Join(depScenarios, ","),
 				"optional_resources": strings.Join(optionalResources, ","),

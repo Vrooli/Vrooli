@@ -36,21 +36,22 @@ var _ Repository = (*sqliteRepository)(nil)
 const opTimeFormat = time.RFC3339Nano
 
 const (
-	insertOpSQL = `
-	INSERT INTO onboarding_ops (id, host, port, user_name, node_name, target_revision, source_mode, repo_url, state, node_id, correlation_id, failure_reason, failure_detail, control_plane_url, reachability_mode, exit_code, created_at, started_at, finished_at, configuration_dispositions)
-	VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-`
+	opColumns = `id, host, port, user_name, node_name, target_revision, source_mode,
+    base_revision, working_tree_digest, repo_url, state, node_id, correlation_id,
+    failure_reason, failure_detail, control_plane_url, reachability_mode, exit_code,
+    created_at, started_at, finished_at, configuration_dispositions`
 
-	selectOpColumns = `
-	SELECT id, host, port, user_name, node_name, target_revision, source_mode, repo_url, state, node_id, correlation_id, failure_reason, failure_detail, control_plane_url, reachability_mode, exit_code, created_at, started_at, finished_at, configuration_dispositions
-FROM onboarding_ops
-`
+	insertOpSQL = `INSERT INTO onboarding_ops (` + opColumns + `)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 
+	selectOpColumns = `SELECT ` + opColumns + ` FROM onboarding_ops `
 	selectOpByIDSQL = selectOpColumns + `WHERE id = ?`
 
 	updateOpSQL = `
 UPDATE onboarding_ops
-SET state = ?, node_id = ?, failure_reason = ?, failure_detail = ?, exit_code = ?, started_at = ?, finished_at = ?, configuration_dispositions = ?
+SET state = ?, node_id = ?, failure_reason = ?, failure_detail = ?, exit_code = ?,
+    started_at = ?, finished_at = ?, configuration_dispositions = ?,
+    base_revision = ?, working_tree_digest = ?
 WHERE id = ?
 `
 
@@ -85,7 +86,8 @@ func (s *sqliteRepository) Create(ctx context.Context, op Op) (Op, error) {
 		return Op{}, err
 	}
 	if _, err := s.db.ExecContext(ctx, insertOpSQL,
-		op.ID, op.Host, op.Port, op.User, op.NodeName, op.TargetRevision, op.SourceMode.String(), op.RepoURL,
+		op.ID, op.Host, op.Port, op.User, op.NodeName, op.TargetRevision, op.SourceMode.String(),
+		op.BaseRevision, op.WorkingTreeDigest, op.RepoURL,
 		int(op.State), op.NodeID, op.CorrelationID, string(op.FailureReason), op.FailureDetail, op.ControlPlaneURL, op.ReachabilityMode, op.ExitCode,
 		op.CreatedAt.Format(opTimeFormat), formatNullableTime(op.StartedAt), formatNullableTime(op.FinishedAt), dispositions,
 	); err != nil {
@@ -150,6 +152,8 @@ func (s *sqliteRepository) Update(ctx context.Context, op Op) (Op, error) {
 		return Op{}, err
 	}
 	existing.State = op.State
+	existing.BaseRevision = op.BaseRevision
+	existing.WorkingTreeDigest = op.WorkingTreeDigest
 	existing.NodeID = op.NodeID
 	existing.FailureReason = op.FailureReason
 	existing.FailureDetail = op.FailureDetail
@@ -164,7 +168,8 @@ func (s *sqliteRepository) Update(ctx context.Context, op Op) (Op, error) {
 
 	if _, err := s.db.ExecContext(ctx, updateOpSQL,
 		int(existing.State), existing.NodeID, string(existing.FailureReason), existing.FailureDetail, existing.ExitCode,
-		formatNullableTime(existing.StartedAt), formatNullableTime(existing.FinishedAt), dispositions, existing.ID,
+		formatNullableTime(existing.StartedAt), formatNullableTime(existing.FinishedAt), dispositions,
+		existing.BaseRevision, existing.WorkingTreeDigest, existing.ID,
 	); err != nil {
 		return Op{}, fmt.Errorf("update onboarding op %q: %w", op.ID, err)
 	}
@@ -261,7 +266,8 @@ func scanOp(sc rowScanner) (Op, error) {
 		sourceMode      string
 		dispositionsRaw string
 	)
-	if err := sc.Scan(&op.ID, &op.Host, &op.Port, &op.User, &op.NodeName, &op.TargetRevision, &sourceMode, &op.RepoURL,
+	if err := sc.Scan(&op.ID, &op.Host, &op.Port, &op.User, &op.NodeName, &op.TargetRevision, &sourceMode,
+		&op.BaseRevision, &op.WorkingTreeDigest, &op.RepoURL,
 		&state, &op.NodeID, &op.CorrelationID, &failure, &op.FailureDetail, &op.ControlPlaneURL, &op.ReachabilityMode, &op.ExitCode, &createdRaw, &startedRaw, &finishedRaw, &dispositionsRaw); err != nil {
 		return Op{}, err
 	}

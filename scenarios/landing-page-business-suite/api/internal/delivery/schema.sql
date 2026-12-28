@@ -65,3 +65,80 @@ CREATE TABLE IF NOT EXISTS download_channel_halts (
     CONSTRAINT fk_channel_halt_app FOREIGN KEY (bundle_key, app_key)
         REFERENCES download_apps(bundle_key, app_key) ON DELETE CASCADE
 );
+
+-- A withdrawal hides the offer but preserves redownloads for existing
+-- subscribers. A safety halt blocks the affected installer for everyone.
+ALTER TABLE download_channel_halts ADD COLUMN IF NOT EXISTS withdrawn_at TIMESTAMPTZ;
+
+-- Every signed release of an app that Vrooli can add. Releases are kept: the
+-- published list names one by its fingerprint until a newer list is signed.
+-- signed_entry is text because the release key signed exactly this document.
+CREATE TABLE IF NOT EXISTS app_releases (
+    bundle_key VARCHAR(100) NOT NULL,
+    app_key VARCHAR(100) NOT NULL,
+    sha256 CHAR(64) NOT NULL,
+    artifact_id INTEGER NOT NULL REFERENCES download_artifacts(id),
+    released_at TIMESTAMPTZ NOT NULL,
+    signed_entry TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (bundle_key, app_key, sha256),
+    CONSTRAINT fk_app_release_app FOREIGN KEY (bundle_key, app_key)
+        REFERENCES download_apps(bundle_key, app_key) ON DELETE CASCADE
+);
+
+-- An app that is no longer offered. People who have it keep it.
+CREATE TABLE IF NOT EXISTS app_withdrawals (
+    bundle_key VARCHAR(100) NOT NULL,
+    app_key VARCHAR(100) NOT NULL,
+    reason TEXT NOT NULL,
+    withdrawn_at TIMESTAMPTZ NOT NULL,
+    PRIMARY KEY (bundle_key, app_key)
+);
+
+-- The public list of apps, as the release key signed it. The highest sequence
+-- is the one that is served.
+CREATE TABLE IF NOT EXISTS app_lists (
+    bundle_key VARCHAR(100) NOT NULL,
+    sequence BIGINT NOT NULL,
+    signed_list BYTEA NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (bundle_key, sequence)
+);
+
+-- One group follows the current Linux artifact across same-file revisions.
+CREATE TABLE IF NOT EXISTS download_update_trials (
+    bundle_key VARCHAR(100) NOT NULL,
+    app_key VARCHAR(100) NOT NULL,
+    variant_key VARCHAR(50) NOT NULL,
+    platform VARCHAR(50) NOT NULL,
+    revision BIGINT NOT NULL,
+    trial JSONB NOT NULL,
+    PRIMARY KEY (bundle_key,app_key,variant_key,platform),
+    FOREIGN KEY (bundle_key,app_key,variant_key)
+        REFERENCES download_channel_heads(bundle_key,app_key,variant_key) ON DELETE CASCADE
+);
+
+-- Retain the version decision without retaining the retired group's tokens.
+CREATE TABLE IF NOT EXISTS download_retired_trials (
+    bundle_key VARCHAR(100) NOT NULL,
+    app_key VARCHAR(100) NOT NULL,
+    variant_key VARCHAR(50) NOT NULL,
+    platform VARCHAR(50) NOT NULL,
+    release_version TEXT NOT NULL,
+    PRIMARY KEY (bundle_key,app_key,variant_key,platform,release_version),
+    FOREIGN KEY (bundle_key,app_key,variant_key)
+        REFERENCES download_channel_heads(bundle_key,app_key,variant_key) ON DELETE CASCADE
+);
+
+-- Older releases left the last trial behind when advancing the head.
+-- Recover explicit stop decisions only. A retired group is never resumed.
+INSERT INTO download_retired_trials(bundle_key,app_key,variant_key,platform,release_version)
+SELECT t.bundle_key,t.app_key,t.variant_key,t.platform,t.trial #>> '{Offer,Version}'
+FROM download_update_trials t
+JOIN download_channel_heads h USING(bundle_key,app_key,variant_key)
+JOIN download_assets a USING(bundle_key,app_key,variant_key,platform)
+WHERE t.revision < h.current_revision
+  AND t.trial->>'Reason' <> ''
+  AND t.trial #>> '{Offer,Version}' <> ''
+  AND t.trial #>> '{Offer,Version}' IS DISTINCT FROM a.release_version
+ON CONFLICT DO NOTHING;

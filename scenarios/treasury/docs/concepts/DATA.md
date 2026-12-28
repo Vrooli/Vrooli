@@ -71,6 +71,7 @@ database reachability.
 | Evidence records | evidence | SQLite | `api/internal/evidence/schema.sql` | Indefinite; append-only, never rewritten. | Joins mandate, approval, request, rail response and receipt. Covers declines and expiries equally. |
 | Ledger emissions | ledger | SQLite | `api/internal/ledger/schema.sql` | Indefinite. | Emission log with its own idempotency, so a retry cannot double-post downstream. |
 | Base receipt checks and transfer observations | baseusdc | SQLite | `api/internal/baseusdc/schema.sql` | Append-only; retained with Treasury financial evidence. | Records each operator-requested check outcome and exact provider-reported native-USDC transfer observations. This is chain evidence, not a USD valuation, Money Ledger posting, budget credit, or spend authorization. No provider URL or raw RPC response is stored. |
+| Compute allowances and spends | compute | SQLite | `api/internal/compute/schema.sql` | Life of the scenario. | A count, not a payment. No other domain reads `compute_allowances` or `compute_spends`. |
 
 Deliberately **not** stored here:
 

@@ -3,6 +3,7 @@ package scenario
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -14,6 +15,9 @@ import (
 
 	"github.com/gorilla/mux"
 	"github.com/stretchr/testify/require"
+	"github.com/vrooli/api-core/identity"
+	"github.com/vrooli/platform-go/nodestate"
+	"github.com/vrooli/api-core/scopecatalog"
 	"github.com/vrooli/platform-go/desktopowner"
 )
 
@@ -279,4 +283,60 @@ func TestTargetErrorDetailIsBoundedAndIgnoresBoilerplate(t *testing.T) {
 	require.Contains(t, long, "line one line two")
 	require.NotContains(t, long, "\n")
 	require.LessOrEqual(t, len([]rune(long)), 241)
+}
+
+// An app that works alone is named as itself, by its verified proof only.
+func TestAnAppCallsAsItself(t *testing.T) {
+	const demo, screen = "demo.Service/Change", "vrooli.device_control.v1.desktop.DesktopSessionService/ReadFrame"
+	for name, c := range map[string]struct {
+		who                 auth.Identity
+		scenario, procedure string
+		status              int
+		subject             string
+		app                 bool
+	}{
+		"a person":             {auth.Identity{OwnerID: "me", Kind: identity.ActorHuman}, "demo", demo, http.StatusOK, "me", false},
+		"an app":               {auth.Identity{OwnerID: "service:monitor:night", Kind: identity.ActorService, Scopes: []string{auth.DispatchServiceScope}}, "demo", demo, http.StatusOK, "monitor", true},
+		"without the right":    {auth.Identity{OwnerID: "service:monitor", Kind: identity.ActorService}, "demo", demo, http.StatusUnauthorized, "", false},
+		"without a name":       {auth.Identity{OwnerID: "service:", Kind: identity.ActorService, Scopes: []string{auth.DispatchServiceScope}}, "demo", demo, http.StatusUnauthorized, "", false},
+		"an agent":             {auth.Identity{OwnerID: "me", Kind: identity.ActorAgent}, "demo", demo, http.StatusUnauthorized, "", false},
+		"an app at the screen": {auth.Identity{OwnerID: "service:monitor", Kind: identity.ActorService, Scopes: []string{auth.DispatchServiceScope}}, "device-control", screen, http.StatusForbidden, "", false},
+	} {
+		svc := &timeoutCaptureService{}
+		req := httptest.NewRequest(http.MethodPost, "/", nil)
+		// What the caller says of itself counts for nothing.
+		req.Header.Set("Vrooli-Caller", "somebody")
+		req = req.WithContext(auth.WithIdentity(req.Context(), c.who))
+		req = mux.SetURLVars(req, map[string]string{"node": "node-1", "scenario": c.scenario, "procedure": c.procedure})
+		rec := httptest.NewRecorder()
+		NewHandler(Deps{Service: svc}).Call(rec, req)
+		require.Equal(t, c.status, rec.Code, name)
+		require.Equal(t, c.subject, svc.request.Subject, name)
+		require.Equal(t, c.app, svc.request.App, name)
+	}
+}
+
+// Only a person at that computer lifts its own limit, so nobody tries again.
+func TestTheLimitOfTheOtherComputerIsToldInItsWords(t *testing.T) {
+	failure := classifyScenarioProxyFailure(errors.New("target scenario: "+nodestate.LimitedHere+"it allows less"), "demo", "/Change")
+	require.Equal(t, connect.CodePermissionDenied, failure.code)
+	require.False(t, failure.retry)
+	require.Equal(t, "node_limited_there", failure.classification)
+	require.Equal(t, nodestate.LimitedHere+"it allows less", failure.message)
+}
+
+// A limit that is set here is not an outage: the caller learns that asking
+// again won't help, and what to do.
+func TestMissingPermissionIsNotReportedAsUnreachable(t *testing.T) {
+	refused := admit(scopecatalog.Catalog{Scopes: []scopecatalog.Scope{{Scenario: "system-monitor", Service: "CapacityService", Method: "QueueJob", Value: "system-monitor:destructive"}}}, nil,
+		internal.Request{Actor: "owner", NodeID: "n", Scenario: "system-monitor", Service: "vrooli.system_monitor.v1.capacity.CapacityService", Method: "QueueJob"},
+		internal.TargetNode{ID: "n", Scopes: []string{"system-monitor:read"}})
+	rec := httptest.NewRecorder()
+	r := httptest.NewRequest(http.MethodPost, "/", nil)
+	r.Header.Set("Content-Type", "application/proto")
+	writeScenarioProxyFailure(rec, r, classifyScenarioProxyFailure(fmt.Errorf("call: %w", refused), "system-monitor", "/QueueJob"))
+	if rec.Code != http.StatusForbidden || rec.Header().Get("X-Vrooli-Retryable") != "false" || rec.Header().Get("X-Vrooli-Missing-Scope") != "system-monitor:destructive" ||
+		!strings.Contains(rec.Header().Get("X-Vrooli-Target-Detail"), "Lift the limit") {
+		t.Fatalf("%d %v", rec.Code, rec.Header())
+	}
 }

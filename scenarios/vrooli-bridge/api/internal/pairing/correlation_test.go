@@ -62,18 +62,18 @@ func TestCorrelatedRedemptionIsReplaySafe(t *testing.T) {
 func TestCorrelatedRedemptionReusesActiveCredential(t *testing.T) {
 	f := newPairingFixture(t)
 	key := correlatedKey()
-	first, err := f.svc.Redeem(f.ctx, issueCorrelated(t, f, "attempt-first", nil), key, pairing.NodeFacts{OS: "darwin", Arch: "amd64"})
+	first, err := f.svc.Redeem(f.ctx, issueCorrelated(t, f, "attempt-first", []string{"*:read"}), key, pairing.NodeFacts{OS: "darwin", Arch: "amd64"})
 	require.NoError(t, err)
-	second, err := f.svc.Redeem(f.ctx, issueCorrelated(t, f, "attempt-reconcile", []string{"demo:read"}), key, pairing.NodeFacts{OS: "darwin", Arch: "amd64"})
+	second, err := f.svc.Redeem(f.ctx, issueCorrelated(t, f, "attempt-reconcile", nil), key, pairing.NodeFacts{OS: "darwin", Arch: "amd64"})
 	require.NoError(t, err)
 	require.Equal(t, first, second)
 	require.Len(t, f.reg.nodes, 1)
-	require.Equal(t, []string{"demo:read"}, f.reg.updates[first])
+	require.Equal(t, []string{"*:read"}, f.reg.updates[first], "joining again lifts a limit")
 
-	third, err := f.svc.Redeem(f.ctx, issueCorrelated(t, f, "attempt-preserve", nil), key, pairing.NodeFacts{OS: "darwin", Arch: "amd64"})
+	third, err := f.svc.Redeem(f.ctx, issueCorrelated(t, f, "attempt-preserve", []string{"*"}), key, pairing.NodeFacts{OS: "darwin", Arch: "amd64"})
 	require.NoError(t, err)
 	require.Equal(t, first, third)
-	require.Equal(t, []string{"demo:read"}, f.reg.updates[first], "empty scopes preserve the explicit grant")
+	require.Contains(t, f.reg.updates[first], "*", "a person chose more")
 	resolved, paired, err := f.svc.ResolveEnrollment(f.ctx, "attempt-reconcile")
 	require.NoError(t, err)
 	require.True(t, paired)
@@ -116,4 +116,153 @@ func TestCorrelatedRedemptionRecoversAfterCredentialWriteFailure(t *testing.T) {
 	_, active, err = f.repo.ActivePublicKey(f.ctx, nodeID)
 	require.NoError(t, err)
 	require.True(t, active)
+}
+
+// A machine may have no execution grants. Its replacement key creates a
+// different node, so the pairing code must carry that decision across storage.
+func TestReplacementWithNewKeyKeepsEmptyGrant(t *testing.T) {
+	f := newPairingFixture(t)
+	code := issueCorrelated(t, f, "replacement", []string{})
+	node, err := f.svc.Redeem(f.ctx, code, newPubKeyB64(t), pairing.NodeFacts{Scopes: []string{"*"}})
+	require.NoError(t, err)
+	require.Equal(t, []string{}, f.reg.updates[node])
+	again, err := f.svc.ReconcileEnrollments(f.ctx)
+	require.NoError(t, err)
+	require.Zero(t, again)
+	require.Equal(t, []string{}, f.reg.updates[node])
+}
+
+// Joining is the one yes, whichever way a computer comes.
+func TestAComputerThatJoinsHasFullControlUnlessAPersonChoseLess(t *testing.T) {
+	for name, c := range map[string]struct{ chosen, want []string }{
+		"nothing chosen": {nil, []string{"*"}},
+		"less chosen":    {[]string{"*:read"}, []string{"*:read"}},
+	} {
+		f := newPairingFixture(t)
+		byCode, err := f.svc.Redeem(f.ctx, f.issueCode("office", c.chosen, 0), newPubKeyB64(t), pairing.NodeFacts{OS: "linux", Arch: "amd64"})
+		require.NoError(t, err)
+		overSSH, err := f.svc.Redeem(f.ctx, issueCorrelated(t, f, "attempt", c.chosen), newPubKeyB64(t), pairing.NodeFacts{OS: "linux", Arch: "amd64"})
+		require.NoError(t, err)
+		_, byApp, err := f.svc.Approve(f.ctx, f.requestPairing("study").ID, true, c.chosen)
+		require.NoError(t, err)
+		for _, id := range []string{byCode, overSSH, byApp} {
+			require.Equal(t, c.want, f.reg.updates[id], name)
+		}
+	}
+}
+
+// A crash can leave an approved replacement or an already-registered node
+// waiting for its final receipt. Recovery must respect a later key change or
+// revocation and must never lift the current grant.
+func TestRecoveryKeepsExistingCredentialAndGrants(t *testing.T) {
+	for _, tc := range []struct {
+		name                 string
+		replacement, revoked bool
+	}{
+		{name: "same computer with a different key", replacement: true},
+		{name: "registered node with a revoked key", revoked: true},
+		{name: "registered node with its active key"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newPairingFixture(t)
+			key := newPubKeyB64(t)
+			id, err := f.svc.Redeem(f.ctx, f.issueCode("office", []string{"*:read"}, 0), key, pairing.NodeFacts{})
+			require.NoError(t, err)
+			joining := key
+			if tc.replacement {
+				joining = newPubKeyB64(t)
+			}
+			request, err := f.svc.RequestPairing(f.ctx, joining, pairing.NodeFacts{Name: "office"})
+			require.NoError(t, err)
+			saga := pairing.EnrollmentSaga{
+				CorrelationID: "pairing-request:" + request.ID, RequestID: request.ID, PublicKey: joining,
+				Facts: pairing.NodeFacts{Scopes: []string{"*:write"}},
+			}
+			if tc.replacement {
+				saga.Facts.SameAsNodeID = id
+			} else {
+				require.NoError(t, f.repo.ClaimRequest(f.ctx, request.ID))
+				saga.NodeID, saga.State = id, "node_registered"
+			}
+			_, err = f.repo.PrepareEnrollmentSaga(f.ctx, saga)
+			require.NoError(t, err)
+			if tc.revoked {
+				require.NoError(t, f.repo.RevokeCredential(f.ctx, id))
+			}
+			_, err = f.db.ExecContext(f.ctx, `CREATE TRIGGER protect_credential BEFORE UPDATE ON node_credentials
+				BEGIN SELECT RAISE(ABORT, 'recovery updated the credential'); END`)
+			require.NoError(t, err)
+
+			for pass := range 2 {
+				resumed, err := f.svc.ReconcileEnrollments(f.ctx)
+				require.NoError(t, err)
+				want := 0
+				if pass == 0 && !tc.replacement && !tc.revoked {
+					want = 1
+				}
+				require.Equal(t, want, resumed)
+				require.Equal(t, []string{"*:read"}, f.reg.updates[id])
+				current, active, err := f.repo.ActivePublicKey(f.ctx, id)
+				require.NoError(t, err)
+				require.Equal(t, !tc.revoked, active)
+				if active {
+					require.Equal(t, key, base64.StdEncoding.EncodeToString(current))
+				}
+				_, paired, err := f.svc.ResolveEnrollment(f.ctx, saga.CorrelationID)
+				require.NoError(t, err)
+				require.Equal(t, !tc.replacement && !tc.revoked, paired)
+			}
+		})
+	}
+}
+
+// Revocation after a request but before identity matching cannot turn the
+// request into a first enrollment on the next boot.
+func TestRecoveryDoesNotRegisterARevokedRejoinAsANewComputer(t *testing.T) {
+	f := newPairingFixture(t)
+	key := newPubKeyB64(t)
+	id, err := f.svc.Redeem(f.ctx, f.issueCode("office", []string{"*:read"}, 0), key, pairing.NodeFacts{})
+	require.NoError(t, err)
+	request, err := f.svc.RequestPairing(f.ctx, key, pairing.NodeFacts{Name: "office"})
+	require.NoError(t, err)
+	_, err = f.repo.PrepareEnrollmentSaga(f.ctx, pairing.EnrollmentSaga{
+		CorrelationID: "pairing-request:" + request.ID, RequestID: request.ID, PublicKey: key,
+		Facts: pairing.NodeFacts{Name: "office"},
+	})
+	require.NoError(t, err)
+	require.NoError(t, f.repo.RevokeCredential(f.ctx, id))
+	resumed, err := f.svc.ReconcileEnrollments(f.ctx)
+	require.NoError(t, err)
+	require.Len(t, f.reg.nodes, 1, "recovery cannot turn a rejoin into another node")
+	require.Zero(t, resumed)
+}
+
+// A crash before registration leaves no evidence distinguishing a new identity
+// from a rejoin. A fresh approval can complete it with the intended grants.
+func TestNewPairingAfterInterruptedApproval(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		chosen, want []string
+	}{
+		{"default", nil, []string{"*"}},
+		{"limited", []string{"*:read"}, []string{"*:read"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newPairingFixture(t)
+			request := f.requestPairing("office")
+			_, err := f.repo.PrepareEnrollmentSaga(f.ctx, pairing.EnrollmentSaga{
+				CorrelationID: "pairing-request:" + request.ID, RequestID: request.ID, PublicKey: request.PublicKey,
+				Facts: pairing.NodeFacts{Name: "office", Scopes: tc.chosen},
+			})
+			require.NoError(t, err)
+			resumed, err := f.svc.ReconcileEnrollments(f.ctx)
+			require.NoError(t, err)
+			require.Zero(t, resumed)
+			require.Empty(t, f.reg.nodes)
+
+			_, id, err := f.svc.Approve(f.ctx, request.ID, true, tc.chosen)
+			require.NoError(t, err)
+			require.Equal(t, tc.want, f.reg.updates[id])
+		})
+	}
 }

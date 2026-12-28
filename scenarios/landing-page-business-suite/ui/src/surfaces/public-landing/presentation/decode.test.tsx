@@ -7,7 +7,7 @@ import { PresentationBlockSchema, PresentationFixtureSchema, PresentationPageSch
 import { cleanup, fireEvent, render, within } from '@testing-library/react';
 import { decodeProductPresentation, parseProductPresentation } from './decode';
 import { resolveResources } from './resolvedResources';
-import { assertRendererContract, supportedVariants } from './contract';
+import { assertRendererContract, designVariants } from './contract';
 import { videoWireFixture } from './videoTestFixtures';
 import { PresentationPage } from './PresentationPage';
 import { AssetImage } from './primitives';
@@ -191,13 +191,17 @@ describe('generated presentation boundary', () => {
     input.diagnostics.eligibleAppKeys = ['web-console', 'graphics-studio']; input.spotlights.pop();
     expect(() => decodeProductPresentation(input)).toThrow('eligible resolved profiles');
   });
-  it('matches finite Go variant sets without relying on map iteration order', () => {
+  it('matches each design\'s Go variant sets without relying on map iteration order', () => {
     const source = readFileSync(resolve(process.cwd(), '../api/internal/presentation/types.go'), 'utf8');
     const names = new Map([...source.matchAll(/(Block\w+)\s+BlockKind\s*=\s*"([^"]+)"/g)].map(m => [m[1], m[2]]));
-    const variants = source.match(/var validVariants = map\[BlockKind\]map\[string\]bool\{([\s\S]*?)\n\}/)?.[1];
-    expect(variants).toBeTruthy();
-    const go = Object.fromEntries<Set<string>>([...String(variants).matchAll(/(Block\w+):\s*\{([^}]+)\}/g)].map(m => [names.get(m[1]) ?? '', new Set([...String(m[2]).matchAll(/"([^"]+)": true/g)].map(v => v[1] ?? ''))]));
-    expect(go).toEqual(Object.fromEntries(Object.entries(supportedVariants).map(([key, values]) => [key, new Set(values)])));
+    const goVariants = (table: string) => {
+      const body = source.match(new RegExp(`var ${table} = map\\[BlockKind\\]map\\[string\\]bool\\{([\\s\\S]*?)\\n\\}`))?.[1];
+      expect(body).toBeTruthy();
+      return Object.fromEntries<Set<string>>([...String(body).matchAll(/(Block\w+):\s*\{([^}]+)\}/g)].map(m => [names.get(m[1]) ?? '', new Set([...String(m[2]).matchAll(/"([^"]+)": true/g)].map(v => v[1] ?? ''))]));
+    };
+    for (const [design, table] of [['signal', 'studioVariants'], ['studio', 'studioVariants'], ['night', 'nightVariants']] as const) {
+      expect(goVariants(table)).toEqual(Object.fromEntries(Object.entries(designVariants[design]).map(([key, values]) => [key, new Set(values)])));
+    }
   });
 });
 

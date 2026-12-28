@@ -65,7 +65,7 @@ describe('canonical public landing integration', () => {
     config.presentation.diagnostics.requestedVariant = 'review';
     config.presentation.actions = [{ $typeName: 'vrooli.landing_page_business_suite.v1.shared.ResolvedPresentationAction', key: JSON.stringify(['purchase', '', 'plan', '']), status: 'ready', href: '/checkout?owner=exact', reason: '', appKey: '', planRef: 'plan' }];
     mount(config, '/', { request: { route: '/', locale: 'fr', variant: 'review' } });
-    expect(screen.getByRole('link', { name: 'Configured detail' })).toHaveAttribute('href', '/proxy/apps/example?locale=fr&variant=review');
+    expect(await screen.findByRole('link', { name: 'Configured detail' })).toHaveAttribute('href', '/proxy/apps/example?locale=fr&variant=review');
     expect(screen.getByRole('link', { name: 'Configured purchase' })).toHaveAttribute('href', '/proxy/checkout?owner=exact');
     await waitFor(() => { expect(document.documentElement.dataset.captureReady).toBe('true'); });
     expect(recordPresentationExposure).not.toHaveBeenCalled();

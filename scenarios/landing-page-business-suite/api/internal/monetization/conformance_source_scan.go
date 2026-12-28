@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/vrooli/api-core/retention"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 )
 
@@ -20,7 +21,13 @@ func scanLocalLimitConfig(root string, declaration declaration) []*commonv1.Asse
 		return nil
 	}
 	var findings []*commonv1.AssessmentFinding
+	// The billing owner's plan catalog is where a limit is defined: the lease a
+	// client should read it from is signed from this file.
+	catalog := filepath.Join(root, ".vrooli", "plans.json")
 	forEachSourceFile(root, func(path string, source string) {
+		if path == catalog {
+			return
+		}
 		lowerPath := strings.ToLower(path)
 		if !(strings.Contains(lowerPath, "config") || strings.Contains(lowerPath, ".env") || strings.Contains(lowerPath, ".vrooli")) {
 			return
@@ -66,6 +73,12 @@ func hasDurableOutbox(root, relative string) bool {
 	return durable
 }
 
+// Compiler snapshots contain copies of unrelated services and the module
+// cache. Only skip a marked build workspace, never a similarly named source tree.
+func buildSnapshot(root, path string) bool {
+	return path != root && retention.IsBuildSnapshotDirectory(path)
+}
+
 func forEachSourceFile(root string, visit func(path, source string)) {
 	_ = filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
 		if err != nil || info == nil {
@@ -73,7 +86,7 @@ func forEachSourceFile(root string, visit func(path, source string)) {
 		}
 		if info.IsDir() {
 			name := info.Name()
-			if name == ".git" || name == "node_modules" || name == "vendor" || name == "dist" {
+			if buildSnapshot(root, path) || name == ".git" || name == "node_modules" || name == "vendor" || name == "dist" {
 				return filepath.SkipDir
 			}
 			return nil

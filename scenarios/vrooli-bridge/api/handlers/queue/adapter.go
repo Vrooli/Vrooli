@@ -15,6 +15,7 @@ import (
 	internalScenario "vrooli-bridge/internal/scenario"
 
 	"github.com/google/uuid"
+	"github.com/vrooli/api-core/nodecaller"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	channelv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/channel"
@@ -198,6 +199,11 @@ func (p companionCommandPusher) PushCompanionCommand(_ context.Context, nodeID s
 		return fmt.Errorf("invalid companion command")
 	}
 	frame := &channelv1.ServerFrame{FrameId: uuid.NewString(), Payload: &channelv1.ServerFrame_CompanionCommand{CompanionCommand: command}}
+	if command.GetServiceId() != "" {
+		// An agent that knows only the desktop companion ignores this frame. It
+		// would act on the other one as if the desktop were meant.
+		frame.Payload = &channelv1.ServerFrame_ServiceCommand{ServiceCommand: command}
+	}
 	payload, err := channelsign.Marshal(p.signer, frame)
 	if err != nil {
 		return err
@@ -225,12 +231,28 @@ func NewChannelScenarioPusher(hub *presence.Hub, signer channelsign.Signer) inte
 }
 
 func (p channelScenarioPusher) Push(_ context.Context, nodeID string, request internalScenario.Request) (int, error) {
+	var caller *channelv1.SignedCaller
+	if request.Subject != "" {
+		procedure := request.HTTPPath
+		if procedure == "" {
+			procedure = request.Service + "/" + request.Method
+		}
+		sign := nodecaller.Sign
+		if request.App {
+			sign = nodecaller.SignApp
+		}
+		var err error
+		if caller, err = sign(p.signer, nodeID, request.Scenario, procedure, request.Subject, request.Body, time.Now()); err != nil {
+			return 0, err
+		}
+	}
 	frame := &channelv1.ServerFrame{
 		FrameId: uuid.NewString(),
 		Payload: &channelv1.ServerFrame_ScenarioRequest{ScenarioRequest: &channelv1.ScenarioRequest{
 			CorrelationId: request.CorrelationID, Scenario: request.Scenario, Service: request.Service,
 			Method: request.Method, Request: append([]byte(nil), request.Body...), TimeoutSeconds: request.TimeoutSeconds,
 			MaxResponseBytes: request.MaxResponseBytes, HttpMethod: request.HTTPMethod, HttpPath: request.HTTPPath,
+			Caller: caller,
 		}},
 	}
 	payload, err := channelsign.Marshal(p.signer, frame)

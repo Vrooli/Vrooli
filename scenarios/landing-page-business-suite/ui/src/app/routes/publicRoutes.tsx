@@ -1,6 +1,6 @@
 /* eslint-disable react-refresh/only-export-components */
 import React, { ReactNode, lazy } from 'react';
-import { Navigate, Route } from 'react-router-dom';
+import { Navigate, Route, useLocation, useParams } from 'react-router-dom';
 import { ErrorBoundary } from '../../shared/ui/ErrorBoundary';
 import { PublicPresentationState } from '../../surfaces/public-landing/presentation/PublicPresentationState';
 import { onProfilerRender } from '../../lib/profiler';
@@ -10,7 +10,6 @@ const PublicLanding = lazy(() =>
     default: module.PublicLanding,
   }))
 );
-const PricingPage = lazy(() => import('../../surfaces/public-landing/routes/PricingPage'));
 const CheckoutPage = lazy(() =>
   import('../../surfaces/public-landing/routes/CheckoutPage').then((module) => ({
     default: module.CheckoutPage,
@@ -29,7 +28,8 @@ const ServiceOfferPage = lazy(() =>
 const ContactPage = lazy(() => import('../../surfaces/public-landing/site/ContactPage').then(module => ({ default: module.ContactPage })));
 const ThankYouPage = lazy(() => import('../../surfaces/public-landing/site/SitePages').then(module => ({ default: module.ThankYouPage })));
 const LegalPage = lazy(() => import('../../surfaces/public-landing/site/SitePages').then(module => ({ default: module.LegalPage })));
-const DownloadPage = lazy(() => import('../../surfaces/public-landing/presentation/DownloadPage').then(module => ({ default: module.DownloadPage })));
+const AppInformation = lazy(() => import('../../surfaces/public-landing/site/AppInformation').then(module => ({ default: module.AppInformation })));
+const DownloadPage = lazy(() => import('../../surfaces/public-landing/night/DownloadPage').then(module => ({ default: module.DownloadPage })));
 
 export function PublicRouteGuard({ children }: { children: ReactNode }) {
   return <>{children}</>;
@@ -45,12 +45,23 @@ function PublicRoute({ name, children }: { name: string; children: ReactNode }) 
   );
 }
 
+/** Every app downloads from one page. Older per-app addresses keep working. */
+function AppDownload() {
+  const { slug = '' } = useParams(), { search } = useLocation();
+  return <Navigate to={{ pathname: '/download', search, hash: slug }} replace />;
+}
+
 export const publicRoutes = (
   <>
     <Route path="/" element={<PublicRoute name="PublicLanding"><PublicLanding /></PublicRoute>} />
     <Route path="/apps/:slug" element={<PublicRoute name="AppDetail"><PublicLanding /></PublicRoute>} />
-    <Route path="/apps/:slug/download" element={<PublicRoute name="AppDownload"><DownloadPage /></PublicRoute>} />
-    <Route path="/pricing" element={<PublicRoute name="Pricing"><PricingPage /></PublicRoute>} />
+    <Route path="/apps/:slug/download" element={<AppDownload />} />
+    {(['privacy', 'terms', 'help', 'leaving'] as const).map(kind => (
+      <Route key={kind} path={`/apps/:slug/${kind}`} element={<PublicRoute name="AppInformation"><AppInformation kind={kind} /></PublicRoute>} />
+    ))}
+    <Route path="/support" element={<Navigate to="/contact" replace />} />
+    <Route path="/download" element={<PublicRoute name="Download"><DownloadPage /></PublicRoute>} />
+    <Route path="/pricing" element={<Navigate to="/#plans" replace />} />
     <Route path="/checkout" element={<PublicRoute name="Checkout"><CheckoutPage /></PublicRoute>} />
     <Route path="/service-checkout" element={<PublicRoute name="ServiceCheckout"><ServiceCheckoutPage /></PublicRoute>} />
     <Route path="/services/company-market-scan" element={<PublicRoute name="CompanyMarketScan"><ServiceOfferPage /></PublicRoute>} />

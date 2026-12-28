@@ -66,7 +66,7 @@ function createAdminHomeState(
 }
 
 function renderPage() {
-  return renderWithProviders(<MemoryRouter initialEntries={['/admin/apps']}><AppsManagement /></MemoryRouter>);
+  return renderWithProviders(<MemoryRouter initialEntries={['/admin/apps']}><AppsManagement /></MemoryRouter>, { withoutRouter: true });
 }
 
 describe('AppsManagement', () => {

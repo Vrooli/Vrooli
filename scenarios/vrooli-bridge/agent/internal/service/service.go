@@ -15,6 +15,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/user"
@@ -265,6 +266,18 @@ type Manager interface {
 	// restarts rather than erroring.
 	Install(ctx context.Context, d Definition) (InstallResult, error)
 
+	// BootStart says whether a service of this definition starts here before
+	// anybody signs in.
+	BootStart(d Definition) BootStart
+
+	// StartAtBoot makes sure that it does. When that means changing a setting of
+	// this computer, it leaves a receipt at the given path.
+	StartAtBoot(ctx context.Context, d Definition, receipt string) error
+
+	// UndoStartAtBoot puts back what the receipt says was changed, unless
+	// something else has come to need it. Without a receipt it does nothing.
+	UndoStartAtBoot(ctx context.Context, receipt string) error
+
 	// Status reports whether the service is installed, enabled, and running,
 	// without mutating anything.
 	Status(ctx context.Context, d Definition) (StatusResult, error)
@@ -273,6 +286,20 @@ type Manager interface {
 	// reversing Install. It tolerates a partially- or never-installed service.
 	Uninstall(ctx context.Context, d Definition) (UninstallResult, error)
 }
+
+// BootStart is whether services start with nobody signed in.
+type BootStart int
+
+const (
+	BootStartNever BootStart = iota
+	// BootStartOff can be switched on for this user.
+	BootStartOff
+	BootStartOn
+)
+
+// ErrNobodySignedIn means a change has to wait, because it would end every
+// service of this user right now, this agent included.
+var ErrNobodySignedIn = errors.New("nobody is signed in")
 
 // InstallResult reports where the unit landed and the converged service state
 // after Install.

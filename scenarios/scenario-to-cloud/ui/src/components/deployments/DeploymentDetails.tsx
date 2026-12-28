@@ -1,4 +1,3 @@
-import { Switch as RclSwitch } from "@vrooli/react-component-library/Switch/1";
 import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -28,7 +27,6 @@ import {
   useInspectDeployment,
   useStopDeployment,
   useStartDeployment,
-  useExecuteDeployment,
   getStatusInfo,
 } from "../../hooks/useDeployments";
 import { useDeploymentInvestigation } from "../../hooks/useInvestigation";
@@ -37,9 +35,8 @@ import { useDeploymentUrl } from "../../hooks/useDeploymentUrl";
 import { cn } from "../../lib/utils";
 import type { Deployment } from "../../lib/api";
 import type { DeploymentTab } from "../../types/url";
-import type { DurableOperationPointer } from "../../types/console";
 import { LiveStateTab, FilesTab, DriftTab, SecretsTab, HistoryTab, InvestigationsTab, TerminalTab, HealthObservationBadge } from "./tabs";
-import { DeploymentConsole, IdentityHeader, ActionButton, DestructiveActionDialog } from "./console";
+import { DeploymentConsole, IdentityHeader, ActionButton } from "./console";
 import { targetKey } from "../../lib/consoleActions";
 import { CodeBlock } from "../ui/code-block";
 import { Alert } from "@vrooli/react-component-library/Alert/1";
@@ -68,14 +65,15 @@ const ADVANCED_TABS: { id: DeploymentTab; label: string; Icon: typeof Activity }
  * DeploymentDetails is the deployment page: a persistent identity header,
  * the console (release, health, operation, recovery) and, behind one
  * disclosure, the advanced surfaces (live state, files, drift, secrets,
- * history, investigations, terminal, raw results and the legacy pipeline).
+ * history, investigations, terminal and raw results). Updates to an existing
+ * deployment are reviewed and applied from Deployment Manager; this console is
+ * the deep diagnostics and recovery surface.
  */
 export function DeploymentDetails({ deploymentId, onBack }: DeploymentDetailsProps) {
   const { data: deploymentRecord, isLoading, error } = useDeployment(deploymentId);
   const inspectMutation = useInspectDeployment();
   const stopMutation = useStopDeployment();
   const startMutation = useStartDeployment();
-  const executeMutation = useExecuteDeployment();
   const { state: urlState, setTab, openModal, closeModal } = useDeploymentUrl();
   const activeTab = urlState.tab;
   const showInvestigationReport = urlState.modal === "investigation-report";
@@ -84,9 +82,6 @@ export function DeploymentDetails({ deploymentId, onBack }: DeploymentDetailsPro
   const [showSetupResult, setShowSetupResult] = useState(false);
   const [showDeployResult, setShowDeployResult] = useState(false);
   const [showLogs, setShowLogs] = useState(false);
-  const [pipelineOptions, setPipelineOptions] = useState({ forceBundleBuild: false, runPreflight: false });
-  const [confirmPipeline, setConfirmPipeline] = useState(false);
-  const [attachRequest, setAttachRequest] = useState<DurableOperationPointer | null>(null);
 
   useEffect(() => {
     if (activeTab !== "overview") setAdvancedOpen(true);
@@ -140,7 +135,7 @@ export function DeploymentDetails({ deploymentId, onBack }: DeploymentDetailsPro
     );
   }
 
-  const mutationError = [inspectMutation, stopMutation, startMutation, executeMutation].map((m) => m.error).find((e): e is Error => e instanceof Error);
+  const mutationError = [inspectMutation, stopMutation, startMutation].map((m) => m.error).find((e): e is Error => e instanceof Error);
 
   return (
     <div className="space-y-6" data-testid="deployment-details">
@@ -220,9 +215,9 @@ export function DeploymentDetails({ deploymentId, onBack }: DeploymentDetailsPro
         </div>
       )}
 
-      <DeploymentConsole deployment={deploymentRecord} attachRequest={attachRequest} />
+      <DeploymentConsole deployment={deploymentRecord} />
 
-      {/* Advanced surfaces: raw process, files, terminal and the legacy pipeline stay behind one disclosure. */}
+      {/* Advanced surfaces: raw process, files, terminal and diagnostics stay behind one disclosure. */}
       <section className="border border-[color:var(--color-contrast-light)]/10 rounded-lg bg-[color:var(--color-neutral-slate-900)]/40" aria-labelledby="console-advanced-heading">
         <h2 id="console-advanced-heading" className="sr-only">
           Advanced surfaces
@@ -256,13 +251,9 @@ export function DeploymentDetails({ deploymentId, onBack }: DeploymentDetailsPro
                   Start
                 </ActionButton>
               </div>
-              <div className="flex flex-wrap items-center gap-4">
-                <SwitchRow label="Build a new bundle" checked={pipelineOptions.forceBundleBuild} onChange={() => setPipelineOptions((o) => ({ ...o, forceBundleBuild: !o.forceBundleBuild }))} />
-                <SwitchRow label="Run preflight checks" checked={pipelineOptions.runPreflight} onChange={() => setPipelineOptions((o) => ({ ...o, runPreflight: !o.runPreflight }))} />
-                <ActionButton available={!executeMutation.isPending} testId="console-run-pipeline" onClick={() => setConfirmPipeline(true)}>
-                  Run pipeline with options
-                </ActionButton>
-              </div>
+              <p className="text-xs text-[color:var(--color-neutral-slate-300)]" data-testid="console-update-front-door">
+                Existing-deployment releases are reviewed and applied in Deployment Manager. This console is the deep diagnostics and recovery surface.
+              </p>
             </div>
 
             <div className="flex gap-1 border-b border-[color:var(--color-contrast-light)]/10 pb-px overflow-x-auto" role="tablist" aria-label="Advanced surfaces">
@@ -382,27 +373,6 @@ export function DeploymentDetails({ deploymentId, onBack }: DeploymentDetailsPro
         )}
       </section>
 
-      {confirmPipeline && (
-        <DestructiveActionDialog
-          title="Run the deployment pipeline?"
-          description={`${pipelineOptions.runPreflight ? "Preflight checks, then " : ""}${pipelineOptions.forceBundleBuild ? "a fresh bundle build, then " : ""}setup and deploy will run against the target as a durable operation.`}
-          target={targetKey(deploymentRecord.target)}
-          affectedData={[]}
-          details={[{ label: "Options", value: `${pipelineOptions.forceBundleBuild ? "build new bundle" : "reuse bundle"}, ${pipelineOptions.runPreflight ? "run preflight" : "skip preflight"}` }]}
-          confirmText={deploymentId.slice(0, 8)}
-          confirmLabel="Run pipeline"
-          isPending={executeMutation.isPending}
-          error={executeMutation.error instanceof Error ? executeMutation.error.message : null}
-          onConfirm={async () => {
-            const result = await executeMutation.mutateAsync({ id: deploymentId, options: pipelineOptions });
-            if (result.operation_id) {
-              setAttachRequest({ deployment_id: deploymentId, operation_id: result.operation_id, plan_digest: result.plan_digest });
-            }
-            setConfirmPipeline(false);
-          }}
-          onCancel={() => setConfirmPipeline(false)}
-        />
-      )}
     </div>
   );
 }
@@ -445,11 +415,6 @@ function SSHKeyAuthBadge({ liveState }: { liveState: { system?: { ssh?: { verifi
   );
 }
 
-function SwitchRow({ label, checked, onChange }: { label: string; checked: boolean; onChange: () => void }) {
-  return (
-    <RclSwitch label={label} checked={checked} onChange={onChange} />
-  );
-}
 
 function DeploymentStatusBadge({ status }: { status: Deployment["status"] }) {
   const info = getStatusInfo(status);

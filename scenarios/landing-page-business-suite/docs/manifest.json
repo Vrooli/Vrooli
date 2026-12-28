@@ -276,6 +276,16 @@
       "icon": "book",
       "documents": [
         {
+          "path": "contracts/linux-update-trials.md",
+          "title": "Limited Linux updates",
+          "description": "Admission, startup confirmation and recovery for the first ten installations",
+          "audience": ["developers", "agents"],
+          "docType": "contracts-linux-update-trials",
+          "maturity": "active",
+          "requiredBy": ["validated"],
+          "completion": "optional"
+        },
+        {
           "path": "contracts/product-presentation-package-v1.md",
           "title": "Product Presentation Package v1",
           "description": "LPBS-native portable document package, authenticated import/export, and asset limits",

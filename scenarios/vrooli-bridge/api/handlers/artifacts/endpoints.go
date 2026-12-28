@@ -11,7 +11,7 @@ import (
 // constants, so renaming an RPC in artifacts.proto breaks this file at compile
 // time. The global parity test (TestProtoConnectParity) asserts every rpc has
 // exactly one entry here once artifacts is listed in AllProtoFiles().
-var Endpoints = []module.EndpointDescriptor{
+var Endpoints = append([]module.EndpointDescriptor{
 	{
 		ID:          "artifacts_distribute_artifact",
 		Path:        artifactsconnect.ArtifactsServiceDistributeArtifactProcedure,
@@ -154,4 +154,4 @@ var Endpoints = []module.EndpointDescriptor{
 		Response:    &module.Schema{Type: "object", Properties: map[string]string{"shipment_id": "durable shipment ID", "action": "rollback", "queued": "bool", "observed_state": "last persisted Bridge state"}},
 		Errors:      []module.ErrorDesc{{Status: 401, Code: "unauthenticated", Description: "Owner token required"}, {Status: 404, Code: "not_found", Description: "No closure shipment with that ID"}, {Status: 409, Code: "failed_precondition", Description: "No rollbackable state or target binding is stale/revoked"}},
 	},
-}
+}, folderEndpoints...)

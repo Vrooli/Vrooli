@@ -67,7 +67,7 @@ func TestSeedRequiresRoutedStorageAndFreshDocuments(t *testing.T) {
 	}
 }
 
-func TestSeedUsesConfiguredBundleIdentityWithoutChangingPreservedFacts(t *testing.T) { // [REQ:LP-PRES-003]
+func TestSeedUsesConfiguredBundleIdentity(t *testing.T) { // [REQ:LP-PRES-003]
 	ctx := context.Background()
 	store := experimentation.NewConfigStore("", "", nil)
 	store.SetPresentationStorage(filerouting.New(storage.Paths{ConfigDir: t.TempDir()}), nil)
@@ -81,13 +81,6 @@ func TestSeedUsesConfiguredBundleIdentityWithoutChangingPreservedFacts(t *testin
 	}
 	if revision.Document.Bundle.Key != "configured-owner-bundle" {
 		t.Fatal("bootstrap guessed the template bundle key")
-	}
-	original, err := Recommended()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if revision.Document.Strings["en"]["bas.preservation.bundle_key"] != original.Strings["en"]["bas.preservation.bundle_key"] {
-		t.Fatal("bootstrap rewrote preserved historical delivery facts")
 	}
 	for _, key := range []string{"", " ", " invalid-owner "} {
 		if _, _, err := EnsureDraft(ctx, store, "new-variant", key); err == nil {

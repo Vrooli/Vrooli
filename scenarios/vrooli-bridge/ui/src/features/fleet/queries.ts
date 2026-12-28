@@ -289,6 +289,8 @@ export function usePairingRequestsQuery() {
         os: request.os,
         arch: request.arch,
         endpoint: request.endpoint,
+        looksLikeNodeId: request.looksLikeNodeId || "",
+        looksLikeNodeName: request.looksLikeNodeName || "",
         confirmationWords: "confirmationWords" in request && Array.isArray(request.confirmationWords)
           ? request.confirmationWords.filter((word): word is string => typeof word === "string")
           : [],
@@ -310,12 +312,13 @@ export function usePairingRequestsQuery() {
 export function useApprovePairingMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: { requestId: string; approve: boolean; scopes?: string[]; confirmationWords?: string[] }) => {
+    mutationFn: (input: { requestId: string; approve: boolean; scopes?: string[]; confirmationWords?: string[]; sameComputerAsNodeId?: string }) => {
       const request = {
         requestId: input.requestId,
         approve: input.approve,
         scopes: input.scopes ?? [],
         confirmationWords: input.confirmationWords ?? [],
+        sameComputerAsNodeId: input.sameComputerAsNodeId ?? "",
       };
       return pairingClient.approvePairing(request);
     },

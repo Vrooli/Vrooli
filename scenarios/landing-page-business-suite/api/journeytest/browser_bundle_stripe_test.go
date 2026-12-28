@@ -15,15 +15,18 @@ import (
 func TestJ15_BundleStripeBuyerBrowserReconcilesOnce(t *testing.T) {
 	spine := newSpine(t)
 	ctx := t.Context()
-	uiRoot, err := filepath.Abs("../../ui")
-	if err != nil {
-		t.Fatal(err)
-	}
-	dist := filepath.Join(t.TempDir(), "bundle-ui")
-	build := exec.CommandContext(ctx, "pnpm", "exec", "vite", "build", "--outDir", dist)
-	build.Dir = uiRoot
-	if output, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("build isolated LPBS browser UI: %v\n%s", err, output)
+	dist := os.Getenv("VROOLI_AT7_BROWSER_UI_DIST")
+	if dist == "" {
+		uiRoot, err := filepath.Abs("../../ui")
+		if err != nil {
+			t.Fatal(err)
+		}
+		dist = filepath.Join(t.TempDir(), "bundle-ui")
+		build := exec.CommandContext(ctx, "pnpm", "exec", "vite", "build", "--outDir", dist)
+		build.Dir = uiRoot
+		if output, err := build.CombinedOutput(); err != nil {
+			t.Fatalf("build isolated LPBS browser UI: %v\n%s", err, output)
+		}
 	}
 	child := exec.CommandContext(ctx, "go", "test", ".", "-count=1", "-v", "-run", "^TestJourneyBrowserServer$")
 	child.Dir = ".."

@@ -21,7 +21,7 @@
   {
     "bundle_key": "business_suite",
     "app_key": "landing-page-business-suite",
-    "name": "Silent Founder OS",
+    "name": "Vrooli Business Suite",
     "tagline": "The subscription authority",
     "description": "The hosted account and entitlement authority for the business suite.",
     "icon_url": "/public/logo.webp",
@@ -39,7 +39,7 @@
     "bundle_key": "business_suite",
     "app_key": "web-console",
     "name": "Aquila",
-    "tagline": "Your calm Vrooli command center",
+    "tagline": "All your agents, one window.",
     "description": "Browser command center for durable sessions, pane-based workflows, and AI-assisted input.",
     "icon_url": "/public/apps/aquila.png",
     "install_overview": "Open Aquila in your browser.",
@@ -151,22 +151,23 @@
   {
     "bundle_key": "business_suite",
     "app_key": "prompt-manager",
-    "name": "Prompt Manager",
-    "tagline": "A durable home for skills and teams",
-    "description": "Organize prompts, skills, teams, and reusable agent operating knowledge.",
-    "install_overview": "Hosted capability; publication and download links are added through admin settings.",
+    "name": "Worlds",
+    "tagline": "See who needs you.",
+    "description": "Every team of agents is an island. See who is busy, and answer whoever needs you.",
+    "install_overview": "Desktop releases are added here when they are published.",
     "install_steps": [],
     "storefronts": [],
     "metadata": {
-      "enabled": false,
-      "catalog_status": "planned",
+      "enabled": true,
+      "catalog_status": "active",
       "source": "offer-desk",
       "feature_gates": [
         "subscription",
         "ai_credits"
       ]
     },
-    "platforms": []
+    "platforms": [],
+    "icon_url": "/public/apps/worlds.svg"
   },
   {
     "bundle_key": "business_suite",
@@ -308,8 +309,8 @@
     "bundle_key": "business_suite",
     "app_key": "system-monitor",
     "name": "Vega",
-    "tagline": "Your system, in plain sight.",
-    "description": "Live vitals for CPU, memory, GPU, and storage — with AI investigations that explain what changed in plain words, for you and for your agents.",
+    "tagline": "Which machine has room?",
+    "description": "Live vitals for CPU, memory, GPU, and storage \u2014 with AI investigations that explain what changed in plain words, for you and for your agents.",
     "install_overview": "Hosted capability; desktop and local deployment links are configured after qualification.",
     "install_steps": [],
     "storefronts": [],

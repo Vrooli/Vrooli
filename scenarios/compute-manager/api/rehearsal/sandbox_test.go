@@ -42,9 +42,6 @@ const (
 	cloudflare = "127.0.0.53"
 	// homeAddress is this computer's address in the network at home.
 	homeAddress = "192.168.1.20"
-	// withCourier is Compute Manager as it is once Bridge can carry a finished
-	// program. The one people get refuses to rent for a task until then.
-	withCourier = "compute-manager-api-courier"
 	// hold is there while memory is short, and says why.
 	hold = box + "/drive/hold"
 )
@@ -58,9 +55,7 @@ var system = []string{"/usr", "/opt", "/etc/passwd", "/etc/group", "/etc/nsswitc
 
 // programs are built from this tree before the box closes.
 var programs = map[string]struct{ dir, pkg, tags string }{
-	"compute-manager-api": {dir: "scenarios/compute-manager/api", pkg: "."},
-	// The same program, with a way to bring System Monitor to a rental.
-	withCourier:                  {dir: "scenarios/compute-manager/api", pkg: ".", tags: "rehearsal"},
+	"compute-manager-api":        {dir: "scenarios/compute-manager/api", pkg: "."},
 	"compute-manager":            {dir: "scenarios/compute-manager/cli", pkg: "."},
 	"watcher":                    {dir: "scenarios/compute-manager/api", pkg: "./cmd/watcher"},
 	"pretend-provider":           {dir: "scenarios/compute-manager/api", pkg: "./cmd/pretend-provider"},
@@ -117,6 +112,9 @@ func settle(as string) (int, error) {
 	// A stranger's way to a published address leads over the internet, never
 	// to this computer's own addresses, so the box pretends to be both ends.
 	// Another device at home reaches this computer by the third.
+	if err := proofRoute(); err != nil {
+		return 0, err
+	}
 	for _, address := range []string{publicResolver, edgeAddress, homeAddress} {
 		if said, err := exec.Command("/usr/sbin/ip", "addr", "add", address+"/32", "dev", "lo").CombinedOutput(); err != nil {
 			return 0, fmt.Errorf("add %s: %w: %s", address, err, said)
@@ -180,7 +178,7 @@ func onlyPretend() error {
 // environment is everything the box is told.
 // Every test program marks what it starts with the last one, its process
 // number, so a test can end nothing else.
-var environment = []string{inside, realHome, "HOME", "PATH", "PWD", "LANG", "TZ", "VROOLI_ROOT", "VROOLI_STARTED_BY_TEST", pictures}
+var environment = []string{inside, realHome, "HOME", "PATH", "PWD", "LANG", "TZ", "VROOLI_ROOT", "VROOLI_STARTED_BY_TEST", pictures, proofFolder, proofSource}
 
 // everyProviderIsPretend fails when a provider was added to the catalogue and
 // has no stand-in, because its adapter would keep its real address.
@@ -278,6 +276,11 @@ func enter() (int, error) {
 	defer os.RemoveAll(drive)
 	args = append(args, "--bind", drive, box+"/drive")
 	most := watchMemory(ctx, ownMemory(), filepath.Join(drive, filepath.Base(hold)))
+	proof, err := proofBinds(root)
+	if err != nil {
+		return 1, err
+	}
+	args = append(args, proof...)
 	for _, part := range parts {
 		args = append(args, "--ro-bind", filepath.Join(root, part), filepath.Join(root, part))
 	}

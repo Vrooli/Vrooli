@@ -9,6 +9,11 @@ import (
 	"scenario-to-cloud/sshidentity"
 )
 
+// answered is an app that visitors reach, saying report about itself.
+func answered(report apphealth.Report) apphealth.Answers {
+	return apphealth.Answers{{Name: "example.com", Verdict: apphealth.Served, Report: report}}
+}
+
 // The live failure this exists to prevent: the application answers 200, so
 // every reachability check passes, while its own body reports that customer
 // sign-in email is broken. The report must not read healthy.
@@ -19,7 +24,7 @@ func TestComputeHealth_FailingAppDependencyIsDegradedNotHealthy(t *testing.T) {
 
 	resp := ComputeHealth(newTestDeployment(domain.StatusDeployed), newTestManifest(),
 		newExplicitIdentity(sshidentity.VerificationAuthorized), newHealthyLiveState(),
-		newHealthyDNSEval(), newHealthyTLSSnapshot(), nil, &app)
+		newHealthyDNSEval(), newHealthyTLSSnapshot(), nil, answered(app))
 
 	if resp.Health != domain.HealthDegraded {
 		t.Errorf("health = %s, want degraded", resp.Health)
@@ -46,7 +51,7 @@ func TestComputeHealth_FailingAppDependencyProducesRecommendation(t *testing.T) 
 
 	resp := ComputeHealth(newTestDeployment(domain.StatusDeployed), newTestManifest(),
 		newExplicitIdentity(sshidentity.VerificationAuthorized), newHealthyLiveState(),
-		newHealthyDNSEval(), newHealthyTLSSnapshot(), nil, &app)
+		newHealthyDNSEval(), newHealthyTLSSnapshot(), nil, answered(app))
 
 	for _, rec := range resp.Recommendations {
 		if rec.Category == appDependenciesCategory {
@@ -65,7 +70,7 @@ func TestComputeHealth_HealthyAppDependenciesStayHealthy(t *testing.T) {
 
 	resp := ComputeHealth(newTestDeployment(domain.StatusDeployed), newTestManifest(),
 		newExplicitIdentity(sshidentity.VerificationAuthorized), newHealthyLiveState(),
-		newHealthyDNSEval(), newHealthyTLSSnapshot(), nil, &app)
+		newHealthyDNSEval(), newHealthyTLSSnapshot(), nil, answered(app))
 
 	if resp.Health != domain.HealthHealthy {
 		t.Errorf("health = %s, want healthy", resp.Health)
@@ -76,17 +81,12 @@ func TestComputeHealth_HealthyAppDependenciesStayHealthy(t *testing.T) {
 // warnings, so an unreadable body neither degrades a deployment nor lets one
 // claim its dependencies pass.
 func TestComputeHealth_UnobservedAppHealthIsSkippedNotPassed(t *testing.T) {
-	for name, app := range map[string]*apphealth.Report{
-		"never fetched": nil,
-		"unreadable": func() *apphealth.Report {
-			r := apphealth.Parse("https://example.com/health", []byte("<html>"), time.Now())
-			return &r
-		}(),
-	} {
+	unreadable := apphealth.Parse("https://example.com/health", []byte("<html>"), time.Now())
+	for name, answers := range map[string]apphealth.Answers{"never asked": nil, "unreadable": answered(unreadable)} {
 		t.Run(name, func(t *testing.T) {
 			resp := ComputeHealth(newTestDeployment(domain.StatusDeployed), newTestManifest(),
 				newExplicitIdentity(sshidentity.VerificationAuthorized), newHealthyLiveState(),
-				newHealthyDNSEval(), newHealthyTLSSnapshot(), nil, app)
+				newHealthyDNSEval(), newHealthyTLSSnapshot(), nil, answers)
 
 			if resp.Health != domain.HealthHealthy {
 				t.Errorf("health = %s: an unobserved body must not degrade the deployment", resp.Health)

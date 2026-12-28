@@ -80,3 +80,44 @@ func TestCertificationReadinessRejectsIncompleteCandidate(t *testing.T) {
 		t.Fatalf("status = %d, want 400: %s", recorder.Code, recorder.Body.String())
 	}
 }
+
+func TestCertificationReadinessSupportsReleaseValidationTier(t *testing.T) {
+	_, router := certificationTestServer(t)
+	query := url.Values{
+		"release_digest":       {"sha256:1111111111111111111111111111111111111111111111111111111111111111"},
+		"configuration_digest": {"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"},
+		"closure_digest":       {"sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"},
+		"tier":                 {"release_validation"},
+	}
+	recorder := httptest.NewRecorder()
+	router.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/api/v1/certification/readiness?"+query.Encode(), nil))
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", recorder.Code, recorder.Body.String())
+	}
+	var body struct {
+		Ready         bool   `json:"ready"`
+		Tier          string `json:"tier"`
+		RequiredCells int    `json:"required_cells"`
+	}
+	if err := json.Unmarshal(recorder.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode readiness response: %v", err)
+	}
+	if body.Tier != "release_validation" || body.Ready || body.RequiredCells <= 0 || body.RequiredCells >= 532 {
+		t.Fatalf("release tier readiness = %+v; must be a small candidate-specific gate", body)
+	}
+}
+
+func TestCertificationReadinessRejectsDestinationTierFromStaticMatrix(t *testing.T) {
+	_, router := certificationTestServer(t)
+	query := url.Values{
+		"release_digest":       {"sha256:1111111111111111111111111111111111111111111111111111111111111111"},
+		"configuration_digest": {"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"},
+		"closure_digest":       {"sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"},
+		"tier":                 {"destination_validation"},
+	}
+	recorder := httptest.NewRecorder()
+	router.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/api/v1/certification/readiness?"+query.Encode(), nil))
+	if recorder.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400: %s", recorder.Code, recorder.Body.String())
+	}
+}

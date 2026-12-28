@@ -6,6 +6,9 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -95,7 +98,7 @@ func TestApplySendsCapabilityDocumentWithoutArgvJSON(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Apply() error: %v", err)
 	}
-	if result.ExitCode != 0 || !strings.Contains(runner.command, "wizard commit --selection") {
+	if result.ExitCode != 0 || !strings.Contains(runner.command, "handoff apply --selection") {
 		t.Fatalf("unexpected remote result/command: %+v %q", result, runner.command)
 	}
 	if !strings.Contains(runner.command, "$HOME/.vrooli/bin/vrooli-onboarding") || !strings.Contains(runner.command, "command -v vrooli-onboarding") {
@@ -112,6 +115,61 @@ func TestApplySendsCapabilityDocumentWithoutArgvJSON(t *testing.T) {
 	}
 	if !strings.Contains(runner.command, "mktemp") || !strings.Contains(runner.command, "base64") {
 		t.Fatalf("command does not use a private stdin/file handoff: %q", runner.command)
+	}
+}
+
+// Both programs come from this tree, so what Bridge sends must be a command that
+// vrooli-onboarding has, with the flags it takes.
+func TestTheOtherComputerKnowsWhatIsSent(t *testing.T) {
+	text, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "vrooli-onboarding", "cli", "manifest.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var manifest struct {
+		Groups []struct {
+			Name     string `json:"name"`
+			Commands []struct {
+				Name  string `json:"name"`
+				Flags []struct {
+					Name     string `json:"name"`
+					Required bool   `json:"required"`
+				} `json:"flags"`
+			} `json:"commands"`
+		} `json:"groups"`
+	}
+	if err := json.Unmarshal(text, &manifest); err != nil {
+		t.Fatal(err)
+	}
+	runner := &fakeRunner{}
+	if _, err := Apply(t.Context(), runner, Target{}, Selection{}); err != nil {
+		t.Fatal(err)
+	}
+	_, line, found := strings.Cut(runner.command, `"$cli" --auto-start `)
+	if !found {
+		t.Fatalf("sent %q", runner.command)
+	}
+	words := strings.Fields(line)
+	for _, group := range manifest.Groups {
+		for _, command := range group.Commands {
+			if group.Name != words[0] || command.Name != words[1] {
+				continue
+			}
+			for _, flag := range command.Flags {
+				if flag.Required && !slices.Contains(words, "--"+flag.Name) {
+					t.Errorf("%q lacks --%s", line, flag.Name)
+				}
+			}
+			return
+		}
+	}
+	t.Errorf("vrooli-onboarding has no command for %q", line)
+}
+
+func TestAnOlderComputerIsNamedAsOlder(t *testing.T) {
+	runner := &sequenceRunner{results: []Result{{ExitCode: 1, Stderr: "Unknown command: handoff"}}}
+	result, err := ApplyAndReadiness(t.Context(), runner, Target{}, Selection{})
+	if err != nil || result.ExitCode != 1 || !strings.Contains(result.Stderr, "Update Vrooli there first") || len(runner.commands) != 1 {
+		t.Errorf("result = %+v, %v, asked %d times", result, err, len(runner.commands))
 	}
 }
 

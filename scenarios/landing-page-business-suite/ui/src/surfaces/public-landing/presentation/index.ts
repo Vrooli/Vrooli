@@ -1,4 +1,4 @@
-export { PresentationPage } from './PresentationPage';
+export { usePageDesign, type PageDesign } from './designs';
 export type { PresentationPageProps } from './PresentationPage';
 export type { Presentation, Page, Block, ContentByKind, Action, ResolvedAction, ResolvedActions } from './types';
 export type { PresentationDisplay } from './resources';

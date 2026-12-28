@@ -1,6 +1,6 @@
 /** Every update installation shares this validation and durable apply boundary. */
 export type UpdateTarget = { applicationId: string; serverURL: string; channel: string; platform: string; arch: string };
-export type VerifiedUpdate = { version: string; artifactRef: string; downloadedFile?: string };
+export type VerifiedUpdate = { version: string; artifactRef: string; downloadedFile?: string; trialId?: number };
 export type UpdateVerification = { ok: true; update: VerifiedUpdate } | { ok: false; reason: string };
 type ApplyState =
     | { phase: "idle" }
@@ -50,7 +50,12 @@ export function verifyDownloadedUpdate(info: unknown, config: UpdateTarget): Upd
     if (typeof candidate.sha512 !== "string" || !candidate.sha512.trim()) return { ok: false, reason: "successor artifact digest is missing" };
     const binding = validateUpdateBinding(info, config);
     if (!binding.ok) return { ok: false, reason: binding.reason ?? "update binding mismatch" };
+    const trial = (info as { vrooli?: { trialId?: unknown } }).vrooli?.trialId;
+    if (trial !== undefined && (typeof trial !== "string" || !/^[1-9][0-9]{0,14}$/.test(trial))) {
+        return { ok: false, reason: "invalid trial identity" };
+    }
     return { ok: true, update: {
+        ...(trial !== undefined && { trialId: Number(trial) }),
         version: candidate.version,
         artifactRef: `sha512:${candidate.sha512.trim()}`,
         ...(typeof candidate.downloadedFile === "string" ? { downloadedFile: candidate.downloadedFile } : {}),

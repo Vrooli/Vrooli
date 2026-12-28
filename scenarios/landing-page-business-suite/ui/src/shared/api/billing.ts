@@ -57,6 +57,7 @@ function normalizeCheckoutSession(session: CreateCheckoutSessionResponse['sessio
   if (!session) return null;
   return {
     session_id: session.sessionId,
+    ...(session.sessionKind === SessionKind.HOUSEHOLD_LICENSE ? { session_kind: 'household_license' } : {}),
     url: session.url,
     ...(session.customerEmail ? { customer_email: session.customerEmail } : {}),
     ...(session.stripePriceId ? { stripe_price_id: session.stripePriceId } : {}),
@@ -127,6 +128,7 @@ function bundlePlanKind(kind?: PlanKind): PlanOption['kind'] {
   switch (kind) {
     case PlanKind.CREDITS_TOPUP: return 'credits_topup';
     case PlanKind.SUPPORTER_CONTRIBUTION: return 'supporter_contribution';
+    case PlanKind.HOUSEHOLD_LICENSE: return 'household_license';
     default: return 'subscription';
   }
 }
@@ -313,6 +315,7 @@ export function verifyStripePrice(key: string) {
 }
 
 export function createCheckoutSession(payload: {
+  household?: boolean;
   price_id: string;
   customer_email?: string;
   success_url?: string;
@@ -332,11 +335,11 @@ export function createCheckoutSession(payload: {
   }
 
   return paymentsClient.createCheckoutSession({
-    priceId: body.price_id ?? '', customerEmail: body.customer_email ?? '', successUrl: body.success_url ?? '', cancelUrl: body.cancel_url ?? '', sessionKind: SessionKind.SUBSCRIPTION,
+    priceId: body.price_id ?? '', customerEmail: body.customer_email ?? '', successUrl: body.success_url ?? '', cancelUrl: body.cancel_url ?? '', sessionKind: payload.household ? SessionKind.HOUSEHOLD_LICENSE : SessionKind.SUBSCRIPTION,
     businessAccountId: body.business_account_id ?? '',
     visitorId: payload.attribution?.visitor_id ?? '', sessionId: payload.attribution?.session_id ?? '', variantSlug: payload.attribution?.variant_slug ?? '', landingPath: payload.attribution?.landing_path ?? '',
     utmSource: payload.attribution?.utm_source ?? '', utmMedium: payload.attribution?.utm_medium ?? '', utmCampaign: payload.attribution?.utm_campaign ?? '', deviceClass: '',
-  }).then((resp: CreateCheckoutSessionResponse) => {
+  }, { timeoutMs: 30000 }).then((resp: CreateCheckoutSessionResponse) => {
     const validated = parseOrNull(CheckoutSessionSchema, normalizeCheckoutSession(resp.session), 'CheckoutSession');
     if (!validated) {
       throw new Error('Invalid checkout session response');

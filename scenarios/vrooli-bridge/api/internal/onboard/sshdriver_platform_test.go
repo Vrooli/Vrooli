@@ -33,13 +33,16 @@ func TestRemoteScriptPathUsesWindowsHomeRelativePowerShellPath(t *testing.T) {
 func TestWindowsShipCommandsExtractInPlace(t *testing.T) {
 	extract := buildTreeExtractCommand(`C:\Users\node\Vrooli`, "windows")
 	require.Contains(t, extract, "powershell.exe -NoProfile -NonInteractive")
-	require.Contains(t, extract, "tar.exe -xUf - -C $dest")
+	require.Contains(t, extract, "tar.exe -xzUf - -C $dest")
 	require.NotContains(t, extract, "chmod")
 	// The checkout is never moved aside: node-owned ignored data lives in it.
 	require.NotContains(t, extract, "Move-Item -Force -LiteralPath $dest")
 	probe := buildTreeProbeCommand(`C:\Users\node\Vrooli`, "windows")
 	require.Contains(t, probe, syncDestMarker)
-	require.Contains(t, probe, syncDigestMarker)
+	require.Contains(t, buildTreeInventoryCommand("", "windows"), "SHA256")
+	for _, command := range []string{buildTreeInventoryCommand("", "windows"), buildTreeListCommand("", "windows", listCommitted)} {
+		require.Equal(t, 2, strings.Count(command, `"`), "a double quote inside would end the command")
+	}
 	require.NotContains(t, buildTreeDeleteCommand("", "windows"), `"`+"'")
 }
 

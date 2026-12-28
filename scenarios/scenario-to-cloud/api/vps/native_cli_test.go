@@ -16,7 +16,6 @@ import (
 // with the manifest's digest; a platform mismatch is refused before any
 // byte moves and a bare bundle is refused before staging.
 func TestReleaseDeliverPlacesReleaseSetForNegotiatedPlatform(t *testing.T) {
-	stubHealth(t)
 	target := newFakeTarget()
 	w := loadFixtures(t).Workloads["stateless-web"]
 	h := newHarness(t, target, w, "deliver")

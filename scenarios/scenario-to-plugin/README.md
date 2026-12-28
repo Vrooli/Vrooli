@@ -27,6 +27,12 @@ requires the separately governed release and channel checks.
 
 ## Distribute a service client
 
+For a local [Vega snapshot](../system-monitor/plugin/INSTALL.md), run
+`make -C scenarios/system-monitor plugin-client` from the repository root on
+Linux. Open **Agent plugin** in [Deployment Manager](../deployment-manager/docs/guides/shops.md#ai-directories)
+for a private package, isolated installation, discovery and download.
+The client reads aggregate metrics from a local Vega installation only.
+
 The [Device Control declaration](../device-control/.vrooli/service.json)
 packages website verification for agents that already have service access.
 A client declaration has these properties.
@@ -72,6 +78,73 @@ Managed attestation and publication also depend on digest-bound scan,
 signature, provenance, SBOM and release evidence. A package hash alone
 cannot authenticate its producer. Obtain it from a trusted release channel
 before installing.
+
+For stable service clients, configure these values on the packaging
+service. The preparation API returns configuration status, the public
+coordinate and normalized blocker codes. Keep credentials out of profiles.
+
+- `PLUGIN_DEPLOYMENT_PROFILES` maps each scenario ID to its exact Deployment
+  Manager profile ID as a JSON object. Set `DEPLOYMENT_MANAGER_API_BASE`
+  to that service’s base URL. Provision the two declared
+  [service principals](.vrooli/service-principals.json) through the
+  credential authority. The writer reports only its own ramp evidence.
+  The reader checks the release decision.
+- `PLUGIN_REGISTRY` identifies the HTTPS repository. Use a repository
+  dedicated to this package. The stable tag can identify only one build.
+- `SCENARIO_TO_PLUGIN_SCANNER_FINDINGS` contains the scanner’s JSON array
+  for the archive. `SCENARIO_TO_PLUGIN_SCANNER_DIGEST` must equal its
+  `sha256:` digest. High, critical or unknown severities stop release.
+- `SCENARIO_TO_PLUGIN_ATTESTATION_DIR` contains the signing pipeline’s
+  `cosign.signature.json`, `provenance.intoto.json`,
+  `provenance.intoto.json.sig` and `bom.json`. The owner checks the
+  Cosign bundle structure and digest and the CycloneDX format. The
+  pipeline remains responsible for validating the Cosign certificate chain.
+- `SCENARIO_TO_PLUGIN_PROVENANCE_PUBLIC_KEY` pins the build pipeline’s raw
+  Ed25519 public key, encoded in standard base64. Configure it independently
+  of the evidence directory. Keep the private key on the trusted builder.
+
+### Signed source record
+
+The builder must derive the scenario, revision and archive digest from its
+own checkout and output. It signs the exact bytes of
+`provenance.intoto.json` with Ed25519 and writes the detached signature
+as standard base64 in `provenance.intoto.json.sig`. The supported in-toto
+statement contains these fields. Replace placeholders with the actual build
+values and include the builder’s remaining SLSA fields.
+
+```json
+{
+  "_type": "https://in-toto.io/Statement/v1",
+  "predicateType": "https://slsa.dev/provenance/v1",
+  "subject": [
+    {"name": "agent-plugin.tar.gz", "digest": {"sha256": "<archive SHA-256 hex>"}}
+  ],
+  "predicate": {
+    "buildDefinition": {
+      "externalParameters": {"scenario": "system-monitor"},
+      "resolvedDependencies": [
+        {"name": "source", "digest": {"gitCommit": "<full lowercase Git commit>"}}
+      ]
+    }
+  }
+}
+```
+
+The verifier requires a single archive subject and exactly one dependency
+named `source`. It checks the signature, app, commit and digest before a
+passing release verdict and again for stable publication. It refuses
+unsigned or mismatched records, even when a human already approved the
+commit. A private working-copy package needs no signing setup and cannot
+supply a release verdict.
+
+Use `GET /api/v1/preparation/{scenario}?profile=…` for prerequisites.
+`POST` to the same path with `compose`, `verify` or `qualify` in `action`.
+Nashira adds profile version checks, stores the last private report and
+requires an operator to select a release. Qualification reports the package
+ID as the evidence run, on platform `tool` and a Linux host. The release
+gate requires this same run and human decision before stable publication.
+Verify the registry manifest after publication. To withdraw, remove the
+package at the registry and check access there.
 
 - [Scenario quickstart](docs/QUICKSTART.md)
 - [Architecture and ownership](docs/concepts/ARCHITECTURE.md)

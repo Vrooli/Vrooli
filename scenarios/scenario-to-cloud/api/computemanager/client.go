@@ -164,15 +164,11 @@ func (c *Client) GetInstance(ctx context.Context, id string) (InstanceReference,
 	if strings.TrimSpace(id) == "" {
 		return InstanceReference{}, fmt.Errorf("compute-manager instance ID is required")
 	}
-	service, err := c.inventoryService(ctx)
-	if err != nil {
-		return InstanceReference{}, err
-	}
-	response, err := service.GetInstance(ctx, connect.NewRequest(&instancev1.GetInstanceRequest{Id: id}))
+	response, err := c.readInstance(ctx, id)
 	if err != nil {
 		return InstanceReference{}, fmt.Errorf("get compute-manager instance %q: %w", id, err)
 	}
-	return referenceFromProto(response.Msg.GetInstance())
+	return referenceFromProto(response.GetInstance())
 }
 
 func (c *Client) ListInstances(ctx context.Context) ([]InstanceReference, error) {

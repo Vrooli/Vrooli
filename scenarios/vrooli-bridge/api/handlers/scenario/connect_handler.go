@@ -17,7 +17,9 @@ import (
 	internal "vrooli-bridge/internal/scenario"
 
 	"github.com/gorilla/mux"
+	"github.com/vrooli/api-core/identity"
 	"github.com/vrooli/platform-go/desktopowner"
+	"github.com/vrooli/platform-go/nodestate"
 )
 
 type Deps struct {
@@ -66,6 +68,7 @@ type scenarioProxyFailure struct {
 	upstreamStatus int
 	version        VersionFacts
 	targetDetail   string
+	missingScope   string
 }
 
 // withVersionFacts explains a contract failure as the version skew it almost
@@ -98,6 +101,13 @@ func (f scenarioProxyFailure) withVersionFacts(facts VersionFacts) scenarioProxy
 // the first owner that has enough context to classify the failure for callers.
 func classifyScenarioProxyFailure(err error, scenario, procedure string, responseBody ...[]byte) scenarioProxyFailure {
 	message := strings.TrimSpace(err.Error())
+	var missing missingGrant
+	if errors.As(err, &missing) {
+		return scenarioProxyFailure{code: connect.CodePermissionDenied, classification: "node_permission_missing", message: message, targetDetail: message, missingScope: missing.scope}
+	}
+	if at := strings.Index(message, nodestate.LimitedHere); at >= 0 {
+		return scenarioProxyFailure{code: connect.CodePermissionDenied, classification: "node_limited_there", message: message[at:], targetDetail: message[at:]}
+	}
 	failure := scenarioProxyFailure{
 		code:           connect.CodeUnavailable,
 		classification: "target_unreachable",
@@ -253,6 +263,9 @@ func writeScenarioProxyFailure(w http.ResponseWriter, r *http.Request, failure s
 			connectErr.Meta().Set(key, value)
 		}
 	}
+	if failure.missingScope != "" {
+		connectErr.Meta().Set("X-Vrooli-Missing-Scope", failure.missingScope)
+	}
 	if failure.targetDetail != "" {
 		connectErr.Meta().Set("X-Vrooli-Target-Detail", failure.targetDetail)
 	}
@@ -318,9 +331,18 @@ func writeDesktopOwnerOutcome(w http.ResponseWriter, request internal.Request, r
 // discovery resolves a registered target. The request path contributes only
 // the governed scenario/service/method identity; payload bytes remain opaque.
 func (h *handler) Call(w http.ResponseWriter, r *http.Request) {
-	if _, err := auth.RequireOwner(r.Context()); err != nil {
+	caller, err := auth.RequireDispatchCaller(r.Context())
+	if err != nil {
 		writeProxyError(w, http.StatusUnauthorized, err)
 		return
+	}
+	actor, subject, app := "owner", caller.OwnerID, false
+	if caller.Kind == identity.ActorService {
+		if subject, app = caller.App(); !app {
+			writeProxyError(w, http.StatusUnauthorized, auth.ErrUnauthenticated)
+			return
+		}
+		actor = "app"
 	}
 	vars := mux.Vars(r)
 	nodeID := strings.TrimSpace(vars["node"])
@@ -332,6 +354,10 @@ func (h *handler) Call(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeProxyError(w, http.StatusBadRequest, errors.New("target, scenario, service, and method are required"))
+		return
+	}
+	if app && scenarioName == deviceControlScenario && serviceName == desktopSessionService {
+		writeProxyError(w, http.StatusForbidden, errors.New("only a person may use the screen of another computer"))
 		return
 	}
 	body, err := io.ReadAll(io.LimitReader(r.Body, int64(internal.MaxResponseBytes)+1))
@@ -350,7 +376,7 @@ func (h *handler) Call(w http.ResponseWriter, r *http.Request) {
 		timeoutSeconds = 38
 	}
 	request := internal.Request{
-		Actor: "owner", NodeID: nodeID, Scenario: scenarioName, Service: serviceName, Method: methodName,
+		Actor: actor, Subject: subject, App: app, NodeID: nodeID, Scenario: scenarioName, Service: serviceName, Method: methodName,
 		HTTPPath:   strings.Trim(vars["procedure"], "/"),
 		HTTPMethod: r.Header.Get("X-Vrooli-HTTP-Method"),
 		Body:       body, TimeoutSeconds: timeoutSeconds, MaxResponseBytes: internal.MaxResponseBytes,

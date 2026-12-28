@@ -161,7 +161,7 @@ func TestPublicReceiptRequiresOriginalKeyAndAccountAndDoesNotProbeUnknownOperati
 	if _, err := s.db.Exec(`INSERT INTO business_accounts(id,display_name,billing_email) VALUES('other-account','Other','other@example.invalid'); INSERT INTO business_account_members(business_account_id,user_id,role) VALUES('other-account','other-actor','owner')`); err != nil {
 		t.Fatal(err)
 	}
-	otherAccount, err := keys.IssueDevice(context.Background(), "other-account", "other-actor", "", 10000)
+	otherAccount, err := keys.IssueDevice(context.Background(), "other-account", "other-actor", "web-console", 10000)
 	if err != nil {
 		t.Fatal(err)
 	}

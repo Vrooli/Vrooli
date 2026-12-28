@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { renderWithProviders as render } from '@vrooli/api-base/testing';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { AccountHub } from './AccountHub';
@@ -8,10 +8,11 @@ import { LandingVariantContext, type LandingVariantContextType } from '../../app
 import { UserAuthContext, type UserAuthContextValue } from '../../app/providers/UserAuthContext';
 
 const mocks = vi.hoisted(() => ({
+  getHouseholdLicense: vi.fn<typeof import('../../shared/api/account').getHouseholdLicense>(),
   getEntitlements: vi.fn<typeof import('../../shared/api/account').getEntitlements>(),
   portal: vi.fn<typeof import('../../shared/api/billing').createBillingPortalSession>(),
 }));
-vi.mock('../../shared/api/account', () => ({ getEntitlements: mocks.getEntitlements }));
+vi.mock('../../shared/api/account', () => ({ getEntitlements: mocks.getEntitlements, getHouseholdLicense: mocks.getHouseholdLicense }));
 vi.mock('../../shared/api/landing', () => ({ getLandingConfig: vi.fn(() => Promise.resolve(publicConfig('/'))) }));
 vi.mock('../../shared/api/billing', () => ({ createBillingPortalSession: mocks.portal }));
 vi.mock('../public-landing/site/useSiteIdentity', () => ({
@@ -23,11 +24,11 @@ vi.unmock('../../app/providers/useUserAuth');
 const user = { id: 'user-1', email: 'customer@example.test', email_verified: true };
 const auth: UserAuthContextValue = { user, isAuthenticated: true, isSessionLoading: false, logout: vi.fn().mockResolvedValue(undefined), refreshSession: vi.fn().mockResolvedValue(undefined) };
 
-function accountHubTree(session: UserAuthContextValue) {
+function accountHubTree(session: UserAuthContextValue, route = '/account') {
   const config = publicConfig('/');
   const value: LandingVariantContextType = { config, variant: { slug: 'control' }, loading: false, error: null, resolution: 'api_select', statusNote: null, lastUpdated: null, refresh: vi.fn(), request: { route: '/', locale: '', variant: '' } };
   return (
-    <MemoryRouter initialEntries={['/account']}>
+    <MemoryRouter initialEntries={[route]}>
       <LandingVariantContext.Provider value={value}>
         <UserAuthContext.Provider value={session}>
           <Routes>
@@ -52,11 +53,42 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe('account hub', () => {
+  it('lets a buyer recheck a delayed household purchase before considering another payment', async () => {
+    mocks.getEntitlements.mockResolvedValueOnce({ status: 'inactive', features: [] })
+      .mockResolvedValueOnce({ status: 'inactive', features: [], household_licenses: [
+        { app_key: 'image-tools', bundle_key: 'business_suite', status: 'active' },
+      ] });
+    render(accountHubTree(auth, '/account?household=image-tools'), { withoutRouter: true });
+    expect(screen.getByText('Image Tools does not use Vrooli credits.')).toBeVisible();
+    fireEvent.click(await screen.findByRole('button', { name: 'Check again' }));
+    expect(await screen.findByRole('button', { name: 'Save license' })).toBeVisible();
+    expect(screen.getByText('Image Tools does not use Vrooli credits.')).toBeVisible();
+    expect(screen.getByText(/Household licenses are one-time purchases/)).toBeVisible();
+    expect(screen.queryByText(/still checking/)).toBeNull();
+  });
+
+  it('downloads a household receipt and keeps refund requests separate from billing', async () => {
+    mocks.getEntitlements.mockResolvedValue({ status: 'inactive', features: [], household_licenses: [
+      { app_key: 'image-tools', bundle_key: 'business_suite', status: 'active' },
+    ] });
+    mocks.getHouseholdLicense.mockResolvedValue({ token: 'signed-example', status: 'active' });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Save license' }));
+    await waitFor(() => { expect(click).toHaveBeenCalled(); });
+    expect(mocks.getHouseholdLicense).toHaveBeenCalledWith('image-tools');
+    expect(screen.getByText('Image Tools does not use Vrooli credits.')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Request a refund' })).toHaveAttribute('href', '/contact?topic=refund');
+    expect(mocks.portal).not.toHaveBeenCalled();
+  });
+
   it('shows the plan, credit management, billing entry, security and profile for a subscriber', async () => {
     mount();
     expect(await screen.findByText('Pro')).toBeInTheDocument();
     expect(screen.getByText('Active')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Manage credits' })).toHaveAttribute('href', '/account/credits');
+    expect(screen.getByText(/participating apps/)).toBeVisible();
+    expect(screen.queryByText(/every app|never expire|Image Tools/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Manage billing' })).toBeEnabled();
     expect(screen.getByRole('link', { name: 'Manage security' })).toHaveAttribute('href', '/account/security');
     expect(screen.getByText(user.email)).toBeInTheDocument();

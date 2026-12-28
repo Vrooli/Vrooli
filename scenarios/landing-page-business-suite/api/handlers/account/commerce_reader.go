@@ -2,12 +2,15 @@ package account
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"strings"
 	"time"
 
+	entitlement "github.com/vrooli/vrooli/packages/entitlementclient-go"
 	lpbsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/landing-page-business-suite/v1"
 	shared "github.com/vrooli/vrooli/packages/proto/gen/go/landing-page-business-suite/v1/shared"
+	"google.golang.org/protobuf/types/known/timestamppb"
 	"landing-page-business-suite-api/internal/commerce"
 )
 
@@ -15,19 +18,23 @@ import (
 // transport. Keeping this adapter beside the handler prevents the API root
 // from becoming a second account domain.
 type CommerceSource interface {
+	HouseholdLicenses(context.Context, string, string) ([]commerce.HouseholdGrant, error)
 	GetSubscriptionForBusinessAccountContext(context.Context, string, string) (*shared.SubscriptionStatus, error)
 	GetCreditsForBusinessAccountContext(context.Context, string, string) (*commerce.CreditsEnvelope, error)
 	GetEntitlementsForBusinessAccountContext(context.Context, string, string) (*commerce.EntitlementPayload, error)
 }
 
+type LeaseSigner func(entitlement.Payload) (string, error)
+
 type commerceReader struct {
+	sign    LeaseSigner
 	service CommerceSource
 	resolve func(context.Context, string) (string, error)
 }
 
 // NewCommerceReader projects commerce DTOs into AccountService transport DTOs.
-func NewCommerceReader(service CommerceSource, resolve func(context.Context, string) (string, error)) Reader {
-	return commerceReader{service: service, resolve: resolve}
+func NewCommerceReader(service CommerceSource, resolve func(context.Context, string) (string, error), sign LeaseSigner) Reader {
+	return commerceReader{service: service, resolve: resolve, sign: sign}
 }
 
 func (r commerceReader) account(ctx context.Context, user string) (string, error) {
@@ -83,7 +90,16 @@ func (r commerceReader) GetEntitlementsContext(ctx context.Context, user string)
 	for _, grant := range entitlements.AppEntitlements {
 		appAccess = append(appAccess, &lpbsv1.AccountAppAccess{AppKey: grant.AppKey, BundleKey: grant.BundleKey, Status: grant.Status})
 	}
-	return &Entitlements{Status: entitlements.Status, PlanTier: entitlements.PlanTier, PriceID: entitlements.PriceID, Features: entitlements.Features, BillingCycleStart: entitlements.BillingCycleStart, Credits: entitlements.Credits, Subscription: entitlements.Subscription, AppAccess: appAccess, BillingSources: entitlements.BillingSources}, nil
+	licenses, err := r.service.HouseholdLicenses(ctx, user, account)
+	if err != nil {
+		return nil, err
+	}
+	var purchases []*lpbsv1.AccountAppAccess
+	for _, l := range licenses {
+		app := l.Claims.AppEntitlements[0]
+		purchases = append(purchases, &lpbsv1.AccountAppAccess{AppKey: app.AppKey, BundleKey: app.BundleKey, Status: app.Status})
+	}
+	return &Entitlements{HouseholdLicenses: purchases, Status: entitlements.Status, PlanTier: entitlements.PlanTier, PriceID: entitlements.PriceID, Features: entitlements.Features, BillingCycleStart: entitlements.BillingCycleStart, Credits: entitlements.Credits, Subscription: entitlements.Subscription, AppAccess: appAccess, BillingSources: entitlements.BillingSources}, nil
 }
 
 func (r commerceReader) GetCommercialContext(ctx context.Context, user, placement, capabilityID string) (*CommercialContext, error) {
@@ -137,3 +153,28 @@ var (
 	_ Reader         = commerceReader{}
 	_ CommerceSource = (*commerce.Service)(nil)
 )
+
+func (r commerceReader) GetHouseholdLicenseContext(ctx context.Context, user, app string) (*lpbsv1.GetHouseholdLicenseResponse, error) {
+	account, err := r.account(ctx, user)
+	if err != nil {
+		return nil, err
+	}
+	grants, err := r.service.HouseholdLicenses(ctx, user, account)
+	if err != nil {
+		return nil, err
+	}
+	for _, grant := range grants {
+		if grant.Claims.Resource != app {
+			continue
+		}
+		if r.sign == nil {
+			return nil, fmt.Errorf("license signing unavailable")
+		}
+		token, err := r.sign(grant.Claims)
+		if err != nil {
+			return nil, err
+		}
+		return &lpbsv1.GetHouseholdLicenseResponse{SignedLease: token, Status: grant.Claims.Status, UpdatesThrough: timestamppb.New(grant.UpdatesThrough)}, nil
+	}
+	return nil, sql.ErrNoRows
+}

@@ -68,7 +68,7 @@ export function getCreditInfo() {
 }
 
 export function getEntitlements() {
-  return accountClient.getEntitlements({}).then(resp => {
+  return accountClient.getEntitlements({}, { timeoutMs: 12000 }).then(resp => {
     const mapState = (state?: SubscriptionState) => {
       switch (state) {
         case SubscriptionState.ACTIVE: return 'active';
@@ -104,6 +104,7 @@ export function getEntitlements() {
       price_id: resp.priceId,
       features: resp.features,
       app_access: resp.appAccess.map(grant => ({ app_key: grant.appKey, bundle_key: grant.bundleKey, status: grant.status })),
+      household_licenses: resp.householdLicenses.map(grant => ({ app_key: grant.appKey, bundle_key: grant.bundleKey, status: grant.status })),
       credits,
       subscription,
       billing_cycle_start: resp.billingCycleStart,
@@ -113,4 +114,14 @@ export function getEntitlements() {
     }
     return validated;
   });
+}
+
+// Only the signed file travels to a household computer. A display label or
+// the account page's subscription status cannot grant access.
+export async function getHouseholdLicense(appKey: string) {
+  const receipt = await accountClient.getHouseholdLicense({ appKey }, { timeoutMs: 12000 });
+  if (!receipt.signedLease || !['active', 'refunded'].includes(receipt.status)) {
+    throw new Error('Could not verify the purchase.');
+  }
+  return { token: receipt.signedLease, status: receipt.status };
 }

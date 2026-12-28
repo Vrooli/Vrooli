@@ -276,19 +276,20 @@ type Artifact struct {
 // controller artifact and must be verified separately before any supervisor
 // receives it.
 type Service struct {
-	ProviderPolicy resourcedeployment.ProviderPolicy    `json:"provider_policy"`
-	Artifact       string                               `json:"artifact"`
-	Layout         string                               `json:"layout"`
-	EntryPath      string                               `json:"entry_path,omitempty"`
-	Version        string                               `json:"version"`
-	SHA256         string                               `json:"sha256"`
-	Arguments      []string                             `json:"arguments,omitempty"`
-	Environment    map[string]string                    `json:"environment,omitempty"`
-	Bootstrap      *resourcedeployment.ServiceBootstrap `json:"bootstrap,omitempty"`
-	Config         *resourcedeployment.ServiceConfig    `json:"config,omitempty"`
-	Ports          []ServicePort                        `json:"ports,omitempty"`
-	HealthChecks   []HealthCheck                        `json:"health_checks,omitempty"`
-	Files          []Artifact                           `json:"files"`
+	StartupDeferred bool                                 `json:"startup_deferred,omitempty"`
+	ProviderPolicy  resourcedeployment.ProviderPolicy    `json:"provider_policy"`
+	Artifact        string                               `json:"artifact"`
+	Layout          string                               `json:"layout"`
+	EntryPath       string                               `json:"entry_path,omitempty"`
+	Version         string                               `json:"version"`
+	SHA256          string                               `json:"sha256"`
+	Arguments       []string                             `json:"arguments,omitempty"`
+	Environment     map[string]string                    `json:"environment,omitempty"`
+	Bootstrap       *resourcedeployment.ServiceBootstrap `json:"bootstrap,omitempty"`
+	Config          *resourcedeployment.ServiceConfig    `json:"config,omitempty"`
+	Ports           []ServicePort                        `json:"ports,omitempty"`
+	HealthChecks    []HealthCheck                        `json:"health_checks,omitempty"`
+	Files           []Artifact                           `json:"files"`
 }
 
 type HealthCheck struct {

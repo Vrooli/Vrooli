@@ -297,7 +297,7 @@ func (s *Supervisor) ServiceStatuses() map[string]ServiceStatus {
 	s.mu.RUnlock()
 	if resourceServer != nil {
 		for resource, status := range resourceServer.Statuses() {
-			out["resource:"+resource] = ServiceStatus{Ready: status.Running, Message: status.Message}
+			out["resource:"+resource] = ServiceStatus{Ready: status.Running, Skipped: status.Observation.Readiness == "deferred", Message: status.Message}
 		}
 	}
 	return out

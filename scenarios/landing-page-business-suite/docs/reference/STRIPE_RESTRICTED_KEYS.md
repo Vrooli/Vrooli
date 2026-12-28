@@ -20,6 +20,7 @@ Grant only the scopes the scenario actually needs:
 - Subscriptions: **read** and **write** (cancel endpoint + webhook handling)
 - Prices: **read** and Products: **read** (plan metadata validation)
 - Customers: **read** (portal/session creation and webhook data)
+- PaymentIntents, Charges and Refunds, Disputes, Invoices: **read** (asking about a checkout whose webhook has not come; without them Stripe refuses the whole question and such a payment waits for the webhook)
 
 Everything else should stay **No access**. If you do not cancel subscriptions from the API, you may drop `Subscriptions: write`, but the above set matches current and near-term flows.
 
@@ -55,6 +56,8 @@ checks.
 
 Webhook setup: in Stripe → Developers → Webhooks, add `https://<your-domain>/api/v1/webhooks/stripe` and select:
 - `checkout.session.completed`
+- `checkout.session.async_payment_succeeded`
+- `charge.refunded` and `charge.dispute.closed`
 - `customer.subscription.created`
 - `customer.subscription.updated`
 - `customer.subscription.deleted`

@@ -1,5 +1,9 @@
+import { useSearchParams } from "react-router-dom";
+
 import { selectors } from "../consts/selectors";
 import { GrantPanel } from "../features/trust/GrantPanel";
+import { LimitPanel } from "../features/trust/LimitPanel";
+import { ReceivedAsksPanel } from "../features/trust/ReceivedAsksPanel";
 import { FleetPanel } from "../features/fleet/FleetPanel";
 import { AddMachinePanel } from "../features/fleet/AddMachinePanel";
 import { PendingPairingPanel } from "../features/fleet/PendingPairingPanel";
@@ -13,6 +17,8 @@ type ControlSurfacePageProps = {
 /** Shared route shell for secondary operator areas. Each route composes a real
  * typed domain panel; the shell supplies only its heading and landmark. */
 export function ControlSurfacePage({ area, description }: ControlSurfacePageProps) {
+  // Another app links here to finish connecting one server: /setup?host=<address>.
+  const [query] = useSearchParams();
   const pageSelector = {
     Sessions: selectors.pages.sessions,
     Rollouts: selectors.pages.rollouts,
@@ -27,11 +33,13 @@ export function ControlSurfacePage({ area, description }: ControlSurfacePageProp
       {area === "Rollouts" && <FleetPanel />}
       {area === "Trust" && (
         <>
+          <ReceivedAsksPanel />
+          <LimitPanel />
           <GrantPanel />
           <PendingPairingPanel />
         </>
       )}
-      {area === "Setup" && <AddMachinePanel />}
+      {area === "Setup" && <AddMachinePanel host={query.get("host") ?? ""} />}
     </section>
   );
 }

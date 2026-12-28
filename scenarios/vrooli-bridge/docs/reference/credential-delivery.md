@@ -14,6 +14,13 @@ when the node reconnects or the credential becomes available. A locked node
 store is a typed operational failure: the operator must unlock the node's
 credential store and retry, rather than receiving a misleading success.
 
+Creating a grant that is already active, with the same class and retention, sends the
+stored value again: the grant opens its next generation and its old receipt no longer
+counts. Another class or retention is refused; revoke the grant first. A caller that
+needs to know whether the node has the value waits with `GetGrant` until
+`acked_generation` has reached the generation that `CreateGrant` returned. `GetGrant`
+only reads and never sends anything.
+
 Revocation is local and distributed state. Bridge denies future delivery immediately,
 marks the grant's remote purge as pending, and records a node-specific purge receipt
 when the node reconnects or receives the purge frame. A prior raw read can remain in a

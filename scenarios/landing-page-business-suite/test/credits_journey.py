@@ -4,11 +4,17 @@ import pathlib
 import re
 import sys
 from decimal import Decimal
+from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright, expect
 
 base, check, result, evidence = sys.argv[1:5]
 verify = len(sys.argv) > 5 and sys.argv[5] == "verify"
 pathlib.Path(evidence).mkdir(parents=True, exist_ok=True)
+
+def device_for_account(client, account):
+    return client.post(base + "/api/v1/ai/keys/device", data={
+        "business_account_id": account, "app_bundle_key": "web-console", "max_credits": 5000,
+    }, max_redirects=0)
 
 def verify_wallet(page, context):
     expected = json.loads(pathlib.Path(result).read_text())
@@ -52,8 +58,37 @@ def verify_wallet(page, context):
     print('Real wallet amounts, holds/cap, feature filter, account isolation and reload passed.')
 
 with sync_playwright() as pw:
-    browser = pw.chromium.launch(executable_path="/usr/bin/google-chrome", headless=True, args=["--no-sandbox"])
+    if sys.argv[5:] == ["subscriber"]:
+        # The parent fixture has added a separate subscription for this buyer.
+        # Reuse the browser session and exercise the same production endpoint.
+        data = json.loads(pathlib.Path(result).read_text())
+        buyer = pw.request.new_context(storage_state=result + ".state")
+        try:
+            device = device_for_account(buyer, data["account"])
+            assert device.ok, f"Subscriber device issuance status {device.status}"
+            data["device"] = device.json()["key"]
+            assert data["device"]
+            pathlib.Path(result).write_text(json.dumps(data))
+        finally:
+            buyer.dispose()
+        sys.exit(0)
+    browser = pw.chromium.launch(executable_path="/usr/bin/google-chrome", headless=True, args=["--no-sandbox", "--disable-background-networking", "--disable-component-update"])
     context = browser.new_context(viewport={"width": 1440, "height": 1000}, **({"storage_state": result + ".state"} if verify else {}))
+    payments = []
+
+    def local_only(route):
+        parsed = urlsplit(route.request.url)
+        if parsed.hostname != "127.0.0.1":
+            return route.abort()
+        if parsed.path == "/pay" and route.request.method == "POST":
+            # Observe the provider's redirect before Chromium follows it and
+            # attributes the return page's 200 status to the intercepted POST.
+            response = route.fetch(max_redirects=0)
+            payments.append((response.status, response.headers.get("location", "")))
+            return route.fulfill(response=response)
+        return route.continue_()
+
+    context.route("**/*", local_only)
     page = context.new_page()
     page.on("pageerror", lambda error: print("Browser error:", str(error)))
     page.on("requestfailed", lambda request: print("Browser request failed:", request.url, request.failure))
@@ -81,19 +116,20 @@ with sync_playwright() as pw:
             assert account
             before = context.request.get(base + "/api/v1/usage/business-account-summary?business_account_id=" + account)
             assert before.ok, before.text()
-            page.get_by_role("heading", name="Add credits", exact=True).locator("..").get_by_role("button").first.click()
+            page.get_by_role("region", name="Add credits").get_by_role("button", name=re.compile(r"^\$10 credits")).click()
             expect(page.get_by_role("heading", name="Mock Stripe · test only")).to_be_visible()
             page.get_by_label("Test card number").fill("4242 4242 4242 4242")
-            with page.expect_response(lambda response: response.url.endswith('/pay')) as payment:
-                page.get_by_role("button", name="Pay with test card").click()
-            assert payment.value.status == 303, f"Mock payment returned {payment.value.status}"
+            page.get_by_role("button", name="Pay with test card").click()
+            assert len(payments) == 1 and payments[0][0] == 303, "Expected one local payment redirect"
+            assert payments[0][1].startswith(base + "/account/credits?checkout=complete&session_id=")
             expect(page.get_by_role("heading", name="Your credits", exact=True)).to_be_visible(timeout=30000)
             assert "checkout=complete" in page.url
             page.screenshot(path=str(pathlib.Path(evidence) / (check + "-desktop.png")), full_page=True)
-            device = context.request.post(base + '/api/v1/ai/keys/device', data={"business_account_id": account, "app_bundle_key": "audio-tools", "max_credits": 5000})
-            assert device.ok, f'Device issuance status {device.status}: {device.text()}'
-            key = device.json()['key']
-            pathlib.Path(result).write_text(json.dumps({"account": account, "device": key}))
+            denied = device_for_account(context.request, account)
+            assert denied.status == 403 and denied.json().get("error") == "active app entitlement is required", (
+                f"Buying credits alone must leave app access unavailable. Received {denied.status}."
+            )
+            pathlib.Path(result).write_text(json.dumps({"account": account}))
             context.storage_state(path=result + ".state")
             print("Signed in using the real queued email code, opened account-bound checkout, paid the mock test card, and returned through the signed webhook.")
         else:

@@ -204,3 +204,28 @@ func (s remoteProfileStub) Proxy(ctx context.Context, id int64, r admin.RemotePr
 	}
 	return nil, nil
 }
+
+func TestRemoteProfileProxyRequiresReleaseOwnerForChannelWrites(t *testing.T) {
+	calls := 0
+	deps := transportDependencies(remoteProfileStub{proxy: func(_ context.Context, id int64, req admin.RemoteProfileProxyRequest) (*admin.RemoteProxyResponse, error) {
+		calls++
+		return &admin.RemoteProxyResponse{StatusCode: http.StatusNoContent}, nil
+	}})
+	for _, allowed := range []bool{false, true} {
+		deps.AllowChannelWrite = func(*http.Request) bool { return allowed }
+		for _, path := range []string{"/admin/download-channels/promote", "/admin//download-channels/halt", "/admin/download-channels/recover"} {
+			response := httptest.NewRecorder()
+			ProxyRemoteProfile(deps)(response, withID(httptest.NewRequest(http.MethodPost, "/", bytes.NewBufferString(`{"method":"POST","path":"`+path+`"}`)), "42"))
+			want := http.StatusForbidden
+			if allowed {
+				want = http.StatusNoContent
+			}
+			if response.Code != want {
+				t.Fatalf("allowed=%v path=%q returned %d", allowed, path, response.Code)
+			}
+		}
+	}
+	if calls != 3 {
+		t.Fatalf("expected only three owner requests, got %d", calls)
+	}
+}

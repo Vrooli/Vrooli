@@ -12,7 +12,6 @@ import (
 	domainv1 "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-desktop/v1/domain"
 	"github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-desktop/v1/domain/domainconnect"
 
-	sharedenv "scenario-to-desktop-api/shared/env"
 	domainerrors "scenario-to-desktop-api/shared/errors"
 )
 
@@ -83,9 +82,7 @@ func (s *ConnectService) TestDeployTarget(ctx context.Context, req *connect.Requ
 	if target.ScenarioName == "" || target.RemoteProfile == "" {
 		return nil, deployError(connect.CodeInvalidArgument, domainerrors.CodeValidation, "target missing required fields", nil, domainerrors.RecoveryFixInput)
 	}
-	client := NewLPBSClientWithLegacyResolver(target.ScenarioName, func() string {
-		return sharedenv.ResolveSecret("LPBS_SERVICE_SECRET")
-	})
+	client := Website(target)
 	if err := client.TestRemoteProfile(ctx, target.RemoteProfile); err != nil {
 		return nil, deployError(connect.CodeFailedPrecondition, domainerrors.CodeUnavailable, fmt.Sprintf("remote profile %q session test failed", target.RemoteProfile), err, domainerrors.RecoveryRetryWithBackoff)
 	}

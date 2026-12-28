@@ -243,6 +243,8 @@ func (p *Provider) Offers(ctx context.Context) ([]provider.Offer, error) {
 					Cores: float64(gpu.Cores), MemoryBytes: gpu.RAM * gigabyte, DiskBytes: diskGB * gigabyte,
 					GPUName: sizeName(gpu.Name, count), GPUMemoryBytes: gpu.Memory * gigabyte * int64(count),
 					Hourly: decimal.Sum(graphics, disk), TaxBasis: "before tax", BillingUnit: time.Second, Available: &available, ObservedAt: now,
+					// https://docs.runpod.io/pods/pricing: no data transfer fees.
+					TrafficFree: true,
 				})
 			}
 		}

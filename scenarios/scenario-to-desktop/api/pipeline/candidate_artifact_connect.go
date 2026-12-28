@@ -4,11 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/api-core/authn"
-	"github.com/vrooli/api-core/identity"
 	pipelinev1 "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-desktop/v1/pipeline"
 	"google.golang.org/protobuf/types/known/timestamppb"
 	"scenario-to-desktop-api/artifactcustody"
@@ -16,13 +16,16 @@ import (
 )
 
 const (
-	CandidateArtifactWriteCapability = "scenario-to-desktop:write"
+	CandidateArtifactAudience        = "scenario-authenticator:scenario-to-desktop"
+	CandidateArtifactWriteCapability = "scenario-to-desktop:candidate-artifacts:write"
 	CandidateArtifactCallerSubject   = "deployment-manager-scenario-to-desktop-candidate-builder"
 )
 
 func (s *ConnectService) MaterializeCandidateArtifact(ctx context.Context, req *connect.Request[pipelinev1.MaterializeCandidateArtifactRequest]) (*connect.Response[pipelinev1.MaterializeCandidateArtifactResponse], error) {
-	principal, err := authn.RequireCapability(ctx, CandidateArtifactWriteCapability)
-	if err != nil || principal.Kind != identity.ActorService || principal.Subject != CandidateArtifactCallerSubject {
+	// This principal has only the candidate-artifacts grant. A general
+	// desktop write grant does not convey signing authority.
+	principal, err := authn.RequireService(ctx)
+	if err != nil || principal.Subject != CandidateArtifactCallerSubject || principal.Audience != CandidateArtifactAudience || !slices.Contains(principal.Scopes, CandidateArtifactWriteCapability) {
 		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("candidate artifact materialization requires the Deployment Manager service principal"))
 	}
 	if s.candidateArtifacts == nil {
@@ -46,12 +49,36 @@ func (s *ConnectService) MaterializeCandidateArtifact(ctx context.Context, req *
 	if declaration := value.GetCapabilityDeclaration(); declaration != nil {
 		intent.CapabilityDeclaration = &artifactcustody.CapabilityDeclaration{SupportOwner: declaration.GetSupportOwner(), IncidentOwner: declaration.GetIncidentOwner(), CustomerContact: declaration.GetCustomerContact(), ReleaseAuthority: declaration.GetReleaseAuthority(), RollbackAuthority: declaration.GetRollbackAuthority(), DegradedModeAuthority: declaration.GetDegradedModeAuthority()}
 	}
-	result, err := s.candidateArtifacts.Materialize(ctx, intent)
+	var result candidateartifact.Result
+	q := req.Msg.GetQualification()
+	if q != nil || req.Msg.GetRetainedObjectId() != "" {
+		if q == nil || len(q.GetTargets()) != 1 || req.Msg.GetRetainedObjectId() == "" {
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("a retained object and one qualification target are required"))
+		}
+		result, err = s.candidateArtifacts.BindQualification(intent, req.Msg.GetRetainedObjectId(), artifactcustody.QualificationIdentity{
+			Scenario: q.GetScenario(), ProfileID: q.GetProfileId(), CandidateCommit: q.GetCandidateCommit(),
+			ArtifactManifestDigest: q.GetArtifactManifestDigest(), Target: q.GetTargets()[0], Channel: q.GetChannel(),
+			PolicyVersion: q.GetPolicyVersion(), CandidateID: q.GetCandidateId(), DestinationRevisionID: q.GetDestinationRevisionId(),
+			AuthorizationEpoch: q.GetAuthorizationEpoch(),
+		})
+	} else {
+		result, err = s.candidateArtifacts.Materialize(ctx, intent)
+	}
 	if err != nil {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("materialize candidate artifact: %w", err))
+		code := connect.CodeFailedPrecondition
+		switch {
+		case errors.Is(ctx.Err(), context.Canceled) || errors.Is(err, context.Canceled):
+			code = connect.CodeCanceled
+		case errors.Is(ctx.Err(), context.DeadlineExceeded) || errors.Is(err, context.DeadlineExceeded):
+			code = connect.CodeDeadlineExceeded
+		case connect.CodeOf(err) == connect.CodeUnavailable:
+			code = connect.CodeUnavailable
+		}
+		return nil, connect.NewError(code, fmt.Errorf("materialize candidate artifact: %w", err))
 	}
 	response := &pipelinev1.MaterializeCandidateArtifactResponse{
 		CandidateIntentId:   result.Intent.CandidateIntentID,
+		Qualification:       q,
 		Intent:              &pipelinev1.CandidateIntent{Scenario: result.Intent.Scenario, ProfileId: result.Intent.ProfileID, CandidateCommit: result.Intent.CandidateCommit, Channel: result.Intent.Channel, PolicyVersion: result.Intent.PolicyVersion, DestinationRevisionId: result.Intent.DestinationRevisionID, AuthorizationEpoch: result.Intent.AuthorizationEpoch, SourceReleaseDigest: result.Intent.SourceReleaseDigest, ProfileRevision: result.Intent.ProfileRevision, PolicyDigest: result.Intent.PolicyDigest, ExpectedLinuxSignerRef: result.Intent.ExpectedLinuxSignerRef},
 		Source:              &pipelinev1.CandidateSourceProvenance{ReleaseDigest: result.Source.ReleaseDigest, SourceCommit: result.Source.SourceCommit, SourceSnapshot: result.Source.SourceSnapshot, SourceContentManifestSha256: result.Source.SourceContentManifestSHA256, BundleSha256: result.Source.BundleSHA256},
 		SourceBuildIdentity: &pipelinev1.CandidateBuildIdentity{DependencyLockDigest: result.SourceBuildIdentity.DependencyLockDigest, BuildInputs: result.SourceBuildIdentity.BuildInputs},

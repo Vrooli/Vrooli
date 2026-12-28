@@ -9,15 +9,18 @@ import (
 	internal "landing-page-business-suite-api/internal/delivery"
 )
 
-// ComponentRegistrationDependencies expose only the identity lookup and one
-// asset upsert needed after a release-authority-signed component is uploaded.
+// ComponentRegistrationDependencies expose only the identity lookup and the two
+// writes needed after a release-authority-signed package is uploaded: a
+// component becomes an asset, a whole app becomes a release.
 type ComponentRegistrationDependencies struct {
 	BundleKey   func() string
 	GetArtifact func(context.Context, string, int64) (*internal.Artifact, error)
 	UpsertAsset func(context.Context, internal.Asset) (*internal.Asset, error)
-	DecodeJSON  func(http.ResponseWriter, *http.Request, any) bool
-	WriteError  func(http.ResponseWriter, int, string, string)
-	WriteData   func(http.ResponseWriter, any)
+	// SaveAppRelease keeps a whole app's release for the list of apps.
+	SaveAppRelease func(context.Context, string, int64, component.SignedEntry) error
+	DecodeJSON     func(http.ResponseWriter, *http.Request, any) bool
+	WriteError     func(http.ResponseWriter, int, string, string)
+	WriteData      func(http.ResponseWriter, any)
 }
 
 type registerComponentRequest struct {
@@ -53,7 +56,7 @@ func RegisterComponent(deps ComponentRegistrationDependencies) http.HandlerFunc 
 			deps.WriteError(w, http.StatusBadRequest, "artifact_id and platform are required", "validation")
 			return
 		}
-		if deps.GetArtifact == nil || deps.UpsertAsset == nil {
+		if deps.GetArtifact == nil || deps.UpsertAsset == nil || deps.SaveAppRelease == nil {
 			deps.WriteError(w, http.StatusServiceUnavailable, "component registration service unavailable", "unavailable")
 			return
 		}
@@ -75,6 +78,14 @@ func RegisterComponent(deps ComponentRegistrationDependencies) http.HandlerFunc 
 		}
 		if artifactTargetErr != nil || storedPlatformErr != nil || storedPlatform != artifactOS || storedArch != artifactArch || artifact.ContentType != "application/gzip" || entryOS != artifactOS || entry.Arch != artifactArch {
 			deps.WriteError(w, http.StatusConflict, "component artifact platform or content type mismatch", "artifact_identity_mismatch")
+			return
+		}
+		if entry.Kind == component.KindApp {
+			if err := deps.SaveAppRelease(r.Context(), deps.BundleKey(), payload.ArtifactID, payload.Entry); err != nil {
+				deps.WriteError(w, http.StatusConflict, "app release could not be saved: "+err.Error(), "catalog")
+				return
+			}
+			deps.WriteData(w, map[string]any{"artifact_id": payload.ArtifactID, "sha256": entry.SHA256, "size": entry.Size})
 			return
 		}
 		asset := internal.Asset{

@@ -26,13 +26,14 @@ import (
 // Connect-RPC ArtifactsService handler. The artifacts domain ships non-git
 // artifacts to nodes via device-sync-hub directed delivery (OT-P1-003); this
 // module is the single place its proto-free seams are bound to the concrete
-// registry (revocation) and the device-sync-hub directed-delivery client. It
+// registry (revocation) and the device-sync-hub directed-delivery client. Whole
+// folders use folderService instead, whose contents nodes move on FolderRoute. It
 // owns its own durable distributions table, so it re-exports Schema().
 type ArtifactReceiptRecorder interface {
 	RecordDeliveryReceipt(context.Context, internalartifacts.DeliveryReceipt) error
 }
 
-func Module(db internalartifacts.SQLExecutor, clk schedule.Clock, registrySvc registry.Service, runsSvc internalruns.Service, verifier *nodeauth.Verifier, logger *log.Logger, placementPusher ArtifactPlacementPusher) (module.Module, ArtifactReceiptRecorder, internalartifacts.Service, *internalartifacts.ClosureShipmentService) {
+func Module(db internalartifacts.SQLExecutor, clk schedule.Clock, registrySvc registry.Service, runsSvc internalruns.Service, verifier *nodeauth.Verifier, logger *log.Logger, placementPusher ArtifactPlacementPusher, folderService *internalartifacts.FolderService) (module.Module, ArtifactReceiptRecorder, internalartifacts.Service, *internalartifacts.ClosureShipmentService) {
 	svc := internalartifacts.NewService(
 		internalartifacts.NewSQLiteRepository(db, clk),
 		nodeReaderAdapter{svc: registrySvc},
@@ -59,12 +60,13 @@ func Module(db internalartifacts.SQLExecutor, clk schedule.Clock, registrySvc re
 	})
 	path, handler := artifactsconnect.NewArtifactsServiceHandler(NewConnectHandler(Deps{
 		Service: svc, ClosureShipments: closureCoordinator,
-		Verifier: verifier, Logger: logger,
+		Verifier: verifier, Logger: logger, Folders: folderService,
 	}))
 	return module.Module{
 		Name: "artifacts",
 		Mount: func(r *mux.Router) {
 			connectx.RegisterServices(r, connectx.ServiceMount{Path: path, Handler: handler})
+			r.PathPrefix(FolderRoute).Handler(folderContents(folderService, verifier))
 		},
 		Endpoints: Endpoints,
 	}, svc, svc, closureShipments

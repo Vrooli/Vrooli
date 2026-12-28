@@ -47,17 +47,15 @@ scenario-to-plugin publish status <package-id>  # per-channel publication state
 | Publication refused with no release decision | No `deployment-manager` decision for this exact source commit | `scenario-to-plugin publish status`; deployment-manager approvals | Obtain approval for the exact commit. An approval for an earlier commit deliberately does not carry forward. |
 | Publication recorded as unconfirmed | Push succeeded but retrieval at the digest failed | Channel outcome detail | Retry — push is idempotent by digest. Persistent failure means the registry accepted and dropped the artifact; escalate to that registry. |
 | Revocation reports `revoked_partial` | A channel cannot hard-delete a version | Revocation detail: the channels still carrying it | Escalate to each named registry's withdrawal process. This is a real terminal state, not a retryable one. |
-| A published package is later found to drift | The wrapped CLI changed after publication | `manifest_pins` for the published version | Revoke, fix the skill, republish. Note this in `PROBLEMS.md` — automatic re-verification of published versions is a known gap. |
+| A published package is later found to drift | The wrapped CLI changed after publication | `manifest_pins` for the published version | Request registry removal, verify it, fix the skill, then seek a new release decision. Note this in `PROBLEMS.md` — automatic re-verification of published versions is a known gap. |
 
 ### Incident: a bad package was published
 
 This is the highest-severity incident this scenario can produce, because
 the artifact is on machines Vrooli does not control.
 
-1. **Revoke first, diagnose second.** `scenario-to-plugin revoke <version>`.
-   Getting the artifact withdrawn matters more than knowing why yet.
-2. Confirm the fan-out covered every channel. If the result is
-   `revoked_partial`, escalate to each named registry immediately.
+1. **Request removal at each registry immediately.** Use the publication history to identify affected channels. The `Revoke` RPC reports unsupported removal on each one.
+2. Check the tag and digest from outside the registry account. Treat every unresolved channel as potentially reachable, including legacy rows marked withdrawn.
 3. Preserve evidence. Do not delete the package, its conformance run, its
    attestation, or its publication rows — they explain an artifact that
    still exists in the world.

@@ -1,7 +1,6 @@
 import { Check, DoorOpen, MoonStar, SquareTerminal } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { AppAside } from '../../components/AppAside';
-import type { AppAsideProps } from '../registry';
+import { AppAside, type AppAsideProps } from '../../components/AppAside';
 import { AquilaOutcome } from './AquilaOutcome';
 import './aquila.css';
 

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -31,6 +32,7 @@ type StripeService struct {
 	testWebhookSecret string
 	configLoader      stripeConfigLoader
 	introCouponConfig IntroCouponConfig
+	checkouts         *commerce.CheckoutConfirmer
 }
 
 // StripeServiceStore is the transaction-capable persistence boundary shared by
@@ -135,6 +137,30 @@ func (e *StripeAPIError) Error() string {
 	return fmt.Sprintf("stripe api error (%d): %s", e.Status, msg)
 }
 
+var stripeRightPattern = regexp.MustCompile(`rak_([a-z_]+)_read`)
+
+// Stripe's names for the rights a checkout question needs, as its key page shows them.
+var stripeRightNames = map[string]string{
+	"checkout_session": "Checkout Sessions",
+	"payment_intent":   "PaymentIntents",
+	"charge":           "Charges",
+	"dispute":          "Disputes",
+	"invoice":          "Invoices",
+}
+
+// MissingRight reports that Stripe refused because the key may not do this, and
+// which right it named. Stripe's message quotes part of the key, so callers
+// show these words instead.
+func (e *StripeAPIError) MissingRight() (string, bool) {
+	if e.Status != http.StatusForbidden {
+		return "", false
+	}
+	if found := stripeRightPattern.FindStringSubmatch(e.Message); found != nil {
+		return stripeRightNames[found[1]], true
+	}
+	return "", true
+}
+
 // StripeBundleProductNotFoundError indicates the configured bundle product is missing in Stripe.
 type StripeBundleProductNotFoundError struct {
 	BundleKey string
@@ -174,6 +200,7 @@ func NewStripeServiceWithSettings(db StripeServiceStore, planService *commerce.P
 		},
 	}
 	service.configLoader = service.loadStripeConfig
+	service.checkouts = commerce.NewCheckoutConfirmer(db, service.webhookService)
 
 	if err := service.RefreshConfig(context.Background()); err != nil {
 		logx.Info("failed to initialize Stripe config", map[string]interface{}{
@@ -210,11 +237,15 @@ func (s *StripeService) RefreshConfig(ctx context.Context) error {
 	}
 
 	s.mu.Lock()
+	newKey := cfg.secretKey != s.runtimeConfig.secretKey
 	s.runtimeConfig = cfg
 	if cfg.apiBase != "" {
 		s.apiBase = cfg.apiBase
 	}
 	s.mu.Unlock()
+	if newKey && s.checkouts != nil {
+		s.checkouts.ForgetRefusal()
+	}
 	return nil
 }
 

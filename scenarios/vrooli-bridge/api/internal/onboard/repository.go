@@ -17,9 +17,8 @@ type Repository interface {
 	// List returns ops newest-first by CreatedAt, narrowed by filter.
 	List(ctx context.Context, filter ListFilter) ([]Op, error)
 
-	// Update persists the mutable columns of op (state, node_id, failure_reason,
-	// exit_code, started_at, finished_at) matched by op.ID and returns the stored
-	// op. Returns ErrOpNotFound when no row matches.
+	// Update records lifecycle changes, source evidence and configuration
+	// dispositions. It returns the stored op or ErrOpNotFound for a missing ID.
 	Update(ctx context.Context, op Op) (Op, error)
 
 	// AppendEvent appends one step event to the op's history. Append-only: there

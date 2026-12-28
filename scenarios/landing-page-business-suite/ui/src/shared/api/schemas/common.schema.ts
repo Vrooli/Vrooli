@@ -79,7 +79,7 @@ export const SectionTypeSchema = z.enum([
 export const IntroPricingTypeSchema = z.enum(['flat_amount', 'percentage']).optional();
 
 // Plan kind enum
-export const PlanKindSchema = z.enum(['subscription', 'credits_topup', 'supporter_contribution']).optional();
+export const PlanKindSchema = z.enum(['subscription', 'credits_topup', 'supporter_contribution', 'household_license']).optional();
 
 // Artifact source enum
 export const ArtifactSourceSchema = z.enum(['direct', 'managed']).optional();

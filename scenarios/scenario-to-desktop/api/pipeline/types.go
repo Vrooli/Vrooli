@@ -326,8 +326,7 @@ type DeployConfig struct {
 	// exact approved value; local packaging may use the stable default.
 	Channel string `json:"channel,omitempty"`
 
-	// DeploymentManagerProfileID selects the legacy profile approval gate for
-	// non-release-bound local preparation. Release-bound deploys use the exact
+	// DeploymentManagerProfileID is mandatory for standalone uploads. Release-bound deploys use the exact
 	// readiness review carried by Deployment Manager and skip this gate.
 	DeploymentManagerProfileID string `json:"deployment_manager_profile_id,omitempty"`
 
@@ -444,6 +443,7 @@ type Status struct {
 
 	// FinalArtifacts contains paths to final build artifacts.
 	FinalArtifacts map[string]string `json:"final_artifacts,omitempty"`
+	InstallerSHA256 string `json:"installer_sha256,omitempty"`
 
 	// StoppedAfterStage indicates the pipeline was intentionally stopped after this stage.
 	// Empty if the pipeline completed all stages or failed.

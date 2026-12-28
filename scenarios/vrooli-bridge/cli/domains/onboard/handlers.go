@@ -161,7 +161,7 @@ func (h *handlers) preflightConnect(ctx cliapp.RunContext) error {
 		ReachabilityMode: strings.TrimSpace(ctx.Flag("reachability-mode")), VerifyTimeoutSeconds: int32(parseInt(ctx.Flag("verify-timeout"))),
 		Capabilities: splitCSV(ctx.Flag("capabilities")),
 		SkipSetup:    ctx.BoolFlag("skip-setup"), SkipPrereqs: ctx.BoolFlag("skip-prereqs"), ProvisionSudo: resolveProvisionSudo(ctx),
-		SetupPreset:          strings.TrimSpace(ctx.Flag("preset")),
+		SetupPreset:          setupPreset(ctx.Flag("preset"), decision),
 		DesktopCompanion:     ctx.BoolFlag("desktop-companion") || ctx.BoolFlag("desktop-link"),
 		DesktopLink:          ctx.BoolFlag("desktop-link"),
 		ProvisionServiceUser: strings.TrimSpace(ctx.Flag("provision-service-user")), SourceMode: sourceMode,
@@ -457,6 +457,15 @@ func approvedState(capability, scope bool) string {
 	}
 }
 
+// setupPreset is what a computer is set up for when nobody chooses: a new one to
+// run apps, a known one as it was.
+func setupPreset(chosen string, decision onboardv1.ConnectDecision) string {
+	if chosen = strings.TrimSpace(chosen); chosen == "" && decision == onboardv1.ConnectDecision_CONNECT_DECISION_FIRST_TOUCH {
+		return "production"
+	}
+	return chosen
+}
+
 func cleanupStatusLabel(status cleanupv1.CleanupStatus) string {
 	return strings.TrimPrefix(status.String(), "CLEANUP_STATUS_")
 }
@@ -551,7 +560,7 @@ func (h *handlers) start(ctx cliapp.RunContext) error {
 		SkipSetup:            ctx.BoolFlag("skip-setup"),
 		SkipPrereqs:          ctx.BoolFlag("skip-prereqs"),
 		ProvisionSudo:        resolveProvisionSudo(ctx),
-		SetupPreset:          strings.TrimSpace(ctx.Flag("preset")),
+		SetupPreset:          setupPreset(ctx.Flag("preset"), decision),
 		DesktopCompanion:     ctx.BoolFlag("desktop-companion"),
 		Selection:            selection,
 		ProvisionServiceUser: strings.TrimSpace(ctx.Flag("provision-service-user")),

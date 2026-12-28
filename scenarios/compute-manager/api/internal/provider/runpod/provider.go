@@ -43,6 +43,9 @@ func (*Provider) Facts() provider.BillingFacts {
 }
 func (*Provider) SupportsExactAbsence() {}
 
+// RentsContainers: a pod runs one start command and has no service manager.
+func (*Provider) RentsContainers() {}
+
 func (p *Provider) api() provider.API {
 	base := p.BaseURL
 	if base == "" {

@@ -19,6 +19,16 @@ func NewHandler(repo *TargetRepository) *Handler {
 	return &Handler{repo: repo}
 }
 
+// Target returns one saved deploy target.
+func (h *Handler) Target(name string) (*DeployTarget, error) { return h.repo.Get(name) }
+
+// Website returns the client for the website behind a target.
+func Website(target *DeployTarget) *LPBSClient {
+	return NewLPBSClientWithLegacyResolver(target.ScenarioName, func() string {
+		return sharedenv.ResolveSecret("LPBS_SERVICE_SECRET")
+	})
+}
+
 type deployTargetDoctorCheck struct {
 	Name     string `json:"name"`
 	Required bool   `json:"required"`
@@ -46,9 +56,7 @@ func runDeployTargetDoctor(ctx context.Context, name string, target *DeployTarge
 		NextSteps:     make([]string, 0, 6),
 	}
 
-	client := NewLPBSClientWithLegacyResolver(target.ScenarioName, func() string {
-		return sharedenv.ResolveSecret("LPBS_SERVICE_SECRET")
-	})
+	client := Website(target)
 	tokenCheck := deployTargetDoctorCheck{
 		Name:     "scenario_to_desktop_secret",
 		Required: true,

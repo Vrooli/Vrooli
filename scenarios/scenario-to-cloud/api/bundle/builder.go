@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/vrooli/api-core/retention"
 	"scenario-to-cloud/domain"
 	"scenario-to-cloud/internal/stringutil"
 
@@ -27,17 +28,31 @@ type MiniBundleSpec struct {
 	IncludeRoots []string
 	Excludes     []string
 	ExtraFiles   map[string][]byte // relative path -> contents
+	// ExtraFileModes carries explicit archive permissions for generated files.
+	// Omitted entries default to 0644; executable artifacts (scenario API/UI
+	// binaries) declare 0755 so extraction preserves their mode.
+	ExtraFileModes map[string]int64
 }
 
 // BuildMiniVrooliBundle creates a deterministic tar.gz bundle from a manifest.
 func BuildMiniVrooliBundle(repoRoot, outDir string, manifest domain.CloudManifest) (domain.BundleArtifact, error) {
-	if err := os.MkdirAll(outDir, 0o755); err != nil {
-		return domain.BundleArtifact{}, err
-	}
-
 	spec, err := MiniVrooliBundleSpec(repoRoot, manifest)
 	if err != nil {
 		return domain.BundleArtifact{}, err
+	}
+	return BuildMiniVrooliBundleSpec(repoRoot, outDir, manifest.Scenario.ID, spec)
+}
+
+// BuildMiniVrooliBundleSpec writes a deterministic tar.gz from an already
+// resolved bundle specification. Callers that generate artifacts (such as
+// target-platform scenario binaries) inject them into the spec so the bundle
+// digest covers the executable bytes as well as the source tree.
+func BuildMiniVrooliBundleSpec(repoRoot, outDir, scenarioID string, spec MiniBundleSpec) (domain.BundleArtifact, error) {
+	if err := os.MkdirAll(outDir, 0o755); err != nil {
+		return domain.BundleArtifact{}, err
+	}
+	if spec.ExtraFiles == nil {
+		spec.ExtraFiles = map[string][]byte{}
 	}
 
 	tmp, err := os.CreateTemp(outDir, "mini-vrooli_*.tar.gz")
@@ -65,7 +80,7 @@ func BuildMiniVrooliBundle(repoRoot, outDir string, manifest domain.CloudManifes
 	}
 
 	sum := hex.EncodeToString(hasher.Sum(nil))
-	outName := fmt.Sprintf("mini-vrooli_%s_%s.tar.gz", SafeFilename(manifest.Scenario.ID), sum)
+	outName := fmt.Sprintf("mini-vrooli_%s_%s.tar.gz", SafeFilename(scenarioID), sum)
 	outPath := filepath.Join(outDir, outName)
 
 	_ = os.Remove(outPath)
@@ -149,6 +164,26 @@ func miniBundleRoots(repoRoot string, contract *repocontract.Contract, profile r
 			return nil, err
 		}
 	}
+	// Shared packages run their generation commands during scenario setup.
+	// packages/asset-generation reads the project's design aesthetics records,
+	// so the immutable bundle must carry that input or setup cannot verify
+	// freshness on the target.
+	if rel := "templates/design/aesthetics"; dirExists(filepath.Join(repoRoot, filepath.FromSlash(rel))) && !stringutil.Contains(roots, rel) {
+		roots = append(roots, rel)
+	}
+	// Building packages/react-component-library needs its authored catalog
+	// along with the story evaluator and the shared Tailwind theme. Include
+	// those inputs without adding the workbench to the activation closure.
+	for _, rel := range existingProfileRoots(repoRoot, nil, []string{
+		"scenarios/react-component-library/library",
+		"scenarios/react-component-library/api/handlers/preview/assets/story-evaluator.js",
+		"scenarios/react-component-library/api/handlers/preview/assets/story-evaluator.d.ts",
+		"scenarios/react-component-library/ui/src/theme/tailwind.theme.json",
+	}) {
+		if !stringutil.Contains(roots, rel) {
+			roots = append(roots, rel)
+		}
+	}
 	sort.Strings(roots)
 	return roots, nil
 }
@@ -219,7 +254,51 @@ func miniBundleExtraFiles(repoRoot string, manifest domain.CloudManifest, scenar
 	if err := addDependencyServiceFiles(repoRoot, manifest, scenarioIDs, extra); err != nil {
 		return nil, err
 	}
+	if err := addExcludedProtoSchemaFiles(repoRoot, excludes, extra); err != nil {
+		return nil, err
+	}
 	return extra, nil
+}
+
+// addExcludedProtoSchemaFiles re-carries contract schema files whose directory
+// names collide with generic output excludes (for example packages/proto/
+// schemas/infrastructure-manager/v1/coverage/coverage.proto and .../data/
+// data.proto). Those are source contracts required to resolve protobuf imports
+// during target setup, not build outputs, so they always ship.
+func addExcludedProtoSchemaFiles(repoRoot string, excludes []string, extra map[string][]byte) error {
+	schemasRoot := filepath.Join(repoRoot, "packages", "proto", "schemas")
+	info, err := os.Stat(schemasRoot)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
+	}
+	if !info.IsDir() {
+		return nil
+	}
+	return filepath.WalkDir(schemasRoot, func(path string, entry fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		if entry.IsDir() {
+			return nil
+		}
+		rel, err := filepath.Rel(repoRoot, path)
+		if err != nil {
+			return err
+		}
+		rel = filepath.ToSlash(rel)
+		if !IsExcluded(rel, excludes) {
+			return nil
+		}
+		body, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		extra[rel] = body
+		return nil
+	})
 }
 
 func miniBundleBaseFiles(repoRoot string, manifest domain.CloudManifest, roots, excludes []string) (map[string][]byte, error) {
@@ -589,7 +668,13 @@ func visitGoModPath(repoRoot, path string, entry fs.DirEntry, walkErr error, exc
 		}
 		return nil
 	}
-	if entry.IsDir() || entry.Name() != "go.mod" {
+	if entry.IsDir() {
+		if retention.IsBuildSnapshotTemporaryName(entry.Name()) || isTransientArtifactStage(entry.Name()) {
+			return filepath.SkipDir
+		}
+		return nil
+	}
+	if entry.Name() != "go.mod" {
 		return nil
 	}
 	*modules = append(*modules, filepath.Dir(rel))
@@ -619,7 +704,7 @@ func WriteDeterministicTarGz(w io.Writer, repoRoot string, spec MiniBundleSpec) 
 			return 0, err
 		}
 	}
-	if err := writeExtraFileEntries(tw, spec.ExtraFiles); err != nil {
+	if err := writeExtraFileEntries(tw, spec.ExtraFiles, spec.ExtraFileModes); err != nil {
 		return 0, err
 	}
 
@@ -695,26 +780,30 @@ func copyFilesystemEntry(writer *tar.Writer, path string) error {
 	return copyErr
 }
 
-func writeExtraFileEntries(writer *tar.Writer, extraFiles map[string][]byte) error {
+func writeExtraFileEntries(writer *tar.Writer, extraFiles map[string][]byte, modes map[string]int64) error {
 	keys := make([]string, 0, len(extraFiles))
 	for path := range extraFiles {
 		keys = append(keys, path)
 	}
 	sort.Strings(keys)
 	for _, path := range keys {
-		if err := writeExtraFileEntry(writer, path, extraFiles[path]); err != nil {
+		mode := int64(0o644)
+		if declared, ok := modes[path]; ok && declared != 0 {
+			mode = declared
+		}
+		if err := writeExtraFileEntry(writer, path, extraFiles[path], mode); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func writeExtraFileEntry(writer *tar.Writer, rel string, contents []byte) error {
+func writeExtraFileEntry(writer *tar.Writer, rel string, contents []byte, mode int64) error {
 	rel = filepath.Clean(rel)
 	if strings.HasPrefix(rel, "..") || filepath.IsAbs(rel) {
 		return fmt.Errorf("extra file path must be relative: %q", rel)
 	}
-	header := &tar.Header{Name: toTarPath(rel), Size: int64(len(contents)), Mode: 0o644, Typeflag: tar.TypeReg,
+	header := &tar.Header{Name: toTarPath(rel), Size: int64(len(contents)), Mode: mode, Typeflag: tar.TypeReg,
 		ModTime: time.Unix(0, 0).UTC(), AccessTime: time.Unix(0, 0).UTC(), ChangeTime: time.Unix(0, 0).UTC(), Uid: 0, Gid: 0, Uname: "", Gname: ""}
 	if err := writer.WriteHeader(header); err != nil {
 		return err
@@ -771,8 +860,28 @@ func (c *includedPathCollector) addSingleFileRoot(root string) error {
 	if _, isExtra := c.extra[filepath.ToSlash(root)]; isExtra || IsExcluded(root, c.excludes) {
 		return nil
 	}
+	if c.externalSymlink(filepath.Join(c.repoRoot, root), filepath.ToSlash(root)) {
+		return nil
+	}
 	c.add(root)
 	return nil
+}
+
+// externalSymlink reports whether rel is a symlink whose target leaves the
+// repository. A bundle carries only repository content: an absolute or
+// escaping link would point at a host path the target neither has nor may
+// trust, and the archive verifier refuses it as a symlink escape.
+func (c *includedPathCollector) externalSymlink(path, rel string) bool {
+	info, err := os.Lstat(path)
+	if err != nil || info.Mode()&os.ModeSymlink == 0 {
+		return false
+	}
+	target, err := os.Readlink(path)
+	if err != nil || filepath.IsAbs(target) {
+		return true
+	}
+	resolved := filepath.Clean(filepath.Join(filepath.Dir(filepath.FromSlash(rel)), target))
+	return resolved == ".." || strings.HasPrefix(filepath.ToSlash(resolved), "../")
 }
 
 func (c *includedPathCollector) visitPath(path string, entry fs.DirEntry, walkErr error) error {
@@ -794,13 +903,30 @@ func (c *includedPathCollector) visitPath(path string, entry fs.DirEntry, walkEr
 		return nil
 	}
 	if entry.IsDir() {
+		if retention.IsBuildSnapshotTemporaryName(entry.Name()) || isTransientArtifactStage(entry.Name()) {
+			return filepath.SkipDir
+		}
+		return nil
+	}
+	if isTransientArtifactStage(entry.Name()) {
 		return nil
 	}
 	if _, isExtra := c.extra[rel]; isExtra {
 		return nil
 	}
+	if c.externalSymlink(path, rel) {
+		return nil
+	}
 	c.add(rel)
 	return nil
+}
+
+// isTransientArtifactStage reports whether a path component is a live build
+// artifact staging directory or lock created by component swaps. Such entries
+// are deleted concurrently by the builder, so a bundle walk must never depend
+// on their existence.
+func isTransientArtifactStage(name string) bool {
+	return strings.HasPrefix(name, ".vrooli-artifact-stage") || strings.HasPrefix(name, "vrooli-build-")
 }
 
 func (c *includedPathCollector) add(rel string) {

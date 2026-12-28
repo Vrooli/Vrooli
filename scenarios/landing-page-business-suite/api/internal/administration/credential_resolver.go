@@ -28,7 +28,7 @@ type CredentialBinding struct {
 var authorityProvider = struct {
 	sync.RWMutex
 	open func() (*credentialauthority.Authority, error)
-}{open: credentialauthority.Default}
+}{open: openHostAuthority}
 
 // SetCredentialAuthorityProvider replaces the default host authority only at
 // the composition boundary. Local rehearsal builds use this to share one
@@ -37,7 +37,7 @@ func SetCredentialAuthorityProvider(open func() (*credentialauthority.Authority,
 	authorityProvider.Lock()
 	defer authorityProvider.Unlock()
 	if open == nil {
-		authorityProvider.open = credentialauthority.Default
+		authorityProvider.open = openHostAuthority
 		return
 	}
 	authorityProvider.open = open

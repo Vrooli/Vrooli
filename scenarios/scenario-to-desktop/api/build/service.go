@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/vrooli/vrooli/packages/delivery-ramp-go/desktopicon"
 	signing "scenario-to-desktop-api/signing"
 	signingtypes "scenario-to-desktop-api/signing/types"
 	"scenario-to-desktop-api/smoketest"
@@ -124,6 +125,10 @@ func (s *DefaultService) PerformDesktopBuild(ctx context.Context, buildID string
 		return
 	}
 
+	if _, err := desktopicon.Read(filepath.Join(request.DesktopPath, "assets", "icon.png"), 512); err != nil {
+		s.failBuild(buildID, err.Error())
+		return
+	}
 	// Build steps: install dependencies, build, package
 	steps := []string{"npm install", "npm run build", "npm run dist"}
 
@@ -195,6 +200,10 @@ func (s *DefaultService) PerformScenarioDesktopBuild(ctx context.Context, buildI
 		return
 	}
 
+	if _, err := desktopicon.Read(filepath.Join(desktopPath, "assets", "icon.png"), 512); err != nil {
+		s.failBuild(buildID, err.Error())
+		return
+	}
 	// Phase 1: Common build steps (install, compile)
 	if failed := s.executeCommonBuildSteps(ctx, buildID, scenarioName, desktopPath, platforms); failed {
 		return
@@ -439,6 +448,13 @@ func (s *DefaultService) runBuildStep(ctx context.Context, buildID, scenarioName
 
 	// Prefer deterministic installs via npm ci, but recover when lockfile is out of sync.
 	if err != nil && ctx.Err() == nil && stepName == "install" && looksLikeNpmLockfileOutOfSync(outputStr) {
+		// A candidate's dependency digest was already fixed by its pinned
+		// source. Repair would produce a different, unreviewed dependency set.
+		if s.store != nil {
+			if status, ok := s.store.Get(buildID); ok && status.TemplateType == "candidate-source" {
+				return outputStr, fmt.Errorf("pinned Electron lockfile is out of sync: %w", err)
+			}
+		}
 		s.logger.Warn("npm ci failed due to lockfile drift; falling back to npm install once", "scenario", scenarioName, "build_id", buildID)
 		output2, err2 := s.runner.Run(ctx, desktopPath, "npm install --no-audit --no-fund")
 		outputStr = outputStr + "\n\n--- lockfile fallback (npm install) ---\n\n" + string(output2)

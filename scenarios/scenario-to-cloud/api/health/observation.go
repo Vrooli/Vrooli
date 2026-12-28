@@ -51,10 +51,13 @@ const (
 	// asks whether the application runs and answers, this asks whether the
 	// capabilities it declares are actually working.
 	CheckApplicationDependencies = "application_dependencies"
-	CheckReleaseFreshness        = "release_freshness"
-	CheckEdgeDNS                 = "edge_dns"
-	CheckEdgeTLS                 = "edge_tls"
-	CheckSystemResources         = "system_resources"
+	// CheckPublicAnswer asks who answers under the public names: the app, in
+	// the release that was put there, or only a web server.
+	CheckPublicAnswer     = "public_answer"
+	CheckReleaseFreshness = "release_freshness"
+	CheckEdgeDNS          = "edge_dns"
+	CheckEdgeTLS          = "edge_tls"
+	CheckSystemResources  = "system_resources"
 )
 
 // Evidence sources named in missing_dependencies.
@@ -148,6 +151,7 @@ func Build(in Input, policy Policy) *healthv1.HealthObservation {
 	obs.Checks = append(obs.Checks, deploymentRecordCheck(sections["deployment"]))
 	obs.Checks = append(obs.Checks, applicationCheck(sections["processes"]))
 	obs.Checks = append(obs.Checks, applicationDependenciesCheck(sections["app_dependencies"]))
+	obs.Checks = append(obs.Checks, publicAnswerCheck(sections[vps.PublicAnswerCategory]))
 	obs.Checks = append(obs.Checks, releaseFreshnessCheck(in.Report.Freshness))
 
 	dnsCheck, dnsMissing := edgeCheck(CheckEdgeDNS, sections["dns"], "dns_unavailable", "dns_not_evaluated", "dns_mismatch", "dns_proxied")
@@ -403,6 +407,27 @@ func applicationDependenciesCheck(sec *domain.HealthSection) *healthv1.HealthChe
 	}
 	return check(CheckApplicationDependencies, healthv1.CheckStatus_CHECK_STATUS_PASSED, "",
 		fmt.Sprintf("%d application dependencies pass", len(sec.Checks)))
+}
+
+// publicAnswerCheck names the worst answer first. Its reason code is the
+// verdict, so a web server's empty 200 never looks like the app.
+func publicAnswerCheck(sec *domain.HealthSection) *healthv1.HealthCheck {
+	if sec == nil || len(sec.Checks) == 0 {
+		return check(CheckPublicAnswer, healthv1.CheckStatus_CHECK_STATUS_SKIPPED, "no_public_name", "This deployment has no public name that was asked")
+	}
+	reason, details := "", []string{}
+	for _, c := range sec.Checks {
+		if c.Status == sec.Status && c.Status != domain.HealthCheckPass && reason == "" {
+			reason = c.Details["verdict"]
+		}
+		if c.Status != domain.HealthCheckPass {
+			details = append(details, c.Message)
+		}
+	}
+	if len(details) == 0 {
+		details = append(details, fmt.Sprintf("%d public names give this release", len(sec.Checks)))
+	}
+	return check(CheckPublicAnswer, mapCheckStatus(sec.Status), reason, strings.Join(details, "; "))
 }
 
 func releaseFreshnessCheck(f *domain.FreshnessStatus) *healthv1.HealthCheck {

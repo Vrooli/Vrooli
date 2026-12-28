@@ -2,11 +2,13 @@ package onboard
 
 import (
 	"archive/tar"
+	"compress/gzip"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
 	"io"
+	"maps"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -49,8 +51,7 @@ func (d *sshDriver) runStreaming(ctx context.Context, cfg ssh.ConnectionConfig, 
 }
 
 // shipRecordStore returns where past ships are recorded: beside the Bridge SSH
-// keys, which are already per-control-plane and owner-only. Without a state
-// directory every ship is a full one and nothing is deleted.
+// keys, which are already per-control-plane and owner-only.
 func (d *sshDriver) shipRecordStore() shipRecordStore {
 	if d.shipRecords != nil {
 		return d.shipRecords
@@ -268,139 +269,226 @@ func shortRunOptions() ssh.RunOptions {
 	return o
 }
 
-// SyncTree updates the node's checkout in place from the control plane's
-// working tree (see tree_delta.go): it probes the destination, deletes files a
-// previous ship delivered that the snapshot dropped, streams a tar of the files
-// that changed, and records the completed ship on both sides. Paths the node
-// owns — gitignored data, build output, .git — are never touched. Filenames
-// with spaces or newlines survive because tar encodes names and deletions are
-// NUL-separated; nothing is shell-word-split.
+// SyncTree makes the node's checkout equal to the snapshot, in place (see
+// tree_delta.go). Filenames with spaces or newlines survive because tar encodes
+// names and lists are NUL-separated; nothing is shell-word-split.
 func (d *sshDriver) SyncTree(ctx context.Context, p SyncParams) (SyncResult, error) {
-	cfg := d.config(p.Conn)
-	targetOS := p.Platform.OS
-
-	var dest, nodeDigest string
-	probe, err := d.runStreaming(ctx, cfg, buildTreeProbeCommand(p.DestDir, targetOS), ssh.StreamOptions{
-		Run: syncRunOptions(),
-		OnStdoutLine: func(line string) {
-			line = strings.TrimSpace(line)
-			if v, ok := strings.CutPrefix(line, syncDestMarker); ok {
-				dest = strings.TrimSpace(v)
-			} else if v, ok := strings.CutPrefix(line, syncDigestMarker); ok {
-				nodeDigest = strings.TrimSpace(v)
-			}
-		},
-	})
-	if err != nil {
-		return SyncResult{}, err
+	cfg, targetOS := d.config(p.Conn), p.Platform.OS
+	step := func(what, command string, opts ssh.StreamOptions) error {
+		opts.Run = syncRunOptions()
+		res, err := d.runStreaming(ctx, cfg, command, opts)
+		if err == nil && res.ExitCode != 0 {
+			err = fmt.Errorf("remote %s failed (exit %d): %s", what, res.ExitCode, res.Stderr)
+		}
+		return err
 	}
-	if probe.ExitCode != 0 {
-		return SyncResult{}, fmt.Errorf("remote checkout probe failed (exit %d): %s", probe.ExitCode, probe.Stderr)
+
+	var dest string
+	if err := step("checkout probe", buildTreeProbeCommand(p.DestDir, targetOS), ssh.StreamOptions{OnStdoutLine: func(line string) {
+		if v, ok := strings.CutPrefix(strings.TrimSpace(line), syncDestMarker); ok {
+			dest = strings.TrimSpace(v)
+		}
+	}}); err != nil {
+		return SyncResult{}, err
 	}
 	if dest == "" || !validRemotePath(dest, targetOS) {
 		return SyncResult{}, fmt.Errorf("remote sync did not report a destination directory")
 	}
-	// A working-tree ship is authoritative for the checkout's non-ignored
-	// source tree. Older checkouts can contain untracked files from a previous
-	// source layout that never appeared in the control-plane ship record, so the
-	// record-based delta alone cannot remove them. Git clean removes only
-	// non-ignored checkout files; scenario data, build output, node_modules, and
-	// other node-owned ignored paths remain untouched. The subsequent tar write
-	// restores every file in the current snapshot.
-	clean, err := d.runStreaming(ctx, cfg, buildTreeCleanStaleCommand(dest, targetOS), ssh.StreamOptions{Run: syncRunOptions()})
+	result := SyncResult{ResolvedDestDir: dest}
+
+	have := nodeFiles{}
+	if err := step("file check", buildTreeInventoryCommand(dest, targetOS), ssh.StreamOptions{Stdin: nulList(p.Files), OnStdoutLine: have.read}); err != nil {
+		return SyncResult{}, err
+	}
+	transfer := have.missing(p.Files, p.Entries, targetOS)
+
+	records, key := d.shipRecordStore(), shipRecordKey(p.Conn, dest)
+	delivered, known := shipRecord{Dest: dest, Entries: map[string]string{}, At: time.Now().UTC()}, false
+	if records != nil {
+		if prev, ok := records.Load(key); ok && prev.Dest == dest {
+			delivered.Entries, known = prev.Entries, true
+		}
+	}
+	committed, err := d.unchangedSinceCommit(step, dest, targetOS)
 	if err != nil {
 		return SyncResult{}, err
 	}
-	if clean.ExitCode != 0 {
-		return SyncResult{}, fmt.Errorf("remote stale-source cleanup failed (exit %d): %s", clean.ExitCode, clean.Stderr)
-	}
-
-	records := d.shipRecordStore()
-	key := shipRecordKey(p.Conn, dest)
-	var prev shipRecord
-	havePrev := false
-	if records != nil {
-		prev, havePrev = records.Load(key)
-		if havePrev && prev.Dest != dest {
-			havePrev = false
-		}
-	}
-	delta := planTreeDelta(p.Files, p.Entries, prev, havePrev, nodeDigest)
-	// Cleanup may remove files that are absent from the previous ship record
-	// (for example, a tracked file from an older checkout). Once cleanup has
-	// run, an incremental tar cannot restore those files. Re-send the complete
-	// snapshot so the cleanup remains authoritative without risking a partial
-	// checkout. This is intentionally conservative until cleanup can carry a
-	// verified source-manifest boundary of its own.
-	if delta.Incremental {
-		delta.Incremental = false
-		delta.Transfer = append([]string(nil), p.Files...)
-	}
-	result := SyncResult{ResolvedDestDir: dest, Incremental: delta.Incremental}
-
-	if len(delta.Delete) > 0 {
-		res, err := d.runStreaming(ctx, cfg, buildTreeDeleteCommand(dest, targetOS), ssh.StreamOptions{Run: syncRunOptions(), Stdin: nulList(delta.Delete)})
-		if err != nil {
+	var old []string
+	if known {
+		if old, result.Kept, err = d.leftOnNode(step, p, dest, delivered, committed); err != nil {
 			return SyncResult{}, err
 		}
-		if res.ExitCode != 0 {
-			return SyncResult{}, fmt.Errorf("remote removal of retired files failed (exit %d): %s", res.ExitCode, res.Stderr)
+	} else if len(have) > 0 {
+		if err := step("folder listing", buildTreeFoldersCommand(dest, targetOS), ssh.StreamOptions{OnStdoutLine: func(line string) {
+			if line = strings.TrimSpace(line); line != "" && !slices.ContainsFunc(p.Files, func(file string) bool { return strings.HasPrefix(file, line+"/") }) {
+				result.Unrecorded = append(result.Unrecorded, line)
+			}
+		}}); err != nil {
+			return SyncResult{}, err
 		}
-		result.FilesDeleted = len(delta.Delete)
 	}
-
-	if len(delta.Transfer) > 0 {
-		// Produce the tar on a background goroutine writing into a pipe; the
-		// ssh command reads the pipe as its stdin. A counting reader measures
-		// what actually crossed the wire.
+	if inTheWay, _ := leftovers(p.Files, result.Kept); len(inTheWay) > 0 {
+		return SyncResult{}, fmt.Errorf("%s was changed on that computer and is where something new has to go; move it away there and try again", nameSome(inTheWay))
+	}
+	for _, file := range transfer {
+		if now := have[file]; now != "" && !committed[file] && !delivered.sameContent(file, now) && !sameContent(p.Entries[file], now) {
+			result.Replaced = append(result.Replaced, file)
+		}
+	}
+	if len(result.Replaced) > 0 {
+		day := time.Now().Format("2006-01-02-150405")
+		if err := step("copy of files changed there", buildTreeKeepCommand(dest, targetOS, day), ssh.StreamOptions{Stdin: nulList(result.Replaced), OnStdoutLine: func(line string) {
+			if v, ok := strings.CutPrefix(strings.TrimSpace(line), syncDestMarker); ok {
+				result.KeptIn = v
+			}
+		}}); err != nil {
+			return SyncResult{}, err
+		}
+	}
+	blocking, rest := leftovers(p.Files, old)
+	remove := func(files []string) error {
+		if len(files) == 0 {
+			return nil
+		}
+		result.FilesDeleted += len(files)
+		return step("removal of retired files", buildTreeDeleteCommand(dest, targetOS), ssh.StreamOptions{Stdin: nulList(files)})
+	}
+	save := func() {
+		if records != nil {
+			// A lost record only leaves an old file behind.
+			_ = records.Save(key, delivered)
+		}
+	}
+	// Remembered before anything is sent: after an interruption the next ship
+	// still knows what may have arrived, and what may still be there.
+	for _, file := range p.Files {
+		delivered.expect(file, p.Entries[file])
+	}
+	save()
+	if err := remove(blocking); err != nil {
+		return SyncResult{}, err
+	}
+	// Files change here while they are sent. What counts as delivered is what
+	// was sent.
+	var sent map[string]string
+	if len(transfer) > 0 {
 		pr, pw := io.Pipe()
 		counter := &countingReader{r: pr}
+		packing := make(chan map[string]string, 1)
 		go func() {
-			pw.CloseWithError(writeTarStream(pw, p.RepoDir, delta.Transfer))
+			packed, _ := gzip.NewWriterLevel(pw, gzip.BestSpeed) // the level is valid
+			fingerprints, err := writeTarStream(packed, p.RepoDir, transfer)
+			if err == nil {
+				err = packed.Close()
+			}
+			pw.CloseWithError(err)
+			packing <- fingerprints
 		}()
-		res, err := d.runStreaming(ctx, cfg, buildTreeExtractCommand(dest, targetOS), ssh.StreamOptions{Run: syncRunOptions(), StdinReader: counter})
+		err := step("tar extract", buildTreeExtractCommand(dest, targetOS), ssh.StreamOptions{StdinReader: counter})
 		_ = pr.CloseWithError(io.ErrClosedPipe)
+		sent = <-packing
 		if err != nil {
 			return SyncResult{}, err
 		}
-		if res.ExitCode != 0 {
-			return SyncResult{}, fmt.Errorf("remote tar extract failed (exit %d): %s", res.ExitCode, res.Stderr)
-		}
-		result.BytesTransferred = counter.n
-		result.FilesTransferred = len(delta.Transfer)
-		// A target checkout can have tracked files from an older source layout.
-		// The pre-ship clean cannot remove those files because Git still owns
-		// them. After the complete snapshot is written, reconcile the index with
-		// the received tree and clean the now-untracked obsolete files. Ignored
-		// node-owned paths remain outside the index and are preserved.
-		if !delta.Incremental {
-			res, err := d.runStreaming(ctx, cfg, buildTreeReconcileStaleCommand(dest, targetOS), ssh.StreamOptions{Run: syncRunOptions()})
-			if err != nil {
-				return SyncResult{}, err
-			}
-			if res.ExitCode != 0 {
-				return SyncResult{}, fmt.Errorf("remote tracked-source cleanup failed (exit %d): %s", res.ExitCode, res.Stderr)
-			}
-		}
+		result.BytesTransferred, result.FilesTransferred = counter.n, len(transfer)
 	}
-
-	if digest := strings.TrimSpace(p.Digest); digest != "" {
-		res, err := d.runStreaming(ctx, cfg, buildTreeFinalizeCommand(dest, targetOS, digest), ssh.StreamOptions{Run: shortRunOptions()})
-		if err != nil {
-			return SyncResult{}, err
-		}
-		if res.ExitCode != 0 {
-			return SyncResult{}, fmt.Errorf("remote ship record failed (exit %d): %s", res.ExitCode, res.Stderr)
-		}
-		if records != nil && p.Entries != nil {
-			// A lost record only costs the next ship its incremental transfer.
-			_ = records.Save(key, shipRecord{Dest: dest, Digest: digest, Entries: p.Entries, At: time.Now().UTC()})
-		}
+	if err := remove(rest); err != nil {
+		return SyncResult{}, err
 	}
+	for _, file := range append(blocking, rest...) {
+		delete(delivered.Entries, file)
+	}
+	for _, file := range p.Files {
+		delivered.Entries[file] = p.Entries[file]
+	}
+	maps.Copy(delivered.Entries, sent)
+	save()
 	return result, nil
 }
 
+// treeStep runs one command of a ship on the node.
+type treeStep func(what, command string, opts ssh.StreamOptions) error
+
+// unchangedSinceCommit lists what the checkout over there has committed and
+// still has in that form. Without Git over there it is empty.
+func (d *sshDriver) unchangedSinceCommit(step treeStep, dest, targetOS string) (map[string]bool, error) {
+	files := map[string]bool{}
+	for _, kind := range []string{listCommitted, listChanged} {
+		if err := step("source listing", buildTreeListCommand(dest, targetOS, kind), ssh.StreamOptions{OnStdoutLine: func(line string) {
+			if line = strings.TrimSuffix(line, "\r"); line != "" && !strings.HasPrefix(line, `"`) {
+				files[line] = kind == listCommitted
+			}
+		}}); err != nil {
+			return nil, err
+		}
+	}
+	maps.DeleteFunc(files, func(_ string, unchanged bool) bool { return !unchanged })
+	return files, nil
+}
+
+// leftOnNode names what an earlier version left on the node: what Bridge
+// delivered and what the checkout there has committed. Old is still exactly
+// that and may go. Kept was changed over there since, so it stays. A new file
+// somebody made on that computer is in neither, nor is what the node owns.
+func (d *sshDriver) leftOnNode(step treeStep, p SyncParams, dest string, delivered shipRecord, committed map[string]bool) (old, kept []string, err error) {
+	policy, err := loadShipPolicy(p.RepoDir)
+	if err != nil {
+		return nil, nil, err
+	}
+	ours := make(map[string]bool, len(p.Files))
+	for _, file := range p.Files {
+		ours[file] = true
+	}
+	candidate := func(file string) bool { return !ours[file] && !policy.nodeOwned(file) && safeShipPath(file) }
+	for file := range committed {
+		if candidate(file) {
+			old = append(old, file)
+		}
+	}
+	var sent []string
+	for file := range delivered.Entries {
+		if candidate(file) && !committed[file] {
+			sent = append(sent, file)
+		}
+	}
+	if len(sent) == 0 {
+		return old, nil, nil
+	}
+	there := nodeFiles{}
+	if err := step("check of older files", buildTreeInventoryCommand(dest, p.Platform.OS), ssh.StreamOptions{Stdin: nulList(sent), OnStdoutLine: there.read}); err != nil {
+		return nil, nil, err
+	}
+	for file, now := range there {
+		if delivered.sent(file, now, p.Platform.OS) {
+			old = append(old, file)
+		} else {
+			kept = append(kept, file)
+		}
+	}
+	return old, dedupeSorted(kept), nil
+}
+
 // DetectPlatform asks the node for its kernel/architecture after first touch and
+// SendApp unpacks the package beside the app's folder and then changes places,
+// so that a cut line leaves the folder as it was.
+func (d *sshDriver) SendApp(ctx context.Context, conn Conn, target NodePlatform, app, archive, treeDir string) error {
+	// An empty treeDir is the usual place of the checkout.
+	if target.OS != "linux" || treeDir != "" && !validRemotePath(treeDir, target.OS) || !repocontract.IsScenarioSlug(app) {
+		return fmt.Errorf("an app can only be sent to the checkout of a Linux computer")
+	}
+	file, err := os.Open(archive)
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+	command := "set -e; " + posixTreePrelude(treeDir) + `; d="$dest/scenarios/"` + shellQuote(app) + `; rm -rf "$d.new"; mkdir -p "$d.new"; tar -xzf - -C "$d.new"; rm -rf "$d"; mv "$d.new" "$d"`
+	res, err := d.runStreaming(ctx, d.config(conn), command, ssh.StreamOptions{StdinReader: file, Run: syncRunOptions()})
+	if err == nil && res.ExitCode != 0 {
+		err = fmt.Errorf("remote unpack failed (exit %d): %s", res.ExitCode, res.Stderr)
+	}
+	return err
+}
+
 // normalises the result to the Go target names consumed by the shared builder.
 func (d *sshDriver) DetectPlatform(ctx context.Context, conn Conn) (NodePlatform, error) {
 	cfg := d.config(conn)
@@ -632,6 +720,39 @@ func remoteArtifactPath(dir, base, targetOS string) string {
 	return dir + "/" + base
 }
 
+// otherSourceExitCode is the "no" of vrooli version --check-source.
+const otherSourceExitCode = 3
+
+func (d *sshDriver) BuiltFrom(ctx context.Context, conn Conn, target NodePlatform, vrooli, treeDir string) (bool, error) {
+	opts := shortRunOptions()
+	opts.CommandTimeout = 3 * time.Minute
+	res, err := d.runStreaming(ctx, d.config(conn), builtFromCommand(target.OS, vrooli, treeDir), ssh.StreamOptions{Run: opts})
+	switch {
+	case err != nil:
+		return false, err
+	case res.ExitCode == 0:
+		return true, nil
+	case res.ExitCode == otherSourceExitCode:
+		return false, nil
+	}
+	return false, fmt.Errorf("the vrooli sent over could not check its files (exit %d): %s", res.ExitCode, res.Stderr)
+}
+
+func builtFromCommand(targetOS, vrooli, treeDir string) string {
+	if targetOS == "windows" {
+		return `powershell.exe -NoProfile -NonInteractive -Command "$env:VROOLI_ROOT='` + windowsPowerShellLiteral(treeDir) + `'; & '` + windowsPowerShellLiteral(vrooli) + `' version --check-source; exit $LASTEXITCODE"`
+	}
+	return "VROOLI_ROOT=" + shellQuote(treeDir) + " " + shellQuote(vrooli) + " version --check-source"
+}
+
+func (d *sshDriver) DiscardArtifacts(ctx context.Context, conn Conn, target NodePlatform, staged RemoteArtifacts) error {
+	cut := strings.LastIndexAny(staged.Vrooli, `/\`)
+	if cut <= 0 {
+		return nil
+	}
+	return d.runRemoteCommand(ctx, d.config(conn), removeRemoteDirectoryCommand(staged.Vrooli[:cut], target.OS))
+}
+
 func removeRemoteDirectoryCommand(dir, targetOS string) string {
 	if targetOS == "windows" {
 		return `powershell.exe -NoProfile -NonInteractive -Command "if(Test-Path -LiteralPath '` + windowsPowerShellLiteral(dir) + `'){Remove-Item -Recurse -Force -LiteralPath '` + windowsPowerShellLiteral(dir) + `'}"`
@@ -703,66 +824,65 @@ func windowsPowerShellLiteral(value string) string {
 // repoDir) to w. Regular files carry their content; symlinks are preserved as
 // links (git ls-files can list them). A path that vanished mid-ship is skipped
 // rather than aborting the whole onboarding.
-func writeTarStream(w io.Writer, repoDir string, files []string) error {
+func writeTarStream(w io.Writer, repoDir string, files []string) (map[string]string, error) {
+	sent := make(map[string]string, len(files))
 	tw := tar.NewWriter(w)
 	// A native-only checkout may have no assets under a required source
 	// root. Materialize those roots without uploading unrelated content.
 	if slices.Contains(files, ".vrooli/repo-contract.json") {
 		contract, err := repocontract.LoadDefault(repoDir)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		for _, dir := range contract.RootMarkers().RequiredDirs {
 			if !filepath.IsLocal(dir) {
-				return fmt.Errorf("invalid source root marker %q", dir)
+				return nil, fmt.Errorf("invalid source root marker %q", dir)
 			}
 			prefix := filepath.ToSlash(dir) + "/"
 			if !slices.ContainsFunc(files, func(f string) bool { return strings.HasPrefix(f, prefix) }) {
 				if err = tw.WriteHeader(&tar.Header{Name: prefix, Typeflag: tar.TypeDir, Mode: 0o755}); err != nil {
-					return err
+					return nil, err
 				}
 			}
 		}
 	}
+	// Each file is read once, so one that changes meanwhile goes as it was at
+	// that moment.
 	for _, rel := range files {
 		abs := filepath.Join(repoDir, rel)
 		info, err := os.Lstat(abs)
-		if err != nil {
-			if os.IsNotExist(err) {
-				continue
-			}
-			return fmt.Errorf("stat %s: %w", rel, err)
-		}
 		var link string
-		if info.Mode()&os.ModeSymlink != 0 {
-			if link, err = os.Readlink(abs); err != nil {
-				return fmt.Errorf("readlink %s: %w", rel, err)
-			}
+		var content []byte
+		switch {
+		case err != nil:
+		case info.Mode()&os.ModeSymlink != 0:
+			link, err = os.Readlink(abs)
+		case info.Mode().IsRegular():
+			content, err = os.ReadFile(abs)
+		}
+		if os.IsNotExist(err) {
+			continue
+		}
+		if err != nil {
+			return nil, fmt.Errorf("read %s: %w", rel, err)
 		}
 		hdr, err := tar.FileInfoHeader(info, link)
 		if err != nil {
-			return fmt.Errorf("tar header %s: %w", rel, err)
+			return nil, fmt.Errorf("tar header %s: %w", rel, err)
 		}
 		hdr.Name = filepath.ToSlash(rel)
-		if err := tw.WriteHeader(hdr); err != nil {
-			return fmt.Errorf("write tar header %s: %w", rel, err)
-		}
 		if info.Mode().IsRegular() {
-			f, err := os.Open(abs)
-			if err != nil {
-				if os.IsNotExist(err) {
-					continue
-				}
-				return fmt.Errorf("open %s: %w", rel, err)
-			}
-			_, cErr := io.Copy(tw, f)
-			_ = f.Close()
-			if cErr != nil {
-				return fmt.Errorf("copy %s: %w", rel, cErr)
-			}
+			hdr.Size = int64(len(content))
 		}
+		if err := tw.WriteHeader(hdr); err != nil {
+			return nil, fmt.Errorf("write tar header %s: %w", rel, err)
+		}
+		if _, err := tw.Write(content); err != nil {
+			return nil, fmt.Errorf("copy %s: %w", rel, err)
+		}
+		sent[rel] = fingerprint(info, link, content)
 	}
-	return tw.Close()
+	return sent, tw.Close()
 }
 
 // countingReader tallies the bytes read through it, so SyncTree can report how
@@ -778,11 +898,20 @@ func (c *countingReader) Read(p []byte) (int, error) {
 	return n, err
 }
 
+// longRunOptions is for the steps that take minutes. A small server that writes
+// a whole tree or builds an app, or a weak line, can be silent for a while
+// without being gone: only two minutes without any answer end such a step.
+func longRunOptions() ssh.RunOptions {
+	o := ssh.DefaultRunOptions()
+	o.ControlMaster = false
+	o.ServerAliveInterval, o.ServerAliveCountMax = 15*time.Second, 8
+	return o
+}
+
 // syncRunOptions is a non-multiplexed connection with a generous timeout — a full
 // monorepo tree is many MiB and the extract writes every file.
 func syncRunOptions() ssh.RunOptions {
-	o := ssh.DefaultRunOptions()
-	o.ControlMaster = false
+	o := longRunOptions()
 	o.CommandTimeout = 30 * time.Minute
 	o.MaxOutputBytes = 1024 * 1024
 	return o
@@ -926,8 +1055,7 @@ func (d *sshDriver) config(conn Conn) ssh.ConnectionConfig {
 // long-lived bootstrap exec gains nothing from multiplexing and must not stall
 // on the master's lifetime, so we run a plain, non-multiplexed connection.
 func bootstrapRunOptions() ssh.RunOptions {
-	o := ssh.DefaultRunOptions()
-	o.ControlMaster = false
+	o := longRunOptions()
 	o.CommandTimeout = 60 * time.Minute
 	o.MaxOutputBytes = 4 * 1024 * 1024
 	return o

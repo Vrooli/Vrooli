@@ -113,10 +113,41 @@
         "visibility": "public_via_edge",
         "readiness": {
           "type": "http",
-          "path": "/health"
+          "path": "/api/v1/health"
         }
       }
-    ]
+    ],
+    "supported_targets": [
+      {
+        "os": "linux",
+        "distribution": "ubuntu",
+        "version": "24.04",
+        "architectures": [
+          "amd64",
+          "arm64"
+        ]
+      }
+    ],
+    "persistent_data": [
+      {
+        "id": "lpbs-postgres",
+        "owner": "postgres",
+        "binding": "database:vrooli_landing_page_business_suite",
+        "backup_provider": "data-backup-manager",
+        "migration_owner": "scenario"
+      },
+      {
+        "id": "lpbs-uploads",
+        "owner": "landing-page-business-suite",
+        "binding": "dir:api/uploads",
+        "backup_provider": "data-backup-manager",
+        "migration_owner": "none"
+      }
+    ],
+    "recovery": {
+      "code_rollback": "compatible_predecessor_only",
+      "schema_strategy": "explicit_restore"
+    }
   },
   "service": {
     "category": "business_tools",

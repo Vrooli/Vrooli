@@ -11,11 +11,14 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
 
+	internalaccess "vrooli-bridge/internal/access"
 	internalartifacts "vrooli-bridge/internal/artifacts"
 	internalaudit "vrooli-bridge/internal/audit"
 	"vrooli-bridge/internal/auth"
@@ -38,6 +41,7 @@ import (
 	internalprovision "vrooli-bridge/internal/provision"
 	internalqueue "vrooli-bridge/internal/queue"
 	internalreadiness "vrooli-bridge/internal/readiness"
+	internalreadings "vrooli-bridge/internal/readings"
 	internalregistry "vrooli-bridge/internal/registry"
 	internalrelay "vrooli-bridge/internal/relay"
 	internalruns "vrooli-bridge/internal/runs"
@@ -46,10 +50,12 @@ import (
 	internalsession "vrooli-bridge/internal/session"
 
 	"github.com/vrooli/api-core/schedule"
+	"github.com/vrooli/platform-go/nodestate"
 	channelv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/channel"
 	interactivev1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/interactive"
 	sessionv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/session"
 	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/shared"
+	agentreadings "vrooli-bridge/agent/readings"
 
 	"github.com/vrooli/api-core/apihttp"
 	"github.com/vrooli/api-core/database"
@@ -68,6 +74,7 @@ import (
 	_ "modernc.org/sqlite"
 	"vrooli-bridge/pairingwords"
 
+	accessH "vrooli-bridge/handlers/access"
 	artifactsH "vrooli-bridge/handlers/artifacts"
 	attachedH "vrooli-bridge/handlers/attached"
 	auditH "vrooli-bridge/handlers/audit"
@@ -88,6 +95,7 @@ import (
 	provisionH "vrooli-bridge/handlers/provision"
 	queueH "vrooli-bridge/handlers/queue"
 	readinessH "vrooli-bridge/handlers/readiness"
+	readingsH "vrooli-bridge/handlers/readings"
 	registryH "vrooli-bridge/handlers/registry"
 	relayH "vrooli-bridge/handlers/relay"
 	runsH "vrooli-bridge/handlers/runs"
@@ -164,7 +172,7 @@ func (a registrarAdapter) RegisterNodeWithCorrelation(ctx context.Context, facts
 	return a.registerNode(ctx, facts, correlationID)
 }
 
-func (a registrarAdapter) UpdateNodeScopes(ctx context.Context, nodeID string, scopes []string) error {
+func (a registrarAdapter) writeNodeScopes(ctx context.Context, nodeID string, scopes []string) error {
 	node, err := a.svc.Get(ctx, nodeID)
 	if err != nil {
 		return err
@@ -177,6 +185,11 @@ func (a registrarAdapter) UpdateNodeScopes(ctx context.Context, nodeID string, s
 		Capabilities: node.Capabilities,
 		Scopes:       scopes,
 		Revision:     node.Revision,
+		// An update writes these too, so they are sent back as they are.
+		ConfigurationOpID:  node.ConfigurationOpID,
+		ConfigurationState: node.ConfigurationState,
+		ConfigurationAt:    node.ConfigurationAt,
+		ConfigurationUnmet: node.ConfigurationUnmet,
 	})
 	return err
 }
@@ -199,12 +212,60 @@ func (a registrarAdapter) registerNode(ctx context.Context, facts internalpairin
 	return node.ID, nil
 }
 
+func (a registrarAdapter) NodeName(ctx context.Context, nodeID string) (string, error) {
+	node, err := a.svc.Get(ctx, nodeID)
+	if err != nil {
+		return "", err
+	}
+	return node.Name, nil
+}
+
+func (a registrarAdapter) AddNodeScopes(ctx context.Context, nodeID string, scopes []string) error {
+	node, err := a.svc.Get(ctx, nodeID)
+	if err != nil {
+		return err
+	}
+	if slices.Contains(node.Scopes, "*") {
+		return nil
+	}
+	if slices.Contains(scopes, "*") {
+		return a.writeNodeScopes(ctx, nodeID, internalpairing.JoinScopes())
+	}
+	merged := slices.Clone(node.Scopes)
+	for _, scope := range scopes {
+		if !slices.Contains(merged, scope) {
+			merged = append(merged, scope)
+		}
+	}
+	if len(merged) == len(node.Scopes) {
+		return nil
+	}
+	return a.writeNodeScopes(ctx, nodeID, merged)
+}
+
 func (a registrarAdapter) FindNodeByPairingCorrelation(ctx context.Context, correlationID string) (string, error) {
 	node, err := a.svc.GetByPairingCorrelation(ctx, correlationID)
 	if err != nil {
 		return "", err
 	}
 	return node.ID, nil
+}
+
+// controlPlaneNodes names the registry records that stand for this host.
+func controlPlaneNodes(svc internalregistry.Service) func(context.Context) []string {
+	return func(ctx context.Context) []string {
+		nodes, err := svc.List(ctx)
+		if err != nil {
+			return nil
+		}
+		var ids []string
+		for _, node := range nodes {
+			if node.Kind == internalregistry.KindControlPlane && !node.Revoked() {
+				ids = append(ids, node.ID)
+			}
+		}
+		return ids
+	}
 }
 
 // cpKeyDir resolves the directory the control plane's long-lived Ed25519
@@ -215,6 +276,12 @@ func cpKeyDir() (string, error) {
 	if dir := strings.TrimSpace(os.Getenv("BRIDGE_CP_KEY_DIR")); dir != "" {
 		return dir, nil
 	}
+	return dataDir("control-plane-keys")
+}
+
+// dataDir is a directory in this scenario's own storage, in the same
+// variant-aware namespace as the database.
+func dataDir(name string) (string, error) {
 	resolver, err := storage.NewResolver(storage.ResolverConfig{
 		AppID:   "vrooli",
 		Profile: storage.ProfileAuto,
@@ -229,10 +296,10 @@ func cpKeyDir() (string, error) {
 	path, err := resolver.Path(
 		storage.Options{ScenarioID: scenarioID},
 		storage.ClassData,
-		filepath.Join("control-plane-keys", ".keep"),
+		filepath.Join(name, ".keep"),
 	)
 	if err != nil {
-		return "", fmt.Errorf("resolve control-plane key dir: %w", err)
+		return "", fmt.Errorf("resolve %s: %w", name, err)
 	}
 	return filepath.Dir(path), nil
 }
@@ -364,6 +431,11 @@ func startMDNSResponder(logger *log.Logger) *mdns.Responder {
 	txt := map[string]string{}
 	if len(candidates) > 0 {
 		txt["addresses"] = strings.Join(candidates, ",")
+	}
+	// A computer about to join shows this name, so a person can tell which
+	// Bridge it found.
+	if name, err := os.Hostname(); err == nil {
+		txt["name"] = name
 	}
 	responder := mdns.NewResponder(mdns.ResponderConfig{
 		Service:  "_vrooli-bridge._tcp.local",
@@ -576,7 +648,6 @@ func main() {
 	if err != nil {
 		log.Fatalf("resolve trust posture defaults: %v", err)
 	}
-	log.Printf("trust posture %q selects %d default Bridge execution scope(s)", posture.Posture, len(postureDefaults.NodeExecutionScopes))
 	operatorSessionStore := internaloperatorsession.NewSQLiteRepository(db)
 	var breakGlassPublic []byte
 	publicKeyPath := strings.TrimSpace(os.Getenv("VROOLI_BREAK_GLASS_PUBLIC_KEY"))
@@ -636,7 +707,6 @@ func main() {
 	}
 	grantCatalog, err := scopecatalog.BuildResilient(repoRoot)
 	var grantValidator func([]string) error
-	pairingDefaultScopes := append([]string(nil), postureDefaults.NodeExecutionScopes...)
 	if err != nil {
 		// A malformed scenario manifest must not take the fleet control plane
 		// down. Registry and health remain available for diagnosis, while all
@@ -644,9 +714,6 @@ func main() {
 		log.Printf("degraded catalog: node grants and dispatch unavailable: %v", err)
 	} else {
 		grantValidator = internalregistry.NewCatalogGrantValidator(grantCatalog)
-		if scopes, ok := internalpairing.ScopesForPreset(grantCatalog, internalpairing.PresetReadOnly); ok {
-			pairingDefaultScopes = scopes
-		}
 	}
 	registryOpts := make([]internalregistry.Option, 0, 1)
 	if grantValidator != nil {
@@ -654,6 +721,10 @@ func main() {
 	}
 	registrySvc := internalregistry.NewService(nodeLastSeen, registryOpts...)
 	registrar := registrarAdapter{svc: registrySvc}
+	// The four basics of every joined machine, held in memory. The host this
+	// API runs on is read here when it has no agent of its own reporting.
+	nodeReadings := internalreadings.NewStore(clk.Now)
+	go nodeReadings.CoverHost(context.Background(), agentreadings.New(), controlPlaneNodes(registrySvc))
 	pairingOpts := make([]internalpairing.Option, 0, 1)
 	if grantValidator != nil {
 		pairingOpts = append(pairingOpts, internalpairing.WithGrantValidator(grantValidator))
@@ -673,6 +744,7 @@ func main() {
 		}
 		return nil
 	}))
+	pairingOpts = append(pairingOpts, internalpairing.WithConnected(presenceHub.IsOnline))
 	pairingSvc := internalpairing.NewService(pairingRepo, registrar, clk, pairingOpts...)
 	// The node mutual-auth verifier reads node public keys from the pairing
 	// repository (a revoked credential reads as absent). Construct it before
@@ -807,7 +879,14 @@ func main() {
 			}
 		}
 	}
+	folderDir, err := dataDir("folder-transfers")
+	if err != nil {
+		log.Fatalf("folder transfers: %v", err)
+	}
+	folderService := artifactsH.NewFolderService(db, clk.Now, registrySvc, pairingRepo, presenceHub, cpKeypair, folderDir, logger)
+	folderService.Start(context.Background(), 20*time.Second)
 	presenceHub.SetOnlineHook(func(nodeID string) {
+		folderService.NodeOnline(nodeID)
 		if scheduler != nil {
 			scheduler.Promote(context.Background(), nodeID)
 		}
@@ -856,6 +935,10 @@ func main() {
 		log.Fatalf("resolve onboarding SSH state dir: %v", err)
 	}
 	sshSvc := onboardssh.NewService(sshStateDir)
+	checkoutCopyDir, err := internalonboard.ResolveCopyDir()
+	if err != nil {
+		log.Fatal(err)
+	}
 	cleanupSvc := cleanupH.NewService(db, clk, registrySvc, pairingSvc, presenceHub, auditStore, cpKeypair, sshSvc)
 
 	// onboard (phase 5): the orchestration tier. It drives a raw SSH host to a
@@ -873,8 +956,8 @@ func main() {
 	// picks up an optional default control-plane URL from BRIDGE_CONTROL_PLANE_URL
 	// so an operator can omit control_plane_url when the control plane knows its
 	// own public URL.
-	// Working-tree source mode ships the control plane's LOCAL tree to the node
-	// over SSH (owner development/validation mode). The snapshotter enumerates the
+	// Working-tree source mode ships a copy of the control plane's LOCAL tree to
+	// the node over SSH (owner development/validation mode). The snapshotter enumerates the
 	// same checkout the revision resolver reads (BRIDGE_CP_REPO_DIR or the process
 	// working directory). The node-revision recorder stamps the node record with the
 	// provenance the op brought it to so `nodes`/fleet UI render a dirty node loudly.
@@ -901,13 +984,14 @@ func main() {
 	desktopLinks := desktoplink.New(db, internalmachines.NewService(internalmachines.NewSQLiteRepository(db, clk)), registrySvc, sshSvc, cpKeypair, presenceHub.IsOnline, logger, updates)
 	onboardOpts := []internalonboard.Option{
 		internalonboard.WithDesktopLink(desktopLinks.ConnectPaired),
+		internalonboard.WithReturnPath(onboardH.NewReturnPath(desktopLinks)),
 		internalonboard.WithRevisionResolver(revResolver),
 		internalonboard.WithProtectionProvisioner(onboardH.NewProtectionProvisioner(cleanupSvc)),
 		internalonboard.WithCredentialStoreEscrow(onboardH.NewCredentialStoreEscrow()),
 		internalonboard.WithNodeStoreGrant(onboardH.NewNodeStoreGrantEnsurer(grantSvc, grantHandler.SyncNode)),
-		internalonboard.WithDefaultScopes(postureDefaults.NodeExecutionScopes),
-		internalonboard.WithWorkingTreeSource(internalonboard.NewWorkingTreeSource(controllerRoot)),
+		internalonboard.WithWorkingTreeSource(internalonboard.NewWorkingTreeSource(controllerRoot, checkoutCopyDir)),
 		internalonboard.WithArtifactBuilder(internalonboard.NewArtifactBuilder(sshStateDir)),
+		internalonboard.WithAppPackager(internalonboard.NewAppPackager(controllerRoot)),
 		internalonboard.WithNodeRevisionRecorder(onboardH.NewNodeRevisionRecorder(registrySvc)),
 		internalonboard.WithEndpointResolver(func(ctx context.Context) (string, string, error) {
 			selected, err := endpointStore.Resolve(ctx)
@@ -973,6 +1057,11 @@ func main() {
 		queueH.NewChannelRelayPusher(presenceHub, cpKeypair), relayBroker,
 		internalrelay.WithCommandStore(relayCommandStore),
 	)
+	accessSvc := internalaccess.NewService(internalaccess.Config{
+		Store: internalaccess.NewStore(db), Nodes: registrySvc, Send: accessH.NewSender(presenceHub, cpKeypair), Logger: logger, Now: clk.Now,
+		Health: presenceHub.Health,
+	})
+	go accessSvc.Run(context.Background())
 	scenarioBroker := internalscenario.NewBroker()
 	scenarioSvc := scenarioH.NewService(
 		registrySvc, presenceHub,
@@ -1003,7 +1092,7 @@ func main() {
 		return firstErr
 	}
 	artifactsModule, artifactReceiptRecorder, artifactService, closureShipmentService := artifactsH.Module(db, clk, registrySvc, runsSvc, nodeVerifier, logger,
-		artifactsH.NewArtifactPlacementPusher(presenceHub, cpKeypair))
+		artifactsH.NewArtifactPlacementPusher(presenceHub, cpKeypair), folderService)
 	companionCommandPusher := queueH.NewCompanionCommandPusher(presenceHub, cpKeypair)
 	companionManager := internalcompanion.NewManager(func(nodeID string) bool {
 		node, err := registrySvc.Get(context.Background(), nodeID)
@@ -1038,11 +1127,16 @@ func main() {
 		// machines: operator-intent identity and lifecycle. It references Node
 		// lineage rather than copying Registry or live Presence state.
 		machinesH.Module(db, clk, sshSvc, registrySvc, pairingSvc, presenceHub, onboardSvc, logger, interactiveNodeRevoker, desktopLinks),
+		// access: asking another computer for more rights, and answering here what
+		// others ask of this one.
+		accessH.Module(accessDeps(accessSvc, nodeVerifier, clk.Now, logger)),
 		// registry RevokeNode performs atomic revocation: durable revoke +
 		// credential destruction (pairingSvc) + live-channel drop (presenceHub).
 		registryH.Module(registrySvc, presenceHub, pairingSvc, presenceHub, watchdogConfig.PresenceStaleAfter, logger, interactiveNodeRevoker),
 		attachedH.Module(db.Primary(), logger, presenceHub),
+		readingsH.Module(nodeReadings, registrySvc, logger),
 		channelH.Module(presenceHub, nodeLastSeen, nodeVerifier, logger,
+			channelH.WithReadings(nodeReadings),
 			channelH.WithDeliveryAckRecorder(runsSvc), channelH.WithAuditSink(auditStore),
 			channelH.WithSessionManager(sessionManager, authClient, registrySvc), channelH.WithSessionPush(pushSession),
 			channelH.WithRelayResponseSink(relayBroker), channelH.WithCredentialReceiptRecorder(grantSvc),
@@ -1067,7 +1161,7 @@ func main() {
 			channelH.WithScenarioResponseSink(scenarioResponseSink{broker: scenarioBroker})),
 		cleanupH.Module(cleanupSvc, nodeVerifier, logger),
 		credentialgrantH.Module(grantHandler),
-		pairingH.Module(pairingSvc, cpKeypair.PublicKeyBase64(), pairingDefaultScopes, internalpairing.PermissionPresets(grantCatalog), nodeVerifier, logger),
+		pairingH.Module(pairingSvc, cpKeypair.PublicKeyBase64(), readinessEndpoint, internalpairing.PermissionPresets(), nodeVerifier, logger),
 		// dispatch (OT-P0-004): the allowlist gate. It reads node scopes
 		// (registrySvc), checks presence + protocol compatibility, creates durable
 		// runs (runsSvc), audits (auditStore), and submits typed jobs to the
@@ -1236,4 +1330,16 @@ func dropRedundantIndexes(ctx context.Context, db *sql.DB) error {
 		}
 	}
 	return nil
+}
+
+// accessDeps finds what the agent of this computer keeps, if it joined another.
+func accessDeps(service *internalaccess.Service, proofs accessH.ProofChecker, now func() time.Time, logger *log.Logger) accessH.Deps {
+	deps := accessH.Deps{Service: service, Proofs: proofs, Logger: logger, Now: now}
+	if home, err := os.UserHomeDir(); err == nil {
+		deps.StateDir = nodestate.DefaultStateDir(runtime.GOOS, home, os.Getenv)
+	}
+	if name, err := os.Hostname(); err == nil {
+		deps.ThisComputer = name
+	}
+	return deps
 }

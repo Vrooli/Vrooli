@@ -53,7 +53,7 @@ func admitted(r *http.Request, node string) bool {
 	switch r.URL.Path {
 	case pairing.PairingServiceRegisterEncryptionKeyProcedure, grants.CredentialGrantServiceSyncNodeGrantsProcedure,
 		presence.PresenceServiceReportHeartbeatProcedure, presence.PresenceServiceReportSessionFrameProcedure,
-		presence.PresenceServiceReportCompanionResponseProcedure, presence.PresenceServiceReportInteractiveSignalResponseProcedure,
+		presence.PresenceServiceReportCompanionResponseProcedure, presence.PresenceServiceReadServiceBinaryProcedure, presence.PresenceServiceReportInteractiveSignalResponseProcedure,
 		presence.PresenceServiceReportRelayResponseProcedure, presence.PresenceServiceReportDeliveryAckProcedure,
 		presence.PresenceServiceReportScenarioResponseProcedure, presence.PresenceServiceReportClosureShipmentReceiptProcedure,
 		presence.PresenceServiceReportArtifactReceiptProcedure, presence.PresenceServiceReportCredentialReceiptProcedure:

@@ -22,6 +22,7 @@ import (
 	"github.com/vrooli/api-core/discovery"
 	"github.com/vrooli/api-core/preflight"
 	"github.com/vrooli/api-core/server"
+	"github.com/vrooli/api-core/storage"
 
 	"github.com/gorilla/mux"
 	"github.com/rs/cors"
@@ -309,7 +310,10 @@ func (bm *BuildManager) Get(buildID string) (*ExtensionBuild, bool) {
 	bm.mu.RLock()
 	defer bm.mu.RUnlock()
 	build, exists := bm.builds[buildID]
-	return build, exists
+	if exists {
+		return cloneExtensionBuild(build), true
+	}
+	return bm.archivedRelease(buildID)
 }
 
 // List returns all builds as a slice
@@ -429,10 +433,14 @@ func (bm *BuildManager) Cleanup() {
 	// Perform removal
 	if len(toRemove) > 0 {
 		for _, buildID := range toRemove {
+			if err := bm.archiveRelease(bm.builds[buildID]); err != nil {
+				log.Printf("Keeping build %s after release archive failed: %v", buildID, err)
+				continue
+			}
 			delete(bm.builds, buildID)
 		}
 		bm.persistLocked()
-		log.Printf("Cleaned up %d old builds (total builds: %d -> %d)", len(toRemove), buildCount, len(bm.builds))
+		log.Printf("Cleaned up %d old builds (total builds: %d -> %d)", buildCount-len(bm.builds), buildCount, len(bm.builds))
 	}
 }
 
@@ -540,7 +548,7 @@ func loadConfig() *Config {
 		Port:          3201,
 		APIEndpoint:   "http://localhost:3201",
 		TemplatesPath: "../templates",
-		OutputPath:    "./data/extensions",
+		OutputPath:    filepath.Join(storage.AppDataDir("scenario-to-extension", "./data"), "extensions"),
 		Debug:         os.Getenv("DEBUG") == "true",
 	}
 

@@ -5,9 +5,12 @@ import (
 	"database/sql"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 	_ "modernc.org/sqlite"
+
+	"vrooli-bridge/internal/onboard/ssh"
 )
 
 func TestDiagnosticsTail(t *testing.T) {
@@ -73,4 +76,14 @@ func TestMigrate(t *testing.T) {
 		require.NoError(t, Migrate(ctx, d))
 	})
 
+}
+
+// A small server that writes a whole tree or builds an app answers nobody for
+// a while. The steps that are allowed minutes must live through that.
+func TestALongStepOutlivesABusyServer(t *testing.T) {
+	for name, o := range map[string]ssh.RunOptions{"sending the files": syncRunOptions(), "setting it up": bootstrapRunOptions()} {
+		silence := o.ServerAliveInterval * time.Duration(o.ServerAliveCountMax)
+		require.GreaterOrEqual(t, silence, 2*time.Minute, name)
+		require.Less(t, silence, o.CommandTimeout, name+": a server that is really gone must be noticed before the step's own end")
+	}
 }

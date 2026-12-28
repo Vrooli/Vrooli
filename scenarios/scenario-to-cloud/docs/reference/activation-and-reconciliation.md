@@ -38,7 +38,7 @@ native control plane, the autoheal scope document) travel only through
 | `workload.stop` | `cloud-target host repair --action process.stop.scoped` |
 | `release.activate` | `cloud-target release activate --release --strategy --port --data-binding --legacy-carry --legacy-root` |
 | `edge.route.apply` | `cloud-target edge route-apply --spec b64:…` |
-| `verify.readiness` | `cloud-target release list` (active pointer, no interrupted intent) + public probes |
+| `verify.readiness` | `cloud-target release list` (active pointer, no interrupted intent) + who answers under each public name ([health contract](health-contract.md#public_answer)) |
 | `release.retain_predecessor` | `cloud-target release list` (previous pointer present; rollback eligibility recorded) |
 | `workload.start` | `cloud-target release list` → `release activate --restart` of the active pointer |
 | `edge.route.retire` | `cloud-target edge route-rollback` |
@@ -99,7 +99,7 @@ stage (releases/<id>, .complete)
       commit active-release.json {active_release, previous_release, strategy, operation, fence}
       clear the intent
   → edge.route.apply (route switch only after a committed pointer)
-  → verify.readiness (pointer == plan release id, no interrupted intent, public path)
+  → verify.readiness (pointer == plan release id, no interrupted intent, visitors get this release)
   → release.retain_predecessor
 ```
 

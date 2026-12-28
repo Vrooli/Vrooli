@@ -110,11 +110,8 @@ func (r machineRepairer) Repair(ctx context.Context, machine internalmachines.Ma
 		if node.ID != currentNodeID {
 			return "", "", internalmachines.ErrInvalid{Field: "repair", Reason: fmt.Sprintf("registry returned node %q when current identity %q was requested", node.ID, currentNodeID)}
 		}
-		input.PairingScopesSet = true
-		if node.RevokedAt.IsZero() {
-			input.PairingScopes = append([]string(nil), node.Scopes...)
-		} else {
-			input.PairingScopes = []string{}
+		if !node.Revoked() {
+			input.PairingScopes = append([]string{}, node.Scopes...)
 		}
 	}
 	decision, err := r.service.StartMachineEnrollment(ctx, machine.ID, input)

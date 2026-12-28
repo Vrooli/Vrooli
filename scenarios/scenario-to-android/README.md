@@ -2,6 +2,8 @@
 
 Turn any Vrooli scenario into a distributable Android application with evidence-backed validation on emulators and physical devices.
 
+[Prepare a branded store package](docs/reference/store-preparation.md)
+
 This scenario provides
 the standard full-stack Vrooli scenario shape:
 

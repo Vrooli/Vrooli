@@ -128,6 +128,10 @@ func (s *story) end() *rentalv1.Receipt {
 // person may have attached a disk full of files to it, or an address of theirs.
 func TestWhatAPersonAttachedOutlivesTheRental(t *testing.T) {
 	for _, row := range rentable.All() {
+		// Nothing is rented from a provider of containers: Bridge cannot join one.
+		if _, container := row.New(rentable.Parts{}).(provider.ContainerHost); container {
+			continue
+		}
 		for name, loseReply := range map[string]bool{"reads fail": false, "create reply lost": true} {
 			t.Run(row.ID+"/"+name, func(t *testing.T) {
 				s := rentBlind(t, row, loseReply, nil)

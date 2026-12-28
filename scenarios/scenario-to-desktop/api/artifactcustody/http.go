@@ -42,6 +42,10 @@ func RegisterReadRoute(router *mux.Router, store *Store, middleware func(http.Ha
 			return
 		}
 		defer reader.Close()
+		if ref.Prebuild != nil && ref.Qualification.CandidateID == "" {
+			http.Error(w, "candidate has not been finalized", http.StatusConflict)
+			return
+		}
 		identity, err := json.Marshal(ref.Qualification)
 		if err != nil {
 			http.Error(w, "artifact metadata unavailable", http.StatusInternalServerError)

@@ -75,8 +75,8 @@ func (f *fakeService) ReviewHostKey(context.Context, string, string) (internalma
 }
 
 type fakeHostKeyResetter struct {
-	host string
-	port int
+	forgotten []string
+	ports     []int
 }
 
 type fakeNodeRevoker struct{ nodeID string }
@@ -130,8 +130,22 @@ func TestMachineRepairerUsesPersistedSSHTrust(t *testing.T) {
 	require.Equal(t, 2222, starter.in.Port)
 	require.Equal(t, "matthalloran8", starter.in.User)
 	require.Equal(t, "~/.vrooli/fleet/machines/m1", starter.in.CheckoutDir)
-	require.True(t, starter.in.PairingScopesSet)
 	require.Equal(t, []string{"vrooli-bridge:read", "scenario-to-cloud:read"}, starter.in.PairingScopes)
+}
+
+func TestMachineRepairerPreservesAnEmptyGrant(t *testing.T) {
+	starter := &fakeEnrollmentStarter{}
+	repairer := machineRepairer{
+		service:  starter,
+		trust:    fakeTrustReader{trust: internalmachines.TrustRecord{SSHUser: "owner"}},
+		registry: &registrymocks.FakeService{GetOut: registry.Node{ID: "old"}},
+	}
+	_, _, err := repairer.Repair(t.Context(), internalmachines.Machine{
+		ID: "machine", Locators: []internalmachines.Locator{{Kind: "hostname", Value: "work.local"}},
+		Lineage: []internalmachines.NodeLineage{{NodeID: "old", Current: true}},
+	})
+	require.NoError(t, err)
+	require.Equal(t, []string{}, starter.in.PairingScopes)
 }
 
 func TestMachineRepairerRejectsRegistryIdentityMismatchBeforePairing(t *testing.T) {
@@ -183,8 +197,9 @@ func (f *fakeNodeRevoker) RevokeMachineNode(_ context.Context, target registry.E
 	return nil
 }
 
-func (f *fakeHostKeyResetter) ForgetHostKey(host string, port int) error {
-	f.host, f.port = host, port
+func (f *fakeHostKeyResetter) ForgetHost(host string, port int) error {
+	f.forgotten = append(f.forgotten, host)
+	f.ports = append(f.ports, port)
 	return nil
 }
 
@@ -321,14 +336,29 @@ func TestHandler_ArchiveRecordsMachineScopedAudit(t *testing.T) {
 	require.Equal(t, "owner-1", audit.events[0].Actor)
 }
 
+func TestHandler_RemovingAMachineForgetsItsHostKey(t *testing.T) {
+	svc := &fakeService{removeOut: internalmachines.Machine{ID: "m1", Locators: []internalmachines.Locator{{Kind: "ip", Value: "203.0.113.7"}}}}
+	resetter := &fakeHostKeyResetter{}
+	h := NewConnectHandler(Deps{Service: svc, HostKeyResetter: resetter})
+	_, err := h.RemoveMachine(machineOwnerContext(), connect.NewRequest(&machinesv1.RemoveMachineRequest{Id: "m1", Version: 1}))
+	require.NoError(t, err)
+	require.Equal(t, []string{"203.0.113.7"}, resetter.forgotten)
+	require.Equal(t, []int{0}, resetter.ports, "with no known port every pin of the address goes")
+
+	// Another computer may answer on another port of the same address.
+	svc.trustOut, resetter.ports = internalmachines.TrustRecord{MachineID: "m1", SSHPort: 40022}, nil
+	_, err = h.RemoveMachine(machineOwnerContext(), connect.NewRequest(&machinesv1.RemoveMachineRequest{Id: "m1", Version: 1}))
+	require.NoError(t, err)
+	require.Equal(t, []int{40022}, resetter.ports)
+}
+
 func TestHandler_ReviewHostKeyResetsOnlyMachineLocatorPin(t *testing.T) {
 	svc := &fakeService{getOut: internalmachines.Machine{ID: "m1", Locators: []internalmachines.Locator{{Kind: "hostname", Value: "host.example"}}}, reviewOut: internalmachines.TrustRecord{MachineID: "m1", HostKeyFingerprint: "SHA256:new", HostKeyState: internalmachines.HostKeyVerified}}
 	resetter := &fakeHostKeyResetter{}
 	h := NewConnectHandler(Deps{Service: svc, HostKeyResetter: resetter})
 	resp, err := h.ReviewMachineHostKey(machineOwnerContext(), connect.NewRequest(&machinesv1.ReviewMachineHostKeyRequest{MachineId: "m1", ReplacementHostKeyFingerprint: "SHA256:new"}))
 	require.NoError(t, err)
-	require.Equal(t, "host.example", resetter.host)
-	require.Equal(t, 22, resetter.port)
+	require.Equal(t, []string{"host.example"}, resetter.forgotten)
 	require.Equal(t, "SHA256:new", resp.Msg.Trust.HostKeyFingerprint)
 }
 

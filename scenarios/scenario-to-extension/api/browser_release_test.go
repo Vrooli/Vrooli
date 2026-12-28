@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"net/http"
 	"os"
@@ -43,14 +44,39 @@ func TestBrowserExtensionReleaseAndPolicyHandlersBuy(t *testing.T) {
 	if build.Status != ExtensionBuildReady {
 		t.Fatalf("build status=%s errors=%v", build.Status, build.ErrorLog)
 	}
-	manager := NewBuildManager()
+	// Exercise the same handlers after both history expiry and restart.
+	state := filepath.Join(t.TempDir(), ".builds.json")
+	manager := NewBuildManager(state)
+	old := time.Now().Add(-2 * time.Hour)
+	build.CompletedAt = &old
 	if err := manager.Add(build); err != nil {
 		t.Fatal(err)
+	}
+	manager.Cleanup()
+	if manager.Count() != 0 {
+		t.Fatal("expired build still in history")
+	}
+	manager = NewBuildManager(state)
+	if _, err := manager.VerifyBrowserExtensionArtifact(build.BuildID, strings.Repeat("0", 64)); err == nil {
+		t.Fatal("archived release accepted wrong digest")
 	}
 	original := buildManager
 	buildManager = manager
 	defer func() { buildManager = original }()
 
+	download, err := executeRequest(downloadExtensionHandler, HTTPTestRequest{
+		Method: http.MethodGet, Path: "/api/v1/extension/download/" + build.BuildID, URLVars: map[string]string{"build_id": build.BuildID},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := os.ReadFile(build.ArtifactPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if download.Code != http.StatusOK || !bytes.Equal(download.Body.Bytes(), want) {
+		t.Fatalf("archived release download differs, status %d", download.Code)
+	}
 	response, err := executeRequest(browserExtensionReleaseHandler, HTTPTestRequest{
 		Method:  http.MethodGet,
 		Path:    "/api/v1/extension/artifact/" + build.BuildID + "/release?expected_digest=" + build.ArtifactSHA256 + "&chrome_store_url=https%3A%2F%2Fchromewebstore.google.com%2Fdetail%2Foverride%2Fxyz",
@@ -106,5 +132,23 @@ func TestBrowserExtensionReleaseAndPolicyHandlersBuy(t *testing.T) {
 	}
 	if badRelease.Code != http.StatusBadRequest {
 		t.Fatalf("insecure store URL status = %d", badRelease.Code)
+	}
+}
+
+func TestFailedArchivePreservesBuild(t *testing.T) {
+	root := t.TempDir()
+	state := filepath.Join(root, ".builds.json")
+	manager := NewBuildManager(state)
+	old := time.Now().Add(-2 * time.Hour)
+	build := &ExtensionBuild{BuildID: "retain", Status: ExtensionBuildReady, ArtifactPath: "release.zip", CompletedAt: &old}
+	if err := manager.Add(build); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, ".releases"), nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	manager.Cleanup()
+	if manager.Count() != 1 || NewBuildManager(state).Count() != 1 {
+		t.Fatal("failed archive discarded the only receipt")
 	}
 }

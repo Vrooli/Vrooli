@@ -4,16 +4,19 @@ import { ArrowRight, Check, Compass, RotateCw } from 'lucide-react';
 import { SiteShell } from './SiteShell';
 import { useSiteIdentity } from './useSiteIdentity';
 import { siteCopy } from './siteCopy';
+import { accountFor, householdApp } from '../../../shared/lib/household';
+import { useCheckoutReturn } from '../../../shared/lib/checkoutReturn';
 import { Markdown } from './Markdown';
 import { parseMarkdown, slugify } from './markdownParse';
 import { defaultLegalMarkdown, renderLegalTokens, type LegalDocumentKind } from './legalTemplates';
 
-type ThankYouKind = 'message' | 'refund' | 'checkout' | 'waitlist' | 'credits';
+type ThankYouKind = 'message' | 'refund' | 'checkout' | 'household' | 'waitlist' | 'credits';
 
 export function ThankYouPage() {
   const [params] = useSearchParams();
+  useCheckoutReturn(params.get('session_id'));
   const requested = params.get('type') ?? (params.get('checkout') === 'success' ? 'checkout' : 'message');
-  const kind: ThankYouKind = (['message', 'refund', 'checkout', 'waitlist', 'credits'] as const).find(value => value === requested) ?? 'message';
+  const kind: ThankYouKind = (['message', 'refund', 'checkout', 'household', 'waitlist', 'credits'] as const).find(value => value === requested) ?? 'message';
   // A purchase started in one of our apps returns here; the app notices the
   // new balance on its own, so the visitor only needs to go back to it.
   const fromApp = kind === 'credits' && params.get('origin') === 'app';
@@ -24,11 +27,12 @@ export function ThankYouPage() {
   return <SiteShell meta={{ title: copy.title, description: copy.description, noindex: true }} width="narrow" identity={identity}>
     <section className="site-card site-status-card" aria-labelledby={`${id}-heading`} data-thank-you={kind}>
       <span className="site-status-mark site-status-success" aria-hidden="true"><Check /></span>
-      <p className="eyebrow">{copy.eyebrow}</p>
       <h1 id={`${id}-heading`}>{message.heading}</h1>
       <p className="site-lede">{message.body}</p>
       {!fromApp && <div className="site-actions">
-        {kind === 'checkout' || kind === 'credits'
+        {kind === 'household'
+          ? <Link className="button button-primary" to={accountFor(householdApp(params.get('app')))}>Find my license<ArrowRight aria-hidden="true" /></Link>
+          : kind === 'checkout' || kind === 'credits'
           ? <Link className="button button-primary" to="/account">{copy.account}<ArrowRight aria-hidden="true" /></Link>
           : <Link className="button button-primary" to="/">{copy.home}<ArrowRight aria-hidden="true" /></Link>}
         {(kind === 'checkout' || kind === 'credits') && <Link className="button button-secondary" to="/">{copy.home}</Link>}
@@ -60,7 +64,6 @@ export function LegalPage({ kind }: { kind: LegalDocumentKind }) {
   }, [hash, identity.loading]);
   return <SiteShell meta={{ title: copy.title, description: copy.description }} width="reading" identity={identity}>
     <header className="site-hero site-legal-hero">
-      <p className="eyebrow">{siteCopy.legal.eyebrow}</p>
       <h1 id={`${id}-heading`}>{copy.title}</h1>
       {formattedDate && <p className="site-legal-meta">{siteCopy.legal.effective} <time dateTime={effectiveDate}>{formattedDate}</time></p>}
     </header>
@@ -90,7 +93,6 @@ export function NotFoundPage() {
   }, []);
   return <SiteShell meta={{ title: copy.title, description: copy.description, noindex: true }} width="narrow">
     <section className="site-status-card site-not-found" aria-labelledby={`${id}-heading`} data-testid="landing-experience-surface" data-experience-surface="public-landing" data-experience-state="not-found" data-http-status="404">
-      <p className="site-status-code" aria-hidden="true">{copy.code}</p>
       <span className="site-status-mark" aria-hidden="true"><Compass /></span>
       <h1 id={`${id}-heading`}>{copy.heading}</h1>
       <p className="site-lede">{copy.body}</p>

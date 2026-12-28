@@ -155,14 +155,14 @@ func TestRequiredBundleResourcesUsesSharedClosureForEmbeddedPeerUnion(t *testing
 		mustMkdirAll(t, filepath.Join(scenario.path, ".vrooli"))
 		mustWriteFile(t, filepath.Join(scenario.path, ".vrooli", "service.json"), []byte(scenario.manifest), 0o644)
 	}
-	resources, fallbacks, digest, err := requiredBundleResources(demo)
+	resources, fallbacks, deferred, digest, err := requiredBundleResources(demo)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Join(resources, ",") != "cache,db" || strings.Join(fallbacks["db"], ",") != "db-lite" || digest == "" {
+	if len(deferred) != 0 || strings.Join(resources, ",") != "cache,db" || strings.Join(fallbacks["db"], ",") != "db-lite" || digest == "" {
 		t.Fatalf("shared closure projection = resources %v fallbacks %v digest %q", resources, fallbacks, digest)
 	}
-	again, _, againDigest, err := requiredBundleResources(demo)
+	again, _, _, againDigest, err := requiredBundleResources(demo)
 	if err != nil || strings.Join(again, ",") != strings.Join(resources, ",") || againDigest != digest {
 		t.Fatalf("closure was not stable: resources %v digest %q err %v", again, againDigest, err)
 	}
@@ -584,5 +584,22 @@ func writeTestReleaseSignature(t *testing.T, root, artifactRoot string, checksum
 	envelope := []byte(`{"schema_version":"v1","key_id":"fixture","algorithm":"rsa-pkcs1v15-sha256","signature":"` + base64.StdEncoding.EncodeToString(signature) + `"}`)
 	if err := os.WriteFile(filepath.Join(artifactRoot, "release-manifest.sig.json"), envelope, 0o644); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestRequiredBundleResourcesDefersOnlyUnsharedIgnoredServices(t *testing.T) {
+	root := t.TempDir()
+	for name, manifest := range map[string]string{
+		"app":    `{"dependencies":{"scenarios":{"extra":{"bundle_policy":"embed","startup_policy":"ignore","required":false},"needed":{"bundle_policy":"embed","startup_policy":"must_start"}}}}`,
+		"extra":  `{"dependencies":{"resources":{"connector":{"required":true,"enabled":true},"db":{"required":true,"enabled":true}}}}`,
+		"needed": `{"dependencies":{"resources":{"db":{"required":true,"enabled":true}}}}`,
+	} {
+		dir := filepath.Join(root, name, ".vrooli")
+		mustMkdirAll(t, dir)
+		mustWriteFile(t, filepath.Join(dir, "service.json"), []byte(manifest), 0600)
+	}
+	resources, _, deferred, _, err := requiredBundleResources(filepath.Join(root, "app"))
+	if err != nil || len(resources) != 2 || len(deferred) != 1 || !deferred["connector"] {
+		t.Fatalf("resources=%v deferred=%v err=%v", resources, deferred, err)
 	}
 }

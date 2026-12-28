@@ -54,10 +54,7 @@ and mirrors `api-core/health.Response` field-for-field.
 
 ## Domain endpoints
 
-> **Status: planned surface.** This section documents the API this
-> scenario is contracted to expose, derived from `PRD.md` and
-> `docs/concepts/DOMAINS.md`. No handler is implemented yet, and this
-> document is marked `draft` in `docs/manifest.json` to say so.
+The domain tables include planned operations. The package publication routes below are implemented HTTP projections.
 > Regenerate it from the proto once the first domain ships.
 
 Each product domain exposes its endpoints under
@@ -122,15 +119,55 @@ scenario and are load-bearing:
 
 ### `distribution` — `DistributionService`
 
-| Method | Purpose | Notes |
+Provision the declared read-only `scenario-to-plugin-deployment-reader` service identity through Scenario Authenticator. Configure `DEPLOYMENT_MANAGER_API_BASE` and map each scenario to its actual Deployment Manager profile ID in `PLUGIN_DEPLOYMENT_PROFILES` (a JSON object keyed by scenario). Missing mappings refuse publication before the gate call.
+
+Preview setup with `scenario-authenticator service-principals sync --only scenario-to-plugin-deployment-reader`. This scope requires a password-authenticated administrator under the current issuance policy. The builder checks the credential authority on the next request after issuance. No builder restart is required.
+
+| Method | Purpose | Result |
 |---|---|---|
-| `ReportVerdict` | Emit the `TargetVerdict` to `deployment-manager`. | Evidence references only; never artifact bytes. |
-| `Publish` | Publish a rehearsed package to selected channels. | `failed_precondition` without a passing release decision for the same source commit. Per-channel outcomes; no implicit rollback. |
-| `GetPublication` | Per-channel publication state for one package. | A channel is `published` only after retrieval confirmation. |
-| `Revoke` | Withdraw a published version from every channel that received it. | Deliberately not gated on a release decision. Idempotent. |
-| `GetRevocation` | Revocation state, including `revoked_partial` and the channels still carrying the artifact. | |
-| `ListChannels` | Configured channel adapters and their capabilities. | Includes whether a channel supports withdrawal. |
-| `GetAttribution` | Per-plugin, per-channel install and referrer counts. | Aggregates only — no IPs, user ids, or fingerprints. |
+| `Publish` | Push a managed, attested package to the configured OCI registry | Requires a passing decision matching the package profile and source revision. Confirms the retrieved digest and evidence. |
+| `Revoke` | Enumerate recorded registry channels for manual removal | Returns `complete=false` and `withdrawn=false` per channel. The registry and local publication history stay unchanged. Missing history storage returns unavailable. |
+
+#### Package publication over HTTP
+
+Deployment Manager uses the same API authentication as the other package routes.
+Both operations require durable history. The package ID is the 16 lowercase hex
+characters returned by composition.
+
+`POST /api/v1/package/{id}/publication` checks the approved target before contacting
+the release gate. Send all six fields. The requested `profile_id` must match the entry
+for this scenario in `PLUGIN_DEPLOYMENT_PROFILES`. A different profile for the same
+scenario is refused before any release decision is requested. The coordinate must exactly match the
+manifest URL derived from `PLUGIN_REGISTRY` and the OCI tag.
+
+```json
+{
+  "profile_id": "profile-1",
+  "scenario": "hello-plugin",
+  "source_revision": "a123456789abcdef0123456789abcdef01234567",
+  "digest": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+  "channel": "stable",
+  "coordinate": "https://registry.example/v2/team/plugins/manifests/stable"
+}
+```
+
+The same Publish operation handles this route and `POST /api/v1/publish`.
+A 200 can include a refusal. Require `published: true` and check the returned
+digest and coordinate. The registry must accept same-origin blob uploads.
+Redirects and off-origin upload locations are rejected.
+
+`GET /api/v1/package/{id}/publication?channel=stable` returns the five saved
+fields above (excluding the request-only `profile_id`) plus `package_id` and boolean `listed`. Each call reads the configured
+registry. A positive observation requires one plugin layer with the saved archive
+digest and matching package ID, scenario, revision and channel annotations.
+Missing tags, replaced tags and legacy manifests without those annotations
+return `listed: false`. This checks manifest identity only. It does not download
+the archive or reverify attestations.
+
+Invalid inputs return 400. Missing publication history for the channel returns
+404, local identity or destination conflicts return 409, and registry read
+failures return 502. Missing configuration or unavailable history storage can
+return 503. Treat these errors as unavailable evidence.
 
 ---
 

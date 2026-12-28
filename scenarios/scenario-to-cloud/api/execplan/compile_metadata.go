@@ -77,13 +77,22 @@ func totalDowntime(actions []Action) int {
 }
 
 func targetScenarioIDs(manifest domain.CloudManifest) []string {
-	ids := sortedUnique(manifest.Bundle.Scenarios)
+	// Activation follows the declared dependency snapshot. The bundle may
+	// carry extra source-only modules (for example a Go module another
+	// scenario replaces locally), and those must not become running services.
+	ids := sortedUnique(manifest.Dependencies.Scenarios)
+	if len(ids) == 0 {
+		ids = sortedUnique(manifest.Bundle.Scenarios)
+	}
 	// Autoheal is delivered and configured as a host safeguard, but its API is
 	// an auxiliary service. A monitor startup failure must not prevent the
 	// primary application release from activating on a constrained target.
 	ids = slices.DeleteFunc(ids, func(id string) bool { return id == "vrooli-autoheal" })
 	if len(ids) == 0 {
 		ids = sortedUnique([]string{manifest.Scenario.ID})
+	}
+	if !slices.Contains(ids, manifest.Scenario.ID) {
+		ids = sortedUnique(append(ids, manifest.Scenario.ID))
 	}
 	return ids
 }
@@ -182,7 +191,22 @@ func dataBindingSpecs(in CompileInputs) []string {
 func engineBindingSpecs(in CompileInputs) []string {
 	var out []string
 	if in.Closure != nil {
+		// A resource-level wildcard binding (database:*) describes the whole
+		// resource, not a single backupable database. When the deployment
+		// also declares specific databases for that owner, capture the
+		// specific bindings instead of asking pg_dump for database "*".
+		specificOwners := map[string]bool{}
 		for _, data := range in.Closure.PersistentData {
+			kind, locator, ok := strings.Cut(strings.TrimSpace(data.Binding), ":")
+			if ok && (kind == "database" || kind == "schema") && !strings.Contains(locator, "*") {
+				specificOwners[strings.TrimSpace(data.Owner)] = true
+			}
+		}
+		for _, data := range in.Closure.PersistentData {
+			_, locator, ok := strings.Cut(strings.TrimSpace(data.Binding), ":")
+			if ok && strings.Contains(locator, "*") && specificOwners[strings.TrimSpace(data.Owner)] {
+				continue
+			}
 			out = append(out, data.ID+":"+strings.TrimSpace(data.Binding)+":"+strings.TrimSpace(data.Owner)+":"+strings.TrimSpace(data.MigrationOwner))
 		}
 	}

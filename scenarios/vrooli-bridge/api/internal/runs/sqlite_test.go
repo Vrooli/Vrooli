@@ -84,8 +84,12 @@ func TestSQLiteRepository_CancellationStateRoundTrips(t *testing.T) {
 	created, err := repo.Create(ctx, runs.Run{NodeID: "n1", Verb: "scenario test"})
 	require.NoError(t, err)
 
-	require.NoError(t, created.TransitionStatus(runs.StatusPushed))
-	require.NoError(t, created.TransitionStatus(runs.StatusCancelRequested))
+	// Each edge is persisted: the repository checks the move from the stored state.
+	for _, next := range []runs.RunStatus{runs.StatusPushed, runs.StatusCancelRequested} {
+		require.NoError(t, created.TransitionStatus(next))
+		created, err = repo.Update(ctx, created)
+		require.NoError(t, err)
+	}
 	require.NoError(t, created.TransitionStatus(runs.StatusUncertain))
 	created.CancelRequestedAt = clk.Now()
 	created.CancellationConfirmed = false
@@ -107,9 +111,22 @@ func TestSQLiteRepository_RejectsIllegalStatusTransition(t *testing.T) {
 	run, err := repo.Create(context.Background(), runs.Run{NodeID: "n1", Verb: "scenario test"})
 	require.NoError(t, err)
 
+	run.Status = runs.StatusUncertain
+	_, err = repo.Update(context.Background(), run)
+	require.Error(t, err, "work that was never delivered cannot have an unknown outcome")
+}
+
+// A delivery whose lease ran out is queued again, and the node's own result for
+// the first delivery still counts.
+func TestSQLiteRepository_RequeuedRunAcceptsTheNodesResult(t *testing.T) {
+	d, clk := newSchemaDB(t)
+	repo := runs.NewSQLiteRepository(d, clk)
+	run, err := repo.Create(context.Background(), runs.Run{NodeID: "n1", Verb: "scenario test"})
+	require.NoError(t, err)
+
 	run.Status = runs.StatusPassed
 	_, err = repo.Update(context.Background(), run)
-	require.Error(t, err, "queued work cannot skip directly to a terminal result")
+	require.NoError(t, err)
 }
 
 func TestSQLiteRepository_RejectsUnknownPersistedStatus(t *testing.T) {

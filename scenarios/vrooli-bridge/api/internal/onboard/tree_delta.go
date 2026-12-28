@@ -1,25 +1,20 @@
 package onboard
 
-// A working-tree ship updates the node's checkout IN PLACE. It writes the files
-// that changed since the previous ship, deletes only the files an earlier ship
-// delivered and the new snapshot no longer contains, and leaves everything else
-// alone. Everything else includes every gitignored path the node itself owns:
-// scenario SQLite databases under scenarios/*/data, build outputs, node_modules,
-// and the checkout's .git directory.
+// A working-tree ship makes the node's checkout equal to the snapshot IN PLACE.
+// The node says which of the files it already has, only the others are sent, and
+// what an earlier version left behind is removed afterwards. So a ship that
+// breaks off costs only what was still missing, and a running node is never
+// without its source in between.
 //
-// The previous design extracted the snapshot into a staging directory and swapped
-// it over the checkout. Because a snapshot never contains ignored files, every
-// ship deleted every in-tree scenario database on the node and left running
-// services with a deleted working directory (2026-09-15, minimouse: 13 scenarios
-// reporting "unable to open database file" after a month of ships).
+// Removed is only what Bridge delivered, or what the checkout there has
+// committed, and only while it is still exactly that. Everything else stays: a
+// file somebody changed or made on that computer, every ignored path (databases,
+// build output, node_modules), what the contract leaves out of a copy, and .git.
+// A former design swapped the whole directory and deleted 13 databases that way
+// (2026-09-15).
 //
-// The control plane records what it delivered to each node directory
-// (shipRecord). The node keeps only the digest of the last complete ship. When
-// the two digests agree, the next ship transfers only changed files; when they
-// disagree (first ship, interrupted ship, or a record lost on the control
-// plane), every file is transferred again. Deletions always come from the
-// control plane's record, so they can only ever name a path Bridge itself put
-// there.
+// What was delivered to each node directory is remembered here (shipRecord).
+// Without that record nothing is removed.
 
 import (
 	"bytes"
@@ -30,21 +25,62 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"sort"
+	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 )
 
-// syncDigestMarker prefixes the probe's report of the node's last complete ship.
-const syncDigestMarker = "VBSYNCDIGEST="
+// The node's answer about the files it has: a line of sha256sum for each one,
+// one line with the first marker for each one that may be run, and for a link the
+// second one with its target, a tab and its name.
+const (
+	syncExecMarker = "VBSYNCEXEC="
+	syncLinkMarker = "VBSYNCLINK="
+)
 
-// shipRecord is what the control plane last delivered to one node directory.
+var syncHashLine = regexp.MustCompile(`^([0-9a-f]{64}) [ *](.+)$`)
+
+// shipRecord is what the control plane delivered to one node directory.
 type shipRecord struct {
-	Dest    string            `json:"dest"`
-	Digest  string            `json:"digest"`
+	Dest string `json:"dest"`
+	// Entries maps a file to its fingerprint, or to several with spaces between
+	// them after a ship that broke off: any of them may be there.
 	Entries map[string]string `json:"entries"`
 	At      time.Time         `json:"at"`
+}
+
+// expect notes that this version of the file is about to be sent.
+func (r shipRecord) expect(file, fingerprint string) {
+	if before := strings.Fields(r.Entries[file]); !slices.Contains(before, fingerprint) {
+		r.Entries[file] = strings.Join(append(before, fingerprint), " ")
+	}
+}
+
+// sent says whether what the node has now is what was delivered.
+func (r shipRecord) sent(file, now, targetOS string) bool {
+	return slices.ContainsFunc(strings.Fields(r.Entries[file]), func(fingerprint string) bool {
+		return asOn(targetOS, fingerprint) == now
+	})
+}
+
+// sameContent is sent without the executable bit, which setup may change.
+func (r shipRecord) sameContent(file, now string) bool {
+	return slices.ContainsFunc(strings.Fields(r.Entries[file]), func(fingerprint string) bool { return sameContent(fingerprint, now) })
+}
+
+// sameContent compares two fingerprints without the executable bit.
+func sameContent(a, b string) bool {
+	return len(a) > 2 && len(b) > 2 && a[0] == b[0] && a[2:] == b[2:]
+}
+
+// asOn is a fingerprint as the node reports it: Windows knows no executable bit.
+func asOn(targetOS, fingerprint string) string {
+	if targetOS == "windows" {
+		return strings.Replace(fingerprint, "fx:", "f-:", 1)
+	}
+	return fingerprint
 }
 
 // shipRecordStore persists ship records on the control plane.
@@ -104,56 +140,70 @@ func shipRecordKey(conn Conn, dest string) string {
 	return hex.EncodeToString(sum[:16])
 }
 
-// treeDelta is the work one ship does on the node.
-type treeDelta struct {
-	// Transfer is the repo-relative files to write.
-	Transfer []string
-	// Delete is the repo-relative files an earlier ship delivered that the new
-	// snapshot no longer contains.
-	Delete []string
-	// Incremental reports that Transfer holds only the changed files.
-	Incremental bool
+// nodeFiles is what a node has of the snapshot: path to fingerprint, in the
+// form of digestFileEntries.
+type nodeFiles map[string]string
+
+// read takes in one line of the node's answer. A name sha256sum has to escape
+// is not understood, so that file is sent again.
+func (n nodeFiles) read(line string) {
+	line = strings.TrimSuffix(line, "\r")
+	if name, ok := strings.CutPrefix(line, syncExecMarker); ok {
+		if known, ok := n[name]; ok {
+			n[name] = strings.Replace(known, "f-:", "fx:", 1)
+		}
+		return
+	}
+	if link, ok := strings.CutPrefix(line, syncLinkMarker); ok {
+		if target, name, ok := strings.Cut(link, "\t"); ok {
+			sum := sha256.Sum256([]byte(target))
+			n[name] = "l-:" + hex.EncodeToString(sum[:])
+		}
+		return
+	}
+	if m := syncHashLine.FindStringSubmatch(line); m != nil {
+		n[m[2]] = "f-:" + m[1]
+	}
 }
 
-// planTreeDelta compares the new snapshot with the previous ship. entries maps
-// each snapshot file to its content fingerprint; a nil map disables the
-// incremental comparison and transfers every file.
-func planTreeDelta(files []string, entries map[string]string, prev shipRecord, havePrev bool, nodeDigest string) treeDelta {
-	current := make(map[string]struct{}, len(files))
+// missing returns the files the node lacks or has in another form.
+func (n nodeFiles) missing(files []string, entries map[string]string, targetOS string) []string {
+	var out []string
 	for _, file := range files {
-		current[file] = struct{}{}
-	}
-	var delta treeDelta
-	if havePrev {
-		for file := range prev.Entries {
-			if _, keep := current[file]; keep || !safeShipPath(file) {
-				continue
-			}
-			delta.Delete = append(delta.Delete, file)
-		}
-		sort.Strings(delta.Delete)
-	}
-	delta.Incremental = havePrev && entries != nil && nodeDigest != "" && nodeDigest == prev.Digest
-	if !delta.Incremental {
-		delta.Transfer = append([]string(nil), files...)
-		return delta
-	}
-	for _, file := range files {
-		if fingerprint, ok := entries[file]; !ok || fingerprint != prev.Entries[file] || mustRefreshOnEveryShip(file) {
-			delta.Transfer = append(delta.Transfer, file)
+		want := asOn(targetOS, entries[file])
+		if want == "" || n[file] != want {
+			out = append(out, file)
 		}
 	}
-	return delta
+	return out
 }
 
-// setup materializes the selected Proto artifact over packages/proto/gen. That
-// node-owned mutation can make a previously delivered working-tree file stale
-// without changing the Bridge ship record. Re-send the Go contracts on every
-// working-tree ship so setup cannot hide the operator's dirty contract from the
-// next bootstrap/build.
-func mustRefreshOnEveryShip(file string) bool {
-	const prefix = "packages/proto/gen/go/"
-	return strings.HasPrefix(filepath.ToSlash(file), prefix)
+// leftovers splits what is to be removed from the node: first what stands in
+// the way of a new file (a file where a folder is needed, or the reverse), and
+// after the transfer all the rest.
+func leftovers(files, candidates []string) (before, after []string) {
+	current, folders := make(map[string]bool, len(files)), map[string]bool{}
+	for _, file := range files {
+		current[file] = true
+		for dir := path.Dir(file); dir != "." && !folders[dir]; dir = path.Dir(dir) {
+			folders[dir] = true
+		}
+	}
+	for _, old := range dedupeSorted(candidates) {
+		if current[old] || !safeShipPath(old) {
+			continue
+		}
+		blocks := folders[old]
+		for dir := path.Dir(old); dir != "." && !blocks; dir = path.Dir(dir) {
+			blocks = current[dir]
+		}
+		if blocks {
+			before = append(before, old)
+		} else {
+			after = append(after, old)
+		}
+	}
+	return before, after
 }
 
 // safeShipPath accepts only a clean relative path inside the checkout. Records
@@ -194,70 +244,79 @@ func posixTreePrelude(destDir string) string {
 	if d := strings.TrimSpace(destDir); d != "" {
 		assign = "dest=" + shellQuote(d)
 	}
-	return assign + `; parent=$(dirname "$dest"); base=$(basename "$dest"); marker="$parent/.$base.bridge-ship-digest"`
+	return assign + `; parent=$(dirname "$dest"); base=$(basename "$dest")`
 }
 
-// buildTreeProbeCommand ensures the destination exists, removes staging and
-// backup directories left by the retired swap design, and reports the
-// destination plus the node's last complete ship digest.
+// buildTreeProbeCommand ensures the destination exists, removes what retired
+// designs left beside it, and reports the destination.
 func buildTreeProbeCommand(destDir, targetOS string) string {
 	if targetOS == "windows" {
-		return windowsTreeCommand(destDir, `New-Item -ItemType Directory -Force -Path $dest | Out-Null; Get-ChildItem -Force -LiteralPath $parent -Directory -Filter ('.'+$base+'.bridge-*') | Remove-Item -Recurse -Force; [Console]::WriteLine('`+syncDestMarker+`'+$dest); if(Test-Path -LiteralPath $marker){[Console]::WriteLine('`+syncDigestMarker+`'+(Get-Content -Raw -LiteralPath $marker).Trim())}`)
+		return windowsTreeCommand(destDir, `New-Item -ItemType Directory -Force -Path $dest | Out-Null; Get-ChildItem -Force -LiteralPath $parent -Filter ('.'+$base+'.bridge-*') | Remove-Item -Recurse -Force; [Console]::WriteLine('`+syncDestMarker+`'+$dest)`)
 	}
-	return posixTreePrelude(destDir) + `; mkdir -p "$dest" && find "$parent" -maxdepth 1 -type d \( -name ".$base.bridge-sync-*" -o -name ".$base.bridge-old-*" \) -exec rm -rf {} + ; printf '` + syncDestMarker + `%s\n' "$dest"; if [ -f "$marker" ]; then printf '` + syncDigestMarker + `%s\n' "$(cat "$marker")"; fi`
+	return posixTreePrelude(destDir) + `; mkdir -p "$dest" && find "$parent" -maxdepth 1 \( -name ".$base.bridge-sync-*" -o -name ".$base.bridge-old-*" -o -name ".$base.bridge-ship-digest" \) -exec rm -rf {} + ; printf '` + syncDestMarker + `%s\n' "$dest"`
 }
 
-// buildTreeCleanStaleCommand removes non-ignored files from a target checkout
-// before an authoritative working-tree ship. It first removes the old index
-// entries from Git's view; otherwise git clean cannot remove tracked files from
-// an older source layout. It deliberately never uses -x, so ignored node-owned
-// data is preserved.
-func buildTreeCleanStaleCommand(destDir, targetOS string) string {
+// buildTreeInventoryCommand reports which of the NUL-separated paths on stdin
+// the node has, and with what content. Nothing is changed.
+func buildTreeInventoryCommand(destDir, targetOS string) string {
 	if targetOS == "windows" {
-		return windowsTreeCommand(destDir, `if(Test-Path -LiteralPath (Join-Path $dest '.git')){ git -C $dest rm -r --cached --quiet . ':!.gitignore' ':!*/.gitignore'; git -C $dest clean -fd --quiet }`)
+		return windowsTreeCommand(destDir, `$sha=[Security.Cryptography.SHA256]::Create(); foreach($p in [Console]::In.ReadToEnd().Split([char]0)){ if($p){ $f=Join-Path $dest $p; if(Test-Path -LiteralPath $f -PathType Leaf){ $s=[IO.File]::OpenRead($f); try{$h=[BitConverter]::ToString($sha.ComputeHash($s)).Replace('-','').ToLower()}finally{$s.Dispose()}; [Console]::WriteLine($h+'  '+$p) } } }`)
 	}
-	return posixTreePrelude(destDir) + `; if git -C "$dest" rev-parse --is-inside-work-tree >/dev/null 2>&1; then git -C "$dest" rm -r --cached --quiet . ':!.gitignore' ':!*/.gitignore'; git -C "$dest" clean -fd --quiet; fi`
+	kind := `for p do if [ -L "$p" ]; then printf "` + syncLinkMarker + `%s\t%s\n" "$(readlink "$p")" "$p"; elif [ -x "$p" ]; then printf "` + syncExecMarker + `%s\n" "$p"; fi; done`
+	return posixTreePrelude(destDir) + `; cd "$dest" && list=$(mktemp) && cat > "$list" && { if command -v sha256sum >/dev/null 2>&1; then xargs -0 sha256sum -- < "$list" 2>/dev/null; else xargs -0 shasum -a 256 -- < "$list" 2>/dev/null; fi; xargs -0 sh -c ` + shellQuote(kind) + ` sh < "$list"; rm -f "$list"; }`
 }
 
-// buildTreeReconcileStaleCommand removes tracked files from an older source
-// layout after the current full snapshot has been extracted. git clean alone
-// cannot remove those files because they are still tracked by the target's
-// previous index; staging the received tree first turns obsolete paths into
-// untracked files. Ignored node-owned files are never staged or cleaned.
-func buildTreeReconcileStaleCommand(destDir, targetOS string) string {
+// What a checkout with Git can say about its own files.
+const (
+	listCommitted = "-c"
+	listChanged   = "-m" // committed, but changed or not there
+)
+
+// buildTreeListCommand lists one of these kinds; a checkout without Git answers
+// nothing.
+func buildTreeListCommand(destDir, targetOS, kind string) string {
 	if targetOS == "windows" {
-		return windowsTreeCommand(destDir, `if(Test-Path -LiteralPath (Join-Path $dest '.git')){ git -C $dest add -A -- .; git -C $dest clean -fd --quiet }`)
+		return windowsTreeCommand(destDir, `if(Test-Path -LiteralPath (Join-Path $dest '.git')){ git -C $dest -c core.quotepath=off ls-files `+kind+` }`)
 	}
-	return posixTreePrelude(destDir) + `; if git -C "$dest" rev-parse --is-inside-work-tree >/dev/null 2>&1; then git -C "$dest" add -A -- . && git -C "$dest" clean -fd --quiet; fi`
+	return posixTreePrelude(destDir) + `; if [ -e "$dest/.git" ]; then git -C "$dest" -c core.quotepath=off ls-files ` + kind + `; fi`
+}
+
+// buildTreeFoldersCommand names the folders directly in the checkout.
+func buildTreeFoldersCommand(destDir, targetOS string) string {
+	if targetOS == "windows" {
+		return windowsTreeCommand(destDir, `Get-ChildItem -Force -Directory -LiteralPath $dest | Where-Object { $_.Name -ne '.git' } | ForEach-Object { [Console]::WriteLine($_.Name) }`)
+	}
+	return posixTreePrelude(destDir) + `; cd "$dest" && find . -mindepth 1 -maxdepth 1 -type d ! -name .git | sed 's|^\./||'`
+}
+
+// buildTreeKeepCommand copies the NUL-separated paths on stdin to a folder of
+// that day beside the checkout, and reports the folder.
+func buildTreeKeepCommand(destDir, targetOS, day string) string {
+	if targetOS == "windows" {
+		return windowsTreeCommand(destDir, `$keep=Join-Path $parent ($base+'-kept\`+day+`'); foreach($p in [Console]::In.ReadToEnd().Split([char]0)){ if($p){ $t=Join-Path $keep $p; New-Item -ItemType Directory -Force -Path (Split-Path -Parent $t) | Out-Null; Copy-Item -LiteralPath (Join-Path $dest $p) -Destination $t } }; [Console]::WriteLine('`+syncDestMarker+`'+$keep)`)
+	}
+	script := `for p do mkdir -p "$keep/$(dirname "$p")" && cp -pP -- "$p" "$keep/$p" || exit 1; done`
+	return posixTreePrelude(destDir) + `; keep="$parent/$base-kept/` + day + `"; export keep; cd "$dest" && xargs -0 sh -c ` + shellQuote(script) + ` sh && printf '` + syncDestMarker + `%s\n' "$keep"`
 }
 
 // buildTreeDeleteCommand removes the NUL-separated relative paths on stdin and
-// any directory those removals left empty. The digest marker goes first, so an
-// interrupted ship is never mistaken for a complete one.
+// any directory those removals left empty.
 func buildTreeDeleteCommand(destDir, targetOS string) string {
 	if targetOS == "windows" {
-		return windowsTreeCommand(destDir, `if(Test-Path -LiteralPath $marker){Remove-Item -Force -LiteralPath $marker}; $list=[Console]::In.ReadToEnd(); foreach($p in $list.Split([char]0)){ if($p){ $f=Join-Path $dest $p; if(Test-Path -LiteralPath $f -PathType Leaf){Remove-Item -Force -LiteralPath $f} } }`)
+		return windowsTreeCommand(destDir, `$list=[Console]::In.ReadToEnd(); foreach($p in $list.Split([char]0)){ if($p){ $f=Join-Path $dest $p; if(Test-Path -LiteralPath $f -PathType Leaf){Remove-Item -Force -LiteralPath $f} } }`)
 	}
 	script := `for p do rm -f -- "$p"; d=$(dirname -- "$p"); while [ "$d" != . ] && [ "$d" != / ] && rmdir -- "$d" 2>/dev/null; do d=$(dirname -- "$d"); done; done`
-	return posixTreePrelude(destDir) + `; rm -f "$marker"; cd "$dest" && xargs -0 sh -c ` + shellQuote(script) + ` sh`
+	return posixTreePrelude(destDir) + `; cd "$dest" && xargs -0 sh -c ` + shellQuote(script) + ` sh`
 }
 
-// buildTreeExtractCommand writes the tar on stdin into the checkout. -U unlinks
-// each file before writing it, so a running process keeps the inode it opened
-// instead of seeing its file rewritten underneath it.
+// buildTreeExtractCommand writes the compressed tar on stdin into the checkout.
+// -U unlinks each file before writing it, so a running process keeps the inode
+// it opened instead of seeing its file rewritten underneath it.
 func buildTreeExtractCommand(destDir, targetOS string) string {
 	if targetOS == "windows" {
-		return windowsTreeCommand(destDir, `if(Test-Path -LiteralPath $marker){Remove-Item -Force -LiteralPath $marker}; New-Item -ItemType Directory -Force -Path $dest | Out-Null; tar.exe -xUf - -C $dest; if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}`)
+		return windowsTreeCommand(destDir, `New-Item -ItemType Directory -Force -Path $dest | Out-Null; tar.exe -xzUf - -C $dest; if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}`)
 	}
-	return posixTreePrelude(destDir) + `; rm -f "$marker"; mkdir -p "$dest" && tar -xUf - -C "$dest"`
-}
-
-// buildTreeFinalizeCommand records the digest of the ship that just completed.
-func buildTreeFinalizeCommand(destDir, targetOS, digest string) string {
-	if targetOS == "windows" {
-		return windowsTreeCommand(destDir, `Set-Content -NoNewline -LiteralPath ($marker+'.tmp') -Value '`+windowsPowerShellLiteral(digest)+`'; Move-Item -Force -LiteralPath ($marker+'.tmp') -Destination $marker`)
-	}
-	return posixTreePrelude(destDir) + `; printf '%s' ` + shellQuote(digest) + ` > "$marker.tmp" && mv -f "$marker.tmp" "$marker"`
+	return posixTreePrelude(destDir) + `; mkdir -p "$dest" && tar -xzUf - -C "$dest"`
 }
 
 func windowsTreeCommand(destDir, body string) string {
@@ -268,14 +327,32 @@ func windowsTreeCommand(destDir, body string) string {
 	} else if strings.HasPrefix(dest, "$env:") {
 		assign = `$dest=` + dest
 	}
-	return `powershell.exe -NoProfile -NonInteractive -Command "$ErrorActionPreference='Stop'; ` + assign + `; $parent=Split-Path -Parent $dest; $base=Split-Path -Leaf $dest; $marker=Join-Path $parent ('.'+$base+'.bridge-ship-digest'); ` + body + `"`
+	return `powershell.exe -NoProfile -NonInteractive -Command "$ErrorActionPreference='Stop'; ` + assign + `; $parent=Split-Path -Parent $dest; $base=Split-Path -Leaf $dest; ` + body + `"`
 }
 
 // shipSummary renders the step detail for a completed ship.
-func shipSummary(res SyncResult, snapshotFiles int) string {
-	mode := "full"
-	if res.Incremental {
-		mode = "incremental"
+func shipSummary(res SyncResult, snapshotFiles int, held []string) string {
+	text := fmt.Sprintf("sent %d of %d file(s) (%s), removed %d", res.FilesTransferred, snapshotFiles, humanBytes(res.BytesTransferred), res.FilesDeleted)
+	if len(held) > 0 {
+		text += "; kept here because it may hold a secret: " + nameSome(held)
 	}
-	return fmt.Sprintf("%s ship: wrote %d of %d file(s) (%s), removed %d", mode, res.FilesTransferred, snapshotFiles, humanBytes(res.BytesTransferred), res.FilesDeleted)
+	if len(res.Kept) > 0 {
+		text += "; changed over there and left alone: " + nameSome(res.Kept)
+	}
+	if len(res.Replaced) > 0 {
+		text += "; changed over there and replaced, their versions are in " + res.KeptIn + ": " + nameSome(res.Replaced)
+	}
+	if len(res.Unrecorded) > 0 {
+		text += "; nothing was removed, because no earlier sending is on record. These folders over there may hold older copies: " + nameSome(res.Unrecorded)
+	}
+	return text
+}
+
+// nameSome names a few and counts the rest.
+func nameSome(names []string) string {
+	const few = 5
+	if len(names) <= few {
+		return strings.Join(names, ", ")
+	}
+	return fmt.Sprintf("%s and %d more", strings.Join(names[:few], ", "), len(names)-few)
 }

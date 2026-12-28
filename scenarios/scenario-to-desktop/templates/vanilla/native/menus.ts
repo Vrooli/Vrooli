@@ -11,6 +11,7 @@ interface DesktopMenuOptions {
         APP_DISPLAY_NAME: string;
         APP_VERSION: string;
     };
+    updateTrial?: { enabled: boolean; setEnabled(enabled: boolean): void } | undefined;
     updatesEnabled: boolean;
     updateChannel: string;
     fileCommands: boolean;
@@ -133,6 +134,14 @@ export function installDesktopMenus(options: DesktopMenuOptions): boolean {
         const mac = process.platform === "darwin";
         const about: Item[] = [{ label: "About " + name, click: showAbout }];
         if (options.updatesEnabled) {
+            const trial = options.updateTrial;
+            if (trial) about.push({
+                label: "Try early updates and share anonymous startup results", type: "checkbox", checked: trial.enabled,
+                click: item => {
+                    try { trial.setEnabled(item.checked); }
+                    catch { item.checked = trial.enabled; dialog.showErrorBox("Early updates", "Could not save your preference."); }
+                },
+            });
             about.push({ label: "Check for Updates…", click: () => { void options.checkForUpdatesManually(); } });
         }
         const application: Item[] = [...about, { type: "separator" }];

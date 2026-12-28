@@ -7,31 +7,21 @@ import (
 	"github.com/vrooli/api-core/database"
 )
 
-// Migrate brings a pre-existing onboarding_ops table up to the current column
-// shape without recreating it — the durable op history a re-attaching client
-// reads must never be dropped. It is guarded and idempotent, so it is safe to
-// run on every boot:
-//
-//   - A fresh DB has no table yet (Migrate runs BEFORE EnsureSchemas): it skips,
-//     and EnsureSchemas' CREATE TABLE brings in the column.
-//   - A DB created before failure_detail existed: Migrate adds the column, so
-//     EnsureSchemas' declared-column drift check (which runs inside EnsureSchemas)
-//     then passes.
-//   - A DB already at shape: every step no-ops.
-//
-// This is the onboard domain's column-evolution hook — the minimal,
-// data-preserving substrate (PRAGMA introspect → ALTER ADD COLUMN), matching the
-// execution domain's Migrate in test-genie.
+// Migrate adds missing columns before EnsureSchemas checks an existing table.
+// Fresh databases get the same fields from schema.sql. Historical operations
+// have no verified shipment digest, so their source evidence stays empty.
 func Migrate(ctx context.Context, db database.SQLExecutor) error {
 	exists, err := tableExists(ctx, db, "onboarding_ops")
 	if err != nil {
 		return fmt.Errorf("introspect onboarding_ops: %w", err)
 	}
 	if !exists {
-		// Fresh DB — EnsureSchemas' CREATE TABLE will include the column.
 		return nil
 	}
-	for _, column := range []string{"failure_detail", "control_plane_url", "reachability_mode", "correlation_id", "source_mode", "configuration_dispositions"} {
+	for _, column := range []string{
+		"failure_detail", "control_plane_url", "reachability_mode", "correlation_id",
+		"source_mode", "configuration_dispositions", "base_revision", "working_tree_digest",
+	} {
 		has, err := columnExists(ctx, db, "onboarding_ops", column)
 		if err != nil {
 			return fmt.Errorf("introspect onboarding_ops.%s: %w", column, err)

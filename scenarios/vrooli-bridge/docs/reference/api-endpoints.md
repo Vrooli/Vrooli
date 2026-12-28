@@ -67,6 +67,42 @@ reference (see the fenced example below); `vrooli scenario detemplate
 
 ---
 
+## Limits of a node, and asking for more
+
+`vrooli.vrooli_bridge.v1.access.AccessService`
+
+| Call | Who | What |
+|---|---|---|
+| `AskForMore` | everybody known to Bridge, agents too | Asks a person at a node to lift the limit they set there. Refused with a sentence when that is not what is in the way. Asking again gives the same open question; after a no it waits a day. |
+| `GetAsk`, `ListAsks` | the same | Waiting, allowed, refused or expired, whether it arrived, and who answered. |
+| `ListReceivedAsks` | on the asked computer | What others ask of it, its limit, who set it, and whether it can be read. |
+| `AnswerReceivedAsk` | a verified person on the asked computer | Refused for an agent, and for any call that came through Bridge. |
+| `SetLimit` | the same | The most that the first computer may do here: `look-only`, `operate`, or `full-control` for no limit. Counts at once. |
+| `ReportAnswer` | the node's agent | Brings the answer home. |
+
+## Folders
+
+`/vrooli.vrooli_bridge.v1.artifacts.ArtifactsService/<Method>`, for the owner
+and for apps acting for the owner.
+
+| Method | Does |
+|---|---|
+| `SendFolder`, `ReturnFolder` | Start a transfer. The same `idempotency_key` returns the first one |
+| `StartFolderReturn`, `ChangeFolderReturn` | Act on a return that was prepared with `leave_at` |
+| `GetFolderTransfer`, `ListFolderTransfers` | State, reason, progress and digest. `sent` [can carry a reason](../concepts/FLOWS.md#folder-transfer) |
+| `CancelFolderTransfer` | Stop one. What arrived only in part is removed; a folder that is in its place stays, and the state says so |
+| `RemoveSentFolder` | Remove from the node the folder a send made in its files folder, also when the send was cancelled as it arrived. `stays_because` says why it was left |
+| `CheckFolderPlaces` | Whether files of a size fit here and on a standby node |
+
+Nodes move the pieces under `/api/v1/channel/folders/`, with their own
+signature. Another node's transfer does not exist for them.
+
+## Readings
+
+`/vrooli.vrooli_bridge.v1.readings.ReadingsService/ListReadings` returns the last
+hour of each joined machine, or only the newest reading with `latest_only`. What counts
+as current is in [DOMAINS.md](../concepts/DOMAINS.md#readings).
+
 ## Adding a new endpoint
 
 For a new domain, copy the worked vertical slice in the fenced example

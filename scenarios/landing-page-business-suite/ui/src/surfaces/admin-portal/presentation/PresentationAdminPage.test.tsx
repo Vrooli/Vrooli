@@ -2,13 +2,14 @@ import { Suspense } from 'react';
 import { BrowserRouter, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { renderWithProviders as render } from '@vrooli/api-base/testing';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { create } from '@bufbuild/protobuf';
 import { PreviewPresentationResponseSchema } from '@vrooli/proto-types/landing-page-business-suite/v1/product_presentation_pb';
 import { AdminAuthContext } from '../../../app/providers/AdminAuthContext';
 import { LandingVariantProvider } from '../../../app/providers/LandingVariantProvider';
 import { adminRoutes } from '../../../app/routes/adminRoutes';
 import { admin, previewFixture, snapshot } from './testFixtures';
+vi.mock('../../../shared/ui/ActionDialogProvider', () => import('../../../shared/test/answeredDialogs'));
 const mocks = vi.hoisted(() => ({ list: vi.fn(), get: vi.fn(), save: vi.fn(), publish: vi.fn(), rollback: vi.fn(), preview: vi.fn(), public: vi.fn(), metric: vi.fn(), logout: vi.fn() }));
 vi.unmock('../../../app/providers/useLandingVariant');
 vi.mock('../../../shared/api/variants', () => ({ listVariants: mocks.list }));
@@ -31,7 +32,10 @@ function Tree({ authenticated = true }: { authenticated?: boolean }) {
 function mount(route = '/admin/presentation/control', authenticated = true) {
   return render(<MemoryRouter initialEntries={[route]}><Tree authenticated={authenticated} /></MemoryRouter>, { withoutRouter: true });
 }
-const source = () => screen.findByRole('textbox', { name: 'Complete document JSON' });
+// By label: a role query walks this whole page and can outlast its own wait.
+const source = () => screen.findByLabelText('Complete document JSON');
+// Loaded ahead, so a test waits for the page and not for the compiler.
+beforeAll(() => Promise.all([import('../../public-landing/presentation/PresentationPage'), import('./PresentationAdminPage')]), 60_000);
 describe('mounted authenticated presentation editor', () => {
   it('does not fetch a guessed document when the private variant catalog fails', async () => {
     mocks.list.mockRejectedValue(new Error('Catalog unavailable'));
@@ -54,7 +58,7 @@ describe('mounted authenticated presentation editor', () => {
     mount(); await source();
     expect(screen.getByRole('option', { name: 'control' })).toHaveValue('control');
     fireEvent.change(screen.getByRole('combobox', { name: 'Presentation variant' }), { target: { value: '' } });
-    await waitFor(() => { expect(screen.queryByRole('textbox')).toBeNull(); });
+    await waitFor(() => { expect(screen.queryByLabelText('Complete document JSON')).toBeNull(); });
     expect(screen.getByRole('combobox')).toHaveValue('');
     expect(mocks.get).toHaveBeenCalledTimes(1);
   });

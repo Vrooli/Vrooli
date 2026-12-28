@@ -73,7 +73,26 @@ type connectHandler struct {
 	deps Deps
 }
 
+// likeness is the optional part of the credential domain that knows which
+// computer a node runs on.
+type likeness interface {
+	OlderSelf(context.Context, string) (string, error)
+}
+
+// nodeProto is a node with the older one it looks like, when there is one.
 func (h *connectHandler) nodeProto(n registry.Node) *registryv1.Node {
+	out := h.nodeState(n)
+	if known, ok := h.deps.Credentials.(likeness); ok {
+		older, err := known.OlderSelf(context.Background(), n.ID)
+		if err != nil {
+			h.deps.Logger.Printf("registry: look for an older node of %q: %v", n.ID, err)
+		}
+		out.LooksLikeNodeId = older
+	}
+	return out
+}
+
+func (h *connectHandler) nodeState(n registry.Node) *registryv1.Node {
 	online := h.deps.Presence.IsOnline(n.ID)
 	dispatchable := h.deps.Presence.Dispatchable(n.ID)
 	if r, ok := h.deps.Presence.(ReadinessPresence); ok {

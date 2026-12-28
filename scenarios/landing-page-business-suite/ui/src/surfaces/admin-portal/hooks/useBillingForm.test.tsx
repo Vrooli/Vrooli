@@ -16,6 +16,7 @@ import type {
   verifyPriceId,
   PriceVerificationResult,
 } from '../services/billing.service';
+vi.mock('../../../shared/ui/ActionDialogProvider', () => import('../../../shared/test/answeredDialogs'));
 
 // Mock the billing service
 type LoadStripeSettingsFn = typeof loadStripeSettings;

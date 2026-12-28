@@ -397,7 +397,11 @@ func (s *StripeWebhookService) processEventPayload(ctx context.Context, body []b
 	var handlerErr error
 	switch eventType {
 	case "charge.dispute.created", "charge.dispute.updated", "charge.dispute.closed", "charge.dispute.funds_withdrawn", "charge.dispute.funds_reinstated", "charge.refunded", "radar.early_fraud_warning.created", "radar.early_fraud_warning.updated":
-		handlerErr = s.handleFundingReversal(ctx, eventID, eventType, obj, eventLiveMode)
+		var purchase bool
+		purchase, handlerErr = s.withdrawOneTimePurchase(ctx, eventType, obj, eventLiveMode)
+		if handlerErr == nil && !purchase {
+			handlerErr = s.handleFundingReversal(ctx, eventID, eventType, obj, eventLiveMode)
+		}
 	case "checkout.session.completed", "checkout.session.async_payment_succeeded":
 		handlerErr = s.handleCheckoutCompleted(ctx, obj, eventID, eventLiveMode)
 		if handlerErr == nil {
@@ -517,7 +521,13 @@ func (s *StripeWebhookService) handleCheckoutCompleted(ctx context.Context, obj 
 		return errors.New("missing session id")
 	}
 
+	// customer_email is only the address the session was opened with. A buyer
+	// who was not signed in typed theirs into the payment page, which reports
+	// it in customer_details; without it the payment belongs to nobody.
 	customerEmail, _ := obj["customer_email"].(string)
+	if details, ok := obj["customer_details"].(map[string]interface{}); ok && customerEmail == "" {
+		customerEmail, _ = details["email"].(string)
+	}
 	customerID, _ := obj["customer"].(string)
 	subscriptionID, _ := obj["subscription"].(string)
 
@@ -551,22 +561,28 @@ func (s *StripeWebhookService) handleCheckoutCompleted(ctx context.Context, obj 
 		}
 	}
 
-	topup := plan != nil && plan.Kind == shared.PlanKind_PLAN_KIND_CREDITS_TOPUP
+	household := sessionRec.SessionType == checkoutSessionHousehold
+	topup := !household && plan != nil && plan.Kind == shared.PlanKind_PLAN_KIND_CREDITS_TOPUP
 	supporter := plan != nil && plan.Kind == shared.PlanKind_PLAN_KIND_SUPPORTER_CONTRIBUTION
 	if sessionRec.SessionType == "credits_topup" && !topup {
 		return errors.New("checkout credit plan unavailable")
 	}
 	// A completion can precede settlement. Leave delayed payments open for
 	// the provider's subsequent payment success event.
-	if obj["payment_status"] == "unpaid" || topup && obj["payment_status"] != "paid" {
+	if obj["payment_status"] == "unpaid" || (topup || household) && obj["payment_status"] != "paid" {
 		return nil
 	}
 
-	amountCents, err := checkoutAmount(obj, sessionRec, topup)
+	amountCents, err := checkoutAmount(obj, sessionRec, topup || household)
 	if err != nil {
 		return err
 	}
 	currency, _ := obj["currency"].(string)
+	if household {
+		if err = verifyHouseholdPayment(obj, sessionRec, amountCents, currency, customerEmail); err != nil {
+			return err
+		}
+	}
 	// Every checkout has one transactional claim, even when different event
 	// IDs race. The grant and conversion must commit with that claim.
 	var tx *sql.Tx
@@ -600,7 +616,7 @@ func (s *StripeWebhookService) handleCheckoutCompleted(ctx context.Context, obj 
     WHERE session_id = $6 AND status <> $1
       AND business_account_id IS NOT DISTINCT FROM $7
       AND price_id IS NOT DISTINCT FROM $8
- `, "complete", subscriptionID, customerID, customerEmail, time.Now(), sessionID, sessionRec.BusinessAccountID, sessionRec.PriceID)
+ `, "complete", subscriptionID, customerID, customerEmail, time.Now().UTC(), sessionID, sessionRec.BusinessAccountID, sessionRec.PriceID)
 	if err != nil {
 		return err
 	}
@@ -624,7 +640,7 @@ func (s *StripeWebhookService) handleCheckoutCompleted(ctx context.Context, obj 
 		if err := s.handleCreditTopupTx(ctx, tx, customerEmail, amountCents, plan, stripeEventID, metadata); err != nil {
 			return err
 		}
-	case !supporter:
+	case !supporter && !household:
 		if err := s.handleSubscriptionCompletion(ctx, tx, subscriptionID, customerID, customerEmail, plan, sessionRec); err != nil {
 			return err
 		}

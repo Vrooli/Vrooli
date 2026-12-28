@@ -6,6 +6,7 @@
   "displayName": "Monetization Conformance",
   "description": "Validates monetization trust boundaries, declarations, and meter admission/reporting posture.",
   "source": "validation-provider",
+  "runtimeClass": "execution",
   "orderHint": 19,
   "timeout": "90s",
   "findingSource": null,
@@ -21,7 +22,14 @@
       "workingDirectory": ".",
       "timeout": "90m",
       "maximumOutputBytes": 16777216,
-      "mutatesLifecycle": true
+      "mutatesLifecycle": true,
+      "qualificationInputs": {
+        "goPeers": ["audio-tools", "compute-manager", "device-control", "money-ledger", "offer-desk", "treasury", "vrooli-bridge"],
+        "scanScenarioCode": true,
+        "supplierPolicies": true,
+        "minio": true,
+        "playwright": true
+      }
     }
   },
   "validation": { "contract": "scenario-validation/v1" },
@@ -54,9 +62,9 @@
   "runnability": { "needsAPI": true, "needsUI": false, "mutatesLifecycle": false, "dbIsolation": "none" },
   "docs": { "path": "scenarios/test-genie/docs/phases/monetization-conformance/README.md" },
   "concurrency": { "mode": "provider-serial" },
-  "determinism": { "default": "file-determined", "inputs": [".vrooli/monetization.json", "**/*.go"], "reason": "The provider scans scenario source and manifest state." },
+  "determinism": { "default": "observational", "inputs": [".vrooli/monetization.json", ".vrooli/service.json", ".vrooli/service-principals.json", "**/*.go", "**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx", "**/*.mjs", "**/*.cjs", "**/*.py", "**/*.rs", "**/*.java", "**/*.kt", "**/*.swift"], "reason": "The provider reconciles source and declarations with the live LPBS catalog. App registration and tier changes can change the result without a source change." },
   "maturity": {
-    "version": "1.3.0",
+    "version": "1.4.0",
     "levels": [
       { "id": "L0", "name": "Inventory unavailable", "description": "Monetization surfaces cannot be inspected.", "entry_criteria": ["The target is applicable."], "exit_criteria": ["Source and declaration surfaces are readable."] },
       { "id": "L1", "name": "Trust boundary", "description": "The static trust-boundary checks run and findings are visible.", "entry_criteria": ["Source surfaces are readable."], "exit_criteria": ["No shared service secret or symmetric verifier is present."] },

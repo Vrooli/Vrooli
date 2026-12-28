@@ -168,6 +168,8 @@ function normalizePricing(value: unknown): PricingOverview | undefined {
     monthly: normalizePlans('monthly'),
     yearly: normalizePlans('yearly'),
     credit_topups: normalizePlans('credit_topups', 'creditTopups'),
+    supporter_contributions: normalizePlans('supporter_contributions', 'supporterContributions'),
+    household_licenses: normalizePlans('household_licenses', 'householdLicenses'),
     updated_at: normalizeTimestampOrNow(field(pricing, 'updated_at', 'updatedAt')),
   };
 }
@@ -249,7 +251,7 @@ export function parseLandingConfigJson(text: string): LandingConfigResponse {
 }
 
 export function getPlans(): Promise<PricingOverview> {
-  return pricingClient.getPricing({}).then((message: GetPricingResponse) => {
+  return pricingClient.getPricing({}, { timeoutMs: 12000 }).then((message: GetPricingResponse) => {
     const raw = asRecord(toJson(GetPricingResponseSchema, message, { useProtoFieldName: true }));
     return parseOrThrow(PricingOverviewSchema, normalizePricing(raw.pricing), 'PricingOverview');
   });

@@ -17,10 +17,10 @@ function DirtyNavigation({ dirty, children }: { dirty: boolean; children: ReactN
   const approvedPop = useRef(false);
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
+  /** Runs the navigation now, or once the person agrees to lose what is unsaved. */
   const allow = useCallback((action: () => void) => {
-    if (!dirtyRef.current) return true;
+    if (!dirtyRef.current) { action(); return; }
     void requestConfirmation({ title: 'Leave without saving?', message: presentationSystemUi.leave, danger: true }).then(approved => { if (approved) action(); });
-    return false;
   }, [requestConfirmation]);
   const guarded = useMemo(() => ({ ...context, navigator: {
     ...context.navigator,
@@ -39,11 +39,13 @@ function DirtyNavigation({ dirty, children }: { dirty: boolean; children: ReactN
       const next = index();
       if (restoring) { restoring = false; event.stopImmediatePropagation(); return; }
       if (approvedPop.current) { approvedPop.current = false; acceptedIndex = next; return; }
-      if (next !== undefined && acceptedIndex !== undefined && next !== acceptedIndex) {
+      if (dirtyRef.current && next !== undefined && acceptedIndex !== undefined && next !== acceptedIndex) {
         const delta = next - acceptedIndex;
         event.stopImmediatePropagation(); restoring = true; window.history.go(-delta);
         allow(() => { approvedPop.current = true; window.history.go(delta); });
+        return;
       }
+      acceptedIndex = next;
     };
     window.addEventListener('popstate', pop, true);
     return () => { window.removeEventListener('popstate', pop, true); };

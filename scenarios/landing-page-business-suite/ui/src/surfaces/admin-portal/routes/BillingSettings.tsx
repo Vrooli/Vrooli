@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { getProviderCredentialVersions } from '../../../shared/api/emailReadiness';
 import { AdminLayout } from '../components/AdminLayout';
 import { PageHeader } from '../components/PageHeader';
 import { FormSection } from '../components/FormSection';
@@ -47,6 +49,12 @@ export function BillingSettings() {
     pricingTab,
     setPricingTab,
   } = useBillingForm();
+
+  const [refusal, setRefusal] = useState('');
+  useEffect(() => {
+    // Unknown is not refused: a failed read shows nothing here.
+    void getProviderCredentialVersions().then((report) => { setRefusal(report.payment_question_refusal ?? ''); }).catch(() => undefined);
+  }, []);
 
   const currentDashboardUrl = stripeSettings?.dashboard_url;
 
@@ -109,6 +117,7 @@ export function BillingSettings() {
                     Source: {stripeSettings.source === 'database' ? 'Admin override' : 'Environment variables'}
                   </p>
                 )}
+                {refusal && <p role="alert" className="text-sm text-app-danger">{refusal}. A payment whose notice from Stripe is missed stays unrecorded. Edit the restricted key in the Stripe dashboard.</p>}
                 {stripeError && <p className="text-sm text-app-danger">{stripeError}</p>}
                 <form onSubmit={(event) => { void handleStripeSave(event); }} className="grid gap-4 md:grid-cols-2">
                   <FormField

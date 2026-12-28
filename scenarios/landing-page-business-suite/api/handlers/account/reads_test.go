@@ -151,3 +151,7 @@ func (f fakeReader) GetEntitlementsContext(c context.Context, u string) (*Entitl
 	}
 	return nil, nil
 }
+
+func (fakeReader) GetHouseholdLicenseContext(context.Context, string, string) (*lpbsv1.GetHouseholdLicenseResponse, error) {
+	return nil, errors.New("no purchase")
+}

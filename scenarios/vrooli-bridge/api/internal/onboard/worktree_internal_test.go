@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -106,8 +107,8 @@ func TestTreeCommands_DefaultAndExplicitDestination(t *testing.T) {
 	if !strings.Contains(def, `$HOME/vrooli`) {
 		t.Fatalf("default ship command should resolve $HOME/vrooli: %s", def)
 	}
-	if !strings.Contains(def, syncDestMarker) || !strings.Contains(def, syncDigestMarker) {
-		t.Fatalf("probe must report the destination and the last ship digest: %s", def)
+	if !strings.Contains(def, syncDestMarker) {
+		t.Fatalf("probe must report the destination: %s", def)
 	}
 	explicit := buildTreeExtractCommand("/opt/checkout dir", "linux")
 	if !strings.Contains(explicit, `'/opt/checkout dir'`) {
@@ -115,27 +116,12 @@ func TestTreeCommands_DefaultAndExplicitDestination(t *testing.T) {
 	}
 }
 
-func TestBuildBootstrapArgs_DerivesAgentPostureFromCapabilities(t *testing.T) {
-	active := buildBootstrapArgs(StartInput{
-		ControlPlaneURL: "http://control-plane",
-		TargetRevision:  "revision",
-		Capabilities:    []string{"scenario screenshot", "scenario test*"},
-	}, "", "", RemoteArtifacts{})
-	activeArgs := strings.Join(active, "\x00")
-	if !strings.Contains(activeArgs, "--capabilities\x00scenario screenshot,scenario test*") {
-		t.Fatalf("capabilities were not forwarded: %#v", active)
-	}
-	if !strings.Contains(activeArgs, "--presence-only\x00false") {
-		t.Fatalf("execution capabilities must opt the agent out of presence-only posture: %#v", active)
-	}
-
-	presence := buildBootstrapArgs(StartInput{
-		ControlPlaneURL: "http://control-plane",
-		TargetRevision:  "revision",
-	}, "", "", RemoteArtifacts{})
-	presenceArgs := strings.Join(presence, "\x00")
-	if strings.Contains(presenceArgs, "--presence-only") {
-		t.Fatalf("scope-less onboarding should retain the bootstrap presence-only default: %#v", presence)
+func TestBuildBootstrapArgs_CarriesCapabilitiesAndNoLimit(t *testing.T) {
+	for _, capabilities := range [][]string{nil, {"scenario screenshot", "scenario test*"}} {
+		args := strings.Join(buildBootstrapArgs(StartInput{ControlPlaneURL: "http://control-plane", TargetRevision: "revision", Capabilities: capabilities}, "", "", RemoteArtifacts{}), " ")
+		if strings.Contains(args, "--capabilities scenario screenshot,scenario test*") != (capabilities != nil) || strings.Contains(args, "presence-only") || strings.Contains(args, "limit") {
+			t.Fatalf("args for %v: %s", capabilities, args)
+		}
 	}
 }
 
@@ -170,18 +156,6 @@ func requireBootstrapArgPair(t *testing.T, args []string, flag, value string) {
 	t.Fatalf("bootstrap args missing %s %q: %#v", flag, value, args)
 }
 
-func TestBuildBootstrapArgs_DerivesAgentPostureFromGrantedDefaults(t *testing.T) {
-	service := &service{defaultScopes: []string{"vrooli-bridge:read", "vrooli-bridge:write"}}
-	args := buildBootstrapArgsForScopes(StartInput{
-		ControlPlaneURL: "http://control-plane",
-		TargetRevision:  "revision",
-	}, "", "", RemoteArtifacts{}, service.defaultScopes)
-	joined := strings.Join(args, "\x00")
-	if !strings.Contains(joined, "--presence-only\x00false") {
-		t.Fatalf("posture-selected execution grants must opt the agent out of presence-only posture: %#v", args)
-	}
-}
-
 func TestBuildBootstrapArgs_ForwardsProvisioningServiceUser(t *testing.T) {
 	args := buildBootstrapArgs(StartInput{
 		ControlPlaneURL:      "http://control-plane",
@@ -203,7 +177,7 @@ func TestWriteTarStream_PreservesNamesWithSpaces(t *testing.T) {
 	writeFile(t, dir, "a dir/with space.txt", "two")
 
 	var buf bytes.Buffer
-	if err := writeTarStream(&buf, dir, []string{"plain.txt", "a dir/with space.txt"}); err != nil {
+	if _, err := writeTarStream(&buf, dir, []string{"plain.txt", "a dir/with space.txt"}); err != nil {
 		t.Fatalf("writeTarStream: %v", err)
 	}
 
@@ -264,31 +238,39 @@ func TestGitWorkingTreeSource_Snapshot_UsesGitEnumeration(t *testing.T) {
 	dir := t.TempDir()
 	writeFile(t, dir, "tracked.txt", "x")
 	writeFile(t, dir, "untracked.txt", "y")
-	writeFile(t, dir, ".vrooli/repo-contract.json", "{}\n")
+	contract, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "..", ".vrooli", "repo-contract.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, dir, ".vrooli/repo-contract.json", string(contract))
+	writeFile(t, dir, "scenarios/new-app/main.go", "z")
 
 	src := &gitWorkingTreeSource{
 		repoDir: dir,
+		copies:  checkoutCopies{dir: t.TempDir()},
 		run: func(_ context.Context, _, _ string, args ...string) ([]byte, error) {
 			switch {
 			case len(args) >= 2 && args[0] == "rev-parse" && args[1] == "--show-toplevel":
 				return []byte(dir + "\n"), nil
 			case len(args) >= 2 && args[0] == "rev-parse" && args[1] == "HEAD":
 				return []byte("deadbeefcafe\n"), nil
-			case len(args) >= 1 && args[0] == "ls-files":
-				return []byte("tracked.txt\x00untracked.txt\x00"), nil
+			case args[0] == "ls-files" && slices.Contains(args, "-c"):
+				return []byte("deleted-here.txt\x00tracked.txt\x00"), nil
+			case args[0] == "ls-files":
+				return []byte("untracked.txt\x00scenarios/new-app/main.go\x00"), nil
 			default:
 				return nil, nil
 			}
 		},
 	}
-	snap, err := src.Snapshot(context.Background(), nil)
+	snap, _, err := src.Snapshot(context.Background(), nil)
 	if err != nil {
 		t.Fatalf("Snapshot: %v", err)
 	}
 	if snap.BaseHEAD != "deadbeefcafe" {
 		t.Fatalf("BaseHEAD = %q", snap.BaseHEAD)
 	}
-	if len(snap.Files) != 3 || snap.Files[0] != ".vrooli/repo-contract.json" {
+	if want := []string{".vrooli/repo-contract.json", "scenarios/new-app/main.go", "tracked.txt"}; !slices.Equal(snap.Files, want) {
 		t.Fatalf("Files = %#v", snap.Files)
 	}
 	if snap.Digest == "" {
@@ -340,11 +322,11 @@ func writeFile(t *testing.T, root, rel, content string) {
 	}
 }
 
-func TestBuildBootstrapArgs_DesktopKeepsPresenceOnly(t *testing.T) {
+func TestBuildBootstrapArgs_DesktopOptIn(t *testing.T) {
 	for _, enable := range []bool{true, false} {
 		args := buildBootstrapArgs(StartInput{DesktopCompanion: enable, SkipSetup: true}, "", "", RemoteArtifacts{})
 		words := " " + strings.Join(args, " ") + " "
-		if strings.Contains(words, " --desktop-companion ") != enable || strings.Contains(words, " --presence-only false ") {
+		if strings.Contains(words, " --desktop-companion ") != enable {
 			t.Fatalf("unexpected enrollment scope %v", args)
 		}
 	}
@@ -355,5 +337,45 @@ func TestDesktopBootstrapFailureRetainsStartupCause(t *testing.T) {
 		if reason, _ := failureForExit(2, message); reason != FailureBootstrap {
 			t.Errorf("startup classified as %s", reason)
 		}
+	}
+}
+
+func TestASourceListWithoutAPackagesGeneratorIsRefused(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, root, ".vrooli/repo-contract.json", "{}\n")
+	writeFile(t, root, "packages/one/.vrooli/package.json", `{"package":{"lifecycle":{"generate":[{"run":["node","bin/make.mjs","generate"]}]}}}`)
+	writeFile(t, root, "packages/one/bin/make.mjs", "")
+	files := []string{".vrooli/repo-contract.json", "packages/one/.vrooli/package.json"}
+	if err := validateWorkingTreeSourceClosure(root, files); err == nil || !strings.Contains(err.Error(), "packages/one/bin/make.mjs") {
+		t.Fatalf("err = %v, want the generator named", err)
+	}
+	if err := validateWorkingTreeSourceClosure(root, append(files, "packages/one/bin/make.mjs")); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestWorkingTreeRequiresTheGeneratorVendorSources(t *testing.T) {
+	root := t.TempDir()
+	const vendor = "packages/proto/vendor/"
+	const module = "github.com/vrooli/example"
+	const index = vendor + "modules.txt"
+	keys := map[string]struct{}{index: {}}
+	writeFile(t, root, index, "# example v0.0.0\n## explicit\n"+module+"\n")
+	if err := validateProtoVendor(root, keys); err == nil || !strings.Contains(err.Error(), module) {
+		t.Fatalf("absent local module must stop a shipment: %v", err)
+	}
+	const source = vendor + module + "/source.go"
+	writeFile(t, root, source, "package example")
+	if err := validateProtoVendor(root, keys); err == nil || !strings.Contains(err.Error(), source) {
+		t.Fatalf("ignored module source must stop a shipment: %v", err)
+	}
+	keys[source] = struct{}{}
+	writeFile(t, root, vendor+module+"/coverage.out", "")
+	if err := validateProtoVendor(root, keys); err != nil {
+		t.Fatal(err)
+	}
+	delete(keys, index)
+	if err := validateProtoVendor(root, keys); err == nil || !strings.Contains(err.Error(), index) {
+		t.Fatalf("ignored module list must stop a shipment: %v", err)
 	}
 }

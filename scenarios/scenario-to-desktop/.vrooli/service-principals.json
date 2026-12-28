@@ -4,13 +4,25 @@
       "name": "scenario-to-desktop-lpbs-deployment-manager",
       "resource": "landing-page-business-suite",
       "audience": "scenario-authenticator:landing-page-business-suite",
-      "scopes": ["lpbs:deployment.manage"]
+      "scopes": [
+        "lpbs:deployment.manage"
+      ]
     },
     {
       "name": "scenario-to-desktop-scenario-to-cloud-reader",
       "resource": "scenario-to-cloud",
       "audience": "scenario-authenticator:default",
-      "scopes": ["scenario-to-cloud:read"]
+      "scopes": [
+        "scenario-to-cloud:read"
+      ]
+    },
+    {
+      "name": "scenario-to-desktop-deployment-reader",
+      "resource": "deployment-manager",
+      "audience": "scenario-authenticator:deployment-manager",
+      "scopes": [
+        "deployment-manager:read"
+      ]
     }
   ]
 }

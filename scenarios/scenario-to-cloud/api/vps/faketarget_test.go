@@ -344,6 +344,8 @@ func (t *fakeTarget) Exec(_ context.Context, _ identity.TargetRef, cmd reach.Com
 		t.running[positional[0]] = true
 		t.events = append(t.events, "scenario:start:"+positional[0])
 		return reach.Result{ExitCode: 0, Stdout: "{}"}, nil
+	case "scenario status":
+		return reply(map[string]any{"runtime": map[string]any{"build_identity": runningBuild}}), nil
 	case "stop":
 		t.running = map[string]bool{}
 		return reach.Result{ExitCode: 0, Stdout: "{}"}, nil

@@ -107,13 +107,7 @@ func (bm *BuildManager) VerifyBrowserExtensionArtifact(buildID, expectedDigest s
 	if strings.TrimSpace(buildID) == "" || strings.TrimSpace(expectedDigest) == "" {
 		return BrowserExtensionArtifactMetadata{}, errors.New("artifact_ref and expected_digest are required")
 	}
-	bm.mu.RLock()
-	stored, ok := bm.builds[buildID]
-	var build *ExtensionBuild
-	if ok && stored != nil {
-		build = cloneExtensionBuild(stored)
-	}
-	bm.mu.RUnlock()
+	build, ok := bm.Get(buildID)
 	if !ok || build == nil || build.Status != ExtensionBuildReady || build.ArtifactPath == "" {
 		return BrowserExtensionArtifactMetadata{}, errors.New("ready extension artifact not found")
 	}

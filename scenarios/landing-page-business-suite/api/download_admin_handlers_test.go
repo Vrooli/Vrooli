@@ -165,55 +165,6 @@ func TestHandleAdminCreateDownloadApp_ValidationError(t *testing.T) {
 	}
 }
 
-func TestHandleAdminCreateDownloadApp_WithPlatforms(t *testing.T) {
-	db := setupTestDB(t)
-	cleanupDownloadApps(t, db)
-
-	downloads := NewDownloadService(db)
-	plans := newTestPlanService(t, "create_platforms")
-
-	handler := handleAdminCreateDownloadApp(downloads, plans)
-
-	body := `{
-		"app_key": "platform-app",
-		"name": "Platform Application",
-		"platforms": [
-			{
-				"platform": "windows",
-				"artifact_source": "direct",
-				"artifact_url": "https://example.com/app.exe",
-				"release_version": "1.0.0"
-			},
-			{
-				"platform": "mac",
-				"artifact_source": "direct",
-				"artifact_url": "https://example.com/app.dmg",
-				"release_version": "1.0.0"
-			}
-		]
-	}`
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/admin/downloads/apps", strings.NewReader(body))
-	req.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-
-	handler(w, req)
-
-	if w.Code != http.StatusOK {
-		t.Errorf("Expected status %d, got %d: %s", http.StatusOK, w.Code, w.Body.String())
-	}
-
-	var resp DownloadApp
-	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
-		t.Fatalf("Failed to decode response: %v", err)
-	}
-
-	if len(resp.Platforms) != 2 {
-		t.Errorf("Expected 2 platforms, got %d", len(resp.Platforms))
-	}
-}
-
-// --- handleAdminSaveDownloadApp Tests ---
-
 func TestHandleAdminSaveDownloadApp_Success(t *testing.T) {
 	db := setupTestDB(t)
 	cleanupDownloadApps(t, db)
@@ -377,117 +328,6 @@ func TestBuildDownloadApp_MissingName(t *testing.T) {
 	}
 }
 
-func TestBuildDownloadApp_InvalidArtifactSource(t *testing.T) {
-	payload := downloadAppRequest{
-		AppKey: "test-app",
-		Name:   "Test App",
-		Platforms: []downloadAssetRequest{
-			{
-				Platform:       "windows",
-				ArtifactSource: "invalid",
-				ReleaseVersion: "1.0.0",
-			},
-		},
-	}
-
-	_, err := buildDownloadAppFromPayload(payload, "test_bundle", "")
-	if err == nil {
-		t.Fatal("Expected error for invalid artifact_source")
-	}
-	if !strings.Contains(err.Error(), "artifact_source must be 'direct' or 'managed'") {
-		t.Errorf("Expected artifact_source validation error, got: %v", err)
-	}
-}
-
-func TestBuildDownloadApp_DirectMissingURL(t *testing.T) {
-	payload := downloadAppRequest{
-		AppKey: "test-app",
-		Name:   "Test App",
-		Platforms: []downloadAssetRequest{
-			{
-				Platform:       "windows",
-				ArtifactSource: "direct",
-				ArtifactURL:    "", // Missing URL
-				ReleaseVersion: "1.0.0",
-			},
-		},
-	}
-
-	_, err := buildDownloadAppFromPayload(payload, "test_bundle", "")
-	if err == nil {
-		t.Fatal("Expected error for missing artifact_url")
-	}
-}
-
-func TestBuildDownloadApp_ManagedMissingArtifactID(t *testing.T) {
-	payload := downloadAppRequest{
-		AppKey: "test-app",
-		Name:   "Test App",
-		Platforms: []downloadAssetRequest{
-			{
-				Platform:       "windows",
-				ArtifactSource: "managed",
-				ArtifactID:     nil, // Missing artifact_id
-				ReleaseVersion: "1.0.0",
-			},
-		},
-	}
-
-	_, err := buildDownloadAppFromPayload(payload, "test_bundle", "")
-	if err == nil {
-		t.Fatal("Expected error for missing artifact_id")
-	}
-	if !strings.Contains(err.Error(), "artifact_id is required for managed") {
-		t.Errorf("Expected artifact_id validation error, got: %v", err)
-	}
-}
-
-func TestBuildDownloadApp_MissingPlatform(t *testing.T) {
-	payload := downloadAppRequest{
-		AppKey: "test-app",
-		Name:   "Test App",
-		Platforms: []downloadAssetRequest{
-			{
-				Platform:       "", // Missing platform
-				ArtifactSource: "direct",
-				ArtifactURL:    "https://example.com/app.exe",
-				ReleaseVersion: "1.0.0",
-			},
-		},
-	}
-
-	_, err := buildDownloadAppFromPayload(payload, "test_bundle", "")
-	if err == nil {
-		t.Fatal("Expected error for missing platform")
-	}
-	if !strings.Contains(err.Error(), "platform is required") {
-		t.Errorf("Expected platform validation error, got: %v", err)
-	}
-}
-
-func TestBuildDownloadApp_MissingReleaseVersion(t *testing.T) {
-	payload := downloadAppRequest{
-		AppKey: "test-app",
-		Name:   "Test App",
-		Platforms: []downloadAssetRequest{
-			{
-				Platform:       "windows",
-				ArtifactSource: "direct",
-				ArtifactURL:    "https://example.com/app.exe",
-				ReleaseVersion: "", // Missing release_version
-			},
-		},
-	}
-
-	_, err := buildDownloadAppFromPayload(payload, "test_bundle", "")
-	if err == nil {
-		t.Fatal("Expected error for missing release_version")
-	}
-	if !strings.Contains(err.Error(), "release_version is required") {
-		t.Errorf("Expected release_version validation error, got: %v", err)
-	}
-}
-
 func TestBuildDownloadApp_StorefrontEmptyURL(t *testing.T) {
 	payload := downloadAppRequest{
 		AppKey: "test-app",
@@ -534,8 +374,6 @@ func TestBuildDownloadApp_Success_Minimal(t *testing.T) {
 
 func TestBuildDownloadApp_Success_Full(t *testing.T) {
 	displayOrder := 5
-	artifactID := int64(123)
-	requiresEntitlement := true
 
 	payload := downloadAppRequest{
 		AppKey:          "full-app",
@@ -551,18 +389,6 @@ func TestBuildDownloadApp_Success_Full(t *testing.T) {
 			{Store: "app_store", Label: "App Store", URL: "https://apps.apple.com/app/id123456789"},
 		},
 		Metadata: map[string]interface{}{"version": "1.0"},
-		Platforms: []downloadAssetRequest{
-			{
-				Platform:            "windows",
-				ArtifactSource:      "managed",
-				ArtifactID:          &artifactID,
-				ReleaseVersion:      "1.0.0",
-				ReleaseNotes:        "Initial release",
-				Checksum:            "abc123",
-				RequiresEntitlement: &requiresEntitlement,
-				Metadata:            map[string]interface{}{"arch": "x64"},
-			},
-		},
 	}
 
 	app, err := buildDownloadAppFromPayload(payload, "test_bundle", "")
@@ -576,12 +402,7 @@ func TestBuildDownloadApp_Success_Full(t *testing.T) {
 	if len(app.InstallSteps) != 2 {
 		t.Errorf("Expected 2 install steps (empty filtered), got %d", len(app.InstallSteps))
 	}
-	if len(app.Platforms) != 1 {
-		t.Errorf("Expected 1 platform, got %d", len(app.Platforms))
-	}
-	if app.Platforms[0].RequiresEntitlement != true {
-		t.Error("Expected requires_entitlement to be true")
-	}
+
 }
 
 func TestBuildDownloadApp_OverrideAppKey(t *testing.T) {

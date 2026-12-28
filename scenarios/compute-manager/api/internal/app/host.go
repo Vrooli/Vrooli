@@ -51,9 +51,6 @@ type Host struct {
 
 // Open connects to this computer's own database, files and credentials.
 func Open(ctx context.Context, cfg appconfig.Config) (*Host, error) {
-	if err := startable(cfg); err != nil {
-		return nil, err
-	}
 	auth, err := authn.WithDesktopSessionFromEnvironment(os.Getenv)
 	if err != nil {
 		return nil, fmt.Errorf("authentication configuration: %w", err)

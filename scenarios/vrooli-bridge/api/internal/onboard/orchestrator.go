@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -58,6 +59,24 @@ func (s *service) runOnboarding(ctx context.Context, opID string, in StartInput)
 	if s.cancelled(ctx) {
 		s.finishCancelled(ctx, opID, &seq)
 		return
+	}
+
+	if strings.EqualFold(trimField(in.SetupPreset), presetRentalApps) {
+		s.sendOnlyPackagedApps(ctx, opID, &seq, conn, in)
+		return
+	}
+
+	// A server that cannot reach Bridge is given the way back first: the
+	// admission probe below already travels it.
+	if in.ReachabilityMode == string(ReachabilitySSH) {
+		release, err := s.returnPath.Carry(ctx, in.MachineID, conn)
+		if err != nil {
+			detail := "could not open the way back to Bridge over SSH: " + err.Error()
+			s.emit(ctx, opID, &seq, StepAdmission, StepStatusFailed, detail)
+			s.finishFailed(ctx, opID, &seq, FailureControlPlaneUnreachable, 0, detail, "")
+			return
+		}
+		defer release()
 	}
 
 	// ---- Phase: CANDIDATE_ADMISSION ----
@@ -136,50 +155,21 @@ func (s *service) runOnboarding(ctx context.Context, opID string, in StartInput)
 	setupProfile, _ := profileForSetupPreset(trimField(in.SetupPreset))
 	requiresPrebuilt := setupProfile == setupcontract.ProfileMinimal
 	if in.WorkingTree() {
-		s.emit(ctx, opID, &seq, StepSyncTree, StepStatusStarted, "shipping control-plane working tree to node")
 		var desktop *NodePlatform
 		if in.DesktopCompanion && in.SkipSetup && requiresPrebuilt {
 			desktop = &platform
 		}
-		snap, snErr := s.worktree.Snapshot(ctx, desktop)
-		if snErr != nil {
+		shipped, failure, shipErr := s.shipWorkingTree(ctx, opID, &seq, conn, platform, desktop, trimField(in.CheckoutDir))
+		if shipErr != nil {
 			if s.cancelled(ctx) {
 				s.finishCancelled(ctx, opID, &seq)
 				return
 			}
-			s.emit(ctx, opID, &seq, StepSyncTree, StepStatusFailed, snErr.Error())
-			s.finishFailed(ctx, opID, &seq, FailureWorkingTreeSync, 0, "working-tree snapshot failed: "+snErr.Error(), "")
+			s.finishFailed(ctx, opID, &seq, failure, 0, shipErr.Error(), "")
 			return
 		}
-		syncRes, syErr := s.driver.SyncTree(ctx, SyncParams{
-			Conn: conn, Platform: platform, RepoDir: snap.RepoDir, Files: snap.Files, DestDir: trimField(in.CheckoutDir),
-			Entries: snap.Entries, Digest: snap.Digest,
-		})
-		if syErr != nil {
-			if s.cancelled(ctx) {
-				s.finishCancelled(ctx, opID, &seq)
-				return
-			}
-			s.emit(ctx, opID, &seq, StepSyncTree, StepStatusFailed, syErr.Error())
-			s.finishFailed(ctx, opID, &seq, FailureWorkingTreeSync, 0, "working-tree ship failed: "+syErr.Error(), "")
-			return
-		}
-		wtDigest = snap.Digest
-		wtSourceDir = syncRes.ResolvedDestDir
-		in.GitBaseBranch = snap.BaseBranch
-		s.recordDigest(ctx, opID, wtDigest)
-		s.emit(ctx, opID, &seq, StepSyncTree, StepStatusOK, fmt.Sprintf(
-			"%s, digest %s → %s", shipSummary(syncRes, len(snap.Files)), shortDigest(wtDigest), wtSourceDir))
-		if s.cancelled(ctx) {
-			s.finishCancelled(ctx, opID, &seq)
-			return
-		}
-		remoteArtifacts, err = s.buildAndPushPrebuiltArtifacts(ctx, opID, &seq, conn, platform, snap.RepoDir, wtDigest,
-			"cross-building prebuilt binaries for node", true)
-		if err != nil {
-			s.finishFailed(ctx, opID, &seq, FailurePrebuiltArtifacts, 0, err.Error(), "")
-			return
-		}
+		wtDigest, wtSourceDir, remoteArtifacts = shipped.digest, shipped.dir, shipped.artifacts
+		in.GitBaseBranch = shipped.branch
 	} else if pinnedTree, ok := s.worktree.(PinnedTreeSource); ok && s.artifacts != nil {
 		dir, cleanup, materializeErr := pinnedTree.Materialize(ctx, in.TargetRevision)
 		if materializeErr != nil {
@@ -193,7 +183,7 @@ func (s *service) runOnboarding(ctx context.Context, opID string, in StartInput)
 		} else {
 			remoteArtifacts, err = func() (RemoteArtifacts, error) {
 				defer cleanup()
-				return s.buildAndPushPrebuiltArtifacts(ctx, opID, &seq, conn, platform, dir, in.TargetRevision,
+				return s.buildAndPushPrebuiltArtifacts(ctx, opID, &seq, conn, platform, ArtifactBuildParams{RepoDir: dir, CacheKey: in.TargetRevision},
 					"cross-building prebuilt binaries for pinned revision "+shortDigest(in.TargetRevision), requiresPrebuilt)
 			}()
 			if err != nil {
@@ -213,13 +203,9 @@ func (s *service) runOnboarding(ctx context.Context, opID string, in StartInput)
 	if op, getErr := s.repo.Get(ctx, opID); getErr == nil && op.CorrelationID != "" {
 		correlationID = op.CorrelationID
 	}
-	pairingScopes := s.defaultScopes
-	if in.PairingScopesSet {
-		pairingScopes = in.PairingScopes
-	}
 	code, err := s.issuer.Issue(ctx, IssueParams{
 		NodeName:      in.NodeName,
-		Scopes:        append([]string(nil), pairingScopes...),
+		Scopes:        slices.Clone(in.PairingScopes),
 		CorrelationID: correlationID,
 	})
 	if err != nil {
@@ -261,7 +247,7 @@ func (s *service) runOnboarding(ctx context.Context, opID string, in StartInput)
 		s.handleMarker(ctx, opID, &seq, m)
 	}
 	res, runErr := s.driver.RunBootstrap(ctx, RunParams{
-		Conn: conn, RemotePath: remotePath, Platform: platform, Args: buildBootstrapArgsForScopes(in, wtSourceDir, wtDigest, remoteArtifacts, pairingScopes), PairingCode: code, SetupPassphrase: in.SetupPassphrase,
+		Conn: conn, RemotePath: remotePath, Platform: platform, Args: buildBootstrapArgs(in, wtSourceDir, wtDigest, remoteArtifacts), PairingCode: code, SetupPassphrase: in.SetupPassphrase,
 	}, onMarker)
 	// The code has served its one purpose — destroy our copy immediately.
 	zeroBytes(code)
@@ -297,6 +283,11 @@ func (s *service) runOnboarding(ctx context.Context, opID string, in StartInput)
 							s.finishFailed(ctx, opID, &seq, FailurePairing, int32(res.ExitCode), "could not persist machine node lineage: "+err.Error(), res.Diagnostics)
 							return
 						}
+					}
+					// The node is paired whatever failed after it: keep it reachable.
+					if err := s.keepWayBack(ctx, in, correlationID); err != nil {
+						s.finishFailed(ctx, opID, &seq, FailurePairing, int32(res.ExitCode), err.Error(), res.Diagnostics)
+						return
 					}
 				}
 			}
@@ -337,6 +328,10 @@ func (s *service) runOnboarding(ctx context.Context, opID string, in StartInput)
 				s.finishFailed(ctx, opID, &seq, FailurePairing, int32(res.ExitCode), "could not persist machine node lineage: "+err.Error(), res.Diagnostics)
 				return
 			}
+		}
+		if err := s.keepWayBack(ctx, in, correlationID); err != nil {
+			s.finishFailed(ctx, opID, &seq, FailurePairing, int32(res.ExitCode), err.Error(), res.Diagnostics)
+			return
 		}
 	}
 	if reason, ok := failureForExitWithStep(res.ExitCode, res.Diagnostics, failedStep); ok {
@@ -399,7 +394,10 @@ func (s *service) runOnboarding(ctx context.Context, opID string, in StartInput)
 		s.finishFailed(ctx, opID, &seq, FailureOnboarding, int32(res.ExitCode), detail, res.Diagnostics)
 		return
 	}
-	if s.handoff != nil {
+	// A join-only setup has no tool over there that could apply a selection, so
+	// unless somebody asked for one, none is fetched.
+	joinOnly := setupProfile == setupcontract.ProfileMinimal && !requested
+	if s.handoff != nil && !joinOnly {
 		handoffRequest := onboarding.HandoffRequest{Target: nodeID, MachineID: in.MachineID, NodeID: nodeID, NodeKind: in.NodeKind}
 		if requested {
 			desired := selection
@@ -443,16 +441,10 @@ func (s *service) runOnboarding(ctx context.Context, opID string, in StartInput)
 		s.emit(ctx, opID, &seq, StepApplySelection, StepStatusStarted, "applying the committed onboarding selection")
 		remote, applyErr := onboarding.ApplyAndReadiness(ctx, runner, onboarding.Target{Host: conn.Host, Port: conn.Port, User: conn.User, Key: conn.KeyPath}, selection)
 		s.recordConfigurationDispositions(ctx, opID, remote.Dispositions)
-		blockers := onboarding.IncompleteBlockers(remote.Stderr + "\n" + remote.Stdout)
-		// The node is updated and its selection applied; what remains is
-		// operator input (credentials) or checks still settling. Recording that
-		// as a failed onboarding made every re-ship of minimouse read "failed"
-		// while the node ran the new tree (2026-09-15). The verdict keys on the
-		// named blockers rather than on the exit code alone: vrooli-onboarding
-		// exits 2 normally, but when it rebuilds itself from the shipped
-		// sources and re-executes, the same condition surfaced as 255. A real
-		// failure names no blockers and still fails the op.
-		if applyErr == nil && remote.ExitCode != 0 && (remote.ExitCode == onboarding.ExitConfigurationIncomplete || len(blockers) > 0) {
+		// The readiness report can include checks unrelated to this change.
+		// Only a completed apply can finish with pending configuration.
+		if applyErr == nil && remote.ConfigurationIncomplete() {
+			blockers := onboarding.IncompleteBlockers(remote.Stderr + "\n" + remote.Stdout)
 			detail := "selection applied; configuration is incomplete"
 			if len(blockers) > 0 {
 				detail += fmt.Sprintf(": %d item(s) need operator input or are still being checked: %s", len(blockers), strings.Join(blockers, "; "))
@@ -462,21 +454,21 @@ func (s *service) runOnboarding(ctx context.Context, opID string, in StartInput)
 			return
 		}
 		if applyErr != nil || remote.ExitCode != 0 {
-			detail := fmt.Sprintf("remote onboarding readiness exited %d", remote.ExitCode)
+			// Stdout is a structured report, often thousands of lines. Keep the
+			// step readable and put only the bounded diagnostic tail on the op.
+			detail := fmt.Sprintf("The computer joined, but configuration failed (exit %d). Check the diagnostics before retrying.", remote.ExitCode)
+			diagnostics := remote.Stderr
 			if applyErr != nil {
-				detail += ": " + applyErr.Error()
-			}
-			for _, output := range []string{remote.Stderr, remote.Stdout} {
-				if value := strings.TrimSpace(output); value != "" {
-					detail += ": " + value
-				}
+				detail = "The computer joined, but Bridge could not confirm its configuration. Check the connection and retry."
+				diagnostics = strings.TrimSpace(diagnostics + "\n" + applyErr.Error())
 			}
 			s.emit(ctx, opID, &seq, StepApplySelection, StepStatusFailed, detail)
-			s.finishFailedForNode(ctx, opID, &seq, FailureOnboarding, int32(remote.ExitCode), nodeID, detail, remote.Stderr)
+			s.finishFailedForNode(ctx, opID, &seq, FailureOnboarding, int32(remote.ExitCode), nodeID, detail, diagnosticsTail(diagnostics))
 			return
 		}
 		s.emit(ctx, opID, &seq, StepApplySelection, StepStatusOK, "remote onboarding selection applied and readiness verified")
 	}
+	s.sendPackagedApps(ctx, opID, &seq, conn, platform, wtSourceDir, in)
 	if requested {
 		s.finishSucceeded(ctx, opID, nodeID, int32(res.ExitCode))
 	} else {
@@ -535,6 +527,17 @@ func sshSetupDetail(sudoState string) string {
 	return "passwordless SSH established; sudo: " + sudoState
 }
 
+// keepWayBack makes the ssh way back last beyond this onboarding.
+func (s *service) keepWayBack(ctx context.Context, in StartInput, correlationID string) error {
+	if in.ReachabilityMode != string(ReachabilitySSH) {
+		return nil
+	}
+	if err := s.returnPath.Keep(ctx, in.MachineID, correlationID); err != nil {
+		return fmt.Errorf("could not keep the way back to Bridge over SSH: %w", err)
+	}
+	return nil
+}
+
 func (s *service) connectPairedDesktop(ctx context.Context, machineID, correlationID string) error {
 	node, paired, err := s.resolver.ResolveEnrollment(ctx, correlationID)
 	if err != nil || !paired || node == "" {
@@ -563,13 +566,93 @@ func (s *service) handleMarker(ctx context.Context, opID string, seq *uint64, m 
 	}
 }
 
-// buildAndPushPrebuiltArtifacts cross-builds one target from repoDir and ships
+// shippedTree is what a working-tree ship put on the node.
+type shippedTree struct {
+	digest, branch, dir string
+	artifacts           RemoteArtifacts
+}
+
+// shipWorkingTree sends the files together with the programs built from them, or
+// changes nothing over there: a computer without Go runs what it was given and
+// can't mend a mismatch itself. So both come from one copy of the checkout, the
+// programs are built and staged before the first file goes, and the staged
+// vrooli confirms at the end that it was built from exactly the files that
+// arrived. Only the bootstrap puts it in place; if the line breaks before that,
+// vrooli status over there names the mismatch and the next ship ends it.
+func (s *service) shipWorkingTree(ctx context.Context, opID string, seq *uint64, conn Conn, platform NodePlatform, desktop *NodePlatform, destDir string) (shippedTree, FailureReason, error) {
+	snap, release, staged, failure, err := s.buildWorkingTree(ctx, opID, seq, conn, platform, desktop)
+	if err != nil {
+		return shippedTree{}, failure, err
+	}
+	defer release()
+	s.emit(ctx, opID, seq, StepSyncTree, StepStatusStarted, "shipping control-plane working tree to node")
+	res, err := s.driver.SyncTree(ctx, SyncParams{
+		Conn: conn, Platform: platform, RepoDir: snap.RepoDir, Files: snap.Files, DestDir: destDir, Entries: snap.Entries,
+	})
+	if err == nil && desktop == nil { // a companion's sources are not a whole checkout
+		var together bool
+		together, err = s.driver.BuiltFrom(ctx, conn, platform, staged.Vrooli, res.ResolvedDestDir)
+		if err == nil && !together {
+			err = errors.New("the files that arrived are not the ones its programs were built from")
+		}
+	}
+	if err != nil {
+		_ = s.driver.DiscardArtifacts(ctx, conn, platform, staged)
+		err = fmt.Errorf("working-tree ship failed: %w", err)
+		s.emit(ctx, opID, seq, StepSyncTree, StepStatusFailed, err.Error())
+		return shippedTree{}, FailureWorkingTreeSync, err
+	}
+	s.recordDigest(ctx, opID, snap.Digest)
+	s.emit(ctx, opID, seq, StepSyncTree, StepStatusOK, fmt.Sprintf(
+		"%s, digest %s → %s", shipSummary(res, len(snap.Files), snap.Held), shortDigest(snap.Digest), res.ResolvedDestDir))
+	return shippedTree{digest: snap.Digest, branch: snap.BaseBranch, dir: res.ResolvedDestDir, artifacts: staged}, "", nil
+}
+
+// buildAttempts bounds how often a copy that doesn't build is taken anew.
+const buildAttempts = 3
+
+// buildWorkingTree copies the checkout and stages the programs built from the
+// copy. A copy taken halfway through somebody's change may not build. It is
+// taken again if the files are different by then; the same files would only fail
+// the same way. The caller releases the snapshot.
+func (s *service) buildWorkingTree(ctx context.Context, opID string, seq *uint64, conn Conn, platform NodePlatform, desktop *NodePlatform) (WorkingTreeSnapshot, func(), RemoteArtifacts, FailureReason, error) {
+	refused, refusal := "", error(nil)
+	for attempt := 1; ; attempt++ {
+		snap, release, err := s.worktree.Snapshot(ctx, desktop)
+		if err != nil {
+			err = fmt.Errorf("working-tree snapshot failed: %w", err)
+			s.emit(ctx, opID, seq, StepSyncTree, StepStatusFailed, err.Error())
+			return WorkingTreeSnapshot{}, nil, RemoteArtifacts{}, FailureWorkingTreeSync, err
+		}
+		if refusal != nil && snap.Digest == refused {
+			release()
+			return WorkingTreeSnapshot{}, nil, RemoteArtifacts{}, FailurePrebuiltArtifacts, refusal
+		}
+		staged, err := s.buildAndPushPrebuiltArtifacts(ctx, opID, seq, conn, platform, ArtifactBuildParams{
+			RepoDir: snap.RepoDir, GitDir: snap.GitDir, CacheKey: snap.Digest,
+		}, "cross-building prebuilt binaries for node", true)
+		if err == nil {
+			return snap, release, staged, "", nil
+		}
+		release()
+		if !errors.Is(err, errCrossBuild) || attempt == buildAttempts || ctx.Err() != nil {
+			return WorkingTreeSnapshot{}, nil, RemoteArtifacts{}, FailurePrebuiltArtifacts, err
+		}
+		refused, refusal = snap.Digest, err
+	}
+}
+
+// errCrossBuild says that the programs could not be built from these sources.
+var errCrossBuild = errors.New("control-plane cross-build failed")
+
+// buildAndPushPrebuiltArtifacts cross-builds one target from its sources and ships
 // the bundle to the node. Required mode (working-tree, or low-resource pinned
 // setup) fails the op; optional pinned mode skips artifacts so the node builds
 // from source instead.
-func (s *service) buildAndPushPrebuiltArtifacts(ctx context.Context, opID string, seq *uint64, conn Conn, platform NodePlatform, repoDir, cacheKey, startDetail string, required bool) (RemoteArtifacts, error) {
+func (s *service) buildAndPushPrebuiltArtifacts(ctx context.Context, opID string, seq *uint64, conn Conn, platform NodePlatform, build ArtifactBuildParams, startDetail string, required bool) (RemoteArtifacts, error) {
 	s.emit(ctx, opID, seq, StepPrebuiltArtifacts, StepStatusStarted, startDetail)
-	built, buildErr := s.artifacts.Build(ctx, ArtifactBuildParams{RepoDir: repoDir, Target: platform, CacheKey: cacheKey})
+	build.Target = platform
+	built, buildErr := s.artifacts.Build(ctx, build)
 	if built.Directory != "" {
 		defer os.RemoveAll(built.Directory)
 	}
@@ -578,7 +661,7 @@ func (s *service) buildAndPushPrebuiltArtifacts(ctx context.Context, opID string
 			s.emit(ctx, opID, seq, StepPrebuiltArtifacts, StepStatusSkipped, "prebuilt artifacts unavailable: "+buildErr.Error()+" — node will build from source")
 			return RemoteArtifacts{}, nil
 		}
-		wrapped := fmt.Errorf("control-plane cross-build failed: %w", buildErr)
+		wrapped := fmt.Errorf("%w: %w", errCrossBuild, buildErr)
 		s.emit(ctx, opID, seq, StepPrebuiltArtifacts, StepStatusFailed, wrapped.Error())
 		return RemoteArtifacts{}, wrapped
 	}
@@ -603,10 +686,6 @@ func (s *service) buildAndPushPrebuiltArtifacts(ctx context.Context, opID string
 // orchestrator pre-shipped and its content digest); the script then verifies that
 // tree instead of cloning, and keys its setup sentinel on the digest.
 func buildBootstrapArgs(in StartInput, wtSourceDir, wtDigest string, artifacts RemoteArtifacts) []string {
-	return buildBootstrapArgsForScopes(in, wtSourceDir, wtDigest, artifacts, nil)
-}
-
-func buildBootstrapArgsForScopes(in StartInput, wtSourceDir, wtDigest string, artifacts RemoteArtifacts, defaultScopes []string) []string {
 	// Bridge-owned onboarding always reconciles pairing. The node may contain a
 	// partial install from an earlier control-plane database or interrupted run;
 	// the pairing service makes same-key redemption idempotent while the explicit
@@ -656,15 +735,6 @@ func buildBootstrapArgsForScopes(in StartInput, wtSourceDir, wtDigest string, ar
 	}
 	if caps := joinCapabilities(in.Capabilities); caps != "" {
 		args = append(args, "--capabilities", caps)
-	}
-	// The bootstrap script defaults new agents to presence-only. The control
-	// plane, not the node's self-reported capabilities, owns execution grants:
-	// posture defaults are carried by the pairing/registry record and must also
-	// select the agent's local frame policy. Otherwise a personal node with a
-	// durable vrooli-bridge:write grant can remain permanently unable to accept
-	// the typed work it was authorized for.
-	if len(defaultScopes) > 0 || len(in.Capabilities) > 0 {
-		args = append(args, "--presence-only", "false")
 	}
 	if in.SkipSetup {
 		args = append(args, "--skip-setup")

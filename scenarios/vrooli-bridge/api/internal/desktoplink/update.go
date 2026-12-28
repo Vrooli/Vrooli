@@ -60,7 +60,7 @@ func (m *Manager) UpdatePairedAgent(ctx context.Context, e registry.Enrollment, 
 	defer cancel()
 	stop := context.AfterFunc(l.ctx, cancel)
 	defer stop()
-	peer, node, err := m.resolveNode(ctx, e)
+	peer, node, err := m.resolveNode(ctx, e, viaDesktop)
 	if err != nil || identity(peer) != l.digest {
 		return receipt, registry.ErrEnrollmentChanged
 	}
@@ -77,7 +77,7 @@ func (m *Manager) UpdatePairedAgent(ctx context.Context, e registry.Enrollment, 
 		if ctx.Err() != nil || l.ctx.Err() != nil {
 			return errors.New("paired agent update cancelled or expired")
 		}
-		now, err := m.resolve(ctx, e)
+		now, err := m.resolve(ctx, e, viaDesktop)
 		if err != nil || now != peer {
 			return registry.ErrEnrollmentChanged
 		}

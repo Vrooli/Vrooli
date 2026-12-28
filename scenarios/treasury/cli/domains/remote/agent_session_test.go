@@ -437,28 +437,20 @@ func TestPrepareSettlementProofRejectsChangedPreapprovedInstrumentBeforeWalletLo
 	}
 }
 
-func TestMandateListingUsesRunAndOptionalBudgetGrant(t *testing.T) {
+func TestMandateListingUsesRunIdentityForOptionalBudget(t *testing.T) {
 	env := testEnvironment{cliutil.EnvIdentityToken: "run"}
-	target := ""
 	prep := treasurySessionRequestHeadersWithDependencies(nil, nil, Dependencies{Environment: env, ResolveAgentGrant: func(_ context.Context, op, key string) (cliutil.AgentCredentials, error) {
-		if op != "treasury.read" {
-			t.Fatal(op)
-		}
-		target = key
-		return cliutil.AgentCredentials{BaselineToken: "run", OperationToken: "read"}, nil
+		t.Fatalf("mandate listing must not require operation grant %s %s", op, key)
+		return cliutil.AgentCredentials{}, nil
 	}})
 	req := &authorizationv1.AgentListMandatesRequest{}
 	h, err := prep(nil, "AgentSpend.ListMandates", req)
-	if err != nil || target != "" || len(h) != 1 || h[cliutil.HeaderAgentIdentityToken] != "run" {
+	if err != nil || len(h) != 1 || h[cliutil.HeaderAgentIdentityToken] != "run" {
 		t.Fatal(err)
 	}
 	env["TREASURY_BUDGET_ID"] = "research"
 	h, err = prep(nil, "AgentSpend.ListMandates", req)
-	if err != nil || target != "treasury:budget/research" || h[cliutil.HeaderAgentOperationToken] != "read" {
-		t.Fatal(err, target)
-	}
-	env["TREASURY_BUDGET_ID"] = "*"
-	if _, err = prep(nil, "AgentSpend.ListMandates", req); err == nil {
-		t.Fatal("wildcard accepted")
+	if err != nil || len(h) != 1 || h[cliutil.HeaderAgentIdentityToken] != "run" {
+		t.Fatalf("budget-scoped mandate listing must stay run-bound without a wildcard grant: headers=%v err=%v", h, err)
 	}
 }

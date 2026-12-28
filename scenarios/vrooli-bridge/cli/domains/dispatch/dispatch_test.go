@@ -20,6 +20,7 @@ import (
 // fakeDispatch is a stateful DispatchService so the CLI↔API round-trip exercises
 // the real generated client + wire shapes.
 type fakeDispatch struct {
+	dispatchconnect.UnimplementedDispatchServiceHandler
 	lastReq *dispatchv1.DispatchJobRequest
 	dryRun  bool
 }

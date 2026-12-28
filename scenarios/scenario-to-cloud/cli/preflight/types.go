@@ -1,7 +1,7 @@
 // Package preflight provides VPS preflight check commands for the CLI.
 package preflight
 
-import setup "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/setup"
+import sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/shared"
 
 // Response represents the response from preflight checks. The field names
 // mirror the API's domain.PreflightResponse exactly; an earlier shape here
@@ -91,7 +91,7 @@ type FixProcessesResponse struct {
 
 // RequirementsResponse represents canonical VPS requirements from the API.
 type RequirementsResponse struct {
-	Workloads []*setup.Workload `json:"workloads"`
+	Workloads []*sharedv1.Workload `json:"workloads"`
 	VPS       struct {
 		OS struct {
 			RequiredID            string   `json:"required_id"`
@@ -122,7 +122,7 @@ type RequirementsResponse struct {
 
 // CapacityReview carries the typed lease, approved host and worker settings.
 type CapacityReview struct {
-	Workload          *setup.Workload   `json:"workload"`
+	Workload          *sharedv1.Workload   `json:"workload"`
 	State             string            `json:"state"`
 	NextAction        string            `json:"next_action"`
 	LeaseEndsAt       string            `json:"lease_ends_at"`

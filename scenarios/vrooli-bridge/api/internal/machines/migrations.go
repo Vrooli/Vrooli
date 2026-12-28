@@ -23,6 +23,9 @@ func Migrate(ctx context.Context, db SQLExecutor) error {
 	if err := addMachineTrustColumns(ctx, db); err != nil {
 		return err
 	}
+	if err := addMachineLinkColumns(ctx, db); err != nil {
+		return err
+	}
 	if err := addAppliedProfileColumns(ctx, db); err != nil {
 		return err
 	}
@@ -240,6 +243,20 @@ func ensureLocatorClaims(ctx context.Context, db SQLExecutor) error {
 		return fmt.Errorf("backfill machine locator claims: %w", err)
 	}
 	return nil
+}
+
+// Links made before there was a second way of carrying them are all desktop ones.
+func addMachineLinkColumns(ctx context.Context, db SQLExecutor) error {
+	exists, err := migrationTableExists(ctx, db, "machine_desktop_links")
+	if err != nil || !exists {
+		return err
+	}
+	var found int
+	err = db.QueryRowContext(ctx, "SELECT 1 FROM pragma_table_info('machine_desktop_links') WHERE name='via'").Scan(&found)
+	if errors.Is(err, sql.ErrNoRows) {
+		_, err = db.ExecContext(ctx, "ALTER TABLE machine_desktop_links ADD COLUMN via TEXT NOT NULL DEFAULT 'desktop'")
+	}
+	return err
 }
 
 func addMachineTrustColumns(ctx context.Context, db SQLExecutor) error {

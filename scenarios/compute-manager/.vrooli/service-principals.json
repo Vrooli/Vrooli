@@ -23,14 +23,6 @@
       ]
     },
     {
-      "name": "compute-manager-deployment-lifecycle",
-      "resource": "compute-manager-deployment-lifecycle",
-      "audience": "scenario-authenticator:compute-manager-deployment-lifecycle",
-      "scopes": [
-        "compute-manager:deployment-lifecycle"
-      ]
-    },
-    {
       "name": "compute-manager-money-ledger-invoice-writer",
       "resource": "money-ledger",
       "audience": "scenario-authenticator:money-ledger",

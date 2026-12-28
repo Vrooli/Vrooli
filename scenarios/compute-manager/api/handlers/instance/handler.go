@@ -176,13 +176,14 @@ func (s *service) GetInstance(ctx context.Context, req *connect.Request[instance
 	}
 	out := connect.NewResponse(&instancev1.GetInstanceResponse{Instance: s.instance(r)})
 	out.Header().Set("Cache-Control", "private, no-store")
-	if who.Service {
-		return out, nil
-	}
+	// The lifecycle owner must also see pending retirement before it hands
+	// a running server to a deployment. Only the human owner can review it.
 	if ending := release(r); ending.State != instancev1.ReleaseState_RELEASE_STATE_UNSPECIFIED {
 		out.Msg.ReleaseReceipt = ending
-	} else if writer, err := ownership.Owner(ctx, req.Header()); err == nil && writer == who.Owner {
-		out.Msg.ReleaseReview = releaseReview(r)
+	} else if !who.Service {
+		if writer, err := ownership.Owner(ctx, req.Header()); err == nil && writer == who.Owner {
+			out.Msg.ReleaseReview = releaseReview(r)
+		}
 	}
 	return out, nil
 }

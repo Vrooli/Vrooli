@@ -40,6 +40,12 @@ func TestJ4_AudioToolsKeepsItsPromptAndIsBilled(t *testing.T) {
 		messages = request.Messages
 		mu.Unlock()
 	})
+	// The spine's Web Console key is valid but cannot buy an Audio Tools
+	// feature. A rejection here must neither contact the supplier nor bill.
+	if code, _ := postFeature(t, s, "audio-tools.summarize", "wrong-app", audioFeatureInput(t)); code != http.StatusForbidden || calls.Load() != 0 {
+		t.Fatalf("cross-app feature status=%d calls=%d", code, calls.Load())
+	}
+	assertUncharged(t, s)
 	// Mint the actual device credential through production consumer auth and
 	// route registration; the Audio client then crosses that mounted feature route.
 	base, refresh := startConsumerDoor(t, s)
@@ -151,6 +157,19 @@ func audioFeatureInput(t *testing.T) map[string]any {
 	return map[string]any{"instruction": values["SummarizeInstruction"], "schema": json.RawMessage(values["SummarizeSchema"]), "turn": map[string]any{"role": "user", "content": `{"text":"Deploy tomorrow","level":"heavy"}`}}
 }
 
+// Mint the feature owner's credential so request, schema and spend limits
+// are exercised beyond the app-audience gate.
+func audioSpine(t *testing.T, observe ...func([]byte)) *spine {
+	t.Helper()
+	s := newSpine(t, observe...)
+	key, err := (aidoor.KeyStore{DB: s.db}).IssueDevice(t.Context(), "account", "actor", "audio-tools", 10000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.key = key
+	return s
+}
+
 func postFeature(t *testing.T, s *spine, feature, operation string, input any) (int, []byte) {
 	t.Helper()
 	body, _ := json.Marshal(input)
@@ -189,7 +208,7 @@ func assertUncharged(t *testing.T, s *spine) {
 
 func TestJ4_UnknownDigestRefused(t *testing.T) {
 	var calls atomic.Int64
-	s := newSpine(t, func([]byte) { calls.Add(1) })
+	s := audioSpine(t, func([]byte) { calls.Add(1) })
 	input := audioFeatureInput(t)
 	input["instruction"] = "attacker-selected instruction"
 	status, body := postFeature(t, s, "audio-tools.summarize", "bad-digest", input)
@@ -208,7 +227,7 @@ func TestJ4_UnknownDigestRefused(t *testing.T) {
 
 func TestJ4_ToolsAndSecondTurnRefused(t *testing.T) {
 	var calls atomic.Int64
-	s := newSpine(t, func([]byte) { calls.Add(1) })
+	s := audioSpine(t, func([]byte) { calls.Add(1) })
 	for _, field := range []string{"tools", "turns", "messages", "use_class", "outside_funded"} {
 		t.Run(field, func(t *testing.T) {
 			input := audioFeatureInput(t)
@@ -233,7 +252,7 @@ func TestJ4_ToolsAndSecondTurnRefused(t *testing.T) {
 
 func TestJ4_OverCapRefused(t *testing.T) {
 	var calls atomic.Int64
-	s := newSpine(t, func([]byte) { calls.Add(1) })
+	s := audioSpine(t, func([]byte) { calls.Add(1) })
 	input := audioFeatureInput(t)
 	input["turn"] = map[string]string{"role": "user", "content": strings.Repeat("x", 65537)}
 	status, body := postFeature(t, s, "audio-tools.summarize", "input-cap", input)
@@ -259,7 +278,7 @@ func TestJ4_OverCapRefused(t *testing.T) {
 		}))
 		defer upstream.Close()
 		t.Setenv("VROOLI_JOURNEY_ROUTER_URL", upstream.URL)
-		outputSpine := newSpine(t)
+		outputSpine := audioSpine(t)
 		status, body := postFeature(t, outputSpine, "audio-tools.summarize", "output-cap", audioFeatureInput(t))
 		if status < 400 || strings.Contains(string(body), strings.Repeat("x", 100)) {
 			t.Fatalf("over-cap output leaked: %d %s", status, body)
@@ -456,7 +475,7 @@ func TestJ4_EveryChatCallerClassified(t *testing.T) {
 func TestJ4_ReceiptWriteFailureRetainsFunding(t *testing.T) {
 	t.Setenv("VROOLI_JOURNEY_RECEIPT_WRITE_FAILURE", "1")
 	var calls atomic.Int64
-	s := newSpine(t, func([]byte) { calls.Add(1) })
+	s := audioSpine(t, func([]byte) { calls.Add(1) })
 	status, body := postFeature(t, s, "audio-tools.summarize", "receipt-write-failure", audioFeatureInput(t))
 	if status != 502 || calls.Load() != 1 {
 		t.Fatalf("failed receipt status=%d calls=%d %s", status, calls.Load(), body)

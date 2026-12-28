@@ -26,6 +26,9 @@
     "19-host-readiness/module.json",
     "20-machine-enrollment-recovery/module.json",
     "21-desktop-transport/module.json",
-    "22-selective-footprint/module.json"
+    "22-selective-footprint/module.json",
+    "23-folders/module.json",
+    "24-background-programs/module.json",
+    "25-access/module.json"
   ]
 }

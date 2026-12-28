@@ -24,6 +24,8 @@ Properties that must hold **at all times** across the data + behavior of the sce
 6. **No bundle price can reference a Stripe product from a different bundle.** Plan updates and Stripe imports enforce bundle↔product alignment to prevent cross-product contamination.
 7. **Stripe webhook delivery is idempotent.** Re-delivery of a `stripe_event_id` we have already processed is a no-op (matches Stripe's retry contract).
 
+   **Support is one signed claim.** The entitlement lease says `supporter`: `support` after a completed one-time support payment, else `plan` while a paid plan runs, else nothing. A full refund or a lost dispute of that payment marks its checkout `refunded`, so the next lease no longer says it. A support offer with `display_enabled: false` is offered nowhere.
+
 ## Credits & usage
 
 8. **Credit authority is account-owned and source-attributed.** Funding grants require a business account, customer, positive amount, funding kind, provider source, external event, and explicit live/test mode. Historical email-wallet balances and bonuses never become spendable lots. Grant, ledger link, and funding lot commit atomically; exact event replays succeed and conflicting grant data fails.

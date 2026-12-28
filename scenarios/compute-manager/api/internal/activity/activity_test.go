@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -18,16 +19,32 @@ import (
 
 var at = time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC)
 
+// outbox takes notices as Notification Hub does: a key it knows is the same
+// notice again, and is refused when anything else changed.
 type outbox struct {
 	sent []Notice
 	err  error
+	// loses takes the notice, and its answer never arrives.
+	loses bool
+	now   func() time.Time
 }
 
 func (o *outbox) Send(_ context.Context, n Notice) error {
-	if o.err == nil {
-		o.sent = append(o.sent, n)
+	if o.err != nil {
+		return o.err
 	}
-	return o.err
+	if o.now != nil && (!o.now().Before(n.Expires) || n.Expires.Sub(o.now()) > 25*time.Hour) {
+		return errors.New("expired, or lasts too long")
+	}
+	if i := slices.IndexFunc(o.sent, func(was Notice) bool { return was.Key == n.Key }); i < 0 {
+		o.sent = append(o.sent, n)
+	} else if was := o.sent[i]; !was.Expires.Equal(n.Expires) || was.Title != n.Title || was.Body != n.Body {
+		return errors.New("the key already identifies different terms")
+	}
+	if o.loses {
+		return errors.New("the answer was lost")
+	}
+	return nil
 }
 
 type facts struct {
@@ -91,9 +108,125 @@ func TestEachFactIsToldOnceAndAgainOnlyIfItComesBack(t *testing.T) { // [REQ:COM
 	was := open.open
 	open.open = nil
 	require.NoError(t, n.Check(ctx))
+	s.Now = func() time.Time { return at.Add(2 * time.Hour) }
 	open.open = was
 	require.NoError(t, n.Check(ctx))
 	assert.Len(t, out.sent, 2)
+}
+
+// clocked is a notifier with one source, a Hub and a clock to move.
+func clocked(t *testing.T) (n *Notifier, open *facts, out *outbox, now *time.Time) {
+	t.Helper()
+	s := newStore(t)
+	now = new(at)
+	s.Now = func() time.Time { return *now }
+	open, out = &facts{}, &outbox{now: s.Now}
+	require.NoError(t, s.SaveSettings(context.Background(), Settings{NeedsYou: true, Recipient: "alice"}))
+	return &Notifier{Store: s, Sources: []Source{open.source()}, Sender: out}, open, out, now
+}
+
+func TestANoticeWhoseAnswerWasLostIsTheSameNoticeAgain(t *testing.T) { // [REQ:COMPUTEM-P1-008]
+	n, open, out, now := clocked(t)
+	risk := Entry{Kind: FilesAtRisk, SubjectID: "rental:1", Which: "failing", Detail: "The line broke."}
+	open.open, out.loses = []Entry{risk}, true
+	require.Error(t, n.Check(t.Context()))
+	// It is told in other words by now, and the app has started again.
+	risk.Detail = "Something went wrong."
+	open.open, *now, out.loses = []Entry{risk}, now.Add(5*time.Minute), false
+	again := &Notifier{Store: n.Store, Sources: n.Sources, Sender: out}
+	require.NoError(t, again.Check(t.Context()))
+	assert.Len(t, out.sent, 1)
+	settings, err := n.Store.Settings(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, settings.Problem)
+}
+
+func TestTroubleThatComesAndGoesIsToldOnceUntilItWasGoneForAnHour(t *testing.T) { // [REQ:COMPUTEM-P1-008]
+	for name, trouble := range map[string]func(time.Time) Entry{
+		"a refused key":     func(time.Time) Entry { return Entry{Kind: KeyRefused, SubjectID: "hetzner"} },
+		"a failing copy":    func(time.Time) Entry { return Entry{Kind: FilesAtRisk, SubjectID: "rental:1", Which: "failing"} },
+		"a silent computer": func(now time.Time) Entry { return Entry{Kind: NotAnswering, SubjectID: "rental:1", At: now} },
+		"a month over limit": func(time.Time) Entry {
+			return Entry{Kind: OverLimit, At: at, Limit: &sharedv1.Money{Currency: "EUR", Micros: 50}, Due: &sharedv1.Money{Currency: "EUR", Micros: 60}}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			n, open, out, now := clocked(t)
+			for minute := range 180 {
+				*now = at.Add(time.Duration(minute) * time.Minute)
+				open.open = nil
+				if minute%2 == 0 {
+					open.open = []Entry{trouble(*now)}
+				}
+				require.NoError(t, n.Check(t.Context()))
+			}
+			require.Len(t, out.sent, 1, "on and off every minute for three hours")
+
+			open.open = nil
+			*now = now.Add(time.Hour)
+			require.NoError(t, n.Check(t.Context()))
+			open.open = []Entry{trouble(*now)}
+			require.NoError(t, n.Check(t.Context()))
+			assert.Len(t, out.sent, 2, "it was gone for an hour and came back")
+			rows, err := n.Store.sent(t.Context())
+			require.NoError(t, err)
+			assert.Len(t, rows, 1, "nothing is left of the first time")
+		})
+	}
+}
+
+func TestANoticeNobodyTookForADayIsReplaced(t *testing.T) { // [REQ:COMPUTEM-P1-008]
+	trouble := []Entry{{Kind: KeyRefused, SubjectID: "hetzner"}}
+	for name, c := range map[string]struct {
+		taken bool
+		open  []Entry
+		told  int
+	}{
+		"still there":             {false, trouble, 1},
+		"over by then":            {false, nil, 0},
+		"taken, and still there":  {true, trouble, 1},
+		"taken, and over by then": {true, nil, 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			n, open, out, now := clocked(t)
+			open.open = trouble
+			if !c.taken {
+				out.err = errors.New("connection refused")
+			}
+			require.Equal(t, c.taken, n.Check(t.Context()) == nil)
+			// The computer was off, or nothing answered.
+			*now, out.err, open.open = now.Add(30*time.Hour), nil, c.open
+			for range 3 {
+				require.NoError(t, n.Check(t.Context()))
+				*now = now.Add(time.Minute)
+			}
+			assert.Len(t, out.sent, c.told)
+			*now = now.Add(2 * time.Hour)
+			require.NoError(t, n.Check(t.Context()))
+			require.NoError(t, n.Check(t.Context()))
+			assert.Len(t, out.sent, c.told)
+			rows, err := n.Store.sent(t.Context())
+			require.NoError(t, err)
+			assert.Len(t, rows, len(c.open), "nothing is left of a notice that is no longer waited for")
+		})
+	}
+}
+
+// The Hub was away for a day, and the trouble went and came back around the
+// time the first notice expired.
+func TestTroubleBackAsItsNoticeExpiresIsToldOnce(t *testing.T) { // [REQ:COMPUTEM-P1-008]
+	n, open, out, now := clocked(t)
+	trouble := []Entry{{Kind: KeyRefused, SubjectID: "hetzner"}}
+	open.open, out.err = trouble, errors.New("connection refused")
+	require.Error(t, n.Check(t.Context()))
+	*now, open.open = at.Add(recentEnd-time.Minute), nil
+	require.NoError(t, n.Check(t.Context()))
+	open.open, out.err = trouble, nil
+	for minute := range 120 {
+		*now = at.Add(recentEnd + time.Duration(minute)*time.Minute)
+		require.NoError(t, n.Check(t.Context()))
+	}
+	assert.Len(t, out.sent, 1)
 }
 
 func TestARiskWhoseTimeAndWordsMoveIsToldOncePerKind(t *testing.T) { // [REQ:COMPUTEM-P1-008]
@@ -142,6 +275,9 @@ func TestAMonthOverTheLimitIsToldOnceAndAgainOnlyForMore(t *testing.T) { // [REQ
 	check(1, 40, 67, 3, "the person lowered the limit")
 	check(2, 40, 67, 4, "a new month")
 	check(2, 90, 67, 4, "under the limit")
+	check(2, 40, 67, 4, "over it again at once")
+	check(2, 90, 67, 4, "under the limit")
+	s.Now = func() time.Time { return at.Add(2 * time.Hour) }
 	check(2, 40, 67, 5, "over it again")
 }
 

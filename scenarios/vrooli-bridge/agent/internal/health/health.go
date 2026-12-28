@@ -58,6 +58,12 @@ func WithProvisioning(socket, checkoutDir string) Option {
 	}
 }
 
+// WithObservations adds what another part of the agent knows about this
+// computer. probe runs off the heartbeat path.
+func WithObservations(probe func(time.Time) []capabilityprobe.Observation) Option {
+	return func(s *SystemSampler) { s.observe = append(s.observe, probe) }
+}
+
 type provisioningConfig struct {
 	socket      string
 	checkoutDir string
@@ -124,6 +130,7 @@ type SystemSampler struct {
 	toolchainPresent          bool
 	containerRuntimeUp        bool
 	provisioning              *provisioningConfig
+	observe                   []func(time.Time) []capabilityprobe.Observation
 
 	// HealthRefreshInterval paces the machine-health reading (disk, memory,
 	// swap). Directory sizes are re-measured at most every dirRefreshInterval.
@@ -256,6 +263,9 @@ func (s *SystemSampler) refresh() {
 	// (see device-control docs/concepts/PLACEMENT.md). They ride the same
 	// capability inventory the registry already projects onto a node.
 	capabilities = append(capabilities, SubstrateObservations(now)...)
+	for _, probe := range s.observe {
+		capabilities = append(capabilities, probe(now)...)
+	}
 	s.mu.Lock()
 	s.capabilities = append([]capabilityprobe.Observation(nil), capabilities...)
 	s.capabilitiesAt = now

@@ -1,5 +1,6 @@
 import { safeHref } from './links';
 import type { Block } from './types';
+import { isExhibit } from '../night/exhibits';
 
 /** No document-supplied embed options, HTML, SDKs or provider thumbnail requests. */
 export function videoEmbedUrl(provider: string, source: string): string {
@@ -28,7 +29,9 @@ export function videoEmbedUrl(provider: string, source: string): string {
 
 export function assertProductDemo(block: Block<'product-demo'>): void {
   const content = block.content;
-  if (block.variant === 'recorded') {
+  if (block.variant === 'live') {
+    if (!isExhibit(content.renderer_ref) || content.fixture_ref || content.poster_ref || content.media_ref || content.playback) throw new Error('Invalid live demo sources');
+  } else if (block.variant === 'recorded') {
     const p = content.playback;
     if (content.renderer_ref !== 'video' || content.fixture_ref || !content.poster_ref || !p) throw new Error('Invalid recorded demo sources');
     if (!['stacked', 'split'].includes(p.layout)) throw new Error('Unsupported video layout');

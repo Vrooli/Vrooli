@@ -18,6 +18,7 @@ import (
 	"github.com/vrooli/api-core/scheduletest"
 	lpbsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/landing-page-business-suite/v1"
 	"github.com/vrooli/vrooli/scenarios/offer-desk/servicequote"
+	"github.com/vrooli/vrooli/scenarios/treasury/x402order"
 	"google.golang.org/protobuf/encoding/protojson"
 	"landing-page-business-suite-api/handlers/serviceorders"
 	"landing-page-business-suite-api/internal/commerce"
@@ -163,13 +164,22 @@ func TestServiceOrderHTTPFourDoorJourneyLinksOneOfferToFourAcceptedLedgerReceipt
 				serviceOrderHTTPCall(t, api.Client(), http.MethodPost, api.URL+"/api/v1/service-orders", marshalServiceOrderJSON(t, changedRun), http.StatusConflict)
 			}
 
-			_, verifiedBody := serviceOrderHTTPCall(t, api.Client(), http.MethodPost, api.URL+"/api/v1/service-orders/"+first.ID+"/verify-capture", "", http.StatusOK)
+			captureResponse, verifiedBody := serviceOrderHTTPCall(t, api.Client(), http.MethodPost, api.URL+"/api/v1/service-orders/"+first.ID+"/verify-capture", "", http.StatusOK)
 			verified := decodeServiceOrderHTTPResponse(t, verifiedBody)
 			if verified.VerificationID == "" || verified.CaptureID == "" || verified.State != commerce.ServiceOrderLedgerPending {
 				t.Fatalf("verify/capture did not complete before reconciliation: %+v", verified)
 			}
+			var settlement string
 			if door.name == commerce.ServiceOrderDoorAgentRun {
-				serviceOrderHTTPCall(t, api.Client(), http.MethodPost, api.URL+"/api/v1/service-orders/"+first.ID+"/reconcile", "", http.StatusServiceUnavailable)
+				var err error
+				settlement, err = x402order.SettlementHeader(verified.CaptureID, x402JourneyPayer, x402order.Network, offer.ProposedPrice.AmountMinor, offer.ProposedPrice.Currency)
+				if err != nil {
+					t.Fatalf("invalid x402 settlement for the captured offer: %v", err)
+				}
+				retry, _ := serviceOrderHTTPCall(t, api.Client(), http.MethodPost, api.URL+"/api/v1/service-orders/"+first.ID+"/reconcile", "", http.StatusServiceUnavailable)
+				if retry.Header.Get("Retry-After") == "" {
+					t.Fatal("missing receipt must tell the caller when to retry the same order")
+				}
 				_, pendingBody := serviceOrderHTTPCall(t, api.Client(), http.MethodGet, api.URL+"/api/v1/service-orders/"+first.ID, "", http.StatusOK)
 				pending := decodeServiceOrderHTTPResponse(t, pendingBody)
 				if pending.State != commerce.ServiceOrderLedgerPending || pending.LedgerPostingID != "" {
@@ -179,7 +189,7 @@ func TestServiceOrderHTTPFourDoorJourneyLinksOneOfferToFourAcceptedLedgerReceipt
 				treasury.receiptVisible = true
 				treasury.mu.Unlock()
 			}
-			_, reconciledBody := serviceOrderHTTPCall(t, api.Client(), http.MethodPost, api.URL+"/api/v1/service-orders/"+first.ID+"/reconcile", "", http.StatusOK)
+			reconcileResponse, reconciledBody := serviceOrderHTTPCall(t, api.Client(), http.MethodPost, api.URL+"/api/v1/service-orders/"+first.ID+"/reconcile", "", http.StatusOK)
 			reconciled := decodeServiceOrderHTTPResponse(t, reconciledBody)
 			if reconciled.State != commerce.ServiceOrderReconciled || reconciled.JobID != first.JobID || reconciled.OfferID != offer.ID || reconciled.OfferVersion != offer.Version || reconciled.AmountMinor != offer.ProposedPrice.AmountMinor || reconciled.Currency != offer.ProposedPrice.Currency {
 				t.Fatalf("reconciled order lost the canonical offer/job binding: %+v", reconciled)
@@ -187,10 +197,15 @@ func TestServiceOrderHTTPFourDoorJourneyLinksOneOfferToFourAcceptedLedgerReceipt
 			if reconciled.LedgerPostingID == "" || reconciled.LedgerReceiptID == "" {
 				t.Fatalf("reconciled order has no accepted ledger posting and receipt: %+v", reconciled)
 			}
-			_, captureReplayBody := serviceOrderHTTPCall(t, api.Client(), http.MethodPost, api.URL+"/api/v1/service-orders/"+first.ID+"/verify-capture", "", http.StatusOK)
+			captureReplayResponse, captureReplayBody := serviceOrderHTTPCall(t, api.Client(), http.MethodPost, api.URL+"/api/v1/service-orders/"+first.ID+"/verify-capture", "", http.StatusOK)
 			captureReplay := decodeServiceOrderHTTPResponse(t, captureReplayBody)
-			_, ledgerReplayBody := serviceOrderHTTPCall(t, api.Client(), http.MethodPost, api.URL+"/api/v1/service-orders/"+first.ID+"/reconcile", "", http.StatusOK)
+			ledgerReplayResponse, ledgerReplayBody := serviceOrderHTTPCall(t, api.Client(), http.MethodPost, api.URL+"/api/v1/service-orders/"+first.ID+"/reconcile", "", http.StatusOK)
 			ledgerReplay := decodeServiceOrderHTTPResponse(t, ledgerReplayBody)
+			for _, response := range []*http.Response{captureResponse, reconcileResponse, captureReplayResponse, ledgerReplayResponse} {
+				if response.Header.Get("Payment-Response") != settlement {
+					t.Fatalf("%s returned the wrong settlement for %s", response.Request.URL.Path, door.name)
+				}
+			}
 			if captureReplay.CaptureID != reconciled.CaptureID || ledgerReplay.LedgerPostingID != reconciled.LedgerPostingID || ledgerReplay.LedgerReceiptID != reconciled.LedgerReceiptID {
 				t.Fatalf("terminal replay changed capture or accepted ledger receipt: initial=%+v capture-replay=%+v ledger-replay=%+v", reconciled, captureReplay, ledgerReplay)
 			}

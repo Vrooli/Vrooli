@@ -102,10 +102,13 @@ func (c *S2CClient) GetRelease(ctx context.Context, digest string) (ReleaseMetad
 		return ReleaseMetadata{}, fmt.Errorf("S2C release metadata omits source or bundle identity")
 	}
 	source, bundle := inputs.GetSource(), inputs.GetBundle()
-	if manifest.GetBundleSha256() != bundle.GetSha256() {
-		return ReleaseMetadata{}, fmt.Errorf("S2C release manifest and input bundle digests differ")
+	if release.GetReleaseDigest() != digest || manifest.GetReleaseDigest() != digest || inputs.GetReleaseDigest() != digest ||
+		manifest.GetBundleSha256() != bundle.GetSha256() || manifest.GetClosureDigest() != inputs.GetDependencies().GetClosureDigest() {
+		return ReleaseMetadata{}, fmt.Errorf("S2C manifest and inputs disagree about the release, bundle or dependencies")
 	}
 	return ReleaseMetadata{
+		Scenario: inputs.GetScenarioId(), GOOS: manifest.GetNativeCli().GetGoos(), GOARCH: manifest.GetNativeCli().GetGoarch(),
+		ClosureDigest: manifest.GetClosureDigest(),
 		ReleaseDigest: release.GetReleaseDigest(), Complete: release.GetComplete(), SourceCommit: source.GetCommit(),
 		SourceSnapshot: source.GetSnapshot(), SourceDirty: source.GetDirty(), SourceContentManifestSHA: source.GetContentManifestSha256(),
 		BundleSHA256: bundle.GetSha256(), BundleSize: bundle.GetSizeBytes(),

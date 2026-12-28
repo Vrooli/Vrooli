@@ -276,11 +276,11 @@ The Apps dashboard (`/admin/apps`) focuses on distribution readiness:
 ### Downloads
 
 The Downloads page (`/admin/downloads`) manages:
-- App registry entries and platforms.
+- App registry entries and read-only installer versions.
 - Installer hosting, storage settings, and artifacts.
 - Previewing the public landing page download section.
 
-Downloads are gated by subscription status in the public experience.
+Upload stores an installer for review. Saving an app changes listing details only. Omit `platforms` from REST and Connect writes. Use Deployment Manager to promote a complete release with its notes. Paid installers require an entitlement.
 
 The Hosting tab's storage wizard configures the S3-compatible bucket that holds
 installer artifacts. Bucket, region, and prefix open with sensible defaults
@@ -317,7 +317,7 @@ through a remote profile, so the deployed suite that signs the upload URL needs
 the same key fields provisioned on its own host.
 
 CLI automation (optional):
-- Upload + apply a managed artifact: `landing-page-business-suite admin-downloads-upload-managed --file <path> --app-key <app> --platform <platform> --release-version <version>`
+- Stage a managed artifact: `landing-page-business-suite admin-downloads-upload-managed --file <path> --app-key <app> --platform <platform> --release-version <version>`
 - Proxy allowlisted remote admin/settings calls via stored sessions: `landing-page-business-suite remote-profiles-proxy <id> --method <METHOD> --path /admin/...` (or one of the documented Connect settings procedures). Arbitrary remote paths and secret-reveal procedures are refused.
 
 ### Desktop Auto-Update Endpoints
@@ -331,12 +331,11 @@ LPBS exposes public update endpoints that electron-updater (Generic Provider) po
 - `latest-mac.yml` — macOS
 - `latest-linux.yml` — Linux
 
-**Binary downloads** (GET, returns 302 redirect to presigned S3 URL):
-- Any other filename is treated as a binary download (e.g., `my-app-1.2.3.exe`).
+Only the current installer filename for the requested channel receives a temporary storage redirect. The public download button and exact-ID links select the stable channel (`default`). A safety halt stops new redirects and hides that offer. Withdrawal also hides the public offer, while active subscribers who joined the bundle before withdrawal retain authenticated downloads of the same managed installer. Repeating withdrawal preserves the original cutoff. Previously issued storage links can remain valid until expiry.
 
-**Channel mapping:** The `stable` channel maps to the `default` variant_key in download_assets. Other channel names pass through as-is.
+Channel promotion accepts `release_notes` and `requires_entitlement`. The YAML encoder preserves punctuation and line breaks in release notes. A staged paid build always requires entitlement. For free builds, omit the entitlement field on subsequent promotions to preserve the current policy. A paid installer requires a signed-in buyer with an active or trialing subscription on both download paths. Use a bearer session for paid updates. An app update key alone cannot establish purchase.
 
-**Access control:** By default, update endpoints are public. To restrict access, set the `update_api_key` field on the download app. When set, requests must include `X-Update-Key: <key>` header.
+When the app has an `update_api_key`, supply `X-Update-Key` on each update request.
 
 **electron-updater configuration** (in the desktop app's electron-builder config):
 ```json
@@ -480,3 +479,17 @@ Analytics ingestion can lag by several minutes. If data is stale:
 1. Verify the webhook secret in Stripe settings.
 2. Confirm the webhook endpoint is reachable.
 3. Review Stripe's webhook delivery logs for errors.
+
+### Website checkout reporting and refunds
+
+The metrics reader can request `GET /api/v1/metrics/shop-sales?month=2026-12` for aggregate website checkout payments. The server records the app key only when the purchased plan declares exactly one app. It keeps the catalog currency and shop on the original session. Shared offers, unknown historical app ownership and ambiguous payment evidence cannot become per-app revenue. See [Money and People](../../../deployment-manager/docs/guides/money-people.md) for interpretation and limits.
+
+The same response includes `checkouts`, an array of per-app website counts. For example, `{"app":"demo","shop":"website","started":10,"paid":3}` means three of ten eligible sessions had a signed positive payment processed within 24 hours of creation. Each session counts once, including when payment falls in the next month. A payment processed exactly 24 hours later falls outside the window. Webhook delays can affect this measure.
+
+The selected month applies to session creation. Only sessions at least 24 hours old with positive prices, a single app, an exact bundle match and a live Stripe creation response showing money due count as starts. Abandoned sessions count. Zero-due trials, tests and older records missing creation evidence do not. An empty array means no eligible starts. These counts measure checkout sessions and cannot identify individual customers or measure trial conversion.
+
+After a website payment is confirmed, the [fee check](../reference/STRIPE_WEBHOOKS.md#processing-fees) can read the original [charge](https://docs.stripe.com/api/charges/object) and [balance transaction](https://docs.stripe.com/api/balance_transactions/object). The report includes `fees` in minor units only when every checkout in a group has matching evidence by session, mode, payment intent, amount and currency. Zero means a verified zero fee. An absent value means incomplete coverage. Reading the report makes no Stripe request. The fee check does not account for later refunds, renewals, conversions or payouts.
+
+For monthly Stripe subscriptions with invoice-backed credits, access follows the latest recorded paid period in the corresponding payment mode. A full refund of that period removes access on the next entitlement read and blocks redownload as a prior buyer. A partial refund or a refund of an older period leaves current access intact. A paid renewal can restore it. Already issued offline leases last until expiry. The provider’s subscription remains separate from the local access decision.
+
+For an isolated checkout rehearsal, `LPBS_TEST_CHECKOUT_TAX=stripe` asks the guarded Stripe test-outcome flow to collect a billing address and request automatic tax for subscriptions. It has no effect on ordinary checkout. A test-mode response with an actual tax amount still needs verification. The operator decides whether to activate tax in production.

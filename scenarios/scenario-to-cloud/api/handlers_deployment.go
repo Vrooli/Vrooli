@@ -11,9 +11,9 @@ import (
 
 	credentialauthority "github.com/vrooli/vrooli/packages/credential-authority-go"
 	"scenario-to-cloud/apierrors"
-	"scenario-to-cloud/computemanager"
 	"scenario-to-cloud/authz"
 	"scenario-to-cloud/bundle"
+	"scenario-to-cloud/computemanager"
 	"scenario-to-cloud/credentials"
 	"scenario-to-cloud/domain"
 	"scenario-to-cloud/execplan"
@@ -112,12 +112,18 @@ func (s *Server) handleCreateDeployment(w http.ResponseWriter, r *http.Request) 
 		})
 		return
 	}
-	if err := s.validateComputeManagerManifestTarget(computemanager.WithLocalSession(r.Context(), r.Header), normalized); err != nil {
+	target, err := s.deploymentTarget(r, req, normalized)
+	if err != nil {
 		apierrors.Write(w, err)
 		return
 	}
 
-	if repoRoot, err := bundle.FindRepoRootFromCWD(); err == nil {
+	if req.CandidateReleaseDigest != "" || req.CandidateSourceRevision != "" {
+		if err := s.bindFirstRelease(r.Context(), &req, &normalized); err != nil {
+			apierrors.Write(w, err)
+			return
+		}
+	} else if repoRoot, err := bundle.FindRepoRootFromCWD(); err == nil {
 		if version, _, versionErr := resolveScenarioVersion(repoRoot, normalized.Scenario.ID); versionErr == nil && version != "" {
 			normalized.Scenario.Ref = version
 		}
@@ -134,7 +140,6 @@ func (s *Server) handleCreateDeployment(w http.ResponseWriter, r *http.Request) 
 	// identity already exists the record is updated in place; the deployment
 	// ID is stable across manifest edits.
 	environment := identity.NormalizeEnvironment(normalized.Environment)
-	target := domain.TargetRefFromManifest(normalized)
 	existing, err := s.findDeploymentForManifest(r.Context(), normalized.Scenario.ID, environment, target)
 	if err != nil {
 		apierrors.Write(w, err)
@@ -174,7 +179,9 @@ func (s *Server) handleCreateDeployment(w http.ResponseWriter, r *http.Request) 
 			apierrors.Write(w, err)
 			return
 		}
-		s.ensureOperatorSSHKeyBinding(r.Context(), existing.ID)
+		if target.Transport == identity.TransportSSH {
+			s.ensureOperatorSSHKeyBinding(r.Context(), existing.ID)
+		}
 
 		httputil.WriteJSON(w, http.StatusOK, map[string]interface{}{
 			"deployment": existing,
@@ -215,7 +222,9 @@ func (s *Server) handleCreateDeployment(w http.ResponseWriter, r *http.Request) 
 		apierrors.Write(w, err)
 		return
 	}
-	s.ensureOperatorSSHKeyBinding(r.Context(), deployment.ID)
+	if target.Transport == identity.TransportSSH {
+		s.ensureOperatorSSHKeyBinding(r.Context(), deployment.ID)
+	}
 
 	s.appendHistoryEvent(r.Context(), deployment.ID, domain.HistoryEvent{
 		Type:      domain.EventDeploymentCreated,
@@ -235,43 +244,54 @@ func (s *Server) handleCreateDeployment(w http.ResponseWriter, r *http.Request) 
 // locator to the exact live manager-owned instance before persisting it. A
 // manifest cannot claim a Compute Manager ID while redirecting reach to a
 // different host, user or port.
-func (s *Server) validateComputeManagerManifestTarget(ctx context.Context, manifest domain.CloudManifest) error {
+func (s *Server) resolveComputeManagerManifestTarget(ctx context.Context, manifest domain.CloudManifest) (identity.TargetRef, error) {
 	if manifest.Target.VPS == nil {
-		return nil
+		return domain.TargetRefFromManifest(manifest), nil
 	}
 	vps := manifest.Target.VPS
 	managerID := strings.TrimSpace(vps.ComputeManagerInstanceID)
 	if managerID == "" {
-		return nil
+		return domain.TargetRefFromManifest(manifest), nil
 	}
 	if s.computeManager == nil {
-		return apierrors.New(apierrors.CodeReachUnavailable, "Compute Manager is required to bind this deployment target")
+		return identity.TargetRef{}, apierrors.New(apierrors.CodeReachUnavailable, "Compute Manager is required to bind this deployment target")
 	}
 	ref, err := s.computeManager.GetInstance(ctx, managerID)
 	if err != nil {
-		return apierrors.New(apierrors.CodeReachUnavailable, "Compute Manager could not verify the target instance").WithDetail("cause", err.Error())
+		return identity.TargetRef{}, apierrors.New(apierrors.CodeReachUnavailable, "Compute Manager could not verify the target instance").WithDetail("cause", err.Error())
 	}
 	if ref.ManagerInstanceID != managerID || strings.TrimSpace(ref.Provider) == "" {
-		return apierrors.New(apierrors.CodeInvalidRequest, "deployment target does not name a valid Compute Manager instance")
+		return identity.TargetRef{}, apierrors.New(apierrors.CodeInvalidRequest, "deployment target does not name a valid Compute Manager instance")
 	}
 	if ref.State != instancev1.InstanceState_INSTANCE_STATE_RUNNING {
-		return apierrors.New(apierrors.CodeInvalidRequest, "Compute Manager target instance is not running")
+		return identity.TargetRef{}, apierrors.New(apierrors.CodeInvalidRequest, "Compute Manager target instance is not running")
 	}
 	target, err := ref.TargetRef()
 	if err != nil {
-		return apierrors.New(apierrors.CodeInvalidRequest, "Compute Manager instance has no usable SSH target").WithDetail("cause", err.Error())
+		return identity.TargetRef{}, apierrors.New(apierrors.CodeInvalidRequest, "Compute Manager instance has no usable SSH target").WithDetail("cause", err.Error())
 	}
-	if target.ComputeManagerID != managerID || target.Transport != identity.TransportSSH {
-		return apierrors.New(apierrors.CodeInvalidRequest, "Compute Manager instance reference is not an SSH local-QEMU target")
+	if target.Transport == identity.TransportBridge {
+		verifier, ok := s.computeManager.(interface {
+			VerifiedBridgeTarget(context.Context, computemanager.InstanceReference) (identity.TargetRef, error)
+		})
+		if !ok {
+			return identity.TargetRef{}, apierrors.New(apierrors.CodeReachUnavailable, "Bridge target verification is unavailable")
+		}
+		target, err = verifier.VerifiedBridgeTarget(ctx, ref)
+		if err != nil || target.MachineID != ref.BridgeMachineID || target.ComputeManagerID != managerID || target.Transport != identity.TransportBridge || target.NodeID == "" || target.EnrollmentGeneration == 0 {
+			return identity.TargetRef{}, apierrors.New(apierrors.CodeReachUnavailable, "Compute Manager could not confirm current Bridge enrollment for this server")
+		}
+	} else if target.ComputeManagerID != managerID || target.Transport != identity.TransportSSH {
+		return identity.TargetRef{}, apierrors.New(apierrors.CodeInvalidRequest, "Compute Manager instance reference is not an SSH local-QEMU target")
 	}
 	if strings.TrimSpace(vps.Host) != "" && strings.TrimSpace(vps.Host) != target.Locator.Host {
-		return apierrors.New(apierrors.CodeInvalidRequest, "manifest host does not match the Compute Manager instance locator")
+		return identity.TargetRef{}, apierrors.New(apierrors.CodeInvalidRequest, "manifest host does not match the Compute Manager instance locator")
 	}
 	if vps.Port != 0 && vps.Port != target.Locator.Port {
-		return apierrors.New(apierrors.CodeInvalidRequest, "manifest SSH port does not match the Compute Manager instance locator")
+		return identity.TargetRef{}, apierrors.New(apierrors.CodeInvalidRequest, "manifest SSH port does not match the Compute Manager instance locator")
 	}
 	if vps.User != "" && vps.User != target.Locator.User {
-		return apierrors.New(apierrors.CodeInvalidRequest, "manifest SSH user does not match the Compute Manager instance locator")
+		return identity.TargetRef{}, apierrors.New(apierrors.CodeInvalidRequest, "manifest SSH user does not match the Compute Manager instance locator")
 	}
 	vps.Host = target.Locator.Host
 	if vps.Port == 0 {
@@ -283,7 +303,8 @@ func (s *Server) validateComputeManagerManifestTarget(ctx context.Context, manif
 	if strings.TrimSpace(vps.Workdir) == "" {
 		vps.Workdir = domain.DefaultVPSWorkdir
 	}
-	return nil
+	target.Locator.Workdir = vps.Workdir
+	return target, nil
 }
 
 // operatorCredentialAuthority is the credential authority seam; tests
@@ -364,7 +385,13 @@ func (s *Server) handleGetDeploymentReceipt(w http.ResponseWriter, r *http.Reque
 	if deployment == nil {
 		return
 	}
-	receipt, err := s.signedDeploymentReceipt(r.Context(), deployment)
+	query := r.URL.Query()
+	expect := domain.ReceiptExpectation{DeploymentID: deployment.ID, OperationID: query.Get("operation_id"), ReleaseDigest: query.Get("release_digest"), BundleSHA256: query.Get("bundle_sha256"), TargetKey: query.Get("target_key")}
+	var observation *domain.ReceiptExpectation
+	if query.Get("observe_active") == "true" {
+		observation = &expect
+	}
+	receipt, err := s.signedDeploymentReceipt(r.Context(), deployment, observation)
 	if err != nil {
 		httputil.WriteAPIError(w, http.StatusConflict, httputil.APIError{
 			Code:    "receipt_unavailable",
@@ -376,8 +403,6 @@ func (s *Server) handleGetDeploymentReceipt(w http.ResponseWriter, r *http.Reque
 	// The caller states what it expects; a receipt for another release,
 	// bundle or target is refused here rather than handed out to be
 	// misread. The signature is verified before the receipt leaves the owner.
-	query := r.URL.Query()
-	expect := domain.ReceiptExpectation{DeploymentID: deployment.ID, ReleaseDigest: query.Get("release_digest"), BundleSHA256: query.Get("bundle_sha256"), TargetKey: query.Get("target_key")}
 	if err := receipt.Check(expect); err != nil {
 		apierrors.Write(w, apierrors.New(apierrors.CodeReceiptInvalid, "Cloud deployment receipt does not match the requested identity").WithDetail("cause", err.Error()))
 		return

@@ -141,7 +141,7 @@ func Compile(_ context.Context, in CompileInputs) (*Plan, error) {
 		DeploymentID:        in.Deployment.ID,
 		ScenarioID:          in.Deployment.ScenarioID,
 		Environment:         identity.NormalizeEnvironment(in.Deployment.Environment),
-		Target:              targetOf(in.Deployment.Target),
+		Target:              TargetOf(in.Deployment.Target),
 		Scope:               in.Scope,
 		DesiredRevision:     in.DesiredRevision,
 		ReleaseDigest:       in.Release.Digest,
@@ -318,13 +318,15 @@ func SelectStrategy(closure *domain.Closure, manifest domain.CloudManifest) stri
 	return StrategySideBySide
 }
 
-func targetOf(ref identity.TargetRef) Target {
+// TargetOf projects the immutable target facts used to bind the plan.
+func TargetOf(ref identity.TargetRef) Target {
 	return Target{
 		MachineID:            ref.MachineID,
 		ComputeManagerID:     ref.ComputeManagerID,
 		NodeID:               ref.NodeID,
 		EnrollmentGeneration: ref.EnrollmentGeneration,
 		Transport:            ref.Transport,
+		TargetKey:            ref.Key(),
 	}
 }
 

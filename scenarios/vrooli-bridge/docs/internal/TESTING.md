@@ -138,7 +138,7 @@ document; record only their opaque authority reference in a receipt.
 ### Evidence index and negative controls
 
 The private plan artifact directory owns the execution index at
-`/home/matthalloran8/.vrooli/plan-artifacts/vrooli-bridge-deployment-foundation-certification/evidence/`.
+`~/.vrooli/plan-artifacts/vrooli-bridge-deployment-foundation-certification/evidence/`.
 Each cell receipt follows this bounded shape:
 
 ```json

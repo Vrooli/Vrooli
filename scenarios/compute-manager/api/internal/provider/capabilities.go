@@ -108,6 +108,9 @@ type Offer struct {
 	Available    *bool
 	ObservedAt   time.Time
 	UsuallyReady time.Duration
+	// The provider charges nothing for traffic, however much. Without this,
+	// a rental's "at most" is said to leave traffic out.
+	TrafficFree bool
 }
 
 type OfferSource interface {

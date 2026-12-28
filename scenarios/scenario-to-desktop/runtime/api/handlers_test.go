@@ -395,6 +395,11 @@ func TestHandleReadyWaitCanReturnWhenCriticalServicesAreReady(t *testing.T) {
 		t.Fatalf("critical ready = %v, want true", criticalBody["ready"])
 	}
 
+	snapshot := httptest.NewRecorder()
+	mux.ServeHTTP(snapshot, httptest.NewRequest(http.MethodGet, "/readyz?critical_only=true", nil))
+	if err := json.Unmarshal(snapshot.Body.Bytes(), &criticalBody); err != nil || criticalBody["ready"] != true {
+		t.Fatalf("private readiness did not match the startup gate: %v", err)
+	}
 	fullReq := httptest.NewRequest(http.MethodGet, "/readyz", nil)
 	fullResp := httptest.NewRecorder()
 	mux.ServeHTTP(fullResp, fullReq)

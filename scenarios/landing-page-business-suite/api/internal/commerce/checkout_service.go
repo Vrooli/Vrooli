@@ -18,6 +18,7 @@ const (
 	checkoutSessionSubscription = "subscription"
 	checkoutSessionCredits      = "credits_topup"
 	checkoutSessionContribution = "supporter_contribution"
+	checkoutSessionHousehold    = "household_license"
 )
 
 // CheckoutService owns normalized checkout construction, customer identity
@@ -25,6 +26,7 @@ const (
 // session recording. API composition supplies provider access and public-key
 // presentation data through narrow callbacks.
 type CheckoutService struct {
+	tax         CheckoutTax
 	store       StripeStore
 	plans       *PlanService
 	requester   StripeRequester
@@ -35,6 +37,7 @@ type CheckoutService struct {
 }
 
 type CheckoutServiceOptions struct {
+	Tax         CheckoutTax
 	Store       StripeStore
 	Plans       *PlanService
 	Requester   StripeRequester
@@ -62,7 +65,7 @@ type CheckoutItem struct {
 const requestedAmountMetadataKey = "requested_amount_cents"
 
 func NewCheckoutService(options CheckoutServiceOptions) *CheckoutService {
-	return &CheckoutService{store: options.Store, plans: options.Plans, requester: options.Requester, introOffers: options.IntroOffers, introCoupon: options.IntroCoupon, publicKey: options.PublicKey, logf: options.Log}
+	return &CheckoutService{tax: options.Tax, store: options.Store, plans: options.Plans, requester: options.Requester, introOffers: options.IntroOffers, introCoupon: options.IntroCoupon, publicKey: options.PublicKey, logf: options.Log}
 }
 
 func (s *CheckoutService) Create(ctx context.Context, priceID, successURL, cancelURL, customerEmail string) (*lpbsv1.CheckoutSession, error) {
@@ -106,6 +109,14 @@ func (s *CheckoutService) create(ctx context.Context, item CheckoutItem, success
 	if err != nil {
 		return nil, fmt.Errorf("price %s not found: %w", priceID, err)
 	}
+	if plan.Kind == shared.PlanKind_PLAN_KIND_HOUSEHOLD_LICENSE {
+		if !plan.DisplayEnabled {
+			return nil, fmt.Errorf("household license is no longer offered")
+		}
+		if _, err := householdFeatures(plan); err != nil {
+			return nil, err
+		}
+	}
 	if plan.GetMonthlyIncludedCredits() > 0 && businessAccountID == "" {
 		return nil, fmt.Errorf("select an authenticated account for included credits")
 	}
@@ -125,6 +136,10 @@ func (s *CheckoutService) create(ctx context.Context, item CheckoutItem, success
 	}
 	mode, kind, sessionType := checkoutShape(plan)
 	values := url.Values{"mode": {mode}, "success_url": {successURL}, "cancel_url": {cancelURL}, "line_items[0][quantity]": {"1"}, "metadata[bundle_key]": {plan.BundleKey}, "metadata[plan_tier]": {plan.PlanTier}}
+	if app := singleOfferApp(plan); app != "" {
+		values.Set("metadata[app_key]", app)
+		values.Set("metadata[shop]", "website")
+	}
 	for key, value := range lineItem {
 		values.Set(key, value)
 	}
@@ -161,6 +176,9 @@ func (s *CheckoutService) create(ctx context.Context, item CheckoutItem, success
 		values.Del("customer_email")
 		values.Set("customer", customerID)
 	}
+	if s.tax != nil && mode == "subscription" {
+		s.tax.Configure(values, customerID != "")
+	}
 	appliedCoupon := s.applyCoupon(ctx, values, plan, resolvedPriceID, customerEmail, mode)
 	body, err := s.requester.Request(ctx, http.MethodPost, "/v1/checkout/sessions", strings.NewReader(values.Encode()), "application/x-www-form-urlencoded")
 	if err != nil {
@@ -169,6 +187,9 @@ func (s *CheckoutService) create(ctx context.Context, item CheckoutItem, success
 	var response stripeCheckoutResponse
 	if err := json.Unmarshal(body, &response); err != nil {
 		return nil, fmt.Errorf("decode stripe response: %w", err)
+	}
+	if sessionType == checkoutSessionHousehold && (response.AmountTotal != amount || !strings.EqualFold(response.Currency, plan.Currency) || response.Mode != "payment" || response.Status != "open") {
+		return nil, fmt.Errorf("unexpected provider checkout for household license")
 	}
 	if !plan.IsVariableAmount && response.AmountTotal != 0 {
 		amount = response.AmountTotal
@@ -212,6 +233,9 @@ func (s *CheckoutService) lineItem(ctx context.Context, plan *PlanOption, amount
 }
 
 type stripeCheckoutResponse struct {
+	LiveMode      bool   `json:"livemode"`
+	Currency      string `json:"currency"`
+	Mode          string `json:"mode"`
 	ID            string `json:"id"`
 	URL           string `json:"url"`
 	Status        string `json:"status"`
@@ -224,6 +248,9 @@ type stripeCheckoutResponse struct {
 func checkoutShape(plan *PlanOption) (string, lpbsv1.SessionKind, string) {
 	if plan.Kind == shared.PlanKind_PLAN_KIND_CREDITS_TOPUP {
 		return "payment", lpbsv1.SessionKind_SESSION_KIND_CREDITS_TOPUP, checkoutSessionCredits
+	}
+	if plan.Kind == shared.PlanKind_PLAN_KIND_HOUSEHOLD_LICENSE {
+		return "payment", lpbsv1.SessionKind_SESSION_KIND_HOUSEHOLD_LICENSE, checkoutSessionHousehold
 	}
 	if plan.Kind == shared.PlanKind_PLAN_KIND_SUPPORTER_CONTRIBUTION {
 		return "payment", lpbsv1.SessionKind_SESSION_KIND_SUPPORTER_CONTRIBUTION, checkoutSessionContribution
@@ -302,6 +329,21 @@ func (s *CheckoutService) ResolvePriceID(ctx context.Context, key string) (strin
 
 func (s *CheckoutService) record(ctx context.Context, response stripeCheckoutResponse, priceID, sessionType string, amount int64, plan *PlanOption, couponID, businessAccountID string, attribution Attribution) error {
 	metadata := map[string]interface{}{"bundle_key": plan.BundleKey, "plan_tier": plan.PlanTier, "kind": plan.Kind.String()}
+	if app := singleOfferApp(plan); app != "" {
+		metadata["app_key"] = app
+		metadata["currency"] = strings.ToLower(plan.Currency)
+		metadata["shop"] = "website"
+		// A zero-due checkout may still retain its catalog price in amount_cents.
+		metadata["stripe_live"] = response.LiveMode
+		metadata["stripe_amount_due"] = response.AmountTotal
+	}
+	if sessionType == checkoutSessionHousehold {
+		features, err := householdFeatures(plan)
+		if err != nil {
+			return err
+		}
+		metadata["features"] = features
+	}
 	if plan.IsVariableAmount {
 		metadata[requestedAmountMetadataKey] = amount
 	}
@@ -344,10 +386,12 @@ func (s *CheckoutService) record(ctx context.Context, response stripeCheckoutRes
 	}
 	encoded, _ := json.Marshal(metadata)
 	if strings.TrimSpace(businessAccountID) != "" {
-		_, err := s.store.ExecContext(ctx, `INSERT INTO checkout_sessions (session_id, customer_email, business_account_id, customer_id, price_id, subscription_id, status, session_type, amount_cents, metadata, visitor_id, attribution_session_id, variant_slug, landing_path, device_class, utm_source, utm_medium, utm_campaign, referrer_kind, country_code, created_at, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,NOW(),NOW()) ON CONFLICT (session_id) DO UPDATE SET customer_email = EXCLUDED.customer_email, business_account_id = EXCLUDED.business_account_id, customer_id = EXCLUDED.customer_id, price_id = EXCLUDED.price_id, subscription_id = EXCLUDED.subscription_id, status = EXCLUDED.status, session_type = EXCLUDED.session_type, amount_cents = EXCLUDED.amount_cents, metadata = EXCLUDED.metadata, visitor_id = EXCLUDED.visitor_id, attribution_session_id = EXCLUDED.attribution_session_id, variant_slug = EXCLUDED.variant_slug, landing_path = EXCLUDED.landing_path, device_class = EXCLUDED.device_class, utm_source = EXCLUDED.utm_source, utm_medium = EXCLUDED.utm_medium, utm_campaign = EXCLUDED.utm_campaign, referrer_kind = EXCLUDED.referrer_kind, country_code = EXCLUDED.country_code, updated_at = NOW()`, response.ID, response.CustomerEmail, businessAccountID, response.Customer, priceID, response.Subscription, response.Status, sessionType, amount, string(encoded), attribution.VisitorID, attribution.SessionID, attribution.VariantSlug, attribution.LandingPath, attribution.DeviceClass, attribution.UTMSource, attribution.UTMMedium, attribution.UTMCampaign, attribution.ReferrerKind, attribution.CountryCode)
+		_, err := s.store.ExecContext(ctx, `INSERT INTO checkout_sessions (session_id, customer_email, business_account_id, customer_id, price_id, subscription_id, status, session_type, amount_cents, metadata, visitor_id, attribution_session_id, variant_slug, landing_path, device_class, utm_source, utm_medium, utm_campaign, referrer_kind, country_code, created_at, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,NOW(),NOW()) ON CONFLICT (session_id) DO UPDATE SET customer_email = EXCLUDED.customer_email, business_account_id = EXCLUDED.business_account_id, customer_id = EXCLUDED.customer_id, price_id = EXCLUDED.price_id, subscription_id = EXCLUDED.subscription_id, status = EXCLUDED.status, session_type = EXCLUDED.session_type, amount_cents = EXCLUDED.amount_cents, metadata = EXCLUDED.metadata, visitor_id = EXCLUDED.visitor_id, attribution_session_id = EXCLUDED.attribution_session_id, variant_slug = EXCLUDED.variant_slug, landing_path = EXCLUDED.landing_path, device_class = EXCLUDED.device_class, utm_source = EXCLUDED.utm_source, utm_medium = EXCLUDED.utm_medium, utm_campaign = EXCLUDED.utm_campaign, referrer_kind = EXCLUDED.referrer_kind, country_code = EXCLUDED.country_code, updated_at = NOW()
+		WHERE checkout_sessions.session_type IS DISTINCT FROM 'household_license' AND EXCLUDED.session_type IS DISTINCT FROM 'household_license'`, response.ID, response.CustomerEmail, businessAccountID, response.Customer, priceID, response.Subscription, response.Status, sessionType, amount, string(encoded), attribution.VisitorID, attribution.SessionID, attribution.VariantSlug, attribution.LandingPath, attribution.DeviceClass, attribution.UTMSource, attribution.UTMMedium, attribution.UTMCampaign, attribution.ReferrerKind, attribution.CountryCode)
 		return err
 	}
-	_, err := s.store.ExecContext(ctx, `INSERT INTO checkout_sessions (session_id, customer_email, customer_id, price_id, subscription_id, status, session_type, amount_cents, metadata, visitor_id, attribution_session_id, variant_slug, landing_path, device_class, utm_source, utm_medium, utm_campaign, referrer_kind, country_code, created_at, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,NOW(),NOW()) ON CONFLICT (session_id) DO UPDATE SET customer_email = EXCLUDED.customer_email, customer_id = EXCLUDED.customer_id, price_id = EXCLUDED.price_id, subscription_id = EXCLUDED.subscription_id, status = EXCLUDED.status, session_type = EXCLUDED.session_type, amount_cents = EXCLUDED.amount_cents, metadata = EXCLUDED.metadata, visitor_id = EXCLUDED.visitor_id, attribution_session_id = EXCLUDED.attribution_session_id, variant_slug = EXCLUDED.variant_slug, landing_path = EXCLUDED.landing_path, device_class = EXCLUDED.device_class, utm_source = EXCLUDED.utm_source, utm_medium = EXCLUDED.utm_medium, utm_campaign = EXCLUDED.utm_campaign, referrer_kind = EXCLUDED.referrer_kind, country_code = EXCLUDED.country_code, updated_at = NOW()`, response.ID, response.CustomerEmail, response.Customer, priceID, response.Subscription, response.Status, sessionType, amount, string(encoded), attribution.VisitorID, attribution.SessionID, attribution.VariantSlug, attribution.LandingPath, attribution.DeviceClass, attribution.UTMSource, attribution.UTMMedium, attribution.UTMCampaign, attribution.ReferrerKind, attribution.CountryCode)
+	_, err := s.store.ExecContext(ctx, `INSERT INTO checkout_sessions (session_id, customer_email, customer_id, price_id, subscription_id, status, session_type, amount_cents, metadata, visitor_id, attribution_session_id, variant_slug, landing_path, device_class, utm_source, utm_medium, utm_campaign, referrer_kind, country_code, created_at, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,NOW(),NOW()) ON CONFLICT (session_id) DO UPDATE SET customer_email = EXCLUDED.customer_email, customer_id = EXCLUDED.customer_id, price_id = EXCLUDED.price_id, subscription_id = EXCLUDED.subscription_id, status = EXCLUDED.status, session_type = EXCLUDED.session_type, amount_cents = EXCLUDED.amount_cents, metadata = EXCLUDED.metadata, visitor_id = EXCLUDED.visitor_id, attribution_session_id = EXCLUDED.attribution_session_id, variant_slug = EXCLUDED.variant_slug, landing_path = EXCLUDED.landing_path, device_class = EXCLUDED.device_class, utm_source = EXCLUDED.utm_source, utm_medium = EXCLUDED.utm_medium, utm_campaign = EXCLUDED.utm_campaign, referrer_kind = EXCLUDED.referrer_kind, country_code = EXCLUDED.country_code, updated_at = NOW()
+		WHERE checkout_sessions.session_type IS DISTINCT FROM 'household_license' AND EXCLUDED.session_type IS DISTINCT FROM 'household_license'`, response.ID, response.CustomerEmail, response.Customer, priceID, response.Subscription, response.Status, sessionType, amount, string(encoded), attribution.VisitorID, attribution.SessionID, attribution.VariantSlug, attribution.LandingPath, attribution.DeviceClass, attribution.UTMSource, attribution.UTMMedium, attribution.UTMCampaign, attribution.ReferrerKind, attribution.CountryCode)
 	return err
 }
 
@@ -355,4 +399,16 @@ func (s *CheckoutService) log(event string, fields map[string]interface{}) {
 	if s.logf != nil {
 		s.logf(event, fields)
 	}
+}
+
+// Attribute once, while the offer is known. Never apportion a bundle or
+// reconstruct historical sales from today's price catalog.
+func singleOfferApp(plan *PlanOption) string {
+	declarations, _, err := parseAppEntitlementDeclarations(plan.GetMetadata())
+	if err == nil && len(declarations) == 1 {
+		for app := range declarations {
+			return app
+		}
+	}
+	return ""
 }

@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 
 	"connectrpc.com/connect"
+	repocontract "github.com/vrooli/repo-contract-go"
 	comp "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-plugin/v1/composition"
 	conf "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-plugin/v1/conformance"
 )
@@ -26,11 +27,14 @@ func ComposeServiceClient(ctx context.Context, root, scenario string) ([]byte, e
 	}
 	defer os.RemoveAll(tmp)
 	h := newHandler(root, nil, func(context.Context) (string, error) { return tmp, nil })
-	m, dir, err := h.read(scenario)
+	m, _, err := h.read(scenario)
 	if err != nil || m.serviceClient() == nil {
 		return nil, errors.New("expected a standalone service client declaration")
 	}
-	target := filepath.Join(dir, "cli/manifest.json")
+	target, err := repocontract.ScenarioCLIManifestPath(root, scenario)
+	if err != nil {
+		return nil, err
+	}
 	reply, err := h.Compose(ctx, connect.NewRequest(&comp.ComposeRequest{Scenario: scenario, TargetCliManifest: target}))
 	if err != nil {
 		return nil, err

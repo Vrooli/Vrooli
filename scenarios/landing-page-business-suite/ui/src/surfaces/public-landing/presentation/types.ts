@@ -6,6 +6,9 @@
 import type { ConfiguredFixture, ResolvedAsset } from './resolvedResources';
 import type { PresentationDisplay } from './resources';
 export type Mode = 'empty' | 'single_app' | 'bundle' | 'app_detail';
+/** A design draws a whole page. Which layouts each one can draw is in contract.ts. */
+export const DESIGNS = ['signal', 'studio', 'night'] as const;
+export type Design = typeof DESIGNS[number];
 export type ActionKind = 'open' | 'download' | 'purchase' | 'request-access' | 'unavailable' | 'anchor' | 'app-detail';
 export interface Action {
   kind: ActionKind; label: string; accessible_label: string;
@@ -63,7 +66,7 @@ export type Block<K extends BlockKind = BlockKind> = {
 export interface Page {
   display: PresentationDisplay;
   id: string; locale: string; title: string; description: string;
-  theme: { variant: 'signal' | 'studio'; primary: string; background: string; accent: string };
+  theme: { variant: Design; primary: string; background: string; accent: string };
   navigation: { label: string; items: NavigationItem[] }; blocks: Block[]; footer: Footer;
 }
 export interface Presentation {

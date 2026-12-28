@@ -40,7 +40,7 @@ func (r *Repository) ResumeHosted(ctx context.Context, req HostedRequest, verifi
 	var session HostedSession
 	status, err := r.withHostedHandoff(ctx, req, verifier, cancel, func(ctx context.Context, tx *sql.Tx, b HostedBinding, subject, consent string) error {
 		if b.Scope == lpbsidentity.HostedScopeConnect {
-			return r.connectSession(ctx, tx, b, subject, consent, &session)
+			return r.connectSession(ctx, tx, lpbsidentity.HostedClientName(b.Client)+" · "+b.Installation, subject, consent, &session)
 		}
 		var nonce [32]byte
 		if _, err := rand.Read(nonce[:]); err != nil {
@@ -81,12 +81,12 @@ func (r *Repository) DisconnectHosted(ctx context.Context, b HostedBinding, secr
 	return err
 }
 
-// connectSession writes the machine's customer session in the consuming
-// transaction. The refresh hash uses the ordinary website namespace so the
+// connectSession writes the machine's customer session, listed under label in
+// Account security, in the consuming transaction. The refresh hash uses the ordinary website namespace so the
 // machine can rotate it; the auth method keeps it out of consent and recent
 // authentication. Its absolute limit counts from the consenting sign-in, so
 // approval never extends the life of the website session that granted it.
-func (r *Repository) connectSession(ctx context.Context, tx *sql.Tx, b HostedBinding, subject, consent string, session *HostedSession) error {
+func (r *Repository) connectSession(ctx context.Context, tx *sql.Tx, label, subject, consent string, session *HostedSession) error {
 	var authenticatedAt time.Time
 	err := tx.QueryRowContext(ctx, "SELECT authenticated_at FROM user_sessions WHERE id=$1 AND user_id=$2 AND "+liveConsent, consent, subject).Scan(&authenticatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -109,7 +109,6 @@ func (r *Repository) connectSession(ctx context.Context, tx *sql.Tx, b HostedBin
 		return err
 	}
 	token := hex.EncodeToString(nonce[:])
-	label := lpbsidentity.HostedClientName(b.Client) + " · " + b.Installation
 	if _, err := tx.ExecContext(ctx, `INSERT INTO user_sessions
    (user_id,refresh_token_hash,auth_method,user_agent,authenticated_at,expires_at,absolute_expires_at)
    VALUES ($1,$2,'hosted_connect',$3,$4,$5,$6)`, subject, hashCode(token), label, authenticatedAt.UTC(), expires, absolute); err != nil {

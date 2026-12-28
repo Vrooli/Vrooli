@@ -48,6 +48,7 @@ type Runtime struct {
 const defaultCacheTTL = 60 * time.Second
 
 type Service struct {
+	invoiceAccess  bool
 	liveMode       bool
 	db             Store
 	planService    PlanCatalog
@@ -93,8 +94,16 @@ func NewService(db Store, planService PlanCatalog, runtime Runtime) *Service {
 	if runtime.LeaseTTL <= 0 {
 		runtime.LeaseTTL = 7 * 24 * time.Hour
 	}
+	var invoiceAccess bool
+	if plans, ok := planService.(interface {
+		GetBundleProduct() (*BundleProduct, error)
+	}); ok {
+		bundle, _ := plans.GetBundleProduct()
+		invoiceAccess = bundle.GetMetadata()["subscription_credits"].GetBoolValue()
+	}
 	return &Service{
-		db: db, liveMode: runtime.LiveMode, planService: planService, bundleKey: planService.BundleKey(),
+		invoiceAccess: invoiceAccess,
+		db:            db, liveMode: runtime.LiveMode, planService: planService, bundleKey: planService.BundleKey(),
 		cacheTTL: runtime.CacheTTL, leaseTTL: runtime.LeaseTTL, limitsSvc: runtime.LimitsService, cache: make(map[string]subscriptionCacheEntry),
 		normalizeEmail: runtime.NormalizeEmail, logf: runtime.Log,
 	}
@@ -142,7 +151,7 @@ func (s *Service) getSubscriptionContext(ctx context.Context, user, businessAcco
 	}
 	s.reconcileSubscriptionPlan(ctx, record)
 	result := subscriptionStatusFromRecord(user, record)
-	if !record.receiptDeadline.Valid {
+	if !record.receiptDeadline.Valid && !s.invoiceAccess {
 		s.cacheSubscription(cacheKey, result)
 	}
 	return result, nil
@@ -161,19 +170,20 @@ func (s *Service) subscriptions(ctx context.Context, user, account string) (subs
 	if user == "" {
 		return snapshot, nil
 	}
+	source, args := s.effectiveSubscriptions(user, strings.TrimSpace(account), time.Now().UnixMilli())
 	rows, err := s.db.QueryContext(ctx, `
  WITH eligible AS (
  SELECT subscription_id,status,source,external_subscription_id,plan_tier,price_id,bundle_key,
  canceled_at,updated_at,receipt_expires_ms,COALESCE(billing_cycle_start,0) AS cycle,
  status IN ('active','trialing','past_due') AS usable,
  ROW_NUMBER() OVER (ORDER BY updated_at DESC,subscription_id) AS recency
- FROM subscriptions WHERE (customer_email=$1 OR customer_id=$1)
+ FROM `+source+` WHERE (customer_email=$1 OR customer_id=$1)
  AND ($2='' OR business_account_id=$2)
  AND (source NOT IN ('apple','google') OR receipt_expires_ms>$3)
  )
  SELECT subscription_id,status,source,external_subscription_id,plan_tier,price_id,bundle_key,
  canceled_at,updated_at,receipt_expires_ms,cycle,usable FROM eligible
- WHERE usable OR recency=1 ORDER BY usable DESC,recency`, user, strings.TrimSpace(account), time.Now().UnixMilli())
+ WHERE usable OR recency=1 ORDER BY usable DESC,recency`, args...)
 	if err != nil {
 		return snapshot, err
 	}
@@ -319,6 +329,7 @@ func (s *Service) HasCompletedSupporterContribution(ctx context.Context, userIde
 			SELECT 1 FROM checkout_sessions
 			WHERE status = 'complete'
 			  AND session_type = 'supporter_contribution'
+			  AND COALESCE(metadata->>'refunded', '') <> 'true'
 			  AND (customer_email = $1 OR customer_id = $1)
 		)
 	`, identity).Scan(&exists)
@@ -326,6 +337,22 @@ func (s *Service) HasCompletedSupporterContribution(ctx context.Context, userIde
 		return false, err
 	}
 	return exists, nil
+}
+
+// supporterStanding says how an account supports Vrooli: a one-time support
+// payment that was not given back, otherwise a paid plan that is running.
+func (s *Service) supporterStanding(ctx context.Context, userIdentity, status string, planRank int32) (string, error) {
+	supported, err := s.HasCompletedSupporterContribution(ctx, userIdentity)
+	if err != nil {
+		return "", fmt.Errorf("read supporter contribution: %w", err)
+	}
+	switch {
+	case supported:
+		return entitlementclient.SupporterBySupport, nil
+	case planRank > PlanRankForTier("free") && (status == "active" || status == "trialing" || status == "past_due"):
+		return entitlementclient.SupporterByPlan, nil
+	}
+	return "", nil
 }
 
 // GetEntitlementsContext resolves subscription and credit state using the
@@ -451,6 +478,11 @@ func (s *Service) getEntitlementsContext(ctx context.Context, userIdentity, busi
 				}
 			}
 		}
+	}
+
+	payload.Supporter, err = s.supporterStanding(ctx, userIdentity, payload.Status, payload.PlanRank)
+	if err != nil {
+		return nil, err
 	}
 
 	return payload, nil
@@ -850,4 +882,30 @@ func SubscriptionStateLabel(state shared.SubscriptionState) string {
 	default:
 		return "inactive"
 	}
+}
+
+// Both subscription reads take three filters. Mode is bound separately for
+// catalogs that use the Stripe funding ledger.
+func (s *Service) effectiveSubscriptions(a, b, c any) (string, []any) {
+	args := []any{a, b, c}
+	// For catalogs with invoice-backed grants the latest paid period owns
+	// access. A full reversal blocks a fresh lease even if Stripe still calls
+	// the subscription active. Refunding an older period must not close a renewal.
+	if !s.invoiceAccess {
+		return "subscriptions", args
+	}
+	return `(
+ SELECT s.subscription_id,s.source,s.external_subscription_id,s.plan_tier,s.price_id,s.bundle_key,
+ s.created_at,s.canceled_at,s.updated_at,s.receipt_expires_ms,s.billing_cycle_start,s.customer_email,s.customer_id,s.business_account_id,
+ CASE WHEN s.source='stripe' AND (
+ SELECT p.refunded_minor=l.paid_amount_minor AND l.paid_amount_minor>0
+ FROM business_account_credit_transactions t JOIN credit_funding_lots l ON l.id=t.lot_id
+ LEFT JOIN funding_payment_states p ON p.lot_id=l.id
+ WHERE t.business_account_id=s.business_account_id AND t.source='stripe'
+ AND t.metadata->>'subscription_id'=s.subscription_id AND l.source_kind='subscription'
+ AND l.provider='stripe' AND l.livemode=$4
+ ORDER BY split_part(l.external_event_id,':',4)::bigint DESC NULLS LAST LIMIT 1
+ ) THEN 'canceled' ELSE s.status END AS status
+ FROM subscriptions s
+ ) projected`, append(args, s.liveMode)
 }

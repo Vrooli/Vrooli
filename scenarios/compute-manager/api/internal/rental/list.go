@@ -4,8 +4,12 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 
 	"compute-manager/internal/provider"
+
+	rentalv1 "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/rental"
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 // List is the whole list a watcher should hold now. A later end that waits
@@ -119,4 +123,63 @@ func (e *Engine) take(ctx context.Context, result Result) error {
 		return e.gone(ctx, r, j)
 	}
 	return e.commit(ctx, r, change{listed: true, ops: j})
+}
+
+// ServerPage is where a person finds this one server on the provider's own
+// site. It is empty where the provider gives a server no page of its own.
+func (e *Engine) ServerPage(providerID, serverID string) string {
+	from, err := e.provider(providerID)
+	pages, ok := from.(provider.Pages)
+	if err != nil || !ok || serverID == "" {
+		return ""
+	}
+	return pages.ServerPage(serverID)
+}
+
+// OutOfSight is what letting go of a provider hides besides the computers
+// themselves: the tasks that run or wait on them, the later rounds of repeating
+// tasks that would have rented there, and the watcher when one of them keeps
+// watch. others are computers there that were not rented here.
+func (e *Engine) OutOfSight(ctx context.Context, providerID string, others []string) ([]*rentalv1.Consequence, error) {
+	there, err := e.rentals(ctx, e.DB, `WHERE provider=? AND state NOT IN ('ended','never_started','held') ORDER BY created_at,id`, providerID)
+	if err != nil {
+		return nil, err
+	}
+	p := &proposal{}
+	computers, unknown := slices.Clone(others), false
+	for _, r := range there {
+		computers = append(computers, r.ComputerID())
+		tasks, err := e.tasksOn(ctx, r)
+		unknown = unknown || err != nil
+		for _, task := range tasks {
+			if !task.Finished && !task.Outside {
+				p.say("task_unseen", func(c *rentalv1.Consequence) { c.Subject, c.SubjectId, c.Destination = task.typed(), task.ID, r.Name })
+			}
+		}
+	}
+	if unknown {
+		p.say("tasks_unknown", nil)
+	}
+	held, err := e.heldRents(ctx, e.DB, func(o *Operation) bool {
+		from, _, _, err := splitOffer(o.Change.GetRent().GetOfferId())
+		return err == nil && from == providerID && o.unrented()
+	})
+	if err != nil {
+		return nil, err
+	}
+	e.nameRounds(ctx, held)
+	said := map[string]bool{}
+	for _, o := range held {
+		// Soonest first, so one line for each task says when it first misses.
+		if id := strings.Join(o.Change.GetRent().GetForTasks().GetTaskIds(), ","); !said[id] {
+			said[id] = true
+			p.say("rounds_stop", func(c *rentalv1.Consequence) {
+				c.Subject, c.SubjectId, c.At = o.Change.GetRent().GetName(), o.ID, timestamppb.New(o.roundAt())
+			})
+		}
+	}
+	if w := e.watching(ctx); w.Chosen && slices.Contains(computers, w.ComputerID) {
+		p.say("watcher_lost", func(c *rentalv1.Consequence) { c.SubjectId = w.ComputerID })
+	}
+	return p.says, nil
 }

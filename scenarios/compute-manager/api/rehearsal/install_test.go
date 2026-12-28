@@ -51,6 +51,9 @@ type installs struct {
 	// fails is how often System Monitor will not start on the next servers
 	// that join. Below zero it never does.
 	fails atomic.Int32
+	// cannotSend is a Bridge that joins and cannot send a rented computer the
+	// apps it is rented for.
+	cannotSend atomic.Bool
 }
 
 // installer is where Compute Manager finds Bridge.
@@ -63,6 +66,13 @@ func (t *town) installer() string {
 		mux.Handle("/", bridge)
 		for _, path := range []string{onboardconnect.OnboardServiceStartOnboardingProcedure, onboardconnect.OnboardServiceGetOnboardingProcedure, onboardconnect.OnboardServiceListOnboardingsProcedure} {
 			mux.HandleFunc(path, func(w http.ResponseWriter, r *http.Request) {
+				// Asked whether it would join, and nothing done. The box has no
+				// installed vrooli and no checkout to join from, so the stand-in
+				// says yes. The proof with a real machine asks Bridge itself.
+				if path == onboardconnect.OnboardServiceStartOnboardingProcedure && r.Header.Get("X-Dry-Run") == "true" && os.Getenv(proofFolder) == "" {
+					handler.ServeHTTP(w, r)
+					return
+				}
 				if t.install.works.Load() {
 					handler.ServeHTTP(w, r)
 				} else {
@@ -78,12 +88,18 @@ func (t *town) installer() string {
 }
 
 func (i *installs) StartOnboarding(_ context.Context, req *connect.Request[onboardv1.StartOnboardingRequest]) (_ *connect.Response[onboardv1.StartOnboardingResponse], failed error) {
+	if i.cannotSend.Load() && req.Header().Get("X-Dry-Run") == "true" && req.Msg.GetSetupPreset() == "rental" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("this Bridge cannot send apps"))
+	}
 	defer func() {
 		// The app takes it for a lost answer and waits, as it should.
 		if failed != nil {
 			i.Errorf("the pretend installation broke: %v", failed)
 		}
 	}()
+	if req.Header().Get("X-Dry-Run") == "true" {
+		return connect.NewResponse(&onboardv1.StartOnboardingResponse{DryRun: true}), nil
+	}
 	op := &onboardv1.OnboardingOp{Id: uuid.NewString(), Host: req.Msg.GetHost(), User: req.Msg.GetUser(), MachineId: req.Msg.GetMachineId(), State: onboardv1.OnboardingState_ONBOARDING_STATE_SUCCEEDED}
 	at, err := i.boot(op.GetHost())
 	if err != nil {
@@ -103,8 +119,14 @@ func (i *installs) StartOnboarding(_ context.Context, req *connect.Request[onboa
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	_, err = db.Exec(`INSERT INTO machine_node_lineage(id,machine_id,node_id,linked_at,source_correlation_id,enrollment_generation) VALUES(?,?,?,?,?,1)`,
-		uuid.NewString(), op.GetMachineId(), node, time.Now().UTC().Format(time.RFC3339Nano), op.GetId())
+	// The machine and its new node count the same enrollment, as Bridge's own
+	// linking does. Without that it refuses to let go of the node later.
+	_, err = db.Exec(`UPDATE machines SET enrollment_generation=enrollment_generation+1, version=version+1 WHERE id=?`, op.GetMachineId())
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	_, err = db.Exec(`INSERT INTO machine_node_lineage(id,machine_id,node_id,linked_at,source_correlation_id,enrollment_generation) SELECT ?,id,?,?,?,enrollment_generation FROM machines WHERE id=?`,
+		uuid.NewString(), node, time.Now().UTC().Format(time.RFC3339Nano), op.GetId(), op.GetMachineId())
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}

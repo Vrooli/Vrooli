@@ -93,11 +93,11 @@ func updateFixture(t *testing.T) (*Manager, registry.Enrollment, *updateMachine,
 		},
 		Idle: func(context.Context, string) bool { return true },
 	})
-	p, err := m.resolve(t.Context(), e)
+	p, err := m.resolve(t.Context(), e, viaDesktop)
 	require.NoError(t, err)
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
-	m.running["mac"] = link{binding{e, identity(p)}, ctx, cancel}
+	m.running["mac"] = link{binding{e, identity(p), viaDesktop}, ctx, cancel}
 	m.handler = http.NotFoundHandler()
 	return m, e, svc, nodes, key
 }

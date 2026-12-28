@@ -15,6 +15,7 @@ type Engine interface {
 	Rentals(ctx context.Context, actor rental.Actor, ended bool) ([]*rental.Rental, error)
 	SoFar(ctx context.Context, r *rental.Rental) (total, month *sharedv1.Money, err error)
 	FilesPlan(r *rental.Rental) *computersv1.FilesPlan
+	ServerPage(providerID, serverID string) string
 }
 
 // Rented reads every rental from the engine's record.
@@ -52,6 +53,9 @@ func (a Rented) Rentals(ctx context.Context) ([]Rental, error) {
 		}
 		one := rentalOf(r, total)
 		one.Files = a.From.FilesPlan(r)
+		if page := a.From.ServerPage(r.Provider, r.ServerID); page != "" {
+			one.ProviderURL = page
+		}
 		out = append(out, one)
 	}
 	return out, nil

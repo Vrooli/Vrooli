@@ -15,4 +15,9 @@ describe("ControlSurfacePage", () => {
     expect(screen.getByTestId(selectors.fleet.addMachine.joinTab)).toBeInTheDocument();
     expect(screen.getByTestId(selectors.fleet.addMachine.sshTab)).toBeInTheDocument();
   });
+
+  it("opens the SSH form with the server named in the address", () => {
+    renderWithProviders(<ControlSurfacePage area="Setup" description="setup" />, { initialEntries: ["/setup?host=203.0.113.7"] });
+    expect(screen.getByTestId(selectors.fleet.onboard.host)).toHaveValue("203.0.113.7");
+  });
 });

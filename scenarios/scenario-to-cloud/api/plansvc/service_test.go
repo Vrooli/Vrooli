@@ -3,7 +3,9 @@ package plansvc
 import (
 	"context"
 	"errors"
+	"reflect"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/encoding/protojson"
@@ -99,5 +101,71 @@ func TestServiceCarriesTypedErrorsAndDigest(t *testing.T) {
 	}
 	if _, err := svc.CompilePlan(context.Background(), connect.NewRequest(&plansv1.CompilePlanRequest{})); err == nil || !apierrors.Is(err, apierrors.CodeInvalidRequest) && !errors.As(err, &cerr) {
 		t.Fatalf("expected invalid_request for a missing deployment id, got %v", err)
+	}
+}
+
+// A field that the plan has and the message lacks makes every plan that uses it
+// impossible to send. So this fills in every field there is, and doesn't wait
+// for a plan that happens to use the new one.
+func TestEveryFieldOfAPlanHasAPlaceInItsMessage(t *testing.T) {
+	plan := &execplan.Plan{}
+	fillEveryField(t, reflect.ValueOf(plan).Elem(), "Plan")
+	message, err := PlanProto(plan)
+	if err != nil {
+		t.Fatalf("a plan with every field set can't be sent: %v", err)
+	}
+	back, err := PlanFromProto(message)
+	if err != nil {
+		t.Fatalf("a plan with every field set can't be read again: %v", err)
+	}
+	if !reflect.DeepEqual(back, plan) {
+		t.Errorf("a plan with every field set came back changed:\n got %+v\nwant %+v", back, plan)
+	}
+
+	var preview execplan.Preview
+	fillEveryField(t, reflect.ValueOf(&preview).Elem(), "Preview")
+	if _, err := PreviewProto(preview); err != nil {
+		t.Fatalf("a preview with every field set can't be sent: %v", err)
+	}
+}
+
+// fillEveryField gives every field a value that is not its zero value.
+func fillEveryField(t *testing.T, v reflect.Value, name string) {
+	t.Helper()
+	if v.Type() == reflect.TypeFor[time.Time]() {
+		v.Set(reflect.ValueOf(time.Date(2026, 12, 25, 11, 0, 0, 0, time.UTC)))
+		return
+	}
+	switch v.Kind() {
+	case reflect.Struct:
+		for i := range v.NumField() {
+			if field := v.Type().Field(i); field.IsExported() {
+				fillEveryField(t, v.Field(i), name+"."+field.Name)
+			}
+		}
+	case reflect.Pointer:
+		v.Set(reflect.New(v.Type().Elem()))
+		fillEveryField(t, v.Elem(), name)
+	case reflect.Slice:
+		v.Set(reflect.MakeSlice(v.Type(), 1, 1))
+		fillEveryField(t, v.Index(0), name+"[0]")
+	case reflect.Map:
+		key, value := reflect.New(v.Type().Key()).Elem(), reflect.New(v.Type().Elem()).Elem()
+		fillEveryField(t, key, name+" key")
+		fillEveryField(t, value, name+" value")
+		v.Set(reflect.MakeMap(v.Type()))
+		v.SetMapIndex(key, value)
+	case reflect.String:
+		v.SetString("x")
+	case reflect.Bool:
+		v.SetBool(true)
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+		v.SetInt(1)
+	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
+		v.SetUint(1)
+	case reflect.Float32, reflect.Float64:
+		v.SetFloat(0.5)
+	default:
+		t.Fatalf("%s is a %s: say here how to fill it", name, v.Type())
 	}
 }

@@ -103,7 +103,6 @@ func Publish(ctx context.Context, signer Signer, publisher Publisher, req Reques
 	}
 	archivePath := filepath.Join(req.StageDir, "component.tar.gz")
 	entryPath := filepath.Join(req.StageDir, "entry.json")
-	signedPath := filepath.Join(req.StageDir, "entry.signed.json")
 	buildPath, err := os.CreateTemp(req.StageDir, ".component-build-*.tar.gz")
 	if err != nil {
 		return nil, fmt.Errorf("create component staging archive: %w", err)
@@ -126,9 +125,24 @@ func Publish(ctx context.Context, signer Signer, publisher Publisher, req Reques
 		return nil, err
 	}
 
+	return signAndPublish(ctx, signer, publisher, stagedPackage{dir: req.StageDir, entry: entry, publicKey: publicKey, remoteProfile: req.RemoteProfile, platform: req.Platform})
+}
+
+type stagedPackage struct {
+	dir           string
+	entry         component.Entry
+	publicKey     []byte
+	remoteProfile string
+	platform      string
+}
+
+// signAndPublish signs a staged package once and uploads it. A second try
+// uploads the package that was signed the first time.
+func signAndPublish(ctx context.Context, signer Signer, publisher Publisher, stage stagedPackage) (*Result, error) {
+	signedPath := filepath.Join(stage.dir, "entry.signed.json")
 	signed, err := readSignedEntry(signedPath)
 	if errors.Is(err, os.ErrNotExist) {
-		if err := signer.SignComponent(ctx, req.StageDir); err != nil {
+		if err := signer.SignComponent(ctx, stage.dir); err != nil {
 			return nil, err
 		}
 		signed, err = readSignedEntry(signedPath)
@@ -136,19 +150,19 @@ func Publish(ctx context.Context, signer Signer, publisher Publisher, req Reques
 	if err != nil {
 		return nil, fmt.Errorf("load signed component entry: %w", err)
 	}
-	if !sameCanonicalEntry(signed.Entry, entry) {
+	if !sameCanonicalEntry(signed.Entry, stage.entry) {
 		return nil, errors.New("signed component entry does not match the packaged stage")
 	}
-	if err := signed.Verify(string(publicKey)); err != nil {
+	if err := signed.Verify(string(stage.publicKey)); err != nil {
 		return nil, fmt.Errorf("verify managed component signature: %w", err)
 	}
 	published, err := publisher.PublishComponent(ctx, deploy.ComponentPublishRequest{
-		RemoteProfile: req.RemoteProfile, Entry: signed, ArchivePath: archivePath, Platform: req.Platform,
+		RemoteProfile: stage.remoteProfile, Entry: signed, ArchivePath: filepath.Join(stage.dir, "component.tar.gz"), Platform: stage.platform,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("publish component through LPBS: %w", err)
 	}
-	return &Result{SignedEntry: signed, Published: published, StageDir: req.StageDir}, nil
+	return &Result{SignedEntry: signed, Published: published, StageDir: stage.dir}, nil
 }
 
 func componentArtifactURL(raw, id, osName, arch string) (string, error) {

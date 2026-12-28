@@ -177,7 +177,13 @@ func (s *DefaultService) RunBundlePreflight(request Request) (*Response, error) 
 		defer cleanup()
 	}
 
-	return s.collectPreflightData(handle, manifest, bundleRoot, request, timeout)
+	response, err := s.collectPreflightData(handle, manifest, bundleRoot, request, timeout)
+	// A failed create has no response carrying the new ID to the caller.
+	// Release it here. A failed status read still belongs to its caller.
+	if err != nil && request.StartServices && !request.StatusOnly && handle.SessionID != "" {
+		s.sessions.Stop(handle.SessionID)
+	}
+	return response, err
 }
 
 // handleSessionStop handles the session stop sub-command of a preflight request.

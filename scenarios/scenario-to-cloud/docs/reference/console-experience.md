@@ -77,10 +77,11 @@ is `interrupted`.
    (`GET /operations/{id}`) and lands on the operation view. If the operation
    is terminal the view shows the result and the next action.
 
-The legacy pipeline (`POST /deployments/{id}/execute`, which is durable and
-returns `operation_id`) stays available from the deployment page under
-"Advanced → Run pipeline with options" for forced bundle builds and
-preflight; its operation is shown by the same operation panel.
+The legacy execute pipeline is retired from the console flow. Existing
+deployment updates are reviewed and applied in Deployment Manager; the
+Scenario-to-Cloud console shows the front-door notice and remains the deep
+diagnostics and recovery surface (workload stop/start, live state, files,
+drift, secrets, history, investigations, terminal, logs).
 
 ## 4. Progressive disclosure
 
@@ -114,11 +115,9 @@ type ActionState = {
 Availability comes from `plan.outcome`, `standing.next_action`,
 `verdict.compatible` or a typed refusal. Unavailable actions render as a
 disabled control with the reason text next to it and the `next_action` as
-the remediation link or button. Stop, Start and Run pipeline are always
-rendered and the API's typed refusal is shown when it refuses.
+the remediation link or button. Stop and Start are always rendered and the API's typed refusal is shown when it refuses.
 
-Destructive actions (restore, rollback, run pipeline with a bundle rebuild,
-cancel) open `DestructiveActionDialog`, which names the target key, the
+Destructive actions (restore, rollback, cancel) open `DestructiveActionDialog`, which names the target key, the
 affected data bindings (from the recovery point's `bindings` or the plan's
 `data_effects`), the downtime, and requires the operator to type the
 deployment's short id. The dialog is `role="dialog" aria-modal="true"`,

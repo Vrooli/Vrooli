@@ -16,6 +16,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	lpbsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/landing-page-business-suite/v1"
 	"landing-page-business-suite-api/internal/commerce"
 )
 
@@ -51,6 +52,18 @@ func (h *monetizationTestHarness) fireWebhook(t *testing.T, event map[string]int
 	sig := h.signWebhookPayload(payload)
 	err = h.stripeService.HandleWebhook(payload, sig)
 	require.NoError(t, err)
+}
+
+// checkoutForAccount buys a plan the way a signed-in buyer does: a plan with
+// included credits is bought for a chosen account.
+func (h *monetizationTestHarness) checkoutForAccount(t *testing.T, priceID, email string) *lpbsv1.CheckoutSession {
+	t.Helper()
+	accountID := "acct-" + strings.Split(email, "@")[0]
+	seedBusinessAccountCreditEmail(t, h.db, accountID, email)
+	session, err := h.stripeService.CreateCheckoutSessionForBusinessAccount(priceID, "/success", "/cancel", email, accountID)
+	require.NoError(t, err)
+	require.NotNil(t, session)
+	return session
 }
 
 // setupMonetizationHarness creates all required tables and services for E2E tests.
@@ -133,12 +146,10 @@ func TestE2E_Checkout_Webhook_Entitlement_Download_HappyPath(t *testing.T) {
 	h.seedGatedAsset(t, "desktop-app", "windows")
 
 	// Step 1: Create checkout session
-	session, err := h.stripeService.CreateCheckoutSession("price_pro_e2e", "/success", "/cancel", "happy@example.com")
-	require.NoError(t, err)
-	require.NotNil(t, session)
+	h.checkoutForAccount(t, "price_pro_e2e", "happy@example.com")
 
 	// Step 2: Before webhook — download should be denied (no subscription)
-	_, err = h.authorizer.Authorize(testRequestContext, "desktop-app", "windows", "happy@example.com")
+	_, err := h.authorizer.Authorize(testRequestContext, "desktop-app", "windows", "happy@example.com")
 	assert.True(t, errors.Is(err, ErrDownloadRequiresActiveSubscription) || strings.Contains(err.Error(), "subscription"),
 		"expected download denied before payment, got: %v", err)
 

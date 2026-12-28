@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"maps"
 	"slices"
 	"strings"
@@ -810,6 +811,109 @@ func TestALostJoinIsLookedUpAndNotRepeated(t *testing.T) {
 	}
 }
 
+// A refusal is an answer: nothing was started, so it is asked again. Taken for
+// a lost answer it would be looked up for ever. A server can need longer than a
+// quarter of an hour, so after that it is knocked at less often, and it is said,
+// until it joins or the rental ends.
+func TestALateServerStillJoins(t *testing.T) { // [REQ:COMPUTEM-P0-004]
+	for name, fail := range map[string]func(*fakeBridge, bool){
+		"refused": func(b *fakeBridge, on bool) { b.refuse = on },
+		"failed": func(b *fakeBridge, on bool) {
+			if b.state = ""; on {
+				b.state = "ONBOARDING_STATE_FAILED"
+			} else {
+				b.state = "ONBOARDING_STATE_SUCCEEDED"
+			}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t)
+			fail(w.bridge, true)
+			op, _ := w.do(rentFor(smallOffer, 30*time.Hour))
+			minutes := func(n int) int {
+				before := w.bridge.starts
+				for range n {
+					w.pass(time.Minute)
+				}
+				return w.bridge.starts - before
+			}
+			if early := minutes(14); early < 6 || early > 15 {
+				t.Fatalf("%d knocks in the first quarter of an hour", early)
+			}
+			minutes(16)
+			if later := minutes(60); later < 2 || later > 5 {
+				t.Fatalf("%d knocks in an hour later on", later)
+			}
+			minutes(120)
+			if rarely := minutes(300); rarely < 3 || rarely > 6 {
+				t.Fatalf("%d knocks in five hours much later", rarely)
+			}
+			j, err := w.readJoin(t.Context(), `WHERE rental_id=?`, op.RentalID)
+			if err != nil || j.State != JoinWorking {
+				t.Fatalf("join %q, %v", j.State, err)
+			}
+			if got, _ := w.Operation(t.Context(), person, op.ID); !slices.ContainsFunc(got.Steps, func(s Step) bool { return s.Kind == stepJoin && s.State == stepFailed }) {
+				t.Fatalf("nobody is told: %v", got.Steps)
+			}
+			fail(w.bridge, false)
+			minutes(61)
+			if r := w.want(op.RentalID, On); r.MachineID == "" {
+				t.Fatal("it never joined")
+			}
+			if got, _ := w.Operation(t.Context(), person, op.ID); !slices.ContainsFunc(got.Steps, func(s Step) bool { return s.Kind == stepJoin && s.State == stepDone }) {
+				t.Fatalf("%v", got.Steps)
+			}
+		})
+	}
+}
+
+// A computer rented only for tasks has nothing to lose, so it does not wait.
+func TestAComputerForTasksThatNeverLetsUsInEndsAgain(t *testing.T) { // [REQ:COMPUTEM-P0-009]
+	w := newWorld(t)
+	w.Tasks = &fakeTasks{tasks: []Task{{ID: "a", Title: "Render"}}}
+	w.bridge.refuse = true
+	op, _ := w.do(rentForTasks(smallOffer, 4*time.Hour, nil, "a"))
+	w.pass(joinWindow + monitorSetup - 3*time.Minute)
+	w.want(op.RentalID, On)
+	w.pass(6 * time.Minute)
+	if r := w.want(op.RentalID, Ended); r.EndedBy != ByNoTasks {
+		t.Fatalf("ended by %q", r.EndedBy)
+	}
+}
+
+// A computer that is gone leaves Bridge, which ends the way back Bridge holds
+// to it. The end itself never waits for Bridge.
+func TestAnEndedComputerLeavesBridge(t *testing.T) {
+	w := newWorld(t)
+	w.bridge.state = "ONBOARDING_STATE_PAIRED"
+	op, _ := w.do(rentFor(smallOffer, 2*time.Hour))
+	w.pass(3 * time.Minute)
+	machine := w.want(op.RentalID, On).MachineID
+	if len(w.bridge.left) != 0 || w.bridge.asked.Port == 0 && !w.bridge.asked.Rented {
+		t.Fatalf("left %v, asked %+v", w.bridge.left, w.bridge.asked)
+	}
+	var log strings.Builder
+	before := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&log, nil)))
+	t.Cleanup(func() { slog.SetDefault(before) })
+	w.bridge.away = true
+	w.pass(3 * time.Hour)
+	w.want(op.RentalID, Ended)
+	if len(w.bridge.left) != 0 {
+		t.Fatalf("left %v while Bridge was away", w.bridge.left)
+	}
+	w.bridge.away = false
+	w.pass(time.Minute)
+	w.pass(time.Minute)
+	if !slices.Equal(w.bridge.left, []string{machine}) {
+		t.Fatalf("left %v, want %s once", w.bridge.left, machine)
+	}
+	// Each change is said once, not at every look.
+	if away, back := strings.Count(log.String(), "still entered at Bridge"), strings.Count(log.String(), "has now left Bridge"); away != 1 || back != 1 {
+		t.Fatalf("said %d and %d times: %s", away, back, log.String())
+	}
+}
+
 // A restored database starts at an old number. The watcher only listens to a
 // higher one than it already holds.
 func TestListNumberPassesTheOneAWatcherHolds(t *testing.T) {
@@ -1101,6 +1205,18 @@ func TestARentalThatCannotTakeItsTasksEndsAgain(t *testing.T) { // [REQ:COMPUTEM
 	}
 }
 
+// Whether it joined is Bridge's answer. When its tasks are over is not.
+func TestTasksThatAreOverEndAComputerThatHasNotJoined(t *testing.T) { // [REQ:COMPUTEM-P0-009]
+	w := newWorld(t)
+	w.Tasks = &fakeTasks{tasks: []Task{{ID: "a", Title: "Render", Finished: true, FilesHome: true, FilesState: "none"}}}
+	w.bridge.state = "ONBOARDING_STATE_BOOTSTRAPPING"
+	op, _ := w.do(rentForTasks(smallOffer, 4*time.Hour, nil, "a"))
+	w.pass(5 * time.Minute)
+	if r := w.want(op.RentalID, Ended); r.EndedBy != ByTasksDone {
+		t.Fatalf("ended by %q", r.EndedBy)
+	}
+}
+
 func TestAMoveWaitsUntilTheNewComputerCanRunTasks(t *testing.T) { // [REQ:COMPUTEM-P2-003]
 	w := newWorld(t)
 	w.Copier, w.Tasks = &fakeCopier{verified: true}, &fakeTasks{}
@@ -1366,7 +1482,7 @@ func TestParkingNamesWhatWaitsForTheComputer(t *testing.T) { // [REQ:COMPUTEM-P2
 			t.Errorf("%s at %v", c.Subject, c.At)
 		}
 	}
-	want := map[string]string{"Render": "task_starts_over", "Sort": "task_stays", "Nightly": "task_misses", "Shop": "website_offline", "Backup": "task_may_repeat"}
+	want := map[string]string{"Render": "task_starts_over", "Sort": "task_stays", "Nightly": "task_misses", "Shop": "website_offline", "Backup": "task_may_repeat", w.get(id).Address: "address_changes"}
 	if !maps.Equal(got, want) {
 		t.Fatalf("%v, want %v", got, want)
 	}
@@ -1375,5 +1491,125 @@ func TestParkingNamesWhatWaitsForTheComputer(t *testing.T) { // [REQ:COMPUTEM-P2
 	w.Tasks = &fakeTasks{}
 	if review, err = w.Review(t.Context(), person, on(id, &rentalv1.Park{})); err != nil || site != review.BackIn.AsDuration()+websiteBack {
 		t.Fatalf("back in %v with a website, %v without, %v", site, review.GetBackIn().AsDuration(), err)
+	}
+}
+
+// Bridge ends a join that was asked to install nothing further as "paired".
+func TestAPairedComputerHasJoined(t *testing.T) {
+	w := newWorld(t)
+	w.bridge.state = "ONBOARDING_STATE_PAIRED"
+	op, _ := w.do(rentFor(smallOffer, 2*time.Hour))
+	w.pass(3 * time.Minute)
+	if r := w.want(op.RentalID, On); r.MachineID == "" || w.bridge.starts != 1 {
+		t.Fatalf("joined %q after %d starts", r.MachineID, w.bridge.starts)
+	}
+}
+
+// pagedProvider has a page on its own site for each server.
+type pagedProvider struct{ provider.Provider }
+
+func (pagedProvider) ServerPage(id string) string { return "https://pages.example/servers/" + id }
+
+// "Still charging" leads to that server, where the provider has such a page.
+func TestOnlyAProviderWithServerPagesGivesOne(t *testing.T) { // [REQ:COMPUTEM-P0-004]
+	w := newWorld(t)
+	name := w.fake.Name()
+	if got := w.ServerPage(name, "17"); got != "" {
+		t.Fatalf("a provider without pages gave %q", got)
+	}
+	w.Providers = provider.NewRegistry(pagedProvider{w.fake})
+	if got := w.ServerPage(name, "17"); got != "https://pages.example/servers/17" {
+		t.Fatalf("got %q", got)
+	}
+	if got := w.ServerPage(name, ""); got != "" {
+		t.Fatalf("a page for no server: %q", got)
+	}
+}
+
+// "At most" is the price of the time. Traffic has no most, so it is said before
+// renting that it is not in it, unless the provider charges none.
+func TestItIsSaidBeforeRentingThatTrafficIsNotInThePrice(t *testing.T) { // [REQ:COMPUTEM-P0-005]
+	w := newWorld(t)
+	said := func() *rentalv1.Consequence {
+		t.Helper()
+		review, err := w.Review(t.Context(), person, rentFor(smallOffer, time.Hour))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return consequenceOf(review, "traffic_extra")
+	}
+	if got := said(); got == nil || got.Subject == "" {
+		t.Fatalf("traffic is not mentioned: %v", got)
+	}
+	w.fake.Set(func(f *provider.Fake) {
+		for i := range f.Sells {
+			f.Sells[i].TrafficFree = true
+		}
+	})
+	w.Engine = w.restart(w.DB)
+	if got := said(); got != nil {
+		t.Fatalf("free traffic is warned about: %v", got)
+	}
+}
+
+// Nothing keeps an address, so parking and coming back say that it changes.
+func TestParkingAndComingBackSayTheAddressChanges(t *testing.T) { // [REQ:COMPUTEM-P2-002]
+	w := newWorld(t)
+	id := w.rent(smallOffer, 3)
+	old := w.get(id).Address
+	if old == "" {
+		t.Fatal("it has no address")
+	}
+	park, review := w.do(on(id, &rentalv1.Park{}))
+	if got := consequenceOf(review, "address_changes"); got == nil || got.Subject != old {
+		t.Fatalf("parking says %v", review.Consequences)
+	}
+	w.pass(10 * time.Minute)
+	w.want(park.RentalID, Parked)
+	review, err := w.Review(t.Context(), person, on(id, &rentalv1.BringBack{Duration: durationpb.New(time.Hour)}))
+	if got := consequenceOf(review, "address_changes"); err != nil || got == nil || got.Subject != old {
+		t.Fatalf("coming back says %v, %v", review.GetConsequences(), err)
+	}
+}
+
+func consequenceOf(review *rentalv1.Review, kind string) *rentalv1.Consequence {
+	i := slices.IndexFunc(review.GetConsequences(), func(c *rentalv1.Consequence) bool { return c.Kind == kind })
+	if i < 0 {
+		return nil
+	}
+	return review.Consequences[i]
+}
+
+// Letting go of a provider puts more out of sight than its computers: what is
+// planned on them, what they keep watch over, and the nights still to be rented
+// there.
+func TestLettingGoOfAProviderNamesTasksAndPlans(t *testing.T) { // [REQ:COMPUTEM-P0-011]
+	n := everyNight(t, 3)
+	n.live(20 * time.Minute)
+	on, err := n.rentals(t.Context(), n.DB, `WHERE state='on'`)
+	if err != nil || len(on) != 1 {
+		t.Fatalf("%v %v", on, err)
+	}
+	n.Tasks = &fakeTasks{tasks: []Task{{ID: "t1", Title: "Checks"}, {ID: "t2", Title: "Done", Finished: true}}}
+	n.Watch = &fakeWatch{chosen: true, awake: true, engine: func() *Engine { return n.Engine }}
+	said := func(extra ...string) map[string]string {
+		t.Helper()
+		got, err := n.OutOfSight(t.Context(), n.fake.Name(), extra)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := map[string]string{}
+		for _, c := range got {
+			out[c.Kind+" "+c.Subject] = c.Kind
+		}
+		return out
+	}
+	got := said()
+	if len(got) != 2 || got["task_unseen Checks"] == "" || !slices.ContainsFunc(slices.Collect(maps.Values(got)), func(kind string) bool { return kind == "rounds_stop" }) {
+		t.Fatalf("%v", got)
+	}
+	// The computer that keeps watch is one of them.
+	if got := said("node:tower"); got["watcher_lost "] == "" {
+		t.Fatalf("%v says nothing of the watcher", got)
 	}
 }

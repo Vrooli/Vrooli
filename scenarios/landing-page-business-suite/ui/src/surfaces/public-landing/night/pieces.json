@@ -1,0 +1,13 @@
+{
+  "products": {
+    "aquila": {
+      "folder": "aquila-6fbdc1791b6f9df0"
+    },
+    "vega": {
+      "folder": "vega-28b223766c4efc9e"
+    },
+    "worlds": {
+      "folder": "worlds-eb7688531a4bdfcb"
+    }
+  }
+}

@@ -154,8 +154,11 @@ func createDeliveryAssetTable(t *testing.T, db *sql.DB, assetID int64, url strin
 		id INTEGER PRIMARY KEY, bundle_key TEXT NOT NULL, app_key TEXT NOT NULL,
 		platform TEXT NOT NULL, artifact_url TEXT, artifact_source TEXT,
 		artifact_id INTEGER, release_version TEXT, release_notes TEXT,
-		checksum TEXT, requires_entitlement BOOLEAN, metadata BLOB
-	)`)
+		checksum TEXT, requires_entitlement BOOLEAN, metadata BLOB,variant_key TEXT DEFAULT 'default',display_order INTEGER
+	);
+	CREATE TABLE download_channel_heads(bundle_key TEXT,app_key TEXT,variant_key TEXT,artifact_set TEXT);
+	CREATE TABLE download_channel_halts(bundle_key TEXT,app_key TEXT,variant_key TEXT,halted BOOLEAN);
+	CREATE TABLE download_artifacts(id INTEGER,bundle_key TEXT,app_key TEXT,platform TEXT,original_filename TEXT,size_bytes INTEGER)`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -208,4 +211,47 @@ func TestGetAssetContextMissingLeaseDoesNotReadPrimary(t *testing.T) {
 	if got := db.LeaseStats().PrimaryDuringTestModeRequests; got != 0 {
 		t.Fatalf("missing lease reached primary: %d requests", got)
 	}
+}
+
+func TestPublicCatalogOnlyServesOpenStableHead(t *testing.T) {
+	db, _ := openDeliveryRoutedDB(t)
+	createDeliveryAssetTable(t, db.Primary(), 2, "https://example.invalid/stable")
+	s := NewCatalogService(NewRoutedCatalogStore(db))
+	run := func(stmt string) {
+		t.Helper()
+		if _, err := db.Primary().Exec(stmt); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run(`INSERT INTO download_assets(id,bundle_key,app_key,platform,variant_key,artifact_url,artifact_source,release_version,requires_entitlement) VALUES (1,'business-suite','web-console','linux','beta','beta','direct','2',false)`)
+	check := func(visible bool) {
+		t.Helper()
+		list, err := s.ListAssets("business-suite")
+		if err != nil || (visible && (len(list) != 1 || list[0].ID != 2)) || (!visible && len(list) != 0) {
+			t.Fatalf("visible %v list %+v err %v", visible, list, err)
+		}
+		asset, err := s.GetAsset("business-suite", "web-console", "linux")
+		if visible && (err != nil || asset.ID != 2) || !visible && !errors.Is(err, ErrAssetNotFound) {
+			t.Fatalf("visible %v selected %+v err %v", visible, asset, err)
+		}
+		for _, id := range []int64{1, 2} {
+			_, err := s.GetAssetByIDContext(t.Context(), "business-suite", "web-console", "linux", id)
+			if id == 2 && visible {
+				if err != nil {
+					t.Fatal(err)
+				}
+			} else if !errors.Is(err, ErrAssetNotFound) {
+				t.Fatalf("unexpected access to %d: %v", id, err)
+			}
+		}
+	}
+	check(true)
+	run(`INSERT INTO download_channel_halts VALUES ('business-suite','web-console','default',true)`)
+	check(false)
+	run(`UPDATE download_channel_halts SET halted=false`)
+	check(true)
+	run(`INSERT INTO download_channel_heads VALUES ('business-suite','web-console','default','{"linux":32}')`)
+	check(false)
+	run(`UPDATE download_assets SET artifact_id=32, artifact_source='managed' WHERE id=2`)
+	check(true)
 }

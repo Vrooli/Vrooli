@@ -906,6 +906,9 @@ if (presentationExtension) {
 if (String("{{SCENARIO_NAME}}") === "audio-tools") {
     contextBridge.exposeInMainWorld("panInsertion", {
         available: async (): Promise<boolean> => ipcRenderer.invoke("native:pan-insertion:available"),
+        maxBytes: async (): Promise<number> => ipcRenderer.invoke("native:pan-insertion:limits"),
+        undo: async (): Promise<"undone" | "cancelled" | "refused" | "unconfirmed"> =>
+            ipcRenderer.invoke("native:pan-insertion:undo"),
         request: async (text: string): Promise<"inserted" | "cancelled" | "refused" | "unconfirmed"> =>
             ipcRenderer.invoke("native:pan-insertion:request", text),
     });

@@ -21,7 +21,14 @@ import (
 type binding struct {
 	registry.Enrollment
 	digest string
+	via    string
 }
+
+// The two ways Bridge carries a link over its SSH connection to a computer.
+const (
+	viaDesktop = "desktop" // the paired Mac's app takes the stream
+	viaSSH     = "ssh"     // a port on the server's own loopback leads here
+)
 
 type link struct {
 	binding
@@ -32,6 +39,7 @@ type link struct {
 type pairedSSH interface {
 	DesktopLink(context.Context, ssh.DesktopPeer) (net.Conn, error)
 	StagePairedAgent(context.Context, ssh.DesktopPeer, int, [32]byte) (net.Conn, error)
+	ListenOnServer(context.Context, ssh.DesktopPeer, int) (*ssh.ReturnListener, error)
 }
 
 type Manager struct {
@@ -49,16 +57,25 @@ type Manager struct {
 	updating map[string]bool
 	logins   map[string]*loginGrant
 	wg       sync.WaitGroup
+	listen   func(context.Context, ssh.DesktopPeer) (returnListener, error)
 }
 
 func New(db machines.SQLExecutor, svc machines.Service, nodes registry.Service, keys pairedSSH, signing signer, online func(string) bool, logger *log.Logger, updates AgentUpdates) *Manager {
-	return &Manager{db: db, machines: svc, registry: nodes, keys: keys, signer: signing, online: online, logger: logger, running: make(map[string]link), updating: make(map[string]bool), logins: make(map[string]*loginGrant), updates: updates}
+	m := &Manager{db: db, machines: svc, registry: nodes, keys: keys, signer: signing, online: online, logger: logger, running: make(map[string]link), updating: make(map[string]bool), logins: make(map[string]*loginGrant), updates: updates}
+	m.listen = func(ctx context.Context, p ssh.DesktopPeer) (returnListener, error) {
+		l, err := keys.ListenOnServer(ctx, p, ssh.ReturnPort)
+		if err != nil {
+			return nil, err
+		}
+		return l, nil
+	}
+	return m
 }
 
 func (m *Manager) Start(ctx context.Context, handler http.Handler) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	rows, err := m.db.QueryContext(ctx, "SELECT machine_id,node_id,generation,trust_digest FROM machine_desktop_links")
+	rows, err := m.db.QueryContext(ctx, "SELECT machine_id,node_id,generation,trust_digest,via FROM machine_desktop_links")
 	if err != nil {
 		return err
 	}
@@ -66,7 +83,7 @@ func (m *Manager) Start(ctx context.Context, handler http.Handler) error {
 	var links []binding
 	for rows.Next() {
 		var b binding
-		if err := rows.Scan(&b.MachineID, &b.NodeID, &b.Generation, &b.digest); err != nil {
+		if err := rows.Scan(&b.MachineID, &b.NodeID, &b.Generation, &b.digest, &b.via); err != nil {
 			return err
 		}
 		links = append(links, b)
@@ -94,6 +111,10 @@ func (m *Manager) Close() {
 // ConnectPaired accepts only the current lineage from this exact onboarding
 // transaction. A separate manual enablement requires the reviewed generation.
 func (m *Manager) ConnectPaired(ctx context.Context, machineID, correlationID string) error {
+	return m.keepPaired(ctx, machineID, correlationID, viaDesktop)
+}
+
+func (m *Manager) keepPaired(ctx context.Context, machineID, correlationID, via string) error {
 	if correlationID == "" {
 		return registry.ErrEnrollmentChanged
 	}
@@ -103,7 +124,7 @@ func (m *Manager) ConnectPaired(ctx context.Context, machineID, correlationID st
 	}
 	for _, line := range machine.Lineage {
 		if line.Current && line.CorrelationID == correlationID {
-			_, err := m.Set(ctx, registry.Enrollment{MachineID: machineID, NodeID: line.NodeID, Generation: line.EnrollmentGeneration}, true)
+			_, err := m.set(ctx, registry.Enrollment{MachineID: machineID, NodeID: line.NodeID, Generation: line.EnrollmentGeneration}, true, via)
 			return err
 		}
 	}
@@ -111,6 +132,10 @@ func (m *Manager) ConnectPaired(ctx context.Context, machineID, correlationID st
 }
 
 func (m *Manager) Set(ctx context.Context, e registry.Enrollment, enabled bool) (bool, error) {
+	return m.set(ctx, e, enabled, viaDesktop)
+}
+
+func (m *Manager) set(ctx context.Context, e registry.Enrollment, enabled bool, via string) (bool, error) {
 	if !e.Valid() || e.Generation == 0 || database.IsTestMode(ctx) {
 		return false, registry.ErrEnrollmentChanged
 	}
@@ -142,16 +167,16 @@ func (m *Manager) Set(ctx context.Context, e registry.Enrollment, enabled bool) 
 		}
 		return false, nil
 	}
-	p, err := m.resolve(ctx, e)
+	p, err := m.resolve(ctx, e, via)
 	if err != nil {
 		return false, err
 	}
-	b := binding{e, identity(p)}
+	b := binding{e, identity(p), via}
 	if old, ok := m.running[e.MachineID]; ok && old.binding == b {
 		return m.online(e.NodeID), nil
 	}
-	_, err = m.db.ExecContext(ctx, `INSERT INTO machine_desktop_links(machine_id,node_id,generation,trust_digest)
- VALUES(?,?,?,?) ON CONFLICT(machine_id) DO UPDATE SET node_id=excluded.node_id,generation=excluded.generation,trust_digest=excluded.trust_digest`, e.MachineID, e.NodeID, e.Generation, b.digest)
+	_, err = m.db.ExecContext(ctx, `INSERT INTO machine_desktop_links(machine_id,node_id,generation,trust_digest,via)
+ VALUES(?,?,?,?,?) ON CONFLICT(machine_id) DO UPDATE SET node_id=excluded.node_id,generation=excluded.generation,trust_digest=excluded.trust_digest,via=excluded.via`, e.MachineID, e.NodeID, e.Generation, b.digest, via)
 	if err != nil {
 		return false, err
 	}
@@ -164,12 +189,12 @@ func identity(p ssh.DesktopPeer) string {
 	return fmt.Sprintf("%x", sha256.Sum256(raw))
 }
 
-func (m *Manager) resolve(ctx context.Context, e registry.Enrollment) (ssh.DesktopPeer, error) {
-	p, _, err := m.resolveNode(ctx, e)
+func (m *Manager) resolve(ctx context.Context, e registry.Enrollment, via string) (ssh.DesktopPeer, error) {
+	p, _, err := m.resolveNode(ctx, e, via)
 	return p, err
 }
 
-func (m *Manager) resolveNode(ctx context.Context, e registry.Enrollment) (ssh.DesktopPeer, registry.Node, error) {
+func (m *Manager) resolveNode(ctx context.Context, e registry.Enrollment, via string) (ssh.DesktopPeer, registry.Node, error) {
 	machine, err := m.machines.Get(ctx, e.MachineID)
 	if err != nil {
 		return ssh.DesktopPeer{}, registry.Node{}, err
@@ -182,11 +207,11 @@ func (m *Manager) resolveNode(ctx context.Context, e registry.Enrollment) (ssh.D
 	if err != nil {
 		return ssh.DesktopPeer{}, registry.Node{}, err
 	}
-	p, err := peer(e, machine, node, trust)
+	p, err := peer(e, machine, node, trust, via)
 	return p, node, err
 }
 
-func peer(e registry.Enrollment, m machines.Machine, n registry.Node, t machines.TrustRecord) (ssh.DesktopPeer, error) {
+func peer(e registry.Enrollment, m machines.Machine, n registry.Node, t machines.TrustRecord, via string) (ssh.DesktopPeer, error) {
 	var p ssh.DesktopPeer
 	if !e.Valid() || e.Generation < 1 || m.ID != e.MachineID || n.ID != e.NodeID || m.EnrollmentGeneration != e.Generation ||
 		n.EnrollmentGeneration != e.Generation || m.Lifecycle != machines.LifecycleActive || n.Revoked() {
@@ -205,7 +230,10 @@ func peer(e registry.Enrollment, m machines.Machine, n registry.Node, t machines
 	if current != 1 {
 		return p, registry.ErrEnrollmentChanged
 	}
-	if n.OS != "darwin" || t.MachineID != m.ID || !t.SSHManagementEstablished() || t.ClientKeyFingerprint == "" || t.HostKeyFingerprint == "" || t.SSHUser == "root" {
+	if t.MachineID != m.ID || !t.SSHManagementEstablished() || t.ClientKeyFingerprint == "" || t.HostKeyFingerprint == "" {
+		return p, errors.New("a link requires a verified SSH connection to the paired computer")
+	}
+	if via == viaDesktop && (n.OS != "darwin" || t.SSHUser == "root") {
 		return p, errors.New("desktop link requires a paired Mac with a verified user connection")
 	}
 	for _, l := range m.Locators {
@@ -236,10 +264,10 @@ func (m *Manager) start(b binding) {
 		defer cancel()
 		pause := time.Second
 		for ctx.Err() == nil {
-			p, err := m.resolve(ctx, b.Enrollment)
+			p, err := m.resolve(ctx, b.Enrollment, b.via)
 			if err != nil || identity(p) != b.digest {
 				if ctx.Err() == nil {
-					m.logger.Printf("desktop link %s stopped, check enrollment or trust", b.MachineID)
+					m.logger.Printf("link %s stopped, check enrollment or trust", b.MachineID)
 				}
 				m.mu.Lock()
 				if m.running[b.MachineID].ctx == ctx {
@@ -250,22 +278,23 @@ func (m *Manager) start(b binding) {
 			}
 			// Prefer an existing live channel. A link can resume after a direct
 			// connection ends, but must never compete for the same node.
+			wait := time.Second
 			if !m.online(b.NodeID) {
 				since := time.Now()
 				err = m.connect(ctx, b, p, handler)
 				if err != nil && ctx.Err() == nil {
-					m.logger.Printf("desktop link %s: %v", b.MachineID, err)
+					m.logger.Printf("link %s is down: %v", b.MachineID, err)
 				}
 				if time.Since(since) > time.Minute {
 					pause = time.Second
 				}
+				wait, pause = pause, min(pause*2, 30*time.Second)
 			}
 			select {
 			case <-ctx.Done():
 				return
-			case <-time.After(pause):
+			case <-time.After(wait):
 			}
-			pause = min(pause*2, 30*time.Second)
 		}
 	})
 }
@@ -273,6 +302,15 @@ func (m *Manager) start(b binding) {
 func (m *Manager) connect(ctx context.Context, b binding, p ssh.DesktopPeer, handler http.Handler) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	if b.via == viaSSH {
+		l, err := m.listen(ctx, p)
+		if err != nil {
+			return err
+		}
+		m.logger.Printf("way back from %s is open", b.MachineID)
+		go m.watch(ctx, cancel, b, p)
+		return serveServer(ctx, l, handler)
+	}
 	c, err := m.keys.DesktopLink(ctx, p)
 	if err != nil {
 		return err
@@ -282,12 +320,12 @@ func (m *Manager) connect(ctx context.Context, b binding, p ssh.DesktopPeer, han
 		return err
 	}
 	m.logger.Printf("desktop link %s offered to paired agent", b.MachineID)
-	go m.watch(ctx, cancel, b.Enrollment, p)
+	go m.watch(ctx, cancel, b, p)
 	return serve(ctx, c, b.NodeID, handler)
 }
 
 // Revalidate the same enrollment and trust for held control and login streams.
-func (m *Manager) watch(ctx context.Context, cancel context.CancelFunc, e registry.Enrollment, peer ssh.DesktopPeer) {
+func (m *Manager) watch(ctx context.Context, cancel context.CancelFunc, b binding, peer ssh.DesktopPeer) {
 	tick := time.NewTicker(3 * time.Second)
 	defer tick.Stop()
 	for {
@@ -295,7 +333,7 @@ func (m *Manager) watch(ctx context.Context, cancel context.CancelFunc, e regist
 		case <-ctx.Done():
 			return
 		case <-tick.C:
-			now, err := m.resolve(ctx, e)
+			now, err := m.resolve(ctx, b.Enrollment, b.via)
 			if err != nil || now != peer {
 				cancel()
 				return

@@ -147,3 +147,22 @@ the report says `ready`.
 Standing at the time of this contract reconciliation: qualification is not
 claimed. The readiness owner must derive standing from current receipts and
 must name every missing, stale, failed, unavailable, or incompatible cell.
+
+## Evidence tiers (fast updates without invalidating platform qualification)
+
+The 532-cell matrix remains the single obligation inventory, but obligations are
+evaluated in three lifecycle tiers so an application release does not throw
+away platform-wide proof:
+
+| Tier | Owns | Re-run trigger | Query |
+|---|---|---|---|
+| `platform_qualification` | Platform, transport, fixture, security and generality cases not listed in the release gate | Engine/platform change, certification matrix change or scheduled qualification | `GET /api/v1/certification/readiness?...&tier=platform_qualification` |
+| `release_validation` | The small per-candidate gate: `RELEASE-07/08`, `EDGE-07/08`, `GOV-01..08`, `RUN-03..05`, `DATA-04/05` across their declared lanes and grounds | Every new `release_digest`, `configuration_digest` or `closure_digest` | `GET /api/v1/certification/readiness?...&tier=release_validation` |
+| `destination_validation` | Live observation of one deployment target: active pointer, health/readiness, DNS binding, certificate, recovery point | Every activation and every live observation | Target observation endpoints; not satisfied by static matrix receipts |
+
+The canonical release-gate case list lives in
+`api/certification/tiers.go` and is shared with the governed publication
+profile (`cloud-launch-v1`). A release update requires current
+`release_validation` evidence plus destination validation for the target; it
+does not require re-running periodic platform qualification unless the
+engine/platform itself changed.

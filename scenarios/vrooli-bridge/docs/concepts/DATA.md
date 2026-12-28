@@ -46,14 +46,17 @@ trail is routed to workspace-sandbox, not a bespoke local table.
 
 | Data | Owning Domain | Storage | Source Of Truth | Retention | Notes |
 |---|---|---|---|---|---|
-| Node records | registry | SQLite | `api/internal/registry/schema.sql` | Until revoked | OS/arch/revision/endpoint/capabilities/permission scopes; durable infrastructure identity. |
+| Node records | registry | SQLite | `api/internal/registry/schema.sql` | Until revoked | `scopes` grants execution rights. `*` gives full control. An empty list grants none. `limited_at` records when Bridge first observed the current owner-side limit, which may be the upgrade date for older nodes. |
 | Pairing codes | pairing | SQLite | `api/internal/pairing/schema.sql` | Single-use, short TTL | Out-of-band bootstrap; expire/burn on redeem. |
-| Node credentials | pairing | SQLite (public key only) | `api/internal/pairing/schema.sql` | Until node revoked | Ed25519 public key for verification; the private key never leaves the node. |
+| Node credentials | pairing | SQLite (public key only) | `api/internal/pairing/schema.sql` | Until node revoked | Ed25519 public key for verification; the private key never leaves the node. `machine_id` is what the computer says about itself, never proof. |
+| Questions for a higher level | access | SQLite, at the asking side | `api/internal/access/schema.sql` | Kept; an open one ends after 7 days | One open question for each node and level. |
+| Questions received, and the limit of this node | access | Files in the agent's state folder, `access/` | `packages/platform-go/nodestate/access.go` | A question until its answer is home; the limit until a person there lifts it | `limit.json` names the level, who set it, and when. No file means no limit; one that cannot be read means look only. |
 | Presence + health | presence | In-memory (optionally Redis) | live channel state | Ephemeral | Not persisted; rebuilt on reconnect. |
 | Run records | runs | SQLite | `api/internal/runs/schema.sql` | Configurable policy | Durable server-owned run state; survives disconnect. |
 | Run logs / artifact refs | runs | SQLite (refs); bytes via device-sync-hub | `api/internal/runs/schema.sql` | Configurable policy | Bytes stay out of the control-plane store. |
 | Provisioning ops + version history | provisioning | SQLite | `api/internal/provision/schema.sql` | Retained for drift/rollback | Per-node revision history. |
 | Gate runs + per-OS verdicts | gate | SQLite | `api/internal/gate/schema.sql` | Configurable policy | Aggregated cross-OS results. |
+| Folder transfers | artifacts | SQLite (state); file index and unfinished pieces on disk | `api/internal/artifacts/schema.sql` (`folder_transfers`) | The index goes when a transfer settles | A folder is staged beside its destination as `.vrooli-incoming-<id>` and renamed into place once every file was read back. A folder it replaces waits beside it as `replaced-<id>` until then. Bridge keeps no copy of the files. |
 | Audit records | audit | workspace-sandbox (append-only) | workspace-sandbox | Immutable | Every dispatch + provisioning op; not a local mutable table. |
 | Machine intent + locators | machines | SQLite | `api/internal/machines/schema.sql` | Until archive/removal policy completes | Stable UUID and ordered normalized locators; no copied Node, Presence, or capability facts. |
 | Machine Node lineage | machines | SQLite | `api/internal/machines/schema.sql` | Immutable until exceptional purge | At most one current Node per Machine; re-pair appends lineage and supersedes/revokes the prior Node. |
@@ -69,7 +72,9 @@ Each domain's schema file lives beside the code that interprets it. The
 |---|---|---|---|
 | `nodes` | registry | `api/internal/registry/schema.sql` | registry repository/service/handlers |
 | `pairing_codes`, `node_credentials` | pairing | `api/internal/pairing/schema.sql` | pairing + auth |
+| `access_asks` | access | `api/internal/access/schema.sql` | access service |
 | `runs`, `run_logs` | runs | `api/internal/runs/schema.sql` | runs repository/service/handlers |
+| `onboarding_ops`, `onboarding_step_events` | onboard | `api/internal/onboard/schema.sql` | onboarding status, history and recovery |
 | `provisioning_ops`, `node_versions` | provisioning | `api/internal/provision/schema.sql` | provisioning service |
 | `gate_runs`, `gate_verdicts` | gate | `api/internal/gate/schema.sql` | gate service |
 | system schema | infrastructure | `api/internal/database/system.sql` | API boot and cross-cutting DB setup |
@@ -85,6 +90,19 @@ that interprets them.
 For production data migrations that need column drops, renames, or data
 backfills, add a scenario-specific migration plan here and update
 [`../internal/DECISIONS.md`](../internal/DECISIONS.md) with the tradeoff.
+
+For a working-tree shipment, Bridge stores the base commit in
+`onboarding_ops.base_revision` when it creates the operation. Once the transfer
+succeeds, it records the full content digest in `working_tree_digest`.
+The `<commit>+dirty` label alone cannot identify the files sent. Get and List
+read both fields from SQLite, including after a restart. Pinned operations
+use `target_revision` and leave the two shipment fields empty.
+
+On startup, `api/internal/onboard/migrations.go` adds each missing column
+before the schema check. Both default to an empty string. Historical operations
+and their events survive the migration. An empty digest means the operation
+has no recorded shipment digest. Bridge never reconstructs it from the current
+checkout or the display label.
 
 Machine migration is forward-only, idempotent, and preserves historic IDs and
 audit rows. It can automatically link only records with durable pairing

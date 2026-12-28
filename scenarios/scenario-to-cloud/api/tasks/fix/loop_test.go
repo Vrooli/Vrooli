@@ -1,9 +1,6 @@
 package fix
 
 import (
-	"context"
-	"net/http"
-	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -12,7 +9,7 @@ import (
 )
 
 func TestDefaultLoopConfig(t *testing.T) {
-	cfg := DefaultLoopConfig(0, "https://vrooli.com/health")
+	cfg := DefaultLoopConfig(0)
 	if cfg.MaxIterations != 5 {
 		t.Fatalf("expected default max iterations 5, got %d", cfg.MaxIterations)
 	}
@@ -25,7 +22,7 @@ func TestDefaultLoopConfig(t *testing.T) {
 }
 
 func TestLoopState_ShouldContinue(t *testing.T) {
-	state := NewLoopState(DefaultLoopConfig(2, ""))
+	state := NewLoopState(DefaultLoopConfig(2))
 	if !state.ShouldContinue() {
 		t.Fatal("expected continue with no iterations")
 	}
@@ -43,40 +40,8 @@ func TestLoopState_ShouldContinue(t *testing.T) {
 	}
 }
 
-func TestRunHealthCheck(t *testing.T) {
-	okSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusOK)
-	}))
-	defer okSrv.Close()
-
-	passed, err := RunHealthCheck(context.Background(), okSrv.URL, 2*time.Second)
-	if err != nil {
-		t.Fatalf("unexpected health check error: %v", err)
-	}
-	if !passed {
-		t.Fatal("expected successful health check")
-	}
-
-	failSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusBadGateway)
-	}))
-	defer failSrv.Close()
-	passed, err = RunHealthCheck(context.Background(), failSrv.URL, 2*time.Second)
-	if err != nil {
-		t.Fatalf("unexpected health check error for 502 response: %v", err)
-	}
-	if passed {
-		t.Fatal("expected failed health check for non-2xx response")
-	}
-
-	_, err = RunHealthCheck(context.Background(), "://bad-url", 2*time.Second)
-	if err == nil {
-		t.Fatal("expected request creation error for malformed URL")
-	}
-}
-
 func TestDetermineOutcome(t *testing.T) {
-	state := NewLoopState(DefaultLoopConfig(3, ""))
+	state := NewLoopState(DefaultLoopConfig(3))
 	state.CurrentIteration = 2
 
 	if got := DetermineOutcome(state, &shared.AgentResult{Output: `{"iteration_report":{"outcome":"gave_up"}}`}, true); got != shared.FixStatusSuccess {

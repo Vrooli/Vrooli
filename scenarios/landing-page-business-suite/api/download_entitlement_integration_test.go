@@ -86,6 +86,8 @@ func setupDownloadEntitlementDB(t *testing.T) (*sql.DB, *DownloadAuthorizer) {
 			updated_at TIMESTAMP DEFAULT NOW(),
 			UNIQUE(bundle_key, app_key)
 		);
+		CREATE TABLE IF NOT EXISTS download_channel_heads(bundle_key TEXT,app_key TEXT,variant_key TEXT,artifact_set JSONB);
+		CREATE TABLE IF NOT EXISTS download_channel_halts(bundle_key TEXT,app_key TEXT,variant_key TEXT,halted BOOLEAN);
 		CREATE TABLE download_assets (
 			id SERIAL PRIMARY KEY,
 			bundle_key VARCHAR(100) NOT NULL,

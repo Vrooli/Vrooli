@@ -34,17 +34,23 @@ var (
 	downloadURL = regexp.MustCompile(`(?i)^https?://[^\s"']+`)
 )
 
-func (h *handler) conformance(p packageRecord) []*conf.Finding {
+func (h *handler) conformance(p packageRecord) *conf.CheckResponse {
 	findings := make([]*conf.Finding, 0)
 	add := func(code, message, path string) {
 		findings = append(findings, &conf.Finding{Code: code, Message: message, Path: path})
 	}
 
-	manifestRel, relErr := repocontract.ScenarioCLIManifestRel(h.root)
-	if relErr != nil {
-		manifestRel, _ = repocontract.ScenarioCLIManifestRel("")
+	// The recorded revision and findings must describe the same bytes even
+	// when the CLI owner regenerates the manifest during this check.
+	manifestRel, err := repocontract.ScenarioCLIManifestRel(h.root)
+	var manifestBytes []byte
+	revision := "missing"
+	if err == nil {
+		manifestBytes, err = os.ReadFile(filepath.Join(p.ScenarioRoot, filepath.FromSlash(manifestRel)))
+		if err == nil {
+			revision = fmt.Sprintf("sha256:%x", sha256.Sum256(manifestBytes))
+		}
 	}
-	manifestBytes, err := os.ReadFile(filepath.Join(p.ScenarioRoot, filepath.FromSlash(manifestRel)))
 	var manifest cliManifest
 	if err != nil || json.Unmarshal(manifestBytes, &manifest) != nil {
 		add("PLG-CONF-DRIFT", "pinned cli-manifest.json is missing or invalid", manifestRel)
@@ -175,7 +181,7 @@ func (h *handler) conformance(p packageRecord) []*conf.Finding {
 			add("PLG-CONF-INSTALL-SUM", reason, installer)
 		}
 	}
-	return findings
+	return &conf.CheckResponse{ManifestRevision: revision, Findings: findings, Passed: len(findings) == 0}
 }
 
 type installDownload struct {
@@ -381,13 +387,4 @@ func validSkillName(name string) bool {
 		}
 	}
 	return true
-}
-
-func cliManifestRevision(path string) string {
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return "missing"
-	}
-	sum := sha256.Sum256(b)
-	return "sha256:" + fmt.Sprintf("%x", sum[:])
 }

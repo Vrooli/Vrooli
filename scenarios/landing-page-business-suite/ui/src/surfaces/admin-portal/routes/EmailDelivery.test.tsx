@@ -1,6 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { renderWithProviders as render } from '@vrooli/api-base/testing';
-import { screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
 import { EmailDelivery } from './EmailDelivery';
 import * as emailAPI from '../../../shared/api/emailReadiness';

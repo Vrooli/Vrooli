@@ -7,6 +7,7 @@ const text = (value: string | undefined): void => {
 /** Validate only resolved references, never infer membership or substitute content. */
 export function assertResourceClosure(p: Presentation): void {
   const d = p.page.display;
+  const night = p.page.theme.variant === 'night';
   const fixtures = new Map((p.fixtures ?? []).map(f => [f.id, f]));
   const assets = new Map((p.assets ?? []).map(a => [a.id, a]));
   const blocks = new Map(p.page.blocks.map(b => [b.id, b]));
@@ -29,7 +30,7 @@ export function assertResourceClosure(p: Presentation): void {
     if (!safeHref(link.target)) throw new Error('Unsafe navigation target');
   }
   for (const key of p.selected_app_keys) profile(key);
-  for (const [id, a] of Object.entries(d.apps)) { profile(id); exhibit(a.fixture_ref, a.visual_ref); text(a.detail_label); }
+  for (const [id, a] of Object.entries(d.apps)) { profile(id); if (!night) exhibit(a.fixture_ref, a.visual_ref); text(a.detail_label); }
   for (const [id, decoration] of Object.entries(d.fixture_display)) {
     fixture(id);
     if (fixtures.get(id)?.kind === 'workspace') {
@@ -63,7 +64,7 @@ export function assertResourceClosure(p: Presentation): void {
   for (const block of p.page.blocks) {
     const b = d.blocks[block.id];
     switch (block.kind) {
-      case 'product-hero': exhibit(block.content.fixture_ref, block.content.visual_ref); text(block.content.accessibility_label); break;
+      case 'product-hero': if (!night) exhibit(block.content.fixture_ref, block.content.visual_ref); text(block.content.accessibility_label); break;
       case 'bundle-hero':
         for (const item of block.content.hero_items) {
           profile(item.app_key); exhibit(b?.hero_fixture_refs?.[item.app_key], item.visual_ref); text(item.detail_label);
@@ -72,6 +73,7 @@ export function assertResourceClosure(p: Presentation): void {
         break;
       case 'device-story': exhibit(b?.fixture_ref, block.content.visual_ref); text(block.content.alt_text); break;
       case 'product-demo': {
+        if (block.variant === 'live') break; // the product's own component is the content
         if (block.variant === 'recorded') {
           const poster = assets.get(block.content.poster_ref ?? '');
           if (!poster || poster.mime !== 'image/png' || !poster.release_ref || !poster.content_hash || !poster.public_url?.startsWith('/') || poster.public_url.startsWith('//')) throw new Error('Recorded demo requires a released same-origin poster');

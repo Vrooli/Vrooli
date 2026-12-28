@@ -79,7 +79,7 @@ func (m *Manager) PrepareLogin(ctx context.Context, node, owner string, intent L
 	m.mu.Lock()
 	var l link
 	for _, target := range m.running {
-		if target.NodeID == node && target.ctx.Err() == nil {
+		if target.via == viaDesktop && target.NodeID == node && target.ctx.Err() == nil {
 			if l.ctx != nil {
 				m.mu.Unlock()
 				return desktopowner.MacLoginUnlinked, LoginPermit{}
@@ -169,7 +169,7 @@ func (m *Manager) withMac(ctx context.Context, l link, purpose nodestate.MacLogi
 	if (purpose == nodestate.MacOpen) != (handle != nil) {
 		return desktopowner.MacLoginUnavailable, LoginPermit{}
 	}
-	peer, err := m.resolve(ctx, l.Enrollment)
+	peer, err := m.resolve(ctx, l.Enrollment, viaDesktop)
 	if err != nil || l.ctx.Err() != nil || identity(peer) != l.digest {
 		return desktopowner.MacLoginUnlinked, LoginPermit{}
 	}
@@ -213,14 +213,14 @@ func (m *Manager) withMac(ctx context.Context, l link, purpose nodestate.MacLogi
 		}
 		return state, LoginPermit{Account: peer.User, Policy: desktopowner.MacSharingPolicy(preflight[0]), Refusal: desktopowner.MacRefusal(preflight[1])}
 	}
-	if now, err := m.resolve(ctx, l.Enrollment); err != nil || now != peer || ctx.Err() != nil || l.ctx.Err() != nil || !m.online(l.NodeID) {
+	if now, err := m.resolve(ctx, l.Enrollment, viaDesktop); err != nil || now != peer || ctx.Err() != nil || l.ctx.Err() != nil || !m.online(l.NodeID) {
 		return desktopowner.MacLoginUnlinked, LoginPermit{}
 	}
 	deadline, _ := ctx.Deadline()
 	if c.SetDeadline(deadline) != nil {
 		return desktopowner.MacLoginUnavailable, LoginPermit{}
 	}
-	go m.watch(ctx, cancel, l.Enrollment, peer)
+	go m.watch(ctx, cancel, binding{l.Enrollment, l.digest, viaDesktop}, peer)
 	handle(ctx, l.MachineID, c)
 	return state, LoginPermit{}
 }

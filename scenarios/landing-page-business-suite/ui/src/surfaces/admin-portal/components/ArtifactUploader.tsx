@@ -71,7 +71,6 @@ export function ArtifactUploader({
   const [appKey, setAppKey] = useState(defaultAppKey ?? apps[0]?.app_key ?? '');
   const [platform, setPlatform] = useState<PlatformKey | ''>('');
   const [version, setVersion] = useState('');
-  const [setAsCurrent, setSetAsCurrent] = useState(true);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -197,11 +196,10 @@ export function ArtifactUploader({
         app_key: appKey,
         platform,
         release_version: version,
-        set_as_current: setAsCurrent,
       });
       setProgress(100);
 
-      const successMessage = `Uploaded ${file.name}${setAsCurrent ? ' and set as latest version' : ''}`;
+      const successMessage = `Uploaded ${file.name}. Promote it in Deployment Manager to publish.`;
 
       // Reset the form before publishing feedback. handleClearFile deliberately
       // clears stale messages for a new selection, so calling it afterwards
@@ -217,7 +215,7 @@ export function ArtifactUploader({
     } finally {
       setUploading(false);
     }
-  }, [file, appKey, platform, version, setAsCurrent, onUploadComplete, handleClearFile]);
+  }, [file, appKey, platform, version, onUploadComplete, handleClearFile]);
 
   return (
     <div className="space-y-4">
@@ -350,18 +348,6 @@ export function ArtifactUploader({
             )}
           </div>
 
-          <div className="flex items-end space-y-2">
-            <label className="flex items-center gap-2 text-sm text-app-muted-foreground">
-              <input
-                type="checkbox"
-                checked={setAsCurrent}
-                onChange={(e) => { setSetAsCurrent(e.target.checked); }}
-                className="rounded border-app-foreground/20 bg-transparent text-app-success focus:ring-app-success"
-                disabled={uploading}
-              />
-              Set as latest version for {platform || 'platform'}
-            </label>
-          </div>
         </div>
       )}
 

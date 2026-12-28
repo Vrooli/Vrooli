@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -52,12 +53,12 @@ const (
 	nodeTimeFormat = time.RFC3339Nano
 
 	insertNodeSQL = `
-	INSERT INTO nodes (id, name, kind, deployment_tier, enrollment_generation, owner_revision, os, arch, machine_arch, binary_arch, revision, endpoint, capabilities, scopes, pairing_correlation_id, created_at, updated_at, last_seen_at, revoked_at, capability_inventory, capability_probed_at, configuration_op_id, configuration_state, configuration_at, configuration_unmet)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	INSERT INTO nodes (id, name, kind, deployment_tier, enrollment_generation, owner_revision, os, arch, machine_arch, binary_arch, revision, endpoint, capabilities, scopes, limited_at, pairing_correlation_id, created_at, updated_at, last_seen_at, revoked_at, capability_inventory, capability_probed_at, configuration_op_id, configuration_state, configuration_at, configuration_unmet)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 	selectNodeColumns = `
-	SELECT id, name, kind, deployment_tier, enrollment_generation, owner_revision, os, arch, machine_arch, binary_arch, revision, endpoint, capabilities, scopes, pairing_correlation_id, created_at, updated_at, last_seen_at, revoked_at, capability_inventory, capability_probed_at, configuration_op_id, configuration_state, configuration_at, configuration_unmet
+	SELECT id, name, kind, deployment_tier, enrollment_generation, owner_revision, os, arch, machine_arch, binary_arch, revision, endpoint, capabilities, scopes, limited_at, pairing_correlation_id, created_at, updated_at, last_seen_at, revoked_at, capability_inventory, capability_probed_at, configuration_op_id, configuration_state, configuration_at, configuration_unmet
 FROM nodes
 `
 
@@ -67,7 +68,7 @@ FROM nodes
 
 	updateNodeSQL = `
 	UPDATE nodes
-SET name = ?, kind = ?, deployment_tier = ?, endpoint = ?, capabilities = ?, scopes = ?, revision = ?, configuration_op_id = ?, configuration_state = ?, configuration_at = ?, configuration_unmet = ?, updated_at = ?, owner_revision=owner_revision+1
+SET name = ?, kind = ?, deployment_tier = ?, endpoint = ?, capabilities = ?, scopes = ?, limited_at = ?, revision = ?, configuration_op_id = ?, configuration_state = ?, configuration_at = ?, configuration_unmet = ?, updated_at = ?, owner_revision=owner_revision+1
 WHERE id = ? AND owner_revision = ?
 `
 
@@ -92,6 +93,18 @@ WHERE id = ?
 `
 )
 
+// limitedAt keeps the first moment of a limit, and forgets it with full control.
+// Only a computer with an agent can be limited.
+func limitedAt(n Node, since, now time.Time) time.Time {
+	switch {
+	case slices.Contains(n.Scopes, "*"), n.Kind != "" && n.Kind != KindAgent:
+		return time.Time{}
+	case since.IsZero():
+		return now
+	}
+	return since
+}
+
 func (s *sqliteRepository) Create(ctx context.Context, n Node) (Node, error) {
 	if err := s.ensureColumns(ctx); err != nil {
 		return Node{}, err
@@ -106,6 +119,7 @@ func (s *sqliteRepository) Create(ctx context.Context, n Node) (Node, error) {
 		n.UpdatedAt = n.CreatedAt
 	}
 
+	n.LimitedAt = limitedAt(n, n.LimitedAt, n.CreatedAt)
 	caps, err := marshalStrings(n.Capabilities)
 	if err != nil {
 		return Node{}, fmt.Errorf("encode capabilities: %w", err)
@@ -126,7 +140,7 @@ func (s *sqliteRepository) Create(ctx context.Context, n Node) (Node, error) {
 		n.OwnerRevision = 1
 	}
 	_, err = s.db.ExecContext(ctx, insertNodeSQL,
-		n.ID, n.Name, n.Kind, n.DeploymentTier, n.EnrollmentGeneration, n.OwnerRevision, n.OS, n.Arch, n.MachineArch, n.BinaryArch, n.Revision, n.Endpoint, caps, scopes,
+		n.ID, n.Name, n.Kind, n.DeploymentTier, n.EnrollmentGeneration, n.OwnerRevision, n.OS, n.Arch, n.MachineArch, n.BinaryArch, n.Revision, n.Endpoint, caps, scopes, formatNullableTime(n.LimitedAt),
 		n.PairingCorrelationID,
 		n.CreatedAt.Format(nodeTimeFormat), n.UpdatedAt.Format(nodeTimeFormat),
 		formatNullableTime(n.LastSeenAt), formatNullableTime(n.RevokedAt),
@@ -213,6 +227,7 @@ func (s *sqliteRepository) Update(ctx context.Context, n Node) (Node, error) {
 		existing.Kind = n.Kind
 	}
 	existing.UpdatedAt = s.clock.Now().UTC()
+	existing.LimitedAt = limitedAt(existing, existing.LimitedAt, existing.UpdatedAt)
 	existing.ConfigurationOpID = n.ConfigurationOpID
 	existing.ConfigurationState = n.ConfigurationState
 	existing.ConfigurationAt = n.ConfigurationAt
@@ -228,7 +243,7 @@ func (s *sqliteRepository) Update(ctx context.Context, n Node) (Node, error) {
 	}
 
 	res, err := s.db.ExecContext(ctx, updateNodeSQL,
-		existing.Name, existing.Kind, existing.DeploymentTier, existing.Endpoint, caps, scopes, existing.Revision,
+		existing.Name, existing.Kind, existing.DeploymentTier, existing.Endpoint, caps, scopes, formatNullableTime(existing.LimitedAt), existing.Revision,
 		existing.ConfigurationOpID, existing.ConfigurationState, formatNullableTime(existing.ConfigurationAt), configurationUnmetJSON(existing.ConfigurationUnmet),
 		existing.UpdatedAt.Format(nodeTimeFormat), existing.ID, existing.OwnerRevision,
 	)
@@ -288,7 +303,7 @@ func (s *sqliteRepository) UpdateCAS(ctx context.Context, m CASMutation) (Update
 	if err != nil {
 		return UpdateCASResult{}, err
 	}
-	res, err := tx.ExecContext(ctx, `UPDATE nodes SET name=?,kind=?,deployment_tier=?,endpoint=?,capabilities=?,scopes=?,revision=?,updated_at=?,owner_revision=owner_revision+1 WHERE id=? AND owner_revision=? AND revoked_at=''`, m.Node.Name, m.Node.Kind, m.Node.DeploymentTier, m.Node.Endpoint, caps, scopes, m.Node.Revision, now.Format(nodeTimeFormat), m.TargetID, m.ExpectedRevision)
+	res, err := tx.ExecContext(ctx, `UPDATE nodes SET name=?,kind=?,deployment_tier=?,endpoint=?,capabilities=?,scopes=?,limited_at=?,revision=?,updated_at=?,owner_revision=owner_revision+1 WHERE id=? AND owner_revision=? AND revoked_at=''`, m.Node.Name, m.Node.Kind, m.Node.DeploymentTier, m.Node.Endpoint, caps, scopes, formatNullableTime(limitedAt(m.Node, m.Node.LimitedAt, now)), m.Node.Revision, now.Format(nodeTimeFormat), m.TargetID, m.ExpectedRevision)
 	if err != nil {
 		return UpdateCASResult{}, err
 	}
@@ -449,6 +464,7 @@ func scanNode(s rowScanner) (Node, error) {
 		n                                                                                Node
 		capsRaw                                                                          string
 		scopesRaw                                                                        string
+		limitedRaw                                                                       string
 		createdRaw                                                                       string
 		updatedRaw                                                                       string
 		lastSeenRaw                                                                      string
@@ -458,7 +474,7 @@ func scanNode(s rowScanner) (Node, error) {
 		configurationOpID, configurationState, configurationAtRaw, configurationUnmetRaw string
 	)
 	if err := s.Scan(&n.ID, &n.Name, &n.Kind, &n.DeploymentTier, &n.EnrollmentGeneration, &n.OwnerRevision, &n.OS, &n.Arch, &n.MachineArch, &n.BinaryArch, &n.Revision, &n.Endpoint,
-		&capsRaw, &scopesRaw, &n.PairingCorrelationID, &createdRaw, &updatedRaw, &lastSeenRaw, &revokedRaw, &inventoryRaw, &probedRaw, &configurationOpID, &configurationState, &configurationAtRaw, &configurationUnmetRaw); err != nil {
+		&capsRaw, &scopesRaw, &limitedRaw, &n.PairingCorrelationID, &createdRaw, &updatedRaw, &lastSeenRaw, &revokedRaw, &inventoryRaw, &probedRaw, &configurationOpID, &configurationState, &configurationAtRaw, &configurationUnmetRaw); err != nil {
 		return Node{}, err
 	}
 
@@ -473,6 +489,9 @@ func scanNode(s rowScanner) (Node, error) {
 	n.Capabilities = caps
 	n.Scopes = scopes
 
+	if n.LimitedAt, err = parseNullableTime(limitedRaw); err != nil {
+		return Node{}, fmt.Errorf("parse limited_at %q: %w", limitedRaw, err)
+	}
 	if n.CreatedAt, err = time.Parse(nodeTimeFormat, createdRaw); err != nil {
 		return Node{}, fmt.Errorf("parse created_at %q: %w", createdRaw, err)
 	}
@@ -525,6 +544,9 @@ func (s *sqliteRepository) ensureColumns(ctx context.Context) error {
 				return
 			}
 			s.migrateErr = nil
+		}
+		if s.migrateErr == nil {
+			s.migrateErr = Migrate(ctx, s.db)
 		}
 		if s.migrateErr == nil {
 			_, s.migrateErr = s.db.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS node_update_receipts(request_id TEXT PRIMARY KEY,actor_id TEXT NOT NULL,target_id TEXT NOT NULL,subject TEXT NOT NULL,expected_revision INTEGER NOT NULL,new_revision INTEGER NOT NULL,payload_digest TEXT NOT NULL,created_at TEXT NOT NULL)`)

@@ -2,6 +2,9 @@ import importlib.util
 import json
 from pathlib import Path
 import unittest
+from io import BytesIO
+from unittest.mock import patch
+from urllib.error import HTTPError
 
 SCRIPT = Path(__file__).with_name("target-journey-verification.py")
 spec = importlib.util.spec_from_file_location("target_verification", SCRIPT)
@@ -41,8 +44,15 @@ class TargetVerificationTests(unittest.TestCase):
         identity = json.dumps({"deployment_id": "dep-test", "release_digest": "a" * 64,
                                "bundle_sha256": "b" * 64, "operation_id": "op-1"}).encode()
         return {module.IDENTITY_PATH: (200, Headers({"Cache-Control": "no-store"}), identity),
-                "/": (200, Headers({"Content-Type": "text/html"}), b"<html>Silent Founder OS</html>"),
+                "/": (200, Headers({"Content-Type": "text/html"}), (SCRIPT.parent.parent / "ui/index.html").read_bytes()),
                 "/admin/login": (200, Headers({"Content-Type": "text/html"}), b'<html><script src="/assets/app.js"></script></html>')}
+
+    def test_anonymous_denial_is_a_real_probe_result(self):
+        url = "https://example.invalid/api/v1/entitlements"
+        with patch.object(module, "build_opener") as opener:
+            opener.return_value.open.side_effect = HTTPError(url, 401, "Unauthorized", {}, BytesIO(b"denied"))
+            status, _, body = module._get(url)
+        self.assertEqual((401, b"denied"), (status, body))
 
     def test_target_identity_and_public_journeys_pass(self):
         evidence = module.verify(self.env, self.fake_fetch(self.routes()))

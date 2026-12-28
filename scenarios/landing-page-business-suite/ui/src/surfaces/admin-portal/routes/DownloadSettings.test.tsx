@@ -18,10 +18,10 @@ vi.mock('../components/ArtifactUploader', () => ({ ArtifactUploader: ({ onUpload
 vi.mock('../../../shared/ui/ImageUploader', () => ({ ImageUploader: ({ uploadLabel, onChange }: { uploadLabel: string; onChange: (url: string | null) => void }) => <button onClick={() => { onChange(`https://cdn.example/${uploadLabel}.png`); }}>{uploadLabel}</button> }));
 
 function formState(overrides: Record<string, unknown> = {}) {
-  return { forms: [], loading: false, error: null, dirtyCount: 0, downloadHealth: { appCount: 0, platformsConfigured: 0, platformsMissing: 0, storefrontsConfigured: 0 }, loadApps: vi.fn(), handleFieldChange: vi.fn(), handlePlatformChange: vi.fn(), handleAddApp: vi.fn(), handleReset: vi.fn(), handleDelete: vi.fn(), handleSave: vi.fn(), handleSaveAll: vi.fn(), savingAll: false, draggingKey: null, dragOverKey: null, handleDragStart: vi.fn(), handleDragOver: vi.fn(), handleDragLeave: vi.fn(), handleDrop: vi.fn(), handleDragEnd: vi.fn(), ...overrides } as unknown as ReturnType<typeof downloadsForm.useDownloadsForm>;
+  return { forms: [], loading: false, error: null, dirtyCount: 0, downloadHealth: { appCount: 0, platformsConfigured: 0, platformsMissing: 0, storefrontsConfigured: 0 }, loadApps: vi.fn(), handleFieldChange: vi.fn(), handleAddApp: vi.fn(), handleReset: vi.fn(), handleDelete: vi.fn(), handleSave: vi.fn(), handleSaveAll: vi.fn(), savingAll: false, draggingKey: null, dragOverKey: null, handleDragStart: vi.fn(), handleDragOver: vi.fn(), handleDragLeave: vi.fn(), handleDrop: vi.fn(), handleDragEnd: vi.fn(), ...overrides } as unknown as ReturnType<typeof downloadsForm.useDownloadsForm>;
 }
 function hostingState(overrides: Record<string, unknown> = {}) {
-  return { storageSettings: null, storageSuccess: null, loadStorage: vi.fn(), artifactsLoading: false, artifactsError: null, artifactsQuery: '', setArtifactsQuery: vi.fn(), artifactsPlatform: '', setArtifactsPlatform: vi.fn(), artifactsAppKey: '', setArtifactsAppKey: vi.fn(), artifacts: [], selectedArtifact: null, setSelectedArtifact: vi.fn(), applyTarget: { appKey: '', platform: 'windows', requiresEntitlement: false, releaseVersion: '', releaseNotes: '' }, setApplyTarget: vi.fn(), loadArtifacts: vi.fn(), handleApplyArtifact: vi.fn(), handleSetArtifactAsCurrent: vi.fn(), ...overrides } as unknown as ReturnType<typeof downloadHosting.useDownloadHosting>;
+  return { storageSettings: null, storageSuccess: null, loadStorage: vi.fn(), artifactsLoading: false, artifactsError: null, artifactsQuery: '', setArtifactsQuery: vi.fn(), artifactsPlatform: '', setArtifactsPlatform: vi.fn(), artifactsAppKey: '', setArtifactsAppKey: vi.fn(), artifacts: [], loadArtifacts: vi.fn(), ...overrides } as unknown as ReturnType<typeof downloadHosting.useDownloadHosting>;
 }
 
 describe('DownloadSettings', () => {
@@ -41,7 +41,7 @@ describe('DownloadSettings', () => {
     expect(window.open).toHaveBeenCalledWith('/', '_blank', 'noopener,noreferrer');
   });
 
-  it('shows hosted artifacts, supports applying a version, setting latest, and opening a presigned download', async () => {
+  it('shows hosted artifacts, allows inspection without publishing', async () => {
     const values = { ...buildDefaultAppValues('desktop'), name: 'Desktop App' };
     const form = { key: 'app-1', values, original: values, saving: false };
     const artifact = { id: 'artifact-1', original_filename: 'desktop-1.2.3.exe', object_key: 'desktop.exe', app_key: 'desktop', platform: 'windows', release_version: '1.2.3', size_bytes: 1048576, created_at: '2026-01-01T00:00:00Z', is_current: false };
@@ -54,16 +54,12 @@ describe('DownloadSettings', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Hosting' }));
     expect(screen.getByText('Storage wizard')).toBeInTheDocument();
     expect(screen.getByText('desktop-1.2.3.exe')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Set as Latest' }));
-    expect(hosting.handleSetArtifactAsCurrent).toHaveBeenCalledWith(artifact, 'desktop', 'windows');
-    fireEvent.click(screen.getByRole('button', { name: 'Apply to App…' }));
-    expect(hosting.setSelectedArtifact).toHaveBeenCalledWith(artifact);
-    expect(hosting.setApplyTarget).toHaveBeenCalledWith(expect.objectContaining({ appKey: 'desktop', platform: 'windows', releaseVersion: '1.2.3' }));
+    expect(screen.queryByRole('button', { name: /set as latest|apply to app/i })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Download' }));
     await waitFor(() => { expect(window.open).toHaveBeenCalledWith('https://downloads.example/artifact', '_blank'); });
   });
 
-  it('edits app metadata and installer delivery settings, then saves a dirty app', async () => {
+  it('edits app metadata with read-only installer versions, then saves a dirty app', async () => {
     const original = buildDefaultAppValues('desktop');
     const values = {
       ...original,
@@ -76,18 +72,18 @@ describe('DownloadSettings', () => {
     const state = formState({ forms: [{ key: 'app-1', values, original, saving: false, isNew: false }] });
     vi.mocked(downloadsForm.useDownloadsForm).mockReturnValue(state);
     render(<DownloadSettings />);
+    expect(screen.getByText('2.0.0')).toBeInTheDocument();
+    expect(screen.queryByDisplayValue('2.0.0')).not.toBeInTheDocument();
     fireEvent.change(screen.getByDisplayValue('Desktop App'), { target: { value: 'Desktop Pro' } });
-    fireEvent.change(screen.getByDisplayValue('https://cdn.example/desktop.exe'), { target: { value: 'https://cdn.example/pro.exe' } });
     fireEvent.click(screen.getByTestId('download-save-app-1'));
     await waitFor(() => { expect(state.handleSave).toHaveBeenCalledWith('app-1'); });
     expect(state.handleFieldChange).toHaveBeenCalledWith('app-1', 'name', 'Desktop Pro');
-    expect(state.handlePlatformChange).toHaveBeenCalledWith('app-1', 'windows', 'artifactUrl', 'https://cdn.example/pro.exe');
     expect(state.handleReset).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Hosting' }));
     expect(screen.getByTestId('downloads-hosting')).toBeInTheDocument();
   });
 
-  it('supports dirty-card recovery, save-all, deletion, reordering, storefronts, and managed artifact settings', () => {
+  it('supports dirty-card recovery, save-all, deletion, reordering and storefronts', () => {
     const original = buildDefaultAppValues('desktop');
     const values = {
       ...original,
@@ -128,8 +124,6 @@ describe('DownloadSettings', () => {
     fireEvent.dragEnd(screen.getByTestId('download-card-app-1'));
     const checkboxes = screen.getAllByRole('checkbox');
     checkboxes.forEach((checkbox) => { fireEvent.click(checkbox); });
-    const selects = screen.getAllByRole('combobox');
-    selects.forEach((select) => { fireEvent.change(select, { target: { value: 'direct' } }); });
     fireEvent.change(screen.getAllByDisplayValue('App Store')[0]!, { target: { value: 'Store' } });
     fireEvent.change(screen.getAllByDisplayValue('https://apps.example/apple')[0]!, { target: { value: 'https://new.example/apple' } });
     fireEvent.change(screen.getAllByDisplayValue('New')[0]!, { target: { value: 'Updated' } });
@@ -142,20 +136,17 @@ describe('DownloadSettings', () => {
     expect(state.handleDrop).toHaveBeenCalledWith('app-2');
     expect(state.handleDragEnd).toHaveBeenCalledOnce();
     expect(state.handleFieldChange).toHaveBeenCalledWith('app-1', 'appleLabel', 'Store');
-    expect(state.handlePlatformChange).toHaveBeenCalledWith('app-1', 'windows', 'artifactSource', 'direct');
   });
 
-  it('filters hosted artifacts and edits an active artifact-application target', () => {
+  it('filters hosted artifacts', () => {
     const values = { ...buildDefaultAppValues('desktop'), name: 'Desktop App' };
     const form = { key: 'app-1', values, original: values, saving: false, isNew: false };
     const artifact = { id: 'artifact-1', original_filename: 'desktop-1.2.3.exe', object_key: 'desktop.exe', app_key: 'desktop', platform: 'windows', release_version: '1.2.3', size_bytes: 0, created_at: '2026-01-01T00:00:00Z', is_current: true };
     const state = formState({ forms: [form] });
     const hosting = hostingState({
       artifacts: [artifact],
-      selectedArtifact: artifact,
       artifactsError: 'Storage unavailable',
       storageSuccess: 'Storage connected',
-      applyTarget: { appKey: 'desktop', platform: 'windows', requiresEntitlement: false, releaseVersion: '1.2.3', releaseNotes: '' },
     });
     vi.mocked(downloadsForm.useDownloadsForm).mockReturnValue(state);
     vi.mocked(downloadHosting.useDownloadHosting).mockReturnValue(hosting);
@@ -166,22 +157,12 @@ describe('DownloadSettings', () => {
     fireEvent.change(selects[1]!, { target: { value: 'linux' } });
     fireEvent.change(screen.getByPlaceholderText('Search filename, version…'), { target: { value: '1.2.3' } });
     fireEvent.click(screen.getAllByRole('button', { name: 'Refresh' })[1]!);
-    fireEvent.change(selects[2]!, { target: { value: 'desktop' } });
-    fireEvent.change(selects[3]!, { target: { value: 'mac' } });
-    fireEvent.change(screen.getByDisplayValue('1.2.3'), { target: { value: '2.0.0' } });
-    fireEvent.change(screen.getAllByDisplayValue('')[1]!, { target: { value: 'Important fixes' } });
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Requires entitlement' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Apply to app' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(hosting.setArtifactsAppKey).toHaveBeenCalledWith('desktop');
     expect(hosting.setArtifactsPlatform).toHaveBeenCalledWith('linux');
     expect(hosting.setArtifactsQuery).toHaveBeenCalledWith('1.2.3');
-    expect(hosting.setApplyTarget).toHaveBeenCalledWith(expect.any(Function));
-    expect(hosting.handleApplyArtifact).toHaveBeenCalledOnce();
-    expect(hosting.setSelectedArtifact).toHaveBeenCalledWith(null);
   });
 
-  it('edits detailed app copy, images, storefront values, and managed release metadata', () => {
+  it('edits detailed app copy, images and storefront values', () => {
     const original = buildDefaultAppValues('desktop');
     const values = {
       ...original, name: 'Desktop App', tagline: 'Old tagline', description: 'Old description', installOverview: 'Old overview', installSteps: 'One',
@@ -204,16 +185,12 @@ describe('DownloadSettings', () => {
     fireEvent.change(screen.getByDisplayValue('Google Play'), { target: { value: 'Play Store' } });
     fireEvent.change(screen.getByDisplayValue('https://apps.example/google'), { target: { value: 'https://new.example/google' } });
     fireEvent.change(screen.getByDisplayValue('Featured'), { target: { value: 'New' } });
-    fireEvent.change(screen.getByDisplayValue('1.0.0'), { target: { value: '1.1.0' } });
-    fireEvent.change(screen.getByDisplayValue('Old notes'), { target: { value: 'Fixes' } });
     fireEvent.click(screen.getByRole('button', { name: 'Hosting' }));
     fireEvent.click(screen.getByRole('button', { name: 'Artifact uploader' }));
 
     expect(state.handleFieldChange).toHaveBeenCalledWith('app-1', 'appKey', 'desktop-pro');
     expect(state.handleFieldChange).toHaveBeenCalledWith('app-1', 'iconUrl', 'https://cdn.example/Upload icon.png');
     expect(state.handleFieldChange).toHaveBeenCalledWith('app-1', 'googleLabel', 'Play Store');
-    expect(state.handlePlatformChange).toHaveBeenCalledWith('app-1', 'windows', 'releaseVersion', '1.1.0');
-    expect(state.handlePlatformChange).toHaveBeenCalledWith('app-1', 'windows', 'releaseNotes', 'Fixes');
     expect(hosting.loadArtifacts).toHaveBeenCalled();
   });
 });

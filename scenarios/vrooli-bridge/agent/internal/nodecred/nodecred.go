@@ -18,9 +18,13 @@ import (
 	"crypto/ecdh"
 	"crypto/ed25519"
 	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"math/big"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -160,4 +164,25 @@ func (c *Credential) Token(nodeID string, ts time.Time) string {
 		strconv.FormatInt(ts.Unix(), 10),
 		base64.StdEncoding.EncodeToString(c.Sign(nodeID, ts)),
 	}, ".")
+}
+
+// SignFolderOffer signs what folders.SignedPayload builds. The payload starts
+// with its own label, so the signature can never pass for a call's proof.
+func (c *Credential) SignFolderOffer(payload []byte) []byte { return ed25519.Sign(c.priv, payload) }
+
+// TLSCertificate wraps the node key for a direct connection to another node.
+// Nobody vouches for the certificate: the other side compares the key itself
+// with the one the control plane named.
+func (c *Credential) TLSCertificate(nodeID string, now time.Time) (tls.Certificate, error) {
+	template := &x509.Certificate{
+		SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: nodeID},
+		NotBefore: now.Add(-24 * time.Hour), NotAfter: now.AddDate(10, 0, 0),
+		KeyUsage:    x509.KeyUsageDigitalSignature,
+		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth, x509.ExtKeyUsageClientAuth},
+	}
+	der, err := x509.CreateCertificate(rand.Reader, template, template, c.pub, c.priv)
+	if err != nil {
+		return tls.Certificate{}, fmt.Errorf("nodecred: certificate: %w", err)
+	}
+	return tls.Certificate{Certificate: [][]byte{der}, PrivateKey: c.priv}, nil
 }

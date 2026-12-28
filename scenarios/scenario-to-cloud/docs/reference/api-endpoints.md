@@ -144,7 +144,11 @@ review_unavailable | evidence_incomplete | plan_digest_mismatch`),
 
 ### GET /deployments/{id}/publication
 
-Reads (and reconciles) the latest publication or `?request_key=`. States:
+Reads and reconciles the latest publication by default. Supply
+`operation_id` to select only the publication for that operation. When
+`request_key` is also present, both identifiers must match. An ordinary
+deployment can have a signed activation receipt without a governed
+publication. The possible states are
 `requested | review_prepared | approved | activating | published | refused |
 failed`. `activated_release_digest` and `predecessor_release_digest` come from
 the target receipt. `operation_not_found` (404) when none exists.
@@ -161,10 +165,19 @@ it does not mutate the operation or create certification evidence.
 
 ### GET /deployments/{id}/receipt
 
-Signed deployment receipt bound to `{producer_ref, deployment_id,
-release_digest, configuration_digest, target_key, operation_id}`. Optional
-`?release_digest=&bundle_sha256=&target_key=` state the caller's expectation;
-a mismatch or a bad signature is `receipt_invalid` (422).
+Returns the signed receipt of the successful operation that activated the
+current deployment. Optional query parameters `operation_id`, `release_digest`,
+`bundle_sha256` and `target_key` state the caller's expectations. A mismatch
+or a bad signature returns `receipt_invalid` (422). Without proof of that
+activation the endpoint returns `receipt_unavailable` (409).
+
+By default, `observed_at` is the original completion time. For a fresh
+observation, pass `observe_active=true` with the exact `operation_id` and
+`release_digest`. The owner reads the target's release inventory, checks
+the active release and archive against the committed activation step, and
+confirms that the deployment stayed unchanged during that read. An
+interrupted switch, unreachable target or failed comparison returns 409.
+The observation neither changes the original receipt nor starts a deployment.
 
 ### POST /deployments/{id}/recovery (governed binding)
 

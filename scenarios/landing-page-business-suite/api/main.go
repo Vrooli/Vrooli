@@ -133,6 +133,7 @@ type Server struct {
 	stopProviderChecks         func()
 	stopCreditMaintenance      func()
 	stopPaymentReconciliation  func()
+	stopCheckoutConfirmation   func()
 	stopBatchRecovery          func()
 	stopVerificationCleanup    func()
 	hostedSpeechBatches        []hostedSpeechBatch
@@ -916,6 +917,9 @@ func (s *Server) Cleanup() error {
 	if s.stopPaymentReconciliation != nil {
 		s.stopPaymentReconciliation()
 	}
+	if s.stopCheckoutConfirmation != nil {
+		s.stopCheckoutConfirmation()
+	}
 	if s.stopCreditMaintenance != nil {
 		s.stopCreditMaintenance()
 	}
@@ -1087,6 +1091,7 @@ func main() {
 	srv.stopProviderChecks = srv.startProviderVerification()
 	srv.stopCreditMaintenance = srv.usageService.StartReservationCleanup(time.Minute)
 	srv.stopPaymentReconciliation = srv.startPaymentReconciliation()
+	srv.stopCheckoutConfirmation = srv.startCheckoutConfirmation()
 	srv.stopBatchRecovery = srv.startBatchRecovery(time.Minute)
 	srv.stopVerificationCleanup = srv.startVerificationCleanup()
 

@@ -19,6 +19,8 @@ var (
 // should become visible for one channel. Artifact IDs are keyed by the exact
 // update platform name used by the electron updater contract.
 type ChannelPromotionRequest struct {
+	ReleaseNotes           string           `json:"release_notes,omitempty"`
+	RequiresEntitlement    *bool            `json:"requires_entitlement,omitempty"`
 	BundleKey              string           `json:"bundle_key,omitempty"`
 	AppKey                 string           `json:"app_key"`
 	VariantKey             string           `json:"variant_key,omitempty"`
@@ -49,12 +51,16 @@ type ChannelRevision struct {
 }
 
 type ChannelHead struct {
-	BundleKey   string           `json:"bundle_key"`
-	AppKey      string           `json:"app_key"`
-	VariantKey  string           `json:"variant_key"`
-	Revision    int64            `json:"revision"`
-	ArtifactIDs map[string]int64 `json:"artifact_ids"`
-	UpdatedAt   time.Time        `json:"updated_at"`
+	// ArtifactVersions includes only verified references from this head's artifact set.
+	ArtifactVersions map[string]string `json:"artifact_versions"`
+	Halted           bool              `json:"halted"`
+	Withdrawn        bool              `json:"withdrawn"`
+	BundleKey        string            `json:"bundle_key"`
+	AppKey           string            `json:"app_key"`
+	VariantKey       string            `json:"variant_key"`
+	Revision         int64             `json:"revision"`
+	ArtifactIDs      map[string]int64  `json:"artifact_ids"`
+	UpdatedAt        time.Time         `json:"updated_at"`
 }
 
 // ChannelHaltRequest changes the mutable offer gate for one exact channel
@@ -174,7 +180,7 @@ func (s *CatalogService) RecoverChannel(ctx context.Context, req ChannelRecovery
 		return &ChannelRecovery{BundleKey: req.BundleKey, AppKey: req.AppKey, VariantKey: req.VariantKey, Revision: current, PredecessorRevision: req.ExpectedPredecessor, Action: req.Action, Outcome: "preview", Health: "unknown", CandidateID: req.CandidateID, DestinationRevisionID: req.DestinationRevisionID, ObservedAt: now, DryRun: true}, nil
 	}
 	if req.Action == "withdraw" {
-		halt, err := s.SetChannelHalt(ctx, ChannelHaltRequest{BundleKey: req.BundleKey, AppKey: req.AppKey, VariantKey: req.VariantKey, ExpectedRevision: current, Halted: true, Reason: req.Reason})
+		halt, err := s.changeChannelAccess(ctx, true, ChannelHaltRequest{BundleKey: req.BundleKey, AppKey: req.AppKey, VariantKey: req.VariantKey, ExpectedRevision: current, Halted: true, Reason: req.Reason})
 		if err != nil {
 			return nil, err
 		}
@@ -204,6 +210,12 @@ func (s *CatalogService) RecoverChannel(ctx context.Context, req ChannelRecovery
 }
 
 func (s *CatalogService) SetChannelHalt(ctx context.Context, req ChannelHaltRequest) (*ChannelHalt, error) {
+	return s.changeChannelAccess(ctx, false, req)
+}
+
+// changeChannelAccess locks the exact head. Repeating a withdrawal preserves
+// the original cutoff, so later buyers cannot acquire access by a retry.
+func (s *CatalogService) changeChannelAccess(ctx context.Context, withdraw bool, req ChannelHaltRequest) (*ChannelHalt, error) {
 	req.BundleKey, req.AppKey, req.VariantKey = strings.TrimSpace(req.BundleKey), strings.TrimSpace(req.AppKey), strings.TrimSpace(req.VariantKey)
 	if req.VariantKey == "" {
 		req.VariantKey = "default"
@@ -238,19 +250,24 @@ func (s *CatalogService) SetChannelHalt(ctx context.Context, req ChannelHaltRequ
 	}
 	var updatedAt time.Time
 	err = tx.QueryRowContext(ctx, `
-		INSERT INTO download_channel_halts (bundle_key, app_key, variant_key, revision, halted, reason)
-		VALUES ($1, $2, $3, $4, $5, $6)
+		INSERT INTO download_channel_halts (bundle_key, app_key, variant_key, revision, halted, reason, withdrawn_at)
+		VALUES ($1, $2, $3, $4, $5, $6, CASE WHEN $7 THEN NOW() END)
 		ON CONFLICT (bundle_key, app_key, variant_key) DO UPDATE SET
-			revision = EXCLUDED.revision, halted = EXCLUDED.halted, reason = EXCLUDED.reason, updated_at = NOW()
+			revision = EXCLUDED.revision, halted = EXCLUDED.halted, reason = EXCLUDED.reason, updated_at = NOW(),
+			withdrawn_at = CASE WHEN $7 THEN COALESCE(download_channel_halts.withdrawn_at, EXCLUDED.withdrawn_at) END
 		RETURNING updated_at
-	`, req.BundleKey, req.AppKey, req.VariantKey, revision, req.Halted, strings.TrimSpace(req.Reason)).Scan(&updatedAt)
+	`, req.BundleKey, req.AppKey, req.VariantKey, revision, req.Halted, strings.TrimSpace(req.Reason), withdraw).Scan(&updatedAt)
 	if err != nil {
 		return nil, fmt.Errorf("persist channel halt: %w", err)
 	}
 	if err := tx.Commit(); err != nil {
 		return nil, fmt.Errorf("commit channel halt: %w", err)
 	}
-	return &ChannelHalt{BundleKey: req.BundleKey, AppKey: req.AppKey, VariantKey: req.VariantKey, Revision: revision, Halted: req.Halted, Reason: strings.TrimSpace(req.Reason), UpdatedAt: updatedAt.UTC(), ObservedAt: updatedAt.UTC(), Outcome: "halted", Health: "stopped", ExternalReceipt: fmt.Sprintf("lpbs:channel-halt:%s:%s:%s:%d:%d", req.BundleKey, req.AppKey, req.VariantKey, revision, updatedAt.UnixNano())}, nil
+	outcome, health := "halted", "stopped"
+	if !req.Halted {
+		outcome, health = "resumed", "unknown"
+	}
+	return &ChannelHalt{BundleKey: req.BundleKey, AppKey: req.AppKey, VariantKey: req.VariantKey, Revision: revision, Halted: req.Halted, Reason: strings.TrimSpace(req.Reason), UpdatedAt: updatedAt.UTC(), ObservedAt: updatedAt.UTC(), Outcome: outcome, Health: health, ExternalReceipt: fmt.Sprintf("lpbs:channel-halt:%s:%s:%s:%d:%d", req.BundleKey, req.AppKey, req.VariantKey, revision, updatedAt.UnixNano())}, nil
 }
 
 func (s *CatalogService) IsChannelHalted(bundleKey, appKey, variantKey string) (bool, error) {
@@ -404,15 +421,35 @@ func (s *CatalogService) PromoteChannel(ctx context.Context, req ChannelPromotio
 				return nil, fmt.Errorf("artifact %d release identity: %w", artifactID, err)
 			}
 		}
+		if err := advanceTrial(ctx, tx, req, platform, artifactID, releaseVersion, sha512); err != nil {
+			return nil, err
+		}
+		// A paid build always requires entitlement. Staging a free build
+		// cannot silently remove an existing paid offer.
+		var policy struct {
+			RequiresEntitlement bool `json:"requires_entitlement"`
+		}
+		if err := json.Unmarshal(metadata, &policy); err != nil {
+			return nil, fmt.Errorf("artifact %d entitlement policy: %w", artifactID, err)
+		}
+		requiresEntitlement := req.RequiresEntitlement
+		if policy.RequiresEntitlement {
+			if requiresEntitlement != nil && !*requiresEntitlement {
+				return nil, fmt.Errorf("artifact %d requires entitlement", artifactID)
+			}
+			requiresEntitlement = &policy.RequiresEntitlement
+		}
 		if _, err := tx.ExecContext(ctx, `
 			INSERT INTO download_assets
-				(bundle_key, app_key, platform, variant_key, artifact_source, artifact_id, release_version, release_notes, checksum, metadata, updated_at)
-			VALUES ($1,$2,$3,$4,'managed',$5,$6,'',$7,$8,NOW())
+				(bundle_key, app_key, platform, variant_key, artifact_source, artifact_id, release_version, release_notes, checksum, metadata, requires_entitlement,updated_at)
+			VALUES ($1,$2,$3,$4,'managed',$5,$6,$9,$7,$8,COALESCE($10::boolean,false),NOW())
 			ON CONFLICT (bundle_key, app_key, platform, variant_key) DO UPDATE SET
-				artifact_source = 'managed', artifact_id = EXCLUDED.artifact_id,
+				artifact_source = 'managed', artifact_url=NULL, artifact_id = EXCLUDED.artifact_id,
+				release_notes = EXCLUDED.release_notes,
+				requires_entitlement=COALESCE($10::boolean,download_assets.requires_entitlement),
 				release_version = EXCLUDED.release_version, checksum = EXCLUDED.checksum,
 				metadata = EXCLUDED.metadata, updated_at = NOW()
-		`, req.BundleKey, req.AppKey, platform, req.VariantKey, artifactID, releaseVersion, sha256, metadata); err != nil {
+		`, req.BundleKey, req.AppKey, platform, req.VariantKey, artifactID, releaseVersion, sha256, metadata, req.ReleaseNotes, requiresEntitlement); err != nil {
 			return nil, fmt.Errorf("stage channel asset %q: %w", platform, err)
 		}
 	}
@@ -507,13 +544,22 @@ func validateReleaseIdentity(metadata []byte, req ChannelPromotionRequest) error
 
 func (s *CatalogService) GetChannelHead(bundleKey, appKey, variantKey string) (*ChannelHead, error) {
 	var revision int64
-	var artifactSet []byte
+	var artifactSet, artifactVersions []byte
 	var updatedAt time.Time
+	var halted, withdrawn bool
 	err := s.db.QueryRow(`
-		SELECT current_revision, artifact_set, updated_at
-		FROM download_channel_heads
+		SELECT current_revision, artifact_set, ch.updated_at, COALESCE(h.halted,FALSE), h.withdrawn_at IS NOT NULL,
+		       COALESCE((
+		           SELECT jsonb_object_agg(ref.platform, btrim(a.release_version))
+		           FROM jsonb_each_text(ch.artifact_set) AS ref(platform, id)
+		           JOIN download_artifacts a ON a.id = ref.id::bigint
+		               AND a.bundle_key = ch.bundle_key AND a.app_key = ch.app_key
+		               AND a.platform = ref.platform
+		           WHERE btrim(a.release_version) <> ''
+		       ), '{}'::jsonb)
+		FROM download_channel_heads ch LEFT JOIN download_channel_halts h USING(bundle_key,app_key,variant_key)
 		WHERE bundle_key = $1 AND app_key = $2 AND variant_key = $3
-	`, bundleKey, appKey, variantKey).Scan(&revision, &artifactSet, &updatedAt)
+	`, bundleKey, appKey, variantKey).Scan(&revision, &artifactSet, &updatedAt, &halted, &withdrawn, &artifactVersions)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -524,25 +570,9 @@ func (s *CatalogService) GetChannelHead(bundleKey, appKey, variantKey string) (*
 	if err := json.Unmarshal(artifactSet, &ids); err != nil {
 		return nil, fmt.Errorf("decode channel head: %w", err)
 	}
-	return &ChannelHead{BundleKey: bundleKey, AppKey: appKey, VariantKey: variantKey, Revision: revision, ArtifactIDs: ids, UpdatedAt: updatedAt.UTC()}, nil
-}
-
-func (s *CatalogService) currentChannelArtifactID(bundleKey, appKey, variantKey, platform string) (int64, bool, error) {
-	var artifactSet []byte
-	err := s.db.QueryRow(`
-		SELECT artifact_set FROM download_channel_heads
-		WHERE bundle_key = $1 AND app_key = $2 AND variant_key = $3
-	`, bundleKey, appKey, variantKey).Scan(&artifactSet)
-	if errors.Is(err, sql.ErrNoRows) {
-		return 0, false, nil
+	var versions map[string]string
+	if err := json.Unmarshal(artifactVersions, &versions); err != nil {
+		return nil, fmt.Errorf("decode channel artifact versions: %w", err)
 	}
-	if err != nil {
-		return 0, false, err
-	}
-	var ids map[string]int64
-	if err := json.Unmarshal(artifactSet, &ids); err != nil {
-		return 0, true, fmt.Errorf("decode channel artifact set: %w", err)
-	}
-	id := ids[platform]
-	return id, true, nil
+	return &ChannelHead{ArtifactVersions: versions, Halted: halted, Withdrawn: withdrawn, BundleKey: bundleKey, AppKey: appKey, VariantKey: variantKey, Revision: revision, ArtifactIDs: ids, UpdatedAt: updatedAt.UTC()}, nil
 }

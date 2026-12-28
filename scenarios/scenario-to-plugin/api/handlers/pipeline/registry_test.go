@@ -65,7 +65,7 @@ func TestOCIRegistryPushConfirmsArtifactAndReferrers(t *testing.T) {
 	defer server.Close()
 
 	registry := &ociRegistry{base: server.URL, repository: "vrooli/plugin-test", client: server.Client()}
-	coordinate, err := registry.pushPackage(t.Context(), "0.1.0", []byte("plugin"), []byte("signature"), []byte("provenance"), []byte("sbom"))
+	coordinate, err := registry.pushPackage(t.Context(), publication{publicationTarget: publicationTarget{Channel: "0.1.0", Digest: digestBytes([]byte("plugin"))}}, []byte("plugin"), []byte("signature"), []byte("provenance"), []byte("sbom"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -148,5 +148,31 @@ func TestOCIRegistryConfirmReferrersRequiresDistinctDigestBoundEvidence(t *testi
 	missingManifest[2] = ociReferrerDescriptor{Digest: fmt.Sprintf("sha256:%064d", 0), ArtifactType: kinds[2]}
 	if err := registry.confirmReferrers(context.Background(), subject, missingManifest); err == nil {
 		t.Fatal("missing manifest was accepted")
+	}
+}
+
+func TestPublicationRegistryStaysOnConfiguredOrigin(t *testing.T) {
+	other := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Error("unexpected off-origin registry request") }))
+	defer other.Close()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Location", other.URL+"/upload")
+		if r.Method == "POST" {
+			w.WriteHeader(202)
+			return
+		}
+		w.WriteHeader(307)
+	}))
+	defer server.Close()
+	t.Setenv("PLUGIN_REGISTRY_USERNAME", "test")
+	t.Setenv("PLUGIN_REGISTRY_TOKEN", "test")
+	registry, err := newOCIRegistry(server.URL + "/plugins")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := registry.getManifest(t.Context(), "stable"); err == nil {
+		t.Fatal("accepted redirected manifest")
+	}
+	if _, err := registry.pushBlob(t.Context(), []byte("plugin")); err == nil {
+		t.Fatal("accepted off-origin upload")
 	}
 }

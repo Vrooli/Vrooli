@@ -30,10 +30,9 @@ It prints them as "left out: …":
 
 - An agent asks and a person answers. It needs an approved identity from Agent Manager, and Treasury.
 - Files are copied home before the end. It needs Data Backup Manager in the box.
-- The page for the watcher's own key.
+- The page for the watcher's own key: `watch.v1.ProviderKey` carries no address for it.
 - The suggestion of a smaller computer, which needs days of readings.
 - An owned computer that joins on its page.
-- The receipt after an image request that failed, which comes after 15 minutes.
 
 A task between two rented computers is not in it either, because no System Monitor answers
 on a pretend server.
@@ -89,7 +88,7 @@ images of our own rentals can be deleted here.
 The plan was that an agent that wants to rent for a task waits up to 12 hours for an owned
 computer to be free. Agents can't rent for a task yet, so there is nothing to wait and the
 page doesn't offer it. `SetAgentsWait` refuses.
-**Needs:** System Monitor on rented computers. Then a clear no with the time when an owned
+**Needs:** agents allowed to rent for a task. Then a clear no with the time when an owned
 computer is expected to be free, and "start it now" for the person.
 
 ### Nobody can choose where new rentals run
@@ -101,11 +100,26 @@ no longer takes the first offer for the cheapest (`rank` in its `api/internal/ta
 
 ### Every rental starts with the same system
 
-`DefaultImage` in `api/internal/rental/propose.go` is `ubuntu-24.04` for every provider. RunPod
-wants the name of a container image there, and Shadeform its own name of a system, so both may
-refuse a rental or start something else. Neither was tried.
-**Until then** expect a refusal at those two.
+`DefaultImage` in `api/internal/rental/propose.go` is `ubuntu-24.04` for every provider.
+Shadeform has its own names for systems, so it may refuse a rental or start something else. This
+was not tried. RunPod wants a container image there, and is refused before that.
+**Until then** a rental at Shadeform may fail to start.
 **Needs:** the image comes from the provider's own folder.
+
+### RunPod cannot be rented from
+
+A RunPod computer is a container. Nothing in it runs services, and Bridge installs one on what it
+joins, so renting there is refused before the press. This comes from reading the code; no RunPod
+computer was tried.
+**Needs:** a way for Bridge to keep its agent running in a container.
+
+### Joining can fail while Vrooli's own source is being edited
+
+Bridge sends a computer this checkout together with `vrooli` built from it, and checks over
+there that the two agree. Each file is sent as it was at the moment it was read, so changes
+elsewhere don't matter. Changes to what `vrooli` is built from (`cmd/vrooli`, `cli`,
+`internal`, `packages`, `go.mod`) do: Bridge sends again, three times, and then gives up.
+**Needs:** building and sending from one frozen copy of the checkout.
 
 ### Syncing requirements drops two fields
 

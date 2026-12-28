@@ -73,6 +73,14 @@ func (b bridgeKey) GetOnboardingPublicKey(context.Context, *connect.Request[onbo
 	return connect.NewResponse(&onboardv1.GetOnboardingPublicKeyResponse{PublicKey: strings.TrimSpace(string(ssh.MarshalAuthorizedKey(b.key))), Fingerprint: ssh.FingerprintSHA256(b.key)}), nil
 }
 
+// StartOnboarding only ever answers whether a rented computer could be joined.
+func (bridgeKey) StartOnboarding(_ context.Context, req *connect.Request[onboardv1.StartOnboardingRequest]) (*connect.Response[onboardv1.StartOnboardingResponse], error) {
+	if req.Header().Get("X-Dry-Run") != "true" {
+		return nil, connect.NewError(connect.CodeUnimplemented, errors.New("no server to join here"))
+	}
+	return connect.NewResponse(&onboardv1.StartOnboardingResponse{DryRun: true}), nil
+}
+
 func person() connect.ClientOption { return header("X-Test-Person", "me") }
 
 func header(name, value string) connect.ClientOption {

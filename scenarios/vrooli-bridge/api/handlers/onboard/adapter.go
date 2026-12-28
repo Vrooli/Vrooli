@@ -5,8 +5,10 @@ import (
 	"errors"
 	"time"
 
+	"vrooli-bridge/internal/desktoplink"
 	"vrooli-bridge/internal/machines"
 	"vrooli-bridge/internal/onboard"
+	onboardssh "vrooli-bridge/internal/onboard/ssh"
 	"vrooli-bridge/internal/pairing"
 	"vrooli-bridge/internal/presence"
 	"vrooli-bridge/internal/registry"
@@ -325,4 +327,21 @@ func (a onlineConfirmerAdapter) ConfirmOnline(ctx context.Context, nodeID string
 		return false, ctx.Err()
 	}
 	return false, nil
+}
+
+// returnPath carries ssh reachability mode on the links Bridge already keeps.
+type returnPath struct{ links *desktoplink.Manager }
+
+// NewReturnPath adapts the link manager to onboarding.
+func NewReturnPath(links *desktoplink.Manager) onboard.ReturnPath { return returnPath{links} }
+
+func (r returnPath) Carry(ctx context.Context, machineID string, conn onboard.Conn) (func(), error) {
+	return r.links.Carry(ctx, machineID, onboardssh.DesktopPeer{
+		Host: conn.Host, Port: conn.Port, User: conn.User,
+		ClientKeyRef: conn.ClientKeyRef, ClientFingerprint: conn.ClientKeyFingerprint, HostFingerprint: conn.HostKeyFingerprint,
+	})
+}
+
+func (r returnPath) Keep(ctx context.Context, machineID, correlationID string) error {
+	return r.links.Keep(ctx, machineID, correlationID)
 }

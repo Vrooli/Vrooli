@@ -351,19 +351,19 @@ func TestHandleUpdateFileMock(t *testing.T) {
 	}{
 		{
 			name: "manifest served", file: "latest.yml", artifactByID: true, assetArtifactID: int64Pointer(artifactID),
-			wantStatus: http.StatusOK, wantContentType: "application/x-yaml", wantCacheControl: "no-cache",
+			wantStatus: http.StatusOK, wantContentType: "application/x-yaml", wantCacheControl: "private, no-store",
 			wantBodyFragments: []string{"version: 2.0.0", "sha512: fakeSHA512base64==", "size: 50000000"},
 			wantAssetCalls:    1, wantArtifactIDCalls: 1,
 		},
 		{
 			name: "manifest includes release notes", file: "latest.yml", artifactByID: true,
 			assetArtifactID: int64Pointer(artifactID), releaseNotes: "Bug fixes and improvements",
-			wantStatus: http.StatusOK, wantContentType: "application/x-yaml", wantCacheControl: "no-cache",
+			wantStatus: http.StatusOK, wantContentType: "application/x-yaml", wantCacheControl: "private, no-store",
 			wantBodyFragments: []string{"releaseNotes: Bug fixes and improvements"},
 			wantAssetCalls:    1, wantArtifactIDCalls: 1,
 		},
 		{
-			name: "binary redirects to signed URL", file: "my-app-2.0.0.exe", currentArtifact: true,
+			name: "binary redirects to signed URL", file: "my-app-2.0.0.exe", currentArtifact: true, assetArtifactID: int64Pointer(artifactID), wantAssetCalls: 1,
 			wantStatus: http.StatusFound, wantCacheControl: "no-store", wantLocation: "https://s3.example.com/presigned-url",
 			wantCurrentCalls: 1, wantPresignCalls: 1,
 		},
@@ -378,7 +378,7 @@ func TestHandleUpdateFileMock(t *testing.T) {
 			wantStatus: http.StatusNotFound, wantBodyFragments: []string{"no managed artifact linked"}, wantAssetCalls: 1,
 		},
 		{
-			name: "binary reports presign failure", file: "my-app-2.0.0.exe", currentArtifact: true, presignError: true,
+			name: "binary reports presign failure", file: "my-app-2.0.0.exe", currentArtifact: true, assetArtifactID: int64Pointer(artifactID), wantAssetCalls: 1, presignError: true,
 			wantStatus: http.StatusInternalServerError, wantCurrentCalls: 1, wantPresignCalls: 1,
 		},
 	}

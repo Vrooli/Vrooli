@@ -175,6 +175,9 @@ const (
 	// StepSyncTree — the working-tree ship phase (tar-over-SSH of the control
 	// plane's local tree to the node). Only emitted in working-tree source mode.
 	StepSyncTree = "sync-tree"
+	// StepPackagedApps — the preset's apps are sent finished to a computer
+	// that cannot build them.
+	StepPackagedApps = "packaged-apps"
 	// StepPrebuiltArtifacts — control-plane cross-build and transfer of the
 	// three prebuilt node executables plus sidecars for either source mode.
 	StepPrebuiltArtifacts = "prebuilt-artifacts"
@@ -335,13 +338,9 @@ type StartInput struct {
 	ControlPlaneURL  string
 	ReachabilityMode string // lan (default) | tunnel | manual
 	Capabilities     []string
-	// PairingScopes carries the existing registry-approved grants when a
-	// durable Machine is re-enrolled. It is deliberately internal to the
-	// owner-authenticated machine/connect paths; ordinary new enrollments use
-	// the posture-selected defaults. PairingScopesSet distinguishes an explicit
-	// empty grant set from the default behavior.
+	// PairingScopes is nil for a new enrollment. An existing computer's
+	// scopes are copied exactly, including a non-nil empty list for no grants.
 	PairingScopes        []string
-	PairingScopesSet     bool
 	VerifyTimeoutSeconds int32
 	SkipSetup            bool
 	SkipPrereqs          bool

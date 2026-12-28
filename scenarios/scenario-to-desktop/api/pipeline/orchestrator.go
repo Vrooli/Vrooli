@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 
 	"scenario-to-desktop-api/deploy"
@@ -156,6 +157,7 @@ func (o *DefaultOrchestrator) RunPipeline(ctx context.Context, config *PipelineC
 	if err := normalizePipelinePlatforms(config); err != nil {
 		return nil, err
 	}
+	defaultPrivateResources(config)
 	status := o.newPipelineStatus(config)
 	o.store.Save(status)
 	// A pipeline is server-owned work. Its lifetime must not be coupled to the
@@ -176,6 +178,7 @@ func cloneConfigForExecution(config *PipelineConfig) *PipelineConfig {
 		return nil
 	}
 	clone := *config
+	clone.OptimizationProfile = cloneOptimizationProfile(config.OptimizationProfile)
 	clone.Platforms = append([]string(nil), config.Platforms...)
 	clone.ExpectedArtifactDigests = copyStringMap(config.ExpectedArtifactDigests)
 	if config.PreflightSecrets != nil {
@@ -202,6 +205,11 @@ func validatePipelineConfig(config *PipelineConfig) error {
 	}
 	if config.ResumeFromStage != "" && !IsValidStageName(config.ResumeFromStage) {
 		return fmt.Errorf("invalid resume_from_stage: %s", config.ResumeFromStage)
+	}
+	if len(config.GetStages()) == 0 || slices.Contains(config.GetStages(), StageGenerate) {
+		if err := generation.ValidateOptimizationProfile(config.StrategyID, config.OptimizationProfile); err != nil {
+			return fmt.Errorf("invalid optimization profile: %w", err)
+		}
 	}
 	for _, stage := range config.GetStages() {
 		if !IsValidStageName(stage) {

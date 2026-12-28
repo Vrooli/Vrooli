@@ -76,6 +76,8 @@ export const PricingOverviewSchema = z.object({
   monthly: z.array(PlanOptionSchema),
   yearly: z.array(PlanOptionSchema),
   credit_topups: z.array(PlanOptionSchema).default([]),
+  supporter_contributions: z.array(PlanOptionSchema).default([]),
+  household_licenses: z.array(PlanOptionSchema).default([]),
   updated_at: z.string(),
 });
 

@@ -3,6 +3,7 @@ import { renderWithProviders as render } from "@vrooli/api-base/testing";
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FeedbackManagement } from './FeedbackManagement';
 import * as feedbackHook from '../hooks/useFeedbackManagement';
+vi.mock('../../../shared/ui/ActionDialogProvider', () => import('../../../shared/test/answeredDialogs'));
 
 vi.mock('../hooks/useFeedbackManagement');
 vi.mock('../components/AdminLayout', () => ({ AdminLayout: ({ children }: { children: React.ReactNode }) => <main>{children}</main> }));

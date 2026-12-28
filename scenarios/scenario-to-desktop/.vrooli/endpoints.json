@@ -23,5 +23,9 @@
     { "id": "evidence-show", "path": "/vrooli.scenario_to_desktop.v1.domain.EvidenceService/GetEvidenceCapture", "method": "POST", "category": "evidence" },
     { "id": "evidence-void", "path": "/vrooli.scenario_to_desktop.v1.domain.EvidenceService/VoidEvidenceCapture", "method": "POST", "category": "evidence" }
     ,{ "id": "evidence-manifest", "path": "/api/v1/captures/{scenario}/manifest", "method": "GET", "category": "evidence" }
+    ,{ "id": "app-release-plan", "path": "/vrooli.scenario_to_desktop.v1.domain.AppReleaseService/PlanApp", "method": "POST", "category": "app-release" }
+    ,{ "id": "app-release-publish", "path": "/vrooli.scenario_to_desktop.v1.domain.AppReleaseService/PublishApp", "method": "POST", "category": "app-release" }
+    ,{ "id": "app-release-plan-list", "path": "/vrooli.scenario_to_desktop.v1.domain.AppReleaseService/PlanAppList", "method": "POST", "category": "app-release" }
+    ,{ "id": "app-release-publish-list", "path": "/vrooli.scenario_to_desktop.v1.domain.AppReleaseService/PublishAppList", "method": "POST", "category": "app-release" }
   ]
 }

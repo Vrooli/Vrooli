@@ -34,7 +34,9 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/gorilla/mux"
+	"github.com/vrooli/api-core/principalrole"
 	"github.com/vrooli/api-core/schedule"
+	credentialauthority "github.com/vrooli/vrooli/packages/credential-authority-go"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 	approvalsv1connect "github.com/vrooli/vrooli/packages/proto/gen/go/deployment-manager/v1/approvals/approvalsv1connect"
 	evidencev1 "github.com/vrooli/vrooli/packages/proto/gen/go/deployment-manager/v1/evidence"
@@ -51,6 +53,7 @@ import (
 	distconnect "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-plugin/v1/distribution/distribution_v1connect"
 	reh "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-plugin/v1/rehearsal"
 	rehconnect "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-plugin/v1/rehearsal/rehearsal_v1connect"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/structpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
@@ -84,12 +87,14 @@ type packageRecord struct {
 	ScenarioRoot string
 }
 type handler struct {
-	root         string
-	db           *sql.DB
-	artifactRoot func(context.Context) (string, error)
-	retentionMu  sync.Mutex
-	mu           sync.RWMutex
-	packages     map[string]packageRecord
+	gateAuthorization     func(context.Context) (string, error)
+	evidenceAuthorization func(context.Context) (string, error)
+	root                  string
+	db                    *sql.DB
+	artifactRoot          func(context.Context) (string, error)
+	retentionMu           sync.Mutex
+	mu                    sync.RWMutex
+	packages              map[string]packageRecord
 }
 
 func New(repoRoot string) module.Module {
@@ -114,8 +119,16 @@ func NewWithMonthlyRechecker(repoRoot string, db *sql.DB, artifactRoot func(cont
 	return h.Module(), &MonthlyRechecker{handler: h, clock: clock}
 }
 
+const deploymentSource = "scenario-to-plugin"
+
+var deploymentReader = principalrole.NewRole("scenario-authenticator:deployment-manager", "deployment-manager:read", "deployment-manager", "-deployment-reader", "release decision reader")
+
+var evidenceWriter = principalrole.NewRole("scenario-authenticator:deployment-manager", "deployment-manager:write", "deployment-manager", "", "plugin evidence producer")
+
 func newHandler(repoRoot string, db *sql.DB, artifactRoot func(context.Context) (string, error)) *handler {
-	h := &handler{root: repoRoot, db: db, artifactRoot: artifactRoot, packages: map[string]packageRecord{}}
+	tokens := deploymentReader.NewTokens(deploymentSource, credentialauthority.ServiceCredential(deploymentReader.CredentialIdentity(deploymentSource), "credential"))
+	producer := evidenceWriter.NewTokens(deploymentSource, credentialauthority.ServiceCredential(evidenceWriter.CredentialIdentity(deploymentSource), "credential"))
+	h := &handler{evidenceAuthorization: producer.Authorization, root: repoRoot, db: db, artifactRoot: artifactRoot, packages: map[string]packageRecord{}, gateAuthorization: tokens.Authorization}
 	return h
 }
 
@@ -139,6 +152,8 @@ func (h *handler) Module() module.Module {
 		r.HandleFunc("/api/v1/package/compose", h.composeREST).Methods(http.MethodPost)
 		r.HandleFunc("/api/v1/package/{id}", h.packageREST).Methods(http.MethodGet)
 		r.HandleFunc("/api/v1/distributability", h.distributabilityREST).Methods(http.MethodPost)
+		r.HandleFunc(preparationPath, h.preparationREST).Methods(http.MethodGet, http.MethodPost)
+		r.HandleFunc(publicationPath, h.publicationREST).Methods(http.MethodGet, http.MethodPost)
 		r.HandleFunc("/api/v1/publish", h.publishREST).Methods(http.MethodPost)
 		path, endpoint := declconnect.NewDeclarationServiceHandler(h)
 		mount(r, path, endpoint)
@@ -660,7 +675,7 @@ func (h *handler) Check(ctx context.Context, req *connect.Request[conf.CheckRequ
 	if err != nil {
 		return nil, err
 	}
-	out := &conf.CheckResponse{Passed: true, ManifestRevision: cliManifestRevision(filepath.Join(p.ScenarioRoot, "cli", "manifest.json"))}
+	out := h.conformance(p)
 	b, _ := os.ReadFile(filepath.Join(p.Root, "plugin.json"))
 	if len(b) == 0 {
 		out.Passed = false
@@ -669,7 +684,6 @@ func (h *handler) Check(ctx context.Context, req *connect.Request[conf.CheckRequ
 	if p.Package.McpAuthentication == "user_config" && !p.artifactIntact() {
 		out.Findings = append(out.Findings, &conf.Finding{Code: "PLG-CONF-CLIENT", Message: "service archive differs from its composed digest"})
 	}
-	out.Findings = append(out.Findings, h.conformance(p)...)
 	if len(out.Findings) > 0 {
 		out.Passed = false
 	}
@@ -778,6 +792,11 @@ func (h *handler) Attest(ctx context.Context, req *connect.Request[att.AttestReq
 			}
 			if secretInBytes(b) {
 				return connect.NewResponse(&att.AttestResponse{Passed: false, ArtifactDigest: p.Package.Digest, Findings: []*att.Finding{{Code: "PLG-ATTEST-NO-SECRETS", Message: "credential-like literal found in managed attestation " + name}}}), nil
+			}
+			// A full release revision needs a signed source statement. A local
+			// working-copy check can never stand in for that verification.
+			if name == provenanceName && fullRevision.MatchString(p.Package.SourceRevision) && !verifiedSource(p.Package, b) {
+				return connect.NewResponse(&att.AttestResponse{ArtifactDigest: p.Package.Digest, Findings: []*att.Finding{{Code: "PLG-ATTEST-PROVENANCE", Message: "The signed build record must identify this scenario, commit and archive digest."}}}), nil
 			}
 			if validationErr := validateManagedEvidence(name, b, p.Package.Digest); validationErr != nil {
 				return connect.NewResponse(&att.AttestResponse{Passed: false, ArtifactDigest: p.Package.Digest, Findings: []*att.Finding{{Code: "PLG-ATTEST-TOOLING", Message: validationErr.Error()}}}), nil
@@ -982,9 +1001,8 @@ func (h *handler) Run(ctx context.Context, req *connect.Request[reh.RunRequest])
 		return connect.NewResponse(&reh.RunResponse{Passed: false, Commands: results, Findings: []*reh.Finding{{Code: "PLG-REHEARSE-CLEAN", Message: cleanupErr.Error()}}}), nil
 	}
 	journey := "capture-store://rehearsal/" + p.Package.Id + "?profile=protocol&redacted=true"
-	if err := h.reportRehearsalVerdict(context.Background(), p, journey); err != nil {
-		return connect.NewResponse(&reh.RunResponse{Passed: false, Commands: results, JourneyManifest: journey, Findings: []*reh.Finding{{Code: "PLG-REHEARSE-EVIDENCE", Message: err.Error()}}}), nil
-	}
+	// Running commands on this host is a local check. Only qualification in
+	// the isolated service-client flow can report a passing release verdict.
 	return connect.NewResponse(&reh.RunResponse{Passed: true, Commands: results, JourneyManifest: journey}), nil
 }
 
@@ -1043,11 +1061,9 @@ func cleanupRehearsalProcess(prefix string) {
 }
 
 func (h *handler) reportRehearsalVerdict(ctx context.Context, p packageRecord, journey string) error {
-	base := strings.TrimRight(os.Getenv("DEPLOYMENT_MANAGER_API_BASE"), "/")
-	if base == "" {
-		// Local rehearsal is useful without the governance plane; publication
-		// remains closed until the managed evidence path is configured.
-		return nil
+	base := deploymentManagerBase()
+	if base == "" || !scannerBound(p.Package.Digest) || !fullRevision.MatchString(p.Package.SourceRevision) {
+		return errProducer
 	}
 	refs := make([]*commonv1.EvidenceRef, 0, 4)
 	for _, item := range []struct {
@@ -1059,26 +1075,47 @@ func (h *handler) reportRehearsalVerdict(ctx context.Context, p packageRecord, j
 		if err != nil {
 			continue
 		}
+		// The local artifact directory can change after attestation. Only
+		// send a passing verdict for the provenance bytes checked here.
+		if item.name == provenanceName && !verifiedSource(p.Package, b) {
+			return errors.New("source provenance changed")
+		}
 		sum := sha256.Sum256(b)
 		refs = append(refs, &commonv1.EvidenceRef{Producer: "scenario-to-plugin", ArtifactId: journey + "/" + item.name, Kind: item.kind, Checksum: "sha256:" + hex.EncodeToString(sum[:]), SizeBytes: int64(len(b)), CreatedAt: timestamppb.Now()})
 	}
-	if len(refs) == 0 {
-		return errors.New("no evidence references available for managed target verdict")
+	if len(refs) != 4 || refs[0].Checksum != p.Package.Digest {
+		return errors.New("managed target verdict requires evidence for the exact package")
 	}
-	client := evidencev1connect.NewEvidenceServiceClient(http.DefaultClient, base)
-	_, err := client.ReportTargetVerdict(ctx, connect.NewRequest(&evidencev1.ReportTargetVerdictRequest{
-		ProfileId:     "scenario-to-plugin",
+	profile := configuredProfile(p.Package.Scenario)
+	if profile == "" || h.evidenceAuthorization == nil {
+		return errProducer
+	}
+	auth, err := h.evidenceAuthorization(ctx)
+	if err != nil || auth == "" {
+		return errProducer
+	}
+	client := evidencev1connect.NewEvidenceServiceClient(&http.Client{Timeout: 15 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, base)
+	request := connect.NewRequest(&evidencev1.ReportTargetVerdictRequest{
+		ProfileId:     profile,
 		GitCommitHash: p.Package.SourceRevision,
 		Verdict: &commonv1.TargetVerdict{
-			Target:        &commonv1.EvidenceTarget{Ramp: "scenario-to-plugin", Platform: runtime.GOOS, Os: runtime.GOOS, DeviceKind: commonv1.DeviceKind_DEVICE_KIND_HOST},
+			Target:        &commonv1.EvidenceTarget{Ramp: "scenario-to-plugin", Platform: "tool", Os: runtime.GOOS, DeviceKind: commonv1.DeviceKind_DEVICE_KIND_HOST},
 			Disposition:   commonv1.Disposition_DISPOSITION_PASSED,
 			Refs:          refs,
 			RunId:         p.Package.Id,
 			Detail:        "protocol-profile rehearsal passed",
 			EvidenceClass: "protocol",
 		},
-	}))
-	return err
+	})
+	request.Header().Set("Authorization", auth)
+	reply, err := client.ReportTargetVerdict(ctx, request)
+	if err != nil {
+		return err
+	}
+	if !proto.Equal(reply.Msg.Verdict, request.Msg.Verdict) {
+		return errors.New("deployment manager did not confirm this verdict")
+	}
+	return nil
 }
 
 func shellExamples(text string) []string {
@@ -1120,6 +1157,10 @@ func redact(value string) string {
 }
 
 func (h *handler) Publish(ctx context.Context, req *connect.Request[dist.PublishRequest]) (*connect.Response[dist.PublishResponse], error) {
+	return h.publish(ctx, req, nil)
+}
+
+func (h *handler) publish(ctx context.Context, req *connect.Request[dist.PublishRequest], expected *publicationRequest) (*connect.Response[dist.PublishResponse], error) {
 	h.retentionMu.Lock()
 	defer h.retentionMu.Unlock()
 	p, err := h.loadPackageRecord(ctx, req.Msg.PackageId)
@@ -1129,29 +1170,27 @@ func (h *handler) Publish(ctx context.Context, req *connect.Request[dist.Publish
 	if req.Msg.SourceRevision != "" && req.Msg.SourceRevision != p.Package.SourceRevision {
 		return connect.NewResponse(&dist.PublishResponse{Refusal: "PLG-DIST-GATE: request source revision does not match the composed package"}), nil
 	}
+	if !channelPattern.MatchString(req.Msg.Channel) {
+		return connect.NewResponse(&dist.PublishResponse{Refusal: "PLG-DIST-GATE: valid OCI publication channel is required"}), nil
+	}
+
+	registry, registryErr := newOCIRegistry(os.Getenv("PLUGIN_REGISTRY"))
+	target := publicationTarget{Scenario: p.Package.Scenario, Revision: p.Package.SourceRevision, Digest: p.Package.Digest, Channel: req.Msg.Channel}
+	if registryErr == nil {
+		target.Coordinate = registry.coordinate(target.Channel)
+	}
+	var requestedProfile string
+	if expected != nil {
+		requestedProfile = expected.ProfileID
+	}
+	if expected != nil && expected.publicationTarget != target {
+		return connect.NewResponse(&dist.PublishResponse{Refusal: "PLG-DIST-GATE: publication target does not match package and registry"}), nil
+	}
 	// Refuse credential-bearing artifacts before asking deployment-manager for
 	// a release decision. That call crosses a service boundary, so waiting for
 	// Attest below would violate the no-secret-before-network publication gate.
 	if secret := findSecret(p.Root); secret != "" {
 		return connect.NewResponse(&dist.PublishResponse{Refusal: "PLG-DIST-ATTEST: credential-like literal found at " + secret}), nil
-	}
-	gate, gateErr := h.deploymentManagerGate(ctx, p.Package.SourceRevision)
-	if gateErr != nil {
-		return connect.NewResponse(&dist.PublishResponse{Refusal: "PLG-DIST-GATE: deployment-manager release decision unavailable: " + gateErr.Error()}), nil
-	}
-	if !gate {
-		return connect.NewResponse(&dist.PublishResponse{Refusal: "PLG-DIST-GATE: no passing deployment-manager release decision for this source revision"}), nil
-	}
-	if strings.TrimSpace(req.Msg.Channel) == "" {
-		return connect.NewResponse(&dist.PublishResponse{Refusal: "PLG-DIST-GATE: publication channel is required"}), nil
-	}
-	attested, err := h.Attest(ctx, connect.NewRequest(&att.AttestRequest{PackageId: req.Msg.PackageId, DryRun: false}))
-	if err != nil || !attested.Msg.Passed {
-		return connect.NewResponse(&dist.PublishResponse{Refusal: "PLG-DIST-ATTEST: package lacks managed passing attestation"}), nil
-	}
-	registry, err := newOCIRegistry(os.Getenv("PLUGIN_REGISTRY"))
-	if err != nil {
-		return connect.NewResponse(&dist.PublishResponse{Refusal: "PLG-DIST-REGISTRY: " + err.Error()}), nil
 	}
 	artifact, err := os.ReadFile(filepath.Join(p.Root, ".agent-plugin.tar.gz"))
 	if err != nil {
@@ -1160,6 +1199,37 @@ func (h *handler) Publish(ctx context.Context, req *connect.Request[dist.Publish
 	if fmt.Sprintf("sha256:%x", sha256.Sum256(artifact)) != p.Package.Digest {
 		return connect.NewResponse(&dist.PublishResponse{Refusal: "PLG-DIST-ATTEST: artifact bytes differ from the attested digest"}), nil
 	}
+	var requiredRun string
+	var signedSource []byte
+	if req.Msg.Channel == "stable" {
+		dir := strings.TrimSpace(os.Getenv("SCENARIO_TO_PLUGIN_ATTESTATION_DIR"))
+		if dir != "" {
+			signedSource, err = os.ReadFile(filepath.Join(dir, provenanceName))
+		}
+		if err != nil || !verifiedSource(p.Package, signedSource) {
+			return connect.NewResponse(&dist.PublishResponse{Refusal: "PLG-DIST-PROVENANCE: verify the signed scenario, source commit and archive digest"}), nil
+		}
+		if p.Package.McpAuthentication == "user_config" {
+			if !scannerBound(p.Package.Digest) {
+				return connect.NewResponse(&dist.PublishResponse{Refusal: "PLG-DIST-ATTEST: stable clients require scanner results for this digest"}), nil
+			}
+			requiredRun = p.Package.Id
+		}
+	}
+	gate, gateErr := h.releaseGate(ctx, p.Package.Scenario, p.Package.SourceRevision, requestedProfile, requiredRun)
+	if gateErr != nil {
+		return connect.NewResponse(&dist.PublishResponse{Refusal: "PLG-DIST-GATE: deployment-manager release decision unavailable: " + gateErr.Error()}), nil
+	}
+	if !gate {
+		return connect.NewResponse(&dist.PublishResponse{Refusal: "PLG-DIST-GATE: no passing deployment-manager release decision for this source revision"}), nil
+	}
+	attested, err := h.Attest(ctx, connect.NewRequest(&att.AttestRequest{PackageId: req.Msg.PackageId, DryRun: false}))
+	if err != nil || !attested.Msg.Passed {
+		return connect.NewResponse(&dist.PublishResponse{Refusal: "PLG-DIST-ATTEST: package lacks managed passing attestation"}), nil
+	}
+	if registryErr != nil {
+		return connect.NewResponse(&dist.PublishResponse{Refusal: "PLG-DIST-REGISTRY: " + registryErr.Error()}), nil
+	}
 	readEvidence := func(name string) ([]byte, error) { return os.ReadFile(filepath.Join(p.Root, name)) }
 	signature, sigErr := readEvidence("cosign.signature.json")
 	provenance, provErr := readEvidence("provenance.intoto.json")
@@ -1167,7 +1237,10 @@ func (h *handler) Publish(ctx context.Context, req *connect.Request[dist.Publish
 	if sigErr != nil || provErr != nil || sbomErr != nil {
 		return connect.NewResponse(&dist.PublishResponse{Refusal: "PLG-DIST-ATTEST: managed evidence files are incomplete"}), nil
 	}
-	coordinate, err := registry.pushPackage(ctx, req.Msg.Channel, artifact, signature, provenance, sbom)
+	if req.Msg.Channel == "stable" && !bytes.Equal(provenance, signedSource) {
+		return connect.NewResponse(&dist.PublishResponse{Refusal: "PLG-DIST-PROVENANCE: source provenance changed during publication"}), nil
+	}
+	coordinate, err := registry.pushPackage(ctx, publication{publicationTarget: target, PackageID: p.Package.Id}, artifact, signature, provenance, sbom)
 	if err != nil {
 		return connect.NewResponse(&dist.PublishResponse{Refusal: "PLG-DIST-CONFIRM: " + err.Error()}), nil
 	}
@@ -1179,54 +1252,86 @@ func (h *handler) Publish(ctx context.Context, req *connect.Request[dist.Publish
 	return connect.NewResponse(&dist.PublishResponse{Published: true, Coordinate: coordinate, Digest: p.Package.Digest, ConfirmationReference: coordinate}), nil
 }
 
-func (h *handler) deploymentManagerGate(ctx context.Context, sourceRevision string) (bool, error) {
-	base := strings.TrimRight(os.Getenv("DEPLOYMENT_MANAGER_API_BASE"), "/")
+func (h *handler) releaseGate(ctx context.Context, scenario, sourceRevision, requestedProfile, requiredRun string) (bool, error) {
+	profile := configuredProfile(scenario)
+	if profile == "" || strings.TrimSpace(sourceRevision) == "" {
+		return false, errors.New("configure PLUGIN_DEPLOYMENT_PROFILES for this scenario and provide its source revision")
+	}
+	if requestedProfile != "" && requestedProfile != profile {
+		return false, errors.New("requested profile_id does not match the configured scenario profile")
+	}
+	base := deploymentManagerBase()
 	if base == "" {
 		return false, errors.New("DEPLOYMENT_MANAGER_API_BASE is not configured")
 	}
-	client := approvalsv1connect.NewApprovalsServiceClient(http.DefaultClient, base)
-	value, err := structpb.NewStruct(map[string]any{"profile_id": "scenario-to-plugin", "git_commit_hash": sourceRevision})
+	if h.gateAuthorization == nil {
+		return false, errors.New("release decision reader unavailable")
+	}
+	auth, err := h.gateAuthorization(ctx)
 	if err != nil {
 		return false, err
 	}
-	response, err := client.CheckReleaseGate(ctx, connect.NewRequest(structpb.NewStructValue(value)))
+	client := approvalsv1connect.NewApprovalsServiceClient(&http.Client{Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, base)
+	value, err := structpb.NewStruct(map[string]any{"profile_id": profile, "git_commit_hash": sourceRevision})
+	if err != nil {
+		return false, err
+	}
+	request := connect.NewRequest(structpb.NewStructValue(value))
+	request.Header().Set("Authorization", auth)
+	response, err := client.CheckReleaseGate(ctx, request)
 	if err != nil {
 		return false, err
 	}
 	if response.Msg.GetStructValue() == nil {
 		return false, errors.New("deployment-manager returned a non-object gate response")
 	}
-	ready := response.Msg.GetStructValue().GetFields()["ready"]
-	return ready != nil && ready.GetBoolValue(), nil
+	fields := response.Msg.GetStructValue().GetFields()
+	if fields["profile_id"].GetStringValue() != profile || fields["git_commit_hash"].GetStringValue() != sourceRevision {
+		return false, errors.New("deployment-manager decision does not match the plugin profile and revision")
+	}
+	if !fields["ready"].GetBoolValue() {
+		return false, nil
+	}
+	if requiredRun == "" {
+		return true, nil
+	}
+	// A passing desktop gate or an older archive at the same commit does not
+	// authorize this exact plugin client.
+	for _, v := range fields["targets"].GetListValue().GetValues() {
+		row := v.GetStructValue().GetFields()
+		target := row["target"].GetStructValue().GetFields()
+		if target["ramp"].GetStringValue() == deploymentSource && target["platform"].GetStringValue() == "tool" && target["os"].GetStringValue() == "linux" &&
+			row["evidence_run_id"].GetStringValue() == requiredRun && row["evidence_disposition"].GetStringValue() == commonv1.Disposition_DISPOSITION_PASSED.String() && row["approval_status"].GetStringValue() == "approved" {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 func (h *handler) Revoke(ctx context.Context, req *connect.Request[dist.RevokeRequest]) (*connect.Response[dist.RevokeResponse], error) {
 	if _, err := h.loadPackageRecord(ctx, req.Msg.PackageId); err != nil {
 		return nil, err
 	}
-	out := &dist.RevokeResponse{Complete: true}
-	if h.db != nil {
-		rows, err := h.db.Query(`SELECT channel FROM plugin_publications WHERE package_id = ? AND withdrawn = 0`, req.Msg.PackageId)
-		if err != nil {
+	// OCI removal is unsupported. Local history (including legacy rows
+	// incorrectly marked withdrawn) cannot attest to registry deletion.
+	out := &dist.RevokeResponse{Complete: false}
+	if h.db == nil {
+		return nil, connect.NewError(connect.CodeUnavailable, errors.New("publication history unavailable"))
+	}
+	rows, err := h.db.QueryContext(ctx, `SELECT channel FROM plugin_publications WHERE package_id=? ORDER BY channel`, req.Msg.PackageId)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var channel string
+		if err := rows.Scan(&channel); err != nil {
 			return nil, connect.NewError(connect.CodeInternal, err)
 		}
-		defer rows.Close()
-		for rows.Next() {
-			var channel string
-			if err := rows.Scan(&channel); err != nil {
-				return nil, connect.NewError(connect.CodeInternal, err)
-			}
-			outcome := &dist.ChannelOutcome{Channel: channel, Withdrawn: true, Detail: "local publication withdrawn"}
-			if _, err := h.db.Exec(`UPDATE plugin_publications SET withdrawn = 1 WHERE package_id = ? AND channel = ?`, req.Msg.PackageId, channel); err != nil {
-				outcome.Withdrawn = false
-				outcome.Detail = err.Error()
-				out.Complete = false
-			}
-			out.Outcomes = append(out.Outcomes, outcome)
-		}
-		if err := rows.Err(); err != nil {
-			return nil, connect.NewError(connect.CodeInternal, err)
-		}
+		out.Outcomes = append(out.Outcomes, &dist.ChannelOutcome{Channel: channel, Withdrawn: false, Detail: "This tool cannot withdraw the package. Remove it at the registry and verify public access."})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	return connect.NewResponse(out), nil
 }

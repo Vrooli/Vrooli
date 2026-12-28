@@ -35,7 +35,7 @@ func testIntroCouponPayment(t *testing.T, email string, usedIntro bool, wantAnom
 	db := setupTestDB(t)
 	resetStripeTestData(t, db)
 	productID := upsertTestBundleProduct(t, db, "business_suite", "Business Suite", "prod_test", "production", 100, 0.001, "credits")
-	insertBundlePrice(t, db, productID, "price_intro_invoice", "Pro Plan", "pro", "month", "usd", 2900, false, "", 0, 0, "", 100, 0, 1, 10, "none", sessionTypeSubscription, map[string]interface{}{})
+	insertBundlePrice(t, db, productID, "price_intro_invoice", "Pro Plan", "pro", "month", "usd", 2900, false, "", 0, 0, "", 0, 0, 1, 10, "none", sessionTypeSubscription, map[string]interface{}{})
 	accountID := introCheckoutPersonalAccount(t, db, email)
 	const (
 		customer     = "cus_intro_invoice"

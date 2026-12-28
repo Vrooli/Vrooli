@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import { getSubscriptionInfo, getCreditInfo, getEntitlements } from './account';
+import { getSubscriptionInfo, getCreditInfo, getEntitlements, getHouseholdLicense } from './account';
 import type { SubscriptionInfo, CreditInfo } from './types';
 import { assertDefined, createFetchMock, mockResponses, installFetchMock } from '../test-utils/api-mocks';
 
-const accountClient = vi.hoisted(() => ({ getMySubscription: vi.fn(), getMyCredits: vi.fn(), getEntitlements: vi.fn() }));
+const accountClient = vi.hoisted(() => ({ getMySubscription: vi.fn(), getMyCredits: vi.fn(), getEntitlements: vi.fn(), getHouseholdLicense: vi.fn() }));
 vi.mock('@connectrpc/connect', () => ({ createClient: vi.fn(() => accountClient) }));
 
 describe('account API', () => {
@@ -155,6 +155,12 @@ describe('account API', () => {
     });
   });
 
+  it('bounds the wait for a license and rejects incomplete files', async () => {
+    accountClient.getHouseholdLicense.mockResolvedValueOnce({ signedLease: '', status: 'active' });
+    await expect(getHouseholdLicense('image-tools')).rejects.toThrow('Could not verify the purchase.');
+    expect(accountClient.getHouseholdLicense).toHaveBeenCalledWith({ appKey: 'image-tools' }, { timeoutMs: 12000 });
+  });
+
   describe('getEntitlements', () => {
     it('uses the generated Connect account procedure', async () => {
       const response = {
@@ -163,15 +169,17 @@ describe('account API', () => {
         features: ['feature_a', 'feature_b'],
         billingSources: ['google', 'stripe'],
         appAccess: [{ appKey: 'audio-tools', bundleKey: 'business_suite', status: 'active' }],
+        householdLicenses: [{ appKey: 'image-tools', bundleKey: 'business_suite', status: 'active' }],
       };
       fetchMock.mockResolvedValue(mockResponses.success(response));
 
       const result = await getEntitlements();
       expect(result.billing_sources).toEqual(['google', 'stripe']);
 
-      expect(accountClient.getEntitlements).toHaveBeenCalledWith({});
+      expect(accountClient.getEntitlements).toHaveBeenCalledWith({}, { timeoutMs: 12000 });
       expect(result.plan_tier).toBe('pro');
       expect(result.app_access).toEqual([{ app_key: 'audio-tools', bundle_key: 'business_suite', status: 'active' }]);
+      expect(result.household_licenses).toEqual([{ app_key: 'image-tools', bundle_key: 'business_suite', status: 'active' }]);
     });
 
   });

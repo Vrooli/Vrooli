@@ -1,7 +1,8 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { renderWithProviders as render } from "@vrooli/api-base/testing";
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CouponCard } from './CouponCard';
+vi.mock('../../../../shared/ui/ActionDialogProvider', () => import('../../../../shared/test/answeredDialogs'));
 
 const coupon = {
   id: 'intro-pro', name: 'Pro launch offer', percent_off: 25, duration: 'repeating' as const,
@@ -34,7 +35,7 @@ describe('CouponCard', () => {
     expect(onDelete).not.toHaveBeenCalled();
   });
 
-  it('calls edit and delete handlers for a confirmed regular fixed-amount coupon', () => {
+  it('calls edit and delete handlers for a confirmed regular fixed-amount coupon', async () => {
     const onDelete = vi.fn().mockResolvedValue({ success: true });
     const onEdit = vi.fn();
     vi.spyOn(window, 'confirm').mockReturnValue(true);
@@ -43,7 +44,7 @@ describe('CouponCard', () => {
     fireEvent.click(screen.getByTitle('Edit coupon'));
     fireEvent.click(screen.getByTitle('Delete coupon'));
     expect(onEdit).toHaveBeenCalledWith(expect.objectContaining({ id: 'intro-pro' }));
-    expect(onDelete).toHaveBeenCalledWith('intro-pro');
+    await waitFor(() => { expect(onDelete).toHaveBeenCalledWith('intro-pro'); });
     expect(screen.getByText('$12.99 USD off')).toBeInTheDocument();
     expect(screen.getByText('Forever')).toBeInTheDocument();
   });

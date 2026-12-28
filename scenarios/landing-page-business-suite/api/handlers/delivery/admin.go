@@ -35,44 +35,6 @@ type AdminDependencies struct {
 	WriteSuccessData   func(http.ResponseWriter, any)
 	WriteSuccessSimple func(http.ResponseWriter)
 	WriteError         func(http.ResponseWriter, int, string, string)
-	GetManagedAsset    func(string, string, string) (*ManagedAsset, error)
-	UpsertManagedAsset func(context.Context, ManagedAsset) (any, error)
-	IsAssetNotFound    func(error) bool
-}
-
-// ManagedAsset is the delivery-owned representation used by artifact promotion
-// endpoints. The root server adapts its persistence model at composition time.
-type ManagedAsset struct {
-	BundleKey           string
-	AppKey              string
-	Platform            string
-	VariantKey          string
-	ArtifactURL         string
-	ArtifactSource      string
-	ArtifactID          *int64
-	ReleaseVersion      string
-	ReleaseNotes        string
-	Checksum            string
-	RequiresEntitlement bool
-	Metadata            map[string]any
-}
-
-type applyArtifactRequest struct {
-	AppKey              string         `json:"app_key"`
-	Platform            string         `json:"platform"`
-	VariantKey          string         `json:"variant_key"`
-	ArtifactID          int64          `json:"artifact_id"`
-	ReleaseVersion      string         `json:"release_version"`
-	ReleaseNotes        string         `json:"release_notes"`
-	Checksum            string         `json:"checksum"`
-	RequiresEntitlement *bool          `json:"requires_entitlement"`
-	Metadata            map[string]any `json:"metadata"`
-}
-
-type setCurrentArtifactRequest struct {
-	ArtifactID int64  `json:"artifact_id"`
-	AppKey     string `json:"app_key"`
-	Platform   string `json:"platform"`
 }
 
 func GetStorage(deps AdminDependencies) http.HandlerFunc {
@@ -246,147 +208,9 @@ func PresignGet(deps AdminDependencies) http.HandlerFunc {
 	}
 }
 
-// ApplyArtifact associates a managed artifact with an app/platform release.
-func ApplyArtifact(deps AdminDependencies) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		if !artifactMutationDependenciesReady(deps, false) {
-			deps.WriteError(w, http.StatusServiceUnavailable, "managed artifact association is not configured", "unavailable")
-			return
-		}
-		var payload applyArtifactRequest
-		if !deps.DecodeJSON(w, r, &payload) {
-			return
-		}
-		appKey, platform := strings.TrimSpace(payload.AppKey), strings.TrimSpace(payload.Platform)
-		if appKey == "" || platform == "" {
-			deps.WriteError(w, http.StatusBadRequest, "app_key and platform are required", "validation")
-			return
-		}
-		if payload.ArtifactID <= 0 {
-			deps.WriteError(w, http.StatusBadRequest, "artifact_id is required", "validation")
-			return
-		}
-		artifact, err := deps.GetArtifact(r.Context(), deps.BundleKey(), payload.ArtifactID)
-		if err != nil {
-			deps.WriteError(w, http.StatusInternalServerError, fmt.Sprintf("failed to load artifact: %v", err), "server_error")
-			return
-		}
-		if artifact == nil {
-			deps.WriteError(w, http.StatusNotFound, "artifact not found", "not_found")
-			return
-		}
-		if err := validateArtifactTarget(artifact, deps.BundleKey(), appKey, platform); err != nil {
-			deps.WriteError(w, http.StatusConflict, err.Error(), "artifact_identity_mismatch")
-			return
-		}
-		artifactChecksum := strings.TrimSpace(artifact.SHA256)
-		if artifactChecksum == "" {
-			deps.WriteError(w, http.StatusConflict, "artifact has no verified sha256 digest", "artifact_identity_incomplete")
-			return
-		}
-		if requestedChecksum := strings.TrimSpace(payload.Checksum); requestedChecksum != "" && !strings.EqualFold(requestedChecksum, artifactChecksum) {
-			deps.WriteError(w, http.StatusConflict, "checksum does not match the selected artifact", "artifact_identity_mismatch")
-			return
-		}
-		releaseVersion := strings.TrimSpace(payload.ReleaseVersion)
-		artifactVersion := strings.TrimSpace(artifact.ReleaseVersion)
-		if artifactVersion != "" && releaseVersion != "" && artifactVersion != releaseVersion {
-			deps.WriteError(w, http.StatusConflict, "release_version does not match the selected artifact", "artifact_identity_mismatch")
-			return
-		}
-		if releaseVersion == "" {
-			releaseVersion = artifactVersion
-		}
-		if releaseVersion == "" {
-			deps.WriteError(w, http.StatusBadRequest, "release_version is required (provide it or set one on the artifact)", "validation")
-			return
-		}
-		requiresEntitlement := false
-		if payload.RequiresEntitlement != nil {
-			requiresEntitlement = *payload.RequiresEntitlement
-		}
-		id := payload.ArtifactID
-		updated, err := deps.UpsertManagedAsset(r.Context(), ManagedAsset{BundleKey: deps.BundleKey(), AppKey: appKey, Platform: platform, VariantKey: payload.VariantKey, ArtifactSource: "managed", ArtifactID: &id, ReleaseVersion: releaseVersion, ReleaseNotes: payload.ReleaseNotes, Checksum: artifactChecksum, RequiresEntitlement: requiresEntitlement, Metadata: payload.Metadata})
-		if err != nil {
-			deps.WriteError(w, http.StatusBadRequest, err.Error(), "validation")
-			return
-		}
-		deps.WriteSuccessData(w, updated)
-	}
-}
-
-// SetArtifactCurrent promotes an artifact while preserving existing release settings.
-func SetArtifactCurrent(deps AdminDependencies) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		if !artifactMutationDependenciesReady(deps, true) {
-			deps.WriteError(w, http.StatusServiceUnavailable, "managed artifact promotion is not configured", "unavailable")
-			return
-		}
-		var payload setCurrentArtifactRequest
-		if !deps.DecodeJSON(w, r, &payload) {
-			return
-		}
-		appKey, platform := strings.TrimSpace(payload.AppKey), strings.TrimSpace(payload.Platform)
-		if appKey == "" || platform == "" {
-			deps.WriteError(w, http.StatusBadRequest, "app_key and platform are required", "validation")
-			return
-		}
-		if payload.ArtifactID <= 0 {
-			deps.WriteError(w, http.StatusBadRequest, "artifact_id is required", "validation")
-			return
-		}
-		artifact, err := deps.GetArtifact(r.Context(), deps.BundleKey(), payload.ArtifactID)
-		if err != nil {
-			deps.WriteError(w, http.StatusInternalServerError, fmt.Sprintf("failed to load artifact: %v", err), "server_error")
-			return
-		}
-		if artifact == nil {
-			deps.WriteError(w, http.StatusNotFound, "artifact not found", "not_found")
-			return
-		}
-		if err := validateArtifactTarget(artifact, deps.BundleKey(), appKey, platform); err != nil {
-			deps.WriteError(w, http.StatusConflict, err.Error(), "artifact_identity_mismatch")
-			return
-		}
-		artifactChecksum := strings.TrimSpace(artifact.SHA256)
-		if artifactChecksum == "" {
-			deps.WriteError(w, http.StatusConflict, "artifact has no verified sha256 digest", "artifact_identity_incomplete")
-			return
-		}
-		artifactVersion := strings.TrimSpace(artifact.ReleaseVersion)
-		if artifactVersion == "" {
-			deps.WriteError(w, http.StatusConflict, "artifact has no release version", "artifact_identity_incomplete")
-			return
-		}
-		existing, err := deps.GetManagedAsset(deps.BundleKey(), appKey, platform)
-		if err != nil && !deps.IsAssetNotFound(err) {
-			deps.WriteError(w, http.StatusInternalServerError, fmt.Sprintf("failed to load existing asset: %v", err), "server_error")
-			return
-		}
-		releaseVersion, releaseNotes, requiresEntitlement := artifactVersion, "", false
-		var metadata map[string]any
-		if existing != nil {
-			releaseNotes, requiresEntitlement, metadata = existing.ReleaseNotes, existing.RequiresEntitlement, existing.Metadata
-		}
-		if metadata == nil {
-			metadata = make(map[string]any)
-		}
-		if artifact.SizeBytes > 0 {
-			metadata["size_mb"] = float64(artifact.SizeBytes) / (1024 * 1024)
-		}
-		id := payload.ArtifactID
-		updated, err := deps.UpsertManagedAsset(r.Context(), ManagedAsset{BundleKey: deps.BundleKey(), AppKey: appKey, Platform: platform, ArtifactSource: "managed", ArtifactID: &id, ReleaseVersion: releaseVersion, ReleaseNotes: releaseNotes, Checksum: artifactChecksum, RequiresEntitlement: requiresEntitlement, Metadata: metadata})
-		if err != nil {
-			deps.WriteError(w, http.StatusBadRequest, err.Error(), "validation")
-			return
-		}
-		deps.WriteSuccessData(w, updated)
-	}
-}
-
 // PromoteChannel makes one complete immutable artifact set visible using the
 // caller-provided predecessor revision. It is the publication boundary for
-// update feeds; applying an asset row alone never advances this head.
+// downloads and update feeds.
 func PromoteChannel(deps AdminDependencies) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var payload delivery.ChannelPromotionRequest
@@ -405,9 +229,6 @@ func PromoteChannel(deps AdminDependencies) http.HandlerFunc {
 		revision, err := deps.PromoteChannel(r.Context(), payload)
 		if err != nil {
 			status, kind := storageError(err)
-			if errors.Is(err, delivery.ErrChannelRevisionConflict) {
-				status, kind = http.StatusConflict, "conflict"
-			}
 			deps.WriteError(w, status, err.Error(), kind)
 			return
 		}
@@ -531,32 +352,6 @@ func RecoverChannel(deps AdminDependencies) http.HandlerFunc {
 	}
 }
 
-func validateArtifactTarget(artifact *delivery.Artifact, bundleKey, appKey, platform string) error {
-	if strings.TrimSpace(artifact.BundleKey) != strings.TrimSpace(bundleKey) ||
-		strings.TrimSpace(artifact.AppKey) != strings.TrimSpace(appKey) {
-		return errors.New("artifact does not belong to the selected app")
-	}
-	artifactPlatform, _, err := delivery.NormalizeCatalogPlatform(artifact.Platform)
-	if err != nil {
-		return fmt.Errorf("artifact has invalid platform identity: %w", err)
-	}
-	targetPlatform, _, err := delivery.NormalizeCatalogPlatform(platform)
-	if err != nil {
-		return fmt.Errorf("selected platform is invalid: %w", err)
-	}
-	if artifactPlatform != targetPlatform {
-		return errors.New("artifact platform does not match the selected platform")
-	}
-	return nil
-}
-
-func artifactMutationDependenciesReady(deps AdminDependencies, requireExisting bool) bool {
-	if deps.GetArtifact == nil || deps.UpsertManagedAsset == nil {
-		return false
-	}
-	return !requireExisting || (deps.GetManagedAsset != nil && deps.IsAssetNotFound != nil)
-}
-
 func storageError(err error) (int, string) {
 	if diagnostic, ok := delivery.FromDiagnostic(err); ok {
 		return statusForDiagnostic(diagnostic.Code), string(diagnostic.Code)
@@ -564,7 +359,7 @@ func storageError(err error) (int, string) {
 	if errors.Is(err, delivery.ErrStorageNotConfigured) {
 		return http.StatusConflict, "server_error"
 	}
-	if errors.Is(err, delivery.ErrImmutableArtifactConflict) || errors.Is(err, delivery.ErrChannelRevisionConflict) {
+	if errors.Is(err, delivery.ErrImmutableArtifactConflict) || errors.Is(err, delivery.ErrChannelRevisionConflict) || errors.Is(err, delivery.ErrTrialConflict) {
 		return http.StatusConflict, "conflict"
 	}
 	return http.StatusBadRequest, "validation"

@@ -20,6 +20,8 @@ import (
 	"github.com/vrooli/vrooli/packages/cloudrelease"
 	_ "modernc.org/sqlite"
 
+	"scenario-to-cloud/apphealth"
+	"scenario-to-cloud/apphealth/apphealthtest"
 	"scenario-to-cloud/closure"
 	"scenario-to-cloud/credentials"
 	"scenario-to-cloud/domain"
@@ -288,9 +290,7 @@ type deployment struct {
 	traces      map[string]vps.Trace
 	provisioned []credentialCall
 	seq         int
-	// probeFallbacks counts verify.readiness actions whose public HTTPS
-	// probe was answered by the package-lane fallback (see run).
-	probeFallbacks int
+	website     *apphealth.Asker
 }
 
 type credentialCall struct {
@@ -332,6 +332,7 @@ func newDeployment(t *testing.T, w *fixtures.Workload, env environment, target *
 		t: t, env: env, target: target, id: "dep-" + w.ID + "-" + env.Name,
 		ref:      identity.TargetRef{MachineID: target.machineID, Transport: identity.TransportSSH, Locator: identity.TargetLocator{Host: env.Host, Port: 22, User: "root", Workdir: "/root/Vrooli"}},
 		manifest: manifest, closure: c, bundle: bundle, release: release, repo: repo, ctx: ctx, traces: map[string]vps.Trace{},
+		website: apphealthtest.Website(t, env.Host, target),
 	}
 	raw, _ := json.Marshal(manifest)
 	now := time.Now().UTC()
@@ -485,16 +486,6 @@ func (d *deployment) run(ctx context.Context, ec *operations.ExecutionContext) e
 		},
 		After: func(ctx context.Context, action execplan.Action, result domain.VPSActionResult, execErr error) error {
 			outcome := operations.StepSucceeded
-			if execErr != nil && action.ID == execplan.OpVerifyReadiness && strings.HasPrefix(execErr.Error(), "https:") {
-				// Package-lane limitation until vps.Runtime carries a
-				// readiness prober: the local pointer check passed (it runs
-				// first) and the public HTTPS probe cannot reach a fake
-				// target. Recorded on the receipt as a limitation.
-				d.mu.Lock()
-				d.probeFallbacks++
-				d.mu.Unlock()
-				execErr = nil
-			}
 			if execErr != nil {
 				outcome = operations.StepFailed
 			}
@@ -514,6 +505,7 @@ func (d *deployment) run(ctx context.Context, ec *operations.ExecutionContext) e
 		Identity:        vps.Identity{OperationID: ec.Operation.ID, Fence: ec.Fence},
 		Credentials:     &recordingCredentials{d: d},
 		Backups:         recordingBackups{},
+		Website:         d.website,
 		ProvidedSecrets: ec.Options.ProvidedSecrets,
 	}
 	trace, execErr := vps.ExecutePlan(ctx, vps.ExecuteRequest{Plan: ec.Plan, Manifest: d.manifest, BundlePath: d.bundle, DeploymentID: d.id, Runtime: rt, Hooks: hooks})

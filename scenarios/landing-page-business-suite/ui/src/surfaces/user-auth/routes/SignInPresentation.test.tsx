@@ -56,9 +56,9 @@ describe('app presentation registry', () => {
 
   it('turns a known purpose into copy and ignores anything else', () => {
     const credits = resolveSignInPresentation({ search: new URLSearchParams('client=web-console&purpose=credits'), fallbackName: 'Vrooli' });
-    expect(credits.copy).toEqual({ headline: 'Sign in to add credits', lede: 'Sign in or create your account to add credits — Aquila picks up where you left off.' });
+    expect(credits.copy).toEqual({ headline: 'Sign in to add credits', lede: 'Aquila picks up where you left off.' });
     const generic = resolveSignInPresentation({ search: new URLSearchParams('purpose=credits'), fallbackName: 'Vrooli' });
-    expect(generic.copy?.lede).toBe('Sign in or create your account to add credits.');
+    expect(generic.copy?.lede).toBe('New here? It works the same way.');
     expect(resolveSignInPresentation({ search: new URLSearchParams('purpose=refund'), fallbackName: 'Vrooli' }).copy).toBeUndefined();
   });
 
@@ -86,8 +86,7 @@ describe('sign-in for a registered app with a purpose', () => {
     const redirect = renderLogin(`${NATIVE}&app=Aquila&client=web-console&purpose=credits`);
 
     expect(screen.getByRole('heading', { level: 1, name: 'Sign in to add credits' })).toBeInTheDocument();
-    expect(screen.getByText('Sign in or create your account to add credits — Aquila picks up where you left off.')).toBeInTheDocument();
-    expect(screen.getByRole('complementary', { name: 'About signing in to Aquila' })).toBeInTheDocument();
+    expect(screen.getByText('Aquila picks up where you left off.')).toBeInTheDocument();
     // Where the person returns is still stated; the purpose changes no check.
     expect(screen.getByText(/you’ll return to/)).toHaveTextContent('After you sign in, you’ll return to Aquila on this computer.');
 
@@ -100,7 +99,6 @@ describe('sign-in for a registered app with a purpose', () => {
   it('keeps the generic page for an app that only names itself', () => {
     renderLogin(`${NATIVE}&app=Aquila`);
     expect(screen.getByRole('heading', { level: 1, name: 'Continue to Aquila' })).toBeInTheDocument();
-    expect(screen.getByRole('complementary', { name: 'About signing in' })).toBeInTheDocument();
   });
 
   it('skips the optional passkey screen when the visit has a purpose', async () => {
@@ -121,6 +119,5 @@ describe('sign-in for a registered app with a purpose', () => {
     });
     renderWithProviders(<UserAuthProvider><VerifyMagicLink redirectTo={vi.fn()} /></UserAuthProvider>, { route: '/auth/verify#token=link-proof' });
     expect(await screen.findByRole('heading', { level: 1, name: 'Continue to Aquila' })).toBeInTheDocument();
-    expect(screen.getByRole('complementary', { name: 'About signing in to Aquila' })).toBeInTheDocument();
   });
 });

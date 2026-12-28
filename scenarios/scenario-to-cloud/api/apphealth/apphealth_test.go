@@ -1,9 +1,6 @@
 package apphealth
 
 import (
-	"context"
-	"net/http"
-	"net/http/httptest"
 	"testing"
 	"time"
 )
@@ -102,56 +99,5 @@ func TestParseTreatsUnknownStatusWordAsWarning(t *testing.T) {
 
 	if len(report.Warnings()) != 1 {
 		t.Errorf("an unreadable dependency status must warn, got %+v", report.Dependencies)
-	}
-}
-
-func TestFetchReadsBodyOfA200Response(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte(lpbsDegradedBody))
-	}))
-	defer server.Close()
-
-	report := Fetch(context.Background(), server.Client(), server.URL+"/health", 5*time.Second)
-
-	if report.Unavailable {
-		t.Fatalf("a 200 with a readable body must be observed: %s", report.Reason)
-	}
-	if len(report.Warnings()) != 1 {
-		t.Errorf("warnings = %+v, want the failing mail dependency", report.Warnings())
-	}
-}
-
-func TestFetchUnreachableEndpointIsUnavailable(t *testing.T) {
-	report := Fetch(context.Background(), &http.Client{Timeout: time.Second}, "http://127.0.0.1:1/health", time.Second)
-
-	if !report.Unavailable {
-		t.Fatalf("an unreachable endpoint must be unavailable, got %+v", report)
-	}
-}
-
-func TestFetchNonSuccessStatusKeepsEvidenceButRecordsReason(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusServiceUnavailable)
-		_, _ = w.Write([]byte(lpbsDegradedBody))
-	}))
-	defer server.Close()
-
-	report := Fetch(context.Background(), server.Client(), server.URL+"/health", 5*time.Second)
-
-	if len(report.Warnings()) != 1 {
-		t.Errorf("disclosed dependencies must be kept, got %+v", report.Dependencies)
-	}
-	if report.Reason == "" {
-		t.Error("a non-2xx health response must be recorded as the reason")
-	}
-}
-
-func TestFetchWithoutURLIsUnavailable(t *testing.T) {
-	report := Fetch(context.Background(), nil, "  ", time.Second)
-
-	if !report.Unavailable || report.Reason == "" {
-		t.Fatalf("a missing URL must be an explained unavailable, got %+v", report)
 	}
 }

@@ -3,6 +3,7 @@
 package journeytest
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -38,6 +39,11 @@ func TestJoinedHostedDuplexCreditRecovery(t *testing.T) {
 	fundedAccount, err := accounts.ResolveForUser(t.Context(), "actor", "actor@example.invalid", "")
 	require.NoError(t, err)
 	_, err = db.Exec(`UPDATE credit_funding_lots SET business_account_id=$1 WHERE business_account_id='account'`, fundedAccount.ID)
+	require.NoError(t, err)
+	// Interrupt the final lifecycle write after the wallet transaction commits.
+	// The client must retain the uncertain operation and LPBS must recover it
+	// from the durable debit without asking the provider to charge again.
+	_, err = db.Exec(`ALTER TABLE business_account_credit_lifecycle ADD CONSTRAINT interrupt_duplex_receipt CHECK (phase <> 'settled')`)
 	require.NoError(t, err)
 	router := mux.NewRouter()
 	var reserveRefusals, settleRequests atomic.Int32
@@ -81,13 +87,36 @@ func TestJoinedHostedDuplexCreditRecovery(t *testing.T) {
 	server := httptest.NewServer(router)
 	defer server.Close()
 
-	cmd := exec.CommandContext(t.Context(), "go", "test", "-race", "./internal/duplex", "-run", "^TestDuplexRecoveryJourneyClient$", "-count=1", "-v")
+	const driver = "TestDuplexRecoveryJourneyClient"
+	cmd := exec.CommandContext(t.Context(), "go", "test", "-race", "./internal/duplex", "-run", "^"+driver+"$", "-count=1", "-v")
 	cmd.Dir = "../../../audio-tools/api"
 	cmd.Env = append(os.Environ(), "GOWORK=off", "VROOLI_JOURNEY_DUPLEX_LPBS="+server.URL)
 	output, err := cmd.CombinedOutput()
 	require.NoError(t, err, string(output))
+	require.Contains(t, string(output), "--- PASS: "+driver+" ", "missing or skipped Audio Tools driver")
 	require.EqualValues(t, 2, reserveRefusals.Load())
 	require.EqualValues(t, 1, settleRequests.Load())
+	var operation, interrupted, status string
+	require.NoError(t, db.QueryRow(`SELECT l.reservation_id,l.phase,r.status
+		FROM business_account_credit_lifecycle l JOIN business_account_credit_reservations r ON r.id::text=l.reservation_id
+		WHERE l.business_account_id=$1 AND l.app_bundle_key='audio-tools'`, fundedAccount.ID).Scan(&operation, &interrupted, &status))
+	require.Equal(t, "uncertain", interrupted)
+	require.Equal(t, "finalized", status)
+	_, err = db.Exec(`ALTER TABLE business_account_credit_lifecycle DROP CONSTRAINT interrupt_duplex_receipt`)
+	require.NoError(t, err)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, server.URL+"/api/v1/account-credits/reservations/"+operation+"/recovery", nil)
+	require.NoError(t, err)
+	req.Header.Set("Authorization", "Bearer duplex-fixture-user")
+	req.Header.Set(lpbsidentity.AccountCreditLifecycleAuthorizationHeader, "Bearer duplex-fixture-app")
+	res, err := server.Client().Do(req)
+	require.NoError(t, err)
+	defer res.Body.Close()
+	require.Equal(t, http.StatusOK, res.StatusCode)
+	var recovered commerce.AccountCreditLifecycle
+	require.NoError(t, json.NewDecoder(res.Body).Decode(&recovered))
+	require.Equal(t, operation, recovered.ReservationID)
+	require.Equal(t, "settled", recovered.Phase)
+	require.Equal(t, "synthetic-duplex-final", recovered.ProviderReceiptID)
 	var events, credits, cost, holds int
 	require.NoError(t, db.QueryRow(`SELECT COUNT(*),COALESCE(SUM(credits),0),COALESCE(SUM(cost_micros),0)
 		FROM business_account_usage_events WHERE business_account_id=$1 AND app_bundle_key='audio-tools'`, fundedAccount.ID).Scan(&events, &credits, &cost))
@@ -106,5 +135,5 @@ func TestJoinedHostedDuplexCreditRecovery(t *testing.T) {
 	require.Equal(t, "synthetic-duplex-final", receipt)
 	require.Equal(t, 17, actual)
 	require.Equal(t, 3000, reserved)
-	t.Log("joined duplex: revocation closed the authenticated socket, competing holds refused, a fresh authenticated open recovered the journal automatically")
+	t.Log("Consent revocation closed the hosted socket. LPBS refused both competing holds and recovered one 17-credit receipt after the interrupted settlement.")
 }

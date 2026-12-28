@@ -16,6 +16,7 @@ import (
 	"treasury/internal/book"
 	"treasury/internal/budget"
 	"treasury/internal/capabilities"
+	"treasury/internal/compute"
 	"treasury/internal/envx"
 	"treasury/internal/evidence"
 	"treasury/internal/identity"
@@ -67,6 +68,7 @@ import (
 	bookH "treasury/handlers/book"
 	budgetH "treasury/handlers/budget"
 	capsH "treasury/handlers/capabilities"
+	computeH "treasury/handlers/compute"
 	fundingH "treasury/handlers/funding"
 	healthH "treasury/handlers/health"
 	instrumentH "treasury/handlers/instrument"
@@ -182,6 +184,9 @@ func main() {
 	var credentialClient credentialclient.Client
 	authority, authorityErr := openCredentialAuthority()
 	if authorityErr == nil {
+		if err := makeGeneratedCredentials(authority, db, suppliedCredentials(os.Getenv)); err != nil {
+			log.Printf("Treasury secrets: %v", err)
+		}
 		credentialClient, authorityErr = credentialclient.NewInProcess(credentialclient.InProcessOptions{Authority: authority})
 	}
 	var identityVerifier identity.Verifier
@@ -488,6 +493,14 @@ func main() {
 	mandateService := mandate.NewService(mandate.NewSQLiteRepository(db), clock, mandateSigner)
 	evidenceRecorder := evidence.NewRecorder(evidence.NewSQLiteRecorder(db))
 	approvalService := approval.NewService(approval.NewSQLiteRepository(db), authorization.NewApprovalController(authorizationRepository, mandateService, budgetService, clock), approvalRelay, clock, evidenceRecorder)
+	computeSpends := compute.NewService(db, clock, budgetService).WithCosts(compute.ComputeManager{
+		Client: &http.Client{},
+		// Found at each ask: Compute Manager may start after Treasury.
+		BaseURL: func(ctx context.Context) (string, error) {
+			return discovery.ResolveScenarioURLDefault(ctx, "compute-manager")
+		},
+	})
+	var computeDecisions *compute.Decisions
 	var approvalDecisionFlow *approval.DecisionFlow
 	var approvalDecisionModule module.Module
 	if os.Getenv("TREASURY_CF5_NOTIFICATION_TEST_MODE") != "1" {
@@ -511,6 +524,8 @@ func main() {
 				return approval.Limits{HeldBecause: record.Remediation, Headroom: headroom}, err
 			})
 		approvalService.WithDecisionAsker(approvalDecisionFlow)
+		computeDecisions = compute.NewDecisions(approval.NewSQLiteDecisionAskStore(db), eventbus.NewDiscoveredClient(startupCtx), clock, computeSpends)
+		computeSpends.WithAsker(computeDecisions)
 		webhookSecret, secretErr := approval.ResolveEventsWebhookSecret()
 		if secretErr != nil {
 			log.Printf("Treasury approval decision callback unavailable: %v", secretErr)
@@ -524,7 +539,7 @@ func main() {
 				return "", fmt.Errorf("parse Treasury ask-reader credential identity: %w", err)
 			}
 			return credentialClient.Resolve(ctx, string(identity), askreader.CredentialField)
-		}, askReaderOptions...), approvalDecisionFlow)
+		}, askReaderOptions...), approvalDecisionFlow, computeDecisions)
 	}
 	walletInstrumentService := instrument.NewServiceWithCardIssuers(instrument.NewSQLiteRepository(db), mandateService, railRegistry, credentialResolver, clock, cardRegistry)
 	x402Gate.SetRecoveryVault(walletInstrumentService)
@@ -601,6 +616,11 @@ func main() {
 					log.Printf("Treasury approval decision retry deferred: %v", err)
 				}
 			}
+			if computeDecisions != nil {
+				if err := computeDecisions.RetryWaiting(bounded); err != nil {
+					log.Printf("Treasury compute ask retry deferred: %v", err)
+				}
+			}
 			if err := walletOperations.WatchFundingIntents(bounded); err != nil {
 				log.Printf("funding receipt watcher deferred: %v", err)
 			}
@@ -633,6 +653,10 @@ func main() {
 			Settlements: walletSettlementService, ResearchBudget: researchBudgetClient,
 		}),
 		budgetH.Module(operatorAuthorizer, budgetService),
+		computeH.Module(computeSpends, identityVerifier, authn.NewScenarioAuthenticatorProvider(authn.JWTConfig{
+			Audience: "scenario-authenticator:default", JWKSURL: strings.TrimSpace(os.Getenv("TREASURY_OPERATOR_JWKS_URL")),
+			Client: &http.Client{Timeout: 5 * time.Second},
+		})),
 		bookH.Module(operatorAuthorizer, bookService),
 		fundingH.Module(operatorAuthorizer, walletOperations, walletOperations, fundingService, identityVerifier),
 		instrumentH.Module(operatorAuthorizer, walletInstrumentService),

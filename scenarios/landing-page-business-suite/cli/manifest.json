@@ -573,34 +573,6 @@
           }
         },
         {
-          "name": "admin-download-assets-apply",
-          "description": "Legacy local command: admin-download-assets-apply.",
-          "binding": {
-            "kind": "local"
-          },
-          "governance": {
-            "effect": "write",
-            "run_eligible": false,
-            "permissions": [
-              "network:internal"
-            ]
-          }
-        },
-        {
-          "name": "admin-download-assets-set-current",
-          "description": "Legacy local command: admin-download-assets-set-current.",
-          "binding": {
-            "kind": "local"
-          },
-          "governance": {
-            "effect": "write",
-            "run_eligible": false,
-            "permissions": [
-              "network:internal"
-            ]
-          }
-        },
-        {
           "name": "admin-download-storage-get",
           "description": "Legacy local command: admin-download-storage-get.",
           "binding": {

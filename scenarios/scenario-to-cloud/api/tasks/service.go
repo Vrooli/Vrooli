@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"scenario-to-cloud/agentmanager"
+	"scenario-to-cloud/apphealth"
 	"scenario-to-cloud/bundle"
 	"scenario-to-cloud/domain"
 	"scenario-to-cloud/persistence"
@@ -26,6 +27,9 @@ type Service struct {
 	agentSvc    *agentmanager.AgentService
 	progressHub ProgressBroadcaster
 	handlers    *HandlerRegistry
+	// Website asks a deployment's public names who answers. A repair counts as
+	// done only when the right release does.
+	Website func(ctx context.Context, deploymentID string) apphealth.Answers
 }
 
 // NewService creates a new task service with registered handlers.
@@ -213,14 +217,8 @@ func (s *Service) runFixLoop(
 	handler TaskHandler,
 	sourceFindings *string,
 ) {
-	// Determine health check URL
-	healthURL := ""
-	if manifest.Edge.Domain != "" {
-		healthURL = fmt.Sprintf("https://%s/health", manifest.Edge.Domain)
-	}
-
 	// Create loop state
-	loopState := fix.NewLoopState(fix.DefaultLoopConfig(req.MaxIterations, healthURL))
+	loopState := fix.NewLoopState(fix.DefaultLoopConfig(req.MaxIterations))
 
 	// Broadcast start
 	s.broadcastProgress(deployment.ID, invID, EventFixStarted, 0, "Starting fix loop...")
@@ -280,8 +278,7 @@ func (s *Service) runFixLoop(
 		// Check if we should stop
 		shouldContinue, _ := handler.ShouldContinue(ctx, nil, agentResult)
 		if !shouldContinue {
-			// Run health check to confirm
-			healthy, _ := fix.RunHealthCheck(ctx, healthURL, 10*time.Second)
+			healthy := s.Website != nil && s.Website(ctx, deployment.ID).Proven()
 			loopState.FinalStatus = fix.DetermineOutcome(loopState, agentResult, healthy)
 			break
 		}

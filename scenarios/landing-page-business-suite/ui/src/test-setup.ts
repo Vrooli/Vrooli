@@ -30,6 +30,7 @@ vi.mock('./app/providers/useLandingVariant', () => ({
 // without an API; they get "nothing configured" unless they override this mock.
 vi.mock('./surfaces/public-landing/site/siteBrandingSource', () => ({
   loadSiteBranding: vi.fn(() => Promise.resolve(null)),
+  loadFrontPage: vi.fn(() => Promise.resolve(null)),
   resetSiteBrandingCache: vi.fn(),
 }));
 

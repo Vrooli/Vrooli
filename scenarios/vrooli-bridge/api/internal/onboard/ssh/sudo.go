@@ -168,12 +168,11 @@ func (p *execSudoProvisioner) runOptions(timeout time.Duration) RunOptions {
 //   - only an atomically-moved, validated file ever appears at the final path; on
 //     validation failure the temp is removed and no drop-in is left behind.
 //
-// The grant is deliberately NOT command-scoped (`NOPASSWD: ALL`, not
-// `NOPASSWD: /path/to/cmd`): the elevated payload is `make setup` (and the apt
-// prereq install and `loginctl enable-linger` it spawns), an open-ended tree of
-// subcommands with no stable, enumerable argv to scope to. A command-scoped rule
-// would either break setup or be trivially bypassable, so the honest contract is
-// full passwordless sudo for the dedicated service principal.
+// The first-touch grant provides full passwordless sudo to the dedicated
+// service principal. The joining account runs setup. Its privileged helper,
+// system prerequisites and loginctl enable-linger can require sudo. The helper
+// is a user-controlled executable, so allowing just its path would still give
+// the principal full administrator access.
 func (p *execSudoProvisioner) provisionScript(user string) string {
 	content := fmt.Sprintf("%s ALL=(ALL) NOPASSWD: ALL", user)
 	// Single-quote the user-derived content for safe embedding in the script; the

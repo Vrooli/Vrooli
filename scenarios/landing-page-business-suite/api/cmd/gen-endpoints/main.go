@@ -91,13 +91,14 @@ func inventoryRoutes(routesPath string) ([]route, error) {
 	if err != nil {
 		return nil, err
 	}
-	// The issued-key AI boundary is mounted from its own composition file.
-	// Keep those actual mux registrations in the same generated inventory.
-	doorRoutes, err := registeredRoutes(filepath.Join(filepath.Dir(routesPath), "ai_door.go"))
-	if err != nil {
-		return nil, err
+	// These composition files own their mux registrations outside routes.go.
+	for _, registry := range []string{"ai_door.go", "update_transport.go", filepath.Join("handlers", "delivery", "app_list.go")} {
+		routes, err := registeredRoutes(filepath.Join(filepath.Dir(routesPath), registry))
+		if err != nil {
+			return nil, err
+		}
+		literalRoutes = append(literalRoutes, routes...)
 	}
-	literalRoutes = append(literalRoutes, doorRoutes...)
 	return sortedUniqueRoutes(append(literalRoutes, connectRoutes()...)), nil
 }
 
@@ -168,6 +169,8 @@ func connectRoutes() []route {
 	routes = append(routes, serviceRoutes(lpbsv1.File_landing_page_business_suite_v1_deployment_proto.Services().ByName("DeploymentService"))...)
 	routes = append(routes, serviceRoutes(lpbsv1.File_landing_page_business_suite_v1_docs_proto.Services().ByName("DocsService"))...)
 	routes = append(routes, serviceRoutesNamed(lpbsv1.File_landing_page_business_suite_v1_download_proto.Services().ByName("DownloadService"), "AuthorizeDownload", "ListDownloadApps", "CreateDownloadApp", "SaveDownloadApp", "DeleteDownloadApp")...)
+	routes = append(routes, serviceRoutes(lpbsv1.File_landing_page_business_suite_v1_app_list_proto.Services().ByName("AppListService"))...)
+	routes = append(routes, serviceRoutes(lpbsv1.File_landing_page_business_suite_v1_app_list_proto.Services().ByName("AppListReleaseService"))...)
 	return append(routes, serviceRoutes(measuresv1.File_landing_page_business_suite_v1_measures_measures_proto.Services().ByName("MeasuresService"))...)
 }
 

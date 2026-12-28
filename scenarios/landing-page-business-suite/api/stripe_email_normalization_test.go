@@ -20,7 +20,7 @@ func TestCheckoutSession_NormalizesEmail(t *testing.T) {
 	resetStripeTestData(t, db)
 
 	productID := upsertTestBundleProduct(t, db, "business_suite", "Business Suite", "prod_test", "production", 1000000, 0.001, "credits")
-	insertBundlePrice(t, db, productID, "price_email_test", "Test Plan", "pro", "month", "usd", 5000, false, "", 0, 0, "", 1000000, 0, 1, 10, "none", sessionTypeSubscription, map[string]interface{}{})
+	insertBundlePrice(t, db, productID, "price_email_test", "Test Plan", "pro", "month", "usd", 5000, false, "", 0, 0, "", 0, 0, 1, 10, "none", sessionTypeSubscription, map[string]interface{}{})
 
 	// Track what email was sent to Stripe
 	var receivedEmail string
@@ -169,28 +169,8 @@ func TestLookupCustomerID_CaseInsensitive(t *testing.T) {
 	db := setupTestDB(t)
 	resetStripeTestData(t, db)
 
-	// Create subscriptions table
-	_, err := db.Exec(`
-		DROP TABLE IF EXISTS subscriptions CASCADE;
-		CREATE TABLE subscriptions (
-			id SERIAL PRIMARY KEY,
-			subscription_id VARCHAR(255) UNIQUE NOT NULL,
-			customer_id VARCHAR(255),
-			customer_email VARCHAR(255),
-			status VARCHAR(50) NOT NULL,
-			plan_tier VARCHAR(50),
-			price_id VARCHAR(255),
-			bundle_key VARCHAR(100),
-			canceled_at TIMESTAMP,
-			billing_cycle_start INTEGER,
-			created_at TIMESTAMP DEFAULT NOW(),
-			updated_at TIMESTAMP DEFAULT NOW()
-		)
-	`)
-	require.NoError(t, err)
-
 	// Insert subscription with lowercase email
-	_, err = db.Exec(`
+	_, err := db.Exec(`
 		INSERT INTO subscriptions (subscription_id, customer_id, customer_email, status)
 		VALUES ($1, $2, $3, $4)
 	`, "sub_lookup_test", "cus_lookup_123", "lookup@example.com", "active")

@@ -6,9 +6,9 @@ import (
 )
 
 var Endpoints = []module.EndpointDescriptor{
-	{ID: "companion_install", Path: companionconnect.CompanionServiceInstallProcedure, Method: "POST", Summary: "Install Device Control companion", Category: "companion"},
-	{ID: "companion_inspect", Path: companionconnect.CompanionServiceInspectProcedure, Method: "POST", Summary: "Inspect Device Control companion", Category: "companion"},
-	{ID: "companion_upgrade", Path: companionconnect.CompanionServiceUpgradeProcedure, Method: "POST", Summary: "Upgrade Device Control companion", Category: "companion"},
-	{ID: "companion_revoke", Path: companionconnect.CompanionServiceRevokeProcedure, Method: "POST", Summary: "Revoke Device Control companion", Category: "companion"},
-	{ID: "companion_remove", Path: companionconnect.CompanionServiceRemoveProcedure, Method: "POST", Summary: "Remove Device Control companion", Category: "companion"},
+	{ID: "companion_install", Path: companionconnect.CompanionServiceInstallProcedure, Method: "POST", Summary: "Install a listed background program", Category: "companion"},
+	{ID: "companion_inspect", Path: companionconnect.CompanionServiceInspectProcedure, Method: "POST", Summary: "Inspect a listed background program", Category: "companion"},
+	{ID: "companion_upgrade", Path: companionconnect.CompanionServiceUpgradeProcedure, Method: "POST", Summary: "Upgrade a listed background program", Category: "companion"},
+	{ID: "companion_revoke", Path: companionconnect.CompanionServiceRevokeProcedure, Method: "POST", Summary: "Revoke a listed background program", Category: "companion"},
+	{ID: "companion_remove", Path: companionconnect.CompanionServiceRemoveProcedure, Method: "POST", Summary: "Remove a listed background program", Category: "companion"},
 }

@@ -2,13 +2,10 @@ package vps
 
 import (
 	"context"
-	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net"
-	"net/http"
 	"os"
 	"strings"
 	"time"
@@ -41,6 +38,9 @@ func ValidateUserPromptSecrets(manifest domain.CloudManifest, providedSecrets ma
 	}
 
 	var missing []domain.MissingSecretInfo
+	var authority *credentialauthority.Authority
+	var identity credentialauthority.Identity
+	authorityChecked := false
 	for _, secret := range manifest.Secrets.BundleSecrets {
 		if secret.Class != "user_prompt" {
 			continue // Not a user-provided secret
@@ -54,6 +54,19 @@ func ValidateUserPromptSecrets(manifest domain.CloudManifest, providedSecrets ma
 		key := promptSecretKey(secret)
 		if promptSecretProvided(secret, key, providedSecrets) {
 			continue
+		}
+		// A credential already provisioned through the local authority is a
+		// supplied value even when the caller did not repeat it on this run.
+		if !authorityChecked {
+			authorityChecked = true
+			if resolved, resolvedIdentity, err := deploymentCredentialIdentity(manifest); err == nil {
+				authority, identity = resolved, resolvedIdentity
+			}
+		}
+		if authority != nil {
+			if _, _, found, err := resolveUserPromptSecret(authority, identity, secret, providedSecrets); err == nil && found {
+				continue
+			}
 		}
 		missing = append(missing, missingPromptSecretInfo(secret, key))
 	}
@@ -174,8 +187,14 @@ func buildUserSecretMap(manifest domain.CloudManifest, providedSecrets map[strin
 	return out, nil
 }
 
+// openCredentialAuthority is where deploy credentials come from. Tests stand in
+// a private store so that none reads the operator's.
+var openCredentialAuthority = func() (*credentialauthority.Authority, error) {
+	return credentialauthority.Default()
+}
+
 func deploymentCredentialIdentity(manifest domain.CloudManifest) (*credentialauthority.Authority, credentialauthority.Identity, error) {
-	authority, authErr := credentialauthority.Default()
+	authority, authErr := openCredentialAuthority()
 	identity, identityErr := credentialauthority.ParseIdentity("vrooli/" + strings.TrimSpace(manifest.Scenario.ID))
 	if authErr != nil {
 		return nil, "", fmt.Errorf("initialize credential authority: %w", authErr)
@@ -399,73 +418,6 @@ func RunDeployPlanWithProgress(
 		result.FailedStep = execErr.ActionID
 	}
 	return result
-}
-
-func checkPublicHealth(ctx context.Context, url string, timeout time.Duration) error {
-	client := &http.Client{Timeout: timeout}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	if err != nil {
-		return fmt.Errorf("build public health request: %w", err)
-	}
-	resp, err := client.Do(req)
-	if err != nil {
-		return fmt.Errorf("public health check failed: %w", err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
-		body, _ := io.ReadAll(io.LimitReader(resp.Body, 1024))
-		msg := strings.TrimSpace(string(body))
-		if msg != "" {
-			return fmt.Errorf("public health check returned %s: %s", resp.Status, msg)
-		}
-		return fmt.Errorf("public health check returned %s", resp.Status)
-	}
-	return nil
-}
-
-var checkOriginHealthFunc = checkOriginHealth
-
-func checkOriginHealth(ctx context.Context, domain, host string, timeout time.Duration) error {
-	if strings.TrimSpace(domain) == "" {
-		return fmt.Errorf("origin health check failed: domain is empty")
-	}
-	ip, err := resolveHostIP(ctx, host)
-	if err != nil {
-		return fmt.Errorf("origin health check failed: resolve VPS host %q: %w", host, err)
-	}
-	targetURL := fmt.Sprintf("https://%s/health", domain)
-	dialer := &net.Dialer{Timeout: timeout}
-	transport := &http.Transport{
-		Proxy: http.ProxyFromEnvironment,
-		DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
-			return dialer.DialContext(ctx, network, net.JoinHostPort(ip, "443"))
-		},
-		TLSClientConfig: &tls.Config{
-			ServerName: strings.TrimSpace(domain),
-		},
-	}
-	client := &http.Client{
-		Timeout:   timeout,
-		Transport: transport,
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, targetURL, nil)
-	if err != nil {
-		return fmt.Errorf("origin health check failed: build request: %w", err)
-	}
-	resp, err := client.Do(req)
-	if err != nil {
-		return fmt.Errorf("origin health check failed for %s via %s: %w", domain, ip, err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
-		body, _ := io.ReadAll(io.LimitReader(resp.Body, 1024))
-		msg := strings.TrimSpace(string(body))
-		if msg != "" {
-			return fmt.Errorf("origin health check returned %s via %s: %s", resp.Status, ip, msg)
-		}
-		return fmt.Errorf("origin health check returned %s via %s", resp.Status, ip)
-	}
-	return nil
 }
 
 func resolveHostIP(ctx context.Context, host string) (string, error) {

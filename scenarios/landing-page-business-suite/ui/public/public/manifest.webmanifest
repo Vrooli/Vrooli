@@ -32,10 +32,10 @@
     }
   ],
   "lang": "en-US",
-  "name": "Silent Founder OS",
+  "name": "Vrooli",
   "orientation": "any",
   "scope": "../",
-  "short_name": "Silent Founder",
+  "short_name": "Vrooli",
   "start_url": "../",
   "theme_color": "#0b1728"
 }

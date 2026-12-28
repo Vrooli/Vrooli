@@ -471,140 +471,6 @@ describe('downloads.service', () => {
       expect(result.storefronts?.[0]?.badge).toBeUndefined();
     });
 
-    it('includes enabled platforms with required fields', () => {
-      const values: AppFormValues = {
-        ...buildDefaultAppValues(),
-        platforms: {
-          windows: windowsPlatform({
-            enabled: true,
-            artifactSource: 'direct',
-            artifactUrl: 'https://example.com/app.exe',
-            releaseVersion: '1.0.0',
-            releaseNotes: 'Initial release',
-          }),
-          mac: buildPlatformForm('mac'),
-          linux: buildPlatformForm('linux'),
-        },
-      };
-
-      const result = serializeApp(values);
-
-      expect(result.platforms).toHaveLength(1);
-      expect(result.platforms[0]).toMatchObject({
-        platform: 'windows',
-        artifact_source: 'direct',
-        artifact_url: 'https://example.com/app.exe',
-        release_version: '1.0.0',
-        release_notes: 'Initial release',
-        requires_entitlement: false,
-        metadata: { enabled: true },
-      });
-    });
-
-    it('excludes disabled platforms', () => {
-      const values: AppFormValues = {
-        ...buildDefaultAppValues(),
-        platforms: {
-          windows: windowsPlatform({
-            enabled: false,
-            artifactSource: 'direct',
-            artifactUrl: 'https://example.com/app.exe',
-            releaseVersion: '1.0.0',
-            releaseNotes: '',
-          }),
-          mac: buildPlatformForm('mac'),
-          linux: buildPlatformForm('linux'),
-        },
-      };
-
-      const result = serializeApp(values);
-
-      expect(result.platforms).toHaveLength(0);
-    });
-
-    it('excludes platforms without release version', () => {
-      const values: AppFormValues = {
-        ...buildDefaultAppValues(),
-        platforms: {
-          windows: windowsPlatform({
-            enabled: true,
-            artifactSource: 'direct',
-            artifactUrl: 'https://example.com/app.exe',
-            releaseVersion: '',
-            releaseNotes: '',
-          }),
-          mac: buildPlatformForm('mac'),
-          linux: buildPlatformForm('linux'),
-        },
-      };
-
-      const result = serializeApp(values);
-
-      expect(result.platforms).toHaveLength(0);
-    });
-
-    it('uses artifact_id for managed platforms', () => {
-      const values: AppFormValues = {
-        ...buildDefaultAppValues(),
-        platforms: {
-          windows: windowsPlatform({
-            enabled: true,
-            artifactSource: 'managed',
-            artifactUrl: '',
-            artifactId: '42',
-            checksum: 'a'.repeat(64),
-            releaseVersion: '1.0.0',
-            releaseNotes: '',
-          }),
-          mac: buildPlatformForm('mac'),
-          linux: buildPlatformForm('linux'),
-        },
-      };
-
-      const result = serializeApp(values);
-
-      expect(result.platforms).toHaveLength(1);
-      expect(result.platforms[0]?.artifact_id).toBe(42);
-      expect(result.platforms[0]?.artifact_url).toBe('');
-    });
-
-    it('preserves managed artifact checksum and omits incomplete managed identities', () => {
-      const values: AppFormValues = {
-        ...buildDefaultAppValues(),
-        platforms: {
-          windows: windowsPlatform({ enabled: true, artifactSource: 'managed', artifactId: '42', releaseVersion: '1.0.0', checksum: 'a'.repeat(64) }),
-          mac: windowsPlatform({ platform: 'mac', enabled: true, artifactSource: 'managed', artifactId: '43', releaseVersion: '1.0.0', checksum: '' }),
-          linux: buildPlatformForm('linux'),
-        },
-      };
-
-      const result = serializeApp(values);
-      expect(result.platforms).toHaveLength(1);
-      expect(result.platforms[0]?.checksum).toBe('a'.repeat(64));
-      expect(result.platforms[0]?.artifact_id).toBe(42);
-    });
-
-    it('excludes managed platforms without artifact_id', () => {
-      const values: AppFormValues = {
-        ...buildDefaultAppValues(),
-        platforms: {
-          windows: windowsPlatform({
-            enabled: true,
-            artifactSource: 'managed',
-            artifactUrl: '',
-            artifactId: '',
-            releaseVersion: '1.0.0',
-            releaseNotes: '',
-          }),
-          mac: buildPlatformForm('mac'),
-          linux: buildPlatformForm('linux'),
-        },
-      };
-
-      const result = serializeApp(values);
-
-      expect(result.platforms).toHaveLength(0);
-    });
   });
 
   describe('normalizePayload', () => {
@@ -632,7 +498,7 @@ describe('downloads.service', () => {
       expect(isFormDirty(current, original)).toBe(true);
     });
 
-    it('returns true when platform is enabled', () => {
+    it('ignores release changes when checking listing edits', () => {
       const original = buildDefaultAppValues('test');
       const current: AppFormValues = {
         ...original,
@@ -647,7 +513,8 @@ describe('downloads.service', () => {
         },
       };
 
-      expect(isFormDirty(current, original)).toBe(true);
+      expect(isFormDirty(current, original)).toBe(false);
+      expect(serializeApp(current)).not.toHaveProperty('platforms');
     });
 
     it('returns false when only whitespace differs', () => {
@@ -799,12 +666,10 @@ describe('downloads.service', () => {
         app_key: values.appKey,
         name: values.name,
         storefronts: serialized.storefronts,
-        platforms: serialized.platforms.map((asset) => ({
-          ...asset,
-          bundle_key: 'test-bundle',
-          app_key: values.appKey,
-          requires_entitlement: asset.requires_entitlement ?? false,
-        })),
+        platforms: [
+          createAsset({ platform: 'windows', artifact_source: 'managed', artifact_id: 42, checksum: '', release_version: '1.0.0' }),
+          createAsset({ platform: 'mac', artifact_source: 'managed', artifact_id: 43, checksum: 'a'.repeat(64), release_version: '1.0.0' }),
+        ],
       }]);
 
       expect(result.platformsConfigured).toBe(1);
@@ -973,22 +838,6 @@ describe('downloads.service', () => {
       expect(serializeApp(buildDefaultAppValues('web-console')).metadata?.signing_notice).toBeUndefined();
       const incomplete: AppFormValues = { ...buildDefaultAppValues('web-console'), signingNoticeEnabled: true, signingNoticeTitle: 'Only a title' };
       expect(serializeApp(incomplete).metadata?.signing_notice).toBeUndefined();
-    });
-
-    it('writes per-platform override and hide metadata, leaving inherit empty', () => {
-      const values: AppFormValues = {
-        ...buildDefaultAppValues('web-console'),
-        platforms: {
-          windows: shippedPlatform('windows', { signingNoticeMode: 'override', signingNoticeTitle: 'Windows build', signingNoticeBody: 'Unsigned.' }),
-          mac: shippedPlatform('mac', { signingNoticeMode: 'hide' }),
-          linux: shippedPlatform('linux'),
-        },
-      };
-
-      const platforms = serializeApp(values).platforms;
-      expect(platforms.find((entry) => entry.platform === 'windows')?.metadata).toMatchObject({ signing_notice: { enabled: true, title: 'Windows build' } });
-      expect(platforms.find((entry) => entry.platform === 'mac')?.metadata).toMatchObject({ signing_notice: { enabled: false } });
-      expect(platforms.find((entry) => entry.platform === 'linux')?.metadata?.signing_notice).toBeUndefined();
     });
 
     it('deserializes app-level defaults and per-platform suppression', () => {

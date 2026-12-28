@@ -14,6 +14,7 @@ import (
 	"github.com/vrooli/cli-core/cliapp"
 	accountsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/accounts"
 	accountsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/accounts/accounts_v1connect"
+	rentalv1 "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/rental"
 )
 
 type handlers struct {
@@ -140,11 +141,34 @@ func reviewReport(_ cliapp.OperationContext, response *accountsv1.ReviewDisconne
 	if len(response.GetConsequences()) == 0 {
 		return cliapp.OperationalReport{Status: []string{"Nothing there keeps charging."}}
 	}
-	out := []string{"These go on charging, out of sight here:"}
+	var charging, hidden []string
 	for _, c := range response.GetConsequences() {
-		out = append(out, fmt.Sprintf("%s · %s a month", c.GetSubject(), amount.Text(c.GetMonthly())))
+		if c.GetKind() == "keeps_charging" {
+			charging = append(charging, fmt.Sprintf("%s · %s a month", c.GetSubject(), amount.Text(c.GetMonthly())))
+		} else {
+			hidden = append(hidden, alsoHidden(c))
+		}
 	}
-	return cliapp.OperationalReport{Status: out}
+	var out []string
+	if len(charging) > 0 {
+		out = append([]string{"These go on charging, out of sight here:"}, charging...)
+	}
+	return cliapp.OperationalReport{Status: append(out, hidden...)}
+}
+
+// alsoHidden says what else goes out of sight with a provider.
+func alsoHidden(c *rentalv1.Consequence) string {
+	switch c.GetKind() {
+	case "task_unseen":
+		return fmt.Sprintf("Out of sight too: the task %s on %s", c.GetSubject(), c.GetDestination())
+	case "rounds_stop":
+		return fmt.Sprintf("Gets no more rented computers there: %s", c.GetSubject())
+	case "watcher_lost":
+		return "One of them keeps watch over your rentals. Pick another watcher."
+	case "tasks_unknown":
+		return "Not everything that runs there is known."
+	}
+	return strings.TrimSpace(strings.ReplaceAll(c.GetKind(), "_", " ") + " " + c.GetSubject())
 }
 
 func disconnectReport(_ cliapp.OperationContext, response *accountsv1.DisconnectResponse) cliapp.MutationReport {

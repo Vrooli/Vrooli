@@ -1,0 +1,156 @@
+{
+  "_metadata": {
+    "description": "What the first computer may do on a node, and who a change on it comes from.",
+    "module": "access",
+    "prd_ref": "OT-P1-009",
+    "priority": "P1",
+    "schema_version": "1.0.0"
+  },
+  "requirements": [
+    {
+      "id": "BRG-ACCESS-001",
+      "title": "Only a person there lifts a limit set there",
+      "status": "in_progress",
+      "prd_ref": "OT-P1-009",
+      "category": "security",
+      "criticality": "P1",
+      "description": "A limit that a person set at a node itself MUST only be lifted by a verified person there, never by the first computer or an agent. A question for more MUST be refused with a sentence when no such limit is in the way.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/access/service_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Question, answer, expiry, and when a question makes no sense"
+        },
+        {
+          "type": "test",
+          "ref": "api/handlers/access/module_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Who may ask and who may answer"
+        },
+        {
+          "type": "test",
+          "ref": "agent/internal/access/keeper_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "The question and the answer survive a restart"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/features/trust/ReceivedAsksPanel.test.tsx",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "The person sees who asks and why"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/features/trust/LimitPanel.test.tsx",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "The person sees, sets and lifts the limit"
+        },
+        {
+          "type": "test",
+          "ref": "../../internal/cli/vroolicli/node_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "The command there refuses agents and the first computer"
+        }
+      ]
+    },
+    {
+      "id": "BRG-ACCESS-003",
+      "title": "The first computer runs the others",
+      "status": "in_progress",
+      "prd_ref": "OT-P1-009",
+      "category": "security",
+      "criticality": "P1",
+      "description": "A first enrollment MUST default to full control unless narrower permissions are selected. Upgrades and startup recovery MUST preserve existing scopes and owner revisions, including empty grants. A limit set at either computer MUST apply immediately. A missing agent-side limit file adds no restriction. An unreadable file MUST mean look only. A joined computer MUST NOT get any right over the first computer or its neighbours.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/pairing/presets_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "What joining gives"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/registry/sqlite_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Legacy grants and owner revisions survive repeated and interrupted migrations"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/pairing/correlation_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Recovery preserves active limits and revoked keys. First enrollment retains its default and narrower choices."
+        },
+        {
+          "type": "test",
+          "ref": "api/startup_permissions_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "The relay rejects a write after migration and recovery of a stale pairing request"
+        },
+        {
+          "type": "test",
+          "ref": "agent/internal/limit/limit_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "What each limit allows, and a record that cannot be read"
+        },
+        {
+          "type": "test",
+          "ref": "agent/internal/channel/limit_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "One running agent: full, limited, lifted"
+        }
+      ]
+    },
+    {
+      "id": "BRG-ACCESS-002",
+      "title": "A change names its person",
+      "status": "in_progress",
+      "prd_ref": "OT-P1-009",
+      "category": "security",
+      "criticality": "P1",
+      "description": "A call that Bridge passes on for a person MUST be signed for that person, node, app, call and body, for one use. It MUST NOT count as the person at the computer that receives it.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "../../packages/api-core/nodecaller/nodecaller_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Wrong node, app, call, body, time or a second use is refused"
+        },
+        {
+          "type": "test",
+          "ref": "api/handlers/queue/scenario_push_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "What is signed"
+        },
+        {
+          "type": "test",
+          "ref": "agent/internal/channel/scenario_request_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "The agent marks each call it passes on"
+        },
+        {
+          "type": "test",
+          "ref": "agent/internal/exec/command_env_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "The mark reaches commands"
+        }
+      ]
+    }
+  ]
+}

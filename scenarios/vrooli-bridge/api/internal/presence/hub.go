@@ -290,7 +290,7 @@ func (h *Hub) Readiness(nodeID string) ReadinessFacts {
 	protocolCompatible := h.compat[nodeID].Dispatchable()
 	return ReadinessFacts{
 		HeartbeatFresh: heartbeatFresh, HeartbeatAge: age, ChannelHeld: channelHeld,
-		ProtocolCompatible: protocolCompatible, Dispatchable: h.onlineLocked(nodeID) && protocolCompatible,
+		ProtocolCompatible: protocolCompatible, Dispatchable: h.onlineLocked(nodeID) && protocolCompatible, OwnLimit: h.health[nodeID].OwnLimit,
 	}
 }
 

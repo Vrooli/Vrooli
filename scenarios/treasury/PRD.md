@@ -44,6 +44,7 @@
 - [x] OT-P1-006 | Kill switch | When an operator freezes a budget, a book or the whole scenario, the freeze should take effect before the next authorization rather than at the next settlement
 - [x] OT-P1-007 | Spend position without a ledger round-trip | The scenario should report remaining headroom per budget from its own authorization records, so an agent can plan without querying money-ledger
 - [x] OT-P1-008 | Durable external wallet receipt evidence | When an operator checks a Base native-USDC transaction for a Treasury wallet, the scenario should retain each check result and its exact provider-reported transfer observations for operator readback without creating a fiat posting or spending authority
+- [ ] OT-P1-009 | What agents may spend on rented computers | An agent may rent inside a weekly amount the owner chose, waits for the owner above it, and can reach no wallet or rail through it
 
 ### 🟢 P2 – Future / expansion
 

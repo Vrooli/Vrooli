@@ -371,14 +371,14 @@ func TestServiceOrderVerificationFailureVoidsWithoutCapture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := service.VerifyAndCapture(context.Background(), order.ID); err == nil || !strings.Contains(err.Error(), "void is pending") {
+	if _, err := service.VerifyAndCapture(context.Background(), order.ID); !errors.Is(err, commerce.ErrServiceOrderRecoveryPending) {
 		t.Fatalf("expected retryable void outcome, got %v", err)
 	}
 	pending, err := service.GetOrder(context.Background(), order.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if pending.State != commerce.ServiceOrderVerifyFailed {
+	if pending.State != commerce.ServiceOrderVerifyFailed || pending.CaptureID != "" || provider.captures != 0 || provider.voids != 1 {
 		t.Fatalf("failed void did not remain pending: %+v", pending)
 	}
 	result, err := service.VerifyAndCapture(context.Background(), order.ID)

@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/vrooli/platform-go/desktopowner"
+	"github.com/vrooli/platform-go/managedservice"
 	"vrooli-bridge/internal/onboard"
 	"vrooli-bridge/internal/registry"
 	internal "vrooli-bridge/internal/scenario"
@@ -130,6 +131,14 @@ func newServiceWithCatalog(registrySvc registry.Service, presence internal.Prese
 	}))
 }
 
+// missingGrant is a call that the limit of that computer does not allow. The limit
+// is set here, so asking again changes nothing until somebody lifts it here.
+type missingGrant struct{ scope string }
+
+func (missingGrant) Error() string {
+	return "this computer is limited here, and this needs more. Lift the limit on the computer's page first"
+}
+
 func admit(catalog scopecatalog.Catalog, catalogErr error, request internal.Request, node internal.TargetNode) error {
 	// Desktop browser procedures use the same authenticated owner and
 	// non-revoked connected-node boundary as InteractiveDesktopService.
@@ -138,24 +147,47 @@ func admit(catalog scopecatalog.Catalog, catalogErr error, request internal.Requ
 		return admitDesktopProcedure(request, node)
 	}
 
+	// A program Bridge itself installed is not a scenario on that node. Its row
+	// names the calls that may be made, so no wider node scope is needed.
+	if _, allowed, claimed := managedservice.ForCall(request.Scenario, request.Service, request.Method, request.HTTPPath, request.HTTPMethod); claimed {
+		if !allowed || request.Actor != "owner" && !request.App || node.Revoked || node.ID != request.NodeID {
+			return fmt.Errorf("%s/%s is not authorized for this target", request.Service, request.Method)
+		}
+		return nil
+	}
+
 	if catalogErr != nil {
 		return fmt.Errorf("scenario proxy catalog unavailable: %w", catalogErr)
 	}
+	value, governed := declaredScope(catalog, request)
+	if !governed {
+		return fmt.Errorf("scenario procedure %s/%s is not governed", request.Service, request.Method)
+	}
+	required, ok := scopecatalog.TransportScope(value)
+	if !ok || !scopecatalog.Resolve(node.Scopes, value) || !scopecatalog.Resolve(node.Scopes, required) {
+		return missingGrant{scope: value}
+	}
+	// run_eligible controls prompt-manager action invocation. Owner
+	// identity is established by the HTTP handler; the node namespace grant
+	// and Bridge transport grant authorize this proxy call.
+	return nil
+}
+
+// declaredScope is what the scenario's own manifest asks for a call: the scope of
+// its command, or of an RPC that has no command and declares an effect.
+func declaredScope(catalog scopecatalog.Catalog, request internal.Request) (string, bool) {
 	serviceName := request.Service[strings.LastIndex(request.Service, ".")+1:]
 	for _, scope := range catalog.Scopes {
-		if scope.Scenario != request.Scenario || scope.Service != serviceName || scope.Method != request.Method {
-			continue
+		if scope.Scenario == request.Scenario && scope.Service == serviceName && scope.Method == request.Method {
+			return scope.Value, true
 		}
-		required, ok := scopecatalog.TransportScope(scope.Value)
-		if !ok || !scopecatalog.Resolve(node.Scopes, scope.Value) || !scopecatalog.Resolve(node.Scopes, required) {
-			return fmt.Errorf("target node lacks scope %s for %s.%s", scope.Value, request.Service, request.Method)
-		}
-		// run_eligible controls prompt-manager action invocation. Owner
-		// identity is established by the HTTP handler; the node namespace grant
-		// and Bridge transport grant authorize this proxy call.
-		return nil
 	}
-	return fmt.Errorf("scenario procedure %s/%s is not governed", request.Service, request.Method)
+	for _, omitted := range catalog.OmittedResolutions {
+		if omitted.Effect != "" && omitted.Scenario == request.Scenario && omitted.Service == serviceName && omitted.Method == request.Method {
+			return omitted.Scope, true
+		}
+	}
+	return "", false
 }
 
 // Admit only calls used by the desktop session UI. WebRTC signaling is

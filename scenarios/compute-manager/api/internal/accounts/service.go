@@ -67,13 +67,20 @@ type Costs interface {
 	ByProvider(ctx context.Context) (map[string]*sharedv1.Money, error)
 }
 
+// Rentals is what was rented, and what else a provider takes out of sight with
+// it.
+type Rentals interface {
+	reconcile.Rentals
+	OutOfSight(ctx context.Context, providerID string, others []string) ([]*rentalv1.Consequence, error)
+}
+
 // Service is the one place that knows what a person allowed at a provider.
 type Service struct {
 	Repo      Repository
 	Keys      Keys
 	Providers *provider.Registry
 	Reconcile *reconcile.Service
-	Rentals   reconcile.Rentals
+	Rentals   Rentals
 	// Costs may be nil. Then an account shows no amount.
 	Costs Costs
 	// Publisher asks the person on the phone. It may be nil.
@@ -585,7 +592,8 @@ func (s *Service) mustEnd(ctx context.Context, p Provider) (string, error) {
 	return fmt.Sprintf("%s Without the key we could not end that at %s. End it first, or disconnect afterwards.", strings.Join(said, " "), p.Name), nil
 }
 
-// ReviewDisconnect names what goes on charging out of sight.
+// ReviewDisconnect names what goes on charging out of sight, and what else goes
+// out of sight with it.
 func (s *Service) ReviewDisconnect(ctx context.Context, providerID string) ([]*rentalv1.Consequence, string, error) {
 	p, _, err := s.load(ctx, providerID)
 	if err != nil {
@@ -610,12 +618,18 @@ func (s *Service) ReviewDisconnect(ctx context.Context, providerID string) ([]*r
 	if err != nil {
 		return nil, "", err
 	}
+	var others []string
 	for _, f := range found {
 		if f.GoneAt.IsZero() {
 			add(f.PublicID(), f.Name, f.Monthly)
+			others = append(others, f.PublicID())
 		}
 	}
-	return out, blocked, nil
+	hidden, err := s.Rentals.OutOfSight(ctx, p.ID, others)
+	if err != nil {
+		return nil, "", err
+	}
+	return append(out, hidden...), blocked, nil
 }
 
 // Disconnect stops using the provider. Its record and everything it cost stay, and connecting again brings the computers back.

@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/encoding/protojson"
@@ -125,15 +126,12 @@ func PlanFromProto(msg *plansv1.ExecutablePlan) (*execplan.Plan, error) {
 		return nil, err
 	}
 	// protojson encodes 64-bit integers as strings; the domain JSON carries
-	// numbers. Normalise the two uint64 fields before decoding.
+	// numbers. Normalise the uint64 fields before decoding.
 	var generic map[string]any
 	if err := json.Unmarshal(raw, &generic); err != nil {
 		return nil, err
 	}
-	numberField(generic, "desired_revision")
-	if target, ok := generic["target"].(map[string]any); ok {
-		numberField(target, "enrollment_generation")
-	}
+	numberFields(generic, "desired_revision", "enrollment_generation")
 	normalised, err := json.Marshal(generic)
 	if err != nil {
 		return nil, err
@@ -145,9 +143,22 @@ func PlanFromProto(msg *plansv1.ExecutablePlan) (*execplan.Plan, error) {
 	return &plan, nil
 }
 
-func numberField(obj map[string]any, key string) {
-	if s, ok := obj[key].(string); ok {
-		obj[key] = json.Number(s)
+// numberFields turns the named fields back into numbers, at every depth: a
+// handoff carries a revision and a target of its own.
+func numberFields(value any, names ...string) {
+	switch typed := value.(type) {
+	case map[string]any:
+		for key, field := range typed {
+			if text, ok := field.(string); ok && slices.Contains(names, key) {
+				typed[key] = json.Number(text)
+				continue
+			}
+			numberFields(field, names...)
+		}
+	case []any:
+		for _, item := range typed {
+			numberFields(item, names...)
+		}
 	}
 }
 

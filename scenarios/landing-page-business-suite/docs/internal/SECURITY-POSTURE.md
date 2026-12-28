@@ -32,7 +32,6 @@ The user-facing security surface is also covered by `docs/reference/SECURITY.md`
                   │
                   ├── /api/v1/admin/remote-profiles{,/{id}/test,/{id}/proxy},
                   │   /api/v1/admin/download-artifacts/{presign-upload,commit},
-                  │   /api/v1/admin/download-assets/apply,
                   │   /api/v1/deploy-readiness
                   │   (requireAdminOrService — admin cookie OR service bearer)
                   │

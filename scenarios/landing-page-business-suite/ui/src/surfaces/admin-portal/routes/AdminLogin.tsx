@@ -136,12 +136,11 @@ export function AdminLogin() {
 
   if (step === 'second-factor') {
     return (
-      <AuthPageLayout pageTitle="Two-factor verification" chrome="minimal" stepKey="admin-mfa">
+      <AuthPageLayout pageTitle="Two-factor verification" stepKey="admin-mfa">
         <form className="auth-step" onSubmit={onSecondFactor} noValidate aria-busy={isLoading}>
           <button type="button" className="auth-back" onClick={() => { setStep('credentials'); setFailure(null); setPassword(''); }}>
             <ArrowLeft aria-hidden="true" />Back
           </button>
-          <span className="auth-badge" aria-hidden="true"><ShieldCheck /></span>
           <header className="auth-head">
             <h1>Two-factor verification</h1>
             <p>{useRecovery ? 'Enter one of the recovery codes you saved when you turned on two-factor authentication.' : 'Enter the 6-digit code from your authenticator app.'}</p>
@@ -187,16 +186,16 @@ export function AdminLogin() {
             disabled={isLoading || (useRecovery ? recoveryCode.trim().length < 10 : code.length !== 6)}
             data-testid="admin-mfa-submit"
           >
-            {isLoading ? <><span className="site-spinner" aria-hidden="true" />Verifying…</> : <>Verify and sign in<ArrowRight aria-hidden="true" /></>}
+            {isLoading ? <><span className="site-spinner" aria-hidden="true" />Verifying…</> : <>Verify and sign in</>}
           </button>
           {isPasskeySupported() && !useRecovery && (
-            <button type="button" className="auth-link auth-toggle" onClick={() => { void signInWithPasskey(); }} disabled={isLoading || passkeyLoading} data-testid="admin-passkey-sign-in">
+            <button type="button" className="auth-link" onClick={() => { void signInWithPasskey(); }} disabled={isLoading || passkeyLoading} data-testid="admin-passkey-sign-in">
               <KeyRound aria-hidden="true" />{passkeyLoading ? 'Checking passkey…' : 'Use a passkey instead'}
             </button>
           )}
           <button
             type="button"
-            className="auth-link auth-toggle"
+            className="auth-link"
             onClick={() => { setUseRecovery(!useRecovery); setFailure(null); }}
           >
             <KeyRound aria-hidden="true" />{useRecovery ? 'Use authenticator app instead' : 'Use a recovery code'}
@@ -207,9 +206,8 @@ export function AdminLogin() {
   }
 
   return (
-    <AuthPageLayout pageTitle="Admin sign-in" chrome="minimal" stepKey="admin-credentials">
+    <AuthPageLayout pageTitle="Admin sign-in" stepKey="admin-credentials">
       <form className="auth-step" onSubmit={onCredentials} noValidate aria-busy={isLoading}>
-        <span className="auth-badge" aria-hidden="true"><Lock /></span>
         <header className="auth-head">
           <h1>Admin sign-in</h1>
           <p>Manage your site, pricing, and customers.</p>
@@ -266,9 +264,9 @@ export function AdminLogin() {
         {alert}
 
         <button type="submit" className="button button-primary auth-submit" data-testid="admin-login-submit" disabled={isLoading || failure?.kind === 'locked'}>
-          {isLoading ? <><span className="site-spinner" aria-hidden="true" />Signing in…</> : <>Sign in<ArrowRight aria-hidden="true" /></>}
+          {isLoading ? <><span className="site-spinner" aria-hidden="true" />Signing in…</> : <>Sign in</>}
         </button>
-        <p className="auth-fineprint auth-fineprint-center"><ShieldCheck aria-hidden="true" />Administrator access only. Sign-in attempts are rate-limited and logged.</p>
+        <p className="auth-fineprint"><ShieldCheck aria-hidden="true" />Administrator access only. Sign-in attempts are rate-limited and logged.</p>
       </form>
     </AuthPageLayout>
   );
