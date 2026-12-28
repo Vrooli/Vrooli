@@ -3,6 +3,7 @@
   "receipts": [
     {
       "platform": "linux",
+      "condition": "cpu",
       "node": "swarminator",
       "os_version": "Ubuntu 24.04.4 LTS",
       "architecture": "amd64",
@@ -17,7 +18,9 @@
           "disk_mb": 3142.963538169861,
           "cost_micros": 0,
           "source": "route-ops measure ollama 2026-12-22T01:41:25Z",
-          "measured_at": "2026-12-22T01:41:25.238737366Z"
+          "measured_at": "2026-12-22T01:41:25.238737366Z",
+          "platform": "linux/amd64",
+          "condition": "cpu"
         },
         {
           "route_id": "qwen3-vl:4b",
@@ -27,7 +30,9 @@
           "disk_mb": 3142.963538169861,
           "cost_micros": 0,
           "source": "route-ops measure ollama 2026-12-22T01:41:25Z",
-          "measured_at": "2026-12-22T01:41:25.268328638Z"
+          "measured_at": "2026-12-22T01:41:25.268328638Z",
+          "platform": "linux/amd64",
+          "condition": "cpu"
         },
         {
           "route_id": "qwen3-vl:4b",
@@ -37,7 +42,9 @@
           "disk_mb": 3142.963538169861,
           "cost_micros": 0,
           "source": "route-ops measure ollama 2026-12-22T01:41:25Z",
-          "measured_at": "2026-12-22T01:41:25.253810283Z"
+          "measured_at": "2026-12-22T01:41:25.253810283Z",
+          "platform": "linux/amd64",
+          "condition": "cpu"
         },
         {
           "route_id": "whisper-large-v3-turbo",
@@ -47,7 +54,9 @@
           "disk_mb": 1549.2966413497925,
           "cost_micros": 0,
           "source": "route-ops measure whisper-server 2026-12-22T01:39:10Z",
-          "measured_at": "2026-12-22T01:39:41.780691909Z"
+          "measured_at": "2026-12-22T01:39:41.780691909Z",
+          "platform": "linux/amd64",
+          "condition": "cpu"
         },
         {
           "route_id": "whisper-large-v3-turbo",
@@ -57,7 +66,9 @@
           "disk_mb": 1549.2966413497925,
           "cost_micros": 0,
           "source": "route-ops measure whisper-server 2026-12-22T01:39:10Z",
-          "measured_at": "2026-12-22T01:39:41.801114323Z"
+          "measured_at": "2026-12-22T01:39:41.801114323Z",
+          "platform": "linux/amd64",
+          "condition": "cpu"
         },
         {
           "route_id": "whisper-large-v3-turbo",
@@ -67,7 +78,9 @@
           "disk_mb": 1549.2966413497925,
           "cost_micros": 0,
           "source": "route-ops measure whisper-server 2026-12-22T01:39:10Z",
-          "measured_at": "2026-12-22T01:39:41.794692943Z"
+          "measured_at": "2026-12-22T01:39:41.794692943Z",
+          "platform": "linux/amd64",
+          "condition": "cpu"
         },
         {
           "route_id": "whisper-medium",
@@ -77,7 +90,9 @@
           "disk_mb": 1462.710436820984,
           "cost_micros": 0,
           "source": "route-ops measure whisper-server 2026-12-22T01:38:49Z",
-          "measured_at": "2026-12-22T01:39:10.742926662Z"
+          "measured_at": "2026-12-22T01:39:10.742926662Z",
+          "platform": "linux/amd64",
+          "condition": "cpu"
         },
         {
           "route_id": "whisper-medium",
@@ -87,7 +102,9 @@
           "disk_mb": 1462.710436820984,
           "cost_micros": 0,
           "source": "route-ops measure whisper-server 2026-12-22T01:38:49Z",
-          "measured_at": "2026-12-22T01:39:10.782043004Z"
+          "measured_at": "2026-12-22T01:39:10.782043004Z",
+          "platform": "linux/amd64",
+          "condition": "cpu"
         },
         {
           "route_id": "whisper-medium",
@@ -97,7 +114,9 @@
           "disk_mb": 1462.710436820984,
           "cost_micros": 0,
           "source": "route-ops measure whisper-server 2026-12-22T01:38:49Z",
-          "measured_at": "2026-12-22T01:39:10.766672016Z"
+          "measured_at": "2026-12-22T01:39:10.766672016Z",
+          "platform": "linux/amd64",
+          "condition": "cpu"
         },
         {
           "route_id": "whisper-small",
@@ -107,7 +126,9 @@
           "disk_mb": 465.01347255706787,
           "cost_micros": 0,
           "source": "route-ops measure whisper-server 2026-12-22T01:38:36Z",
-          "measured_at": "2026-12-22T01:38:44.305440682Z"
+          "measured_at": "2026-12-22T01:38:44.305440682Z",
+          "platform": "linux/amd64",
+          "condition": "cpu"
         },
         {
           "route_id": "whisper-small",
@@ -117,7 +138,9 @@
           "disk_mb": 465.01347255706787,
           "cost_micros": 0,
           "source": "route-ops measure whisper-server 2026-12-22T01:38:36Z",
-          "measured_at": "2026-12-22T01:38:44.337641922Z"
+          "measured_at": "2026-12-22T01:38:44.337641922Z",
+          "platform": "linux/amd64",
+          "condition": "cpu"
         },
         {
           "route_id": "whisper-small",
@@ -127,7 +150,9 @@
           "disk_mb": 465.01347255706787,
           "cost_micros": 0,
           "source": "route-ops measure whisper-server 2026-12-22T01:38:36Z",
-          "measured_at": "2026-12-22T01:38:44.329894818Z"
+          "measured_at": "2026-12-22T01:38:44.329894818Z",
+          "platform": "linux/amd64",
+          "condition": "cpu"
         }
       ]
     }

@@ -14,7 +14,7 @@ wrapper around SpeechBrain's ECAPA-TDNN speaker-embedding model.
 | Input sample rate | **16000 Hz** (mono) |
 | Reported EER | 0.8% on VoxCeleb1-test (cleaned) |
 | Verification | **Max** cosine similarity across all enrollment clips in the profile, vs. a caller-supplied threshold |
-| Device | GPU (CUDA) when an NVIDIA GPU is detected; downgrades to CPU automatically otherwise. Reported by `/v1/info` (`device`, `torch_version`, `cuda_available`). |
+| Device | CUDA or CPU according to managed placement. Reported by `/v1/info` (`device`, `torch_version`, `cuda_available`). |
 
 A profile is **one identity holding N labeled enrollment clips**; enroll appends
 a clip with its own embedding. Both enroll and verify embed only the **voiced**
@@ -57,8 +57,9 @@ http://localhost:11452
 
 The host port is `11452` (in the AI-services `11xxx` range, declared in
 `resources/speaker-verification/resource.json`).
-The container listens on port `8000`. The base URL is exported to other
-scenarios as `SPEAKER_VERIFICATION_URL`.
+The public edge reaches the private worker through a Unix bridge. Scenarios
+receive the public URL as `SPEAKER_VERIFICATION_URL`. When GPU admission is
+unavailable the edge returns HTTP 503 with `Retry-After` before inference.
 
 ## Audio Input
 
@@ -67,6 +68,10 @@ PCM, ...). The server decodes via `torchaudio`, falling back to `ffmpeg` for
 container formats torchaudio cannot read directly, then resamples to 16 kHz mono
 before embedding. The audio-tools browser embed sends WebM/Opus, which is
 handled by the ffmpeg path.
+
+On CPU, detector initialization preserves the host's PyTorch thread limit
+up to the two-core service budget. Check `torch_threads` on `/v1/info` after
+warmup. This is the intra-op limit, not the number of admitted requests.
 
 On CPU, enrollment and verification share one serial queue while extraction
 uses a separate serial queue. Each queue admits up to four requests, including
@@ -274,6 +279,19 @@ The resource reads profiles when the request begins inference and computes the
 voiced embedding once. When every ID is missing or blank, it returns only nulls
 without decoding or embedding audio. Each non-null entry's `duration_ms`
 measures elapsed request work, including the shared inference.
+
+### Shared separation for streaming
+
+When `/v1/info` advertises `stream_extraction_batch`, send a multipart POST to
+`/v1/extract-batch` with `profile_ids` in the verification batch format and one
+`audio` file of at most two seconds. Separation and source embeddings run once
+per request. The ordered `results` array contains null for unavailable profiles
+and otherwise returns `profile_id`, `matched` and `audio`. Duplicate IDs share
+a decision. If every enrollment is unavailable, the service returns nulls
+without decoding or separating the window. Audio is base64
+canonical PCM for matches and an empty string for nonmatches. Every candidate
+still requires verification against the requested profile and policy threshold.
+No source audio or embeddings are cached across requests.
 
 ### Extract (Target-Speaker Extraction)
 

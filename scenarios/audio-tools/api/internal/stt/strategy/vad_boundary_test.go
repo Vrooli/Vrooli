@@ -336,3 +336,88 @@ func TestVADOnlyForcedCutsOfferHistoryRetry(t *testing.T) {
 	require.Equal(t, "Vrooli", *prov.requests[1].PromptWithoutHistory)
 	require.Nil(t, prov.requests[2].PromptWithoutHistory)
 }
+
+func TestDictationRepeatedPrefixUsesActualAudioOverlap(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		pause   bool
+		preRoll int
+		want    string
+	}{
+		{"pause with configured padding", true, 400, "check the lock again"},
+		{"continuous without shared samples", false, 0, "check the lock again"},
+		{"short overlap cannot explain three words", false, 100, "check the lock again"},
+		{"continuous shared audio", false, 400, "again"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			audio := testaudio.SineSamples(440, 2200)
+			if tc.pause {
+				audio = append(audio, testaudio.SilenceSamples(700)...)
+			}
+			audio = append(audio, testaudio.SineSamples(660, 2100)...)
+			prov := &recorderProvider{replies: []string{"check the lock", "check the lock again"}}
+			strat := &strategy.VADSegmenter{Provider: prov, MaxSegmentMs: 4000, SilenceMs: 600, TrailingPadMs: 300, PreRollMs: tc.preRoll, InitialPromptWords: 5}
+			events := runStrategy(t, t.Context(), strat, sttchain.StreamStart{Dictation: true}, chunksFrom(audio))
+			var segments []*sttchain.SegmentEvent
+			var final string
+			for _, e := range events {
+				if e.Segment != nil {
+					segments = append(segments, e.Segment)
+				}
+				if e.Done != nil {
+					final = e.Done.FinalText
+				}
+			}
+			require.Len(t, segments, 2)
+			require.Equal(t, !tc.pause && tc.preRoll > 0, segments[1].StartSample < segments[0].EndSample)
+			require.Equal(t, tc.want, segments[1].Text)
+			require.Equal(t, "check the lock "+tc.want, final)
+		})
+	}
+}
+
+func TestDictationOverlapRespectsNewWordTiming(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		start   float64
+		partial bool
+		want    string
+	}{
+		{"shared echo", .05, false, "again"},
+		{"independent repeat", .45, false, "cancel again"},
+		{"incomplete timing", .45, true, "again"},
+		{"outside audio", 8, false, "again"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := sttmocks.NewFakeProvider(sttchain.TierLocal, sttchain.ProviderTraits{Batch: true})
+			calls := 0
+			p.TranscribeFn = func(context.Context, sttchain.Request) (*sttchain.Result, error) {
+				calls++
+				if calls == 1 {
+					return &sttchain.Result{Text: "Never cancel"}, nil
+				}
+				return &sttchain.Result{Text: "cancel again", WordTimingsPartial: tc.partial, Words: []sttchain.TimedWord{
+					{Word: "cancel", Start: tc.start, End: tc.start + .1},
+					{Word: "again", Start: tc.start + .12, End: tc.start + .25},
+				}}, nil
+			}
+			strat := &strategy.VADSegmenter{Provider: p, MaxSegmentMs: 4000, PreRollMs: 400}
+			events := runStrategy(t, t.Context(), strat, sttchain.StreamStart{Dictation: true}, chunksFrom(testaudio.SineSamples(440, 4500)))
+			segments, _, final := segmentsAndFinal(t, events)
+			require.Equal(t, []string{"Never cancel", tc.want}, segments)
+			require.Equal(t, "Never cancel "+tc.want, final)
+		})
+	}
+}
+
+func TestVADDoesNotPrimeNextSegmentWithSingleWordLoop(t *testing.T) {
+	first := "Check the " + strings.TrimSpace(strings.Repeat("office Office. ", 10))
+	prov := &recorderProvider{replies: []string{first, "Check the garden."}}
+	strat := &strategy.VADSegmenter{Provider: prov, MaxSegmentMs: 2400, InitialPromptWords: 20}
+	events := runStrategy(t, t.Context(), strat, sttchain.StreamStart{InitialPrompt: "Vrooli", Dictation: true}, chunksFrom(testaudio.SineSamples(440, 4800)))
+	_, _, final := segmentsAndFinal(t, events)
+	require.Equal(t, first+" Check the garden.", final)
+	require.Len(t, prov.requests, 2)
+	require.Equal(t, "Vrooli", prov.requests[1].InitialPrompt)
+	require.Nil(t, prov.requests[1].PromptWithoutHistory)
+}

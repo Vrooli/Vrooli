@@ -1,7 +1,10 @@
 package strategy
 
 import (
+	"bytes"
 	"context"
+	"fmt"
+	"math"
 	"strings"
 
 	"audio-tools/internal/logx"
@@ -15,13 +18,15 @@ import (
 // strategy can therefore serve concurrent streams without sharing audio,
 // cursors, agreement history, or provider attribution.
 type overlapAgreeSession struct {
-	strategy *OverlapAgree
-	ctx      context.Context
-	start    sttchain.StreamStart
-	chunks   <-chan sttchain.AudioChunk
-	events   chan<- sttchain.StreamEvent
-	cursor   *sttchain.ConsumptionCursor
-	logger   logx.Logger
+	strategy       *OverlapAgree
+	segmentOrdinal int
+	emittedThrough int64
+	ctx            context.Context
+	start          sttchain.StreamStart
+	chunks         <-chan sttchain.AudioChunk
+	events         chan<- sttchain.StreamEvent
+	cursor         *sttchain.ConsumptionCursor
+	logger         logx.Logger
 
 	pcm                         []byte
 	committedAudioBytes         int
@@ -82,8 +87,7 @@ func (s *overlapAgreeSession) run() error {
 			s.neuralFinalDrain = true
 			if len(s.pcm)-s.committedAudioBytes > 0 {
 				if flushCtx, cancel, ok := bestEffortTailContext(s.ctx); ok {
-					absoluteStartSample := s.baseSample + int64(s.committedAudioBytes/overlapSampleBytes)
-					s.committed, _ = flushOverlapTail(flushCtx, s.pcm, s.committedAudioBytes, absoluteStartSample, s.committed, s.vadScan.hasVoiced, s.transcribeWith, s.events)
+					_ = s.flushOverlapTail(flushCtx)
 					cancel()
 				}
 			}
@@ -92,9 +96,7 @@ func (s *overlapAgreeSession) run() error {
 		case ch, ok := <-s.chunks:
 			if !ok {
 				s.neuralFinalDrain = true
-				absoluteStartSample := s.baseSample + int64(s.committedAudioBytes/overlapSampleBytes)
-				var err error
-				s.committed, err = flushOverlapTail(s.ctx, s.pcm, s.committedAudioBytes, absoluteStartSample, s.committed, s.vadScan.hasVoiced, s.transcribeWith, s.events)
+				err := s.flushOverlapTail(s.ctx)
 				s.emitDone()
 				return err
 			}
@@ -121,8 +123,8 @@ func (s *overlapAgreeSession) emitDone() {
 
 func (s *overlapAgreeSession) transcribeWith(callCtx context.Context, audio []byte) (*sttchain.Result, error) {
 	prompt := s.start.InitialPrompt
-	if s.committed != "" {
-		prompt = strings.TrimSpace(prompt + " " + voice.LastNWords(s.committed, maxPromptOverlapWords))
+	if history := voice.PromptHistory(s.committed, maxPromptOverlapWords); history != "" {
+		prompt = strings.TrimSpace(prompt + " " + history)
 	}
 	req := sttchain.Request{
 		Audio: audio, Format: s.start.InputFormat, Language: s.start.Language, InitialPrompt: prompt,
@@ -143,25 +145,60 @@ func (s *overlapAgreeSession) transcribe(audio []byte) (*sttchain.Result, error)
 	return s.transcribeWith(s.ctx, audio)
 }
 
-func (s *overlapAgreeSession) emitSegment(text string, result *sttchain.Result) {
-	s.events <- sttchain.StreamEvent{Kind: sttchain.StreamEventSegment, Segment: &sttchain.SegmentEvent{
-		Text:             text,
-		StartSample:      s.baseSample + int64(s.committedAudioBytes/overlapSampleBytes),
+func (s *overlapAgreeSession) emitSegment(text string, result *sttchain.Result, rightEdge int) {
+	start := s.baseSample + int64(s.committedAudioBytes/overlapSampleBytes)
+	end := s.baseSample + int64(rightEdge/overlapSampleBytes)
+	s.segmentOrdinal++
+	seg := &sttchain.SegmentEvent{
+		Text: text, StartSample: start, Generation: s.start.Generation,
+		SegmentID:        fmt.Sprintf("%s:%d:overlap:%d", s.start.SessionID, s.start.Generation, s.segmentOrdinal),
 		Words:            timedWordsForUniqueSpan(text, result.Words),
 		DetectedLanguage: result.DetectedLanguage, ProviderTier: result.Tier, ProviderID: result.ProviderID, ModelID: result.ModelID,
 		LatencyMs: float64(result.Latency.Milliseconds()), Confidence: result.Confidence,
-	}}
+	}
+	s.bindSegmentAudio(seg, result, rightEdge, start, end)
+	s.events <- sttchain.StreamEvent{Kind: sttchain.StreamEventSegment, Segment: seg}
 }
 
-func (s *overlapAgreeSession) wordEndBytes(words []sttchain.TimedWord, n int) int {
-	if n <= 0 || n > len(words) {
-		return -1
+// Never reuse earlier speaker evidence for a new commit. If a growing
+// window has no trustworthy alignment, reserve its entire range and
+// leave EndSample unset so timeline lookup cannot authorize the text.
+func (s *overlapAgreeSession) bindSegmentAudio(seg *sttchain.SegmentEvent, result *sttchain.Result, rightEdge int, start, end int64) {
+	previous := s.emittedThrough
+	s.emittedThrough = max(previous, end)
+	if end <= start || (rightEdge-s.committedAudioBytes)%overlapSampleBytes != 0 {
+		return
 	}
-	endSec := words[n-1].End
-	if endSec <= 0 {
-		return -1
+	pcm := s.pcm[s.committedAudioBytes:rightEdge]
+	if start >= previous && strings.TrimSpace(seg.Text) == strings.TrimSpace(result.Text) {
+		seg.EndSample = end
+		seg.Audio = bytes.Clone(pcm)
+		return
 	}
-	return int(endSec*float64(s.strategy.SampleRate)) * overlapSampleBytes
+	rate := float64(s.strategy.SampleRate)
+	// seg.Words is a private copy of a unique lexical match. Validate
+	// every neighboring word before using its boundaries for isolation.
+	if len(seg.Words) == 0 || len(completeWordTimings(result, float64(end-start)/rate)) == 0 {
+		return
+	}
+	left := int64(math.Ceil(seg.Words[0].Start * rate))
+	right := int64(math.Floor(seg.Words[len(seg.Words)-1].End * rate))
+	if left >= right || start+left < previous || right > end-start {
+		return
+	}
+	seg.StartSample = start + left
+	seg.EndSample = start + right
+	seg.AlignmentQuality = "approximate"
+	seg.Audio = bytes.Clone(pcm[left*overlapSampleBytes : right*overlapSampleBytes])
+	// The new PCM origin is the first retained sample of this span.
+	offset := float64(left) / rate
+	duration := float64(right-left) / rate
+	for i := range seg.Words {
+		w := &seg.Words[i]
+		w.Start = max(0, w.Start-offset)
+		w.End = min(duration, w.End-offset)
+	}
+	s.emittedThrough = seg.EndSample
 }
 
 func (s *overlapAgreeSession) scanVADBoundary() int {
@@ -279,13 +316,8 @@ func (s *overlapAgreeSession) processIteration(rightEdge int) {
 		return
 	}
 	s.lastTier, s.lastProviderID, s.lastModelID = res.Tier, res.ProviderID, res.ModelID
-	postForce := cleanPostForceBoundary{
-		strategy: s.strategy, pcm: s.pcm, rightEdge: rightEdge,
-		committedAudioBytes: &s.committedAudioBytes, committed: &s.committed, result: res,
-		forceRetryAfterBytes: &s.forceRetryAfterBytes, events: s.events, emitSegment: s.emitSegment,
-		compactConsumed: s.compactConsumed, recent: &s.recent, lastAdvanced: &s.lastAdvanced, stallRejects: &s.stallRejects,
-	}
-	if postForce.handle() {
+	if s.postForceBoundary() {
+		s.commitPostForce(res, rightEdge)
 		return
 	}
 	s.recent = append(s.recent, hypothesis{text: res.Text, words: res.Words})
@@ -305,7 +337,7 @@ func (s *overlapAgreeSession) processIteration(rightEdge int) {
 		lastAdvanced: &s.lastAdvanced, stallRejects: &s.stallRejects, forceRetryAfterBytes: &s.forceRetryAfterBytes,
 		lastTier: &s.lastTier, lastProviderID: &s.lastProviderID, lastModelID: &s.lastModelID,
 		logger: s.logger, events: s.events, result: res, agreed: agreed, emitSegment: s.emitSegment,
-		wordEndBytes: s.wordEndBytes, compactConsumed: s.compactConsumed,
+		compactConsumed: s.compactConsumed,
 	}
 	agreement.handle()
 }

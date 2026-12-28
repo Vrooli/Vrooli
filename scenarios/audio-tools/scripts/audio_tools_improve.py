@@ -12,7 +12,7 @@ deliberately small and data-driven:
 
 It never invents a transcript or a reading.  Candidate text comes from a raw
 producer capture, measured values come from the shared AU4 SQLite store, and
-the reference tier and frozen cases are checked against a lock file before a
+the database snapshot, reference tier and frozen cases are checked against a lock file before a
 verdict is issued.
 """
 
@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import re
 import sqlite3
 import sys
@@ -28,8 +29,10 @@ import unicodedata
 from pathlib import Path
 from typing import Any
 
+from dictation_alignment import align
+
 SCHEMA = "audio-tools.improve/v1"
-CRITIC_ID = "critic:au5-dictation-v2"
+CRITIC_ID = "critic:au5-dictation-v4"
 DEFAULT_TARGET = 0.5
 DEFAULT_MIN_COMPARISONS = 4
 PUNCTUATION_OR_SYMBOL = ("P", "S")
@@ -87,39 +90,72 @@ def protected_term_keys(reference: str, lexicon: set[str] | None = None) -> set[
     return keys
 
 
-def align(ref: list[str], hyp: list[str]) -> list[tuple[str, str | None, str | None]]:
-    """Deterministic minimum-edit alignment, same cost model as product WER."""
-    n, m = len(ref), len(hyp)
-    dp = [[0] * (m + 1) for _ in range(n + 1)]
-    for i in range(1, n + 1):
-        dp[i][0] = i
-    for j in range(1, m + 1):
-        dp[0][j] = j
-    for i in range(1, n + 1):
-        for j in range(1, m + 1):
-            if ref[i - 1] == hyp[j - 1]:
-                dp[i][j] = dp[i - 1][j - 1]
+def wrap_separator(left: str, right: str) -> str:
+    """Keep Han and Japanese provider wraps consistent with the live normalizer."""
+    def compact(char: str) -> bool:
+        return char == "ー" or unicodedata.name(char, "").startswith(
+            ("CJK UNIFIED IDEOGRAPH-", "CJK COMPATIBILITY IDEOGRAPH-", "HIRAGANA LETTER ", "KATAKANA LETTER "))
+
+    marks = "、。，！？：；）】」』"
+    if right in marks or (compact(right) and (compact(left) or left in marks)):
+        return ""
+    return " "
+
+
+def unwrap_prose(text: str) -> str:
+    """Match serving cleanup, retaining intentional paragraph and list breaks."""
+    parts = []
+    paragraph = False
+    for line in text.replace("\r\n", "\n").split("\n"):
+        line = " ".join(line.split())
+        if not line:
+            paragraph = True
+            continue
+        if parts:
+            item = re.match(r"(?:[0-9]+[.)]|[-*•]) ", line)
+            parts.append("\n\n" if paragraph else "\n" if item else wrap_separator(parts[-1][-1], line[0]))
+        parts.append(line)
+        paragraph = False
+    return "".join(parts)
+
+
+def writing_surface(reference: str, text: str, lexicon: set[str] | None) -> str:
+    """Allow sentence capitalization only on an ordinary first word."""
+    source = unwrap_prose(unicodedata.normalize("NFC", reference))
+    value = unwrap_prose(unicodedata.normalize("NFC", text))
+    first = source.partition(" ")[0]
+    if any(c.isupper() or c.isdigit() for c in first[1:]):
+        return value
+    for term in lexicon or ():
+        key = " ".join(unicodedata.normalize("NFC", term).split())
+        if key and re.match(re.escape(key) + r"(?!\w)", source, re.IGNORECASE):
+            return value
+    return value[:1].lower() + value[1:]
+
+
+def matched_surface_changed(source: str, draft: str, ops: list) -> bool:
+    """Check retained words even when an unrelated lexical edit already failed."""
+    def parts(text: str) -> tuple[list[str], list[str]]:
+        words, standalone = [], []
+        for piece in text.split():
+            keys = normalized_tokens(piece)
+            if keys:
+                words.extend([piece] * len(keys))
             else:
-                dp[i][j] = 1 + min(dp[i - 1][j - 1], dp[i - 1][j], dp[i][j - 1])
-    ops: list[tuple[str, str | None, str | None]] = []
-    i, j = n, m
-    while i > 0 or j > 0:
-        if i > 0 and j > 0 and ref[i - 1] == hyp[j - 1] and dp[i][j] == dp[i - 1][j - 1]:
-            ops.append(("match", ref[i - 1], hyp[j - 1]))
-            i -= 1
-            j -= 1
-        elif i > 0 and j > 0 and dp[i][j] == dp[i - 1][j - 1] + 1:
-            ops.append(("substitution", ref[i - 1], hyp[j - 1]))
-            i -= 1
-            j -= 1
-        elif i > 0 and dp[i][j] == dp[i - 1][j] + 1:
-            ops.append(("deletion", ref[i - 1], None))
-            i -= 1
-        else:
-            ops.append(("insertion", None, hyp[j - 1]))
-            j -= 1
-    ops.reverse()
-    return ops
+                standalone.append(piece)
+        return words, standalone
+
+    left, marks = parts(source)
+    right, other_marks = parts(draft)
+    if marks != other_marks:
+        return True
+    i = j = 0
+    for kind, a, b in ops:
+        if kind == "match" and left[i] != right[j]:
+            return True
+        i += a is not None
+        j += b is not None
+    return False
 
 
 def critique(reference: str, hypothesis: str, *, lexicon: set[str] | None = None) -> dict[str, Any]:
@@ -131,14 +167,6 @@ def critique(reference: str, hypothesis: str, *, lexicon: set[str] | None = None
     edits = [op for op in ops if op[0] != "match"]
     protected = protected_term_keys(reference, lexicon)
     defects: list[dict[str, Any]] = []
-    # Fixed-reference controls preserve symbols, boundaries and identifier case.
-    # A mismatch requests review. It cannot prove a semantic error on free prose.
-    if ref and not edits:
-        def surface(text: str) -> str:
-            text = " ".join(unicodedata.normalize("NFC", text).split())
-            return text[:1].lower() + text[1:]
-        if surface(reference) != surface(hypothesis):
-            defects.append({"code": "surface_mismatch", "detail": "finished text differs despite matching words"})
     if not ref and hypothesis.strip():
         defects.append({"code": "hallucinated_from_empty_reference", "detail": "reference is empty"})
     if ref and not hyp:
@@ -161,6 +189,12 @@ def critique(reference: str, hypothesis: str, *, lexicon: set[str] | None = None
             "code": "word_edit",
             "detail": [{"kind": k, "reference": r, "hypothesis": h} for k, r, h in edits],
         })
+    # Preserve lexical defects before adding the independent writing check.
+    if ref and hyp:
+        source = writing_surface(reference, reference, lexicon)
+        draft = writing_surface(reference, hypothesis, lexicon)
+        if source != draft and (not edits or matched_surface_changed(source, draft, ops)):
+            defects.append({"code": "surface_mismatch", "detail": "retained text or punctuation differs"})
     zero_edit = 1.0 if not edits and len(ref) == len(hyp) else 0.0
     return {
         "critic": CRITIC_ID,
@@ -277,15 +311,19 @@ def apply_transform(text: str, transforms: list[str], dictionary: dict[str, str]
     value = text or ""
     for transform in transforms:
         if transform == "cleanup":
-            value = re.sub(r"\s+", " ", value)
-            # A line wrap between the digits of a version or decimal is a
-            # formatting artifact, not a different spoken word.
-            value = re.sub(r"(?<=\d)\.\s+(?=\d)", ".", value)
-            value = value.strip()
+            value = re.sub(r"\bversion [0-9]+\. +[0-9]+\. ?[0-9]+\b",
+                           lambda m: m.group().replace(". ", "."), unwrap_prose(value), flags=re.I | re.ASCII)
         elif transform == "dictionary":
+            def word_part(ch: str) -> bool:
+                return ch == "_" or ch.isalnum() or unicodedata.category(ch).startswith("M")
+
             for source, target in dictionary.items():
-                pattern = re.compile(r"(?<![A-Za-z0-9])" + re.escape(source) + r"(?![A-Za-z0-9])", re.IGNORECASE)
-                value = pattern.sub(target, value)
+                def replace(match):
+                    start, end = match.span()
+                    if (start and word_part(value[start - 1])) or (end < len(value) and word_part(value[end])):
+                        return match.group()
+                    return target
+                value = re.sub(re.escape(source), replace, value, flags=re.IGNORECASE)
         elif transform == "first_line_only":
             value = value.strip().splitlines()[0] if value.strip() else ""
         elif transform == "identity":
@@ -365,8 +403,13 @@ def verify_lock(lock_path: str | Path) -> dict[str, Any]:
     return lock
 
 
-def load_store_candidate(db_path: str, job: str, route_id: str, platform: str, condition: str) -> tuple[list[dict], dict[str, dict]]:
-    con = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+def load_store_candidate(db_path: str, job: str, route_id: str, platform: str, condition: str) -> tuple[list[dict], dict[str, list[dict]]]:
+    path = Path(db_path).resolve()
+    for suffix in ("-wal", "-journal"):
+        sidecar = Path(str(path) + suffix)
+        if sidecar.exists() and sidecar.stat().st_size:
+            raise SystemExit("climb requires a standalone database snapshot")
+    con = sqlite3.connect(path.as_uri() + "?mode=ro&immutable=1", uri=True)
     con.row_factory = sqlite3.Row
     takes = [dict(r) for r in con.execute(
         """SELECT t.id, t.case_id, t.route_id, t.platform, t.condition, t.producer_ref, t.latency_ms,
@@ -374,12 +417,12 @@ def load_store_candidate(db_path: str, job: str, route_id: str, platform: str, c
            FROM evidence_takes t JOIN evidence_cases c ON c.id=t.case_id
            WHERE t.job=? AND t.route_id=? AND t.platform=? AND t.condition=?
            ORDER BY c.case_key""", (job, route_id, platform, condition))]
-    readings: dict[str, dict] = {}
+    readings: dict[str, list[dict]] = {}
     for take in takes:
         rows = [dict(r) for r in con.execute(
             "SELECT sensor_id, metric, value, passed, kind, detail_json FROM evidence_readings WHERE take_id=?",
             (take["id"],))]
-        readings[take["id"]] = {r["metric"]: r for r in rows}
+        readings[take["id"]] = rows
     con.close()
     return takes, readings
 
@@ -389,6 +432,8 @@ def cmd_climb(args: argparse.Namespace) -> int:
     pinned = {Path(entry["path"]).resolve() for entry in lock["files"]}
     if not {Path(args.tier).resolve(), Path(args.frozen_cases).resolve()} <= pinned:
         raise SystemExit("lock must pin both the evaluated tier and frozen cases")
+    if Path(args.db).resolve() not in pinned:
+        raise SystemExit("lock must pin the database snapshot")
     tier = read_json(args.tier)
     cases_doc = read_json(args.frozen_cases)
     case_by_key = {c["case_key"]: c for c in cases_doc["cases"]}
@@ -421,10 +466,21 @@ def cmd_climb(args: argparse.Namespace) -> int:
             raise SystemExit(f"take {take['id']} metadata lacks hypothesis_text")
         critic = critique(case["reference"], hypothesis, lexicon=lexicon)
         stored = readings[take["id"]]
-        floor_failures = sorted(metric for metric, r in stored.items()
-                                if r["kind"] == "defect_floor" and not bool(r["passed"]))
-        stored_zero = float(stored.get("zero_edit_rate", {}).get("value", 0.0))
-        stored_wer = float(stored.get("wer", {}).get("value", 1.0))
+        floors = [r for r in stored if r["kind"] == "defect_floor"]
+        if not floors:
+            raise SystemExit(f"take {key} lacks defect floor readings")
+        floor_failures = sorted(r["metric"] for r in floors if r["passed"] != 1)
+        accuracy = {}
+        for metric in ("zero_edit_rate", "wer"):
+            matches = [r for r in stored if r["metric"] == metric]
+            if (len(matches) != 1 or matches[0]["sensor_id"] != "dictate_accuracy"
+                    or matches[0]["kind"] != "quality" or matches[0]["passed"] not in (0, 1)
+                    or not isinstance(matches[0]["value"], (float, int))
+                    or not math.isfinite(matches[0]["value"])):
+                raise SystemExit(f"take {key} lacks valid accuracy evidence for {metric}")
+            accuracy[metric] = matches[0]["value"]
+        stored_zero = accuracy["zero_edit_rate"]
+        stored_wer = accuracy["wer"]
         conflicts = []
         if abs(stored_zero - critic["zero_edit_rate"]) > 1e-6:
             conflicts.append(f"zero_edit store={stored_zero} critic={critic['zero_edit_rate']}")

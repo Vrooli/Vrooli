@@ -19,8 +19,6 @@ const MIN_SPEECH_DURATION_MS = 400;
 const MATCH_DEBOUNCE_MS = 500;
 /** Maximum capture duration (ms) — hard cap to prevent runaway capture. */
 const MAX_CAPTURE_MS = 3000;
-/** Ring buffer capacity in seconds. */
-const RING_BUFFER_SECONDS = 3;
 /** Pre-roll before speech onset to capture attack transients (ms). */
 const PRE_ROLL_MS = 300;
 /** MFCC target sample rate. */
@@ -29,6 +27,8 @@ const MFCC_SAMPLE_RATE = 16000;
 const TICK_THROTTLE_MS = 66;
 /** Give the wake phrase a short pause before forwarding the following command. */
 const COMMAND_WAKE_PAUSE_MS = 100;
+// Keep the onset and the pause while the last permitted phrase drains.
+const RING_BUFFER_SECONDS = Math.ceil((PRE_ROLL_MS + MAX_CAPTURE_MS + COMMAND_WAKE_PAUSE_MS + TICK_THROTTLE_MS) / 1000);
 
 export interface WakeWordCaptureHandoff {
   claim(): { lease: MicLease; captureFactory: AsyncPcmCaptureFactory } | null;
@@ -64,6 +64,35 @@ export interface PassiveListenerSeams {
   vadTick: typeof vadTick;
 }
 
+// The analyser can notice silence up to a tick after it starts. Count
+// consecutive quiet PCM frames on both sides of that observation.
+function commandPauseStart(ring: AudioRingBuffer, mark: number, threshold: number): number | "pending" | null {
+  const available = ring.mark() - mark;
+  if (available > ring.capacity || available < 0) return null;
+  const frameMs = 10;
+  const frame = Math.ceil(ring.sampleRate * frameMs / 1000);
+  const lookback = Math.ceil(TICK_THROTTLE_MS / frameMs) * frame;
+  const pcm = ring.extractLast(available + lookback);
+  const split = pcm.length - available;
+  const quiet = (start: number) => {
+    let energy = 0;
+    for (let i = start; i < start + frame; i++) energy += pcm[i]! ** 2;
+    return energy < threshold ** 2 * frame;
+  };
+  let start = split;
+  while (start >= frame && quiet(start - frame)) start -= frame;
+  const end = start + Math.ceil(COMMAND_WAKE_PAUSE_MS / frameMs) * frame;
+  for (let i = split; i < end; i += frame) {
+    if (i + frame > pcm.length) return "pending";
+    if (!quiet(i)) return null;
+  }
+  // Recover the partial quiet frame at the transition too. It can carry
+  // the first few milliseconds of an unvoiced consonant. Only complete
+  // frames count toward the minimum pause.
+  while (start > 0 && Math.abs(pcm[start - 1]!) < threshold) start--;
+  return mark - (split - start);
+}
+
 export class PassiveListener {
   private engine: WakeWordEngine;
   private template: WakeWordTemplate;
@@ -89,8 +118,7 @@ export class PassiveListener {
   private speechStartTime = 0;
   private lastFailedMatchTime = 0;
   private timeDomainData = new Float32Array(0);
-  private pauseMark = 0;
-  private checkedSilenceStart = -1;
+  private pauseMark: number | null = null;
   private checkedPrefix = false;
   private commandSink: ((samples: Float32Array, sampleRate: number) => void) | null = null;
 
@@ -202,6 +230,7 @@ export class PassiveListener {
       this.speechStartMark = 0;
       this.speechStartTime = 0;
       this.lastFailedMatchTime = 0;
+      this.pauseMark = null;
       this.tick();
     } catch (err) {
       if (!this.running || this.lease !== lease) return;
@@ -291,16 +320,11 @@ export class PassiveListener {
     // Run VAD tick
     const prevState = this.vad.state;
     const action = this.seams.vadTick(this.vad, rms, now);
-    if (this.captureCommand && this.vad.state === "watchingSilence") {
-      if (prevState === "speechDetected") this.pauseMark = this.ringBuffer.mark();
-      if (now - this.vad.silenceStart >= COMMAND_WAKE_PAUSE_MS && this.checkedSilenceStart !== this.vad.silenceStart) {
-        this.checkedSilenceStart = this.vad.silenceStart;
-        if (this.speechStartTime > 0 && now - this.speechStartTime >= MIN_SPEECH_DURATION_MS && this.matches(this.pauseMark)) {
-          this.stopDetector();
-          if (this.stream) this.onWakeWordDetected(this.stream, this.commandHandoff(this.pauseMark));
-          return;
-        }
+    if (this.captureCommand) {
+      if (prevState === "speechDetected" && this.vad.state === "watchingSilence") {
+        this.pauseMark = this.ringBuffer.mark();
       }
+      if (this.pauseMark !== null && this.checkCommandPause(this.ringBuffer, this.vad, this.pauseMark, now)) return;
     }
 
     // Track speech onset
@@ -366,19 +390,43 @@ export class PassiveListener {
     }
   }
 
-  private checkCommandPrefix(): boolean {
+  // Speech can resume between display ticks. Judge the pause from the
+  // retained samples and preserve quiet consonants inside the pause itself.
+  private checkCommandPause(ring: AudioRingBuffer, vad: VadRefs, mark: number, now: number): boolean {
+    const pause = commandPauseStart(ring, mark, vad.silenceThreshold);
+    if (pause === "pending" && vad.state === "watchingSilence") return false;
+    this.pauseMark = null;
+    if (typeof pause !== "number") return false;
+    if (!this.speechStartTime || now - this.speechStartTime < MIN_SPEECH_DURATION_MS) return false;
+    if (!this.stream || !this.matches(mark)) return false;
+    // A whole-phrase match can absorb a quieter command before the
+    // first pause. Keep that audio if the matcher places the wake word
+    // at least one detector tick earlier. Nearby estimates favor the start of quiet audio.
+    const prefix = this.checkedPrefix ? null : this.prefixEnd(true);
+    const earlier = prefix !== null && pause - prefix >= ring.sampleRate * TICK_THROTTLE_MS / 1000;
+    this.stopDetector();
+    this.onWakeWordDetected(this.stream, this.commandHandoff(earlier ? prefix : pause));
+    return true;
+  }
+
+  private prefixEnd(complete: boolean): number | null {
     const ring = this.ringBuffer;
-    if (!ring || !this.stream || !this.engine.matchPrefix) return false;
+    if (!ring || !this.stream || !this.engine.matchPrefix) return null;
     const start = Math.max(0, this.speechStartMark, ring.mark() - ring.capacity);
     const captured = ring.extractSinceMark(start);
     const audio = this.seams.downsample(captured, ring.sampleRate, MFCC_SAMPLE_RATE);
-    const end = this.engine.matchPrefix(audio, MFCC_SAMPLE_RATE, this.template);
-    if (end === undefined) return false;
+    const end = this.engine.matchPrefix(audio, MFCC_SAMPLE_RATE, this.template, complete);
+    if (end === undefined) return null;
     this.checkedPrefix = true;
-    if (end === null || !Number.isSafeInteger(end) || end < 0 || end > audio.length) return false;
+    if (end === null || !Number.isSafeInteger(end) || end < 0 || end > audio.length) return null;
+    return start + Math.round(end * ring.sampleRate / MFCC_SAMPLE_RATE);
+  }
+
+  private checkCommandPrefix(): boolean {
+    const start = this.prefixEnd(false);
+    if (start === null || !this.stream) return false;
     this.stopDetector();
-    const commandStart = start + Math.round(end * ring.sampleRate / MFCC_SAMPLE_RATE);
-    this.onWakeWordDetected(this.stream, this.commandHandoff(commandStart));
+    this.onWakeWordDetected(this.stream, this.commandHandoff(start));
     return true;
   }
 

@@ -126,8 +126,15 @@ func NewChain(opts Options) *Chain {
 // Execute pins explicit hosted requests and local model selections.
 // Automatic routing retains the existing Local/BYOK order.
 func (c *Chain) Execute(ctx context.Context, req Request) (*Result, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if req.HostedBatch {
-		if !c.Eligible(ctx, tiered.SlotVrooli, req) {
+		eligible := c.Eligible(ctx, tiered.SlotVrooli, req)
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		if !eligible {
 			return nil, ErrHostedBatchUnavailable
 		}
 		return c.vrooli.Transcribe(ctx, req)
@@ -138,20 +145,37 @@ func (c *Chain) Execute(ctx context.Context, req Request) (*Result, error) {
 	if !c.enableLocal {
 		return nil, fmt.Errorf("%w: %q", ErrLocalModelDisabled, req.Model)
 	}
-	provider, ok := c.batchModels[req.Model]
-	if !ok || provider == nil {
+	provider := c.batchProvider(req.Model)
+	if provider == nil {
 		return nil, fmt.Errorf("%w: %q", ErrUnaryModelUnconfigured, req.Model)
 	}
-	if !provider.IsAvailable(ctx) {
+	// A readiness probe can block on worker startup. Cancellation wins
+	// over either outcome before we report an outage or submit audio.
+	available := provider.IsAvailable(ctx)
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if !available {
 		return nil, fmt.Errorf("%w: %q", ErrUnaryModelUnavailable, req.Model)
 	}
 	return provider.Transcribe(ctx, req)
 }
 
-// SupportsLocalBatchModel checks the configured binding without contacting a
-// provider or depending on current readiness.
+// Whisper can restart with a different model while this chain is alive.
+// Keep static adapter bindings separate from the worker's current selection.
+func (c *Chain) batchProvider(id string) Provider {
+	if provider := c.batchModels[id]; provider != nil {
+		return provider
+	}
+	if c.local.acceptsModel(id) {
+		return c.local
+	}
+	return nil
+}
+
+// SupportsLocalBatchModel checks the binding without running inference.
 func (c *Chain) SupportsLocalBatchModel(id string) bool {
-	return c != nil && c.enableLocal && c.batchModels[id] != nil
+	return c != nil && c.enableLocal && c.batchProvider(id) != nil
 }
 
 func (c *Chain) DefaultLocalBatchModel() string {

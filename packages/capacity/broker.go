@@ -28,11 +28,16 @@ func RecommendedLeaseHeartbeatInterval() time.Duration {
 	return OperationLeaseTTL / 3
 }
 
+// PoolBudget is the measured use and outstanding promises for a pool.
+type PoolBudget = internalcapacity.PoolBudget
+
 // Verdict describes whether a short-lived operation may consume its requested
 // host capacity. Queue and deny both fall back to serial execution upstream.
 type Verdict struct {
-	Kind   string
-	Reason string
+	// Budgets contains the per-pool decision, or the first pool that refused.
+	Budgets []PoolBudget
+	Kind    string
+	Reason  string
 	// Refusal is why a denial was a denial, in the capacity model's terms:
 	// "unsized", "unsensed", "pressured" or "insufficient". Empty on any other
 	// verdict, and for a refusal that was not decided by the model (an
@@ -46,6 +51,16 @@ type Verdict struct {
 	// admission really steps idle claims down to make room, "advisory" or "off"
 	// when it only reports that it would need to.
 	Enforce string
+}
+
+// Granted follows the admission engine, including degraded grants.
+func (v Verdict) Granted() bool {
+	return (internalcapacity.Verdict{Kind: v.Kind}).Granted()
+}
+
+// Refused reports an evaluated refusal. Callers must check broker errors first.
+func (v Verdict) Refused() bool {
+	return v.Kind == internalcapacity.VerdictDeny || v.Kind == internalcapacity.VerdictQueue
 }
 
 // Reclaims reports whether admission would step idle claims down to make room

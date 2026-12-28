@@ -37,7 +37,9 @@ export interface SpeakerVerificationConfig {
   fallbackWithoutVerification: boolean;
 }
 
-export type WireStreamConfig = Omit<VoiceStreamConfig, "streamingMode" | "strategyPreference"> & {
+export type WireStreamConfig = Omit<VoiceStreamConfig, "streamingMode" | "strategyPreference" | "denoiseEnabled"> & {
+  // Some same-origin relays predate the optional denoising control.
+  denoiseEnabled?: boolean;
   streamingMode: number;
   strategyPreference: number;
 };

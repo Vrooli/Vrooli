@@ -11,6 +11,7 @@
 // Use `--require-journal-cleanup` to verify that the captured turn was
 // persisted and that its IndexedDB key is removed after successful delivery.
 
+import { exercisePan, scorePan } from './browser-pan-delivery.mjs';
 import { createHash } from 'node:crypto';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
@@ -53,7 +54,10 @@ if (interruptAtCaptureMs > 0 && (interruptAtCaptureMs >= captureAtLeastMs || (!o
   throw new Error('interrupt timing must precede the requested capture length and have an interruption configured');
 }
 const consumer = get('consumer', 'audio-tools');
+const pan = consumer === 'pan';
+const delivery = get('delivery', '');
 const surfaces = {
+  pan: { name: 'Pan Notes', button: '[data-testid="dictate-record"]' },
   'audio-tools': {
     name: 'Audio Tools Dictation Studio',
     button: '[data-testid="dictation-record-start"]',
@@ -68,7 +72,7 @@ const surfaces = {
     final: '[data-testid="composer-input"]',
   },
 };
-if (!Object.hasOwn(surfaces, consumer)) throw new Error('--consumer must be audio-tools or web-console');
+if (!Object.hasOwn(surfaces, consumer)) throw new Error('--consumer must be pan, audio-tools or web-console');
 const surface = surfaces[consumer];
 if (consumer === 'web-console' && !args.has('url')) throw new Error('Web Console requires --url');
 if (args.has('expected-text') && args.has('expected-text-file')) throw new Error('provide one expected transcript');
@@ -79,15 +83,24 @@ if (typeof expectedText !== 'string') throw new Error('--expected-text requires 
 const transcriptWords = (text) => text.toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu)?.join(' ') ?? '';
 const expectedWords = transcriptWords(expectedText);
 const referencePrefix = expectedWords.split(' ').filter(Boolean).slice(0, 2);
-const measureLexicalProgress = referencePrefix.length === 2;
+const measureLexicalProgress = !pan && referencePrefix.length === 2;
 const readFinal = (sessionId) => evaluate(`(() => {
   const element = document.querySelector(${JSON.stringify(surface.final)});
   return element?.value ?? element?.textContent ?? '';
 })()`, sessionId);
 const clickRecord = (sessionId) => evaluate(`document.querySelector(${JSON.stringify(surface.button)}).click()`, sessionId);
-const baseUrl = get('url', process.env.AUDIO_TOOLS_UI_URL ?? 'http://127.0.0.1:23345/dictation-studio');
+const baseUrl = get('url', process.env.AUDIO_TOOLS_UI_URL ?? (pan ? 'http://127.0.0.1:23345/' : 'http://127.0.0.1:23345/dictation-studio'));
 const fixture = path.resolve(get('fixture', fileURLToPath(new URL('../bas/fixtures/dictation-reference.wav', import.meta.url))));
-const expectedProvider = get('provider', 'sherpa-stt');
+const expectedProvider = get('provider', pan ? 'whisper-stt' : 'sherpa-stt');
+if (pan) {
+  if (!['direct','review','rejected','empty'].includes(delivery) || (['rejected','empty'].includes(delivery) ? expectedText : !expectedText.trim())) {
+    throw Error('Pan requires --delivery direct or review with exact expected text, or rejected or empty without text');
+  }
+  if (!captureAtLeastMs || interruptAfterPartial || offlineDurationMs || requireJournalCleanup) {
+    throw Error('Pan requires --capture-at-least-ms and a delivery-only run');
+  }
+  if (!['localhost','127.0.0.1','[::1]'].includes(new URL(baseUrl).hostname)) throw Error('Pan delivery requires a loopback test target');
+} else if (args.has('delivery')) throw Error('--delivery requires --consumer pan');
 const chrome = get('chrome', process.env.CHROME_BIN ?? '/usr/bin/google-chrome');
 const scenarioRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const output = path.resolve(get('output', path.join(scenarioRoot, 'coverage', `browser-paced-${new Date().toISOString().replaceAll(':', '').replaceAll('.', '')}.json`)));
@@ -194,6 +207,12 @@ async function waitForCapture(sessionId, turnId, targetMs) {
 }
 
 async function runTurn(sessionId, index) {
+  if (pan) {
+    const startedAt = new Date().toISOString();
+    const config = {mode: delivery, expected: expectedText, captureMs: captureAtLeastMs};
+    const row = await evaluate(`(${exercisePan.toString()})(${JSON.stringify(config)})`, sessionId, captureAtLeastMs + 85000);
+    return {attempt: index, startedAt, finishedAt: new Date().toISOString(), ...row, ...scorePan(row, delivery, expectedProvider)};
+  }
   const isOfflineAttempt = injectOfflineOnAttempt(index);
   const turnOfflineDurationMs = isOfflineAttempt ? offlineDurationMs : 0;
   const startedAt = new Date().toISOString();
@@ -426,7 +445,7 @@ try {
   browser = spawn(chrome, [
     '--headless=new', '--no-sandbox', '--disable-dev-shm-usage', '--no-first-run',
     '--disable-background-networking', '--use-fake-device-for-media-stream',
-    '--use-fake-ui-for-media-stream', `--use-file-for-fake-audio-capture=${fixture}`,
+    '--use-fake-ui-for-media-stream', `--use-file-for-fake-audio-capture=${fixture}${pan ? "%noloop" : ""}`,
     `--user-data-dir=${profile}`, '--remote-debugging-port=0', 'about:blank',
   ], { stdio: ['ignore', 'ignore', 'pipe'] });
   browser.stderr.setEncoding('utf8');
@@ -472,7 +491,12 @@ try {
   await cdp('Page.navigate', { url: baseUrl }, sessionId);
   await evaluate(`(async () => {
     const end = performance.now() + 30000;
+    let openedPan = false;
     while (performance.now() < end) {
+      if (${pan} && !openedPan) {
+        const card = document.querySelector('[data-testid="job-card-dictate"]');
+        if (card) { openedPan = true; card.click(); }
+      }
       const mic = document.querySelector(${JSON.stringify(surface.button)});
       if (mic && mic.getAttribute('data-state') !== 'unavailable') return true;
       if (${JSON.stringify(consumer)} === 'web-console' && !mic && document.querySelector('[data-rcl-voice-input]')) {
@@ -518,12 +542,13 @@ try {
     qualification: 'diagnostic_only',
     cohort: {
       consumer: surface.name,
+      ...(pan ? {delivery, expectedTextSha256: createHash('sha256').update(expectedText).digest('hex')} : {}),
       profile: 'synthetic browser fake microphone',
       browser: version.Browser,
       host: `${os.platform()}-${os.arch()}`,
       capture: 'Chrome file-backed fake microphone, paced by browser media device',
       minimumCaptureMs: captureAtLeastMs || null,
-      capturePacing: captureAtLeastMs > 0 ? capturePacing : null,
+      capturePacing: pan ? {pollMs: 15, captureDeadlineMs: captureAtLeastMs + 15000} : captureAtLeastMs > 0 ? capturePacing : null,
       requireJournalCleanup,
       interruptionCaptureTargetMs: interruptAtCaptureMs || null,
       injectedInterruption: offlineDurationMs > 0 && offlineAttempt !== 0
@@ -561,6 +586,11 @@ try {
       postOnsetAudioAvailableAtFirstPartial: summary(transportRuns.map((run) => run.firstPartialAvailableAudioMs)),
       excessAfterAvailableAudio: summary(transportRuns.map((run) => run.firstPartialExcessLatencyMs)),
       clickToCaptureReady: summary(transportRuns.map((run) => run.startToCaptureReadyMs)),
+      ...(pan ? {
+        stopToDirectInsertion: summary(successes.map(run => run.stopToDirectInsertionMs)),
+        stopToReview: summary(successes.map(run => run.stopToReviewMs)),
+        approvalToInsertion: summary(successes.map(run => run.approvalToInsertionMs)),
+      } : {}),
       stopToFinalTail: summary(transportRuns.map((run) => run.stopToFinalTailMs)),
       visibleUpdateGap: summary(updateGaps),
     },
@@ -577,7 +607,8 @@ try {
     },
     limitations: [
       'Synthetic media browser run; not a physical microphone/device qualification.',
-      expectedText
+      ...(pan ? ['Exact field delivery in a disposable profile. Review approvals are scripted. Partial progress and provider continuity are unmeasured.'] : []),
+      pan && delivery === 'rejected' ? 'Speaker rejection control. No transcript is expected.' : expectedText
         ? 'Expected text is checked on this single fixture, without a general speech-quality verdict.'
         : 'Repeated WAV fixture supports timing and cursor accounting only; no independent speech-quality score was calculated.',
       'One cohort does not establish performance on other hosts, profiles, cold starts, or routes.',
@@ -587,7 +618,8 @@ try {
     attempts: runs,
   };
   await writeFile(output, `${JSON.stringify(report, null, 2)}\n`);
-  console.log(JSON.stringify({ output, attemptCount: attempts, completedCount: report.completedFinalCount, failureCount: report.failedOrIncompleteCount, firstVisiblePartialMs: report.latencyMs.signalToFirstVisiblePartial }, null, 2));
+  console.log(JSON.stringify({ output, attemptCount: attempts, completedCount: report.completedFinalCount, failureCount: report.failedOrIncompleteCount, ...(pan ? {delivery, stopToReviewMs: report.latencyMs.stopToReview, stopToDirectInsertionMs: report.latencyMs.stopToDirectInsertion}
+    : {firstVisiblePartialMs: report.latencyMs.signalToFirstVisiblePartial}) }, null, 2));
   if (successes.length !== attempts || pageErrors.length) process.exitCode = 1;
 } finally {
   socket?.close();

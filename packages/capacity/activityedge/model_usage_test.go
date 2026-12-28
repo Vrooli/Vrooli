@@ -32,10 +32,7 @@ func TestModelStoreEdgeRecordsRequestsAndHoldsTheEvictionFence(t *testing.T) {
 	}))
 	defer upstream.Close()
 
-	h, err := ForResource("ollama")
-	if err != nil {
-		t.Fatal(err)
-	}
+	h := fixtureHandlers(t, "ollama")
 	h.Ledger = companiontest.NewHost(t).Ledger
 	h.startModelGate()
 	server, _, err := h.serverWithTrackerMode("127.0.0.1:0", upstream.URL, 0, false)
@@ -130,10 +127,7 @@ func TestModelStoreEdgeAttributesUseToTheConnectionCallerAndNotDeletes(t *testin
 	}))
 	defer upstream.Close()
 
-	h, err := ForResource("ollama")
-	if err != nil {
-		t.Fatal(err)
-	}
+	h := fixtureHandlers(t, "ollama")
 	h.Ledger = companiontest.NewHost(t).Ledger
 	var identified atomic.Int32
 	h.IdentifyCaller = func(local, remote net.Addr) string {

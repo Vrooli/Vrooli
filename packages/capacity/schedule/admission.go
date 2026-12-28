@@ -32,6 +32,13 @@ type StartRequest struct {
 	// SelfAdmits asks for the decision alone: the work takes its own claims
 	// once it runs, so the queue holds none.
 	SelfAdmits bool
+	// Prompt says a person chose the moment: no wait for a quiet spell.
+	Prompt bool
+	// ByAgent says an agent asked. The host refuses it where its person has
+	// not allowed agents.
+	ByAgent bool
+	// Behind are the jobs this batch would start in front of.
+	Behind []capacity.Waiting
 }
 
 // Admission answers "may this batch start now". The production implementation
@@ -92,6 +99,9 @@ func (a *BrokerAdmission) Start(ctx context.Context, req StartRequest) (Lease, c
 		},
 		Run:       req.Run,
 		NotBefore: req.NotBefore,
+		Prompt:    req.Prompt,
+		ByAgent:   req.ByAgent,
+		Behind:    req.Behind,
 	}
 	if req.Deadline != nil {
 		work.Deadline = *req.Deadline

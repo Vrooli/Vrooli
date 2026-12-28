@@ -2,6 +2,7 @@ package activityedge
 
 import (
 	"context"
+	"fmt"
 	"sync"
 	"testing"
 	"time"
@@ -90,4 +91,21 @@ func (l *edgeLedger) waitRenewal(t *testing.T, what string) {
 	case <-time.After(time.Second):
 		t.Fatal(what)
 	}
+}
+
+// Keep route and wake wiring intact. No test request may start a host service
+// or report activity to the host ledger. Callers supply the effects they expect.
+func fixtureHandlers(t *testing.T, resource string) *Handlers {
+	t.Helper()
+	h, err := ForResource(resource)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.Ledger = nil
+	h.Exec = func(_ context.Context, name string, args ...string) ([]byte, error) {
+		err := fmt.Errorf("unexpected lifecycle command %s %v", name, args)
+		t.Error(err)
+		return nil, err
+	}
+	return h
 }

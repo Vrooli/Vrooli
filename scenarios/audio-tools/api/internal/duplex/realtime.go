@@ -172,10 +172,9 @@ type realtimeConn struct {
 	cancel  context.CancelFunc
 
 	writeMu sync.Mutex
-	ws      *websocket.Conn
-	readMu  sync.Mutex
 
 	mu                sync.Mutex
+	ws                *websocket.Conn
 	closing           bool
 	done              chan struct{}
 	activeResponses   map[string]struct{}
@@ -252,23 +251,24 @@ func (c *realtimeConn) dialAndHandshake(ctx context.Context) error {
 		return errors.New("audio-tools/duplex: hosted realtime WebSocket connection failed")
 	}
 	ws.SetReadLimit(realtimeMaxMessage)
-	c.writeMu.Lock()
+	c.mu.Lock()
+	if c.closing {
+		c.mu.Unlock()
+		_ = ws.Close()
+		return ErrSessionClosed
+	}
 	old := c.ws
 	c.ws = ws
-	c.writeMu.Unlock()
+	c.mu.Unlock()
 	if old != nil {
 		_ = old.Close()
 	}
-	c.readMu.Lock()
 	_ = ws.SetReadDeadline(time.Now().Add(realtimeHandshake))
-	c.readMu.Unlock()
 	if err := c.handshake(ws); err != nil {
 		_ = ws.Close()
 		return err
 	}
-	c.readMu.Lock()
 	_ = ws.SetReadDeadline(time.Time{})
-	c.readMu.Unlock()
 	return nil
 }
 
@@ -365,6 +365,14 @@ func (c *realtimeConn) snapshotHistory() []replayItem {
 	return append([]replayItem(nil), c.history...)
 }
 
+// Snapshot the socket under the same lock as Close and reconnect. Keep
+// blocking I/O outside it so shutdown can interrupt a pending read or write.
+func (c *realtimeConn) socket() *websocket.Conn {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.ws
+}
+
 func (c *realtimeConn) writeJSON(v any) error {
 	data, err := json.Marshal(v)
 	if err != nil {
@@ -372,11 +380,12 @@ func (c *realtimeConn) writeJSON(v any) error {
 	}
 	c.writeMu.Lock()
 	defer c.writeMu.Unlock()
-	if c.ws == nil {
+	ws := c.socket()
+	if ws == nil {
 		return errors.New("audio-tools/duplex: realtime socket is closed")
 	}
-	_ = c.ws.SetWriteDeadline(time.Now().Add(realtimeIOTimeout))
-	return c.ws.WriteMessage(websocket.TextMessage, data)
+	_ = ws.SetWriteDeadline(time.Now().Add(realtimeIOTimeout))
+	return ws.WriteMessage(websocket.TextMessage, data)
 }
 
 func (c *realtimeConn) readEvent(ws *websocket.Conn) (realtimeEvent, error) {
@@ -445,9 +454,7 @@ type realtimeEvent struct {
 func (c *realtimeConn) readLoop() {
 	defer close(c.done)
 	for {
-		c.readMu.Lock()
-		ws := c.ws
-		c.readMu.Unlock()
+		ws := c.socket()
 		if ws == nil {
 			return
 		}
@@ -840,12 +847,10 @@ func (c *realtimeConn) Close() error {
 	}
 	c.closing = true
 	c.endedAt = c.adapter.clock().UTC()
-	c.mu.Unlock()
-	c.cancel()
-	c.writeMu.Lock()
 	ws := c.ws
 	c.ws = nil
-	c.writeMu.Unlock()
+	c.mu.Unlock()
+	c.cancel()
 	if ws != nil {
 		_ = ws.Close()
 	}

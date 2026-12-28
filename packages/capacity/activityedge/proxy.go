@@ -12,12 +12,13 @@
 // `vrooli capacity activity` CLI, so the broker can protect whisper while it is
 // working and reclaim its VRAM when it is idle.
 //
-// Capacity reporting is best effort and runs off the request path. For an
-// enrolled managed Whisper worker, the transport separately checks the native
+// Private single-model workers synchronously obtain their active reservation
+// before forwarding work. Other resources only report demand here and own
+// admission elsewhere. Managed Whisper additionally checks the native
 // generation before delivering inference output.
 //
 // The edge owns the canonical client port (8090). The native server listens on
-// the internal host port (18090), so "server healthy but 8090 down" means the
+// private port (18090), so "server healthy but 8090 down" means the
 // companion is down: STT is unavailable and Whisper capacity demand is not
 // being reported until the companion is respawned. Whisper's resource owner
 // keeps this edge alive across model-server restart and controls its drain state
@@ -27,6 +28,7 @@ package activityedge
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -89,9 +91,9 @@ var resourceSpecs = map[string]resourceSpec{
 		http.MethodPost: {"/v1/audio/transcriptions"},
 	}},
 	"ace-step":             {listen: "127.0.0.1:8895", upstream: "127.0.0.1:18895", routes: map[string][]string{http.MethodPost: {"/v1/compose", "/v1/capacity/degrade"}}},
-	"stable-audio-3":       {listen: "127.0.0.1:8896", upstream: "127.0.0.1:18896", routes: map[string][]string{http.MethodPost: {"/v1/compose"}}},
+	"stable-audio-3":       {listen: "127.0.0.1:8896", upstream: "127.0.0.1:18898", routes: map[string][]string{http.MethodPost: {"/v1/compose"}}},
 	"songgen":              {listen: "127.0.0.1:8897", upstream: "127.0.0.1:18897", routes: map[string][]string{http.MethodPost: {"/v1/compose"}}},
-	"speaker-verification": {listen: "127.0.0.1:11452", upstream: "127.0.0.1:21452", routes: map[string][]string{http.MethodPost: {"/v1/profiles", "/v1/verify", "/v1/extract"}}},
+	"speaker-verification": {listen: "127.0.0.1:11452", upstream: "127.0.0.1:21452", routes: map[string][]string{http.MethodPost: {"/v1/profiles", "/v1/verify", "/v1/verify-batch", "/v1/extract", "/v1/extract-batch"}}},
 	// Track supported API operations that can use or mutate model state: the
 	// native API, every OpenAI/Anthropic-compatible /v1 endpoint (they load
 	// models too), and DELETE /api/delete (Ollama serves delete only on
@@ -99,7 +101,7 @@ var resourceSpecs = map[string]resourceSpec{
 	// disk admission; the admitted ensure owner reaches the private daemon
 	// under its disk lease.
 	"ollama": {listen: "127.0.0.1:11434", upstream: "127.0.0.1:21434", routes: map[string][]string{
-		http.MethodPost:   {"/api/generate", "/api/chat", "/api/embed", "/api/embeddings", "/api/create", "/api/copy", "/api/push", "/v1"},
+		http.MethodPost:   {"/api/generate", "/api/chat", "/api/embed", "/api/embeddings", "/api/rerank", "/api/classify", "/api/create", "/api/copy", "/api/push", "/v1"},
 		http.MethodDelete: {"/api/delete"},
 	}},
 	"ollaya":       {listen: "127.0.0.1:11435", upstream: "127.0.0.1:21435", routes: map[string][]string{http.MethodPost: {"/api/decide"}}},
@@ -131,6 +133,7 @@ type Handlers struct {
 	wakeMu          sync.Mutex
 	startupMu       sync.Mutex
 	tracker         *tracker
+	resident        *residentGate
 	models          *modelGate
 	startupUpstream Upstream
 	Stdout          io.Writer
@@ -172,6 +175,9 @@ type Handlers struct {
 	UpstreamEnv     string
 	// Match selects requests or streams that represent real resource work.
 	Match RequestMatcher
+	// MaxConcurrentWork bounds client requests independently of the native
+	// server's internal queue. Zero leaves concurrency to the resource.
+	MaxConcurrentWork int
 	// Reject stops unsupported public mutations before activity tracking or
 	// proxying. Resource owners use this when an operation needs stronger
 	// admission than the transparent edge can provide.
@@ -181,6 +187,9 @@ type Handlers struct {
 	// owning resource lifecycle. The socket is filesystem-protected and is not
 	// exposed on the public request listener.
 	ControlSocket string
+	// ResolveResident supplies the resource owner's supervised placement proof
+	// for a private edge launched without controller-side enrollment.
+	ResolveResident func(context.Context) (ResidentPlacement, error)
 	// Wake is invoked only when a matched work request cannot connect to the
 	// upstream. A successful owner lifecycle call is followed by one retry.
 	Wake func(context.Context) error
@@ -225,6 +234,16 @@ type Upstream struct {
 
 // errEdgeDrained is returned by the Upstream client while the edge is drained.
 var errEdgeDrained = errors.New("activity edge is drained")
+
+type workGate uint8
+
+const (
+	gateOpen workGate = iota
+	gateDraining
+	gateDrained
+)
+
+var errDrainInProgress = errors.New("activity edge is finishing active work")
 
 type drainGatedTransport struct {
 	base    http.RoundTripper
@@ -282,6 +301,12 @@ func ForResource(resource string) (*Handlers, error) {
 	}
 	h := New(name, spec.listen, spec.upstream, spec.matcher())
 	h.Native = spec.native
+	if name == "reranker" {
+		// One TEI request fans out into up to 32 query/document pairs.
+		// Keep the two-client budget here so the native work queue can
+		// accommodate that fan-out without aborting the whole process.
+		h.MaxConcurrentWork = 2
+	}
 	if name == "whisper" {
 		// A native /load call changes the recognizer in place, outside the
 		// managed model selection, quota and restart contract.
@@ -308,7 +333,11 @@ func ForResource(resource string) (*Handlers, error) {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		_, err := h.Exec(ctx, "vrooli", "resource", "start", name)
+		args := []string{"resource", "start", name}
+		if RequiresResidentAdmission(name) {
+			args = append(args, "--no-reclaim")
+		}
+		_, err := h.Exec(ctx, "vrooli", args...)
 		return err
 	}
 	return h, nil
@@ -351,7 +380,7 @@ func Command(h *Handlers) cliapp.Command {
 	}
 	return cliapp.Command{
 		Name:        "activity-edge",
-		Description: "Run the fail-open reverse proxy that brackets resource work and reports capacity activity",
+		Description: "Run the resource request boundary for capacity activity and admission",
 		Usage:       "activity-edge [--listen host:port] [--upstream host:port] [--debounce 5s] (--parent-pid pid | --control-socket path)",
 		Run:         h.Run,
 	}
@@ -373,6 +402,9 @@ func (h *Handlers) Run(args []string) error {
 	parentPID := *parent
 	if parentPID <= 1 && strings.TrimSpace(*controlSocket) == "" {
 		return fmt.Errorf("activity edge: an owning parent PID or private control socket is required")
+	}
+	if err := h.configureResidentAdmission(*upstream, *controlSocket); err != nil {
+		return err
 	}
 
 	started := h.now()
@@ -524,6 +556,9 @@ func (h *Handlers) serverWithTrackerMode(listen, upstream string, debounce time.
 		if !strings.HasPrefix(socketPath, "/") {
 			return nil, nil, fmt.Errorf("Unix activity upstream must use an absolute socket path")
 		}
+		if h.resident != nil {
+			h.resident.socket = socketPath
+		}
 		targetHost := privateURL.Query().Get("host")
 		if targetHost == "" {
 			targetHost = "activity-upstream"
@@ -540,7 +575,13 @@ func (h *Handlers) serverWithTrackerMode(listen, upstream string, debounce time.
 	if unixUpstream {
 		privateURL, _ := url.Parse(upstream)
 		socketPath := privateURL.Path
+		// A pooled health or inference connection could cross a worker change.
+		// Check the actual work connection against its admitted generation.
+		transport.DisableKeepAlives = h.resident != nil
 		transport.DialContext = func(ctx context.Context, _, _ string) (net.Conn, error) {
+			if p, ok := ctx.Value(residentPlacementKey{}).(ResidentPlacement); ok {
+				return h.resident.openBridge(ctx, p)
+			}
 			return (&net.Dialer{}).DialContext(ctx, "unix", socketPath)
 		}
 	}
@@ -552,7 +593,9 @@ func (h *Handlers) serverWithTrackerMode(listen, upstream string, debounce time.
 		}
 		publicTransport = &whisperInferenceFence{path: ownerPath, base: transport}
 	}
-	if h.Wake != nil {
+	// A managed resident gets one wake attempt before admission. Retrying a
+	// connection failure here could route the request to an unadmitted worker.
+	if h.Wake != nil && h.resident == nil {
 		proxy.Transport = wakeRoundTripper{
 			Base: publicTransport, Wake: h.Wake,
 			WakeContext: func(parent context.Context) (context.Context, func(), bool) {
@@ -572,9 +615,15 @@ func (h *Handlers) serverWithTrackerMode(listen, upstream string, debounce time.
 	// rather than buffering — transparency for any streaming transcription.
 	proxy.FlushInterval = -1
 	// A dead upstream must not crash the proxy: surface 502 and keep serving.
-	proxy.ErrorHandler = func(w http.ResponseWriter, _ *http.Request, err error) {
+	proxy.ErrorHandler = func(w http.ResponseWriter, r *http.Request, err error) {
 		if errors.Is(err, errWhisperWorkerChanged) {
 			http.Error(w, "managed Whisper worker changed", http.StatusServiceUnavailable)
+			return
+		}
+		if RequiresResidentAdmission(h.resource()) && r.Context().Value(wakeRequestKey{}) == true {
+			h.errorf("activity-edge worker connection (%s): %v\n", h.resource(), err)
+			w.Header().Set("Retry-After", "2")
+			http.Error(w, h.resource()+" worker disconnected. Check resource status before retrying.", http.StatusServiceUnavailable)
 			return
 		}
 		w.WriteHeader(http.StatusBadGateway)
@@ -585,6 +634,16 @@ func (h *Handlers) serverWithTrackerMode(listen, upstream string, debounce time.
 		drained:    make(chan struct{}),
 		markActive: func() { h.report(h.resource(), "active") },
 		markIdle:   func() { h.report(h.resource(), "idle") },
+	}
+	if h.resident != nil {
+		tr.markActive = nil // synchronous after wake, for every request
+		tr.markIdle = func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+			defer cancel()
+			if err := h.resident.idle(ctx, tr); err != nil {
+				h.errorf("activity-edge idle reservation (%s): %v\n", h.resource(), err)
+			}
+		}
 	}
 	close(tr.drained)
 	h.trackerMu.Lock()
@@ -600,6 +659,10 @@ func (h *Handlers) serverWithTrackerMode(listen, upstream string, debounce time.
 	h.startupUpstream = reconcileUpstream
 	h.startupMu.Unlock()
 
+	var slots chan struct{}
+	if h.MaxConcurrentWork > 0 {
+		slots = make(chan struct{}, h.MaxConcurrentWork)
+	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if h.Reject != nil && h.Reject(r) {
@@ -621,7 +684,21 @@ func (h *Handlers) serverWithTrackerMode(listen, upstream string, debounce time.
 				defer complete(upstreamHandle)
 			}
 		}
-		if h.isWork(r) {
+		work := h.isWork(r)
+		guarded := h.resident != nil && r.Method != http.MethodGet && r.Method != http.MethodHead && r.Method != http.MethodOptions
+		if slots != nil && (work || guarded || r.Method == http.MethodPost) {
+			select {
+			case slots <- struct{}{}:
+				defer func() { <-slots }()
+			default:
+				w.Header().Set("Retry-After", "1")
+				http.Error(w, h.resource()+" is busy. Retry shortly.", http.StatusTooManyRequests)
+				return
+			}
+		}
+		// Alternate model routes (including Whisper language detection) need
+		// the same budget, but only declared work endpoints may wake a worker.
+		if work || guarded {
 			if gate := h.modelGateFor(); gate != nil {
 				var releaseModel func()
 				var fenceErr error
@@ -631,19 +708,41 @@ func (h *Handlers) serverWithTrackerMode(listen, upstream string, debounce time.
 				}
 				defer releaseModel()
 			}
+			allowWake := work
 			if !tr.begin() {
+				if !work {
+					w.Header().Set("Retry-After", "2")
+					http.Error(w, "resource is draining", http.StatusServiceUnavailable)
+					return
+				}
 				if err := h.recoverDrainedDemand(r.Context()); err != nil {
+					w.Header().Set("Retry-After", "2")
+					if errors.Is(err, errDrainInProgress) {
+						http.Error(w, "resource is finishing active work. Retry shortly.", http.StatusServiceUnavailable)
+						return
+					}
 					http.Error(w, "resource is draining and wake recovery did not complete", http.StatusServiceUnavailable)
 					return
 				}
+				allowWake = false
 				if !tr.begin() {
+					w.Header().Set("Retry-After", "2")
 					http.Error(w, "resource remains unavailable after placement recovery", http.StatusServiceUnavailable)
 					return
 				}
 			}
 			defer tr.end()
 			r = r.WithContext(context.WithValue(r.Context(), wakeRequestKey{}, true))
-			if unixUpstream {
+			if h.resident != nil {
+				placement, err := h.admitResidentRequest(r.Context(), tr, allowWake)
+				if err != nil {
+					h.errorf("activity-edge request admission (%s): %v\n", h.resource(), err)
+					w.Header().Set("Retry-After", "2")
+					http.Error(w, residentRequestError(h.resource(), err), http.StatusServiceUnavailable)
+					return
+				}
+				r = r.WithContext(context.WithValue(r.Context(), residentPlacementKey{}, placement))
+			} else if unixUpstream {
 				woke, wakeErr := h.ensurePrivateUpstream(r.Context(), strings.TrimPrefix(strings.SplitN(upstream, "?", 2)[0], "unix://"))
 				if wakeErr != nil {
 					http.Error(w, "private resource bridge wake failed", http.StatusServiceUnavailable)
@@ -664,6 +763,9 @@ func (h *Handlers) serverWithTrackerMode(listen, upstream string, debounce time.
 				proxy.ServeHTTP(rec, adapted)
 				copyRecordedResponse(w, rec, true)
 				return
+			}
+			if r.URL.Query().Get("vad_filter") == "true" {
+				w.Header().Set(WhisperFilterHeader, "unsupported")
 			}
 			proxy.ServeHTTP(w, adapted)
 			return
@@ -707,8 +809,16 @@ func (h *Handlers) recoverDrainedDemand(parent context.Context) error {
 	h.trackerMu.Lock()
 	tr := h.tracker
 	h.trackerMu.Unlock()
-	if tr == nil || !tr.isDraining() {
+	if tr == nil {
 		return nil
+	}
+	// A placement change owns the worker until requests have finished and
+	// the last idle report has settled. Only then may demand recover it.
+	switch tr.gateState() {
+	case gateOpen:
+		return nil
+	case gateDraining:
+		return errDrainInProgress
 	}
 	if h.Wake == nil {
 		return fmt.Errorf("drained resource has no governed wake owner")
@@ -741,6 +851,10 @@ func (h *Handlers) Resume() {
 	}
 }
 
+// WhisperFilterHeader reports handling of the legacy vad_filter control.
+// Native VAD has separate model requirements and is not an alias.
+const WhisperFilterHeader = "X-Vrooli-Whisper-Vad-Filter"
+
 // adaptNativeRequest preserves the public audio_file multipart field and
 // /asr path while translating to whisper.cpp's /inference endpoint. Query
 // controls from the historical API are promoted into the native multipart
@@ -754,7 +868,20 @@ func adaptNativeRequest(r *http.Request) (*http.Request, error) {
 	}
 	var body bytes.Buffer
 	writer := multipart.NewWriter(&body)
-	for key, values := range r.MultipartForm.Value {
+	// Resolve workspace vocabulary once. Body fields take priority over
+	// query parameters, and native names win within the same source.
+	form := url.Values(r.MultipartForm.Value)
+	query := r.URL.Query()
+	prompt := cmp.Or(form.Get("prompt"), form.Get("initial_prompt"), query.Get("prompt"), query.Get("initial_prompt"))
+	if prompt != "" {
+		if err := writer.WriteField("prompt", prompt); err != nil {
+			return nil, fmt.Errorf("write native prompt: %w", err)
+		}
+	}
+	for key, values := range form {
+		if key == "prompt" || key == "initial_prompt" {
+			continue
+		}
 		for _, value := range values {
 			if err := writer.WriteField(key, value); err != nil {
 				return nil, fmt.Errorf("copy whisper form field %q: %w", key, err)
@@ -785,16 +912,16 @@ func adaptNativeRequest(r *http.Request) (*http.Request, error) {
 		}
 	}
 	if _, ok := r.MultipartForm.Value["response_format"]; !ok {
-		format := nativeResponseFormat(r.URL.Query().Get("output"))
+		format := nativeResponseFormat(query.Get("output"))
 		if err := writer.WriteField("response_format", format); err != nil {
 			return nil, fmt.Errorf("set native response format: %w", err)
 		}
 	}
-	for _, key := range []string{"task", "language", "prompt", "initial_prompt"} {
+	for _, key := range []string{"task", "language"} {
 		if _, inBody := r.MultipartForm.Value[key]; inBody {
 			continue
 		}
-		if value := r.URL.Query().Get(key); value != "" {
+		if value := query.Get(key); value != "" {
 			if err := writer.WriteField(key, value); err != nil {
 				return nil, fmt.Errorf("copy native query field %q: %w", key, err)
 			}
@@ -1064,7 +1191,13 @@ func (h *Handlers) startHeartbeat(tr *tracker, since time.Time, parentPIDs ...in
 			}
 			callCtx, stop := context.WithTimeout(ctx, h.livenessInterval())
 			defer stop()
-			if err := (companion.Reporter{Resource: h.resource(), Ledger: h.Ledger}).Heartbeat(callCtx); err != nil && ctx.Err() == nil {
+			var err error
+			if h.resident != nil {
+				err = h.resident.renew(callCtx, tr)
+			} else {
+				err = (companion.Reporter{Resource: h.resource(), Ledger: h.Ledger}).Heartbeat(callCtx)
+			}
+			if err != nil && ctx.Err() == nil {
 				h.errorf("activity-edge capacity renewal (%s): %v\n", h.resource(), err)
 			}
 			return true
@@ -1102,7 +1235,7 @@ func (h *Handlers) logHeartbeat(tr *tracker, since time.Time) {
 type tracker struct {
 	mu        sync.Mutex
 	inflight  int
-	draining  bool
+	gate      workGate
 	drained   chan struct{}
 	active    bool
 	requests  uint64
@@ -1122,7 +1255,7 @@ type tracker struct {
 func (t *tracker) begin() bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if t.draining {
+	if t.gate != gateOpen {
 		return false
 	}
 	if t.inflight == 0 {
@@ -1162,9 +1295,10 @@ func (t *tracker) end() {
 	if t.idleTimer != nil {
 		t.idleTimer.Stop()
 	}
+	requests := t.requests
 	t.idleTimer = time.AfterFunc(t.debounce, func() {
 		t.mu.Lock()
-		if t.inflight > 0 { // a new segment arrived during the debounce — stay active
+		if t.inflight > 0 || t.requests != requests || !t.active {
 			t.mu.Unlock()
 			return
 		}
@@ -1178,7 +1312,7 @@ func (t *tracker) end() {
 
 func (t *tracker) drain(ctx context.Context) error {
 	t.mu.Lock()
-	t.draining = true
+	t.gate = gateDraining
 	drained := t.drained
 	cancelWake := make([]context.CancelFunc, 0, len(t.wakeCancel))
 	for _, cancel := range t.wakeCancel {
@@ -1212,13 +1346,21 @@ func (t *tracker) drain(ctx context.Context) error {
 	// the timer-won and drain-won orderings.
 	reportSequence = t.sequence
 	t.mu.Unlock()
-	if reportSequence == 0 {
-		return nil
-	}
 	if emitIdle {
 		go t.report(reportSequence, activityIdle)
 	}
-	return t.waitForReport(ctx, reportSequence)
+	if reportSequence != 0 {
+		if err := t.waitForReport(ctx, reportSequence); err != nil {
+			return err
+		}
+	}
+	t.mu.Lock()
+	// Resume or a later batch may have superseded this drain.
+	if t.gate == gateDraining && t.drained == drained {
+		t.gate = gateDrained
+	}
+	t.mu.Unlock()
+	return nil
 }
 
 // drainIfIdle closes the request gate only when no request is already in
@@ -1232,7 +1374,7 @@ func (t *tracker) drainIfIdle(ctx context.Context) (bool, error) {
 		t.mu.Unlock()
 		return false, nil
 	}
-	t.draining = true
+	t.gate = gateDraining
 	t.mu.Unlock()
 	return true, t.drain(ctx)
 }
@@ -1242,7 +1384,7 @@ func (t *tracker) drainIfIdle(ctx context.Context) (bool, error) {
 // resource lifecycle lock cannot hold the drain open indefinitely.
 func (t *tracker) beginWake(parent context.Context) (context.Context, func(), bool) {
 	t.mu.Lock()
-	if t.draining || parent.Err() != nil {
+	if t.gate != gateOpen || parent.Err() != nil {
 		t.mu.Unlock()
 		return nil, func() {}, false
 	}
@@ -1286,14 +1428,18 @@ func (t *tracker) waitForReport(ctx context.Context, sequence uint64) error {
 
 func (t *tracker) resume() {
 	t.mu.Lock()
-	t.draining = false
+	t.gate = gateOpen
 	t.mu.Unlock()
 }
 
-func (t *tracker) isDraining() bool {
+func (t *tracker) gateState() workGate {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	return t.draining
+	return t.gate
+}
+
+func (t *tracker) isDraining() bool {
+	return t.gateState() != gateOpen
 }
 
 // report serializes asynchronous edge events by their tracker sequence. The

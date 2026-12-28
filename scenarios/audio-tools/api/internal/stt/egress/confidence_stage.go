@@ -22,14 +22,15 @@ type ConfidenceStage struct {
 // Name identifies the stage in Gate.Stages().
 func (s ConfidenceStage) Name() string { return "confidence" }
 
-// Apply drops the segment when both no-speech and log-prob signals cross
-// their thresholds.
+// Apply preserves confident speech across pauses. A phrase already flagged
+// as a hallucination needs evidence of speech as well as confident wording
+// to qualify for review.
 func (s ConfidenceStage) Apply(_ context.Context, in SegmentDecision) SegmentDecision {
 	c := in.Confidence
 	if c == nil {
 		return in
 	}
-	if c.NoSpeechProb > s.NoSpeechThreshold && c.AvgLogProb < s.LogProbThreshold {
+	if c.NoSpeechProb > s.NoSpeechThreshold && (in.pendingReview || c.AvgLogProb < s.LogProbThreshold) {
 		in.Outcome = Drop
 		in.Reason = "low_confidence"
 	}

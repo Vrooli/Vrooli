@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"time"
@@ -62,7 +63,12 @@ func BuildWithDeps(ctx context.Context) (*server.Server, *Deps, func() error, er
 // BuildWithHostedSpeech exposes prepared-result speech clients to an owner
 // composition that has independently qualified the matching LPBS routes.
 func BuildWithHostedSpeech(ctx context.Context, hosted HostedSpeech) (*server.Server, *Deps, func() error, error) {
+	return buildWithLedger(ctx, hosted, "")
+}
+
+func buildWithLedger(ctx context.Context, hosted HostedSpeech, ledger string) (*server.Server, *Deps, func() error, error) {
 	env := Load()
+	env.inferenceLedger = ledger
 	ttsPlan, env, err := resolveTTSStartupPlan(ctx, env)
 	if err != nil {
 		return nil, nil, nil, err
@@ -222,8 +228,7 @@ func BuildWithHostedSpeech(ctx context.Context, hosted HostedSpeech) (*server.Se
 		_ = nativeTurns.Close(stopCtx)
 		stopUploadSweep()
 		recordingRuntime.Close()
-		_ = cloneService.Close()
-		return db.Close()
+		return errors.Join(cloneService.Close(), chs.inference.Close(), db.Close())
 	}
 	return srv, &Deps{NativeTurns: nativeTurns, Env: env, DB: db, FileRoots: fileRoots, Stores: stores, Chains: chs, BYOK: byokRegistries, TTS: ttsSvc, Summ: summarizer, Cache: ttsCache, Session: sessionRegistry, Usage: usageRecorder, Cleanup: cleanup}, cleanup, nil
 }

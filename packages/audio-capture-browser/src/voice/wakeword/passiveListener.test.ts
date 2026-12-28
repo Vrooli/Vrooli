@@ -150,6 +150,7 @@ describe("package-owned PassiveListener mic lifecycle", () => {
           if (mode === "paused" && tick === 1_500) {
             vad.state = "watchingSilence";
             vad.silenceStart = tick;
+            vad.silenceThreshold = 0.02;
           }
           return null;
         },
@@ -163,7 +164,8 @@ describe("package-owned PassiveListener mic lifecycle", () => {
     };
     at(1_100, [1, 2]);
     at(1_500, [3, 4]);
-    at(1_630, mode === "paused" ? [0, 0] : [5, 6]);
+    const pause = Array<number>(1600).fill(0);
+    at(1_630, mode === "paused" ? pause : [5, 6]);
     if (mode === "paused") expect(extractFeatures).toHaveBeenCalledWith(Float32Array.from([1, 2, 3, 4]), 16_000);
 
     const claimed = handoff?.claim();
@@ -178,12 +180,95 @@ describe("package-owned PassiveListener mic lifecycle", () => {
     const output: number[] = [];
     const capture = await claimed!.captureFactory(claimed!.lease.stream, (samples) => output.push(...samples));
     write?.(Float32Array.from([8, 9]));
-    expect(output).toEqual(mode === "paused" ? [0, 0, 5, 6, 7, 8, 9] : [5, 6, 7, 8, 9]);
+    expect(output).toEqual(mode === "paused" ? [...pause, 5, 6, 7, 8, 9] : [5, 6, 7, 8, 9]);
     capture.stop();
     claimed!.lease.release("manual-stop");
     expect(stop).toHaveBeenCalledOnce();
     expect(getActiveMicLeases()).toHaveLength(0);
   });
+
+  it.each([
+    [80, 10, 16000], [100, 10, 16000], [100, 50, 16000], [120, 10, 16000], [120, 50, 16000],
+    [100, 50, 44100], [120, 10, 48000], [120, 37, 16000],
+  ])(
+    "checks a %i ms pause with %i ms already recorded at the first silent tick at %i Hz", async (pauseMs, observedMs, rate) => {
+      const { AudioRingBuffer, downsample } = await vi.importActual<typeof import("../audioUtils")>("../audioUtils");
+      const { createPassiveVadRefs, vadTick } = await vi.importActual<typeof import("../vad")>("../vad");
+      const { MfccDtwEngine } = await import("./engine");
+      installGetUserMedia();
+      const samplesAt = (ms: number) => Math.round(ms * rate / 1000);
+      const silence = (ms: number) => new Float32Array(samplesAt(ms));
+      const phrase = silence(750).map((_, i) => {
+        const t = i * 16_000 / rate;
+        return 0.35 * Math.sin(t * (0.11 + 0.000014 * t));
+      });
+      const command = silence(320).map((_, i) => 0.4 * Math.cos(i * 0.29));
+      const matcher = new MfccDtwEngine();
+      const enrollment = new Float32Array([...silence(200), ...phrase, ...silence(10)]);
+      const sample = matcher.extractFeatures(downsample(enrollment, rate, 16_000), 16_000);
+      // A shorter pause may still qualify as a joined phrase. Isolate the
+      // pause rule for that negative control only.
+      const compareBest = vi.spyOn(matcher, "compareBest");
+      let now = 1_000;
+      let frame!: FrameRequestCallback;
+      let write!: (samples: Float32Array) => void;
+      let handoff: WakeWordCaptureHandoff | undefined;
+      let latest = new Float32Array(128);
+      vi.spyOn(performance, "now").mockImplementation(() => now);
+      vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => { frame = cb; return 1; });
+      const listener = new PassiveListener({
+        engine: pauseMs >= 100 ? matcher : {
+          extractFeatures: matcher.extractFeatures.bind(matcher),
+          compare: matcher.compare.bind(matcher),
+          compareBest: matcher.compareBest.bind(matcher),
+          calibrate: matcher.calibrate.bind(matcher),
+        },
+        template: { ...template, samples: [sample], threshold: 0.7 },
+        captureCommand: true,
+        onWakeWordDetected: (_, next) => { handoff = next; },
+        onError: vi.fn(),
+        audioContext: { ...fakeAudioContext(), sampleRate: rate } as unknown as AudioContext,
+        seams: {
+          ...seams, downsample, createVadRefs: createPassiveVadRefs, vadTick,
+          createRingBuffer: (seconds, hz) => new AudioRingBuffer(seconds, hz),
+          createCapturePipeline: (_ctx, _source, _ring, accept) => {
+            write = accept!;
+            const analyser = { fftSize: 128, getFloatTimeDomainData: (out: Float32Array) => out.set(latest) };
+            return { analyser: analyser as unknown as AnalyserNode, nodes: [] };
+          },
+        },
+      });
+      await listener.start();
+      const send = (samples: Float32Array) => {
+        write(samples);
+        latest = samples.slice(-128);
+        now += samples.length * 1000 / rate;
+        frame(now);
+      };
+      send(silence(600));
+      send(phrase.slice(0, samplesAt(100)));
+      send(new Float32Array([...phrase.slice(samplesAt(100)), ...silence(observedMs)]));
+      const remaining = pauseMs - observedMs;
+      if (remaining > 66) send(silence(66));
+      const tail = remaining > 66 ? remaining - 66 : remaining;
+      const head = 80 - tail;
+      send(new Float32Array([...silence(tail), ...command.slice(0, samplesAt(head))]));
+      if (pauseMs < 100) {
+        expect(handoff).toBeUndefined();
+        expect(compareBest).not.toHaveBeenCalled();
+        listener.dispose();
+        return;
+      }
+      expect(compareBest.mock.calls.length).toBeLessThanOrEqual(19);
+      const claim = handoff?.claim();
+      expect(claim).toBeDefined();
+      const received: number[] = [];
+      const capture = await claim!.captureFactory(claim!.lease.stream, chunk => received.push(...chunk));
+      write(command.slice(samplesAt(head)));
+      expect(received).toEqual([...silence(pauseMs), ...command]);
+      capture.stop();
+      claim!.lease.release("manual-stop");
+    });
 
   it("keeps one passive lease across an accelerated hour of idle listening", async () => {
     installGetUserMedia();

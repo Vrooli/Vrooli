@@ -72,60 +72,6 @@ func TestSchedulerCompetesWithLiveBrokerLease(t *testing.T) {
 	}
 }
 
-func TestAdmissionCannotTransferToReplacement(t *testing.T) {
-	for _, decision := range []capacity.Start{{Run: true}, {Hold: "noRoom", Reason: "old job did not fit"}} {
-		t.Run("decision-"+decision.Hold, func(t *testing.T) {
-			var h *harness
-			admission := AdmissionFunc(func(ctx context.Context, req StartRequest) (Lease, capacity.Start, error) {
-				if _, err := h.store.Cancel(ctx, "job", "withdraw"); err != nil {
-					t.Fatal(err)
-				}
-				h.submit(t, jobSpec("job", "embed", "new", func(j *Job) { j.Demand.RAMBytes = 12 << 30 }))
-				if decision.Run {
-					return releasedLease{}, decision, nil
-				}
-				return nil, decision, nil
-			})
-			h = newHarness(t, harnessOptions{Admission: admission})
-			h.submit(t, jobSpec("job", "embed", "old"))
-			result := h.mustTick(t)
-			got := h.job(t, "job")
-			if result.Ran != 0 || result.Held != 0 || got.Owner != "new" || got.State != StateQueued || got.Hold != "" || got.Attempts != 0 {
-				t.Fatalf("old admission affected replacement: ran=%d held=%d state=%s hold=%s", result.Ran, result.Held, got.State, got.Hold)
-			}
-		})
-	}
-}
-
-func TestReplacementRejectsLeaseFromEarlierSubmission(t *testing.T) {
-	store, _ := newTestStore(t)
-	ctx := context.Background()
-	issue := func() LeaseClaim {
-		if _, err := store.Submit(ctx, jobSpec("job", "embed", "owner")); err != nil {
-			t.Fatal(err)
-		}
-		leased, err := store.Lease(ctx, LeaseOptions{Owner: "same-runner", JobIDs: []string{"job"}})
-		if err != nil {
-			t.Fatal(err)
-		}
-		return leased[0].Job.LeaseClaim()
-	}
-	previous := issue()
-	if _, err := store.Cancel(ctx, "job", "withdraw"); err != nil {
-		t.Fatal(err)
-	}
-	current := issue()
-	if previous == current {
-		t.Fatal("lease identity reused")
-	}
-	if _, err := store.HeartbeatLease(ctx, previous, time.Minute); err == nil {
-		t.Fatal("old heartbeat accepted")
-	}
-	if _, err := store.HeartbeatLease(ctx, current, time.Minute); err != nil {
-		t.Fatal(err)
-	}
-}
-
 func TestRescheduleRejectsWholePendingBatch(t *testing.T) {
 	ctx := context.Background()
 	for _, decision := range []capacity.Start{{Run: true}, {Hold: "noRoom", Reason: "batch too large"}} {
@@ -134,7 +80,7 @@ func TestRescheduleRejectsWholePendingBatch(t *testing.T) {
 			if len(req.JobIDs) != 2 {
 				t.Fatalf("expected pair, got %v", req.JobIDs)
 			}
-			if _, err := h.store.Reschedule(ctx, req.JobIDs[1], h.clock.Now().Add(time.Hour)); err != nil {
+			if _, err := h.store.Reschedule(ctx, req.JobIDs[1], StartQuiet, h.clock.Now().Add(time.Hour)); err != nil {
 				t.Fatal(err)
 			}
 			if decision.Run {

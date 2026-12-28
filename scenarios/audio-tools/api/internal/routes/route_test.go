@@ -40,9 +40,9 @@ func TestEvaluateEnablesOnlyRoutesWithAllThreeMeasuredPhases(t *testing.T) {
 	probe := fixedProbe{serviceable: true, artifact: true}
 	platform := "linux/amd64"
 	profiles := []evidence.RouteProfile{
-		{RouteID: "whisper-small", Platform: platform, Condition: "cpu", Phase: "cold"},
-		{RouteID: "whisper-small", Platform: platform, Condition: "cpu", Phase: "warm"},
-		{RouteID: "whisper-small", Platform: platform, Condition: "cpu", Phase: "peak"},
+		{RouteID: "whisper-small", Platform: platform, Source: "fixture", MeasuredAt: "2026-12-20T12:00:00Z", LatencyMs: 1, Condition: "cpu", Phase: "cold"},
+		{RouteID: "whisper-small", Platform: platform, Source: "fixture", MeasuredAt: "2026-12-20T12:00:00Z", LatencyMs: 1, Condition: "cpu", Phase: "warm"},
+		{RouteID: "whisper-small", Platform: platform, Source: "fixture", MeasuredAt: "2026-12-20T12:00:00Z", LatencyMs: 1, Condition: "cpu", Phase: "peak"},
 	}
 	ev := Evaluate(mc, profiles, platform, "cpu", probe)
 	if len(ev.Enabled) != 1 || ev.Enabled[0] != "whisper-small" {
@@ -69,5 +69,61 @@ func TestEvaluateEnablesOnlyRoutesWithAllThreeMeasuredPhases(t *testing.T) {
 	ev3 := Evaluate(mc, profiles, platform, "cpu", fixedProbe{})
 	if len(ev3.Enabled) != 0 {
 		t.Fatalf("unserviceable route enabled: %v", ev3.Enabled)
+	}
+}
+
+func TestEvaluateCannotCombineProfilesAcrossConditions(t *testing.T) {
+	const platform = "linux/amd64"
+	profiles := []evidence.RouteProfile{
+		{RouteID: "whisper-small", Platform: platform, Source: "fixture", MeasuredAt: "2026-12-20T12:00:00Z", LatencyMs: 1, Condition: "cpu", Phase: "cold"},
+		{RouteID: "whisper-small", Platform: platform, Source: "fixture", MeasuredAt: "2026-12-20T12:00:00Z", LatencyMs: 1, Condition: "cpu", Phase: "warm"},
+		{RouteID: "whisper-small", Platform: platform, Source: "fixture", MeasuredAt: "2026-12-20T12:00:00Z", LatencyMs: 1, Condition: "cuda", Phase: "peak"},
+	}
+	for _, condition := range []string{"", "cpu", "cuda"} {
+		ev := Evaluate(catalog.DefaultModels(), profiles, platform, condition, fixedProbe{true, true})
+		if len(ev.Enabled) > 0 {
+			t.Fatalf("condition %q pooled measurements for %v", condition, ev.Enabled)
+		}
+	}
+}
+
+func TestEvaluateRejectsUnrelatedOrUnmeasuredPhases(t *testing.T) {
+	const platform = "linux/amd64"
+	for name, change := range map[string]func(*evidence.RouteProfile){
+		"mixed source": func(p *evidence.RouteProfile) { p.Source = "run-two" },
+		"no latency":   func(p *evidence.RouteProfile) { p.LatencyMs = 0 },
+		"invalid time": func(p *evidence.RouteProfile) { p.MeasuredAt = "unavailable" },
+		"future time":  func(p *evidence.RouteProfile) { p.MeasuredAt = "9999-12-31T00:00:00Z" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			var profiles []evidence.RouteProfile
+			for _, phase := range []string{"cold", "warm", "peak"} {
+				profiles = append(profiles, evidence.RouteProfile{RouteID: "whisper-small", Platform: platform, Condition: "cpu", Phase: phase, Source: "run-one", LatencyMs: 1, MeasuredAt: "2026-12-20T12:00:00Z"})
+			}
+			change(&profiles[1])
+			ev := Evaluate(catalog.DefaultModels(), profiles, platform, "cpu", fixedProbe{true, true})
+			if len(ev.Enabled) > 0 {
+				t.Fatalf("enabled %v with %s", ev.Enabled, name)
+			}
+			for _, d := range ev.Disabled {
+				if d.RouteID == "whisper-small" && d.Reason == "profile_invalid" {
+					return
+				}
+			}
+			t.Fatal("missing invalid profile diagnosis")
+		})
+	}
+}
+
+func TestWhisperGPUProfileDemand(t *testing.T) {
+	mc := catalog.DefaultModels()
+	m, ok := mc.ByID("whisper-medium")
+	if !ok {
+		t.Fatal("missing model")
+	}
+	cpu := New(m)
+	gpu := Evaluate(mc, nil, "linux/amd64", "gpu", nil).ByID[m.ID]
+	if cpu.Capacity.VRAMBytes != 0 || gpu.Capacity.VRAMBytes <= int64(m.SizeMBApprox)*MiB || gpu.Capacity != cpu.ForCondition("gpu").Capacity || gpu.Capacity.RAMBytes != cpu.Capacity.RAMBytes {
+		t.Fatalf("CPU %+v GPU %+v", cpu.Capacity, gpu.Capacity)
 	}
 }

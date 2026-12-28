@@ -2,6 +2,7 @@ package stt
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -118,3 +119,26 @@ func (e errString) Error() string { return string(e) }
 
 // guard against unused import when proto helpers change shape.
 var _ = sttv1.StreamError{}
+
+func TestRepeatedDraftReportsRuleWithoutText(t *testing.T) {
+	h := &connectHandler{}
+	res := &sttchain.Result{Text: strings.Repeat("save the file\n", 8), Words: []sttchain.TimedWord{{Word: "save"}}}
+	resp := h.responseFromResult(context.Background(), res, nil, sttpkg.Defaults(), true)
+	if !resp.Filtered || resp.FilterReason != "hallucination" || resp.PolicyDetails["suppression_rule"] != "dominant_repetition" || resp.Text != "" || len(resp.WordTimestamps) != 0 {
+		t.Fatalf("unexpected repeated draft response: %v", resp)
+	}
+	res.Text = "save the file"
+	resp = h.responseFromResult(context.Background(), res, nil, sttpkg.Defaults(), true)
+	if resp.Filtered || resp.PolicyDetails["suppression_rule"] != "" || resp.Text != res.Text {
+		t.Fatalf("unexpected ordinary response: %v", resp)
+	}
+}
+
+func TestMapChainContextErrors(t *testing.T) {
+	for cause, want := range map[error]connect.Code{context.Canceled: connect.CodeCanceled, context.DeadlineExceeded: connect.CodeDeadlineExceeded} {
+		got := mapChainError(fmt.Errorf("private transport detail: %w", cause))
+		if connect.CodeOf(got) != want || strings.Contains(got.Error(), "private transport detail") {
+			t.Errorf("expected sanitized %s, got %v", want, got)
+		}
+	}
+}

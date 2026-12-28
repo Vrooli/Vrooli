@@ -74,13 +74,15 @@ func (h *connectHandler) resolveEvidenceRoute(ctx context.Context, chainReq *stt
 	fallback := func(route string) (evidenceRouteDecision, error) {
 		d.Degraded = true
 		d.ServedRoute = route
-		if chainReq != nil && h.deps.Chain.SupportsLocalBatchModel(route) {
-			chainReq.Model = route
-			d.BaseModel = route
-		} else {
+		bound := h.deps.Chain.SupportsLocalBatchModel(route)
+		if !bound {
 			d.ServedRoute = h.deps.Chain.DefaultLocalBatchModel()
-			d.BaseModel = d.ServedRoute
+			bound = h.deps.Chain.SupportsLocalBatchModel(d.ServedRoute)
 			d.Reason += "; declared fallback unavailable, using local default"
+		}
+		d.BaseModel = d.ServedRoute
+		if chainReq != nil && bound {
+			chainReq.Model = d.BaseModel
 		}
 		return d, nil
 	}

@@ -64,3 +64,23 @@ func timedWordsForUniqueSpan(text string, providerWords []sttchain.TimedWord) []
 	}
 	return append([]sttchain.TimedWord(nil), providerWords[matchStart:matchStart+len(target)]...)
 }
+
+// completeWordTimings requires a one-to-one transcript alignment inside the
+// decoded audio. A partial or invalid timeline cannot establish repetition.
+func completeWordTimings(result *sttchain.Result, duration float64) []sttchain.TimedWord {
+	if result.WordTimingsPartial || len(result.Words) == 0 {
+		return nil
+	}
+	words := timedWordsForCommittedTail(result.Text, result.Words)
+	if len(words) != len(result.Words) {
+		return nil
+	}
+	var end float64
+	for _, w := range words {
+		if !(end <= w.Start && w.Start < w.End && w.End <= duration) {
+			return nil
+		}
+		end = w.End
+	}
+	return words
+}

@@ -23,7 +23,7 @@ type WhisperTranscriber struct {
 	engine     *audioformat.Engine
 
 	ordinaryRecordingHTTPClient HTTPDoer
-	managedInferenceClient      *activityedge.WhisperInferenceClient
+	transport                   whisperTransport
 	// ensurer brings the backing STT backend resource (backendResource) up on
 	// demand when a transcribe hits a down backend (plan L1). nil disables
 	// on-demand recovery (the existing behavior; tests leave it nil). autoEnsure
@@ -60,7 +60,7 @@ type runtimeDeps struct {
 	whisperSem      chan struct{}
 
 	ordinaryRecordingHTTPClient HTTPDoer
-	managedInferenceClient      *activityedge.WhisperInferenceClient
+	transport                   whisperTransport
 }
 
 func (s *WhisperTranscriber) snapshotDeps() runtimeDeps {
@@ -76,14 +76,32 @@ func (s *WhisperTranscriber) snapshotDeps() runtimeDeps {
 		whisperSem:      s.whisperSem,
 
 		ordinaryRecordingHTTPClient: s.ordinaryRecordingHTTPClient,
-		managedInferenceClient:      s.managedInferenceClient,
+		transport:                   s.transport,
 	}
+}
+
+// UseMultipartPrompts opts an explicit ASR endpoint into the activity edge
+// body format without changing its address or claiming a managed identity.
+func (s *WhisperTranscriber) UseMultipartPrompts() {
+	s.depMu.Lock()
+	defer s.depMu.Unlock()
+	s.transport.multipartPrompts = true
 }
 
 func (s *WhisperTranscriber) SetManagedInferenceClient(client *activityedge.WhisperInferenceClient) {
 	s.depMu.Lock()
 	defer s.depMu.Unlock()
-	s.managedInferenceClient = client
+	s.transport.managed = client
+}
+
+// LiveWhisperArtifact is the current managed launch selection for routing.
+// Inference independently verifies the generation and returned artifact.
+func (s *WhisperTranscriber) LiveWhisperArtifact() (string, bool) {
+	if s == nil {
+		return "", false
+	}
+	owner, ok := s.snapshotDeps().transport.managed.LiveOwner()
+	return owner.ModelArtifact, ok
 }
 
 // log returns the injected Logger or falls back to logx.Std with the
@@ -205,15 +223,17 @@ func (s *WhisperTranscriber) transcribe(ctx context.Context, audio []byte, forma
 	}
 
 	doer := d.httpClient
-	ordinary := isOrdinaryRecording(ctx) && d.ordinaryRecordingHTTPClient != nil
-	if ordinary {
+	if isOrdinaryRecording(ctx) && d.ordinaryRecordingHTTPClient != nil {
 		doer = d.ordinaryRecordingHTTPClient
 	}
 	call := func() (TranscriptionResult, error) {
-		return transcribeBytes(ctx, d.whisperURL, doer, d.managedInferenceClient, d.engine, audio, format, language, initialPrompt, vadFilter)
+		if err := ctx.Err(); err != nil {
+			return TranscriptionResult{}, err
+		}
+		return transcribeBytes(ctx, d.whisperURL, doer, d.transport, d.engine, audio, format, language, initialPrompt, vadFilter)
 	}
 	res, err := call()
-	if ordinary && ctx.Err() != nil {
+	if ctx.Err() != nil {
 		return TranscriptionResult{}, ctx.Err()
 	}
 	if err == nil {
@@ -245,13 +265,17 @@ func (s *WhisperTranscriber) transcribe(ctx context.Context, audio []byte, forma
 	}
 
 	s.log().Printf("event=stt_backend_down resource=%q action=ensure error_type=%T", resource, err)
-	if ensureErr := d.ensurer.EnsureRunning(ctx, resource); ensureErr != nil {
+	ensureErr := d.ensurer.EnsureRunning(ctx, resource)
+	if err := ctx.Err(); err != nil {
+		return TranscriptionResult{}, err
+	}
+	if ensureErr != nil {
 		s.log().Printf("event=stt_backend_ensure_failed resource=%q error_type=%T", resource, ensureErr)
 		return TranscriptionResult{}, newBackendNeedsOperator(resource)
 	}
 
 	res, err = call()
-	if ordinary && ctx.Err() != nil {
+	if ctx.Err() != nil {
 		return TranscriptionResult{}, ctx.Err()
 	}
 	if err == nil {
@@ -284,7 +308,7 @@ func (s *WhisperTranscriber) WhisperAvailable(ctx context.Context) bool {
 	if s.capabilities == nil || ctx.Err() != nil {
 		return false
 	}
-	client := s.snapshotDeps().managedInferenceClient
+	client := s.snapshotDeps().transport.managed
 	owner, managed := client.LiveOwner()
 	if !managed {
 		return s.probeWhisper(ctx)

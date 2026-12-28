@@ -45,6 +45,16 @@ describe("StreamingPcm16Resampler", () => {
     return output;
   };
 
+  it.each([22_050, 44_100])("holds exact callback endpoints for the next frame at %i Hz", rate => {
+    const stream = new StreamingPcm16Resampler();
+    const block = new Float32Array(128);
+    let emitted = 0;
+    for (let total = block.length; total < 5 * rate; total += block.length) {
+      emitted += stream.process(block, rate).length;
+      expect(emitted).toBe(Math.ceil((total - 1) * 16_000 / rate));
+    }
+  });
+
   it("keeps resampling phase continuous across callback boundaries", () => {
     const resampler = new StreamingPcm16Resampler();
     const first = resampler.process(Float32Array.from({ length: 5 }, (_, i) => i / 5), 48_000);

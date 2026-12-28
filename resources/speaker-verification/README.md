@@ -18,7 +18,7 @@ enrollment and verification workflows.
 - Input sample rate: **16000 Hz** mono
 - Verification: cosine similarity vs a caller-supplied threshold
 - Reported EER: 0.8% on VoxCeleb1-test (cleaned)
-- GPU-accelerated when an NVIDIA GPU is detected; falls back to CPU automatically
+- CUDA inference requires admitted capacity. The [CPU placement](docs/OPERATIONS.md#gpu-vs-cpu) explicitly disables CUDA discovery.
 
 Target-speaker extraction uses `speechbrain/sepformer-wsj02mix` revision
 `3a2826343a10e2d2e8a75f79aeab5ff3a2473531`. Both immutable revisions are

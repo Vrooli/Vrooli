@@ -2,7 +2,11 @@ import type { RetainedTranscription, RetainedTranscriptionRoute } from "../trans
 import { providerTierLabel } from "./protomap";
 
 export interface TranscriptionReply {
+  repetitionSuppressed?: boolean;
+  filtered?: boolean;
   text: string;
+  policyDetails?: Record<string, string>;
+  speakerPolicy?: string;
   providerTier?: number;
   providerId?: string;
   modelId?: string;
@@ -39,8 +43,15 @@ export function readTranscriptionReply(reply: TranscriptionReply, route?: Retain
   )) {
     throw new RetainedRouteMismatch();
   }
+  // Audio Tools reports the policy rule. The Web Console relay exposes
+  // only the corresponding boolean, never the complete policy details.
+  const repetition = reply.repetitionSuppressed ||
+    (reply.filtered && reply.policyDetails?.suppression_rule === "dominant_repetition");
   return {
     text: reply.text,
+    ...(repetition && !reply.text.trim()
+      ? { repetitionSuppressed: true as const } : {}),
+    speakerPolicy: reply.policyDetails?.speaker_policy ?? reply.speakerPolicy,
     providerIdentity: hasIdentity ? { providerId, modelId, providerTier } : undefined,
   };
 }

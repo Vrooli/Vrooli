@@ -60,11 +60,42 @@ func TestCompareDictation(t *testing.T) {
 	data, err := json.Marshal(out)
 	require.NoError(t, err)
 	require.NotContains(t, string(data), "paired_cases")
+	require.NotContains(t, string(data), "filter_floor")
+	require.NotContains(t, string(data), "word_overlap")
+	require.NotContains(t, string(data), "text_drift")
+	drift, err := (ComparisonOptions{TextDrift: true, PairedCases: true}).CompareDictation(plan, records)
+	require.NoError(t, err)
+	require.Equal(t, &TextDrift{}, drift.Conditions["room"]["a"].TextDrift)
+	candidate := drift.Conditions["room"]["b"]
+	require.Equal(t, &TextDrift{Changed: 2, NormalizedChanged: 1}, candidate.TextDrift)
+	changes := map[string]string{}
+	for _, c := range candidate.Cases {
+		changes[c.Key] = c.TextChange
+	}
+	require.Equal(t, map[string]string{"short": "normalized_text_changed", "long": "unchanged", "silence": "same_normalized_text"}, changes)
+	overlap, err := (ComparisonOptions{WordOverlap: true}).CompareDictation(plan, records)
+	require.NoError(t, err)
+	words := overlap.Conditions["room"]["b"].WordOverlap
+	require.NotNil(t, words)
+	require.Equal(t, 4, words.Both)
+	require.Equal(t, 1, words.BaselineOnly)
+	require.Zero(t, words.RouteOnly+words.Neither)
+	bounded, err := (ComparisonOptions{PairedCases: true, FilterBound: true}).CompareDictation(plan, records)
+	require.NoError(t, err)
+	require.Equal(t, 1, *bounded.Conditions["room"]["b"].FilterFloor)
+	require.Equal(t, 0, *bounded.Conditions["room"]["a"].FilterFloor)
+	for _, c := range bounded.Conditions["room"]["b"].Cases {
+		if c.NoTarget {
+			require.Nil(t, c.FilterFloor)
+		} else {
+			require.Equal(t, c.Errors, *c.FilterFloor)
+		}
+	}
 	detailed, err := (ComparisonOptions{PairedCases: true}).CompareDictation(plan, records)
 	require.NoError(t, err)
 	zero := 0.0
 	require.ElementsMatch(t, []CaseDifference{
-		{Key: "short", Words: 1, Errors: 1, ErrorDelta: 1, LatencyDeltaMs: &zero},
+		{Key: "short", Words: 1, Errors: 1, Substitutions: 1, ErrorDelta: 1, LatencyDeltaMs: &zero},
 		{Key: "long", Words: 4, LatencyDeltaMs: &zero},
 		{Key: "silence", NoTarget: true, Errors: 1, ErrorDelta: 1, LatencyDeltaMs: &zero},
 	}, detailed.Conditions["room"]["b"].Cases)
@@ -72,6 +103,75 @@ func TestCompareDictation(t *testing.T) {
 	require.NoError(t, err)
 	require.NotContains(t, string(raw), "one two three")
 	require.NotContains(t, string(raw), "stay")
+	// Replacing a blank with unrelated words can leave edit distance unchanged.
+	retry := slices.Clone(rows)
+	for i, r := range retry {
+		if r.CaseKey == "long" {
+			retry[i].HypothesisText = ""
+			if r.RouteID == "b" {
+				retry[i].HypothesisText = "yeah it sounds good"
+			}
+		}
+		if r.CaseKey == "short" && r.RouteID == "b" {
+			retry[i].HypothesisText = "go home"
+		}
+	}
+	_, err = run(retry)
+	require.NoError(t, err)
+	recovered, err := (ComparisonOptions{PairedCases: true}).CompareDictation(plan, records)
+	require.NoError(t, err)
+	room := recovered.Conditions["room"]
+	require.Contains(t, room["a"].Cases, CaseDifference{Key: "long", Words: 4, Errors: 4, Deletions: 4, LatencyDeltaMs: &zero})
+	require.Contains(t, room["b"].Cases, CaseDifference{Key: "long", Words: 4, Errors: 4, Substitutions: 4, LatencyDeltaMs: &zero})
+	require.Contains(t, room["b"].Cases, CaseDifference{Key: "short", Words: 1, Errors: 1, ErrorDelta: 1, WordInsertions: 1, LatencyDeltaMs: &zero})
+	// Annotation comes from the shared plan, never from a producer.
+	for _, c := range cases {
+		c["background_text"] = "Yeah it sounds good"
+	}
+	annotated, err := json.Marshal(map[string]any{"cases": cases, "platform": sample.Platform, "baseline": "a", "routes": map[string]string{"a": "fp-a", "b": "fp-b"}})
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(plan, annotated, 0600))
+	traced, err := (ComparisonOptions{PairedCases: true, TextPolicy: true}).CompareDictation(plan, records)
+	require.NoError(t, err)
+	for _, c := range traced.Conditions["room"]["b"].Cases {
+		require.NotNil(t, c.Background)
+		require.Equal(t, 2, c.Background.Eligible)
+		if c.Key == "long" {
+			require.Equal(t, 4, c.Background.Covered)
+		} else {
+			require.Zero(t, c.Background.Covered)
+		}
+	}
+	payload, err := json.Marshal(traced)
+	require.NoError(t, err)
+	require.NotContains(t, string(payload), "sounds good")
+	require.NoError(t, os.WriteFile(plan, body, 0600))
+	// A repeated phrase is diagnostic only. Keep its tokens out of reports.
+	repeated := slices.Clone(rows)
+	for i, r := range repeated {
+		if r.CaseKey == "long" && r.RouteID == "b" {
+			repeated[i].HypothesisText = "send it now Send it now!"
+		}
+	}
+	plain, err := run(repeated)
+	require.NoError(t, err)
+	raw, err = json.Marshal(plain)
+	require.NoError(t, err)
+	require.NotContains(t, string(raw), "repetition")
+	paired, err := (ComparisonOptions{PairedCases: true}).CompareDictation(plan, records)
+	require.NoError(t, err)
+	raw, err = json.Marshal(paired)
+	require.NoError(t, err)
+	require.NotContains(t, string(raw), "send it")
+	require.Contains(t, string(raw), `"extra_copies":1`)
+	require.NotContains(t, string(raw), "max_extra_copies")
+	phrases, err := (ComparisonOptions{PhraseDeltas: true}).CompareDictation(plan, records)
+	require.NoError(t, err)
+	raw, err = json.Marshal(phrases)
+	require.NoError(t, err)
+	require.Contains(t, string(raw), `"max_extra_copies":1`)
+	require.NotContains(t, string(raw), "send it")
+	require.Equal(t, plain.Conditions["room"]["b"].Edits, paired.Conditions["room"]["b"].Edits)
 	// Reversing the producer order must not change pairing or delta sign.
 	improved := append([]ProducerRecord(nil), rows...)
 	for i, r := range improved {
@@ -176,7 +276,7 @@ func TestSourceComparisonRetainsOpposingChanges(t *testing.T) {
 	enc := json.NewEncoder(f)
 	routes := map[string]string{"a": "first", "b": "second"}
 	var cases []map[string]any
-	for _, condition := range []string{"quiet", "cafe"} {
+	for _, condition := range []string{"quiet", "cafe", "bus"} {
 		sample := dictateRecord(t, dir, "a", condition, condition, "go", 10, "")
 		sample.Completed = true
 		sample.ReferenceText = "go"
@@ -188,7 +288,11 @@ func TestSourceComparisonRetainsOpposingChanges(t *testing.T) {
 			r.RecordID += route
 			r.RouteID, r.Fingerprint = route, fp
 			if (condition == "quiet") == (route == "a") {
-				r.HypothesisText = "stay"
+				r.HypothesisText = map[string]string{
+					"quiet": "stay here now",
+					"cafe":  "stay here",
+					"bus":   "stay",
+				}[condition]
 			}
 			require.NoError(t, enc.Encode(r))
 		}
@@ -202,8 +306,12 @@ func TestSourceComparisonRetainsOpposingChanges(t *testing.T) {
 	}
 	report, err := compare()
 	require.NoError(t, err)
-	require.Equal(t, &SourceComparison{Variants: 2, Better: 1, Worse: 1}, report.BySource["utterance"]["b"])
-	require.Equal(t, &SourceComparison{Variants: 2}, report.BySource["utterance"]["a"])
+	require.Equal(t, &SourceComparison{Variants: 3, Better: 1, Worse: 2}, report.BySource["utterance"]["b"])
+	require.Equal(t, &SourceComparison{Variants: 3}, report.BySource["utterance"]["a"])
+	detailed, err := (ComparisonOptions{PairedCases: true}).CompareDictation(plan, records)
+	require.NoError(t, err)
+	require.Equal(t, &RegressionCost{Total: 3, WorstVariant: 2}, detailed.BySource["utterance"]["b"].Regressions)
+	require.Equal(t, &RegressionCost{}, detailed.BySource["utterance"]["a"].Regressions)
 	cases[1]["reference_text"] = "stop"
 	_, err = compare()
 	require.ErrorContains(t, err, "inconsistent reference")
@@ -257,4 +365,92 @@ func TestCompareDictationAcrossPlatforms(t *testing.T) {
 	}
 	_, err = run("linux/amd64", platforms)
 	require.Error(t, err)
+}
+
+func TestDefaultTextPolicyReversesRawWin(t *testing.T) {
+	dir := t.TempDir()
+	plan, records := filepath.Join(dir, "plan.json"), filepath.Join(dir, "records.jsonl")
+	r := dictateRecord(t, dir, "a", "room", "id", "", 42, "")
+	r.Completed = true
+	pin, err := digestFile(r.AudioPath)
+	require.NoError(t, err)
+	r.AudioSHA256 = pin
+	routes := map[string]string{"a": "first", "b": "second"}
+	var cases []map[string]any
+	f, err := os.Create(records)
+	require.NoError(t, err)
+	enc := json.NewEncoder(f)
+	for key, ref := range map[string]string{"speech": "save the file save the file save the file save the file save the file save the file save the file save the file", "noise": ""} {
+		cases = append(cases, map[string]any{"case_key": key, "condition": "room", "audio_sha256": pin, "reference_text": ref, "no_target": ref == ""})
+		for route, fp := range routes {
+			row := r
+			row.CaseKey, row.RecordID, row.RouteID, row.Fingerprint = key, key+route, route, fp
+			row.NoTarget, row.ReferenceText, row.HypothesisText = ref == "", ref, ref
+			if key == "speech" && route == "a" {
+				row.HypothesisText = "save the file"
+			}
+			if key == "noise" && route == "b" {
+				row.HypothesisText = "Thanks for watching!"
+			}
+			require.NoError(t, enc.Encode(row))
+		}
+	}
+	require.NoError(t, f.Close())
+	body, err := json.Marshal(map[string]any{"platform": r.Platform, "baseline": "a", "cases": cases, "routes": routes})
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(plan, body, 0600))
+	plain, err := CompareDictation(plan, records)
+	require.NoError(t, err)
+	require.Nil(t, plain.AfterTextPolicy)
+	full, err := (ComparisonOptions{TextPolicy: true, PairedCases: true, TextDrift: true}).CompareDictation(plan, records)
+	require.NoError(t, err)
+	raw := full.Conditions["room"]["b"]
+	require.Equal(t, 0, raw.Edits)
+	require.Equal(t, 1, raw.Insertions)
+	require.NotNil(t, raw.P95Ms)
+	after := full.AfterTextPolicy.Conditions["room"]["b"]
+	require.Equal(t, &TextDrift{Changed: 2, NormalizedChanged: 2}, raw.TextDrift)
+	require.Equal(t, &TextDrift{Changed: 1, NormalizedChanged: 1}, after.TextDrift)
+	require.Equal(t, 24, after.Edits)
+	require.Equal(t, 0, after.Insertions)
+	require.Nil(t, after.P95Ms)
+	require.Equal(t, []string{"speech"}, after.Worse)
+	require.Equal(t, []string{"speech"}, after.Empty)
+	require.Nil(t, full.AfterTextPolicy.AfterTextPolicy)
+	require.Nil(t, raw.Suppression)
+	require.Equal(t, &SuppressionImpact{Speech: 1, ExactLost: 1, Added: 24}, after.Suppression["dominant_repetition"])
+	require.Equal(t, &SuppressionImpact{Prevented: 1}, after.Suppression["known_phrase"])
+	require.Len(t, after.Cases, 2)
+	for _, c := range after.Cases {
+		require.NotNil(t, c.PolicyDelta)
+		if c.NoTarget {
+			require.Equal(t, "known_phrase", c.Rule)
+			require.Equal(t, -1, *c.PolicyDelta)
+		} else {
+			require.Equal(t, "dominant_repetition", c.Rule)
+			require.Equal(t, 24, *c.PolicyDelta)
+		}
+	}
+	require.Nil(t, full.AfterTextPolicy.Conditions["room"]["a"].Suppression["dominant_repetition"])
+}
+
+func TestSuppressionImpactSeparatesOpposingChangesAndControls(t *testing.T) {
+	var scores comparison
+	scores.addSuppression(outcome{rule: "dominant_repetition", rawErrors: 0, errors: 30}, false)
+	scores.addSuppression(outcome{rule: "dominant_repetition", rawErrors: 45, errors: 15}, false)
+	scores.addSuppression(outcome{rule: "dominant_repetition", rawErrors: 1, errors: 0}, true)
+	scores.addSuppression(outcome{rule: "known_phrase", rawErrors: 1, errors: 1}, false)
+	scores.addSuppression(outcome{errors: 55}, false)
+	require.Equal(t, map[string]*SuppressionImpact{
+		"dominant_repetition": {Speech: 2, ExactLost: 1, Added: 30, Removed: 30, Prevented: 1},
+		"known_phrase":        {Speech: 1},
+	}, scores.Suppression)
+}
+
+func TestTextDriftEqualErrors(t *testing.T) {
+	var d TextDrift
+	base := outcome{text: signature("Pay $150."), errors: 1}
+	require.Equal(t, "same_normalized_text", d.add(base, outcome{text: signature("pay 150"), errors: 1}))
+	require.Equal(t, "normalized_text_changed", d.add(base, outcome{text: signature("Pay $151."), errors: 1}))
+	require.Equal(t, TextDrift{Changed: 2, NormalizedChanged: 1, EqualErrors: 2}, d)
 }

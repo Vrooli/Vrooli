@@ -90,7 +90,7 @@ func TestExtractionRefusesVocalsSeparatorAndRetriesUnavailableMetadata(t *testin
 
 		client := &sttpipeline.SpeakerClient{BaseURL: server.URL, Doer: server.Client()}
 		cfg := sttpipeline.SpeakerConfig{Enabled: true, Mode: "filter", ExtractionEnabled: true, ProfileIDs: []string{"reader"}}
-		extractor := newExtraction(cfg, client, false, streamWindow)
+		extractor := newExtraction(cfg, client, streamWindow)
 		pcm := make([]byte, audioformat.CanonicalSampleRate*audioformat.CanonicalBytesPerSample)
 		if _, err := extractor.Extract(context.Background(), pcm); err == nil || errors.Is(err, errVocalsOnlySeparator) {
 			t.Fatalf("expected a transient metadata error, got %v", err)
@@ -106,7 +106,7 @@ func TestExtractionRefusesVocalsSeparatorAndRetriesUnavailableMetadata(t *testin
 	}
 }
 
-func TestBatchExtractionKeepsOriginalOnlyWithStrongerSameProfileProof(t *testing.T) {
+func TestExtractionKeepsOriginalOnlyWithStrongerSameProfileProof(t *testing.T) {
 	original, separated := []byte{1, 0, 4, 0}, []byte{2, 0, 3, 0}
 	for _, tc := range []struct {
 		name, mode, originalProfile, separator string
@@ -115,6 +115,7 @@ func TestBatchExtractionKeepsOriginalOnlyWithStrongerSameProfileProof(t *testing
 		keepOriginal                           bool
 		verifyCalls                            int
 	}{
+		{"identical audio", "advisory", "reader", "speechbrain/sepformer-wsj02mix", .78, true, true, true, 1},
 		{"stronger original", "advisory", "reader", "speechbrain/sepformer-wsj02mix", .78, true, true, true, 2},
 		{"slight advantage", "advisory", "reader", "speechbrain/sepformer-wsj02mix", .63, true, true, false, 2},
 		{"unverified original", "advisory", "reader", "speechbrain/sepformer-wsj02mix", .78, false, true, false, 2},
@@ -124,11 +125,15 @@ func TestBatchExtractionKeepsOriginalOnlyWithStrongerSameProfileProof(t *testing
 		{"unchanged filter mode", "filter", "reader", "speechbrain/sepformer-wsj02mix", .78, true, true, false, 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			candidate := separated
+			if tc.name == "identical audio" {
+				candidate = original
+			}
 			var calls atomic.Int64
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				if r.URL.Path == "/v1/extract" {
 					w.Header().Set("X-Speaker-Matched", "true")
-					_, _ = w.Write(separated)
+					_, _ = w.Write(candidate)
 					return
 				}
 				if r.URL.Path == "/v1/info" {
@@ -162,17 +167,69 @@ func TestBatchExtractionKeepsOriginalOnlyWithStrongerSameProfileProof(t *testing
 				_ = json.NewEncoder(w).Encode(proof)
 			}))
 			defer server.Close()
-			extract := NewBatchExtraction(sttpipeline.SpeakerConfig{
+			cfg := sttpipeline.SpeakerConfig{
 				Enabled: true, Mode: tc.mode, ExtractionEnabled: true, ProfileIDs: []string{"reader"}, Threshold: .5,
-			}, &sttpipeline.SpeakerClient{BaseURL: server.URL, Doer: server.Client()})
-			got, err := extract.Extract(context.Background(), original)
+			}
+			client := &sttpipeline.SpeakerClient{BaseURL: server.URL, Doer: server.Client()}
+			got, verdict := EvaluateBatch(t.Context(), cfg, client, original)
 			want := separated
+			wantScore := .55
 			if tc.keepOriginal {
+				wantScore = tc.originalScore
 				want = original
 			}
-			if count := calls.Load(); err != nil || !bytes.Equal(got, want) || count != int64(tc.verifyCalls) {
-				t.Fatalf("Extract() = %v, %v with %d verifications, want %v with %d", got, err, count, want, tc.verifyCalls)
+			if count := calls.Load(); verdict.Policy() != "applied" || verdict.Score != wantScore || !bytes.Equal(got, want) || count != int64(tc.verifyCalls) {
+				t.Fatalf("EvaluateBatch() = %v, %+v with %d verifications, want %v with %d", got, verdict, count, want, tc.verifyCalls)
+			}
+			calls.Store(0)
+			streamed, err := NewExtraction(t.Context(), cfg, client).Extract(t.Context(), original)
+			if count := calls.Load(); err != nil || !bytes.Equal(streamed, want) || count != int64(tc.verifyCalls) {
+				t.Fatalf("stream extraction = %v, %v with %d verifications, want %v with %d", streamed, err, count, want, tc.verifyCalls)
 			}
 		})
+	}
+}
+
+func TestStreamSharedSeparationKeepsIndependentVerification(t *testing.T) {
+	var batches, checks atomic.Int64
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v1/info":
+			io.WriteString(w, `{"extraction_model":"sepformer","stream_extraction_batch":true}`)
+		case "/v1/extract-batch":
+			batches.Add(1)
+			if r.FormValue("profile_ids") != `["missing","one","two"]` {
+				t.Error("wrong profile order")
+			}
+			io.WriteString(w, `{"results":[null,{"profile_id":"one","matched":true,"audio":"AQI="},{"profile_id":"two","matched":true,"audio":"AwQ="}]}`)
+		case "/v1/verify":
+			checks.Add(1)
+			id := r.FormValue("profile_id")
+			expected := []byte{1, 2}
+			score := .1
+			if id == "two" {
+				expected = []byte{3, 4}
+				score = .8
+			}
+			file, _, err := r.FormFile("audio")
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			defer file.Close()
+			got, _ := io.ReadAll(file)
+			if !bytes.Equal(got, audioformat.WAVFromCanonicalPCM(expected)) {
+				t.Error("verified wrong source")
+			}
+			json.NewEncoder(w).Encode(sttpipeline.SpeakerVerifyResult{ProfileID: id, Score: score, Matched: score > .5, Sufficient: true})
+		default:
+			t.Errorf("unexpected path %s", r.URL.Path)
+		}
+	}))
+	defer server.Close()
+	ex := NewExtraction(t.Context(), sttpipeline.SpeakerConfig{Enabled: true, Mode: "filter", ExtractionEnabled: true, Threshold: .5, ProfileIDs: []string{"missing", "one", "two"}}, &sttpipeline.SpeakerClient{BaseURL: server.URL, Doer: server.Client()})
+	got, err := ex.Extract(t.Context(), []byte{9, 9})
+	if err != nil || !bytes.Equal(got, []byte{3, 4}) || batches.Load() != 1 || checks.Load() != 2 {
+		t.Fatalf("got %v err %v batches %d checks %d", got, err, batches.Load(), checks.Load())
 	}
 }

@@ -16,9 +16,9 @@ own embedding. Scoring is max-over-clips (no centroid): the score of a test
 embedding against a profile is the largest cosine similarity between the test
 embedding and any single clip's embedding. We dropped centroid aggregation in
 v0.4 because spectrally-divergent enrollment clips (whisper + normal + phone +
-laptop) pull the mean toward neutral and depress genuine scores; the max is
-mathematically dominated by — and therefore strictly better than — the hybrid
-``max(centroid, best_clip)`` mode that preceded it.
+laptop) can depress genuine centroid scores. Adding clips can raise the best
+match for impostors too. The prior hybrid ``max(centroid, best_clip)`` scores
+at least as high as best_clip. Accuracy requires measuring both error types.
 
 At enrollment we also compute a self-consistency score: the cosine similarity
 between the new clip and the strongest existing clip in the same profile. A low
@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import asyncio
 import io
+import base64
 import json
 import math
 import os
@@ -236,7 +237,14 @@ def _get_vad():
     global _vad
     with _vad_load_lock:
         if _vad is None:
-            _vad = build_vad()
+            # Importing Silero sets PyTorch to one thread for every model.
+            # Preserve stricter host limits and the two-core service budget.
+            threads = min(2, torch.get_num_threads())
+            try:
+                _vad = build_vad()
+            finally:
+                if DEVICE == "cpu" and torch.get_num_threads() != threads:
+                    torch.set_num_threads(threads)
     return _vad
 
 
@@ -454,13 +462,11 @@ def _self_consistency(
 def _extract_target(
     waveform: "torch.Tensor", clips: List[Dict[str, Any]]
 ) -> Tuple[bytes, float]:
-    """Isolate the enrolled speaker from a 16 kHz mono mixture.
+    return _select_source(_separated_sources(waveform), clips, waveform)
 
-    Separates the mixture into candidate sources, embeds each with ECAPA, and
-    returns (pcm16, score) for the source whose embedding has the highest
-    max-cosine to any clip in the profile. The returned PCM is 16 kHz mono
-    s16le, matching the input contract so it can re-enter the STT pipeline.
-    """
+
+def _separated_sources(waveform):
+    """Compute profile-independent candidates once per uploaded window."""
     separator = _load_separator()
 
     mix = waveform  # (1, n) @ SAMPLE_RATE
@@ -471,25 +477,39 @@ def _extract_target(
         # SepformerSeparation.separate_batch expects (batch, time) and returns
         # (batch, time, n_sources).
         est = separator.separate_batch(mix)
+    if est.ndim != 3 or est.size(0) != 1:
+        raise ValueError("invalid separator output shape")
+    if est.size(1) != mix.size(-1):
+        raise ValueError("separator changed the input duration")
     est = est.squeeze(0)  # (time, n_sources)
     n_sources = int(est.shape[-1])
 
-    best_pcm: Optional[bytes] = None
-    best_score = -1.0
+    sources = []
     for i in range(n_sources):
         src = est[:, i].unsqueeze(0)  # (1, time) @ EXTRACTION_SAMPLE_RATE
         # Separators attenuate sources; renormalize so amplitude/embedding are
         # comparable to enrollment.
         peak = float(src.abs().max())
-        if peak > 0:
-            src = src / peak
+        if not math.isfinite(peak) or peak == 0:
+            continue
+        src = src / peak
         if EXTRACTION_SAMPLE_RATE != SAMPLE_RATE:
             src = torchaudio.functional.resample(src, EXTRACTION_SAMPLE_RATE, SAMPLE_RATE)
-        emb = _embed_waveform(src)
+            # Resampling rounds up twice. Trim only the fractional-frame tail
+            # after checking the separator clock, before scoring or encoding.
+            src = src[..., :waveform.size(-1)]
+        sources.append((_waveform_to_pcm16(src), _embed_waveform(src)))
+    return sources
+
+
+def _select_source(sources, clips, waveform):
+    best_pcm = None
+    best_score = -1.0
+    for pcm, emb in sources:
         score, _, _ = _best_match(emb, clips)
         if score > best_score:
             best_score = score
-            best_pcm = _waveform_to_pcm16(src)
+            best_pcm = pcm
 
     if best_pcm is None:
         # No sources came back (degenerate model output): return the mixture so
@@ -619,6 +639,7 @@ def info() -> Dict[str, Any]:
         "model": MODEL_NAME,
         "model_revision": MODEL_REVISION,
         "device": DEVICE,
+        "torch_threads": torch.get_num_threads(),
         "torch_version": torch.__version__,
         "cuda_available": _CUDA_AVAILABLE,
         "sample_rate": SAMPLE_RATE,
@@ -634,6 +655,7 @@ def info() -> Dict[str, Any]:
         "self_consistency_threshold": SELF_CONSISTENCY_THRESHOLD,
         "default_threshold": float(DEFAULT_VERIFY_THRESHOLD),
         "extraction_model": EXTRACTION_MODEL,
+        "stream_extraction_batch": True,
         "extraction_model_revision": EXTRACTION_MODEL_REVISION,
         "extraction_sample_rate": EXTRACTION_SAMPLE_RATE,
         "extraction_match_threshold": EXTRACTION_MATCH_THRESHOLD,
@@ -955,6 +977,41 @@ async def verify_batch(
         ids = _parse_verify_profile_ids(profile_ids)
         results = await _verify_upload(request, ids, threshold, audio)
         return JSONResponse(content={"results": results})
+    except HTTPException as exc:
+        return _inference_refusal(exc)
+
+
+def _extract_windows(raw, ids):
+    # Resolve current enrollments after queue admission. A missing profile
+    # should never cause a model load, even when every ID has been deleted.
+    results = {}
+    sources = None
+    for profile_id in dict.fromkeys(ids):
+        record = _load_profile(profile_id) if profile_id else None
+        clips = (record or {}).get("clips") or []
+        if not any(c.get("embedding") for c in clips):
+            continue
+        if sources is None:
+            waveform, _ = _decode_to_waveform(raw)
+            if waveform.shape[-1] > 2 * SAMPLE_RATE:
+                raise HTTPException(status_code=400, detail="expected a short stream window")
+            sources = _separated_sources(waveform)
+        pcm, score = _select_source(sources, clips, waveform)
+        matched = score >= EXTRACTION_MATCH_THRESHOLD
+        results[profile_id] = {"profile_id": profile_id, "matched": matched,
+                               "audio": base64.b64encode(pcm).decode("ascii") if matched else ""}
+    return {"results": [results.get(profile_id) for profile_id in ids]}
+
+
+@app.post("/v1/extract-batch")
+async def extract_batch(request: Request, profile_ids: str = Form(...), audio: UploadFile = File(...)):
+    """Rank a shared separation independently for each profile. No cross-request cache."""
+    try:
+        ids = _parse_verify_profile_ids(profile_ids)
+        raw = await audio.read()
+        if not raw:
+            raise HTTPException(status_code=400, detail="empty audio upload")
+        return await _extraction_queue.run(request, _extract_windows, raw, ids)
     except HTTPException as exc:
         return _inference_refusal(exc)
 

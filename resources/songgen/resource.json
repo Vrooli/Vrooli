@@ -2,6 +2,9 @@
   "$schema": "../../.vrooli/schemas/resource.schema.json",
   "name": "songgen",
   "display_name": "Local Song Models",
+  "plain_name": "Songs",
+  "job": "make",
+  "sleeps_when_unused": true,
   "description": "Pinned MiniMax Music3 NF4 and HeartMuLa song generation with isolated workers and owned model retention.",
   "driver": "managed-service",
   "cli": {

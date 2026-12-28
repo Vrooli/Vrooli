@@ -94,3 +94,31 @@ it("uses binary for unary media and retains JSON for config, textual, and admin 
     ["GetSummarizeConfig", "application/json"],
   ]);
 });
+
+it("cancels a superseded recording during encoding or in flight", async () => {
+  const fetchSpy = vi.fn<typeof fetch>((_, options) => new Promise((_, reject) => {
+    options?.signal?.addEventListener("abort", () => reject(new DOMException("Canceled", "AbortError")));
+  }));
+  vi.stubGlobal("fetch", fetchSpy);
+  const voice = createVoiceApi(createAudioToolsClient({ baseUrl: "https://audio.example" }));
+  const clip = new Blob([], { type: "audio/wav" });
+  Object.defineProperty(clip, "arrayBuffer", { value: async () => new ArrayBuffer(8) });
+  const route = { providerTier: "local" as const, modelId: "small", providerId: "whisper-stt" };
+  const first = new AbortController();
+  const encoding = voice.transcribeAudioDetailed(clip, "en", route, first.signal);
+  first.abort();
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(fetchSpy).not.toHaveBeenCalled();
+  await expect(encoding).rejects.toMatchObject({ name: "AbortError" });
+
+  const second = new AbortController();
+  const pending = voice.transcribeAudioDetailed(clip, "en", route, second.signal);
+  await vi.waitFor(() => expect(fetchSpy).toHaveBeenCalledOnce());
+  const signal = fetchSpy.mock.calls[0]![1]?.signal;
+  expect(signal?.aborted).toBe(false);
+  second.abort();
+  await expect(pending).rejects.toBeDefined();
+  expect(signal?.aborted).toBe(true);
+  expect(fetchSpy).toHaveBeenCalledOnce();
+});

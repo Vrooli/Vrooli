@@ -1,6 +1,8 @@
 {
   "compilerOptions": {
+    "allowJs": true,
     "target": "ES2020",
+    "jsx": "react-jsx",
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "declaration": true,
@@ -14,6 +16,6 @@
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true
   },
-  "include": ["src/**/*.ts"],
+  "include": ["src/**/*.ts", "src/audioDigest.worker.js"],
   "exclude": ["src/**/*.test.ts", "dist", "node_modules"]
 }

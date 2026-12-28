@@ -4,26 +4,13 @@ import (
 	"context"
 	"fmt"
 
-	"audio-tools/internal/stt/chain"
 	"audio-tools/internal/diagnostics/smokedata"
 	sttpkg "audio-tools/internal/stt"
+	"audio-tools/internal/stt/chain"
 	"audio-tools/internal/stt/pipeline"
 	"audio-tools/internal/stt/quality"
 	"audio-tools/internal/transcriptmetrics"
 )
-
-// cleanSpeechReference is the ground-truth transcript of the bundled
-// quality_speech.wav clip. Kept beside the fixture so WER grading and the
-// fixture audio can never drift apart silently.
-const cleanSpeechReference = "the quick brown fox jumps"
-
-// cleanSpeechWERThreshold is the pass ceiling for the clean-speech fixture's
-// normalized WER. It is deliberately lenient: diagnostics grade a live model
-// on a tiny clip, so the goal is catching gross transcription breakage
-// (empty/garbage output), not benchmarking accuracy — full corpus grading is
-// the Dictation Studio eval harness's job (decision D2). Documented in
-// docs/reference/eval-harness.md.
-const cleanSpeechWERThreshold = 0.34
 
 // DefaultQualityFixtures is the production quality-smoke fixture set: a
 // no-speech silence clip for the hallucination safety gate and a short
@@ -40,8 +27,8 @@ func DefaultQualityFixtures() []QualityFixture {
 			ID:           "clean_speech",
 			Kind:         KindSpeech,
 			WAV:          smokedata.QualitySpeechWAV(),
-			Expected:     cleanSpeechReference,
-			WERThreshold: cleanSpeechWERThreshold,
+			Expected:     smokedata.QualitySpeechReference,
+			WERThreshold: smokedata.QualitySpeechWERThreshold,
 		},
 	}
 }

@@ -1,9 +1,9 @@
 import type { useDictationDictionary } from "../useDictationDictionary";
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { strings } from "../../../consts/strings";
 import { useTranslation } from "../../../i18n";
-import { dictionaryLimit, dictionaryTerms, mergeDictionary } from "../dictionary";
+import { dictionaryLimit, dictionaryTerms } from "../dictionary";
 
 interface Props {
   dictionary: ReturnType<typeof useDictationDictionary>;
@@ -12,34 +12,40 @@ interface Props {
 }
 
 export function DictationDictionary({ dictionary, disabled, download }: Props) {
-  const { value, enabled, toggle: onEnable, change: onChange } = dictionary;
+  const { value, enabled, toggle: onEnable, change: onChange, importFile } = dictionary;
   const { t } = useTranslation();
   const labels = strings.dictationStudio;
   const picker = useRef<HTMLInputElement>(null);
-  const [file, setFile] = useState<File | null>(null);
+  const pending = useRef<AbortController | null>(null);
+  const [importing, setImporting] = useState(false);
   const [invalid, setInvalid] = useState(false);
   const list = dictionaryTerms(value).join("\n");
 
   const summary = !list ? labels.dictionary : enabled ? labels.dictionaryActive : labels.dictionaryPaused;
 
-  useEffect(() => {
-    if (!file) return;
-    if (disabled) {
-      setFile(null);
-      return;
+  useLayoutEffect(() => {
+    setImporting(false);
+    return () => pending.current?.abort();
+  }, [disabled, importFile]);
+
+  async function importList(file: File) {
+    const request = new AbortController();
+    pending.current = request;
+    setImporting(true);
+    setInvalid(false);
+    try {
+      await importFile(file, request.signal);
+    } catch {
+      if (!request.signal.aborted) setInvalid(true);
+    } finally {
+      if (!request.signal.aborted) setImporting(false);
     }
-    let active = true;
-    void mergeDictionary(value, file).then(
-      merged => { if (active) onChange(merged); },
-      () => { if (active) setInvalid(true); },
-    ).finally(() => { if (active) setFile(null); });
-    return () => { active = false; };
-  }, [disabled, file, onChange, value]);
+  }
 
   return (
     <details className="text-sm">
       <summary className="cursor-pointer">{t(summary)}</summary>
-      <fieldset disabled={disabled || !!file}>
+      <fieldset disabled={disabled || importing}>
         <label>
           {t(labels.dictionaryHelp)}
           <textarea
@@ -59,8 +65,8 @@ export function DictationDictionary({ dictionary, disabled, download }: Props) {
           </div>
         )}
         <input hidden ref={picker} type="file" accept=".txt,text/plain" onChange={event => {
-          setInvalid(false);
-          setFile(event.target.files?.[0] ?? null);
+          const file = event.target.files?.[0];
+          if (file) void importList(file);
           event.target.value = "";
         }} />
         <div className="mt-2 flex flex-wrap gap-2">
@@ -75,7 +81,7 @@ export function DictationDictionary({ dictionary, disabled, download }: Props) {
             onClick={dictionary.save}>
             {t(labels.dictionarySave)}
           </Button>
-          <Button type="button" variant="secondary" disabled={!value && !dictionary.stored}
+          <Button type="button" variant="secondary" disabled={!dictionary.canClear}
             onClick={() => { setInvalid(false); dictionary.clear(); }}>
             {t(labels.dictionaryClear)}
           </Button>

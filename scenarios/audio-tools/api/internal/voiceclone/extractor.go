@@ -1,12 +1,15 @@
 package voiceclone
 
 import (
+	"audio-tools/internal/routejobs"
+	"audio-tools/internal/routes"
 	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	. "github.com/vrooli/api-core/voicepcm"
+	"github.com/vrooli/vrooli/packages/capacity"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -69,8 +72,7 @@ type ExtractorStatus struct {
 }
 
 // LocalExtractor invokes the embedded numpy/scipy enhancer in a bounded
-// one-shot subprocess. It needs no GPU or model weights, so extraction keeps
-// working when the cloning engine is unavailable.
+// one-shot CPU subprocess. Low-SNR clips may also use the local neural model.
 type LocalExtractor struct {
 	cfg   Config
 	slots chan struct{}
@@ -147,6 +149,15 @@ func (e *LocalExtractor) Close() error {
 	return nil
 }
 
+// extractionDemand covers the one-shot interpreter, optional DPDFNet8 and
+// whole-clip spectral buffers. Reserve 384 MiB plus 128 bytes per PCM byte
+// through the validation limit of 120 s at 48 kHz mono PCM16. Extra WAV
+// metadata cannot increase the number of frames beyond that limit.
+func extractionDemand(wavBytes int) capacity.Demand {
+	const maxPCM = int64(MaxExtractDurationMs) * 48 * 2
+	return capacity.Demand{CPUMilli: 2000, RAMBytes: 384*routes.MiB + 128*min(int64(wavBytes), maxPCM)}
+}
+
 // Extract enhances one clip. Work is bounded by a concurrency semaphore and
 // the configured timeout; every temporary file lives in a 0700 directory that
 // is removed before returning.
@@ -195,17 +206,23 @@ func (e *LocalExtractor) Extract(ctx context.Context, req ExtractRequest) (Extra
 	}
 	runCtx, cancel := context.WithTimeout(ctx, e.cfg.ExtractTimeout)
 	defer cancel()
-	cmd := exec.CommandContext(runCtx, e.cfg.ExtractPython, script, reqPath)
-	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "PYTHONUNBUFFERED=1")
 	var stdout, stderr bytes.Buffer
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
-	if err := cmd.Run(); err != nil {
+	err = routejobs.RunOnce(runCtx, ExtractionRoute, extractionDemand(len(req.AudioWAV)), func(work context.Context) error {
+		cmd := exec.CommandContext(work, e.cfg.ExtractPython, script, reqPath)
+		cmd.Dir = dir
+		cmd.Env = append(os.Environ(), "PYTHONUNBUFFERED=1", "CUDA_VISIBLE_DEVICES=", "OPENBLAS_NUM_THREADS=1", "OMP_NUM_THREADS=1")
+		cmd.Stdout = &stdout
+		cmd.Stderr = &stderr
+		return cmd.Run()
+	})
+	if err != nil {
 		if runCtx.Err() != nil {
 			return ExtractResult{}, runCtx.Err()
 		}
 		msg := strings.TrimSpace(stderr.String())
+		if msg == "" {
+			return ExtractResult{}, fmt.Errorf("%w: %w", ErrEngineFailed, err)
+		}
 		if len(msg) > 240 {
 			msg = msg[len(msg)-240:]
 		}

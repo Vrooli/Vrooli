@@ -149,7 +149,7 @@ func TestBuildSherpaTTSBackendUsesSherpaEndpointAndCacheBoundary(t *testing.T) {
 	t.Setenv("VROOLI_STORAGE_ROOT", dir)
 	t.Setenv("AUDIO_TOOLS_DB_KEY_PATH", filepath.Join(dir, "byok.key"))
 
-	_, deps, cleanup, err := bootstrap.BuildWithDeps(context.Background())
+	_, deps, cleanup, err := bootstrap.BuildWithTestLedger(t)
 	if err != nil {
 		t.Fatalf("BuildWithDeps: %v", err)
 	}
@@ -224,7 +224,7 @@ func TestBuildSherpaTTSProductConnectRouteAndEventCache(t *testing.T) {
 	t.Setenv("AUDIO_OLLAMA_URL", ollama.URL)
 	t.Setenv("VROOLI_STORAGE_ROOT", dir)
 	t.Setenv("AUDIO_TOOLS_DB_KEY_PATH", filepath.Join(dir, "byok.key"))
-	srv, _, cleanup, err := bootstrap.BuildWithDeps(context.Background())
+	srv, _, cleanup, err := bootstrap.BuildWithTestLedger(t)
 	if err != nil {
 		t.Fatalf("BuildWithDeps: %v", err)
 	}
@@ -301,7 +301,7 @@ func TestBuildKaleTTSBackendUsesDedicatedRuntimeModelAndCacheNamespace(t *testin
 	t.Setenv("AUDIO_OLLAMA_URL", ollama.URL)
 	t.Setenv("VROOLI_STORAGE_ROOT", dir)
 	t.Setenv("AUDIO_TOOLS_DB_KEY_PATH", filepath.Join(dir, "byok.key"))
-	_, deps, cleanup, err := bootstrap.BuildWithDeps(context.Background())
+	_, deps, cleanup, err := bootstrap.BuildWithTestLedger(t)
 	if err != nil {
 		t.Fatalf("BuildWithDeps: %v", err)
 	}
@@ -360,7 +360,7 @@ func TestBuildKaleTTSProductConnectRouteAndCache(t *testing.T) {
 	t.Setenv("AUDIO_OLLAMA_URL", ollama.URL)
 	t.Setenv("VROOLI_STORAGE_ROOT", dir)
 	t.Setenv("AUDIO_TOOLS_DB_KEY_PATH", filepath.Join(dir, "byok.key"))
-	srv, _, cleanup, err := bootstrap.BuildWithDeps(context.Background())
+	srv, _, cleanup, err := bootstrap.BuildWithTestLedger(t)
 	if err != nil {
 		t.Fatalf("BuildWithDeps: %v", err)
 	}
@@ -451,7 +451,7 @@ func TestBuildAutoTTSUsesQualifiedKokoroAndNeverTriesExperimentalKale(t *testing
 	t.Setenv("AUDIO_OLLAMA_URL", ollama.URL)
 	t.Setenv("VROOLI_STORAGE_ROOT", dir)
 	t.Setenv("AUDIO_TOOLS_DB_KEY_PATH", filepath.Join(dir, "byok.key"))
-	srv, _, cleanup, err := bootstrap.BuildWithDeps(context.Background())
+	srv, _, cleanup, err := bootstrap.BuildWithTestLedger(t)
 	if err != nil {
 		t.Fatalf("BuildWithDeps: %v", err)
 	}
@@ -516,7 +516,7 @@ func TestBuildKaleTTSLiveProductRoute(t *testing.T) {
 	t.Setenv("VROOLI_STORAGE_ROOT", dir)
 	t.Setenv("AUDIO_TOOLS_DB_KEY_PATH", filepath.Join(dir, "byok.key"))
 
-	srv, _, cleanup, err := bootstrap.BuildWithDeps(context.Background())
+	srv, _, cleanup, err := bootstrap.BuildWithTestLedger(t)
 	if err != nil {
 		t.Fatalf("BuildWithDeps: %v", err)
 	}

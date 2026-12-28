@@ -3,8 +3,12 @@ package main
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
+	"time"
+
+	"audio-tools/internal/evidence"
 )
 
 // PortabilityDeclaration names the platforms and required routes in the
@@ -24,20 +28,12 @@ type PortabilityTarget struct {
 }
 
 // ProfileSample is one measured evidence profile carried by a receipt.
-type ProfileSample struct {
-	RouteID    string  `json:"route_id"`
-	Phase      string  `json:"phase"`
-	LatencyMs  float64 `json:"latency_ms"`
-	MemoryMB   float64 `json:"memory_mb"`
-	DiskMB     float64 `json:"disk_mb"`
-	CostMicros int64   `json:"cost_micros"`
-	Source     string  `json:"source"`
-	MeasuredAt string  `json:"measured_at"`
-}
+type ProfileSample = evidence.RouteProfile
 
 // PortabilityReceipt is one node's measured platform report. A receipt with
 // an empty Node or a non-passed Outcome never qualifies a platform.
 type PortabilityReceipt struct {
+	Condition  string          `json:"condition"`
 	Platform   string          `json:"platform"`
 	Node       string          `json:"node"`
 	OSVersion  string          `json:"os_version"`
@@ -89,6 +85,9 @@ func BuildPortabilityMatrix(decl PortabilityDeclaration, receipts PortabilityRec
 	if receipts.SchemaVersion != 1 {
 		return PortabilityMatrix{}, fmt.Errorf("portability receipts schema_version must be 1")
 	}
+	if strings.TrimSpace(decl.Condition) == "" {
+		return PortabilityMatrix{}, errors.New("portability declaration requires a condition")
+	}
 	if len(decl.Platforms) == 0 {
 		return PortabilityMatrix{}, errors.New("portability declaration requires platforms")
 	}
@@ -135,23 +134,36 @@ func BuildPortabilityMatrix(decl PortabilityDeclaration, receipts PortabilityRec
 			out.Rows = append(out.Rows, row)
 			continue
 		}
-		covered := map[string]map[string]ProfileSample{}
+		if receipt.Condition != decl.Condition || receipt.Arch != target.Arch {
+			row.Status = "unqualified, profile scope mismatch"
+			row.Reason = "receipt condition or architecture differs from declaration"
+			out.Rows = append(out.Rows, row)
+			continue
+		}
+		observed, err := time.Parse(time.RFC3339Nano, receipt.ObservedAt)
+		if err != nil || observed.After(time.Now()) {
+			return PortabilityMatrix{}, fmt.Errorf("invalid observation time for %s", target.ID)
+		}
+		covered := map[string]evidence.ProfileCoverage{}
 		for _, p := range receipt.Profiles {
-			if p.RouteID == "" || p.Phase == "" || p.Source == "" || p.MeasuredAt == "" || p.LatencyMs <= 0 {
-				return PortabilityMatrix{}, fmt.Errorf("receipt for %s carries an unmeasured profile row", target.ID)
+			if p.Platform != target.OS+"/"+target.Arch || p.Condition != decl.Condition {
+				return PortabilityMatrix{}, fmt.Errorf("profile scope mismatch for %s", p.RouteID)
 			}
-			if covered[p.RouteID] == nil {
-				covered[p.RouteID] = map[string]ProfileSample{}
+			c := covered[p.RouteID]
+			if err := c.Add(p); err != nil {
+				return PortabilityMatrix{}, fmt.Errorf("receipt for %s route %s: %w", target.ID, p.RouteID, err)
 			}
-			if _, dup := covered[p.RouteID][p.Phase]; dup {
-				return PortabilityMatrix{}, fmt.Errorf("receipt for %s duplicates %s/%s", target.ID, p.RouteID, p.Phase)
+			measured, _ := time.Parse(time.RFC3339Nano, p.MeasuredAt) // Add validated the timestamp.
+			if measured.After(observed) {
+				return PortabilityMatrix{}, fmt.Errorf("receipt for %s route %s predates measurement", target.ID, p.RouteID)
 			}
-			covered[p.RouteID][p.Phase] = p
+			covered[p.RouteID] = c
 		}
 		var missing []string
 		for _, id := range required {
-			for _, phase := range []string{"cold", "warm", "peak"} {
-				if _, ok := covered[id][phase]; !ok {
+			found := covered[id].Phases()
+			for _, phase := range evidence.ProfilePhases() {
+				if !slices.Contains(found, phase) {
 					missing = append(missing, id+"/"+phase)
 				}
 			}

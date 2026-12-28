@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"audio-tools/internal/routes"
+	"github.com/google/uuid"
 	sharedcapacity "github.com/vrooli/vrooli/packages/capacity"
 )
 
@@ -85,35 +86,101 @@ func WorkFor(route routes.Route, jobID string) sharedcapacity.Work {
 
 // Claim is one granted route admission.
 type Claim struct {
-	OwnerID  string
-	RouteID  string
-	Lease    sharedcapacity.RenewableLease
-	Claims   []sharedcapacity.ClaimRef
-	Verdict  sharedcapacity.Verdict
-	admitter Admitter
-	once     *bool
+	OwnerID string
+	RouteID string
+	scope   *sharedcapacity.Scope
+	Claims  []sharedcapacity.ClaimRef
+	Verdict sharedcapacity.Verdict
 }
 
 // Admit acquires shared capacity for one route job.
 func Admit(ctx context.Context, admitter Admitter, route routes.Route, jobID string) (*Claim, error) {
+	return admit(ctx, ctx, admitter, route, jobID)
+}
+
+// AdmitWorker bounds admission by the request but renews the claim until the
+// persistent process exits. Its owner must release the claim after Wait.
+func AdmitWorker(ctx context.Context, admitter Admitter, route routes.Route, jobID string) (*Claim, error) {
+	return admit(ctx, context.WithoutCancel(ctx), admitter, route, jobID)
+}
+
+func (c *Claim) Context() context.Context { return c.scope.Context() }
+
+func (c *Claim) GPUUUID() string {
+	if gpu, ok := c.scope.Lease().(sharedcapacity.GPULease); ok {
+		return gpu.Identity().UUID
+	}
+	return ""
+}
+
+func admit(ctx, lifetime context.Context, admitter Admitter, route routes.Route, jobID string) (*Claim, error) {
+	return admitWork(ctx, lifetime, admitter, route.ID(), WorkFor(route, jobID))
+}
+
+// RunOnce owns the broker connection for a bounded standalone dispatch.
+func RunOnce(ctx context.Context, provider string, demand sharedcapacity.Demand, fn func(context.Context) error) (err error) {
+	broker := new(sharedcapacity.HostBroker)
+	defer func() {
+		if closeErr := broker.Close(); closeErr != nil {
+			err = errors.Join(err, closeErr)
+		}
+	}()
+	return runInteractive(ctx, broker, provider, demand, fn)
+}
+
+// RunInference reserves execution capacity for an already hosted model.
+// The service owns resident memory, including any accelerator placement.
+func RunInference(ctx context.Context, admitter Admitter, provider string, fn func(context.Context) error) (err error) {
+	return runInteractive(ctx, admitter, provider, sharedcapacity.Demand{CPUMilli: routes.LocalCPUMilli}, fn)
+}
+
+func runInteractive(ctx context.Context, admitter Admitter, provider string, demand sharedcapacity.Demand, fn func(context.Context) error) (err error) {
+	id, err := uuid.NewRandom()
+	if err != nil {
+		return err
+	}
+	work := sharedcapacity.Work{OwnerID: OwnerID(provider, id.String()), Tier: "interactive", Demand: demand}
+	claim, err := admitWork(ctx, ctx, admitter, provider, work)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		releaseErr := claim.Release(ctx)
+		if releaseErr != nil {
+			releaseErr = claim.Release(ctx)
+		}
+		if cleanup := errors.Join(claim.scope.Lost(), releaseErr); cleanup != nil {
+			err = errors.Join(err, cleanup)
+		}
+	}()
+	return fn(claim.Context())
+}
+
+func admitWork(ctx, lifetime context.Context, admitter Admitter, id string, work sharedcapacity.Work) (*Claim, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if admitter == nil {
 		return nil, errors.New("routejobs: shared capacity admitter is required")
 	}
-	work := WorkFor(route, jobID)
+
 	if work.Demand.RAMBytes == 0 && work.Demand.VRAMBytes == 0 && work.Demand.CPUMilli == 0 {
-		return nil, fmt.Errorf("%w: %s declares no local capacity demand", ErrRouteNotAdmissible, route.ID())
+		return nil, fmt.Errorf("%w: %s declares no local capacity demand", ErrRouteNotAdmissible, id)
 	}
 	lease, verdict, err := admitter.Admit(ctx, work)
-	if err != nil {
+	if err == nil && lease == nil && verdict.Refused() {
+		return nil, fmt.Errorf("%w: %s: %s", ErrCapacityRefused, id, verdict.Reason)
+	}
+	if err != nil || lease == nil || !verdict.Granted() {
+		if err == nil {
+			err = fmt.Errorf("invalid capacity response for %s: verdict %q, lease=%t", id, verdict.Kind, lease != nil)
+		}
+		if lease != nil {
+			err = errors.Join(err, lease.Release(context.WithoutCancel(ctx)))
+		}
 		return nil, err
 	}
-	if lease == nil || (verdict.Kind != "grant" && verdict.Kind != "granted") {
-		if lease != nil {
-			_ = lease.Release(context.WithoutCancel(ctx))
-		}
-		return nil, fmt.Errorf("%w: %s: %s", ErrCapacityRefused, route.ID(), verdict.Reason)
-	}
-	claim := &Claim{OwnerID: work.OwnerID, RouteID: route.ID(), Lease: lease, Verdict: verdict, admitter: admitter, once: new(bool)}
+	claim := &Claim{OwnerID: work.OwnerID, RouteID: id, scope: sharedcapacity.Maintain(lifetime, lease), Verdict: verdict}
 	if claimed, ok := lease.(sharedcapacity.ClaimedLease); ok {
 		claim.Claims = claimed.Claims()
 	}
@@ -123,13 +190,10 @@ func Admit(ctx context.Context, admitter Admitter, route routes.Route, jobID str
 // Release gives capacity back exactly once. It is safe to call from cleanup
 // after the requesting context was cancelled.
 func (c *Claim) Release(ctx context.Context) error {
-	if c == nil || c.Lease == nil || c.once == nil || *c.once {
+	if c == nil || c.scope == nil {
 		return nil
 	}
-	*c.once = true
-	cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 20*time.Second)
-	defer cancel()
-	return c.Lease.Release(cleanupCtx)
+	return c.scope.Release(context.WithoutCancel(ctx))
 }
 
 // JobReceipt is the retained evidence of one job's lifecycle.
@@ -163,90 +227,71 @@ type Options struct {
 // Run admits capacity, creates a job temp directory, runs work, and on any
 // completion or cancellation removes every temporary file and releases every
 // claim. Cleanup uses a cancellation-detached context and is retried once.
-func Run(ctx context.Context, admitter Admitter, route routes.Route, jobID string, opts Options) (JobReceipt, error) {
+func Run(ctx context.Context, admitter Admitter, route routes.Route, jobID string, opts Options) (receipt JobReceipt, runErr error) {
 	root := opts.ScratchRoot
-	if strings.TrimSpace(root) == "" {
+	if root == "" {
 		root = os.TempDir()
 	}
-	if err := os.MkdirAll(root, 0o700); err != nil {
-		return JobReceipt{}, err
+	if err := os.MkdirAll(root, 0700); err != nil {
+		return receipt, err
 	}
-	dir, err := os.MkdirTemp(root, "audio-tools-job-"+safeJob(jobID)+"-")
-	if err != nil {
-		return JobReceipt{}, err
-	}
-	receipt := JobReceipt{JobID: jobID, RouteID: route.ID(), OwnerID: OwnerID(route.ID(), jobID), TemporaryDir: dir}
-	// A deterministic marker file proves temp cleanup covers more than an empty dir.
-	marker := filepath.Join(dir, "job.marker")
-	_ = os.WriteFile(marker, []byte(route.ID()+"\n"+jobID+"\n"), 0o600)
-	receipt.TemporaryFiles = 1
-	defer func() {
-		_ = os.RemoveAll(dir)
-		receipt.TemporaryRemoved = dirGone(dir)
-		receipt.TempPathRemoved = dirGone(dir)
-	}()
-
+	receipt = JobReceipt{JobID: jobID, RouteID: route.ID(), OwnerID: OwnerID(route.ID(), jobID)}
 	claim, err := Admit(ctx, admitter, route, jobID)
 	if err != nil {
-		if errors.Is(err, ErrCapacityRefused) {
-			receipt.Refused = true
-			receipt.Reason = err.Error()
-		}
-		return finishReceipt(ctx, admitter, receipt, err)
+		receipt.Refused = errors.Is(err, ErrCapacityRefused)
+		receipt.Reason = err.Error()
+		receipt.Err = err.Error()
+		receipt.Canceled = ctx.Err() != nil
+		return receipt, err
 	}
 	receipt.Granted = true
 	for _, c := range claim.Claims {
 		receipt.ClaimIDs = append(receipt.ClaimIDs, c.ID)
 	}
-	workCtx := ctx
+	defer func() {
+		if dir := receipt.TemporaryDir; dir != "" {
+			runErr = errors.Join(runErr, os.RemoveAll(dir))
+			receipt.TemporaryRemoved = dirGone(dir)
+			receipt.TempPathRemoved = receipt.TemporaryRemoved
+			if !receipt.TemporaryRemoved {
+				runErr = errors.Join(runErr, errors.New("job directory remains"))
+			}
+		}
+		releaseErr := claim.Release(ctx)
+		if releaseErr != nil {
+			releaseErr = claim.Release(ctx)
+		}
+		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 20*time.Second)
+		defer cancel()
+		remaining, readErr := admitter.ActiveClaims(cleanup, receipt.OwnerID)
+		receipt.ClaimsRemaining = len(remaining)
+		receipt.ClaimsReleased = readErr == nil && releaseErr == nil && len(remaining) == 0
+		if len(remaining) > 0 {
+			readErr = errors.Join(readErr, fmt.Errorf("%d active job claims remain", len(remaining)))
+		}
+		runErr = errors.Join(runErr, releaseErr, readErr, claim.scope.Lost())
+		receipt.Canceled = ctx.Err() != nil || errors.Is(runErr, context.Canceled)
+		if runErr != nil {
+			receipt.Err = runErr.Error()
+		}
+	}()
+	dir, err := os.MkdirTemp(root, "audio-tools-job-"+safeJob(jobID)+"-")
+	if err != nil {
+		return receipt, err
+	}
+	receipt.TemporaryDir = dir
+	if err := os.WriteFile(filepath.Join(dir, "owner.pid"), []byte(fmt.Sprintln(os.Getpid())), 0600); err != nil {
+		return receipt, err
+	}
+	receipt.TemporaryFiles = 1
+	workCtx := claim.Context()
 	if opts.Work != nil {
 		if err := opts.Work(workCtx, dir); err != nil {
-			err = fmt.Errorf("job work: %w", err)
-			_ = claim.Release(context.WithoutCancel(ctx))
-			if cleanupErr := claim.Release(context.WithoutCancel(ctx)); cleanupErr != nil {
-				return finishReceipt(ctx, admitter, receipt, errors.Join(err, cleanupErr))
-			}
-			return finishReceipt(ctx, admitter, receipt, err)
+			return receipt, fmt.Errorf("job work: %w", err)
 		}
 	}
-	receipt.WorkCompleted = ctx.Err() == nil
-	if ctx.Err() != nil {
-		receipt.Canceled = true
-	}
-	releaseErr := claim.Release(context.WithoutCancel(ctx))
-	if releaseErr != nil {
-		releaseErr = claim.Release(context.WithoutCancel(ctx))
-	}
-	if ctx.Err() != nil {
-		receipt.Canceled = true
-	}
-	return finishReceipt(ctx, admitter, receipt, releaseErr)
-}
-
-func finishReceipt(ctx context.Context, admitter Admitter, receipt JobReceipt, runErr error) (JobReceipt, error) {
-	// Remove temp path before reporting, independent of caller cancellation.
-	if receipt.TemporaryDir != "" {
-		_ = os.RemoveAll(receipt.TemporaryDir)
-		receipt.TemporaryRemoved = dirGone(receipt.TemporaryDir)
-		receipt.TempPathRemoved = dirGone(receipt.TemporaryDir)
-	}
-	if runErr != nil {
-		receipt.Err = runErr.Error()
-		if errors.Is(ctx.Err(), context.Canceled) || errors.Is(runErr, context.Canceled) {
-			receipt.Canceled = true
-		}
-	}
-	if admitter != nil && receipt.OwnerID != "" {
-		remaining, err := admitter.ActiveClaims(context.Background(), receipt.OwnerID)
-		if err == nil {
-			receipt.ClaimsRemaining = len(remaining)
-			receipt.ClaimsReleased = len(remaining) == 0 && receipt.Granted
-		}
-	}
-	if !receipt.Granted && !receipt.Refused {
-		receipt.ClaimsReleased = true
-	}
-	return receipt, runErr
+	receipt.WorkCompleted = workCtx.Err() == nil
+	return receipt, workCtx.Err()
 }
 
 func dirGone(path string) bool {

@@ -1,5 +1,5 @@
-// Package schedule is the host's queue for deferred work: heavy work that is
-// not time-sensitive, submitted once and started when the machine has room.
+// Package schedule is the host's queue for heavy work, submitted once and
+// started when the machine has room: in a quiet spell, at a time, or now.
 //
 // Whether a job may start now is not decided here. capacity.Broker.Start
 // answers it with the capacity model's start rule: due, no planned downtime, a
@@ -32,7 +32,8 @@
 //     otherwise its submitted estimate.
 //  3. Jobs are grouped by kind, owner, model affinity, batch key, device and
 //     flags, ranked by tier, resident model, value density, age and fair share,
-//     and trimmed to the hourly budgets. A command is always a batch of one.
+//     and trimmed to the hourly budgets. A command is always a batch of one,
+//     and a parallel scheduler runs batches side by side.
 //  4. Each batch asks Admission.Start. A hold records its kind and reason on
 //     the jobs and they are asked again next tick; a hold uses no attempt.
 //     Planned downtime ends the tick. Work that admits itself (SelfAdmits) is
@@ -46,4 +47,7 @@
 // in their own SQLite database, never the capacity ledger. A running job whose
 // lease expires (a crashed runner, a reboot) is requeued by the next tick with
 // its attempt counted and its checkpoint kept.
+//
+// A job's ID and outcome are kept for good, so a sender that never heard the
+// answer can send again at any time without running the work twice.
 package schedule

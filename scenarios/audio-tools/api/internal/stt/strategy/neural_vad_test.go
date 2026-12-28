@@ -1,6 +1,7 @@
 package strategy
 
 import (
+	"bytes"
 	"context"
 	"encoding/binary"
 	"encoding/json"
@@ -11,6 +12,9 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
+
+	"audio-tools/internal/stt/chain"
+	sttmocks "audio-tools/testsupport/stt/chain/mocks"
 )
 
 func testSpeechActivityServer(t *testing.T, probability func(seq uint32, frame int64) float64) (*httptest.Server, <-chan []uint32) {
@@ -175,5 +179,57 @@ func TestNeuralVADThresholdOverridePreservesProductDefaultAndAcceptsZero(t *test
 	}
 	if got := (&OverlapAgree{SpeechActivityThresholdSet: true, SpeechActivityThreshold: 0.8}).neuralThreshold(); got != 0.8 {
 		t.Fatalf("overlap VAD threshold = %g, want 0.8", got)
+	}
+}
+
+func TestNeuralVADFinalFrameUsesModelWithoutExtendingRecording(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		value    byte
+		tail     float64
+		wantCall bool
+	}{
+		{"loud noise", 100, 0, false},
+		{"quiet voice", 1, 1, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			server, seq := testSpeechActivityServer(t, func(sequence uint32, _ int64) float64 {
+				if sequence == 1 {
+					return tc.tail
+				}
+				return 0
+			})
+			audio := bytes.Repeat([]byte{tc.value, 0}, 960)
+			chunks := make(chan sttchain.AudioChunk, 1)
+			chunks <- sttchain.AudioChunk{Audio: audio}
+			close(chunks)
+			events := make(chan sttchain.StreamEvent, 32)
+			p := sttmocks.NewFakeProvider(sttchain.TierLocal, sttchain.ProviderTraits{})
+			calls := 0
+			p.TranscribeFn = func(_ context.Context, req sttchain.Request) (*sttchain.Result, error) {
+				calls++
+				if !bytes.Equal(req.Audio, audio) {
+					t.Errorf("decoder got changed audio (%d bytes)", len(req.Audio))
+				}
+				return &sttchain.Result{Text: "heard"}, nil
+			}
+			v := VADSegmenter{Provider: p, SpeechActivityURL: server.URL}
+			if err := v.Run(t.Context(), sttchain.StreamStart{Dictation: true}, chunks, events, nil); err != nil {
+				t.Fatal(err)
+			}
+			close(events)
+			var done *sttchain.DoneEvent
+			for event := range events {
+				if event.Done != nil {
+					done = event.Done
+				}
+			}
+			if done == nil || done.NoSpeechDetected == tc.wantCall || calls > 1 || (calls == 1) != tc.wantCall {
+				t.Errorf("calls=%d done=%+v", calls, done)
+			}
+			if got := <-seq; len(got) != 2 {
+				t.Fatalf("model requests %v, expected original and tail", got)
+			}
+		})
 	}
 }

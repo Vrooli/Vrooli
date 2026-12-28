@@ -457,6 +457,15 @@ keeps the original audio. Batch responses report `speaker_extraction_applied`
 and the degradation reason. The independent verification stage still decides
 whether the configured policy permits recognition and text output.
 
+In advisory mode, batch and streaming extraction can retain the original
+audio if separation weakens the enrolled voice. With SpeechBrain SepFormer
+WSJ02Mix, ECAPA VoxCeleb and Silero, Audio Tools verifies the separated
+candidate first. If it matches and differs from the input, one additional
+check compares the original against the same profile. Both must match and
+the original must score at least 0.10 higher to win. This can preserve words
+but can also retain background voices. Filter mode skips this comparison.
+Streaming still verifies the final segment independently.
+
 For a Whisper stream, Audio Tools skips separation when the resource reports a
 minimum voiced duration longer than the entire PCM window. The original
 window reaches the recognizer, and speaker filtering still applies to

@@ -45,7 +45,7 @@ func NewLocalProviderWith(svc *voice.WhisperTranscriber, clk schedule.Clock, inf
 	}
 }
 
-// Model reports the configured sidecar model used to select explicit routes.
+// Model prefers the live worker selection over startup configuration.
 // Successful managed results resolve their model from the verified artifact.
 func (p *LocalProvider) Model() string {
 	if p == nil || p.whisper == nil {
@@ -79,7 +79,36 @@ func (b *whisperBatchBackend) Model() string {
 	if b == nil || b.info == nil {
 		return whisperinfo.ModelUnknown
 	}
+	if artifact, live := b.svc.LiveWhisperArtifact(); live {
+		return whisperArtifactModel(artifact)
+	}
 	return b.info.CurrentModel().ModelID
+}
+
+func whisperArtifactModel(artifact string) string {
+	for _, m := range catalog.DefaultModels().ByProvider("whisper-stt") {
+		if m.Artifact != nil && m.Artifact.Resource == "whisper" && m.Artifact.Name == artifact {
+			return m.ID
+		}
+	}
+	return whisperinfo.ModelUnknown
+}
+
+// acceptsModel checks the active local declaration before consulting the worker.
+func (p *LocalProvider) acceptsModel(id string) bool {
+	if p == nil || id == "" || id == whisperinfo.ModelUnknown {
+		return false
+	}
+	m, ok := catalog.DefaultModels().ByID(id)
+	if !ok || m.Runtime != "whisper.cpp" {
+		return false
+	}
+	for _, pid := range m.ProviderIDs {
+		if provider, ok := catalog.ByID(pid); ok && provider.Status == catalog.StatusActive && provider.Tier == catalog.TierLocal {
+			return p.Model() == id
+		}
+	}
+	return false
 }
 
 func (b *whisperBatchBackend) Transcribe(ctx context.Context, req Request) (BatchResult, error) {
@@ -95,7 +124,7 @@ func (b *whisperBatchBackend) Transcribe(ctx context.Context, req Request) (Batc
 		if ctx.Err() != nil {
 			return BatchResult{}, ctx.Err()
 		}
-		if retryErr == nil && !voice.NeedsContextRetry(retry.Text) && !voice.IsWhisperHallucination(retry.Text) {
+		if retryErr == nil && voice.UsableContextRetry(retry.Text) {
 			transcription = retry
 		}
 	}
@@ -106,13 +135,7 @@ func (b *whisperBatchBackend) Transcribe(ctx context.Context, req Request) (Batc
 	}
 	if identity := transcription.ManagedWhisper; identity != nil {
 		result.ManagedWhisper = identity
-		result.ModelID = whisperinfo.ModelUnknown
-		for _, model := range catalog.DefaultModels().ByProvider("whisper-stt") {
-			if model.Artifact != nil && model.Artifact.Resource == "whisper" && model.Artifact.Name == identity.SelectedModelArtifact {
-				result.ModelID = model.ID
-				break
-			}
-		}
+		result.ModelID = whisperArtifactModel(identity.SelectedModelArtifact)
 		if req.Model != "" && req.Model != result.ModelID {
 			return BatchResult{}, fmt.Errorf("%w: selected Whisper artifact does not match %q", ErrUnaryModelUnavailable, req.Model)
 		}

@@ -3,6 +3,8 @@ export interface StreamMessage {
   type: string;
   code?: string;
   text?: string;
+  reviewText?: string;
+  noSpeechDetected?: boolean;
   segmentLocal?: boolean;
   processedSequence?: number;
   processedEndSample?: number;
@@ -54,8 +56,8 @@ export interface StreamMessageHandlers {
   onSegmentRejected(index: number, score: number, threshold: number): void;
   onSpeakerStatus(enabled: boolean, profileConfigured: boolean): void;
   onVadState(state: { voiced: boolean; silenceElapsedMs: number; silenceTimeoutMs: number; tickSeq: number; silenceTimedOut: boolean }): void;
-  onFinal(text: string, coverage?: { endSample: number; sequence?: number }): void;
-  onError(code: string, text: string): void;
+  onFinal(text: string, coverage?: { endSample: number; sequence?: number; reviewText?: string; noSpeechDetected?: boolean }): void;
+  onError(code: string, text: string, route?: Pick<StreamMessage, "providerId" | "modelId" | "providerTier">): void;
 }
 
 /**
@@ -130,12 +132,15 @@ export function dispatchStreamEvent(message: StreamMessage, handlers: StreamMess
         handlers.onFinal(message.text?.trim() ?? "", {
           endSample: message.processedEndSample,
           sequence: message.processedSequence,
+          ...(message.noSpeechDetected ? { noSpeechDetected: true } : {}),
+          ...(message.reviewText ? { reviewText: message.reviewText } : {}),
         });
       } else {
         handlers.onFinal(message.text?.trim() ?? "");
       }
       return;
     case "error":
-      handlers.onError(message.code ?? "stream_error", message.text ?? "Streaming transcription failed");
+      handlers.onError(message.code ?? "stream_error", message.text ?? "Streaming transcription failed",
+        ...(message.code === "incomplete_coverage" && (message.providerId || message.modelId || message.providerTier) ? [message] : []));
   }
 }

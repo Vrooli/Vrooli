@@ -155,6 +155,7 @@ type harnessOptions struct {
 	Executor  Executor
 	Kinds     []string
 	LeaseTTL  time.Duration
+	Parallel  bool
 }
 
 func newHarness(t *testing.T, opts harnessOptions) *harness {
@@ -198,6 +199,9 @@ func newHarness(t *testing.T, opts harnessOptions) *harness {
 		Kinds:      kinds,
 		LeaseOwner: "test-runner",
 		LeaseTTL:   opts.LeaseTTL,
+		Parallel:   opts.Parallel,
+
+		ControlInterval: 5 * time.Millisecond,
 	})
 	if err != nil {
 		t.Fatalf("new scheduler: %v", err)
@@ -224,9 +228,18 @@ func newGrantHarness(t *testing.T, policy Policy) *harness {
 
 func (h *harness) submit(t *testing.T, jobs ...Job) {
 	t.Helper()
-	if _, err := h.store.SubmitBatch(context.Background(), jobs); err != nil {
-		t.Fatalf("submit jobs: %v", err)
+	if err := submitAll(h.store, jobs...); err != nil {
+		t.Fatal(err)
 	}
+}
+
+func submitAll(store *Store, jobs ...Job) error {
+	for _, job := range jobs {
+		if _, _, err := store.Submit(context.Background(), job); err != nil {
+			return fmt.Errorf("submit job %s: %w", job.ID, err)
+		}
+	}
+	return nil
 }
 
 func (h *harness) mustTick(t *testing.T) TickResult {

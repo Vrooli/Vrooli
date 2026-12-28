@@ -7,9 +7,8 @@ import (
 	"connectrpc.com/connect"
 	"github.com/stretchr/testify/require"
 
-
-	modelsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/models"
 	"audio-tools/internal/catalog"
+	modelsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/models"
 )
 
 func newCatalogHandler(t *testing.T) *connectHandler {
@@ -369,4 +368,36 @@ func TestResolveModel_PlatformConstraintCanMakeDefaultIneligible(t *testing.T) {
 	}))
 	require.NoError(t, err)
 	require.Equal(t, "qwen3:1.7b", res.Msg.GetModel().GetId())
+}
+
+func TestResolveLocalBatchFollowsBindingWithoutPromotingIt(t *testing.T) {
+	bound := "whisper-medium"
+	h := NewConnectHandler(Deps{Catalog: catalog.DefaultModels(), SupportsLocalBatchModel: func(id string) bool { return id == bound }})
+	req := &modelsv1.ResolveModelRequest{Capability: "stt", EngineId: "whisper-local", Language: "en", RequireLocalBatch: true}
+	resolve := func() (*modelsv1.ModelRecord, error) {
+		res, err := h.ResolveModel(t.Context(), connect.NewRequest(req))
+		if err != nil {
+			return nil, err
+		}
+		return res.Msg.Model, nil
+	}
+	m, err := resolve()
+	require.NoError(t, err)
+	require.Equal(t, bound, m.Id)
+	require.False(t, m.IsDefault)
+	bound = "whisper-small"
+	m, err = resolve()
+	require.NoError(t, err)
+	require.Equal(t, bound, m.Id)
+	bound = "unlisted"
+	_, err = resolve()
+	require.Equal(t, connect.CodeNotFound, connect.CodeOf(err))
+	req.RequireLocalBatch = false
+	m, err = resolve()
+	require.NoError(t, err)
+	require.Equal(t, "whisper-small", m.Id)
+	req.RequireLocalBatch = true
+	req.EngineId = ""
+	_, err = resolve()
+	require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
 }

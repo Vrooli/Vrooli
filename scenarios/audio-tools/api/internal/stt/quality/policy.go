@@ -14,10 +14,11 @@ import (
 
 // Decision is the structured policy result callers surface to users.
 type Decision struct {
-	Text         string
-	Filtered     bool
-	FilterReason string
-	Stages       []string
+	Text            string
+	Filtered        bool
+	FilterReason    string
+	SuppressionRule string
+	Stages          []string
 }
 
 // Policy wraps the existing egress Gate so streaming and unary paths share the
@@ -69,6 +70,9 @@ func (p Policy) Apply(ctx context.Context, text, language string, confidence *st
 		out.Text = ""
 		out.Filtered = true
 		out.FilterReason = d.Reason
+		if d.Reason == "hallucination" {
+			out.SuppressionRule = voice.WhisperSuppressionRule(normalized)
+		}
 	}
 	return out
 }

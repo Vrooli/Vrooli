@@ -236,7 +236,12 @@ func (h *connectHandler) GetSpeakerStatus(ctx context.Context, _ *connect.Reques
 		if ready, err := client.Ready(probeCtx); err == nil && ready.Status == "ok" && ready.ModelLoaded {
 			st.ResourceReady = true
 			st.Capability = "available"
-			st.CapabilityLabel = "Speaker verification ready"
+			st.CapabilityLabel = "Speaker model loaded"
+			if client.VerificationFailed() {
+				st.Capability = "degraded"
+				st.CapabilityLabel = "Speaker model loaded, but verification failed. Retry verification."
+				st.ResourceReady = false
+			}
 			if info, err := client.Info(probeCtx); err == nil {
 				st.Info = &sttv1.SpeakerResourceInfo{
 					Backend: info.Backend, Model: info.Model, Device: info.Device,

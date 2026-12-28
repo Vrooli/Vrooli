@@ -6,7 +6,11 @@ import (
 	"strings"
 	"testing"
 
+	"audio-tools/internal/duplex"
 	"audio-tools/internal/modules"
+	"audio-tools/internal/stt/chain"
+	"audio-tools/internal/stt/whisperinfo"
+	whisperinfomocks "audio-tools/testsupport/stt/whisperinfo/mocks"
 	"audio-tools/testsupport/testutil/mocks"
 
 	"github.com/gorilla/mux"
@@ -19,7 +23,9 @@ import (
 // stops mounting a procedure, or an endpoint descriptor that is added without
 // a module, fails here instead of surfacing as a 404 in production.
 func TestCompose_MountsEveryDeclaredEndpoint(t *testing.T) {
+	// Include the optional coordinator for the full endpoint inventory.
 	srv := Compose(CompositionDeps{
+		Duplex: &duplex.Coordinator{},
 		Logger: &mocks.FakeLogger{},
 		Env:    Env{TestIsolationActive: func() bool { return false }},
 	})
@@ -104,4 +110,22 @@ func routeServes(templates []string, path string) bool {
 		}
 	}
 	return false
+}
+
+func TestComposeResolveBoundWhisper(t *testing.T) {
+	info := &whisperinfomocks.FakeClient{Info: whisperinfo.Info{ModelID: "whisper-medium"}}
+	srv := Compose(CompositionDeps{
+		Logger: &mocks.FakeLogger{}, Env: Env{TestIsolationActive: func() bool { return false }},
+		Chains: Chains{STT: sttchain.NewChain(sttchain.Options{EnableLocal: true, Local: sttchain.NewLocalProviderWith(nil, nil, info)})},
+	})
+	const path = "/vrooli.audio_tools.v1.models.ModelRegistryService/ResolveModel"
+	const body = `{"capability":"stt","engineId":"whisper-local","language":"en","requireLocalBatch":true}`
+	for _, id := range []string{"whisper-medium", "whisper-small"} {
+		info.Info.ModelID = id
+		resp := serveConnect(t, srv, path, body)
+		require.Equal(t, http.StatusOK, resp.Code, resp.Body.String())
+		require.Contains(t, resp.Body.String(), `"id":"`+id+`"`)
+	}
+	info.Info.ModelID = whisperinfo.ModelUnknown
+	require.Equal(t, http.StatusNotFound, serveConnect(t, srv, path, body).Code)
 }

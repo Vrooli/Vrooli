@@ -1,4 +1,4 @@
-.PHONY: help fmt fmt-go lint lint-go type type-go test test-go check check-go
+.PHONY: test-native help fmt fmt-go lint lint-go type type-go test test-go check check-go
 
 .DEFAULT_GOAL := help
 
@@ -10,6 +10,7 @@ help: ## Show the supported resource quality entrypoints
 	@printf "  make lint                       Lint Go code\n"
 	@printf "  make type                       Compile-check Go packages without running tests\n"
 	@printf "  make test                       Run Go tests\n"
+	@printf "  make test-native                Run isolated Python profile tests with verified runtime\n"
 	@printf "  make check                      Run lint, type, and test quality gates\n"
 
 fmt: fmt-go ## Format Go code
@@ -54,3 +55,6 @@ test-go: ## Run Go tests
 check: check-go ## Run Go quality gates
 
 check-go: lint-go type-go test-go ## Run Go quality gates
+
+test-native:
+	bash test/native.sh

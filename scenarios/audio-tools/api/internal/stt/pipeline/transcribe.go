@@ -19,6 +19,7 @@ import (
 	"audio-tools/internal/audioformat"
 	"audio-tools/internal/envx"
 	"audio-tools/internal/logx"
+	"audio-tools/internal/text/normalizer"
 	"github.com/vrooli/vrooli/packages/capacity/activityedge"
 	"golang.org/x/text/language"
 )
@@ -135,7 +136,7 @@ func TranscribeBytes(
 	initialPrompt string,
 	vadFilter bool,
 ) (TranscriptionResult, error) {
-	return transcribeBytes(ctx, whisperURL, httpClient, nil, engine, audio, format, language, initialPrompt, vadFilter)
+	return transcribeBytes(ctx, whisperURL, httpClient, whisperTransport{}, engine, audio, format, language, initialPrompt, vadFilter)
 }
 
 // Transport errors can contain the full prompt-bearing request URL.
@@ -148,11 +149,16 @@ type whisperRequestError struct {
 func (e *whisperRequestError) Error() string { return "whisper request failed (" + e.reason + ")" }
 func (e *whisperRequestError) Unwrap() error { return e.cause }
 
+type whisperTransport struct {
+	managed          *activityedge.WhisperInferenceClient
+	multipartPrompts bool
+}
+
 func transcribeBytes(
 	ctx context.Context,
 	whisperURL string,
 	httpClient HTTPDoer,
-	managed *activityedge.WhisperInferenceClient,
+	transport whisperTransport,
 	engine *audioformat.Engine,
 	audio []byte,
 	format, language, initialPrompt string,
@@ -211,8 +217,9 @@ func transcribeBytes(
 	if code := whisperLanguageCode(language); code != "" {
 		query.Set("language", code)
 	}
-	// Managed prompts travel in the multipart body, never in access logs.
-	if initialPrompt != "" && managed == nil {
+	// Only legacy query-based servers require vocabulary in the URL.
+	bodyPrompt := transport.managed != nil || transport.multipartPrompts
+	if initialPrompt != "" && !bodyPrompt {
 		query.Set("initial_prompt", initialPrompt)
 		query.Set("prompt", initialPrompt)
 	}
@@ -238,20 +245,12 @@ func transcribeBytes(
 			pw.CloseWithError(err)
 			return
 		}
-		// Whisper.cpp defaults to a temperature fallback ramp. Low-confidence
-		// noisy segments can then produce different text for identical audio.
-		// Keep the production path deterministic; callers can still recover via
-		// the normal provider/strategy fallback instead of sampled decoder retries.
-		// Native verbose JSON inserts newlines between segments. Split at
-		// words so whitespace normalization cannot turn "512" into "5 12".
-		for _, option := range [][2]string{{"temperature", "0"}, {"temperature_inc", "0"}, {"split_on_word", "true"}} {
-			if err := writer.WriteField(option[0], option[1]); err != nil {
-				pw.CloseWithError(err)
-				return
-			}
+		if err := WriteWhisperDecodeOptions(writer); err != nil {
+			pw.CloseWithError(err)
+			return
 		}
 		// Keep workspace vocabulary out of managed request URLs and access logs.
-		if managed != nil && initialPrompt != "" {
+		if bodyPrompt && initialPrompt != "" {
 			if err := writer.WriteField("initial_prompt", initialPrompt); err != nil {
 				pw.CloseWithError(err)
 				return
@@ -270,7 +269,7 @@ func transcribeBytes(
 		return TranscriptionResult{}, fmt.Errorf("voice transcription HTTP client is not configured")
 	}
 	httpStart := time.Now()
-	resp, identity, err := managed.Do(req, httpClient)
+	resp, identity, err := transport.managed.Do(req, httpClient)
 	if err != nil {
 		latencyMS := time.Since(httpStart).Milliseconds()
 		reason := "transport"
@@ -447,19 +446,69 @@ func IsAmbiguousPhrase(text string) bool {
 }
 
 func IsWhisperHallucination(text string) bool {
-	normalized := strings.ToLower(strings.TrimSpace(text))
-	normalized = strings.Trim(normalized, "[]()")
-	normalized = strings.TrimRight(normalized, ".,;:!?")
-	if _, found := whisperHallucinations[normalized]; found {
-		return true
-	}
-	return isDominantRepeatedPhrase(normalized, dominantRepeatMinPhraseWords)
+	return WhisperSuppressionRule(text) != ""
 }
 
-// NeedsContextRetry permits a second decode for extreme two-word loops
+// WhisperSuppressionRule identifies the text rule for offline diagnostics.
+// The public gate reason remains "hallucination" for each matched rule.
+func WhisperSuppressionRule(text string) string {
+	normalized := strings.ToLower(strings.TrimSpace(text))
+	normalized = strings.Trim(normalized, "[]()")
+	// Decoder segment boundaries can put spaces between punctuation tokens.
+	// Treat punctuation alone like empty output without stripping spaces
+	// from real phrases or changing which words require review.
+	if strings.TrimFunc(normalized, func(r rune) bool {
+		return unicode.IsSpace(r) || strings.ContainsRune(".,;:!?", r)
+	}) == "" {
+		return "empty_or_punctuation"
+	}
+	normalized = strings.TrimRight(normalized, ".,;:!?")
+	if _, found := whisperHallucinations[normalized]; found {
+		return "known_phrase"
+	}
+	if isDecoderLoop(normalized, dominantRepeatMinPhraseWords) {
+		return "dominant_repetition"
+	}
+	return ""
+}
+
+// NeedsContextRetry permits a second decode for extreme letter or phrase loops
 // without classifying ordinary repeated speech as a hallucination.
 func NeedsContextRetry(text string) bool {
-	return strings.TrimSpace(text) == "" || isDominantRepeatedPhrase(text, 2)
+	return strings.TrimSpace(text) == "" || isDecoderLoop(text, 2)
+}
+
+func isDecoderLoop(text string, minWords int) bool {
+	return isRepeatedLetterLoop(text) || isDominantRepeatedPhrase(text, minWords)
+}
+
+// Noise can decode into pages of one letter with irregular line breaks.
+// Require a long unbroken run too, to preserve individually spoken letters.
+func isRepeatedLetterLoop(text string) bool {
+	const minLetters, minRun = 128, 32
+	if len(text) < minLetters {
+		return false
+	}
+	var letter rune
+	var count, run, longest int
+	for _, r := range text {
+		if unicode.IsSpace(r) || unicode.IsPunct(r) {
+			run = 0
+			continue
+		}
+		if !unicode.IsLetter(r) {
+			return false
+		}
+		r = unicode.ToLower(r)
+		if count > 0 && letter != r {
+			return false
+		}
+		letter = r
+		count++
+		run++
+		longest = max(longest, run)
+	}
+	return count >= minLetters && longest >= minRun
 }
 
 // isDominantRepeatedPhrase catches severe decoder loops such as Whisper
@@ -514,14 +563,45 @@ func distinctTokenCount(words []string) int {
 	return len(seen)
 }
 
-// NormalizeTranscriptText flattens provider transcript formatting to one
-// continuous line. Whisper's verbose_json text joins segments with newlines
-// and each segment commonly starts with a leading space (for example
-// "first\n second\n"), which is provider formatting rather than dictation
-// content. Collapsing every whitespace run also makes segment joins stable
-// across providers and strategies.
+// NormalizeTranscriptText unwraps provider segments without flattening lists or paragraphs.
 func NormalizeTranscriptText(text string) string {
-	return strings.Join(strings.Fields(text), " ")
+	return normalizer.Transcript(text)
+}
+
+// PromptHistory omits a decoder loop only from the next request. The
+// transcript itself may contain intentional repetitions and stays intact.
+func PromptHistory(text string, limit int) string {
+	if isRepeatedLetterLoop(text) {
+		return ""
+	}
+	history := LastNWords(text, limit)
+	if isRepeatedToken(history) {
+		return ""
+	}
+	return history
+}
+
+// UsableContextRetry checks a replacement only. A single repeated word
+// should neither trigger a retry nor overwrite the original on recovery.
+func UsableContextRetry(text string) bool {
+	return !isRepeatedToken(text) && !NeedsContextRetry(text) && !IsWhisperHallucination(text)
+}
+
+func isRepeatedToken(text string) bool {
+	words := strings.Fields(text)
+	if len(words) < dominantRepeatMinCount {
+		return false
+	}
+	first := NormalizeToken(words[0])
+	if first == "" {
+		return false
+	}
+	for _, word := range words[1:] {
+		if NormalizeToken(word) != first {
+			return false
+		}
+	}
+	return true
 }
 
 // LastNWords returns the last n whitespace-delimited words of s.
@@ -587,13 +667,16 @@ func DeduplicateOverlap(accumulated, newText string) string {
 // should set the bound from the actual overlap it carried (or use a small
 // provider-prompt bound when the provider may echo a prompt).
 func DeduplicateOverlapBounded(accumulated, newText string, maxOverlapWords int) string {
-	if accumulated == "" {
-		return newText
-	}
-	if newText == "" {
-		return accumulated
-	}
+	tail, _ := OverlapTail(accumulated, newText, maxOverlapWords)
+	return normalizer.JoinSegments(accumulated, tail)
+}
 
+// OverlapTail reports lexical overlap independently of how the resulting
+// segments will be spaced. No separator is needed between some scripts.
+func OverlapTail(accumulated, newText string, maxOverlapWords int) (string, bool) {
+	if accumulated == "" || newText == "" {
+		return newText, false
+	}
 	accWords := strings.Fields(accumulated)
 	newWords := strings.Fields(newText)
 	maxCheck := min(len(accWords), len(newWords))
@@ -616,11 +699,23 @@ func DeduplicateOverlapBounded(accumulated, newText string, maxOverlapWords int)
 		}
 	}
 
-	if bestOverlap > 0 && bestOverlap < len(newWords) {
-		return accumulated + " " + strings.Join(newWords[bestOverlap:], " ")
+	_, tail := normalizer.SplitWords(newText, bestOverlap)
+	return tail, bestOverlap > 0
+}
+
+// WriteWhisperDecodeOptions keeps production and local route probes on the
+// same decoding settings. Each transport selects its own response envelope.
+func WriteWhisperDecodeOptions(writer *multipart.Writer) error {
+	// Whisper.cpp defaults to a temperature fallback ramp. Low-confidence
+	// noisy segments can then produce different text for identical audio.
+	// Keep the production path deterministic; callers can still recover via
+	// the normal provider/strategy fallback instead of sampled decoder retries.
+	// Native verbose JSON inserts newlines between segments. Split at
+	// words so whitespace normalization cannot turn "512" into "5 12".
+	for _, option := range [][2]string{{"temperature", "0"}, {"temperature_inc", "0"}, {"split_on_word", "true"}} {
+		if err := writer.WriteField(option[0], option[1]); err != nil {
+			return err
+		}
 	}
-	if bestOverlap == len(newWords) {
-		return accumulated
-	}
-	return accumulated + " " + newText
+	return nil
 }

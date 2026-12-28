@@ -309,3 +309,17 @@ func (s *neuralVADSession) close(ctx context.Context) int64 {
 	}
 	return ack.DiscardedSamples
 }
+
+// finish scores the buffered suffix once on normal end of input. Only
+// the resource sees the extra zeros. Retain scores through the real end.
+func (s *neuralVADSession) finish(ctx context.Context) error {
+	if len(s.inputBytes) == 0 {
+		return nil
+	}
+	end := s.inputNext
+	if err := s.add(ctx, make([]byte, speechActivityFrameSamples*2-len(s.inputBytes)), end); err != nil {
+		return err
+	}
+	s.scores[len(s.scores)-1].end = end
+	return nil
+}

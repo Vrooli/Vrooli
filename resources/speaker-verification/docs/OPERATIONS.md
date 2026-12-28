@@ -29,16 +29,17 @@ NOT drift. See [docs/API.md](API.md) and [docs/internal/SEAMS.md](internal/SEAMS
 
 ## GPU vs CPU
 
-GPU is selected when the NVIDIA facts satisfy the manifest predicate. The
-control plane then chooses the CUDA wheel lock and sets
-`SPEAKER_VERIFICATION_DEVICE=cuda`; no Docker runtime, overlay, or device
-reservation is involved. ECAPA verification is small, but SepFormer
-target-extraction is heavy enough that the GPU matters for interactive latency.
+The Linux amd64 artifact includes the CUDA wheel lock. Its managed backend
+selects `SPEAKER_VERIFICATION_DEVICE=cuda` for a GPU launch. A fresh launch can
+fall back to CPU if admission is refused. CPU placement sets
+`SPEAKER_VERIFICATION_DEVICE=cpu` and `CUDA_VISIBLE_DEVICES=-1` so neither
+the encoder nor the heavier separation model can discover an accelerator.
+Inspect the serving device at `/v1/info` and the reservation with
+`vrooli capacity list --owner speaker-verification --active`.
 
-The CPU target uses a separate CPU wheel lock and reports its selected device by
-`/v1/info` (`device`, `torch_version`, `cuda_available`). The GPU target also
-falls back safely if CUDA is unavailable, but the selected artifact and its
-device predicate remain explicit in the acquisition record.
+The [managed edge](../../../packages/capacity/activityedge/README.md) owns
+the host endpoint. It checks admission before enrollment, verification or
+extraction. Only a verified CPU placement may work without a GPU reservation.
 
 ## Operator Checklist
 
@@ -57,3 +58,11 @@ vrooli resource install speaker-verification
 resource-speaker-verification status
 cd cli && RESOURCE_LIVE_TEST=1 go test ./... -run TestSpeakerVerificationLive
 ```
+
+## Native profile regression tests
+
+Run `make test-native` here with a verified local Linux runtime. It imports
+the checkout against the installed wheels on CPU, uses scratch profile and
+cache directories, and fails on skipped tests. Keep bytecode writes disabled
+(`-B`) for any interpreter probe. Writing caches inside the pinned tree
+changes its launch digest.

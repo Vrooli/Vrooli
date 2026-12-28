@@ -46,6 +46,24 @@ describe("unary Whisper recorder lifecycle", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
+  it("keeps repetition status only on the filtered turn", async () => {
+    const transcribe = vi.fn()
+      .mockResolvedValueOnce({ text: "", repetitionSuppressed: true })
+      .mockResolvedValueOnce({ text: "next draft" });
+    const provider = new UnaryWhisperProvider(transcribe);
+    provider.onResult = vi.fn();
+    await provider.start();
+    provider.stop();
+    await RecorderFixture.instance.finish("first");
+    expect(provider.onResult).toHaveBeenLastCalledWith("");
+    expect(provider.getLastTurnAudio()?.repetitionSuppressed).toBe(true);
+    await provider.start();
+    provider.stop();
+    await RecorderFixture.instance.finish("second");
+    expect(provider.onResult).toHaveBeenLastCalledWith("next draft");
+    expect(provider.getLastTurnAudio()?.repetitionSuppressed).toBeUndefined();
+  });
+
   it.each(["missing", "unsupported"])("records canonical WAV when WebM is %s", async mode => {
     vi.stubGlobal("MediaRecorder", mode === "missing" ? undefined : class {
       static isTypeSupported() { return false; }
@@ -120,6 +138,26 @@ describe("unary Whisper recorder lifecycle", () => {
     expect(provider.getLastTurnAudio()?.mimeType).toBe("audio/webm;codecs=opus");
     expect(provider.getStream()).toBeNull();
     provider.disposeLastTurn();
+    expect(provider.getLastTurnAudio()).toBeNull();
+  });
+
+  it.each(["success", "failure"])("ignores late transcription %s after disposal", async (outcome) => {
+    let settle!: () => void;
+    const transcribe = vi.fn(() => new Promise<string>((resolve, reject) => {
+      settle = () => outcome === "success" ? resolve("stale") : reject(new Error("stale"));
+    }));
+    const provider = new UnaryWhisperProvider(transcribe, { discardOnDispose: true });
+    provider.onResult = vi.fn();
+    provider.onError = vi.fn();
+    await provider.start();
+    provider.stop();
+    const finishing = RecorderFixture.instance.finish("audio");
+    expect(transcribe).toHaveBeenCalledOnce();
+    provider.dispose();
+    settle();
+    await finishing;
+    expect(provider.onResult).not.toHaveBeenCalled();
+    expect(provider.onError).not.toHaveBeenCalled();
     expect(provider.getLastTurnAudio()).toBeNull();
   });
 

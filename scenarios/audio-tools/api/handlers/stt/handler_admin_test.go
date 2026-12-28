@@ -741,3 +741,48 @@ func TestStreamConfig_UpdateRejectsUnknownMaskPath(t *testing.T) {
 func TestModuleSchemaIsEmpty(t *testing.T) {
 	require.Equal(t, "", Schema())
 }
+
+func TestSpeakerStatusUsesWorkEvidenceDespiteHealthyMetadata(t *testing.T) {
+	service := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/ready":
+			fmt.Fprint(w, `{"status":"ok","model_loaded":true}`)
+		case "/v1/info":
+			fmt.Fprint(w, `{}`)
+		case "/v1/verify-batch":
+			http.Error(w, "private capacity details", http.StatusServiceUnavailable)
+		case "/v1/verify":
+			if r.FormValue("profile_id") != "valid" {
+				http.NotFound(w, r)
+				return
+			}
+			fmt.Fprint(w, `{"profile_id":"valid","score":0.1,"matched":false,"sufficient":true}`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer service.Close()
+	worker := &sttpipeline.SpeakerClient{BaseURL: service.URL, Doer: service.Client()}
+	c := newSTTClient(t, Deps{SpeakerResource: worker})
+	check := func(want string) {
+		t.Helper()
+		res, err := c.GetSpeakerStatus(t.Context(), connect.NewRequest(&sttv1.GetSpeakerStatusRequest{}))
+		require.NoError(t, err)
+		st := res.Msg.GetStatus()
+		require.Equal(t, want, st.GetCapability())
+		require.Equal(t, want == "available", st.GetResourceReady())
+		require.NotContains(t, st.GetCapabilityLabel(), "private")
+	}
+	check("available")
+	cfg := pastWarmupCfg("one")
+	cfg.ProfileIDs = []string{"one", "two"}
+	sttpipeline.EvaluateSpeaker(t.Context(), cfg, worker, make([]byte, 32000))
+	check("degraded")
+	_, err := worker.Verify(t.Context(), nil, "missing", 0.4)
+	require.Error(t, err)
+	check("degraded")
+	result, err := worker.Verify(t.Context(), nil, "valid", 0.4)
+	require.NoError(t, err)
+	require.False(t, result.Matched)
+	check("available")
+}

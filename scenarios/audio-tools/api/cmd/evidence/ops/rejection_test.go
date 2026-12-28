@@ -51,10 +51,15 @@ func TestImportRejectionChecksLockedTakesAndPersistsVeto(t *testing.T) {
 	r := controlResult{Schema: "audio-tools.control-result/v2", Job: rec.Job, Route: route, Version: version, Platform: rec.Platform, Condition: rec.Condition,
 		Scope: "fixed_reference", Critic: "critic:au5-dictation-v2", Decision: "reject", Promoted: &promoted, Comparisons: 1, Critical: 1,
 		DB: db, Frozen: frozen, Tier: tier, Lock: lock, Cases: []controlCase{{Key: rec.CaseKey, Take: take.TakeID, Reference: rec.ReferenceText, Hypothesis: rec.HypothesisText, Critical: 1}}}
+	for _, version := range []string{"critic:au5-dictation-v2", "critic:au5-dictation-v3", "critic:au5-dictation-v4"} {
+		r.Critic = version
+		require.NoError(t, r.verify(ctx, lock.Path))
+	}
 	report := write("report.json", r)
 	_, err = ImportRejection(ctx, source, lock.Path, report.Path)
 	require.ErrorContains(t, err, "locked source")
 	for _, mutate := range []func(*controlResult){
+		func(c *controlResult) { c.Critic = "unknown" },
 		func(c *controlResult) { c.Route = "wrong" },
 		func(c *controlResult) { c.Version = "wrong" },
 		func(c *controlResult) { c.Comparisons = 2 },

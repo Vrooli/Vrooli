@@ -10,9 +10,5 @@
   "extends": "./tsconfig.build.json",
   "compilerOptions": {
     "noEmit": true
-  },
-  // Mirror the build's file set so `tsc` here answers "would the build
-  // type-check?" rather than reporting a different set of errors.
-  "include": ["src/**/*.ts"],
-  "exclude": ["src/**/*.test.ts", "dist", "node_modules"]
+  }
 }

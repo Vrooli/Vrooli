@@ -83,7 +83,7 @@ func usage() {
   ingest --db path --record producer.json
   evaluate --record producer.json
   replay-dictation --plan replay.json --inputs wav-dir --out new-dir [--port 8090]
-  compare-dictation --plan cohort.json --records producers.jsonl [--paired-cases]
+  compare-dictation --plan cohort.json --records producers.jsonl [--paired-cases] [--phrase-deltas] [--source-influence] [--word-overlap] [--text-drift] [--text-policy] [--filter-bound] [--transfer-sha256 HEX]
   ingest-fallbacks --db path --usage-db path
   pick --db path --job J --winner-take ID --loser-take ID --operator NAME [--note text]
   remove-route-readings --db path --job J --route R
@@ -92,7 +92,7 @@ func usage() {
   canary --db path --job J --platform P [--device-class gpu|cpu] [--trigger text] [--probe-file file.json]
   table --db path --job J --platform P --conditions gpu,cpu
   snapshot --db path
-  record-profile --db path --route R --platform P --condition C --phase cold|warm|peak --latency-ms N`)
+  record-profile --db path --route R --platform P --condition C --phase cold|warm|peak --latency-ms N --source RUN_ID`)
 }
 
 func newFlagSet(name string) *flag.FlagSet {
@@ -186,6 +186,13 @@ func ingest(args []string) (any, error) {
 
 func compareDictation(args []string) (any, error) {
 	fs := newFlagSet("compare-dictation")
+	transfer := fs.String("transfer-sha256", "", "verify pinned speech transfer plan and report Model Forge rates")
+	bound := fs.Bool("filter-bound", false, "report minimum word errors using reference-guided deletion only")
+	policy := fs.Bool("text-policy", false, "also score after the default unary text policy, without confidence or speaker signals")
+	drift := fs.Bool("text-drift", false, "compare verbatim and normalized output against the baseline")
+	overlap := fs.Bool("word-overlap", false, "compare reference word matches and long baseline omissions")
+	influence := fs.Bool("source-influence", false, "report speech edit deltas after leaving out one source at a time")
+	phraseDeltas := fs.Bool("phrase-deltas", false, "include paired cases with maximum per-triple copy changes")
 	paired := fs.Bool("paired-cases", false, "include per-case error and timing differences from baseline")
 	plan := fs.String("plan", "", "frozen dictation cohort JSON")
 	records := fs.String("records", "", "completed producer records JSONL")
@@ -195,7 +202,7 @@ func compareDictation(args []string) (any, error) {
 	if *plan == "" || *records == "" || fs.NArg() != 0 {
 		return nil, fmt.Errorf("--plan and --records are required")
 	}
-	return (ops.ComparisonOptions{PairedCases: *paired}).CompareDictation(*plan, *records)
+	return (ops.ComparisonOptions{TextDrift: *drift, WordOverlap: *overlap, TextPolicy: *policy, SourceInfluence: *influence, PairedCases: *paired, PhraseDeltas: *phraseDeltas, FilterBound: *bound, TransferSHA256: *transfer}).CompareDictation(*plan, *records)
 }
 
 func evaluate(args []string) (any, error) {
@@ -456,12 +463,12 @@ func recordProfile(args []string) (any, error) {
 	memory := fs.Float64("memory-mb", 0, "memory MB")
 	disk := fs.Float64("disk-mb", 0, "disk MB")
 	cost := fs.Int64("cost-micros", 0, "cost micros")
-	source := fs.String("source", "measurement", "measurement source")
+	source := fs.String("source", "", "unique run ID shared by all phases")
 	if err := fs.Parse(args); err != nil {
 		return nil, err
 	}
-	if *dbPath == "" || *route == "" || *phase == "" {
-		return nil, fmt.Errorf("--db, --route and --phase are required")
+	if *dbPath == "" || *route == "" || *phase == "" || *source == "" {
+		return nil, fmt.Errorf("--db, --route, --phase and --source are required")
 	}
 	store, err := evidence.Open(*dbPath)
 	if err != nil {

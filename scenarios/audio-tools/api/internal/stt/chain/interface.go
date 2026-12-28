@@ -499,6 +499,7 @@ type VadStateEvent struct {
 }
 
 type DoneEvent struct {
+	NoSpeechDetected   bool
 	ReviewText         string
 	FinalText          string
 	LockedTier         ProviderTier

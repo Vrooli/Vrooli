@@ -17,6 +17,7 @@ import (
 	intsumm "audio-tools/internal/summarize"
 	inttts "audio-tools/internal/tts"
 	"github.com/vrooli/api-core/storage"
+	"github.com/vrooli/vrooli/packages/capacity"
 )
 
 type speechSubsystem struct {
@@ -32,6 +33,8 @@ type speechSubsystem struct {
 }
 
 func buildSpeechSubsystem(env Env, plan ttsStartupPlan, logger logx.Logger, capsRegistry *capabilities.Registry, doer httpc.Doer, summarizeConfig intsumm.SummarizeConfig) (speechSubsystem, error) {
+	inference := &capacity.HostBroker{DBPath: env.inferenceLedger}
+
 	// audioEngine is the single audio-format substrate: one instance shared
 	// across the STT pipeline (Whisper-container handling), the streaming
 	// Segmenter (live PCM decode), the selector capability gate, and TTS
@@ -84,7 +87,7 @@ func buildSpeechSubsystem(env Env, plan ttsStartupPlan, logger logx.Logger, caps
 				return speechSubsystem{}, err
 			}
 			model := declaredTTSRuntimeModelID(provider.ID, provider.TTSRuntime.ModelRole)
-			ttsServices[provider.ID] = newLocalTTSService(baseURL, model, provider.TTSRuntime.SpeedMode, provider.TTSRuntime.CacheBackend, provider.ID, doer, logger, capsRegistry, ttsCache)
+			ttsServices[provider.ID] = newLocalTTSService(baseURL, model, provider.TTSRuntime.SpeedMode, provider.TTSRuntime.CacheBackend, provider.ID, doer, logger, capsRegistry, ttsCache, inference)
 			if provider.TTSRuntime.BackendID == plan.backend {
 				ttsSvc = ttsServices[provider.ID]
 			}
@@ -93,7 +96,7 @@ func buildSpeechSubsystem(env Env, plan ttsStartupPlan, logger logx.Logger, caps
 			return speechSubsystem{}, fmt.Errorf("audio-tools/bootstrap: selected TTS backend %q has no declared service", plan.backend)
 		}
 	} else {
-		ttsSvc = newLocalTTSService(plan.url, plan.model, plan.speedMode, plan.cacheBackend, plan.providerID, doer, logger, capsRegistry, ttsCache)
+		ttsSvc = newLocalTTSService(plan.url, plan.model, plan.speedMode, plan.cacheBackend, plan.providerID, doer, logger, capsRegistry, ttsCache, inference)
 		serviceProviderID := plan.provider.ID
 		ttsServices[serviceProviderID] = ttsSvc
 	}
@@ -105,7 +108,7 @@ func buildSpeechSubsystem(env Env, plan ttsStartupPlan, logger logx.Logger, caps
 	summarizer := intsumm.NewSummarizerWithTaskRunner(summarizechain.NewAIGatewayRunner())
 
 	byokRegistries := byok.NewRegistries()
-	chs := BuildChains(env, whisperSvc, ttsServices, summarizer, byokRegistries, logger)
+	chs := BuildChains(env, whisperSvc, ttsServices, summarizer, byokRegistries, logger, inference)
 	return speechSubsystem{
 		audioEngine: audioEngine, engineRegistry: engineRegistry, speakerClient: speakerClient,
 		whisper: whisperSvc, cache: ttsCache, tts: ttsSvc, byok: byokRegistries,

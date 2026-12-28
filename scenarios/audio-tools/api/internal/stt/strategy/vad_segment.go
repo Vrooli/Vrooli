@@ -12,6 +12,7 @@ import (
 	"audio-tools/internal/protoint"
 	"audio-tools/internal/stt/chain"
 	voice "audio-tools/internal/stt/pipeline"
+	"audio-tools/internal/text/normalizer"
 
 	"github.com/vrooli/api-core/schedule"
 )
@@ -82,7 +83,7 @@ type VADSegmenter struct {
 	InitialPromptWords int
 
 	// PreviewIntervalMs is the amount of new voiced audio required for
-	// a preview. An empty preview may retry after the next voiced frame.
+	// a preview. Unchanged text can double fast intervals up to 500 ms.
 	// Zero disables the speculative lane.
 	//
 	// Previews are best-effort and strictly additive: they never advance
@@ -105,6 +106,17 @@ type VADSegmenter struct {
 	// bounded text deduplication as a normal silence boundary. Zero uses the
 	// production default.
 	MaxSegmentMs int
+
+	// DecodePauseMs is an experimental energy-VAD replay setting. Zero keeps
+	// the entire pause. It never changes recording or segment boundaries.
+	DecodePauseMs int
+
+	// ObserveSegment reports each final request's half-open source sample
+	// range in stream order, before any decoder-only shortening.
+	ObserveSegment func(start, end int64)
+	// ObserveDecoderOmission receives half-open source sample ranges before
+	// each compacted provider request. A retried range can appear again.
+	ObserveDecoderOmission func(start, end int64)
 
 	// Clock is the wall-clock seam used for per-segment latency
 	// measurement. Defaults to schedule.System().
@@ -184,8 +196,8 @@ func (s *vadRunState) recognitionRequest(audio []byte, boundary segmentBoundary)
 		SkipSpeakerVerification: s.start.SkipSpeakerVerification, VADFilter: boundary != previewBoundary && s.start.VADFilter,
 		BYOKProvider: s.start.BYOKProvider, BYOKKey: s.start.BYOKKey, LPBSToken: s.start.LPBSToken, UserIdentity: s.start.UserIdentity,
 	}
-	if s.v.InitialPromptWords > 0 && s.lastPromptText != "" {
-		req.InitialPrompt = strings.TrimSpace(caller + " " + voice.LastNWords(s.lastPromptText, s.v.InitialPromptWords))
+	if history := voice.PromptHistory(s.lastPromptText, s.v.InitialPromptWords); history != "" {
+		req.InitialPrompt = strings.TrimSpace(caller + " " + history)
 		if boundary == continuousBoundary {
 			req.PromptWithoutHistory = &caller
 		}
@@ -238,12 +250,19 @@ func (s *vadRunState) flushSegment(callCtx context.Context, end int, boundary se
 	if !s.hasVoiced || end-s.segStart <= 0 {
 		s.segStart = end
 		s.hasVoiced = false
-		s.previewVoicedBytes = 0
+		s.resetSegmentPreview()
 		return nil
 	}
 	seg := make([]byte, end-s.segStart)
 	copy(seg, s.buf[s.segStart:end])
 	req := s.recognitionRequest(seg, boundary)
+	startSample := s.bufStartSample + int64(s.segStart/sampleBytes)
+	endSample := s.bufStartSample + int64(end/sampleBytes)
+	if observe := s.v.ObserveSegment; observe != nil {
+		observe(startSample, endSample)
+	}
+	shortened, cuts := s.shortenPauses(seg)
+	req.Audio = shortened
 	t0 := s.clk.Now()
 	res, err := s.v.Provider.Transcribe(callCtx, req)
 	latency := s.clk.Now().Sub(t0)
@@ -254,22 +273,24 @@ func (s *vadRunState) flushSegment(callCtx context.Context, end int, boundary se
 		s.reportDecodeFailure(boundary, err)
 		return err
 	}
+	// A successful decoder call identifies the route even when the words
+	// cannot be committed. Preserve it for exact-model recovery on stop.
+	s.lastTier, s.lastProviderID, s.lastModelID = res.Tier, res.ProviderID, res.ModelID
+	s.totalLatencyMs += float64(latency.Milliseconds())
 	if strings.TrimSpace(res.Text) == "" {
 		// Low-context or noise-heavy windows commonly produce no text. Keep the
 		// audio buffered and retry with more context; surfacing an error here
 		// makes streaming clients terminate before that retry can happen.
 		return sttchain.ErrUncommittedAudio
 	}
-	s.lastTier, s.lastProviderID, s.lastModelID = res.Tier, res.ProviderID, res.ModelID
-	s.totalLatencyMs += float64(latency.Milliseconds())
-	startSample := s.bufStartSample + int64(s.segStart/sampleBytes)
-	endSample := s.bufStartSample + int64(end/sampleBytes)
-	merged := voice.DeduplicateOverlapBounded(s.committed, res.Text, s.maxTextOverlapWords)
-	// After a real pause the next voiced segment can repeat an entire
-	// phrase. Only overlapping audio can justify suppressing it wholesale.
-	if merged == s.committed && startSample >= s.committedEndSample {
-		merged = strings.TrimSpace(s.committed + " " + res.Text)
+	if len(cuts) > 0 {
+		mapped := *res
+		mapped.Words = restoreWordClock(res.Words, cuts)
+		mapped.PartialWords = restoreWordClock(res.PartialWords, cuts)
+		mapped.WordTimingsPartial = res.WordTimingsPartial || len(mapped.Words) != len(res.Words)
+		res = &mapped
 	}
+	merged := s.mergeSegment(startSample, endSample, res)
 	s.committedEndSample = endSample
 	newTail := strings.TrimSpace(strings.TrimPrefix(merged, s.committed))
 	s.committed, s.lastPromptText = merged, res.Text
@@ -288,7 +309,7 @@ func (s *vadRunState) flushSegment(callCtx context.Context, end int, boundary se
 		nextStart = advanceWithPreRoll(end, s.preRollBytes)
 	}
 	s.hasVoiced = false
-	s.previewVoicedBytes = 0
+	s.resetSegmentPreview()
 	if nextStart > 0 {
 		prefix := nextStart
 		copy(s.buf, s.buf[prefix:])
@@ -305,6 +326,38 @@ func (s *vadRunState) flushSegment(callCtx context.Context, end int, boundary se
 	}
 	s.segStart = 0
 	return nil
+}
+
+// A dictation pause can leave no shared audio even with pre-roll enabled.
+// Only samples sent to both decodes can justify removing repeated words.
+// Legacy conversational streams also suppress partial prompt echoes.
+func (s *vadRunState) mergeSegment(startSample, endSample int64, result *sttchain.Result) string {
+	text := result.Text
+	shared := s.committedEndSample - startSample
+	limit := s.maxTextOverlapWords
+	if s.start.Dictation {
+		rate := int64(s.v.SampleRate)
+		// Cap the overlap at one word per started 100 ms. Timing may
+		// narrow that bound, never extend it or advance the audio cursor.
+		limit = int((shared*10 + rate - 1) / rate)
+		if shared > 0 {
+			boundary := float64(shared) / float64(rate)
+			for i, w := range completeWordTimings(result, float64(endSample-startSample)/float64(rate)) {
+				if w.Start >= boundary {
+					limit = min(limit, i)
+					break
+				}
+			}
+		}
+		if limit <= 0 {
+			return normalizer.JoinSegments(s.committed, text)
+		}
+	}
+	merged := voice.DeduplicateOverlapBounded(s.committed, text, limit)
+	if shared <= 0 && merged == s.committed {
+		return normalizer.JoinSegments(s.committed, text)
+	}
+	return merged
 }
 
 // trimSilentPrefix bounds storage during long leading or inter-segment silence.
@@ -341,15 +394,19 @@ func (s *vadRunState) trimSilentPrefix() {
 	}
 }
 
-func (s *vadRunState) emitDone() {
+func (s *vadRunState) emitDone(completed bool) {
 	s.events <- sttchain.StreamEvent{Kind: sttchain.StreamEventDone, Done: &sttchain.DoneEvent{
-		FinalText: s.committed, LockedTier: s.lastTier, ProviderID: s.lastProviderID, ModelID: s.lastModelID, LatencyMs: s.totalLatencyMs,
+		NoSpeechDetected: completed && s.scannedFromStart && !s.sawVoice,
+		FinalText:        s.committed, LockedTier: s.lastTier, ProviderID: s.lastProviderID, ModelID: s.lastModelID, LatencyMs: s.totalLatencyMs,
 	}}
 }
 
 // scan evaluates all complete frames currently buffered and applies cuts.
 func (s *vadRunState) scan() {
 	for s.nextFrame+s.frameBytes <= len(s.buf) {
+		if s.bufStartSample == 0 && s.nextFrame == 0 {
+			s.scannedFromStart = true
+		}
 		rms := frameRMS(s.buf[s.nextFrame : s.nextFrame+s.frameBytes])
 		isSilent := rms < s.v.SilenceRMS
 		if s.neural != nil {
@@ -365,7 +422,11 @@ func (s *vadRunState) scan() {
 		if isSilent {
 			s.silentFrames++
 		} else {
-			if s.start.Dictation && s.hasVoiced && s.silentFrames >= s.silenceFramesNeeded {
+			// At the size limit a completed quiet gap can separate two
+			// decodes if both sides keep their padding. Remember the cut
+			// without shortening the silence timeout or flushing early.
+			paddedGap := s.neural == nil && s.trailingPadBytes > 0 && s.silentFrames*s.frameBytes >= 2*s.trailingPadBytes
+			if s.start.Dictation && s.hasVoiced && (s.silentFrames >= s.silenceFramesNeeded || paddedGap) {
 				s.lastPauseCut = min(s.nextFrame, s.nextFrame-s.silentFrames*s.frameBytes+s.trailingPadBytes)
 			}
 			if !s.hasVoiced && s.preRollBytes > 0 {
@@ -385,8 +446,8 @@ func (s *vadRunState) scan() {
 			s.previewVoicedBytes += s.frameBytes
 		}
 		currentFrameIdx := s.nextFrame / s.frameBytes
-		if !isSilent && !s.firstVoicedLogged {
-			s.firstVoicedLogged = true
+		if !isSilent && !s.sawVoice {
+			s.sawVoice = true
 			s.logger.Printf("[stt-vad] first voiced frame sample=%d rms=%.0f", currentFrameIdx*s.v.SampleRate*s.v.FrameMs/1000, rms)
 		}
 		voicedNow := !isSilent
@@ -477,8 +538,10 @@ func (s *vadRunState) finishSegmentCut(cut int, boundary segmentBoundary) {
 		s.nextFlushAttempt = s.nextFrame + s.frameBytes + s.retryStepBytes
 	} else {
 		s.nextFlushAttempt = 0
-		s.lastPauseCut = 0
 	}
+	// Consume the boundary even on failure. Audio is retained, but retrying
+	// this same cut would exclude all the speech that prompted the retry.
+	s.lastPauseCut = 0
 	s.silentFrames = 0
 }
 
@@ -495,15 +558,22 @@ func (s *vadRunState) run() error {
 				cancel()
 			}
 			s.drainPreviews()
-			s.emitDone()
+			s.emitDone(false)
 			return s.ctx.Err()
 		case ch, ok := <-s.chunks:
 			if !ok {
+				// A complete decision frame can straddle the final neural
+				// window. Pad only the scorer, never the decoder or cursor.
+				if s.neural != nil && s.nextFrame+s.frameBytes <= len(s.buf) {
+					if err := s.neural.finish(s.ctx); err != nil {
+						s.logger.Printf("[stt-vad] final neural score unavailable, using energy for unscored frames: %v", err)
+					}
+				}
 				s.neuralFinalDrain = true
 				s.scan()
 				err := s.flushSegment(s.ctx, len(s.buf), finalBoundary)
 				s.drainPreviews()
-				s.emitDone()
+				s.emitDone(err == nil && s.ctx.Err() == nil)
 				return err
 			}
 			s.chunkCount++

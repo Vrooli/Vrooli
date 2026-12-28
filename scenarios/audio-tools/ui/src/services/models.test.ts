@@ -56,11 +56,12 @@ describe("model registry service", () => {
   it("resolves with optional fields defaulted and reports an absent model as not found", async () => {
     resolveModelRpc.mockResolvedValue({ model: { id: "m", readiness: Readiness.AVAILABLE }, explanation: "best fit" });
     const result = await resolveModel({ capability: "stt" });
-    expect(resolveModelRpc).toHaveBeenCalledWith({ capability: "stt", language: "", engineId: "", commercial: false });
+    expect(resolveModelRpc).toHaveBeenCalledWith({ capability: "stt", language: "", engineId: "", commercial: false, requireLocalBatch: false }, undefined);
     expect(result.ok && result.data).toMatchObject({ model: { id: "m" }, explanation: "best fit" });
     resolveModelRpc.mockResolvedValue({ explanation: "none" });
-    const absent = await resolveModel({ capability: "stt", language: "en-US", engineId: "engine", commercial: true });
-    expect(resolveModelRpc).toHaveBeenLastCalledWith({ capability: "stt", language: "en-US", engineId: "engine", commercial: true });
+    const { signal } = new AbortController();
+    const absent = await resolveModel({ capability: "stt", language: "en-US", engineId: "engine", commercial: true, requireLocalBatch: true }, signal);
+    expect(resolveModelRpc).toHaveBeenLastCalledWith({ capability: "stt", language: "en-US", engineId: "engine", commercial: true, requireLocalBatch: true }, { signal });
     expect(absent.ok).toBe(false);
     if (!absent.ok) expect(absent.error).toMatchObject({ code: "not_found", status: 404 });
   });

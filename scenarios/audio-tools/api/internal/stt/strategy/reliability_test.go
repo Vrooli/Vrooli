@@ -263,3 +263,19 @@ func TestPassthrough_CtxCancelStillEmitsTerminalDone(t *testing.T) {
 	require.Equal(t, sttchain.StreamEventDone, got[len(got)-1].Kind,
 		"cancellation must still emit a terminal Done so the transport does not count a dropped tail")
 }
+
+func TestVADUncommittedFinalPreservesDecoderIdentity(t *testing.T) {
+	prov := sttmocks.NewFakeProvider(sttchain.TierLocal, sttchain.ProviderTraits{})
+	prov.TranscribeFn = func(context.Context, sttchain.Request) (*sttchain.Result, error) {
+		return &sttchain.Result{Tier: sttchain.TierLocal, ProviderID: "whisper-stt", ModelID: "whisper-small"}, nil
+	}
+	events, err := runStrategyResult(t, context.Background(), &strategy.VADSegmenter{Provider: prov}, sttchain.StreamStart{}, continuousVoiced(1, 800))
+	require.ErrorIs(t, err, sttchain.ErrUncommittedAudio)
+	done := events[len(events)-1].Done
+	require.NotNil(t, done)
+	require.Empty(t, done.FinalText)
+	require.False(t, done.NoSpeechDetected)
+	require.Equal(t, "whisper-small", done.ModelID)
+	require.Equal(t, "whisper-stt", done.ProviderID)
+	require.Equal(t, sttchain.TierLocal, done.LockedTier)
+}

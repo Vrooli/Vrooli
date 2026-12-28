@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
@@ -114,6 +115,30 @@ func (t Tier) rank() int {
 	}
 }
 
+// StartMode is what a person chose for when a job starts. Every mode needs an
+// admission grant; none of them skips the check for room.
+type StartMode string
+
+const (
+	// StartQuiet waits until the hours ahead are expected to be quiet.
+	StartQuiet StartMode = "quiet"
+	// StartNow does not wait for a quiet spell.
+	StartNow StartMode = "now"
+	// StartAt starts at NotBefore, quiet or not.
+	StartAt StartMode = "at"
+)
+
+// Valid reports whether the mode is defined.
+func (m StartMode) Valid() bool { return m == StartQuiet || m == StartNow || m == StartAt }
+
+// Prompt reports whether a person chose the moment, which replaces the wait
+// for a quiet spell.
+func (m StartMode) Prompt() bool { return m == StartNow || m == StartAt }
+
+// AskedByAgent marks work an agent asked for. The host runs it only where its
+// person allows agents, checked when it is submitted and when it starts.
+const AskedByAgent = "agent"
+
 // Estimate describes the work. Seconds is the submitted run time: the
 // fallback for the start rule's forecast window and the seconds budget until
 // completed runs of the same kind and owner measure it. Items and Tokens
@@ -160,9 +185,9 @@ func (c *Command) validate() error {
 
 // Job is one durable unit of deferred work.
 //
-// ID is the idempotency key: submitting the same ID twice is rejected, so a
-// producer that crashes between writing its own record and submitting can retry
-// safely. PayloadRef is an opaque pointer the executor resolves; Checkpoint is
+// ID is the idempotency key and is remembered for good: submitting it again
+// returns the first record, also after that job finished, so a producer that
+// never heard the answer can send again safely. PayloadRef is an opaque pointer the executor resolves; Checkpoint is
 // opaque resumable progress owned by the executor.
 type Job struct {
 	ID    string `json:"id"`
@@ -179,19 +204,28 @@ type Job struct {
 	NoReclaim bool `json:"noReclaim,omitempty"`
 	// SelfAdmits says the job takes its own capacity claims once it runs. The
 	// queue then asks only whether it may start and holds no claims for it.
-	SelfAdmits    bool       `json:"selfAdmits,omitempty"`
-	Command       *Command   `json:"command,omitempty"`
-	ModelAffinity string     `json:"modelAffinity,omitempty"`
-	Estimate      Estimate   `json:"estimate"`
-	Value         float64    `json:"value"`
-	NotBefore     time.Time  `json:"notBefore"`
-	Deadline      *time.Time `json:"deadline,omitempty"`
-	BatchKey      string     `json:"batchKey,omitempty"`
-	MaxBatch      int        `json:"maxBatch,omitempty"`
-	MaxAttempts   int        `json:"maxAttempts,omitempty"`
-	PayloadRef    string     `json:"payloadRef,omitempty"`
-	Checkpoint    string     `json:"checkpoint,omitempty"`
-	State         State      `json:"state"`
+	SelfAdmits    bool     `json:"selfAdmits,omitempty"`
+	Command       *Command `json:"command,omitempty"`
+	ModelAffinity string   `json:"modelAffinity,omitempty"`
+	Estimate      Estimate `json:"estimate"`
+	Value         float64  `json:"value"`
+	// Start is what a person chose; NotBefore is the earliest start under it.
+	Start StartMode `json:"start"`
+	// AskedByKind (person or agent) and AskedBy say who asked. Empty means the
+	// submitter did not say.
+	AskedByKind string `json:"askedByKind,omitempty"`
+	AskedBy     string `json:"askedBy,omitempty"`
+	// LimitSeconds is how long one attempt may run. It is then asked to stop,
+	// stopped, and fails with time_limit. Zero means no limit.
+	LimitSeconds float64    `json:"limitSeconds,omitempty"`
+	NotBefore    time.Time  `json:"notBefore"`
+	Deadline     *time.Time `json:"deadline,omitempty"`
+	BatchKey     string     `json:"batchKey,omitempty"`
+	MaxBatch     int        `json:"maxBatch,omitempty"`
+	MaxAttempts  int        `json:"maxAttempts,omitempty"`
+	PayloadRef   string     `json:"payloadRef,omitempty"`
+	Checkpoint   string     `json:"checkpoint,omitempty"`
+	State        State      `json:"state"`
 	// Attempts counts the attempts the job has used. A lease expiry and a
 	// failure use one; a hold and a capacity refusal by the command do not.
 	Attempts  int `json:"attempts"`
@@ -201,14 +235,23 @@ type Job struct {
 	Hold       string `json:"hold,omitempty"`
 	LastReason string `json:"lastReason,omitempty"`
 
-	CreatedAt      time.Time  `json:"createdAt"`
-	UpdatedAt      time.Time  `json:"updatedAt"`
-	StartedAt      *time.Time `json:"startedAt,omitempty"`
-	FinishedAt     *time.Time `json:"finishedAt,omitempty"`
-	LeaseOwner     string     `json:"leaseOwner,omitempty"`
-	LeaseExpiresAt *time.Time `json:"leaseExpiresAt,omitempty"`
-	// leases fences admission and execution. Leasing, rescheduling and
-	// replacing a job advance it even when no attempt is charged.
+	// FailureKind is why the last attempt failed, and ExitCode how its command
+	// ended when it did end by itself.
+	FailureKind FailureKind `json:"failureKind,omitempty"`
+	ExitCode    *int        `json:"exitCode,omitempty"`
+	// Peak is the most the last attempt used. A zero pool was not measured.
+	Peak capacity.Demand `json:"peak"`
+
+	CreatedAt time.Time `json:"createdAt"`
+	UpdatedAt time.Time `json:"updatedAt"`
+	// StartedAt is the first attempt's start, AttemptStartedAt the latest's.
+	StartedAt        *time.Time `json:"startedAt,omitempty"`
+	AttemptStartedAt *time.Time `json:"attemptStartedAt,omitempty"`
+	FinishedAt       *time.Time `json:"finishedAt,omitempty"`
+	LeaseOwner       string     `json:"leaseOwner,omitempty"`
+	LeaseExpiresAt   *time.Time `json:"leaseExpiresAt,omitempty"`
+	// leases fences admission and execution. Leasing and rescheduling a job
+	// advance it even when no attempt is charged.
 	leases int
 }
 
@@ -237,6 +280,15 @@ func (j Job) Validate() error {
 	}
 	if j.Value < 0 {
 		return fmt.Errorf("%w: value cannot be negative", ErrInvalidJob)
+	}
+	if j.Start != "" && !j.Start.Valid() {
+		return fmt.Errorf("%w: unknown start %q (want now, quiet or at)", ErrInvalidJob, j.Start)
+	}
+	if j.Start == StartAt && j.NotBefore.IsZero() {
+		return fmt.Errorf("%w: a start at a time needs the time", ErrInvalidJob)
+	}
+	if !(j.LimitSeconds >= 0) || math.IsInf(j.LimitSeconds, 0) {
+		return fmt.Errorf("%w: a time limit cannot be negative", ErrInvalidJob)
 	}
 	if j.MaxBatch < 0 {
 		return fmt.Errorf("%w: max batch cannot be negative", ErrInvalidJob)
@@ -268,6 +320,12 @@ func (j Job) normalize(now time.Time) (Job, error) {
 	j.Series = strings.TrimSpace(j.Series)
 	if j.Tier == "" {
 		j.Tier = TierBatch
+	}
+	if j.Start == "" {
+		j.Start = StartQuiet
+	}
+	if j.Start == StartNow {
+		j.NotBefore = now
 	}
 	if j.Command != nil {
 		// A command is a unit of its own: it is admitted and measured alone.

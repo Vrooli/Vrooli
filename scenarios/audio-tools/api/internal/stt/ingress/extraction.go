@@ -3,6 +3,7 @@ package ingress
 import (
 	"context"
 
+	"audio-tools/internal/audioformat"
 	"audio-tools/internal/stt/chain"
 )
 
@@ -32,6 +33,11 @@ type TargetExtractor interface {
 // ExtractPCM preserves sample alignment when separation fails. Callers must
 // retain the fallback flag even if the original mixture passes verification.
 func ExtractPCM(ctx context.Context, extractor TargetExtractor, pcm []byte) ([]byte, bool) {
+	// Silence has no source to separate. Preserve its full duration without
+	// marking surrounding speech as a fallback to mixed audio.
+	if audioformat.IsExactPCMSilence(pcm) {
+		return pcm, false
+	}
 	cleaned, err := extractor.Extract(ctx, pcm)
 	if err != nil || len(cleaned) != len(pcm) {
 		return pcm, true

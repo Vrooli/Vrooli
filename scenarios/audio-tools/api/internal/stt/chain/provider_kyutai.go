@@ -58,6 +58,7 @@ const kyutaiMaxInFlightBatches = 8
 // base URL resolved via the env discovery exports; tests inject StreamEndpoint
 // pointed at internal/testutil/vendorws.NewKyutaiServer.
 type KyutaiProvider struct {
+	inferenceGate
 	// BaseURL is the resource HTTP base (e.g. http://localhost:8092),
 	// resolved from the KYUTAI_STT_URL discovery export. /health and /v1/info
 	// are probed on it; the WS stream URL is derived (http->ws + /v1/stream).
@@ -304,15 +305,8 @@ func (p *KyutaiProvider) TranscribeStreaming(ctx context.Context, start StreamSt
 	events := make(chan StreamEvent, 16)
 	model := p.Model()
 	providerID := p.providerID()
-	go func() {
-		first, ok := awaitFirstAudioChunk(ctx, chunks)
-		if !ok {
-			events <- StreamEvent{Kind: StreamEventDone, Done: &DoneEvent{
-				LockedTier: TierLocal, ProviderID: providerID, ModelID: model,
-			}}
-			close(events)
-			return
-		}
+	done := &DoneEvent{LockedTier: TierLocal, ProviderID: providerID, ModelID: model}
+	run := func(ctx context.Context, first AudioChunk) {
 		clock := p.Clock
 		if clock == nil {
 			clock = schedule.System()
@@ -339,10 +333,7 @@ func (p *KyutaiProvider) TranscribeStreaming(ctx context.Context, start StreamSt
 		dialCancel()
 		if err != nil {
 			events <- StreamEvent{Kind: StreamEventError, Error: fmt.Errorf("kyutai: ws dial: %w", p.classifyRecognizerIO(ctx, err))}
-			events <- StreamEvent{Kind: StreamEventDone, Done: &DoneEvent{
-				LockedTier: TierLocal, ProviderID: providerID, ModelID: model,
-			}}
-			close(events)
+
 			return
 		}
 
@@ -360,10 +351,7 @@ func (p *KyutaiProvider) TranscribeStreaming(ctx context.Context, start StreamSt
 		if err := conn.WriteMessage(websocket.TextMessage, startMsg); err != nil {
 			_ = conn.Close()
 			events <- StreamEvent{Kind: StreamEventError, Error: fmt.Errorf("kyutai: write start: %w", p.classifyRecognizerIO(ctx, err))}
-			events <- StreamEvent{Kind: StreamEventDone, Done: &DoneEvent{
-				LockedTier: TierLocal, ProviderID: providerID, ModelID: model,
-			}}
-			close(events)
+
 			return
 		}
 
@@ -511,7 +499,6 @@ func (p *KyutaiProvider) TranscribeStreaming(ctx context.Context, start StreamSt
 		// server is flushing, so the reader must keep reading to deliver that
 		// trailing segment + done. The watcher's bounded drain unblocks this read
 		// if the backend wedges.
-		defer close(events)
 		defer close(streamDone)
 		defer conn.Close()
 		verified := p.compositionSHA256 == ""
@@ -558,10 +545,8 @@ func (p *KyutaiProvider) TranscribeStreaming(ctx context.Context, start StreamSt
 					err = p.classifyRecognizerIO(ctx, err)
 				}
 				events <- StreamEvent{Kind: StreamEventError, Error: fmt.Errorf("kyutai: unexpected websocket close before done: %w", err)}
-				events <- StreamEvent{Kind: StreamEventDone, Done: &DoneEvent{
-					FinalText: strings.TrimSpace(finalText.String()), LockedTier: TierLocal,
-					ProviderID: providerID, ModelID: model,
-				}}
+				done.FinalText = strings.TrimSpace(finalText.String())
+
 				return
 			}
 			var msg struct {
@@ -580,6 +565,7 @@ func (p *KyutaiProvider) TranscribeStreaming(ctx context.Context, start StreamSt
 				continue
 			}
 			if !verified && msg.Type != "ready" && msg.Type != "queued" && msg.Type != "error" {
+				done = nil
 				events <- StreamEvent{Kind: StreamEventError, Error: fmt.Errorf("%s: recognizer emitted %q before composition verification", providerID, msg.Type)}
 				return
 			}
@@ -595,6 +581,7 @@ func (p *KyutaiProvider) TranscribeStreaming(ctx context.Context, start StreamSt
 				}}
 			case "ready":
 				if p.compositionSHA256 != "" && msg.Composition != p.compositionSHA256 {
+					done = nil
 					events <- StreamEvent{Kind: StreamEventError, Error: p.compositionError(msg.Composition)}
 					return
 				}
@@ -647,6 +634,7 @@ func (p *KyutaiProvider) TranscribeStreaming(ctx context.Context, start StreamSt
 			case "error":
 				resourceRefused = true
 				if p.compositionSHA256 != "" && msg.Code == "composition_mismatch" {
+					done = nil
 					events <- StreamEvent{Kind: StreamEventError, Error: &StreamCompositionError{ModelID: p.Model()}}
 					return
 				}
@@ -656,6 +644,7 @@ func (p *KyutaiProvider) TranscribeStreaming(ctx context.Context, start StreamSt
 					events <- StreamEvent{Kind: StreamEventError, Error: fmt.Errorf("kyutai: %s", msg.Message)}
 				}
 				if !verified {
+					done = nil
 					return
 				}
 			case "timed_out", "rejected":
@@ -666,12 +655,30 @@ func (p *KyutaiProvider) TranscribeStreaming(ctx context.Context, start StreamSt
 				}}
 				events <- StreamEvent{Kind: StreamEventError, Error: fmt.Errorf("kyutai: %s: %s", msg.Code, msg.Message)}
 			case "done":
-				events <- StreamEvent{Kind: StreamEventDone, Done: &DoneEvent{
-					FinalText: strings.TrimSpace(finalText.String()), LockedTier: TierLocal,
-					ProviderID: providerID, ModelID: model, LatencyMs: requestLatencyMs(),
-				}}
+				done.FinalText = strings.TrimSpace(finalText.String())
+				done.LatencyMs = requestLatencyMs()
 				return
 			}
+		}
+	}
+	go func() {
+		defer close(events)
+		first, ok := awaitFirstAudioChunk(ctx, chunks)
+		if ok {
+			err := p.runInference(ctx, providerID, func(work context.Context) error {
+				run(work, first)
+				return nil
+			})
+			if err != nil {
+				select {
+				case events <- StreamEvent{Kind: StreamEventError, Error: err}:
+				case <-ctx.Done():
+					return
+				}
+			}
+		}
+		if done != nil {
+			events <- StreamEvent{Kind: StreamEventDone, Done: done}
 		}
 	}()
 	return events, nil

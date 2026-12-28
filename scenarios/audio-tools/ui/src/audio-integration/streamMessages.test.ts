@@ -109,3 +109,18 @@ it("preserves a covered review suggestion separately from final text on the bina
   });
   expect(target.onSegmentFinal).not.toHaveBeenCalled();
 });
+
+it("preserves an explicit covered no-speech decision on the binary wire", () => {
+  const event = create(TranscribeStreamEventSchema, {
+    event: { case: "done", value: {
+      noSpeechDetected: true, processedSequence: 0n,
+      processedEndSample: 1600n, terminalReason: "completed",
+    } },
+  });
+  const decoded = fromBinary(TranscribeStreamEventSchema, toBinary(TranscribeStreamEventSchema, event));
+  const target = handlers();
+  dispatchStreamEvent(voiceProtobufEvent(decoded)!, target, new Set());
+  expect(target.onFinal).toHaveBeenCalledExactlyOnceWith("", {
+    noSpeechDetected: true, sequence: 0, endSample: 1600,
+  });
+});

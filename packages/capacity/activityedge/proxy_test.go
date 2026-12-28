@@ -25,7 +25,13 @@ import (
 )
 
 func TestActivityEdgeUsesPrivateUnixUpstream(t *testing.T) {
-	socket := t.TempDir() + "/upstream.sock"
+	// A checkout-specific GOTMPDIR can exceed sockaddr_un.sun_path.
+	dir, err := os.MkdirTemp("/tmp", "edge-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	socket := dir + "/upstream.sock"
 	ln, err := net.Listen("unix", socket)
 	if err != nil {
 		t.Fatal(err)
@@ -184,11 +190,8 @@ func TestProxyForwardsTransparentlyAndBrackets(t *testing.T) {
 }
 
 func TestStableAudio3CanonicalBoundaryMatchesOnlyComposeWork(t *testing.T) {
-	h, err := ForResource("stable-audio-3")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if h.DefaultListen != "127.0.0.1:8896" || h.DefaultUpstream != "127.0.0.1:18896" || h.Native {
+	h := fixtureHandlers(t, "stable-audio-3")
+	if h.DefaultListen != "127.0.0.1:8896" || h.DefaultUpstream != "127.0.0.1:18898" || h.Native {
 		t.Fatalf("wrong resource binding: %+v", h)
 	}
 	for _, tc := range []struct {
@@ -208,10 +211,7 @@ func TestStableAudio3CanonicalBoundaryMatchesOnlyComposeWork(t *testing.T) {
 }
 
 func TestOllayaBoundaryDistinguishesDecisionsFromObservation(t *testing.T) {
-	h, err := ForResource("ollaya")
-	if err != nil {
-		t.Fatal(err)
-	}
+	h := fixtureHandlers(t, "ollaya")
 	if h.DefaultListen != "127.0.0.1:11435" || h.DefaultUpstream != "127.0.0.1:21435" || h.Native {
 		t.Fatalf("wrong resource binding: %+v", h)
 	}
@@ -234,15 +234,12 @@ func TestOllayaBoundaryDistinguishesDecisionsFromObservation(t *testing.T) {
 }
 
 func TestOllamaBoundaryTracksInferenceAndModelMutationsForDrain(t *testing.T) {
-	h, err := ForResource("ollama")
-	if err != nil {
-		t.Fatal(err)
-	}
+	h := fixtureHandlers(t, "ollama")
 	if h.DefaultListen != "127.0.0.1:11434" || h.DefaultUpstream != "127.0.0.1:21434" {
 		t.Fatalf("wrong Ollama binding: %+v", h)
 	}
 	for _, path := range []string{
-		"/api/generate", "/api/chat", "/api/embed", "/api/embeddings",
+		"/api/generate", "/api/chat", "/api/embed", "/api/embeddings", "/api/rerank", "/api/classify",
 		"/api/create", "/api/copy", "/api/push",
 	} {
 		if !h.Match(httptest.NewRequest(http.MethodPost, path, nil)) {
@@ -278,13 +275,15 @@ func TestOllamaDrainWaitsForActiveInferenceAndRejectsDeleteWithoutForwarding(t *
 	}))
 	defer upstream.Close()
 
-	h, err := ForResource("ollama")
-	if err != nil {
-		t.Fatal(err)
+	h := fixtureHandlers(t, "ollama")
+	var wakes atomic.Int32
+	h.Exec = func(context.Context, string, ...string) ([]byte, error) {
+		wakes.Add(1)
+		return nil, nil
 	}
 	h.Debounce = 0
 	h.Ledger = companiontest.NewHost(t).Ledger
-	server, _, err := h.serverWithTrackerMode("127.0.0.1:0", upstream.URL, 0, false)
+	server, tr, err := h.serverWithTrackerMode("127.0.0.1:0", upstream.URL, 0, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -302,15 +301,18 @@ func TestOllamaDrainWaitsForActiveInferenceAndRejectsDeleteWithoutForwarding(t *
 	select {
 	case <-started:
 	case <-time.After(time.Second):
-		t.Fatal("active pull did not reach the upstream")
+		t.Fatal("active inference did not reach the upstream")
 	}
 
 	drainDone := make(chan error, 1)
 	go func() { drainDone <- h.Drain(context.Background()) }()
-	select {
-	case err := <-drainDone:
-		t.Fatalf("drain returned while pull was active: %v", err)
-	case <-time.After(20 * time.Millisecond):
+	deadline := time.Now().Add(time.Second)
+	for !tr.isDraining() && time.Now().Before(deadline) {
+		time.Sleep(time.Millisecond)
+	}
+	if !tr.isDraining() {
+		close(release)
+		t.Fatal("drain never closed the request gate")
 	}
 	deleteRequest, err := http.NewRequest(http.MethodDelete, edge.URL+"/api/delete", strings.NewReader(`{"name":"fixture"}`))
 	if err != nil {
@@ -321,18 +323,21 @@ func TestOllamaDrainWaitsForActiveInferenceAndRejectsDeleteWithoutForwarding(t *
 		t.Fatal(err)
 	}
 	_ = resp.Body.Close()
-	if resp.StatusCode != http.StatusServiceUnavailable {
-		t.Fatalf("delete during drain returned %s, want 503", resp.Status)
+	if wakes.Load() != 0 {
+		t.Errorf("invoked the lifecycle owner %d times during active inference", wakes.Load())
+	}
+	if resp.StatusCode != http.StatusServiceUnavailable || resp.Header.Get("Retry-After") == "" {
+		t.Errorf("delete during drain returned %s, want retryable 503", resp.Status)
 	}
 	if got := calls.Load(); got != 1 {
-		t.Fatalf("upstream calls during drained delete=%d, want only the active pull", got)
+		t.Fatalf("upstream calls during drained delete=%d, want only the active inference", got)
 	}
 	close(release)
 	if err := <-firstDone; err != nil {
-		t.Fatalf("active pull: %v", err)
+		t.Fatalf("active inference: %v", err)
 	}
 	if err := <-drainDone; err != nil {
-		t.Fatalf("drain after active pull completed: %v", err)
+		t.Fatalf("drain after active inference completed: %v", err)
 	}
 }
 
@@ -344,10 +349,7 @@ func TestOllamaPublicPullIsRejectedWithoutForwarding(t *testing.T) {
 	}))
 	defer upstream.Close()
 
-	h, err := ForResource("ollama")
-	if err != nil {
-		t.Fatal(err)
-	}
+	h := fixtureHandlers(t, "ollama")
 	server, _, err := h.serverWithTrackerMode("127.0.0.1:0", upstream.URL, 0, false)
 	if err != nil {
 		t.Fatal(err)
@@ -408,10 +410,7 @@ func TestEveryAcceleratorResourceTransitionsActiveThenIdle(t *testing.T) {
 			}))
 			defer upstream.Close()
 
-			h, err := ForResource(tc.resource)
-			if err != nil {
-				t.Fatal(err)
-			}
+			h := fixtureHandlers(t, tc.resource)
 			// Assert the resource's real wiring rather than masking it: only
 			// whisper may be native. Previously this test force-set Native=false,
 			// which hid a production-breaking native:true on pii-detector.
@@ -485,10 +484,7 @@ func TestPIIDetectorDetectJSONReachesUpstreamUnaltered(t *testing.T) {
 	}))
 	defer upstream.Close()
 
-	h, err := ForResource("pii-detector")
-	if err != nil {
-		t.Fatal(err)
-	}
+	h := fixtureHandlers(t, "pii-detector")
 	if h.Native {
 		t.Fatal("pii-detector must not be native: /detect is JSON, not whisper multipart")
 	}
@@ -535,11 +531,20 @@ func TestNativeAdapterMapsHistoricalASRContract(t *testing.T) {
 		if len(r.MultipartForm.File["file"]) != 1 || len(r.MultipartForm.File["audio_file"]) != 0 {
 			t.Fatalf("native files=%v, want file only", r.MultipartForm.File)
 		}
+		if r.URL.RawQuery != "" || r.FormValue("vad") != "" || r.FormValue("vad_filter") != "" {
+			t.Error("legacy filter must not activate native VAD without a configured model")
+		}
 		if got := r.FormValue("response_format"); got != "verbose_json" {
 			t.Fatalf("response_format=%q, want verbose_json", got)
 		}
 		if got := r.FormValue("language"); got != "en" {
 			t.Fatalf("language=%q, want en from query", got)
+		}
+		if got := r.FormValue("prompt"); got != "Technical glossary: Vrooli, Qdrant" {
+			t.Fatalf("prompt=%q, want initial_prompt aliased to native prompt", got)
+		}
+		if _, sent := r.MultipartForm.Value["initial_prompt"]; sent {
+			t.Fatal("initial_prompt must not be forwarded as a native field; whisper.cpp ignores it")
 		}
 		if got := r.FormValue("temperature"); got != "0" {
 			t.Fatalf("temperature=%q, want 0 from multipart form", got)
@@ -580,7 +585,7 @@ func TestNativeAdapterMapsHistoricalASRContract(t *testing.T) {
 	if err := writer.Close(); err != nil {
 		t.Fatal(err)
 	}
-	request, err := http.NewRequest(http.MethodPost, front.URL+"/asr?output=json&language=en", &body)
+	request, err := http.NewRequest(http.MethodPost, front.URL+"/asr?output=json&language=en&vad_filter=true&initial_prompt=Technical+glossary%3A+Vrooli%2C+Qdrant", &body)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -592,6 +597,9 @@ func TestNativeAdapterMapsHistoricalASRContract(t *testing.T) {
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
 		t.Fatalf("status=%d, want 200", response.StatusCode)
+	}
+	if response.Header.Get(WhisperFilterHeader) != "unsupported" {
+		t.Fatal("missing unsupported filter signal")
 	}
 	data, _ := io.ReadAll(response.Body)
 	if string(data) != `{"text":"hello","segments":[]}` {
@@ -654,10 +662,7 @@ func TestNativeAdapterMapsDetectLanguageResponse(t *testing.T) {
 }
 
 func TestWhisperDetectLanguageIsAdaptedButNotCapacityDemand(t *testing.T) {
-	h, err := ForResource("whisper")
-	if err != nil {
-		t.Fatal(err)
-	}
+	h := fixtureHandlers(t, "whisper")
 	request := httptest.NewRequest(http.MethodPost, "/detect-language", strings.NewReader("audio"))
 	if h.Match(request) {
 		t.Fatal("/detect-language counted as transcription demand")
@@ -668,12 +673,9 @@ func TestWhisperDetectLanguageIsAdaptedButNotCapacityDemand(t *testing.T) {
 }
 
 func TestMissionResidencyResourcesWakeThroughTheirLifecycleOwner(t *testing.T) {
-	for _, resource := range []string{"whisper", "reranker", "ollama", "kyutai-stt"} {
+	for _, resource := range []string{"whisper", "kokoro", "speaker-verification", "reranker", "ollama", "kyutai-stt"} {
 		t.Run(resource, func(t *testing.T) {
-			h, err := ForResource(resource)
-			if err != nil {
-				t.Fatal(err)
-			}
+			h := fixtureHandlers(t, resource)
 			var gotName string
 			var gotArgs []string
 			h.Exec = func(_ context.Context, name string, args ...string) ([]byte, error) {
@@ -686,7 +688,11 @@ func TestMissionResidencyResourcesWakeThroughTheirLifecycleOwner(t *testing.T) {
 			if err := h.Wake(context.Background()); err != nil {
 				t.Fatal(err)
 			}
-			if gotName != "vrooli" || strings.Join(gotArgs, " ") != "resource start "+resource {
+			expected := "resource start " + resource
+			if resource != "ollama" && resource != "kyutai-stt" {
+				expected += " --no-reclaim"
+			}
+			if gotName != "vrooli" || strings.Join(gotArgs, " ") != expected {
 				t.Fatalf("wake owner command = %q %v", gotName, gotArgs)
 			}
 		})
@@ -704,10 +710,7 @@ func TestMissionResidencyEdgesSeparateWorkFromHealthAndProbeRequests(t *testing.
 		{resource: "nemotron-stt", probeMethod: http.MethodGet, probePath: "/v1/models"},
 	} {
 		t.Run(tc.resource, func(t *testing.T) {
-			h, err := ForResource(tc.resource)
-			if err != nil {
-				t.Fatal(err)
-			}
+			h := fixtureHandlers(t, tc.resource)
 			for method, paths := range resourceSpecs[tc.resource].routes {
 				for _, path := range paths {
 					work := httptest.NewRequest(method, path, nil)
@@ -725,10 +728,7 @@ func TestMissionResidencyEdgesSeparateWorkFromHealthAndProbeRequests(t *testing.
 }
 
 func TestOllamaPublicListenerProbesAndRefusedPullsNeverBecomeDemand(t *testing.T) {
-	h, err := ForResource("ollama")
-	if err != nil {
-		t.Fatal(err)
-	}
+	h := fixtureHandlers(t, "ollama")
 	h.Stdout, h.Stderr = io.Discard, io.Discard
 	led := newEdgeLedger(t, "ollama")
 	h.Ledger = led
@@ -820,10 +820,7 @@ func TestOllamaPublicListenerProbesAndRefusedPullsNeverBecomeDemand(t *testing.T
 }
 
 func TestResourceWakeDoesNotStartAfterCancellation(t *testing.T) {
-	h, err := ForResource("reranker")
-	if err != nil {
-		t.Fatal(err)
-	}
+	h := fixtureHandlers(t, "reranker")
 	calls := 0
 	h.Exec = func(context.Context, string, ...string) ([]byte, error) {
 		calls++
@@ -847,10 +844,7 @@ func TestMissionResidencyEdgesWakeDuringDrainThroughResourceLifecycle(t *testing
 			}))
 			defer upstream.Close()
 
-			h, err := ForResource(resource)
-			if err != nil {
-				t.Fatal(err)
-			}
+			h := fixtureHandlers(t, resource)
 			h.Stdout, h.Stderr = io.Discard, io.Discard
 			var starts int
 			h.Exec = func(_ context.Context, _ string, args ...string) ([]byte, error) {
@@ -1014,6 +1008,11 @@ func TestProxyFailOpenOnCapacityError(t *testing.T) {
 	resp.Body.Close()
 	if string(body) != "transcribed" {
 		t.Fatalf("body=%q, want transcribed (fail-open)", body)
+	}
+	// Join the asynchronous idle report before the unreadable fixture is
+	// removed. A late report would recreate it as a usable ledger.
+	if err := h.Drain(t.Context()); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -1285,10 +1284,7 @@ func primaryRoute(spec resourceSpec) (string, string) {
 }
 
 func TestOllamaEdgeTracksCompatibleAPIAndRealDeletes(t *testing.T) {
-	h, err := ForResource("ollama")
-	if err != nil {
-		t.Fatal(err)
-	}
+	h := fixtureHandlers(t, "ollama")
 	for _, tc := range []struct {
 		method, path string
 		work         bool
@@ -1315,10 +1311,7 @@ func TestWhisperEdgeKeepsModelSwitchAtTheLifecycleBoundary(t *testing.T) {
 		_, _ = io.WriteString(w, r.URL.Path)
 	}))
 	t.Cleanup(upstream.Close)
-	h, err := ForResource("whisper")
-	if err != nil {
-		t.Fatal(err)
-	}
+	h := fixtureHandlers(t, "whisper")
 	h.Ledger = companiontest.NewHost(t).Ledger
 	srv, err := h.server("127.0.0.1:0", upstream.URL, time.Millisecond)
 	if err != nil {

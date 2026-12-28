@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -18,6 +19,11 @@ import (
 )
 
 const whisperPrivateInferenceHeader = "X-Vrooli-Whisper-Private-Inference"
+const residentAdmissionHeader = "X-Vrooli-Resident-Admission"
+
+// ErrResidentStatusUnsupported marks a verified older edge without the
+// read-only endpoint. Other control errors must still fail a preview.
+var ErrResidentStatusUnsupported = errors.New("resident status unavailable on this edge")
 
 func serveControlSocket(path string, h *Handlers, managedWhisperASR http.Handler) (*http.Server, net.Listener, error) {
 	path = strings.TrimSpace(path)
@@ -48,6 +54,12 @@ func serveControlSocket(path string, h *Handlers, managedWhisperASR http.Handler
 	if managedWhisperASR != nil {
 		mux.Handle("POST /asr", managedWhisperASR)
 	}
+	if h.resident != nil {
+		mux.HandleFunc("GET /resident", h.residentStatus)
+		if h.resident.resolve == nil {
+			mux.HandleFunc("POST /resident", h.bindResident)
+		}
+	}
 	mux.HandleFunc("/ready", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {
 			http.Error(w, "GET required", http.StatusMethodNotAllowed)
@@ -62,6 +74,9 @@ func serveControlSocket(path string, h *Handlers, managedWhisperASR http.Handler
 		}
 		if managedWhisperASR != nil {
 			w.Header().Set(whisperPrivateInferenceHeader, "1")
+		}
+		if h.resident != nil && h.resident.resolve == nil {
+			w.Header().Set(residentAdmissionHeader, h.resource())
 		}
 		w.WriteHeader(http.StatusNoContent)
 	})
@@ -88,6 +103,14 @@ func serveControlSocket(path string, h *Handlers, managedWhisperASR http.Handler
 		if r.Method != http.MethodPost {
 			http.Error(w, "POST required", http.StatusMethodNotAllowed)
 			return
+		}
+		if g := h.resident; g != nil && g.resolve != nil {
+			// The owner may be waking a request already tracked here. Never
+			// wait for that request or shrink its grant during reconciliation.
+			if err := g.reconcile(r.Context(), h.tracker); err != nil {
+				http.Error(w, err.Error(), http.StatusServiceUnavailable)
+				return
+			}
 		}
 		if h.StartupReconcile == nil {
 			w.WriteHeader(http.StatusNoContent)
@@ -163,7 +186,7 @@ func ControlSocketRequest(ctx context.Context, path, action string) error {
 	if action != "drain" && action != "resume" && action != "reconcile" {
 		return fmt.Errorf("unsupported activity-edge control action %q", action)
 	}
-	return postControlSocket(ctx, path, action, nil, nil)
+	return postControlSocket(ctx, path, action, nil, nil, nil)
 }
 
 type modelUnloadRequest struct {
@@ -190,46 +213,68 @@ func ControlSocketUnloadIdle(ctx context.Context, path, model string) (ModelUnlo
 	if err != nil {
 		return result, err
 	}
-	err = postControlSocket(ctx, path, "unload-idle", body, &result)
+	err = postControlSocket(ctx, path, "unload-idle", body, &result, nil)
 	return result, err
 }
 
-func postControlSocket(ctx context.Context, path, action string, payload []byte, result any) error {
+func postControlSocket(ctx context.Context, path, action string, payload []byte, result any, peer *cliutil.ProcessBinding) error {
+	_, err := controlSocket(ctx, path, http.MethodPost, action, payload, result, peer)
+	return err
+}
+
+func controlSocket(ctx context.Context, path, method, action string, payload []byte, result any, peer *cliutil.ProcessBinding) (http.Header, error) {
 	conn, err := (&net.Dialer{}).DialContext(ctx, "unix", path)
 	if err != nil {
-		return fmt.Errorf("connect activity-edge control socket: %w", err)
+		return nil, fmt.Errorf("connect activity-edge control socket: %w", err)
 	}
 	defer conn.Close()
+	if peer != nil {
+		if err := authorizeUnixPeer(conn, peer.PID, peer.UID); err != nil {
+			return nil, err
+		}
+		if actual, err := cliutil.ObserveProcessBinding(peer.PID); err != nil || actual != *peer {
+			return nil, fmt.Errorf("activity-edge control peer changed generation")
+		}
+	}
 	stopCancel := applyControlContext(ctx, conn)
 	defer stopCancel()
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://activity-edge/"+action, bytes.NewReader(payload))
+	request, err := http.NewRequestWithContext(ctx, method, "http://activity-edge/"+action, bytes.NewReader(payload))
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if err := request.Write(conn); err != nil {
-		return fmt.Errorf("write activity-edge control request: %w", err)
+		return nil, fmt.Errorf("write activity-edge control request: %w", err)
 	}
 	response, err := http.ReadResponse(bufio.NewReader(conn), request)
 	if err != nil {
-		return fmt.Errorf("read activity-edge control response: %w", err)
+		return nil, fmt.Errorf("read activity-edge control response: %w", err)
 	}
 	defer response.Body.Close()
 	if result != nil && response.StatusCode == http.StatusOK {
-		return json.NewDecoder(io.LimitReader(response.Body, 4096)).Decode(result)
+		return response.Header, json.NewDecoder(io.LimitReader(response.Body, 4096)).Decode(result)
 	}
 	if result == nil && response.StatusCode == http.StatusNoContent {
-		return nil
+		return response.Header, nil
 	}
-	if result != nil {
-		detail, _ := io.ReadAll(io.LimitReader(response.Body, 512))
-		return fmt.Errorf("activity-edge %s returned %s: %s", action, response.Status, strings.TrimSpace(string(detail)))
+	if method == http.MethodGet && action == "resident" &&
+		(response.StatusCode == http.StatusNotFound || response.StatusCode == http.StatusMethodNotAllowed) {
+		return nil, ErrResidentStatusUnsupported
 	}
-	return fmt.Errorf("activity-edge %s returned %s", action, response.Status)
+	detail, _ := io.ReadAll(io.LimitReader(response.Body, 512))
+	return nil, fmt.Errorf("activity-edge %s returned %s: %s", action, response.Status, strings.TrimSpace(string(detail)))
 }
 
 func ControlSocketReady(ctx context.Context, path string) error {
 	_, err := controlSocketReadiness(ctx, path, nil)
 	return err
+}
+
+// ControlSocketSupportsResidentAdmission checks controller-managed placement
+// support. An independently guarded edge cannot attest to controller behavior
+// during a capacity downgrade.
+func ControlSocketSupportsResidentAdmission(ctx context.Context, path, resource string, peer cliutil.ProcessBinding) (bool, error) {
+	header, err := controlSocketReadiness(ctx, path, &peer)
+	return resource != "" && header.Get(residentAdmissionHeader) == resource, err
 }
 
 // ControlSocketSupportsWhisperInference checks the exact companion before the
@@ -241,34 +286,7 @@ func ControlSocketSupportsWhisperInference(ctx context.Context, path string, pee
 }
 
 func controlSocketReadiness(ctx context.Context, path string, peer *cliutil.ProcessBinding) (http.Header, error) {
-	conn, err := (&net.Dialer{}).DialContext(ctx, "unix", path)
-	if err != nil {
-		return nil, err
-	}
-	defer conn.Close()
-	if peer != nil {
-		if err := authorizeUnixPeer(conn, peer.PID, peer.UID); err != nil {
-			return nil, err
-		}
-	}
-	stopCancel := applyControlContext(ctx, conn)
-	defer stopCancel()
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://activity-edge/ready", nil)
-	if err != nil {
-		return nil, err
-	}
-	if err := request.Write(conn); err != nil {
-		return nil, err
-	}
-	response, err := http.ReadResponse(bufio.NewReader(conn), request)
-	if err != nil {
-		return nil, err
-	}
-	defer response.Body.Close()
-	if response.StatusCode != http.StatusNoContent {
-		return nil, fmt.Errorf("activity-edge control readiness returned %s", response.Status)
-	}
-	return response.Header, nil
+	return controlSocket(ctx, path, http.MethodGet, "ready", nil, nil, peer)
 }
 
 func applyControlContext(ctx context.Context, conn net.Conn) func() bool {

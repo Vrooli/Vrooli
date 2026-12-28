@@ -18,6 +18,7 @@ import (
 	"audio-tools/internal/stt/chain"
 	"audio-tools/internal/stt/segmenter"
 	"audio-tools/internal/stt/session"
+	"audio-tools/internal/text/normalizer"
 
 	"audio-tools/internal/catalog"
 	"audio-tools/internal/stt/streamidle"
@@ -681,14 +682,11 @@ func (h *connectHandler) finishStream(
 		terminal = &sttchain.DoneEvent{}
 	}
 	if len(segments) != 0 {
-		var text strings.Builder
-		for _, segment := range segments {
-			if text.Len() > 0 {
-				text.WriteByte(' ')
-			}
-			text.WriteString(segment.Text)
+		parts := make([]string, len(segments))
+		for i, segment := range segments {
+			parts[i] = segment.Text
 		}
-		terminal.FinalText = text.String()
+		terminal.FinalText = normalizer.JoinSegments(parts...)
 	}
 	terminal.ProcessedSequence = state.ProcessedSequence
 	terminal.ProcessedEndSample = state.ProcessedEndSample

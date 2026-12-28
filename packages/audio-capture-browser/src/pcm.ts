@@ -2,19 +2,205 @@
 export const TARGET_SAMPLE_RATE = 16_000;
 
 /** Convert normalized Float32 samples to signed 16-bit PCM. */
-export function floatTo16BitPCM(input: Float32Array): Int16Array {
+export function floatTo16BitPCM(input: Float32Array, retry?: QuietPcmRetry): Int16Array {
   const out = new Int16Array(input.length);
   for (let i = 0; i < input.length; i++) {
-    out[i] = floatSampleTo16Bit(input[i] ?? 0);
+    out[i] = floatSampleTo16Bit(input[i] ?? 0, retry);
   }
   return out;
 }
 
-function floatSampleTo16Bit(value: number): number {
+function floatSampleTo16Bit(value: number, retry?: QuietPcmRetry): number {
+  retry?.append(value);
   let sample = value;
   if (sample > 1) sample = 1;
   else if (sample < -1) sample = -1;
   return sample < 0 ? Math.round(sample * 0x8000) : Math.round(sample * 0x7fff);
+}
+
+const quietPeakLimit = 2048;
+
+/** Gain for a local second opinion. Preserve the original very-low-peak
+ * range, and admit higher transients only on low-RMS recordings. */
+export function quietRetryGain(pcm: Int16Array): number {
+  let peak = 0;
+  let energy = 0;
+  for (const sample of pcm) {
+    peak = Math.max(peak, Math.abs(sample));
+    if (peak > quietPeakLimit) return 0;
+    energy += sample * sample;
+  }
+  if (!peak || (peak > 256 && energy > pcm.length * 128 ** 2)) return 0;
+  return Math.min(32, Math.floor(8192 / peak));
+}
+
+/** Avoid automatically decoding steady background noise. Keep manual
+ * review available when the signal has little variation or is too short. */
+export function shouldAutoRetryQuiet(pcm: Int16Array): boolean {
+  if (pcm.length < TARGET_SAMPLE_RATE / 2 || pcm.length > 30 * TARGET_SAMPLE_RATE) return false;
+  // Compare the quiet and loud deciles of 50 ms windows. A single click
+  // or a dropped callback must not qualify a steady recording.
+  const width = TARGET_SAMPLE_RATE / 20;
+  const energy = new Float64Array(Math.floor(pcm.length / width));
+  const changes = new Float64Array(energy.length);
+  let total = 0;
+  let difference = 0;
+  let previous = pcm[0]!;
+  let lastDelta = 0;
+  let curvature = 0;
+  for (let i = 0; i < energy.length; i++) {
+    let sum = 0;
+    let delta = 0;
+    for (let j = i * width; j < (i + 1) * width; j++) {
+      const sample = pcm[j]!;
+      sum += sample * sample;
+      const step = sample - previous;
+      delta += step * step;
+      curvature += (step - lastDelta) ** 2;
+      lastDelta = step;
+      previous = sample;
+    }
+    energy[i] = sum;
+    changes[i] = delta;
+    total += sum;
+    difference += delta;
+  }
+  // A changing envelope alone can be mechanical rumble. At 16 kHz a
+  // sinusoid below about 76 Hz has less than 3% first-difference RMS.
+  // Keep the original audio available for manual retry in this range.
+  if (difference <= 0.03 ** 2 * total) return false;
+  if (hasLevelContrast(energy, width, "signal")) {
+    // Footfalls can modulate the low end while a steady broadband floor
+    // accounts for the higher frequencies. Require modulation there too.
+    // Second differences distinguish that floor from a smooth voiced tone.
+    const rumbleWithNoise = difference <= 0.15 ** 2 * total && curvature > 0.5 ** 2 * difference;
+    return !rumbleWithNoise || hasLevelContrast(changes, width, "background");
+  }
+
+  // Steady low-frequency rumble can mask the level changes of quiet speech.
+  // Only consider first differences when their RMS is small relative to the
+  // original. Require stronger modulation for this second route to review.
+  return difference <= 0.35 ** 2 * total && hasLevelContrast(changes, width, "difference");
+}
+
+function hasLevelContrast(energy: Float64Array, width: number, kind: "signal" | "difference" | "background"): boolean {
+  // Digital padding and dropped frames provide no evidence of modulation.
+  // Keep the original minimum support even when most windows are silent.
+  energy.sort();
+  const first = energy.findIndex(value => value > 0);
+  const trim = Math.floor(energy.length / 10);
+  const upper = energy.length - 1 - trim;
+  // A background veto needs sustained noise. Sparse edges in otherwise
+  // constant samples cannot establish a floor.
+  if (kind === "background" && (first < 0 || first >= energy.length / 2)) return true;
+  if (first < 0 || first + trim >= upper) return false;
+  const low = energy[first + trim]!;
+  const high = energy[upper]!;
+  if (kind === "background") return high > 2 ** 2 * low;
+  if (kind === "difference") return high > 4 ** 2 * Math.max(width, low);
+  if (high > 2 ** 2 * Math.max(width, low)) return true;
+  // Near the PCM rounding floor, require 4x RMS contrast against both
+  // the observed floor and ideal uniform rounding noise (variance 1/12).
+  // First differences have different noise statistics.
+  return high > 4 ** 2 * Math.max(width / 12, low);
+}
+
+const frame = TARGET_SAMPLE_RATE / 50;
+const boundary = TARGET_SAMPLE_RATE / 10;
+
+// A button tap can straddle two aligned frames. Slide one 20 ms frame
+// just far enough to contain the whole peak, counting from the near edge.
+function tapFrame(pcm: Int16Array, trailing: boolean): number | undefined {
+  const edge = trailing ? pcm.subarray(-boundary) : pcm.subarray(0, boundary);
+  const first = edge.findIndex(sample => Math.abs(sample) > 256);
+  if (first < 0) return;
+  let last = edge.length - 1;
+  while (Math.abs(edge[last]!) <= 256) last--;
+  if (last - first >= frame || !edge.subarray(first, last + 1).some(sample => Math.abs(sample) > 2048)) return;
+  const distance = trailing ? boundary - 1 - last : first;
+  const offset = Math.floor(distance / frame) * frame;
+  return trailing
+    ? pcm.length - boundary + Math.min(first, boundary - offset - frame)
+    : Math.max(offset, last + 1 - frame);
+}
+
+export function quietReviewSamples(pcm: Int16Array): Int16Array | undefined {
+  return quietReviewPlan(pcm)?.body;
+}
+
+function quietReviewPlan(pcm: Int16Array) {
+  const gain = quietRetryGain(pcm);
+  if (gain) return { body: pcm, gain, cuts: [] as number[] };
+  if (pcm.length < TARGET_SAMPLE_RATE / 2 + frame || pcm.length > 30 * TARGET_SAMPLE_RATE) return;
+  const cuts = [tapFrame(pcm, false), tapFrame(pcm, true)].filter((n): n is number => n !== undefined);
+  if (!cuts.length) return;
+  const body = withoutTaps(pcm, cuts);
+  // Any additional peak rules out recovery. With both edges removed, also
+  // require the retained signal to pass the quiet speech contrast check.
+  if (quietRetryGain(body) !== 32 || (cuts.length === 2 && !shouldAutoRetryQuiet(body))) return;
+  return { body, gain: 32, cuts };
+}
+
+function withoutTaps(pcm: Int16Array, cuts: readonly number[]): Int16Array {
+  if (!cuts.length) return pcm;
+  const body = new Int16Array(pcm.length - frame * cuts.length);
+  let start = 0;
+  for (const [index, cut] of cuts.entries()) {
+    body.set(pcm.subarray(start, cut), start - index * frame);
+    start = cut + frame;
+  }
+  body.set(pcm.subarray(start), start - cuts.length * frame);
+  return body;
+}
+
+/** In-memory retry only. Never replace journal, archive or wire samples. */
+export class QuietPcmRetry {
+  private samples = new Float32Array(1024);
+  private length = 0;
+  private possibleRelease = -1;
+
+  append(value: number): void {
+    if (this.length < 0) return;
+    const limit = 30 * TARGET_SAMPLE_RATE;
+    // A loud sample outside the leading edge can only be a release
+    // tap while it is still within the final 100 ms of the recording.
+    if (this.length >= boundary && this.possibleRelease < 0 && Math.abs(value) > (quietPeakLimit + 1) / 32768) {
+      this.possibleRelease = this.length;
+    }
+    if (!Number.isFinite(value) || this.length >= limit ||
+        (this.possibleRelease >= 0 && this.length - this.possibleRelease >= boundary)) {
+      this.clear();
+      return;
+    }
+    if (this.length === this.samples.length) {
+      const larger = new Float32Array(Math.min(limit, this.length * 2));
+      larger.set(this.samples);
+      this.samples = larger;
+    }
+    this.samples[this.length++] = value;
+  }
+
+  clear(): void {
+    this.samples = new Float32Array(0);
+    this.length = -1;
+  }
+
+  take(original: Int16Array): Int16Array | undefined {
+    try {
+      if (this.length !== original.length) return;
+      const plan = quietReviewPlan(original);
+      if (!plan) return;
+      const copy = new Int16Array(this.length);
+      for (let i = 0; i < this.length; i++) {
+        const value = this.samples[i]!;
+        if (floatSampleTo16Bit(value) !== original[i]) return;
+        copy[i] = floatSampleTo16Bit(value * plan.gain);
+      }
+      return withoutTaps(copy, plan.cuts);
+    } finally {
+      this.clear();
+    }
+  }
 }
 
 /** Linear downsampling only; callers must not silently upsample capture. */
@@ -46,18 +232,15 @@ export function frameToCanonicalPcm16(frame: Float32Array, captureRate: number):
  * wire remains a continuous canonical PCM sequence.
  */
 export class StreamingPcm16Resampler {
+  constructor(private readonly retry?: QuietPcmRetry) {}
   private captureRate = TARGET_SAMPLE_RATE;
-  private ratio = 1;
-  private pending = new Float32Array(0);
-  private position = 0;
+  private lastSample?: number;
   private inputSamples = 0;
   private outputSamples = 0;
 
   reset(): void {
     this.captureRate = TARGET_SAMPLE_RATE;
-    this.ratio = 1;
-    this.pending = new Float32Array(0);
-    this.position = 0;
+    this.lastSample = undefined;
     this.inputSamples = 0;
     this.outputSamples = 0;
   }
@@ -70,9 +253,9 @@ export class StreamingPcm16Resampler {
    */
   finish(): Int16Array {
     const end = Math.ceil(this.inputSamples * TARGET_SAMPLE_RATE / this.captureRate);
-    const lastSample = this.pending.at(-1);
+    const lastSample = this.lastSample;
     const tail = lastSample !== undefined && this.outputSamples < end
-      ? Int16Array.of(floatSampleTo16Bit(lastSample))
+      ? Int16Array.of(floatSampleTo16Bit(lastSample, this.retry))
       : new Int16Array(0);
     this.reset();
     return tail;
@@ -83,15 +266,14 @@ export class StreamingPcm16Resampler {
       throw new Error(`Unsupported capture sample rate: ${captureRate}`);
     }
     if (captureRate === TARGET_SAMPLE_RATE) {
-      if (this.captureRate === TARGET_SAMPLE_RATE) return floatTo16BitPCM(frame);
+      if (this.captureRate === TARGET_SAMPLE_RATE) return floatTo16BitPCM(frame, this.retry);
       const tail = this.finish();
-      const canonical = floatTo16BitPCM(frame);
+      const canonical = floatTo16BitPCM(frame, this.retry);
       return concatInt16([tail, canonical]);
     }
     if (captureRate !== this.captureRate) {
       const tail = this.finish();
       this.captureRate = captureRate;
-      this.ratio = captureRate / TARGET_SAMPLE_RATE;
       const output = this.processResampledFrame(frame);
       return concatInt16([tail, output]);
     }
@@ -100,49 +282,34 @@ export class StreamingPcm16Resampler {
   }
 
   private processResampledFrame(frame: Float32Array): Int16Array {
+    if (frame.length === 0) return new Int16Array(0);
+    // Keep phase in integer ticks for integer capture rates. Every output
+    // needs two source samples, so defer points at the last sample to the
+    // next callback or finish(). Only one previous value can be needed.
+    const ticks = this.outputSamples * this.captureRate - this.inputSamples * TARGET_SAMPLE_RATE;
     this.inputSamples += frame.length;
-    const pendingLength = this.pending.length;
-    const sourceLength = pendingLength + frame.length;
-    const sampleAt = (index: number) => index < pendingLength ? this.pending[index]! : frame[index - pendingLength]!;
-
-    // Count first so callback output has an exact-sized buffer. This avoids
-    // growing a number[] and then copying it through Float32Array.from().
-    let outputLength = 0;
-    let position = this.position;
-    while (position + 1 < sourceLength) {
-      outputLength++;
-      position += this.ratio;
-    }
-    this.outputSamples += outputLength;
-
-    const output = new Int16Array(outputLength);
-    let outputIndex = 0;
-    while (this.position + 1 < sourceLength) {
-      const floor = Math.floor(this.position);
-      const fraction = this.position - floor;
-      // Float32Array.from() in the previous implementation rounded each
-      // interpolation to float32 before PCM quantization. Keep that boundary.
-      const interpolated = Math.fround(sampleAt(floor) * (1 - fraction) + sampleAt(floor + 1) * fraction);
-      output[outputIndex++] = floatSampleTo16Bit(interpolated);
-      this.position += this.ratio;
-    }
-    // Keep the final source sample used by the next interpolation. The raw
-    // phase can advance beyond the current callback after emitting its last
-    // complete pair, but the next callback must begin from that retained
-    // endpoint rather than from a reset phase.
-    const consumed = Math.min(Math.floor(this.position), Math.max(0, sourceLength - 1));
-    if (consumed > 0) {
-      const remainingLength = sourceLength - consumed;
-      const remaining = new Float32Array(remainingLength);
-      for (let index = 0; index < remainingLength; index++) remaining[index] = sampleAt(consumed + index);
-      this.pending = remaining;
-      this.position -= consumed;
+    const end = Math.ceil((this.inputSamples - 1) * TARGET_SAMPLE_RATE / this.captureRate);
+    const output = new Int16Array(end - this.outputSamples);
+    const stride = this.captureRate / TARGET_SAMPLE_RATE;
+    // Integer ratios (including 48 kHz) need no interpolation.
+    if (Number.isInteger(stride)) {
+      let index = ticks / TARGET_SAMPLE_RATE;
+      for (let i = 0; i < output.length; i++, index += stride) {
+        output[i] = floatSampleTo16Bit(index < 0 ? this.lastSample! : frame[index]!, this.retry);
+      }
     } else {
-      const remaining = new Float32Array(sourceLength);
-      remaining.set(this.pending);
-      remaining.set(frame, pendingLength);
-      this.pending = remaining;
+      let phase = ticks;
+      for (let i = 0; i < output.length; i++, phase += this.captureRate) {
+        const position = phase / TARGET_SAMPLE_RATE;
+        const index = Math.floor(position);
+        const left = index < 0 ? this.lastSample! : frame[index]!;
+        const fraction = position - index;
+        const value = Math.fround(left * (1 - fraction) + frame[index + 1]! * fraction);
+        output[i] = floatSampleTo16Bit(value, this.retry);
+      }
     }
+    this.outputSamples = end;
+    this.lastSample = frame[frame.length - 1];
     return output;
   }
 }

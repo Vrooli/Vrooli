@@ -35,6 +35,9 @@
     }
   },
   "display_name": "Speaker Verification",
+  "plain_name": "Knowing who speaks",
+  "job": "speech",
+  "sleeps_when_unused": true,
   "description": "Managed SpeechBrain ECAPA-TDNN speaker-embedding service composed from a checksum-pinned Python runtime, locked wheels, and the reviewed server sources.",
   "cli": {
     "enabled": true,
@@ -101,11 +104,11 @@
     },
     "artifact": {
       "path": "server/speaker-verification",
-      "version": "2026.12.06-silero-vad-020",
+      "version": "2026.12.27-cpu-window",
       "layout": "dir",
-      "entry_path": "runtime/bin/python",
+      "entry_path": "runtime/bin/python3.12",
       "sha256_by_platform": {
-        "linux-amd64": "425d1c502e156a42be47dc9ee0651186fd18028620a0c3a1b769544588065567"
+        "linux-amd64": "5e9009e7f712def21bfa5f56e26ca76730c5cfebb95d92a605a6455f7c2bea2f"
       },
       "bundle_artifact": "speaker-verification_${os}_${arch}"
     },
@@ -122,7 +125,7 @@
             "arch": "amd64"
           },
           "layout": "dir",
-          "artifact_sha256": "425d1c502e156a42be47dc9ee0651186fd18028620a0c3a1b769544588065567",
+          "artifact_sha256": "5e9009e7f712def21bfa5f56e26ca76730c5cfebb95d92a605a6455f7c2bea2f",
           "compose": [
             {
               "role": "runtime",
@@ -717,7 +720,7 @@
               "kind": "local",
               "dest": "source/server.py",
               "source": "server/server.py",
-              "max_expanded_bytes": 42000,
+              "max_expanded_bytes": 48000,
               "max_entries": 1
             },
             {
@@ -817,7 +820,12 @@
         "SPEAKER_VERIFICATION_DEVICE": "cuda"
       }
     },
-    "cpu": {},
+    "cpu": {
+      "env": {
+        "SPEAKER_VERIFICATION_DEVICE": "cpu",
+        "CUDA_VISIBLE_DEVICES": "-1"
+      }
+    },
     "claim": {
       "resource_kind": "vram",
       "default_preferred_bytes": 751619277,
@@ -869,21 +877,31 @@
   "ports": [
     {
       "name": "http",
-      "container": 8000,
+      "container": 0,
       "host": 11452
     },
     {
       "name": "upstream",
-      "container": 8000,
-      "host": 21452
+      "container": 21452,
+      "host": 0
     }
   ],
+  "activity_network": {
+    "edge_port": "http",
+    "upstream_port": "upstream"
+  },
   "companions": [
     {
       "name": "activity-edge",
       "command": "resource-speaker-verification",
       "args": ["activity-edge"],
       "port": 11452,
+      "required": true
+    },
+    {
+      "name": "upstream-bridge",
+      "command": "resource-speaker-verification",
+      "args": ["upstream-bridge"],
       "required": true
     }
   ],

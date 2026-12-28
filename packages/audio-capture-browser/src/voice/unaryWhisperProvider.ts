@@ -6,8 +6,9 @@ import { acquireMicStream, releaseMicLease, type MicLease, type MicReleaseReason
 import { ensureRunningSharedAudioContext, holdSharedAudioContext } from "./sharedAudioContext";
 import { AUDIO_BITRATE, classifyMicFailure, createVoiceProviderFailure, type LastTurnAudio, type TranscriptionProvider } from "./types";
 import type { WakeWordCaptureHandoff } from "./wakeword/passiveListener";
+import type { RetainedTranscription } from "../transport";
 
-type TranscribeTurn = (blob: Blob, attempts: number, language: string) => Promise<string>;
+type TranscribeTurn = (blob: Blob, attempts: number, language: string) => Promise<string | RetainedTranscription>;
 
 interface UnaryWhisperOptions {
   /** Host-owned raw microphone acquisition with support for pre-warmed streams. */
@@ -105,7 +106,7 @@ export class UnaryWhisperProvider implements TranscriptionProvider {
         const ctx = await context;
         if (generation !== this.generation) return;
         if (ctx?.state !== "running") throw new Error("Audio context unavailable");
-        await this.startPcm(this.stream, createCanonicalPcmCapture.bind(null, ctx), generation);
+        await this.startPcm(this.stream, (stream, onFrame) => createCanonicalPcmCapture(ctx, stream, onFrame, TARGET_SAMPLE_RATE), generation);
       }
     } catch (err) {
       if (generation !== this.generation) return;
@@ -158,14 +159,21 @@ export class UnaryWhisperProvider implements TranscriptionProvider {
       this.onResult?.("");
       return;
     }
-    this.lastTurn = { blob, mimeType, durationMs, capturedAt };
+    const turn: LastTurnAudio = { blob, mimeType, durationMs, capturedAt };
+    this.lastTurn = turn;
     const startedAt = Date.now();
     console.info("[voice] WhisperHTTP: recording=%dms, audioSize=%d bytes, sending POST", durationMs, blob.size);
     try {
-      const text = (await this.transcribe(blob, 2, this.language)).trim();
+      const reply = await this.transcribe(blob, 2, this.language);
+      if (this.lastTurn !== turn) return;
+      const text = (typeof reply === "string" ? reply : reply.text).trim();
+      if (!text && typeof reply !== "string" && reply.repetitionSuppressed) {
+        turn.repetitionSuppressed = true;
+      }
       console.info("[voice] WhisperHTTP: transcription took %dms, %d chars", Date.now() - startedAt, text.length);
       this.onResult?.(text);
     } catch {
+      if (this.lastTurn !== turn) return;
       console.warn("[voice] WhisperHTTP: transcription failed after %dms", Date.now() - startedAt);
       this.onError?.(createVoiceProviderFailure("transcription_failed"));
     }

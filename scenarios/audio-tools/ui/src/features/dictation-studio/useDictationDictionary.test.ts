@@ -1,3 +1,4 @@
+import { suggestDictationEdit } from "@vrooli/audio-capture-browser";
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { DICTIONARY_KEY, useDictationDictionary } from "./useDictationDictionary";
@@ -42,7 +43,7 @@ it("checks revocation before a delayed storage notification", () => {
   expect(r.current.prompt()).toBeUndefined();
   act(() => r.current.save());
   expect(localStorage.getItem(DICTIONARY_KEY)).toBeNull();
-  act(() => window.dispatchEvent(new StorageEvent("storage", {key: DICTIONARY_KEY})));
+  act(() => { window.dispatchEvent(new StorageEvent("storage", { key: DICTIONARY_KEY })); });
   expect(r.current.value).toBe("");
 });
 
@@ -69,7 +70,96 @@ it("invalidates temporary terms immediately if another tab saves a paused dictio
   localStorage.setItem(DICTIONARY_KEY, JSON.stringify({ value: "Other", enabled: false }));
   expect(r.current.activeTerms()).toEqual([]);
   expect(r.current.prompt()).toBeUndefined();
-  act(() => window.dispatchEvent(new StorageEvent("storage", { key: DICTIONARY_KEY })));
+  act(() => { window.dispatchEvent(new StorageEvent("storage", { key: DICTIONARY_KEY })); });
   expect(r.current.value).toBe("Other");
   expect(r.current.enabled).toBe(false);
+});
+
+it("keeps review-only spellings out of recognition hints across save and reload", () => {
+  const r = setup();
+  act(() => r.current.change("Ana -> Anna\nMay → Mae"));
+  expect(r.current.prompt()).toBeUndefined();
+  act(() => r.current.change("Ana -> Anna\nMay → Mae\nGitHub\nUnfinished ->"));
+  expect(r.current.prompt()).toBe("GitHub.");
+  act(() => r.current.save());
+  const peer = renderHook(useDictationDictionary).result;
+  expect(peer.current.prompt()).toBe("GitHub.");
+  expect(peer.current.activeTerms()).toContain("Ana -> Anna");
+  act(() => r.current.toggle(false));
+  expect(peer.current.activeTerms()).toEqual([]);
+});
+
+it("pauses the current list when deletion fails and lets the user retry", () => {
+  const r = setup();
+  act(() => r.current.save());
+  act(() => r.current.change("Temporary"));
+  const remove = vi.spyOn(Storage.prototype, "removeItem").mockImplementationOnce(() => { throw new Error("blocked"); });
+  act(() => r.current.clear());
+  expect(r.current.failed).toBe(true);
+  expect(r.current.value).toBe("Temporary");
+  expect(r.current.enabled).toBe(false);
+  expect(r.current.activeTerms()).toEqual([]);
+  expect(r.current.prompt()).toBeUndefined();
+  expect(localStorage.getItem(DICTIONARY_KEY)).toContain("Vrooli");
+  remove.mockRestore();
+  act(() => r.current.clear());
+  expect(localStorage.getItem(DICTIONARY_KEY)).toBeNull();
+  expect(r.current.failed).toBe(false);
+  expect(r.current.value).toBe("");
+});
+
+it("does not delete a replacement written before the storage notification", () => {
+  localStorage.setItem(DICTIONARY_KEY, "{");
+  const r = renderHook(useDictationDictionary).result;
+  const replacement = JSON.stringify({ value: "Updated", enabled: false });
+  localStorage.setItem(DICTIONARY_KEY, replacement);
+  act(() => r.current.clear());
+  expect(localStorage.getItem(DICTIONARY_KEY)).toBe(replacement);
+  expect(r.current.value).toBe("Updated");
+  expect(r.current.enabled).toBe(false);
+  expect(r.current.prompt()).toBeUndefined();
+});
+
+it("dismisses a failed temporary save when clearing local edits", () => {
+  const r = setup();
+  vi.spyOn(Storage.prototype, "setItem").mockImplementationOnce(() => { throw new Error("quota"); });
+  act(() => r.current.save());
+  act(() => r.current.clear());
+  expect(r.current.failed).toBe(false);
+  expect(r.current.prompt()).toBeUndefined();
+});
+
+const pair = "Install NOVA → Install Nova";
+const spelling = suggestDictationEdit("Install NOVA.", [pair])!;
+
+it("adds one spelling to the saved and temporary lists without copying other changes between them", () => {
+  const r = setup();
+  act(() => r.current.save());
+  act(() => r.current.change("Private"));
+  act(() => { expect(r.current.spellingSaver(spelling)?.()).toBe(true); });
+  expect(r.current.value).toBe("Private\n" + pair);
+  expect(r.current.prompt()).toBe("Private.");
+  expect(r.current.dirty).toBe(true);
+  expect(JSON.parse(localStorage.getItem(DICTIONARY_KEY)!).value).toBe("Vrooli\nVrooli\nPan  Home\n" + pair);
+});
+
+it.each(["Install NOVA → Install Other", "X".repeat(512)])("checks both lists for conflicts or overflow", value => {
+  const r = setup();
+  act(() => r.current.change(value));
+  expect(r.current.spellingSaver(spelling)).toBeNull();
+  act(() => r.current.save());
+  act(() => r.current.change("Private"));
+  expect(r.current.spellingSaver(spelling)).toBeNull();
+});
+
+it("respects pause and does not activate a failed spelling save", () => {
+  const r = setup();
+  act(() => r.current.toggle(false));
+  expect(r.current.spellingSaver(spelling)).toBeNull();
+  act(() => r.current.toggle(true));
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("quota"); });
+  act(() => { expect(r.current.spellingSaver(spelling)?.()).toBe(false); });
+  expect(r.current.failed).toBe(true);
+  expect(r.current.value).not.toContain(pair);
+  expect(localStorage.getItem(DICTIONARY_KEY)).toBeNull();
 });

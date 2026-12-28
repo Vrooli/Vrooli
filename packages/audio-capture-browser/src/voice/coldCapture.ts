@@ -1,3 +1,4 @@
+import { TARGET_SAMPLE_RATE } from "../pcm";
 import { createCanonicalPcmCapture, type PcmCapture } from "../pcmCapture";
 import { VOICE_CAPTURE_AUDIO_CONSTRAINTS } from "./audioConstraints";
 import { acquireMicStream, releaseMicLease } from "./micOwnership";
@@ -46,7 +47,7 @@ export async function prepareColdVoiceCapture(
       } else {
         frames.push({ samples: samples.slice(), rate });
       }
-    });
+    }, TARGET_SAMPLE_RATE);
     if (lease.released || signal.aborted) {
       capture.stop();
       throw signal.reason ?? new Error("Microphone access ended before voice readiness.");

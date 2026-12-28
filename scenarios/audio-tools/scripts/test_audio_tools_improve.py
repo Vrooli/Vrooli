@@ -38,6 +38,29 @@ class CriticTests(unittest.TestCase):
                 self.assertIsNone(improve.craft_score(reference, draft)["score"])
                 self.assertTrue(improve.critique(reference, reference)["ready_to_send"])
 
+    def test_sentence_case_does_not_override_identifiers_or_dictionary(self):
+        for term, draft in [("gRPC", "GRPC"), ("iPhone", "IPhone"), ("API", "aPI"),
+                            ("v2", "V2"), ("May", "may"), ("Vrooli Labs", "vrooli Labs")]:
+            with self.subTest(term=term):
+                r = improve.critique(term + " works.", draft + " works.", lexicon={"May", "Vrooli Labs"})
+                self.assertEqual(r["wer"], 0)
+                self.assertFalse(r["ready_to_send"])
+                self.assertTrue(r["requires_review"])
+        self.assertTrue(improve.critique("Maybe later.", "maybe later.", lexicon={"May"})["ready_to_send"])
+
+    def test_mixed_edits_preserve_critical_and_surface_findings(self):
+        for ref, draft in [("Send $150 now.", "Send 150 soon."),
+                           ("Pay 10% now.", "Pay 10 later."),
+                           ("Wait until 6:15.", "Stay until 615."),
+                           ("Pay $ 20 now.", "Pay 20 soon."),
+                           ("Use getID() now.", "Use getid() later.")]:
+            with self.subTest(ref=ref):
+                r = improve.critique(ref, draft)
+                self.assertGreater(r["critical_defects"], 0)
+                self.assertTrue(r["requires_review"])
+                self.assertIsNone(improve.craft_score(ref, draft)["score"])
+        self.assertFalse(improve.critique("Pay $150 now.", "Pay $150 soon.")["requires_review"])
+
     def test_no_target_is_separate_from_writing(self):
         for draft in ("", "background", "..."):
             result = improve.critique("", draft)
@@ -84,6 +107,22 @@ class CriticTests(unittest.TestCase):
 
 
 class MaterializeTests(unittest.TestCase):
+    def test_writing_contract(self):
+        root = Path(__file__).resolve().parents[1] / "api/internal/evidence"
+        for case in improve.read_json(root / "testdata/writing.json"):
+            with self.subTest(source=case["input"]):
+                self.assertEqual(improve.apply_transform(case["input"], ["cleanup", "dictionary"],
+                                                         {"Rulee": "Vrooli"}), case["want"])
+
+    def test_layout_loss_requires_review_even_with_zero_word_errors(self):
+        for reference in ["1. Check.\n2. Ship.", "Tasks\n- Call\n- Ship", "Hello.\n\nThanks."]:
+            draft = " ".join(reference.split())
+            result = improve.critique(reference, draft)
+            self.assertEqual(result["wer"], 0)
+            self.assertFalse(result["ready_to_send"])
+            self.assertIsNone(improve.craft_score(reference, draft)["score"])
+            self.assertTrue(improve.critique(reference, reference.replace("\n", "\r\n"))["ready_to_send"])
+
     def test_dictionary_and_cleanup_only_change_format_or_known_terms(self):
         dictionary = {"Rulee": "Vrooli", "Whisper Flow": "WhisperFlow"}
         text = " Rulee runs Whisper Flow on version 2.\n4.1.\n"
@@ -123,7 +162,7 @@ class ClimbTests(unittest.TestCase):
     def fixture(self, root: Path, hypothesis: str):
         cases = {"cases": [{"case_key": "case-1", "reference": "Vrooli runs Kubernetes.",
                             "audio_path": "unused.wav"}]}
-        tier = {"id": "tier-1", "tier": 1, "items": [{"id": "whisperflow-dictation"}]}
+        tier = {"id": "tier-1", "tier": 1, "lexicon": ["Vrooli"], "items": [{"id": "whisperflow-dictation"}]}
         cases_path = root / "cases.json"
         tier_path = root / "tier.json"
         cases_path.write_text(json.dumps(cases))
@@ -132,9 +171,60 @@ class ClimbTests(unittest.TestCase):
         lock_path = root / "lock.json"
         lock_path.write_text(json.dumps({"files": [
             {"path": str(cases_path), "sha256": improve.sha256_file(cases_path)},
+            {"path": str(db), "sha256": improve.sha256_file(db)},
             {"path": str(tier_path), "sha256": improve.sha256_file(tier_path)},
         ]}))
         return db, cases_path, tier_path, lock_path
+
+    def pin_db(self, lock, db):
+        pins = improve.read_json(lock)
+        for entry in pins["files"]:
+            if entry["path"] == str(db):
+                entry["sha256"] = improve.sha256_file(db)
+        improve.write_json(lock, pins)
+
+    def test_snapshot_and_sensor_integrity(self):
+        for fault in ("shadow", "missing", "foreign", "unpinned"):
+            with self.subTest(fault=fault), tempfile.TemporaryDirectory() as d:
+                root = Path(d)
+                db, cases, tier, lock = self.fixture(root, "Vrooli runs Kubernetes.")
+                args = ["climb", "--db", str(db), "--version", "v1", "--route", "cand",
+                        "--tier", str(tier), "--frozen-cases", str(cases), "--lock", str(lock),
+                        "--out-dir", str(root / "out"), "--min-comparisons", "1"]
+                with sqlite3.connect(db) as con:
+                    if fault == "shadow":
+                        con.execute("UPDATE evidence_readings SET passed=0 WHERE id='r3'")
+                        con.execute("INSERT INTO evidence_readings VALUES ('r4','t1','other','clipping_ratio',0,1,'defect_floor','{}','')")
+                    elif fault == "missing":
+                        con.execute("DELETE FROM evidence_readings WHERE id='r3'")
+                    elif fault == "foreign":
+                        con.execute("UPDATE evidence_readings SET sensor_id='other' WHERE id='r1'")
+                    else:
+                        pins = improve.read_json(lock)
+                        pins["files"].pop(1)
+                        improve.write_json(lock, pins)
+                self.pin_db(lock, db)
+                if fault == "shadow":
+                    self.assertEqual(improve.main(args), 2)
+                else:
+                    with self.assertRaisesRegex(SystemExit, "floor|accuracy|snapshot"):
+                        improve.main(args)
+
+    def test_dictionary_case_loss_vetoes_zero_wer_candidate(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            db, cases, tier, lock = self.fixture(root, "vrooli runs Kubernetes.")
+            out = root / "review"
+            status = improve.main(["climb", "--db", str(db), "--version", "dict@v2", "--route", "cand",
+                                   "--tier", str(tier), "--frozen-cases", str(cases), "--lock", str(lock),
+                                   "--out-dir", str(out), "--min-comparisons", "1"])
+            self.assertEqual(status, 2)
+            result = improve.read_json(out / "result.json")
+            self.assertEqual(result["critic"], "critic:au5-dictation-v4")
+            self.assertEqual(result["cases"][0]["stored"]["wer"], 0)
+            self.assertEqual(result["requires_review"], 1)
+            self.assertEqual(result["accepted"], 0)
+            self.assertEqual(result["decision"], "reject")
 
     def test_locked_evidence_keeps_clean_control_and_rejects_bad_one(self):
         with tempfile.TemporaryDirectory() as d:
@@ -179,6 +269,7 @@ class ClimbTests(unittest.TestCase):
                     pins = improve.read_json(lock)
                     pins["files"][0]["sha256"] = improve.sha256_file(cases)
                     improve.write_json(lock, pins)
+                self.pin_db(lock, db)
                 with self.assertRaisesRegex(SystemExit, "cohort"):
                     improve.main(["climb", "--db", str(db), "--version", "v1", "--route", "cand",
                                   "--tier", str(tier), "--frozen-cases", str(cases), "--lock", str(lock),

@@ -22,6 +22,7 @@ import (
 	intsumm "audio-tools/internal/summarize"
 	inttts "audio-tools/internal/tts"
 	"audio-tools/testsupport/virtualreplay"
+	"github.com/vrooli/vrooli/packages/capacity"
 )
 
 // declaredBYOKCredentialCheckers builds the generic remote-credential health
@@ -54,6 +55,7 @@ func declaredBYOKCredentialCheckers(
 // Chains bundles the three provider chains plus the read-only coordinator
 // that handlers use to surface availability snapshots.
 type Chains struct {
+	inference   *capacity.HostBroker
 	STT         *sttchain.Chain
 	TTS         *ttschain.Chain
 	Summarize   *summarizechain.Chain
@@ -93,11 +95,19 @@ type localSTTAdapter func(catalog.Provider) sttchain.Provider
 
 // Serving and evaluation share one protocol registry. The catalog supplies
 // model and engine identities, while each adapter owns its wire contract.
-func localSTTAdapters(env Env, whisper sttchain.Provider) map[string]localSTTAdapter {
+func localSTTAdapters(env Env, whisper sttchain.Provider, inference *capacity.HostBroker) map[string]localSTTAdapter {
 	return map[string]localSTTAdapter{
 		"whisper-local": func(catalog.Provider) sttchain.Provider { return whisper },
-		"vrooli-stream": func(catalog.Provider) sttchain.Provider { return sttchain.NewKyutaiProvider(env.KyutaiURL) },
-		"sherpa-stream": func(catalog.Provider) sttchain.Provider { return sttchain.NewSherpaProvider(env.SherpaURL) },
+		"vrooli-stream": func(catalog.Provider) sttchain.Provider {
+			p := sttchain.NewKyutaiProvider(env.KyutaiURL)
+			p.BindCapacity(inference)
+			return p
+		},
+		"sherpa-stream": func(catalog.Provider) sttchain.Provider {
+			p := sttchain.NewSherpaProvider(env.SherpaURL)
+			p.BindCapacity(inference)
+			return p
+		},
 		"nemo-speech-stream": func(provider catalog.Provider) sttchain.Provider {
 			var binding catalog.Model
 			for _, model := range catalog.DefaultModels().ByProvider(provider.ID) {
@@ -112,7 +122,9 @@ func localSTTAdapters(env Env, whisper sttchain.Provider) map[string]localSTTAda
 			if binding.ID == "" {
 				return nil
 			}
-			return sttchain.NewNemotronProvider(env.NemotronURL, binding.RuntimeModelID, binding.RuntimeServedModelID)
+			p := sttchain.NewNemotronProvider(env.NemotronURL, binding.RuntimeModelID, binding.RuntimeServedModelID)
+			p.BindCapacity(inference)
+			return p
 		},
 	}
 }
@@ -149,6 +161,7 @@ func BuildChains(
 	summarizer *intsumm.Summarizer,
 	byokRegistries byok.Registries,
 	logger logx.Logger,
+	inference *capacity.HostBroker,
 ) Chains {
 	sttClient := lpbsclients.NewSTTClient(env.LPBSBaseURL)
 	if env.hostedSpeech.BatchSTT {
@@ -170,16 +183,15 @@ func BuildChains(
 	// cannot import sttengine without creating a cycle through egress. An engine
 	// whose resource is down fails its IsAvailable probe and is hidden in the
 	// picker.
+
 	whisperLocal := sttchain.NewLocalProvider(whisperSvc)
+	whisperLocal.BindCapacity(inference)
 	virtualReplay := virtualreplay.NewVirtualReplayProvider()
-	localEngines := declaredLocalSTTEngineProvidersFor(catalog.All(), localSTTAdapters(env, whisperLocal))
+	localEngines := declaredLocalSTTEngineProvidersFor(catalog.All(), localSTTAdapters(env, whisperLocal, inference))
 	// The replay-only engine is intentionally not part of the product catalog.
 	// Soak leases add it only to their isolated session.
 	localEngines["virtual-replay"] = virtualReplay
-	batchModels := declaredWhisperBatchModels(whisperLocal)
-	for modelID, provider := range declaredBatchModelsForAdapter(catalog.DefaultModels(), env.SherpaURL, "sherpa-offline-pcm") {
-		batchModels[modelID] = provider
-	}
+	batchModels := declaredBatchModelsForAdapter(catalog.DefaultModels(), env.SherpaURL, "sherpa-offline-pcm", inference)
 	defaultTTSProvider := declaredQualifiedDefaultTTSProvider(catalog.All(), catalog.DefaultModels())
 	localTTSRuntimeProvider := defaultTTSProvider
 	localTTSServiceProviderID := defaultTTSProvider.ID
@@ -274,6 +286,7 @@ func BuildChains(
 		Logx:           logger,
 	})
 	return Chains{
+		inference:   inference,
 		STT:         stt,
 		TTS:         tts,
 		Summarize:   summ,
@@ -386,7 +399,7 @@ func declaredQualifiedDefaultTTSProvider(providers []catalog.Provider, models *c
 	panic("audio-tools/bootstrap: no active local TTS provider declares an eligible default model")
 }
 
-func declaredBatchModelsForAdapter(models *catalog.ModelCatalog, endpoint, adapter string) map[string]sttchain.Provider {
+func declaredBatchModelsForAdapter(models *catalog.ModelCatalog, endpoint, adapter string, inference *capacity.HostBroker) map[string]sttchain.Provider {
 	endpoint = strings.TrimSpace(endpoint)
 	if endpoint == "" || models == nil {
 		return nil
@@ -406,7 +419,9 @@ func declaredBatchModelsForAdapter(models *catalog.ModelCatalog, endpoint, adapt
 				continue
 			}
 			backend := factory(endpoint, model)
-			routes[model.ID] = sttchain.NewBatchProvider(provider.ID, backend, nil)
+			batch := sttchain.NewBatchProvider(provider.ID, backend, nil)
+			batch.BindCapacity(inference)
+			routes[model.ID] = batch
 			break
 		}
 	}
@@ -420,27 +435,4 @@ var batchAdapterFactories = map[string]func(string, catalog.Model) sttchain.Batc
 	"sherpa-offline-pcm": func(endpoint string, model catalog.Model) sttchain.BatchBackend {
 		return &sttchain.SherpaBatchBackend{Endpoint: endpoint, ModelID: model.ID, Composition: model.RuntimeCompositionSHA256}
 	},
-}
-
-// declaredWhisperBatchModels binds an explicit model id only when it matches
-// the model currently loaded by the existing Whisper provider.
-func declaredWhisperBatchModels(whisper *sttchain.LocalProvider) map[string]sttchain.Provider {
-	if whisper == nil {
-		return nil
-	}
-	routes := make(map[string]sttchain.Provider)
-	for _, provider := range catalog.All() {
-		if provider.Status != catalog.StatusActive || provider.Tier != catalog.TierLocal {
-			continue
-		}
-		for _, model := range catalog.DefaultModels().ByProvider(provider.ID) {
-			if model.Runtime != "whisper.cpp" {
-				continue
-			}
-			if model.ID == whisper.Model() {
-				routes[model.ID] = whisper
-			}
-		}
-	}
-	return routes
 }

@@ -194,10 +194,10 @@ func TestSegmenter_EgressEmitsConfidentSpeech(t *testing.T) {
 
 func TestSinglePhraseReviewRequiresCompletedPolicy(t *testing.T) {
 	for _, tc := range []struct {
-		name, text                                         string
-		dictation, repeat, low, missing, unknown, rejected bool
-		speaker                                            egress.SpeakerIsolation
-		want                                               string
+		name, text                                                  string
+		dictation, repeat, low, silence, missing, unknown, rejected bool
+		speaker                                                     egress.SpeakerIsolation
+		want                                                        string
 	}{
 		{name: "ordinary phrase", text: "Thank you.", dictation: true, want: "Thank you."},
 		{name: "verified", text: "Thanks!", dictation: true, speaker: previewSpeakerPolicy{match: true}, want: "Thanks!"},
@@ -209,6 +209,7 @@ func TestSinglePhraseReviewRequiresCompletedPolicy(t *testing.T) {
 		{name: "empty", text: "...", dictation: true},
 		{name: "multiple segments", text: "So.", dictation: true, repeat: true},
 		{name: "no confidence", text: "Thanks!", dictation: true, unknown: true},
+		{name: "confident phrase on probable silence", text: "Thank you.", dictation: true, silence: true},
 		{name: "low confidence", text: "So.", dictation: true, low: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -217,6 +218,9 @@ func TestSinglePhraseReviewRequiresCompletedPolicy(t *testing.T) {
 			seg := &sttchain.SegmentEvent{Text: tc.text, Audio: []byte{1, 0}}
 			if !tc.unknown {
 				seg.Confidence = &sttchain.Confidence{NoSpeechProb: .1, AvgLogProb: -.5}
+			}
+			if tc.silence {
+				seg.Confidence = &sttchain.Confidence{NoSpeechProb: .832, AvgLogProb: -.428}
 			}
 			if tc.low {
 				seg.Confidence = &sttchain.Confidence{NoSpeechProb: .99, AvgLogProb: -2}
@@ -253,5 +257,20 @@ func TestSinglePhraseReviewRequiresCompletedPolicy(t *testing.T) {
 				t.Fatalf("got %+v, want only review %q", done, tc.want)
 			}
 		})
+	}
+}
+
+func TestVerifiedSegmentsKeepListBoundaries(t *testing.T) {
+	gate := egress.NewGate(egress.SpeakerStage{Isolation: previewSpeakerPolicy{match: true}})
+	in, out := make(chan sttchain.StreamEvent, 3), make(chan sttchain.StreamEvent, 3)
+	for _, line := range []string{"1. Build", "2. Deploy"} {
+		in <- sttchain.StreamEvent{Kind: sttchain.StreamEventSegment, Segment: &sttchain.SegmentEvent{Text: line, Audio: []byte{1, 0}}}
+	}
+	in <- sttchain.StreamEvent{Kind: sttchain.StreamEventDone, Done: &sttchain.DoneEvent{FinalText: "unverified"}}
+	close(in)
+	runEgress(context.Background(), false, gate, nil, in, out, nil, nil, make(chan error, 1))
+	close(out)
+	if got := doneOf(t, drain(out)).FinalText; got != "1. Build\n2. Deploy" {
+		t.Fatalf("unexpected verified text %q", got)
 	}
 }

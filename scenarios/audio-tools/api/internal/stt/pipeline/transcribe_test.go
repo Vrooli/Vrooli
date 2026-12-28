@@ -12,6 +12,11 @@ func TestIsWhisperHallucination(t *testing.T) {
 		"THANKS!":              true,
 		"(beep)":               true,
 		"[BLANK_AUDIO]":        true,
+		". . . . . . . . . .":  true,
+		".\n .\t .":            true,
+		"wait . . .":           false,
+		"v1.2.3":               false,
+		"C++":                  false,
 		"good morning":         false,
 		"genuine text here":    false,
 		strings.TrimSpace(strings.Repeat("it's no me, ", 44)):                     true,
@@ -98,6 +103,8 @@ func TestNormalizeTranscriptText(t *testing.T) {
 		{"empty", "", ""},
 		{"whitespace only", " \n\t ", ""},
 		{"whisper newlines and leading spaces", " The most varied experience teaches it what are the\n qualities to which it principally owes the fact that it\n still exists,\n", "The most varied experience teaches it what are the qualities to which it principally owes the fact that it still exists,"},
+		{"numbered list", " 1. Review.\r\n 2. Ship.", "1. Review.\n2. Ship."},
+		{"paragraph with soft wrap", "Hello\n there.\n \nThanks.", "Hello there.\n\nThanks."},
 		{"tabs and repeated spaces", "hello\t\tworld  again ", "hello world again"},
 	}
 	for _, tc := range cases {
@@ -146,6 +153,62 @@ func TestWhisperRetryAndSuppressionAreSeparate(t *testing.T) {
 	for _, s := range []string{strings.Repeat("No. ", 40), strings.Repeat("Big up. ", 11), strings.Repeat("Big up. ", 12) + strings.Repeat("Other words follow. ", 4)} {
 		if NeedsContextRetry(s) {
 			t.Fatalf("unexpected retry for %q", s)
+		}
+	}
+}
+
+func TestPromptHistory(t *testing.T) {
+	for _, tc := range []struct {
+		text  string
+		limit int
+		want  string
+	}{
+		{"start Go go go go go go go GO.", 8, ""},
+		{"Go go go go go go go", 8, "Go go go go go go go"},
+		{"5.4 54 54 54 54 54 54 54", 8, "5.4 54 54 54 54 54 54 54"},
+		{"say it say it say it say it", 8, "say it say it say it say it"},
+		{"start here", 0, ""},
+	} {
+		if got := PromptHistory(tc.text, tc.limit); got != tc.want {
+			t.Errorf("got %q, want %q", got, tc.want)
+		}
+	}
+}
+
+func TestRepeatedLetterLoop(t *testing.T) {
+	for _, text := range []string{
+		strings.Repeat("A", 128),
+		strings.Repeat(strings.Repeat("A", 56)+"\n", 31) + "AAAAAAAA",
+		strings.Repeat("あ", 128) + "。",
+	} {
+		if WhisperSuppressionRule(text) != "dominant_repetition" || !NeedsContextRetry(text) || UsableContextRetry(text) || PromptHistory(text, 2) != "" {
+			t.Errorf("loop escaped recovery safeguards, bytes=%d", len(text))
+		}
+	}
+	for _, text := range []string{
+		strings.Repeat("A", 127), strings.Repeat("0", 200), strings.Repeat("I ", 140),
+		strings.Repeat("No. ", 100), "Type " + strings.Repeat("x", 130), strings.Repeat("ha", 128),
+	} {
+		if IsWhisperHallucination(text) || NeedsContextRetry(text) {
+			t.Errorf("ordinary repetition suppressed: %q", text)
+		}
+	}
+}
+
+func TestOverlapPreservesTranscriptStructure(t *testing.T) {
+	for _, tc := range []struct{ left, right, want string }{
+		{"你好", "世界。", "你好世界。"},
+		{"明日、", "東京へ", "明日、東京へ"},
+		{"新しい", "メモ", "新しいメモ"},
+		{"한국어", "문장", "한국어 문장"},
+		{"Tasks\n1. Build", "2. Deploy", "Tasks\n1. Build\n2. Deploy"},
+		{"- Call", "- Ship", "- Call\n- Ship"},
+		{"Version", "2. Next", "Version 2. Next"},
+		{"Tasks\n1. Build", "Build\n2. Deploy\n3. Report", "Tasks\n1. Build\n2. Deploy\n3. Report"},
+		{"First section", "section\n\nNext paragraph", "First section\n\nNext paragraph"},
+	} {
+		if got := DeduplicateOverlapBounded(tc.left, tc.right, 1); got != tc.want {
+			t.Errorf("got %q want %q", got, tc.want)
 		}
 	}
 }

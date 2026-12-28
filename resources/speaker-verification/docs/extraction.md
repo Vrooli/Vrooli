@@ -54,11 +54,9 @@ audio (the "spike" the plan calls for) is **empirical tuning**:
   variant) best isolates the target on real, reverberant, far-field audio.
 - The right `SPEAKER_EXTRACTION_MATCH_THRESHOLD` (and whether to fall back to
   the original mixture below it).
-- GPU vs CPU latency. SepFormer is heavier than ECAPA. The image is now built on
-  the PyTorch CUDA base, so the GPU is used automatically when present (the
-  manifest GPU predicate selects the CUDA wheel lock and
-  `SPEAKER_VERIFICATION_DEVICE=cuda`. CPU remains an explicit native target but
-  adds seconds per window.
+- GPU vs CPU latency. SepFormer is heavier than ECAPA and CPU placement
+  can add seconds per window. Confirm the serving device through `/v1/info`
+  before comparing measurements.
 
 ## Known limitations (v1)
 

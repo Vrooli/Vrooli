@@ -14,12 +14,18 @@ const (
 	maxSilenceProbeTime  = time.Second
 )
 
+// IsExactPCMSilence requires complete canonical samples. Even a single
+// nonzero bit keeps quiet speech eligible for processing.
+func IsExactPCMSilence(in []byte) bool {
+	return len(in) > 0 && len(in)%CanonicalBytesPerSample == 0 && allSamplesEqual(in, 0)
+}
+
 // IsExactWhisperSilence proves that a complete local Whisper input consists
 // of zero-valued samples. An unknown format, failed decode, or exhausted
 // probe budget leaves the original input eligible for native recognition.
 func (e *Engine) IsExactWhisperSilence(ctx context.Context, codec Codec, in []byte) bool {
 	if codec == CodecPCMS16LE {
-		return len(in) > 0 && len(in)%CanonicalBytesPerSample == 0 && allSamplesEqual(in, 0)
+		return IsExactPCMSilence(in)
 	}
 	if codec == CodecWAV {
 		if samples, zero := integerWAVSamples(in); samples != nil {

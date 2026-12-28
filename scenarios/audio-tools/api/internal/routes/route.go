@@ -18,10 +18,10 @@ import (
 
 const (
 	MiB = int64(1 << 20)
-	// localCPUMilli is the declared CPU reservation for a local model route.
+	// LocalCPUMilli is the declared CPU reservation for a local model route.
 	// It is intentionally conservative and identical across local runtimes:
 	// the broker's CPU pool shapes concurrency while model facts size memory.
-	localCPUMilli = int64(1000)
+	LocalCPUMilli = int64(1000)
 )
 
 // Demand is the host capacity one model route needs for admission.
@@ -55,7 +55,7 @@ func DemandFor(m catalog.Model) Demand {
 	if ramMB < 64 {
 		ramMB = 64
 	}
-	d := Demand{RAMBytes: int64(ramMB * float64(MiB)), CPUMilli: localCPUMilli}
+	d := Demand{RAMBytes: int64(ramMB * float64(MiB)), CPUMilli: LocalCPUMilli}
 	if m.Hardware.GPURequired {
 		vramMB := m.SizeMBApprox
 		if declared := m.Hardware.MinVRAMGB * 1024; declared > vramMB {
@@ -85,6 +85,16 @@ func CostFor(m catalog.Model) int64 {
 // New projects one catalog record.
 func New(m catalog.Model) Route {
 	return Route{Model: m, Capacity: DemandFor(m), CostMicrosPerMinute: CostFor(m)}
+}
+
+// ForCondition includes accelerator demand for an explicitly accelerated
+// Whisper trial. Reserve model storage plus 1 GiB of decoder workspace.
+// This is an admission estimate, not a measured high-water mark.
+func (r Route) ForCondition(condition string) Route {
+	if condition == "gpu" && r.Model.Runtime == "whisper.cpp" {
+		r.Capacity.VRAMBytes = max(r.Capacity.VRAMBytes, int64(r.Model.SizeMBApprox*float64(MiB))+(1<<30))
+	}
+	return r
 }
 
 // All projects every catalog model row in deterministic id order.
@@ -165,29 +175,30 @@ func Evaluate(mc *catalog.ModelCatalog, profiles []evidence.RouteProfile, platfo
 		ev.Violations = append(ev.Violations, "catalog is nil")
 		return ev
 	}
-	profilePhases := map[string]map[string]bool{}
+	coverage := map[string]evidence.ProfileCoverage{}
+	invalid := map[string]error{}
 	for _, p := range profiles {
 		if p.Platform != platform {
 			continue
 		}
-		if condition != "" && p.Condition != condition {
+		if strings.TrimSpace(condition) == "" || p.Condition != condition {
 			continue
 		}
-		if profilePhases[p.RouteID] == nil {
-			profilePhases[p.RouteID] = map[string]bool{}
+		c := coverage[p.RouteID]
+		if err := c.Add(p); err != nil {
+			invalid[p.RouteID] = err
 		}
-		profilePhases[p.RouteID][p.Phase] = true
+		coverage[p.RouteID] = c
 	}
 	all := All(mc)
 	ev.Total = len(all)
 	for _, route := range all {
+		route = route.ForCondition(condition)
 		m := route.Model
 		ev.ByID[route.ID()] = route
-		var phases []string
-		for _, phase := range []string{"cold", "warm", "peak"} {
-			if profilePhases[route.ID()][phase] {
-				phases = append(phases, phase)
-			}
+		phases := coverage[route.ID()].Phases()
+		if invalid[route.ID()] != nil {
+			phases = nil
 		}
 		ev.Routes[route.ID()] = phases
 		if len(phases) > 0 {
@@ -220,7 +231,11 @@ func Evaluate(mc *catalog.ModelCatalog, profiles []evidence.RouteProfile, platfo
 			disable("artifact_unavailable", detail)
 			continue
 		}
-		if len(phases) < 3 {
+		if err := invalid[route.ID()]; err != nil {
+			disable("profile_invalid", err.Error())
+			continue
+		}
+		if len(phases) < len(evidence.ProfilePhases()) {
 			reason := "profile_missing"
 			if len(phases) > 0 {
 				reason = "profile_incomplete"
@@ -231,7 +246,7 @@ func Evaluate(mc *catalog.ModelCatalog, profiles []evidence.RouteProfile, platfo
 		ev.Enabled = append(ev.Enabled, route.ID())
 	}
 	for _, id := range ev.Enabled {
-		if len(ev.Routes[id]) != 3 {
+		if len(ev.Routes[id]) != len(evidence.ProfilePhases()) {
 			ev.Violations = append(ev.Violations, "enabled route lacks cold/warm/peak profile: "+id)
 		}
 	}

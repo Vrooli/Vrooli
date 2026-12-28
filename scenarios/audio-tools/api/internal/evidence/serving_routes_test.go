@@ -2,6 +2,7 @@ package evidence
 
 import (
 	"encoding/json"
+	"os"
 	"testing"
 )
 
@@ -116,5 +117,22 @@ func TestServingRoutesSourceHashesMatchContractData(t *testing.T) {
 	}
 	if decoded["schema"] != "audio-tools.serving-routes/v1" {
 		t.Fatalf("schema = %v", decoded["schema"])
+	}
+}
+
+func TestWritingMaterializerParity(t *testing.T) {
+	raw, err := os.ReadFile("testdata/writing.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases []struct{ Input, Want string }
+	if err := json.Unmarshal(raw, &cases); err != nil {
+		t.Fatal(err)
+	}
+	contract, _ := DefaultServingRoutes().Resolve("dictation-dictionary-v5")
+	for _, tc := range cases {
+		if got := contract.Apply(tc.Input); got != tc.Want {
+			t.Errorf("%q: got %q, want %q", tc.Input, got, tc.Want)
+		}
 	}
 }

@@ -85,6 +85,8 @@ export interface StreamTurnDiagnostic {
   providerTier?: string;
   doneSent: boolean;
   terminalReason?: string;
+  /** A covered turn ended before recognition because VAD detected no speech. */
+  noSpeechDetected?: boolean;
   statusCodes: string[];
   errorCodes: string[];
   events: StreamDiagnosticEvent[];
@@ -492,7 +494,8 @@ export class StreamDiagnosticRecorder {
     this.event("state", "stop_requested");
   }
 
-  streamingFinalReceived(): void {
+  streamingFinalReceived(noSpeechDetected = false): void {
+    if (noSpeechDetected) this.snapshot.noSpeechDetected = true;
     const stoppedAtMs = this.snapshot.stopRequestedAtMs;
     if (stoppedAtMs == null || this.snapshot.finalTailAtMs != null) return;
     const now = this.now();

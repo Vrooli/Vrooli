@@ -7,6 +7,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"audio-tools/internal/controlplane"
 )
 
 // ControlPlaneRun is the narrow command seam used by the bounded live
@@ -434,17 +436,7 @@ func (r *LiveResolver) observe(ctx context.Context, registry *EngineRegistry) (m
 				observations <- observation{id: engine.ID, facts: EngineFacts{SignalUnavailable: true, Reason: "control-plane status unavailable"}, err: statusProbe.err}
 				return
 			}
-			var s struct {
-				Installed  bool   `json:"installed"`
-				Running    bool   `json:"running"`
-				Healthy    bool   `json:"healthy"`
-				Status     string `json:"status"`
-				StatusCode string `json:"status_code"`
-				Resource   struct {
-					ObservedMode string `json:"observed_mode"`
-					StatusCode   string `json:"status_code"`
-				} `json:"resource"`
-			}
+			var s controlplane.ResourceStatus
 			if err := json.Unmarshal(statusProbe.body, &s); err != nil {
 				observations <- observation{id: engine.ID, facts: EngineFacts{SignalUnavailable: true, Reason: "control-plane status malformed"}, err: err}
 				return
@@ -496,18 +488,7 @@ func (r *LiveResolver) observe(ctx context.Context, registry *EngineRegistry) (m
 			} else {
 				signalUnavailable = true
 			}
-			statusCode := s.StatusCode
-			if statusCode == "" {
-				statusCode = s.Resource.StatusCode
-			}
-			// Resource status has existed in both the lifecycle envelope (`status`)
-			// and the capability envelope (`status_code`). Treat a healthy lifecycle
-			// result as the same positive platform signal when an older control-plane
-			// shape omits both status-code fields; do not infer support from presence
-			// alone or override an explicit unsupported_platform result.
-			if statusCode == "" && (strings.EqualFold(s.Status, "healthy") || strings.EqualFold(s.Status, "ok")) {
-				statusCode = "ok"
-			}
+			statusCode := s.Code()
 			platformSupported := statusCode != "unsupported_platform"
 			reason := fmt.Sprintf("control-plane resource status: status_code=%s observed_mode=%s", statusCode, s.Resource.ObservedMode)
 			if attached {

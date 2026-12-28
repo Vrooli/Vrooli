@@ -43,35 +43,11 @@ func (g *SharedCapacityGate) Admit(ctx context.Context, request CapacityRequest)
 		Demand:  g.Demand,
 	}
 	lease, verdict, err := g.broker.Admit(ctx, work)
-	if err != nil {
+	if err != nil || lease == nil || !verdict.Granted() {
+		if lease != nil {
+			err = errors.Join(err, lease.Release(context.WithoutCancel(ctx)))
+		}
 		return nil, errors.Join(ErrCapacityUnavailable, err)
 	}
-	if lease == nil || !verdictGranted(verdict) {
-		return nil, ErrCapacityUnavailable
-	}
-	return &sharedCapacityLease{lease: lease}, nil
-}
-
-type sharedCapacityLease struct {
-	lease sharedcapacity.Lease
-	once  sync.Once
-}
-
-func (l *sharedCapacityLease) Release(ctx context.Context) error {
-	var err error
-	l.once.Do(func() {
-		if ctx == nil {
-			ctx = context.Background()
-		}
-		err = l.lease.Release(ctx)
-	})
-	return err
-}
-
-func verdictGranted(v sharedcapacity.Verdict) bool {
-	switch v.Kind {
-	case "grant", "granted":
-		return true
-	}
-	return false
+	return sharedcapacity.Maintain(ctx, lease), nil
 }

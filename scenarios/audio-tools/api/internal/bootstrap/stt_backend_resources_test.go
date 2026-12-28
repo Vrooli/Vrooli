@@ -1,6 +1,7 @@
 package bootstrap
 
 import (
+	"github.com/vrooli/vrooli/packages/capacity"
 	"reflect"
 	"testing"
 
@@ -27,7 +28,7 @@ func TestSTTBackendResourcesProjectDeclaredLocalEngines(t *testing.T) {
 
 func TestLocalSTTEngineAdaptersProjectCatalogEngineIDs(t *testing.T) {
 	whisper := virtualreplay.NewVirtualReplayProvider()
-	got := declaredLocalSTTEngineProvidersFor(catalog.All(), localSTTAdapters(Env{}, whisper))
+	got := declaredLocalSTTEngineProvidersFor(catalog.All(), localSTTAdapters(Env{}, whisper, new(capacity.HostBroker)))
 	want := 0
 	for _, provider := range catalog.All() {
 		if provider.Status != catalog.StatusActive || provider.Tier != catalog.TierLocal {

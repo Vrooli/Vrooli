@@ -89,26 +89,69 @@ export function useStudioConfig() {
 }
 
 /** Only explicit edits write storage. A stale render must never write back on mount. */
-export function usePersistentText(key: string, normalize?: (raw: string | null) => string | null) {
+export function usePersistentText(key: string, normalize?: (raw: string | null) => string | null, onStored?: () => void) {
   const { raw, read, write } = useLocalSnapshot(key, normalize);
   const [local, setLocal] = useState<{ text: string; base: typeof raw } | null>(null);
   const [saveFailed, setSaveFailed] = useState(false);
-  const value = local?.text ?? raw ?? "";
-  const current = () => local !== null || read() === raw;
+  // An unreadable snapshot is not a deletion. Keep the last readable version
+  // as the edit base, including null when the writer really cleared the key.
+  const [last, setLast] = useState({ key, raw });
+  if (last.key !== key || (raw !== undefined && raw !== last.raw)) setLast({ key, raw });
+  const base = raw === undefined && last.key === key ? last.raw : raw;
+  const value = local?.text ?? base ?? "";
+  const current = () => local !== null || read() === base;
+  const persist = useCallback((change: Parameters<typeof write>[0]) => {
+    write(change, base);
+    setLocal(null);
+    setSaveFailed(false);
+    onStored?.();
+  }, [write, base, onStored]);
+
+  // Only retry an actual edit with a known base. A failed transfer was
+  // never accepted into local state and must remain an explicit action.
+  useEffect(() => {
+    if (!local || base === undefined || local.base !== base) return;
+    let delay = 1000;
+    let timer: number;
+    const retry = () => {
+      window.clearTimeout(timer);
+      try {
+        persist(local.text || null);
+      } catch {
+        const latest = read();
+        if (latest !== undefined && latest !== local.base) return;
+        delay = Math.min(delay * 4, 60_000);
+        timer = window.setTimeout(retry, delay);
+      }
+    };
+    timer = window.setTimeout(retry, delay);
+    window.addEventListener("pagehide", retry);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("pagehide", retry);
+    };
+  }, [local, base, read, persist]);
+
   function save(change: string | ((previous: string) => string), requireStored = false): boolean {
     const update = (previous: string) => typeof change === "function" ? change(previous) : change;
     // Retry a temporary draft only against the version it started from.
     // A peer may have saved a different draft while storage was full.
-    if (local === null || (local.base === raw && typeof change === "string")) {
+    if (local === null || local.base === base) {
       try {
-        // Appending a recovered turn can rebase on a newer pending buffer.
-        // Replacing a draft or clearing a review requires the observed version.
-        write(typeof change === "function" ? previous => change(previous ?? "") || null : change || null);
-        setLocal(null);
-        setSaveFailed(false);
+        // Only a fully persisted draft can rebase an append on the latest
+        // stored text. A temporary draft includes unsaved changes, so apply
+        // the append locally and let write check the snapshot before replacing.
+        if (!local && typeof change === "function") {
+          persist(previous => change(previous ?? "") || null);
+        } else {
+          persist(update(value) || null);
+        }
         return true;
       } catch {
-        if (typeof change !== "function" && !current()) return false;
+        if (!local && typeof change !== "function") {
+          const latest = read();
+          if (latest !== undefined && latest !== base) return false;
+        }
       }
     }
     if (requireStored) {
@@ -117,15 +160,15 @@ export function usePersistentText(key: string, normalize?: (raw: string | null) 
     }
     setLocal(previous => ({
       text: update(previous?.text ?? value),
-      base: previous ? previous.base : raw,
+      base: previous ? previous.base : base,
     }));
     return true;
   }
   return [value, save, current, {
     temporary: saveFailed || local !== null || raw === undefined,
     // A temporary correction can still have a saved original underneath it.
-    saved: local ? local.base : raw,
-    conflict: local !== null && local.base !== raw,
+    saved: local ? local.base : base,
+    conflict: local !== null && local.base !== base,
   }] as const;
 }
 

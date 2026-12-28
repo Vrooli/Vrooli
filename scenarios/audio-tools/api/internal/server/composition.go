@@ -201,7 +201,7 @@ func compose(d CompositionDeps, labModules []modulekit.Module) *Server {
 		// The model registry is static, validated data: one embedded seed, one
 		// projection. It is mounted here so the CLI, UI, and operators read the
 		// same facts the selector uses instead of hardcoding model ids.
-		modelsH.Module(modelsH.Deps{Catalog: catalog.DefaultModels()}),
+		modelsH.Module(modelsH.Deps{Catalog: catalog.DefaultModels(), SupportsLocalBatchModel: chains.STT.SupportsLocalBatchModel}),
 		measuresH.Module(measuresH.Deps{BYOK: stores.BYOK, Speakers: stores.Speaker, Wakewords: stores.Wakeword, Logger: logger, Clock: schedule.System()}),
 		audioH.Module(logger),
 		hostedH.Module(d.HostedSpeechCancellation, d.HostedSpeechOptions),

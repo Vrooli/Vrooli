@@ -175,3 +175,51 @@ func TestProfileStepsFailsClosedWithoutADeclaredProfile(t *testing.T) {
 		t.Fatalf("error = %v, want a missing-profile refusal", err)
 	}
 }
+
+func TestResidentStepsFollowOnlyDeclaredPlacements(t *testing.T) {
+	for resource, want := range map[string][]string{
+		"kokoro":               {"gpu:restart:VROOLI_GPU=on", "cpu:restart:VROOLI_GPU=off"},
+		"speaker-verification": {"gpu:restart:VROOLI_GPU=on", "cpu:restart:VROOLI_GPU=off"},
+		"reranker":             {"gpu:restart:VROOLI_GPU=on", "unloaded:stop:VROOLI_CAPACITY_UNLOAD=1"},
+		"whisper":              {"vulkan:restart:VROOLI_GPU=on", "cpu:restart:VROOLI_GPU=off", "unloaded:stop:VROOLI_CAPACITY_UNLOAD=1"},
+	} {
+		t.Run(resource, func(t *testing.T) {
+			dir, err := filepath.Abs(filepath.Join("..", "..", "..", "resources", resource))
+			if err != nil {
+				t.Fatal(err)
+			}
+			steps, err := residentSteps(func(string) string { return dir }, resource)()
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got []string
+			for _, step := range steps {
+				got = append(got, step.Label+":"+step.Action+":"+step.Env[0])
+			}
+			if !reflect.DeepEqual(got, want) {
+				t.Fatalf("actions=%v, want %v", got, want)
+			}
+		})
+	}
+}
+
+func TestResidentStepsRejectUnknownOrContradictoryDeviceActions(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "resources", "fixture")
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	for _, step := range []string{
+		`{"label":"typo","default_amount_bytes":0}`,
+		`{"label":"gpu","default_amount_bytes":0}`,
+		`{"label":"cpu","default_amount_bytes":1024}`,
+		`{"label":"unloaded","default_amount_bytes":1024}`,
+	} {
+		manifest := `{"acceleration":{"claim":{"resource_kind":"vram","profile":{"steps":[` + step + `]}}}}`
+		if err := os.WriteFile(filepath.Join(dir, "resource.json"), []byte(manifest), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := residentSteps(func(string) string { return dir }, "fixture")(); !errors.Is(err, ErrUnknownStep) {
+			t.Fatalf("step=%s error=%v", step, err)
+		}
+	}
+}

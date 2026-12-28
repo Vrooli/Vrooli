@@ -3,14 +3,15 @@
 // starts.
 //
 // tools/capacity-model/Capacity.lean states these rules and proves what they
-// guarantee. This package is the same rules, function for function, and its
-// tests replay every vector the model prints (tools/capacity-model/vectors.json),
-// so a rule cannot change here without changing there. It is pure: no clock, no
-// host sensing, no storage. Callers project their own records into these types.
+// guarantee. Tests replay every vector the model prints in
+// tools/capacity-model/vectors.json and check Go's integer boundaries separately.
+// Callers supply time, host readings and records. The kernel has no side effects.
 package kernel
 
 import (
-	"sort"
+	"math"
+	"math/bits"
+	"slices"
 	"strings"
 	"time"
 )
@@ -48,15 +49,6 @@ func (p Pool) Filesystem() (string, bool) { return strings.CutPrefix(string(p), 
 // Demand is what one unit of work needs, over every pool it touches. A pool it
 // does not name is not needed; a pool it names with zero must still be sensed.
 type Demand map[Pool]int64
-
-func (d Demand) pools() []Pool {
-	out := make([]Pool, 0, len(d))
-	for p := range d {
-		out = append(out, p)
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i] < out[j] })
-	return out
-}
 
 // Tier is who wins contention, lowest first.
 type Tier int
@@ -120,42 +112,66 @@ func (l Lease) Renew(now time.Time, ttl time.Duration) (Lease, bool) {
 	return l, true
 }
 
-func less(a, b int64) int64 {
-	if a > b {
-		return a - b
+// Amounts are natural numbers in the model. Reporting saturates at MaxInt64.
+// Admission checks the sums it needs exactly and rejects unrepresentable data.
+func less(a, b int64) int64 { return max(max(a, 0)-max(b, 0), 0) }
+
+func saturatingAdd(a, b int64) int64 {
+	if b > math.MaxInt64-a {
+		return math.MaxInt64
 	}
-	return 0
+	return a + b
+}
+
+func commitments(ledger []Lease, now time.Time, p Pool) (held, attributed int64, ok bool) {
+	ok = true
+	for _, l := range ledger {
+		if !l.Live(now) {
+			continue
+		}
+		grant, seen := l.Held[p], l.Seen[p]
+		if grant < 0 || grant > math.MaxInt64-held {
+			return math.MaxInt64, 0, false
+		}
+		if seen < 0 || l.Floor[p] < 0 {
+			ok = false
+		}
+		held += grant
+		attributed += min(max(seen, 0), grant) // bounded by held
+	}
+	return
 }
 
 // HeldBy is what live leases hold of a pool.
 func HeldBy(ledger []Lease, now time.Time, p Pool) int64 {
-	var sum int64
-	for _, l := range ledger {
-		if l.Live(now) {
-			sum += l.Held[p]
-		}
-	}
-	return sum
+	held, _, _ := commitments(ledger, now, p)
+	return held
 }
 
 // Attributed is the part of the observation that sensing attributes to live
 // leases, never more than each one's grant.
 func Attributed(ledger []Lease, now time.Time, p Pool) int64 {
-	var sum int64
-	for _, l := range ledger {
-		if l.Live(now) {
-			sum += min(l.Seen[p], l.Held[p])
-		}
+	_, attributed, _ := commitments(ledger, now, p)
+	return attributed
+}
+
+func occupied(observed int64, ledger []Lease, now time.Time, p Pool) (int64, bool) {
+	held, attributed, ok := commitments(ledger, now, p)
+	foreign := less(observed, attributed)
+	if !ok || observed < 0 || foreign > math.MaxInt64-held {
+		return math.MaxInt64, false
 	}
-	return sum
+	return held + foreign, true
 }
 
 // Occupied is what sensing shows plus what live leases hold that it does not
 // show. Attribution is part of the observation, so a reading that attributes
 // more than is observed is stale and is trusted only up to the observation.
-// The result is never below max(observed, held) and never above their sum.
+// Equivalently, hold every grant plus the unattributed observation. Invalid
+// inputs or a sum outside int64 report MaxInt64 and fail Headroom.
 func Occupied(observed int64, ledger []Lease, now time.Time, p Pool) int64 {
-	return observed + less(HeldBy(ledger, now, p), min(Attributed(ledger, now, p), observed))
+	amount, _ := occupied(observed, ledger, now, p)
+	return amount
 }
 
 // PoolState is one pool as sensed.
@@ -176,13 +192,56 @@ type PoolState struct {
 // Host is every pool that exists on the machine.
 type Host map[Pool]PoolState
 
-// Free is a pool's free capacity; ok is false when the pool is absent or unsensed.
-func Free(h Host, ledger []Lease, now time.Time, p Pool) (free int64, ok bool) {
+// Balance retains both sides of the budget. At most one side is positive.
+type Balance struct {
+	Free    int64
+	Deficit int64
+}
+
+// Headroom reports a pool's balance after protecting its reserve. Unknown,
+// negative, or unrepresentable accounting cannot establish capacity.
+func Headroom(h Host, ledger []Lease, now time.Time, p Pool) (Balance, bool) {
 	s, found := h[p]
-	if !found || !s.Sensed {
-		return 0, false
+	if !found || !s.Sensed || s.Total < 0 || s.Reserve < 0 {
+		return Balance{}, false
 	}
-	return less(less(s.Total, s.Reserve), Occupied(s.Observed, ledger, now, p)), true
+	used, ok := occupied(s.Observed, ledger, now, p)
+	if !ok {
+		return Balance{}, false
+	}
+	if s.Reserve > s.Total {
+		excess := s.Reserve - s.Total
+		if excess > math.MaxInt64-used {
+			return Balance{}, false
+		}
+		return Balance{Deficit: used + excess}, true
+	}
+	budget := s.Total - s.Reserve
+	return Balance{Free: less(budget, used), Deficit: less(used, budget)}, true
+}
+
+// AvailableAfter is the room left after returned capacity first pays down
+// existing overcommit. Passing a forecast of returns does not authorize them.
+func (b Balance) AvailableAfter(returned int64) int64 {
+	return saturatingAdd(b.Free, less(returned, b.Deficit))
+}
+
+// RequiredReclaim is the minimum return needed for this demand. It is exact
+// for every grant and saturates on a shortfall greater than MaxInt64.
+func (b Balance) RequiredReclaim(need int64) int64 {
+	return saturatingAdd(b.Deficit, less(need, b.Free))
+}
+
+func (b Balance) fits(need, returned int64) bool {
+	// Even a named zero demand must leave the reserve intact. Do not use
+	// RequiredReclaim here: a saturated shortfall can equal a real return.
+	return need >= 0 && b.Deficit <= returned && need <= b.AvailableAfter(returned)
+}
+
+// Free is a pool's free capacity. Use Headroom to account for any return.
+func Free(h Host, ledger []Lease, now time.Time, p Pool) (int64, bool) {
+	room, ok := Headroom(h, ledger, now, p)
+	return room.Free, ok
 }
 
 // Policy holds the admission levers.
@@ -255,24 +314,16 @@ func Reclaimable(pol Policy, ledger []Lease, now time.Time, r Request) []Lease {
 func Returned(leases []Lease, p Pool) int64 {
 	var sum int64
 	for _, l := range leases {
-		sum += less(l.Held[p], l.Floor[p])
+		if floor := l.Floor[p]; floor >= 0 {
+			sum = saturatingAdd(sum, less(l.Held[p], floor))
+		}
 	}
 	return sum
 }
 
-func fits(h Host, ledger []Lease, now time.Time, reclaimed []Lease, d Demand) bool {
+func fits(room map[Pool]Balance, reclaimed []Lease, d Demand) bool {
 	for p, need := range d {
-		free, ok := Free(h, ledger, now, p)
-		if !ok || need > free+Returned(reclaimed, p) {
-			return false
-		}
-	}
-	return true
-}
-
-func sensed(h Host, d Demand) bool {
-	for p := range d {
-		if s, ok := h[p]; !ok || !s.Sensed {
+		if !room[p].fits(need, Returned(reclaimed, p)) {
 			return false
 		}
 	}
@@ -338,28 +389,34 @@ func Decide(pol Policy, h Host, ledger []Lease, now time.Time, r Request) Verdic
 			}
 		}
 	}
-	for _, rung := range r.Rungs {
-		if !sensed(h, rung) {
-			return Verdict{Kind: Deny, Why: Unsensed}
-		}
-	}
+	room := make(map[Pool]Balance)
 	for _, rung := range r.Rungs {
 		for p := range rung {
-			if h[p].Pressured {
-				return Verdict{Kind: Deny, Why: Pressured}
+			if _, known := room[p]; known {
+				continue
 			}
+			b, ok := Headroom(h, ledger, now, p)
+			if !ok {
+				return Verdict{Kind: Deny, Why: Unsensed}
+			}
+			room[p] = b
+		}
+	}
+	for p := range room {
+		if h[p].Pressured {
+			return Verdict{Kind: Deny, Why: Pressured}
 		}
 	}
 	idle := Reclaimable(pol, ledger, now, r)
 	for i, rung := range r.Rungs {
-		if fits(h, ledger, now, nil, rung) {
+		if fits(room, nil, rung) {
 			return Verdict{Kind: Grant, Rung: i}
 		}
-		if fits(h, ledger, now, idle, rung) {
+		if fits(room, idle, rung) {
 			return Verdict{Kind: Grant, Rung: i, Reclaim: ids(idle)}
 		}
 	}
-	if fits(h, ledger, now, Yielding(pol, ledger, now, r), r.Rungs[len(r.Rungs)-1]) {
+	if fits(room, Yielding(pol, ledger, now, r), r.Rungs[len(r.Rungs)-1]) {
 		return Verdict{Kind: Queue}
 	}
 	return Verdict{Kind: Deny, Why: Insufficient}
@@ -390,8 +447,47 @@ type Evidence struct {
 // Absent marks a missing figure in Evidence.
 const Absent int64 = -1
 
-// WithHeadroom adds pct percent, rounded up.
-func WithHeadroom(pct, n int64) int64 { return n + (n*pct+99)/100 }
+// WithHeadroom adds pct percent, rounded up. The product may need 128
+// bits even when the final answer fits. Saturate only the final amount.
+func WithHeadroom(pct, n int64) int64 {
+	if pct < 0 || n < 0 {
+		return math.MaxInt64
+	}
+	hi, lo := bits.Mul64(uint64(n), uint64(pct))
+	if hi >= 100 { // the quotient would exceed uint64
+		return math.MaxInt64
+	}
+	q, rem := bits.Div64(hi, lo, 100)
+	if q >= uint64(math.MaxInt64-n) {
+		return math.MaxInt64
+	}
+	amount := n + int64(q)
+	if rem != 0 {
+		amount++
+	}
+	return amount
+}
+
+// IdleTarget may reduce a grant only when the owner has fenced its next
+// wake behind admission and supplied a current attributed idle measurement.
+// Zero requires affirmative proof of zero residency. Missing evidence must
+// use Absent, which keeps the whole grant as an unfenced owner does.
+func IdleTarget(pct, current, attributed int64, fenced bool) int64 {
+	if !fenced || pct < 0 || current < 0 || attributed < 0 {
+		return current
+	}
+	return min(current, WithHeadroom(pct, attributed))
+}
+
+// BurstDelta is the additional demand to admit before waking an idle owner.
+// Keep its live current grant in the ledger and request this amount with
+// NoReclaim. A negative input returns an invalid demand that Decide rejects.
+func BurstDelta(current, target int64) int64 {
+	if current < 0 || target < 0 {
+		return Absent
+	}
+	return less(target, current)
+}
 
 // Sized derives a reservation from evidence. A settled measurement sets the
 // amount in both directions; an unsettled one can only raise what the owner
@@ -487,6 +583,9 @@ type Job struct {
 	// Deadline is zero when the job has none.
 	Deadline  time.Time
 	NoReclaim bool
+	// Prompt means a person chose when it starts: now, or at NotBefore. It does
+	// not wait for a quiet spell. It still needs an admission grant.
+	Prompt bool
 }
 
 // Outlook is what the scheduler knows beyond the ledger.
@@ -535,7 +634,8 @@ func Quiet(h Host, o Outlook, j Job) bool {
 		if !present || !known {
 			return o.QuietHours
 		}
-		if expected+need > less(s.Total, s.Reserve) {
+		budget := less(s.Total, s.Reserve)
+		if expected < 0 || need < 0 || expected > budget || need > budget-expected {
 			room = false
 		}
 	}
@@ -544,7 +644,7 @@ func Quiet(h Host, o Outlook, j Job) bool {
 
 // Start decides whether deferred work starts now. It starts when it is due,
 // the host is not in planned downtime, the hours ahead are quiet (or its
-// deadline is near), and admission grants it.
+// deadline is near, or a person chose the moment), and admission grants it.
 func Start(pol Policy, h Host, ledger []Lease, now time.Time, o Outlook, j Job) StartDecision {
 	if now.Before(j.NotBefore) {
 		return StartDecision{Hold: NotDue}
@@ -552,7 +652,7 @@ func Start(pol Policy, h Host, ledger []Lease, now time.Time, o Outlook, j Job) 
 	if o.Downtime {
 		return StartDecision{Hold: Downtime}
 	}
-	if !Urgent(j, now) && !Quiet(h, o, j) {
+	if !j.Prompt && !Urgent(j, now) && !Quiet(h, o, j) {
 		return StartDecision{Hold: BusyAhead}
 	}
 	verdict := Decide(pol, h, ledger, now, Request{Tier: j.Tier, Rungs: []Demand{j.Demand}, NoReclaim: j.NoReclaim})
@@ -560,4 +660,51 @@ func Start(pol Policy, h Host, ledger []Lease, now time.Time, o Outlook, j Job) 
 		return StartDecision{Hold: NoRoom, Verdict: verdict}
 	}
 	return StartDecision{Run: true, Reclaim: verdict.Reclaim, Verdict: verdict}
+}
+
+// WaitsFor lists the pools a job is short of now and would have once queued
+// work ends. It is empty when the job is short of nothing, or when some pool
+// would stay short even then: a job kept out by a resident service or a foreign
+// process does not wait for the queue.
+func WaitsFor(h Host, ledger []Lease, queued func(Lease) bool, now time.Time, d Demand) []Pool {
+	var held []Lease
+	for _, l := range ledger {
+		if queued(l) {
+			held = append(held, l)
+		}
+	}
+	var short []Pool
+	for p, need := range d {
+		room, ok := Headroom(h, ledger, now, p)
+		if !ok || !room.fits(need, HeldBy(held, now, p)) {
+			return nil
+		}
+		if !room.fits(need, 0) {
+			short = append(short, p)
+		}
+	}
+	slices.Sort(short)
+	return short
+}
+
+// Waiting is a job that waits for queued work: since when, and for which pools.
+type Waiting struct {
+	Tier  Tier
+	Since time.Time
+	Short []Pool
+}
+
+// MayPass reports whether a job may start in front of a waiting one: it is of a
+// higher tier, needs nothing the waiting job is short of, or should end within
+// the waiting job's patience.
+func MayPass(patience time.Duration, w Waiting, now time.Time, j Job) bool {
+	if j.Tier > w.Tier || !now.Add(j.Run).After(w.Since.Add(patience)) {
+		return true
+	}
+	for _, p := range w.Short {
+		if j.Demand[p] > 0 {
+			return false
+		}
+	}
+	return true
 }

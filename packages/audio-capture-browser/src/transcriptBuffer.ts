@@ -1,11 +1,11 @@
-import { uncommittedRemainder } from "./voice/trailingPartial";
+import { closingPunctuation, transcriptSeparator, uncommittedRemainder } from "./voice/trailingPartial";
 
 export interface TranscriptBufferSnapshot {
   /** Text that has crossed a segment-final or turn-end boundary. */
   readonly committedText: string;
   /** The latest replaceable hypothesis after the committed prefix. */
   readonly interimText: string;
-  /** False when a duplicate segment-final was ignored. */
+  /** False for a duplicate segment or a revision after turn completion. */
   readonly accepted: boolean;
 }
 
@@ -13,20 +13,7 @@ function normalize(text: string): string {
   return text.trim();
 }
 
-/**
- * The one spacing rule every dictation surface must agree on: punctuation
- * attaches to the word before it, anything else gets a single separating space.
- *
- * Returns the separator rather than the joined string because the composer
- * overlays draw settled and unsettled text as two separate elements and need
- * the gap between them, while the buffer needs the concatenation. Both call
- * this so a surface can never drift from the transcript it is previewing.
- */
-export function transcriptSeparator(left: string, right: string): string {
-  if (!left || !right) return "";
-  if (/\s$/.test(left)) return "";
-  return /^[,.!?;:]/.test(right) ? "" : " ";
-}
+export { transcriptSeparator } from "./voice/trailingPartial";
 
 /** Join settled text to the text that follows it. See `transcriptSeparator`. */
 export function joinTranscriptText(left: string, right: string): string {
@@ -59,12 +46,14 @@ function remainingPreview(interim: string, final: string): string {
  * can extend beyond the commit, so a matching uncovered suffix stays visible.
  */
 export class TranscriptBuffer {
+  private finished = false;
   private committed = "";
   private interim = "";
   private segmentLocal = false;
   private readonly finalizedSegments = new Set<number>();
 
   reset(): TranscriptBufferSnapshot {
+    this.finished = false;
     this.committed = "";
     this.interim = "";
     this.segmentLocal = false;
@@ -78,6 +67,7 @@ export class TranscriptBuffer {
 
   /** Replace the current interim hypothesis; never append it. */
   partial(text: string, segmentLocal = false): TranscriptBufferSnapshot {
+    if (this.finished) return { ...this.snapshot(), accepted: false };
     this.segmentLocal = segmentLocal;
     const remainder = segmentLocal ? text : uncommittedRemainder({
       committedText: this.committed,
@@ -92,7 +82,7 @@ export class TranscriptBuffer {
    * Duplicate segment indexes are harmless and produce no delivery.
    */
   segmentFinal(text: string, segmentIndex: number): TranscriptBufferSnapshot {
-    if (this.finalizedSegments.has(segmentIndex)) return { ...this.snapshot(), accepted: false };
+    if (this.finished || this.finalizedSegments.has(segmentIndex)) return { ...this.snapshot(), accepted: false };
     this.finalizedSegments.add(segmentIndex);
     const finalText = normalize(text);
     if (!finalText) return this.snapshot();
@@ -102,24 +92,64 @@ export class TranscriptBuffer {
     return this.snapshot();
   }
 
-  /**
-   * Accept the provider's turn-end text. Providers may send either the pure
-   * tail or a full running hypothesis, so committed-prefix subtraction is
-   * applied before delivery.
+  /** Return the full draft once. A revised final supersedes earlier segments.
+   * An empty envelope or the server's space-joined echo keeps the preview's
+   * segment spacing. Null means the turn has already been delivered.
    */
-  result(text: string): string | null {
-    const finalText = normalize(text);
-    // A terminal result replaces speculative text, including stale partials
-    // that disagree with the committed casing, punctuation or wording.
-    this.interim = "";
-    if (!finalText) return null;
-
-    const delta = uncommittedRemainder({
-      committedText: this.committed,
-      latestPartial: finalText,
-    });
-    const delivered = normalize(delta ?? "");
-    this.committed = joinTranscriptText(this.committed, delivered);
-    return delivered || null;
+  finishTurn(text: string): string | null {
+    return this.finish(text, "whole");
   }
+
+  /** Incremental consumers have already delivered committed segments. */
+  result(text: string): string | null {
+    return this.finish(text, "incremental") || null;
+  }
+
+  private finish(text: string, mode: "whole" | "incremental"): string | null {
+    if (this.finished) return null;
+    this.finished = true;
+    this.interim = "";
+    const remainder = uncommittedRemainder({
+      committedText: this.committed,
+      latestPartial: text,
+    });
+    if (mode === "whole") {
+      if (remainder !== null) this.committed = normalize(text);
+      return this.committed;
+    }
+    const delivered = normalize(remainder ?? "");
+    this.committed = joinTranscriptText(this.committed, delivered);
+    return delivered;
+  }
+}
+
+/** UTF-16 offsets captured together with the destination at activation. */
+export interface TranscriptTarget {
+  readonly value: string;
+  readonly start: number;
+  readonly end: number;
+}
+
+export function validTranscriptTarget(target: TranscriptTarget): boolean {
+  const { value, start, end } = target;
+  const valid = (offset: number) => Number.isInteger(offset) && offset >= 0 && offset <= value.length &&
+    !(/[\uD800-\uDBFF]/.test(value.charAt(offset - 1)) && /[\uDC00-\uDFFF]/.test(value.charAt(offset)));
+  return start <= end && valid(start) && valid(end);
+}
+
+/** Return a single controlled-field edit, or leave delivery to explicit recovery. */
+export function insertTranscript(target: TranscriptTarget, current: string, transcript: string, mode: "dictation" | "literal" | "review" = "dictation") {
+  const { value, start, end } = target;
+  if (value !== current || !validTranscriptTarget(target)) return null;
+  const left = value.slice(0, start);
+  const right = value.slice(end);
+  if (mode === "literal") return { value: left + transcript + right, caret: start + transcript.length };
+  // Reviewed drafts can contain intentional paragraph breaks and indentation.
+  // Raw recognizer output still needs boundary whitespace normalized.
+  let words = mode === "review" ? transcript : transcript.trim();
+  if (right && closingPunctuation.test(right) && words.endsWith(right[0]!)) words = words.slice(0, -1).trimEnd();
+  if (!words.trim()) return null;
+  const prefix = left + (/^\s/.test(words) || /[([{]$/.test(left) ? "" : transcriptSeparator(left, words)) + words;
+  const gap = /^[\s)\]}]/.test(right) ? "" : transcriptSeparator(prefix, right);
+  return { value: prefix + gap + right, caret: prefix.length };
 }

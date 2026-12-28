@@ -15,7 +15,7 @@ type StreamEvent =
   | { case: "vadState"; value: { voiced: boolean; silenceElapsedMs: bigint; silenceTimeoutMs: bigint; tickSeq: bigint; silenceTimedOut: boolean } }
   | { case: "acknowledgement"; value: { processedSequence: bigint } }
   | { case: "sessionStatus"; value: RouteIdentity & { state: string; recoveryGuidance: string } }
-  | { case: "done"; value: RouteIdentity & { finalText: string; terminalReason: string; processedEndSample?: bigint; processedSequence?: bigint } }
+  | { case: "done"; value: RouteIdentity & { finalText: string; reviewText?: string; noSpeechDetected?: boolean; terminalReason: string; processedEndSample?: bigint; processedSequence?: bigint } }
   | { case: "wakeWord" | undefined };
 
 function identity(event: RouteIdentity) {
@@ -58,7 +58,10 @@ export function voiceProtobufEvent({ event }: { event: StreamEvent }): StreamMes
       return { type: "status", code: `session_${event.value.state}`, text: event.value.recoveryGuidance, ...identity(event.value) };
     case "done": {
       if (event.value.terminalReason && event.value.terminalReason !== "completed") {
-        return { type: "error", code: event.value.terminalReason, text: "The speech stream did not complete all captured audio." };
+        return {
+          type: "error", code: event.value.terminalReason, text: "The speech stream did not complete all captured audio.",
+          ...(event.value.terminalReason === "incomplete_coverage" ? identity(event.value) : {}),
+        };
       }
       const endSample = safeSampleNumber(event.value.processedEndSample);
       return {
@@ -66,7 +69,9 @@ export function voiceProtobufEvent({ event }: { event: StreamEvent }): StreamMes
         // Older servers omitted this proto3 scalar, which decodes to zero.
         ...(endSample ? {
           processedEndSample: endSample,
+          ...(event.value.noSpeechDetected && event.value.terminalReason === "completed" ? { noSpeechDetected: true } : {}),
           processedSequence: safeSampleNumber(event.value.processedSequence),
+          ...(event.value.reviewText && !event.value.finalText ? { reviewText: event.value.reviewText } : {}),
         } : {}),
       };
     }

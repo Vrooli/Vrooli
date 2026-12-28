@@ -186,13 +186,17 @@ export function createVoiceApi(client: AudioToolsClient) {
       return openBrowserVoiceStream(client, start, handlers);
     },
 
-    async transcribeAudioDetailed(audioBlob: Blob, language?: string, route?: RetainedTranscriptionRoute): Promise<VoiceTranscriptionResult> {
+    async transcribeAudioDetailed(audioBlob: Blob, language?: string, route?: RetainedTranscriptionRoute, signal?: AbortSignal): Promise<VoiceTranscriptionResult> {
+      signal?.throwIfAborted();
+      const input = await capturedAudioInput(audioBlob);
+      signal?.throwIfAborted();
+      const options = retainedTranscriptionOptions(route);
       const resp = await client.stt.transcribe({
-        ...await capturedAudioInput(audioBlob),
+        ...input,
         language: language ?? "",
         skipSpeakerVerification: false,
         initialPrompt: route?.initialPrompt ?? "",
-      }, retainedTranscriptionOptions(route));
+      }, signal ? { ...options, signal } : options);
       return readTranscriptionReply(resp, route);
     },
 
@@ -384,7 +388,9 @@ function lazy() {
 
 export function openVoiceStream(start: VoiceStreamStart, handlers: VoiceStreamHandlers): VoiceStreamConnection { return lazy().openVoiceStream(start, handlers); }
 export function transcribeAudio(audioBlob: Blob, language?: string): Promise<string> { return lazy().transcribeAudio(audioBlob, language); }
-export function transcribeAudioDetailed(audioBlob: Blob, language?: string): Promise<VoiceTranscriptionResult> { return lazy().transcribeAudioDetailed(audioBlob, language); }
+export function transcribeAudioDetailed(audioBlob: Blob, language?: string, route?: RetainedTranscriptionRoute, signal?: AbortSignal) {
+  return lazy().transcribeAudioDetailed(audioBlob, language, route, signal);
+}
 export function transcribeAudioBypassFilter(audioBlob: Blob, language?: string): Promise<string> { return lazy().transcribeAudioBypassFilter(audioBlob, language); }
 export function transcribeAudioWithRetry(audioBlob: Blob, maxAttempts = 2, language?: string, route?: RetainedTranscriptionRoute): Promise<string> { return lazy().transcribeAudioWithRetry(audioBlob, maxAttempts, language, route); }
 export function transcribeAudioWithRetryDetailed(audioBlob: Blob, maxAttempts = 2, language?: string, route?: RetainedTranscriptionRoute): Promise<VoiceTranscriptionResult> { return lazy().transcribeAudioWithRetryDetailed(audioBlob, maxAttempts, language, route); }

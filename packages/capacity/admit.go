@@ -35,6 +35,13 @@ type Work struct {
 	NoReclaim bool
 }
 
+// WithReclaimProgress calls notify when admission enters the phase that
+// asks idle owners for capacity. Report progress only. Calling the same
+// broker from notify would wait on the admission that is reporting it.
+func WithReclaimProgress(ctx context.Context, notify func()) context.Context {
+	return internalcapacity.WithReclaimProgress(ctx, notify)
+}
+
 // Admit asks the host for everything a unit of work needs. On a grant the
 // returned lease holds the claims until Release; the caller renews it while
 // the work runs (Maintain does that). A non-grant verdict with a nil error is
@@ -88,7 +95,7 @@ func (b *Broker) Probe(ctx context.Context, work Work) (Verdict, error) {
 }
 
 func verdictOf(v internalcapacity.Verdict) Verdict {
-	return Verdict{Kind: v.Kind, Reason: v.Reason, Refusal: v.Refusal, ReclaimBytes: v.ReclaimBytes}
+	return Verdict{Kind: v.Kind, Budgets: v.Budgets, Reason: v.Reason, Refusal: v.Refusal, ReclaimBytes: v.ReclaimBytes}
 }
 
 // plan reads a unit of work as the ledger's request: its tier, its parts and

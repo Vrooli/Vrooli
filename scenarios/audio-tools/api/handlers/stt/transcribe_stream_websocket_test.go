@@ -305,7 +305,7 @@ func TestBrowserTranscribeStreamWebSocketResumesNativeSpeechWithoutCommittingAbo
 			for chunk := range chunks {
 				last = chunk
 				if chunk.Sequence == 0 {
-					text := "First sentence."
+					text := "1. First sentence."
 					if start.Generation > 0 {
 						text = "Recomputed first sentence."
 					}
@@ -314,16 +314,16 @@ func TestBrowserTranscribeStreamWebSocketResumesNativeSpeechWithoutCommittingAbo
 					}}
 				}
 				if chunk.Sequence == 1 {
-					out <- sttchain.StreamEvent{Kind: sttchain.StreamEventPartial, Partial: &sttchain.PartialEvent{Text: "The quick brown"}}
+					out <- sttchain.StreamEvent{Kind: sttchain.StreamEventPartial, Partial: &sttchain.PartialEvent{Text: "2. The quick brown"}}
 				}
 				out <- sttchain.StreamEvent{Kind: sttchain.StreamEventAcknowledgement, Acknowledgement: &sttchain.AcknowledgementEvent{
 					ReceivedSequence: int64(chunk.Sequence), ProcessedSequence: int64(chunk.Sequence),
 					ReceivedEndSample: chunk.EndSample, ProcessedEndSample: chunk.EndSample,
 				}}
 			}
-			tail, final := "The quick brown, flash.", "First sentence. The quick brown, flash."
+			tail, final := "2. The quick brown, flash.", "1. First sentence. 2. The quick brown, flash."
 			if last.Sequence == 2 {
-				tail, final = "The quick brown fox jumps.", "Recomputed first sentence. The quick brown fox jumps."
+				tail, final = "2. The quick brown fox jumps.", "Recomputed first sentence. 2. The quick brown fox jumps."
 			}
 			// Like the native adapter, this worker can still finish the partial
 			// prefix when its input closes during teardown.
@@ -380,9 +380,9 @@ func TestBrowserTranscribeStreamWebSocketResumesNativeSpeechWithoutCommittingAbo
 	first := open(0)
 	writeChunk(first, 0)
 	writeChunk(first, 1)
-	require.Equal(t, "First sentence.", readProtoEvent(t, first).GetSegment().GetText())
+	require.Equal(t, "1. First sentence.", readProtoEvent(t, first).GetSegment().GetText())
 	require.NotNil(t, readProtoEvent(t, first).GetAcknowledgement())
-	require.Equal(t, "The quick brown", readProtoEvent(t, first).GetPartial().GetText())
+	require.Equal(t, "2. The quick brown", readProtoEvent(t, first).GetPartial().GetText())
 	require.Equal(t, int64(1), readProtoEvent(t, first).GetAcknowledgement().GetProcessedSequence())
 	require.NoError(t, first.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(4001, "test interruption"), time.Now().Add(time.Second)))
 	_ = first.Close()
@@ -393,12 +393,12 @@ func TestBrowserTranscribeStreamWebSocketResumesNativeSpeechWithoutCommittingAbo
 	}
 	ledger, _, err := sessions.Open("native-replay", "replay-token")
 	require.NoError(t, err)
-	require.Equal(t, []session.Segment{{ID: "first-endpoint", Text: "First sentence.", EndSample: 2}}, ledger.CommittedSegments())
+	require.Equal(t, []session.Segment{{ID: "first-endpoint", Text: "1. First sentence.", EndSample: 2}}, ledger.CommittedSegments())
 
 	second := open(1)
 	backfill := readProtoEvent(t, second).GetSegment()
 	require.Equal(t, "first-endpoint", backfill.GetSegmentId())
-	require.Equal(t, "First sentence.", backfill.GetText())
+	require.Equal(t, "1. First sentence.", backfill.GetText())
 	writeChunk(second, 2)
 	writeProtoFrame(t, second, &sttv1.TranscribeStreamRequest{Payload: &sttv1.TranscribeStreamRequest_End{End: &sttv1.StreamEnd{}}})
 	var segments []string
@@ -410,19 +410,19 @@ func TestBrowserTranscribeStreamWebSocketResumesNativeSpeechWithoutCommittingAbo
 		if done := frame.GetDone(); done != nil {
 			require.Equal(t, "completed", done.GetTerminalReason())
 			require.Equal(t, int64(6), done.GetProcessedEndSample())
-			require.Equal(t, "First sentence. The quick brown fox jumps.", done.GetFinalText())
+			require.Equal(t, "1. First sentence.\n2. The quick brown fox jumps.", done.GetFinalText())
 			break
 		}
 	}
-	require.Equal(t, []string{"The quick brown fox jumps."}, segments, "only the new endpoint is emitted after backfill")
+	require.Equal(t, []string{"2. The quick brown fox jumps."}, segments, "only the new endpoint is emitted after backfill")
 
 	// The client can lose the final response after the ledger completes.
 	// A later socket should get the saved response without a decoder call.
 	third := open(2)
-	require.Equal(t, "First sentence.", readProtoEvent(t, third).GetSegment().GetText())
-	require.Equal(t, "The quick brown fox jumps.", readProtoEvent(t, third).GetSegment().GetText())
+	require.Equal(t, "1. First sentence.", readProtoEvent(t, third).GetSegment().GetText())
+	require.Equal(t, "2. The quick brown fox jumps.", readProtoEvent(t, third).GetSegment().GetText())
 	require.Equal(t, int64(6), readProtoEvent(t, third).GetAcknowledgement().GetProcessedEndSample())
-	require.Equal(t, "First sentence. The quick brown fox jumps.", readProtoEvent(t, third).GetDone().GetFinalText())
+	require.Equal(t, "1. First sentence.\n2. The quick brown fox jumps.", readProtoEvent(t, third).GetDone().GetFinalText())
 	require.Equal(t, int32(2), nativeCalls.Load())
 	require.Zero(t, alternateCalls.Load(), "a reconnect must preserve the native route")
 }

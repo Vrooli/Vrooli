@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"audio-tools/internal/routejobs"
 	"audio-tools/internal/stt/pipeline"
 
 	"github.com/vrooli/api-core/schedule"
@@ -40,6 +41,7 @@ type BatchResult struct {
 // provider contract. It deliberately exposes no native streaming capability;
 // existing VAD/overlap strategies can drive it by making bounded batch calls.
 type BatchProvider struct {
+	inferenceGate
 	providerID string
 	backend    BatchBackend
 	clock      schedule.Clock
@@ -84,21 +86,42 @@ func batchProviderTraits() ProviderTraits {
 	return ProviderTraits{Batch: true, Strategies: []StrategyKind{StrategyVADSegment, StrategyOverlapAgree, StrategyBuffered}}
 }
 
+type inferenceGate struct{ broker routejobs.Admitter }
+
+// BindCapacity connects production inference calls to the process broker before use.
+func (g *inferenceGate) BindCapacity(broker routejobs.Admitter) { g.broker = broker }
+
+func (g *inferenceGate) runInference(ctx context.Context, provider string, fn func(context.Context) error) error {
+	if g.broker == nil {
+		return fn(ctx)
+	}
+	return routejobs.RunInference(ctx, g.broker, provider, fn)
+}
+
 func (p *BatchProvider) Transcribe(ctx context.Context, req Request) (*Result, error) {
 	if p == nil || p.backend == nil || p.providerID == "" {
 		return nil, fmt.Errorf("audio-tools/sttchain: batch provider is not configured")
 	}
 	started := p.clock.Now()
-	got, err := p.backend.Transcribe(ctx, req)
+	var got BatchResult
+	dispatch := func(ctx context.Context) error {
+		var err error
+		got, err = p.backend.Transcribe(ctx, req)
+		return err
+	}
+	err := p.runInference(ctx, p.providerID, dispatch)
 	if err != nil {
 		return nil, err
+	}
+	if got.ModelID == "" {
+		got.ModelID = p.backend.Model()
 	}
 	result := &Result{
 		Text:              pipeline.NormalizeTranscriptText(got.Text),
 		DetectedLanguage:  firstNonEmpty(got.DetectedLanguage, req.Language),
 		Tier:              TierLocal,
 		ProviderID:        p.providerID,
-		ModelID:           firstNonEmpty(got.ModelID, p.backend.Model()),
+		ModelID:           got.ModelID,
 		CompositionSHA256: got.CompositionSHA256,
 		DurationSeconds:   got.DurationSeconds,
 		ManagedWhisper:    got.ManagedWhisper,

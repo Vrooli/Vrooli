@@ -113,3 +113,84 @@ func TestWorkForDerivesRouteCapacityDemand(t *testing.T) {
 		t.Fatalf("owner = %q", owner)
 	}
 }
+
+type failingBroker struct {
+	attempts, failures int
+	readErr            error
+}
+
+func (b *failingBroker) Admit(context.Context, sharedcapacity.Work) (sharedcapacity.RenewableLease, sharedcapacity.Verdict, error) {
+	return b, sharedcapacity.Verdict{Kind: "grant"}, nil
+}
+func (b *failingBroker) Heartbeat(context.Context) error { return nil }
+func (b *failingBroker) Release(context.Context) error {
+	b.attempts++
+	if b.attempts <= b.failures {
+		return errors.New("busy ledger")
+	}
+	return nil
+}
+func (b *failingBroker) ActiveClaims(context.Context, string) ([]sharedcapacity.ClaimInfo, error) {
+	if b.attempts <= b.failures {
+		return []sharedcapacity.ClaimInfo{{}}, nil
+	}
+	return nil, b.readErr
+}
+func TestRunRetriesFailedReleaseAndRequiresVerifiedCleanup(t *testing.T) {
+	m, _ := catalog.DefaultModels().ByID("whisper-small")
+	for name, b := range map[string]*failingBroker{"retry": {failures: 1}, "persistent": {failures: 2}, "unreadable": {readErr: errors.New("offline")}} {
+		t.Run(name, func(t *testing.T) {
+			receipt, err := Run(context.Background(), b, routes.New(m), "test", Options{ScratchRoot: t.TempDir()})
+			want := name == "retry"
+			if (err == nil) != want || receipt.ClaimsReleased != want || b.failures > 0 && b.attempts != 2 {
+				t.Fatalf("attempts=%d released=%v err=%v", b.attempts, receipt.ClaimsReleased, err)
+			}
+		})
+	}
+}
+func TestRunReleasesAfterPanic(t *testing.T) {
+	m, _ := catalog.DefaultModels().ByID("whisper-small")
+	b := &failingBroker{}
+	defer func() {
+		if recover() == nil || b.attempts != 1 {
+			t.Errorf("panic cleanup attempts=%d", b.attempts)
+		}
+	}()
+	Run(context.Background(), b, routes.New(m), "test", Options{ScratchRoot: t.TempDir(), Work: func(context.Context, string) error { panic("fail") }})
+}
+
+type verdictBroker struct {
+	*failingBroker
+	kind   string
+	leased bool
+}
+
+func (b verdictBroker) Admit(context.Context, sharedcapacity.Work) (sharedcapacity.RenewableLease, sharedcapacity.Verdict, error) {
+	v := sharedcapacity.Verdict{Kind: b.kind}
+	if b.leased {
+		return b.failingBroker, v, nil
+	}
+	return nil, v, nil
+}
+func TestAdmissionDistinguishesRefusalFromBrokenBrokerContract(t *testing.T) {
+	m, _ := catalog.DefaultModels().ByID("whisper-small")
+	for _, c := range []struct {
+		kind                     string
+		leased, granted, refused bool
+	}{
+		{"grant", true, true, false}, {"degrade", true, true, false}, {"deny", false, false, true}, {"queue", false, false, true},
+		{"grant", false, false, false}, {"deny", true, false, false}, {"", false, false, false},
+	} {
+		b := verdictBroker{&failingBroker{}, c.kind, c.leased}
+		claim, err := Admit(context.Background(), b, routes.New(m), "test")
+		if (claim != nil) != c.granted || (err == nil) != c.granted || errors.Is(err, ErrCapacityRefused) != c.refused {
+			t.Errorf("%+v: %v", c, err)
+		}
+		if claim != nil {
+			claim.Release(context.Background())
+		}
+		if c.leased && b.attempts != 1 {
+			t.Errorf("%+v: release count %d", c, b.attempts)
+		}
+	}
+}

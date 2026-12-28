@@ -29,8 +29,11 @@ const voiceProviderFailurePolicy = {
   audio_recovery_storage_failed: { source: "capture", category: "internal", retry: true, message: "Audio recovery storage failed. The captured turn was retained for recovery." },
   transcription_failed: { source: "transcription", category: "dependency", retry: true, message: "Durable transcription failed. The retained audio can be retried when the speech service is available." },
   composition_mismatch: { source: "transcription", category: "validation", retry: false, message: "The selected speech model changed during this turn. Start a new turn with the selected model." },
+  repetition_suppressed: { source: "transcription", category: "validation", retry: true, message: "Recovery stopped because the transcript repeated a phrase. No replacement was inserted." },
   incomplete_coverage: { source: "transcription", category: "dependency", retry: true, message: "The speech service could not confirm the complete captured turn. Try again." },
   retained_route_unavailable: { source: "transcription", category: "dependency", retry: false, message: "Retained audio could not be sent because the exact recovery route is unavailable." },
+  speaker_review_required: { source: "transcription", category: "dependency", retry: false, message: "The speaker could not be verified. Recovered text was withheld." },
+  speaker_rejected: { source: "transcription", category: "dependency", retry: false, message: "Speaker verification rejected part of this recording. Whole-recording recovery is unavailable." },
   no_recoverable_audio: { source: "transcription", category: "dependency", retry: false, message: "Streaming ended without recoverable audio. Start a new turn and try again." },
   http_fallback_failed: { source: "transcription", category: "dependency", retry: true, message: "Streaming transcription and retained-audio recovery both failed." },
   journal_restore_failed: { source: "capture", category: "internal", retry: true, message: "The previous voice session's recovery journal is unavailable. New audio could not be saved; check browser storage and retry." },
@@ -140,6 +143,11 @@ export interface VoiceSegment {
  *
  */
 export interface LastTurnAudio {
+  repetitionSuppressed?: true;
+  /** Optional amplified local copy, never the original or recovery payload. */
+  quietRetry?: Int16Array;
+  /** Original local recognition hints for the in-memory quiet copy only. */
+  initialPrompt?: string;
   blob: Blob;
   mimeType: string;
   durationMs: number;
@@ -175,6 +183,7 @@ export type VoiceRejection =
       kind: "retryable";
       /** What produced this banner — drives both the copy and the retry path. */
       cause: VoiceRejectionCause;
+      repetitionSuppressed?: true;
       id: string;
       blob: Blob;
       mimeType: string;

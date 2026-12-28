@@ -75,6 +75,7 @@ type SpeakerClipDeleteResult struct {
 }
 
 type SpeakerResourceInfo struct {
+	StreamExtractionBatch  bool    `json:"stream_extraction_batch"`
 	Backend                string  `json:"backend"`
 	Model                  string  `json:"model"`
 	Device                 string  `json:"device"`
@@ -162,6 +163,7 @@ type SpeakerClient struct {
 	Doer    httpc.Doer
 
 	batchUnsupportedUntil atomic.Int64
+	verificationFailed    atomic.Bool
 }
 
 // Speaker JSON metadata is small (even a profile with many enrollment clips).
@@ -173,7 +175,7 @@ const maxSpeakerJSONResponseBytes = 4 << 20
 // supported window while bounding an invalid response from the resource.
 const maxSpeakerAudioResponseBytes = 64 << 20
 
-const maxSpeakerVerifyBatch = 32
+const MaxSpeakerBatchProfiles = 32
 
 var errSpeakerProfileMissing = &speakerHTTPError{status: http.StatusNotFound, body: `{"error":"profile not found"}`}
 
@@ -425,6 +427,25 @@ func (wire speakerVerifyResponse) forRequest(profileID string, threshold float64
 	return r, nil
 }
 
+// VerificationFailed reports a worker failure until a valid verification
+// response arrives. Metadata reads never exercise work admission. Neither
+// a profile-specific error nor a canceled request diagnoses the worker.
+func (c *SpeakerClient) VerificationFailed() bool {
+	return c.verificationFailed.Load()
+}
+
+func (c *SpeakerClient) observeVerification(ctx context.Context, err error) {
+	if ctx.Err() != nil {
+		return
+	}
+	var status *speakerHTTPError
+	var mismatch *SpeakerModelMismatchError
+	if (errors.As(err, &status) && status.status < 500) || errors.As(err, &mismatch) {
+		return
+	}
+	c.verificationFailed.Store(err != nil)
+}
+
 func (c *SpeakerClient) Verify(
 	ctx context.Context,
 	audio []byte,
@@ -445,9 +466,12 @@ func (c *SpeakerClient) Verify(
 		&out,
 	)
 	if err != nil {
+		c.observeVerification(ctx, err)
 		return SpeakerVerifyResult{}, err
 	}
-	return out.forRequest(profileID, threshold)
+	result, err := out.forRequest(profileID, threshold)
+	c.observeVerification(ctx, err)
+	return result, err
 }
 
 type speakerVerifyOutcome struct {
@@ -507,11 +531,12 @@ func (c *SpeakerClient) verifyBatch(ctx context.Context, audio []byte, profileID
 // resume unary verification only when they explicitly lack the batch route.
 func (c *SpeakerClient) verifyProfiles(ctx context.Context, audio []byte, profileIDs []string, threshold float64) iter.Seq2[SpeakerVerifyResult, error] {
 	return func(yield func(SpeakerVerifyResult, error) bool) {
-		for group := range slices.Chunk(profileIDs, maxSpeakerVerifyBatch) {
+		for group := range slices.Chunk(profileIDs, MaxSpeakerBatchProfiles) {
 			if len(group) > 1 && time.Now().Unix() >= c.batchUnsupportedUntil.Load() {
 				results, err := c.verifyBatch(ctx, audio, group, threshold)
 				if err == nil {
 					for _, outcome := range results {
+						c.observeVerification(ctx, outcome.err)
 						if !yield(outcome.result, outcome.err) {
 							return
 						}
@@ -520,6 +545,7 @@ func (c *SpeakerClient) verifyProfiles(ctx context.Context, audio []byte, profil
 				}
 				var status *speakerHTTPError
 				if !errors.As(err, &status) || (status.status != http.StatusNotFound && status.status != http.StatusMethodNotAllowed) {
+					c.observeVerification(ctx, err)
 					if !yield(SpeakerVerifyResult{}, err) {
 						return
 					}
@@ -626,4 +652,37 @@ func (c *SpeakerClient) DeleteProfile(ctx context.Context, profileID string) err
 		return fmt.Errorf("unexpected status %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
 	}
 	return nil
+}
+
+// ExtractWindows shares separation across profiles for one short streaming window.
+// A nil entry indicates an unavailable enrollment, distinct from an unmatched one.
+func (c *SpeakerClient) ExtractWindows(ctx context.Context, audio []byte, profiles []string) ([]*SpeakerExtractionResult, error) {
+	ids, err := json.Marshal(profiles)
+	if err != nil {
+		return nil, err
+	}
+	var response struct {
+		Results []*struct {
+			ProfileID string `json:"profile_id"`
+			Matched   *bool  `json:"matched"`
+			Audio     []byte `json:"audio"`
+		} `json:"results"`
+	}
+	if err := c.postMultipart(ctx, "/v1/extract-batch", map[string]string{"profile_ids": string(ids)}, "audio", "window.wav", audio, &response); err != nil {
+		return nil, err
+	}
+	if len(response.Results) != len(profiles) {
+		return nil, fmt.Errorf("incomplete extraction batch")
+	}
+	results := make([]*SpeakerExtractionResult, len(profiles))
+	for i, row := range response.Results {
+		if row == nil {
+			continue
+		}
+		if row.ProfileID != profiles[i] || row.Matched == nil || *row.Matched != (len(row.Audio) > 0) {
+			return nil, fmt.Errorf("invalid extraction result at index %d", i)
+		}
+		results[i] = &SpeakerExtractionResult{Matched: *row.Matched, Audio: row.Audio}
+	}
+	return results, nil
 }

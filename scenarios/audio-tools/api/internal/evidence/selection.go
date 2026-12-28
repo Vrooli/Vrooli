@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -389,7 +390,7 @@ func Select(ctx context.Context, store *Store, rule SelectionRule, req ChoiceReq
 				continue
 			}
 			values := ev.MetricValues[c.Metric]
-			if req.Job == JobDictate && len(values) != len(ev.Takes) {
+			if req.Job == JobDictate && !completeMetric(ev.Takes, c.Metric) {
 				reasons = append(reasons, "incomplete_readings:"+c.Metric)
 			}
 			if len(values) == 0 {
@@ -461,6 +462,21 @@ func Select(ctx context.Context, store *Store, rule SelectionRule, req ChoiceReq
 	return choice, nil
 }
 
+func completeMetric(takes []TakeWithReadings, metric string) bool {
+	for _, tr := range takes {
+		count := 0
+		for _, r := range tr.Readings {
+			if r.Metric == metric {
+				count++
+			}
+		}
+		if count != 1 {
+			return false
+		}
+	}
+	return len(takes) > 0
+}
+
 func evaluateEligibility(rule SelectionRule, req ChoiceRequest, ev RouteEvidence) []string {
 	var reasons []string
 	for _, gate := range rule.Eligibility {
@@ -484,17 +500,13 @@ func evaluateEligibility(rule SelectionRule, req ChoiceRequest, ev RouteEvidence
 				reasons = append(reasons, "unmeasured:no_readings")
 			}
 		case "all_defect_floors_pass":
-			hasFloor := false
-			for _, tr := range ev.Takes {
-				for _, r := range tr.Readings {
-					if r.Kind == "defect_floor" {
-						hasFloor = true
-					}
-				}
-			}
-			if !hasFloor {
+			missing := slices.ContainsFunc(ev.Takes, func(tr TakeWithReadings) bool {
+				return !slices.ContainsFunc(tr.Readings, func(r Reading) bool { return r.Kind == "defect_floor" })
+			})
+			if len(ev.Takes) == 0 || missing {
 				reasons = append(reasons, "defect_floor_unmeasured")
-			} else if !ev.DefectPassed {
+			}
+			if !ev.DefectPassed {
 				reasons = append(reasons, "defect_floor_failed:"+strings.Join(ev.DefectFailures, ","))
 			}
 		}

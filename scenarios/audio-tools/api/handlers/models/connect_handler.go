@@ -12,16 +12,16 @@ import (
 
 	"connectrpc.com/connect"
 
-
-	modelsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/models"
 	"audio-tools/internal/catalog"
+	modelsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/models"
 )
 
 // Deps is the handler's narrow dependency set. Catalog is required; a handler
 // without a registry cannot answer and would otherwise return an empty list
 // that looks like "no models exist".
 type Deps struct {
-	Catalog *catalog.ModelCatalog
+	Catalog                 *catalog.ModelCatalog
+	SupportsLocalBatchModel func(string) bool
 }
 
 type connectHandler struct {
@@ -98,7 +98,12 @@ func (h *connectHandler) ResolveModel(ctx context.Context, req *connect.Request[
 	if engineID != "" && catalog.Capability(capability) != catalog.CapabilitySTT {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("engine_id is supported only for stt model resolution"))
 	}
-	if engineID != "" {
+	if req.Msg.GetRequireLocalBatch() {
+		if engineID == "" {
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("require_local_batch requires an STT engine_id"))
+		}
+		model, rerr = h.localBatchModel(engineID, language, platform, req.Msg.GetCommercial())
+	} else if engineID != "" {
 		if req.Msg.GetCommercial() {
 			model, rerr = h.deps.Catalog.CommercialDefaultForEngineVerified(catalog.Capability(capability), engineID, language, platform, verifiedFor)
 		} else {
@@ -117,7 +122,7 @@ func (h *connectHandler) ResolveModel(ctx context.Context, req *connect.Request[
 	}
 
 	defaults := h.defaults(language, platform, verifiedFor, req.Msg.GetCommercial())
-	if engineID != "" {
+	if engineID != "" && !req.Msg.GetRequireLocalBatch() {
 		defaults[catalog.Capability(capability)] = model
 	}
 	promotionVerified := verifiedFor(model)
@@ -129,6 +134,22 @@ func (h *connectHandler) ResolveModel(ctx context.Context, req *connect.Request[
 		Model:       toProtoModel(model, defaults, defaultEligible, promotionVerified),
 		Explanation: explain(model, language, req.Msg.GetCommercial(), engineID),
 	}), nil
+}
+
+// Local batch resolution selects a compatible binding without changing the
+// catalog default. Dispatch rechecks the exact ID against the current worker.
+func (h *connectHandler) localBatchModel(engineID, language string, platform catalog.Platform, commercial bool) (catalog.Model, error) {
+	if h.deps.SupportsLocalBatchModel != nil {
+		for _, m := range h.deps.Catalog.CandidatesForEngine(catalog.CapabilitySTT, engineID, language, platform) {
+			if m.Readiness != catalog.ReadinessAvailable || (commercial && m.Commercial != catalog.CommercialYes) {
+				continue
+			}
+			if h.deps.SupportsLocalBatchModel(m.ID) {
+				return m, nil
+			}
+		}
+	}
+	return catalog.Model{}, fmt.Errorf("%w: no compatible local batch binding for %s", catalog.ErrNoEligibleModel, engineID)
 }
 
 func (h *connectHandler) defaults(language string, platform catalog.Platform, verifiedFor func(catalog.Model) bool, commercial bool) map[catalog.Capability]catalog.Model {

@@ -125,7 +125,7 @@ export class MfccDtwEngine implements WakeWordEngine {
     };
   }
 
-  matchPrefix(audio: Float32Array, sampleRate: number, template: WakeWordTemplate): number | null | undefined {
+  matchPrefix(audio: Float32Array, sampleRate: number, template: WakeWordTemplate, complete = false): number | null | undefined {
     const durations = template.samples.slice(0, MAX_ENROLLMENT_SAMPLES)
       .map(({ durationSec }) => durationSec)
       .filter((duration) => Number.isFinite(duration) && duration > 0)
@@ -136,14 +136,14 @@ export class MfccDtwEngine implements WakeWordEngine {
     const hop = Math.round(sampleRate * FRAME_HOP_MS / 1_000);
     const frameLength = Math.round(sampleRate * FRAME_LENGTH_MS / 1_000);
     const minFrames = Math.max(1, Math.ceil((nominal * sampleRate * (1 - PREFIX_TEMPO_RANGE) - frameLength) / hop) + 1);
-    const maxFrames = Math.floor((nominal * sampleRate * (1 + PREFIX_TEMPO_RANGE) - frameLength) / hop) + 1;
+    let maxFrames = Math.floor((nominal * sampleRate * (1 + PREFIX_TEMPO_RANGE) - frameLength) / hop) + 1;
     const windowLength = (maxFrames - 1) * hop + frameLength;
     if (maxFrames < minFrames || windowLength > sampleRate * MAX_ANALYSIS_SECONDS) return null;
-    if (audio.length < windowLength) return undefined;
+    if (!complete && audio.length < windowLength) return undefined;
     const { start } = speechBounds(audio, sampleRate);
-    if (audio.length - start < windowLength) return undefined;
-
+    if (!complete && audio.length - start < windowLength) return undefined;
     const frames = extractMfcc(audio.subarray(start, start + windowLength), sampleRate);
+    maxFrames = Math.min(maxFrames, frames.length);
     const step = Math.max(1, Math.ceil((maxFrames - minFrames) / (PREFIX_MAX_COMPARISONS - 1)));
     const threshold = Math.max(template.threshold, PREFIX_MIN_SCORE);
     let best: { score: number; end: number } | null = null;

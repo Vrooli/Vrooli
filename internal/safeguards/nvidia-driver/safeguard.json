@@ -18,6 +18,10 @@
     "rationale": "The safeguard owns the apt policy file that prevents unattended upgrades from separating the running kernel from its NVIDIA module set."
   },
   "description": "Validate and repair the NVIDIA kernel driver for the running Ubuntu kernel, and keep the compute device nodes durable across boots, when NVIDIA display hardware is present",
+  "plain": {
+    "name": "Graphics card keeps working",
+    "line": "Repairs the graphics driver, so pictures and local AI keep working."
+  },
   "handler": "nvidia_driver",
   "risk": "high",
   "privilege": "elevated",

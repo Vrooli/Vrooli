@@ -60,6 +60,179 @@ function services(provider: StartFailProvider): VoiceCoreServices {
 describe("useVoiceCore provider startup", () => {
   afterEach(() => vi.unstubAllGlobals());
 
+  it.each(["reject", "complete", "rewrite", "echo", "status", "accepted"])("holds verified segments until the turn can commit once (%s)", async outcome => {
+    const audio = { blob: new Blob(["turn"]), durationMs: 800, mimeType: "audio/webm", capturedAt: Date.now() };
+    const provider = Object.assign(new StartFailProvider(), {
+      isStreamConnected: () => true, preConnect: vi.fn(),
+      recordVisibleTranscriptRevision: vi.fn(),
+      getLastTurnAudio: vi.fn(() => audio),
+      onSegmentRejected: null as ((index: number, score: number, threshold: number) => void) | null,
+      onSegmentFinal: null as ((text: string, index: number, policy?: string) => void) | null,
+      onSpeakerStatus: null as ((enabled: boolean, configured: boolean) => void) | null,
+      onSegmentAccepted: null as ((index: number, score: number, threshold: number) => void) | null,
+    });
+    provider.start.mockResolvedValue(undefined);
+    const onTranscript = vi.fn();
+    const parseCommand = vi.fn(() => null);
+    const recover = vi.fn(() => true);
+    const bypass = vi.fn(async () => "Please do not send.");
+    const { result } = renderHook(() => useVoiceCore({
+      services: { ...services(provider), transcribeAudioBypassFilter: bypass }, parseCommand,
+      capabilityCheck: async () => ({ whisperHealthy: true, streamingAvailable: true }),
+      voiceEnabled: true, voiceLanguage: "en", vadSilenceTimeoutMs: 900,
+      persistentMode: true, wakeWordEnabled: false, segmentSilenceMs: 900, onTranscript,
+      onRecoveredTranscript: recover,
+    }));
+    await waitFor(() => expect(result.current.supported).toBe(true));
+    await act(async () => { await result.current.startRecording(); });
+    act(() => {
+      if (outcome === "status") provider.onSpeakerStatus?.(true, true);
+      if (outcome === "accepted") provider.onSegmentAccepted?.(0, 0.7, 0.4);
+      provider.onSegmentFinal?.("Please", 0, outcome === "status" || outcome === "accepted" ? undefined : "applied");
+    });
+    expect(onTranscript).not.toHaveBeenCalled();
+    expect(parseCommand).not.toHaveBeenCalled();
+    expect(result.current.partialTranscript).toBe("Please");
+    act(() => {
+      if (outcome === "reject") provider.onSegmentRejected?.(1, .2, .4);
+      provider.onSegmentFinal?.("send.", 2, "applied");
+      provider.onResult?.(outcome === "rewrite" ? "Please wait." : outcome === "echo" ? "" : "Please send.");
+    });
+    if (outcome === "reject") {
+      expect(bypass).not.toHaveBeenCalled();
+      await act(async () => { await result.current.retryWithoutFilter(); });
+      expect(recover).toHaveBeenCalledExactlyOnceWith("Please do not send.");
+      expect(onTranscript).not.toHaveBeenCalled();
+      expect(parseCommand).not.toHaveBeenCalled();
+    } else {
+      const final = outcome === "rewrite" ? "Please wait." : "Please send.";
+      expect(onTranscript).toHaveBeenCalledExactlyOnceWith(final);
+      expect(parseCommand).toHaveBeenCalledExactlyOnceWith(final);
+      expect(recover).not.toHaveBeenCalled();
+    }
+    expect(result.current.partialTranscript).toBe("");
+  });
+
+  it("stops preview, commands and insertion after a speaker gap until the next turn", async () => {
+    const audio = { blob: new Blob(["turn"]), durationMs: 400, mimeType: "audio/webm", capturedAt: Date.now() };
+    const provider = Object.assign(new StartFailProvider(), {
+      isStreamConnected: () => true,
+      preConnect: vi.fn(),
+      getLastTurnAudio: vi.fn(() => audio),
+      onSegmentRejected: null as ((index: number, score: number, threshold: number) => void) | null,
+      onSegmentFinal: null as ((text: string, index: number) => void) | null,
+    });
+    provider.start.mockResolvedValue(undefined);
+    const onTranscript = vi.fn();
+    const parseCommand = vi.fn(() => null);
+    const { result } = renderHook(() => useVoiceCore({
+      services: services(provider), parseCommand,
+      capabilityCheck: async () => ({ whisperHealthy: true, streamingAvailable: true }),
+      voiceEnabled: true, voiceLanguage: "en", vadSilenceTimeoutMs: 900,
+      persistentMode: true, wakeWordEnabled: false, segmentSilenceMs: 900, onTranscript,
+    }));
+    await waitFor(() => expect(result.current.supported).toBe(true));
+    await act(async () => { await result.current.startRecording(); });
+    let queued: FrameRequestCallback | undefined;
+    const schedule = vi.fn((paint: FrameRequestCallback) => { queued = paint; return 41; });
+    vi.stubGlobal("requestAnimationFrame", schedule);
+    const cancel = vi.fn();
+    vi.stubGlobal("cancelAnimationFrame", cancel);
+    act(() => {
+      provider.onPartial?.("Do not");
+      provider.onSegmentRejected?.(0, 0.1, 0.4);
+      provider.onPartial?.("Send");
+      queued?.(0);
+    });
+    expect(cancel).toHaveBeenCalledWith(41);
+    expect(schedule).toHaveBeenCalledOnce();
+    expect(result.current.partialTranscript).toBe("");
+    act(() => {
+      provider.onSegmentFinal?.("Send", 1);
+      provider.onResult?.("Send the invoice.");
+    });
+    expect(onTranscript).not.toHaveBeenCalled();
+    expect(parseCommand).not.toHaveBeenCalled();
+    expect(result.current.partialTranscript).toBe("");
+    expect(result.current.rejectedAudio).toMatchObject({ cause: "speaker-rejected", blob: audio.blob });
+    await act(async () => { await result.current.startRecording(); });
+    act(() => provider.onResult?.("New turn."));
+    expect(onTranscript).toHaveBeenCalledExactlyOnceWith("New turn.");
+  });
+
+  it("keeps an interrupted retry available without delivering it into the next capture", async () => {
+    const audio = { blob: new Blob(["first"]), durationMs: 400, mimeType: "audio/webm", capturedAt: Date.now() };
+    const provider = Object.assign(new StartFailProvider(), {
+      isStreamConnected: () => true,
+      preConnect: vi.fn(),
+      getLastTurnAudio: vi.fn(() => audio),
+      getStream: vi.fn(() => ({ getTracks: () => [], getAudioTracks: () => [] })),
+    });
+    provider.start.mockResolvedValue(undefined);
+    let finish!: (value: string) => void;
+    const transcribeAudio = vi.fn(() => new Promise<string>((resolve) => { finish = resolve; }));
+    const onTranscript = vi.fn();
+    const { result } = renderHook(() => useVoiceCore({
+      services: { ...services(provider), transcribeAudio },
+      capabilityCheck: async () => ({ whisperHealthy: true, streamingAvailable: true }),
+      voiceEnabled: true, voiceLanguage: "en", vadSilenceTimeoutMs: 900,
+      persistentMode: false, wakeWordEnabled: false, segmentSilenceMs: 900, onTranscript,
+    }));
+    await waitFor(() => expect(result.current.supported).toBe(true));
+    await act(async () => { await result.current.startRecording(); });
+    act(() => provider.onResult?.(""));
+    expect(result.current.rejectedAudio).toMatchObject({ blob: audio.blob });
+    let retry!: Promise<void>;
+    act(() => { retry = result.current.retryWithoutFilter(); });
+    expect(transcribeAudio).toHaveBeenCalledOnce();
+    await act(async () => { await result.current.startRecording(); });
+    await act(async () => {
+      expect(result.current.voiceState).toBe("recording");
+      finish("prior turn");
+      await retry;
+      await result.current.retryWithoutFilter();
+    });
+    expect(transcribeAudio).toHaveBeenCalledOnce();
+    expect(onTranscript).not.toHaveBeenCalled();
+    expect(result.current.rejectedAudio).toMatchObject({ blob: audio.blob, status: "idle" });
+    act(() => provider.onResult?.("second turn"));
+    expect(onTranscript).toHaveBeenCalledExactlyOnceWith("second turn");
+  });
+
+  it("binds the review destination at start even if it changes before the empty result", async () => {
+    const audio = { blob: new Blob(["first"]), durationMs: 400, mimeType: "audio/webm", capturedAt: Date.now() };
+    const provider = Object.assign(new StartFailProvider(), {
+      isStreamConnected: () => true,
+      preConnect: vi.fn(),
+      getLastTurnAudio: vi.fn(() => audio),
+    });
+    provider.start.mockResolvedValue(undefined);
+    const first = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true);
+    const other = vi.fn(() => true);
+    const onTranscript = vi.fn();
+    const api = { ...services(provider), transcribeAudio: vi.fn(async () => "Send message.") };
+    const { result, rerender } = renderHook((review: (text: string) => boolean) => useVoiceCore({
+      services: api,
+      capabilityCheck: async () => ({ whisperHealthy: true, streamingAvailable: true }),
+      voiceEnabled: true, voiceLanguage: "en", vadSilenceTimeoutMs: 900,
+      persistentMode: false, wakeWordEnabled: false, segmentSilenceMs: 900,
+      onTranscript, onRecoveredTranscript: review,
+    }), { initialProps: first });
+    await waitFor(() => expect(result.current.supported).toBe(true));
+    await act(async () => { await result.current.startRecording(); });
+    rerender(other);
+    act(() => provider.onResult?.(""));
+    await act(async () => { await result.current.retryWithoutFilter(); });
+    expect(result.current.rejectedAudio).toMatchObject({ status: "failed", blob: audio.blob });
+    rerender(first);
+    await act(async () => { await result.current.retryWithoutFilter(); });
+    expect(first).toHaveBeenCalledTimes(2);
+    expect(first).toHaveBeenCalledWith("Send message.");
+    expect(other).not.toHaveBeenCalled();
+    expect(onTranscript).not.toHaveBeenCalled();
+    expect(result.current.rejectedAudio).toBeNull();
+  });
+
   it("discards a queued interim paint when its segment commits", async () => {
     let pendingFrame: FrameRequestCallback | undefined;
     vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {

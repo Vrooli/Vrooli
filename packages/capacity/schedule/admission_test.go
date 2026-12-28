@@ -3,6 +3,7 @@ package schedule
 import (
 	"context"
 	"errors"
+	"reflect"
 	"sync"
 	"testing"
 	"time"
@@ -81,7 +82,7 @@ func TestBrokerAdmissionAsksTheStartRule(t *testing.T) {
 			Demand: capacity.Demand{RAMBytes: 16 << 30, CPUMilli: 2000, VRAMBytes: 9 << 30}, NoReclaim: true},
 		Run: 45 * time.Minute, NotBefore: testEpoch, Deadline: deadline,
 	}
-	if call.work != want {
+	if !reflect.DeepEqual(call.work, want) {
 		t.Fatalf("deferred = %+v\nwant       %+v", call.work, want)
 	}
 }

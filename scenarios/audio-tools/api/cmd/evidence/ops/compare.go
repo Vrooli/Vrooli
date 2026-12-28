@@ -1,6 +1,8 @@
 package ops
 
 import (
+	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -10,60 +12,104 @@ import (
 	"strings"
 
 	"audio-tools/internal/evidence"
+	"audio-tools/internal/stt"
+	"audio-tools/internal/stt/quality"
 	"audio-tools/internal/transcriptmetrics"
 )
 
 // A cohort is independently supplied. An absent recording or route cannot
 // silently disappear from every arm. This command never publishes a winner.
 type cohort struct {
-	Platform       string            `json:"platform,omitempty"`
-	RoutePlatforms map[string]string `json:"route_platforms,omitempty"`
-	Baseline       string            `json:"baseline"`
-	Routes         map[string]string `json:"routes"`
-	Cases          []struct {
-		Key       string `json:"case_key"`
-		Source    string `json:"source_id,omitempty"`
-		Condition string `json:"condition"`
-		Audio     string `json:"audio_sha256"`
-		Reference string `json:"reference_text"`
-		NoTarget  bool   `json:"no_target"`
+	TransferCohorts map[string]string `json:"transfer_cohorts,omitempty"`
+	Platform        string            `json:"platform,omitempty"`
+	RoutePlatforms  map[string]string `json:"route_platforms,omitempty"`
+	Baseline        string            `json:"baseline"`
+	Routes          map[string]string `json:"routes"`
+	Cases           []struct {
+		Background string `json:"background_text,omitempty"`
+		Key        string `json:"case_key"`
+		Source     string `json:"source_id,omitempty"`
+		Condition  string `json:"condition"`
+		Audio      string `json:"audio_sha256"`
+		Reference  string `json:"reference_text"`
+		NoTarget   bool   `json:"no_target"`
 	} `json:"cases"`
 }
 
 // SourceComparison keeps wins and regressions visible even when their edit
 // deltas cancel across acoustic variants of one original recording.
 type SourceComparison struct {
-	NoTarget   bool `json:"no_target"`
-	Variants   int  `json:"variants"`
-	Better     int  `json:"fewer_errors"`
-	Worse      int  `json:"more_errors"`
-	ErrorDelta int  `json:"error_delta"`
+	Regressions *RegressionCost `json:"regression_cost,omitempty"`
+	NoTarget    bool            `json:"no_target"`
+	Variants    int             `json:"variants"`
+	Better      int             `json:"fewer_errors"`
+	Worse       int             `json:"more_errors"`
+	ErrorDelta  int             `json:"error_delta"`
+}
+
+// RegressionCost counts only additional errors, before offsets from gains.
+type RegressionCost struct {
+	Total        int `json:"total"`
+	WorstVariant int `json:"worst_variant"`
 }
 
 type ComparisonReport struct {
-	BySource       map[string]map[string]*SourceComparison `json:"by_source,omitempty"`
-	Scope          string                                  `json:"scope"`
-	Baseline       string                                  `json:"baseline"`
-	Platform       string                                  `json:"platform"`
-	RoutePlatforms map[string]string                       `json:"route_platforms,omitempty"`
-	Routes         map[string]string                       `json:"routes"`
-	Conditions     map[string]map[string]*comparison       `json:"conditions"`
+	AfterTextPolicy *ComparisonReport                       `json:"after_default_unary_text_policy,omitempty"`
+	Influence       map[string]SpeechInfluence              `json:"speech_source_influence,omitempty"`
+	Transfer        *TransferReport                         `json:"transfer,omitempty"`
+	BySource        map[string]map[string]*SourceComparison `json:"by_source,omitempty"`
+	Scope           string                                  `json:"scope"`
+	Baseline        string                                  `json:"baseline"`
+	Platform        string                                  `json:"platform"`
+	RoutePlatforms  map[string]string                       `json:"route_platforms,omitempty"`
+	Routes          map[string]string                       `json:"routes"`
+	Conditions      map[string]map[string]*comparison       `json:"conditions"`
 }
 
 // CaseDifference carries no transcript or audio. Errors are word edits for
 // speech and the binary false-insertion reading for a no-target control.
 type CaseDifference struct {
-	Key            string   `json:"case_key"`
-	NoTarget       bool     `json:"no_target"`
-	Words          int      `json:"words"`
-	Errors         int      `json:"errors"`
-	ErrorDelta     int      `json:"error_delta"`
-	LatencyDeltaMs *float64 `json:"latency_delta_ms,omitempty"`
+	TextChange     string                               `json:"text_change,omitempty"`
+	Background     *transcriptmetrics.BackgroundOverlap `json:"background_overlap,omitempty"`
+	Substitutions  int                                  `json:"substitutions,omitempty"`
+	WordInsertions int                                  `json:"word_insertions,omitempty"`
+	Deletions      int                                  `json:"deletions,omitempty"`
+	Rule           string                               `json:"suppression_rule,omitempty"`
+	PolicyDelta    *int                                 `json:"policy_error_delta,omitempty"`
+	FilterFloor    *int                                 `json:"filter_floor,omitempty"`
+	Repetition     *transcriptmetrics.Repetition        `json:"repetition,omitempty"`
+	Key            string                               `json:"case_key"`
+	NoTarget       bool                                 `json:"no_target"`
+	Words          int                                  `json:"words"`
+	Errors         int                                  `json:"errors"`
+	ErrorDelta     int                                  `json:"error_delta"`
+	LatencyDeltaMs *float64                             `json:"latency_delta_ms,omitempty"`
+}
+
+// SuppressionImpact compares the same route before and after suppression.
+// Control events and speech word edits have different units.
+type SuppressionImpact struct {
+	Speech    int `json:"speech_dropped"`
+	ExactLost int `json:"exact_lost"`
+	Added     int `json:"edits_added"`
+	Removed   int `json:"edits_removed"`
+	Prevented int `json:"false_insertions_prevented"`
+}
+
+// TextDrift counts changes even when the error total stays the same.
+type TextDrift struct {
+	Changed           int `json:"changed"`
+	NormalizedChanged int `json:"normalized_changed"`
+	EqualErrors       int `json:"changed_at_equal_errors"`
 }
 
 type comparison struct {
-	Cases          []CaseDifference `json:"paired_cases,omitempty"`
-	P95Ms          *float64         `json:"p95_latency_ms,omitempty"`
+	TextDrift      *TextDrift                     `json:"text_drift,omitempty"`
+	WordOverlap    *transcriptmetrics.WordOverlap `json:"word_overlap,omitempty"`
+	Suppression    map[string]*SuppressionImpact  `json:"suppression,omitempty"`
+	FilterFloor    *int                           `json:"filter_floor,omitempty"`
+	Cases          []CaseDifference               `json:"paired_cases,omitempty"`
+	P95Ms          *float64                       `json:"p95_latency_ms,omitempty"`
 	latencies      []float64
 	Words          int      `json:"words"`
 	Substitutions  int      `json:"substitutions"`
@@ -80,6 +126,29 @@ type comparison struct {
 	Worse          []string `json:"more_errors,omitempty"`
 }
 
+func (a *comparison) addSuppression(row outcome, noTarget bool) {
+	if row.rule == "" {
+		return
+	}
+	if a.Suppression == nil {
+		a.Suppression = make(map[string]*SuppressionImpact)
+	}
+	if a.Suppression[row.rule] == nil {
+		a.Suppression[row.rule] = &SuppressionImpact{}
+	}
+	impact := a.Suppression[row.rule]
+	if noTarget {
+		impact.Prevented += row.rawErrors - row.errors
+	} else {
+		impact.Speech++
+		if row.rawErrors == 0 && row.errors > 0 {
+			impact.ExactLost++
+		}
+		impact.Added += max(0, row.errors-row.rawErrors)
+		impact.Removed += max(0, row.rawErrors-row.errors)
+	}
+}
+
 type pairKey struct{ condition, key string }
 
 func CompareDictation(planPath, recordsPath string) (*ComparisonReport, error) {
@@ -87,13 +156,24 @@ func CompareDictation(planPath, recordsPath string) (*ComparisonReport, error) {
 }
 
 type ComparisonOptions struct {
-	PairedCases bool
+	TextDrift       bool
+	WordOverlap     bool
+	TextPolicy      bool
+	SourceInfluence bool
+	TransferSHA256  string
+	PairedCases     bool
+	PhraseDeltas    bool
+	FilterBound     bool
 }
 
 func (opts ComparisonOptions) CompareDictation(planPath, recordsPath string) (*ComparisonReport, error) {
+	opts.PairedCases = opts.PairedCases || opts.PhraseDeltas
 	data, err := os.ReadFile(planPath)
 	if err != nil {
 		return nil, err
+	}
+	if opts.TransferSHA256 != "" && fmt.Sprintf("%x", sha256.Sum256(data)) != opts.TransferSHA256 {
+		return nil, fmt.Errorf("speech transfer plan digest mismatch")
 	}
 	var plan cohort
 	if err = json.Unmarshal(data, &plan); err != nil {
@@ -113,10 +193,11 @@ func (opts ComparisonOptions) CompareDictation(planPath, recordsPath string) (*C
 	}
 	defer f.Close()
 	decoder := json.NewDecoder(f)
-	type outcome struct {
-		alignment transcriptmetrics.WERResult
-		errors    int
-		latency   float64
+	var policy quality.Policy
+	var filtered []map[string]outcome
+	if opts.TextPolicy {
+		policy = quality.New(stt.Defaults(), nil, nil)
+		filtered = make([]map[string]outcome, len(plan.Cases))
 	}
 	results := make([]map[string]outcome, len(plan.Cases))
 	seen := map[[2]string]bool{}
@@ -137,19 +218,32 @@ func (opts ComparisonOptions) CompareDictation(planPath, recordsPath string) (*C
 		if _, exists := results[i][rec.RouteID]; exists || c.Audio != rec.AudioSHA256 || c.Reference != rec.ReferenceText || c.NoTarget != rec.NoTarget {
 			return nil, fmt.Errorf("record %d: duplicate or mismatched case", n)
 		}
-		result, err := EvaluateProducerRecord(sensors, rec)
+		row, err := opts.scoreRecord(sensors, rec, c.Background)
 		if err != nil {
 			return nil, fmt.Errorf("record %d: %w", n, err)
 		}
-		var row outcome
-		if wer := result.Dictation; wer != nil {
-			row.alignment, row.errors = *wer, wer.Total()
-		} else {
-			idx := slices.IndexFunc(result.Readings, func(r evidence.Reading) bool { return r.Metric == "false_insertion" })
-			if !rec.NoTarget || idx < 0 {
-				return nil, fmt.Errorf("record %d: missing dictation score", n)
+		if opts.TextPolicy {
+			original := rec.HypothesisText
+			decision := policy.Apply(context.Background(), original, "", nil, nil)
+			after := row
+			if decision.Text != rec.HypothesisText {
+				rec.HypothesisText = decision.Text
+				after, err = opts.scoreRecord(sensors, rec, c.Background)
+				if err != nil {
+					return nil, fmt.Errorf("record %d after text policy: %w", n, err)
+				}
 			}
-			row.errors = int(result.Readings[idx].Value)
+			if filtered[i] == nil {
+				filtered[i] = map[string]outcome{}
+			}
+			if decision.Filtered && strings.TrimSpace(original) != "" {
+				after.rule = decision.FilterReason
+				if decision.SuppressionRule != "" {
+					after.rule = decision.SuppressionRule
+				}
+				after.rawErrors = row.errors
+			}
+			filtered[i][rec.RouteID] = after
 		}
 		if results[i] == nil {
 			results[i] = map[string]outcome{}
@@ -160,6 +254,99 @@ func (opts ComparisonOptions) CompareDictation(planPath, recordsPath string) (*C
 		}
 		results[i][rec.RouteID] = row
 	}
+	report, err := opts.summarize(plan, results)
+	if err != nil {
+		return nil, err
+	}
+	if opts.TextPolicy {
+		report.AfterTextPolicy, err = opts.summarize(plan, filtered)
+		if err != nil {
+			return nil, err
+		}
+	}
+	return report, nil
+}
+
+type textSignature struct {
+	exact, normalized [sha256.Size]byte
+}
+
+func signature(text string) *textSignature {
+	return &textSignature{
+		exact:      sha256.Sum256([]byte(text)),
+		normalized: sha256.Sum256([]byte(transcriptmetrics.Normalize(text, transcriptmetrics.DefaultNormalizeOptions()))),
+	}
+}
+
+func (d *TextDrift) add(base, row outcome) string {
+	if base.text.exact == row.text.exact {
+		return "unchanged"
+	}
+	d.Changed++
+	if base.errors == row.errors {
+		d.EqualErrors++
+	}
+	if base.text.normalized == row.text.normalized {
+		return "same_normalized_text"
+	}
+	d.NormalizedChanged++
+	return "normalized_text_changed"
+}
+
+type outcome struct {
+	text       *textSignature
+	path       transcriptmetrics.WordPath
+	background *transcriptmetrics.BackgroundOverlap
+	rule       string
+	rawErrors  int
+	floor      *int
+	repetition *transcriptmetrics.Repetition
+	alignment  transcriptmetrics.WERResult
+	errors     int
+	latency    float64
+}
+
+func (opts ComparisonOptions) scoreRecord(sensors evidence.SensorConfig, rec ProducerRecord, background string) (outcome, error) {
+	result, err := EvaluateProducerRecord(sensors, rec)
+	if err != nil {
+		return outcome{}, err
+	}
+	var row outcome
+	if opts.TextDrift {
+		row.text = signature(rec.HypothesisText)
+	}
+	if opts.PairedCases && background != "" {
+		overlap := transcriptmetrics.CompareBackground(rec.ReferenceText, background, rec.HypothesisText)
+		row.background = &overlap
+	}
+	if wer := result.Dictation; wer != nil {
+		row.alignment, row.errors = *wer, wer.Total()
+		if opts.WordOverlap {
+			row.path = transcriptmetrics.ReferencePath(rec.ReferenceText, rec.HypothesisText)
+		}
+		if opts.FilterBound {
+			floor := transcriptmetrics.FilterFloor(rec.ReferenceText, rec.HypothesisText)
+			row.floor = &floor
+		}
+		if opts.PairedCases {
+			row.repetition = transcriptmetrics.CompareRepetition(rec.ReferenceText, rec.HypothesisText)
+			if row.repetition != nil && !opts.PhraseDeltas {
+				row.repetition.MaxExtraCopies, row.repetition.MaxMissingCopies = 0, 0
+			}
+		}
+	} else {
+		idx := slices.IndexFunc(result.Readings, func(r evidence.Reading) bool { return r.Metric == "false_insertion" })
+		if !rec.NoTarget || idx < 0 {
+			return outcome{}, fmt.Errorf("missing dictation score")
+		}
+		row.errors = int(result.Readings[idx].Value)
+	}
+
+	return row, nil
+}
+
+func (opts ComparisonOptions) summarize(plan cohort, results []map[string]outcome) (*ComparisonReport, error) {
+	var err error
 	groups := map[string]map[string]*comparison{}
 	bySource := map[string]map[string]*SourceComparison{}
 	for i, c := range plan.Cases {
@@ -175,6 +362,7 @@ func (opts ComparisonOptions) CompareDictation(planPath, recordsPath string) (*C
 				g[route] = &comparison{}
 			}
 			a := g[route]
+			a.addSuppression(row, c.NoTarget)
 			if row.latency > 0 {
 				a.latencies = append(a.latencies, row.latency)
 			}
@@ -183,6 +371,18 @@ func (opts ComparisonOptions) CompareDictation(planPath, recordsPath string) (*C
 				a.Insertions += row.errors
 			} else {
 				a.Positive++
+				if opts.WordOverlap {
+					if a.WordOverlap == nil {
+						a.WordOverlap = &transcriptmetrics.WordOverlap{}
+					}
+					a.WordOverlap.Add(results[i][plan.Baseline].path, row.path)
+				}
+				if row.floor != nil {
+					if a.FilterFloor == nil {
+						a.FilterFloor = new(int)
+					}
+					*a.FilterFloor += *row.floor
+				}
 				a.Words += row.alignment.RefWords
 				a.Substitutions += row.alignment.Substitutions
 				a.WordInsertions += row.alignment.Insertions
@@ -197,8 +397,25 @@ func (opts ComparisonOptions) CompareDictation(planPath, recordsPath string) (*C
 			}
 			base := results[i][plan.Baseline]
 			baseline := base.errors
+			var change string
+			if opts.TextDrift {
+				if a.TextDrift == nil {
+					a.TextDrift = &TextDrift{}
+				}
+				change = a.TextDrift.add(base, row)
+			}
 			if opts.PairedCases {
-				detail := CaseDifference{Key: c.Key, NoTarget: c.NoTarget, Words: row.alignment.RefWords, Errors: row.errors, ErrorDelta: row.errors - baseline}
+				detail := CaseDifference{
+					TextChange:     change,
+					Background:     row.background,
+					Substitutions:  row.alignment.Substitutions,
+					WordInsertions: row.alignment.Insertions,
+					Deletions:      row.alignment.Deletions,
+					FilterFloor:    row.floor, Repetition: row.repetition, Key: c.Key, NoTarget: c.NoTarget, Words: row.alignment.RefWords, Errors: row.errors, ErrorDelta: row.errors - baseline}
+				if row.rule != "" {
+					delta := row.errors - row.rawErrors
+					detail.Rule, detail.PolicyDelta = row.rule, &delta
+				}
 				if base.latency > 0 && row.latency > 0 {
 					delta := row.latency - base.latency
 					detail.LatencyDeltaMs = &delta
@@ -215,7 +432,16 @@ func (opts ComparisonOptions) CompareDictation(planPath, recordsPath string) (*C
 				}
 				summary := routes[route]
 				summary.Variants++
-				summary.ErrorDelta += row.errors - baseline
+				delta := row.errors - baseline
+				summary.ErrorDelta += delta
+				if opts.PairedCases {
+					if summary.Regressions == nil {
+						summary.Regressions = &RegressionCost{}
+					}
+					cost := summary.Regressions
+					cost.Total += max(0, delta)
+					cost.WorstVariant = max(cost.WorstVariant, delta)
+				}
 				if row.errors < baseline {
 					summary.Better++
 				} else if row.errors > baseline {
@@ -250,8 +476,24 @@ func (opts ComparisonOptions) CompareDictation(planPath, recordsPath string) (*C
 	if plan.RoutePlatforms != nil {
 		scope = "cross_platform_accuracy"
 	}
+	var transfer *TransferReport
+	if opts.TransferSHA256 != "" {
+		transfer, err = plan.transferReport(groups, opts.TransferSHA256)
+		if err != nil {
+			return nil, err
+		}
+	}
+	var influence map[string]SpeechInfluence
+	if opts.SourceInfluence {
+		influence, err = plan.speechInfluence(bySource)
+		if err != nil {
+			return nil, err
+		}
+	}
 	return &ComparisonReport{
-		Scope: scope, Baseline: plan.Baseline, Platform: plan.Platform, RoutePlatforms: plan.RoutePlatforms,
+		Influence: influence,
+		Transfer:  transfer,
+		Scope:     scope, Baseline: plan.Baseline, Platform: plan.Platform, RoutePlatforms: plan.RoutePlatforms,
 		Routes: plan.Routes, Conditions: groups, BySource: bySource,
 	}, nil
 }

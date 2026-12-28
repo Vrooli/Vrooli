@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"sort"
 	"time"
+
+	capacity "github.com/vrooli/vrooli/packages/capacity"
 )
 
 // StatusOptions tunes a status projection.
@@ -82,6 +84,10 @@ type RunSummary struct {
 	Items            int        `json:"items"`
 	Tokens           int        `json:"tokens"`
 	Outcome          string     `json:"outcome"`
+	// FailureKind is why a failed run failed; Peak the most it used (a zero
+	// pool was not measured).
+	FailureKind FailureKind     `json:"failureKind,omitempty"`
+	Peak        capacity.Demand `json:"peak"`
 }
 
 // Status computes the current projection.
@@ -255,7 +261,8 @@ func (s *Store) runningRuns(ctx context.Context) ([]RunSummary, error) {
 // RecentRuns returns the newest execution records first.
 func (s *Store) RecentRuns(ctx context.Context, limit int) ([]RunSummary, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT job_id, kind, owner, model_affinity, started_at,
-		finished_at, estimated_seconds, actual_seconds, items, tokens, outcome
+		finished_at, estimated_seconds, actual_seconds, items, tokens, outcome,
+		failure_kind, peak_ram_bytes, peak_cpu_milli, peak_vram_bytes
 		FROM schedule_runs ORDER BY started_at DESC LIMIT ?`, limit)
 	if err != nil {
 		return nil, fmt.Errorf("read scheduler runs: %w", err)
@@ -269,7 +276,8 @@ func (s *Store) RecentRuns(ctx context.Context, limit int) ([]RunSummary, error)
 			finishedAt sql.NullString
 		)
 		if err := rows.Scan(&run.JobID, &run.Kind, &run.Owner, &run.Model, &startedAt,
-			&finishedAt, &run.EstimatedSeconds, &run.ActualSeconds, &run.Items, &run.Tokens, &run.Outcome); err != nil {
+			&finishedAt, &run.EstimatedSeconds, &run.ActualSeconds, &run.Items, &run.Tokens, &run.Outcome,
+			&run.FailureKind, &run.Peak.RAMBytes, &run.Peak.CPUMilli, &run.Peak.VRAMBytes); err != nil {
 			return nil, err
 		}
 		if run.StartedAt, err = parseTime(startedAt); err != nil {

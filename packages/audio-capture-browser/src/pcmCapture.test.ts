@@ -7,6 +7,36 @@ describe("canonical PCM capture", () => {
     vi.unstubAllGlobals();
   });
 
+  it.each([48_000, 44_100, 16_000])("limits bandwidth before dictation downsampling at %i Hz", async sampleRate => {
+    const node = () => ({ connect: vi.fn(), disconnect: vi.fn() });
+    const source = node();
+    const processor = node();
+    const createBiquadFilter = vi.fn(() => ({ ...node(), frequency: { value: 0 }, Q: { value: 0 }, type: "" }));
+    const context = {
+      sampleRate, createBiquadFilter,
+      createMediaStreamSource: () => source,
+      createScriptProcessor: () => processor,
+      createGain: () => ({ ...node(), gain: { value: 1 } }),
+    } as unknown as AudioContext;
+    const capture = await createCanonicalPcmCapture(context, {} as MediaStream, vi.fn(), 16_000);
+    const filters = createBiquadFilter.mock.results.map(result => result.value);
+    expect(filters).toHaveLength(sampleRate > 16_000 ? 6 : 0);
+    let previous = source;
+    for (const filter of filters) {
+      expect(previous.connect).toHaveBeenCalledWith(filter);
+      expect(filter.type).toBe("lowpass");
+      expect(filter.frequency.value).toBe(8000);
+      previous = filter;
+    }
+    expect(previous.connect).toHaveBeenCalledWith(processor);
+    if (filters.length) {
+      // Cascade gain at the Butterworth cutoff is -3.01 dB.
+      expect(filters.reduce((db, f) => db + f.Q.value, 0)).toBeCloseTo(-3.0103, 3);
+    }
+    capture.stop();
+    for (const filter of filters) expect(filter.disconnect).toHaveBeenCalledOnce();
+  });
+
   it.each([
     { browser: "WebDriver missing AudioWorkletNode", webdriver: true, hasWorklet: true },
     { browser: "a browser without a worklet", webdriver: false, hasWorklet: false },
@@ -115,17 +145,22 @@ describe("canonical PCM capture", () => {
     });
 
     try {
-      const first = createCanonicalPcmCapture(context, {} as MediaStream, vi.fn());
+      const onFrame = vi.fn();
+      const first = createCanonicalPcmCapture(context, {} as MediaStream, onFrame);
       expect(navigator.webdriver).toBe(true);
       expect(addModule).toHaveBeenCalledOnce();
-      await vi.advanceTimersByTimeAsync(49);
-      expect(context.createScriptProcessor).not.toHaveBeenCalled();
-      await vi.advanceTimersByTimeAsync(1);
+      // A live 48 kHz source delivers its first 1024 samples in ~21 ms.
+      const opening = new Float32Array(1024);
+      opening[0] = 0.75;
+      const processor = vi.mocked(context.createScriptProcessor).mock.results[0]?.value;
+      await vi.advanceTimersByTimeAsync(22);
+      processor?.onaudioprocess?.({ inputBuffer: { getChannelData: () => opening } });
+      expect(onFrame.mock.calls).toEqual([[opening, 48_000]]);
       const fallback = await first;
       expect(context.createScriptProcessor).toHaveBeenCalledOnce();
       expect(processorNames).toEqual([]);
       expect(revokeObjectURL).not.toHaveBeenCalled();
-      await vi.advanceTimersByTimeAsync(950);
+      await vi.advanceTimersByTimeAsync(978);
       expect(revokeObjectURL).toHaveBeenCalledOnce();
       fallback.stop();
 
@@ -134,6 +169,7 @@ describe("canonical PCM capture", () => {
       // retries the same AudioContext.
       resolveLateLoad();
       await Promise.resolve();
+      await preloadCanonicalPcmCapture(context);
       const retry = await createCanonicalPcmCapture(context, {} as MediaStream, vi.fn());
       expect(addModule).toHaveBeenCalledTimes(2);
       const sources = await Promise.all(moduleSources);
@@ -175,8 +211,14 @@ describe("canonical PCM capture", () => {
     });
     try {
       const onFrame = vi.fn();
+      const cold = await createCanonicalPcmCapture(context, {} as MediaStream, onFrame);
+      await preloadCanonicalPcmCapture(context);
+      expect(worklets).toHaveLength(0);
+      expect(fallback.onaudioprocess).toBeTypeOf("function");
+      cold.stop();
+
       const working = await createCanonicalPcmCapture(context, {} as MediaStream, onFrame);
-      expect(context.createScriptProcessor).toHaveBeenCalledOnce();
+      expect(context.audioWorklet.addModule).toHaveBeenCalledOnce();
       worklets[0]?.port.onmessage?.(portMessage());
       await vi.advanceTimersByTimeAsync(80);
       expect(onFrame).toHaveBeenCalledOnce();
@@ -191,7 +233,7 @@ describe("canonical PCM capture", () => {
       await vi.advanceTimersByTimeAsync(80);
       expect(worklets[1]?.port.onmessage).toBeNull();
       expect(worklets[1]?.disconnect).toHaveBeenCalledOnce();
-      expect(context.createScriptProcessor).toHaveBeenCalledTimes(2);
+      expect(context.createScriptProcessor).toHaveBeenCalledTimes(3);
       queuedWorkletFrame?.(portMessage());
       expect(onFrame).not.toHaveBeenCalled();
       const fallbackFrame = fallback.onaudioprocess;
@@ -234,6 +276,7 @@ describe("canonical PCM capture", () => {
 
     try {
       const onFrame = vi.fn();
+      await preloadCanonicalPcmCapture(context);
       const capture = await createCanonicalPcmCapture(context, {} as MediaStream, onFrame);
       const queuedWorkletFrame = worklets[0]?.port.onmessage;
       expect(fallback.onaudioprocess).toBeTypeOf("function");
@@ -284,6 +327,7 @@ describe("canonical PCM capture", () => {
 
     try {
       const onFrame = vi.fn();
+      await preloadCanonicalPcmCapture(context);
       const capture = await createCanonicalPcmCapture(context, {} as MediaStream, onFrame);
       const queuedWorkletFrame = worklets[0]?.port.onmessage;
       expect(context.createScriptProcessor).toHaveBeenCalledOnce();
@@ -360,6 +404,7 @@ describe("canonical PCM capture", () => {
       revokeObjectURL: vi.fn(),
     });
 
+    await preloadCanonicalPcmCapture(context);
     const capture = await createCanonicalPcmCapture(context, {} as MediaStream, vi.fn());
     expect(stuckSource.disconnect).toHaveBeenCalledBefore(createScriptProcessor);
     expect(failedWorklet.disconnect).toHaveBeenCalledBefore(createScriptProcessor);

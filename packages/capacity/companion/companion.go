@@ -2,8 +2,8 @@
 // separately: telling the capacity broker what this resource currently holds
 // and whether it is working.
 //
-// The observation differs per resource — ollama polls /api/ps, reranker reads
-// its model state, whisper brackets each request at the proxy — and everything
+// The observation differs per resource — ollama polls /api/ps, whisper and
+// reranker bracket requests at the proxy — and everything
 // after the observation is identical: claim on the first non-zero footprint,
 // release when it reaches zero, heartbeat otherwise. That identical half lived
 // in three hand-rolled copies with three different bugs available to it; it
@@ -11,10 +11,9 @@
 //
 // The companion reports presence and activity. It never sets a claim's amount
 // from what it observes: the ledger sizes every rung from the measured
-// footprint (internal/capacity sizing.go, kernel.Sized), and the maintenance
-// sweep records those measurements. An amount changes only when the owner
-// chooses a rung (degrade/upshift verbs, or an exact owner reservation) or at
-// re-admission.
+// footprint (internal/capacity sizing.go, kernel.Sized). A dynamic model
+// owner can also request correction from independent, fresh process evidence
+// under its reservation lock. Only the broker decides whether to change it.
 //
 // Two properties are load-bearing and are enforced by this package rather than
 // left to each caller:
@@ -30,6 +29,7 @@ package companion
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"path/filepath"
@@ -82,6 +82,15 @@ type SyncLocker interface {
 	LockSync(ctx context.Context) (func(), error)
 }
 
+// ResidentReconciler is a dynamic model owner whose explicit reservations
+// have their own strict admission path. Its observation is only a lower
+// bound for the broker to verify against fresh process ownership. Shrink
+// is never requested across a reservation handoff.
+type ResidentReconciler interface {
+	SyncLocker
+	ReconcileResident(ctx context.Context, observedBytes int64, allowIdleShrink bool) error
+}
+
 // ObserverFunc adapts a function to Observer.
 type ObserverFunc func(ctx context.Context) (Footprint, error)
 
@@ -103,6 +112,9 @@ type Config struct {
 	ResourceKind string
 	// Observer supplies the resource-specific observation.
 	Observer Observer
+	// RenewOnly is for a resident whose lifecycle owns admission and release.
+	// It never treats a missing ledger row as evidence of unloaded memory.
+	RenewOnly bool
 	// Ledger is the host capacity ledger. Run defaults it to the host's; nil
 	// reaching New is a programming error, not a runtime one.
 	Ledger Ledger
@@ -229,8 +241,11 @@ func New(cfg Config) (*Runner, error) {
 	if kind := resourceKind(cfg.ResourceKind); kind != "vram" && kind != "ram" && kind != "cpu" {
 		return nil, fmt.Errorf("capacity companion: unsupported resource kind %q", kind)
 	}
-	if cfg.Observer == nil {
+	if cfg.Observer == nil && !cfg.RenewOnly {
 		return nil, fmt.Errorf("capacity companion: an observer is required")
+	}
+	if cfg.Observer != nil && cfg.RenewOnly {
+		return nil, fmt.Errorf("capacity companion: a renewal-only companion cannot reconcile an observer")
 	}
 	if cfg.Ledger == nil {
 		return nil, fmt.Errorf("capacity companion: a ledger is required")
@@ -275,11 +290,28 @@ func (r *Runner) parentGone() bool {
 // SyncOnce reconciles the ledger against one observation. Errors skip dependent
 // ledger actions while resource work continues.
 func (r *Runner) SyncOnce(ctx context.Context) {
+	if err := r.syncOnce(ctx); err != nil {
+		r.logf("%v", err)
+	}
+}
+
+// A long-running companion retries on its next tick. A one-shot caller needs
+// to know whether this pass actually succeeded.
+func (r *Runner) syncOnce(ctx context.Context) error {
+	if r.cfg.RenewOnly {
+		if r.parentGone() {
+			return nil
+		}
+		reporter := Reporter{Resource: r.cfg.Resource, ResourceKind: r.cfg.ResourceKind, GPUIndex: r.cfg.GPUIndex, Ledger: r.cfg.Ledger}
+		if err := reporter.Heartbeat(ctx); err != nil {
+			return fmt.Errorf("renewal skipped: %w", err)
+		}
+		return nil
+	}
 	if locker, ok := r.cfg.Observer.(SyncLocker); ok {
 		unlock, err := locker.LockSync(ctx)
 		if err != nil {
-			r.logf("reservation synchronization lock unavailable, leaving the ledger unchanged: %v", err)
-			return
+			return fmt.Errorf("reservation synchronization lock unavailable, leaving the ledger unchanged: %w", err)
 		}
 		defer unlock()
 	}
@@ -287,36 +319,40 @@ func (r *Runner) SyncOnce(ctx context.Context) {
 	if err != nil {
 		// Could not tell. Leaving the ledger alone is the only safe answer:
 		// treating "unknown" as "zero" would release a live reservation.
-		r.logf("observation unavailable, leaving the ledger unchanged: %v", err)
-		return
+		return fmt.Errorf("observation unavailable, leaving the ledger unchanged: %w", err)
 	}
 
 	active, err := r.activeClaim(ctx)
 	if err != nil {
-		r.logf("ledger unavailable, skipping mutations: %v", err)
-		return
+		return fmt.Errorf("ledger unavailable, skipping mutations: %w", err)
 	}
 	if footprint.Bytes <= 0 {
 		if active == nil {
-			return
+			return nil
 		}
 		if active.Status == "degraded" && active.AmountBytes <= 0 {
 			// The resource is alive at a zero-memory rung (degraded to CPU).
 			// Keep the claim (and its mode state) warm so the broker's upshift
 			// pass can climb it back when headroom returns.
-			r.heartbeat(ctx, active.ClaimID, active.Generation)
-			return
+			if r.heartbeat(ctx, active.ClaimID, active.Generation) == nil {
+				return fmt.Errorf("failed to renew degraded claim %s", active.ClaimID)
+			}
+			return nil
 		}
-		r.release(ctx, active.ClaimID)
-		return
+		if !r.release(ctx, active.ClaimID) {
+			return fmt.Errorf("failed to release claim %s", active.ClaimID)
+		}
+		return nil
+	}
+	if owner, ok := r.cfg.Observer.(ResidentReconciler); ok {
+		return r.syncResident(ctx, owner, footprint, active)
 	}
 	if footprint.AdmissionRequired && active != nil && active.AmountBytes < footprint.Bytes {
 		if footprint.ObservedBytes > 0 {
-			r.logf("reservation needs %d bytes but the active claim has %d while %d bytes are resident; refusing an unadmitted resize", footprint.Bytes, active.AmountBytes, footprint.ObservedBytes)
-			return
+			return fmt.Errorf("reservation needs %d bytes but the active claim has %d while %d bytes are resident; refusing an unadmitted resize", footprint.Bytes, active.AmountBytes, footprint.ObservedBytes)
 		}
 		if !r.release(ctx, active.ClaimID) {
-			return
+			return fmt.Errorf("failed to release undersized claim %s", active.ClaimID)
 		}
 		active = nil
 		r.invalidateActiveClaim()
@@ -333,7 +369,9 @@ func (r *Runner) SyncOnce(ctx context.Context) {
 		if activity == "" {
 			activity = active.ActivityState
 		}
-		r.release(ctx, active.ClaimID)
+		if !r.release(ctx, active.ClaimID) {
+			return fmt.Errorf("failed to replace claim %s", active.ClaimID)
+		}
 		active = r.claim(ctx, footprint)
 	default:
 		// The amount stays what the ledger granted. Use above it is still
@@ -341,9 +379,68 @@ func (r *Runner) SyncOnce(ctx context.Context) {
 		// and the footprint it leaves sizes the rung at re-admission.
 		active = r.heartbeat(ctx, active.ClaimID, active.Generation)
 	}
-	if activity != "" && active != nil {
-		r.activity(ctx, active.ClaimID, active.Generation, activity)
+	if active == nil {
+		return fmt.Errorf("failed to establish or renew %s claim", r.cfg.Resource)
 	}
+	if activity != "" {
+		return r.activity(ctx, active.ClaimID, active.Generation, activity)
+	}
+	return nil
+}
+
+// The API reports only model bytes. Equality can still hide process
+// overhead. A larger claim only needs a new probe when the host sweep
+// disagrees, or an idle model might have left the device.
+func needsResidentCheck(f Footprint, active *LedgerClaim) bool {
+	if f.ObservedBytes <= 0 {
+		return false
+	}
+	if active == nil {
+		return true
+	}
+	if active.Status != "granted" {
+		return false
+	}
+	if active.AmountBytes <= f.ObservedBytes || active.ObservedBytes > active.AmountBytes {
+		return true
+	}
+	return !f.AdmissionRequired && active.ActivityState == ActivityIdle && active.ObservedBytes < active.AmountBytes
+}
+
+// syncResident never converts a pending model reservation into a grant.
+// Confirmation owns admission of future bytes. A failed measurement still
+// renews the existing lease, and a missing lease needs positive owner proof.
+func (r *Runner) syncResident(ctx context.Context, owner ResidentReconciler, f Footprint, active *LedgerClaim) error {
+	var correctionErr error
+	if needsResidentCheck(f, active) {
+		r.invalidateActiveClaim()
+		if err := owner.ReconcileResident(ctx, f.ObservedBytes, !f.AdmissionRequired); err != nil {
+			correctionErr = fmt.Errorf("resident correction unavailable: %w", err)
+		} else {
+			current, err := r.activeClaim(ctx)
+			if err != nil {
+				return fmt.Errorf("read corrected claim: %w", err)
+			}
+			if current == nil || (active != nil && current.ClaimID != active.ClaimID) || current.AmountBytes < f.ObservedBytes {
+				return errors.New("claim changed during resident correction, retrying next pass")
+			}
+			active = current
+		}
+	}
+	if active == nil {
+		return correctionErr
+	}
+	if f.AdmissionRequired && active.AmountBytes < f.Bytes {
+		r.logf("reservation needs %d bytes, renewing existing %d bytes pending strict admission", f.Bytes, active.AmountBytes)
+	}
+	renewed := r.heartbeat(ctx, active.ClaimID, active.Generation)
+	if renewed == nil {
+		return errors.Join(correctionErr, fmt.Errorf("failed to renew resident claim %s", active.ClaimID))
+	}
+	if f.Activity != "" {
+		return errors.Join(correctionErr, r.activity(ctx, renewed.ClaimID, renewed.Generation, f.Activity))
+	}
+	return correctionErr
 }
 
 // driftedFromDeclaration reports whether a granted claim carries a different
@@ -552,14 +649,12 @@ func (r *Runner) release(ctx context.Context, claimID string) bool {
 	return true
 }
 
-func (r *Runner) activity(ctx context.Context, claimID string, generation int64, state string) {
-	if strings.TrimSpace(claimID) == "" {
-		return
-	}
+func (r *Runner) activity(ctx context.Context, claimID string, generation int64, state string) error {
+	defer r.invalidateActiveClaim()
 	if _, err := r.cfg.Ledger.Activity(ctx, claimID, generation, state); err != nil {
-		r.logf("activity failed; skipping subsequent ledger actions: %v", err)
+		return fmt.Errorf("activity failed; skipping subsequent ledger actions: %w", err)
 	}
-	r.invalidateActiveClaim()
+	return nil
 }
 
 func (r *Runner) logf(format string, args ...any) {

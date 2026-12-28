@@ -4,6 +4,7 @@
 package speaker
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -31,7 +32,7 @@ func NewStreamStages(ctx context.Context, cfg sttpipeline.SpeakerConfig, client 
 	if !cfg.Enabled || cfg.Mode == "off" {
 		return nil, nil
 	}
-	extractor := NewExtraction(ctx, cfg, client)
+	extractor := streamExtraction(ctx, cfg, client, logger)
 	return &verification{
 		cfg: cfg, client: client, state: sttpipeline.NewSessionSpeakerState(cfg), logger: logger,
 		extractionUnavailable: cfg.ExtractionEnabled && extractor == nil,
@@ -61,9 +62,18 @@ func (s *verification) AllowMissingAudio() bool {
 	return s.cfg.Mode == "advisory" || s.cfg.FallbackWithoutVerification
 }
 
-// EvaluateBatch applies the verifier's terminal verdict to a complete upload.
-// The streaming accumulator can wait for more voiced audio; a batch cannot.
-func EvaluateBatch(ctx context.Context, cfg sttpipeline.SpeakerConfig, client *sttpipeline.SpeakerClient, audio []byte) egress.SpeakerVerdict {
+// EvaluateBatch selects and verifies one complete upload. A successful
+// extraction has already verified the exact selected PCM at this threshold.
+// Keep that proof local to this call. Streaming still verifies each final span.
+func EvaluateBatch(ctx context.Context, cfg sttpipeline.SpeakerConfig, client *sttpipeline.SpeakerClient, audio []byte) ([]byte, egress.SpeakerVerdict) {
+	var extractionErr error
+	if extractor := newExtraction(cfg, client, false); extractor != nil {
+		selected, err := extractor.selectVerified(ctx, audio)
+		if err == nil {
+			return selected.pcm, egress.SpeakerVerdict{Allowed: true, Applied: true, Matched: true, Score: selected.proof.Score, Threshold: selected.proof.Threshold}
+		}
+		extractionErr = err
+	}
 	decision := sttpipeline.EvaluateSpeaker(ctx, cfg, client, audio)
 	verdict := egress.SpeakerVerdict{
 		Allowed: decision.Allowed, Applied: decision.Applied, Matched: decision.Sufficient && decision.Matched,
@@ -79,10 +89,15 @@ func EvaluateBatch(ctx context.Context, cfg sttpipeline.SpeakerConfig, client *s
 		}
 	}
 	verdict.FallbackUsed = verdict.Allowed && !verdict.Applied
-	return verdict
+	if extractionErr != nil && verdict.Allowed {
+		verdict.FallbackUsed = true
+		verdict.Reason = "speaker extraction degraded: " + extractionErr.Error()
+	}
+	return audio, verdict
 }
 
 type extraction struct {
+	logger                 logx.Logger
 	profileIDs             []string
 	threshold              float64
 	client                 *sttpipeline.SpeakerClient
@@ -92,17 +107,24 @@ type extraction struct {
 }
 
 var errNoMatchedSpeaker = errors.New("no enrolled speaker matched the extracted audio")
+var errInsufficientVoice = fmt.Errorf("%w: insufficient voiced audio", errNoMatchedSpeaker)
+var errBelowThreshold = fmt.Errorf("%w: below verification threshold", errNoMatchedSpeaker)
 var errWindowTooShort = errors.New("speaker extraction window cannot meet the resource's minimum voiced duration")
 var errVocalsOnlySeparator = errors.New("target speaker extraction is unavailable with the vocals/accompaniment separator")
 var errNoSpeakerSeparator = errors.New("the speaker runtime reports no target extraction model")
 
 // NewExtraction builds the target-speaker ingress stage for one session.
 func NewExtraction(ctx context.Context, cfg sttpipeline.SpeakerConfig, client *sttpipeline.SpeakerClient) ingress.TargetExtractor {
-	s := newExtraction(cfg, client, false, true)
+	return streamExtraction(ctx, cfg, client, nil)
+}
+
+func streamExtraction(ctx context.Context, cfg sttpipeline.SpeakerConfig, client *sttpipeline.SpeakerClient, logger logx.Logger) ingress.TargetExtractor {
+	s := newExtraction(cfg, client, true)
 	if s == nil {
 		return nil
 	}
-	// A window costs 1.5 seconds even if extraction can only pass PCM through.
+	s.logger = logger
+	// Buffering a window adds delay even when separation is unavailable.
 	// When the saved policy permits fallback, check metadata once, before
 	// buffering. Each new turn probes again. Verification still runs on egress.
 	if cfg.FallbackWithoutVerification {
@@ -115,23 +137,13 @@ func NewExtraction(ctx context.Context, cfg sttpipeline.SpeakerConfig, client *s
 	return s
 }
 
-// NewBatchExtraction allows an advisory upload to keep verified original audio
-// when separation significantly weakens the same speaker's verification.
-func NewBatchExtraction(cfg sttpipeline.SpeakerConfig, client *sttpipeline.SpeakerClient) ingress.TargetExtractor {
-	s := newExtraction(cfg, client, cfg.Mode == "advisory", false)
-	if s == nil {
-		return nil
-	}
-	return s
-}
-
-func newExtraction(cfg sttpipeline.SpeakerConfig, client *sttpipeline.SpeakerClient, preferVerifiedOriginal, streamWindow bool) *extraction {
+func newExtraction(cfg sttpipeline.SpeakerConfig, client *sttpipeline.SpeakerClient, streamWindow bool) *extraction {
 	if !cfg.Enabled || cfg.Mode == "off" || !cfg.ExtractionEnabled || len(cfg.ProfileIDs) == 0 || client == nil {
 		return nil
 	}
 	return &extraction{
 		profileIDs: cfg.ProfileIDs, threshold: cfg.Threshold,
-		client: client, preferVerifiedOriginal: preferVerifiedOriginal, streamWindow: streamWindow,
+		client: client, preferVerifiedOriginal: cfg.Mode == "advisory", streamWindow: streamWindow,
 	}
 }
 
@@ -158,22 +170,69 @@ func (s *extraction) modelInfo(ctx context.Context) (*sttpipeline.SpeakerResourc
 }
 
 func (s *extraction) Extract(ctx context.Context, pcm []byte) ([]byte, error) {
+	start := time.Now()
+	selected, err := s.selectVerified(ctx, pcm)
+	if s.logger != nil && err != nil && ctx.Err() == nil {
+		// Record only bounded categories. Backend errors can include enrollment
+		// identifiers, so never interpolate the error or the response body.
+		reason := "unavailable"
+		switch {
+		case errors.Is(err, errWindowTooShort):
+			reason = "short_window"
+		case errors.Is(err, errInsufficientVoice):
+			reason = "insufficient_voice"
+		case errors.Is(err, errBelowThreshold):
+			reason = "below_threshold"
+		case errors.Is(err, errNoMatchedSpeaker):
+			reason = "no_match"
+		case errors.Is(err, errVocalsOnlySeparator), errors.Is(err, errNoSpeakerSeparator):
+			reason = "unsupported"
+		}
+		s.logger.Printf("event=speaker_extraction_fallback reason=%s samples=%d elapsed_ms=%d",
+			reason, len(pcm)/audioformat.CanonicalBytesPerSample, time.Since(start).Milliseconds())
+	}
+	return selected.pcm, err
+}
+
+type verifiedAudio struct {
+	pcm   []byte
+	proof sttpipeline.SpeakerVerifyResult
+}
+
+func (s *extraction) selectVerified(ctx context.Context, pcm []byte) (verifiedAudio, error) {
 	info, err := s.modelInfo(ctx)
 	if err != nil {
-		return nil, err
+		return verifiedAudio{}, err
 	}
 	if s.streamWindow {
 		samples := len(pcm) / audioformat.CanonicalBytesPerSample
 		if float64(samples)/audioformat.CanonicalSampleRate < info.MinVerifyVoicedSeconds {
-			return nil, errWindowTooShort
+			return verifiedAudio{}, errWindowTooShort
 		}
 	}
 	wav := audioformat.WAVFromCanonicalPCM(pcm)
+	// Preserve the furthest completed stage when every candidate fails.
+	rejection := errNoMatchedSpeaker
 	var unavailable error
-	for _, profileID := range s.profileIDs {
-		result, err := s.client.Extract(ctx, wav, profileID, true)
+	var batch []*sttpipeline.SpeakerExtractionResult
+	if s.streamWindow && info.StreamExtractionBatch && len(s.profileIDs) > 1 && len(s.profileIDs) <= sttpipeline.MaxSpeakerBatchProfiles && len(pcm) <= ingress.DefaultExtractionWindowBytes {
+		batch, err = s.client.ExtractWindows(ctx, wav, s.profileIDs)
+		if err != nil {
+			return verifiedAudio{}, err
+		}
+	}
+	for i, profileID := range s.profileIDs {
+		var result sttpipeline.SpeakerExtractionResult
+		if batch == nil {
+			result, err = s.client.Extract(ctx, wav, profileID, true)
+		} else if batch[i] == nil {
+			unavailable = errors.New("speaker enrollment unavailable")
+			continue
+		} else {
+			result = *batch[i]
+		}
 		if ctx.Err() != nil {
-			return nil, ctx.Err()
+			return verifiedAudio{}, ctx.Err()
 		}
 		if err != nil {
 			unavailable = err
@@ -191,7 +250,7 @@ func (s *extraction) Extract(ctx context.Context, pcm []byte) ([]byte, error) {
 		// policy threshold before replacing any of the caller's audio.
 		proof, err := s.client.Verify(ctx, audioformat.WAVFromCanonicalPCM(result.Audio), profileID, s.threshold)
 		if ctx.Err() != nil {
-			return nil, ctx.Err()
+			return verifiedAudio{}, ctx.Err()
 		}
 		if errors.Is(err, sttpipeline.ErrInvalidSpeakerProof) {
 			continue
@@ -201,33 +260,38 @@ func (s *extraction) Extract(ctx context.Context, pcm []byte) ([]byte, error) {
 			continue
 		}
 		if !proof.Matched {
+			if proof.Sufficient {
+				rejection = errBelowThreshold
+			} else if rejection == errNoMatchedSpeaker {
+				rejection = errInsufficientVoice
+			}
 			continue
 		}
 		if s.preferVerifiedOriginal && calibratedFidelityVerification(proof) &&
-			info.Backend == "speechbrain" && info.ExtractionModel == "speechbrain/sepformer-wsj02mix" {
-			preferred := s.verifiedOriginalPreferred(ctx, wav, profileID, proof.Score)
+			info.Backend == "speechbrain" && info.ExtractionModel == "speechbrain/sepformer-wsj02mix" && !bytes.Equal(pcm, result.Audio) {
+			original, preferred := s.verifiedOriginalPreferred(ctx, wav, profileID, proof.Score)
 			if ctx.Err() != nil {
-				return nil, ctx.Err()
+				return verifiedAudio{}, ctx.Err()
 			}
 			if preferred {
-				return pcm, nil
+				return verifiedAudio{pcm, original}, nil
 			}
 		}
-		return result.Audio, nil
+		return verifiedAudio{result.Audio, proof}, nil
 	}
 	if unavailable != nil {
-		return nil, unavailable
+		return verifiedAudio{}, unavailable
 	}
-	return nil, errNoMatchedSpeaker
+	return verifiedAudio{}, rejection
 }
 
 func calibratedFidelityVerification(proof sttpipeline.SpeakerVerifyResult) bool {
 	return proof.Backend == "speechbrain" && proof.Model == "speechbrain/spkrec-ecapa-voxceleb" && proof.VadModel == "silero"
 }
 
-func (s *extraction) verifiedOriginalPreferred(ctx context.Context, wav []byte, profileID string, extractedScore float64) bool {
+func (s *extraction) verifiedOriginalPreferred(ctx context.Context, wav []byte, profileID string, extractedScore float64) (sttpipeline.SpeakerVerifyResult, bool) {
 	original, err := s.client.Verify(ctx, wav, profileID, s.threshold)
 	const minimumOriginalScoreAdvantage = 0.10
-	return err == nil && calibratedFidelityVerification(original) && original.Matched &&
+	return original, err == nil && calibratedFidelityVerification(original) && original.Matched &&
 		original.Score >= extractedScore+minimumOriginalScoreAdvantage
 }

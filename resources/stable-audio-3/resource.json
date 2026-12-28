@@ -2,6 +2,9 @@
   "$schema": "../../.vrooli/schemas/resource.schema.json",
   "name": "stable-audio-3",
   "display_name": "Stable Audio 3 Medium",
+  "plain_name": "Sound and music",
+  "job": "make",
+  "sleeps_when_unused": true,
   "description": "Pinned offline Medium music generation; native qualification pending.",
   "driver": "managed-service",
   "cli": {
@@ -561,7 +564,7 @@
     },
     {
       "name": "upstream",
-      "host": 18896,
+      "host": 18898,
       "container": 8880
     }
   ],

@@ -39,6 +39,7 @@ func scriptedProvider(errAt int, texts ...string) *sttmocks.FakeProvider {
 // OverlapAgree's committedAudioBytes advance.
 type scriptedHypothesis struct {
 	text      string
+	partial   bool
 	wordEnds  []float64 // seconds, one per whitespace-delimited word in text
 	receivedN *int      // optional: incremented with len(req.Audio) every call
 	gotAudio  *[][]byte // optional: appends a copy of req.Audio on every call
@@ -79,7 +80,7 @@ func scriptedWordsProvider(scripts ...scriptedHypothesis) *sttmocks.FakeProvider
 			}
 			out[k] = sttchain.TimedWord{Word: w, Start: start, End: end, Prob: 0.9}
 		}
-		return &sttchain.Result{Text: s.text, Words: out, Tier: sttchain.TierLocal, ProviderID: "whisper", ModelID: "base"}, nil
+		return &sttchain.Result{Text: s.text, Words: out, WordTimingsPartial: s.partial, Tier: sttchain.TierLocal, ProviderID: "whisper", ModelID: "base"}, nil
 	}
 	return p
 }
@@ -127,6 +128,15 @@ func TestOverlapAgree_GrowingBufferCommitsDuringStream(t *testing.T) {
 	require.GreaterOrEqual(t, len(segs), 2, "at least two Segments must arrive BEFORE Done (incremental commits)")
 	require.Equal(t, "hello world how", strings.TrimSpace(strings.Join(segs, "")), "segments reconstruct the committed text")
 	require.Equal(t, "hello world how", final)
+	// The first agreement covers only "hello" from "hello world". All
+	// subsequent windows reuse that PCM. Neither a prefix nor a suffix
+	// can use the whole growing window as speaker evidence.
+	for _, event := range got {
+		if seg := event.Segment; seg != nil {
+			require.Empty(t, seg.Audio)
+			require.Zero(t, seg.EndSample)
+		}
+	}
 }
 
 // TestOverlapAgree_NoReEmissionAcrossCommits asserts the concatenation of
@@ -962,24 +972,55 @@ func intToString(n int) string {
 
 func TestOverlapPostForceRepetitionExtendsPastRetainedAudio(t *testing.T) {
 	for _, tc := range []struct {
-		name string
-		end  float64
-		want string
+		name    string
+		silence int
+		end     float64
+		partial bool
+		want    string
 	}{
-		{"within retained tail", .2, "Never cancel"},
-		{"extends into new audio", .7, "Never cancel cancel"},
-		{"outside recording", 2, "Never cancel"},
+		{"pause within retained tail", 200, .2, false, "Never cancel"},
+		{"pause extends into new audio", 200, .7, false, "Never cancel cancel"},
+		{"release with partial timing", 0, .7, true, "Never cancel"},
+		{"release at retained edge", 0, .3, false, "Never cancel"},
+		{"release within retained tail", 0, .2, false, "Never cancel"},
+		{"release extends into new audio", 0, .7, false, "Never cancel cancel"},
+		{"release outside recording", 0, 2, false, "Never cancel"},
+		{"pause outside recording", 200, 2, false, "Never cancel"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			prov := scriptedWordsProvider(
 				scriptedHypothesis{text: "Never cancel", wordEnds: []float64{.3, .6}},
-				scriptedHypothesis{text: "cancel", wordEnds: []float64{tc.end}},
+				scriptedHypothesis{text: "cancel", wordEnds: []float64{tc.end}, partial: tc.partial},
 				scriptedHypothesis{text: "", wordEnds: nil},
 			)
 			strat := &strategy.OverlapAgree{Provider: prov, Trigger: strategy.TriggerVAD, WindowMs: 200, AdvanceMs: 100, CommitRuns: 2, SilenceMs: 200, MaxWindowMs: 1000}
-			events := runStrategy(t, t.Context(), strat, sttchain.StreamStart{}, vadChunks(16000, [2]int{1200, 0}, [2]int{450, 200}))
-			_, _, final := segmentsAndFinal(t, events)
+			events := runStrategy(t, t.Context(), strat, sttchain.StreamStart{}, vadChunks(16000, [2]int{1200, 0}, [2]int{450, tc.silence}))
+			segments, _, final := segmentsAndFinal(t, events)
+			require.Equal(t, tc.want, strings.TrimSpace(strings.Join(segments, "")))
 			require.Equal(t, tc.want, final)
+		})
+	}
+}
+
+func TestOverlapAgree_RetainsAudioOnInvalidWordTimeline(t *testing.T) {
+	for name, ends := range map[string][]float64{
+		"outside request": {.05, .21},
+		"reversed":        {.15, .1},
+		"zero duration":   {.05, .05},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var calls [][]byte
+			h := scriptedHypothesis{text: "keep going", wordEnds: ends, gotAudio: &calls}
+			strat := &strategy.OverlapAgree{
+				Provider: scriptedWordsProvider(h, h, h, h), Trigger: strategy.TriggerStopwatch,
+				WindowMs: useWindowMs, AdvanceMs: useWindowMs, CommitRuns: 2,
+				SampleRate: 16000, UseWordTimestampAdvance: true,
+			}
+			got := runStrategy(t, context.Background(), strat, sttchain.StreamStart{}, chunksOfWindows(3, useWindowMs, 0))
+			_, _, final := segmentsAndFinal(t, got)
+			require.Equal(t, "keep going", final)
+			require.GreaterOrEqual(t, len(calls), 3)
+			require.Len(t, calls[2], 3*16000*2*useWindowMs/1000)
 		})
 	}
 }

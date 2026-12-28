@@ -113,8 +113,7 @@ func Run(options CommandOptions, args []string) error {
 		return err
 	}
 	if *once {
-		runner.SyncOnce(context.Background())
-		return nil
+		return runner.syncOnce(context.Background())
 	}
 
 	// A companion is a reporter, not a supervisor: it stops when asked and

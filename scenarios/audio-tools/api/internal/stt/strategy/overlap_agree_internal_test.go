@@ -170,3 +170,17 @@ func TestGrowingAgreementMatchesWholeWords(t *testing.T) {
 	_, _, ok = mergeAgreed("go", "gone")
 	require.False(t, ok)
 }
+
+func TestAgreementPreservesLayoutWithoutAcceptingUnrelatedText(t *testing.T) {
+	for _, pair := range [][2]string{{"你好", "世界"}, {"1. Build", "2. Deploy"}} {
+		merged, tail, ok := mergeAgreed(pair[0], pair[1])
+		require.False(t, ok)
+		require.Empty(t, tail)
+		require.Equal(t, pair[0], merged)
+	}
+	const draft = "1. Build\n2. Deploy\n3. Verify"
+	require.Equal(t, "1. Build\n2. Deploy", longestAgreedPrefix([]string{draft, draft}, 2, 4))
+	merged, _, ok := mergeAgreed("1. Build", draft)
+	require.True(t, ok)
+	require.Equal(t, draft, merged)
+}

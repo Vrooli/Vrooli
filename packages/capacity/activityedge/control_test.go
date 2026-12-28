@@ -167,6 +167,9 @@ func TestDrainWaitsForIdleReportAlreadyQueuedByDebounce(t *testing.T) {
 		t.Fatalf("drain returned before the queued idle report completed: %v", err)
 	case <-time.After(20 * time.Millisecond):
 	}
+	if tr.gateState() != gateDraining {
+		t.Error("wake gate opened before the pending idle report completed")
+	}
 	close(releaseIdle)
 	select {
 	case err := <-drainDone:
@@ -175,6 +178,9 @@ func TestDrainWaitsForIdleReportAlreadyQueuedByDebounce(t *testing.T) {
 		}
 	case <-time.After(time.Second):
 		t.Fatal("drain did not finish after idle report completion")
+	}
+	if tr.gateState() != gateDrained {
+		t.Error("settled worker unavailable for governed wake")
 	}
 }
 

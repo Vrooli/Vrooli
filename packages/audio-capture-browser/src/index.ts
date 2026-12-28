@@ -2,6 +2,8 @@ export * from "./streamIdentity";
 export { digestAudioBlobInWorker } from "./audioDigest";
 export * from "./turnJournal";
 export * from "./retiredRecording";
+export { LocalRecordingReview } from "./LocalRecordingReview";
+export { REVIEW_CHANGED } from "./recordingReview";
 export * from "./pcm";
 export * from "./pcmCapture";
 export * from "./duplexAudio";
@@ -72,3 +74,7 @@ export type {
   TTSCorePlaybackEvent,
   UseTextToSpeechCoreOptions,
 } from "./tts/useTextToSpeechCore";
+export * from "./dictationFormatting";
+export * from "./dictationSnippets";
+export * from "./selectionCommand";
+export * from "./spellingMemory";

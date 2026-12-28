@@ -25,10 +25,22 @@ func SmokeWAV() []byte { return smokeWAV }
 // Summarize and TTS steps.
 func SmokeText() string { return smokeText }
 
+// QualitySpeechReference is the ground-truth transcript of the bundled
+// quality_speech.wav clip. Kept beside the fixture so WER grading and the
+// fixture audio can never drift apart silently.
+const QualitySpeechReference = "the quick brown fox jumps"
+
+// QualitySpeechWERThreshold is the pass ceiling for the clean-speech fixture's
+// normalized WER. It is deliberately lenient: diagnostics grade a live model
+// on a tiny clip, so the goal is catching gross transcription breakage
+// (empty/garbage output), not benchmarking accuracy — full corpus grading is
+// the Dictation Studio eval harness's job (decision D2). Documented in
+// docs/reference/eval-harness.md.
+const QualitySpeechWERThreshold = 0.34
+
 // QualitySpeechWAV returns the bundled ~2s 16 kHz mono clean-speech clip
 // ("The quick brown fox jumps.") the quality-smoke layer grades by WER. It
-// is TTS-generated and trimmed; the reference transcript and WER threshold
-// live with the fixture definition in the diagnostics package.
+// is TTS-generated and trimmed.
 func QualitySpeechWAV() []byte { return qualitySpeechWAV }
 
 // QualitySilenceWAV returns the bundled ~1.2s 16 kHz mono digital-silence

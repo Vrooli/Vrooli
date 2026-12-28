@@ -1,1 +1,0 @@
-import{j as a}from"./main-C1GJ_CSy.js";function l({rows:e=4,label:r="Loading…"}){return a.jsx("div",{role:"status","aria-live":"polite","aria-label":r,className:"flex flex-col gap-2",children:Array.from({length:e}).map((o,i)=>a.jsx("div",{className:"h-9 animate-pulse rounded-control bg-app-surface-muted","aria-hidden":"true"},i))})}export{l as L};

@@ -298,7 +298,7 @@ func TestManagedPromptStaysInBody(t *testing.T) {
 	}))
 	defer srv.Close()
 	engine := audioformat.New(audioformat.WithFfmpegProbe(func() bool { return false }))
-	_, err := transcribeBytes(context.Background(), srv.URL+"/asr?output=json", srv.Client(), activityedge.NewWhisperInferenceClient(t.TempDir()), engine, []byte{1, 0, 2, 0}, "pcm_s16le", "en", "Vrooli", false)
+	_, err := transcribeBytes(context.Background(), srv.URL+"/asr?output=json", srv.Client(), whisperTransport{managed: activityedge.NewWhisperInferenceClient(t.TempDir())}, engine, []byte{1, 0, 2, 0}, "pcm_s16le", "en", "Vrooli", false)
 	require.NoError(t, err)
 }
 

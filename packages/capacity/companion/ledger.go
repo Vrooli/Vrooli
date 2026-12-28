@@ -176,6 +176,21 @@ func (h *HostLedger) Heartbeat(ctx context.Context, claimID string, generation i
 	})
 }
 
+// SetResidentDemand is the synchronous admission boundary used only by private
+// single-model activity edges. It shares the reporter's ledger connection, but
+// an error on the active path prevents forwarding the request.
+func (h *HostLedger) SetResidentDemand(ctx context.Context, resource string, active bool) (engine.ResidentDemandResult, error) {
+	var result engine.ResidentDemandResult
+	err := h.do(ctx, func(capacityapp.Service) error {
+		var err error
+		result, err = engine.SetResidentDemand(ctx, h.store, resource, active, engine.AdmitOptions{
+			Source: h.Source, Attributor: h.Attributor, Clock: h.Clock,
+		})
+		return err
+	})
+	return result, err
+}
+
 // Release implements Ledger.
 func (h *HostLedger) Release(ctx context.Context, claimID string) (LedgerClaim, error) {
 	return h.mutate(ctx, func(service capacityapp.Service) (capacityapp.ClaimView, error) {

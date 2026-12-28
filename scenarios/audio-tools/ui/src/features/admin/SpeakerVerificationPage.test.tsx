@@ -63,6 +63,27 @@ function renderWithClient() {
 }
 
 describe("SpeakerVerificationPage", () => {
+  it("keeps edits for retry and never submits an empty threshold", async () => {
+    vi.mocked(updateSpeakerConfig).mockRejectedValueOnce(new Error("offline"));
+    renderWithClient();
+    const threshold = await screen.findByRole("spinbutton");
+    const save = screen.getByRole("button", { name: strings.speakerAdmin.saveChanges });
+    expect(save).toBeDisabled();
+    fireEvent.change(threshold, { target: { value: "" } });
+    expect(save).toBeDisabled();
+    fireEvent.change(threshold, { target: { value: "0.725" } });
+    fireEvent.click(save);
+    expect(await screen.findByText(strings.speakerAdmin.configSaveError)).toBeInTheDocument();
+    expect(threshold).toHaveValue(0.725);
+    vi.mocked(getSpeakerStatus).mockResolvedValue({ ...savedStatus, config: { ...savedConfig, threshold: 0.725 } });
+    fireEvent.click(save);
+    expect(await screen.findByText(strings.speakerAdmin.configSaved)).toBeInTheDocument();
+    expect(save).toBeDisabled();
+    expect(vi.mocked(updateSpeakerConfig).mock.calls.map(([patch]) => patch)).toEqual([
+      { threshold: 0.725 }, { threshold: 0.725 },
+    ]);
+  });
+
   it("renders status + enrolled profile from the speaker service", async () => {
     renderWithClient();
     await waitFor(() =>
@@ -103,8 +124,7 @@ describe("SpeakerVerificationPage", () => {
     fireEvent.click(screen.getByRole("button", { name: strings.speakerAdmin.saveChanges }));
     await waitFor(() => {
       const [patch] = vi.mocked(updateSpeakerConfig).mock.calls[0] ?? [];
-      expect(patch).toHaveProperty("threshold", 0.8);
-      expect(patch).not.toHaveProperty("extractionEnabled");
+      expect(patch).toEqual({ threshold: 0.8 });
     });
   });
 
@@ -113,7 +133,7 @@ describe("SpeakerVerificationPage", () => {
     renderWithClient();
     fireEvent.click(await screen.findByRole("checkbox", { name: strings.speakerAdmin.configExtraction }));
     fireEvent.click(screen.getByRole("button", { name: strings.speakerAdmin.saveChanges }));
-    await waitFor(() => expect(vi.mocked(updateSpeakerConfig).mock.calls[0]?.[0]).toHaveProperty("extractionEnabled", false));
+    await waitFor(() => expect(vi.mocked(updateSpeakerConfig).mock.calls[0]?.[0]).toEqual({ extractionEnabled: false }));
   });
 
   it.each(["available", "unspecified"] as const)("allows opting in when the API reports %s", async (extractionAvailability) => {
@@ -127,6 +147,6 @@ describe("SpeakerVerificationPage", () => {
     expect(extraction).toBeEnabled();
     fireEvent.click(extraction);
     fireEvent.click(screen.getByRole("button", { name: strings.speakerAdmin.saveChanges }));
-    await waitFor(() => expect(vi.mocked(updateSpeakerConfig).mock.calls[0]?.[0]).toHaveProperty("extractionEnabled", true));
+    await waitFor(() => expect(vi.mocked(updateSpeakerConfig).mock.calls[0]?.[0]).toEqual({ extractionEnabled: true }));
   });
 });

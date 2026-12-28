@@ -17,7 +17,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 
 	"audio-tools/internal/audioformat"
 	"audio-tools/internal/catalog"
@@ -29,6 +28,7 @@ import (
 	"audio-tools/internal/stt/quality"
 	"audio-tools/internal/stt/session"
 	"audio-tools/internal/stt/strategy"
+	"audio-tools/internal/text/normalizer"
 )
 
 // Deps is the long-lived dependency bundle held by a Segmenter
@@ -538,7 +538,7 @@ func runEgress(ctx context.Context, dictation bool, gate *egress.Gate, timeline 
 					ev.Done.ReviewText = review
 				}
 				if gatedAny || requiresVerifiedText {
-					ev.Done.FinalText = strings.Join(finalParts, " ")
+					ev.Done.FinalText = normalizer.JoinSegments(finalParts...)
 				} else {
 					ev.Done.FinalText = voice.NormalizeTranscriptText(ev.Done.FinalText)
 				}

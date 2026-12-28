@@ -13,6 +13,7 @@ import (
 	"audio-tools/internal/catalog"
 	"audio-tools/internal/store"
 	ttsmocks "audio-tools/testsupport/ai/ttschain/mocks"
+	"github.com/vrooli/vrooli/packages/capacity"
 )
 
 type fixedProviderConfig struct{ config store.ProviderConfig }
@@ -121,6 +122,8 @@ func TestLocalTTSBootstrapIdentityComesFromCatalog(t *testing.T) {
 }
 
 func TestSherpaBatchRouteUsesItsOwnEndpointAndIdentity(t *testing.T) {
+	broker := new(capacity.HostBroker)
+	defer broker.Close()
 	model := catalog.Model{
 		ID: "offline-fixture", ProviderIDs: []string{"sherpa-stt"},
 		BatchAdapterID: "sherpa-offline-pcm", RuntimeCompositionSHA256: "expected",
@@ -134,10 +137,10 @@ func TestSherpaBatchRouteUsesItsOwnEndpointAndIdentity(t *testing.T) {
 		_, _ = io.WriteString(w, `{"composition_sha256":"expected"}`)
 	}))
 	defer server.Close()
-	if got := declaredBatchModelsForAdapter(models, server.URL, "vllm-openai-chat-audio"); len(got) != 0 {
+	if got := declaredBatchModelsForAdapter(models, server.URL, "vllm-openai-chat-audio", broker); len(got) != 0 {
 		t.Fatalf("vLLM endpoint received Sherpa model binding: %v", got)
 	}
-	routes := declaredBatchModelsForAdapter(models, server.URL, model.BatchAdapterID)
+	routes := declaredBatchModelsForAdapter(models, server.URL, model.BatchAdapterID, broker)
 	route := routes[model.ID]
 	if route == nil || !route.IsAvailable(t.Context()) {
 		t.Fatalf("Sherpa model route failed readiness: %v", routes)

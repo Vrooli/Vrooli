@@ -50,15 +50,23 @@ const extractionStatusCopy = {
   unspecified: strings.speakerAdmin.extractionUnknown,
 };
 
+type Draft = Partial<Pick<SpeakerConfig, "enabled" | "mode" | "rejectBehavior" | "extractionEnabled">> & {
+  threshold?: string;
+};
+
 export function SpeakerVerificationPage() {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const status = useQuery({ queryKey: ["speaker", "status"], queryFn: getSpeakerStatus });
   const [expanded, setExpanded] = useState<string | null>(null);
 
+  const [draft, setDraft] = useState<Draft>({});
   const saveMut = useMutation({
     mutationFn: updateSpeakerConfig,
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ["speaker", "status"] }),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ["speaker", "status"] });
+      setDraft({});
+    },
   });
   const unbindMut = useMutation({
     mutationFn: unbindSpeakerProfile,
@@ -98,6 +106,24 @@ export function SpeakerVerificationPage() {
   const canEditExtraction = cfg.extractionEnabled || st.extractionAvailability === "available" ||
     st.extractionAvailability === "unspecified";
 
+  function edit(change: Draft) {
+    saveMut.reset();
+    setDraft(current => ({ ...current, ...change }));
+  }
+
+  // Untouched settings follow status refreshes and stay out of the field mask.
+  const patch: Partial<SpeakerConfig> = {};
+  if (draft.enabled !== undefined && draft.enabled !== cfg.enabled) patch.enabled = draft.enabled;
+  if (draft.mode && draft.mode !== cfg.mode) patch.mode = draft.mode;
+  if (draft.rejectBehavior && draft.rejectBehavior !== cfg.rejectBehavior) patch.rejectBehavior = draft.rejectBehavior;
+  if (canEditExtraction && draft.extractionEnabled !== undefined && draft.extractionEnabled !== cfg.extractionEnabled) {
+    patch.extractionEnabled = draft.extractionEnabled;
+  }
+  const threshold = Number(draft.threshold ?? cfg.threshold);
+  if (threshold !== cfg.threshold) patch.threshold = threshold;
+  const canSave = draft.threshold !== "" && threshold >= 0 && threshold <= 1 &&
+    Object.keys(patch).length > 0 && !saveMut.isPending;
+
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
@@ -127,85 +153,74 @@ export function SpeakerVerificationPage() {
       </Panel>
 
       <Panel title={t(strings.speakerAdmin.configEnabled)}>
-        <form
-          className="flex flex-col gap-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const fd = new FormData(e.currentTarget);
-            // FormData.get returns string | File | null; coerce to a string
-            // field value without risking File's default stringification.
-            const field = (name: string, fallback: string): string => {
-              const v = fd.get(name);
-              return typeof v === "string" ? v : fallback;
-            };
-            const enabled = fd.get("enabled") === "on";
-            const threshold = parseFloat(field("threshold", "0"));
-            const mode = field("mode", "filter") as SpeakerModeLabel;
-            const rejectBehavior = field("rejectBehavior", "drop") as RejectBehaviorLabel;
-            const patch: Partial<SpeakerConfig> = { enabled, threshold, mode, rejectBehavior };
-            if (canEditExtraction) {
-              const requested = fd.get("extraction") === "on";
-              if (requested !== cfg.extractionEnabled) patch.extractionEnabled = requested;
-            }
-            saveMut.mutate(patch);
-          }}
-        >
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" name="enabled" defaultChecked={cfg.enabled} />
-            {t(strings.speakerAdmin.configEnabled)}
-          </label>
-          <label className="flex flex-col gap-1 text-sm">
-            {t(strings.speakerAdmin.configThreshold)}
-            <Input
-              type="number"
-              step="0.01"
-              min={0}
-              max={1}
-              name="threshold"
-              defaultValue={cfg.threshold || 0}
-            />
-            <span className="text-xs text-app-muted-foreground">{t(strings.speakerAdmin.thresholdHelp)}</span>
-          </label>
-          <label className="flex flex-col gap-1 text-sm">
-            {t(strings.speakerAdmin.configMode)}
-            <select
-              name="mode"
-              defaultValue={cfg.mode}
-              className="rounded-control border border-app-border bg-app-surface px-2 py-1"
-            >
-              <option value="off">{t(strings.speakerAdmin.modeOff)}</option>
-              <option value="filter">{t(strings.speakerAdmin.modeFilter)}</option>
-              <option value="advisory">{t(strings.speakerAdmin.modeAdvisory)}</option>
-            </select>
-          </label>
-          <label className="flex flex-col gap-1 text-sm">
-            {t(strings.speakerAdmin.configRejectBehavior)}
-            <select
-              name="rejectBehavior"
-              defaultValue={cfg.rejectBehavior}
-              className="rounded-control border border-app-border bg-app-surface px-2 py-1"
-            >
-              <option value="drop">{t(strings.speakerAdmin.rejectDrop)}</option>
-              <option value="show-muted">{t(strings.speakerAdmin.rejectShowMuted)}</option>
-            </select>
-          </label>
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              key={`${cfg.extractionEnabled}:${canEditExtraction}`}
-              type="checkbox"
-              name="extraction"
-              defaultChecked={cfg.extractionEnabled}
-              disabled={!canEditExtraction}
-              aria-describedby="speaker-extraction-availability speaker-extraction-help"
-            />
-            {t(strings.speakerAdmin.configExtraction)}
-          </label>
-          <span id="speaker-extraction-help" className="text-xs text-app-muted-foreground">{t(strings.speakerAdmin.extractionHelp)}</span>
-          <div>
-            <Button type="submit" disabled={saveMut.isPending}>
-              {t(strings.speakerAdmin.saveChanges)}
-            </Button>
-          </div>
+        <form onSubmit={e => {
+          e.preventDefault();
+          if (canSave) saveMut.mutate(patch);
+        }}>
+          <fieldset className="flex flex-col gap-3" disabled={saveMut.isPending}>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" name="enabled" checked={draft.enabled ?? cfg.enabled}
+                onChange={e => edit({ enabled: e.currentTarget.checked })} />
+              {t(strings.speakerAdmin.configEnabled)}
+            </label>
+            <label className="flex flex-col gap-1 text-sm">
+              {t(strings.speakerAdmin.configThreshold)}
+              <Input
+                type="number"
+                required step="any"
+                min={0}
+                max={1}
+                name="threshold"
+                value={draft.threshold ?? cfg.threshold}
+                onChange={e => edit({ threshold: e.currentTarget.value })}
+              />
+              <span className="text-xs text-app-muted-foreground">{t(strings.speakerAdmin.thresholdHelp)}</span>
+            </label>
+            <label className="flex flex-col gap-1 text-sm">
+              {t(strings.speakerAdmin.configMode)}
+              <select
+                name="mode"
+                value={draft.mode ?? cfg.mode}
+                onChange={e => edit({ mode: e.currentTarget.value as SpeakerModeLabel })}
+                className="rounded-control border border-app-border bg-app-surface px-2 py-1"
+              >
+                <option value="off">{t(strings.speakerAdmin.modeOff)}</option>
+                <option value="filter">{t(strings.speakerAdmin.modeFilter)}</option>
+                <option value="advisory">{t(strings.speakerAdmin.modeAdvisory)}</option>
+              </select>
+            </label>
+            <label className="flex flex-col gap-1 text-sm">
+              {t(strings.speakerAdmin.configRejectBehavior)}
+              <select
+                name="rejectBehavior"
+                value={draft.rejectBehavior ?? cfg.rejectBehavior}
+                onChange={e => edit({ rejectBehavior: e.currentTarget.value as RejectBehaviorLabel })}
+                className="rounded-control border border-app-border bg-app-surface px-2 py-1"
+              >
+                <option value="drop">{t(strings.speakerAdmin.rejectDrop)}</option>
+                <option value="show-muted">{t(strings.speakerAdmin.rejectShowMuted)}</option>
+              </select>
+            </label>
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                name="extraction"
+                checked={draft.extractionEnabled ?? cfg.extractionEnabled}
+                onChange={e => edit({ extractionEnabled: e.currentTarget.checked })}
+                disabled={!canEditExtraction}
+                aria-describedby="speaker-extraction-availability speaker-extraction-help"
+              />
+              {t(strings.speakerAdmin.configExtraction)}
+            </label>
+            <span id="speaker-extraction-help" className="text-xs text-app-muted-foreground">{t(strings.speakerAdmin.extractionHelp)}</span>
+            <div>
+              <Button type="submit" disabled={!canSave}>
+                {t(strings.speakerAdmin.saveChanges)}
+              </Button>
+            </div>
+          </fieldset>
+          {saveMut.isError && <p role="alert">{t(strings.speakerAdmin.configSaveError)}</p>}
+          {saveMut.isSuccess && <p role="status">{t(strings.speakerAdmin.configSaved)}</p>}
         </form>
       </Panel>
 

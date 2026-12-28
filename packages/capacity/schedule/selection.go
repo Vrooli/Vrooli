@@ -12,8 +12,8 @@ import (
 // name the same model must not be executed as one batch if they do different
 // work (an embedding batch and an annotation batch have different payloads).
 // Owner is included because one capacity claim is attributed to one owner;
-// the device, reclaim and self-admission flags because one start question
-// carries one of each.
+// the device, reclaim, self-admission, start and agent flags because one start
+// question carries one of each.
 type groupKey struct {
 	Kind       string
 	Owner      string
@@ -22,6 +22,8 @@ type groupKey struct {
 	GPUUUID    string
 	NoReclaim  bool
 	SelfAdmits bool
+	Prompt     bool
+	ByAgent    bool
 }
 
 // candidate is one batch group awaiting a decision.
@@ -54,6 +56,8 @@ func groupCandidates(jobs []Job) []*candidate {
 			GPUUUID:    job.Demand.GPUUUID,
 			NoReclaim:  job.NoReclaim,
 			SelfAdmits: job.SelfAdmits,
+			Prompt:     job.Start.Prompt(),
+			ByAgent:    job.AskedByKind == AskedByAgent,
 		}
 		group, ok := index[key]
 		if !ok {

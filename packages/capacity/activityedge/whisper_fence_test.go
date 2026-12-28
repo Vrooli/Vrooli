@@ -78,10 +78,7 @@ func TestWhisperFenceDiscardsBufferedOldWorkerBodyAndReplacesPool(t *testing.T) 
 	go func() { _ = backend.Serve(ln) }()
 	defer backend.Close()
 	defer close(release)
-	h, err := ForResource("whisper")
-	if err != nil {
-		t.Fatal(err)
-	}
+	h := fixtureHandlers(t, "whisper")
 	h.Ledger = companiontest.NewHost(t).Ledger
 	h.GetEnv = func(key string) string {
 		if key == WhisperInferenceOwnerEnv {

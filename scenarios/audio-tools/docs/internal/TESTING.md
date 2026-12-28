@@ -166,6 +166,40 @@ transport completion, route continuity, observed samples and sequences,
 latency, and the normalized final digest. An incorrect final still contributes
 its measured transport and timing evidence.
 
+### Pan Notes delivery
+
+Use a disposable Chrome profile on the local Pan Home route. Choose the
+expected action before capturing. For example, exercise the review flow with
+a synthetic clip that the configured speaker policy sends for review.
+
+```bash
+node scripts/browser-paced-dictation.mjs --consumer pan --attempts 30 \
+  --url http://127.0.0.1:23345/ --provider whisper-stt \
+  --fixture "$fixture_wav" --capture-at-least-ms 1500 \
+  --delivery review --expected-text 'No.'
+```
+
+`review` requires untouched Notes until the test approves an exact draft.
+`direct` requires automatic insertion. Both require one exact value change
+and successful Undo. Include punctuation and casing in the reference. A
+reference file is read verbatim. `rejected` takes no reference and requires
+the English speaker rejection notice, an empty field, no pending draft and
+zero writes. For background controls, use `--delivery empty` without
+expected text. This checks the English no-transcript notice, no pending
+review, no alert and zero writes. A speaker rejection is a separate outcome.
+A confirmed unvoiced turn may finish without a provider or model identity
+only in this mode, and it still needs complete sample and sequence coverage.
+Use the English UI. Each attempt begins with empty Notes.
+The WAV plays once per capture. Run only against a local test instance
+with appropriate speech settings.
+
+The delivery run checks final local provider identity and sample coverage.
+It does not require partial hypotheses or test stream continuity. Report
+stop to review, approval to insertion and stop to automatic insertion
+separately. These are browser observations, with polling for review.
+Approval is scripted. A review pass cannot count as automatic insertion.
+For journal cleanup or interruption checks use the streaming probe above.
+
 For the complete scenario contract, see `.vrooli/testing.json`,
 [`SEAMS.md`](SEAMS.md), and [`../concepts/ARCHITECTURE.md`](../concepts/ARCHITECTURE.md).
 

@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	voice "audio-tools/internal/stt/pipeline"
+	"audio-tools/internal/text/normalizer"
 )
 
 // mergeAgreed requires a common prefix or a suffix overlap while the
@@ -43,15 +44,16 @@ func mergeTranscript(committed, agreed string, allowDivergence bool) (string, st
 	}
 	extends := common == len(old)
 	if extends {
-		candidate = strings.Join(next[common:], " ")
+		_, candidate = normalizer.SplitWords(candidate, common)
 	} else if !allowDivergence && common == len(next) {
 		return committed, "", true
 	}
 	// A provider may echo a bounded piece of its prompt after the prefix.
-	merged := voice.DeduplicateOverlapBounded(committed, candidate, maxPromptOverlapWords)
-	if !extends && !allowDivergence && merged == committed+" "+candidate {
+	tail, overlaps := voice.OverlapTail(committed, candidate, maxPromptOverlapWords)
+	if !extends && !allowDivergence && !overlaps {
 		return committed, "", false
 	}
+	merged := normalizer.JoinSegments(committed, tail)
 	return merged, strings.TrimPrefix(merged, committed), true
 }
 
@@ -83,11 +85,11 @@ func longestAgreedPrefix(runs []string, commitRuns int, maxTokens int) string {
 	for i, r := range runs {
 		tokens[i] = strings.Fields(r)
 	}
-	surface := tokens[0]
+	surface := 0
 	minLen := len(tokens[0])
-	for _, t := range tokens {
-		if len(t) > len(surface) {
-			surface = t
+	for index, t := range tokens {
+		if len(t) > len(tokens[surface]) {
+			surface = index
 		}
 		if len(t) < minLen {
 			minLen = len(t)
@@ -96,7 +98,7 @@ func longestAgreedPrefix(runs []string, commitRuns int, maxTokens int) string {
 	if maxTokens > 0 && minLen > maxTokens {
 		minLen = maxTokens
 	}
-	var prefix []string
+	agreed := 0
 	for i := 0; i < minLen; i++ {
 		head := voice.NormalizeToken(tokens[0][i])
 		ok := true
@@ -109,7 +111,8 @@ func longestAgreedPrefix(runs []string, commitRuns int, maxTokens int) string {
 		if !ok {
 			break
 		}
-		prefix = append(prefix, surface[i])
+		agreed++
 	}
-	return strings.Join(prefix, " ")
+	prefix, _ := normalizer.SplitWords(runs[surface], agreed)
+	return voice.NormalizeTranscriptText(prefix)
 }

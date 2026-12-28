@@ -187,18 +187,73 @@ func runLifecycleAction(ctx context.Context, env []string, name string, args ...
 // DeviceSteps is the two-rung ladder shared by every resource whose only
 // degradation is "run on the CPU instead": hold the device, or do not.
 func DeviceSteps(acceleratedLabel string) []LifecycleStep {
-	return []LifecycleStep{
-		{
-			Label:       acceleratedLabel,
-			Action:      "restart",
-			Env:         []string{"VROOLI_GPU=on"},
-			Description: "Run on the accelerator, holding its declared VRAM",
-		},
-		{
-			Label:       "cpu",
-			Action:      "restart",
-			Env:         []string{"VROOLI_GPU=off"},
-			Description: "Run on the CPU, holding no device memory at all",
-		},
+	return []LifecycleStep{acceleratorStep(acceleratedLabel), cpuStep()}
+}
+
+func acceleratorStep(label string) LifecycleStep {
+	return LifecycleStep{
+		Label:       label,
+		Action:      "restart",
+		Env:         []string{"VROOLI_GPU=on"},
+		Description: "Run on the accelerator, holding its declared VRAM",
+	}
+}
+
+func cpuStep() LifecycleStep {
+	return LifecycleStep{
+		Label:       "cpu",
+		Action:      "restart",
+		Env:         []string{"VROOLI_GPU=off"},
+		Description: "Run on the CPU, holding no device memory at all",
+	}
+}
+
+// ResidentCapacityCommands binds the single-model services' manifest steps to
+// managed lifecycle actions. Only the manifest can offer CPU or unload. A
+// misspelled step must never select a device just because its size is zero.
+func ResidentCapacityCommands(resource string) cliapp.SubcommandGroup {
+	return ResidentCapacityCommandsWithGuard(resource, nil)
+}
+
+// ResidentCapacityCommandsWithGuard checks resource-specific prerequisites
+// before changing the live placement. A rejected handoff runs no lifecycle
+// command. Dry runs only resolve the manifest.
+func ResidentCapacityCommandsWithGuard(resource string, guard StepHandler) cliapp.SubcommandGroup {
+	return LifecycleCapacityCommands(LifecycleVerbsConfig{
+		Resource:      resource,
+		DeclaredSteps: residentSteps(os.Getenv, resource),
+		Apply:         guard,
+	})
+}
+
+func residentSteps(getenv func(string) string, resource string) func() ([]LifecycleStep, error) {
+	return func() ([]LifecycleStep, error) {
+		profile, err := DeclaredProfile(getenv, resource)
+		if err != nil {
+			return nil, err
+		}
+		steps := make([]LifecycleStep, 0, len(profile.Steps))
+		for _, declared := range profile.Steps {
+			switch {
+			case (declared.Label == "gpu" || declared.Label == "vulkan") && declared.AmountBytes > 0:
+				steps = append(steps, acceleratorStep(declared.Label))
+			case declared.Label == "cpu" && declared.AmountBytes == 0:
+				step := cpuStep()
+				// The actuator owns the generation-guarded ledger mutation after
+				// successful placement. It needs the original generation intact.
+				step.Env = append(step.Env, "VROOLI_CAPACITY_DEGRADE=1")
+				steps = append(steps, step)
+			case declared.Label == "unloaded" && declared.AmountBytes == 0:
+				steps = append(steps, LifecycleStep{
+					Label:       declared.Label,
+					Action:      "stop",
+					Env:         []string{"VROOLI_CAPACITY_UNLOAD=1"},
+					Description: "Drain requests and stop the model server while retaining its wake edge",
+				})
+			default:
+				return nil, fmt.Errorf("%w %q with %d bytes for %s", ErrUnknownStep, declared.Label, declared.AmountBytes, resource)
+			}
+		}
+		return steps, nil
 	}
 }

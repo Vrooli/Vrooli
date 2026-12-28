@@ -17,6 +17,7 @@ import (
 )
 
 type extractionUploads struct {
+	verifyCalls        int
 	input, candidate   []byte
 	profile, threshold string
 }
@@ -58,6 +59,7 @@ func fakeExtractResource(t *testing.T, cleaned []byte, matched bool, proof sttpi
 			w.Header().Set("Content-Type", "application/octet-stream")
 			_, _ = w.Write(cleaned)
 		case "/v1/verify":
+			got.verifyCalls++
 			got.candidate, got.profile, got.threshold = upload, r.FormValue("profile_id"), r.FormValue("threshold")
 			w.Header().Set("Content-Type", "application/json")
 			_ = json.NewEncoder(w).Encode(proof)

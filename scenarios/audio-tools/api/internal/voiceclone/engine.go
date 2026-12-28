@@ -1,6 +1,9 @@
 package voiceclone
 
 import (
+	"audio-tools/internal/catalog"
+	"audio-tools/internal/routejobs"
+	"audio-tools/internal/routes"
 	"bufio"
 	"bytes"
 	"context"
@@ -9,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	. "github.com/vrooli/api-core/voicepcm"
+	"github.com/vrooli/vrooli/packages/capacity"
 	"io"
 	"os"
 	"os/exec"
@@ -106,7 +110,12 @@ func (c *cappedBuffer) Write(p []byte) (int, error) {
 // time. Each request receives a private temporary directory containing only
 // the reference clip and output path, removed before returning.
 type QwenEngine struct {
-	cfg Config
+	cfg    Config
+	broker interface {
+		routejobs.Admitter
+		io.Closer
+	}
+	done chan error
 
 	mu         sync.Mutex
 	cmd        *exec.Cmd
@@ -120,7 +129,7 @@ type QwenEngine struct {
 
 // NewQwenEngine constructs the local cloning engine without starting Python.
 func NewQwenEngine(cfg Config) *QwenEngine {
-	return &QwenEngine{cfg: cfg.withDefaults()}
+	return &QwenEngine{cfg: cfg.withDefaults(), broker: new(capacity.HostBroker)}
 }
 
 func execPresent(path string) bool {
@@ -171,9 +180,20 @@ func (e *QwenEngine) ensureRuntimeLocked() error {
 	return nil
 }
 
-func (e *QwenEngine) startLocked() error {
+func (e *QwenEngine) startLocked(ctx context.Context) (startErr error) {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if e.cmd != nil {
-		return nil
+		select {
+		case err := <-e.done:
+			e.cmd, e.stdin, e.reader, e.done = nil, nil, nil, nil
+			if err != nil {
+				return err
+			}
+		default:
+			return nil
+		}
 	}
 	if e.closed {
 		return ErrEngineUnavailable
@@ -184,11 +204,30 @@ func (e *QwenEngine) startLocked() error {
 	if err := e.ensureRuntimeLocked(); err != nil {
 		return fmt.Errorf("%w: %v", ErrEngineUnavailable, err)
 	}
-	cmd := exec.Command(
+	model, ok := catalog.DefaultModels().ByID(RouteID)
+	if !ok {
+		return ErrEngineUnavailable
+	}
+	route := routes.New(model)
+	claim, err := routejobs.AdmitWorker(ctx, e.broker, route, filepath.Base(e.runtimeDir))
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrEngineUnavailable, err)
+	}
+	defer func() {
+		if startErr != nil {
+			startErr = errors.Join(startErr, claim.Release(ctx))
+		}
+	}()
+	gpu := claim.GPUUUID()
+	if route.Capacity.VRAMBytes > 0 && gpu == "" {
+		return fmt.Errorf("%w: missing admitted GPU identity", ErrEngineUnavailable)
+	}
+	cmd := exec.CommandContext(claim.Context(),
 		e.cfg.QwenPython, filepath.Join(e.runtimeDir, "qwen_clone_worker.py"),
 	)
 	cmd.Dir = e.runtimeDir
 	cmd.Env = append(os.Environ(),
+		"CUDA_VISIBLE_DEVICES="+gpu,
 		"PYTHONUNBUFFERED=1",
 		"HF_HUB_OFFLINE=1",
 		"TRANSFORMERS_OFFLINE=1",
@@ -208,11 +247,22 @@ func (e *QwenEngine) startLocked() error {
 	if err := cmd.Start(); err != nil {
 		return err
 	}
+	done := make(chan error, 1)
+	e.done = done
+	go func() {
+		_ = cmd.Wait()
+		err := claim.Release(context.Background())
+		if err != nil {
+			err = claim.Release(context.Background())
+		}
+		done <- err
+	}()
 	e.cmd, e.stdin, e.reader, e.stderr = cmd, stdin, bufio.NewReaderSize(stdout, 64*1024), stderr
 	return nil
 }
 
-func (e *QwenEngine) stopLocked() {
+func (e *QwenEngine) stopLocked() error {
+	var err error
 	if e.stdin != nil {
 		_ = e.stdin.Close()
 	}
@@ -220,9 +270,10 @@ func (e *QwenEngine) stopLocked() {
 		if e.cmd.Process != nil {
 			_ = e.cmd.Process.Kill()
 		}
-		_ = e.cmd.Wait()
+		err = <-e.done
 	}
-	e.cmd, e.stdin, e.reader = nil, nil, nil
+	e.cmd, e.stdin, e.reader, e.done = nil, nil, nil, nil
+	return err
 }
 
 // Close stops the worker and removes its private runtime directory.
@@ -230,12 +281,12 @@ func (e *QwenEngine) Close() error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.closed = true
-	e.stopLocked()
+	err := errors.Join(e.stopLocked(), e.broker.Close())
 	if e.runtimeDir != "" {
-		_ = os.RemoveAll(e.runtimeDir)
+		err = errors.Join(err, os.RemoveAll(e.runtimeDir))
 		e.runtimeDir = ""
 	}
-	return nil
+	return err
 }
 
 func exchange(stdin io.Writer, reader *bufio.Reader, req map[string]any) (workerResponse, error) {
@@ -294,7 +345,7 @@ func (e *QwenEngine) Synthesize(ctx context.Context, req CloneRequest) (CloneRes
 	}
 	var lastErr error
 	for attempt := 0; attempt < 2; attempt++ {
-		if err := e.startLocked(); err != nil {
+		if err := e.startLocked(runCtx); err != nil {
 			return CloneResult{}, err
 		}
 		res, err := e.synthesizeOnceLocked(runCtx, req)
@@ -302,14 +353,15 @@ func (e *QwenEngine) Synthesize(ctx context.Context, req CloneRequest) (CloneRes
 			return res, nil
 		}
 		if runCtx.Err() != nil {
-			e.stopLocked()
-			return CloneResult{}, runCtx.Err()
+			return CloneResult{}, errors.Join(runCtx.Err(), e.stopLocked())
 		}
 		if errors.Is(err, ErrEngineFailed) || errors.Is(err, ErrEngineUnavailable) {
 			return CloneResult{}, err
 		}
 		lastErr = err
-		e.stopLocked()
+		if stopErr := e.stopLocked(); stopErr != nil {
+			return CloneResult{}, errors.Join(err, stopErr)
+		}
 	}
 	return CloneResult{}, fmt.Errorf("%w: %v", ErrEngineFailed, lastErr)
 }
@@ -351,8 +403,7 @@ func (e *QwenEngine) synthesizeOnceLocked(ctx context.Context, req CloneRequest)
 	}()
 	select {
 	case <-ctx.Done():
-		e.stopLocked()
-		return CloneResult{}, ctx.Err()
+		return CloneResult{}, errors.Join(ctx.Err(), e.stopLocked())
 	case r := <-ch:
 		if r.err != nil {
 			return CloneResult{}, r.err

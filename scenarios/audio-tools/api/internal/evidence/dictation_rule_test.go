@@ -28,3 +28,21 @@ func TestDictationRuleRequiresBothQualityDirections(t *testing.T) {
 		}
 	}
 }
+
+func TestFloorCoveragePerTake(t *testing.T) {
+	rule := SelectionRule{Eligibility: []EligibilityRule{{Kind: "all_defect_floors_pass"}}}
+	ev := RouteEvidence{DefectPassed: true, Takes: []TakeWithReadings{
+		{Readings: []Reading{{Kind: "defect_floor", Passed: true}}},
+		{Readings: []Reading{{Kind: "quality", Passed: true}}},
+	}}
+	if got := evaluateEligibility(rule, ChoiceRequest{}, ev); len(got) != 1 || got[0] != "defect_floor_unmeasured" {
+		t.Fatalf("missing floor on second take: %v", got)
+	}
+}
+
+func TestDuplicateCannotReplaceMissingMetric(t *testing.T) {
+	r := Reading{Metric: "latency_ms"}
+	if completeMetric([]TakeWithReadings{{Readings: []Reading{r, r}}, {}}, r.Metric) {
+		t.Fatal("two readings on one take covered a missing measurement on another")
+	}
+}

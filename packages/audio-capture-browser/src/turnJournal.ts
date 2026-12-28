@@ -1,3 +1,5 @@
+import { digestAudio } from "./streamIdentity";
+
 export type DurabilityLevel = "persistent" | "memory" | "reduced";
 
 export interface JournalChunk {
@@ -43,7 +45,7 @@ interface IncrementalTurnJournalStore extends TurnJournalStore {
 
 interface ExpiringTurnJournalStore extends TurnJournalStore {
   prepareRestore(key: string): Promise<boolean>;
-  markRetired(key: string): Promise<void>;
+  markRetired(key: string, complete?: JournalSnapshot): Promise<void>;
 }
 
 /**
@@ -82,13 +84,14 @@ export class TurnJournal {
     return `${sessionId}:${generation.toString()}`;
   }
 
-  /** True only when this restore deleted expired or unageable durable audio. */
+  /** True when this identity expired or was retired from automatic resume. */
   wasExpiredOnRestore(): boolean { return this.expiredOnRestore; }
 
   /** True when restore found a durable snapshot or replay record for this identity. */
   hasRestoredDurableState(): boolean { return this.restoredDurableState; }
 
   /** Read quota accounting without cloning the retained audio chunks. */
+  get key(): string { return TurnJournal.key(this.snapshot.sessionId, this.snapshot.generation); }
   get retainedBytes(): number { return this.snapshot.retainedBytes; }
 
   /** Read the next cursor without cloning the retained audio chunks. */
@@ -252,9 +255,28 @@ export class TurnJournal {
   }
 
   /** Keep the original audio and its deadline after automatic resume ends. */
-  async retire(): Promise<void> {
-    const retire = this.retirementForCurrentKey();
-    if (retire) await this.serialize(retire);
+  async retire(pcm?: Int16Array | null): Promise<void> {
+    const store = this.store as Partial<ExpiringTurnJournalStore>;
+    const mark = store.markRetired;
+    if (!mark) return;
+    await this.serialize(async () => {
+      const { sessionId, generation, nextSample } = this.snapshot;
+      const key = TurnJournal.key(sessionId, generation);
+      // Never replace a longer journal with a resumed turn's partial copy.
+      if (!pcm?.length || pcm.byteLength > this.maxBytes || BigInt(pcm.length) !== nextSample) {
+        return mark.call(store, key);
+      }
+      try {
+        const audio = pcm.slice().buffer;
+        const chunk = { sequence: 0n, startSample: 0n, endSample: nextSample, audio, sha256: await digestAudio(audio) };
+        await mark.call(store, key, {
+          ...this.snapshot, chunks: [chunk], nextSequence: 1n, retainedBytes: audio.byteLength,
+        });
+      } catch {
+        // A full copy may exceed quota. Still fence the existing tail from resume.
+        await mark.call(store, key);
+      }
+    });
   }
 
   /** Capture the storage identity without retaining the PCM in this journal. */
@@ -384,7 +406,12 @@ export class IndexedDBTurnJournalStore implements TurnJournalStore {
         // per-session age. Expire them conservatively instead of scanning PCM.
         const timestamp = activity?.createdAt ?? snapshot?.createdAt ?? (recordCount === 0 ? (activity?.updatedAt ?? snapshot?.updatedAt) : undefined);
         const expired = typeof timestamp !== "number" || Date.now() - timestamp >= IndexedDBTurnJournalStore.RETENTION_MS;
-        if (!expired) return;
+        if (!expired) {
+          // A stale tab may still hold a resume token for a local-only copy.
+          const marker = meta.getKey([IndexedDBTurnJournalStore.RETIRED, timestamp + IndexedDBTurnJournalStore.RETENTION_MS, key]);
+          marker.onsuccess = () => { if (marker.result !== undefined) retain = false; };
+          return;
+        }
         retain = false;
         this.deleteTurn(transaction, key, timestamp);
       };
@@ -400,21 +427,26 @@ export class IndexedDBTurnJournalStore implements TurnJournalStore {
     });
   }
 
-  async markRetired(key: string): Promise<void> {
+  async markRetired(key: string, complete?: JournalSnapshot): Promise<void> {
     const database = await this.open();
     const expiresAt = await new Promise<number | undefined>((resolve, reject) => {
-      const transaction = database.transaction(["turns", "turnMeta"], "readwrite");
+      const transaction = database.transaction(["turns", "turnRecords", "turnMeta"], "readwrite");
       const meta = transaction.objectStore("turnMeta");
       const request = meta.get(key);
       let expiresAt: number | undefined;
       const mark = (createdAt: number) => {
         if (!Number.isFinite(createdAt)) return;
         expiresAt = createdAt + IndexedDBTurnJournalStore.RETENTION_MS;
+        if (complete && expiresAt > Date.now()) {
+          // Replace compacted prefixes and the tail atomically with the marker.
+          transaction.objectStore("turns").put({ ...complete, createdAt, updatedAt: Date.now() }, key);
+          this.deleteRecordsForKey(transaction.objectStore("turnRecords"), key);
+        }
         // Array keys sort separately from the existing string activity keys.
         // Keep the expiry queue in v3 rather than requiring a schema upgrade.
         meta.put(null, [IndexedDBTurnJournalStore.RETIRED, expiresAt, key]);
       };
-      request.onsuccess = () => {
+      request.onsuccess = this.guardWrite(transaction, () => {
         const activity = request.result as JournalActivity | undefined;
         const createdAt = activity?.createdAt ?? activity?.updatedAt;
         if (createdAt !== undefined) {
@@ -422,13 +454,13 @@ export class IndexedDBTurnJournalStore implements TurnJournalStore {
           return;
         }
         const legacy = transaction.objectStore("turns").get(key);
-        legacy.onsuccess = () => {
+        legacy.onsuccess = this.guardWrite(transaction, () => {
           const snapshot = legacy.result as JournalActivity | undefined;
           if (snapshot?.createdAt === undefined) return;
           meta.put({ createdAt: snapshot.createdAt, updatedAt: snapshot.updatedAt }, key);
           mark(snapshot.createdAt);
-        };
-      };
+        });
+      });
       transaction.oncomplete = () => resolve(expiresAt);
       transaction.onabort = () => reject(transaction.error ?? new Error("retire IndexedDB journal transaction aborted"));
     });
@@ -674,14 +706,22 @@ export class IndexedDBTurnJournalStore implements TurnJournalStore {
     };
   }
 
+  // A synchronous write exception inside an IDB callback escapes the promise
+  // executor. Abort explicitly so the transaction owner handles the failure.
+  private guardWrite(transaction: IDBTransaction, write: () => void) {
+    return () => {
+      try { write(); } catch { transaction.abort(); }
+    };
+  }
+
   private recordActivity(transaction: IDBTransaction, key: string, updatedAt: number, onCreated?: (createdAt: number) => void): void {
     const store = transaction.objectStore("turnMeta");
     const request = store.get(key);
-    request.onsuccess = () => {
+    request.onsuccess = this.guardWrite(transaction, () => {
       const previous = request.result as JournalActivity | undefined;
       const createdAt = previous?.createdAt ?? previous?.updatedAt ?? updatedAt;
       store.put({ createdAt, updatedAt }, key);
       onCreated?.(createdAt);
-    };
+    });
   }
 }

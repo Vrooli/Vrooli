@@ -8,11 +8,14 @@ export interface VoiceProviderIdentity {
 
 /** Exact route selected by the stream. Retained recovery must not pick a new tier. */
 export interface RetainedTranscriptionRoute extends VoiceProviderIdentity {
+  readonly initialPrompt?: string;
   readonly providerTier: "local";
   readonly modelId: string;
 }
 
 export interface RetainedTranscription {
+  readonly repetitionSuppressed?: true;
+  readonly speakerPolicy?: string;
   readonly text: string;
   readonly providerIdentity?: VoiceProviderIdentity;
 }
@@ -25,6 +28,7 @@ export interface VoiceStreamStart {
   readonly generation: bigint;
   readonly inputFormat: "pcm_s16le";
   readonly sampleRateHz: number;
+  readonly dictation?: boolean;
   readonly skipSpeakerVerification?: boolean;
   readonly initialPrompt?: string;
 }
@@ -54,6 +58,8 @@ export interface VoiceStreamHandlers {
 }
 
 export interface VoiceTransport {
+  /** Dictation hints force local-only selection and exact local recovery. */
+  readonly localDictationVocabulary?: true;
   openStream(start: VoiceStreamStart, handlers: VoiceStreamHandlers): VoiceStreamConnection;
   /** Only transports that honor this exact-model contract may attempt recovery. */
   readonly retainedRoutePolicy?: "exact-model";

@@ -230,14 +230,13 @@ function decodeSpeakerProfile(p: WireSpeakerProfile): SpeakerVerificationProfile
   };
 }
 
-/** Shared client behavior for hosts exposing Audio Tools through a same-origin relay. */
-export function createRelayVoiceApi(admin: RelayVoiceAdmin, runtime: RelayVoiceRuntime, messages: RelayVoiceMessages) {
+export function createRelayTranscription(runtime: RelayVoiceRuntime) {
   async function transcribe(
     audioBlob: Blob,
     language: string | undefined,
     skipSpeakerVerification: boolean,
     route?: RetainedTranscriptionRoute,
-  ): Promise<string> {
+  ) {
     const resp = await runtime.transcribe({
       audio: await blobToBytes(audioBlob),
       format: audioFormatFromString(blobFormat(audioBlob)),
@@ -245,21 +244,31 @@ export function createRelayVoiceApi(admin: RelayVoiceAdmin, runtime: RelayVoiceR
       skipSpeakerVerification,
       initialPrompt: "",
     }, retainedTranscriptionOptions(route));
-    return readTranscriptionReply(resp, route).text;
+    return readTranscriptionReply(resp, route);
+  }
+
+  function transcribeAudioWithRetryDetailed(blob: Blob, attempts = 2, language?: string, route?: RetainedTranscriptionRoute) {
+    return retryTranscription(() => transcribe(blob, language, false, route), attempts);
   }
 
   return {
-    transcribeAudio(audioBlob: Blob, language?: string, route?: RetainedTranscriptionRoute): Promise<string> {
-      return transcribe(audioBlob, language, false, route);
+    transcribeAudioWithRetryDetailed,
+    async transcribeAudio(blob: Blob, language?: string, route?: RetainedTranscriptionRoute) {
+      return (await transcribe(blob, language, false, route)).text;
     },
+    async transcribeAudioBypassFilter(blob: Blob, language?: string) {
+      return (await transcribe(blob, language, true)).text;
+    },
+    async transcribeAudioWithRetry(blob: Blob, attempts = 2, language?: string, route?: RetainedTranscriptionRoute) {
+      return (await transcribeAudioWithRetryDetailed(blob, attempts, language, route)).text;
+    },
+  };
+}
 
-    transcribeAudioBypassFilter(audioBlob: Blob, language?: string): Promise<string> {
-      return transcribe(audioBlob, language, true);
-    },
-
-    async transcribeAudioWithRetry(audioBlob: Blob, maxAttempts = 2, language?: string, route?: RetainedTranscriptionRoute): Promise<string> {
-      return retryTranscription(() => transcribe(audioBlob, language, false, route), maxAttempts);
-    },
+/** Shared client behavior for hosts exposing Audio Tools through a same-origin relay. */
+export function createRelayVoiceApi(admin: RelayVoiceAdmin, runtime: RelayVoiceRuntime, messages: RelayVoiceMessages) {
+  return {
+    ...createRelayTranscription(runtime),
 
     async getVoiceStreamConfig(): Promise<VoiceStreamConfig> {
       const resp = await admin.getStreamConfig({});

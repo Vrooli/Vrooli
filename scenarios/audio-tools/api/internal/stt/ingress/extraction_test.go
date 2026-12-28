@@ -24,15 +24,15 @@ func TestExtractionEnhancerUsesVerificationSizedWindows(t *testing.T) {
 	ext := &mocks.FakeTargetExtractor{}
 	enh := ingress.ExtractionEnhancer{Extractor: ext}
 
-	pcm := make([]byte, ingress.DefaultExtractionWindowBytes*2)
+	pcm := bytes.Repeat([]byte{1, 0}, ingress.DefaultExtractionWindowBytes)
 	out, cleanup, err := enh.Process(context.Background(), feed(pcm))
 	require.NoError(t, err)
 	defer cleanup()
 	drain(t, out)
 
 	require.Equal(t, [][]byte{
-		make([]byte, ingress.DefaultExtractionWindowBytes),
-		make([]byte, ingress.DefaultExtractionWindowBytes),
+		pcm[:ingress.DefaultExtractionWindowBytes],
+		pcm[ingress.DefaultExtractionWindowBytes:],
 	}, ext.Windows)
 }
 
@@ -107,4 +107,21 @@ func TestExtractionEnhancer_CtxCancelClosesOutput(t *testing.T) {
 	// Output channel must close once the context is cancelled.
 	for range out { //nolint:revive // draining until close
 	}
+}
+
+func TestExtractionSkipsOnlyDigitalSilence(t *testing.T) {
+	ext := &mocks.FakeTargetExtractor{Err: errors.New("no speaker match")}
+	enh := ingress.ExtractionEnhancer{Extractor: ext, WindowBytes: 4}
+	out, cleanup, err := enh.Process(t.Context(), feed([]byte{0, 0, 0, 0, 0, 0, 1, 0, 0, 0}))
+	require.NoError(t, err)
+	defer cleanup()
+	var pcm []byte
+	var degraded []bool
+	for chunk := range out {
+		pcm = append(pcm, chunk.Audio...)
+		degraded = append(degraded, chunk.ExtractionFailed)
+	}
+	require.Equal(t, []byte{0, 0, 0, 0, 0, 0, 1, 0, 0, 0}, pcm)
+	require.Equal(t, [][]byte{{0, 0, 1, 0}}, ext.Windows)
+	require.Equal(t, []bool{false, true, false}, degraded)
 }

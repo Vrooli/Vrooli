@@ -43,6 +43,75 @@ describe("VoiceRejectionController", () => {
     expect(h.provider.disposeLastTurn).toHaveBeenCalledOnce();
   });
 
+  it.each(["dismiss", "expire", "retry"] as const)("leaves a newer recording intact on %s", async (action) => {
+    vi.useFakeTimers();
+    const h = harness();
+    h.controller.surfaceEmptyTranscript();
+    h.provider.getLastTurnAudio.mockReturnValue({
+      blob: new Blob(["new"]), mimeType: "audio/webm", durationMs: 200,
+    });
+    if (action === "expire") vi.advanceTimersByTime(300000);
+    else await h.controller[action]();
+    expect(h.state.rejectedAudio).toBeNull();
+    expect(h.provider.disposeLastTurn).not.toHaveBeenCalled();
+  });
+
+  it("does nothing on dismissal without a notice", () => {
+    const h = harness();
+    h.controller.dismiss();
+    expect(h.provider.disposeLastTurn).not.toHaveBeenCalled();
+  });
+
+  it("invalidates a pending retry at capture start without losing the recording", async () => {
+    vi.useFakeTimers();
+    const h = harness();
+    h.controller.surfaceEmptyTranscript();
+    const notice = h.state.rejectedAudio;
+    const prior = h.controller.retry();
+    h.controller.beginTurn();
+    const next = h.controller.retry();
+    await Promise.all([prior, next]);
+    expect(h.onTranscript).toHaveBeenCalledExactlyOnceWith("recovered");
+    expect(h.state.rejectedAudio).toBeNull();
+    expect(h.provider.disposeLastTurn).toHaveBeenCalledOnce();
+    expect(notice?.kind).toBe("retryable");
+  });
+
+  it("keeps the original expiry when a new turn interrupts a retry", async () => {
+    vi.useFakeTimers();
+    const h = harness();
+    h.controller.surfaceEmptyTranscript();
+    vi.advanceTimersByTime(299999);
+    const pending = h.controller.retry();
+    h.controller.beginTurn();
+    await pending;
+    expect(h.onTranscript).not.toHaveBeenCalled();
+    expect(h.state.rejectedAudio).toMatchObject({ status: "idle" });
+    vi.advanceTimersByTime(1);
+    expect(h.state.rejectedAudio).toBeNull();
+  });
+
+  it.each(["speaker", "empty"])("keeps %s recovery scoped to the original draft", async (cause) => {
+    vi.useFakeTimers();
+    const h = harness();
+    const stage = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true);
+    if (cause === "speaker") {
+      h.controller.markPending(0.2, 0.7);
+      h.controller.surfacePending(stage);
+    } else {
+      h.controller.surfaceEmptyTranscript(stage);
+    }
+    await h.controller.retry();
+    expect(h.state.rejectedAudio).toMatchObject({ status: "failed" });
+    expect(h.provider.disposeLastTurn).not.toHaveBeenCalled();
+    await h.controller.retry();
+    expect(stage).toHaveBeenCalledTimes(2);
+    expect(stage).toHaveBeenCalledWith("recovered");
+    expect(h.onTranscript).not.toHaveBeenCalled();
+    expect(h.state.rejectedAudio).toBeNull();
+    expect(h.provider.disposeLastTurn).toHaveBeenCalledOnce();
+  });
+
   it("does not deliver a retry result after the user dismisses its rejection", async () => {
     const h = harness();
     let resolveRetry!: (text: string) => void;

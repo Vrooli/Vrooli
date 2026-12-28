@@ -64,8 +64,9 @@ export interface WakeWordEngine {
   /**
    * Find the end of a matching prefix in a VAD onset window. A sample index
    * starts command retention, null rejects, and undefined awaits more PCM.
+   * A completed pause permits checking the available prefix without waiting.
    */
-  matchPrefix?(audio: Float32Array, sampleRate: number, template: WakeWordTemplate): number | null | undefined;
+  matchPrefix?(audio: Float32Array, sampleRate: number, template: WakeWordTemplate, complete?: boolean): number | null | undefined;
 
   /**
    * Compare candidate features against a single stored template.

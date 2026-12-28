@@ -468,23 +468,39 @@ func (s *Store) ListCanaryRuns(ctx context.Context, job Job, platform string) ([
 
 // UpsertRouteProfile stores a measured cold/warm/peak profile row.
 func (s *Store) UpsertRouteProfile(ctx context.Context, p RouteProfile) error {
-	if p.RouteID == "" || p.Platform == "" || p.Condition == "" || p.Phase == "" {
-		return errors.New("route profile requires route_id, platform, condition and phase")
+	return s.UpsertRouteProfiles(ctx, []RouteProfile{p})
+}
+
+// UpsertRouteProfiles commits one measurement run without mixing phases
+// from an interrupted refresh with earlier measurements.
+func (s *Store) UpsertRouteProfiles(ctx context.Context, profiles []RouteProfile) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
 	}
-	if p.MeasuredAt == "" {
-		p.MeasuredAt = nowRFC3339()
-	}
-	_, err := s.db.ExecContext(ctx, `INSERT INTO evidence_route_profiles(
+	defer tx.Rollback()
+	for _, p := range profiles {
+		if strings.TrimSpace(p.Platform) == "" || strings.TrimSpace(p.Condition) == "" {
+			return errors.New("route profile requires route_id, platform, condition and phase")
+		}
+		if p.MeasuredAt == "" {
+			p.MeasuredAt = nowRFC3339()
+		}
+		if err := p.validate(); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, `INSERT INTO evidence_route_profiles(
 		route_id, platform, condition, phase, latency_ms, memory_mb, disk_mb, cost_micros, source, measured_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(route_id, platform, condition, phase) DO UPDATE SET
 			latency_ms=excluded.latency_ms, memory_mb=excluded.memory_mb, disk_mb=excluded.disk_mb,
 			cost_micros=excluded.cost_micros, source=excluded.source, measured_at=excluded.measured_at`,
-		p.RouteID, p.Platform, p.Condition, p.Phase, p.LatencyMs, p.MemoryMB, p.DiskMB, p.CostMicros, p.Source, p.MeasuredAt)
-	if err != nil {
-		return fmt.Errorf("upsert route profile: %w", err)
+			p.RouteID, p.Platform, p.Condition, p.Phase, p.LatencyMs, p.MemoryMB, p.DiskMB, p.CostMicros, p.Source, p.MeasuredAt)
+		if err != nil {
+			return fmt.Errorf("upsert route profile: %w", err)
+		}
 	}
-	return nil
+	return tx.Commit()
 }
 
 // ListRouteProfiles returns profile rows ordered deterministically.

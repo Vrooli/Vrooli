@@ -72,6 +72,8 @@ type CacheKey struct {
 }
 
 type Deps struct {
+	// RunInference covers the request and the entire streamed response body.
+	RunInference  func(context.Context, func(context.Context) error) error
 	GetConfig     func() Config
 	SetConfig     func(Config)
 	PersistConfig func(Config) error
@@ -284,6 +286,22 @@ func (s *Service) Synthesize(ctx context.Context, in SynthesizeInput) (Synthesiz
 	}
 	normalized.Emotion, normalized.Energy = direction.Emotion, direction.Energy
 
+	if s.deps.RunInference == nil {
+		return s.synthesizeNormalized(ctx, normalized)
+	}
+	var result SynthesizeResult
+	err = s.deps.RunInference(ctx, func(work context.Context) error {
+		var callErr error
+		result, callErr = s.synthesizeNormalized(work, normalized)
+		return callErr
+	})
+	if err != nil {
+		return SynthesizeResult{}, err
+	}
+	return result, nil
+}
+
+func (s *Service) synthesizeNormalized(ctx context.Context, normalized SynthesizeInput) (SynthesizeResult, error) {
 	body, contentType, err := s.deps.SynthesizeAudio(ctx, normalized)
 	if err != nil {
 		// Preserve caller cancellation and deadlines through the service layer.

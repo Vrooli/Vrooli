@@ -12,7 +12,7 @@ import { installVoicePageLifecycle } from "./voice/pageLifecycle";
 import { setServerVadState, resetServerVadState } from "./voice/useServerVadStateStore";
 import { decidePassiveArm } from "./voice/passiveArmDecision";
 import { decidePersistentMode, PERSISTENT_STREAMING_UNAVAILABLE_MESSAGE } from "./voice/persistentModeDecision";
-import { TranscriptBuffer } from "./transcriptBuffer";
+import { joinTranscriptText, TranscriptBuffer } from "./transcriptBuffer";
 import { VoiceRejectionController } from "./voice/rejectionController";
 import { StreamNoticeController } from "./voice/streamNoticeController";
 import { createCaptureProvider } from "./voice/providerOrchestration";
@@ -117,6 +117,8 @@ export interface UseVoiceCoreOptions {
   parseCommand?: (text: string) => CommandSuggestion | null;
   // Callbacks:
   onTranscript: (text: string) => void;
+  /** Bound at capture start. Return false to keep the retry when its draft is unavailable. */
+  onRecoveredTranscript?: (text: string) => boolean;
   onCommandSuggest?: (suggestion: CommandSuggestion) => void;
   /** Optional host reporter for stable provider failure records with curated copy. */
   onProviderFailure?: (failure: VoiceProviderFailure) => void;
@@ -194,6 +196,8 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
     });
   }
   const controller = captureControllerRef.current;
+  const recoveryRef = useRef(opts.onRecoveredTranscript);
+  recoveryRef.current = opts.onRecoveredTranscript;
   const onTranscriptRef = useRef(onTranscript);
   onTranscriptRef.current = onTranscript;
   const onProviderFailureRef = useRef(opts.onProviderFailure);
@@ -390,24 +394,37 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
     partialTranscriptRenderer.cancel();
   }, [partialTranscriptRenderer]);
 
-  /** Handle a segment-final transcript in persistent mode. */
-  const handleSegmentFinal = useCallback((text: string, segmentIndex: number) => {
-    if (!text.trim()) return;
-    const transcript = transcriptBufferRef.current.segmentFinal(text, segmentIndex);
-    if (!transcript.accepted) return;
-    cancelPartialRender();
-    // A recognized segment (dictation OR command) means this turn produced
-    // usable output — it is not a silent loss. Record it before either branch.
-    turnDeliveredTextRef.current = true;
-
+  const suggestCommand = useCallback((text: string, interimText: string) => {
     // Check for command match (text-based, no prefix needed — wake word detected at audio level)
     const parsed = parseCommandRef.current(text);
     if (parsed) {
       console.info("[voice] Command detected via host parser");
-      setState((s) => ({ ...s, commandSuggestion: parsed, partialTranscript: transcript.interimText }));
+      setState((s) => ({ ...s, commandSuggestion: parsed, partialTranscript: interimText }));
       onCommandSuggestRef.current?.(parsed);
+      return true;
+    }
+
+    return false;
+  }, []);
+
+  /** Handle a segment-final transcript in persistent mode. */
+  const handleSegmentFinal = useCallback((text: string, segmentIndex: number, previewOnly: boolean) => {
+    // Later words can reverse meaning if a preceding qualifier was filtered.
+    // Stop before command parsing as well as incremental insertion.
+    if (rejectionController.hasPending || !text.trim()) return;
+    const transcript = transcriptBufferRef.current.segmentFinal(text, segmentIndex);
+    if (!transcript.accepted) return;
+    cancelPartialRender();
+    if (previewOnly) {
+      const preview = joinTranscriptText(transcript.committedText, transcript.interimText);
+      setState(s => ({ ...s, partialTranscript: preview }));
       return;
     }
+    // A recognized segment (dictation OR command) means this turn produced
+    // usable output — it is not a silent loss. Record it before either branch.
+    turnDeliveredTextRef.current = true;
+
+    if (suggestCommand(text, transcript.interimText)) return;
 
     // Not a command — append as dictation text
     const finalText = text.trim();
@@ -433,7 +450,7 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
     const delivered =
       segmentIndex > 0 && !/^[\s,.!?;:]/.test(finalText) ? ` ${finalText}` : finalText;
     onTranscriptRef.current(delivered);
-  }, [cancelPartialRender]);
+  }, [cancelPartialRender, rejectionController, suggestCommand]);
 
   /** Session counter for diagnostic logging — helps correlate log lines
    *  across multiple recording sessions within the same component mount. */
@@ -614,6 +631,8 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
     // start resolves we compare and release any late-acquired lease instead of
     // entering the recording state. DOC: plan Phase 6 — preparing/start cancel.
     const startToken = controller.beginStart();
+    rejectionController.beginTurn();
+    const deliverRecovery = recoveryRef.current;
     sessionCountRef.current++;
     // New turn: no text delivered yet. Drives the silent-loss guard in onResult.
     turnDeliveredTextRef.current = false;
@@ -791,15 +810,25 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
       // opening transport. Keep the existing handoff for warm providers.
       if (isStreamingProvider(provider)) provider.preConnect(langCode);
 
-      // Wire up segment-final handler for persistent mode
+      // Once speaker filtering is in play a later gap can invalidate the
+      // entire instruction. Keep the verified prefix reversible until final.
+      // Never switch to whole-turn delivery after any incremental insertion.
+      let holdTurn = false;
+      const holdVerifiedTurn = () => {
+        if (!turnDeliveredTextRef.current) holdTurn = true;
+      };
       if (isStreamingProvider(provider)) {
         provider.onLocalCaptureReady = showLocalInput;
-        provider.onSegmentFinal = handleSegmentFinal;
+        provider.onSegmentFinal = (text, index, policy) => {
+          if (policy === "applied") holdVerifiedTurn();
+          handleSegmentFinal(text, index, holdTurn);
+        };
         // A segment-accepted event proves verification is wired up and the
         // profile is configured. We no longer surface a soft banner when a
         // near-miss is accepted — the user only sees a notice when action
         // is available (rejection → retry).
         provider.onSegmentAccepted = (_segmentIndex, _score, _threshold) => {
+          holdVerifiedTurn();
           setState((s) => ({
             ...s,
             speakerVerificationEnabled: true,
@@ -814,10 +843,12 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
         // single-slot retention, one blob per turn.
         provider.onSegmentRejected = (_segmentIndex, score, threshold) => {
           rejectionController.markPending(score, threshold);
+          cancelPartialRender();
           setState((s) => ({
             ...s,
             speakerVerificationEnabled: true,
             speakerProfileConfigured: true,
+            commandSuggestion: null,
             partialTranscript: "",
           }));
         };
@@ -825,6 +856,7 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
           setServerVadState(snapshot);
         };
         provider.onSpeakerStatus = (enabled, profileConfigured) => {
+          if (enabled && profileConfigured) holdVerifiedTurn();
           setState((s) => ({
             ...s,
             speakerVerificationEnabled: enabled,
@@ -870,14 +902,14 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
         // At this point the streaming provider has already snapshotted its
         // retained audio (see VoiceStreamProvider.stop), so
         // getLastTurnAudio() returns the full turn for the retry action.
-        rejectionController.surfacePending();
-        // In persistent mode, segment-finals deliver text incrementally.
-        // The final message contains only the un-segmented tail (speech
-        // after the last segment boundary). Deliver it if non-empty.
-        const deliveredResult = transcriptBufferRef.current.result(text);
+        rejectionController.surfacePending(deliverRecovery);
+        const buffer = transcriptBufferRef.current;
+        const staged = holdTurn && !!buffer.snapshot().committedText;
+        const deliveredResult = hadPendingRejection ? null
+          : staged ? buffer.finishTurn(text) : buffer.result(text);
         if (deliveredResult) {
-          onTranscriptRef.current(deliveredResult);
           turnDeliveredTextRef.current = true;
+          if (!staged || !suggestCommand(deliveredResult, "")) onTranscriptRef.current(deliveredResult);
         }
 
         // Silent-loss guard: the turn ended but nothing was ever delivered
@@ -886,7 +918,7 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
         // banner, surface a recoverable "couldn't transcribe" notice so the
         // user isn't left staring at an idle mic with their message gone.
         if (!turnDeliveredTextRef.current && !hadPendingRejection) {
-          rejectionController.surfaceEmptyTranscript();
+          rejectionController.surfaceEmptyTranscript(deliverRecovery);
         }
 
         // controller.shutdown runs capture teardown, which stops the mic tracks
@@ -910,7 +942,7 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
         // Error ends the turn: if speaker verification rejected segments
         // during this turn, surface the banner so the user can still retry
         // with whatever audio was retained.
-        rejectionController.surfacePending();
+        rejectionController.surfacePending(deliverRecovery);
 
         // Whisper failed after retry. Refuse the weaker browser-only path;
         // release the mic and preserve an explicit terminal reason.
@@ -948,12 +980,15 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
       };
       if (provider.onPartial !== undefined) {
         provider.onPartial = (text, segmentLocal) => {
+          if (rejectionController.hasPending) return;
           streamNoticeController.clearDismissed();
           const transcript = transcriptBufferRef.current.partial(text, segmentLocal);
           // The latest replaceable partial wins. The renderer schedules one
           // React state write per animation frame instead of one write per
           // provider event.
-          partialTranscriptRenderer.schedule(transcript.interimText);
+          partialTranscriptRenderer.schedule(holdTurn
+            ? joinTranscriptText(transcript.committedText, transcript.interimText)
+            : transcript.interimText);
         };
       }
       if (provider.onStatus !== undefined) {
@@ -1117,7 +1152,7 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
       stopPreparingInputRef.current = undefined;
       startingRef.current = false;
     }
-  }, [state.voiceState, state.backend, voiceLanguage, startLevelMonitor, stopLevelMonitor, handleSegmentFinal, rejectionController, cancelPartialRender]);
+  }, [state.voiceState, state.backend, voiceLanguage, startLevelMonitor, stopLevelMonitor, handleSegmentFinal, rejectionController, cancelPartialRender, suggestCommand]);
 
   const endCapture = useCallback((opts?: { reason?: "auto" | "user" }) => {
     const reason = opts?.reason ?? "user";
@@ -1263,14 +1298,14 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
    * rejection has no retained audio (explanatory kind) or a retry is already
    * in flight.
    *
-   * On success the transcript is delivered via the normal `onTranscript`
-   * callback and the banner is dismissed. On failure the banner flips to
+   * A host can stage recovered text separately. The default uses onTranscript. On failure the banner flips to
    * `status: "failed"` with an error message; the user can retry or dismiss.
    *
    * Named `retryWithoutFilter` for historical reasons (the speaker-rejection
    * path was first); it now serves both causes.
    */
   const retryWithoutFilter = useCallback(async () => {
+    if (startingRef.current || voiceStateRef.current !== "idle") return;
     await rejectionController.retry();
   }, []);
 

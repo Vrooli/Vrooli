@@ -192,6 +192,7 @@ func TestVADSegmenter_EmitsVadStateOnTransition(t *testing.T) {
 		require.Greater(t, ev.TickSeq, prevSeq, "tick #%d sequence must be strictly increasing", i)
 		prevSeq = ev.TickSeq
 	}
+	require.False(t, got[len(got)-1].Done.NoSpeechDetected)
 	require.True(t, voicedSeen, "expected at least one Voiced=true tick during sine-tone segment")
 	require.True(t, silenceSeen, "expected at least one Voiced=false tick during the 700 ms silence segment")
 }
@@ -205,6 +206,7 @@ func TestVADSegmenter_NoVadStateBeforeFirstVoice(t *testing.T) {
 	got := runStrategy(t, context.Background(), strat, sttchain.StreamStart{}, chunksFrom(testaudio.Silence1s()))
 
 	ticks := vadStateEvents(got)
+	require.True(t, got[len(got)-1].Done.NoSpeechDetected)
 	require.Empty(t, ticks, "pure-silence input must not emit any vad-state ticks before first voiced frame")
 }
 
@@ -468,5 +470,120 @@ func TestDictationRetainedAttemptTerminatesOnlyAtRelease(t *testing.T) {
 			}
 			require.Equal(t, []string{"retrying", outcome, "done"}, sequence)
 		})
+	}
+}
+
+func TestVADNoSpeechRequiresFullTurnAndEvaluatedFrames(t *testing.T) {
+	prov := sttmocks.NewFakeProvider(sttchain.TierLocal, sttchain.ProviderTraits{})
+	strat := &strategy.VADSegmenter{Provider: prov}
+	for name, chunk := range map[string]sttchain.AudioChunk{
+		"suffix":        {Audio: testaudio.Silence1s(), StartSample: 1600},
+		"partial frame": {Audio: make([]byte, 2)},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ch := make(chan sttchain.AudioChunk, 1)
+			ch <- chunk
+			close(ch)
+			got := runStrategy(t, context.Background(), strat, sttchain.StreamStart{}, ch)
+			require.False(t, got[len(got)-1].Done.NoSpeechDetected)
+		})
+	}
+}
+
+func TestDictationLimitPrefersPaddedGapWithoutEarlyTimeout(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		gap, limit int
+		dictation  bool
+		first      int
+	}{
+		{"padding on both sides", 400, 4000, true, 2400},
+		{"too short to pad", 380, 4000, true, 4000},
+		{"no forced cut", 400, 5000, true, 4400},
+		{"conversation keeps original boundary", 400, 4000, false, 4000},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			audio := append(testaudio.SineSamples(440, 2200), testaudio.SilenceSamples(tc.gap)...)
+			audio = append(audio, testaudio.SineSamples(660, 2200-tc.gap)...)
+			prov := sttmocks.NewFakeProvider(sttchain.TierLocal, sttchain.ProviderTraits{})
+			var inputs [][]byte
+			prov.TranscribeFn = func(_ context.Context, r sttchain.Request) (*sttchain.Result, error) {
+				inputs = append(inputs, r.Audio)
+				return &sttchain.Result{Text: fmt.Sprint(len(inputs)), Tier: sttchain.TierLocal}, nil
+			}
+			events := runStrategy(t, t.Context(), &strategy.VADSegmenter{Provider: prov, MaxSegmentMs: tc.limit, SilenceMs: 1200, TrailingPadMs: 200}, sttchain.StreamStart{Dictation: tc.dictation}, chunksFrom(audio))
+			require.NotEmpty(t, inputs)
+			require.Len(t, inputs[0], tc.first*32)
+			var decoded []byte
+			for _, b := range inputs {
+				decoded = append(decoded, b...)
+			}
+			require.Equal(t, audio, decoded)
+			for _, ev := range events {
+				if ev.VadState != nil {
+					require.False(t, ev.VadState.SilenceTimedOut)
+				}
+			}
+		})
+	}
+}
+
+func TestDictationFailedPauseRetriesWithResumedSpeech(t *testing.T) {
+	audio := append(testaudio.SineSamples(440, 2200), testaudio.SilenceSamples(400)...)
+	audio = append(audio, testaudio.SineSamples(660, 2300)...)
+	prov := sttmocks.NewFakeProvider(sttchain.TierLocal, sttchain.ProviderTraits{})
+	var inputs [][]byte
+	prov.TranscribeFn = func(_ context.Context, req sttchain.Request) (*sttchain.Result, error) {
+		inputs = append(inputs, req.Audio)
+		if len(req.Audio) == 2400*32 {
+			return &sttchain.Result{}, nil
+		}
+		return &sttchain.Result{Text: "accepted", Tier: sttchain.TierLocal}, nil
+	}
+	segmenter := &strategy.VADSegmenter{Provider: prov, MaxSegmentMs: 4000, SilenceMs: 1200, TrailingPadMs: 200}
+	runStrategy(t, t.Context(), segmenter, sttchain.StreamStart{Dictation: true}, chunksFrom(audio))
+	require.GreaterOrEqual(t, len(inputs), 2)
+	require.Len(t, inputs[0], 2400*32)
+	require.Greater(t, len(inputs[1]), 4000*32, "retry must include speech recorded after the failed pause")
+	require.Len(t, inputs, 3)
+	require.Equal(t, audio, append(inputs[1], inputs[2]...))
+}
+
+func TestDictationDecoderPauseCapPreservesOriginalClock(t *testing.T) {
+	tone := testaudio.SineSamples(440, 1000)
+	gap := testaudio.SilenceSamples(2000)
+	audio := append(append(append(append(append([]byte{}, tone...), gap...), tone...), gap...), tone...)
+	provider := sttmocks.NewFakeProvider(sttchain.TierLocal, sttchain.ProviderTraits{})
+	var sent []byte
+	calls := 0
+	provider.TranscribeFn = func(_ context.Context, r sttchain.Request) (*sttchain.Result, error) {
+		calls++
+		sent = r.Audio
+		return &sttchain.Result{Text: "one two three", Words: []sttchain.TimedWord{
+			{Word: "one", Start: 0, End: 0.9}, {Word: "two", Start: 1.9, End: 2.7}, {Word: "three", Start: 3.7, End: 4.5},
+		}}, nil
+	}
+	v := &strategy.VADSegmenter{Provider: provider, DecodePauseMs: 800, SilenceMs: 1200}
+	events := runStrategy(t, t.Context(), v, sttchain.StreamStart{Dictation: true}, chunksFrom(audio))
+	require.Equal(t, 1, calls)
+	require.Len(t, sent, 4600*32)
+	for i := range 3 {
+		require.Equal(t, tone, sent[i*1800*32:(i*1800+1000)*32])
+	}
+	_, _, final := segmentsAndFinal(t, events)
+	var segments []*sttchain.SegmentEvent
+	for _, ev := range events {
+		if ev.Segment != nil {
+			segments = append(segments, ev.Segment)
+		}
+	}
+	require.Equal(t, "one two three", final)
+	require.Len(t, segments, 1)
+	require.Equal(t, audio, segments[0].Audio)
+	require.Equal(t, int64(len(audio)/2), segments[0].EndSample)
+	require.Len(t, segments[0].Words, 3)
+	for i, w := range segments[0].Words {
+		require.InDelta(t, []float64{0, 3.1, 6.1}[i], w.Start, 0.00001)
+		require.InDelta(t, []float64{0.9, 3.9, 6.9}[i], w.End, 0.00001)
 	}
 }

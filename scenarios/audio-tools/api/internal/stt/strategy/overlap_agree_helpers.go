@@ -45,51 +45,27 @@ func (s settleAttemptState) run(audio []byte, audioBytes int) (*sttchain.Result,
 	return result, true
 }
 
-// flushOverlapTail performs the last bounded transcription for audio that has
-// not yet been committed when a stream ends or is cancelled. It returns the
-// updated committed text and any failure to account for the tail.
-func flushOverlapTail(
-	callCtx context.Context,
-	pcm []byte,
-	committedAudioBytes int,
-	absoluteStartSample int64,
-	committed string,
-	hasVoiced bool,
-	transcribe func(context.Context, []byte) (*sttchain.Result, error),
-	events chan<- sttchain.StreamEvent,
-) (string, error) {
-	if len(pcm)-committedAudioBytes <= 0 {
-		return committed, nil
+// flushOverlapTail accounts for all remaining audio at release or cancellation.
+func (s *overlapAgreeSession) flushOverlapTail(ctx context.Context) error {
+	if len(s.pcm) <= s.committedAudioBytes {
+		return nil
 	}
-	tailBytes := append([]byte(nil), pcm[committedAudioBytes:]...)
-	result, err := transcribe(callCtx, tailBytes)
+	tailBytes := append([]byte(nil), s.pcm[s.committedAudioBytes:]...)
+	result, err := s.transcribeWith(ctx, tailBytes)
 	switch {
 	case err != nil:
 		err = fmt.Errorf("overlap-agree: final transcription failed for %d bytes; audio was not committed: %w", len(tailBytes), err)
 	case result == nil:
 		err = fmt.Errorf("overlap-agree: final transcription returned no result for %d bytes; audio was not committed", len(tailBytes))
-	case hasVoiced && strings.TrimSpace(result.Text) == "":
+	case s.vadScan.hasVoiced && strings.TrimSpace(result.Text) == "":
 		err = fmt.Errorf("overlap-agree: final transcription returned an empty transcript for %d bytes; audio was not committed", len(tailBytes))
 	}
 	if err != nil {
-		events <- sttchain.StreamEvent{Kind: sttchain.StreamEventError, Error: err}
-		return committed, err
+		s.events <- sttchain.StreamEvent{Kind: sttchain.StreamEventError, Error: err}
+		return err
 	}
-	text := strings.TrimSpace(result.Text)
-	newCommit, tail, _ := appendAfterAdvance(committed, text)
-	if len(newCommit) <= len(committed) || tail == "" {
-		return committed, nil
-	}
-	events <- sttchain.StreamEvent{Kind: sttchain.StreamEventSegment, Segment: &sttchain.SegmentEvent{
-		Text:         tail,
-		StartSample:  absoluteStartSample,
-		Words:        timedWordsForUniqueSpan(tail, result.Words),
-		ProviderTier: result.Tier,
-		ProviderID:   result.ProviderID,
-		ModelID:      result.ModelID,
-		Confidence:   result.Confidence,
-	}}
-	return newCommit, nil
+	s.commitBoundary(result, len(s.pcm))
+	return nil
 }
 
 // agreementCommitState carries session state for resolving a local agreement,
@@ -111,8 +87,7 @@ type agreementCommitState struct {
 	events               chan<- sttchain.StreamEvent
 	result               *sttchain.Result
 	agreed               string
-	emitSegment          func(string, *sttchain.Result)
-	wordEndBytes         func([]sttchain.TimedWord, int) int
+	emitSegment          func(string, *sttchain.Result, int)
 	compactConsumed      func()
 }
 
@@ -139,7 +114,7 @@ func (s agreementCommitState) handle() {
 					"overlap-agree: stall fallback produced no new transcript; retaining audio for retry")}
 				return
 			}
-			s.emitSegment(tail, s.result)
+			s.emitSegment(tail, s.result, s.rightEdge)
 			*s.committed = newCommit
 			*s.forceRetryAfterBytes = 0
 			*s.lastTier = s.result.Tier
@@ -164,17 +139,22 @@ func (s agreementCommitState) handle() {
 	if len(newCommit) > len(*s.committed) {
 		s.logger.Printf("[stt-overlap] commit: tail=%q committed_now=%q",
 			voice.TruncateForLog(tail, 80), voice.TruncateForLog(newCommit, 100))
-		s.emitSegment(tail, s.result)
+		s.emitSegment(tail, s.result, s.rightEdge)
 		*s.committed = newCommit
 		*s.stallRejects = 0
 		*s.forceRetryAfterBytes = 0
 		if s.strategy.UseWordTimestampAdvance {
-			if advance := s.wordEndBytes(s.result.Words, len(strings.Fields(s.agreed))); advance > 0 {
-				newOffset := *s.committedAudioBytes + advance
-				if newOffset > len(s.pcm) {
-					newOffset = len(s.pcm)
-				}
-				*s.committedAudioBytes = newOffset
+			// Only the decoded window can justify discarding PCM. The buffer
+			// may already contain later audio that the provider never saw.
+			samples := (s.rightEdge - *s.committedAudioBytes) / overlapSampleBytes
+			rate := float64(s.strategy.SampleRate)
+			words := completeWordTimings(s.result, float64(samples)/rate)
+			n := len(strings.Fields(s.agreed))
+			if n == 0 || n > len(words) {
+				return
+			}
+			if advance := int(words[n-1].End * rate); advance > 0 {
+				*s.committedAudioBytes += advance * overlapSampleBytes
 				s.compactConsumed()
 				*s.recent = nil
 				*s.lastAdvanced = true
@@ -187,60 +167,46 @@ func (s agreementCommitState) handle() {
 	}
 }
 
-// cleanPostForceBoundary carries the stream state for the optimized first
-// clean VAD boundary after a forced commit.
-type cleanPostForceBoundary struct {
-	strategy             *OverlapAgree
-	pcm                  []byte
-	rightEdge            int
-	committedAudioBytes  *int
-	committed            *string
-	result               *sttchain.Result
-	forceRetryAfterBytes *int
-	events               chan<- sttchain.StreamEvent
-	emitSegment          func(string, *sttchain.Result)
-	compactConsumed      func()
-	recent               *[]hypothesis
-	lastAdvanced         *bool
-	stallRejects         *int
+func (s *overlapAgreeSession) postForceBoundary() bool {
+	return s.strategy.Trigger == TriggerVAD && !s.strategy.UseWordTimestampAdvance &&
+		s.lastAdvanced && len(s.recent) == 0
 }
 
-// handle commits a clean post-force boundary without waiting for another
-// LocalAgreement run. It returns true when this optimization applied, even
-// when it emitted an error and retained the audio for retry.
-func (s cleanPostForceBoundary) handle() bool {
-	if s.strategy.Trigger != TriggerVAD || s.strategy.UseWordTimestampAdvance || !*s.lastAdvanced || len(*s.recent) != 0 {
-		return false
-	}
-	text := strings.TrimSpace(s.result.Text)
-	newCommit, tail, _ := appendAfterAdvance(*s.committed, text)
-	// A new voiced interval can repeat the last phrase. The retained
-	// audio alone cannot account for a complete aligned phrase extending
-	// beyond it. Never use this estimate to advance the audio cursor.
-	if tail == "" && text != "" && !s.result.WordTimingsPartial {
-		words := timedWordsForCommittedTail(text, s.result.Words)
-		duration := float64(s.rightEdge-*s.committedAudioBytes) / float64(s.strategy.SampleRate*overlapSampleBytes)
-		if len(words) > 0 && words[len(words)-1].End > float64(forceCommitRetainMs)/1000 && words[len(words)-1].End <= duration {
+// commitBoundary merges a completed interval at a pause or release. After a
+// forced commit, a fully timed repetition extending past the retained audio
+// can be new speech. Timing never advances the audio cursor here.
+func (s *overlapAgreeSession) commitBoundary(result *sttchain.Result, rightEdge int) bool {
+	text := strings.TrimSpace(result.Text)
+	newCommit, tail, _ := appendAfterAdvance(s.committed, text)
+	if tail == "" && text != "" && s.postForceBoundary() {
+		duration := float64(rightEdge-s.committedAudioBytes) / float64(s.strategy.SampleRate*overlapSampleBytes)
+		words := completeWordTimings(result, duration)
+		if len(words) > 0 && words[len(words)-1].End > float64(forceCommitRetainMs)/1000 {
 			tail = " " + text
-			newCommit = *s.committed + tail
+			newCommit = s.committed + tail
 		}
 	}
-	if len(newCommit) <= len(*s.committed) || tail == "" {
+	if len(newCommit) <= len(s.committed) || tail == "" {
+		return false
+	}
+	s.emitSegment(tail, result, rightEdge)
+	s.committed = newCommit
+	s.lastTier, s.lastProviderID, s.lastModelID = result.Tier, result.ProviderID, result.ModelID
+	return true
+}
+
+func (s *overlapAgreeSession) commitPostForce(result *sttchain.Result, rightEdge int) {
+	if !s.commitBoundary(result, rightEdge) {
 		s.events <- sttchain.StreamEvent{Kind: sttchain.StreamEventError, Error: fmt.Errorf(
 			"overlap-agree: clean post-force boundary produced no new transcript; retaining audio for retry")}
-		return true
+		return
 	}
-	s.emitSegment(tail, s.result)
-	*s.committed = newCommit
-	*s.forceRetryAfterBytes = 0
-	if s.rightEdge > *s.committedAudioBytes && s.rightEdge <= len(s.pcm) {
-		*s.committedAudioBytes = s.rightEdge
+	s.forceRetryAfterBytes = 0
+	if rightEdge > s.committedAudioBytes && rightEdge <= len(s.pcm) {
+		s.committedAudioBytes = rightEdge
 		s.compactConsumed()
 	}
-	*s.recent = nil
-	*s.lastAdvanced = true
-	*s.stallRejects = 0
-	return true
+	s.stallRejects = 0
 }
 
 // forceCommitState carries the mutable session values needed by the
@@ -265,7 +231,7 @@ type forceCommitState struct {
 	events               chan<- sttchain.StreamEvent
 	sampleBytes          int
 	transcribe           func([]byte) (*sttchain.Result, error)
-	emitSegment          func(string, *sttchain.Result)
+	emitSegment          func(string, *sttchain.Result, int)
 	compactConsumed      func()
 }
 
@@ -310,7 +276,7 @@ func (s forceCommitState) run() bool {
 			"overlap-agree: force-commit produced no new transcript for %dms; retaining audio for retry", uncommittedMs)}
 		return true
 	}
-	s.emitSegment(tail, res)
+	s.emitSegment(tail, res, len(*s.pcm))
 	*s.committed = newCommit
 	*s.lastTier = res.Tier
 	*s.lastProviderID = res.ProviderID

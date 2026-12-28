@@ -24,9 +24,12 @@ export function useLocalSnapshot(key: string, normalize?: (raw: string | null) =
     };
   }, [key, normalize]);
   const raw = useSyncExternalStore(subscribe, read, () => undefined);
-  const write = useCallback((change: string | null | ((current: string | null) => string | null)) => {
+  const write = useCallback((
+    change: string | null | ((current: string | null) => string | null),
+    expected = raw,
+  ) => {
     const current = read();
-    if (current === undefined || (typeof change !== "function" && current !== raw)) throw new Error("storage");
+    if (current === undefined || (typeof change !== "function" && current !== expected)) throw new Error("storage");
     const next = typeof change === "function" ? change(current) : change;
     if (next === null) localStorage.removeItem(key);
     else localStorage.setItem(key, next);

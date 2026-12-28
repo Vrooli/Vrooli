@@ -1,14 +1,34 @@
+import type { SpeakerWarnings } from "../dictation-studio/components/DictationRecorder";
 import { DICTATE_NOTES_KEY, usePersistentText } from "./studioState";
 
 const legacyNotes = "audio-tools.studio.dictate.notes.v1";
 const legacyPending = legacyNotes + ".pending";
-type Draft = { notes: string; pending: string };
+export type ReviewWarnings = SpeakerWarnings & { amplified?: true };
+type Draft = { notes: string; pending: string } & ReviewWarnings;
+
+const warningKeys = ["amplified", "unverified", "excluded"] as const;
+
+// Only present flags are copied. Combining drafts must never erase a warning.
+function warnings(draft: Draft): ReviewWarnings {
+  const flags: ReviewWarnings = {};
+  for (const key of warningKeys) {
+    if (draft[key]) flags[key] = true;
+  }
+  return flags;
+}
 
 function parse(raw: string | null | undefined): Draft {
   if (!raw) return { notes: "", pending: "" };
-  const value = JSON.parse(raw);
-  if (typeof value?.notes !== "string" || typeof value.pending !== "string") throw new Error("Unreadable draft");
-  return value;
+  const value: unknown = JSON.parse(raw);
+  if (!value || typeof value !== "object" || !("notes" in value) || !("pending" in value)) throw new Error("Unreadable draft");
+  if (typeof value.notes !== "string" || typeof value.pending !== "string") throw new Error("Unreadable draft");
+  const draft: Draft = { notes: value.notes, pending: value.pending };
+  for (const key of warningKeys) {
+    if (!Object.prototype.hasOwnProperty.call(value, key)) continue;
+    if (Reflect.get(value, key) !== true) throw new Error("Unreadable review flag");
+    draft[key] = true;
+  }
+  return draft;
 }
 
 function readDraft(raw: string | null) {
@@ -23,38 +43,41 @@ function readDraft(raw: string | null) {
   return notes || pending ? JSON.stringify({ notes, pending }) : null;
 }
 
-/** Commit insertion and removal of the pending transcript in one storage write. */
+// Only retire legacy text after the combined snapshot is durable.
+function retireLegacyDraft() {
+  try {
+    if (localStorage.getItem(legacyNotes) !== null) localStorage.removeItem(legacyNotes);
+    if (localStorage.getItem(legacyPending) !== null) localStorage.removeItem(legacyPending);
+  } catch { /* The next successful write retries cleanup. */ }
+}
+
+/** Move a transcript between review and notes in one storage write. */
 export function useDictationDraft() {
-  const [raw, save, current, storage] = usePersistentText(DICTATE_NOTES_KEY, readDraft);
+  const [raw, save, current, storage] = usePersistentText(DICTATE_NOTES_KEY, readDraft, retireLegacyDraft);
   const saved = parse(storage.saved);
   const draft = parse(raw);
 
-  function commit(next: Draft | ((previous: Draft) => Draft), consume = false) {
-    if (consume && storage.conflict) return false;
+  function commit(next: Draft | ((previous: Draft) => Draft), transfer = false) {
+    if (transfer && storage.conflict) return false;
     const change = typeof next === "function"
       ? (previous: string) => JSON.stringify(next(parse(previous)))
       : JSON.stringify(next);
-    const ok = save(change, consume && !!saved.pending);
-    // Even an empty pair is authoritative after migration. Failed cleanup
-    // must never cause the old pending text to be offered again.
-    if (ok) {
-      try {
-        if (localStorage.getItem(DICTATE_NOTES_KEY) !== null) {
-          if (localStorage.getItem(legacyNotes) !== null) localStorage.removeItem(legacyNotes);
-          if (localStorage.getItem(legacyPending) !== null) localStorage.removeItem(legacyPending);
-        }
-      } catch { /* The next explicit edit retries cleanup. */ }
-    }
-    return ok;
+    // Moving a persisted transcript in either direction must survive reload.
+    // A temporary correction may still have a saved original underneath.
+    return save(change, transfer && (!!saved.pending || storage.saved === raw));
   }
 
+  const flags = warnings(draft);
   return {
-    ...draft, current, temporary: storage.temporary,
-    saveNotes: (notes: string, consume = false) =>
-      commit({ notes, pending: consume ? "" : draft.pending }, consume),
-    setPending: (change: string | ((previous: string) => string)) =>
+    notes: draft.notes, pending: draft.pending, flags, current, temporary: storage.temporary,
+    saveNotes: (notes: string, pending = draft.pending, retained = flags) =>
+      commit({ notes, pending, ...(pending || pending === draft.pending ? retained : {}) }, pending !== draft.pending),
+    setPending: (change: string | ((previous: string) => string), added: ReviewWarnings = {}) =>
       typeof change === "function"
-        ? commit(previous => ({ ...previous, pending: change(previous.pending) }))
-        : commit({ ...draft, pending: change }),
+        ? commit(previous => ({
+            notes: previous.notes, pending: change(previous.pending),
+            ...(previous.pending ? warnings(previous) : {}), ...added,
+          }))
+        : commit({ notes: draft.notes, pending: change, ...added }),
   };
 }

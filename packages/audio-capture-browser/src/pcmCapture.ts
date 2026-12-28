@@ -24,7 +24,7 @@ function disconnectCaptureGraph(...nodes: AudioNode[]): void {
 }
 
 /** Connect the capture branch or dispose every node created by this attempt. */
-function connectCaptureGraph(context: AudioContext, stream: MediaStream, processor: AudioNode): () => void {
+function connectCaptureGraph(context: AudioContext, stream: MediaStream, processor: AudioNode, wireRate?: number): () => void {
   const nodes = [processor];
   try {
     const source = context.createMediaStreamSource(stream);
@@ -32,7 +32,24 @@ function connectCaptureGraph(context: AudioContext, stream: MediaStream, process
     const gain = context.createGain();
     nodes.push(gain);
     gain.gain.value = 0;
-    source.connect(processor);
+    let input: AudioNode = source;
+    if (wireRate && context.sampleRate > wireRate && context.createBiquadFilter) {
+      // Reject out-of-band energy before decimation can fold it into speech.
+      // Butterworth at the wire Nyquist frequency, low-Q sections first. Web Audio lowpass
+      // resonance uses decibels, unlike the linear Q of a bandpass node.
+      const sections = 6;
+      for (let i = 0; i < sections; i++) {
+        const section = context.createBiquadFilter();
+        nodes.push(section);
+        section.type = "lowpass";
+        section.frequency.value = wireRate / 2;
+        const q = 0.5 / Math.cos((2 * i + 1) * Math.PI / (4 * sections));
+        section.Q.value = 20 * Math.log10(q);
+        input.connect(section);
+        input = section;
+      }
+    }
+    input.connect(processor);
     processor.connect(gain);
     gain.connect(context.destination);
   } catch (error) {
@@ -51,6 +68,7 @@ export function createScriptProcessorPcmCapture(
   context: AudioContext,
   stream: MediaStream,
   onFrame: (samples: Float32Array, sampleRate: number) => void,
+  wireRate?: number,
 ): PcmCapture {
   // eslint-disable-next-line @typescript-eslint/no-deprecated -- broad browser fallback while AudioWorklet is introduced behind this seam.
   // Keep the compatibility path responsive on browsers that cannot schedule
@@ -59,7 +77,7 @@ export function createScriptProcessorPcmCapture(
   // 1024 bounds that at about 64 ms without changing wire batching, cursors,
   // or journal semantics.
   const processor = context.createScriptProcessor(1024, 1, 1);
-  const disconnect = connectCaptureGraph(context, stream, processor);
+  const disconnect = connectCaptureGraph(context, stream, processor, wireRate);
   let stopped = false;
   // eslint-disable-next-line @typescript-eslint/no-deprecated -- matches ScriptProcessor fallback above.
   processor.onaudioprocess = (event: AudioProcessingEvent) => {
@@ -97,12 +115,8 @@ registerProcessor("${processorName}", VrooliPcmCaptureProcessor);
 // Keep one in-flight/completed load per context. A rejected load is removed so
 // a transient browser failure can still take the normal ScriptProcessor path
 // on a later attempt.
-const workletLoads = new WeakMap<AudioContext, Promise<string>>();
+const workletLoads = new WeakMap<AudioContext, Promise<string> | string>();
 const WORKLET_LOAD_TIMEOUT_MS = 1_000;
-// A live microphone can produce speech while addModule is still pending.
-// Give preloaded or fast modules a chance, then capture immediately with the
-// compatibility graph while the shared module load continues for a later turn.
-const WORKLET_CAPTURE_LOAD_BUDGET_MS = 50;
 const WORKLET_FIRST_FRAME_BUDGET_MS = 80;
 let nextWorkletProcessorID = 0;
 
@@ -141,9 +155,10 @@ async function loadWorklet(context: AudioContext): Promise<string> {
     URL.revokeObjectURL(moduleURL);
   });
   workletLoads.set(context, load);
-  void load.catch(() => {
-    if (workletLoads.get(context) === load) workletLoads.delete(context);
-  });
+  void load.then(
+    (name) => workletLoads.set(context, name),
+    () => workletLoads.delete(context),
+  );
   return load;
 }
 
@@ -151,8 +166,7 @@ async function loadWorklet(context: AudioContext): Promise<string> {
  * Start loading the preferred capture module without creating a capture graph.
  * Hosts call this from an explicit voice gesture so module startup can overlap
  * microphone permission/device setup. The promise is shared with
- * createCanonicalPcmCapture(), which briefly waits for a late load before
- * starting its compatibility graph for the turn.
+ * createCanonicalPcmCapture(), which uses the module once registered.
  */
 export function preloadCanonicalPcmCapture(context: AudioContext): Promise<void> {
   if (!context.audioWorklet || typeof AudioWorkletNode === "undefined") return Promise.resolve();
@@ -168,11 +182,12 @@ export async function createAudioWorkletPcmCapture(
   context: AudioContext,
   stream: MediaStream,
   onFrame: (samples: Float32Array, sampleRate: number) => void,
+  wireRate?: number,
 ): Promise<PcmCapture> {
   if (!context.audioWorklet || typeof AudioWorkletNode === "undefined") {
     throw new Error("AudioWorklet capture is unavailable");
   }
-  return connectAudioWorkletCapture(context, stream, onFrame, await loadWorklet(context));
+  return connectAudioWorkletCapture(context, stream, onFrame, await loadWorklet(context), wireRate);
 }
 
 function connectAudioWorkletCapture(
@@ -180,9 +195,10 @@ function connectAudioWorkletCapture(
   stream: MediaStream,
   onFrame: (samples: Float32Array, sampleRate: number) => void,
   processorName: string,
+  wireRate?: number,
 ): PcmCapture {
   const node = new AudioWorkletNode(context, processorName);
-  const disconnect = connectCaptureGraph(context, stream, node);
+  const disconnect = connectCaptureGraph(context, stream, node, wireRate);
   let stopped = false;
   node.port.onmessage = (event: MessageEvent<Float32Array>) => {
     const samples = event.data;
@@ -206,21 +222,30 @@ export async function createCanonicalPcmCapture(
   context: AudioContext,
   stream: MediaStream,
   onFrame: (samples: Float32Array, sampleRate: number) => void,
+  wireRate?: number,
 ): Promise<PcmCapture> {
   // Probe actual delivery even under automation. The concurrent fallback below
   // handles drivers that expose a worklet without scheduling fake media.
   if (!context.audioWorklet || typeof AudioWorkletNode === "undefined") {
-    return createScriptProcessorPcmCapture(context, stream, onFrame);
+    return createScriptProcessorPcmCapture(context, stream, onFrame, wireRate);
   }
-  const processorName = await new Promise<string | undefined>((resolve) => {
-    const deadline = setTimeout(() => resolve(undefined), WORKLET_CAPTURE_LOAD_BUDGET_MS);
-    const finish = (name?: string) => {
-      clearTimeout(deadline);
-      resolve(name);
-    };
-    void loadWorklet(context).then(finish, () => finish());
-  });
-  if (!processorName) return createScriptProcessorPcmCapture(context, stream, onFrame);
+  const processorName = workletLoads.get(context);
+  if (typeof processorName !== "string") {
+    // The stream is live. A later worklet could deliver before the first
+    // buffered script callback and discard its opening samples. Keep this
+    // turn on one graph and finish registration for subsequent turns.
+    let capture: PcmCapture;
+    try {
+      capture = createScriptProcessorPcmCapture(context, stream, onFrame, wireRate);
+    } catch {
+      // Worklet-only browsers must wait for registration.
+      return createAudioWorkletPcmCapture(context, stream, onFrame, wireRate);
+    }
+    void preloadCanonicalPcmCapture(context).catch(() => {
+      // A future gesture can retry registration.
+    });
+    return capture;
+  }
 
   let workletCapture: PcmCapture;
   let stopped = false;
@@ -243,9 +268,9 @@ export async function createCanonicalPcmCapture(
         scriptCapture = undefined;
       }
       onFrame(samples, sampleRate);
-    }, processorName);
+    }, processorName, wireRate);
   } catch {
-    return createScriptProcessorPcmCapture(context, stream, onFrame);
+    return createScriptProcessorPcmCapture(context, stream, onFrame, wireRate);
   }
 
   const startScriptCapture = () => createScriptProcessorPcmCapture(context, stream, (samples, sampleRate) => {
@@ -256,7 +281,7 @@ export async function createCanonicalPcmCapture(
       workletCapture.stop();
     }
     onFrame(samples, sampleRate);
-  });
+  }, wireRate);
 
   // ScriptProcessor's first callback contains the samples accumulated since
   // its graph started. Keep that bounded compatibility path running while the

@@ -10,6 +10,21 @@ const chunk = (sequence: bigint) => ({
 });
 
 describe("TurnJournal acknowledgement bounds", () => {
+  it("retires the existing journal if a complete copy exceeds quota", async () => {
+    class LimitedStore extends MemoryTurnJournalStore {
+      attempts: string[] = [];
+      async markRetired(key: string, complete?: unknown) {
+        this.attempts.push(key);
+        if (complete) throw new DOMException("full", "QuotaExceededError");
+      }
+    }
+    const store = new LimitedStore();
+    const journal = new TurnJournal(store, "quota", 2n, 32, "persistent");
+    await journal.append(chunk(0n));
+    await journal.retire(new Int16Array([1, 2]));
+    expect(store.attempts).toEqual(["quota:2", "quota:2"]);
+  });
+
   it("rejects a future processed cursor without deleting retained audio", async () => {
     const journal = new TurnJournal(new MemoryTurnJournalStore(), "bounded-ack", 0n, 32, "memory");
     await journal.append(chunk(0n));

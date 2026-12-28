@@ -10,6 +10,7 @@ inside the resource image:
 from __future__ import annotations
 
 import asyncio
+import base64
 import io
 import json
 import threading
@@ -310,6 +311,91 @@ class TotalVoicedTest(unittest.TestCase):
     def test_sum(self):
         clips = [{"voiced_seconds": 3.0}, {"voiced_seconds": 1.5}, {}]
         self.assertAlmostEqual(server._total_voiced_seconds(clips), 4.5)
+
+
+@unittest.skipUnless(_HAVE, "torch/server unavailable on host")
+class ExtractionAlignmentTest(unittest.TestCase):
+    def test_detector_import_does_not_shrink_the_cpu_budget(self):
+        for initial, expected in [(1, 1), (2, 2), (16, 2)]:
+            threads = [initial]
+            def load():
+                threads[0] = 1
+                return object()
+
+            with patch.object(server, "_vad", None), patch.object(server, "DEVICE", "cpu"), \
+                 patch.object(server, "build_vad", side_effect=load) as build, \
+                 patch.object(server.torch, "get_num_threads", side_effect=lambda: threads[0]), \
+                 patch.object(server.torch, "set_num_threads", side_effect=lambda n: threads.__setitem__(0, n)):
+                self.assertIs(server._get_vad(), server._get_vad())
+                build.assert_called_once()
+                self.assertEqual(threads[0], expected)
+
+    def test_missing_batch_skips_audio_and_duplicates(self):
+        with patch.object(server, "_load_profile", return_value=None) as load, \
+             patch.object(server, "_decode_to_waveform") as decode:
+            rows = server._extract_windows(b"audio", ["gone", "", "gone"])["results"]
+            self.assertEqual(rows, [None, None, None])
+            load.assert_called_once_with("gone")
+            decode.assert_not_called()
+
+    def test_batch_separates_once_and_matches_each_current_profile(self):
+        mix = server.torch.ones(1, 32)
+        profiles = {"a": {"clips": [{"embedding": [1., 0.]}]},
+                    "b": {"clips": [{"embedding": [0., 1.]}]}}
+        with patch.object(server, "_decode_to_waveform", return_value=(mix, 1)), \
+             patch.object(server, "_load_profile", side_effect=profiles.get), \
+             patch.object(server, "_separated_sources", return_value=[
+                 (b"first", [1., 0.]), (b"second", [0., 1.])]) as split:
+            rows = server._extract_windows(b"audio", ["b", "missing", "a"])["results"]
+            split.assert_called_once()
+            self.assertIsNone(rows[1])
+            self.assertEqual([base64.b64decode(row["audio"]) for row in (rows[0], rows[2])],
+                             [b"second", b"first"])
+            del profiles["a"]
+            self.assertIsNone(server._extract_windows(b"audio", ["a", "b"])["results"][0])
+            self.assertEqual(split.call_count, 2)
+
+    def test_only_valid_sources_can_win(self):
+        mix = server.torch.full((1, 32), 0.25)
+        bad = server.torch.tensor([0., float("inf"), float("nan")]).expand(1, 32, 3)
+        separator = SimpleNamespace(separate_batch=lambda _: bad)
+        with patch.object(server, "_load_separator", return_value=separator), \
+             patch.object(server, "EXTRACTION_SAMPLE_RATE", server.SAMPLE_RATE), \
+             patch.object(server, "_embed_waveform", return_value=[1.0]) as embed:
+            clips = [{"embedding": [1.0]}]
+            self.assertEqual(server._extract_target(mix, clips),
+                             (server._waveform_to_pcm16(mix), 0.0))
+            embed.assert_not_called()
+            separator.separate_batch = lambda _: server.torch.cat((bad, mix.unsqueeze(-1)), 2)
+            pcm, score = server._extract_target(mix, clips)
+            embed.assert_called_once()
+            self.assertEqual(pcm, server._waveform_to_pcm16(mix * 4))
+            self.assertAlmostEqual(score, 1.)
+            separator.separate_batch = lambda _: mix
+            with self.assertRaisesRegex(ValueError, "shape"):
+                server._extract_target(mix, clips)
+
+    def extract(self, n, extra=0):
+        def separate(batch):
+            return server.torch.ones(1, batch.size(-1) + extra, 1)
+
+        separator = SimpleNamespace(separate_batch=separate)
+        with patch.object(server, "_load_separator", return_value=separator), \
+             patch.object(server, "EXTRACTION_SAMPLE_RATE", 8000), \
+             patch.object(server, "_embed_waveform", return_value=[1.0]) as embed:
+            pcm, _ = server._extract_target(server.torch.ones(1, n), [{"embedding": [1.0]}])
+            self.assertEqual(embed.call_args.args[0].shape[-1], n)
+            self.assertEqual(len(pcm), 2 * n)
+
+    def test_roundtrip_preserves_capture_clock_before_scoring(self):
+        for n in (46249, 46250):
+            with self.subTest(n=n):
+                self.extract(n)
+
+    def test_separator_duration_error_is_not_hidden_by_resampling(self):
+        for extra in (-1, 1):
+            with self.subTest(extra=extra), self.assertRaisesRegex(ValueError, "duration"):
+                self.extract(46249, extra)
 
 
 if __name__ == "__main__":

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	capacityapp "github.com/vrooli/vrooli/internal/app/capacity"
 	"github.com/vrooli/vrooli/packages/capacity/companion"
@@ -86,5 +87,36 @@ func TestResidentFootprintWithoutALedgerIsATypedError(t *testing.T) {
 
 	if !errors.Is(err, companion.ErrNoLedger) || held {
 		t.Fatalf("held=%v err=%v, want ErrNoLedger and no claim", held, err)
+	}
+}
+
+func TestLegacyResidentRenewalNeverReleasesOrRecreatesAnAdmission(t *testing.T) {
+	host := companiontest.NewHost(t)
+	runner, err := companion.New(companion.Config{Resource: "reranker", Ledger: host.Ledger, RenewOnly: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	runner.SyncOnce(t.Context())
+	if rows := host.Live("reranker"); len(rows) != 0 {
+		t.Fatalf("renewing a missing claim started a model: %+v", rows)
+	}
+	claim := host.Seed(companiontest.VRAM("reranker", "resource", 0, 1<<30, 0))
+	before := host.Stored(claim.ClaimID)
+	host.Advance(time.Second)
+	orphan, err := companion.New(companion.Config{
+		Resource: "reranker", Ledger: host.Ledger, RenewOnly: true,
+		ParentPID: 4321, ParentAlive: func(int) bool { return false },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	orphan.SyncOnce(t.Context())
+	if got := host.Stored(claim.ClaimID); !got.LastHeartbeatAt.Equal(*before.LastHeartbeatAt) {
+		t.Fatal("a dead worker's legacy companion renewed its claim")
+	}
+	runner.SyncOnce(t.Context())
+	after := host.Stored(claim.ClaimID)
+	if after.Generation != before.Generation || after.Status != before.Status || !after.LastHeartbeatAt.After(*before.LastHeartbeatAt) {
+		t.Fatalf("renewal replaced the managed admission: before=%+v after=%+v", before, after)
 	}
 }

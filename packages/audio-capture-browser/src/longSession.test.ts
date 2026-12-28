@@ -1,3 +1,6 @@
+import { reviewKeys } from "./recordingReview";
+import { voiceProtobufEvent } from "./voiceProtobufEvent";
+import { readTranscriptionReply } from "./api/voiceTranscription";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeVoiceTransport as FakeWebSocket } from "../test/fakeVoiceTransport";
 import { createPcmProviderFixture, makeStream, type FakeTrack } from "../test/pcmProviderFixture";
@@ -68,6 +71,151 @@ describe("shared PCM long-session recovery harness", () => {
   afterEach(() => {
     fixture.dispose();
     vi.restoreAllMocks();
+  });
+
+  it.each([
+    { partial: false, dispose: false },
+    { partial: true, dispose: false },
+    { partial: true, dispose: true },
+  ])("retains a repetition-filtered fallback with partial=$partial and dispose=$dispose", async ({ partial, dispose }) => {
+    const detailed = vi.fn().mockResolvedValueOnce(readTranscriptionReply(partial
+      ? { text: "", filtered: true, policyDetails: { suppression_rule: "dominant_repetition" } }
+      : { text: "", repetitionSuppressed: true }))
+      .mockResolvedValueOnce({ text: "recovered" });
+    let finishRetiring = () => {};
+    const retiring = new Promise<void>((resolve) => { finishRetiring = resolve; });
+    const store = Object.assign(new MemoryTurnJournalStore(), { markRetired: vi.fn(() => retiring) });
+    if (!partial) finishRetiring();
+    journal = new TurnJournal(store, "suppression", 0n, 16 * 1024 * 1024, "persistent");
+    const transport = new FakeWebSocket(transcribeRetained, detailed);
+    provider = fixture.createProvider({ transport, journalFactory: () => journal });
+    const failure = vi.fn();
+    provider.onError = failure;
+    provider.onResult = result;
+    await provider.start();
+    await settleLong();
+    const socket = FakeWebSocket.instances.at(-1)!;
+    identifyLocalRoute(socket);
+    fixture.onFrame?.(new Float32Array(3200).fill(0.5), 16000);
+    await settleLong();
+    if (partial) socket.onmessage?.({ data: JSON.stringify({ type: "segment-final", segmentId: "one", text: "Only part" }) });
+    provider.stop();
+    await settleLong();
+    socket.onmessage?.({ data: JSON.stringify({ type: "error", code: "incomplete_coverage" }) });
+    await settleLong();
+    expect(result).not.toHaveBeenCalled();
+    expect(journal.read().retainedBytes).toBeGreaterThan(0);
+    // Retain this turn for review, never merge it into the next recording.
+    expect(loadUnfinishedSession()).toBeNull();
+    expect(store.markRetired).toHaveBeenCalledOnce();
+    if (partial) {
+      expect(failure).not.toHaveBeenCalled();
+      expect(provider.canRetryRetained()).toBe(false);
+      if (dispose) provider.dispose();
+      finishRetiring();
+      await settleLong();
+    }
+    expect(reviewKeys()).toContain(journal.key);
+    if (dispose) {
+      expect(failure).not.toHaveBeenCalled();
+      expect(provider.canRetryRetained()).toBe(false);
+      return;
+    }
+    expect(failure).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ code: "repetition_suppressed" }));
+    expect(provider.canRetryRetained()).toBe(true);
+    expect(provider.retryRetained()).toBe(true);
+    await settleLong();
+    expect(detailed).toHaveBeenCalledTimes(2);
+    expect(detailed.mock.calls[1]?.[2]).toEqual(detailed.mock.calls[0]?.[2]);
+    expect(result).toHaveBeenCalledExactlyOnceWith("recovered");
+    expect(reviewKeys()).not.toContain(journal.key);
+    expect(journal.read().retainedBytes).toBe(0);
+    expect(loadUnfinishedSession()).toBeNull();
+  });
+
+  it.each(["degraded", "rejected", "unrecognized", ""].flatMap(policy =>
+    [true, false].map(withReview => ({ policy, withReview })),
+  ))("withholds HTTP recovery for '$policy' with review=$withReview", async ({ policy, withReview }) => {
+    const transport = Object.assign(new FakeWebSocket(transcribeRetained), {
+      transcribeRetainedWithIdentity: async () => readTranscriptionReply({
+        text: "Unconfirmed words.", policyDetails: { speaker_policy: policy },
+      }),
+    });
+    provider = fixture.createProvider({ transport, dictation: true, journalFactory: () => journal });
+    const review = vi.fn();
+    if (withReview) provider.onReview = review;
+    const failure = vi.fn();
+    provider.onError = failure;
+    provider.onResult = result;
+    await provider.start();
+    await settleLong();
+    const socket = FakeWebSocket.instances.at(-1)!;
+    identifyLocalRoute(socket);
+    fixture.onFrame?.(new Float32Array(40_000).fill(0.5), 16_000);
+    await settleLong();
+    if (policy === "") {
+      socket.onmessage?.({ data: JSON.stringify({ type: "segment-final", segmentId: "one", text: "Partial.", speakerPolicy: "applied" }) });
+    }
+    provider.stop();
+    await settleLong();
+    socket.onmessage?.({ data: JSON.stringify({ type: "final", text: "", processedEndSample: 800, processedSequence: 0 }) });
+    await settleLong();
+    if (withReview && policy !== "rejected") {
+      expect(review).toHaveBeenCalledExactlyOnceWith("Unconfirmed words.", "degraded");
+      expect(failure).not.toHaveBeenCalled();
+    } else {
+      expect(failure).toHaveBeenCalledWith(expect.objectContaining({
+        code: policy === "rejected" ? "speaker_rejected" : "speaker_review_required",
+      }));
+      expect(loadUnfinishedSession()).toBeNull();
+      expect(journal.retainedBytes).toBeGreaterThan(0);
+      expect(review).not.toHaveBeenCalled();
+    }
+    expect(result).not.toHaveBeenCalled();
+  });
+
+  it("keeps a local dictionary out of preconnect and diagnostics and pins it through recovery", async () => {
+    const transport = Object.assign(new FakeWebSocket(transcribeRetained), { localDictationVocabulary: true as const });
+    provider = fixture.createProvider({ transport, dictation: true, vocabulary: "Zhenya, Qdrant.", journalFactory: () => journal });
+    provider.preConnect("en");
+    expect(FakeWebSocket.instances).toHaveLength(0);
+    await provider.start();
+    await settleLong();
+    const socket = FakeWebSocket.instances.at(-1)!;
+    expect(socket.start.initialPrompt).toBe("Zhenya, Qdrant.");
+    expect(provider.exportDiagnostic()).not.toContain("Zhenya");
+    identifyLocalRoute(socket);
+    fixture.onFrame?.(new Float32Array(40_000).fill(0.5),16_000);
+    await settleLong();
+    provider.stop();
+    await settleLong();
+    socket.onmessage?.({data: JSON.stringify({type:"final",text:""})});
+    await settleLong();
+    expect(transcribeRetained.mock.calls[0]?.[2]).toMatchObject({providerTier:"local", initialPrompt:"Zhenya, Qdrant."});
+  });
+
+  it.each(["external stream", "restored recording"])("withholds a new dictionary from %s", async source => {
+    const transport = Object.assign(new FakeWebSocket(transcribeRetained), { localDictationVocabulary: true as const });
+    provider = fixture.createProvider({ transport, dictation: true, vocabulary: "Private", journalFactory: () => journal });
+    if (source === "restored recording") {
+      const store = new MemoryTurnJournalStore();
+      journal = new TurnJournal(store, "test", 0n, 16 * 1024 * 1024, "persistent");
+      await journal.append({ sequence: 0n, startSample: 0n, endSample: 2n, audio: new ArrayBuffer(4), sha256: new ArrayBuffer(0) });
+      journal = new TurnJournal(store, "test", 0n, 16 * 1024 * 1024, "persistent");
+      rememberUnfinishedSession({ sessionId: "test", resumeToken: "old" });
+    }
+    await provider.start(source === "external stream" ? await getUserMedia() : undefined);
+    await settleLong();
+    const socket = FakeWebSocket.instances.at(-1)!;
+    if (source === "restored recording") expect(socket.start.resumeToken).toBe("old");
+    expect(socket.start.initialPrompt).toBeUndefined();
+  });
+
+  it("withholds vocabulary from transports without local prompt support", async () => {
+    provider = fixture.createProvider({ dictation: true, vocabulary: "private" });
+    await provider.start();
+    await settleLong();
+    expect(FakeWebSocket.instances.at(-1)!.start.initialPrompt).toBeUndefined();
   });
 
   it("publishes recording state once capture is ready", async () => {
@@ -435,6 +583,80 @@ describe("shared PCM long-session recovery harness", () => {
     expect(result).toHaveBeenCalledWith("recovered from journal tail");
   });
 
+  it("closes the revision window as soon as the terminal envelope arrives", async () => {
+    const partial = vi.fn();
+    const segment = vi.fn();
+    const error = vi.fn();
+    provider.onPartial = partial;
+    provider.onSegmentFinal = segment;
+    provider.onError = error;
+    await provider.start();
+    await settleLong();
+    const socket = FakeWebSocket.instances.at(-1)!;
+    const send = (event: object) => socket.onmessage?.({ data: JSON.stringify(event) });
+    identifyLocalRoute(socket);
+    fixture.onFrame?.(new Float32Array(PCM_WIRE_BATCH_SAMPLES).fill(0.5), 16_000);
+    await settleLong();
+    send({ type: "partial", text: "first" });
+    provider.stop();
+    await settleLong();
+    send({ type: "final", text: "finished" });
+    // All events in the same network read can be dispatched synchronously
+    // while the terminal handler is still awaiting its journal writes.
+    send({ type: "segment-final", segmentId: "late", text: "late" });
+    send({ type: "partial", text: "late" });
+    await settleLong();
+    send({ type: "error", code: "composition_mismatch" });
+    send({ type: "final", text: "again" });
+    await settleLong();
+    expect(partial).toHaveBeenCalledExactlyOnceWith("first");
+    expect(segment).not.toHaveBeenCalled();
+    expect(error).not.toHaveBeenCalled();
+    expect(result).toHaveBeenCalledExactlyOnceWith("finished");
+    expect(provider.getDiagnostic().state).toBe("completed");
+  });
+
+  it.each([{ type: "final", text: "" }, { type: "error", code: "backend_degraded" }])(
+    "retries the same local turn once after $type without reopening capture or accepting a late stream final", async (event) => {
+    transcribeRetained.mockRejectedValueOnce(new Error("offline"));
+    await provider.start();
+    await settleLong();
+    const socket = FakeWebSocket.instances.at(-1)!;
+    identifyLocalRoute(socket);
+    fixture.onFrame?.(new Float32Array(PCM_WIRE_BATCH_SAMPLES).fill(0.5), 16_000);
+    await settleLong();
+    const errors = vi.fn();
+    provider.onError = errors;
+    socket.onmessage?.({ data: JSON.stringify({ type: "status", code: "session_retrying", text: "Retrying" }) });
+    expect(errors).not.toHaveBeenCalled();
+    expect(provider.getDiagnostic().state).toBe("recording");
+    provider.stop();
+    await settleLong();
+    socket.onmessage?.({ data: JSON.stringify(event) });
+    await settleLong();
+    expect(errors).toHaveBeenCalledOnce();
+    expect(provider.canRetryRetained()).toBe(true);
+    expect(provider.retryRetained()).toBe(true);
+    expect(provider.canRetryRetained()).toBe(false);
+    expect(provider.retryRetained()).toBe(false);
+    socket.onmessage?.({ data: JSON.stringify({ type: "final", text: "late" }) });
+    await settleLong();
+    expect(getUserMedia).toHaveBeenCalledOnce();
+    expect(transcribeRetained).toHaveBeenCalledTimes(2);
+    expect(transcribeRetained.mock.calls[1]![2]).toEqual(transcribeRetained.mock.calls[0]![2]);
+    vi.useRealTimers(); // jsdom FileReader completes on a task, outside the simulated capture clock.
+    const bytes = (audio: Blob) => new Promise<Uint8Array>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(new Uint8Array(reader.result as ArrayBuffer));
+      reader.onerror = () => reject(reader.error);
+      reader.readAsArrayBuffer(audio);
+    });
+    expect(await bytes(transcribeRetained.mock.calls[1]![0])).toEqual(await bytes(transcribeRetained.mock.calls[0]![0]));
+    expect(result).toHaveBeenCalledExactlyOnceWith("recovered");
+    expect(provider.retryRetained()).toBe(false);
+    expect(journal.read().retainedBytes).toBe(0);
+  });
+
   it("refuses retained-audio recovery when the selected stream route is not local", async () => {
     await provider.start();
     await settle();
@@ -662,6 +884,8 @@ describe("shared PCM long-session recovery harness", () => {
     const second = FakeWebSocket.instances[1]!;
     expect(second.readyState).toBe(FakeWebSocket.OPEN);
 
+    expect(provider.getDiagnostic().statusCodes).toContain("replaying");
+
     // A browser can deliver the old socket's close callback after the
     // replacement has opened. It must not schedule a third replay socket.
     first.onclose?.();
@@ -739,6 +963,265 @@ describe("shared PCM long-session recovery harness", () => {
 		expect(transcribeRetained).toHaveBeenCalledOnce();
 		expect(result).toHaveBeenCalledWith("recovered");
 	});
+
+  it.each(["degraded", "unrecognized", "", "rejected"])(
+    "keeps an uncertain streaming segment (%j) and its final echo out of text-only sinks", async (policy) => {
+      const segment = vi.fn();
+      const failure = vi.fn();
+      provider.onSegmentFinal = segment;
+      provider.onError = failure;
+      await provider.start();
+      await settle();
+      const socket = FakeWebSocket.instances.at(-1)!;
+      identifyLocalRoute(socket);
+      fixture.onFrame?.(new Float32Array(1600).fill(0.5), 16_000);
+      await settleLong();
+      const send = (data: object) => socket.onmessage?.({ data: JSON.stringify(data) });
+      send({ type: "speaker-status", enabled: true, profileConfigured: true });
+      send({ type: "segment-final", text: "Send it.", segmentId: "one", speakerPolicy: policy });
+      expect(loadUnfinishedSession()).toBeNull();
+      send({ type: "segment-final", text: "Now.", segmentId: "two", speakerPolicy: "applied" });
+      provider.stop();
+      await settle();
+      send({ type: "final", text: "Send it. Now.", processedEndSample: 1600, processedSequence: 0 });
+      await settleLong();
+      expect(segment).not.toHaveBeenCalled();
+      expect(result).not.toHaveBeenCalled();
+      expect(transcribeRetained).not.toHaveBeenCalled();
+      expect(failure).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+        code: policy === "rejected" ? "speaker_rejected" : "speaker_review_required",
+      }));
+      expect(journal.retainedBytes).toBeGreaterThan(0);
+    },
+  );
+
+  it("archives withheld speech before another provider can resume the old turn", async () => {
+    class Store extends MemoryTurnJournalStore {
+      markRetired = vi.fn(async (_key: string, _complete?: unknown) => {});
+    }
+    const store = new Store();
+    const factory = (id: string) => new TurnJournal(store, id, 0n, 16000, "persistent");
+    provider = fixture.createProvider({ journalFactory: factory });
+    const error = vi.fn(() => {
+      expect(loadUnfinishedSession()).toBeNull();
+      provider.dispose();
+    });
+    provider.onError = error;
+    await provider.start();
+    await settleLong();
+    const initial = loadUnfinishedSession()!;
+    const socket = FakeWebSocket.instances.at(-1)!;
+    fixture.onFrame?.(new Float32Array(1600).fill(0.5), 16000);
+    await settleLong();
+    provider.stop();
+    await settleLong();
+    const send = (data: object) => socket.onmessage?.({ data: JSON.stringify(data) });
+    send({ type: "status", code: "processed_acknowledgement", processedSequence: 0 });
+    send({ type: "segment-final", segmentId: "first", text: "Private words.", speakerPolicy: "degraded" });
+    send({ type: "final", text: "Private words.", processedEndSample: 1600, processedSequence: 0 });
+    await settleLong();
+    expect(error).toHaveBeenCalledOnce();
+    expect(store.markRetired).toHaveBeenCalledExactlyOnceWith(initial.sessionId + ":0", expect.objectContaining({
+      sessionId: initial.sessionId, nextSample: 1600n, retainedBytes: 3200,
+    }));
+    provider = fixture.createProvider({ journalFactory: factory });
+    await provider.start();
+    await settleLong();
+    expect(loadUnfinishedSession()?.sessionId).not.toBe(initial.sessionId);
+    expect(FakeWebSocket.instances.at(-1)!.sendAudio).not.toHaveBeenCalled();
+  });
+
+  it.each(["", "Send the invoice."])("signals exclusion before a filtered final %j without retrying rejected audio", async text => {
+    const excluded = vi.fn();
+    provider.onSegmentRejected = excluded;
+    const review = vi.fn();
+    provider.onReview = review;
+    await provider.start();
+    await settle();
+    const socket = FakeWebSocket.instances.at(-1)!;
+    identifyLocalRoute(socket);
+    fixture.onFrame?.(new Float32Array(1600).fill(0.5), 16_000);
+    await settle();
+    provider.stop();
+    await settle();
+    socket.onmessage?.({ data: JSON.stringify({ type: "segment-rejected" }) });
+    socket.onmessage?.({ data: JSON.stringify({
+      type: "final", text, processedEndSample: 1600, processedSequence: 0,
+    }) });
+    await settleLong();
+    expect(review).not.toHaveBeenCalled();
+    expect(transcribeRetained).not.toHaveBeenCalled();
+    expect(excluded).toHaveBeenCalledOnce();
+    expect(excluded).toHaveBeenCalledBefore(result);
+    expect(result).toHaveBeenCalledExactlyOnceWith(text);
+  });
+
+  it("allows review on a fresh turn after a previous turn committed a segment", async () => {
+    const review = vi.fn();
+    provider.onReview = review;
+    for (const text of ["Hello.", ""]) {
+      journal = new TurnJournal(new MemoryTurnJournalStore(), "turn-" + text, 0n, 16 * 1024 * 1024, "memory");
+      await provider.start();
+      await settle();
+      const socket = FakeWebSocket.instances.at(-1)!;
+      identifyLocalRoute(socket);
+      fixture.onFrame?.(new Float32Array(1600).fill(0.5), 16_000);
+      await settle();
+      provider.stop();
+      await settle();
+      if (text) socket.onmessage?.({ data: JSON.stringify({ type: "segment-final", segmentId: "one", text }) });
+      socket.onmessage?.({ data: JSON.stringify({
+        type: "final", text, reviewText: text ? "" : "Thanks.", processedEndSample: 1600, processedSequence: 0,
+      }) });
+      await settleLong();
+    }
+    expect(result).toHaveBeenCalledExactlyOnceWith("Hello.");
+    expect(review).toHaveBeenCalledExactlyOnceWith("Thanks.");
+  });
+
+  it.each([true, false])("distinguishes confirmed no-speech from unknown empty finals (confirmed=%s)", async (confirmed) => {
+    const failure = vi.fn();
+    provider.onError = failure;
+    await provider.start();
+    await settle();
+    const socket = FakeWebSocket.instances.at(-1)!;
+    fixture.onFrame?.(new Float32Array(1600), 16000);
+    await settle();
+    provider.stop();
+    await settle();
+    const event = voiceProtobufEvent({ event: { case: "done", value: {
+      finalText: "", terminalReason: "completed", processedSequence: 0n, processedEndSample: 1600n,
+      noSpeechDetected: confirmed,
+    } } });
+    socket.onmessage?.({ data: JSON.stringify(event) });
+    await settleLong();
+    expect(transcribeRetained).not.toHaveBeenCalled();
+    if (confirmed) {
+      expect(result).toHaveBeenCalledExactlyOnceWith("");
+      expect(failure).not.toHaveBeenCalled();
+      expect(provider.getLastTurnAudio()?.blob.size).toBeGreaterThan(3200);
+      expect(provider.getDiagnostic().noSpeechDetected).toBe(true);
+    } else {
+      expect(result).not.toHaveBeenCalled();
+      expect(failure).toHaveBeenCalledWith(expect.objectContaining({ code: "retained_route_unavailable" }));
+    }
+  });
+
+  it("delivers covered review text only to the review handler without replay", async () => {
+    const review = vi.fn();
+    provider.onReview = review;
+    await provider.start();
+    await settle();
+    const socket = FakeWebSocket.instances.at(-1)!;
+    identifyLocalRoute(socket);
+    fixture.onFrame?.(new Float32Array(1_600).fill(0.5), 16_000);
+    await settle();
+    provider.stop();
+    await settle();
+    const data = JSON.stringify({
+      type: "final", text: "", reviewText: "Thank you.", processedEndSample: 1600, processedSequence: 0,
+    });
+    socket.onmessage?.({ data });
+    socket.onmessage?.({ data });
+    await settleLong();
+    expect(review).toHaveBeenCalledExactlyOnceWith("Thank you.");
+    expect(result).not.toHaveBeenCalled();
+    expect(transcribeRetained).not.toHaveBeenCalled();
+  });
+
+  it.each(["local", "cloud", "partial", "conflicting", "preconnected conflict"])("checks %s identity on an incomplete final", async mode => {
+    const failure = vi.fn();
+    provider.onError = failure;
+    if (mode === "preconnected conflict") {
+      provider.preConnect("en");
+      await settle();
+      identifyLocalRoute(FakeWebSocket.instances.at(-1)!);
+    }
+    await provider.start();
+    await settleLong();
+    const socket = FakeWebSocket.instances.at(-1)!;
+    if (mode === "conflicting") identifyLocalRoute(socket);
+    fixture.onFrame?.(new Float32Array(3200).fill(.5), 16000);
+    await settleLong();
+    provider.stop();
+    const event = voiceProtobufEvent({ event: { case: "done", value: {
+      finalText: "", terminalReason: "incomplete_coverage", providerTier: mode === "cloud" ? 2 : 1,
+      providerId: mode === "partial" ? "" : "whisper-stt", modelId: "whisper-small",
+    } } });
+    socket.onmessage?.({data: JSON.stringify(event)});
+    await settleLong();
+    if (mode === "local") {
+      expect(transcribeRetained).toHaveBeenCalledOnce();
+      expect(transcribeRetained.mock.calls[0]![2]).toMatchObject({providerId: "whisper-stt", modelId: "whisper-small", providerTier: "local"});
+      expect(result).toHaveBeenCalledExactlyOnceWith("recovered");
+    } else {
+      expect(transcribeRetained).not.toHaveBeenCalled();
+      expect(failure).toHaveBeenCalledOnce();
+      expect(result).not.toHaveBeenCalled();
+    }
+  });
+
+  it("recovers a failed terminal with partial text once from the entire stopped local turn", async () => {
+    const failure = vi.fn();
+    provider.onError = failure;
+    await provider.start();
+    await settleLong();
+    const socket = FakeWebSocket.instances.at(-1)!;
+    identifyLocalRoute(socket);
+    fixture.onFrame?.(new Float32Array(3200).fill(0.5), 16000);
+    await settleLong();
+    socket.onmessage?.({ data: JSON.stringify({ type: "segment-final", text: "Only part", segmentId: "one" }) });
+    socket.onmessage?.({ data: JSON.stringify({ type: "status", code: "processed_acknowledgement", processedSequence: 0 }) });
+    await settleLong();
+    provider.stop();
+    const event = voiceProtobufEvent({ event: { case: "done", value: {
+      finalText: "Only part", terminalReason: "incomplete_coverage", processedSequence: 0n, processedEndSample: 1600n,
+    } } });
+    socket.onmessage?.({ data: JSON.stringify(event) });
+    socket.onmessage?.({ data: JSON.stringify(event) });
+    await settleLong();
+    expect(failure).not.toHaveBeenCalled();
+    expect(transcribeRetained).toHaveBeenCalledOnce();
+    expect(transcribeRetained.mock.calls[0]![0].size).toBe(44 + 3200 * 2);
+    expect(transcribeRetained.mock.calls[0]![2]).toMatchObject({ modelId: "whisper-medium", providerTier: "local" });
+    expect(result).toHaveBeenCalledExactlyOnceWith("recovered");
+    expect(provider.getDiagnostic().terminalReason).toBe("http_fallback");
+  });
+
+  it.each(["empty", "rejected", "unidentified", "degraded"])("does not finalize partial words after %s recovery", async (mode) => {
+    const failure = vi.fn();
+    provider.onError = failure;
+    await provider.start();
+    await settleLong();
+    const socket = FakeWebSocket.instances.at(-1)!;
+    if (mode !== "unidentified") identifyLocalRoute(socket);
+    fixture.onFrame?.(new Float32Array(3200).fill(0.5), 16000);
+    await settleLong();
+    socket.onmessage?.({ data: JSON.stringify({ type: "segment-final", text: "Only part", segmentId: "one" }) });
+    if (mode === "degraded") socket.onmessage?.({ data: JSON.stringify({ type: "segment-final", text: "Withheld", segmentId: "two", speakerPolicy: "degraded" }) });
+    if (mode === "rejected") socket.onmessage?.({ data: JSON.stringify({ type: "segment-rejected", segmentIndex: 1 }) });
+    if (mode === "empty") transcribeRetained.mockResolvedValueOnce("   ");
+    provider.stop();
+    await settleLong();
+    socket.onmessage?.({ data: JSON.stringify({ type: "error", code: "incomplete_coverage" }) });
+    await settleLong();
+    expect(result).not.toHaveBeenCalled();
+    expect(failure).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      code: mode === "rejected" ? "speaker_rejected" : mode === "degraded" ? "speaker_review_required" : "incomplete_coverage",
+    }));
+    if (mode === "rejected" || mode === "degraded") expect(loadUnfinishedSession()).toBeNull();
+    else expect(loadUnfinishedSession()).toMatchObject({ sessionId: expect.any(String) });
+    expect(provider.canRetryRetained()).toBe(mode === "empty");
+    if (mode === "empty") {
+      expect(transcribeRetained).toHaveBeenCalledOnce();
+      expect(provider.retryRetained()).toBe(true);
+      await settleLong();
+      expect(result).toHaveBeenCalledExactlyOnceWith("recovered");
+    } else {
+      expect(transcribeRetained).not.toHaveBeenCalled();
+      expect(provider.retryRetained()).toBe(false);
+    }
+  });
 
   it("does not accept final text when the server confirms only part of the captured audio", async () => {
     await provider.start();
@@ -1216,5 +1699,7 @@ describe("shared PCM long-session recovery harness", () => {
     await settleLong();
 
     expect(readStreamDiagnosticTelemetry()?.latest.sentSequence).toBe(2);
+    expect(provider.getDiagnostic().statusCodes).toContain("stream_connected");
+    expect(provider.getDiagnostic().statusCodes).not.toContain("replaying");
   });
 });

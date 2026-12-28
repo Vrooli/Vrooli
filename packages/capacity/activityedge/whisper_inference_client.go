@@ -147,3 +147,20 @@ func (c *WhisperInferenceClient) Do(request *http.Request, fallback interface {
 		SelectedModelSHA256: owner.ModelSHA256, RuntimeSHA256: owner.RuntimeSHA256,
 	}, nil
 }
+
+// LiveOwner identifies a managed worker for reusing a previous readiness
+// check. The listener alone proves neither recognition nor model quality.
+func (c *WhisperInferenceClient) LiveOwner() (WhisperInferenceOwner, bool) {
+	if c == nil {
+		return WhisperInferenceOwner{}, false
+	}
+	owner, err := c.readOwner()
+	if err != nil || owner.Generation == "" {
+		return WhisperInferenceOwner{}, false
+	}
+	edge, err := cliutil.ObserveProcessBinding(owner.Edge.PID)
+	if err != nil || edge != owner.Edge || owner.VerifyListener() != nil {
+		return WhisperInferenceOwner{}, false
+	}
+	return owner, true
+}

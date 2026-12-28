@@ -33,6 +33,7 @@ const (
 // model displayed by Audio Tools and the model name verified on the wire
 // are separate identifiers.
 type NemotronProvider struct {
+	inferenceGate
 	baseURL     *url.URL
 	modelID     string
 	servedModel string
@@ -343,6 +344,12 @@ func (p *NemotronProvider) stream(ctx context.Context, start StreamStart, chunks
 		}
 		first = chunk
 	}
+	return p.runInference(ctx, nemotronProviderID, func(work context.Context) error {
+		return p.streamAudio(work, start, first, chunks, emit, done)
+	})
+}
+
+func (p *NemotronProvider) streamAudio(ctx context.Context, start StreamStart, first AudioChunk, chunks <-chan AudioChunk, emit func(StreamEvent) bool, done *DoneEvent) error {
 	started := time.Now()
 	defer func() { done.LatencyMs = float64(time.Since(started)) / float64(time.Millisecond) }()
 	conn, err := p.openStream(ctx, start)

@@ -83,13 +83,16 @@ func TestApplyBatchSpeakerPolicyReportsSeparatedInput(t *testing.T) {
 	pcm := make([]byte, 32_000)
 	separated := make([]byte, len(pcm))
 	separated[1] = 1
-	client, _ := fakeExtractResource(t, separated, true, pipeline.SpeakerVerifyResult{
+	client, uploads := fakeExtractResource(t, separated, true, pipeline.SpeakerVerifyResult{
 		ProfileID: "profile-1", Sufficient: true, Matched: true, Score: 0.9,
 	})
 	h := &connectHandler{deps: Deps{SpeakerResource: client}}
 	got, outcome, err := h.applyBatchSpeakerPolicy(context.Background(), pcm, audioformat.CodecPCMS16LE)
 	require.NoError(t, err)
 	require.Equal(t, separated, got)
+	require.Equal(t, 1, uploads.verifyCalls)
+	require.Equal(t, 0.9, outcome.Score)
+	require.Equal(t, "applied", outcome.Policy())
 	response := &sttv1.TranscribeResponse{}
 	h.addBatchSpeakerPolicy(response, outcome)
 	require.Equal(t, "separated", response.GetPolicyDetails()["speaker_extraction_disposition"])
@@ -140,4 +143,24 @@ func TestAdvisoryNonMatchIsDegradedEvenWhenVerificationRan(t *testing.T) {
 	response := &sttv1.TranscribeResponse{}
 	h.addBatchSpeakerPolicy(response, outcome)
 	require.Equal(t, "degraded", response.PolicyDetails["speaker_policy"])
+}
+
+func TestBatchRejectedCandidateStillVerifiesOriginal(t *testing.T) {
+	cfg := pastWarmupCfg("profile-1")
+	cfg.ExtractionEnabled = true
+	setBatchSpeakerConfig(t, cfg)
+	original := make([]byte, 32000)
+	separated := make([]byte, len(original))
+	separated[1] = 1
+	client, uploads := fakeExtractResource(t, separated, true, pipeline.SpeakerVerifyResult{
+		ProfileID: "profile-1", Sufficient: true, Matched: true, Score: cfg.Threshold - .01,
+	})
+	h := &connectHandler{deps: Deps{SpeakerResource: client}}
+	got, out, err := h.applyBatchSpeakerPolicy(t.Context(), original, audioformat.CodecPCMS16LE)
+	require.NoError(t, err)
+	require.Equal(t, original, got)
+	require.Equal(t, 2, uploads.verifyCalls)
+	require.Equal(t, audioformat.WAVFromCanonicalPCM(original), uploads.candidate)
+	require.False(t, out.Extracted)
+	require.Equal(t, "rejected", out.Policy())
 }

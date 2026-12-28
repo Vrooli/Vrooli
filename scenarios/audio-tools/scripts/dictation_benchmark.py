@@ -11,6 +11,11 @@ It is a proving-ground tool, not an exam written for one run: any manifest
 following ``audio-tools.dictation-benchmark/v1`` can be replayed. No network
 or paid route is used; only the local audio-tools CLI is invoked.
 
+Use --manifest manifest.json --rescore result.json --out scores.json to
+recompute recognition and glossary scores without audio or inference. The
+manifest hash must match. The output must be new. Only cases present in the
+archive are scored, with their original timings and second-pass text.
+
 Example:
   python3 scenarios/audio-tools/scripts/dictation_benchmark.py \
     --manifest ~/.vrooli/research/topics/audio-tools/work/AU6/evidence/benchmark/manifest.json \
@@ -19,7 +24,7 @@ Example:
 from __future__ import annotations
 
 import argparse
-import difflib
+import statistics
 import hashlib
 import json
 import os
@@ -28,6 +33,8 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+
+from dictation_alignment import align as word_alignment
 
 DEFAULT_BIN = os.environ.get("AUDIO_TOOLS_BIN", "audio-tools")
 APOSTROPHES = "\u2019\u2018`"
@@ -45,21 +52,22 @@ def normalize_tokens(text: str) -> list[str]:
 
 
 def align(ref: list[str], pred: list[str]):
-    sm = difflib.SequenceMatcher(a=ref, b=pred, autojunk=False)
-    ops = sm.get_opcodes()
-    subs = dels = ins = 0
+    ops = []
     matched_ref = set()
-    for tag, i1, i2, j1, j2 in ops:
-        if tag == "equal":
-            matched_ref.update(range(i1, i2))
-        elif tag == "replace":
-            subs += max(i2 - i1, j2 - j1)
-        elif tag == "delete":
-            dels += i2 - i1
-        elif tag == "insert":
-            ins += j2 - j1
-    wer = (subs + dels + ins) / len(ref) if ref else (0.0 if not pred else 1.0)
-    return ops, wer, {"substitutions": subs, "deletions": dels, "insertions": ins}, matched_ref
+    counts = {"substitutions": 0, "deletions": 0, "insertions": 0}
+    tags = {"match": "equal", "substitution": "replace", "deletion": "delete", "insertion": "insert"}
+    i = j = 0
+    for kind, source, target in word_alignment(ref, pred):
+        if kind == "match":
+            matched_ref.add(i)
+        else:
+            counts[kind + "s"] += 1
+        end = i + (source is not None)
+        limit = j + (target is not None)
+        ops.append((tags[kind], i, end, j, limit))
+        i, j = end, limit
+    wer = sum(counts.values()) / len(ref) if ref else (0.0 if not pred else 1.0)
+    return ops, wer, counts, matched_ref
 
 
 def phrase_occurrences(tokens: list[str], phrase_tokens: list[str]) -> list[int]:
@@ -78,115 +86,57 @@ def phrase_occurrences(tokens: list[str], phrase_tokens: list[str]) -> list[int]
     return out
 
 
+def term_spans(tokens, terms):
+    """Longest nonoverlapping glossary occurrences, including repetitions."""
+    i = 0
+    while i < len(tokens):
+        for term in terms:
+            if tuple(tokens[i:i + len(term)]) == term:
+                yield i, term
+                i += len(term)
+                break
+        else:
+            i += 1
+
+
 def score_terms(ref: list[str], pred: list[str], ops, matched_ref, glossary: list[str], wrong_variants: dict):
-    """Align reference glossary terms to predicted tokens.
-
-    Returns per-occurrence counts: correct, wrong_swap, missed, plus inserted
-    glossary terms that align to a non-term reference region.
-    """
-    # Map each reference position to (pred_span) from opcodes.
-    ref_to_pred = {}
-    for tag, i1, i2, j1, j2 in ops:
-        if tag == "equal":
-            for k in range(i2 - i1):
-                ref_to_pred[i1 + k] = (j1 + k, j1 + k + 1, "equal")
-        elif tag in ("replace", "delete"):
-            for k in range(i1, i2):
-                ref_to_pred[k] = (j1, j2, "replace")
-    gloss_tokens = {tuple(normalize_tokens(g)) for g in glossary if normalize_tokens(g)}
-    gloss_single = {g[0] for g in gloss_tokens if len(g) == 1}
-    var_phrases = {}
-    for canon, variants in (wrong_variants or {}).items():
-        for v in variants:
-            var_phrases[tuple(normalize_tokens(v))] = tuple(normalize_tokens(canon))
-
-    # Mark reference token positions owned by glossary terms (longest phrase first).
-    owner = [None] * len(ref)
-    terms_sorted = sorted(gloss_tokens, key=len, reverse=True)
-    for i in range(len(ref)):
-        if owner[i] is not None:
+    terms = sorted({tuple(normalize_tokens(g)) for g in glossary} - {()}, key=len, reverse=True)
+    # A spoken variant may replace one word with several. Include leading
+    # insertions in a substitution, never in an exact match.
+    spans = {}
+    pending = None
+    for tag, i, end, j, limit in ops:
+        if tag == "insert":
+            if pending is None:
+                pending = j
             continue
-        for g in terms_sorted:
-            if tuple(ref[i:i + len(g)]) == g and (i == 0 or owner[i] is None):
-                # require all positions free
-                if all(owner[k] is None for k in range(i, i + len(g))):
-                    for k in range(i, i + len(g)):
-                        owner[k] = g
-                    break
+        start = pending if tag == "replace" and pending is not None else j
+        spans[i] = (start, limit)
+        pending = None
 
-    seen_terms = set()
+    variants = {}
+    for canon, forms in (wrong_variants or {}).items():
+        variants[tuple(normalize_tokens(canon))] = [normalize_tokens(form) for form in forms]
     correct = wrong_swap = missed = 0
     details = []
-    i = 0
-    while i < len(ref):
-        g = owner[i]
-        if g is None:
-            i += 1
-            continue
-        if g in seen_terms:
-            i += 1
-            continue
-        seen_terms.add(g)
-        start, length = i, len(g)
-        # Determine status by looking at mapped predicted slice.
-        pred_positions = set()
-        for k in range(start, start + length):
-            p = ref_to_pred.get(k)
-            if p is None:
-                continue
-            p1, p2, kind = p
-            if kind == "equal":
-                pred_positions.add(p1)
-            else:
-                pred_positions.update(range(p1, p2))
-        pred_slice = [pred[x] for x in sorted(pred_positions)]
-        if tuple(pred_slice) == tuple(g) or tuple(ref[start:start + length]) == tuple(pred_slice):
+    expected = set()
+    for i, term in term_spans(ref, terms):
+        end = i + len(term)
+        start, stop = spans[i][0], spans[end - 1][1]
+        phrase = pred[start:stop]
+        if tuple(phrase) == term and all(k in matched_ref for k in range(i, end)):
             status = "correct"
             correct += 1
+            expected.add((start, term))
+        elif (any(other != term for _, other in term_spans(phrase, terms))
+              or any(phrase_occurrences(phrase, form) for form in variants.get(term, []))):
+            status = "wrong_swap"
+            wrong_swap += 1
         else:
-            # Wrong swap if the predicted replacement contains another glossary
-            # term or a declared wrong variant of this term.
-            pred_phrase = tuple(pred_slice)
-            other_term = False
-            for gt in gloss_tokens:
-                if gt != g and len(gt) <= len(pred_phrase):
-                    for j in range(0, len(pred_phrase) - len(gt) + 1):
-                        if pred_phrase[j:j + len(gt)] == gt:
-                            other_term = True
-                            break
-                if other_term:
-                    break
-            wrong_var = False
-            for vp, canon in var_phrases.items():
-                if canon == g and len(vp) <= len(pred_phrase):
-                    for j in range(0, len(pred_phrase) - len(vp) + 1):
-                        if pred_phrase[j:j + len(vp)] == vp:
-                            wrong_var = True
-                            break
-                if wrong_var:
-                    break
-            if other_term or wrong_var:
-                status = "wrong_swap"
-                wrong_swap += 1
-            else:
-                status = "missed"
-                missed += 1
-        details.append({"term": " ".join(g), "status": status, "ref_start": start})
-        i = start + length
-
-    # Inserted / hallucinated glossary terms: predicted occurrences aligned to
-    # non-term reference regions (or inserted outside any reference token).
-    pred_owner = [None] * len(pred)
-    for tag, i1, i2, j1, j2 in ops:
-        if tag == "equal":
-            for k in range(i2 - i1):
-                if owner[i1 + k] is not None:
-                    pred_owner[j1 + k] = owner[i1 + k]
-    inserted_terms = 0
-    for term in terms_sorted:
-        for st in phrase_occurrences(pred, list(term)):
-            if any(pred_owner[st + k] != term for k in range(len(term))):
-                inserted_terms += 1
+            status = "missed"
+            missed += 1
+        details.append({"term": " ".join(term), "status": status, "ref_start": i})
+    inserted_terms = sum(span not in expected for span in term_spans(pred, terms))
     return {
         "term_occurrences": correct + wrong_swap + missed,
         "term_correct": correct,
@@ -759,7 +709,7 @@ def aggregate(results: list[dict], glossary: list[str], wrong_variants: dict, la
         "lane_bar": lane_bar,
         "meets_lane_bar": (zero / n) >= lane_bar,
         "mean_wer": round(sum(wers) / n, 4),
-        "median_wer": round(sorted(wers)[n // 2], 4),
+        "median_wer": round(statistics.median(wers), 4),
         "corpus_wer": round(missing_words / ref_words, 4) if ref_words else None,
         "term_occurrences": term_occ,
         "term_correct": term_correct,
@@ -858,9 +808,81 @@ def self_test(manifest: dict) -> int:
     return 0 if ok else 1
 
 
+SCORER = "minimum-word-edits+term-occurrences/v2"
+
+
+def score_transcript(case, raw_text, pred_tokens, glossary, wrong_variants):
+    ref_tokens = normalize_tokens(case["reference"])
+    ops, wer, align_counts, matched = align(ref_tokens, pred_tokens)
+    raw_tokens = normalize_tokens(raw_text)
+    zero_edit = pred_tokens == ref_tokens
+    terms = score_terms(ref_tokens, pred_tokens, ops, matched, glossary, wrong_variants)
+    if raw_tokens == pred_tokens:
+        wer_raw, align_raw, terms_raw = wer, align_counts, terms
+    else:
+        ops_raw, wer_raw, align_raw, matched_raw = align(ref_tokens, raw_tokens)
+        terms_raw = score_terms(ref_tokens, raw_tokens, ops_raw, matched_raw, glossary, wrong_variants)
+    sentences = case.get("sentences") or [case["reference"]]
+    cov = sentence_coverage(sentences, pred_tokens, ops)
+    cutoff = detect_cutoff(ref_tokens, ops, sentences, cov)
+    return {
+        "reference_words": len(ref_tokens),
+        "ref_words": len(ref_tokens),
+        "wer": round(wer, 4),
+        "wer_raw_before_second_pass": round(wer_raw, 4),
+        "zero_edit": zero_edit,
+        "zero_edit_raw_before_second_pass": raw_tokens == ref_tokens,
+        "alignment": align_counts,
+        "alignment_raw_before_second_pass": align_raw,
+        **terms,
+        "term_correct_raw_before_second_pass": terms_raw["term_correct"],
+        "term_wrong_swaps_raw_before_second_pass": terms_raw["term_wrong_swaps"],
+        "sentence_coverage": cov,
+        "cutoff_detected": cutoff,
+    }
+
+
+def rescore(manifest, digest, source):
+    """Reevaluate the archived cohort only. Never imply fresh inference."""
+    archived = json.loads(source)
+    if archived.get("schema") != "audio-tools.dictation-benchmark-result/v1":
+        raise ValueError("expected a dictation benchmark result")
+    if archived.get("manifest_sha256") != digest:
+        raise ValueError("archive and reference manifest hashes differ")
+    cases = {}
+    for group in manifest["sets"]:
+        for case in group["cases"]:
+            key = group["id"], case["id"]
+            if key in cases:
+                raise ValueError(f"duplicate reference {key}")
+            cases[key] = case
+    glossary = manifest.get("glossary", [])
+    variants = manifest.get("wrong_variants", {})
+    seen = set()
+    rows = []
+    for record in archived["cases"]:
+        key = record["set_id"], record["id"]
+        if key in seen or key not in cases:
+            raise ValueError(f"duplicate or unknown recording {key}")
+        seen.add(key)
+        metrics = score_transcript(cases[key], record["tts"]["text"],
+                                   normalize_tokens(record["edited_text"]), glossary, variants)
+        rows.append({"set_id": key[0], "id": key[1], "tts": record["tts"], **metrics})
+    if not rows or len(rows) != archived["overall"]["cases"]:
+        raise ValueError("empty or incomplete archive")
+    overall = aggregate(rows, glossary, variants, manifest.get("lane_bar_zero_edit_rate", 0.7),
+                        manifest.get("latency_budget", {}).get("first_partial_ms_p95", 1000))
+    for row in rows:
+        del row["tts"]
+    return {"schema": "audio-tools.dictation-rescore/v1", "scorer": SCORER,
+            "manifest_sha256": digest, "archive_sha256": hashlib.sha256(source).hexdigest(),
+            "overall": overall, "cases": rows}
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--manifest", required=True)
+    ap.add_argument("--rescore", type=Path, help="Score a saved result against its matching manifest without inference")
     ap.add_argument("--route", choices=["stream", "unary"], default="stream")
     ap.add_argument("--sets", default="", help="comma-separated set ids (default all)")
     ap.add_argument("--case", default="", help="only a single case id")
@@ -880,7 +902,23 @@ def main() -> int:
     args = ap.parse_args()
 
     manifest_path = Path(args.manifest).resolve()
-    manifest = json.loads(manifest_path.read_text())
+    raw_manifest = manifest_path.read_bytes()
+    manifest = json.loads(raw_manifest)
+    digest = hashlib.sha256(raw_manifest).hexdigest()
+    if args.rescore:
+        if args.sets or args.case or args.self_test or args.second_pass != "none":
+            ap.error("--rescore uses the archived cohort and edits")
+        try:
+            report = rescore(manifest, digest, args.rescore.read_bytes())
+        except (ValueError, KeyError, TypeError) as error:
+            ap.error(str(error))
+        payload = json.dumps(report, indent=2) + "\n"
+        if args.out:
+            with Path(args.out).open("x") as target:
+                target.write(payload)
+        else:
+            print(payload, end="")
+        return int(report["overall"]["errors"] != 0)
     root = manifest_path.parent
     if args.self_test:
         return self_test(manifest)
@@ -961,16 +999,9 @@ def main() -> int:
                     raw_text, glossary, wrong_variants, lexicon_obj,
                     map_dictionary_declared_variants=(args.second_pass == "glossary-v3-aggressive"),
                 )
-        ref_tokens = normalize_tokens(case["reference"])
         pred_tokens = normalize_tokens(edited_text)
-        ops, wer, align_counts, matched = align(ref_tokens, pred_tokens)
-        ops_raw, wer_raw, align_raw, matched_raw = align(ref_tokens, normalize_tokens(raw_text))
-        zero_edit = pred_tokens == ref_tokens
-        terms = score_terms(ref_tokens, pred_tokens, ops, matched, glossary, wrong_variants)
-        terms_raw = score_terms(ref_tokens, normalize_tokens(raw_text), ops_raw, matched_raw, glossary, wrong_variants)
-        sentences = case.get("sentences") or [case["reference"]]
-        cov = sentence_coverage(sentences, pred_tokens, ops)
-        cutoff = detect_cutoff(ref_tokens, ops, sentences, cov)
+        metrics = score_transcript(case, raw_text, pred_tokens, glossary, wrong_variants)
+        ref_tokens = normalize_tokens(case["reference"])
         # Classify second-pass edits against the reference by re-scoring the
         # canonical phrase: a true fix restores a reference phrase; anything
         # else is an unjustified change / wrong swap.
@@ -1022,24 +1053,11 @@ def main() -> int:
             "edits": edits,
             "edit_audit": edit_audit,
             "midword_join_chars": midword_joins,
-            "reference_words": len(ref_tokens),
-            "ref_words": len(ref_tokens),
-            "wer": round(wer, 4),
-            "wer_raw_before_second_pass": round(wer_raw, 4),
-            "zero_edit": zero_edit,
-            "zero_edit_raw_before_second_pass": normalize_tokens(raw_text) == ref_tokens,
-            "alignment": align_counts,
-            "alignment_raw_before_second_pass": align_raw,
-            **{k: v for k, v in terms.items() if k != "term_details"},
-            "term_details": terms["term_details"],
-            "term_correct_raw_before_second_pass": terms_raw["term_correct"],
-            "term_wrong_swaps_raw_before_second_pass": terms_raw["term_wrong_swaps"],
-            "sentence_coverage": cov,
-            "cutoff_detected": cutoff,
+            **metrics,
         }
         results.append(result)
-        print(f"[{idx}/{len(cases)}] {case['id']}: zero_edit={zero_edit} wer={wer:.3f} "
-              f"terms={terms['term_correct']}/{terms['term_occurrences']} wrong={terms['term_wrong_swaps']} "
+        print(f"[{idx}/{len(cases)}] {case['id']}: zero_edit={metrics['zero_edit']} wer={metrics['wer']:.4f} "
+              f"terms={metrics['term_correct']}/{metrics['term_occurrences']} wrong={metrics['term_wrong_swaps']} "
               f"first_text_ms={run['first_text_ms']} segs={run['segment_count']}", file=sys.stderr)
 
     by_set = {}
@@ -1059,10 +1077,11 @@ def main() -> int:
         }
     out = {
         "schema": "audio-tools.dictation-benchmark-result/v1",
+        "scorer": SCORER,
         "label": args.label,
         "observed_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "manifest_path": str(manifest_path),
-        "manifest_sha256": hashlib.sha256(manifest_path.read_bytes()).hexdigest(),
+        "manifest_sha256": digest,
         "route": args.route,
         "engine": args.engine or "live-default",
         "initial_prompt": args.initial_prompt,

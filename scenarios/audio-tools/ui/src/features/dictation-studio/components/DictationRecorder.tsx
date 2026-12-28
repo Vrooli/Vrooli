@@ -89,6 +89,9 @@ function createVirtualCapture(
 }
 
 export interface CapturedClip {
+  manualNoSpeech?: boolean;
+  quietRetry?: Int16Array;
+  initialPrompt?: string;
   /** raw signed-16-bit little-endian PCM */
   audio: Uint8Array;
   durationMs: number;
@@ -97,13 +100,17 @@ export interface CapturedClip {
   transcript: string;
 }
 
+export type SpeakerWarnings = { unverified?: true; excluded?: true };
+export type ReviewHandler = (text: string, warnings?: SpeakerWarnings) => void;
+
 interface Props {
   onTurnStart?: (wake: boolean) => void;
   renderControl?: (controls: { recording: boolean; disabled: boolean; toggle: () => void }) => React.ReactNode;
-  onCaptured: (clip: CapturedClip) => void;
+  /** Return "recovering" when the parent owns the empty transcript status. */
+  onCaptured: (clip: CapturedClip) => void | "recovering";
   /** Receives streamed text even when the bounded replay copy is unavailable. */
   onTranscript?: (text: string) => void;
-  onReview?: (text: string) => void;
+  onReview?: ReviewHandler;
 }
 
 type RecorderState = "idle" | "preparing" | "recording" | "transcribing" | "captured" | "failed" | "cancelled";
@@ -138,24 +145,29 @@ export function DictionaryRecorder({ dictionary, onCaptured, onTranscript, onRev
   const [audioLevel, setAudioLevel] = useState(0);
   const [partial, setPartial] = useState("");
   const [finalText, setFinalText] = useState("");
+  const [canRetry, setCanRetry] = useState(false);
   const [error, setError] = useState("");
-  const [streamStatus, setStreamStatus] = useState("");
-  const [speakerRejected, setSpeakerRejected] = useState(false);
+  const [streamStatus, setStreamStatus] = useState<{ code: string; message: string } | null>(null);
+  const acknowledgeStream = () => setStreamStatus(current =>
+    current?.code === "server_ack_pending" ? null : current);
   // Segment and terminal events can arrive before React renders the warning.
-  const unverifiedTurn = useRef(false);
-  const [unverified, showUnverified] = useState(false);
-  const setUnverified = (value: boolean) => {
-    unverifiedTurn.current = value;
-    showUnverified(value);
+  const turnWarnings = useRef<SpeakerWarnings>({});
+  const [visibleWarnings, showWarnings] = useState<SpeakerWarnings>({});
+  const warn = (reason: keyof SpeakerWarnings) => {
+    turnWarnings.current = { ...turnWarnings.current, [reason]: true };
+    showWarnings(turnWarnings.current);
   };
   const [captureMissing, setCaptureMissing] = useState(false);
-  const [capturedSeconds, setCapturedSeconds] = useState<number | null>(null);
+  const [capture, setCapture] = useState<{ seconds: number; empty: boolean } | null>(null);
   const [noAudioDetected, setNoAudioDetected] = useState(false);
   const [diagnostic, setDiagnostic] = useState<StreamTurnDiagnostic | null>(null);
   const transcriptBuffer = useRef(new TranscriptBuffer());
   const visibleTranscriptRef = useRef("");
   const micPermission = useMicPermission();
   const wakeAttempt = useRef<{ listener: PassiveListener | null } | null>(null);
+  // Wake listening ends on failure. The original capture intent still
+  // governs quiet-speech recovery across subsequent transcription attempts.
+  const manualCapture = useRef(false);
   const wakeTurn = useRef(false);
   const requestWakeRevocation = useRef(() => {});
   const [wakeStatus, setWakeStatus] = useState<"off" | "starting" | "listening">("off");
@@ -223,36 +235,40 @@ export function DictionaryRecorder({ dictionary, onCaptured, onTranscript, onRev
     capture.provider.stop();
   }, [stopLevelMonitor]);
 
+  const offerInterruptedAudio = useCallback((provider: PcmVoiceStreamProvider) => {
+    const retained = provider.getLastTurnAudio();
+    if (!retained) return;
+    const turn = provider.getDiagnostic();
+    setInterruptedAudio({
+      blob: retained.blob,
+      key: turn.sessionId ? TurnJournal.key(turn.sessionId, BigInt(turn.generation)) : undefined,
+    });
+  }, []);
+
   const saveBeforeLeaving = useCallback(() => {
     if (departureAttempt.current) return departureAttempt.current.saved;
     const provider = readyCapture.current?.provider;
     if (wakeTurn.current || !provider || providerRef.current !== provider ||
-        provider.getDiagnostic?.()?.capturedSamples === 0) return;
+        provider.getDiagnostic().capturedSamples === 0) return;
     readyCapture.current = null;
     providerRef.current = null;
     stopLevelMonitor();
     setPartial("");
-    setStreamStatus("");
+    setStreamStatus(null);
     setState("cancelled");
     setDepartureStatus("saving");
     const saved = provider.retainForDeparture().catch(() => false);
     const attempt = { saved };
     departureAttempt.current = attempt;
-    const retained = provider.getLastTurnAudio();
-    const turn = provider.getDiagnostic?.();
-    if (retained) setInterruptedAudio({
-      blob: retained.blob,
-      key: turn?.sessionId ? TurnJournal.key(turn.sessionId, BigInt(turn.generation)) : undefined,
-    });
+    offerInterruptedAudio(provider);
     void saved.then((committed) => {
       if (departureAttempt.current !== attempt) return;
       departureAttempt.current = null;
-      const finished = provider.getDiagnostic?.();
-      if (finished) setDiagnostic(finished);
+      setDiagnostic(provider.getDiagnostic());
       setDepartureStatus(committed ? "saved" : "failed");
     });
     return saved;
-  }, [stopLevelMonitor]);
+  }, [offerInterruptedAudio, stopLevelMonitor]);
 
   useEffect(() => navigationGuard?.registerBeforePageChange(() => !!saveBeforeLeaving()), [navigationGuard, saveBeforeLeaving]);
   useEffect(() => installVoiceHistoryDeparture(saveBeforeLeaving), [saveBeforeLeaving]);
@@ -262,7 +278,6 @@ export function DictionaryRecorder({ dictionary, onCaptured, onTranscript, onRev
     const beforeUnload = (event: BeforeUnloadEvent) => {
       if (!saveBeforeLeaving()) return;
       event.preventDefault();
-      event.returnValue = true;
     };
     window.addEventListener("beforeunload", beforeUnload);
     return () => window.removeEventListener("beforeunload", beforeUnload);
@@ -317,7 +332,7 @@ export function DictionaryRecorder({ dictionary, onCaptured, onTranscript, onRev
     }
   };
 
-  const captureTurn = async (text: string) => {
+  const captureTurn = async (text: string, empty: boolean, manualNoSpeech: boolean) => {
     const provider = providerRef.current;
     if (!provider) return;
     const last = provider.getLastTurnAudio();
@@ -336,10 +351,13 @@ export function DictionaryRecorder({ dictionary, onCaptured, onTranscript, onRev
       if (providerRef.current !== provider) return;
       const { pcm, sampleRateHz } = extractPcm16FromWav(buf);
       const durationMs = pcm16DurationMs(pcm.byteLength, sampleRateHz);
-      setCapturedSeconds(Math.round(durationMs / 100) / 10);
+      setInterruptedAudio(previous => previous?.blob === last.blob ? null : previous);
       setCaptureMissing(false);
       setState("captured");
-      callbacks.current.onCaptured({ audio: pcm, durationMs, sampleRateHz, transcript: text });
+      const disposition = callbacks.current.onCaptured({ audio: pcm, durationMs, sampleRateHz, transcript: text,
+        ...(empty && manualNoSpeech ? { manualNoSpeech: true, quietRetry: last.quietRetry, initialPrompt: last.initialPrompt } : {}),
+      });
+      setCapture({ seconds: Math.round(durationMs / 100) / 10, empty: empty && disposition !== "recovering" });
     } catch {
       if (providerRef.current !== provider) return;
       setCaptureMissing(true);
@@ -383,36 +401,50 @@ export function DictionaryRecorder({ dictionary, onCaptured, onTranscript, onRev
         // overhead from 100 ms to 1 s wire batches. Real microphone and Device Control
         // fake-media runs use the audio-tools host's responsive 50 ms cadence.
         wireBatchSamples: 16_000,
-      } : { dictation: true, vocabulary, wireBatchSamples: 800 });
-      const complete = (text: string, review?: string) => {
+      } : { dictation: true, vocabulary, wireBatchSamples: 800, quietRetry: true });
+      const complete = (text: string, review?: string, policy?: "degraded") => {
         if (providerRef.current !== p) return;
+        const draft = transcriptBuffer.current.finishTurn(text);
+        if (draft === null) return;
+        acknowledgeStream();
+        if (policy === "degraded") warn("unverified");
         readyCapture.current = null;
+        const manualNoSpeech = manualCapture.current && p.getDiagnostic().noSpeechDetected === true;
         finishWakeTurn();
         setPartial("");
-        // Passthrough providers may commit durable segments before sending
-        // the terminal envelope. The envelope's final text is intentionally
-        // empty in that case; preserve the committed composer text instead of
-        // replacing it with an empty string.
-        const transcript = review ? "" : text.trim() || transcriptBuffer.current.snapshot().committedText;
+        const transcript = review ? "" : draft;
         const { onReview, onTranscript } = callbacks.current;
         // A final rewrite can span multiple segments. Keep their order intact
         // and require confirmation before replacing a selection in Notes.
-        const committed = onReview && unverifiedTurn.current ? "" : transcript;
+        // A filtered final may omit a qualifier or negation even when every
+        // remaining word came from the enrolled speaker.
+        const warnings = turnWarnings.current;
+        const needsReview = warnings.unverified || warnings.excluded;
+        const committed = onReview && needsReview ? "" : transcript;
         const suggestion = transcript || review;
         setFinalText(committed);
         stopLevelMonitor();
-        if (!committed && suggestion && onReview) onReview(suggestion);
-        else onTranscript?.(committed);
-        void captureTurn(committed);
+        if (!committed && suggestion && onReview) {
+          if (needsReview) {
+            onReview(suggestion, warnings);
+            showWarnings({}); // The review now owns the warning.
+          } else onReview(suggestion);
+        } else onTranscript?.(committed);
+        void captureTurn(committed, !suggestion, manualNoSpeech);
       };
       p.onResult = (text) => complete(text);
       if (callbacks.current.onReview) p.onReview = (text, policy?: "degraded") => {
-        if (providerRef.current !== p) return;
-        if (policy === "degraded") setUnverified(true);
-        complete("", text);
+        complete("", text, policy);
       };
       p.onError = (msg) => {
         if (providerRef.current !== p) return;
+        setCanRetry(p.canRetryRetained());
+        const stopped = readyCapture.current;
+        const recoveryFailed = msg.code === "retained_route_unavailable" ||
+          msg.code === "http_fallback_failed" || msg.code === "incomplete_coverage" || msg.code === "repetition_suppressed";
+        if (recoveryFailed && manualCapture.current && stopped?.provider === p && !stopped.recording) {
+          offerInterruptedAudio(p);
+        }
         readyCapture.current = null;
         finishWakeTurn();
         setError(msg.message);
@@ -424,13 +456,13 @@ export function DictionaryRecorder({ dictionary, onCaptured, onTranscript, onRev
         setPartial(transcriptBuffer.current.partial(text, segmentLocal).interimText);
       };
       p.onSegmentRejected = () => {
-        if (providerRef.current === p) setSpeakerRejected(true);
+        if (providerRef.current === p) warn("excluded");
       };
       p.onSegmentFinal = (text, segmentIndex, speakerPolicy) => {
         if (providerRef.current !== p) return;
         const transcript = transcriptBuffer.current.segmentFinal(text, segmentIndex);
         if (!transcript.accepted) return;
-        if (speakerPolicy === "degraded") setUnverified(true);
+        if (speakerPolicy === "degraded") warn("unverified");
         setFinalText(transcript.committedText);
         setPartial(transcript.interimText);
       };
@@ -442,20 +474,13 @@ export function DictionaryRecorder({ dictionary, onCaptured, onTranscript, onRev
           providerRef.current = null;
           finishWakeTurn();
           stopLevelMonitor();
-          const retained = p.getLastTurnAudio();
-          if (retained) {
-            const turn = p.getDiagnostic?.();
-            setInterruptedAudio({
-              blob: retained.blob,
-              key: turn?.sessionId ? TurnJournal.key(turn.sessionId, BigInt(turn.generation)) : undefined,
-            });
-          }
+          offerInterruptedAudio(p);
           transcriptBuffer.current.reset();
           visibleTranscriptRef.current = "";
           setPartial("");
           setFinalText("");
           setError("");
-          setStreamStatus("");
+          setStreamStatus(null);
           setWakeInterruption("permission");
           setState("cancelled");
           return;
@@ -463,7 +488,8 @@ export function DictionaryRecorder({ dictionary, onCaptured, onTranscript, onRev
         // Processed coverage is a durability signal consumed by the
         // diagnostic ledger. It must not replace the user-facing connection
         // state while a deterministic or real microphone turn is running.
-        if (code !== "processed_acknowledgement") setStreamStatus(message);
+        if (code === "processed_acknowledgement") acknowledgeStream();
+        else setStreamStatus({ code, message });
       };
       p.onDiagnostic = (next) => {
         if (providerRef.current === p) setDiagnostic(next);
@@ -486,7 +512,7 @@ export function DictionaryRecorder({ dictionary, onCaptured, onTranscript, onRev
           pending.dispose();
           finishWakeTurn();
           stopLevelMonitor();
-          setStreamStatus("");
+          setStreamStatus(null);
           setState("cancelled");
         }
         suspendSharedAudioContext();
@@ -534,16 +560,23 @@ export function DictionaryRecorder({ dictionary, onCaptured, onTranscript, onRev
     if (wakeTurn.current) providerRef.current?.revokeMicrophonePermission();
   };
   useEffect(() => {
-    if (micPermission === "granted" && !virtualCaptureEnabled) ensureProviderRef.current().preConnect("en");
+    // The first grant can arrive after start() has captured this turn's
+    // vocabulary. Only a new recording may replace that provider or its retry.
+    if (micPermission === "granted" && !virtualCaptureEnabled && !providerRef.current) {
+      ensureProviderRef.current().preConnect("en");
+    }
   }, [micPermission, virtualCaptureEnabled]);
 
-  const retry = () => {
-    if (state === "failed" && providerRef.current?.retryRetained()) {
-      setError("");
-      setState("transcribing");
-      return;
+  const retryTranscription = () => {
+    // The retained turn may expire between rendering and clicking. Only
+    // the explicit microphone control can start a new recording.
+    setCanRetry(false);
+    setError("");
+    setState("transcribing");
+    if (!providerRef.current?.retryRetained()) {
+      setState("failed");
+      setError(t(strings.dictationStudio.retryUnavailable));
     }
-    void start();
   };
 
   const start = async (handoff?: WakeWordCaptureHandoff) => {
@@ -552,7 +585,9 @@ export function DictionaryRecorder({ dictionary, onCaptured, onTranscript, onRev
       return;
     }
     if (!handoff) disarmWake("owner-replaced");
+    setCanRetry(false);
     callbacks.current.onTurnStart?.(!!handoff);
+    manualCapture.current = !handoff;
     wakeTurn.current = !!handoff;
     setDepartureStatus(null);
     setWakeInterruption(null);
@@ -565,9 +600,9 @@ export function DictionaryRecorder({ dictionary, onCaptured, onTranscript, onRev
     transcriptBuffer.current.reset();
     visibleTranscriptRef.current = "";
     setCaptureMissing(false);
-    setCapturedSeconds(null);
-    setUnverified(false);
-    setSpeakerRejected(false);
+    setCapture(null);
+    turnWarnings.current = {};
+    showWarnings({});
     setNoAudioDetected(false);
     setDiagnostic(null);
     setState("preparing");
@@ -602,12 +637,12 @@ export function DictionaryRecorder({ dictionary, onCaptured, onTranscript, onRev
       // connecting label; doing so made the voice button look stalled even
       // though the transport was ready and capture had begun.
       if (typeof provider.isStreamConnected !== "function" || !provider.isStreamConnected()) {
-        setStreamStatus("Connecting to speech stream…");
+        setStreamStatus({ code: "connecting", message: "Connecting to speech stream…" });
       }
       if (handoff) await provider.start(handoff);
       else await provider.start();
       if (providerRef.current !== provider) return;
-      if (provider.getDiagnostic?.().terminalReason === "composition_mismatch") return;
+      if (provider.getDiagnostic().terminalReason === "composition_mismatch") return;
       startLevelMonitor(provider.getStream());
       readyCapture.current = { provider, recording: true };
       setState("recording");
@@ -786,10 +821,10 @@ export function DictionaryRecorder({ dictionary, onCaptured, onTranscript, onRev
             {t(strings.dictationStudio.cancelTranscription)}
           </Button>
         ) : null}
-        {state === "failed" || state === "cancelled" ? (
-          <Button type="button" variant="secondary" onClick={retry} disabled={savingDeparture}>
+        {state === "failed" && canRetry ? (
+          <Button type="button" variant="secondary" onClick={retryTranscription} disabled={savingDeparture}>
             <RotateCcw className="h-4 w-4" aria-hidden="true" />
-            {t(strings.dictationStudio.retryRecording)}
+            {t(strings.dictationStudio.retryTranscription)}
           </Button>
         ) : null}
         <MicReadinessIndicator state={micPermission} />
@@ -823,19 +858,20 @@ export function DictionaryRecorder({ dictionary, onCaptured, onTranscript, onRev
         <p className="text-sm text-app-warning">{t(strings.dictationStudio.noAudioDetected)}</p>
       ) : null}
       {visibleError ? <p role="alert" className="text-sm text-app-danger" data-testid={selectors.dictationStudio.recordError}>{visibleError}</p> : null}
-      {streamStatus && !error ? <p className="text-sm text-app-muted-foreground" aria-live="polite" data-testid={selectors.dictationStudio.streamStatus}>{streamStatus}</p> : null}
-      {speakerRejected && state !== "cancelled" ? (
+      {streamStatus?.message && !error ? <p className="text-sm text-app-muted-foreground" aria-live="polite" data-testid={selectors.dictationStudio.streamStatus}>{streamStatus.message}</p> : null}
+      {visibleWarnings.excluded && state !== "cancelled" ? (
         <p role="status" className="text-sm text-app-warning">{t(strings.dictationStudio.speakerRejected)}</p>
       ) : null}
-      {unverified && state !== "cancelled" ? (
+      {visibleWarnings.unverified && state !== "cancelled" ? (
         <p role="status" className="text-sm text-app-warning">{t(strings.dictationStudio.unverifiedSpeech)}</p>
       ) : null}
       {captureMissing ? (
         <p className="text-sm text-app-warning">{t(strings.dictationStudio.captureMissing)}</p>
       ) : null}
-      {capturedSeconds !== null ? (
-        <p className="text-xs text-app-success">
-          {t(strings.dictationStudio.captureRetained, { seconds: capturedSeconds })}
+      {capture ? (
+        <p role="status" className="text-xs text-app-muted-foreground">
+          {t(capture.empty && !visibleWarnings.excluded ? strings.dictationStudio.captureWithoutText : strings.dictationStudio.captureRetained,
+            { seconds: capture.seconds })}
         </p>
       ) : null}
       {diagnostic ? (

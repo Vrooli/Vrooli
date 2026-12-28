@@ -26,6 +26,8 @@ func TestWhisperRollingContextRecovery(t *testing.T) {
 		{"ordinary repetition", repeated, "wrong", repeated, 1},
 		{"empty retry", loop, "", loop, 2},
 		{"suppressed retry", loop, "Thanks for watching.", loop, 2},
+		{"single token loop retry", loop, strings.TrimSpace(strings.Repeat("4s, ", 73)), loop, 2},
+		{"single token original", strings.Repeat("No ", 39) + "No", "wrong", strings.Repeat("No ", 39) + "No", 1},
 		{"transport error", loop, "error", loop, 2},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

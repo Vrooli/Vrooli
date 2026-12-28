@@ -26,11 +26,11 @@ func newTestStore(t *testing.T) (*Store, *fakeClock) {
 	return store, clock
 }
 
-func TestSubmitNormalizesAndRejectsDuplicates(t *testing.T) {
+func TestSubmitFillsDefaults(t *testing.T) {
 	store, _ := newTestStore(t)
 	ctx := context.Background()
 
-	job, err := store.Submit(ctx, Job{Kind: "embed", Owner: "agent-manager", Value: 2, Demand: capacity.Demand{RAMBytes: 1 << 20}})
+	job, _, err := store.Submit(ctx, Job{Kind: "embed", Owner: "agent-manager", Value: 2, Demand: capacity.Demand{RAMBytes: 1 << 20}})
 	if err != nil {
 		t.Fatalf("submit: %v", err)
 	}
@@ -50,36 +50,6 @@ func TestSubmitNormalizesAndRejectsDuplicates(t *testing.T) {
 		t.Fatalf("not before = %s, want %s", job.NotBefore, testEpoch)
 	}
 
-	if _, err := store.Submit(ctx, job); !errors.Is(err, ErrJobExists) || !strings.Contains(err.Error(), job.ID+" is queued") {
-		t.Fatalf("duplicate submit error = %v, want ErrJobExists naming the id and its state", err)
-	}
-}
-
-// A finished job's id may be submitted again; a waiting one may not.
-func TestSubmitReplacesOnlyAFinishedJob(t *testing.T) {
-	store, _ := newTestStore(t)
-	ctx := context.Background()
-	job := Job{ID: "model-forge:j1", Kind: "command", Owner: "model-forge", Demand: capacity.Demand{RAMBytes: 1 << 20}, Estimate: Estimate{Seconds: 60}}
-	if _, err := store.Submit(ctx, job); err != nil {
-		t.Fatal(err)
-	}
-	if err := store.Hold(ctx, []string{job.ID}, "noRoom", "ram: not enough free"); err != nil {
-		t.Fatal(err)
-	}
-	canceled, err := store.Cancel(ctx, job.ID, "operator")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if canceled.State != StateCanceled || canceled.Hold != "" || canceled.LastReason != "operator" {
-		t.Fatalf("canceled = %s hold=%q reason=%q, want canceled with no hold", canceled.State, canceled.Hold, canceled.LastReason)
-	}
-	again, err := store.Submit(ctx, job)
-	if err != nil || again.State != StateQueued {
-		t.Fatalf("resubmit after cancel = %+v, %v; want a new queued job", again, err)
-	}
-	if _, err := store.Submit(ctx, job); !errors.Is(err, ErrJobExists) {
-		t.Fatalf("submit over a queued job = %v, want ErrJobExists", err)
-	}
 }
 
 func TestSubmitRejectsInvalidJobs(t *testing.T) {
@@ -98,29 +68,14 @@ func TestSubmitRejectsInvalidJobs(t *testing.T) {
 	}
 	for name, job := range cases {
 		t.Run(name, func(t *testing.T) {
-			if _, err := store.Submit(ctx, job); !errors.Is(err, ErrInvalidJob) {
+			if _, _, err := store.Submit(ctx, job); !errors.Is(err, ErrInvalidJob) {
 				t.Fatalf("submit error = %v, want ErrInvalidJob", err)
 			}
 		})
 	}
 	deadline := testEpoch.Add(-time.Minute)
-	if _, err := store.Submit(ctx, Job{Kind: "embed", Owner: "owner", Deadline: &deadline}); !errors.Is(err, ErrInvalidJob) {
+	if _, _, err := store.Submit(ctx, Job{Kind: "embed", Owner: "owner", Deadline: &deadline}); !errors.Is(err, ErrInvalidJob) {
 		t.Fatalf("deadline before not_before error = %v, want ErrInvalidJob", err)
-	}
-}
-
-func TestSubmitBatchIsAtomic(t *testing.T) {
-	store, _ := newTestStore(t)
-	ctx := context.Background()
-	_, err := store.SubmitBatch(ctx, []Job{
-		jobSpec("ok", "embed", "owner"),
-		{Kind: "", Owner: "owner"},
-	})
-	if err == nil {
-		t.Fatal("expected the batch to fail")
-	}
-	if _, getErr := store.Get(ctx, "ok"); !errors.Is(getErr, ErrJobNotFound) {
-		t.Fatalf("partial batch persisted: %v", getErr)
 	}
 }
 
@@ -132,7 +87,7 @@ func TestReadyOrdersByDueTimeAndSkipsFuture(t *testing.T) {
 	second := jobSpec("second", "embed", "owner", func(j *Job) { j.NotBefore = testEpoch.Add(2 * time.Minute) })
 	secondNotBefore := second.NotBefore
 	first := jobSpec("first", "embed", "owner")
-	if _, err := store.SubmitBatch(ctx, []Job{later, second, first}); err != nil {
+	if err := submitAll(store, later, second, first); err != nil {
 		t.Fatalf("submit: %v", err)
 	}
 	ready, err := store.Ready(ctx, nil, 10)
@@ -158,10 +113,10 @@ func TestReadyOrdersByDueTimeAndSkipsFuture(t *testing.T) {
 func TestLeaseCountsOneModelLoadInsideDwell(t *testing.T) {
 	store, _ := newTestStore(t)
 	ctx := context.Background()
-	if _, err := store.SubmitBatch(ctx, []Job{
+	if err := submitAll(store,
 		jobSpec("a", "embed", "owner"),
 		jobSpec("b", "embed", "owner"),
-	}); err != nil {
+	); err != nil {
 		t.Fatalf("submit: %v", err)
 	}
 	leased, err := store.Lease(ctx, LeaseOptions{
@@ -208,7 +163,7 @@ func TestLeaseRejectsNonDueAndFutureJobs(t *testing.T) {
 	ctx := context.Background()
 	future := jobSpec("future", "embed", "owner", func(j *Job) { j.NotBefore = testEpoch.Add(time.Hour) })
 	futureNotBefore := future.NotBefore
-	if _, err := store.Submit(ctx, future); err != nil {
+	if _, _, err := store.Submit(ctx, future); err != nil {
 		t.Fatalf("submit: %v", err)
 	}
 	if _, err := store.Lease(ctx, LeaseOptions{JobIDs: []string{"future"}, Owner: "runner"}); !errors.Is(err, ErrNotLeasable) {
@@ -223,7 +178,7 @@ func TestLeaseRejectsNonDueAndFutureJobs(t *testing.T) {
 func TestCompleteRecordsActualCost(t *testing.T) {
 	store, _ := newTestStore(t)
 	ctx := context.Background()
-	if _, err := store.Submit(ctx, jobSpec("job", "embed", "owner")); err != nil {
+	if _, _, err := store.Submit(ctx, jobSpec("job", "embed", "owner")); err != nil {
 		t.Fatalf("submit: %v", err)
 	}
 	leased, err := store.Lease(ctx, LeaseOptions{JobIDs: []string{"job"}, Owner: "runner", TTL: time.Minute})
@@ -268,7 +223,7 @@ func TestCompleteRecordsActualCost(t *testing.T) {
 func TestDeferBacksOff(t *testing.T) {
 	store, clock := newTestStore(t)
 	ctx := context.Background()
-	if _, err := store.Submit(ctx, jobSpec("job", "embed", "owner")); err != nil {
+	if _, _, err := store.Submit(ctx, jobSpec("job", "embed", "owner")); err != nil {
 		t.Fatalf("submit: %v", err)
 	}
 	policy, err := Policy{}.Normalized()
@@ -308,7 +263,7 @@ func TestDeferBacksOff(t *testing.T) {
 func TestCancelClosesRunningJobAndChargesElapsed(t *testing.T) {
 	store, clock := newTestStore(t)
 	ctx := context.Background()
-	if _, err := store.Submit(ctx, jobSpec("job", "embed", "owner")); err != nil {
+	if _, _, err := store.Submit(ctx, jobSpec("job", "embed", "owner")); err != nil {
 		t.Fatalf("submit: %v", err)
 	}
 	if _, err := store.Lease(ctx, LeaseOptions{JobIDs: []string{"job"}, Owner: "runner", TTL: time.Hour}); err != nil {
@@ -353,7 +308,7 @@ func TestCheckpointSurvivesReopen(t *testing.T) {
 		t.Fatalf("open: %v", err)
 	}
 	ctx := context.Background()
-	if _, err := store.Submit(ctx, jobSpec("job", "embed", "owner")); err != nil {
+	if _, _, err := store.Submit(ctx, jobSpec("job", "embed", "owner")); err != nil {
 		t.Fatalf("submit: %v", err)
 	}
 	if err := store.Checkpoint(ctx, "job", `{"offset":128}`); err != nil {
@@ -383,7 +338,7 @@ func TestExpireOverdueFailsLateJobs(t *testing.T) {
 	store, clock := newTestStore(t)
 	ctx := context.Background()
 	deadline := testEpoch.Add(5 * time.Minute)
-	if _, err := store.Submit(ctx, jobSpec("job", "embed", "owner", func(j *Job) { j.Deadline = &deadline })); err != nil {
+	if _, _, err := store.Submit(ctx, jobSpec("job", "embed", "owner", func(j *Job) { j.Deadline = &deadline })); err != nil {
 		t.Fatalf("submit: %v", err)
 	}
 	if expired, err := store.ExpireOverdue(ctx); err != nil || expired != 0 {
@@ -473,7 +428,7 @@ func TestStoreRebuildsAnEmptyOlderDatabase(t *testing.T) {
 	if err := store.db.QueryRow(`PRAGMA user_version`).Scan(&version); err != nil || version != SchemaVersion {
 		t.Fatalf("version = %d err = %v, want %d", version, err, SchemaVersion)
 	}
-	if _, err := store.Submit(context.Background(), jobSpec("job", "embed", "owner")); err != nil {
+	if _, _, err := store.Submit(context.Background(), jobSpec("job", "embed", "owner")); err != nil {
 		t.Fatalf("submit into the rebuilt schema: %v", err)
 	}
 }
@@ -502,7 +457,7 @@ func TestStoreRoundTripsCommandAndDemand(t *testing.T) {
 		Command:  &Command{Argv: []string{"resource-model-forge", "jobs", "run", "--id", "J"}, Dir: "/srv", Env: map[string]string{"A": "1"}},
 		Estimate: Estimate{Seconds: 2700},
 	}
-	if _, err := store.Submit(ctx, want); err != nil {
+	if _, _, err := store.Submit(ctx, want); err != nil {
 		t.Fatal(err)
 	}
 	got := mustGet(t, store, "cmd")
@@ -515,10 +470,10 @@ func TestStoreRoundTripsCommandAndDemand(t *testing.T) {
 func TestListFilters(t *testing.T) {
 	store, _ := newTestStore(t)
 	ctx := context.Background()
-	if _, err := store.SubmitBatch(ctx, []Job{
+	if err := submitAll(store,
 		jobSpec("embed", "embed", "alpha"),
 		jobSpec("annotate", "annotate", "beta", func(j *Job) { j.ModelAffinity = "winnow:e4b" }),
-	}); err != nil {
+	); err != nil {
 		t.Fatalf("submit: %v", err)
 	}
 	if _, err := store.Cancel(ctx, "annotate", "withdrawn"); err != nil {
@@ -561,7 +516,7 @@ func TestListFilters(t *testing.T) {
 func TestHeartbeatLeaseExtendsAndRejectsReleasedLeases(t *testing.T) {
 	store, clock := newTestStore(t)
 	ctx := context.Background()
-	if _, err := store.Submit(ctx, jobSpec("job", "embed", "owner")); err != nil {
+	if _, _, err := store.Submit(ctx, jobSpec("job", "embed", "owner")); err != nil {
 		t.Fatalf("submit: %v", err)
 	}
 	leased, err := store.Lease(ctx, LeaseOptions{JobIDs: []string{"job"}, Owner: "runner", TTL: time.Minute})
@@ -595,7 +550,7 @@ func TestHeartbeatLeaseExtendsAndRejectsReleasedLeases(t *testing.T) {
 func TestHeartbeatLeaseRejectsExpiredLease(t *testing.T) {
 	store, clock := newTestStore(t)
 	ctx := context.Background()
-	if _, err := store.Submit(ctx, jobSpec("job", "embed", "owner")); err != nil {
+	if _, _, err := store.Submit(ctx, jobSpec("job", "embed", "owner")); err != nil {
 		t.Fatalf("submit: %v", err)
 	}
 	leased, err := store.Lease(ctx, LeaseOptions{JobIDs: []string{"job"}, Owner: "runner", TTL: time.Minute})
@@ -612,7 +567,7 @@ func TestHeartbeatLeaseRejectsExpiredLease(t *testing.T) {
 func TestExpiredLeaseAttemptCannotMutateReacquiredAttempt(t *testing.T) {
 	store, clock := newTestStore(t)
 	ctx := context.Background()
-	if _, err := store.Submit(ctx, jobSpec("job", "embed", "owner", func(j *Job) { j.MaxAttempts = 3 })); err != nil {
+	if _, _, err := store.Submit(ctx, jobSpec("job", "embed", "owner", func(j *Job) { j.MaxAttempts = 3 })); err != nil {
 		t.Fatalf("submit: %v", err)
 	}
 	first, err := store.Lease(ctx, LeaseOptions{JobIDs: []string{"job"}, Owner: "runner", TTL: time.Minute})
@@ -670,7 +625,7 @@ func TestExpiredLeaseAttemptCannotMutateReacquiredAttempt(t *testing.T) {
 func TestBudgetResetsAfterTheRollingHour(t *testing.T) {
 	store, clock := newTestStore(t)
 	ctx := context.Background()
-	if _, err := store.Submit(ctx, jobSpec("job", "embed", "owner")); err != nil {
+	if _, _, err := store.Submit(ctx, jobSpec("job", "embed", "owner")); err != nil {
 		t.Fatalf("submit: %v", err)
 	}
 	leased, err := store.Lease(ctx, LeaseOptions{JobIDs: []string{"job"}, Owner: "runner", TTL: time.Minute})
@@ -708,7 +663,7 @@ func TestReschedulePreservesOneJobAndInvalidatesEarlierSelection(t *testing.T) {
 	store, clock := newTestStore(t)
 	ctx := context.Background()
 	deadline := testEpoch.Add(3 * time.Hour)
-	job, err := store.Submit(ctx, jobSpec("build", "embed", "owner", func(j *Job) { j.Deadline = &deadline }))
+	job, _, err := store.Submit(ctx, jobSpec("build", "embed", "owner", func(j *Job) { j.Deadline = &deadline }))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -716,11 +671,11 @@ func TestReschedulePreservesOneJobAndInvalidatesEarlierSelection(t *testing.T) {
 	if err != nil || len(selected) != 1 {
 		t.Fatalf("ready %v %v", selected, err)
 	}
-	if _, err := store.Reschedule(ctx, job.ID, deadline); !errors.Is(err, ErrInvalidJob) {
+	if _, err := store.Reschedule(ctx, job.ID, StartQuiet, deadline); !errors.Is(err, ErrInvalidJob) {
 		t.Fatal(err)
 	}
 	later := testEpoch.Add(time.Hour)
-	got, err := store.Reschedule(ctx, job.ID, later)
+	got, err := store.Reschedule(ctx, job.ID, StartQuiet, later)
 	if err != nil || !got.NotBefore.Equal(later) || got.ID != job.ID || got.Attempts != 0 || !got.CreatedAt.Equal(job.CreatedAt) {
 		t.Fatalf("reschedule %+v %v", got, err)
 	}
@@ -731,13 +686,13 @@ func TestReschedulePreservesOneJobAndInvalidatesEarlierSelection(t *testing.T) {
 	if _, err := store.Lease(ctx, LeaseOptions{JobIDs: []string{job.ID}, Owner: "runner"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.Reschedule(ctx, job.ID, later.Add(time.Hour)); !errors.Is(err, ErrNotLeasable) {
+	if _, err := store.Reschedule(ctx, job.ID, StartQuiet, later.Add(time.Hour)); !errors.Is(err, ErrNotLeasable) {
 		t.Fatal(err)
 	}
 	if _, err := store.Cancel(ctx, job.ID, "operator withdrew"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.Reschedule(ctx, job.ID, later.Add(time.Hour)); !errors.Is(err, ErrNotLeasable) {
+	if _, err := store.Reschedule(ctx, job.ID, StartQuiet, later.Add(time.Hour)); !errors.Is(err, ErrNotLeasable) {
 		t.Fatal(err)
 	}
 	rows, err := store.List(ctx, ListFilter{})

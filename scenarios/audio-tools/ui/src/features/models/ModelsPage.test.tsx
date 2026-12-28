@@ -252,6 +252,7 @@ describe("ModelsPage", () => {
       language: "fr",
       engineId: "",
       commercial: true,
+      requireLocalBatch: false,
     });
   });
 

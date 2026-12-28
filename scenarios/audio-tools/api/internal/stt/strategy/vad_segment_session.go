@@ -50,10 +50,13 @@ type vadRunState struct {
 	lastEmitFrameIdx  int
 	lastEmittedVoiced bool
 	anyTickEmitted    bool
-	firstVoicedLogged bool
+	sawVoice          bool
+	scannedFromStart  bool
 
 	previewCancel        context.CancelFunc
 	previewResult        <-chan *sttchain.Result
+	lastPreview          string
+	previewRepeated      bool
 	previewVoicedBytes   int
 	previewIntervalBytes int
 	previewWindowBytes   int
@@ -136,15 +139,27 @@ func (s *vadRunState) maybePreview() {
 	}()
 }
 
-// Charge the same voiced interval for every preview, including empty results.
+func (s *vadRunState) resetSegmentPreview() {
+	s.previewVoicedBytes = 0
+	s.lastPreview = ""
+	s.previewRepeated = false
+}
+
+// Charge one extra interval after a duplicate on fast preview streams.
+// Count audio arriving during inference toward the wait. Finals never wait.
 func (s *vadRunState) nextPreviewWindow() ([]byte, bool) {
 	if s.v.PreviewIntervalMs <= 0 {
 		return nil, false
 	}
-	if s.previewVoicedBytes < s.previewIntervalBytes {
+	required := s.previewIntervalBytes
+	if s.previewRepeated && s.v.PreviewIntervalMs <= 250 {
+		required *= 2
+	}
+	if s.previewVoicedBytes < required {
 		return nil, false
 	}
 	s.previewVoicedBytes = 0
+	s.previewRepeated = false
 	end := len(s.buf)
 	windowStart := s.segStart
 	if s.previewWindowBytes > 0 && end-windowStart > s.previewWindowBytes {
@@ -170,6 +185,11 @@ func (s *vadRunState) acceptPreview(res *sttchain.Result) {
 	if text == "" {
 		return
 	}
+	if text == s.lastPreview {
+		s.previewRepeated = true
+		return
+	}
+	s.lastPreview = text
 	select {
 	case s.events <- sttchain.StreamEvent{Kind: sttchain.StreamEventPartial, Partial: &sttchain.PartialEvent{
 		Text: text, SegmentLocal: true,

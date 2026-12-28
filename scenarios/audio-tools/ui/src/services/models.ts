@@ -84,6 +84,7 @@ export interface ResolveModelInput {
   capability: string;
   language?: string;
   engineId?: string;
+  requireLocalBatch?: boolean;
   commercial?: boolean;
 }
 
@@ -130,6 +131,7 @@ export async function listModels(
 
 export async function resolveModel(
   input: ResolveModelInput,
+  signal?: AbortSignal,
 ): Promise<Result<ResolvedModel>> {
   return tryCall(async () => {
     let resp;
@@ -138,8 +140,9 @@ export async function resolveModel(
         capability: input.capability,
         language: input.language ?? "",
         engineId: input.engineId ?? "",
+        requireLocalBatch: input.requireLocalBatch ?? false,
         commercial: input.commercial ?? false,
-      });
+      }, signal ? { signal } : undefined);
     } catch (e) {
       throw normalizeConnectError(e);
     }

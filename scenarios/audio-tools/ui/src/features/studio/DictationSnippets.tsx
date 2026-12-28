@@ -12,6 +12,7 @@ interface Props {
 export function DictationSnippets({ library, insert }: Props) {
   const { t } = useTranslation();
   const s = strings.studio.snippets;
+  const [saving, setSaving] = useState(false);
   const [editing, setEditing] = useState<DictationSnippet | null>(null);
   const [phrase, setPhrase] = useState("");
   const [text, setText] = useState("");
@@ -25,17 +26,36 @@ export function DictationSnippets({ library, insert }: Props) {
     setError(null);
   }
 
-  function commit(rows: readonly DictationSnippet[]) {
+  function reportError(e: unknown) {
+    setError(e instanceof Error && e.message === "duplicate" ? s.duplicate :
+      e instanceof Error && e.message === "invalid" ? s.invalid : s.storage);
+  }
+
+  async function importFile(file: File) {
     try {
-      save(rows);
-      edit(null);
-    } catch (e) {
-      setError(e instanceof Error && e.message === "duplicate" ? s.duplicate :
-        e instanceof Error && e.message === "invalid" ? s.invalid : s.storage);
+      const imported = validateSnippets(JSON.parse(await file.text()));
+      if (!imported.length) throw new Error("invalid");
+      await save(imported);
+      setError(null);
+    } catch (err) {
+      if (err instanceof SyntaxError) setError(s.invalid);
+      else reportError(err);
     }
   }
 
-  const stale = editing && !entries.includes(editing);
+  async function commit(rows: readonly DictationSnippet[]) {
+    setSaving(true);
+    try {
+      await save(rows, editing);
+      edit(null);
+    } catch (e) {
+      reportError(e);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const stale = editing && !library.contains(editing);
   return (
     <details className="st-stack" data-testid="dictate-snippets">
       <summary>{t(s.title)}{armed && " · " + t(s.armed)}</summary>
@@ -54,43 +74,36 @@ export function DictationSnippets({ library, insert }: Props) {
               <div dir="auto" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{entry.text}</div>
               <div className="st-row">
                 <button type="button" className="st-btn st-btn--secondary" onClick={() => insert(entry.text)}>{t(s.insert)}</button>
-                <button type="button" className="st-btn st-btn--secondary" onClick={() => edit(entry)}>{t(s.edit)}</button>
+                <button type="button" className="st-btn st-btn--secondary" disabled={saving} onClick={() => edit(entry)}>{t(s.edit)}</button>
               </div>
             </div>
           ))}
           <label className="st-label">{t(s.phrase)}
-            <input className="st-input" value={phrase} onChange={e => setPhrase(e.target.value)} />
+            <input className="st-input" disabled={saving} value={phrase} onChange={e => setPhrase(e.target.value)} />
           </label>
           <label className="st-label">{t(s.body)}
-            <textarea className="st-textarea" rows={3} value={text} onChange={e => setText(e.target.value)} />
+            <textarea className="st-textarea" rows={3} disabled={saving} value={text} onChange={e => setText(e.target.value)} />
           </label>
           <div className="st-row">
-            <button type="button" className="st-btn st-btn--secondary" disabled={!!stale || !phrase.trim() || !text.trim()}
-              onClick={() => commit(editing ? entries.map(row => row === editing ? { phrase, text } : row) : [...entries, { phrase, text }])}>
+            <button type="button" className="st-btn st-btn--secondary" disabled={saving || !!stale || !phrase.trim() || !text.trim()}
+              onClick={() => void commit([{ phrase, text }])}>
               {t(s.save)}
             </button>
             {editing && <>
-              <button type="button" className="st-btn st-btn--secondary" onClick={() => edit(null)}>{t(s.cancel)}</button>
-              <button type="button" className="st-btn st-btn--secondary" disabled={!!stale} onClick={() => commit(entries.filter(row => row !== editing))}>{t(s.remove)}</button>
+              <button type="button" className="st-btn st-btn--secondary" disabled={saving} onClick={() => edit(null)}>{t(s.cancel)}</button>
+              <button type="button" className="st-btn st-btn--secondary" disabled={saving || !!stale} onClick={() => void commit([])}>{t(s.remove)}</button>
             </>}
           </div>
           {entries.length > 0 && <a download="pan-snippets.json"
             href={"data:application/json;charset=utf-8," + encodeURIComponent(JSON.stringify(entries, null, 2))}>{t(s.export)}</a>}
           <label className="st-label">{t(s.import)}
-            <input type="file" accept=".json,application/json" onChange={async e => {
+            <input type="file" accept=".json,application/json" onChange={e => {
               const file = e.target.files?.[0];
               e.target.value = "";
-              if (!file) return;
-              try {
-                const imported = validateSnippets(JSON.parse(await file.text()));
-                if (!imported.length) throw new Error("invalid");
-                commit([...entries, ...imported]);
-              } catch (err) {
-                setError(err instanceof Error && err.message === "duplicate" ? s.duplicate : s.invalid);
-              }
+              if (file) void importFile(file);
             }} />
           </label>
-          {(stale || error) && <p role="alert">{t(stale ? s.storage : error ?? s.storage)}</p>}
+          {(stale || error) && <p role="alert">{t(stale ? s.conflict : error ?? s.storage)}</p>}
         </div>
       )}
     </details>

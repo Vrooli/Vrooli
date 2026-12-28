@@ -15,7 +15,9 @@ import (
 	"audio-tools/cmd/evidence/ops"
 	"audio-tools/internal/evidence"
 	"audio-tools/internal/stt/chain"
+	"audio-tools/internal/stt/whisperinfo"
 	sttmocks "audio-tools/testsupport/stt/chain/mocks"
+	whisperinfomocks "audio-tools/testsupport/stt/whisperinfo/mocks"
 
 	sttv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/stt"
 )
@@ -245,7 +247,7 @@ func TestTranscribeAutomaticDictationServesKeptPostProcessor(t *testing.T) {
 	ingestEvidenceTestTake(t, store, "dictation-dictionary-v5",
 		"the quick brown fox jumps over the lazy dog", 50, audio)
 
-	fx := newEvidenceChainFixtureWithText(" Priya Patel sent the grant invoice to Acne Corporation.\n", nil)
+	fx := newEvidenceChainFixtureWithText(" Priya Patel sent the grant invoice to Acne Corporation.\n\n1. Pay $150. 20 seats remain.\n2. Ship 3.\n", nil)
 	client := newSTTRuntimeClient(t, Deps{EngineResolver: testCPUPlacement(t),
 		Chain:          fx.chain,
 		EvidenceRouter: evidence.NewRouter(store, evidence.DefaultRule()),
@@ -254,7 +256,7 @@ func TestTranscribeAutomaticDictationServesKeptPostProcessor(t *testing.T) {
 	require.NoError(t, err)
 	got := <-fx.requests
 	require.Equal(t, "whisper-small", got.Model, "post-processor route must pin its declared base model")
-	require.Equal(t, "Priya Patel sent the Qdrant invoice to Acme Corporation.", res.Msg.GetText(),
+	require.Equal(t, "Priya Patel sent the Qdrant invoice to Acme Corporation.\n\n1. Pay $150. 20 seats remain.\n2. Ship 3.", res.Msg.GetText(),
 		"live response must apply the kept dictionary and cleanup transforms")
 	details := res.Msg.GetPolicyDetails()
 	require.Equal(t, "dictation-dictionary-v5", details["evidence_choice_route"])
@@ -415,4 +417,22 @@ func testCPUPlacement(t *testing.T) *catalog.LiveResolver {
 	_, err := r.Resolve(t.Context(), catalog.DefaultEngines())
 	require.NoError(t, err)
 	return r
+}
+
+func TestEvidenceFallbackPinsReplacementWorker(t *testing.T) {
+	info := &whisperinfomocks.FakeClient{Info: whisperinfo.Info{ModelID: "whisper-medium"}}
+	h := connectHandler{deps: Deps{
+		Chain:          sttchain.NewChain(sttchain.Options{EnableLocal: true, Local: sttchain.NewLocalProviderWith(nil, nil, info)}),
+		EngineResolver: testCPUPlacement(t),
+		EvidenceRouter: evidence.NewRouter(newEvidenceTestStore(t), evidence.DefaultRule()),
+	}}
+	var req sttchain.Request
+	decision, err := h.resolveEvidenceRoute(t.Context(), &req)
+	require.NoError(t, err)
+	require.True(t, decision.Degraded)
+	require.Equal(t, "whisper-medium", decision.ServedRoute)
+	require.Equal(t, decision.ServedRoute, req.Model)
+	info.Info.ModelID = "whisper-small"
+	_, err = h.deps.Chain.Execute(t.Context(), req)
+	require.ErrorIs(t, err, sttchain.ErrUnaryModelUnconfigured)
 }

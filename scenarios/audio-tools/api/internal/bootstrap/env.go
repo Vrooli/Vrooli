@@ -67,6 +67,7 @@ func Duration(key string, def time.Duration) time.Duration {
 // at boot. One Load() call replaces the previously scattered os.Getenv
 // reads in main.go.
 type Env struct {
+	inferenceLedger               string
 	WhisperURL                    string
 	WhisperOwner                  *activityedge.WhisperInferenceClient
 	KokoroURL                     string

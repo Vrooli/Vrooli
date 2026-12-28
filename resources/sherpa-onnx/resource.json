@@ -2,6 +2,9 @@
   "$schema": "../../.vrooli/schemas/resource.schema.json",
   "name": "sherpa-onnx",
   "display_name": "sherpa-onnx",
+  "plain_name": "Speech, no graphics card",
+  "job": "speech",
+  "sleeps_when_unused": true,
   "description": "Native sherpa-onnx Kokoro TTS, English streaming Zipformer STT, speaker verification, and Spleeter source-separation adapter for the Vrooli contracts; runtime and model delivery are checksum-pinned, while signed Vrooli server publication remains an explicit release gate.",
   "storage": {
     "entries": {

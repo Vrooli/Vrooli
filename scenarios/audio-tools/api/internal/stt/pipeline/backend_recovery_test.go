@@ -352,3 +352,35 @@ func contains(s, sub string) bool {
 	}
 	return false
 }
+
+type canceledDial struct {
+	cancel context.CancelFunc
+	calls  int
+}
+
+func (d *canceledDial) Do(*http.Request) (*http.Response, error) {
+	d.calls++
+	d.cancel()
+	return nil, &net.OpError{Op: "dial", Net: "tcp", Err: syscall.ECONNREFUSED}
+}
+
+func TestCanceledInteractiveRequestNeverStartsWhisper(t *testing.T) {
+	for _, preCanceled := range []bool{false, true} {
+		ctx, cancel := context.WithCancel(t.Context())
+		doer := &canceledDial{cancel: cancel}
+		ens := &fakeEnsurer{}
+		s := newRecoveryService(doer)
+		s.SetBackendEnsurer(ens, "whisper")
+		s.SetAutoEnsure(true)
+		wantCalls := 1
+		if preCanceled {
+			cancel()
+			wantCalls = 0
+		}
+		_, err := s.Transcribe(ctx, pcmAudio, "pcm_s16le", "en", "", false)
+		cancel()
+		if !errors.Is(err, context.Canceled) || doer.calls != wantCalls || ens.calls != 0 {
+			t.Errorf("preCanceled=%t: err=%v calls=%d starts=%d", preCanceled, err, doer.calls, ens.calls)
+		}
+	}
+}

@@ -128,6 +128,7 @@ describe("resolveModel", () => {
       language: "en",
       engineId: "sherpa-streaming",
       commercial: true,
+      requireLocalBatch: false,
     });
     expect(result.ok).toBe(true);
     if (result.ok) {

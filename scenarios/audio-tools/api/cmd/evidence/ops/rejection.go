@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -58,7 +59,7 @@ func digestFile(path string) (string, error) {
 // The caller supplies the trusted lock independently of the control report.
 // Never run schema migrations against the locked evaluation database.
 func (r controlResult) verify(ctx context.Context, lockPath string) error {
-	if r.Schema != "audio-tools.control-result/v2" || r.Scope != "fixed_reference" || r.Job != evidence.JobDictate || r.Critic != "critic:au5-dictation-v2" || r.Decision != "reject" || r.Promoted == nil || *r.Promoted || r.Route == "" || r.Version == "" || r.Comparisons == 0 || r.Comparisons != len(r.Cases) {
+	if r.Schema != "audio-tools.control-result/v2" || r.Scope != "fixed_reference" || r.Job != evidence.JobDictate || !slices.Contains([]string{"critic:au5-dictation-v2", "critic:au5-dictation-v3", "critic:au5-dictation-v4"}, r.Critic) || r.Decision != "reject" || r.Promoted == nil || *r.Promoted || r.Route == "" || r.Version == "" || r.Comparisons == 0 || r.Comparisons != len(r.Cases) {
 		return errors.New("expected a rejected fixed-reference dictation control result")
 	}
 	raw, err := os.ReadFile(lockPath)

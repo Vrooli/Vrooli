@@ -129,6 +129,20 @@ describe("package-owned wake-word engine", () => {
     expect(engine.matchPrefix(concat(following, wake), SAMPLE_RATE, template)).toBeNull();
   });
 
+  it("locates a quiet command before the full prefix search window is available", () => {
+    const engine = new MfccDtwEngine();
+    const wake = concat(synthWord(WORD_A, 11), synthWord(WORD_B, 13));
+    const sample = engine.extractFeatures(wake, SAMPLE_RATE);
+    const template = { samples: [sample], label: "wake", threshold: 0.7, updatedAt: "" };
+    const command = synthWord(WORD_A, 10, 0.05).slice(0, SAMPLE_RATE * 0.16);
+    const captured = concat(wake, command, silence(0.08));
+    expect(engine.matchPrefix(captured, SAMPLE_RATE, template)).toBeUndefined();
+    const boundary = engine.matchPrefix(captured, SAMPLE_RATE, template, true);
+    expect(boundary).toBeGreaterThan(wake.length - SAMPLE_RATE * 0.08);
+    expect(boundary).toBeLessThanOrEqual(wake.length);
+    expect(engine.matchPrefix(command, SAMPLE_RATE, template, true)).toBeNull();
+  });
+
   it("produces zero-mean, unit-variance normalized MFCC coefficients", () => {
     const engine = new MfccDtwEngine();
     const normalized = normalizeFeatures(engine.extractFeatures(synthWord(WORD_A, 1), SAMPLE_RATE).data as number[][]);

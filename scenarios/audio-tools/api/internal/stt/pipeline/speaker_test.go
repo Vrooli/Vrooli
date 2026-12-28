@@ -140,7 +140,7 @@ func TestEvaluateSpeakerBatchFallbackOnlyForUnavailableRoute(t *testing.T) {
 }
 
 func TestEvaluateSpeakerBatchChecksRemainingProfilesAfterFirstGroup(t *testing.T) {
-	profiles := make([]string, maxSpeakerVerifyBatch+2)
+	profiles := make([]string, MaxSpeakerBatchProfiles+2)
 	for i := range profiles {
 		profiles[i] = fmt.Sprintf("profile-%d", i)
 	}
@@ -151,9 +151,9 @@ func TestEvaluateSpeakerBatchChecksRemainingProfilesAfterFirstGroup(t *testing.T
 		if err := json.Unmarshal([]byte(r.FormValue("profile_ids")), &ids); err != nil {
 			t.Errorf("invalid profile batch: %v", err)
 		}
-		want := profiles[:maxSpeakerVerifyBatch]
+		want := profiles[:MaxSpeakerBatchProfiles]
 		if batch == 2 {
-			want = profiles[maxSpeakerVerifyBatch:]
+			want = profiles[MaxSpeakerBatchProfiles:]
 		}
 		if r.URL.Path != "/v1/verify-batch" || !slices.Equal(ids, want) {
 			t.Errorf("unexpected route %q or profile group %v", r.URL.Path, ids)
@@ -316,6 +316,24 @@ func TestZeroSimilarityCountsTowardSessionRejection(t *testing.T) {
 		allowed := state.Observe(d).Allowed
 		if allowed != (segment == 1) {
 			t.Fatalf("segment %d: expected rejection after warm-up, allowed=%t", segment, allowed)
+		}
+	}
+}
+
+func TestExtractionBatchRejectsAmbiguousResults(t *testing.T) {
+	for _, body := range []string{
+		`{"results":[null]}`,
+		`{"results":[{"profile_id":"b","matched":false},null]}`,
+		`{"results":[{"profile_id":"a","matched":true},null]}`,
+		`{"results":[{"profile_id":"a","matched":false,"audio":"AQI="},null]}`,
+		`{"results":[{"profile_id":"a"},null]}`,
+	} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, body) }))
+		client := SpeakerClient{BaseURL: srv.URL, Doer: srv.Client()}
+		_, err := client.ExtractWindows(t.Context(), []byte{1, 2}, []string{"a", "b"})
+		srv.Close()
+		if err == nil {
+			t.Errorf("accepted malformed separation %s", body)
 		}
 	}
 }

@@ -114,8 +114,8 @@ type CanaryRun struct {
 // RouteProfile is a measured cold/warm/peak route fact.
 type RouteProfile struct {
 	RouteID    string  `json:"route_id"`
-	Platform   string  `json:"platform"`
-	Condition  string  `json:"condition"`
+	Platform   string  `json:"platform,omitempty"`
+	Condition  string  `json:"condition,omitempty"`
 	Phase      string  `json:"phase"`
 	LatencyMs  float64 `json:"latency_ms"`
 	MemoryMB   float64 `json:"memory_mb"`

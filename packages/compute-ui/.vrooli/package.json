@@ -4,7 +4,7 @@
   "package": {
     "name": "compute-ui",
     "display_name": "@vrooli/compute-ui",
-    "description": "Shareable machine, trust-link and compute purchase/management surfaces for Vega, Web Console and other consumers.",
+    "description": "The computer, task, renting and receipt screens that Compute Manager and System Monitor share.",
     "kind": "js_runtime",
     "language": "typescript",
     "module_identifiers": [

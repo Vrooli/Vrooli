@@ -351,7 +351,6 @@ func (h *connectHandler) applyBatchSpeakerPolicy(ctx context.Context, audio []by
 	if !cfg.Enabled || cfg.Mode == "off" {
 		return audio, nil, nil
 	}
-	extractor := sttspeaker.NewBatchExtraction(cfg, h.deps.SpeakerResource)
 	engine := h.deps.Engine
 	if engine == nil {
 		engine = audioformat.New()
@@ -360,29 +359,12 @@ func (h *connectHandler) applyBatchSpeakerPolicy(ctx context.Context, audio []by
 	if err != nil {
 		return nil, nil, fmt.Errorf("normalize audio for speaker policy: %w", err)
 	}
-	out := &batchSpeakerOutcome{ExtractionEnabled: cfg.ExtractionEnabled}
-	if extractor != nil {
-		cleaned, extractErr := extractor.Extract(ctx, pcm)
-		if extractErr != nil {
-			// Extraction is a degraded-but-recoverable path; verification below
-			// still decides whether required policy can emit text.
-			out.Reason = "speaker extraction degraded: " + extractErr.Error()
-			out.FallbackUsed = true
-		} else if len(cleaned) > 0 {
-			out.Extracted = !bytes.Equal(cleaned, pcm)
-			pcm = cleaned
-		}
-	}
-	verdict := sttspeaker.EvaluateBatch(ctx, cfg, h.deps.SpeakerResource, pcm)
-	if out.FallbackUsed && verdict.Allowed {
-		verdict.FallbackUsed = true
-		verdict.Reason = out.Reason
-	}
-	out.SpeakerVerdict = verdict
+	selected, verdict := sttspeaker.EvaluateBatch(ctx, cfg, h.deps.SpeakerResource, pcm)
+	out := &batchSpeakerOutcome{SpeakerVerdict: verdict, ExtractionEnabled: cfg.ExtractionEnabled, Extracted: !bytes.Equal(selected, pcm)}
 	// Once the batch has been normalized, keep the canonical PCM fast path for
 	// recognition. This is also the format the extraction and verification
 	// adapters measure, avoiding a second decode or a container mismatch.
-	return pcm, out, nil
+	return selected, out, nil
 }
 
 func (h *connectHandler) addBatchSpeakerPolicy(resp *sttv1.TranscribeResponse, outcome *batchSpeakerOutcome) {
@@ -452,6 +434,9 @@ func (h *connectHandler) responseFromResult(ctx context.Context, res *sttchain.R
 			"post_recognition_policy":  "stt_egress",
 			"provider_confidence_used": fmt.Sprintf("%t", res.Confidence != nil),
 		}
+		if decision.SuppressionRule != "" {
+			resp.PolicyDetails["suppression_rule"] = decision.SuppressionRule
+		}
 		if cfg.EngineID != "" && cfg.EngineID != res.ProviderID {
 			resp.PolicyDetails["selected_engine"] = cfg.EngineID
 			resp.PolicyDetails["served_by_engine"] = res.ProviderID
@@ -503,6 +488,13 @@ func (h *connectHandler) GetSupportedFormats(_ context.Context, _ *connect.Reque
 }
 
 func mapChainError(err error) error {
+	// Preserve cancellation without forwarding provider transport details.
+	switch {
+	case errors.Is(err, context.Canceled):
+		return connect.NewError(connect.CodeCanceled, context.Canceled)
+	case errors.Is(err, context.DeadlineExceeded):
+		return connect.NewError(connect.CodeDeadlineExceeded, context.DeadlineExceeded)
+	}
 	// Backend-down (whisper/kyutai-stt unreachable) maps to an honest,
 	// user-actionable code (plan L2): a transient/starting backend is Unavailable
 	// ("retry shortly"); one needing operator action is FailedPrecondition. The

@@ -55,8 +55,10 @@ def read_wav(path):
 
 
 def write_wav(path, x, sr):
-    x = np.clip(x, -1.0, 1.0)
-    data = np.round(x * 32767.0).astype("<i2").tobytes()
+    # Invert read_wav exactly. Positive full scale must saturate before casting.
+    pcm = np.rint(x * 32768.0)
+    np.clip(pcm, -32768, 32767, out=pcm)
+    data = pcm.astype("<i2").tobytes()
     with wave.open(path, "wb") as w:
         w.setnchannels(1)
         w.setsampwidth(2)
@@ -130,7 +132,8 @@ def high_shelf(x, sr, g_db, fc=4000.0, width_oct=0.5):
         * (1.0 + np.tanh((np.log2(np.maximum(freqs, 1.0)) - math.log2(fc)) / width_oct))
         / 20.0
     )
-    return istft(Z * g[None, :], win, 128, len(x), pad)
+    Z *= g[None, :]
+    return istft(Z, win, 128, len(x), pad)
 
 
 def load_neural(model_path, site_dir, atten_db):
@@ -183,6 +186,7 @@ def enhance(x, sr, neural_model=None, neural_site=None, atten_db=12.0):
     snr_db = 10.0 * math.log10(
         (float(speech.sum()) + 1e-12) / (float(noise.sum()) * P.shape[0] + 1e-12)
     )
+    del speech
     freqs = np.arange(P.shape[1]) * sr / float(n_fft)
     lo_band = (freqs >= 60.0) & (freqs < 800.0)
     hi_band = (freqs >= 4000.0) & (freqs < 8000.0)
@@ -197,6 +201,7 @@ def enhance(x, sr, neural_model=None, neural_site=None, atten_db=12.0):
             np.exp(np.mean(np.log(flat_power + 1e-12)))
             / (np.mean(flat_power) + 1e-12)
         )
+        del flat_power
     else:
         hf_flatness = 0.0
 
@@ -209,21 +214,19 @@ def enhance(x, sr, neural_model=None, neural_site=None, atten_db=12.0):
         if low_ratio < 0.08:
             # Whispered/breathy speech: keep phase, limit bandwidth and shave
             # high-frequency noise with a smooth shelf.
-            sos = sps.butter(4, 7000.0 / (sr / 2.0), btype="lowpass", output="sos")
-            out = sps.sosfiltfilt(sos, y)
-            Z2, win2, pad2 = stft(out, n_fft, hop)
-            f2 = np.arange(Z2.shape[1]) * sr / float(n_fft)
-            g_db = -3.0 * 0.5 * (
-                1.0 + np.tanh((np.log2(np.maximum(f2, 1.0)) - math.log2(4000.0)) / 0.25)
-            )
-            g_shelf = 10.0 ** (g_db / 20.0)
-            out = istft(Z2 * g_shelf[None, :], win2, hop, len(out), pad2)
+            del Z, P
+            # At or below 14 kHz the input is already limited to 7 kHz.
+            if sr > 14000:
+                sos = sps.butter(4, 7000.0, fs=sr, btype="lowpass", output="sos")
+                y = sps.sosfiltfilt(sos, y)
+            out = high_shelf(y, sr, -3.0, 4000.0, width_oct=0.25)
             method = "bandwidth-limited"
             denoise_applied = True
             max_eq_db = -3.0
         else:
             denoiser, neural_note = load_neural(neural_model, neural_site, atten_db)
             if denoiser is not None:
+                del Z, P
                 out = neural_denoise(y, sr, denoiser)
                 out = high_shelf(out, sr, -1.0, 4000.0)
                 method = "neural-dpdfnet8-denoise"
@@ -232,7 +235,9 @@ def enhance(x, sr, neural_model=None, neural_site=None, atten_db=12.0):
                 max_eq_db = -1.0
             else:
                 gain = wiener_gain(P, noise)
-                out = istft(Z * gain, win, hop, len(y), pad)
+                Z *= gain
+                del gain, P
+                out = istft(Z, win, hop, len(y), pad)
                 method = "spectral-denoise"
                 denoise_applied = True
     elif hf_flatness >= 0.40:

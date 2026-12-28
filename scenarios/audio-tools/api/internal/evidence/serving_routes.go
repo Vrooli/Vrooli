@@ -1,6 +1,8 @@
 package evidence
 
 import (
+	"audio-tools/internal/text/normalizer"
+
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -8,6 +10,8 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // ServingRouteContract is one executable plan for a measured route id. A
@@ -210,64 +214,45 @@ func (c ServingRouteContract) Apply(text string) string {
 	return strings.TrimSpace(value)
 }
 
-var whitespaceRun = regexp.MustCompile(`\s+`)
+var wrappedVersion = regexp.MustCompile(`(?i)\bversion [0-9]+\. +[0-9]+\. ?[0-9]+\b`)
 
+// Keep sentence-ending numbers separate unless an explicit version
+// cue and a multi-part version identify a wrapped token.
 func applyCleanup(text string) string {
-	value := whitespaceRun.ReplaceAllString(text, " ")
-	// Join digit . whitespace digit without consuming the shared digit, so
-	// chained version fragments such as "2. 4. 1" collapse like the Python
-	// materializer's lookaround replacement.
-	b := []byte(value)
-	out := make([]byte, 0, len(b))
-	for i := 0; i < len(b); i++ {
-		out = append(out, b[i])
-		if !isASCIIDigit(b[i]) {
-			continue
-		}
-		for i+3 < len(b) && b[i+1] == '.' && b[i+2] == ' ' && isASCIIDigit(b[i+3]) {
-			out = append(out, '.', b[i+3])
-			i += 3
-		}
-	}
-	return strings.TrimSpace(string(out))
+	return wrappedVersion.ReplaceAllStringFunc(normalizer.Transcript(text), func(fragment string) string {
+		return strings.ReplaceAll(fragment, ". ", ".")
+	})
+}
+
+func wordPart(r rune) bool {
+	return unicode.IsLetter(r) || unicode.IsNumber(r) || unicode.IsMark(r) || r == '_'
 }
 
 func replaceLiteral(text, from, to string) string {
 	if from == "" {
 		return text
 	}
-	needle := strings.ToLower(from)
-	lowerText := strings.ToLower(text)
+	// Match on the original UTF-8 bytes. Case conversion can change offsets.
+	pattern := regexp.MustCompile("(?i)" + regexp.QuoteMeta(from))
 	var out strings.Builder
-	out.Grow(len(text))
-	for i := 0; i < len(text); {
-		idx := strings.Index(lowerText[i:], needle)
-		if idx < 0 {
-			out.WriteString(text[i:])
-			break
-		}
-		start := i + idx
-		end := start + len(needle)
-		beforeOK := start == 0 || !isASCIIAlnum(text[start-1])
-		afterOK := end == len(text) || !isASCIIAlnum(text[end])
-		if beforeOK && afterOK {
-			out.WriteString(text[i:start])
-			out.WriteString(to)
-			i = end
+	last := 0
+	for _, match := range pattern.FindAllStringIndex(text, -1) {
+		start, end := match[0], match[1]
+		before, _ := utf8.DecodeLastRuneInString(text[:start])
+		after, _ := utf8.DecodeRuneInString(text[end:])
+		if wordPart(before) || wordPart(after) {
 			continue
 		}
-		// Not a token-boundary match: keep one byte and continue searching.
-		out.WriteByte(text[i])
-		i++
+		out.WriteString(text[last:start])
+		out.WriteString(to)
+		last = end
 	}
+	if last == 0 {
+		return text
+	}
+	out.WriteString(text[last:])
 	return out.String()
 }
-
-func isASCIIAlnum(b byte) bool {
-	return (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9')
-}
-
-func isASCIIDigit(b byte) bool { return b >= '0' && b <= '9' }
 
 func canonicalDictionarySHA(entries []DictionaryEntry) string {
 	// The canonical form is the compact JSON array of entries in order.
@@ -282,7 +267,12 @@ func canonicalDictionarySHA(entries []DictionaryEntry) string {
 // SHA256 binds a measured post-processor to the full serving contract,
 // including the ordered transforms, dictionary and base model.
 func (c ServingRouteContract) SHA256() string {
-	raw, _ := json.Marshal(c)
+	// Invalidate takes measured before structure-preserving cleanup and
+	// Unicode dictionary boundaries, even when the dictionary is unchanged.
+	raw, _ := json.Marshal(struct {
+		Revision string
+		Contract ServingRouteContract
+	}{"writing-v3", c})
 	sum := sha256.Sum256(raw)
 	return hex.EncodeToString(sum[:])
 }

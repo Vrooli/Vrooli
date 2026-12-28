@@ -5,14 +5,15 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 )
 
-// The tests replay tools/capacity-model/vectors.json: every case the Lean model
-// evaluated, with the model's own answer. The kernel has no other behaviour to
-// test; a rule that differs from the model fails here.
+// These tests replay tools/capacity-model/vectors.json with the model's own
+// answers. accounting_test.go checks fixed-width arithmetic and regressions
+// independently of the model.
 
 type wireAmount struct {
 	Pool   Pool  `json:"pool"`
@@ -58,6 +59,38 @@ type wirePool struct {
 	Pressured bool   `json:"pressured"`
 }
 
+func (w wirePool) state() PoolState {
+	s := PoolState{Total: w.Total, Reserve: w.Reserve, Pressured: w.Pressured}
+	if w.Observed != nil {
+		s.Observed, s.Sensed = *w.Observed, true
+	}
+	return s
+}
+
+type wireBudget struct {
+	Name       string      `json:"name"`
+	State      wirePool    `json:"state"`
+	Ledger     []wireLease `json:"ledger"`
+	Tier       string      `json:"tier"`
+	YieldFloor string      `json:"yieldFloor"`
+	NoReclaim  bool        `json:"noReclaim"`
+	Amount     int64       `json:"amount"`
+	Free       int64       `json:"free"`
+	Deficit    int64       `json:"deficit"`
+	Required   int64       `json:"required"`
+	Available  int64       `json:"available"`
+	Eventual   int64       `json:"eventual"`
+	Verdict    string      `json:"verdict"`
+	Wait       bool        `json:"wait"`
+	Burst      *struct {
+		Pct     int64 `json:"pct"`
+		Current int64 `json:"current"`
+		Seen    int64 `json:"seen"`
+		Fenced  bool  `json:"fenced"`
+		Target  int64 `json:"target"`
+	} `json:"burst"`
+}
+
 type wireRequest struct {
 	Tier      string       `json:"tier"`
 	Rungs     []wireDemand `json:"rungs"`
@@ -71,6 +104,21 @@ type wireJob struct {
 	NotBefore int64      `json:"notBefore"`
 	Deadline  *int64     `json:"deadline"`
 	NoReclaim bool       `json:"noReclaim"`
+	Prompt    bool       `json:"prompt"`
+}
+
+func (w wireJob) job(t *testing.T) Job {
+	j := Job{Tier: tier(t, w.Tier), Demand: w.Demand.demand(), Run: seconds(w.Seconds), NotBefore: at(w.NotBefore), NoReclaim: w.NoReclaim, Prompt: w.Prompt}
+	if w.Deadline != nil {
+		j.Deadline = at(*w.Deadline)
+	}
+	return j
+}
+
+type wireWaiting struct {
+	Tier  string `json:"tier"`
+	Since int64  `json:"since"`
+	Short []Pool `json:"short"`
 }
 
 type wireSample struct {
@@ -80,19 +128,27 @@ type wireSample struct {
 }
 
 type vectors struct {
-	Now       int64             `json:"now"`
-	Hosts     [][]wirePool      `json:"hosts"`
-	Ledgers   [][]wireLease     `json:"ledgers"`
-	Requests  []wireRequest     `json:"requests"`
-	Jobs      []wireJob         `json:"jobs"`
-	Forecasts []wireDemand      `json:"forecasts"`
-	Samples   []wireSample      `json:"samples"`
-	Decide    [][]any           `json:"decide"`
-	Start     [][]any           `json:"start"`
-	Renew     []json.RawMessage `json:"renew"`
-	Sized     []json.RawMessage `json:"sized"`
-	Slot      []json.RawMessage `json:"slot"`
-	Expect    []json.RawMessage `json:"expect"`
+	Now         int64             `json:"now"`
+	Hosts       [][]wirePool      `json:"hosts"`
+	Ledgers     [][]wireLease     `json:"ledgers"`
+	Requests    []wireRequest     `json:"requests"`
+	Jobs        []wireJob         `json:"jobs"`
+	Forecasts   []wireDemand      `json:"forecasts"`
+	Samples     []wireSample      `json:"samples"`
+	Decide      [][]any           `json:"decide"`
+	Budget      []wireBudget      `json:"budget"`
+	Start       [][]any           `json:"start"`
+	QueuedSets  [][]string        `json:"queuedSets"`
+	WaitDemands []wireDemand      `json:"waitDemands"`
+	Wait        [][]any           `json:"wait"`
+	Patience    int64             `json:"patience"`
+	Waiting     []wireWaiting     `json:"waiting"`
+	PassJobs    []wireJob         `json:"passJobs"`
+	Pass        [][]any           `json:"pass"`
+	Renew       []json.RawMessage `json:"renew"`
+	Sized       []json.RawMessage `json:"sized"`
+	Slot        []json.RawMessage `json:"slot"`
+	Expect      []json.RawMessage `json:"expect"`
 }
 
 func at(unix int64) time.Time       { return time.Unix(unix, 0).UTC() }
@@ -117,7 +173,8 @@ func load(t *testing.T) vectors {
 	if err := json.Unmarshal(data, &v); err != nil {
 		t.Fatalf("parse model vectors: %v", err)
 	}
-	if len(v.Decide) == 0 || len(v.Start) == 0 || len(v.Sized) == 0 || len(v.Expect) == 0 || len(v.Renew) == 0 || len(v.Slot) == 0 {
+	if len(v.Decide) == 0 || len(v.Budget) == 0 || len(v.Start) == 0 || len(v.Sized) == 0 || len(v.Expect) == 0 ||
+		len(v.Renew) == 0 || len(v.Slot) == 0 || len(v.Wait) == 0 || len(v.Pass) == 0 {
 		t.Fatalf("model vectors are missing a table")
 	}
 	return v
@@ -126,11 +183,7 @@ func load(t *testing.T) vectors {
 func (v vectors) host(i int) Host {
 	h := Host{}
 	for _, p := range v.Hosts[i] {
-		state := PoolState{Total: p.Total, Reserve: p.Reserve, Pressured: p.Pressured}
-		if p.Observed != nil {
-			state.Observed, state.Sensed = *p.Observed, true
-		}
-		h[p.Pool] = state
+		h[p.Pool] = p.state()
 	}
 	return h
 }
@@ -185,17 +238,55 @@ func TestDecideMatchesModel(t *testing.T) {
 	}
 }
 
+func TestBudgetMatchesModel(t *testing.T) {
+	v := load(t)
+	now := at(v.Now)
+	for _, row := range v.Budget {
+		t.Run(row.Name, func(t *testing.T) {
+			p := row.State.Pool
+			h := Host{p: row.State.state()}
+			var ledger []Lease
+			for _, w := range row.Ledger {
+				ledger = append(ledger, w.lease(t))
+			}
+			if b := row.Burst; b != nil {
+				idle := IdleTarget(b.Pct, b.Current, b.Seen, b.Fenced)
+				delta := BurstDelta(idle, b.Target)
+				if idle != ledger[0].Held[p] || delta != row.Amount || !row.NoReclaim {
+					t.Fatalf("idle=%d delta=%d, want idle=%d delta=%d with no reclaim", idle, delta, ledger[0].Held[p], row.Amount)
+				}
+			}
+			d := Demand{p: row.Amount}
+			r := Request{Tier: tier(t, row.Tier), Rungs: []Demand{d}, NoReclaim: row.NoReclaim}
+			pol := Policy{YieldFloor: tier(t, row.YieldFloor)}
+			room, ok := Headroom(h, ledger, now, p)
+			if !ok || room.Free != row.Free || room.Deficit != row.Deficit {
+				t.Fatalf("balance=(%+v,%t), want free=%d deficit=%d", room, ok, row.Free, row.Deficit)
+			}
+			required := room.RequiredReclaim(row.Amount)
+			available := room.AvailableAfter(Returned(Reclaimable(pol, ledger, now, r), p))
+			eventual := room.AvailableAfter(Returned(Yielding(pol, ledger, now, r), p))
+			if required != row.Required || available != row.Available || eventual != row.Eventual {
+				t.Errorf("required=%d available=%d eventual=%d, want %d %d %d", required, available, eventual, row.Required, row.Available, row.Eventual)
+			}
+			if got := verdictText(Decide(pol, h, ledger, now, r)); got != row.Verdict {
+				t.Errorf("verdict %q, want %q", got, row.Verdict)
+			}
+			wait := WaitsFor(h, ledger, func(l Lease) bool { return l.ID == "b" }, now, d)
+			if (len(wait) != 0) != row.Wait {
+				t.Errorf("waits for %v, want wait=%t", wait, row.Wait)
+			}
+		})
+	}
+}
+
 func TestStartMatchesModel(t *testing.T) {
 	v := load(t)
 	now := at(v.Now)
 	for _, row := range v.Start {
 		host, ledger, job, forecast := index(t, row[0]), index(t, row[1]), index(t, row[2]), index(t, row[3])
 		downtime, quietHours, want := row[4].(bool), row[5].(bool), row[6].(string)
-		wire := v.Jobs[job]
-		j := Job{Tier: tier(t, wire.Tier), Demand: wire.Demand.demand(), Run: seconds(wire.Seconds), NotBefore: at(wire.NotBefore), NoReclaim: wire.NoReclaim}
-		if wire.Deadline != nil {
-			j.Deadline = at(*wire.Deadline)
-		}
+		j := v.Jobs[job].job(t)
 		outlook := Outlook{Downtime: downtime, Expected: v.Forecasts[forecast].demand(), QuietHours: quietHours}
 		decision := Start(Policy{YieldFloor: Batch}, v.host(host), v.ledger(t, ledger), now, outlook, j)
 		got := "hold:" + string(decision.Hold)
@@ -292,6 +383,35 @@ func TestExpectMatchesModel(t *testing.T) {
 		expected, ok := profile.Expect(slots)
 		if ok != (row.Expected != nil) || (ok && expected != *row.Expected) {
 			t.Errorf("expect over %d+%ds: kernel (%d, %t), model %v", row.Now, row.Seconds, expected, ok, row.Expected)
+		}
+	}
+}
+
+func TestWaitsForMatchesModel(t *testing.T) {
+	v := load(t)
+	for _, row := range v.Wait {
+		host, ledger, set, demand := index(t, row[0]), index(t, row[1]), index(t, row[2]), index(t, row[3])
+		queued := func(l Lease) bool { return slices.Contains(v.QueuedSets[set], l.ID) }
+		got := WaitsFor(v.host(host), v.ledger(t, ledger), queued, at(v.Now), v.WaitDemands[demand].demand())
+		var want []Pool
+		for _, cell := range row[4].([]any) {
+			want = append(want, Pool(cell.(string)))
+		}
+		slices.Sort(want)
+		if !slices.Equal(got, want) {
+			t.Errorf("waits host=%d ledger=%d queued=%d demand=%d: kernel %v, model %v", host, ledger, set, demand, got, want)
+		}
+	}
+}
+
+func TestMayPassMatchesModel(t *testing.T) {
+	v := load(t)
+	for _, row := range v.Pass {
+		waiting, job, want := index(t, row[0]), index(t, row[1]), row[2].(bool)
+		w := v.Waiting[waiting]
+		got := MayPass(seconds(v.Patience), Waiting{Tier: tier(t, w.Tier), Since: at(w.Since), Short: w.Short}, at(v.Now), v.PassJobs[job].job(t))
+		if got != want {
+			t.Errorf("pass waiting=%d job=%d: kernel %t, model %t", waiting, job, got, want)
 		}
 	}
 }

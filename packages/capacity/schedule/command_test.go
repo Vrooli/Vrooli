@@ -129,8 +129,8 @@ func TestCommandExitStatuses(t *testing.T) {
 	}
 }
 
-// (d) Stopping the runner kills the command's whole process tree; the job is
-// leased again after its lease expires, with its attempt counted.
+// (d) Stopping the runner kills the command's whole process tree and gives the
+// job up at once: it waits again with its attempt counted.
 func TestRunnerCancellationKillsTheTreeAndTheJobIsRequeued(t *testing.T) {
 	h, executor := commandHarness(t, &fakeAdmission{})
 	pidFile := filepath.Join(t.TempDir(), "grandchild.pid")
@@ -152,21 +152,20 @@ func TestRunnerCancellationKillsTheTreeAndTheJobIsRequeued(t *testing.T) {
 		t.Fatalf("grandchild %d survived the runner: %v", grandchild, err)
 	}
 	job := h.job(t, "long")
-	if job.State != StateRunning || job.Attempts != 1 {
-		t.Fatalf("job = %s attempts=%d, want its lease left to expire", job.State, job.Attempts)
+	if job.State != StateDeferred || job.Attempts != 1 || job.FailureKind != FailureLeaseLost {
+		t.Fatalf("job = %s attempts=%d failure=%q, want it waiting again after losing its runner", job.State, job.Attempts, job.FailureKind)
 	}
 	if log := readLog(t, executor, "long"); !strings.Contains(log, "stopped after") {
 		t.Fatalf("log = %q, want the stop recorded", log)
 	}
 
-	h.clock.Advance(DefaultLeaseTTL + time.Second)
 	// The second attempt runs a command that ends, so the test can see it finish.
 	if _, err := h.store.db.Exec(`UPDATE schedule_jobs SET command = ? WHERE job_id = 'long'`, `{"argv":["true"]}`); err != nil {
 		t.Fatal(err)
 	}
 	result := h.mustTick(t)
-	if result.Recovered != 1 || result.Ran != 1 {
-		t.Fatalf("tick = %+v, want the expired lease recovered and the job run again", result)
+	if result.Ran != 1 {
+		t.Fatalf("tick = %+v, want the job run again", result)
 	}
 	if job := h.job(t, "long"); job.State != StateCompleted || job.Attempts != 2 {
 		t.Fatalf("job = %s attempts=%d, want completed on attempt 2", job.State, job.Attempts)
