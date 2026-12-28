@@ -1,4 +1,5 @@
-import { request } from "./client";
+import { buildApiUrl } from "@vrooli/api-base";
+import { API_BASE, request } from "./client";
 
 export interface BenchmarkMetric {
   name: string;
@@ -24,7 +25,7 @@ export interface BenchmarkProtocol {
 export interface Benchmark {
   id: string;
   name: string;
-  family: "playground" | "external" | "device";
+  family: "playground" | "external" | "device" | "architecture";
   level: number;
   surface: string;
   status: "available" | "planned" | "requires_setup";
@@ -33,6 +34,16 @@ export interface Benchmark {
   tags?: string[];
   fixture?: string;
   live?: LiveTask;
+  architecture?: {
+    harness: string;
+    workload?: string;
+    steps?: number;
+    fault_at_step?: number;
+    fault_duration_steps?: number;
+    lag_steps?: number;
+    channels?: string[];
+    levels?: string[];
+  };
   controller?: string;
   requires_setup?: string;
   upstream?: string;
@@ -46,6 +57,7 @@ export interface BenchmarkStats {
   playground: number;
   external: number;
   device?: number;
+  architecture?: number;
   planned: number;
   requires_setup: number;
 }
@@ -57,6 +69,46 @@ export interface ControllerSpec {
   version?: number;
   labels?: Record<string, string>;
   options?: Record<string, unknown>;
+}
+
+export interface SearchDimension {
+  option: string;
+  path?: string;
+  values: Array<string | number | boolean>;
+}
+
+export interface GraphMutation {
+  op: string;
+  id?: string;
+  node?: Record<string, unknown>;
+  inputs?: string[];
+  output?: string;
+}
+
+export interface GraphVariant {
+  option: string;
+  description?: string;
+  path?: string;
+  operations: GraphMutation[];
+}
+
+export interface SearchSpace {
+  id: string;
+  description?: string;
+  base: ControllerSpec;
+  dimensions?: SearchDimension[];
+  variants?: GraphVariant[];
+  sampler?: string;
+  max_candidates?: number;
+  seed?: number;
+}
+
+export interface OptimizationSpace {
+  id: string;
+  name: string;
+  description: string;
+  benchmarks: string[];
+  space: SearchSpace;
 }
 
 export interface ConfigRecommendation {
@@ -91,11 +143,57 @@ export interface Recommendation {
   winner?: ConfigRecommendation;
 }
 
+export interface ControllerOption {
+  name: string;
+  description: string;
+  type?: "string" | "integer" | "number" | "boolean" | "enum" | "json";
+  values?: string[];
+  default?: string;
+  multiline?: boolean;
+  format?: "graph" | "live-graph";
+}
+
+export interface ControllerInfo {
+  kind: string;
+  status: string;
+  description: string;
+  options?: ControllerOption[];
+}
+
+export interface GraphField {
+  name: string;
+  description: string;
+  type: "string" | "integer" | "number" | "boolean" | "enum" | "json" | "object" | "array" | "map";
+  values?: string[];
+  default?: string;
+  multiline?: boolean;
+  fields?: GraphField[];
+  item?: GraphField;
+}
+
+export interface GraphComponentInfo {
+  type: string;
+  family: string;
+  description: string;
+  fields?: GraphField[];
+}
+
+export interface BenchmarkSuite {
+  id: string;
+  name: string;
+  description: string;
+  benchmarks: string[];
+}
+
 export interface BenchmarkCatalog {
   version: number;
   benchmarks: Benchmark[];
   stats: BenchmarkStats;
-  controllers: Array<{ kind: string; status: string; description: string }>;
+  controllers: ControllerInfo[];
+  graph_components?: GraphComponentInfo[];
+  live_graph_components?: GraphComponentInfo[];
+  suites?: BenchmarkSuite[];
+  optimization_spaces?: OptimizationSpace[];
   recommendations: Record<string, Recommendation>;
   playground_url: string;
   early_stop_policy: Record<string, string>;
@@ -166,12 +264,30 @@ export interface RouteCapture {
   error?: string;
 }
 
+export interface BenchmarkEvent {
+  sequence: number;
+  at?: string;
+  type: string;
+  experiment_id: string;
+  benchmark_id?: string;
+  controller_id?: string;
+  trial?: number;
+  result?: TrialResult;
+  stop_reason?: string;
+  detail?: string;
+  message?: string;
+}
+
 export interface BenchmarkExperiment {
   id: string;
   status: string;
   request: {
     benchmarks: string[];
     controllers: ControllerSpec[];
+    policy?: Record<string, unknown>;
+    workers?: number;
+    seed?: number;
+    context?: Record<string, string>;
     route_decision_id?: string;
     route_note?: string;
   };
@@ -189,6 +305,7 @@ export interface BenchmarkExperiment {
 export interface RouteRuntime {
   planning_mode?: string;
   observation_preference?: string;
+  inference_profile?: string;
   max_iterations?: number;
   max_duration_ms?: number;
   planner_timeout_ms?: number;
@@ -272,6 +389,65 @@ export interface SimulationEvaluation {
   trials: unknown[];
 }
 
+export interface ComparisonDelta {
+  baseline?: number;
+  candidate?: number;
+  delta?: number;
+  relative_delta?: number;
+  improvement?: boolean;
+}
+
+export interface MetricComparison extends ComparisonDelta {
+  name: string;
+  unit?: string;
+  direction: "higher" | "lower";
+}
+
+export interface ArmSnapshot {
+  status: string;
+  stop_reason?: string;
+  config_key: string;
+  trials_run: number;
+  valid_trials: number;
+  passed_trials: number;
+  success_rate?: number;
+  metric_median?: number;
+  metric_p95?: number;
+  best_metric?: number;
+  avg_wall_ms: number;
+  actions_per_second?: number;
+  avg_cost_micros: number;
+  avg_inference_calls: number;
+}
+
+export interface ArmComparison {
+  benchmark_id: string;
+  controller_id: string;
+  key: string;
+  config_changed?: boolean;
+  baseline?: ArmSnapshot;
+  candidate?: ArmSnapshot;
+  metric?: MetricComparison;
+  success_rate?: ComparisonDelta;
+  avg_wall_ms?: ComparisonDelta;
+  actions_per_second?: ComparisonDelta;
+  avg_cost_micros?: ComparisonDelta;
+  avg_inference_calls?: ComparisonDelta;
+  classification: string;
+  improvements?: string[];
+  regressions?: string[];
+}
+
+export interface BenchmarkComparison {
+  candidate: { id: string; status: string; started_at: string; finished_at?: string };
+  baseline: { id: string; status: string; started_at: string; finished_at?: string };
+  baseline_auto?: boolean;
+  tolerance: number;
+  verdict: string;
+  summary: Record<string, number>;
+  arms: ArmComparison[];
+}
+
 export interface BenchmarkExperimentList {
   experiments: BenchmarkExperiment[];
 }
@@ -284,6 +460,7 @@ export const benchmarkKeys = {
   routeFeedback: ["benchmark-route-feedback"] as const,
   replays: ["benchmark-replays"] as const,
   simulations: ["benchmark-simulations"] as const,
+  experimentComparison: (id: string) => ["benchmark-experiment-comparison", id] as const,
 };
 
 export function getBenchmarks(signal?: AbortSignal): Promise<BenchmarkCatalog> {
@@ -302,7 +479,9 @@ export function createBenchmarkExperiment(
     benchmarks: string[];
     controllers: ControllerSpec[];
     policy?: Record<string, unknown>;
+    workers?: number;
     seed?: number;
+    context?: Record<string, string>;
   },
   signal?: AbortSignal,
 ): Promise<BenchmarkExperiment> {
@@ -311,6 +490,82 @@ export function createBenchmarkExperiment(
     body: JSON.stringify(body),
     signal,
   });
+}
+
+export function createBenchmarkOptimization(
+  body: {
+    benchmarks: string[];
+    space: SearchSpace;
+    policy?: Record<string, unknown>;
+    workers?: number;
+    seed?: number;
+    context?: Record<string, string>;
+  },
+  signal?: AbortSignal,
+): Promise<BenchmarkExperiment> {
+  return request<BenchmarkExperiment>("/api/v1/benchmarks/optimize", {
+    method: "POST",
+    body: JSON.stringify(body),
+    signal,
+  });
+}
+
+const benchmarkEventTypes = [
+  "experiment_started",
+  "trial_started",
+  "trial_finished",
+  "arm_stopped",
+  "experiment_finished",
+  "experiment_state",
+] as const;
+
+export function compareBenchmarkExperiment(
+  id: string,
+  baseline?: string,
+  tolerancePercent = 5,
+  signal?: AbortSignal,
+): Promise<BenchmarkComparison> {
+  const query = new URLSearchParams({ tolerance_percent: String(tolerancePercent) });
+  if (baseline) query.set("baseline", baseline);
+  return request<BenchmarkComparison>(
+    `/api/v1/benchmarks/experiments/${encodeURIComponent(id)}/compare?${query.toString()}`,
+    { signal },
+  );
+}
+
+/** Subscribe to one experiment's live events. Running experiments stream as they happen; completed or interrupted experiments replay their persisted ledger (one synthetic state event only for legacy rows). Either terminal event closes the stream so EventSource does not reconnect in a loop. */
+export function watchBenchmarkExperiment(
+  id: string,
+  onEvent: (event: BenchmarkEvent) => void,
+): () => void {
+  if (typeof EventSource === "undefined") return () => {};
+  const source = new EventSource(
+    buildApiUrl(`/api/v1/benchmarks/experiments/${encodeURIComponent(id)}/events`, {
+      baseUrl: API_BASE,
+    }),
+  );
+  let closed = false;
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    source.close();
+  };
+  const handler = (message: Event) => {
+    const data = (message as MessageEvent<unknown>).data;
+    if (typeof data !== "string") return;
+    try {
+      const value: unknown = JSON.parse(data);
+      if (typeof value !== "object" || value === null || !("type" in value)) return;
+      const event = value as BenchmarkEvent;
+      if (typeof event.type !== "string") return;
+      onEvent(event);
+      if (event.type === "experiment_finished" || event.type === "experiment_state") close();
+    } catch {
+      // Ignore malformed frames; the stream stays open for the next event.
+    }
+  };
+  for (const type of benchmarkEventTypes) source.addEventListener(type, handler);
+  return close;
 }
 
 export function listRouteDecisions(

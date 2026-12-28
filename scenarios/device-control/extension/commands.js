@@ -74,40 +74,46 @@ async function act(command, lease = active) {
   const present = command.present === true && lease.showPointer
     ? event => { activity = event; }
     : undefined;
-  if (kind === 'history') {
-    const frame = lease.previewFrame;
-    if (!frame || frame.url !== tab.url || validateInput(action, frame)) {
-      return send({ type: 'denied', request_id: command.request_id, reason: 'invalid_preview_input' });
-    }
-    const target = { tabId: lease.tabId, documentIds: [frame.documentId] };
+  if (kind === 'history' || kind === 'navigation-history') {
     const deny = () => send({ type: 'denied', request_id: command.request_id, reason: 'navigation_unavailable' });
-    if (!['go-back', 'go-forward', 'reload'].includes(action.value)) return deny();
-    // Chrome's tabs.goBack/goForward cannot check the destination before moving.
-    // Resolve a scoped same-origin entry and bind traversal to its exact key.
-    const args = [tab.url, action.value];
+    // Operator actions may bind a preview. Studio navigation uses the live
+    // tab directly, so it also works between frames and across allowed origins.
+    if (action.url && action.url !== tab.url) return deny();
+    if ((action.viewport_width || action.viewport_height) &&
+        (!lease.previewFrame || validateInput(action, lease.previewFrame))) return deny();
     try {
-      const [lookup] = await chrome.scripting.executeScript({
-        target, args, func: (url, op) => {
-          if (location.href !== url) return null;
-          const delta = op === 'go-back' ? -1 : op === 'go-forward' ? 1 : 0;
-          const entry = navigation.entries()[navigation.currentEntry.index + delta];
-          return entry && { key: entry.key, url: entry.url };
-        },
-      });
-      const entry = lookup?.result;
-      if (!entry?.key || !allowedDestination(lease, entry.url) || !controlAllowed(lease) || lease.previewFrame !== frame) return deny();
-      if (!leaseIsLive(lease)) return revokeLease(lease);
-      const [response] = await chrome.scripting.executeScript({
-        target, args: [...args, entry], func: (url, op, expected) => {
-          if (location.href !== url) return false;
-          const entry = navigation.entries().find(item => item.key === expected.key);
-          if (!entry || entry.url !== expected.url) return false;
-          if (op === 'reload') location.reload();
-          else navigation.traverseTo(entry.key);
-          return true;
-        },
-      });
-      if (!response?.result) return deny();
+      const target = await attachDebugger(lease);
+      if (!target || target.tabId !== tab.id) return deny();
+      const dispatch = (method, params = {}) => tabDeadline(chrome.debugger.sendCommand(target, method, params), 6000);
+      const { currentIndex, entries } = await dispatch('Page.getNavigationHistory');
+      const current = entries[currentIndex];
+      if (current?.url !== tab.url || !leaseIsLive(lease) || !controlAllowed(lease) ||
+          epoch !== lease.epoch || lease.tabId !== tab.id) return deny();
+      // Never expose a blocked URL or let Back silently skip a scope boundary.
+      const visible = item => item && allowedDestination(lease, item.url) && !credentialAddress(item.url);
+      if (!visible(current)) return deny();
+      let first = currentIndex, last = currentIndex;
+      while (currentIndex - first < 50 && visible(entries[first - 1])) first--;
+      while (last - currentIndex < 50 && visible(entries[last + 1])) last++;
+      const id = item => [tab.id, current.id, item.id].join('/');
+      if (kind === 'navigation-history') {
+        const history = {
+          currentIndex: currentIndex - first,
+          entries: entries.slice(first, last + 1).map(item => ({
+            id: id(item), title: (item.title || '').slice(0, 512), url: item.url,
+          })),
+        };
+        return send({ type: 'action_complete', request_id: command.request_id, history });
+      }
+      if (action.value === 'reload') {
+        await dispatch('Page.reload');
+      } else {
+        const index = action.value === 'go-back' ? currentIndex - 1 :
+          action.value === 'go-forward' ? currentIndex + 1 :
+          action.value === 'traverse' ? entries.findIndex(item => id(item) === action.entryId) : -1;
+        if (index < first || index > last || index === currentIndex) return deny();
+        await dispatch('Page.navigateToHistoryEntry', { entryId: entries[index].id });
+      }
       lease.previewFrame = lease.controls = null;
     } catch {
       if (leaseIsLive(lease)) return deny();

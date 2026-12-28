@@ -109,6 +109,25 @@ func (s *Service) GuestPlacement(ctx context.Context) substrate.Verdict {
 	return substrate.Resolve(substrate.GuestRequirement(), s.PlacementInventory(ctx))
 }
 
+// ControlPlaneNodeID is Bridge's id for this computer, which LinkedNodes
+// leaves out. It is empty when Bridge can't be read or doesn't list it.
+func (s *Service) ControlPlaneNodeID(ctx context.Context) string {
+	if s == nil {
+		return ""
+	}
+	fleet, ok := s.fleet.(interface {
+		ControlPlaneID(context.Context) (string, error)
+	})
+	if !ok {
+		return ""
+	}
+	id, err := fleet.ControlPlaneID(ctx)
+	if err != nil {
+		log.Printf("device-control control plane identity unavailable: %v", err)
+	}
+	return id
+}
+
 // LinkedNodes is the common inventory for placement and the desktop picker.
 // Reaching a node does not confer access to its screen.
 func (s *Service) LinkedNodes(ctx context.Context) ([]substrate.Node, error) {

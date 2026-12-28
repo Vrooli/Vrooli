@@ -119,18 +119,19 @@ func subtleToken(a, b string) bool {
 }
 
 type bridgeMessage struct {
-	Activity    json.RawMessage `json:"activity,omitempty"`
-	Controls    *tabControls    `json:"controls,omitempty"`
-	Type        string          `json:"type"`
-	RequestID   string          `json:"request_id"`
-	Error       string          `json:"error,omitempty"`
-	Reason      string          `json:"reason,omitempty"`
-	SelectedTab TabObservation  `json:"selected_tab,omitempty"`
-	URL         string          `json:"url,omitempty"`
-	ObservedAt  time.Time       `json:"observed_at,omitempty"`
-	Modality    string          `json:"modality,omitempty"`
-	Kind        string          `json:"kind,omitempty"`
-	Data        json.RawMessage `json:"data,omitempty"`
+	History     *driver.NavigationHistory `json:"history,omitempty"`
+	Activity    json.RawMessage           `json:"activity,omitempty"`
+	Controls    *tabControls              `json:"controls,omitempty"`
+	Type        string                    `json:"type"`
+	RequestID   string                    `json:"request_id"`
+	Error       string                    `json:"error,omitempty"`
+	Reason      string                    `json:"reason,omitempty"`
+	SelectedTab TabObservation            `json:"selected_tab,omitempty"`
+	URL         string                    `json:"url,omitempty"`
+	ObservedAt  time.Time                 `json:"observed_at,omitempty"`
+	Modality    string                    `json:"modality,omitempty"`
+	Kind        string                    `json:"kind,omitempty"`
+	Data        json.RawMessage           `json:"data,omitempty"`
 	Extensions  []struct {
 		ID                 string                                        `json:"id"`
 		Name               string                                        `json:"name"`
@@ -230,6 +231,8 @@ func (t *webSocketTab) request(ctx context.Context, command map[string]any, expe
 		// instructions to the agent, even when the peer reports an error.
 		if msg.Type == "denied" {
 			switch msg.Reason {
+			case "navigation_unavailable":
+				return msg, driver.ErrNavigationUnavailable
 			case "private_content":
 				return msg, errPrivateInputRequired
 			case "reference_stale":
@@ -362,6 +365,7 @@ func decodeSelectedTabScreenshot(screenshot *driver.CaptureScreenshotResponse) (
 }
 
 type TabAction struct {
+	EntryID        string `json:"entryId,omitempty"`
 	ClearFirst     *bool  `json:"clear_first,omitempty"`
 	Ref            string `json:"ref,omitempty"`
 	ViewportWidth  int    `json:"viewport_width,omitempty"`

@@ -4,7 +4,7 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "device-control",
   "generator": "v1.0.0",
-  "manifest_hash": "1d1006c96d2e67f9e4d134092b022d61a4bb43670d8c20f147f67d74142c81b3",
+  "manifest_hash": "d321bb97f1792a111bcee4ded27f48b2d500a08be742cb3601ce1d21cb29b224",
   "commands": [
     {
       "path": "agent abort",
@@ -97,6 +97,12 @@
       "binding": "."
     },
     {
+      "path": "agent-session follow",
+      "group": "agent-session",
+      "command": "follow",
+      "binding": "."
+    },
+    {
       "path": "agent-session get",
       "group": "agent-session",
       "command": "get",
@@ -121,6 +127,12 @@
       "binding": "."
     },
     {
+      "path": "agent-session plan",
+      "group": "agent-session",
+      "command": "plan",
+      "binding": "."
+    },
+    {
       "path": "agent-session release",
       "group": "agent-session",
       "command": "release",
@@ -136,6 +148,24 @@
       "path": "agent-session run",
       "group": "agent-session",
       "command": "run",
+      "binding": "."
+    },
+    {
+      "path": "agent-session runtime",
+      "group": "agent-session",
+      "command": "runtime",
+      "binding": "."
+    },
+    {
+      "path": "agent-session skill",
+      "group": "agent-session",
+      "command": "skill",
+      "binding": "."
+    },
+    {
+      "path": "agent-session skills",
+      "group": "agent-session",
+      "command": "skills",
       "binding": "."
     },
     {
@@ -211,9 +241,21 @@
       "binding": "AuthenticationService.UpdateProfile"
     },
     {
+      "path": "benchmark adapter-check",
+      "group": "benchmark",
+      "command": "adapter-check",
+      "binding": "."
+    },
+    {
       "path": "benchmark cancel",
       "group": "benchmark",
       "command": "cancel",
+      "binding": "."
+    },
+    {
+      "path": "benchmark compare",
+      "group": "benchmark",
+      "command": "compare",
       "binding": "."
     },
     {
@@ -229,9 +271,21 @@
       "binding": "."
     },
     {
+      "path": "benchmark export",
+      "group": "benchmark",
+      "command": "export",
+      "binding": "."
+    },
+    {
       "path": "benchmark get",
       "group": "benchmark",
       "command": "get",
+      "binding": "."
+    },
+    {
+      "path": "benchmark import",
+      "group": "benchmark",
+      "command": "import",
       "binding": "."
     },
     {
@@ -571,6 +625,12 @@
       "binding": "ExecutionsService.WaitForExecution"
     },
     {
+      "path": "browser extensions-actions",
+      "group": "browser",
+      "command": "extensions-actions",
+      "binding": "."
+    },
+    {
       "path": "browser extensions-install",
       "group": "browser",
       "command": "extensions-install",
@@ -583,9 +643,21 @@
       "binding": "."
     },
     {
+      "path": "browser extensions-invoke",
+      "group": "browser",
+      "command": "extensions-invoke",
+      "binding": "."
+    },
+    {
       "path": "browser extensions-load",
       "group": "browser",
       "command": "extensions-load",
+      "binding": "."
+    },
+    {
+      "path": "browser extensions-open",
+      "group": "browser",
+      "command": "extensions-open",
       "binding": "."
     },
     {
@@ -1582,6 +1654,18 @@
       "group": "session",
       "command": "release",
       "binding": "SessionService.ReleaseSession"
+    },
+    {
+      "path": "skill get",
+      "group": "skill",
+      "command": "get",
+      "binding": "."
+    },
+    {
+      "path": "skill list",
+      "group": "skill",
+      "command": "list",
+      "binding": "."
     },
     {
       "path": "strategy actions",

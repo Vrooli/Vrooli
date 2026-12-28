@@ -1,4 +1,4 @@
-import { act, cleanup, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -22,7 +22,7 @@ const withScope = (response: Response) => {
   return response;
 };
 
-function session({ waitForClaim = false, lifetime = 60_000, portal = false } = {}) {
+function session({ waitForClaim = false, lifetime = 60_000, portal = false, browser = false } = {}) {
   let active = false;
   let claims = 0;
   const releases: string[] = [];
@@ -30,11 +30,11 @@ function session({ waitForClaim = false, lifetime = 60_000, portal = false } = {
   const recording = deferred();
   const surface = () => ({
     id: "screen",
-    kind: portal ? "desktop" : "tv",
+    kind: portal ? "desktop" : browser ? "browser" : "tv",
     desktop_portal: portal,
     name: "Test screen",
     availability: "ready",
-    capabilities: ["input", "key", "record", ...(portal ? ["frame-stream"] : [])],
+    capabilities: browser ? ["input", "navigate"] : ["input", "key", "record", ...(portal ? ["frame-stream"] : [])],
     driver: active ? "human" : "idle",
     control_id: active ? "active" : undefined,
   });
@@ -57,6 +57,11 @@ function session({ waitForClaim = false, lifetime = 60_000, portal = false } = {
         active = true;
         if (waitForClaim || ++claims > 1) return claim.pending;
         return Promise.resolve(withScope(receipt()));
+      }
+      if (path.endsWith("/navigation-history")) {
+        return Promise.resolve(withScope(Response.json({
+          currentIndex: 1, entries: [{ id: "7", title: "Earlier", url: "about:blank" }, { id: "8", title: "Here" }],
+        })));
       }
       if (path.endsWith("/release")) {
         releases.push(new Headers(init.headers).get("X-Surface-Lease") ?? "missing");
@@ -137,6 +142,24 @@ describe("local control lifetime", () => {
     });
     await namedButton("Take control");
     expect(screen.queryByRole("button", { name: "Stop recording" })).not.toBeInTheDocument();
+  });
+
+  it.each(["click", "contextMenu"])("claims an idle browser before %s and uses the same lease to navigate", async gesture => {
+    const { user, calls } = session({ browser: true });
+    const back = await namedButton("Back");
+    if (gesture === "click") await user.click(back);
+    else {
+      fireEvent.contextMenu(back);
+      await user.click(await screen.findByRole("menuitem", { name: "Earlier" }));
+    }
+    await waitFor(() => expect(calls.some(path => path.endsWith("/navigate"))).toBe(true));
+    expect(calls.filter(path => path.endsWith("/claim"))).toHaveLength(1);
+    const requests = vi.mocked(fetch).mock.calls.filter(([url]) => /\/(navigation-history|navigate)$/.test(String(url)));
+    expect(requests).toHaveLength(gesture === "click" ? 1 : 2);
+    for (const [, init] of requests) expect(new Headers(init?.headers).get("X-Surface-Lease")).toBe("turn");
+    expect(JSON.parse(String(requests.at(-1)?.[1]?.body))).toEqual(
+      gesture === "click" ? { operation: "go-back" } : { operation: "traverse", entryId: "7" },
+    );
   });
 
   it("claims control automatically when a remote button is pressed while idle", async () => {

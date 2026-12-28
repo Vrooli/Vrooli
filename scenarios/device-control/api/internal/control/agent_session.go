@@ -68,6 +68,7 @@ type AgentSession struct {
 	ActiveRunID     string                     `json:"active_run_id,omitempty"`
 	Runs            []AgentSessionRunSummary   `json:"runs,omitempty"`
 	LastObservation *AgentSessionObservation   `json:"last_observation,omitempty"`
+	Runtime         *AgentSessionRuntime       `json:"runtime,omitempty"`
 	Events          []AgentSessionEvent        `json:"events,omitempty"`
 	CreatedAt       time.Time                  `json:"created_at"`
 	UpdatedAt       time.Time                  `json:"updated_at"`
@@ -151,6 +152,7 @@ type AgentSessionRunInput struct {
 	Confirmed              bool                  `json:"confirmed,omitempty"`
 	PlanningMode           string                `json:"planning_mode,omitempty"`
 	ObservationPreference  string                `json:"observation_preference,omitempty"`
+	InferenceProfile       string                `json:"inference_profile,omitempty"`
 	MaxIterations          int                   `json:"max_iterations,omitempty"`
 	MaxDurationMS          int                   `json:"max_duration_ms,omitempty"`
 	PlannerTimeoutMS       int                   `json:"planner_timeout_ms,omitempty"`
@@ -158,6 +160,7 @@ type AgentSessionRunInput struct {
 	NavigationMemory       string                `json:"navigation_memory,omitempty"`
 	Graph                  map[string]any        `json:"graph,omitempty"`
 	ExpectSelected         string                `json:"expect_selected,omitempty"`
+	ExpectVisibleText      string                `json:"expect_text,omitempty"`
 	ExpectForegroundPkg    string                `json:"expect_foreground_package,omitempty"`
 	ExpectScreenState      string                `json:"expect_screen_state,omitempty"`
 	Route                  *routecapture.Request `json:"route,omitempty"`
@@ -167,6 +170,10 @@ type AgentSessionObservation struct {
 	SessionID  string                        `json:"session_id"`
 	ObservedAt time.Time                     `json:"observed_at"`
 	Modalities []AgentSessionObservationItem `json:"modalities"`
+	// References is the deduplicated declared guidance for the transports that
+	// serve the selected modalities, so a caller gets the docs for the path it
+	// chose without loading every surface's catalog.
+	References []strategy.GuidanceRef `json:"references,omitempty"`
 }
 
 type AgentSessionObservationItem struct {
@@ -201,16 +208,19 @@ type AgentSessionConfigureInput struct {
 }
 
 type agentSessionRecord struct {
-	mu          sync.Mutex
-	execMu      sync.Mutex
-	persistMu   sync.Mutex
-	session     AgentSession
-	events      []AgentSessionEvent
-	sequence    int64
-	subscribers map[chan AgentSessionEvent]struct{}
-	notify      chan struct{}
-	cancel      context.CancelFunc
-	runCancel   context.CancelFunc
+	mu             sync.Mutex
+	execMu         sync.Mutex
+	persistMu      sync.Mutex
+	session        AgentSession
+	events         []AgentSessionEvent
+	sequence       int64
+	subscribers    map[chan AgentSessionEvent]struct{}
+	notify         chan struct{}
+	cancel         context.CancelFunc
+	runCancel      context.CancelFunc
+	fault          *AgentSessionFault
+	observationLag map[string][]AgentSessionObservationItem
+	batchHook      *agentSessionBatchHook
 }
 
 // signalLocked wakes any waiting loop (a delegated run waiting through a pause
@@ -248,6 +258,7 @@ func cloneAgentSession(session AgentSession) AgentSession {
 		}
 	}
 	out.Modalities = append([]string(nil), session.Modalities...)
+	out.Runtime = cloneAgentSessionRuntime(session.Runtime)
 	out.Steering = append([]AgentSessionSteering(nil), session.Steering...)
 	out.ActionHistory = append([]AgentSessionActionResult(nil), session.ActionHistory...)
 	out.Runs = append([]AgentSessionRunSummary(nil), session.Runs...)
@@ -532,6 +543,7 @@ func (s *Service) CreateAgentSession(ctx context.Context, input AgentSessionCrea
 		ID: uuid.NewString(), Owner: owner, DeviceID: deviceID,
 		Goal: strings.TrimSpace(input.Goal), Context: sessionContext,
 		Modalities: modalities, State: AgentSessionActive, Automation: true,
+		Runtime:  defaultAgentSessionRuntime(),
 		Revision: 1, CreatedAt: now, UpdatedAt: now,
 	}
 	record := &agentSessionRecord{session: session, subscribers: map[chan AgentSessionEvent]struct{}{}, notify: make(chan struct{})}
@@ -635,10 +647,13 @@ func (s *Service) ObserveAgentSessionInput(ctx context.Context, owner, id string
 	observedAt := time.Now().UTC()
 	items := make([]AgentSessionObservationItem, 0, len(modalities))
 	for _, modality := range modalities {
-		item := s.compactAgentSessionObservation(ctx, deviceID, actor, modality, input)
+		item := s.compactAgentSessionObservationWithFault(ctx, record, deviceID, actor, modality, input)
 		items = append(items, item)
 	}
 	observation := AgentSessionObservation{SessionID: id, ObservedAt: observedAt, Modalities: items}
+	if surface, surfaceErr := s.ObservationSurface(ctx, deviceID); surfaceErr == nil {
+		observation.References = observationStreamGuidance(surface, modalities)
+	}
 	record.mu.Lock()
 	if record.session.State == AgentSessionCancelled {
 		record.mu.Unlock()
@@ -749,10 +764,57 @@ func (s *Service) ActOnAgentSession(ctx context.Context, owner, id string, actio
 		record.mu.Unlock()
 		return AgentSessionBatchResult{}, err
 	}
+	// Strategies that own an exclusive short turn (managed browser targets)
+	// hold one turn for the whole batch instead of claiming and releasing
+	// around every action. The turn is released when the batch returns,
+	// including on cancellation, steering or failure.
+	if raw, ok := s.strategyForDevice(deviceID); ok {
+		if batcher, ok := raw.(strategy.ControlBatch); ok {
+			batchedCtx, release, batchErr := batcher.BeginControlBatch(batchCtx)
+			if batchErr != nil {
+				record.mu.Lock()
+				record.appendEventLocked("action_batch_rejected", map[string]any{"reason": batchErr.Error()})
+				record.mu.Unlock()
+				return AgentSessionBatchResult{}, batchErr
+			}
+			batchCtx = batchedCtx
+			defer release()
+		}
+	}
 
+	// Validate the whole ordered batch up front so the valid prefix can run as
+	// one flow run (one preflight, lease registration, evidence bundle and
+	// publish) instead of one flow per action. The step-boundary hooks preserve
+	// the same pause, steering, cancellation and per-action outcome semantics.
+	steps := make([]Step, 0, len(actions))
+	invalidIndex := -1
+	invalidMessage := ""
+	for index, action := range actions {
+		step, stepErr := buildAgentSessionStep(action, index)
+		if stepErr != nil {
+			invalidIndex, invalidMessage = index, stepErr.Error()
+			break
+		}
+		steps = append(steps, step)
+	}
+	actionAt := func(index int) AgentSessionAction {
+		if index >= 0 && index < len(actions) {
+			return actions[index]
+		}
+		return AgentSessionAction{}
+	}
+	stepIndex := func(step Step) (int, bool) {
+		var ordinal int
+		if _, err := fmt.Sscanf(step.ID, "session-%d", &ordinal); err != nil || ordinal <= 0 {
+			return 0, false
+		}
+		return ordinal - 1, true
+	}
 	outcomes := make([]AgentSessionActionResult, 0, len(actions))
 	stopped := false
-	for index, action := range actions {
+	stopReason := ""
+	batchRunID := ""
+	beforeStep := func(step Step) error {
 		record.mu.Lock()
 		state := record.session.State
 		automation := record.session.Automation
@@ -765,100 +827,279 @@ func (s *Service) ActOnAgentSession(ctx context.Context, owner, id string, actio
 		}
 		record.mu.Unlock()
 		if state != AgentSessionActive || !automation {
-			stopped = true
-			outcomes = append(outcomes, AgentSessionActionResult{
-				Index: index, Kind: action.Kind, Target: action.Target,
-				Status: "not_executed", Message: "session is " + state, At: time.Now().UTC(),
-			})
-			record.mu.Lock()
-			record.appendEventLocked("action_batch_stopped", map[string]any{"reason": state, "completed": index})
-			record.mu.Unlock()
-			_ = s.persistAgentSession(record)
-			break
+			stopReason = state
+			return &flowStepHalt{Disposition: "not_executed", Message: "session is " + state}
 		}
 		if steeringPending {
-			stopped = true
-			outcomes = append(outcomes, AgentSessionActionResult{
-				Index: index, Kind: action.Kind, Target: action.Target,
-				Status: "not_executed", Message: "new steering arrived; read the session and replan before continuing", At: time.Now().UTC(),
-			})
-			record.mu.Lock()
-			record.appendEventLocked("action_batch_stopped", map[string]any{"reason": "steered", "completed": index})
-			record.mu.Unlock()
-			_ = s.persistAgentSession(record)
-			break
+			stopReason = "steered"
+			return &flowStepHalt{Disposition: "not_executed", Message: "new steering arrived; read the session and replan before continuing"}
 		}
 		if batchCtx.Err() != nil {
-			stopped = true
-			outcomes = append(outcomes, AgentSessionActionResult{
-				Index: index, Kind: action.Kind, Target: action.Target,
-				Status: "not_executed", Message: batchCtx.Err().Error(), At: time.Now().UTC(),
-			})
+			stopReason = "cancelled"
+			return &flowStepHalt{Disposition: "not_executed", Message: batchCtx.Err().Error()}
+		}
+		if index, ok := stepIndex(step); ok {
+			action := actionAt(index)
 			record.mu.Lock()
-			record.appendEventLocked("action_batch_stopped", map[string]any{"reason": "cancelled", "completed": index})
+			record.appendEventLocked("action_started", map[string]any{"index": index, "kind": action.Kind, "target": action.Target})
 			record.mu.Unlock()
-			_ = s.persistAgentSession(record)
-			break
 		}
-		step, err := buildAgentSessionStep(action, index)
-		outcome := AgentSessionActionResult{Index: index, Kind: action.Kind, Target: action.Target, At: time.Now().UTC()}
-		if err != nil {
-			outcome.Status = "invalid"
-			outcome.Message = err.Error()
-			outcomes = append(outcomes, outcome)
-			record.mu.Lock()
-			record.session.ActionHistory = append(record.session.ActionHistory, outcome)
-			record.appendEventLocked("action_rejected", map[string]any{"index": index, "kind": action.Kind, "reason": err.Error()})
-			record.mu.Unlock()
-			_ = s.persistAgentSession(record)
-			break
+		return nil
+	}
+	afterStep := func(step Step, chapter Chapter) {
+		index, ok := stepIndex(step)
+		if !ok {
+			return
 		}
-		flow := Flow{
-			ID: uuid.NewString(), Name: "agent session " + id,
-			Steps: []Step{step},
+		action := actionAt(index)
+		status := "failed"
+		switch chapter.Disposition {
+		case "passed":
+			status = "passed"
+		case "not_executed":
+			status = "not_executed"
 		}
-		record.mu.Lock()
-		record.appendEventLocked("action_started", map[string]any{"index": index, "kind": action.Kind, "target": action.Target})
-		record.mu.Unlock()
-		result, runErr := s.RunWithLease(batchCtx, flow, deviceID, actor, lease.LeaseToken)
-		outcome.RunID = result.RunID
-		switch {
-		case runErr != nil:
-			outcome.Status = "failed"
-			outcome.Message = runErr.Error()
-		case result.Disposition == "passed":
-			outcome.Status = "passed"
-		default:
-			outcome.Status = "failed"
-			if len(result.Chapters) > 0 {
-				outcome.Message = result.Chapters[len(result.Chapters)-1].Message
-			} else {
-				outcome.Message = "flow disposition " + result.Disposition
-			}
+		outcome := AgentSessionActionResult{
+			Index: index, Kind: action.Kind, Target: action.Target,
+			Status: status, Message: chapter.Message, At: time.Now().UTC(),
 		}
 		outcomes = append(outcomes, outcome)
 		record.mu.Lock()
-		record.session.ActionHistory = append(record.session.ActionHistory, outcome)
-		if len(record.session.ActionHistory) > agentSessionMaxActions*4 {
-			record.session.ActionHistory = record.session.ActionHistory[len(record.session.ActionHistory)-agentSessionMaxActions*4:]
+		if status == "not_executed" {
+			record.appendEventLocked("action_batch_stopped", map[string]any{"reason": stopReason, "completed": index})
+		} else {
+			record.appendEventLocked("action_finished", map[string]any{
+				"index": index, "kind": action.Kind, "target": action.Target,
+				"status": status, "message": chapter.Message,
+			})
 		}
-		record.appendEventLocked("action_finished", map[string]any{
-			"index": index, "kind": action.Kind, "target": action.Target,
-			"status": outcome.Status, "run_id": outcome.RunID, "message": outcome.Message,
-		})
 		record.mu.Unlock()
-		_ = s.persistAgentSession(record)
-		if outcome.Status != "passed" {
-			break
+		if status != "passed" {
+			stopped = true
+		}
+	}
+	if len(steps) > 0 {
+		resolvedDevice, resolveErr := s.resolveDeviceID(deviceID)
+		remoteTarget := resolveErr == nil && s.remoteOperationTarget(resolvedDevice)
+		var hookTarget *remoteStepHookTarget
+		var batchHook *agentSessionBatchHook
+		if remoteTarget {
+			if target, ok := s.remoteStepHookTargetFor(batchCtx, id); ok {
+				hookTarget = target
+				batchHook = newAgentSessionBatchHook(target.Token, beforeStep)
+				record.mu.Lock()
+				record.batchHook = batchHook
+				record.mu.Unlock()
+				defer func() {
+					record.mu.Lock()
+					if record.batchHook == batchHook {
+						record.batchHook = nil
+					}
+					record.mu.Unlock()
+				}()
+			}
+		}
+		if hookTarget != nil {
+			// A reachable control-plane hook lets a remote node execute the whole
+			// batch as one flow dispatch while still halting before any step whose
+			// session state, steering or cancellation boundary changed.
+			flow := Flow{ID: uuid.NewString(), Name: "agent session " + id, Steps: steps}
+			result, runErr := s.executeRemoteFlow(batchCtx, flow, deviceID, actor, lease.LeaseToken, lease, remoteFlowExecution{
+				confirmed: false, publish: true, stepHook: hookTarget,
+			})
+			batchHook.mu.Lock()
+			if runErr != nil {
+				if len(outcomes) == 0 {
+					action := actionAt(0)
+					outcomes = append(outcomes, AgentSessionActionResult{
+						Index: 0, Kind: action.Kind, Target: action.Target,
+						Status: "failed", Message: runErr.Error(), At: time.Now().UTC(),
+					})
+					stopped = true
+				}
+			} else {
+				batchRunID = result.RunID
+				for _, chapter := range result.Chapters {
+					chapterStep := Step{ID: chapter.ID, Kind: chapter.Title}
+					if _, ok := stepIndex(chapterStep); !ok {
+						continue
+					}
+					afterStep(chapterStep, chapter)
+					if stopped {
+						break
+					}
+				}
+				if len(outcomes) == 0 {
+					action := actionAt(0)
+					message := "remote flow returned no step outcomes"
+					if len(result.Chapters) > 0 && strings.TrimSpace(result.Chapters[len(result.Chapters)-1].Message) != "" {
+						message = result.Chapters[len(result.Chapters)-1].Message
+					}
+					outcomes = append(outcomes, AgentSessionActionResult{
+						Index: 0, Kind: action.Kind, Target: action.Target,
+						Status: "failed", Message: message, At: time.Now().UTC(),
+					})
+					stopped = true
+				}
+				for i := range outcomes {
+					if outcomes[i].RunID == "" {
+						outcomes[i].RunID = batchRunID
+					}
+				}
+			}
+			batchHook.mu.Unlock()
+		} else if remoteTarget {
+			// Without a reachable step-hook endpoint, remote hosted devices retain
+			// one bounded dispatch per action so a mid-batch pause or steering
+			// boundary stays consistent with the node.
+			for _, step := range steps {
+				if haltErr := beforeStep(step); haltErr != nil {
+					chapter := Chapter{ID: step.ID, Title: step.Kind, Disposition: "not_executed", Message: haltErr.Error()}
+					var halt *flowStepHalt
+					if errors.As(haltErr, &halt) && halt.Message != "" {
+						chapter.Message = halt.Message
+					}
+					afterStep(step, chapter)
+					break
+				}
+				flow := Flow{ID: uuid.NewString(), Name: "agent session " + id, Steps: []Step{step}}
+				result, runErr := s.RunWithLease(batchCtx, flow, deviceID, actor, lease.LeaseToken)
+				chapter := Chapter{ID: step.ID, Title: step.Kind, Disposition: "failed"}
+				switch {
+				case runErr != nil:
+					chapter.Message = runErr.Error()
+				case len(result.Chapters) > 0:
+					chapter = result.Chapters[len(result.Chapters)-1]
+				default:
+					chapter.Message = "flow disposition " + result.Disposition
+				}
+				before := len(outcomes)
+				afterStep(step, chapter)
+				if len(outcomes) > before && result.RunID != "" {
+					outcomes[len(outcomes)-1].RunID = result.RunID
+				}
+				if stopped {
+					break
+				}
+			}
+		} else {
+			flow := Flow{ID: uuid.NewString(), Name: "agent session " + id, Steps: steps}
+			result, runErr := s.runWithLeaseOptions(batchCtx, flow, deviceID, actor, lease.LeaseToken, flowOptions{
+				beforeStep: beforeStep, afterStep: afterStep,
+			})
+			if runErr != nil {
+				if len(outcomes) == 0 {
+					action := actionAt(0)
+					outcomes = append(outcomes, AgentSessionActionResult{
+						Index: 0, Kind: action.Kind, Target: action.Target,
+						Status: "failed", Message: runErr.Error(), At: time.Now().UTC(),
+					})
+					stopped = true
+				}
+			} else {
+				batchRunID = result.RunID
+				if len(outcomes) == 0 && result.Disposition != "passed" {
+					action := actionAt(0)
+					message := "flow disposition " + result.Disposition
+					if len(result.Chapters) > 0 {
+						message = result.Chapters[len(result.Chapters)-1].Message
+					}
+					outcomes = append(outcomes, AgentSessionActionResult{
+						Index: 0, Kind: action.Kind, Target: action.Target,
+						Status: "failed", Message: message, At: time.Now().UTC(),
+					})
+					stopped = true
+				}
+				for i := range outcomes {
+					if outcomes[i].RunID == "" {
+						outcomes[i].RunID = batchRunID
+					}
+				}
+			}
+		}
+	}
+	if invalidIndex >= 0 && !stopped {
+		action := actionAt(invalidIndex)
+		outcomes = append(outcomes, AgentSessionActionResult{
+			Index: invalidIndex, Kind: action.Kind, Target: action.Target,
+			Status: "invalid", Message: invalidMessage, At: time.Now().UTC(),
+		})
+	}
+	record.mu.Lock()
+	for _, outcome := range outcomes {
+		if outcome.Status == "not_executed" {
+			continue
+		}
+		record.session.ActionHistory = append(record.session.ActionHistory, outcome)
+	}
+	if len(record.session.ActionHistory) > agentSessionMaxActions*4 {
+		record.session.ActionHistory = record.session.ActionHistory[len(record.session.ActionHistory)-agentSessionMaxActions*4:]
+	}
+	if invalidIndex >= 0 && len(outcomes) > 0 {
+		last := outcomes[len(outcomes)-1]
+		if last.Status == "invalid" {
+			record.appendEventLocked("action_rejected", map[string]any{"index": invalidIndex, "kind": last.Kind, "reason": invalidMessage})
 		}
 	}
 	if !stopped {
-		record.mu.Lock()
 		record.appendEventLocked("action_batch_finished", map[string]any{"outcomes": len(outcomes)})
-		record.mu.Unlock()
 	}
+	record.mu.Unlock()
 	_ = s.persistAgentSession(record)
 	return AgentSessionBatchResult{Session: record.snapshot(), Outcomes: outcomes}, nil
+}
+
+// RunAgentSessionSkill executes one named workflow (a declared sequence of
+// coordinate-free session actions) as one delegated skill turn. The skill
+// shares the session's state, steering, lease and flow owner with an ordinary
+// act batch and records an explicit skill_executed event with its run and
+// outcome counts for downstream delegation benchmarks and audits.
+func (s *Service) RunAgentSessionSkill(ctx context.Context, owner, id, skill string, actions []AgentSessionAction, expectedRevision int64) (AgentSessionBatchResult, error) {
+	return s.runAgentSessionSkill(ctx, owner, id, skill, actions, expectedRevision, nil)
+}
+
+func (s *Service) runAgentSessionSkill(ctx context.Context, owner, id, skill string, actions []AgentSessionAction, expectedRevision int64, detail map[string]any) (AgentSessionBatchResult, error) {
+	skill = strings.TrimSpace(skill)
+	if skill == "" || len(skill) > 128 {
+		return AgentSessionBatchResult{}, fmt.Errorf("skill name is required and bounded to 128 bytes")
+	}
+	result, err := s.ActOnAgentSession(ctx, owner, id, actions, expectedRevision)
+	if err != nil {
+		return AgentSessionBatchResult{}, err
+	}
+	record, err := s.agentSession(owner, id)
+	if err != nil {
+		return AgentSessionBatchResult{}, err
+	}
+	passed, failed := 0, 0
+	runID := ""
+	for _, outcome := range result.Outcomes {
+		switch outcome.Status {
+		case "passed":
+			passed++
+		case "failed":
+			failed++
+		}
+		if runID == "" && outcome.RunID != "" {
+			runID = outcome.RunID
+		}
+	}
+	eventDetail := map[string]any{
+		"skill": skill, "run_id": runID, "actions": len(result.Outcomes),
+		"passed": passed, "failed": failed,
+	}
+	for key, value := range detail {
+		eventDetail[key] = value
+	}
+	record.mu.Lock()
+	record.appendEventLocked("skill_executed", eventDetail)
+	snapshot := cloneAgentSession(record.session)
+	record.mu.Unlock()
+	if err := s.persistAgentSession(record); err != nil {
+		return AgentSessionBatchResult{}, fmt.Errorf("persist agent session: %w", err)
+	}
+	result.Session = snapshot
+	return result, nil
 }
 
 // buildAgentSessionStep maps a coordinate-free session action onto the same
@@ -872,8 +1113,7 @@ func buildAgentSessionStep(action AgentSessionAction, index int) (Step, error) {
 	if op.Kind == "" {
 		return Step{}, fmt.Errorf("unknown action kind %q", kind)
 	}
-	switch kind {
-	case "tap", "swipe", "long-press", "double-tap", "drag", "fling":
+	if op.Coordinate {
 		return Step{}, fmt.Errorf("coordinate action %q is not allowed in an agent session; use semantic-target", kind)
 	}
 	if op.Confirm {
@@ -1099,6 +1339,24 @@ func (s *Service) StartAgentSessionRun(ctx context.Context, owner, id string, in
 	if err != nil {
 		return AgentSession{}, fmt.Errorf("route capture: %w", err)
 	}
+	record, err := s.agentSession(owner, id)
+	if err != nil {
+		return AgentSession{}, err
+	}
+	record.mu.Lock()
+	sessionRuntime := cloneAgentSessionRuntime(record.session.Runtime)
+	record.mu.Unlock()
+	if sessionRuntime != nil {
+		if strings.TrimSpace(input.PlanningMode) == "" && (selectedRuntime == nil || strings.TrimSpace(selectedRuntime.PlanningMode) == "") {
+			input.PlanningMode = sessionRuntime.PlanningMode
+		}
+		if strings.TrimSpace(input.ObservationPreference) == "" && (selectedRuntime == nil || strings.TrimSpace(selectedRuntime.ObservationPreference) == "") {
+			input.ObservationPreference = sessionRuntime.ObservationPreference
+		}
+		if strings.TrimSpace(input.InferenceProfile) == "" && (selectedRuntime == nil || strings.TrimSpace(selectedRuntime.InferenceProfile) == "") {
+			input.InferenceProfile = sessionRuntime.InferenceProfile
+		}
+	}
 	runtimeSettings, err := resolveAgentSessionRuntime(input, selectedRuntime)
 	if err != nil {
 		return AgentSession{}, err
@@ -1117,6 +1375,7 @@ func (s *Service) StartAgentSessionRun(ctx context.Context, owner, id string, in
 		PlannerTimeoutMS:       runtimeSettings.PlannerTimeoutMS,
 		PlannerMaxOutputTokens: runtimeSettings.PlannerMaxOutputTokens,
 		NavigationMemory:       runtimeSettings.NavigationMemory,
+		InferenceProfile:       runtimeSettings.InferenceProfile,
 	}
 	if len(runtimeSettings.Graph) > 0 {
 		spec, err := DecodeLiveGraphSpec(runtimeSettings.Graph)
@@ -1129,10 +1388,6 @@ func (s *Service) StartAgentSessionRun(ctx context.Context, owner, id string, in
 		return AgentSession{}, err
 	}
 
-	record, err := s.agentSession(owner, id)
-	if err != nil {
-		return AgentSession{}, err
-	}
 	record.mu.Lock()
 	deviceID := record.session.DeviceID
 	record.mu.Unlock()
@@ -1189,6 +1444,7 @@ func (s *Service) StartAgentSessionRun(ctx context.Context, owner, id string, in
 		"observation_preference": preference, "max_iterations": policy.MaxIterations,
 		"max_duration_ms":   policy.MaxDurationMS,
 		"navigation_memory": effectiveRuntime.NavigationMemory,
+		"inference_profile": effectiveRuntime.InferenceProfile,
 	}
 	if effectiveRuntime.PlannerTimeoutMS > 0 {
 		startedDetail["planner_timeout_ms"] = effectiveRuntime.PlannerTimeoutMS
@@ -1242,6 +1498,14 @@ func resolveAgentSessionRuntime(input AgentSessionRunInput, selected *routecaptu
 		}
 		explicitPreference = normalized
 	}
+	explicitProfile := ""
+	if strings.TrimSpace(input.InferenceProfile) != "" {
+		normalized, err := internalflows.NormalizeInferenceProfile(input.InferenceProfile)
+		if err != nil {
+			return routecapture.Runtime{}, err
+		}
+		explicitProfile = normalized
+	}
 	chosen := routecapture.Runtime{
 		PlanningMode:           explicitMode,
 		ObservationPreference:  explicitPreference,
@@ -1250,6 +1514,7 @@ func resolveAgentSessionRuntime(input AgentSessionRunInput, selected *routecaptu
 		PlannerTimeoutMS:       input.PlannerTimeoutMS,
 		PlannerMaxOutputTokens: input.PlannerMaxOutputTokens,
 		NavigationMemory:       strings.TrimSpace(input.NavigationMemory),
+		InferenceProfile:       explicitProfile,
 		Graph:                  input.Graph,
 	}
 	if selected != nil {
@@ -1278,6 +1543,9 @@ func resolveAgentSessionRuntime(input AgentSessionRunInput, selected *routecaptu
 		if err := mergeRuntimeString(&chosen.NavigationMemory, normalized.NavigationMemory, "navigation_memory"); err != nil {
 			return routecapture.Runtime{}, err
 		}
+		if err := mergeRuntimeString(&chosen.InferenceProfile, normalized.InferenceProfile, "inference_profile"); err != nil {
+			return routecapture.Runtime{}, err
+		}
 		if err := mergeRuntimeGraph(&chosen.Graph, normalized.Graph, "graph"); err != nil {
 			return routecapture.Runtime{}, err
 		}
@@ -1293,6 +1561,7 @@ func resolveAgentSessionRuntime(input AgentSessionRunInput, selected *routecaptu
 		PlannerTimeoutMS:       chosen.PlannerTimeoutMS,
 		PlannerMaxOutputTokens: chosen.PlannerMaxOutputTokens,
 		NavigationMemory:       chosen.NavigationMemory,
+		InferenceProfile:       chosen.InferenceProfile,
 	})
 	if err != nil {
 		return routecapture.Runtime{}, err
@@ -1300,6 +1569,7 @@ func resolveAgentSessionRuntime(input AgentSessionRunInput, selected *routecaptu
 	chosen.PlannerTimeoutMS = options.PlannerTimeoutMS
 	chosen.PlannerMaxOutputTokens = options.PlannerMaxOutputTokens
 	chosen.NavigationMemory = options.NavigationMemory
+	chosen.InferenceProfile = options.InferenceProfile
 	if chosen.PlanningMode == "" {
 		chosen.PlanningMode = routecapture.PlanningModeAutomatic
 	}
@@ -1308,6 +1578,9 @@ func resolveAgentSessionRuntime(input AgentSessionRunInput, selected *routecaptu
 	}
 	if chosen.NavigationMemory == "" {
 		chosen.NavigationMemory = routecapture.NavigationMemoryAuto
+	}
+	if chosen.InferenceProfile == "" {
+		chosen.InferenceProfile = routecapture.InferenceProfileLocalOnly
 	}
 	return chosen, nil
 }
@@ -1353,8 +1626,10 @@ func (s *Service) executeAgentSessionRun(runCtx context.Context, record *agentSe
 	record.mu.Lock()
 	sessionDeviceID := record.session.DeviceID
 	record.mu.Unlock()
-	defer s.releaseDesktopLocalClaim(context.Background(), sessionDeviceID)
 	defer func() {
+		// Release before advertising an idle session. A successor can claim
+		// the desktop as soon as ActiveRunID clears.
+		s.releaseDesktopLocalClaim(context.Background(), sessionDeviceID)
 		record.mu.Lock()
 		if record.session.ActiveRunID == runID {
 			record.session.ActiveRunID = ""
@@ -1427,7 +1702,7 @@ func (s *Service) executeAgentSessionRun(runCtx context.Context, record *agentSe
 	}
 	record.mu.Unlock()
 	assertions := AgentOutcomeAssertions{
-		SelectedControl: input.ExpectSelected, ForegroundPackage: input.ExpectForegroundPkg, ScreenState: input.ExpectScreenState,
+		SelectedControl: input.ExpectSelected, VisibleText: input.ExpectVisibleText, ForegroundPackage: input.ExpectForegroundPkg, ScreenState: input.ExpectScreenState,
 	}
 	agent, runErr := s.startAgentWithPlanningModeHooks(runCtx, goal, deviceID, agentSessionActorPrefix+record.session.ID+":run",
 		input.SkillAvailable, input.DryRun, policy, input.Confirmed, assertions, mode, hooks)
@@ -1445,6 +1720,9 @@ func (s *Service) executeAgentSessionRun(runCtx context.Context, record *agentSe
 	}
 	if state == "" {
 		state = "failed"
+	}
+	if errorMessage == "" && state == "failed" {
+		errorMessage = agentRunFailureMessage(agent)
 	}
 	var captured *routecapture.Result
 	if route != nil {
@@ -1501,6 +1779,23 @@ func (s *Service) executeAgentSessionRun(runCtx context.Context, record *agentSe
 	record.signalLocked()
 	record.mu.Unlock()
 	_ = s.persistAgentSession(record)
+}
+
+// agentRunFailureMessage surfaces the chapter-level failure that ended an
+// agent run. The loop records planning, observation and action failures as
+// chapters without returning a Go error, so a session summary would otherwise
+// report a failed run with an empty error string.
+func agentRunFailureMessage(agent AgentRun) string {
+	for index := len(agent.Result.Chapters) - 1; index >= 0; index-- {
+		chapter := agent.Result.Chapters[index]
+		if chapter.Disposition == "failed" && strings.TrimSpace(chapter.Message) != "" {
+			return chapter.Message
+		}
+	}
+	if disposition := strings.TrimSpace(agent.Result.Disposition); disposition != "" && disposition != "failed" {
+		return disposition
+	}
+	return "agent run failed"
 }
 
 func agentInferenceUsage(calls []internalflows.AgentInferenceEvidence) (inputTokens, outputTokens int, costMicros int64) {

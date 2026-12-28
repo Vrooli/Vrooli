@@ -1,7 +1,7 @@
 {
   "$schema": "../../../program-runtime/schemas/program-contract.schema.json",
   "name": "device-control.browser-navigate-intent",
-  "version": "5",
+  "version": "6",
   "helpers": {
     "program": "1"
   },

@@ -2,6 +2,7 @@ package surfaces
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"image/jpeg"
 	"io"
@@ -173,4 +174,17 @@ func TestStudioAgainstIsolatedDriver(t *testing.T) { // [REQ:DVC-P0-023]
 	require.False(t, current.RestoreFailed)
 	require.Equal(t, replacement.URL+"/", current.URL)
 	f.call("alice", p+"/release", claim.LeaseID, "{}", 204)
+}
+
+func TestManagedExtensionsSurfaceProjection(t *testing.T) {
+	for _, versions := range []map[string]string{nil, {}, {"example": "1.2"}} {
+		target := browser.Target{Availability: "ready", ManagedExtensions: versions}
+		data, err := json.Marshal(browserView(target))
+		require.NoError(t, err)
+		var view struct {
+			Versions map[string]string `json:"managed_extensions"`
+		}
+		require.NoError(t, json.Unmarshal(data, &view))
+		require.Equal(t, versions, view.Versions)
+	}
 }

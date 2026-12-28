@@ -59,6 +59,7 @@ function deviceMessage(error: DeviceControlApiError, t: TFunction): string {
     case "guest_closed": return t(strings.guest.ended);
     case "control_busy": return t(strings.errors.controlBusy);
     case "lease_invalid": return t(strings.live.expired);
+    case "navigation_unavailable": return t(strings.live.historyEmpty);
     case "frame_changed": return t(strings.live.inputPaused);
     case "origin_changed": return t(strings.errors.originChanged);
     case "desktop_sharing_declined": return t(strings.live.portalDeclined);

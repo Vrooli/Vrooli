@@ -122,3 +122,19 @@ func (s *Service) ensureBrowserTargetDevice(ctx context.Context, owner, deviceID
 	s.setDeviceStrategy(deviceID, adapter)
 	return deviceID, true, nil
 }
+
+// ResolveSessionDevice returns the canonical device record an agent session
+// selector addresses. Synthetic browser targets and the local desktop are
+// registered through the same authority path CreateAgentSession uses, so
+// benchmark and session callers see one device identity and capability record.
+func (s *Service) ResolveSessionDevice(ctx context.Context, owner, selector string) (Device, error) {
+	deviceID, _, err := s.ensureAgentSessionDevice(ctx, owner, selector)
+	if err != nil {
+		return Device{}, err
+	}
+	record, ok := s.devices.Get(deviceID)
+	if !ok {
+		return Device{}, fmt.Errorf("device %q was not found in inventory", selector)
+	}
+	return deviceFromRecord(record), nil
+}

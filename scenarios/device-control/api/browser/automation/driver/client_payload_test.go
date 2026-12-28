@@ -380,3 +380,37 @@ func TestRecordingPullRejectsDuplicateObservationIDs(t *testing.T) {
 	_, err = client.GetRecordedActions(t.Context(), "session", "execution", "lease")
 	require.ErrorContains(t, err, "duplicate entry")
 }
+
+func TestNavigationHistoryOrdersVisitsAndReportsUnavailableDestinations(t *testing.T) {
+	stack := NavigationStackResponse{
+		BackStack:    []NavigationStackEntry{{EntryID: "2"}, {EntryID: "1"}},
+		Current:      &NavigationStackEntry{EntryID: "3"},
+		ForwardStack: []NavigationStackEntry{{EntryID: "4"}, {EntryID: "5"}},
+	}
+	history, err := stack.NavigationHistory()
+	require.NoError(t, err)
+	require.Equal(t, 2, history.CurrentIndex)
+	for i, entry := range history.Entries {
+		require.Equal(t, fmt.Sprint(i+1), entry.ID)
+	}
+	require.Len(t, history.Entries, 5)
+	server := testutil.StartHTTPServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/session/session/record/traverse":
+			var req HistoryNavigationRequest
+			assert.NoError(t, json.NewDecoder(r.Body).Decode(&req))
+			assert.Equal(t, "5", req.EntryID)
+			http.Error(w, `{"error":"NAVIGATION_UNAVAILABLE"}`, 409)
+		case "/session/session/record/go-back":
+			http.Error(w, `{"error":"CANNOT_GO_BACK"}`, 400)
+		default:
+			t.Errorf("unexpected request %s", r.URL.Path)
+		}
+	}))
+	client, err := NewClientWithURL(server.URL, WithoutCircuitBreaker())
+	require.NoError(t, err)
+	_, err = client.NavigateHistory(context.Background(), "session", "owner", "lease", HistoryTraverse, &HistoryNavigationRequest{EntryID: "5"})
+	require.ErrorIs(t, err, ErrNavigationUnavailable)
+	_, err = client.NavigateHistory(context.Background(), "session", "owner", "lease", HistoryBack, &HistoryNavigationRequest{})
+	require.ErrorIs(t, err, ErrNavigationUnavailable)
+}

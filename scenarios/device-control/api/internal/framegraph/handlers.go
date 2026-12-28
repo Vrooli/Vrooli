@@ -127,6 +127,13 @@ func Handlers(opts HandlerOptions) map[string]agentgraph.Handler {
 			if !ok || actuator == nil {
 				return agentgraph.Result{}, fmt.Errorf("policy.control actuator input must be a tracker.linear result")
 			}
+			if len(call.Node.Inputs) > 2 {
+				preview, ok := call.Inputs[call.Node.Inputs[2]].(map[string]any)
+				if !ok || preview == nil {
+					return agentgraph.Result{}, fmt.Errorf("policy.control preview input must be a tracker.linear result")
+				}
+				return ControlDecision(call, cfg, target, actuator, preview), nil
+			}
 			return ControlDecision(call, cfg, target, actuator), nil
 		},
 		PolicyText: func(_ context.Context, call agentgraph.Call) (agentgraph.Result, error) {

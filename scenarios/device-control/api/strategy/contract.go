@@ -547,6 +547,14 @@ type SemanticRefActuator interface {
 	ActuateSemanticRef(context.Context, string) error
 }
 
+// ControlBatch lets a strategy hold one exclusive control turn across the
+// steps of an agent-session batch. The returned context carries the held turn
+// for adapter operations, and release must be called once the batch ends.
+// Strategies without this interface keep per-operation claims.
+type ControlBatch interface {
+	BeginControlBatch(context.Context) (context.Context, func(), error)
+}
+
 type SemanticElement struct {
 	ResourceID   string `json:"resource_id,omitempty"`
 	Text         string `json:"text,omitempty"`

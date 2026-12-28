@@ -82,14 +82,22 @@ func (c chromeSharing) Input(ctx context.Context, owner, id, token string, event
 	return tab.Input(ctx, token, tabInputFromEvent(event))
 }
 
-func (c chromeSharing) Navigate(ctx context.Context, owner, id, token, address string, operation driver.HistoryNavigation) (string, error) {
+func (c chromeSharing) NavigationHistory(ctx context.Context, owner, id, token string) (*driver.NavigationHistory, error) {
+	tab := c.tabs.Resolve(owner, id)
+	if tab == nil {
+		return nil, browsertargets.ErrNotFound
+	}
+	return tab.NavigationHistory(ctx, token)
+}
+
+func (c chromeSharing) Navigate(ctx context.Context, owner, id, token string, destination browsertargets.NavigationRequest) (string, error) {
 	tab := c.tabs.Resolve(owner, id)
 	if tab == nil {
 		return "", browsertargets.ErrNotFound
 	}
-	in := agentaccess.TabInput{Type: "navigate", URL: address}
-	if operation != "" {
-		in.Type, in.Operation = "history", string(operation)
+	in := agentaccess.TabInput{Type: "navigate", URL: destination.URL}
+	if destination.Operation != "" {
+		in.Type, in.Operation, in.EntryID = "history", string(destination.Operation), destination.EntryID
 	}
 	return tab.Command(ctx, token, in)
 }

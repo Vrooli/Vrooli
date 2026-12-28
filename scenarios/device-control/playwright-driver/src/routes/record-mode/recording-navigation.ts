@@ -128,7 +128,7 @@ function navigationAbility(history?: NavigationHistory): { can_go_back: boolean;
   };
 }
 
-type NavigationOperation = 'navigate' | 'reload' | 'go-back' | 'go-forward';
+type NavigationOperation = 'navigate' | 'reload' | 'go-back' | 'go-forward' | 'traverse';
 
 // All recording navigation uses the same lease/page admission and completion.
 function navigationHandler(operation: NavigationOperation): (
@@ -164,12 +164,17 @@ function navigationHandler(operation: NavigationOperation): (
       sessionManager.updateActivity(sessionId);
       const options = { waitUntil: request.wait_until || 'load', timeout: request.timeout_ms ?? config.execution.navigationTimeoutMs };
       const direction = operation === 'go-back' ? -1 : operation === 'go-forward' ? 1 : 0;
-      const before = direction ? await readBrowserHistory(page, ownedPage) : undefined;
+      const selected = operation === 'traverse';
+      const before = direction || selected ? await readBrowserHistory(page, ownedPage) : undefined;
       ownedPage();
       const noHistory = (): void => sendJson(res, 400, {
         error: direction < 0 ? 'CANNOT_GO_BACK' : 'CANNOT_GO_FORWARD',
         message: direction < 0 ? 'No history to go back to' : 'No forward history to navigate to',
       });
+      const unavailable = (): void => sendJson(res, 409, { error: 'NAVIGATION_UNAVAILABLE', message: 'History entry unavailable' });
+      const destination = selected
+        ? before?.entries.find(entry => String(entry.id) === request.entry_id)
+        : before?.entries[before.currentIndex + direction];
       let normalizedUrl = request.url;
       if (operation === 'navigate') {
         if (!normalizedUrl || typeof normalizedUrl !== 'string') {
@@ -178,6 +183,9 @@ function navigationHandler(operation: NavigationOperation): (
         }
         normalizedUrl = normalizedUrl.trim();
         if (normalizedUrl && !normalizedUrl.match(/^[a-zA-Z][a-zA-Z0-9+.-]*:/)) normalizedUrl = `https://${normalizedUrl}`;
+      } else if (selected) {
+        if (!destination || destination === before?.entries[before.currentIndex]) return unavailable();
+        if (recordingPermissionDenied(session, 'history_read', destination.url)) return unavailable();
       } else if (operation === 'reload') {
         // Reload has no preflight browser mutation.
       } else {
@@ -186,9 +194,7 @@ function navigationHandler(operation: NavigationOperation): (
       }
       const targetURL = operation === 'navigate'
         ? normalizedUrl
-        : direction !== 0 && before
-          ? before.entries[before.currentIndex + direction]?.url
-          : page.url();
+        : destination?.url ?? page.url();
       const permissionDenied = recordingPermissionDenied(session, 'navigate', targetURL);
       if (permissionDenied) {
         sendJson(res, 403, { error: { code: 'BROWSER_PERMISSION_DENIED', message: permissionDenied, kind: 'auth', retryable: false } });
@@ -208,6 +214,18 @@ function navigationHandler(operation: NavigationOperation): (
             await page.goto(normalizedUrl, options);
           } else if (operation === 'reload') {
             await page.reload(options);
+          } else if (selected && destination) {
+            // Traverse once by Chromium entry ID, including same-document visits.
+            const cdp = await createCDPSession(page);
+            try {
+              ownedPage();
+              await Promise.all([
+                page.waitForNavigation(options),
+                cdp.send('Page.navigateToHistoryEntry', { entryId: destination.id }),
+              ]);
+            } finally {
+              await detachCDPSession(cdp);
+            }
           } else {
             await (direction < 0 ? page.goBack(options) : page.goForward(options));
           }
@@ -245,6 +263,7 @@ function navigationHandler(operation: NavigationOperation): (
       const report = reportsHistory(session);
       const history = before || report ? await readBrowserHistory(page, ownedPage) : undefined;
       ownedPage();
+      if (selected && history && history.entries[history.currentIndex]?.id !== destination?.id) return unavailable();
       if (before && history && history.entries[history.currentIndex]?.id === before.entries[before.currentIndex]?.id) return noHistory();
       const url = page.url();
       // Publish cache/callback/response only after all awaited work is current.
@@ -269,6 +288,7 @@ function navigationHandler(operation: NavigationOperation): (
 
 export const handleRecordNavigate = navigationHandler('navigate');
 export const handleRecordReload = navigationHandler('reload');
+export const handleRecordTraverse = navigationHandler('traverse');
 export const handleRecordGoBack = navigationHandler('go-back');
 export const handleRecordGoForward = navigationHandler('go-forward');
 
@@ -330,7 +350,7 @@ function navigationReadHandler(stack: boolean) {
         return;
       }
       if (stack) {
-        const entries = history.entries.map(({ url, title }) => ({ url, title }));
+        const entries = history.entries.map(({ id, url, title }) => ({ entry_id: String(id), url, title }));
         sendJson(res, 200, {
           session_id: sessionId,
           back_stack: entries.slice(0, history.currentIndex).reverse(),

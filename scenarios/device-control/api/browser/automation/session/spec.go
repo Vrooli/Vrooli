@@ -40,7 +40,8 @@ func (m Mode) String() string {
 
 // Spec is the unified session specification.
 type Spec struct {
-	Journey *contracts.JourneyCapture
+	WorkspaceExtensions WorkspaceExtensions
+	Journey             *contracts.JourneyCapture
 	// Identity
 	ExecutionID uuid.UUID
 	WorkflowID  uuid.UUID

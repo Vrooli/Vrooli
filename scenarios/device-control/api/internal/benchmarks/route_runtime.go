@@ -36,6 +36,12 @@ func RuntimeFromController(controller ControllerSpec) (routecapture.Runtime, err
 				return routecapture.Runtime{}, err
 			}
 			runtime.ObservationPreference = value
+		case "inference_profile":
+			value, err := runtimeStringOption(key, raw)
+			if err != nil {
+				return routecapture.Runtime{}, err
+			}
+			runtime.InferenceProfile = value
 		case "max_iterations":
 			value, err := runtimePositiveIntOption(key, raw)
 			if err != nil {

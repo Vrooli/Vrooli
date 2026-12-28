@@ -2507,6 +2507,14 @@
               "description": "Write a self-contained result and evidence bundle for a remote dispatcher"
             },
             {
+              "name": "step-hook-url",
+              "description": "Node-only internal session batch step-hook endpoint"
+            },
+            {
+              "name": "step-hook-token",
+              "description": "Node-only internal session batch step-hook token"
+            },
+            {
               "name": "device",
               "required": true,
               "bind": {
@@ -2869,7 +2877,7 @@
       "commands": [
         {
           "name": "attach",
-          "description": "Attach to an assigned device or request a reviewed desktop turn",
+          "description": "Attach to a shared device or request a reviewed Web Console turn. Local operators use agent-session create host-desktop",
           "positionals": [
             {
               "name": "target",
@@ -3084,6 +3092,10 @@
             {
               "name": "expect-selected",
               "description": "Independently verify this exact control is selected"
+            },
+            {
+              "name": "expect-text",
+              "description": "Independently verify this exact visible semantic text"
             },
             {
               "name": "expect-foreground-package",
@@ -7351,14 +7363,16 @@
               "required": true
             },
             {
+              "name": "scenario",
+              "description": "Scenario with a pinned catalog release, such as secrets-manager"
+            },
+            {
               "name": "artifact-ref",
-              "description": "Verified scenario-to-extension build reference",
-              "required": true
+              "description": "Verified scenario-to-extension build reference"
             },
             {
               "name": "expected-digest",
-              "description": "Expected artifact SHA-256 digest",
-              "required": true
+              "description": "Expected artifact SHA-256 digest"
             },
             {
               "name": "extension-id",
@@ -7503,6 +7517,111 @@
           },
           "governance": {
             "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "needs_api": true
+        },
+        {
+          "name": "extensions-actions",
+          "description": "Discover declared actions and popup availability for an installed extension",
+          "flags": [
+            {
+              "name": "session",
+              "description": "Active managed session",
+              "required": true
+            },
+            {
+              "name": "extension",
+              "description": "Exact extension ID",
+              "required": true
+            },
+            {
+              "name": "json",
+              "bool": true,
+              "description": "Emit result JSON."
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "needs_api": true
+        },
+        {
+          "name": "extensions-open",
+          "description": "Open the installed extension popup in the managed browser",
+          "flags": [
+            {
+              "name": "session",
+              "description": "Active managed session",
+              "required": true
+            },
+            {
+              "name": "extension",
+              "description": "Exact extension ID",
+              "required": true
+            },
+            {
+              "name": "json",
+              "bool": true,
+              "description": "Emit result JSON."
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "needs_api": true
+        },
+        {
+          "name": "extensions-invoke",
+          "description": "Invoke a declared action on an installed extension",
+          "flags": [
+            {
+              "name": "session",
+              "description": "Active managed session",
+              "required": true
+            },
+            {
+              "name": "extension",
+              "description": "Exact extension ID",
+              "required": true
+            },
+            {
+              "name": "action",
+              "description": "Declared action name",
+              "required": true
+            },
+            {
+              "name": "args",
+              "description": "Action arguments as a JSON object"
+            },
+            {
+              "name": "json",
+              "bool": true,
+              "description": "Emit result JSON."
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
             "run_eligible": true,
             "permissions": [
               "network:internal"
@@ -7685,7 +7804,7 @@
           "flags": [
             {
               "name": "family",
-              "description": "filter playground or external"
+              "description": "filter playground, device, external or architecture"
             },
             {
               "name": "status",
@@ -7850,7 +7969,72 @@
             },
             {
               "name": "max-steps",
-              "description": "decision/step budget for the simulated-policy controller"
+              "description": "decision/step budget for simulated-policy or architecture-harness"
+            },
+            {
+              "name": "observation-preference",
+              "description": "architecture-harness observation channel preference: state or semantics"
+            },
+            {
+              "name": "inference-profile",
+              "description": "agent-session gateway policy profile: local-only, local-first, cheap-first or quality-first"
+            },
+            {
+              "name": "staleness-policy",
+              "description": "architecture-harness staleness policy: check or ignore"
+            },
+            {
+              "name": "steering-policy",
+              "description": "architecture-harness steering policy: live or cached"
+            },
+            {
+              "name": "takeover-policy",
+              "description": "architecture-harness human takeover policy: yield or ignore"
+            },
+            {
+              "name": "delegation",
+              "description": "architecture-harness delegation level: direct, semantic, skill or agent"
+            },
+            {
+              "name": "pressure-workers",
+              "description": "architecture-harness background CPU contention workers"
+            },
+            {
+              "name": "tokens-per-round-trip",
+              "description": "architecture-harness modeled token cost per parent round trip"
+            },
+            {
+              "name": "transport",
+              "description": "architecture-harness transport: in-process or live-session"
+            },
+            {
+              "name": "device",
+              "description": "device id, serial or exact name for live-session architecture trials"
+            },
+            {
+              "name": "batch-actions",
+              "description": "live-session architecture batch action count (1-32)"
+            },
+            {
+              "name": "action-settle-ms",
+              "description": "live-session architecture per-action settle time in milliseconds"
+            },
+            {
+              "name": "inject-delay-ms",
+              "description": "live-session architecture post-action fault injection delay in milliseconds"
+            },
+            {
+              "name": "action-kind",
+              "description": "session-throughput coordinate-free action: wait, key, text or semantic-target"
+            },
+            {
+              "name": "action-target",
+              "description": "session-throughput key name, text or semantic target"
+            },
+            {
+              "name": "disable-fallback",
+              "type": "bool",
+              "description": "architecture-harness option to disable observation fallback"
             },
             {
               "name": "poll-ms",
@@ -7905,6 +8089,57 @@
             {
               "name": "workers",
               "description": "concurrent worker slots across arms (1-16; default 1; each browser worker gets an isolated session)"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "adapter-check",
+          "description": "Probe an external benchmark adapter's setup and task inventory without spending a trial",
+          "positionals": [
+            {
+              "name": "benchmark",
+              "required": true,
+              "description": "external benchmark id from benchmark list"
+            }
+          ],
+          "flags": [
+            {
+              "name": "command",
+              "description": "adapter executable (overrides benchmark.adapter_command)"
+            },
+            {
+              "name": "arg",
+              "description": "adapter argument (repeatable)"
+            },
+            {
+              "name": "working-dir",
+              "description": "working directory for the adapter"
+            },
+            {
+              "name": "env",
+              "description": "adapter environment key=value (repeatable)"
+            },
+            {
+              "name": "task-id",
+              "description": "explicit upstream task id"
+            },
+            {
+              "name": "task-set",
+              "description": "upstream task-set selector"
+            },
+            {
+              "name": "probe-timeout-ms",
+              "description": "probe timeout in milliseconds (100-120000)"
             }
           ],
           "binding": {
@@ -7994,12 +8229,15 @@
           "flags": [
             {
               "name": "space",
-              "required": true,
-              "description": "path to a JSON or YAML search space document with flat or nested-path dimensions, structural graph variants, or a full optimization request containing space"
+              "description": "path to a JSON or YAML search space document with flat or nested-path dimensions, structural graph variants, or a full optimization request containing space; omit when using --preset"
+            },
+            {
+              "name": "preset",
+              "description": "declared optimization space id from the benchmark catalog; resolved through GET /api/v1/benchmarks and screens its declared benchmarks unless --benchmark overrides"
             },
             {
               "name": "benchmark",
-              "description": "benchmark id (repeatable; defaults to the space file or all available benchmarks)"
+              "description": "benchmark id (repeatable; defaults to the space file or preset benchmarks)"
             },
             {
               "name": "context",
@@ -8810,8 +9048,94 @@
           "flags": []
         },
         {
+          "name": "compare",
+          "description": "Compare a benchmark experiment with a baseline or previous matching run and report regressions",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "candidate experiment id"
+            }
+          ],
+          "flags": [
+            {
+              "name": "baseline",
+              "description": "baseline experiment id (defaults to the most recent older matching run)"
+            },
+            {
+              "name": "tolerance-percent",
+              "default": "5",
+              "description": "relative change within which a metric is unchanged (0-100)"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "export",
+          "description": "Export a checksummed portable record of a benchmark experiment",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "experiment id"
+            }
+          ],
+          "flags": [
+            {
+              "name": "out",
+              "description": "write the JSON export to this path instead of stdout"
+            },
+            {
+              "name": "include-traces",
+              "type": "bool",
+              "description": "include bounded full observation traces (up to 50 traces / 8 MiB)"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "import",
+          "description": "Import a checksummed portable benchmark experiment record",
+          "positionals": [
+            {
+              "name": "file",
+              "required": true,
+              "description": "path to an exported JSON experiment record"
+            }
+          ],
+          "flags": [],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
           "name": "watch",
-          "description": "Follow a running benchmark experiment's live events",
+          "description": "Follow a benchmark experiment's live or recorded events",
           "positionals": [
             {
               "name": "id",
@@ -8829,7 +9153,12 @@
               "network:internal"
             ]
           },
-          "flags": []
+          "flags": [
+            {
+              "name": "after",
+              "description": "replay events after this sequence id"
+            }
+          ]
         },
         {
           "name": "cancel",
@@ -8875,7 +9204,7 @@
         },
         {
           "name": "create",
-          "description": "Create a persistent interactive session on a device",
+          "description": "Create a persistent device session. For the local operator desktop, use agent-session create host-desktop",
           "positionals": [
             {
               "name": "device",
@@ -9055,6 +9384,10 @@
               "description": "semantic-first, image-first, semantic-only, or image-only"
             },
             {
+              "name": "inference-profile",
+              "description": "gateway policy profile: local-only, local-first, cheap-first or quality-first"
+            },
+            {
               "name": "max-iterations",
               "description": "run iteration ceiling (1-8)"
             },
@@ -9081,6 +9414,10 @@
             {
               "name": "expect-selected",
               "description": "independently verify this exact control is selected"
+            },
+            {
+              "name": "expect-text",
+              "description": "independently verify this exact visible semantic text"
             },
             {
               "name": "expect-foreground-package",
@@ -9292,6 +9629,121 @@
           }
         },
         {
+          "name": "runtime",
+          "description": "Switch a live session's runtime variant (observation preference, planning mode and gateway inference profile) without losing goal, context, steering or history",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "agent session id"
+            }
+          ],
+          "flags": [
+            {
+              "name": "variant",
+              "required": true,
+              "description": "runtime variant name (e.g. primary, alternate)"
+            },
+            {
+              "name": "observation-preference",
+              "description": "semantic-first, image-first, semantic-only, or image-only"
+            },
+            {
+              "name": "planning-mode",
+              "description": "automatic, direct or decide_accurate_controller"
+            },
+            {
+              "name": "inference-profile",
+              "description": "gateway policy profile: local-only, local-first, cheap-first or quality-first"
+            },
+            {
+              "name": "expected-revision",
+              "description": "session revision the switch was planned against (defaults to the current snapshot)"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "plan",
+          "description": "Run one live gateway planner inference call under the session's persisted runtime profile against the live session world without acting on the device",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "agent session id"
+            }
+          ],
+          "flags": [
+            {
+              "name": "goal",
+              "description": "optional planning-check goal override; defaults to the session goal"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "follow",
+          "description": "Stream the session's selected observation modalities live; selection changes from observe/configure switch sources without reconnecting",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "agent session id"
+            }
+          ],
+          "flags": [
+            {
+              "name": "modality",
+              "description": "live observation modality to follow (repeatable; e.g. state, semantics)"
+            },
+            {
+              "name": "modalities",
+              "description": "comma-separated live modalities (alternative to repeated --modality)"
+            },
+            {
+              "name": "interval-ms",
+              "default": "1000",
+              "description": "poll interval for snapshot modalities (250-60000 ms)"
+            },
+            {
+              "name": "package",
+              "description": "exact package for the logs modality"
+            },
+            {
+              "name": "cdp",
+              "description": "loopback CDP endpoint for console/network"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
           "name": "events",
           "description": "Follow one interactive agent session's events",
           "positionals": [
@@ -9305,6 +9757,109 @@
             {
               "name": "after",
               "description": "replay events after this sequence number"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "skills",
+          "description": "List declared coordinate-free device skills with applicability and exact gaps for this session's device",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "agent session id"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "skill",
+          "description": "Run one declared coordinate-free device skill with typed arguments under the session revision guard",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "agent session id"
+            },
+            {
+              "name": "skill",
+              "required": true,
+              "description": "declared skill id"
+            }
+          ],
+          "flags": [
+            {
+              "name": "arg",
+              "repeated": true,
+              "description": "skill argument key=value (repeatable; values parse as JSON scalars when valid)"
+            },
+            {
+              "name": "args",
+              "description": "JSON object of skill arguments (alternative to repeated --arg)"
+            },
+            {
+              "name": "expected-revision",
+              "description": "session revision the skill was planned against (defaults to the current snapshot)"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "skill",
+      "description": "Query the declared coordinate-free device skill catalog",
+      "commands": [
+        {
+          "name": "list",
+          "description": "List declared coordinate-free device skills",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "get",
+          "description": "Read one declared device skill with typed parameters and step templates",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "skill id"
             }
           ],
           "binding": {

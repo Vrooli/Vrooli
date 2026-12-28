@@ -5,31 +5,16 @@ inference to spend, or when an exploration should become reusable.
 
 ## Cheapest route wins
 
-Before spending inference, ask whether a goal has a free deterministic route:
+Use one call for an authorized device goal. Device Control plans and executes under the same flow owner. Add `--input dry_run=true` to preview, or `--input probe=true` to allow one semantic read.
 
 ```bash
-device-control device plan "<name>" --goal "<goal>" --json
+program-runtime library run device-control.run-goal --json \
+  --input device="$DEVICE" --input actor="$ACTOR" --input goal="press down"
 ```
 
-`device plan` reports the first deterministic route the agent would take: a
-typed direct launch/key/settings route, a declared media/key step, or (with
-`--probe`, one bounded semantic read) a unique semantic-label target. It reports
-a `free` cost class and the `tokens` fallback; when nothing matches it names the
-observation needed.
+Use `signals.next_action` to continue. Only `done` means verified success. For `observe`, read `signals.needs_observation` and delegate a bounded task when authorized. For `inspect_capabilities`, check `device-control device surface "$DEVICE" --json`. For `reconcile`, inspect current state before another write.
 
-```bash
-device-control device run "<name>" --goal "<goal>" --json
-```
-
-`device run` resolves the same plan and, when a deterministic route exists,
-executes it as one step through the flow owner — no inference — under the same
-lease, readback and honest verification as every operation. `--dry-run`
-resolves and validates without actuation. A goal with no deterministic route is
-reported instead of guessed.
-
-The bounded agent takes the same route in the same order before observing or
-inferring, so plan and agent cannot diverge. The agent and plan both read one
-selector; the plan never promises a route the transport cannot dispatch.
+The direct CLI equivalent is `device-control device run "$DEVICE" --goal "$GOAL" --json`. Use `device plan` only for route discovery.
 
 ## Bounded AI control
 

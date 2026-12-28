@@ -2,6 +2,7 @@ package control
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -23,7 +24,22 @@ type flowOptions struct {
 	binding             RunBinding
 	routedLease         string
 	afterPublish        func(RunResult)
+	// beforeStep runs before a flow step is admitted; returning a *flowStepHalt
+	// stops the flow before any effect with an explicit chapter disposition.
+	// afterStep observes each chapter, including a halted chapter, for callers
+	// that project one flow step at a time (for example an interactive batch).
+	beforeStep func(Step) error
+	afterStep  func(Step, Chapter)
 }
+
+// flowStepHalt lets a step-boundary precondition stop a flow without inventing
+// an adapter failure. The chapter records the halt disposition and message.
+type flowStepHalt struct {
+	Disposition string
+	Message     string
+}
+
+func (h *flowStepHalt) Error() string { return h.Message }
 
 type flowRun struct {
 	service             *Service
@@ -35,6 +51,8 @@ type flowRun struct {
 	result              RunResult
 	agentLaunchReadback bool
 	routedLease         string
+	beforeStep          func(Step) error
+	afterStep           func(Step, Chapter)
 	webView             engine.EngineSession
 
 	previousFrame, lastFrame []byte
@@ -88,6 +106,22 @@ func (s *Service) RunReviewedWithLease(ctx context.Context, flow Flow, deviceID,
 		return RunResult{}, ErrDeviceTargetLease
 	}
 	return s.executeWithBinding(ctx, flow, deviceID, session.Actor, session, false, flowOptions{confirmed: true, ephemeral: true})
+}
+
+// runWithLeaseOptions is the local-only form used by callers that need
+// per-step hooks (for example an interactive session batch that halts at an
+// action boundary for pause or steering). Remote targets keep their bounded
+// per-action dispatch lane so a mid-batch pause never becomes inconsistent with
+// the node's own session.
+func (s *Service) runWithLeaseOptions(ctx context.Context, flow Flow, deviceID, actor, leaseToken string, opts flowOptions) (RunResult, error) {
+	resolved, err := s.resolveDeviceID(deviceID)
+	if err != nil {
+		return RunResult{}, err
+	}
+	if s.remoteOperationTarget(resolved) {
+		return RunResult{}, fmt.Errorf("per-step flow hooks are not available for a remote-hosted device")
+	}
+	return s.runWithOptions(ctx, flow, resolved, actor, leaseToken, opts)
 }
 
 func (s *Service) runWithOptions(ctx context.Context, flow Flow, deviceID, actor, leaseToken string, opts flowOptions) (RunResult, error) {
@@ -153,15 +187,32 @@ func (s *Service) executeWithBinding(ctx context.Context, flow Flow, deviceID, a
 			return RunResult{}, err
 		}
 	}
+	var localDesktopRelease *desktopLocalStrategy
 	if sess.ID == "" {
-		sess, err = s.AcquireContext(ctx, deviceID, actor, 10*time.Minute)
-		if err != nil {
-			return RunResult{}, err
+		// The local signed desktop helper owns the exclusion lease created by
+		// its claim. A flow on that strategy must reuse that exact lease instead
+		// of acquiring a second, competing session on the same desktop.
+		if local, ok := adapter.(*desktopLocalStrategy); ok {
+			sess, err = local.AgentLease(ctx)
+			if err != nil {
+				return RunResult{}, err
+			}
+			localDesktopRelease = local
+		} else {
+			sess, err = s.AcquireContext(ctx, deviceID, actor, 10*time.Minute)
+			if err != nil {
+				return RunResult{}, err
+			}
+			releaseLease = true
 		}
-		releaseLease = true
 	}
-	if releaseLease {
-		defer func() { _, _ = s.ReleaseContext(ctx, sess.ID) }()
+	if releaseLease || localDesktopRelease != nil {
+		defer func() {
+			if localDesktopRelease != nil {
+				localDesktopRelease.releaseClaim(ctx)
+			}
+			_, _ = s.ReleaseContext(ctx, sess.ID)
+		}()
 	}
 	duration := flow.MaxDurationMS
 	if duration <= 0 || duration > maxFlowDurationMS {
@@ -175,7 +226,7 @@ func (s *Service) executeWithBinding(ctx context.Context, flow Flow, deviceID, a
 	binding := opts.binding
 	binding.DeviceID, binding.Transport, binding.LeaseID = deviceID, flow.Transport, sess.ID
 	binding.ApplicationID, binding.ApplicationRevision = flow.ApplicationID, flow.ApplicationRevision
-	r := &flowRun{service: s, flow: flow, deviceID: deviceID, actor: actor, session: sess, adapter: adapter, declaration: gaps.declaration, agentLaunchReadback: opts.agentLaunchReadback, routedLease: opts.routedLease,
+	r := &flowRun{service: s, flow: flow, deviceID: deviceID, actor: actor, session: sess, adapter: adapter, declaration: gaps.declaration, agentLaunchReadback: opts.agentLaunchReadback, routedLease: opts.routedLease, beforeStep: opts.beforeStep, afterStep: opts.afterStep,
 		result:   RunResult{RunID: uuid.NewString(), Disposition: "passed", Binding: binding, Chapters: []Chapter{}, Resolutions: []Resolution{}, Evidence: []evidence.Reference{}},
 		receipts: map[string]Step{}, recordings: map[string]activeFlowRecording{}}
 	if err := r.unlock(runctx); err != nil {
@@ -185,6 +236,28 @@ func (s *Service) executeWithBinding(ctx context.Context, flow Flow, deviceID, a
 		return r.result, nil
 	}
 	for index, step := range flow.Steps {
+		if r.beforeStep != nil {
+			if haltErr := r.beforeStep(step); haltErr != nil {
+				chapter := Chapter{ID: step.ID, Title: step.Kind, Disposition: "not_executed", Message: haltErr.Error()}
+				var halt *flowStepHalt
+				if errors.As(haltErr, &halt) {
+					if halt.Disposition != "" {
+						chapter.Disposition = halt.Disposition
+					}
+					if halt.Message != "" {
+						chapter.Message = halt.Message
+					}
+				}
+				r.result.Chapters = append(r.result.Chapters, chapter)
+				if r.result.Disposition == "passed" {
+					r.result.Disposition = "stopped"
+				}
+				if r.afterStep != nil {
+					r.afterStep(step, chapter)
+				}
+				break
+			}
+		}
 		item := flowStep{flowRun: r, step: step, op: strategy.Operation(step.Kind), chapter: Chapter{ID: step.ID, Title: step.Kind, Disposition: "passed", Message: "completed"}}
 		item.run(ctx, runctx)
 		if r.webView != nil && (item.chapter.Disposition != "passed" || index+1 == len(flow.Steps) || strategy.Operation(flow.Steps[index+1].Kind).Route != strategy.RouteWebView) {
@@ -195,6 +268,9 @@ func (s *Service) executeWithBinding(ctx context.Context, flow Flow, deviceID, a
 			r.webView = nil
 		}
 		r.result.Chapters = append(r.result.Chapters, item.chapter)
+		if r.afterStep != nil {
+			r.afterStep(step, item.chapter)
+		}
 		if item.chapter.Disposition != "passed" {
 			break
 		}

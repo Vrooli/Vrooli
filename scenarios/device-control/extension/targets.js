@@ -113,7 +113,7 @@ function inspectInput({ type, selector, ref, url, x, y, x2, y2, frame, policy, c
     }
     if (!label && !field) label = plainText(element, disabled);
     const name = (label || element.title || '').replace(/\s+/g, ' ').trim();
-    const nameLimit = policy.allowSensitiveFields ? 256 : 128;
+    const nameLimit = 128; // Match the broker’s semantic label limit.
     if (name.length > nameLimit || sensitive.test(name) ||
         /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]|\S+@\S+|https?:/.test(name) ||
         (!policy.allowSensitiveFields && /\d[\d ().-]{6,}\d|[A-Za-z0-9_-]{32,}/i.test(name))) return;

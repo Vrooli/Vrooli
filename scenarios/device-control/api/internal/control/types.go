@@ -115,6 +115,7 @@ type (
 		DryRun                                  bool                                   `json:"dry_run,omitempty"`
 		GoalVerified                            bool                                   `json:"goal_verified"`
 		ExpectedSelectedControl                 string                                 `json:"-"`
+		ExpectedVisibleText                     string                                 `json:"-"`
 		ExpectedForegroundPackage               string                                 `json:"expected_foreground_package,omitempty"`
 		ExpectedScreenState                     string                                 `json:"expected_screen_state,omitempty"`
 		PlanningRole                            string                                 `json:"planning_role,omitempty"`

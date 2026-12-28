@@ -1,11 +1,14 @@
 package control
 
 import (
+	"encoding/json"
 	"io"
+	"net/http"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 	"github.com/vrooli/cli-core/cliapp"
+	testutil "github.com/vrooli/cli-core/cliapptest"
 )
 
 func TestParseBenchmarkControllerCollectsRepeatedArgs(t *testing.T) {
@@ -229,4 +232,48 @@ func TestBuildRouteFeedbackCLIRequestMergesDocumentAndFlags(t *testing.T) {
 	require.NoError(t, err)
 	_, err = buildRouteFeedbackCLIRequest(ctx, []byte("   "))
 	require.ErrorContains(t, err, "empty")
+}
+
+func TestBuildOptimizationPresetCLIRequestReadsDeclaredSpace(t *testing.T) {
+	server := testutil.NewAPIServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		require.Equal(t, http.MethodGet, r.Method)
+		require.Equal(t, "/api/v1/benchmarks", r.URL.Path)
+		require.NoError(t, json.NewEncoder(w).Encode(map[string]any{
+			"optimization_spaces": []map[string]any{{
+				"id":         "reaction-grid",
+				"benchmarks": []string{"reaction-time"},
+				"space": map[string]any{
+					"id":   "reaction-grid",
+					"base": map[string]any{"kind": "scripted-browser", "options": map[string]any{"observation": "frame"}},
+					"dimensions": []map[string]any{{
+						"option": "observation", "values": []any{"frame", "oracle"},
+					}},
+				},
+			}},
+		}))
+	}))
+	core, err := cliapp.NewStandardScenarioApp(cliapp.StandardScenarioOptions{Name: "device-control-test", Version: "test", DefaultAPIBase: server.URL, AllowAnonymous: true})
+	require.NoError(t, err)
+	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{
+		{Name: "benchmark", Repeated: true}, {Name: "seed"},
+	}}
+	ctx, err := cliapp.NewTestRunContextFromArgs(schema, []string{"--seed", "9"}, nil, io.Discard, io.Discard)
+	require.NoError(t, err)
+	request, err := buildOptimizationPresetCLIRequest(ctx, core, "reaction-grid", map[string]any{"max_trials": 2})
+	require.NoError(t, err)
+	require.Equal(t, []string{"reaction-time"}, request["benchmarks"])
+	require.Equal(t, int64(9), request["seed"])
+	require.Equal(t, map[string]any{"max_trials": 2}, request["policy"])
+	space := request["space"].(map[string]any)
+	require.Equal(t, "reaction-grid", space["id"])
+	require.Equal(t, "scripted-browser", space["base"].(map[string]any)["kind"])
+
+	ctx, err = cliapp.NewTestRunContextFromArgs(schema, []string{"--benchmark", "typing-test"}, nil, io.Discard, io.Discard)
+	require.NoError(t, err)
+	request, err = buildOptimizationPresetCLIRequest(ctx, core, "reaction-grid", nil)
+	require.NoError(t, err)
+	require.Equal(t, []string{"typing-test"}, request["benchmarks"], "explicit benchmark flags override preset targets")
+
+	_, err = buildOptimizationPresetCLIRequest(ctx, core, "missing-space", nil)
+	require.ErrorContains(t, err, "is not declared")
 }

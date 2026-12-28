@@ -65,6 +65,8 @@ export interface SessionSpec {
   session_profile_version?: string;
   /** Immutable permission contract admitted for this session lease. */
   permission_profile?: BrowserPermissionProfile;
+  /** First-party release digests for the private managed workspace only. */
+  workspace_extensions?: Record<string, string>;
   /** Preview bitmap scale, retained for this admitted lease. Defaults to CSS pixels. */
   frame_scale?: 'css' | 'device';
   /** Resolved preview stream configuration admitted with the current lease. */

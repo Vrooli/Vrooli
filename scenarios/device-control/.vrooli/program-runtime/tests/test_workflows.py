@@ -12,6 +12,7 @@ KERNEL_HOST = ROOT.parents[2] / "program-runtime" / "kernel" / "host"
 if str(KERNEL_HOST) not in sys.path:
     sys.path.insert(0, str(KERNEL_HOST))
 from program_helper import ProgramHelper
+from learn import _validate_measurements
 class Handle:
     def __init__(self, rows, raw=None): self.rows = rows; self._raw = rows if raw is None else raw
     def head(self, n): return self.rows[:n]
@@ -34,7 +35,7 @@ class Learn:
         self.started = True; self.results.append((name, artifact)); return "prt_feedback_v1_" + str(name)
     def step(self, *_args, **_kwargs): self.started = True; return Step()
     def note(self, *args, **kwargs): self.started = True; self.notes.append((args, kwargs))
-    def outcome(self, *args, **kwargs): self.started = True; self.outcomes.append((args, kwargs))
+    def outcome(self, *args, **kwargs): _validate_measurements(kwargs.get('measurements') or {}); self.started = True; self.outcomes.append((args, kwargs))
     def feedback(self, attempt_id, disposition, evidence):
         self.feedbacks.append((attempt_id, disposition, evidence)); return {"delivery": "pending"}
     def choose(self, options, default): self.started = True; return {'selected_id': default, 'learning': {'advice': []}}
@@ -242,7 +243,8 @@ class Programs(unittest.TestCase):
         self.assertEqual({'device':'tv','context_key':'','goal':'turn screen off','inference_source':'local',
                           'assertion':{'kind':'expect_screen_state','value':'off'}},
                          self.learning.tasks[0]['key'])
-        self.assertEqual(3210,self.learning.outcomes[-1][1]['measurements']['duration_ms'])
+        self.assertEqual(3210,result['signals']['duration_ms'])
+        self.assertEqual(1,self.learning.outcomes[-1][1]['measurements']['assertions_completed'])
 
     def test_agent_completion_without_independent_pass_is_unknown(self):
         prepared={'status':'ok','signals':{'device_id':'tv'},'evidence':[]}
@@ -296,31 +298,36 @@ class Programs(unittest.TestCase):
         self.assertEqual('invalid_input', result['errors'][0]['class'])
         self.assertEqual([], called)
 
-    # run-goal: plan the cheap route first, run it, or report the observation it
-    # needs. It never guesses and never spends inference.
-    def test_run_goal_executes_the_cheap_route_and_verifies_it(self):
+    def test_run_goal_uses_one_owner_call_including_the_semantic_probe(self):
         calls=[]
-        def plan(**kw):
-            calls.append(('plan', kw)); return Handle([], {'deterministic':True,'route':{'stepKind':'key','source':'typed-direct'},'cost':{'class':'free','inferenceCalls':0}})
         def run(**kw):
-            calls.append(('run', kw)); return Handle([], {'executed':True,'run':{'disposition':'passed','evidence':['ev-1']}})
-        result=self.run_program('run-goal', {'device':'tv','actor':'o','goal':'press down'}, NS(device=NS(plan=plan, run=run)))
-        self.assertEqual('ok', result['status'])
+            calls.append(kw)
+            return Handle([], {'plan':{'deterministic':True,'route':{'stepKind':'key'}},
+                               'executed':True,'run':{'disposition':'passed','run_id':'r','evidence':[{'id':'ev-1'}]}})
+        result=self.run_program('run-goal', {'device':'tv','actor':'o','goal':'press down','probe':True}, NS(device=NS(run=run)))
+        self.assertEqual([True], [call['probe'] for call in calls])
         self.assertEqual('verified_success', result['signals']['outcome'])
-        self.assertTrue(result['signals']['executed'])
-        self.assertEqual(['ev-1'], result['evidence'])
+        self.assertEqual('done', result['signals']['next_action'])
+        self.assertEqual(['run:r','evidence:ev-1'], result['evidence'])
         self.assertEqual('key', result['signals']['plan']['route']['step_kind'])
-        self.assertEqual('run', calls[-1][0], 'the cheap route is executed after planning')
 
     def test_run_goal_reports_the_observation_when_no_route_exists_without_actuating(self):
-        calls=[]
-        def plan(**kw): return Handle([], {'deterministic':False,'needsObservation':['semantics'],'cost':{'class':'free'}})
-        def run(**kw): calls.append(kw); return Handle([], {'executed':True})
-        result=self.run_program('run-goal', {'device':'tv','actor':'o','goal':'open Settings'}, NS(device=NS(plan=plan, run=run)))
+        def run(**kw):
+            return Handle([], {'plan':{'needsObservation':['semantics']},'reason':'need semantics'})
+        result=self.run_program('run-goal', {'device':'tv','actor':'o','goal':'open Settings'}, NS(device=NS(run=run)))
         self.assertEqual('unavailable', result['status'])
         self.assertEqual(['semantics'], result['signals']['needs_observation'])
         self.assertFalse(result['signals']['executed'])
-        self.assertEqual([], calls, 'a non-deterministic goal must not actuate')
+        self.assertEqual('observe', result['signals']['next_action'])
+
+    def test_run_goal_reconciles_missing_evidence_or_incomplete_delivery(self):
+        for run in [{"disposition":"passed"}, {"disposition":"passed","incomplete":True,"run_id":"x"}]:
+            run["next_actions"] = ["inspect current state"]
+            api = NS(device=NS(run=lambda **kw: Handle([], {"executed":True,"run":run})))
+            result = self.run_program("run-goal", {"device":"tv","actor":"o","goal":"press down"}, api)
+            self.assertEqual("reconcile", result["signals"]["next_action"])
+            self.assertEqual(run["next_actions"], result["signals"]["next_actions"])
+            self.assertNotEqual("verified_success", result["signals"]["outcome"])
 
     def test_run_goal_dry_run_never_claims_verified_success(self):
         plan=lambda **kw: Handle([], {'deterministic':True})

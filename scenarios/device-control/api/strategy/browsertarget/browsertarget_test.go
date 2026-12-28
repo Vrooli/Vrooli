@@ -276,3 +276,35 @@ func TestAdapterActuateSemanticRefUsesTargetLeaseAndFailsClosed(t *testing.T) {
 	require.ErrorContains(t, err, "activate managed browser target semantic reference")
 	require.Equal(t, 2, service.releases, "a claimed target must be released after a rejected activation")
 }
+
+func TestAdapterBeginControlBatchReusesOneLeaseAcrossActions(t *testing.T) {
+	id := uuid.New()
+	service := &fakeTargetService{target: readyTarget(id), frame: testFrame(800, 600)}
+	adapter := New(service, "owner", id)
+	_, err := adapter.Observe(context.Background())
+	require.NoError(t, err)
+
+	batchCtx, release, err := adapter.BeginControlBatch(context.Background())
+	require.NoError(t, err)
+	require.Equal(t, 1, service.claims)
+	require.Zero(t, service.releases)
+	for i := 0; i < 4; i++ {
+		require.NoError(t, adapter.Actuate(batchCtx, strategy.Actuation{Key: &strategy.KeyEvent{Kind: "press", Key: "Tab"}}))
+		require.NoError(t, adapter.ActuateSemanticRef(batchCtx, "ref-1"))
+	}
+	require.Equal(t, 1, service.claims, "a batch reuses its one claimed turn")
+	require.Zero(t, service.releases)
+	release()
+	release()
+	require.Equal(t, 1, service.releases, "release runs once at batch end")
+	require.Equal(t, []string{"ref-1", "ref-1", "ref-1", "ref-1"}, service.refs)
+
+	// Without a batch lease each operation still claims and releases its turn.
+	require.NoError(t, adapter.Actuate(context.Background(), strategy.Actuation{Text: "x"}))
+	require.Equal(t, 2, service.claims)
+	require.Equal(t, 2, service.releases)
+
+	service.claimErr = browsertargets.ErrClaimed
+	_, _, err = adapter.BeginControlBatch(context.Background())
+	require.ErrorIs(t, err, browsertargets.ErrClaimed)
+}

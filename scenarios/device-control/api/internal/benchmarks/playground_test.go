@@ -495,3 +495,10 @@ func TestListExperimentsOverlaysLiveUpdatesAndSupportsCancel(t *testing.T) {
 		t.Fatal("cancelled experiment worker did not finish cleanup")
 	}
 }
+
+func TestTypingFixtureMeasuresFromFixtureStart(t *testing.T) {
+	require.Contains(t, playgroundHTML, "const startedAt = performance.now();",
+		"typing WPM must include observation and dispatch time instead of clamping to the first input event")
+	require.NotContains(t, playgroundHTML, "if (startedAt === null && input.value.length > 0)",
+		"a single whole-text input event must not reset the typing timer")
+}

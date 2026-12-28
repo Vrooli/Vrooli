@@ -322,3 +322,28 @@ func TestExperimentControllerTrialTimeoutOverride(t *testing.T) {
 func trialResultForTest(metric float64, success bool) TrialResult {
 	return TrialResult{Outcome: outcomeFor(success), Metric: &metric, Success: success, WallMS: 100, Actions: 2}
 }
+
+func TestExperimentPairsFixtureSeedsAcrossControllersAndRounds(t *testing.T) {
+	run := func(roundTrials int) []int64 {
+		seeds := map[string][]int64{}
+		exp := RunExperiment(context.Background(), testCatalog(DirectionHigher, nil, 3), "paired", ExperimentRequest{
+			Seed: -7919, Benchmarks: []string{"sample"}, Controllers: []ControllerSpec{{ID: "a", Kind: ControllerScriptedBrowser}, {ID: "long-label", Kind: ControllerScriptedBrowser}},
+			Policy: EarlyStopPolicy{MinTrials: 3, MaxTrials: 3, RoundTrials: roundTrials},
+		}, funcExecutor(func(_ context.Context, spec TrialSpec) (TrialResult, error) {
+			id := spec.Controller.EffectiveID()
+			seeds[id] = append(seeds[id], spec.Seed)
+			return trial(80, true), nil
+		}), nil)
+		for _, arm := range exp.Arms {
+			for i, trial := range arm.Trials {
+				require.Equal(t, seeds[arm.Controller.ID][i], trial.Seed)
+			}
+		}
+		require.Len(t, seeds["a"], 3)
+		require.Equal(t, seeds["a"], seeds["long-label"])
+		require.NotContains(t, seeds["a"], int64(0))
+		require.NotEqual(t, seeds["a"][0], seeds["a"][1])
+		return seeds["a"]
+	}
+	require.Equal(t, run(1), run(3))
+}

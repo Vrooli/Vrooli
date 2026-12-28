@@ -18,7 +18,7 @@ task_digest = hashlib.sha256(" ".join(task.lower().split()).encode("utf-8")).hex
 identity = learn.task(scope="device-control-usage", operation="device-control.browser-do-task",
                       key={"site": site_key, "task": task_digest, "profile": inputs.get("profile_id", ""), "environment": inputs.get("environment_revision", ""), "contract": hashlib.sha256(json.dumps({"postconditions": inputs.get("postconditions", []), "extraction": inputs.get("extraction", [])}, sort_keys=True).encode()).hexdigest()[:16]})
 
-envelope = {"program": "device-control.browser-do-task", "version": "6", "status": "failed",
+envelope = {"program": "device-control.browser-do-task", "version": "7", "status": "failed",
             "phase": "validate", "inputs": {}, "signals": {"result": None, "candidates": [],
             "search_degradations": [], "reused_workflow": False, "outcome": "unknown",
             "inference_calls": None, "inference_call_count": None, "learning": {"attempt_id": identity.get("attempt_id"),
@@ -50,13 +50,15 @@ def finish(status, evidence=None, reused=None, grade=True):
     if grade:
         grade_advice(status)
     measurements = {"reused_workflow": bool(reused)} if reused is not None else None
-    calls = envelope["signals"].get("inference_calls")
-    call_count = envelope["signals"].get("inference_call_count")
-    if calls is not None or call_count is not None:
-        if measurements is None:
-            measurements = {}
-        measurements["inference_calls"] = calls
-        measurements["inference_call_count"] = call_count
+    count = envelope["signals"].get("inference_call_count")
+    if type(count) is int and 0 <= count <= 100000:
+        measurements = measurements or {}
+        measurements["visual_reasoning_calls"] = count
+    if "sequence" in envelope["signals"]:
+        measurements["tool_round_trips"] = 1
+        measurements["assertions_required"] = len(inputs["postconditions"])
+        if status == "verified_success":
+            measurements["assertions_completed"] = len(inputs["postconditions"])
     learn.outcome(status, list(dict.fromkeys((evidence or [])[:20])), measurements=measurements)
     return "report"
 
@@ -95,6 +97,16 @@ def step_validate():
     if inputs.get("qualify") and not inputs.get("postconditions"):
         # Qualification re-executes the task. Without an assertion it would buy nothing.
         return program.fail("failed", "invalid_input", "qualify requires postconditions; an unasserted replay cannot verify anything", "validate", detail_limit=160)
+    if "actions" in inputs:
+        actions = inputs["actions"]
+        if not inputs.get("session", "").strip() or not conditions or not isinstance(actions, list) or len(actions) + len(conditions) > 25:
+            return program.fail("failed", "invalid_input", "actions requires session and postconditions within 25 total instructions", "validate")
+        if any(inputs.get(k) for k in ("model", "qualify", "extraction", "auto_select", "parameters")):
+            return program.fail("failed", "invalid_input", "Typed actions cannot navigate by model, qualify, extract, select or parameterize a workflow", "validate")
+        if any(not isinstance(a, dict) or not a.get("type") for a in actions):
+            return program.fail("failed", "invalid_input", "Expected typed browser actions", "validate")
+        if actions and inputs.get("effect_policy") == "read_only":
+            return program.fail("failed", "invalid_input", "Use actions=[] to check a read-only session", "validate")
     envelope["inputs"] = {"task": task[:160], "workflow_id": inputs.get("workflow_id"), "site": site[:160],
                           "navigation_id": inputs.get("navigation_id"), "advice_attempt_id": inputs.get("advice_attempt_id")}
     return "act"
@@ -389,9 +401,47 @@ def route_search():
     return finish("unknown")
 
 
+def route_sequence():
+    actions = inputs["actions"] + [{"type": "ACTION_TYPE_ASSERT", "assert": check} for check in inputs["postconditions"]]
+    instructions = [{"instruction_index": index, "action": action} for index, action in enumerate(actions)]
+    signals = envelope["signals"]
+    summary = {"requested": len(actions), "next_action": "reconcile"}
+    signals.update(sequence=summary, inference_calls=[], inference_call_count=0)
+    session = inputs["session"].strip()
+    try:
+        response = browser.run_task(session_id=session, instructions=instructions).raw()
+    except Exception as exc:
+        status, klass = program.classify(exc)
+        envelope["status"] = status
+        envelope["errors"].append({"class": klass, "detail": "Inspect the session before retrying any actions", "where": "act"})
+        return finish("unknown", grade=False)
+    rows = response.get("results") if isinstance(response, dict) else None
+    if (not isinstance(rows, list) or len(rows) > len(actions)
+            or response.get("sessionId", response.get("session_id")) != session):
+        return program.fail("failed", "ambiguous_response", "Missing or mismatched sequence result", "act")
+    summary["reported"] = len(rows)
+    for index, row in enumerate(rows):
+        if not isinstance(row, dict) or row.get("instructionIndex", row.get("instruction_index", 0)) != index:
+            return program.fail("failed", "ambiguous_response", "Unexpected instruction order", "act")
+        if row.get("success") is not True:
+            summary["stopped_index"] = index
+            if row.get("failureClass", row.get("failure_class")) == "action_denied":
+                summary["next_action"] = "check_access"
+            envelope["errors"].append({"class": "step_failed", "detail": "Sequence stopped at instruction " + str(index), "where": "act"})
+            return finish("failed", grade=False)
+    if response.get("completed") is not True or len(rows) != len(actions):
+        return program.fail("failed", "ambiguous_response", "Incomplete sequence result", "act")
+    summary["next_action"] = "done"
+    envelope["status"] = "ok"
+    envelope["evidence"] = ["browser-instructions:" + str(len(rows)), "browser-assertions:" + str(len(inputs["postconditions"]))]
+    return finish("verified_success", envelope["evidence"], reused=False, grade=False)
+
+
 def step_act():
     envelope["phase"] = "act"
     try:
+        if "actions" in inputs:
+            return route_sequence()
         if inputs.get("workflow_id"):
             return route_workflow()
         if inputs.get("flow"):
@@ -414,7 +464,7 @@ def step_report():
     if not artifact and envelope["signals"].get("navigation_id"):
         artifact = {"kind": "navigation", "owner": "device-control", "id": envelope["signals"]["navigation_id"], "revision": "1"}
     envelope["signals"]["learning"]["feedback_ref"] = learn.result("task", artifact=artifact)
-    print(envelope)
+    program.report(envelope)
     return None
 
 

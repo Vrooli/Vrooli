@@ -47,6 +47,28 @@ type lazyBridgeNodeReader struct {
 }
 
 func (r *lazyBridgeNodeReader) Nodes(ctx context.Context) ([]substrate.Node, error) {
+	nodes, err := r.list(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return placementNodesFromBridge(nodes), nil
+}
+
+// ControlPlaneID is Bridge's machine id for the computer this service runs on.
+func (r *lazyBridgeNodeReader) ControlPlaneID(ctx context.Context) (string, error) {
+	nodes, err := r.list(ctx)
+	if err != nil {
+		return "", err
+	}
+	for _, node := range nodes {
+		if node.GetKind() == registryv1.NodeKind_NODE_KIND_CONTROL_PLANE && node.GetStatus() != registryv1.NodeStatus_NODE_STATUS_REVOKED {
+			return strings.TrimSpace(node.GetId()), nil
+		}
+	}
+	return "", nil
+}
+
+func (r *lazyBridgeNodeReader) list(ctx context.Context) ([]*registryv1.Node, error) {
 	base, err := r.resolveURL(ctx, "vrooli-bridge")
 	if err != nil {
 		return nil, err
@@ -59,7 +81,7 @@ func (r *lazyBridgeNodeReader) Nodes(ctx context.Context) ([]substrate.Node, err
 	if resp == nil || resp.Msg == nil {
 		return nil, fmt.Errorf("bridge returned no node list")
 	}
-	return placementNodesFromBridge(resp.Msg.Nodes), nil
+	return resp.Msg.Nodes, nil
 }
 
 // A linked machine can appear in Devices while offline. Its optional

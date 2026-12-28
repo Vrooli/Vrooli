@@ -74,19 +74,21 @@ type ClientInterface interface {
 // ForwardInputResponse identifies the sequence the driver actually applied.
 // CoalescedCount reports pending pointer moves replaced by this applied move.
 type ForwardInputResponse struct {
-	Replayed        bool     `json:"replayed,omitempty"`
-	Selector        string   `json:"selector,omitempty"`
-	FramePath       []string `json:"frame_path,omitempty"`
-	DocumentKey     string   `json:"document_key,omitempty"`
-	ClickCount      int      `json:"click_count,omitempty"`
-	TargetOffsetX   *int     `json:"target_offset_x,omitempty"`
-	TargetOffsetY   *int     `json:"target_offset_y,omitempty"`
-	Width           int      `json:"width,omitempty"`
-	Height          int      `json:"height,omitempty"`
-	Status          string   `json:"status"`
-	AppliedSequence uint64   `json:"applied_sequence"`
-	CoalescedCount  int      `json:"coalesced_count"`
-	InputID         string   `json:"input_id,omitempty"`
+	ExtensionResult   json.RawMessage    `json:"-"` // Controller-only extension reply. Never include popup frames in recording evidence.
+	NavigationHistory *NavigationHistory `json:"-"` // Broker-only reply to a controller history request.
+	Replayed          bool               `json:"replayed,omitempty"`
+	Selector          string             `json:"selector,omitempty"`
+	FramePath         []string           `json:"frame_path,omitempty"`
+	DocumentKey       string             `json:"document_key,omitempty"`
+	ClickCount        int                `json:"click_count,omitempty"`
+	TargetOffsetX     *int               `json:"target_offset_x,omitempty"`
+	TargetOffsetY     *int               `json:"target_offset_y,omitempty"`
+	Width             int                `json:"width,omitempty"`
+	Height            int                `json:"height,omitempty"`
+	Status            string             `json:"status"`
+	AppliedSequence   uint64             `json:"applied_sequence"`
+	CoalescedCount    int                `json:"coalesced_count"`
+	InputID           string             `json:"input_id,omitempty"`
 }
 
 // Public returns the input acknowledgment without the recording-only target
@@ -666,7 +668,14 @@ func (c *Client) NavigateHistory(ctx context.Context, sessionID, executionID, le
 		return nil, errors.New("history navigation requires options, execution ID and lease ID")
 	}
 	switch operation {
+	case HistoryTraverse:
+		if req.EntryID == "" {
+			return nil, ErrNavigationUnavailable
+		}
 	case HistoryReload, HistoryBack, HistoryForward:
+		if req.EntryID != "" {
+			return nil, ErrNavigationUnavailable
+		}
 	default:
 		return nil, fmt.Errorf("unsupported history navigation %q", operation)
 	}
@@ -677,6 +686,9 @@ func (c *Client) NavigateHistory(ctx context.Context, sessionID, executionID, le
 	}{*req, executionID, leaseID}
 	var resp HistoryNavigationResponse
 	if err := c.post(ctx, fmt.Sprintf("/session/%s/record/%s", url.PathEscape(sessionID), operation), envelope, &resp); err != nil {
+		if isConflictCode(err, "NAVIGATION_UNAVAILABLE") || isStatusCode(err, http.StatusBadRequest, "CANNOT_GO_BACK") || isStatusCode(err, http.StatusBadRequest, "CANNOT_GO_FORWARD") {
+			return nil, ErrNavigationUnavailable
+		}
 		return nil, err
 	}
 	if strings.TrimSpace(resp.DriverPageID) == "" {
@@ -1224,6 +1236,7 @@ func (c *Client) SessionRouteRequest(ctx context.Context, sessionID, executionID
 		http.MethodPost + " /extensions/reload":    true,
 		http.MethodPost + " /extensions/unload":    true,
 		http.MethodPost + " /extensions/validate":  true,
+		http.MethodPost + " /extensions/action":    true,
 		http.MethodGet + " /extensions/inventory":  true,
 		http.MethodPost + " /extensions/inventory": true,
 		http.MethodPost + " /audio/restart":        true,
@@ -1244,6 +1257,9 @@ func (c *Client) SessionRouteRequest(ctx context.Context, sessionID, executionID
 	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
+	}
+	if suffix == "/extensions/action" && ctx.Value(ownerPopupKey{}) == true {
+		req.Header.Set("X-Bas-Owner-Popup", "1")
 	}
 	setSessionOwnerHeaders(req.Header, executionID, leaseID)
 	// Authorization is forwarded only to the AI start endpoint. Callers cannot
@@ -1298,4 +1314,12 @@ func hintForDriverFailure(message string) string {
 	default:
 		return "check playwright-driver logs for details"
 	}
+}
+
+type ownerPopupKey struct{}
+
+// WithOwnerPopup records human input authority after the owner control check.
+// It never reads a caller-provided header or an extension argument.
+func WithOwnerPopup(ctx context.Context) context.Context {
+	return context.WithValue(ctx, ownerPopupKey{}, true)
 }

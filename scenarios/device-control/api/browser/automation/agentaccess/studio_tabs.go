@@ -440,7 +440,8 @@ func (t *StudioTab) Command(ctx context.Context, token string, in TabInput) (str
 		action.Type, action.URL = "navigate", in.URL
 	case "history":
 		switch in.Operation {
-		case "go-back", "go-forward", "reload":
+		case "go-back", "go-forward", "reload", "traverse":
+			action.EntryID = in.EntryID
 			action.Type, action.Value = "history", in.Operation
 		default:
 			return "", browsertargets.ErrInputRejected
@@ -457,7 +458,15 @@ func (t *StudioTab) Command(ctx context.Context, token string, in TabInput) (str
 	if !t.holds(token) || !t.ready() || ctx.Err() != nil {
 		return "", browsertargets.ErrViewportChanged
 	}
-	if err := t.socket.Act(ctx, action); err != nil {
+	if msg, err := t.socket.performAction(ctx, action, false); err != nil {
+		// Studio history has no preview dependency. Older extensions require
+		// a frame here and do not implement the corresponding menu action.
+		if action.Type == "history" && msg.Type == "denied" && (msg.Reason == "invalid_preview_input" || msg.Reason == "unsupported_action") {
+			return "", browsertargets.ErrHistoryExtension
+		}
+		if errors.Is(err, driver.ErrNavigationUnavailable) {
+			return "", err
+		}
 		if errors.Is(err, sessionpermission.ErrDenied) || errors.Is(err, ErrBrowserActionFailed) ||
 			errors.Is(err, errPrivateInputRequired) || errors.Is(err, errReferenceStale) {
 			return "", browsertargets.ErrInputRejected

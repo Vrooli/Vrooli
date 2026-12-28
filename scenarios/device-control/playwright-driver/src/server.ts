@@ -527,6 +527,11 @@ export function setupRoutes(
     if (!sessionId) return;
     await routes.handleSessionExtensionUnload(req, res, sessionId, sessionManager, config);
   });
+  router.post('/session/:id/extensions/action', async (req, res, params) => {
+    const sessionId = requireRouteParam(res, params, 'id');
+    if (!sessionId) return;
+    await routes.handleSessionExtensionAction(req, res, sessionId, sessionManager, config);
+  });
   router.post('/session/:id/extensions/validate', async (req, res, params) => {
     const sessionId = requireRouteParam(res, params, 'id');
     if (!sessionId) return;
@@ -654,6 +659,13 @@ export function setupRoutes(
       return;
     }
     await routes.handleRecordReload(req, res, sessionId, sessionManager, config);
+  });
+  router.post('/session/:id/record/traverse', async (req, res, params) => {
+    const sessionId = requireRouteParam(res, params, 'id');
+    if (!sessionId) {
+      return;
+    }
+    await routes.handleRecordTraverse(req, res, sessionId, sessionManager, config);
   });
   router.post('/session/:id/record/go-back', async (req, res, params) => {
     const sessionId = requireRouteParam(res, params, 'id');

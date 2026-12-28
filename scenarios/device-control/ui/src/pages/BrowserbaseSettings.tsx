@@ -8,13 +8,13 @@ import {
   disconnectBrowserbase,
   detailPath,
   endHostedBrowser,
+  hostedLimit,
   surfaceKey,
   surfacesKey,
   testBrowserbase,
   type BrowserbaseProject,
   type Inventory,
 } from "../api/surfaces";
-import { hostedLimit } from "../api/compute";
 import { scenarioOrigin } from "../api/scenarioOrigin";
 import { forgetPreview } from "../app/previews";
 import { usePreferences } from "../app/preferences";

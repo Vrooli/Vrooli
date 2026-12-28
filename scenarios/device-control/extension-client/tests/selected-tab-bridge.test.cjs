@@ -63,7 +63,7 @@ class MockSocket {
     const message = JSON.parse(raw);
     this.sent.push(message);
     if (message.type === 'lease') {
-      setImmediate(() => this.emit('message', { data: JSON.stringify({ type: this.challenge ? 'reconnect_required' : 'lease_accepted' }) }));
+      setImmediate(() => this.emit('message', { data: JSON.stringify({ type: this.denyLease ? 'lease_denied' : this.challenge ? 'reconnect_required' : 'lease_accepted' }) }));
     }
   }
 
@@ -135,6 +135,7 @@ function createHarness(options = {}) {
         assert.equal(tabId, tab.id);
         if (name === 'Page.captureScreenshot') return { data: 'YWJj' };
         if (name.startsWith('Input.')) nativeCalls.push({name, ...params});
+        if (options.debugCommand) return options.debugCommand(name, params);
       },
     },
     action: { async setBadgeText({ text }) { badge = text; } },
@@ -217,6 +218,7 @@ function createHarness(options = {}) {
     constructor(url, protocols) {
       super(url, protocols);
       this.challenge = options.challenge && !sockets.length;
+      this.denyLease = options.denyLease;
       sockets.push(this);
     }
   }
@@ -225,7 +227,7 @@ function createHarness(options = {}) {
   }
   const sandbox = {
     chrome,
-    atob, Blob, TextEncoder, TextDecoder,
+    atob, btoa, Blob, TextEncoder, TextDecoder,
     importScripts(...names) {
       for (const name of names) {
         const file = path.join(path.dirname(workerPath), name);
@@ -240,7 +242,7 @@ function createHarness(options = {}) {
     AbortController,
     AbortSignal,
     fetch: options.fetch || (async (url, request) => {
-      if (url.endsWith('/hosts/return')) return options.route(url, request);
+      if (url.endsWith('/hosts/return') || url.endsWith('/hosts/ack')) return options.route(url, request);
       return { ok: true, json: async () => grant() };
     }),
     setTimeout,
@@ -272,6 +274,7 @@ function createHarness(options = {}) {
       if (local.closeAgentTabs) vm.runInContext('active.closeAfterRun = true', sandbox);
     },
     local, startup, opened,
+    deliverRequest: sandbox.deliverRequest,
     get badge() { return badge; },
     poll() { return alarmListener({ name: 'host-poll' }); },
     external(payload, sender) { return new Promise(resolve => { if (!externalListener(payload, sender, resolve)) resolve(undefined); }); },
@@ -749,7 +752,7 @@ test('host registration requires a live local offer, permission and explicit sep
     for (const [index, { options }] of calls.entries()) {
       const expected = index === 0
         ? { token, extension_version: manifest.version, protocol_versions: ['1'],
-          capabilities: ['agent-tab', 'close-tabs', 'host-poll', 'permission-inventory', 'recording', 'selected-tab-control', 'selected-tab-observations', 'workspace-registration'] }
+          capabilities: ['agent-tab', 'close-tabs', 'host-inventory', 'host-poll', 'inline-popup', 'open-extension', 'open-shared-extension', 'permission-inventory', 'recording', 'reload-studio', 'selected-tab-control', 'selected-tab-observations', 'workspace-registration'], preferences: { showPointer: true, closeAgentTabs: false, background: true } }
         : { token };
       assert.equal(options.body, JSON.stringify(expected));
       assert.equal(options.method, 'POST');
@@ -821,7 +824,7 @@ test('forgetting during a poll discards even a late successful response', async 
   assert.deepEqual(h.opened, []);
 });
 
-test('registration retries offline and only advertises availability after a share ends', async () => {
+test('registration retries offline and accepts owner commands during a selected share', async () => {
   const actions = [];
   const h = createHarness({ fetch: async url => {
     const action = url.split('/').pop();
@@ -848,7 +851,7 @@ test('registration retries offline and only advertises availability after a shar
   await h.pair();
   try {
     await h.poll();
-    assert.deepEqual(actions, ['register', 'register', 'pair']);
+    assert.deepEqual(actions, ['register', 'register', 'pair', 'poll']);
   } finally { await h.revoke(); }
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(actions.at(-1), 'poll');
@@ -1191,16 +1194,20 @@ test('live input binds to preview URL, dimensions and Chrome document and respec
     localName: 'textarea', closest: () => null, getRootNode: () => ({}), getAttribute: () => null,
     matches: selector => selector.startsWith('textarea'),
   };
-  const h = createHarness({ runScript({ target, func, args }) {
+  const h = createHarness({ debugCommand(name, params) {
+    if (name === 'Page.getNavigationHistory') return {
+      currentIndex: 2, entries: [
+        { id: 11, url: url + '/older', title: 'Older' }, { id: 12, url: url + '/prev' },
+        { id: 13, url }, { id: 14, url: 'https://example.test/private' },
+      ],
+    };
+    if (name === 'Page.navigateToHistoryEntry') events.push(params.entryId);
+    if (name === 'Page.reload') events.push('reload');
+  }, runScript({ target, func, args }) {
     assert.equal(target.tabId, 9);
     assert.equal(target.documentIds[0], 'doc');
     return [{ documentId: 'doc', result: vm.runInNewContext('(' + func + ')(...args)', {
-      args, location: { href: url, reload: () => events.push('reload') },
-      navigation: {
-        currentEntry: { index: 1 },
-        entries: () => [{ key: 'back', url: url + '/prev' }, { key: 'here', url }, { key: 'forward', url: 'https://example.test/private' }],
-        traverseTo: key => events.push(key),
-      }, innerWidth: liveWidth, innerHeight: 900, window: { scrollBy: event => events.push(event) },
+      args, location: { href: url }, innerWidth: liveWidth, innerHeight: 900, window: { scrollBy: event => events.push(event) },
       getComputedStyle: () => ({}),
       document: {
         elementFromPoint: () => field, activeElement: field,
@@ -1225,6 +1232,7 @@ test('live input binds to preview URL, dimensions and Chrome document and respec
   assert.deepEqual(h.nativeCalls.slice(0, 2).map(v => v.type), ['mousePressed', 'mouseReleased']);
   assert.equal(h.pointers.length, 0, 'the viewer must never add a DOM cursor');
   assert.equal(socket.sent.at(-1).activity, undefined, 'human preview input is not agent activity');
+  assert.equal(await send('act', { ...click, type: 'insert_text', value: 'abc', url: url + '/other' }), 'denied');
   assert.equal(await send('act', { ...click, type: 'insert_text', value: 'abc' }), 'action_complete');
   assert.equal(h.nativeCalls[2].text, 'abc');
   assert.equal(await send('act', { ...click, type: 'press_key', value: 'Escape' }), 'action_complete');
@@ -1256,11 +1264,22 @@ test('live input binds to preview URL, dimensions and Chrome document and respec
   assert.equal(await history('go-forward'), 'denied');
   assert.equal(await history('invalid'), 'denied');
   assert.equal(await history('go-back'), 'action_complete');
-  assert.equal(events[0], 'back');
+  assert.equal(events[0], 12);
   assert.equal(await history('reload'), 'denied');
   assert.equal(await send('preview'), 'previewed');
   assert.equal(await history('reload'), 'action_complete');
   assert.equal(events[1], 'reload');
+  assert.equal(await send('act', {type: 'navigation-history'}), 'action_complete');
+  const menu = socket.sent.at(-1).history;
+  assert.equal(menu.currentIndex, 2);
+  assert.equal(menu.entries.length, 3);
+  assert.equal(menu.entries[0].title, 'Older');
+  const select = entryId => send('act', { type: 'history', value: 'traverse', entryId });
+  assert.equal(await select('9/13/14'), 'denied');
+  assert.equal(await select('9/12/11'), 'denied');
+  assert.equal(await select(menu.entries[0].id), 'action_complete');
+  assert.equal(await send('act', {type: 'history', value: 'go-back'}), 'action_complete');
+  assert.deepEqual(events.slice(2), [11, 12]);
   await send('handoff');
   assert.equal(await send('act', click), 'denied');
   await h.revoke();
@@ -1460,11 +1479,15 @@ for (const revokeDuringAttach of [false, true]) {
 for (const reuse of [false, true]) test('registered host opens a fresh background tab, reuse group: ' + reuse, async () => {
   const url = source + '/chrome-tab.html#agent';
   const host = { source, api, token, agentTabs: true };
-  let paired, created, group, title, ready, pollBody;
+  let paired, created, group, title, ready, pollBody, ack, command;
   const h = createHarness({ local: { host }, fetch: async (endpoint, init) => {
     if (endpoint.endsWith('/poll')) {
       pollBody = JSON.parse(init.body);
-      return { status: 200, json: async () => ({ ...hostRequest(h), destination: 'agent-tab' }) };
+      return { status: 200, json: async () => command || ({ ...hostRequest(h), destination: 'agent-tab' }) };
+    }
+    if (endpoint.endsWith('/ack')) {
+      ack = JSON.parse(init.body);
+      return {status:204};
     }
     if (endpoint.endsWith('/ready')) {
       ready = JSON.parse(init.body);
@@ -1500,8 +1523,20 @@ for (const reuse of [false, true]) test('registered host opens a fresh backgroun
     assert.deepEqual(title, reuse ? undefined : [25, 'Vrooli']);
     assert.equal(paired.id, 43);
     assert.deepEqual(pollBody, { token, agent_tabs: true, extension_version: manifest.version,
-      protocol_versions: ['1'], capabilities: ['agent-tab', 'close-tabs', 'host-poll', 'permission-inventory', 'recording', 'selected-tab-control', 'selected-tab-observations', 'workspace-registration'] });
+      protocol_versions: ['1'], capabilities: ['agent-tab', 'close-tabs', 'host-inventory', 'host-poll', 'inline-popup', 'open-extension', 'open-shared-extension', 'permission-inventory', 'recording', 'reload-studio', 'selected-tab-control', 'selected-tab-observations', 'workspace-registration'], preferences: { showPointer: true, closeAgentTabs: false, background: true } });
     assert.deepEqual(ready, {token, session_id:'session'});
+    command = { request_id:'close', destination:'close-tab', tab_id:43 };
+    await h.poll();
+    assert.equal(pollBody.session_id, 'session');
+    assert.equal(pollBody.agent_tabs, undefined);
+    assert.equal(h.tabRemoveCalls, 0);
+    command = { request_id:'popup', destination:'open-extension', studio_id:'session', extension_id:h.chrome.runtime.id };
+    h.chrome.tabs.get = async id => ({ id, url, groupId:25, active:true, windowId:8 });
+    h.chrome.windows = { update: async () => {} };
+    h.setQueryOverride(async () => [await h.chrome.tabs.get(43)]);
+    h.chrome.action.openPopup = async ({windowId}) => assert.equal(windowId,8);
+    await h.poll();
+    assert.deepEqual(ack, {token, request_id:'popup', outcome:'accepted'});
     assert.equal((await h.message({type: 'SELECTED_TAB_STATUS'})).agentTab, true);
     assert.equal((await h.message({type:'SET_AGENT_TABS', source:'http://localhost:9999', enabled:false})).ok, false);
     assert.equal((await h.message({type:'SET_AGENT_TABS', source, enabled:false})).ok, true);
@@ -2168,7 +2203,7 @@ test('cross-site navigation under a broader grant still invalidates prior page r
   assert.equal(h.nativeCalls.length, 0);
 });
 
-test('a cancelled hidden hover restores emulation before abandoning the reference', async t => {
+test('a hover cancelled at target confirmation never enables focus emulation', async t => {
   const { h, act, probe } = await controlsHarness(t, { background: true });
   const changes = [];
   const original = h.chrome.debugger.sendCommand;
@@ -2178,7 +2213,7 @@ test('a cancelled hidden hover restores emulation before abandoning the referenc
   };
   probe(query => { if (query.confirm) h.commit(h.tabState.url); });
   assert.equal((await act('e1', { type: 'hover' })).type, 'denied');
-  assert.deepEqual(changes, [true, false]);
+  assert.deepEqual(changes, []);
   assert.equal(h.nativeCalls.length, 0);
 });
 
@@ -2410,6 +2445,41 @@ test('a reload refused by the host is acknowledged instead of reported as delive
   }
 });
 
+test('owner confirmation ends only the same selected share and never interrupts protected work', async () => {
+  const acks = [];
+  const h = createHarness({ route: async (url, init) => {
+    acks.push(JSON.parse(init.body));
+    return { ok: true };
+  } });
+  const reload = async (request_id, stop_share_id) => {
+    await h.deliverRequest({ destination: 'reload-extension', request_id, stop_share_id }, { api, token });
+    return acks.at(-1);
+  };
+  try {
+    const socket = await h.pair();
+    assert.equal((await reload('first')).reason, 'sharing');
+    assert.equal(socket.readyState, MockSocket.OPEN);
+    h.session.pending = { expiresAt: h.now + 5000 };
+    assert.equal((await reload('second', 'first')).reason, 'busy');
+    delete h.session.pending;
+    h.session.localRecording = { expiresAt: h.now + 5000, recording: { state: 'recording' } };
+    assert.equal((await reload('third', 'first')).reason, 'busy');
+    delete h.session.localRecording;
+    h.markAgentTab();
+    assert.equal((await reload('fourth', 'first')).reason, 'busy');
+    assert.equal(socket.readyState, MockSocket.OPEN);
+    await h.revoke();
+    const replacement = await h.pair();
+    assert.equal((await reload('fifth', 'first')).reason, 'sharing');
+    assert.equal(replacement.readyState, MockSocket.OPEN);
+    assert.equal((await reload('sixth', 'fifth')).outcome, 'accepted');
+    assert.equal(replacement.readyState, 3);
+    assert.equal(h.local.reloadRequestId, 'sixth');
+    await new Promise(resolve => setTimeout(resolve, 100));
+    assert.equal(h.reloadCalls(), 1);
+  } finally { await h.revoke(); }
+});
+
 test('an active share refuses an external reload request', async () => {
   const h = createHarness();
   await h.pair();
@@ -2538,4 +2608,305 @@ test('an explicit device-control close_tab revoke closes the dedicated agent tab
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(socket.readyState, 3);
   assert.equal(h.tabRemoveCalls, 1);
+});
+
+test('preview fallback reports decoded JPEG dimensions and releases stalled waits', async () => {
+  const context = {
+    atob, Blob, clearTimeout, setTimeout, TabDeadlineError: class extends Error {},
+    chrome: { debugger: { sendCommand: async () => { throw new Error('surface unavailable'); } } },
+    tabDeadline: promise => promise, leaseIsLive: () => true,
+    createImageBitmap: async () => ({ width: 800, height: 450, close() {} }),
+  };
+  vm.runInNewContext(fs.readFileSync(path.join(path.dirname(workerPath), 'capture.js'), 'utf8'), context);
+  const lease = {};
+  await Promise.all([context.waitForScreencastFrame(lease, 1), context.waitForScreencastFrame(lease, 1)]);
+  assert.equal(lease.screencastWaiters.length, 0);
+  lease.screencastImage = { data: 'YWJj', width: 3200, height: 1800 };
+  const shot = await context.captureFrame(lease, {});
+  assert.equal(shot.width, 800);
+  assert.equal(shot.height, 450);
+});
+
+test('owner popup preference writes are scoped and acknowledged from Chrome storage', async () => {
+  for (const key of ['showPointer', 'agentTabsAllowed']) {
+    let sent = false;
+    const acks = [];
+    const h = createHarness({ local: { host: { source, api: 'http://127.0.0.1:8888', token: 'a'.repeat(64) } },
+      fetch: async (url, init) => {
+        if (url.endsWith('/hosts/poll') && !sent) {
+          sent = true;
+          return { status: 200, ok: true, json: async () => ({
+            request_id: 'settings', destination: 'preference', preference: { key, value: false },
+          }) };
+        }
+        if (url.endsWith('/hosts/ack')) acks.push(JSON.parse(init.body));
+        return { status: 204, ok: true };
+      } });
+    try {
+      await h.poll();
+      if (key === 'showPointer') {
+        assert.equal(h.local.showPointer, false);
+        assert.deepEqual(acks[0].preferences, { showPointer: false, closeAgentTabs: false, background: true });
+      } else {
+        assert.equal(h.local.agentTabsAllowed, undefined);
+        assert.equal(acks.length, 0);
+      }
+    } finally { await h.message({ type: 'FORGET_HOST', source }); }
+  }
+});
+
+test('an admitted click reports its original contact when release immediately navigates', async t => {
+  const { h, socket } = await controlsHarness(t);
+  const original = h.chrome.debugger.sendCommand;
+  h.chrome.debugger.sendCommand = async (target, name, params) => {
+    const response = await original(target, name, params);
+    if (params.type === 'mouseReleased') h.commit('https://example.test/public/next');
+    return response;
+  };
+  socket.serverSend({type:'act', request_id:'click', present:true, action:{type:'click',ref:'e1'}});
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(socket.sent.at(-1).activity?.kind,'click');
+});
+
+test('remote handoff only pairs the exact active Studio tab and never opens a replacement', async t => {
+  const h = createHarness();
+  t.after(() => h.revoke());
+  const host = { source, api:'http://127.0.0.1:8888', token:'a'.repeat(64) };
+  const request = { ...hostRequest(h), destination:'shared-tab', studio_id:'session-1' };
+  await h.deliverRequest(request,host);
+  assert.equal(h.grantCount,0);
+  await h.deliverRequest({ ...request, destination:'share-tab', tab_id:9,
+    studio_code:'studio-123', studio_origin:request.bridge_origin },host);
+  assert.equal(h.grantCount,1);
+  await h.deliverRequest({ ...request, studio_id:'session-other' },host);
+  assert.equal(h.grantCount,1);
+  await h.deliverRequest(request,host);
+  assert.equal(h.grantCount,2);
+  assert.equal(h.tabCreateCalls,0);
+  assert.equal(h.sockets.length,2);
+  assert.equal(h.sockets[0].readyState,3);
+  assert.equal(h.sockets[1].readyState,1);
+});
+
+test('host inventory proves absence only with management and filters unrelated extensions', async () => {
+  const self = { id: 'offokopcpedbcbhcpgfclbhgnibkjeem', version: manifest.version, enabled: true };
+  const companion = { id: 'glkbmfelkldgpbiogkcbagnifkiedgkb', version: '1.2.0', enabled: false };
+  let allowed = false, reads = 0;
+  const list = [self, { id: 'other' }];
+  const context = { chrome: {
+    runtime: { id: self.id, getManifest: () => manifest },
+    permissions: { contains: async () => allowed },
+    management: { getAll: async () => { reads++; return list; } },
+  } };
+  for (const name of ['companions.js', 'contract.js']) {
+    vm.runInNewContext(fs.readFileSync(path.join(path.dirname(workerPath), name), 'utf8'), context);
+  }
+  const read = async () => JSON.parse(JSON.stringify(await context.bridgeHostInventory()));
+  assert.deepEqual(await read(), { inventory_status: 'partial', extension_inventory: [self] });
+  Object.assign(context, { setTimeout, clearTimeout });
+  context.chrome.runtime.sendMessage = async (id, message) => {
+    if (message.type === 'vrooli.extension.describe' && id === companion.id) return { id, version: companion.version };
+  };
+  assert.deepEqual(await read(), { inventory_status: 'partial', extension_inventory: [self, { ...companion, enabled: true }] });
+  context.chrome.runtime.sendMessage = async () => ({ id: 'other', version: '1' });
+  assert.deepEqual((await read()).extension_inventory, [self]);
+  assert.equal(reads, 0);
+  allowed = true;
+  assert.deepEqual(await read(), { inventory_status: 'complete', extension_inventory: [self] });
+  list.push({ ...companion, permissions: ['storage'] });
+  assert.deepEqual(await read(), { inventory_status: 'complete', extension_inventory: [self, companion] });
+  context.chrome.management.getAll = async () => { throw Error('revoked'); };
+  assert.equal((await read()).inventory_status, 'partial');
+});
+
+test('host polls negotiate inventory and recover after a server downgrade', async () => {
+  const polls = [];
+  const h = createHarness({ local: { host: { source, api: 'http://127.0.0.1:8888', token: 'a'.repeat(64) } },
+    fetch: async (url, init) => {
+      if (url.endsWith('/hosts/poll')) polls.push(JSON.parse(init.body));
+      if (polls.length === 2) return { status: 400, ok: false };
+      return { status: 204, ok: true, headers: { get: key => key === 'X-Vrooli-Host-Inventory' ? '1' : null } };
+    } });
+  try {
+    await h.poll();
+    await h.poll();
+    await h.poll();
+    assert.deepEqual(polls.map(p => p.inventory_status), [undefined, 'partial', undefined]);
+    assert.equal(h.managementCalls, 1);
+  } finally {
+    await h.message({ type: 'FORGET_HOST', source });
+  }
+});
+
+test('host popup commands acknowledge only successful first-party popup opens', async () => {
+  const acks = [];
+  const h = createHarness({ route: async (url, init) => {
+    acks.push(JSON.parse(init.body));
+    return { ok: true };
+  } });
+  const open = async extension_id => {
+    await h.deliverRequest({ destination: 'open-extension', request_id: 'popup', extension_id }, { api, token });
+    return acks.at(-1).outcome;
+  };
+  let own = 0;
+  h.chrome.runtime.id = 'offokopcpedbcbhcpgfclbhgnibkjeem';
+  h.chrome.action.openPopup = async () => own++;
+  assert.equal(await open(h.chrome.runtime.id), 'accepted');
+  assert.equal(own, 1);
+  const companion = 'glkbmfelkldgpbiogkcbagnifkiedgkb';
+  const calls = [];
+  h.chrome.runtime.sendMessage = async (id, message) => {
+    calls.push([id, message.type]);
+    return { ok: true };
+  };
+  assert.equal(await open('a'.repeat(32)), 'refused');
+  assert.equal(await open(companion), 'accepted');
+  assert.deepEqual(calls, [[companion, 'vrooli.extension.openPopup']]);
+  h.chrome.runtime.sendMessage = async () => { throw Error('uninstalled'); };
+  assert.equal(await open(companion), 'refused');
+});
+
+test('a desktop popup follows only the exact live Studio tab, even when Chrome has another window selected', async t => {
+  const acks = [];
+  const h = createHarness({ route: async (_, init) => { acks.push(JSON.parse(init.body)); return { ok:true }; } });
+  t.after(() => h.revoke());
+  const host = { source, api, token };
+  const request = { ...hostRequest(h), studio_id: 'session-1' };
+  const tab = { ...h.tabState, active: false, windowId: 17 };
+  h.chrome.tabs.get = async () => tab;
+  await h.deliverRequest({ ...request, destination:'share-tab', tab_id:tab.id,
+    studio_code:'studio-123', studio_origin:request.bridge_origin },host);
+  const calls = [];
+  h.chrome.tabs.update = async (id, opts) => calls.push(['activate', id, opts.active]);
+  h.chrome.windows = { update: async (id, opts) => calls.push(['focus', id, opts.focused]) };
+  h.chrome.tabs.query = async () => [tab];
+  h.chrome.runtime.sendMessage = async (id, message) => {
+    calls.push(['popup', id, message.windowId, message.tabId]);
+    return {ok:true};
+  };
+  const extension_id = 'glkbmfelkldgpbiogkcbagnifkiedgkb';
+  const open = { ...request, destination:'open-extension', extension_id };
+  await h.deliverRequest({ ...open, studio_id:'other' },host);
+  assert.equal(acks.at(-1).reason,'popup_target_changed');
+  assert.deepEqual(calls, []);
+  await h.deliverRequest(open,host);
+  assert.equal(acks.at(-1).outcome,'accepted');
+  assert.deepEqual(calls, [['activate',9,true],['focus',17,true],['popup',extension_id,17,9]]);
+  h.chrome.tabs.query = async () => [h.otherTabState];
+  await h.deliverRequest(open,host);
+  assert.equal(acks.at(-1).reason,'popup_target_changed');
+  assert.equal(calls.filter(([type]) => type === 'popup').length,1);
+});
+
+for (const scenario of ['resume', 'different document', 'no server key', 'different registration', 'expired', 'protected page', 'server revoked']) {
+  test('Studio reload uses one-time host key and same document proof: ' + scenario, async t => {
+    const host = { source, api, token };
+    let ack;
+    const inspect = () => [{documentId:'selected',result: scenario === 'protected page'
+      ? {private:true} : {origin:'https://example.test'}}];
+    const h = createHarness({ inspect, route: async (_, init) => { ack = JSON.parse(init.body); return { ok:true }; } });
+    t.after(() => h.revoke());
+    const request = { ...hostRequest(h), studio_id:'session-1' };
+    await h.deliverRequest({ ...request, destination:'share-tab', tab_id:9, studio_code:'studio-123', studio_origin:request.bridge_origin },host);
+    const socket = h.sockets[0];
+    const reload = { ...request, destination:'reload-extension' };
+    await h.deliverRequest({ ...reload, studio_id:'stale' },host);
+    assert.equal(ack.outcome,'refused');
+    assert.equal(h.reloadCalls(),0);
+    await h.deliverRequest(reload,host);
+    assert.equal(socket.readyState,MockSocket.OPEN);
+    assert.equal(socket.sent.some(msg => msg.type === 'revoke'),false);
+    if (scenario === 'protected page') {
+      assert.equal(h.reloadCalls(),0);
+      assert.equal(ack.outcome,'refused');
+      return;
+    }
+    assert.equal(h.reloadCalls(),1);
+    assert.equal(ack.outcome,'accepted');
+    assert.equal(atob(ack.handoff_key).length,32);
+    assert.equal(h.local.reloadRequestId,undefined);
+    const saved = JSON.stringify(h.local);
+    assert.ok(!saved.includes(ack.handoff_key));
+    assert.doesNotMatch(saved,/ticket=|lease-1|session-1|selected|example.test/);
+    const polls = [];
+    let key = ack.handoff_key;
+    const local = { ...JSON.parse(saved), host: scenario === 'different registration' ? { ...host, token:'b'.repeat(64) } : host };
+    const next = createHarness({ local, denyLease: scenario === 'server revoked', inspect: () => [{documentId:scenario === 'different document' ? 'new' : 'selected',
+      result:{origin:'https://example.test'}}], fetch: async (url, init) => {
+      const body = JSON.parse(init.body);
+      if (url.endsWith('/hosts/poll')) {
+        polls.push(body);
+        if (body.handoff_request_id) {
+          const handoff_key = key;
+          key = undefined;
+          if (scenario === 'no server key') return {ok:false,status:409};
+          return {ok:true,status:200,json:async () => ({handoff_key})};
+        }
+      }
+      return {ok:true,status:204};
+    } });
+    if (scenario === 'expired') next.now += 16000;
+    t.after(async () => { await next.message({ type:'FORGET_HOST', source }); await next.revoke(); });
+    await next.poll();
+    assert.equal(local.studioReload,undefined);
+    assert.deepEqual(polls[0],{token:local.host.token,handoff_request_id:request.request_id});
+    const restored = scenario === 'resume';
+    assert.equal(next.sockets.length,restored || scenario === 'server revoked' ? 1 : 0);
+    assert.equal(next.grantCount,0);
+    assert.equal((await next.message({type:'SELECTED_TAB_STATUS'})).sharing,restored);
+    assert.equal(polls[1].reload_request_id,restored ? request.request_id : undefined);
+    assert.equal(polls[1].studio_id,restored ? request.studio_id : undefined);
+    if (restored) {
+      assert.equal(next.sockets[0].sent[0].lease_receipt,'lease-1');
+      assert.equal(next.sockets[0].sent[0].document_id,'selected');
+      assert.equal(next.sockets[0].sent[0].tab_id,'9');
+    }
+  });
+}
+
+test('inline actions stay bound to the live background share and only the shown action can run once', async t => {
+  let ack;
+  const h = createHarness({ route: async (_, init) => { ack = JSON.parse(init.body); return { ok:true }; } });
+  t.after(() => h.revoke());
+  const host = { source, api, token };
+  const request = { ...hostRequest(h), studio_id: 'session-1' };
+  h.chrome.tabs.get = async () => ({ ...h.tabState, active:false, windowId:17 });
+  await h.deliverRequest({ ...request, destination:'share-tab', tab_id:9,
+    studio_code:'studio-123', studio_origin:request.bridge_origin },host);
+  const send = async (extension_id, action = 'open', studio_id = request.studio_id) => {
+    await h.deliverRequest({ ...request, destination:'open-extension', extension_id, studio_id, popup_command:{ action } },host);
+    return ack;
+  };
+  const own = h.chrome.runtime.id;
+  const companion = 'glkbmfelkldgpbiogkcbagnifkiedgkb';
+  assert.equal((await send(own,'open','other')).reason,'popup_target_changed');
+  assert.equal((await send('unknown')).outcome,'refused');
+  const hide = (await send(own)).popup_state.actions[0];
+  assert.equal(hide.label,'Hide agent actions');
+  assert.equal((await send(own, 'hide')).outcome,'refused');
+  assert.equal((await send(companion,hide.id)).outcome,'refused');
+  assert.equal((await send(own,hide.id)).popup_state.actions[0].label,'Show agent actions');
+  assert.equal(h.local.showPointer,false);
+  assert.equal((await send(own,hide.id)).outcome,'refused');
+
+  const calls = [];
+  h.chrome.runtime.sendMessage = async (id, message) => {
+    calls.push([id, message.type, message.studioId, message.tabId, message.windowId, message.action]);
+    return { ok:true, popup_state:{title:'Example', message:'Ready', secret:'omit', actions:[{id:'choose',label:'Choose', secret:'omit'}]} };
+  };
+  const view = (await send(companion)).popup_state;
+  assert.equal(JSON.stringify(ack).includes('omit'),false);
+  assert.equal((await send(companion,view.actions[0].id)).outcome,'accepted');
+  assert.deepEqual(calls,['open','choose'].map(action =>
+    [companion,'vrooli.extension.inlinePopup','session-1',9,17,action]));
+  const stale = ack.popup_state.actions[0].id;
+  h.commit(h.tabState.url);
+  assert.equal((await send(companion,stale)).reason,'popup_target_changed');
+  assert.equal(calls.length,2);
+  h.chrome.runtime.sendMessage = async () => {
+    h.commit(h.tabState.url);
+    return { ok:true, popup_state:view };
+  };
+  assert.equal((await send(companion)).reason,'popup_target_changed');
+  assert.equal(ack.popup_state,undefined);
 });

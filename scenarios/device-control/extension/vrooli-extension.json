@@ -7,9 +7,14 @@
   "capabilities": [
     "agent-tab",
     "close-tabs",
+    "host-inventory",
     "host-poll",
+    "inline-popup",
+    "open-extension",
+    "open-shared-extension",
     "permission-inventory",
     "recording",
+    "reload-studio",
     "selected-tab-control",
     "selected-tab-observations",
     "workspace-registration"

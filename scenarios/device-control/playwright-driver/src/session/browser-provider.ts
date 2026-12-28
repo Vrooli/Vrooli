@@ -1,3 +1,4 @@
+import { isWorkspaceTarget } from './workspace-scope';
 import type { Browser } from 'playwright-core';
 import type { SessionSpec } from '../types';
 import { InvalidInstructionError } from '../utils/errors';
@@ -8,6 +9,13 @@ import type { BrowserManager } from './browser-manager';
 export function resolveBrowserProvider(input: SessionSpec) {
   const { hosted_endpoint: endpoint, browser_backend: backend = 'managed', ...common } = input;
   const spec = { ...common, browser_backend: backend };
+  if (spec.workspace_extensions !== undefined && (
+    backend !== 'managed' || !isWorkspaceTarget({ spec }) || spec.reuse_mode !== 'fresh' ||
+    spec.permission_profile || spec.app_target || !spec.workspace_extensions ||
+    Object.keys(spec.workspace_extensions).length === 0 ||
+    Object.entries(spec.workspace_extensions).some(([id, digest]) =>
+      !/^[a-p]{32}$/.test(id) || typeof digest !== 'string' || !/^[a-f0-9]{64}$/.test(digest))
+  )) throw new InvalidInstructionError('Pinned workspace extensions require a private managed target');
   if (!['managed', 'installed', 'browserbase'].includes(backend)) {
     throw new InvalidInstructionError('Unsupported browser backend');
   }

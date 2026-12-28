@@ -178,3 +178,34 @@ func TestWorkspaceAgentDesktopUsesOrdinaryIdentityAndSingleFrame(t *testing.T) {
 	require.Error(t, call("swipe", "--x", "0", "--y", "0", "--width", "2", "--height", "2", "--end-x", "1", "--end-y", "1", "--duration-ms", "100"))
 	require.Empty(t, inputs)
 }
+
+func TestDesktopAttachExplainsLocalEntryOnlyForMissingIdentity(t *testing.T) {
+	for _, code := range []string{"agent_identity_required", "owner_approval_pending", "agent_turn_refused"} {
+		t.Run(code, func(t *testing.T) {
+			app := cliapptest.NewTestApp(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path == "/health" {
+					_, _ = w.Write([]byte(`{"status":"healthy"}`))
+					return
+				}
+				assert.Equal(t, "/api/v1/device/targets/host-desktop/agent/attach", r.URL.Path)
+				w.Header().Set("Content-Type", "application/json")
+				if code == "agent_identity_required" {
+					w.WriteHeader(http.StatusUnauthorized)
+				} else {
+					w.WriteHeader(http.StatusForbidden)
+				}
+				_, _ = w.Write([]byte(`{"code":"` + code + `","message":"reviewed turn unavailable"}`))
+			}))
+			app.SetCommandsWithSubgroups(nil, []cliapp.SubcommandGroup{AgentGroup(app)})
+			err := app.CLI.Run([]string{"agent", "attach", desktopTarget, "--json"})
+			require.ErrorContains(t, err, "reviewed turn unavailable")
+			require.ErrorContains(t, err, code)
+			const local = "device-control agent-session create host-desktop"
+			if code == "agent_identity_required" {
+				require.ErrorContains(t, err, local)
+			} else {
+				require.NotContains(t, err.Error(), local)
+			}
+		})
+	}
+}

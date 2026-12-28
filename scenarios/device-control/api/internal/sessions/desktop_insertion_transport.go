@@ -24,20 +24,38 @@ func (s *desktopRPC) SelectFocusedInsertion(ctx context.Context, request *connec
 	}), nil
 }
 
-func (s *desktopRPC) InsertFocusedText(ctx context.Context, request *connect.Request[desktopv1.InsertFocusedTextRequest]) (*connect.Response[desktopv1.InsertFocusedTextResponse], error) {
-	lease, err := leaseFromWire(request.Msg.GetLease())
+func (s *desktopRPC) focusedEdit(ctx context.Context, wire *desktopv1.Lease, selected string, edit DesktopFocusedEdit) error {
+	lease, err := leaseFromWire(wire)
 	if err != nil {
-		return nil, DesktopRPCError(err)
+		return DesktopRPCError(err)
 	}
-	id, err := uuid.Parse(request.Msg.GetSelectionId())
-	if err != nil || id == uuid.Nil || request.Msg.GetSelectionId() != id.String() {
-		return nil, DesktopRPCError(ErrDesktopAdmission)
+	edit.SelectionID, err = uuid.Parse(selected)
+	if err != nil || selected != edit.SelectionID.String() {
+		return DesktopRPCError(ErrDesktopAdmission)
 	}
-	if err := s.controller.InsertFocusedText(ctx, lease, id, request.Msg.GetText()); err != nil {
+	if err := s.controller.ApplyFocusedEdit(ctx, lease, edit); err != nil {
 		if errors.Is(err, ErrDesktopInsertionUnknown) {
-			return nil, connect.NewError(connect.CodeUnknown, ErrDesktopInsertionUnknown)
+			return connect.NewError(connect.CodeUnknown, ErrDesktopInsertionUnknown)
 		}
-		return nil, DesktopRPCError(err)
+		return DesktopRPCError(err)
+	}
+	return nil
+}
+
+func (s *desktopRPC) InsertFocusedText(ctx context.Context, request *connect.Request[desktopv1.InsertFocusedTextRequest]) (*connect.Response[desktopv1.InsertFocusedTextResponse], error) {
+	if err := s.focusedEdit(ctx, request.Msg.GetLease(), request.Msg.GetSelectionId(), DesktopFocusedEdit{Text: request.Msg.GetText()}); err != nil {
+		return nil, err
 	}
 	return connect.NewResponse(&desktopv1.InsertFocusedTextResponse{}), nil
+}
+
+func (s *desktopRPC) UndoFocusedInsertion(ctx context.Context, request *connect.Request[desktopv1.UndoFocusedInsertionRequest]) (*connect.Response[desktopv1.UndoFocusedInsertionResponse], error) {
+	undo, err := uuid.Parse(request.Msg.GetInsertionId())
+	if err != nil || undo == uuid.Nil || request.Msg.GetInsertionId() != undo.String() {
+		return nil, DesktopRPCError(ErrDesktopAdmission)
+	}
+	if err := s.focusedEdit(ctx, request.Msg.GetLease(), request.Msg.GetSelectionId(), DesktopFocusedEdit{UndoID: undo}); err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&desktopv1.UndoFocusedInsertionResponse{}), nil
 }

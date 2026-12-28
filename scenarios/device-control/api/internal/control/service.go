@@ -18,6 +18,7 @@ import (
 	devicedomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/devices"
 	internalflows "github.com/vrooli/vrooli/scenarios/device-control/api/internal/flows"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/routecapture"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/skills"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/usbonboarding"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/browsertarget"
@@ -108,6 +109,8 @@ type Service struct {
 	transportStates        map[string]transportState
 
 	anchors                 *internalflows.AnchorStore
+	skillCatalog            skills.Catalog
+	remoteStepHookBaseURL   func(context.Context) (string, error)
 	runs                    map[string]RunResult
 	flowRuns                map[string]Flow
 	runDevices              map[string]string
@@ -271,6 +274,7 @@ func newService(registry *strategyregistry.Registry, anchors *internalflows.Anch
 		transportStates:     map[string]transportState{},
 
 		anchors:            anchors,
+		skillCatalog:       skills.DefaultCatalog(),
 		runs:               map[string]RunResult{},
 		flowRuns:           map[string]Flow{},
 		runDevices:         map[string]string{},

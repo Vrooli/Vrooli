@@ -208,7 +208,7 @@ func TestAgentStartSerializesBooleanFlags(t *testing.T) {
 		t.Fatal("agent start command has no RunCtx handler")
 	}
 	ctx, err := cliapp.NewTestRunContextFromArgs(start.Args, []string{
-		"--goal", "observe the TV", "--device", "tv-1", "--skill-available", "--dry-run", "--ai-source", "own-key", "--planning-mode", "decide_accurate_controller", "--max-iterations", "3", "--max-duration-ms", "12000", "--expect-selected", "TV apps", "--expect-foreground-package", "com.example.tv", "--json",
+		"--goal", "observe the TV", "--device", "tv-1", "--skill-available", "--dry-run", "--ai-source", "own-key", "--planning-mode", "decide_accurate_controller", "--max-iterations", "3", "--max-duration-ms", "12000", "--expect-selected", "TV apps", "--expect-text", "Status: ready", "--expect-foreground-package", "com.example.tv", "--json",
 	}, core, &stdout, &stdout)
 	if err != nil {
 		t.Fatalf("parse context: %v", err)
@@ -300,7 +300,7 @@ type agentStartConnectFixture struct {
 
 func (f *agentStartConnectFixture) StartAgent(_ context.Context, request *connectrpc.Request[agentsv1.StartAgentRequest]) (*connectrpc.Response[agentsv1.StartAgentResponse], error) {
 	f.called = true
-	if request.Msg.GetGoal() != "observe the TV" || request.Msg.GetDeviceId() != "tv-1" || !request.Msg.GetSkillAvailable() || !request.Msg.GetDryRun() || request.Msg.GetExpectSelected() != "TV apps" || request.Msg.GetExpectForegroundPackage() != "com.example.tv" || request.Msg.GetAiSource() != "own-key" || request.Msg.GetPlanningMode() != "decide_accurate_controller" || request.Msg.GetMaxIterations() != 3 || request.Msg.GetMaxDurationMs() != 12000 || request.Header().Get("Authorization") != "Bearer device-control-api-token" || request.Header().Get("X-Vrooli-AI-Caller-Authorization") != "Bearer gateway-human-token" || request.Header().Get("X-Vrooli-AI-Consent-Grant") != "fixture-consent-receipt" {
+	if request.Msg.GetGoal() != "observe the TV" || request.Msg.GetDeviceId() != "tv-1" || !request.Msg.GetSkillAvailable() || !request.Msg.GetDryRun() || request.Msg.GetExpectSelected() != "TV apps" || request.Msg.GetExpectText() != "Status: ready" || request.Msg.GetExpectForegroundPackage() != "com.example.tv" || request.Msg.GetAiSource() != "own-key" || request.Msg.GetPlanningMode() != "decide_accurate_controller" || request.Msg.GetMaxIterations() != 3 || request.Msg.GetMaxDurationMs() != 12000 || request.Header().Get("Authorization") != "Bearer device-control-api-token" || request.Header().Get("X-Vrooli-AI-Caller-Authorization") != "Bearer gateway-human-token" || request.Header().Get("X-Vrooli-AI-Consent-Grant") != "fixture-consent-receipt" {
 		f.t.Fatalf("request = %+v headers=%v, want separate scenario/Gateway credentials and bounded options", request.Msg, request.Header())
 	}
 	agent, err := structpb.NewStruct(map[string]any{"id": "agent-1", "state": "completed", "goal_verified": true})

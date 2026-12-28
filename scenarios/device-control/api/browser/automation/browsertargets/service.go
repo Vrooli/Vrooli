@@ -36,41 +36,45 @@ const (
 )
 
 var (
-	ErrNotFound        = errors.New("browser target not found")
-	ErrOffline         = errors.New("browser target is offline")
-	ErrClaimed         = errors.New("browser target already has a driver")
-	ErrLease           = errors.New("browser target control lease is missing, expired or no longer current")
-	ErrViewportChanged = errors.New("browser target viewport changed before input could be applied")
-	ErrInputRejected   = errors.New("browser target refused this input")
-	ErrPrivateContent  = errors.New("browser target requires a private step in Chrome")
-	ErrInvalid         = errors.New("invalid browser target request")
-	ErrCreateConflict  = errors.New("browser target request already used with a different session profile")
-	ErrUnavailable     = errors.New("browser target provider is unavailable")
-	targetWorkflow     = uuid.NewSHA1(uuid.NameSpaceURL, []byte("bas:browser-targets"))
+	ErrNotFound         = errors.New("browser target not found")
+	ErrOffline          = errors.New("browser target is offline")
+	ErrClaimed          = errors.New("browser target already has a driver")
+	ErrLease            = errors.New("browser target control lease is missing, expired or no longer current")
+	ErrViewportChanged  = errors.New("browser target viewport changed before input could be applied")
+	ErrHistoryExtension = errors.New("history_extension_outdated")
+	ErrInputRejected    = errors.New("browser target refused this input")
+	ErrPrivateContent   = errors.New("browser target requires a private step in Chrome")
+	ErrInvalid          = errors.New("invalid browser target request")
+	ErrCreateConflict   = errors.New("browser target request already used with a different session profile")
+	ErrUnavailable      = errors.New("browser target provider is unavailable")
+	targetWorkflow      = uuid.NewSHA1(uuid.NameSpaceURL, []byte("bas:browser-targets"))
 )
 
 type Target struct {
-	HostedUntil        *time.Time `json:"-"`
-	RestoreFailed      bool       `json:"restore_failed,omitempty"`
-	Provider           string     `json:"provider"`
-	ID                 uuid.UUID  `json:"id"`
-	Name               string     `json:"name"`
-	IsDefault          bool       `json:"is_default"`
-	Availability       string     `json:"availability"`
-	Driver             string     `json:"driver"`
-	ControlID          string     `json:"control_id,omitempty"`
-	AgentRunID         string     `json:"agent_run_id,omitempty"`
-	ReturnToRunID      string     `json:"return_to_run_id,omitempty"`
-	LeaseID            string     `json:"lease_id,omitempty"`
-	LeaseExpires       *time.Time `json:"lease_expires_at,omitempty"`
-	URL                string     `json:"url,omitempty"`
-	SessionProfileName string     `json:"session_profile_name,omitempty"`
+	ManagedExtensions  map[string]string `json:"managed_extensions,omitzero"`
+	HostedUntil        *time.Time        `json:"-"`
+	RestoreFailed      bool              `json:"restore_failed,omitempty"`
+	Provider           string            `json:"provider"`
+	ID                 uuid.UUID         `json:"id"`
+	Name               string            `json:"name"`
+	IsDefault          bool              `json:"is_default"`
+	Availability       string            `json:"availability"`
+	Driver             string            `json:"driver"`
+	ControlID          string            `json:"control_id,omitempty"`
+	AgentRunID         string            `json:"agent_run_id,omitempty"`
+	ReturnToRunID      string            `json:"return_to_run_id,omitempty"`
+	LeaseID            string            `json:"lease_id,omitempty"`
+	LeaseExpires       *time.Time        `json:"lease_expires_at,omitempty"`
+	URL                string            `json:"url,omitempty"`
+	SessionProfileName string            `json:"session_profile_name,omitempty"`
 }
 
 type browser interface {
 	ID() string
 	OwnerIdentity() (string, string)
 	InitialDriverPageID() string
+	FirstPartyExtensions() map[string]string
+	WorkspaceExtensionAction(context.Context, string, string, map[string]any) (json.RawMessage, error)
 	ReusedOnAdmission() bool
 	GetFrame(context.Context, string) (*driver.GetFrameResponse, error)
 	GetNavigationState(context.Context, string) (*driver.NavigationStateResponse, error)
@@ -116,11 +120,12 @@ type runtimeTarget struct {
 }
 
 type Service struct {
-	workspaceIdle time.Duration
-	repository    func(string) profiles.Repository
-	start         func(context.Context, session.Spec) (browser, error)
-	now           func() time.Time
-	log           *logrus.Logger
+	workspaceExtensions session.WorkspaceExtensions
+	workspaceIdle       time.Duration
+	repository          func(string) profiles.Repository
+	start               func(context.Context, session.Spec) (browser, error)
+	now                 func() time.Time
+	log                 *logrus.Logger
 
 	mu                     sync.Mutex
 	targets                map[uuid.UUID]*runtimeTarget
@@ -221,6 +226,7 @@ func profileTarget(owner string, id uuid.UUID, profile *profiles.SessionProfile)
 }
 
 func (t *runtimeTarget) describe(view Target, now time.Time) Target {
+	view.ManagedExtensions = nil
 	view.Availability, view.Driver = "offline", "idle"
 	if t.allocation != nil {
 		until := t.allocation.until
@@ -231,6 +237,7 @@ func (t *runtimeTarget) describe(view Target, now time.Time) Target {
 		view.URL = t.currentURL
 		view.RestoreFailed = t.restoreFailed
 		view.ControlID = t.controlID
+		view.ManagedExtensions = t.browser.FirstPartyExtensions()
 	}
 	if t.claim != nil {
 		if t.claim.run != nil {
@@ -368,6 +375,11 @@ func (s *Service) Open(ctx context.Context, owner string, id uuid.UUID) (Target,
 	return s.open(ctx, owner, profile)
 }
 
+// SetWorkspaceExtensions binds the artifact owner once at runtime assembly.
+func (s *Service) SetWorkspaceExtensions(owner session.WorkspaceExtensions) {
+	s.workspaceExtensions = owner
+}
+
 func (s *Service) open(ctx context.Context, owner string, profile *profiles.SessionProfile) (Target, error) {
 	id, err := uuid.Parse(string(profile.ID))
 	if err != nil {
@@ -406,8 +418,9 @@ func (s *Service) open(ctx context.Context, owner string, profile *profiles.Sess
 			return Target{}, ErrOffline
 		}
 		runtime, err := s.start(ctx, session.Spec{
-			ExecutionID: uuid.NewSHA1(id, []byte("managed-browser-runtime")),
-			WorkflowID:  targetWorkflow, Mode: session.ModeHybrid,
+			WorkspaceExtensions: s.workspaceExtensions,
+			ExecutionID:         uuid.NewSHA1(id, []byte("managed-browser-runtime")),
+			WorkflowID:          targetWorkflow, Mode: session.ModeHybrid,
 			ReuseMode: "fresh", BrowserBackend: managedProvider,
 			StorageState: profile.StorageState, BrowserProfile: profile.BrowserProfile,
 			Labels: map[string]string{"purpose": "managed-browser-target"},
@@ -593,6 +606,50 @@ func (t *runtimeTarget) release(ctx context.Context) error {
 	t.claim = nil
 	t.controlID = uuid.NewString()
 	t.returnTo = nil
+	return nil
+}
+
+// Remove retires an idle managed browser target: it closes the live browser,
+// deletes the persisted profile and drops retained history. A claimed target is
+// refused so an ephemeral benchmark session can never steal an operator's
+// browser. It is an internal lifecycle hook; the HTTP workspace contract keeps
+// target deletion out of the owner-facing surface.
+func (s *Service) Remove(ctx context.Context, owner string, id uuid.UUID) error {
+	if id == uuid.Nil || strings.TrimSpace(owner) == "" {
+		return ErrInvalid
+	}
+	state := s.lookup(owner, id)
+	if state != nil {
+		state.mu.Lock()
+		defer state.mu.Unlock()
+		if state.claim != nil {
+			return ErrClaimed
+		}
+		if err := state.closeBrowser(ctx); err != nil {
+			return err
+		}
+	}
+	repo := s.repository(owner)
+	profile, err := repo.Get(profiles.ProfileID(id.String()))
+	if err != nil {
+		return err
+	}
+	if profile == nil && state == nil {
+		return ErrNotFound
+	}
+	if profile != nil {
+		if err := repo.Delete(profile.ID); err != nil {
+			return err
+		}
+	}
+	s.mu.Lock()
+	if current := s.targets[id]; current == state {
+		delete(s.targets, id)
+	}
+	s.mu.Unlock()
+	if s.history.root != "" {
+		_ = os.RemoveAll(s.history.directory(owner, id))
+	}
 	return nil
 }
 

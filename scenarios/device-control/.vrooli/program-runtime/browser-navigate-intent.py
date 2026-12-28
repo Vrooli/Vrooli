@@ -39,7 +39,7 @@ learn.task(scope="device-control-usage", operation="device-control.browser-navig
                 "ai_source": ai_source, "observation_mode": observation_mode})
 
 envelope = {
-    "program": "device-control.browser-navigate-intent", "version": "5",
+    "program": "device-control.browser-navigate-intent", "version": "6",
     "status": "failed", "phase": "validate",
     "inputs": {"session": session or None, "prompt": prompt[:160], "max_steps": max_steps, "navigator": navigator or None,
                "model": model or None, "ai_source": ai_source, "observation_mode": observation_mode,
@@ -429,17 +429,11 @@ def step_report():
     envelope["phase"] = "report"
     # Completed navigation is not verification: only author-flow/smoke-flow assertions verify.
     status = "verified_success" if envelope["signals"].get("outcome") == "verified_success" else "failed" if envelope["signals"].get("outcome") in ("failed", "budget") else "unknown"
-    measurements = {"visual_reasoning_calls": int(envelope["signals"].get("step_count") or 0)} if envelope["signals"].get("step_count") is not None else {}
-    measurements["inference_calls"] = envelope["signals"].get("inference_calls")
-    measurements["inference_call_count"] = envelope["signals"].get("inference_call_count")
-    measurements["inference_source"] = ai_source
-    measurements["inference_source_policy_verified"] = envelope["signals"].get("inference_source_policy_verified")
-    measurements["observation_stages"] = envelope["signals"].get("observation_stages")
-    measurements["observation_ms_total"] = envelope["signals"].get("observation_ms_total")
-    measurements["inference_ms_total"] = envelope["signals"].get("inference_ms_total")
+    count = envelope["signals"].get("inference_call_count")
+    measurements = {"visual_reasoning_calls": count} if type(count) is int and 0 <= count <= 100000 else {}
     learn.outcome(status, envelope["evidence"], measurements=measurements or None)
     envelope["signals"]["learning"] = {"feedback_ref": learn.result("navigation", artifact={"kind": "navigation", "owner": "device-control", "id": envelope["signals"].get("navigation_id") or "unknown", "revision": "1"})}
-    print(envelope)
+    program.report(envelope)
     return None
 
 

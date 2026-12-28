@@ -213,7 +213,16 @@ func computeRecommendationsForContext(catalog Catalog, experiments []Experiment,
 				if left.SuccessRate != nil && right.SuccessRate != nil && *left.SuccessRate != *right.SuccessRate {
 					return *left.SuccessRate > *right.SuccessRate
 				}
-				return left.WallMS < right.WallMS
+				if left.AvgWallMS != right.AvgWallMS {
+					return left.AvgWallMS < right.AvgWallMS
+				}
+				if left.AvgCostMicros != right.AvgCostMicros {
+					return left.AvgCostMicros < right.AvgCostMicros
+				}
+				if left.Trials != right.Trials {
+					return left.Trials > right.Trials
+				}
+				return left.ConfigKey < right.ConfigKey
 			}
 			return better(*left.MetricMedian, *right.MetricMedian, item.Metric.Direction)
 		})

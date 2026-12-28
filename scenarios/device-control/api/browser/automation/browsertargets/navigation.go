@@ -3,7 +3,6 @@ package browsertargets
 import (
 	"context"
 	"errors"
-	"net/http"
 	"time"
 
 	"github.com/google/uuid"
@@ -20,7 +19,42 @@ type historyBrowser interface {
 }
 
 func (s *Service) NavigateHistory(ctx context.Context, owner string, id uuid.UUID, token string, operation driver.HistoryNavigation) (string, error) {
+	return s.navigateHistory(ctx, owner, id, token, operation, "")
+}
+
+func (s *Service) NavigationHistory(ctx context.Context, owner string, id uuid.UUID, token string) (*driver.NavigationHistory, error) {
+	var history *driver.NavigationHistory
+	err := s.withControl(ctx, owner, id, token, func(state *runtimeTarget) error {
+		reader, ok := state.browser.(interface {
+			GetNavigationStack(context.Context, string) (*driver.NavigationStackResponse, error)
+		})
+		page := state.browser.InitialDriverPageID()
+		if !ok || page == "" {
+			return ErrUnavailable
+		}
+		stack, err := reader.GetNavigationStack(ctx, page)
+		if err != nil {
+			return state.providerError(ctx, err)
+		}
+		if stack == nil || stack.SessionID != state.browser.ID() {
+			return ErrUnavailable
+		}
+		history, err = stack.NavigationHistory()
+		return err
+	})
+	return history, err
+}
+
+func (s *Service) TraverseHistory(ctx context.Context, owner string, id uuid.UUID, token, entryID string) (string, error) {
+	return s.navigateHistory(ctx, owner, id, token, driver.HistoryTraverse, entryID)
+}
+
+func (s *Service) navigateHistory(ctx context.Context, owner string, id uuid.UUID, token string, operation driver.HistoryNavigation, entryID string) (string, error) {
 	switch operation {
+	case driver.HistoryTraverse:
+		if entryID == "" {
+			return "", ErrInvalid
+		}
 	case driver.HistoryBack, driver.HistoryForward, driver.HistoryReload:
 	default:
 		return "", ErrInvalid
@@ -33,15 +67,11 @@ func (s *Service) NavigateHistory(ctx context.Context, owner string, id uuid.UUI
 			return ErrUnavailable
 		}
 		result, err := navigator.NavigateHistory(ctx, operation, &driver.HistoryNavigationRequest{
-			ExpectedPageID: page, WaitUntil: interactiveDocument, TimeoutMs: 15_000,
+			EntryID: entryID, ExpectedPageID: page, WaitUntil: interactiveDocument, TimeoutMs: 15_000,
 		})
 		if err != nil {
-			var failure *driver.Error
-			if errors.As(err, &failure) && failure.Status == http.StatusBadRequest && operation != driver.HistoryReload {
-				// The driver confirms an empty history as a bad request. Return
-				// the current address, since there was no mutation to report.
-				current = state.currentURL
-				return nil
+			if errors.Is(err, driver.ErrNavigationUnavailable) {
+				return err
 			}
 			return state.providerError(ctx, err)
 		}

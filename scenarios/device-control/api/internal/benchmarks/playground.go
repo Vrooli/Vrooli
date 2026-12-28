@@ -259,6 +259,19 @@ func PlaygroundModule(catalog Catalog, oracle *PlaygroundOracle) module.Module {
 		router.HandleFunc("/benchmarks/playground", page).Methods(http.MethodGet)
 		router.HandleFunc("/benchmarks/playground/", page).Methods(http.MethodGet)
 		router.HandleFunc("/benchmarks/playground/{game}", page).Methods(http.MethodGet)
+		router.HandleFunc("/benchmarks/playground/fixture/{fixture}", func(w http.ResponseWriter, r *http.Request) {
+			body, ok := architectureFixtureHTML(mux.Vars(r)["fixture"])
+			if !ok {
+				http.NotFound(w, r)
+				return
+			}
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.Header().Set("Cache-Control", "no-store")
+			w.Header().Set("X-Content-Type-Options", "nosniff")
+			w.Header().Set("X-Frame-Options", "SAMEORIGIN")
+			w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'self'")
+			_, _ = w.Write(body)
+		}).Methods(http.MethodGet)
 		router.HandleFunc("/benchmarks/playground/api/{token}/{action}", api).Methods(http.MethodPost)
 	}}
 }

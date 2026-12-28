@@ -29,6 +29,7 @@ type DeviceAgentRequest struct {
 	Actor                   string
 	PlanningMode            string
 	ObservationPreference   string
+	InferenceProfile        string
 	MaxIterations           int
 	MaxDurationMS           int
 	PlannerTimeoutMS        int
@@ -130,7 +131,8 @@ func (r *AgentSessionRunner) Execute(ctx context.Context, trial TrialSpec) (Tria
 	result, err := r.Backend.RunDeviceAgent(ctx, DeviceAgentRequest{
 		DeviceID: target.ID, Goal: trial.Benchmark.Live.Goal, Actor: actor,
 		PlanningMode: runtime.PlanningMode, ObservationPreference: runtime.ObservationPreference,
-		MaxIterations: runtime.MaxIterations, MaxDurationMS: runtime.MaxDurationMS,
+		InferenceProfile: runtime.InferenceProfile,
+		MaxIterations:    runtime.MaxIterations, MaxDurationMS: runtime.MaxDurationMS,
 		PlannerTimeoutMS: runtime.PlannerTimeoutMS, PlannerMaxOutputTokens: runtime.PlannerMaxOutputTokens,
 		NavigationMemory: runtime.NavigationMemory, Graph: runtime.Graph,
 		ExpectSelectedControl:   trial.Benchmark.Live.ExpectSelectedControl,
@@ -152,6 +154,7 @@ func (r *AgentSessionRunner) Execute(ctx context.Context, trial TrialSpec) (Tria
 	details := map[string]any{
 		"device_id": target.ID, "device_name": target.Name,
 		"planning_mode": runtime.PlanningMode, "observation_preference": runtime.ObservationPreference,
+		"inference_profile":  runtime.InferenceProfile,
 		"planner_timeout_ms": runtime.PlannerTimeoutMS, "planner_max_output_tokens": runtime.PlannerMaxOutputTokens,
 		"navigation_memory": runtime.NavigationMemory,
 		"goal_verified":     result.GoalVerified, "direct_route_steps": result.DirectRouteSteps,
@@ -252,6 +255,7 @@ func (b *ControlDeviceAgentBackend) RunDeviceAgent(ctx context.Context, request 
 		PlannerTimeoutMS:       request.PlannerTimeoutMS,
 		PlannerMaxOutputTokens: request.PlannerMaxOutputTokens,
 		NavigationMemory:       request.NavigationMemory,
+		InferenceProfile:       request.InferenceProfile,
 		GraphSpec:              graphSpec,
 	})
 	if err != nil {

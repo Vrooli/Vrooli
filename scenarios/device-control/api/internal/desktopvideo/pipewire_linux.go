@@ -36,7 +36,11 @@ func StartPipeWireFrames(ctx context.Context, remote *os.File, node uint32, seri
 		target = "target-object=" + strconv.FormatUint(serial, 10)
 	}
 	caps := fmt.Sprintf("video/x-raw,format=RGBA,width=%d,height=%d", width, height)
-	cmd := exec.CommandContext(ctx, "gst-launch-1.0", "-q", "pipewiresrc", "fd=3", target, "keepalive-time=500", "!", "queue", "max-size-buffers=1", "max-size-bytes=0", "max-size-time=0", "leaky=downstream", "!", "videoconvert", "!", "videoscale", "!", caps, "!", "fdsink", "fd=1", "sync=false")
+	// Keepalive frames bound an idle desktop observation wait. Twenty frames
+	// per second matches the 20 fps preview ceiling and keeps local desktop
+	// observation fast enough to sustain input above 10 actions/s even when
+	// the screen is static.
+	cmd := exec.CommandContext(ctx, "gst-launch-1.0", "-q", "pipewiresrc", "fd=3", target, "keepalive-time=50", "!", "queue", "max-size-buffers=1", "max-size-bytes=0", "max-size-time=0", "leaky=downstream", "!", "videoconvert", "!", "videoscale", "!", caps, "!", "fdsink", "fd=1", "sync=false")
 	cmd.ExtraFiles = []*os.File{remote}
 	return startRawFrames(cmd, width, height)
 }

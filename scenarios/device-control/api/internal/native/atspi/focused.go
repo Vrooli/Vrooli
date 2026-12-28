@@ -65,3 +65,10 @@ func (c *Client) FocusedRole(ctx context.Context, busID string, pid uint32) (Ref
 }
 
 func IsPasswordRole(role uint32) bool { return role == passwordTextRole }
+
+// Terminal emulators can interpret inserted newlines as execution. This
+// grant authorizes text drafts only, even if EditableText is exposed.
+func AllowsDictation(role uint32) bool {
+	const terminalRole = 60 // ATSPI_ROLE_TERMINAL
+	return role != 0 && role != terminalRole && !IsPasswordRole(role)
+}

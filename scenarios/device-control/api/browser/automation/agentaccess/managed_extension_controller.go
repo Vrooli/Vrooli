@@ -208,15 +208,7 @@ func (c *ManagedExtensionController) Inventory(ctx context.Context, binding Exte
 			continue
 		}
 		a := staged.artifact
-		inventoryArtifacts = append(inventoryArtifacts, map[string]any{
-			"directory_path": staged.path,
-			"artifact": map[string]any{
-				"extension_id": a.ExtensionID, "artifact_ref": a.ArtifactRef,
-				"artifact_sha256": a.Digest, "manifest_sha256": a.ManifestSHA256,
-				"version": a.Version, "permissions": a.Permissions,
-				"host_permissions": a.HostPermissions, "permission_probe": a.PermissionProbe,
-			},
-		})
+		inventoryArtifacts = append(inventoryArtifacts, extensionArtifactPayload(staged.path, a))
 	}
 	c.mu.Unlock()
 	method := http.MethodGet
@@ -309,45 +301,12 @@ func (c *ManagedExtensionController) lifecycleResponse(ctx context.Context, bind
 	if binding.Backend != string(sessionpermission.BackendManaged) {
 		return driverExtensionReceipt{}, ExtensionReceipt{}, errors.New("managed extension lifecycle is unsupported outside a managed browser")
 	}
-	if err := validateVerifiedArtifact(artifact); err != nil {
-		return driverExtensionReceipt{}, ExtensionReceipt{}, err
-	}
-	path, err := c.stageArtifact(ctx, binding, artifact)
-	if err != nil {
-		return driverExtensionReceipt{}, ExtensionReceipt{}, err
-	}
-	body, err := json.Marshal(map[string]any{
-		"directory_path": path,
-		"artifact": map[string]any{
-			"extension_id": artifact.ExtensionID, "artifact_ref": artifact.ArtifactRef,
-			"artifact_sha256": artifact.Digest, "manifest_sha256": artifact.ManifestSHA256,
-			"version": artifact.Version, "permissions": artifact.Permissions,
-			"host_permissions": artifact.HostPermissions,
-			"permission_probe": artifact.PermissionProbe,
-		},
+	driverResult, err := c.applyArtifact(ctx, binding, artifact, operation, func(ctx context.Context, body []byte) (*http.Response, error) {
+		return c.manager.ManagedExtensionRequest(ctx, binding.SessionID, binding.OwnerID, binding.LeaseID, binding.ProfileID, binding.PermissionRef, binding.CallerID, http.MethodPost, suffix, body)
 	})
 	if err != nil {
 		return driverExtensionReceipt{}, ExtensionReceipt{}, err
 	}
-	resp, err := c.manager.ManagedExtensionRequest(ctx, binding.SessionID, binding.OwnerID, binding.LeaseID, binding.ProfileID, binding.PermissionRef, binding.CallerID, http.MethodPost, suffix, body)
-	if err != nil {
-		return driverExtensionReceipt{}, ExtensionReceipt{}, fmt.Errorf("managed browser extension %s failed: %w", operation, err)
-	}
-	var driverResult driverExtensionReceipt
-	if err := decodeDriverResponse(resp, &driverResult); err != nil {
-		return driverExtensionReceipt{}, ExtensionReceipt{}, err
-	}
-	if driverResult.SessionID != binding.SessionID {
-		return driverExtensionReceipt{}, ExtensionReceipt{}, errors.New("driver extension receipt belongs to another browser session")
-	}
-	if operation != "unload" {
-		if driverResult.Extension == nil || driverResult.Extension.ID != artifact.ExtensionID || driverResult.Extension.Version != artifact.Version || !driverResult.Extension.Enabled || filepath.Clean(driverResult.Extension.Path) != filepath.Clean(path) {
-			return driverExtensionReceipt{}, ExtensionReceipt{}, errors.New("driver extension receipt does not match the verified installed artifact")
-		}
-	}
-	c.mu.Lock()
-	c.staged[stagedExtensionKey(binding, artifact)] = stagedExtension{path: path, artifact: artifact}
-	c.mu.Unlock()
 	receipt := ExtensionReceipt{
 		SessionID: binding.SessionID, Backend: binding.Backend, ProfileID: binding.ProfileID,
 		PermissionRef: binding.PermissionRef, OwnerID: binding.OwnerID, LeaseID: binding.LeaseID,
@@ -356,6 +315,40 @@ func (c *ManagedExtensionController) lifecycleResponse(ctx context.Context, bind
 		ManifestSHA256: artifact.ManifestSHA256, State: state, OccurredAt: time.Now().UTC(),
 	}
 	return driverResult, receipt, nil
+}
+
+func (c *ManagedExtensionController) applyArtifact(ctx context.Context, binding ExtensionSessionBinding, artifact ExtensionArtifact, operation string, send func(context.Context, []byte) (*http.Response, error)) (driverExtensionReceipt, error) {
+	if err := validateVerifiedArtifact(artifact); err != nil {
+		return driverExtensionReceipt{}, err
+	}
+	path, err := c.stageArtifact(ctx, binding, artifact)
+	if err != nil {
+		return driverExtensionReceipt{}, err
+	}
+	body, err := json.Marshal(extensionArtifactPayload(path, artifact))
+	if err != nil {
+		return driverExtensionReceipt{}, err
+	}
+	resp, err := send(ctx, body)
+	if err != nil {
+		return driverExtensionReceipt{}, fmt.Errorf("managed browser extension %s failed: %w", operation, err)
+	}
+	var driverResult driverExtensionReceipt
+	if err := decodeDriverResponse(resp, &driverResult); err != nil {
+		return driverExtensionReceipt{}, err
+	}
+	if driverResult.SessionID != binding.SessionID {
+		return driverExtensionReceipt{}, errors.New("driver extension receipt belongs to another browser session")
+	}
+	if operation != "unload" {
+		if driverResult.Extension == nil || driverResult.Extension.ID != artifact.ExtensionID || driverResult.Extension.Version != artifact.Version || !driverResult.Extension.Enabled || filepath.Clean(driverResult.Extension.Path) != filepath.Clean(path) {
+			return driverExtensionReceipt{}, errors.New("driver extension receipt does not match the verified installed artifact")
+		}
+	}
+	c.mu.Lock()
+	c.staged[stagedExtensionKey(binding, artifact)] = stagedExtension{path: path, artifact: artifact}
+	c.mu.Unlock()
+	return driverResult, nil
 }
 
 func (c *ManagedExtensionController) stageArtifact(ctx context.Context, binding ExtensionSessionBinding, artifact ExtensionArtifact) (string, error) {
@@ -618,11 +611,14 @@ func extractExtensionArchive(data []byte, destination string) error {
 }
 
 func decodeDriverResponse(resp *http.Response, target any) error {
+	return decodeDriverResponseLimit(resp, target, 1<<20)
+}
+func decodeDriverResponseLimit(resp *http.Response, target any, limit int64) error {
 	if resp == nil || resp.Body == nil {
 		return errors.New("Playwright driver returned an empty extension response")
 	}
 	defer resp.Body.Close()
-	decoder := json.NewDecoder(io.LimitReader(resp.Body, 1<<20))
+	decoder := json.NewDecoder(io.LimitReader(resp.Body, limit))
 	if err := decoder.Decode(target); err != nil {
 		return fmt.Errorf("decode Playwright driver extension response: %w", err)
 	}
@@ -685,4 +681,17 @@ func equalStrings(left, right []string) bool {
 		}
 	}
 	return true
+}
+
+func extensionArtifactPayload(path string, artifact ExtensionArtifact) map[string]any {
+	return map[string]any{
+		"directory_path": path,
+		"artifact": map[string]any{
+			"extension_id": artifact.ExtensionID, "artifact_ref": artifact.ArtifactRef,
+			"artifact_sha256": artifact.Digest, "manifest_sha256": artifact.ManifestSHA256,
+			"version": artifact.Version, "permissions": artifact.Permissions,
+			"host_permissions": artifact.HostPermissions,
+			"permission_probe": artifact.PermissionProbe,
+		},
+	}
 }

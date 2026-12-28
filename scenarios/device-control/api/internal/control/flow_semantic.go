@@ -107,12 +107,12 @@ func (e *flowStep) trySemanticRef(ctx context.Context, actuator strategy.Semanti
 	var match *strategy.SemanticElement
 	for i := range snapshot.Elements {
 		item := &snapshot.Elements[i]
-		if item.Ref == "" || !item.Enabled || item.Editable || (!item.Clickable && !item.Focusable) {
+		if item.Ref == "" || !item.Enabled || (!item.Clickable && !item.Focusable) {
 			continue
 		}
-		if item.Text == e.step.Target || item.Description == e.step.Target || item.ResourceID == e.step.Target {
+		if item.Text == e.step.Target || item.Description == e.step.Target || item.ResourceID == e.step.Target || (item.Ref != "" && item.Ref == e.step.Target) {
 			if match != nil {
-				return true, fmt.Errorf("semantic target must match exactly one enabled actionable non-editable control")
+				return true, fmt.Errorf("semantic target must match exactly one enabled actionable control")
 			}
 			match = item
 		}

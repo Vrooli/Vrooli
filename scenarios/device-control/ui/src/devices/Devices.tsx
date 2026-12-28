@@ -253,6 +253,7 @@ export function Devices({ live = false }: { live?: boolean }) {
   const [selection, setSelection] = useState("");
   const [connection, setConnection] = useState<ConnectionKind | "choose">();
   const [params, setParams] = useSearchParams();
+  const missing = (useLocation().state as { missingComputer?: "unknown" | "unchecked" | "noScreen" } | null)?.missingComputer;
   const input = useRef<HTMLInputElement>(null);
   const search = params.get("q") ?? "";
   const [searchOpen, setSearchOpen] = useState(!!search);
@@ -328,6 +329,17 @@ export function Devices({ live = false }: { live?: boolean }) {
   const page = live ? selectors.pages.live : selectors.pages.devices;
   return (
     <section data-testid={page}>
+      {missing && (
+        <p className="item" role="status">
+          {t(
+            missing === "unknown"
+              ? strings.computers.unknown_id
+              : missing === "noScreen"
+                ? strings.computers.no_screen
+                : strings.computers.rosterError,
+          )}
+        </p>
+      )}
       {welcome ? (
         <Welcome connect={connect} browser={data.browser_available !== false} live={live} />
       ) : (

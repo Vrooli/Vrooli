@@ -19,16 +19,12 @@ function pathnameOf(url: unknown) {
   return new URL(String(url), window.location.origin).pathname;
 }
 
-// The inventory route also resolves the host-computer and compute surfaces.
+// The inventory route also resolves the host-computer surfaces.
 // Answer each declared path with its own shape and owner scope so the entry
 // request is the only /api/v1/surfaces call counted by these shell tests.
 function studioResponse(url: unknown) {
   const path = pathnameOf(url);
-  const body = path.endsWith("/desktop/computers")
-    ? { computers: [] }
-    : path.endsWith("/surfaces/compute")
-      ? { online: false, offers: [] }
-      : { surfaces: [] };
+  const body = path.endsWith("/desktop/computers") ? { computers: [] } : { surfaces: [] };
   return Response.json(body, { headers: { "X-Surface-Scope": "owner" } });
 }
 
@@ -39,7 +35,6 @@ async function settleInventory(fetch: ReturnType<typeof vi.fn>) {
   await waitFor(() => {
     const paths = fetch.mock.calls.map(([url]) => pathnameOf(url));
     expect(paths).toContain("/api/v1/surfaces/desktop/computers");
-    expect(paths).toContain("/api/v1/surfaces/compute");
   });
   await act(async () => {
     await Promise.resolve();

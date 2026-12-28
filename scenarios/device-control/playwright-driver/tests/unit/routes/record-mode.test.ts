@@ -3,7 +3,7 @@ import { create } from '@bufbuild/protobuf';
 import { TimelineEntrySchema } from '../../../src/proto/recording';
 import { createNavigateTimelineEntry } from '../../../src/proto/recording';
 import { initRecordingBuffer, bufferTimelineEntry, getTimelineEntries, acknowledgeTimelineEntries, removeRecordingBuffer } from '../../../src/recording';
-import { handleRecordNavigate, handleRecordReload, handleRecordGoBack, handleRecordGoForward, handleRecordActions, handleRecordActionsAck, handleRecordStop } from '../../../src/routes/record-mode';
+import { handleRecordTraverse, handleRecordNavigate, handleRecordReload, handleRecordGoBack, handleRecordGoForward, handleRecordActions, handleRecordActionsAck, handleRecordStop } from '../../../src/routes/record-mode';
 import { handleRecordNavigationState, handleRecordNavigationStack } from '../../../src/routes/record-mode/recording-navigation';
 import * as frameCache from '../../../src/session/frame-cache';
 import * as pages from '../../../src/routes/record-mode/recording-pages';
@@ -93,6 +93,30 @@ describe('recording navigation ownership and browser history [REQ:BAS-RH-J17] [R
     };
     return { id, page, session, manager, call, read, history, cdp, attach };
   }
+
+  it('jumps to a specific duplicate URL and rejects a stale entry without navigating', async () => {
+    const f = fixture();
+    f.history.entries.push({ ...f.history.entries[0], id: 13 });
+    f.history.currentIndex = 2;
+    Object.assign(f.page, { waitForNavigation: jest.fn().mockResolvedValue(null) });
+    f.cdp.send.mockImplementation((method: string, params?: {entryId: number}) => {
+      if (method === 'Page.navigateToHistoryEntry') {
+        f.history.currentIndex = f.history.entries.findIndex(entry => entry.id === params?.entryId);
+      }
+      return Promise.resolve(structuredClone(f.history));
+    });
+    const traverse = async (entry_id: string): Promise<number> => {
+      const response = createMockHttpResponse();
+      await handleRecordTraverse(createMockHttpRequest({ method: 'POST', body: { execution_id: 'owner', lease_id: 'lease', entry_id } }), response, f.id, f.manager, config);
+      return response.statusCode;
+    };
+    expect(await traverse('11')).toBe(200);
+    expect(f.history.currentIndex).toBe(0);
+    expect(await traverse('999')).toBe(409);
+    expect(f.history.currentIndex).toBe(0);
+    expect(f.page.goto).not.toHaveBeenCalled();
+    expect(f.page.goBack).not.toHaveBeenCalled();
+  });
 
   it('commits a workspace reload once without waiting for a CDP history attachment', async () => {
     const operation = 'reload';
@@ -375,7 +399,7 @@ describe('recording navigation ownership and browser history [REQ:BAS-RH-J17] [R
 
   it('reads untitled browser-created entries and the newly selected tab without a parallel map', async () => {
     const f = fixture();
-    expect((await f.read(true)).getJSON()).toEqual({ session_id: f.id, back_stack: [{ url: 'https://a.test', title: '' }], current: { url: 'https://b.test', title: '' }, forward_stack: [] });
+    expect((await f.read(true)).getJSON()).toEqual({ session_id: f.id, back_stack: [{ entry_id: '11', url: 'https://a.test', title: '' }], current: { entry_id: '12', url: 'https://b.test', title: '' }, forward_stack: [] });
     const tab = fixture('go-forward');
     f.session.page = tab.page;
     f.session.pageBindings.register(tab.page as unknown as Page, 'selected-driver-page');

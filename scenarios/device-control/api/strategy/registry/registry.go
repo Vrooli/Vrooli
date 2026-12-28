@@ -11,6 +11,7 @@ import (
 	"sync"
 
 	"github.com/vrooli/platform-go/substrate"
+	repocontract "github.com/vrooli/repo-contract-go"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/environment"
 	identitydomain "github.com/vrooli/vrooli/scenarios/device-control/api/internal/identity"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
@@ -167,7 +168,9 @@ func androidADBConfig(env environment.Reader) androidadb.Config {
 	config.ADBUserHome = strings.TrimSpace(environment.Value(env, "DEVICE_CONTROL_ADB_HOME"))
 	if config.ADBUserHome == "" {
 		if home, err := os.UserHomeDir(); err == nil && strings.TrimSpace(home) != "" {
-			config.ADBUserHome = filepath.Join(home, ".vrooli", "device-control", "adb")
+			if root, err := repocontract.VrooliUserRoot(home); err == nil {
+				config.ADBUserHome = filepath.Join(root, "device-control", "adb")
+			}
 		}
 	}
 	return config

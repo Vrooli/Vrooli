@@ -131,9 +131,26 @@ func TestGoClientInsertsUnicodeIntoGTK(t *testing.T) {
 	original, err := client.ReadText(ctx, target)
 	require.NoError(t, err)
 	require.Equal(t, "é|tail", original)
-	text := "日本語 العربية café e\u0301 🧪"
+	// Exercise an atomic long transcript across GTK's byte-count insertion
+	// and character-count deletion, including combining and astral characters.
+	text := strings.Repeat("日本語 cafe\u0301 العربية 🙂", 70)
+	require.Equal(t, 2520, len(text))
 	require.NoError(t, client.InsertText(ctx, target, original, 2, text))
 	actual, err := os.ReadFile(resultPath)
 	require.NoError(t, err)
-	require.Equal(t, "é|"+text+"tail", string(actual))
+	inserted := "é|" + text + "tail"
+	require.Equal(t, inserted, string(actual))
+	end := int32(2 + len([]rune(text)))
+	allow := func(context.Context) error { return nil }
+	deny := func(context.Context) error { return ErrRefused }
+	require.ErrorIs(t, client.DeleteTextChecked(ctx, target, inserted+"!", 2, end, allow), ErrRefused)
+	require.ErrorIs(t, client.DeleteTextChecked(ctx, target, inserted, 2, end, deny), ErrRefused)
+	actual, err = os.ReadFile(resultPath)
+	require.NoError(t, err)
+	require.Equal(t, inserted, string(actual))
+	require.NoError(t, client.DeleteTextChecked(ctx, target, inserted, 2, end, allow))
+	require.ErrorIs(t, client.DeleteTextChecked(ctx, target, inserted, 2, end, allow), ErrRefused)
+	actual, err = os.ReadFile(resultPath)
+	require.NoError(t, err)
+	require.Equal(t, original, string(actual))
 }

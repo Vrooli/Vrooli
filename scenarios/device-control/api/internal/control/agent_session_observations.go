@@ -62,6 +62,7 @@ func (s *Service) compactAgentSessionObservation(ctx context.Context, deviceID, 
 		if len(state.Unavailable) > 0 {
 			data["unavailable"] = state.Unavailable
 		}
+		data["observed_at"] = time.Now().UTC()
 		item.Status = "available"
 		item.Data = data
 		return item
@@ -118,7 +119,11 @@ func compactSemanticSnapshot(snapshot strategy.SemanticSnapshot) map[string]any 
 		put("text", element.Text)
 		put("description", element.Description)
 		put("resource_id", element.ResourceID)
+		put("ref", element.Ref)
 		put("class", element.Class)
+		if element.Bounds[2] > element.Bounds[0] && element.Bounds[3] > element.Bounds[1] {
+			control["bounds"] = element.Bounds
+		}
 		put("clickable", element.Clickable)
 		put("focusable", element.Focusable)
 		put("focused", element.Focused)

@@ -20,7 +20,7 @@ interface Call {
 type Route = (call: Call) => Response | Promise<Response> | undefined;
 
 function onlyInventory(calls: Call[]) {
-  const allowed = new Set(["/surfaces", "/surfaces/desktop/computers", "/surfaces/compute"]);
+  const allowed = new Set(["/surfaces", "/surfaces/desktop/computers", "/surfaces/browserbase"]);
   expect(calls.some(({ path }) => path === "/surfaces")).toBe(true);
   expect(
     calls.filter(
@@ -55,8 +55,6 @@ function visit(route: Route, url = "/devices") {
         return Promise.resolve(
           Response.json({ computers: [], origin: "http://localhost:31007" }, { headers }),
         );
-      if (path === "/surfaces/compute")
-        return Promise.resolve(Response.json({ online: false, offers: [] }, { headers }));
       if (path === "/surfaces")
         return Promise.resolve(
           Response.json({
@@ -274,7 +272,7 @@ describe("operator connections", () => {
         return studioResponse({ ready: false });
       }
       if (path === "/surfaces/browser") return studioResponse({ code: "unavailable" }, { status: 503 });
-    }, "/settings?section=compute");
+    }, "/settings?section=connections");
     const link = await screen.findByRole("link", { name: i18n.t(strings.settings.hostedWebConsole) });
     expect(link).toHaveAttribute("href", "http://localhost:23456/settings/integrations?setup=browserbase");
     expect(link).toHaveAttribute("rel", "noopener noreferrer");
@@ -327,7 +325,7 @@ describe("operator connections", () => {
           ready: true,
           integrations_url: "http://localhost:23456/settings/integrations?credential=untrusted",
         });
-    }, "/settings?section=compute");
+    }, "/settings?section=connections");
     await screen.findByLabelText(i18n.t(strings.settings.hostedConnection));
     await waitFor(() => expect(calls.some((c) => c.path === "/surfaces/browserbase")).toBe(true));
     expect(screen.queryByRole("link", { name: i18n.t(strings.settings.hostedWebConsole) })).toBeNull();
@@ -501,21 +499,22 @@ describe("operator connections", () => {
 
   it("finds a paired computer before it offers a display and opens the exact linked desktop", async () => {
     vi.stubGlobal("AbortController", transferableAbortController().constructor);
+    const [mine, other] = ["Minimouse", "Shared PC"];
     const { user, calls } = visit(
       ({ path }) =>
         path === "/surfaces/desktop/computers"
           ? Response.json({
               computers: [
-                { id: "office-mac", os: "macos", online: true, name: "Minimouse" },
-                { id: "living-room", os: "windows", online: true, name: "Shared PC" },
+                { id: "office-mac", os: "macos", online: true, name: mine },
+                { id: "living-room", os: "windows", online: true, name: other },
               ],
               origin: "http://localhost:31007",
             })
           : undefined,
       "/devices?kind=desktop&q=mini",
     );
-    const mac = await screen.findByRole("link", { name: "Minimouse" });
-    expect(screen.queryByText("Shared PC")).toBeNull();
+    const mac = await screen.findByRole("link", { name: mine });
+    expect(screen.queryByText(other)).toBeNull();
     expect(screen.getByText(i18n.t(strings.inventory.connected, { count: 1 }))).toBeVisible();
     expect(screen.queryByTitle(i18n.t(strings.connect.desktopSetup.remote))).toBeNull();
     await user.click(mac);

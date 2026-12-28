@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Workspace settings fixture</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 2rem; color: #172033; background: #f7f8fa; }
+    main { max-width: 640px; margin: 0 auto; background: #fff; padding: 1.5rem 2rem; border-radius: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+    nav { display: flex; gap: .75rem; margin: 1rem 0; }
+    form { display: flex; flex-direction: column; gap: .75rem; margin: 1rem 0; }
+    label { font-weight: 600; }
+    input, button { font: inherit; padding: .55rem .8rem; border-radius: 8px; border: 1px solid #c8d0dc; }
+    button, a { cursor: pointer; }
+    #status { color: #0b6b3a; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Workspace settings</h1>
+    <nav aria-label="Settings navigation">
+      <button id="wifi" type="button">Wi-Fi</button>
+      <button id="dark" type="button">Enable dark mode</button>
+      <a id="account" href="#account">Account</a>
+    </nav>
+    <section aria-labelledby="workspace-label">
+      <h2 id="workspace-label">Active workspace</h2>
+      <div id="workspace" role="listbox" aria-label="Workspace">
+        <div id="workspace-personal" role="option" aria-selected="true" tabindex="0">Personal workspace</div>
+        <div id="workspace-team" role="option" aria-selected="false" tabindex="0">Team workspace</div>
+      </div>
+    </section>
+    <form id="preferences">
+      <label for="note">Search notes</label>
+      <input id="note" name="note" placeholder="Type a note" autofocus>
+      <button id="save" type="submit">Save changes</button>
+    </form>
+    <p id="status" role="status">Status: idle</p>
+    <p id="outcome" role="status">Outcome: none</p>
+  </main>
+  <script>
+    const status = document.getElementById('status');
+    document.getElementById('wifi').addEventListener('click', () => {
+      status.textContent = 'Status: wifi activated';
+    });
+    document.getElementById('dark').addEventListener('click', () => {
+      status.textContent = 'Status: dark mode enabled';
+    });
+    document.getElementById('preferences').addEventListener('submit', (event) => {
+      event.preventDefault();
+      status.textContent = 'Status: saved';
+      const selected = document.querySelector('#workspace [aria-selected="true"]');
+      const workspace = selected ? selected.textContent.trim() : 'no workspace';
+      const note = document.getElementById('note').value.trim();
+      document.getElementById('outcome').textContent = note
+        ? `Outcome: ${workspace} saved with note ${note}`
+        : `Outcome: ${workspace} saved`;
+    });
+    const workspaceOptions = Array.from(document.querySelectorAll('#workspace [role="option"]'));
+    const selectWorkspace = (option) => {
+      workspaceOptions.forEach((item) => item.setAttribute('aria-selected', String(item === option)));
+      status.textContent = `Status: ${option.textContent} selected`;
+    };
+    workspaceOptions.forEach((option) => {
+      option.addEventListener('click', () => selectWorkspace(option));
+      option.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          selectWorkspace(option);
+        }
+      });
+    });
+  </script>
+</body>
+</html>

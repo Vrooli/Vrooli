@@ -4,7 +4,7 @@ import json
 is_agent = False
 identity = {}
 report_inputs = {}
-envelope = {"program": "device-control.do-task", "version": "2", "status": "failed",
+envelope = {"program": "device-control.do-task", "version": "3", "status": "failed",
             "phase": "validate", "signals": {"outcome": "unknown"}, "errors": [], "evidence": []}
 
 
@@ -264,16 +264,9 @@ if earlier and status in ("verified_success", "failed") and envelope["evidence"]
     envelope["signals"]["learning"]["feedback"] = learn.feedback(earlier, "supported" if status == "verified_success" else "contradicted", envelope["evidence"][:20])
 measurements = {"reused_workflow": bool(report_inputs.get("flow_id"))}
 if is_agent and envelope.get("signals", {}).get("agent_run_id"):
-    measurements.update({"agent_run_id": envelope["signals"]["agent_run_id"],
-        "duration_ms": envelope["signals"].get("duration_ms"),
-        "planner_calls": envelope["signals"].get("planner_calls"),
-        "inference_source": envelope["signals"].get("inference_source", "unknown"),
-        "inference_source_policy_verified": envelope["signals"].get("inference_source_policy_verified"),
-        "inference_calls": envelope["signals"].get("inference_calls", []),
-        "inference_call_count": envelope["signals"].get("inference_call_count"),
-        "stage_metrics": envelope["signals"].get("stage_metrics"),
-        "action_attempts": envelope["signals"].get("action_attempts"),
-        "action_completions": envelope["signals"].get("action_completions")})
+    measurements["assertions_required"] = 1
+    if status == "verified_success":
+        measurements["assertions_completed"] = 1
 learn.outcome(status if status in ("verified_success", "failed", "unavailable", "unknown") else "unknown",
               envelope["evidence"] if status == "verified_success" else [], measurements=measurements)
 print(json.dumps(envelope))

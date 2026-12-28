@@ -243,32 +243,16 @@ func (s *service) RunTask(ctx context.Context, req *connect.Request[agentaccessv
 			return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("invalid typed action at instruction %d", i+1))
 		}
 	}
-	response := &agentaccessv1.RunTaskResponse{SessionId: strings.TrimSpace(req.Msg.GetSessionId())}
-	for _, item := range req.Msg.GetInstructions() {
-		result, err := s.broker.Act(ctx, response.SessionId, access.ActRequest{
-			Instruction: contracts.CompiledInstruction{Index: int(item.GetInstructionIndex()), NodeID: item.GetNodeId(), Action: item.GetAction()},
-			TargetURL:   item.GetTargetUrl(), ApprovalReceipt: item.GetApprovalReceipt(),
-		})
-		row := &agentaccessv1.RunTaskActionResult{InstructionIndex: item.GetInstructionIndex()}
-		if err != nil {
-			row.FailureClass = "action_denied"
-			response.Results = append(response.Results, row)
-			return connect.NewResponse(response), nil
-		}
-		row.Success = result.Outcome.Success
-		row.StepType = result.Outcome.StepType
-		if !row.Success {
-			row.FailureClass = "action_failed"
-			if result.Outcome.Failure != nil && result.Outcome.Failure.Kind != "" {
-				row.FailureClass = string(result.Outcome.Failure.Kind)
-			}
-		}
-		response.Results = append(response.Results, row)
-		if !row.Success {
-			return connect.NewResponse(response), nil
-		}
+	plan := make([]access.ActRequest, len(req.Msg.Instructions))
+	for i, item := range req.Msg.Instructions {
+		plan[i] = access.ActRequest{Instruction: contracts.CompiledInstruction{Index: int(item.GetInstructionIndex()), NodeID: item.GetNodeId(), Action: item.GetAction()}, TargetURL: item.GetTargetUrl(), ApprovalReceipt: item.GetApprovalReceipt()}
 	}
-	response.Completed = true
+	id := strings.TrimSpace(req.Msg.GetSessionId())
+	result := access.RunPlan(ctx, id, plan, s.broker.Act)
+	response := &agentaccessv1.RunTaskResponse{SessionId: id, Completed: result.Completed}
+	for _, step := range result.Steps {
+		response.Results = append(response.Results, &agentaccessv1.RunTaskActionResult{InstructionIndex: int32(step.Index), Success: step.Success, StepType: step.Kind, FailureClass: step.Failure})
+	}
 	return connect.NewResponse(response), nil
 }
 

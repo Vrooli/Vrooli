@@ -48,7 +48,9 @@ For an agent, start the request in the **Web Console conversation** instead. Cho
 
 **Devices** includes computers linked through Bridge. Open a computer to check its login, then choose whether to view or control it. Follow [Connect a desktop](guides/portal-desktop-owner.md) or [Connect a device](guides/connecting-a-device.md) for setup.
 
-In **Settings → Compute**, review your own hosts and hosted options. [Browserbase](guides/browserbase.md) needs a project and spending limit. A server offer for website verification supplies capacity for checks. It does not give an agent access to your personal desktop.
+In **Settings → Connections**, set up a hosted browser. [Browserbase](guides/browserbase.md) needs a project and spending limit. To rent a computer and see what it costs, follow the link in **Settings → Compute** to Compute Manager. A rented server does not give an agent access to your personal desktop.
+
+Other scenarios open one linked computer at `/devices/by-node/<Bridge machine id>`.
 
 ## 4 — Verify a page
 

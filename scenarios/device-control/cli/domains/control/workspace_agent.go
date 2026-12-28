@@ -25,7 +25,7 @@ const (
 )
 
 func workspaceAgentCommands(core *cliapp.ScenarioApp, resolve func(context.Context, string, string) (cliutil.WorkspaceTargetCredential, error)) []cliapp.Command {
-	target := []cliapp.Positional{{Name: "target", Required: true, Description: "shared Android target ID or host-desktop for a reviewed local turn"}}
+	target := []cliapp.Positional{{Name: "target", Required: true, Description: "shared Android target ID or host-desktop for a reviewed Web Console turn"}}
 	control := cliapp.Flag{Name: "control", Required: true, Description: "control_id from agent attach"}
 	frameRevision := cliapp.Flag{Name: "frame-revision", Description: "single-use frame_revision from agent frame, required for host-desktop"}
 	request := func(ctx cliapp.RunContext, method, action, revision string, body any) ([]byte, error) {
@@ -107,8 +107,12 @@ func workspaceAgentCommands(core *cliapp.ScenarioApp, resolve func(context.Conte
 			}
 			return emit(ctx, data, "Agent emulator")
 		}),
-		command("attach", "Attach to a shared device or request a reviewed desktop turn", cliapp.ArgSchema{Positionals: target}, func(ctx cliapp.RunContext) error {
+		command("attach", "Attach to a shared device or request a reviewed Web Console turn. Local operators use agent-session create host-desktop", cliapp.ArgSchema{Positionals: target}, func(ctx cliapp.RunContext) error {
 			data, err := request(ctx, http.MethodPost, "attach", "", nil)
+			var refusal *cliutil.APIError
+			if ctx.Positional("target") == desktopTarget && errors.As(err, &refusal) && refusal.Code == "agent_identity_required" {
+				return fmt.Errorf("%s: %s. This command requests a reviewed Web Console turn. For local operator access use device-control agent-session create host-desktop --json", refusal.Code, refusal.Message)
+			}
 			if err != nil {
 				return err
 			}

@@ -14,6 +14,7 @@ if str(KERNEL_HOST) not in sys.path:
     sys.path.insert(0, str(KERNEL_HOST))
 from program_helper import ProgramHelper
 from engine import SessionKernel
+from learn import _validate_measurements
 # The real kernel sandbox and schema checker. Act sections are validated against these, not a
 # stub: a fragment the kernel would reject, or output the caller's verifier rejects, fails here.
 KERNEL_HOST=ROOT.parents[2]/'program-runtime'/'kernel'/'host'
@@ -99,7 +100,7 @@ class Learn:
     def recall(self, **kwargs): return {"notes": {"target-note": [{"fact": "Known site fact"}]}}
     def step(self, *_args, **_kwargs): self.started = True; return Step()
     def note(self, kind, body, evidence=None): self.started = True; self.notes.append((kind, body))
-    def outcome(self, status, evidence=None, measurements=None): self.started = True; self.outcomes.append((status, list(evidence or []), measurements))
+    def outcome(self, status, evidence=None, measurements=None): _validate_measurements(measurements or {}); self.started = True; self.outcomes.append((status, list(evidence or []), measurements))
     def feedback(self, attempt_id, disposition, evidence, correction=''): self.started = True; self.graded.append((attempt_id, disposition, list(evidence))); return {'attempt_id': attempt_id, 'disposition': disposition, 'delivery': 'delivered', 'observation_id': 'observation-x'}
     def choose(self, options, default):
         self.started = True; self.chosen.append(list(options))
@@ -150,7 +151,7 @@ class Programs(unittest.TestCase):
         if lib is not None and hasattr(lib,'device_control'):
             lib=NS(**{**vars(lib),'device_control':ContractedChildren(lib.device_control)})
         program = ProgramHelper("2", outputs)
-        scope={'inputs':inputs,'device_control':NS(browser=api),'lib':lib,'program':program,'learn':self.learn,'ai':ai,
+        scope={'browser':api,'inputs':inputs,'device_control':NS(browser=api),'lib':lib,'program':program,'learn':self.learn,'ai':ai,
                'search_hub':NS(query=NS(query=lambda **kw:Handle(list(search_hub_rows or [])))),
                'workflow_health':NS(workflows=NS(search=lambda **kw:Handle(list(workflow_health_rows or []))))}
         program._bind(scope)
@@ -158,6 +159,30 @@ class Programs(unittest.TestCase):
         with contextlib.redirect_stdout(captured):exec(compile((ROOT/('browser-'+name+'.py')).read_text(),name,'exec'),scope)
         self.stdout = captured.getvalue()
         return scope['envelope']
+
+    def test_batch_verifies_only_the_complete_ordered_session_result(self):
+        inputs = dict(task="show badge", session="s", actions=[{"type":"ACTION_TYPE_CLICK","click":{"selector":"#go"}}],
+                      postconditions=[{"selector":"#badge","mode":"ASSERTION_MODE_VISIBLE"}])
+        rows = [{"success":True}, {"success":True, "instructionIndex":1}]
+        for session, results, expected in [
+            ("s", rows, "done"), ("s", rows[:1], "reconcile"), ("other", rows, "reconcile"),
+            ("s", rows[::-1], "reconcile"), ("s", [{"failureClass":"action_denied"}], "check_access")]:
+            calls = []
+            def run_task(**kwargs):
+                calls.append(kwargs)
+                return NS(raw=lambda: dict(sessionId=session, completed=True, results=results))
+            result = self.run_program("do-task", inputs, NS(run_task=run_task))
+            self.assertEqual([dict(session_id="s", instructions=[
+                dict(instruction_index=0, action=inputs["actions"][0]),
+                dict(instruction_index=1, action={"type":"ACTION_TYPE_ASSERT", "assert":inputs["postconditions"][0]})])], calls)
+            self.assertEqual(expected, result["signals"]["sequence"]["next_action"])
+            self.assertEqual(expected == "done", result["signals"]["outcome"] == "verified_success")
+            self.assertEqual(result, json.loads(self.stdout))
+
+    def test_batch_requires_a_check_before_any_action(self):
+        for kwargs in [{}, dict(postconditions=[dict(selector="#ok",mode="exists")],effect_policy="read_only")]:
+            result = self.run_program("do-task", dict(task="go",session="s",actions=[dict(type="ACTION_TYPE_CLICK")],**kwargs))
+            self.assertEqual("invalid_input",result["errors"][0]["class"])
 
     def test_submitted_payload_is_limited_to_its_declared_browser_bindings(self):
         """A dynamic payload gets the contract's exact Device Control namespace, not a caller-specific stub."""
@@ -183,7 +208,7 @@ class Programs(unittest.TestCase):
             def read(self): return b'{"executionId":"exec-1"}'
 
         calls = []
-        def bridge(request, timeout=None):
+        def bridge(request, timeout=None, owner_relay=False):
             calls.append(json.loads(request.data.decode()))
             return Response()
 
@@ -192,6 +217,7 @@ class Programs(unittest.TestCase):
             session_id='dynamic-contract-session',
             bridge_url='http://program-runtime/internal/program-runtime/bindings/execute',
         )
+        self.addCleanup(kernel._loop.close)
         with patch('engine._open_bridge_request', side_effect=bridge):
             allowed = kernel.execute(
                 "route = 'execute'\n"
@@ -397,6 +423,7 @@ class Programs(unittest.TestCase):
             },
             'capture-surface': {'capture': 'write'},
             'do-task': {
+                'sequence': 'write',
                 'workflows/get': 'read', 'workflows/execute': 'write',
                 'executions/get': 'read', 'executions/timeline': 'read',
                 'executions/screenshots': 'read', 'workflows/validate': 'read',
@@ -964,7 +991,7 @@ class Programs(unittest.TestCase):
         result=self.run_program('do-task',{'task':'navigate','session':'s','model':'selected'},lib=lib,learn=learn)
         self.assertEqual(calls,result['signals']['inference_calls'])
         self.assertEqual(1,result['signals']['inference_call_count'])
-        self.assertEqual(calls,learn.outcomes[-1][2]['inference_calls'])
+        self.assertEqual(1,learn.outcomes[-1][2]['visual_reasoning_calls'])
 
     def test_navigation_inference_evidence_keeps_unknown_distinct_from_zero(self):
         for signals, expected_calls, expected_count in (

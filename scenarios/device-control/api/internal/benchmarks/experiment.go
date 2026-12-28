@@ -140,6 +140,7 @@ type TrialSpec struct {
 // TrialResult is one measured attempt. Metric is nil when the attempt did not
 // produce a measurement; failures with a metric stay in the denominator.
 type TrialResult struct {
+	Seed             int64          `json:"seed,omitempty"` // Assigned fixture seed, absent from historical trials.
 	BenchmarkID      string         `json:"benchmark_id"`
 	ControllerID     string         `json:"controller_id"`
 	Trial            int            `json:"trial"`
@@ -631,7 +632,11 @@ func RunExperiment(ctx context.Context, catalog Catalog, id string, req Experime
 					if timeout <= 0 {
 						timeout = 30 * time.Second
 					}
-					seed := req.Seed + int64(round*100003) + int64(trialNumber*7919) + int64(len(arm.BenchmarkID)*31+len(arm.Controller.EffectiveID()))
+					// Pair fixtures by attempt across controllers, regardless of scheduling or labels.
+					seed := req.Seed + int64(trialNumber)*7919
+					if seed == 0 { // Playground pages use the clock when given zero.
+						seed = 1
+					}
 					tasks = append(tasks, &trialTask{
 						arm: arm, item: item, policy: policy, trialNumber: trialNumber,
 						seed: seed, timeout: timeout,
@@ -693,6 +698,7 @@ func RunExperiment(ctx context.Context, catalog Catalog, id string, req Experime
 					result.WallMS = task.wallMS
 				}
 				result.BenchmarkID, result.ControllerID, result.Trial = arm.BenchmarkID, arm.Controller.EffectiveID(), task.trialNumber
+				result.Seed = task.seed
 				if result.WallMS < 0 {
 					result.WallMS = 0
 				}

@@ -22,6 +22,7 @@ const desktopGrantDomain = "vrooli.device-control.desktop-grant.v1."
 const (
 	DesktopSelectInsertion = "select-focused-insertion"
 	DesktopInsertApproved  = "insert-focused-text"
+	DesktopUndoApproved    = "undo-focused-insertion"
 )
 
 // DesktopInsertionGrant attenuates control to the focused-field operation.
@@ -84,7 +85,7 @@ func validDesktopInsertionGrant(g DesktopGrant) bool {
 	digest, hashErr := hex.DecodeString(g.Insertion.TranscriptSHA256)
 	return err == nil && selection != uuid.Nil && selection.String() == g.Insertion.SelectionID &&
 		hashErr == nil && len(digest) == sha256.Size &&
-		len(g.Operations) == 1 && g.Operations[0] == DesktopInsertApproved
+		len(g.Operations) == 1 && (g.Operations[0] == DesktopInsertApproved || g.Operations[0] == DesktopUndoApproved)
 }
 
 // authorizeFocusedInsertion returns the authenticated peer's exact text scope.
@@ -103,7 +104,7 @@ func (a *SignedDesktopAuthority) authorizeFocusedInsertion(ctx context.Context, 
 		if len(grant.Operations) == 3 && grant.Operations[1] == operation {
 			return grant, nil
 		}
-	case DesktopInsertApproved:
+	case DesktopInsertApproved, DesktopUndoApproved:
 		if len(grant.Operations) == 1 && grant.Operations[0] == operation &&
 			grant.Insertion.SelectionID == selection.String() && grant.Insertion.TranscriptSHA256 == hex.EncodeToString(digest[:]) {
 			return grant, nil

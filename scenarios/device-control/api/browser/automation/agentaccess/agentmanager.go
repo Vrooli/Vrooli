@@ -132,7 +132,7 @@ type AgentManagerProfileResolver struct {
 }
 
 // The profile endpoint verifies the same active run token and grant as
-// resolve-caller. Bind that response to one ForwardInput call only, so the
+// resolve-caller. Bind that response to a single input or typed action, so the
 // session still checks the caller, current URL, profile drift and budgets.
 type inputGrantKey struct{}
 type inputGrant struct {

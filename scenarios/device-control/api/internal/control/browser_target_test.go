@@ -126,6 +126,12 @@ func TestBrowserTargetDeviceRegistersFromManagedTarget(t *testing.T) {
 	require.ErrorContains(t, err, "unavailable for this operator")
 	_, err = svc.resolveAgentSessionDevice(context.Background(), "operator", deviceID)
 	require.NoError(t, err)
+
+	resolvedDevice, err := svc.ResolveSessionDevice(context.Background(), "operator", deviceID)
+	require.NoError(t, err)
+	require.Equal(t, deviceID, resolvedDevice.ID)
+	require.Equal(t, "browser", resolvedDevice.Kind)
+	require.Equal(t, strategy.StatusAvailable, resolvedDevice.Status)
 }
 
 func TestBrowserTargetDeviceRunsLiveGraphThroughAgentSession(t *testing.T) {

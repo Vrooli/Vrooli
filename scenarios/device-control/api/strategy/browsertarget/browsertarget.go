@@ -30,6 +30,8 @@ const (
 	DevicePrefix = "browser:"
 )
 
+type controlLeaseKey struct{}
+
 // TargetService is the narrow managed-browser target contract this adapter
 // consumes. *browsertargets.Service satisfies it in production.
 type TargetService interface {
@@ -294,7 +296,40 @@ func (a *Adapter) ActuateSemanticRef(ctx context.Context, ref string) error {
 	})
 }
 
+// BeginControlBatch claims one exclusive control turn for the whole batch and
+// carries its token in the returned context, so per-step actions reuse one
+// claim instead of claiming, checkpointing and releasing around every action.
+func (a *Adapter) BeginControlBatch(ctx context.Context) (context.Context, func(), error) {
+	if a == nil || a.service == nil {
+		return ctx, nil, fmt.Errorf("managed browser target adapter is not configured")
+	}
+	if err := ctx.Err(); err != nil {
+		return ctx, nil, err
+	}
+	claimed, err := a.service.Claim(ctx, a.owner, a.targetID, "")
+	if err != nil {
+		return ctx, nil, fmt.Errorf("claim managed browser target: %w", err)
+	}
+	token := strings.TrimSpace(claimed.LeaseID)
+	if token == "" {
+		return ctx, nil, fmt.Errorf("claim managed browser target: no control lease returned")
+	}
+	releaseBase := context.WithoutCancel(ctx)
+	var once sync.Once
+	release := func() {
+		once.Do(func() {
+			releaseCtx, cancel := context.WithTimeout(releaseBase, 5*time.Second)
+			defer cancel()
+			_ = a.service.Release(releaseCtx, a.owner, a.targetID, token)
+		})
+	}
+	return context.WithValue(ctx, controlLeaseKey{}, token), release, nil
+}
+
 func (a *Adapter) withControl(ctx context.Context, action func(token string) error) (err error) {
+	if token, ok := ctx.Value(controlLeaseKey{}).(string); ok && token != "" {
+		return action(token)
+	}
 	claimed, claimErr := a.service.Claim(ctx, a.owner, a.targetID, "")
 	if claimErr != nil {
 		return fmt.Errorf("claim managed browser target: %w", claimErr)

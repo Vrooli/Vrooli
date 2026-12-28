@@ -15,7 +15,9 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/automation/browsertargets"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/automation/driver"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/agentgraph"
+	strategybrowsertarget "github.com/vrooli/vrooli/scenarios/device-control/api/strategy/browsertarget"
 )
 
 // ScriptedSession is the narrow subset of browser control the scripted
@@ -78,7 +80,7 @@ func (r *ScriptedRunner) Gate(ctx context.Context, benchmark Benchmark, controll
 	}
 	if controller.Kind == ControllerGraphBrowser {
 		if !graphFixtureSupported(benchmark.Fixture) {
-			return fmt.Errorf("graph-browser supports frame fixtures reaction-time, aim-trainer, whack-a-mole, typing-test and pong and turn-based fixtures 2048 and minesweeper, not %q", benchmark.Fixture)
+			return fmt.Errorf("graph-browser supports %s, not %q", graphBrowserFixtureSummary, benchmark.Fixture)
 		}
 		cfg, err := resolveGraphConfig(controller)
 		if err != nil {
@@ -175,7 +177,7 @@ func (r *ScriptedRunner) Execute(ctx context.Context, trial TrialSpec) (TrialRes
 	var graphCfg graphControllerConfig
 	if kind == ControllerGraphBrowser {
 		if !graphFixtureSupported(trial.Benchmark.Fixture) {
-			return TrialResult{}, fmt.Errorf("graph-browser supports frame fixtures reaction-time, aim-trainer, whack-a-mole, typing-test and pong and turn-based fixtures 2048 and minesweeper, not %q", trial.Benchmark.Fixture)
+			return TrialResult{}, fmt.Errorf("graph-browser supports %s, not %q", graphBrowserFixtureSummary, trial.Benchmark.Fixture)
 		}
 		var err error
 		graphCfg, err = resolveGraphConfig(trial.Controller)
@@ -673,14 +675,49 @@ func (r *playgroundRun) typingTest() error {
 	return r.session.Text(r.ctx, state.Text)
 }
 
+// managedBrowserTargets is the managed browser target lifecycle the
+// benchmark runner needs. *browsertargets.Service satisfies it in production;
+// tests inject a concurrency-aware fake.
+type managedBrowserTargets interface {
+	Create(ctx context.Context, owner, name, requestID string) (browsertargets.Target, error)
+	Claim(ctx context.Context, owner string, id uuid.UUID, token string) (browsertargets.Target, error)
+	UpdateViewport(ctx context.Context, owner string, id uuid.UUID, token string, viewport browsertargets.ViewportSize) (browsertargets.ViewportSize, error)
+	Release(ctx context.Context, owner string, id uuid.UUID, token string) error
+	Remove(ctx context.Context, owner string, id uuid.UUID) error
+	Navigate(ctx context.Context, owner string, id uuid.UUID, token, address string) (string, error)
+	Input(ctx context.Context, owner string, id uuid.UUID, token string, event browsertargets.InputEvent) (*driver.ForwardInputResponse, error)
+	Frame(ctx context.Context, owner string, id uuid.UUID) (*driver.GetFrameResponse, error)
+}
+
 // ManagedBrowserFactory adapts Device Control's managed browser target
-// service to the scripted playground controller. It reuses one dedicated
-// benchmark profile and refuses to steal a human-held claim.
+// service to the scripted playground controller. Each Open creates one
+// isolated target so concurrent workers never share a claim, and Close retires
+// that target so benchmark runs leave no browser profiles behind.
 type ManagedBrowserFactory struct {
-	Targets   *browsertargets.Service
+	Targets   managedBrowserTargets
 	Name      string
 	RequestID string
 	Viewport  browsertargets.ViewportSize
+}
+
+// benchmarkTargetRequestID keeps each worker's target unique while allowing an
+// operator-configured prefix for stable identification in logs.
+func benchmarkTargetRequestID(prefix string) string {
+	prefix = strings.TrimSpace(prefix)
+	if prefix == "" {
+		prefix = "benchmarks-playground"
+	}
+	suffix := uuid.NewString()
+	if limit := 128 - len(suffix) - 1; len(prefix) > limit {
+		prefix = prefix[:limit]
+	}
+	return prefix + "-" + suffix
+}
+
+func (f *ManagedBrowserFactory) retire(ctx context.Context, owner string, id uuid.UUID) {
+	cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	_ = f.Targets.Remove(cleanupCtx, owner, id)
 }
 
 func (f *ManagedBrowserFactory) Open(ctx context.Context, owner string) (ScriptedSession, error) {
@@ -691,10 +728,7 @@ func (f *ManagedBrowserFactory) Open(ctx context.Context, owner string) (Scripte
 	if name == "" {
 		name = "Benchmark playground"
 	}
-	requestID := strings.TrimSpace(f.RequestID)
-	if requestID == "" {
-		requestID = "benchmarks-playground"
-	}
+	requestID := benchmarkTargetRequestID(f.RequestID)
 	viewport := f.Viewport
 	if viewport.Width <= 0 || viewport.Height <= 0 {
 		viewport = browsertargets.ViewportSize{Width: 800, Height: 600}
@@ -705,10 +739,12 @@ func (f *ManagedBrowserFactory) Open(ctx context.Context, owner string) (Scripte
 	}
 	claimed, err := f.Targets.Claim(ctx, owner, target.ID, "")
 	if err != nil {
+		f.retire(ctx, owner, target.ID)
 		return nil, fmt.Errorf("claim benchmark browser: %w", err)
 	}
 	if _, err := f.Targets.UpdateViewport(ctx, owner, target.ID, claimed.LeaseID, viewport); err != nil {
 		_ = f.Targets.Release(ctx, owner, target.ID, claimed.LeaseID)
+		f.retire(ctx, owner, target.ID)
 		return nil, fmt.Errorf("size benchmark browser: %w", err)
 	}
 	session := &managedBrowserSession{
@@ -720,7 +756,7 @@ func (f *ManagedBrowserFactory) Open(ctx context.Context, owner string) (Scripte
 }
 
 type managedBrowserSession struct {
-	targets   *browsertargets.Service
+	targets   managedBrowserTargets
 	owner     string
 	id        uuid.UUID
 	lease     string
@@ -745,6 +781,12 @@ func (s *managedBrowserSession) keepAlive() {
 			cancel()
 		}
 	}
+}
+
+// DeviceID exposes the managed target as the Device Control browser device
+// selector so architecture fixtures can create agent sessions against it.
+func (s *managedBrowserSession) DeviceID() string {
+	return strategybrowsertarget.DevicePrefix + s.id.String()
 }
 
 func (s *managedBrowserSession) Navigate(ctx context.Context, address string) error {
@@ -790,7 +832,9 @@ func (s *managedBrowserSession) Close(ctx context.Context) error {
 			close(s.stop)
 		}
 	})
-	return s.targets.Release(ctx, s.owner, s.id, s.lease)
+	releaseErr := s.targets.Release(ctx, s.owner, s.id, s.lease)
+	retireErr := s.targets.Remove(ctx, s.owner, s.id)
+	return errors.Join(releaseErr, retireErr)
 }
 
 func decodeFrameImage(dataURL string) (image.Image, error) {

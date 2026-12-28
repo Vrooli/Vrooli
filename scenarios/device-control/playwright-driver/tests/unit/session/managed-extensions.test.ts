@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path';
 import type { SessionState } from '../../../src/types/session';
 import {
   installManagedExtension,
+  runManagedExtensionAction,
   loadManagedExtension,
   reloadManagedExtension,
   unloadManagedExtension,
@@ -157,6 +158,35 @@ describe('managed extension operations', () => {
 
   afterAll(async () => {
     await rm(directory, { recursive: true, force: true });
+  });
+
+  it('rejects protected or unapproved action requests before contacting the browser', async () => {
+    session.spec.browser_backend = 'managed';
+    const profile = session.spec.permission_profile;
+    if (!profile) throw new Error('Expected test permission profile');
+    profile.effect = 'act';
+    session.spec.labels = { purpose: 'protected-credential-use' };
+    const run = () => runManagedExtensionAction(session, directory, artifact, 'popup_frame', {}, true);
+    await expect(run()).rejects.toThrow('ordinary managed browser');
+    delete session.spec.labels;
+    profile.extension_access = false;
+    await expect(run()).rejects.toThrow('not admitted');
+    profile.extension_access = true;
+    profile.approval = 'every_action';
+    await expect(run()).rejects.toThrow('approval receipt');
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('admits only a workspace pin without granting agent lifecycle access', async () => {
+    session.spec.browser_backend = 'managed';
+    session.spec.labels = { purpose: 'managed-browser-target' };
+    session.spec.workspace_extensions = { [artifact.extension_id]: artifact.artifact_sha256 };
+    await expect(installManagedExtension(session, directory, artifact)).rejects.toThrow('not pinned');
+    delete session.spec.permission_profile;
+    await expect(installManagedExtension(session, directory, { ...artifact, artifact_sha256: '0'.repeat(64) })).rejects.toThrow('not pinned');
+    expect(send).not.toHaveBeenCalled();
+    await expect(installManagedExtension(session, directory, artifact)).resolves.toMatchObject({ enabled: true });
+    await expect(unloadManagedExtension(session, directory, artifact)).rejects.toThrow('not admitted');
   });
 
   it('installs, reloads and validates only the session-bound verified artifact', async () => {

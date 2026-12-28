@@ -103,11 +103,11 @@ func (t *agentIteration) verifyReportedGoal(ctx context.Context) {
 }
 
 func (r *agentExecution) hasAssertion() bool {
-	return r.run.ExpectedSelectedControl != "" || r.run.ExpectedForegroundPackage != "" || r.run.ExpectedScreenState != ""
+	return r.run.ExpectedSelectedControl != "" || r.run.ExpectedVisibleText != "" || r.run.ExpectedForegroundPackage != "" || r.run.ExpectedScreenState != ""
 }
 
 func (r *agentExecution) verifyOutcome(snapshot *strategy.SemanticSnapshot) error {
-	return verifyAgentGoalOutcome(r.run.Goal, snapshot, r.state, r.run.ExpectedSelectedControl, r.run.ExpectedForegroundPackage, r.run.ExpectedScreenState)
+	return verifyAgentGoalOutcome(r.run.Goal, snapshot, r.state, r.run.ExpectedSelectedControl, r.run.ExpectedForegroundPackage, r.run.ExpectedScreenState, r.run.ExpectedVisibleText)
 }
 
 func (t *agentIteration) recordVerifiedGoal(ctx context.Context, snapshot *strategy.SemanticSnapshot) {
@@ -119,6 +119,8 @@ func (t *agentIteration) recordVerifiedGoal(ctx context.Context, snapshot *strat
 	switch {
 	case t.run.ExpectedSelectedControl != "":
 		message = fmt.Sprintf("operator-specified selected control %q independently observed", t.run.ExpectedSelectedControl)
+	case t.run.ExpectedVisibleText != "":
+		message = fmt.Sprintf("operator-specified visible text %q independently observed", t.run.ExpectedVisibleText)
 	case t.run.ExpectedForegroundPackage != "":
 		message = fmt.Sprintf("operator-specified foreground package %q independently observed", t.run.ExpectedForegroundPackage)
 	case t.run.ExpectedScreenState != "":
@@ -160,12 +162,12 @@ func validateAgentSemanticTarget(snapshot *strategy.SemanticSnapshot, target str
 	}
 	matches := 0
 	for _, item := range snapshot.Elements {
-		if (item.Text == target || item.Description == target || item.ResourceID == target) && item.Enabled && !item.Editable && (item.Clickable || item.Focusable) {
+		if (item.Text == target || item.Description == target || item.ResourceID == target) && item.Enabled && (item.Clickable || item.Focusable) {
 			matches++
 		}
 	}
 	if matches != 1 {
-		return fmt.Errorf("semantic target must match exactly one enabled actionable non-editable control")
+		return fmt.Errorf("semantic target must match exactly one enabled actionable control")
 	}
 	return nil
 }
@@ -226,7 +228,7 @@ func semanticTargetPolicyViolation(policy internalflows.AgentPolicy, snapshot *s
 		return err
 	}
 	for _, item := range snapshot.Elements {
-		if (item.Text == target || item.Description == target || item.ResourceID == target) && item.Enabled && !item.Editable && (item.Clickable || item.Focusable) {
+		if (item.Text == target || item.Description == target || item.ResourceID == target) && item.Enabled && (item.Clickable || item.Focusable) {
 			for _, label := range []string{item.Text, item.Description, item.ResourceID} {
 				if err := internalflows.AgentPolicyViolation(policy, internalflows.AgentPlan{StepKind: "semantic-target", Action: label}, confirmed); err != nil {
 					return err
@@ -237,10 +239,12 @@ func semanticTargetPolicyViolation(policy internalflows.AgentPolicy, snapshot *s
 	return nil
 }
 
-func verifyAgentOutcomeAssertions(snapshot *strategy.SemanticSnapshot, state strategy.DeviceState, selected, foreground, screen string) error {
+func verifyAgentOutcomeAssertions(snapshot *strategy.SemanticSnapshot, state strategy.DeviceState, selected, foreground, screen, visibleText string) error {
 	switch {
 	case selected != "":
 		return verifySelectedSemanticControl(snapshot, selected)
+	case visibleText != "":
+		return verifyVisibleSemanticText(snapshot, visibleText)
 	case foreground != "":
 		return verifyAgentForegroundPackage(state, foreground)
 	case screen != "":
@@ -253,8 +257,35 @@ func verifyAgentOutcomeAssertions(snapshot *strategy.SemanticSnapshot, state str
 	}
 }
 
-func verifyAgentGoalOutcome(goal string, snapshot *strategy.SemanticSnapshot, state strategy.DeviceState, selected, foreground, screen string) error {
-	if err := verifyAgentOutcomeAssertions(snapshot, state, selected, foreground, screen); err != nil {
+func verifyVisibleSemanticText(snapshot *strategy.SemanticSnapshot, expected string) error {
+	if snapshot == nil || snapshot.Truncated {
+		return fmt.Errorf("visible-text outcome cannot be verified without a complete semantic observation")
+	}
+	normalize := func(value string) string { return strings.Join(strings.Fields(value), " ") }
+	wanted := normalize(expected)
+	if wanted == "" {
+		return fmt.Errorf("visible-text outcome requires a non-empty expected value")
+	}
+	matches := 0
+	for _, item := range snapshot.Elements {
+		if item.TextRedacted {
+			continue
+		}
+		if normalize(item.Text) == wanted {
+			matches++
+		}
+	}
+	if matches == 0 {
+		return fmt.Errorf("visible-text outcome was not observed")
+	}
+	if matches > 1 {
+		return fmt.Errorf("visible-text outcome is ambiguous")
+	}
+	return nil
+}
+
+func verifyAgentGoalOutcome(goal string, snapshot *strategy.SemanticSnapshot, state strategy.DeviceState, selected, foreground, screen, visibleText string) error {
+	if err := verifyAgentOutcomeAssertions(snapshot, state, selected, foreground, screen, visibleText); err != nil {
 		return err
 	}
 	if proof, ok := agentSettingsSurfaceProofForGoal(goal); ok && strings.TrimSpace(foreground) == proof.Package {

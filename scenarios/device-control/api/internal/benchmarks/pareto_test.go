@@ -52,3 +52,28 @@ func TestParetoDominanceRespectsDirectionAndMissingObjectives(t *testing.T) {
 }
 
 func pointer(value float64) *float64 { return &value }
+
+func TestFrontierAndRecommendationComparePerAttemptAcrossUnequalSamples(t *testing.T) {
+	catalog := testCatalog(DirectionHigher, nil, 1)
+	item, _ := catalog.Benchmark("sample")
+	arm := func(id string, n int, wall, cost int64, actions int) ArmState {
+		a := ArmState{BenchmarkID: "sample", TrialsRun: n,
+			Controller: ControllerSpec{ID: id, Kind: ControllerScriptedBrowser, Options: map[string]any{"poll_ms": n}},
+		}
+		for i := 0; i < n; i++ {
+			a.Trials = append(a.Trials, TrialResult{Outcome: OutcomePassed, Success: true, Metric: pointer(90), WallMS: wall, CostMicros: cost, Actions: actions})
+		}
+		updateArmStats(&a)
+		return a
+	}
+	sampled, early := arm("sampled", 5, 61, 8, 2), arm("early", 1, 100, 10, 3)
+	points := computeFrontier(map[string][]*ArmState{"sample": {&sampled, &early}}, map[string]Benchmark{"sample": item})["sample"]
+	require.Len(t, points, 1)
+	require.Equal(t, "sampled", points[0].ControllerID)
+	require.Equal(t, int64(305), points[0].WallMS)
+	require.Equal(t, 5, points[0].TrialsRun)
+	require.Equal(t, map[string]float64{"metric": 90, "success_rate": 1, "wall_ms": 61, "cost_micros": 8, "actions": 2}, points[0].Objectives)
+	rec := computeRecommendations(catalog, []Experiment{{ID: "screen", Status: "completed", Arms: []ArmState{sampled, early}}})["sample"]
+	require.NotNil(t, rec.Winner)
+	require.Equal(t, "sampled", rec.Winner.Controller.ID)
+}

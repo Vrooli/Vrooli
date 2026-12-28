@@ -65,21 +65,27 @@ func TestFocusedInsertionOwnerIssuesSeparateSelectionAndCommitAuthority(t *testi
 		}
 		return nil
 	}
-	_, err = owner.issueApprovedFocusedInsertion(ctx, admission, target, [32]byte{}, approve)
+	_, err = owner.issueApprovedFocusedEdit(ctx, admission, target, sessions.DesktopInsertApproved, [32]byte{}, approve)
 	require.ErrorIs(t, err, sessions.ErrDesktopAdmission)
-	_, err = owner.issueApprovedFocusedInsertion(ctx, admission, target, digest, nil)
+	_, err = owner.issueApprovedFocusedEdit(ctx, admission, target, sessions.DesktopInsertApproved, digest, nil)
 	require.ErrorIs(t, err, sessions.ErrDesktopAdmission)
-	commit, err := owner.issueApprovedFocusedInsertion(ctx, admission, target, digest, approve)
+	commit, err := owner.issueApprovedFocusedEdit(ctx, admission, target, sessions.DesktopInsertApproved, digest, approve)
 	require.NoError(t, err)
 	commitCtx, err := authority.AuthenticatePeer(ctx, peer, commit)
 	require.NoError(t, err)
 	require.NoError(t, authority.Authorize(commitCtx, lease, sessions.DesktopInsertApproved))
-	for _, denied := range []string{"open", "observe", "act", "transfer", sessions.DesktopSelectInsertion, "stop"} {
+	for _, denied := range []string{"open", "observe", "act", "transfer", sessions.DesktopSelectInsertion, "stop", sessions.DesktopUndoApproved} {
 		require.ErrorIs(t, authority.Authorize(commitCtx, lease, denied), sessions.ErrDesktopAdmission)
 	}
+	undoToken, err := owner.issueApprovedFocusedEdit(ctx, admission, target, sessions.DesktopUndoApproved, digest, approve)
+	require.NoError(t, err)
+	undoCtx, err := authority.AuthenticatePeer(ctx, peer, undoToken)
+	require.NoError(t, err)
+	require.NoError(t, authority.Authorize(undoCtx, lease, sessions.DesktopUndoApproved))
+	require.ErrorIs(t, authority.Authorize(undoCtx, lease, sessions.DesktopInsertApproved), sessions.ErrDesktopAdmission)
 	_, err = svc.Kill(lease.Ref.SessionID, "operator revoked")
 	require.NoError(t, err)
 	require.ErrorIs(t, authority.Authorize(commitCtx, lease, sessions.DesktopInsertApproved), sessions.ErrDesktopAdmission)
-	_, err = owner.issueApprovedFocusedInsertion(ctx, admission, target, digest, approve)
+	_, err = owner.issueApprovedFocusedEdit(ctx, admission, target, sessions.DesktopInsertApproved, digest, approve)
 	require.ErrorIs(t, err, sessions.ErrDesktopAdmission)
 }

@@ -40,7 +40,11 @@ export function keyCommand(
   if (["Shift", "Alt", "Control", "Meta", "Dead", "Unidentified", "Process", "CapsLock"].includes(key))
     return;
   if (surface.capabilities.includes("keyboard")) {
-    return key.length === 1 && !mods.length
+    // KeyboardEvent.key already includes Shift. The shared tab accepts
+    // printable text atomically and rejects modified key commands.
+    const printable = [...key].length === 1 && (!mods.length ||
+      (surface.capabilities.includes("atomic-pointer") && mods.every(mod => mod === "Shift")));
+    return printable
       ? { type: "keyboard", text: key }
       : { type: "keyboard", key, modifiers: mods };
   }

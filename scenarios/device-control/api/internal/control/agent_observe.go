@@ -64,10 +64,7 @@ func (t *agentIteration) observe(ctx context.Context) bool {
 
 	// Preserve the admission set across turns, including turns where a new
 	// semantic observation makes a previously unavailable target selectable.
-	t.offered = slices.DeleteFunc(slices.Clone(t.stepKinds), func(kind string) bool {
-		return kind == "observe" && (t.planner != nil || t.semanticOptions != nil) ||
-			kind == "semantic-target" && !t.worldModel.FrameAvailable && (t.worldModel.Semantics == nil || t.worldModel.Semantics.Truncated)
-	})
+	t.offered = agentOfferedPlannerSteps(t.stepKinds, t.worldModel, t.planner == nil && t.semanticOptions == nil)
 	t.worldModel.StepKinds = slices.Clone(t.offered)
 	iterationPromptHash, _ := internalflows.HashAgentPayload(t.worldModel)
 	if t.run.PromptHash == "" {
@@ -101,12 +98,31 @@ func (t *agentIteration) observeTree(ctx context.Context, reuse bool) {
 	t.recordObservation(snapshot)
 }
 
+// agentOfferedPlannerSteps returns the declared steps a planner can ground
+// from the current world model. Observation is owned by the bounded loop, a
+// coordinate tap needs a captured frame, and a semantic target needs complete
+// semantics or a frame.
+func agentOfferedPlannerSteps(declared []string, world internalflows.AgentWorld, includeObserve bool) []string {
+	return slices.DeleteFunc(slices.Clone(declared), func(kind string) bool {
+		switch kind {
+		case "observe":
+			return !includeObserve
+		case "tap":
+			return !world.FrameAvailable
+		case "semantic-target":
+			return !world.FrameAvailable && (world.Semantics == nil || world.Semantics.Truncated)
+		default:
+			return false
+		}
+	})
+}
+
 func (r *agentExecution) recordObservation(snapshot strategy.SemanticSnapshot) {
 	if len(r.history) == 0 {
 		return
 	}
 	prior := &r.history[len(r.history)-1]
-	prior.AfterSnapshotHash, _ = internalflows.HashAgentPayload(snapshot.Elements)
+	prior.AfterSnapshotHash = internalflows.SemanticSnapshotFingerprint(&snapshot)
 	if prior.BeforeSnapshotHash != "" && prior.AfterSnapshotHash != "" {
 		changed := prior.BeforeSnapshotHash != prior.AfterSnapshotHash
 		prior.SnapshotChanged = &changed

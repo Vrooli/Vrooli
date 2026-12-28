@@ -46,7 +46,7 @@ async function commandTab(lease, requestId) {
 }
 
 async function pairSelectedTab(message, onLeaseCreated = () => {}, groupId) {
-  const { origin, pairingCode, tabId, tabURL, background } = message;
+  const { origin, pairingCode, tabId, tabURL } = message;
   if (active || await recordingInProgress()) throw new BridgeError('End the active share or recording first.');
   if (!Number.isInteger(tabId) || !isLocalOrConfiguredOrigin(origin)) throw new BridgeError('Invalid selected tab or bridge origin.');
   if (credentialAddress(tabURL)) throw new BridgeError(privateAddressNotice);
@@ -61,6 +61,13 @@ async function pairSelectedTab(message, onLeaseCreated = () => {}, groupId) {
   }).catch(() => { throw new BridgeError('Bridge unreachable. Choose Connect Chrome again in Web Console.'); });
   if (!response.ok) throw new BridgeError(`Pairing declined (${response.status}). Choose Connect Chrome again in Web Console.`);
   const grant = await response.json();
+  return establishTabLease(message, grant, address, onLeaseCreated, groupId);
+}
+
+// Both first pairing and a same-document worker reload require Device
+// Control to accept the socket before the extension reports a live share.
+async function establishTabLease(message, grant, address, onLeaseCreated, groupId) {
+  const { origin, pairingCode, tabId, tabURL, background } = message;
   if (!grant.session_id || !grant.websocket_url || !grant.lease_receipt || !grant.permission_profile || !grant.expires_at) throw new BridgeError('Vrooli returned an incomplete tab grant.');
   const expiresAt = Date.parse(grant.expires_at);
   if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) throw new BridgeError('Vrooli returned an expired tab grant.');
@@ -86,6 +93,7 @@ async function pairSelectedTab(message, onLeaseCreated = () => {}, groupId) {
     epoch: 0, reconnectAttempts: 0, reconnectTimer: null,
     revoking: false, commandQueue: Promise.resolve(),
   };
+  if (active) throw new BridgeError('Another tab share is active.');
   active = lease;
   onLeaseCreated(lease);
   if (agentTab) await markAgentTabLeased(tabId, groupId, origin).catch(() => {});
@@ -110,8 +118,8 @@ async function pairSelectedTab(message, onLeaseCreated = () => {}, groupId) {
     send({ type: 'heartbeat', session_id: lease.sessionId });
     if (lease.agentTab) {
       void touchAgentTabLease(lease.tabId).catch(() => {});
-      void confirmAgentTab(lease);
     }
+    if (lease.agentTab || lease.sharedAgent) void confirmAgentTab(lease);
   }, HEARTBEAT_MS);
   return { ok: true, sessionId: lease.sessionId };
 }

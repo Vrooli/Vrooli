@@ -815,7 +815,7 @@ func SessionGroup(core *cliapp.ScenarioApp) cliapp.SubcommandGroup {
 func FlowGroup(core *cliapp.ScenarioApp) cliapp.SubcommandGroup {
 	return cliapp.SubcommandGroup{Name: "flow", Description: "Validate and run bounded device flows", NeedsAPI: true, Subcommands: append(savedFlowCommands(core), []cliapp.Command{
 		command("validate", "Validate a flow before taking a lease", cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "file", Required: true, Description: "flow JSON file"}, {Name: "strategy", Required: true, Description: "strategy or device id"}, {Name: "baseline-id"}, {Name: "expected-version"}, {Name: "require-assertion", Bool: true}}}, func(ctx cliapp.RunContext) error { return validateLibraryCandidate(ctx, core) }),
-		command("run", "Run a flow with chaptered evidence", cliapp.ArgSchema{Flags: append([]cliapp.Flag{{Name: "file", Description: "flow JSON file"}, {Name: "encoded-flow", Description: "base64url flow JSON for a dispatched node operation"}, {Name: "bundle-out", Description: "write a self-contained result and evidence bundle for a remote dispatcher"}, {Name: "device", Required: true, Description: "device id"}, {Name: "actor", Default: "cli", Description: "audit actor"}, {Name: "lease", Description: "held lease token"}, {Name: "transport", Description: "override the flow or device's selected transport"}, {Name: "confirmed", Bool: true, Description: "explicitly confirm verified artifact installation in this run"}}, routeCaptureFlags...)}, func(ctx cliapp.RunContext) error { return flowRequest(ctx, core, "/flows/run", true) }),
+		command("run", "Run a flow with chaptered evidence", cliapp.ArgSchema{Flags: append([]cliapp.Flag{{Name: "file", Description: "flow JSON file"}, {Name: "encoded-flow", Description: "base64url flow JSON for a dispatched node operation"}, {Name: "bundle-out", Description: "write a self-contained result and evidence bundle for a remote dispatcher"}, {Name: "step-hook-url", Description: "node-only internal session batch step-hook endpoint"}, {Name: "step-hook-token", Description: "node-only internal session batch step-hook token"}, {Name: "device", Required: true, Description: "device id"}, {Name: "actor", Default: "cli", Description: "audit actor"}, {Name: "lease", Description: "held lease token"}, {Name: "transport", Description: "override the flow or device's selected transport"}, {Name: "confirmed", Bool: true, Description: "explicitly confirm verified artifact installation in this run"}}, routeCaptureFlags...)}, func(ctx cliapp.RunContext) error { return flowRequest(ctx, core, "/flows/run", true) }),
 		command("export", "Export a completed run as a replayable flow", cliapp.ArgSchema{Positionals: []cliapp.Positional{{Name: "run-id", Required: true, Description: "completed run id"}}}, func(ctx cliapp.RunContext) error {
 			b, err := core.Request(http.MethodGet, "/flows/"+ctx.Positional("run-id")+"/export", nil, nil)
 			if err != nil {
@@ -921,6 +921,7 @@ func agentStartCommand(core *cliapp.ScenarioApp) cliapp.Command {
 			{Name: "max-iterations", Default: "8", Description: "run iteration ceiling (1-8)"},
 			{Name: "max-duration-ms", Default: "90000", Description: "run time ceiling in milliseconds (1-90000)"},
 			{Name: "expect-selected", Description: "independently verify this exact control is selected"},
+			{Name: "expect-text", Description: "independently verify this exact visible semantic text"},
 			{Name: "expect-foreground-package", Description: "independently verify this exact package is foreground"},
 			{Name: "expect-screen-state", Description: "independently verify screen power state (on or off)"},
 		}},
@@ -938,8 +939,9 @@ func agentStartCommand(core *cliapp.ScenarioApp) cliapp.Command {
 			request := connectrpc.NewRequest(&agentsv1.StartAgentRequest{
 				Goal: ctx.Flag("goal"), DeviceId: ctx.Flag("device"), Actor: ctx.Flag("actor"),
 				SkillAvailable: ctx.BoolFlag("skill-available"), DryRun: ctx.BoolFlag("dry-run"),
-				ExpectSelected: ctx.Flag("expect-selected"), ExpectForegroundPackage: ctx.Flag("expect-foreground-package"),
-				ExpectScreenState: ctx.Flag("expect-screen-state"), AiSource: ctx.Flag("ai-source"),
+				ExpectSelected: ctx.Flag("expect-selected"), ExpectText: ctx.Flag("expect-text"),
+				ExpectForegroundPackage: ctx.Flag("expect-foreground-package"),
+				ExpectScreenState:       ctx.Flag("expect-screen-state"), AiSource: ctx.Flag("ai-source"),
 				PlanningMode:  ctx.Flag("planning-mode"),
 				MaxIterations: int32(maxIterations), MaxDurationMs: int32(maxDurationMS),
 			})
@@ -1179,6 +1181,13 @@ func flowRequest(ctx cliapp.RunContext, core *cliapp.ScenarioApp, path string, r
 		body["confirmed"] = ctx.BoolFlag("confirmed")
 		if lease := ctx.Flag("lease"); lease != "" {
 			body["lease_token"] = lease
+		}
+		hookURL, hookToken := strings.TrimSpace(ctx.Flag("step-hook-url")), strings.TrimSpace(ctx.Flag("step-hook-token"))
+		if (hookURL == "") != (hookToken == "") {
+			return fmt.Errorf("--step-hook-url and --step-hook-token must be provided together")
+		}
+		if hookURL != "" {
+			body["step_hook"] = map[string]any{"url": hookURL, "token": hookToken}
 		}
 		route, routeErr := parseRouteCapture(ctx)
 		if routeErr != nil {

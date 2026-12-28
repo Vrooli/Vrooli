@@ -57,9 +57,19 @@ const (
 )
 
 type LiveAgentGraphComponentInfo struct {
-	Type        string `json:"type"`
-	Family      string `json:"family"`
-	Description string `json:"description"`
+	Type        string                 `json:"type"`
+	Family      string                 `json:"family"`
+	Description string                 `json:"description"`
+	Fields      []framegraph.FieldInfo `json:"fields,omitempty"`
+}
+
+func liveFrameGraphFields(componentType string) []framegraph.FieldInfo {
+	for _, component := range framegraph.Components() {
+		if component.Type == componentType {
+			return append([]framegraph.FieldInfo(nil), component.Fields...)
+		}
+	}
+	return nil
 }
 
 // LiveAgentGraphComponents is the declared component vocabulary for live agent
@@ -68,19 +78,47 @@ func LiveAgentGraphComponents() []LiveAgentGraphComponentInfo {
 	out := []LiveAgentGraphComponentInfo{
 		{Type: LiveGraphObserverWorld, Family: "observation", Description: "Expose the current bounded AgentWorld summary (goal, step_kinds, state, steering, history length, frame/semantics availability). Takes no inputs."},
 		{Type: LiveGraphObserverSemantics, Family: "observation", Description: "Project the current semantic snapshot into available, truncated, labels, selected, focused and typed controls. Requires one observer.world input."},
-		{Type: LiveGraphMemoryRecent, Family: "memory", Description: "Return recent executed action history summaries. Config max 0-8 (default 4). Takes no inputs."},
-		{Type: LiveGraphTransformerProject, Family: "transform", Description: "Project selected fields from a map observation. Requires one input and config fields."},
-		{Type: LiveGraphPolicySemantic, Family: "policy", Description: "Select one visible actionable control either by exact config target or a safe navigation goal phrase (config target or from_goal=true). Requires one observer.semantics input."},
-		{Type: LiveGraphPolicyRules, Family: "policy", Description: "Evaluate ordered declarative rules over an observation map and return the first matching plan or an optional default plan. Requires input(s), config rules with when+plan, optional source and default."},
+		{Type: LiveGraphMemoryRecent, Family: "memory", Description: "Return recent executed action history summaries. Config max 0-8 (default 4). Takes no inputs.", Fields: []framegraph.FieldInfo{
+			{Name: "max", Description: "Recent actions retained (0-8; default 4).", Type: framegraph.FieldInteger, Default: "4"},
+		}},
+		{Type: LiveGraphTransformerProject, Family: "transform", Description: "Project selected fields from a map observation. Requires one input and config fields.", Fields: []framegraph.FieldInfo{
+			framegraph.StringArrayField("fields", "Array of field names to project from the input map."),
+		}},
+		{Type: LiveGraphPolicySemantic, Family: "policy", Description: "Select one visible actionable control either by exact config target or a safe navigation goal phrase (config target or from_goal=true). Requires one observer.semantics input.", Fields: []framegraph.FieldInfo{
+			{Name: "target", Description: "Exact visible control label to activate.", Type: framegraph.FieldString},
+			{Name: "from_goal", Description: "Derive the target from the session goal instead of an explicit label.", Type: framegraph.FieldBoolean, Default: "false"},
+		}},
+		{Type: LiveGraphPolicyRules, Family: "policy", Description: "Evaluate ordered declarative rules over an observation map and return the first matching plan or an optional default plan. Requires input(s), config rules with when+plan, optional source and default.", Fields: []framegraph.FieldInfo{
+			{Name: "source", Description: "Optional input node id containing the observation map.", Type: framegraph.FieldString},
+			{Name: "rules", Description: "Ordered array of {when, plan} rules.", Type: framegraph.FieldArray, Item: &framegraph.FieldInfo{
+				Description: "Rule with an optional condition and plan.", Type: framegraph.FieldObject, Fields: []framegraph.FieldInfo{
+					framegraph.ConditionField("when", "Optional condition over the observation map."),
+					{Name: "plan", Description: "Plan map returned when the condition matches.", Type: framegraph.FieldJSON, Multiline: true},
+				},
+			}},
+			{Name: "default", Description: "Optional default plan object.", Type: framegraph.FieldJSON, Multiline: true},
+		}},
 		{Type: LiveGraphPolicyGateway, Family: "policy", Description: "Ask the service's configured bounded agent planner (ai-gateway owns provider/model selection) for one validated plan. Requires one observer.world input; at most one gateway node per graph."},
-		{Type: LiveGraphRouterRule, Family: "routing", Description: "Select a named route from ordered declarative field conditions with a required default."},
-		{Type: LiveGraphSelectFirst, Family: "routing", Description: "Select the first non-nil input, optionally requiring a declarative predicate (for example confident=true)."},
+		{Type: LiveGraphRouterRule, Family: "routing", Description: "Select a named route from ordered declarative field conditions with a required default.", Fields: []framegraph.FieldInfo{
+			{Name: "source", Description: "Optional input node id containing the routing map.", Type: framegraph.FieldString},
+			framegraph.RouterRulesField("rules", "Ordered array of {field, op, value, route} conditions."),
+			{Name: "default", Description: "Required fallback route name.", Type: framegraph.FieldString},
+		}},
+		{Type: LiveGraphSelectFirst, Family: "routing", Description: "Select the first non-nil input, optionally requiring a declarative predicate (for example confident=true).", Fields: []framegraph.FieldInfo{
+			framegraph.ConditionField("predicate", "Optional declarative condition that must pass before selecting."),
+		}},
 		{Type: LiveGraphVerifierAction, Family: "verification", Description: "Extract and validate a candidate plan against the current world's declared step kinds before the control loop can accept it."},
-		{Type: LiveGraphBridgePlan, Family: "adapter", Description: "Convert one shared frame-policy action map into a typed AgentPlan envelope (click -> normalized tap point, key with optional platform key_map, text, or wait as confident=false). A text action carrying focus [x,y] is staged as a tap on the next tick, then the text once the same focus is observed again; the control loop still owns policy, lease, execution and verification."},
-		{Type: LiveGraphDetectorVisual, Family: "perception", Description: "Ground a natural-language target on the current live frame with the configured visual resolver (ai-gateway locate.visual role, provider/model gateway-owned) and return logical x/y, bbox, normalized bounds, confidence and provider/model; requires one observer.frame input and config target or from_goal=true plus optional confidence_threshold (0..1, default 0.70)."},
+		{Type: LiveGraphBridgePlan, Family: "adapter", Description: "Convert one shared frame-policy action map into a typed AgentPlan envelope (click -> normalized tap point, key with optional platform key_map, text, or wait as confident=false). A text action carrying focus [x,y] is staged as a tap on the next tick, then the text once the same focus is observed again; the control loop still owns policy, lease, execution and verification.", Fields: []framegraph.FieldInfo{
+			{Name: "key_map", Description: "Optional map of logical key names to platform key names (max 8 entries).", Type: framegraph.FieldMap, Item: &framegraph.FieldInfo{Description: "Platform key name.", Type: framegraph.FieldString}},
+		}},
+		{Type: LiveGraphDetectorVisual, Family: "perception", Description: "Ground a natural-language target on the current live frame with the configured visual resolver (ai-gateway locate.visual role, provider/model gateway-owned) and return logical x/y, bbox, normalized bounds, confidence and provider/model; requires one observer.frame input and config target or from_goal=true plus optional confidence_threshold (0..1, default 0.70).", Fields: []framegraph.FieldInfo{
+			{Name: "target", Description: "Natural-language target to locate on the live frame.", Type: framegraph.FieldString},
+			{Name: "from_goal", Description: "Derive the visual target from the session goal.", Type: framegraph.FieldBoolean, Default: "false"},
+			{Name: "confidence_threshold", Description: "Minimum visual grounding confidence (0-1; default 0.70).", Type: framegraph.FieldNumber, Default: "0.70"},
+		}},
 	}
 	for _, component := range framegraph.Components() {
-		out = append(out, LiveAgentGraphComponentInfo{Type: component.Type, Family: component.Family, Description: component.Description})
+		out = append(out, LiveAgentGraphComponentInfo{Type: component.Type, Family: component.Family, Description: component.Description, Fields: append([]framegraph.FieldInfo(nil), component.Fields...)})
 	}
 	return out
 }

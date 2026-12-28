@@ -23,8 +23,8 @@ let lastFailure;
 // MV3 classic workers import synchronously. Listeners register before Chrome
 // delivers the first event and share exactly one in-memory lease.
 importScripts(
-  'policy.js', 'contract.js', 'targets.js', 'native-input.js', 'capture.js', 'observations.js', 'recorder.js',
-  'lease.js', 'commands.js', 'registered-host.js', 'return.js', 'workspace.js',
+  'policy.js', 'companions.js', 'contract.js', 'targets.js', 'native-input.js', 'capture.js', 'observations.js', 'recorder.js',
+  'lease.js', 'commands.js', 'registered-host.js', 'studio-reload.js', 'return.js', 'workspace.js',
 );
 
 // Resume a remembered Web Console host whenever the MV3 worker starts. Reloads

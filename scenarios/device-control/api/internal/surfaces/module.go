@@ -23,11 +23,12 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
-	"github.com/vrooli/api-core/authn"
+	"github.com/vrooli/api-core/discovery"
 	"github.com/vrooli/api-core/lifecycle"
 	credentialauthority "github.com/vrooli/vrooli/packages/credential-authority-go"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/automation/agentaccess"
 	browser "github.com/vrooli/vrooli/scenarios/device-control/api/browser/automation/browsertargets"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/automation/driver"
 )
 
 const (
@@ -36,7 +37,7 @@ const (
 )
 
 type service struct {
-	compute      computeSource
+	scenarioPort func(context.Context, string, string) (int, error)
 	chrome       *agentaccess.StudioTabs
 	agentTabs    AgentTabs
 	desktopSetup func(context.Context, bool) desktophelper.EnrollmentStatus
@@ -82,14 +83,14 @@ type route struct {
 var routes = []route{
 	{"access", "HEAD", "", "Check Studio access without loading device or browser metadata", nil},
 	{"list", "GET", "", "Read current inventory, capabilities and drivers", (*service).list},
+	{"local_computer", "GET", "/desktop/local", "Read this computer's Bridge id and the id of its screen, if Studio can open one", (*service).localComputer},
 	{"computers", "GET", "/desktop/computers", "Find linked computers without starting a desktop session", (*service).computers},
 	{"desktop_check", "GET", "/desktop/setup", "Check this local graphical login without sharing the screen", (*service).configureDesktop},
 	{"desktop_setup", "POST", "/desktop/setup", "Confirm local Studio setup on the computer", (*service).configureDesktop},
 	{"chrome_setup", "GET", "/chrome", "Check local Chrome pairing and find the bundled extension", (*service).chromeSetup},
 	{"extensions", "GET", "/extensions", "List first-party browser extensions available to agents and their owner UI entry points", (*service).extensions},
 	{"chrome", "POST", "/chrome", "Offer a short-lived request for the operator to share one Chrome tab", (*service).inviteChrome},
-	{"compute", "GET", "/compute", "List compatible hosts and optionally read the caller’s rentals", (*service).computeOptions},
-	{"compute_price", "GET", "/compute/price", "Check a current host estimate without ordering", (*service).computePrice},
+	{"compute", "GET", "/compute", "Read the address of Compute Manager", (*service).computeLink},
 	{"browserbase", "GET", "/browserbase", "Read the local hosted browser connection and session limit", (*service).browserbaseSetup},
 	{"browserbase_test", "POST", "/browserbase/test", "Check and save a Browserbase project without creating a session", (*service).testBrowserbase},
 	{"browserbase_disconnect", "POST", "/browserbase/disconnect", "Remove local access and release active hosted sessions", (*service).disconnectBrowserbase},
@@ -118,6 +119,8 @@ var routes = []route{
 	{"frames", "GET", "/{id}/frame-stream", "Watch encoded JPEG frames with logical input dimensions", stream((*service).frames)},
 	{"h264", "GET", "/{id}/h264-stream", "Watch Android H.264 pictures with keyframe and timing data", stream((*service).h264)},
 	{"input", "POST", "/{id}/input", "Apply one leased input event", (*service).input},
+	{"navigation-history", "GET", "/{id}/navigation-history", "List navigation entries for the controlled tab", (*service).navigationHistory},
+	{"extension-action", "POST", "/{id}/extension-action", "Invoke an installed managed browser extension", (*service).extensionAction},
 	{"navigate", "POST", "/{id}/navigate", "Navigate the bound page or its history", (*service).navigate},
 	{"viewport", "POST", "/{id}/viewport", "Resize the controlled page", (*service).viewport},
 	{"recordings", "GET", "/{id}/recordings", "List the owner's saved recordings", (*service).recordingsList},
@@ -143,8 +146,8 @@ var Endpoints = func() []module.EndpointDescriptor {
 	return out
 }()
 
-func Module(targets NativeTargets, browsers *browser.Service, chrome *agentaccess.StudioTabs, agentTabs AgentTabs, db Database, status deviceworkspace.RunStatusChecker, auth authn.Config) module.Module {
-	return (&service{compute: newComputeSource(auth), chrome: chrome, agentTabs: agentTabs, desktopSetup: targets.DesktopSetup.Setup, cloud: newBrowserbaseSettings(db), native: targets.Primary, browsers: browsers, viewers: targets.Viewers, recordings: &recorder{db: db}, status: status, guests: targets.Guests}).module()
+func Module(targets NativeTargets, browsers *browser.Service, chrome *agentaccess.StudioTabs, agentTabs AgentTabs, db Database, status deviceworkspace.RunStatusChecker) module.Module {
+	return (&service{scenarioPort: discovery.ResolveScenarioPort, chrome: chrome, agentTabs: agentTabs, desktopSetup: targets.DesktopSetup.Setup, cloud: newBrowserbaseSettings(db), native: targets.Primary, browsers: browsers, viewers: targets.Viewers, recordings: &recorder{db: db}, status: status, guests: targets.Guests}).module()
 }
 
 func (s *service) module() module.Module {
@@ -200,7 +203,7 @@ func (s *service) module() module.Module {
 					q.desktop = desktop
 				} else if tab := s.chrome.Resolve(owner, id); tab != nil {
 					switch rt.id {
-					case "state", "frame", "input", "claim", "release", "navigate", "close":
+					case "state", "frame", "input", "claim", "release", "navigate", "navigation-history", "close":
 						q.tab = tab
 					default:
 						refuse(w, errUnsupported)
@@ -209,7 +212,7 @@ func (s *service) module() module.Module {
 				} else if validID(id) && s.agentTabs != nil {
 					if _, owned := s.agentTabs.OperatorTab(owner, id); owned {
 						switch rt.id {
-						case "state", "frame", "activity", "input", "claim", "release", "take_control", "navigate", "close":
+						case "state", "frame", "activity", "input", "claim", "release", "take_control", "navigate", "navigation-history", "close":
 							q.agentTab = true
 						default:
 							refuse(w, errUnsupported)
@@ -301,6 +304,8 @@ func refuse(w http.ResponseWriter, err error) {
 		fail(w, 409, "guest_capacity", "The local guest slots are in use. Close a temporary Android guest or try again later.")
 	case errors.Is(err, errInvalid), errors.Is(err, control.ErrDeviceTargetInput), errors.Is(err, control.ErrDeviceTargetHandoff), errors.Is(err, browser.ErrInvalid):
 		fail(w, 400, "invalid_request", "Check the requested action and its parameters.")
+	case errors.Is(err, driver.ErrNavigationUnavailable):
+		fail(w, 409, "navigation_unavailable", "That history entry is unavailable in this tab.")
 	case errors.Is(err, browser.ErrCreateConflict):
 		fail(w, 409, "creation_conflict", "This request already created a different browser.")
 	case errors.Is(err, errNoGrant):

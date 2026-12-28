@@ -209,6 +209,117 @@ func (h *handler) configureAgentSession(w http.ResponseWriter, r *http.Request) 
 	write(w, http.StatusOK, map[string]any{"session": session})
 }
 
+func (h *handler) planAgentSession(w http.ResponseWriter, r *http.Request) {
+	owner, ok := operator.Authorize(r)
+	if !ok {
+		writeError(w, http.StatusForbidden, "owner_required", "Open Device Control from an authorized operator session.")
+		return
+	}
+	var input internal.AgentSessionPlannerProbeInput
+	if r.Body != nil {
+		if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&input); err != nil && !errors.Is(err, io.EOF) {
+			writeError(w, http.StatusBadRequest, "invalid_request", "planner probe request is not valid JSON: "+err.Error())
+			return
+		}
+	}
+	probe, err := h.service.ProbeAgentSessionPlannerInput(r.Context(), owner, mux.Vars(r)["id"], input)
+	if err != nil {
+		if probe.Evidence != nil || probe.ContextError != "" || probe.LatencyMS > 0 {
+			write(w, http.StatusBadRequest, map[string]any{
+				"status": "failed", "code": "agent_session_failed", "message": err.Error(), "probe": probe,
+			})
+			return
+		}
+		writeAgentSessionError(w, err)
+		return
+	}
+	write(w, http.StatusOK, map[string]any{"probe": probe})
+}
+
+func (h *handler) switchAgentSessionRuntime(w http.ResponseWriter, r *http.Request) {
+	owner, ok := operator.Authorize(r)
+	if !ok {
+		writeError(w, http.StatusForbidden, "owner_required", "Open Device Control from an authorized operator session.")
+		return
+	}
+	var input internal.AgentSessionRuntimeInput
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&input); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_request", "runtime switch request is not valid JSON: "+err.Error())
+		return
+	}
+	session, err := h.service.SwitchAgentSessionRuntime(owner, mux.Vars(r)["id"], input)
+	if err != nil {
+		writeAgentSessionError(w, err)
+		return
+	}
+	write(w, http.StatusOK, map[string]any{"session": session})
+}
+
+// followAgentSession streams the session's selected observation modalities
+// live over SSE. The initial selection and required arguments are validated
+// before the streaming response commits; selection changes made through
+// observe or configure are picked up live on the same connection.
+func (h *handler) followAgentSession(w http.ResponseWriter, r *http.Request) {
+	owner, ok := operator.Authorize(r)
+	if !ok {
+		writeError(w, http.StatusForbidden, "owner_required", "Open Device Control from an authorized operator session.")
+		return
+	}
+	query := r.URL.Query()
+	input := internal.AgentSessionFollowInput{
+		Modalities:  query["modality"],
+		Package:     strings.TrimSpace(query.Get("package")),
+		CDPEndpoint: strings.TrimSpace(query.Get("cdp")),
+	}
+	if raw := strings.TrimSpace(query.Get("interval_ms")); raw != "" {
+		ms, parseErr := strconv.Atoi(raw)
+		if parseErr != nil || ms < 250 || ms > 60000 {
+			writeError(w, http.StatusBadRequest, "invalid_interval", "interval_ms must be between 250 and 60000")
+			return
+		}
+		input.IntervalMS = ms
+	}
+	stream, err := h.service.PrepareAgentSessionObservationStream(r.Context(), owner, mux.Vars(r)["id"], input)
+	if err != nil {
+		writeAgentSessionError(w, err)
+		return
+	}
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		writeError(w, http.StatusInternalServerError, "streaming_unavailable", "Streaming is unavailable on this response.")
+		return
+	}
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Accel-Buffering", "no")
+	w.Header().Set("Connection", "keep-alive")
+	response := http.NewResponseController(w)
+	_ = response.SetWriteDeadline(time.Now().Add(5 * time.Second))
+	if response.Flush() != nil {
+		return
+	}
+	publish := func(event internal.ObservationEvent) error {
+		payload, marshalErr := json.Marshal(event)
+		if marshalErr != nil {
+			return nil
+		}
+		_ = response.SetWriteDeadline(time.Now().Add(5 * time.Second))
+		if _, writeErr := fmt.Fprintf(w, "data: %s\n\n", payload); writeErr != nil {
+			return writeErr
+		}
+		if flushErr := response.Flush(); flushErr != nil {
+			return io.EOF
+		}
+		return nil
+	}
+	if err := stream.Run(r.Context(), publish); err != nil && !errors.Is(err, io.EOF) {
+		// The response has already started, so the error ends the stream rather
+		// than turning into a JSON envelope.
+		return
+	}
+	flusher.Flush()
+}
+
 func (h *handler) agentSessionEvents(w http.ResponseWriter, r *http.Request) {
 	owner, ok := operator.Authorize(r)
 	if !ok {

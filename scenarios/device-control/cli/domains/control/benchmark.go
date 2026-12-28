@@ -127,7 +127,7 @@ func BenchmarkGroup(core *cliapp.ScenarioApp) cliapp.SubcommandGroup {
 	}
 	return cliapp.SubcommandGroup{Name: "benchmark", Description: "Read the benchmark catalog, run live playground benchmarks and screen configurations with early stopping", NeedsAPI: true, Subcommands: []cliapp.Command{
 		command("list", "List declared benchmarks, controllers and honesty gaps", cliapp.ArgSchema{Flags: []cliapp.Flag{
-			{Name: "family", Description: "filter playground or external"},
+			{Name: "family", Description: "filter playground, device, external or architecture"},
 			{Name: "status", Description: "filter available, planned or requires_setup"},
 		}}, list),
 		command("playground", "Print the live benchmark playground address", cliapp.ArgSchema{Flags: []cliapp.Flag{
@@ -225,7 +225,23 @@ func BenchmarkGroup(core *cliapp.ScenarioApp) cliapp.SubcommandGroup {
 				{Name: "temperature", Description: "model temperature (0-2)"},
 				{Name: "thinking", Description: "thinking-model mode: auto, true or false (default auto)"},
 				{Name: "max-moves", Description: "page-enforced turn budget for turn-based fixtures or simulated-policy"},
-				{Name: "max-steps", Description: "decision/step budget for the simulated-policy controller"},
+				{Name: "max-steps", Description: "decision/step budget for simulated-policy or architecture-harness"},
+				{Name: "observation-preference", Description: "architecture-harness observation channel preference: state or semantics"},
+				{Name: "inference-profile", Description: "agent-session gateway policy profile: local-only, local-first, cheap-first or quality-first"},
+				{Name: "staleness-policy", Description: "architecture-harness staleness policy: check or ignore"},
+				{Name: "steering-policy", Description: "architecture-harness steering policy: live or cached"},
+				{Name: "takeover-policy", Description: "architecture-harness human takeover policy: yield or ignore"},
+				{Name: "delegation", Description: "architecture-harness delegation level: direct, semantic, skill or agent"},
+				{Name: "pressure-workers", Description: "architecture-harness background CPU contention workers"},
+				{Name: "tokens-per-round-trip", Description: "architecture-harness modeled token cost per parent round trip"},
+				{Name: "transport", Description: "architecture-harness transport: in-process or live-session"},
+				{Name: "device", Description: "device id, serial or exact name for live-session architecture trials"},
+				{Name: "batch-actions", Description: "live-session architecture batch action count (1-32)"},
+				{Name: "action-settle-ms", Description: "live-session architecture per-action settle time in milliseconds"},
+				{Name: "inject-delay-ms", Description: "live-session architecture post-action fault injection delay in milliseconds"},
+				{Name: "action-kind", Description: "session-throughput coordinate-free action: wait, key, text or semantic-target"},
+				{Name: "action-target", Description: "session-throughput key name, text or semantic target"},
+				{Name: "disable-fallback", Bool: true, Description: "architecture-harness option to disable observation fallback"},
 				{Name: "poll-ms", Description: "oracle polling interval in milliseconds"},
 				{Name: "trial-timeout-ms", Description: "per-trial timeout override in milliseconds (100-600000)"},
 				contextFlag,
@@ -233,12 +249,12 @@ func BenchmarkGroup(core *cliapp.ScenarioApp) cliapp.SubcommandGroup {
 			}, policyFlags...),
 		}, func(ctx cliapp.RunContext) error {
 			options := map[string]any{}
-			for _, name := range []string{"observation", "input-mode", "policy", "backend", "model", "endpoint", "thinking"} {
+			for _, name := range []string{"observation", "input-mode", "policy", "backend", "model", "endpoint", "thinking", "observation-preference", "inference-profile", "staleness-policy", "steering-policy", "takeover-policy", "delegation", "transport", "device", "action-kind", "action-target"} {
 				if value := strings.TrimSpace(ctx.Flag(name)); value != "" {
 					options[strings.ReplaceAll(name, "-", "_")] = value
 				}
 			}
-			for _, name := range []string{"poll-ms", "max-moves", "max-steps", "max-tokens", "timeout-ms", "trial-timeout-ms"} {
+			for _, name := range []string{"poll-ms", "max-moves", "max-steps", "max-tokens", "timeout-ms", "trial-timeout-ms", "pressure-workers", "tokens-per-round-trip", "batch-actions", "action-settle-ms", "inject-delay-ms"} {
 				if value := strings.TrimSpace(ctx.Flag(name)); value != "" {
 					if parsed, err := strconv.Atoi(value); err == nil {
 						options[strings.ReplaceAll(name, "-", "_")] = parsed
@@ -251,6 +267,9 @@ func BenchmarkGroup(core *cliapp.ScenarioApp) cliapp.SubcommandGroup {
 					return fmt.Errorf("temperature must be a number between 0 and 2")
 				}
 				options["temperature"] = parsed
+			}
+			if ctx.BoolFlag("disable-fallback") {
+				options["disable_fallback"] = true
 			}
 			kind := strings.TrimSpace(ctx.Flag("controller"))
 			if graphPath := strings.TrimSpace(ctx.Flag("graph")); graphPath != "" {
@@ -296,6 +315,75 @@ func BenchmarkGroup(core *cliapp.ScenarioApp) cliapp.SubcommandGroup {
 				request["workers"] = workers
 			}
 			return create(ctx, request, "Benchmark run", "/benchmarks/experiments")
+		}),
+		command("adapter-check", "Probe an external benchmark adapter's setup and task inventory without spending a trial", cliapp.ArgSchema{
+			Positionals: []cliapp.Positional{{Name: "benchmark", Required: true, Description: "external benchmark id from benchmark list"}},
+			Flags: []cliapp.Flag{
+				{Name: "command", Description: "adapter executable (overrides benchmark.adapter_command)"},
+				{Name: "arg", Repeated: true, Description: "adapter argument (repeatable)"},
+				{Name: "working-dir", Description: "working directory for the adapter"},
+				{Name: "env", Repeated: true, Description: "adapter environment key=value (repeatable)"},
+				{Name: "task-id", Description: "explicit upstream task id"},
+				{Name: "task-set", Description: "upstream task-set selector"},
+				{Name: "probe-timeout-ms", Description: "probe timeout in milliseconds (100-120000)"},
+			},
+		}, func(ctx cliapp.RunContext) error {
+			body := map[string]any{}
+			if command := strings.TrimSpace(ctx.Flag("command")); command != "" {
+				body["command"] = command
+			}
+			if args := ctx.FlagValues("arg"); len(args) > 0 {
+				body["args"] = args
+			}
+			if dir := strings.TrimSpace(ctx.Flag("working-dir")); dir != "" {
+				body["working_dir"] = dir
+			}
+			if envValues := ctx.FlagValues("env"); len(envValues) > 0 {
+				env := map[string]string{}
+				for _, pair := range envValues {
+					key, value, found := strings.Cut(pair, "=")
+					key = strings.TrimSpace(key)
+					if !found || key == "" {
+						return fmt.Errorf("--env must be key=value, got %q", pair)
+					}
+					env[key] = value
+				}
+				body["env"] = env
+			}
+			if taskID := strings.TrimSpace(ctx.Flag("task-id")); taskID != "" {
+				body["task_id"] = taskID
+			}
+			if taskSet := strings.TrimSpace(ctx.Flag("task-set")); taskSet != "" {
+				body["task_set"] = taskSet
+			}
+			if raw := strings.TrimSpace(ctx.Flag("probe-timeout-ms")); raw != "" {
+				parsed, err := strconv.Atoi(raw)
+				if err != nil {
+					return fmt.Errorf("--probe-timeout-ms must be an integer")
+				}
+				body["probe_timeout_ms"] = parsed
+			}
+			raw, _ := json.Marshal(body)
+			b, err := core.Request(http.MethodPost, "/benchmarks/"+url.PathEscape(ctx.Positional("benchmark"))+"/adapter-check", nil, raw)
+			if err != nil {
+				return err
+			}
+			if err := emit(ctx, b, "Benchmark adapter check"); err != nil {
+				return err
+			}
+			var described struct {
+				Adapter string   `json:"adapter"`
+				Ready   bool     `json:"ready"`
+				Issues  []string `json:"issues"`
+			}
+			if json.Unmarshal(b, &described) == nil && !described.Ready {
+				issues := strings.Join(described.Issues, "; ")
+				if issues == "" {
+					issues = "adapter did not report readiness"
+				}
+				return fmt.Errorf("adapter %q is not ready: %s", described.Adapter, issues)
+			}
+			return nil
 		}),
 		command("experiment", "Screen a benchmark × controller matrix with targets, budgets and successive-halving early stopping", cliapp.ArgSchema{Flags: append([]cliapp.Flag{
 			{Name: "benchmark", Description: "benchmark id (repeatable; defaults to all available benchmarks in the catalog)"},
@@ -343,16 +431,29 @@ func BenchmarkGroup(core *cliapp.ScenarioApp) cliapp.SubcommandGroup {
 			return create(ctx, request, "Benchmark experiment", "/benchmarks/experiments")
 		}),
 		command("optimize", "Expand a declared controller or graph-component search space into candidates and screen them with target, patience, budget and halving early stopping", cliapp.ArgSchema{Flags: append([]cliapp.Flag{
-			{Name: "space", Required: true, Description: "path to a JSON or YAML search space document with flat or nested-path dimensions, structural graph variants, or a full optimization request containing space"},
-			{Name: "benchmark", Description: "benchmark id (repeatable; defaults to the space file or all available benchmarks)"},
+			{Name: "space", Description: "path to a JSON or YAML search space document with flat or nested-path dimensions, structural graph variants, or a full optimization request containing space; omit when using --preset"},
+			{Name: "preset", Description: "declared optimization space id from the benchmark catalog; resolved through GET /api/v1/benchmarks and screens its declared benchmarks unless --benchmark overrides"},
+			{Name: "benchmark", Description: "benchmark id (repeatable; defaults to the space file or preset benchmarks)"},
 			contextFlag,
 			{Name: "no-watch", Bool: true, Description: "start and return without following events"},
 		}, policyFlags...)}, func(ctx cliapp.RunContext) error {
-			raw, err := os.ReadFile(strings.TrimSpace(ctx.Flag("space")))
-			if err != nil {
-				return fmt.Errorf("read search space: %w", err)
+			spacePath := strings.TrimSpace(ctx.Flag("space"))
+			presetID := strings.TrimSpace(ctx.Flag("preset"))
+			if (spacePath == "") == (presetID == "") {
+				return fmt.Errorf("provide exactly one of --space or --preset")
 			}
-			request, err := buildOptimizationCLIRequest(raw, ctx, policyFromFlags(ctx))
+			var request map[string]any
+			var err error
+			if presetID != "" {
+				request, err = buildOptimizationPresetCLIRequest(ctx, core, presetID, policyFromFlags(ctx))
+			} else {
+				var raw []byte
+				raw, err = os.ReadFile(spacePath)
+				if err != nil {
+					return fmt.Errorf("read search space: %w", err)
+				}
+				request, err = buildOptimizationCLIRequest(raw, ctx, policyFromFlags(ctx))
+			}
 			if err != nil {
 				return err
 			}
@@ -953,10 +1054,84 @@ func BenchmarkGroup(core *cliapp.ScenarioApp) cliapp.SubcommandGroup {
 			}
 			return emit(ctx, b, "Benchmark experiment")
 		}),
-		command("watch", "Follow a running benchmark experiment's live events", cliapp.ArgSchema{
-			Positionals: []cliapp.Positional{{Name: "id", Required: true, Description: "experiment id"}},
+		command("compare", "Compare a benchmark experiment with a baseline or previous matching run and report regressions", cliapp.ArgSchema{
+			Positionals: []cliapp.Positional{{Name: "id", Required: true, Description: "candidate experiment id"}},
+			Flags: []cliapp.Flag{
+				{Name: "baseline", Description: "baseline experiment id (defaults to the most recent older matching run)"},
+				{Name: "tolerance-percent", Default: "5", Description: "relative change within which a metric is unchanged (0-100)"},
+			},
 		}, func(ctx cliapp.RunContext) error {
-			return streamDeviceEvents(ctx, core, "/benchmarks/experiments/"+ctx.Positional("id")+"/events")
+			query := url.Values{}
+			if baseline := strings.TrimSpace(ctx.Flag("baseline")); baseline != "" {
+				query.Set("baseline", baseline)
+			}
+			if raw := strings.TrimSpace(ctx.Flag("tolerance-percent")); raw != "" {
+				parsed, err := strconv.ParseFloat(raw, 64)
+				if err != nil || parsed < 0 || parsed > 100 {
+					return fmt.Errorf("tolerance-percent must be a number between 0 and 100")
+				}
+				query.Set("tolerance_percent", strconv.FormatFloat(parsed, 'f', -1, 64))
+			}
+			path := "/benchmarks/experiments/" + url.PathEscape(ctx.Positional("id")) + "/compare"
+			if encoded := query.Encode(); encoded != "" {
+				path += "?" + encoded
+			}
+			b, err := core.Request(http.MethodGet, path, nil, nil)
+			if err != nil {
+				return err
+			}
+			return emit(ctx, b, "Benchmark comparison")
+		}),
+		command("export", "Export a checksummed portable record of a benchmark experiment", cliapp.ArgSchema{
+			Positionals: []cliapp.Positional{{Name: "id", Required: true, Description: "experiment id"}},
+			Flags: []cliapp.Flag{
+				{Name: "out", Description: "write the JSON export to this path instead of stdout"},
+				{Name: "include-traces", Bool: true, Description: "include bounded full observation traces (up to 50 traces / 8 MiB)"},
+			},
+		}, func(ctx cliapp.RunContext) error {
+			path := "/benchmarks/experiments/" + url.PathEscape(ctx.Positional("id")) + "/export"
+			if ctx.BoolFlag("include-traces") {
+				path += "?include_traces=1"
+			}
+			b, err := core.Request(http.MethodGet, path, nil, nil)
+			if err != nil {
+				return err
+			}
+			if out := strings.TrimSpace(ctx.Flag("out")); out != "" {
+				if err := os.WriteFile(out, b, 0o600); err != nil {
+					return fmt.Errorf("write experiment export: %w", err)
+				}
+				_, err = fmt.Fprintln(ctx.Stdout(), out)
+				return err
+			}
+			return emit(ctx, b, "Benchmark experiment export")
+		}),
+		command("import", "Import a checksummed portable benchmark experiment record", cliapp.ArgSchema{
+			Positionals: []cliapp.Positional{{Name: "file", Required: true, Description: "path to an exported JSON experiment record"}},
+		}, func(ctx cliapp.RunContext) error {
+			raw, err := os.ReadFile(ctx.Positional("file"))
+			if err != nil {
+				return fmt.Errorf("read experiment export: %w", err)
+			}
+			b, err := core.Request(http.MethodPost, "/benchmarks/experiments/import", nil, raw)
+			if err != nil {
+				return err
+			}
+			return emit(ctx, b, "Benchmark experiment import")
+		}),
+		command("watch", "Follow a benchmark experiment's live or recorded events", cliapp.ArgSchema{
+			Positionals: []cliapp.Positional{{Name: "id", Required: true, Description: "experiment id"}},
+			Flags:       []cliapp.Flag{{Name: "after", Description: "replay events after this sequence id"}},
+		}, func(ctx cliapp.RunContext) error {
+			path := "/benchmarks/experiments/" + url.PathEscape(ctx.Positional("id")) + "/events"
+			if raw := strings.TrimSpace(ctx.Flag("after")); raw != "" {
+				parsed, err := strconv.ParseInt(raw, 10, 64)
+				if err != nil || parsed < 0 {
+					return fmt.Errorf("after must be a non-negative integer sequence id")
+				}
+				path += "?after=" + strconv.FormatInt(parsed, 10)
+			}
+			return streamDeviceEvents(ctx, core, path)
 		}),
 		command("cancel", "Cancel a running benchmark experiment", cliapp.ArgSchema{
 			Positionals: []cliapp.Positional{{Name: "id", Required: true, Description: "experiment id"}},
@@ -985,6 +1160,40 @@ func buildOptimizationCLIRequest(raw []byte, ctx cliapp.RunContext, policy map[s
 		}
 	}
 	request["space"] = space
+	applyOptimizationCLIFlags(ctx, request, policy)
+	return request, nil
+}
+
+func buildOptimizationPresetCLIRequest(ctx cliapp.RunContext, core *cliapp.ScenarioApp, presetID string, policy map[string]any) (map[string]any, error) {
+	body, err := core.Request(http.MethodGet, "/benchmarks", nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	var catalog struct {
+		OptimizationSpaces []struct {
+			ID         string         `json:"id"`
+			Benchmarks []string       `json:"benchmarks"`
+			Space      map[string]any `json:"space"`
+		} `json:"optimization_spaces"`
+	}
+	if err := json.Unmarshal(body, &catalog); err != nil {
+		return nil, fmt.Errorf("read optimization spaces from benchmark catalog: %w", err)
+	}
+	for _, preset := range catalog.OptimizationSpaces {
+		if preset.ID != presetID {
+			continue
+		}
+		request := map[string]any{
+			"benchmarks": append([]string(nil), preset.Benchmarks...),
+			"space":      preset.Space,
+		}
+		applyOptimizationCLIFlags(ctx, request, policy)
+		return request, nil
+	}
+	return nil, fmt.Errorf("optimization space %q is not declared by the benchmark catalog", presetID)
+}
+
+func applyOptimizationCLIFlags(ctx cliapp.RunContext, request, policy map[string]any) {
 	if benchmarkIDs := ctx.FlagValues("benchmark"); len(benchmarkIDs) > 0 {
 		request["benchmarks"] = benchmarkIDs
 	}
@@ -1004,7 +1213,6 @@ func buildOptimizationCLIRequest(raw []byte, ctx cliapp.RunContext, policy map[s
 			request["seed"] = parsed
 		}
 	}
-	return request, nil
 }
 
 func contextFromFlags(ctx cliapp.RunContext) (map[string]string, error) {

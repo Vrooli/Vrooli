@@ -414,40 +414,50 @@ func (b *Broker) OperatorTabInput(ctx context.Context, owner, id, token string, 
 
 // NavigateOperatorTab changes the selected tab address or history under the
 // operator's lease without requiring the caller to know the current revision.
-func (b *Broker) NavigateOperatorTab(ctx context.Context, owner, id, token, address string, operation driver.HistoryNavigation) (string, error) {
+func (b *Broker) NavigateOperatorTab(ctx context.Context, owner, id, token, address string, operation driver.HistoryNavigation, entryID string) (string, error) {
+	var current string
+	err := b.withOperatorNavigation(owner, id, token, func(e *entry) error {
+		in := TabInput{Source: e.tabInputSource, EntryID: entryID}
+		if operation != "" {
+			in.Type, in.Operation = "history", string(operation)
+		} else {
+			in.Type, in.URL = "navigate", address
+		}
+		var err error
+		current, err = b.applyOperatorTabAction(ctx, e, in, e.operatorControlUntil)
+		return err
+	})
+	return current, err
+}
+
+func (b *Broker) withOperatorNavigation(owner, id, token string, run func(*entry) error) error {
 	e, err := b.operatorEntry(owner, id)
 	if err != nil {
-		return "", err
+		return err
 	}
 	e.inputPending.Add(1)
 	defer e.inputPending.Add(-1)
 	if err := b.lockStreamEntry(e); err != nil {
 		if errors.Is(err, ErrSessionNotOwned) {
-			return "", browsertargets.ErrNotFound
+			return browsertargets.ErrNotFound
 		}
-		return "", err
+		return err
 	}
 	defer e.opMu.Unlock()
 	now := time.Now()
 	if !b.operatorHoldsLocked(e, token, now) {
-		return "", browsertargets.ErrLease
+		return browsertargets.ErrLease
 	}
 	if !b.operatorCanControlLocked(e) {
-		return "", sessionpermission.ErrDenied
+		return sessionpermission.ErrDenied
 	}
 	if !activeTabPreview(e) {
-		return "", browsertargets.ErrOffline
+		return browsertargets.ErrOffline
 	}
 	if e.tabInputSource == "" {
-		return "", browsertargets.ErrViewportChanged
+		return browsertargets.ErrViewportChanged
 	}
-	in := TabInput{Source: e.tabInputSource}
-	if operation != "" {
-		in.Type, in.Operation = "history", string(operation)
-	} else {
-		in.Type, in.URL = "navigate", address
-	}
-	return b.applyOperatorTabAction(ctx, e, in, e.operatorControlUntil)
+	return run(e)
 }
 
 // CloseOperatorTab ends the operator's tab session. A dedicated agent tab is

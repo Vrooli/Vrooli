@@ -3,7 +3,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Globe } from "lucide-react";
 import { ConnectionArt } from "./ConnectionArt";
 import { CapacityOffers } from "./Capacity";
-import { hostedLimit } from "../api/compute";
 import { useNavigate } from "react-router-dom";
 
 import {
@@ -23,6 +22,7 @@ import {
   useSurfaces,
   type Emulator,
   type BrowserProvider,
+  hostedLimit
 } from "../api/surfaces";
 import { HostChecks, HostStatus } from "./HostChecks";
 import { HostComponents } from "./HostComponents";
@@ -141,7 +141,7 @@ function NewBrowser({
   const seconds = offer?.max_seconds;
   const available = !!hostedLimit(data);
   const cloud = provider === "browserbase";
-  const review = available ? generation + "/" + String(seconds) : undefined;
+  const review = available ? String(generation) + "/" + String(seconds) : undefined;
   const disabled = cloud && (!name.trim() || !review || approved !== review);
   const last = useRef<{ name: string; key: string; provider: BrowserProvider; review?: string }>();
   const create = useMutation({

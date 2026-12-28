@@ -79,6 +79,7 @@ func TestFlowRunAndAgentSessionRunSendRouteCaptureBinding(t *testing.T) {
 		PlannerTimeoutMS       int            `json:"planner_timeout_ms"`
 		PlannerMaxOutputTokens int            `json:"planner_max_output_tokens"`
 		NavigationMemory       string         `json:"navigation_memory"`
+		ExpectText             string         `json:"expect_text"`
 		Graph                  map[string]any `json:"graph"`
 		Route                  struct {
 			DecisionID string   `json:"decision_id"`
@@ -107,7 +108,7 @@ func TestFlowRunAndAgentSessionRunSendRouteCaptureBinding(t *testing.T) {
 	require.NotNil(t, sessionRun.RunCtx)
 	out.Reset()
 	ctx, err = cliapp.NewTestRunContextFromArgs(sessionRun.Args, []string{
-		"session-1", "--skill-available", "--expected-revision", "3", "--planner-timeout-ms", "4000", "--planner-max-output-tokens", "128", "--navigation-memory", "disabled", "--graph", graphPath, "--route-decision", "decision-2", "--route-metric", "8", "--json",
+		"session-1", "--skill-available", "--expected-revision", "3", "--planner-timeout-ms", "4000", "--planner-max-output-tokens", "128", "--navigation-memory", "disabled", "--expect-text", "Outcome: saved", "--graph", graphPath, "--route-decision", "decision-2", "--route-metric", "8", "--json",
 	}, core, &out, &out)
 	require.NoError(t, err)
 	require.NoError(t, sessionRun.RunCtx(ctx))
@@ -117,5 +118,6 @@ func TestFlowRunAndAgentSessionRunSendRouteCaptureBinding(t *testing.T) {
 	require.Equal(t, 4000, sessionBody.PlannerTimeoutMS)
 	require.Equal(t, 128, sessionBody.PlannerMaxOutputTokens)
 	require.Equal(t, "disabled", sessionBody.NavigationMemory)
+	require.Equal(t, "Outcome: saved", sessionBody.ExpectText)
 	require.Equal(t, "verify", sessionBody.Graph["output"])
 }

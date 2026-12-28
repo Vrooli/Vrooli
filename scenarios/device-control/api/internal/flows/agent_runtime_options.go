@@ -26,6 +26,7 @@ type AgentRuntimeOptions struct {
 	PlannerTimeoutMS       int
 	PlannerMaxOutputTokens int
 	NavigationMemory       string
+	InferenceProfile       string
 	GraphSpec              *agentgraph.Spec
 }
 
@@ -36,6 +37,7 @@ func NormalizeAgentRuntimeOptions(options AgentRuntimeOptions) (AgentRuntimeOpti
 		PlannerTimeoutMS:       options.PlannerTimeoutMS,
 		PlannerMaxOutputTokens: options.PlannerMaxOutputTokens,
 		NavigationMemory:       strings.ToLower(strings.TrimSpace(options.NavigationMemory)),
+		InferenceProfile:       options.InferenceProfile,
 		GraphSpec:              options.GraphSpec,
 	}
 	if normalized.PlannerTimeoutMS != 0 && (normalized.PlannerTimeoutMS < minPlannerTimeoutMS || normalized.PlannerTimeoutMS > maxPlannerTimeoutMS) {
@@ -49,6 +51,11 @@ func NormalizeAgentRuntimeOptions(options AgentRuntimeOptions) (AgentRuntimeOpti
 	default:
 		return AgentRuntimeOptions{}, fmt.Errorf("navigation_memory must be auto or disabled")
 	}
+	profile, err := NormalizeInferenceProfile(normalized.InferenceProfile)
+	if err != nil {
+		return AgentRuntimeOptions{}, err
+	}
+	normalized.InferenceProfile = profile
 	return normalized, nil
 }
 

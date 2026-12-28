@@ -125,6 +125,28 @@ type linkedComputer struct {
 	Online bool   `json:"online"`
 }
 
+// Other scenarios ask this before linking to the screen of the computer this
+// service runs on. An empty surface_id means there is no page to open.
+func (s *service) localComputer(_ http.ResponseWriter, q request) (any, error) {
+	if q.URL.RawQuery != "" || q.ContentLength != 0 || q.token != "" {
+		return nil, errInvalid
+	}
+	ctx, cancel := context.WithTimeout(q.Context(), 3*time.Second)
+	defer cancel()
+	var out struct {
+		NodeID    string `json:"node_id,omitempty"`
+		SurfaceID string `json:"surface_id,omitempty"`
+	}
+	if coredb.IsTestMode(ctx) {
+		return out, nil
+	}
+	out.NodeID = s.native.ControlPlaneNodeID(ctx)
+	if desktop := s.native.LocalDesktop(ctx); desktop != nil {
+		out.SurfaceID = desktop.ID()
+	}
+	return out, nil
+}
+
 // The Bridge roster has its own refresh cycle. A sleeping or unreachable
 // computer must not delay opening an isolated browser.
 func (s *service) computers(_ http.ResponseWriter, q request) (any, error) {

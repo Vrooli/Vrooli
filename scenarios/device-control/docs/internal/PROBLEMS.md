@@ -4,6 +4,920 @@ Record the observable gap, its owner and what would close it. Keep secrets, capt
 
 ## Entries
 
+### 2026-12-26 — Shared-proto expect_text and direct agent-start resolution (D-175)
+
+`device-control agent start --expect-text` now carries the visible-text
+assertion over the shared Connect proto. Direct agent start also resolves
+operator-owned browser targets/desktop through the same owner-scoped device
+path as sessions, so a fresh `browser:<uuid>` works without a throwaway session.
+Live agent `f02ad9f3-a436-43e9-a20c-e71f52d7f20e` on fresh target
+`a779f060-32ed-5014-bb80-b57b5aeaba7b` completed 4/4 actions with
+`goal_verified=true` and exact final outcome text. Proto verification and full
+CLI suite pass; all changed API packages pass. The full API run has one
+unrelated pre-existing `api/browser/services/workflow` secure-store test failure
+on this host (`credential provider is not implemented on this host`).
+
+### 2026-12-24 — Multi-step browser workflow verification (D-174)
+
+The browser fixture now supports an independently verified three-part workflow:
+select workspace, focus and type a note, save changes, then assert the exact
+semantic outcome line. Live session `5c3d9e39-c33a-4852-8e37-2564364ad263`
+run `34ba0219-309c-4e40-99fc-19607dcb6dca` completed in 5,045 ms with
+`goal_verified=true`, 4/4 actions, and `Outcome: Team workspace saved with note
+hello` independently observed. History fidelity, focus-before-type preconditions
+and duplicate-text rejection each addressed observed failures rather than
+fixture-specific branching. `rich-browser-planner-quality` experiment
+`1b198964-13c5-41fb-b6a5-df80c006e2d4` re-qualified 10/10 on 3/3 trials.
+
+D-174's temporary Connect proto `expect_text` and direct browser-target
+resolution gaps were closed by D-175. Other gaps remain remote step-hook
+batching (needs operator-granted `device-control:read` node plus
+`DEVICE_CONTROL_REMOTE_STEP_HOOK_BASE_URL`), upstream external adapters/setup,
+and AI Gateway-owned provider/model swaps. Owner: Device Control runtime and
+benchmark teams.
+
+### 2026-12-24 — Verified browser selection outcome and stale-frame Flappy reliability (D-173)
+
+The D-172 browser verification gap is closed: the declared rich browser fixture
+now exposes a native listbox option (`aria-selected`), and the operator
+`expect_selected` assertion produced `completed`/`goal_verified=true` live on a
+managed browser target (session `ecca5fa0-e495-4565-911c-12a26c37c620`, run
+`3c48e277-d209-4a33-bc0d-b5a344a97034`, 745 ms, chapter `goal-1 passed
+operator-specified selected control "Team workspace" independently observed`).
+The fixture benchmark now has 10 cases and re-qualified 3/3 trials at 10/10
+(experiment `c743d5ed-08ad-4af2-867b-9e904cea7df9`, `plan_quality_rate=1.0`).
+
+Flappy diagnostics showed managed-browser frames refresh every ~60 ms while the
+controller ticks every ~11 ms. Repeated identical frames previously decayed
+tracker velocity, and the old preset re-fired/missed flaps. `tracker.linear`
+now ignores repeated frames within `stale_ms`, and the declared
+`flappy-control-topology` base topology was retuned for the real cadence
+(after_x 156, smoothing 1.0, horizon 40 ms, deadband 30 predicted, cooldown
+80 ms). Live optimization experiment `5d6a5acd-6fd7-488c-b2e9-d360f41756c4`
+passed 23/24 trials (7/8 arms 3/3; one arm 2/3); fresh confirmation
+`88091974-e3a9-4c92-9b87-93d55878dbd3` passed 6/6 (median 6 obstacles, 9.9–10.3 s,
+17–26 actions, zero cost) — 29/30 (~96.7%) overall versus ~80% baseline.
+Residual risk: rare extreme gap transitions can still collide under capture
+latency (1/24 optimization trial). Optional declarative lookahead primitives
+were added (`detector.gap.skip`, `policy.control` third preview input with
+`preview_bias`) and tested; the default preset remains two-tracker.
+
+Open gaps unchanged: remote step-hook batching needs an operator-granted
+`device-control:read` remote node plus `DEVICE_CONTROL_REMOTE_STEP_HOOK_BASE_URL`;
+upstream external suites need operator adapters/setup; concrete remote
+provider/model swaps stay AI Gateway-owned. Owner: Device Control runtime and
+benchmark teams.
+
+### 2026-12-24 — Interactive semantic fallback fix and declared rich browser planner benchmark (D-172)
+
+The D-171 interactive browser run failure was traced to semantic-option
+residency refusal (`ollaya` on CPU for `decide.local.accurate`) being treated as
+a reason to capture a frame and escalate to `device-control.visual-plan`, which
+hung for 30 s. Infrastructure refusals now fall through to the semantic planner
+with no image escalation; only model-evaluated abstentions allow visual
+fallback. Live agent and planner probe now share offered-step grounding
+(no coordinate tap without a frame). Planner prompts add bounded deterministic
+`visible_text` so results like `Status: saved` are visible, while an
+action-goal completion invariant rejects premature `goal_met` before any action
+with one bounded correction retry. Browser ref/geometry churn no longer breaks
+snapshot-change detection. Session summaries surface the failed chapter error.
+
+The rich browser world is now a declared reusable fixture and benchmark:
+embedded `fixtures/rich-browser.html` served at
+`/benchmarks/playground/fixture/rich-browser`, catalog benchmark
+`rich-browser-planner-quality` (9 cases) and suite of the same id;
+`ArchitectureRunner` opens/navigates/retires an isolated managed browser target
+for fixture-backed benchmarks.
+
+Evidence: full API/CLI suites pass. Live browser session
+`e00dbb46-9cc7-40c4-91a6-5f6aea5be638` run
+`8a8d4b68-7fdc-4f0a-840b-8f3acb095970`: 1/1 action completed in 1,776 ms,
+`Status: saved` observed, `goal_met` on iteration 2 (honestly `unverified`
+without terminal assertion). Benchmark experiment
+`0c1bd26c-3fc0-452e-9877-eacce8bd513a`: 3/3 trials at 9/9 cases,
+`plan_quality_rate=1.0`, `target_met`, no leftover targets. Regressions:
+host-desktop planner-quality `45421f04-76a0-4b20-872a-7bee49c7f554` 1.0 (3/3,
+27/27); model-switching `d648d600-76b3-48ff-be37-b797381f54e3` passed 1/1
+(714 ms). Remaining: browser actions without terminal assertion stay
+`unverified` until a selecting/checkable terminal control exists; Flappy
+reliability (~80%), remote step-hook batching (`DEVICE_CONTROL_REMOTE_STEP_HOOK_BASE_URL`
++ trusted `device-control:read` node) and upstream external adapters remain as
+in D-170/D-171. Owner: Device Control runtime and benchmark teams.
+
+### 2026-12-24 — Rich-world planner prompt projection and false-completion fix (D-171)
+
+Probing a real managed browser session with 9 semantics controls exposed that
+local `qwen3.5:4b` returned `goal_met=true` for explicit semantic/text/key/wait
+goals. Raw semantics elements, alphabetical JSON-schema property ordering and
+wall-clock `observed_at` in the prompt were isolated as triggers. Planner
+prompts now carry bounded structured `available_controls` objects and a
+deterministic semantics summary (no raw element tree/timestamp), while ordered
+schema properties keep action/value field semantics; full semantics remains in
+runtime state for resolution and evidence.
+
+Evidence: flow tests cover projection, caps, summary and schema order; full API
+and CLI suites pass. Live browser target `672fccb8-9260-5590-a9ab-fec4ad7493e5`
+with session `10669fbe-27f0-4ead-9a05-1e48691c989c` returned 7/7 correct plans
+in one attempt: semantic-target Save changes/Account/Enable dark mode, text
+hello, key Tab, wait, and goal_met completion (452–627 ms each). Host-desktop
+`planner-decision-quality` experiment `ca51f096-c159-40e0-a56a-55325ba3dfe1`
+remained 1.0 across 3/3 trials (27/27); model-switching experiment
+`c7f2c9d1-1825-4e6d-a374-448f9666417e` passed 1/1 (6 actions, 809 ms,
+planner/context verified). Remaining gaps: the rich browser planner checks are
+probes against a local fixture page, not yet a declared reusable benchmark
+fixture; an interactive `agent-session run` on this browser session failed
+after 30,101 ms with 0 actions, `planner_calls=1`, `inference_calls=2`, which
+exercises the separate semantic-option decision/fallback path and still needs
+qualification. Flappy reliability (~80%), remote step-hook batching
+(`DEVICE_CONTROL_REMOTE_STEP_HOOK_BASE_URL` + trusted `device-control:read`
+node) and upstream external adapters remain as recorded in D-170. Owner:
+Device Control runtime and benchmark teams.
+
+### 2026-12-24 — Isolated-target VLM/continuous-control qualification and Flappy control preset (D-170)
+
+VLM visual grounding and continuous-control graphs are now live-qualified on the
+D-165 isolated worker path. Pong returned 100% over 391 actions, Dino scored
+776, and local CUDA VLM reaction/aim graphs passed 3/3 each (median 225.2 ms
+reaction; 2.81 targets/s aim) with zero node errors and clean server stop.
+Repeated Flappy trials exposed real stochastic reliability variance: the
+baseline passed 4/5, and a new declared `flappy-control-topology` optimization
+space (8 candidates over deadband, horizon and cooldown) ran live over 2
+workers; candidate deadband45/horizon40/cooldown50 passed 2/2 and stopped
+`target_met`, but fresh confirmation still passed only 4/5. Parameter tuning
+therefore did not eliminate the control-law/fixture-timing variance.
+
+Evidence: catalog/graph-resolution tests pass and full API/CLI suites pass.
+Live experiments: Pong `206c278b-e3eb-46cb-8da9-76658efd9947`, Dino
+`a01f850c-c6c6-4732-a90c-b371366ce0cb`, Flappy baseline
+`94a1b79f-56d0-42fa-ac31-93712433a0b0`, optimization
+`054add5f-0ca0-4cc6-9996-d66e072fa614`, confirmation
+`246eefee-0ed2-4763-ba00-485678d136fd`, VLM reaction
+`d062795d-a7a1-4811-b7d9-29e6e254d4ff`, VLM aim
+`79c3fb72-534e-4123-b227-b7d7d6892f30`. Remaining gaps: Flappy reliability
+(~80%) needs a gravity-aware/bounded-flap control law or fixture timing review;
+planner-quality cases for richer device worlds (semantics/semantic-target, text,
+property/media, browser/Android) remain undeclared; concrete provider/model
+swaps remain AI Gateway-owned; remote step-hook batching needs
+`DEVICE_CONTROL_REMOTE_STEP_HOOK_BASE_URL` and a trusted node with
+`device-control:read`; upstream external benchmark adapters require operator
+installation. Owner: Device Control runtime and benchmark teams.
+
+### 2026-12-24 — Declarative planner contract and expanded decision-quality benchmark (D-169)
+
+Planner semantic quality was still 0.5 on local `ollama/qwen3.5:4b` after D-168
+because the static unconstrained schema and prose-only guidance let the model
+invent undeclared step kinds, put a key in `action` instead of `value`, or omit
+a requested wait duration. The planner contract is now generated from the
+declared step kinds (`agentPlanSchema`: deduplicated `step_kind` enum plus field
+descriptions) and the instruction includes bounded, route-derived contract
+examples (`agentPlanInstruction`/`agentPlanExamples`), with strict validation
+unchanged. The declared `planner-decision-quality` benchmark now has 9 cases:
+Enter, Tab and Escape keys, 250 ms and 1.5 s (1500 ms) waits, untimed wait and
+two completion cases.
+
+Evidence: flow tests cover dynamic schema/example generation and validation of
+every generator-produced example; full API and CLI suites pass. Live over
+`host-desktop` with local `ollama/qwen3.5:4b`: original 4-case experiment
+`14b38aa5-452c-4cae-a0ee-30ecc3a70cff` scored `plan_quality_rate=1.0` in 3/3
+trials (12/12, 0 contract/semantic/gateway failures); expanded 9-case experiment
+`7eb21cf8-d287-4e2b-847c-35b9dd8d9999` scored 1.0 in 3/3 trials (27/27, 9 calls
+and 6,028/123 tokens per trial, 4,409–4,609 ms, stopped on `target_met`).
+Direct probes for Tab, Escape, 1.5-second wait, untimed wait, completion and
+normal goals validated in one attempt. Live model-switching experiment
+`55eee0ec-6a51-4b36-b9c9-3ec740875df4` passed 1/1 (6 actions, 716 ms,
+`planner_verified=true`, `planner_context_verified=true`, local-first).
+Remaining gap: live planner-quality cases for richer device worlds
+(semantics/semantic-target, text, property/media and browser/Android) are not
+declared yet. Concrete provider/model swaps remain AI Gateway-owned; remote
+step-hook batching needs configured `DEVICE_CONTROL_REMOTE_STEP_HOOK_BASE_URL`
+and a trusted node with `device-control:read`; upstream external benchmark
+adapters require operator installation. Owner: Device Control runtime and AI
+Gateway teams.
+
+### 2026-12-24 — Declarative live planner decision-quality benchmark (D-168)
+
+Planner quality is now measured separately from contract validity through the
+live-session-only `planner-quality` architecture harness /
+`planner-decision-quality` benchmark. Declared catalog cases
+(`architecture.cases`) specify a goal and expected `goal_met` or `step_kind`
+plus optional accepted action/value sets; the harness probes each goal via
+`ProbeArchitecturePlannerGoal` against the real session world and reports
+`plan_quality_rate`, per-case plan/error/mismatch, observed state/semantics,
+attempts, validation errors, calls, tokens, cost and latency. Reachable-gateway
+contract failures after bounded retry are scored as zero-quality cases;
+gateway/transport failures fail the trial closed.
+
+Evidence: full API and CLI suites pass; tests cover catalog validation, harness
+Gate requiring live transport/device, fake-backend semantic scoring, and
+contract-vs-gateway failure separation. Live baseline over `host-desktop` with
+local ollama/qwen3.5:4b, experiment `01548e79-3045-4cb8-af3c-f70e0c009908`,
+scored 0.25 (1/4; 4 calls, 1,746/28 tokens, 1,697 ms). After clarifying the
+planner instruction for wait/key action semantics and declared step kinds,
+experiment `8c5ba5f2-9903-4bf5-93bc-8a3751f68cfa` scored 0.5 (2/4; settle-wait
+and already-complete passed; explicit-enter returned malformed key after retry;
+timed-wait omitted `250`; 5 calls, 2,527/67 tokens, 2,703 ms). Follow-up probes
+kept one-attempt wait plans for Settings/back/settle goals and retry recovery
+for "Type hello into the focused field"; "Press the Enter key" now fails
+honestly on the key contract instead of returning `goal_met=true`. Live
+model-switching experiment `fcaad60d-1e0a-45a2-90b3-f2df8fafa71e` passed 1/1
+(6 actions, 851 ms, planner/context verified). Remaining
+gap: improve key-value and numeric-wait instruction following against this
+metric, then rerun; concrete provider/model swaps remain AI Gateway-owned;
+remote step-hook batching needs `DEVICE_CONTROL_REMOTE_STEP_HOOK_BASE_URL` and a
+trusted node with `device-control:read`; upstream external adapters require
+operator installation. Owner: Device Control runtime and AI Gateway teams.
+
+### 2026-12-24 — Bounded corrective planner retry and failed-probe evidence (D-167)
+
+`GatewayPlanner` now retries one successful gateway response that fails typed
+plan decode/validation with a bounded correction turn containing the exact
+validation error, declared step kinds and rejected JSON (bounded). Gateway and
+transport errors are not retried. Evidence records `planner_attempts` and
+`validation_errors` and aggregates provider calls, tokens, cost, credits and
+latency across attempts; failed `agent-session plan` requests return the
+partial probe/evidence with the existing error shape; live model-switching
+trial evidence propagates attempts/errors. Empty optional `wait` placeholders
+(empty object/array/string or a structural placeholder object) are
+canonicalized to an omitted settle value; non-empty strings and other steps
+remain strict.
+
+Evidence: full API and CLI suites pass; flow tests cover retry success with
+aggregated usage, two-attempt failure evidence, no retry on gateway errors and
+wait placeholder normalization; handler tests cover failed probe evidence;
+benchmark tests cover model-switching evidence propagation. Live on the
+restarted API with `host-desktop` session
+`2b135ea8-0975-4838-bcac-25b665040575`: `Type hello into the focused field`
+failed first validation (`agent key requires a value and no action`), retried
+and returned a validated `wait` plan (attempts 2, 2 calls, 1,001/36 tokens,
+988 ms, cost 0), with goal/revision/action history unchanged; four other
+goals passed in one attempt. CLI `agent-session plan` exposed the same
+attempts=2 evidence. Live model-switching experiment
+`6f0ad76e-8d71-47b1-922c-2be968e1999e` passed 1/1 on `host-desktop` (6 actions,
+638 ms, metric 431.135 ms, planner/context verified, local-first,
+ollama/qwen3.5:4b). Remaining gaps: small local models still make weak semantic
+choices or conservative waits for some goals (retry fixes contract errors, not
+reasoning quality); concrete provider/model swaps remain AI Gateway-owned;
+remote step-hook batching needs `DEVICE_CONTROL_REMOTE_STEP_HOOK_BASE_URL` and a
+trusted node with `device-control:read`; upstream external benchmark adapters
+require operator installation. Owner: Device Control runtime and AI Gateway
+teams.
+
+### 2026-12-24 — Managed-browser perception graph qualification and typing timing (D-166)
+
+Managed-browser frame perception graphs and optimization spaces are now live
+qualified, and typing-test WPM is measured from fixture start instead of
+clamping elapsed time at the first input event. The old single-action
+whole-text runs reported 10,762–12,468 WPM because the timer started and ended
+in the same input event; the corrected measurement includes observation and
+dispatch latency and keeps text, per-key and OCR modes comparable. The graph
+runner also uses one shared fixture summary string for Gate/Execute errors.
+
+Evidence: full API suite passes; fixture regression test covers timer
+initialization and no first-input reset. Live reaction-time frame graph
+`e98d06b7-7421-41cb-a9a1-8343de83b043` passed 1/1 (30 ms, 395 zero-error ticks,
+4 nodes, 0 inference). Live typing OCR graph
+`41af81e8-6e19-4c67-9240-cd92c5fcc9bd` passed 1/1 (2260.95 WPM, 224 ms, 1 tick,
+0 errors). Live two-worker typing modes experiment
+`6388adee-1c8f-4ac5-a020-efaa40809eb1` ran text 5454.55 WPM (2 actions, 111 ms)
+and keys 3715.17 WPM (51 actions, 150 ms) concurrently. Live
+`reaction-graph-topology` optimization ran 4/4 candidates over 2 workers
+(medians 26.4–70.4 ms, all target_met) with no leftover ephemeral targets.
+Remaining gaps: remote step-hook batching needs configured
+`DEVICE_CONTROL_REMOTE_STEP_HOOK_BASE_URL` and a trusted node with
+`device-control:read`; upstream external adapters require operator installation;
+concrete provider/model swaps remain AI Gateway-owned. Owner: Device Control
+runtime/benchmark team.
+
+### 2026-12-24 — Managed browser benchmark isolation and live graph trial (D-165)
+
+Managed browser targets were reachable through the local Web Console workspace
+proxy, so the previously unqualified live graph-browser benchmark path is now
+evidence-backed. Opening the default target and running a live graph-browser
+2048 heuristic experiment exposed a real production defect: every worker in
+`ManagedBrowserFactory` reused the fixed `benchmarks-playground` request ID, so
+parallel workers claimed the same target and one failed with `browser target
+already has a driver`. `ManagedBrowserFactory` now creates a unique isolated
+target per Open, retires it on claim/size failure, and `Release`s then removes
+it on close via new internal `browsertargets.Service.Remove` (which refuses
+claimed targets and deletes the profile/history).
+
+Evidence: full API suite passes; new tests cover parallel distinct-target opens,
+close retirement, failure cleanup and Remove safety. Live single-worker graph
+trial `dcd01246-e97b-40fc-95a0-87c9f0c0a857` passed 1/1 on a managed target
+(80 actions, 128 tile, 730 ms, 109.6 actions/s, graph nodes state/project/fast/
+verify/execute each 80 executions/0 errors). Live two-arm two-worker experiment
+`7fa168a0-c5ba-4464-9f34-7b1dfe82f4ab` ran both arms concurrently (30 actions
+each, 32 tile, ~331–335 ms, ~90 actions/s) with no claim collision and no
+ephemeral targets left behind. Remaining gaps: remote step-hook batching still
+needs a configured reachable `DEVICE_CONTROL_REMOTE_STEP_HOOK_BASE_URL` and a
+trusted node granted `device-control:read`; upstream external adapters require
+operator installation; concrete provider/model swaps remain AI Gateway-owned.
+Owner: Device Control runtime/benchmark team.
+
+### 2026-12-24 — Canonical planner world-prompt ordering (D-164)
+
+Default session-goal planner probes were failing validation with qwen3.5:4b
+(`key` with an `action` field) even though the same world with alphabetically
+sorted keys produced valid plans. `GatewayPlanner` now canonicalizes the
+`AgentWorld` JSON before putting it in the prompt (sorted keys at every level,
+numeric precision preserved with `json.Decoder.UseNumber`), making planner
+prompts deterministic and stable across struct serialization changes.
+
+Evidence: flow test asserts canonical key order and round-trip decoding; full
+API and CLI suites pass. Live desktop session `39051ff3-f9a5-4be2-898d-339e6a7ac67e`
+now returns validated plans for default, "Go back to the previous screen", and
+"Report whether the current screen already shows the Settings application"
+goals (local-only, ollama/qwen3.5:4b, 1 provider call, privacy confidential,
+cost 0). Live Moto G7 session `861ca0b4-f403-4243-a153-2964ede3f6e1` probes the
+default goal at local-only then local-first with state and semantics observed,
+15 declared step kinds, validated `goal_met`, 1199 input/7 output tokens, cost
+0. Live model-switching experiment `5de3faae-1edc-4b5e-a1ad-678f8a9c0aef`
+passed 1/1 trial (6 actions, 471.97ms, `planner_verified=true`,
+`planner_context_verified=true`, local-only→local-first). Remaining gaps: small
+local models can still produce malformed plans for some prompts; concrete
+provider/model swaps remain gateway-owned; remote step-hook batching still
+requires a configured reachable control-plane base URL; upstream external
+benchmark adapters require operator installation. Owner: Device Control
+runtime/benchmark and AI Gateway teams.
+
+### 2026-12-24 — Live session-world planner probe (D-163)
+
+`agent-session plan` and the live model-switching planner probe now plan
+against the real session world instead of a static goal-complete stub: the
+session goal, live state, semantics when declared, executable step kinds,
+pending steering and TV D-pad context, with coordinate `tap` excluded when no
+frame is attached and `semantic-target` requiring semantics or a frame. The
+endpoint accepts an optional `{"goal"}` body and CLI `agent-session plan <id>
+--goal <text>` for deterministic planning checks. The probe returns goal,
+step kinds, state/semantics observation facts, steering count, context error,
+validated plan and gateway profile/provider/model/privacy/usage/cost evidence
+without acting or changing revision/history. Live model-switching now requires
+`planner_context_verified` in addition to gateway evidence and records the
+context facts.
+
+Evidence: control tests assert live world construction, goal override,
+non-actuation and observation counts; handler tests cover body validation;
+benchmark tests cover context evidence; CLI tests cover `--goal`. Full API and
+CLI suites pass. Live session `f5e95d69-d60e-4741-b088-489bf5405bef` (desktop
+goal "Open the Settings application and enable dark mode") probed `--goal
+"Wait for the screen to settle"`: state observed, step kinds `[wait, key]`,
+validated `wait` plan, profiles local-only then local-first, provider ollama,
+model qwen3.5:4b, 1 provider call, privacy confidential, cost 0. Live
+model-switching desktop experiment `d04b0171-d82e-480c-a855-404e6705190c`
+passed 1/1 (6 actions, 461.43ms, context verified, state observed, semantics
+unavailable, steering 1, 2 fallbacks); Moto G7 experiment
+`88fda81e-01af-49aa-b364-611a40f68bb2` passed 1/1 (6 actions, 7535.74ms, 0
+fallbacks, observations semantics 2/state 4, state+semantics observed,
+plan goal_met, session `978b3944-14a2-49a5-9bd3-fcc39815004f`). Free-form
+task-goal probes with qwen3.5:4b returned malformed plans (`key` with action,
+`tap` without point) and failed validation honestly. Remaining gaps:
+free-form session-goal planning quality depends on gateway model schema
+adherence; concrete provider/model swaps remain gateway-owned; remote
+step-hook batching needs a reachable configured control-plane base URL;
+upstream external benchmark adapters require operator installation. Owner:
+Device Control runtime/benchmark and AI Gateway teams.
+
+### 2026-12-24 — Live gateway planner probe in sessions and model-switching (D-162)
+
+The live `model-switching` harness now performs one real gateway planner
+inference call under the switched runtime profile and requires gateway
+evidence: matching profile, gateway call attempted with provider calls,
+non-empty provider/model, and confidential privacy class/provenance. Sessions
+expose the same bounded non-actuating probe through
+`POST /api/v1/agent-sessions/{id}/plan` and
+`device-control agent-session plan <id>`, which returns the validated plan plus
+provider/model/usage/cost evidence without mutating revision or action history.
+The live model-switching harness also uses the declared observation fallback
+when a preferred channel is unavailable on the device, recording the fallback
+in evidence; strict `disable_fallback` still fails.
+
+Evidence: API tests cover the probe, runtime profile forwarding, non-actuating
+behavior and profile-mismatch rejection; benchmark tests cover planner
+evidence and observation fallback; CLI tests cover the new command; full API
+and CLI suites pass. Live session `4a83e05a-c9dc-480c-a6a9-8405d9379e4b`
+probed `local-only` then `local-first`: both returned role
+`device-control.plan`, provider `ollama`, model `qwen3.5:4b`, 1 provider call,
+`PRIVACY_CLASS_CONFIDENTIAL`, cost 0, validated `goal_met` plan (1.29s then
+370ms). Live `model-switching` experiment
+`e5db2be9-88e2-47b3-9f86-c5352e6fe07b` passed 1/1 trial with 6 actions,
+metric 419.64ms, session `96b41653-4f37-46a6-a8fe-6b68449bc828`,
+local-only→local-first, `planner_verified=true`, 425 input/7 output tokens,
+cost 0, and 2 semantics→state observation fallbacks. Remaining gaps: the probe
+validates gateway inference plumbing (non-actuating goal-complete plan), not
+task planning quality; concrete provider/model swaps still depend on eligible
+gateway candidates, credentials and consent. Remote step-hook batching still
+needs a reachable configured control-plane base URL; upstream external
+benchmark adapters require operator installation. Owner: Device Control
+runtime/benchmark and AI Gateway teams.
+
+### 2026-12-24 — Gateway inference-profile switching (D-161)
+
+Runtime switching now carries a caller-owned gateway locality/cost stance:
+`local-only` (default), `local-first`, `cheap-first` or `quality-first`. It is
+validated in route capture, carried per run through `AgentRuntimeOptions` into
+the generated gateway `RunRequest.Profile` (and recorded in planner inference
+evidence), persisted/switched on agent sessions, supplied as a delegated-run
+default or explicit field, mapped from benchmark controller options, and
+surfaced in CLI and Studio runtime controls. AI Gateway continues to own
+provider/model resolution, privacy, consent and spend policy. The live
+`model-switching` architecture harness now switches profile with the runtime
+variant and requires `profile_switched` evidence.
+
+Evidence: flows tests assert all profile enum mappings and evidence; route/
+control/benchmark tests cover validation, route mapping, session switch/run
+defaults and model-switching evidence; full API and CLI suites, UI 64 files/465
+tests, lint, strings, `tsc --noEmit`, production build and CLI primitive
+evidence pass. Live restarted API exposes the agent-session option; session
+`809a31ff-236a-4330-a089-b829b7fab747` switched to
+`alternate/local-first/image-first/direct`, retained goal and recorded
+`runtime_switched`, then cancelled; session
+`1867b5b6-1ae9-43af-a781-de2646583533` rejected `remote-only` with HTTP 400;
+served Studio bundle contains the profile controls. Remaining gaps: the
+model-switching trial does not yet execute a live planner call under the
+switched profile (forwarding is covered by planner tests); a concrete provider
+or model swap still depends on gateway candidates, credentials and consent.
+Remote step-hook batching still needs a reachable configured control-plane base
+URL; upstream external benchmark adapters require operator installation. Owner:
+Device Control runtime/benchmark and AI Gateway teams.
+
+### 2026-12-24 — Recursive structured graph fields (D-160)
+
+Graph component field metadata now supports recursive `object`, `array` and
+`map` types with `fields`/`item` schemas and recursive validation. Color
+predicates, detector regions/offsets, ROI/click/focus numeric arrays,
+transformer field lists, router rules, declarative conditions and live
+`bridge.plan.key_map` are now structured in Studio rather than raw JSON; the
+editor renders nested object grids, array item add/remove with typed defaults,
+and map key/value rows, preserving unknown keys and the whole-graph Advanced
+JSON fallback. Free-form plan/default payloads remain JSON.
+
+Evidence: every built-in benchmark/live graph component passes recursive
+`ValidateFieldInfo`; UI tests edit nested predicate thresholds, add a region
+with center coordinates and min_matches, and edit a live key_map; full API/CLI
+suites and UI 64 files/465 tests, lint, strings, `tsc --noEmit` and build pass.
+Live restarted API serves the recursive schemas (`detector.color.regions`
+array<object>, `predicate` 12 nested integers, `router.rule.rules` array<object>,
+live `bridge.plan.key_map` map<string>, `policy.rules.rules` array<object>) and
+the served Studio bundle contains the new editor controls. Only Moto G7 was
+reachable (degraded) and no managed browser target was available for a live
+graph-browser trial. Remaining gaps: free-form plan payloads/operator JSON stay
+JSON; remote step-hook batching needs a reachable configured control-plane base
+URL; live model-switching measures session runtime configuration rather than a
+remote LLM provider swap; upstream external adapters require operator
+installation. Owner: Device Control runtime/benchmark and deployment teams.
+
+### 2026-12-24 — Schema-generated nested agent-graph editor (D-159)
+
+Graph component vocabularies now carry config-field metadata
+(`framegraph.FieldInfo`: string/integer/number/boolean/enum/json, optional
+values/default/multiline). Benchmark `graph_components` and live
+`live_graph_components` expose `fields`; controller `graph` options declare
+`format: graph|live-graph`. Studio `/benchmarks` renders those options as a
+structured topology editor (output node, ordered node cards with id/type/inputs,
+schema-generated config fields, add/remove nodes) and keeps whole-graph JSON
+under Advanced JSON; unknown node keys are preserved.
+
+Evidence: framegraph/benchmark/control tests assert coherent field metadata and
+formats; UI test composes and submits a graph-browser topology through nested
+controls; full API/CLI suites and UI 64 files/463 tests, changed-file lint,
+strings, `tsc --noEmit` and build pass. Live restarted API serves 20 benchmark
+components (16 with fields) and 22 live components (17 with fields), with
+`graph-browser` graph format `graph` and `agent-session` graph format
+`live-graph`; served Studio bundle contains nested editor labels. Connected
+device targets were unreachable during the verification window, so no live
+graph trial was run. Remaining gaps: `json` fields such as detector regions,
+predicates, router rules and live policy rules still use JSON textareas rather
+than recursive structured editors; remote step-hook batching still needs a
+reachable configured control-plane base URL; live model-switching measures the
+session runtime configuration rather than a remote LLM provider swap; upstream
+external benchmark adapters still require operator installation. Owner: Device
+Control runtime/benchmark and deployment teams.
+
+### 2026-12-24 — Declared optimization spaces and Studio search runner (D-158)
+
+The benchmark catalog now declares six `optimization_spaces` pairing benchmark
+targets with bounded `SearchSpace` documents, including nested graph-path and
+structural graph-variant search. `GET /api/v1/benchmarks` exposes them; CLI
+`benchmark optimize --preset <id>` resolves a declared preset (with optional
+`--benchmark` override) and Studio `/benchmarks` provides an Optimization search
+section with preset summary, advanced editable space JSON, shared policy/
+workers/seed/context and the existing live SSE/comparison watch. All paths use
+the same validated `POST /api/v1/benchmarks/optimize` expansion and early-stop
+engine; the experiment persists the optimization summary.
+
+Evidence: catalog/handler/CLI/UI tests pass; full API/CLI suites and UI 64
+files/462 tests, changed-file lint, strings/parity, `tsc --noEmit` and build
+pass. Live restarted API serves six spaces (`reaction-observation-grid`,
+`reaction-graph-topology` with one path dimension and two variants,
+`typing-input-modes`, `2048-simulated-depth`, `minesweeper-simulated-depth`,
+`delegation-efficiency-levels`). CLI preset `2048-simulated-depth` created
+experiment `cbb1869d-0335-4af1-8155-9228e07340ac`, which completed all three
+arms validly at metrics 128/128/256 with winner `simulated-policy-003`; served
+Studio bundle contains the optimization controls. Remaining gaps: remote
+step-hook batching still needs a reachable configured control-plane base URL;
+live model-switching measures the session runtime configuration rather than a
+remote LLM provider swap; upstream external benchmark adapters still require
+operator installation. Studio's optimization space editor is JSON for nested
+graph nodes, not per-node form widgets. Owner: Device Control
+runtime/benchmark and deployment teams.
+
+### 2026-12-24 — Revision-guarded runtime switching and Studio controls (D-157)
+
+`SwitchAgentSessionRuntime` now enforces `expected_revision` before mutation,
+matching action batches, skills and runs: missing revisions fail 400 and stale
+revisions fail 409 without changing state or events. CLI runtime switches read
+and send the current revision unless overridden. Studio `/sessions` shows the
+current runtime, edits variant/observation preference/planning mode, switches
+at the session revision, refreshes the skill projection and event timeline, and
+renders the latest 50 session events with expandable detail JSON.
+
+Evidence: control/handler/CLI/UI tests cover missing/stale/successful switches,
+retained state, runtime event display and revision submission; full API, CLI
+and UI 64 files/461 tests, lint, strings, `tsc --noEmit`, build and live
+verification pass. Live session `7f2bbd39-1778-4755-bcc6-c9544bc1ce7e`
+rejected missing revision 400 and stale revision 409, accepted CLI switch to
+`alternate / image-first / direct`, retained goal/context and recorded
+`runtime_switched`; served Studio bundle contains runtime controls. Remaining
+gaps: remote step-hook batching still needs a configured reachable control-plane
+base URL; live model-switching measures the session runtime configuration rather
+than a remote LLM provider swap; upstream external benchmark adapters still
+require operator installation. Owner: Device Control runtime/benchmark and
+deployment teams.
+
+### 2026-12-24 — Studio live observation stream (D-156)
+
+Studio `/sessions` now exposes the session's switchable live observation stream
+with Follow/Stop live, status, start errors and the latest events (selection,
+snapshot/change, gap, health, guidance). Selection changes from Observe switch
+the server source on the same connection and render as a new selection event.
+Leaving the session, cancelling or unmounting aborts the stream and clears
+state.
+
+Evidence: SessionsPage SSE test streams selection → state snapshot → selection
+change → logs snapshot on one connection and checks rendering; full UI suite 64
+files/460 tests, strings/parity, changed-file lint, `tsc --noEmit`, production
+build and live restarted bundle checks pass; live follow on host-desktop session
+`4d1768e8-792a-43e8-8df2-9c60aedc6eaa` emitted selection then a state snapshot on
+one connection. Remaining gaps: remote step-hook batching still needs a
+configured reachable control-plane base URL; live
+model-switching measures the session runtime variant rather than a remote LLM
+provider swap; upstream external benchmark adapters still require operator
+installation. Owner: Device Control runtime/benchmark and deployment teams.
+
+### 2026-12-24 — Studio session skill catalog surface (D-155)
+
+Studio `/sessions` now renders the session-scoped declared skill catalog with
+applicability, exact gaps, tags, step templates, and schema-generated controls
+for string, integer, boolean and enum parameters. Applicable skills run through
+the normal session flow owner with typed arguments and the current revision;
+inapplicable skills expose no run action. The UI queries the projection again
+after session updates and shows returned outcomes.
+
+Evidence: SessionsPage tests cover the summary, inapplicable gaps/no action,
+schema-generated inputs, typed requests for integer/enum/boolean parameters at
+the current revision, and outcomes. Full UI suite 64 files/459 tests, locale
+parity, strings check, changed-file lint, `tsc --noEmit`, production build and
+live restarted bundle/API checks pass. Remaining gaps: remote step-hook
+batching still needs a reachable configured control-plane base URL; live
+model-switching measures the session runtime variant rather than a remote LLM
+provider swap; upstream external benchmark adapters still require operator
+installation. Owner: Device Control runtime/benchmark and deployment teams.
+
+### 2026-12-24 — Remote-hosted session batch step hook (D-154)
+
+Remote-hosted interactive-session batches can now run as one Bridge `flow run`
+dispatch with a token-authenticated step-boundary hook when
+`DEVICE_CONTROL_REMOTE_STEP_HOOK_BASE_URL` points at a control-plane URL
+reachable by trusted nodes. Before each step the node calls the control plane;
+pause, takeover, cancellation or new steering halts before the next device
+effect, and the returned chapters project to the same per-action outcomes and
+events as local batches. The hook fails closed on unreachable/invalid
+responses, expires with the batch, and falls back to bounded per-action
+dispatch when no safe reachable base URL is configured.
+
+Evidence: node flow hook continuation/halt/error tests, remote batch success
+under one dispatch, remote steering mid-batch halt + event/token-expiry test
+(`-race`), per-action fallback test, hook-module and node flow-handler tests,
+CLI binding tests. Remaining setup gap: actual cross-host deployment must
+configure and expose the hook base URL; without it remote batches remain
+bounded per action. Live model-switching measures the session runtime variant
+rather than a remote LLM provider swap; upstream external benchmark adapters
+still require operator installation (Studio skill rendering delivered in D-155).
+Owner: Device Control runtime/benchmark and deployment teams.
+
+### 2026-12-24 — Declared coordinate-free device-skill catalog (D-153)
+
+Declared `device-control.skills.catalog/v1` now provides nine queryable,
+typed, coordinate-free skills (`settle`, `launch-app`, `focus-app`,
+`open-settings`, `select-control`, `type-into-control`, `send-key`,
+`assert-foreground`, `assert-control-text`) with operator overlay, session
+device applicability projection and exact gaps, revision-guarded execution, and
+API/CLI surfaces. Live verification: browser-target session
+`990b2f98-cdc1-4815-b34d-315aaf0b6f26` projected all nine skills with honest
+gaps (for example `launch-app: app-lifecycle`), ran `settle` 4/4 under one run
+`bb779108-e78b-4211-a943-9539c004c0c8`, and live experiment
+`be88b2b7-ec08-44c6-9195-240379ff1a71` passed semantic/skill/agent arms 4/4
+with the skill arm executing catalog `settle` (`count=4`, `settle_ms=1`,
+`skill-flow`, run `b84ac9b6-8b14-4ff3-8fad-b171fb49b7f3`).
+
+Remaining gaps at D-153 (remote batch hook delivered in D-154): live
+model-switching measures the session runtime variant rather than a remote LLM
+provider swap; upstream external benchmark adapters still require operator
+installation (Studio skill rendering delivered in D-155). Owner: Device
+Control runtime/benchmark team.
+
+### 2026-12-24 — Live skill and agent delegation (D-152)
+
+`delegation-efficiency` now supports all four live levels on a real Device
+Control agent session. Live experiment
+`1e67cb8b-a521-4bcd-931c-1ad73af71d58` on managed browser target
+`browser:c0a98d16-8b59-52bb-a83b-59acc20dcb83` passed all arms with 4 actions:
+direct 4 parent round trips (400 modeled tokens), semantic 1 round trip (100),
+skill 1 round trip via `skill-flow` (100, run present, `skill_executed` event
+recorded), and agent 1 round trip via `agent-run` (100, completed/passed,
+`goal_verified=true`, 4/4 actions, 5 planner calls, 0 inference calls). The
+agent level runs the real bounded agent loop on a wait graph with independent
+screen-state verification; the skill level runs a named coordinate-free
+workflow through the session flow owner. Evidence is labelled
+`delegated_framework`, `delegated_run_id` and per-level counts.
+
+Remaining gaps at D-152 (skill catalog delivered in D-153 and remote batch
+hook in D-154): live model-switching measures the session runtime variant
+rather than a remote LLM provider swap; upstream external benchmark adapters
+still require operator installation. Owner: Device Control runtime/benchmark
+team.
+
+### 2026-12-24 — All-surface live session throughput qualification (D-151)
+
+Live experiment `3274c522-7f02-4f7e-b84e-d3e095edb04f` passed all four
+`session-action-throughput` arms with 32/32 actions: browser key 322.67
+actions/s (99 ms batch), browser semantic-target 28.52 actions/s (1,122 ms
+batch, 35.3 ms incremental), Android key 12.67 actions/s (2,524 ms batch,
+2,177 ms fixed setup, 11.2 ms incremental), and local desktop key 12.50
+actions/s (2,559 ms batch, 82.3 ms incremental). Every measured surface now
+clears 10 actions/s in the declared 32-action batch. Desktop became measurable
+after preserving local-operator authority in async experiments and restoring
+the exact helper-issued lease token; browser targets improved after one
+control claim per session batch; idle desktop observation latency is bounded by
+a 50 ms PipeWire keepalive (20 fps preview ceiling).
+
+Generic flows on `host-desktop` now reuse the local desktop helper claim's
+owner lease (`executeWithBinding` acquires through
+`desktopLocalStrategy.AgentLease` and releases the claim at flow end); live
+post-restart agent-session screenshot observation returned available 1280x720
+evidence in 1,734 ms with 640x480 Xvfb regression coverage. Remaining gaps at D-151 (remote batch hook delivered in D-154):
+external upstream benchmark adapters still require operator installation (or a
+configured reachable hook base URL for the remote batch lane). Owner: Device Control
+runtime/benchmark team.
+
+### 2026-12-24 — Declared live session throughput benchmark (D-150)
+
+`session-action-throughput` now measures real coordinate-free session action
+throughput (actions/s) through the benchmark catalog, CLI and experiment store,
+including browser targets resolved under the experiment owner. Live Moto G7 and
+managed-browser experiment `63bf1ae5-510f-479e-a0fc-6d35728dfe0a` passed 32/32
+actions in every arm: browser key 11.63 aps, browser semantic-target 8.74 aps,
+Android key 12.08 aps (fixed Android setup 2,345 ms; incremental 9.8 ms per
+key). Warmup is reported separately so cold fixed setup, bridge warmup and
+measured batch latency are not conflated.
+
+Evidence: throughput benchmark/fake-backend tests, catalog/handler counts
+updated to 39 total / 31 available / 8 architecture, CLI suite and primitive
+evidence pass. An earlier pre-warmup experiment
+`8b1e0524-affb-44c8-9f33-b569663832cf` measured browser key 31.66 aps and
+semantic 14.61 aps, showing host-load sensitivity.
+
+Resolved in D-151 (desktop and semantic-target gaps): desktop `session-action-throughput` was blocked at
+the architecture Gate because asynchronous experiment context loses
+`operator.Local(ctx)` and the signed local desktop helper is rejected for the
+caller; separately, local desktop agent-session batches cannot yet keep their
+viewer claim across sequential batches (releasing it stops the helper stream and
+re-open returns `device screen is unavailable`). A prior attempt to mint a new
+desktop-owner bearer and release the lease after each batch broke local desktop
+graph qualification and was reverted. Clearing the desktop path needs the
+desktop runtime owner to preserve local-operator authority for the experiment
+or keep the session's viewer claim alive across batches without allowing
+concurrent session claims. Semantic-target throughput is load-sensitive
+(8.7–14.6 aps) and remains the closest surface to the 10 actions/s floor.
+
+### 2026-12-24 — Live provider faults and runtime variant switch (D-149)
+
+All seven architecture-resilience scenarios now run against real Device Control
+agent sessions with `transport=live-session` and `device=<id>`. Session-scoped
+provider faults (`SetAgentSessionFault`) block the preferred observation
+provider for capability loss or serve authentic earlier provider observations
+for observation lag; `SwitchAgentSessionRuntime` switches the live runtime
+variant (observation preference and planning mode) while retaining goal,
+context, steering, action history and revision. The API exposes
+`POST /api/v1/agent-sessions/{id}/runtime` and the CLI adds
+`agent-session runtime` plus benchmark transport/device/batch/settle/inject
+flags.
+
+Evidence: control tests cover provider blocking, lag timestamps and runtime
+switch retention/run defaults; fake-backend harness tests cover the three new
+scenarios and negative controls. Live Moto G7 (`android-6affcac615a281a2`)
+experiment `57524edc-0cdb-4c74-9dae-3ca088a77ccc` passed all seven scenarios;
+live negative controls `b91e7ef2-4849-42d7-8340-048c99554f51` (disabled
+fallback: 2 skipped, no recovery) and
+`0cddcf61-389f-4579-b304-cc3e6855720c` (ignore staleness: 2 stale observed, 0
+detected, 2 stale actions) failed as expected.
+
+Remaining gaps: live delegation `skill`/`agent` levels require a delegated-run
+backend; live `model-switching` measures the session runtime variant switch
+(observation preference/planning mode) rather than a remote LLM provider swap.
+Owner: Device Control runtime/benchmark team.
+
+### 2026-12-24 — Live-session architecture fault injection (D-148)
+
+Architecture-resilience benchmarks can now run real fault injection against
+Device Control agent sessions with `transport=live-session` and `device=<id>`.
+Live steering injects `SteerAgentSession` after the first action starts and
+measures batch-stop latency with no post-ack action starts and retained pending
+steering; human interference injects `take_over`, verifies yield and releases
+to active; shared hardware pressure runs baseline/pressure real batches under
+CPU contention; delegation measures real direct vs semantic act calls and
+counted parent round trips. Unsupported live scenarios (capability loss,
+interface disagreement, model switching) fail closed with a clear reason.
+
+Evidence: Go tests cover the live seam with a fake backend (steering, takeover,
+pressure, direct/semantic delegation, gate fail-closed); live Moto G7
+(`android-6affcac615a281a2`, session cleanup verified) experiment
+`d9f73944-ca94-4433-97fa-8f3014abea35` passed all four live scenarios:
+steering 19.811 ms (injected after first action, 0 unwanted, 1 pending steering),
+takeover yield 1.773 ms (released active, 0 unwanted), pressure 8/8 baseline and
+8/8 under load, delegation semantic 1 parent call / 8 device actions. A prior
+same-Day run measured 27.284 ms steering / 10.318 ms takeover and 2,508 ms
+baseline vs 2,347 ms pressure wall time. Agent-session cleanup cancels sessions after each trial.
+
+Remaining gaps: real-provider fault injection for capability loss, interface
+disagreement and model switching is still unavailable; live delegation skill/
+agent levels require a delegated-run backend. Owner: Device Control
+runtime/benchmark team.
+
+### 2026-12-24 — Schema-generated controller option controls (D-147)
+
+Controller options now carry declared type metadata (`string`, `integer`,
+`number`, `boolean`, `enum`, `json`) plus optional `multiline`, and Studio
+`/benchmarks` renders schema-generated enum selects, checkboxes, numeric/text
+inputs and JSON editors instead of only seeded raw JSON. The raw JSON editor
+remains available under Advanced JSON; invalid JSON option edits show a hint
+and are not applied.
+
+Evidence: catalog test validates every controller option's type coherence and
+defaults; UI test seeds defaults then changes an enum, integer and boolean and
+asserts the exact experiment request body; BenchmarksPage tests (9), strings
+generation/parity, type-check, ESLint and production build pass.
+
+Remaining gaps: the UI form covers flat declared options; nested/graph edits
+still use the advanced JSON editor (or optimization spaces). Live fault
+injection across real transports and upstream external adapters remain open.
+Owner: Device Control benchmark/Studio team.
+
+### 2026-12-24 — External adapter contract and setup probe (D-146)
+
+External benchmark adapters now implement a versioned `describe`/`trial`
+contract (`vrooli.device-control.benchmark-adapter/v1`) with task selection,
+outcome/metric/task/token validation and a setup readiness probe that does not
+consume trials. `POST /api/v1/benchmarks/{benchmark}/adapter-check` and CLI
+`benchmark adapter-check` report adapter identity/version, readiness, task
+inventory, capabilities and issues; a bundled `adapters/reference_adapter.py`
+conformance fixture and README document the contract and can be used locally.
+
+Evidence: Go tests cover describe readiness/issues/invalid/timeout and trial
+schema/outcome/task/metric/token validation, reference adapter execution,
+handler 200/400/403/404 paths, CLI manifest and primitive evidence. Live
+restarted API and built CLI probed the reference adapter ready (tasks
+`echo`/`echo-fail`) and not-ready (actionable issue, non-zero CLI exit).
+
+Remaining gaps: upstream suites still require operators to install their
+environments and implement an adapter; the describe probe only checks the
+adapter process contract, not the upstream environment internals. Credential
+injection is via controller env, not a dedicated secret store. Owner: Device
+Control benchmark team.
+
+### 2026-12-24 — Architecture-resilience harness (D-145)
+
+All seven architecture-resilience benchmarks are now runnable on a deterministic
+in-process harness built on the real `agentgraph` execution engine. Scenario
+data (workload, steps, fault window, lag, channels, levels) lives in
+`catalog.yaml`; `architecture-harness` controller options select the
+architecture policy under test. Fault injection covers capability loss with
+declared fallback, stale-channel disagreement, live steering, mid-run policy
+switching with engine-state retention, real CPU contention, human takeover
+yield and delegation levels. Negative controls fail closed (disabled fallback,
+ignored staleness, cached steering, ignored takeover). Evidence is labelled
+`surface=in-process`, `engine=agentgraph`; delegation token values are modeled
+from counted parent round trips.
+
+Evidence: unit tests cover every harness and negative control, validation and
+experiment-suite execution; catalog stats are now available 30 / planned 0 /
+requires_setup 8; CLI flags/manifest/primitive evidence and handlers updated.
+
+Remaining gaps: these are architecture microbenchmarks on a synthetic
+checklist workload, not live browser/device measurements; live fault injection
+across real transports, schema-generated controller option forms and external
+suite adapters remain open. Owner: Device Control benchmark team.
+
+### 2026-12-24 — Portable checksummed experiment exports (D-144)
+
+Experiment records now export as a versioned, self-contained JSON bundle with
+the request/arms/environment, full event ledger, trace summaries, optional
+bounded full traces, route decision/feedback lineage and a canonical SHA-256
+checksum. `GET .../experiments/{id}/export?include_traces=1`, `benchmark export
+<id> [--out <file>] [--include-traces]` and Studio's **Export record** link use
+the same contract. Integrity tests reject mutated records; handler tests cover
+404/403 and attachment headers; CLI guards pass.
+
+Import (`POST /api/v1/benchmarks/experiments/import`, CLI `benchmark import
+<file>`) validates schema/catalog version/checksum/identity and transactionally
+restores the experiment, ledger, included full traces and compatible routing
+lineage; existing experiment ids are refused and conflicting shared rows fail
+closed while equivalent rows are skipped idempotently. Tests cover roundtrip,
+overwrite refusal, tamper and identity rejection, export bounds and handler
+error paths.
+
+Remaining gaps: import requires the persistent SQLite store (no memory-only
+restore) and cannot reconstruct traces from summaries when an export omitted
+`include_traces`; architecture-harness/external-adapter gaps remain below.
+Owner: Device Control benchmark team.
+
+### 2026-12-24 — Benchmark replay, regression comparison and architecture declarations (D-142, D-143)
+
+Completed or interrupted benchmark experiments now replay their persisted
+event ledger over the existing SSE endpoint after an API restart (`after` /
+`Last-Event-ID`); every published event checkpoints the ledger so interrupted
+runs keep what actually happened, while legacy rows fall back to one honest
+`experiment_state` event. `benchmark compare` / the experiment compare endpoint
+reports per-arm metric, success, latency, throughput, cost and inference deltas
+against an explicit baseline or the most recent older matching run, including
+configuration drift and added/removed arms. The catalog now declares seven
+`planned` architecture-resilience benchmarks and an `architecture-resilience`
+suite; each entry names the harness it still needs.
+
+Evidence: unit tests cover persisted event replay/after filtering, incremental
+interruption checkpoints and legacy fallback, comparison classification/
+tolerance/auto-baseline exclusion, handler SSE replay and compare 404/400
+paths, catalog validation/overlay honesty and suite membership; CLI manifest,
+primitive-evidence guards, Studio comparison rendering test, full UI suite and
+type-check pass. Live restarted API replayed stored events after a second
+restart and auto-selected the previous matching baseline for comparison with a
+real improved verdict.
+
+Remaining gaps: architecture-resilience benchmarks need real fault-injection and
+instrumentation harnesses (capability removal, interface lag, live steering,
+model swap, GPU/CPU contention, human takeover, delegation-level pairing);
+controller options remain seeded JSON; external suites remain `requires_setup`
+adapters. Owner: Device Control benchmark/Studio team.
+
+### 2026-12-24 — Live benchmark sandbox and suites added (D-141)
+
+The benchmark engine already had the twelve local fixtures, graph controllers,
+early stopping, search and routing evidence. Studio now exposes a data-driven
+sandbox that composes declared suites/benchmarks and controller arms, starts a
+normal experiment with policy/budget/workers/seed/context, and watches the SSE
+experiment event stream live.
+
+Evidence: backend catalog validation/overlay tests for suites plus handler
+catalog projection pass; UI BenchmarksPage tests (6) cover suite selection,
+sandbox request composition, live SSE trial event display and existing flows;
+eslint, i18n string generation/parity and the production UI build pass. Live
+restarted API returned six suites and experiment
+`5a7e4855-f045-46a2-9291-9f443c2e65b0` emitted the five expected SSE event types
+with an honest `turn_budget`/`max_trials` stop; served UI bundle contains the
+sandbox.
+
+Remaining gaps: controller options are edited as seeded JSON rather than
+schema-generated nested forms; external suites remain `requires_setup`
+adapters; completed experiments only emit the synthetic state event on SSE, so
+durable event replay for completed runs would need an explicit event-query
+contract. Owner: Device Control benchmark/Studio team.
+
+### 2026-12-24 — Session live observation and local batch flow qualified (D-139, D-140)
+
+Interactive sessions now follow their selected live modalities on one stream and
+replace the source when `observe`/`configure` changes the selection; `observe`
+returns transport guidance for the chosen modalities, semantic controls expose
+opaque refs and bounds, and locally hosted `act` batches run the valid prefix as
+one flow with pause/steering/cancel still stopping at action boundaries.
+
+Evidence: live Moto G7 (`android-6affcac615a281a2`, wireless ADB, screen off)
+session `7f3c0ac5-4f3e-44e3-a70a-2985f3db7871` emitted `selection ["state"]`,
+guidance, state snapshot; configuring `["state","logs"]` emitted a new selection
+event, logs snapshot (138 ms) and state snapshot on the same SSE connection.
+Batch session `27e6d273-95e2-472e-8880-a5334d8774fc` passed 32/32 `wait`
+coordinate-free actions in 2,454.3 ms (one run id, 13.0 actions/s end-to-end)
+against 2,048.4 ms for one action, measuring lease/preflight/orchestration
+overhead rather than device input transport. `go test ./internal/control
+./handlers/control -count=1` and the full CLI suite pass, including new stream,
+handler, guidance/reference and single-run batch tests.
+
+Remaining gap: remote-hosted agent-session batches still dispatch per action
+because the node owns its local session and has no mid-batch step hook; a live
+browser/managed-target semantic session follow was not re-qualified after this
+change (unit coverage only), and 10+ actions/s still depends on the surface's
+input transport (previously measured on the Android bridge, not all devices).
+Owner: Device Control runtime/control team.
+
 ### 2026-12-23 — Local host-desktop live graph qualified without approval gate (D-138)
 
 The local operator's host-desktop graph path no longer requires an Agent

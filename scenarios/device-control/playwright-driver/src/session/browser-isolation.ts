@@ -10,6 +10,7 @@ export function traceMode(spec: SessionSpec) {
 
 export function extensionDebugging(spec: SessionSpec): boolean {
   return (
+    spec.workspace_extensions !== undefined ||
     spec.permission_profile?.extension_install === true ||
     spec.permission_profile?.extension_load === true
   );

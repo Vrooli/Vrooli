@@ -4,13 +4,13 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
+	"errors"
 	"net/http"
 	"path"
 	"strconv"
 	"time"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/automation/driver"
 )
 
 // chromeTargetMiddleware routes the owner's own shared Chrome tab through the
@@ -63,20 +63,16 @@ func chromeTargetMiddleware(chrome ChromeSharing) func(http.Handler) http.Handle
 					return
 				}
 				writeResult(w, http.StatusOK, map[string]string{"status": "ok"}, nil)
+			case req.Method == http.MethodGet && action == "navigation-history":
+				history, err := chrome.NavigationHistory(req.Context(), owner, id, req.Header.Get(LeaseHeader))
+				writeResult(w, http.StatusOK, history, err)
 			case req.Method == http.MethodPost && action == "navigate":
-				var body struct {
-					URL       string                   `json:"url"`
-					Operation driver.HistoryNavigation `json:"operation"`
-				}
-				if err := decodeBody(w, req, &body, 8<<10); err != nil {
-					writeError(w, err)
-					return
-				}
-				if (body.Operation == "") == (body.URL == "") {
+				var body NavigationRequest
+				if err := decodeBody(w, req, &body, 8<<10); err != nil || !body.valid() {
 					writeError(w, ErrInvalid)
 					return
 				}
-				address, err := chrome.Navigate(req.Context(), owner, id, req.Header.Get(LeaseHeader), body.URL, body.Operation)
+				address, err := chrome.Navigate(req.Context(), owner, id, req.Header.Get(LeaseHeader), body)
 				writeResult(w, http.StatusOK, map[string]string{"url": address}, err)
 			default:
 				next.ServeHTTP(w, req)
@@ -135,11 +131,10 @@ const (
 func chromeFrameStream(w http.ResponseWriter, req *http.Request, chrome ChromeSharing, owner, id string) {
 	ctx := req.Context()
 	controller := http.NewResponseController(w)
-	w.Header().Set("Content-Type", "application/octet-stream")
+
 	w.Header().Set("Cache-Control", "no-store, no-transform")
 	w.Header().Set("X-Accel-Buffering", "no")
-	w.WriteHeader(http.StatusOK)
-	_ = controller.Flush()
+
 	// One identity for a frame everywhere: the same content hash that stamps the
 	// /frame ETag is compared here, so "unchanged" means the same bytes and a
 	// changed page (even inside one document) always streams a fresh record.
@@ -154,7 +149,17 @@ func chromeFrameStream(w http.ResponseWriter, req *http.Request, chrome ChromeSh
 		frame, err := chrome.Frame(ctx, owner, id)
 		valid := err == nil && len(frame.JPEG) > 0 && frame.Width > 0 && frame.Height > 0
 		switch {
+		case errors.Is(err, ErrPrivateContent), errors.Is(err, ErrOffline), errors.Is(err, ErrNotFound):
+			// Never keep a viewer showing the old page behind heartbeats.
+			// Once streaming, EOF sends the viewer back to a fresh status check.
+			if last == "" {
+				writeError(w, err)
+			}
+			return
 		case valid:
+			if last == "" {
+				w.Header().Set("Content-Type", "application/octet-stream")
+			}
 			framed = started
 			tag := chromeFrameTag(frame.JPEG)
 			if tag == last {
@@ -171,11 +176,14 @@ func chromeFrameStream(w http.ResponseWriter, req *http.Request, chrome ChromeSh
 			}
 			beaten = time.Now()
 		case time.Since(framed) >= chromeStreamStall:
+			if last == "" {
+				writeError(w, ErrUnavailable)
+			}
 			return
 		}
 		// Keep the viewer's deadline alive during a quiet page or a transient
 		// capture gap.
-		if time.Since(beaten) >= chromeStreamHeartbeat {
+		if last != "" && time.Since(beaten) >= chromeStreamHeartbeat {
 			if writeChromeStream(w, controller, make([]byte, 12)) != nil {
 				return
 			}

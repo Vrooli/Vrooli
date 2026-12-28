@@ -45,7 +45,8 @@ type ChromeSharing interface {
 	Claim(owner, id, token string) (Target, error)
 	Release(owner, id, token string) error
 	Input(ctx context.Context, owner, id, token string, event InputEvent) error
-	Navigate(ctx context.Context, owner, id, token, address string, operation driver.HistoryNavigation) (string, error)
+	NavigationHistory(ctx context.Context, owner, id, token string) (*driver.NavigationHistory, error)
+	Navigate(ctx context.Context, owner, id, token string, destination NavigationRequest) (string, error)
 }
 
 // ChromeInvite is the one-time, owner-scoped request to share one Chrome tab.
@@ -182,22 +183,30 @@ func registerTargets(r chi.Router, service *Service, chrome ChromeSharing, gatew
 				receipt, err := service.Input(req.Context(), owner, id, req.Header.Get(LeaseHeader), event)
 				writeResult(w, http.StatusOK, receipt, err)
 			}))
-			perTarget.Post("/navigate", targetEndpoint(func(w http.ResponseWriter, req *http.Request, owner string, id uuid.UUID) {
-				var body struct {
-					URL       string                   `json:"url"`
-					Operation driver.HistoryNavigation `json:"operation"`
-				}
-				if err := decodeBody(w, req, &body, 8<<10); err != nil {
-					writeError(w, err)
+			perTarget.Get("/navigation-history", targetEndpoint(func(w http.ResponseWriter, req *http.Request, owner string, id uuid.UUID) {
+				history, err := service.NavigationHistory(req.Context(), owner, id, req.Header.Get(LeaseHeader))
+				writeResult(w, http.StatusOK, history, err)
+			}))
+			perTarget.Post("/extension-action", targetEndpoint(func(w http.ResponseWriter, req *http.Request, owner string, id uuid.UUID) {
+				var action ExtensionActionRequest
+				if err := decodeBody(w, req, &action, 16<<10); err != nil {
+					writeError(w, ErrInvalid)
 					return
 				}
-				if body.Operation != "" && body.URL != "" {
+				result, err := service.ExtensionAction(req.Context(), owner, id, req.Header.Get(LeaseHeader), action)
+				writeResult(w, http.StatusOK, result, err)
+			}))
+			perTarget.Post("/navigate", targetEndpoint(func(w http.ResponseWriter, req *http.Request, owner string, id uuid.UUID) {
+				var body NavigationRequest
+				if err := decodeBody(w, req, &body, 8<<10); err != nil || !body.valid() {
 					writeError(w, ErrInvalid)
 					return
 				}
 				var current string
 				var err error
-				if body.Operation != "" {
+				if body.Operation == driver.HistoryTraverse {
+					current, err = service.TraverseHistory(req.Context(), owner, id, req.Header.Get(LeaseHeader), body.EntryID)
+				} else if body.Operation != "" {
 					current, err = service.NavigateHistory(req.Context(), owner, id, req.Header.Get(LeaseHeader), body.Operation)
 				} else {
 					current, err = service.Navigate(req.Context(), owner, id, req.Header.Get(LeaseHeader), body.URL)
@@ -320,6 +329,8 @@ func writeError(w http.ResponseWriter, err error) {
 		failure error
 		status  int
 	}{
+		{ErrHistoryExtension, http.StatusConflict},
+		{driver.ErrNavigationUnavailable, http.StatusConflict},
 		{ErrNotFound, http.StatusNotFound},
 		{ErrCreateConflict, http.StatusConflict},
 		{ErrOffline, http.StatusConflict},
@@ -337,6 +348,17 @@ func writeError(w http.ResponseWriter, err error) {
 		}
 	}
 	writeResult(w, status, map[string]string{"error": reason.Error()}, nil)
+}
+
+// NavigationRequest is shared by managed browsers and owner-shared tabs.
+type NavigationRequest struct {
+	URL       string                   `json:"url"`
+	Operation driver.HistoryNavigation `json:"operation"`
+	EntryID   string                   `json:"entryId"`
+}
+
+func (n NavigationRequest) valid() bool {
+	return (n.Operation == "") != (n.URL == "") && (n.Operation == driver.HistoryTraverse) == (n.EntryID != "") && len(n.EntryID) <= 128
 }
 
 type InputEvent struct {

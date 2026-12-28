@@ -58,3 +58,31 @@ func TestBrowserActionDoesNotReportFailedStepAsCompleted(t *testing.T) {
 		t.Fatalf("normal action failed after recovery: HTTP %d %v", ok.Code, evidence.calls)
 	}
 }
+
+func TestSequenceValidatesBeforeActingAndStopsOnFailure(t *testing.T) {
+	h := newPermissionParityHarness(t, "managed")
+	defer h.close()
+	router := chi.NewRouter()
+	router.Post("/sessions/{sessionID}/sequence", (&HTTPHandler{Broker: h.broker}).runHarnessSequence)
+	run := func(tail string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("POST", "/sessions/"+h.info.SessionID+"/sequence", strings.NewReader(`{"steps":[{"operation":"click","selector":"button#submit"},`+tail+`]}`))
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, r)
+		return w
+	}
+	if w := run(`{"operation":"bogus"}`); w.Code != 400 || h.dispatches.Load() != 0 {
+		t.Fatal(w.Code, w.Body)
+	}
+	const click = `{"operation":"click","selector":"button#submit"}`
+	h.failStep.Store(true)
+	w := run(click)
+	var result PlanResult
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &result) != nil || result.Completed || len(result.Steps) != 1 || result.Steps[0].Failure != "action_failed" || h.dispatches.Load() != 1 {
+		t.Fatal(w.Code, w.Body)
+	}
+	h.failStep.Store(false)
+	w = run(click)
+	if json.Unmarshal(w.Body.Bytes(), &result) != nil || !result.Completed || len(result.Steps) != 2 || h.dispatches.Load() != 3 {
+		t.Fatal(w.Code, w.Body)
+	}
+}

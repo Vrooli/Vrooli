@@ -1,3 +1,4 @@
+import { openBrowserHistory, startHistoryPress } from "@vrooli/surface-presentation";
 import { ArrowLeft, ArrowRight, Globe, CloudOff, RotateCw, SlidersHorizontal } from "lucide-react";
 import { useEffect, useId, useRef, useState, type FocusEvent } from "react";
 import type { Size, Surface } from "../api/surfaces";
@@ -7,7 +8,7 @@ import { Sheet } from "../components/Feedback";
 import type { Control } from "./useControl";
 import { ExtensionMenu } from "./ExtensionMenu";
 
-type BrowserControl = Pick<Control, "enabled" | "mine" | "navigate" | "resize">;
+type BrowserControl = Pick<Control, "enabled" | "mine" | "busy" | "navigate" | "history" | "resize" | "openPopup">;
 
 function Resize({ control, close, size }: { control: BrowserControl; close: () => void; size?: Size }) {
   const { t } = useTranslation();
@@ -79,7 +80,19 @@ export function BrowserBar({
   const [address, setAddress] = useState<string>();
   const [invalid, setInvalid] = useState(false);
   const [resize, setResize] = useState(false);
+  const closeHistory = useRef<() => void>();
   const disabled = !control.enabled;
+  useEffect(() => () => closeHistory.current?.(), [surface.id]);
+  useEffect(() => {
+    // An idle tab may become ours while the menu loads. Retire the menu
+    // when that turn ends, even if the tab immediately becomes idle again.
+    if (control.mine) return () => closeHistory.current?.();
+  }, [control.mine]);
+  // Cache updates can publish "human" before or after the claim renders.
+  // Neither ordering should dismiss the menu that initiated the claim.
+  useEffect(() => {
+    if (!control.mine && !control.busy && surface.driver !== "idle") closeHistory.current?.();
+  }, [control.mine, control.busy, surface.driver]);
   const observing = !control.mine && (surface.driver === "agent" || surface.driver === "human");
   const display = surface.url ?? "";
   function discardAddress() {
@@ -132,6 +145,19 @@ export function BrowserBar({
               aria-label={t(label)}
               title={t(label)}
               disabled={disabled}
+              aria-haspopup={operation !== "reload" ? "menu" : undefined}
+              onPointerDown={operation !== "reload" ? event => startHistoryPress(event.nativeEvent) : undefined}
+              onContextMenu={operation !== "reload" ? event => {
+                if (disabled) return;
+                event.preventDefault();
+                closeHistory.current?.();
+                discardAddress();
+                closeHistory.current = openBrowserHistory(
+                  event.currentTarget, operation, control.history,
+                  entryId => control.navigate({ operation: "traverse", entryId }),
+                  { loading: t(strings.common.loading), error: t(strings.live.historyError), empty: t(strings.live.historyEmpty) },
+                );
+              } : undefined}
               onClick={() => {
                 discardAddress();
                 control.navigate({ operation });
@@ -186,7 +212,7 @@ export function BrowserBar({
             <SlidersHorizontal size={17} aria-hidden />
           </button>
         )}
-        {surface.kind === "browser" && <ExtensionMenu />}
+        {surface.kind === "browser" && <ExtensionMenu key={surface.id} context={{ ...surface, openPopup: control.enabled ? control.openPopup : undefined }} />}
       </form>
       {invalid ? (
         <p className="address-notice" role="alert" id={message}>

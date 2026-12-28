@@ -14,6 +14,7 @@ import (
 	"google.golang.org/protobuf/types/known/structpb"
 
 	internal "github.com/vrooli/vrooli/scenarios/device-control/api/internal/control"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/operator"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 
 	"connectrpc.com/connect"
@@ -61,13 +62,15 @@ func (c *agentConnect) StartAgent(ctx context.Context, req *connect.Request[agen
 	input := agentStartInput{
 		Goal: req.Msg.GetGoal(), DeviceID: req.Msg.GetDeviceId(), Actor: req.Msg.GetActor(),
 		SkillAvailable: req.Msg.GetSkillAvailable(), DryRun: req.Msg.GetDryRun(),
-		ExpectSelected: req.Msg.GetExpectSelected(), ExpectForegroundPackage: req.Msg.GetExpectForegroundPackage(),
-		ExpectScreenState: req.Msg.GetExpectScreenState(),
-		AISource:          req.Msg.GetAiSource(), MaxIterations: int(req.Msg.GetMaxIterations()),
+		ExpectSelected: req.Msg.GetExpectSelected(), ExpectText: req.Msg.GetExpectText(),
+		ExpectForegroundPackage: req.Msg.GetExpectForegroundPackage(),
+		ExpectScreenState:       req.Msg.GetExpectScreenState(),
+		AISource:                req.Msg.GetAiSource(), MaxIterations: int(req.Msg.GetMaxIterations()),
 		MaxDurationMS: int(req.Msg.GetMaxDurationMs()), PlanningMode: planningMode,
 		ObservationPreference: req.Msg.GetObservationPreference(),
 	}
-	agent, code, err := c.h.executeAgentStart(ctx, req.Header(), input)
+	owner, _ := operator.LocalOwner(ctx)
+	agent, code, err := c.h.executeAgentStart(ctx, req.Header(), input, owner)
 	if err != nil {
 		if code == "agent_run_refused" || code == "agent_authority_unavailable" {
 			return nil, connect.NewError(connect.CodePermissionDenied, err)

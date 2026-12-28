@@ -107,6 +107,8 @@ func ModuleWithAgentAuthority(s *internal.Service, resolve func(context.Context)
 		r.HandleFunc("/api/v1/strategies", h.listStrategies).Methods(http.MethodGet)
 		r.HandleFunc("/api/v1/strategies/{id}/verify", h.verifyStrategy).Methods(http.MethodGet, http.MethodPost)
 		r.HandleFunc("/api/v1/operations", h.listOperations).Methods(http.MethodGet)
+		r.HandleFunc("/api/v1/skills", h.listSkills).Methods(http.MethodGet)
+		r.HandleFunc("/api/v1/skills/{id}", h.getSkill).Methods(http.MethodGet)
 		r.HandleFunc("/api/v1/observations", h.listObservations).Methods(http.MethodGet)
 		r.HandleFunc("/api/v1/components", h.listComponents).Methods(http.MethodGet)
 		r.HandleFunc("/api/v1/components/{name}/actions/{action}", h.runComponentAction).Methods(http.MethodPost)
@@ -158,7 +160,12 @@ func ModuleWithAgentAuthority(s *internal.Service, resolve func(context.Context)
 		r.HandleFunc("/api/v1/agent-sessions/{id}/release", h.controlAgentSession("release")).Methods(http.MethodPost)
 		r.HandleFunc("/api/v1/agent-sessions/{id}/steer", h.steerAgentSession).Methods(http.MethodPost)
 		r.HandleFunc("/api/v1/agent-sessions/{id}/configure", h.configureAgentSession).Methods(http.MethodPost)
+		r.HandleFunc("/api/v1/agent-sessions/{id}/runtime", h.switchAgentSessionRuntime).Methods(http.MethodPost)
+		r.HandleFunc("/api/v1/agent-sessions/{id}/plan", h.planAgentSession).Methods(http.MethodPost)
+		r.HandleFunc("/api/v1/agent-sessions/{id}/follow", h.followAgentSession).Methods(http.MethodGet)
 		r.HandleFunc("/api/v1/agent-sessions/{id}/events", h.agentSessionEvents).Methods(http.MethodGet)
+		r.HandleFunc("/api/v1/agent-sessions/{id}/skills", h.agentSessionSkills).Methods(http.MethodGet)
+		r.HandleFunc("/api/v1/agent-sessions/{id}/skill", h.runAgentSessionSkill).Methods(http.MethodPost)
 		registerConnectServices(r, h)
 	}, Endpoints: Endpoints}
 }
@@ -304,5 +311,12 @@ var Endpoints = []module.EndpointDescriptor{
 	{ID: "agent_session_release", Path: "/api/v1/agent-sessions/{id}/release", Method: "POST", Summary: "Return control from a person to the interactive agent session", Category: "agents", RESTException: module.ThirdPartyJSONREST("POST")},
 	{ID: "agent_session_steer", Path: "/api/v1/agent-sessions/{id}/steer", Method: "POST", Summary: "Record a correction or replace the session objective as retained steering context", Category: "agents", RESTException: module.ThirdPartyJSONREST("POST")},
 	{ID: "agent_session_configure", Path: "/api/v1/agent-sessions/{id}/configure", Method: "POST", Summary: "Update a live session's goal, context or selected observation modalities without losing history", Category: "agents", RESTException: module.ThirdPartyJSONREST("POST")},
+	{ID: "agent_session_runtime", Path: "/api/v1/agent-sessions/{id}/runtime", Method: "POST", Summary: "Switch a live session's runtime variant (observation preference and planning mode) while retaining its goal, context, steering and history", Category: "agents", RESTException: module.ThirdPartyJSONREST("POST")},
+	{ID: "agent_session_plan", Path: "/api/v1/agent-sessions/{id}/plan", Method: "POST", Summary: "Plan the next coordinate-free action against the live session world (state, semantics, declared steps and steering) under the persisted runtime profile without dispatching a device action, returning the validated plan and gateway provider/privacy/usage evidence", Category: "agents", RESTException: module.ThirdPartyJSONREST("POST")},
+	{ID: "agent_session_follow", Path: "/api/v1/agent-sessions/{id}/follow", Method: "GET", Summary: "Follow the session's selected observation modalities live over SSE, switching sources when the selection changes without reconnecting", Category: "agents", RESTException: module.ThirdPartyJSONREST("GET")},
 	{ID: "agent_session_events", Path: "/api/v1/agent-sessions/{id}/events", Method: "GET", Summary: "Stream one interactive agent session's events with monotonic sequence numbers and replay", Category: "agents", RESTException: module.ThirdPartyJSONREST("GET")},
+	{ID: "skills_list", Path: "/api/v1/skills", Method: "GET", Summary: "List the declared coordinate-free device skill catalog", Category: "agents", RESTException: module.ThirdPartyJSONREST("GET")},
+	{ID: "skills_get", Path: "/api/v1/skills/{id}", Method: "GET", Summary: "Read one declared coordinate-free device skill with parameters and step templates", Category: "agents", RESTException: module.ThirdPartyJSONREST("GET")},
+	{ID: "agent_session_skills", Path: "/api/v1/agent-sessions/{id}/skills", Method: "GET", Summary: "Project the declared skill catalog against a session's selected device surface with applicability and exact gaps", Category: "agents", RESTException: module.ThirdPartyJSONREST("GET")},
+	{ID: "agent_session_skill_run", Path: "/api/v1/agent-sessions/{id}/skill", Method: "POST", Summary: "Resolve and execute one declared coordinate-free device skill as a session turn with typed arguments and revision guard", Category: "agents", RESTException: module.ThirdPartyJSONREST("POST")},
 }

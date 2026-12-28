@@ -40,11 +40,16 @@ type semanticSnapshotFixture struct {
 	calls        int
 	selected     *bool
 	notClickable bool
+	elements     []strategy.SemanticElement
 }
 
 func (f *semanticSnapshotFixture) ObserveSemantics(context.Context) (strategy.SemanticSnapshot, error) {
 	f.calls++
-	return strategy.SemanticSnapshot{Elements: []strategy.SemanticElement{{Text: "Settings", Clickable: !f.notClickable, Enabled: true, Selected: f.selected}}, Source: "fixture_semantic_snapshot", ObservedAt: time.Now()}, nil
+	elements := f.elements
+	if len(elements) == 0 {
+		elements = []strategy.SemanticElement{{Text: "Settings", Clickable: !f.notClickable, Enabled: true, Selected: f.selected}}
+	}
+	return strategy.SemanticSnapshot{Elements: append([]strategy.SemanticElement(nil), elements...), Source: "fixture_semantic_snapshot", ObservedAt: time.Now()}, nil
 }
 
 func TestSemanticObservationOwnsOrValidatesLease(t *testing.T) {
@@ -992,13 +997,15 @@ func TestReusableWirelessDebuggingDefinitionsRunAndVerify(t *testing.T) {
 }
 
 type sequenceAgentPlanner struct {
-	plans  []internalflows.AgentPlan
-	calls  int
-	worlds [][]string
+	plans     []internalflows.AgentPlan
+	calls     int
+	worlds    [][]string
+	histories [][]internalflows.AgentHistory
 }
 
 func (p *sequenceAgentPlanner) Plan(_ context.Context, world internalflows.AgentWorld) (internalflows.AgentPlan, error) {
 	p.worlds = append(p.worlds, append([]string(nil), world.StepKinds...))
+	p.histories = append(p.histories, append([]internalflows.AgentHistory(nil), world.History...))
 	index := p.calls
 	p.calls++
 	if index >= len(p.plans) {

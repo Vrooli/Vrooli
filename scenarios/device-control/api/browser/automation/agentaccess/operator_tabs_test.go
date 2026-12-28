@@ -193,11 +193,11 @@ func TestOperatorTabViewClaimInputNavigateAndRelease(t *testing.T) {
 	}
 	tab.mu.Unlock()
 
-	address, err := b.NavigateOperatorTab(ctx, owner, e.sessionID, lease, "https://example.test/next", "")
+	address, err := b.NavigateOperatorTab(ctx, owner, e.sessionID, lease, "https://example.test/next", "", "")
 	if err != nil || address != "https://example.test/next" {
 		t.Fatalf("navigate = %q, %v", address, err)
 	}
-	if _, err := b.NavigateOperatorTab(ctx, owner, e.sessionID, lease, "https://outside.test/", ""); !errors.Is(err, sessionpermission.ErrDenied) {
+	if _, err := b.NavigateOperatorTab(ctx, owner, e.sessionID, lease, "https://outside.test/", "", ""); !errors.Is(err, sessionpermission.ErrDenied) {
 		t.Fatalf("out-of-scope navigate error = %v", err)
 	}
 	if err := b.ReleaseOperatorTab(owner, e.sessionID, lease); err != nil {

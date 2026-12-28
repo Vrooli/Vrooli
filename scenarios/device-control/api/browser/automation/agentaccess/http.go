@@ -73,6 +73,7 @@ func (h *HTTPHandler) RegisterRoutes(r chi.Router) {
 		// /task is a deliberately small, Broker-owned harness vocabulary for
 		// external clients. It never accepts a driver/CDP handle or page script.
 		browser.Post("/sessions/{sessionID}/task", h.runHarnessTask)
+		browser.Post("/sessions/{sessionID}/sequence", h.runHarnessSequence)
 		browser.Get("/sessions/{sessionID}/accessibility-tree", h.accessibilityTree)
 		browser.Post("/sessions/{sessionID}/app-monitor-capture", h.appMonitorCapture)
 		browser.Get("/sessions/{sessionID}/extensions/inventory", h.extensionInventory)
@@ -91,6 +92,7 @@ func (h *HTTPHandler) RegisterRoutes(r chi.Router) {
 		browser.Post("/sessions/{sessionID}/extensions/preflight", h.preflightExtensionLifecycle)
 		browser.Post("/sessions/{sessionID}/extensions/{extensionID}/reload", h.reloadExtension)
 		browser.Post("/sessions/{sessionID}/extensions/{extensionID}/load", h.loadExtension)
+		browser.Post("/sessions/{sessionID}/extensions/{extensionID}/action", h.extensionAction)
 		browser.Post("/sessions/{sessionID}/extensions/{extensionID}/unload", h.unloadExtension)
 		browser.Get("/sessions/{sessionID}/extensions/{extensionID}/validate", h.validateExtension)
 		browser.Post("/sessions/{sessionID}/close", h.close)
@@ -343,6 +345,7 @@ func (h *HTTPHandler) audioDiagnostics(w http.ResponseWriter, r *http.Request) {
 }
 
 type installExtensionRequest struct {
+	Scenario string `json:"scenario,omitempty"`
 	// ExtensionID is an optional assertion for legacy callers. The broker never
 	// treats it as authority; the artifact owner derives the installed ID.
 	ExtensionID    string `json:"extension_id,omitempty"`
@@ -355,6 +358,10 @@ func (h *HTTPHandler) installExtension(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &request) {
 		return
 	}
+	if err := request.resolveRelease(); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
 	response, err := h.Broker.InstallExtension(r.Context(), chi.URLParam(r, "sessionID"), request.ExtensionID, request.ArtifactRef, request.ExpectedDigest)
 	writeResponse(w, response, err)
 }
@@ -362,6 +369,10 @@ func (h *HTTPHandler) installExtension(w http.ResponseWriter, r *http.Request) {
 func (h *HTTPHandler) preflightExtensionLifecycle(w http.ResponseWriter, r *http.Request) {
 	var request installExtensionRequest
 	if !decodeJSON(w, r, &request) {
+		return
+	}
+	if err := request.resolveRelease(); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 	err := h.Broker.PreflightExtensionLifecycle(r.Context(), chi.URLParam(r, "sessionID"), request.ArtifactRef, request.ExpectedDigest, request.ExtensionID)

@@ -98,7 +98,7 @@ const fieldPolicy = {
 // field values or weakening redaction for shared personal tabs.
 const agentFieldPolicy = {
   ...fieldPolicy,
-  markers: '[data-vrooli-never]',
+  markers: fieldPolicy.markers + ',[data-vrooli-never]',
   selectors: 'input[type="file" i]',
   label: '(?!)',
   allowNewTargets: true,

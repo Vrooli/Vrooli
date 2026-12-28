@@ -1,7 +1,7 @@
 {
   "$schema": "../../../program-runtime/schemas/program-contract.schema.json",
   "name": "device-control.run-goal",
-  "version": "1",
+  "version": "2",
   "helpers": {
     "program": "1"
   },
@@ -42,16 +42,11 @@
     "The plan and the bounded agent read one route selector, so this program and a delegated agent never disagree about the cheap path"
   ],
   "invariants": [
-    "Plan is read before any actuation",
+    "Device Control plans and dispatches once, including at most one semantic probe",
     "A goal with no deterministic route is reported as unavailable, never guessed or escalated to inference here",
     "Verified success requires a flow-owner run that passed, not a dry run or a dispatch acknowledgement"
   ],
   "bindings": [
-    {
-      "id": "device-control/device/plan",
-      "effect": "read",
-      "via": "binding"
-    },
     {
       "id": "device-control/device/run",
       "effect": "write",
@@ -78,7 +73,9 @@
       "executed": "Whether a deterministic route was dispatched through the flow owner",
       "reason": "Why nothing executed, usually the observation a non-deterministic goal needs",
       "needs_observation": "Observation modalities a non-deterministic goal requires",
-      "learning": "Durable feedback_ref identifies this task."
+      "learning": "Durable feedback_ref identifies this task.",
+      "next_actions": "Up to five owner-provided recovery commands when available",
+      "next_action": "done, preview, observe, inspect_capabilities or reconcile"
     },
     "errors": {
       "classes": [

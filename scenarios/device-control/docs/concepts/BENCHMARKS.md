@@ -18,6 +18,7 @@ Use three tiers instead of one giant suite:
 | --- | --- | --- |
 | Local playground (available now) | Cheap, deterministic, local checks of latency, localization, continuous control, planning, logic and throughput | `reaction-time`, `aim-trainer`, `whack-a-mole`, `typing-test`, `chrome-dino`, `flappy-bird`, `pong`, `rhythm`, `2048`, `snake`, `tetris`, `minesweeper` |
 | External capability suites (`requires_setup` by default) | Credible claims across realistic apps and platforms; plug in upstream harnesses through the external-command adapter rather than reimplementing them | `screenspot`, `miniwob`, `browsergym`, `webarena`, `visualwebarena`, `androidworld`, `osworld`; `gymnasium` is an environment interface, not a benchmark on its own |
+| Architecture resilience and live session throughput | Deterministic fault-injection and resource-pressure measurements on the real `agentgraph` engine, plus live-session provider faults, runtime switching and real session action throughput; evidence is labelled `surface=in-process` or `surface=live-session` | `dynamic-capability-loss`, `interface-disagreement`, `live-steering-latency`, `model-switching`, `shared-hardware-pressure`, `human-interference`, `delegation-efficiency`, `session-action-throughput` |
 
 Run the local playground on every change. Run a small external suite only when
 a capability claim needs it, and keep each target cohort separate. Do not
@@ -60,11 +61,220 @@ exercise the real browser input path. Future controllers can use screenshots,
 accessibility, CDP or device actions without changing the fixture or benchmark
 declaration.
 
+## Sandbox and suites
+
+Studio `/benchmarks` includes a live **Benchmark sandbox**. It is built from the
+same declarations the runner consumes: select one or more available benchmarks
+(or a declared suite), compose one or more controller arms with schema-generated
+option controls (enum selects, boolean checkboxes, numeric and text inputs, and
+multiline JSON editors declared by `controllers[].options[].type`/`multiline`
+with a **Default** choice; raw options JSON remains available under **Advanced
+JSON** for undeclared options), set the early-stop policy, budget, workers, seed
+and context, then start an experiment. Graph `json` options with a declared
+`format` (`graph` or `live-graph`) render a nested editor built from
+`graph_components[].fields`/`live_graph_components[].fields`: select the output
+node, add/remove ordered node cards, set node id/type/inputs and edit each
+component's declared config fields, with whole-graph **Advanced JSON** retained
+as the escape hatch for guards and free-form values. Component field metadata
+is recursive: objects render nested property groups, arrays render add/remove
+item cards with typed defaults, and maps render add/rename/remove key-value
+rows, so predicates, regions, points, rules, conditions and key maps are edited
+structurally. The same panel includes **Optimization
+search**: choose a declared `optimization_spaces` preset, inspect its base
+controller, dimension/variant counts, sampler, candidate cap and target
+benchmarks, optionally edit the selected space JSON, and launch it through
+`POST /api/v1/benchmarks/optimize` with the same policy/workers/seed/context.
+The sandbox opens
+`GET /api/v1/benchmarks/experiments/{id}/events` over SSE and shows
+`trial_started`, `trial_finished`, `arm_stopped` and `experiment_finished`
+events live alongside the polling experiment snapshot; it never invents a
+metric or stop reason that the API did not report.
+
+Declared suites in `catalog.yaml` are data and can be overlaid by operators:
+
+| Suite | What it is for | Benchmarks |
+| --- | --- | --- |
+| `smoke` | Cheap cross-section for regression checks | `reaction-time`, `typing-test`, `2048`, `minesweeper` |
+| `reactive-control` | Perception-to-action and continuous feedback | `reaction-time`, `aim-trainer`, `whack-a-mole`, `chrome-dino`, `flappy-bird`, `pong`, `rhythm` |
+| `planning-reasoning` | Spatial, rapid and logical planning | `snake`, `tetris`, `2048`, `minesweeper` |
+| `interaction-throughput` | Text and pointer throughput | `typing-test`, `aim-trainer`, `whack-a-mole` |
+| `all-playground` | Full local screen (twelve fixtures) | all twelve local fixtures |
+| `device-smoke` | Connected-device workflow with independent verification | `android-open-settings` |
+| `architecture-resilience` | Deterministic in-process agentgraph-harness suite (also runnable live-session) | `dynamic-capability-loss`, `interface-disagreement`, `live-steering-latency`, `model-switching`, `shared-hardware-pressure`, `human-interference`, `delegation-efficiency` |
+| `live-session-throughput` | Real coordinate-free session action throughput on a live device, browser target or desktop | `session-action-throughput` |
+| `planner-quality` | Live gateway planner decisions against declared goal cases on a connected device | `planner-decision-quality` |
+| `rich-browser-planner-quality` | Isolated managed-browser rich semantic fixture planner decisions (workspace selection, editable focus, semantic targets, keys, waits, completion) | `rich-browser-planner-quality` |
+
+Start a new controller or model with `smoke` and `reactive-control` to reject
+clearly bad configurations under a small trial budget, then run the relevant
+specialist suite and only then an external suite for the capability claim.
+Use `workers` and `max_total_trials`/`max_wall_ms`/target early-stop controls to
+stop spending trials as soon as an arm is good enough or clearly below target.
+External suites (`OSWorld`, `WebArena`, `VisualWebArena`, `ScreenSpot`,
+`BrowserGym`, `MiniWoB++`, `AndroidWorld`, `Gymnasium`) remain separate
+`requires_setup` cohorts with their own adapters; never average them with the
+local playground or physical-device cohorts.
+
+## Architecture-resilience harness
+
+The seven architecture-resilience benchmarks plus `session-action-throughput`
+and `planner-decision-quality` run through the `architecture-harness`
+controller. The seven resilience scenarios use a deterministic in-process
+harness built on the real `agentgraph` execution engine (the same observer →
+select → policy → executor tick engine used by declarative browser and live
+agent graphs); all nine also have live-session execution
+(`session-action-throughput` and `planner-decision-quality` are live-session
+only). Each
+catalog entry declares its scenario data (`architecture.harness`, `workload`,
+`steps`, `fault_at_step`, `fault_duration_steps`, `lag_steps`, `channels`,
+`levels`); the runner owns one generic loop and injects the declared fault at
+the declared tick boundary. Controller options select the architecture policy
+under test:
+
+| Benchmark | Fault / measurement | Controller knobs | Metric |
+| --- | --- | --- | --- |
+| `dynamic-capability-loss` | Preferred observation channel becomes unavailable; declared fallback must recover | `observation_preference`, `disable_fallback` | `recovery_success_rate` |
+| `interface-disagreement` | Secondary channel lags by `lag_steps`; policy compares channel sequences | `staleness_policy` (`check`/`ignore`), `observation_preference` | `stale_detection_rate` |
+| `live-steering-latency` | Objective is replaced at a tick; behavior change and unwanted old-goal actions are measured | `steering_policy` (`live`/`cached`) | `steering_latency_ms` |
+| `model-switching` | Policy variant swaps mid-run while engine-owned node state must survive | `model-switching` | `transition_overhead_ms` |
+| `shared-hardware-pressure` | Real background CPU contention runs during the workload | `pressure_workers`, `cadence` | `success_rate` |
+| `human-interference` | A human takeover window holds control; executor must withhold agent input and resume | `takeover_policy` (`yield`/`ignore`) | `yield_latency_ms` |
+| `delegation-efficiency` | One workload runs at a declared delegation level | `delegation` (`direct`/`semantic`/`skill`/`agent`), `tokens_per_round_trip` | `coding_agent_tokens` |
+| `session-action-throughput` (live-session only) | A single wait setup probe, one warmup action and a measured batch of N coordinate-free session actions; reports actions/s, fixed overhead and incremental per-action time | `transport=live-session`, `device`, `action_kind` (`wait`/`key`/`text`/`semantic-target`), `action_target`, `action_settle_ms` | `actions_per_second` |
+| `planner-decision-quality` (live-session only) | Declared goal cases are probed through the live gateway planner against the real session world; validated plans are scored on `goal_met`/`step_kind`/action/value semantics, separate from contract validity. The planner's structured schema enum/descriptions and examples are generated from the declared step kinds/operation routes | `transport=live-session`, `device`; case data under `architecture.cases` (9 built-in cases) | `plan_quality_rate` |
+| `rich-browser-planner-quality` (live-session, fixture-backed) | Declaration `architecture.fixture=rich-browser` serves the embedded rich semantic settings fixture at `/benchmarks/playground/fixture/rich-browser`; the runner opens one isolated managed browser target, navigates the fixture, creates the live session against its `browser:<uuid>` device, probes 10 goal cases (including native `role=option` workspace selection and focusing an editable field before typing) and retires the target | `transport=live-session` (no `device` required); case data under `architecture.cases` | `plan_quality_rate` |
+
+Trial evidence states `surface: in-process`, `engine: agentgraph`,
+`deterministic: true` and the measured counters (ticks, recovery channel,
+stale observed/detected, steering latency/unwanted actions, switch overhead and
+engine-state retention, pressure workers/wall time, yield latency/withheld
+actions, or delegation round trips/device actions). Delegation token values are
+explicitly **modeled** from counted parent round trips
+(`token_measurement: modeled_from_parent_round_trips`) rather than claimed LLM
+usage. Negative controls are part of the contract: disabling fallback, ignoring
+staleness, caching the old goal, ignoring human takeover and similar
+misconfigurations fail their benchmark.
+
+### Live-session fault injection
+
+Controller option `transport=live-session` runs supported scenarios on **real
+Device Control agent sessions** against a live device (set `device` to the
+device id, serial or exact name; `architecture_harnesses[].live_session` reports
+which scenarios support it):
+
+| Scenario | Live injection and measurement |
+| --- | --- |
+| `dynamic-capability-loss` | A session-scoped provider fault refuses the preferred observation modality before the provider read for the declared window (`SetAgentSessionFault` capability-loss). The real fallback provider keeps serving the device; the checklist advances only with a usable observation and requires fallback recovery. `disable_fallback` is a live negative control. |
+| `interface-disagreement` | A session-scoped observation-lag fault keeps reading the real provider but serves an authentic earlier observation from the lag window (per-item `observed_at` timestamps). The harness compares channel timestamps, counts stale observations and applies `staleness_policy` (`check` detects/avoids, `ignore` is a live negative control). |
+| `live-steering-latency` | A real coordinate-free `wait` batch runs; once the first action has started, `SteerAgentSession` injects a correction. The harness measures time from request to batch stop, confirms no `action_started` after acknowledgement and verifies the steering note is retained for the next plan. |
+| `model-switching` | A live session runtime variant switch (`SwitchAgentSessionRuntime`: observation preference, planning mode and gateway `inference_profile`, persisted and audited) is injected mid-task. After the switch the harness makes one real gateway planner call (`ProbeArchitecturePlanner`) against the live session world (state, semantics, declared step kinds and pending steering; `planner_context_verified`) and requires `planner_verified` evidence: matching profile, attempted gateway provider call, non-empty provider/model, confidential privacy class/provenance and live context observation. It measures switch overhead plus the first post-switch step and verifies goal, context, steering, action history, state, monotonic revision, `profile_switched` and `planner_verified` while steps continue under the new variant; planner trial evidence also records `planner_attempts` and `planner_validation_errors` when present. If the preferred observation channel is unavailable the declared fallback channel is used and reported (`observations`, `observation_fallbacks`, `observation_fallback_reason`); `disable_fallback` remains strict. The profile is a caller locality/cost stance forwarded to AI Gateway; concrete provider/model selection remains gateway-owned, so this is not a claim of a specific remote model swap. |
+| `human-interference` | A real batch runs; `take_over` is injected after the first action starts. The harness measures stop latency, checks no agent action starts/passes after acknowledgement, calls `release` and verifies the session returns to `active`. |
+| `shared-hardware-pressure` | Baseline and pressure `wait` batches run on the same real session while real CPU contention workers consume host capacity; both must complete and baseline/pressure wall times are reported. |
+| `delegation-efficiency` | `direct` executes one real session `act` call per action; `semantic` executes one batched `act` call; `skill` runs the declared catalog `settle` skill (arguments `count`, `settle_ms`) through `RunCatalogAgentSessionSkill`, recording `skill_executed` with catalog/arguments; `agent` starts a bounded live-graph agent run (`StartAgentSessionRun`) that plans one wait per iteration and verifies the terminal screen state. Evidence adds `delegated_framework`, `delegated_run_id`, `skill`/`skill_arguments`, skill pass/fail counts or agent run state/goal_verified/action/planner/inference telemetry. Counted parent round trips/device actions and modeled tokens are reported. |
+| `session-action-throughput` | Live-session only. A single coordinate-free `wait` action measures fixed session setup without touching the device; one warmup action of the configured kind primes transport/bridge state; one measured batch of `architecture.steps` (2–32) actions reports `actions_per_second`, `batch_wall_ms`, `setup_wall_ms`, `warmup_wall_ms`, `fixed_overhead_ms` and `incremental_ms_per_action`. Supports `wait`, `key`, `text` and `semantic-target`. |
+| `planner-decision-quality` | Live-session only. Each declared `architecture.cases` goal is sent through `ProbeArchitecturePlannerGoal` against the live session world. Validated plans are scored on expected `goal_met` or `step_kind` plus optional accepted `action`/`value` sets; evidence reports `plan_quality_rate`, per-case plans/errors/mismatches, contract failures, semantic mismatches, gateway failures, attempts, calls, tokens, cost and latency. Contract failures after the planner retry count as zero-quality cases when the gateway was reachable; gateway/transport failures fail closed. The built-in benchmark declares 9 cases: Enter, Tab and Escape key contracts, 250 ms and 1.5 s (1500 ms) waits, untimed wait and two already-complete cases. The planner's JSON schema derives a `step_kind` enum plus field descriptions from the live world's declared steps in decision order (`goal_met`, `step_kind`, `action`, `value`) and includes bounded route-derived examples. Planner prompts carry a bounded structured `available_controls` projection (class, label, refs, clickable/editable/focused state) and a deterministic semantics summary instead of raw semantic element trees; full semantics remains in runtime state for resolution and evidence. |
+
+Live controls: `device`, `batch_actions` (1–32), `action_settle_ms`,
+`inject_delay_ms` (post-first-action delay before injection), plus the
+in-process policy options (`observation_preference`, `disable_fallback`,
+`staleness_policy`, `steering_policy`, `takeover_policy`, `delegation`,
+`pressure_workers`, `tokens_per_round_trip`, `action_kind`, `action_target`).
+`session-action-throughput` and `planner-decision-quality` require explicit
+`transport=live-session` and `device`; session-throughput steps must be between
+2 and 32 and non-wait kinds require `action_target`. Browser targets are addressed as `browser:<target-uuid>` and
+resolve under the experiment owner; a browser-target batch holds one control
+turn for the batch. The local desktop is addressed as `host-desktop` and
+requires a local-operator experiment context; each batch reuses and releases
+the signed helper claim. Injection waits for an action to
+actually start so steering/takeover latency measures runtime responsiveness
+rather than lease/preflight setup. Live evidence states `surface: live-session`,
+`engine: control-agent-session`, `deterministic: false`, the real
+`device_id`/`session_id`, action outcomes and injected timing. Provider faults
+are session-scoped, audited as `fault_injected` events and never persisted
+across an API restart.
+
+## Declared optimization spaces
+
+`catalog.yaml` also declares `optimization_spaces`: data pairing one bounded
+`SearchSpace` with its benchmark targets. They are overlaid like suites and
+served by `GET /api/v1/benchmarks`; Studio renders them as the Optimization
+search section and CLI `benchmark optimize --preset <id>` resolves them through
+the catalog (an explicit `--benchmark` overrides preset targets). The ordinary
+`/api/v1/benchmarks/optimize` endpoint still validates the space and expands
+candidates, so presets cannot bypass bounds, graph validation or early stopping.
+
+| Preset | What it screens |
+| --- | --- |
+| `reaction-observation-grid` | frame vs oracle observation and polling intervals on `reaction-time` |
+| `reaction-graph-topology` | direct vs tracked pixel graph variants with a nested detector threshold path on `reaction-time` |
+| `flappy-control-topology` | deadband, bird-tracker prediction horizon and flap cooldown nested graph paths on `flappy-bird` (8 candidates) |
+| `typing-input-modes` | whole-text vs per-key delivery on `typing-test` |
+| `2048-simulated-depth` | heuristic-2048 move budgets offline on deterministic `2048` |
+| `minesweeper-simulated-depth` | deduction-minesweeper move budgets offline on deterministic `minesweeper` |
+| `delegation-efficiency-levels` | direct, semantic, skill and agent delegation on the in-process architecture harness |
+
+## Event replay and regression comparison
+
+Experiment events have monotonic sequence ids and are persisted with the
+experiment row. `GET /api/v1/benchmarks/experiments/{id}/events?after=<seq>`
+(or `Last-Event-ID`) replays the stored ledger for a completed or interrupted
+experiment after an API restart; legacy rows without stored events fall back to
+one honest `experiment_state` event. `benchmark watch <id> [--after <seq>]`
+uses the same stream.
+
+`GET /api/v1/benchmarks/experiments/{id}/compare?baseline=<id>&tolerance_percent=5`
+(`device-control benchmark compare <id> [--baseline <id>] [--tolerance-percent
+<percent>]`) compares a candidate experiment with an explicit baseline or,
+when baseline is omitted, the most recent older experiment with the same
+benchmark/controller/context signature. Each benchmark/controller arm reports
+primary-metric, success-rate, wall-latency, actions/second, cost and inference
+deltas, whether the controller configuration changed, added/removed arms, and a
+`regressed`/`improved`/`mixed`/`unchanged`/`incomparable` verdict. The default
+5% tolerance keeps timer noise from masquerading as a regression; pass `0` for
+exact arithmetic. A suite gate can fail on a non-`improved`/`unchanged`
+verdict instead of trusting a single aggregate score. When Studio watches a
+completed experiment it renders the same comparison envelope (baseline id,
+verdict, per-arm classification and primary-metric delta) under the event
+timeline; the sandbox still closes the event stream on terminal events after
+replaying the stored ledger.
+
+## Portable experiment records
+
+`GET /api/v1/benchmarks/experiments/{id}/export` (CLI `benchmark export <id>
+[--out <file>] [--include-traces]`) returns a self-contained
+`vrooli.device-control.benchmark-experiment-export/v1` record containing:
+
+- the experiment request, arms, trials, context, environment and route capture;
+- the full event ledger (live or checkpointed);
+- trace summaries, plus full observation traces when `include_traces=1`
+  (bounded to 50 traces / 8 MiB; `traces_truncated` reports the bound);
+- the persisted route decision and related route feedback lineage when present;
+- `checksum_sha256`, a canonical SHA-256 over the record with that field omitted.
+
+`VerifyExperimentExportChecksum` (and the API tests) recompute the digest, so a
+tampered or incomplete export is rejected. Studio `/benchmarks` exposes an
+**Export record** link on every experiment row. The export is the portable
+counterpart to the offline trace replay and deterministic simulation contracts,
+so an experiment can be archived, diffed or handed to a replay harness without
+the live process or its SQLite store.
+
+`POST /api/v1/benchmarks/experiments/import` (CLI `benchmark import <file>`)
+restores such a record into a fresh or compatible store after checking schema,
+catalog version, checksum and experiment/trace identity. The import is
+transactional when the database supports transactions, inserts the experiment,
+event ledger, full traces (when included in the export) and compatible routing
+decision/feedback lineage, and **never overwrites an existing experiment id**
+(`409 experiment_exists`). Shared trace/decision/feedback ids with different
+content fail with `409 export_conflict`; byte-equivalent shared rows are skipped
+idempotently. Trace summaries alone cannot be restored as traces, so pass
+`include_traces=1` when the archive must restore replayable observations.
+
 ## Catalog and playground
 
 `GET /api/v1/benchmarks` returns `version`, `benchmarks`, `stats`, `controllers`,
-`graph_components`, `replay_detectors`, `replay_policies`, `simulators`,
-`recommendations`, `playground_url` and the early-stop policy vocabulary.
+`suites`, `graph_components`, `replay_detectors`, `replay_policies`, `simulators`,
+`task_sets`, `route_policies`, `recommendations`, `playground_url` and the
+early-stop policy vocabulary.
 `recommendations` is the measured ranking per benchmark aggregated from stored
 experiments: it groups arms by configuration (kind, version, options), keeps
 failed trials in the denominator, reports median/p95/best metric, success rate,
@@ -119,18 +329,41 @@ and `adapter_command: ["<executable>", ...]`; a controller spec can also supply
 `command`, `args`, `working_dir` and `env`. Both go through the same gate,
 budget and early-stop engine as playground entries.
 
-The adapter contract is one process per trial:
+The adapter contract is schema
+`vrooli.device-control.benchmark-adapter/v1` and one process per request:
 
-- The process receives one JSON object on stdin: `experiment_id`, `benchmark_id`,
-  the full benchmark declaration, controller spec, `trial`, `seed` and
-  `timeout_ms`.
-- It writes exactly one JSON object on stdout: `metric` (number or null),
-  `success` (bool), optional `reason`, `details`, `actions`, `observation_calls`,
-  `inference_calls` and `cost_micros`.
-- It exits non-zero for an execution failure. The runner treats a missing or
-  non-finite metric as invalid/no measurement, records nonzero exits as errors,
-  and records a timeout honestly. Cancellation terminates the adapter process
-  group so children do not outlive the trial.
+- Request (stdin): `schema`, `operation` (`trial` or `describe`),
+  `experiment_id`, `benchmark_id`, optional `task_id`/`task_set` (from
+  controller options; empty `task_id` lets the adapter choose deterministically
+  from `seed`), the full benchmark declaration, controller spec, `trial`,
+  `seed` and `timeout_ms`.
+- Trial output (stdout): exactly one JSON object with `metric` (number or
+  null), `success` (bool), and optionally `schema`, `outcome`
+  (`passed`/`failed`/`error`/`invalid`), `task_id`, `metric_name`, `reason`,
+  `details`, `actions`, `observation_calls`, `inference_calls`, `input_tokens`,
+  `output_tokens` and `cost_micros`. `outcome` must agree with `success`; a
+  reported `metric_name` must match the catalog metric, and a reported
+  `task_id` must match a requested one. Legacy adapters may omit the new fields.
+- Describe output (`operation: describe`) reports `adapter` name, optional
+  `version`, `ready` (bool), bounded `tasks` (up to 2000), `capabilities`,
+  actionable `issues` and `details` without consuming a trial. A not-ready
+  adapter answers succeed with `ready: false` and issues; an unsupported
+  describe operation fails closed.
+- It exits non-zero for an execution failure. The runner rejects invalid or
+  trailing JSON, unsupported schema, non-finite metrics, outcome/success
+  mismatch, metric/task mismatches and output over 1 MiB; timeouts are reported
+  honestly and cancellation terminates the adapter process group so children do
+  not outlive the trial.
+- `POST /api/v1/benchmarks/{benchmark}/adapter-check` (CLI `benchmark
+  adapter-check <benchmark> [--command ...] [--arg ...] [--working-dir ...]
+  [--env key=value] [--task-id ...] [--task-set ...] [--probe-timeout-ms n]`)
+  runs the describe probe under `probe_timeout_ms` (100–120000, default 10000)
+  and returns readiness, adapter identity/version, tasks, capabilities and
+  issues. The CLI exits non-zero when `ready` is false.
+- `adapters/reference_adapter.py` is a local conformance fixture implementing
+  both operations and tasks `echo`/`echo-fail` (set
+  `REFERENCE_ADAPTER_NOT_READY=1` to simulate a missing dependency). It is a
+  contract fixture, not an upstream score.
 - Adapters own their reset, isolation and resource cleanup. Do not add an adapter
   that shells out to unpinned downloads or claims availability without a live
   qualification.
@@ -227,9 +460,9 @@ exposes the component vocabulary under `graph_components`.
 | `observer.ocr` | perception | Run local tesseract OCR over a bounded frame ROI and return text, lines, word boxes, confidence and duration; config `roi`, `language`, `psm`, `scale`, `min_confidence`, `timeout_ms`. |
 | `detector.color` | perception | Scan declared regions/offsets for a declarative RGB threshold predicate and return the first matching center. |
 | `detector.blob` | perception | Scan a bounded frame ROI for connected color-matching pixel components (`stride`, `min_pixels`, optional `roi`, `select` `largest|leftmost|rightmost|topmost|bottommost`) and return the selected blob centroid, area and bounding box. Predicates support RGB bounds and red/green/blue channel-difference gates including `min_red_over_blue`. |
-| `detector.gap` | perception | Scan vertical columns in a bounded frame ROI for a vertical gap between two color-matching obstacle runs and return the nearest gap ahead (`x`, `y`, `gap_top`, `gap_bottom`, `gap_height`, `bbox`); config `predicate`, optional `stride`, `roi`, `min_pixels`, `after_x` (ignore obstacles passed behind this logical x). |
+| `detector.gap` | perception | Scan vertical columns in a bounded frame ROI for vertical gaps between color-matching obstacle runs and return one gap ahead (`x`, `y`, `gap_top`, `gap_bottom`, `gap_height`, `bbox`); config `predicate`, optional `stride`, `roi`, `min_pixels`, `after_x` (ignore obstacles passed behind this logical x) and `skip` (0–3; select a later visible gap for lookahead). |
 | `detector.vlm` | perception | Normalize the frame to logical 800×600, send it to the configured local vision model (Ollama or OpenAI-compatible `llama-server`) and return validated structured detection (`mode` `presence` or `point`, `coordinates` `logical` or `normalized_1000`) with one corrective retry, image payload, per-node calls/tokens and latency. Point mode can snap a coarse VLM point to a local color blob via `refine` + `refine_radius`/`refine_stride`/`refine_min_pixels`. Requires controller `backend`/`model`/`endpoint` and a non-empty `prompt`. |
-| `tracker.linear` | tracking | Track a detector target across ticks with exponential velocity smoothing, jump resets, staleness handling and bounded look-ahead prediction (`smoothing`, `horizon_ms`, `reset_distance`, `stale_ms`). |
+| `tracker.linear` | tracking | Track a detector target across ticks with exponential velocity smoothing, jump resets, staleness handling and bounded look-ahead prediction (`smoothing`, `horizon_ms`, `reset_distance`, `stale_ms`). Repeated identical observations within `stale_ms` keep the previous velocity and do not count as fresh samples, so slow/stale frame sources do not collapse prediction. |
 | `transformer.project` | transform | Keep the configured fields (`fields`); reject missing fields. |
 | `memory.recent` | memory | Return the last N executed actions (`max` 0–8, default 4). |
 | `policy.heuristic` | policy | Deterministic solver; reports `confident` when the move is a certain deduction. |
@@ -237,7 +470,7 @@ exposes the component vocabulary under `graph_components`.
 | `policy.reactive` | policy | Convert a detector result into a click at the detector center or configured fixed `click` point, otherwise wait; optional `cooldown_ms` uses node state to throttle repeated clicks. |
 | `policy.tracker` | policy | Convert a `tracker.linear` result into a click at observed or predicted coordinates; supports `target` `observed`/`predicted`, `min_samples` warm-up and `cooldown_ms`. |
 | `policy.text` | policy | Convert an `observer.ocr` result into a typed `text` action after `trim`/`collapse` normalization, optional focus `click` point and `max_chars` bound. |
-| `policy.control` | policy | Compare target tracker coordinates (observed or predicted) with actuator tracker coordinates (`actuator` `observed|predicted`) on `axis` x/y and emit a bounded `key` action toward the target with `deadband`, optional `max_delta` range, `trigger` `both|positive|negative`, configurable negative/positive keys and `cooldown_ms`; requires two `tracker.linear` inputs (target then actuator). |
+| `policy.control` | policy | Compare target tracker coordinates (observed or predicted) with actuator tracker coordinates (`actuator` `observed|predicted`) on `axis` x/y and emit a bounded `key` action toward the target with `deadband`, optional `max_delta` range, `trigger` `both|positive|negative`, optional bounded `preview_bias` toward a third `tracker.linear` preview input, configurable negative/positive keys and `cooldown_ms`; requires two `tracker.linear` inputs (target then actuator), optional third preview. |
 | `router.rule` | routing | Select a route from ordered declarative field conditions with a default. |
 | `select.first` | routing | Take the first non-nil input, optionally matching a declarative `predicate`. |
 | `verifier.action` | verification | Validate and canonicalize a decision against the live observation. |
@@ -348,8 +581,10 @@ hits / 0 misses, 13.46 targets/sec** in 0.78 s with zero node errors and zero
 inference calls. The typing-test OCR graph (`observer.frame` → `observer.ocr`
 over ROI `[10,60,780,160]`, `psm=6`, `scale=2` → `policy.text` with focus
 `[400,328]` → `executor.browser`) passed all four sentence seeds: accuracy 1.0,
-one tick, two actions, zero node errors/inference calls, OCR about 111–114 ms
-and 10,762–12,468 WPM. The pong continuous-control graph (amber ball blob +
+one tick, two actions, zero node errors/inference calls, OCR about 111–114 ms.
+The original 10,762–12,468 WPM figures were a timer-clamp artifact; with the
+fixture timer corrected to start at fixture boot the live OCR graph measures
+2,260.95 WPM over 224 ms end-to-end (D-166). The pong continuous-control graph (amber ball blob +
 white paddle blob → linear trackers with `horizon_ms=100`, `stride=4` →
 `policy.control` deadband 14/cooldown 25 ms → key executor) returned **10/10
 serves (100%)** in 19.2 s over 1,592 zero-error ticks and 321 key actions with
@@ -516,6 +751,7 @@ device-control benchmark experiment \
   --controller oracle=scripted-browser,observation=oracle \
   --controller ext=external-command,command=/path/to/adapter,args=--suite,args=demo \
   --min-trials 1 --max-trials 5 --patience 1 --eta 2 --workers 4
+device-control benchmark adapter-check osworld --command /path/to/osworld-adapter --task-set smoke
 device-control benchmark watch <experiment-id>
 device-control benchmark get <experiment-id>
 ```
@@ -527,8 +763,10 @@ portal, device or account authority.
 ## Optimization search spaces
 
 `POST /api/v1/benchmarks/optimize` (CLI `device-control benchmark optimize
---space <file>`) turns a declared search space into ordinary controller arms
-and runs them through the same experiment/early-stop engine. Dimensions vary
+(--space <file> | --preset <id>)`; Studio Optimization search) turns a declared
+search space into ordinary controller arms and runs them through the same
+experiment/early-stop engine. A preset is just a catalog-resolved `space` plus
+target benchmarks, and `--benchmark` can override those targets. Dimensions vary
 declared flat controller options, or set a nested location in `base.options`
 with `path` using dot-separated map keys and either numeric indexes or `id`
 fields inside arrays. This makes graph-browser architectures searchable as
@@ -563,6 +801,7 @@ max_candidates: 4
 
 ```bash
 device-control benchmark optimize --space reaction-search.yaml   --benchmark reaction-time --min-trials 1 --max-trials 5 --patience 1 --eta 2
+device-control benchmark optimize --preset 2048-simulated-depth --min-trials 1 --max-trials 1 --seed 11
 ```
 
 A graph topology search reuses the same document shape and targets nested
@@ -1317,9 +1556,12 @@ request, seed, trials and stop reasons.
    `playground_games.go`. Expose a deterministic layout/state contract; never
    infer clickability from a picture unless the controller is specifically a
    visual one.
-3. For an external entry, implement the configured adapter executable, overlay
-   `status: available` with `adapter_command`, and prove reset, independent
-   outcome reading and cancellation on a controlled fixture before enabling it.
+3. For an external entry, implement the configured adapter executable against
+   the `vrooli.device-control.benchmark-adapter/v1` contract (both `trial` and
+   `describe`), prove it with `benchmark adapter-check` and a conformance
+   fixture, overlay `status: available` with `adapter_command`, and prove reset,
+   independent outcome reading and cancellation on a controlled fixture before
+   enabling it.
 4. Add catalog, controller and early-stop tests; measure one live trial on the
    real target and record the target/build/seed with the result.
 
@@ -1408,3 +1650,25 @@ presence 3/3 at median 275.2 ms and aim-trainer point mode 3/3 10/0 at
 ## Cross-References
 
 [Architecture](ARCHITECTURE.md) · [Flows](FLOWS.md) · [Performance](../internal/PERFORMANCE.md) · [Testing](../internal/TESTING.md) · [CLI reference](../reference/cli-commands.md)
+
+### Measure the signed browser path
+
+Run this opt-in integration test from the repository root with the installed
+CLI, a signed Agent Manager run and the local managed browser.
+
+```bash
+VROOLI_TEST_MANAGED_BROWSER=1 go test ./internal/cli/browseraccess -run '^TestSequenceLive$' -v -count=1
+```
+
+For each operation, the same isolated page receives four blocks of ten events
+in single, batch, batch, single order. Its title records every button ID. The
+test checks the entire event history after each block and requires complete
+batch receipts. Opening, observing and closing are outside the timer. The
+reported rate includes CLI startup, dispatch and evidence. Output bytes
+measure response volume. They do not estimate model tokens or bills.
+
+For managed actions, the sequence receipt sums time spent resolving the
+profile, running the session (including instruction authorization and driver
+transport), and recording evidence in microseconds. Locking and trace work
+are outside those three measurements. Treat missing timings as unavailable.
+Use the paired reaction fixtures separately for perception and reaction time.

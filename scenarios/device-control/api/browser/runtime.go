@@ -456,6 +456,9 @@ func Mount(mux *http.ServeMux, pool *coredb.RoutedDB, roots *filerouting.RoutedR
 				log.WithError(controllerErr).Warn("Browser extension lifecycle remains unavailable: managed extension controller could not be initialized")
 			} else {
 				extensionController = controller
+				if managedTargets != nil {
+					managedTargets.SetWorkspaceExtensions(controller)
+				}
 			}
 		}
 		broker, brokerErr := agentaccess.NewBroker(deps.SessionBroker, profiles, openAuthorizer, agentManagerRunContext, extensionController)
@@ -719,8 +722,8 @@ func Mount(mux *http.ServeMux, pool *coredb.RoutedDB, roots *filerouting.RoutedR
 				if receipt, handled, inputErr := accessBroker.ForwardControlInput(sessionID, body); handled {
 					return receipt, inputErr
 				}
-				if input["type"] == "navigate" || input["type"] == "history" {
-					return nil, errors.New("browser navigation requires a broker-controlled session")
+				if input["type"] == "navigate" || input["type"] == "history" || input["type"] == "extension-action" {
+					return nil, errors.New("browser command requires a broker-controlled session")
 				}
 				return fallbackInputForwarder(sessionID, input)
 			})

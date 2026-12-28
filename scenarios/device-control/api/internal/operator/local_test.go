@@ -34,6 +34,18 @@ func TestOpenInterfaceNeedsNoSignIn(t *testing.T) { // [REQ:DVC-P0-032]
 	}
 }
 
+func TestLocalOwnerRequiresVerifiedLocalContext(t *testing.T) {
+	_, ok := LocalOwner(httptest.NewRequest(http.MethodPost, "/api/v1/agents/start", nil).Context())
+	require.False(t, ok)
+
+	var owner string
+	Open(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		owner, ok = LocalOwner(r.Context())
+	})).ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/api/v1/agents/start", nil))
+	require.True(t, ok)
+	require.True(t, IsLocalOwner(owner))
+}
+
 func TestOpenInterfaceRefusesOtherWebsites(t *testing.T) { // [REQ:DVC-P0-032]
 	for _, site := range []string{"cross-site", "same-site"} {
 		r := httptest.NewRequest(http.MethodPost, "/api/v1/surfaces", nil)

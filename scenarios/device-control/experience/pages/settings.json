@@ -73,7 +73,7 @@
     },
     {
       "id": "connections",
-      "description": "Host inventory and choices to open or reconnect.",
+      "description": "Host inventory, choices to open or reconnect, and the hosted browser connection.",
       "setup": {
         "route": "/settings",
         "query": {
@@ -83,7 +83,7 @@
     },
     {
       "id": "compute",
-      "description": "Current host capacity and connection choices.",
+      "description": "A short note and a link to Compute Manager.",
       "setup": {
         "route": "/settings",
         "query": {

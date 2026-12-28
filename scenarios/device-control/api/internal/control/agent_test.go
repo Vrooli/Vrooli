@@ -135,6 +135,7 @@ func TestAgentPlannerReceivesSemanticSnapshotAndActionHistory(t *testing.T) {
 	require.Len(t, planner.worlds, 2)
 	require.NotNil(t, planner.worlds[0].Semantics)
 	require.NotContains(t, planner.worlds[0].StepKinds, "observe", "visual observation is captured once by the bounded iteration")
+	require.NotContains(t, planner.worlds[0].StepKinds, "tap", "coordinate tap is not offered without a grounded frame")
 	require.False(t, planner.worlds[0].FrameAvailable, "fresh, complete semantics avoid the cost of an unnecessary screenshot")
 	require.Equal(t, "Settings", planner.worlds[0].Semantics.Elements[0].Text)
 	require.Len(t, planner.worlds[1].History, 1)
@@ -783,6 +784,62 @@ func TestAgentRejectsInvalidOrAmbiguousOutcomeAssertions(t *testing.T) {
 	require.ErrorContains(t, err, "only one independently observed terminal outcome assertion")
 	_, err = svc.StartAgentWithAssertions(context.Background(), "verify app", "fake", "operator", true, false, internalflows.DefaultAgentPolicy(), false, AgentOutcomeAssertions{ScreenState: "asleep"})
 	require.ErrorContains(t, err, "screen-state expectation must be on or off")
+	_, err = svc.StartAgentWithAssertions(context.Background(), "verify app", "fake", "operator", true, false, internalflows.DefaultAgentPolicy(), false, AgentOutcomeAssertions{VisibleText: "Status: saved", ForegroundPackage: "com.example.app"})
+	require.ErrorContains(t, err, "only one independently observed terminal outcome assertion")
+	_, err = svc.StartAgentWithAssertions(context.Background(), "verify app", "fake", "operator", true, false, internalflows.DefaultAgentPolicy(), false, AgentOutcomeAssertions{VisibleText: strings.Repeat("a", 513)})
+	require.ErrorContains(t, err, "visible-text expectation exceeds 512 bytes")
+}
+
+func TestAgentVerifiesOperatorVisibleTextExpectation(t *testing.T) {
+	fixture := &semanticAgentFixture{semanticSnapshotFixture: &semanticSnapshotFixture{
+		Strategy: fakes.New("agent-assert-visible-text", strategy.StatusAvailable, strategy.CapSemanticTree),
+		elements: []strategy.SemanticElement{
+			{Text: "Workspace settings", Enabled: true},
+			{Text: "Outcome: Team workspace saved with note hello", Enabled: true},
+		},
+	}}
+	svc := New(strategyregistry.New(fixture))
+	svc.devices.Upsert(devicedomain.Record{ID: "target", StrategyID: fixture.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
+	svc.SetAgentPlanner(&sequenceAgentPlanner{plans: []internalflows.AgentPlan{{GoalMet: true}}})
+	run, err := svc.StartAgentWithAssertions(context.Background(), "report the saved workflow outcome", "target", "operator", true, false, internalflows.DefaultAgentPolicy(), false,
+		AgentOutcomeAssertions{VisibleText: "Outcome: Team workspace saved with note hello"})
+	require.NoError(t, err)
+	require.Equal(t, "completed", run.State)
+	require.True(t, run.GoalVerified)
+	require.Equal(t, "Outcome: Team workspace saved with note hello", run.ExpectedVisibleText)
+	require.Contains(t, run.Result.Chapters[len(run.Result.Chapters)-1].Message, "visible text")
+}
+
+func TestVerifyVisibleSemanticTextRequiresOneCompleteUnredactedMatch(t *testing.T) {
+	snapshot := &strategy.SemanticSnapshot{Elements: []strategy.SemanticElement{{Text: "Outcome: saved", Enabled: true}}}
+	require.NoError(t, verifyVisibleSemanticText(snapshot, "  Outcome:   saved "))
+	require.ErrorContains(t, verifyVisibleSemanticText(snapshot, "Outcome: idle"), "not observed")
+	require.ErrorContains(t, verifyVisibleSemanticText(nil, "Outcome: saved"), "complete semantic observation")
+	snapshot.Truncated = true
+	require.ErrorContains(t, verifyVisibleSemanticText(snapshot, "Outcome: saved"), "complete semantic observation")
+	snapshot.Truncated = false
+	snapshot.Elements[0].TextRedacted = true
+	require.ErrorContains(t, verifyVisibleSemanticText(snapshot, "Outcome: saved"), "not observed")
+	snapshot.Elements = []strategy.SemanticElement{{Text: "Outcome: saved"}, {Text: "Outcome: saved"}}
+	require.ErrorContains(t, verifyVisibleSemanticText(snapshot, "Outcome: saved"), "ambiguous")
+}
+
+func TestAgentHistoryRecordsTextValueForPlannerProgress(t *testing.T) {
+	fixture := &semanticAgentFixture{semanticSnapshotFixture: &semanticSnapshotFixture{
+		Strategy: fakes.New("agent-text-history", strategy.StatusAvailable, strategy.CapSemanticTree, strategy.CapInput),
+		elements: []strategy.SemanticElement{{Text: "Search notes", Editable: true, Focusable: true, Enabled: true}},
+	}}
+	svc := New(strategyregistry.New(fixture))
+	svc.devices.Upsert(devicedomain.Record{ID: "target", StrategyID: fixture.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
+	planner := &sequenceAgentPlanner{plans: []internalflows.AgentPlan{{StepKind: "text", Value: "hello"}, {GoalMet: true}}}
+	svc.SetAgentPlanner(planner)
+	run, err := svc.StartAgentWithOptions(context.Background(), "type hello into Search notes", "target", "operator", true, false)
+	require.NoError(t, err)
+	require.Equal(t, 1, run.ActionCompletions)
+	require.Len(t, planner.histories, 2)
+	require.Len(t, planner.histories[1], 1)
+	require.Equal(t, "text", planner.histories[1][0].StepKind)
+	require.Equal(t, "hello", planner.histories[1][0].Target)
 }
 
 func TestAgentPlannerOnlyReceivesExecutableStepKinds(t *testing.T) {
@@ -809,7 +866,7 @@ func TestAgentPlannerOnlyReceivesExecutableStepKinds(t *testing.T) {
 type executableAgentKindsFixture struct{ *fakes.Strategy }
 
 func (*executableAgentKindsFixture) ReadState(context.Context) (strategy.DeviceState, error) {
-	return strategy.DeviceState{}, nil
+	return strategy.DeviceState{ScreenState: "on", LockState: "unlocked"}, nil
 }
 func (*executableAgentKindsFixture) GetProperty(context.Context, string) (any, error) {
 	return nil, nil
@@ -892,6 +949,9 @@ func TestAgentSemanticTargetRequiresOneActionableUntruncatedControl(t *testing.T
 	require.Error(t, validateAgentSemanticTarget(snapshot, "Settings"))
 	snapshot.Truncated = false
 	snapshot.Elements[0].Editable = true
+	require.NoError(t, validateAgentSemanticTarget(snapshot, "Settings"), "an editable focusable control can be focused before typing")
+	snapshot.Elements[0].Clickable = false
+	snapshot.Elements[0].Focusable = false
 	require.Error(t, validateAgentSemanticTarget(snapshot, "Settings"))
 }
 
@@ -2200,4 +2260,42 @@ func TestAgentRuntimeOptionsDisableNavigationMemoryReplay(t *testing.T) {
 	require.Zero(t, run.StageMetrics.NavigationMemoryReplayAttempts)
 	require.Zero(t, countedDB.queries, "disabled navigation memory must not query graph tables")
 	require.NotZero(t, planner.calls, "a disabled graph must fall through to the configured planner")
+}
+
+type mediaAgentFixture struct {
+	*framelessAgentStrategy
+	calls int
+}
+
+func (f *mediaAgentFixture) ObserveSemantics(context.Context) (strategy.SemanticSnapshot, error) {
+	f.calls++
+	time.Sleep(5 * time.Millisecond)
+	return strategy.SemanticSnapshot{ObservedAt: time.Now()}, nil
+}
+
+func TestAgentDeclaredCommandObservationCost(t *testing.T) {
+	fixture := &mediaAgentFixture{framelessAgentStrategy: &framelessAgentStrategy{Strategy: fakes.New("media-agent", strategy.StatusAvailable, strategy.CapMedia, strategy.CapSemanticTree)}}
+	svc := New(strategyregistry.New(fixture))
+	svc.devices.Upsert(devicedomain.Record{ID: "target", StrategyID: fixture.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
+	planner := &sequenceAgentPlanner{}
+	svc.SetAgentPlanner(planner)
+	start := time.Now()
+	for i := 0; i < 10; i++ {
+		run, err := svc.StartAgent(context.Background(), "pause", "target", "test", true)
+		require.NoError(t, err)
+		require.Equal(t, "unverified", run.Result.Disposition, "%+v", run.Result.Chapters)
+		require.Equal(t, 1, run.ActionCompletions)
+		require.Equal(t, 1, run.StageMetrics.DirectDeclaredStepAttempts)
+	}
+	t.Logf("elapsed=%v semantic=%d commands=%d plans=%d", time.Since(start), fixture.calls, len(fixture.commands), planner.calls)
+	require.Zero(t, fixture.calls)
+	require.Len(t, fixture.commands, 10)
+	require.Zero(t, planner.calls)
+
+	// An explicit modality still requires a real observation, even in a dry run.
+	run, err := svc.StartAgentWithPolicy(context.Background(), "pause", "target", "test", true, true, internalflows.AgentPolicy{ObservationPreference: internalflows.ObservationSemanticOnly}, false)
+	require.NoError(t, err)
+	require.Equal(t, "planned", run.Result.Disposition, "%+v", run.Result.Chapters)
+	require.Equal(t, 1, fixture.calls)
+	require.Len(t, fixture.commands, 10)
 }

@@ -1136,6 +1136,10 @@ func (c *Client) readPump() {
 						rejected["input_id"] = inputID
 					}
 					c.outbound.trySend(rejected)
+				} else if err != nil && input["type"] == "extension-action" {
+					c.outbound.trySend(map[string]any{"type": "recording_input_rejected", "session_id": sessionID, "input_id": input["input_id"], "code": "EXTENSION_UNAVAILABLE"})
+				} else if err != nil && input["type"] == "history" {
+					c.outbound.trySend(map[string]any{"type": "recording_input_rejected", "session_id": sessionID, "input_id": input["input_id"], "code": "HISTORY_UNAVAILABLE"})
 				} else if err != nil {
 					c.Hub.log.WithError(err).WithField("session_id", sessionID).Warn("Failed to forward input")
 				} else if receipt != nil {
@@ -1145,6 +1149,12 @@ func (c *Client) readPump() {
 					}
 					if textBytes > 0 {
 						ack["text_bytes"] = textBytes
+					}
+					if len(receipt.ExtensionResult) > 0 && input["type"] == "extension-action" && c.Hub.authorizesRecordingInput(c, sessionID) {
+						ack["result"] = receipt.ExtensionResult
+					}
+					if receipt.NavigationHistory != nil && c.Hub.authorizesRecordingInput(c, sessionID) {
+						ack["history"] = receipt.NavigationHistory
 					}
 					if receipt.InputID != "" {
 						ack["input_id"] = receipt.InputID
@@ -1161,8 +1171,24 @@ func (c *Client) readPump() {
 }
 
 func validateStreamInput(input map[string]any, selectedTab bool) (int, error) {
+	if input["type"] == "extension-action" {
+		id, _ := input["input_id"].(string)
+		ext, _ := input["extension_id"].(string)
+		action, _ := input["action"].(string)
+		if selectedTab || id == "" || len(id) > 128 || ext == "" || len(ext) > 128 || action == "" || len(action) > 128 {
+			return 0, errors.New("invalid managed browser extension action")
+		}
+		return 0, nil
+	}
 	if input["type"] == "history" {
 		switch input["operation"] {
+		case "list", "traverse":
+			id, _ := input["input_id"].(string)
+			entry, _ := input["entryId"].(string)
+			source, _ := input["expected_input_source"].(string)
+			if (!selectedTab || source != "") && id != "" && len(id) <= 128 && (input["operation"] == "list" || (entry != "" && len(entry) <= 256)) {
+				return 0, nil
+			}
 		case "go-back", "go-forward", "reload":
 			return 0, nil
 		}

@@ -85,3 +85,237 @@
 .benchmarks-winners {
   font-size: 0.9rem;
 }
+
+.benchmarks-suite-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.benchmarks-sandbox-grid {
+  display: grid;
+  gap: 1.25rem;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+}
+
+.benchmarks-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.55rem;
+  border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+  border-radius: 999px;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.benchmarks-arm-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.65rem;
+  border: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+  border-radius: 0.65rem;
+}
+
+.benchmarks-arm-editor label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.benchmarks-policy-grid {
+  display: grid;
+  gap: 0.45rem;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+}
+
+.benchmarks-policy-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.benchmarks-policy-grid input,
+.benchmarks-arm-editor input,
+.benchmarks-arm-editor select,
+.benchmarks-arm-editor textarea,
+.benchmarks-sandbox input {
+  width: 100%;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  border-radius: 0.4rem;
+  background: transparent;
+  color: inherit;
+}
+
+.benchmarks-live {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.benchmarks-event-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0;
+  padding-left: 1.25rem;
+  max-height: 18rem;
+  overflow: auto;
+  font-size: 0.85rem;
+}
+
+.benchmarks-options-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.benchmarks-option {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.benchmarks-option-checkbox {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.benchmarks-option-checkbox input[type="checkbox"] {
+  width: auto;
+}
+
+.benchmarks-option-description {
+  font-size: 0.8rem;
+}
+
+.benchmarks-optimizer {
+  border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+  padding-top: 0.75rem;
+}
+
+.benchmarks-optimizer-grid {
+  display: grid;
+  grid-template-columns: minmax(180px, 0.9fr) minmax(240px, 1.4fr) auto;
+  gap: 0.75rem;
+  align-items: end;
+}
+
+.benchmarks-optimizer-grid label {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.benchmarks-optimizer-summary {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+@media (max-width: 760px) {
+  .benchmarks-optimizer-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.benchmarks-graph {
+  display: grid;
+  gap: 0.6rem;
+  margin-top: 0.35rem;
+}
+
+.benchmarks-graph-toolbar {
+  align-items: end;
+}
+
+.benchmarks-graph-nodes {
+  display: grid;
+  gap: 0.55rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.benchmarks-graph-node {
+  display: grid;
+  gap: 0.45rem;
+  padding: 0.6rem;
+  border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+  border-radius: 0.65rem;
+}
+
+.benchmarks-graph-node-header {
+  align-items: end;
+}
+
+.benchmarks-graph-node label {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.benchmarks-graph-config {
+  display: grid;
+  gap: 0.4rem;
+  padding-top: 0.35rem;
+  border-top: 1px dashed color-mix(in srgb, currentColor 16%, transparent);
+}
+
+.benchmarks-schema-composite {
+  gap: 0.35rem;
+}
+
+.benchmarks-schema-object,
+.benchmarks-schema-array,
+.benchmarks-schema-map {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.45rem;
+  border: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+  border-radius: 0.5rem;
+}
+
+.benchmarks-schema-object {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+
+.benchmarks-schema-array,
+.benchmarks-schema-map {
+  align-items: start;
+}
+
+.benchmarks-schema-item,
+.benchmarks-schema-map-row {
+  display: flex;
+  gap: 0.4rem;
+  align-items: start;
+  padding: 0.35rem;
+  border: 1px dashed color-mix(in srgb, currentColor 14%, transparent);
+  border-radius: 0.45rem;
+}
+
+.benchmarks-schema-item > :first-child,
+.benchmarks-schema-map-row > :nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+
+.benchmarks-schema-item .benchmarks-schema-object,
+.benchmarks-schema-item .benchmarks-schema-array,
+.benchmarks-schema-map-row .benchmarks-schema-object,
+.benchmarks-schema-map-row .benchmarks-schema-array {
+  flex: 1;
+  min-width: 0;
+}
+
+.benchmarks-schema-map-row label {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 120px;
+}

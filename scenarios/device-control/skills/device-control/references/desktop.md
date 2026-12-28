@@ -4,6 +4,30 @@ Read this after choosing a host desktop or desktop app. Use a personal screen
 only when the operator requests it. For isolated scenario testing, use a fresh
 browser or Android guest.
 
+## Local operator access
+
+When the operator requests work on this computer, use the local signed
+desktop helper through the ordinary Device Control CLI. Discover the desktop
+first to refresh restored transports. A local operator session needs no Agent
+Manager run credential or separate Studio turn.
+
+```sh
+device-control device discover --scope desktop --json
+device-control agent-session create host-desktop --goal "<requested task>" --modality state --json
+device-control agent-session observe "$SESSION" --modality screenshot --inline-image --json
+```
+
+Use the returned session ID for SESSION. Keep observations scoped to the
+requested window. Use a bounded live graph for a frame-based tap and verify
+the result before the next action. Direct agent-session act rejects coordinate
+taps. Cancel the session when finished. A refusal from the reviewed attach
+command only diagnoses that route. Check the current local operator surface
+before concluding that desktop control is unavailable. Respect any denial
+from that surface and never supply a different caller identity.
+
+Regression coverage lives in
+`api/internal/control/desktop_local_graph_test.go`.
+
 ## One reviewed Linux desktop turn
 
 An eligible Web Console run can request `device-control agent attach

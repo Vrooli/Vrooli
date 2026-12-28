@@ -1,11 +1,11 @@
 {
   "$schema": "../../../program-runtime/schemas/program-contract.schema.json",
   "name": "device-control.browser-do-task",
-  "version": "6",
+  "version": "7",
   "helpers": {
     "program": "2"
   },
-  "purpose": "Execute an authorized exact workflow or bounded navigation, independently verify requested postconditions, return bounded task output and durable feedback references.",
+  "purpose": "Run a browser task on one authorized session. Batch known typed actions and final checks without inference, reuse an exact workflow, or delegate bounded navigation.",
   "inputs": {
     "task": {
       "type": "string",
@@ -28,7 +28,7 @@
     },
     "model": {
       "type": "string",
-      "description": "Vision model identifier, required when `session` is given (navigation fallback). Never defaulted: callers must not hardcode a model slug."
+      "description": "Vision model identifier for navigation only. Omit for typed actions."
     },
     "workflow_id": {
       "type": "string",
@@ -111,6 +111,10 @@
     "extraction": {
       "type": "array",
       "description": "At most 16 named final-page DOM extractions {name, selector, attribute?, limit?}; at most 32768 output bytes."
+    },
+    "actions": {
+      "type": "array",
+      "description": "Typed ActionDefinition objects to execute together on session with independent postconditions (25 total instructions). Pass [] to check current state. No model, retries or workflow selection."
     }
   },
   "assumptions": [
@@ -192,6 +196,10 @@
       "effect": "read",
       "optional": true,
       "note": "Called with rows=\"ranked\" (the response has four repeated fields)."
+    },
+    {
+      "id": "device-control/browser/sequence",
+      "effect": "write"
     }
   ],
   "outputs": {
@@ -216,7 +224,7 @@
       "result": "Selected child result signals",
       "candidates": "At most five selection candidates, each with id and version when runnable_by_id",
       "search_status": "status returned by find-flows; partial or non-ok results are not used to select or execute a workflow",
-    "search_degradations": "bounded {reason, leg, retryable} copied from find-flows; a partial child stops selection and navigation while preserving candidates and the reason",
+      "search_degradations": "bounded {reason, leg, retryable} copied from find-flows; a partial child stops selection and navigation while preserving candidates and the reason",
       "recommended_workflow": "On search: {workflow_id, version, option_id, source(advice|default), why[]} from learn.choose over remembered preferences and avoids",
       "learning": "Durable feedback_ref identifies this task or exact artifact for later learn.feedback.",
       "navigation_id": "Navigation started or resumed; pass back as navigation_id to resume",
@@ -227,7 +235,8 @@
       "output": "Named arrays extracted from the final page; bounded to 32768 bytes.",
       "qualification": "candidate when a recorded flow was not qualified; qualified when the persisted revision independently verified the task postconditions",
       "qualified_workflow": "{workflow_id, version} persisted from a reached navigation under qualify=true, before independent verification",
-      "replay_eligible": "true only after the persisted revision verified the task postconditions in its own execution"
+      "replay_eligible": "true only after the persisted revision verified the task postconditions in its own execution",
+      "sequence": "Typed route only. Counts, stopped index and next_action (done, check_access or reconcile)."
     },
     "errors": {
       "classes": [
@@ -295,8 +304,14 @@
         "workflow_id": "test"
       },
       "expect": {
-        "status": ["failed"],
-        "errors": [{"class": "invalid_input"}]
+        "status": [
+          "failed"
+        ],
+        "errors": [
+          {
+            "class": "invalid_input"
+          }
+        ]
       },
       "requires": [
         "device-control"
@@ -359,6 +374,22 @@
         "session": "test",
         "model": "test",
         "qualify": true
+      },
+      "expect": {
+        "status": [
+          "failed"
+        ]
+      },
+      "requires": [
+        "device-control"
+      ]
+    },
+    {
+      "id": "batch-missing-assertion",
+      "inputs": {
+        "task": "check",
+        "session": "test",
+        "actions": []
       },
       "expect": {
         "status": [

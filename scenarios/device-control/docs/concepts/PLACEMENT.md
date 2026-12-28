@@ -204,6 +204,18 @@ binding, and publishes the run for export and retention. A hand-written flow
 with WebView, artifact, recording or diagnostic evidence keeps the same
 contract; a missing or corrupt bundle fails closed.
 
+Interactive-session batches on a remote-only device use the same flow lane
+with one additional node callback when `DEVICE_CONTROL_REMOTE_STEP_HOOK_BASE_URL`
+names a control-plane base URL the node can reach. The control plane dispatches
+all steps as one `flow run` carrying a single-batch hook URL and token
+(`--step-hook-url`/`--step-hook-token`); before each step the node posts
+`{step_id, kind}` to `/api/v1/agent-sessions/{id}/batch-hooks` with the
+`X-Device-Control-Batch-Hook` bearer header. A `halt` decision stops before any
+device effect, preserving pause, takeover, cancellation and steering boundaries.
+The token is compared in constant time, expires when the batch returns, and an
+unreachable or malformed response fails closed. When no safe hook base URL is
+configured, remote session batches retain bounded per-action dispatch.
+
 Human workspace native input uses that flow lane under the workspace lease.
 The workspace inventory projects a remote-only device from the node's
 node-scoped `device describe` read (cached briefly so inventory polling does

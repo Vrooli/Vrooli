@@ -39,7 +39,7 @@ jest.mock('../../../src/utils', () => ({
 
 import { chromium } from 'playwright-core';
 import { browserEnvironment } from '../../../src/session/browser-environment';
-import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'fs';
+import { existsSync, statSync, chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import type { Browser, BrowserContext, Page } from 'playwright-core';
@@ -216,6 +216,18 @@ describe('BrowserManager', () => {
     }
     await manager.shutdown();
     for (const browser of [mockBrowser, first, second]) expect(browser.close).toHaveBeenCalledTimes(1);
+  });
+
+  it('isolates the operator home for extension browsers and removes it on disconnect', async () => {
+    mockBrowser.once = jest.fn().mockReturnThis();
+    await manager.getBrowser(undefined, 'host_device', true, 'extension-lease');
+    const { env } = (chromium.launch as jest.Mock).mock.calls[0][0];
+    expect(env.HOME).not.toEqual(process.env.HOME);
+    expect(env.XDG_CONFIG_HOME).toBe(join(env.HOME, '.config'));
+    expect(statSync(env.HOME).mode & 0o077).toBe(0);
+    const [, cleanup] = (mockBrowser.once as jest.Mock).mock.calls[0];
+    await cleanup();
+    expect(existsSync(env.HOME)).toBe(false);
   });
 
   describe('getBrowserStatus', () => {

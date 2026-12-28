@@ -1,6 +1,7 @@
 // A debugger attachment belongs to one approved tab lease. Dropping the lease
 // retires the attachment, including an attach that is still pending in Chrome.
 function stopPreview(lease) {
+  lease.screencastImage = null;
   lease.controls = null;
   lease.previewFrame = null;
   if (typeof stopObservationStreams === 'function') stopObservationStreams(lease);
@@ -19,9 +20,9 @@ async function attachDebugger(lease) {
   const target = { tabId: lease.tabId };
   const ready = chrome.debugger.attach(target, '1.3').then(() => target);
   lease.debuggerReady = ready;
-  // A full-rate screencast drives the compositor for a backgrounded tab and is
-  // the source of the live preview, so Page.captureScreenshot is not on the hot
-  // path. everyNthFrame must be 1 or a static page stops compositing.
+  // A full-rate screencast drives the compositor for a backgrounded tab and
+  // provides fallback pixels when the surface capture times out.
+  // everyNthFrame must be 1 or a static page stops compositing.
   void ready.then(async () => {
     if (!leaseIsLive(lease) || lease.debuggerReady !== ready) return;
     await tabDeadline(chrome.debugger.sendCommand(target, 'Page.startScreencast', {
@@ -31,13 +32,19 @@ async function attachDebugger(lease) {
   return ready;
 }
 
-// Wait for the next pushed screencast frame so a preview is never forced to fall
-// back to a background-tab Page.captureScreenshot.
+// Wait briefly for fallback pixels without accumulating callbacks on a stalled tab.
 function waitForScreencastFrame(lease, timeoutMs) {
   if (lease.screencastImage) return Promise.resolve();
   return new Promise(resolve => {
     const waiters = lease.screencastWaiters || (lease.screencastWaiters = []);
-    const done = () => { clearTimeout(timer); resolve(); };
+    const done = () => {
+      clearTimeout(timer);
+      if (lease.screencastWaiters === waiters) {
+        const index = waiters.indexOf(done);
+        if (index >= 0) waiters.splice(index, 1);
+      }
+      resolve();
+    };
     const timer = setTimeout(done, timeoutMs);
     waiters.push(done);
   });
@@ -119,7 +126,8 @@ function previewSize(data) {
   }
 }
 
-async function captureFrame(lease, target) {
+async function captureFrame(lease, target, retry) {
+  let timedOut = false;
   const ready = lease.debuggerReady;
   const metadata = { media_type: 'image/jpeg', captured_at: new Date().toISOString() };
   // Prefer a true surface capture: it composites every layer. A backgrounded tab
@@ -134,17 +142,31 @@ async function captureFrame(lease, target) {
     if (!leaseIsLive(lease) || ready !== lease.debuggerReady) return;
     const size = data && previewSize(data);
     if (size) return { data, ...size, ...metadata };
-    if (data) return await encodeCapturedFrame(data, metadata);
-  } catch {
-    // Fall back to the streamed pixels below.
+    if (data) {
+      const encoded = await encodeCapturedFrame(data, metadata);
+      if (encoded) return encoded;
+    }
+  } catch (error) {
+    // Retry a rejected command immediately on the same attachment. A hung
+    // command may still own the compositor, so first wait for pushed pixels.
+    timedOut = error instanceof TabDeadlineError;
+    if (retry && !timedOut && !lease.screencastImage) throw error;
   }
   const streamed = lease.screencastImage || (await waitForScreencastFrame(lease, 800), lease.screencastImage);
-  if (streamed) {
-    const streamedSize = previewSize(streamed.data) ||
-      (streamed.width > 0 && streamed.height > 0 ? { width: streamed.width, height: streamed.height } : undefined);
-    if (streamedSize) return { data: streamed.data, ...streamedSize, ...metadata };
+  if (!leaseIsLive(lease) || ready !== lease.debuggerReady) return;
+  if (!streamed) {
+    if (timedOut) {
+      // Release the hung command before issuing another capture.
+      stopPreview(lease);
+      throw new TabDeadlineError('Capture timed out.');
+    }
+    return;
   }
-  return undefined;
+  // CDP device dimensions describe the viewport, not the scaled JPEG. The
+  // provider verifies the encoded dimensions and rejects oversized frames.
+  const size = previewSize(streamed.data);
+  if (size) return { data: streamed.data, ...size, ...metadata };
+  return encodeCapturedFrame(streamed.data, metadata);
 }
 
 async function encodeCapturedFrame(data, metadata) {
@@ -228,7 +250,7 @@ async function preview(requestId, lease, retry = true) {
     if (origin !== new URL(tab.url).origin || !(pageWidth > 0 && pageHeight > 0)) return;
     // Page.captureScreenshot forces a fresh frame for a backgrounded tab on its
     // own, so no focus override is needed around the capture.
-    const screenshot = await captureFrame(lease, target);
+    const screenshot = await captureFrame(lease, target, retry);
     if (!same() || epoch !== lease.epoch) return;
     if (!screenshot?.data) throw new Error('Capture unavailable.');
     const current = await verify(proof.documentId);

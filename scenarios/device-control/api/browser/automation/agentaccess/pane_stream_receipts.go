@@ -319,6 +319,11 @@ func (a *PaneStreamReceiptAuthority) ListBrowserPaneSessions(runID uuid.UUID, gr
 		}
 		if active {
 			summary := map[string]any{"session_id": e.sessionID, "mode": e.backend, "can_control": e.profile.Control && e.profile.Effect != sessionpermission.EffectObserve && !e.handedOff}
+			if e.session != nil {
+				if versions := e.session.FirstPartyExtensions(); versions != nil {
+					summary["managed_extensions"] = versions
+				}
+			}
 			if e.session == nil && !e.dedicatedAgentTab {
 				summary["user_selected"] = true
 			}

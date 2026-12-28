@@ -1,3 +1,5 @@
+import { isProtectedSession } from './protected-purpose';
+import { isWorkspaceTarget } from './workspace-scope';
 import { createHash, createPublicKey } from 'node:crypto';
 import { realpath, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -199,16 +201,24 @@ interface PermissionReport {
   source: string;
 }
 
-function evaluateExtensionTarget(cdp: ExtensionCDPSession, targetSessionId: string, expression: string): Promise<unknown> {
+async function evaluateExtensionTarget(cdp: ExtensionCDPSession, targetSessionId: string, expression: string): Promise<unknown> {
+  const response = await targetCommand<{ result?: { value?: unknown } }>(cdp, targetSessionId, 'Runtime.evaluate', {
+    expression, awaitPromise: true, returnByValue: true,
+  });
+  if (response.result?.value === undefined) throw new Error('Extension worker evaluation failed');
+  return response.result.value;
+}
+
+function targetCommand<T>(cdp: ExtensionCDPSession, targetSessionId: string, method: string, params = {}): Promise<T> {
   return new Promise((resolve, reject) => {
     if (!cdp.on || !cdp.off) {
       reject(new Error('CDP event listeners are unavailable'));
       return;
     }
-    const listener = (payload: unknown) => {
+    const listener = (payload: unknown): void => {
       const event = payload as { sessionId?: string; message?: string };
       if (event?.sessionId !== targetSessionId || typeof event.message !== 'string') return;
-      let message: { id?: number; result?: { result?: { value?: unknown } }; error?: unknown };
+      let message: { id?: number; result?: T & { exceptionDetails?: unknown }; error?: unknown };
       try {
         message = JSON.parse(event.message) as typeof message;
       } catch {
@@ -217,30 +227,46 @@ function evaluateExtensionTarget(cdp: ExtensionCDPSession, targetSessionId: stri
       if (message.id !== 1) return;
       clearTimeout(timer);
       cdp.off?.('Target.receivedMessageFromTarget', listener);
-      if (message.error || message.result?.result?.value === undefined) {
-        reject(new Error('extension worker evaluation failed'));
+      if (message.error || !message.result || message.result.exceptionDetails) {
+        reject(new Error('Extension target command failed'));
         return;
       }
-      resolve(message.result.result.value);
+      resolve(message.result);
     };
     const timer = setTimeout(() => {
       cdp.off?.('Target.receivedMessageFromTarget', listener);
-      reject(new Error('extension worker evaluation timed out'));
+      reject(new Error('Extension target command timed out'));
     }, 5000);
     cdp.on('Target.receivedMessageFromTarget', listener);
     void cdp.send('Target.sendMessageToTarget', {
       sessionId: targetSessionId,
-      message: JSON.stringify({
-        id: 1,
-        method: 'Runtime.evaluate',
-        params: { expression, awaitPromise: true, returnByValue: true },
-      }),
+      message: JSON.stringify({ id: 1, method, params }),
     }).catch((error: unknown) => {
       clearTimeout(timer);
       cdp.off?.('Target.receivedMessageFromTarget', listener);
       reject(error);
     });
   });
+}
+
+type WorkerTarget = { targetId: string; type: string; url: string };
+
+// Chrome may replace the initial worker while enabling incognito access.
+// Wait for a stable target before attaching to the extension.
+export async function waitForExtensionWorker(
+  id: string,
+  list: () => Promise<{ targetInfos?: WorkerTarget[] }>
+): Promise<WorkerTarget | undefined> {
+  let previous: WorkerTarget | undefined;
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const targets = await list();
+    const worker = targets.targetInfos?.find((target) =>
+      target.type === 'service_worker' && target.url.startsWith(`chrome-extension://${id}/`));
+    if (worker && previous?.targetId === worker.targetId) return worker;
+    previous = worker;
+    if (attempt < 7) await new Promise(resolve => setTimeout(resolve, 250));
+  }
+  return undefined;
 }
 
 async function readArtifactPermissionReport(
@@ -258,9 +284,7 @@ async function readArtifactPermissionReport(
     // Evaluate inside the extension's own service worker. Top-level navigation
     // to chrome-extension:// from an ordinary page is blocked by Chrome even
     // for an extension that ships a web-accessible report page.
-    const targets = await cdp.send<{ targetInfos?: Array<{ targetId: string; type: string; url: string }> }>('Target.getTargets');
-    const worker = targets.targetInfos?.find((target) =>
-      target.type === 'service_worker' && target.url.startsWith(`chrome-extension://${artifact.extension_id}/`));
+    const worker = await waitForExtensionWorker(artifact.extension_id, () => cdp.send('Target.getTargets'));
     if (!worker) return undefined;
     const attached = await cdp.send<{ sessionId?: string }>('Target.attachToTarget', { targetId: worker.targetId, flatten: false });
     if (!attached.sessionId) return undefined;
@@ -315,13 +339,26 @@ async function readArtifactPermissionReport(
   }
 }
 
+function requireExtensionAdmission(session: SessionState, artifact: ManagedExtensionArtifact, operation: 'install' | 'action'): void {
+  if (session.spec.workspace_extensions) {
+    if (!isWorkspaceTarget(session) || session.spec.permission_profile || session.spec.app_target ||
+        session.externalTarget || session.spec.browser_backend !== 'managed' || session.phase !== 'ready' ||
+        session.instructionInFlight || !artifact.artifact_sha256 ||
+        session.spec.workspace_extensions[artifact.extension_id] !== artifact.artifact_sha256) {
+      throw new Error('Extension is not pinned for this managed workspace');
+    }
+  } else {
+    requireManagedExtensionSession(session, operation === 'install' ? 'extension_install' : 'extension_access', 'install');
+    requireArtifactPermissions(session, artifact);
+  }
+}
+
 export async function installManagedExtension(
   session: SessionState,
   directory: string,
   artifact: ManagedExtensionArtifact
 ): Promise<ManagedExtensionInventoryEntry> {
-  requireManagedExtensionSession(session, 'extension_install', 'install');
-  requireArtifactPermissions(session, artifact);
+  requireExtensionAdmission(session, artifact, 'install');
   const manifest = await verifyStagedManifest(directory, artifact);
   const cdp = await openExtensionCDP(session);
   try {
@@ -425,6 +462,18 @@ export async function unloadManagedExtension(
   }
 }
 
+async function verifiedInstallation(cdp: ExtensionCDPSession, directory: string, artifact: ManagedExtensionArtifact): Promise<CDPExtensionInfo> {
+  const installed = (await getInstalledExtensions(cdp)).find((extension) => extension.id === artifact.extension_id);
+  if (
+    !installed?.enabled ||
+    installed.version !== artifact.version ||
+    resolve(installed.path) !== resolve(directory)
+  ) {
+    throw new Error('browser extension inventory does not match the verified installed artifact');
+  }
+  return installed;
+}
+
 export async function validateManagedExtension(
   session: SessionState,
   directory: string,
@@ -435,14 +484,7 @@ export async function validateManagedExtension(
   const manifest = await verifyStagedManifest(directory, artifact);
   const cdp = await openExtensionCDP(session);
   try {
-    const installed = (await getInstalledExtensions(cdp)).find((extension) => extension.id === artifact.extension_id);
-    if (
-      !installed?.enabled ||
-      installed.version !== artifact.version ||
-      resolve(installed.path) !== resolve(directory)
-    ) {
-      throw new Error('browser extension inventory does not match the verified installed artifact');
-    }
+    const installed = await verifiedInstallation(cdp, directory, artifact);
     return { ...installed, path: resolve(directory), name: manifest.name };
   } finally {
     await cdp.detach().catch(() => undefined);
@@ -497,5 +539,136 @@ export async function inventoryManagedExtensions(
     return entries;
   } finally {
     await cdp.detach().catch(() => undefined);
+  }
+}
+
+export async function runManagedExtensionAction(
+  session: SessionState, directory: string, artifact: ManagedExtensionArtifact,
+  action: unknown, args: unknown = {}, ownerPopup = false,
+): Promise<unknown> {
+  if (isProtectedSession(session) || session.spec.browser_backend !== 'managed' ||
+      (!session.spec.workspace_extensions && session.spec.permission_profile?.effect !== 'act')) {
+    throw new Error('Extension actions require an ordinary managed browser with action authority');
+  }
+  requireExtensionAdmission(session, artifact, 'action');
+  if (typeof action !== 'string' || !/^[A-Za-z][A-Za-z0-9_.-]{0,63}$/.test(action) ||
+      !args || typeof args !== 'object' || Array.isArray(args)) {
+    throw new Error('Invalid extension action request');
+  }
+  await verifyStagedManifest(directory, artifact);
+  const cdp = await openExtensionCDP(session);
+  let workerSession: string | undefined;
+  try {
+    await verifiedInstallation(cdp, directory, artifact);
+    if (action.startsWith('popup_')) {
+      if (!ownerPopup) throw new Error('Popup controls require owner access');
+      return await controlPopup(session, cdp, artifact.extension_id, action, args as Record<string, unknown>);
+    }
+    const worker = await waitForExtensionWorker(artifact.extension_id, () => cdp.send('Target.getTargets'));
+    if (!worker) throw new Error('Extension service worker unavailable');
+    const attached = await cdp.send<{ sessionId?: string }>('Target.attachToTarget', { targetId: worker.targetId, flatten: false });
+    workerSession = attached.sessionId;
+    if (!workerSession) throw new Error('Cannot attach to extension worker');
+    const before = action === 'open_popup' ? await popupTargets(cdp, artifact.extension_id) : undefined;
+    await session.page.bringToFront();
+    // Encode input as JSON data, including keys such as __proto__. The caller
+    // cannot supply an expression, a worker target, or the browser tab ID.
+    const data = JSON.stringify(JSON.stringify({ action, args }));
+    const expression = `(async () => {
+      const { action, args } = JSON.parse(${data});
+      const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+      if (!tab?.id) return { error: 'No active extension tab' };
+      const popupURL = await chrome.action?.getPopup({});
+      const popup = Boolean(popupURL);
+      if (action === 'open_popup') {
+        if (!popup) return { error: 'Extension has no popup' };
+        await chrome.action.openPopup();
+        return { popupURL, result: { opened: true } };
+      }
+      const handler = globalThis.vrooliExtensionAction;
+      const declaration = typeof handler === 'function'
+        ? await handler({ action: 'discover', args: {}, tabId: tab.id }) : { actions: [] };
+      const actions = declaration?.actions;
+      if (!Array.isArray(actions) || !actions.every(name => typeof name === 'string' &&
+          /^[A-Za-z][A-Za-z0-9_.-]{0,63}$/.test(name) && !name.startsWith('popup_') && !['discover','open_popup'].includes(name))) {
+        return { error: 'Invalid extension action declaration' };
+      }
+      if (action === 'discover') return { result: { actions, popup } };
+      if (!actions.includes(action)) return { error: 'Undeclared extension action' };
+      return { result: (await handler({ action, args, tabId: tab.id })) ?? null };
+    })()`;
+    const response = await evaluateExtensionTarget(cdp, workerSession, expression) as { error?: string; result?: unknown; popupURL?: string };
+    if (response.error) throw new Error(response.error);
+    if (before) {
+      const opened = (await popupTargets(cdp, artifact.extension_id)).filter(target =>
+        target.url === response.popupURL && !before.some(previous => previous.targetId === target.targetId));
+      if (!opened[0] || opened.length !== 1) throw new Error('Cannot identify the newly opened extension popup');
+      popups.set(session, opened[0]);
+    }
+    return response.result;
+  } finally {
+    if (workerSession) await cdp.send('Target.detachFromTarget', { sessionId: workerSession }).catch(() => undefined);
+    await cdp.detach().catch(() => undefined);
+  }
+}
+
+// Native popup pages live outside the Playwright context. Bind only the
+// newly created target and never change the session page or accept a target ID.
+const popups = new WeakMap<SessionState, WorkerTarget>();
+
+async function popupTargets(cdp: ExtensionCDPSession, id: string): Promise<WorkerTarget[]> {
+  const targets = await cdp.send<{ targetInfos: WorkerTarget[] }>('Target.getTargets');
+  return targets.targetInfos.filter(target => target.type === 'page' && target.url.startsWith(`chrome-extension://${id}/`));
+}
+
+const popupKeys: Record<string, number> = {
+  Backspace: 8, Tab: 9, Enter: 13, Escape: 27, End: 35, Home: 36,
+  ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Delete: 46,
+};
+
+async function controlPopup(
+  session: SessionState, cdp: ExtensionCDPSession, id: string, action: string, args: Record<string, unknown>,
+): Promise<{ closed: true } | { image_base64: string; width: number; height: number }> {
+  const popup = popups.get(session);
+  if (!popup || !(await popupTargets(cdp, id)).some(t => t.targetId === popup.targetId)) {
+    throw new Error('Extension popup is no longer open');
+  }
+  const targetId = popup.targetId;
+  if (action === 'popup_close') {
+    await cdp.send('Target.closeTarget', { targetId });
+    popups.delete(session);
+    return { closed: true };
+  }
+  const { sessionId } = await cdp.send<{ sessionId: string }>('Target.attachToTarget', { targetId, flatten: false });
+  try {
+    const command = <T>(method: string, params = {}): Promise<T> => targetCommand<T>(cdp, sessionId, method, params);
+    const { x, y, text, key } = args;
+    switch (action) {
+      case 'popup_frame': break;
+      case 'popup_click':
+        if (typeof x !== 'number' || typeof y !== 'number' || x < 0 || y < 0 || x > 800 || y > 600) {
+          throw new Error('Invalid popup coordinates');
+        }
+        for (const type of ['mousePressed', 'mouseReleased']) {
+          await command('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
+        }
+        break;
+      case 'popup_text':
+        if (typeof text !== 'string' || text.length > 4096) throw new Error('Invalid popup input');
+        await command('Input.insertText', { text });
+        break;
+      case 'popup_key':
+        if (typeof key !== 'string' || !Object.hasOwn(popupKeys, key)) throw new Error('Unsupported popup key');
+        for (const type of ['rawKeyDown', 'keyUp']) {
+          await command('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: popupKeys[key] });
+        }
+        break;
+      default: throw new Error('Unknown popup operation');
+    }
+    const { cssLayoutViewport } = await command<{ cssLayoutViewport: { clientWidth: number; clientHeight: number } }>('Page.getLayoutMetrics');
+    const { data } = await command<{ data: string }>('Page.captureScreenshot', { format: 'png' });
+    return { image_base64: data, width: cssLayoutViewport.clientWidth, height: cssLayoutViewport.clientHeight };
+  } finally {
+    await cdp.send('Target.detachFromTarget', { sessionId }).catch(() => undefined);
   }
 }

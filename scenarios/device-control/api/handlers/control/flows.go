@@ -128,13 +128,14 @@ func (h *handler) exportFlow(w http.ResponseWriter, r *http.Request) {
 }
 
 type flowRequest struct {
-	Flow       internal.Flow         `json:"flow"`
-	StrategyID string                `json:"strategy_id"`
-	DeviceID   string                `json:"device_id"`
-	Actor      string                `json:"actor"`
-	LeaseToken string                `json:"lease_token,omitempty"`
-	Confirmed  bool                  `json:"confirmed,omitempty"`
-	Route      *routecapture.Request `json:"route,omitempty"`
+	Flow       internal.Flow             `json:"flow"`
+	StrategyID string                    `json:"strategy_id"`
+	DeviceID   string                    `json:"device_id"`
+	Actor      string                    `json:"actor"`
+	LeaseToken string                    `json:"lease_token,omitempty"`
+	Confirmed  bool                      `json:"confirmed,omitempty"`
+	Route      *routecapture.Request     `json:"route,omitempty"`
+	StepHook   *internal.StepHookBinding `json:"step_hook,omitempty"`
 }
 
 func (h *handler) validateFlow(w http.ResponseWriter, r *http.Request) {
@@ -152,7 +153,7 @@ func (h *handler) runFlow(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
 		return
 	}
-	result, err := h.service.RunWithRouteCapture(r.Context(), in.Flow, in.DeviceID, in.Actor, in.LeaseToken, in.Confirmed, in.Route)
+	result, err := h.service.RunWithRouteCaptureAndStepHook(r.Context(), in.Flow, in.DeviceID, in.Actor, in.LeaseToken, in.Confirmed, in.Route, in.StepHook)
 	if err != nil {
 		if errors.Is(err, routecapture.ErrDecisionNotFound) {
 			writeError(w, http.StatusNotFound, "route_decision_not_found", err.Error())

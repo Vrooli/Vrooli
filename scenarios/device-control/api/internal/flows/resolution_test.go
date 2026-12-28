@@ -24,9 +24,12 @@ import (
 
 type fakeGateway struct {
 	response *inferencev1.RunResponse
+	queue    []*inferencev1.RunResponse
 	err      error
 	request  *inferencev1.RunRequest
+	requests []*inferencev1.RunRequest
 	deadline time.Time
+	calls    int
 }
 
 type residencyConnectFixture struct {
@@ -160,10 +163,17 @@ func TestGatewayResidencyClientUsesGeneratedConnectRoutes(t *testing.T) {
 }
 
 func (f *fakeGateway) Run(ctx context.Context, req *connect.Request[inferencev1.RunRequest]) (*connect.Response[inferencev1.RunResponse], error) {
+	f.calls++
 	f.request = req.Msg
+	f.requests = append(f.requests, req.Msg)
 	f.deadline, _ = ctx.Deadline()
 	if f.err != nil {
 		return nil, f.err
+	}
+	if len(f.queue) > 0 {
+		response := f.queue[0]
+		f.queue = f.queue[1:]
+		return connect.NewResponse(response), nil
 	}
 	return connect.NewResponse(f.response), nil
 }
@@ -394,8 +404,304 @@ func TestGatewayPlannerUsesBoundedTypedContract(t *testing.T) {
 	require.Equal(t, agentPlanPrivacyProvenance, fake.request.GetPrivacyProvenance())
 	require.Equal(t, AgentPlanRole, fake.request.GetRole())
 	require.EqualValues(t, defaultPlanTokenCap, fake.request.GetMaxOutputTokens())
-	require.NotContains(t, fake.request.GetSchemaJson(), "additionalProperties")
-	require.NotContains(t, fake.request.GetSchemaJson(), "maxLength")
+	schemaJSON := fake.request.GetSchemaJson()
+	require.Contains(t, schemaJSON, `"enum":["media-pause"]`)
+	require.Contains(t, schemaJSON, `"description"`)
+	require.NotContains(t, schemaJSON, "additionalProperties")
+	require.NotContains(t, schemaJSON, "maxLength")
+	properties := schemaJSON[strings.Index(schemaJSON, `"properties"`):]
+	goalIndex := strings.Index(properties, `"goal_met"`)
+	stepIndex := strings.Index(properties, `"step_kind"`)
+	actionIndex := strings.Index(properties, `"action"`)
+	valueIndex := strings.Index(properties, `"value"`)
+	require.True(t, goalIndex >= 0 && goalIndex < stepIndex && stepIndex < actionIndex && actionIndex < valueIndex,
+		"schema properties must preserve decision order goal_met, step_kind, action, value: %s", schemaJSON)
+}
+
+func TestGatewayPlannerDerivesSchemaAndExamplesFromDeclaredStepKinds(t *testing.T) {
+	fake := &fakeGateway{response: &inferencev1.RunResponse{ValueJson: `{"goal_met":false,"step_kind":"wait"}`}}
+	_, err := NewGatewayPlanner(fake).Plan(context.Background(), AgentWorld{
+		Goal: "wait briefly", StepKinds: []string{"wait", "key"},
+	})
+	require.NoError(t, err)
+	schemaJSON := fake.request.GetSchemaJson()
+	require.Contains(t, schemaJSON, `"enum":["wait","key"]`)
+	require.Contains(t, schemaJSON, "integer settle milliseconds for wait")
+	instruction := fake.request.GetInstruction()
+	require.Contains(t, instruction, `"step_kind":"wait","value":250`)
+	require.Contains(t, instruction, `"step_kind":"key","value":"Enter"`)
+	require.Contains(t, instruction, "For a timed wait put the requested integer milliseconds in value and omit action")
+	require.NotContains(t, instruction, `"step_kind":"semantic-target"`)
+
+	narrow := &fakeGateway{response: &inferencev1.RunResponse{ValueJson: `{"goal_met":false,"step_kind":"key","value":"Tab"}`}}
+	_, err = NewGatewayPlanner(narrow).Plan(context.Background(), AgentWorld{
+		Goal: "press tab", StepKinds: []string{"key"},
+	})
+	require.NoError(t, err)
+	require.Contains(t, narrow.request.GetSchemaJson(), `"enum":["key"]`)
+	require.NotContains(t, narrow.request.GetSchemaJson(), `"wait"`)
+	require.NotContains(t, narrow.request.GetInstruction(), `"step_kind":"wait"`)
+
+	empty := agentPlanSchema([]string{" ", "key", "key"})
+	require.Contains(t, empty, `"enum":["key"]`)
+}
+
+func TestGatewayPlannerProjectsCompactAvailableControls(t *testing.T) {
+	fake := &fakeGateway{response: &inferencev1.RunResponse{ValueJson: `{"goal_met":false,"step_kind":"semantic-target","action":"Save changes"}`}}
+	world := AgentWorld{
+		Goal:      "Activate Save changes",
+		StepKinds: []string{"wait", "semantic-target", "key", "text"},
+		Semantics: &strategy.SemanticSnapshot{Elements: []strategy.SemanticElement{
+			{Class: "heading", Text: "Profile editor", Enabled: true},
+			{Class: "button", Text: "Save changes", Clickable: true, Enabled: true},
+			{Class: "textbox", Text: "Search notes", Editable: true, Focused: true, Enabled: true},
+			{Class: "button", Text: "Disabled action", Clickable: true, Enabled: false},
+			{Class: "link", Description: "Account", Clickable: true, Enabled: true},
+			{Class: "statictext", Text: "Status: saved", Enabled: true},
+			{Class: "statictext", Text: "Status: saved", Enabled: true},
+			{Class: "statictext", Text: "private value", TextRedacted: true, Enabled: true},
+		}},
+	}
+	plan, err := NewGatewayPlanner(fake).Plan(context.Background(), world)
+	require.NoError(t, err)
+	require.Equal(t, "Save changes", plan.Action)
+	var prompt struct {
+		AvailableControls []AgentAvailableControl `json:"available_controls"`
+		VisibleText       []string                `json:"visible_text"`
+		Semantics         map[string]any          `json:"semantics"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(fake.request.GetTurns()[0].GetText()), &prompt))
+	require.Equal(t, []AgentAvailableControl{
+		{Class: "button", Text: "Save changes", Clickable: true},
+		{Class: "textbox", Text: "Search notes", Editable: true, Focused: true},
+		{Class: "link", Text: "Account", Clickable: true},
+	}, prompt.AvailableControls)
+	require.Equal(t, []string{"Profile editor", "Status: saved"}, prompt.VisibleText, "readable non-actionable text is projected once without redacted content")
+	require.NotContains(t, prompt.Semantics, "elements", "raw semantic elements must not be sent alongside compact controls")
+	require.NotContains(t, prompt.Semantics, "observed_at", "prompt summary must be deterministic across observations")
+	require.EqualValues(t, 8, prompt.Semantics["element_count"])
+	require.EqualValues(t, 3, prompt.Semantics["actionable_count"])
+	require.Contains(t, fake.request.GetInstruction(), "semantic-target")
+	require.Contains(t, fake.request.GetInstruction(), "visible_text")
+	require.Contains(t, fake.request.GetInstruction(), "instead of tap")
+	require.Nil(t, agentVisibleText(nil))
+
+	many := make([]strategy.SemanticElement, 0, 70)
+	for index := 0; index < 70; index++ {
+		many = append(many, strategy.SemanticElement{Class: "button", Text: strings.Repeat("x", index+1), Clickable: true, Enabled: true})
+	}
+	bounded := agentAvailableControls(&strategy.SemanticSnapshot{Elements: many})
+	require.Len(t, bounded, 64)
+	require.Nil(t, agentAvailableControls(nil))
+}
+
+func TestSemanticSnapshotFingerprintIgnoresEphemeralTransportFields(t *testing.T) {
+	selected := true
+	base := strategy.SemanticSnapshot{Elements: []strategy.SemanticElement{
+		{Class: "button", Text: "Save changes", Ref: "e1", Bounds: [4]int{0, 0, 10, 10}, Clickable: true, Enabled: true, Focused: true},
+		{Class: "statictext", Text: "saved", Enabled: true, Selected: &selected},
+	}}
+	refreshed := strategy.SemanticSnapshot{Elements: []strategy.SemanticElement{
+		{Class: "statictext", Text: "saved", Enabled: true, Selected: &selected},
+		{Class: "button", Text: "Save changes", Ref: "e99", Bounds: [4]int{50, 50, 200, 80}, Clickable: true, Enabled: true},
+	}}
+	changed := strategy.SemanticSnapshot{Elements: []strategy.SemanticElement{
+		{Class: "statictext", Text: "Status: idle", Enabled: true},
+		{Class: "button", Text: "Save changes", Ref: "e1", Clickable: true, Enabled: true},
+	}}
+	require.Equal(t, SemanticSnapshotFingerprint(&base), SemanticSnapshotFingerprint(&refreshed))
+	require.NotEqual(t, SemanticSnapshotFingerprint(&base), SemanticSnapshotFingerprint(&changed))
+	require.Empty(t, SemanticSnapshotFingerprint(nil))
+}
+
+func TestAgentPlanExamplesAreValidDeclaredPlans(t *testing.T) {
+	checked := 0
+	for _, op := range strategy.NativeOperations() {
+		if op.Agent == strategy.AgentNone {
+			continue
+		}
+		_, example, ok := agentPlanExample(op.Kind)
+		if !ok {
+			continue
+		}
+		plan, err := decodeAndValidateAgentPlan(example, []string{op.Kind})
+		require.NoError(t, err, op.Kind)
+		require.Equal(t, op.Kind, plan.StepKind)
+		checked++
+	}
+	require.GreaterOrEqual(t, checked, 5)
+	require.Equal(t, []string{
+		`{"goal_met":false,"step_kind":"wait","value":250}`,
+		`{"goal_met":false,"step_kind":"key","value":"Enter"}`,
+	}, agentPlanExamples([]string{"wait", "key", "key", "unknown"}))
+}
+
+func TestGatewayPlannerRetriesContractViolationAndAggregatesEvidence(t *testing.T) {
+	inputOne, outputOne := int64(100), int64(5)
+	inputTwo, outputTwo := int64(120), int64(4)
+	fake := &fakeGateway{queue: []*inferencev1.RunResponse{
+		{
+			ValueJson: `{"goal_met":false,"step_kind":"key","action":"Enter","value":"Enter"}`,
+			Provider:  "ollama", Model: "qwen3.5:4b", ProviderCallsMade: 1,
+			Usage: &inferencev1.Usage{InputTokens: inputOne, OutputTokens: outputOne},
+		},
+		{
+			ValueJson: `{"goal_met":false,"step_kind":"key","value":"Enter"}`,
+			Provider:  "ollama", Model: "qwen3.5:4b", ProviderCallsMade: 1,
+			Usage: &inferencev1.Usage{InputTokens: inputTwo, OutputTokens: outputTwo},
+		},
+	}}
+	plan, evidence, err := NewGatewayPlanner(fake).PlanWithEvidence(context.Background(), AgentWorld{
+		Goal: "press Enter", StepKinds: []string{"key"},
+	})
+	require.NoError(t, err)
+	require.Equal(t, "key", plan.StepKind)
+	require.Equal(t, "Enter", plan.Value)
+	require.Equal(t, 2, fake.calls)
+	require.Len(t, fake.requests, 2)
+	require.Len(t, fake.requests[0].GetTurns(), 1)
+	require.Len(t, fake.requests[1].GetTurns(), 2)
+	correction := fake.requests[1].GetTurns()[1].GetText()
+	require.Contains(t, correction, "agent key requires a value and no action")
+	require.Contains(t, correction, "Declared step_kinds: key")
+	require.Contains(t, correction, "For wait omit action")
+	require.Contains(t, correction, "Rejected JSON:")
+	require.Contains(t, correction, `"action":"Enter"`)
+	require.Equal(t, sharedv1.Profile_PROFILE_LOCAL_ONLY, fake.requests[1].GetProfile())
+	require.Equal(t, AgentPlanRole, fake.requests[1].GetRole())
+	require.Equal(t, 2, evidence.PlannerAttempts)
+	require.EqualValues(t, 2, evidence.ProviderCallsMade)
+	require.Equal(t, int64(220), *evidence.InputTokens)
+	require.Equal(t, int64(9), *evidence.OutputTokens)
+	require.Len(t, evidence.ValidationErrors, 1)
+	require.Contains(t, evidence.ValidationErrors[0], "agent key requires a value and no action")
+}
+
+func TestGatewayPlannerRejectsPrematureGoalCompletionForActionGoals(t *testing.T) {
+	fake := &fakeGateway{queue: []*inferencev1.RunResponse{
+		{ValueJson: `{"goal_met":true}`},
+		{ValueJson: `{"goal_met":false,"step_kind":"semantic-target","action":"Save changes"}`},
+	}}
+	plan, evidence, err := NewGatewayPlanner(fake).PlanWithEvidence(context.Background(), AgentWorld{
+		Goal:      "Activate the Save changes button.",
+		StepKinds: []string{"semantic-target"},
+		Semantics: &strategy.SemanticSnapshot{Elements: []strategy.SemanticElement{{Class: "statictext", Text: "saved", Enabled: true}, {Class: "button", Text: "Save changes", Clickable: true, Enabled: true}}},
+	})
+	require.NoError(t, err)
+	require.False(t, plan.GoalMet)
+	require.Equal(t, "Save changes", plan.Action)
+	require.Equal(t, 2, fake.calls)
+	require.Contains(t, fake.requests[1].GetTurns()[1].GetText(), "before any action has been performed")
+	require.Len(t, evidence.ValidationErrors, 1)
+	require.Contains(t, evidence.ValidationErrors[0], "before any action has been performed")
+
+	completion := &fakeGateway{response: &inferencev1.RunResponse{ValueJson: `{"goal_met":true}`}}
+	done, _, err := NewGatewayPlanner(completion).PlanWithEvidence(context.Background(), AgentWorld{
+		Goal: "The dialog is already closed and the requested task is complete; do not act.", StepKinds: []string{"wait"},
+	})
+	require.NoError(t, err)
+	require.True(t, done.GoalMet)
+	require.Equal(t, 1, completion.calls, "explicit completion requests may complete without acting")
+
+	afterAction := &fakeGateway{response: &inferencev1.RunResponse{ValueJson: `{"goal_met":true}`}}
+	done, _, err = NewGatewayPlanner(afterAction).PlanWithEvidence(context.Background(), AgentWorld{
+		Goal:      "Submit the form using the Save changes button.",
+		StepKinds: []string{"semantic-target"},
+		History:   []AgentHistory{{StepKind: "semantic-target", Target: "Save changes", Outcome: "completed"}},
+	})
+	require.NoError(t, err)
+	require.True(t, done.GoalMet)
+	require.Equal(t, 1, afterAction.calls, "a performed action allows the next turn to recognize completion")
+}
+
+func TestGatewayPlannerRequiresFocusAndRejectsRepeatedTextActions(t *testing.T) {
+	editable := []strategy.SemanticElement{{Class: "textbox", Text: "Search notes", Editable: true, Focusable: true, Enabled: true}}
+	goal := "Type hello into Search notes."
+	fake := &fakeGateway{queue: []*inferencev1.RunResponse{
+		{ValueJson: `{"goal_met":false,"step_kind":"text","value":"hello"}`},
+		{ValueJson: `{"goal_met":false,"step_kind":"semantic-target","action":"Search notes"}`},
+	}}
+	plan, evidence, err := NewGatewayPlanner(fake).PlanWithEvidence(context.Background(), AgentWorld{
+		Goal: goal, StepKinds: []string{"semantic-target", "text"},
+		Semantics: &strategy.SemanticSnapshot{Elements: editable},
+	})
+	require.NoError(t, err)
+	require.Equal(t, "semantic-target", plan.StepKind)
+	require.Equal(t, "Search notes", plan.Action)
+	require.Len(t, evidence.ValidationErrors, 1)
+	require.Contains(t, evidence.ValidationErrors[0], "focused editable control")
+	require.Contains(t, fake.requests[1].GetTurns()[1].GetText(), "focused editable control")
+
+	focused := []strategy.SemanticElement{{Class: "textbox", Text: "Search notes", Editable: true, Focusable: true, Focused: true, Enabled: true}}
+	allow := &fakeGateway{response: &inferencev1.RunResponse{ValueJson: `{"goal_met":false,"step_kind":"text","value":"hello"}`}}
+	plan, _, err = NewGatewayPlanner(allow).PlanWithEvidence(context.Background(), AgentWorld{
+		Goal: goal, StepKinds: []string{"semantic-target", "text"},
+		Semantics: &strategy.SemanticSnapshot{Elements: focused},
+	})
+	require.NoError(t, err)
+	require.Equal(t, "text", plan.StepKind)
+	require.Equal(t, 1, allow.calls)
+
+	repeated := &fakeGateway{queue: []*inferencev1.RunResponse{
+		{ValueJson: `{"goal_met":false,"step_kind":"text","value":"hello"}`},
+		{ValueJson: `{"goal_met":false,"step_kind":"semantic-target","action":"Save changes"}`},
+	}}
+	unchanged := false
+	plan, evidence, err = NewGatewayPlanner(repeated).PlanWithEvidence(context.Background(), AgentWorld{
+		Goal: "Type hello into Search notes and activate Save changes.", StepKinds: []string{"semantic-target", "text"},
+		Semantics: &strategy.SemanticSnapshot{Elements: append(focused, strategy.SemanticElement{Class: "button", Text: "Save changes", Clickable: true, Enabled: true})},
+		History:   []AgentHistory{{StepKind: "text", Target: "hello", Outcome: "completed", SnapshotChanged: &unchanged}},
+	})
+	require.NoError(t, err)
+	require.Equal(t, "semantic-target", plan.StepKind)
+	require.Equal(t, "Save changes", plan.Action)
+	require.Len(t, evidence.ValidationErrors, 1)
+	require.Contains(t, evidence.ValidationErrors[0], "already performed")
+}
+
+func TestDecodeAndValidateAgentPlanNormalizesEmptyWaitPlaceholders(t *testing.T) {
+	for _, raw := range []string{
+		`{"goal_met":false,"step_kind":"wait","action":"","value":{}}`,
+		`{"goal_met":false,"step_kind":"wait","value":{"type":"integer"}}`,
+		`{"goal_met":false,"step_kind":"wait","value":[]}`,
+		`{"goal_met":false,"step_kind":"wait","value":""}`,
+	} {
+		plan, err := decodeAndValidateAgentPlan(raw, []string{"wait", "key"})
+		require.NoError(t, err, raw)
+		require.Equal(t, "wait", plan.StepKind)
+		require.Nil(t, plan.Value, raw)
+	}
+	_, err := decodeAndValidateAgentPlan(`{"goal_met":false,"step_kind":"wait","value":"later"}`, []string{"wait"})
+	require.ErrorContains(t, err, "agent wait value")
+	_, err = decodeAndValidateAgentPlan(`{"goal_met":false,"step_kind":"key","value":{}}`, []string{"key"})
+	require.ErrorContains(t, err, "agent key requires a value")
+}
+
+func TestGatewayPlannerReturnsFinalFailureEvidenceAfterRetry(t *testing.T) {
+	fake := &fakeGateway{response: &inferencev1.RunResponse{ValueJson: `{"goal_met":false,"step_kind":"host-shell"}`}}
+	_, evidence, err := NewGatewayPlanner(fake).PlanWithEvidence(context.Background(), AgentWorld{
+		Goal: "bounded task", StepKinds: []string{"key"},
+	})
+	require.ErrorContains(t, err, "undeclared")
+	require.Equal(t, 2, fake.calls)
+	require.Equal(t, 2, evidence.PlannerAttempts)
+	require.Len(t, evidence.ValidationErrors, 2)
+	require.Contains(t, evidence.ValidationErrors[0], "undeclared")
+	require.Contains(t, evidence.ValidationErrors[1], "undeclared")
+}
+
+func TestGatewayPlannerDoesNotRetryGatewayErrors(t *testing.T) {
+	fake := &fakeGateway{err: &UnavailableError{Reason: "gateway_route_unavailable"}}
+	_, evidence, err := NewGatewayPlanner(fake).PlanWithEvidence(context.Background(), AgentWorld{
+		Goal: "inspect", StepKinds: []string{"wait"},
+	})
+	var unavailable *UnavailableError
+	require.ErrorAs(t, err, &unavailable)
+	require.Equal(t, "gateway_route_unavailable", unavailable.Reason)
+	require.Equal(t, 1, fake.calls)
+	require.Equal(t, 1, evidence.PlannerAttempts)
+	require.Empty(t, evidence.ValidationErrors)
+	require.Equal(t, "gateway_error", evidence.Outcome)
 }
 
 func TestGatewayPlannerAttachesBoundedFrameWithoutSerializingPixels(t *testing.T) {

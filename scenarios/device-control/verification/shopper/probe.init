@@ -1,0 +1,29 @@
+#!/bin/busybox sh
+# shellcheck shell=dash
+set -eu
+export PATH=/bin
+/bin/busybox --install -s /bin
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mount -t devtmpfs devtmpfs /dev
+for device in /sys/block/*; do
+  test -e "$device" || continue
+  case "${device##*/}" in
+    ram[0-9]*|loop[0-9]*) ;;
+    *) exit 1 ;;
+  esac
+done
+test "$(ls /sys/class/net)" = lo
+test ! -e /tmp/previous-walk
+test ! -e /home
+test ! -e /root/.ssh
+test ! -e /dev/virtio-ports
+ip link set lo up
+ip route get 127.0.0.1 >/dev/null
+for address in 10.0.2.2 192.168.1.1 100.64.0.1; do
+  if ip route get "$address" >/dev/null 2>&1; then exit 1; fi
+done
+touch /tmp/previous-walk
+test -e /tmp/previous-walk
+echo "fresh and offline $(cat /proc/sys/kernel/random/boot_id)"
+poweroff -f

@@ -19,7 +19,7 @@ Start with small teams that ship frequently and maintain acceptance checks by ha
 | Work locally | Control authorized screens, record and replay, inspect checks and try local verification | No account to enter the workspace. Personal Chrome and physical hardware still require explicit access. |
 | Verify a page | One approved anonymous HTTPS page, up to one read-only interaction per viewport, JSON results and JPEGs in a private ZIP | The standard profile emulates narrow and wide screens in Chromium. No physical phone, account login or AI inference. |
 | Request analysis | Explicitly funded planning, writing or run review where available | [Feature and credit declarations](../../.vrooli/monetization.json) apply to AI calls. A failed funding check cannot switch payment source. |
-| Add capacity | Compare a provisioned worker against owned capacity | A separate compute reservation requires a qualified host, cost ceiling, expiration and cleanup. The website offer grants no shell or private network access. |
+| Add capacity | Compare a provisioned worker against owned capacity | A separate compute reservation requires a qualified host, cost ceiling, expiration and cleanup. Renting and its price are shown in Compute Manager. A website verification offer grants no shell or private network access. |
 
 ## Pricing Hypothesis
 

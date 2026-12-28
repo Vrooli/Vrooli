@@ -22,7 +22,9 @@
  */
 
 import { accessSync, constants, existsSync, realpathSync, statSync } from 'fs';
-import { isAbsolute } from 'path';
+import { isAbsolute, join } from 'path';
+import { tmpdir } from 'os';
+import { mkdtemp, rm } from 'fs/promises';
 import { browserEnvironment } from './browser-environment';
 import { chromium, type Browser } from 'playwright-core';
 import type { BrowserBackend } from '../types/session';
@@ -275,18 +277,34 @@ export class BrowserManager {
     if (args.some(arg => /^--(?:no-sandbox|disable-.*sandbox|disable-web-security|user-data-dir|remote-debugging-port)(?:=|$)/.test(arg))) {
       throw new NonRetryableBrowserLaunchError('Unsafe process flag for an isolated browser');
     }
+    // A fresh user-data-dir alone still leaves per-user native messaging
+    // registrations and desktop config under the operator's home visible.
+    const env = browserEnvironment();
+    const home = extensionDebugging ? await mkdtemp(join(tmpdir(), 'dc-extension-')) : undefined;
+    if (home) {
+      env.HOME = env.USERPROFILE = env.APPDATA = env.LOCALAPPDATA = home;
+      env.XDG_CONFIG_HOME = join(home, '.config');
+    }
+    const cleanHome = async () => {
+      if (home) await rm(home, { recursive: true, force: true, maxRetries: 3 }).catch(() =>
+        logger.warn('browser: failed to remove isolated extension home'));
+    };
     const browser = await chromium.launch({
       // Driver shutdown first drains the recording and context owners.
       handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false,
       chromiumSandbox: true,
-      env: browserEnvironment(),
+      env,
       headless: this.config.browser.headless,
       executablePath,
       args,
       // Playwright disables extensions by default. Managed extension sessions
       // need extensions enabled and the CDP Extensions domain available.
       ...(extensionDebugging ? { ignoreDefaultArgs: ['--disable-extensions'] } : {}),
+    }).catch(async error => {
+      await cleanHome();
+      throw error;
     });
+    if (home) browser.once('disconnected', cleanHome);
 
     let version: string;
     if (backend === 'installed') {

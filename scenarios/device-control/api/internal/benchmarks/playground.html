@@ -283,7 +283,12 @@ function typingTest() {
   const display = document.createElement('div'); display.className = 'typing-text'; display.textContent = text;
   const input = document.createElement('input'); input.className = 'typing-input'; input.id = 'typing-input'; input.autocomplete = 'off'; input.setAttribute('aria-label', 'Typed text');
   stage.append(display, input);
-  let startedAt = null, done = false;
+  // Measure from fixture start so a single whole-text input event cannot
+  // collapse elapsed time to the clamp and report an artificial WPM. This
+  // keeps text-insertion and per-key modes comparable as end-to-end typing
+  // throughput including observation/dispatch latency.
+  const startedAt = performance.now();
+  let done = false;
   setStats([['Characters', `0/${text.length}`]]);
   function snapshot() {
     return {phase: 'active', text, typed: input.value};
@@ -291,7 +296,6 @@ function typingTest() {
   postState(snapshot());
   input.addEventListener('input', () => {
     if (done) return;
-    if (startedAt === null && input.value.length > 0) startedAt = performance.now();
     setStats([['Characters', `${input.value.length}/${text.length}`]]);
     postState(snapshot());
     if (input.value === text) {

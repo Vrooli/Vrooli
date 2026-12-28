@@ -115,3 +115,58 @@ func TestFlowRunRejectsAmbiguousOrMalformedFlowSource(t *testing.T) {
 		})
 	}
 }
+
+func TestFlowRunDispatchesStepHookOnlyAsCompleteBinding(t *testing.T) {
+	var received struct {
+		StepHook *struct {
+			URL   string `json:"url"`
+			Token string `json:"token"`
+		} `json:"step_hook"`
+	}
+	server := testutil.NewAPIServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/api/v1/flows/run" {
+			t.Fatalf("unexpected request %s %s", r.Method, r.URL.Path)
+		}
+		if err := json.NewDecoder(r.Body).Decode(&received); err != nil {
+			t.Fatal(err)
+		}
+		_, _ = w.Write([]byte(`{"run_id":"node-run","disposition":"stopped"}`))
+	}))
+	core, err := cliapp.NewStandardScenarioApp(cliapp.StandardScenarioOptions{Name: "device-control-test", Version: "test", DefaultAPIBase: server.URL, AllowAnonymous: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var run cliapp.Command
+	for _, candidate := range FlowGroup(core).Subcommands {
+		if candidate.Name == "run" {
+			run = candidate
+		}
+	}
+	encoded := base64.RawURLEncoding.EncodeToString([]byte(`{"steps":[{"id":"session-1","kind":"wait"}]}`))
+	var out bytes.Buffer
+	ctx, err := cliapp.NewTestRunContextFromArgs(run.Args, []string{
+		"--encoded-flow", encoded, "--device", "remote-tv", "--actor", "owner", "--lease", "held-lease",
+		"--step-hook-url", "https://control.example/api/v1/agent-sessions/s1/batch-hooks", "--step-hook-token", "hook-token-1234", "--json",
+	}, core, &out, &out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := run.RunCtx(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if received.StepHook == nil || received.StepHook.URL != "https://control.example/api/v1/agent-sessions/s1/batch-hooks" || received.StepHook.Token != "hook-token-1234" {
+		t.Fatalf("step hook = %+v", received.StepHook)
+	}
+	for _, args := range [][]string{
+		{"--encoded-flow", encoded, "--device", "remote-tv", "--step-hook-url", "https://control.example/hook"},
+		{"--encoded-flow", encoded, "--device", "remote-tv", "--step-hook-token", "hook-token-1234"},
+	} {
+		ctx, err := cliapp.NewTestRunContextFromArgs(run.Args, args, core, &out, &out)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := run.RunCtx(ctx); err == nil {
+			t.Fatalf("incomplete step hook binding %v must be refused", args)
+		}
+	}
+}

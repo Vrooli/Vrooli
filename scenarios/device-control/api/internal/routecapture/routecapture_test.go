@@ -37,14 +37,16 @@ func TestNormalizeRuntimeValidatesTypedVocabulary(t *testing.T) {
 		PlanningMode: " direct ", ObservationPreference: " image-first ",
 		MaxIterations: 4, MaxDurationMS: 30000,
 		PlannerTimeoutMS: 12000, PlannerMaxOutputTokens: 512, NavigationMemory: " DISABLED ",
-		Graph: map[string]any{"output": "verify", "nodes": []any{}},
+		InferenceProfile: " LOCAL-FIRST ",
+		Graph:            map[string]any{"output": "verify", "nodes": []any{}},
 	})
 	require.NoError(t, err)
 	require.Equal(t, Runtime{
 		PlanningMode: PlanningModeDirect, ObservationPreference: ObservationImageFirst,
 		MaxIterations: 4, MaxDurationMS: 30000,
 		PlannerTimeoutMS: 12000, PlannerMaxOutputTokens: 512, NavigationMemory: NavigationMemoryDisabled,
-		Graph: map[string]any{"output": "verify", "nodes": []any{}},
+		InferenceProfile: InferenceProfileLocalFirst,
+		Graph:            map[string]any{"output": "verify", "nodes": []any{}},
 	}, normalized)
 	require.False(t, normalized.IsZero())
 	require.True(t, (Runtime{}).IsZero())
@@ -59,6 +61,7 @@ func TestNormalizeRuntimeValidatesTypedVocabulary(t *testing.T) {
 		"planner tokens low":   {PlannerMaxOutputTokens: 7},
 		"planner tokens high":  {PlannerMaxOutputTokens: 4097},
 		"navigation memory":    {NavigationMemory: "always"},
+		"inference profile":    {InferenceProfile: "remote-only"},
 		"empty graph":          {Graph: map[string]any{}},
 	} {
 		_, err := NormalizeRuntime(runtime)

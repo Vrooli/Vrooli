@@ -165,29 +165,50 @@ describe('protected session transport routes', () => {
     100000
   );
 
+  async function protectedOwnerTest(name: string, timeout: number, suite = './automation/driver') {
+    const { stdout } = await promisify(execFile)(
+      'go',
+      ['test', '-v', '-count=1', '-run', '^' + name + '$', suite],
+      {
+        cwd: resolve(__dirname, '../../../api/browser'),
+        env: {
+          ...process.env,
+          DEVICE_CONTROL_DRIVER_KEY: fixtureDriverKey,
+          DEVICE_CONTROL_PROTECTED_DRIVER_FIXTURE_URL: driverOrigin,
+        },
+        timeout,
+      }
+    ).catch((error: Error & { stdout?: string }) => {
+      throw new Error(error.message + '\n' + (error.stdout ?? ''));
+    });
+    expect(stdout).toContain('--- PASS: ' + name);
+  }
+
   crossServiceTest(
     'runs the Secrets Manager credential route against real Chromium',
-    async () => {
-      const api = resolve(__dirname, '../../../api/browser');
-      const name = 'TestProtectedOwnerChromiumJourney';
-      const { stdout } = await promisify(execFile)(
-        'go',
-        ['test', '-v', '-count=1', '-run', '^' + name + '$', './automation/driver'],
-        {
-          cwd: api,
-          env: {
-            ...process.env,
-            DEVICE_CONTROL_DRIVER_KEY: fixtureDriverKey,
-            DEVICE_CONTROL_PROTECTED_DRIVER_FIXTURE_URL: driverOrigin,
-          },
-          timeout: 90000,
-        }
-      ).catch((error: Error & { stdout?: string }) => {
-        throw new Error(error.message + '\n' + (error.stdout ?? ''));
-      });
-      expect(stdout).toContain('--- PASS: ' + name);
-    },
+    () => protectedOwnerTest('TestProtectedOwnerChromiumJourney', 90000),
     100000
+  );
+
+  const releaseTest = process.env.PHERKAD_TEST_ARTIFACT_OWNER ? it : it.skip;
+  releaseTest(
+    'provisions the pinned release in a fresh workspace through the driver',
+    () => protectedOwnerTest('TestManagedWorkspaceChromeRelease', 90000, './automation/agentaccess'),
+    100000
+  );
+
+  const popupTest = process.env.PHERKAD_TEST_CHROMIUM && process.env.PHERKAD_TEST_SHOTS ? it : it.skip;
+  popupTest(
+    'runs the Strict extension against a live protected browser',
+    () => protectedOwnerTest('TestProtectedVaultPopup', 160000),
+    175000
+  );
+
+  const webTest = process.env.PHERKAD_FLOW_OUT ? it : it.skip;
+  webTest(
+    'runs disposable vault web journeys against real Chromium',
+    () => protectedOwnerTest('TestProtectedVaultWebPaths', 230000),
+    240000
   );
 
   async function start(): Promise<{ session: StartResponse; headers: Record<string, string> }> {

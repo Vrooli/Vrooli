@@ -5160,6 +5160,1963 @@ default), no Agent Manager run, no desktop turn request, and no share prompt:
 session remained. Signed-helper Xvfb tests cover both the local path and the
 approved-turn fallback, plus fail-closed cases.
 
+### D-139 — Interactive sessions own a live, switchable observation stream (2026-12-24)
+
+*Context.* A session could take one-shot compact observations with `observe`, and
+a device could be followed with `device follow`, but the session itself had no
+live channel. Selecting another modality meant polling or opening a second
+stream, so an agent could not keep one persistent control context while
+watching the cheapest channel and switching to another as the task changed.
+
+*Decision.* `GET /api/v1/agent-sessions/{id}/follow` and
+`device-control agent-session follow <id>` stream the session's selected live
+modalities using the existing `StreamObservations` owner. Preparation validates
+the session, modality catalog, required arguments and device binding before any
+streaming headers commit; an optional initial modality list updates the
+session's persistent selection like `observe`. While streaming, the service
+watches session events and, when `observe` or `configure` changes the selection
+(or a package/CDP context value), cancels and replaces the underlying source on
+the same connection, emitting a `selection` event naming the new modalities.
+Channels that gain an unsatisfied argument requirement emit an honest `gap`
+event while the remaining channels continue. Cancelling the session closes the
+stream. `observe` also returns the same deduplicated transport `references` for
+its selected modalities, so a first one-shot observation carries the guidance
+for the chosen path without dumping the whole catalog. Semantic projections now
+include `ref` and non-zero `bounds`, and semantic-target resolution accepts an
+exact opaque `ref`.
+
+*Alternatives.* Require clients to reconnect `device follow` after every
+selection change: rejected because it loses session context, guidance and the
+single channel a coding agent is already consuming. Stream raw device events
+without session state: rejected because pause/takeover/cancellation and the
+persistent selection live in the session owner. Add a second transport or
+custom SSE envelope per modality: rejected because the existing
+`ObservationEvent` vocabulary already carries modality, kind, transport, data
+and honest gaps. Push every command catalog into the stream: rejected in favor
+of the existing declared guidance references for the selected transports.
+
+*Switch costs.* Clients that only call `observe` are unchanged. A client using
+`follow` must understand `selection` events as control events, not device
+observations. Adding a new live modality requires a projector in the existing
+observation owner; the session stream needs no per-modality branch.
+
+### D-140 — A local interactive action batch is one flow run with step-boundary hooks (2026-12-24)
+
+*Context.* `agent-session act` advertised a batch under one lease, but executed
+each action as its own flow run: repeated preflight, lease registration,
+evidence/publish and session persistence. That fixed overhead made short key
+batches far slower than the device transport itself, while the device path
+already supports multi-step flows at roughly 10 actions/s on the Moto bridge.
+
+*Decision.* Validate the ordered batch up front and execute the valid prefix as
+one flow on locally hosted targets. The flow owner gained optional
+`beforeStep`/`afterStep` hooks; `beforeStep` checks session state, pending
+steering and cancellation before any effect and can stop with a typed
+`not_executed` chapter, while `afterStep` projects each chapter to an action
+outcome and event. Pause, steering and cancellation still stop before the next
+action; the batch keeps per-action outcomes/history and one run id, evidence
+bundle and publish. Invalid actions still stop the batch after the valid prefix
+with an `invalid` outcome. Remote-hosted devices keep one bounded per-action
+dispatch because the node owns its local session and cannot enforce a
+control-plane mid-batch hook.
+
+*Alternatives.* Keep one flow per action and only coalesce session
+persistence: rejected because preflight, lease registration, evidence and
+publish remain per action. Bypass the flow owner and call adapters directly:
+rejected because it would duplicate authority, readback, evidence and audit
+rules. Dispatch the whole batch to a remote node as one flow: rejected for now
+because pause/steering cannot stop between actions at the node without a new
+node-side hook; batching remains a local optimization until that contract
+exists. Persist the session after every action: rejected because the flow
+result is not durable until the run publishes; one final persist matches the
+run lifecycle and live events still stream per action.
+
+*Switch costs.* Local batches now share one `RunResult`, so tooling that
+assumed a distinct run id per action must read `outcomes[].index` and `kind`.
+Remote behavior and the public `act` payload are unchanged. Adding a new
+per-step halt reason is a data value (`flowStepHalt`), not a new execution
+branch.
+
+### D-141 — Benchmark sandbox is a live composition surface over declared suites and events (2026-12-24)
+
+*Context.* The engine already declared twelve local fixtures, controller options,
+early-stop policies, search, routing and an SSE experiment event stream, but
+Studio only exposed a public game iframe, catalog cards and a polled experiment
+list. An operator could not compose a multi-arm experiment or watch trial and
+early-stop events arrive live, and benchmark selection guidance lived only in
+prose.
+
+*Decision.* Add declared `suites` to `catalog.yaml` (validated and overlayable
+like benchmarks/task sets) and return them from the catalog. Build the Studio
+sandbox from catalog data: suites and available benchmarks select the matrix,
+controller arms are seeded from `controllers[].options` defaults and edited as
+JSON, and early-stop policy/budget, workers, seed and context are sent through
+the ordinary `POST /benchmarks/experiments` contract. The page subscribes to the
+existing `GET /benchmarks/experiments/{id}/events` SSE stream, displays live
+trial/arm/stop events, and closes the stream on terminal events so completed
+experiments do not reconnect. No benchmark, controller or policy branch exists
+in the sandbox.
+
+*Alternatives.* Keep only polling the experiment list: rejected because trial
+metrics and `arm_stopped` reasons arrive only after a poll delay and operator
+feedback during screening is delayed. Add a separate sandbox execution endpoint:
+rejected because it would duplicate validation, budgets, early stopping,
+persistence and routing evidence owned by `Service.CreateExperiment`. Hardcode
+suite buttons in the UI: rejected because suite membership belongs with the
+benchmark declarations and must be operator-overlayable. Auto-generate full
+option-form controls: deferred because graph/policy/model options are nested
+documents; seeded JSON from declared defaults keeps the surface data-driven
+without inventing a second schema.
+
+*Switch costs.* Existing catalog/experiment API clients remain compatible
+(`suites` is additive). Operators see raw JSON option text; malformed options
+fail in the browser before the request is sent, and backend Gate still rejects
+unsupported combinations honestly. Completed experiments expose only the
+synthetic state event over SSE; durable event replay remains separate if added
+later.
+
+### D-142 — Completed benchmark experiments replay their persisted event ledger (2026-12-24)
+
+*Context.* D-141 noted that a completed experiment still in the live registry
+returned its full in-memory backlog, but after an API restart (or any path where
+the process no longer owned the runner) `Subscribe` ignored the persisted
+`events_json` column and emitted only one synthetic `experiment_state` event.
+That made durable progress history unavailable for exactly the runs an operator
+returns to later.
+
+*Decision.* `Service.Subscribe` reads `events_json` for a non-live experiment,
+filters by the requested `after` / `Last-Event-ID` sequence, and closes the
+stream immediately after replay. `Service.publish` checkpoints the experiment
+snapshot and event ledger after every event, so a process crash or interrupted
+run replays the events that actually happened rather than only a synthetic
+state. A legacy row with no parsed events keeps the honest single
+`experiment_state` event (respecting `after`). The existing SSE endpoint and CLI
+`benchmark watch <id> [--after <seq>]` become the explicit event-query
+contract; no new endpoint or event format is introduced.
+
+*Alternatives.* Keep only the synthetic state event and require callers to
+reconstruct history from arm trials: rejected because stop reasons, gate
+failures and interleaving order are only in the event ledger. Add a separate
+JSON events endpoint: rejected because the SSE contract already carries
+sequence ids and resume semantics, and EventSource clients already consume it.
+Persist only at terminal completion: rejected because a crash or cancellation
+before final persistence leaves an interrupted experiment with an empty ledger;
+event-granular checkpoints cost one small local SQLite write per event and
+benchmark events are per-trial, not per-frame.
+
+*Switch costs.* Clients that assumed a single `experiment_state` event for
+completed experiments now receive the real recorded sequence on rewatch; they
+must treat `experiment_finished` (or the closed stream) as terminal just as
+live clients do. The synthetic `experiment_state` remains for legacy rows with
+no stored event ledger.
+
+### D-143 — Benchmark comparisons are explicit per-arm deltas and architecture stress benchmarks are declared gaps (2026-12-24)
+
+*Context.* The evaluation engine could rank configs and fit routers, but it had
+no first-class regression check between a new run and a baseline, and the
+architecture-resilience benchmarks discussed for collaboration and
+fault-injection behavior were absent from the catalog. Declaring them as
+available without a harness would make the catalog dishonest.
+
+*Decision.* Add read-only experiment comparison at
+`GET /api/v1/benchmarks/experiments/{id}/compare` and CLI
+`benchmark compare <id> [--baseline <id>] [--tolerance-percent <n>]`. Comparison
+keys arms by benchmark/controller id, reports config drift, metric/success/
+latency/cost/inference deltas, added/removed arms and a per-arm and overall
+verdict (`improved`, `regressed`, `mixed`, `unchanged`, `incomparable`,
+`changed`). The service default tolerance in the HTTP contract is 5% to keep
+timer noise from producing false regressions; passing 0 gives exact arithmetic.
+Auto-baseline selection only considers older runs with the same
+benchmark/controller/context signature.
+
+Add a new declared `architecture` benchmark family with seven `planned` entries
+(`dynamic-capability-loss`, `interface-disagreement`, `live-steering-latency`,
+`model-switching`, `shared-hardware-pressure`, `human-interference`,
+`delegation-efficiency`) and an `architecture-resilience` suite. Each entry
+states the fault-injection or instrumentation harness it needs and its primary
+metric; none is runnable or claimable until that harness exists.
+
+*Alternatives.* Gate regression purely on recommendation rank: rejected because
+one arm improving can hide another arm regressing and because latency/cost
+budgets are not ranking inputs. Auto-select a global prior run: rejected because
+it silently compares different matrices/contexts; the auto baseline requires an
+exact signature and falls back to an explicit baseline id. Implement
+architecture benchmarks as hardcoded test runners or simulated stand-ins:
+rejected because a synthetic stand-in would not measure the real authority,
+steering or resource path; declared planned entries keep the missing contract
+queryable until real harnesses land.
+
+*Switch costs.* Existing callers are unaffected; the catalog grows by seven
+planned entries (available count stays 23) and the sandbox only offers available
+benchmarks. Compare results are computed, not persisted, so recomputing is
+cheap and there is no stale snapshot. Studio renders the comparison under the
+watched experiment timeline when a terminal experiment is selected. Future
+live fault harnesses can turn a planned entry available without changing the
+family, suite or comparison code.
+
+### D-144 — Benchmark experiments export a checksummed portable record (2026-12-24)
+
+*Context.* Experiments, events, traces, deterministic models and routing
+decisions were durable in SQLite, but retrieving a run for archival, external
+replay or comparison required stitching several APIs and the live process's
+database. The reproducibility contract discussed for this work calls for an
+immutable record that travels with the run (config, environment, events,
+observations, result).
+
+*Decision.* Add `Service.ExportExperiment`, `GET
+/api/v1/benchmarks/experiments/{id}/export?include_traces=1` and CLI
+`benchmark export <id> [--out <file>] [--include-traces]`. The export uses one
+versioned schema (`vrooli.device-control.benchmark-experiment-export/v1`) and
+contains the experiment, live-or-checkpointed event ledger, trace summaries,
+optionally bounded full traces (50 traces / 8 MiB with `traces_truncated`), the
+referenced route decision and related route feedback, and a canonical
+`checksum_sha256` verified by `VerifyExperimentExportChecksum`. Studio exposes
+an **Export record** download link on each experiment row.
+
+*Alternatives.* Return raw database rows: rejected because it leaks storage
+layout and couples consumers to SQLite. Include every full trace unbounded:
+rejected because frame traces can be large; summaries are always present and
+full traces are explicit and bounded. Sign the bundle cryptographically:
+deferred; the SHA-256 checksum establishes integrity against accidental
+mutation/truncation while operator auth already controls creation and reading.
+Import the bundle back into SQLite: not needed for replay/archive; the exported
+schema is self-contained and offline evaluation can consume it directly.
+
+*Switch costs.* Additive read endpoint/command; existing clients unchanged.
+The export's canonical checksum depends on struct field order and JSON map
+sorting, so schema changes require a new `schema` version rather than mutating
+v1.
+
+Import is the write half of the same contract: `POST
+/api/v1/benchmarks/experiments/import` and CLI `benchmark import <file>`
+verify schema, catalog version, checksum and identity before a transactional
+store of the experiment, event ledger, included full traces and compatible
+routing decision/feedback rows. Existing experiment ids are always refused
+(`ErrExperimentExists`) so imports cannot overwrite shared evidence; conflicting
+trace/decision/feedback rows are refused (`ErrExportConflict`), while
+byte-equivalent shared rows are skipped idempotently. A running export is
+normalized to `interrupted` because no runner owns it in the target process.
+Import requires the persistent store (no silent memory-only restore), and trace
+summaries without `include_traces` are informational only because the summary
+does not contain the replayable observation payload.
+
+### D-145 — Architecture-resilience benchmarks run on a deterministic in-process agentgraph harness (2026-12-24)
+
+*Context.* Seven architecture-resilience benchmarks were declared `planned`
+because no fault-injection/instrumentation harness existed. Keeping them
+unrunnable left the resilience claims unmeasured; wiring each one to a bespoke
+runner would add benchmark-ID branches and fake results.
+
+*Decision.* Add a generic `ArchitectureRunner` and the
+`architecture-harness` controller kind. Every architecture benchmark declares
+one `architecture` scenario object in `catalog.yaml` (harness kind, checklist
+workload, steps, fault window, lag, channels, delegation levels). The runner
+builds one observer → select → policy → executor graph per trial and executes
+it on the real `agentgraph.Engine`, injecting the declared fault at the tick
+boundary. All seven benchmarks are `available` and share the same
+instrumentation; controller options select the architecture policy under test
+(`observation_preference`, `disable_fallback`, `staleness_policy`,
+`steering_policy`, `takeover_policy`, `cadence`, `delegation`,
+`pressure_workers`, `tokens_per_round_trip`). Metrics are measured by the
+harness: recovery via fallback, stale-observation detection ratio, steering
+latency/unwanted actions, policy-switch overhead and retained engine state,
+completion under real CPU contention, human-takeover yield latency and withheld
+actions, and parent round trips/device actions for delegation. Evidence states
+`surface: in-process`, `engine: agentgraph`, `deterministic: true`.
+
+*Alternatives.* Treat the workloads as live browser/device tasks: rejected for
+this increment because faults such as capability loss, stale interfaces,
+steering, model switching, shared pressure, takeover and delegation need
+injectable boundaries that the live transports do not expose uniformly; the
+catalog keeps live/external cohorts separate. Report arbitrary simulated
+numbers: rejected; every metric comes from engine ticks/handler outcomes, and
+delegation tokens are explicitly labelled modeled from counted parent round
+trips. Add one branch per benchmark: rejected; the scenario is data and the
+runner is generic.
+
+*Switch costs.* Additive controller kind and catalog field; existing
+playground/device/external benchmarks are unchanged. Tests cover each harness,
+negative controls (disabled fallback, ignored staleness, cached steering,
+ignored takeover), catalog validation/stats, CLI options/manifest/evidence and
+a full experiment over the suite. The benchmark remains an in-process
+architecture microbenchmark; live-device and external-suite claims still
+require their own measurements.
+
+### D-146 — External benchmark adapters expose a versioned describe/trial contract and setup probe (2026-12-24)
+
+*Context.* External suites (`OSWorld`, `WebArena`, `AndroidWorld`, ...) plug
+into Device Control through `external-command`, but the contract only covered
+one trial request/response. Operators had no way to verify setup readiness,
+inspect the upstream task inventory or test task selection without spending
+trials, and real adapters could not report outcome granularity, selected task
+identity, metric agreement or token usage.
+
+*Decision.* Version the contract as
+`vrooli.device-control.benchmark-adapter/v1` with two operations: `trial` and
+`describe`. Requests carry schema, operation, optional `task_id`/`task_set`
+(controller options) and timeout; trial output accepts optional
+`schema`/`outcome`/`task_id`/`metric_name`/`input_tokens`/`output_tokens`
+while remaining backward compatible with legacy adapters. Validation fails
+closed on unsupported schema, unknown or success-mismatched outcome, metric
+name mismatch, requested-task mismatch, trailing JSON, non-finite metrics and
+oversized output. `describe` returns adapter identity/version, `ready`, bounded
+task inventory (≤2000), capabilities and actionable issues; it never consumes a
+trial. Expose it as `POST /api/v1/benchmarks/{benchmark}/adapter-check` and CLI
+`benchmark adapter-check <benchmark>` with `--command/--arg/--working-dir/
+--env/--task-id/--task-set/--probe-timeout-ms`; the CLI exits non-zero when not
+ready. Ship `adapters/reference_adapter.py` and `adapters/README.md` as a
+local conformance fixture documenting the contract.
+
+*Alternatives.* Probe by running a real trial: rejected because it consumes
+budget and may mutate upstream state. Require all new fields on legacy
+adapters: rejected because existing adapters would break; optional fields are
+validated when present. Bundle upstream suites in-tree: rejected; upstream
+owners keep their environments and Device Control keeps the contract boundary.
+
+*Switch costs.* Additive endpoint/response fields/CLI command; existing
+external adapters that ignore extra request fields and emit the original output
+shape still run. `describe`-unsupported adapters fail the probe honestly.
+
+### D-147 — Controller option schema drives generated sandbox controls (2026-12-24)
+
+*Context.* Studio's benchmark sandbox seeded controller options from catalog
+defaults but edited them only as a raw JSON textarea, so operators had to know
+option names, value domains and which numbers were integers. The catalog already
+declared option names, descriptions, enum values and defaults, but not enough
+type metadata to generate controls for booleans, un-defaulted numerics or
+multiline JSON options.
+
+*Decision.* Extend `benchmarks.Option` with `type` (`string`, `integer`,
+`number`, `boolean`, `enum`, `json`) and `multiline`, and declare full schema
+metadata for every controller option. Studio `/benchmarks` renders generated
+controls per declared option: enum selects with a **Default** choice, boolean
+checkboxes, number inputs with integer/decimal steps, text inputs and multiline
+JSON editors (parsed on blur with an invalid-JSON hint), all updating the same
+controller options object sent to the API. Raw JSON remains under an
+**Advanced JSON** disclosure for undeclared or complex edits. Catalog tests
+validates every declared option's type coherence (enum values/default, boolean
+defaults, numeric defaults parse, JSON multiline).
+
+*Alternatives.* Keep raw JSON as the only editor: rejected because it pushes
+catalog knowledge onto operators and the UI cannot validate domains. Hardcode
+input types in Studio per option name: rejected because new controllers would
+require UI branches. Infer types only from defaults: rejected because
+un-defaulted integer options (for example `max_moves`) would become untyped
+strings that break backend option parsing.
+
+*Switch costs.* Additive JSON fields on controller options; existing API clients
+ignore them. Option tests constrain future controllers to declare coherent
+schema metadata.
+
+### D-148 — Architecture resilience adds live-session fault injection on real agent sessions (2026-12-24)
+
+*Context.* The architecture-resilience family ran only on a deterministic
+in-process agentgraph harness. Steering, human takeover, shared hardware
+pressure and delegation measurements were reproducible but not exercising real
+Device Control sessions, leases, step boundaries, event timestamps or device
+transports.
+
+*Decision.* Add `architecture-harness` controller option `transport` (`in-process`
+default, `live-session`) plus a narrow `LiveSessionBackend` seam. Production
+`ControlLiveSessionBackend` wraps `control.Service` session create/act/steer/
+take-over/release/cancel/get APIs, resolving a stored/actionable device without
+an unbounded discovery probe. `live-session` supports:
+- `live-steering-latency`: real `wait` batch, inject `SteerAgentSession` after
+  the first action starts, measure request-to-stop latency, require no action
+  start after acknowledgement and retained pending steering.
+- `human-interference`: real batch, inject `take_over` after first action start,
+  measure yield latency, reject agent actions after acknowledgement, `release`
+  and require active state again.
+- `shared-hardware-pressure`: baseline and pressure batches on a real session
+  under real host CPU contention workers.
+- `delegation-efficiency`: direct (one session act per action) vs semantic (one
+  batched act) with counted parent round trips/device actions; skill/agent fail
+  closed.
+Evidence is labelled `surface=live-session`, `engine=control-agent-session`,
+`deterministic=false` with device/session ids and outcomes. Scenarios whose
+provider fault injection is not implemented (capability loss, interface
+disagreement, model switching) fail closed for `live-session` while keeping the
+in-process harness.
+
+*Alternatives.* Claim live measurements from the in-process harness: rejected
+because it cannot observe leases/device timing. Inject faults by raw ADB or
+bypassing session authority: rejected; all live operations run through the
+session owner. Block all live work until every provider supports fault
+injection: rejected; four scenarios now exercise real session boundaries and
+fail closed elsewhere.
+
+*Switch costs.* Additive backend seam and controller options; no change to
+existing in-process trials. Live runs require an explicit device selector;
+tests combine a deterministic fake backend for semantics with live Moto G7
+verification.
+
+### D-149 — Live provider faults and runtime variant switch complete live architecture coverage (2026-12-24)
+
+*Context.* D-148 added live-session execution for steering, human takeover,
+shared hardware pressure and delegation, but capability loss, interface
+disagreement and model switching failed closed because their provider fault
+seams were not wired live.
+
+*Decision.* Wire session-scoped provider faults and a switchable session runtime
+into `control.Service`:
+- `AgentSessionFault` + `SetAgentSessionFault` injects `capability-loss` (the
+  selected observation provider refuses the read before calling the device
+  provider) or `observation-lag` (the real provider is still read and the
+  session serves an authentic earlier observation from a lag window). Faults
+  are audited with `fault_injected` events and never persisted across restart.
+  Per-item `observed_at` timestamps (now also on state projections) make
+  staleness measurable without trusting a channel label.
+- `AgentSessionRuntime` + `SwitchAgentSessionRuntime` adds a persisted,
+  revision-guarded switch of the session's runtime variant (variant name,
+  observation preference, planning mode) that retains goal, context, steering,
+  action history, state and unbroken revision history, and feeds delegated-run
+  defaults when run input/route runtime does not specify them. Exposed at
+  `POST /api/v1/agent-sessions/{id}/runtime` and CLI `agent-session runtime`.
+- The live architecture harness now supports all seven scenarios:
+  `dynamic-capability-loss` runs a real observation checklist with fallback
+  recovery required; `interface-disagreement` compares per-item timestamps and
+  counts stale observed/detected/stale-actions under `staleness_policy`;
+  `model-switching` switches the live session runtime variant mid-task and
+  measures switch overhead plus first post-switch step while verifying retained
+  goal/context/steering/history/state. Live model-switching is explicitly
+  labelled as the session runtime variant switch, not a remote LLM provider
+  swap; the in-process agentgraph policy variant remains the model/planner
+  swap harness.
+- CLI exposes `--transport`, `--device`, `--batch-actions`,
+  `--action-settle-ms` and `--inject-delay-ms`; catalog marks all seven
+  harnesses `live_session: true`.
+
+*Evidence.* New control tests cover capability-loss provider blocking, authentic
+lagged observations and runtime switch retention/run defaults; fake-backend
+harness tests cover the three new live scenarios and negative controls. Live
+Moto G7 (`android-6affcac615a281a2`) experiment
+`57524edc-0cdb-4c74-9dae-3ca088a77ccc` passed all seven scenarios (capability
+loss recovered via semantics at step 0 with 6/6 actions; interface
+disagreement 2 stale observed / 2 detected; steering 19.568 ms; model switching
+retained all state with 0.079 ms switch overhead, 3,421.922 ms first post-switch
+step and 4 post-switch actions; pressure 8/8 + 8/8; takeover 0.802 ms;
+delegation 1 round trip / 8 actions).
+Live negative controls failed honestly: `disable_fallback` experiment
+`b91e7ef2-4849-42d7-8340-048c99554f51` (2 skipped, no recovery) and
+`staleness_policy=ignore` experiment `0cddcf61-389f-4579-b304-cc3e6855720c`
+(2 stale observed, 0 detected, 2 stale actions).
+
+*Alternatives.* Marking model-switching live-supported while only changing
+benchmark-local state: rejected; the switch goes through the real persisted
+session runtime and is named honestly. Serving a fabricated stale timestamp:
+rejected; lag serves authentic earlier provider observations. Retaining a
+blanket fail-closed path: rejected now that provider seams exist.
+
+*Switch costs.* Additive session fault/runtime fields and one new POST route;
+existing sessions default to the `primary` runtime and no fault. Live
+delegation `skill`/`agent` levels still require a delegated-run backend.
+
+### D-150 — Live session action throughput is a declared benchmark (2026-12-24)
+
+*Context.* Session batching was qualified only by ad-hoc live probes, and
+Android/browser/desktop throughput could not be compared through the catalog,
+sandbox, CLI or experiment store. Browser targets were also invisible to live
+architecture resolution because the synthetic device is registered through the
+operator-owned session path, not stored device discovery.
+
+*Decision.* Add the architecture-family benchmark
+`session-action-throughput` (`level: 0`) and the `live-session-throughput`
+suite. Its `session-throughput` harness is live-session only:
+- Controller options `action_kind` (`wait`/`key`/`text`/`semantic-target`),
+  `action_target`, `action_settle_ms`, `transport=live-session` and `device`
+  (2–32 actions from `architecture.steps`).
+- Trial execution measures a single `wait` setup probe (fixed lease/preflight
+  overhead), one warmup action of the configured kind, then one measured batch
+  of N coordinate-free actions in a single session `act` flow. Evidence reports
+  `surface=live-session`, `engine=control-agent-session`, `device_id`,
+  `session_id`, action kind/target, passed/failed/not-executed counts,
+  `setup_wall_ms`, `warmup_wall_ms`, `batch_wall_ms`, `actions_per_second`,
+  `fixed_overhead_ms` and `incremental_ms_per_action`.
+- Catalog option metadata and CLI `benchmark run` flags expose
+  `--action-kind`/`--action-target`; `--transport`, `--device` and timing flags
+  already exist for architecture trials.
+- `ArchitectureRunner` carries the authenticated experiment owner into live
+  trials, and `control.Service.ResolveSessionDevice` resolves synthetic
+  `browser:<uuid>` and `host-desktop` selectors through the same registration
+  path agent sessions use, so operator-owned browser targets work in live
+  architecture benchmarks without weakening target isolation.
+
+*Evidence.* Unit/harness tests cover throughput measurement, warmup, validation
+and gate fail-closed behavior; catalog/handler expectations update to 39 total
+/ 31 available / 8 architecture. Live experiment
+`63bf1ae5-510f-479e-a0fc-6d35728dfe0a` on Moto G7, a managed browser target page
+and the local host: all 32/32 actions passed for browser `key` (11.63 actions/s;
+batch 2,750 ms; setup 24 ms; incremental 87.9 ms), browser `semantic-target`
+(8.74 actions/s; batch 3,661 ms; incremental 117.4 ms) and Android `key`
+(12.08 actions/s; batch 2,649 ms; fixed setup 2,345 ms; incremental 9.8 ms).
+An earlier sample (`8b1e0524-affb-44c8-9f33-b569663832cf`, without warmup)
+measured browser key 31.66 actions/s and semantic 14.61 actions/s, showing host
+load variance; the warmup run is the declared benchmark record.
+
+*Alternatives.* Keep ad-hoc timing only: rejected because it cannot be
+replayed, compared, routed or shown in Studio. Measure `wait` actions only:
+rejected because it cannot qualify real input transports. Hide cold fixed setup:
+rejected; setup and warmup wall times are reported separately from the
+measured batch.
+
+*Gaps.* Desktop throughput remains blocked in the benchmark path because async
+experiments lose `operator.Local(ctx)` (Gate rejects local signed desktop
+helper) and a local desktop session's viewer claim is released between batches
+while the helper cannot reopen the screen; this is recorded in PROBLEMS for the
+desktop runtime owner. Semantic-target throughput is sensitive to host load and
+accessibility-tree latency (8.7–14.6 actions/s).
+
+### D-151 — Session batches own one browser-target turn; local desktop authority survives async experiments (2026-12-24)
+
+*Context.* Matched live throughput exposed three separate costs. Browser target
+actions claimed, checkpointed and released the target's control turn around
+every action: `semantic-target` measured 8.74 actions/s in D-150 and `key`
+11.63 actions/s. The async benchmark runner created its goroutine with
+`context.Background()`, losing the local-operator marker at `operator.Local(ctx)`,
+so the local signed desktop helper was refused at Gate. Even when desktop
+trials ran, `desktopLocalStrategy.AgentLease` returned a stored session whose
+bearer material is stripped, so the flow tried to acquire a competing lease on
+the same desktop; minting a replacement bearer instead invalidated the signed
+helper grant. An idle Wayland desktop also waited up to the PipeWire stream's
+500 ms keepalive before each observation frame.
+
+*Decision.*
+- Experiment runs retain the creating caller's request authority with
+  `context.WithoutCancel(ctx)` inside `experimentRunContext`; a remote/signed
+  caller keeps its narrower identity and never gains the local operator marker.
+- `LocalDesktopAdmission.HeldLeaseToken` returns the exact bearer for one
+  active owner-issued lease, and `desktopLocalStrategy.AgentLease` restores that
+  token on the matching held lease. The flow and helper claim share one
+  lease; the claim is still released at batch end.
+- Add the optional `strategy.ControlBatch` seam. `browsertarget.Adapter`
+  implements it by claiming one target control turn for the whole session
+  batch, carrying its token in context for per-step input and semantic
+  activation, and releasing it once at batch end (including cancellation,
+  steering or failure). Strategies without the seam keep per-operation claims.
+- PipeWire capture uses a 50 ms keepalive (the declared 20 fps preview ceiling)
+  instead of 500 ms so an idle local desktop observation completes promptly;
+  input still observes and consumes one fresh frame revision per effect.
+- Generic flows on the local desktop reuse the helper claim's owner lease
+  (`executeWithBinding` acquires through `desktopLocalStrategy.AgentLease` and
+  releases the claim at flow end) instead of holding a normal flow lease and a
+  competing helper lease, so screenshot capture and plain desktop flows work.
+
+*Evidence.* Unit regressions cover local desktop batch claim release/reopen,
+owner lease-token lookup, one control turn per batch, local desktop screenshot
+observation through a flow lease and local-operator context preservation. Live
+experiment `3274c522-7f02-4f7e-b84e-d3e095edb04f` passed 32/32 actions in all
+four arms: browser key 322.67 actions/s (99 ms batch), browser semantic-target
+28.52 actions/s (1,122 ms batch), Android key 12.67 actions/s (2,524 ms
+batch), local desktop key 12.50 actions/s (2,559 ms batch). Post-restart live
+agent-session screenshot observation on `host-desktop` returned available
+1280x720 evidence in 1,734 ms.
+
+*Alternatives.* Keep per-action browser claims: rejected because release
+checkpoint and claim persisted profile storage dominated semantic latency.
+Mint a fresh desktop bearer per batch: rejected because it changed the lease
+verifier and invalidated the signed helper grant's `Active` check. Drop fresh
+desktop observations for keys: rejected; the helper still requires a current
+geometry revision, and the 50 ms keepalive preserves observation semantics.
+
+*Gaps.* Live delegation `skill`/`agent` levels still require a delegated-run
+backend, and remote-hosted session batches still dispatch per action. See
+PROBLEMS.
+
+### D-152 — Live skill and agent delegation execute real delegated turns (2026-12-24)
+
+*Context.* Live `delegation-efficiency` supported only `direct` (one real
+session `act` call per action) and `semantic` (one batched `act` call); `skill`
+and `agent` failed closed at Gate because there was no delegated-run backend.
+The benchmark also needs a side-effect-free workload that works on any surface
+without requiring a paid/inference planner.
+
+*Decision.*
+- `wait` is now a declared agent flow step (`Agent: AgentFlow`) with an
+  optional bounded `settle_ms` value validated by `ValidateAgentPlan`. A
+  bounded live graph can plan wait steps, and the ordinary agent loop still
+  owns its lease, readback and terminal assertion.
+- Add `Service.RunAgentSessionSkill`: execute one named coordinate-free
+  workflow as a session turn through the same flow owner/lease/steering path
+  as an act batch, returning the updated session and recording a
+  `skill_executed` event with skill, run id, action and pass/fail counts.
+- Add `LiveSessionBackend.RunArchitectureDelegation`. In
+  `ControlLiveSessionBackend`, `skill` calls `RunAgentSessionSkill` for the
+  declared workload; `agent` starts a bounded live-graph agent run
+  (`StartAgentSessionRun`) that plans one wait per iteration up to the
+  declared count and terminates with an independent screen-state assertion,
+  then waits for the terminal run summary. Evidence records
+  `delegated_framework`, `delegated_run_id`, skill pass/fail counts or agent
+  run state/goal_verified/action/planner/inference telemetry alongside the
+  existing parent round trips and modeled tokens.
+- Gate permits all four live delegation levels; the existing job-group
+  benchmark workload is shared across levels.
+
+*Evidence.* Unit tests cover `wait` agent plan validation, `RunAgentSessionSkill`
+recording and a live wait-graph agent run (`TestAgentSessionSkillAndWaitGraphDelegatedRun`),
+plus fake-backend skill/agent harness gate and result tests. Live experiment
+`1e67cb8b-a521-4bcd-931c-1ad73af71d58` on managed browser target
+`browser:c0a98d16-8b59-52bb-a83b-59acc20dcb83` passed all four arms with
+`batch_actions=4`: direct 4 parent round trips / 4 actions (400 modeled
+tokens), semantic 1/4 (100), skill 1/4 through `skill-flow` (100, skill
+`delegation-workflow`, event/run present), and agent 1/4 through `agent-run`
+(100, run completed/passed, `goal_verified=true`, 4 action attempts and
+completions, 5 planner calls, 0 inference calls).
+
+*Alternatives.* Alias `skill` to the semantic batch: rejected because it would
+not exercise a distinct workflow boundary or record a skill event. Fabricate an
+agent summary in the harness: rejected; the agent level runs the real bounded
+agent loop over a live graph with independent terminal verification. Require
+an LLM planner for the benchmark agent: rejected because the deterministic
+graph exercises the same control loop without paid inference; gateway planners
+remain available when a model is configured.
+
+*Gaps.* `RunAgentSessionSkill` executes a caller-supplied action sequence under
+a skill name; a richer reusable device-skill catalog can layer on it later.
+Remote-hosted session batches still dispatch per action, live model-switching
+still measures the session runtime variant rather than a remote LLM provider
+swap, and upstream external benchmark adapters still require operator setup.
+
+### D-153 — Declared coordinate-free device-skill catalog with session projection and API/CLI execution (2026-12-24)
+
+*Context.* D-152 made live `skill` delegation run a named sequence of
+caller-supplied actions, and sessions had no queryable reusable skill catalog.
+The coordinate-gesture exclusion was also a hardcoded kind switch in the
+session step builder, and skill applicability could not be projected with exact
+gaps before actuation.
+
+*Decision.*
+- Add `api/internal/skills`, embedding `skills.catalog.json`
+  (`device-control.skills.catalog/v1`) with nine declared coordinate-free
+  skills: `settle`, `launch-app`, `focus-app`, `open-settings`,
+  `select-control`, `type-into-control`, `send-key`, `assert-foreground` and
+  `assert-control-text`. Parameters are typed (`string`/`integer`/`boolean`
+  with required/default, enum and min/max), steps are native step templates
+  with `${name}` placeholders that preserve whole-value types and bounded
+  repeat expansion, and resolved turns fail closed above 64 actions. An
+  operator overlay (`DEVICE_CONTROL_SKILL_CATALOG_FILE`) may add or replace
+  skills by id; the merged catalog is validated as one document.
+- Add `NativeOperation.Coordinate` as the single declaration for pointer
+  gestures; both the session step builder and catalog validation read it,
+  removing the duplicated kind switch.
+- `Service.SkillCatalog`/`SetSkillCatalog`/`Skill` expose the catalog;
+  `AgentSessionSkills` projects it against the session device's selected
+  executable surface (shared `resolveExecutableSurface` with the deterministic
+  plan/agent route) with exact gap reasons; `RunCatalogAgentSessionSkill`
+  resolves typed arguments, refuses inapplicable skills before any actuation,
+  and delegates execution to `RunAgentSessionSkill`, recording
+  `skill_executed` with `source=catalog`, `catalog_version`, `arguments`, run
+  id and pass/fail counts. The low-level method remains for backend callers.
+- Expose `GET /api/v1/skills`, `GET /api/v1/skills/{id}`,
+  `GET /api/v1/agent-sessions/{id}/skills`, and
+  `POST /api/v1/agent-sessions/{id}/skill`; CLI adds `skill list|get`,
+  `agent-session skills <id>`, and `agent-session skill <id> <skill>` with
+  repeatable `--arg key=value` (JSON scalar parsing) or `--args` JSON.
+- The live `delegation-efficiency` skill arm now executes the declared
+  `settle` catalog skill (`settle_ms`, `count`) instead of an arbitrary
+  caller-supplied wait sequence, and evidence records the skill id and
+  resolved arguments.
+
+*Evidence.* Package tests cover catalog validity, defaults/typing/repeat,
+fail-closed invalid shapes, overlay merge and action bounds; control tests
+cover projection, stale/inapplicable/owner refusal and catalog execution;
+handler and CLI tests cover all four endpoints and three commands; primitive
+evidence and endpoint catalogs were regenerated. Live API catalog returned all
+nine skills; session `990b2f98-cdc1-4815-b34d-315aaf0b6f26` on managed browser
+target `browser:c0a98d16-8b59-52bb-a83b-59acc20dcb83` projected applicability
+with gaps (`launch-app` missing `app-lifecycle`), ran `settle` with
+`settle_ms=1,count=4` (4/4 passed under one run id
+`bb779108-e78b-4211-a943-9539c004c0c8`, `skill_executed` recorded), and CLI
+`skill list/get` plus `agent-session skills/skill` succeeded. Live experiment
+`be88b2b7-ec08-44c6-9195-240379ff1a71` passed semantic, skill and agent arms
+4/4: skill ran catalog `settle` (`count=4`, `settle_ms=1`, `skill-flow`, run
+`b84ac9b6-8b14-4ff3-8fad-b171fb49b7f3`); agent completed/passed with
+`goal_verified=true`, 4/4 actions, 5 planner calls, 0 inference.
+
+*Alternatives.* Implement built-in skills as Go functions: rejected because
+the catalog must be declarative, overlayable and queryable before execution.
+Keep D-152's arbitrary action sequence as the only skill surface: rejected
+because callers cannot discover valid skills/arguments or applicability.
+Add an implicit skill list to every observation: rejected to avoid context
+bloat; callers query `skill list`, `agent-session skills` or the API only when
+choosing a workflow.
+
+*Gaps.* Remote-hosted session batches still dispatch per action; live
+model-switching still measures the session runtime variant rather than a
+remote LLM provider swap; upstream external benchmark adapters require
+operator installation; Studio does not yet render the skill catalog.
+
+### D-154 — Remote-hosted session batches batch under a token-authenticated step hook (2026-12-24)
+
+*Context.* Locally hosted interactive-session batches execute one flow run with
+step-boundary hooks, but remote-hosted devices still dispatched one flow per
+action because the node had no way to consult the session owner before each
+step. That preserved pause/steering safety at the cost of per-action Bridge
+dispatch, lease and flow overhead.
+
+*Decision.*
+- Add a node-side step-hook contract: a `StepHookBinding` (`url`, `token`)
+  travels only in the internal dispatched `flow run` arguments
+  (`--step-hook-url`, `--step-hook-token`). The node's flow owner calls the
+  hook before every step, sends `{step_id, kind}` with the single-batch bearer
+  header `X-Device-Control-Batch-Hook`, and fails closed before any device
+  effect when the hook is unreachable, non-200, malformed or returns an
+  unsupported disposition. A `halt` decision becomes a `flowStepHalt` with the
+  returned chapter disposition/message; a transport failure stops the next
+  step rather than continuing unguarded.
+- Add `SessionHookModule` mounting
+  `POST /api/v1/agent-sessions/{id}/batch-hooks` outside `operator.Native`; the
+  unguessable 256-bit batch token is the authority and is compared in constant
+  time. `Service.AgentSessionBatchStep` admits or halts one boundary through the
+  active session hook, so pause, takeover, cancellation and new steering are
+  observed at the next step boundary exactly like local batches.
+- `Service.SetRemoteStepHookBaseURL` (API env
+  `DEVICE_CONTROL_REMOTE_STEP_HOOK_BASE_URL`) supplies the control-plane base
+  URL reachable by trusted nodes. When set, `ActOnAgentSession` registers one
+  hook for the batch, dispatches the entire step list as one `flow run` with
+  the hook target, maps returned chapters to per-action outcomes/events, and
+  expires the token when the batch returns. When unset or the value is unsafe,
+  the existing bounded per-action remote dispatch remains as a fail-safe
+  fallback (never a silent local run).
+- The hook only controls admission; the node still confirms the Bridge lease
+  before every step, and the control plane still owns lease, session, readback,
+  evidence and run publication. The hook URL forbids credentials, query and
+  fragment; tokens are URL-safe 8–256 characters (generated as 32 random bytes
+  hex).
+
+*Evidence.* New tests cover binding validation and fail-closed hook errors,
+node flow continuation/halt before effects, remote batch success under one
+dispatch, remote steering mid-batch halting at the next boundary with
+`action_started`/`action_finished`/`action_batch_stopped(reason=steered)`, hook
+token expiration after the batch, per-action fallback when no hook base URL is
+configured, unsafe base URL refusal, the hook module's token/JSON failures, the
+node flow handler forwarding `step_hook`, and CLI flow-run binding
+round-trips. The remote-batch tests run under `-race`.
+
+*Alternatives.* Query session state directly from the node: rejected because
+sessions and steering live only in the control plane's database and authority.
+Let the node batch without a hook: rejected because pause/steering/cancel
+boundaries would silently disappear on remote targets. Use a public unauthenticated
+callback: rejected because a single-batch random token bound to one session is
+narrower and expires automatically. Require a tunnel/public URL for all remote
+nodes: rejected as a hard dependency; explicit base URL configuration keeps the
+existing safe fallback.
+
+*Gaps.* The hook requires a control-plane base URL reachable from the remote
+node; without it remote session batches keep the bounded per-action lane. Live
+model-switching still measures the session runtime variant rather than a remote
+LLM provider swap; upstream external benchmark adapters still require operator
+installation; Studio does not yet render the skill catalog.
+
+### D-155 — Studio renders the declared skill catalog and executes typed session skills (2026-12-24)
+
+*Context.* D-153 made the coordinate-free skill catalog queryable and executable
+through the API/CLI, and projected applicability/gaps against a session's device
+surface. Studio `/sessions` still exposed only raw action-batch JSON, so the
+operator could not discover which declared skills applied to a device or run one
+with schema-generated arguments.
+
+*Decision.*
+- Studio fetches the session-scoped skill projection
+  (`GET /api/v1/agent-sessions/{id}/skills`) keyed by the session id and current
+  revision, and refetches after every session update.
+- Each skill card renders its declared name/id/category/tags, description,
+  applicability, exact gaps, and step templates. Applicability comes only from
+  the API projection; Studio does not infer capabilities from a device kind.
+- Skill arguments are generated from the declared parameter schema (string,
+  integer, boolean, enum, required, defaults, min/max, descriptions). The UI
+  validates required values and integer shape client-side, then sends parsed
+  typed arguments with the session's current `expected_revision` to
+  `POST /api/v1/agent-sessions/{id}/skill`. Inapplicable skills expose no run
+  action; execution still goes through the session flow owner, lease, readback
+  and event ledger.
+- Outcomes from a catalog skill reuse the existing session outcome list and
+  update the session cache/revision. All user-facing copy and placeholder
+  examples live in the string registry with locale parity.
+
+*Evidence.* `ui/src/pages/SessionsPage.test.tsx` covers catalog summary and
+applicability/gaps, integer/enum/boolean schema-generated inputs, disabled
+required fields, typed request bodies with the current revision, outcome
+rendering, and absence of a run button for an inapplicable skill. The full UI
+suite passes (64 files, 459 tests), locale parity passes, strings check passes,
+changed files lint clean, `tsc --noEmit` and production build pass. The live
+restarted scenario serves the updated `/sessions` bundle, and live
+`GET /api/v1/agent-sessions/{id}/skills` returns nine projected skills for the
+browser session.
+
+*Alternatives.* Build a separate Skills page: rejected because applicability,
+revision and outcomes are session-scoped; keeping it beside observation,
+steering and actions makes the single session surface cohesive. Let Studio
+resolve skill templates client-side: rejected because the control plane owns
+catalog overlays, validation, applicability and revision guards. Keep raw JSON
+only: rejected because schema-generated controls remove avoidable copy/paste
+errors without hiding the underlying action batch surface.
+
+*Gaps.* Remote step-hook batching still requires a configured reachable
+`DEVICE_CONTROL_REMOTE_STEP_HOOK_BASE_URL`; live model-switching measures the
+session runtime variant rather than a remote LLM provider swap; upstream
+external benchmark adapters still require operator installation. Owner:
+Device Control runtime/benchmark and deployment teams.
+
+### D-156 — Studio sessions stream selected live observations without reconnecting (2026-12-24)
+
+*Context.* D-139/D-140 gave interactive sessions a switchable live observation
+stream and CLI `agent-session follow`, but Studio `/sessions` only exposed
+one-shot `observe`. The operator could select modalities but could not watch
+the live channel or see selection/gap events arrive as `observe`/`configure`
+changed the selection.
+
+*Decision.*
+- Add `followAgentSession` in the Studio API client. It uses the same same-origin
+  `requestRaw` path (so operator auth and generation guards stay identical) to
+  open `GET /api/v1/agent-sessions/{id}/follow` with an abort signal, parses SSE
+  `data:` frames incrementally, validates event shape, ignores malformed frames,
+  and stops cleanly on close or abort.
+- Studio `/sessions` renders a **Live observation stream** panel beside the
+  existing observation controls with Follow/Stop live, a Live/Idle pill, honest
+  start errors, and the latest 50 events. Events show modality, kind, transport,
+  timestamp, data and guidance (`next_action`); selection and gap events render
+  through the same event row.
+- Starting follow uses the current modality selection, package argument and
+  connection; changing the selection through `observe` switches the server-side
+  source on the same connection and the new `selection` event appears in the
+  panel. Switching sessions, cancelling a session or unmounting aborts the
+  stream and clears stream state.
+
+*Evidence.* `ui/src/pages/SessionsPage.test.tsx` streams selection → state
+snapshot → selection change → logs snapshot through the mocked SSE response,
+asserts one follow connection carries both selected modalities, and checks all
+events render. The full UI suite passes (64 files, 460 tests), strings/parity,
+changed-file lint, `tsc --noEmit` and production build pass; the live restarted
+scenario serves the updated bundle. Live SSE follow on the restarted API with
+host-desktop session `4d1768e8-792a-43e8-8df2-9c60aedc6eaa` emitted a
+`selection ["state"]` event then a `state` snapshot on the same connection; the
+verification session was cancelled afterward.
+
+*Alternatives.* Use `EventSource`: rejected because it cannot carry the
+operator-generation guard or abort a generation-scoped request and its
+automatic reconnect can loop on pre-stream validation errors. Poll `observe`:
+rejected because it duplicates observations, misses change/gap events and does
+not exercise the switchable stream topology. Keep live follow CLI-only:
+rejected because interactive human/operator steering and live observation are
+the same session surface.
+
+*Gaps.* Remote step-hook batching still requires a configured reachable
+`DEVICE_CONTROL_REMOTE_STEP_HOOK_BASE_URL`; live model-switching measures the
+session runtime variant rather than a remote LLM provider swap; upstream
+external benchmark adapters still require operator installation. Owner:
+Device Control runtime/benchmark and deployment teams.
+
+### D-157 — Runtime switching is revision-guarded and operable from Studio (2026-12-24)
+
+*Context.* D-149 exposed `SwitchAgentSessionRuntime` as a persisted runtime
+change and described it as revision-guarded, but the input carried no expected
+revision and the service never compared it with the stored snapshot. Studio
+also could not switch runtime settings or inspect the session event timeline,
+so live configuration changes were CLI/API-only.
+
+*Decision.*
+- Require `expected_revision` on `AgentSessionRuntimeInput` and enforce it
+  inside the session lock before validating or mutating runtime state. A
+  missing revision is rejected before any mutation; a stale revision returns
+  the same `ErrAgentSessionStale` (HTTP 409 `agent_session_stale`) used by
+  action batches, skills and delegated runs. CLI `agent-session runtime`
+  resolves the current revision unless `--expected-revision` is supplied and
+  sends it with the switch; the live architecture model-switching harness
+  passes the snapshot revision it already read.
+- Studio `/sessions` now shows the current runtime (`variant ·
+  observation_preference · planning_mode`), edits all three fields with
+  declared bounded selects, and sends the switch with the session's current
+  revision. Success updates the session cache, refreshes the skill projection
+  and shows the `runtime_switched` event; failures use the normal error
+  surface (including stale-revision conflicts).
+- Studio renders the session event timeline from the session snapshot (latest
+  50 events, sequence/type/timestamp plus expandable detail JSON). Polling
+  while a delegated run is active and every mutation update keep the timeline
+  current without a second stream.
+
+*Evidence.* Control tests cover missing/stale revisions leaving runtime state
+unchanged, successful revision-guarded switch, retained state and event
+recording; handler tests cover 400/409 error codes; CLI test verifies the
+runtime command reads and sends the current revision; UI tests cover switching
+variant/observation preference/planning mode with the current revision and
+showing the runtime event. Full API suite, full CLI suite (after primitive
+evidence refresh), full UI suite 64 files/461 tests, strings/parity, lint,
+`tsc --noEmit` and production build pass. Live verification on restarted API:
+session `7f2bbd39-1778-4755-bcc6-c9544bc1ce7e` rejected missing revision 400
+and stale revision 409, accepted CLI switch to `alternate / image-first /
+direct`, retained goal/context and recorded `runtime_switched`; the served
+Studio bundle contains the updated runtime controls. Verification session was
+cancelled afterward.
+
+*Alternatives.* Keep revision optional: rejected because the operation would
+silently overwrite a concurrently changed session, contradicting its contract.
+Add a separate Studio-only revision check: rejected because the control plane
+must own the revision guard for every caller. Stream session events over a
+second SSE connection: deferred; the snapshot plus active-run polling already
+carries the same durable events with less connection complexity.
+
+*Gaps.* Remote step-hook batching still requires a configured reachable
+`DEVICE_CONTROL_REMOTE_STEP_HOOK_BASE_URL`; live model-switching measures the
+session runtime variant/planning configuration rather than a remote LLM
+provider swap; upstream external benchmark adapters still require operator
+installation. Owner: Device Control runtime/benchmark and deployment teams.
+
+### D-158 — Declared optimization spaces and Studio search runner (2026-12-24)
+
+*Context.* The optimizer, search-space validation, structural graph variants and
+early-stop engine existed, but a Studio operator had to hand-compose controller
+arms. Search spaces were only discoverable as CLI files/requests, so the
+benchmark sandbox could launch a manual matrix but not a declared search.
+
+*Decision.*
+- Add `OptimizationSpace` declarations to the benchmark catalog
+  (`optimization_spaces`): each pairs a name/description and benchmark targets
+  with one normal `SearchSpace`. Catalog validation rejects duplicate ids,
+  unknown/unavailable benchmarks and malformed spaces, and normalizes each
+  space through the optimizer's existing validator; operator overlays can add
+  or replace presets like suites and task sets. Six built-in presets cover
+  observation polling, nested graph path plus structural topology variants,
+  typing input modes, offline 2048/minesweeper depth and delegation levels.
+- Expose `optimization_spaces` from `GET /api/v1/benchmarks`. CLI
+  `benchmark optimize` accepts `--preset <id>` (resolved from the catalog and
+  targeting the preset benchmarks unless `--benchmark` overrides) as an
+  alternative to `--space <file>`; both feed the same `POST
+  /api/v1/benchmarks/optimize` contract and early-stop engine.
+- Studio `/benchmarks` adds an **Optimization search** section built from the
+  declared catalog: choose a preset, see its base controller, dimension/variant
+  counts, sampler, candidate cap and target benchmarks, optionally edit the
+  selected space JSON under Advanced JSON, reuse the existing policy/workers/
+  seed/context fields, and start the search. The created experiment flows
+  through the existing SSE watch and comparison surfaces and records the
+  optimization summary for traceability.
+
+*Evidence.* Catalog tests validate every built-in preset, candidate generation,
+graph config resolution and fail-closed invalid declarations; handler tests
+assert the catalog surface; CLI tests resolve a preset from a served catalog and
+verify benchmark override; UI tests select the declared preset, submit the exact
+optimization request with policy and render the summary. Full API and CLI suites
+pass, UI suite 64 files/462 tests passes, changed UI lint, string parity,
+`tsc --noEmit` and production build pass. Live restarted API exposes six
+declared spaces (including `reaction-graph-topology` with one nested path
+dimension and two structural variants). CLI `benchmark optimize --preset
+2048-simulated-depth --min-trials 1 --max-trials 1 --seed 11` created experiment
+`cbb1869d-0335-4af1-8155-9228e07340ac`, which completed all three candidates
+validly with `max_moves` 80/120/160 producing metrics 128/128/256 and winner
+`simulated-policy-003`; the persisted optimization summary records the space id,
+dimensions and grid sampler. The served Studio bundle contains the optimization
+controls.
+
+*Alternatives.* Hardcode preset definitions in Studio: rejected because the
+catalog and optimizer would drift and overlays would not work. Add a separate
+optimization execution endpoint: rejected because `POST /benchmarks/optimize`
+already owns expansion, bounds and experiment creation. Generate nested
+per-node graph form widgets: deferred; the selected space JSON remains editable
+under Advanced JSON and is validated fail-closed by the API before trials.
+
+*Gaps.* Remote step-hook batching still requires a configured reachable
+`DEVICE_CONTROL_REMOTE_STEP_HOOK_BASE_URL`; live model-switching measures the
+session runtime configuration rather than a remote LLM provider swap; upstream
+external benchmark adapters still require operator installation. Owner: Device
+Control runtime/benchmark and deployment teams.
+
+### D-159 — Schema-generated nested agent-graph editor (2026-12-24)
+
+*Context.* D-147 made flat controller options schema-generated, but graph
+controllers still exposed the whole topology as one JSON textarea. Graph
+components were discoverable only by description, not by config-field schema,
+so Studio operators had to hand-author node ids, inputs, types and config for
+every topology change.
+
+*Decision.*
+- Add `framegraph.FieldInfo` metadata (`name`, `description`, `type` in
+  string/integer/number/boolean/enum/json, optional `values`, `default`,
+  `multiline`) and expose `fields` on `graph_components` and
+  `live_graph_components`. Shared frame components own one metadata definition;
+  benchmark and live vocabularies reuse it and add their own node fields.
+- Add `Option.Format` (`graph` or `live-graph`) to controller option metadata
+  so the UI chooses an editor from declared data rather than an option-name
+  branch. Graph-browser `graph` declares `graph`; agent-session `graph`
+  declares `live-graph`.
+- Extract the shared schema field control into
+  `ui/src/components/AgentGraphEditor.tsx`/`ui/src/lib/schemaField.ts`.
+  Studio renders graph options as an output-node select and ordered node cards
+  with id, type, inputs and schema-generated config fields, add/remove node
+  controls, component descriptions and preserved unknown node keys. The raw
+  graph JSON editor remains under Advanced JSON as the escape hatch for
+  guards, composite fields and exact patches. Runtime validation remains with
+  the existing component handlers and gates.
+
+*Evidence.* Framegraph, benchmark and control schema tests assert coherent
+field metadata and option formats; the catalog handler exposes 20 benchmark
+components (16 with fields) and 22 live components (17 with fields). UI test
+composes a graph-browser topology through the nested editor, edits a node
+config integer and submits the exact graph document. Full API and CLI suites,
+UI 64 files/463 tests, changed-file lint, string parity, `tsc --noEmit` and
+production build pass. Live restarted API serves the metadata and graph option
+formats; the served Studio bundle contains the nested editor controls.
+Verification stopped at metadata/bundle live checks because connected device
+targets were unreachable in this window.
+
+*Alternatives.* Hardcode per-component forms in Studio: rejected because new
+graph components would require UI changes and drift from the runtime.
+Recursive widgets for every nested array/map (regions, predicates, rules):
+deferred; those fields are declared as `json` with descriptions and validated
+by the API, while the node/topology structure and scalar config are generated.
+
+*Gaps.* Graph component fields of type `json` (for example detector regions,
+color predicates, router rules and live policy rules) still use JSON textareas
+rather than recursive structured editors. Remote step-hook batching still
+requires a configured reachable `DEVICE_CONTROL_REMOTE_STEP_HOOK_BASE_URL`;
+live model-switching measures the session runtime configuration rather than a
+remote LLM provider swap; upstream external benchmark adapters still require
+operator installation. Owner: Device Control runtime/benchmark and deployment
+teams.
+
+### D-160 — Recursive structured graph fields for objects, arrays and maps (2026-12-24)
+
+*Context.* D-159 made node topology and scalar graph config schema-generated,
+but important composite fields (color predicates, detector regions, OCR/action
+points, router rules, conditions and live key maps) were still declared as
+`json` textareas. Operators could add nodes without editing raw topology, yet
+common perception and routing configuration still required JSON.
+
+*Decision.*
+- Extend `framegraph.FieldInfo` with recursive `object`, `array` and `map`
+  types backed by `fields` (object properties) and `item` (array element or map
+  value schema). Add shared metadata helpers (`ColorPredicateField`,
+  `NumberArrayField`, `StringArrayField`, `ConditionField`, `RouterRulesField`)
+  and `ValidateFieldInfo` recursive metadata validation.
+- Declare real composite schemas: detector predicates (all 12 thresholds),
+  color regions with center/offsets/min_matches, numeric ROI/click/focus points,
+  transformer field lists, router rule arrays, declarative conditions and live
+  `bridge.plan.key_map` maps. Free-form plan/default payloads remain `json`.
+- Studio renders recursive fields through `SchemaValueEditor`: object property
+  grids, ordered array item cards with add/remove, and map key/value rows with
+  add/rename/remove. Unknown keys are preserved, array items get typed defaults,
+  and scalar controls reuse the existing schema-generated input family. The
+  whole-graph Advanced JSON fallback remains.
+
+*Evidence.* Go schema validation now recursively checks every built-in
+benchmark/live graph component; UI tests edit nested color predicate values,
+add a region, append center coordinates and edit min_matches through form
+controls, and edit a live `bridge.plan.key_map` map through the live-graph
+format. Full API and CLI suites pass; UI 64 files/465 tests, changed-file lint,
+string parity, `tsc --noEmit` and production build pass. Live restarted API
+serves `detector.color.regions` as array<object>, `predicate` with 12 nested
+integers, `router.rule.rules` as array<object>, live `bridge.plan.key_map` as
+map<string> and `policy.rules.rules` as array<object>; served Studio bundle
+contains the recursive editor labels. Only the Moto G7 was reachable (degraded)
+and no managed browser target was available for a live graph-browser trial.
+
+*Alternatives.* Stop at scalar node config and leave predicates/regions as
+JSON: rejected because those are the most frequently varied perception fields.
+Build component-specific predicate/region editors: rejected because the same
+recursive schema vocabulary covers routers, conditions, maps and future
+components. Recursive schemas with arbitrary runtime inference: rejected;
+metadata is declared and validated with the components.
+
+*Gaps.* Free-form plan payloads and arbitrary operator JSON remain JSON
+editors. Remote batch step-hook batching still requires a configured reachable
+`DEVICE_CONTROL_REMOTE_STEP_HOOK_BASE_URL`; live model-switching measures the
+session runtime configuration rather than a remote LLM provider swap; upstream
+external benchmark adapters still require operator installation. Owner: Device
+Control runtime/benchmark and deployment teams.
+
+### D-161 — Gateway inference-profile switching in the runtime and model-switching harness (2026-12-24)
+
+*Context.* D-149's runtime switch and D-159/D-160's graph editor left one
+architectural gap: Device Control always requested the gateway confidentiality
+profile `local-only` and had no caller-owned way to choose a locality/cost
+stance during a live session or model-switching benchmark. Provider/model
+selection correctly belongs to AI Gateway, so Device Control must not accept
+concrete model/provider names; it can only forward a bounded caller profile.
+
+*Decision.*
+- Add `inference_profile` to the bounded runtime vocabulary with values
+  `local-only` (default), `local-first`, `cheap-first` and `quality-first`.
+  `routecapture.Runtime` validates it; `flows.AgentRuntimeOptions` carries it
+  per run; `GatewayPlanner` maps it into the generated gateway `RunRequest`
+  `Profile` and records the requested profile in `AgentInferenceEvidence`. AI
+  Gateway still owns candidate resolution, provider/model choice, privacy,
+  consent and spend enforcement.
+- Persist it in `AgentSessionRuntime`, require/retain it through revision-guarded
+  `SwitchAgentSessionRuntime`, and support it as a delegated run default and
+  explicit run field with conflict rejection against route-selected runtimes.
+  Emit it in `runtime_switched`/`run_started` evidence. Add the controller
+  option metadata, route-runtime mapping, device-benchmark request/evidence
+  propagation and CLI flags on `agent-session run`, `agent-session runtime`
+  and `benchmark run`.
+- Studio `/sessions` displays the current profile, edits it with bounded
+  select values and sends it in the revision-guarded runtime switch; benchmark
+  route runtime cards display a selected route's profile. The live
+  `model-switching` harness now switches both runtime variant and gateway
+  inference profile mid-task, requires a profile switch, and records
+  `from_inference_profile`, `to_inference_profile` and `profile_switched`.
+
+*Evidence.* Flows tests verify each profile maps to the matching gateway enum
+and evidence; routecapture/route-runtime tests validate mapping and rejection;
+control tests cover invalid profile rejection, persisted switch retention and
+delegated-run defaults; benchmark tests cover live profile-switch evidence;
+CLI/UI tests submit the new field. Full API and CLI suites, UI 64 files/465
+tests, lint, string parity, `tsc --noEmit`, production build and refreshed
+CLI primitive evidence pass. Live restarted API exposes the agent-session
+`inference_profile` option; session `809a31ff-236a-4330-a089-b829b7fab747`
+switched from `primary/local-only/semantic-first/automatic` to
+`alternate/local-first/image-first/direct` with goal retained and a
+`runtime_switched` event, then cancelled; session
+`1867b5b6-1ae9-43af-a781-de2646583533` rejected `remote-only` with HTTP 400 and
+the vocabulary error; the served Studio bundle contains the profile controls.
+
+*Alternatives.* Accept arbitrary model/provider/endpoint strings in Device
+Control: rejected because it bypasses gateway routing, privacy and spend
+authority. Hardcode profile switching in the benchmark only: rejected because
+live sessions and route-selected runs need the same bounded stance. Claim a
+provider/model swap from the profile switch: rejected; the gateway may resolve
+different profiles to the same local model, and selected provider/model remains
+gateway evidence.
+
+*Gaps.* A live planner inference call under a switched profile is not yet part
+of the `model-switching` trial (forwarding is covered by planner tests); the
+benchmark still measures the real session/profile transition and state
+retention. Remote step-hook batching still requires a configured reachable
+`DEVICE_CONTROL_REMOTE_STEP_HOOK_BASE_URL`; upstream external benchmark
+adapters still require operator installation. Owner: Device Control
+runtime/benchmark and AI Gateway teams.
+
+### D-162 — Live gateway planner probe in sessions and the model-switching harness (2026-12-24)
+
+*Context.* D-161 added the caller-owned `inference_profile` and exposed it in
+runtime switching, but the live `model-switching` architecture harness only
+switched session configuration and observed/acted; it never made a real
+inference call under the switched profile, so gateway provider/model/privacy
+evidence was verified only by unit tests.
+
+*Decision.*
+- Add `Service.ProbeAgentSessionPlanner` (`AgentSessionPlannerProbe`): one
+  bounded gateway planner call using the session's persisted runtime
+  `inference_profile` with a minimal non-actuating `AgentWorld` (one harmless
+  declared `wait` step). It returns the validated plan and the planner
+  `AgentInferenceEvidence` (profile, role, provider, model, privacy
+  class/provenance, provider calls, usage and cost) without changing session
+  revision or action history. AI Gateway still owns provider/model selection,
+  privacy, consent and spend enforcement.
+- Expose `POST /api/v1/agent-sessions/{id}/plan` and CLI
+  `agent-session plan <id>` as an operator check of a live session's planner
+  path.
+- Extend `LiveSessionBackend` (`ProbeArchitecturePlanner`),
+  `ControlLiveSessionBackend`, and the live `model-switching` harness: after
+  the runtime variant + profile switch, run one real planner probe and require
+  `planner_profile_matched`, `planner_gateway_call_verified`,
+  `planner_provider_verified` (non-empty provider/model),
+  `planner_privacy_verified` (confidential) and `planner_verified`.
+- Make the live `model-switching` harness observe the declared fallback channel
+  when the preference's channel is unavailable (for example, semantics on the
+  desktop) while recording `observations`, `observation_fallbacks` and
+  `observation_fallback_reason`; `disable_fallback` remains strict.
+
+*Evidence.* Control, handler, benchmark and CLI tests cover the probe,
+runtime-profile forwarding, non-actuation, channel fallback, strict failure and
+profile-mismatch rejection; full API and CLI suites pass. Live restarted API:
+session `4a83e05a-c9dc-480c-a6a9-8405d9379e4b` probed at `local-only` then
+switched to `local-first` and probed again — both returned
+`device-control.plan`, provider `ollama`, model `qwen3.5:4b`, provider calls 1,
+privacy `PRIVACY_CLASS_CONFIDENTIAL`, cost 0, validated `goal_met` plan (1.29s
+then 370ms); `agent-session plan` returned the same evidence. Live
+`model-switching` experiment `e5db2be9-88e2-47b3-9f86-c5352e6fe07b` passed:
+valid 1/1, 6 actions, metric 419.64ms, session
+`96b41653-4f37-46a6-a8fe-6b68449bc828`, profiles local-only→local-first,
+`planner_verified=true`, provider `ollama`/`qwen3.5:4b`, 425 input/7 output
+tokens, cost 0, privacy confidential, 2 semantics→state observation fallbacks.
+
+*Alternatives.* Running a full agent action under the switched profile inside
+the harness: rejected because it would enlarge the trial surface and mix
+planner validation with device actuation; the minimal non-actuating probe is
+deterministic and bounded. Treating missing gateway evidence as a soft warning:
+rejected because the benchmark is meant to prove the profile actually reaches
+the gateway. Requiring both declared observation channels on every device:
+rejected because it hides genuine capability gaps instead of using the declared
+fallback; strict mode still fails closed.
+
+*Gaps.* The probe goal asks for a non-actuating goal-complete verdict rather
+than planning a task step, so it validates gateway profile/provider/privacy
+plumbing, not planning quality. Concrete provider/model swaps still depend on
+gateway candidates, credentials and consent. Remote batch step-hook batching
+still requires a configured reachable
+`DEVICE_CONTROL_REMOTE_STEP_HOOK_BASE_URL`; upstream external benchmark
+adapters still require operator installation. Owner: Device Control
+runtime/benchmark and AI Gateway teams.
+
+### D-163 — Session planner probe plans against the live session world (2026-12-24)
+
+*Context.* D-162 proved the switched gateway profile reaches AI Gateway, but
+the probe used a static goal-complete world, so it validated gateway plumbing
+rather than live session planning. The session probe should answer "what
+would the planner do next?" from the session's actual goal, state, semantics,
+declared steps and steering, without actuating or changing revision.
+
+*Decision.*
+- `ProbeAgentSessionPlanner` now builds a read-only live world: refresh or
+  resolve the session device, read the declared executable step kinds from the
+  device strategy, read state on the selected transport (falling back to device
+  state), observe semantics when the declared capability is available, include
+  pending steering and preserve TV D-pad context. Without a frame it excludes
+  coordinate `tap`; `semantic-target` requires semantics or a frame; `observe`
+  is excluded so the probe returns one next plan.
+- Add `ProbeAgentSessionPlannerInput` with an optional `goal` override. The
+  default wraps the session goal to make the non-actuating check explicit; an
+  explicit goal is used as-is. The probe returns goal, offered step kinds,
+  state/semantics observation facts, steering count, context error, validated
+  plan and gateway evidence without changing session revision or history.
+- Expose the optional `{"goal"}` body on `POST /api/v1/agent-sessions/{id}/plan`
+  and CLI `agent-session plan <id> [--goal <text>]`.
+- The live `model-switching` harness calls the probe with a deterministic
+  planning-check goal and requires `planner_context_verified` (live state or
+  semantics observed) in addition to the gateway profile/provider/privacy
+  evidence, recording goal, step kinds, state/semantics facts, steering count
+  and context error.
+
+*Evidence.* Control/handler/benchmark/CLI tests cover live-context world
+construction, non-actuation, goal override, context fields and model-switching
+evidence requirements; full API and CLI suites pass. Live session
+`f5e95d69-d60e-4741-b088-489bf5405bef` (desktop, goal "Open the Settings
+application and enable dark mode") probed with `--goal "Wait for the screen to
+settle"`: state observed, step kinds `[wait, key]`, validated plan `wait`,
+profile local-only then local-first, provider ollama, model qwen3.5:4b, 1
+provider call, `PRIVACY_CLASS_CONFIDENTIAL`, cost 0. Live model-switching
+experiment `d04b0171-d82e-480c-a855-404e6705190c` passed 1/1 trial on desktop
+(6 actions, 461.43ms, `planner_context_verified=true`, state observed,
+semantics unavailable, steering count 1, step kinds `[wait,key]`, plan `wait`,
+local-only→local-first, 2 semantics→state fallbacks). Live Moto G7 experiment
+`88fda81e-01af-49aa-b364-611a40f68bb2` passed 1/1 trial (6 actions, 7535.74ms,
+0 fallbacks, observations semantics 2/state 4, `planner_context_verified=true`,
+state and semantics observed with 1 element, plan `goal_met`, local-only→
+local-first, session `978b3944-14a2-49a5-9bd3-fcc39815004f`). Free-form
+task-goal probes with qwen3.5:4b returned malformed plans (`key` with an action,
+`tap` without a point) and correctly failed validation, exposing honest model
+schema-adherence quality rather than masking it.
+
+*Alternatives.* Keeping the static goal-complete world: rejected because it
+could not surface live planning quality. Executing the planned action: rejected
+because the probe must remain read-only and revision-safe. Requiring the
+harness to accept arbitrary malformed model output: rejected; the harness uses
+the deterministic non-actuating check goal and still requires a validated plan.
+
+*Gaps.* Default free-form session-goal planning quality depends on the gateway
+model's schema adherence (qwen3.5:4b failed some arbitrary task goals; callers
+can pass a bounded `--goal` for a deterministic check). Concrete provider/model
+swaps remain gateway-owned; remote step-hook batching still requires a
+configured reachable `DEVICE_CONTROL_REMOTE_STEP_HOOK_BASE_URL`; upstream
+external benchmark adapters require operator installation. Owner: Device
+Control runtime/benchmark and AI Gateway teams.
+
+### D-164 — Canonical planner world-prompt ordering (2026-12-24)
+
+*Context.* D-163 exposed that qwen3.5:4b sometimes returned malformed plans
+for real session goals (for example `step_kind=key` with an `action` field).
+Isolation showed the failure was deterministic for a serialized world but
+disappeared when the same world JSON used alphabetically sorted object keys;
+the local model is sensitive to prompt field order. Planner prompts should be
+canonical and stable across serialization changes rather than tied to Go
+struct field order.
+
+*Decision.* Add `encodeAgentWorldPrompt` in `flows`: marshal the `AgentWorld`,
+decode with `json.Decoder.UseNumber()` to preserve numeric precision, and
+re-marshal so object keys are alphabetically sorted at every level before the
+world becomes planner prompt text. `GatewayPlanner` uses this canonical
+encoding; validation, frame digesting, size limits, privacy provenance and
+gateway request shape are unchanged. Add a test asserting canonical key order
+and round-trip world decoding.
+
+*Evidence.* Flow tests verify canonical prompt order and round-trip decoding;
+full API and CLI suites pass. Live default session-goal probes on desktop
+session `39051ff3-f9a5-4be2-898d-339e6a7ac67e` now return validated plans for
+the default goal ("Open the Settings application and enable dark mode" →
+`wait`), `--goal "Go back to the previous screen"` → `wait`, and `--goal
+"Report whether the current screen already shows the Settings application"` →
+`goal_met`; each used local-only, provider ollama, model qwen3.5:4b,
+`PRIVACY_CLASS_CONFIDENTIAL`, 1 provider call and cost 0. Live Moto G7 session
+`861ca0b4-f403-4243-a153-2964ede3f6e1` probed the default goal at local-only
+and then local-first: state and semantics observed (1 element, 15 declared
+step kinds), validated `goal_met` plan, provider ollama/qwen3.5:4b, 1199 input/7
+output tokens, cost 0. Live model-switching experiment
+`5de3faae-1edc-4b5e-a1ad-678f8a9c0aef` passed 1/1 trial on desktop (6 actions,
+471.97ms, `planner_verified=true`, `planner_context_verified=true`, local-only
+→ local-first, 445 input/7 output tokens, cost 0).
+
+*Alternatives.* Reordering `AgentWorld` struct fields: rejected because field
+order remains fragile across future fields and still relies on Go serialization
+details. Retrying malformed planner output: tested against the live model and
+found unreliable; canonical prompt encoding fixes the deterministic order
+sensitivity directly. Changing AI Gateway provider/model selection: out of
+Device Control authority; provider/model selection remains gateway-owned.
+
+*Gaps.* Small local models may still produce malformed plans for some prompts;
+the probe surfaces validation failures honestly and the model-switching
+harness uses a deterministic planning-check goal. Concrete provider/model swaps
+remain gateway-owned; remote step-hook batching still requires a configured
+reachable `DEVICE_CONTROL_REMOTE_STEP_HOOK_BASE_URL`; upstream external
+benchmark adapters require operator installation. Owner: Device Control
+runtime/benchmark and AI Gateway teams.
+
+### D-165 — Isolated ephemeral managed browser target per benchmark worker (2026-12-24)
+
+*Context.* The benchmark runner opens one managed browser session per worker
+slot so concurrent trials never share navigation or input. The production
+`ManagedBrowserFactory` reused one fixed request ID (`benchmarks-playground`),
+so a second worker received the same target and failed `Claim` with
+`browser target already has a driver`; live two-worker graph-browser evidence
+showed one arm failing before its trial while the other ran. The target
+profiles also accumulated after experiments.
+
+*Decision.* Add `browsertargets.Service.Remove(ctx, owner, id)` as an internal
+lifecycle hook that refuses claimed targets, closes the live browser, deletes
+the persisted profile and drops retained history. `ManagedBrowserFactory.Open`
+derives a unique bounded request ID per call, retires the target on claim or
+viewport failure, and `managedBrowserSession.Close` releases then removes the
+target. The factory now depends on a narrow `managedBrowserTargets` interface,
+keeping production wired to `*browsertargets.Service` while allowing a
+concurrency-aware fake in tests. Target naming/options and the workspace target
+HTTP contract are unchanged.
+
+*Evidence.* New tests cover parallel `ManagedBrowserFactory.Open` calls getting
+distinct targets, release+removal on close, target retirement when claim fails,
+and `Remove` refusing claimed targets while retiring idle targets and history.
+Full API suite passes. Live verification on the restarted API: managed browser
+target opened through the Web Console workspace proxy; single-worker
+graph-browser 2048 heuristic experiment
+`dcd01246-e97b-40fc-95a0-87c9f0c0a857` passed 1/1 (80 actions, 128 tile,
+730 ms, 109.6 actions/s, all five graph nodes 80 executions/0 errors); two-arm
+two-worker experiment `7fa168a0-c5ba-4464-9f34-7b1dfe82f4ab` ran both arms
+concurrently (30 actions each, 32 tile, ~331–335 ms, ~90 actions/s) with no
+claim collision and no ephemeral targets left in the workspace target list.
+
+*Alternatives.* Serializing browser trials: rejected because it disables
+parallel arm screening and early-stopping throughput. Keeping a persistent
+benchmark profile and pooling workers by target: rejected because it adds
+worker-affinity state and leaves stale workspace browsers. Deleting targets via
+the HTTP workspace contract: rejected because target lifecycle stays internal
+to the benchmark service and the owner-facing workspace surface must not lose
+browser profiles unexpectedly.
+
+*Gaps.* Remote step-hook batching still requires a reachable configured
+`DEVICE_CONTROL_REMOTE_STEP_HOOK_BASE_URL` plus a trusted node with
+`device-control:read`; upstream external benchmark adapters require operator
+installation; concrete provider/model swaps remain AI Gateway-owned. Small
+local models may still return malformed plans for some prompts (probes surface
+validation honestly). Owner: Device Control runtime/benchmark and AI Gateway
+teams.
+
+### D-166 — Managed-browser perception graph qualification and truthful typing timing (2026-12-24)
+
+*Context.* With D-165's isolated ephemeral browser targets, the live
+managed-browser graph-browser path could be qualified. Reaction-time, typing and
+optimization trials exposed a benchmark measurement defect: the typing fixture
+started its timer on the first input event and clamped elapsed time to 1 ms, so
+a single whole-text insertion reported 10,762–12,468 WPM and made text versus
+per-key input modes incomparable.
+
+*Decision.* Start the typing fixture timer when the fixture boots, before the
+input listener, and never reset it on first input so end-to-end observation,
+dispatch and input time are included in WPM. Keep the existing elapsed_ms
+details and accuracy calculation. Share one `graphBrowserFixtureSummary` string
+for graph-browser unsupported-fixture errors so Gate/Execute messages stay
+aligned with the supported fixture set. Add a fixture regression test asserting
+the timer is initialized at fixture start and not reset on first input.
+
+*Evidence.* Full API suite passes. Live on the restarted API over a managed
+browser target: reaction-time frame graph `e98d06b7-7421-41cb-a9a1-8343de83b043`
+passed 1/1 (30 ms, 395 zero-error ticks, 4 nodes, 0 inference); typing-test OCR
+graph `41af81e8-6e19-4c67-9240-cd92c5fcc9bd` passed 1/1 (2260.95 WPM, 224 ms,
+1 tick, 4 nodes, 0 errors); two-worker typing modes experiment
+`6388adee-1c8f-4ac5-a020-efaa40809eb1` ran text mode 5454.55 WPM (2 actions,
+111 ms) and keys mode 3715.17 WPM (51 actions, 150 ms) concurrently; declared
+`reaction-graph-topology` optimization ran 4/4 candidate variants over 2
+workers (medians 26.4–70.4 ms, all target_met) with no leftover ephemeral
+targets. The earlier 10k+ WPM figures in D-107/PERFORMANCE are superseded as
+timer-clamp artifacts.
+
+*Alternatives.* Measuring from first focus only: rejected because reading and
+observation latency is part of computer-use throughput. Keeping the timer
+clamp: rejected because single-action paste makes WPM unbounded. Disabling
+whole-text insertion: rejected because agents legitimately use typed insertion
+and both modes should remain measurable.
+
+*Gaps.* Remote step-hook batching still needs a configured reachable
+`DEVICE_CONTROL_REMOTE_STEP_HOOK_BASE_URL` plus a trusted node with
+`device-control:read`; upstream external benchmark adapters require operator
+installation; concrete provider/model swaps remain AI Gateway-owned. Small
+local models may still return malformed planner plans for some prompts. Owner:
+Device Control runtime/benchmark and AI Gateway teams.
+
+### D-167 — Bounded corrective planner retry and failed-probe evidence (2026-12-24)
+
+*Context.* Live planner probes on qwen3.5:4b were returning malformed contract
+responses for some goals (for example a `key` step with no value, or a `wait`
+with an object schema placeholder). `GatewayPlanner` failed immediately after
+one gateway call, so a session probe or agent turn could not recover from a
+small-model JSON/field mistake, and `agent-session plan` returned only a plain
+400 error without the attempt/validation evidence.
+
+*Decision.* Keep gateway/transport failures fail-closed without retry, but retry
+one successful gateway response that fails typed plan decoding or
+`ValidateAgentPlan`. The retry appends a bounded correction turn with the exact
+validation error, declared step kinds and rejected JSON (bounded to
+`maxAgentPlanCorrectionBytes`); the original instruction/schema stay unchanged.
+Evidence adds `planner_attempts` and `validation_errors` and aggregates
+`provider_calls_made`, input/output tokens, cost/credits, gateway/latency
+milliseconds, and provider/model metadata across attempts. Typed decoding
+canonicalizes empty optional `wait` placeholders (empty object/array/string or
+a structural schema placeholder object) to an omitted settle value; non-wait
+fields and non-empty wait strings remain strict. Failed HTTP planner probes
+return the partial probe/evidence alongside the existing `agent_session_failed`
+error, and the live `model-switching` harness copies `planner_attempts` and
+`planner_validation_errors` into trial evidence.
+
+*Evidence.* Full API and CLI suites pass. New flow tests cover retry success
+with prompt correction and aggregated usage, two-attempt failure evidence,
+no-retry on gateway errors, and wait-placeholder normalization; handler tests
+cover failed probe evidence; benchmark tests cover model-switching evidence
+propagation. Live on the restarted API with session
+`2b135ea8-0975-4838-bcac-25b665040575` (`host-desktop`, ollama/qwen3.5:4b):
+the goal `Type hello into the focused field` failed first validation
+(`agent key requires a value and no action`), retried, and returned a validated
+`wait` plan in 988 ms with 2 provider calls, the validation error recorded,
+1,001 input / 36 output tokens, cost 0; goal/revision/action history were
+unchanged. The other four probe goals returned valid plans in one attempt.
+CLI `agent-session plan` showed the same `planner_attempts=2` evidence. Live
+model-switching experiment `6f0ad76e-8d71-47b1-922c-2be968e1999e` passed 1/1
+on `host-desktop` (6 actions, 638 ms, metric 431.135 ms, planner verified
+against live context, profile local-first, ollama/qwen3.5:4b).
+
+*Alternatives.* Retrying gateway errors indefinitely: rejected because
+transport/provider failures are not contract mistakes and would multiply cost
+without changing the outcome. Accepting malformed plans by guessing missing
+values: rejected because key/text/action values cannot be invented safely.
+Weakening the wait contract for arbitrary strings/numbers: rejected; only
+omitted-equivalent placeholders are canonicalized.
+
+*Gaps.* Small local models still make weak semantic choices or conservative
+waits for some goals (for example `Press the Enter key` returned `goal_met`);
+the retry fixes contract violations, not reasoning quality. Concrete
+provider/model swaps remain AI Gateway-owned; remote step-hook batching needs
+configured `DEVICE_CONTROL_REMOTE_STEP_HOOK_BASE_URL` and a trusted node with
+`device-control:read`; upstream external benchmark adapters require operator
+installation. Owner: Device Control runtime and AI Gateway teams.
+
+### D-168 — Declarative live planner decision-quality benchmark and guided prompt improvement (2026-12-24)
+
+*Context.* D-162/D-163/D-167 qualified gateway planner plumbing, live session
+world context and bounded contract retry, but those checks prove a plan is
+valid rather than semantically correct. Live D-167 probes already showed small
+local models choosing an unrelated `wait` or `goal_met` for explicit goals, and
+there was no objective metric for planner reasoning quality.
+
+*Decision.* Add the live-session-only `planner-quality` architecture harness and
+the `planner-decision-quality` benchmark in a `planner-quality` suite. Cases are
+catalog data (`architecture.cases`: `id`, `goal`, either `expect_goal_met` or
+`expect_step_kind`, optional `accept_actions`/`accept_values`). The harness
+probes every case through a new `LiveSessionBackend.ProbeArchitecturePlannerGoal`
+against the real session world and scores validated plans (`plan_quality_rate`),
+recording per-case plan, error/mismatch, observed state/semantics, attempts,
+validation errors, calls, tokens, cost and latency. Contract failures after the
+bounded planner retry remain zero-quality semantic failures when the gateway was
+reachable; gateway/transport errors fail the trial closed. Validation rejects
+empty/duplicate/ambiguous cases and rejects cases on other harnesses; Gate
+requires `transport=live-session` plus `device`. Using the new metric, clarify
+the planner instruction that wait/key requests are actions that must be performed
+before `goal_met=true`, and that `step_kind` must come only from the declared
+`step_kinds` list.
+
+*Evidence.* Full API and CLI suites pass; catalog, validation, fake-backend
+scoring and contract-vs-semantic failure tests cover the new harness. Live on
+the restarted API over `host-desktop` with local ollama/qwen3.5:4b, baseline
+experiment `01548e79-3045-4cb8-af3c-f70e0c009908` ran 1 trial in 1,697 ms with
+4 cases: `plan_quality_rate=0.25` (1/4; only already-complete passed), 0
+contract failures, 3 semantic mismatches, 4 calls, 1,746 input / 28 output
+tokens, cost 0. After the instruction clarification, experiment
+`8c5ba5f2-9903-4bf5-93bc-8a3751f68cfa` measured `plan_quality_rate=0.5` (2/4;
+settle-wait and already-complete passed), 1 contract failure (explicit-enter
+retry still returned `key` with an action), 1 semantic mismatch (timed-wait
+chose `wait` without `250`), 5 calls, 2,527 input / 67 output tokens, cost 0,
+2,703 ms. Follow-up live probes retained one-attempt validated `wait` plans for
+"Open the Settings application and enable dark mode" and "Go back to the
+previous screen" (about 440 ms each), validated `wait` for "Wait for the screen
+to settle" and recovered "Type hello into the focused field" on attempt 2;
+"Press the Enter key" now fails honestly on the malformed key retry instead of
+claiming `goal_met=true`. Live model-switching experiment
+`fcaad60d-1e0a-45a2-90b3-f2df8fafa71e` also passed 1/1 under the clarified
+instruction (6 actions, 851 ms, metric 628.561 ms, planner/context verified,
+1 attempt, local-first ollama/qwen3.5:4b). Catalog reports 40 benchmarks / 32 available / 9
+architecture benchmarks and exposes the `planner-quality` suite, harness and 4
+cases.
+
+*Alternatives.* Treating valid-but-wrong plans as passing: rejected because it
+hides reasoning failure behind contract success. Hard-coding expected answers
+in the harness: rejected; declared cases keep the evaluation data-driven.
+Calling the planner in-process without a session: rejected because the benchmark
+must test the live session world (state/semantics/step kinds) and persisted
+profile plumbing. Tuning without a measurement: rejected because the benchmark
+captured the baseline and verified the instruction change doubled semantic
+quality without regressing normal session goals.
+
+*Gaps.* Planner semantic quality remains 0.5 on qwen3.5:4b: key-value contract
+adherence after retry and instruction-following of numeric wait durations remain
+open; further prompt/model routing optimization can use this benchmark. Concrete
+provider/model swaps remain AI Gateway-owned; remote step-hook batching needs
+configured `DEVICE_CONTROL_REMOTE_STEP_HOOK_BASE_URL` and a trusted node with
+`device-control:read`; upstream external benchmark adapters require operator
+installation. Owner: Device Control runtime and AI Gateway teams.
+
+### D-169 — Declarative planner contract derived from step kinds and expanded decision-quality benchmark (2026-12-24)
+
+*Context.* D-168 measured planner semantic quality at 0.5 on local
+`ollama/qwen3.5:4b`. The remaining failures came from a static unconstrained
+JSON schema and prose-only guidance: models could invent undeclared step kinds,
+put a key name in `action` instead of `value`, or omit a requested wait
+duration. A direct gateway probe showed that deriving the schema enum and field
+descriptions from the declared step kinds, plus route-derived contract
+examples, removed those failures without weakening validation.
+
+*Decision.* Generate the planner's structured-output schema from
+`world.StepKinds`: `agentPlanSchema` emits a deduplicated `step_kind` enum and
+field descriptions for `goal_met`, `step_kind`, `action`, and `value`, staying
+inside gateway-supported schema keywords. `agentPlanInstruction` derives
+contract-valid examples from the declared operations' routes (wait, key, text,
+scroll-to, tap, semantic-target, observe), bounded to at most six examples and
+never adding benchmark-specific branches. The planner instruction now states
+the key/text/timed-wait value shapes explicitly. Validation remains unchanged
+and strict. Expand `planner-decision-quality` from four to nine declared cases:
+Enter, Tab and Escape key contracts, 250 ms and 1.5 s (1500 ms) waits, untimed
+wait, and two already-complete cases.
+
+*Evidence.* Flow tests cover schema enum generation, dynamic instruction
+examples, narrow declared-step schemas and validation of every generated
+example. Full API and CLI suites pass. Live on the restarted API over
+`host-desktop` with local `ollama/qwen3.5:4b`, experiment
+`14b38aa5-452c-4cae-a0ee-30ecc3a70cff` scored `plan_quality_rate=1.0` across
+3/3 trials on the original 4 cases (12/12, 4 calls and 2,678/53 tokens per
+trial, 0 contract/semantic/gateway failures). With the expanded 9 cases,
+experiment `7eb21cf8-d287-4e2b-847c-35b9dd8d9999` scored 1.0 across 3/3 trials
+(27/27, 9 calls and 6,028/123 tokens per trial, 0 failures, 4,409–4,609 ms
+wall, stopped on `target_met`). Direct session probes for Tab, Escape,
+1.5-second wait (`1500`), untimed wait, completion and normal goals all
+validated in one attempt. Live model-switching experiment
+`55eee0ec-6a51-4b36-b9c9-3ec740875df4` passed 1/1 (6 actions, 716 ms, metric
+527.575 ms, `planner_verified=true`, `planner_context_verified=true`, 1
+attempt, local-first).
+
+*Alternatives.* Keeping a static unconstrained schema and relying only on
+prompt wording: rejected because the model could still propose undeclared step
+kinds and field-shape errors. Adding conditional JSON Schema branches or
+post-processing model output into a different plan: rejected; the gateway
+schema subset is intentionally small and silently rewriting model intent would
+hide errors. Adding benchmark-specific prompt examples: rejected; examples are
+derived from the declared step-kind routes and validated by tests.
+
+*Gaps.* The live planner-quality benchmark currently exercises a
+`host-desktop` world whose offered steps are `wait` and `key`; richer live case
+sets for semantics/semantic-target, text, property/media and browser/Android
+worlds remain. Concrete provider/model swaps remain AI Gateway-owned; remote
+step-hook batching needs configured `DEVICE_CONTROL_REMOTE_STEP_HOOK_BASE_URL`
+and a trusted node with `device-control:read`; upstream external benchmark
+adapters require operator installation. Owner: Device Control runtime and AI
+Gateway teams.
+
+### D-170 — Isolated-target VLM and continuous-control qualification plus declared Flappy control space (2026-12-24)
+
+*Context.* D-165/D-166 isolated one ephemeral managed browser target per
+benchmark worker and qualified pixel perception, OCR and optimization paths,
+but VLM visual grounding and continuous-control graphs had only earlier
+managed-browser evidence, and Flappy reliability was noisy. D-168/D-169 also
+recorded continuous-control and VLM qualification as the next evidence gap.
+
+*Decision.* Qualify the existing declared VLM and continuous-control graph
+topologies through the D-165 isolated-target path, and make Flappy control
+tuning an explicit catalog searchable space, `flappy-control-topology`, over
+`deadband`, bird-tracker `horizon_ms` and `cooldown_ms` nested graph paths
+(8 grid candidates, max 8). The preset uses the same declared optimization
+machinery and isolated-worker experiment engine; no benchmark-specific runner
+branch or hard-coded tuning was added.
+
+*Evidence.* API catalog tests validate preset shape, target benchmark,
+dimensions and all 8 generated candidates through graph resolution; full API
+and CLI suites pass. Live on the restarted API over isolated ephemeral managed
+browser targets:
+- Pong continuous-control graph, experiment `206c278b-e3eb-46cb-8da9-76658efd9947`:
+  passed 1/1, 100% returns, 391 actions, 19,248 ms, 7 nodes with 0 errors.
+- Dino continuous-control graph, experiment `a01f850c-c6c6-4732-a90c-b371366ce0cb`:
+  passed 1/1, score 776, 28 actions, 5,896 ms, 7 nodes with 0 errors.
+- Flappy baseline, experiment `94a1b79f-56d0-42fa-ac31-93712433a0b0`: passed
+  4/5 (median 6 obstacles, 10,115–10,537 ms, 16–22 actions, 0 node errors; one
+  early collision at 3,896 ms), confirming residual stochastic variance.
+- `flappy-control-topology` optimization, experiment
+  `054add5f-0ca0-4cc6-9996-d66e072fa614`: all 8 candidates ran over 2 workers
+  with early stopping. Candidate `deadband=45, horizon_ms=40, cooldown_ms=50`
+  passed 2/2, stopped on `target_met`, median 6 obstacles; most alternatives
+  stopped `too_many_failures`.
+- Winner confirmation, experiment `246eefee-0ed2-4763-ba00-485678d136fd`: 4/5
+  passed (median 6 obstacles, 10,114–10,554 ms, 24–31 actions; one collision at
+  4 obstacles), showing parameter search alone does not eliminate the remaining
+  variance.
+- Local CUDA VLM started under the shared capacity ledger (`clm-935bb61e...`,
+  6,744 MiB free preflight, pid 207870) and stopped cleanly after trials.
+  Reaction-time VLM graph, experiment `d062795d-a7a1-4811-b7d9-29e6e254d4ff`:
+  3/3 passed, median reaction 225.2 ms (211.6/225.2/231.6 ms), 2 actions,
+  24–29 inference calls, 13,584–16,414 input / 144–174 output tokens, 0 node
+  errors. Aim-trainer VLM point graph, experiment
+  `79c3fb72-534e-4123-b227-b7d7d6892f30`: 3/3 passed, median 2.81 targets/s
+  (3.76/2.81/2.73), 11 actions/calls, 6,501/242 tokens per trial, 0 node errors.
+
+*Alternatives.* Treating the earlier single-trial Flappy pass as stable:
+rejected; repeated trials exposed real variance. Hard-coding a tuned Flappy
+graph without measurement: rejected; the catalog preset lets the optimizer
+produce and compare candidates with early stopping. Claiming parameter tuning
+solved reliability: rejected; the promoted candidate still passed 4/5, so the
+control-law/fixture-timing gap remains explicit.
+
+*Gaps.* Flappy continuous-control reliability remains about 80% (early
+collision on some randomized gap sequences); a gravity-aware/bounded-flap
+control law or fixture timing review is needed to close it. Planner-quality
+cases for richer worlds (semantics/semantic-target, text, property/media,
+browser/Android) remain undeclared. Concrete provider/model swaps remain AI
+Gateway-owned; remote step-hook batching needs configured
+`DEVICE_CONTROL_REMOTE_STEP_HOOK_BASE_URL` and a trusted node with
+`device-control:read`; upstream external benchmark adapters require operator
+installation. Owner: Device Control runtime and benchmark teams.
+
+### D-171 — Compact structured planner controls, deterministic semantics summary and ordered schema (2026-12-24)
+
+*Context.* D-170 left planner-quality coverage for richer device worlds open.
+Probing a real managed browser target (9 semantic controls; steps `wait`,
+`semantic-target`, `key`, `text`) exposed that local `qwen3.5:4b` returned
+`goal_met=true` for explicit goals such as activate, type, navigate, press and
+wait. Direct gateway probes isolated three prompt issues: raw semantic
+`elements` trees caused false completion, alphabetically sorted JSON-schema
+properties made the model put `action` inside `value`, and wall-clock
+`observed_at` in the semantics summary also correlated with false completion.
+
+*Decision.* Keep full semantics in runtime state for resolution/evidence, but
+project it for the planner prompt: `encodeAgentWorldPrompt` now derives a
+bounded, structured `available_controls` list (class, text, resource_id, ref,
+clickable, editable, focusable, focused, scrollable, selected, checked) for
+enabled actionable controls; replaces `semantics.elements` with a deterministic
+summary (`available`, `element_count`, `actionable_count`, `truncated`,
+`source`; no wall-clock timestamp); and `agentPlanSchema` emits properties in
+decision order (`goal_met`, `step_kind`, `action`, `value`) with the declared
+step enum. Validation remains strict and unchanged.
+
+*Evidence.* Flow tests cover structured control projection, disabled/static
+filtering, bounded cap (64), no raw elements in prompt, no `observed_at`, and
+ordered schema properties; full API and CLI suites pass. Live managed browser
+target `672fccb8-9260-5590-a9ab-fec4ad7493e5` (fixture page with 9 semantic
+controls) and session `10669fbe-27f0-4ead-9a05-1e48691c989c`, local-only
+`ollama/qwen3.5:4b`, all validated in one attempt: "Activate the Save changes
+button" → semantic-target Save changes (589 ms); "Type hello into the Search
+notes field" → text hello (511 ms); "Navigate to the Account page" →
+semantic-target Account (548 ms); "Press the Tab key now" → key Tab (627 ms);
+"Click the Enable dark mode control" → semantic-target Enable dark mode
+(536 ms); "Wait for the screen to settle" → wait (466 ms); "The Save changes
+button is visible; report completion without acting" → goal_met (452 ms).
+Host-desktop `planner-decision-quality` experiment
+`ca51f096-c159-40e0-a56a-55325ba3dfe1` still scored 1.0 across 3/3 trials
+(27/27, 0 failures); model-switching experiment
+`c7f2c9d1-1825-4e6d-a374-448f9666417e` passed 1/1 (6 actions, 809 ms, metric
+551.721 ms, planner/context verified).
+
+*Alternatives.* Keeping raw semantic elements and adding more prose: rejected;
+the model continued to equate visible controls with completed goals. Sending a
+compact string list only: rejected because editable/focused fields were lost
+and text goals became semantic-target guesses. Chronological or sorted schema
+properties: rejected because small-model field mapping drifted.
+
+*Gaps.* The browser rich-world planner checks are live probes against a local
+fixture page, not yet a declared reusable benchmark fixture; enriching the
+catalog/benchmark path remains. An attempted interactive `agent-session run` on
+the browser session failed after 30,101 ms with 0 actions, `planner_calls=1`,
+`inference_calls=2`; this exercised the separate semantic-option decision path
+(not the fixed `GatewayPlanner` prompt) and needs its own qualification. Flappy
+reliability (~80%), remote step-hook batching and external adapters remain as
+recorded in D-170. Owner: Device Control runtime and benchmark teams.
+
+### D-172 — Interactive semantic fallback, planner completion invariants and declared rich browser planner benchmark (2026-12-24)
+
+*Context.* D-171 left the interactive `agent-session run` failure on a rich
+managed browser world: run `f9baf0d0-32a7-45cc-8d06-227d01a7bc39` failed after
+30,101 ms with 0 actions, `planner_calls=1`, `inference_calls=2`. The agent
+record (`cbb58292-73d6-4f7d-81f6-a3413adf690e`) showed the semantic-option
+decision lease was refused (`decide.local.accurate`: `winnow:e4b` requires GPU
+but `ollaya` was running CPU) with `provider_calls_made=0`, after which the loop
+captured a frame and switched the planner to `device-control.visual-plan`; that
+call hung for the full 30 s planner timeout. The session summary also reported
+`error=""` because the failure existed only in a failed chapter. A follow-up
+live run showed repeated `Save changes` actions because the planner could not
+see non-actionable status text, and browser accessibility refs changed on every
+observation so snapshot-change detection always looked changed.
+
+*Decision.*
+1. Only a model-evaluated semantic abstention (`ProviderCallsMade > 0`) may
+   trigger a post-decision image fallback. Residency, gateway, policy or
+   deadline refusals fall through to the semantic planner without capturing a
+   frame or switching to the visual-plan role (`semanticDecisionAllowsImageFallback`).
+2. The live agent and non-actuating planner probe share
+   `agentOfferedPlannerSteps`: omit `observe` when model planning owns the turn,
+   omit coordinate `tap` when no frame is captured, and omit `semantic-target`
+   when complete semantics or a frame is unavailable.
+3. Planner prompts include a bounded deterministic `visible_text` projection of
+   non-actionable readable semantics (max 32 lines, 160 runes each, deduped,
+   redacted text excluded) so the planner can recognize action results such as
+   `Status: saved`. The instruction states visible text/control presence is not
+   proof an action goal is complete and prefers `semantic-target` over `tap`.
+   `validateAgentWorldPlan` rejects `goal_met=true` for imperative action goals
+   before any action has been performed, retrying once with the exact contract
+   correction; explicit report/no-action goals remain one-call completions.
+4. `SemanticSnapshotFingerprint` identifies screen content for agent history
+   while ignoring transport-ephemeral refs, layout bounds and volatile focus,
+   restoring repeated-action blocking on ref-based browser transports.
+5. Session run summaries and `run_finished` events surface the failed chapter
+   message (`agentRunFailureMessage`) instead of an empty error.
+6. The rich browser planner world is now a declared reusable benchmark fixture:
+   embedded `fixtures/rich-browser.html` is served at
+   `/benchmarks/playground/fixture/rich-browser`; `ArchitectureSpec.Fixture`
+   declares fixture-backed architecture benchmarks; `ArchitectureRunner` opens
+   one isolated managed browser target, navigates the fixture page, resolves its
+   `browser:<uuid>` device selector for the live session, and retires the target
+   after the trial. The catalog declares `rich-browser-planner-quality` (9
+   goal cases) and suite `rich-browser-planner-quality`.
+
+*Evidence.* Flow/control/benchmark tests cover refusal/abstention fallback,
+visible-text projection/bounds/redaction, action-goal completion retry,
+fingerprint stability, fixture serving, fixture runner open/navigate/retire,
+and remove duplicate probe/live step filtering. Full API and CLI suites pass.
+Live gate: before the fix run `f9baf0d0-32a7-45cc-8d06-227d01a7bc39` failed at
+30,101 ms with 0 actions; after the fix session
+`e00dbb46-9cc7-40c4-91a6-5f6aea5be638` run
+`8a8d4b68-7fdc-4f0a-840b-8f3acb095970` completed 1/1 semantic-target action in
+1,776 ms across 2 planner calls, observed `Status: saved`, and planner-reported
+`goal_met` on iteration 2 (session state `unverified` because no independent
+terminal assertion was supplied). Declared benchmark experiment
+`0c1bd26c-3fc0-452e-9877-eacce8bd513a` (`rich-browser-planner-quality`,
+`transport=live-session`, 3 trials) scored 9/9 on all 3 trials
+(`plan_quality_rate=1.0`, `target_met`; 5,628–6,625 ms per trial, 1 validation
+retry in trial 1, 0 cost micros) with distinct isolated targets retired afterward.
+Host-desktop `planner-decision-quality` experiment
+`45421f04-76a0-4b20-872a-7bee49c7f554` remained 1.0 (3/3 trials, 27/27, 0
+validation errors); model-switching experiment
+`d648d600-76b3-48ff-be37-b797381f54e3` passed 1/1 (6 actions, 714 ms, metric
+501.805 ms, planner/context verified).
+
+*Alternatives.* Keeping image fallback for every non-selection: rejected;
+infrastructure refusals must not escalate to a slower visual role. Relying on
+prompt wording alone for completion: rejected; small local models falsely
+completed imperative goals when status text was visible, so a deterministic
+world-level invariant is retained as defense in depth. Dropping visible text to
+avoid false completion: rejected; without status content the agent repeated
+actions and could not recognize results. Hardcoding a benchmark-only fixture
+server: rejected; fixture pages are embedded and served by the existing public
+playground module, and architecture benchmarks declare their fixture by name.
+
+*Gaps.* Browser action runs without a terminal assertion remain honestly
+`unverified`; a fixture or app control that exposes selected/checked terminal
+state is needed for `completed`/`goal_verified` runs on browser targets. Flappy
+reliability (~80%), remote step-hook batching (`DEVICE_CONTROL_REMOTE_STEP_HOOK_BASE_URL`
+plus a trusted `device-control:read` node) and upstream external adapters remain
+as recorded in D-170/D-171. The `decide.local.accurate` residency role still
+requires GPU; CPU-only local deployments intentionally fall through to the
+semantic planner. Owner: Device Control runtime and benchmark teams.
+
+### D-173 — Verified browser selection outcome, stale-frame tracker fix and Flappy control reliability (2026-12-24)
+
+*Context.* D-172 closed the rich-browser planner fixture but left two gaps:
+browser agent runs without a terminal assertion stayed `unverified`, and
+Flappy continuous control remained ~80% reliable. Live diagnostics on the
+Flappy graph showed the control loop polling at ~11 ms while managed-browser
+frames refreshed only every ~60 ms. Treating repeated identical frames as fresh
+zero-motion samples collapsed tracker velocity and made prediction unreliable;
+tight deadbands/cooldowns then re-fired on stale observations or missed a flap
+before the corridor edge. The offline deterministic simulator initially used a
+different PRNG implementation and did not expose this timing issue.
+
+*Decision.*
+1. Add a native selectable listbox (`role=option`, `aria-selected`) to the
+   declared rich browser fixture and a 10th planner case (`select-workspace`,
+   goal "Select the Team workspace.", accepted action "Team workspace").
+   Managed-browser accessibility already maps `aria-selected` to
+   `SemanticElement.Selected`; the existing `expect_selected` operator
+   assertion now qualifies independently verified browser completion
+   (`goal_verified=true`, state `completed`). No new branch or assertion type
+   was required.
+2. `tracker.linear` now treats repeated identical observations within
+   `stale_ms` as the same frame: it keeps its last-change timestamp and
+   velocity instead of decaying velocity against a zero-motion sample. After
+   `stale_ms` without change, velocity resets to zero. This keeps velocity
+   estimates from slow compositor frames and lets bounded look-ahead prediction
+   work against real capture latency. `samples` counts fresh observations.
+3. Add two declarative continuous-control primitives: `detector.gap.skip`
+   selects a later visible gap (e.g. lookahead), and `policy.control` accepts an
+   optional third `tracker.linear` preview input with bounded `preview_bias`
+   that shifts the target toward the next target. Both are config-driven and
+   fail-closed; the default Flappy preset remains a two-tracker search.
+4. Retune the declared `flappy-control-topology` preset base topology for the
+   measured ~60 ms observation cadence: `gap after_x=156`, bird tracker
+   `smoothing=1.0`/`horizon_ms=40`, `policy.control` `deadband=30`,
+   `actuator=predicted`, `cooldown_ms=80`. Search dimensions remain deadband
+   `[30,40]`, bird-tracker horizon `[40,80]` and cooldown `[60,80]` (8 grid
+   candidates).
+
+*Evidence.* Full API and CLI suites pass. Live browser agent session
+`ecca5fa0-e495-4565-911c-12a26c37c620` run
+`3c48e277-d209-4a33-bc0d-b5a344a97034` against managed target
+`d4d3157c-e1fc-5053-b886-4267f0e1c2c1` (fixture page): state `completed`,
+`goal_verified=true`, 1/1 semantic-target action in 745 ms, 1 planner call,
+chapter `operator-specified selected control "Team workspace" independently
+observed`, fresh semantics `Team workspace selected=true`. Re-qualified
+`rich-browser-planner-quality` experiment
+`c743d5ed-08ad-4af2-867b-9e904cea7df9`: 3/3 trials at 10/10 cases,
+`plan_quality_rate=1.0`, `target_met`, isolated targets retired.
+Live `benchmark optimize --preset flappy-control-topology` experiment
+`5d6a5acd-6fd7-488c-b2e9-d360f41756c4` ran 8 arms over 2 workers, 3 trials per
+arm: 7 arms passed 3/3 (`target_met`), one arm passed 2/3, total 23/24
+(95.8%). Fresh confirmation experiment
+`88091974-e3a9-4c92-9b87-93d55878dbd3` (preset base arm, 6 new trials) passed
+6/6 (`target_met`, median 6 obstacles, 9.9–10.3 s, 17–26 actions, zero cost),
+for 29/30 (96.7%) across both runs versus the prior 4/5 (~80%) baseline.
+
+*Alternatives.* Raising only `deadband`/cooldown: rejected as a patch; it
+still acts on stale or decaying velocity. Treating duplicate observations as
+fresh zero-motion samples: rejected; it destroys predicted actuator position
+under the real compositor cadence. Hardcoding Flappy gravity or bird position
+in Go: rejected; the controller stays declarative and fixture-agnostic.
+Changing browser frame capture infrastructure in this slice: deferred; the
+tracker fix makes stale-frame control correct and measurable while preserving
+the existing capture path. Using the preview tracker in the default preset:
+not selected by measured evidence; retained as an optional declarative
+primitive for architectures that want lookahead.
+
+*Gaps.* Rare extreme gap transitions can still collide under ~60 ms capture
+latency (1/24 optimization trial and 0/6 confirmation); residual risk is
+reported honestly rather than hidden. Remote step-hook batching still needs
+an operator-granted `device-control:read` node and
+`DEVICE_CONTROL_REMOTE_STEP_HOOK_BASE_URL`; external suites still require
+operator adapters/setup; concrete remote provider/model swaps remain AI
+Gateway-owned. Owner: Device Control runtime and benchmark teams.
+
+### D-174 — Multi-step browser agent progress, editable focus and visible-text completion verification (2026-12-24)
+
+*Context.* D-173 made single-control browser runs independently verifiable, but
+a live multi-step workflow ("Select the Team workspace, type hello into Search
+notes, and activate Save changes.") failed in three revealing ways. First,
+`AgentHistory` recorded a `text` step without the typed value, so the planner
+could not recognize that the text step was already performed and repeated it.
+Second, selecting the workspace option moved browser focus; `text` only sends
+keys to the focused element, while `semantic-target` rejected editable controls
+even though the declared `type-into-control` skill composes `semantic-target`
+→ `wait` → `text`. Third, the planner had no deterministic guard against
+repeating text or typing without a focused field, and no terminal assertion
+existed for a workflow status/outcome line.
+
+*Decision.*
+1. Record `key`, `text` and timed `wait` operands in `AgentHistory.Target` and
+   tell the planner that history lists completed actions, that multi-part goals
+   take one unmet action per turn, and that editing a visible field requires
+   focusing it with `semantic-target` before `text`.
+2. Allow `semantic-target` on enabled editable controls when they are clickable
+   or focusable, in both agent target validation and the browser semantic-ref
+   path. This removes the contradiction with the `type-into-control` skill;
+   policy label checks still apply. The planner rejects `text` when complete
+   semantics show no focused editable control, with one bounded corrective
+   retry.
+3. Reject an exact repeated `text` action (and a repeated `semantic-target`
+   whose snapshot did not change) in world-plan validation so the planner gets
+   a typed correction instead of looping on an unobserved no-op.
+4. Add a fourth mutually exclusive operator terminal assertion,
+   `VisibleText` (`agent-session run --expect-text` / JSON `expect_text`),
+   which requires exactly one non-redacted semantic element matching the
+   normalized expected text in a complete snapshot. The rich browser fixture
+   now exposes an `Outcome:` status updated on save from the actual selected
+   workspace and note DOM state. The planner-quality case formerly expecting a
+   bare `text` decision now checks the correct first action: focusing the
+   Search notes field with `semantic-target`.
+
+*Evidence.* Full API and CLI suites pass. Live managed-browser session
+`5c3d9e39-c33a-4852-8e37-2564364ad263`, run
+`34ba0219-309c-4e40-99fc-19607dcb6dca`, target
+`ac5de07a-b5c0-55fc-9a11-e5e9b5995a74`: state `completed`,
+`goal_verified=true`, 4 actions/4 planner calls in 5,045 ms; both typed
+corrections fired once (focus required; repeated text rejected) and the final
+chapter observed `Outcome: Team workspace saved with note hello`. Fresh
+semantics matched `Team workspace selected=true`, focused Save changes, and the
+exact outcome text. `rich-browser-planner-quality` experiment
+`1b198964-13c5-41fb-b6a5-df80c006e2d4` scored 10/10 on 3/3 trials
+(`plan_quality_rate=1.0`, `target_met`, 5.4–5.7 s per trial, zero failures).
+Earlier live baselines in the same turn showed history-only progress still
+typed repeatedly (failed budget), and editability without focus/precondition
+validation still looped with text sent to an unfocused page.
+
+*Alternatives.* Hardcoding workflow-specific planner branches for the fixture:
+rejected; the fixes are generic history, focus, preconditions and semantic text
+assertion. Allowing `text` to guess a field when nothing is focused: rejected;
+silent misdirected typing is unsafe and hides focus defects. Making `text`
+itself focus a target in the same action: deferred; explicit focus then type
+matches the declared skill contract and keeps each step independently verified.
+Changing the planner-quality fixture case to accept either focus or text:
+rejected; after the focus precondition, focusing the field is the one correct
+safe next plan.
+
+*Gaps.* The Connect protobuf `agent start` parity gap and direct browser-target
+resolution gap were closed by D-175. Remote step-hook batching, external
+adapters and concrete remote provider/model swaps retain their earlier
+blockers. Owner: Device Control runtime and benchmark teams.
+
+### D-175 — Shared-proto visible-text assertion and direct agent-start target resolution (2026-12-26)
+
+*Context.* D-174 added the visible-text terminal assertion to the JSON agent
+start path and `agent-session run`, but the shared Connect proto and
+`device-control agent start` CLI lacked `expect_text`. Live qualification also
+showed that direct `agent start browser:<uuid>` failed on a fresh managed target
+because the direct start handler did not resolve the operator-owned browser
+target into the device inventory; creating a session first happened to
+register it, masking the gap.
+
+*Decision.*
+1. Add `string expect_text = 14` to `StartAgentRequest`, regenerate all proto
+   outputs through `packages/proto`, map it through `agentConnect` into
+   `AgentOutcomeAssertions.VisibleText`, expose `--expect-text` on
+   `device-control agent start`, and refresh the CLI manifest and primitive
+   evidence.
+2. Add `operator.LocalOwner(ctx)` returning the local operator partition only
+   when the request context already carries verified local-operator proof. The
+   direct HTTP handler uses `operator.Authorize(r)` and the Connect handler uses
+   this verified local-owner check.
+3. Resolve the operator-owned device through `ResolveSessionDevice` before
+   starting a direct agent run. This registers or refreshes managed browser
+   targets and the local desktop through the same owner-scoped path sessions
+   use; unverified callers keep their previous no-owner behavior.
+
+*Evidence.* `make -C packages/proto verify-committed-gen` passes. Live on the
+restarted API (`build_identity` `sha256:c9b1dab76ffa29388`), a fresh managed
+browser target `a779f060-32ed-5014-bb80-b57b5aeaba7b` (no session
+pre-registration) ran `device-control agent start --expect-text "Outcome: Team
+workspace saved with note hello"`: agent `f02ad9f3-a436-43e9-a20c-e71f52d7f20e`
+reached `completed`, `goal_verified=true`, 4/4 actions, 4 planner calls,
+9,974 ms, with both bounded planner corrections and exact final semantics. Full
+CLI suite and all changed API packages pass. The full API run has one unrelated
+pre-existing failure in `api/browser/services/workflow` because the shared
+credential provider is unavailable on this host (`credential provider is not
+implemented on this host`) before workflow logic executes.
+
+*Alternatives.* Requiring a throwaway session to register a browser target
+before `agent start`: rejected; direct agent start should resolve its own
+operator-scoped target. Trusting a caller-supplied owner header: rejected;
+`LocalOwner` requires existing verified local context. Adding only a CLI flag
+without the shared proto field: rejected; the typed wire contract is the
+source of truth.
+
+*Gaps.* Remote step-hook batching still needs an operator-granted
+`device-control:read` node plus `DEVICE_CONTROL_REMOTE_STEP_HOOK_BASE_URL`;
+external suites require operator adapters/setup; concrete remote provider/model
+swaps remain AI Gateway-owned. Owner: Device Control runtime and benchmark
+teams.
+
 ## Superseded Decisions
 
 | Date | Superseded choice | Current decision |

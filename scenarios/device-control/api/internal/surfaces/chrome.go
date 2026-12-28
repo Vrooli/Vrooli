@@ -1,7 +1,6 @@
 package surfaces
 
 import (
-	"context"
 	"net/http"
 	"os"
 	"strings"
@@ -16,9 +15,7 @@ func (s *service) extensions(_ http.ResponseWriter, q request) (any, error) {
 	items := browserextension.OwnerCatalog(
 		q.Context(),
 		cliutil.ResolveRepoRoot(),
-		func(ctx context.Context, scenario string) (string, error) {
-			return discovery.ResolveScenarioURL(ctx, scenario, discovery.UIPortKey)
-		},
+		discovery.DefaultResolver().OwnerUIResolver(q.Request),
 	)
 	return map[string]any{"extensions": items}, nil
 }

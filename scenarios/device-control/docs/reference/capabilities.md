@@ -520,7 +520,7 @@ The **Agent** column describes what a planner can propose. A dash means the oper
 |---|---|---|---|---|
 | `observe` | `screenshot` | Observe | — | Visible screen, Preview |
 | `screenshot` | `screenshot` | — | — | Visible screen |
-| `wait` | Bounded `settle_ms` | — | — | Preview, Retry |
+| `wait` | Bounded `settle_ms` | Flow | — | Preview, Retry |
 | `assert-frame-different` | `screenshot` and two captures | — | — | Assertion, Preview |
 | `assert-foreground` | `StateReader` and package name | — | — | Visible screen, Assertion, Preview, Retry |
 | `semantic-target` | `input` with `tap` and either `semantic-tree` or `screenshot` | Flow | — | Visible screen |

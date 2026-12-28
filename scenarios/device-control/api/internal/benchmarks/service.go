@@ -9,6 +9,7 @@ import (
 	"os"
 	"runtime"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -113,6 +114,7 @@ type Service struct {
 	Now           func() time.Time
 	LocalVLM      *LocalVLMManager
 	AgentSessions DeviceAgentBackend
+	LiveSessions  LiveSessionBackend
 
 	mu   sync.Mutex
 	live map[string]*liveExperiment
@@ -148,6 +150,16 @@ func NewService(catalog Catalog, oracle *PlaygroundOracle, browser ScriptedBrows
 
 func (s *Service) timestamp() string {
 	return s.Now().UTC().Format(time.RFC3339Nano)
+}
+
+// experimentRunContext keeps the creating caller's authority and operator
+// provenance for an asynchronous experiment while detaching its lifetime from
+// the HTTP request. It never adds authority the request did not already hold.
+func experimentRunContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return context.WithCancel(context.WithoutCancel(ctx))
 }
 
 // CreateExperiment validates and starts an asynchronous experiment. baseURL
@@ -220,7 +232,11 @@ func (s *Service) createExperiment(ctx context.Context, owner, baseURL string, r
 			})
 		}
 	}
-	runCtx, cancel := context.WithCancel(context.Background())
+	// Continue the operator's request authority (including a local operator
+	// marker) into the asynchronous experiment without inheriting request
+	// cancellation. A remote or signed caller keeps its own narrower identity,
+	// so this never elevates an unauthenticated caller to the local desktop.
+	runCtx, cancel := experimentRunContext(ctx)
 	live := &liveExperiment{
 		experiment: exp, subscribers: map[chan Event]struct{}{},
 		done: make(chan struct{}), cancel: cancel,
@@ -236,7 +252,7 @@ func (s *Service) createExperiment(ctx context.Context, owner, baseURL string, r
 		close(live.done)
 		return Experiment{}, fmt.Errorf("persist benchmark experiment: %w", err)
 	}
-	runner := &CompositeRunner{External: &ExternalCommandRunner{}}
+	runner := &CompositeRunner{External: &ExternalCommandRunner{}, Architecture: &ArchitectureRunner{LiveSessions: s.LiveSessions, Browser: s.Browser, BaseURL: baseURL, Owner: owner}}
 	if needsBrowser {
 		runner.Scripted = &ScriptedRunner{
 			Oracle: s.Oracle, Browser: s.Browser, BaseURL: baseURL, Owner: owner,
@@ -309,6 +325,13 @@ func (s *Service) publish(live *liveExperiment, event Event) {
 		subscribers = append(subscribers, subscriber)
 	}
 	live.mu.Unlock()
+	// Checkpoint the ledger after every event so a process crash or interrupted
+	// run still replays the events that actually happened after restart.
+	if err := s.persist(live, nil); err != nil {
+		live.mu.Lock()
+		live.experiment.Error = appendError(live.experiment.Error, "persist event: "+err.Error())
+		live.mu.Unlock()
+	}
 	for _, subscriber := range subscribers {
 		select {
 		case subscriber <- event:
@@ -490,7 +513,10 @@ func (s *Service) CancelExperiment(id string) (bool, error) {
 }
 
 // Subscribe returns already-produced events and a live channel. The channel
-// closes after experiment_finished or cancellation.
+// closes after experiment_finished or cancellation. For a completed or
+// interrupted experiment whose runner is no longer live in this process, the
+// persisted event ledger is replayed from sequence after+1; only a legacy row
+// with no stored events falls back to one synthetic experiment_state event.
 func (s *Service) Subscribe(ctx context.Context, id string, after int64) ([]Event, <-chan Event, error) {
 	s.mu.Lock()
 	live := s.live[id]
@@ -502,6 +528,22 @@ func (s *Service) Subscribe(ctx context.Context, id string, after int64) ([]Even
 		}
 		if !found {
 			return nil, nil, sql.ErrNoRows
+		}
+		events, err := s.storedEvents(ctx, id)
+		if err != nil {
+			return nil, nil, err
+		}
+		if len(events) > 0 {
+			backlog := make([]Event, 0, len(events))
+			for _, event := range events {
+				if event.Sequence > after {
+					backlog = append(backlog, event)
+				}
+			}
+			return backlog, closedEvents(), nil
+		}
+		if after >= 1 {
+			return []Event{}, closedEvents(), nil
 		}
 		synthetic := []Event{{Sequence: 1, Type: "experiment_state", ExperimentID: id, Message: exp.Status}}
 		return synthetic, closedEvents(), nil
@@ -522,6 +564,31 @@ func (s *Service) Subscribe(ctx context.Context, id string, after int64) ([]Even
 	ch := make(chan Event, 64)
 	live.subscribers[ch] = struct{}{}
 	return backlog, ch, nil
+}
+
+// storedEvents reads the persisted event ledger for an experiment. A missing
+// or malformed ledger is treated as empty so legacy rows stay readable through
+// the honest synthetic state event path.
+func (s *Service) storedEvents(ctx context.Context, id string) ([]Event, error) {
+	if s.DB == nil {
+		return nil, nil
+	}
+	var raw string
+	err := s.DB.QueryRowContext(ctx, `SELECT events_json FROM device_control_benchmark_experiments WHERE id=?`, id).Scan(&raw)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(raw) == "" || strings.TrimSpace(raw) == "null" {
+		return nil, nil
+	}
+	var events []Event
+	if err := json.Unmarshal([]byte(raw), &events); err != nil {
+		return nil, nil
+	}
+	return events, nil
 }
 
 func closedEvents() <-chan Event {

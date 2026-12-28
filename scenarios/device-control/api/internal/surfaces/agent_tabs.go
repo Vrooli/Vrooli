@@ -25,7 +25,8 @@ type AgentTabs interface {
 	ReleaseOperatorTab(owner, id, token string) error
 	TakeOperatorTab(owner, id, expectedControlID string) (agentaccess.OperatorTab, error)
 	OperatorTabInput(ctx context.Context, owner, id, token string, in agentaccess.TabInput) error
-	NavigateOperatorTab(ctx context.Context, owner, id, token, address string, operation driver.HistoryNavigation) (string, error)
+	NavigateOperatorTab(ctx context.Context, owner, id, token, address string, operation driver.HistoryNavigation, entryID string) (string, error)
+	OperatorNavigationHistory(ctx context.Context, owner, id, token string) (*driver.NavigationHistory, error)
 	CloseOperatorTab(ctx context.Context, owner, id string) error
 }
 
@@ -126,11 +127,11 @@ func (s *service) agentTabFrame(w http.ResponseWriter, q request) (any, error) {
 	return nil, nil
 }
 
-func (s *service) agentTabNavigate(q request, address string, operation driver.HistoryNavigation) (any, error) {
+func (s *service) agentTabNavigate(q request, address string, operation driver.HistoryNavigation, entryID string) (any, error) {
 	if q.token == "" {
 		return nil, browsertargets.ErrLease
 	}
-	current, err := s.agentTabs.NavigateOperatorTab(q.Context(), q.owner, q.id, q.token, address, operation)
+	current, err := s.agentTabs.NavigateOperatorTab(q.Context(), q.owner, q.id, q.token, address, operation, entryID)
 	if err != nil {
 		return nil, err
 	}

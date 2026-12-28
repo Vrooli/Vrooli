@@ -4,9 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"net/http"
 	"strings"
 
+	browserextension "github.com/vrooli/vrooli/packages/browserextension-go"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/internal/sessionpermission"
 )
 
@@ -55,6 +57,7 @@ func (s *Session) ManagedExtensionRequest(ctx context.Context, ownerID, leaseID,
 		http.MethodPost + " /extensions/reload":    "load",
 		http.MethodPost + " /extensions/unload":    "load",
 		http.MethodPost + " /extensions/validate":  "load",
+		http.MethodPost + " /extensions/action":    "load",
 		http.MethodGet + " /extensions/inventory":  "inventory",
 		http.MethodPost + " /extensions/inventory": "inventory",
 	}
@@ -164,4 +167,80 @@ func containsExtensionPermission(allowed []string, requested string) bool {
 		}
 	}
 	return false
+}
+
+// FirstPartyExtensions snapshots the last verified lifecycle receipts. Live
+// permission evidence is available only through the broker inventory.
+func (s *Session) FirstPartyExtensions() map[string]string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if s.terminal != nil {
+		return nil
+	}
+	return maps.Clone(s.firstPartyExtensions)
+}
+
+func (s *Session) RecordExtensionState(id, digest, version string, enabled bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.firstPartyExtensions, id)
+	if !enabled {
+		return
+	}
+	for _, release := range browserextension.InHouseExtensions {
+		if release.ID == id && release.BuildID != "" && digest == release.ArtifactSHA256 && version == release.Version {
+			if s.firstPartyExtensions == nil {
+				s.firstPartyExtensions = make(map[string]string)
+			}
+			s.firstPartyExtensions[id] = version
+			return
+		}
+	}
+}
+
+// WorkspaceExtensions is the private target owner's startup hook. Workspace
+// installs do not grant agent lifecycle, control or inventory permissions.
+type WorkspaceExtensions interface {
+	WorkspaceExtensionAction(context.Context, *Session, string, string, map[string]any, func(context.Context, []byte) (*http.Response, error)) (json.RawMessage, error)
+	ProvisionWorkspace(context.Context, *Session, func(context.Context, []byte) (*http.Response, error)) error
+	FinalizeClosedSession(context.Context, string) error
+}
+
+func workspaceExtensionPins() map[string]string {
+	pins := make(map[string]string)
+	for _, release := range browserextension.InHouseExtensions {
+		if release.BuildID != "" && release.ArtifactSHA256 != "" {
+			pins[release.ID] = release.ArtifactSHA256
+		}
+	}
+	return pins
+}
+
+func (s *Session) installWorkspaceExtension(ctx context.Context, body []byte) (*http.Response, error) {
+	return s.workspaceExtensionRequest(ctx, "/extensions/install", "", body)
+}
+
+func (s *Session) WorkspaceExtensionAction(ctx context.Context, id, action string, args map[string]any) (json.RawMessage, error) {
+	if s.workspaceExtensions == nil || s.FirstPartyExtensions()[id] == "" {
+		return nil, sessionpermission.ErrDenied
+	}
+	return s.workspaceExtensions.WorkspaceExtensionAction(ctx, s, id, action, args, func(ctx context.Context, body []byte) (*http.Response, error) {
+		return s.workspaceExtensionRequest(ctx, "/extensions/action", id, body)
+	})
+}
+
+func (s *Session) workspaceExtensionRequest(ctx context.Context, suffix, id string, body []byte) (*http.Response, error) {
+	s.mu.RLock()
+	allowed := s.workspaceExtensions != nil && s.permissionProfile == nil && s.terminal == nil && s.browserBackend == "managed" && !s.appTarget
+	s.mu.RUnlock()
+	var req struct {
+		Artifact struct {
+			ID     string `json:"extension_id"`
+			Digest string `json:"artifact_sha256"`
+		} `json:"artifact"`
+	}
+	if !allowed || json.Unmarshal(body, &req) != nil || (id != "" && id != req.Artifact.ID) || req.Artifact.Digest == "" || workspaceExtensionPins()[req.Artifact.ID] != req.Artifact.Digest {
+		return nil, sessionpermission.ErrDenied
+	}
+	return s.client.SessionRouteRequest(ctx, s.id, s.executionID, s.leaseID, http.MethodPost, suffix, body, nil)
 }

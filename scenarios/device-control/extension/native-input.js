@@ -23,6 +23,14 @@ function controlAllowed(lease) {
 
 const targetActions = new Set(['click', 'type', 'focus', 'hover']);
 
+// Human input is addressed to the displayed document. Agent keyboard and
+// scroll commands can also address the focused page without a preview.
+function requiresPreview(action) {
+  return !targetActions.has(action.type) &&
+    (!['press_key', 'insert_text', 'scroll'].includes(action.type) ||
+      Boolean(action.url || action.viewport_width || action.viewport_height));
+}
+
 function validateInput(action, frame) {
   const { type, selector, value, x = 0, y = 0, delta_x: dx = 0, delta_y: dy = 0 } = action;
   if (action.ref !== undefined) {
@@ -31,9 +39,7 @@ function validateInput(action, frame) {
   } else if (targetActions.has(type)) {
     if (typeof selector !== 'string' || !selector || selector.length > 2048 ||
         selector.trim().startsWith('@bas-')) return 'selector_invalid';
-  } else if (type === 'press_key' || type === 'insert_text') {
-    // Focused-field keyboard input does not depend on a preview frame.
-  } else if (type !== 'scroll' || action.url || action.viewport_width || action.viewport_height) {
+  } else if (requiresPreview(action)) {
     if (!frame || action.url !== frame.url || action.viewport_width !== frame.width ||
         action.viewport_height !== frame.height || !Number.isInteger(x) || !Number.isInteger(y) ||
         x < 0 || y < 0 || x >= frame.width || y >= frame.height) return 'invalid_preview_input';
@@ -58,7 +64,7 @@ async function nativeInput(lease, tab, action, present) {
   const { type, x = 0, y = 0 } = action;
   const { ref } = action;
   const selector = targetActions.has(type) ? action.selector : undefined;
-  const frame = targetActions.has(type) || type === 'press_key' || type === 'insert_text' || (type === 'scroll' && !action.url) ? undefined : lease.previewFrame;
+  const frame = requiresPreview(action) ? lease.previewFrame : undefined;
   const invalid = validateInput(action, frame);
   if (invalid) return invalid;
   const socket = lease.socket;
@@ -160,6 +166,9 @@ async function nativeInput(lease, tab, action, present) {
         // document or a replacement connection after revocation.
         if (lease.debuggerReady === attachment && current()) {
           await dispatch('Input.dispatchMouseEvent', { ...at, button, clickCount, type: 'mouseReleased', buttons: 0 });
+          // A successful release may itself navigate and retire the document.
+          // Retain its coordinates only for the same live spectator channel.
+          if (type === 'click' && controlAllowed(lease) && lease.socket === socket) present?.(contact('click', result));
         } else {
           throw new Error('Control ended.');
         }
@@ -172,7 +181,7 @@ async function nativeInput(lease, tab, action, present) {
     // Enter text once. Splitting a field value to animate it would produce
     // additional input events on the site and expose the typing length.
     if (type === 'type') present({ kind: 'typing' });
-    if (type === 'click') present(contact('click', result));
+
     if (type === 'hover') present(contact('move', result));
     if (type === 'scroll') present(contact('scroll', result));
   }

@@ -30,6 +30,7 @@ type remoteFlowExecution struct {
 	publish        bool
 	workspaceOwner string
 	workspaceActor string
+	stepHook       *remoteStepHookTarget
 }
 
 // runRemoteFlow executes a multi-step flow on the trusted node that hosts the
@@ -107,7 +108,7 @@ func (s *Service) executeRemoteFlow(ctx context.Context, flow Flow, deviceID, ac
 	if err != nil {
 		return RunResult{}, err
 	}
-	args, err := remoteFlowArgs(record, encoded, actor, token, exec.confirmed)
+	args, err := remoteFlowArgs(record, encoded, actor, token, exec.confirmed, exec.stepHook)
 	if err != nil {
 		return RunResult{}, err
 	}
@@ -176,7 +177,7 @@ func encodeRemoteFlow(flow Flow) (string, error) {
 	return base64.RawURLEncoding.EncodeToString(raw), nil
 }
 
-func remoteFlowArgs(record devicedomain.Record, encoded, actor, leaseToken string, confirmed bool) ([]string, error) {
+func remoteFlowArgs(record devicedomain.Record, encoded, actor, leaseToken string, confirmed bool, stepHook *remoteStepHookTarget) ([]string, error) {
 	identity := strings.TrimSpace(remoteDeviceIdentity(record))
 	if identity == "" {
 		return nil, fmt.Errorf("remote flow requires a stable cross-node device identity")
@@ -184,6 +185,14 @@ func remoteFlowArgs(record devicedomain.Record, encoded, actor, leaseToken strin
 	args := []string{"--encoded-flow", encoded, "--device", identity, "--actor", actor, "--lease", leaseToken}
 	if confirmed {
 		args = append(args, "--confirmed")
+	}
+	if stepHook != nil {
+		url := strings.TrimSpace(stepHook.URL)
+		token := strings.TrimSpace(stepHook.Token)
+		if url == "" || token == "" {
+			return nil, fmt.Errorf("remote flow step hook requires a URL and token")
+		}
+		args = append(args, "--step-hook-url", url, "--step-hook-token", token)
 	}
 	return append(args, "--json"), nil
 }

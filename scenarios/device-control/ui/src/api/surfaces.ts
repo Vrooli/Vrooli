@@ -1,3 +1,5 @@
+import { openSession, type PopupResult, type BrowserExtensionOption } from "../../../extension-client/availability";
+export type { BrowserExtensionOption } from "../../../extension-client/availability";
 import { useQuery } from "@tanstack/react-query";
 import { request, requestRaw, studioResponse } from "./client";
 import { restrictPreviews } from "../app/previews";
@@ -32,6 +34,7 @@ export interface Surface {
   expires_at?: string;
   pending_agent?: { request_id: string; run_id: string; expires_at: string };
   snapshot_interval_ms?: number;
+  managed_extensions?: Record<string, string>;
   provider?: BrowserProvider | "chrome";
   connection_issue?: string;
   restore_failed?: boolean;
@@ -142,7 +145,7 @@ export type Input = (
   | { type: "property"; property: string; value: string | number | boolean; transport?: string }
 ) & { expected_input_source?: string };
 
-export type Navigation = { url: string } | { operation: "go-back" | "go-forward" | "reload" };
+export type Navigation = { operation: "traverse"; entryId: string } | { url: string } | { operation: "go-back" | "go-forward" | "reload" };
 export interface AndroidGuest {
   available: boolean;
   reason?: string;
@@ -285,6 +288,15 @@ export function useComputers() {
   });
 }
 
+// The computer this service runs on, which the linked roster leaves out.
+export function useLocalComputer() {
+  return useQuery({
+    queryKey: ["local-computer"],
+    queryFn: ({ signal }) => request<{ node_id?: string; surface_id?: string }>(root + "/desktop/local", { signal }),
+    retry: false,
+  });
+}
+
 export function desktopURL(origin: string, destination?: { node: string } | { link: true }) {
   const peer = scenarioOrigin(origin, "web-console");
   if (!peer) throw new Error("Workspace unavailable");
@@ -298,20 +310,6 @@ export function setupDesktop(confirmed: boolean, signal: AbortSignal) {
     root + "/desktop/setup",
     confirmed ? { method: "POST", body: JSON.stringify({ confirmed: true }), signal } : { signal },
   );
-}
-
-export interface BrowserExtensionOption {
-  id: string;
-  name: string;
-  description?: string;
-  version?: string;
-  scenario?: string;
-  permissions: string[];
-  host_permissions: string[];
-  icon?: string;
-  interface_url?: string;
-  interface_label?: string;
-  connected?: boolean;
 }
 
 export const browserExtensions = (signal?: AbortSignal) =>
@@ -333,6 +331,23 @@ export function useSurfaces() {
     refetchInterval: ({ state }) => (state.data?.discovery_pending ? 2000 : 15000),
     retry: false,
   });
+}
+
+// Match the hosted browser launcher's prerequisites. A saved project alone
+// cannot start a session until this installation has a current approval.
+export function hostedLimit(inventory?: Inventory) {
+  const view = inventory?.browserbase;
+  if (
+    inventory?.browser_available !== false &&
+    inventory?.browser_providers?.includes("browserbase") &&
+    view?.ready &&
+    !view.paused &&
+    view.approval_id &&
+    view.max_seconds &&
+    view.max_seconds >= 60 &&
+    view.max_seconds <= 3600
+  )
+    return view.max_seconds;
 }
 
 export const browserbaseSetup = (signal?: AbortSignal) =>
@@ -520,6 +535,18 @@ export function sendInput(id: string, lease: string, action: Input) {
     lease,
     browser ? { ...action, input_id: crypto.randomUUID() } : action,
   );
+}
+export const getBrowserHistory = (id: string, lease: string) =>
+  request<import("@vrooli/surface-presentation").BrowserHistory>(route(id) + "/navigation-history", {
+    headers: viewerHeaders(id, "navigation-history", lease),
+    signal: AbortSignal.timeout(15000),
+    cache: "no-store",
+  });
+export async function openExtensionPopup(id: string, lease: string, extensionId: string) {
+  return openSession(async command => {
+    const data = await effect<{ result: PopupResult }>(id, "extension-action", lease, { extension_id: extensionId, ...command });
+    return data.result;
+  });
 }
 export const navigateBrowser = (id: string, lease: string, action: Navigation) =>
   effect<{ url: string }>(id, "navigate", lease, action);

@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -82,7 +83,8 @@ func TestBenchmarkModuleExposesCatalogCreatesAndReadsExperiments(t *testing.T) {
 	response := httptest.NewRecorder()
 	router.ServeHTTP(response, scopedRequest(http.MethodGet, "/api/v1/benchmarks", ""))
 	require.Equal(t, http.StatusOK, response.Code)
-	require.Contains(t, response.Body.String(), `"available":23`)
+	require.Contains(t, response.Body.String(), `"available":33`)
+	require.Contains(t, response.Body.String(), `"architecture":10`)
 	require.Contains(t, response.Body.String(), `"planned":0`)
 	require.Contains(t, response.Body.String(), `"recommendations":{}`)
 	require.Contains(t, response.Body.String(), `"playground_url":"/benchmarks/playground"`)
@@ -226,6 +228,10 @@ func TestBenchmarkModuleScopesRoutingByContextAndExposesGraphComponents(t *testi
 	require.Contains(t, catalogResponse.Body.String(), `"live_graph_components"`)
 	require.Contains(t, catalogResponse.Body.String(), `"graph-browser"`)
 	require.Contains(t, catalogResponse.Body.String(), `"context_help"`)
+	require.Contains(t, catalogResponse.Body.String(), `"suites"`)
+	require.Contains(t, catalogResponse.Body.String(), `"reactive-control"`)
+	require.Contains(t, catalogResponse.Body.String(), `"optimization_spaces"`)
+	require.Contains(t, catalogResponse.Body.String(), `"reaction-observation-grid"`)
 
 	body := `{"benchmarks":["reaction-time"],"controllers":[{"id":"frame","kind":"scripted-browser","options":{"observation":"frame","poll_ms":1}}],"policy":{"max_trials":1},"context":{"platform":"linux","app":"chromium"}}`
 	response := httptest.NewRecorder()
@@ -646,4 +652,241 @@ func TestBenchmarkLocalVLMHandlersStatusAuthAndValidation(t *testing.T) {
 	router.ServeHTTP(response, scopedRequest(http.MethodPost, "/api/v1/benchmarks/local-vlm/stop", ""))
 	require.Equal(t, http.StatusOK, response.Code)
 	require.Contains(t, response.Body.String(), `"stopped":false`)
+}
+
+func TestBenchmarkModuleComparesExperimentsAndReplaysStoredEvents(t *testing.T) {
+	catalog, err := internal.LoadCatalog("")
+	require.NoError(t, err)
+	db, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "benchmarks.sqlite"))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	_, err = db.Exec(internal.Schema())
+	require.NoError(t, err)
+	service := internal.NewService(catalog, internal.NewPlaygroundOracle(), nil, db)
+	router := mux.NewRouter()
+	Module(service).Mount(router)
+
+	metric := func(value float64) *float64 { return &value }
+	arm := func(metricValue float64) internal.ArmState {
+		return internal.ArmState{
+			BenchmarkID: "2048", Status: "stopped", TrialsRun: 1, ValidTrials: 1, PassedTrials: 1,
+			Controller:   internal.ControllerSpec{ID: "sim", Kind: internal.ControllerSimulated},
+			MetricMedian: metric(metricValue), SuccessRate: metric(1), WallMS: 1000, Actions: 10,
+			Trials: []internal.TrialResult{{Outcome: internal.OutcomePassed, Success: true, Metric: metric(metricValue), WallMS: 1000, Actions: 10}},
+		}
+	}
+	makeExp := func(id, started string, metricValue float64) internal.Experiment {
+		parsed, parseErr := time.Parse(time.RFC3339, started)
+		require.NoError(t, parseErr)
+		return internal.Experiment{
+			ID: id, Status: "completed", StartedAt: parsed,
+			Request: internal.ExperimentRequest{
+				Benchmarks:  []string{"2048"},
+				Controllers: []internal.ControllerSpec{{ID: "sim", Kind: internal.ControllerSimulated}},
+			},
+			Context: map[string]string{"app": "chromium"},
+			Arms:    []internal.ArmState{arm(metricValue)},
+		}
+	}
+	events := []internal.Event{
+		{Sequence: 1, Type: "experiment_started", ExperimentID: "newer"},
+		{Sequence: 2, Type: "experiment_finished", ExperimentID: "newer"},
+	}
+	eventsJSON, err := json.Marshal(events)
+	require.NoError(t, err)
+	for _, exp := range []internal.Experiment{
+		makeExp("older", "2026-12-24T01:00:00Z", 128),
+		makeExp("newer", "2026-12-24T02:00:00Z", 64),
+	} {
+		raw, marshalErr := json.Marshal(exp)
+		require.NoError(t, marshalErr)
+		storedEvents := "[]"
+		if exp.ID == "newer" {
+			storedEvents = string(eventsJSON)
+		}
+		_, err = db.Exec(`INSERT INTO device_control_benchmark_experiments(id,status,request_json,experiment_json,events_json,created_at,updated_at) VALUES(?,?,?,?,?,?,?)`,
+			exp.ID, "completed", "{}", string(raw), storedEvents, exp.StartedAt.Format(time.RFC3339Nano), exp.StartedAt.Format(time.RFC3339Nano))
+		require.NoError(t, err)
+	}
+
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, scopedRequest(http.MethodGet, "/api/v1/benchmarks/experiments/newer/compare?tolerance_percent=0", ""))
+	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
+	var comparison internal.ExperimentComparison
+	require.NoError(t, json.NewDecoder(strings.NewReader(response.Body.String())).Decode(&comparison))
+	require.Equal(t, "older", comparison.Baseline.ID)
+	require.True(t, comparison.BaselineAuto)
+	require.Equal(t, internal.CompareRegressed, comparison.Verdict)
+	require.Equal(t, 0.0, comparison.Tolerance)
+
+	response = httptest.NewRecorder()
+	router.ServeHTTP(response, scopedRequest(http.MethodGet, "/api/v1/benchmarks/experiments/newer/compare?baseline=missing", ""))
+	require.Equal(t, http.StatusNotFound, response.Code)
+	require.Contains(t, response.Body.String(), "baseline_not_found")
+
+	response = httptest.NewRecorder()
+	router.ServeHTTP(response, scopedRequest(http.MethodGet, "/api/v1/benchmarks/experiments/newer/events?after=1", ""))
+	require.Equal(t, http.StatusOK, response.Code)
+	require.Contains(t, response.Body.String(), "event: experiment_finished")
+	require.NotContains(t, response.Body.String(), "experiment_started")
+
+	response = httptest.NewRecorder()
+	router.ServeHTTP(response, scopedRequest(http.MethodGet, "/api/v1/benchmarks/experiments/older/events", ""))
+	require.Equal(t, http.StatusOK, response.Code)
+	require.Contains(t, response.Body.String(), "experiment_state")
+
+	response = httptest.NewRecorder()
+	router.ServeHTTP(response, scopedRequest(http.MethodGet, "/api/v1/benchmarks/experiments/newer/export?include_traces=1", ""))
+	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
+	require.Contains(t, response.Header().Get("Content-Disposition"), "attachment; filename=\"benchmark-experiment-newer.json\"")
+	var exported internal.ExperimentExport
+	require.NoError(t, json.NewDecoder(strings.NewReader(response.Body.String())).Decode(&exported))
+	require.Equal(t, internal.ExperimentExportSchema, exported.Schema)
+	require.Equal(t, "newer", exported.Experiment.ID)
+	require.Len(t, exported.Events, 2)
+	require.False(t, exported.TracesIncluded, "no traces were recorded in this handler fixture")
+	require.NoError(t, internal.VerifyExperimentExportChecksum(exported))
+
+	response = httptest.NewRecorder()
+	router.ServeHTTP(response, scopedRequest(http.MethodGet, "/api/v1/benchmarks/experiments/missing/export", ""))
+	require.Equal(t, http.StatusNotFound, response.Code)
+	require.Contains(t, response.Body.String(), "experiment_not_found")
+
+	response = httptest.NewRecorder()
+	router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/v1/benchmarks/experiments/newer/export", nil))
+	require.Equal(t, http.StatusForbidden, response.Code)
+}
+
+func TestBenchmarkModuleImportsChecksummedExportWithoutOverwrite(t *testing.T) {
+	catalog, err := internal.LoadCatalog("")
+	require.NoError(t, err)
+	db, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "benchmarks.sqlite"))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	_, err = db.Exec(internal.Schema())
+	require.NoError(t, err)
+	service := internal.NewService(catalog, internal.NewPlaygroundOracle(), nil, db)
+	router := mux.NewRouter()
+	Module(service).Mount(router)
+
+	started := time.Date(2026, 12, 24, 10, 0, 0, 0, time.UTC)
+	metric := 256.0
+	export := internal.ExperimentExport{
+		Schema: internal.ExperimentExportSchema, ExportedAt: started, CatalogVersion: catalog.Version,
+		Experiment: internal.Experiment{
+			ID: "imported-exp", Status: "completed", StartedAt: started,
+			Request: internal.ExperimentRequest{
+				Benchmarks:  []string{"2048"},
+				Controllers: []internal.ControllerSpec{{ID: "sim", Kind: internal.ControllerSimulated}},
+			},
+			Arms: []internal.ArmState{{
+				BenchmarkID: "2048", Status: "stopped", TrialsRun: 1, ValidTrials: 1, PassedTrials: 1,
+				Controller:   internal.ControllerSpec{ID: "sim", Kind: internal.ControllerSimulated},
+				MetricMedian: &metric, SuccessRate: &metric,
+				Trials: []internal.TrialResult{{Outcome: internal.OutcomePassed, Success: true, Metric: &metric, WallMS: 1000, Actions: 40}},
+			}},
+		},
+		Events: []internal.Event{
+			{Sequence: 1, Type: "experiment_started", ExperimentID: "imported-exp"},
+			{Sequence: 2, Type: "experiment_finished", ExperimentID: "imported-exp"},
+		},
+		TraceSummaries: []internal.TraceSummary{{ID: "imported-trace", ExperimentID: "imported-exp"}},
+		TracesIncluded: true,
+		Traces: []internal.ObservationTrace{{
+			ID: "imported-trace", ExperimentID: "imported-exp", BenchmarkID: "2048", ControllerID: "sim",
+			Trial: 1, Fixture: "2048", Source: "state", CreatedAt: started,
+		}},
+	}
+	export.ChecksumSHA256, err = internal.ExperimentExportChecksum(export)
+	require.NoError(t, err)
+	body, err := json.Marshal(export)
+	require.NoError(t, err)
+
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, scopedRequest(http.MethodPost, "/api/v1/benchmarks/experiments/import", string(body)))
+	require.Equal(t, http.StatusCreated, response.Code, response.Body.String())
+	var result internal.ImportExperimentResult
+	require.NoError(t, json.NewDecoder(strings.NewReader(response.Body.String())).Decode(&result))
+	require.True(t, result.Imported)
+	require.Equal(t, "imported-exp", result.ExperimentID)
+	require.Equal(t, 2, result.Events)
+	require.Equal(t, 1, result.Traces)
+
+	response = httptest.NewRecorder()
+	router.ServeHTTP(response, scopedRequest(http.MethodGet, "/api/v1/benchmarks/experiments/imported-exp", ""))
+	require.Equal(t, http.StatusOK, response.Code)
+	response = httptest.NewRecorder()
+	router.ServeHTTP(response, scopedRequest(http.MethodGet, "/api/v1/benchmarks/experiments/imported-exp/export", ""))
+	require.Equal(t, http.StatusOK, response.Code)
+	var reExport internal.ExperimentExport
+	require.NoError(t, json.NewDecoder(strings.NewReader(response.Body.String())).Decode(&reExport))
+	require.NoError(t, internal.VerifyExperimentExportChecksum(reExport))
+	require.Equal(t, "imported-exp", reExport.Experiment.ID)
+
+	// Existing ids are never overwritten.
+	response = httptest.NewRecorder()
+	router.ServeHTTP(response, scopedRequest(http.MethodPost, "/api/v1/benchmarks/experiments/import", string(body)))
+	require.Equal(t, http.StatusConflict, response.Code)
+	require.Contains(t, response.Body.String(), "experiment_exists")
+
+	// Tampered records fail before any write.
+	tampered := export
+	tampered.Experiment.Status = "failed"
+	tamperedJSON, err := json.Marshal(tampered)
+	require.NoError(t, err)
+	response = httptest.NewRecorder()
+	router.ServeHTTP(response, scopedRequest(http.MethodPost, "/api/v1/benchmarks/experiments/import", string(tamperedJSON)))
+	require.Equal(t, http.StatusBadRequest, response.Code)
+	require.Contains(t, response.Body.String(), "checksum mismatch")
+
+	response = httptest.NewRecorder()
+	router.ServeHTTP(response, httptest.NewRequest(http.MethodPost, "/api/v1/benchmarks/experiments/import", strings.NewReader(string(body))))
+	require.Equal(t, http.StatusForbidden, response.Code)
+}
+
+func TestBenchmarkModuleProbesExternalAdapterDescribeContract(t *testing.T) {
+	catalog, err := internal.LoadCatalog("")
+	require.NoError(t, err)
+	db, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "benchmarks.sqlite"))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	_, err = db.Exec(internal.Schema())
+	require.NoError(t, err)
+	service := internal.NewService(catalog, internal.NewPlaygroundOracle(), nil, db)
+	router := mux.NewRouter()
+	Module(service).Mount(router)
+
+	script := filepath.Join(t.TempDir(), "describe.sh")
+	require.NoError(t, os.WriteFile(script, []byte("#!/bin/sh\ncat >/dev/null\nprintf '%s' '{\"schema\":\"vrooli.device-control.benchmark-adapter/v1\",\"adapter\":\"fixture\",\"version\":\"2.0.0\",\"ready\":true,\"tasks\":[\"click-button\"],\"capabilities\":[\"describe\"],\"issues\":[]}'\n"), 0o755))
+
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, scopedRequest(http.MethodPost, "/api/v1/benchmarks/osworld/adapter-check", `{"command":"`+script+`","args":["--suite","smoke"],"task_id":"click-button","task_set":"smoke","probe_timeout_ms":2000}`))
+	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
+	var described internal.ExternalAdapterDescription
+	require.NoError(t, json.NewDecoder(strings.NewReader(response.Body.String())).Decode(&described))
+	require.Equal(t, "osworld", described.BenchmarkID)
+	require.Equal(t, "fixture", described.Adapter)
+	require.Equal(t, "2.0.0", described.Version)
+	require.True(t, described.Ready)
+	require.Equal(t, []string{"click-button"}, described.Tasks)
+	require.False(t, described.CheckedAt.IsZero())
+
+	response = httptest.NewRecorder()
+	router.ServeHTTP(response, scopedRequest(http.MethodPost, "/api/v1/benchmarks/osworld/adapter-check", `{}`))
+	require.Equal(t, http.StatusBadRequest, response.Code)
+	require.Contains(t, response.Body.String(), "adapter_not_ready")
+
+	response = httptest.NewRecorder()
+	router.ServeHTTP(response, scopedRequest(http.MethodPost, "/api/v1/benchmarks/reaction-time/adapter-check", `{}`))
+	require.Equal(t, http.StatusBadRequest, response.Code)
+	require.Contains(t, response.Body.String(), "benchmark_not_external")
+
+	response = httptest.NewRecorder()
+	router.ServeHTTP(response, scopedRequest(http.MethodPost, "/api/v1/benchmarks/not-a-benchmark/adapter-check", `{}`))
+	require.Equal(t, http.StatusNotFound, response.Code)
+	require.Contains(t, response.Body.String(), "benchmark_not_found")
+
+	response = httptest.NewRecorder()
+	router.ServeHTTP(response, httptest.NewRequest(http.MethodPost, "/api/v1/benchmarks/osworld/adapter-check", strings.NewReader(`{"command":"`+script+`"}`)))
+	require.Equal(t, http.StatusForbidden, response.Code)
 }

@@ -1,0 +1,51 @@
+#!/bin/bash
+set -eu
+export PATH=/usr/bin:/usr/sbin:/bin:/sbin
+for tool in cmp grep sed awk tr which find readlink basename dirname realpath cat tail head;do test -x "/usr/bin/$tool" || ln -s busybox "/usr/bin/$tool";done
+test -e /dev/console || busybox mount -t devtmpfs devtmpfs /dev
+busybox mount -t proc proc /proc
+busybox mount -t sysfs sysfs /sys
+busybox mount -t tmpfs tmpfs /run
+mkdir -p /dev/{shm,pts} /run/user/1001
+busybox mount -t tmpfs tmpfs /dev/shm
+busybox mount -t devpts devpts /dev/pts
+trap 'busybox poweroff -f' EXIT
+test "$(ls /sys/class/net)" = lo
+busybox ip link set lo up
+busybox ip route get 127.0.0.1 >/dev/null
+for ip in 10.0.2.2 192.168.1.1 100.64.0.1; do
+ if busybox ip route get "$ip" >/dev/null 2>&1; then exit 1; fi
+done
+test -z "$(ls /home)"
+test ! -e /dev/virtio-ports
+test ! -e /previous
+touch /previous
+echo "fresh and offline $(cat /proc/sys/kernel/random/boot_id)"
+echo '127.0.0.1 localhost vrooli.com' >/etc/hosts
+printf 'root:x:0:0::/root:/bin/bash\nshopper:x:1001:1001::/home/shopper:/bin/bash\n' >/etc/passwd
+printf 'root:x:0:\nshopper:x:1001:\n' >/etc/group
+mkdir -p /home/shopper /var/lib/dbus /var/lib/xkb /run/dbus /etc/ssl/certs
+chown 1001:1001 /home/shopper /run/user/1001 /dev/ttyS1
+chmod 666 /dev/fuse
+chown 0:0 /bin/fusermount
+ln -sf /proc/mounts /etc/mtab
+chmod 4755 /bin/fusermount
+/usr/lib/x86_64-linux-gnu/gdk-pixbuf-2.0/gdk-pixbuf-query-loaders --update-cache
+update-mime-database /usr/share/mime
+/usr/lib/x86_64-linux-gnu/glib-2.0/glib-compile-schemas /usr/share/glib-2.0/schemas
+dbus-uuidgen --ensure
+busybox sysctl -w net.ipv4.ip_unprivileged_port_start=443
+export DISPLAY=:77
+Xvfb :77 -screen 0 1280x800x24 -nolisten tcp &
+sleep 1
+task=(python3 -u /opt/walk.py)
+if [[ -x /opt/trial/run ]]; then
+    chown -R 1001:1001 /opt/trial
+    task=(env TRIAL_ROOT=/opt/trial TMPDIR=/opt/trial/tmp /opt/trial/run)
+fi
+status=0
+setpriv --reuid=1001 --regid=1001 --clear-groups env -i HOME=/home/shopper PATH=/usr/bin:/bin DISPLAY=:77 XDG_RUNTIME_DIR=/run/user/1001 USER=shopper LANG=C.UTF-8 dbus-run-session -- "${task[@]}" || status=$?
+if [[ -f /opt/trial/events ]]; then
+    cat /opt/trial/events >/dev/ttyS1
+    if [[ "$status" == 0 ]]; then echo "trial completed"; fi
+fi

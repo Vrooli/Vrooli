@@ -167,7 +167,7 @@ func TestManagedExtensionRequestFailsClosedForUnsupportedProfileAndRoute(t *test
 		t.Fatal("user-attached session profile must be denied")
 	}
 	base.permissionProfile.ProfileMode = "fresh"
-	for _, route := range []string{"/extensions/install", "/extensions/load", "/extensions/reload", "/extensions/unload", "/extensions/validate", "/extensions/inventory"} {
+	for _, route := range []string{"/extensions/install", "/extensions/load", "/extensions/reload", "/extensions/unload", "/extensions/validate", "/extensions/action", "/extensions/inventory"} {
 		if err := call(http.MethodPost, route); err == nil {
 			t.Fatalf("installed backend route %q must be denied before driver request", route)
 		}
@@ -210,7 +210,7 @@ func TestManagedExtensionRequestPreservesApprovalProfilesWithoutReceiptRoute(t *
 		_, err := owned.ManagedExtensionRequest(context.Background(), "owner-1", "lease-1", "profile-1", "permission-ref", "caller-1", http.MethodPost, suffix, body)
 		return err
 	}
-	for _, route := range []string{"/extensions/install", "/extensions/load", "/extensions/reload", "/extensions/unload", "/extensions/validate", "/extensions/inventory"} {
+	for _, route := range []string{"/extensions/install", "/extensions/load", "/extensions/reload", "/extensions/unload", "/extensions/validate", "/extensions/action", "/extensions/inventory"} {
 		if err := request(route); err == nil {
 			t.Errorf("every-action route %s accepted without a receipt", route)
 		}

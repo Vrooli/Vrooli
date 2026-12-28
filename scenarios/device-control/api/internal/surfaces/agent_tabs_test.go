@@ -115,7 +115,7 @@ func (f *fakeAgentTabs) OperatorTabInput(_ context.Context, owner, id, token str
 	return nil
 }
 
-func (f *fakeAgentTabs) NavigateOperatorTab(_ context.Context, owner, id, token, address string, operation driver.HistoryNavigation) (string, error) {
+func (f *fakeAgentTabs) NavigateOperatorTab(_ context.Context, owner, id, token, address string, operation driver.HistoryNavigation, entryID string) (string, error) {
 	if _, ok := f.OperatorTab(owner, id); !ok {
 		return "", browsertargets.ErrNotFound
 	}
@@ -212,6 +212,14 @@ func TestAgentTabSurfacesUseBrokerProjectionAndSurfaceContract(t *testing.T) {
 	require.Equal(t, "human", take.Driver)
 	require.NotEmpty(t, take.LeaseID)
 	lease := take.LeaseID
+	path := "/" + fake.tab.SessionID
+	f.call("alice", path+"/navigation-history", uuid.NewString(), "", 409)
+	menu := decodeResponse[driver.NavigationHistory](t, f.call("alice", path+"/navigation-history", lease, "", 200))
+	require.Equal(t, "1", menu.Entries[0].ID)
+	f.call("alice", path+"/navigate", lease, `{"operation":"traverse"}`, 400)
+	f.call("alice", path+"/navigate", lease, `{"operation":"go-back","entryId":"1"}`, 400)
+	f.call("alice", path+"/navigate", lease, `{"operation":"traverse","entryId":"1"}`, 200)
+	require.Equal(t, "traverse", fake.nav)
 
 	// Call the input route directly because it needs the lease header.
 	r := scoped(httptestRequest(t, http.MethodPost, base+"/input", `{"type":"keyboard","text":"hello","expected_input_source":"rev-1","input_id":"in-1"}`), "alice")
@@ -267,3 +275,10 @@ func httptestRequest(t *testing.T, method, path, body string) *http.Request {
 
 // compile-time assertion that the fake and Broker share the surface contract.
 var _ AgentTabs = (*agentaccess.Broker)(nil)
+
+func (f *fakeAgentTabs) OperatorNavigationHistory(_ context.Context, owner, id, token string) (*driver.NavigationHistory, error) {
+	if token == "" || token != f.lease {
+		return nil, browsertargets.ErrLease
+	}
+	return &driver.NavigationHistory{Entries: []driver.NavigationEntry{{ID: "1", URL: "https://example.test/"}}}, nil
+}

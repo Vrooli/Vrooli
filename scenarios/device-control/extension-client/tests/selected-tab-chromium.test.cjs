@@ -346,3 +346,102 @@ test('Chromium keeps the foreground tab active through agent navigation, preview
   ]);
   assert.ok(outcome.frame>0,'no preview returned');
 });
+
+test('Chromium resumes the same owner tab and document across a real MV3 reload', {
+  skip: !process.env.CHROMIUM_BIN, timeout: 25000,
+}, async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-reload-'));
+  const dir = path.join(root, 'bridge');
+  fs.cpSync(path.resolve(__dirname, '../../extension'), dir, { recursive:true });
+  const manifest = require(path.join(dir, 'manifest.json'));
+  manifest.background.service_worker = 'fixture.js';
+  fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify(manifest));
+  const leases = [];
+  let key, pairs = 0, resolve;
+  const result = new Promise(done => { resolve = done; });
+  const server = http.createServer(async (req,res) => {
+    if (req.method === 'GET') {
+      res.setHeader('Content-Type', 'text/html');
+      return res.end('<title>Studio synthetic tab</title><p>Owner</p>');
+    }
+    let raw = '';
+    for await (const chunk of req) raw += chunk;
+    const body = JSON.parse(raw);
+    if (req.url.endsWith('/pair')) {
+      pairs++;
+      return res.end(JSON.stringify({ session_id:'studio-fixture', lease_receipt:'test',
+        websocket_url:origin.replace('http','ws')+'/api/v1/browser/bridge/socket?ticket=studio-fixture',
+        expires_at:new Date(Date.now()+60000), permission_profile:{view:true,control:true,effect:'act',url_allow:[origin+'/*']} }));
+    }
+    if (req.url === '/lease') leases.push(body);
+    if (req.url === '/error') resolve(body);
+    if (req.url.endsWith('/ack')) {
+      key = body.handoff_key;
+      if (!key) resolve({error:'reload refused'});
+    }
+    if (req.url.endsWith('/poll')) {
+      if (body.handoff_request_id === 'reload') {
+        const handoff_key = key;
+        key = undefined;
+        return res.end(JSON.stringify({handoff_key}));
+      }
+      if (body.reload_request_id || !body.studio_id) resolve(body);
+      else return res.end(JSON.stringify({ request_id:'reload', destination:'reload-extension', studio_id:'studio-fixture' }));
+    }
+    res.writeHead(204).end();
+  });
+  server.listen(0,'127.0.0.1');
+  await once(server,'listening');
+  const origin = 'http://127.0.0.1:'+server.address().port;
+  fs.writeFileSync(path.join(dir,'fixture.js'), `
+    const base = '${origin}';
+    self.WebSocket = class extends EventTarget {
+      static OPEN = 1;
+      constructor(){ super(); this.readyState=1; setTimeout(()=>this.dispatchEvent(new Event('open')),1); }
+      async send(raw) {
+        if (JSON.parse(raw).type !== 'lease') return;
+        await fetch(base+'/lease',{method:'POST',body:raw});
+        this.dispatchEvent(new MessageEvent('message',{data:'{"type":"lease_accepted"}'}));
+      }
+      close(){}
+    };
+    importScripts('service-worker.js');
+    chrome.runtime.onInstalled.addListener(async event => {
+      if (event.reason !== 'install') return;
+      try {
+        const tab = await chrome.tabs.create({url:base+'/owner'});
+        for (let i=0;i<100 && (await chrome.tabs.get(tab.id)).status !== 'complete';i++)
+          await new Promise(resolve => setTimeout(resolve,20));
+        const host = {api:base,source:base,token:'a'.repeat(64)};
+        await deliverRequest({request_id:'select',destination:'share-tab',tab_id:tab.id,
+          studio_origin:base,studio_id:'studio-fixture',studio_code:'studio-123'},host);
+        if (!active?.studioID) throw Error('Missing Studio lease');
+        await chrome.storage.local.set({host});
+        await pollHost();
+      } catch (e) { await fetch(base+'/error',{method:'POST',body:JSON.stringify({error:e.message})}); }
+    });`);
+  // A command-line unpacked extension becomes a regular unpacked
+  // extension at reload. Enable developer mode in this disposable profile.
+  fs.mkdirSync(path.join(root,'profile','Default'), { recursive:true });
+  fs.writeFileSync(path.join(root,'profile','Default','Preferences'),JSON.stringify({
+    extensions:{ui:{developer_mode:true}},
+  }));
+  const chrome = spawn(process.env.CHROMIUM_BIN, ['--headless=new','--no-first-run','--disable-background-networking',
+    '--user-data-dir='+path.join(root,'profile'),'--disable-extensions-except='+dir,'--load-extension='+dir,'about:blank']);
+  let stderr = '';
+  chrome.stderr.on('data',chunk => { stderr = (stderr + chunk).slice(-1200); });
+  t.after(async () => {
+    if (chrome.exitCode === null && chrome.signalCode === null) { chrome.kill(); await once(chrome,'exit'); }
+    server.close();
+    fs.rmSync(root,{recursive:true,force:true,maxRetries:5});
+  });
+  const receipt = await Promise.race([result,once(chrome,'exit').then(()=>({error:stderr}))]);
+  assert.equal(receipt.error,undefined,receipt.error);
+  assert.equal(receipt.reload_request_id,'reload');
+  assert.equal(receipt.studio_id,'studio-fixture');
+  assert.equal(key,undefined);
+  assert.equal(pairs,1);
+  assert.equal(leases.length,2);
+  assert.ok(leases[0].document_id);
+  assert.deepEqual(leases[1],leases[0]);
+});

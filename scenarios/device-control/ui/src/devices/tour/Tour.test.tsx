@@ -61,7 +61,7 @@ describe("gallery tour", () => {
     await user.click(tour.getByTestId(selectors.pages.tourReset));
     expect(replay).toBeDisabled();
     expect(tour.queryAllByRole("listitem")).toHaveLength(0);
-    const inventory = ["/surfaces", "/surfaces/compute", "/surfaces/desktop/computers"];
+    const inventory = ["/surfaces", "/surfaces/desktop/computers"];
     expect(
       fetch.mock.calls.every((call: unknown[]) =>
         inventory.some((path) => String(call[0]).endsWith(path)),

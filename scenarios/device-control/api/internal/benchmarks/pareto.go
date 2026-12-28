@@ -7,10 +7,12 @@ import (
 
 // ParetoPoint is one measured arm projected onto the experiment's
 // multi-objective axes. Primary metric direction follows the benchmark; a
-// faster failed configuration or a cheaper unmeasured arm cannot dominate.
+// resource totals remain available for budget accounting. Objective values
+// use per-attempt means so early stopping cannot make an arm look cheaper.
 type ParetoPoint struct {
 	ArmKey           string             `json:"arm"`
 	ControllerID     string             `json:"controller_id"`
+	TrialsRun        int                `json:"trials_run"`
 	Metric           *float64           `json:"metric,omitempty"`
 	SuccessRate      *float64           `json:"success_rate,omitempty"`
 	WallMS           int64              `json:"wall_ms"`
@@ -26,14 +28,15 @@ func computeFrontier(groups map[string][]*ArmState, benchmarks map[string]Benchm
 		item := benchmarks[benchmarkID]
 		points := make([]ParetoPoint, 0, len(group))
 		for _, arm := range group {
-			if arm.ValidTrials == 0 || arm.MetricMedian == nil {
+			if arm.TrialsRun <= 0 || arm.ValidTrials == 0 || arm.MetricMedian == nil {
 				continue
 			}
+			attempts := float64(arm.TrialsRun)
 			objectives := map[string]float64{
 				"metric":      *arm.MetricMedian,
-				"wall_ms":     float64(arm.WallMS),
-				"cost_micros": float64(arm.CostMicros),
-				"actions":     float64(arm.Actions),
+				"wall_ms":     float64(arm.WallMS) / attempts,
+				"cost_micros": float64(arm.CostMicros) / attempts,
+				"actions":     float64(arm.Actions) / attempts,
 			}
 			if arm.SuccessRate != nil {
 				objectives["success_rate"] = *arm.SuccessRate
@@ -42,7 +45,7 @@ func computeFrontier(groups map[string][]*ArmState, benchmarks map[string]Benchm
 			}
 			points = append(points, ParetoPoint{
 				ArmKey: arm.Key(), ControllerID: arm.Controller.EffectiveID(),
-				Metric: arm.MetricMedian, SuccessRate: arm.SuccessRate,
+				TrialsRun: arm.TrialsRun, Metric: arm.MetricMedian, SuccessRate: arm.SuccessRate,
 				WallMS: arm.WallMS, Actions: arm.Actions, CostMicros: arm.CostMicros,
 				ActionsPerSecond: arm.ActionsPerSecond, Objectives: objectives,
 			})

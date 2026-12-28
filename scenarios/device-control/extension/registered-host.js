@@ -5,6 +5,9 @@
 const HOST_ALARM = 'host-poll';
 const HOST_ORIGINS = ['http://127.0.0.1/*', 'http://localhost/*'];
 let pollController;
+// Older hosts reject unknown JSON fields. Negotiate per registration and
+// drop the opt-in on downgrade or when the worker is restarted.
+let inventoryHostToken;
 let waitingForRequest = false;
 let reloadScheduled = false;
 let retryTimer;
@@ -28,7 +31,7 @@ async function forgetHost(host) {
   clearTimeout(retryTimer);
   reloadScheduled = false;
   pollController?.abort("forgotten");
-  await chrome.storage.local.remove(['host', 'reloadRequestId']);
+  await chrome.storage.local.remove(['host', 'reloadRequestId', 'studioReload']);
   await chrome.alarms.clear(HOST_ALARM);
   const pending = await pendingRequest();
   if (pending?.fromHost && pending.source === host.source) await clearPending();
@@ -444,6 +447,8 @@ async function deliverRemoteShare(request, host) {
       await pairSelectedTab({
         prepared: false, origin: request.studio_origin, pairingCode: request.studio_code,
         tabId: tab.id, tabURL: tab.url, background: true, acrossSites: true,
+      }, lease => {
+        if (lease.sessionId === request.studio_id) lease.studioID = lease.sessionId;
       });
       await chrome.action.setBadgeText({ text: 'ON' }).catch(() => {});
       return;
@@ -571,38 +576,70 @@ async function createAgentTab(url, source, expiresAt) {
   return { created, groupId };
 }
 
+async function popupPreferences() {
+  const saved = await chrome.storage.local.get(['showPointer', 'closeAgentTabs', 'background']);
+  return { showPointer: saved.showPointer !== false, closeAgentTabs: saved.closeAgentTabs === true, background: saved.background !== false };
+}
+
 async function deliverRequest(request, host) {
-  if (await recordingInProgress()) return;
   if (typeof request?.request_id !== 'string' || !/^[!-~]{1,128}$/.test(request.request_id) ||
-      !['google-cloud', 'new-tab', 'existing', 'agent-tab', 'reload-extension', 'share-tab', 'close-tab'].includes(request.destination)) return;
+      !['google-cloud', 'new-tab', 'existing', 'agent-tab', 'reload-extension', 'open-extension', 'preference', 'shared-tab', 'share-tab', 'close-tab'].includes(request.destination)) return;
+  if (request.destination === 'open-extension') {
+    const { reason, popup_state } = await (request.popup_command !== undefined
+      ? inlinePopup(request, host)
+      : openExtensionPopup(request.extension_id, request.studio_id).then(reason => ({ reason })))
+      .catch(() => ({ reason: 'popup_unavailable' }));
+    await hostPost(host, 'ack', AbortSignal.timeout(4000), {
+      request_id: request.request_id, outcome: reason ? 'refused' : 'accepted', reason, popup_state,
+    });
+    return;
+  }
+  if (request.destination === 'reload-extension') return reloadFromHost(request, host);
+  if (await recordingInProgress()) return;
+  if (request.destination === 'preference') {
+    const { key, value } = request.preference || {};
+    if (!['showPointer', 'closeAgentTabs', 'background'].includes(key) || typeof value !== 'boolean') return;
+    await chrome.storage.local.set({ [key]: value });
+    const preferences = await popupPreferences();
+    await hostPost(host, 'ack', AbortSignal.timeout(4000),
+      { request_id: request.request_id, outcome: 'accepted', preferences });
+    return;
+  }
+  if (request.destination === 'shared-tab') {
+    // A shared tab is never a disposable agent tab. Pin the exact lease and
+    // site selected by the owner, and never substitute another tab on failure.
+    const lease = active;
+    if (!lease?.studioID || request.studio_id !== lease.studioID || !leaseIsLive(lease) ||
+        pairing || await pendingRequest() || !leaseIsLive(lease)) return;
+    const tab = await sharedTab(lease);
+    if (!tab || tab.pendingUrl || credentialAddress(tab.url) || !leaseIsLive(lease)) return;
+    const prepared = await prepare(request, host.source, true);
+    if (!prepared.ok) return;
+    if (!leaseIsLive(lease) || lease.currentURL !== tab.url) { await clearPending(); return; }
+    await revoke();
+    try {
+      const current = await chrome.tabs.get(tab.id);
+      if (!current || current.incognito || current.url !== tab.url || current.pendingUrl) throw new BridgeError('Tab changed');
+      await pairSelectedTab({
+        prepared: true, source: host.source, origin: request.bridge_origin, pairingCode: request.pairing_code,
+        expiresAt: Date.parse(request.expires_at), background: true, acrossSites: false,
+        tabId: tab.id, tabURL: tab.url,
+      }, created => { created.host = host; created.sharedAgent = true; });
+      if (active?.sharedAgent) await confirmAgentTab(active);
+    } catch {
+      if (active?.sharedAgent) await revoke();
+      await clearPending();
+    }
+    return;
+  }
   // Starting a share or a controlled tab replaces the owner's own current
   // selection: the newest owner request wins. Only an agent-owned tab is
-  // protected from displacement. Listing, closing and reloading never displace.
-  if (active && !active.agentTab && request.destination !== 'existing' && request.destination !== 'reload-extension' && request.destination !== 'close-tab') await revoke();
+  // protected from displacement. Listing and closing never displace.
+  if (active && !active.agentTab && request.destination !== 'existing' && request.destination !== 'close-tab') await revoke();
   if (request.destination === 'existing') {
     // Enumerate open tabs so the owner can select one in Web Console instead of
     // the extension popup. The host poll keeps running for their choice.
     await reportTabs(host, request.request_id);
-  }
-  if (request.destination === 'reload-extension') {
-    // Reload is an explicit owner command with a result. Refuse before
-    // touching the runtime when anything is sharing, recording or pending.
-    if (active || pairing || requestedWorkspace || await recordingInProgress() || await pendingRequest()) {
-      await hostPost(host, 'ack', AbortSignal.timeout(4000),
-        { request_id: request.request_id, outcome: 'refused', reason: 'busy' }).catch(() => null);
-      return;
-    }
-    const acknowledged = await hostPost(host, 'ack', AbortSignal.timeout(4000),
-      { request_id: request.request_id, outcome: 'accepted' }).catch(() => null);
-    if (!acknowledged?.ok) return;
-    // Keep the acknowledgement marker across the reload so the next host poll
-    // proves which extension version reconnected. The alarm restarts the
-    // worker promptly; runtime.reload() does not fire onStartup reliably.
-    await chrome.storage.local.set({ reloadRequestId: request.request_id });
-    await chrome.alarms.create(HOST_ALARM, { when: Date.now() + 1000, periodInMinutes: 1 });
-    reloadScheduled = true;
-    setTimeout(() => chrome.runtime.reload(), 50);
-    return;
   }
   if (request.destination === 'share-tab') {
     // The owner picked one tab in Web Console. Share exactly that tab; no
@@ -688,9 +725,12 @@ chrome.permissions.onRemoved?.addListener(async () => {
 // Chrome may suspend the worker between polls. The alarm recovers a lost timer.
 // A caller that wakes the worker while an existing long poll is running awaits
 // that same poll instead of returning before its response is delivered.
-let pollPromise;
+let pollPromise, popupPollLease;
 function pollHost(restore = false) {
-  if (pollController) return pollPromise || Promise.resolve();
+  if (pollController) {
+    if (popupPollLease && popupPollLease !== active) pollController.abort();
+    return pollPromise || Promise.resolve();
+  }
   pollPromise = pollHostRun(restore).finally(() => { pollPromise = undefined; });
   return pollPromise;
 }
@@ -703,7 +743,18 @@ async function pollHostRun(restore = false) {
   let healthy = false;
   const deadline = setTimeout(() => controller.abort(), 25000);
   try {
-    const { host, reloadRequestId } = await chrome.storage.local.get(['host', 'reloadRequestId']);
+    const { host, studioReload, reloadRequestId: idleReload } = await chrome.storage.local.get(['host', 'studioReload', 'reloadRequestId']);
+    let reloadRequestId = idleReload;
+    if (studioReload) {
+      if (busy) return;
+      busy = true;
+      try {
+        reloadRequestId = await resumeStudioReload(host, studioReload);
+      } catch {
+        reloadRequestId = undefined;
+        lastFailure = 'Chrome could not restore the previous share. Select the tab again in Web Console.';
+      } finally { busy = false; }
+    }
     if (!validHost(host)) { retry = false; return; }
     if (restore) await chrome.alarms.create(HOST_ALARM, { periodInMinutes: 1 });
     if (!await chrome.permissions.contains({ origins: HOST_ORIGINS })) return;
@@ -713,16 +764,21 @@ async function pollHostRun(restore = false) {
       const { pending } = await chrome.storage.session.get('pending');
       // An owner-selected tab is the owner's to replace, so it must not hide the
       // host. Keep polling so Web Console still sees the browser online and can
-      // send the next request. A pending approval or an agent-owned tab holds the
-      // poll: a later request must never displace a run in progress.
-      if ((active && active.agentTab) || (pending?.expiresAt > Date.now() && !pending.fromHost) || await recordingInProgress()) { retry = false; return; }
+      // send the next request. An agent lease has a separate popup-only
+      // poll that cannot displace a run or receive queued launches.
+      if (active?.sharedAgent || active?.agentTab) {
+        if (active.host?.token !== host.token || !leaseIsLive(active)) { retry = false; return; }
+        popupPollLease = active;
+      }
+      if ((pending?.expiresAt > Date.now() && !pending.fromHost) || await recordingInProgress()) { retry = false; return; }
       if (busy) return;
-      waitingForRequest = true;
+      waitingForRequest = !popupPollLease;
     }
-    const enabled = !host.registering && host.agentTabs === true && await chrome.permissions.contains(agentPermissions);
+    const enabled = !popupPollLease && !host.registering && host.agentTabs === true && await chrome.permissions.contains(agentPermissions);
     const response = await hostPost(host, host.registering ? 'register' : 'poll', controller.signal,
-      { ...bridgeHostContract(), ...(enabled ? { agent_tabs: true } : {}),
+      { ...bridgeHostContract(), ...(inventoryHostToken === host.token ? await bridgeHostInventory() : {}), ...(popupPollLease ? { session_id: popupPollLease.sessionId } : active?.studioID && { studio_id: active.studioID }), preferences: await popupPreferences(), ...(enabled ? { agent_tabs: true } : {}),
         ...(typeof reloadRequestId === 'string' && reloadRequestId ? { reload_request_id: reloadRequestId } : {}) });
+    inventoryHostToken = response.ok && response.headers?.get('X-Vrooli-Host-Inventory') === '1' ? host.token : undefined;
     if (reloadRequestId && response.ok) await chrome.storage.local.remove('reloadRequestId');
     const request = response.status === 200 ? await response.json() : null;
     if (controller.signal.aborted || busy) return;
@@ -734,7 +790,12 @@ async function pollHostRun(restore = false) {
       } else if (response.status === 204) {
         if (host.registering) await chrome.storage.local.set({ host: { ...host, registering: false } });
         healthy = true;
-      } else if (response.status === 200 && !host.registering && (!active || !active.agentTab)) {
+      } else if (response.status === 200 && popupPollLease) {
+        if (request?.destination === 'open-extension' && request.studio_id === popupPollLease.sessionId && leaseIsLive(popupPollLease)) {
+          await deliverRequest(request, host);
+        }
+        healthy = true;
+      } else if (response.status === 200 && !host.registering && (!active?.agentTab && !active?.sharedAgent)) {
         if (request?.destination === 'resume') {
           // Wake after releasing the host poll lock.
           setTimeout(() => checkReturn(host.source, request.request_id), 0);
@@ -747,6 +808,7 @@ async function pollHostRun(restore = false) {
   } finally {
     clearTimeout(deadline);
     waitingForRequest = false;
+    popupPollLease = undefined;
     pollController = null;
     if (retry && !reloadScheduled && controller.signal.reason !== "forgotten") {
       // A completed long poll needs no offline backoff. Renew promptly so

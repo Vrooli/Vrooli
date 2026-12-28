@@ -1,10 +1,12 @@
-import { act, cleanup, screen } from "@testing-library/react";
+import { transferableAbortController } from "node:util";
+import { act, cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { BrowserbaseSettings } from "../pages/BrowserbaseSettings";
-import type { Inventory } from "../api/surfaces";
+import type { Inventory, LinkedComputer } from "../api/surfaces";
 import { scenarioOrigin } from "../api/scenarioOrigin";
+import { AppRouter } from "../app/routes";
 import { setOperatorScope } from "../app/operator";
 import { i18n, setLocale } from "../i18n";
 import { strings } from "../consts/strings";
@@ -12,44 +14,22 @@ import { renderWithProviders } from "../test-utils";
 import { CapacityOffers } from "./Capacity";
 import { Compute } from "./Compute";
 
-const offer = {
-  provider: "provider",
-  name: "Server Co",
-  size: "xs",
-  label: "Small",
-  regions: ["east", "west"],
-  cpus: 2,
-  memory_gb: 4,
-  slots: 1,
-  seconds: 45,
-  lease_seconds: 3600,
-  review_path: "/request#job?cpuMillis=2000&memoryMib=3072&minutes=60",
-};
-
-function fixture() {
+function fixture({ manager = "http://localhost:22991", computers = [] as LinkedComputer[], screen: surface = "" } = {}) {
   const calls: string[] = [];
   vi.stubGlobal(
     "fetch",
     vi.fn((address: string, init?: RequestInit) => {
-      const { pathname, search } = new URL(address, location.origin);
-      if (init?.method && init.method !== "GET") throw new Error("Unexpected write");
-      calls.push(pathname + search);
+      const { pathname } = new URL(address, location.origin);
+      if (init?.method && !["GET", "HEAD"].includes(init.method)) throw new Error("Unexpected write");
+      calls.push(pathname);
       const json = (data: unknown) =>
         Promise.resolve(Response.json(data, { headers: { "X-Surface-Scope": "fixture" } }));
-      if (pathname.endsWith("/compute"))
-        return json({
-          manager_url: "http://localhost:22991",
-          online: true,
-          offers: [offer],
-          can_quote: true,
-        });
-      if (pathname.endsWith("/compute/price"))
-        return json({
-          estimate: { currency: "USD", monthly_minor: 550, tax: "pre-tax" },
-          expires: new Date(Date.now() + 60_000).toISOString(),
-          within_cap: false,
-          cap_minor: 500,
-        });
+      if (pathname.endsWith("/surfaces/compute")) return json(manager ? { manager_url: manager } : {});
+      if (pathname.endsWith("/desktop/local")) return json({ node_id: "home", surface_id: surface });
+      if (pathname.endsWith("/surfaces/host-screen"))
+        return json({ id: "host-screen", name: "Local desktop", kind: "desktop", availability: "offline", driver: "idle", capabilities: [] });
+      if (pathname.endsWith("/desktop/computers"))
+        return json({ computers, origin: "http://localhost:31007" });
       return json({ surfaces: [], browserbase: { ready: false } });
     }),
   );
@@ -57,6 +37,7 @@ function fixture() {
 }
 
 beforeEach(async () => {
+  vi.stubGlobal("AbortController", transferableAbortController().constructor);
   await setLocale("en");
 });
 afterEach(() => {
@@ -65,38 +46,55 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it("keeps paid options out of irrelevant device types and links to the right review", async () => {
+it("sends a person to Compute Manager for rented computers", async () => {
+  fixture();
+  renderWithProviders(<Compute />);
+  const link = await screen.findByRole("link", { name: i18n.t(strings.capacity.manager) });
+  expect(link).toHaveAttribute("href", "http://localhost:22991/");
+});
+
+it("says so instead of offering a dead link when Compute Manager isn't there", async () => {
+  fixture({ manager: "" });
+  renderWithProviders(<Compute />);
+  expect(await screen.findByText(i18n.t(strings.capacity.offline))).toBeVisible();
+  expect(screen.queryByRole("link")).toBeNull();
+});
+
+it("offers the cloud browser only where a browser is wanted", async () => {
   const calls = fixture();
   const view = renderWithProviders(<CapacityOffers kind="tv" />);
   expect(calls).toHaveLength(0);
   view.rerender(<CapacityOffers kind="browser" />);
   expect(await screen.findByRole("link", { name: /Cloud browser/ })).toHaveAttribute(
     "href",
-    "/settings?section=compute&use=browserbase",
+    "/settings?section=connections",
   );
-  expect(await screen.findByRole("link", { name: /website checks/ })).toHaveAttribute(
-    "href",
-    "/settings?section=compute&use=checks&host=provider%2Fxs",
-  );
-  expect(calls.some((path) => path.includes("/price") || path.includes("manage=1"))).toBe(false);
 });
 
-it("checks an estimate only on request and drops it when the location changes", async () => {
-  const calls = fixture();
-  const user = userEvent.setup();
-  renderWithProviders(<Compute />);
-  await user.click(await screen.findByRole("button", { name: i18n.t(strings.capacity.checks) }));
-  const review = await screen.findByRole("link", { name: /Review in Compute Manager/ });
-  expect(review).toHaveAttribute("href", "http://localhost:22991" + offer.review_path);
-  expect(calls.some((path) => path.includes("/price"))).toBe(false);
-  await user.click(screen.getByRole("button", { name: i18n.t(strings.capacity.checkPrice) }));
-  expect(await screen.findByText(i18n.t(strings.capacity.high))).toBeVisible();
-  expect(screen.getByText("$5.50")).toBeVisible();
-  await user.selectOptions(screen.getByLabelText(i18n.t(strings.capacity.region)), "west");
-  expect(screen.queryByText("$5.50")).toBeNull();
-  expect(calls.filter((path) => path.includes("/price"))).toEqual([
-    "/api/v1/surfaces/compute/price?provider=provider&size=xs&region=east",
-  ]);
+it("opens the computer named by its Bridge machine id", async () => {
+  fixture({ computers: [{ id: "office-mac", name: "Minimouse", os: "macos", online: true }] });
+  renderWithProviders(<AppRouter initialEntries={["/devices/by-node/office-mac"]} />, { withoutRouter: true });
+  const frame = await screen.findByTitle<HTMLIFrameElement>(i18n.t(strings.connect.desktopSetup.remote));
+  expect(frame.src).toBe("http://localhost:31007/desktops#node=office-mac");
+});
+
+it("lands an unknown machine id on the device list with a plain message", async () => {
+  fixture({ computers: [{ id: "office-mac", name: "Minimouse", os: "macos", online: true }] });
+  renderWithProviders(<AppRouter initialEntries={["/devices/by-node/gone"]} />, { withoutRouter: true });
+  expect(await screen.findByText(i18n.t(strings.computers.unknown_id))).toBeVisible();
+  expect(await screen.findByRole("link", { name: "Minimouse" })).toBeVisible();
+});
+
+it("opens this computer's own screen page by its Bridge machine id", async () => {
+  const calls = fixture({ screen: "host-screen" });
+  renderWithProviders(<AppRouter initialEntries={["/devices/by-node/home"]} />, { withoutRouter: true });
+  await waitFor(() => expect(calls).toContain("/api/v1/surfaces/host-screen"));
+});
+
+it("says this computer has no screen set up instead of calling it unknown", async () => {
+  fixture();
+  renderWithProviders(<AppRouter initialEntries={["/devices/by-node/home"]} />, { withoutRouter: true });
+  expect(await screen.findByText(i18n.t(strings.computers.no_screen))).toBeVisible();
 });
 
 it("rejects unrelated origins and credentials before linking to a sibling", () => {

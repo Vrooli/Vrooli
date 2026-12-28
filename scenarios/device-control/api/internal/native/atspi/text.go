@@ -104,13 +104,35 @@ func (c *Client) InsertText(ctx context.Context, ref Ref, observed string, posit
 
 // InsertTextChecked adds caller authority at the final boundary after reads.
 func (c *Client) InsertTextChecked(ctx context.Context, ref Ref, observed string, position int32, text string, check func(context.Context) error) error {
-	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
-	defer cancel()
-	if check == nil || text == "" || !validText(text) || !validText(observed) || len(text)+len(observed) > 16*1024 || position < 0 {
+	if text == "" || !validText(text) || !validText(observed) || len(text)+len(observed) > 16*1024 || position < 0 {
 		return ErrRefused
 	}
 	runes := []rune(observed)
-	if int64(position) > int64(len(runes)) || c.identity(ctx, ref) != nil {
+	if int64(position) > int64(len(runes)) {
+		return ErrRefused
+	}
+	want := string(runes[:position]) + text + string(runes[position:])
+	return c.checkedEdit(ctx, ref, observed, want, check, "InsertText", position, text, int32(len(text)))
+}
+
+// DeleteTextChecked removes a previously verified range by character offset.
+// No key injection, clipboard operation or whole-field replacement is used.
+func (c *Client) DeleteTextChecked(ctx context.Context, ref Ref, observed string, start, end int32, check func(context.Context) error) error {
+	if !validText(observed) || start < 0 || end <= start {
+		return ErrRefused
+	}
+	runes := []rune(observed)
+	if int64(end) > int64(len(runes)) {
+		return ErrRefused
+	}
+	want := string(runes[:start]) + string(runes[end:])
+	return c.checkedEdit(ctx, ref, observed, want, check, "DeleteText", start, end)
+}
+
+func (c *Client) checkedEdit(ctx context.Context, ref Ref, observed, want string, check func(context.Context) error, method string, args ...any) error {
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	if check == nil || c.identity(ctx, ref) != nil {
 		return ErrRefused
 	}
 	current, err := c.text(ctx, ref)
@@ -121,12 +143,11 @@ func (c *Client) InsertTextChecked(ctx context.Context, ref Ref, observed string
 		return ErrRefused
 	}
 	var accepted bool
-	body, err := c.wire.call(ctx, ref.Owner, ref.Path, "org.a11y.atspi.EditableText.InsertText", position, text, int32(len(text)))
+	body, err := c.wire.call(ctx, ref.Owner, ref.Path, "org.a11y.atspi.EditableText."+method, args...)
 	if err != nil || dbus.Store(body, &accepted) != nil || !accepted {
 		return ErrOutcomeUnknown
 	}
 	current, err = c.text(ctx, ref)
-	want := string(runes[:position]) + text + string(runes[position:])
 	if err != nil || current != want {
 		return ErrOutcomeUnknown
 	}

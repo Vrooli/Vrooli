@@ -113,6 +113,19 @@ func (s *Service) PlanGoal(ctx context.Context, id, goal, expectedForeground str
 // the agent read one set of inputs and cannot disagree — not even when the
 // retained transport inventory is stale or missing its declared operations.
 func (s *Service) planAllowedSteps(ctx context.Context, id string, device Device) (map[string]bool, string, strategy.Declaration, strategy.Strategy) {
+	steps, transport, declaration, adapter, _ := s.resolveExecutableSurface(ctx, id, device)
+	steps = slices.DeleteFunc(slices.Clone(steps), func(kind string) bool { return strategy.Operation(kind).Agent == strategy.AgentNone })
+	allowed := make(map[string]bool, len(steps))
+	for _, step := range steps {
+		allowed[step] = true
+	}
+	return allowed, transport, declaration, adapter
+}
+
+// resolveExecutableSurface resolves the route the agent, plan and session skill
+// catalog read together: the selected transport's declaration bound to its
+// loaded adapter, its executable step kinds and each gap's exact reason.
+func (s *Service) resolveExecutableSurface(ctx context.Context, id string, device Device) ([]string, string, strategy.Declaration, strategy.Strategy, map[string]string) {
 	transports := device.Transports
 	if len(transports) == 0 {
 		transports = []strategy.DeviceTransport{{StrategyID: device.StrategyID, Name: device.Transport, Health: device.Health, HealthReason: device.HealthReason, Capabilities: capabilityMap(device.Capabilities)}}
@@ -173,15 +186,12 @@ func (s *Service) planAllowedSteps(ctx context.Context, id string, device Device
 		declaration.Transport = transportName
 	}
 	steps := strategy.StepKinds(declaration)
+	gaps := strategy.StepGaps(declaration)
 	if adapter != nil {
 		steps = strategy.ExecutableStepKinds(adapter, declaration)
+		gaps = strategy.StepGapsFor(adapter, declaration)
 	}
-	steps = slices.DeleteFunc(steps, func(kind string) bool { return strategy.Operation(kind).Agent == strategy.AgentNone })
-	allowed := make(map[string]bool, len(steps))
-	for _, step := range steps {
-		allowed[step] = true
-	}
-	return allowed, chosen.Name, declaration, adapter
+	return steps, chosen.Name, declaration, adapter, gaps
 }
 
 // declaredStepPlan resolves the media/key fallback the agent and the plan both

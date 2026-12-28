@@ -80,15 +80,38 @@ is marked `interrupted`, and `resume` re-arms the session deliberately.
   metadata plus optional bounded inline data URL). Unavailable channels report
   the declared reason and next action; unrelated modalities return
   `not_projected`. Supplying modalities changes the selection persistently.
+  The response also carries the deduplicated declared `references` for the
+  transports serving the selected modalities. Semantic controls include their
+  opaque provider `ref` and non-zero bounds when the observation source supplies
+  them.
+- `follow` streams the session's selected live modalities over SSE
+  (`GET .../follow`). A live selection or argument change made through `observe`
+  or `configure` replaces the underlying source without reconnecting and emits
+  a `selection` event; selected channels that cannot be served emit honest
+  `gap` events.
 - `act` executes an ordered batch of up to 32 **coordinate-free** actions
   (`semantic-target`, `key`, `text`, `launch`, `wait`, assertions, media,
   properties, ... as declared by the operation catalog; pointer-coordinate
   gestures and one-shot-confirmed steps are refused). The caller supplies
   `expected_revision`; a mismatch returns 409 `agent_session_stale` without
-  actuating. One lease covers the batch; each action runs through the ordinary
-  flow owner with readback and evidence, and session state is checked before
-  every action. Steering appended while a batch runs stops it at the next
-  action boundary for replanning.
+  actuating. One lease covers the batch, and locally hosted targets execute the
+  valid prefix as one flow run (one preflight, run id, evidence bundle and
+  publish) while preserving per-action outcomes and stopping before any action
+  whose session/steering boundary changed. Remote-hosted devices use one flow
+  dispatch when a control-plane step-hook base URL is configured and reachable
+  (`DEVICE_CONTROL_REMOTE_STEP_HOOK_BASE_URL`): the node calls the token-bound
+  `POST /api/v1/agent-sessions/{id}/batch-hooks` before every step and halts
+  before the next device effect on pause, takeover, cancellation or new
+  steering. Without a safe reachable hook URL, remote devices retain bounded
+  per-action dispatch so pause and steering stay consistent with the node.
+- `skills` projects the declared coordinate-free skill catalog
+  (`api/internal/skills`, operator-overlayable) against the session device's
+  executable surface with exact gaps; `skill` resolves typed arguments from
+  one declared skill and executes its coordinate-free steps as one session
+  turn through the same flow owner, recording `skill_executed` with catalog
+  version, arguments, run id and outcome counts. Skills are data, so they are
+  queryable before execution (`GET /api/v1/skills`, CLI `skill list|get`) and
+  never bypass lease, readback or evidence.
 - `run` delegates the session goal to the bounded agent loop in the background.
   Before/after-iteration hooks honor pause (wait without losing the run) and
   takeover/cancel (interrupt), and consume new steering notes into the planner
@@ -101,10 +124,23 @@ is marked `interrupted`, and `resume` re-arms the session deliberately.
   history. Observation remains available while paused or taken over.
 - Events carry monotonic sequence numbers and replay over SSE
   (`GET .../events?after=` / `Last-Event-ID`).
+- Studio `/benchmarks` composes experiments and declared optimization searches
+  from catalog data, runs them through the same early-stop engine and streams
+  events/regression comparisons; the CLI uses the same endpoints.
 - Studio exposes the same channel at `/sessions`: create a session, inspect
-  observations and retained steering/runs, steer, observe, execute an action
-  batch at the current revision, take over/release, pause/resume or cancel, and
-  delegate a dry run.
+  observations and retained steering/runs, steer, observe, follow the selected
+  live observation modalities on one connection (selection changes switch
+  sources and appear as events), switch the live runtime variant, observation
+  preference, planning mode and gateway inference profile at the current
+  revision, probe one live planner inference call under the selected profile
+  against the session's live state, semantics, declared steps and steering
+  without acting (`POST /agent-sessions/{id}/plan`, optional `goal`; one bounded
+  corrective retry on a malformed typed plan with attempt/validation evidence),
+  inspect the session
+  event timeline, inspect the session-scoped declared skill catalog with
+  applicability and exact gaps, execute an applicable skill with
+  schema-generated typed arguments at the current revision, execute an action
+  batch, take over/release, pause/resume or cancel, and delegate a dry run.
 
 ## Extend the product
 

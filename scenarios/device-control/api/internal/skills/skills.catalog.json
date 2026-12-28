@@ -1,0 +1,136 @@
+{
+  "schema": "device-control.skills.catalog/v1",
+  "version": 1,
+  "notice": "Declared coordinate-free device skills. A skill is a parameterized sequence of native session steps; the session flow owner still validates the device surface, lease, readback and evidence. Operator overlays may add or replace skills by id.",
+  "skills": [
+    {
+      "id": "settle",
+      "name": "Settle",
+      "description": "Wait a bounded settle interval, optionally repeated. Useful after navigation or animation before the next observation or action.",
+      "category": "timing",
+      "tags": ["wait", "timing", "settle"],
+      "parameters": [
+        {"name": "settle_ms", "description": "Milliseconds each wait settles (0-120000).", "type": "integer", "default": 250, "minimum": 0, "maximum": 120000},
+        {"name": "count", "description": "Number of wait steps to run (1-32).", "type": "integer", "default": 1, "minimum": 1, "maximum": 32}
+      ],
+      "steps": [
+        {"kind": "wait", "arguments": {"settle_ms": "${settle_ms}"}, "repeat": "${count}"}
+      ]
+    },
+    {
+      "id": "launch-app",
+      "name": "Launch application",
+      "description": "Launch one installed application by exact package or application id and let the flow owner verify the foreground readback.",
+      "category": "application",
+      "tags": ["launch", "app", "lifecycle"],
+      "parameters": [
+        {"name": "package", "description": "Exact application package or application id.", "type": "string", "required": true}
+      ],
+      "steps": [
+        {"kind": "launch", "target": "${package}"}
+      ]
+    },
+    {
+      "id": "focus-app",
+      "name": "Focus application",
+      "description": "Bring one installed application to the foreground and verify the foreground readback.",
+      "category": "application",
+      "tags": ["focus", "app", "lifecycle"],
+      "parameters": [
+        {"name": "package", "description": "Exact application package or application id.", "type": "string", "required": true}
+      ],
+      "steps": [
+        {"kind": "focus", "target": "${package}"}
+      ]
+    },
+    {
+      "id": "open-settings",
+      "name": "Open Android settings",
+      "description": "Open one bounded Android settings destination.",
+      "category": "navigation",
+      "tags": ["settings", "android", "navigation"],
+      "parameters": [
+        {
+          "name": "section",
+          "description": "Android settings destination.",
+          "type": "string",
+          "required": true,
+          "enum": ["wifi", "network", "display", "accessibility", "sound", "battery", "storage", "apps", "security", "location", "about"]
+        }
+      ],
+      "steps": [
+        {"kind": "settings-open", "target": "${section}"}
+      ]
+    },
+    {
+      "id": "select-control",
+      "name": "Select a visible control",
+      "description": "Activate one control by semantic label, resource id or opaque semantic ref without coordinates.",
+      "category": "interaction",
+      "tags": ["semantic", "select", "tap"],
+      "parameters": [
+        {"name": "control", "description": "Visible label, resource id or opaque semantic ref.", "type": "string", "required": true}
+      ],
+      "steps": [
+        {"kind": "semantic-target", "target": "${control}"}
+      ]
+    },
+    {
+      "id": "type-into-control",
+      "name": "Type into a control",
+      "description": "Select a visible control, let it settle, then type bounded text into the focused field.",
+      "category": "interaction",
+      "tags": ["semantic", "text", "input"],
+      "parameters": [
+        {"name": "control", "description": "Visible label, resource id or opaque semantic ref.", "type": "string", "required": true},
+        {"name": "text", "description": "Text to type into the focused field.", "type": "string", "required": true},
+        {"name": "settle_ms", "description": "Milliseconds to settle after selecting the control (0-5000).", "type": "integer", "default": 100, "minimum": 0, "maximum": 5000}
+      ],
+      "steps": [
+        {"kind": "semantic-target", "target": "${control}"},
+        {"kind": "wait", "arguments": {"settle_ms": "${settle_ms}"}},
+        {"kind": "text", "target": "${text}"}
+      ]
+    },
+    {
+      "id": "send-key",
+      "name": "Send a key",
+      "description": "Send one platform key without coordinates.",
+      "category": "interaction",
+      "tags": ["key", "input"],
+      "parameters": [
+        {"name": "key", "description": "Platform key name (for example KEYCODE_BACK or Escape).", "type": "string", "required": true}
+      ],
+      "steps": [
+        {"kind": "key", "target": "${key}"}
+      ]
+    },
+    {
+      "id": "assert-foreground",
+      "name": "Assert foreground application",
+      "description": "Independently verify that one exact application is in the foreground.",
+      "category": "verification",
+      "tags": ["assert", "foreground", "app"],
+      "parameters": [
+        {"name": "package", "description": "Exact application package or application id.", "type": "string", "required": true}
+      ],
+      "steps": [
+        {"kind": "assert-foreground", "target": "${package}"}
+      ]
+    },
+    {
+      "id": "assert-control-text",
+      "name": "Assert control text",
+      "description": "Independently verify that one visible control carries expected text.",
+      "category": "verification",
+      "tags": ["assert", "semantic", "text"],
+      "parameters": [
+        {"name": "control", "description": "Visible label, resource id or opaque semantic ref.", "type": "string", "required": true},
+        {"name": "text", "description": "Expected control text.", "type": "string", "required": true}
+      ],
+      "steps": [
+        {"kind": "semantic-assert", "target": "${control}", "arguments": {"expected": "${text}"}}
+      ]
+    }
+  ]
+}

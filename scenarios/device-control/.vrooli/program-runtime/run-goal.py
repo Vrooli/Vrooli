@@ -3,7 +3,7 @@
 inputs = program.inputs()
 learn.task(operation="device-control.run-goal", key={"device": inputs.get("device", "")})
 
-envelope = {"program": "device-control.run-goal", "version": "1", "status": "failed", "phase": "validate", "signals": {"outcome": "unknown"}, "errors": [], "evidence": []}
+envelope = {"program": "device-control.run-goal", "version": "2", "status": "failed", "phase": "validate", "signals": {"outcome": "unknown"}, "errors": [], "evidence": []}
 
 
 def as_bool(value, default=False):
@@ -68,48 +68,54 @@ try:
     expect_foreground = inputs.get("expect_foreground") if isinstance(inputs.get("expect_foreground"), str) else ""
 
     envelope["phase"] = "act"
-    # Plan is a read: the route decision costs no inference and no lease.
-    plan = as_dict(device_control.device.plan(device=inputs["device"], goal=inputs["goal"], expect_foreground=expect_foreground, probe=probe))
-    envelope["signals"]["plan"] = bounded_plan(plan)
-    needs = pick(plan, "needs_observation", "needsObservation") or []
-
-    if plan.get("deterministic") is not True:
-        # No free route exists. Report the observation the goal needs instead of
-        # guessing or silently spending inference here.
+    # The owner returns the exact plan it dispatched. A separate plan call
+    # would duplicate a semantic probe and could observe a different page.
+    result = as_dict(device_control.device.run(device=inputs["device"], actor=inputs["actor"], goal=inputs["goal"], expect_foreground=expect_foreground, probe=probe, dry_run=dry_run))
+    signals = envelope["signals"]
+    plan = bounded_plan(result.get("plan"))
+    signals["plan"] = plan
+    signals["executed"] = result.get("executed") is True
+    signals["needs_observation"] = plan.get("needs_observation", [])
+    if result.get("reason"):
+        signals["reason"] = str(result["reason"])[:512]
+    run = result.get("run") if isinstance(result.get("run"), dict) else {}
+    suggestions = pick(run, "next_actions", "nextActions")
+    if isinstance(suggestions, list):
+        signals["next_actions"] = [s[:512] for s in suggestions[:5] if isinstance(s, str)]
+    if not signals["executed"]:
         envelope["status"] = "unavailable"
-        envelope["signals"]["executed"] = False
-        envelope["signals"]["needs_observation"] = needs
-        envelope["signals"]["reason"] = "no deterministic route matched; bounded inference over the observed world model is required"
-        learn.note("parameter", {"name": "needs_observation", "value": needs})
-    else:
-        result = as_dict(device_control.device.run(device=inputs["device"], actor=inputs["actor"], goal=inputs["goal"], expect_foreground=expect_foreground, probe=probe, dry_run=dry_run))
-        executed = result.get("executed") is True
-        run = result.get("run") if isinstance(result.get("run"), dict) else {}
-        disposition = run.get("disposition")
-        envelope["signals"]["executed"] = executed
-        if isinstance(result.get("plan"), dict):
-            envelope["signals"]["plan"] = bounded_plan(result["plan"])
-        if result.get("reason"):
-            envelope["signals"]["reason"] = result["reason"]
-        if not executed:
-            envelope["status"] = "unavailable"
-            envelope["signals"]["outcome"] = "unknown"
-        elif dry_run:
-            # The route was resolved; nothing actuated, so nothing is verified.
+        signals["next_action"] = "inspect_capabilities" if plan else "reconcile"
+        if signals["needs_observation"]:
+            signals["next_action"] = "observe"
+            learn.note("parameter", {"name": "needs_observation", "value": signals["needs_observation"]})
+    elif dry_run:
+        envelope["status"] = "ok"
+        signals["next_action"] = "preview"
+    elif run.get("disposition") == "passed" and not run.get("incomplete"):
+        run_id = pick(run, "run_id", "runId")
+        if isinstance(run_id, str) and run_id.strip():
+            envelope["evidence"].append("run:" + run_id[:180])
+        if isinstance(run.get("evidence"), list):
+            for ref in run["evidence"][:9]:
+                if isinstance(ref, dict) and isinstance(ref.get("id"), str) and ref["id"].strip():
+                    envelope["evidence"].append("evidence:" + ref["id"][:180])
+                elif isinstance(ref, str) and ref.strip():
+                    envelope["evidence"].append(ref[:180])
+        if envelope["evidence"]:
             envelope["status"] = "ok"
-            envelope["signals"]["outcome"] = "unknown"
-        elif disposition == "passed":
-            envelope["status"] = "ok"
-            envelope["signals"]["outcome"] = "verified_success"
-            if isinstance(run.get("evidence"), list):
-                envelope["evidence"] = run["evidence"][:10]
+            signals["outcome"] = "verified_success"
+            signals["next_action"] = "done"
         else:
-            envelope["status"] = "failed"
-            envelope["signals"]["outcome"] = "failed"
+            signals["reason"] = "Missing run and evidence references"
+            signals["next_action"] = "reconcile"
+    else:
+        signals["outcome"] = "failed"
+        signals["next_action"] = "reconcile"
 except ValueError as exc:
     envelope["errors"].append({"class": "invalid_input", "where": envelope["phase"], "detail": str(exc)[:180]})
 except Exception as exc:
     envelope["status"] = "unavailable"
+    envelope["signals"]["next_action"] = "reconcile"
     envelope["errors"].append({"class": "binding_error", "where": envelope["phase"], "detail": str(exc)[:180]})
 
 envelope["phase"] = "report"

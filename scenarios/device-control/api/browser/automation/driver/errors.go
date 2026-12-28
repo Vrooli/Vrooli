@@ -24,8 +24,12 @@ func IsInputViewportChanged(err error) bool {
 }
 
 func isConflictCode(err error, code string) bool {
+	return isStatusCode(err, http.StatusConflict, code)
+}
+
+func isStatusCode(err error, status int, code string) bool {
 	var driverErr *Error
-	if !errors.As(err, &driverErr) || driverErr.Status != http.StatusConflict {
+	if !errors.As(err, &driverErr) || driverErr.Status != status {
 		return false
 	}
 	var body struct {

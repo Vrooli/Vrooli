@@ -8,6 +8,7 @@ import (
 	"net"
 	"os"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 
@@ -25,6 +26,7 @@ type fixturePanHelper struct {
 	desktopv1connect.DesktopHelperServiceClient
 	id       string
 	inserted []string
+	undid    []string
 	stops    int
 }
 
@@ -39,6 +41,11 @@ func (f *fixturePanHelper) SelectFocusedInsertion(_ context.Context, _ *connect.
 func (f *fixturePanHelper) InsertFocusedText(_ context.Context, r *connect.Request[desktopv1.InsertFocusedTextRequest]) (*connect.Response[desktopv1.InsertFocusedTextResponse], error) {
 	f.inserted = append(f.inserted, r.Msg.Text)
 	return connect.NewResponse(&desktopv1.InsertFocusedTextResponse{}), nil
+}
+
+func (f *fixturePanHelper) UndoFocusedInsertion(_ context.Context, r *connect.Request[desktopv1.UndoFocusedInsertionRequest]) (*connect.Response[desktopv1.UndoFocusedInsertionResponse], error) {
+	f.undid = append(f.undid, r.Msg.InsertionId)
+	return connect.NewResponse(&desktopv1.UndoFocusedInsertionResponse{}), nil
 }
 
 func (f *fixturePanHelper) Stop(_ context.Context, _ *connect.Request[desktopv1.StopRequest]) (*connect.Response[desktopv1.StopResponse], error) {
@@ -96,11 +103,22 @@ func TestPanInsertionChannelScopesApprovalAndReleasesOnDisconnect(t *testing.T) 
 	require.False(t, call(1, "insert", helper.id, "early").OK)
 	require.True(t, call(2, "select", "", "").OK)
 	require.False(t, call(3, "insert", uuid.NewString(), "wrong").OK)
-	require.Equal(t, "inserted", call(4, "insert", helper.id, "exact 日本語 ").Value)
-	require.False(t, call(5, "insert", helper.id, "exact 日本語 ").OK)
+	limit := 16 * 1024
+	require.Equal(t, float64(limit), call(4, "capabilities", "", "").Value)
+	require.False(t, call(5, "undo", helper.id, "").OK)
+	text := strings.Repeat("日<", limit/4)
+	require.False(t, call(6, "insert", helper.id, text+"x").OK)
+	require.Equal(t, "inserted", call(7, "insert", helper.id, text).Value)
+	require.False(t, call(8, "insert", helper.id, text).OK)
+	require.True(t, call(9, "release", "", "").OK)
+	require.True(t, call(10, "select", "", "").OK)
+	require.False(t, call(11, "undo", helper.id, text).OK)
+	require.Equal(t, "undone", call(12, "undo", helper.id, "").Value)
+	require.False(t, call(13, "undo", helper.id, "").OK)
 	require.NoError(t, client.Close())
 	require.NoError(t, <-done)
-	require.Equal(t, []string{"exact 日本語 "}, helper.inserted)
-	require.Equal(t, 1, helper.stops)
+	require.Equal(t, []string{text}, helper.inserted)
+	require.Equal(t, []string{helper.id}, helper.undid)
+	require.Equal(t, 2, helper.stops)
 	require.Empty(t, svc.ListLiveSessions())
 }

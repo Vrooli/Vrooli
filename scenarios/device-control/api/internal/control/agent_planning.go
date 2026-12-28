@@ -90,17 +90,11 @@ func (t *agentIteration) direct(ctx context.Context) (bool, error) {
 			return true, nil
 		}
 	}
-	// A declared media or key step is free: it needs no observation and no
-	// inference. Take it as the first move so the agent matches the plan's
-	// deterministic ordering and a "pause"/"press down"/"volume up" goal costs
-	// nothing, instead of observing or consulting a controller first.
-	if initial {
-		if plan, ok := declaredAgentStepPlan(t.run.Goal, t.allowed, t.declaration); ok {
-			t.plan, t.usedDirectRoute = plan, true
-			t.run.StageMetrics.DirectDeclaredStepAttempts++
-			t.appendChapter("direct-declared-step-1", "passed", "resolved a declared media or key step without semantic observation or model planning")
-			return true, nil
-		}
+	if t.declaredPlan.StepKind != "" {
+		t.plan, t.usedDirectRoute = t.declaredPlan, true
+		t.run.StageMetrics.DirectDeclaredStepAttempts++
+		t.appendChapter("direct-declared-step-1", "passed", "resolved a declared media or key step without model planning")
+		return true, nil
 	}
 	if (t.iteration == 1 || t.memoryDisabled || agentHasCompletedHome(t.history)) && t.worldModel.Semantics != nil {
 		if semanticPlan, found := directAgentSemanticLabelPlan(t.run.Goal, *t.worldModel.Semantics, t.allowed); found {
@@ -150,7 +144,7 @@ func (t *agentIteration) cachedRoute(ctx context.Context) bool {
 		return false
 	}
 	if len(path) == 0 {
-		if verifyAgentOutcomeAssertions(t.worldModel.Semantics, t.state, t.run.ExpectedSelectedControl, t.run.ExpectedForegroundPackage, t.run.ExpectedScreenState) != nil {
+		if verifyAgentOutcomeAssertions(t.worldModel.Semantics, t.state, t.run.ExpectedSelectedControl, t.run.ExpectedForegroundPackage, t.run.ExpectedScreenState, t.run.ExpectedVisibleText) != nil {
 			return false
 		}
 		t.plan.GoalMet = true
@@ -204,7 +198,7 @@ func (t *agentIteration) decide(ctx context.Context) error {
 			_ = t.planDPad()
 		}
 	}
-	if !semanticDecisionUsed && planningErr == nil && t.planner != nil && t.semanticOptions != nil && semanticOptionEvidence != nil && t.observationPlan.ImageFallback && t.canObserveImage() && !t.worldModel.FrameAvailable {
+	if !semanticDecisionUsed && planningErr == nil && t.planner != nil && semanticDecisionAllowsImageFallback(semanticOptionEvidence) && t.observationPlan.ImageFallback && t.canObserveImage() && !t.worldModel.FrameAvailable {
 		reason := "semantic decision did not select an executable action"
 		if semanticOptionEvidence.Outcome != "" {
 			reason += ": " + semanticOptionEvidence.Outcome
@@ -268,6 +262,16 @@ func (t *agentIteration) decide(ctx context.Context) error {
 	}
 
 	return planningErr
+}
+
+// semanticDecisionAllowsImageFallback reports whether a semantic decision
+// actually evaluated the visible options and abstained, rather than never
+// reaching a model because of a residency, gateway or deadline refusal.
+// Infrastructure refusals fall through to the semantic planner without
+// switching to the visual-plan role, which would add a frame round trip and
+// hide the working semantic route behind an unrelated model outage.
+func semanticDecisionAllowsImageFallback(evidence *internalflows.AgentInferenceEvidence) bool {
+	return evidence != nil && evidence.Role == internalflows.SemanticOptionRole && evidence.ProviderCallsMade > 0
 }
 
 func isAgentTVTarget(name, model string) bool {

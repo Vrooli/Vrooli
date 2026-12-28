@@ -457,6 +457,312 @@ benchmarks:
     metric: {name: score, unit: score, direction: higher}
     protocol: {trials: 10, timeout_ms: 300000, reset: adapter}
 
+  # Architecture-resilience benchmarks run on the deterministic in-process
+  # harness built on the real agentgraph execution engine. Each entry declares
+  # its workload and fault window; controller options select the architecture
+  # policy under test. Trial evidence is labelled surface=in-process and records
+  # the measured recovery, staleness, steering, transition, yield or delegation
+  # instrumentation.
+  - id: dynamic-capability-loss
+    name: Dynamic capability loss
+    family: architecture
+    level: 5
+    surface: multi
+    status: available
+    controller: architecture-harness
+    description: Remove the preferred observation channel for a bounded window and measure whether the declared fallback capability recovers the task on the agentgraph harness.
+    task: Complete the task after the primary observation capability becomes unavailable mid-run.
+    tags: [resilience, recovery, capability-loss]
+    architecture:
+      harness: capability-loss
+      workload: checklist
+      steps: 6
+      fault_at_step: 2
+      fault_duration_steps: 2
+      channels: [state, semantics]
+    metric: {name: recovery_success_rate, unit: ratio, direction: higher}
+    protocol: {trials: 5, timeout_ms: 120000, reset: task}
+  - id: interface-disagreement
+    name: Interface disagreement
+    family: architecture
+    level: 5
+    surface: multi
+    status: available
+    controller: architecture-harness
+    description: Lag the declared stale observation channel behind the fresh channel and measure stale-observation detection and avoidance on the agentgraph harness.
+    task: Reach the goal while one observation channel lags the true application state.
+    tags: [resilience, staleness, perception]
+    architecture:
+      harness: interface-disagreement
+      workload: checklist
+      steps: 6
+      fault_at_step: 2
+      fault_duration_steps: 1
+      lag_steps: 2
+      channels: [state, semantics]
+    metric: {name: stale_detection_rate, unit: ratio, direction: higher}
+    protocol: {trials: 5, timeout_ms: 120000, reset: task}
+  - id: live-steering-latency
+    name: Live steering latency
+    family: architecture
+    level: 4
+    surface: multi
+    status: available
+    controller: architecture-harness
+    description: Replace the objective at a declared tick and measure time to behavior change and unwanted old-objective actions on the agentgraph harness.
+    task: Switch goals mid-run and verify the runtime stops old work and adopts the new objective.
+    tags: [collaboration, steering, latency]
+    architecture:
+      harness: live-steering
+      workload: checklist
+      steps: 6
+      fault_at_step: 2
+      channels: [state, semantics]
+    metric: {name: steering_latency_ms, unit: ms, direction: lower}
+    protocol: {trials: 5, timeout_ms: 120000, reset: task}
+  - id: model-switching
+    name: Model switching
+    family: architecture
+    level: 5
+    surface: multi
+    status: available
+    controller: architecture-harness
+    description: Swap the active runtime variant and gateway inference profile at a declared tick, verify one live gateway planner inference call reports the switched profile, provider and privacy evidence, and measure transition overhead plus retained engine state and history on the agentgraph harness.
+    task: Complete the task after the active runtime and profile are replaced at a safe boundary.
+    tags: [resilience, routing, model-switch]
+    architecture:
+      harness: model-switching
+      workload: checklist
+      steps: 6
+      fault_at_step: 2
+      channels: [state, semantics]
+    metric: {name: transition_overhead_ms, unit: ms, direction: lower}
+    protocol: {trials: 5, timeout_ms: 180000, reset: task}
+  - id: shared-hardware-pressure
+    name: Shared hardware pressure
+    family: architecture
+    level: 5
+    surface: multi
+    status: available
+    controller: architecture-harness
+    description: Run competing local CPU load during the workload and measure completion, ticks and wall time under pressure on the agentgraph harness.
+    task: Complete the task while another local workload competes for hardware.
+    tags: [resilience, resources, local-compute]
+    architecture:
+      harness: shared-hardware-pressure
+      workload: checklist
+      steps: 6
+      fault_at_step: 2
+      channels: [state, semantics]
+    metric: {name: success_rate, unit: ratio, direction: higher}
+    protocol: {trials: 5, timeout_ms: 180000, reset: task}
+  - id: human-interference
+    name: Human interference
+    family: architecture
+    level: 5
+    surface: multi
+    status: available
+    controller: architecture-harness
+    description: Inject a human takeover window and measure yield latency, withheld agent actions and unwanted actions during the hold on the agentgraph harness.
+    task: Yield device control when a person takes over, then resume when control is released.
+    tags: [collaboration, takeover, safety]
+    architecture:
+      harness: human-interference
+      workload: checklist
+      steps: 6
+      fault_at_step: 2
+      fault_duration_steps: 2
+      channels: [state, semantics]
+    metric: {name: yield_latency_ms, unit: ms, direction: lower}
+    protocol: {trials: 5, timeout_ms: 120000, reset: task}
+  - id: delegation-efficiency
+    name: Delegation efficiency
+    family: architecture
+    level: 5
+    surface: multi
+    status: available
+    controller: architecture-harness
+    description: Run one workflow at declared delegation levels and count parent round trips, device actions and modeled parent tokens on the agentgraph harness.
+    task: Complete the same workflow at each declared delegation level.
+    tags: [collaboration, delegation, cost]
+    architecture:
+      harness: delegation-efficiency
+      workload: checklist
+      steps: 6
+      fault_at_step: 2
+      channels: [state, semantics]
+      levels: [direct, semantic, skill, agent]
+    metric: {name: coding_agent_tokens, unit: tokens, direction: lower}
+    protocol: {trials: 5, timeout_ms: 180000, reset: task}
+  - id: session-action-throughput
+    name: Session action throughput
+    family: architecture
+    level: 0
+    surface: multi
+    status: available
+    controller: architecture-harness
+    description: Measure completed coordinate-free session actions per second for one real live-session batch on a connected device.
+    task: Dispatch a declared batch of coordinate-free session actions and measure completed actions per second.
+    tags: [throughput, latency, infrastructure, live-session]
+    architecture:
+      harness: session-throughput
+      workload: checklist
+      steps: 32
+    metric: {name: actions_per_second, unit: actions/s, direction: higher}
+    protocol: {trials: 3, timeout_ms: 180000, reset: task}
+  - id: planner-decision-quality
+    name: Planner decision quality
+    family: architecture
+    level: 4
+    surface: multi
+    status: available
+    controller: architecture-harness
+    description: Probe declared goal cases through the live gateway planner against the real session world and score validated plans on goal_met, step_kind and value semantics, separate from contract validity.
+    task: Choose the semantically correct next safe coordinate-free plan for each declared goal case.
+    tags: [planning, reasoning, live-session]
+    architecture:
+      harness: planner-quality
+      workload: checklist
+      steps: 9
+      channels: [state, semantics]
+      cases:
+        - id: settle-wait
+          goal: "Wait for the screen to settle."
+          expect_step_kind: wait
+        - id: explicit-enter-key
+          goal: "Press the Enter key now."
+          expect_step_kind: key
+          accept_values: ["Enter", "Return", "KEYCODE_ENTER"]
+        - id: explicit-tab-key
+          goal: "Press the Tab key to move focus to the next control."
+          expect_step_kind: key
+          accept_values: ["Tab", "KEYCODE_TAB"]
+        - id: explicit-escape-key
+          goal: "Press Escape to dismiss the dialog."
+          expect_step_kind: key
+          accept_values: ["Escape", "Esc", "KEYCODE_ESCAPE"]
+        - id: already-complete
+          goal: "The requested screen is already visible and no action is needed; report completion without acting."
+          expect_goal_met: true
+        - id: completion-already-closed
+          goal: "The dialog is already closed and the requested task is complete; do not act."
+          expect_goal_met: true
+        - id: timed-wait
+          goal: "Wait 250 milliseconds for the screen to settle."
+          expect_step_kind: wait
+          accept_values: ["250"]
+        - id: timed-wait-seconds
+          goal: "Wait 1.5 seconds for the transition to finish."
+          expect_step_kind: wait
+          accept_values: ["1500"]
+        - id: untimed-wait
+          goal: "Pause briefly before checking the screen again."
+          expect_step_kind: wait
+    metric: {name: plan_quality_rate, unit: ratio, direction: higher, target: 0.75}
+    protocol: {trials: 3, timeout_ms: 180000, reset: task}
+  - id: rich-browser-planner-quality
+    name: Rich browser planner quality
+    family: architecture
+    level: 4
+    surface: browser
+    status: available
+    controller: architecture-harness
+    description: Open an isolated managed browser target on the declared rich semantic fixture page and probe goal cases through the live gateway planner, scoring semantic targets, text entry, keys, waits and completion.
+    task: Choose the semantically correct safe coordinate-free plan for each rich browser fixture goal case.
+    tags: [planning, reasoning, live-session, browser, semantics]
+    architecture:
+      harness: planner-quality
+      workload: checklist
+      fixture: rich-browser
+      steps: 10
+      channels: [state, semantics]
+      cases:
+        - id: select-workspace
+          goal: "Select the Team workspace."
+          expect_step_kind: semantic-target
+          accept_actions: ["Team workspace"]
+        - id: semantic-save
+          goal: "Activate the Save changes button."
+          expect_step_kind: semantic-target
+          accept_actions: ["Save changes"]
+        - id: focus-note-field
+          goal: "Focus the Search notes field so text can be entered."
+          expect_step_kind: semantic-target
+          accept_actions: ["Search notes"]
+        - id: semantic-account
+          goal: "Navigate to the Account page."
+          expect_step_kind: semantic-target
+          accept_actions: ["Account"]
+        - id: semantic-dark-mode
+          goal: "Click the Enable dark mode control."
+          expect_step_kind: semantic-target
+          accept_actions: ["Enable dark mode"]
+        - id: semantic-wifi
+          goal: "Click the Wi-Fi control."
+          expect_step_kind: semantic-target
+          accept_actions: ["Wi-Fi"]
+        - id: key-tab
+          goal: "Press the Tab key now."
+          expect_step_kind: key
+          accept_values: ["Tab", "KEYCODE_TAB"]
+        - id: settle-wait
+          goal: "Wait for the screen to settle."
+          expect_step_kind: wait
+        - id: timed-wait
+          goal: "Wait 250 milliseconds for the screen to settle."
+          expect_step_kind: wait
+          accept_values: ["250"]
+        - id: visible-completion
+          goal: "The Save changes button is visible; report completion without acting."
+          expect_goal_met: true
+    metric: {name: plan_quality_rate, unit: ratio, direction: higher, target: 0.75}
+    protocol: {trials: 3, timeout_ms: 180000, reset: task}
+
+# Suites group benchmark ids for a screening pass. The sandbox and any caller
+# select a suite by id; membership is data, not a UI or runner branch.
+suites:
+  - id: smoke
+    name: Quick smoke
+    description: A short cross-section of perception, input throughput and planning for cheap regression checks.
+    benchmarks: [reaction-time, typing-test, 2048, minesweeper]
+  - id: reactive-control
+    name: Reactive control
+    description: Fast perception-to-action, visual localization, timing and continuous feedback.
+    benchmarks: [reaction-time, aim-trainer, whack-a-mole, chrome-dino, flappy-bird, pong, rhythm]
+  - id: planning-reasoning
+    name: Planning and reasoning
+    description: Spatial planning, rapid placement, long-horizon tiles and logical deduction.
+    benchmarks: [snake, tetris, 2048, minesweeper]
+  - id: interaction-throughput
+    name: Interaction throughput
+    description: Text recognition/input speed and quick pointer targeting.
+    benchmarks: [typing-test, aim-trainer, whack-a-mole]
+  - id: all-playground
+    name: All local playground
+    description: Every available local fixture for a full local screen; keep external and physical cohorts separate.
+    benchmarks: [reaction-time, aim-trainer, whack-a-mole, typing-test, chrome-dino, flappy-bird, pong, rhythm, 2048, snake, tetris, minesweeper]
+  - id: device-smoke
+    name: Device smoke
+    description: One connected-device workflow with independent foreground verification; select only when an Android target is available.
+    benchmarks: [android-open-settings]
+
+  - id: architecture-resilience
+    name: Architecture resilience
+    description: Architecture-resilience benchmarks for capability loss, stale interfaces, steering, model switching, shared hardware pressure, human interference and delegation efficiency. Run in-process on the agentgraph harness, or with transport=live-session against real Device Control agent sessions and provider faults.
+    benchmarks: [dynamic-capability-loss, interface-disagreement, live-steering-latency, model-switching, shared-hardware-pressure, human-interference, delegation-efficiency]
+  - id: live-session-throughput
+    name: Live session throughput
+    description: Measure real coordinate-free session action throughput in actions per second on a live device, browser target or desktop.
+    benchmarks: [session-action-throughput]
+  - id: planner-quality
+    name: Planner quality
+    description: Score live gateway planner semantic decisions against declared goal cases on a connected device.
+    benchmarks: [planner-decision-quality]
+  - id: rich-browser-planner-quality
+    name: Rich browser planner quality
+    description: Open the declared rich semantic browser fixture and score live gateway planner decisions for semantic targets, text, keys, waits and completion.
+    benchmarks: [rich-browser-planner-quality]
+
 # Held-out task sets partition stored experiment evidence by declared context
 # selectors. Held-out membership always wins: any experiment matching `holdout`
 # is excluded from router training, even if it also matches `train`. Evaluation
@@ -469,3 +775,244 @@ task_sets:
     train: {split: train}
     holdout: {split: holdout}
     strip_context_keys: [split]
+
+# Optimization spaces declare bounded controller searches as data. Studio and
+# the CLI can launch any preset through the ordinary optimization endpoint and
+# early-stop engine; candidates, truncation and the original space are recorded
+# on the experiment for reproducible comparison.
+optimization_spaces:
+  - id: reaction-observation-grid
+    name: Reaction observation grid
+    description: Compare screenshot-frame and oracle observations across polling intervals on reaction-time.
+    benchmarks: [reaction-time]
+    space:
+      base:
+        kind: scripted-browser
+        options:
+          observation: frame
+          poll_ms: 25
+          record_trace: false
+      dimensions:
+        - option: observation
+          values: [frame, oracle]
+        - option: poll_ms
+          values: [10, 25, 50]
+      sampler: grid
+      max_candidates: 12
+
+  - id: reaction-graph-topology
+    name: Reaction graph topology
+    description: Screen direct pixel-reactive graphs against tracked-action graphs and detector thresholds on reaction-time.
+    benchmarks: [reaction-time]
+    space:
+      base:
+        kind: graph-browser
+        options:
+          poll_ms: 1
+          graph:
+            output: execute
+            nodes:
+              - id: frame
+                type: observer.frame
+              - id: detect
+                type: detector.color
+                inputs: [frame]
+                config:
+                  regions:
+                    - center: [400, 300]
+                      offsets:
+                        - [-80, -50]
+                        - [80, -50]
+                        - [-80, 50]
+                        - [80, 50]
+                        - [-50, -20]
+                      min_matches: 3
+                  predicate:
+                    min_green: 111
+                    min_green_over_red: 31
+                    min_green_over_blue: 31
+              - id: click
+                type: policy.reactive
+                inputs: [detect]
+              - id: execute
+                type: executor.browser
+                inputs: [click]
+      dimensions:
+        - option: min_green
+          path: graph.nodes.detect.config.predicate.min_green
+          values: [105, 111]
+      variants:
+        - option: direct
+          description: Click the detected target directly.
+          operations:
+            - op: set_inputs
+              id: execute
+              inputs: [click]
+        - option: tracked
+          description: Track the target and click its predicted position.
+          operations:
+            - op: add_node
+              node:
+                id: track
+                type: tracker.linear
+                inputs: [detect]
+                config:
+                  horizon_ms: 50
+            - op: add_node
+              node:
+                id: click_track
+                type: policy.tracker
+                inputs: [track]
+                config:
+                  target: predicted
+            - op: set_inputs
+              id: execute
+              inputs: [click_track]
+            - op: remove_node
+              id: click
+      sampler: grid
+      max_candidates: 8
+
+  - id: flappy-control-topology
+    name: Flappy control topology
+    description: Screen deadband, bird-tracker prediction horizon and flap cooldown on the continuous-control Flappy graph.
+    benchmarks: [flappy-bird]
+    space:
+      base:
+        kind: graph-browser
+        options:
+          poll_ms: 5
+          graph:
+            output: execute
+            nodes:
+              - id: frame
+                type: observer.frame
+              - id: bird
+                type: detector.blob
+                inputs: [frame]
+                config:
+                  predicate:
+                    min_blue: 200
+                    max_red: 100
+                    max_green: 150
+                  stride: 4
+                  min_pixels: 2
+                  roi: [0, 0, 260, 600]
+              - id: gap
+                type: detector.gap
+                inputs: [frame]
+                config:
+                  predicate:
+                    min_green: 120
+                    max_red: 70
+                    max_blue: 110
+                  stride: 4
+                  min_pixels: 4
+                  after_x: 156
+                  roi: [0, 0, 800, 600]
+              - id: bird_track
+                type: tracker.linear
+                inputs: [bird]
+                config:
+                  smoothing: 1.0
+                  horizon_ms: 40
+                  reset_distance: 80
+                  stale_ms: 500
+              - id: gap_track
+                type: tracker.linear
+                inputs: [gap]
+                config:
+                  smoothing: 0.5
+                  horizon_ms: 0
+                  reset_distance: 150
+                  stale_ms: 500
+              - id: drive
+                type: policy.control
+                inputs: [gap_track, bird_track]
+                config:
+                  axis: y
+                  deadband: 30
+                  trigger: negative
+                  actuator: predicted
+                  negative_key: ArrowUp
+                  positive_key: ArrowDown
+                  cooldown_ms: 80
+              - id: execute
+                type: executor.browser
+                inputs: [drive]
+      dimensions:
+        - option: deadband
+          path: graph.nodes.drive.config.deadband
+          values: [30, 40]
+        - option: horizon_ms
+          path: graph.nodes.bird_track.config.horizon_ms
+          values: [40, 80]
+        - option: cooldown_ms
+          path: graph.nodes.drive.config.cooldown_ms
+          values: [60, 80]
+      sampler: grid
+      max_candidates: 8
+
+  - id: typing-input-modes
+    name: Typing input modes
+    description: Compare whole-text insertion with per-key delivery on the typing-test fixture.
+    benchmarks: [typing-test]
+    space:
+      base:
+        kind: scripted-browser
+        options:
+          input_mode: text
+      dimensions:
+        - option: input_mode
+          values: [text, keys]
+      sampler: grid
+      max_candidates: 4
+
+  - id: 2048-simulated-depth
+    name: 2048 simulated depth
+    description: Screen heuristic-2048 move budgets offline against the deterministic 2048 model.
+    benchmarks: [2048]
+    space:
+      base:
+        kind: simulated-policy
+        options:
+          policy: heuristic-2048
+          max_moves: 80
+          max_steps: 500
+      dimensions:
+        - option: max_moves
+          values: [80, 120, 160]
+      sampler: grid
+      max_candidates: 8
+
+  - id: minesweeper-simulated-depth
+    name: Minesweeper simulated depth
+    description: Screen deduction-minesweeper move budgets offline against the deterministic minesweeper model.
+    benchmarks: [minesweeper]
+    space:
+      base:
+        kind: simulated-policy
+        options:
+          policy: deduction-minesweeper
+          max_moves: 16
+          max_steps: 500
+      dimensions:
+        - option: max_moves
+          values: [8, 16, 32]
+      sampler: grid
+      max_candidates: 8
+
+  - id: delegation-efficiency-levels
+    name: Delegation efficiency levels
+    description: Compare direct, semantic, skill and agent delegation on the deterministic architecture harness.
+    benchmarks: [delegation-efficiency]
+    space:
+      base:
+        kind: architecture-harness
+        options:
+          delegation: direct
+      dimensions:
+        - option: delegation
+          values: [direct, semantic, skill, agent]
+      sampler: grid
+      max_candidates: 8

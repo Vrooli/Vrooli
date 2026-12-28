@@ -41,6 +41,10 @@ func agentFlowStep(iteration int, plan internalflows.AgentPlan) Step {
 		if plan.Value != nil {
 			step.Arguments["value"] = plan.Value
 		}
+	case strategy.RouteWait:
+		if plan.Value != nil {
+			step.Arguments["settle_ms"] = plan.Value
+		}
 	}
 	return step
 }
@@ -51,11 +55,17 @@ func (t *agentIteration) executeAction(ctx context.Context) {
 	if t.plan.StepKind == "semantic-target" || op.Route == strategy.RouteProperty || op.Route == strategy.RouteMedia {
 		entry.Target = t.plan.Action
 	}
-	if t.plan.StepKind == "key" {
+	if op.Route == strategy.RouteInput {
+		switch t.plan.StepKind {
+		case "key", "text":
+			entry.Target = fmt.Sprint(t.plan.Value)
+		}
+	}
+	if op.Route == strategy.RouteWait && t.plan.Value != nil {
 		entry.Target = fmt.Sprint(t.plan.Value)
 	}
 	if t.worldModel.Semantics != nil {
-		entry.BeforeSnapshotHash, _ = internalflows.HashAgentPayload(t.worldModel.Semantics.Elements)
+		entry.BeforeSnapshotHash = internalflows.SemanticSnapshotFingerprint(t.worldModel.Semantics)
 		entry.VisibleControls, entry.VisibleControlsTruncated = agentVisibleControls(t.worldModel.Semantics)
 	}
 	t.history = append(t.history, entry)

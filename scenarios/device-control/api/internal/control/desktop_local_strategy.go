@@ -3,7 +3,7 @@ package control
 import (
 	"context"
 	"fmt"
-	"math"
+
 	"strings"
 	"sync"
 	"time"
@@ -142,19 +142,10 @@ func (a *desktopLocalStrategy) Actuate(ctx context.Context, action strategy.Actu
 	var input DesktopInput
 	switch {
 	case action.Pointer != nil:
-		if strings.ToLower(strings.TrimSpace(action.Pointer.Kind)) != "tap" {
-			return fmt.Errorf("local desktop supports tap only, not %q", action.Pointer.Kind)
+		input, err = desktopTapInput(*action.Pointer, frame.Width, frame.Height)
+		if err != nil {
+			return err
 		}
-		x, y := action.Pointer.X, action.Pointer.Y
-		if action.Pointer.Normalized {
-			x *= float64(frame.Width)
-			y *= float64(frame.Height)
-		}
-		if math.IsNaN(x) || math.IsNaN(y) || math.IsInf(x, 0) || math.IsInf(y, 0) || x < 0 || y < 0 || x >= float64(frame.Width) || y >= float64(frame.Height) {
-			return fmt.Errorf("desktop tap coordinates are outside the observed %dx%d frame", frame.Width, frame.Height)
-		}
-		xi, yi := int(x), int(y)
-		input = DesktopInput{Kind: "tap", X: &xi, Y: &yi, Width: frame.Width, Height: frame.Height}
 	case action.Key != nil:
 		key, ok := desktopLocalKeyName(action.Key.Key)
 		if !ok {
@@ -200,7 +191,6 @@ func (a *desktopLocalStrategy) AgentLease(ctx context.Context) (Session, error) 
 	now := time.Now()
 	s := a.viewer.owner.service
 	s.sessionMu.Lock()
-	defer s.sessionMu.Unlock()
 	var match Session
 	for _, session := range s.sessions {
 		if session.DeviceID != a.viewer.ID() || session.State != "held" || !now.Before(session.ExpiresAt) ||
@@ -211,9 +201,18 @@ func (a *desktopLocalStrategy) AgentLease(ctx context.Context) (Session, error) 
 			match = session
 		}
 	}
+	s.sessionMu.Unlock()
 	if match.ID == "" {
 		return Session{}, fmt.Errorf("%w: local desktop helper has no held control lease", ErrDeviceTargetLease)
 	}
+	token, err := a.viewer.owner.HeldLeaseToken(ctx, match.ID)
+	if err != nil {
+		return Session{}, fmt.Errorf("%w: local desktop helper claim token is unavailable", ErrDeviceTargetLease)
+	}
+	// Stored sessions strip bearer material. Restore the exact owner-issued
+	// token for this held lease so the flow reuses the helper's claim instead of
+	// minting a competing lease or invalidating the signed grant.
+	match.LeaseToken = token
 	return match, nil
 }
 
@@ -235,4 +234,24 @@ func (s *Service) localDesktopStrategy(deviceID string) (*desktopLocalStrategy, 
 	}
 	adapter, ok := raw.(*desktopLocalStrategy)
 	return adapter, ok
+}
+
+// A semantic target arrives with its bounds already resolved by the flow.
+// Preserve that provenance upstream and translate to a physical tap here.
+func desktopTapInput(p strategy.PointerEvent, width, height int) (DesktopInput, error) {
+	switch strings.ToLower(strings.TrimSpace(p.Kind)) {
+	case "tap", "semantic-target":
+	default:
+		return DesktopInput{}, fmt.Errorf("local desktop supports tap only, not %q", p.Kind)
+	}
+	x, y := p.X, p.Y
+	if p.Normalized {
+		x *= float64(width)
+		y *= float64(height)
+	}
+	if !(x >= 0 && y >= 0 && x < float64(width) && y < float64(height)) {
+		return DesktopInput{}, fmt.Errorf("desktop tap coordinates are outside the observed %dx%d frame", width, height)
+	}
+	xi, yi := int(x), int(y)
+	return DesktopInput{Kind: "tap", X: &xi, Y: &yi, Width: width, Height: height}, nil
 }

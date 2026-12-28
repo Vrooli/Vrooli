@@ -38,10 +38,11 @@ type simulatedBrowser struct {
 	viewportReceipt      *driver.UpdateViewportResponse
 }
 
-func (b *simulatedBrowser) ID() string                      { return b.id }
-func (b *simulatedBrowser) OwnerIdentity() (string, string) { return b.execution, b.lease }
-func (b *simulatedBrowser) InitialDriverPageID() string     { return "page" }
-func (b *simulatedBrowser) ReusedOnAdmission() bool         { return b.reused }
+func (b *simulatedBrowser) FirstPartyExtensions() map[string]string { return nil }
+func (b *simulatedBrowser) ID() string                              { return b.id }
+func (b *simulatedBrowser) OwnerIdentity() (string, string)         { return b.execution, b.lease }
+func (b *simulatedBrowser) InitialDriverPageID() string             { return "page" }
+func (b *simulatedBrowser) ReusedOnAdmission() bool                 { return b.reused }
 
 func (b *simulatedBrowser) GetFrame(context.Context, string) (*driver.GetFrameResponse, error) {
 	if b.missing {
@@ -414,4 +415,54 @@ func TestWorkspaceLifetimeBounds(t *testing.T) {
 		require.Equal(t, 12*time.Hour, workspaceIdleTimeout(raw, nil))
 	}
 	require.Equal(t, 15*time.Minute, workspaceIdleTimeout("15m", nil))
+}
+
+func TestRemoveRetiresOnlyIdleManagedTargets(t *testing.T) {
+	root := t.TempDir()
+	svc, browsers := newTestService(t, root)
+	ctx := t.Context()
+	target, err := svc.Create(ctx, ownerA, "Ephemeral benchmark", "ephemeral-1")
+	require.NoError(t, err)
+	require.Equal(t, "ready", target.Availability)
+
+	claimed, err := svc.Claim(ctx, ownerA, target.ID, "")
+	require.NoError(t, err)
+	require.ErrorIs(t, svc.Remove(ctx, ownerA, target.ID), ErrClaimed)
+	list, err := svc.List(ownerA)
+	require.NoError(t, err)
+	require.Len(t, list, 1)
+	require.False(t, (*browsers)[0].missing, "a claimed target must not be closed")
+
+	require.ErrorIs(t, svc.Remove(ctx, ownerB, target.ID), ErrNotFound)
+	require.NoError(t, svc.Release(ctx, ownerA, target.ID, claimed.LeaseID))
+	historyDir := svc.history.directory(ownerA, target.ID)
+	require.NoError(t, os.MkdirAll(historyDir, 0o700))
+	require.NoError(t, svc.Remove(ctx, ownerA, target.ID))
+	require.True(t, (*browsers)[0].missing)
+	require.Nil(t, svc.lookup(ownerA, target.ID))
+	list, err = svc.List(ownerA)
+	require.NoError(t, err)
+	require.Empty(t, list)
+	profile, err := svc.repository(ownerA).Get(profiles.ProfileID(target.ID.String()))
+	require.NoError(t, err)
+	require.Nil(t, profile)
+	_, err = os.Stat(historyDir)
+	require.True(t, errors.Is(err, os.ErrNotExist))
+	require.ErrorIs(t, svc.Remove(ctx, ownerA, target.ID), ErrNotFound)
+}
+
+type browserWithExtension struct{ *simulatedBrowser }
+
+func (browserWithExtension) FirstPartyExtensions() map[string]string {
+	return map[string]string{"example": "1.2"}
+}
+
+func TestManagedExtensionsBelongToReadyRuntimeOnly(t *testing.T) {
+	state := runtimeTarget{browser: browserWithExtension{&simulatedBrowser{}}}
+	view := state.describe(Target{}, time.Now())
+	require.Equal(t, "1.2", view.ManagedExtensions["example"])
+	state.browser = &simulatedBrowser{}
+	require.Nil(t, state.describe(view, time.Now()).ManagedExtensions)
+	state.browser = nil
+	require.Nil(t, state.describe(view, time.Now()).ManagedExtensions)
 }

@@ -710,6 +710,15 @@ func TestGraphTrackerPredictsVelocityAndResetsOnJump(t *testing.T) {
 	require.Equal(t, 2, second["samples"])
 	require.Equal(t, 0, second["missed"])
 
+	// A repeated frame at a fast poll cadence must not decay velocity or count
+	// as a fresh sample.
+	repeated := graphTrackerUpdate(state, cfg, map[string]any{"found": true, "x": 120.0, "y": 90.0}, 1_150_000_000)
+	require.Equal(t, 2, repeated["samples"])
+	require.InDelta(t, 100, repeated["vx"], 0.001)
+	require.InDelta(t, -50, repeated["vy"], 0.001)
+	require.InDelta(t, 130, repeated["predicted_x"], 0.001)
+	require.InDelta(t, 85, repeated["predicted_y"], 0.001)
+
 	// A teleport beyond reset_distance resets velocity and does not extrapolate.
 	third := graphTrackerUpdate(state, cfg, map[string]any{"found": true, "x": 500.0, "y": 400.0}, 1_200_000_000)
 	require.Equal(t, 0.0, third["vx"])
@@ -721,6 +730,19 @@ func TestGraphTrackerPredictsVelocityAndResetsOnJump(t *testing.T) {
 	miss := graphTrackerUpdate(state, cfg, map[string]any{"found": false}, 1_300_000_000)
 	require.Equal(t, false, miss["found"])
 	require.Equal(t, 1, miss["missed"])
+}
+
+func TestGraphTrackerDuplicateStaleSampleResetsVelocity(t *testing.T) {
+	state := map[string]any{}
+	cfg := graphTrackerConfig{HorizonMS: 100, ResetDistance: 80, StaleMS: 500}
+	graphTrackerUpdate(state, cfg, map[string]any{"found": true, "x": 100.0, "y": 100.0}, 1_000_000_000)
+	graphTrackerUpdate(state, cfg, map[string]any{"found": true, "x": 120.0, "y": 90.0}, 1_100_000_000)
+	stale := graphTrackerUpdate(state, cfg, map[string]any{"found": true, "x": 120.0, "y": 90.0}, 1_700_000_000)
+	require.Equal(t, 2, stale["samples"])
+	require.Equal(t, 0.0, stale["vx"])
+	require.Equal(t, 0.0, stale["vy"])
+	require.Equal(t, 120.0, stale["predicted_x"])
+	require.Equal(t, 90.0, stale["predicted_y"])
 }
 
 func TestGraphTrackerPolicyAndBlobTrackerValidation(t *testing.T) {
@@ -1099,7 +1121,7 @@ func TestGraphControlPolicyAndPongValidationFailClosed(t *testing.T) {
 	badPolicyInputs := pongFrameGraph()
 	badPolicyInputs["nodes"].([]any)[5].(map[string]any)["inputs"] = []any{"ball_track"}
 	_, err := resolveGraphConfig(graphController("g", badPolicyInputs, nil))
-	require.ErrorContains(t, err, "requires exactly two inputs")
+	require.ErrorContains(t, err, "requires two or three inputs")
 
 	badPolicyInputType := pongFrameGraph()
 	badPolicyInputType["nodes"].([]any)[5].(map[string]any)["inputs"] = []any{"ball_detect", "paddle_track"}
@@ -1522,6 +1544,16 @@ func TestGraphBlobSelectAndGapDetection(t *testing.T) {
 	require.InDelta(t, 680, gap["x"], 5)
 	require.InDelta(t, 170, gap["y"], 5)
 
+	gapCfg.AfterX = 170
+	gapCfg.Skip = 1
+	gap = graphDetectGap(gapCfg, img)
+	require.Equal(t, true, gap["found"])
+	require.InDelta(t, 680, gap["x"], 5)
+	require.InDelta(t, 170, gap["y"], 5)
+	gapCfg.Skip = 2
+	require.Equal(t, false, graphDetectGap(gapCfg, img)["found"])
+	gapCfg.Skip = 0
+
 	// Blob selection can pick the nearest/last component rather than largest.
 	blobImg := image.NewRGBA(image.Rect(0, 0, 800, 600))
 	for y := 0; y < 600; y++ {
@@ -1599,6 +1631,25 @@ func TestGraphControlDecisionRangeDirectionAndValidation(t *testing.T) {
 	require.Equal(t, "Space", predicted["key"])
 	require.Equal(t, 180.0, predicted["actuator"])
 
+	previewCfg := graphControlPolicyConfig{Axis: "y", Deadband: 25, Trigger: "negative", NegativeKey: "ArrowUp", PreviewBias: 20}
+	previewTarget := map[string]any{"found": true, "x": 100.0, "y": 240.0, "predicted_x": 100.0, "predicted_y": 240.0}
+	previewActuator := map[string]any{"found": true, "x": 100.0, "y": 240.0}
+	previewNext := map[string]any{"found": true, "x": 300.0, "y": 420.0, "predicted_x": 300.0, "predicted_y": 420.0}
+	guided := graphControlDecision(agentgraph.Call{State: map[string]any{}}, previewCfg, previewTarget, previewActuator, previewNext).Value.(map[string]any)
+	require.Equal(t, "wait", guided["action"], "preview bias shifts target down within the deadband")
+	require.InDelta(t, 260.0, guided["target"], 0.001)
+	require.InDelta(t, 20.0, guided["preview_offset"], 0.001)
+	require.Equal(t, "aligned", guided["reason"])
+	negativeNext := map[string]any{"found": true, "x": 300.0, "y": 60.0, "predicted_x": 300.0, "predicted_y": 60.0}
+	guidedUp := graphControlDecision(agentgraph.Call{State: map[string]any{}}, previewCfg, previewTarget, previewActuator, negativeNext).Value.(map[string]any)
+	require.InDelta(t, 220.0, guidedUp["target"], 0.001, "preview bias is clamped symmetrically and stays bounded")
+	require.InDelta(t, -20.0, guidedUp["preview_offset"], 0.001)
+	require.Equal(t, "wait", guidedUp["action"])
+	require.Equal(t, "aligned", guidedUp["reason"])
+	missingPreview := graphControlDecision(agentgraph.Call{State: map[string]any{}}, previewCfg, previewTarget, previewActuator, map[string]any{"found": false}).Value.(map[string]any)
+	require.InDelta(t, 240.0, missingPreview["target"], 0.001)
+	require.NotContains(t, missingPreview, "preview_offset")
+
 	for _, tc := range []struct {
 		mutate func(*graphControlPolicyConfig)
 		want   string
@@ -1607,6 +1658,7 @@ func TestGraphControlDecisionRangeDirectionAndValidation(t *testing.T) {
 		{func(c *graphControlPolicyConfig) { c.MaxDelta = -1 }, "max_delta must be between 0 and 2000"},
 		{func(c *graphControlPolicyConfig) { c.Deadband = 50; c.MaxDelta = 50 }, "max_delta must be greater than deadband"},
 		{func(c *graphControlPolicyConfig) { c.Actuator = "future" }, "actuator must be observed or predicted"},
+		{func(c *graphControlPolicyConfig) { c.PreviewBias = -1 }, "preview_bias must be between 0 and 400"},
 	} {
 		bad := graphControlPolicyConfig{Axis: "y", Deadband: 10, NegativeKey: "ArrowUp", PositiveKey: "ArrowDown"}
 		tc.mutate(&bad)
@@ -1674,4 +1726,31 @@ func TestGraphControlFixturesAcceptDinoAndFlappyTopologies(t *testing.T) {
 	control["nodes"].([]any)[2].(map[string]any)["config"].(map[string]any)["after_x"] = 900
 	_, err = resolveGraphConfig(graphController("flappy", control, nil))
 	require.ErrorContains(t, err, "after_x must be between 0 and 800")
+
+	preview := build(true)
+	nodes := preview["nodes"].([]any)
+	nodes = append(nodes[:5], append([]any{
+		map[string]any{"id": "preview", "type": GraphDetectorGap, "inputs": []any{"frame"}, "config": map[string]any{
+			"predicate": map[string]any{"min_green": 120, "max_red": 70, "max_blue": 110},
+			"stride":    4, "min_pixels": 4, "after_x": 155, "skip": 1,
+		}},
+		map[string]any{"id": "preview_track", "type": GraphTrackerLinear, "inputs": []any{"preview"}, "config": map[string]any{
+			"horizon_ms": 0, "smoothing": 0.5, "reset_distance": 150, "stale_ms": 500,
+		}},
+	}, nodes[5:]...)...)
+	nodes[7].(map[string]any)["config"].(map[string]any)["preview_bias"] = 20
+	nodes[7].(map[string]any)["inputs"] = []any{"target_track", "actor_track", "preview_track"}
+	preview["nodes"] = nodes
+	_, err = resolveGraphConfig(graphController("flappy-preview", preview, nil))
+	require.NoError(t, err)
+
+	badPreview := build(true)
+	badPreview["nodes"].([]any)[5].(map[string]any)["inputs"] = []any{"target_track", "actor_track", "target_track"}
+	_, err = resolveGraphConfig(graphController("flappy-bad-preview", badPreview, nil))
+	require.ErrorContains(t, err, "repeats input")
+
+	badSkip := build(true)
+	badSkip["nodes"].([]any)[2].(map[string]any)["config"].(map[string]any)["skip"] = 4
+	_, err = resolveGraphConfig(graphController("flappy", badSkip, nil))
+	require.ErrorContains(t, err, "skip must be between 0 and 3")
 }

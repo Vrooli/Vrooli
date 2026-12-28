@@ -11,6 +11,7 @@ import (
 )
 
 type TabInput struct {
+	EntryID                                    string `json:"entryId,omitempty"`
 	URL                                        string `json:"url"`
 	Type, Operation, Action, Button, Key, Text string
 	Modifiers                                  []string
@@ -42,7 +43,8 @@ func (in TabInput) action(e *tabViewport, allowsURL func(string) bool) (TabActio
 	switch in.Type {
 	case "history":
 		switch in.Operation {
-		case "go-back", "go-forward", "reload":
+		case "go-back", "go-forward", "reload", "traverse", "list":
+			a.EntryID = in.EntryID
 			a.Type, a.Value = "history", in.Operation
 			return a, nil
 		}
@@ -146,6 +148,33 @@ func (b *Broker) ForwardTabControlInput(id string, raw []byte, current func() bo
 	if err == nil {
 		if !activeTabPreview(e) || ctx.Err() != nil || !current() {
 			return nil, sessionpermission.ErrDenied
+		}
+		if action.Type == "history" && (action.Value == "list" || action.Value == "traverse") {
+			socket, ok := e.attachedTab.(*webSocketTab)
+			if !ok {
+				return nil, sessionpermission.ErrDenied
+			}
+			history, err := socket.navigationHistory(ctx, url, e.profile.AllowsURL)
+			if err != nil {
+				return nil, err
+			}
+			if action.Value == "list" {
+				streamHistoryOrigins(history)
+				b.addEvidenceBytes(e, evidencePayloadSize(history))
+				return &driver.ForwardInputResponse{Status: "ok", InputID: in.ID, NavigationHistory: history}, nil
+			}
+			// Revalidate the entry under the live tab scope, even if the caller
+			// skipped the menu or the stack changed since it opened.
+			found := false
+			for i, entry := range history.Entries {
+				if i != history.CurrentIndex && entry.ID == action.EntryID {
+					found = true
+					break
+				}
+			}
+			if !found || !current() || ctx.Err() != nil {
+				return nil, sessionpermission.ErrDenied
+			}
 		}
 		err = e.attachedTab.Act(ctx, action)
 	}

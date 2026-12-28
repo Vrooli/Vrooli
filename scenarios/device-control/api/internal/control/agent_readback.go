@@ -42,7 +42,7 @@ func (t *agentIteration) verifyAction(ctx context.Context, lease Session, causat
 	var after *strategy.SemanticSnapshot
 	settingsProof, hasSettingsProof := agentSettingsSurfaceProofForGoal(t.run.Goal)
 	needsSettingsPage := hasSettingsProof && strings.TrimSpace(t.run.ExpectedForegroundPackage) == settingsProof.Package
-	if t.worldModel.Semantics != nil || t.run.ExpectedSelectedControl != "" || needsSettingsPage {
+	if t.worldModel.Semantics != nil || t.run.ExpectedSelectedControl != "" || t.run.ExpectedVisibleText != "" || needsSettingsPage {
 		after = t.freshSemantics(ctx, lease)
 	}
 	if dispatchErr != nil {

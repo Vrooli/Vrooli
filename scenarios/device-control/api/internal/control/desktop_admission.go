@@ -5,6 +5,7 @@ import (
 	"crypto/ed25519"
 	"net"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -178,6 +179,31 @@ func (a *LocalDesktopAdmission) transferControl(ctx context.Context, prior Sessi
 		return Session{}, err
 	}
 	return s.acquireSessionLocked(ctx, a.deviceID, desktopOwnerActorPrefix+actor, 0, false, end)
+}
+
+// HeldLeaseToken returns the exact bearer for one active owner-issued lease so
+// an in-process runtime (an agent-session batch or flow) can present the same
+// authority to the flow owner without acquiring a competing device lease or
+// invalidating the signed helper grant. It never projects token material to
+// callers outside the control plane.
+func (a *LocalDesktopAdmission) HeldLeaseToken(ctx context.Context, sessionID string) (string, error) {
+	if ctx.Err() != nil || strings.TrimSpace(sessionID) == "" {
+		return "", ErrDeviceTargetLease
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for grantID, lease := range a.grants {
+		if lease.ID != sessionID {
+			continue
+		}
+		if !time.Now().Before(lease.ExpiresAt) || lease.LeaseToken == "" ||
+			a.service.ValidateObservationLease(ctx, lease.DeviceID, lease.LeaseToken) != nil {
+			delete(a.grants, grantID)
+			return "", ErrDeviceTargetLease
+		}
+		return lease.LeaseToken, nil
+	}
+	return "", ErrDeviceTargetLease
 }
 
 // Active consults the existing owner lease on every check. Release, kill,

@@ -20,6 +20,7 @@ func TestRuntimeFromControllerMapsTypedAgentSessionOptions(t *testing.T) {
 			"planner_timeout_ms":        float64(12000),
 			"planner_max_output_tokens": 256,
 			"navigation_memory":         "disabled",
+			"inference_profile":         "local-first",
 		},
 	})
 	require.NoError(t, err)
@@ -27,6 +28,7 @@ func TestRuntimeFromControllerMapsTypedAgentSessionOptions(t *testing.T) {
 		PlanningMode: "direct", ObservationPreference: "semantic-only",
 		MaxIterations: 4, MaxDurationMS: 30000,
 		PlannerTimeoutMS: 12000, PlannerMaxOutputTokens: 256, NavigationMemory: routecapture.NavigationMemoryDisabled,
+		InferenceProfile: routecapture.InferenceProfileLocalFirst,
 	}, runtime)
 
 	empty, err := RuntimeFromController(ControllerSpec{Kind: ControllerAgentSession})
@@ -56,6 +58,8 @@ func TestRuntimeFromControllerMapsTypedAgentSessionOptions(t *testing.T) {
 	_, err = RuntimeFromController(ControllerSpec{Kind: ControllerAgentSession, Options: map[string]any{"planner_timeout_ms": 99}})
 	require.ErrorIs(t, err, routecapture.ErrRuntimeNotApplicable)
 	_, err = RuntimeFromController(ControllerSpec{Kind: ControllerAgentSession, Options: map[string]any{"planner_max_output_tokens": 4097}})
+	require.ErrorIs(t, err, routecapture.ErrRuntimeNotApplicable)
+	_, err = RuntimeFromController(ControllerSpec{Kind: ControllerAgentSession, Options: map[string]any{"inference_profile": "remote-only"}})
 	require.ErrorIs(t, err, routecapture.ErrRuntimeNotApplicable)
 }
 

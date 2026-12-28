@@ -219,6 +219,9 @@ func ValidateGapDetectorConfig(cfg GapDetectorConfig) error {
 	if math.IsNaN(cfg.AfterX) || math.IsInf(cfg.AfterX, 0) || cfg.AfterX < 0 || cfg.AfterX > LogicalWidth {
 		return fmt.Errorf("gap detector after_x must be between 0 and 800")
 	}
+	if cfg.Skip < 0 || cfg.Skip > 3 {
+		return fmt.Errorf("gap detector skip must be between 0 and 3")
+	}
 	return nil
 }
 
@@ -352,6 +355,9 @@ func ValidateControlPolicyConfig(cfg ControlPolicyConfig) error {
 	case "", "observed", "predicted":
 	default:
 		return fmt.Errorf("policy.control actuator must be observed or predicted")
+	}
+	if math.IsNaN(cfg.PreviewBias) || math.IsInf(cfg.PreviewBias, 0) || cfg.PreviewBias < 0 || cfg.PreviewBias > 400 {
+		return fmt.Errorf("policy.control preview_bias must be between 0 and 400")
 	}
 	negative := strings.TrimSpace(cfg.NegativeKey)
 	if negative == "" {

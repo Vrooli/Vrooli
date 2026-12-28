@@ -20,6 +20,8 @@ import (
 
 // Session wraps a playwright driver session with mode-aware behavior.
 type Session struct {
+	workspaceExtensions     WorkspaceExtensions
+	firstPartyExtensions    map[string]string
 	id                      string
 	executionID             string
 	leaseID                 string
@@ -536,10 +538,25 @@ func (s *Session) NavigateHistory(ctx context.Context, operation driver.HistoryN
 				return nil, err
 			}
 			target = state.URL
-		case driver.HistoryBack, driver.HistoryForward:
+		case driver.HistoryBack, driver.HistoryForward, driver.HistoryTraverse:
 			stack, err := s.GetNavigationStack(ctx, pageID)
 			if err != nil {
 				return nil, err
+			}
+			if operation == driver.HistoryTraverse {
+				history, err := stack.NavigationHistory()
+				if err != nil {
+					return nil, err
+				}
+				for i, entry := range history.Entries {
+					if i != history.CurrentIndex && entry.ID == req.EntryID {
+						target = entry.URL
+						break
+					}
+				}
+				if target == "" {
+					return nil, driver.ErrNavigationUnavailable
+				}
 			}
 			if operation == driver.HistoryBack && len(stack.BackStack) > 0 {
 				target = stack.BackStack[0].URL
@@ -861,6 +878,9 @@ func (s *Session) finalize(ctx context.Context, release bool) (*driver.CloseSess
 	}
 	if err == nil && s.onTerminal != nil {
 		s.onTerminal(release)
+		if !release && s.workspaceExtensions != nil {
+			err = s.workspaceExtensions.FinalizeClosedSession(context.WithoutCancel(ctx), s.id)
+		}
 	}
 	s.mu.Lock()
 	pending.artifacts, pending.err = artifacts, err

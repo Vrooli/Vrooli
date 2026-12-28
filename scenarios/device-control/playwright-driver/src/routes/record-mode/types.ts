@@ -98,6 +98,7 @@ export interface ValidateSelectorResponse {
 
 /** Owned options shared by reload, back, forward and URL navigation. */
 export interface HistoryNavigationRequest {
+  entry_id?: string;
 
   /** If present, the command must still address this registered active page. */
   expected_page_id?: string;

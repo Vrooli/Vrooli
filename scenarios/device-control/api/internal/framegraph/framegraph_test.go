@@ -39,3 +39,17 @@ func TestParseActionCanonicalizesFramePolicyActions(t *testing.T) {
 		require.Error(t, err)
 	}
 }
+
+func TestComponentsDeclareCoherentConfigFields(t *testing.T) {
+	for _, component := range Components() {
+		require.NotEmpty(t, component.Type)
+		require.NotEmpty(t, component.Family)
+		require.NotEmpty(t, component.Description)
+		seen := map[string]bool{}
+		for _, field := range component.Fields {
+			require.False(t, seen[field.Name], "%s repeats field %s", component.Type, field.Name)
+			seen[field.Name] = true
+			require.NoError(t, ValidateFieldInfo(field, true), component.Type)
+		}
+	}
+}

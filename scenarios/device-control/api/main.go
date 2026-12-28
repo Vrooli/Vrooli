@@ -59,6 +59,7 @@ import (
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktopwebrtc"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/devicehistory"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/operator"
+	internalskills "github.com/vrooli/vrooli/scenarios/device-control/api/internal/skills"
 	strategyregistry "github.com/vrooli/vrooli/scenarios/device-control/api/strategy/registry"
 )
 
@@ -81,13 +82,13 @@ func scenarioStorageRoots() (storage.Paths, error) {
 }
 
 func main() {
+	if preflight.Run(preflight.Config{ScenarioName: "device-control"}) {
+		return
+	}
 	if os.Getenv(internalbenchmarks.LocalVLMSupervisorEnv) == "1" {
 		if err := internalbenchmarks.RunLocalVLMSupervisorFromEnv(); err != nil {
 			log.Fatalf("local vlm supervisor: %v", err)
 		}
-		return
-	}
-	if preflight.Run(preflight.Config{ScenarioName: "device-control"}) {
 		return
 	}
 	// All local installations must serialize WebView ownership in the
@@ -167,6 +168,9 @@ func main() {
 	controlService.SetBridgeDeviceLeases(control.NewBridgeDeviceLeases(http.DefaultClient, nil, bridgeCredentials))
 	controlService.SetBridgeArtifacts(control.NewBridgeArtifacts(http.DefaultClient, nil, bridgeCredentials))
 	controlService.SetRemoteMediaStream(control.NewBridgeMediaStream(http.DefaultClient, nil, bridgeCredentials))
+	if hookBase := strings.TrimSpace(environment.Value(processEnv, "DEVICE_CONTROL_REMOTE_STEP_HOOK_BASE_URL")); hookBase != "" {
+		controlService.SetRemoteStepHookBaseURL(func(context.Context) (string, error) { return hookBase, nil })
+	}
 	maxVolumePercent, err := control.ParseMaxVolumePercent(environment.Value(processEnv, "DEVICE_CONTROL_MAX_VOLUME_PERCENT"))
 	if err != nil {
 		log.Fatalf("volume safety configuration failed: %v", err)
@@ -335,6 +339,11 @@ func main() {
 	if browsers.Targets != nil {
 		controlService.SetBrowserTargets(browsers.Targets)
 	}
+	skillCatalog, err := internalskills.LoadCatalog(environment.Value(processEnv, "DEVICE_CONTROL_SKILL_CATALOG_FILE"))
+	if err != nil {
+		log.Fatalf("skill catalog initialization failed: %v", err)
+	}
+	controlService.SetSkillCatalog(skillCatalog)
 	benchmarkCatalog, err := internalbenchmarks.LoadCatalog(environment.Value(processEnv, "DEVICE_CONTROL_BENCHMARK_CATALOG_FILE"))
 	if err != nil {
 		log.Fatalf("benchmark catalog initialization failed: %v", err)
@@ -342,6 +351,7 @@ func main() {
 	benchmarkOracle := internalbenchmarks.NewPlaygroundOracle()
 	benchmarkService := internalbenchmarks.NewService(benchmarkCatalog, benchmarkOracle, &internalbenchmarks.ManagedBrowserFactory{Targets: browsers.Targets}, db.Primary())
 	benchmarkService.AgentSessions = &internalbenchmarks.ControlDeviceAgentBackend{Service: controlService}
+	benchmarkService.LiveSessions = &internalbenchmarks.ControlLiveSessionBackend{Service: controlService}
 	controlService.SetRouteOutcomeSink(benchmarkService)
 	if browsers.WebViews != nil {
 		browsers.WebViews.SetOwner(controlService.ClaimWebView)
@@ -369,12 +379,13 @@ func main() {
 		lifecycleH.Module(lifecycleProvider),
 		capsH.Module(registry),
 		operator.Native(controlH.ModuleWithAgentAuthority(controlService, creditAuthorization, runAuthority.Bind)),
+		controlH.SessionHookModule(controlService),
 		operator.Native(benchmarksH.Module(benchmarkService)),
 		internalbenchmarks.PlaygroundModule(benchmarkCatalog, benchmarkOracle),
 		workspace,
 		deviceworkspaceH.AgentModule(controlService, agentAuthority),
 		operator.Private(desktop),
-		surfaces.Module(nativeTargets, browsers.Targets, browsers.Chrome, browsers.Broker, db, agentAuthority.DeviceTargetGrantActive, authentication),
+		surfaces.Module(nativeTargets, browsers.Targets, browsers.Chrome, browsers.Broker, db, agentAuthority.DeviceTargetGrantActive),
 		workbench.Module(db, nativeTargets, browsers.StudioPrograms, authentication),
 		verification.Module(db),
 		operator.Native(flowsH.Module(internalflows.NewResolverWithAnchors(gateway, controlService.Anchors()))),

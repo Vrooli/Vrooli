@@ -188,13 +188,14 @@ type CreateSessionRequest struct {
 // SessionOptions is the API-resolved, session-scoped configuration admitted
 // with a browser lease. Process/server settings remain in driver config.
 type SessionOptions struct {
-	Journey        *contracts.JourneyCapture `json:"journey,omitempty"`
-	Viewport       Viewport                  `json:"viewport"`
-	BrowserBackend string                    `json:"browser_backend,omitempty"`
-	HostedEndpoint string                    `json:"hosted_endpoint,omitempty"`
-	ReuseMode      string                    `json:"reuse_mode"`
-	FrameScale     string                    `json:"frame_scale"`
-	Labels         map[string]string         `json:"labels,omitempty"`
+	WorkspaceExtensions map[string]string         `json:"workspace_extensions,omitempty"`
+	Journey             *contracts.JourneyCapture `json:"journey,omitempty"`
+	Viewport            Viewport                  `json:"viewport"`
+	BrowserBackend      string                    `json:"browser_backend,omitempty"`
+	HostedEndpoint      string                    `json:"hosted_endpoint,omitempty"`
+	ReuseMode           string                    `json:"reuse_mode"`
+	FrameScale          string                    `json:"frame_scale"`
+	Labels              map[string]string         `json:"labels,omitempty"`
 	// SessionProfileVersion binds label-pooled contexts to a profile identity and revision.
 	SessionProfileVersion string `json:"session_profile_version,omitempty"`
 
@@ -324,13 +325,15 @@ type NavigateResponse struct {
 type HistoryNavigation string
 
 const (
-	HistoryReload  HistoryNavigation = "reload"
-	HistoryBack    HistoryNavigation = "go-back"
-	HistoryForward HistoryNavigation = "go-forward"
+	HistoryReload   HistoryNavigation = "reload"
+	HistoryTraverse HistoryNavigation = "traverse"
+	HistoryBack     HistoryNavigation = "go-back"
+	HistoryForward  HistoryNavigation = "go-forward"
 )
 
 // HistoryNavigationRequest carries options shared by reload, back and forward.
 type HistoryNavigationRequest struct {
+	EntryID        string `json:"entry_id,omitempty"`
 	ExpectedPageID string `json:"expected_page_id,omitempty"`
 	WaitUntil      string `json:"wait_until,omitempty"`
 	TimeoutMs      int    `json:"timeout_ms,omitempty"`
@@ -358,6 +361,7 @@ type NavigationStateResponse struct {
 
 // NavigationStackEntry represents a single entry in the navigation history stack.
 type NavigationStackEntry struct {
+	EntryID   string `json:"entry_id,omitempty"`
 	URL       string `json:"url"`
 	Title     string `json:"title"`
 	Timestamp string `json:"timestamp,omitempty"`

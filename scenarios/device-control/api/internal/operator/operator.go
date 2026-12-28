@@ -3,6 +3,7 @@
 package operator
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"net/http"
@@ -93,6 +94,16 @@ func offered(r *http.Request, headers ...string) bool {
 		}
 	}
 	return false
+}
+
+// LocalOwner returns the local operator partition only when the request
+// context already carries verified local-operator proof. It does not authorize
+// an arbitrary request and must not be called with an unverified context.
+func LocalOwner(ctx context.Context) (string, bool) {
+	if !Local(ctx) {
+		return "", false
+	}
+	return localOwner(), true
 }
 
 // IsLocalOwner identifies the local operator partition of an existing grant.

@@ -89,17 +89,18 @@ type OpenRequest struct {
 }
 
 type SessionInfo struct {
-	SessionID           string                                    `json:"session_id"`
-	PermissionRef       string                                    `json:"permission_ref"`
-	Mode                string                                    `json:"mode"`
-	Role                string                                    `json:"role"`
-	Capabilities        []string                                  `json:"capabilities"`
-	PairingCode         string                                    `json:"pairing_code,omitempty"`
-	PairingExpires      time.Time                                 `json:"pairing_expires,omitempty"`
-	AudioDeviceEvidence *driver.AudioDeviceEvidence               `json:"audio_device_evidence,omitempty"`
-	IdentityProfile     *sessionpermission.BrowserIdentityProfile `json:"identity_profile,omitempty"`
-	ActualViewport      *driver.ActualViewport                    `json:"actual_viewport,omitempty"`
-	IdentityEvidence    *driver.IdentityEvidence                  `json:"identity_evidence,omitempty"`
+	ExtensionProvisioning map[string]string                         `json:"extension_provisioning,omitempty"`
+	SessionID             string                                    `json:"session_id"`
+	PermissionRef         string                                    `json:"permission_ref"`
+	Mode                  string                                    `json:"mode"`
+	Role                  string                                    `json:"role"`
+	Capabilities          []string                                  `json:"capabilities"`
+	PairingCode           string                                    `json:"pairing_code,omitempty"`
+	PairingExpires        time.Time                                 `json:"pairing_expires,omitempty"`
+	AudioDeviceEvidence   *driver.AudioDeviceEvidence               `json:"audio_device_evidence,omitempty"`
+	IdentityProfile       *sessionpermission.BrowserIdentityProfile `json:"identity_profile,omitempty"`
+	ActualViewport        *driver.ActualViewport                    `json:"actual_viewport,omitempty"`
+	IdentityEvidence      *driver.IdentityEvidence                  `json:"identity_evidence,omitempty"`
 }
 
 // BrowserInferenceBinding is an owner-resolved active browser run scope for
@@ -137,6 +138,7 @@ type Observation struct {
 }
 
 type ExtensionInventory struct {
+	Catalog    []availableExtension                        `json:"catalog,omitempty"`
 	SessionID  string                                      `json:"session_id"`
 	Binding    ExtensionSessionBinding                     `json:"binding"`
 	ObservedAt time.Time                                   `json:"observed_at"`
@@ -150,9 +152,10 @@ type ActRequest struct {
 }
 
 type ActionResult struct {
-	SessionID       string                `json:"session_id"`
-	Outcome         contracts.StepOutcome `json:"outcome"`
-	EvidenceWarning string                `json:"evidence_warning,omitempty"`
+	profileTime, sessionTime, evidenceTime time.Duration
+	SessionID                              string                `json:"session_id"`
+	Outcome                                contracts.StepOutcome `json:"outcome"`
+	EvidenceWarning                        string                `json:"evidence_warning,omitempty"`
 }
 
 // TraceEvent records a successfully accepted operation with enough typed
@@ -405,14 +408,25 @@ func (b *Broker) ForwardControlInput(sessionID string, input []byte) (*driver.Fo
 	ctx := WithBrowserAgentCredentials(context.Background(), e.identityToken, e.grantReceipt)
 	inputCtx, err := b.inputContext(ctx, e)
 	var receipt *driver.ForwardInputResponse
+	var history *driver.NavigationHistory
+	var extensionResult json.RawMessage
 	var action struct {
-		Type      string `json:"type"`
-		Operation string `json:"operation"`
-		URL       string `json:"url"`
-		InputID   string `json:"input_id"`
+		ExtensionID string         `json:"extension_id"`
+		Action      string         `json:"action"`
+		Args        map[string]any `json:"args"`
+		EntryID     string         `json:"entryId"`
+		Type        string         `json:"type"`
+		Operation   string         `json:"operation"`
+		URL         string         `json:"url"`
+		InputID     string         `json:"input_id"`
 	}
-	if err == nil && json.Unmarshal(input, &action) == nil && (action.Type == "navigate" || action.Type == "history") {
+	if err == nil {
+		err = json.Unmarshal(input, &action)
+	}
+	if err == nil && (action.Type == "navigate" || action.Type == "history" || action.Type == "extension-action") {
 		switch action.Type {
+		case "extension-action":
+			extensionResult, err = b.extensionActionLocked(driver.WithOwnerPopup(inputCtx), e, action.ExtensionID, action.Action, action.Args)
 		case "navigate":
 			parsed, parseErr := url.ParseRequestURI(action.URL)
 			if parseErr != nil || (parsed.Scheme != "https" && parsed.Scheme != "http") || parsed.User != nil || len(action.URL) > 8192 {
@@ -422,14 +436,30 @@ func (b *Broker) ForwardControlInput(sessionID string, input []byte) (*driver.Fo
 			}
 		case "history":
 			operation := driver.HistoryNavigation(action.Operation)
-			if operation != driver.HistoryBack && operation != driver.HistoryForward && operation != driver.HistoryReload {
-				err = errors.New("unsupported browser history operation")
-			} else {
+			switch operation {
+			case "list":
+				var stack driver.NavigationStackResponse
+				stack, err = managedNavigationHistory(inputCtx, e)
+				if err == nil {
+					history, err = stack.NavigationHistory()
+					if err == nil {
+						streamHistoryOrigins(history)
+					}
+				}
+			case driver.HistoryTraverse:
+				if !e.profile.HistoryRead || action.EntryID == "" {
+					err = sessionpermission.ErrDenied
+				} else {
+					_, err = e.session.NavigateHistory(inputCtx, operation, &driver.HistoryNavigationRequest{EntryID: action.EntryID})
+				}
+			case driver.HistoryBack, driver.HistoryForward, driver.HistoryReload:
 				_, err = e.session.NavigateHistory(inputCtx, operation, nil)
+			default:
+				err = errors.New("unsupported browser history operation")
 			}
 		}
 		if err == nil {
-			receipt = &driver.ForwardInputResponse{Status: "ok", InputID: action.InputID}
+			receipt = &driver.ForwardInputResponse{Status: "ok", InputID: action.InputID, NavigationHistory: history, ExtensionResult: extensionResult}
 		}
 	} else if err == nil {
 		receipt, err = e.session.ForwardInput(inputCtx, input)
@@ -768,6 +798,11 @@ func cloneCapabilityReasons(reasons map[sessionpermission.Capability]string) map
 // InstallExtension installs an owner-resolved artifact into this session.
 // artifactRef is an opaque scenario-to-extension reference, never a path.
 func (b *Broker) InstallExtension(ctx context.Context, sessionID, extensionID, artifactRef, expectedDigest string) (ExtensionReceipt, error) {
+	return b.installVerifiedExtension(ctx, nil, sessionID, extensionID, artifactRef, expectedDigest)
+}
+
+// A pending session is exclusively owned by openForRun until publication.
+func (b *Broker) installVerifiedExtension(ctx context.Context, pending *entry, sessionID, extensionID, artifactRef, expectedDigest string) (ExtensionReceipt, error) {
 	if strings.TrimSpace(artifactRef) == "" || strings.TrimSpace(expectedDigest) == "" {
 		return ExtensionReceipt{}, errors.New("artifact_ref and expected_digest are required")
 	}
@@ -780,17 +815,21 @@ func (b *Broker) InstallExtension(ctx context.Context, sessionID, extensionID, a
 	if verifier == nil {
 		return ExtensionReceipt{}, errors.New("verified extension artifact authority unavailable")
 	}
-	e, err := b.get(sessionID)
-	if err != nil {
-		return ExtensionReceipt{}, err
+	e := pending
+	if e == nil {
+		var err error
+		e, err = b.get(sessionID)
+		if err != nil {
+			return ExtensionReceipt{}, err
+		}
+		if err := ensureManagedExtensionSession(e); err != nil {
+			return ExtensionReceipt{}, err
+		}
+		if err := b.lockEntry(ctx, e); err != nil {
+			return ExtensionReceipt{}, err
+		}
+		defer e.opMu.Unlock()
 	}
-	if err := ensureManagedExtensionSession(e); err != nil {
-		return ExtensionReceipt{}, err
-	}
-	if err := b.lockEntry(ctx, e); err != nil {
-		return ExtensionReceipt{}, err
-	}
-	defer e.opMu.Unlock()
 	if err := e.session.AuthorizeActionRequest(ctx, sessionpermission.ActionRequest{Kind: "extension_artifact_read"}); err != nil {
 		return ExtensionReceipt{}, err
 	}
@@ -823,6 +862,7 @@ func (b *Broker) InstallExtension(ctx context.Context, sessionID, extensionID, a
 		e.installedExtensions = make(map[string]ExtensionArtifact)
 	}
 	e.installedExtensions[artifact.ExtensionID] = artifact
+	e.session.RecordExtensionState(artifact.ExtensionID, artifact.Digest, artifact.Version, true)
 	return receipt, nil
 }
 
@@ -983,6 +1023,7 @@ func (b *Broker) extensionOperation(ctx context.Context, sessionID, extensionID,
 		return ExtensionReceipt{}, errors.New("extension owner returned a receipt not bound to the authorized session, profile, owner and artifact")
 	}
 	receipt.OccurredAt = time.Now().UTC()
+	e.session.RecordExtensionState(artifact.ExtensionID, artifact.Digest, artifact.Version, operation != "unload")
 	return receipt, nil
 }
 
@@ -1324,10 +1365,14 @@ func (b *Broker) openForRun(ctx context.Context, req OpenRequest, expected uuid.
 		_ = b.recordSessionEvidence(ctx, e, "closed")
 		return SessionInfo{}, fmt.Errorf("record initial browser navigation: %w", err)
 	}
+	info := b.info(e)
+	if reuseMode == "fresh" {
+		info.ExtensionProvisioning = b.provisionExtensions(ctx, e)
+	}
 	b.mu.Lock()
 	b.entries[s.ID()] = e
 	b.mu.Unlock()
-	return b.info(e), nil
+	return info, nil
 }
 
 func profileModeForBackend(backend string) (string, bool) {
@@ -1659,7 +1704,7 @@ func (b *Broker) SelectedTabExtensions(ctx context.Context, sessionID string) (E
 		}
 		binding = ExtensionSessionBinding{SessionID: sessionID, Backend: e.backend, ProfileID: e.profile.ProfileID, PermissionRef: e.permissionRef, OwnerID: e.ownerID, LeaseID: e.leaseID, CallerID: e.callerID}
 	}
-	return ExtensionInventory{SessionID: sessionID, Binding: binding, ObservedAt: observedAt, Extensions: filtered}, nil
+	return ExtensionInventory{SessionID: sessionID, Binding: binding, ObservedAt: observedAt, Extensions: filtered, Catalog: availableExtensions(e.backend, e.profile)}, nil
 }
 
 const extensionInventoryMaxAge = 30 * time.Second
@@ -1770,12 +1815,19 @@ func ensureAttachedTabActive(e *entry) error {
 }
 
 func verifyExtensionArtifactProfile(profile sessionpermission.Profile, artifact ExtensionArtifact, requestedID, expectedRef, expectedDigest string) error {
+	if !profile.ExtensionAccess {
+		return sessionpermission.ErrDenied
+	}
+	return verifyExtensionArtifactPermissions(profile.ExtensionPermissions, artifact, requestedID, expectedRef, expectedDigest)
+}
+
+func verifyExtensionArtifactPermissions(approved map[string][]string, artifact ExtensionArtifact, requestedID, expectedRef, expectedDigest string) error {
 	if artifact.ArtifactRef != expectedRef || artifact.ExtensionID != requestedID || artifact.Digest != expectedDigest ||
 		!chromeExtensionIDPattern.MatchString(artifact.ExtensionID) || !isSHA256Hex(artifact.Digest) || !isSHA256Hex(artifact.ManifestSHA256) || strings.TrimSpace(artifact.Version) == "" {
 		return errors.New("verified extension artifact reference, ID, digest, manifest or version does not match the requested install")
 	}
-	allowed, ok := profile.ExtensionPermissions[requestedID]
-	if !profile.ExtensionAccess || !ok {
+	allowed, ok := approved[requestedID]
+	if !ok {
 		return sessionpermission.ErrDenied
 	}
 	for _, permission := range append(append([]string(nil), artifact.Permissions...), artifact.HostPermissions...) {
@@ -1987,7 +2039,15 @@ func (b *Broker) Act(ctx context.Context, sessionID string, req ActRequest) (Act
 	}
 	display := b.agentPresentation(e)
 	telemetry.ObserveContact(&req.Instruction, display != nil)
-	outcome, err := e.session.Run(ctx, req.Instruction)
+	profileStart := time.Now()
+	inputCtx, err := b.inputContext(ctx, e)
+	profileTime := time.Since(profileStart)
+	if err != nil {
+		return ActionResult{}, err
+	}
+	sessionStart := time.Now()
+	outcome, err := e.session.Run(inputCtx, req.Instruction)
+	sessionTime := time.Since(sessionStart)
 	if err != nil {
 		return ActionResult{}, err
 	}
@@ -1996,8 +2056,12 @@ func (b *Broker) Act(ctx context.Context, sessionID string, req ActRequest) (Act
 			display(event)
 		}
 	}
-	traceSnapshot := b.traceSnapshot(e)
-	copyInstruction, parameters, redactionErr := redactInstruction(req.Instruction, len(traceSnapshot.Events)+1)
+	// opMu serializes actions on this entry. Read just the next index
+	// without copying every previous event for every instruction.
+	b.mu.RLock()
+	next := len(e.trace.Events) + 1
+	b.mu.RUnlock()
+	copyInstruction, parameters, redactionErr := redactInstruction(req.Instruction, next)
 	var traceInstruction *contracts.CompiledInstruction
 	if redactionErr == nil {
 		traceInstruction = &copyInstruction
@@ -2029,9 +2093,11 @@ func (b *Broker) Act(ctx context.Context, sessionID string, req ActRequest) (Act
 	if !outcome.Success {
 		status = "failed"
 	}
+	evidenceStart := time.Now()
 	if evidenceErr := b.recordActionEvidence(ctx, e, instructionEvidenceCategory(req.Instruction.Action.Type), status); evidenceErr != nil {
 		result.EvidenceWarning = evidenceErr.Error()
 	}
+	result.profileTime, result.sessionTime, result.evidenceTime = profileTime, sessionTime, time.Since(evidenceStart)
 	// HTTP 200 acknowledges the driver exchange, even when the step failed.
 	// Keep the sanitized trace but never publish driver diagnostics or page data.
 	if !outcome.Success {
@@ -2350,6 +2416,17 @@ func (b *Broker) NavigationHistory(ctx context.Context, sessionID string) (drive
 	if e.session == nil {
 		return driver.NavigationStackResponse{}, errors.New("browser navigation history is unsupported for user-attached sessions")
 	}
+	return managedNavigationHistory(ctx, e)
+}
+
+// Stream controllers receive origins only, as in the frame metadata.
+func streamHistoryOrigins(history *driver.NavigationHistory) {
+	for i := range history.Entries {
+		history.Entries[i].URL = safeOrigin(history.Entries[i].URL)
+	}
+}
+
+func managedNavigationHistory(ctx context.Context, e *entry) (driver.NavigationStackResponse, error) {
 	if !e.profile.HistoryRead {
 		return driver.NavigationStackResponse{}, sessionpermission.ErrDenied
 	}

@@ -3,7 +3,9 @@ package agentaccess
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -111,4 +113,94 @@ func harnessTaskInstruction(request browserinteraction.Task) (contracts.Compiled
 		return contracts.CompiledInstruction{}, "", errors.New("operation is not an action")
 	}
 	return liveInstruction(action), "", nil
+}
+
+// The execution loop is shared by Connect and the compact browser tools. Callers validate
+// the complete plan before dispatch. Each step re-enters Act so a takeover,
+// cancellation or origin change takes effect before the next input.
+type PlanStep struct {
+	Index   int    `json:"index"`
+	Success bool   `json:"success"`
+	Kind    string `json:"kind,omitempty"`
+	Failure string `json:"failure,omitempty"`
+	Elapsed int64  `json:"elapsed_us"`
+}
+
+// Aggregate managed-session stage durations once per plan. Elapsed step
+// time also includes locking, trace redaction and dispatch overhead.
+type PlanTiming struct {
+	Profile  int64 `json:"profile_us"`
+	Session  int64 `json:"session_us"`
+	Evidence int64 `json:"evidence_us"`
+}
+type PlanResult struct {
+	Timing           *PlanTiming `json:"timing,omitempty"`
+	EvidenceWarnings int         `json:"evidence_warnings,omitempty"`
+	Completed        bool        `json:"completed"`
+	Steps            []PlanStep  `json:"steps"`
+}
+
+func RunPlan(ctx context.Context, session string, plan []ActRequest, act func(context.Context, string, ActRequest) (ActionResult, error)) PlanResult {
+	var result PlanResult
+	if len(plan) == 0 || len(plan) > 25 {
+		return result
+	}
+	for _, step := range plan {
+		if ctx.Err() != nil {
+			return result
+		}
+		start := time.Now()
+		out, err := act(ctx, session, step)
+		if out.sessionTime > 0 {
+			if result.Timing == nil {
+				result.Timing = &PlanTiming{}
+			}
+			result.Timing.Profile += out.profileTime.Microseconds()
+			result.Timing.Session += out.sessionTime.Microseconds()
+			result.Timing.Evidence += out.evidenceTime.Microseconds()
+		}
+		if out.EvidenceWarning != "" {
+			result.EvidenceWarnings++
+		}
+		item := PlanStep{Index: step.Instruction.Index, Elapsed: time.Since(start).Microseconds(), Kind: out.Outcome.StepType, Success: err == nil && out.Outcome.Success}
+		if err != nil {
+			item.Failure = "action_denied"
+			if errors.Is(err, ErrBrowserActionFailed) {
+				item.Failure = "action_failed"
+			}
+		} else if !item.Success {
+			item.Failure = "action_failed"
+			if f := out.Outcome.Failure; f != nil && f.Kind != "" {
+				item.Failure = string(f.Kind)
+			}
+		}
+		result.Steps = append(result.Steps, item)
+		if !item.Success {
+			return result
+		}
+	}
+	result.Completed = true
+	return result
+}
+
+func (h *HTTPHandler) runHarnessSequence(w http.ResponseWriter, r *http.Request) {
+	var batch browserinteraction.Sequence
+	if !decodeJSON(w, r, &batch) {
+		return
+	}
+	if err := batch.Validate(); err != nil {
+		writeErrorStatus(w, 400, err)
+		return
+	}
+	plan := make([]ActRequest, len(batch.Steps))
+	for i, task := range batch.Steps {
+		instruction, target, err := harnessTaskInstruction(task)
+		if err != nil {
+			writeErrorStatus(w, 400, fmt.Errorf("step %d: %w", i+1, err))
+			return
+		}
+		instruction.Index = i
+		plan[i] = ActRequest{Instruction: instruction, TargetURL: target}
+	}
+	writeResponse(w, RunPlan(r.Context(), chi.URLParam(r, "sessionID"), plan, h.Broker.Act), nil)
 }

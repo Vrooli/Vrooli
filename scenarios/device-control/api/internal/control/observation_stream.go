@@ -29,6 +29,10 @@ const (
 	ObservationKindGuidance = "guidance"
 	// ModalityGuidance is the event modality for the one-time guidance event.
 	ModalityGuidance = "guidance"
+	// ModalitySelection and ObservationKindSelection announce the active
+	// observation selection on a session stream and whenever it changes live.
+	ModalitySelection        = "selection"
+	ObservationKindSelection = "selection"
 )
 
 // ObservationEvent is one event on the live observation stream. It names the

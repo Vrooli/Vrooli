@@ -18,7 +18,7 @@ A person should be able to identify a target, see who controls it and act withou
 | Library at `/library` | Which program should I use? | Open a recording draft, project workflow or test source. |
 | Runs at `/runs` | What happened? | Choose a receipt and inspect its steps. |
 | Schedules at `/schedules` | What will run again? | Review an eligible workflow and its schedule. |
-| Settings at `/settings` | How is my workspace configured? | Choose Appearance, Streaming, Controllers, Account & AI, Access & privacy, Connections, Compute, Local storage or Diagnostics. |
+| Settings at `/settings` | How is my workspace configured? | Choose Appearance, Streaming, Controllers, Account & AI, Access & privacy, Connections, Compute, Local storage or Diagnostics. Compute is one line and a link to Compute Manager, which owns renting computers and their cost. The hosted browser is set up under Connections. `/devices/by-node/<Bridge machine id>` is the stable address for one linked computer; an unknown id lands on Devices with a plain message. |
 
 Activity and Settings stay in the application header. The core five destinations move to the bottom edge on smaller screens. A short landscape session puts the navigation back above the viewer. The selected device remains in Live, including after a direct link or refresh. A missing route offers a path back to Devices.
 

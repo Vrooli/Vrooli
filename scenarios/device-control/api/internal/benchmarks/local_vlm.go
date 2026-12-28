@@ -15,6 +15,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	repocontract "github.com/vrooli/repo-contract-go"
 )
 
 const (
@@ -96,7 +98,9 @@ func NewLocalVLMManager() *LocalVLMManager {
 	home, _ := os.UserHomeDir()
 	stateDir := strings.TrimSpace(os.Getenv("DEVICE_CONTROL_LOCAL_VLM_STATE_DIR"))
 	if stateDir == "" && home != "" {
-		stateDir = filepath.Join(home, ".vrooli", "state", "device-control")
+		if state, err := repocontract.RuntimeHomeEntryPath(home, repocontract.HomeKeyState); err == nil {
+			stateDir = filepath.Join(state, "device-control")
+		}
 	}
 	manager := &LocalVLMManager{StateDir: stateDir, HomeDir: home, Sleep: time.Sleep}
 	manager.GPUFreeMiB = defaultLocalVLMGPUFreeMiB
@@ -201,7 +205,11 @@ func (m *LocalVLMManager) discoverLibDir() (string, error) {
 	if m.HomeDir == "" {
 		return "", fmt.Errorf("cannot locate local vlm lib dir: home directory is unknown")
 	}
-	pattern := filepath.Join(m.HomeDir, ".vrooli", "artifacts", "ollama", "*", "ollama_linux_amd64", "lib", "ollama")
+	artifacts, err := repocontract.RuntimeHomeEntryPath(m.HomeDir, repocontract.HomeKeyArtifacts)
+	if err != nil {
+		return "", fmt.Errorf("cannot locate local vlm lib dir: %w", err)
+	}
+	pattern := filepath.Join(artifacts, "ollama", "*", "ollama_linux_amd64", "lib", "ollama")
 	matches, _ := filepath.Glob(pattern)
 	sort.Sort(sort.Reverse(sort.StringSlice(matches)))
 	for _, candidate := range matches {

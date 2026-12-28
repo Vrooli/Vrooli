@@ -77,3 +77,80 @@ func TestAgentResidencyCapacityRefusalRecordsNoGatewayChoiceOrActuation(t *testi
 func devicedomainRecord(id, strategyID string) devicedomain.Record {
 	return devicedomain.Record{ID: id, StrategyID: strategyID, Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable}
 }
+
+type semanticTargetPlanner struct {
+	calls  int
+	worlds []internalflows.AgentWorld
+}
+
+func (p *semanticTargetPlanner) Plan(_ context.Context, world internalflows.AgentWorld) (internalflows.AgentPlan, error) {
+	p.calls++
+	p.worlds = append(p.worlds, world)
+	return internalflows.AgentPlan{StepKind: "semantic-target", Action: "Timer"}, nil
+}
+
+func TestAgentResidencyRefusalFallsThroughToSemanticPlannerWithoutImageEscalation(t *testing.T) {
+	base := fakes.New("agent-residency-fallback", strategy.StatusAvailable, strategy.CapInput, strategy.CapSemanticTree, strategy.CapScreenshot)
+	fixture := &countdownChoiceFixture{Strategy: base, selected: "Clock"}
+	svc := New(strategyregistry.New(fixture))
+	svc.devices.Upsert(devicedomainRecord(fixture.ID(), fixture.ID()))
+	decision := &refusedResidencyDecision{}
+	svc.SetSemanticOptionController(internalflows.NewSemanticOptionController(decision))
+	planner := &semanticTargetPlanner{}
+	svc.SetAgentPlanner(planner)
+
+	run, err := svc.StartAgentWithPlanningMode(context.Background(), "Show the screen used to set a countdown.", fixture.ID(), "operator", true, true, internalflows.DefaultAgentPolicy(), false, AgentOutcomeAssertions{SelectedControl: "Timer"}, AgentPlanningDecision)
+	require.NoError(t, err)
+	require.Equal(t, 1, decision.acquireCalls)
+	require.Zero(t, decision.decideCalls)
+	require.Equal(t, 1, planner.calls, "the refused semantic option falls through to the semantic planner")
+	require.Len(t, planner.worlds, 1)
+	require.NotNil(t, planner.worlds[0].Semantics)
+	require.False(t, planner.worlds[0].FrameAvailable, "a residency refusal is not an abstention and must not switch the planner to the visual role")
+	require.NotContains(t, run.StageMetrics.SelectedObservationModalities, "image")
+	require.Empty(t, run.StageMetrics.ObservationFallbackReasons)
+	require.Len(t, run.InferenceCalls, 1)
+	require.Equal(t, "residency_capacity_denied", run.InferenceCalls[0].Outcome)
+	require.Zero(t, run.InferenceCalls[0].ProviderCallsMade)
+	require.Contains(t, run.Result.Chapters[0].Message, "bounded world model")
+}
+
+type abstainingDecision struct {
+	decideCalls int
+}
+
+func (d *abstainingDecision) Decide(context.Context, *connect.Request[inferencev1.DecideRequest]) (*connect.Response[inferencev1.DecideResponse], error) {
+	d.decideCalls++
+	confidence := 0.99
+	return connect.NewResponse(&inferencev1.DecideResponse{
+		Provider: "fixture", Model: "fixture-decision",
+		Answers: []*inferencev1.DecisionAnswer{{
+			Type:   inferencev1.DecisionQuestionType_DECISION_QUESTION_TYPE_CHOICE,
+			Choice: "no_suitable_control", Confidence: &confidence,
+		}},
+	}), nil
+}
+
+func TestAgentEvaluatedSemanticAbstentionStillCapturesFallbackFrame(t *testing.T) {
+	base := fakes.New("agent-semantic-abstain", strategy.StatusAvailable, strategy.CapInput, strategy.CapSemanticTree, strategy.CapScreenshot)
+	fixture := &countdownChoiceFixture{Strategy: base, selected: "Clock"}
+	svc := New(strategyregistry.New(fixture))
+	svc.devices.Upsert(devicedomainRecord(fixture.ID(), fixture.ID()))
+	decision := &abstainingDecision{}
+	svc.SetSemanticOptionController(internalflows.NewSemanticOptionController(decision))
+	planner := &semanticTargetPlanner{}
+	svc.SetAgentPlanner(planner)
+
+	run, err := svc.StartAgentWithPlanningMode(context.Background(), "Show the screen used to set a countdown.", fixture.ID(), "operator", true, true, internalflows.DefaultAgentPolicy(), false, AgentOutcomeAssertions{SelectedControl: "Timer"}, AgentPlanningDecision)
+	require.NoError(t, err)
+	require.Equal(t, 1, decision.decideCalls)
+	require.Equal(t, 1, planner.calls)
+	require.Len(t, planner.worlds, 1)
+	require.True(t, planner.worlds[0].FrameAvailable, "a model-evaluated abstention may use a fresh visual fallback")
+	require.NotEmpty(t, planner.worlds[0].FrameBytes)
+	require.Contains(t, run.StageMetrics.SelectedObservationModalities, "image")
+	require.Contains(t, run.StageMetrics.ObservationFallbackReasons, "semantic decision did not select an executable action: abstained_no_suitable_control")
+	require.Len(t, run.InferenceCalls, 1)
+	require.Equal(t, "abstained_no_suitable_control", run.InferenceCalls[0].Outcome)
+	require.EqualValues(t, 1, run.InferenceCalls[0].ProviderCallsMade)
+}

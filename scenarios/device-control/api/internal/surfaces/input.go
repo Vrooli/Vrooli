@@ -15,29 +15,50 @@ import (
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 )
 
+func (s *service) extensionAction(_ http.ResponseWriter, q request) (any, error) {
+	if !q.browser() {
+		return nil, errUnsupported
+	}
+	var action browser.ExtensionActionRequest
+	if decode(q, &action) != nil {
+		return nil, errInvalid
+	}
+	return s.browsers.ExtensionAction(q.Context(), q.owner, q.browserID, q.token, action)
+}
+
+func (s *service) navigationHistory(_ http.ResponseWriter, q request) (any, error) {
+	if q.token == "" {
+		return nil, browser.ErrLease
+	}
+	switch {
+	case q.agentTab:
+		return s.agentTabs.OperatorNavigationHistory(q.Context(), q.owner, q.id, q.token)
+	case q.tab != nil:
+		return q.tab.NavigationHistory(q.Context(), q.token)
+	case q.browser():
+		return s.browsers.NavigationHistory(q.Context(), q.owner, q.browserID, q.token)
+	default:
+		return nil, errUnsupported
+	}
+}
+
 func (s *service) navigate(w http.ResponseWriter, q request) (any, error) {
+	var in struct {
+		URL       string                   `json:"url"`
+		Operation driver.HistoryNavigation `json:"operation"`
+		EntryID   string                   `json:"entryId"`
+	}
+	if decode(q, &in) != nil || (in.URL == "") == (in.Operation == "") || len(in.URL) > 8192 || (in.Operation == driver.HistoryTraverse) != (in.EntryID != "") || len(in.EntryID) > 128 {
+		return nil, errInvalid
+	}
 	if q.agentTab {
-		var in struct {
-			URL       string                   `json:"url"`
-			Operation driver.HistoryNavigation `json:"operation"`
-		}
-		if decode(q, &in) != nil || (in.URL == "") == (in.Operation == "") || len(in.URL) > 8192 {
-			return nil, errInvalid
-		}
-		return s.agentTabNavigate(q, in.URL, in.Operation)
+		return s.agentTabNavigate(q, in.URL, in.Operation, in.EntryID)
 	}
 	if q.tab != nil {
-		var in struct {
-			URL       string                   `json:"url"`
-			Operation driver.HistoryNavigation `json:"operation"`
-		}
-		if decode(q, &in) != nil || (in.URL == "") == (in.Operation == "") || len(in.URL) > 8192 {
-			return nil, errInvalid
-		}
 		if q.token == "" {
 			return nil, browser.ErrLease
 		}
-		command := agentaccess.TabInput{Type: "navigate", URL: in.URL}
+		command := agentaccess.TabInput{Type: "navigate", URL: in.URL, EntryID: in.EntryID}
 		if in.Operation != "" {
 			command.Type, command.Operation = "history", string(in.Operation)
 		}
@@ -50,13 +71,6 @@ func (s *service) navigate(w http.ResponseWriter, q request) (any, error) {
 	if !q.browser() && !s.native.IsIOSSimulator(q.id) {
 		return nil, errUnsupported
 	}
-	var in struct {
-		URL       string                   `json:"url"`
-		Operation driver.HistoryNavigation `json:"operation"`
-	}
-	if decode(q, &in) != nil || (in.URL == "") == (in.Operation == "") || len(in.URL) > 8192 {
-		return nil, errInvalid
-	}
 	return s.recordings.perform(w, q, recordings.Event{Action: "navigate"}, func(step *recordings.Event, _ *cursor) (any, error) {
 		var address string
 		var err error
@@ -66,6 +80,8 @@ func (s *service) navigate(w http.ResponseWriter, q request) (any, error) {
 			}
 			address = in.URL
 			err = s.native.NavigateIOSSimulator(q.Context(), q.id, q.owner, q.token, address)
+		} else if in.Operation == driver.HistoryTraverse {
+			address, err = s.browsers.TraverseHistory(q.Context(), q.owner, q.browserID, q.token, in.EntryID)
 		} else if in.Operation != "" {
 			address, err = s.browsers.NavigateHistory(q.Context(), q.owner, q.browserID, q.token, in.Operation)
 		} else {

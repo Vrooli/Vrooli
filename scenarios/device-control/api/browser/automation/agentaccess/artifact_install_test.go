@@ -254,6 +254,20 @@ func newExtensionArtifactHarnessWithLifecyclePermissions(t *testing.T, artifact 
 			extensionMu.Lock()
 			defer extensionMu.Unlock()
 			switch strings.TrimPrefix(r.URL.Path, "/session/"+sessionID+"/extensions/") {
+			case "action":
+				var req struct {
+					Action    string
+					Directory string `json:"directory_path"`
+					Artifact  struct {
+						Digest string `json:"artifact_sha256"`
+					}
+				}
+				if json.NewDecoder(r.Body).Decode(&req) != nil || installedExtension == nil || req.Directory != installedExtension.Path || req.Artifact.Digest != installedArtifactDigest || req.Action != "discover" {
+					http.Error(w, "wrong action binding", 400)
+					return
+				}
+				_ = json.NewEncoder(w).Encode(map[string]any{"session_id": sessionID, "result": map[string]bool{"popup": true}})
+				return
 			case "install", "load", "reload", "validate":
 				var request struct {
 					Directory string `json:"directory_path"`

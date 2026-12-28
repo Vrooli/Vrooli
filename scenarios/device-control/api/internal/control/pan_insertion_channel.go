@@ -3,7 +3,6 @@ package control
 import (
 	"bufio"
 	"context"
-	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"io"
@@ -68,6 +67,7 @@ func (p *desktopOwnerRPC) servePanInsertionForLaunch(ctx context.Context, stream
 	defer stop()
 	var admission focusedInsertionAdmission
 	var selectToken string
+	var last uuid.UUID
 	var target sessions.DesktopInsertionTarget
 	release := func() error {
 		if selectToken == "" {
@@ -121,7 +121,8 @@ func (p *desktopOwnerRPC) servePanInsertionForLaunch(ctx context.Context, stream
 	}
 
 	scanner := bufio.NewScanner(stream)
-	scanner.Buffer(make([]byte, 4096), 16*1024)
+	// JSON can expand a single input byte to a six-byte escape.
+	scanner.Buffer(make([]byte, 4096), 6*sessions.MaxInsertionBytes+1024)
 	encoder := json.NewEncoder(stream)
 	var lastID uint64
 	for scanner.Scan() {
@@ -133,6 +134,10 @@ func (p *desktopOwnerRPC) servePanInsertionForLaunch(ctx context.Context, stream
 		response := panInsertionReply{ID: request.ID}
 		call, cancel := context.WithTimeout(ctx, 3*time.Second)
 		switch request.Operation {
+		case "capabilities":
+			if request.SelectionID == "" && request.Text == "" {
+				response.OK, response.Value = true, sessions.MaxInsertionBytes
+			}
 		case "select":
 			if request.SelectionID == "" && request.Text == "" {
 				value, err := selectTarget(call)
@@ -142,13 +147,22 @@ func (p *desktopOwnerRPC) servePanInsertionForLaunch(ctx context.Context, stream
 					_ = release()
 				}
 			}
-		case "insert":
-			if selectToken != "" && request.SelectionID == target.ID.String() && request.Text != "" &&
-				len(request.Text) <= 1024 && !strings.ContainsRune(request.Text, 0) {
-				sum := sha256.Sum256([]byte(request.Text))
+		case "insert", "undo":
+			if selectToken != "" && target.ID != uuid.Nil && request.SelectionID == target.ID.String() && !strings.ContainsRune(request.Text, 0) {
+				edit := sessions.DesktopFocusedEdit{SelectionID: target.ID, Text: request.Text}
+				if request.Operation == "undo" {
+					if last == uuid.Nil || request.Text != "" {
+						break
+					}
+					edit.UndoID = last
+				}
+				operation, sum := edit.Approval()
+				if operation == "" {
+					break
+				}
 				// This command exists only on the provisioned main-process
 				// stream after its native approval dialog answers affirmatively.
-				commit, err := p.owner.issueApprovedFocusedInsertion(call, admission, target, sum,
+				commit, err := p.owner.issueApprovedFocusedEdit(call, admission, target, operation, sum,
 					func(ctx context.Context, id uuid.UUID, digest [32]byte) error {
 						pid, err := authenticatedPID(ctx)
 						if err != nil || pid != admission.grant.Insertion.RequesterPID || id != target.ID || digest != sum {
@@ -161,12 +175,24 @@ func (p *desktopOwnerRPC) servePanInsertionForLaunch(ctx context.Context, stream
 					response.OK, response.Value = true, "refused"
 					break
 				}
-				_, err = p.helper.InsertFocusedText(call, helperRequest(&desktopv1.InsertFocusedTextRequest{
-					Lease: helperLease(admission.grant), SelectionId: request.SelectionID, Text: request.Text,
-				}, commit))
+				last = uuid.Nil
+				if edit.UndoID != uuid.Nil {
+					_, err = p.helper.UndoFocusedInsertion(call, helperRequest(&desktopv1.UndoFocusedInsertionRequest{
+						Lease: helperLease(admission.grant), SelectionId: request.SelectionID, InsertionId: edit.UndoID.String(),
+					}, commit))
+				} else {
+					_, err = p.helper.InsertFocusedText(call, helperRequest(&desktopv1.InsertFocusedTextRequest{
+						Lease: helperLease(admission.grant), SelectionId: request.SelectionID, Text: request.Text,
+					}, commit))
+				}
 				result := "unconfirmed"
 				if err == nil {
-					result = "inserted"
+					if edit.UndoID == uuid.Nil {
+						last = edit.SelectionID
+						result = "inserted"
+					} else {
+						result = "undone"
+					}
 				} else if connect.CodeOf(err) == connect.CodePermissionDenied || connect.CodeOf(err) == connect.CodeUnauthenticated {
 					result = "refused"
 				}

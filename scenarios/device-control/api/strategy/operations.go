@@ -15,6 +15,7 @@ type NativeOperation struct {
 	Route      NativeRoute
 	Agent      AgentRoute
 	Risk       string
+	Coordinate bool   // needs pointer coordinates; excluded from coordinate-free sessions and skills
 	Confirm    bool   // one-shot approval outside the serialized flow
 	Preview    bool   // safe during suppress_actuation
 	Retry      bool   // no native effects
@@ -78,19 +79,19 @@ const (
 var operations = [...]NativeOperation{
 	{Kind: "observe", Capability: CapScreenshot, Route: RouteObserve, Visible: true, Preview: true, Agent: AgentObservation},
 	{Kind: "screenshot", Capability: CapScreenshot, Route: RouteObserve, Visible: true},
-	{Kind: "wait", Route: RouteWait, Preview: true, Retry: true},
+	{Kind: "wait", Route: RouteWait, Preview: true, Retry: true, Agent: AgentFlow},
 	{Kind: "assert-frame-different", Capability: CapScreenshot, Route: RouteFrameDifference, Preview: true, Assertion: true},
 	{Kind: "assert-foreground", Route: RouteForeground, Visible: true, Preview: true, Retry: true, Assertion: true},
 	{Kind: "semantic-target", Capability: CapInput, Route: RouteSemanticTarget, Visible: true, Agent: AgentFlow},
 	{Kind: "semantic-assert", Capability: CapSemanticTree, Route: RouteSemanticAssert, Visible: true, Retry: true, Assertion: true},
 
-	{Kind: "tap", Capability: CapInput, Route: RouteInput, Agent: AgentFlow},
+	{Kind: "tap", Capability: CapInput, Route: RouteInput, Coordinate: true, Agent: AgentFlow},
 	{Kind: "key", Capability: CapInput, Route: RouteInput, Agent: AgentDirect},
-	{Kind: "swipe", Capability: CapInput, Route: RouteInput},
-	{Kind: "long-press", Capability: CapInput, Route: RouteInput},
-	{Kind: "double-tap", Capability: CapInput, Route: RouteInput},
-	{Kind: "drag", Capability: CapInput, Route: RouteInput},
-	{Kind: "fling", Capability: CapInput, Route: RouteInput},
+	{Kind: "swipe", Capability: CapInput, Route: RouteInput, Coordinate: true},
+	{Kind: "long-press", Capability: CapInput, Route: RouteInput, Coordinate: true},
+	{Kind: "double-tap", Capability: CapInput, Route: RouteInput, Coordinate: true},
+	{Kind: "drag", Capability: CapInput, Route: RouteInput, Coordinate: true},
+	{Kind: "fling", Capability: CapInput, Route: RouteInput, Coordinate: true},
 	{Kind: "scroll-to", Capability: CapInput, Route: RouteInput, Agent: AgentFlow},
 	{Kind: "text", Capability: CapInput, Route: RouteInput, Agent: AgentFlow},
 	{Kind: "navigate", Capability: CapInput, Route: RouteNavigate, Risk: RiskExternal},
@@ -225,6 +226,7 @@ type OperationView struct {
 	Requirement string `json:"requirement"`
 	Agent       string `json:"agent"`
 	Risk        string `json:"risk,omitempty"`
+	Coordinate  bool   `json:"coordinate,omitempty"`
 	Confirm     bool   `json:"confirm,omitempty"`
 	Preview     bool   `json:"preview,omitempty"`
 	Retry       bool   `json:"retry,omitempty"`
@@ -259,6 +261,7 @@ func OperationCatalog() []OperationView {
 			Requirement: op.Requirement(),
 			Agent:       op.Agent.AgentName(),
 			Risk:        op.Risk,
+			Coordinate:  op.Coordinate,
 			Confirm:     op.Confirm,
 			Preview:     op.Preview,
 			Retry:       op.Retry,

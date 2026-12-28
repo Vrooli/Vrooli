@@ -115,18 +115,31 @@ func (s *Service) recordRouteCapture(ctx context.Context, binding routecapture.B
 // fail before execution; a capture failure never hides the device outcome and
 // is reported in RunResult.RouteCapture.
 func (s *Service) RunWithRouteCapture(ctx context.Context, flow Flow, deviceID, actor, leaseToken string, confirmed bool, route *routecapture.Request) (RunResult, error) {
+	return s.RunWithRouteCaptureAndStepHook(ctx, flow, deviceID, actor, leaseToken, confirmed, route, nil)
+}
+
+// RunWithRouteCaptureAndStepHook is the node-side flow entry point. A trusted
+// control plane may dispatch one remote batch with a token-authenticated
+// step-boundary hook; every other caller gets the ordinary flow owner path.
+func (s *Service) RunWithRouteCaptureAndStepHook(ctx context.Context, flow Flow, deviceID, actor, leaseToken string, confirmed bool, route *routecapture.Request, stepHook *StepHookBinding) (RunResult, error) {
 	normalized, binding, err := s.bindRouteCapture(ctx, route)
 	if err != nil {
 		return RunResult{}, fmt.Errorf("route capture: %w", err)
 	}
-	if normalized == nil {
+	run := func() (RunResult, error) {
+		if stepHook != nil {
+			return s.runWithStepHook(ctx, flow, deviceID, actor, leaseToken, confirmed, stepHook)
+		}
 		return s.RunWithLeaseConfirmed(ctx, flow, deviceID, actor, leaseToken, confirmed)
+	}
+	if normalized == nil {
+		return run()
 	}
 	if flow.SuppressActuation {
 		return RunResult{}, fmt.Errorf("route capture: %w: preview flows cannot be scored as live outcomes", routecapture.ErrInvalidRequest)
 	}
 	started := time.Now()
-	result, runErr := s.RunWithLeaseConfirmed(ctx, flow, deviceID, actor, leaseToken, confirmed)
+	result, runErr := run()
 	success := runErr == nil && result.Disposition == "passed"
 	sourceID := strings.TrimSpace(result.RunID)
 	if sourceID == "" {

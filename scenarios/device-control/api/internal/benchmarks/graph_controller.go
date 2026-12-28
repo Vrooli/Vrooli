@@ -50,11 +50,23 @@ const (
 )
 
 // GraphComponentInfo makes the composable graph vocabulary queryable so a
-// caller can author a topology without reading source.
+// caller can author a topology without reading source. Fields describes the
+// component's config schema for schema-generated nested editors; runtime
+// validation remains with each handler.
 type GraphComponentInfo struct {
-	Type        string `json:"type"`
-	Family      string `json:"family"`
-	Description string `json:"description"`
+	Type        string                 `json:"type"`
+	Family      string                 `json:"family"`
+	Description string                 `json:"description"`
+	Fields      []framegraph.FieldInfo `json:"fields,omitempty"`
+}
+
+func frameGraphFields(componentType string) []framegraph.FieldInfo {
+	for _, component := range framegraph.Components() {
+		if component.Type == componentType {
+			return append([]framegraph.FieldInfo(nil), component.Fields...)
+		}
+	}
+	return nil
 }
 
 // GraphComponents is the declared component vocabulary of the graph runtime.
@@ -62,22 +74,46 @@ func GraphComponents() []GraphComponentInfo {
 	return []GraphComponentInfo{
 		{Type: GraphObserverOracle, Family: "observation", Description: "Read the fixture's current declared state as the observation map."},
 		{Type: GraphObserverFrame, Family: "observation", Description: "Capture the current browser frame as an image observation for frame fixtures (reaction-time, aim-trainer, whack-a-mole, typing-test, chrome-dino, flappy-bird, pong)."},
-		{Type: GraphObserverOCR, Family: "perception", Description: "Run local tesseract OCR over a bounded frame ROI, returning normalized text, lines, word boxes and confidence; requires one observer.frame input and optional config roi, language, psm, scale, min_confidence, timeout_ms."},
-		{Type: GraphDetectorColor, Family: "perception", Description: "Scan declared regions/offsets in a frame for a color predicate and return the first matching center; requires one observer.frame input and config regions/predicate."},
-		{Type: GraphDetectorBlob, Family: "perception", Description: "Scan a bounded frame ROI for connected color-matching pixel components and return the selected blob centroid/bbox/area (select largest|leftmost|rightmost|topmost|bottommost, default largest); requires one observer.frame input and config predicate (optional stride, roi, min_pixels, select)."},
-		{Type: GraphDetectorGap, Family: "perception", Description: "Scan vertical columns in a bounded frame ROI for a vertical gap between two color-matching obstacle runs and return the nearest gap ahead (x,y center, gap_top, gap_bottom, gap_height, bbox); requires one observer.frame input and config predicate (optional stride, roi, min_pixels, after_x)."},
-		{Type: GraphDetectorVLM, Family: "perception", Description: "Send a normalized 800x600 frame observation to the configured local vision model (Ollama API or OpenAI-compatible llama-server) and return validated structured detection (mode presence|point, coordinates logical|normalized_1000, optional refine predicate/radius) with bounded JSON retry and inference telemetry; config prompt and optional mode."},
-		{Type: GraphTrackerLinear, Family: "tracking", Description: "Track a detector target across ticks with smoothed velocity, jump resets, staleness and bounded look-ahead prediction; requires one detector input and optional config smoothing, horizon_ms, reset_distance, stale_ms."},
-		{Type: GraphTransformerProject, Family: "transform", Description: "Project the configured fields from a map observation; requires fields."},
-		{Type: GraphMemoryRecent, Family: "memory", Description: "Return the last N executed actions as history (config max 0-8, default 4)."},
-		{Type: GraphPolicyHeuristic, Family: "policy", Description: "Choose a deterministic action and report whether it came from a certain deduction."},
-		{Type: GraphPolicyOllama, Family: "policy", Description: "Ask a configured local model (Ollama API or OpenAI-compatible llama-server) for one validated JSON action; config prompt_style direct|guided and optional history input."},
-		{Type: GraphPolicyReactive, Family: "policy", Description: "Turn a detector result into a click or wait action; config optional fixed click [x,y] and cooldown_ms."},
-		{Type: GraphPolicyTracker, Family: "policy", Description: "Turn a tracker result into a click or wait action using observed or predicted coordinates; config optional target observed|predicted, min_samples and cooldown_ms."},
-		{Type: GraphPolicyText, Family: "policy", Description: "Turn an observer.ocr result into a text action after trim/collapse normalization, optionally focusing [x,y] first and bounding max_chars."},
-		{Type: GraphPolicyControl, Family: "policy", Description: "Compare target tracker coordinates (observed or predicted) with actuator tracker coordinates (observed or predicted via actuator) on an axis and emit bounded key actions with deadband, optional max_delta range, directional trigger (both|positive|negative) and cooldown; requires two tracker.linear inputs (target then actuator)."},
-		{Type: GraphRouterRule, Family: "routing", Description: "Select a named route from ordered declarative field conditions with a default."},
-		{Type: GraphSelectFirst, Family: "routing", Description: "Select the first non-nil input, optionally requiring a declarative predicate."},
+		{Type: GraphObserverOCR, Family: "perception", Description: "Run local tesseract OCR over a bounded frame ROI, returning normalized text, lines, word boxes and confidence; requires one observer.frame input and optional config roi, language, psm, scale, min_confidence, timeout_ms.", Fields: frameGraphFields(GraphObserverOCR)},
+		{Type: GraphDetectorColor, Family: "perception", Description: "Scan declared regions/offsets in a frame for a color predicate and return the first matching center; requires one observer.frame input and config regions/predicate.", Fields: frameGraphFields(GraphDetectorColor)},
+		{Type: GraphDetectorBlob, Family: "perception", Description: "Scan a bounded frame ROI for connected color-matching pixel components and return the selected blob centroid/bbox/area (select largest|leftmost|rightmost|topmost|bottommost, default largest); requires one observer.frame input and config predicate (optional stride, roi, min_pixels, select).", Fields: frameGraphFields(GraphDetectorBlob)},
+		{Type: GraphDetectorGap, Family: "perception", Description: "Scan vertical columns in a bounded frame ROI for a vertical gap between two color-matching obstacle runs and return the nearest gap ahead (x,y center, gap_top, gap_bottom, gap_height, bbox); requires one observer.frame input and config predicate (optional stride, roi, min_pixels, after_x).", Fields: frameGraphFields(GraphDetectorGap)},
+		{Type: GraphDetectorVLM, Family: "perception", Description: "Send a normalized 800x600 frame observation to the configured local vision model (Ollama API or OpenAI-compatible llama-server) and return validated structured detection (mode presence|point, coordinates logical|normalized_1000, optional refine predicate/radius) with bounded JSON retry and inference telemetry; config prompt and optional mode.", Fields: []framegraph.FieldInfo{
+			{Name: "prompt", Description: "Required natural-language detection prompt.", Type: framegraph.FieldString, Multiline: true},
+			{Name: "mode", Description: "Detection mode: presence or point.", Type: framegraph.FieldEnum, Values: []string{"presence", "point"}, Default: "presence"},
+			{Name: "coordinates", Description: "Point coordinate convention: logical or normalized_1000.", Type: framegraph.FieldEnum, Values: []string{"logical", "normalized_1000"}, Default: "logical"},
+			framegraph.ColorPredicateField("refine", "Optional color predicate used to refine the returned point."),
+			{Name: "refine_radius", Description: "Refinement search radius in logical pixels.", Type: framegraph.FieldNumber},
+			{Name: "refine_stride", Description: "Refinement grid stride in pixels.", Type: framegraph.FieldInteger},
+			{Name: "refine_min_pixels", Description: "Minimum matching pixels required for refinement.", Type: framegraph.FieldInteger},
+		}},
+		{Type: GraphTrackerLinear, Family: "tracking", Description: "Track a detector target across ticks with smoothed velocity, jump resets, staleness and bounded look-ahead prediction; requires one detector input and optional config smoothing, horizon_ms, reset_distance, stale_ms.", Fields: frameGraphFields(GraphTrackerLinear)},
+		{Type: GraphTransformerProject, Family: "transform", Description: "Project the configured fields from a map observation; requires fields.", Fields: []framegraph.FieldInfo{
+			framegraph.StringArrayField("fields", "Array of field names to project from the input map."),
+		}},
+		{Type: GraphMemoryRecent, Family: "memory", Description: "Return the last N executed actions as history (config max 0-8, default 4).", Fields: []framegraph.FieldInfo{
+			{Name: "max", Description: "Recent actions retained (0-8; default 4).", Type: framegraph.FieldInteger, Default: "4"},
+		}},
+		{Type: GraphPolicyHeuristic, Family: "policy", Description: "Choose a deterministic action and report whether it came from a certain deduction.", Fields: []framegraph.FieldInfo{
+			{Name: "state_input", Description: "Optional input node id containing fixture state (defaults to the first input).", Type: framegraph.FieldString},
+		}},
+		{Type: GraphPolicyOllama, Family: "policy", Description: "Ask a configured local model (Ollama API or OpenAI-compatible llama-server) for one validated JSON action; config prompt_style direct|guided and optional history input.", Fields: []framegraph.FieldInfo{
+			{Name: "prompt_style", Description: "Prompt variant: direct or guided.", Type: framegraph.FieldEnum, Values: []string{"direct", "guided"}, Default: "direct"},
+			{Name: "state_input", Description: "Optional input node id containing fixture state.", Type: framegraph.FieldString},
+			{Name: "history_input", Description: "Optional input node id containing recent action history.", Type: framegraph.FieldString},
+		}},
+		{Type: GraphPolicyReactive, Family: "policy", Description: "Turn a detector result into a click or wait action; config optional fixed click [x,y] and cooldown_ms.", Fields: frameGraphFields(GraphPolicyReactive)},
+		{Type: GraphPolicyTracker, Family: "policy", Description: "Turn a tracker result into a click or wait action using observed or predicted coordinates; config optional target observed|predicted, min_samples and cooldown_ms.", Fields: frameGraphFields(GraphPolicyTracker)},
+		{Type: GraphPolicyText, Family: "policy", Description: "Turn an observer.ocr result into a text action after trim/collapse normalization, optionally focusing [x,y] first and bounding max_chars.", Fields: frameGraphFields(GraphPolicyText)},
+		{Type: GraphPolicyControl, Family: "policy", Description: "Compare target tracker coordinates (observed or predicted) with actuator tracker coordinates (observed or predicted via actuator) on an axis and emit bounded key actions with deadband, optional max_delta range, directional trigger (both|positive|negative) and cooldown, optionally biasing the target toward a third preview tracker within preview_bias pixels; requires two tracker.linear inputs (target then actuator) plus an optional third preview tracker.", Fields: frameGraphFields(GraphPolicyControl)},
+		{Type: GraphRouterRule, Family: "routing", Description: "Select a named route from ordered declarative field conditions with a default.", Fields: []framegraph.FieldInfo{
+			{Name: "source", Description: "Optional input node id containing the routing map.", Type: framegraph.FieldString},
+			framegraph.RouterRulesField("rules", "Ordered array of {field, op, value, route} conditions."),
+			{Name: "default", Description: "Required fallback route name.", Type: framegraph.FieldString},
+		}},
+		{Type: GraphSelectFirst, Family: "routing", Description: "Select the first non-nil input, optionally requiring a declarative predicate.", Fields: []framegraph.FieldInfo{
+			framegraph.ConditionField("predicate", "Optional declarative condition that must pass before selecting."),
+		}},
 		{Type: GraphVerifierAction, Family: "verification", Description: "Validate and canonicalize a decision against the current fixture observation before execution."},
 		{Type: GraphExecutorBrowser, Family: "execution", Description: "Execute a canonical coordinate-free decision through the managed browser and record it as history."},
 	}
@@ -274,6 +310,8 @@ func graphNormalizeFrameKey(raw string) (string, error) {
 func validateGraphControlPolicyConfig(cfg graphControlPolicyConfig) error {
 	return framegraph.ValidateControlPolicyConfig(cfg)
 }
+
+const graphBrowserFixtureSummary = "reaction-time, aim-trainer, whack-a-mole, typing-test, chrome-dino, flappy-bird and pong and turn-based fixtures 2048 and minesweeper"
 
 func graphFrameFixture(fixture string) bool {
 	return fixture == "reaction-time" || fixture == "aim-trainer" || fixture == "whack-a-mole" || fixture == "typing-test" || fixture == "chrome-dino" || fixture == "flappy-bird" || fixture == "pong"
@@ -521,8 +559,8 @@ func validateGraphSpec(spec agentgraph.Spec) (bool, error) {
 			}
 		case GraphPolicyControl:
 			policies++
-			if len(node.Inputs) != 2 {
-				return false, fmt.Errorf("graph node %q (%s) requires exactly two inputs (target then actuator)", node.ID, node.Type)
+			if len(node.Inputs) < 2 || len(node.Inputs) > 3 {
+				return false, fmt.Errorf("graph node %q (%s) requires two or three inputs (target, actuator and optional preview)", node.ID, node.Type)
 			}
 			for index, input := range node.Inputs {
 				if inputType := nodeTypes[input]; inputType != GraphTrackerLinear {
@@ -983,8 +1021,8 @@ func graphVLMDetect(ctx context.Context, run *playgroundRun, model ollamaConfig,
 	return output, nil
 }
 
-func graphControlDecision(call agentgraph.Call, cfg graphControlPolicyConfig, target, actuator map[string]any) agentgraph.Result {
-	return framegraph.ControlDecision(call, cfg, target, actuator)
+func graphControlDecision(call agentgraph.Call, cfg graphControlPolicyConfig, target, actuator map[string]any, preview ...map[string]any) agentgraph.Result {
+	return framegraph.ControlDecision(call, cfg, target, actuator, preview...)
 }
 
 func parseTesseractTSVOutput(raw string, minConfidence float64) (string, []string, []graphOCRWord, float64) {
@@ -1530,7 +1568,7 @@ func (h *graphFrameHost) ExecuteAction(ctx context.Context, action map[string]an
 
 func (r *playgroundRun) graphBrowser(ctx context.Context, cfg graphControllerConfig) error {
 	if !graphFixtureSupported(r.benchmark.Fixture) {
-		return fmt.Errorf("graph-browser supports frame fixtures reaction-time, aim-trainer, whack-a-mole, typing-test, chrome-dino, flappy-bird and pong and turn-based fixtures 2048 and minesweeper, not %q", r.benchmark.Fixture)
+		return fmt.Errorf("graph-browser supports %s, not %q", graphBrowserFixtureSummary, r.benchmark.Fixture)
 	}
 	if err := validateGraphFixtureCapabilities(cfg.Spec, r.benchmark.Fixture); err != nil {
 		return err

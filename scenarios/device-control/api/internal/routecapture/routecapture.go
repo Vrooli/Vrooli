@@ -37,6 +37,11 @@ const (
 
 	NavigationMemoryAuto     = "auto"
 	NavigationMemoryDisabled = "disabled"
+
+	InferenceProfileLocalOnly    = "local-only"
+	InferenceProfileLocalFirst   = "local-first"
+	InferenceProfileCheapFirst   = "cheap-first"
+	InferenceProfileQualityFirst = "quality-first"
 )
 
 // Runtime is the bounded agent-session configuration a selected benchmark
@@ -53,6 +58,7 @@ type Runtime struct {
 	PlannerTimeoutMS       int            `json:"planner_timeout_ms,omitempty"`
 	PlannerMaxOutputTokens int            `json:"planner_max_output_tokens,omitempty"`
 	NavigationMemory       string         `json:"navigation_memory,omitempty"`
+	InferenceProfile       string         `json:"inference_profile,omitempty"`
 	Graph                  map[string]any `json:"graph,omitempty"`
 }
 
@@ -61,7 +67,7 @@ type Runtime struct {
 func (r Runtime) IsZero() bool {
 	return r.PlanningMode == "" && r.ObservationPreference == "" && r.MaxIterations == 0 &&
 		r.MaxDurationMS == 0 && r.PlannerTimeoutMS == 0 && r.PlannerMaxOutputTokens == 0 &&
-		r.NavigationMemory == "" && len(r.Graph) == 0
+		r.NavigationMemory == "" && r.InferenceProfile == "" && len(r.Graph) == 0
 }
 
 // NormalizeRuntime trims and validates the runtime vocabulary without applying
@@ -76,6 +82,7 @@ func NormalizeRuntime(r Runtime) (Runtime, error) {
 		PlannerTimeoutMS:       r.PlannerTimeoutMS,
 		PlannerMaxOutputTokens: r.PlannerMaxOutputTokens,
 		NavigationMemory:       strings.ToLower(strings.TrimSpace(r.NavigationMemory)),
+		InferenceProfile:       strings.ToLower(strings.TrimSpace(r.InferenceProfile)),
 	}
 	if r.Graph != nil {
 		if len(r.Graph) == 0 {
@@ -125,6 +132,13 @@ func NormalizeRuntime(r Runtime) (Runtime, error) {
 		case NavigationMemoryAuto, NavigationMemoryDisabled:
 		default:
 			return Runtime{}, fmt.Errorf("%w: navigation_memory must be auto or disabled", ErrRuntimeNotApplicable)
+		}
+	}
+	if normalized.InferenceProfile != "" {
+		switch normalized.InferenceProfile {
+		case InferenceProfileLocalOnly, InferenceProfileLocalFirst, InferenceProfileCheapFirst, InferenceProfileQualityFirst:
+		default:
+			return Runtime{}, fmt.Errorf("%w: inference_profile must be local-only, local-first, cheap-first, or quality-first", ErrRuntimeNotApplicable)
 		}
 	}
 	return normalized, nil

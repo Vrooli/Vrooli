@@ -2170,3 +2170,66 @@ func TestExecutionPreviewSharesImmutablePayloadAcrossViewers(t *testing.T) {
 		}
 	}
 }
+
+func TestHistoryMenuRequiresSourceForAttachedTabsAndBoundedIDs(t *testing.T) {
+	for _, op := range []string{"list", "traverse"} {
+		input := map[string]any{"type": "history", "operation": op, "input_id": "input-1", "entryId": "entry-2"}
+		if _, err := validateStreamInput(input, false); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := validateStreamInput(input, true); err == nil {
+			t.Fatal("selected tabs require a source")
+		}
+		input["expected_input_source"] = "source"
+		if _, err := validateStreamInput(input, true); err != nil {
+			t.Fatal(err)
+		}
+		delete(input, "entryId")
+		if _, err := validateStreamInput(input, false); (err == nil) != (op == "list") {
+			t.Fatalf("missing entry accepted for %s", op)
+		}
+		delete(input, "input_id")
+		if _, err := validateStreamInput(input, false); err == nil {
+			t.Fatal("missing receipt ID")
+		}
+	}
+}
+
+func TestManagedExtensionStreamInput(t *testing.T) {
+	input := map[string]any{"type": "extension-action", "extension_id": "fixture", "action": "open_popup", "input_id": "input"}
+	if _, err := validateStreamInput(input, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := validateStreamInput(input, true); err == nil {
+		t.Fatal("selected tab accepted managed extension action")
+	}
+	delete(input, "extension_id")
+	if _, err := validateStreamInput(input, false); err == nil {
+		t.Fatal("missing extension ID accepted")
+	}
+}
+
+func TestExtensionPopupReceiptIsControllerOnly(t *testing.T) {
+	hub := newTestHubBase(t)
+	sessionID := uuid.NewString()
+	name, value, err := hub.IssueSessionStreamCookie(sessionID, uuid.NewString(), uuid.NewString())
+	require.NoError(t, err)
+	hub.SetInputForwarder(func(_ string, input map[string]any) (*driver.ForwardInputResponse, error) {
+		return &driver.ForwardInputResponse{Status: "ok", InputID: input["input_id"].(string), ExtensionResult: json.RawMessage(`{"image_base64":"fixture"}`)}, nil
+	})
+	server := startRecordingWebSocketServer(t, hub, sessionID)
+	conn := dialTestWebSocketWithCookie(t, server, name, value)
+	defer conn.Close()
+	require.NoError(t, conn.SetReadDeadline(time.Now().Add(2*time.Second)))
+	var connected map[string]any
+	require.NoError(t, conn.ReadJSON(&connected))
+	require.Equal(t, "connected", connected["type"])
+	require.NoError(t, conn.WriteJSON(map[string]any{"type": "recording_input", "session_id": sessionID, "input": map[string]any{"type": "extension-action", "action": "popup_frame", "extension_id": "fixture", "input_id": "popup"}}))
+	var receipt map[string]any
+	require.NoError(t, conn.ReadJSON(&receipt))
+	require.Equal(t, "popup", receipt["input_id"])
+	require.Equal(t, map[string]any{"image_base64": "fixture"}, receipt["result"])
+	encoded, err := json.Marshal(driver.ForwardInputResponse{ExtensionResult: json.RawMessage(`{"image_base64":"fixture"}`)})
+	require.NoError(t, err)
+	require.NotContains(t, string(encoded), "fixture")
+}

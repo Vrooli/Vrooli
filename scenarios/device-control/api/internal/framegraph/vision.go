@@ -294,11 +294,12 @@ func DetectGap(cfg GapDetectorConfig, img image.Image) map[string]any {
 		}
 		filtered = append(filtered, component)
 	}
-	if len(filtered) == 0 {
-		return map[string]any{"found": false, "components": 0}
+	if cfg.Skip >= len(filtered) {
+		return map[string]any{"found": false, "components": len(filtered)}
 	}
-	best := filtered[0]
-	for _, candidate := range filtered[1:] {
+	candidates := filtered[cfg.Skip:]
+	best := candidates[0]
+	for _, candidate := range candidates[1:] {
 		if candidate.minX < best.minX {
 			best = candidate
 		}
@@ -308,7 +309,7 @@ func DetectGap(cfg GapDetectorConfig, img image.Image) map[string]any {
 	return map[string]any{
 		"found": true, "x": (best.minX + best.maxX) / 2, "y": (gapTop + gapBottom) / 2,
 		"gap_top": gapTop, "gap_bottom": gapBottom, "gap_height": gapBottom - gapTop,
-		"width": best.maxX - best.minX, "components": len(filtered), "sampled_columns": best.columns,
+		"width": best.maxX - best.minX, "components": len(filtered), "skip": cfg.Skip, "sampled_columns": best.columns,
 		"bbox": []float64{best.minX, gapTop, best.maxX, gapBottom},
 	}
 }
@@ -357,31 +358,47 @@ func TrackerUpdate(state map[string]any, cfg TrackerConfig, detector map[string]
 	if staleMS == 0 {
 		staleMS = 500
 	}
-	if lastNS > 0 {
-		dt := float64(nowNS-lastNS) / float64(time.Second)
-		if nowNS <= lastNS || dt*1000 > float64(staleMS) || math.Hypot(x-lastX, y-lastY) > resetDistance {
+	// A repeated detector result usually means the observation source returned
+	// the same frame again (for example a slow compositor behind a faster poll
+	// loop). Treating it as fresh zero-motion data would halve velocity on
+	// every stale poll and collapse prediction. Ignore unchanged points while
+	// they are fresh, and decay velocity only after the stale window expires.
+	unchanged := lastNS > 0 && math.Abs(x-lastX) <= 1e-6 && math.Abs(y-lastY) <= 1e-6
+	if unchanged {
+		if nowNS-lastNS > int64(staleMS)*int64(time.Millisecond) {
 			vx, vy = 0, 0
-		} else {
-			rawVX, rawVY := (x-lastX)/dt, (y-lastY)/dt
-			weight := 0.5
-			if cfg.Smoothing != nil {
-				weight = *cfg.Smoothing
-			}
-			if weight <= 0 {
-				weight = 1
-			}
-			vx = weight*rawVX + (1-weight)*vx
-			vy = weight*rawVY + (1-weight)*vy
+			state["vx"] = vx
+			state["vy"] = vy
+			state["last_ns"] = nowNS
 		}
+	} else {
+		if lastNS > 0 {
+			dt := float64(nowNS-lastNS) / float64(time.Second)
+			if nowNS <= lastNS || dt*1000 > float64(staleMS) || math.Hypot(x-lastX, y-lastY) > resetDistance {
+				vx, vy = 0, 0
+			} else {
+				rawVX, rawVY := (x-lastX)/dt, (y-lastY)/dt
+				weight := 0.5
+				if cfg.Smoothing != nil {
+					weight = *cfg.Smoothing
+				}
+				if weight <= 0 {
+					weight = 1
+				}
+				vx = weight*rawVX + (1-weight)*vx
+				vy = weight*rawVY + (1-weight)*vy
+			}
+		}
+		samples, _ := state["samples"].(int)
+		samples++
+		state["last_ns"] = nowNS
+		state["last_x"] = x
+		state["last_y"] = y
+		state["vx"] = vx
+		state["vy"] = vy
+		state["samples"] = samples
 	}
 	samples, _ := state["samples"].(int)
-	samples++
-	state["last_ns"] = nowNS
-	state["last_x"] = x
-	state["last_y"] = y
-	state["vx"] = vx
-	state["vy"] = vy
-	state["samples"] = samples
 	state["missed"] = 0
 	lead := float64(cfg.HorizonMS) / 1000.0
 	predictedX := math.Max(0, math.Min(LogicalWidth, x+vx*lead))
@@ -471,7 +488,7 @@ func ReactiveDecision(call agentgraph.Call, cfg ReactivePolicyConfig, detector m
 }
 
 // ControlDecision compares target and actuator trackers and emits a bounded key action.
-func ControlDecision(call agentgraph.Call, cfg ControlPolicyConfig, target, actuator map[string]any) agentgraph.Result {
+func ControlDecision(call agentgraph.Call, cfg ControlPolicyConfig, target, actuator map[string]any, preview ...map[string]any) agentgraph.Result {
 	targetFound, _ := target["found"].(bool)
 	actuatorFound, _ := actuator["found"].(bool)
 	if !targetFound || !actuatorFound {
@@ -517,6 +534,33 @@ func ControlDecision(call agentgraph.Call, cfg ControlPolicyConfig, target, actu
 	} else {
 		targetPosition, actuatorPosition = targetY, actuatorY
 	}
+	previewFound, previewTarget, previewOffset := false, 0.0, 0.0
+	if len(preview) > 0 && preview[0] != nil && cfg.PreviewBias > 0 {
+		if found, _ := preview[0]["found"].(bool); found {
+			previewXKey, previewYKey := "x", "y"
+			if _, okX := NumericValue(preview[0]["predicted_x"]); okX {
+				if _, okY := NumericValue(preview[0]["predicted_y"]); okY {
+					previewXKey, previewYKey = "predicted_x", "predicted_y"
+				}
+			}
+			previewPositionKey := previewYKey
+			if axis == "x" {
+				previewPositionKey = previewXKey
+			}
+			if position, ok := NumericValue(preview[0][previewPositionKey]); ok {
+				previewFound, previewTarget = true, position
+				previewOffset = math.Max(-cfg.PreviewBias, math.Min(cfg.PreviewBias, previewTarget-targetPosition))
+				targetPosition += previewOffset
+			}
+		}
+	}
+	extra := func(value map[string]any) map[string]any {
+		if previewFound {
+			value["preview"] = previewTarget
+			value["preview_offset"] = previewOffset
+		}
+		return value
+	}
 	delta := targetPosition - actuatorPosition
 	deadband := cfg.Deadband
 	if deadband == 0 {
@@ -524,16 +568,16 @@ func ControlDecision(call agentgraph.Call, cfg ControlPolicyConfig, target, actu
 	}
 	absDelta := math.Abs(delta)
 	if absDelta <= deadband {
-		return agentgraph.Result{Value: map[string]any{
+		return agentgraph.Result{Value: extra(map[string]any{
 			"action": "wait", "found": true, "reason": "aligned",
-			"axis": axis, "delta": delta,
-		}}
+			"axis": axis, "delta": delta, "target": targetPosition, "actuator": actuatorPosition,
+		})}
 	}
 	if cfg.MaxDelta > 0 && absDelta > cfg.MaxDelta {
-		return agentgraph.Result{Value: map[string]any{
+		return agentgraph.Result{Value: extra(map[string]any{
 			"action": "wait", "found": true, "reason": "out_of_range",
-			"axis": axis, "delta": delta, "max_delta": cfg.MaxDelta,
-		}}
+			"axis": axis, "delta": delta, "target": targetPosition, "actuator": actuatorPosition, "max_delta": cfg.MaxDelta,
+		})}
 	}
 	direction := "positive"
 	if delta < 0 {
@@ -544,10 +588,10 @@ func ControlDecision(call agentgraph.Call, cfg ControlPolicyConfig, target, actu
 		trigger = "both"
 	}
 	if trigger != "both" && trigger != direction {
-		return agentgraph.Result{Value: map[string]any{
+		return agentgraph.Result{Value: extra(map[string]any{
 			"action": "wait", "found": true, "reason": "direction",
-			"axis": axis, "delta": delta, "trigger": trigger,
-		}}
+			"axis": axis, "delta": delta, "target": targetPosition, "actuator": actuatorPosition, "trigger": trigger,
+		})}
 	}
 	negativeKey, _ := NormalizeFrameKey(cfg.NegativeKey)
 	positiveKey, _ := NormalizeFrameKey(cfg.PositiveKey)
@@ -573,14 +617,15 @@ func ControlDecision(call agentgraph.Call, cfg ControlPolicyConfig, target, actu
 		now := time.Now().UnixNano()
 		last, _ := call.State["last_action_ns"].(int64)
 		if last > 0 && now-last < int64(cfg.CooldownMS)*int64(time.Millisecond) {
-			return agentgraph.Result{Value: map[string]any{
-				"action": "wait", "found": true, "reason": "cooldown", "axis": axis, "delta": delta,
-			}}
+			return agentgraph.Result{Value: extra(map[string]any{
+				"action": "wait", "found": true, "reason": "cooldown", "axis": axis,
+				"delta": delta, "target": targetPosition, "actuator": actuatorPosition,
+			})}
 		}
 		call.State["last_action_ns"] = now
 	}
-	return agentgraph.Result{Value: map[string]any{
+	return agentgraph.Result{Value: extra(map[string]any{
 		"action": "key", "key": key, "found": true, "source": "control",
 		"axis": axis, "trigger": trigger, "delta": delta, "target": targetPosition, "actuator": actuatorPosition,
-	}}
+	})}
 }

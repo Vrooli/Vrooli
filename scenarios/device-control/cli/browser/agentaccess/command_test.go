@@ -331,3 +331,46 @@ func TestBrowserRequestFileShapeAndUsage(t *testing.T) {
 		}
 	}
 }
+
+func TestExtensionActionsUseSessionAuthority(t *testing.T) {
+	t.Setenv(identityTokenEnv, "fixture-identity")
+	t.Setenv(grantReceiptEnv, "fixture-grant")
+	t.Setenv("VROOLI_HOME", t.TempDir())
+	const id = "abcdefghijklmnopabcdefghijklmnop"
+	var actions []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("X-Agent-Identity-Token") != "fixture-identity" || r.Header.Get("X-Vrooli-Browser-Grant-Receipt") != "fixture-grant" || r.Method != "POST" || r.URL.Path != "/api/v1/browser/sessions/session-1/extensions/"+id+"/action" {
+			t.Errorf("wrong session or authority %s", r.URL.Path)
+		}
+		var req struct {
+			Action string
+			Args   map[string]any
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Action == "inspect" && req.Args["mode"] != "summary" {
+			t.Error("lost extension arguments")
+		}
+		actions = append(actions, req.Action)
+		_, _ = w.Write([]byte(`{"session_id":"session-1","result":{}}`))
+	}))
+	defer server.Close()
+	app, err := cliapp.NewScenarioApp(cliapp.ScenarioOptions{Name: "device-control-browser-extension-test", DefaultAPIBase: server.URL, APIPrefix: "/api/v1", AllowAnonymous: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := runBrowser(t, app, io.Discard)
+	base := []string{"--session", "session-1", "--extension", id}
+	for _, command := range []string{"extensions-open", "extensions-actions"} {
+		if err := run(command, base...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, value := range []string{"null", "[]", `{"mode":"summary"}`} {
+		err := run("extensions-invoke", append(base, "--action", "inspect", "--args", value)...)
+		if (err == nil) != (value[0] == '{') {
+			t.Fatalf("args %s err=%v", value, err)
+		}
+	}
+	if strings.Join(actions, ",") != "open_popup,discover,inspect" {
+		t.Fatalf("actions %v", actions)
+	}
+}

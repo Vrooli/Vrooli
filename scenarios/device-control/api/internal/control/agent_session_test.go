@@ -19,12 +19,25 @@ import (
 
 type sessionFixture struct {
 	*fakes.Strategy
-	mu         sync.Mutex
-	states     int
-	snaps      int
-	block      chan struct{}
-	logs       string
-	properties map[string]any
+	mu           sync.Mutex
+	states       int
+	snaps        int
+	batchClaims  int
+	batchRelease int
+	block        chan struct{}
+	logs         string
+	properties   map[string]any
+}
+
+func (f *sessionFixture) BeginControlBatch(ctx context.Context) (context.Context, func(), error) {
+	f.mu.Lock()
+	f.batchClaims++
+	f.mu.Unlock()
+	return ctx, func() {
+		f.mu.Lock()
+		f.batchRelease++
+		f.mu.Unlock()
+	}, nil
 }
 
 func (f *sessionFixture) ReadState(context.Context) (strategy.DeviceState, error) {
@@ -147,6 +160,27 @@ func TestAgentSessionCreateObserveConfigureAndValidate(t *testing.T) {
 	require.Equal(t, []string{"state", "semantics"}, configured.Modalities)
 }
 
+func TestAgentSessionBatchUsesOneControlTurnForBatchStrategy(t *testing.T) {
+	svc, fixture := sessionTestService(t)
+	ctx := context.Background()
+	session, err := svc.CreateAgentSession(ctx, AgentSessionCreateInput{
+		Owner: "operator", DeviceID: "session-device", Goal: "Run batched actions", Modalities: []string{"state"},
+	})
+	require.NoError(t, err)
+	result, err := svc.ActOnAgentSession(ctx, "operator", session.ID, []AgentSessionAction{
+		{Kind: "wait"}, {Kind: "wait"}, {Kind: "wait"},
+	}, session.Revision)
+	require.NoError(t, err)
+	require.Len(t, result.Outcomes, 3)
+	for _, outcome := range result.Outcomes {
+		require.Equal(t, "passed", outcome.Status, outcome.Message)
+	}
+	fixture.mu.Lock()
+	defer fixture.mu.Unlock()
+	require.Equal(t, 1, fixture.batchClaims)
+	require.Equal(t, 1, fixture.batchRelease)
+}
+
 func TestAgentSessionActionsAreCoordinateFreeBatchedAndAudited(t *testing.T) {
 	svc, fixture := sessionTestService(t)
 	ctx := context.Background()
@@ -164,6 +198,7 @@ func TestAgentSessionActionsAreCoordinateFreeBatchedAndAudited(t *testing.T) {
 	require.Equal(t, "passed", result.Outcomes[0].Status, result.Outcomes[0].Message)
 	require.Equal(t, "passed", result.Outcomes[1].Status, result.Outcomes[1].Message)
 	require.NotEmpty(t, result.Outcomes[0].RunID)
+	require.Equal(t, result.Outcomes[0].RunID, result.Outcomes[1].RunID, "one session batch runs as one flow")
 	require.Len(t, result.Session.ActionHistory, 2)
 	require.Empty(t, svc.ListLiveSessions(), "batch lease must be released")
 	calls := fixture.Calls()
@@ -585,6 +620,42 @@ iterationDone:
 	require.True(t, foundSummary)
 }
 
+type failingAgentPlanner struct{}
+
+func (failingAgentPlanner) Plan(context.Context, internalflows.AgentWorld) (internalflows.AgentPlan, error) {
+	return internalflows.AgentPlan{}, errors.New("planner fixture failure")
+}
+
+func TestAgentSessionRunSummarySurfacesFailedPlanningChapter(t *testing.T) {
+	svc, _ := sessionTestService(t)
+	svc.SetAgentPlanner(failingAgentPlanner{})
+	ctx := context.Background()
+	session, err := svc.CreateAgentSession(ctx, AgentSessionCreateInput{
+		Owner: "operator", DeviceID: "session-device", Goal: "Inspect the app", Modalities: []string{"state", "semantics"},
+	})
+	require.NoError(t, err)
+	_, err = svc.StartAgentSessionRun(ctx, "operator", session.ID, AgentSessionRunInput{
+		ExpectedRevision: sessionRevision(t, svc, "operator", session.ID), SkillAvailable: true,
+	})
+	require.NoError(t, err)
+	var final AgentSession
+	require.Eventually(t, func() bool {
+		snapshot, getErr := svc.GetAgentSession("operator", session.ID)
+		if getErr != nil || len(snapshot.Runs) != 1 || snapshot.Runs[0].State == "running" {
+			return false
+		}
+		final = snapshot
+		return true
+	}, 5*time.Second, 20*time.Millisecond)
+	require.Equal(t, "failed", final.Runs[0].State)
+	require.Contains(t, final.Runs[0].Error, "planner fixture failure")
+	for _, event := range final.Events {
+		if event.Type == "run_finished" {
+			require.Contains(t, event.Detail["error"], "planner fixture failure")
+		}
+	}
+}
+
 func TestAgentSessionCompactProjectorsForLogsPropertyScreenshotAndCDP(t *testing.T) {
 	fixture := &sessionFixture{Strategy: fakes.New("session-projection", strategy.StatusAvailable,
 		strategy.CapInput, strategy.CapScreenshot, strategy.CapSemanticTree, strategy.CapDeviceLogs, strategy.CapProperty),
@@ -654,4 +725,64 @@ func TestAgentSessionCompactProjectorsForLogsPropertyScreenshotAndCDP(t *testing
 	needs, err = svc.ObserveAgentSessionInput(context.Background(), "operator", noPackageSession.ID, AgentSessionObserveInput{Modalities: []string{"logs"}})
 	require.NoError(t, err)
 	require.Equal(t, "needs_argument", needs.Modalities[0].Status)
+}
+
+func TestAgentSessionSkillAndWaitGraphDelegatedRun(t *testing.T) {
+	svc, _ := sessionTestService(t)
+	ctx := context.Background()
+	session, err := svc.CreateAgentSession(ctx, AgentSessionCreateInput{
+		Owner: "operator", DeviceID: "session-device", Goal: "complete the delegated wait workflow", Modalities: []string{"state"},
+	})
+	require.NoError(t, err)
+
+	skill, err := svc.RunAgentSessionSkill(ctx, "operator", session.ID, "await-workflow", []AgentSessionAction{
+		{Kind: "wait"}, {Kind: "wait"},
+	}, session.Revision)
+	require.NoError(t, err)
+	require.Len(t, skill.Outcomes, 2)
+	for _, outcome := range skill.Outcomes {
+		require.Equal(t, "passed", outcome.Status, outcome.Message)
+	}
+	require.Greater(t, skill.Session.Revision, session.Revision)
+	foundSkill := false
+	for _, event := range skill.Session.Events {
+		if event.Type == "skill_executed" {
+			foundSkill = true
+			require.Equal(t, "await-workflow", event.Detail["skill"])
+		}
+	}
+	require.True(t, foundSkill, "skill execution must be recorded on the session")
+
+	const steps = 3
+	graph := map[string]any{
+		"output": "verify",
+		"nodes": []any{
+			map[string]any{"id": "world", "type": LiveGraphObserverWorld},
+			map[string]any{"id": "plan", "type": LiveGraphPolicyRules, "inputs": []any{"world"}, "config": map[string]any{
+				"rules": []any{
+					map[string]any{"when": map[string]any{"field": "history_length", "op": "gte", "value": steps}, "plan": map[string]any{"goal_met": true}},
+					map[string]any{"when": map[string]any{"field": "history_length", "op": "lt", "value": steps}, "plan": map[string]any{"step_kind": "wait"}},
+				},
+			}},
+			map[string]any{"id": "verify", "type": LiveGraphVerifierAction, "inputs": []any{"plan"}},
+		},
+	}
+	started, err := svc.StartAgentSessionRun(ctx, "operator", session.ID, AgentSessionRunInput{
+		ExpectedRevision: skill.Session.Revision, SkillAvailable: true,
+		ObservationPreference: internalflows.ObservationSemanticFirst, MaxIterations: steps + 2,
+		Graph: graph, ExpectScreenState: "on",
+	})
+	require.NoError(t, err)
+	require.NotEmpty(t, started.ActiveRunID)
+	require.Eventually(t, func() bool {
+		current, getErr := svc.GetAgentSession("operator", session.ID)
+		return getErr == nil && current.ActiveRunID == "" && len(current.Runs) == 1 && current.Runs[0].State != "running"
+	}, 8*time.Second, 20*time.Millisecond)
+	final, err := svc.GetAgentSession("operator", session.ID)
+	require.NoError(t, err)
+	require.Equal(t, "completed", final.Runs[0].State, final.Runs[0].Error)
+	require.Equal(t, "passed", final.Runs[0].Disposition)
+	require.True(t, final.Runs[0].GoalVerified)
+	require.Equal(t, steps, final.Runs[0].ActionAttempts)
+	require.Equal(t, steps, final.Runs[0].ActionCompletions)
 }

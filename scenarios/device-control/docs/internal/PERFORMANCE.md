@@ -80,6 +80,139 @@ Local engineering samples from 17 December 2026. The samples have different obse
 
 Keep browser revision, host load, display geometry, reduced motion, capture method, relay and sample counts with the measurements. The figures describe fixtures. Mobile networks, real desktops, idle-tab throttling, sleep and provider starts require separate measurements.
 
+## Live managed-browser perception graphs and typing timing (2026-12-24)
+
+Live on the restarted API over isolated ephemeral managed browser targets
+(D-165/D-166). These rows include real managed-browser frame/input transport;
+the graph runner uses one ephemeral target per worker and retires it on close.
+
+| Path | Sample | Result |
+| --- | --- | --- |
+| Reaction-time pixel frame graph | Experiment `e98d06b7-7421-41cb-a9a1-8343de83b043`, 1 trial | Passed, reaction 30 ms, 2 actions, 1,992 ms wall, 395 zero-error ticks, 4 nodes, 0 inference |
+| Typing-test OCR frame graph | Experiment `41af81e8-6e19-4c67-9240-cd92c5fcc9bd`, 1 trial | Passed, 2260.95 WPM from fixture start, 2 actions, 224 ms wall, 1 tick, 4 nodes, 0 errors |
+| Typing input modes (parallel workers) | Experiment `6388adee-1c8f-4ac5-a020-efaa40809eb1`, 2 workers | Both passed: text 5454.55 WPM (2 actions, 111 ms), keys 3715.17 WPM (51 actions, 150 ms); 0 leftover targets |
+| Reaction graph topology optimization | 4 candidates, 2 workers, `max_trials=1` | All 4 passed target_met, medians 26.4–70.4 ms; direct/tracked variants and min_green dimensions expanded live; 0 leftover targets |
+
+The earlier D-107 OCR typing rows reporting 10,762–12,468 WPM are superseded:
+that fixture started and clamped elapsed time within one input event. Current
+measurements start the timer at fixture boot and include observation/dispatch
+time; `typing-input-modes` distinguishes whole-text insertion from per-key
+delivery.
+
+## Planner corrective retry and live model switching (2026-12-24, D-167)
+
+Live on the restarted API with local `ollama/qwen3.5:4b`; the planner retry
+adds one bounded corrective gateway call only when a successful response fails
+the typed plan contract.
+
+| Path | Sample | Result |
+| --- | --- | --- |
+| Session planner probe, first-attempt contract error | `host-desktop` session `2b135ea8-0975-4838-bcac-25b665040575`, goal "Type hello into the focused field" | Recovered on attempt 2: validated `wait`, 2 provider calls, 1 validation error, 1,001 input / 36 output tokens, 988 ms, cost 0; revision and action history unchanged |
+| Session planner probe, normal goals | Same session, 4 other goals | All valid in one attempt via local-only ollama/qwen3.5:4b; e.g. "Open the Settings application and enable dark mode" valid `wait` in 475 ms, 1 call, 435/12 tokens |
+| Live model-switching architecture benchmark | Experiment `6f0ad76e-8d71-47b1-922c-2be968e1999e`, `host-desktop`, 1 trial | Passed 1/1: 6 actions, 638 ms, metric 431.135 ms, `planner_verified=true`, `planner_context_verified=true`, profile local-first, ollama/qwen3.5:4b, session `36fee955-70ac-440b-aa60-2dc1c27152b3` |
+
+## Live planner decision-quality benchmark (2026-12-24, D-168)
+
+Live on the restarted API with local `ollama/qwen3.5:4b` over `host-desktop`.
+The benchmark probes four catalog-declared goal cases against the real session
+world and scores validated plans separately from contract validity.
+
+| Path | Sample | Result |
+| --- | --- | --- |
+| Planner decision quality, baseline | Experiment `01548e79-3045-4cb8-af3c-f70e0c009908`, 1 trial | `plan_quality_rate=0.25` (1/4); only already-complete passed; settle-wait, explicit-enter-key and timed-wait returned `goal_met=true`; 0 contract/gateway failures; 4 calls, 1,746 input / 28 output tokens, cost 0, 1,697 ms wall |
+| Planner decision quality, clarified action/step instruction | Experiment `8c5ba5f2-9903-4bf5-93bc-8a3751f68cfa`, 1 trial | `plan_quality_rate=0.5` (2/4); settle-wait and already-complete passed; explicit-enter had 1 key contract failure after retry; timed-wait omitted `250`; 5 calls, 2,527 input / 67 output tokens, cost 0, 2,703 ms wall |
+| Planner instruction regression probes | `host-desktop` session `2b135ea8-0975-4838-bcac-25b665040575`, 5 goals | Settings/back/settle validated `wait` in 1 attempt (~441–448 ms); Type-hello recovered `wait` on attempt 2; Press-Enter failed honestly on key contract instead of false `goal_met` |
+| Live model-switching regression | Experiment `fcaad60d-1e0a-45a2-90b3-f2df8fafa71e`, `host-desktop` | Passed 1/1: 6 actions, 851 ms, metric 628.561 ms, `planner_verified=true`, `planner_context_verified=true`, 1 attempt, local-first ollama/qwen3.5:4b |
+
+## Declarative planner contract and expanded decision quality (2026-12-24, D-169)
+
+Live on the restarted API with local `ollama/qwen3.5:4b` over `host-desktop`.
+The planner now derives its JSON schema enum/descriptions and route-based
+examples from declared step kinds; plans remain validated by the same strict
+typed boundary.
+
+| Path | Sample | Result |
+| --- | --- | --- |
+| Planner decision quality, original 4 cases | Experiment `14b38aa5-452c-4cae-a0ee-30ecc3a70cff`, 3 trials | `plan_quality_rate=1.0` in 3/3 trials (12/12), 0 contract/semantic/gateway failures; 4 calls, 2,678 input / 53 output tokens per trial, 1,899–2,045 ms wall, stopped on `target_met` |
+| Planner decision quality, expanded 9 cases | Experiment `7eb21cf8-d287-4e2b-847c-35b9dd8d9999`, 3 trials | `plan_quality_rate=1.0` in 3/3 trials (27/27), 0 failures; 9 calls, 6,028 input / 123 output tokens per trial, 4,409–4,609 ms wall, stopped on `target_met` |
+| Session planner probes | `host-desktop` session `2b135ea8-0975-4838-bcac-25b665040575`, 8 goals | Tab, Escape, 1.5-second wait (`1500`), untimed wait, completion and normal goals validated in 1 attempt (~457–520 ms each); Settings/hello goals returned conservative validated `wait` |
+| Live model-switching regression | Experiment `55eee0ec-6a51-4b36-b9c9-3ec740875df4`, `host-desktop` | Passed 1/1: 6 actions, 716 ms, metric 527.575 ms, `planner_verified=true`, `planner_context_verified=true`, 1 attempt, local-first ollama/qwen3.5:4b |
+
+## Isolated-target VLM and continuous-control qualification (2026-12-24, D-170)
+
+Live on the restarted API over isolated ephemeral managed browser targets.
+VLM trials used the lifecycle-managed local CUDA `llama-server` (`qwen3.5:4b`
+alias, 256 output tokens, thinking disabled), then stopped cleanly.
+
+| Path | Sample | Result |
+| --- | --- | --- |
+| Reaction-time VLM graph | Experiment `d062795d-a7a1-4811-b7d9-29e6e254d4ff`, 3 trials | 3/3 passed, median reaction **225.2 ms** (211.6/225.2/231.6), 2 actions, 24–29 inference calls, 13,584–16,414 input / 144–174 output tokens, 0 node errors |
+| Aim-trainer VLM point graph | Experiment `79c3fb72-534e-4123-b227-b7d7d6892f30`, 3 trials | 3/3 passed, **2.81 targets/s** median (3.76/2.81/2.73), 11 actions/calls, 6,501/242 tokens per trial, 0 node errors |
+| Pong continuous-control graph | Experiment `206c278b-e3eb-46cb-8da9-76658efd9947`, 1 trial | Passed, 100% returns, 391 actions, 19,248 ms, 7 nodes / 0 errors, 0 inference |
+| Dino continuous-control graph | Experiment `a01f850c-c6c6-4732-a90c-b371366ce0cb`, 1 trial | Passed, score 776, 28 actions, 5,896 ms, 7 nodes / 0 errors, 0 inference |
+| Flappy continuous-control graph | Experiments `94a1b79f-56d0-42fa-ac31-93712433a0b0` (5 trials) and `246eefee-0ed2-4763-ba00-485678d136fd` (winner confirm) | Baseline 4/5 passed; declared `flappy-control-topology` optimization ran 8 candidates over 2 workers, best candidate deadband45/horizon40/cooldown50 passed 2/2 at `target_met`; confirmation passed 4/5 (median 6 obstacles, 10,114–10,554 ms, 24–31 actions, one early collision) |
+
+The Flappy result is intentionally reported as ~80% reliability: candidate
+search improved selection but did not remove randomized gap-sequence/timing
+variance.
+
+## Rich-world planner prompt projection (2026-12-24, D-171)
+
+Live on the restarted API with local `ollama/qwen3.5:4b` (`local-only`) against a
+managed browser target whose page exposes 9 semantic controls and steps `wait`,
+`semantic-target`, `key`, `text`.
+
+| Path | Sample | Result |
+| --- | --- | --- |
+| Rich browser planner probes | Target `672fccb8-9260-5590-a9ab-fec4ad7493e5`, session `10669fbe-27f0-4ead-9a05-1e48691c989c`, 7 goals | 7/7 validated in 1 attempt: semantic-target Save changes (589 ms), text hello (511 ms), semantic-target Account (548 ms), key Tab (627 ms), semantic-target Enable dark mode (536 ms), wait (466 ms), goal_met (452 ms); 0 retries |
+| Host-desktop planner quality regression | Experiment `ca51f096-c159-40e0-a56a-55325ba3dfe1`, 3 trials | `plan_quality_rate=1.0` (27/27), 0 failures, stopped on `target_met` |
+| Live model-switching regression | Experiment `c7f2c9d1-1825-4e6d-a374-448f9666417e`, `host-desktop` | Passed 1/1: 6 actions, 809 ms, metric 551.721 ms, `planner_verified=true`, `planner_context_verified=true`, 1 attempt |
+
+## Interactive semantic fallback and declared rich browser planner benchmark (2026-12-24, D-172)
+
+Live on the restarted API with local `ollama/qwen3.5:4b` (`local-only`), local
+GPU semantic-option residency still refusing CPU (`decide.local.accurate`).
+
+| Path | Sample | Result |
+| --- | --- | --- |
+| Interactive managed-browser agent run (before fix) | Session `10669fbe-27f0-4ead-9a05-1e48691c989c`, run `f9baf0d0-32a7-45cc-8d06-227d01a7bc39` | Failed after 30,101 ms, 0 actions, planner_calls=1, inference_calls=2 (semantic decision refused then visual-plan deadline) |
+| Interactive managed-browser agent run (after fix) | Session `e00dbb46-9cc7-40c4-91a6-5f6aea5be638`, run `8a8d4b68-7fdc-4f0a-840b-8f3acb095970`, rich fixture page | 1/1 action completed in 1,776 ms across 2 planner calls; `Status: saved` observed; planner reported `goal_met` on iteration 2; session `unverified` (no terminal assertion supplied) |
+| Declared rich browser planner benchmark | Experiment `0c1bd26c-3fc0-452e-9877-eacce8bd513a` (`rich-browser-planner-quality`, 3 trials) | `plan_quality_rate=1.0` on 3/3 trials (27/27 cases), 5,628–6,625 ms per trial, 10 planner attempts for 9 cases in trial 1 (1 bounded correction), 0 cost micros, isolated targets retired |
+| Host-desktop planner-quality regression | Experiment `45421f04-76a0-4b20-872a-7bee49c7f554`, 3 trials | `plan_quality_rate=1.0` (27/27), 0 validation errors, `target_met` |
+| Live model-switching regression | Experiment `d648d600-76b3-48ff-be37-b797381f54e3`, `host-desktop` | Passed 1/1: 6 actions, 714 ms, metric 501.805 ms, `planner_verified=true`, `planner_context_verified=true`, 1 attempt |
+
+## Verified browser selection and stale-frame Flappy control (2026-12-24, D-173)
+
+Live managed-browser diagnostic: control graph ticks ~11 ms while frames
+refresh ~60 ms; repeated frames previously decayed tracker velocity. Tracker
+now ignores repeated observations within `stale_ms`; Flappy preset base uses
+after_x 156, bird smoothing 1.0 / horizon 40 ms, deadband 30 predicted,
+cooldown 80 ms.
+
+| Path | Sample | Result |
+| --- | --- | --- |
+| Independently verified browser agent run | Session `ecca5fa0-e495-4565-911c-12a26c37c620`, run `3c48e277-d209-4a33-bc0d-b5a344a97034`, target `d4d3157c-e1fc-5053-b886-4267f0e1c2c1` | `completed`, `goal_verified=true`, 1/1 semantic-target action in 745 ms, 1 planner call, selected control `Team workspace` independently observed |
+| Rich browser planner benchmark (10 cases) | Experiment `c743d5ed-08ad-4af2-867b-9e904cea7df9`, 3 trials | `plan_quality_rate=1.0` (30/30 cases), 6,851–7,401 ms per trial, 12–13 planner attempts, zero cost, isolated targets retired |
+| Flappy preset optimization | Experiment `5d6a5acd-6fd7-488c-b2e9-d360f41756c4`, 8 arms × 3 trials, 2 workers | 23/24 passed (95.8%): 7 arms 3/3 `target_met`, one arm 2/3; 9.9–10.4 s per successful trial, 17–26 actions, zero node errors/inference |
+| Flappy preset base confirmation | Experiment `88091974-e3a9-4c92-9b87-93d55878dbd3`, 6 fresh trials | 6/6 passed `target_met`, median 6 obstacles, 9.9–10.3 s, 17–26 actions, zero cost |
+| Prior Flappy baseline reference | Experiment `94a1b79f-56d0-42fa-ac31-93712433a0b0` / `246eefee-0ed2-4763-ba00-485678d136fd` | ~80% (4/5) reliability; now 29/30 (~96.7%) across optimization + confirmation, with rare extreme-transition residual risk |
+
+## Verified multi-step browser workflow (2026-12-24, D-174)
+
+Live managed-browser session `5c3d9e39-c33a-4852-8e37-2564364ad263`
+(target `ac5de07a-b5c0-55fc-9a11-e5e9b5995a74`) executed a three-part workflow
+against the rich fixture with `--expect-text`.
+
+| Path | Sample | Result |
+| --- | --- | --- |
+| Multi-step browser agent workflow | Run `34ba0219-309c-4e40-99fc-19607dcb6dca` | `completed`, `goal_verified=true`, 4/4 actions (select workspace, focus field, type hello, save), 4 planner calls, 5,045 ms, final text `Outcome: Team workspace saved with note hello` |
+| Rich browser planner benchmark (10 cases) | Experiment `1b198964-13c5-41fb-b6a5-df80c006e2d4`, 3 trials | `plan_quality_rate=1.0` (30/30 cases), 5.4–5.7 s per trial, 10 attempts/trial, zero contract/semantic/gateway failures, `target_met` |
+
+The two planner corrections (focus required before text; repeated text rejected)
+each added one bounded retry, recorded as validation errors rather than silent
+loops. This extends independently verified browser completion from one selected
+control to a multi-step form workflow.
+
 ## Known Constraints
 
 - An agent holds a place in its own turn's queue while Chrome executes. [Frames and human takeover](../../api/browser/automation/browsertargets/concurrency_test.go) still need to progress. The provider interrupts paced input before the next character, fences the previous scope, waits for instruction settlement and only then grants control. A late reply cannot update the next turn.
@@ -107,6 +240,128 @@ DEVICE_CONTROL_VIEWER_SLEEP=8h5m go test -v ./acceptance \
 The stream probe checks exactly forty delivered clicks, a single first frame and the p95 decoded budget. One first frame cannot establish a percentile. The viewer sleep probe leaves the page untouched while the viewer is absent. Run it only for lifecycle qualification. A keepalive directed at the target, a browser refresh or a simultaneous load probe invalidates the sleep experiment.
 
 For renderer regressions, use a repeatable color change behind the cursor and read the canvas on animation frames. Measure pointer, held input, touch and human takeover separately. Place the slow consumer on its own connection. Record misses, duplicates, timeouts and transport failures alongside successful samples.
+
+## Interactive session batch and live observation (2026-12-24)
+
+Measured on the live restarted API against Moto G7
+(`android-6affcac615a281a2`, wireless ADB, screen off/locked). The batch rows
+use coordinate-free `wait` actions (`settle_ms=1`), so they measure the
+session/flow orchestration, preflight, lease and persistence path, not device
+input transport. Do not combine these figures with input-delivery claims.
+
+| Path | Sample | Result |
+| --- | --- | --- |
+| `agent-session act` single action (`wait settle_ms=1`) | Session `27e6d273-95e2-472e-8880-a5334d8774fc`, 1 action | 2,048.4 ms end-to-end; 1/1 passed, run `5c1e9ecd-acf7-4ecf-8ed2-d2292b78890e` |
+| `agent-session act` 32-action local batch | Same session, 32 actions | 2,454.3 ms end-to-end; 32/32 passed, one run `95fd21ba-7387-4532-a3a5-bc6b370edf3c`, 13.0 actions/s end-to-end, ~12.5 ms incremental per action |
+| `agent-session follow` live selection switch | Session `7f3c0ac5-4f3e-44e3-a70a-2985f3db7871` | `selection ["state"]` → guidance → state snapshot; `configure ["state","logs"]` produced `selection ["state","logs"]` → logs snapshot (138 ms) → state snapshot on the same SSE stream; no reconnect |
+
+The fixed ~2 s setup dominates short batches; the single-flow batch removes
+per-action preflight/lease/evidence overhead. Input delivery remains bounded by
+the transport (the prior 30-key Android bridge flow measured 9.9–11.7
+actions/s end-to-end). Remote-hosted session batches can use one flow dispatch
+under the D-154 token-authenticated step hook when
+`DEVICE_CONTROL_REMOTE_STEP_HOOK_BASE_URL` is configured; otherwise they retain
+bounded per-action dispatch.
+
+## Live-session architecture fault injection (2026-12-24)
+
+Live Moto G7 (`android-6affcac615a281a2`, wireless ADB) via experiment
+`d9f73944-ca94-4433-97fa-8f3014abea35`, `batch_actions=8`,
+`action_settle_ms=40`, `inject_delay_ms=20`, one trial each, using real
+Device Control agent sessions and coordinate-free `wait` batches. These
+measure session/steering/takeover/lease boundaries, not device input transport
+or app semantics.
+
+| Scenario | Result |
+| --- | --- |
+| `live-steering-latency` | Final-tree run: 19.811 ms steering request-to-stop (earlier sample 27.284 ms); 0 unwanted action starts, 1 pending steering retained |
+| `human-interference` | Final-tree run: 1.773 ms takeover-to-stop (earlier sample 10.318 ms); released back to `active`, 0 unwanted actions |
+| `shared-hardware-pressure` | 8/8 baseline (2,508 ms) and 8/8 under 1 real CPU contention worker (2,347 ms), ratio 0.94; wall 4,857 ms |
+| `delegation-efficiency` (semantic) | 1 parent round trip, 8 device actions, modeled 128 tokens; wall 2,502 ms |
+
+Injection waits for the first `action_started` event, so steering/takeover
+latency excludes initial lease/preflight time.
+
+### Live provider faults and runtime variant switch (2026-12-24)
+
+Live Moto G7 (`android-6affcac615a281a2`, wireless ADB) experiment
+`57524edc-0cdb-4c74-9dae-3ca088a77ccc`, same controller options as above with
+`observation_preference=state`, `staleness_policy=check`, `delegation=semantic`:
+
+| Scenario | Result |
+| --- | --- |
+| `dynamic-capability-loss` | Preferred `state` provider blocked from step 2 for 2 steps; fallback `semantics` recovered at step 0; 6/6 real actions; metric 1; wall 17,080 ms |
+| `interface-disagreement` | Lag-2 `semantics` fault injected at step 2; 2 stale observations presented, 2 detected and avoided, 0 stale actions; metric 1; wall 19,435 ms |
+| `model-switching` | Live session runtime variant switched `primary`→`alternate`, `semantic-first`→`image-first`, `automatic`→`direct`; goal/context/steering/history/state retained; switch overhead 0.079 ms, first post-switch step 3,421.922 ms (includes real observation read), 4 post-switch actions; wall 19,846 ms |
+| `live-steering-latency` | 19.568 ms steering request-to-stop; 1 passed, 1 not_executed, 0 unwanted starts, 1 pending steering; wall 2,181 ms |
+| `human-interference` | 0.802 ms takeover-to-stop; released `active`, 0 unwanted actions; wall 2,408 ms |
+| `shared-hardware-pressure` | 8/8 baseline and 8/8 under 1 CPU contention worker; wall 4,905 ms |
+| `delegation-efficiency` (semantic) | 1 parent round trip / 8 device actions; modeled 128 tokens; wall 2,357 ms |
+
+Live negative controls: `disable_fallback` failed with 2 skipped actions and no
+recovered channel; `staleness_policy=ignore` failed with 2 stale observations,
+0 detected and 2 stale actions.
+
+## Live session action throughput benchmark (2026-12-24)
+
+Declared benchmark `session-action-throughput` (`live-session-throughput`
+suite, architecture harness `session-throughput`) on live experiment
+`3274c522-7f02-4f7e-b84e-d3e095edb04f` with one trial per controller arm,
+`steps=32`, `action_settle_ms=1`, sequential workers. Each arm runs one wait
+setup probe, one warmup action and one measured batch of 32 coordinate-free
+actions in a single session flow; `actions_per_second` is measured from the
+batch only and setup/warmup wall times are reported separately. Browser target
+batches hold one target control turn for the whole batch; local desktop batches
+reuse the signed helper claim's exact owner lease and release it at batch end.
+
+| Surface / action | Passed | Setup | Warmup | Measured batch | Rate | Incremental |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Managed browser target, `key` Tab | 32/32 | 44 ms | 78 ms | 99 ms | **322.67 actions/s** | 1.8 ms/action |
+| Managed browser target, `semantic-target` One | 32/32 | 27 ms | 105 ms | 1,122 ms | **28.52 actions/s** | 35.3 ms/action |
+| Moto G7 Android, `key` KEYCODE_DPAD_DOWN | 32/32 | 2,177 ms | 2,682 ms | 2,524 ms | **12.67 actions/s** | 11.2 ms/action |
+| Local host desktop, `key` ArrowUp | 32/32 | 7 ms | 1,584 ms | 2,559 ms | **12.50 actions/s** | 82.3 ms/action |
+
+All four measured surfaces now clear 10 actions/s in a 32-action measured
+batch. Browser `key` and `semantic-target` improved from the earlier
+`63bf1ae5-510f-479e-a0fc-6d35728dfe0a` sample (11.63 and 8.74 actions/s) after
+the session batch began owning one browser-target control turn instead of
+claiming, checkpointing and releasing around every action. Desktop became
+measurable after preserving local-operator authority in asynchronous
+experiments and restoring the exact helper-issued lease token for agent-session
+batches; PipeWire keepalive frames at 50 ms (the 20 fps preview ceiling) bound
+an idle desktop observation wait, while input still observes and consumes a
+fresh frame revision per effect. Android's fixed session setup (~2.2 s) still
+dominates short batches, while its incremental key delivery is 11.2 ms.
+Semantic-target observation remains the closest browser surface to the floor
+and varies with host load.
+
+## Live delegation efficiency (2026-12-24)
+
+Experiment `1e67cb8b-a521-4bcd-931c-1ad73af71d58` on the managed browser target
+`browser:c0a98d16-8b59-52bb-a83b-59acc20dcb83`, `batch_actions=4`,
+`action_settle_ms=1`, `tokens_per_round_trip=100` (one trial per arm). Parent
+round trips are actual control-plane calls; tokens are explicitly modeled as
+round trips × tokens-per-round-trip. All arms passed 4/4 actions.
+
+| Delegation level | Framework | Parent round trips | Device actions | Modeled tokens | Extra evidence |
+| --- | --- | ---: | ---: | ---: | --- |
+| direct | session `act` per action | 4 | 4 | 400 | — |
+| semantic | batched session `act` | 1 | 4 | 100 | — |
+| skill | `skill-flow` | 1 | 4 | 100 | run present, `skill_executed` event |
+| agent | `agent-run` | 1 | 4 | 100 | `goal_verified=true`, 4/4 actions, 5 planner calls, 0 inference |
+
+The agent arm runs the real bounded agent loop over a deterministic wait graph
+with independent terminal verification; the skill arm runs a named
+coordinate-free workflow through the session flow owner.
+
+D-153 moved the skill arm to the declared catalog `settle` skill
+(`count=4`, `settle_ms=1`). Live experiment
+`be88b2b7-ec08-44c6-9195-240379ff1a71` on the same browser target passed
+semantic, skill and agent arms 4/4: skill `skill-flow` run
+`b84ac9b6-8b14-4ff3-8fad-b171fb49b7f3` recorded `skill=settle` with its
+arguments; agent `agent-run` run `8b340df7-d6e5-43b0-b6c4-10e7141c6d14`
+completed/passed with `goal_verified=true`, 4/4 actions, 5 planner calls and 0
+inference calls.
 
 ## Device performance observation
 
@@ -247,3 +502,24 @@ semantics latency claims.
 ## Cross-References
 
 [Observation and logging](../operations/OBSERVABILITY.md) · [Desktop acceptance](TESTING.md#desktop-acceptance) · [Privacy](SECURITY.md)
+
+## Attached harness driving a managed browser (2026-12-24)
+
+From the repository root, use the signed harness and installed CLI. The optional
+floor is checked separately for clicks and focus in each repetition.
+
+```sh
+VROOLI_BROWSER_MIN_BATCH_APS=10 VROOLI_TEST_MANAGED_BROWSER=1 go test ./internal/cli/browseraccess -run '^TestSequenceLive$' -v -count=3
+```
+
+Each repetition checks 80 actions using the fixture's actual event order.
+The timer includes CLI startup and synchronous evidence. Session setup,
+out-of-band verification and teardown are excluded. A batch with evidence
+warnings fails. No planner runs. This measures execution throughput only.
+
+On this host, three repetitions with live owner rechecks in a reused CLI
+process achieved 19.25 clicks/s and 43.57 focus changes/s in ten-action
+batches. The prior single repetition measured 9.14 and 11.03 respectively.
+Click profile + evidence time fell from 85.29 to 14.80 ms/action. Session
+time varied from 18.96 to 34.07 ms/action between samples. Check those
+stages separately before attributing a regression to the browser.

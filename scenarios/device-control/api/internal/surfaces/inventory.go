@@ -17,6 +17,7 @@ import (
 )
 
 type Surface struct {
+	ManagedExtensions map[string]string `json:"managed_extensions,omitzero"`
 	control.DeviceTarget
 	Transports         map[string][]string         `json:"transports,omitempty"`
 	Isolated           bool                        `json:"isolated,omitempty"`
@@ -41,6 +42,7 @@ func browserView(t browser.Target) Surface {
 		capabilities = append(capabilities, "frame", "frame-stream", "input", "pointer", "keyboard", "wheel", "navigate", "viewport", "record")
 	}
 	v := Surface{
+		ManagedExtensions: t.ManagedExtensions,
 		DeviceTarget: control.DeviceTarget{ID: t.ID.String(), Kind: "browser", Name: t.Name, Availability: t.Availability, Driver: t.Driver,
 			ControlID: t.ControlID, AgentRunID: t.AgentRunID, ReturnToRunID: t.ReturnToRunID, LeaseExpires: t.LeaseExpires,
 			CanObserve: ready, CanControl: ready},

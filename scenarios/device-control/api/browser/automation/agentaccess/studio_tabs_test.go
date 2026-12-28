@@ -9,6 +9,7 @@ import (
 	"github.com/gorilla/websocket"
 	"github.com/stretchr/testify/require"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/automation/browsertargets"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/automation/driver"
 )
 
 func TestStudioConsentSeparatesOwnersAndExpires(t *testing.T) {
@@ -134,3 +135,62 @@ func TestStudioCommandNavigatesWithoutABoundFrame(t *testing.T) {
 }
 
 func i32(value int32) *int32 { return &value }
+
+func TestStudioTabNavigationMenuAndStaleTraversal(t *testing.T) {
+	studio, peer := studioTestTab(t)
+	ctx := context.Background()
+	_, err := studio.NavigationHistory(ctx, "expired")
+	require.ErrorIs(t, err, browsertargets.ErrLease)
+	done := make(chan error, 1)
+	var menu *driver.NavigationHistory
+	go func() {
+		var readErr error
+		menu, readErr = studio.NavigationHistory(ctx, "lease")
+		done <- readErr
+	}()
+	var in struct {
+		ID     string    `json:"request_id"`
+		Action TabAction `json:"action"`
+	}
+	require.NoError(t, peer.SetReadDeadline(time.Now().Add(2*time.Second)))
+	require.NoError(t, peer.ReadJSON(&in))
+	require.Equal(t, "navigation-history", in.Action.Type)
+	expected := &driver.NavigationHistory{CurrentIndex: 1, Entries: []driver.NavigationEntry{
+		{ID: "9/13/11", URL: "https://example.test/old", Title: "Older"},
+		{ID: "9/13/13", URL: "https://example.test/current"},
+	}}
+	require.NoError(t, peer.WriteJSON(bridgeMessage{Type: "action_complete", RequestID: in.ID, History: expected}))
+	require.NoError(t, <-done)
+	require.Equal(t, expected, menu)
+	go func() {
+		_, err := studio.Command(ctx, "lease", TabInput{Type: "history", Operation: "traverse", EntryID: menu.Entries[0].ID})
+		done <- err
+	}()
+	require.NoError(t, peer.ReadJSON(&in))
+	require.Equal(t, "9/13/11", in.Action.EntryID)
+	require.NoError(t, peer.WriteJSON(bridgeMessage{Type: "denied", RequestID: in.ID, Reason: "navigation_unavailable"}))
+	require.ErrorIs(t, <-done, driver.ErrNavigationUnavailable)
+}
+
+func TestStudioHistoryRecognizesLegacyExtensionReplies(t *testing.T) {
+	studio, peer := studioTestTab(t)
+	require.NoError(t, peer.SetReadDeadline(time.Now().Add(2*time.Second)))
+	for _, reason := range []string{"unsupported_action", "invalid_preview_input"} {
+		done := make(chan error, 1)
+		go func() {
+			if reason == "unsupported_action" {
+				_, err := studio.NavigationHistory(context.Background(), "lease")
+				done <- err
+				return
+			}
+			_, err := studio.Command(context.Background(), "lease", TabInput{Type: "history", Operation: "go-back"})
+			done <- err
+		}()
+		var in struct {
+			ID string `json:"request_id"`
+		}
+		require.NoError(t, peer.ReadJSON(&in))
+		require.NoError(t, peer.WriteJSON(bridgeMessage{Type: "denied", RequestID: in.ID, Reason: reason}))
+		require.ErrorIs(t, <-done, browsertargets.ErrHistoryExtension)
+	}
+}

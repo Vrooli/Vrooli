@@ -9,6 +9,7 @@ An isolated browser and the local owner workspace operate without a fleet, an in
 | Agent Manager | Signed run identity, permitted target, goal and user-approved handoff | An agent cannot assume a human identity. Keep local owner work independent. |
 | Web Console | Embedded browser and device panes, approval requests and settings links | Open local Studio. A remembered tab still needs current permission. |
 | Vrooli Bridge and Scenario Authenticator | Trusted node routing, principal and capability scope | Deny remote control with the missing prerequisite. |
+| Compute Manager | Its address, for the link in **Settings → Compute**. The dedicated website check worker also takes what a check needs from `scenarios/compute-manager/workloads` | The page says so. Nothing is rented from here. |
 | Integration Hub and Scenario to Extension | Browserbase connection reference and Chrome installation proof respectively | Offer new isolated browsing when suitable. Preserve the exact target for work requiring existing authentication. |
 | Scenario to Android | Identity of an Android build to install | Require a valid artifact reference or a separately authorized local input. |
 | Workflow Health | Reference and execute a reviewed selection of eligible scenario tests | Keep external sources read-only. A missing result cannot count as a pass. |

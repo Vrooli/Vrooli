@@ -1,4 +1,4 @@
-import { useEffect, useRef, type PointerEvent, type KeyboardEvent, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, type PointerEvent, type KeyboardEvent, type RefObject } from "react";
 import { MousePointer2 } from "lucide-react";
 import type { Surface, Point, Size } from "../api/surfaces";
 import { usePreferences } from "../app/preferences";
@@ -51,6 +51,9 @@ export function Display({
   const { view, canvas, mark, cursor, pulse } = viewer;
   const { size } = view;
   const gesture = useRef<Press>();
+  // Refreshing surface metadata changes the sender, but does not end a press.
+  const currentSend = useRef(send);
+  useLayoutEffect(() => { currentSend.current = send; }, [send]);
   const [width, height] = [size?.width ?? 16, size?.height ?? 9];
   const supports = (kind: string) => surface.capabilities.includes(kind);
   const pointing = supports("pointer");
@@ -184,7 +187,7 @@ export function Display({
       const press = gesture.current;
       gesture.current = undefined;
       if (pointing && !atomic && press?.dragged && !press.nativeTouch && !(press.touch && scrolling))
-        send(pointer("up", press.last, press.size, press.button));
+        currentSend.current(pointer("up", press.last, press.size, press.button));
       mark();
     };
     const release = () => {
@@ -196,7 +199,7 @@ export function Display({
       const point = logicalPoint(el.getBoundingClientRect(), size, event.clientX, event.clientY);
       const unit =
         (prefs.invertScroll ? -1 : 1) * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? size.height : 1);
-      send({
+      currentSend.current({
         type: "wheel",
         ...point,
         ...viewport(size),
@@ -215,7 +218,7 @@ export function Display({
       el.removeEventListener("pointercancel", end);
       el.removeEventListener("lostpointercapture", release);
     };
-  }, [canvas, interactive, size, pointing, atomic, scrolling, send, mark, prefs.invertScroll, control.mine]);
+  }, [canvas, interactive, size, pointing, atomic, scrolling, mark, prefs.invertScroll, control.mine, surface.id, surface.control_id]);
 
   // Only a device that is asleep or locked has state to show on its picture.
   const idle = surface.availability === "ready" && (surface.lock_state === "locked" || surface.screen_state === "off");

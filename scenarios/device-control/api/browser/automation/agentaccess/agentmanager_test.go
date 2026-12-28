@@ -11,7 +11,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/automation/contracts"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/automation/driver"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/automation/drivertest"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/automation/session"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/browser/internal/sessionpermission"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/operator"
@@ -388,13 +390,16 @@ func (identityEvidenceRecorder) RecordBrowserAction(context.Context, string, ses
 }
 
 func TestTrustedIdentityProfileFlowsIntoExistingManagedSessionOwner(t *testing.T) {
+	var callers, profiles atomic.Int32
 	identityJSON := `"identity_profile":{"preset":"balanced","viewport_width":1440,"viewport_height":900,"device_scale_factor":1.25,"locale":"en-GB","timezone_id":"Europe/London","color_scheme":"dark"}`
 	amServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
 		case "/api/v1/browser/resolve-profile":
-			_, _ = w.Write([]byte(`{"status":"active","run_id":"run-1","grant_receipt":"browser:run-1","mode":"managed","permission_profile":{"profileId":"profile-1","profileMode":"fresh","level":"act","view":true,"control":true,"allowedOrigins":["https://example.test"],` + identityJSON + `},"session_permission_mapping":{"view":true,"control":true,"profile_mode":"fresh"},"budget":{"sessionMinutes":5,"actions":7,"inferenceTokens":0},"unsupported_sessionpermission_fields":[]}`))
+			profiles.Add(1)
+			_, _ = w.Write([]byte(`{"status":"active","run_id":"00000000-0000-0000-0000-000000000001","grant_receipt":"browser:run-1","mode":"managed","permission_profile":{"profileId":"profile-1","profileMode":"fresh","level":"act","view":true,"control":true,"allowedOrigins":["https://example.test"],` + identityJSON + `},"session_permission_mapping":{"view":true,"control":true,"profile_mode":"fresh"},"budget":{"sessionMinutes":5,"actions":7,"inferenceTokens":0},"unsupported_sessionpermission_fields":[]}`))
 		case "/api/v1/browser/resolve-caller":
+			callers.Add(1)
 			if r.Header.Get("X-Agent-Identity-Token") != "signed-agent-token" || r.Header.Get("X-Vrooli-Browser-Grant-Receipt") != "browser:run-1" {
 				http.Error(w, "missing trusted browser identity", http.StatusUnauthorized)
 				return
@@ -466,6 +471,15 @@ func TestTrustedIdentityProfileFlowsIntoExistingManagedSessionOwner(t *testing.T
 			})
 		case "/session/managed-identity-session/record/navigate":
 			_ = json.NewEncoder(w).Encode(driver.NavigateResponse{DriverPageID: "page-1", URL: "https://example.test/start", Title: "start"})
+		case "/session/managed-identity-session/record/navigation-state":
+			_ = json.NewEncoder(w).Encode(driver.NavigationStateResponse{SessionID: "managed-identity-session", URL: "https://example.test/start"})
+		case "/session/managed-identity-session/run":
+			request, err := drivertest.ReadRun(r)
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			request.Reply(w, &contracts.ProtoStepOutcome{Success: true})
 		case "/session/managed-identity-session/close":
 			closed = true
 			_ = json.NewEncoder(w).Encode(driver.CloseSessionResponse{Success: true})
@@ -483,7 +497,7 @@ func TestTrustedIdentityProfileFlowsIntoExistingManagedSessionOwner(t *testing.T
 	trusted := TrustedBrowserOpenContext{CallerID: "run:00000000-0000-0000-0000-000000000001", GrantReceipt: "browser:run-1", IdentityToken: "signed-agent-token", PermissionRef: "profile-1"}
 	resolver := &AgentManagerProfileResolver{RunContext: &AgentManagerRunContext{BaseURL: amServer.URL, Client: amServer.Client()}}
 	openAuthorizer := &AgentManagerOpenAuthorizer{BaseURL: amServer.URL, Client: amServer.Client(), Context: fixedOpenContext(trusted)}
-	broker, err := NewBroker(manager, resolver, openAuthorizer, bridgeCaller(trusted.CallerID))
+	broker, err := NewBroker(manager, resolver, openAuthorizer, resolver.RunContext)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -522,6 +536,16 @@ func TestTrustedIdentityProfileFlowsIntoExistingManagedSessionOwner(t *testing.T
 	}
 	if info.ActualViewport.Width != 1440 || info.ActualViewport.Height != 900 || info.ActualViewport.Source != driver.ViewportSourceFingerprint {
 		t.Fatalf("session receipt did not report the owner-observed viewport: %#v", info.ActualViewport)
+	}
+	callers.Store(0)
+	profiles.Store(0)
+	for range 2 {
+		if _, err := broker.Act(openCtx, info.SessionID, ActRequest{Instruction: parityClick("#continue")}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if callers.Load() != 0 || profiles.Load() != 2 {
+		t.Fatalf("two typed actions must each resolve the current grant once, got %d caller and %d profile requests", callers.Load(), profiles.Load())
 	}
 	entry, err := broker.get(info.SessionID)
 	if err != nil {

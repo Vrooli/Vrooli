@@ -43,6 +43,7 @@ type AgentOutcomeAssertions struct {
 	SelectedControl   string
 	ForegroundPackage string
 	ScreenState       string
+	VisibleText       string
 }
 
 type AgentPlanningMode string
@@ -138,13 +139,17 @@ func (s *Service) startAgentWithPlanningModeHooks(ctx context.Context, goal, dev
 	}
 	expectForegroundPackage := strings.TrimSpace(assertions.ForegroundPackage)
 	expectScreenState := strings.TrimSpace(assertions.ScreenState)
+	expectVisibleText := strings.TrimSpace(assertions.VisibleText)
 	if len(expectSelected) > 256 {
 		return AgentRun{}, fmt.Errorf("selected-control expectation exceeds 256 bytes")
 	}
 	if len(expectForegroundPackage) > 256 {
 		return AgentRun{}, fmt.Errorf("foreground-package expectation exceeds 256 bytes")
 	}
-	if countNonEmpty(expectSelected, expectForegroundPackage, expectScreenState) > 1 {
+	if len(expectVisibleText) > 512 {
+		return AgentRun{}, fmt.Errorf("visible-text expectation exceeds 512 bytes")
+	}
+	if countNonEmpty(expectSelected, expectForegroundPackage, expectScreenState, expectVisibleText) > 1 {
 		return AgentRun{}, fmt.Errorf("only one independently observed terminal outcome assertion may be supplied")
 	}
 	if expectScreenState != "" && expectScreenState != "on" && expectScreenState != "off" {
@@ -233,13 +238,17 @@ func (s *Service) startAgentWithPlanningModeHooks(ctx context.Context, goal, dev
 			ID: uuid.NewString(), Goal: goal, DeviceID: deviceID, Actor: actor, Skill: "prompt-manager/device-control",
 			CreatedAt: startedAt, InferenceSource: internalflows.InferenceSourceFromContext(ctx), DryRun: dryRun,
 			Result:                  RunResult{RunID: uuid.NewString(), Disposition: "passed", Chapters: []Chapter{}},
-			ExpectedSelectedControl: expectSelected, ExpectedForegroundPackage: expectForegroundPackage, ExpectedScreenState: expectScreenState,
+			ExpectedSelectedControl: expectSelected, ExpectedForegroundPackage: expectForegroundPackage, ExpectedScreenState: expectScreenState, ExpectedVisibleText: expectVisibleText,
 			PlanningRole: internalflows.AgentPlanRole, PlanningMode: mode, PlannedSteps: []Step{}, InferenceCalls: []internalflows.AgentInferenceEvidence{},
 			StageMetrics: AgentStageMetrics{ObservationPreference: observationPreference, ObservationPolicy: observationPolicy.Mode, ObservationPolicyRevision: observationPolicy.Revision},
 		},
 	}
 	r.run.PolicyHash, _ = internalflows.HashAgentPayload(policy)
-	r.goalKey, _ = internalflows.HashAgentPayload(map[string]string{"goal": normalizeAgentMatchText(goal), "selected": expectSelected, "foreground_package": expectForegroundPackage, "screen_state": expectScreenState})
+	goalKeyParts := map[string]string{"goal": normalizeAgentMatchText(goal), "selected": expectSelected, "foreground_package": expectForegroundPackage, "screen_state": expectScreenState}
+	if expectVisibleText != "" {
+		goalKeyParts["visible_text"] = normalizeAgentMatchText(expectVisibleText)
+	}
+	r.goalKey, _ = internalflows.HashAgentPayload(goalKeyParts)
 	r.execute(agentCtx)
 	if r.graphPlanner != nil {
 		summary := r.graphPlanner.GraphSummary()
@@ -315,6 +324,7 @@ type agentExecution struct {
 }
 
 type agentIteration struct {
+	declaredPlan internalflows.AgentPlan
 	*agentExecution
 	iteration                                                        int
 	worldModel                                                       internalflows.AgentWorld
@@ -352,7 +362,7 @@ func (r *agentExecution) readState(ctx context.Context, foregroundPackage, scree
 	return state, readErr
 }
 
-func (r *agentExecution) execute(ctx context.Context) {
+func (r *agentExecution) observeInitialState(ctx context.Context) {
 	if r.minimalAgentState {
 		r.run.StageMetrics.StateObservationStatus = "not_required"
 	} else {
@@ -364,6 +374,9 @@ func (r *agentExecution) execute(ctx context.Context) {
 			r.appendChapter("world-model-state-1", "passed", "typed state unavailable on the selected transport; planner may continue without it: "+err.Error())
 		}
 	}
+}
+
+func (r *agentExecution) execute(ctx context.Context) {
 	budget := maxAgentIterations
 	if n := r.policy.MaxIterations; n > 0 && n < budget {
 		budget = n
@@ -386,6 +399,19 @@ func (r *agentExecution) execute(ctx context.Context) {
 				r.run.Goal = current
 			}
 			r.steering = append([]string(nil), steering...)
+		}
+		// Resolve the current goal after session steering. An unasserted
+		// declared command ends after one dispatch, with no terminal proof
+		// or navigation target for a screen observation to establish.
+		if r.graphPlanner == nil && !r.hasTypedDirectRoute && (i == 1 || r.memoryDisabled) {
+			t.declaredPlan, _ = declaredAgentStepPlan(r.run.Goal, r.allowed, r.declaration)
+			if t.declaredPlan.StepKind != "" && !t.hasAssertion() && t.policy.ObservationPreference == internalflows.ObservationSemanticFirst {
+				r.minimalAgentState = true
+				r.planner, r.semanticOptions = nil, nil
+			}
+		}
+		if i == 1 {
+			r.observeInitialState(ctx)
 		}
 		if !t.observe(ctx) || !t.choose(ctx) || !t.review(ctx) {
 			if r.hooks != nil && r.hooks.AfterIteration != nil {

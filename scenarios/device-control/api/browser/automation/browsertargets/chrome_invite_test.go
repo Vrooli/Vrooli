@@ -72,8 +72,17 @@ func (f *fakeChromeSharing) Input(_ context.Context, _, _, token string, event I
 	return nil
 }
 
-func (f *fakeChromeSharing) Navigate(_ context.Context, _, _, _, address string, _ driver.HistoryNavigation) (string, error) {
-	return address, nil
+func (f *fakeChromeSharing) NavigationHistory(_ context.Context, _, _, token string) (*driver.NavigationHistory, error) {
+	f.lease = token
+	return &driver.NavigationHistory{Entries: []driver.NavigationEntry{{ID: "7"}, {ID: "8"}}, CurrentIndex: 1}, nil
+}
+
+func (f *fakeChromeSharing) Navigate(_ context.Context, _, _, token string, destination NavigationRequest) (string, error) {
+	f.lease = token
+	if destination.Operation == driver.HistoryTraverse && destination.EntryID == "7" {
+		return "https://example.test/earlier", nil
+	}
+	return destination.URL, nil
 }
 
 var chromeShareID = uuid.MustParse("11111111-2222-3333-4444-555555555555")
@@ -168,6 +177,21 @@ func TestPrivateChromeTargetIsServedAsABrowserTarget(t *testing.T) {
 	require.Equal(t, http.StatusNotModified, unchanged.Code)
 	require.Equal(t, tag, unchanged.Header().Get("ETag"))
 
+	for _, tc := range []struct{ method, action, body, want string }{
+		{"GET", "navigation-history", "", `"currentIndex":1`},
+		{"POST", "navigate", `{"operation":"traverse","entryId":"7"}`, "https://example.test/earlier"},
+	} {
+		chrome.lease = ""
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(tc.method, "/api/v1/browser/targets/"+chromeShareID.String()+"/"+tc.action, strings.NewReader(tc.body))
+		req.Header.Set(OwnerHeader, ownerA)
+		req.Header.Set(LeaseHeader, "history-turn")
+		router.ServeHTTP(rec, req)
+		require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+		require.Contains(t, rec.Body.String(), tc.want)
+		require.Equal(t, "history-turn", chrome.lease)
+	}
+
 	input := httptest.NewRecorder()
 	inputReq := httptest.NewRequest(http.MethodPost, "/api/v1/browser/targets/"+chromeShareID.String()+"/input",
 		strings.NewReader(`{"type":"pointer","action":"click","x":10,"y":20,"button":"left","expected_viewport_width":390,"expected_viewport_height":844}`))
@@ -222,4 +246,45 @@ func TestPrivateChromeTargetServesTheManagedFrameStream(t *testing.T) {
 	}
 	require.Equal(t, first, readFrame())
 	require.Equal(t, second, readFrame())
+}
+
+type interruptedChrome struct {
+	*fakeChromeSharing
+	remaining int
+	calls     int
+	failure   error
+}
+
+func (c *interruptedChrome) Frame(context.Context, string, string) (ChromeFrame, error) {
+	c.calls++
+	if c.calls <= c.remaining {
+		return ChromeFrame{JPEG: []byte{1, 2}, Width: 1, Height: 1}, nil
+	}
+	return ChromeFrame{}, c.failure
+}
+
+func TestChromeStreamStopsOnPrivacyOrDisconnection(t *testing.T) {
+	for _, tc := range []struct {
+		name           string
+		failure        error
+		frames, status int
+	}{
+		{"private", ErrPrivateContent, 0, http.StatusLocked},
+		{"offline", ErrOffline, 0, http.StatusConflict},
+		{"removed", ErrNotFound, 0, http.StatusNotFound},
+		{"private after paint", ErrPrivateContent, 1, http.StatusOK},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := &interruptedChrome{remaining: tc.frames, failure: tc.failure}
+			w := httptest.NewRecorder()
+			ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+			defer cancel()
+			chromeFrameStream(w, httptest.NewRequest(http.MethodGet, "/", nil).WithContext(ctx), c, ownerA, chromeShareID.String())
+			require.Equal(t, tc.status, w.Code)
+			require.Equal(t, tc.frames+1, c.calls)
+			if tc.frames > 0 {
+				require.Len(t, w.Body.Bytes(), 14)
+			}
+		})
+	}
 }

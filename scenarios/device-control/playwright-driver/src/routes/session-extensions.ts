@@ -5,6 +5,7 @@ import type { SessionState } from '../types/session';
 import { parseJsonBody, sendError, sendJson } from '../middleware';
 import {
   installManagedExtension,
+  runManagedExtensionAction,
   inventoryManagedExtensions,
   loadManagedExtension,
   reloadManagedExtension,
@@ -114,6 +115,20 @@ export function handleSessionExtensionUnload(req: IncomingMessage, res: ServerRe
 
 export function handleSessionExtensionValidate(req: IncomingMessage, res: ServerResponse, sessionId: string, sessions: SessionManager, config: Config): Promise<void> {
   return handleLifecycle(req, res, sessionId, sessions, config, 'validate');
+}
+
+export async function handleSessionExtensionAction(req: IncomingMessage, res: ServerResponse, sessionId: string, sessions: SessionManager, config: Config): Promise<void> {
+  try {
+    const owner = requireSessionLease(req, res, sessionId, sessions);
+    if (!owner) return;
+    const body = await parseJsonBody(req, config);
+    const { directory, artifact } = parseInstallRequest(body);
+    const result = await withExtensionOperation(owner.session, () =>
+      runManagedExtensionAction(owner.session, directory, artifact, body.action, body.args, req.headers['x-bas-owner-popup'] === '1'));
+    sendJson(res, 200, { session_id: sessionId, result });
+  } catch (error) {
+    sendError(res, error as Error, `/session/${sessionId}/extensions/action`);
+  }
 }
 
 export async function handleSessionExtensionInventory(req: IncomingMessage, res: ServerResponse, sessionId: string, sessions: SessionManager, config: Config): Promise<void> {

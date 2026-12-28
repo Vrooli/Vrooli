@@ -11,9 +11,11 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"testing"
 
@@ -66,6 +68,13 @@ func TestBrokerManagedExtensionLifecycleUsesExactSessionAndVerifiedArtifact(t *t
 	if err != nil || !validated.Valid || validated.Receipt.Operation != "validate" || validated.Receipt.State != "valid" {
 		t.Fatalf("validation receipt=%#v err=%v", validated, err)
 	}
+	result, err := h.broker.ExtensionAction(ctx, h.entry.sessionID, artifact.ExtensionID, "discover", nil)
+	if err != nil || string(result) != `{"popup":true}` {
+		t.Fatalf("discover=%s err=%v", result, err)
+	}
+	if _, err = h.broker.ExtensionAction(withBridgeContextCaller(context.Background(), "another"), h.entry.sessionID, artifact.ExtensionID, "discover", nil); err == nil {
+		t.Fatal("accepted wrong caller")
+	}
 	inventory, err := h.broker.SelectedTabExtensions(ctx, h.entry.sessionID)
 	if err != nil || len(inventory.Extensions) != 1 {
 		t.Fatalf("inventory=%#v err=%v", inventory, err)
@@ -84,6 +93,9 @@ func TestBrokerManagedExtensionLifecycleUsesExactSessionAndVerifiedArtifact(t *t
 	unloaded, err := h.broker.UnloadExtension(ctx, h.entry.sessionID, artifact.ExtensionID)
 	if err != nil || unloaded.Operation != "unload" || unloaded.State != "unloaded" {
 		t.Fatalf("unload receipt=%#v err=%v", unloaded, err)
+	}
+	if _, err = h.broker.ExtensionAction(ctx, h.entry.sessionID, artifact.ExtensionID, "discover", nil); err == nil {
+		t.Fatal("accepted unloaded extension")
 	}
 	loaded, err := h.broker.LoadExtension(ctx, h.entry.sessionID, artifact.ExtensionID)
 	if err != nil || loaded.Operation != "load" || loaded.State != "loaded" {
@@ -161,4 +173,30 @@ func makeSignedExtensionArchive(t *testing.T) (ExtensionArtifact, []byte) {
 		Version: "1.0.0", Permissions: []string{"storage"}, HostPermissions: []string{"https://example.test/*"},
 		PermissionProbe: extensionPermissionProbeChromeGetAllV1,
 	}, archive.Bytes()
+}
+
+func TestExtensionActionRejectsInvalidInputAndReceipt(t *testing.T) {
+	binding := ExtensionSessionBinding{SessionID: "managed-1"}
+	staged := stagedExtension{artifact: extensionArtifactFixture(), path: "staged"}
+	calls := 0
+	send := func(context.Context, []byte) (*http.Response, error) {
+		calls++
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"session_id":"another","result":{"opened":true}}`))}, nil
+	}
+	for _, action := range []string{"", "unsafe()", "open_popup"} {
+		if result, err := invokeStagedExtension(t.Context(), binding, staged, action, nil, send); err == nil || result != nil {
+			t.Fatalf("accepted %q: %s", action, result)
+		}
+	}
+	if calls != 1 {
+		t.Fatalf("expected only popup to reach driver, got %d requests", calls)
+	}
+}
+
+func TestAgentCannotOperateOwnerPopup(t *testing.T) {
+	for _, action := range []string{"popup_frame", "popup_click", "popup_key", "popup_text", "popup_close", "popup_future"} {
+		if _, err := new(Broker).ExtensionAction(t.Context(), "session", "installed", action, nil); err != sessionpermission.ErrDenied {
+			t.Errorf("%s should be reserved, got %v", action, err)
+		}
+	}
 }

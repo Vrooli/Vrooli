@@ -18,9 +18,29 @@ type DesktopInsertionTarget struct {
 	ExpiresAt   time.Time
 }
 
+const MaxInsertionBytes = 16 * 1024
+
+// A signed edit binds either the literal transcript or a prior receipt.
+// Undo can never be interpreted as another insertion by a legacy helper.
+type DesktopFocusedEdit struct {
+	SelectionID uuid.UUID
+	Text        string
+	UndoID      uuid.UUID
+}
+
+func (edit DesktopFocusedEdit) Approval() (string, [32]byte) {
+	if edit.UndoID != uuid.Nil && edit.Text == "" {
+		return DesktopUndoApproved, sha256.Sum256(edit.UndoID[:])
+	}
+	if edit.UndoID == uuid.Nil && edit.Text != "" && len(edit.Text) <= MaxInsertionBytes {
+		return DesktopInsertApproved, sha256.Sum256([]byte(edit.Text))
+	}
+	return "", [32]byte{}
+}
+
 type DesktopFocusedInsertionBackend interface {
 	SelectFocusedInsertion(context.Context, uint32, string) (DesktopInsertionTarget, error)
-	InsertFocusedText(context.Context, string, uuid.UUID, string, func(context.Context, uuid.UUID, [32]byte) error) error
+	ApplyFocusedEdit(context.Context, string, DesktopFocusedEdit, func(context.Context, uuid.UUID, [32]byte) error) error
 }
 
 func (c *DesktopController) SelectFocusedInsertion(ctx context.Context, lease DesktopLease) (DesktopInsertionTarget, error) {
@@ -56,14 +76,17 @@ func (c *DesktopController) SelectFocusedInsertion(ctx context.Context, lease De
 	return target, err
 }
 
-func (c *DesktopController) InsertFocusedText(ctx context.Context, lease DesktopLease, selected uuid.UUID, text string) error {
+func (c *DesktopController) ApplyFocusedEdit(ctx context.Context, lease DesktopLease, edit DesktopFocusedEdit) error {
 	authority, signed := c.authority.(*SignedDesktopAuthority)
 	native, supported := c.native.(DesktopFocusedInsertionBackend)
 	if !signed || !supported || !c.valid(lease) {
 		return ErrDesktopAdmission
 	}
-	digest := sha256.Sum256([]byte(text))
-	grant, err := authority.authorizeFocusedInsertion(ctx, lease, DesktopInsertApproved, selected, digest)
+	operation, digest := edit.Approval()
+	if operation == "" || edit.SelectionID == uuid.Nil {
+		return ErrDesktopAdmission
+	}
+	grant, err := authority.authorizeFocusedInsertion(ctx, lease, operation, edit.SelectionID, digest)
 	if err != nil {
 		return err
 	}
@@ -78,10 +101,10 @@ func (c *DesktopController) InsertFocusedText(ctx context.Context, lease Desktop
 			if ctx.Err() != nil || !c.valid(lease) {
 				return ErrDesktopAdmission
 			}
-			_, err := authority.authorizeFocusedInsertion(ctx, lease, DesktopInsertApproved, chosen, contents)
+			_, err := authority.authorizeFocusedInsertion(ctx, lease, operation, chosen, contents)
 			return err
 		}
-		err := native.InsertFocusedText(ctx, grant.ID, selected, text, check)
+		err := native.ApplyFocusedEdit(ctx, grant.ID, edit, check)
 		applied = err == nil
 		return err
 	})

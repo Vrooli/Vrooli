@@ -5,7 +5,9 @@ import {
   claim,
   displayOrigin,
   publicSurface,
+  getBrowserHistory,
   navigateBrowser,
+  openExtensionPopup,
   RecordingInterrupted,
   release,
   resizeBrowser,
@@ -341,7 +343,7 @@ export function useControl(surface: Surface, viewer: Viewer, onReview: (recordin
     pending.current = action;
     setBusy(action);
     setError(undefined);
-    void run(request)
+    return run(request)
       .catch((reason: unknown) => {
         if (action === "acquire") queued.current = [];
         if (request === epoch.current) failed(reason);
@@ -375,7 +377,7 @@ export function useControl(surface: Surface, viewer: Viewer, onReview: (recordin
       setError(t(strings.live.turnChanged));
       return;
     }
-    begin("acquire", async (request) => {
+    return begin("acquire", async (request) => {
       const next = reviewed ? await takeControl(id, reviewed.controlID) : await claim(id);
       await query.cancelQueries({ queryKey: surfaceKey(id) });
       if (request !== epoch.current || document.hidden) {
@@ -474,7 +476,27 @@ export function useControl(surface: Surface, viewer: Viewer, onReview: (recordin
     });
   }
 
-  function navigate(action: Navigation) {
+  async function browserLease() {
+    if (!turn.current && autoAvailable) await acquire();
+    const held = turn.current;
+    if (!held || !valid(held.claim) || !gate.current()) throw new Error("No active browser turn");
+    await held.commands.idle();
+    if (held !== turn.current) throw new Error("Browser turn changed");
+    return held.claim.lease_id;
+  }
+
+  async function history() {
+    return getBrowserHistory(id, await browserLease());
+  }
+
+  async function openPopup(extensionId: string) {
+    return openExtensionPopup(id, await browserLease(), extensionId);
+  }
+
+  async function navigate(action: Navigation) {
+    // A menu selection is valid only during the turn that read the entries.
+    if (!turn.current && autoAvailable && surface.kind === "browser" &&
+        !("operation" in action && action.operation === "traverse")) await acquire();
     command("navigate", async (lease) => {
       const result = await navigateBrowser(id, lease, action);
       if (turn.current?.claim.lease_id !== lease) return;
@@ -544,6 +566,8 @@ export function useControl(surface: Surface, viewer: Viewer, onReview: (recordin
     available,
     chooseRoute,
     record,
+    history,
+    openPopup,
     navigate,
     resize,
     send,

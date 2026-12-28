@@ -200,6 +200,12 @@ func (m *Manager) Create(ctx context.Context, spec Spec) (*Session, error) {
 	}
 	spec = m.applyDefaults(spec)
 	req := m.buildRequest(spec)
+	if spec.WorkspaceExtensions != nil {
+		if permissionScoped || spec.Labels["purpose"] != "managed-browser-target" || spec.ReuseMode != "fresh" || spec.Mode != ModeHybrid || spec.BrowserBackend != "managed" || spec.AppTarget != nil || spec.HostedEndpoint != "" {
+			return nil, errors.New("workspace extensions require a private managed browser target")
+		}
+		req.Options.WorkspaceExtensions = workspaceExtensionPins()
+	}
 	req.Options.ArtifactPaths = buildArtifactPaths(root, spec, req.Options.RequiredCapabilities)
 
 	m.log.WithFields(logrus.Fields{
@@ -254,7 +260,13 @@ func (m *Manager) Create(ctx context.Context, spec Spec) (*Session, error) {
 		session.expectedCallerID = expectedCallerID
 	}
 	session.callerResolver = spec.CallerResolver
+	session.workspaceExtensions = spec.WorkspaceExtensions
 	session.mu.Unlock()
+	if spec.WorkspaceExtensions != nil && !resp.Reused {
+		if err := spec.WorkspaceExtensions.ProvisionWorkspace(ctx, session, session.installWorkspaceExtension); err != nil {
+			m.log.WithError(err).Warn("Managed workspace extension provisioning incomplete")
+		}
+	}
 	return session, nil
 }
 

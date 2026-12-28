@@ -129,6 +129,14 @@ func Register(ctx *appctx.Context, manifest *cliapp.Manifest) (cliapp.Subcommand
 		},
 		"extensions-install": func(rc cliapp.RunContext) error {
 			payload := map[string]any{"artifact_ref": rc.Flag("artifact-ref"), "expected_digest": rc.Flag("expected-digest")}
+			if scenario := strings.TrimSpace(rc.Flag("scenario")); scenario != "" {
+				if rc.Flag("artifact-ref") != "" || rc.Flag("expected-digest") != "" {
+					return errors.New("choose a scenario or an artifact reference and digest")
+				}
+				payload["scenario"] = scenario
+			} else if rc.Flag("artifact-ref") == "" || rc.Flag("expected-digest") == "" {
+				return errors.New("supply --scenario or both --artifact-ref and --expected-digest")
+			}
 			if value := strings.TrimSpace(rc.Flag("extension-id")); value != "" {
 				payload["extension_id"] = value
 			}
@@ -138,6 +146,9 @@ func Register(ctx *appctx.Context, manifest *cliapp.Manifest) (cliapp.Subcommand
 		"extensions-reload":   extensionLifecycle(ctx, "reload", http.MethodPost),
 		"extensions-unload":   extensionLifecycle(ctx, "unload", http.MethodPost),
 		"extensions-validate": extensionLifecycle(ctx, "validate", http.MethodGet),
+		"extensions-open":     extensionAction(ctx, "open_popup"),
+		"extensions-actions":  extensionAction(ctx, "discover"),
+		"extensions-invoke":   extensionAction(ctx, ""),
 		"BrowserSessionService.CloseSession": existing(ctx, func(ctx *appctx.Context, id string, _ cliapp.RunContext) error {
 			return doTargetJSON(ctx, id, "close", nil, nil, browserclient.Output{})
 		}),
@@ -359,4 +370,29 @@ func safePathSegment(value string) bool {
 		return false
 	}
 	return value != "" && value != "." && value != ".."
+}
+
+func extensionAction(ctx *appctx.Context, fixed string) func(cliapp.RunContext) error {
+	return existing(ctx, func(ctx *appctx.Context, id string, rc cliapp.RunContext) error {
+		extension := strings.TrimSpace(rc.Flag("extension"))
+		if extension == "" {
+			return errors.New("extension is required")
+		}
+		action := fixed
+		if action == "" {
+			action = strings.TrimSpace(rc.Flag("action"))
+			if action == "" || action == "discover" || action == "open_popup" || strings.HasPrefix(action, "popup_") {
+				return errors.New("choose a declared worker action")
+			}
+		}
+		payload := map[string]any{"action": action}
+		if fixed == "" && rc.FlagProvided("args") {
+			var args map[string]any
+			if err := json.Unmarshal([]byte(rc.Flag("args")), &args); err != nil || args == nil {
+				return errors.New("--args must be a JSON object")
+			}
+			payload["args"] = args
+		}
+		return doSessionMethod(ctx, id, http.MethodPost, "extensions/"+url.PathEscape(extension)+"/action", payload, rc.Stdout())
+	})
 }

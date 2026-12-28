@@ -34,6 +34,7 @@ import { Connect } from "../devices/Connect";
 import { availability, nameOf, kinds, surfaceInfo, typeOf } from "../devices/identity";
 import Account from "./Account";
 import { Compute } from "../devices/Compute";
+import { BrowserbaseSettings } from "./BrowserbaseSettings";
 import { HostComponents } from "../devices/HostComponents";
 import { AppStorageCatalog } from "../devices/AppStorageCatalog";
 import "./settings.css";
@@ -327,35 +328,46 @@ function Access() {
 
 function Connections() {
   const { t } = useTranslation();
-  const [connect, setConnect] = useState(false);
+  const [connect, setConnect] = useState<"choose" | "browserbase">();
   const prefs = usePreferences();
   const inventory = useSurfaces();
   const surfaces = inventory.data?.surfaces ?? [];
   return (
-    <div className="panel stack">
-      <h2>{t(strings.settings.connection)}</h2>
-      <p className="muted">{t(strings.settings.connectionsHint)}</p>
-      <Failure error={inventory.error} retry={() => void inventory.refetch()} />
-      {inventory.isLoading && <Loading />}
-      {inventory.isSuccess && !surfaces.length && <p>{t(strings.settings.noActive)}</p>}
-      {surfaces.map((surface) => {
-        const Icon = kinds[typeOf(surface)];
-        return (
-          <Link className="button menurow" key={surface.id} to={detailPath(surface.id)}>
-            <Icon size={22} aria-hidden />
-            <span className="grow">
-              <strong>{nameOf(surface, prefs)}</strong>
-              <small>{surfaceInfo(surface)}</small>
-            </span>
-            <small>{t(availability(surface))}</small>
-          </Link>
-        );
-      })}
-      <button className="primary" onClick={() => setConnect(true)}>
-        <Plus size={17} aria-hidden />
-        {t(strings.common.connect)}
-      </button>
-      {connect && <Connect initial="choose" close={() => setConnect(false)} />}
+    <div className="stack">
+      <div className="panel stack">
+        <h2>{t(strings.settings.connection)}</h2>
+        <p className="muted">{t(strings.settings.connectionsHint)}</p>
+        <Failure error={inventory.error} retry={() => void inventory.refetch()} />
+        {inventory.isLoading && <Loading />}
+        {inventory.isSuccess && !surfaces.length && <p>{t(strings.settings.noActive)}</p>}
+        {surfaces.map((surface) => {
+          const Icon = kinds[typeOf(surface)];
+          return (
+            <Link className="button menurow" key={surface.id} to={detailPath(surface.id)}>
+              <Icon size={22} aria-hidden />
+              <span className="grow">
+                <strong>{nameOf(surface, prefs)}</strong>
+                <small>{surfaceInfo(surface)}</small>
+              </span>
+              <small>{t(availability(surface))}</small>
+            </Link>
+          );
+        })}
+        <button className="primary" onClick={() => setConnect("choose")}>
+          <Plus size={17} aria-hidden />
+          {t(strings.common.connect)}
+        </button>
+      </div>
+      {inventory.data && (
+        <BrowserbaseSettings inventory={inventory.data} connect={() => setConnect("browserbase")} />
+      )}
+      {connect && (
+        <Connect
+          initial={connect === "browserbase" ? "browser" : "choose"}
+          initialProvider={connect === "browserbase" ? "browserbase" : "managed"}
+          close={() => setConnect(undefined)}
+        />
+      )}
     </div>
   );
 }

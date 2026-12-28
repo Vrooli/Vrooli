@@ -66,6 +66,7 @@ export {
 export {
   handleRecordNavigate,
   handleRecordReload,
+  handleRecordTraverse,
   handleRecordGoBack,
   handleRecordGoForward,
   handleRecordNavigationState,

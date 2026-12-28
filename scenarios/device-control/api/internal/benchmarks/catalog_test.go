@@ -3,20 +3,24 @@ package benchmarks
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/framegraph"
 )
 
 func TestBuiltInCatalogDeclaresPlaygroundAndExternalSuitesHonestly(t *testing.T) {
 	catalog, err := LoadCatalog("")
 	require.NoError(t, err)
 	stats := catalog.Stats()
-	require.Equal(t, 31, stats.Total)
-	require.Equal(t, 23, stats.Available)
+	require.Equal(t, 41, stats.Total)
+	require.Equal(t, 33, stats.Available)
 	require.Equal(t, 12, stats.Playground)
 	require.Equal(t, 8, stats.External)
 	require.Equal(t, 11, stats.Device)
+	require.Equal(t, 10, stats.Architecture)
 	require.Equal(t, 0, stats.Planned)
 	require.Equal(t, 8, stats.RequiresSetup)
 
@@ -35,6 +39,11 @@ func TestBuiltInCatalogDeclaresPlaygroundAndExternalSuitesHonestly(t *testing.T)
 		if item.Family == FamilyPlayground {
 			require.NoError(t, ValidatePlaygroundBenchmark(item), item.ID)
 		}
+		if item.Family == FamilyArchitecture {
+			require.Equal(t, StatusAvailable, item.Status, item.ID)
+			require.NotNil(t, item.Architecture, item.ID)
+			require.NoError(t, ValidateArchitectureBenchmark(item), item.ID)
+		}
 	}
 
 	external, ok := catalog.Benchmark("androidworld")
@@ -43,6 +52,60 @@ func TestBuiltInCatalogDeclaresPlaygroundAndExternalSuitesHonestly(t *testing.T)
 	require.Equal(t, StatusRequiresSetup, external.Status)
 	require.Equal(t, ControllerExternalCommand, external.Adapter)
 	require.Contains(t, external.Upstream, "android_world")
+
+	suiteIDs := map[string]bool{}
+	for _, suite := range catalog.Suites {
+		suiteIDs[suite.ID] = true
+		require.NotEmpty(t, suite.Benchmarks)
+	}
+	for _, id := range []string{"smoke", "reactive-control", "planning-reasoning", "interaction-throughput", "all-playground", "device-smoke", "architecture-resilience", "live-session-throughput", "planner-quality", "rich-browser-planner-quality"} {
+		require.True(t, suiteIDs[id], "built-in suite %s is declared", id)
+	}
+	all, ok := catalog.Suite("all-playground")
+	require.True(t, ok)
+	require.Len(t, all.Benchmarks, 12)
+}
+
+func TestCatalogValidatesAndOverlaysBenchmarkSuites(t *testing.T) {
+	valid := Catalog{Version: 1, Benchmarks: []Benchmark{{
+		ID: "sample", Name: "Sample", Family: FamilyPlayground, Surface: "browser", Level: 2,
+		Status: StatusAvailable, Description: "desc", Fixture: "sample", Controller: ControllerScriptedBrowser,
+		Metric:   Metric{Name: "score", Unit: "points", Direction: DirectionHigher},
+		Protocol: Protocol{Trials: 1, TimeoutMS: 1000, Reset: "page-reload"},
+	}}}
+	valid.Suites = []BenchmarkSuite{{ID: "quick", Name: "Quick", Description: "Quick suite.", Benchmarks: []string{"sample"}}}
+	require.NoError(t, ValidateCatalog(valid))
+
+	duplicate := valid
+	duplicate.Suites = append(append([]BenchmarkSuite(nil), valid.Suites...), valid.Suites[0])
+	require.ErrorContains(t, ValidateCatalog(duplicate), "duplicated")
+
+	unknown := valid
+	unknown.Suites = []BenchmarkSuite{{ID: "quick", Name: "Quick", Description: "Quick suite.", Benchmarks: []string{"missing"}}}
+	require.ErrorContains(t, ValidateCatalog(unknown), "unknown benchmark")
+
+	empty := valid
+	empty.Suites = []BenchmarkSuite{{ID: "quick", Name: "Quick", Description: "Quick suite."}}
+	require.ErrorContains(t, ValidateCatalog(empty), "at least one benchmark")
+
+	dir := t.TempDir()
+	overlay := filepath.Join(dir, "suite-overlay.yaml")
+	require.NoError(t, os.WriteFile(overlay, []byte(`
+version: 1
+suites:
+  - id: quick
+    name: Overlaid quick
+    description: Overlaid suite description.
+    benchmarks: [reaction-time, aim-trainer]
+`), 0o600))
+	merged, err := LoadCatalog(overlay)
+	require.NoError(t, err)
+	suite, ok := merged.Suite("quick")
+	require.True(t, ok)
+	require.Equal(t, "Overlaid quick", suite.Name)
+	require.Equal(t, []string{"reaction-time", "aim-trainer"}, suite.Benchmarks)
+	_, ok = merged.Suite("smoke")
+	require.True(t, ok, "overlay suites merge with built-ins")
 }
 
 func TestCatalogOverlayReplacesAndAddsEntries(t *testing.T) {
@@ -84,7 +147,7 @@ benchmarks:
 	custom, ok := catalog.Benchmark("custom-bench")
 	require.True(t, ok)
 	require.Equal(t, 3, custom.Level)
-	require.Equal(t, 32, catalog.Stats().Total)
+	require.Equal(t, 42, catalog.Stats().Total)
 }
 
 func TestCatalogValidationRejectsAmbiguousOrDishonestEntries(t *testing.T) {
@@ -214,5 +277,164 @@ func TestCatalogValidationRequiresHonestLiveDeviceTask(t *testing.T) {
 		mutate(&item)
 		err := ValidateCatalog(Catalog{Version: 1, Benchmarks: []Benchmark{item}})
 		require.Error(t, err, name)
+	}
+}
+
+func TestControllerOptionsDeclareValidSchemaMetadata(t *testing.T) {
+	allowed := map[string]bool{"string": true, "integer": true, "number": true, "boolean": true, "enum": true, "json": true}
+	for _, controller := range Controllers() {
+		require.NotEmpty(t, controller.Options, controller.Kind)
+		seen := map[string]bool{}
+		for _, option := range controller.Options {
+			require.NotEmpty(t, option.Name, controller.Kind)
+			require.False(t, seen[option.Name], "%s repeats option %s", controller.Kind, option.Name)
+			seen[option.Name] = true
+			require.NotEmpty(t, option.Description, "%s.%s", controller.Kind, option.Name)
+			require.True(t, allowed[option.Type], "%s.%s declares type %q", controller.Kind, option.Name, option.Type)
+			switch option.Type {
+			case "enum":
+				require.NotEmpty(t, option.Values, "%s.%s", controller.Kind, option.Name)
+				if option.Default != "" {
+					require.Contains(t, option.Values, option.Default, "%s.%s", controller.Kind, option.Name)
+				}
+			case "boolean":
+				require.Contains(t, []string{"", "true", "false"}, option.Default, "%s.%s", controller.Kind, option.Name)
+			case "integer":
+				if option.Default != "" {
+					_, err := strconv.Atoi(option.Default)
+					require.NoError(t, err, "%s.%s", controller.Kind, option.Name)
+				}
+			case "number":
+				if option.Default != "" {
+					_, err := strconv.ParseFloat(option.Default, 64)
+					require.NoError(t, err, "%s.%s", controller.Kind, option.Name)
+				}
+			case "json":
+				require.True(t, option.Multiline, "%s.%s json option should be multiline", controller.Kind, option.Name)
+			}
+		}
+	}
+}
+
+func TestBuiltInCatalogDeclaresRunnableOptimizationSpaces(t *testing.T) {
+	catalog, err := LoadCatalog("")
+	require.NoError(t, err)
+	require.GreaterOrEqual(t, len(catalog.OptimizationSpaces), 6)
+	seen := map[string]bool{}
+	for _, preset := range catalog.OptimizationSpaces {
+		require.False(t, seen[preset.ID], preset.ID)
+		seen[preset.ID] = true
+		require.NotEmpty(t, preset.Name)
+		require.NotEmpty(t, preset.Description)
+		require.NotEmpty(t, preset.Benchmarks)
+		require.Equal(t, preset.ID, preset.Space.ID, "normalized space should inherit its preset id")
+		require.NotEmpty(t, preset.Space.Description)
+		candidates, summary, err := GenerateCandidates(preset.Space)
+		require.NoError(t, err, preset.ID)
+		require.Len(t, candidates, summary.CandidateCount, preset.ID)
+		require.Greater(t, summary.CandidateCount, 0, preset.ID)
+		if preset.Space.Base.Kind == ControllerGraphBrowser {
+			for _, candidate := range candidates {
+				_, err := resolveGraphConfig(candidate)
+				require.NoError(t, err, "%s candidate %s", preset.ID, candidate.ID)
+			}
+		}
+	}
+	for _, id := range []string{
+		"reaction-observation-grid", "reaction-graph-topology", "flappy-control-topology",
+		"typing-input-modes", "2048-simulated-depth", "minesweeper-simulated-depth",
+		"delegation-efficiency-levels",
+	} {
+		require.True(t, seen[id], "built-in optimization space %s is declared", id)
+	}
+	graph, ok := catalog.OptimizationSpace("reaction-graph-topology")
+	require.True(t, ok)
+	require.Len(t, graph.Space.Variants, 2)
+	require.Len(t, graph.Space.Dimensions, 1)
+	require.Equal(t, "graph", graph.Space.Dimensions[0].Path[:5])
+
+	flappy, ok := catalog.OptimizationSpace("flappy-control-topology")
+	require.True(t, ok)
+	require.Equal(t, []string{"flappy-bird"}, flappy.Benchmarks)
+	require.Len(t, flappy.Space.Dimensions, 3)
+	for _, dimension := range flappy.Space.Dimensions {
+		require.Equal(t, "graph", dimension.Path[:5])
+	}
+	candidates, summary, err := GenerateCandidates(flappy.Space)
+	require.NoError(t, err)
+	require.Len(t, candidates, 8)
+	require.Equal(t, 8, summary.CandidateCount)
+}
+
+func TestCatalogRejectsInvalidOptimizationSpaces(t *testing.T) {
+	base := Catalog{Version: 1, Benchmarks: []Benchmark{{
+		ID: "sample", Name: "Sample", Family: FamilyPlayground, Surface: "browser", Level: 2,
+		Status: StatusAvailable, Description: "desc", Fixture: "sample", Controller: ControllerScriptedBrowser,
+		Metric:   Metric{Name: "score", Unit: "points", Direction: DirectionHigher},
+		Protocol: Protocol{Trials: 1, TimeoutMS: 1000, Reset: "page-reload"},
+	}}, OptimizationSpaces: []OptimizationSpace{{
+		ID: "grid", Name: "Grid", Description: "Grid search.", Benchmarks: []string{"sample"},
+		Space: SearchSpace{Base: ControllerSpec{Kind: ControllerScriptedBrowser}, Dimensions: []SearchDimension{{Option: "observation", Values: []any{"frame", "oracle"}}}},
+	}}}
+	require.NoError(t, ValidateCatalog(base))
+
+	unknown := base
+	unknown.OptimizationSpaces = []OptimizationSpace{{ID: "grid", Name: "Grid", Description: "Grid.", Benchmarks: []string{"missing"}, Space: base.OptimizationSpaces[0].Space}}
+	require.ErrorContains(t, ValidateCatalog(unknown), "unknown benchmark")
+
+	duplicate := base
+	duplicate.OptimizationSpaces = append(append([]OptimizationSpace(nil), base.OptimizationSpaces...), base.OptimizationSpaces[0])
+	require.ErrorContains(t, ValidateCatalog(duplicate), "duplicated")
+
+	empty := base
+	empty.OptimizationSpaces = []OptimizationSpace{{ID: "grid", Name: "Grid", Description: "Grid.", Benchmarks: []string{"sample"}}}
+	require.ErrorContains(t, ValidateCatalog(empty), "base.kind")
+
+	invalid := base
+	invalid.OptimizationSpaces = []OptimizationSpace{{ID: "grid", Name: "Grid", Description: "Grid.", Benchmarks: []string{"sample"}, Space: SearchSpace{Base: ControllerSpec{Kind: "missing"}}}}
+	require.ErrorContains(t, ValidateCatalog(invalid), "not a declared controller")
+}
+
+func TestGraphComponentsDeclareConfigFieldsAndStructuredOptionFormat(t *testing.T) {
+	components := GraphComponents()
+	require.NotEmpty(t, components)
+	byType := map[string]GraphComponentInfo{}
+	for _, component := range components {
+		require.NotEmpty(t, component.Type)
+		require.NotEmpty(t, component.Family)
+		require.NotEmpty(t, component.Description)
+		require.False(t, byType[component.Type].Type == component.Type, "duplicate component %s", component.Type)
+		byType[component.Type] = component
+		seen := map[string]bool{}
+		for _, field := range component.Fields {
+			require.False(t, seen[field.Name], "%s repeats field %s", component.Type, field.Name)
+			seen[field.Name] = true
+			require.NoError(t, framegraph.ValidateFieldInfo(field, true), component.Type)
+		}
+	}
+	require.NotEmpty(t, byType[GraphDetectorVLM].Fields)
+	require.NotEmpty(t, byType[GraphRouterRule].Fields)
+	require.NotEmpty(t, byType[GraphPolicyControl].Fields)
+	graphController, ok := Controller(ControllerGraphBrowser)
+	require.True(t, ok)
+	var graphOption Option
+	for _, option := range graphController.Options {
+		if option.Name == "graph" {
+			graphOption = option
+		}
+	}
+	require.Equal(t, "graph", graphOption.Format)
+	require.Equal(t, "json", graphOption.Type)
+	agentController, ok := Controller(ControllerAgentSession)
+	require.True(t, ok)
+	for _, option := range agentController.Options {
+		if option.Name == "graph" {
+			require.Equal(t, "live-graph", option.Format)
+		}
+	}
+	for _, controller := range Controllers() {
+		for _, option := range controller.Options {
+			require.Contains(t, []string{"", "graph", "live-graph"}, option.Format, "%s.%s", controller.Kind, option.Name)
+		}
 	}
 }

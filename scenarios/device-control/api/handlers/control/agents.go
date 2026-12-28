@@ -11,6 +11,7 @@ import (
 	"github.com/vrooli/cli-core/cliutil"
 	internal "github.com/vrooli/vrooli/scenarios/device-control/api/internal/control"
 	internalflows "github.com/vrooli/vrooli/scenarios/device-control/api/internal/flows"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/operator"
 )
 
 func (h *handler) listAgents(w http.ResponseWriter, _ *http.Request) {
@@ -23,7 +24,8 @@ func (h *handler) startAgent(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid_request", err.Error())
 		return
 	}
-	a, code, err := h.executeAgentStart(r.Context(), r.Header, in)
+	owner, _ := operator.Authorize(r)
+	a, code, err := h.executeAgentStart(r.Context(), r.Header, in, owner)
 	if err != nil {
 		if code == "invalid_inference_routing" || code == "invalid_semantic_calibration" || code == "invalid_agent_bounds" || code == "invalid_observation_preference" {
 			writeError(w, http.StatusBadRequest, code, err.Error())
@@ -43,6 +45,7 @@ type agentStartInput struct {
 	DryRun                  bool                                       `json:"dry_run"`
 	Confirmed               bool                                       `json:"confirmed"`
 	ExpectSelected          string                                     `json:"expect_selected"`
+	ExpectText              string                                     `json:"expect_text"`
 	ExpectForegroundPackage string                                     `json:"expect_foreground_package"`
 	ExpectScreenState       string                                     `json:"expect_screen_state"`
 	PlanningMode            string                                     `json:"planning_mode"`
@@ -54,10 +57,17 @@ type agentStartInput struct {
 	SemanticCalibration     *internalflows.SemanticCalibrationMetadata `json:"semantic_calibration,omitempty"`
 }
 
-func (h *handler) executeAgentStart(ctx context.Context, headers http.Header, in agentStartInput) (internal.AgentRun, string, error) {
+func (h *handler) executeAgentStart(ctx context.Context, headers http.Header, in agentStartInput, owner string) (internal.AgentRun, string, error) {
 	policy, err := internalflows.AgentPolicyWithRunBounds(in.MaxIterations, in.MaxDurationMS)
 	if err != nil {
 		return internal.AgentRun{}, "invalid_agent_bounds", err
+	}
+	if strings.TrimSpace(owner) != "" && strings.TrimSpace(in.DeviceID) != "" {
+		resolved, resolveErr := h.service.ResolveSessionDevice(ctx, owner, in.DeviceID)
+		if resolveErr != nil {
+			return internal.AgentRun{}, "agent_unavailable", resolveErr
+		}
+		in.DeviceID = resolved.ID
 	}
 	identityValues := append(headers.Values(cliutil.HeaderAgentIdentityToken), headers.Values(cliutil.HeaderWorkspaceTargetCredential)...)
 	if len(identityValues) > 0 {
@@ -125,7 +135,7 @@ func (h *handler) executeAgentStart(ctx context.Context, headers http.Header, in
 	if err != nil {
 		return internal.AgentRun{}, "invalid_observation_preference", err
 	}
-	a, err := h.service.StartAgentWithPlanningMode(ctx, in.Goal, in.DeviceID, in.Actor, in.SkillAvailable, in.DryRun, policy, in.Confirmed, internal.AgentOutcomeAssertions{SelectedControl: in.ExpectSelected, ForegroundPackage: in.ExpectForegroundPackage, ScreenState: in.ExpectScreenState}, internal.AgentPlanningMode(in.PlanningMode))
+	a, err := h.service.StartAgentWithPlanningMode(ctx, in.Goal, in.DeviceID, in.Actor, in.SkillAvailable, in.DryRun, policy, in.Confirmed, internal.AgentOutcomeAssertions{SelectedControl: in.ExpectSelected, VisibleText: in.ExpectText, ForegroundPackage: in.ExpectForegroundPackage, ScreenState: in.ExpectScreenState}, internal.AgentPlanningMode(in.PlanningMode))
 	if err != nil {
 		return internal.AgentRun{}, "agent_unavailable", err
 	}

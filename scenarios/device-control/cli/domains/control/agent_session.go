@@ -83,7 +83,7 @@ func AgentSessionGroup(core *cliapp.ScenarioApp) cliapp.SubcommandGroup {
 		command("list", "List interactive agent sessions owned by the operator", cliapp.ArgSchema{}, func(ctx cliapp.RunContext) error {
 			return emitRequest(ctx, http.MethodGet, "/agent-sessions", nil, "Agent sessions")
 		}),
-		command("create", "Create a persistent interactive session on a device", cliapp.ArgSchema{
+		command("create", "Create a persistent device session. For the local operator desktop, use agent-session create host-desktop", cliapp.ArgSchema{
 			Positionals: []cliapp.Positional{{Name: "device", Required: true, Description: "device id or unique name"}},
 			Flags: []cliapp.Flag{
 				{Name: "goal", Description: "session objective"},
@@ -196,6 +196,7 @@ func AgentSessionGroup(core *cliapp.ScenarioApp) cliapp.SubcommandGroup {
 				{Name: "confirmed", Bool: true, Description: "confirm risk-gated actions for this run"},
 				{Name: "planning-mode", Values: []string{"automatic", "direct", "decide_accurate_controller"}, Description: "validated planning route (default automatic; omitted so a route-selected runtime can apply)"},
 				{Name: "observation-preference", Description: "semantic-first, image-first, semantic-only, or image-only"},
+				{Name: "inference-profile", Description: "gateway policy profile: local-only, local-first, cheap-first or quality-first"},
 				{Name: "max-iterations", Description: "run iteration ceiling (1-8)"},
 				{Name: "max-duration-ms", Description: "run time ceiling in milliseconds"},
 				{Name: "planner-timeout-ms", Description: "per planner call timeout override in milliseconds (100-120000)"},
@@ -203,6 +204,7 @@ func AgentSessionGroup(core *cliapp.ScenarioApp) cliapp.SubcommandGroup {
 				{Name: "navigation-memory", Values: []string{"auto", "disabled"}, Description: "confirmed navigation-memory replay policy (omit to use a route-selected runtime)"},
 				{Name: "graph", Description: "path to a JSON or YAML live agent graph document (requires planning_mode automatic)"},
 				{Name: "expect-selected", Description: "independently verify this exact control is selected"},
+				{Name: "expect-text", Description: "independently verify this exact visible semantic text"},
 				{Name: "expect-foreground-package", Description: "independently verify this exact package is foreground"},
 				{Name: "expect-screen-state", Description: "independently verify screen power state (on or off)"},
 			}, routeCaptureFlags...),
@@ -222,6 +224,9 @@ func AgentSessionGroup(core *cliapp.ScenarioApp) cliapp.SubcommandGroup {
 			}
 			if value := strings.TrimSpace(ctx.Flag("observation-preference")); value != "" {
 				body["observation_preference"] = value
+			}
+			if value := strings.TrimSpace(ctx.Flag("inference-profile")); value != "" {
+				body["inference_profile"] = value
 			}
 			if value := strings.TrimSpace(ctx.Flag("navigation-memory")); value != "" {
 				body["navigation_memory"] = value
@@ -252,7 +257,7 @@ func AgentSessionGroup(core *cliapp.ScenarioApp) cliapp.SubcommandGroup {
 					body[key] = value
 				}
 			}
-			for flag, key := range map[string]string{"expect-selected": "expect_selected", "expect-foreground-package": "expect_foreground_package", "expect-screen-state": "expect_screen_state"} {
+			for flag, key := range map[string]string{"expect-selected": "expect_selected", "expect-text": "expect_text", "expect-foreground-package": "expect_foreground_package", "expect-screen-state": "expect_screen_state"} {
 				if value := strings.TrimSpace(ctx.Flag(flag)); value != "" {
 					body[key] = value
 				}
@@ -315,6 +320,82 @@ func AgentSessionGroup(core *cliapp.ScenarioApp) cliapp.SubcommandGroup {
 			}
 			return emitRequest(ctx, http.MethodPost, "/agent-sessions/"+url.PathEscape(ctx.Positional("id"))+"/configure", body, "Session configured")
 		}),
+		command("runtime", "Switch a live session's runtime variant (observation preference, planning mode and gateway inference profile) without losing goal, context, steering or history", cliapp.ArgSchema{
+			Positionals: []cliapp.Positional{{Name: "id", Required: true, Description: "agent session id"}},
+			Flags: []cliapp.Flag{
+				{Name: "variant", Required: true, Description: "runtime variant name (e.g. primary, alternate)"},
+				{Name: "observation-preference", Description: "semantic-first, image-first, semantic-only, or image-only"},
+				{Name: "planning-mode", Description: "automatic, direct or decide_accurate_controller"},
+				{Name: "inference-profile", Description: "gateway policy profile: local-only, local-first, cheap-first or quality-first"},
+				{Name: "expected-revision", Description: "session revision the switch was planned against (defaults to the current snapshot)"},
+			},
+		}, func(ctx cliapp.RunContext) error {
+			revision, err := resolveRevision(ctx, ctx.Positional("id"))
+			if err != nil {
+				return err
+			}
+			body := map[string]any{"variant": ctx.Flag("variant"), "expected_revision": revision}
+			if value := strings.TrimSpace(ctx.Flag("observation-preference")); value != "" {
+				body["observation_preference"] = value
+			}
+			if value := strings.TrimSpace(ctx.Flag("planning-mode")); value != "" {
+				body["planning_mode"] = value
+			}
+			if value := strings.TrimSpace(ctx.Flag("inference-profile")); value != "" {
+				body["inference_profile"] = value
+			}
+			return emitRequest(ctx, http.MethodPost, "/agent-sessions/"+url.PathEscape(ctx.Positional("id"))+"/runtime", body, "Runtime switched")
+		}),
+		command("plan", "Run one live gateway planner inference call under the session's persisted runtime profile against the live session world without acting on the device", cliapp.ArgSchema{
+			Positionals: []cliapp.Positional{{Name: "id", Required: true, Description: "agent session id"}},
+			Flags:       []cliapp.Flag{{Name: "goal", Description: "optional planning-check goal override; defaults to the session goal"}},
+		}, func(ctx cliapp.RunContext) error {
+			body := map[string]any{}
+			if goal := strings.TrimSpace(ctx.Flag("goal")); goal != "" {
+				body["goal"] = goal
+			}
+			return emitRequest(ctx, http.MethodPost, "/agent-sessions/"+url.PathEscape(ctx.Positional("id"))+"/plan", body, "Planner probe")
+		}),
+		command("follow", "Stream the session's selected observation modalities live; selection changes from observe/configure switch sources without reconnecting", cliapp.ArgSchema{
+			Positionals: []cliapp.Positional{{Name: "id", Required: true, Description: "agent session id"}},
+			Flags: []cliapp.Flag{
+				modalityFlag,
+				{Name: "modalities", Description: "comma-separated live modalities (alternative to repeated --modality)"},
+				{Name: "interval-ms", Default: "1000", Description: "poll interval for snapshot modalities (250-60000 ms)"},
+				{Name: "package", Description: "exact package for the logs modality"},
+				{Name: "cdp", Description: "loopback CDP endpoint for console/network"},
+			},
+		}, func(ctx cliapp.RunContext) error {
+			query := url.Values{}
+			modalities := ctx.FlagValues("modality")
+			if raw := strings.TrimSpace(ctx.Flag("modalities")); raw != "" {
+				for _, part := range strings.Split(raw, ",") {
+					if trimmed := strings.TrimSpace(part); trimmed != "" {
+						modalities = append(modalities, trimmed)
+					}
+				}
+			}
+			for _, modality := range modalities {
+				query.Add("modality", modality)
+			}
+			if value := strings.TrimSpace(ctx.Flag("interval-ms")); value != "" {
+				if _, err := strconv.Atoi(value); err != nil {
+					return fmt.Errorf("--interval-ms must be an integer between 250 and 60000")
+				}
+				query.Set("interval_ms", value)
+			}
+			if value := strings.TrimSpace(ctx.Flag("package")); value != "" {
+				query.Set("package", value)
+			}
+			if value := strings.TrimSpace(ctx.Flag("cdp")); value != "" {
+				query.Set("cdp", value)
+			}
+			path := "/agent-sessions/" + url.PathEscape(ctx.Positional("id")) + "/follow"
+			if encoded := query.Encode(); encoded != "" {
+				path += "?" + encoded
+			}
+			return streamDeviceEvents(ctx, core, path)
+		}),
 		command("events", "Follow one interactive agent session's events", cliapp.ArgSchema{
 			Positionals: []cliapp.Positional{{Name: "id", Required: true, Description: "agent session id"}},
 			Flags:       []cliapp.Flag{{Name: "after", Description: "replay events after this sequence number"}},
@@ -324,6 +405,38 @@ func AgentSessionGroup(core *cliapp.ScenarioApp) cliapp.SubcommandGroup {
 				path += "?after=" + url.QueryEscape(after)
 			}
 			return streamDeviceEvents(ctx, core, path)
+		}),
+		command("skills", "List declared coordinate-free device skills with applicability and exact gaps for this session's device", cliapp.ArgSchema{
+			Positionals: []cliapp.Positional{{Name: "id", Required: true, Description: "agent session id"}},
+		}, func(ctx cliapp.RunContext) error {
+			return emitRequest(ctx, http.MethodGet, "/agent-sessions/"+url.PathEscape(ctx.Positional("id"))+"/skills", nil, "Session skills")
+		}),
+		command("skill", "Run one declared coordinate-free device skill with typed arguments under the session revision guard", cliapp.ArgSchema{
+			Positionals: []cliapp.Positional{
+				{Name: "id", Required: true, Description: "agent session id"},
+				{Name: "skill", Required: true, Description: "declared skill id"},
+			},
+			Flags: []cliapp.Flag{
+				{Name: "arg", Repeated: true, Description: "skill argument key=value (repeatable; values parse as JSON scalars when valid)"},
+				{Name: "args", Description: "JSON object of skill arguments (alternative to repeated --arg)"},
+				{Name: "expected-revision", Description: "session revision the skill was planned against (defaults to the current snapshot)"},
+			},
+		}, func(ctx cliapp.RunContext) error {
+			arguments, err := parseSkillArguments(ctx)
+			if err != nil {
+				return err
+			}
+			revision, err := resolveRevision(ctx, ctx.Positional("id"))
+			if err != nil {
+				return err
+			}
+			body := map[string]any{
+				"skill": ctx.Positional("skill"), "expected_revision": revision,
+			}
+			if len(arguments) > 0 {
+				body["arguments"] = arguments
+			}
+			return emitRequest(ctx, http.MethodPost, "/agent-sessions/"+url.PathEscape(ctx.Positional("id"))+"/skill", body, "Skill executed")
 		}),
 	}}
 }

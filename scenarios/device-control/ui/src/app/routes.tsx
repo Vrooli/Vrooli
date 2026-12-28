@@ -14,6 +14,7 @@ import { Devices } from "../devices/Devices";
 
 const Live = lazy(() => import("../live/Live"));
 const Settings = lazy(() => import("../pages/SettingsPage"));
+const ByNode = lazy(() => import("../devices/ByNode"));
 const Example = lazy(() => import("../devices/Example"));
 const Workbench = lazy(() => import("../workbench/Workbench"));
 const Benchmarks = lazy(() => import("../pages/BenchmarksPage"));
@@ -39,6 +40,7 @@ const routes: RouteObject[] = [
       { index: true, element: <Devices /> },
       { path: "example", element: <Example /> },
       { path: "devices", element: <Devices /> },
+      { path: "devices/by-node/:nodeId", element: <ByNode /> },
       { path: "devices/:deviceId", element: <Live /> },
       { path: "live", element: <Devices live /> },
       ...(["library", "runs", "schedules"] as const).map((page) => ({
