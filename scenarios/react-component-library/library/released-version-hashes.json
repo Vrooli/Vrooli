@@ -8806,6 +8806,18 @@
       "sha256": "3e89649ca7daa063b8cafcc9cfd770611c47c124c8005f9188cf08f0c7c27d0c"
     },
     {
+      "path": "primitives/Presence/versions/1.0.9/Presence.tsx",
+      "sha256": "b90c84d7b8ede5f6d923be85323a94f7f10227431ee506fbead5c44d7f2f16ec"
+    },
+    {
+      "path": "primitives/Presence/versions/1.0.9/story.json",
+      "sha256": "1ea3cdccf1f2c0c815b54e323dc7097129f4758a7a41dc0d91f1a71c3f135294"
+    },
+    {
+      "path": "primitives/Presence/versions/1.0.9/story.tsx",
+      "sha256": "3e89649ca7daa063b8cafcc9cfd770611c47c124c8005f9188cf08f0c7c27d0c"
+    },
+    {
       "path": "primitives/Progress/versions/1.0.5/Progress.strings.ts",
       "sha256": "cf9f91c18c670ba9760a2fdcb1b1d843b234812978b3720fade65666092d7be1"
     },

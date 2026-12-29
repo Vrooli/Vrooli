@@ -173,6 +173,7 @@ func (h *referenceGenerationHTTP) submit(ctx context.Context, base string, req g
 		return imageToolsSubmitResponse{}, err
 	}
 	httpReq.Header.Set("Content-Type", mw.FormDataContentType())
+	httpReq.Header.Set("X-Image-Tools-App", "react-component-library")
 	resp, err := h.client.Do(httpReq)
 	if err != nil {
 		return imageToolsSubmitResponse{}, fmt.Errorf("submit image generation: %w", err)

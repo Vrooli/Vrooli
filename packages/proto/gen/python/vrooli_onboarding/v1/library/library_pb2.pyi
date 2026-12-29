@@ -11,6 +11,13 @@ from typing import ClassVar as _ClassVar, Optional as _Optional, Union as _Union
 
 DESCRIPTOR: _descriptor.FileDescriptor
 
+class PackageSourceKind(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    PACKAGE_SOURCE_KIND_UNSPECIFIED: _ClassVar[PackageSourceKind]
+    PACKAGE_SOURCE_KIND_OFFICIAL: _ClassVar[PackageSourceKind]
+    PACKAGE_SOURCE_KIND_LOCAL_FILE: _ClassVar[PackageSourceKind]
+    PACKAGE_SOURCE_KIND_HTTPS_LINK: _ClassVar[PackageSourceKind]
+
 class Mode(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
     MODE_UNSPECIFIED: _ClassVar[Mode]
@@ -123,6 +130,10 @@ class StepState(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     STEP_STATE_DONE: _ClassVar[StepState]
     STEP_STATE_FAILED: _ClassVar[StepState]
     STEP_STATE_BLOCKED: _ClassVar[StepState]
+PACKAGE_SOURCE_KIND_UNSPECIFIED: PackageSourceKind
+PACKAGE_SOURCE_KIND_OFFICIAL: PackageSourceKind
+PACKAGE_SOURCE_KIND_LOCAL_FILE: PackageSourceKind
+PACKAGE_SOURCE_KIND_HTTPS_LINK: PackageSourceKind
 MODE_UNSPECIFIED: Mode
 MODE_ALWAYS_ON: Mode
 MODE_WHEN_NEEDED: Mode
@@ -203,6 +214,86 @@ STEP_STATE_WORKING: StepState
 STEP_STATE_DONE: StepState
 STEP_STATE_FAILED: StepState
 STEP_STATE_BLOCKED: StepState
+
+class InspectPackageSourceRequest(_message.Message):
+    __slots__ = ("target", "app_id", "location")
+    TARGET_FIELD_NUMBER: _ClassVar[int]
+    APP_ID_FIELD_NUMBER: _ClassVar[int]
+    LOCATION_FIELD_NUMBER: _ClassVar[int]
+    target: str
+    app_id: str
+    location: str
+    def __init__(self, target: _Optional[str] = ..., app_id: _Optional[str] = ..., location: _Optional[str] = ...) -> None: ...
+
+class InspectPackageSourceResponse(_message.Message):
+    __slots__ = ("computer", "offer")
+    COMPUTER_FIELD_NUMBER: _ClassVar[int]
+    OFFER_FIELD_NUMBER: _ClassVar[int]
+    computer: Computer
+    offer: PackageSourceOffer
+    def __init__(self, computer: _Optional[_Union[Computer, _Mapping]] = ..., offer: _Optional[_Union[PackageSourceOffer, _Mapping]] = ...) -> None: ...
+
+class PackageSourceOffer(_message.Message):
+    __slots__ = ("app_id", "name", "publisher", "version", "kind", "fingerprint", "released_at", "download_bytes", "expanded_bytes", "compatible", "proof", "installed", "can_update")
+    APP_ID_FIELD_NUMBER: _ClassVar[int]
+    NAME_FIELD_NUMBER: _ClassVar[int]
+    PUBLISHER_FIELD_NUMBER: _ClassVar[int]
+    VERSION_FIELD_NUMBER: _ClassVar[int]
+    KIND_FIELD_NUMBER: _ClassVar[int]
+    FINGERPRINT_FIELD_NUMBER: _ClassVar[int]
+    RELEASED_AT_FIELD_NUMBER: _ClassVar[int]
+    DOWNLOAD_BYTES_FIELD_NUMBER: _ClassVar[int]
+    EXPANDED_BYTES_FIELD_NUMBER: _ClassVar[int]
+    COMPATIBLE_FIELD_NUMBER: _ClassVar[int]
+    PROOF_FIELD_NUMBER: _ClassVar[int]
+    INSTALLED_FIELD_NUMBER: _ClassVar[int]
+    CAN_UPDATE_FIELD_NUMBER: _ClassVar[int]
+    app_id: str
+    name: str
+    publisher: str
+    version: str
+    kind: PackageSourceKind
+    fingerprint: str
+    released_at: _timestamp_pb2.Timestamp
+    download_bytes: int
+    expanded_bytes: int
+    compatible: bool
+    proof: bool
+    installed: bool
+    can_update: bool
+    def __init__(self, app_id: _Optional[str] = ..., name: _Optional[str] = ..., publisher: _Optional[str] = ..., version: _Optional[str] = ..., kind: _Optional[_Union[PackageSourceKind, str]] = ..., fingerprint: _Optional[str] = ..., released_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., download_bytes: _Optional[int] = ..., expanded_bytes: _Optional[int] = ..., compatible: _Optional[bool] = ..., proof: _Optional[bool] = ..., installed: _Optional[bool] = ..., can_update: _Optional[bool] = ...) -> None: ...
+
+class GetPackageProvenanceRequest(_message.Message):
+    __slots__ = ("target", "app_id")
+    TARGET_FIELD_NUMBER: _ClassVar[int]
+    APP_ID_FIELD_NUMBER: _ClassVar[int]
+    target: str
+    app_id: str
+    def __init__(self, target: _Optional[str] = ..., app_id: _Optional[str] = ...) -> None: ...
+
+class GetPackageProvenanceResponse(_message.Message):
+    __slots__ = ("computer", "provenance")
+    COMPUTER_FIELD_NUMBER: _ClassVar[int]
+    PROVENANCE_FIELD_NUMBER: _ClassVar[int]
+    computer: Computer
+    provenance: PackageProvenance
+    def __init__(self, computer: _Optional[_Union[Computer, _Mapping]] = ..., provenance: _Optional[_Union[PackageProvenance, _Mapping]] = ...) -> None: ...
+
+class PackageProvenance(_message.Message):
+    __slots__ = ("kind", "fingerprint", "publisher", "version", "release_id", "installed")
+    KIND_FIELD_NUMBER: _ClassVar[int]
+    FINGERPRINT_FIELD_NUMBER: _ClassVar[int]
+    PUBLISHER_FIELD_NUMBER: _ClassVar[int]
+    VERSION_FIELD_NUMBER: _ClassVar[int]
+    RELEASE_ID_FIELD_NUMBER: _ClassVar[int]
+    INSTALLED_FIELD_NUMBER: _ClassVar[int]
+    kind: PackageSourceKind
+    fingerprint: str
+    publisher: str
+    version: str
+    release_id: str
+    installed: bool
+    def __init__(self, kind: _Optional[_Union[PackageSourceKind, str]] = ..., fingerprint: _Optional[str] = ..., publisher: _Optional[str] = ..., version: _Optional[str] = ..., release_id: _Optional[str] = ..., installed: _Optional[bool] = ...) -> None: ...
 
 class Room(_message.Message):
     __slots__ = ("kind", "alternatives", "chosen_here", "column", "floor")
@@ -691,16 +782,18 @@ class SetMode(_message.Message):
     def __init__(self, app_id: _Optional[str] = ..., mode: _Optional[_Union[Mode, str]] = ...) -> None: ...
 
 class AddApp(_message.Message):
-    __slots__ = ("app_id", "mode", "without_copy", "try_again")
+    __slots__ = ("app_id", "mode", "without_copy", "try_again", "source")
     APP_ID_FIELD_NUMBER: _ClassVar[int]
     MODE_FIELD_NUMBER: _ClassVar[int]
     WITHOUT_COPY_FIELD_NUMBER: _ClassVar[int]
     TRY_AGAIN_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_FIELD_NUMBER: _ClassVar[int]
     app_id: str
     mode: Mode
     without_copy: bool
     try_again: bool
-    def __init__(self, app_id: _Optional[str] = ..., mode: _Optional[_Union[Mode, str]] = ..., without_copy: _Optional[bool] = ..., try_again: _Optional[bool] = ...) -> None: ...
+    source: str
+    def __init__(self, app_id: _Optional[str] = ..., mode: _Optional[_Union[Mode, str]] = ..., without_copy: _Optional[bool] = ..., try_again: _Optional[bool] = ..., source: _Optional[str] = ...) -> None: ...
 
 class ClearMode(_message.Message):
     __slots__ = ("app_id",)
@@ -731,16 +824,18 @@ class SetPart(_message.Message):
     def __init__(self, part_id: _Optional[str] = ..., on: _Optional[bool] = ...) -> None: ...
 
 class UpdateApp(_message.Message):
-    __slots__ = ("app_id", "set_mine_aside", "without_copy", "try_again")
+    __slots__ = ("app_id", "set_mine_aside", "without_copy", "try_again", "source")
     APP_ID_FIELD_NUMBER: _ClassVar[int]
     SET_MINE_ASIDE_FIELD_NUMBER: _ClassVar[int]
     WITHOUT_COPY_FIELD_NUMBER: _ClassVar[int]
     TRY_AGAIN_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_FIELD_NUMBER: _ClassVar[int]
     app_id: str
     set_mine_aside: bool
     without_copy: bool
     try_again: bool
-    def __init__(self, app_id: _Optional[str] = ..., set_mine_aside: _Optional[bool] = ..., without_copy: _Optional[bool] = ..., try_again: _Optional[bool] = ...) -> None: ...
+    source: str
+    def __init__(self, app_id: _Optional[str] = ..., set_mine_aside: _Optional[bool] = ..., without_copy: _Optional[bool] = ..., try_again: _Optional[bool] = ..., source: _Optional[str] = ...) -> None: ...
 
 class GoBack(_message.Message):
     __slots__ = ("app_id", "release", "data_copy", "without_copy")
@@ -797,7 +892,7 @@ class SetRule(_message.Message):
     def __init__(self, rule_id: _Optional[str] = ..., value: _Optional[str] = ...) -> None: ...
 
 class Change(_message.Message):
-    __slots__ = ("id", "kind", "subject_id", "subject_name", "sentence", "brought_along", "download_bytes", "lasting", "data", "kept_releases", "space", "included", "reused", "version")
+    __slots__ = ("id", "kind", "subject_id", "subject_name", "sentence", "brought_along", "download_bytes", "lasting", "data", "kept_releases", "space", "included", "reused", "version", "source_kind", "source_fingerprint", "publisher")
     ID_FIELD_NUMBER: _ClassVar[int]
     KIND_FIELD_NUMBER: _ClassVar[int]
     SUBJECT_ID_FIELD_NUMBER: _ClassVar[int]
@@ -812,6 +907,9 @@ class Change(_message.Message):
     INCLUDED_FIELD_NUMBER: _ClassVar[int]
     REUSED_FIELD_NUMBER: _ClassVar[int]
     VERSION_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_KIND_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_FINGERPRINT_FIELD_NUMBER: _ClassVar[int]
+    PUBLISHER_FIELD_NUMBER: _ClassVar[int]
     id: str
     kind: ChangeKind
     subject_id: str
@@ -826,7 +924,10 @@ class Change(_message.Message):
     included: bool
     reused: bool
     version: str
-    def __init__(self, id: _Optional[str] = ..., kind: _Optional[_Union[ChangeKind, str]] = ..., subject_id: _Optional[str] = ..., subject_name: _Optional[str] = ..., sentence: _Optional[str] = ..., brought_along: _Optional[bool] = ..., download_bytes: _Optional[int] = ..., lasting: _Optional[bool] = ..., data: _Optional[_Union[AppData, _Mapping]] = ..., kept_releases: _Optional[_Iterable[_Union[KeptRelease, _Mapping]]] = ..., space: _Optional[_Iterable[_Union[VolumeCost, _Mapping]]] = ..., included: _Optional[bool] = ..., reused: _Optional[bool] = ..., version: _Optional[str] = ...) -> None: ...
+    source_kind: PackageSourceKind
+    source_fingerprint: str
+    publisher: str
+    def __init__(self, id: _Optional[str] = ..., kind: _Optional[_Union[ChangeKind, str]] = ..., subject_id: _Optional[str] = ..., subject_name: _Optional[str] = ..., sentence: _Optional[str] = ..., brought_along: _Optional[bool] = ..., download_bytes: _Optional[int] = ..., lasting: _Optional[bool] = ..., data: _Optional[_Union[AppData, _Mapping]] = ..., kept_releases: _Optional[_Iterable[_Union[KeptRelease, _Mapping]]] = ..., space: _Optional[_Iterable[_Union[VolumeCost, _Mapping]]] = ..., included: _Optional[bool] = ..., reused: _Optional[bool] = ..., version: _Optional[str] = ..., source_kind: _Optional[_Union[PackageSourceKind, str]] = ..., source_fingerprint: _Optional[str] = ..., publisher: _Optional[str] = ...) -> None: ...
 
 class VolumeCost(_message.Message):
     __slots__ = ("id", "uses", "free_bytes", "download_bytes", "reuse_bytes", "retained_bytes", "recovery_bytes", "allowance_bytes", "peak_bytes", "reserve_bytes", "estimated", "drive")

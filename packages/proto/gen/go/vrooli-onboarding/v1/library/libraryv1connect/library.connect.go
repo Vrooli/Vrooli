@@ -60,6 +60,12 @@ const (
 	// LibraryServiceListChangesProcedure is the fully-qualified name of the LibraryService's
 	// ListChanges RPC.
 	LibraryServiceListChangesProcedure = "/vrooli.vrooli_onboarding.v1.library.LibraryService/ListChanges"
+	// LibraryServiceInspectPackageSourceProcedure is the fully-qualified name of the LibraryService's
+	// InspectPackageSource RPC.
+	LibraryServiceInspectPackageSourceProcedure = "/vrooli.vrooli_onboarding.v1.library.LibraryService/InspectPackageSource"
+	// LibraryServiceGetPackageProvenanceProcedure is the fully-qualified name of the LibraryService's
+	// GetPackageProvenance RPC.
+	LibraryServiceGetPackageProvenanceProcedure = "/vrooli.vrooli_onboarding.v1.library.LibraryService/GetPackageProvenance"
 )
 
 // LibraryServiceClient is a client for the vrooli.vrooli_onboarding.v1.library.LibraryService
@@ -83,6 +89,11 @@ type LibraryServiceClient interface {
 	GetChange(context.Context, *connect.Request[library.GetChangeRequest]) (*connect.Response[library.GetChangeResponse], error)
 	// ListChanges answers "what changed lately".
 	ListChanges(context.Context, *connect.Request[library.ListChangesRequest]) (*connect.Response[library.ListChangesResponse], error)
+	// InspectPackageSource verifies one local package or HTTPS link and answers
+	// with what it offers. The private location is never returned.
+	InspectPackageSource(context.Context, *connect.Request[library.InspectPackageSourceRequest]) (*connect.Response[library.InspectPackageSourceResponse], error)
+	// GetPackageProvenance answers where an installed package release came from.
+	GetPackageProvenance(context.Context, *connect.Request[library.GetPackageProvenanceRequest]) (*connect.Response[library.GetPackageProvenanceResponse], error)
 }
 
 // NewLibraryServiceClient constructs a client for the
@@ -157,21 +168,35 @@ func NewLibraryServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(libraryServiceMethods.ByName("ListChanges")),
 			connect.WithClientOptions(opts...),
 		),
+		inspectPackageSource: connect.NewClient[library.InspectPackageSourceRequest, library.InspectPackageSourceResponse](
+			httpClient,
+			baseURL+LibraryServiceInspectPackageSourceProcedure,
+			connect.WithSchema(libraryServiceMethods.ByName("InspectPackageSource")),
+			connect.WithClientOptions(opts...),
+		),
+		getPackageProvenance: connect.NewClient[library.GetPackageProvenanceRequest, library.GetPackageProvenanceResponse](
+			httpClient,
+			baseURL+LibraryServiceGetPackageProvenanceProcedure,
+			connect.WithSchema(libraryServiceMethods.ByName("GetPackageProvenance")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // libraryServiceClient implements LibraryServiceClient.
 type libraryServiceClient struct {
-	getOverview *connect.Client[library.GetOverviewRequest, library.GetOverviewResponse]
-	listApps    *connect.Client[library.ListAppsRequest, library.ListAppsResponse]
-	getApp      *connect.Client[library.GetAppRequest, library.GetAppResponse]
-	listParts   *connect.Client[library.ListPartsRequest, library.ListPartsResponse]
-	awaitChange *connect.Client[library.AwaitChangeRequest, library.AwaitChangeResponse]
-	openApp     *connect.Client[library.OpenAppRequest, library.OpenAppResponse]
-	planChange  *connect.Client[library.PlanChangeRequest, library.PlanChangeResponse]
-	applyChange *connect.Client[library.ApplyChangeRequest, library.ApplyChangeResponse]
-	getChange   *connect.Client[library.GetChangeRequest, library.GetChangeResponse]
-	listChanges *connect.Client[library.ListChangesRequest, library.ListChangesResponse]
+	getOverview          *connect.Client[library.GetOverviewRequest, library.GetOverviewResponse]
+	listApps             *connect.Client[library.ListAppsRequest, library.ListAppsResponse]
+	getApp               *connect.Client[library.GetAppRequest, library.GetAppResponse]
+	listParts            *connect.Client[library.ListPartsRequest, library.ListPartsResponse]
+	awaitChange          *connect.Client[library.AwaitChangeRequest, library.AwaitChangeResponse]
+	openApp              *connect.Client[library.OpenAppRequest, library.OpenAppResponse]
+	planChange           *connect.Client[library.PlanChangeRequest, library.PlanChangeResponse]
+	applyChange          *connect.Client[library.ApplyChangeRequest, library.ApplyChangeResponse]
+	getChange            *connect.Client[library.GetChangeRequest, library.GetChangeResponse]
+	listChanges          *connect.Client[library.ListChangesRequest, library.ListChangesResponse]
+	inspectPackageSource *connect.Client[library.InspectPackageSourceRequest, library.InspectPackageSourceResponse]
+	getPackageProvenance *connect.Client[library.GetPackageProvenanceRequest, library.GetPackageProvenanceResponse]
 }
 
 // GetOverview calls vrooli.vrooli_onboarding.v1.library.LibraryService.GetOverview.
@@ -224,6 +249,18 @@ func (c *libraryServiceClient) ListChanges(ctx context.Context, req *connect.Req
 	return c.listChanges.CallUnary(ctx, req)
 }
 
+// InspectPackageSource calls
+// vrooli.vrooli_onboarding.v1.library.LibraryService.InspectPackageSource.
+func (c *libraryServiceClient) InspectPackageSource(ctx context.Context, req *connect.Request[library.InspectPackageSourceRequest]) (*connect.Response[library.InspectPackageSourceResponse], error) {
+	return c.inspectPackageSource.CallUnary(ctx, req)
+}
+
+// GetPackageProvenance calls
+// vrooli.vrooli_onboarding.v1.library.LibraryService.GetPackageProvenance.
+func (c *libraryServiceClient) GetPackageProvenance(ctx context.Context, req *connect.Request[library.GetPackageProvenanceRequest]) (*connect.Response[library.GetPackageProvenanceResponse], error) {
+	return c.getPackageProvenance.CallUnary(ctx, req)
+}
+
 // LibraryServiceHandler is an implementation of the
 // vrooli.vrooli_onboarding.v1.library.LibraryService service.
 type LibraryServiceHandler interface {
@@ -245,6 +282,11 @@ type LibraryServiceHandler interface {
 	GetChange(context.Context, *connect.Request[library.GetChangeRequest]) (*connect.Response[library.GetChangeResponse], error)
 	// ListChanges answers "what changed lately".
 	ListChanges(context.Context, *connect.Request[library.ListChangesRequest]) (*connect.Response[library.ListChangesResponse], error)
+	// InspectPackageSource verifies one local package or HTTPS link and answers
+	// with what it offers. The private location is never returned.
+	InspectPackageSource(context.Context, *connect.Request[library.InspectPackageSourceRequest]) (*connect.Response[library.InspectPackageSourceResponse], error)
+	// GetPackageProvenance answers where an installed package release came from.
+	GetPackageProvenance(context.Context, *connect.Request[library.GetPackageProvenanceRequest]) (*connect.Response[library.GetPackageProvenanceResponse], error)
 }
 
 // NewLibraryServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -314,6 +356,18 @@ func NewLibraryServiceHandler(svc LibraryServiceHandler, opts ...connect.Handler
 		connect.WithSchema(libraryServiceMethods.ByName("ListChanges")),
 		connect.WithHandlerOptions(opts...),
 	)
+	libraryServiceInspectPackageSourceHandler := connect.NewUnaryHandler(
+		LibraryServiceInspectPackageSourceProcedure,
+		svc.InspectPackageSource,
+		connect.WithSchema(libraryServiceMethods.ByName("InspectPackageSource")),
+		connect.WithHandlerOptions(opts...),
+	)
+	libraryServiceGetPackageProvenanceHandler := connect.NewUnaryHandler(
+		LibraryServiceGetPackageProvenanceProcedure,
+		svc.GetPackageProvenance,
+		connect.WithSchema(libraryServiceMethods.ByName("GetPackageProvenance")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/vrooli.vrooli_onboarding.v1.library.LibraryService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case LibraryServiceGetOverviewProcedure:
@@ -336,6 +390,10 @@ func NewLibraryServiceHandler(svc LibraryServiceHandler, opts ...connect.Handler
 			libraryServiceGetChangeHandler.ServeHTTP(w, r)
 		case LibraryServiceListChangesProcedure:
 			libraryServiceListChangesHandler.ServeHTTP(w, r)
+		case LibraryServiceInspectPackageSourceProcedure:
+			libraryServiceInspectPackageSourceHandler.ServeHTTP(w, r)
+		case LibraryServiceGetPackageProvenanceProcedure:
+			libraryServiceGetPackageProvenanceHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -383,4 +441,12 @@ func (UnimplementedLibraryServiceHandler) GetChange(context.Context, *connect.Re
 
 func (UnimplementedLibraryServiceHandler) ListChanges(context.Context, *connect.Request[library.ListChangesRequest]) (*connect.Response[library.ListChangesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_onboarding.v1.library.LibraryService.ListChanges is not implemented"))
+}
+
+func (UnimplementedLibraryServiceHandler) InspectPackageSource(context.Context, *connect.Request[library.InspectPackageSourceRequest]) (*connect.Response[library.InspectPackageSourceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_onboarding.v1.library.LibraryService.InspectPackageSource is not implemented"))
+}
+
+func (UnimplementedLibraryServiceHandler) GetPackageProvenance(context.Context, *connect.Request[library.GetPackageProvenanceRequest]) (*connect.Response[library.GetPackageProvenanceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_onboarding.v1.library.LibraryService.GetPackageProvenance is not implemented"))
 }

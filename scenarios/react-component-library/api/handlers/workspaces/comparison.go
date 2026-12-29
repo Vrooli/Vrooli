@@ -326,6 +326,7 @@ func (c imageToolsComparator) Compare(ctx context.Context, baseline, current []b
 		return nil, err
 	}
 	request.Header.Set("Content-Type", writer.FormDataContentType())
+	request.Header.Set("X-Image-Tools-App", "react-component-library")
 	response, err := c.client.Do(request)
 	if err != nil {
 		return nil, fmt.Errorf("call image-tools comparison: %w", err)

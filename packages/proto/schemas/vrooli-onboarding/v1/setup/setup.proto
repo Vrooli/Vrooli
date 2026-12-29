@@ -29,6 +29,13 @@ service SetupService {
   rpc MakeRecoverySheet(MakeRecoverySheetRequest) returns (MakeRecoverySheetResponse);
   // GetLeaving lists what goes, what is put back and what stays. It changes nothing.
   rpc GetLeaving(GetLeavingRequest) returns (GetLeavingResponse);
+  // PlanLeaving freezes one real removal plan from the recorded installation
+  // ownership. It removes nothing.
+  rpc PlanLeaving(PlanLeavingRequest) returns (PlanLeavingResponse);
+  // ConfirmLeaving rechecks a reviewed plan against the live version and
+  // ownership, then returns the guarded line a person runs in their terminal.
+  // It removes nothing and never mints a credential.
+  rpc ConfirmLeaving(ConfirmLeavingRequest) returns (ConfirmLeavingResponse);
 }
 
 enum SetupStanding {
@@ -194,6 +201,8 @@ message MakeRecoverySheetResponse {
 message LeavingItem {
   string label = 1;
   string detail = 2;
+  // Bytes reclaimed or retained when known.
+  optional uint64 bytes = 3;
 }
 
 message GetLeavingRequest { string target = 1; }
@@ -207,4 +216,82 @@ message GetLeavingResponse {
   repeated LeavingItem cannot_undo = 5;
   // The one line that does it. A person runs it, with their own yes.
   string command = 6;
+  // True when the packaged desktop app owns its own removal. Cepheus must not
+  // prepare a platform plan for it.
+  bool desktop_only = 7;
+  // Why leaving cannot be prepared here. Empty: it can.
+  string blocked = 8;
+  // Customer work and other data that stays on this computer.
+  repeated LeavingItem retained = 9;
+  // Changes and entries that this removal cannot safely undo or remove.
+  repeated LeavingItem unsupported = 10;
+  // What to do before removal and if it stops partway.
+  repeated LeavingItem recovery = 11;
+  // How to install Vrooli again and find the work that was kept.
+  repeated LeavingItem reinstall = 12;
+  uint64 reclaimable_bytes = 13;
+  uint64 retained_bytes = 14;
+  // The live hostname a person confirms in their own terminal.
+  string hostname = 15;
+  string scope = 16;
+}
+
+message PlanLeavingRequest {
+  string target = 1;
+  // all (default), agent or runtime.
+  string scope = 2;
+  // Preserve customer work, keys and backups under the runtime home.
+  bool keep_data = 3;
+}
+
+message PlanLeavingResponse {
+  library.Computer computer = 1;
+  string plan_id = 2;
+  string plan_hash = 3;
+  // Names the exact reviewed plan, ownership record and options. Confirmation
+  // must present this value and is refused when anything changed.
+  string review_version = 4;
+  string hostname = 5;
+  string scope = 6;
+  bool keep_data = 7;
+  repeated LeavingItem goes = 8;
+  repeated LeavingItem put_back = 9;
+  repeated LeavingItem stays = 10;
+  repeated LeavingItem cannot_undo = 11;
+  repeated LeavingItem unsupported = 12;
+  repeated LeavingItem recovery = 13;
+  repeated LeavingItem reinstall = 14;
+  uint64 reclaimable_bytes = 15;
+  uint64 retained_bytes = 16;
+  // The guarded line a person runs in their own terminal. Cepheus never runs it.
+  string apply_command = 17;
+  string verify_command = 18;
+  bool desktop_only = 19;
+  string blocked = 20;
+}
+
+message ConfirmLeavingRequest {
+  string target = 1;
+  string plan_id = 2;
+  string review_version = 3;
+  // Must equal the live hostname shown in the plan.
+  string confirm_name = 4;
+  bool keep_data = 5;
+}
+
+message ConfirmLeavingResponse {
+  library.Computer computer = 1;
+  string plan_id = 2;
+  string plan_hash = 3;
+  string review_version = 4;
+  // What was checked again. Empty when nothing changed.
+  string recheck = 5;
+  string apply_command = 6;
+  string verify_command = 7;
+  repeated LeavingItem goes = 8;
+  repeated LeavingItem stays = 9;
+  repeated LeavingItem unsupported = 10;
+  repeated LeavingItem recovery = 11;
+  repeated LeavingItem reinstall = 12;
+  uint64 reclaimable_bytes = 13;
 }

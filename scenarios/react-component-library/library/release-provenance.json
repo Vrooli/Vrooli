@@ -7490,6 +7490,12 @@
       "publishedAt": "2026-12-14T15:22:21Z"
     },
     {
+      "libraryId": "react-component-library:Presence",
+      "version": "1.0.9",
+      "draftVersion": "1.0.9-draft.1",
+      "publishedAt": "2026-12-28T05:16:41Z"
+    },
+    {
       "libraryId": "react-component-library:Pressable",
       "version": "1.0.0",
       "publishedAt": "2026-08-27T00:00:00Z",

@@ -11,11 +11,11 @@ From `scenarios/react-component-library`, run `make start`. Lifecycle owns compi
 
 For source-current browser evidence while a shared token draft blocks the package
 build, use `make start-authoring-preview` and stop it with
-`make stop-authoring-preview`. This lifecycle-managed Vite preview proxies API,
-health, Connect RPC and `/preview` requests to its paired authoring API. It
-installs UI dependencies and checks the Vite runner but does not run the package
-production build or `tokens:check`; its screenshots and tests are development
-evidence, not production certification.
+`make stop-authoring-preview`. Lifecycle builds a static snapshot for this
+instance and serves it on loopback alongside its paired authoring API. Stop
+and start the preview again after source changes. The production output stays
+untouched. Only the production package build runs `tokens:check`, so use the
+preview for development evidence and run the package checks before release.
 
 ## 1. Declare intent
 

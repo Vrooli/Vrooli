@@ -157,7 +157,7 @@
           "interval": 30000
         }
       ],
-      "startup_grace_period": 60000
+      "startup_grace_period": 300000
     }
   },
   "dependencies": {
@@ -411,19 +411,15 @@
     "authoring-preview-ui": {
       "role": "ui",
       "build": {
-        "kind": "pnpm_vite_dev",
+        "kind": "pnpm_vite_preview",
         "dir": "ui"
       },
       "run": {
         "argv": [
-          "pnpm",
-          "run",
-          "dev",
-          "--",
-          "--host",
-          "127.0.0.1",
-          "--port",
-          "${UI_PORT}"
+          "node",
+          "server.js",
+          "--authoring-preview",
+          "{{bin.authoring-preview-ui}}"
         ],
         "cwd": "ui",
         "port": "ui"

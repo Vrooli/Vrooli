@@ -1,7 +1,7 @@
 import { pathToFileURL } from "node:url";
 import path from "node:path";
 import fs from "node:fs";
-import { proxyToApi, startScenarioServer } from "@vrooli/api-base/server";
+import { createScenarioServer, proxyToApi, startScenarioServer } from "@vrooli/api-base/server";
 
 // Both ports come from the scenario lifecycle. createScenarioServer already
 // rejects either one when it is missing or unparseable, so these guards change
@@ -83,11 +83,27 @@ export function documentForAssetPreview(indexDocument) {
   return indexDocument.replace("<head>", '<head><base href="../../">');
 }
 
-export function startReactComponentLibraryServer() {
-  return startScenarioServer({
+export function resolveServerArtifact(args) {
+  if (!args.length) return { index: path.resolve("dist", "index.html"), preview: false };
+  const [mode, index] = args;
+  if (
+    mode !== "--authoring-preview" ||
+    args.length !== 2 ||
+    !path.isAbsolute(index) ||
+    path.basename(index) !== "index.html" ||
+    !fs.statSync(index, { throwIfNoEntry: false })?.isFile()
+  ) {
+    throw new Error("Expected --authoring-preview with the absolute path to the built index.html");
+  }
+  return { index, preview: true };
+}
+
+export function startReactComponentLibraryServer(args = []) {
+  const { index, preview } = resolveServerArtifact(args);
+  const options = {
     uiPort,
     apiPort,
-    distDir: "./dist",
+    distDir: path.dirname(index),
     serviceName: "react-component-library",
     proxyTimeoutMs: RPC_UPSTREAM_TIMEOUT_MS,
     // Design compositions run in opaque-origin sandbox frames that import the
@@ -99,13 +115,7 @@ export function startReactComponentLibraryServer() {
           next();
           return;
         }
-        res
-          .type("html")
-          .send(
-            documentForAssetPreview(
-              fs.readFileSync(path.resolve(process.cwd(), "dist", "index.html"), "utf8"),
-            ),
-          );
+        res.type("html").send(documentForAssetPreview(fs.readFileSync(index, "utf8")));
       });
       // api-base correctly treats /assets/* as static asset requests to avoid
       // returning HTML for a missing JS/CSS file. The catalog deliberately
@@ -121,7 +131,7 @@ export function startReactComponentLibraryServer() {
             // This is the tiny, route-specific part of the SPA document. Static
             // assets remain served by api-base, and their URLs stay relative.
             // Reading on request avoids stale HTML after lifecycle rebuilds.
-            fs.readFileSync(path.resolve(process.cwd(), "dist", "index.html"), "utf8"),
+            fs.readFileSync(index, "utf8"),
           ),
         );
       });
@@ -136,9 +146,11 @@ export function startReactComponentLibraryServer() {
         }).catch(next);
       });
     },
-  });
+  };
+  if (preview) return createScenarioServer(options).listen(Number(uiPort), "127.0.0.1");
+  return startScenarioServer(options);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  startReactComponentLibraryServer();
+  startReactComponentLibraryServer(process.argv.slice(2));
 }

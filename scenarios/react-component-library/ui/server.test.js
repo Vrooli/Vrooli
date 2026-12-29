@@ -1,3 +1,4 @@
+import path from "node:path";
 import { afterAll, describe, expect, it, vi } from "vitest";
 
 // server.js refuses to load without the ports the lifecycle supplies, so the
@@ -9,11 +10,34 @@ const {
   documentForAssetPreview,
   isAssetDetailRoute,
   isAssetPreviewRoute,
+  resolveServerArtifact,
   RPC_UPSTREAM_TIMEOUT_MS,
   shouldProxyToApi,
 } = await import("./server.js");
 
 afterAll(() => vi.unstubAllEnvs());
+
+describe("authoring preview", () => {
+  it("uses the lifecycle snapshot independently of the production build", () => {
+    const index = path.resolve("index.html");
+    expect(resolveServerArtifact(["--authoring-preview", index])).toEqual({ index, preview: true });
+    expect(resolveServerArtifact([])).toEqual({
+      index: path.resolve("dist", "index.html"),
+      preview: false,
+    });
+  });
+
+  it("refuses incomplete snapshots without falling back to production", () => {
+    for (const index of [
+      "index.html",
+      path.resolve("missing/index.html"),
+      path.resolve("server.js"),
+    ]) {
+      expect(() => resolveServerArtifact(["--authoring-preview", index])).toThrow(/index.html/);
+    }
+    expect(() => resolveServerArtifact(["--authoring-preview"])).toThrow(/index.html/);
+  });
+});
 
 describe("ui server route proxying", () => {
   it("forwards preview harness and runtime routes to the API before SPA fallback", () => {

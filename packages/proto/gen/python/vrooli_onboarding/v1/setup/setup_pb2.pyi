@@ -271,12 +271,14 @@ class MakeRecoverySheetResponse(_message.Message):
     def __init__(self, computer: _Optional[_Union[_library_pb2.Computer, _Mapping]] = ..., file: _Optional[bytes] = ..., file_name: _Optional[str] = ..., key_count: _Optional[int] = ..., made_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
 class LeavingItem(_message.Message):
-    __slots__ = ("label", "detail")
+    __slots__ = ("label", "detail", "bytes")
     LABEL_FIELD_NUMBER: _ClassVar[int]
     DETAIL_FIELD_NUMBER: _ClassVar[int]
+    BYTES_FIELD_NUMBER: _ClassVar[int]
     label: str
     detail: str
-    def __init__(self, label: _Optional[str] = ..., detail: _Optional[str] = ...) -> None: ...
+    bytes: int
+    def __init__(self, label: _Optional[str] = ..., detail: _Optional[str] = ..., bytes: _Optional[int] = ...) -> None: ...
 
 class GetLeavingRequest(_message.Message):
     __slots__ = ("target",)
@@ -285,17 +287,135 @@ class GetLeavingRequest(_message.Message):
     def __init__(self, target: _Optional[str] = ...) -> None: ...
 
 class GetLeavingResponse(_message.Message):
-    __slots__ = ("computer", "goes", "put_back", "stays", "cannot_undo", "command")
+    __slots__ = ("computer", "goes", "put_back", "stays", "cannot_undo", "command", "desktop_only", "blocked", "retained", "unsupported", "recovery", "reinstall", "reclaimable_bytes", "retained_bytes", "hostname", "scope")
     COMPUTER_FIELD_NUMBER: _ClassVar[int]
     GOES_FIELD_NUMBER: _ClassVar[int]
     PUT_BACK_FIELD_NUMBER: _ClassVar[int]
     STAYS_FIELD_NUMBER: _ClassVar[int]
     CANNOT_UNDO_FIELD_NUMBER: _ClassVar[int]
     COMMAND_FIELD_NUMBER: _ClassVar[int]
+    DESKTOP_ONLY_FIELD_NUMBER: _ClassVar[int]
+    BLOCKED_FIELD_NUMBER: _ClassVar[int]
+    RETAINED_FIELD_NUMBER: _ClassVar[int]
+    UNSUPPORTED_FIELD_NUMBER: _ClassVar[int]
+    RECOVERY_FIELD_NUMBER: _ClassVar[int]
+    REINSTALL_FIELD_NUMBER: _ClassVar[int]
+    RECLAIMABLE_BYTES_FIELD_NUMBER: _ClassVar[int]
+    RETAINED_BYTES_FIELD_NUMBER: _ClassVar[int]
+    HOSTNAME_FIELD_NUMBER: _ClassVar[int]
+    SCOPE_FIELD_NUMBER: _ClassVar[int]
     computer: _library_pb2.Computer
     goes: _containers.RepeatedCompositeFieldContainer[LeavingItem]
     put_back: _containers.RepeatedCompositeFieldContainer[LeavingItem]
     stays: _containers.RepeatedCompositeFieldContainer[LeavingItem]
     cannot_undo: _containers.RepeatedCompositeFieldContainer[LeavingItem]
     command: str
-    def __init__(self, computer: _Optional[_Union[_library_pb2.Computer, _Mapping]] = ..., goes: _Optional[_Iterable[_Union[LeavingItem, _Mapping]]] = ..., put_back: _Optional[_Iterable[_Union[LeavingItem, _Mapping]]] = ..., stays: _Optional[_Iterable[_Union[LeavingItem, _Mapping]]] = ..., cannot_undo: _Optional[_Iterable[_Union[LeavingItem, _Mapping]]] = ..., command: _Optional[str] = ...) -> None: ...
+    desktop_only: bool
+    blocked: str
+    retained: _containers.RepeatedCompositeFieldContainer[LeavingItem]
+    unsupported: _containers.RepeatedCompositeFieldContainer[LeavingItem]
+    recovery: _containers.RepeatedCompositeFieldContainer[LeavingItem]
+    reinstall: _containers.RepeatedCompositeFieldContainer[LeavingItem]
+    reclaimable_bytes: int
+    retained_bytes: int
+    hostname: str
+    scope: str
+    def __init__(self, computer: _Optional[_Union[_library_pb2.Computer, _Mapping]] = ..., goes: _Optional[_Iterable[_Union[LeavingItem, _Mapping]]] = ..., put_back: _Optional[_Iterable[_Union[LeavingItem, _Mapping]]] = ..., stays: _Optional[_Iterable[_Union[LeavingItem, _Mapping]]] = ..., cannot_undo: _Optional[_Iterable[_Union[LeavingItem, _Mapping]]] = ..., command: _Optional[str] = ..., desktop_only: _Optional[bool] = ..., blocked: _Optional[str] = ..., retained: _Optional[_Iterable[_Union[LeavingItem, _Mapping]]] = ..., unsupported: _Optional[_Iterable[_Union[LeavingItem, _Mapping]]] = ..., recovery: _Optional[_Iterable[_Union[LeavingItem, _Mapping]]] = ..., reinstall: _Optional[_Iterable[_Union[LeavingItem, _Mapping]]] = ..., reclaimable_bytes: _Optional[int] = ..., retained_bytes: _Optional[int] = ..., hostname: _Optional[str] = ..., scope: _Optional[str] = ...) -> None: ...
+
+class PlanLeavingRequest(_message.Message):
+    __slots__ = ("target", "scope", "keep_data")
+    TARGET_FIELD_NUMBER: _ClassVar[int]
+    SCOPE_FIELD_NUMBER: _ClassVar[int]
+    KEEP_DATA_FIELD_NUMBER: _ClassVar[int]
+    target: str
+    scope: str
+    keep_data: bool
+    def __init__(self, target: _Optional[str] = ..., scope: _Optional[str] = ..., keep_data: _Optional[bool] = ...) -> None: ...
+
+class PlanLeavingResponse(_message.Message):
+    __slots__ = ("computer", "plan_id", "plan_hash", "review_version", "hostname", "scope", "keep_data", "goes", "put_back", "stays", "cannot_undo", "unsupported", "recovery", "reinstall", "reclaimable_bytes", "retained_bytes", "apply_command", "verify_command", "desktop_only", "blocked")
+    COMPUTER_FIELD_NUMBER: _ClassVar[int]
+    PLAN_ID_FIELD_NUMBER: _ClassVar[int]
+    PLAN_HASH_FIELD_NUMBER: _ClassVar[int]
+    REVIEW_VERSION_FIELD_NUMBER: _ClassVar[int]
+    HOSTNAME_FIELD_NUMBER: _ClassVar[int]
+    SCOPE_FIELD_NUMBER: _ClassVar[int]
+    KEEP_DATA_FIELD_NUMBER: _ClassVar[int]
+    GOES_FIELD_NUMBER: _ClassVar[int]
+    PUT_BACK_FIELD_NUMBER: _ClassVar[int]
+    STAYS_FIELD_NUMBER: _ClassVar[int]
+    CANNOT_UNDO_FIELD_NUMBER: _ClassVar[int]
+    UNSUPPORTED_FIELD_NUMBER: _ClassVar[int]
+    RECOVERY_FIELD_NUMBER: _ClassVar[int]
+    REINSTALL_FIELD_NUMBER: _ClassVar[int]
+    RECLAIMABLE_BYTES_FIELD_NUMBER: _ClassVar[int]
+    RETAINED_BYTES_FIELD_NUMBER: _ClassVar[int]
+    APPLY_COMMAND_FIELD_NUMBER: _ClassVar[int]
+    VERIFY_COMMAND_FIELD_NUMBER: _ClassVar[int]
+    DESKTOP_ONLY_FIELD_NUMBER: _ClassVar[int]
+    BLOCKED_FIELD_NUMBER: _ClassVar[int]
+    computer: _library_pb2.Computer
+    plan_id: str
+    plan_hash: str
+    review_version: str
+    hostname: str
+    scope: str
+    keep_data: bool
+    goes: _containers.RepeatedCompositeFieldContainer[LeavingItem]
+    put_back: _containers.RepeatedCompositeFieldContainer[LeavingItem]
+    stays: _containers.RepeatedCompositeFieldContainer[LeavingItem]
+    cannot_undo: _containers.RepeatedCompositeFieldContainer[LeavingItem]
+    unsupported: _containers.RepeatedCompositeFieldContainer[LeavingItem]
+    recovery: _containers.RepeatedCompositeFieldContainer[LeavingItem]
+    reinstall: _containers.RepeatedCompositeFieldContainer[LeavingItem]
+    reclaimable_bytes: int
+    retained_bytes: int
+    apply_command: str
+    verify_command: str
+    desktop_only: bool
+    blocked: str
+    def __init__(self, computer: _Optional[_Union[_library_pb2.Computer, _Mapping]] = ..., plan_id: _Optional[str] = ..., plan_hash: _Optional[str] = ..., review_version: _Optional[str] = ..., hostname: _Optional[str] = ..., scope: _Optional[str] = ..., keep_data: _Optional[bool] = ..., goes: _Optional[_Iterable[_Union[LeavingItem, _Mapping]]] = ..., put_back: _Optional[_Iterable[_Union[LeavingItem, _Mapping]]] = ..., stays: _Optional[_Iterable[_Union[LeavingItem, _Mapping]]] = ..., cannot_undo: _Optional[_Iterable[_Union[LeavingItem, _Mapping]]] = ..., unsupported: _Optional[_Iterable[_Union[LeavingItem, _Mapping]]] = ..., recovery: _Optional[_Iterable[_Union[LeavingItem, _Mapping]]] = ..., reinstall: _Optional[_Iterable[_Union[LeavingItem, _Mapping]]] = ..., reclaimable_bytes: _Optional[int] = ..., retained_bytes: _Optional[int] = ..., apply_command: _Optional[str] = ..., verify_command: _Optional[str] = ..., desktop_only: _Optional[bool] = ..., blocked: _Optional[str] = ...) -> None: ...
+
+class ConfirmLeavingRequest(_message.Message):
+    __slots__ = ("target", "plan_id", "review_version", "confirm_name", "keep_data")
+    TARGET_FIELD_NUMBER: _ClassVar[int]
+    PLAN_ID_FIELD_NUMBER: _ClassVar[int]
+    REVIEW_VERSION_FIELD_NUMBER: _ClassVar[int]
+    CONFIRM_NAME_FIELD_NUMBER: _ClassVar[int]
+    KEEP_DATA_FIELD_NUMBER: _ClassVar[int]
+    target: str
+    plan_id: str
+    review_version: str
+    confirm_name: str
+    keep_data: bool
+    def __init__(self, target: _Optional[str] = ..., plan_id: _Optional[str] = ..., review_version: _Optional[str] = ..., confirm_name: _Optional[str] = ..., keep_data: _Optional[bool] = ...) -> None: ...
+
+class ConfirmLeavingResponse(_message.Message):
+    __slots__ = ("computer", "plan_id", "plan_hash", "review_version", "recheck", "apply_command", "verify_command", "goes", "stays", "unsupported", "recovery", "reinstall", "reclaimable_bytes")
+    COMPUTER_FIELD_NUMBER: _ClassVar[int]
+    PLAN_ID_FIELD_NUMBER: _ClassVar[int]
+    PLAN_HASH_FIELD_NUMBER: _ClassVar[int]
+    REVIEW_VERSION_FIELD_NUMBER: _ClassVar[int]
+    RECHECK_FIELD_NUMBER: _ClassVar[int]
+    APPLY_COMMAND_FIELD_NUMBER: _ClassVar[int]
+    VERIFY_COMMAND_FIELD_NUMBER: _ClassVar[int]
+    GOES_FIELD_NUMBER: _ClassVar[int]
+    STAYS_FIELD_NUMBER: _ClassVar[int]
+    UNSUPPORTED_FIELD_NUMBER: _ClassVar[int]
+    RECOVERY_FIELD_NUMBER: _ClassVar[int]
+    REINSTALL_FIELD_NUMBER: _ClassVar[int]
+    RECLAIMABLE_BYTES_FIELD_NUMBER: _ClassVar[int]
+    computer: _library_pb2.Computer
+    plan_id: str
+    plan_hash: str
+    review_version: str
+    recheck: str
+    apply_command: str
+    verify_command: str
+    goes: _containers.RepeatedCompositeFieldContainer[LeavingItem]
+    stays: _containers.RepeatedCompositeFieldContainer[LeavingItem]
+    unsupported: _containers.RepeatedCompositeFieldContainer[LeavingItem]
+    recovery: _containers.RepeatedCompositeFieldContainer[LeavingItem]
+    reinstall: _containers.RepeatedCompositeFieldContainer[LeavingItem]
+    reclaimable_bytes: int
+    def __init__(self, computer: _Optional[_Union[_library_pb2.Computer, _Mapping]] = ..., plan_id: _Optional[str] = ..., plan_hash: _Optional[str] = ..., review_version: _Optional[str] = ..., recheck: _Optional[str] = ..., apply_command: _Optional[str] = ..., verify_command: _Optional[str] = ..., goes: _Optional[_Iterable[_Union[LeavingItem, _Mapping]]] = ..., stays: _Optional[_Iterable[_Union[LeavingItem, _Mapping]]] = ..., unsupported: _Optional[_Iterable[_Union[LeavingItem, _Mapping]]] = ..., recovery: _Optional[_Iterable[_Union[LeavingItem, _Mapping]]] = ..., reinstall: _Optional[_Iterable[_Union[LeavingItem, _Mapping]]] = ..., reclaimable_bytes: _Optional[int] = ...) -> None: ...

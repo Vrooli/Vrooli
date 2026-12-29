@@ -32,6 +32,70 @@ service LibraryService {
   rpc GetChange(GetChangeRequest) returns (GetChangeResponse);
   // ListChanges answers "what changed lately".
   rpc ListChanges(ListChangesRequest) returns (ListChangesResponse);
+  // InspectPackageSource verifies one local package or HTTPS link and answers
+  // with what it offers. The private location is never returned.
+  rpc InspectPackageSource(InspectPackageSourceRequest) returns (InspectPackageSourceResponse);
+  // GetPackageProvenance answers where an installed package release came from.
+  rpc GetPackageProvenance(GetPackageProvenanceRequest) returns (GetPackageProvenanceResponse);
+}
+
+// PackageSourceKind says where a verified package came from. It is safe to show.
+enum PackageSourceKind {
+  PACKAGE_SOURCE_KIND_UNSPECIFIED = 0;
+  PACKAGE_SOURCE_KIND_OFFICIAL = 1;
+  PACKAGE_SOURCE_KIND_LOCAL_FILE = 2;
+  PACKAGE_SOURCE_KIND_HTTPS_LINK = 3;
+}
+
+message InspectPackageSourceRequest {
+  string target = 1;
+  // Empty learns the app's identity from the signed package. Non-empty checks
+  // that this source is for that app, for example an update.
+  string app_id = 2;
+  // Private input: a local package path or HTTPS link. Never returned or logged.
+  string location = 3 [(buf.validate.field).string = {min_len: 1, max_len: 2048}];
+}
+
+message InspectPackageSourceResponse {
+  Computer computer = 1;
+  PackageSourceOffer offer = 2;
+}
+
+// PackageSourceOffer is a verified source, never permission to run it.
+message PackageSourceOffer {
+  string app_id = 1;
+  string name = 2;
+  string publisher = 3;
+  string version = 4;
+  PackageSourceKind kind = 5;
+  // Opaque source identity for this exact locator.
+  string fingerprint = 6;
+  google.protobuf.Timestamp released_at = 7;
+  uint64 download_bytes = 8;
+  uint64 expanded_bytes = 9;
+  bool compatible = 10;
+  bool proof = 11;
+  bool installed = 12;
+  bool can_update = 13;
+}
+
+message GetPackageProvenanceRequest {
+  string target = 1;
+  string app_id = 2 [(buf.validate.field).string.min_len = 1];
+}
+
+message GetPackageProvenanceResponse {
+  Computer computer = 1;
+  PackageProvenance provenance = 2;
+}
+
+message PackageProvenance {
+  PackageSourceKind kind = 1;
+  string fingerprint = 2;
+  string publisher = 3;
+  string version = 4;
+  string release_id = 5;
+  bool installed = 6;
 }
 
 // Mode is the one setting for how an app runs.
@@ -472,6 +536,8 @@ message AddApp {
   // Tries a release again that was used and then failed. It holds for that release
   // only. Only a person adds this.
   bool try_again = 4;
+  // Private local package path or HTTPS link. Never returned in a plan.
+  string source = 5 [(buf.validate.field).string.max_len = 2048];
 }
 // ClearMode takes the setting away again, as if the app was never set up. Its
 // own wish, so that a forgotten mode in SetMode is refused and never does this.
@@ -504,6 +570,8 @@ message UpdateApp {
   // Tries a release again that was used and then failed. It holds for that release
   // only. Only a person adds this.
   bool try_again = 4;
+  // Private local package path or HTTPS link. Never returned in a plan.
+  string source = 5 [(buf.validate.field).string.max_len = 2048];
 }
 message GoBack {
   string app_id = 1 [(buf.validate.field).string.min_len = 1];
@@ -587,6 +655,10 @@ message Change {
   bool included = 12;
   bool reused = 13;
   string version = 14;
+  // Verified identity of a third-party package source, when one was used.
+  PackageSourceKind source_kind = 15;
+  string source_fingerprint = 16;
+  string publisher = 17;
 }
 
 // The join key is opaque within this target. Peak includes download,

@@ -36,7 +36,7 @@ function testDraftOverrides(mode: string): Record<string, string> {
 
 export function reactComponentLibraryViteProfile() {
   const plugins = [
-    ...(process.env.RCL_DISABLE_ASSET_STAMP === "1" ? [] : [assetStamp({ reportFile: resolve(rootDir, "dist", "asset-stamp-report.json") })]),
+    ...(process.env.RCL_DISABLE_ASSET_STAMP === "1" ? [] : [assetStamp()]),
     react(), stringsCodegen(),
   ];
   return [plugins, ({ mode }: { mode: string }) => {

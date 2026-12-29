@@ -60,7 +60,7 @@ restart-api-only: ## Restart the lifecycle-managed API-only authoring instance
 stop-api-only: ## Stop the lifecycle-managed API-only authoring instance
 	@vrooli scenario stop "$(SCENARIO_NAME)" --instance "$(API_ONLY_INSTANCE)"
 
-start-authoring-preview: ## Start lifecycle-managed Vite UI and matching API without the production package build
+start-authoring-preview: ## Build and serve a loopback UI snapshot with its matching authoring API
 	@vrooli scenario start "$(SCENARIO_NAME)" --instance "$(AUTHORING_PREVIEW_INSTANCE)"
 
 stop-authoring-preview: ## Stop the lifecycle-managed source-current authoring preview

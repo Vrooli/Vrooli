@@ -629,7 +629,9 @@ export default function assetStampPlugin(options = {}) {
       });
       return { code: result.code, map: null };
     },
-    buildEnd() {
+    // Vite clears outDir after buildEnd, including staged preview directories.
+    // Record the diagnostic beside the bundle that actually reached disk.
+    writeBundle() {
       if (!scenarioRoot) return;
       const report = buildStampReport({
         declared,
